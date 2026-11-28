@@ -297,7 +297,8 @@ Lua 5.1 to 5.4 and LuaJIT (`.lua`, `.rockspec`, `.luacheckrc`).
 - **Rename**: renamed module files update their `require` strings.
 - **Limits**: the runtime library (`string`, `table`, `vim.*`…) has no source in the project and is left unresolved;
   fields added by other files and dynamic `__index` functions are not followed; rename and Find Usages start from a
-  use, not from a `---@class` / `---@field` line.
+  use, not from a `---@class` / `---@field` line. The syntax is that of the EmmyLua parser (see
+  [Upstream code](#upstream-code)): Lua 5.5 (`global`, `...t`) is not read.
 
 ### Shell
 
@@ -737,7 +738,8 @@ scala/      Scala 2 and 3 (sources, scripts, sbt files): string-aware lexer (int
 groovy/     Groovy (scripts, classes, Gradle build scripts, Jenkinsfiles): declarations and references chosen by node
             type, lexical resolve, class index, Jenkins steps
             groovy/src/upstream + src/main/grammars: lexer/grammar imported from intellij-community (do not edit)
-lua/        Lua: lexer, recursive-descent parser, scopes, `require` and table-field resolution
+lua/        Lua: declarations and references chosen by node type, scopes, `require` and table-field resolution
+            lua/src/upstream + src/main/grammars: lexer/parser imported from EmmyLua (do not edit)
 shell/      Shell (sh, bash, zsh): declarations and references chosen by node type (a word declares by its command:
             `local x`, `read x`), resolve, sourced scripts
             shell/src/upstream/java + src/main/grammars: lexer/grammar imported from intellij-community (do not edit)
@@ -781,6 +783,11 @@ of formats; the others are one flat package (`me.kevinlot.lite.<module>`).
   Apache 2.0) via [`tools/import_groovy.py`](tools/import_groovy.py): their PSI and stubs dropped, the lazy blocks kept
   as platform nodes, the parser's messages reduced to the keys it uses; `/` after `return`, `else`, `case`… opens a
   slashy string (see `groovy/src/upstream/README.md`). License: `groovy/THIRD_PARTY_LICENSE-intellij-community.txt`.
+- Lua lexer/parser: [EmmyLua](https://github.com/EmmyLua/IntelliJ-EmmyLua) (Apache 2.0), an exception approved by the
+  user, JetBrains' Lua plugin being closed source, via [`tools/import_lua.py`](tools/import_lua.py): its hand-written
+  statement and expression parsers over the element types of `lua.bnf`; their PSI and stubs dropped, a `---` line one
+  token, and the parser goes on after a statement it cannot read (see `lua/src/upstream/README.md`). License:
+  `lua/THIRD_PARTY_LICENSE-emmylua.txt`.
 - Protocol Buffers lexer/grammar: [protoeditor](https://github.com/JetBrains/intellij-plugins/tree/master/protobuf)
   (Apache 2.0) via [`tools/import_protobuf.py`](tools/import_protobuf.py): their PSI dropped, aggregate option
   values `{ … }` skipped as a balanced block; Google's well-known types (BSD-3) copied as is. Licenses:
@@ -791,11 +798,11 @@ of formats; the others are one flat package (`me.kevinlot.lite.<module>`).
 - Checked against, without copied code: the grammars of the official or reference projects, each read under its
   license — Rego ([opa-idea-plugin](https://github.com/open-policy-agent/opa-idea-plugin), MIT), YAML, TOML and
   Markdown (intellij-community, Apache 2.0), Makefile (MIT), Handlebars, Gherkin and Terraform (Apache 2.0) in
-  [intellij-plugins](https://github.com/JetBrains/intellij-plugins), Scala ([scala/scala](https://github.com/scala/scala) language specification and [intellij-scala](https://github.com/JetBrains/intellij-scala) `_ScalaCoreLexer.flex`, both Apache 2.0), Lua (EmmyLua, Apache 2.0), HOCON (intellij-hocon,
+  [intellij-plugins](https://github.com/JetBrains/intellij-plugins), Scala ([scala/scala](https://github.com/scala/scala) language specification and [intellij-scala](https://github.com/JetBrains/intellij-scala) `_ScalaCoreLexer.flex`, both Apache 2.0), HOCON (intellij-hocon,
   Apache 2.0), JFlex (Grammar-Kit, Apache 2.0), D2 (keyword list of d2, MPL-2.0), Mermaid (MIT), Bruno (MIT), Jinja (BSD-3), just (CC0), Dotenv (MIT), Properties (intellij-community, Apache 2.0), ignore files
   (Apache 2.0), KDL (intellij-kdl, MIT), CSV (intellij-csv-validator, Apache 2.0), QML (intellij-qml, MIT). The French
   and English Gherkin keywords come from Cucumber's `gherkin-languages.json` (MIT).
-- Everything else (TypeScript/JavaScript, QML, Scala, Lua, fish, Markdown, Rego, Handlebars/Mustache, Jinja2, D2, Mermaid, Bruno, Gherkin, JFlex, Grammar-Kit BNF, the formats) is written for this plugin.
+- Everything else (TypeScript/JavaScript, QML, Scala, fish, Markdown, Rego, Handlebars/Mustache, Jinja2, D2, Mermaid, Bruno, Gherkin, JFlex, Grammar-Kit BNF, the formats) is written for this plugin.
 
 ## Develop
 
@@ -831,7 +838,7 @@ Optional real-world inputs (read-only; run with `--rerun --no-configuration-cach
 | `LITE_SCALA_CORPUS=<dir:dir>` | scala | lexing and parsing (≤ 2% of files with errors, per directory); share of names resolved; the most missed names |
 | `LITE_DART_CORPUS=<dir:dir>`, `LITE_DART_SDK=<flutter root>` | dart | parsing (≤ 2% of files with errors), share of names resolved; names of a Flutter widget through the real SDK |
 | `LITE_GROOVY_CORPUS=<dir:dir>`, `LITE_GROOVY_TARGETS=<file>` | groovy | lexing and parsing (≤ 2% of files with errors); share of references resolved; every reference written with its targets, to compare two versions |
-| `LITE_LUA_CORPUS=<dir:dir>` | lua | parsing; names and fields resolved |
+| `LITE_LUA_CORPUS=<dir:dir>`, `LITE_LUA_TARGETS=<file>` | lua | parsing; names and fields resolved; every reference written with its targets, to compare two versions |
 | `LITE_SH_CORPUS=<dir:dir>`, `LITE_SH_TARGETS=<file>` | shell | parsing; references resolved, written with their targets to compare two versions |
 | `LITE_MD_CORPUS=<dir:dir>` | markdown | links resolved; every ` ```mermaid ` block drawn into `markdown/build/mermaid/` |
 | `LITE_PROTO_CORPUS=<dir>` | protobuf | parsing; names resolved |

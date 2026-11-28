@@ -91,6 +91,9 @@ class LuaTest : BasePlatformTestCase() {
     )
     fun `test field assigned later`() = one("local M = {}\nM.<def>version = '1'\nprint(M.<ref>version)")
     fun `test constructor field wins over a later assignment`() = one("local M = { <def>n = 1 }\nM.n = 2\nprint(M.<ref>n)")
+    fun `test table field under an annotation`() = one(
+        "local M = {\n  virt = { -- state\n    ---@type X\n    <def>last = { {} }, ---@type Y\n    idx = { mode = 1 },\n  },\n}\nprint(M.virt.<ref>last, M.virt.idx)",
+    )
     fun `test nested table`() = one("local M = { sub = { <def>x = 1 } }\nprint(M.sub.<ref>x)")
     fun `test method through self`() = one("local Dog = {}\nDog.__index = Dog\nfunction Dog:<def>bark() end\nfunction Dog:run()\n  self:<ref>bark()\nend")
     fun `test field set on self`() = one("local Dog = {}\nfunction Dog:init()\n  self.<def>name = 'rex'\nend\nfunction Dog:show()\n  print(self.<ref>name)\nend")
@@ -206,7 +209,10 @@ class LuaTest : BasePlatformTestCase() {
 
     // ---------------------------------------------------------------- real files (read-only, optional)
 
-    /** LITE_LUA_CORPUS=<dir:dir>: every .lua parses; names and fields resolved (globals of the runtime excepted). */
+    /**
+     * LITE_LUA_CORPUS=<dir:dir>: every .lua parses; names and fields resolved (globals of the runtime excepted).
+     * `LITE_LUA_TARGETS=<file>` writes every reference with its targets, to compare two versions with `diff`.
+     */
     fun `test corpus`() {
         val dirs = System.getenv("LITE_LUA_CORPUS")?.split(':')?.map(::File) ?: return
         dirs.forEach { VfsRootAccess.allowRootAccess(testRootDisposable, it.path) }
@@ -226,6 +232,23 @@ class LuaTest : BasePlatformTestCase() {
                 typedMisses++
                 if (System.getenv("LITE_SHOW") != null && misses.size < 40) misses += "${f.name}: ${it.text.take(50)}"
             }
+        }
+        System.getenv("LITE_LUA_TARGETS")?.let { out ->
+            val lines = mutableListOf<String>()
+            for (d in dirs) for (f in d.walkTopDown().filter { it.isFile && it.extension == "lua" && it.length() < 1_000_000 }.sortedBy { it.path }) {
+                val psi = psiManager.findFile(LocalFileSystem.getInstance().refreshAndFindFileByIoFile(f)!!) ?: continue
+                PsiTreeUtil.processElements(psi) { e ->
+                    for (ref in e.references) {
+                        if (ref !is com.intellij.psi.PsiPolyVariantReference) continue
+                        val to = ref.multiResolve(false).mapNotNull { it.element }.map {
+                            "${it.containingFile?.name}:${(it as? com.intellij.psi.PsiNameIdentifierOwner)?.nameIdentifier?.textOffset ?: it.textOffset}"
+                        }.sorted()
+                        lines += "${f.path}:${ref.absoluteRange.startOffset} ${ref.canonicalText} -> ${to.joinToString(" ")}"
+                    }
+                    true
+                }
+            }
+            File(out).writeText(lines.joinToString("\n", postfix = "\n"))
         }
         println("lua corpus in ${(System.nanoTime() - started) / 1_000_000} ms: ${files - broken}/$files files without errors, names $namesOk/$names, fields $fieldsOk/$fields ($typedMisses misses on a known table)\n" + errors.take(20).joinToString("\n") + misses.joinToString("\n"))
     }

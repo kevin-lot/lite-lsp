@@ -21,8 +21,9 @@ import me.kevinlot.lite.core.LiteBraceMatcher
 import me.kevinlot.lite.core.LiteFindUsagesProvider
 import me.kevinlot.lite.core.LiteNamesValidator
 import me.kevinlot.lite.core.color
-import me.kevinlot.lite.lua.LuaElementTypes as E
-import me.kevinlot.lite.lua.LuaTokens as T
+import me.kevinlot.lite.lua.upstream.LuaLanguageLevel
+import me.kevinlot.lite.lua.upstream.LuaLexer
+import me.kevinlot.lite.lua.upstream.LuaTypes as T
 
 object LuaColors {
     val KEYWORD = key("LUA_KEYWORD", C.KEYWORD)
@@ -44,21 +45,28 @@ object LuaColors {
 }
 
 class LuaSyntaxHighlighter : SyntaxHighlighterBase() {
-    override fun getHighlightingLexer(): Lexer = LuaLexer()
+    override fun getHighlightingLexer(): Lexer = LuaLexer(LuaLanguageLevel.LUA54)
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> = pack(
         when (t) {
-            in T.KEYWORD_SET -> LuaColors.KEYWORD
-            T.COMMENT, T.SHEBANG -> LuaColors.COMMENT
+            in LuaTokens.KEYWORDS -> LuaColors.KEYWORD
+            in LuaTokens.COMMENTS -> LuaColors.COMMENT
             T.STRING -> LuaColors.STRING
             T.NUMBER -> LuaColors.NUMBER
-            in T.OPERATORS -> LuaColors.OPERATOR
-            T.LBRACE, T.RBRACE -> LuaColors.BRACES
+            in OPERATORS -> LuaColors.OPERATOR
+            T.LCURLY, T.RCURLY -> LuaColors.BRACES
             T.LPAREN, T.RPAREN -> LuaColors.PARENS
-            T.LBRACKET, T.RBRACKET -> LuaColors.BRACKETS
+            T.LBRACK, T.RBRACK -> LuaColors.BRACKETS
             T.DOUBLE_COLON -> LuaColors.LABEL
             else -> null
         },
     )
+
+    private companion object {
+        val OPERATORS = TokenSet.create(
+            T.PLUS, T.MINUS, T.MULT, T.DIV, T.DOUBLE_DIV, T.MOD, T.EXP, T.GETN, T.BIT_AND, T.BIT_TILDE, T.BIT_OR, T.BIT_LTLT,
+            T.BIT_RTRT, T.EQ, T.NE, T.LT, T.LE, T.GT, T.GE, T.CONCAT, T.ASSIGN,
+        )
+    }
 }
 
 class LuaSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
@@ -70,27 +78,27 @@ class LuaHighlightingAnnotator : Annotator {
     override fun annotate(element: PsiElement, holder: AnnotationHolder) {
         when (element) {
             is LuaNameDecl -> when {
-                element.isLocalFunction -> holder.color(element, LuaColors.FUNCTION_DECL)
-                element.isParameter -> holder.color(element, LuaColors.PARAMETER)
-                element.isLabel -> holder.color(element, LuaColors.LABEL)
+                element.isLocalFunction -> holder.color(element.nameIdentifier, LuaColors.FUNCTION_DECL)
+                element.isParameter -> holder.color(element.nameIdentifier, LuaColors.PARAMETER)
+                element.isLabel -> holder.color(element.nameIdentifier, LuaColors.LABEL)
             }
             is LuaIndexExpr -> holder.color(element.field, when {
-                element.parent?.node?.elementType == E.FUNC_NAME -> LuaColors.FUNCTION_DECL
+                element.isFunctionName -> LuaColors.FUNCTION_DECL
                 element.parent is LuaCall && element.parent.firstChild == element -> LuaColors.FUNCTION_CALL
                 else -> LuaColors.FIELD
             })
             is LuaNameRef -> when {
-                element.text == "self" -> holder.color(element, LuaColors.SELF)
-                element.parent?.node?.elementType == E.FUNC_NAME -> holder.color(element, LuaColors.FUNCTION_DECL)
-                element.parent is LuaCall && element.parent.firstChild == element -> holder.color(element, LuaColors.FUNCTION_CALL)
-                element.parent?.node?.elementType == E.GOTO_STMT -> holder.color(element, LuaColors.LABEL)
+                element.name == "self" -> holder.color(element.nameToken, LuaColors.SELF)
+                element.isFunctionName -> holder.color(element.nameToken, LuaColors.FUNCTION_DECL)
+                element.parent is LuaCall && element.parent.firstChild == element -> holder.color(element.nameToken, LuaColors.FUNCTION_CALL)
+                element.isGoto -> holder.color(element.nameToken, LuaColors.LABEL)
             }
             is LuaTableField -> holder.color(element.nameIdentifier, LuaColors.FIELD)
         }
     }
 }
 
-class LuaBraceMatcher : LiteBraceMatcher(Triple(T.LBRACE, T.RBRACE, true), Triple(T.LPAREN, T.RPAREN, false), Triple(T.LBRACKET, T.RBRACKET, false))
+class LuaBraceMatcher : LiteBraceMatcher(Triple(T.LCURLY, T.RCURLY, true), Triple(T.LPAREN, T.RPAREN, false), Triple(T.LBRACK, T.RBRACK, false))
 
 class LuaCommenter : Commenter {
     override fun getLineCommentPrefix() = "--"
@@ -100,7 +108,7 @@ class LuaCommenter : Commenter {
     override fun getCommentedBlockCommentSuffix(): String? = null
 }
 
-class LuaFindUsagesProvider : LiteFindUsagesProvider(::LuaLexer, TokenSet.create(T.IDENT), T.COMMENTS, T.STRINGS) {
+class LuaFindUsagesProvider : LiteFindUsagesProvider({ LuaLexer(LuaLanguageLevel.LUA54) }, TokenSet.create(T.ID), LuaTokens.COMMENTS, LuaTokens.STRINGS) {
     override fun isDeclaration(element: PsiElement) = element is LuaNameDecl || element is LuaTableField || element is LuaDocDeclaration ||
         (element is LuaNameRef && element.isGlobalDefinition) || (element is LuaFieldAccess && element.isDefinitionSite)
     override fun kindOf(element: PsiElement) = when {
@@ -121,4 +129,4 @@ class LuaRefactoringSupportProvider : RefactoringSupportProvider() {
         element is LuaNameDecl || element is LuaNameRef || element is LuaIndexExpr || element is LuaTableField
 }
 
-class LuaNamesValidator : LiteNamesValidator(T.KEYWORDS.keys)
+class LuaNamesValidator : LiteNamesValidator(LuaTokens.KEYWORDS.types.map { it.toString() }.toSet())

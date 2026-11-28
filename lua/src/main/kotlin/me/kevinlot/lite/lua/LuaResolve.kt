@@ -18,8 +18,8 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
-import me.kevinlot.lite.lua.LuaElementTypes as E
-import me.kevinlot.lite.lua.LuaTokens as T
+import me.kevinlot.lite.core.isA
+import me.kevinlot.lite.lua.upstream.LuaTypes as T
 
 /*
  * Lua resolution:
@@ -35,12 +35,12 @@ import me.kevinlot.lite.lua.LuaTokens as T
  */
 object LuaResolve {
     private val TYPING = ThreadLocal.withInitial { HashSet<PsiElement>() }
-    private val CHOICE_OPERATORS = TokenSet.create(T.kw("or"), T.kw("and"))
+    private val CHOICE_OPERATORS = TokenSet.create(T.OR, T.AND)
 
     // ------------------------------------------------------------ names
 
     fun resolveName(ref: LuaNameRef): List<PsiElement> {
-        if (ref.parent?.node?.elementType == E.GOTO_STMT) return listOfNotNull(label(ref))
+        if (ref.isGoto) return listOfNotNull(label(ref))
         local(ref, ref.name)?.let { return listOf(it) }
         return listOfNotNull(global(ref.containingFile, ref.name))
     }
@@ -49,19 +49,22 @@ object LuaResolve {
     fun local(place: PsiElement, name: String): LuaNameDecl? {
         var child: PsiElement = place
         var p = place.parent
-        while (p != null && p !is PsiFile) {
-            when (p.node.elementType) {
-                E.BLOCK -> {
+        while (p != null) {
+            when {
+                // the statements of a block, and those of the file
+                p is PsiFile || p.isA(T.BLOCK) -> {
                     var s = child.prevSibling
                     while (s != null) { declsOf(s).lastOrNull { it.name == name }?.let { return it }; s = s.prevSibling }
                 }
-                E.FUNC_BODY -> (p as LuaFuncBody).params.lastOrNull { it.name == name }?.let { return it }
-                E.FOR_NUM, E.FOR_IN -> if (child is LuaBlock) p.children.filterIsInstance<LuaNameDecl>().lastOrNull { it.name == name }?.let { return it }
-                E.LOCAL_FUNCTION -> if (child is LuaFuncBody) p.children.filterIsInstance<LuaNameDecl>().firstOrNull { it.name == name }?.let { return it }
-                E.REPEAT_STMT -> if (child !is LuaBlock) p.children.filterIsInstance<LuaBlock>().firstOrNull()?.let { b ->
+                p.isA(T.FUNC_BODY) -> (p as LuaFuncBody).params.lastOrNull { it.name == name }?.let { return it }
+                p.isA(T.FOR_A_STAT) || p.isA(T.FOR_B_STAT) ->
+                    if (child is LuaBlock) p.children.filterIsInstance<LuaNameDecl>().lastOrNull { it.name == name }?.let { return it }
+                p.isA(T.LOCAL_FUNC_DEF) -> if (child is LuaFuncBody && (p as LuaNameDecl).name == name) return p
+                p.isA(T.REPEAT_STAT) -> if (child !is LuaBlock) p.children.filterIsInstance<LuaBlock>().firstOrNull()?.let { b ->
                     b.children.reversed().forEach { s -> declsOf(s).lastOrNull { it.name == name }?.let { return it } }
                 }
             }
+            if (p is PsiFile) return null
             child = p
             p = p.parent
         }
@@ -69,7 +72,8 @@ object LuaResolve {
     }
 
     private fun declsOf(stmt: PsiElement): List<LuaNameDecl> = when (stmt.node?.elementType) {
-        E.LOCAL_STMT, E.LOCAL_FUNCTION -> stmt.children.filterIsInstance<LuaNameDecl>()
+        T.LOCAL_DEF -> stmt.children.firstOrNull { it.isA(T.NAME_LIST) }?.children?.filterIsInstance<LuaNameDecl>().orEmpty()
+        T.LOCAL_FUNC_DEF -> listOf(stmt as LuaNameDecl)
         else -> emptyList()
     }
 
@@ -169,10 +173,11 @@ object LuaResolve {
                 }
                 is LuaCall -> callType(e)
                 else -> when (e.node.elementType) {
-                    E.PAREN -> typeOf(e.children.firstOrNull { it is LuaElement })
-                    E.BINARY -> {
-                        if (e.node.findChildByType(CHOICE_OPERATORS) == null) return emptyList()
-                        e.children.filter { it is LuaElement }.flatMap { typeOf(it) }.distinct()
+                    T.PAREN_EXPR, T.EXPR_LIST -> typeOf(e.children.firstOrNull { it is LuaElement })
+                    T.BINARY_EXPR -> {
+                        val choice = e.children.any { it.isA(T.BINARY_OP) && it.node.findChildByType(CHOICE_OPERATORS) != null }
+                        if (!choice) return emptyList()
+                        e.children.filter { it is LuaElement && !it.isA(T.BINARY_OP) }.flatMap { typeOf(it) }.distinct()
                     }
                     else -> emptyList()
                 }
@@ -199,11 +204,8 @@ object LuaResolve {
     private fun methodOwner(place: PsiElement): PsiElement? {
         var body = functionOf(place)
         while (body != null) {
-            val stmt = body.parent
-            if (stmt?.node?.elementType == E.FUNCTION_STMT) {
-                val target = stmt.children.firstOrNull { it.node.elementType == E.FUNC_NAME }?.lastChild as? LuaIndexExpr
-                if (target?.isMethod == true) return target.base
-            }
+            val target = body.parent?.children?.firstNotNullOfOrNull { it as? LuaIndexExpr }?.takeIf { it.isFunctionName }
+            if (target?.isMethod == true) return target.base
             body = functionOf(body)
         }
         return null
@@ -216,19 +218,14 @@ object LuaResolve {
     fun valueOf(def: PsiElement): PsiElement? {
         if (def is LuaTableField) return def.value
         val parent = def.parent ?: return null
-        return when (parent.node.elementType) {
-            E.LOCAL_STMT -> {
-                val names = parent.children.filterIsInstance<LuaNameDecl>()
-                val values = parent.children.filter { it is LuaElement && it !is LuaNameDecl }
-                values.getOrNull(names.indexOf(def))
-            }
-            E.TARGETS -> {
-                val stmt = parent.parent ?: return null
-                val targets = parent.children.filter { it is LuaElement }
-                stmt.children.filter { it is LuaElement && it != parent }.getOrNull(targets.indexOf(def))
-            }
-            else -> null
+        val stmt = parent.parent ?: return null
+        val names = when (parent.node.elementType) {
+            T.NAME_LIST -> parent.children.filterIsInstance<LuaNameDecl>()   // local a, b = …
+            T.VAR_LIST -> parent.children.filter { it is LuaElement }         // a, t.b = …
+            else -> return null
         }
+        val values = stmt.children.firstOrNull { it.isA(T.EXPR_LIST) }?.children?.filter { it is LuaElement }.orEmpty()
+        return values.getOrNull(names.indexOf(def))
     }
 
     private fun callType(call: LuaCall): List<PsiElement> {
@@ -252,7 +249,7 @@ object LuaResolve {
 
     /** The table a module file returns (`return M`). */
     fun moduleType(file: PsiFile): List<PsiElement> {
-        val ret = (file as? LuaFile)?.block?.children?.lastOrNull { it.node.elementType == E.RETURN_STMT } ?: return emptyList()
+        val ret = file.children.lastOrNull { it.isA(T.RETURN_STAT) } ?: return emptyList()
         return typeOf(ret.children.firstOrNull { it is LuaElement })
     }
 
@@ -269,16 +266,16 @@ object LuaResolve {
     private const val MAX_ALIASES = 8
 
     fun bodyOf(def: PsiElement): LuaFuncBody? {
-        val parent = def.parent
-        if (parent?.node?.elementType == E.LOCAL_FUNCTION) return PsiTreeUtil.getChildOfType(parent, LuaFuncBody::class.java)
-        if (parent?.node?.elementType == E.FUNC_NAME) return PsiTreeUtil.getChildOfType(parent.parent, LuaFuncBody::class.java)
-        val function = valueOf(def)?.takeIf { it.node.elementType == E.FUNCTION_EXPR } ?: return null
+        // `local function f`, `function f()`: the definition holds its body; `function a.b()`: its statement does
+        if (def.isA(T.LOCAL_FUNC_DEF) || def.isA(T.FUNC_DEF)) return PsiTreeUtil.getChildOfType(def, LuaFuncBody::class.java)
+        if (def is LuaIndexExpr && def.isFunctionName) return PsiTreeUtil.getChildOfType(def.parent, LuaFuncBody::class.java)
+        val function = valueOf(def)?.takeIf { it.isA(T.CLOSURE_EXPR) } ?: return null
         return PsiTreeUtil.getChildOfType(function, LuaFuncBody::class.java)
     }
 
     private fun returnsOf(body: LuaFuncBody): List<PsiElement> =
         PsiTreeUtil.findChildrenOfType(body, LuaElement::class.java)
-            .filter { it.node.elementType == E.RETURN_STMT && functionOf(it) == body }
+            .filter { it.isA(T.RETURN_STAT) && functionOf(it) == body }
             .mapNotNull { r -> r.children.firstOrNull { it is LuaElement } }
 
     // ------------------------------------------------------------ annotations
@@ -305,9 +302,11 @@ object LuaResolve {
     /** Comments and line ends: what may separate the lines of one annotation block, and the block from its statement. */
     private fun inDocBlock(leaf: PsiElement): Boolean = leaf is PsiComment || (leaf is PsiWhiteSpace && leaf.text.count { it == '\n' } < 2)
 
-    /** The annotation lines right above a statement, nearest first. */
-    private fun docAbove(stmt: PsiElement?): Sequence<LuaDocComment> =
-        generateSequence(stmt?.let { PsiTreeUtil.prevLeaf(it) }) { PsiTreeUtil.prevLeaf(it) }.takeWhile(::inDocBlock).filterIsInstance<LuaDocComment>()
+    /** The annotation lines right above a statement, nearest first (the parser binds the last of them to the statement). */
+    private fun docAbove(stmt: PsiElement?): Sequence<LuaDocComment> {
+        val code = stmt?.let { s -> generateSequence(PsiTreeUtil.firstChild(s)) { PsiTreeUtil.nextLeaf(it) }.firstOrNull { !inDocBlock(it) } }
+        return generateSequence(code?.let { PsiTreeUtil.prevLeaf(it) }) { PsiTreeUtil.prevLeaf(it) }.takeWhile(::inDocBlock).filterIsInstance<LuaDocComment>()
+    }
 
     private fun leavesBelow(doc: LuaDocComment): Sequence<PsiElement> = generateSequence(PsiTreeUtil.nextLeaf(doc)) { PsiTreeUtil.nextLeaf(it) }
 
@@ -319,13 +318,14 @@ object LuaResolve {
     private fun documented(cls: LuaDocDeclaration): PsiElement? {
         val stmt = leavesBelow(cls).firstOrNull { !inDocBlock(it) }?.takeIf { it !is PsiWhiteSpace }?.let(::statementOf) ?: return null
         return when (stmt.node.elementType) {
-            E.LOCAL_STMT -> stmt.children.firstOrNull { it is LuaNameDecl }
-            E.ASSIGN_STMT -> stmt.firstChild?.firstChild
+            T.LOCAL_DEF -> declsOf(stmt).firstOrNull()
+            T.ASSIGN_STAT -> stmt.children.firstOrNull { it.isA(T.VAR_LIST) }?.children?.firstOrNull { it is LuaElement }
             else -> null
         }
     }
 
-    private fun statementOf(e: PsiElement): PsiElement? = generateSequence(e) { it.parent }.firstOrNull { it.parent is LuaBlock }
+    private fun statementOf(e: PsiElement): PsiElement? =
+        generateSequence(e) { it.parent }.firstOrNull { it.parent is LuaBlock || it.parent is PsiFile }
 
     /** The class [name], the value of the definition it documents, then its parent classes likewise. */
     private fun classTypes(name: String?, from: PsiFile, seen: MutableSet<String> = HashSet()): List<PsiElement> {
@@ -338,10 +338,10 @@ object LuaResolve {
     private fun declaredTypes(def: PsiElement): List<PsiElement> {
         if (def is LuaDocComment) return classTypes(def.typeName.takeIf { def.tag == LuaTag.FIELD }, def.containingFile)
         val parent = def.parent ?: return emptyList()
-        val doc = when (parent.node.elementType) {
-            E.PARAMS -> docAbove(statementOf(parent)).firstOrNull { it.tag == LuaTag.PARAM && it.annotatedName == def.text }
-            E.LOCAL_STMT -> docAbove(parent).firstOrNull { it.tag in VALUE_TAGS }
-            E.TARGETS -> docAbove(parent.parent).firstOrNull { it.tag in VALUE_TAGS }
+        val doc = when {
+            def is LuaNameDecl && def.isParameter -> docAbove(statementOf(parent)).firstOrNull { it.tag == LuaTag.PARAM && it.annotatedName == def.name }
+            parent.isA(T.NAME_LIST) -> docAbove(parent.parent).firstOrNull { it.tag in VALUE_TAGS }
+            parent.isA(T.VAR_LIST) -> docAbove(parent.parent).firstOrNull { it.tag in VALUE_TAGS }
             else -> null
         } ?: return emptyList()
         val name = when (doc.tag) {
@@ -363,11 +363,10 @@ object LuaRequire {
     private val ROOT_FOLDERS = listOf("lua", "src", "lib")
 
     fun referenceOf(literal: LuaLiteral): LuaRequireReference? {
-        val args = literal.parent?.takeIf { it.node.elementType == E.ARGS } ?: return null
-        val call = args.parent as? LuaCall ?: return null
+        val call = literal.parent?.parent as? LuaCall ?: return null
+        if (call.argList != literal.parent || call.args.firstOrNull() != literal) return null
         val callee = call.callee as? LuaNameRef ?: return null
-        val dotted = CALLS[callee.text] ?: return null
-        if (args.children.firstOrNull { it is LuaElement } != literal) return null
+        val dotted = CALLS[callee.name] ?: return null
         val value = literal.stringValue?.takeIf { it.isNotEmpty() } ?: return null
         return LuaRequireReference(literal, value, dotted)
     }

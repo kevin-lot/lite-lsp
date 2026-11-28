@@ -67,12 +67,13 @@ The first build creates `.intellijPlatform/` (~4 GB, gitignored).
     imported from).
 - Parsers, for every language (the formats are outside these rules: regex rules, no parser):
   - Where the tree comes from, in order of preference: (1) an imported Grammar-Kit grammar, the parser generated from
-    it (Rust, Dart, Protobuf, Shell, Groovy); (2) an imported hand-written parser (Kotlin, Python); (3) only when neither is
-    possible, a partial parser written for Lite (TypeScript/JavaScript, QML, Scala, Markdown).
+    it (Rust, Dart, Protobuf, Shell, Groovy); (2) an imported hand-written parser (Kotlin, Python, Lua); (3) only when
+    neither is possible, a partial parser written for Lite (TypeScript/JavaScript, QML, Scala, Markdown).
   - Import as soon as possible, that is when: the upstream is safe (official: the language's authors or JetBrains;
-    any other source is an exception the user approves, listed here: none yet); its license is compatible (Apache 2.0,
-    MIT, BSD); the lexer and grammar or parser come without the upstream's PSI, stubs or services; and it is Java,
-    Kotlin or a `.bnf`. The import is pinned to a commit in `tools/upstream.py`.
+    any other source is an exception the user approves, listed here: EmmyLua for Lua, JetBrains' plugin being closed
+    source); its license is compatible (Apache 2.0, MIT, BSD); the lexer and grammar or parser come without the
+    upstream's PSI, stubs or services; and it is Java, Kotlin or a `.bnf`. The import is pinned to a commit in
+    `tools/upstream.py`.
   - PSI: no generated or imported PSI classes. The tree's nodes are generic; only declarations (named elements, for
     rename and Find Usages) and references (for Ctrl/Cmd+Click) get a hand-written class, chosen from the node's type.
     For a Grammar-Kit grammar, this is `generate=[psi="no"]`.
