@@ -1,14 +1,23 @@
 package me.kevinlot.lite.shell
 
 import com.intellij.extapi.psi.PsiFileBase
+import com.intellij.lang.ASTNode
 import com.intellij.lang.Language
+import com.intellij.lang.ParserDefinition
+import com.intellij.lang.PsiParser
+import com.intellij.lexer.Lexer
 import com.intellij.openapi.fileTypes.LanguageFileType
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.IconLoader
 import com.intellij.psi.FileViewProvider
-import com.intellij.psi.TokenType
-import com.intellij.psi.tree.IElementType
+import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
+import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.TokenSet
 import javax.swing.Icon
+import me.kevinlot.lite.shell.upstream.ShLexer
+import me.kevinlot.lite.shell.upstream.ShParser
+import me.kevinlot.lite.shell.upstream.ShTokenTypes
 
 /** POSIX sh, bash and zsh: one language (their common syntax; zsh/bash extensions are tolerated). */
 object ShLanguage : Language("LiteShell") {
@@ -30,46 +39,18 @@ class ShFile(viewProvider: FileViewProvider) : PsiFileBase(viewProvider, ShLangu
     override fun toString(): String = "Shell file"
 }
 
-class ShTokenType(debugName: String) : IElementType(debugName, ShLanguage)
+/** The lexer and parser imported from intellij-community (`tools/import_shell.py`); the PSI is [ShPsi]. */
+class ShParserDefinition : ParserDefinition {
+    override fun createLexer(project: Project?): Lexer = ShLexer()
+    override fun createParser(project: Project?): PsiParser = ShParser()
+    override fun getFileNodeType(): IFileElementType = FILE
+    override fun getCommentTokens(): TokenSet = ShTokenTypes.commentTokens
+    override fun getStringLiteralElements(): TokenSet = ShTokenTypes.stringLiterals
+    override fun getWhitespaceTokens(): TokenSet = ShTokenTypes.whitespaceTokens
+    override fun createElement(node: ASTNode): PsiElement = ShPsi.create(node)
+    override fun createFile(viewProvider: FileViewProvider): PsiFile = ShFile(viewProvider)
 
-object ShTokens {
-    private fun t(name: String) = ShTokenType(name)
-    val WORD = t("WORD")
-    val ASSIGN_NAME = t("ASSIGN_NAME")         // NAME= / NAME+= / NAME[i]= at the start of a word
-    val VAR = t("VAR")                         // $name, $1, $@
-    val VAR_NAME = t("VAR_NAME")               // name inside ${…} and $((…))
-    val PARAM_START = t("\${"); val PARAM_END = t("PARAM_END"); val PARAM_TEXT = t("PARAM_TEXT"); val PARAM_OP = t("PARAM_OP")
-    val SUBST_START = t("\$("); val SUBST_END = t("SUBST_END")   // $( … ) and <( … ) / >( … )
-    val ARITH_START = t("\$(("); val ARITH_END = t("))"); val ARITH_OP = t("ARITH_OP")
-    val BACKTICK_START = t("`"); val BACKTICK_END = t("BACKTICK_END")
-    val STRING_SINGLE = t("STRING_SINGLE")     // '…' and $'…'
-    val DQUOTE_START = t("\""); val DQUOTE_END = t("DQUOTE_END"); val STRING_TEXT = t("STRING_TEXT")
-    val HEREDOC_OP = t("<<"); val HEREDOC_DELIM = t("HEREDOC_DELIM"); val HEREDOC_TEXT = t("HEREDOC_TEXT"); val HEREDOC_END = t("HEREDOC_END")
-    val NUMBER = t("NUMBER")
-    val COMMENT = t("COMMENT")
-    val NEWLINE = t("NEWLINE")
-    val SEMI = t(";"); val CASE_END = t(";;"); val AMP = t("&"); val AND_AND = t("&&"); val OR_OR = t("||"); val PIPE = t("|")
-    val LPAR = t("("); val RPAR = t(")"); val LBRACE = t("{"); val RBRACE = t("}"); val TEST_START = t("[["); val TEST_END = t("]]")
-    val REDIRECT = t("REDIRECT")
-    val WHITE_SPACE: IElementType = TokenType.WHITE_SPACE
-    val BAD_CHARACTER: IElementType = TokenType.BAD_CHARACTER
-
-    val KEYWORDS: Map<String, ShTokenType> = listOf(
-        "if", "then", "else", "elif", "fi", "for", "in", "while", "until", "do", "done", "case", "esac", "function", "select", "time", "coproc",
-    ).associateWith { t(it.uppercase() + "_KEYWORD") }
-
-    fun kw(text: String): ShTokenType = KEYWORDS.getValue(text)
-
-    val KEYWORD_SET = TokenSet.create(*KEYWORDS.values.toTypedArray())
-    val COMMENTS = TokenSet.create(COMMENT)
-    val WHITESPACES = TokenSet.create(TokenType.WHITE_SPACE)
-    val STRINGS = TokenSet.create(STRING_SINGLE, STRING_TEXT, HEREDOC_TEXT)
-    /** Parts of a word: adjacent ones (no blank between) form one shell word. */
-    val WORD_PARTS = TokenSet.orSet(
-        TokenSet.create(
-            WORD, ASSIGN_NAME, VAR, PARAM_START, SUBST_START, ARITH_START, BACKTICK_START, STRING_SINGLE, DQUOTE_START, NUMBER, LBRACE, RBRACE,
-            TEST_START, TEST_END,
-        ),
-        KEYWORD_SET,
-    )
+    companion object {
+        val FILE = IFileElementType("LITE_SHELL_FILE", ShLanguage)
+    }
 }

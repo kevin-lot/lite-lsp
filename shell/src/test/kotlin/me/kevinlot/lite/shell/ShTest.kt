@@ -10,6 +10,7 @@ import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
+import me.kevinlot.lite.shell.upstream.ShLexer
 
 class ShTest : BasePlatformTestCase() {
 
@@ -76,6 +77,10 @@ class ShTest : BasePlatformTestCase() {
     /** The editor re-lexes from the nearest token whose state is 0: the tokens must come out the same. */
     fun `test a line continuation ends a keyword`() = parses("if [ -z \"\$x\" ]; then\\\n\techo empty;\\\nfi\nfor f in a b; do\\\n  echo \$f;\\\ndone\n")
 
+    fun `test a word may hold any non-ASCII character`() = parses("icon=🚨\n(( n < 90 )) && icon=🔥\necho \"\$icon\" é\n")
+
+    fun `test a dollar string in an expansion pattern`() = parses("local s=\${1//\$'\\e'\\[+([0-9;])m/}\ns=\${s//\$'\\xef'/}\n")
+
     fun `test lexing restarts at any state 0 token`() {
         val text = "cat <<EOF >out\nhello \$who\nEOF\necho \"a \$b\" \$(( c + 1 )) <<-'X'\n\tbody\n\tX\n"
         fun tokens(from: Int): List<Triple<String, Int, Int>> {
@@ -84,7 +89,7 @@ class ShTest : BasePlatformTestCase() {
             return generateSequence { lexer.tokenType?.let { type -> Triple(type.toString(), lexer.tokenStart, lexer.state).also { lexer.advance() } } }.toList()
         }
         val all = tokens(0)
-        assertTrue(all.any { it.first == "HEREDOC_TEXT" })
+        assertTrue(all.any { it.first == "HEREDOC_CONTENT" })
         all.forEachIndexed { i, (_, start, state) -> if (state == 0) assertEquals("restart at $start", all.drop(i), tokens(start)) }
     }
 
@@ -93,6 +98,7 @@ class ShTest : BasePlatformTestCase() {
     fun `test function call`() = one("<def>greet() { echo hi; }\n<ref>greet")
     fun `test function keyword`() = one("function <def>build { make; }\nif true; then <ref>build; fi")
     fun `test function with dash`() = one("<def>my-tool() { :; }\nx=$(<ref>my-tool)")
+    fun `test function in a nested substitution`() = one("<def>name() { :; }\nx=$(<ref>name $(readlink /proc/$$/exe))")
     fun `test function defined later`() = one("main() { <ref>helper; }\n<def>helper() { :; }\nmain")
     fun `test external command`() = one("<ref>grep foo bar")
 
@@ -105,6 +111,19 @@ class ShTest : BasePlatformTestCase() {
     fun `test local is not global`() = one("<def>x=global\nf() { local x=inner; }\necho \$<ref>x")
     fun `test for variable`() = one("for <def>file in *; do echo \"\$<ref>file\"; done")
     fun `test read variable`() = one("while read -r <def>line; do echo \"\$<ref>line\"; done < f")
+    fun `test read after an assignment`() = one("IFS=, read -r <def>first rest < f\necho \"\$<ref>first\"")
+    fun `test read after an empty assignment`() = one("f() {\n  local <def>line\n  while IFS= read -r <ref>line; do :; done < f\n}")
+    fun `test quoted heredoc expands nothing`() {
+        myFixture.configureByText("a.sh", "who=me\ncat <<\\EOF\nhello \$who\nEOF\ncat <<'X'\n\$who\nX\n")
+        assertNull(myFixture.file.findReferenceAt(myFixture.file.text.indexOf("\$who") + 1))
+        assertNull(myFixture.file.findReferenceAt(myFixture.file.text.lastIndexOf("\$who") + 1))
+    }
+    fun `test a test option is not a command`() {
+        myFixture.configureByText("a.sh", "[[ ! -S /run/x ]] && [ ! -t 0 ]\n")
+        assertNull(myFixture.file.findReferenceAt(myFixture.file.text.indexOf("-S") + 1))
+    }
+    fun `test an assignment argument of echo declares nothing`() = one("echo ID=\"\$ID\"\necho \$<ref>ID")
+    fun `test command after an assignment`() = one("<def>run() { :; }\nLANG=C <ref>run")
     fun `test export`() = one("export <def>PATH_EXTRA=/opt\necho \$<ref>PATH_EXTRA")
     fun `test heredoc variable`() = one("<def>who=me\ncat <<EOF\nhello \$<ref>who\nEOF")
     fun `test reassignment points to the first assignment`() = one("<def>COUNT=0\nfor f in *; do <ref>COUNT=1; done")
@@ -167,7 +186,10 @@ class ShTest : BasePlatformTestCase() {
 
     // ---------------------------------------------------------------- real code (read-only, optional)
 
-    /** LITE_SH_CORPUS=<dir:dir>: every shell script (by extension or `#!` line) must parse. */
+    /**
+     * LITE_SH_CORPUS=<dir:dir>: every shell script (by extension or `#!` line) must parse. `LITE_SH_TARGETS=<file>` writes
+     * every reference with its targets, to compare two versions with `diff`.
+     */
     fun `test corpus parses`() {
         val dirs = System.getenv("LITE_SH_CORPUS")?.split(':')?.map(::File) ?: return
         dirs.forEach { VfsRootAccess.allowRootAccess(testRootDisposable, it.path) }
@@ -178,14 +200,28 @@ class ShTest : BasePlatformTestCase() {
                     runCatching { f.bufferedReader().use { it.readLine() } }.getOrNull()?.let { shebang.containsMatchIn(it) } == true)
             }.toList()
         }
-        val broken = files.mapNotNull { f ->
+        val targets = mutableListOf<String>()
+        var resolved = 0
+        val broken = files.sortedBy { it.path }.mapNotNull { f ->
             val text = runCatching { f.readText() }.getOrNull() ?: return@mapNotNull null
             val psi = PsiFileFactory.getInstance(project).createFileFromText("x.sh", ShFileType, text)
+            PsiTreeUtil.processElements(psi) { e ->
+                for (ref in e.references) {
+                    if (ref !is PsiPolyVariantReference) continue
+                    val to = ref.multiResolve(false).mapNotNull { it.element }.filter { it.containingFile == psi }
+                        .map { (it as? PsiNameIdentifierOwner)?.nameIdentifier?.textOffset ?: it.textOffset }.sorted()
+                    if (to.isNotEmpty()) resolved++
+                    targets += "${f.path}:${ref.absoluteRange.startOffset} ${ref.canonicalText} -> ${to.joinToString(" ")}"
+                }
+                true
+            }
             PsiTreeUtil.findChildOfType(psi, PsiErrorElement::class.java)?.let {
                 "${f.path}:${text.substring(0, it.textOffset).count { c -> c == '\n' } + 1}: ${it.errorDescription} '${text.substring(it.textOffset).take(40).replace('\n', ' ')}'"
             }
         }
-        println("shell corpus: ${files.size - broken.size}/${files.size} files without errors\n" + broken.take(30).joinToString("\n"))
+        System.getenv("LITE_SH_TARGETS")?.let { File(it).writeText(targets.joinToString("\n", postfix = "\n")) }
+        println("shell corpus: ${files.size - broken.size}/${files.size} files without errors, $resolved/${targets.size} references resolved\n" +
+            broken.take(30).joinToString("\n"))
         assertTrue(broken.size * 100 <= files.size * 2)
     }
 

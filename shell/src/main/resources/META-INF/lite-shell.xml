@@ -12,6 +12,7 @@
         <lang.commenter language="LiteShell" implementationClass="me.kevinlot.lite.shell.ShCommenter"/>
         <lang.findUsagesProvider language="LiteShell" implementationClass="me.kevinlot.lite.shell.ShFindUsagesProvider"/>
         <lang.refactoringSupport language="LiteShell" implementationClass="me.kevinlot.lite.shell.ShRefactoringSupportProvider"/>
+        <targetElementEvaluator language="LiteShell" implementationClass="me.kevinlot.lite.shell.ShTargetElementEvaluator"/>
         <lang.namesValidator language="LiteShell" implementationClass="me.kevinlot.lite.shell.ShNamesValidator"/>
     </extensions>
 </idea-plugin>

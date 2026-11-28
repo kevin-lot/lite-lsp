@@ -318,8 +318,8 @@ sh, bash and zsh. A script without extension is recognised by its `#!` line (int
   later assignments → the first; `source` / `.` files and what they define (relative, `$(dirname "$0")/…`, `~/…`).
 - **Highlighting**: heredocs, `$( )`, `${ }`, `$(( ))`.
 - **Limits**: variables are resolved statically (first assignment of the script, `local` of the enclosing function,
-  sourced scripts); environment variables and external commands are left unresolved. `((cmd)…)` (a subshell written
-  without a space) is read as arithmetic, as bash itself first tries.
+  sourced scripts); environment variables and external commands are left unresolved. The syntax is that of the
+  intellij-community grammar (see [Upstream code](#upstream-code)), with four forms it misread fixed.
 
 ### fish
 
@@ -735,7 +735,9 @@ scala/      Scala 2 and 3 (sources, scripts, sbt files): string-aware lexer (int
 groovy/     Groovy (scripts, classes, Gradle build scripts, Jenkinsfiles): string-aware lexer (GString interpolation,
             slashy strings), tolerant recursive-descent parser, lexical resolve, class index, Jenkins steps
 lua/        Lua: lexer, recursive-descent parser, scopes, `require` and table-field resolution
-shell/      Shell (sh, bash, zsh): context-tracking lexer (quotes, expansions, heredocs), command parser, resolve
+shell/      Shell (sh, bash, zsh): declarations and references chosen by node type (a word declares by its command:
+            `local x`, `read x`), resolve, sourced scripts
+            shell/src/upstream/java + src/main/grammars: lexer/grammar imported from intellij-community (do not edit)
 markdown/   Markdown: line lexer, links/anchors/definitions, code blocks injected with the Lite language of their fence,
             preview (intellij-markdown → HTML → Swing, beside the editor), Mermaid blocks drawn with Java2D
 protobuf/   Protocol Buffers: PSI over the imported grammar, protoc-style package/scope resolution, imports
@@ -769,6 +771,9 @@ of formats; the others are one flat package (`me.kevinlot.lite.<module>`).
   [`tools/import_kotlin.py`](tools/import_kotlin.py): stubs and KDoc parsing removed, eager parsing; the token ids come from its `core/language.syntax`.
 - Python lexer/parser: [intellij-community](https://github.com/JetBrains/intellij-community) (Apache 2.0) via
   [`tools/import_python.py`](tools/import_python.py).
+- Shell lexer/grammar: [intellij-community](https://github.com/JetBrains/intellij-community) (`plugins/sh`, Apache
+  2.0) via [`tools/import_shell.py`](tools/import_shell.py): their PSI and lazy blocks dropped, four forms patched (see
+  `shell/src/upstream/README.md`). License: `shell/THIRD_PARTY_LICENSE-intellij-community.txt`.
 - Protocol Buffers lexer/grammar: [protoeditor](https://github.com/JetBrains/intellij-plugins/tree/master/protobuf)
   (Apache 2.0) via [`tools/import_protobuf.py`](tools/import_protobuf.py): their PSI dropped, aggregate option
   values `{ … }` skipped as a balanced block; Google's well-known types (BSD-3) copied as is. Licenses:
@@ -777,13 +782,13 @@ of formats; the others are one flat package (`me.kevinlot.lite.<module>`).
   Apache 2.0) via [`tools/import_dart.py`](tools/import_dart.py): their PSI dropped, a documentation comment kept as one
   token, four rules patched for forms the grammar rejects (see `dart/src/upstream/README.md`). License: `dart/THIRD_PARTY_LICENSE-dart-intellij.txt`.
 - Checked against, without copied code: the grammars of the official or reference projects, each read under its
-  license — Rego ([opa-idea-plugin](https://github.com/open-policy-agent/opa-idea-plugin), MIT), Shell, YAML, TOML and
+  license — Rego ([opa-idea-plugin](https://github.com/open-policy-agent/opa-idea-plugin), MIT), YAML, TOML and
   Markdown (intellij-community, Apache 2.0), Makefile (MIT), Handlebars, Gherkin and Terraform (Apache 2.0) in
   [intellij-plugins](https://github.com/JetBrains/intellij-plugins), Scala ([scala/scala](https://github.com/scala/scala) language specification and [intellij-scala](https://github.com/JetBrains/intellij-scala) `_ScalaCoreLexer.flex`, both Apache 2.0), Groovy ([apache/groovy](https://github.com/apache/groovy) `GroovyLexer.g4` and intellij-community `groovy.flex`, Apache 2.0), Lua (EmmyLua, Apache 2.0), HOCON (intellij-hocon,
   Apache 2.0), JFlex (Grammar-Kit, Apache 2.0), D2 (keyword list of d2, MPL-2.0), Mermaid (MIT), Bruno (MIT), Jinja (BSD-3), just (CC0), Dotenv (MIT), Properties (intellij-community, Apache 2.0), ignore files
   (Apache 2.0), KDL (intellij-kdl, MIT), CSV (intellij-csv-validator, Apache 2.0), QML (intellij-qml, MIT). The French
   and English Gherkin keywords come from Cucumber's `gherkin-languages.json` (MIT).
-- Everything else (TypeScript/JavaScript, QML, Scala, Groovy, Lua, Shell, fish, Markdown, Rego, Handlebars/Mustache, Jinja2, D2, Mermaid, Bruno, Gherkin, JFlex, Grammar-Kit BNF, the formats) is written for this plugin.
+- Everything else (TypeScript/JavaScript, QML, Scala, Groovy, Lua, fish, Markdown, Rego, Handlebars/Mustache, Jinja2, D2, Mermaid, Bruno, Gherkin, JFlex, Grammar-Kit BNF, the formats) is written for this plugin.
 
 ## Develop
 
@@ -820,7 +825,7 @@ Optional real-world inputs (read-only; run with `--rerun --no-configuration-cach
 | `LITE_DART_CORPUS=<dir:dir>`, `LITE_DART_SDK=<flutter root>` | dart | parsing (≤ 2% of files with errors), share of names resolved; names of a Flutter widget through the real SDK |
 | `LITE_GROOVY_CORPUS=<dir:dir>` | groovy | lexing and parsing (≤ 2% of files with errors); share of references resolved |
 | `LITE_LUA_CORPUS=<dir:dir>` | lua | parsing; names and fields resolved |
-| `LITE_SH_CORPUS=<dir:dir>` | shell | parsing |
+| `LITE_SH_CORPUS=<dir:dir>`, `LITE_SH_TARGETS=<file>` | shell | parsing; references resolved, written with their targets to compare two versions |
 | `LITE_MD_CORPUS=<dir:dir>` | markdown | links resolved; every ` ```mermaid ` block drawn into `markdown/build/mermaid/` |
 | `LITE_PROTO_CORPUS=<dir>` | protobuf | parsing; names resolved |
 | `LITE_FMT_CORPUS=<dir:dir>` | formats | lexing; links resolved (YAML `$ref` included); cron expressions, scripts and Serverless references found |
