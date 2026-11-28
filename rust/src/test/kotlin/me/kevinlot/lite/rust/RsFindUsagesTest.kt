@@ -7,8 +7,10 @@ import com.intellij.psi.search.SearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import me.kevinlot.lite.rust.psi.RsFunction
+import me.kevinlot.lite.rust.psi.RsElementTypes
+import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.RsPatBinding
+import me.kevinlot.lite.rust.psi.descendant
 
 /** Find Usages = ReferencesSearch with the scope picked in the dialog: it must be honoured. */
 class RsFindUsagesTest : BasePlatformTestCase() {
@@ -16,12 +18,12 @@ class RsFindUsagesTest : BasePlatformTestCase() {
     private fun usages(target: PsiNamedElement, scope: SearchScope): List<String> =
         ReferencesSearch.search(target, scope).findAll().map { it.element.containingFile.name }.sorted()
 
-    private fun setup(): RsFunction {
+    private fun setup(): RsNamedElement {
         myFixture.addFileToProject("src/lib.rs", "mod util; mod a; mod b;")
         val util = myFixture.addFileToProject("src/util.rs", "pub fn helper() {}")
         myFixture.addFileToProject("src/a.rs", "fn f() { crate::util::helper(); crate::util::helper(); }")
         myFixture.addFileToProject("src/b.rs", "fn g() { crate::util::helper(); }")
-        return PsiTreeUtil.findChildOfType(util, RsFunction::class.java)!!
+        return util.descendant(RsElementTypes.FUNCTION) as RsNamedElement
     }
 
     fun `test project scope finds every usage`() {

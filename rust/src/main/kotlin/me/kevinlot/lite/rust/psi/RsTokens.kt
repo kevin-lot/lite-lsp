@@ -1,7 +1,6 @@
 // Token sets derived from intellij-rust (MIT, see THIRD_PARTY_LICENSE-intellij-rust.txt).
 package me.kevinlot.lite.rust.psi
 
-import com.intellij.psi.PsiElement
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.rust.RsLanguage
@@ -11,14 +10,10 @@ import me.kevinlot.lite.rust.parser.RustParserDefinition.Companion.INNER_BLOCK_D
 import me.kevinlot.lite.rust.parser.RustParserDefinition.Companion.INNER_EOL_DOC_COMMENT
 import me.kevinlot.lite.rust.parser.RustParserDefinition.Companion.OUTER_BLOCK_DOC_COMMENT
 import me.kevinlot.lite.rust.parser.RustParserDefinition.Companion.OUTER_EOL_DOC_COMMENT
-import me.kevinlot.lite.rust.psi.*
 import me.kevinlot.lite.rust.psi.RsElementTypes.*
 
 open class RsTokenType(debugName: String) : IElementType(debugName, RsLanguage)
 class RsElementType(debugName: String) : IElementType(debugName, RsLanguage)
-
-/** Marker for elements that directly contain items (file, inline `mod`, block). */
-interface RsItemsOwner : PsiElement
 
 fun tokenSetOf(vararg tokens: IElementType): TokenSet = TokenSet.create(*tokens)
 

@@ -68,7 +68,7 @@ formatting, run/debug and build tool windows: none, by design.
 | | [Log files](#configuration-and-data-formats) | stack frames, `path:line` | — | Ideolog (reading and click; not its filters) |
 | | [SQL](#configuration-and-data-formats) | — | — | Database Tools and SQL (language part) |
 
-Plugin size: ~3.6 MB zipped, every language included (official Rust plugin ~150 MB, official Kotlin plugin ~500 MB, official Python plugins ~325 MB,
+Plugin size: ~3.3 MB zipped, every language included (official Rust plugin ~150 MB, official Kotlin plugin ~500 MB, official Python plugins ~325 MB,
 official JavaScript/TypeScript plugin ~220 MB).
 
 Try every entry in [`playground/`](playground/README.md).
@@ -716,7 +716,7 @@ Build outputs are ignored (`target/`; `bin/`, `build/`, `out/`; `build/`, `dist/
 
 ```
 core/       language-agnostic: library-aware cache, reference base, keys index, rename/find-usages bases, brace/commenter helpers, cycle-safe resolve cache, rainbow brackets
-rust/       Rust: grammar (Grammar-Kit, from intellij-rust), PSI, Cargo, module tree, resolve, types
+rust/       Rust: PSI over the imported grammar (Grammar-Kit, from intellij-rust), Cargo, module tree, resolve, types
 kotlin/     Kotlin: PSI, Gradle classpath, resolve (+ Java bridge), types
             kotlin/src/upstream/java: parser imported from the Kotlin compiler (generated, do not edit)
 python/     Python: PSI, environment (project root, venv, stdlib), resolve + annotation types
@@ -763,7 +763,7 @@ of formats; the others are one flat package (`me.kevinlot.lite.<module>`).
 ## Upstream code
 
 - Rust lexer/grammar: [intellij-rust](https://github.com/intellij-rust/intellij-rust) (MIT, archived January 2024) via
-  [`tools/import_rust.py`](tools/import_rust.py), which also adds the syntax used by today's std
+  [`tools/import_rust.py`](tools/import_rust.py): their PSI dropped; the script also adds the syntax used by today's std
   (`const trait`, `const impl`, `[const]` bounds, `impl(crate) trait`, `safe fn`, `final fn`, `use<..>`).
 - Kotlin lexer/parser: the [Kotlin compiler](https://github.com/JetBrains/kotlin) (Apache 2.0) via
   [`tools/import_kotlin.py`](tools/import_kotlin.py): stubs and KDoc parsing removed, eager parsing; the token ids come from its `core/language.syntax`.
@@ -810,7 +810,7 @@ Optional real-world inputs (read-only; run with `--rerun --no-configuration-cach
 
 | Variable | Module | Measures |
 |---|---|---|
-| `RUST_SRC_LIBRARY=<sysroot>/lib/rustlib/src/rust/library` | rust | std resolution and parsing |
+| `RUST_SRC_LIBRARY=<sysroot>/lib/rustlib/src/rust/library`, `LITE_RUST_TARGETS=<file>` | rust | std resolution and parsing; share of the references of `alloc` resolved, and every target written to the file (to `diff` two versions) |
 | `LITE_KOTLIN_CORPUS=<dir>`, `LITE_KOTLIN_PROJECT=<dir>` | kotlin | parse + highlight every `.kt`; resolution rate with the Gradle-cache jars |
 | `LITE_PYTHON_CORPUS`, `LITE_PYTHON_PROJECT`, `LITE_PYTHON_STDLIB` | python | parsing; resolution rate |
 | `LITE_TS_CORPUS=<dir>`, `LITE_TS_PROJECT=<dir>`, `LITE_TS_LIB=<typescript/lib>` | typescript | parse every `.ts`/`.js`; resolution rate |

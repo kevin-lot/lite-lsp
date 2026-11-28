@@ -17,11 +17,16 @@ import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
 import me.kevinlot.lite.rust.parser.RsLexer
 import me.kevinlot.lite.rust.parser.RustParserDefinition
-import me.kevinlot.lite.rust.psi.*
+import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.rust.psi.RS_DOC_COMMENTS
+import me.kevinlot.lite.rust.psi.RS_EXPRS
 import me.kevinlot.lite.rust.psi.RS_KEYWORDS
 import me.kevinlot.lite.rust.psi.RS_OPERATORS
 import me.kevinlot.lite.rust.psi.RsElementTypes.*
+import me.kevinlot.lite.rust.psi.RsNamedElement
+import me.kevinlot.lite.rust.psi.RsPath
+import me.kevinlot.lite.rust.psi.child
+import me.kevinlot.lite.rust.psi.elementType
 
 /** Color keys, mapped onto the theme's defaults so every color scheme works out of the box. */
 object RsColors {
@@ -99,22 +104,21 @@ class RsSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
  */
 class RsHighlightingAnnotator : Annotator {
     override fun annotate(element: PsiElement, holder: AnnotationHolder) {
-        val (target, color) = when (element) {
-            is RsFunction -> element.nameIdentifier to RsColors.FUNCTION_DECL
-            is RsStructItem, is RsEnumItem, is RsTraitItem, is RsTypeAlias ->
-                (element as RsNamedElementLike).nameIdentifier to RsColors.TYPE
-            is RsTypeParameter -> element.nameIdentifier to RsColors.TYPE_PARAMETER
-            is RsEnumVariant -> element.nameIdentifier to RsColors.ENUM_VARIANT
-            is RsConstant -> element.nameIdentifier to RsColors.CONSTANT
-            is RsNamedFieldDecl -> element.nameIdentifier to RsColors.FIELD
-            is RsFieldLookup -> element.identifier to RsColors.FIELD
-            is RsStructLiteralField -> element.identifier to RsColors.FIELD
-            is RsMethodCall -> element.identifier to RsColors.METHOD_CALL
-            is RsMacroCall -> element.path to RsColors.MACRO
-            is RsMacro -> element.nameIdentifier to RsColors.MACRO
-            is RsOuterAttr, is RsInnerAttr -> element to RsColors.ATTRIBUTE
-            is RsSelfParameter -> element.self to RsColors.SELF
-            is RsPath -> pathColor(element)
+        val name = (element as? RsNamedElement)?.nameIdentifier
+        val (target, color) = when (element.elementType) {
+            FUNCTION -> name to RsColors.FUNCTION_DECL
+            STRUCT_ITEM, ENUM_ITEM, TRAIT_ITEM, TYPE_ALIAS -> name to RsColors.TYPE
+            TYPE_PARAMETER -> name to RsColors.TYPE_PARAMETER
+            ENUM_VARIANT -> name to RsColors.ENUM_VARIANT
+            CONSTANT -> name to RsColors.CONSTANT
+            NAMED_FIELD_DECL -> name to RsColors.FIELD
+            FIELD_LOOKUP, STRUCT_LITERAL_FIELD -> element.child(IDENTIFIER) to RsColors.FIELD
+            METHOD_CALL -> element.child(IDENTIFIER) to RsColors.METHOD_CALL
+            MACRO_CALL -> element.child(PATH) to RsColors.MACRO
+            MACRO -> name to RsColors.MACRO
+            OUTER_ATTR, INNER_ATTR -> element to RsColors.ATTRIBUTE
+            SELF_PARAMETER -> element.child(SELF) to RsColors.SELF
+            PATH -> pathColor(element as RsPath)
             else -> return
         }
         target ?: return
@@ -128,8 +132,8 @@ class RsHighlightingAnnotator : Annotator {
         val name = id.text
         val capitalized = name.first().isUpperCase()
         return when {
-            parent is RsPathType -> id to RsColors.TYPE
-            parent is RsPathExpr && (parent.parent as? RsCallExpr)?.expr == parent ->
+            parent.isA(PATH_TYPE) -> id to RsColors.TYPE
+            parent.isA(PATH_EXPR) && parent.parent.isA(CALL_EXPR) && parent.parent.child(RS_EXPRS) == parent ->
                 id to calleeColor(capitalized)
             parent is RsPath -> id.takeIf { capitalized } to RsColors.TYPE
             else -> id.takeIf { name.length > 1 && name.all { it.isUpperCase() || it == '_' || it.isDigit() } } to RsColors.CONSTANT
@@ -141,9 +145,6 @@ class RsHighlightingAnnotator : Annotator {
         return RsColors.FUNCTION_CALL
     }
 }
-
-/** Common shape of the generated named PSI (they all implement PsiNameIdentifierOwner). */
-private typealias RsNamedElementLike = com.intellij.psi.PsiNameIdentifierOwner
 
 class RsBraceMatcher : me.kevinlot.lite.core.LiteBraceMatcher(
     Triple(LBRACE, RBRACE, true), Triple(LBRACK, RBRACK, false), Triple(LPAREN, RPAREN, false),

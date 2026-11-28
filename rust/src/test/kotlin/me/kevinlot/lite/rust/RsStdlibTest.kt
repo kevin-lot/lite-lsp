@@ -90,6 +90,41 @@ class RsStdlibTest : BasePlatformTestCase() {
         assertTrue("warm resolution too slow: $warm", warm.max() < 1000)
     }
 
+    /**
+     * Share of the references of `alloc` that resolve, and how long it takes. `LITE_SHOW=1` lists the misses;
+     * `LITE_RUST_TARGETS=<file>` writes every reference with its targets, to compare two versions with `diff`.
+     */
+    fun `test alloc resolution rate`() {
+        if (library == null) return
+        val root = myFixture.findFileInTempDir("stdlib/alloc/src")!!
+        val files = mutableListOf<com.intellij.openapi.vfs.VirtualFile>()
+        com.intellij.openapi.vfs.VfsUtilCore.iterateChildrenRecursively(root, null) { if (it.extension == "rs") files += it; true }
+        files.sortBy { it.path }
+        fun where(e: com.intellij.psi.PsiElement) = "${e.containingFile.virtualFile.path.substringAfter("stdlib/")}:${e.textOffset}"
+        val lines = mutableListOf<String>()
+        val misses = mutableListOf<String>()
+        var total = 0
+        var resolved = 0
+        val start = System.nanoTime()
+        for (vf in files) {
+            PsiTreeUtil.processElements(psiManager.findFile(vf)!!) { e ->
+                for (ref in e.references) {
+                    if (ref !is PsiPolyVariantReference) continue
+                    total++
+                    val targets = ref.multiResolve(false).mapNotNull { it.element }.map(::where).sorted()
+                    if (targets.isNotEmpty()) resolved++ else misses += "${where(e)} ${ref.canonicalText}"
+                    lines += "${where(e)} ${ref.canonicalText} -> ${targets.joinToString(" ")}"
+                }
+                true
+            }
+        }
+        val ms = (System.nanoTime() - start) / 1_000_000
+        System.getenv("LITE_RUST_TARGETS")?.let { File(it).writeText(lines.joinToString("\n", postfix = "\n")) }
+        if (System.getenv("LITE_SHOW") != null) println(misses.joinToString("\n"))
+        println("alloc: $resolved/$total references resolved (${resolved * 100 / maxOf(total, 1)}%) in ${files.size} files, $ms ms")
+        assertTrue("$resolved/$total resolved", resolved * 100 >= total * 50)
+    }
+
     /** Today's std must parse: lists the files that still contain a syntax error. */
     fun `test stdlib parses`() {
         if (library == null) return

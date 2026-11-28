@@ -4,41 +4,43 @@ import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiManager
-import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.rust.RsFile
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.cargo.CrateInfo
-import me.kevinlot.lite.rust.psi.RsLitExpr
-import me.kevinlot.lite.rust.psi.RsMetaItem
+import me.kevinlot.lite.rust.psi.RsElementTypes as T
 import me.kevinlot.lite.rust.psi.RsModDeclItem
-import me.kevinlot.lite.rust.psi.RsModItem
-import me.kevinlot.lite.rust.psi.RsOuterAttr
+import me.kevinlot.lite.rust.psi.RsNamedElement
+import me.kevinlot.lite.rust.psi.ancestor
+import me.kevinlot.lite.rust.psi.children
+import me.kevinlot.lite.rust.psi.descendant
+import me.kevinlot.lite.rust.psi.descendants
 
 /**
  * File <-> module mapping (`mod foo;` -> `foo.rs` / `foo/mod.rs`) and crate roots.
- * A module is either an [RsFile] or an inline [RsModItem].
+ * A module is either an [RsFile] or an inline `mod x { … }` (`MOD_ITEM`).
  */
 object ModuleTree {
     private val MOD_RS_NAMES = setOf("mod.rs", "lib.rs", "main.rs")
     private val STD_CRATES = listOf("std", "core", "alloc", "proc_macro", "test")
 
-    fun isModule(e: PsiElement): Boolean = e is RsFile || e is RsModItem
+    fun isModule(e: PsiElement): Boolean = e is RsFile || e.isA(T.MOD_ITEM)
 
     /** Nearest enclosing module (the element itself if it is one). */
-    fun containingMod(e: PsiElement): PsiElement =
-        PsiTreeUtil.getParentOfType(e, RsModItem::class.java, false)
-            ?.takeIf { PsiTreeUtil.isAncestor(it, e, false) }
-            ?: e.containingFile
+    fun containingMod(e: PsiElement): PsiElement {
+        if (e.isA(T.MOD_ITEM)) return e
+        return e.ancestor(T.MOD_ITEM) ?: e.containingFile
+    }
 
-    fun parentOfMod(mod: PsiElement): PsiElement? = when (mod) {
-        is RsModItem -> containingMod(mod.parent)
-        is RsFile -> declOf(mod)?.let { containingMod(it) }
+    fun parentOfMod(mod: PsiElement): PsiElement? = when {
+        mod.isA(T.MOD_ITEM) -> containingMod(mod.parent)
+        mod is RsFile -> declOf(mod)?.let { containingMod(it) }
         else -> null
     }
 
-    fun modName(mod: PsiElement): String? = when (mod) {
-        is RsModItem -> mod.name
-        is RsFile -> declOf(mod)?.name
+    fun modName(mod: PsiElement): String? = when {
+        mod.isA(T.MOD_ITEM) -> (mod as RsNamedElement).name
+        mod is RsFile -> declOf(mod)?.name
         else -> null
     }
 
@@ -79,12 +81,12 @@ object ModuleTree {
     }
 
     private fun modDecls(file: RsFile): List<RsModDeclItem> =
-        cached(file, MOD_DECLS_KEY) { PsiTreeUtil.findChildrenOfType(file, RsModDeclItem::class.java).toList() }
+        cached(file, MOD_DECLS_KEY) { file.descendants(T.MOD_DECL_ITEM).filterIsInstance<RsModDeclItem>() }
 
     /** Directory holding the files of [mod]'s child modules. */
-    fun modDir(mod: PsiElement): VirtualFile? = when (mod) {
-        is RsModItem -> modDir(containingMod(mod.parent))?.findChild(mod.name ?: return null)
-        is RsFile -> {
+    fun modDir(mod: PsiElement): VirtualFile? = when {
+        mod.isA(T.MOD_ITEM) -> modDir(containingMod(mod.parent))?.findChild((mod as RsNamedElement).name ?: return null)
+        mod is RsFile -> {
             val vf = mod.originalFile.virtualFile
             when {
                 vf == null -> null
@@ -131,10 +133,10 @@ object ModuleTree {
     fun edition(root: RsFile): String = effectiveCrateInfo(root)?.edition ?: "2021"
 
     private fun pathAttr(decl: RsModDeclItem): String? =
-        PsiTreeUtil.getChildrenOfTypeAsList(decl, RsOuterAttr::class.java).firstNotNullOfOrNull { attr ->
-            val meta = PsiTreeUtil.findChildOfType(attr, RsMetaItem::class.java) ?: return@firstNotNullOfOrNull null
+        decl.children(T.OUTER_ATTR).firstNotNullOfOrNull { attr ->
+            val meta = attr.descendant(T.META_ITEM) ?: return@firstNotNullOfOrNull null
             if (meta.firstChild?.text != "path") return@firstNotNullOfOrNull null
-            PsiTreeUtil.findChildOfType(meta, RsLitExpr::class.java)?.text?.trim('"')
+            meta.descendant(T.LIT_EXPR)?.text?.trim('"')
         }
 
     private val MOD_DECL_KEY = Key.create<com.intellij.psi.util.CachedValue<RsFile?>>("lite.rs.modDecl")

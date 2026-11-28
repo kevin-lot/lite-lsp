@@ -4,14 +4,19 @@ import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiManager
 import com.intellij.psi.search.GlobalSearchScope
-import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.psi.tree.TokenSet
 import com.intellij.util.indexing.FileBasedIndex
 import com.intellij.util.indexing.ID
 import me.kevinlot.lite.rust.RsFile
 import me.kevinlot.lite.rust.RsFileType
 import me.kevinlot.lite.rust.cargo.CargoProjects
-import me.kevinlot.lite.rust.psi.*
-import me.kevinlot.lite.rust.psi.ext.RsNamedElement
+import me.kevinlot.lite.rust.psi.RS_TYPES
+import me.kevinlot.lite.rust.psi.RsElementTypes as T
+import me.kevinlot.lite.rust.psi.RsNamedElement
+import me.kevinlot.lite.rust.psi.RsPath
+import me.kevinlot.lite.rust.psi.child
+import me.kevinlot.lite.rust.psi.descendants
+import me.kevinlot.lite.rust.psi.elementType
 
 abstract class RsKeysIndex : me.kevinlot.lite.core.LiteKeysIndex<RsFile>(RsFileType, RsFile::class.java)
 
@@ -23,12 +28,12 @@ class RsItemNameIndex : RsKeysIndex() {
     companion object {
         val KEY = ID.create<String, Void>("lite.rust.itemName")
 
+        private val INDEXED = TokenSet.create(
+            T.FUNCTION, T.STRUCT_ITEM, T.ENUM_ITEM, T.TRAIT_ITEM, T.TYPE_ALIAS, T.CONSTANT, T.MACRO, T.ENUM_VARIANT, T.MOD_ITEM,
+        )
+
         fun indexedItems(file: RsFile): List<RsNamedElement> =
-            PsiTreeUtil.findChildrenOfAnyType(
-                file, RsFunction::class.java, RsStructItem::class.java, RsEnumItem::class.java, RsTraitItem::class.java,
-                RsTypeAlias::class.java, RsConstant::class.java, RsMacro::class.java, RsEnumVariant::class.java,
-                RsModItem::class.java,
-            ).filterIsInstance<RsNamedElement>()
+            file.descendants(INDEXED).filterIsInstance<RsNamedElement>()
 
         /** Items named [name] visible from [place]'s project (its files + libraries), see [me.kevinlot.lite.core.ProjectLayout]. */
         fun find(place: PsiElement, name: String): List<RsNamedElement> = find(place.project, name, me.kevinlot.lite.rust.cargo.CargoProjects.scopeOf(place))
@@ -51,24 +56,23 @@ class RsItemNameIndex : RsKeysIndex() {
 class RsImplIndex : RsKeysIndex() {
     override fun getName(): ID<String, Void> = KEY
     override fun keys(file: RsFile): Collection<String> =
-        PsiTreeUtil.findChildrenOfType(file, RsImplItem::class.java).mapNotNull { implSelfName(it) }.toSet()
+        file.descendants(T.IMPL_ITEM).mapNotNull { implSelfName(it) }.toSet()
 
     companion object {
         val KEY = ID.create<String, Void>("lite.rust.impl")
 
-        fun implSelfName(impl: RsImplItem): String? = typeName(impl.typeReference)
+        fun implSelfName(impl: PsiElement): String? = typeName(impl.child(RS_TYPES))
 
-        fun typeName(ty: RsTypeReference?): String? = when (ty) {
-            is RsPathType -> ty.path.identifier?.text ?: ty.path.cself?.text
-            is RsRefLikeType -> typeName(ty.typeReference)
-            is RsArrayType -> "[]"
-            is RsTupleType -> "()"
-            is RsUnitType -> "()"
+        fun typeName(ty: PsiElement?): String? = when (ty?.elementType) {
+            T.PATH_TYPE -> (ty!!.child(T.PATH) as RsPath).let { it.identifier?.text ?: it.child(T.CSELF)?.text }
+            T.REF_LIKE_TYPE -> typeName(ty!!.child(RS_TYPES))
+            T.ARRAY_TYPE -> "[]"
+            T.TUPLE_TYPE, T.UNIT_TYPE -> "()"
             else -> null
         }
 
         /** Impl blocks for [selfName]; [library] selects dependency/std files or project files. */
-        fun find(project: Project, selfName: String, library: Boolean? = null): List<RsImplItem> {
+        fun find(project: Project, selfName: String, library: Boolean? = null): List<PsiElement> {
             val pm = PsiManager.getInstance(project)
             val scope = GlobalSearchScope.allScope(project)
             return FileBasedIndex.getInstance().getContainingFiles(KEY, selfName, scope).flatMap { vf ->
@@ -78,10 +82,10 @@ class RsImplIndex : RsKeysIndex() {
             }
         }
 
-        private val IMPLS_KEY = com.intellij.openapi.util.Key.create<com.intellij.psi.util.CachedValue<Map<String, List<RsImplItem>>>>("lite.rs.impls")
+        private val IMPLS_KEY = com.intellij.openapi.util.Key.create<com.intellij.psi.util.CachedValue<Map<String, List<PsiElement>>>>("lite.rs.impls")
 
-        private fun implsByName(file: RsFile): Map<String, List<RsImplItem>> = ModuleTree.cached(file, IMPLS_KEY) {
-            PsiTreeUtil.findChildrenOfType(file, RsImplItem::class.java).groupBy { implSelfName(it).orEmpty() }
+        private fun implsByName(file: RsFile): Map<String, List<PsiElement>> = ModuleTree.cached(file, IMPLS_KEY) {
+            file.descendants(T.IMPL_ITEM).groupBy { implSelfName(it).orEmpty() }
         }
     }
 }

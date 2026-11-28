@@ -3,18 +3,13 @@
     parserClass='me.kevinlot.lite.rust.parser.RustParser'
     parserUtilClass='me.kevinlot.lite.rust.parser.RustParserUtil'
 
-    implements='me.kevinlot.lite.rust.psi.ext.RsElement'
-    extends='me.kevinlot.lite.rust.psi.ext.RsElementImpl'
+    generate=[psi="no"]
 
     elementTypeHolderClass='me.kevinlot.lite.rust.psi.RsElementTypes'
 
     elementTypeClass='me.kevinlot.lite.rust.psi.RsElementType'
     tokenTypeClass='me.kevinlot.lite.rust.psi.RsTokenType'
 
-    psiClassPrefix='Rs'
-    psiImplClassSuffix='Impl'
-    psiPackage='me.kevinlot.lite.rust.psi'
-    psiImplPackage='me.kevinlot.lite.rust.psi.impl'
 
     parserImports=[
       'static me.kevinlot.lite.rust.parser.RustParserUtil.PathParsingMode.*'
@@ -104,15 +99,6 @@
     extends("(Pat(Wild|Ref|Tup|Slice|Macro|Struct|TupleStruct|Ident|Range|Box|Const|Rest))|(OrPat)") = Pat
     extends("(Array|RefLike|Tuple|Paren|FnPointer|Path|Unit|Never|Infer|Macro|ForIn|Trait)Type") = TypeReference
 
-    generateTokenAccessors=true
-    implements("Function|Constant|StructItem|EnumItem|EnumVariant|NamedFieldDecl|TraitItem|TypeAlias|ModItem|ModDeclItem|TypeParameter|ConstParameter|PatBinding|Alias|ExternCrateItem|TraitAlias|Macro|Macro2")=["me.kevinlot.lite.rust.psi.ext.RsElement" "me.kevinlot.lite.rust.psi.ext.RsNamedElement"]
-    mixin("Function|Constant|StructItem|EnumItem|EnumVariant|NamedFieldDecl|TraitItem|TypeAlias|ModItem|TypeParameter|ConstParameter|Alias|ExternCrateItem|TraitAlias|Macro|Macro2")="me.kevinlot.lite.rust.psi.ext.RsNamedElementImpl"
-    mixin("Path")="me.kevinlot.lite.rust.psi.ext.RsPathMixin"
-    mixin("MethodCall")="me.kevinlot.lite.rust.psi.ext.RsMethodCallMixin"
-    mixin("FieldLookup")="me.kevinlot.lite.rust.psi.ext.RsFieldLookupMixin"
-    mixin("StructLiteralField")="me.kevinlot.lite.rust.psi.ext.RsStructLiteralFieldMixin"
-    mixin("PatBinding")="me.kevinlot.lite.rust.psi.ext.RsPatBindingMixin"
-    mixin("ModDeclItem")="me.kevinlot.lite.rust.psi.ext.RsModDeclItemMixin"
 
     consumeTokenMethod("((?!.*_with_recover).*_recover)|(.*_first)|(.*Expr)") = "consumeTokenFast"
 }
@@ -872,10 +858,6 @@ private AtomExpr ::= LitExpr
                     | TupleOrParenExpr
 
 fake BinaryExpr ::= Expr BinaryOp Expr {
-  methods=[
-    left="/Expr[0]"
-    right="/Expr[1]"
-  ]
 }
 
 fake BinaryOp ::= '>>=' | '<<=' | '|=' | '^=' | '&=' | '=' | '+=' | '-=' | '*=' | '/=' | '%='

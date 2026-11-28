@@ -5,10 +5,10 @@
 
 What changes vs upstream:
   * packages moved to me.kevinlot.lite.rust.*
-  * no stubs, no upstream mixins/interfaces (we have our own, smaller ones, injected below)
+  * no PSI classes (`generate=[psi="no"]`): the nodes are generic, Lite's few classes are chosen from the element type
+    (rust/src/main/kotlin/.../psi/RsPsi.kt); no stubs
 """
 import re
-import sys
 
 from upstream import ROOT, checkout, header, patch, rename, write
 
@@ -16,21 +16,6 @@ PKG = "me.kevinlot.lite.rust"
 MODULE = ROOT / "rust"
 HEADER = header("rust")
 
-# Rules whose PSI gets a name (Ctrl+Click target, rename).
-NAMED = [
-    "Function", "Constant", "StructItem", "EnumItem", "EnumVariant", "NamedFieldDecl",
-    "TraitItem", "TypeAlias", "ModItem", "ModDeclItem", "TypeParameter", "ConstParameter",
-    "PatBinding", "Alias", "ExternCrateItem", "TraitAlias", "Macro", "Macro2",
-]
-# Rules that carry a reference (Ctrl+Click source).
-MIXINS = {
-    "Path": "RsPathMixin",
-    "MethodCall": "RsMethodCallMixin",
-    "FieldLookup": "RsFieldLookupMixin",
-    "StructLiteralField": "RsStructLiteralFieldMixin",
-    "PatBinding": "RsPatBindingMixin",
-    "ModDeclItem": "RsModDeclItemMixin",
-}
 STRIP = re.compile(r"^\s*(mixin|stubClass|elementTypeFactory)\s*=.*$|^\s*implements\s*=\s*\"[^\"]*\"|^\s*extends\s*=\s*\"org\.rust[^\"]*\"\s*$")
 
 
@@ -74,6 +59,15 @@ SYNTAX_UPDATES = [
     # precise capturing: `impl Trait + use<'a, T>`
     ("Bound ::= Lifetime | TraitRef {", "Bound ::= Lifetime | TraitRef | UseBound {"),
 ]
+# The upstream PSI: its settings, interfaces and generated methods.
+NO_PSI = [
+    ("    implements='org.rust.lang.core.psi.ext.RsElement'\n    extends='org.rust.lang.core.psi.ext.RsElementImpl'\n",
+     '    generate=[psi="no"]\n'),
+    ("    psiClassPrefix='Rs'\n    psiImplClassSuffix='Impl'\n    psiPackage='org.rust.lang.core.psi'\n"
+     "    psiImplPackage='org.rust.lang.core.psi.impl'\n", ""),
+    ("    generateTokenAccessors=true\n", ""),
+    ('  methods=[\n    left="/Expr[0]"\n    right="/Expr[1]"\n  ]\n', ""),
+]
 EXTRA_RULES = """
 // Lite: precise capturing bound `use<'a, T>`
 private UseBound ::= use '<' [ <<comma_separated_list UseBoundArg>> ] '>' { pin = 2 }
@@ -82,27 +76,10 @@ private UseBoundArg ::= Lifetime | identifier | 'Self'
 
 
 def convert_bnf(src: str) -> str:
-    t = patch(strip_attrs(src), SYNTAX_UPDATES, "RustParser.bnf")
-    t = rename(t, [
-        ("org.rust.lang.core.parser", f"{PKG}.parser"),
-        ("org.rust.lang.core.psi.ext.RsElementImpl", f"{PKG}.psi.ext.RsElementImpl"),
-        ("org.rust.lang.core.psi.ext.RsElement'", f"{PKG}.psi.ext.RsElement'"),
-        ("org.rust.lang.core.psi", f"{PKG}.psi"),
-    ])
-    t += EXTRA_RULES
-    rules = set(re.findall(r"^(?:\w+ )*(\w+)\s*::=", t, re.M))
-    named = [r for r in NAMED if r in rules]
-    missing = sorted(set(NAMED) - rules)
-    if missing:
-        print("warning: unknown NAMED rules", missing, file=sys.stderr)
-    extra = [
-        f'    implements("{"|".join(named)}")=["{PKG}.psi.ext.RsElement" "{PKG}.psi.ext.RsNamedElement"]',
-        f'    mixin("{"|".join(n for n in named if n not in MIXINS)}")="{PKG}.psi.ext.RsNamedElementImpl"',
-    ]
-    for rule, mixin in MIXINS.items():
-        extra.append(f'    mixin("{rule}")="{PKG}.psi.ext.{mixin}"')
-    t = t.replace("    generateTokenAccessors=true", "    generateTokenAccessors=true\n" + "\n".join(extra), 1)
-    return HEADER + t
+    t = patch(strip_attrs(src), SYNTAX_UPDATES + NO_PSI, "RustParser.bnf")
+    t = rename(t, [("org.rust.lang.core.parser", f"{PKG}.parser"), ("org.rust.lang.core.psi", f"{PKG}.psi")])
+    assert "org.rust" not in t, "upstream classes left in the grammar"
+    return HEADER + t + EXTRA_RULES
 
 
 def convert_flex(src: str) -> str:

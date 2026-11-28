@@ -1,44 +1,37 @@
 package me.kevinlot.lite.rust.resolve
 
 import com.intellij.psi.PsiElement
+import me.kevinlot.lite.core.LiteReference
+import me.kevinlot.lite.core.isA
+import me.kevinlot.lite.rust.psi.RsElementTypes
 import me.kevinlot.lite.rust.psi.RsFieldLookup
 import me.kevinlot.lite.rust.psi.RsMethodCall
+import me.kevinlot.lite.rust.psi.RsModDeclItem
 import me.kevinlot.lite.rust.psi.RsPatBinding
 import me.kevinlot.lite.rust.psi.RsPath
 import me.kevinlot.lite.rust.psi.RsPsiFactory
 import me.kevinlot.lite.rust.psi.RsStructLiteralField
-import me.kevinlot.lite.rust.psi.ext.RsElement
-import me.kevinlot.lite.rust.psi.ext.RsFieldLookupMixin
-import me.kevinlot.lite.rust.psi.ext.RsMethodCallMixin
-import me.kevinlot.lite.rust.psi.ext.RsPathMixin
-import me.kevinlot.lite.rust.psi.ext.RsStructLiteralFieldMixin
 
 /** Rust flavour of the shared reference: renames through a Rust identifier token. */
-abstract class RsReferenceBase<T : RsElement>(element: T, nameElement: () -> PsiElement?) :
-    me.kevinlot.lite.core.LiteReference<T>(element, nameElement) {
-
+abstract class RsReferenceBase<T : PsiElement>(element: T, nameElement: () -> PsiElement?) : LiteReference<T>(element, nameElement) {
     override fun renameIdentifier(nameToken: PsiElement, newName: String): PsiElement? =
-        nameToken.takeIf { it.node.elementType == me.kevinlot.lite.rust.psi.RsElementTypes.IDENTIFIER }
-            ?.let { me.kevinlot.lite.rust.psi.RsPsiFactory(element.project).createIdentifier(newName) }
+        nameToken.takeIf { it.isA(RsElementTypes.IDENTIFIER) }?.let { RsPsiFactory(element.project).createIdentifier(newName) }
 }
 
-class RsPathReference(element: RsPath) :
-    RsReferenceBase<RsPath>(element, { (element as RsPathMixin).referenceNameElement }) {
+class RsPathReference(element: RsPath) : RsReferenceBase<RsPath>(element, { element.referenceNameElement }) {
     override fun resolveTargets(): List<PsiElement> = NameResolver.resolvePath(element)
 }
 
-class RsMethodReference(element: RsMethodCall) :
-    RsReferenceBase<RsMethodCall>(element, { (element as RsMethodCallMixin).nameElement }) {
+class RsMethodReference(element: RsMethodCall) : RsReferenceBase<RsMethodCall>(element, { element.nameElement }) {
     override fun resolveTargets(): List<PsiElement> = NameResolver.resolveMethod(element)
 }
 
-class RsFieldReference(element: RsFieldLookup) :
-    RsReferenceBase<RsFieldLookup>(element, { (element as RsFieldLookupMixin).nameElement }) {
+class RsFieldReference(element: RsFieldLookup) : RsReferenceBase<RsFieldLookup>(element, { element.nameElement }) {
     override fun resolveTargets(): List<PsiElement> = NameResolver.resolveField(element)
 }
 
 class RsStructLiteralFieldReference(element: RsStructLiteralField) :
-    RsReferenceBase<RsStructLiteralField>(element, { (element as RsStructLiteralFieldMixin).nameElement }) {
+    RsReferenceBase<RsStructLiteralField>(element, { element.nameElement }) {
     override fun resolveTargets(): List<PsiElement> = NameResolver.resolveStructLiteralField(element)
 }
 
@@ -47,7 +40,6 @@ class RsPatBindingReference(element: RsPatBinding) : RsReferenceBase<RsPatBindin
     override fun resolveTargets(): List<PsiElement> = NameResolver.resolvePatBinding(element)
 }
 
-class RsModDeclReference(element: me.kevinlot.lite.rust.psi.RsModDeclItem) :
-    RsReferenceBase<me.kevinlot.lite.rust.psi.RsModDeclItem>(element, { element.nameIdentifier }) {
+class RsModDeclReference(element: RsModDeclItem) : RsReferenceBase<RsModDeclItem>(element, { element.nameIdentifier }) {
     override fun resolveTargets(): List<PsiElement> = listOfNotNull(ModuleTree.resolveModDecl(element))
 }
