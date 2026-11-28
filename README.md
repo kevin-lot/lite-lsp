@@ -173,7 +173,7 @@ One language, JSX/TSX included.
 
 ### Groovy
 
-Groovy 2 to 4: `.groovy`, `.gvy`, `.gradle` (not `.gradle.kts`), `Jenkinsfile`, scripts with a `groovy` shebang.
+Groovy 2 to 5: `.groovy`, `.gvy`, `.gradle` (not `.gradle.kts`), `Jenkinsfile`, scripts with a `groovy` shebang.
 
 - **Click**: locals declared before the use (`def`, typed, `def (a, b) = …`), parameters, closure parameters and the
   implicit `it`, `for` / `catch` / try-with-resources variables; names inside strings (`"$name"`, `"${expr}"`, slashy
@@ -191,7 +191,9 @@ Groovy 2 to 4: `.groovy`, `.gvy`, `.gradle` (not `.gradle.kts`), `Jenkinsfile`, 
 - **Limits**: no JDK/GDK, Gradle DSL or Jenkins DSL model (`println`, `sh`, `stage`, `dependencies { … }` stay
   unresolved); no type inference (`def x = make(); x.m()` needs a declared return type; closure delegates are not
   followed); classes of another package need an import; paths in interpolated strings are not followed;
-  `Jenkinsfile.<suffix>` names are not taken (`Jenkinsfile.yaml` is YAML); `<% %>` templates are not Groovy.
+  `Jenkinsfile.<suffix>` names are not taken (`Jenkinsfile.yaml` is YAML); `<% %>` templates are not Groovy. The syntax
+  is that of the intellij-community grammar (see [Upstream code](#upstream-code)): `run [1, 2]` is an index, as for
+  Groovy itself, and a keyword ends the path of `"$a.b"` (`"$this.class"` reads `this`).
 
 ### Scala
 
@@ -732,8 +734,9 @@ dart/       Dart: PSI over the imported grammar, lexical and member resolve, typ
             dart/src/upstream/java + src/main/grammars: lexer/grammar imported from the official Dart plugin (do not edit)
 scala/      Scala 2 and 3 (sources, scripts, sbt files): string-aware lexer (interpolation, nested comments), tolerant
             recursive-descent parser (line breaks, Scala 3 indentation regions), lexical resolve, name index
-groovy/     Groovy (scripts, classes, Gradle build scripts, Jenkinsfiles): string-aware lexer (GString interpolation,
-            slashy strings), tolerant recursive-descent parser, lexical resolve, class index, Jenkins steps
+groovy/     Groovy (scripts, classes, Gradle build scripts, Jenkinsfiles): declarations and references chosen by node
+            type, lexical resolve, class index, Jenkins steps
+            groovy/src/upstream + src/main/grammars: lexer/grammar imported from intellij-community (do not edit)
 lua/        Lua: lexer, recursive-descent parser, scopes, `require` and table-field resolution
 shell/      Shell (sh, bash, zsh): declarations and references chosen by node type (a word declares by its command:
             `local x`, `read x`), resolve, sourced scripts
@@ -774,6 +777,10 @@ of formats; the others are one flat package (`me.kevinlot.lite.<module>`).
 - Shell lexer/grammar: [intellij-community](https://github.com/JetBrains/intellij-community) (`plugins/sh`, Apache
   2.0) via [`tools/import_shell.py`](tools/import_shell.py): their PSI and lazy blocks dropped, four forms patched (see
   `shell/src/upstream/README.md`). License: `shell/THIRD_PARTY_LICENSE-intellij-community.txt`.
+- Groovy lexer/grammar: [intellij-community](https://github.com/JetBrains/intellij-community) (`plugins/groovy/groovy-psi`,
+  Apache 2.0) via [`tools/import_groovy.py`](tools/import_groovy.py): their PSI and stubs dropped, the lazy blocks kept
+  as platform nodes, the parser's messages reduced to the keys it uses; `/` after `return`, `else`, `case`… opens a
+  slashy string (see `groovy/src/upstream/README.md`). License: `groovy/THIRD_PARTY_LICENSE-intellij-community.txt`.
 - Protocol Buffers lexer/grammar: [protoeditor](https://github.com/JetBrains/intellij-plugins/tree/master/protobuf)
   (Apache 2.0) via [`tools/import_protobuf.py`](tools/import_protobuf.py): their PSI dropped, aggregate option
   values `{ … }` skipped as a balanced block; Google's well-known types (BSD-3) copied as is. Licenses:
@@ -784,11 +791,11 @@ of formats; the others are one flat package (`me.kevinlot.lite.<module>`).
 - Checked against, without copied code: the grammars of the official or reference projects, each read under its
   license — Rego ([opa-idea-plugin](https://github.com/open-policy-agent/opa-idea-plugin), MIT), YAML, TOML and
   Markdown (intellij-community, Apache 2.0), Makefile (MIT), Handlebars, Gherkin and Terraform (Apache 2.0) in
-  [intellij-plugins](https://github.com/JetBrains/intellij-plugins), Scala ([scala/scala](https://github.com/scala/scala) language specification and [intellij-scala](https://github.com/JetBrains/intellij-scala) `_ScalaCoreLexer.flex`, both Apache 2.0), Groovy ([apache/groovy](https://github.com/apache/groovy) `GroovyLexer.g4` and intellij-community `groovy.flex`, Apache 2.0), Lua (EmmyLua, Apache 2.0), HOCON (intellij-hocon,
+  [intellij-plugins](https://github.com/JetBrains/intellij-plugins), Scala ([scala/scala](https://github.com/scala/scala) language specification and [intellij-scala](https://github.com/JetBrains/intellij-scala) `_ScalaCoreLexer.flex`, both Apache 2.0), Lua (EmmyLua, Apache 2.0), HOCON (intellij-hocon,
   Apache 2.0), JFlex (Grammar-Kit, Apache 2.0), D2 (keyword list of d2, MPL-2.0), Mermaid (MIT), Bruno (MIT), Jinja (BSD-3), just (CC0), Dotenv (MIT), Properties (intellij-community, Apache 2.0), ignore files
   (Apache 2.0), KDL (intellij-kdl, MIT), CSV (intellij-csv-validator, Apache 2.0), QML (intellij-qml, MIT). The French
   and English Gherkin keywords come from Cucumber's `gherkin-languages.json` (MIT).
-- Everything else (TypeScript/JavaScript, QML, Scala, Groovy, Lua, fish, Markdown, Rego, Handlebars/Mustache, Jinja2, D2, Mermaid, Bruno, Gherkin, JFlex, Grammar-Kit BNF, the formats) is written for this plugin.
+- Everything else (TypeScript/JavaScript, QML, Scala, Lua, fish, Markdown, Rego, Handlebars/Mustache, Jinja2, D2, Mermaid, Bruno, Gherkin, JFlex, Grammar-Kit BNF, the formats) is written for this plugin.
 
 ## Develop
 
@@ -823,7 +830,7 @@ Optional real-world inputs (read-only; run with `--rerun --no-configuration-cach
 | `LITE_QML_CORPUS=<dir:dir>`, `LITE_QML_PROJECT=<dir>` | qml | parsing; resolution rate |
 | `LITE_SCALA_CORPUS=<dir:dir>` | scala | lexing and parsing (≤ 2% of files with errors, per directory); share of names resolved; the most missed names |
 | `LITE_DART_CORPUS=<dir:dir>`, `LITE_DART_SDK=<flutter root>` | dart | parsing (≤ 2% of files with errors), share of names resolved; names of a Flutter widget through the real SDK |
-| `LITE_GROOVY_CORPUS=<dir:dir>` | groovy | lexing and parsing (≤ 2% of files with errors); share of references resolved |
+| `LITE_GROOVY_CORPUS=<dir:dir>`, `LITE_GROOVY_TARGETS=<file>` | groovy | lexing and parsing (≤ 2% of files with errors); share of references resolved; every reference written with its targets, to compare two versions |
 | `LITE_LUA_CORPUS=<dir:dir>` | lua | parsing; names and fields resolved |
 | `LITE_SH_CORPUS=<dir:dir>`, `LITE_SH_TARGETS=<file>` | shell | parsing; references resolved, written with their targets to compare two versions |
 | `LITE_MD_CORPUS=<dir:dir>` | markdown | links resolved; every ` ```mermaid ` block drawn into `markdown/build/mermaid/` |

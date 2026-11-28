@@ -22,7 +22,8 @@ import me.kevinlot.lite.core.LiteKeysIndex
 import me.kevinlot.lite.core.ProjectLayout
 import me.kevinlot.lite.core.firstFound
 import me.kevinlot.lite.core.isA
-import me.kevinlot.lite.groovy.GroovyElementTypes as E
+import com.intellij.psi.tree.TokenSet
+import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
 
 /** Groovy's project boundaries ([ProjectLayout]): Gradle settings (multi-module), else a build script or a Jenkinsfile. */
 object GroovyProject {
@@ -55,8 +56,7 @@ object GroovyFiles {
     private val CLASSES = Key.create<CachedValue<List<GroovyClass>>>("lite.groovy.classes")
 
     fun packageName(file: PsiFile): String =
-        file.children.firstOrNull { it.isA(E.PACKAGE) }?.children?.firstNotNullOfOrNull { it as? GroovyQualifiedName }?.text.orEmpty()
-            .filterNot(Char::isWhitespace)
+        file.children.firstOrNull { it.isA(G.PACKAGE_DEFINITION) }?.children?.firstNotNullOfOrNull { it as? GroovyType }?.qualifiedName.orEmpty()
 
     fun imports(file: PsiFile): List<GroovyImport> = file.children.filterIsInstance<GroovyImport>()
 
@@ -82,8 +82,13 @@ object GroovyFiles {
  */
 object GroovyResolve {
     private val BINDINGS = Key.create<CachedValue<Map<String, GroovyNameRef>>>("lite.groovy.bindings")
-    private val SCOPES = setOf(E.BLOCK, E.INJECTION, E.SWITCH, E.VAR_DECL)
-    private val HEADERS = setOf(E.CATCH, E.FOR, E.TRY)
+    private val SCOPES = TokenSet.create(
+        G.OPEN_BLOCK, G.CONSTRUCTOR_BLOCK, G.BLOCK_LAMBDA_BODY, G.STRING_INJECTION, G.CASE_SECTION, G.VARIABLE_DECLARATION,
+    )
+    private val HEADERS = TokenSet.create(G.CATCH_CLAUSE, G.FOR_STATEMENT, G.TRY_STATEMENT)
+
+    /** Nodes whose children declare variables for what follows them: the header of a loop, `try (…)` resources. */
+    private val DECLARING = TokenSet.create(G.FOR_IN_CLAUSE, G.TRADITIONAL_FOR_CLAUSE, G.TRY_RESOURCE_LIST, G.LABELED_STATEMENT)
 
     // ------------------------------------------------------------ names
 
@@ -123,8 +128,8 @@ object GroovyResolve {
     /** The variables a statement declares in its scope. */
     fun variablesOf(statement: PsiElement): List<GroovyVariable> = when {
         statement is GroovyVariable -> listOf(statement)
-        statement.isA(E.VAR_DECL) -> statement.children.filterIsInstance<GroovyVariable>()
-        statement.isA(E.LABELED) -> statement.children.flatMap(::variablesOf)
+        statement.isA(G.VARIABLE_DECLARATION) -> statement.children.filterIsInstance<GroovyVariable>()
+        statement.node.elementType in DECLARING -> statement.children.flatMap(::variablesOf)
         else -> emptyList()
     }
 
@@ -251,8 +256,8 @@ object GroovyResolve {
         e is GroovyNameRef -> resolveName(e).firstNotNullOfOrNull(::typeOfTarget)
         e is GroovyMember -> resolveMember(e).firstNotNullOfOrNull(::typeOfTarget)
         e is GroovyCall -> calleeTargets(e.callee).firstNotNullOfOrNull { method -> (method as? GroovyMethod)?.returnType?.let(::classOfType) }
-        e.isA(E.NEW) -> e?.children?.firstNotNullOfOrNull { it as? GroovyType }?.let(::classOfType)
-        e.isA(E.PAREN) -> typeOf(e?.children?.firstOrNull())
+        e.isA(G.NEW_EXPRESSION) -> e?.children?.firstNotNullOfOrNull { it as? GroovyType }?.let(::classOfType)
+        e.isA(G.PARENTHESIZED_EXPRESSION) -> typeOf(e?.children?.firstOrNull())
         else -> null
     }
 
@@ -268,7 +273,7 @@ object GroovyResolve {
         is GroovyClass -> target
         is GroovyEnumConstant -> classOf(target)
         is GroovyMethod -> target.returnType?.let(::classOfType)
-        is GroovyVariable -> target.declaredType?.let(::classOfType) ?: target.initializer?.takeIf { it.isA(E.NEW) }?.let(::typeOf)
+        is GroovyVariable -> target.declaredType?.let(::classOfType) ?: target.initializer?.takeIf { it.isA(G.NEW_EXPRESSION) }?.let(::typeOf)
         else -> null
     }
 }
@@ -316,12 +321,12 @@ object GroovyPaths {
     }
 
     private fun isArgumentOf(arg: PsiElement, function: String): Boolean {
-        val call = arg.parent?.takeIf { it.isA(E.ARGS) }?.parent as? GroovyCall ?: return false
+        val call = arg.parent?.takeIf { it.node.elementType in GroovyPsi.ARGUMENT_LISTS }?.parent as? GroovyCall ?: return false
         return (call.callee as? GroovyNameRef)?.name == function
     }
 
     private fun isApplyFrom(literal: GroovyLiteral): Boolean {
-        val entry = literal.parent?.takeIf { it.isA(E.ENTRY) } ?: return false
+        val entry = literal.parent?.takeIf { it.isA(G.NAMED_ARGUMENT) } ?: return false
         return entryLabel(entry) == "from" && isArgumentOf(entry, "apply")
     }
 

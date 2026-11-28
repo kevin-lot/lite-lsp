@@ -21,8 +21,9 @@ import me.kevinlot.lite.core.LiteCStyleCommenter
 import me.kevinlot.lite.core.LiteFindUsagesProvider
 import me.kevinlot.lite.core.LiteNamesValidator
 import me.kevinlot.lite.core.color
-import me.kevinlot.lite.groovy.GroovyElementTypes as E
-import me.kevinlot.lite.groovy.GroovyTokens as T
+import me.kevinlot.lite.groovy.upstream.lexer.GroovyLexer
+import me.kevinlot.lite.groovy.upstream.lexer.GroovyTokenTypes
+import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
 
 object GroovyColors {
     val KEYWORD = key("GROOVY_KEYWORD", C.KEYWORD)
@@ -52,17 +53,18 @@ class GroovySyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = GroovyLexer()
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> = pack(
         when (t) {
-            in T.KEYWORD_SET -> GroovyColors.KEYWORD
-            T.LINE_COMMENT, T.SHEBANG -> GroovyColors.LINE_COMMENT
-            T.BLOCK_COMMENT -> GroovyColors.BLOCK_COMMENT
-            T.DOC_COMMENT -> GroovyColors.DOC_COMMENT
-            T.STRING, T.GSTRING_BEGIN, T.GSTRING_TEXT, T.GSTRING_END -> GroovyColors.STRING
-            T.DOLLAR -> GroovyColors.INTERPOLATION
-            T.NUMBER -> GroovyColors.NUMBER
-            in T.OPERATORS -> GroovyColors.OPERATOR
-            T.LBRACE, T.RBRACE -> GroovyColors.BRACES
-            T.LPAREN, T.RPAREN -> GroovyColors.PARENS
-            T.LBRACKET, T.RBRACKET -> GroovyColors.BRACKETS
+            in GroovyTokens.KEYWORDS -> GroovyColors.KEYWORD
+            G.SL_COMMENT, G.SH_COMMENT -> GroovyColors.LINE_COMMENT
+            G.ML_COMMENT -> GroovyColors.BLOCK_COMMENT
+            GroovyTokenTypes.mDOC_COMMENT -> GroovyColors.DOC_COMMENT
+            in GroovyTokens.STRINGS, in GroovyTokens.GSTRING_PARTS, GroovyTokenTypes.mREGEX_LITERAL, GroovyTokenTypes.mDOLLAR_SLASH_REGEX_LITERAL ->
+                GroovyColors.STRING
+            G.T_DOLLAR -> GroovyColors.INTERPOLATION
+            in GroovyTokens.NUMBERS -> GroovyColors.NUMBER
+            in GroovyTokens.OPERATORS -> GroovyColors.OPERATOR
+            G.T_LBRACE, G.T_RBRACE -> GroovyColors.BRACES
+            G.T_LPAREN, G.T_RPAREN -> GroovyColors.PARENS
+            G.T_LBRACK, G.T_RBRACK -> GroovyColors.BRACKETS
             else -> null
         },
     )
@@ -72,21 +74,18 @@ class GroovySyntaxHighlighterFactory : SyntaxHighlighterFactory() {
     override fun getSyntaxHighlighter(project: Project?, virtualFile: VirtualFile?): SyntaxHighlighter = GroovySyntaxHighlighter()
 }
 
-/** Structure only (no resolve): declarations, called names, types, annotations, labels and the keywords the lexer reads as names. */
+/** Structure only (no resolve): declarations, called names, types, annotations and labels. */
 class GroovyHighlightingAnnotator : Annotator {
     override fun annotate(element: PsiElement, holder: AnnotationHolder) {
         when (element) {
-            is GroovyClass -> {
-                holder.color(element.nameIdentifier, GroovyColors.CLASS)
-                holder.color(element.nameIdentifier?.let(::contextualKeywordBefore), GroovyColors.KEYWORD)
-            }
+            is GroovyClass -> holder.color(element.nameIdentifier, GroovyColors.CLASS)
             is GroovyMethod -> holder.color(element.nameIdentifier, GroovyColors.FUNCTION_DECL)
             is GroovyEnumConstant -> holder.color(element.nameIdentifier, GroovyColors.CONSTANT)
             is GroovyVariable -> when {
                 element.isParameter -> holder.color(element.nameIdentifier, GroovyColors.PARAMETER)
                 element.isField -> holder.color(element.nameIdentifier, GroovyColors.FIELD)
             }
-            is GroovyType -> holder.color(element.nameElement, GroovyColors.TYPE)
+            is GroovyType -> if (element.reference != null) holder.color(element.nameElement, GroovyColors.TYPE)
             is GroovyNameRef -> if (element.isCallee) holder.color(element, GroovyColors.FUNCTION_CALL)
             is GroovyMember -> holder.color(element.nameElement, when {
                 element.isCallee -> GroovyColors.FUNCTION_CALL
@@ -98,23 +97,22 @@ class GroovyHighlightingAnnotator : Annotator {
 
     private fun annotateByType(element: PsiElement, holder: AnnotationHolder) {
         when (element.node.elementType) {
-            E.ANNOTATION -> holder.color(element, GroovyColors.ANNOTATION)
-            E.ENTRY -> holder.color(element.firstChild?.takeIf { it.node.elementType == T.IDENT }, GroovyColors.LABEL)
-            E.LABELED -> holder.color(element.firstChild, GroovyColors.LABEL)
-            E.MODIFIERS -> holder.color(element.node.findChildByType(T.IDENT)?.psi, GroovyColors.KEYWORD)
+            G.ANNOTATION -> holder.color(element, GroovyColors.ANNOTATION)
+            G.ARGUMENT_LABEL -> holder.color(element.firstChild?.takeIf { it.node.elementType == G.IDENTIFIER }, GroovyColors.LABEL)
+            G.LABELED_STATEMENT -> holder.color(element.firstChild, GroovyColors.LABEL)
         }
     }
-
-    /** `trait` / `record` before a class name. */
-    private fun contextualKeywordBefore(name: PsiElement): PsiElement? =
-        generateSequence(name.prevSibling) { it.prevSibling }.firstOrNull { it.node.elementType == T.IDENT && it.text in T.CONTEXTUAL_KEYWORDS }
 }
 
-class GroovyBraceMatcher : LiteBraceMatcher(Triple(T.LBRACE, T.RBRACE, true), Triple(T.LPAREN, T.RPAREN, false), Triple(T.LBRACKET, T.RBRACKET, false))
+class GroovyBraceMatcher :
+    LiteBraceMatcher(Triple(G.T_LBRACE, G.T_RBRACE, true), Triple(G.T_LPAREN, G.T_RPAREN, false), Triple(G.T_LBRACK, G.T_RBRACK, false))
 
 class GroovyCommenter : LiteCStyleCommenter()
 
-class GroovyFindUsagesProvider : LiteFindUsagesProvider(::GroovyLexer, TokenSet.create(T.IDENT), T.COMMENTS, T.STRINGS) {
+class GroovyFindUsagesProvider : LiteFindUsagesProvider(
+    ::GroovyLexer, TokenSet.create(G.IDENTIFIER), GroovyParserDefinition.COMMENTS,
+    TokenSet.orSet(GroovyTokens.STRINGS, TokenSet.create(G.GSTRING_CONTENT)),
+) {
     override fun isDeclaration(element: PsiElement) = element is GroovyNamed || (element is GroovyNameRef && element.isBindingDefinition)
     override fun kindOf(element: PsiElement) = when {
         element is GroovyClass -> "class"
@@ -132,4 +130,4 @@ class GroovyRefactoringSupportProvider : RefactoringSupportProvider() {
     override fun isMemberInplaceRenameAvailable(element: PsiElement, context: PsiElement?) = element is GroovyNamed || element is GroovyNameRef
 }
 
-class GroovyNamesValidator : LiteNamesValidator(T.KEYWORDS.keys)
+class GroovyNamesValidator : LiteNamesValidator(GroovyTokens.KEYWORDS.types.map { it.toString() }.toSet())

@@ -8,11 +8,16 @@ import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiPolyVariantReference
+import com.intellij.psi.TokenType
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
+import com.intellij.psi.tree.IElementType
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
+import me.kevinlot.lite.groovy.upstream.lexer.GroovyLexer
+import me.kevinlot.lite.groovy.upstream.lexer.GroovyTokenTypes
+import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
 
 class GroovyTest : BasePlatformTestCase() {
 
@@ -56,17 +61,28 @@ class GroovyTest : BasePlatformTestCase() {
         return file
     }
 
-    private fun tokens(text: String, from: Int = 0): List<Triple<String, String, Int>> {
+    private fun tokens(text: String, from: Int = 0): List<Triple<IElementType, String, Int>> {
         val lexer = GroovyLexer()
         lexer.start(text, from, text.length, 0)
-        return generateSequence { lexer.tokenType?.let { type -> Triple(type.toString(), lexer.tokenText, lexer.state).also { lexer.advance() } } }.toList()
+        return generateSequence { lexer.tokenType?.let { type -> Triple(type, lexer.tokenText, lexer.state).also { lexer.advance() } } }.toList()
     }
 
-    private fun lex(text: String): String = tokens(text).filter { it.first != "WHITE_SPACE" }.joinToString(" ") { (type, token, _) ->
-        when (type) {
-            "IDENT", "NUMBER", "STRING", "GSTRING_BEGIN", "GSTRING_TEXT", "GSTRING_END", "LINE_COMMENT", "BLOCK_COMMENT", "DOC_COMMENT", "SHEBANG" -> "$type<$token>"
-            else -> token
-        }
+    /** The tokens of [text] without blanks, a name, a literal or a comment shown with its category: `IDENT<x>`. */
+    private fun lex(text: String): String = tokens(text).filter { it.first != TokenType.WHITE_SPACE && it.first != G.NL }
+        .joinToString(" ") { (type, token, _) -> category(type)?.let { "$it<$token>" } ?: token }
+
+    private fun category(type: IElementType): String? = when (type) {
+        G.IDENTIFIER -> "IDENT"
+        in GroovyTokens.NUMBERS -> "NUMBER"
+        in GroovyTokens.STRINGS, GroovyTokenTypes.mREGEX_LITERAL, GroovyTokenTypes.mDOLLAR_SLASH_REGEX_LITERAL -> "STRING"
+        G.GSTRING_BEGIN, G.SLASHY_BEGIN, G.DOLLAR_SLASHY_BEGIN -> "GSTRING_BEGIN"
+        G.GSTRING_CONTENT, G.SLASHY_CONTENT, G.DOLLAR_SLASHY_CONTENT -> "GSTRING_TEXT"
+        G.GSTRING_END, G.SLASHY_END, G.DOLLAR_SLASHY_END -> "GSTRING_END"
+        G.SL_COMMENT -> "LINE_COMMENT"
+        G.ML_COMMENT -> "BLOCK_COMMENT"
+        GroovyTokenTypes.mDOC_COMMENT -> "DOC_COMMENT"
+        G.SH_COMMENT -> "SHEBANG"
+        else -> null
     }
 
     // ---------------------------------------------------------------- file types
@@ -79,8 +95,9 @@ class GroovyTest : BasePlatformTestCase() {
 
     // ---------------------------------------------------------------- lexer
 
+    /** `/**/` is a doc comment for the imported lexer, as in the official plugin. */
     fun `test comments and shebang`() = assertEquals(
-        "SHEBANG<#!/usr/bin/env groovy> LINE_COMMENT<// line> BLOCK_COMMENT</* block */> DOC_COMMENT</** doc */> BLOCK_COMMENT</**/> IDENT<x>",
+        "SHEBANG<#!/usr/bin/env groovy> LINE_COMMENT<// line> BLOCK_COMMENT</* block */> DOC_COMMENT</** doc */> DOC_COMMENT</**/> IDENT<x>",
         lex("#!/usr/bin/env groovy\n// line\n/* block */ /** doc */ /**/ x"),
     )
 
@@ -109,13 +126,17 @@ class GroovyTest : BasePlatformTestCase() {
         lex("\"\${m.collect { \"<\${it}>\" }.join(',')}\""),
     )
 
-    fun `test keywords inside a string path are names`() = assertEquals(
-        "GSTRING_BEGIN<\"\"\"> \$ this . IDENT<class> GSTRING_TEXT< > \$ IDENT<in> GSTRING_END<\"\"\">",
+    /** As in the official plugin, a keyword ends the path of `$a.b`: `.class` is text, `$in` the keyword. */
+    fun `test keywords inside a string path end it`() = assertEquals(
+        "GSTRING_BEGIN<\"\"\"> \$ this GSTRING_TEXT<.class > \$ in GSTRING_END<\"\"\">",
         lex("\"\"\"\$this.class \$in\"\"\""),
     )
 
+    /** A slashy string is a begin, a text and an end, interpolated or not. */
     fun `test slashy string after an operator`() = assertEquals(
-        "IDENT<x> = STRING</a\\/b+/> IDENT<y> =~ STRING</\\d+/> IDENT<f> ( STRING</re/> , STRING</x/> ) return STRING</z/>",
+        "IDENT<x> = GSTRING_BEGIN</> GSTRING_TEXT<a\\/b+> GSTRING_END</> IDENT<y> =~ GSTRING_BEGIN</> GSTRING_TEXT<\\d+> GSTRING_END</> " +
+            "IDENT<f> ( GSTRING_BEGIN</> GSTRING_TEXT<re> GSTRING_END</> , GSTRING_BEGIN</> GSTRING_TEXT<x> GSTRING_END</> ) " +
+            "return GSTRING_BEGIN</> GSTRING_TEXT<z> GSTRING_END</>",
         lex("x = /a\\/b+/\ny =~ /\\d+/\nf(/re/, /x/)\nreturn /z/"),
     )
 
@@ -129,13 +150,17 @@ class GroovyTest : BasePlatformTestCase() {
         lex("p = /^\$prefix-\\d+\$/\nq = \$/C:\${dir}/x\$\$/\$"),
     )
 
-    fun `test keyword after a dot is a name`() = assertEquals("IDENT<a> . IDENT<class> . IDENT<default> ?. IDENT<in> class", lex("a.class.default?.in class"))
+    /** The lexer keeps a keyword after a dot; the parser reads it as a member name. */
+    fun `test keyword after a dot is a name`() {
+        val file = parses("a.groovy", "a.class.default?.in")
+        assertEquals(listOf("class", "default", "in"), PsiTreeUtil.findChildrenOfType(file, GroovyMember::class.java).mapNotNull { it.name }.sorted())
+    }
 
     /** The editor re-lexes from the nearest token whose state is 0: the tokens must come out the same. */
     fun `test lexing restarts at any state 0 token`() {
         val text = "def re = /a+/\nprintln \"x \${ [1, 2].collect { \"\$it/\${it / 2}\" } } y\" + a / b\nfoo.class\n\"\"\"m\n\$a.b\n\"\"\"\nq = \$/x \$y/\$\n"
         val all = tokens(text)
-        assertTrue(all.any { it.first == "GSTRING_TEXT" })
+        assertTrue(all.any { it.first == G.GSTRING_CONTENT })
         assertTrue(all.count { it.third == 0 } > 10)
         val offsets = all.runningFold(0) { offset, token -> offset + token.second.length }
         all.indices.filter { all[it].third == 0 }.forEach { assertEquals("restart at ${offsets[it]}", all.drop(it), tokens(text, offsets[it])) }
@@ -147,7 +172,7 @@ class GroovyTest : BasePlatformTestCase() {
         myFixture.type("}")
         myFixture.doHighlighting()
         val highlighter = myFixture.editor.highlighter
-        val edited = generateSequence(highlighter.createIterator(0)) { it.advance(); it.takeIf { !it.atEnd() } }.map { it.tokenType.toString() }.toList()
+        val edited = generateSequence(highlighter.createIterator(0)) { it.advance(); it.takeIf { !it.atEnd() } }.map { it.tokenType }.toList()
         assertEquals(tokens(myFixture.editor.document.text).map { it.first }, edited)
     }
 
@@ -291,7 +316,8 @@ class GroovyTest : BasePlatformTestCase() {
             take 2 pills of medicine
         """)
         val calls = PsiTreeUtil.findChildrenOfType(file, GroovyCall::class.java).map { it.text }
-        listOf("println x", "println \"a\", b", "id 'java' version '1.0' apply false", "run [1, 2]", "take 2 pills of", "sh returnStatus: true, script: 'true'")
+        // `run [1, 2]` is an index (`run[1, 2]`), as for Groovy itself (`println [1, 2]` reads a property `println`)
+        listOf("println x", "println \"a\", b", "id 'java' version '1.0' apply false", "take 2 pills of", "sh returnStatus: true, script: 'true'")
             .forEach { assertTrue(it, it in calls) }
     }
 
@@ -416,6 +442,8 @@ class GroovyTest : BasePlatformTestCase() {
     fun `test local declared after the use is not visible`() = unresolved("def f = { <ref>later }\nf()\nif (true) { def later = 1 }")
     fun `test shadowing in a nested block`() = one("def x = 1\nif (true) {\n  def <def>x = 2\n  println <ref>x\n}")
     fun `test local is not visible in its own initializer`() = one("def <def>x = 1\nif (x) { def x = <ref>x + 1 }")
+    fun `test it inside a string is that of the closure`() = one("list.collect <def>{ \"at \${<ref>it.name}\" }")
+    fun `test variable named after a contextual keyword`() = one("def <def>record = 1\ndef var = 2\nprintln <ref>record + var")
     fun `test second variable of a declaration`() = one("int a = 1, <def>b = 2\nprintln <ref>b")
     fun `test multiple assignment`() = one("def (a, <def>b) = [1, 2]\nprintln a + <ref>b")
     fun `test parameter`() = one("def greet(String <def>who, int n) {\n  return 'hi ' + <ref>who\n}")
@@ -680,9 +708,29 @@ class GroovyTest : BasePlatformTestCase() {
 
     // ---------------------------------------------------------------- real files (read-only, optional)
 
+    /** Every reference of [files], at its file and offset, with the offsets of its targets. */
+    private fun targets(files: List<File>): List<String> = files.sortedBy { it.path }.flatMap { f ->
+        val psi = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(f)?.let(psiManager::findFile) ?: return@flatMap emptyList()
+        val lines = mutableListOf<String>()
+        PsiTreeUtil.processElements(psi) { e ->
+            for (ref in e.references) {
+                if (ref !is PsiPolyVariantReference) continue
+                val to = ref.multiResolve(false).mapNotNull { it.element }.map {
+                    "${it.containingFile?.name}:${(it as? PsiNameIdentifierOwner)?.nameIdentifier?.textOffset ?: it.textOffset}"
+                }.sorted()
+                lines += "${f.path}:${ref.absoluteRange.startOffset} ${ref.canonicalText} -> ${to.joinToString(" ")}"
+            }
+            true
+        }
+        lines
+    }
+
     private fun isGroovy(f: File) = f.extension in setOf("groovy", "gvy", "gradle") || f.name == "Jenkinsfile"
 
-    /** LITE_GROOVY_CORPUS=<dir:dir>: every Groovy file lexes and parses; prints the share of references resolved. */
+    /**
+     * LITE_GROOVY_CORPUS=<dir:dir>: every Groovy file lexes and parses; prints the share of references resolved.
+     * `LITE_GROOVY_TARGETS=<file>` writes every reference with its targets, to compare two versions with `diff`.
+     */
     fun `test corpus`() {
         val dirs = System.getenv("LITE_GROOVY_CORPUS")?.split(':')?.map(::File) ?: return
         dirs.forEach { VfsRootAccess.allowRootAccess(testRootDisposable, it.path) }
@@ -691,12 +739,13 @@ class GroovyTest : BasePlatformTestCase() {
         val started = System.nanoTime()
         val reports = files.mapNotNull { f ->
             val psi = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(f)?.let(psiManager::findFile) as? GroovyFile ?: return@mapNotNull null
-            val unknown = tokens(psi.text).firstOrNull { it.first == "BAD_CHARACTER" }?.let { "unknown character '${it.second}'" }
+            val unknown = tokens(psi.text).firstOrNull { it.first == TokenType.BAD_CHARACTER }?.let { "unknown character '${it.second}'" }
             val references = PsiTreeUtil.findChildrenOfAnyType(psi, GroovyNameRef::class.java, GroovyMember::class.java, GroovyType::class.java)
                 .filter { !(it is GroovyNameRef && it.isBindingDefinition) }.flatMap { it.references.toList() }.filterIsInstance<PsiPolyVariantReference>()
             val missed = references.filter { it.multiResolve(false).isEmpty() }.map { "${f.name}: ${it.element.text.take(40)}" }
             Triple((firstError(psi) ?: unknown)?.let { "${f.path}: $it" }, references.size, missed)
         }
+        System.getenv("LITE_GROOVY_TARGETS")?.let { out -> File(out).writeText(targets(files).joinToString("\n", postfix = "\n")) }
         val broken = reports.mapNotNull { it.first }
         val total = reports.sumOf { it.second }
         val missed = reports.flatMap { it.third }
