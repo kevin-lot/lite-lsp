@@ -1,4 +1,4 @@
-// Imported from flutter/dart-intellij-third-party (third_party) by tools/import_dart.py. Do not edit.
+// Imported from github.com/flutter/dart-intellij-third-party at 47a358afd6a2 by tools/import_dart.py (Apache 2.0, see dart/THIRD_PARTY_LICENSE-dart-intellij.txt). Do not edit.
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package me.kevinlot.lite.dart.upstream;
 

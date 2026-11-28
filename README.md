@@ -68,7 +68,7 @@ formatting, run/debug and build tool windows: none, by design.
 | | [Log files](#configuration-and-data-formats) | stack frames, `path:line` | — | Ideolog (reading and click; not its filters) |
 | | [SQL](#configuration-and-data-formats) | — | — | Database Tools and SQL (language part) |
 
-Plugin size: ~2 MB (official Rust plugin ~150 MB, official Kotlin plugin ~500 MB, official Python plugins ~325 MB,
+Plugin size: ~3.6 MB zipped, every language included (official Rust plugin ~150 MB, official Kotlin plugin ~500 MB, official Python plugins ~325 MB,
 official JavaScript/TypeScript plugin ~220 MB).
 
 Try every entry in [`playground/`](playground/README.md).
@@ -752,7 +752,7 @@ formats/    configuration and data formats: a rule-based lexer and a generic dec
 src/        the plugin descriptor only: includes META-INF/lite-<module>.xml of each module
 buildSrc/   `lite.module` convention (local IDE, JBR 25, platform test framework)
 playground/ manual test project: one small project per language and format (see its README)
-tools/      import scripts for the upstream grammars, plugin diet script
+tools/      import scripts for the upstream grammars (pinned commits and shared helpers in upstream.py), plugin diet script
 ```
 
 Each language module depends on `core` only (QML also on `typescript`, for the JavaScript it embeds); adding a
@@ -763,14 +763,14 @@ of formats; the others are one flat package (`me.kevinlot.lite.<module>`).
 ## Upstream code
 
 - Rust lexer/grammar: [intellij-rust](https://github.com/intellij-rust/intellij-rust) (MIT, archived January 2024) via
-  [`tools/import_intellij_rust.py`](tools/import_intellij_rust.py), which also adds the syntax used by today's std
+  [`tools/import_rust.py`](tools/import_rust.py), which also adds the syntax used by today's std
   (`const trait`, `const impl`, `[const]` bounds, `impl(crate) trait`, `safe fn`, `final fn`, `use<..>`).
 - Kotlin lexer/parser: the [Kotlin compiler](https://github.com/JetBrains/kotlin) (Apache 2.0) via
-  [`tools/import_kotlin_parser.py`](tools/import_kotlin_parser.py): stubs and KDoc parsing removed, eager parsing.
+  [`tools/import_kotlin.py`](tools/import_kotlin.py): stubs and KDoc parsing removed, eager parsing; the token ids come from its `core/language.syntax`.
 - Python lexer/parser: [intellij-community](https://github.com/JetBrains/intellij-community) (Apache 2.0) via
-  [`tools/import_python_parser.py`](tools/import_python_parser.py).
+  [`tools/import_python.py`](tools/import_python.py).
 - Protocol Buffers lexer/grammar: [protoeditor](https://github.com/JetBrains/intellij-plugins/tree/master/protobuf)
-  (Apache 2.0) via [`tools/import_protoeditor.py`](tools/import_protoeditor.py): their PSI dropped, aggregate option
+  (Apache 2.0) via [`tools/import_protobuf.py`](tools/import_protobuf.py): their PSI dropped, aggregate option
   values `{ … }` skipped as a balanced block; Google's well-known types (BSD-3) copied as is. Licenses:
   `protobuf/THIRD_PARTY_LICENSE-protoeditor.txt`, `protobuf/THIRD_PARTY_LICENSE-protobuf.txt`.
 - Dart lexer/grammar: the [official Dart plugin](https://github.com/flutter/dart-intellij-third-party) (`third_party`,

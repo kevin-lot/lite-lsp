@@ -1,4 +1,4 @@
-// Derived from the Kotlin compiler (Apache 2.0, see kotlin/THIRD_PARTY_LICENSE-kotlin.txt).
+// Imported from github.com/JetBrains/kotlin at a0a36214272d by tools/import_kotlin.py (Apache 2.0, see kotlin/THIRD_PARTY_LICENSE-kotlin.txt). Do not edit.
 package me.kevinlot.lite.kotlin.upstream.parser;
 
 import com.intellij.psi.tree.IElementType;

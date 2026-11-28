@@ -1,4 +1,4 @@
-// // Imported from JetBrains/intellij-plugins (protobuf/protoeditor-core) by tools/import_protoeditor.py. Do not edit.
+// Imported from github.com/JetBrains/intellij-plugins at 8049ea8c654a by tools/import_protobuf.py (Apache 2.0, see protobuf/THIRD_PARTY_LICENSE-protoeditor.txt). Do not edit.
 // Copyright 2019 Google LLC
 //
 // Licensed under the Apache License, Version 2.0 (the "License");

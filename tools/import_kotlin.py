@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
-"""Import the Kotlin lexer and parser from the Kotlin compiler (Apache 2.0) into kotlin/.
+"""Import into kotlin/ the Kotlin lexer and parser (hand-written) of JetBrains/kotlin, the Kotlin compiler.
 
-    git clone --depth 1 --filter=blob:none --sparse https://github.com/JetBrains/kotlin /tmp/kotlin
-    git -C /tmp/kotlin sparse-checkout set compiler/psi/parser compiler/psi/psi-api license
-    python3 tools/import_kotlin_parser.py /tmp/kotlin
+    python3 tools/import_kotlin.py    # fetches the commit pinned in tools/upstream.py
 
 What changes vs upstream:
   * packages moved to me.kevinlot.lite.kotlin.{lexer,parser}
@@ -11,17 +9,18 @@ What changes vs upstream:
   * KDoc is a single comment token (no KDoc parser)
 """
 import re
-import shutil
-import sys
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent / "kotlin"
-JAVA = ROOT / "src/upstream/java/me/kevinlot/lite/kotlin/upstream"
+from upstream import ROOT, SOURCES, checkout, copy, header, patch, rename, write
+
+MODULE = ROOT / "kotlin"
+JAVA = MODULE / "src/upstream/java/me/kevinlot/lite/kotlin/upstream"
 PKG = "me.kevinlot.lite.kotlin"
 # Imported code lives in its own package: nothing in it is ours to edit.
 UP = f"{PKG}.upstream"
 
 LEXER_FILES = ["KtTokens.java", "KtToken.java", "KtSingleValueToken.java", "KtKeywordToken.java", "KtModifierKeywordToken.java"]
+# Token ids of KtTokens, plain constants shared with the compiler's multiplatform parser.
+SYNTAX_FILES = ["SyntaxId.kt", "BasicSyntaxElementTypeIds.kt", "KotlinSyntaxTokenIds.kt"]
 LEXER_IMPL = ["KotlinLexer.java", "KotlinLexerException.java"]
 PARSER_FILES = [
     "AbstractKotlinParsing.java", "KotlinParsing.java", "KotlinExpressionParsing.java",
@@ -31,21 +30,29 @@ PARSER_FILES = [
     "AbstractTokenStreamPattern.java", "AbstractTokenStreamPredicate.java", "FirstBefore.java", "LastBefore.java",
     "Consumer.java", "KotlinWhitespaceAndCommentsBinders.kt",
 ]
-NOTICE = "// Derived from the Kotlin compiler (Apache 2.0, see kotlin/THIRD_PARTY_LICENSE-kotlin.txt).\n"
+NOTICE = header("kotlin")
 
 
-def rename(text: str) -> str:
-    t = text
-    t = t.replace("org.jetbrains.kotlin.lexer", f"{UP}.lexer")
-    t = t.replace("org.jetbrains.kotlin.parsing", f"{UP}.parser")
-    t = t.replace("org.jetbrains.kotlin.lang.BinaryOperationPrecedence", f"{UP}.parser.BinaryOperationPrecedence")
-    t = t.replace("org.jetbrains.kotlin.psi.stubs.elements.KtTokenSets", f"{UP}.parser.KtTokenSets")
-    t = t.replace("org.jetbrains.kotlin.KtNodeTypes", f"{UP}.parser.KtNodeTypes")
-    t = t.replace("org.jetbrains.kotlin.idea.KotlinLanguage", f"{PKG}.KtLanguage")
-    t = t.replace("KotlinLanguage.INSTANCE", "KtLanguage.INSTANCE")
-    t = t.replace("import org.jetbrains.kotlin.utils.strings.StringsKt;\n", "")
-    t = t.replace("StringsKt.substringWithContext(", "ParserUtil.substringWithContext(")
-    return t
+RENAMES = [
+    ("org.jetbrains.kotlin.lexer", f"{UP}.lexer"),
+    ("org.jetbrains.kotlin.syntax", f"{UP}.syntax"),
+    ("org.jetbrains.kotlin.parsing", f"{UP}.parser"),
+    ("org.jetbrains.kotlin.lang.BinaryOperationPrecedence", f"{UP}.parser.BinaryOperationPrecedence"),
+    ("org.jetbrains.kotlin.psi.stubs.elements.KtTokenSets", f"{UP}.parser.KtTokenSets"),
+    ("org.jetbrains.kotlin.KtNodeTypes", f"{UP}.parser.KtNodeTypes"),
+    ("org.jetbrains.kotlin.idea.KotlinLanguage", f"{PKG}.KtLanguage"),
+    ("KotlinLanguage.INSTANCE", "KtLanguage.INSTANCE"),
+]
+# KDoc is one comment token: KtTokens loses its link to the KDoc lexer.
+KT_TOKENS = [
+    ("import org.jetbrains.kotlin.kdoc.lexer.KDocTokens;\n", ""),
+    ("import org.jetbrains.kotlin.psi.KtPsiUtil;\n", ""),
+    ("@NotNull IElementType DOC_COMMENT   = KDocTokens.KDOC;", '@NotNull IElementType DOC_COMMENT   = new KtToken("KDoc");'),
+]
+
+
+def read(path) -> str:
+    return rename(path.read_text(), RENAMES)
 
 
 def node_types(src: str) -> str:
@@ -114,20 +121,6 @@ public interface KtTokenSets {{
 }}
 """
 
-PARSER_UTIL = f"""{NOTICE}package {UP}.parser;
-
-final class ParserUtil {{
-    private ParserUtil() {{}}
-
-    /** Text around [start, end) for error messages (from the compiler's StringsKt). */
-    static String substringWithContext(CharSequence text, int start, int end, int context) {{
-        int from = Math.max(0, start - context);
-        int to = Math.min(text.length(), end + context);
-        return text.subSequence(from, to).toString();
-    }}
-}}
-"""
-
 ENTRY = f"""{NOTICE}package {UP}.parser;
 
 import com.intellij.lang.ASTNode;
@@ -155,38 +148,27 @@ public class KtParser implements PsiParser {{
 
 
 def main():
-    up = Path(sys.argv[1])
+    up = checkout("kotlin")
     psi = up / "compiler/psi"
-    (JAVA / "lexer").mkdir(parents=True, exist_ok=True)
-    (JAVA / "parser").mkdir(parents=True, exist_ok=True)
-    (ROOT / "src/main/grammars").mkdir(parents=True, exist_ok=True)
-
+    lexer = psi / "parser/src/org/jetbrains/kotlin/lexer"
     for f in LEXER_FILES:
-        t = rename((psi / "psi-api/src/org/jetbrains/kotlin/lexer" / f).read_text())
-        if f == "KtTokens.java":
-            t = t.replace(f"import org.jetbrains.kotlin.kdoc.lexer.KDocTokens;\n", "")
-            t = t.replace("import org.jetbrains.kotlin.psi.KtPsiUtil;\n", "")
-            t = t.replace("int EOF_Id = KDocTokens.CODE_SPAN_TEXT_Id + 1;", "int EOF_Id = 1;")
-            t = t.replace("@NotNull IElementType DOC_COMMENT   = KDocTokens.KDOC;", '@NotNull IElementType DOC_COMMENT   = new KtToken("KDoc");')
-            t = t.replace(f"import static org.jetbrains.kotlin.KtNodeTypes.*;", f"import static {UP}.parser.KtNodeTypes.*;")
-        (JAVA / "lexer" / f).write_text(t)
+        t = read(psi / "psi-api/src/org/jetbrains/kotlin/lexer" / f)
+        write(JAVA / "lexer" / f, patch(t, KT_TOKENS, f) if f == "KtTokens.java" else t)
+    for f in SYNTAX_FILES:
+        write(JAVA / "syntax" / f, read(up / "core/language.syntax/common/src/org/jetbrains/kotlin/syntax" / f))
     for f in LEXER_IMPL:
-        (JAVA / "lexer" / f).write_text(rename((psi / "parser/src/org/jetbrains/kotlin/lexer" / f).read_text()))
-    flex = rename((psi / "parser/src/org/jetbrains/kotlin/lexer/Kotlin.flex").read_text())
-    (ROOT / "src/main/grammars/Kotlin.flex").write_text(NOTICE + flex)
+        write(JAVA / "lexer" / f, read(lexer / f))
+    write(MODULE / "src/main/grammars/Kotlin.flex", NOTICE + read(lexer / "Kotlin.flex"))
 
     for f in PARSER_FILES:
-        (JAVA / "parser" / f).write_text(rename((psi / "parser/src/org/jetbrains/kotlin/parsing" / f).read_text()))
-    prec = rename((psi / "psi-api/src/org/jetbrains/kotlin/lang/BinaryOperationPrecedence.kt").read_text())
-    prec = prec.replace("package org.jetbrains.kotlin.lang", f"package {UP}.parser")
-    (JAVA / "parser/BinaryOperationPrecedence.kt").write_text(prec)
-    (JAVA / "parser/KtNodeTypes.java").write_text(NOTICE + node_types((psi / "psi-api/src/org/jetbrains/kotlin/KtNodeTypes.java").read_text()))
-    (JAVA / "parser/KtNodeType.java").write_text(NODE_TYPE)
-    (JAVA / "parser/KtTokenSets.java").write_text(TOKEN_SETS)
-    (JAVA / "parser/ParserUtil.java").write_text(PARSER_UTIL)
-    (JAVA / "parser/KtParser.java").write_text(ENTRY)
-    shutil.copy(up / "license/LICENSE.txt", ROOT / "THIRD_PARTY_LICENSE-kotlin.txt")
-    print("ok")
+        write(JAVA / "parser" / f, read(psi / "parser/src/org/jetbrains/kotlin/parsing" / f))
+    prec = read(psi / "psi-api/src/org/jetbrains/kotlin/lang/BinaryOperationPrecedence.kt")
+    write(JAVA / "parser/BinaryOperationPrecedence.kt", prec.replace("package org.jetbrains.kotlin.lang", f"package {UP}.parser"))
+    write(JAVA / "parser/KtNodeTypes.java", NOTICE + node_types((psi / "psi-api/src/org/jetbrains/kotlin/KtNodeTypes.java").read_text()))
+    write(JAVA / "parser/KtNodeType.java", NODE_TYPE)
+    write(JAVA / "parser/KtTokenSets.java", TOKEN_SETS)
+    write(JAVA / "parser/KtParser.java", ENTRY)
+    copy(up / "license/LICENSE.txt", MODULE / SOURCES["kotlin"].license_file)
 
 
 if __name__ == "__main__":

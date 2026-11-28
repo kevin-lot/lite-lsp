@@ -1,4 +1,4 @@
-// Derived from intellij-rust (MIT, see THIRD_PARTY_LICENSE-intellij-rust.txt).
+// Imported from github.com/intellij-rust/intellij-rust at c6657c02bb62 by tools/import_rust.py (MIT, see rust/THIRD_PARTY_LICENSE-intellij-rust.txt). Do not edit.
 package me.kevinlot.lite.rust.lexer;
 
 import com.intellij.lexer.*;

@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Import the Rust lexer/grammar from intellij-rust (MIT) and strip it down for Lite.
+"""Import into rust/ the Rust lexer and grammar (Grammar-Kit) of intellij-rust/intellij-rust, the archived Rust plugin.
 
-    git clone --depth 1 https://github.com/intellij-rust/intellij-rust /path/to/intellij-rust
-    python3 tools/import_intellij_rust.py /path/to/intellij-rust
+    python3 tools/import_rust.py    # fetches the commit pinned in tools/upstream.py
 
 What changes vs upstream:
   * packages moved to me.kevinlot.lite.rust.*
@@ -10,11 +9,12 @@ What changes vs upstream:
 """
 import re
 import sys
-from pathlib import Path
+
+from upstream import ROOT, checkout, header, patch, rename, write
 
 PKG = "me.kevinlot.lite.rust"
-ROOT = Path(__file__).resolve().parent.parent
-HEADER = "// Derived from intellij-rust (MIT, see THIRD_PARTY_LICENSE-intellij-rust.txt).\n"
+MODULE = ROOT / "rust"
+HEADER = header("rust")
 
 # Rules whose PSI gets a name (Ctrl+Click target, rename).
 NAMED = [
@@ -82,15 +82,13 @@ private UseBoundArg ::= Lifetime | identifier | 'Self'
 
 
 def convert_bnf(src: str) -> str:
-    t = strip_attrs(src)
-    for old, new in SYNTAX_UPDATES:
-        if old not in t:
-            raise SystemExit(f"grammar update anchor not found: {old!r}")
-        t = t.replace(old, new)
-    t = t.replace("org.rust.lang.core.parser", f"{PKG}.parser")
-    t = t.replace("org.rust.lang.core.psi.ext.RsElementImpl", f"{PKG}.psi.ext.RsElementImpl")
-    t = t.replace("org.rust.lang.core.psi.ext.RsElement'", f"{PKG}.psi.ext.RsElement'")
-    t = t.replace("org.rust.lang.core.psi", f"{PKG}.psi")
+    t = patch(strip_attrs(src), SYNTAX_UPDATES, "RustParser.bnf")
+    t = rename(t, [
+        ("org.rust.lang.core.parser", f"{PKG}.parser"),
+        ("org.rust.lang.core.psi.ext.RsElementImpl", f"{PKG}.psi.ext.RsElementImpl"),
+        ("org.rust.lang.core.psi.ext.RsElement'", f"{PKG}.psi.ext.RsElement'"),
+        ("org.rust.lang.core.psi", f"{PKG}.psi"),
+    ])
     t += EXTRA_RULES
     rules = set(re.findall(r"^(?:\w+ )*(\w+)\s*::=", t, re.M))
     named = [r for r in NAMED if r in rules]
@@ -137,12 +135,13 @@ def replace_fun(text: str, name: str, body: str) -> str:
 
 
 def convert_parser_util(src: str) -> str:
-    t = src.replace("package org.rust.lang.core.parser", f"package {PKG}.parser")
-    t = t.replace("import org.rust.RsBundle\n", "")
-    t = t.replace("import org.rust.stdext.makeBitMask\n", "")
-    t = t.replace("import org.rust.lang.core.parser.RustParserDefinition.Companion.",
-                  f"import {PKG}.parser.RustParserDefinition.Companion.")
-    t = t.replace("import org.rust.lang.core.psi.", f"import {PKG}.psi.")
+    t = rename(src, [
+        ("package org.rust.lang.core.parser", f"package {PKG}.parser"),
+        ("import org.rust.RsBundle\n", ""),
+        ("import org.rust.stdext.makeBitMask\n", ""),
+        ("import org.rust.lang.core.parser.RustParserDefinition.Companion.", f"import {PKG}.parser.RustParserDefinition.Companion."),
+        ("import org.rust.lang.core.psi.", f"import {PKG}.psi."),
+    ])
     t = re.sub(r'RsBundle\.message\("([^"]+)"(?:,\s*([^)]+))?\)',
                lambda m: f'parseError("{m.group(1)}"' + (f", {m.group(2)})" if m.group(2) else ")"), t)
     # No lazy (chameleon) parsing: blocks and token trees are parsed eagerly.
@@ -175,19 +174,16 @@ private fun parseError(key: String, vararg args: String): String = when (key) {
     else -> key.removePrefix("parsing.error.").replace('.', ' ') + args.joinToString(" ", prefix = " ")
 }
 '''
-    return "// Derived from intellij-rust (MIT, see THIRD_PARTY_LICENSE-intellij-rust.txt).\n" + t
+    return HEADER + t
 
 
 def main():
-    upstream = Path(sys.argv[1])
+    upstream = checkout("rust")
     g = upstream / "src/main/grammars"
-    (ROOT / "rust/src/main/grammars").mkdir(parents=True, exist_ok=True)
-    (ROOT / "rust/src/main/grammars/RustParser.bnf").write_text(convert_bnf((g / "RustParser.bnf").read_text()))
-    (ROOT / "rust/src/main/grammars/RustLexer.flex").write_text(convert_flex((g / "RustLexer.flex").read_text()))
+    write(MODULE / "src/main/grammars/RustParser.bnf", convert_bnf((g / "RustParser.bnf").read_text()))
+    write(MODULE / "src/main/grammars/RustLexer.flex", convert_flex((g / "RustLexer.flex").read_text()))
     util = upstream / "src/main/kotlin/org/rust/lang/core/parser/RustParserUtil.kt"
-    out = ROOT / f"rust/src/main/kotlin/{PKG.replace('.', '/')}/parser/RustParserUtil.kt"
-    out.write_text(convert_parser_util(util.read_text()))
-    print("ok")
+    write(MODULE / "src/main/kotlin" / PKG.replace(".", "/") / "parser/RustParserUtil.kt", convert_parser_util(util.read_text()))
 
 
 if __name__ == "__main__":

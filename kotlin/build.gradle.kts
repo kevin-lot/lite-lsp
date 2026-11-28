@@ -17,7 +17,7 @@ dependencies {
 
 val lexerDir = layout.buildDirectory.dir("generated/lexer")
 
-// Lexer from the Kotlin compiler's Kotlin.flex (see tools/import_kotlin_parser.py); the parser is hand-written Java.
+// Lexer from the Kotlin compiler's Kotlin.flex (see tools/import_kotlin.py); the parser is hand-written Java.
 val generateKotlinLexer by tasks.registering(GenerateLexerTask::class) {
     sourceFile = file("src/main/grammars/Kotlin.flex")
     targetRootOutputDir = lexerDir
