@@ -182,6 +182,8 @@ parsed language. Nothing to click, no description of the schedule.
 
 One language, JSX/TSX included.
 
+- **Highlighting**: written types by kind, without resolve: a type parameter of an enclosing declaration, an
+  interface of the file, else a class (an interface imported from another file included).
 - **Click**: ES imports and re-exports, `export *`, `require`, `module.exports`; members with types (annotations,
   generics, inferred returns, callbacks `xs.map(x => x.id)`, `await`, unions, mapped types, `this.x =` in JavaScript).
 - **Dependencies**: the file's `package.json` (and its workspaces) → the declared packages found in **its own**

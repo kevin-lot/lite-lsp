@@ -13,9 +13,13 @@ import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
+import com.intellij.psi.util.CachedValueProvider
+import com.intellij.psi.util.CachedValuesManager
+import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LiteBraceMatcher
 import me.kevinlot.lite.core.LiteCStyleCommenter
 import me.kevinlot.lite.core.LiteFindUsagesProvider
@@ -26,6 +30,7 @@ import me.kevinlot.lite.typescript.TsLanguage
 import me.kevinlot.lite.typescript.lexer.TsLexer
 import me.kevinlot.lite.typescript.lexer.TsTokens as T
 import me.kevinlot.lite.typescript.parser.TsElementTypes as E
+import me.kevinlot.lite.typescript.psi.TsElement
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
 import me.kevinlot.lite.typescript.psi.TsReferenceExpr
 import me.kevinlot.lite.typescript.psi.TsSpecifier
@@ -87,7 +92,7 @@ class TsSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
         TsSyntaxHighlighter(TsFile.hasJsx(virtualFile?.name))
 }
 
-/** Structural coloring: contextual keywords, declarations, calls, JSX. No resolve, cheap. */
+/** Structural coloring: contextual keywords, declarations, calls, JSX, types (type parameters and the file's interfaces told apart). No resolve, cheap. */
 class TsHighlightingAnnotator : Annotator {
     override fun annotate(element: PsiElement, holder: AnnotationHolder) {
         val t = element.node.elementType
@@ -113,12 +118,28 @@ class TsHighlightingAnnotator : Annotator {
         val name = ref.referencedName ?: return
         when {
             parent == E.TYPE_REFERENCE && name in PRIMITIVE_TYPES -> holder.color(ref.nameElement, TsColors.KEYWORD)
+            parent == E.TYPE_REFERENCE && ref.qualifier == null && isTypeParameter(ref, name) -> holder.color(ref.nameElement, TsColors.TYPE_PARAMETER)
+            parent == E.TYPE_REFERENCE && ref.qualifier == null && name in interfaces(ref.containingFile) -> holder.color(ref.nameElement, TsColors.INTERFACE)
             parent == E.TYPE_REFERENCE -> holder.color(ref.nameElement, TsColors.CLASS)
             parent == E.JSX_ELEMENT && (name.first().isUpperCase() || ref.qualifier != null) -> holder.color(ref.nameElement, TsColors.CLASS)
             parent == E.JSX_ELEMENT -> holder.color(ref.nameElement, TsColors.JSX_TAG)
             parent == E.CALL_EXPRESSION && ref.parent.firstChild == ref -> holder.color(ref.nameElement, TsColors.FUNCTION_CALL)
             parent == E.NEW_EXPRESSION -> holder.color(ref.nameElement, TsColors.CLASS)
         }
+    }
+
+    /** [name] is a type parameter of a declaration around [ref] (`class Box<T>`, `function f<T>`, `type Pair<A, B>`). */
+    private fun isTypeParameter(ref: PsiElement, name: String): Boolean =
+        generateSequence(ref.parent) { it.parent }.takeWhile { it !is PsiFile }.any { scope ->
+            (scope as? TsElement)?.child(E.TYPE_PARAMETER_LIST)?.children?.any { it is TsNamedDecl && it.name == name } == true
+        }
+
+    /** The interfaces [file] declares (not those it imports: no resolve), but a name also declared as a class stays a class. */
+    private fun interfaces(file: PsiFile): Set<String> = CachedValuesManager.getCachedValue(file) {
+        val declared = PsiTreeUtil.findChildrenOfType(file, TsNamedDecl::class.java)
+        val classes = declared.filter { it.node.elementType == E.CLASS_DECLARATION }.mapNotNull { it.name }.toSet()
+        val interfaces = declared.filter { it.node.elementType == E.INTERFACE_DECLARATION }.mapNotNull { it.name }.toSet() - classes
+        CachedValueProvider.Result.create(interfaces, file)
     }
 
     private companion object {
