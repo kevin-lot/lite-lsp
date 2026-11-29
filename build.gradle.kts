@@ -50,3 +50,34 @@ intellijPlatform {
         }
     }
 }
+
+// The updatePlugins.xml of a custom plugin repository (README, "Install"), next to the plugin zip: what an IDE reads to
+// install and update the plugin. `-PpluginUrl=<url of the zip>`, `{version}` standing for the version (CI's release).
+val pluginRepository by tasks.registering {
+    description = "Writes build/distributions/updatePlugins.xml, the plugin repository of the plugin zip."
+    val descriptor = tasks.patchPluginXml.flatMap { it.outputFile }
+    val url = providers.gradleProperty("pluginUrl")
+    val output = layout.buildDirectory.file("distributions/updatePlugins.xml")
+    inputs.file(descriptor)
+    inputs.property("url", url)
+    outputs.file(output)
+    doLast {
+        val plugin = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(descriptor.get().asFile).documentElement
+        fun child(tag: String) = (0 until plugin.childNodes.length).map { plugin.childNodes.item(it) }
+            .filterIsInstance<org.w3c.dom.Element>().firstOrNull { it.tagName == tag } ?: error("plugin.xml: no <$tag>")
+        fun escaped(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace("\"", "&quot;")
+        val version = child("version").textContent.trim()
+        val builds = child("idea-version").let { e -> listOf("since-build", "until-build").filter { e.hasAttribute(it) }.joinToString("") { " $it=\"${e.getAttribute(it)}\"" } }
+        output.get().asFile.writeText(
+            """
+            |<?xml version="1.0" encoding="UTF-8"?>
+            |<plugins>
+            |  <plugin id="${escaped(child("id").textContent.trim())}" url="${escaped(url.get().replace("{version}", version))}" version="$version">
+            |    <idea-version$builds/>
+            |    <name>${escaped(child("name").textContent.trim())}</name>
+            |  </plugin>
+            |</plugins>
+            |""".trimMargin(),
+        )
+    }
+}

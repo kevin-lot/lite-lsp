@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# every `run:` step: bash -eo pipefail, on every runner
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -29,8 +34,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      # updatePlugins.xml points at the zip of the release v<version> (the release job publishes both). A virtual
+      # display (xvfb) for the tests that open Swing components (the Markdown preview); --continue: every module reports.
       - name: Test and build the plugin
-        run: ./gradlew --no-daemon test buildPlugin
+        run: >-
+          xvfb-run --auto-servernum ./gradlew --no-daemon --continue test buildPlugin pluginRepository
+          "-PpluginUrl=https://github.com/$GITHUB_REPOSITORY/releases/download/v{version}/lite-{version}.zip"
       - name: Plugin version
         id: plugin
         run: |
@@ -40,7 +49,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: plugin
-          path: build/distributions/lite-${{ steps.plugin.outputs.version }}.zip
+          path: |
+            build/distributions/lite-${{ steps.plugin.outputs.version }}.zip
+            build/distributions/updatePlugins.xml
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -78,8 +89,6 @@ jobs:
         if: steps.released.outputs.done == 'false'
         run: |
           zip="lite-$VERSION.zip"
-          python3 tools/plugin_repository.py "$zip" \
-            "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/$zip" updatePlugins.xml
           previous=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
           # the commits since the previous release (the first release: its own commit)
           if [ -n "$previous" ]; then git log --format='- %s' "$previous..HEAD"; else git log -1 --format='- %s'; fi > notes.md

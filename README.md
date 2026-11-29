@@ -860,8 +860,8 @@ same build.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): every push and pull request runs `test buildPlugin`. On
 `main`, a `version` (`build.gradle.kts`) with no release yet becomes the release `v<version>`: the plugin zip and the
-`updatePlugins.xml` that IDEs read to update it ([`tools/plugin_repository.py`](tools/plugin_repository.py)). Bumping
-the version is what publishes.
+`updatePlugins.xml` that IDEs read to update it (the `pluginRepository` task of `build.gradle.kts`). Bumping the
+version is what publishes.
 
 Offline (`--offline`), when the Gradle cache lacks what the IDE build asks for:
 `ORG_GRADLE_PROJECT_testFrameworkVersion = "<cached version>"` pins the platform test framework, and
