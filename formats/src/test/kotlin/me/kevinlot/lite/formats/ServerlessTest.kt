@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats
 
+import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.formats.config.Yaml
 import me.kevinlot.lite.formats.infra.Serverless
 
@@ -160,8 +161,7 @@ class ServerlessTest : FmtTestCase() {
 
     /** LITE_FMT_CORPUS=<dir:dir>: the Serverless and CloudFormation references of YAML files, and those that lead nowhere. */
     fun `test corpus`() {
-        val dirs = System.getenv("LITE_FMT_CORPUS")?.split(':')?.map { java.io.File(it) } ?: return
-        dirs.forEach { com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess.allowRootAccess(testRootDisposable, it.path) }
+        val dirs = LiteCorpus.dirs("LITE_FMT_CORPUS", testRootDisposable) ?: return
         val skipped = setOf("node_modules", ".git", ".github", "target", "build", "dist", ".serverless", ".terraform", ".terragrunt-cache", ".venv")
         val files = dirs.flatMap { d -> d.walkTopDown().onEnter { it.name !in skipped }.filter { it.isFile && it.extension in setOf("yml", "yaml") } }
             .mapNotNull { com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshAndFindFileByIoFile(it)?.let(psiManager::findFile) as? FmtFile }

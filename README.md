@@ -757,9 +757,11 @@ formats/    configuration and data formats: a rule-based lexer and a generic dec
             scripts held by YAML, Dockerfile, Makefile, justfile, mise tasks and `package.json` read as Lite Shell
             (found by language id; a test-only dependency on shell/)
 src/        the plugin descriptor only: includes META-INF/lite-<module>.xml of each module
-buildSrc/   `lite.module` convention (local IDE, JBR 25, platform test framework)
+buildSrc/   `lite.module` convention (local IDE, JBR 25, platform test framework); `lite.grammar` for a generated lexer or
+            parser (`liteGrammar { lexer(…); parser(…) }`, LiteGrammar.kt)
 playground/ manual test project: one small project per language and format (see its README)
-tools/      import scripts for the upstream grammars (pinned commits and shared helpers in upstream.py), plugin diet script
+tools/      import scripts for the upstream grammars (pinned commits and shared helpers in upstream.py: `Target`, the
+            module an import writes into), plugin diet script
 ```
 
 Each language module depends on `core` only (QML also on `typescript`, for the JavaScript it embeds); adding a
@@ -825,23 +827,25 @@ Offline (`--offline`), when the Gradle cache lacks what the IDE build asks for:
 `ORG_GRADLE_PROJECT_instrumentCode = "false"` skips the bytecode instrumentation (not-null assertions of the imported
 Java code).
 
-Optional real-world inputs (read-only; run with `--rerun --no-configuration-cache`, `LITE_SHOW=1` lists the misses):
+Optional real-world inputs (read-only; run with `--rerun --no-configuration-cache`, `LITE_SHOW=1` lists the misses).
+Every `LITE_<X>_CORPUS` test also takes `LITE_<X>_TARGETS=<file>`: every reference of the corpus written there with its
+targets, to `diff` the resolution of two versions. The tests share `LiteCorpus` (core/src/testFixtures).
 
 | Variable | Module | Measures |
 |---|---|---|
-| `RUST_SRC_LIBRARY=<sysroot>/lib/rustlib/src/rust/library`, `LITE_RUST_TARGETS=<file>` | rust | std resolution and parsing; share of the references of `alloc` resolved, and every target written to the file (to `diff` two versions) |
-| `LITE_KOTLIN_CORPUS=<dir>`, `LITE_KOTLIN_PROJECT=<dir>` | kotlin | parse + highlight every `.kt`; resolution rate with the Gradle-cache jars |
+| `RUST_SRC_LIBRARY=<sysroot>/lib/rustlib/src/rust/library`, `LITE_RUST_TARGETS=<file>` | rust | std resolution and parsing; share of the references of `alloc` resolved (their targets: `LITE_RUST_TARGETS`) |
+| `LITE_KOTLIN_CORPUS=<dir:dir>`, `LITE_KOTLIN_PROJECT=<dir>` | kotlin | parse + highlight every `.kt`; resolution rate with the Gradle-cache jars |
 | `LITE_PYTHON_CORPUS`, `LITE_PYTHON_PROJECT`, `LITE_PYTHON_STDLIB` | python | parsing; resolution rate |
-| `LITE_TS_CORPUS=<dir>`, `LITE_TS_PROJECT=<dir>`, `LITE_TS_LIB=<typescript/lib>` | typescript | parse every `.ts`/`.js`; resolution rate |
-| `LITE_NG_CORPUS=<dir>` | typescript | expressions of every `*.component.html` and inline template without syntax error; resolution rate |
+| `LITE_TS_CORPUS=<dir:dir>`, `LITE_TS_PROJECT=<dir>`, `LITE_TS_LIB=<typescript/lib>` | typescript | parse every `.ts`/`.js`; resolution rate |
+| `LITE_NG_CORPUS=<dir:dir>` | typescript | expressions of every `*.component.html` and inline template without syntax error; resolution rate |
 | `LITE_QML_CORPUS=<dir:dir>`, `LITE_QML_PROJECT=<dir>` | qml | parsing; resolution rate |
 | `LITE_SCALA_CORPUS=<dir:dir>` | scala | lexing and parsing (≤ 2% of files with errors, per directory); share of names resolved; the most missed names |
 | `LITE_DART_CORPUS=<dir:dir>`, `LITE_DART_SDK=<flutter root>` | dart | parsing (≤ 2% of files with errors), share of names resolved; names of a Flutter widget through the real SDK |
-| `LITE_GROOVY_CORPUS=<dir:dir>`, `LITE_GROOVY_TARGETS=<file>` | groovy | lexing and parsing (≤ 2% of files with errors); share of references resolved; every reference written with its targets, to compare two versions |
-| `LITE_LUA_CORPUS=<dir:dir>`, `LITE_LUA_TARGETS=<file>` | lua | parsing; names and fields resolved; every reference written with its targets, to compare two versions |
-| `LITE_SH_CORPUS=<dir:dir>`, `LITE_SH_TARGETS=<file>` | shell | parsing; references resolved, written with their targets to compare two versions |
+| `LITE_GROOVY_CORPUS=<dir:dir>` | groovy | lexing and parsing (≤ 2% of files with errors); share of references resolved |
+| `LITE_LUA_CORPUS=<dir:dir>` | lua | parsing; names and fields resolved |
+| `LITE_SH_CORPUS=<dir:dir>` | shell | parsing; references resolved |
 | `LITE_MD_CORPUS=<dir:dir>` | markdown | links resolved; every ` ```mermaid ` block drawn into `markdown/build/mermaid/` |
-| `LITE_PROTO_CORPUS=<dir>` | protobuf | parsing; names resolved |
+| `LITE_PROTO_CORPUS=<dir:dir>` | protobuf | parsing; names resolved |
 | `LITE_FMT_CORPUS=<dir:dir>` | formats | lexing; links resolved (YAML `$ref` included); cron expressions, scripts and Serverless references found |
 | `LITE_FMT_PERF=<file:file>` | formats | per file, the time to highlight it and to resolve its references, with the share of the lexer, the linker and the injections |
 

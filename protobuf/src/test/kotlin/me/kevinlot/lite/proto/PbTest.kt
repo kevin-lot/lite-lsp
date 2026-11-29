@@ -1,8 +1,6 @@
 package me.kevinlot.lite.proto
 
 import com.intellij.openapi.actionSystem.IdeActions
-import com.intellij.openapi.vfs.LocalFileSystem
-import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiNameIdentifierOwner
@@ -11,7 +9,7 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import java.io.File
+import me.kevinlot.lite.core.LiteCorpus
 
 class PbTest : BasePlatformTestCase() {
 
@@ -339,20 +337,20 @@ class PbTest : BasePlatformTestCase() {
 
     /** LITE_PROTO_CORPUS=<dir>: every .proto parses; type names resolve (scalars excepted). */
     fun `test corpus`() {
-        val dir = System.getenv("LITE_PROTO_CORPUS")?.let(::File) ?: return
-        VfsRootAccess.allowRootAccess(testRootDisposable, dir.path)
-        val files = dir.walkTopDown().filter { it.isFile && it.extension == "proto" }.toList()
-        var broken = 0; var total = 0; var resolved = 0
+        val dirs = LiteCorpus.dirs("LITE_PROTO_CORPUS", testRootDisposable) ?: return
+        val files = LiteCorpus.files(dirs, skipped = emptySet(), maxBytes = Long.MAX_VALUE) { it.extension == "proto" }
+        var total = 0; var resolved = 0
         val errors = mutableListOf<String>()
         for (f in files) {
-            val psi = psiManager.findFile(LocalFileSystem.getInstance().refreshAndFindFileByIoFile(f)!!) ?: continue
-            PsiTreeUtil.findChildOfType(psi, PsiErrorElement::class.java)?.let { broken++; errors += "${f.path}: ${it.errorDescription}" }
+            val psi = LiteCorpus.psi(project, f) ?: continue
+            LiteCorpus.firstError(psi)?.let { errors += it }
             PsiTreeUtil.findChildrenOfType(psi, PbSymbolPath::class.java).filter { it.parent !is PbSymbolPath && it.text !in PbResolver.SCALARS }.forEach {
                 total++
                 if (PbResolver.resolve(it).isNotEmpty()) { resolved++; return@forEach }
-                if (System.getenv("LITE_SHOW") != null) println("  unresolved ${f.name}: ${it.text}")
+                if (LiteCorpus.show) println("  unresolved ${f.name}: ${it.text}")
             }
         }
-        println("proto corpus: ${files.size - broken}/${files.size} files without errors, $resolved/$total names resolved\n" + errors.take(15).joinToString("\n"))
+        LiteCorpus.writeTargets("LITE_PROTO_TARGETS") { files.flatMap { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty() } }
+        println("proto corpus: ${files.size - errors.size}/${files.size} files without errors, $resolved/$total names resolved\n" + errors.take(15).joinToString("\n"))
     }
 }

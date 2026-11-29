@@ -12,13 +12,12 @@ one token, read by Lite's LuaDoc.kt).
 """
 import re
 
-from upstream import ROOT, SOURCES, checkout, copy, header, patch, strip_psi, write
+from upstream import Target, checkout, patch, strip_psi
 
-MODULE = ROOT / "lua"
 PKG = "me.kevinlot.lite.lua"
 UP = PKG + ".upstream"
 THEIRS = "com.tang.intellij.lua"
-HEADER = header("lua")
+LUA = Target("lua", THEIRS)
 
 # Element and token types: Lite's, without stubs; the element factory makes `BLOCK` lazy (the parser collapses it), the
 # token factory gives annotation lines their PSI leaf.
@@ -47,44 +46,31 @@ def moved(text: str) -> str:
     return re.sub(rf"\b{re.escape(THEIRS)}(\.(?:lang|lexer|parser|psi\.parser|psi))?(?=[.;\n])", UP, text)
 
 
-def out(name: str) -> str:
-    return ("kotlin" if name.endswith(".kt") else "java") + "/" + UP.replace(".", "/") + "/" + name
-
-
-def source(path):
-    name = path.name
-    text = patch(moved(path.read_text()), PATCHES.get(name, []), name)
-    assert THEIRS not in text, f"{name}: upstream classes left"
-    write(MODULE / "src/upstream" / out(name), HEADER + text)
-
-
 def bnf(path):
     s = path.read_text()
     at = s.index("tokens = [")
     head, body = strip_psi(s[:at], s[at:], ["mixin", "stubClass", "implements"])
     head = patch(moved(head), TYPES, "lua.bnf")
     body = re.sub(r"\{\s*\}", "", moved(body))
-    assert THEIRS not in head + body and "stubs" not in body, "upstream classes left in the grammar"
-    write(MODULE / "src/main/grammars/lua.bnf", HEADER + head + body)
+    assert "stubs" not in body, "stub element types left in the grammar"
+    LUA.grammar("lua.bnf", head + body)
 
 
-def flex(path):
-    s = patch(moved(path.read_text()), PATCHES["lua.flex"], "lua.flex")
-    assert THEIRS not in s
-    write(MODULE / "src/main/grammars/lua.flex", HEADER + s)
+def source(path):
+    LUA.code(UP, path.name, patch(moved(path.read_text()), PATCHES.get(path.name, []), path.name))
 
 
 def main():
     root = checkout("lua")
     src = root / "src/main/java" / THEIRS.replace(".", "/")
     bnf(src / "lua.bnf")
-    flex(src / "lua.flex")
+    LUA.grammar("lua.flex", patch(moved((src / "lua.flex").read_text()), PATCHES["lua.flex"], "lua.flex"))
     source(root / "gen" / THEIRS.replace(".", "/") / "lexer/LuaLexer.java")
     source(src / "lang/LuaLanguageLevel.kt")
     source(src / "psi/LuaParserUtil.java")
     for name in ("LuaFileParser.kt", "LuaStatementParser.kt", "LuaExpressionParser.kt", "LuaParserUtilEx.kt"):
         source(src / "psi/parser" / name)
-    copy(root / "LICENSE.txt", MODULE / SOURCES["lua"].license_file)
+    LUA.license(root / "LICENSE.txt")
 
 
 if __name__ == "__main__":

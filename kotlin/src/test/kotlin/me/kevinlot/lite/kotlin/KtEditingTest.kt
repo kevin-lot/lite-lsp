@@ -1,12 +1,10 @@
 package me.kevinlot.lite.kotlin
 
-import com.intellij.openapi.vfs.LocalFileSystem
-import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiReference
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
-import java.io.File
+import me.kevinlot.lite.core.LiteCorpus
 
 class KtEditingTest : LightJavaCodeInsightFixtureTestCase() {
     override fun getProjectDescriptor(): LightProjectDescriptor = JAVA_21
@@ -41,16 +39,13 @@ class KtEditingTest : LightJavaCodeInsightFixtureTestCase() {
 
     /** Highlighting + every reference of real files (LITE_KOTLIN_CORPUS): no exception, bounded time. */
     fun `test corpus highlighting and resolve`() {
-        val dir = System.getenv("LITE_KOTLIN_CORPUS")?.let(::File) ?: return
-        VfsRootAccess.allowRootAccess(testRootDisposable, dir.path)
-        val files = dir.walkTopDown().onEnter { it.name !in setOf("build", ".gradle", ".git") }
-            .filter { it.isFile && (it.extension == "kt" || it.extension == "kts") }.toList()
+        val dirs = LiteCorpus.dirs("LITE_KOTLIN_CORPUS", testRootDisposable) ?: return
+        val files = LiteCorpus.files(dirs, skipped = setOf("build", ".gradle", ".git"), maxBytes = Long.MAX_VALUE) { it.extension == "kt" || it.extension == "kts" }
         var refs = 0
         var resolved = 0
         val start = System.nanoTime()
         for (f in files) {
-            val vf = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(f)!!
-            myFixture.configureByText(f.name, String(vf.contentsToByteArray()))
+            myFixture.configureByText(f.name, f.readText())
             myFixture.doHighlighting()
             PsiTreeUtil.processElements(myFixture.file) { e ->
                 e.references.forEach { r: PsiReference -> refs++; if (r.resolve() != null) resolved++ }

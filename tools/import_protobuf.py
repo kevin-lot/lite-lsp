@@ -10,12 +10,10 @@ values (`option (x) = { … }`), which is skipped as a balanced block.
 """
 import re
 
-from upstream import ROOT, checkout, copy, header, strip_psi, write
+from upstream import Target, checkout, copy, strip_psi
 
-MODULE = ROOT / "protobuf"
+PROTOBUF = Target("protobuf", "com.intellij.protobuf")
 UP_PKG = "me.kevinlot.lite.proto.upstream"
-UP_DIR = MODULE / "src/upstream/java" / UP_PKG.replace(".", "/")
-HEADER = header("protobuf")
 
 
 def bnf(src):
@@ -36,8 +34,7 @@ def bnf(src):
     body = re.sub(r'private AggregateValueEntry ::= <<parseTextField>> \{[^}]*\}\n', '', body)
     body = re.sub(r"private AggregateValueRecovery ::= !\('}' \| <<parseTextFieldName>>\)\n", '', body)
     assert "parseTextField" not in body, "text-format rules left"
-    assert "com.intellij.protobuf" not in body, "upstream classes left"
-    write(MODULE / "src/main/grammars/Proto.bnf", HEADER + head + body)
+    PROTOBUF.grammar("Proto.bnf", head + body)
 
 
 def flex(src):
@@ -48,15 +45,14 @@ def flex(src):
     # Lite: protobuf files only (C-style comments, keywords returned, no `1f` float casts)
     s = re.sub(r'%\{.*?%\}', '%{\n  private IElementType keyword(IElementType type) { return type; }\n  private static final boolean allowFloatCast = false;\n%}', s, flags=re.S)
     s = s.replace("commentStyle == CommentStyle.C_STYLE", "true").replace("commentStyle == CommentStyle.SH_STYLE", "false")
-    assert "com.intellij.protobuf" not in s and "CommentStyle" not in s
-    write(MODULE / "src/main/grammars/Proto.flex", HEADER + s)
+    assert "CommentStyle" not in s
+    PROTOBUF.grammar("Proto.flex", s)
 
 
 def token_types(src):
     s = src.read_text()
     s = s.replace("package com.intellij.protobuf.lang.psi;", f"package {UP_PKG};\n\nimport me.kevinlot.lite.proto.lexer.ProtoTokenType;\nimport me.kevinlot.lite.proto.lexer.ProtoKeywordTokenType;\nimport me.kevinlot.lite.proto.lexer.ProtoCommentTokenType;")
-    assert "com.intellij.protobuf" not in s
-    write(UP_DIR / "ProtoTokenTypes.java", HEADER + s)
+    PROTOBUF.code(UP_PKG, "ProtoTokenTypes.java", s)
 
 
 def parser_util(src):
@@ -81,14 +77,14 @@ def parser_util(src):
   }
 
   private PbParserUtil() {}''')
-    assert "parseTextField" not in s and "com.intellij.protobuf" not in s, "parser util"
-    write(UP_DIR / "PbParserUtil.java", HEADER + s)
+    assert "parseTextField" not in s, "parser util"
+    PROTOBUF.code(UP_PKG, "PbParserUtil.java", s)
 
 
 def well_known(src_dir):
     """Google's well-known types (BSD-3, see their headers), served for `import "google/protobuf/…"`."""
     for proto in sorted(src_dir.glob("*.proto")):
-        copy(proto, MODULE / "src/main/resources/include/google/protobuf" / proto.name)
+        copy(proto, PROTOBUF.dir / "src/main/resources/include/google/protobuf" / proto.name)
 
 
 def main():

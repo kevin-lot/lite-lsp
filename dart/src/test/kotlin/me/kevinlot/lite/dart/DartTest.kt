@@ -1,15 +1,14 @@
 package me.kevinlot.lite.dart
 
-import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFile
-import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
+import me.kevinlot.lite.core.LiteCorpus
 
 class DartTest : BasePlatformTestCase() {
     private val sdk = arrayOf(
@@ -692,18 +691,20 @@ class DartTest : BasePlatformTestCase() {
 
     /** LITE_DART_CORPUS=<dir:dir>: every `.dart` file parses (at most 2% of the files with errors), and the share of names resolved. */
     fun `test corpus`() {
-        val roots = System.getenv("LITE_DART_CORPUS")?.split(File.pathSeparator)?.map(::File) ?: return
+        val roots = LiteCorpus.dirs("LITE_DART_CORPUS", testRootDisposable) ?: return
+        val corpus = mutableListOf<File>()
         for (root in roots) {
-            VfsRootAccess.allowRootAccess(testRootDisposable, root.canonicalPath)
-            val files = root.walkTopDown().onEnter { it.name != ".dart_tool" && it.name != "build" && !it.name.startsWith(".") || it == root }
-                .filter { it.isFile && it.name.endsWith(".dart") && !it.name.endsWith(".g.dart") && !it.name.endsWith(".freezed.dart") }.take(4000).toList()
+            val files = LiteCorpus.files(listOf(root), skipped = setOf(".dart_tool", "build"), maxBytes = Long.MAX_VALUE) {
+                it.name.endsWith(".dart") && !it.name.endsWith(".g.dart") && !it.name.endsWith(".freezed.dart") &&
+                    it.relativeTo(root).invariantSeparatorsPath.split('/').none { part -> part.startsWith(".") }
+            }.take(4000)
+            corpus += files
             val started = System.nanoTime()
             var broken = 0; var names = 0; var resolved = 0
             val errors = ArrayList<String>(); val misses = HashMap<String, Int>()
             for ((index, f) in files.withIndex()) {
-                val psi = psiManager.findFile(LocalFileSystem.getInstance().refreshAndFindFileByIoFile(f)!!) ?: continue
-                val error = PsiTreeUtil.findChildOfType(psi, PsiErrorElement::class.java)
-                if (error != null) { broken++; errors += "${f.path.removePrefix(root.path)}:${psi.text.take(error.textOffset).count { it == '\n' } + 1} ${error.errorDescription.take(80)}" }
+                val psi = LiteCorpus.psi(project, f) ?: continue
+                LiteCorpus.firstError(psi, f.path.removePrefix(root.path))?.let { broken++; errors += it }
                 if (index % 20 != 0) continue
                 for (ref in PsiTreeUtil.findChildrenOfType(psi, DartRef::class.java).filter { it.isName }) {
                     names++
@@ -711,11 +712,12 @@ class DartTest : BasePlatformTestCase() {
                 }
             }
             println("DART CORPUS ${root.name}: ${files.size} files, $broken with errors, names $resolved/$names (one file in 20), ${(System.nanoTime() - started) / 1_000_000} ms")
-            if (System.getenv("LITE_SHOW") != null) {
+            if (LiteCorpus.show) {
                 errors.take(25).forEach { println("  error $it") }
                 println("  misses " + misses.entries.sortedByDescending { it.value }.take(40).joinToString { "${it.key}:${it.value}" })
             }
             assertTrue("$broken of ${files.size} files with errors", broken * 50 <= files.size)
         }
+        LiteCorpus.writeTargets("LITE_DART_TARGETS") { corpus.flatMap { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty() } }
     }
 }

@@ -1,8 +1,6 @@
 package me.kevinlot.lite.groovy
 
 import com.intellij.openapi.fileTypes.FileTypeManager
-import com.intellij.openapi.vfs.LocalFileSystem
-import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFile
@@ -15,6 +13,7 @@ import com.intellij.psi.tree.IElementType
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
+import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.groovy.upstream.lexer.GroovyLexer
 import me.kevinlot.lite.groovy.upstream.lexer.GroovyTokenTypes
 import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
@@ -708,23 +707,6 @@ class GroovyTest : BasePlatformTestCase() {
 
     // ---------------------------------------------------------------- real files (read-only, optional)
 
-    /** Every reference of [files], at its file and offset, with the offsets of its targets. */
-    private fun targets(files: List<File>): List<String> = files.sortedBy { it.path }.flatMap { f ->
-        val psi = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(f)?.let(psiManager::findFile) ?: return@flatMap emptyList()
-        val lines = mutableListOf<String>()
-        PsiTreeUtil.processElements(psi) { e ->
-            for (ref in e.references) {
-                if (ref !is PsiPolyVariantReference) continue
-                val to = ref.multiResolve(false).mapNotNull { it.element }.map {
-                    "${it.containingFile?.name}:${(it as? PsiNameIdentifierOwner)?.nameIdentifier?.textOffset ?: it.textOffset}"
-                }.sorted()
-                lines += "${f.path}:${ref.absoluteRange.startOffset} ${ref.canonicalText} -> ${to.joinToString(" ")}"
-            }
-            true
-        }
-        lines
-    }
-
     private fun isGroovy(f: File) = f.extension in setOf("groovy", "gvy", "gradle") || f.name == "Jenkinsfile"
 
     /**
@@ -732,24 +714,22 @@ class GroovyTest : BasePlatformTestCase() {
      * `LITE_GROOVY_TARGETS=<file>` writes every reference with its targets, to compare two versions with `diff`.
      */
     fun `test corpus`() {
-        val dirs = System.getenv("LITE_GROOVY_CORPUS")?.split(':')?.map(::File) ?: return
-        dirs.forEach { VfsRootAccess.allowRootAccess(testRootDisposable, it.path) }
-        val show = System.getenv("LITE_SHOW") != null
-        val files = dirs.flatMap { d -> d.walkTopDown().onEnter { it.name !in setOf(".git", "node_modules") }.filter { it.isFile && isGroovy(it) && it.length() < 1_000_000 } }
+        val dirs = LiteCorpus.dirs("LITE_GROOVY_CORPUS", testRootDisposable) ?: return
+        val files = LiteCorpus.files(dirs, accept = ::isGroovy)
         val started = System.nanoTime()
         val reports = files.mapNotNull { f ->
-            val psi = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(f)?.let(psiManager::findFile) as? GroovyFile ?: return@mapNotNull null
-            val unknown = tokens(psi.text).firstOrNull { it.first == TokenType.BAD_CHARACTER }?.let { "unknown character '${it.second}'" }
+            val psi = LiteCorpus.psi(project, f) as? GroovyFile ?: return@mapNotNull null
+            val unknown = tokens(psi.text).firstOrNull { it.first == TokenType.BAD_CHARACTER }?.let { "${f.path}: unknown character '${it.second}'" }
             val references = PsiTreeUtil.findChildrenOfAnyType(psi, GroovyNameRef::class.java, GroovyMember::class.java, GroovyType::class.java)
                 .filter { !(it is GroovyNameRef && it.isBindingDefinition) }.flatMap { it.references.toList() }.filterIsInstance<PsiPolyVariantReference>()
             val missed = references.filter { it.multiResolve(false).isEmpty() }.map { "${f.name}: ${it.element.text.take(40)}" }
-            Triple((firstError(psi) ?: unknown)?.let { "${f.path}: $it" }, references.size, missed)
+            Triple(LiteCorpus.firstError(psi) ?: unknown, references.size, missed)
         }
-        System.getenv("LITE_GROOVY_TARGETS")?.let { out -> File(out).writeText(targets(files).joinToString("\n", postfix = "\n")) }
+        LiteCorpus.writeTargets("LITE_GROOVY_TARGETS") { files.flatMap { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty() } }
         val broken = reports.mapNotNull { it.first }
         val total = reports.sumOf { it.second }
         val missed = reports.flatMap { it.third }
-        val shown = (broken.take(60) + missed.shuffled(java.util.Random(1)).take(80)).takeIf { show }.orEmpty()
+        val shown = (broken.take(60) + missed.shuffled(java.util.Random(1)).take(80)).takeIf { LiteCorpus.show }.orEmpty()
         println(
             "groovy corpus in ${(System.nanoTime() - started) / 1_000_000} ms: ${reports.size - broken.size}/${reports.size} files without errors, " +
                 "references ${total - missed.size}/$total resolved (no JDK, no Gradle or Jenkins DSL)\n" + shown.joinToString("\n"),

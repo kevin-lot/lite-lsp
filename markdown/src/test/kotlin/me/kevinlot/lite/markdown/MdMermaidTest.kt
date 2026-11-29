@@ -6,6 +6,7 @@ import java.awt.Font
 import java.io.File
 import java.net.URI
 import javax.imageio.ImageIO
+import me.kevinlot.lite.core.LiteCorpus
 
 class MdMermaidTest : BasePlatformTestCase() {
     private val style = DiagramStyle(Font(Font.SANS_SERIF, Font.PLAIN, 13), Color.BLACK, Color.WHITE)
@@ -102,7 +103,7 @@ class MdMermaidTest : BasePlatformTestCase() {
 
     /** LITE_MD_CORPUS=<dir:dir>: every ```mermaid block of the .md files is drawn into build/mermaid (LITE_SHOW=1 names the ones kept as code). */
     fun `test corpus`() {
-        val dirs = System.getenv("LITE_MD_CORPUS")?.split(':')?.map(::File) ?: return
+        val dirs = LiteCorpus.dirs("LITE_MD_CORPUS", testRootDisposable) ?: return
         val out = File("build/mermaid").apply { deleteRecursively(); mkdirs() }
         val block = Regex("""```mermaid[^\n]*\n([\s\S]*?)\n\s*```""")
         val files = dirs.flatMap { d -> d.walkTopDown().onEnter { it.name !in setOf("node_modules", ".git", "target", "build") }.filter { it.isFile && it.extension == "md" }.toList() }
@@ -113,6 +114,6 @@ class MdMermaidTest : BasePlatformTestCase() {
             false
         }
         println("mermaid corpus: ${blocks.size} blocks, ${blocks.size - kept.size} drawn, kept as code: ${kept.groupingBy { it.second.trim().substringBefore('\n').substringBefore(' ') }.eachCount()}")
-        if (System.getenv("LITE_SHOW") != null) kept.forEach { println(it.first) }
+        if (LiteCorpus.show) kept.forEach { println(it.first) }
     }
 }

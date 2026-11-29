@@ -1,3 +1,4 @@
+// Imported from github.com/JetBrains/kotlin at a0a36214272d by tools/import_kotlin.py (Apache 2.0, see kotlin/THIRD_PARTY_LICENSE-kotlin.txt). Do not edit.
 /*
  * Copyright 2010-2015 JetBrains s.r.o.
  *

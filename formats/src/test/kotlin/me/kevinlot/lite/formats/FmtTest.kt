@@ -1,14 +1,11 @@
 package me.kevinlot.lite.formats
 
-import com.intellij.lang.injection.InjectedLanguageManager
 import com.intellij.openapi.vfs.LocalFileSystem
-import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
-import com.intellij.psi.PsiFile
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
+import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.formats.template.Handlebars
 import me.kevinlot.lite.formats.template.HtmlInjector
 import me.kevinlot.lite.formats.template.Jinja
@@ -867,8 +864,7 @@ class FmtTest : FmtTestCase() {
 
     /** LITE_FMT_CORPUS=<dir:dir>: every file of a format lexes (contiguous tokens) and links without error. */
     fun `test corpus`() {
-        val dirs = System.getenv("LITE_FMT_CORPUS")?.split(':')?.map(::File) ?: return
-        dirs.forEach { VfsRootAccess.allowRootAccess(testRootDisposable, it.path) }
+        val dirs = LiteCorpus.dirs("LITE_FMT_CORPUS", testRootDisposable) ?: return
         val counts = sortedMapOf<String, Int>()
         var total = 0; var resolved = 0; val misses = mutableListOf<String>()
         val started = System.nanoTime()

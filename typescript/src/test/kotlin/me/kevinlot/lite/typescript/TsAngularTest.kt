@@ -1,8 +1,6 @@
 package me.kevinlot.lite.typescript
 
 import com.intellij.lang.injection.InjectedLanguageManager
-import com.intellij.openapi.vfs.LocalFileSystem
-import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFile
@@ -12,7 +10,7 @@ import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import java.io.File
+import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
 import me.kevinlot.lite.typescript.psi.TsReferenceExpr
 import me.kevinlot.lite.typescript.resolve.TsResolver
@@ -214,19 +212,19 @@ class TsAngularTest : BasePlatformTestCase() {
 
     /** LITE_NG_CORPUS=<dir>: fragments of every `*.component.html` without syntax error, and how many of their names resolve. */
     fun `test corpus`() {
-        val dir = System.getenv("LITE_NG_CORPUS")?.let(::File) ?: return
-        VfsRootAccess.allowRootAccess(testRootDisposable, dir.path)
+        val dirs = LiteCorpus.dirs("LITE_NG_CORPUS", testRootDisposable) ?: return
         val inline = Regex("""\btemplate\s*:""")
-        val files = dir.walkTopDown().onEnter { it.name != "node_modules" && it.name != "dist" }
-            .filter { it.isFile }.filter { it.name.endsWith(".component.html") || (it.name.endsWith(".ts") && !it.name.endsWith(".spec.ts") && it.readText().let { text -> "@Component" in text && inline.containsMatchIn(text) }) }.toList()
+        val files = LiteCorpus.files(dirs, skipped = setOf("node_modules", "dist"), maxBytes = Long.MAX_VALUE) {
+            it.name.endsWith(".component.html") || (it.name.endsWith(".ts") && !it.name.endsWith(".spec.ts") && it.readText().let { text -> "@Component" in text && inline.containsMatchIn(text) })
+        }
         val started = System.nanoTime()
         var total = 0; var names = 0; var resolved = 0
         val broken = ArrayList<String>(); val misses = HashMap<String, Int>()
         for (f in files) {
-            val psi = psiManager.findFile(LocalFileSystem.getInstance().refreshAndFindFileByIoFile(f)!!) ?: continue
+            val psi = LiteCorpus.psi(project, f) ?: continue
             for (fragment in fragments(psi).filter { it.language == TsLanguage }) {
                 total++
-                PsiTreeUtil.findChildOfType(fragment, PsiErrorElement::class.java)?.let { broken += "${f.path.removePrefix(dir.path)}: ${it.errorDescription} in '${fragment.text.trim().take(110).replace('\n', ' ')}'" }
+                PsiTreeUtil.findChildOfType(fragment, PsiErrorElement::class.java)?.let { broken += "${f.path}: ${it.errorDescription} in '${fragment.text.trim().take(110).replace('\n', ' ')}'" }
                 PsiTreeUtil.findChildrenOfType(fragment, TsReferenceExpr::class.java).filter { it.qualifier == null && it.reference != null }.forEach { ref ->
                     names++
                     if (TsResolver.resolve(ref).isNotEmpty()) { resolved++; return@forEach }

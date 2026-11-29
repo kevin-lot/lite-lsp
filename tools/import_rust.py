@@ -10,11 +10,10 @@ What changes vs upstream:
 """
 import re
 
-from upstream import ROOT, checkout, header, patch, rename, write
+from upstream import Target, checkout, patch, rename
 
 PKG = "me.kevinlot.lite.rust"
-MODULE = ROOT / "rust"
-HEADER = header("rust")
+RUST = Target("rust", "org.rust")
 
 STRIP = re.compile(r"^\s*(mixin|stubClass|elementTypeFactory)\s*=.*$|^\s*implements\s*=\s*\"[^\"]*\"|^\s*extends\s*=\s*\"org\.rust[^\"]*\"\s*$")
 
@@ -78,13 +77,11 @@ private UseBoundArg ::= Lifetime | identifier | 'Self'
 def convert_bnf(src: str) -> str:
     t = patch(strip_attrs(src), SYNTAX_UPDATES + NO_PSI, "RustParser.bnf")
     t = rename(t, [("org.rust.lang.core.parser", f"{PKG}.parser"), ("org.rust.lang.core.psi", f"{PKG}.psi")])
-    assert "org.rust" not in t, "upstream classes left in the grammar"
-    return HEADER + t + EXTRA_RULES
+    return t + EXTRA_RULES
 
 
 def convert_flex(src: str) -> str:
-    t = src.replace("org.rust.lang.core", PKG)
-    return HEADER + t
+    return src.replace("org.rust.lang.core", PKG)
 
 
 def replace_fun(text: str, name: str, body: str) -> str:
@@ -151,16 +148,16 @@ private fun parseError(key: String, vararg args: String): String = when (key) {
     else -> key.removePrefix("parsing.error.").replace('.', ' ') + args.joinToString(" ", prefix = " ")
 }
 '''
-    return HEADER + t
+    return t
 
 
 def main():
     upstream = checkout("rust")
     g = upstream / "src/main/grammars"
-    write(MODULE / "src/main/grammars/RustParser.bnf", convert_bnf((g / "RustParser.bnf").read_text()))
-    write(MODULE / "src/main/grammars/RustLexer.flex", convert_flex((g / "RustLexer.flex").read_text()))
+    RUST.grammar("RustParser.bnf", convert_bnf((g / "RustParser.bnf").read_text()))
+    RUST.grammar("RustLexer.flex", convert_flex((g / "RustLexer.flex").read_text()))
     util = upstream / "src/main/kotlin/org/rust/lang/core/parser/RustParserUtil.kt"
-    write(MODULE / "src/main/kotlin" / PKG.replace(".", "/") / "parser/RustParserUtil.kt", convert_parser_util(util.read_text()))
+    RUST.emit(f"src/main/kotlin/{PKG.replace('.', '/')}/parser/RustParserUtil.kt", convert_parser_util(util.read_text()))
 
 
 if __name__ == "__main__":

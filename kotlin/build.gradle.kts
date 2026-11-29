@@ -1,10 +1,6 @@
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
-import org.jetbrains.intellij.platform.gradle.tasks.GenerateLexerTask
 
-plugins {
-    id("lite.module")
-    id("org.jetbrains.intellij.platform.grammarkit")
-}
+plugins { id("lite.grammar") }
 
 dependencies {
     implementation(project(":core"))
@@ -15,17 +11,5 @@ dependencies {
     }
 }
 
-val lexerDir = layout.buildDirectory.dir("generated/lexer")
-
-// Lexer from the Kotlin compiler's Kotlin.flex (see tools/import_kotlin.py); the parser is hand-written Java.
-val generateKotlinLexer by tasks.registering(GenerateLexerTask::class) {
-    sourceFile = file("src/main/grammars/Kotlin.flex")
-    targetRootOutputDir = lexerDir
-    packageName = "me.kevinlot.lite.kotlin.upstream.lexer"
-    purgeOldFiles = true
-}
-
-// src/upstream/java: parser imported from the Kotlin compiler (see src/upstream/README.md).
-sourceSets.main { java.srcDirs("src/upstream/java", lexerDir) }
-tasks.compileKotlin { dependsOn(generateKotlinLexer) }
-tasks.compileJava { dependsOn(generateKotlinLexer) }
+// Lexer from the Kotlin compiler's Kotlin.flex; src/upstream/java: its hand-written parser (see src/upstream/README.md).
+liteGrammar { lexer("Kotlin.flex", "me.kevinlot.lite.kotlin.upstream.lexer") }

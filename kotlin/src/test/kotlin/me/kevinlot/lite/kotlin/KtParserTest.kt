@@ -1,12 +1,11 @@
 package me.kevinlot.lite.kotlin
 
-import com.intellij.openapi.vfs.LocalFileSystem
-import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
+import me.kevinlot.lite.core.LiteCorpus
 
 class KtParserTest : BasePlatformTestCase() {
 
@@ -35,14 +34,10 @@ class KtParserTest : BasePlatformTestCase() {
 
     /** LITE_KOTLIN_CORPUS=<dir>: every .kt/.kts below it must parse (read-only). */
     fun `test corpus parses`() {
-        val dir = System.getenv("LITE_KOTLIN_CORPUS")?.let(::File) ?: return
-        VfsRootAccess.allowRootAccess(testRootDisposable, dir.path)
-        val files = dir.walkTopDown().onEnter { it.name !in setOf("build", ".gradle", "node_modules", ".git") }
-            .filter { it.isFile && (it.extension == "kt" || it.extension == "kts") }.toList()
-        val broken = files.flatMap { f ->
-            val vf = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(f)!!
-            errors(psiManager.findFile(vf)!!).take(1)
-        }
+        val dirs = LiteCorpus.dirs("LITE_KOTLIN_CORPUS", testRootDisposable) ?: return
+        val files = LiteCorpus.files(dirs, skipped = setOf("build", ".gradle", "node_modules", ".git"), maxBytes = Long.MAX_VALUE) { it.extension == "kt" || it.extension == "kts" }
+        val broken = files.flatMap { f -> errors(LiteCorpus.psi(project, f)!!).take(1) }
+        LiteCorpus.writeTargets("LITE_KOTLIN_TARGETS") { files.flatMap { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty() } }
         println("kotlin corpus: ${files.size - broken.size}/${files.size} files without errors\n" + broken.joinToString("\n"))
         assertEmpty(broken)
     }

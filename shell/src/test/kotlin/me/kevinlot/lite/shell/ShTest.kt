@@ -1,6 +1,5 @@
 package me.kevinlot.lite.shell
 
-import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiNameIdentifierOwner
@@ -9,7 +8,7 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import java.io.File
+import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.shell.upstream.ShLexer
 
 class ShTest : BasePlatformTestCase() {
@@ -191,36 +190,18 @@ class ShTest : BasePlatformTestCase() {
      * every reference with its targets, to compare two versions with `diff`.
      */
     fun `test corpus parses`() {
-        val dirs = System.getenv("LITE_SH_CORPUS")?.split(':')?.map(::File) ?: return
-        dirs.forEach { VfsRootAccess.allowRootAccess(testRootDisposable, it.path) }
+        val dirs = LiteCorpus.dirs("LITE_SH_CORPUS", testRootDisposable) ?: return
         val shebang = Regex("^#!\\s*\\S*(/|env\\s+)(ba|z|da|k)?sh\\b")
-        val files = dirs.flatMap { d ->
-            d.walkTopDown().maxDepth(4).filter { f ->
-                f.isFile && f.length() < 1_000_000 && (f.extension in setOf("sh", "bash", "zsh") || f.name in setOf(".zshrc", ".bashrc") ||
-                    runCatching { f.bufferedReader().use { it.readLine() } }.getOrNull()?.let { shebang.containsMatchIn(it) } == true)
-            }.toList()
+        val files = LiteCorpus.files(dirs) { f ->
+            f.extension in setOf("sh", "bash", "zsh") || f.name in setOf(".zshrc", ".bashrc") ||
+                runCatching { f.bufferedReader().use { it.readLine() } }.getOrNull()?.let { shebang.containsMatchIn(it) } == true
         }
-        val targets = mutableListOf<String>()
-        var resolved = 0
-        val broken = files.sortedBy { it.path }.mapNotNull { f ->
-            val text = runCatching { f.readText() }.getOrNull() ?: return@mapNotNull null
-            val psi = PsiFileFactory.getInstance(project).createFileFromText("x.sh", ShFileType, text)
-            PsiTreeUtil.processElements(psi) { e ->
-                for (ref in e.references) {
-                    if (ref !is PsiPolyVariantReference) continue
-                    val to = ref.multiResolve(false).mapNotNull { it.element }.filter { it.containingFile == psi }
-                        .map { (it as? PsiNameIdentifierOwner)?.nameIdentifier?.textOffset ?: it.textOffset }.sorted()
-                    if (to.isNotEmpty()) resolved++
-                    targets += "${f.path}:${ref.absoluteRange.startOffset} ${ref.canonicalText} -> ${to.joinToString(" ")}"
-                }
-                true
-            }
-            PsiTreeUtil.findChildOfType(psi, PsiErrorElement::class.java)?.let {
-                "${f.path}:${text.substring(0, it.textOffset).count { c -> c == '\n' } + 1}: ${it.errorDescription} '${text.substring(it.textOffset).take(40).replace('\n', ' ')}'"
-            }
-        }
-        System.getenv("LITE_SH_TARGETS")?.let { File(it).writeText(targets.joinToString("\n", postfix = "\n")) }
-        println("shell corpus: ${files.size - broken.size}/${files.size} files without errors, $resolved/${targets.size} references resolved\n" +
+        // a script without extension is not a shell file to the VFS: read from its text
+        val scripts = files.mapNotNull { f -> runCatching { f.readText() }.getOrNull()?.let { f.path to PsiFileFactory.getInstance(project).createFileFromText("x.sh", ShFileType, it) } }
+        val broken = scripts.mapNotNull { (path, psi) -> LiteCorpus.firstError(psi, path) }
+        val targets = scripts.flatMap { (path, psi) -> LiteCorpus.targets(path, psi) }
+        LiteCorpus.writeTargets("LITE_SH_TARGETS") { targets }
+        println("shell corpus: ${files.size - broken.size}/${files.size} files without errors, ${targets.count { !it.endsWith(" -> ") }}/${targets.size} references resolved\n" +
             broken.take(30).joinToString("\n"))
         assertTrue(broken.size * 100 <= files.size * 2)
     }

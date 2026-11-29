@@ -1,5 +1,5 @@
-"""What the tools/import_*.py scripts share: the pinned upstream sources and their checkout, writing and copying files,
-checked patches, and the removal of an upstream PSI from a Grammar-Kit grammar. Not a script: imported by them.
+"""What the tools/import_*.py scripts share: the pinned upstream sources and their checkout, the module they write into
+(Target: headed files, no upstream names left), checked patches, and the removal of an upstream PSI from a Grammar-Kit grammar. Not a script: imported by them.
 
 Updating an import: change its commit in SOURCES, run its script, read the diff, run the module's tests."""
 import os
@@ -100,6 +100,33 @@ def copy(src: Path, dst: Path):
     dst.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src, dst)
     print("wrote", dst.relative_to(ROOT))
+
+
+class Target:
+    """What the import of [module] writes into it: every file starts with the import's header, and none keeps a name of
+    the upstream package [theirs] (None: names left in comments are accepted)."""
+
+    def __init__(self, module: str, theirs: str | None):
+        self.module, self.theirs = module, theirs
+        self.dir = ROOT / module
+        self.header = header(module)
+
+    def emit(self, path: str, text: str):
+        """[text], headed, into [path] (relative to the module)."""
+        assert self.theirs is None or self.theirs not in text, f"{path}: upstream names left ({self.theirs})"
+        write(self.dir / path, self.header + text)
+
+    def grammar(self, name: str, text: str):
+        """A lexer (`.flex`) or grammar (`.bnf`) of src/main/grammars."""
+        self.emit(f"src/main/grammars/{name}", text)
+
+    def code(self, package: str, name: str, text: str):
+        """A Java or Kotlin source of src/upstream, in [package]."""
+        language = "kotlin" if name.endswith(".kt") else "java"
+        self.emit(f"src/upstream/{language}/{package.replace('.', '/')}/{name}", text)
+
+    def license(self, src: Path):
+        copy(src, self.dir / SOURCES[self.module].license_file)
 
 
 def patch(text: str, patches, where: str = "") -> str:

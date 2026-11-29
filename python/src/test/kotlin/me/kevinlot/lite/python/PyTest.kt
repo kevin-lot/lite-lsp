@@ -1,9 +1,7 @@
 package me.kevinlot.lite.python
 
 import com.intellij.openapi.actionSystem.IdeActions
-import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
-import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.search.GlobalSearchScope
@@ -12,6 +10,7 @@ import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
+import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.python.ide.PyFindUsagesProvider
 import me.kevinlot.lite.python.ide.PyNamesValidator
 import me.kevinlot.lite.python.ide.PyRefactoringSupportProvider
@@ -298,13 +297,10 @@ class PyTest : BasePlatformTestCase() {
 
     /** LITE_PYTHON_CORPUS=<dir>: every .py must parse. */
     fun `test corpus parses`() {
-        val dir = System.getenv("LITE_PYTHON_CORPUS")?.let(::File) ?: return
-        VfsRootAccess.allowRootAccess(testRootDisposable, dir.path)
-        val files = dir.walkTopDown().onEnter { it.name !in setOf("test", "tests", "__pycache__", "site-packages", "lib2to3") }.filter { it.extension == "py" }.toList()
-        val broken = files.mapNotNull { f ->
-            val psi = psiManager.findFile(LocalFileSystem.getInstance().refreshAndFindFileByIoFile(f)!!) ?: return@mapNotNull null
-            PsiTreeUtil.findChildOfType(psi, PsiErrorElement::class.java)?.let { "${f.path.removePrefix(dir.path)}: ${it.errorDescription}" }
-        }
+        val dirs = LiteCorpus.dirs("LITE_PYTHON_CORPUS", testRootDisposable) ?: return
+        val files = LiteCorpus.files(dirs, skipped = setOf("test", "tests", "__pycache__", "site-packages", "lib2to3"), maxBytes = Long.MAX_VALUE) { it.extension == "py" }
+        val broken = files.mapNotNull { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.firstError(it) } }
+        LiteCorpus.writeTargets("LITE_PYTHON_TARGETS") { files.flatMap { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty() } }
         println("python corpus: ${files.size - broken.size}/${files.size} files without errors\n" + broken.take(15).joinToString("\n"))
         assertTrue(broken.size * 100 <= files.size)
     }

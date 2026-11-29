@@ -1,7 +1,6 @@
 package me.kevinlot.lite.qml
 
 import com.intellij.openapi.actionSystem.IdeActions
-import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiNameIdentifierOwner
@@ -11,6 +10,7 @@ import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
+import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.qml.ide.QmlFindUsagesProvider
 import me.kevinlot.lite.qml.psi.QmlNamed
 import me.kevinlot.lite.qml.resolve.QmlDirs
@@ -407,7 +407,7 @@ class QmlTest : BasePlatformTestCase() {
         }
         val ms = (System.nanoTime() - started) / 1_000_000
         println("QMLPROJECT ${total - unresolved.values.sum()}/$total resolved in $ms ms; unresolved: " + unresolved.entries.sortedByDescending { it.value }.take(40).joinToString { "${it.key}×${it.value}" })
-        if (System.getenv("LITE_SHOW") != null) println(where.take(60).joinToString("\n"))
+        if (LiteCorpus.show) println(where.take(60).joinToString("\n"))
     }
 
     private val typeInfo = arrayOf(
@@ -460,15 +460,10 @@ class QmlTest : BasePlatformTestCase() {
 
     /** LITE_QML_CORPUS=<dir>: every .qml / .qmltypes must parse. */
     fun `test corpus parses`() {
-        val dirs = System.getenv("LITE_QML_CORPUS")?.split(':')?.map(::File) ?: return
-        dirs.forEach { VfsRootAccess.allowRootAccess(testRootDisposable, it.path) }
-        val files = dirs.flatMap { d -> d.walkTopDown().filter { it.isFile && (it.extension == "qml" || it.extension == "qmltypes") }.toList() }
-        val broken = files.mapNotNull { f ->
-            val psi = psiManager.findFile(LocalFileSystem.getInstance().refreshAndFindFileByIoFile(f)!!) ?: return@mapNotNull null
-            PsiTreeUtil.findChildOfType(psi, PsiErrorElement::class.java)?.let {
-                "${f.path}:${psi.text.substring(0, it.textOffset).count { c -> c == '\n' } + 1}: ${it.errorDescription} '${psi.text.substring(it.textOffset).take(40).replace('\n', ' ')}'"
-            }
-        }
+        val dirs = LiteCorpus.dirs("LITE_QML_CORPUS", testRootDisposable) ?: return
+        val files = LiteCorpus.files(dirs, skipped = emptySet(), maxBytes = Long.MAX_VALUE) { it.extension == "qml" || it.extension == "qmltypes" }
+        val broken = files.mapNotNull { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.firstError(it) } }
+        LiteCorpus.writeTargets("LITE_QML_TARGETS") { files.flatMap { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty() } }
         println("qml corpus: ${files.size - broken.size}/${files.size} files without errors\n" + broken.take(25).joinToString("\n"))
         assertTrue(broken.size * 100 <= files.size)
     }

@@ -10,11 +10,10 @@ Element types come from our PyElementTypesFacade implementation (plain types, no
 """
 import shutil
 
-from upstream import ROOT, SOURCES, checkout, copy, header, patch, write
+from upstream import Target, checkout, copy, patch
 
-MODULE = ROOT / "python"
+PYTHON = Target("python", "com.jetbrains.python")
 UP = "me.kevinlot.lite.python.upstream"
-NOTICE = header("python")
 
 PATCHES = {
     "PythonLanguage.java": [('super("Python");', 'super("LitePython");')],
@@ -28,25 +27,24 @@ PATCHES = {
 def convert(text: str, name: str) -> str:
     t = text.replace("com.jetbrains.python", UP)
     t = t.replace('Registry.is("python.ast.leaves.incremental.reparse")', "false")
-    return NOTICE + patch(t, PATCHES.get(name, []), name)
+    return patch(t, PATCHES.get(name, []), name)
 
 
 def main():
     root = checkout("python")
     src = root / "python/python-parser"
-    out = MODULE / "src/upstream/java" / UP.replace(".", "/")
-    if out.exists():
-        shutil.rmtree(out)
+    out = f"src/upstream/java/{UP.replace('.', '/')}"
+    shutil.rmtree(PYTHON.dir / out, ignore_errors=True)
     for base in (src / "src/com/jetbrains/python", src / "gen/com/jetbrains/python"):
         for f in sorted(base.rglob("*")):
             if f.suffix in (".java", ".kt"):
-                write(out / f.relative_to(base), convert(f.read_text(), f.name))
-    res = MODULE / "src/main/resources"
+                PYTHON.emit(f"{out}/{f.relative_to(base)}", convert(f.read_text(), f.name))
+    res = PYTHON.dir / "src/main/resources"
     copy(src / "resources/messages/PyParserBundle.properties", res / "messages/LitePyParserBundle.properties")
     for icon in sorted((src / "resources/icons").rglob("*")):
         if icon.is_file():
             copy(icon, res / "icons" / icon.relative_to(src / "resources/icons"))
-    copy(root / "LICENSE.txt", MODULE / SOURCES["python"].license_file)
+    PYTHON.license(root / "LICENSE.txt")
 
 
 if __name__ == "__main__":

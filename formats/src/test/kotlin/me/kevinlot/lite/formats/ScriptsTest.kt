@@ -5,6 +5,7 @@ import com.intellij.lang.injection.InjectedLanguageManager
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.LiteCorpus
 
 class ScriptsTest : FmtTestCase() {
     private val d = "$"
@@ -141,8 +142,7 @@ class ScriptsTest : FmtTestCase() {
 
     /** LITE_FMT_CORPUS=<dir:dir>: the shell scripts held by other formats, per kind of file, and those the shell parser reports an error in. */
     fun `test corpus`() {
-        val dirs = System.getenv("LITE_FMT_CORPUS")?.split(':')?.map { java.io.File(it) } ?: return
-        dirs.forEach { com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess.allowRootAccess(testRootDisposable, it.path) }
+        val dirs = LiteCorpus.dirs("LITE_FMT_CORPUS", testRootDisposable) ?: return
         val manager = InjectedLanguageManager.getInstance(project)
         val skipped = setOf("node_modules", ".git", "target", "build", "dist", ".terraform", ".terragrunt-cache", ".venv")
         val wanted = Regex("""(?i).*\.(?:ya?ml|toml|mk|just|dockerfile)|Dockerfile.*|Containerfile|Makefile|justfile""")

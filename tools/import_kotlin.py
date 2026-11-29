@@ -10,10 +10,11 @@ What changes vs upstream:
 """
 import re
 
-from upstream import ROOT, SOURCES, checkout, copy, header, patch, rename, write
+from upstream import Target, checkout, patch, rename
 
-MODULE = ROOT / "kotlin"
-JAVA = MODULE / "src/upstream/java/me/kevinlot/lite/kotlin/upstream"
+# names of org.jetbrains.kotlin are left in comments
+KOTLIN = Target("kotlin", None)
+JAVA = "src/upstream/java/me/kevinlot/lite/kotlin/upstream"
 PKG = "me.kevinlot.lite.kotlin"
 # Imported code lives in its own package: nothing in it is ours to edit.
 UP = f"{PKG}.upstream"
@@ -30,7 +31,6 @@ PARSER_FILES = [
     "AbstractTokenStreamPattern.java", "AbstractTokenStreamPredicate.java", "FirstBefore.java", "LastBefore.java",
     "Consumer.java", "KotlinWhitespaceAndCommentsBinders.kt",
 ]
-NOTICE = header("kotlin")
 
 
 RENAMES = [
@@ -81,7 +81,7 @@ def node_types(src: str) -> str:
     return t
 
 
-NODE_TYPE = f"""{NOTICE}package {UP}.parser;
+NODE_TYPE = f"""package {UP}.parser;
 
 import com.intellij.psi.tree.IElementType;
 import {PKG}.KtLanguage;
@@ -108,7 +108,7 @@ public class KtNodeType extends IElementType {{
 }}
 """
 
-TOKEN_SETS = f"""{NOTICE}package {UP}.parser;
+TOKEN_SETS = f"""package {UP}.parser;
 
 import com.intellij.psi.tree.TokenSet;
 import {UP}.lexer.KtTokens;
@@ -121,7 +121,7 @@ public interface KtTokenSets {{
 }}
 """
 
-ENTRY = f"""{NOTICE}package {UP}.parser;
+ENTRY = f"""package {UP}.parser;
 
 import com.intellij.lang.ASTNode;
 import com.intellij.lang.PsiBuilder;
@@ -153,22 +153,22 @@ def main():
     lexer = psi / "parser/src/org/jetbrains/kotlin/lexer"
     for f in LEXER_FILES:
         t = read(psi / "psi-api/src/org/jetbrains/kotlin/lexer" / f)
-        write(JAVA / "lexer" / f, patch(t, KT_TOKENS, f) if f == "KtTokens.java" else t)
+        KOTLIN.emit(f"{JAVA}/lexer/{f}", patch(t, KT_TOKENS, f) if f == "KtTokens.java" else t)
     for f in SYNTAX_FILES:
-        write(JAVA / "syntax" / f, read(up / "core/language.syntax/common/src/org/jetbrains/kotlin/syntax" / f))
+        KOTLIN.emit(f"{JAVA}/syntax/{f}", read(up / "core/language.syntax/common/src/org/jetbrains/kotlin/syntax" / f))
     for f in LEXER_IMPL:
-        write(JAVA / "lexer" / f, read(lexer / f))
-    write(MODULE / "src/main/grammars/Kotlin.flex", NOTICE + read(lexer / "Kotlin.flex"))
+        KOTLIN.emit(f"{JAVA}/lexer/{f}", read(lexer / f))
+    KOTLIN.grammar("Kotlin.flex", read(lexer / "Kotlin.flex"))
 
     for f in PARSER_FILES:
-        write(JAVA / "parser" / f, read(psi / "parser/src/org/jetbrains/kotlin/parsing" / f))
+        KOTLIN.emit(f"{JAVA}/parser/{f}", read(psi / "parser/src/org/jetbrains/kotlin/parsing" / f))
     prec = read(psi / "psi-api/src/org/jetbrains/kotlin/lang/BinaryOperationPrecedence.kt")
-    write(JAVA / "parser/BinaryOperationPrecedence.kt", prec.replace("package org.jetbrains.kotlin.lang", f"package {UP}.parser"))
-    write(JAVA / "parser/KtNodeTypes.java", NOTICE + node_types((psi / "psi-api/src/org/jetbrains/kotlin/KtNodeTypes.java").read_text()))
-    write(JAVA / "parser/KtNodeType.java", NODE_TYPE)
-    write(JAVA / "parser/KtTokenSets.java", TOKEN_SETS)
-    write(JAVA / "parser/KtParser.java", ENTRY)
-    copy(up / "license/LICENSE.txt", MODULE / SOURCES["kotlin"].license_file)
+    KOTLIN.emit(f"{JAVA}/parser/BinaryOperationPrecedence.kt", prec.replace("package org.jetbrains.kotlin.lang", f"package {UP}.parser"))
+    KOTLIN.emit(f"{JAVA}/parser/KtNodeTypes.java", node_types((psi / "psi-api/src/org/jetbrains/kotlin/KtNodeTypes.java").read_text()))
+    KOTLIN.emit(f"{JAVA}/parser/KtNodeType.java", NODE_TYPE)
+    KOTLIN.emit(f"{JAVA}/parser/KtTokenSets.java", TOKEN_SETS)
+    KOTLIN.emit(f"{JAVA}/parser/KtParser.java", ENTRY)
+    KOTLIN.license(up / "license/LICENSE.txt")
 
 
 if __name__ == "__main__":

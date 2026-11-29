@@ -13,6 +13,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
+import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.typescript.lexer.TsLexer
 import me.kevinlot.lite.typescript.psi.TsFunction
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
@@ -406,22 +407,17 @@ class TsTest : BasePlatformTestCase() {
         }
         val ms = (System.nanoTime() - started) / 1_000_000
         println("TSPROJECT ${total - unresolved.values.sum()}/$total resolved in $ms ms; unresolved: " + unresolved.entries.sortedByDescending { it.value }.joinToString { "${it.key}×${it.value}" })
-        if (System.getenv("LITE_SHOW") != null) println(where.joinToString("\n"))
+        if (LiteCorpus.show) println(where.joinToString("\n"))
     }
 
     /** LITE_TS_CORPUS=<dir>: every .ts/.tsx/.js/.d.ts must parse. */
     fun `test corpus parses`() {
-        val dir = System.getenv("LITE_TS_CORPUS")?.let(::File) ?: return
-        VfsRootAccess.allowRootAccess(testRootDisposable, dir.path)
-        val files = dir.walkTopDown().filter { it.extension in setOf("ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts") && it.length() < 3_000_000 }.toList()
+        val dirs = LiteCorpus.dirs("LITE_TS_CORPUS", testRootDisposable) ?: return
+        val files = LiteCorpus.files(dirs, skipped = emptySet(), maxBytes = 3_000_000) { it.extension in setOf("ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts") }
         val started = System.nanoTime()
-        val broken = files.mapNotNull { f ->
-            val psi = psiManager.findFile(LocalFileSystem.getInstance().refreshAndFindFileByIoFile(f)!!) ?: return@mapNotNull null
-            PsiTreeUtil.findChildOfType(psi, PsiErrorElement::class.java)?.let {
-                "${f.path.removePrefix(dir.path)}:${psi.text.substring(0, it.textOffset).count { c -> c == '\n' } + 1}: ${it.errorDescription} '${psi.text.substring(it.textOffset).take(40).replace('\n', ' ')}'"
-            }
-        }
+        val broken = files.mapNotNull { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.firstError(it) } }
         println("ts corpus: ${files.size - broken.size}/${files.size} files without errors in ${(System.nanoTime() - started) / 1_000_000} ms\n" + broken.take(25).joinToString("\n"))
+        LiteCorpus.writeTargets("LITE_TS_TARGETS") { files.flatMap { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty() } }
         assertTrue(broken.size * 100 <= files.size)
     }
 }

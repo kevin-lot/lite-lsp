@@ -1,8 +1,6 @@
 package me.kevinlot.lite.lua
 
 import com.intellij.openapi.command.WriteCommandAction
-import com.intellij.openapi.vfs.LocalFileSystem
-import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFile
@@ -12,7 +10,7 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import java.io.File
+import me.kevinlot.lite.core.LiteCorpus
 
 class LuaTest : BasePlatformTestCase() {
 
@@ -214,42 +212,25 @@ class LuaTest : BasePlatformTestCase() {
      * `LITE_LUA_TARGETS=<file>` writes every reference with its targets, to compare two versions with `diff`.
      */
     fun `test corpus`() {
-        val dirs = System.getenv("LITE_LUA_CORPUS")?.split(':')?.map(::File) ?: return
-        dirs.forEach { VfsRootAccess.allowRootAccess(testRootDisposable, it.path) }
-        var files = 0; var broken = 0; var names = 0; var namesOk = 0; var fields = 0; var fieldsOk = 0; var typedMisses = 0
+        val dirs = LiteCorpus.dirs("LITE_LUA_CORPUS", testRootDisposable) ?: return
+        val files = LiteCorpus.files(dirs) { it.extension == "lua" }
+        var broken = 0; var names = 0; var namesOk = 0; var fields = 0; var fieldsOk = 0; var typedMisses = 0
         val misses = mutableListOf<String>()
         val errors = mutableListOf<String>()
         val started = System.nanoTime()
-        for (d in dirs) for (f in d.walkTopDown().filter { it.isFile && it.extension == "lua" && it.length() < 1_000_000 }) {
-            val psi = psiManager.findFile(LocalFileSystem.getInstance().refreshAndFindFileByIoFile(f)!!) ?: continue
-            files++
-            PsiTreeUtil.findChildOfType(psi, PsiErrorElement::class.java)?.let { broken++; errors += "${f.path}:${it.textOffset}: ${it.errorDescription} '${psi.text.substring(it.textOffset).take(20)}'" }
+        for (f in files) {
+            val psi = LiteCorpus.psi(project, f) ?: continue
+            LiteCorpus.firstError(psi)?.let { broken++; errors += it }
             PsiTreeUtil.findChildrenOfType(psi, LuaNameRef::class.java).forEach { names++; if (LuaResolve.resolveName(it).isNotEmpty()) namesOk++ }
             PsiTreeUtil.findChildrenOfType(psi, LuaIndexExpr::class.java).forEach {
                 fields++
                 if (LuaResolve.resolveField(it).isNotEmpty()) { fieldsOk++; return@forEach }
                 if (LuaResolve.typeOf(it.base).isEmpty()) return@forEach
                 typedMisses++
-                if (System.getenv("LITE_SHOW") != null && misses.size < 40) misses += "${f.name}: ${it.text.take(50)}"
+                if (LiteCorpus.show && misses.size < 40) misses += "${f.name}: ${it.text.take(50)}"
             }
         }
-        System.getenv("LITE_LUA_TARGETS")?.let { out ->
-            val lines = mutableListOf<String>()
-            for (d in dirs) for (f in d.walkTopDown().filter { it.isFile && it.extension == "lua" && it.length() < 1_000_000 }.sortedBy { it.path }) {
-                val psi = psiManager.findFile(LocalFileSystem.getInstance().refreshAndFindFileByIoFile(f)!!) ?: continue
-                PsiTreeUtil.processElements(psi) { e ->
-                    for (ref in e.references) {
-                        if (ref !is com.intellij.psi.PsiPolyVariantReference) continue
-                        val to = ref.multiResolve(false).mapNotNull { it.element }.map {
-                            "${it.containingFile?.name}:${(it as? com.intellij.psi.PsiNameIdentifierOwner)?.nameIdentifier?.textOffset ?: it.textOffset}"
-                        }.sorted()
-                        lines += "${f.path}:${ref.absoluteRange.startOffset} ${ref.canonicalText} -> ${to.joinToString(" ")}"
-                    }
-                    true
-                }
-            }
-            File(out).writeText(lines.joinToString("\n", postfix = "\n"))
-        }
-        println("lua corpus in ${(System.nanoTime() - started) / 1_000_000} ms: ${files - broken}/$files files without errors, names $namesOk/$names, fields $fieldsOk/$fields ($typedMisses misses on a known table)\n" + errors.take(20).joinToString("\n") + misses.joinToString("\n"))
+        LiteCorpus.writeTargets("LITE_LUA_TARGETS") { files.flatMap { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty() } }
+        println("lua corpus in ${(System.nanoTime() - started) / 1_000_000} ms: ${files.size - broken}/${files.size} files without errors, names $namesOk/$names, fields $fieldsOk/$fields ($typedMisses misses on a known table)\n" + errors.take(20).joinToString("\n") + misses.joinToString("\n"))
     }
 }

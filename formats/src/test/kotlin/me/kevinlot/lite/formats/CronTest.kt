@@ -7,6 +7,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.elementType
+import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.formats.infra.CronFileType
 import me.kevinlot.lite.formats.infra.CronPlaces
 import me.kevinlot.lite.formats.infra.CronTokens
@@ -121,8 +122,7 @@ class CronTest : FmtTestCase() {
 
     /** LITE_FMT_CORPUS=<dir:dir>: the cron expressions found in YAML and HCL files, and those with a syntax error. */
     fun `test corpus`() {
-        val dirs = System.getenv("LITE_FMT_CORPUS")?.split(':')?.map { java.io.File(it) } ?: return
-        dirs.forEach { com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess.allowRootAccess(testRootDisposable, it.path) }
+        val dirs = LiteCorpus.dirs("LITE_FMT_CORPUS", testRootDisposable) ?: return
         val skipped = setOf("node_modules", ".git", "target", "build", ".terraform", ".terragrunt-cache")
         val expressions = dirs.flatMap { d -> d.walkTopDown().onEnter { it.name !in skipped }.filter { it.isFile && it.extension in setOf("yml", "yaml", "tf", "hcl", "tfvars") } }
             .mapNotNull { com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshAndFindFileByIoFile(it)?.let(psiManager::findFile) as? FmtFile }

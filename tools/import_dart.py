@@ -10,13 +10,12 @@ methods, interfaces: Lite's is in src/main/kotlin), the documentation-comment le
 """
 import re
 
-from upstream import ROOT, SOURCES, checkout, copy, header, patch, rename, strip_psi, write
+from upstream import Target, checkout, patch, rename, strip_psi
 
-MODULE = ROOT / "dart"
 PKG = "me.kevinlot.lite.dart"
 UP = PKG + ".upstream"
 THEIRS = "com.jetbrains.lang.dart"
-HEADER = header("dart")
+DART = Target("dart", THEIRS)
 
 
 # Forms the upstream grammar rejects: `l..[0].x`, `(A, B) Function()`, `required (A, B) r` read as a function named
@@ -36,11 +35,6 @@ PATCHES = [
 ]
 
 
-def java(name, text):
-    assert THEIRS not in text, name
-    write(MODULE / "src/upstream/java" / UP.replace(".", "/") / name, HEADER + text)
-
-
 def moved(text, package=f"{THEIRS}.lexer"):
     """[text] with [package] (and every other upstream one) moved to ours."""
     return rename(text, [(f"package {package};", f"package {UP};"), (f"{THEIRS}.", f"{UP}.")])
@@ -54,27 +48,25 @@ def bnf(src):
     head = head.replace(f'parserClass="{THEIRS}.DartParser"', f'generate=[psi="no"]\n\n  parserClass="{UP}.DartParser"')
     head = head.replace(f"{THEIRS}.", f"{UP}.")
     body = re.sub(r'\{\s*\}', "", body)
-    assert THEIRS not in head + body and 'psi="no"' in head, "upstream classes left in the grammar"
+    assert 'psi="no"' in head, "upstream PSI left in the grammar"
     body = patch(body, PATCHES, "Dart.bnf")
-    write(MODULE / "src/main/grammars/Dart.bnf", HEADER + head + body)
+    DART.grammar("Dart.bnf", head + body)
 
 
 def flex(src):
-    s = moved(src.read_text().replace(f"import static {THEIRS}.lexer.DartLexer.*;\n", ""))
-    assert THEIRS not in s
-    write(MODULE / "src/main/grammars/Dart.flex", HEADER + s)
+    DART.grammar("Dart.flex", moved(src.read_text().replace(f"import static {THEIRS}.lexer.DartLexer.*;\n", "")))
 
 
 def lexer(src):
-    java("DartLexer.java", moved(src.read_text()))
+    DART.code(UP, "DartLexer.java", moved(src.read_text()))
 
 
 def element_type(src):
-    java("DartElementType.java", src.read_text().replace(f"package {THEIRS};", f"package {UP};\n\nimport {PKG}.DartLanguage;"))
+    DART.code(UP, "DartElementType.java", src.read_text().replace(f"package {THEIRS};", f"package {UP};\n\nimport {PKG}.DartLanguage;"))
 
 
 def parser_util(src):
-    java("DartGeneratedParserUtilBase.java", moved(src.read_text(), THEIRS))
+    DART.code(UP, "DartGeneratedParserUtilBase.java", moved(src.read_text(), THEIRS))
 
 
 def token_sets(src):
@@ -88,7 +80,7 @@ def token_sets(src):
     s = re.sub(r",\s*DartParserDefinition\.DART_FILE", "", s)
     s = s.replace("  // DartDocLexer splits MULTI_LINE_DOC_COMMENT in tokens\n", "")
     assert "DartDocLexer" not in s and "DartParserDefinition" not in s and "DartLazyParseableBlockImpl" not in s
-    java("DartTokenTypesSets.java", s)
+    DART.code(UP, "DartTokenTypesSets.java", s)
 
 
 def main():
@@ -100,7 +92,7 @@ def main():
     element_type(src / "DartElementType.java")
     parser_util(src / "DartGeneratedParserUtilBase.java")
     token_sets(src / "DartTokenTypesSets.java")
-    copy(root / "LICENSE.TXT", MODULE / SOURCES["dart"].license_file)
+    DART.license(root / "LICENSE.TXT")
 
 
 if __name__ == "__main__":

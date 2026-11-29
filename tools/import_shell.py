@@ -11,13 +11,12 @@ UTIL_PATCHES).
 """
 import re
 
-from upstream import ROOT, SOURCES, checkout, copy, header, patch, rename, strip_psi, write
+from upstream import Target, checkout, patch, strip_psi
 
-MODULE = ROOT / "shell"
 PKG = "me.kevinlot.lite.shell"
 UP = PKG + ".upstream"
 THEIRS = "com.intellij.sh"
-HEADER = header("shell")
+SHELL = Target("shell", THEIRS)
 
 # Forms the upstream grammar misreads: `IFS= read -r line` gave IFS the value `read`; a value starts right after `=`.
 BNF_PATCHES = [
@@ -48,11 +47,6 @@ def moved(text: str) -> str:
     return re.sub(rf"\b{re.escape(THEIRS)}(\.(?:lexer|parser|psi))?(?=[.;])", UP, text)
 
 
-def java(name: str, text: str):
-    assert THEIRS not in text, name
-    write(MODULE / "src/upstream/java" / UP.replace(".", "/") / name, HEADER + text)
-
-
 def bnf(src):
     s = src.read_text()
     at = s.index("tokens = [")
@@ -63,8 +57,8 @@ def bnf(src):
     body = re.sub(r'\s*\bextends\s*=\s*"[^"]*"', "", body)
     body = re.sub(r"\{\s*\}", "", body)
     head, body = moved(head), moved(body)
-    assert THEIRS not in head + body and 'psi="no"' in head, "upstream classes left in the grammar"
-    write(MODULE / "src/main/grammars/sh.bnf", HEADER + head + body)
+    assert 'psi="no"' in head, "upstream PSI left in the grammar"
+    SHELL.grammar("sh.bnf", head + body)
 
 
 # Forms the upstream lexer misreads, in its word rule:
@@ -82,14 +76,14 @@ FLEX_PATCHES = [
 
 
 def flex(src):
-    write(MODULE / "src/main/grammars/Sh.flex", HEADER + patch(moved(src.read_text()), FLEX_PATCHES, "Sh.flex"))
+    SHELL.grammar("Sh.flex", patch(moved(src.read_text()), FLEX_PATCHES, "Sh.flex"))
 
 
 def element_types(psi):
     for name in ("ShTokenType.java", "ShCompositeElementType.java"):
         s = moved((psi / name).read_text())
         s = s.replace(f"import {UP}.ShLanguage;\n", f"import {PKG}.ShLanguage;\n")
-        java(name, s)
+        SHELL.code(UP, name, s)
 
 
 def parser_util(src):
@@ -98,7 +92,7 @@ def parser_util(src):
         (f"import {UP}.ShBundle;\n", ""),
         ('ShBundle.message("sh.parser.expected.similar.close.bracket")', '"expected similar close bracket"'),
     ] + UTIL_PATCHES, "ShParserUtil.java")
-    java("ShParserUtil.java", s)
+    SHELL.code(UP, "ShParserUtil.java", s)
 
 
 def main():
@@ -107,11 +101,11 @@ def main():
     src = core / f"src/{THEIRS.replace('.', '/')}"
     bnf(core / "grammar/sh.bnf")
     flex(src / "lexer/Sh.flex")
-    java("ShLexer.java", moved((src / "lexer/ShLexer.java").read_text()))
-    java("ShTokenTypes.java", moved((src / "lexer/ShTokenTypes.java").read_text()))
+    SHELL.code(UP, "ShLexer.java", moved((src / "lexer/ShLexer.java").read_text()))
+    SHELL.code(UP, "ShTokenTypes.java", moved((src / "lexer/ShTokenTypes.java").read_text()))
     element_types(src / "psi")
     parser_util(src / "parser/ShParserUtil.java")
-    copy(root / "LICENSE.txt", MODULE / SOURCES["shell"].license_file)
+    SHELL.license(root / "LICENSE.txt")
 
 
 if __name__ == "__main__":

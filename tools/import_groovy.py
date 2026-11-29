@@ -12,13 +12,12 @@ reduced to the keys it uses (messages/LiteGroovyParserBundle.properties).
 """
 import re
 
-from upstream import ROOT, SOURCES, checkout, copy, header, patch, write
+from upstream import Target, checkout, patch, write
 
-MODULE = ROOT / "groovy"
 PKG = "me.kevinlot.lite.groovy"
 UP = PKG + ".upstream"
 THEIRS = "org.jetbrains.plugins.groovy"
-HEADER = header("groovy")
+GROOVY = Target("groovy", THEIRS)
 BUNDLE = "messages.LiteGroovyParserBundle"
 
 PATCHES = {
@@ -85,15 +84,8 @@ def moved(text: str) -> str:
     return text.replace(f"{THEIRS}.util", f"{UP}.util")
 
 
-def out(name: str, package: str) -> str:
-    return ("kotlin" if name.endswith(".kt") else "java") + "/" + package.replace(".", "/") + "/" + name
-
-
 def source(path, package: str, extra: str = ""):
-    name = path.name
-    text = patch(moved(path.read_text()), PATCHES.get(name, []), name) + extra
-    assert THEIRS not in text, f"{name}: upstream classes left"
-    write(MODULE / "src/upstream" / out(name, package), HEADER + text)
+    GROOVY.code(package, path.name, patch(moved(path.read_text()), PATCHES.get(path.name, []), path.name) + extra)
 
 
 # The lazy blocks: their element types, without the PSI class each one creates (GrCodeBlockElementType's node instead).
@@ -105,8 +97,8 @@ def block_type(path):
     text = moved(path.read_text())
     text = re.sub(rf"import {re.escape(UP)}\.psi\.impl\.[\w.]+;\n", "", text)
     text, count = re.subn(r"\n  @Override\n  public @NotNull GrBlockImpl createNode\(CharSequence text\) \{\n    return new \w+\(this, text\);\n  \}\n", "\n", text)
-    assert count == 1 and THEIRS not in text, path.name
-    write(MODULE / "src/upstream" / out(path.name, UP + ".parser"), HEADER + text)
+    assert count == 1, path.name
+    GROOVY.code(UP + ".parser", path.name, text)
 
 
 def bnf(path):
@@ -115,22 +107,16 @@ def bnf(path):
     s = re.sub(rf"\s*\belementTypeClass = '{re.escape(UP)}\.(?:psi\.stubs\.elements\.[A-Za-z]+|parser\.GrEnumDefinitionBodyElementType)'", "", s)
     s = re.sub(r"\{\s*\}", "", s)
     assert "stubs" not in s, "stub element types left in the grammar"
-    write(MODULE / "src/main/grammars/groovy.bnf", HEADER + s)
+    GROOVY.grammar("groovy.bnf", s)
     return s
-
-
-def flex(path):
-    s = patch(moved(path.read_text()), PATCHES["groovy.flex"], "groovy.flex")
-    assert THEIRS not in s
-    write(MODULE / "src/main/grammars/groovy.flex", HEADER + s)
 
 
 def messages(properties, used: str):
     """The entries of [properties] whose key is quoted in [used]."""
     keys = set(re.findall(r"['\"]([a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)+)['\"]", used))
     lines = [line for line in properties.read_text().splitlines() if line.split("=", 1)[0].strip() in keys]
-    write(MODULE / f"src/main/resources/{BUNDLE.replace('.', '/')}.properties",
-          f"# {HEADER[3:]}" + "\n".join(sorted(lines)) + "\n")
+    write(GROOVY.dir / f"src/main/resources/{BUNDLE.replace('.', '/')}.properties",
+          f"# {GROOVY.header[3:]}" + "\n".join(sorted(lines)) + "\n")
 
 
 def main():
@@ -138,7 +124,7 @@ def main():
     psi = root / "plugins/groovy/groovy-psi"
     lang = psi / "src/org/jetbrains/plugins/groovy/lang"
     grammar = bnf(lang / "parser/groovy.bnf")
-    flex(lang / "lexer/groovy.flex")
+    GROOVY.grammar("groovy.flex", patch(moved((lang / "lexer/groovy.flex").read_text()), PATCHES["groovy.flex"], "groovy.flex"))
     for name in ("GroovyElementType.java", "GroovyLexer.java", "GroovyLexerBase.java", "GroovyTokenTypes.java"):
         source(lang / "lexer" / name, UP + ".lexer")
     source(lang / "psi/GroovyTokenSets.java", UP + ".psi")
@@ -149,9 +135,9 @@ def main():
     source(lang / "parser/parsing/util/ParserUtils.java", UP + ".parser.parsing.util")
     source(lang / "parser/parserUtils.kt", UP + ".parser", IMPORT_ALIAS)
     source(psi / "src/org/jetbrains/plugins/groovy/util/userDataHolder.kt", UP + ".util")
-    write(MODULE / "src/upstream" / out("GroovyBundle.kt", UP), HEADER + BUNDLE_CLASS)
+    GROOVY.code(UP, "GroovyBundle.kt", BUNDLE_CLASS)
     messages(psi / "resources/messages/GroovyBundle.properties", grammar + (lang / "parser/parserUtils.kt").read_text())
-    copy(root / "LICENSE.txt", MODULE / SOURCES["groovy"].license_file)
+    GROOVY.license(root / "LICENSE.txt")
 
 
 if __name__ == "__main__":

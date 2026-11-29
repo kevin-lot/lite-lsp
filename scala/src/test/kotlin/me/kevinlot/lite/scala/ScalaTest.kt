@@ -12,6 +12,7 @@ import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
+import me.kevinlot.lite.core.LiteCorpus
 
 class ScalaTest : BasePlatformTestCase() {
 
@@ -1421,14 +1422,18 @@ class ScalaTest : BasePlatformTestCase() {
 
     /** LITE_SCALA_CORPUS=<dir:dir>: every Scala file lexes and parses; prints the share of names resolved, per directory. */
     fun `test corpus`() {
-        val dirs = System.getenv("LITE_SCALA_CORPUS")?.split(':')?.map(::File) ?: return
+        val dirs = LiteCorpus.dirs("LITE_SCALA_CORPUS", testRootDisposable) ?: return
         val overRate = dirs.mapIndexed { i, dir -> corpus(dir, "corpus$i") }.count { it }
+        LiteCorpus.writeTargets("LITE_SCALA_TARGETS") { targets }
         assertEquals("directories over the tolerated error rate", 0, overRate)
     }
 
     /** Copies [dir] into the test project (the index only knows project files), then tells whether it is over the tolerated error rate. */
+    /** The references of the corpus with their targets, for `LITE_SCALA_TARGETS`. */
+    private val targets = mutableListOf<String>()
+
     private fun corpus(dir: File, folder: String): Boolean {
-        val show = System.getenv("LITE_SHOW") != null
+        val show = LiteCorpus.show
         val sources = dir.walkTopDown().onEnter { it.name !in IGNORED_DIRS }.filter(::isSource).toList()
         val copies = sources.map { myFixture.addFileToProject("$folder/${it.relativeTo(dir).path}", it.readText()) }.filterIsInstance<ScalaFile>()
         val started = System.nanoTime()
@@ -1439,6 +1444,7 @@ class ScalaTest : BasePlatformTestCase() {
             val missed = references.filter { it.multiResolve(false).isEmpty() }
             Report((firstError(psi) ?: unknown)?.let { "${psi.virtualFile.path}: $it" }, references.size, missed, references.filter(::inImport))
         }
+        if (System.getenv("LITE_SCALA_TARGETS") != null) targets += copies.flatMap { LiteCorpus.targets(it.virtualFile.path, it) }
         val broken = reports.mapNotNull { it.first }
         val total = reports.sumOf { it.second }
         val missed = reports.flatMap { it.third }
