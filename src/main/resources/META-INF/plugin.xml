@@ -78,7 +78,7 @@
 <p>Shell scripts inside other files are read as Shell: run: of workflows, RUN of Dockerfiles, recipes of Makefiles and justfiles, mise tasks, scripts of package.json (yarn build → its script).</p>
 <p>Cron expressions inside YAML and HCL, parsed as a language: one color per field and syntax errors, for the five-field form and for AWS cron(…) / rate(…).</p>
 <p>Module roots without the build imports (Gradle, Maven, sbt, Cargo, pub, npm, Python, Buf, Terraform): sources, tests and build outputs marked from the manifests, only added (replaces the source roots of the Gradle and Maven imports).</p>
-<p>Terminal (macOS): Cmd+Left / Cmd+Right move by word (ESC b / ESC f) instead of sending Ctrl+A / Ctrl+E.</p>
+<p>Terminal: Cmd+Left / Cmd+Right move by word on macOS (ESC b / ESC f) instead of sending Ctrl+A / Ctrl+E; Ctrl+A, Ctrl+B, Ctrl+R, Ctrl+W reach the program (Claude Code's session picker, the shell) instead of the keymap's actions.</p>
 <p>With Lite, TextMate Bundles is not needed for these. Disable the plugins Lite replaces: Lite takes their file types.</p>
 
 <p>Rust grammar derived from intellij-rust (MIT); Kotlin lexer/parser derived from the Kotlin compiler (Apache 2.0);
@@ -109,6 +109,6 @@ and Google's well-known types (BSD-3). Everything else written for Lite.</p>
     <depends optional="true" config-file="lite-angular.xml">com.intellij.xml</depends>
     <depends optional="true" config-file="lite-html.xml">com.intellij.xml</depends>
     <depends optional="true" config-file="lite-json.xml">com.intellij.modules.json</depends>
-    <!-- Cmd+arrows by word in the IDE's terminal: only with the Terminal plugin. -->
+    <!-- Keys given back to the program in the IDE's terminal: only with the Terminal plugin. -->
     <depends optional="true" config-file="lite-terminal.xml">org.jetbrains.plugins.terminal</depends>
 </idea-plugin>

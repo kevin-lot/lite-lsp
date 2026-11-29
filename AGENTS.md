@@ -12,7 +12,7 @@ IntelliJ plugins as possible and replace them with this one light plugin.
   rename, Find Usages (honouring the dialog's scope). Nothing else: no completion, import management, inspections,
   formatting, run/debug or tool windows.
 - Ctrl/Cmd+Click only where names actually point to each other. Many formats get highlighting alone.
-- Two non-language exceptions, asked by the user: `terminal/` fixes Cmd+arrows in the IDE's terminal (optional, needs the
+- Two non-language exceptions, asked by the user: `terminal/` gives back the keys the IDE's terminal keeps from its program (Cmd+arrows, Ctrl+A/B/R/W) (optional, needs the
   Terminal plugin); the module roots (sources, tests, excluded outputs) that build imports would give, marked from the
   manifests (`LiteModuleRoots` in `core`, a `<Tool>Manifests` rule per language module), only added, never removed.
 - Each language module depends on `core` only. `typescript` also holds the Angular templates (`angular/TsAngular*.kt`, loaded

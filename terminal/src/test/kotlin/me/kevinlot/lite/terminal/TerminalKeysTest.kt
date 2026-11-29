@@ -19,27 +19,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
-class TerminalWordKeysTest {
+class TerminalKeysTest {
     private val cmd = InputEvent.META_DOWN_MASK
+    private val ctrl = InputEvent.CTRL_DOWN_MASK
 
     @Test
     fun `cmd with an arrow moves by word`() {
-        assertEquals("\u001bb", TerminalWordKeys.sequence(KeyEvent.VK_LEFT, cmd, mac = true))
-        assertEquals("\u001bf", TerminalWordKeys.sequence(KeyEvent.VK_RIGHT, cmd, mac = true))
+        assertEquals("\u001bb", TerminalKeys.sequence(KeyEvent.VK_LEFT, cmd, mac = true))
+        assertEquals("\u001bf", TerminalKeys.sequence(KeyEvent.VK_RIGHT, cmd, mac = true))
     }
 
     @Test
     fun `other keys, other modifiers and other systems are left to the terminal`() {
-        assertNull(TerminalWordKeys.sequence(KeyEvent.VK_UP, cmd, mac = true))
-        assertNull(TerminalWordKeys.sequence(KeyEvent.VK_LEFT, 0, mac = true))
-        assertNull(TerminalWordKeys.sequence(KeyEvent.VK_LEFT, cmd or InputEvent.SHIFT_DOWN_MASK, mac = true))
-        assertNull(TerminalWordKeys.sequence(KeyEvent.VK_LEFT, InputEvent.ALT_DOWN_MASK, mac = true))
-        assertNull(TerminalWordKeys.sequence(KeyEvent.VK_LEFT, cmd, mac = false))
+        assertNull(TerminalKeys.sequence(KeyEvent.VK_UP, cmd, mac = true))
+        assertNull(TerminalKeys.sequence(KeyEvent.VK_LEFT, 0, mac = true))
+        assertNull(TerminalKeys.sequence(KeyEvent.VK_LEFT, cmd or InputEvent.SHIFT_DOWN_MASK, mac = true))
+        assertNull(TerminalKeys.sequence(KeyEvent.VK_LEFT, InputEvent.ALT_DOWN_MASK, mac = true))
+        assertNull(TerminalKeys.sequence(KeyEvent.VK_LEFT, cmd, mac = false))
     }
 
     @Test
     fun `a disposed installer listens to the view again`() {
-        val installer = TerminalWordKeysInstaller()
+        val installer = TerminalKeysInstaller()
         val terminal = FakeTerminal()
         installer.install(terminal.view)
         installer.dispose()
@@ -49,7 +50,7 @@ class TerminalWordKeysTest {
 
     @Test
     fun `a view is listened to once, with the installer as parent`() {
-        val installer = TerminalWordKeysInstaller()
+        val installer = TerminalKeysInstaller()
         val terminal = FakeTerminal()
         repeat(3) { installer.install(terminal.view) }
         assertEquals(1, terminal.listeners.size)
@@ -57,16 +58,34 @@ class TerminalWordKeysTest {
     }
 
     @Test
-    fun `ctrl a and ctrl e keep their own meaning`() {
-        val ctrl = InputEvent.CTRL_DOWN_MASK
-        listOf(KeyEvent.VK_A, KeyEvent.VK_E, KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT).forEach { assertNull(TerminalWordKeys.sequence(it, ctrl, mac = true)) }
-        listOf(KeyEvent.VK_A, KeyEvent.VK_E).forEach { assertNull(TerminalWordKeys.sequence(it, cmd, mac = true)) }
+    fun `ctrl a, b, r and w reach the program as control characters, on every system`() {
+        for (mac in listOf(true, false)) {
+            assertEquals("\u0001", TerminalKeys.sequence(KeyEvent.VK_A, ctrl, mac))
+            assertEquals("\u0002", TerminalKeys.sequence(KeyEvent.VK_B, ctrl, mac))
+            assertEquals("\u0012", TerminalKeys.sequence(KeyEvent.VK_R, ctrl, mac))
+            assertEquals("\u0017", TerminalKeys.sequence(KeyEvent.VK_W, ctrl, mac))
+        }
+    }
+
+    @Test
+    fun `other control keys and cmd with a letter are left to the terminal`() {
+        listOf(KeyEvent.VK_C, KeyEvent.VK_D, KeyEvent.VK_E, KeyEvent.VK_LEFT, KeyEvent.VK_SPACE).forEach { assertNull(TerminalKeys.sequence(it, ctrl, mac = true)) }
+        assertNull(TerminalKeys.sequence(KeyEvent.VK_A, ctrl or InputEvent.SHIFT_DOWN_MASK, mac = false))
+        listOf(KeyEvent.VK_A, KeyEvent.VK_E, KeyEvent.VK_W).forEach { assertNull(TerminalKeys.sequence(it, cmd, mac = true)) }
+    }
+
+    @Test
+    fun `the character typed with a sent control key is kept away`() {
+        assertTrue(TerminalKeys.isSent('\u0001', ctrl))
+        assertTrue(TerminalKeys.isSent('\u0017', ctrl))
+        assertFalse(TerminalKeys.isSent('\u0003', ctrl))
+        assertFalse(TerminalKeys.isSent('a', 0))
     }
 
     @Test
     fun `each view gets its own word moves`() {
         assumeTrue(SystemInfo.isMac)
-        val installer = TerminalWordKeysInstaller()
+        val installer = TerminalKeysInstaller()
         val left = FakeTerminal().also { installer.install(it.view) }
         val right = FakeTerminal().also { installer.install(it.view) }
         assertTrue(left.press(KeyEvent.VK_LEFT, cmd))
@@ -77,11 +96,11 @@ class TerminalWordKeysTest {
 
     @Test
     fun `the reworked terminal keeps every other key`() {
-        val terminal = FakeTerminal().also { TerminalWordKeysInstaller().install(it.view) }
+        val terminal = FakeTerminal().also { TerminalKeysInstaller().install(it.view) }
         assertFalse(terminal.press(KeyEvent.VK_LEFT, 0))
         assertFalse(terminal.press(KeyEvent.VK_LEFT, InputEvent.ALT_DOWN_MASK))
         assertFalse(terminal.press(KeyEvent.VK_LEFT, cmd or InputEvent.SHIFT_DOWN_MASK))
-        assertFalse(terminal.press(KeyEvent.VK_A, InputEvent.CTRL_DOWN_MASK))
+        assertFalse(terminal.press(KeyEvent.VK_C, ctrl))
         assertFalse(terminal.press(KeyEvent.VK_UP, cmd))
         assertTrue(terminal.sent.isEmpty())
     }
@@ -89,12 +108,20 @@ class TerminalWordKeysTest {
     @Test
     fun `the reworked terminal sends the word move on the press and swallows the release`() {
         assumeTrue(SystemInfo.isMac)
-        val terminal = FakeTerminal().also { TerminalWordKeysInstaller().install(it.view) }
+        val terminal = FakeTerminal().also { TerminalKeysInstaller().install(it.view) }
         assertTrue(terminal.press(KeyEvent.VK_LEFT, cmd))
         assertTrue(terminal.key(KeyEvent.KEY_RELEASED, KeyEvent.VK_LEFT, cmd))
         assertTrue(terminal.press(KeyEvent.VK_RIGHT, cmd))
         assertTrue(terminal.key(KeyEvent.KEY_RELEASED, KeyEvent.VK_RIGHT, cmd))
         assertEquals(listOf("\u001bb", "\u001bf"), terminal.sent)
+    }
+
+    @Test
+    fun `the reworked terminal sends a control key to the program`() {
+        val terminal = FakeTerminal().also { TerminalKeysInstaller().install(it.view) }
+        assertTrue(terminal.press(KeyEvent.VK_W, ctrl))
+        assertTrue(terminal.key(KeyEvent.KEY_RELEASED, KeyEvent.VK_W, ctrl))
+        assertEquals(listOf("\u0017"), terminal.sent)
     }
 }
 

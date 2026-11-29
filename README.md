@@ -105,13 +105,20 @@ manifests once (`<Tool>Manifests`, a `BuildManifests` in core): one listener upd
 and reloads the language's libraries when it reads them (Gradle, Cargo, Python, npm: a `LiteEnvironment`, shown as a
 `LiteLibrary`). A lock file (`Cargo.lock`, `package-lock.json`…) only reloads the libraries.
 
-## Terminal keys (macOS)
+## Terminal keys
 
-In the IDE's terminal, Cmd+Left / Cmd+Right move by word: they send `ESC b` / `ESC f`, as Option+Left / Right do,
-instead of the hard-coded Ctrl+A / Ctrl+E. The shell and full-screen programs (Claude Code, vim, less) then agree, and
-Ctrl+A / Ctrl+E keep their own meaning (start / end of line). Both terminal engines, only with the Terminal plugin
-enabled: the classic one (JediTerm) through the IDE's event queue, the reworked one through its experimental key
-listener API of 2026.3.
+Keys the IDE's terminal keeps from the program running in it, given back:
+
+- macOS: Cmd+Left / Cmd+Right move by word: they send `ESC b` / `ESC f`, as Option+Left / Right do, instead of the
+  hard-coded Ctrl+A / Ctrl+E. The shell and full-screen programs (Claude Code, vim, less) then agree, and Ctrl+A /
+  Ctrl+E keep their own meaning (start / end of line).
+- Every system: Ctrl+A, Ctrl+B, Ctrl+R, Ctrl+W reach the program even when the keymap binds them to an action the
+  terminal lets run first (select all, close the tab, rename the session). Claude Code's session picker reads them
+  (all projects, worktrees, branch filter, rename), the shell too. In a terminal these IDE actions stay on their menus.
+
+Both terminal engines, only with the Terminal plugin enabled: the key is taken from the IDE's event queue, before the
+keymap's actions, while a terminal has the focus; the reworked engine also through its experimental key listener API
+of 2026.3.
 
 ## Cron expressions
 
@@ -773,7 +780,7 @@ markdown/   Markdown: line lexer, links/anchors/definitions, code blocks injecte
             preview (intellij-markdown → HTML → Swing, beside the editor), Mermaid blocks drawn with Java2D
 protobuf/   Protocol Buffers: PSI over the imported grammar, protoc-style package/scope resolution, imports
             protobuf/src/upstream/java + src/main/grammars: lexer/grammar imported from protoeditor (do not edit)
-terminal/   Cmd+arrows by word in the IDE's terminal (macOS): a key listener on the Terminal plugin's views
+terminal/   keys the IDE's terminal keeps from its program (Cmd+arrows on macOS, Ctrl+A/B/R/W): the event queue and a key listener on the Terminal plugin's views
 formats/    configuration and data formats: a rule-based lexer and a generic declaration/reference linker (the engine,
             at the root of the package), one short declaration per format in a sub-package per family: `config`,
             `infra`, `build`, `template`, `diagram`, `spec`, `data`; `$ref` JSON pointers (YAML here, JSON with the JSON plugin);

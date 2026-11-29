@@ -1,10 +1,10 @@
-<!-- Cmd+Left / Cmd+Right move by word in the IDE's terminal (macOS): needs the Terminal plugin. -->
+<!-- Keys the IDE's terminal keeps from its program (Cmd+arrows on macOS, Ctrl+A/B/R/W): needs the Terminal plugin. -->
 <idea-plugin>
     <projectListeners>
-        <listener class="me.kevinlot.lite.terminal.TerminalWordKeysListener"
+        <listener class="me.kevinlot.lite.terminal.TerminalKeysListener"
                   topic="com.intellij.terminal.frontend.toolwindow.TerminalTabsManagerListener"/>
     </projectListeners>
     <extensions defaultExtensionNs="com.intellij">
-        <postStartupActivity implementation="me.kevinlot.lite.terminal.TerminalWordKeysStartup"/>
+        <postStartupActivity implementation="me.kevinlot.lite.terminal.TerminalKeysStartup"/>
     </extensions>
 </idea-plugin>
