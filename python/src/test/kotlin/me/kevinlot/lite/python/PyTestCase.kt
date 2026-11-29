@@ -1,0 +1,20 @@
+package me.kevinlot.lite.python
+
+import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.python.psi.PyNamedDecl
+
+/** What the tests of the module share: how they read their files, resolve and parse. */
+abstract class PyTestCase : BasePlatformTestCase() {
+    protected val resolve get() = MarkedResolve(myFixture)
+
+    protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
+
+    protected fun one(code: String) = check("main.py" to code)
+
+    protected fun unresolved(code: String) = resolve.none("main.py" to code)
+
+    protected fun declarations(code: String): List<PyNamedDecl> =
+        PsiTreeUtil.findChildrenOfType(myFixture.configureByText("a.py", code), PyNamedDecl::class.java).toList()
+}

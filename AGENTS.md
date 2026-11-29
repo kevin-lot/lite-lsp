@@ -50,6 +50,10 @@ The first build creates `.intellijPlatform/` (~4 GB, gitignored).
 - Every change comes with tests (`<module>/src/test/kotlin`, `BasePlatformTestCase`; `<ref>`/`<def>` markers in
   resolve tests, checked by `MarkedResolve`: `check`, `none`, `toFile`). What the tests of several modules share goes in
   `core/src/testFixtures` (`MarkedResolve`, `LiteTesting`, `LiteCorpus`), not in a copy per module.
+- Tests, one class per feature, named after the module's prefix: `<P>LexerTest`, `<P>ParserTest`, `<P>ResolveTest`,
+  `<P>HighlightingTest`, `<P>RenameTest`, `<P>FindUsagesTest`, `<P>CorpusTest` (the optional `LITE_*` runs), and
+  `<Tool>ManifestsTest`; what they share in an abstract `<P>TestCase`. A topic of its own keeps its class
+  (`RsCargoTest`, `KtCatalogTest`, `TsAngularTest`, `MdMermaidTest`). `formats`: one class per format.
 - A feature or language change updates, in the same change:
   - `README.md` (feature tables, limits, layout);
   - the HTML description in `src/main/resources/META-INF/plugin.xml`, grouped by feature, with the official plugin

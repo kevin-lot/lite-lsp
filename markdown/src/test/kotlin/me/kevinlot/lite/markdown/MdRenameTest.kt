@@ -1,0 +1,52 @@
+package me.kevinlot.lite.markdown
+
+
+/** Rename. */
+class MdRenameTest : MdTestCase() {
+    fun `test rename setext header updates anchors and underline`() {
+        val readme = myFixture.addFileToProject("README.md", "Getting Started\n===\n\nSee [here](#getting-started).\n")
+        myFixture.configureFromExistingVirtualFile(readme.virtualFile)
+        myFixture.editor.caretModel.moveToOffset(readme.text.indexOf("Getting"))
+        myFixture.renameElementAtCaret("First Steps")
+        assertEquals("First Steps\n===========\n\nSee [here](#first-steps).\n", readme.text)
+    }
+
+    fun `test rename file keeps line anchors and missing extensions`() {
+        val readme = myFixture.addFileToProject("README.md", "[a](docs/setup.md#L1) [b](docs/setup)\n")
+        val setup = myFixture.addFileToProject("docs/setup.md", "# Intro\n")
+        myFixture.renameElement(setup, "install.md")
+        assertEquals("[a](docs/install.md#L1) [b](docs/install)\n", readme.text)
+    }
+
+    fun `test rename file updates code spans`() {
+        val readme = myFixture.addFileToProject("README.md", "See `docs/setup.md` and `setup.md`.\n")
+        val setup = myFixture.addFileToProject("docs/setup.md", "# Intro\n")
+        myFixture.renameElement(setup, "install.md")
+        assertEquals("See `docs/install.md` and `install.md`.\n", readme.text)
+    }
+
+    fun `test rename file updates html links`() {
+        val readme = myFixture.addFileToProject("README.md", "<a href=\"docs/setup.md#intro\"><img src=\"docs/setup.md\"></a>\n")
+        val setup = myFixture.addFileToProject("docs/setup.md", "# Intro\n")
+        myFixture.renameElement(setup, "install.md")
+        assertEquals("<a href=\"docs/install.md#intro\"><img src=\"docs/install.md\"></a>\n", readme.text)
+    }
+
+    fun `test rename header updates anchors`() {
+        val readme = myFixture.addFileToProject("README.md", "[go](docs/setup.md#getting-started)\n")
+        myFixture.configureByText("setup.md", "")
+        val setup = myFixture.addFileToProject("docs/setup.md", "# Intro\n## Getting Started\nSee [here](#getting-started).\n")
+        myFixture.configureFromExistingVirtualFile(setup.virtualFile)
+        myFixture.editor.caretModel.moveToOffset(setup.text.indexOf("Getting"))
+        myFixture.renameElementAtCaret("First Steps")
+        assertEquals("# Intro\n## First Steps\nSee [here](#first-steps).\n", setup.text)
+        assertEquals("[go](docs/setup.md#first-steps)\n", readme.text)
+    }
+
+    fun `test rename file updates links`() {
+        val readme = myFixture.addFileToProject("README.md", "[setup](docs/setup.md#intro) and ![x](docs/setup.md)\n")
+        val setup = myFixture.addFileToProject("docs/setup.md", "# Intro\n")
+        myFixture.renameElement(setup, "install.md")
+        assertEquals("[setup](docs/install.md#intro) and ![x](docs/install.md)\n", readme.text)
+    }
+}

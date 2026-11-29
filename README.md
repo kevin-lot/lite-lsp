@@ -867,6 +867,7 @@ targets, to `diff` the resolution of two versions. The tests share `LiteCorpus` 
 | Variable | Module | Measures |
 |---|---|---|
 | `RUST_SRC_LIBRARY=<sysroot>/lib/rustlib/src/rust/library`, `LITE_RUST_TARGETS=<file>` | rust | std resolution and parsing; share of the references of `alloc` resolved (their targets: `LITE_RUST_TARGETS`) |
+| `LITE_REAL_MAIN=<crate>/src/main.rs` with `LITE_REAL_METADATA=<cargo metadata json>`, `LITE_RUST_DUMP=<file.rs>` | rust | the targets of a real crate's imports; the tree of a file, written to `<file.rs>.psi` |
 | `LITE_KOTLIN_CORPUS=<dir:dir>`, `LITE_KOTLIN_PROJECT=<dir>` | kotlin | parse + highlight every `.kt`; resolution rate with the Gradle-cache jars |
 | `LITE_PYTHON_CORPUS`, `LITE_PYTHON_PROJECT`, `LITE_PYTHON_STDLIB` | python | parsing; resolution rate |
 | `LITE_TS_CORPUS=<dir:dir>`, `LITE_TS_PROJECT=<dir>`, `LITE_TS_LIB=<typescript/lib>` | typescript | parse every `.ts`/`.js`; resolution rate |

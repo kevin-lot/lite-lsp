@@ -1,0 +1,95 @@
+package me.kevinlot.lite.scala
+
+import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiNameIdentifierOwner
+import com.intellij.psi.PsiPolyVariantReference
+import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import java.io.File
+import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.lex
+import me.kevinlot.lite.core.parses
+
+/** What the tests of the module share: how they read their files, resolve and parse. */
+abstract class ScalaTestCase : BasePlatformTestCase() {
+    protected val resolve get() = MarkedResolve(myFixture, single = true, parses = true)
+
+    protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
+
+    protected fun one(code: String) = check("Main.scala" to code)
+
+    protected fun firstError(file: PsiFile) = LiteCorpus.firstError(file)
+
+    protected fun parses(name: String, code: String) = myFixture.parses(name, code)
+
+    protected fun parses(code: String): PsiFile = parses("Main.scala", code)
+
+    /** Names declared by the file, in source order. */
+    protected fun declared(file: PsiFile): List<String?> = PsiTreeUtil.findChildrenOfType(file, ScalaNamed::class.java).map { it.name }
+
+    protected fun tokens(text: String) = lex(ScalaLexer(), text)
+
+    protected fun lex(text: String): String = tokens(text).filter { it.type.toString() != "WHITE_SPACE" }.joinToString(" ") { (type, token) ->
+        when (type.toString()) {
+            "IDENT", "OP", "NUMBER", "CHAR", "SYMBOL", "STRING", "INTERPOLATOR", "ISTRING_BEGIN", "ISTRING_TEXT", "ISTRING_END", "LINE_COMMENT",
+            "BLOCK_COMMENT", "DOC_COMMENT", "SHEBANG", "BAD_CHARACTER" -> "$type<$token>"
+            else -> token
+        }
+    }
+
+    protected fun named(file: PsiFile, name: String): PsiElement =
+        PsiTreeUtil.findChildrenOfType(file, PsiNameIdentifierOwner::class.java).first { it.name == name && it.nameIdentifier != null }
+
+    protected fun isScala(f: File) = f.extension in setOf("scala", "sc", "sbt")
+
+    protected fun isSource(f: File) = f.isFile && f.length() < 1_000_000 && (isScala(f) || f.name in MANIFESTS)
+
+    protected fun isName(reference: PsiPolyVariantReference): Boolean = (reference.element as? ScalaOpRef)?.isSymbolic != true
+
+    protected fun inImport(reference: PsiPolyVariantReference): Boolean = PsiTreeUtil.getParentOfType(reference.element, ScalaImportExpr::class.java) != null
+
+    protected fun nameOf(reference: PsiPolyVariantReference): String = reference.rangeInElement.substring(reference.element.text)
+
+    /** Copies [dir] into the test project (the index only knows project files), then tells whether it is over the tolerated error rate. */
+    /** The references of the corpus with their targets, for `LITE_SCALA_TARGETS`. */
+    protected val targets = mutableListOf<String>()
+
+    protected fun corpus(dir: File, folder: String): Boolean {
+        val show = LiteCorpus.show
+        val sources = dir.walkTopDown().onEnter { it.name !in IGNORED_DIRS }.filter(::isSource).toList()
+        val copies = sources.map { myFixture.addFileToProject("$folder/${it.relativeTo(dir).path}", it.readText()) }.filterIsInstance<ScalaFile>()
+        val started = System.nanoTime()
+        val reports = copies.map { psi ->
+            val unknown = tokens(psi.text).firstOrNull { it.type.toString() == "BAD_CHARACTER" }?.let { "unknown character '${it.text}'" }
+            val references = PsiTreeUtil.findChildrenOfType(psi, ScalaElement::class.java).flatMap { it.references.toList() }
+                .filterIsInstance<PsiPolyVariantReference>().filter(::isName)
+            val missed = references.filter { it.multiResolve(false).isEmpty() }
+            Report((firstError(psi) ?: unknown)?.let { "${psi.virtualFile.path}: $it" }, references.size, missed, references.filter(::inImport))
+        }
+        if (System.getenv("LITE_SCALA_TARGETS") != null) targets += copies.flatMap { LiteCorpus.targets(it.virtualFile.path, it) }
+        val broken = reports.mapNotNull { it.first }
+        val total = reports.sumOf { it.second }
+        val missed = reports.flatMap { it.third }
+        val paths = reports.flatMap { it.fourth }
+        val frequent = missed.groupingBy(::nameOf).eachCount().entries.sortedByDescending { it.value }.take(40).joinToString(" ") { "${it.key}×${it.value}" }
+        val sample = missed.shuffled(java.util.Random(1)).take(80).map { "${it.element.containingFile.name}: ${nameOf(it)} in ${it.element.text.replace(Regex("\\s+"), " ").take(60)}" }
+        val shown = (broken.take(60) + sample).takeIf { show }.orEmpty()
+        println(
+            "scala corpus $dir in ${(System.nanoTime() - started) / 1_000_000} ms: ${reports.size - broken.size}/${reports.size} files without errors, " +
+                "names ${total - missed.size}/$total resolved (project sources only: no JDK, no Scala library, no jars), " +
+                "outside imports ${total - paths.size - missed.count { it !in paths }}/${total - paths.size}\n" +
+                "most missed: $frequent\n" + shown.joinToString("\n"),
+        )
+        return broken.size > reports.size * TOLERATED_ERROR_RATE
+    }
+
+    protected data class Report(val first: String?, val second: Int, val third: List<PsiPolyVariantReference>, val fourth: List<PsiPolyVariantReference>)
+
+    protected companion object {
+        const val TOLERATED_ERROR_RATE = 0.02
+        val IGNORED_DIRS = setOf(".bloop", ".git", ".metals", "node_modules", "target")
+        val MANIFESTS = setOf("build.gradle", "build.gradle.kts", "pom.xml", "settings.gradle", "settings.gradle.kts")
+    }
+}
