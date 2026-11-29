@@ -56,6 +56,10 @@ The first build creates `.intellijPlatform/` (~4 GB, gitignored).
   `<P>HighlightingTest`, `<P>RenameTest`, `<P>FindUsagesTest`, `<P>CorpusTest` (the optional `LITE_*` runs), and
   `<Tool>ManifestsTest`; what they share in an abstract `<P>TestCase`. A topic of its own keeps its class
   (`RsCargoTest`, `KtCatalogTest`, `TsAngularTest`, `MdMermaidTest`). `formats`: one class per format.
+- Kotlin style: ktlint's (`ktlint_official`, 140 columns: `.editorconfig`; ktlint pinned in `mise.toml`). Applied file
+  by file, never to the whole tree at once: a change that touches a `.kt` / `.kts` file runs
+  `mise exec -- ktlint --format <file>` on it and fixes what is left (`mise exec -- ktlint <file>` then reports
+  nothing). `src/upstream/` is left out; tests keep their backtick names.
 - A feature or language change updates, in the same change:
   - `README.md` (feature tables, limits, layout);
   - the HTML description in `src/main/resources/META-INF/plugin.xml`, grouped by feature, with the official plugin

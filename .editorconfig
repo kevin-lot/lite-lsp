@@ -1,0 +1,15 @@
+# Style of the project's own Kotlin: ktlint's (ktlint_official, 140 columns). The IDE applies it (EditorConfig) and
+# ktlint reads it. Applied to a file when a change touches it, never to the whole tree at once (AGENTS.md).
+root = true
+
+[*.{kt,kts}]
+ktlint_code_style = ktlint_official
+max_line_length = 140
+
+# imported by tools/import_<module>.py: never edited by hand
+[**/src/upstream/**]
+ktlint_standard = disabled
+
+# tests are named in backticks (`test a link to a file`): ktlint accepts them only next to a JUnit 4 or kotlin.test import
+[**/src/test/**.{kt,kts}]
+ktlint_standard_function-naming = disabled
