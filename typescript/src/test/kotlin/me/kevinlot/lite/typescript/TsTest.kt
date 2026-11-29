@@ -4,8 +4,6 @@ import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.roots.AdditionalLibraryRootsListener
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
-import com.intellij.psi.PsiErrorElement
-import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
@@ -14,6 +12,8 @@ import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.parses
 import me.kevinlot.lite.typescript.lexer.TsLexer
 import me.kevinlot.lite.typescript.psi.TsFunction
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
@@ -44,25 +44,9 @@ class TsTest : BasePlatformTestCase() {
         declare var console: { log(...data: any[]): void };
     """.trimIndent()
 
-    private fun check(vararg files: Pair<String, String>) {
-        var refFile: String? = null; var refOffset = -1; var defFile: String? = null; var defOffset = -1
-        for ((path, raw) in files) {
-            var text = raw.trimIndent()
-            val d = text.indexOf("<def>"); if (d >= 0) { defFile = path; defOffset = d; text = text.removeRange(d, d + 5) }
-            val r = text.indexOf("<ref>"); if (r >= 0) { refFile = path; refOffset = r; text = text.removeRange(r, r + 5); if (defFile == path && defOffset > r) defOffset -= 5 }
-            myFixture.addFileToProject(path, text)
-        }
-        val file = myFixture.configureFromTempProjectFile(refFile!!)
-        assertNull("parse error: " + PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)?.let { "${it.errorDescription} at ${it.textOffset}" },
-            PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java))
-        val ref = file.findReferenceAt(refOffset) as? PsiPolyVariantReference ?: error("no reference at <ref>")
-        val targets = ref.multiResolve(false).mapNotNull { it.element }
-        if (defFile == null) return assertEmpty(targets)
-        assertTrue("resolved to ${targets.map { "${it.containingFile?.name}:${it.textOffset} ${it.text.take(40)}" }}", targets.any { t ->
-            val off = (t as? PsiNameIdentifierOwner)?.nameIdentifier?.textOffset ?: t.textOffset
-            (t.containingFile?.virtualFile?.path ?: "").endsWith(defFile) && (off == defOffset || defOffset == 0)
-        })
-    }
+    private val resolve get() = MarkedResolve(myFixture, parses = true)
+
+    private fun check(vararg files: Pair<String, String>) = resolve.check(*files)
 
     /** Resolution of <ref> never reaches a file under [forbidden]. */
     private fun checkNotIn(forbidden: String, vararg files: Pair<String, String>) {
@@ -79,12 +63,12 @@ class TsTest : BasePlatformTestCase() {
     }
 
     private fun one(code: String) = check("main.ts" to code)
+
+    private fun unresolved(code: String) = resolve.none("main.ts" to code)
     private fun withLib(code: String) = check("lib.d.ts" to lib, "main.ts" to code)
 
     private fun parses(name: String, code: String) {
-        val file = myFixture.configureByText(name, code.trimIndent())
-        val error = PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)
-        assertNull(error?.let { "${it.errorDescription} at '${file.text.substring(it.textOffset).take(30)}'" }, error)
+        myFixture.parses(name, code)
     }
 
     // ---------------------------------------------------------------- parser
@@ -168,7 +152,7 @@ class TsTest : BasePlatformTestCase() {
     fun `test arrow parameter`() = one("const f = <def>x => <ref>x;")
     fun `test type parameter`() = one("function f<<def>T>(x: <ref>T) {}")
     fun `test type vs value namespace`() = one("const Point = 1;\ninterface <def>Point { x: number }\nlet p: <ref>Point;")
-    fun `test unresolved`() = one("<ref>nope;")
+    fun `test unresolved`() = unresolved("<ref>nope;")
 
     // ---------------------------------------------------------------- members and types
 
@@ -216,7 +200,7 @@ class TsTest : BasePlatformTestCase() {
     fun `test re-export`() = check("a.ts" to "export class <def>A {}", "index.ts" to "export { A } from './a';", "main.ts" to "import { A } from './index';\n<ref>A;")
     fun `test export star`() = check("a.ts" to "export class <def>A {}", "lib/index.ts" to "export * from '../a';", "main.ts" to "import { A } from './lib';\n<ref>A;")
     fun `test js extension maps to ts`() = check("a.ts" to "export class <def>A {}", "main.ts" to "import { A } from './a.js';\n<ref>A;")
-    fun `test module specifier navigates to file`() = check("util.ts" to "<def>export const x = 1;", "main.ts" to "import { x } from '<ref>./util';")
+    fun `test module specifier navigates to file`() = resolve.toFile("util.ts", "util.ts" to "export const x = 1;", "main.ts" to "import { x } from '<ref>./util';")
     fun `test imported class member`() = check("a.ts" to "export class A { <def>m() {} }", "main.ts" to "import { A } from './a';\nnew A().<ref>m();")
     fun `test tsconfig paths`() = check(
         "tsconfig.json" to """{ "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["src/*"] } } }""",
@@ -331,8 +315,8 @@ class TsTest : BasePlatformTestCase() {
         assertEquals(2, lexer.tokenEnd)
     }
 
-    fun `test self extending class static member`() = one("class A extends A {}\nA.<ref>nope;")
-    fun `test cyclic interfaces element`() = withLib("interface A extends B {}\ninterface B extends A {}\ndeclare const xs: A;\nfor (const x of xs) x.<ref>nope;")
+    fun `test self extending class static member`() = unresolved("class A extends A {}\nA.<ref>nope;")
+    fun `test cyclic interfaces element`() = resolve.none("lib.d.ts" to lib, "main.ts" to "interface A extends B {}\ninterface B extends A {}\ndeclare const xs: A;\nfor (const x of xs) x.<ref>nope;")
     fun `test recursive tuple alias`() = withLib("type Expr = [Expr, Expr, Expr, Expr, Expr, Expr, Expr, Expr] | { <def>v: number };\ndeclare const e: Expr;\ne.<ref>v;")
     fun `test package exports pattern longer than subpath`() = check(
         "package.json" to "{}",

@@ -1,8 +1,8 @@
 package me.kevinlot.lite.rust
 
-import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import me.kevinlot.lite.core.MarkedResolve
 
 /**
  * `<ref>` marks the reference (just before its name), `<def>` the expected target name.
@@ -10,42 +10,19 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
  */
 class RsResolveTest : BasePlatformTestCase() {
 
-    private fun check(vararg files: Pair<String, String>) {
-        var refFile: String? = null
-        var refOffset = -1
-        var defFile: String? = null
-        var defOffset = -1
-        for ((path, raw) in files) {
-            var text = raw.trimIndent()
-            val d = text.indexOf("<def>")
-            if (d >= 0) { defFile = path; defOffset = d; text = text.removeRange(d, d + 5) }
-            val r = text.indexOf("<ref>")
-            if (r >= 0) { refFile = path; refOffset = r; text = text.removeRange(r, r + 5); if (defFile == path && defOffset > r) defOffset -= 5 }
-            myFixture.addFileToProject(path, text)
-        }
-        requireNotNull(refFile) { "no <ref>" }
-        val file = myFixture.configureFromTempProjectFile(refFile)
-        val ref = file.findReferenceAt(refOffset) ?: error("no reference at <ref>")
-        val targets = (ref as? PsiPolyVariantReference)?.multiResolve(false)?.mapNotNull { it.element } ?: listOfNotNull(ref.resolve())
-        if (defFile == null) {
-            assertEmpty("expected unresolved", targets)
-            return
-        }
-        val hit = targets.any { t ->
-            val path = t.containingFile.virtualFile.path
-            val off = (t as? PsiNameIdentifierOwner)?.nameIdentifier?.textOffset ?: t.textOffset
-            path.endsWith(defFile) && off == defOffset
-        }
-        assertTrue("resolved to ${targets.map { "${it.containingFile.name}:${it.textOffset} ${it.text.take(40)}" }}", hit)
-    }
+    private val resolve get() = MarkedResolve(myFixture)
+
+    private fun check(vararg files: Pair<String, String>) = resolve.check(*files)
 
     private fun one(code: String) = check("src/lib.rs" to code)
+
+    private fun unresolved(code: String) = resolve.none("src/lib.rs" to code)
 
     // ---------------------------------------------------------------- locals
 
     fun `test local binding`() = one("""fn f() { let <def>x = 1; let y = <ref>x; }""")
     fun `test shadowing picks nearest`() = one("""fn f() { let x = 1; let <def>x = 2; <ref>x; }""")
-    fun `test binding not visible before let`() = one("""fn f() { <ref>x; let x = 1; }""")
+    fun `test binding not visible before let`() = unresolved("""fn f() { <ref>x; let x = 1; }""")
     fun `test fn parameter`() = one("""fn f(<def>a: i32) { <ref>a; }""")
     fun `test closure parameter`() = one("""fn f() { let c = |<def>v| <ref>v; }""")
     fun `test match arm binding`() = one("""enum E { A(i32) } fn f(e: E) { match e { E::A(<def>n) => <ref>n } }""")
@@ -65,7 +42,7 @@ class RsResolveTest : BasePlatformTestCase() {
     fun `test Self in impl`() = one("""struct <def>S; impl S { fn new() -> <ref>Self { S } }""")
     fun `test local item in block`() = one("""fn f() { fn <def>inner() {} <ref>inner(); }""")
     fun `test macro rules`() = one("""macro_rules! <def>m { () => {} } fn f() { <ref>m!(); }""")
-    fun `test unresolved`() = one("""fn f() { <ref>nope(); }""")
+    fun `test unresolved`() = unresolved("""fn f() { <ref>nope(); }""")
 
     // ---------------------------------------------------------------- use
 
@@ -142,10 +119,10 @@ class RsResolveTest : BasePlatformTestCase() {
 
     // ---------------------------------------------------------------- cycles (invalid code must not overflow the stack)
 
-    fun `test cyclic supertraits`() = one("""trait A: B {} trait B: A {} fn f<T: A>(t: T) { t.<ref>nope(); }""")
-    fun `test cyclic type alias as receiver`() = one("""type A = B; type B = A; fn f(x: A) { x.<ref>nope(); }""")
-    fun `test cyclic type alias as qualifier`() = one("""type A = B; type B = A; fn f() { A::<ref>nope(); }""")
-    fun `test cyclic type alias in struct literal`() = one("""type A = B; type B = A; fn f() { A { <ref>x: 1 }; }""")
+    fun `test cyclic supertraits`() = unresolved("""trait A: B {} trait B: A {} fn f<T: A>(t: T) { t.<ref>nope(); }""")
+    fun `test cyclic type alias as receiver`() = unresolved("""type A = B; type B = A; fn f(x: A) { x.<ref>nope(); }""")
+    fun `test cyclic type alias as qualifier`() = unresolved("""type A = B; type B = A; fn f() { A::<ref>nope(); }""")
+    fun `test cyclic type alias in struct literal`() = unresolved("""type A = B; type B = A; fn f() { A { <ref>x: 1 }; }""")
 
     fun `test macro of a directory sharing the crate prefix is not preferred`() {
         myFixture.addFileToProject("src/a.rs", "macro_rules! shout { () => {} }")

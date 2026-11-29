@@ -2,41 +2,23 @@ package me.kevinlot.lite.kotlin
 
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiMember
-import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.kotlin.gradle.GradleProjects
 
 /** `<ref>` marks the reference, `<def>` the expected target name (Kotlin or Java file). */
 class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     override fun getProjectDescriptor(): LightProjectDescriptor = JAVA_21
 
-    private fun check(vararg files: Pair<String, String>) {
-        var refFile: String? = null
-        var refOffset = -1
-        var defFile: String? = null
-        var defOffset = -1
-        for ((path, raw) in files) {
-            var text = raw.trimIndent()
-            val d = text.indexOf("<def>")
-            if (d >= 0) { defFile = path; defOffset = d; text = text.removeRange(d, d + 5) }
-            val r = text.indexOf("<ref>")
-            if (r >= 0) { refFile = path; refOffset = r; text = text.removeRange(r, r + 5); if (defFile == path && defOffset > r) defOffset -= 5 }
-            myFixture.addFileToProject(path, text)
-        }
-        val file = myFixture.configureFromTempProjectFile(refFile!!)
-        val ref = file.findReferenceAt(refOffset) ?: error("no reference at <ref>")
-        val targets = (ref as PsiPolyVariantReference).multiResolve(false).mapNotNull { it.element }
-        if (defFile == null) return assertEmpty(targets)
-        val ok = targets.any { t ->
-            val off = (t as? PsiNameIdentifierOwner)?.nameIdentifier?.textOffset ?: t.textOffset
-            t.containingFile.virtualFile.path.endsWith(defFile) && off == defOffset
-        }
-        assertTrue("resolved to ${targets.map { "${it.containingFile.name}:${it.textOffset} ${it.text.take(40)}" }}", ok)
-    }
+    private val resolve get() = MarkedResolve(myFixture)
+
+    private fun check(vararg files: Pair<String, String>) = resolve.check(*files)
 
     private fun one(code: String) = check("src/main.kt" to code)
+
+    private fun unresolved(code: String) = resolve.none("src/main.kt" to code)
 
     /** Java target identified by name (mock JDK has no meaningful offsets for us). */
     private fun java(code: String, expected: String) {
@@ -130,7 +112,7 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals("maxByOrNull", targetOf("maxByOrNull"))
     }
 
-    fun `test unresolved`() = one("fun f() = <ref>nope()")
+    fun `test unresolved`() = unresolved("fun f() = <ref>nope()")
 
     // ---------------------------------------------------------------- files, packages, imports
     fun `test same package other file`() = check(

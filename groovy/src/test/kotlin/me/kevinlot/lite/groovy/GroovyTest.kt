@@ -2,7 +2,6 @@ package me.kevinlot.lite.groovy
 
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiPolyVariantReference
@@ -14,6 +13,10 @@ import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.assertRestartsAtState0
+import me.kevinlot.lite.core.lex
+import me.kevinlot.lite.core.parses
 import me.kevinlot.lite.groovy.upstream.lexer.GroovyLexer
 import me.kevinlot.lite.groovy.upstream.lexer.GroovyTokenTypes
 import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
@@ -25,50 +28,23 @@ class GroovyTest : BasePlatformTestCase() {
             .flatMap { it.references.asSequence() }.firstOrNull { it.rangeInElement.shiftRight(it.element.textRange.startOffset).containsOffset(offset) }
             as? PsiPolyVariantReference ?: error("no reference at <ref>")
 
-    /** <ref> resolves to exactly <def> (or to the first file when it has no <def>). */
-    private fun check(vararg files: Pair<String, String>) {
-        val sources = files.map { (path, raw) -> path to raw.trimIndent() }
-        sources.forEach { (path, text) -> myFixture.addFileToProject(path, text.replace("<def>", "").replace("<ref>", "")) }
-        fun marked(marker: String, other: String): Pair<String, Int>? =
-            sources.firstNotNullOfOrNull { (path, text) -> text.replace(other, "").indexOf(marker).takeIf { it >= 0 }?.let { path to it } }
-        val (refFile, refOffset) = marked("<ref>", "<def>") ?: error("no <ref>")
-        val def = marked("<def>", "<ref>")
-        val file = myFixture.configureFromTempProjectFile(refFile)
-        assertNull(firstError(file))
-        val targets = referenceAt(file, refOffset).multiResolve(false).mapNotNull { it.element }
-        val describe = targets.map { "${it.containingFile?.name}:${it.textOffset} ${it.text.take(30)}" }
-        if (def == null) return assertTrue("resolved to $describe", (targets.singleOrNull() as? PsiFile)?.virtualFile?.path?.endsWith(files.first().first) == true)
-        val target = targets.singleOrNull() ?: return fail("resolved to $describe")
-        val offset = (target as? PsiNameIdentifierOwner)?.nameIdentifier?.textOffset ?: target.textOffset
-        assertTrue("resolved to $describe", target.containingFile.virtualFile.path.endsWith(def.first) && offset == def.second)
-    }
+    private val resolve get() = MarkedResolve(myFixture, single = true, parses = true)
+
+    private fun check(vararg files: Pair<String, String>) = resolve.check(*files)
 
     private fun one(code: String) = check("main.groovy" to code)
 
-    private fun unresolved(code: String) {
-        val text = code.trimIndent()
-        val file = myFixture.configureByText("main.groovy", text.replace("<ref>", ""))
-        assertEmpty(referenceAt(file, text.indexOf("<ref>")).multiResolve(false).toList())
-    }
+    private fun unresolved(code: String) = resolve.none("main.groovy" to code)
 
-    private fun firstError(file: PsiFile): String? = PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)
-        ?.let { "${it.errorDescription} at ${it.textOffset}: '${file.text.substring(it.textOffset).take(30)}'" }
+    private fun firstError(file: PsiFile) = LiteCorpus.firstError(file)
 
-    private fun parses(name: String, code: String): PsiFile {
-        val file = myFixture.configureByText(name, code.trimIndent())
-        assertNull(firstError(file))
-        return file
-    }
+    private fun parses(name: String, code: String) = myFixture.parses(name, code)
 
-    private fun tokens(text: String, from: Int = 0): List<Triple<IElementType, String, Int>> {
-        val lexer = GroovyLexer()
-        lexer.start(text, from, text.length, 0)
-        return generateSequence { lexer.tokenType?.let { type -> Triple(type, lexer.tokenText, lexer.state).also { lexer.advance() } } }.toList()
-    }
+    private fun tokens(text: String) = lex(GroovyLexer(), text)
 
     /** The tokens of [text] without blanks, a name, a literal or a comment shown with its category: `IDENT<x>`. */
-    private fun lex(text: String): String = tokens(text).filter { it.first != TokenType.WHITE_SPACE && it.first != G.NL }
-        .joinToString(" ") { (type, token, _) -> category(type)?.let { "$it<$token>" } ?: token }
+    private fun lex(text: String): String = tokens(text).filter { it.type != TokenType.WHITE_SPACE && it.type != G.NL }
+        .joinToString(" ") { (type, token) -> category(type)?.let { "$it<$token>" } ?: token }
 
     private fun category(type: IElementType): String? = when (type) {
         G.IDENTIFIER -> "IDENT"
@@ -158,11 +134,9 @@ class GroovyTest : BasePlatformTestCase() {
     /** The editor re-lexes from the nearest token whose state is 0: the tokens must come out the same. */
     fun `test lexing restarts at any state 0 token`() {
         val text = "def re = /a+/\nprintln \"x \${ [1, 2].collect { \"\$it/\${it / 2}\" } } y\" + a / b\nfoo.class\n\"\"\"m\n\$a.b\n\"\"\"\nq = \$/x \$y/\$\n"
-        val all = tokens(text)
-        assertTrue(all.any { it.first == G.GSTRING_CONTENT })
-        assertTrue(all.count { it.third == 0 } > 10)
-        val offsets = all.runningFold(0) { offset, token -> offset + token.second.length }
-        all.indices.filter { all[it].third == 0 }.forEach { assertEquals("restart at ${offsets[it]}", all.drop(it), tokens(text, offsets[it])) }
+        val all = assertRestartsAtState0(text) { GroovyLexer() }
+        assertTrue(all.any { it.type == G.GSTRING_CONTENT })
+        assertTrue(all.count { it.state == 0 } > 10)
     }
 
     fun `test highlighting of an edited string`() {
@@ -172,7 +146,7 @@ class GroovyTest : BasePlatformTestCase() {
         myFixture.doHighlighting()
         val highlighter = myFixture.editor.highlighter
         val edited = generateSequence(highlighter.createIterator(0)) { it.advance(); it.takeIf { !it.atEnd() } }.map { it.tokenType }.toList()
-        assertEquals(tokens(myFixture.editor.document.text).map { it.first }, edited)
+        assertEquals(tokens(myFixture.editor.document.text).map { it.type }, edited)
     }
 
     // ---------------------------------------------------------------- parser
@@ -566,7 +540,7 @@ class GroovyTest : BasePlatformTestCase() {
         "vars/notify.groovy" to "def call() { }\ndef <def>call(String message) { }",
         "Jenkinsfile" to "<ref>notify('done')",
     )
-    fun `test step without a call method`() = check("vars/settings.groovy" to "class X { }", "Jenkinsfile" to "<ref>settings()")
+    fun `test step without a call method`() = resolve.toFile("vars/settings.groovy", "vars/settings.groovy" to "class X { }", "Jenkinsfile" to "<ref>settings()")
     fun `test local method wins over a step`() = check(
         "vars/build.groovy" to "def call() { }",
         "Jenkinsfile" to "def <def>build() { }\n<ref>build()",
@@ -575,9 +549,9 @@ class GroovyTest : BasePlatformTestCase() {
         myFixture.addFileToProject("vars/deployApp.groovy", "def call() { }")
         unresolved("println <ref>deployApp")
     }
-    fun `test load`() = check("ci/deploy.groovy" to "def run() { }", "Jenkinsfile" to "def d = load '<ref>ci/deploy.groovy'")
-    fun `test load relative to the file`() = check("ci/deploy.groovy" to "def run() { }", "ci/main.groovy" to "load('<ref>deploy.groovy')")
-    fun `test apply from`() = check("gradle/lint.gradle" to "task lint { }", "build.gradle" to "apply from: '<ref>gradle/lint.gradle'")
+    fun `test load`() = resolve.toFile("ci/deploy.groovy", "ci/deploy.groovy" to "def run() { }", "Jenkinsfile" to "def d = load '<ref>ci/deploy.groovy'")
+    fun `test load relative to the file`() = resolve.toFile("ci/deploy.groovy", "ci/deploy.groovy" to "def run() { }", "ci/main.groovy" to "load('<ref>deploy.groovy')")
+    fun `test apply from`() = resolve.toFile("gradle/lint.gradle", "gradle/lint.gradle" to "task lint { }", "build.gradle" to "apply from: '<ref>gradle/lint.gradle'")
     fun `test apply plugin is no path`() {
         val file = parses("build.gradle", "apply plugin: 'java'\nprintln 'x.gradle'")
         assertEmpty(PsiTreeUtil.findChildrenOfType(file, GroovyLiteral::class.java).flatMap { it.references.toList() })
@@ -719,7 +693,7 @@ class GroovyTest : BasePlatformTestCase() {
         val started = System.nanoTime()
         val reports = files.mapNotNull { f ->
             val psi = LiteCorpus.psi(project, f) as? GroovyFile ?: return@mapNotNull null
-            val unknown = tokens(psi.text).firstOrNull { it.first == TokenType.BAD_CHARACTER }?.let { "${f.path}: unknown character '${it.second}'" }
+            val unknown = tokens(psi.text).firstOrNull { it.type == TokenType.BAD_CHARACTER }?.let { "${f.path}: unknown character '${it.text}'" }
             val references = PsiTreeUtil.findChildrenOfAnyType(psi, GroovyNameRef::class.java, GroovyMember::class.java, GroovyType::class.java)
                 .filter { !(it is GroovyNameRef && it.isBindingDefinition) }.flatMap { it.references.toList() }.filterIsInstance<PsiPolyVariantReference>()
             val missed = references.filter { it.multiResolve(false).isEmpty() }.map { "${f.name}: ${it.element.text.take(40)}" }

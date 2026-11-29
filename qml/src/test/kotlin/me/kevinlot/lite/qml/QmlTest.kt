@@ -2,8 +2,6 @@ package me.kevinlot.lite.qml
 
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
-import com.intellij.psi.PsiErrorElement
-import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
@@ -11,6 +9,9 @@ import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.annotated
+import me.kevinlot.lite.core.parses
 import me.kevinlot.lite.qml.ide.QmlFindUsagesProvider
 import me.kevinlot.lite.qml.psi.QmlNamed
 import me.kevinlot.lite.qml.resolve.QmlDirs
@@ -23,43 +24,18 @@ class QmlTest : BasePlatformTestCase() {
         QmlEnvironment.importPaths.forEach { VfsRootAccess.allowRootAccess(testRootDisposable, it.path) }
     }
 
-    private fun check(vararg files: Pair<String, String>) {
-        var refFile: String? = null; var refOffset = -1; var defFile: String? = null; var defOffset = -1
-        for ((path, raw) in files) {
-            var text = raw.trimIndent()
-            val d = text.indexOf("<def>"); if (d >= 0) { defFile = path; defOffset = d; text = text.removeRange(d, d + 5) }
-            val r = text.indexOf("<ref>"); if (r >= 0) { refFile = path; refOffset = r; text = text.removeRange(r, r + 5); if (defFile == path && defOffset > r) defOffset -= 5 }
-            myFixture.addFileToProject(path, text)
-        }
-        val file = myFixture.configureFromTempProjectFile(refFile!!)
-        PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)?.let { fail("parse error: ${it.errorDescription} at '${file.text.substring(it.textOffset).take(30)}'") }
-        val ref = file.findReferenceAt(refOffset) as? PsiPolyVariantReference ?: error("no reference at <ref>")
-        val targets = ref.multiResolve(false).mapNotNull { it.element }
-        assertTrue("resolved to ${targets.map { "${it.containingFile?.name}:${it.textOffset} ${it.text.take(40)}" }}", targets.any { t ->
-            val off = (t as? PsiNameIdentifierOwner)?.nameIdentifier?.textOffset ?: t.textOffset
-            (t.containingFile?.virtualFile?.path ?: "").endsWith(defFile!!) && (off == defOffset || defOffset == 0)
-        })
-    }
+    private val resolve get() = MarkedResolve(myFixture, parses = true)
+
+    private fun check(vararg files: Pair<String, String>) = resolve.check(*files)
 
     private fun one(code: String) = check("Main.qml" to code)
 
-    private fun annotated(code: String): String {
-        myFixture.configureByText("Main.qml", code)
-        val colored = myFixture.doHighlighting().filter { it.forcedTextAttributesKey?.externalName?.let { key -> key.startsWith("QML_") || key == "TS_KEYWORD" } == true }
-        return colored.sortedBy { it.startOffset }.joinToString(" ") { "${it.text}:${it.forcedTextAttributesKey.externalName.removePrefix("QML_")}" }
-    }
+    private fun annotated(code: String) = myFixture.annotated("Main.qml", code, "QML_", "TS_KEYWORD")
 
     private fun declarations(code: String): List<QmlNamed> =
         PsiTreeUtil.findChildrenOfType(myFixture.configureByText("Main.qml", code), QmlNamed::class.java).toList()
 
-    /** <ref> in the last file resolves to nothing. */
-    private fun none(vararg files: Pair<String, String>) {
-        files.dropLast(1).forEach { (path, text) -> myFixture.addFileToProject(path, text) }
-        val (path, code) = files.last()
-        val file = myFixture.addFileToProject(path, code.replace("<ref>", ""))
-        val ref = file.findReferenceAt(code.indexOf("<ref>")) as? PsiPolyVariantReference ?: error("no reference at <ref>")
-        assertEmpty(ref.multiResolve(false).mapNotNull { it.element }.map { "${it.containingFile?.name}:${it.textOffset} ${it.text.take(40)}" })
-    }
+    private fun unresolved(vararg files: Pair<String, String>) = resolve.none(*files)
 
     private fun usages(declaration: QmlNamed): List<String> = ReferencesSearch.search(declaration).findAll().map { it.element.text }.sorted()
 
@@ -76,9 +52,7 @@ class QmlTest : BasePlatformTestCase() {
     private val hasQt get() = QmlEnvironment.importPaths.any { it.findChild("builtins.qmltypes") != null }
 
     private fun parses(name: String, code: String) {
-        val file = myFixture.configureByText(name, code.trimIndent())
-        val error = PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)
-        assertNull(error?.let { "${it.errorDescription} at '${file.text.substring(it.textOffset).take(30)}'" }, error)
+        myFixture.parses(name, code)
     }
 
     // ---------------------------------------------------------------- parser
@@ -153,7 +127,7 @@ class QmlTest : BasePlatformTestCase() {
     fun `test function member`() = one("Item {\n  function <def>reset() {}\n  Item { width: <ref>reset() }\n}")
     fun `test enum value`() = one("Item {\n  enum Mode { Off, <def>On }\n  property int m: Main.<ref>On\n}")
     fun `test inline component`() = one("Item {\n  component <def>Card: Item {}\n  <ref>Card {}\n}")
-    fun `test sibling document type`() = check("MyButton.qml" to "<def>Item {}", "Main.qml" to "Item { <ref>MyButton {} }")
+    fun `test sibling document type`() = resolve.toFile("MyButton.qml", "MyButton.qml" to "Item {}", "Main.qml" to "Item { <ref>MyButton {} }")
     fun `test property of sibling type`() = check("MyButton.qml" to "Item { property string <def>label }", "Main.qml" to "Item { MyButton { <ref>label: \"x\" } }")
     fun `test javascript member of sibling type`() = check(
         "MyButton.qml" to "Item { property string <def>label }",
@@ -167,9 +141,9 @@ class QmlTest : BasePlatformTestCase() {
         "MyFont.qml" to "Item { property bool <def>bold }",
         "Main.qml" to "Item {\n  property MyFont font: MyFont {}\n  font { <ref>bold: true }\n}",
     )
-    fun `test directory import`() = check("widgets/Badge.qml" to "<def>Item {}", "Main.qml" to "import \"widgets\"\nItem { <ref>Badge {} }")
-    fun `test quickshell qs module`() = check(
-        "shell/shell.qml" to "Item {}", "shell/Widgets/NButton.qml" to "<def>Item {}",
+    fun `test directory import`() = resolve.toFile("widgets/Badge.qml", "widgets/Badge.qml" to "Item {}", "Main.qml" to "import \"widgets\"\nItem { <ref>Badge {} }")
+    fun `test quickshell qs module`() = resolve.toFile("shell/Widgets/NButton.qml", 
+        "shell/shell.qml" to "Item {}", "shell/Widgets/NButton.qml" to "Item {}",
         "shell/Modules/Bar.qml" to "import qs.Widgets\nItem { <ref>NButton {} }",
     )
     fun `test javascript resource`() = check("util.js" to "function <def>fmt(v) { return v }", "Main.qml" to "import \"util.js\" as Util\nItem { width: Util.<ref>fmt(1) }")
@@ -178,13 +152,13 @@ class QmlTest : BasePlatformTestCase() {
         "Main.qml" to "Item { width: Style.<ref>marginM }",
     )
 
-    fun `test aliased directory import`() = check("widgets/Badge.qml" to "<def>Item {}", "Main.qml" to "import \"widgets\" as W\nItem { W.<ref>Badge {} }")
+    fun `test aliased directory import`() = resolve.toFile("widgets/Badge.qml", "widgets/Badge.qml" to "Item {}", "Main.qml" to "import \"widgets\" as W\nItem { W.<ref>Badge {} }")
     fun `test binding to a behavior target`() = one("Item {\n  property int <def>count\n  Behavior on <ref>count {}\n}")
     fun `test dotted binding into a property object`() = check(
         "MyFont.qml" to "Item { property bool <def>bold }",
         "Main.qml" to "Item {\n  property MyFont font: MyFont {}\n  font.<ref>bold: true\n}",
     )
-    fun `test dotted project module`() = check("acme/Shapes/Tri.qml" to "<def>Item {}", "Main.qml" to "import acme.Shapes\nItem { <ref>Tri {} }")
+    fun `test dotted project module`() = resolve.toFile("acme/Shapes/Tri.qml", "acme/Shapes/Tri.qml" to "Item {}", "Main.qml" to "import acme.Shapes\nItem { <ref>Tri {} }")
     fun `test enum value of another document`() = check(
         "Panel.qml" to "Item { enum Mode { Off, <def>On } }", "Main.qml" to "Item { property int m: Panel.<ref>On }",
     )
@@ -193,7 +167,7 @@ class QmlTest : BasePlatformTestCase() {
         "MyButton.qml" to "Item { function <def>reset() {} }",
         "Main.qml" to "Item {\n  MyButton { id: b }\n  Item { visible: b.<ref>reset() }\n}",
     )
-    fun `test inline component base type`() = check("MyButton.qml" to "<def>Item {}", "Main.qml" to "Item { component Card: <ref>MyButton {} }")
+    fun `test inline component base type`() = resolve.toFile("MyButton.qml", "MyButton.qml" to "Item {}", "Main.qml" to "Item { component Card: <ref>MyButton {} }")
     fun `test inline component member`() = one("Item {\n  component Card: Item { property int <def>pad }\n  Card { <ref>pad: 1 }\n}")
     fun `test inline component of another document`() = check(
         "Cards.qml" to "Item { component <def>Card: Item {} }", "Main.qml" to "Item { Cards.<ref>Card {} }",
@@ -208,23 +182,23 @@ class QmlTest : BasePlatformTestCase() {
     fun `test javascript member through an alias property`() = one(
         "Item {\n  id: root\n  property alias inner: box\n  Item { id: box; property int <def>size }\n  Item { width: root.inner.<ref>size }\n}",
     )
-    fun `test list property element type`() = check("MyButton.qml" to "<def>Item {}", "Main.qml" to "Item { property list<<ref>MyButton> buttons }")
-    fun `test module qmldir import is followed`() = check(
-        "Kit/qmldir" to "module Kit\nimport KitBase", "KitBase/Knob.qml" to "<def>Item {}", "Main.qml" to "import Kit\nItem { <ref>Knob {} }",
+    fun `test list property element type`() = resolve.toFile("MyButton.qml", "MyButton.qml" to "Item {}", "Main.qml" to "Item { property list<<ref>MyButton> buttons }")
+    fun `test module qmldir import is followed`() = resolve.toFile("KitBase/Knob.qml", 
+        "Kit/qmldir" to "module Kit\nimport KitBase", "KitBase/Knob.qml" to "Item {}", "Main.qml" to "import Kit\nItem { <ref>Knob {} }",
     )
-    fun `test module qmldir names a document`() = check(
-        "Forms/qmldir" to "module Forms\nSquare 1.0 impl/SquareImpl.qml", "Forms/impl/SquareImpl.qml" to "<def>Item {}",
+    fun `test module qmldir names a document`() = resolve.toFile("Forms/impl/SquareImpl.qml", 
+        "Forms/qmldir" to "module Forms\nSquare 1.0 impl/SquareImpl.qml", "Forms/impl/SquareImpl.qml" to "Item {}",
         "Main.qml" to "import Forms\nItem { <ref>Square {} }",
     )
-    fun `test property type`() = check("MyButton.qml" to "<def>Item {}", "Main.qml" to "Item { property <ref>MyButton button }")
-    fun `test qmldir of the document folder`() = check(
-        "qmldir" to "Fancy 1.0 impl/FancyImpl.qml", "impl/FancyImpl.qml" to "<def>Item {}", "Main.qml" to "Item { <ref>Fancy {} }",
+    fun `test property type`() = resolve.toFile("MyButton.qml", "MyButton.qml" to "Item {}", "Main.qml" to "Item { property <ref>MyButton button }")
+    fun `test qmldir of the document folder`() = resolve.toFile("impl/FancyImpl.qml", 
+        "qmldir" to "Fancy 1.0 impl/FancyImpl.qml", "impl/FancyImpl.qml" to "Item {}", "Main.qml" to "Item { <ref>Fancy {} }",
     )
-    fun `test quickshell module needs the shell config`() = none(
+    fun `test quickshell module needs the shell config`() = unresolved(
         "Widgets/NButton.qml" to "Item {}", "Modules/Bar.qml" to "import qs.Widgets\nItem { <ref>NButton {} }",
     )
-    fun `test quickshell root module`() = check(
-        "conf/shell.qml" to "Item {}", "conf/Bar.qml" to "<def>Item {}", "conf/Modules/Panel.qml" to "import qs\nItem { <ref>Bar {} }",
+    fun `test quickshell root module`() = resolve.toFile("conf/Bar.qml", 
+        "conf/shell.qml" to "Item {}", "conf/Bar.qml" to "Item {}", "conf/Modules/Panel.qml" to "import qs\nItem { <ref>Bar {} }",
     )
     fun `test required inherited property`() = check(
         "MyButton.qml" to "Item { property string <def>label }", "Main.qml" to "Item { MyButton { required <ref>label } }",
@@ -232,8 +206,8 @@ class QmlTest : BasePlatformTestCase() {
     fun `test signal handler of sibling type`() = check(
         "MyButton.qml" to "Item { signal <def>pressed() }", "Main.qml" to "Item { MyButton { <ref>onPressed: {} } }",
     )
-    fun `test signal parameter type`() = check("MyButton.qml" to "<def>Item {}", "Main.qml" to "Item { signal picked(button: <ref>MyButton) }")
-    fun `test var property is untyped`() = none("Main.qml" to "Item {\n  property var data\n  Item { width: data.<ref>size }\n}")
+    fun `test signal parameter type`() = resolve.toFile("MyButton.qml", "MyButton.qml" to "Item {}", "Main.qml" to "Item { signal picked(button: <ref>MyButton) }")
+    fun `test var property is untyped`() = unresolved("Main.qml" to "Item {\n  property var data\n  Item { width: data.<ref>size }\n}")
 
     // ---------------------------------------------------------------- highlighting and names
 
@@ -410,47 +384,48 @@ class QmlTest : BasePlatformTestCase() {
         if (LiteCorpus.show) println(where.take(60).joinToString("\n"))
     }
 
-    private val typeInfo = arrayOf(
-        "Shapes/qmldir" to "module Shapes\ntypeinfo plugins.qmltypes",
-        "Shapes/plugins.qmltypes" to """
-            <def>Module {
-                Component {
-                    name: "ShapeItem"
-                    exports: ["Shapes/Shape 1.0"]
-                    Enum { name: "Mode"; values: ["Off", "On"] }
-                    Property { name: "size"; type: "int" }
-                }
-            }
-        """,
-    )
+    /** A module described by a type description, `<def>` put before [target] (once in it). */
+    private fun described(module: String, description: String, target: String): Array<Pair<String, String>> {
+        val text = description.trimIndent()
+        require(text.split(target).size == 2) { "$target: not once in the description" }
+        return arrayOf("$module/qmldir" to "module $module\ntypeinfo plugins.qmltypes", "$module/plugins.qmltypes" to text.replace(target, "<def>$target"))
+    }
 
-    fun `test type description property`() = check(*typeInfo, "Main.qml" to "import Shapes\nShape { <ref>size: 1 }")
-    fun `test type description enum value`() = check(*typeInfo, "Main.qml" to "import Shapes\nShape { property int mode: Shape.<ref>On }")
-
-    private val gauges = arrayOf(
-        "Gauges/qmldir" to "module Gauges\ntypeinfo plugins.qmltypes",
-        "Gauges/plugins.qmltypes" to """
-            <def>Module {
-                Component {
-                    name: "GaugeItem"
-                    exports: ["Gauges/Gauge 1.0"]
-                    Property { name: "level"; type: "int" }
-                    Signal { name: "overflowed" }
-                    Method { name: "reset" }
-                }
+    private fun shapes(target: String) = described("Shapes", """
+        Module {
+            Component {
+                name: "ShapeItem"
+                exports: ["Shapes/Shape 1.0"]
+                Enum { name: "Mode"; values: ["Off", "On"] }
+                Property { name: "size"; type: "int" }
             }
-        """,
-    )
+        }
+    """, target)
+
+    fun `test type description property`() = check(*shapes("Property { name: \"size\""), "Main.qml" to "import Shapes\nShape { <ref>size: 1 }")
+    fun `test type description enum value`() = check(*shapes("Enum {"), "Main.qml" to "import Shapes\nShape { property int mode: Shape.<ref>On }")
+
+    private fun gauges(target: String) = described("Gauges", """
+        Module {
+            Component {
+                name: "GaugeItem"
+                exports: ["Gauges/Gauge 1.0"]
+                Property { name: "level"; type: "int" }
+                Signal { name: "overflowed" }
+                Method { name: "reset" }
+            }
+        }
+    """, target)
 
     fun `test type description member from javascript`() = check(
-        *gauges, "Main.qml" to "import Gauges\nItem {\n  Gauge { id: gauge }\n  Item { width: gauge.<ref>level }\n}",
+        *gauges("Property {"), "Main.qml" to "import Gauges\nItem {\n  Gauge { id: gauge }\n  Item { width: gauge.<ref>level }\n}",
     )
     fun `test type description method from javascript`() = check(
-        *gauges, "Main.qml" to "import Gauges\nItem {\n  Gauge { id: gauge }\n  Item { visible: gauge.<ref>reset() }\n}",
+        *gauges("Method {"), "Main.qml" to "import Gauges\nItem {\n  Gauge { id: gauge }\n  Item { visible: gauge.<ref>reset() }\n}",
     )
-    fun `test type description property change handler`() = check(*gauges, "Main.qml" to "import Gauges\nGauge { <ref>onLevelChanged: {} }")
-    fun `test type description signal handler`() = check(*gauges, "Main.qml" to "import Gauges\nGauge { <ref>onOverflowed: {} }")
-    fun `test type description type`() = check(*gauges, "Main.qml" to "import Gauges\nItem { <ref>Gauge {} }")
+    fun `test type description property change handler`() = check(*gauges("Property {"), "Main.qml" to "import Gauges\nGauge { <ref>onLevelChanged: {} }")
+    fun `test type description signal handler`() = check(*gauges("Signal {"), "Main.qml" to "import Gauges\nGauge { <ref>onOverflowed: {} }")
+    fun `test type description type`() = check(*gauges("Component {"), "Main.qml" to "import Gauges\nItem { <ref>Gauge {} }")
 
     fun `test deeply nested objects`() {
         val depth = 20_000

@@ -1,0 +1,84 @@
+package me.kevinlot.lite.core
+
+import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiNameIdentifierOwner
+import com.intellij.psi.PsiPolyVariantReference
+import com.intellij.psi.PsiReference
+import com.intellij.testFramework.UsefulTestCase.assertEmpty
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture
+import junit.framework.TestCase.assertNull
+import junit.framework.TestCase.assertTrue
+import junit.framework.TestCase.fail
+
+/**
+ * Resolve tests written with markers: in each file (`path to text`, trimmed), `<ref>` marks the reference, `<def>` the
+ * name it must resolve to. The files are added to [fixture]'s project, the one holding `<ref>` is opened.
+ *
+ * A language says once how its tests read: [single], the reference has exactly one target (else `<def>` is one of
+ * them); [parses], the file holding `<ref>` has no syntax error.
+ */
+class MarkedResolve(private val fixture: CodeInsightTestFixture, private val single: Boolean = false, private val parses: Boolean = false) {
+    /** `<ref>` resolves to `<def>`. */
+    fun check(vararg files: Pair<String, String>) {
+        val marked = write(files)
+        val (path, offset) = marked.def ?: error("no <def>: use none() for no target, toFile() for a file")
+        val targets = targets(marked)
+        val found = if (single) listOfNotNull(targets.singleOrNull()) else targets
+        assertTrue("resolved to ${describe(targets)}", found.any { it.isIn(path) && nameOffset(it) == offset })
+    }
+
+    /** `<ref>` resolves to nothing. */
+    fun none(vararg files: Pair<String, String>) = assertEmpty(describe(targets(write(files))))
+
+    /** `<ref>` resolves to the file at [path] (an import, a link). */
+    fun toFile(path: String, vararg files: Pair<String, String>) {
+        val targets = targets(write(files))
+        val found = if (single) listOfNotNull(targets.singleOrNull()) else targets
+        assertTrue("resolved to ${describe(targets)}", found.any { it is PsiFile && it.isIn(path) })
+    }
+
+    /** There is no reference at `<ref>`. */
+    fun noReference(vararg files: Pair<String, String>) = assertEmpty(references(write(files)).map { it.canonicalText })
+
+    /** What `<ref>` resolves to, for the checks a language makes itself. */
+    fun targets(vararg files: Pair<String, String>): List<PsiElement> = targets(write(files))
+
+    private class Marked(val file: PsiFile, val offset: Int, val def: Pair<String, Int>?)
+
+    private fun write(files: Array<out Pair<String, String>>): Marked {
+        val sources = files.map { (path, raw) -> path to raw.trimIndent() }
+        sources.forEach { (path, text) -> fixture.addFileToProject(path, text.replace(DEF, "").replace(REF, "")) }
+        fun marked(marker: String, other: String): Pair<String, Int>? =
+            sources.firstNotNullOfOrNull { (path, text) -> text.replace(other, "").indexOf(marker).takeIf { it >= 0 }?.let { path to it } }
+        val (path, offset) = marked(REF, DEF) ?: error("no <ref>")
+        val file = fixture.configureFromTempProjectFile(path)
+        if (parses) assertNull(LiteCorpus.firstError(file, path))
+        return Marked(file, offset, marked(DEF, REF))
+    }
+
+    /** The references of the innermost element whose reference covers `<ref>`. */
+    private fun references(marked: Marked): List<PsiReference> {
+        val leaf = marked.file.findElementAt(marked.offset) ?: return emptyList()
+        return generateSequence(leaf) { it.parent }.takeWhile { it !is PsiFile }
+            .map { e -> e.references.filter { it.rangeInElement.shiftRight(e.textRange.startOffset).containsOffset(marked.offset) } }
+            .firstOrNull { it.isNotEmpty() }.orEmpty()
+    }
+
+    private fun targets(marked: Marked): List<PsiElement> {
+        val references = references(marked)
+        if (references.isEmpty()) fail("no reference at <ref>")
+        return references.flatMap { ref -> (ref as? PsiPolyVariantReference)?.multiResolve(false)?.mapNotNull { it.element } ?: listOfNotNull(ref.resolve()) }
+    }
+
+    private companion object {
+        const val REF = "<ref>"
+        const val DEF = "<def>"
+
+        fun PsiElement.isIn(path: String) = (this as? PsiFile ?: containingFile)?.virtualFile?.path?.endsWith(path) == true
+
+        fun nameOffset(e: PsiElement) = (e as? PsiNameIdentifierOwner)?.nameIdentifier?.textOffset ?: e.textOffset
+
+        fun describe(targets: List<PsiElement>) = targets.map { "${(it as? PsiFile ?: it.containingFile)?.name}:${it.textOffset} ${it.text.take(40)}" }
+    }
+}

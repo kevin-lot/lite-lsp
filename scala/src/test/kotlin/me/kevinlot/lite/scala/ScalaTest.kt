@@ -2,7 +2,6 @@ package me.kevinlot.lite.scala
 
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiPolyVariantReference
@@ -13,6 +12,10 @@ import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.assertRestartsAtState0
+import me.kevinlot.lite.core.lex
+import me.kevinlot.lite.core.parses
 
 class ScalaTest : BasePlatformTestCase() {
 
@@ -21,54 +24,27 @@ class ScalaTest : BasePlatformTestCase() {
             .flatMap { it.references.asSequence() }.firstOrNull { it.rangeInElement.shiftRight(it.element.textRange.startOffset).containsOffset(offset) }
             as? PsiPolyVariantReference ?: error("no reference at <ref>")
 
-    /** <ref> resolves to exactly <def>. */
-    private fun check(vararg files: Pair<String, String>) {
-        val sources = files.map { (path, raw) -> path to raw.trimIndent() }
-        sources.forEach { (path, text) -> myFixture.addFileToProject(path, text.replace("<def>", "").replace("<ref>", "")) }
-        fun marked(marker: String, other: String): Pair<String, Int>? =
-            sources.firstNotNullOfOrNull { (path, text) -> text.replace(other, "").indexOf(marker).takeIf { it >= 0 }?.let { path to it } }
-        val (refFile, refOffset) = marked("<ref>", "<def>") ?: error("no <ref>")
-        val def = marked("<def>", "<ref>") ?: error("no <def>")
-        val file = myFixture.configureFromTempProjectFile(refFile)
-        assertNull(firstError(file))
-        val targets = referenceAt(file, refOffset).multiResolve(false).mapNotNull { it.element }
-        val describe = targets.map { "${it.containingFile?.name}:${it.textOffset} ${it.text.take(30)}" }
-        val target = targets.singleOrNull() ?: return fail("resolved to $describe")
-        val offset = (target as? PsiNameIdentifierOwner)?.nameIdentifier?.textOffset ?: target.textOffset
-        assertTrue("resolved to $describe", target.containingFile.virtualFile.path.endsWith(def.first) && offset == def.second)
-    }
+    private val resolve get() = MarkedResolve(myFixture, single = true, parses = true)
+
+    private fun check(vararg files: Pair<String, String>) = resolve.check(*files)
 
     private fun one(code: String) = check("Main.scala" to code)
 
-    private fun unresolved(code: String) {
-        val text = code.trimIndent()
-        val file = myFixture.configureByText("Main.scala", text.replace("<ref>", ""))
-        assertNull(firstError(file))
-        assertEmpty(referenceAt(file, text.indexOf("<ref>")).multiResolve(false).toList())
-    }
+    private fun unresolved(code: String) = resolve.none("Main.scala" to code)
 
-    private fun firstError(file: PsiFile): String? = PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)
-        ?.let { "${it.errorDescription} at ${it.textOffset}: '${file.text.substring(it.textOffset).take(30)}'" }
+    private fun firstError(file: PsiFile) = LiteCorpus.firstError(file)
 
-    private fun parses(name: String, code: String): PsiFile {
-        val file = myFixture.configureByText(name, code.trimIndent())
-        assertNull(firstError(file))
-        return file
-    }
+    private fun parses(name: String, code: String) = myFixture.parses(name, code)
 
     private fun parses(code: String): PsiFile = parses("Main.scala", code)
 
     /** Names declared by the file, in source order. */
     private fun declared(file: PsiFile): List<String?> = PsiTreeUtil.findChildrenOfType(file, ScalaNamed::class.java).map { it.name }
 
-    private fun tokens(text: String, from: Int = 0): List<Triple<String, String, Int>> {
-        val lexer = ScalaLexer()
-        lexer.start(text, from, text.length, 0)
-        return generateSequence { lexer.tokenType?.let { type -> Triple(type.toString(), lexer.tokenText, lexer.state).also { lexer.advance() } } }.toList()
-    }
+    private fun tokens(text: String) = lex(ScalaLexer(), text)
 
-    private fun lex(text: String): String = tokens(text).filter { it.first != "WHITE_SPACE" }.joinToString(" ") { (type, token, _) ->
-        when (type) {
+    private fun lex(text: String): String = tokens(text).filter { it.type.toString() != "WHITE_SPACE" }.joinToString(" ") { (type, token) ->
+        when (type.toString()) {
             "IDENT", "OP", "NUMBER", "CHAR", "SYMBOL", "STRING", "INTERPOLATOR", "ISTRING_BEGIN", "ISTRING_TEXT", "ISTRING_END", "LINE_COMMENT",
             "BLOCK_COMMENT", "DOC_COMMENT", "SHEBANG", "BAD_CHARACTER" -> "$type<$token>"
             else -> token
@@ -148,12 +124,10 @@ class ScalaTest : BasePlatformTestCase() {
     fun `test lexing restarts at any state 0 token`() {
         val text = "val a = s\"x \${ List(1, 2).map { i => s\"\$i/\${i / 2}\" } } y\" + b / c\n/* a /* b */ c */ val d = 'x'\n" +
             "val e = raw\"\"\"m\n\$a \"q\"\n\"\"\"\nval f = \"plain\" :: 'sym :: Nil\n"
-        val all = tokens(text)
-        assertTrue(all.any { it.first == "ISTRING_TEXT" })
-        assertTrue(all.count { it.third == 0 } > 20)
-        assertTrue(all.any { it.third == 1 })
-        val offsets = all.runningFold(0) { offset, token -> offset + token.second.length }
-        all.indices.filter { all[it].third == 0 }.forEach { assertEquals("restart at ${offsets[it]}", all.drop(it), tokens(text, offsets[it])) }
+        val all = assertRestartsAtState0(text) { ScalaLexer() }
+        assertTrue(all.any { it.type.toString() == "ISTRING_TEXT" })
+        assertTrue(all.count { it.state == 0 } > 20)
+        assertTrue(all.any { it.state == 1 })
     }
 
     fun `test highlighting of an edited string`() {
@@ -163,7 +137,7 @@ class ScalaTest : BasePlatformTestCase() {
         myFixture.doHighlighting()
         val highlighter = myFixture.editor.highlighter
         val edited = generateSequence(highlighter.createIterator(0)) { it.advance(); it.takeIf { !it.atEnd() } }.map { it.tokenType.toString() }.toList()
-        assertEquals(tokens(myFixture.editor.document.text).map { it.first }, edited)
+        assertEquals(tokens(myFixture.editor.document.text).map { it.type.toString() }, edited)
     }
 
     // ---------------------------------------------------------------- parser
@@ -965,7 +939,7 @@ class ScalaTest : BasePlatformTestCase() {
 
     fun `test a value defined by itself resolves to nothing`() {
         unresolved("object A { def f = f.<ref>x }")
-        unresolved("object A { val a = b.c; val b = a.<ref>d }")
+        resolve.none("B.scala" to "object B { val a = b.c; val b = a.<ref>d }")
     }
 
     fun `test cyclic inheritance`() = unresolved("""
@@ -1438,7 +1412,7 @@ class ScalaTest : BasePlatformTestCase() {
         val copies = sources.map { myFixture.addFileToProject("$folder/${it.relativeTo(dir).path}", it.readText()) }.filterIsInstance<ScalaFile>()
         val started = System.nanoTime()
         val reports = copies.map { psi ->
-            val unknown = tokens(psi.text).firstOrNull { it.first == "BAD_CHARACTER" }?.let { "unknown character '${it.second}'" }
+            val unknown = tokens(psi.text).firstOrNull { it.type.toString() == "BAD_CHARACTER" }?.let { "unknown character '${it.text}'" }
             val references = PsiTreeUtil.findChildrenOfType(psi, ScalaElement::class.java).flatMap { it.references.toList() }
                 .filterIsInstance<PsiPolyVariantReference>().filter(::isName)
             val missed = references.filter { it.multiResolve(false).isEmpty() }

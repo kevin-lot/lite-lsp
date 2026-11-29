@@ -751,7 +751,7 @@ Build outputs are ignored (`target/`; `bin/`, `build/`, `out/`; `build/`, `dist/
 ## Code layout (modular)
 
 ```
-core/       language-agnostic: library-aware cache, reference base, keys index, rename/find-usages bases, brace/commenter helpers, cycle-safe resolve cache, rainbow brackets, build manifests (BuildManifests: module roots, LiteModuleRoots; libraries, LiteEnvironment and LiteLibrary); testFixtures: corpus and roots test helpers
+core/       language-agnostic: library-aware cache, reference base, keys index, rename/find-usages bases, brace/commenter helpers, cycle-safe resolve cache, rainbow brackets, build manifests (BuildManifests: module roots, LiteModuleRoots; libraries, LiteEnvironment and LiteLibrary); testFixtures: what the tests share (MarkedResolve: `<ref>`/`<def>` resolve checks; LiteTesting: lexing, restart at state 0, parse and coloring checks; corpus and roots helpers)
 rust/       Rust: PSI over the imported grammar (Grammar-Kit, from intellij-rust), Cargo, module tree, resolve, types
 kotlin/     Kotlin: PSI, Gradle classpath, resolve (+ Java bridge), types
             kotlin/src/upstream/java: parser imported from the Kotlin compiler (generated, do not edit)

@@ -2,7 +2,6 @@ package me.kevinlot.lite.python
 
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
-import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.LocalSearchScope
@@ -11,6 +10,9 @@ import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.annotated
+import me.kevinlot.lite.core.lexed
 import me.kevinlot.lite.python.ide.PyFindUsagesProvider
 import me.kevinlot.lite.python.ide.PyNamesValidator
 import me.kevinlot.lite.python.ide.PyRefactoringSupportProvider
@@ -24,41 +26,20 @@ import me.kevinlot.lite.python.resolve.PyProjectEnv
 
 class PyTest : BasePlatformTestCase() {
 
-    private fun check(vararg files: Pair<String, String>) {
-        var refFile: String? = null; var refOffset = -1; var defFile: String? = null; var defOffset = -1
-        for ((path, raw) in files) {
-            var text = raw.trimIndent()
-            val d = text.indexOf("<def>"); if (d >= 0) { defFile = path; defOffset = d; text = text.removeRange(d, d + 5) }
-            val r = text.indexOf("<ref>"); if (r >= 0) { refFile = path; refOffset = r; text = text.removeRange(r, r + 5); if (defFile == path && defOffset > r) defOffset -= 5 }
-            myFixture.addFileToProject(path, text)
-        }
-        val file = myFixture.configureFromTempProjectFile(refFile!!)
-        val ref = file.findReferenceAt(refOffset) as? PsiPolyVariantReference ?: error("no reference at <ref>")
-        val targets = ref.multiResolve(false).mapNotNull { it.element }
-        if (defFile == null) return assertEmpty(targets)
-        assertTrue("resolved to ${targets.map { "${it.containingFile?.name}:${it.textOffset} ${it.text.take(30)}" }}", targets.any { t ->
-            val off = (t as? PsiNameIdentifierOwner)?.nameIdentifier?.textOffset ?: t.textOffset
-            (t.containingFile?.virtualFile?.path ?: "").endsWith(defFile) && (off == defOffset || defOffset == 0)
-        })
-    }
+    private val resolve get() = MarkedResolve(myFixture)
+
+    private fun check(vararg files: Pair<String, String>) = resolve.check(*files)
 
     private fun one(code: String) = check("main.py" to code)
 
-    private fun annotated(code: String): String {
-        myFixture.configureByText("a.py", code)
-        return myFixture.doHighlighting().filter { it.forcedTextAttributesKey?.externalName?.startsWith("PY_") == true }.sortedBy { it.startOffset }
-            .joinToString(" ") { "${it.text}:${it.forcedTextAttributesKey.externalName.removePrefix("PY_")}" }
-    }
+    private fun unresolved(code: String) = resolve.none("main.py" to code)
+
+    private fun annotated(code: String) = myFixture.annotated("a.py", code, "PY_")
 
     private fun declarations(code: String): List<PyNamedDecl> =
         PsiTreeUtil.findChildrenOfType(myFixture.configureByText("a.py", code), PyNamedDecl::class.java).toList()
 
-    private fun lexed(code: String): String {
-        val highlighter = PySyntaxHighlighter()
-        val lexer = highlighter.highlightingLexer.also { it.start(code) }
-        val tokens = generateSequence { lexer.tokenType?.let { type -> (lexer.tokenText to highlighter.getTokenHighlights(type)).also { lexer.advance() } } }
-        return tokens.mapNotNull { (text, keys) -> keys.firstOrNull()?.let { "$text:${it.externalName.removePrefix("PY_")}" } }.joinToString(" ")
-    }
+    private fun lexed(code: String) = lexed(PySyntaxHighlighter(), code, "PY_")
 
     private fun usages(declaration: PyNamedDecl): List<String> =
         ReferencesSearch.search(declaration).findAll().map { "${it.element.containingFile.name}:${it.element.textOffset}" }.sorted()
@@ -93,7 +74,7 @@ class PyTest : BasePlatformTestCase() {
     fun `test class body not visible in method`() = one("<def>v = 1\nclass A:\n    v = 2\n    def m(self):\n        return <ref>v\n")
     fun `test for target`() = one("for <def>i in range(3):\n    print(<ref>i)\n")
     fun `test lambda parameter`() = one("f = lambda <def>k: <ref>k\n")
-    fun `test unresolved`() = one("print(<ref>nope)\n")
+    fun `test unresolved`() = unresolved("print(<ref>nope)\n")
 
     // ---------------------------------------------------------------- classes and types
     fun `test method via self`() = one("class A:\n    def <def>m(self): pass\n    def n(self):\n        self.<ref>m()\n")
@@ -111,7 +92,7 @@ class PyTest : BasePlatformTestCase() {
 
     fun `test annotated class attribute`() = one("class B:\n    def <def>done(self): pass\nclass A:\n    b: B\n    def f(self):\n        self.b.<ref>done()\n")
     fun `test classmethod receiver`() = one("class A:\n    <def>K = 1\n    @classmethod\n    def make(cls):\n        return cls.<ref>K\n")
-    fun `test cyclic inheritance ends`() = one("class A(B): pass\nclass B(A): pass\nA().<ref>nope\n")
+    fun `test cyclic inheritance ends`() = unresolved("class A(B): pass\nclass B(A): pass\nA().<ref>nope\n")
     fun `test function return annotation`() = one("class A:\n    def <def>m(self): pass\ndef make() -> A: return A()\nmake().<ref>m()\n")
     fun `test generic base class`() = one("class Base:\n    def <def>m(self): pass\nclass Box(Base[int]): pass\nBox().<ref>m()\n")
     fun `test inherited instance attribute`() = one("class B:\n    def __init__(self):\n        self.<def>size = 1\nclass A(B): pass\nA().<ref>size\n")
@@ -126,17 +107,17 @@ class PyTest : BasePlatformTestCase() {
     fun `test self return type`() = one(
         "from typing import Self\nclass A:\n    def <def>m(self): pass\n    def clone(self) -> Self: return self\nA().clone().<ref>m()\n",
     )
-    fun `test staticmethod has no receiver`() = one("class A:\n    def m(self): pass\n    @staticmethod\n    def f(x):\n        x.<ref>m()\n")
+    fun `test staticmethod has no receiver`() = unresolved("class A:\n    def m(self): pass\n    @staticmethod\n    def f(x):\n        x.<ref>m()\n")
     fun `test subscript of an annotated list`() = one("class A:\n    <def>x = 1\ndef f(xs: list[A]):\n    return xs[0].<ref>x\n")
     fun `test typing union`() = one("from typing import Union\nclass A:\n    <def>x = 1\ndef f(a: Union[A, None]):\n    return a.<ref>x\n")
-    fun `test untyped call is not inferred`() = one("class A:\n    def m(self): pass\ndef make(): return A()\nmake().<ref>m()\n")
+    fun `test untyped call is not inferred`() = unresolved("class A:\n    def m(self): pass\ndef make(): return A()\nmake().<ref>m()\n")
     fun `test with item instance`() = one("class A:\n    def <def>m(self): pass\nwith A() as a:\n    a.<ref>m()\n")
 
     // ---------------------------------------------------------------- modules and imports
-    fun `test import module`() = check("pkg/util.py" to "<def>def helper(): pass", "main.py" to "import pkg.util\npkg.util.<ref>helper()")
+    fun `test import module`() = check("pkg/util.py" to "def <def>helper(): pass", "main.py" to "import pkg.util\npkg.util.<ref>helper()")
     fun `test from import`() = check("pkg/util.py" to "def <def>helper(): pass", "main.py" to "from pkg.util import helper\n<ref>helper()")
     fun `test import alias`() = check("pkg/util.py" to "def <def>helper(): pass", "main.py" to "from pkg.util import helper as h\n<ref>h()")
-    fun `test import segment`() = check("pkg/util.py" to "<def>x = 1", "main.py" to "from pkg.<ref>util import x")
+    fun `test import segment`() = resolve.toFile("pkg/util.py", "pkg/util.py" to "x = 1", "main.py" to "from pkg.<ref>util import x")
     fun `test relative import`() = check("pkg/a.py" to "class <def>A: pass", "pkg/b.py" to "from .a import A\n<ref>A()")
     fun `test package init reexport`() = check(
         "pkg/__init__.py" to "from .impl import Thing", "pkg/impl.py" to "class <def>Thing: pass", "main.py" to "from pkg import Thing\n<ref>Thing()",
@@ -148,7 +129,7 @@ class PyTest : BasePlatformTestCase() {
     fun `test function level import`() = check(
         "pkg/util.py" to "def <def>helper(): pass", "main.py" to "def f():\n    from pkg.util import helper\n    <ref>helper()",
     )
-    fun `test import binds the top package`() = check("pkg/__init__.py" to "<def>", "pkg/util.py" to "x = 1", "main.py" to "import pkg.util\n<ref>pkg.util.x")
+    fun `test import binds the top package`() = resolve.toFile("pkg/__init__.py", "pkg/__init__.py" to "", "pkg/util.py" to "x = 1", "main.py" to "import pkg.util\n<ref>pkg.util.x")
     fun `test import roots are the project and its src folder`() {
         myFixture.addFileToProject("lib/setup.py", "")
         myFixture.addFileToProject("lib/src/shapes/__init__.py", "")
@@ -180,7 +161,7 @@ class PyTest : BasePlatformTestCase() {
         "pkg/__init__.py" to "from .impl import *", "pkg/impl.py" to "def <def>tool(): pass", "main.py" to "from pkg import tool\n<ref>tool()",
     )
 
-    fun `test cyclic star imports end`() = check("a.py" to "from b import *", "b.py" to "from a import *", "main.py" to "import a\na.<ref>nope")
+    fun `test cyclic star imports end`() = resolve.none("a.py" to "from b import *", "b.py" to "from a import *", "main.py" to "import a\na.<ref>nope")
     fun `test cyclic from imports end`() = check("a.py" to "from b import x", "b.py" to "from a import <def>x", "main.py" to "import a\na.<ref>x")
     fun `test src layout created later`() {
         myFixture.addFileToProject("proj/pyproject.toml", "")

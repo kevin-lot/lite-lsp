@@ -1,43 +1,28 @@
 package me.kevinlot.lite.shell
 
-import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFileFactory
-import com.intellij.psi.PsiNameIdentifierOwner
-import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.assertRestartsAtState0
+import me.kevinlot.lite.core.parses
 import me.kevinlot.lite.shell.upstream.ShLexer
 
 class ShTest : BasePlatformTestCase() {
 
-    private fun check(vararg files: Pair<String, String>) {
-        var refFile: String? = null; var refOffset = -1; var defFile: String? = null; var defOffset = -1
-        for ((path, raw) in files) {
-            var text = raw.trimIndent()
-            val d = text.indexOf("<def>"); if (d >= 0) { defFile = path; defOffset = d; text = text.removeRange(d, d + 5) }
-            val r = text.indexOf("<ref>"); if (r >= 0) { refFile = path; refOffset = r; text = text.removeRange(r, r + 5); if (defFile == path && defOffset > r) defOffset -= 5 }
-            myFixture.addFileToProject(path, text)
-        }
-        val file = myFixture.configureFromTempProjectFile(refFile!!)
-        PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)?.let { fail("parse error: ${it.errorDescription} at '${file.text.substring(it.textOffset).take(30)}'") }
-        val ref = file.findReferenceAt(refOffset) as? PsiPolyVariantReference ?: error("no reference at <ref>")
-        val targets = ref.multiResolve(false).mapNotNull { it.element }
-        if (defFile == null) return assertEmpty(targets)
-        assertTrue("resolved to ${targets.map { "${it.containingFile?.name}:${it.textOffset} ${it.text.take(40)}" }}", targets.any { t ->
-            val off = (t as? PsiNameIdentifierOwner)?.nameIdentifier?.textOffset ?: t.textOffset
-            (t.containingFile?.virtualFile?.path ?: "").endsWith(defFile!!) && (off == defOffset || defOffset == 0)
-        })
-    }
+    private val resolve get() = MarkedResolve(myFixture, parses = true)
+
+    private fun check(vararg files: Pair<String, String>) = resolve.check(*files)
 
     private fun one(code: String) = check("main.sh" to code)
 
+    private fun unresolved(code: String) = resolve.none("main.sh" to code)
+
     private fun parses(code: String) {
-        val file = myFixture.configureByText("a.sh", code.trimIndent())
-        val error = PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)
-        assertNull(error?.let { "${it.errorDescription} at '${file.text.substring(it.textOffset).take(30)}'" }, error)
+        myFixture.parses("a.sh", code)
     }
 
     // ---------------------------------------------------------------- parser
@@ -82,14 +67,8 @@ class ShTest : BasePlatformTestCase() {
 
     fun `test lexing restarts at any state 0 token`() {
         val text = "cat <<EOF >out\nhello \$who\nEOF\necho \"a \$b\" \$(( c + 1 )) <<-'X'\n\tbody\n\tX\n"
-        fun tokens(from: Int): List<Triple<String, Int, Int>> {
-            val lexer = ShLexer()
-            lexer.start(text, from, text.length, 0)
-            return generateSequence { lexer.tokenType?.let { type -> Triple(type.toString(), lexer.tokenStart, lexer.state).also { lexer.advance() } } }.toList()
-        }
-        val all = tokens(0)
-        assertTrue(all.any { it.first == "HEREDOC_CONTENT" })
-        all.forEachIndexed { i, (_, start, state) -> if (state == 0) assertEquals("restart at $start", all.drop(i), tokens(start)) }
+        val all = assertRestartsAtState0(text) { ShLexer() }
+        assertTrue(all.any { it.type.toString() == "HEREDOC_CONTENT" })
     }
 
     // ---------------------------------------------------------------- functions
@@ -99,7 +78,7 @@ class ShTest : BasePlatformTestCase() {
     fun `test function with dash`() = one("<def>my-tool() { :; }\nx=$(<ref>my-tool)")
     fun `test function in a nested substitution`() = one("<def>name() { :; }\nx=$(<ref>name $(readlink /proc/$$/exe))")
     fun `test function defined later`() = one("main() { <ref>helper; }\n<def>helper() { :; }\nmain")
-    fun `test external command`() = one("<ref>grep foo bar")
+    fun `test external command`() = unresolved("<ref>grep foo bar")
 
     // ---------------------------------------------------------------- variables
 
@@ -121,25 +100,25 @@ class ShTest : BasePlatformTestCase() {
         myFixture.configureByText("a.sh", "[[ ! -S /run/x ]] && [ ! -t 0 ]\n")
         assertNull(myFixture.file.findReferenceAt(myFixture.file.text.indexOf("-S") + 1))
     }
-    fun `test an assignment argument of echo declares nothing`() = one("echo ID=\"\$ID\"\necho \$<ref>ID")
+    fun `test an assignment argument of echo declares nothing`() = unresolved("echo ID=\"\$ID\"\necho \$<ref>ID")
     fun `test command after an assignment`() = one("<def>run() { :; }\nLANG=C <ref>run")
     fun `test export`() = one("export <def>PATH_EXTRA=/opt\necho \$<ref>PATH_EXTRA")
     fun `test heredoc variable`() = one("<def>who=me\ncat <<EOF\nhello \$<ref>who\nEOF")
     fun `test reassignment points to the first assignment`() = one("<def>COUNT=0\nfor f in *; do <ref>COUNT=1; done")
-    fun `test environment variable is unresolved`() = one("echo \$<ref>HOME")
+    fun `test environment variable is unresolved`() = unresolved("echo \$<ref>HOME")
     fun `test arithmetic for declares its counter`() = one("for ((<def>i=0; i<3; i++)); do echo \"\$<ref>i\"; done")
     fun `test arithmetic assignment`() = one("a=1\n(( <def>total = a + 2 ))\necho \$<ref>total")
     fun `test arithmetic compound assignment`() = one("(( <def>sum <<= 2 ))\n(( sum += 1 ))\necho \$<ref>sum")
-    fun `test arithmetic comparison declares nothing`() = one("(( n == 1 || n <= 2 || n != 3 ))\necho \$<ref>n")
+    fun `test arithmetic comparison declares nothing`() = unresolved("(( n == 1 || n <= 2 || n != 3 ))\necho \$<ref>n")
     fun `test arithmetic assignment to a local`() = one("i=0\nf() {\n  local <def>i\n  (( <ref>i = 1 ))\n}")
     fun `test let`() = one("let <def>i=1+1\necho \$<ref>i")
     fun `test mapfile`() = one("mapfile -t <def>lines < f\necho \"\${<ref>lines[0]}\"")
     fun `test readarray skips option values`() = one("readarray -n 2 -t <def>rows < f\necho \"\${<ref>rows[@]}\"")
     fun `test printf -v`() = one("printf -v <def>stamp '%s' now\necho \$<ref>stamp")
-    fun `test printf arguments declare nothing`() = one("printf '%s' now\necho \$<ref>now")
+    fun `test printf arguments declare nothing`() = unresolved("printf '%s' now\necho \$<ref>now")
     fun `test default assignment`() = one(": \"\${<def>LEVEL:=info}\" \"\${OTHER:-x}\"\necho \$<ref>LEVEL")
     fun `test default assignment after an assignment`() = one("<def>LEVEL=debug\n: \"\${<ref>LEVEL=info}\"")
-    fun `test default value declares nothing`() = one(": \"\${LEVEL:-info}\"\necho \$<ref>LEVEL")
+    fun `test default value declares nothing`() = unresolved(": \"\${LEVEL:-info}\"\necho \$<ref>LEVEL")
     fun `test old arithmetic`() = one("<def>x=1\narr=(1 2)\necho \$[ <ref>x + arr[1] ] \"\$[x * (2 + 1)]\" done")
 
     // ---------------------------------------------------------------- source
@@ -151,7 +130,7 @@ class ShTest : BasePlatformTestCase() {
     fun `test scripts sourcing each other`() = check(
         "lib.sh" to "source ./main.sh\n<def>helper() { :; }", "main.sh" to "source ./lib.sh\nsource ./lib.sh\n<ref>helper\nmissing",
     )
-    fun `test source path navigates`() = check("lib.sh" to "<def>x=1", "main.sh" to "source <ref>lib.sh")
+    fun `test source path navigates`() = resolve.toFile("lib.sh", "lib.sh" to "x=1", "main.sh" to "source <ref>lib.sh")
 
     // ---------------------------------------------------------------- editing
 

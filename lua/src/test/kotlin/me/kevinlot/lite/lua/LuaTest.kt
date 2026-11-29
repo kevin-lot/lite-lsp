@@ -3,39 +3,18 @@ package me.kevinlot.lite.lua
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiErrorElement
-import com.intellij.psi.PsiFile
-import com.intellij.psi.PsiNameIdentifierOwner
-import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.MarkedResolve
 
 class LuaTest : BasePlatformTestCase() {
 
-    /** <ref> resolves to exactly <def> (or to the first file when it has no <def>). */
-    private fun check(vararg files: Pair<String, String>) {
-        var refFile: String? = null; var refOffset = -1; var defFile: String? = null; var defOffset = -1
-        for ((path, raw) in files) {
-            var text = raw.trimIndent()
-            val d = text.indexOf("<def>"); if (d >= 0) { defFile = path; defOffset = d; text = text.removeRange(d, d + 5) }
-            val r = text.indexOf("<ref>"); if (r >= 0) { refFile = path; refOffset = r; text = text.removeRange(r, r + 5); if (defFile == path && defOffset > r) defOffset -= 5 }
-            myFixture.addFileToProject(path, text)
-        }
-        val file = myFixture.configureFromTempProjectFile(refFile!!)
-        PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)?.let { fail("parse error: ${it.errorDescription} at '${file.text.substring(it.textOffset).take(30)}'") }
-        val ref = generateSequence(file.findElementAt(refOffset)) { it.parent }.takeWhile { it !is PsiFile }
-            .flatMap { it.references.asSequence() }.firstOrNull { it.rangeInElement.shiftRight(it.element.textRange.startOffset).containsOffset(refOffset) }
-            as? PsiPolyVariantReference ?: error("no reference at <ref>")
-        val targets = ref.multiResolve(false).mapNotNull { it.element }
-        val describe = targets.map { "${it.containingFile?.name}:${it.textOffset} ${it.text.take(30)}" }
-        if (defFile == null) return assertTrue("resolved to $describe", (targets.singleOrNull() as? PsiFile)?.virtualFile?.path?.endsWith(files.first().first) == true)
-        assertEquals("resolved to $describe", 1, targets.size)
-        val t = targets.single()
-        val off = (t as? PsiNameIdentifierOwner)?.nameIdentifier?.textOffset ?: t.textOffset
-        assertTrue("resolved to $describe", t.containingFile.virtualFile.path.endsWith(defFile!!) && off == defOffset)
-    }
+    private val resolve get() = MarkedResolve(myFixture, single = true, parses = true)
+
+    private fun check(vararg files: Pair<String, String>) = resolve.check(*files)
 
     private fun one(code: String) = check("main.lua" to code)
 
@@ -77,8 +56,8 @@ class LuaTest : BasePlatformTestCase() {
 
     // ---------------------------------------------------------------- modules and fields
 
-    fun `test require`() = check("lua/app/util.lua" to "return {}", "init.lua" to "local u = require('<ref>app.util')")
-    fun `test require init lua`() = check("app/init.lua" to "return {}", "main.lua" to "local app = require \"<ref>app\"")
+    fun `test require`() = resolve.toFile("lua/app/util.lua", "lua/app/util.lua" to "return {}", "init.lua" to "local u = require('<ref>app.util')")
+    fun `test require init lua`() = resolve.toFile("app/init.lua", "app/init.lua" to "return {}", "main.lua" to "local app = require \"<ref>app\"")
     fun `test field of a required module`() = check(
         "lua/app/util.lua" to "local M = {}\nfunction M.<def>trim(s) return s end\nreturn M",
         "init.lua" to "local util = require('app.util')\nutil.<ref>trim(' x ')",

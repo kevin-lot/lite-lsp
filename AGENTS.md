@@ -48,7 +48,8 @@ The first build creates `.intellijPlatform/` (~4 GB, gitignored).
 ## Conventions
 
 - Every change comes with tests (`<module>/src/test/kotlin`, `BasePlatformTestCase`; `<ref>`/`<def>` markers in
-  resolve tests).
+  resolve tests, checked by `MarkedResolve`: `check`, `none`, `toFile`). What the tests of several modules share goes in
+  `core/src/testFixtures` (`MarkedResolve`, `LiteTesting`, `LiteCorpus`), not in a copy per module.
 - A feature or language change updates, in the same change:
   - `README.md` (feature tables, limits, layout);
   - the HTML description in `src/main/resources/META-INF/plugin.xml`, grouped by feature, with the official plugin
