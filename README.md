@@ -733,7 +733,10 @@ A Terraform module is a folder: its `.tf`/`.tfvars` files share their names. A T
 
 ## Install
 
-1. `./gradlew buildPlugin` → Settings → Plugins → ⚙ → *Install Plugin from Disk…* → `build/distributions/lite-0.44.0.zip`.
+1. Settings → Plugins → ⚙ → *Manage Plugin Repositories…* → add
+   `https://github.com/kevin-lot/lite-lsp/releases/latest/download/updatePlugins.xml`, then install *Lite* from the
+   *Marketplace* tab. The IDE then offers each new release as an update. Without it: `./gradlew buildPlugin` →
+   *Install Plugin from Disk…* → `build/distributions/lite-<version>.zip`.
 2. Disable the plugins in the *Replaces* column of [the table above](#supported-languages-and-formats): they register
    the same file extensions. [`tools/ide_diet.py`](tools/ide_diet.py) does it, together with every other non-essential
    plugin.
@@ -854,6 +857,11 @@ Gradle runs on Java 25, which is also the toolchain: the committed [`mise.toml`]
 The plugin compiles and is tested against IntelliJ IDEA `platformVersion` (`gradle.properties`): Gradle downloads it
 on the first build (~1.5 GB) and caches it in `~/.gradle/caches`: nothing depends on the machine, and CI runs the
 same build.
+
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): every push and pull request runs `test buildPlugin`. On
+`main`, a `version` (`build.gradle.kts`) with no release yet becomes the release `v<version>`: the plugin zip and the
+`updatePlugins.xml` that IDEs read to update it ([`tools/plugin_repository.py`](tools/plugin_repository.py)). Bumping
+the version is what publishes.
 
 Offline (`--offline`), when the Gradle cache lacks what the IDE build asks for:
 `ORG_GRADLE_PROJECT_testFrameworkVersion = "<cached version>"` pins the platform test framework, and

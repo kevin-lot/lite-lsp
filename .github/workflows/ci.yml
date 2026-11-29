@@ -1,0 +1,87 @@
+# Builds and tests every push and pull request. On main, a version not released yet (`version` in build.gradle.kts)
+# becomes a GitHub release: the plugin zip and the updatePlugins.xml an IDE reads to update it (README, "Install").
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      version: ${{ steps.plugin.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      # Java 25 from mise.toml, as on a developer machine (JAVA_HOME runs Gradle and is the toolchain)
+      - uses: jdx/mise-action@v2
+      # the IntelliJ IDEA of `platformVersion` (~4 GB) is downloaded once, then restored from the cache
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - name: Test and build the plugin
+        run: ./gradlew --no-daemon test buildPlugin
+      - name: Plugin version
+        id: plugin
+        run: |
+          zip=$(ls build/distributions/lite-*.zip)
+          version=${zip##*/lite-}
+          echo "version=${version%.zip}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin
+          path: build/distributions/lite-${{ steps.plugin.outputs.version }}.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-reports
+          path: '*/build/reports/tests/test/'
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Is this version released?
+        id: released
+        run: |
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "v$VERSION is already released"
+            echo "done=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "done=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.released.outputs.done == 'false'
+        with:
+          name: plugin
+      - name: Release
+        if: steps.released.outputs.done == 'false'
+        run: |
+          zip="lite-$VERSION.zip"
+          python3 tools/plugin_repository.py "$zip" \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/$zip" updatePlugins.xml
+          previous=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          # the commits since the previous release (the first release: its own commit)
+          if [ -n "$previous" ]; then git log --format='- %s' "$previous..HEAD"; else git log -1 --format='- %s'; fi > notes.md
+          gh release create "v$VERSION" "$zip" updatePlugins.xml --target "$GITHUB_SHA" \
+            --title "Lite $VERSION" --notes-file notes.md --latest
