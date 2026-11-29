@@ -67,6 +67,10 @@ fun com.intellij.lang.annotation.AnnotationHolder.color(element: PsiElement?, ke
     newSilentAnnotation(com.intellij.lang.annotation.HighlightSeverity.INFORMATION).range(element).textAttributes(key).create()
 }
 
+/** The same, on [range] of the element being annotated (a part of a token: `$NAME` inside a heredoc line). */
+fun com.intellij.lang.annotation.AnnotationHolder.color(range: com.intellij.openapi.util.TextRange, key: com.intellij.openapi.editor.colors.TextAttributesKey) =
+    newSilentAnnotation(com.intellij.lang.annotation.HighlightSeverity.INFORMATION).range(range).textAttributes(key).create()
+
 /**
  * Use scope of a declaration that is only visible inside [container] (locals, parameters, private
  * members): Find Usages and rename then search that element only, intersected with the scope the user picked.

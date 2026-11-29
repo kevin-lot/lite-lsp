@@ -27,6 +27,14 @@ class ShHighlightingTest : ShTestCase() {
         annotated("greet() { local who=\"\$1\"; printf '%s\\n' \"\$who\"; }\nNAME=world\ngreet \"\$NAME\"\n"),
     )
 
+    fun `test expansions in a heredoc are colored over its body`() = assertEquals(
+        "\$who:VARIABLE \${dir}:VARIABLE \${n:VARIABLE",
+        annotated("cat <<EOF\nhello \$who in \${dir}, \${n:-0} \\\$not\nEOF\n").replace(Regex("cat:COMMAND ?"), ""),
+    )
+
+    fun `test a quoted heredoc expands nothing`() =
+        assertEquals("", annotated("cat <<'EOF'\nhello \$who\nEOF\ncat <<\\EOF\n\$who\nEOF\n").replace(Regex("cat:COMMAND ?"), "").trim())
+
     fun `test comment line`() {
         myFixture.configureByText("a.sh", "echo<caret> hi\n")
         myFixture.performEditorAction(IdeActions.ACTION_COMMENT_LINE)

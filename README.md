@@ -352,7 +352,7 @@ sh, bash and zsh. A script without extension is recognised by its `#!` line (int
 - **Click**: functions, `$VAR` / `${VAR}` / `$(( VAR ))` / `$[ VAR ]` → assignment, `local`, `read`, `for`,
   `(( x = … ))`, `for ((i=0; …))`, `let x=…`, `mapfile` / `readarray NAME`, `printf -v NAME`, `${NAME:=default}`,
   later assignments → the first; `source` / `.` files and what they define (relative, `$(dirname "$0")/…`, `~/…`).
-- **Highlighting**: heredocs, `$( )`, `${ }`, `$(( ))`.
+- **Highlighting**: heredocs (the `$NAME` / `${NAME}` of an unquoted one colored as variables), `$( )`, `${ }`, `$(( ))`.
 - **Limits**: variables are resolved statically (first assignment of the script, `local` of the enclosing function,
   sourced scripts); environment variables and external commands are left unresolved. The syntax is that of the
   intellij-community grammar (see [Upstream code](#upstream-code)), with four forms it misread fixed.

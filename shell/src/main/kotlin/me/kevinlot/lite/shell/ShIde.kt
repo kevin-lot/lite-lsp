@@ -75,13 +75,15 @@ class ShSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
     override fun getSyntaxHighlighter(project: Project?, virtualFile: VirtualFile?): SyntaxHighlighter = ShSyntaxHighlighter()
 }
 
-/** Function definitions, command names and assigned variables (no resolve). */
+/** Function definitions, command names, assigned variables and the expansions of a heredoc (no resolve). */
 class ShHighlightingAnnotator : Annotator {
     override fun annotate(element: PsiElement, holder: AnnotationHolder) {
         when (element) {
             is ShFunction -> holder.color(element.nameIdentifier, ShColors.FUNCTION_DECL)
             is ShLiteral -> holder.color(element.commandToken ?: element.nameIdentifier, if (element.commandToken != null) ShColors.COMMAND else ShColors.ASSIGNED)
             is ShVarDecl -> holder.color(element.nameIdentifier, ShColors.ASSIGNED)
+            // the lexer makes one token of a heredoc's body: its expansions are colored over it
+            is ShHeredoc -> element.expansions().forEach { holder.color(it, ShColors.VARIABLE) }
         }
     }
 }

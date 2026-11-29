@@ -233,27 +233,24 @@ class ShInclude(node: ASTNode) : ShElement(node) {
 
 /** `<<EOF … EOF`: the `$NAME` and `${NAME}` of its body, unless the marker is quoted (`<<'EOF'`, `<<\EOF`). */
 class ShHeredoc(node: ASTNode) : ShElement(node) {
-    override fun getReferences(): Array<PsiReference> {
-        val marker = child(T.HEREDOC_MARKER_START)?.text ?: return PsiReference.EMPTY_ARRAY
-        if (marker.any { it in QUOTES }) return PsiReference.EMPTY_ARRAY
-        val refs = mutableListOf<PsiReference>()
-        var c = firstChild
-        while (c != null) {
-            if (c.isA(T.HEREDOC_CONTENT)) {
-                for (m in VAR.findAll(c.text)) {
-                    val name = m.groups[1]!!
-                    refs += ShVarReference(this, c, TextRange(name.range.first, name.range.last + 1))
-                }
-            }
-            c = c.nextSibling
-        }
-        return refs.toTypedArray()
-    }
+    override fun getReferences(): Array<PsiReference> =
+        variables().map { (line, m) -> ShVarReference(this, line, (m.groups[1] ?: m.groups[2])!!.range.let { TextRange(it.first, it.last + 1) }) }.toTypedArray()
 
     override fun getReference(): PsiReference? = references.firstOrNull()
 
+    /** Where the body expands a variable (`$NAME`, `${NAME}`, from the `$` to the brace that closes it), for its colors. */
+    fun expansions(): List<TextRange> = variables().map { (line, m) -> TextRange(m.range.first, m.range.last + 1).shiftRight(line.textRange.startOffset) }
+
+    /** Each `$NAME` / `${NAME}` of the body with the line holding it; none when the marker is quoted. */
+    private fun variables(): List<Pair<PsiElement, MatchResult>> {
+        val marker = child(T.HEREDOC_MARKER_START)?.text ?: return emptyList()
+        if (marker.any { it in QUOTES }) return emptyList()
+        return generateSequence(firstChild) { it.nextSibling }.filter { it.isA(T.HEREDOC_CONTENT) }
+            .flatMap { line -> VAR.findAll(line.text).map { line to it } }.toList()
+    }
+
     private companion object {
-        val VAR = Regex("""(?<!\\)\$\{?([A-Za-z_][A-Za-z0-9_]*)""")
+        val VAR = Regex("""(?<!\\)\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}?|([A-Za-z_][A-Za-z0-9_]*))""")
 
         /** A marker quoted in any way (`'EOF'`, `"EOF"`, `\EOF`) keeps the body literal. */
         const val QUOTES = "'\"\\"
