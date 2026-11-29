@@ -5,6 +5,8 @@
         <extensionPoint qualifiedName="me.kevinlot.lite.tsInjectionScope" interface="me.kevinlot.lite.typescript.resolve.TsInjectionScope" dynamic="true"/>
     </extensionPoints>
     <extensions defaultExtensionNs="com.intellij">
+        <!-- the module roots its build manifests give (core LiteModuleRoots) -->
+        <postStartupActivity implementation="me.kevinlot.lite.typescript.resolve.NpmRoots"/>
         <fileType name="TypeScript (Lite)" implementationClass="me.kevinlot.lite.typescript.TsFileType" fieldName="INSTANCE"
                   language="LiteTypeScript" extensions="ts;tsx;mts;cts"/>
         <fileType name="JavaScript (Lite)" implementationClass="me.kevinlot.lite.typescript.JsFileType" fieldName="INSTANCE"

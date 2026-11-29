@@ -1,6 +1,8 @@
 <!-- Scala support: included by the plugin descriptor. -->
 <idea-plugin>
     <extensions defaultExtensionNs="com.intellij">
+        <!-- the module roots its build manifests give (core LiteModuleRoots) -->
+        <postStartupActivity implementation="me.kevinlot.lite.scala.SbtRoots"/>
         <fileType name="Scala (Lite)" implementationClass="me.kevinlot.lite.scala.ScalaFileType" fieldName="INSTANCE" language="LiteScala"
                   extensions="sbt;sc;scala"/>
         <lang.parserDefinition language="LiteScala" implementationClass="me.kevinlot.lite.scala.ScalaParserDefinition"/>

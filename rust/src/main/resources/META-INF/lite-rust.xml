@@ -1,6 +1,8 @@
 <!-- Rust support: included by the plugin descriptor. -->
 <idea-plugin>
     <extensions defaultExtensionNs="com.intellij">
+        <!-- the module roots its build manifests give (core LiteModuleRoots) -->
+        <postStartupActivity implementation="me.kevinlot.lite.rust.cargo.CargoRoots"/>
         <fileType name="Rust (Lite)" implementationClass="me.kevinlot.lite.rust.RsFileType" fieldName="INSTANCE"
                   language="LiteRust" extensions="rs"/>
         <lang.parserDefinition language="LiteRust" implementationClass="me.kevinlot.lite.rust.parser.RustParserDefinition"/>

@@ -1,6 +1,9 @@
 <!-- Kotlin support: included by the plugin descriptor. -->
 <idea-plugin>
     <extensions defaultExtensionNs="com.intellij">
+        <!-- the module roots its build manifests give (core LiteModuleRoots) -->
+        <postStartupActivity implementation="me.kevinlot.lite.kotlin.gradle.GradleRoots"/>
+        <postStartupActivity implementation="me.kevinlot.lite.kotlin.gradle.MavenRoots"/>
         <fileType name="Kotlin (Lite)" implementationClass="me.kevinlot.lite.kotlin.KtFileType" fieldName="INSTANCE"
                   language="LiteKotlin" extensions="kt;kts"/>
         <lang.parserDefinition language="LiteKotlin" implementationClass="me.kevinlot.lite.kotlin.parser.KtParserDefinition"/>

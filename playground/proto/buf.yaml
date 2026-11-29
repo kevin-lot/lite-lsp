@@ -1,0 +1,2 @@
+version: v1
+# the import root of the .proto files (`import "common/types.proto"`): a source root to the IDE

@@ -1,0 +1,65 @@
+package me.kevinlot.lite.kotlin.gradle
+
+import com.intellij.openapi.vfs.VfsUtilCore
+import com.intellij.openapi.vfs.VirtualFile
+import me.kevinlot.lite.core.LiteModuleRoots
+import me.kevinlot.lite.core.ModuleRoots
+import me.kevinlot.lite.core.ModuleRootsRule
+import me.kevinlot.lite.core.dirs
+
+/** The languages of a JVM build's source sets. */
+private val JVM = setOf("java", "kotlin", "groovy", "scala")
+
+/**
+ * The roots of a Gradle project (`build.gradle(.kts)`), as the Gradle plugin's import: its source sets, the folders its
+ * script names in `srcDir(…)` / `srcDirs(…)`, the code it generated (`build/generated`); out, the rest of `build/` and `.gradle/`.
+ */
+class GradleRoots : ModuleRootsRule() {
+    override val manifests = setOf("build.gradle", "build.gradle.kts")
+
+    override fun rootsOf(manifest: VirtualFile): ModuleRoots {
+        val dir = manifest.parent
+        return LiteModuleRoots.sourceSets(dir, JVM) + named(dir, VfsUtilCore.loadText(manifest)) + outputs(dir, "build", setOf("generated")) +
+            ModuleRoots(excluded = dir.dirs(".gradle"))
+    }
+
+    /** The folders written in `srcDir("…")` / `srcDirs("…", "…")`: tests when the nearest source set before them is `test`. */
+    private fun named(dir: VirtualFile, script: String): ModuleRoots {
+        val found = SRC_DIRS.findAll(script).flatMap { call ->
+            val test = SOURCE_SET.findAll(script.substring(0, call.range.first)).lastOrNull()?.value == "test"
+            STRING.findAll(call.groupValues[1]).map { it.groupValues[1].ifEmpty { it.groupValues[2] } to test }
+        }.toList()
+        return ModuleRoots(sources = dir.dirs(found.filter { !it.second }.map { it.first }), tests = dir.dirs(found.filter { it.second }.map { it.first }))
+    }
+
+    private companion object {
+        val SRC_DIRS = Regex("""\bsrcDirs?\s*\(([^)]*)\)""")
+        val SOURCE_SET = Regex("""\b(main|test)\b""")
+        /** A literal path: no `$` template, no variable. */
+        val STRING = Regex(""""([^"$]+)"|'([^'$]+)'""")
+    }
+}
+
+/** The roots of a Maven project (`pom.xml`): its source sets, the code it generated (`target/generated-sources`…), the rest of `target/` out. */
+class MavenRoots : ModuleRootsRule() {
+    override val manifests = setOf("pom.xml")
+
+    override fun rootsOf(manifest: VirtualFile): ModuleRoots =
+        LiteModuleRoots.sourceSets(manifest.parent, JVM) + outputs(manifest.parent, "target", setOf("generated-sources"), setOf("generated-test-sources"))
+}
+
+/**
+ * The build output [name] of [dir]: excluded as a whole, or, when it holds generated code (the folders [generated], and
+ * [generatedTests] for test code), all but those, whose package roots become generated sources (tests).
+ */
+internal fun outputs(dir: VirtualFile, name: String, generated: Set<String>, generatedTests: Set<String> = emptySet()): ModuleRoots {
+    val out = dir.findChild(name)?.takeIf { it.isDirectory } ?: return ModuleRoots()
+    val kept = generated + generatedTests
+    val code = out.children.filter { it.isDirectory && it.name in kept }
+    if (code.isEmpty()) return ModuleRoots(excluded = listOf(out))
+    return ModuleRoots(
+        generated = code.filter { it.name in generated }.flatMap { LiteModuleRoots.packageRoots(it) },
+        tests = code.filter { it.name in generatedTests }.flatMap { LiteModuleRoots.packageRoots(it) },
+        excluded = out.children.filter { it.isDirectory && it.name !in kept },
+    )
+}

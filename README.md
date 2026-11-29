@@ -79,6 +79,30 @@ Try every entry in [`playground/`](playground/README.md).
 Brackets inside strings and comments keep their color. Replaces the Rainbow Brackets plugin for these files; the
 colors are in `core/src/main/resources/colorSchemes/` (no settings page).
 
+## Module roots
+
+Without the official plugins, nothing imports a build into the IDE's modules: the folders of code, tests and build
+outputs stay plain folders (no packages in the Project view, no "Production" / "Test" scopes in Find Usages, outputs
+indexed). Lite marks them from the manifests it finds in the project, as those imports do, and only adds: a root
+marked by hand or by an earlier import stays as it is. Updated when a manifest changes or a folder appears (`target/`
+after a build).
+
+| Manifest | Module | Sources | Tests | Excluded |
+|---|---|---|---|---|
+| `build.gradle(.kts)` | kotlin | `src/<set>/{java,kotlin,groovy,scala}`, `resources`, folders named in `srcDir(…)`, the package roots of `build/generated` | sets `test…` / `…Test` | `build/` (but `generated`), `.gradle/` |
+| `pom.xml` | kotlin | the same source sets, the package roots of `target/generated-sources` | `target/generated-test-sources` | `target/` (but those) |
+| `build.sbt` | scala | `src/<set>/{scala,java}`, `resources` | sets `test…` | `target/`, `project/target/`, `.bsp/`, `.bloop/`, `.metals/` |
+| `Cargo.toml` | rust | `src/` | `tests/`, `benches/`, `examples/` | `target/` |
+| `pubspec.yaml` | dart | `lib/`, `bin/` | `test/`, `integration_test/` | `.dart_tool/`, `build/` |
+| `pyproject.toml`, `setup.cfg`, `setup.py` | python | `src/` | `tests/`, `test/` | the venv (a folder with `pyvenv.cfg`), `.tox/`, caches, `build/`, `dist/` |
+| `package.json`, `tsconfig.json` | typescript | `src/`, `rootDir` | `test/`, `tests/`, `__tests__/`, `e2e/` | `dist/`, `build/`, `coverage/`, framework caches, `outDir` (`node_modules`: a library) |
+| `buf.yaml` | protobuf | the `path:` of each module (v2), else its folder | | |
+| `*.tf`, `terragrunt.hcl` | formats | | | `.terraform/`, `.terragrunt-cache/` |
+
+Only folders that exist and are written as they are: no build is run, a path computed by a script is not seen.
+Manifests inside dependencies and outputs (`node_modules`, `target`, `build`…) are not read. Each module declares its
+rule (`<Tool>Roots`, a `ModuleRootsRule`); the engine is `LiteModuleRoots` (core).
+
 ## Terminal keys (macOS)
 
 In the IDE's terminal, Cmd+Left / Cmd+Right move by word: they send `ESC b` / `ESC f`, as Option+Left / Right do,
@@ -718,7 +742,7 @@ Build outputs are ignored (`target/`; `bin/`, `build/`, `out/`; `build/`, `dist/
 ## Code layout (modular)
 
 ```
-core/       language-agnostic: library-aware cache, reference base, keys index, rename/find-usages bases, brace/commenter helpers, cycle-safe resolve cache, rainbow brackets
+core/       language-agnostic: library-aware cache, reference base, keys index, rename/find-usages bases, brace/commenter helpers, cycle-safe resolve cache, rainbow brackets, module roots (LiteModuleRoots); testFixtures: corpus and roots test helpers
 rust/       Rust: PSI over the imported grammar (Grammar-Kit, from intellij-rust), Cargo, module tree, resolve, types
 kotlin/     Kotlin: PSI, Gradle classpath, resolve (+ Java bridge), types
             kotlin/src/upstream/java: parser imported from the Kotlin compiler (generated, do not edit)

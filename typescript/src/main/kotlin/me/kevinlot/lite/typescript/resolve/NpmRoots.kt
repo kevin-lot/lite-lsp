@@ -1,0 +1,27 @@
+package me.kevinlot.lite.typescript.resolve
+
+import com.intellij.openapi.vfs.VirtualFile
+import me.kevinlot.lite.core.ModuleRoots
+import me.kevinlot.lite.core.ModuleRootsRule
+import me.kevinlot.lite.core.dirs
+
+/**
+ * The roots of a JavaScript/TypeScript package (`package.json`, `tsconfig.json`): `src/` (or the `rootDir` of its
+ * tsconfig) its code, test folders; out, its build outputs (or the `outDir`). `node_modules` is TsExcludePolicy's.
+ */
+class NpmRoots : ModuleRootsRule() {
+    override val manifests = setOf("package.json", "tsconfig.json")
+
+    override fun rootsOf(manifest: VirtualFile): ModuleRoots {
+        val dir = manifest.parent
+        val options = TsJsonFiles.obj(TsJsonFiles.read(dir.findChild("tsconfig.json") ?: manifest), "compilerOptions")
+        val rootDir = TsJsonFiles.string(options, "rootDir")?.removePrefix("./")?.trimEnd('/')
+        val outDir = TsJsonFiles.string(options, "outDir")?.removePrefix("./")?.trimEnd('/')
+        return ModuleRoots(
+            // a rootDir of `.` is the package itself, not a folder of code
+            sources = dir.dirs(listOfNotNull("src", rootDir).filter { it.isNotEmpty() && it != "." }),
+            tests = dir.dirs("test", "tests", "__tests__", "e2e"),
+            excluded = dir.dirs(listOfNotNull("dist", "build", "coverage", ".angular", ".next", ".nuxt", ".svelte-kit", ".turbo", outDir).filter { it.isNotEmpty() && it != "." }),
+        )
+    }
+}

@@ -1,6 +1,8 @@
 <!-- Dart support: included by the plugin descriptor. -->
 <idea-plugin>
     <extensions defaultExtensionNs="com.intellij">
+        <!-- the module roots its build manifests give (core LiteModuleRoots) -->
+        <postStartupActivity implementation="me.kevinlot.lite.dart.PubRoots"/>
         <fileType name="Dart (Lite)" implementationClass="me.kevinlot.lite.dart.DartFileType" fieldName="INSTANCE" language="LiteDart" extensions="dart"/>
         <lang.parserDefinition language="LiteDart" implementationClass="me.kevinlot.lite.dart.DartParserDefinition"/>
         <lang.syntaxHighlighterFactory language="LiteDart" implementationClass="me.kevinlot.lite.dart.DartSyntaxHighlighterFactory"/>

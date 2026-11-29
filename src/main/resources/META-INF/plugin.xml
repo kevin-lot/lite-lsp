@@ -77,6 +77,7 @@
 <p>Rainbow brackets: (), [] and {} are colored by nesting depth in every language and format above (replaces Rainbow Brackets for these files).</p>
 <p>Shell scripts inside other files are read as Shell: run: of workflows, RUN of Dockerfiles, recipes of Makefiles and justfiles, mise tasks, scripts of package.json (yarn build → its script).</p>
 <p>Cron expressions inside YAML and HCL, parsed as a language: one color per field and syntax errors, for the five-field form and for AWS cron(…) / rate(…).</p>
+<p>Module roots without the build imports (Gradle, Maven, sbt, Cargo, pub, npm, Python, Buf, Terraform): sources, tests and build outputs marked from the manifests, only added (replaces the source roots of the Gradle and Maven imports).</p>
 <p>Terminal (macOS): Cmd+Left / Cmd+Right move by word (ESC b / ESC f) instead of sending Ctrl+A / Ctrl+E.</p>
 <p>With Lite, TextMate Bundles is not needed for these. Disable the plugins Lite replaces: Lite takes their file types.</p>
 

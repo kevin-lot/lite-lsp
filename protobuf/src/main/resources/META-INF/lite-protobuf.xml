@@ -1,6 +1,8 @@
 <!-- Protocol Buffers support (grammar from JetBrains' protoeditor): included by the plugin descriptor. -->
 <idea-plugin>
     <extensions defaultExtensionNs="com.intellij">
+        <!-- the module roots its build manifests give (core LiteModuleRoots) -->
+        <postStartupActivity implementation="me.kevinlot.lite.proto.BufRoots"/>
         <fileType name="Protocol Buffers (Lite)" implementationClass="me.kevinlot.lite.proto.PbFileType" fieldName="INSTANCE"
                   language="LiteProto" extensions="proto"/>
         <lang.parserDefinition language="LiteProto" implementationClass="me.kevinlot.lite.proto.PbParserDefinition"/>

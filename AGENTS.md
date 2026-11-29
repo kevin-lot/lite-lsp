@@ -12,8 +12,9 @@ IntelliJ plugins as possible and replace them with this one light plugin.
   rename, Find Usages (honouring the dialog's scope). Nothing else: no completion, import management, inspections,
   formatting, run/debug or tool windows.
 - Ctrl/Cmd+Click only where names actually point to each other. Many formats get highlighting alone.
-- One non-language exception, asked by the user: `terminal/` fixes Cmd+arrows in the IDE's terminal (optional, needs the
-  Terminal plugin).
+- Two non-language exceptions, asked by the user: `terminal/` fixes Cmd+arrows in the IDE's terminal (optional, needs the
+  Terminal plugin); the module roots (sources, tests, excluded outputs) that build imports would give, marked from the
+  manifests (`LiteModuleRoots` in `core`, a `<Tool>Roots` rule per language module), only added, never removed.
 - Each language module depends on `core` only. `typescript` also holds the Angular templates (`angular/TsAngular*.kt`, loaded
   with the XML plugin). QML also depends on `typescript`, for its embedded JavaScript; the
   tests of `formats` load `shell`, for the scripts other formats hold (YAML `run:`, Dockerfile, Makefile, justfile).

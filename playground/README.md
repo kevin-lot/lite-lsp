@@ -56,6 +56,24 @@ real repositories. Everything below is a **Ctrl+Click** target.
 | [logs](logs/app.log) | Log | lines colored by level, the stack trace in the color of its `ERROR`; `Main.kt:6` and `Shapes.kt:8` → backend/kotlin, `backend/rust/src/shapes.rs:5:8` and `lib.rs:3:5` → the Rust sources, `/srv/app/web/…/shape-list.component.ts:4:3` → web (a path of another machine), `area.pipe.ts(3,1)` → the pipe; `Thread.java` and `report.py` lead nowhere (not in the project) |
 | [config](config/settings.toml) | TOML, INI/.properties, KDL, JSON5, CSV, SQL | coloring only: settings.toml, app.properties, layout.kdl, data.json5, users.csv (a color per column), schema.sql |
 
+## Module roots
+
+Without the official plugins and their build imports, Lite marks the roots each manifest gives its folder (it only
+adds them: a root marked by hand stays). In the Project view, after opening `playground/`:
+
+| Folder | Manifest | Sources | Tests | Excluded |
+|---|---|---|---|---|
+| [backend/rust](backend/rust/Cargo.toml) | Cargo.toml | `src` | | `target` (after `cargo check`) |
+| [backend/kotlin](backend/kotlin/build.gradle.kts) | build.gradle.kts | `src/main/kotlin` (packages: `playground`) | | `build`, `.gradle` (after a build) |
+| [backend/python](backend/python/pyproject.toml) | pyproject.toml | `src` | `tests` | `.venv` (with its `pyvenv.cfg`) |
+| [web](web/package.json) | package.json, tsconfig.json | `src` | `tests` | `dist` (after a build); `node_modules` stays a library |
+| [mobile](mobile/pubspec.yaml) | pubspec.yaml | `lib` | | `.dart_tool`, `build` (after `flutter pub get`) |
+| [loadtest](loadtest/build.sbt) | build.sbt | | `src/test/scala` | `target` (after `sbt`) |
+| [proto](proto/buf.yaml) | buf.yaml | `proto` itself | | |
+| [infra/terraform](infra/terraform/main.tf) | *.tf | | | `.terraform` (after `terraform init`) |
+
+[build/](build/common.mk) holds the Makefile's includes, not a build output: no manifest next to it, so it stays.
+
 ## Checks
 
 ```bash

@@ -8,6 +8,8 @@
         <pythonDialectsTokenSetContributor implementation="me.kevinlot.lite.python.upstream.PythonTokenSetContributor"/>
     </extensions>
     <extensions defaultExtensionNs="com.intellij">
+        <!-- the module roots its build manifests give (core LiteModuleRoots) -->
+        <postStartupActivity implementation="me.kevinlot.lite.python.resolve.PyprojectRoots"/>
         <applicationService serviceInterface="me.kevinlot.lite.python.upstream.PyElementTypesFacade"
                             serviceImplementation="me.kevinlot.lite.python.parser.LitePyElementTypes"/>
         <applicationService serviceImplementation="me.kevinlot.lite.python.upstream.PythonDialectsTokenSetProvider"/>
