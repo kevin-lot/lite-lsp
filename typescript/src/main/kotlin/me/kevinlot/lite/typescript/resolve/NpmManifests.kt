@@ -1,16 +1,20 @@
 package me.kevinlot.lite.typescript.resolve
 
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import me.kevinlot.lite.core.ModuleRoots
-import me.kevinlot.lite.core.ModuleRootsRule
+import me.kevinlot.lite.core.BuildManifests
 import me.kevinlot.lite.core.dirs
 
 /**
  * The roots of a JavaScript/TypeScript package (`package.json`, `tsconfig.json`): `src/` (or the `rootDir` of its
  * tsconfig) its code, test folders; out, its build outputs (or the `outDir`). `node_modules` is TsExcludePolicy's.
  */
-class NpmRoots : ModuleRootsRule() {
+class NpmManifests : BuildManifests() {
     override val manifests = setOf("package.json", "tsconfig.json")
+    override val lockFiles = setOf("package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb")
+
+    override fun environment(project: Project) = TsEnvironments.getInstance(project)
 
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {
         val dir = manifest.parent

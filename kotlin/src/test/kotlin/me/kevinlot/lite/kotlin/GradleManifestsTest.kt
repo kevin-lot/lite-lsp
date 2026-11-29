@@ -2,16 +2,16 @@ package me.kevinlot.lite.kotlin
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.rootsBelow
-import me.kevinlot.lite.kotlin.gradle.GradleRoots
-import me.kevinlot.lite.kotlin.gradle.MavenRoots
+import me.kevinlot.lite.kotlin.gradle.GradleManifests
+import me.kevinlot.lite.kotlin.gradle.MavenManifests
 
-class GradleRootsTest : BasePlatformTestCase() {
+class GradleManifestsTest : BasePlatformTestCase() {
     fun `test a Gradle project gives its source sets and build out`() {
         val manifest = myFixture.addFileToProject("app/build.gradle.kts", "plugins { kotlin(\"jvm\") }\n").virtualFile
         listOf("src/main/kotlin/A.kt", "src/main/resources/a.txt", "src/test/kotlin/B.kt", "build/classes/x", ".gradle/y").forEach { myFixture.addFileToProject("app/$it", "") }
         assertEquals(
             listOf("EXCLUDED .gradle", "EXCLUDED build", "RESOURCE src/main/resources", "SOURCE src/main/kotlin", "TEST src/test/kotlin"),
-            GradleRoots().rootsBelow(manifest),
+            GradleManifests().rootsBelow(manifest),
         )
     }
 
@@ -22,7 +22,7 @@ class GradleRootsTest : BasePlatformTestCase() {
         myFixture.addFileToProject("lib/build/generated/parser/me/lite/P.java", "package me.lite;\nclass P {}")
         assertEquals(
             listOf("EXCLUDED build/tmp", "GENERATED build/generated/parser", "SOURCE gen", "SOURCE more", "SOURCE src/upstream/java", "TEST fixtures"),
-            GradleRoots().rootsBelow(manifest),
+            GradleManifests().rootsBelow(manifest),
         )
     }
 
@@ -32,7 +32,7 @@ class GradleRootsTest : BasePlatformTestCase() {
         myFixture.addFileToProject("svc/target/generated-sources/annotations/me/G.java", "package me;\nclass G {}")
         assertEquals(
             listOf("EXCLUDED target/classes", "GENERATED target/generated-sources/annotations", "SOURCE src/main/java", "TEST src/test/java"),
-            MavenRoots().rootsBelow(manifest),
+            MavenManifests().rootsBelow(manifest),
         )
     }
 }

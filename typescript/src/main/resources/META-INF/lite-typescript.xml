@@ -6,7 +6,7 @@
     </extensionPoints>
     <extensions defaultExtensionNs="com.intellij">
         <!-- the module roots its build manifests give (core LiteModuleRoots) -->
-        <postStartupActivity implementation="me.kevinlot.lite.typescript.resolve.NpmRoots"/>
+        <postStartupActivity implementation="me.kevinlot.lite.typescript.resolve.NpmManifests"/>
         <fileType name="TypeScript (Lite)" implementationClass="me.kevinlot.lite.typescript.TsFileType" fieldName="INSTANCE"
                   language="LiteTypeScript" extensions="ts;tsx;mts;cts"/>
         <fileType name="JavaScript (Lite)" implementationClass="me.kevinlot.lite.typescript.JsFileType" fieldName="INSTANCE"
@@ -22,6 +22,5 @@
         <fileBasedIndex implementation="me.kevinlot.lite.typescript.resolve.TsGlobalIndex"/>
         <additionalLibraryRootsProvider implementation="me.kevinlot.lite.typescript.resolve.TsLibraryRootsProvider"/>
         <directoryIndexExcludePolicy implementation="me.kevinlot.lite.typescript.resolve.TsExcludePolicy"/>
-        <postStartupActivity implementation="me.kevinlot.lite.typescript.resolve.TsStartupActivity"/>
     </extensions>
 </idea-plugin>

@@ -2,7 +2,7 @@
 <idea-plugin>
     <extensions defaultExtensionNs="com.intellij">
         <!-- the module roots its build manifests give (core LiteModuleRoots) -->
-        <postStartupActivity implementation="me.kevinlot.lite.rust.cargo.CargoRoots"/>
+        <postStartupActivity implementation="me.kevinlot.lite.rust.cargo.CargoManifests"/>
         <fileType name="Rust (Lite)" implementationClass="me.kevinlot.lite.rust.RsFileType" fieldName="INSTANCE"
                   language="LiteRust" extensions="rs"/>
         <lang.parserDefinition language="LiteRust" implementationClass="me.kevinlot.lite.rust.parser.RustParserDefinition"/>
@@ -18,6 +18,5 @@
         <fileBasedIndex implementation="me.kevinlot.lite.rust.resolve.RsItemNameIndex"/>
         <fileBasedIndex implementation="me.kevinlot.lite.rust.resolve.RsImplIndex"/>
         <additionalLibraryRootsProvider implementation="me.kevinlot.lite.rust.cargo.RsLibraryRootsProvider"/>
-        <postStartupActivity implementation="me.kevinlot.lite.rust.cargo.CargoStartupActivity"/>
     </extensions>
 </idea-plugin>

@@ -2,8 +2,8 @@
 <idea-plugin>
     <extensions defaultExtensionNs="com.intellij">
         <!-- the module roots its build manifests give (core LiteModuleRoots) -->
-        <postStartupActivity implementation="me.kevinlot.lite.kotlin.gradle.GradleRoots"/>
-        <postStartupActivity implementation="me.kevinlot.lite.kotlin.gradle.MavenRoots"/>
+        <postStartupActivity implementation="me.kevinlot.lite.kotlin.gradle.GradleManifests"/>
+        <postStartupActivity implementation="me.kevinlot.lite.kotlin.gradle.MavenManifests"/>
         <fileType name="Kotlin (Lite)" implementationClass="me.kevinlot.lite.kotlin.KtFileType" fieldName="INSTANCE"
                   language="LiteKotlin" extensions="kt;kts"/>
         <lang.parserDefinition language="LiteKotlin" implementationClass="me.kevinlot.lite.kotlin.parser.KtParserDefinition"/>
@@ -24,6 +24,5 @@
         <fileBasedIndex implementation="me.kevinlot.lite.kotlin.resolve.KtPackageIndex"/>
         <fileBasedIndex implementation="me.kevinlot.lite.kotlin.resolve.KtTopLevelNameIndex"/>
         <additionalLibraryRootsProvider implementation="me.kevinlot.lite.kotlin.gradle.KtLibraryRootsProvider"/>
-        <postStartupActivity implementation="me.kevinlot.lite.kotlin.gradle.GradleStartupActivity"/>
     </extensions>
 </idea-plugin>

@@ -101,7 +101,9 @@ after a build).
 
 Only folders that exist and are written as they are: no build is run, a path computed by a script is not seen.
 Manifests inside dependencies and outputs (`node_modules`, `target`, `build`…) are not read. Each module declares its
-rule (`<Tool>Roots`, a `ModuleRootsRule`); the engine is `LiteModuleRoots` (core).
+manifests once (`<Tool>Manifests`, a `BuildManifests` in core): one listener updates the roots (`LiteModuleRoots`)
+and reloads the language's libraries when it reads them (Gradle, Cargo, Python, npm: a `LiteEnvironment`, shown as a
+`LiteLibrary`). A lock file (`Cargo.lock`, `package-lock.json`…) only reloads the libraries.
 
 ## Terminal keys (macOS)
 
@@ -742,7 +744,7 @@ Build outputs are ignored (`target/`; `bin/`, `build/`, `out/`; `build/`, `dist/
 ## Code layout (modular)
 
 ```
-core/       language-agnostic: library-aware cache, reference base, keys index, rename/find-usages bases, brace/commenter helpers, cycle-safe resolve cache, rainbow brackets, module roots (LiteModuleRoots); testFixtures: corpus and roots test helpers
+core/       language-agnostic: library-aware cache, reference base, keys index, rename/find-usages bases, brace/commenter helpers, cycle-safe resolve cache, rainbow brackets, build manifests (BuildManifests: module roots, LiteModuleRoots; libraries, LiteEnvironment and LiteLibrary); testFixtures: corpus and roots test helpers
 rust/       Rust: PSI over the imported grammar (Grammar-Kit, from intellij-rust), Cargo, module tree, resolve, types
 kotlin/     Kotlin: PSI, Gradle classpath, resolve (+ Java bridge), types
             kotlin/src/upstream/java: parser imported from the Kotlin compiler (generated, do not edit)

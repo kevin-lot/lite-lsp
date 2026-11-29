@@ -6,7 +6,7 @@ import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 
 /** The roots [rule] gives [manifest]'s folder, `<KIND> <path below it>` (`.` the folder itself), sorted: what the tests of a rule compare. */
-fun ModuleRootsRule.rootsBelow(manifest: VirtualFile): List<String> =
+fun BuildManifests.rootsBelow(manifest: VirtualFile): List<String> =
     rootsOf(manifest).all().map { (dir, kind) -> "$kind ${pathBelow(manifest.parent, dir)}" }.sorted()
 
 private fun pathBelow(base: VirtualFile, dir: VirtualFile): String {

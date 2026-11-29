@@ -3,11 +3,11 @@ package me.kevinlot.lite.proto
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import me.kevinlot.lite.core.ModuleRoots
-import me.kevinlot.lite.core.ModuleRootsRule
+import me.kevinlot.lite.core.BuildManifests
 import me.kevinlot.lite.core.dirs
 
 /** The roots of a Buf workspace (`buf.yaml`): the `path:` of each of its `modules:` (v2), else its own folder (v1). */
-class BufRoots : ModuleRootsRule() {
+class BufManifests : BuildManifests() {
     override val manifests = setOf("buf.yaml")
 
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {

@@ -3,24 +3,21 @@ package me.kevinlot.lite.python.resolve
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.configurations.PathEnvironmentVariableUtil
 import com.intellij.execution.util.ExecUtil
-import com.intellij.navigation.ItemPresentation
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
-import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
 import com.intellij.openapi.roots.SyntheticLibrary
-import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.util.SimpleModificationTracker
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
-import javax.swing.Icon
+import me.kevinlot.lite.core.LiteEnvironment
+import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.LiteLibraryRoots
 
 /**
@@ -31,7 +28,7 @@ import me.kevinlot.lite.core.LiteLibraryRoots
 data class PyProjectEnv(val root: String, val sourceRoots: List<String>, val libraryRoots: List<String>)
 
 @Service(Service.Level.PROJECT)
-class PyEnvironments(private val project: Project) {
+class PyEnvironments(private val project: Project) : LiteEnvironment {
     val modificationTracker = SimpleModificationTracker()
     private val envs = ConcurrentHashMap<String, PyProjectEnv>()
     private val loading = ConcurrentHashMap.newKeySet<String>()
@@ -52,11 +49,18 @@ class PyEnvironments(private val project: Project) {
         modificationTracker.incModificationCount()
     }
 
-    fun ensureLoadedFor(file: VirtualFile) {
+    override fun ensureLoadedFor(file: VirtualFile) {
         if (file.extension != "py") return
         val root = projectRoot(file) ?: return
         if (envs.containsKey(root) || !loading.add(root)) return
         ApplicationManager.getApplication().executeOnPooledThread { load(root) }
+    }
+
+    /** A manifest changed: the project in its folder is inspected again (its `src/`, its venv). */
+    override fun reload(changed: Collection<String>) {
+        changed.map { it.substringBeforeLast('/') }.filter { envs.containsKey(it) && loading.add(it) }.forEach { root ->
+            ApplicationManager.getApplication().executeOnPooledThread { load(root) }
+        }
     }
 
     fun projectRoot(file: VirtualFile): String? {
@@ -115,25 +119,6 @@ class PyLibraryRootsProvider : AdditionalLibraryRootsProvider() {
     override fun getAdditionalProjectLibraries(project: Project): Collection<SyntheticLibrary> {
         val fs = LocalFileSystem.getInstance()
         val roots = PyEnvironments.getInstance(project).libraryRoots().mapNotNull { fs.findFileByPath(it) }
-        if (roots.isEmpty()) return emptyList()
-        return listOf(PyLibrary(roots))
-    }
-}
-
-private class PyLibrary(private val roots: List<VirtualFile>) : SyntheticLibrary(), ItemPresentation {
-    override fun getSourceRoots(): Collection<VirtualFile> = roots
-    override fun equals(other: Any?) = other is PyLibrary && other.roots == roots
-    override fun hashCode() = roots.hashCode()
-    override fun getPresentableText() = "Python interpreter"
-    override fun getIcon(unused: Boolean): Icon? = null
-}
-
-class PyStartupActivity : ProjectActivity {
-    override suspend fun execute(project: Project) {
-        val envs = PyEnvironments.getInstance(project)
-        project.messageBus.connect(project).subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
-            override fun fileOpened(source: FileEditorManager, file: VirtualFile) = envs.ensureLoadedFor(file)
-        })
-        FileEditorManager.getInstance(project).openFiles.forEach { envs.ensureLoadedFor(it) }
+        return listOfNotNull(LiteLibrary.of("Python interpreter", roots))
     }
 }

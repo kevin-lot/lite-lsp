@@ -1,6 +1,5 @@
 package me.kevinlot.lite.core
 
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.application.runReadAction
@@ -9,13 +8,8 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ContentEntry
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.ProjectFileIndex
-import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.openapi.vfs.newvfs.BulkFileListener
-import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
-import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.util.concurrency.AppExecutorUtil
@@ -46,27 +40,6 @@ data class ModuleRoots(
     )
 }
 
-/**
- * A language's build manifests and the roots they give their folder. Registered as a `postStartupActivity`: it
- * watches its manifests in the opened project ([LiteModuleRoots]).
- */
-abstract class ModuleRootsRule : ProjectActivity {
-    /** File names of its manifests (`Cargo.toml`); `*.tf` stands for every file of that extension. */
-    abstract val manifests: Set<String>
-
-    /** The roots [manifest] gives its folder; folders that do not exist are left out (see [dirs]). */
-    abstract fun rootsOf(manifest: VirtualFile): ModuleRoots
-
-    fun isManifest(name: String): Boolean =
-        name in manifests || manifests.any { it.startsWith("*.") && name.endsWith(it.substring(1)) }
-
-    override suspend fun execute(project: Project) {
-        // tests call LiteModuleRoots.update: the light project is shared by the tests of a module
-        if (ApplicationManager.getApplication().isUnitTestMode) return
-        LiteModuleRoots.watch(project, this)
-    }
-}
-
 /** The folders at [paths] below this one, those that exist. */
 fun VirtualFile.dirs(vararg paths: String): List<VirtualFile> = dirs(paths.asList())
 
@@ -88,17 +61,8 @@ object LiteModuleRoots {
         ".terraform", ".terragrunt-cache", ".gradle",
     )
 
-    /** Updates the roots now, then each time a manifest changes or a folder appears (`target/` after a build…). */
-    fun watch(project: Project, rule: ModuleRootsRule) {
-        schedule(project, rule)
-        project.messageBus.connect(project).subscribe(VirtualFileManager.VFS_CHANGES, object : BulkFileListener {
-            override fun after(events: List<VFileEvent>) {
-                if (events.any { rule.isManifest(it.path.substringAfterLast('/')) || (it is VFileCreateEvent && it.isDirectory) }) schedule(project, rule)
-            }
-        })
-    }
-
-    private fun schedule(project: Project, rule: ModuleRootsRule) {
+    /** Updates the roots in the background, once the indexes are ready. */
+    internal fun schedule(project: Project, rule: BuildManifests) {
         ReadAction.nonBlocking<List<Pair<Module, Pair<VirtualFile, RootKind>>>> { plan(project, rule) }
             .inSmartMode(project)
             .expireWith(project)
@@ -108,10 +72,10 @@ object LiteModuleRoots {
     }
 
     /** Updates the roots at once (on the UI thread, in smart mode): what the tests call. */
-    fun update(project: Project, rule: ModuleRootsRule) = apply(runReadAction { plan(project, rule) })
+    fun update(project: Project, rule: BuildManifests) = apply(runReadAction { plan(project, rule) })
 
     /** The roots that [rule]'s manifests give and the project lacks, each with the module whose content holds it. */
-    fun plan(project: Project, rule: ModuleRootsRule): List<Pair<Module, Pair<VirtualFile, RootKind>>> {
+    fun plan(project: Project, rule: BuildManifests): List<Pair<Module, Pair<VirtualFile, RootKind>>> {
         val index = ProjectFileIndex.getInstance(project)
         val scope = GlobalSearchScope.projectScope(project)
         val manifests = rule.manifests.flatMap { filesNamed(project, it, scope) }

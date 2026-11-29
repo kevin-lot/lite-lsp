@@ -1,30 +1,25 @@
 package me.kevinlot.lite.kotlin.gradle
 
-import com.intellij.navigation.ItemPresentation
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
-import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.roots.AdditionalLibraryRootsListener
 import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.roots.SyntheticLibrary
-import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.util.SimpleModificationTracker
 import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.openapi.vfs.newvfs.BulkFileListener
-import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
-import javax.swing.Icon
+import me.kevinlot.lite.core.LiteEnvironment
+import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.LiteLibraryRoots
 import me.kevinlot.lite.kotlin.resolve.KtProjectScope
 
@@ -37,7 +32,7 @@ data class Coordinates(val group: String, val artifact: String, val version: Str
  * Nothing is downloaded and sibling projects are never read.
  */
 @Service(Service.Level.PROJECT)
-class GradleProjects(private val project: Project) {
+class GradleProjects(private val project: Project) : LiteEnvironment {
     val modificationTracker = SimpleModificationTracker()
     private val loaded = ConcurrentHashMap<String, List<String>>() // build script path -> jar urls
     @Volatile var jarUrls: List<String> = emptyList()
@@ -57,7 +52,7 @@ class GradleProjects(private val project: Project) {
         }
     }
 
-    fun ensureLoadedFor(file: VirtualFile) {
+    override fun ensureLoadedFor(file: VirtualFile) {
         if (file.extension != "kt" && file.extension != "kts") return
         // No build script (loose sources): still give the project a Kotlin stdlib.
         val script = owningBuildScript(file)
@@ -66,7 +61,7 @@ class GradleProjects(private val project: Project) {
         ApplicationManager.getApplication().executeOnPooledThread { load(key, script) }
     }
 
-    fun reload(changed: Collection<String>) {
+    override fun reload(changed: Collection<String>) {
         changed.filter { loaded.containsKey(it) }.forEach { path ->
             ApplicationManager.getApplication().executeOnPooledThread { load(path, File(path)) }
         }
@@ -209,33 +204,6 @@ class KtLibraryRootsProvider : AdditionalLibraryRootsProvider() {
         val roots = GradleProjects.getInstance(project).jarUrls.mapNotNull { url ->
             jfs.findFileByPath(url.removePrefix("jar://"))
         }
-        if (roots.isEmpty()) return emptyList()
-        return listOf(GradleLibrary(roots))
-    }
-}
-
-private class GradleLibrary(private val roots: List<VirtualFile>) : SyntheticLibrary(), ItemPresentation {
-    override fun getSourceRoots(): Collection<VirtualFile> = emptyList()
-    override fun getBinaryRoots(): Collection<VirtualFile> = roots
-    override fun equals(other: Any?) = other is GradleLibrary && other.roots == roots
-    override fun hashCode() = roots.hashCode()
-    override fun getPresentableText() = "Gradle dependencies"
-    override fun getIcon(unused: Boolean): Icon? = null
-}
-
-class GradleStartupActivity : ProjectActivity {
-    override suspend fun execute(project: Project) {
-        val gradle = GradleProjects.getInstance(project)
-        val connection = project.messageBus.connect(project)
-        connection.subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
-            override fun fileOpened(source: FileEditorManager, file: VirtualFile) = gradle.ensureLoadedFor(file)
-        })
-        connection.subscribe(VirtualFileManager.VFS_CHANGES, object : BulkFileListener {
-            override fun after(events: List<VFileEvent>) {
-                val changed = events.map { it.path }.filter { it.endsWith("build.gradle.kts") || it.endsWith("build.gradle") }
-                if (changed.isNotEmpty()) gradle.reload(changed)
-            }
-        })
-        FileEditorManager.getInstance(project).openFiles.forEach { gradle.ensureLoadedFor(it) }
+        return listOfNotNull(LiteLibrary.of("Gradle dependencies", sources = emptyList(), binaries = roots))
     }
 }

@@ -4,27 +4,20 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.stream.JsonReader
-import com.intellij.navigation.ItemPresentation
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
-import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.roots.SyntheticLibrary
 import com.intellij.openapi.roots.impl.DirectoryIndexExcludePolicy
-import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.SimpleModificationTracker
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.openapi.vfs.newvfs.BulkFileListener
-import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.CachedValue
@@ -34,7 +27,8 @@ import com.intellij.psi.util.PsiModificationTracker
 import java.io.File
 import java.io.StringReader
 import java.util.concurrent.ConcurrentHashMap
-import javax.swing.Icon
+import me.kevinlot.lite.core.LiteEnvironment
+import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.LiteLibraryRoots
 import me.kevinlot.lite.core.ProjectLayout
 
@@ -48,7 +42,7 @@ data class TsProjectEnv(val root: String, val packages: List<String>, val stdlib
 }
 
 @Service(Service.Level.PROJECT)
-class TsEnvironments(private val project: Project) {
+class TsEnvironments(private val project: Project) : LiteEnvironment {
     val modificationTracker = SimpleModificationTracker()
     private val envs = ConcurrentHashMap<String, TsProjectEnv>()
     private val loading = ConcurrentHashMap.newKeySet<String>()
@@ -62,7 +56,7 @@ class TsEnvironments(private val project: Project) {
         modificationTracker.incModificationCount()
     }
 
-    fun ensureLoadedFor(file: VirtualFile) {
+    override fun ensureLoadedFor(file: VirtualFile) {
         if (file.extension !in EXTENSIONS) return
         val root = projectRoot(file) ?: return
         if (envs.containsKey(root) || !loading.add(root)) return
@@ -70,10 +64,11 @@ class TsEnvironments(private val project: Project) {
     }
 
     /** A manifest or lock file changed (`npm install`): the dependencies of its project are read again. */
-    fun reloadContaining(path: String) {
-        val root = envs.keys.firstOrNull { path == it || path.startsWith("$it/") } ?: return
-        if (!loading.add(root)) return
-        ApplicationManager.getApplication().executeOnPooledThread { load(root) }
+    override fun reload(changed: Collection<String>) {
+        val dirs = changed.map { it.substringBeforeLast('/') }
+        envs.keys.filter { root -> dirs.any { it == root || it.startsWith("$root/") } }.filter { loading.add(it) }.forEach { root ->
+            ApplicationManager.getApplication().executeOnPooledThread { load(root) }
+        }
     }
 
     fun projectRoot(file: VirtualFile): String? {
@@ -111,7 +106,6 @@ class TsEnvironments(private val project: Project) {
             moduleManifests = listOf("package.json", "tsconfig.json", "jsconfig.json"),
             outputDirs = setOf("node_modules", "dist", "build", "out", "coverage", ".next", ".nuxt", ".svelte-kit", ".turbo", ".idea"),
         )
-        val WATCHED = setOf("package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb")
 
         fun getInstance(project: Project): TsEnvironments = project.service()
 
@@ -246,19 +240,10 @@ class TsLibraryRootsProvider : AdditionalLibraryRootsProvider() {
         val packages = envs.flatMap { it.packages }.distinct().mapNotNull { fs.findFileByPath(it) }
         val stdlib = envs.mapNotNull { it.stdlib }.distinct().mapNotNull { fs.findFileByPath(it) }
         return listOfNotNull(
-            packages.takeIf { it.isNotEmpty() }?.let { TsLibrary("node_modules", it) { dir, name -> dir && name == "node_modules" } },
-            stdlib.takeIf { it.isNotEmpty() }?.let { TsLibrary("TypeScript library", it) { dir, name -> !dir && !name.endsWith(".d.ts") } },
+            LiteLibrary.of("node_modules", packages) { dir, name -> dir && name == "node_modules" },
+            LiteLibrary.of("TypeScript library", stdlib) { dir, name -> !dir && !name.endsWith(".d.ts") },
         )
     }
-}
-
-private class TsLibrary(private val title: String, private val roots: List<VirtualFile>, exclude: (Boolean, String) -> Boolean) :
-    SyntheticLibrary("lite-ts-$title", ExcludeFileCondition { isDir, name, _, _, _ -> exclude(isDir, name) }), ItemPresentation {
-    override fun getSourceRoots(): Collection<VirtualFile> = roots
-    override fun equals(other: Any?) = other is TsLibrary && other.title == title && other.roots == roots
-    override fun hashCode() = roots.hashCode()
-    override fun getPresentableText() = title
-    override fun getIcon(unused: Boolean): Icon? = null
 }
 
 /** `node_modules` of every package under the content roots is excluded (only declared dependencies are indexed). */
@@ -272,22 +257,6 @@ class TsExcludePolicy(private val project: Project) : DirectoryIndexExcludePolic
         }
         ProjectRootManager.getInstance(project).contentRoots.forEach { walk(it, 3) }
         return out.toTypedArray()
-    }
-}
-
-class TsStartupActivity : ProjectActivity {
-    override suspend fun execute(project: Project) {
-        val envs = TsEnvironments.getInstance(project)
-        val connection = project.messageBus.connect(project)
-        connection.subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
-            override fun fileOpened(source: FileEditorManager, file: VirtualFile) = envs.ensureLoadedFor(file)
-        })
-        connection.subscribe(VirtualFileManager.VFS_CHANGES, object : BulkFileListener {
-            override fun after(events: List<VFileEvent>) {
-                events.forEach { e -> if (e.path.substringAfterLast('/') in TsEnvironments.WATCHED) envs.reloadContaining(e.path.substringBeforeLast('/')) }
-            }
-        })
-        FileEditorManager.getInstance(project).openFiles.forEach { envs.ensureLoadedFor(it) }
     }
 }
 

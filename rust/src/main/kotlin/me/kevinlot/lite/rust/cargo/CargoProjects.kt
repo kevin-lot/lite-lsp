@@ -5,7 +5,6 @@ import com.google.gson.JsonParser
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.configurations.PathEnvironmentVariableUtil
 import com.intellij.execution.util.ExecUtil
-import com.intellij.navigation.ItemPresentation
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
@@ -13,15 +12,13 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
 import com.intellij.openapi.roots.SyntheticLibrary
-import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.openapi.vfs.newvfs.BulkFileListener
-import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.psi.PsiManager
 import java.io.File
-import javax.swing.Icon
+import me.kevinlot.lite.core.LiteEnvironment
+import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.LiteLibraryRoots
 import me.kevinlot.lite.rust.resolve.RsLibraryOracle
 
@@ -51,7 +48,7 @@ data class CargoWorkspace(val crates: List<CrateInfo>, val packageDirs: List<Str
  * Resolution never blocks on it: until it is loaded, crates are inferred from the file layout.
  */
 @Service(Service.Level.PROJECT)
-class CargoProjects(private val project: Project) {
+class CargoProjects(private val project: Project) : LiteEnvironment {
     @Volatile var workspace: CargoWorkspace = CargoWorkspace.EMPTY
         private set(value) {
             field = value
@@ -80,7 +77,7 @@ class CargoProjects(private val project: Project) {
      * above the opened folder), then only the dependencies that crate declares. Sibling projects
      * of the opened folder are not looked at.
      */
-    fun ensureLoadedFor(file: VirtualFile) {
+    override fun ensureLoadedFor(file: VirtualFile) {
         if (file.extension != "rs" && file.name != "Cargo.toml") return
         val manifest = owningManifest(file) ?: return
         if (!known.add(manifest.path)) return
@@ -88,8 +85,8 @@ class CargoProjects(private val project: Project) {
     }
 
     /** Re-runs `cargo metadata` for workspaces whose manifest or lock file changed. */
-    fun reload(changedPaths: Collection<String>) {
-        val dirs = changedPaths.map { File(it).parent }
+    override fun reload(changed: Collection<String>) {
+        val dirs = changed.map { File(it).parent }
         val stale = loaded.keys.filter { m -> dirs.any { d -> File(m).parent == d } }
         stale.forEach { m ->
             known.removeIf { File(it).parent.startsWith(File(m).parent) }
@@ -267,36 +264,8 @@ class RsLibraryRootsProvider : AdditionalLibraryRootsProvider() {
     override fun getAdditionalProjectLibraries(project: Project): Collection<SyntheticLibrary> {
         val vfm = VirtualFileManager.getInstance()
         val roots = CargoProjects.libraryRootPaths(CargoProjects.getInstance(project).workspace).mapNotNull { vfm.findFileByUrl(it) }
-        if (roots.isEmpty()) return emptyList()
-        return listOf(RsLibrary(roots))
+        return listOfNotNull(LiteLibrary.of("Rust dependencies", roots))
     }
 
     override fun getRootsToWatch(project: Project): Collection<VirtualFile> = emptyList()
-}
-
-private class RsLibrary(private val roots: List<VirtualFile>) : SyntheticLibrary(), ItemPresentation {
-    override fun getSourceRoots(): Collection<VirtualFile> = roots
-    override fun equals(other: Any?): Boolean = other is RsLibrary && other.roots == roots
-    override fun hashCode(): Int = roots.hashCode()
-    override fun getPresentableText(): String = "Rust dependencies"
-    override fun getIcon(unused: Boolean): Icon? = null
-}
-
-class CargoStartupActivity : ProjectActivity {
-    override suspend fun execute(project: Project) {
-        val cargo = CargoProjects.getInstance(project)
-        val connection = project.messageBus.connect(project)
-        connection.subscribe(com.intellij.openapi.fileEditor.FileEditorManagerListener.FILE_EDITOR_MANAGER,
-            object : com.intellij.openapi.fileEditor.FileEditorManagerListener {
-                override fun fileOpened(source: com.intellij.openapi.fileEditor.FileEditorManager, file: VirtualFile) =
-                    cargo.ensureLoadedFor(file)
-            })
-        connection.subscribe(VirtualFileManager.VFS_CHANGES, object : BulkFileListener {
-            override fun after(events: List<VFileEvent>) {
-                val changed = events.map { it.path }.filter { it.endsWith("/Cargo.toml") || it.endsWith("/Cargo.lock") }
-                if (changed.isNotEmpty()) cargo.reload(changed)
-            }
-        })
-        com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project).openFiles.forEach { cargo.ensureLoadedFor(it) }
-    }
 }

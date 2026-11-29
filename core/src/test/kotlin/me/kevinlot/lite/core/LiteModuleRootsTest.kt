@@ -7,7 +7,7 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 
 class LiteModuleRootsTest : BasePlatformTestCase() {
     /** A build whose manifest is `build.txt`: `src/` its code, `test/` its tests, `data/` its resources, `out/` out. */
-    private class TxtRoots : ModuleRootsRule() {
+    private class TxtManifests : BuildManifests() {
         override val manifests = setOf("build.txt")
         override fun rootsOf(manifest: VirtualFile): ModuleRoots {
             val dir = manifest.parent
@@ -20,7 +20,7 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
     private fun withRoots(base: String, check: (VirtualFile) -> Unit) {
         val dir = myFixture.tempDirFixture.findOrCreateDir(base)
         try {
-            LiteModuleRoots.update(project, TxtRoots())
+            LiteModuleRoots.update(project, TxtManifests())
             check(dir)
         } finally {
             removeRootsBelow(module, dir)
@@ -44,7 +44,7 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
     fun `test folders that do not exist give no root`() {
         val manifest = myFixture.addFileToProject("q/build.txt", "").virtualFile
         myFixture.addFileToProject("q/src/a.txt", "")
-        assertEquals(listOf("SOURCE src"), TxtRoots().rootsBelow(manifest))
+        assertEquals(listOf("SOURCE src"), TxtManifests().rootsBelow(manifest))
     }
 
     fun `test a root marked by hand is kept as it is`() {
@@ -54,7 +54,7 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
         PsiTestUtil.addSourceRoot(module, code.parent, true)
         withRoots("r") {
             assertTrue("still a test root", index.isInTestSourceContent(code))
-            assertEmpty(LiteModuleRoots.plan(project, TxtRoots()).filter { it.second.first.path.startsWith(dir.path) })
+            assertEmpty(LiteModuleRoots.plan(project, TxtManifests()).filter { it.second.first.path.startsWith(dir.path) })
         }
     }
 

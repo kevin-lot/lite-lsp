@@ -2,7 +2,7 @@
 <idea-plugin>
     <extensions defaultExtensionNs="com.intellij">
         <!-- the module roots its build manifests give (core LiteModuleRoots) -->
-        <postStartupActivity implementation="me.kevinlot.lite.proto.BufRoots"/>
+        <postStartupActivity implementation="me.kevinlot.lite.proto.BufManifests"/>
         <fileType name="Protocol Buffers (Lite)" implementationClass="me.kevinlot.lite.proto.PbFileType" fieldName="INSTANCE"
                   language="LiteProto" extensions="proto"/>
         <lang.parserDefinition language="LiteProto" implementationClass="me.kevinlot.lite.proto.PbParserDefinition"/>

@@ -1,10 +1,11 @@
 package me.kevinlot.lite.kotlin.gradle
 
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import me.kevinlot.lite.core.LiteModuleRoots
 import me.kevinlot.lite.core.ModuleRoots
-import me.kevinlot.lite.core.ModuleRootsRule
+import me.kevinlot.lite.core.BuildManifests
 import me.kevinlot.lite.core.dirs
 
 /** The languages of a JVM build's source sets. */
@@ -14,8 +15,10 @@ private val JVM = setOf("java", "kotlin", "groovy", "scala")
  * The roots of a Gradle project (`build.gradle(.kts)`), as the Gradle plugin's import: its source sets, the folders its
  * script names in `srcDir(…)` / `srcDirs(…)`, the code it generated (`build/generated`); out, the rest of `build/` and `.gradle/`.
  */
-class GradleRoots : ModuleRootsRule() {
+class GradleManifests : BuildManifests() {
     override val manifests = setOf("build.gradle", "build.gradle.kts")
+
+    override fun environment(project: Project) = GradleProjects.getInstance(project)
 
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {
         val dir = manifest.parent
@@ -41,7 +44,7 @@ class GradleRoots : ModuleRootsRule() {
 }
 
 /** The roots of a Maven project (`pom.xml`): its source sets, the code it generated (`target/generated-sources`…), the rest of `target/` out. */
-class MavenRoots : ModuleRootsRule() {
+class MavenManifests : BuildManifests() {
     override val manifests = setOf("pom.xml")
 
     override fun rootsOf(manifest: VirtualFile): ModuleRoots =

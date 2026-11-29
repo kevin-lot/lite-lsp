@@ -14,7 +14,7 @@ IntelliJ plugins as possible and replace them with this one light plugin.
 - Ctrl/Cmd+Click only where names actually point to each other. Many formats get highlighting alone.
 - Two non-language exceptions, asked by the user: `terminal/` fixes Cmd+arrows in the IDE's terminal (optional, needs the
   Terminal plugin); the module roots (sources, tests, excluded outputs) that build imports would give, marked from the
-  manifests (`LiteModuleRoots` in `core`, a `<Tool>Roots` rule per language module), only added, never removed.
+  manifests (`LiteModuleRoots` in `core`, a `<Tool>Manifests` rule per language module), only added, never removed.
 - Each language module depends on `core` only. `typescript` also holds the Angular templates (`angular/TsAngular*.kt`, loaded
   with the XML plugin). QML also depends on `typescript`, for its embedded JavaScript; the
   tests of `formats` load `shell`, for the scripts other formats hold (YAML `run:`, Dockerfile, Makefile, justfile).

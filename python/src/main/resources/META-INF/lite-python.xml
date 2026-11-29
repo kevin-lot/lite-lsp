@@ -9,7 +9,7 @@
     </extensions>
     <extensions defaultExtensionNs="com.intellij">
         <!-- the module roots its build manifests give (core LiteModuleRoots) -->
-        <postStartupActivity implementation="me.kevinlot.lite.python.resolve.PyprojectRoots"/>
+        <postStartupActivity implementation="me.kevinlot.lite.python.resolve.PyprojectManifests"/>
         <applicationService serviceInterface="me.kevinlot.lite.python.upstream.PyElementTypesFacade"
                             serviceImplementation="me.kevinlot.lite.python.parser.LitePyElementTypes"/>
         <applicationService serviceImplementation="me.kevinlot.lite.python.upstream.PythonDialectsTokenSetProvider"/>
@@ -27,6 +27,5 @@
         <lang.refactoringSupport language="LitePython" implementationClass="me.kevinlot.lite.python.ide.PyRefactoringSupportProvider"/>
         <lang.namesValidator language="LitePython" implementationClass="me.kevinlot.lite.python.ide.PyNamesValidator"/>
         <additionalLibraryRootsProvider implementation="me.kevinlot.lite.python.resolve.PyLibraryRootsProvider"/>
-        <postStartupActivity implementation="me.kevinlot.lite.python.resolve.PyStartupActivity"/>
     </extensions>
 </idea-plugin>

@@ -6,7 +6,7 @@
     </extensionPoints>
     <extensions defaultExtensionNs="com.intellij">
         <!-- the module roots its build manifests give (core LiteModuleRoots) -->
-        <postStartupActivity implementation="me.kevinlot.lite.formats.infra.TerraformRoots"/>
+        <postStartupActivity implementation="me.kevinlot.lite.formats.infra.TerraformManifests"/>
         <fileType name="TOML (Lite)" implementationClass="me.kevinlot.lite.formats.TomlFileType" fieldName="INSTANCE" language="LiteToml"
                   extensions="toml" fileNames="Cargo.lock;uv.lock;poetry.lock;Pipfile"/>
         <lang.parserDefinition language="LiteToml" implementationClass="me.kevinlot.lite.formats.TomlParserDefinition"/>
