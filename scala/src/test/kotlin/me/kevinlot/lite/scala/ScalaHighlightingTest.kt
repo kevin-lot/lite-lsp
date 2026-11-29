@@ -3,11 +3,6 @@ package me.kevinlot.lite.scala
 
 /** Colors and editor helpers (comments, rainbow brackets). */
 class ScalaHighlightingTest : ScalaTestCase() {
-    fun `test annotation class`() = one("""
-        class <def>ScenarioName(name: String) extends scala.annotation.StaticAnnotation
-        class A { @<ref>ScenarioName("x") val scn = 1 }
-    """)
-
     fun `test highlighting has no errors on valid code`() {
         myFixture.configureByText("a.scala", "class A(n: Int) {\n  def m(p: Int) = List(1, 2).foreach { i => println(s\"\$i \${p + n}\") }\n}\nobject A { new A(1).m(1) }\n")
         assertEmpty(myFixture.doHighlighting().filter { it.severity.name == "ERROR" })

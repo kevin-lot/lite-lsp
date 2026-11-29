@@ -73,6 +73,7 @@ class MdLexer : LexerBase() {
         if (c == ' ' || c == '\t' || c == '\r') { while (ch() == ' ' || ch() == '\t' || ch() == '\r') pos++; return T.WHITE_SPACE }
         if (defLine) definition()?.let { return it }
         if (onlyIndentBefore()) block()?.let { return it }
+        if (c == '[' && isCheckbox()) { pos += 3; return T.CHECKBOX }
         return inline()
     }
 
@@ -146,7 +147,6 @@ class MdLexer : LexerBase() {
             val m = ORDERED.find(line)
             if (m != null) { pos += m.value.length; return T.LIST_MARKER }
         }
-        if (c == '[' && (line.startsWith("[ ]") || line.startsWith("[x]") || line.startsWith("[X]")) && isListItemLine()) { pos += 3; return T.CHECKBOX }
         if (c == '[' && DEFINITION.containsMatchIn(line)) { defLine = true; defStage = 0; pos++; return T.LBRACKET }
         return null
     }
@@ -163,10 +163,11 @@ class MdLexer : LexerBase() {
             !above.all { it == '=' } && RULE_MARKERS.none { isRule(above, it) }
     }
 
-    private fun isListItemLine(): Boolean {
-        var i = pos - 1
-        while (i >= 0 && (buf[i] == ' ' || buf[i] == '\t')) i--
-        return i >= 0 && buf[i] in "-*+.)"
+    /** `[ ]`, `[x]` right after the marker of a list item (inside quotes too): a task. */
+    private fun isCheckbox(): Boolean {
+        val box = buf.subSequence(pos, minOf(pos + 3, end)).toString()
+        if (box != "[ ]" && box != "[x]" && box != "[X]") return false
+        return TASK_PREFIX.matches(buf.subSequence(lineStart(pos), pos))
     }
 
     /** `[label]: destination "title"`. */
@@ -283,6 +284,8 @@ class MdLexer : LexerBase() {
         val NOT_PARAGRAPH = Regex("^(#{1,6}([ \\t]|$)|[>|<]|```|~~~|[-*+][ \\t]|\\d{1,9}[.)][ \\t]|\\[[^\\]]+\\]:)")
         val ORDERED = Regex("^\\d{1,9}[.)](?=[ \\t])")
         val DEFINITION = Regex("^\\[[^\\]]+\\]:[ \\t]*\\S")
+        /** What precedes the box of a task: the marker of its list item, after indentation and quote markers. */
+        val TASK_PREFIX = Regex("[ \\t]*(?:>[ \\t]*)*(?:[-*+]|\\d{1,9}[.)])[ \\t]+")
         val AUTOLINK = Regex("^<([a-zA-Z][a-zA-Z0-9+.-]{1,31}:[^<>\\s]*|[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+)>")
         val HTML_TAG = Regex("^</?[a-zA-Z][a-zA-Z0-9-]*(\\s[^<>]*)?/?>")
     }

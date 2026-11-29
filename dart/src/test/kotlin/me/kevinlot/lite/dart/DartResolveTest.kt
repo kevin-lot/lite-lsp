@@ -632,4 +632,6 @@ class DartResolveTest : DartTestCase() {
     fun `test unknown package`() = assertEmpty(targets("main.dart" to "import '<ref>package:nothing/x.dart';"))
 
     fun `test extension of an import`() = check("ext.dart" to "extension Ext on String { void <def>shout() {} }", "main.dart" to "import 'ext.dart';\nvoid f(String s) { s.<ref>shout(); }")
+
+    fun `test named argument of an annotation`() = one("class Tag { const Tag({String <def>label = ''}); } @Tag(<ref>label: 'x') void f() {}")
 }

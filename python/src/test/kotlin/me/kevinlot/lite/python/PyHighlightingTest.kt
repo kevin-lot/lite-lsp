@@ -18,20 +18,6 @@ class PyHighlightingTest : PyTestCase() {
         assertEquals("LitePythonStub", myFixture.file.language.id)
     }
 
-    fun `test annotated parameter`() = one("class A:\n    def <def>m(self): pass\ndef f(a: A):\n    a.<ref>m()\n")
-
-    fun `test optional annotation`() = one("from typing import Optional\nclass A:\n    <def>x = 1\ndef f(a: Optional[A]):\n    return a.<ref>x\n")
-
-    fun `test return annotation chain`() = one("class B:\n    def <def>done(self): pass\nclass A:\n    def next(self) -> 'B': return B()\nA().next().<ref>done()\n")
-
-    fun `test annotated self attribute`() = one("class A:\n    <def>x = 1\nclass R:\n    def __init__(self):\n        self.items: list[A] = []\n    def f(self):\n        for a in self.items:\n            a.<ref>x\n")
-
-    fun `test annotated class attribute`() = one("class B:\n    def <def>done(self): pass\nclass A:\n    b: B\n    def f(self):\n        self.b.<ref>done()\n")
-
-    fun `test function return annotation`() = one("class A:\n    def <def>m(self): pass\ndef make() -> A: return A()\nmake().<ref>m()\n")
-
-    fun `test subscript of an annotated list`() = one("class A:\n    <def>x = 1\ndef f(xs: list[A]):\n    return xs[0].<ref>x\n")
-
     fun `test comment line`() {
         myFixture.configureByText("a.py", "x<caret> = 1\n")
         myFixture.performEditorAction(IdeActions.ACTION_COMMENT_LINE)

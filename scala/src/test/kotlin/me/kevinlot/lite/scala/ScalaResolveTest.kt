@@ -656,4 +656,9 @@ class ScalaResolveTest : ScalaTestCase() {
         assertEquals("ShapeScenarios.scala: private def shape(id: String) =", target(scenarios, "\$id", 1))
         assertEquals("Settings.scala: val baseUrl: String = sys.props.getOrElse(\"baseUrl\", \"http://localhost:8080\")", target("src/test/scala/playground/config/Settings.scala", "baseUrl\$path"))
     }
+
+    fun `test annotation class`() = one("""
+        class <def>ScenarioName(name: String) extends scala.annotation.StaticAnnotation
+        class A { @<ref>ScenarioName("x") val scn = 1 }
+    """)
 }

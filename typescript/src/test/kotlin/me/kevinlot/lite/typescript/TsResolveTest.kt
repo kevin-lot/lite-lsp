@@ -228,4 +228,6 @@ class TsResolveTest : TsTestCase() {
         val file = myFixture.configureByText("a.ts", "x = " + "(".repeat(depth) + "1" + ")".repeat(depth) + ";\nconst after = 1;")
         assertNotNull(PsiTreeUtil.findChildrenOfType(file, TsNamedDecl::class.java).firstOrNull { it.name == "after" })
     }
+
+    fun `test annotated parameter`() = one("class A { <def>x = 1 }\nfunction f(a: A) { return a.<ref>x; }")
 }
