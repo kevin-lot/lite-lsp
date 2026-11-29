@@ -76,7 +76,7 @@ class DartSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
     override fun getSyntaxHighlighter(project: Project?, virtualFile: VirtualFile?): SyntaxHighlighter = DartSyntaxHighlighter()
 }
 
-/** Structure only (no resolve): declarations, called names, types, annotations, and the keywords Dart also accepts as names. */
+/** Structure only (no resolve): declarations, called names, types and constructor calls, members after a dot, annotations, and the keywords Dart also accepts as names. */
 class DartHighlightingAnnotator : Annotator {
     override fun annotate(element: PsiElement, holder: AnnotationHolder) {
         when {
@@ -96,16 +96,35 @@ class DartHighlightingAnnotator : Annotator {
         else -> null
     }
 
+    /**
+     * A qualified name nests: `a.b.c` is a reference holding the reference `a.b`, a dot and `c`. Without resolve, a name
+     * written like a type (`Text`, `_BadgeState`, `T`) is one: a constructor call, a static access (`Colors.blue`).
+     */
     private fun referenceColor(ref: DartRef): TextAttributesKey? {
-        val whole = ref.parent.takeIf { it.isA(T.REFERENCE_EXPRESSION) && it.lastChild == ref } ?: ref
-        val owner = whole.parent
+        val top = generateSequence<PsiElement>(ref) { e -> e.parent.takeIf { it.isA(T.REFERENCE_EXPRESSION) } }.last()
+        val owner = top.parent
+        val afterDot = ref.parent.isA(T.REFERENCE_EXPRESSION) && ref.parent.lastChild == ref
+        val tail = ref == top || (ref.parent == top && afterDot)
         return when {
             ref.isA(T.PARAMETER_NAME_REFERENCE_EXPRESSION) -> DartColors.PARAMETER
             owner.isA(T.METADATA) -> DartColors.ANNOTATION
-            owner.isA(T.SIMPLE_TYPE) -> DartColors.TYPE
-            owner.isA(T.CALL_EXPRESSION) && owner.firstChild == whole -> DartColors.FUNCTION_CALL
+            // a type: `int`, `Widget`, `m.Widget` (import prefix), `EdgeInsets.all` (a named constructor)
+            owner.isA(T.SIMPLE_TYPE) -> when {
+                ref == top || isTypeName(ref.text) -> DartColors.TYPE
+                afterDot -> DartColors.FUNCTION_CALL
+                else -> null
+            }
+            isTypeName(ref.text) -> DartColors.TYPE
+            owner.isA(T.CALL_EXPRESSION) && owner.firstChild == top && tail -> DartColors.FUNCTION_CALL
+            afterDot -> DartColors.FIELD
             else -> null
         }
+    }
+
+    /** `Text`, `_BadgeState`, `T`: an upper-case initial (after `_`), not a constant written `MAX_SIZE`. */
+    private fun isTypeName(name: String): Boolean {
+        val bare = name.trimStart('_')
+        return bare.firstOrNull()?.isUpperCase() == true && (bare.length == 1 || bare.any { it.isLowerCase() })
     }
 
     private companion object {

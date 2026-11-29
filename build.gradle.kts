@@ -7,7 +7,7 @@ plugins {
 
 allprojects {
     group = "me.kevinlot"
-    version = "0.46.5"
+    version = "0.46.6"
 }
 
 repositories {

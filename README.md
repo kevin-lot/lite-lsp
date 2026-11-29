@@ -258,6 +258,9 @@ Scala 2 and the common Scala 3 syntax: `.scala`, `.sc`, `.sbt`.
 
 `.dart`, parsed with the grammar of the official Dart plugin (Dart 3: records, patterns, class modifiers, extension types).
 
+- **Highlighting**, without resolve: a name written like a type (`Text`, `_BadgeState`, `T`) is one, so constructor
+  calls and static accesses (`Colors.blue`) are colored as types and a named constructor (`EdgeInsets.all`) as a call;
+  a member after a dot (`b.title`) as a field; import prefixes and constants written `MAX_SIZE` stay plain.
 - **Click**: locals declared before the use, local functions, parameters, closure parameters, `for` / `for in` and
   `catch` variables, the variables a pattern binds (`final (a, b) = …`, `case int n when …`, `if (x case final T v)`),
   type parameters, names inside strings (`'$name ${expr}'`); `this.x` and `super.x` parameters → the field or the
