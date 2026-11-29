@@ -60,6 +60,9 @@ The first build creates `.intellijPlatform/` (~4 GB, gitignored).
   by file, never to the whole tree at once: a change that touches a `.kt` / `.kts` file runs
   `mise exec -- ktlint --format <file>` on it and fixes what is left (`mise exec -- ktlint <file>` then reports
   nothing). `src/upstream/` is left out; tests keep their backtick names.
+- Kotlin writing (not formatting: ktlint accepts both): a function whose expression body does not fit on the line of
+  its declaration gets a block body, with a named temporary variable and a `return`, rather than a body wrapped after
+  `=`. Same rule as ktlint's: only in the files a change touches.
 - A feature or language change updates, in the same change:
   - `README.md` (feature tables, limits, layout);
   - the HTML description in `src/main/resources/META-INF/plugin.xml`, grouped by feature, with the official plugin

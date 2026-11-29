@@ -17,26 +17,25 @@ class MdResolveTest : MdTestCase() {
     private fun noReference(vararg files: Pair<String, String>) = resolve.noReference(*files)
 
     fun `test structure`() {
-        val file =
-            myFixture.configureByText(
-                "a.md",
-                """
-                ---
-                title: x
-                ---
-                # Title
-                Some *emphasis*, **strong**, ~~gone~~, `code`, snake_case_name and 2*3*4.
-                - [ ] task with [link](other.md#part) and ![img](logo.png)
-                > quote with <https://example.com> and https://example.com/path.
-                ```kotlin
-                fun main() { println("# not a header") }
-                ```
-                | a | b |
-                |---|---|
-                [ref]: https://example.com "Title"
-                ## Second
-                """.trimIndent(),
-            )
+        val file = myFixture.configureByText(
+            "a.md",
+            """
+            ---
+            title: x
+            ---
+            # Title
+            Some *emphasis*, **strong**, ~~gone~~, `code`, snake_case_name and 2*3*4.
+            - [ ] task with [link](other.md#part) and ![img](logo.png)
+            > quote with <https://example.com> and https://example.com/path.
+            ```kotlin
+            fun main() { println("# not a header") }
+            ```
+            | a | b |
+            |---|---|
+            [ref]: https://example.com "Title"
+            ## Second
+            """.trimIndent(),
+        )
         assertEquals(listOf("Title", "Second"), PsiTreeUtil.findChildrenOfType(file, MdHeader::class.java).map { it.name })
         assertEquals(1, PsiTreeUtil.findChildrenOfType(file, MdCodeBlock::class.java).size)
         assertEquals(
@@ -74,22 +73,20 @@ class MdResolveTest : MdTestCase() {
 
     fun `test link to file`() = toFile("docs/setup.md", "docs/setup.md" to "# Setup", "README.md" to "See [setup](<ref>docs/setup.md).")
 
-    fun `test link to header of other file`() =
-        check(
-            "docs/setup.md" to "# Intro\n## <def>Getting Started",
-            "README.md" to "[go](docs/setup.md#<ref>getting-started)",
-        )
+    fun `test link to header of other file`() = check(
+        "docs/setup.md" to "# Intro\n## <def>Getting Started",
+        "README.md" to "[go](docs/setup.md#<ref>getting-started)",
+    )
 
     fun `test link to header of same file`() = check("README.md" to "# Intro\n## <def>Build & Run\nSee [build](#<ref>build--run).")
 
     fun `test link to a repeated header`() = check("README.md" to "# Setup\ntext\n# <def>Setup\nSee [again](#<ref>setup-1).")
 
-    fun `test link to parent folder file`() =
-        toFile(
-            "src/main.rs",
-            "src/main.rs" to "fn main() {}",
-            "docs/guide.md" to "[main](../<ref>src/main.rs)",
-        )
+    fun `test link to parent folder file`() = toFile(
+        "src/main.rs",
+        "src/main.rs" to "fn main() {}",
+        "docs/guide.md" to "[main](../<ref>src/main.rs)",
+    )
 
     fun `test encoded path`() = toFile("docs/my notes.md", "docs/my notes.md" to "x", "README.md" to "[n](docs/<ref>my%20notes.md)")
 
@@ -103,23 +100,23 @@ class MdResolveTest : MdTestCase() {
 
     fun `test external link has no reference`() = noReference("README.md" to "[x](<ref>https://example.com/a.md)")
 
-    fun `test link text wrapped over two lines`() =
-        toFile(
-            "docs/setup.md",
-            "docs/setup.md" to "# Setup",
-            "README.md" to "see [the setup\nguide](<ref>docs/setup.md)",
-        )
+    fun `test link text wrapped over two lines`() = toFile(
+        "docs/setup.md",
+        "docs/setup.md" to "# Setup",
+        "README.md" to "see [the setup\nguide](<ref>docs/setup.md)",
+    )
 
-    fun `test wrapped link text in a quote`() =
-        toFile(
-            "docs/setup.md",
-            "docs/setup.md" to "# Setup",
-            "README.md" to "> see [the setup\n> guide](<ref>docs/setup.md)",
-        )
+    fun `test wrapped link text in a quote`() = toFile(
+        "docs/setup.md",
+        "docs/setup.md" to "# Setup",
+        "README.md" to "> see [the setup\n> guide](<ref>docs/setup.md)",
+    )
 
     fun `test link text does not wrap over a blank line or into a block`() {
-        fun destinations(text: String) =
-            PsiTreeUtil.findChildrenOfType(myFixture.configureByText("a.md", text), MdLinkDestination::class.java).map { it.dest }
+        fun destinations(text: String): List<String> {
+            val file = myFixture.configureByText("a.md", text)
+            return PsiTreeUtil.findChildrenOfType(file, MdLinkDestination::class.java).map { it.dest }
+        }
         assertEmpty(destinations("see [the setup\n\nguide](docs/setup.md)"))
         assertEmpty(destinations("see [the setup\n- guide](docs/setup.md)"))
         assertEmpty(destinations("# see [the setup\nguide](docs/setup.md)"))
@@ -128,38 +125,36 @@ class MdResolveTest : MdTestCase() {
 
     fun `test link to a setext header`() = check("README.md" to "<def>Getting Started\n-----\ntext\n\nSee [x](#<ref>getting-started).")
 
-    fun `test link to a setext header of other file`() =
-        check(
-            "docs/setup.md" to "Intro\n=====\n\n<def>Build & Run\n---\n",
-            "README.md" to "[go](docs/setup.md#<ref>build--run)",
-        )
+    fun `test link to a setext header of other file`() = check(
+        "docs/setup.md" to "Intro\n=====\n\n<def>Build & Run\n---\n",
+        "README.md" to "[go](docs/setup.md#<ref>build--run)",
+    )
 
     fun `test setext headers`() {
-        val file =
-            myFixture.configureByText(
-                "a.md",
-                """
-                Title
-                =====
-                text
+        val file = myFixture.configureByText(
+            "a.md",
+            """
+            Title
+            =====
+            text
 
-                ---
-                Sub title
-                ---
-                - item
-                ---
-                # Atx
-                ---
-                > quote
-                ---
-                ```
-                code
-                ```
-                ---
-                | a |
-                ===
-                """.trimIndent(),
-            )
+            ---
+            Sub title
+            ---
+            - item
+            ---
+            # Atx
+            ---
+            > quote
+            ---
+            ```
+            code
+            ```
+            ---
+            | a |
+            ===
+            """.trimIndent(),
+        )
         val headers = PsiTreeUtil.findChildrenOfType(file, MdHeader::class.java)
         assertEquals(listOf("Title" to 1, "Sub title" to 2, "Atx" to 1), headers.map { it.name to it.level })
         assertEquals(listOf("---", "---", "---", "---", "---"), tokens(file.text).filter { it.first == "HR" }.map { it.second })
@@ -169,33 +164,29 @@ class MdResolveTest : MdTestCase() {
 
     fun `test link to a line range`() = check("src/Foo.txt" to "a\nb\n<def>c\nd\n", "README.md" to "[x](src/Foo.txt#<ref>L3-L4)")
 
-    fun `test link to a line keeps its file reference`() =
-        toFile(
-            "src/Foo.txt",
-            "src/Foo.txt" to "a\nb\n",
-            "README.md" to "[x](<ref>src/Foo.txt#L2)",
-        )
+    fun `test link to a line keeps its file reference`() = toFile(
+        "src/Foo.txt",
+        "src/Foo.txt" to "a\nb\n",
+        "README.md" to "[x](<ref>src/Foo.txt#L2)",
+    )
 
-    fun `test link without the markdown extension`() =
-        toFile(
-            "docs/setup.md",
-            "docs/setup.md" to "# Setup",
-            "README.md" to "[x](<ref>docs/setup)",
-        )
+    fun `test link without the markdown extension`() = toFile(
+        "docs/setup.md",
+        "docs/setup.md" to "# Setup",
+        "README.md" to "[x](<ref>docs/setup)",
+    )
 
-    fun `test link without the markdown extension to a header`() =
-        check(
-            "docs/setup.md" to "# <def>Setup",
-            "README.md" to "[x](docs/setup#<ref>setup)",
-        )
+    fun `test link without the markdown extension to a header`() = check(
+        "docs/setup.md" to "# <def>Setup",
+        "README.md" to "[x](docs/setup#<ref>setup)",
+    )
 
-    fun `test a file named like the link wins over its markdown twin`() =
-        toFile(
-            "docs/setup",
-            "docs/setup" to "x",
-            "docs/setup.md" to "# Setup",
-            "README.md" to "[x](<ref>docs/setup)",
-        )
+    fun `test a file named like the link wins over its markdown twin`() = toFile(
+        "docs/setup",
+        "docs/setup" to "x",
+        "docs/setup.md" to "# Setup",
+        "README.md" to "[x](<ref>docs/setup)",
+    )
 
     fun `test click on a line anchor opens the file at that line`() {
         myFixture.addFileToProject("src/Foo.txt", "a\nb\nc\nd\n")
@@ -205,32 +196,28 @@ class MdResolveTest : MdTestCase() {
         assertEquals("Foo.txt" to 4, editor?.virtualFile?.name to editor?.caretModel?.offset)
     }
 
-    fun `test code span naming a unique project file`() =
-        toFile(
-            "src/deep/MdLexer.kt",
-            "src/deep/MdLexer.kt" to "x",
-            "docs/a.md" to "See `<ref>MdLexer.kt`.",
-        )
+    fun `test code span naming a unique project file`() = toFile(
+        "src/deep/MdLexer.kt",
+        "src/deep/MdLexer.kt" to "x",
+        "docs/a.md" to "See `<ref>MdLexer.kt`.",
+    )
 
-    fun `test code span with a path relative to the document`() =
-        toFile(
-            "docs/setup.md",
-            "docs/setup.md" to "# Setup",
-            "README.md" to "See `<ref>docs/setup.md`.",
-        )
+    fun `test code span with a path relative to the document`() = toFile(
+        "docs/setup.md",
+        "docs/setup.md" to "# Setup",
+        "README.md" to "See `<ref>docs/setup.md`.",
+    )
 
-    fun `test code span with a path from the project root`() =
-        toFile(
-            "tools/upstream.py",
-            "tools/upstream.py" to "x",
-            "docs/deep/a.md" to "Run ``<ref>tools/upstream.py``.",
-        )
+    fun `test code span with a path from the project root`() = toFile(
+        "tools/upstream.py",
+        "tools/upstream.py" to "x",
+        "docs/deep/a.md" to "Run ``<ref>tools/upstream.py``.",
+    )
 
-    fun `test code span naming a symbol has no reference`() =
-        noReference(
-            "src/MdLexer.kt" to "x",
-            "README.md" to "See `<ref>MdLexer` and `a.b()`.",
-        )
+    fun `test code span naming a symbol has no reference`() = noReference(
+        "src/MdLexer.kt" to "x",
+        "README.md" to "See `<ref>MdLexer` and `a.b()`.",
+    )
 
     fun `test code span with code has no reference`() = noReference("README.md" to "See `<ref>val a = b / c`.")
 
@@ -243,12 +230,11 @@ class MdResolveTest : MdTestCase() {
         spans.forEach { assertNull(it.text, it.reference?.resolve()) }
     }
 
-    fun `test image inside a link`() =
-        toFile(
-            "docs/logo.png",
-            "docs/logo.png" to "x",
-            "README.md" to "[![logo](<ref>docs/logo.png)](https://example.com) text",
-        )
+    fun `test image inside a link`() = toFile(
+        "docs/logo.png",
+        "docs/logo.png" to "x",
+        "README.md" to "[![logo](<ref>docs/logo.png)](https://example.com) text",
+    )
 
     fun `test image inside a link keeps the outer destination`() {
         val file = myFixture.configureByText("a.md", "[![logo](docs/logo.png) text](other.md)")
@@ -287,12 +273,11 @@ class MdResolveTest : MdTestCase() {
 
     fun `test html link to a header`() = check("docs/x.md" to "# <def>Part", "README.md" to "See <a href=\"docs/x.md#<ref>part\">x</a>.")
 
-    fun `test html image inside a link`() =
-        toFile(
-            "docs/a.png",
-            "docs/a.png" to "x",
-            "README.md" to "[<img src=\"<ref>docs/a.png\">](https://example.com)",
-        )
+    fun `test html image inside a link`() = toFile(
+        "docs/a.png",
+        "docs/a.png" to "x",
+        "README.md" to "[<img src=\"<ref>docs/a.png\">](https://example.com)",
+    )
 
     fun `test external html link has no reference`() = noReference("README.md" to "<a href=\"<ref>https://example.com/a.md\">x</a>")
 

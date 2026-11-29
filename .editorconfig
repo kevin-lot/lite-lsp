@@ -5,6 +5,9 @@ root = true
 [*.{kt,kts}]
 ktlint_code_style = ktlint_official
 max_line_length = 140
+# a body or a value starts on the line of its `=` when it fits there (ktlint_official breaks the line after `=`)
+ktlint_function_signature_body_expression_wrapping = default
+ktlint_standard_multiline-expression-wrapping = disabled
 
 # imported by tools/import_<module>.py: never edited by hand
 [**/src/upstream/**]
