@@ -1,6 +1,6 @@
 # mise tasks: the `run` of each task is read as shell
 [tools]
-node = "22"
+node = "24"
 
 [tasks.check]
 description = "Syntax checks of the playground"

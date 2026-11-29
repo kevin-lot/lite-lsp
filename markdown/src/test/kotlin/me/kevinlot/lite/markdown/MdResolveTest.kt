@@ -145,7 +145,7 @@ class MdResolveTest : MdTestCase() {
 
     fun `test code span with a path relative to the document`() = toFile("docs/setup.md", "docs/setup.md" to "# Setup", "README.md" to "See `<ref>docs/setup.md`.")
 
-    fun `test code span with a path from the project root`() = toFile("tools/ide_diet.py", "tools/ide_diet.py" to "x", "docs/deep/a.md" to "Run ``<ref>tools/ide_diet.py``.")
+    fun `test code span with a path from the project root`() = toFile("tools/upstream.py", "tools/upstream.py" to "x", "docs/deep/a.md" to "Run ``<ref>tools/upstream.py``.")
 
     fun `test code span naming a symbol has no reference`() = noReference("src/MdLexer.kt" to "x", "README.md" to "See `<ref>MdLexer` and `a.b()`.")
 

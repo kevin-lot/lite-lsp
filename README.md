@@ -738,8 +738,7 @@ A Terraform module is a folder: its `.tf`/`.tfvars` files share their names. A T
    *Marketplace* tab. The IDE then offers each new release as an update. Without it: `./gradlew buildPlugin` →
    *Install Plugin from Disk…* → `build/distributions/lite-<version>.zip`.
 2. Disable the plugins in the *Replaces* column of [the table above](#supported-languages-and-formats): they register
-   the same file extensions. [`tools/ide_diet.py`](tools/ide_diet.py) does it, together with every other non-essential
-   plugin.
+   the same file extensions.
 3. Rust std navigation: `rustup component add rust-src`.
 
 ### Project boundaries (same rule for every language)
@@ -797,7 +796,7 @@ buildSrc/   `lite.module` convention (local IDE, JBR 25, platform test framework
             parser (`liteGrammar { lexer(…); parser(…) }`, LiteGrammar.kt)
 playground/ manual test project: one small project per language and format (see its README)
 tools/      import scripts for the upstream grammars (pinned commits and shared helpers in upstream.py: `Target`, the
-            module an import writes into), plugin diet script
+            module an import writes into)
 ```
 
 Each language module depends on `core` only (QML also on `typescript`, for the JavaScript it embeds); adding a

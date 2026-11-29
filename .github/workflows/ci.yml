@@ -27,12 +27,14 @@ jobs:
     outputs:
       version: ${{ steps.plugin.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Java 25 from mise.toml, as on a developer machine (JAVA_HOME runs Gradle and is the toolchain)
-      - uses: jdx/mise-action@v2
-      # the IntelliJ IDEA of `platformVersion` (~4 GB) is downloaded once, then restored from the cache
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: jdx/mise-action@v5
+      # the IntelliJ IDEA of `platformVersion` (~4 GB) is downloaded once, then restored from the cache. `basic`: the open
+      # source (MIT) cache over actions/cache; the default, `enhanced`, is a proprietary component under Gradle's terms of use
+      - uses: gradle/actions/setup-gradle@v6
         with:
+          cache-provider: basic
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       # updatePlugins.xml points at the zip of the release v<version> (the release job publishes both). A virtual
       # display (xvfb) for the tests that open Swing components (the Markdown preview); --continue: every module reports.
@@ -46,14 +48,14 @@ jobs:
           zip=$(ls build/distributions/lite-*.zip)
           version=${zip##*/lite-}
           echo "version=${version%.zip}" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: plugin
           path: |
             build/distributions/lite-${{ steps.plugin.outputs.version }}.zip
             build/distributions/updatePlugins.xml
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: test-reports
@@ -69,7 +71,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.build.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Is this version released?
@@ -81,7 +83,7 @@ jobs:
           else
             echo "done=false" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: steps.released.outputs.done == 'false'
         with:
           name: plugin

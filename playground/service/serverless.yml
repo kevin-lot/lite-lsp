@@ -12,7 +12,7 @@ custom:
   limits: ${file(./config/shared.yml):limits}
 provider:
   name: aws
-  runtime: nodejs22.x
+  runtime: nodejs24.x
   environment:
     TABLE: ${self:custom.tables.orders}
     MAX: ${self:custom.limits.max}

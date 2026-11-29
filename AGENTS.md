@@ -20,7 +20,7 @@ IntelliJ plugins as possible and replace them with this one light plugin.
   tests of `formats` load `shell`, for the scripts other formats hold (YAML `run:`, Dockerfile, Makefile, justfile).
 - When an official plugin is enabled alongside, Lite has won the file-type conflicts in tests, except for the name
   `Dockerfile`, which the bundled Docker plugin takes there: test our Dockerfile format through `Containerfile`. The
-  intended setup still disables the official plugins (`tools/ide_diet.py`). The bundled JavaScript plugin also links
+  intended setup still disables the official plugins. The bundled JavaScript plugin also links
   the scripts of a `package.json` there: test our references by class (`PackageScriptReference`) or by range.
 
 ## Commands
