@@ -740,7 +740,8 @@ A Terraform module is a folder: its `.tf`/`.tfvars` files share their names. A T
 
 1. Settings → Plugins → ⚙ → *Manage Plugin Repositories…* → add
    `https://github.com/kevin-lot/lite-lsp/releases/latest/download/updatePlugins.xml`, then install *Lite* from the
-   *Marketplace* tab. The IDE then offers each new release as an update. Without it: `./gradlew buildPlugin` →
+   *Marketplace* tab. The IDE then offers each new release as an update; installing one restarts the IDE (Lite is not
+   reloaded in place: the element types of an unloaded plugin are never freed, and a few reloads fill their registry). Without it: `./gradlew buildPlugin` →
    *Install Plugin from Disk…* → `build/distributions/lite-<version>.zip`.
 2. Disable the plugins in the *Replaces* column of [the table above](#supported-languages-and-formats): they register
    the same file extensions.

@@ -1,4 +1,6 @@
-<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
+<!-- require-restart: an update restarts the IDE instead of reloading Lite. Unloaded element types are never freed (the
+     registry of the platform holds 32767), and Lite registers thousands: a few reloads fill it up. -->
+<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude" require-restart="true">
     <id>me.kevinlot.lite</id>
     <name>Lite</name>
     <vendor email="mail@kevinlot.me">Kevin Lot</vendor>
