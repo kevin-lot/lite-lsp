@@ -1,0 +1,6 @@
+<!-- Ctrl/Cmd+Click in IntelliJ plugin descriptors (classes, xi:include, config-file): needs the XML and HTML plugin. -->
+<idea-plugin>
+    <extensions defaultExtensionNs="com.intellij">
+        <psi.referenceContributor language="XML" implementation="me.kevinlot.lite.formats.config.PluginDescriptorContributor"/>
+    </extensions>
+</idea-plugin>

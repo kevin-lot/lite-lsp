@@ -1,0 +1,6 @@
+<idea-plugin>
+    <projectListeners>
+        <listener class="playground.plugin.ShapeTerminalListener"
+                  topic="com.intellij.terminal.frontend.toolwindow.TerminalTabsManagerListener"/>
+    </projectListeners>
+</idea-plugin>

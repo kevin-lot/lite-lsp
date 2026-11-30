@@ -1,0 +1,5 @@
+<idea-plugin>
+    <extensions defaultExtensionNs="com.intellij">
+        <fileType name="Shape" implementationClass="playground.plugin.ShapeFileType" extensions="shape"/>
+    </extensions>
+</idea-plugin>

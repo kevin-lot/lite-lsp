@@ -60,6 +60,7 @@ formatting, run/debug and build tool windows: none, by design.
 | | [Properties](#configuration-and-data-formats) | yes | yes | Properties |
 | | [TOML](#configuration-and-data-formats) | `Cargo.toml`, Gradle version catalogs | yes | Toml |
 | | [CODEOWNERS](#configuration-and-data-formats) | paths | — | — |
+| | [IntelliJ plugin descriptors](#intellij-plugin-descriptors) | classes, `xi:include`, `config-file` | usages of a class; rename follows | Plugin DevKit (its XML part) |
 | | [Ignore files](#configuration-and-data-formats) | paths | — | .ignore |
 | **Styles** | [CSS](#configuration-and-data-formats) | yes | yes | CSS |
 | | [Sass (indented syntax)](#configuration-and-data-formats) | yes | yes | Sass |
@@ -630,6 +631,19 @@ OpenAPI v1 (Swagger 1.2), v2 (Swagger 2.0) and v3.x, in YAML and JSON files: eve
 - **Rename / Usages**: renaming a key updates the `$ref`s of every file, YAML and JSON.
 - JSON files stay with IntelliJ's JSON plugin; Lite adds the `$ref` navigation to them.
 
+### IntelliJ plugin descriptors
+
+An XML file whose root is `<idea-plugin>` (`plugin.xml` and the files it includes), with the XML and HTML plugin.
+
+- **Click**: a class written in full (`implementationClass="me.x.Foo"`, `serviceImplementation`, `class`, `topic`…)
+  → its declaration among the project's sources, in any language: the files holding the name (word index) whose
+  `package` matches and which declare it (`class`, `object`, `interface`…), several classes per file included;
+  `me.x.Outer$Inner` → the nested class. `xi:include href="/META-INF/lite-rust.xml"` and `depends config-file="…"`
+  → the descriptor, by path from the file or among the project's `META-INF` folders.
+- **Rename / Usages**: Find Usages of a class lists the descriptors naming it; renaming it rewrites the last name only.
+- **Limits**: platform and library classes have no target (only the project's sources are read); no link outside a
+  descriptor. The Java plugin links a full name to a Java class in any XML file itself; Lite adds Kotlin and the rest.
+
 ## Specifications
 
 ### Gherkin
@@ -823,6 +837,7 @@ formats/    configuration and data formats: a rule-based lexer and a generic dec
             at the root of the package), one short declaration per format in a sub-package per family: `config`,
             `infra`, `build`, `template`, `diagram`, `spec`, `data`; `$ref` JSON pointers (YAML here, JSON with the JSON plugin);
             HTML `<script>`/`<style>` injection (with the XML/HTML plugin);
+            links of IntelliJ plugin descriptors: classes, includes (with the XML/HTML plugin);
             CSV / TSV table preview (Swing, beside the editor);
             cron expressions: a small language (lexer, parser) injected into YAML and HCL values;
             scripts held by YAML, Dockerfile, Makefile, justfile, mise tasks and `package.json` read as Lite Shell

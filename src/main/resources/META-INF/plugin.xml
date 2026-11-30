@@ -50,6 +50,7 @@
   <tr><td>Jinja2 (.j2, .jinja, .jinja2)</td><td>variables (set, for, macro parameters), macros, imported macros, include/import/extends &rarr; file; default or &lt;% %&gt; / &lt;&lt; &gt;&gt; delimiters; surrounding text colored as the generated format</td><td>&ndash;</td></tr>
   <tr><td>Mermaid (.mermaid, .mmd, Markdown blocks)</td><td>identifiers of flowchart, sequence, state, class and ER diagrams &rarr; first appearance; :::name &rarr; classDef; drawn in the Markdown preview only</td><td>Mermaid</td></tr>
   <tr><td>Mustache (.mustache)</td><td>{{&gt; partial}} &rarr; partial file</td><td>Handlebars/Mustache</td></tr>
+  <tr><td>IntelliJ plugin descriptors (plugin.xml)</td><td>classes written in full &rarr; their declaration (Kotlin, Java…), xi:include and config-file &rarr; the descriptor; rename follows</td><td>Plugin DevKit (its XML part)</td></tr>
   <tr><td>OpenAPI v1 (Swagger 1.2), v2, v3 &mdash; YAML and JSON</td><td>$ref &rarr; key / file (JSON pointers, other files, mapping), Swagger 1.2 models; rename follows</td><td>OpenAPI Specifications</td></tr>
   <tr><td>KDL</td><td>&ndash;</td><td>KDL Document Language</td></tr>
   <tr><td>INI, .editorconfig, .gitconfig, systemd units</td><td>&ndash;</td><td>Ini</td></tr>
@@ -110,6 +111,7 @@ and Google's well-known types (BSD-3). Everything else written for Lite.</p>
     <!-- `<script>`/`<style>` of HTML: only with the XML and HTML plugin (always there in IntelliJ IDEA). -->
     <depends optional="true" config-file="lite-angular.xml">com.intellij.xml</depends>
     <depends optional="true" config-file="lite-html.xml">com.intellij.xml</depends>
+    <depends optional="true" config-file="lite-xml.xml">com.intellij.xml</depends>
     <depends optional="true" config-file="lite-json.xml">com.intellij.modules.json</depends>
     <!-- Keys given back to the program in the IDE's terminal: only with the Terminal plugin. -->
     <depends optional="true" config-file="lite-terminal.xml">org.jetbrains.plugins.terminal</depends>

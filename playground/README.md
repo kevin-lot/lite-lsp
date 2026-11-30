@@ -36,6 +36,7 @@ real repositories. Everything below is a **Ctrl+Click** target.
 | File | Format | Try |
 |---|---|---|
 | [Makefile](Makefile), [build/common.mk](build/common.mk) | Makefile | `$(IMAGE)` → common.mk, `check` prerequisites → their rules, `.PHONY` names, source files in prerequisites |
+| [plugin/…/plugin.xml](plugin/src/main/resources/META-INF/plugin.xml) | IntelliJ plugin descriptor | `playground.plugin.ShapeStartup` → the Kotlin class (several in [Shapes.kt](plugin/src/main/kotlin/playground/plugin/Shapes.kt)), `href` → playground-shapes.xml, `config-file` → playground-terminal.xml; the `topic` (a platform class) has no target |
 | [web/package.json](web/package.json) | npm scripts (JSON) | each script is shell; in `ci`, `yarn check` / `npm run build` / `npm test` → their script |
 | [backend/rust/Cargo.toml](backend/rust/Cargo.toml) | Cargo.toml (TOML) | `"shapes"` in `[features]` → the feature, `path = "src/lib.rs"` → the file |
 | [backend/kotlin/gradle/libs.versions.toml](backend/kotlin/gradle/libs.versions.toml) | version catalog (TOML) | `version.ref = "junit"` → `[versions]`, the items of `testing` → the libraries; `libs.junit.api` in [build.gradle.kts](backend/kotlin/build.gradle.kts) → the entry |

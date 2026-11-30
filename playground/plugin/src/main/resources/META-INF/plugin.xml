@@ -1,0 +1,14 @@
+<!-- An IntelliJ plugin descriptor: Ctrl+Click on a class, an include or a config file. -->
+<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
+    <id>playground.plugin</id>
+    <name>Playground plugin</name>
+    <depends>com.intellij.modules.platform</depends>
+    <depends optional="true" config-file="playground-terminal.xml">org.jetbrains.plugins.terminal</depends>
+
+    <xi:include href="/META-INF/playground-shapes.xml" xpointer="xpointer(/idea-plugin/*)"/>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <postStartupActivity implementation="playground.plugin.ShapeStartup"/>
+        <applicationService serviceImplementation="playground.plugin.ShapeRegistry"/>
+    </extensions>
+</idea-plugin>
