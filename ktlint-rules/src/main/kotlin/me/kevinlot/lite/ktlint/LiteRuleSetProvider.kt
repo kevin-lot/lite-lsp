@@ -11,6 +11,7 @@ class LiteRuleSetProvider : RuleSetProviderV3(RuleSetId("lite")) {
             RuleProvider { ExpressionBodyRule() },
             RuleProvider { ChainWrappingRule() },
             RuleProvider { NoElseRule() },
+            RuleProvider { WhenEntryRule() },
         )
     }
 }

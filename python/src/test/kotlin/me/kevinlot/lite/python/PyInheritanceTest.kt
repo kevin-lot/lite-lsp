@@ -12,7 +12,8 @@ import me.kevinlot.lite.python.psi.PyNamedDecl
 
 /** Inheritance: Go to Implementation, an override to what it overrides, usages and rename through the overrides. */
 class PyInheritanceTest : PyTestCase() {
-    private val shapes = """
+    private val shapes =
+        """
         from abc import ABC, abstractmethod
 
         class Shape(ABC):
@@ -33,9 +34,10 @@ class PyInheritanceTest : PyTestCase() {
             def make(cls): return cls()
 
             async def load(self): pass
-    """.trimIndent() + "\n"
+        """.trimIndent() + "\n"
 
-    private val impl = """
+    private val impl =
+        """
         import pkg.shapes
         import pkg.shapes as s
         from pkg.shapes import Shape
@@ -75,7 +77,7 @@ class PyInheritanceTest : PyTestCase() {
         class Holder(Generic[Shape]):
             shape: Shape = Shape()
             def area(self): return 0
-    """.trimIndent() + "\n"
+        """.trimIndent() + "\n"
 
     private fun setup(): PsiFile {
         myFixture.addFileToProject("pkg/__init__.py", "")
@@ -83,27 +85,36 @@ class PyInheritanceTest : PyTestCase() {
         return myFixture.addFileToProject("pkg/shapes.py", shapes)
     }
 
-    private fun PsiElement.named(name: String, index: Int = 0): PyNamedDecl =
-        PsiTreeUtil.findChildrenOfType(this, PyNamedDecl::class.java).filter { it.name == name }[index]
+    private fun PsiElement.named(
+        name: String,
+        index: Int = 0,
+    ): PyNamedDecl = PsiTreeUtil.findChildrenOfType(this, PyNamedDecl::class.java).filter { it.name == name }[index]
 
-    private fun implementations(element: PsiElement): List<String> =
-        DefinitionsScopedSearch.search(element).findAll().map { it.text.substringBefore(':').trim() }.sorted()
+    private fun implementations(element: PsiElement): List<String> {
+        return DefinitionsScopedSearch.search(element).findAll().map { it.text.substringBefore(':').trim() }.sorted()
+    }
 
-    private fun owners(elements: Collection<PsiElement>): List<String> =
-        elements.map { PsiTreeUtil.getParentOfType(it, PyClass::class.java)?.name.orEmpty() }.sorted()
+    private fun owners(elements: Collection<PsiElement>): List<String> {
+        return elements.map { PsiTreeUtil.getParentOfType(it, PyClass::class.java)?.name.orEmpty() }.sorted()
+    }
 
     private fun file(path: String): PsiFile = requireNotNull(psiManager.findFile(myFixture.findFileInTempDir(path)))
 
     fun `test implementations of a class`() {
         val expected = listOf(
-            "class Aliased(Base)", "class Circle(pkg.shapes.Shape, object, metaclass=type)", "class Disc(Ring)", "class Qualified(s.Shape)",
-            "class Ring(Circle)", "class Square(Shape)",
+            "class Aliased(Base)",
+            "class Circle(pkg.shapes.Shape, object, metaclass=type)",
+            "class Disc(Ring)",
+            "class Qualified(s.Shape)",
+            "class Ring(Circle)",
+            "class Square(Shape)",
         )
         assertEquals(expected, implementations(setup().named("Shape")))
     }
 
     fun `test implementations of a generic base and a protocol`() {
-        val code = """
+        val code =
+            """
             from typing import Generic, Protocol, TypeVar
             T = TypeVar("T")
             class Sized(Protocol):
@@ -115,7 +126,7 @@ class PyInheritanceTest : PyTestCase() {
                 def measure(self) -> int: return 1
             class Other(Generic[Box]): pass
             class Meta(metaclass=Box): pass
-        """.trimIndent()
+            """.trimIndent()
         val all = declarations(code)
         assertEquals(listOf("class IntBox(Box[int], Sized)"), implementations(all.first { it.name == "Box" }))
         assertEquals(listOf("class IntBox(Box[int], Sized)"), implementations(all.first { it.name == "Sized" }))
@@ -139,7 +150,11 @@ class PyInheritanceTest : PyTestCase() {
         assertEquals("Shape", owners(listOfNotNull(file.named("area").reference?.resolve())).single())
         assertEquals("Circle", owners(listOfNotNull(file.named("area", 2).reference?.resolve())).single())
         listOf("sides", "name", "unit", "make", "load").forEach { name ->
-            assertEquals(name, "pkg/shapes.py", file.named(name).reference?.resolve()?.containingFile?.virtualFile?.path?.removePrefix("/src/"))
+            assertEquals(
+                name,
+                "pkg/shapes.py",
+                file.named(name).reference?.resolve()?.containingFile?.virtualFile?.path?.removePrefix("/src/"),
+            )
         }
         assertNull(file.named("area", 3).reference)
         assertNull(file.named("shape").reference)
@@ -149,13 +164,17 @@ class PyInheritanceTest : PyTestCase() {
     fun `test dunder methods do not override`() {
         setup()
         assertNull(file("impl.py").named("__init__").reference)
-        myFixture.configureByText("a.py", "class A:\n    def __repr__(self): return ''\nclass B(A):\n    def __re<caret>pr__(self): return 'b'\n")
+        myFixture.configureByText(
+            "a.py",
+            "class A:\n    def __repr__(self): return ''\nclass B(A):\n    def __re<caret>pr__(self): return 'b'\n",
+        )
         myFixture.renameElementAtCaret("__str__")
         myFixture.checkResult("class A:\n    def __repr__(self): return ''\nclass B(A):\n    def __str__(self): return 'b'\n")
     }
 
     fun `test multiple inheritance`() {
-        val code = """
+        val code =
+            """
             class A:
                 def run(self): pass
             class B:
@@ -164,7 +183,7 @@ class PyInheritanceTest : PyTestCase() {
             class C(A, B):
                 def run(self): pass
                 def stop(self): pass
-        """.trimIndent()
+            """.trimIndent()
         val all = declarations(code)
         val run = all.last { it.name == "run" }
         val targets = (run.reference as PsiPolyVariantReference).multiResolve(false).mapNotNull { it.element }
@@ -194,13 +213,20 @@ class PyInheritanceTest : PyTestCase() {
         myFixture.renameElement(base.named("area"), "surface")
         myFixture.renameElement(base.named("sides"), "edges")
         assertTrue(base.text.contains("def surface(self): ...") && base.text.contains("edges = 0"))
-        val expected = impl.replace("def area(self): return 0", "def kept(self): return 0").replace("area", "surface").replace("sides", "edges")
+        val expected = impl
+            .replace(
+                "def area(self): return 0",
+                "def kept(self): return 0",
+            )
+            .replace("area", "surface")
+            .replace("sides", "edges")
             .replace("def kept(self): return 0", "def area(self): return 0")
         assertEquals(expected + "Square().surface()\nDisc().surface()\nSquare.edges\n", use.text)
     }
 
     fun `test rename from an override renames the chain`() {
-        val before = """
+        val before =
+            """
             class A:
                 def run(self): pass
             class B(A):
@@ -212,7 +238,7 @@ class PyInheritanceTest : PyTestCase() {
             def f(a: A, c: C):
                 a.run()
                 c.run()
-        """.trimIndent()
+            """.trimIndent()
         myFixture.configureByText("a.py", before)
         myFixture.renameElementAtCaret("start")
         myFixture.checkResult(before.replace("<caret>", "").replace("run", "start"))

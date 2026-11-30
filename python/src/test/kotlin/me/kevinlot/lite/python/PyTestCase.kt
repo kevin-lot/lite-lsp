@@ -15,6 +15,7 @@ abstract class PyTestCase : BasePlatformTestCase() {
 
     protected fun unresolved(code: String) = resolve.none("main.py" to code)
 
-    protected fun declarations(code: String): List<PyNamedDecl> =
-        PsiTreeUtil.findChildrenOfType(myFixture.configureByText("a.py", code), PyNamedDecl::class.java).toList()
+    protected fun declarations(code: String): List<PyNamedDecl> {
+        return PsiTreeUtil.findChildrenOfType(myFixture.configureByText("a.py", code), PyNamedDecl::class.java).toList()
+    }
 }

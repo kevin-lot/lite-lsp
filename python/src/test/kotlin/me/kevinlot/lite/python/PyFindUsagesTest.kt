@@ -11,18 +11,34 @@ import me.kevinlot.lite.python.psi.PyNamedDecl
 
 /** Find Usages and its scopes. */
 class PyFindUsagesTest : PyTestCase() {
-    private fun usages(declaration: PyNamedDecl): List<String> =
-        ReferencesSearch.search(declaration).findAll().map { "${it.element.containingFile.name}:${it.element.textOffset}" }.sorted()
+    private fun usages(declaration: PyNamedDecl): List<String> {
+        return ReferencesSearch.search(declaration).findAll().map { "${it.element.containingFile.name}:${it.element.textOffset}" }.sorted()
+    }
 
     fun `test usage view names each kind`() {
         val provider = PyFindUsagesProvider()
         val all = declarations("import os\nclass A:\n    def m(self, p):\n        self.size = 1\ndef f(): pass\ncount = 0\n")
         val kinds = all.map { "${it.name}: ${provider.getType(it)}" }
-        assertEquals(listOf("os: name", "A: class", "m: method", "self: parameter", "p: parameter", "size: attribute", "f: function", "count: variable"), kinds)
+        assertEquals(
+            listOf(
+                "os: name",
+                "A: class",
+                "m: method",
+                "self: parameter",
+                "p: parameter",
+                "size: attribute",
+                "f: function",
+                "count: variable",
+            ),
+            kinds,
+        )
     }
 
     fun `test use scope of locals is their function`() {
-        val byName = declarations("limit = 1\nclass A:\n    def m(self, p):\n        local = lambda k: k\n        self.size = p\n").associateBy { it.name }
+        val byName = declarations(
+            "limit = 1\nclass A:\n    def m(self, p):\n        local = lambda k: k\n        self.size = p\n",
+        )
+            .associateBy { it.name }
         listOf("p", "local", "k").forEach { assertTrue(it, byName.getValue(it).useScope is LocalSearchScope) }
         listOf("limit", "A", "m", "size").forEach { assertFalse(it, byName.getValue(it).useScope is LocalSearchScope) }
         val provider = PyRefactoringSupportProvider()

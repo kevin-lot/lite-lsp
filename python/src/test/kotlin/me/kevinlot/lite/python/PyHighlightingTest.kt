@@ -37,7 +37,8 @@ class PyHighlightingTest : PyTestCase() {
     }
 
     fun `test tokens are colored`() = assertEquals(
-        "def:KEYWORD (:PARENTHESES ):PARENTHESES \"\"\"Doc.\"\"\":DOCSTRING return:KEYWORD [:BRACKETS 1:NUMBER 'a':STRING {:BRACES }:BRACES None:KEYWORD " +
+        "def:KEYWORD (:PARENTHESES ):PARENTHESES \"\"\"Doc.\"\"\":DOCSTRING return:KEYWORD " +
+            "[:BRACKETS 1:NUMBER 'a':STRING {:BRACES }:BRACES None:KEYWORD " +
             "]:BRACKETS # note:COMMENT",
         lexed("def f():\n    \"\"\"Doc.\"\"\"\n    return [1, 'a', {}, None]  # note\n").replace(Regex(" \\S+:OPERATOR"), ""),
     )

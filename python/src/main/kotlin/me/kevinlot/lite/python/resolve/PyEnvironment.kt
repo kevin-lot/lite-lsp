@@ -14,21 +14,27 @@ import com.intellij.openapi.roots.SyntheticLibrary
 import com.intellij.openapi.util.SimpleModificationTracker
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
-import java.io.File
-import java.util.concurrent.ConcurrentHashMap
 import me.kevinlot.lite.core.LiteEnvironment
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.LiteLibraryRoots
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * A Python project: its root (nearest `pyproject.toml`/`setup.py`/`setup.cfg`/`requirements.txt`, else the
  * highest folder with `src/` or `.git` below the content root), its import roots (`root`, `root/src`) and its
  * interpreter libraries: the venv's `site-packages` (`.venv`/`venv`) and the standard library.
  */
-data class PyProjectEnv(val root: String, val sourceRoots: List<String>, val libraryRoots: List<String>)
+data class PyProjectEnv(
+    val root: String,
+    val sourceRoots: List<String>,
+    val libraryRoots: List<String>,
+)
 
 @Service(Service.Level.PROJECT)
-class PyEnvironments(private val project: Project) : LiteEnvironment {
+class PyEnvironments(
+    private val project: Project,
+) : LiteEnvironment {
     val modificationTracker = SimpleModificationTracker()
     private val envs = ConcurrentHashMap<String, PyProjectEnv>()
     private val loading = ConcurrentHashMap.newKeySet<String>()
@@ -87,9 +93,13 @@ class PyEnvironments(private val project: Project) : LiteEnvironment {
         }
     }
 
-    private fun stdlibOf(python: String, root: String): String? {
+    private fun stdlibOf(
+        python: String,
+        root: String,
+    ): String? {
         val out = ExecUtil.execAndGetOutput(
-            GeneralCommandLine(python, "-c", "import sysconfig; print(sysconfig.get_paths()['stdlib'])").withWorkDirectory(root), 20_000,
+            GeneralCommandLine(python, "-c", "import sysconfig; print(sysconfig.get_paths()['stdlib'])").withWorkDirectory(root),
+            20_000,
         )
         return out.stdout.trim().takeIf { out.exitCode == 0 && File(it, "os.py").isFile }
     }
@@ -103,13 +113,19 @@ class PyEnvironments(private val project: Project) : LiteEnvironment {
 
     companion object {
         private val LOG = logger<PyEnvironments>()
+
         /** Python's project boundaries (same rule as every language, see [me.kevinlot.lite.core.ProjectLayout]). */
         val LAYOUT = me.kevinlot.lite.core.ProjectLayout(
             rootManifests = listOf("pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", "Pipfile"),
             outputDirs = setOf("build", "dist", "__pycache__", ".tox", ".nox", ".mypy_cache", ".pytest_cache", ".idea", "node_modules"),
         )
-        private val SCOPE = com.intellij.openapi.util.Key.create<com.intellij.psi.util.CachedValue<com.intellij.psi.search.GlobalSearchScope>>("lite.py.scope")
+        private val SCOPE = com.intellij.openapi.util.Key
+            .create<com.intellij.psi.util.CachedValue<com.intellij.psi.search.GlobalSearchScope>>(
+                "lite.py.scope",
+            )
+
         fun scopeOf(e: com.intellij.psi.PsiElement) = LAYOUT.scopeOf(e, SCOPE, PyLibraryOracle)
+
         fun getInstance(project: Project): PyEnvironments = project.service()
     }
 }

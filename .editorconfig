@@ -15,6 +15,8 @@ ktlint_standard_function-expression-body = disabled
 # replaced by lite:chain-wrapping: one link per line from the root on (ktlint keeps the root's properties on the first
 # line, and `}.map`)
 ktlint_standard_chain-method-continuation = disabled
+# replaced by lite:when-entry: braces on a branch that does not fit on the line of its `->`, whatever the other branches
+ktlint_standard_when-entry-bracing = disabled
 
 # imported by tools/import_<module>.py: never edited by hand
 [**/src/upstream/**]

@@ -846,7 +846,7 @@ src/        the plugin descriptor only: includes META-INF/lite-<module>.xml of e
 buildSrc/   `lite.module` convention (local IDE, JBR 25, platform test framework); `lite.grammar` for a generated lexer or
             parser (`liteGrammar { lexer(…); parser(…) }`, LiteGrammar.kt)
 playground/ manual test project: one small project per language and format (see its README)
-ktlint-rules/ the project's own ktlint rules (`lite:expression-body`, `lite:chain-wrapping`, `lite:no-else`), a jar for `ktlint --ruleset`, not part of the plugin
+ktlint-rules/ the project's own ktlint rules (`lite:expression-body`, `lite:chain-wrapping`, `lite:no-else`, `lite:when-entry`), a jar for `ktlint --ruleset`, not part of the plugin
 tools/      import scripts for the upstream grammars (pinned commits and shared helpers in upstream.py: `Target`, the
             module an import writes into)
 ```

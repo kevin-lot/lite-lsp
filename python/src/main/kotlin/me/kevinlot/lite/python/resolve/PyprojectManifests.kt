@@ -2,8 +2,8 @@ package me.kevinlot.lite.python.resolve
 
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
-import me.kevinlot.lite.core.ModuleRoots
 import me.kevinlot.lite.core.BuildManifests
+import me.kevinlot.lite.core.ModuleRoots
 import me.kevinlot.lite.core.dirs
 
 /**
@@ -19,7 +19,8 @@ class PyprojectManifests : BuildManifests() {
         val dir = manifest.parent
         val venvs = dir.dirs(".venv", "venv", "env").filter { it.findChild("pyvenv.cfg") != null }
         return ModuleRoots(
-            sources = dir.dirs("src"), tests = dir.dirs("tests", "test"),
+            sources = dir.dirs("src"),
+            tests = dir.dirs("tests", "test"),
             excluded = venvs + dir.dirs(".tox", ".nox", ".mypy_cache", ".pytest_cache", ".ruff_cache", "build", "dist"),
         )
     }

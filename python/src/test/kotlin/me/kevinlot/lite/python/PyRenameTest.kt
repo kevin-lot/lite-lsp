@@ -1,6 +1,5 @@
 package me.kevinlot.lite.python
 
-
 /** Rename. */
 class PyRenameTest : PyTestCase() {
     fun `test rename method follows calls`() {
@@ -30,7 +29,10 @@ class PyRenameTest : PyTestCase() {
     }
 
     fun `test rename instance attribute`() {
-        myFixture.configureByText("a.py", "class A:\n    def __init__(self):\n        self.si<caret>ze = 1\n    def n(self):\n        return self.size\n")
+        myFixture.configureByText(
+            "a.py",
+            "class A:\n    def __init__(self):\n        self.si<caret>ze = 1\n    def n(self):\n        return self.size\n",
+        )
         myFixture.renameElementAtCaret("width")
         myFixture.checkResult("class A:\n    def __init__(self):\n        self.width = 1\n    def n(self):\n        return self.width\n")
     }
