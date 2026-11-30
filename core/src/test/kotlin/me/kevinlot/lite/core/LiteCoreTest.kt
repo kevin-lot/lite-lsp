@@ -28,10 +28,10 @@ import com.intellij.util.indexing.ID
 import java.util.concurrent.atomic.AtomicInteger
 
 class LiteCoreTest : BasePlatformTestCase() {
-
     fun `test names validator`() {
         val v = object : LiteNamesValidator(setOf("fun", "val")) {
             override fun unescape(name: String) = name.removeSurrounding("`")
+
             override fun isEscaped(name: String) = name.startsWith("`")
         }
         assertTrue(v.isIdentifier("hello_1", null))
@@ -44,6 +44,7 @@ class LiteCoreTest : BasePlatformTestCase() {
 
     fun `test recursion guard limits depth`() {
         val guard = RecursionGuard(maxDepth = 3)
+
         fun dive(n: Int): Int = guard.run(n) { dive(n + 1) }
         assertEquals(3, dive(0))
     }
@@ -53,9 +54,11 @@ class LiteCoreTest : BasePlatformTestCase() {
         val element: PsiElement = myFixture.configureByText("a.txt", "x")
         val oracle = object : LibraryOracle {
             override fun isLibrary(e: PsiElement) = false
+
             override fun tracker(e: PsiElement) = ModificationTracker.NEVER_CHANGED
         }
         val key = Key.create<CachedValue<Int>>("test.cycle")
+
         fun compute(): Int = LiteCache.cachedNonRecursive(element, key, oracle, onCycle = -1) { compute() + 1 }
         assertEquals(0, compute())
     }
@@ -63,16 +66,36 @@ class LiteCoreTest : BasePlatformTestCase() {
     /** A reference met again while it resolves gets nothing there; what was computed above that cut is computed again later. */
     fun `test cyclic resolution is cut and only kept below the cut`() {
         val element: PsiElement = myFixture.configureByText("a.txt", "x")
-        fun reference() = object : PsiReferenceBase<PsiElement>(element) { override fun resolve(): PsiElement? = null }
+
+        fun reference(): PsiReferenceBase<PsiElement> {
+            return object : PsiReferenceBase<PsiElement>(element) {
+                override fun resolve(): PsiElement? = null
+            }
+        }
         val a = reference()
         val b = reference()
         val found = arrayOf<ResolveResult>(PsiElementResolveResult(element))
         val runs = mutableListOf<String>()
-        fun resolveB(): Array<ResolveResult> = LiteResolveCache.resolve(project, b) {
-            runs += "b"
-            LiteResolveCache.resolve(project, a) { error("a is already resolving or known") }.ifEmpty { found }
+
+        fun resolveB(): Array<ResolveResult> {
+            return LiteResolveCache.resolve(
+                project,
+                b,
+            ) {
+                runs += "b"
+                LiteResolveCache.resolve(project, a) { error("a is already resolving or known") }.ifEmpty { found }
+            }
         }
-        fun resolveA(): Array<ResolveResult> = LiteResolveCache.resolve(project, a) { runs += "a"; resolveB() }
+
+        fun resolveA(): Array<ResolveResult> {
+            return LiteResolveCache.resolve(
+                project,
+                a,
+            ) {
+                runs += "a"
+                resolveB()
+            }
+        }
         assertSame(found, resolveA())
         assertSame(found, resolveA())
         assertEquals(listOf("a", "b"), runs)
@@ -101,16 +124,24 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertFalse(guard.isWriteSafeModality(com.intellij.openapi.application.ModalityState.any()))
     }
 
-    private val layout = ProjectLayout(rootManifests = listOf("root.toml"), moduleManifests = listOf("module.toml"), outputDirs = setOf("dist", "out"))
+    private val layout =
+        ProjectLayout(rootManifests = listOf("root.toml"), moduleManifests = listOf("module.toml"), outputDirs = setOf("dist", "out"))
 
     private fun failsToRename(name: PsiElement?) = assertThrows(IncorrectOperationException::class.java) { renameLeaf(name, "square") }
 
     private fun file(path: String): VirtualFile = myFixture.addFileToProject(path, "").virtualFile
 
-    private fun oracle(library: Boolean) = object : LibraryOracle {
-        override fun isLibrary(e: PsiElement) = library
-        override fun isLibraryFile(project: Project, file: VirtualFile) = file.name == "vendored.txt"
-        override fun tracker(e: PsiElement) = ModificationTracker.NEVER_CHANGED
+    private fun oracle(library: Boolean): LibraryOracle {
+        return object : LibraryOracle {
+            override fun isLibrary(e: PsiElement) = library
+
+            override fun isLibraryFile(
+                project: Project,
+                file: VirtualFile,
+            ) = file.name == "vendored.txt"
+
+            override fun tracker(e: PsiElement) = ModificationTracker.NEVER_CHANGED
+        }
     }
 
     fun `test cache dependencies of library code leave out the PSI counter`() {
@@ -127,6 +158,7 @@ class LiteCoreTest : BasePlatformTestCase() {
         val element: PsiElement = myFixture.configureByText("a.txt", "x")
         val key = Key.create<CachedValue<Int>>("test.library")
         val runs = AtomicInteger()
+
         fun value(): Int = LiteCache.cached(element, key, oracle(library = true)) { runs.incrementAndGet() }
         assertEquals(1, value())
         psiManager.dropPsiCaches()
@@ -138,6 +170,7 @@ class LiteCoreTest : BasePlatformTestCase() {
         val element: PsiElement = myFixture.configureByText("a.txt", "x")
         val key = Key.create<CachedValue<Int>>("test.project")
         val runs = AtomicInteger()
+
         fun value(): Int = LiteCache.cached(element, key, oracle(library = false)) { runs.incrementAndGet() }
         assertEquals(1, value())
         assertEquals(1, value())
@@ -149,6 +182,7 @@ class LiteCoreTest : BasePlatformTestCase() {
         val file = myFixture.configureByText("a.txt", "x")
         val provider = object : LiteFindUsagesProvider({ EmptyLexer() }, TokenSet.EMPTY, TokenSet.EMPTY, TokenSet.EMPTY) {
             override fun isDeclaration(element: PsiElement) = element is PsiFile
+
             override fun kindOf(element: PsiElement) = "document"
         }
         assertTrue(provider.canFindUsagesFor(file))
@@ -163,10 +197,12 @@ class LiteCoreTest : BasePlatformTestCase() {
     fun `test keys index maps a file of its class to its keys`() {
         val words = object : LiteKeysIndex<PsiPlainTextFile>(PlainTextFileType.INSTANCE, PsiPlainTextFile::class.java) {
             override fun getName(): ID<String, Void> = error("not registered")
+
             override fun keys(file: PsiPlainTextFile) = file.text.split(' ')
         }
         val never = object : LiteKeysIndex<PsiBinaryFile>(PlainTextFileType.INSTANCE, PsiBinaryFile::class.java) {
             override fun getName(): ID<String, Void> = error("not registered")
+
             override fun keys(file: PsiBinaryFile) = listOf("unreachable")
         }
         val content = FileContentImpl.createByFile(myFixture.addFileToProject("a.txt", "circle square circle").virtualFile, project)
@@ -281,9 +317,19 @@ class LiteCoreTest : BasePlatformTestCase() {
 
     fun `test reference has the range of its name, distinct targets and the first of them as result`() {
         val file = myFixture.configureByText("a.txt", "circle")
-        fun reference(name: PsiElement?, vararg targets: PsiElement) = object : LiteReference<PsiFile>(file, { name }) {
-            override fun renameIdentifier(nameToken: PsiElement, newName: String): PsiElement? = null
-            override fun resolveTargets() = targets.toList()
+
+        fun reference(
+            name: PsiElement?,
+            vararg targets: PsiElement,
+        ): LiteReference<PsiFile> {
+            return object : LiteReference<PsiFile>(file, { name }) {
+                override fun renameIdentifier(
+                    nameToken: PsiElement,
+                    newName: String,
+                ): PsiElement? = null
+
+                override fun resolveTargets() = targets.toList()
+            }
         }
         val several = reference(file.firstChild, file, file.firstChild, file)
         assertEquals(file.firstChild.textRange, several.rangeInElement)
@@ -300,9 +346,12 @@ class LiteCoreTest : BasePlatformTestCase() {
 
     fun `test resolve cache is dropped on a PSI change`() {
         val element: PsiElement = myFixture.configureByText("a.txt", "x")
-        val reference = object : PsiReferenceBase<PsiElement>(element) { override fun resolve(): PsiElement? = null }
+        val reference = object : PsiReferenceBase<PsiElement>(element) {
+            override fun resolve(): PsiElement? = null
+        }
         val runs = AtomicInteger()
         val found = arrayOf<ResolveResult>(PsiElementResolveResult(element))
+
         fun resolve() = LiteResolveCache.resolve(project, reference) { found.copyOf().also { runs.incrementAndGet() } }
         assertSame(resolve(), resolve())
         assertEquals(1, runs.get())

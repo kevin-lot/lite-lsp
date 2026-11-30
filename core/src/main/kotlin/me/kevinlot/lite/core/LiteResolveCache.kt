@@ -21,12 +21,22 @@ object LiteResolveCache {
     private val CACHE = Key.create<CachedValue<ConcurrentMap<PsiReference, Array<ResolveResult>>>>("lite.resolve.cache")
     private val RUNNING = ThreadLocal.withInitial(::Resolution)
 
-    private class Frame(val reference: PsiReference, var cut: Boolean = false)
+    private class Frame(
+        val reference: PsiReference,
+        var cut: Boolean = false,
+    )
 
     /** The references being resolved on this thread, the outermost first, and the results that depend on a cut. */
-    private class Resolution(val frames: ArrayList<Frame> = ArrayList(), val partial: HashMap<PsiReference, Array<ResolveResult>> = HashMap())
+    private class Resolution(
+        val frames: ArrayList<Frame> = ArrayList(),
+        val partial: HashMap<PsiReference, Array<ResolveResult>> = HashMap(),
+    )
 
-    fun resolve(project: Project, reference: PsiReference, compute: () -> Array<ResolveResult>): Array<ResolveResult> {
+    fun resolve(
+        project: Project,
+        reference: PsiReference,
+        compute: () -> Array<ResolveResult>,
+    ): Array<ResolveResult> {
         val cache = cache(project)
         val running = RUNNING.get()
         (cache[reference] ?: running.partial[reference])?.let { return it }
@@ -50,8 +60,12 @@ object LiteResolveCache {
         }
     }
 
-    private fun cache(project: Project): ConcurrentMap<PsiReference, Array<ResolveResult>> =
-        CachedValuesManager.getManager(project).getCachedValue(project, CACHE, {
-            CachedValueProvider.Result.create(ContainerUtil.createConcurrentWeakKeySoftValueMap(), PsiModificationTracker.MODIFICATION_COUNT)
+    private fun cache(project: Project): ConcurrentMap<PsiReference, Array<ResolveResult>> {
+        return CachedValuesManager.getManager(project).getCachedValue(project, CACHE, {
+            CachedValueProvider.Result.create(
+                ContainerUtil.createConcurrentWeakKeySoftValueMap(),
+                PsiModificationTracker.MODIFICATION_COUNT,
+            )
         }, false)
+    }
 }

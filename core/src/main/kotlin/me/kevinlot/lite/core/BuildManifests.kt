@@ -42,33 +42,51 @@ abstract class BuildManifests : ProjectActivity {
     /** The libraries these manifests give, when the language reads them. */
     open fun environment(project: Project): LiteEnvironment? = null
 
-    fun isManifest(name: String): Boolean =
-        name in manifests || manifests.any { it.startsWith("*.") && name.endsWith(it.substring(1)) }
+    fun isManifest(name: String): Boolean = name in manifests || manifests.any { it.startsWith("*.") && name.endsWith(it.substring(1)) }
 
     override suspend fun execute(project: Project) = watch(project, project)
 
     /** Updates the roots and loads the environment now, then on each change, until [parent] is disposed. */
-    internal fun watch(project: Project, parent: Disposable) {
+    internal fun watch(
+        project: Project,
+        parent: Disposable,
+    ) {
         // tests call LiteModuleRoots.update: the light project is shared by the tests of a module
         val roots = !ApplicationManager.getApplication().isUnitTestMode
         val environment = environment(project)
         if (roots) LiteModuleRoots.schedule(project, this)
         val connection = project.messageBus.connect(parent)
-        connection.subscribe(VirtualFileManager.VFS_CHANGES, object : BulkFileListener {
-            override fun after(events: List<VFileEvent>) = changed(project, events, roots, environment)
-        })
+        connection.subscribe(
+            VirtualFileManager.VFS_CHANGES,
+            object : BulkFileListener {
+                override fun after(events: List<VFileEvent>) = changed(project, events, roots, environment)
+            },
+        )
         environment ?: return
-        connection.subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
-            override fun fileOpened(source: FileEditorManager, file: VirtualFile) = environment.ensureLoadedFor(file)
-        })
+        connection.subscribe(
+            FileEditorManagerListener.FILE_EDITOR_MANAGER,
+            object : FileEditorManagerListener {
+                override fun fileOpened(
+                    source: FileEditorManager,
+                    file: VirtualFile,
+                ) = environment.ensureLoadedFor(file)
+            },
+        )
         FileEditorManager.getInstance(project).openFiles.forEach { environment.ensureLoadedFor(it) }
     }
 
     /** A manifest changed: the environment is read again; a manifest changed or a folder appeared (`target/`): the roots. */
-    private fun changed(project: Project, events: List<VFileEvent>, roots: Boolean, environment: LiteEnvironment?) {
+    private fun changed(
+        project: Project,
+        events: List<VFileEvent>,
+        roots: Boolean,
+        environment: LiteEnvironment?,
+    ) {
         val manifests = events.map { it.path }.filter { isManifest(it.substringAfterLast('/')) }
         val locks = events.map { it.path }.filter { it.substringAfterLast('/') in lockFiles }
         if (environment != null && (manifests.isNotEmpty() || locks.isNotEmpty())) environment.reload(manifests + locks)
-        if (roots && (manifests.isNotEmpty() || events.any { it is VFileCreateEvent && it.isDirectory })) LiteModuleRoots.schedule(project, this)
+        if (roots && (manifests.isNotEmpty() || events.any { it is VFileCreateEvent && it.isDirectory })) {
+            LiteModuleRoots.schedule(project, this)
+        }
     }
 }

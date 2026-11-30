@@ -25,15 +25,21 @@ data class ProjectLayout(
     /** Build outputs and caches inside a project (may hold copies of sources): ignored by lookups. */
     val outputDirs: Set<String>,
 ) {
-    fun rootOf(project: Project, file: VirtualFile?): String? {
+    fun rootOf(
+        project: Project,
+        file: VirtualFile?,
+    ): String? {
         file ?: return null
         if (file.fileSystem is JarFileSystem) return null
         val bound = ProjectFileIndex.getInstance(project).getContentRootForFile(file)?.path
         val dirs = generateSequence(file.takeIf { it.isDirectory } ?: file.parent) { it.parent }
-            .takeWhile { bound == null || it.path == bound || it.path.startsWith("$bound/") }.toList()
+            .takeWhile { bound == null || it.path == bound || it.path.startsWith("$bound/") }
+            .toList()
         val root = dirs.firstOrNull { dir -> rootManifests.any { dir.findChild(it) != null } }
         val module = dirs.firstOrNull { dir -> moduleManifests.any { dir.findChild(it) != null } }
-        val marked = dirs.lastOrNull { dir -> dir.path != bound && (dir.findChild("src")?.isDirectory == true || dir.findChild(".git") != null) }
+        val marked = dirs.lastOrNull { dir ->
+            dir.path != bound && (dir.findChild("src")?.isDirectory == true || dir.findChild(".git") != null)
+        }
         return (root ?: module ?: marked)?.path ?: bound
     }
 
@@ -41,9 +47,16 @@ data class ProjectLayout(
      * Lookup scope of [e]'s project (cached on its file; the provider only captures the file).
      * [oracle] adds what the language itself treats as libraries (e.g. Rust's std and Cargo crates).
      */
-    fun scopeOf(e: PsiElement, key: Key<CachedValue<GlobalSearchScope>>, oracle: LibraryOracle? = null): GlobalSearchScope {
+    fun scopeOf(
+        e: PsiElement,
+        key: Key<CachedValue<GlobalSearchScope>>,
+        oracle: LibraryOracle? = null,
+    ): GlobalSearchScope {
         val file = e.containingFile?.originalFile ?: return GlobalSearchScope.allScope(e.project)
-        return CachedValuesManager.getCachedValue(file, key) {
+        return CachedValuesManager.getCachedValue(
+            file,
+            key,
+        ) {
             val project = file.project
             val extra: (VirtualFile) -> Boolean = { vf -> oracle?.isLibraryFile(project, vf) == true }
             val deps = listOfNotNull(PsiModificationTracker.MODIFICATION_COUNT, oracle?.tracker(file)).toTypedArray()
@@ -54,7 +67,10 @@ data class ProjectLayout(
 
 /** Files of one project (minus its output dirs) plus every library (JDK, jars, std, venv…). */
 class LiteProjectScope private constructor(
-    project: Project, private val root: String?, private val ownOutput: String?, private val outputs: Set<String>,
+    project: Project,
+    private val root: String?,
+    private val ownOutput: String?,
+    private val outputs: Set<String>,
     private val extraLibrary: (VirtualFile) -> Boolean,
 ) : GlobalSearchScope(project) {
     private val index = ProjectFileIndex.getInstance(project)
@@ -70,19 +86,34 @@ class LiteProjectScope private constructor(
     }
 
     override fun isSearchInModuleContent(aModule: Module) = true
+
     override fun isSearchInLibraries() = true
-    override fun equals(other: Any?) = other is LiteProjectScope && other.root == root && other.ownOutput == ownOutput && other.project == project
+
+    override fun equals(other: Any?): Boolean {
+        return other is LiteProjectScope && other.root == root && other.ownOutput == ownOutput && other.project == project
+    }
+
     override fun hashCode() = root.hashCode() * 31 + ownOutput.hashCode()
+
     override fun toString() = "Lite project ${root ?: "<whole project>"}"
 
     companion object {
-        fun create(project: Project, layout: ProjectLayout, file: VirtualFile?, extraLibrary: (VirtualFile) -> Boolean = { false }): LiteProjectScope {
+        fun create(
+            project: Project,
+            layout: ProjectLayout,
+            file: VirtualFile?,
+            extraLibrary: (VirtualFile) -> Boolean = { false },
+        ): LiteProjectScope {
             val root = layout.rootOf(project, file)
             return LiteProjectScope(project, root, ownOutput(root, file?.path, layout.outputDirs), layout.outputDirs, extraLibrary)
         }
 
         /** The output dir of [root] that [path] is in, when it is below one. */
-        private fun ownOutput(root: String?, path: String?, outputDirs: Set<String>): String? {
+        private fun ownOutput(
+            root: String?,
+            path: String?,
+            outputDirs: Set<String>,
+        ): String? {
             if (root == null || path == null || !path.startsWith("$root/")) return null
             val segments = path.substring(root.length + 1).split('/')
             val i = segments.indexOfFirst { it in outputDirs }

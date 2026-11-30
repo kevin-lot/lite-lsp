@@ -30,14 +30,28 @@ data class ModuleRoots(
     val excluded: List<VirtualFile> = emptyList(),
 ) {
     /** Every root once (a folder found by two rules of a build counts once). */
-    fun all(): List<Pair<VirtualFile, RootKind>> =
-        (sources.map { it to RootKind.SOURCE } + tests.map { it to RootKind.TEST } + resources.map { it to RootKind.RESOURCE } +
-            testResources.map { it to RootKind.TEST_RESOURCE } + generated.map { it to RootKind.GENERATED } + excluded.map { it to RootKind.EXCLUDED }).distinct()
+    fun all(): List<Pair<VirtualFile, RootKind>> {
+        return (
+            sources.map { it to RootKind.SOURCE } +
+                tests.map { it to RootKind.TEST } +
+                resources.map { it to RootKind.RESOURCE } +
+                testResources.map { it to RootKind.TEST_RESOURCE } +
+                generated.map { it to RootKind.GENERATED } +
+                excluded.map { it to RootKind.EXCLUDED }
+        )
+            .distinct()
+    }
 
-    operator fun plus(other: ModuleRoots) = ModuleRoots(
-        sources + other.sources, tests + other.tests, resources + other.resources, testResources + other.testResources,
-        generated + other.generated, excluded + other.excluded,
-    )
+    operator fun plus(other: ModuleRoots): ModuleRoots {
+        return ModuleRoots(
+            sources + other.sources,
+            tests + other.tests,
+            resources + other.resources,
+            testResources + other.testResources,
+            generated + other.generated,
+            excluded + other.excluded,
+        )
+    }
 }
 
 /** The folders at [paths] below this one, those that exist. */
@@ -57,13 +71,29 @@ private fun VirtualFile.at(path: String): VirtualFile? {
 object LiteModuleRoots {
     /** Folders whose manifests are not the project's own: dependencies, build outputs, caches. */
     private val FOREIGN = setOf(
-        ".git", "node_modules", "target", "build", "dist", "out", ".dart_tool", ".venv", "venv", "site-packages", ".tox",
-        ".terraform", ".terragrunt-cache", ".gradle",
+        ".git",
+        "node_modules",
+        "target",
+        "build",
+        "dist",
+        "out",
+        ".dart_tool",
+        ".venv",
+        "venv",
+        "site-packages",
+        ".tox",
+        ".terraform",
+        ".terragrunt-cache",
+        ".gradle",
     )
 
     /** Updates the roots in the background, once the indexes are ready. */
-    internal fun schedule(project: Project, rule: BuildManifests) {
-        ReadAction.nonBlocking<List<Pair<Module, Pair<VirtualFile, RootKind>>>> { plan(project, rule) }
+    internal fun schedule(
+        project: Project,
+        rule: BuildManifests,
+    ) {
+        ReadAction
+            .nonBlocking<List<Pair<Module, Pair<VirtualFile, RootKind>>>> { plan(project, rule) }
             .inSmartMode(project)
             .expireWith(project)
             .coalesceBy(project, rule)
@@ -72,25 +102,41 @@ object LiteModuleRoots {
     }
 
     /** Updates the roots at once (on the UI thread, in smart mode): what the tests call. */
-    fun update(project: Project, rule: BuildManifests) = apply(runReadAction { plan(project, rule) })
+    fun update(
+        project: Project,
+        rule: BuildManifests,
+    ) = apply(runReadAction { plan(project, rule) })
 
     /** The roots that [rule]'s manifests give and the project lacks, each with the module whose content holds it. */
-    fun plan(project: Project, rule: BuildManifests): List<Pair<Module, Pair<VirtualFile, RootKind>>> {
+    fun plan(
+        project: Project,
+        rule: BuildManifests,
+    ): List<Pair<Module, Pair<VirtualFile, RootKind>>> {
         val index = ProjectFileIndex.getInstance(project)
         val scope = GlobalSearchScope.projectScope(project)
         val manifests = rule.manifests.flatMap { filesNamed(project, it, scope) }
-        return manifests.filter { !index.isExcluded(it) && !isForeign(index, it) }.sortedBy { it.path }
-            .flatMap { rule.rootsOf(it).all() }.distinct()
+        return manifests
+            .filter { !index.isExcluded(it) && !isForeign(index, it) }
+            .sortedBy { it.path }
+            .flatMap { rule.rootsOf(it).all() }
+            .distinct()
             .filter { (dir, kind) -> !index.isExcluded(dir) && (kind == RootKind.EXCLUDED || index.getSourceRootForFile(dir) != dir) }
             .mapNotNull { root -> index.getModuleForFile(root.first)?.let { it to root } }
     }
 
-    private fun filesNamed(project: Project, name: String, scope: GlobalSearchScope): Collection<VirtualFile> {
+    private fun filesNamed(
+        project: Project,
+        name: String,
+        scope: GlobalSearchScope,
+    ): Collection<VirtualFile> {
         if (name.startsWith("*.")) return FilenameIndex.getAllFilesByExt(project, name.substring(2), scope)
         return FilenameIndex.getVirtualFilesByName(name, scope)
     }
 
-    private fun isForeign(index: ProjectFileIndex, manifest: VirtualFile): Boolean {
+    private fun isForeign(
+        index: ProjectFileIndex,
+        manifest: VirtualFile,
+    ): Boolean {
         val content = index.getContentRootForFile(manifest) ?: return true
         return generateSequence(manifest.parent) { it.parent }.takeWhile { it != content }.any { it.name in FOREIGN }
     }
@@ -98,9 +144,12 @@ object LiteModuleRoots {
     private fun apply(plan: List<Pair<Module, Pair<VirtualFile, RootKind>>>) {
         for ((module, roots) in plan.groupBy({ it.first }, { it.second })) {
             if (module.isDisposed) continue
-            ModuleRootModificationUtil.updateModel(module) { model ->
+            ModuleRootModificationUtil.updateModel(
+                module,
+            ) { model ->
                 for ((dir, kind) in roots) {
-                    val entry = model.contentEntries.firstOrNull { e -> e.file?.let { VfsUtilCore.isAncestor(it, dir, false) } == true } ?: continue
+                    val entry =
+                        model.contentEntries.firstOrNull { e -> e.file?.let { VfsUtilCore.isAncestor(it, dir, false) } == true } ?: continue
                     if (entry.sourceFolders.any { it.url == dir.url } || entry.excludeFolderUrls.contains(dir.url)) continue
                     add(entry, dir, kind)
                 }
@@ -108,13 +157,23 @@ object LiteModuleRoots {
         }
     }
 
-    private fun add(entry: ContentEntry, dir: VirtualFile, kind: RootKind) {
+    private fun add(
+        entry: ContentEntry,
+        dir: VirtualFile,
+        kind: RootKind,
+    ) {
         when (kind) {
             RootKind.SOURCE -> entry.addSourceFolder(dir, false)
             RootKind.TEST -> entry.addSourceFolder(dir, true)
             RootKind.RESOURCE -> entry.addSourceFolder(dir, JavaResourceRootType.RESOURCE)
             RootKind.TEST_RESOURCE -> entry.addSourceFolder(dir, JavaResourceRootType.TEST_RESOURCE)
-            RootKind.GENERATED -> entry.addSourceFolder(dir, JavaSourceRootType.SOURCE, JpsJavaExtensionService.getInstance().createSourceRootProperties("", true))
+            RootKind.GENERATED -> {
+                entry.addSourceFolder(
+                    dir,
+                    JavaSourceRootType.SOURCE,
+                    JpsJavaExtensionService.getInstance().createSourceRootProperties("", true),
+                )
+            }
             RootKind.EXCLUDED -> entry.addExcludeFolder(dir)
         }
     }
@@ -126,16 +185,26 @@ object LiteModuleRoots {
      * The package roots below [dir] (code a build generated, `build/generated/…`): the folder each source file's
      * `package` declaration starts from, as the IDE's own detection of source roots does.
      */
-    fun packageRoots(dir: VirtualFile, maxDepth: Int = 12): List<VirtualFile> {
+    fun packageRoots(
+        dir: VirtualFile,
+        maxDepth: Int = 12,
+    ): List<VirtualFile> {
         val roots = mutableListOf<VirtualFile>()
-        fun visit(d: VirtualFile, depth: Int) {
+
+        fun visit(
+            d: VirtualFile,
+            depth: Int,
+        ) {
             if (depth > maxDepth || roots.any { VfsUtilCore.isAncestor(it, d, false) }) return
             val source = d.children.firstOrNull { !it.isDirectory && it.extension in JVM_SOURCES }
             if (source != null) {
                 val pkg = PACKAGE.find(VfsUtilCore.loadText(source, 4096))?.groupValues?.get(1)?.split('.').orEmpty()
                 var root: VirtualFile? = d
                 for (part in pkg.asReversed()) root = root?.takeIf { it.name == part }?.parent
-                root?.takeIf { VfsUtilCore.isAncestor(dir, it, false) }?.let { roots += it; return }
+                root?.takeIf { VfsUtilCore.isAncestor(dir, it, false) }?.let {
+                    roots += it
+                    return
+                }
             }
             for (c in d.children) if (c.isDirectory) visit(c, depth + 1)
         }
@@ -147,14 +216,20 @@ object LiteModuleRoots {
      * The source sets of a JVM build at [dir] (Gradle, Maven, sbt), `src/<set>/<language>`: `src/main/kotlin`,
      * `src/test/java`, `src/integrationTest/java`, `src/upstream/java`; a set named `test…` or `…Test` holds tests.
      */
-    fun sourceSets(dir: VirtualFile, languages: Set<String>): ModuleRoots {
+    fun sourceSets(
+        dir: VirtualFile,
+        languages: Set<String>,
+    ): ModuleRoots {
         val sets = dir.findChild("src")?.children?.filter { it.isDirectory }.orEmpty()
+
         fun isTest(set: VirtualFile) = set.name.startsWith("test") || set.name.endsWith("Test")
         val code = sets.flatMap { set -> set.children.filter { it.isDirectory && it.name in languages }.map { set to it } }
         val data = sets.mapNotNull { set -> set.findChild("resources")?.takeIf { it.isDirectory }?.let { set to it } }
         return ModuleRoots(
-            sources = code.filter { !isTest(it.first) }.map { it.second }, tests = code.filter { isTest(it.first) }.map { it.second },
-            resources = data.filter { !isTest(it.first) }.map { it.second }, testResources = data.filter { isTest(it.first) }.map { it.second },
+            sources = code.filter { !isTest(it.first) }.map { it.second },
+            tests = code.filter { isTest(it.first) }.map { it.second },
+            resources = data.filter { !isTest(it.first) }.map { it.second },
+            testResources = data.filter { isTest(it.first) }.map { it.second },
         )
     }
 }

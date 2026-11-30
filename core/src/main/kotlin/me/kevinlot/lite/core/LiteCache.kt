@@ -15,13 +15,17 @@ import com.intellij.psi.util.PsiModificationTracker
  */
 interface LibraryOracle {
     fun isLibrary(e: PsiElement): Boolean
+
     fun tracker(e: PsiElement): ModificationTracker
 
     /**
      * Libraries the platform does not know as such (cheap, file-based: used inside search scopes).
      * Default: none, the project's library roots already cover them.
      */
-    fun isLibraryFile(project: com.intellij.openapi.project.Project, file: com.intellij.openapi.vfs.VirtualFile): Boolean = false
+    fun isLibraryFile(
+        project: com.intellij.openapi.project.Project,
+        file: com.intellij.openapi.vfs.VirtualFile,
+    ): Boolean = false
 }
 
 object LiteCache {
@@ -29,8 +33,12 @@ object LiteCache {
      * Memoizes [compute] on [e]. Results computed for library code survive edits of the project
      * (that is what keeps resolution fast while typing); project code is recomputed after any change.
      */
-    fun <T> cached(e: PsiElement, key: Key<CachedValue<T>>, oracle: LibraryOracle, compute: () -> T): T =
-        CachedValuesManager.getCachedValue(e, key) { CachedValueProvider.Result.create(compute(), *dependencies(e, oracle)) }
+    fun <T> cached(
+        e: PsiElement,
+        key: Key<CachedValue<T>>,
+        oracle: LibraryOracle,
+        compute: () -> T,
+    ): T = CachedValuesManager.getCachedValue(e, key) { CachedValueProvider.Result.create(compute(), *dependencies(e, oracle)) }
 
     private val IN_PROGRESS = ThreadLocal.withInitial { HashSet<Pair<PsiElement, Key<*>>>() }
 
@@ -38,7 +46,13 @@ object LiteCache {
      * Like [cached], but a computation that needs its own result (`val x = x.y`, cyclic imports)
      * gets [onCycle] instead of re-entering the cache (which the platform reports as an error).
      */
-    fun <T> cachedNonRecursive(e: PsiElement, key: Key<CachedValue<T>>, oracle: LibraryOracle, onCycle: T, compute: () -> T): T {
+    fun <T> cachedNonRecursive(
+        e: PsiElement,
+        key: Key<CachedValue<T>>,
+        oracle: LibraryOracle,
+        onCycle: T,
+        compute: () -> T,
+    ): T {
         val marker = e to key
         val inProgress = IN_PROGRESS.get()
         if (marker in inProgress) return onCycle
@@ -50,7 +64,10 @@ object LiteCache {
         }
     }
 
-    fun dependencies(e: PsiElement, oracle: LibraryOracle): Array<Any> {
+    fun dependencies(
+        e: PsiElement,
+        oracle: LibraryOracle,
+    ): Array<Any> {
         val roots = ProjectRootModificationTracker.getInstance(e.project)
         val own = oracle.tracker(e)
         if (oracle.isLibrary(e)) return arrayOf(roots, own)
@@ -59,10 +76,15 @@ object LiteCache {
 }
 
 /** Depth guard shared by recursive resolvers (cyclic imports, re-export loops). */
-class RecursionGuard(private val maxDepth: Int = 64) {
+class RecursionGuard(
+    private val maxDepth: Int = 64,
+) {
     private val depth = ThreadLocal.withInitial { intArrayOf(0) }
 
-    inline fun <T> run(empty: T, block: () -> T): T {
+    inline fun <T> run(
+        empty: T,
+        block: () -> T,
+    ): T {
         if (!enter()) return empty
         try {
             return block()
@@ -78,5 +100,7 @@ class RecursionGuard(private val maxDepth: Int = 64) {
         return true
     }
 
-    fun exit() { depth.get()[0]-- }
+    fun exit() {
+        depth.get()[0]--
+    }
 }

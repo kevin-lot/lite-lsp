@@ -11,21 +11,26 @@ import com.intellij.psi.impl.source.resolve.ResolveCache
  * Reference on a name token of [element]: poly-variant (several targets give a chooser),
  * cached per PSI modification, renamed through [renameIdentifier].
  */
-abstract class LiteReference<T : PsiElement>(element: T, private val nameElement: () -> PsiElement?) :
-    PsiPolyVariantReferenceBase<T>(element) {
-
+abstract class LiteReference<T : PsiElement>(
+    element: T,
+    private val nameElement: () -> PsiElement?,
+) : PsiPolyVariantReferenceBase<T>(element) {
     abstract fun resolveTargets(): List<PsiElement>
 
     /** Builds the identifier token that replaces the old name, or null if the name token is not renamable. */
-    protected abstract fun renameIdentifier(nameToken: PsiElement, newName: String): PsiElement?
+    protected abstract fun renameIdentifier(
+        nameToken: PsiElement,
+        newName: String,
+    ): PsiElement?
 
     override fun getRangeInElement(): TextRange {
         val id = nameElement() ?: return TextRange.EMPTY_RANGE
         return TextRange.from(id.textRange.startOffset - element.textRange.startOffset, id.textLength)
     }
 
-    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> =
-        ResolveCache.getInstance(element.project).resolveWithCaching(this, RESOLVER, true, incompleteCode)
+    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
+        return ResolveCache.getInstance(element.project).resolveWithCaching(this, RESOLVER, true, incompleteCode)
+    }
 
     override fun resolve(): PsiElement? = multiResolve(false).firstOrNull()?.element
 

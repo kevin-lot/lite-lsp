@@ -9,14 +9,24 @@ class BuildManifestsTest : BasePlatformTestCase() {
     private class Recorder : LiteEnvironment {
         val opened = mutableListOf<String>()
         val reloaded = mutableListOf<String>()
-        override fun ensureLoadedFor(file: VirtualFile) { opened += file.name }
-        override fun reload(changed: Collection<String>) { reloaded += changed.map { it.substringAfterLast('/') } }
+
+        override fun ensureLoadedFor(file: VirtualFile) {
+            opened += file.name
+        }
+
+        override fun reload(changed: Collection<String>) {
+            reloaded += changed.map { it.substringAfterLast('/') }
+        }
     }
 
-    private class TxtManifests(private val recorder: Recorder?) : BuildManifests() {
+    private class TxtManifests(
+        private val recorder: Recorder?,
+    ) : BuildManifests() {
         override val manifests = setOf("build.txt", "*.conf")
         override val lockFiles = setOf("build.lock")
+
         override fun rootsOf(manifest: VirtualFile) = ModuleRoots()
+
         override fun environment(project: Project) = recorder
     }
 

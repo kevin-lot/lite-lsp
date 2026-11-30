@@ -9,15 +9,24 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
     /** A build whose manifest is `build.txt`: `src/` its code, `test/` its tests, `data/` its resources, `out/` out. */
     private class TxtManifests : BuildManifests() {
         override val manifests = setOf("build.txt")
+
         override fun rootsOf(manifest: VirtualFile): ModuleRoots {
             val dir = manifest.parent
-            return ModuleRoots(sources = dir.dirs("src"), tests = dir.dirs("test"), resources = dir.dirs("data"), excluded = dir.dirs("out"))
+            return ModuleRoots(
+                sources = dir.dirs("src"),
+                tests = dir.dirs("test"),
+                resources = dir.dirs("data"),
+                excluded = dir.dirs("out"),
+            )
         }
     }
 
     private val index get() = ProjectFileIndex.getInstance(project)
 
-    private fun withRoots(base: String, check: (VirtualFile) -> Unit) {
+    private fun withRoots(
+        base: String,
+        check: (VirtualFile) -> Unit,
+    ) {
         val dir = myFixture.tempDirFixture.findOrCreateDir(base)
         try {
             LiteModuleRoots.update(project, TxtManifests())
@@ -33,7 +42,9 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
         val test = myFixture.addFileToProject("p/test/a.txt", "").virtualFile
         val data = myFixture.addFileToProject("p/data/a.txt", "").virtualFile
         val out = myFixture.addFileToProject("p/out/a.txt", "").virtualFile
-        withRoots("p") {
+        withRoots(
+            "p",
+        ) {
             assertTrue(index.isInSourceContent(code) && !index.isInTestSourceContent(code))
             assertTrue(index.isInTestSourceContent(test))
             assertTrue(index.isInSourceContent(data))
@@ -52,7 +63,9 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
         val code = myFixture.addFileToProject("r/src/a.txt", "").virtualFile
         val dir = myFixture.findFileInTempDir("r")
         PsiTestUtil.addSourceRoot(module, code.parent, true)
-        withRoots("r") {
+        withRoots(
+            "r",
+        ) {
             assertTrue("still a test root", index.isInTestSourceContent(code))
             assertEmpty(LiteModuleRoots.plan(project, TxtManifests()).filter { it.second.first.path.startsWith(dir.path) })
         }
@@ -79,17 +92,40 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
         myFixture.addFileToProject("g/generated/lexer/me/y/_L.java", "package me.y;\nclass _L {}")
         myFixture.addFileToProject("g/generated/flat/F.java", "class F {}")
         val dir = myFixture.findFileInTempDir("g/generated")
-        assertEquals(listOf("flat", "lexer", "parser"), LiteModuleRoots.packageRoots(dir).map { it.path.removePrefix(dir.path + "/") }.sorted())
+        assertEquals(
+            listOf("flat", "lexer", "parser"),
+            LiteModuleRoots.packageRoots(dir).map { it.path.removePrefix(dir.path + "/") }.sorted(),
+        )
     }
 
     fun `test source sets of a JVM build`() {
-        listOf("main/kotlin", "main/java", "main/resources", "test/kotlin", "test/resources", "integrationTest/java", "upstream/java", "main/docs")
+        listOf(
+            "main/kotlin",
+            "main/java",
+            "main/resources",
+            "test/kotlin",
+            "test/resources",
+            "integrationTest/java",
+            "upstream/java",
+            "main/docs",
+        )
             .forEach { myFixture.addFileToProject("j/src/$it/a.txt", "") }
         val dir = myFixture.findFileInTempDir("j")
-        val roots = LiteModuleRoots.sourceSets(dir, setOf("java", "kotlin")).all().map { "${it.second} ${it.first.path.removePrefix(dir.path + "/")}" }.sorted()
+        val roots = LiteModuleRoots
+            .sourceSets(dir, setOf("java", "kotlin"))
+            .all()
+            .map { "${it.second} ${it.first.path.removePrefix(dir.path + "/")}" }
+            .sorted()
         assertEquals(
-            listOf("RESOURCE src/main/resources", "SOURCE src/main/java", "SOURCE src/main/kotlin", "SOURCE src/upstream/java",
-                "TEST src/integrationTest/java", "TEST src/test/kotlin", "TEST_RESOURCE src/test/resources"),
+            listOf(
+                "RESOURCE src/main/resources",
+                "SOURCE src/main/java",
+                "SOURCE src/main/kotlin",
+                "SOURCE src/upstream/java",
+                "TEST src/integrationTest/java",
+                "TEST src/test/kotlin",
+                "TEST_RESOURCE src/test/resources",
+            ),
             roots,
         )
     }

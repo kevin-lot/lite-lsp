@@ -14,9 +14,17 @@ object LiteLibraryRoots {
     internal val modality: ModalityState get() = ModalityState.nonModal()
 
     /** Tells the platform that the roots of the library [libraryId] changed, then drops what was resolved against the old ones. */
-    fun changed(project: Project, name: String, old: Collection<VirtualFile>, new: Collection<VirtualFile>, libraryId: String) {
+    fun changed(
+        project: Project,
+        name: String,
+        old: Collection<VirtualFile>,
+        new: Collection<VirtualFile>,
+        libraryId: String,
+    ) {
         ApplicationManager.getApplication().invokeLater({
-            WriteAction.run<RuntimeException> { AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(project, name, old, new, libraryId) }
+            WriteAction.run<RuntimeException> {
+                AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(project, name, old, new, libraryId)
+            }
             PsiManager.getInstance(project).dropPsiCaches()
             DaemonCodeAnalyzer.getInstance(project).restart()
         }, modality, project.disposed)
