@@ -4,7 +4,9 @@ import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.typescript.TsLanguage
 
-class TsElementType(debugName: String) : IElementType(debugName, TsLanguage)
+class TsElementType(
+    debugName: String,
+) : IElementType(debugName, TsLanguage)
 
 /** Composite nodes. Only what navigation, typing and editing need gets its own node. */
 object TsElementTypes {
@@ -13,11 +15,11 @@ object TsElementTypes {
     // declarations
     val VAR_STATEMENT = t("VAR_STATEMENT")
     val VARIABLE = t("VARIABLE")
-    val BINDING = t("BINDING")                   // a name inside a destructuring pattern
+    val BINDING = t("BINDING") // a name inside a destructuring pattern
     val OBJECT_PATTERN = t("OBJECT_PATTERN")
     val ARRAY_PATTERN = t("ARRAY_PATTERN")
     val PATTERN_PROPERTY = t("PATTERN_PROPERTY") // `key: binding` inside an object pattern
-    val PROPERTY_KEY = t("PROPERTY_KEY")         // the `key` of a pattern property (a reference to a member)
+    val PROPERTY_KEY = t("PROPERTY_KEY") // the `key` of a pattern property (a reference to a member)
     val FUNCTION_DECLARATION = t("FUNCTION_DECLARATION")
     val CLASS_DECLARATION = t("CLASS_DECLARATION")
     val INTERFACE_DECLARATION = t("INTERFACE_DECLARATION")
@@ -25,7 +27,7 @@ object TsElementTypes {
     val ENUM_DECLARATION = t("ENUM_DECLARATION")
     val ENUM_MEMBER = t("ENUM_MEMBER")
     val NAMESPACE_DECLARATION = t("NAMESPACE_DECLARATION")
-    val AMBIENT_MODULE = t("AMBIENT_MODULE")     // declare module "x" { }
+    val AMBIENT_MODULE = t("AMBIENT_MODULE") // declare module "x" { }
     val GLOBAL_DECLARATION = t("GLOBAL_DECLARATION") // declare global { }
     val MODULE_BLOCK = t("MODULE_BLOCK")
     val EXTENDS_CLAUSE = t("EXTENDS_CLAUSE")
@@ -54,10 +56,10 @@ object TsElementTypes {
     val IMPORT_DEFAULT = t("IMPORT_DEFAULT")
     val IMPORT_NAMESPACE = t("IMPORT_NAMESPACE")
     val IMPORT_EQUALS = t("IMPORT_EQUALS")
-    val EXPORT_DECLARATION = t("EXPORT_DECLARATION")  // export { a, b as c } [from "x"]
+    val EXPORT_DECLARATION = t("EXPORT_DECLARATION") // export { a, b as c } [from "x"]
     val EXPORT_SPECIFIER = t("EXPORT_SPECIFIER")
-    val EXPORT_STAR = t("EXPORT_STAR")                // export * [as ns] from "x"
-    val EXPORT_ASSIGNMENT = t("EXPORT_ASSIGNMENT")    // export default expr / export = expr
+    val EXPORT_STAR = t("EXPORT_STAR") // export * [as ns] from "x"
+    val EXPORT_ASSIGNMENT = t("EXPORT_ASSIGNMENT") // export default expr / export = expr
     val MODULE_SPECIFIER = t("MODULE_SPECIFIER")
 
     // statements
@@ -127,8 +129,25 @@ object TsElementTypes {
     val FUNCTIONS = TokenSet.create(FUNCTION_DECLARATION, FUNCTION_EXPRESSION, ARROW_FUNCTION, METHOD)
     val CLASSES = TokenSet.create(CLASS_DECLARATION, CLASS_EXPRESSION)
     val TYPES = TokenSet.create(
-        TYPE_REFERENCE, UNION_TYPE, INTERSECTION_TYPE, ARRAY_TYPE, TUPLE_TYPE, FUNCTION_TYPE, CONSTRUCTOR_TYPE, OBJECT_TYPE,
-        MAPPED_TYPE, PAREN_TYPE, TYPEOF_TYPE, TYPE_OPERATOR, INDEXED_ACCESS_TYPE, CONDITIONAL_TYPE, INFER_TYPE, LITERAL_TYPE,
-        TEMPLATE_TYPE, TYPE_PREDICATE, THIS_TYPE, IMPORT_TYPE,
+        TYPE_REFERENCE,
+        UNION_TYPE,
+        INTERSECTION_TYPE,
+        ARRAY_TYPE,
+        TUPLE_TYPE,
+        FUNCTION_TYPE,
+        CONSTRUCTOR_TYPE,
+        OBJECT_TYPE,
+        MAPPED_TYPE,
+        PAREN_TYPE,
+        TYPEOF_TYPE,
+        TYPE_OPERATOR,
+        INDEXED_ACCESS_TYPE,
+        CONDITIONAL_TYPE,
+        INFER_TYPE,
+        LITERAL_TYPE,
+        TEMPLATE_TYPE,
+        TYPE_PREDICATE,
+        THIS_TYPE,
+        IMPORT_TYPE,
     )
 }

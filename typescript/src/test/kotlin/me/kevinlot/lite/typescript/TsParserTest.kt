@@ -10,7 +10,9 @@ class TsParserTest : TsTestCase() {
         }
     }
 
-    fun `test parses typescript`() = parses("a.ts", """
+    fun `test parses typescript`() = parses(
+        "a.ts",
+        """
         import type { A } from "./a";
         import def, * as ns from "x";
         export * from "./b";
@@ -44,9 +46,12 @@ class TsParserTest : TsTestCase() {
         const re = /[/]+/g.test(s) ? a / b / c : x >= y >> 2;
         async function* g() { yield* other(); await using res = x; }
         export default class {}
-    """)
+    """,
+    )
 
-    fun `test parses jsx`() = parses("a.tsx", """
+    fun `test parses jsx`() = parses(
+        "a.tsx",
+        """
         import React from "react";
         export const App = ({ items }: Props) => (
             <Layout title="t" {...rest} data-x='1' on:click={() => go(<b>x</b>)}>
@@ -56,9 +61,12 @@ class TsParserTest : TsTestCase() {
             </Layout>
         );
         const cmp = a < b && c > d;
-    """)
+    """,
+    )
 
-    fun `test parses javascript`() = parses("a.js", """
+    fun `test parses javascript`() = parses(
+        "a.js",
+        """
         #!/usr/bin/env node
         'use strict';
         const fs = require('fs');
@@ -68,5 +76,6 @@ class TsParserTest : TsTestCase() {
         class K { #p = 1; static s() { return new.target; } }
         const t = tag`a${'$'}{b}c${'$'}{`nested ${'$'}{d}`}`;
         if (x) /re/.test(x);
-    """)
+    """,
+    )
 }

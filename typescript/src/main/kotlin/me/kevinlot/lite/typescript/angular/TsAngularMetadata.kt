@@ -16,7 +16,12 @@ import me.kevinlot.lite.typescript.resolve.TsTy
 import me.kevinlot.lite.typescript.resolve.TsTypes
 
 /** What a template can bind on a class: `name` as written in the template, which is the member's unless it has an alias. */
-class AngularBinding(val member: TsNamedDecl, val name: String, val input: Boolean, val output: Boolean)
+class AngularBinding(
+    val member: TsNamedDecl,
+    val name: String,
+    val input: Boolean,
+    val output: Boolean,
+)
 
 /** What the decorators of a class say: its inputs and outputs, those of its host directives, the name of a pipe. TypeScript only: no XML. */
 object AngularMetadata {
@@ -27,12 +32,21 @@ object AngularMetadata {
     private val HOST = Regex("""\{\s*directive\s*:\s*([\w$]+)([^{}]*)}""")
     private val LISTED = Regex("""\b(inputs|outputs)\s*:\s*\[([^\]]*)]""")
     private val PIPE = Regex("""@Pipe\s*\(\s*\{[^}]*\bname\s*:\s*['"]([\w$-]+)['"]""")
-    private val SIGNAL = Regex("""^\s*[?!]?\s*(?::[^=;]*)?=\s*(input|model|output|outputFromObservable)\b(?:\.required)?\s*(?:<[^;]*?>)?\s*\(""")
+    private val SIGNAL =
+        Regex("""^\s*[?!]?\s*(?::[^=;]*)?=\s*(input|model|output|outputFromObservable)\b(?:\.required)?\s*(?:<[^;]*?>)?\s*\(""")
 
     /** The members of [cls] named [name] in a template, inherited ones included when they are not renamed by an alias. */
-    fun bindings(cls: TsClass, name: String): List<AngularBinding> {
+    fun bindings(
+        cls: TsClass,
+        name: String,
+    ): List<AngularBinding> {
         val own = own(cls).filter { it.name == name }
-        return own.ifEmpty { TsTypes.members(TsTy.Inst(cls), name).mapNotNull { (it.first as? TsNamedDecl)?.let(::binding) }.filter { it.name == name } }
+        return own.ifEmpty {
+            TsTypes.members(TsTy.Inst(cls), name).mapNotNull { (it.first as? TsNamedDecl)?.let(::binding) }.filter {
+                it.name ==
+                    name
+            }
+        }
     }
 
     private fun own(cls: TsClass): List<AngularBinding> = CachedValuesManager.getCachedValue(cls, BINDINGS) {
@@ -47,21 +61,38 @@ object AngularMetadata {
     }
 
     /** `hostDirectives: [{ directive: Tip, inputs: ['tipDelay: delay'] }]`: the listed bindings of `Tip`, under the name given here. */
-    private fun hosted(cls: TsClass): List<AngularBinding> = HOST.findAll(metadata(cls)).flatMap { host ->
-        val directive = directive(cls, host)
-        listed(host.groupValues[2]).asSequence().flatMap { (member, name, input) ->
-            directive?.let(::declared).orEmpty().filter { it.name == member && it.input == input }
-                .map { AngularBinding(it.member, name, input = input, output = !input) }
+    private fun hosted(cls: TsClass): List<AngularBinding> = HOST
+        .findAll(metadata(cls))
+        .flatMap { host ->
+            val directive = directive(cls, host)
+            listed(host.groupValues[2]).asSequence().flatMap { (member, name, input) ->
+                directive
+                    ?.let(::declared)
+                    .orEmpty()
+                    .filter { it.name == member && it.input == input }
+                    .map { AngularBinding(it.member, name, input = input, output = !input) }
+            }
         }
-    }.toList()
+        .toList()
 
     /** The entries of `inputs: ['size', 'label: caption']` and `outputs: […]`: member, name in a template, input or not. */
-    private fun listed(text: String): List<Triple<String, String, Boolean>> = LISTED.findAll(text).flatMap { list ->
-        ENTRY.findAll(list.groupValues[2]).map { Triple(it.groupValues[1], it.groupValues[2].ifEmpty { it.groupValues[1] }, list.groupValues[1] == "inputs") }
-    }.toList()
+    private fun listed(text: String): List<Triple<String, String, Boolean>> = LISTED
+        .findAll(text)
+        .flatMap { list ->
+            ENTRY.findAll(list.groupValues[2]).map {
+                Triple(
+                    it.groupValues[1],
+                    it.groupValues[2].ifEmpty { it.groupValues[1] },
+                    list.groupValues[1] == "inputs",
+                )
+            }
+        }
+        .toList()
 
-    private fun member(cls: TsClass, name: String): TsNamedDecl? =
-        TsTypes.members(TsTy.Inst(cls), name).firstNotNullOfOrNull { it.first as? TsNamedDecl }
+    private fun member(
+        cls: TsClass,
+        name: String,
+    ): TsNamedDecl? = TsTypes.members(TsTy.Inst(cls), name).firstNotNullOfOrNull { it.first as? TsNamedDecl }
 
     /**
      * The member a string of `inputs: […]` / `outputs: […]` names, in the decorator of a class or in one of its `hostDirectives`,
@@ -86,14 +117,19 @@ object AngularMetadata {
     /** The name of the pipe [cls] is: `@Pipe({ name: 'money' })`. */
     fun pipeName(cls: TsClass): String? = PIPE.find(metadata(cls))?.groupValues?.get(1)
 
-    private fun directive(cls: TsClass, host: MatchResult): TsClass? {
+    private fun directive(
+        cls: TsClass,
+        host: MatchResult,
+    ): TsClass? {
         val leaf = cls.findElementAt(host.groups[1]?.range?.first ?: return null)
         return generateSequence(leaf) { it.parent }.take(3).firstNotNullOfOrNull { it.reference?.resolve() as? TsClass }
     }
 
     /** The decorators of [cls]: its text up to its name. */
-    private fun metadata(cls: TsClass): String =
-        cls.nameIdentifier?.let { cls.text.substring(0, it.textRange.startOffset - cls.textRange.startOffset) }.orEmpty()
+    private fun metadata(cls: TsClass): String {
+        val name = cls.nameIdentifier ?: return ""
+        return cls.text.substring(0, name.textRange.startOffset - cls.textRange.startOffset)
+    }
 
     /** `@Input() x`, `@Output() x`, `x = input()`, `x = model()` (an input, and the output `xChange`), `x = output()`. */
     private fun binding(member: TsNamedDecl): AngularBinding? {
@@ -105,13 +141,26 @@ object AngularMetadata {
         val signal = SIGNAL.find(tail)?.groupValues?.get(1)
         val kind = decorated?.groupValues?.get(1)?.lowercase() ?: signal ?: return null
         val alias = ALIAS.find(decorated?.groupValues?.get(2) ?: tail.substringBefore('\n'))?.groupValues?.get(1)
-        return AngularBinding(member, alias ?: name, input = kind == "input" || kind == "model", output = kind.startsWith("output") || kind == "model")
+        return AngularBinding(
+            member,
+            alias ?: name,
+            input = kind == "input" || kind == "model",
+            output =
+                kind.startsWith("output") || kind == "model",
+        )
     }
 }
 
 /** The name of a member in `inputs: ['size', 'shade: tint']`: it follows a rename of the member. */
-class AngularListedReference(literal: TsStringLiteral, range: TextRange, private val member: TsNamedDecl) :
-    PsiReferenceBase<TsStringLiteral>(literal, range, true) {
+class AngularListedReference(
+    literal: TsStringLiteral,
+    range: TextRange,
+    private val member: TsNamedDecl,
+) : PsiReferenceBase<TsStringLiteral>(literal, range, true) {
     override fun resolve(): PsiElement = member
-    override fun handleElementRename(newElementName: String): PsiElement = element.updateText(rangeInElement.replace(element.text, newElementName))
+
+    override fun handleElementRename(newElementName: String): PsiElement {
+        val text = rangeInElement.replace(element.text, newElementName)
+        return element.updateText(text)
+    }
 }

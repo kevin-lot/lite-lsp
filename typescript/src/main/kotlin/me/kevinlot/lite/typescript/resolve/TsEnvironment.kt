@@ -24,30 +24,37 @@ import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
-import java.io.File
-import java.io.StringReader
-import java.util.concurrent.ConcurrentHashMap
 import me.kevinlot.lite.core.LiteEnvironment
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.LiteLibraryRoots
 import me.kevinlot.lite.core.ProjectLayout
+import java.io.File
+import java.io.StringReader
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * A JavaScript/TypeScript project: its root and the dependencies it declares, found in its own `node_modules`
  * (nothing is installed or downloaded): every declared package (+ their dependencies), every `@types` package, and
  * the TypeScript standard library (the `.d.ts` files of `typescript/lib`, else the one of the global Node installation).
  */
-data class TsProjectEnv(val root: String, val packages: List<String>, val stdlib: String?) {
+data class TsProjectEnv(
+    val root: String,
+    val packages: List<String>,
+    val stdlib: String?,
+) {
     fun roots(): List<String> = packages + listOfNotNull(stdlib)
 }
 
 @Service(Service.Level.PROJECT)
-class TsEnvironments(private val project: Project) : LiteEnvironment {
+class TsEnvironments(
+    private val project: Project,
+) : LiteEnvironment {
     val modificationTracker = SimpleModificationTracker()
     private val envs = ConcurrentHashMap<String, TsProjectEnv>()
     private val loading = ConcurrentHashMap.newKeySet<String>()
 
     fun envFor(file: VirtualFile?): TsProjectEnv? = file?.let { projectRoot(it) }?.let { envs[it] }
+
     fun all(): Collection<TsProjectEnv> = envs.values
 
     @org.jetbrains.annotations.TestOnly
@@ -102,7 +109,15 @@ class TsEnvironments(private val project: Project) : LiteEnvironment {
 
         /** Lock files mark the install root (also of a monorepo); a package or a config marks a project. */
         val LAYOUT = ProjectLayout(
-            rootManifests = listOf("pnpm-workspace.yaml", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb", "lerna.json"),
+            rootManifests = listOf(
+                "pnpm-workspace.yaml",
+                "package-lock.json",
+                "yarn.lock",
+                "pnpm-lock.yaml",
+                "bun.lock",
+                "bun.lockb",
+                "lerna.json",
+            ),
             moduleManifests = listOf("package.json", "tsconfig.json", "jsconfig.json"),
             outputDirs = setOf("node_modules", "dist", "build", "out", "coverage", ".next", ".nuxt", ".svelte-kit", ".turbo", ".idea"),
         )
@@ -132,7 +147,11 @@ class TsEnvironments(private val project: Project) : LiteEnvironment {
         }
 
         /** `node_modules/<name>` next to [from], then in its parents up to [root] (never above). */
-        private fun locate(name: String, from: File, root: File): File? {
+        private fun locate(
+            name: String,
+            from: File,
+            root: File,
+        ): File? {
             var dir: File? = from
             while (dir != null) {
                 File(dir, "node_modules/$name").takeIf { it.isDirectory }?.let { return it }
@@ -142,15 +161,20 @@ class TsEnvironments(private val project: Project) : LiteEnvironment {
             return null
         }
 
-        private fun deps(json: JsonObject, dev: Boolean): List<String> =
-            listOfNotNull("dependencies", "peerDependencies", "optionalDependencies", "devDependencies".takeIf { dev })
-                .flatMap { json.getAsJsonObject(it)?.keySet().orEmpty() }
+        private fun deps(
+            json: JsonObject,
+            dev: Boolean,
+        ): List<String> = listOfNotNull("dependencies", "peerDependencies", "optionalDependencies", "devDependencies".takeIf { dev })
+            .flatMap { json.getAsJsonObject(it)?.keySet().orEmpty() }
 
         /** `"workspaces"` patterns (or `{ "packages": [...] }`): one level of `*` is expanded. */
         private fun workspaces(root: File): List<File> {
             val json = readJson(File(root, "package.json")) ?: return emptyList()
             val ws = json.get("workspaces") ?: return emptyList()
-            val packages = when { ws.isJsonObject -> ws.asJsonObject.get("packages"); else -> ws }
+            val packages = when {
+                ws.isJsonObject -> ws.asJsonObject.get("packages")
+                else -> ws
+            }
             val patterns = packages?.takeIf { it.isJsonArray }?.asJsonArray?.map { it.asString }.orEmpty()
             return patterns.flatMap { p ->
                 when {
@@ -170,7 +194,9 @@ class TsEnvironments(private val project: Project) : LiteEnvironment {
 
         fun readJson(file: File): JsonObject? = try {
             file.takeIf { it.isFile }?.let { parseJson(it.readText()) }
-        } catch (_: Exception) { null }
+        } catch (_: Exception) {
+            null
+        }
 
         private val TRAILING_COMMA = Regex(",\\s*([}\\]])")
 
@@ -178,7 +204,9 @@ class TsEnvironments(private val project: Project) : LiteEnvironment {
         fun parseJson(text: String): JsonObject? = try {
             val reader = JsonReader(StringReader(text.replace(TRAILING_COMMA, "$1"))).apply { isLenient = true }
             JsonParser.parseReader(reader).takeIf { it.isJsonObject }?.asJsonObject
-        } catch (_: Exception) { null }
+        } catch (_: Exception) {
+            null
+        }
 
         // ------------------------------------------------------------ scope
 
@@ -197,12 +225,23 @@ class TsEnvironments(private val project: Project) : LiteEnvironment {
                 // a library file sees the libraries (and sources) of the projects that use it
                 val users = vf?.let { f -> envs.all().filter { e -> e.roots().any { f.path.startsWith("$it/") } } }.orEmpty()
                 val scope = when {
-                    users.isNotEmpty() ->
-                        TsLookupScope(project, GlobalSearchScope.allScope(project), users.flatMap { it.roots() }.distinct(), users.map { it.root })
-                    else -> TsLookupScope(project, LAYOUT.scopeOf(file, SCOPE, TsLibraryOracle), envs.envFor(vf)?.roots().orEmpty(), null)
+                    users.isNotEmpty() -> {
+                        TsLookupScope(
+                            project,
+                            GlobalSearchScope.allScope(project),
+                            users.flatMap { it.roots() }.distinct(),
+                            users.map { it.root },
+                        )
+                    }
+
+                    else -> {
+                        TsLookupScope(project, LAYOUT.scopeOf(file, SCOPE, TsLibraryOracle), envs.envFor(vf)?.roots().orEmpty(), null)
+                    }
                 }
                 CachedValueProvider.Result.create<GlobalSearchScope>(
-                    scope, PsiModificationTracker.MODIFICATION_COUNT, envs.modificationTracker,
+                    scope,
+                    PsiModificationTracker.MODIFICATION_COUNT,
+                    envs.modificationTracker,
                 )
             }
         }
@@ -214,7 +253,10 @@ class TsEnvironments(private val project: Project) : LiteEnvironment {
  * plugins index (HTTP Client's…), another project's `node_modules`, or another TypeScript version.
  */
 private class TsLookupScope(
-    project: Project, private val base: GlobalSearchScope, private val libraries: List<String>, private val projects: List<String>?,
+    project: Project,
+    private val base: GlobalSearchScope,
+    private val libraries: List<String>,
+    private val projects: List<String>?,
 ) : GlobalSearchScope(project) {
     private val index = com.intellij.openapi.roots.ProjectFileIndex.getInstance(project)
     private val libraryPrefixes = libraries.map { "$it/" }
@@ -226,9 +268,16 @@ private class TsLookupScope(
         if (!index.isInContent(file) || index.isInLibrary(file)) return false
         return projectPrefixes?.any { path.startsWith(it) } ?: base.contains(file)
     }
+
     override fun isSearchInModuleContent(aModule: com.intellij.openapi.module.Module) = true
+
     override fun isSearchInLibraries() = true
-    override fun equals(other: Any?) = other is TsLookupScope && other.base == base && other.libraries == libraries && other.projects == projects
+
+    override fun equals(other: Any?): Boolean {
+        if (other !is TsLookupScope) return false
+        return other.base == base && other.libraries == libraries && other.projects == projects
+    }
+
     override fun hashCode() = (base.hashCode() * 31 + libraries.hashCode()) * 31 + projects.hashCode()
 }
 
@@ -247,10 +296,16 @@ class TsLibraryRootsProvider : AdditionalLibraryRootsProvider() {
 }
 
 /** `node_modules` of every package under the content roots is excluded (only declared dependencies are indexed). */
-class TsExcludePolicy(private val project: Project) : DirectoryIndexExcludePolicy {
+class TsExcludePolicy(
+    private val project: Project,
+) : DirectoryIndexExcludePolicy {
     override fun getExcludeUrlsForProject(): Array<String> {
         val out = mutableListOf<String>()
-        fun walk(dir: VirtualFile, depth: Int) {
+
+        fun walk(
+            dir: VirtualFile,
+            depth: Int,
+        ) {
             if (dir.findChild("package.json") != null) dir.findChild("node_modules")?.takeIf { it.isDirectory }?.let { out += it.url }
             if (depth == 0) return
             for (c in dir.children) if (c.isDirectory && c.name != "node_modules" && !c.name.startsWith(".")) walk(c, depth - 1)
@@ -267,11 +322,29 @@ object TsJsonFiles {
     fun read(file: VirtualFile): JsonObject? {
         val stamp = file.modificationStamp
         cache[file.path]?.let { (s, json) -> if (s == stamp) return json }
-        val json = try { TsEnvironments.parseJson(String(file.contentsToByteArray(), Charsets.UTF_8)) } catch (_: Exception) { null }
+        val json = try {
+            TsEnvironments.parseJson(String(file.contentsToByteArray(), Charsets.UTF_8))
+        } catch (_: Exception) {
+            null
+        }
         cache[file.path] = stamp to json
         return json
     }
 
-    fun string(json: JsonObject?, key: String): String? = json?.get(key)?.takeIf { it.isJsonPrimitive }?.asString
-    fun obj(json: JsonElement?, key: String): JsonObject? = json?.takeIf { it.isJsonObject }?.asJsonObject?.get(key)?.takeIf { it.isJsonObject }?.asJsonObject
+    fun string(
+        json: JsonObject?,
+        key: String,
+    ): String? = json?.get(key)?.takeIf { it.isJsonPrimitive }?.asString
+
+    fun obj(
+        json: JsonElement?,
+        key: String,
+    ): JsonObject? = json
+        ?.takeIf {
+            it.isJsonObject
+        }
+        ?.asJsonObject
+        ?.get(key)
+        ?.takeIf { it.isJsonObject }
+        ?.asJsonObject
 }

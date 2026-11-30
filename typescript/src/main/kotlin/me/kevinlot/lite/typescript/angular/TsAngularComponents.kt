@@ -37,7 +37,12 @@ import me.kevinlot.lite.typescript.psi.TsNamedDecl
 import me.kevinlot.lite.typescript.psi.TsStringLiteral
 
 /** One alternative of a `selector`: `button[app-btn]` is the element `button` with the attribute `app-btn`. */
-class AngularSelector(val element: String?, val attributes: List<String>, val file: VirtualFile, val offset: Int)
+class AngularSelector(
+    val element: String?,
+    val attributes: List<String>,
+    val file: VirtualFile,
+    val offset: Int,
+)
 
 /** The components and directives of the project by selector, and the inputs and outputs of their classes. */
 object AngularComponents {
@@ -51,83 +56,137 @@ object AngularComponents {
 
     /** [element] is part of a template: an Angular file, or the HTML of an inline `template:`. */
     fun inTemplate(element: PsiElement): Boolean {
-        if (element.containingFile?.originalFile?.viewProvider?.baseLanguage == AngularLanguage) return true
-        return (InjectedLanguageManager.getInstance(element.project).getInjectionHost(element) as? TsStringLiteral)?.let(AngularTemplates::isInline) == true
+        if (element.containingFile?.originalFile?.viewProvider?.baseLanguage == AngularLanguage) {
+            return true
+        }
+        return (
+            InjectedLanguageManager
+                .getInstance(
+                    element.project,
+                ).getInjectionHost(element) as? TsStringLiteral
+        )?.let(AngularTemplates::isInline) ==
+            true
     }
 
     /** The name a binding attribute gives: `[size]`, `(saved)`, `[(value)]`, `bind-size`, `*appIf` and a plain `size`. */
     fun bare(attribute: String): String? {
         val prefix = PREFIXES.firstOrNull(attribute::startsWith).orEmpty()
         val name = attribute.removePrefix(prefix).trim('[', ']', '(', ')', '*')
-        return name.takeIf { it.isNotEmpty() && it.all { c -> c.isLetterOrDigit() || c == '-' || c == '_' } && !attribute.startsWith("let-") }
+        return name.takeIf {
+            it.isNotEmpty() && it.all { c ->
+                c.isLetterOrDigit() || c == '-' || c == '_'
+            } && !attribute.startsWith("let-")
+        }
     }
 
     /** Every selector of the project. Read from the text of the files naming one; rebuilt when TypeScript changes, not on a template edit. */
     fun selectors(project: Project): List<AngularSelector> = CachedValuesManager.getManager(project).getCachedValue(project, SELECTORS, {
         val manager = PsiManager.getInstance(project)
         val found = ArrayList<AngularSelector>()
-        PsiSearchHelper.getInstance(project).processCandidateFilesForText(GlobalSearchScope.projectScope(project), UsageSearchContext.ANY, true, "selector") {
-            (manager.findFile(it) as? TsFile)?.let { file -> found += selectors(file) }
-            true
-        }
+        PsiSearchHelper
+            .getInstance(
+                project,
+            ).processCandidateFilesForText(GlobalSearchScope.projectScope(project), UsageSearchContext.ANY, true, "selector") {
+                (manager.findFile(it) as? TsFile)?.let { file -> found += selectors(file) }
+                true
+            }
         CachedValueProvider.Result.create(
-            found, PsiModificationTracker.getInstance(project).forLanguage(TsLanguage), VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS,
+            found,
+            PsiModificationTracker.getInstance(project).forLanguage(TsLanguage),
+            VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS,
         )
     }, false)
 
     private fun selectors(file: TsFile): List<AngularSelector> = CachedValuesManager.getCachedValue(file, FILE_SELECTORS) {
-        val found = DECLARATION.findAll(file.text).flatMap { declaration ->
-            declaration.groupValues[2].split(',').map { NOT.replace(it.trim(), "") }.filter { it.isNotEmpty() }.map { alternative ->
-                val attributes = ATTRIBUTE.findAll(alternative).map { it.groupValues[1] }.toList()
-                AngularSelector(ELEMENT.find(alternative)?.value, attributes, file.virtualFile ?: file.originalFile.virtualFile, declaration.range.first)
+        val found = DECLARATION
+            .findAll(file.text)
+            .flatMap { declaration ->
+                declaration.groupValues[2].split(',').map { NOT.replace(it.trim(), "") }.filter { it.isNotEmpty() }.map { alternative ->
+                    val attributes = ATTRIBUTE.findAll(alternative).map { it.groupValues[1] }.toList()
+                    AngularSelector(
+                        ELEMENT.find(alternative)?.value,
+                        attributes,
+                        file.virtualFile ?: file.originalFile.virtualFile,
+                        declaration.range.first,
+                    )
+                }
             }
-        }.toList()
+            .toList()
         CachedValueProvider.Result.create(found, file)
     }
 
-    fun classOf(selector: AngularSelector, project: Project): TsClass? {
+    fun classOf(
+        selector: AngularSelector,
+        project: Project,
+    ): TsClass? {
         val file = PsiManager.getInstance(project).findFile(selector.file) as? TsFile ?: return null
-        return PsiTreeUtil.findChildrenOfType(file, TsClass::class.java).firstOrNull { !it.isInterface && it.textRange.endOffset > selector.offset }
+        return PsiTreeUtil.findChildrenOfType(file, TsClass::class.java).firstOrNull {
+            !it.isInterface &&
+                it.textRange.endOffset > selector.offset
+        }
     }
 
     private fun names(tag: XmlTag): List<String> = tag.attributes.mapNotNull { bare(it.name) }
 
     /** The components [tag] is: its name is their element, and it carries the attributes their selector asks for. */
-    fun components(tag: XmlTag): List<AngularSelector> =
-        selectors(tag.project).filter { it.element == tag.name && names(tag).containsAll(it.attributes) }
+    fun components(tag: XmlTag): List<AngularSelector> {
+        val attributes = names(tag)
+        return selectors(tag.project).filter { it.element == tag.name && attributes.containsAll(it.attributes) }
+    }
 
     /** The directives the attribute [name] puts on [tag]: `[appTip]`, `button[appTip]`. */
-    fun directives(tag: XmlTag, name: String): List<AngularSelector> =
-        selectors(tag.project).filter { name in it.attributes && (it.element == null || it.element == tag.name) }
+    fun directives(
+        tag: XmlTag,
+        name: String,
+    ): List<AngularSelector> = selectors(tag.project).filter { name in it.attributes && (it.element == null || it.element == tag.name) }
 
     /** The classes whose inputs and outputs [tag] can bind: its component and the directives its attributes name. */
-    fun owners(tag: XmlTag): List<TsClass> =
-        (components(tag) + names(tag).flatMap { directives(tag, it) }).distinct().mapNotNull { classOf(it, tag.project) }.distinct()
+    fun owners(tag: XmlTag): List<TsClass> {
+        val selectors = (components(tag) + names(tag).flatMap { directives(tag, it) }).distinct()
+        return selectors.mapNotNull { classOf(it, tag.project) }.distinct()
+    }
 
     /** The selectors declared by [cls], for the search of its tags and attributes. */
-    fun selectorsOf(cls: TsClass): List<AngularSelector> =
-        (cls.containingFile as? TsFile)?.let(::selectors).orEmpty().filter { classOf(it, cls.project) == cls }
+    fun selectorsOf(cls: TsClass): List<AngularSelector> {
+        val declared = (cls.containingFile as? TsFile)?.let(::selectors).orEmpty()
+        return declared.filter { classOf(it, cls.project) == cls }
+    }
 }
 
 /** A custom element → its component class. Soft: an element no selector names is not an error. */
-class AngularTagReference(tag: XmlTag, range: TextRange) : PsiPolyVariantReferenceBase<XmlTag>(tag, range, true) {
-    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> =
-        PsiElementResolveResult.createResults(AngularComponents.components(element).mapNotNull { AngularComponents.classOf(it, element.project) }.distinct())
+class AngularTagReference(
+    tag: XmlTag,
+    range: TextRange,
+) : PsiPolyVariantReferenceBase<XmlTag>(tag, range, true) {
+    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> = PsiElementResolveResult.createResults(
+        AngularComponents
+            .components(element)
+            .mapNotNull {
+                AngularComponents.classOf(it, element.project)
+            }
+            .distinct(),
+    )
 
     /** The selector does not follow the name of the class. */
     override fun handleElementRename(newElementName: String): PsiElement = element
 }
 
 /** `[size]`, `(saved)`, `[(value)]`, `size` → the input or output of the tag's component or directives, else the directive the attribute is. */
-class AngularAttributeReference(attribute: XmlAttribute, range: TextRange, private val name: String) :
-    PsiPolyVariantReferenceBase<XmlAttribute>(attribute, range, true) {
+class AngularAttributeReference(
+    attribute: XmlAttribute,
+    range: TextRange,
+    private val name: String,
+) : PsiPolyVariantReferenceBase<XmlAttribute>(attribute, range, true) {
     private val event: Boolean get() = element.name.startsWith("(") || element.name.startsWith("on-")
 
     private fun bindings(): List<AngularBinding> {
         val tag = element.parent ?: return emptyList()
         return AngularComponents.owners(tag).flatMap { owner ->
             AngularMetadata.bindings(owner, name).filter { (event && it.output) || (!event && it.input) } +
-                AngularMetadata.bindings(owner, name.removeSuffix("Change")).filter { event && it.input && it.output && name.endsWith("Change") }
+                AngularMetadata.bindings(owner, name.removeSuffix("Change")).filter {
+                    event && it.input && it.output &&
+                        name.endsWith("Change")
+                }
         }
     }
 
@@ -162,31 +221,49 @@ class AngularAttributeReference(attribute: XmlAttribute, range: TextRange, priva
 
 class AngularReferenceContributor : PsiReferenceContributor() {
     override fun registerReferenceProviders(registrar: PsiReferenceRegistrar) {
-        registrar.registerReferenceProvider(PlatformPatterns.psiElement(XmlTag::class.java), object : PsiReferenceProvider() {
-            override fun getReferencesByElement(element: PsiElement, context: ProcessingContext): Array<PsiReference> {
-                val tag = (element as? XmlTag)?.takeIf { '-' in it.name && AngularComponents.inTemplate(it) } ?: return PsiReference.EMPTY_ARRAY
-                if (AngularComponents.components(tag).isEmpty()) return PsiReference.EMPTY_ARRAY
-                val start = tag.text.indexOf(tag.name).takeIf { it >= 0 } ?: return PsiReference.EMPTY_ARRAY
-                return arrayOf(AngularTagReference(tag, TextRange.from(start, tag.name.length)))
-            }
-        })
-        registrar.registerReferenceProvider(PlatformPatterns.psiElement(XmlAttribute::class.java), object : PsiReferenceProvider() {
-            override fun getReferencesByElement(element: PsiElement, context: ProcessingContext): Array<PsiReference> {
-                val attribute = (element as? XmlAttribute)?.takeIf(AngularComponents::inTemplate) ?: return PsiReference.EMPTY_ARRAY
-                val tag = attribute.parent ?: return PsiReference.EMPTY_ARRAY
-                val name = AngularComponents.bare(attribute.name) ?: return PsiReference.EMPTY_ARRAY
-                if (AngularComponents.owners(tag).isEmpty()) return PsiReference.EMPTY_ARRAY
-                return arrayOf(AngularAttributeReference(attribute, TextRange.from(attribute.name.indexOf(name), name.length), name))
-            }
-        })
+        registrar.registerReferenceProvider(
+            PlatformPatterns.psiElement(XmlTag::class.java),
+            object : PsiReferenceProvider() {
+                override fun getReferencesByElement(
+                    element: PsiElement,
+                    context: ProcessingContext,
+                ): Array<PsiReference> {
+                    val tag =
+                        (element as? XmlTag)?.takeIf { '-' in it.name && AngularComponents.inTemplate(it) }
+                            ?: return PsiReference.EMPTY_ARRAY
+                    if (AngularComponents.components(tag).isEmpty()) return PsiReference.EMPTY_ARRAY
+                    val start = tag.text.indexOf(tag.name).takeIf { it >= 0 } ?: return PsiReference.EMPTY_ARRAY
+                    return arrayOf(AngularTagReference(tag, TextRange.from(start, tag.name.length)))
+                }
+            },
+        )
+        registrar.registerReferenceProvider(
+            PlatformPatterns.psiElement(XmlAttribute::class.java),
+            object : PsiReferenceProvider() {
+                override fun getReferencesByElement(
+                    element: PsiElement,
+                    context: ProcessingContext,
+                ): Array<PsiReference> {
+                    val attribute = (element as? XmlAttribute)?.takeIf(AngularComponents::inTemplate) ?: return PsiReference.EMPTY_ARRAY
+                    val tag = attribute.parent ?: return PsiReference.EMPTY_ARRAY
+                    val name = AngularComponents.bare(attribute.name) ?: return PsiReference.EMPTY_ARRAY
+                    if (AngularComponents.owners(tag).isEmpty()) return PsiReference.EMPTY_ARRAY
+                    return arrayOf(AngularAttributeReference(attribute, TextRange.from(attribute.name.indexOf(name), name.length), name))
+                }
+            },
+        )
     }
 }
+
 /**
  * A component is used under its selector (`app-shape-list`, `[appTip]`) and a pipe under its name, which a search for the
  * name of the class misses; an input or output may be named in a string of the decorator, which a search in code misses.
  */
 class AngularSelectorSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>(true) {
-    override fun processQuery(params: ReferencesSearch.SearchParameters, consumer: Processor<in PsiReference>) {
+    override fun processQuery(
+        params: ReferencesSearch.SearchParameters,
+        consumer: Processor<in PsiReference>,
+    ) {
         val target = params.elementToSearch
         if (target is TsClass) {
             val selectors = AngularComponents.selectorsOf(target).flatMap { listOfNotNull(it.element) + it.attributes }

@@ -20,7 +20,10 @@ import me.kevinlot.lite.typescript.psi.TsPsiFactoryImpl
 /** File root: JSX is enabled from the file name (everything but `.ts`/`.mts`/`.cts`). */
 object TsFileElementType : IFileElementType("LITE_TS_FILE", TsLanguage) {
     // null for an empty file: its tree has no node
-    override fun doParseContents(chameleon: ASTNode, psi: PsiElement): ASTNode? {
+    override fun doParseContents(
+        chameleon: ASTNode,
+        psi: PsiElement,
+    ): ASTNode? {
         val jsx = TsFile.hasJsx(psi.containingFile?.name)
         val builder = PsiBuilderFactory.getInstance().createBuilder(psi.project, chameleon, TsLexer(jsx), language, chameleon.chars)
         return TsParser(jsx).parse(this, builder).firstChildNode
@@ -29,11 +32,18 @@ object TsFileElementType : IFileElementType("LITE_TS_FILE", TsLanguage) {
 
 class TsParserDefinition : ParserDefinition {
     override fun createLexer(project: Project?): Lexer = TsLexer()
+
     override fun createParser(project: Project?): PsiParser = TsParser(jsx = true)
+
     override fun getFileNodeType(): IFileElementType = TsFileElementType
+
     override fun getCommentTokens(): TokenSet = TsTokens.COMMENTS
+
     override fun getStringLiteralElements(): TokenSet = TsTokens.STRINGS
+
     override fun getWhitespaceTokens(): TokenSet = TsTokens.WHITESPACES
+
     override fun createElement(node: ASTNode): PsiElement = TsPsiFactoryImpl.create(node)
+
     override fun createFile(viewProvider: FileViewProvider): PsiFile = TsFile(viewProvider)
 }

@@ -1,9 +1,11 @@
 package me.kevinlot.lite.typescript
 
-
 /** Rename. */
 class TsRenameTest : TsTestCase() {
-    fun `test commonjs renamed export`() = check("impl.js" to "function internal() {}\nmodule.exports = { <def>api: internal };", "main.js" to "const { api } = require('./impl');\n<ref>api();")
+    fun `test commonjs renamed export`() = check(
+        "impl.js" to "function internal() {}\nmodule.exports = { <def>api: internal };",
+        "main.js" to "const { api } = require('./impl');\n<ref>api();",
+    )
 
     fun `test rename method follows calls`() {
         myFixture.configureByText("a.ts", "class A {\n  ar<caret>ea() { return 1; }\n}\nnew A().area();\n")
@@ -21,7 +23,10 @@ class TsRenameTest : TsTestCase() {
     }
 
     fun `test rename local keeps other scopes`() {
-        myFixture.configureByText("a.ts", "function f() {\n  const x<caret> = 1;\n  return x;\n}\nfunction g() {\n  const x = 2;\n  return x;\n}\n")
+        myFixture.configureByText(
+            "a.ts",
+            "function f() {\n  const x<caret> = 1;\n  return x;\n}\nfunction g() {\n  const x = 2;\n  return x;\n}\n",
+        )
         myFixture.renameElementAtCaret("y")
         myFixture.checkResult("function f() {\n  const y = 1;\n  return y;\n}\nfunction g() {\n  const x = 2;\n  return x;\n}\n")
     }

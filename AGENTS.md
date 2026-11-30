@@ -63,6 +63,11 @@ The first build creates `.intellijPlatform/` (~4 GB, gitignored).
 - Kotlin writing (not formatting: ktlint accepts both): a function whose expression body does not fit on the line of
   its declaration gets a block body, with a named temporary variable and a `return`, rather than a body wrapped after
   `=`. Same rule as ktlint's: only in the files a change touches.
+- Kotlin chains (`a.b().c`): on one line when they fit in 140 columns; otherwise every `.` / `?.` starts a line, the
+  first one right after the root (`file` then `.containingDirectory`, not `file.containingDirectory` then `?.files`),
+  and the one after a multi-line lambda too (`}` then `.map { … }`, not `}.map`). A package-qualified name
+  (`com.intellij.…`) is one root. ktlint does not wrap chains (its `chain-method-continuation` is off): this is done
+  by hand, in the files a change touches.
 - A feature or language change updates, in the same change:
   - `README.md` (feature tables, limits, layout);
   - the HTML description in `src/main/resources/META-INF/plugin.xml`, grouped by feature, with the official plugin

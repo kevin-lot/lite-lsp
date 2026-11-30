@@ -2,8 +2,8 @@ package me.kevinlot.lite.typescript.resolve
 
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
-import me.kevinlot.lite.core.ModuleRoots
 import me.kevinlot.lite.core.BuildManifests
+import me.kevinlot.lite.core.ModuleRoots
 import me.kevinlot.lite.core.dirs
 
 /**
@@ -25,7 +25,12 @@ class NpmManifests : BuildManifests() {
             // a rootDir of `.` is the package itself, not a folder of code
             sources = dir.dirs(listOfNotNull("src", rootDir).filter { it.isNotEmpty() && it != "." }),
             tests = dir.dirs("test", "tests", "__tests__", "e2e"),
-            excluded = dir.dirs(listOfNotNull("dist", "build", "coverage", ".angular", ".next", ".nuxt", ".svelte-kit", ".turbo", outDir).filter { it.isNotEmpty() && it != "." }),
+            excluded = dir.dirs(
+                listOfNotNull("dist", "build", "coverage", ".angular", ".next", ".nuxt", ".svelte-kit", ".turbo", outDir).filter {
+                    it.isNotEmpty() &&
+                        it != "."
+                },
+            ),
         )
     }
 }

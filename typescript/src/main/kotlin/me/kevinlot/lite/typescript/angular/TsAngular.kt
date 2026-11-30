@@ -22,13 +22,13 @@ import com.intellij.psi.xml.XmlAttribute
 import com.intellij.psi.xml.XmlAttributeValue
 import me.kevinlot.lite.typescript.TsFile
 import me.kevinlot.lite.typescript.TsLanguage
-import me.kevinlot.lite.typescript.parser.TsElementTypes as E
 import me.kevinlot.lite.typescript.psi.TsClass
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
 import me.kevinlot.lite.typescript.psi.TsStringLiteral
 import me.kevinlot.lite.typescript.resolve.TsInjectionScope
 import me.kevinlot.lite.typescript.resolve.TsTy
 import me.kevinlot.lite.typescript.resolve.TsTypes
+import me.kevinlot.lite.typescript.parser.TsElementTypes as E
 
 /*
  * Angular templates (`*.component.html`; the XML plugin's PSI, loaded with it, see lite-angular.xml). Their expressions
@@ -45,9 +45,8 @@ object AngularTemplates {
     private val VARIABLES = Key.create<CachedValue<Map<String, List<PsiElement>>>>("lite.angular.variables")
 
     /** What holds the template [host] is part of: the Angular file, or the string of an inline `template:`. */
-    private fun templateOf(host: PsiElement): PsiElement? =
-        (host as? TsStringLiteral)?.takeIf(::isInline)
-            ?: host.containingFile?.originalFile?.viewProvider?.takeIf { it.baseLanguage == AngularLanguage }?.getPsi(AngularLanguage)
+    private fun templateOf(host: PsiElement): PsiElement? = (host as? TsStringLiteral)?.takeIf(::isInline)
+        ?: host.containingFile?.originalFile?.viewProvider?.takeIf { it.baseLanguage == AngularLanguage }?.getPsi(AngularLanguage)
 
     /** [literal] is the `template` of a `@Component({ … })`. */
     fun isInline(literal: TsStringLiteral): Boolean {
@@ -73,13 +72,22 @@ object AngularTemplates {
     }
 
     /** [name] at [place], in a fragment of [host]: the nearest template variable declared before it, else a member of the component, else a pipe. */
-    fun lookup(name: String, place: PsiElement, host: PsiElement): List<PsiElement>? {
+    fun lookup(
+        name: String,
+        place: PsiElement,
+        host: PsiElement,
+    ): List<PsiElement>? {
         val template = templateOf(host) ?: return null
         val at = offset(place)
         val declared = variables(template)[name].orEmpty()
         val variable = declared.lastOrNull { offset(it) <= at } ?: declared.firstOrNull()
         return variable?.let(::listOf)
-            ?: component(template)?.let { c -> TsTypes.members(TsTy.Inst(c), name).map { it.first } }.orEmpty().ifEmpty { pipes(name, template) }
+            ?: component(template)
+                ?.let { c ->
+                    TsTypes.members(TsTy.Inst(c), name).map { it.first }
+                }
+                .orEmpty()
+                .ifEmpty { pipes(name, template) }
     }
 
     /**
@@ -89,7 +97,11 @@ object AngularTemplates {
     private fun variables(template: PsiElement): Map<String, List<PsiElement>> = CachedValuesManager.getCachedValue(template, VARIABLES) {
         val manager = InjectedLanguageManager.getInstance(template.project)
         val found = ArrayList<Pair<String, PsiElement>>()
-        fun collect(tree: PsiElement, injected: Boolean) {
+
+        fun collect(
+            tree: PsiElement,
+            injected: Boolean,
+        ) {
             PsiTreeUtil.processElements(tree) { element ->
                 if (element is XmlAttribute) found += declared(element).map { it to element }
                 if (injected && element is TsNamedDecl && element.type == E.VARIABLE) element.name?.let { found += it to element }
@@ -98,16 +110,29 @@ object AngularTemplates {
             }
         }
         ((template as? PsiFile)?.viewProvider?.allFiles ?: listOf(template)).forEach { collect(it, false) }
-        CachedValueProvider.Result.create(found.sortedBy { offset(it.second) }.groupBy({ it.first }, { it.second }), PsiModificationTracker.MODIFICATION_COUNT)
+        CachedValueProvider.Result.create(
+            found
+                .sortedBy {
+                    offset(it.second)
+                }
+                .groupBy({ it.first }, { it.second }),
+            PsiModificationTracker.MODIFICATION_COUNT,
+        )
     }
 
     /** The classes of the project declared as the pipe [name]: `@Pipe({ name: 'x' })`. */
-    private fun pipes(name: String, template: PsiElement): List<PsiElement> {
+    private fun pipes(
+        name: String,
+        template: PsiElement,
+    ): List<PsiElement> {
         if (!name.first().isLetter()) return emptyList()
         val declaration = Regex("""@Pipe\s*\(\s*\{[^}]*\bname\s*:\s*['"]${Regex.escape(name)}['"]""")
         val found = ArrayList<PsiElement>()
         PsiSearchHelper.getInstance(template.project).processCandidateFilesForText(
-            GlobalSearchScope.projectScope(template.project), UsageSearchContext.ANY, true, name,
+            GlobalSearchScope.projectScope(template.project),
+            UsageSearchContext.ANY,
+            true,
+            name,
         ) { file ->
             val source = template.manager.findFile(file) as? TsFile ?: return@processCandidateFilesForText true
             val at = declaration.find(source.text)?.range?.first ?: return@processCandidateFilesForText true
@@ -125,23 +150,43 @@ object AngularTemplates {
         else -> emptyList()
     }
 
-    private fun offset(element: PsiElement): Int = InjectedLanguageManager.getInstance(element.project).injectedToHost(element, element.textOffset)
+    private fun offset(element: PsiElement): Int {
+        val injections = InjectedLanguageManager.getInstance(element.project)
+        return injections.injectedToHost(element, element.textOffset)
+    }
 }
 
 class AngularInjector : MultiHostInjector {
     override fun elementsToInjectIn(): List<Class<out PsiElement>> = listOf(AngularFragment::class.java, XmlAttributeValue::class.java)
 
-    override fun getLanguagesToInject(registrar: MultiHostRegistrar, context: PsiElement) {
+    override fun getLanguagesToInject(
+        registrar: MultiHostRegistrar,
+        context: PsiElement,
+    ) {
         val host = context as? PsiLanguageInjectionHost ?: return
         if (context.containingFile?.viewProvider?.baseLanguage != AngularLanguage) return
         val fragments = when (context) {
-            is AngularFragment -> AngularSyntax.fragments(context.kind, context.text)
-            is XmlAttributeValue ->
-                AngularSyntax.attribute((context.parent as? XmlAttribute)?.name.orEmpty(), context.text, ElementManipulators.getValueTextRange(host))
-            else -> emptyList()
+            is AngularFragment -> {
+                AngularSyntax.fragments(context.kind, context.text)
+            }
+
+            is XmlAttributeValue -> {
+                AngularSyntax.attribute(
+                    (context.parent as? XmlAttribute)?.name.orEmpty(),
+                    context.text,
+                    ElementManipulators.getValueTextRange(host),
+                )
+            }
+
+            else -> {
+                emptyList()
+            }
         }
         fragments.forEach { places ->
-            places.fold(registrar.startInjecting(TsLanguage)) { all, place -> all.addPlace(place.prefix, place.suffix, host, place.range) }.doneInjecting()
+            places
+                .fold(
+                    registrar.startInjecting(TsLanguage),
+                ) { all, place -> all.addPlace(place.prefix, place.suffix, host, place.range) }.doneInjecting()
         }
     }
 }
@@ -150,7 +195,10 @@ class AngularInjector : MultiHostInjector {
 class AngularInlineInjector : MultiHostInjector {
     override fun elementsToInjectIn(): List<Class<out PsiElement>> = listOf(TsStringLiteral::class.java)
 
-    override fun getLanguagesToInject(registrar: MultiHostRegistrar, context: PsiElement) {
+    override fun getLanguagesToInject(
+        registrar: MultiHostRegistrar,
+        context: PsiElement,
+    ) {
         val literal = (context as? TsStringLiteral)?.takeIf { it.isValidHost && AngularTemplates.isInline(it) } ?: return
         val content = TextRange(1, literal.textLength - 1).takeIf { !it.isEmpty } ?: return
         val fragments = AngularSyntax.inline(literal.text, content)
@@ -161,19 +209,35 @@ class AngularInlineInjector : MultiHostInjector {
         // one HTML file per piece, the other pieces as prefix and suffix: a smart pointer into a fragment is restored in any injected file spanning it
         Language.findLanguageByID("HTML")?.let { html ->
             markup.forEachIndexed { index, (from, to) ->
-                val first = when (from) { content.startOffset -> from; else -> from + 1 }
-                val last = when (to) { content.endOffset -> to; else -> to - 1 }
+                val first = when (from) {
+                    content.startOffset -> from
+                    else -> from + 1
+                }
+                val last = when (to) {
+                    content.endOffset -> to
+                    else -> to - 1
+                }
                 val piece = TextRange(first, last).takeIf { first < last } ?: return@forEachIndexed
                 val start = offsets[index] + first - from
-                registrar.startInjecting(html).addPlace(text.substring(0, start), text.substring(start + piece.length), literal, piece).doneInjecting()
+                registrar
+                    .startInjecting(
+                        html,
+                    ).addPlace(text.substring(0, start), text.substring(start + piece.length), literal, piece).doneInjecting()
             }
         }
         fragments.forEach { fragment ->
-            fragment.fold(registrar.startInjecting(TsLanguage)) { all, place -> all.addPlace(place.prefix, place.suffix, literal, place.range) }.doneInjecting()
+            fragment
+                .fold(
+                    registrar.startInjecting(TsLanguage),
+                ) { all, place -> all.addPlace(place.prefix, place.suffix, literal, place.range) }.doneInjecting()
         }
     }
 }
 
 class AngularScope : TsInjectionScope {
-    override fun lookup(name: String, place: PsiElement, host: PsiElement): List<PsiElement>? = AngularTemplates.lookup(name, place, host)
+    override fun lookup(
+        name: String,
+        place: PsiElement,
+        host: PsiElement,
+    ): List<PsiElement>? = AngularTemplates.lookup(name, place, host)
 }

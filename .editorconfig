@@ -8,6 +8,11 @@ max_line_length = 140
 # a body or a value starts on the line of its `=` when it fits there (ktlint_official breaks the line after `=`)
 ktlint_function_signature_body_expression_wrapping = default
 ktlint_standard_multiline-expression-wrapping = disabled
+# a body that does not fit on the line of its declaration is a block with a `return` (AGENTS.md): kept, not turned back
+ktlint_standard_function-expression-body = disabled
+# a chain that does not fit is one link per line from its root on (`file` / `.containingDirectory` / `?.files`…), a
+# link after a multi-line lambda too (AGENTS.md); ktlint keeps the root's properties on the first line and `}.map`
+ktlint_standard_chain-method-continuation = disabled
 
 # imported by tools/import_<module>.py: never edited by hand
 [**/src/upstream/**]

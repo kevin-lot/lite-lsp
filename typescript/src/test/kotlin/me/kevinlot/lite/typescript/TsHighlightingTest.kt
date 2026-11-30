@@ -7,23 +7,34 @@ import me.kevinlot.lite.typescript.ide.TsSyntaxHighlighter
 
 /** Colors and editor helpers (comments). */
 class TsHighlightingTest : TsTestCase() {
-    private fun lexed(code: String, jsx: Boolean = false) = lexed(TsSyntaxHighlighter(jsx), code, "TS_")
-        .replace(Regex(" \\S+:(OPERATOR|PARENTHESES|BRACES|BRACKETS|COMMA|SEMICOLON|DOT)"), "")
+    private fun lexed(
+        code: String,
+        jsx: Boolean = false,
+    ) = lexed(TsSyntaxHighlighter(jsx), code, "TS_").replace(Regex(" \\S+:(OPERATOR|PARENTHESES|BRACES|BRACKETS|COMMA|SEMICOLON|DOT)"), "")
 
-    private fun annotated(name: String, code: String) = myFixture.annotated(name, code, "TS_")
+    private fun annotated(
+        name: String,
+        code: String,
+    ) = myFixture.annotated(name, code, "TS_")
 
     fun `test tokens are colored`() = assertEquals(
         "/** Doc. */:DOC_COMMENT const:KEYWORD 0x1F:NUMBER // note:LINE_COMMENT let:KEYWORD `a \${:STRING } b`:STRING 'c':STRING " +
             "/* block */:BLOCK_COMMENT const:KEYWORD /ab+c/g:REGEX if:KEYWORD instanceof:KEYWORD return:KEYWORD null:KEYWORD",
-        lexed("/** Doc. */\nconst n = 0x1F; // note\nlet s = `a \${n} b` + 'c' /* block */\nconst r = /ab+c/g;\nif (n instanceof Object) return null;\n"),
+        lexed(
+            "/** Doc. */\nconst n = 0x1F; // note\nlet s = `a \${n} b` + 'c' /* block */\nconst r = /ab+c/g;\nif (n instanceof Object) return null;\n",
+        ),
     )
 
     fun `test declarations and calls are colored by kind`() = assertEquals(
         "@Component():DECORATOR Component:FUNCTION_CALL Shape:CLASS T:TYPE_PARAMETER implements:KEYWORD Named:INTERFACE size:PROPERTY " +
-            "number:KEYWORD area:METHOD_DECL scale:PARAMETER T:TYPE_PARAMETER string:KEYWORD format:FUNCTION_CALL interface:KEYWORD Named:INTERFACE " +
-            "type:KEYWORD Id:CLASS string:KEYWORD make:FUNCTION_DECL Shape:CLASS number:KEYWORD",
-        annotated("a.ts", "@Component()\nclass Shape<T> implements Named {\n  size: number = 1;\n  area(scale: T): string { return format(this.size) }\n}\n" +
-            "interface Named {}\ntype Id = string\nfunction make() { return new Shape<number>() }\n"),
+            "number:KEYWORD area:METHOD_DECL scale:PARAMETER T:TYPE_PARAMETER string:KEYWORD format:FUNCTION_CALL interface:KEYWORD " +
+            "Named:INTERFACE type:KEYWORD Id:CLASS string:KEYWORD make:FUNCTION_DECL Shape:CLASS number:KEYWORD",
+        annotated(
+            "a.ts",
+            "@Component()\nclass Shape<T> implements Named {\n  size: number = 1;\n" +
+                "  area(scale: T): string { return format(this.size) }\n}\n" +
+                "interface Named {}\ntype Id = string\nfunction make() { return new Shape<number>() }\n",
+        ),
     )
 
     fun `test type parameters are told apart from types`() = assertEquals(
