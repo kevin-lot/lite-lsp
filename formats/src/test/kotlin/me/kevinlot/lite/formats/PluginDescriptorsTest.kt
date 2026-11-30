@@ -16,8 +16,9 @@ class PluginDescriptorsTest : FmtTestCase() {
 
     private fun descriptor(body: String) = "META-INF/plugin.xml" to "<idea-plugin>\n$body\n</idea-plugin>"
 
-    fun `test a class written in full`() =
+    fun `test a class written in full`() {
         resolve.check(foo, descriptor("<extensions><x implementationClass=\"me.x.<ref>Foo\"/></extensions>"))
+    }
 
     fun `test a click on its package leads to the class too`() = resolve.check(
         foo,
@@ -34,8 +35,9 @@ class PluginDescriptorsTest : FmtTestCase() {
         descriptor("<extensions><x implementationClass=\"me.x.Outer\$<ref>Inner\"/></extensions>"),
     )
 
-    fun `test a class of another package has no target`() =
+    fun `test a class of another package has no target`() {
         resolve.none(foo, descriptor("<extensions><x implementationClass=\"me.y.<ref>Foo\"/></extensions>"))
+    }
 
     fun `test a platform class has no target and no error`() {
         val text = "<idea-plugin><projectListeners><listener topic=\"com.intellij.openapi.<ref>Unknown\"/></projectListeners></idea-plugin>"
@@ -43,8 +45,9 @@ class PluginDescriptorsTest : FmtTestCase() {
         myFixture.checkHighlighting()
     }
 
-    fun `test plain words and plugin ids are not classes`() =
+    fun `test plain words and plugin ids are not classes`() {
         resolve.noReference(descriptor("<extensions><x language=\"<ref>JSON\" id=\"me.kevinlot.lite\"/></extensions>"))
+    }
 
     /** The Java plugin links a full name to a Java class in any XML file itself: none of the links is Lite's here. */
     fun `test an xml file that is no descriptor has no links of Lite`() {

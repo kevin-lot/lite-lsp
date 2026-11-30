@@ -124,8 +124,9 @@ class DescriptorClassReference(
     private val pkg: String,
     private val name: String,
 ) : PsiPolyVariantReferenceBase<XmlAttributeValue>(value, range, true) {
-    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> =
-        ResolveCache.getInstance(element.project).resolveWithCaching(this, RESOLVER, false, incompleteCode)
+    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
+        return ResolveCache.getInstance(element.project).resolveWithCaching(this, RESOLVER, false, incompleteCode)
+    }
 
     override fun handleElementRename(newElementName: String): PsiElement {
         val last = TextRange(rangeInElement.endOffset - name.length, rangeInElement.endOffset)
@@ -145,8 +146,9 @@ class DescriptorFileReference(
     range: TextRange,
     private val path: String,
 ) : PsiPolyVariantReferenceBase<XmlAttributeValue>(value, range, true) {
-    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> =
-        PsiElementResolveResult.createResults(PluginDescriptors.descriptors(element.containingFile, path))
+    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
+        return PsiElementResolveResult.createResults(PluginDescriptors.descriptors(element.containingFile, path))
+    }
 
     override fun handleElementRename(newElementName: String): PsiElement {
         val name = path.substringAfterLast('/')

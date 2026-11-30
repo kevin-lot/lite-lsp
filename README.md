@@ -846,6 +846,7 @@ src/        the plugin descriptor only: includes META-INF/lite-<module>.xml of e
 buildSrc/   `lite.module` convention (local IDE, JBR 25, platform test framework); `lite.grammar` for a generated lexer or
             parser (`liteGrammar { lexer(…); parser(…) }`, LiteGrammar.kt)
 playground/ manual test project: one small project per language and format (see its README)
+ktlint-rules/ the project's own ktlint rules (`lite:expression-body`, `lite:chain-wrapping`, `lite:no-else`), a jar for `ktlint --ruleset`, not part of the plugin
 tools/      import scripts for the upstream grammars (pinned commits and shared helpers in upstream.py: `Target`, the
             module an import writes into)
 ```
@@ -907,6 +908,9 @@ Gradle runs on Java 25, which is also the toolchain: the committed [`mise.toml`]
 The plugin compiles and is tested against IntelliJ IDEA `platformVersion` (`gradle.properties`): Gradle downloads it
 on the first build (~1.5 GB) and caches it in `~/.gradle/caches`: nothing depends on the machine, and CI runs the
 same build.
+
+Kotlin style: ktlint (`mise.toml`) with the project's rules: `./gradlew -q :ktlint-rules:jar`, then
+`ktlint --ruleset=ktlint-rules/build/libs/ktlint-rules.jar --format <file>` on the files a change touches (AGENTS.md).
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): every push and pull request runs `test buildPlugin`. On
 `main`, a `version` (`build.gradle.kts`) with no release yet becomes the release `v<version>`: the plugin zip and the

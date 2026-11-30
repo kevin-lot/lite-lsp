@@ -56,24 +56,20 @@ The first build creates `.intellijPlatform/` (~4 GB, gitignored).
   `<P>HighlightingTest`, `<P>RenameTest`, `<P>FindUsagesTest`, `<P>CorpusTest` (the optional `LITE_*` runs), and
   `<Tool>ManifestsTest`; what they share in an abstract `<P>TestCase`. A topic of its own keeps its class
   (`RsCargoTest`, `KtCatalogTest`, `TsAngularTest`, `MdMermaidTest`). `formats`: one class per format.
-- Kotlin style: ktlint's (`ktlint_official`, 140 columns: `.editorconfig`; ktlint pinned in `mise.toml`). Applied file
-  by file, never to the whole tree at once: a change that touches a `.kt` / `.kts` file runs
-  `mise exec -- ktlint --format <file>` on it and fixes what is left (`mise exec -- ktlint <file>` then reports
-  nothing). `src/upstream/` is left out; tests keep their backtick names.
-- Kotlin writing (not formatting: ktlint accepts both): a body that would start on the line after its `=` is a block
-  with a `return` instead; a body that starts on the line of its `=` stays an expression, whatever follows (the links
-  of a chain, the arguments of a call, the branches of a `when`). A block holds statements of its own:
+- Kotlin style: ktlint's (`ktlint_official`, experimental rules included, 140 columns: `.editorconfig`; ktlint pinned in
+  `mise.toml`) and the project's own rules (`ktlint-rules/`, each described in its class: `lite:expression-body`,
+  `lite:chain-wrapping`, `lite:no-else`). Applied file by file, never to the whole tree at once: a change that touches
+  a `.kt` / `.kts` file runs `mise exec -- ktlint --ruleset=ktlint-rules/build/libs/ktlint-rules.jar --format <file>`
+  on it (the jar built by `mise exec -- ./gradlew -q :ktlint-rules:jar`) and fixes what is left by hand (the same
+  command without `--format` then reports nothing). `src/upstream/` is left out; tests keep their backtick names. A
+  layout rule is a rule in `ktlint-rules/`, with its tests, not a line here.
+- Kotlin writing, which no rule checks: a block holds statements of its own:
   - an early return (`if (inline != null) return inline`), never a variable that computes ahead what the expression
     only computed when needed (the right of `?:`, `&&`, `||`);
   - a named temporary variable for a call passed as an argument to another call (`val file = myFixture.configureByText(…)`
     then `return PsiTreeUtil.findChildrenOfType(file, …)`), or for a value used several times (`val n = unescape(name)`);
     a chain is not cut into variables.
   Only in the files a change touches.
-- Kotlin chains (`a.b().c`): on one line when they fit in 140 columns; otherwise every `.` / `?.` starts a line, the
-  first one right after the root (`file` then `.containingDirectory`, not `file.containingDirectory` then `?.files`),
-  and the one after a multi-line lambda too (`}` then `.map { … }`, not `}.map`). A package-qualified name
-  (`com.intellij.…`) is one root. ktlint does not wrap chains (its `chain-method-continuation` is off): this is done
-  by hand, in the files a change touches.
 - A feature or language change updates, in the same change:
   - `README.md` (feature tables, limits, layout);
   - the HTML description in `src/main/resources/META-INF/plugin.xml`, grouped by feature, with the official plugin
