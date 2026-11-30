@@ -166,9 +166,7 @@ class PyResolveTest : PyTestCase() {
 
     fun `test project sources win over site packages`() {
         PyEnvironments
-            .getInstance(
-                project,
-            )
+            .getInstance(project)
             .setForTests(PyProjectEnv("/src/first", listOf("/src/first"), listOf("/src/first/.venv/site-packages")))
         check(
             "first/pyproject.toml" to "",
@@ -182,9 +180,7 @@ class PyResolveTest : PyTestCase() {
 
     fun `test site packages of the environment`() {
         PyEnvironments
-            .getInstance(
-                project,
-            )
+            .getInstance(project)
             .setForTests(PyProjectEnv("/src/app", listOf("/src/app"), listOf("/src/app/.venv/site-packages")))
         check(
             "app/pyproject.toml" to "",

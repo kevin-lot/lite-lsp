@@ -214,10 +214,7 @@ class PyInheritanceTest : PyTestCase() {
         myFixture.renameElement(base.named("sides"), "edges")
         assertTrue(base.text.contains("def surface(self): ...") && base.text.contains("edges = 0"))
         val expected = impl
-            .replace(
-                "def area(self): return 0",
-                "def kept(self): return 0",
-            )
+            .replace("def area(self): return 0", "def kept(self): return 0")
             .replace("area", "surface")
             .replace("sides", "edges")
             .replace("def kept(self): return 0", "def area(self): return 0")

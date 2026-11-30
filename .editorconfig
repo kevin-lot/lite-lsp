@@ -17,6 +17,13 @@ ktlint_standard_function-expression-body = disabled
 ktlint_standard_chain-method-continuation = disabled
 # replaced by lite:when-entry: braces on a branch that does not fit on the line of its `->`, whatever the other branches
 ktlint_standard_when-entry-bracing = disabled
+# replaced by lite:when-entry: no blank line between the branches, whatever they hold
+ktlint_standard_blank-line-between-when-conditions = disabled
+# replaced by lite:standard-indent and lite:standard-chain-wrapping, the same rules but for an elvis over several lines,
+# a jump: `a` / `?:` / `b` at one indent (string-template-indent runs only alongside standard:indent: replaced as well)
+ktlint_standard_indent = disabled
+ktlint_standard_chain-wrapping = disabled
+ktlint_standard_string-template-indent = disabled
 
 # imported by tools/import_<module>.py: never edited by hand
 [**/src/upstream/**]

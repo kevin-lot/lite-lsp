@@ -12,17 +12,20 @@ import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpace
 import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceAfterMe
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.com.intellij.psi.PsiComment
+import org.jetbrains.kotlin.com.intellij.psi.impl.source.tree.LeafElement
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtWhenEntry
+import org.jetbrains.kotlin.psi.KtWhenExpression
 
 /**
  * One form for a branch of a `when`: a single expression on the line of its `->` when it fits there (`a -> b`);
  * otherwise a block (`a -> {` / … / `}`). A block of a single one-line expression that fits on the `->` line loses its
- * braces; an expression over several lines, or too long, gets them.
+ * braces; an expression over several lines, or too long, gets them. The branches follow each other, no blank line
+ * between them.
  */
 class WhenEntryRule :
     Rule(
@@ -42,6 +45,8 @@ class WhenEntryRule :
         node: ASTNode,
         emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
     ) {
+        val whenExpression = node.psi as? KtWhenExpression
+        if (whenExpression != null) return checkBlankLines(whenExpression, emit)
         val entry = node.psi as? KtWhenEntry ?: return
         val arrow = entry.arrow ?: return
         val expression = entry.expression ?: return
@@ -55,6 +60,19 @@ class WhenEntryRule :
             return
         }
         emit(expression.textOffset, TO_BLOCK, true).ifAutocorrectAllowed { toBlock(entry, arrow.node, expression, onArrowLine) }
+    }
+
+    /** No blank line before a branch but the first. */
+    private fun checkBlankLines(
+        whenExpression: KtWhenExpression,
+        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
+    ) {
+        whenExpression.entries.drop(1).forEach { entry ->
+            val space = entry.node.treePrev?.takeIf { it.isWhiteSpace() && it.text.count { c -> c == '\n' } > 1 } ?: return@forEach
+            emit(entry.textOffset, NO_BLANK_LINE, true).ifAutocorrectAllowed {
+                (space as LeafElement).rawReplaceWithText("\n" + space.text.substringAfterLast('\n'))
+            }
+        }
     }
 
     /** A block of a single one-line expression that would fit on the `->` line loses its braces. */
@@ -114,6 +132,7 @@ class WhenEntryRule :
     private companion object {
         const val TO_ARROW_LINE = "Branch fits on the line of its `->`: move it there"
         const val TO_BLOCK = "Branch does not fit on the line of its `->`: use a block"
+        const val NO_BLANK_LINE = "No blank line between the branches of a `when`"
         const val TO_EXPRESSION = "Block of a single expression that fits on the line of its `->`: drop the braces"
     }
 }

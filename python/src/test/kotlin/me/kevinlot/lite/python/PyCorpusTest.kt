@@ -19,11 +19,12 @@ class PyCorpusTest : PyTestCase() {
             skipped = setOf("test", "tests", "__pycache__", "site-packages", "lib2to3"),
             maxBytes = Long.MAX_VALUE,
         ) {
-            it.extension ==
-                "py"
+            it.extension == "py"
         }
         val broken = files.mapNotNull { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.firstError(it) } }
-        LiteCorpus.writeTargets("LITE_PYTHON_TARGETS") {
+        LiteCorpus.writeTargets(
+            "LITE_PYTHON_TARGETS",
+        ) {
             files.flatMap { f ->
                 LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty()
             }
@@ -40,9 +41,7 @@ class PyCorpusTest : PyTestCase() {
         val files = dir.walkTopDown().filter { it.extension == "py" || it.name == "pyproject.toml" }.toList()
         val added = files.map { myFixture.addFileToProject("proj/" + it.relativeTo(dir).path, it.readText()) }
         PyEnvironments
-            .getInstance(
-                project,
-            )
+            .getInstance(project)
             .setForTests(PyProjectEnv("/src/proj", listOf("/src/proj", "/src/proj/src"), listOfNotNull(stdlib)))
         var total = 0
         val unresolved = mutableMapOf<String, Int>()

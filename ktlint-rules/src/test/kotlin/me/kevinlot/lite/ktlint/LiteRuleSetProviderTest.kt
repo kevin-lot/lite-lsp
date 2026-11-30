@@ -47,4 +47,20 @@ class LiteRuleSetProviderTest {
             "    fun g(a: Boolean) {\n        if (a) {\n            return\n        }\n        print(1)\n    }\n}\n"
         assertEquals(expected, format(code))
     }
+
+    /** The form asked for: no break at `==`, `?:` a jump, the lambda lined up with the arguments before it. */
+    @Test
+    fun `an elvis jump with a lambda`() {
+        val code = "class T {\n    fun f(): PsiElement? {\n        val found = when {\n            a -> null\n\n            b -> {\n" +
+            "                PsiTreeUtil.getParentOfType(this, PyFunction::class.java, true)\n" +
+            "                    ?: PsiTreeUtil.findFirstParent(this) {\n                        it.node?.elementType ==\n" +
+            "                            me.kevinlot.lite.python.upstream.PyElementTypes.LAMBDA_EXPRESSION\n" +
+            "                    }\n            }\n\n            else -> null\n        }\n        return found\n    }\n}\n"
+        val expected = "class T {\n    fun f(): PsiElement? {\n        val found = when {\n            a -> null\n            b -> {\n" +
+            "                PsiTreeUtil.getParentOfType(this, PyFunction::class.java, true)\n                ?:\n" +
+            "                PsiTreeUtil.findFirstParent(\n                    this,\n                ) {\n" +
+            "                    it.node?.elementType == me.kevinlot.lite.python.upstream.PyElementTypes.LAMBDA_EXPRESSION\n" +
+            "                }\n            }\n            else -> null\n        }\n        return found\n    }\n}\n"
+        assertEquals(expected, format(code))
+    }
 }

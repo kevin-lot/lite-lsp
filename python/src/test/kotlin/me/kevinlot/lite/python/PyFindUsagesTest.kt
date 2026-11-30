@@ -35,9 +35,7 @@ class PyFindUsagesTest : PyTestCase() {
     }
 
     fun `test use scope of locals is their function`() {
-        val byName = declarations(
-            "limit = 1\nclass A:\n    def m(self, p):\n        local = lambda k: k\n        self.size = p\n",
-        )
+        val byName = declarations("limit = 1\nclass A:\n    def m(self, p):\n        local = lambda k: k\n        self.size = p\n")
             .associateBy { it.name }
         listOf("p", "local", "k").forEach { assertTrue(it, byName.getValue(it).useScope is LocalSearchScope) }
         listOf("limit", "A", "m", "size").forEach { assertFalse(it, byName.getValue(it).useScope is LocalSearchScope) }

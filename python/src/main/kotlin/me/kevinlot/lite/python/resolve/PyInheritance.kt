@@ -36,8 +36,7 @@ object PyInheritance : LiteHierarchy {
         while (queue.isNotEmpty()) {
             val base = queue.removeFirst()
             val direct = ReferencesSearch.search(base, scope).findAll().map { it.element }.flatMap {
-                listOfNotNull(inheritorAt(it)) +
-                    aliased(it, base)
+                listOfNotNull(inheritorAt(it)) + aliased(it, base)
             }
             queue += direct.filter(found::add)
         }

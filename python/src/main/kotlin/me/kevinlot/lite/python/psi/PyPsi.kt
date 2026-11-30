@@ -50,16 +50,15 @@ open class PyNamedDecl(
     override fun getUseScope(): com.intellij.psi.search.SearchScope {
         val container = when {
             this is PyClass || (this as? PyTarget)?.qualifier != null -> null
-
             node.elementType == E.NAMED_PARAMETER -> {
                 PsiTreeUtil.getParentOfType(this, PyFunction::class.java, true)
-                    ?: PsiTreeUtil.findFirstParent(
-                        this,
-                    ) {
-                        it.node?.elementType == me.kevinlot.lite.python.upstream.PyElementTypes.LAMBDA_EXPRESSION
-                    }
+                ?:
+                PsiTreeUtil.findFirstParent(
+                    this,
+                ) {
+                    it.node?.elementType == me.kevinlot.lite.python.upstream.PyElementTypes.LAMBDA_EXPRESSION
+                }
             }
-
             else -> PsiTreeUtil.getParentOfType(this, PyFunction::class.java, true)?.takeIf { this !is PyFunction || it != parent?.parent }
         }
         return me.kevinlot.lite.core.localUseScope(container) ?: super.getUseScope()
@@ -68,7 +67,9 @@ open class PyNamedDecl(
     /** `x: Foo`, `def f(x: Foo)` */
     val annotation: PsiElement?
         get() = (
-            child(E.ANNOTATION) ?: (parent as? PyElement)
+            child(E.ANNOTATION)
+            ?:
+            (parent as? PyElement)
                 ?.takeIf {
                     // `x: Foo` and `self.items: list[Foo] = []`: the annotation belongs to the statement
                     parent.node.elementType == E.TYPE_DECLARATION_STATEMENT || parent.node.elementType == E.ASSIGNMENT_STATEMENT
@@ -102,8 +103,7 @@ class PyClass(
     /** `class A(B, C):` base expressions (keyword arguments like `metaclass=` excluded). */
     val superClassExpressions: List<PsiElement>
         get() = (child(E.ARGUMENT_LIST) as? PyElement)?.children.orEmpty().filter {
-            it is PyReferenceExpr ||
-                it.node.elementType == E.SUBSCRIPTION_EXPRESSION
+            it is PyReferenceExpr || it.node.elementType == E.SUBSCRIPTION_EXPRESSION
         }
 }
 
@@ -171,7 +171,8 @@ class PyPsiFactory(
 
     fun identifier(name: String): PsiElement {
         return PsiTreeUtil.findChildOfType(file("def $name(): pass"), PyFunction::class.java)?.nameIdentifier
-            ?: throw IncorrectOperationException(name)
+        ?:
+        throw IncorrectOperationException(name)
     }
 
     fun statement(text: String): PsiElement = file(text).firstChild

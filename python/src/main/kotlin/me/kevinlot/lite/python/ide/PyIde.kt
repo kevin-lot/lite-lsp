@@ -97,25 +97,19 @@ class PyHighlightingAnnotator : Annotator {
     ) {
         when {
             element is PyClass -> holder.color(element.nameIdentifier, PyColors.CLASS)
-
             element is PyFunction -> holder.color(element.nameIdentifier, PyColors.FUNCTION_DECL)
-
             element.node.elementType == E.DECORATOR_CALL -> {
                 holder.color(element.children.firstOrNull { it is PyReferenceExpr } ?: element, PyColors.DECORATOR)
             }
-
             element is PyReferenceExpr && element.qualifier == null && element.referencedName in SELF -> {
                 holder.color(element, PyColors.SELF)
             }
-
             element is PyNamedDecl && element.node.elementType == E.NAMED_PARAMETER && element.name in SELF -> {
                 holder.color(element.nameIdentifier, PyColors.SELF)
             }
-
             element is PyNamedDecl && element.node.elementType == E.NAMED_PARAMETER -> {
                 holder.color(element.nameIdentifier, PyColors.PARAMETER)
             }
-
             element is PyReferenceExpr &&
                 element.parent?.node?.elementType == E.CALL_EXPRESSION &&
                 element.parent.firstChild == element -> {

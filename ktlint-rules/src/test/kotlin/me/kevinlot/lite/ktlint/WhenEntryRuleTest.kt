@@ -33,9 +33,7 @@ class WhenEntryRuleTest {
     fun `a block with a comment or a declaration is kept`() {
         assertThatRule("fun f(x: Int) {\n    when (x) {\n        1 -> {\n            // why\n            print(1)\n        }\n    }\n}\n")
             .hasNoLintViolations()
-        assertThatRule(
-            "fun f(x: Int) {\n    when (x) {\n        1 -> {\n            val a = 1\n        }\n    }\n}\n",
-        )
+        assertThatRule("fun f(x: Int) {\n    when (x) {\n        1 -> {\n            val a = 1\n        }\n    }\n}\n")
             .hasNoLintViolations()
     }
 
@@ -59,5 +57,13 @@ class WhenEntryRuleTest {
             .withEditorConfigOverride(MAX_LINE_LENGTH_PROPERTY to 20)
             .hasLintViolation(2, 10, toBlock)
             .isFormattedAs("fun f(x: Int) = when (x) {\n    1 -> {\n        compute(1, 2)\n    }\n    else -> x\n}\n")
+    }
+
+    @Test
+    fun `branches follow each other without a blank line`() {
+        val code = "fun f(x: Int) = when (x) {\n    1 -> 2\n\n    else -> 3\n}\n"
+        assertThatRule(code)
+            .hasLintViolation(4, 5, "No blank line between the branches of a `when`")
+            .isFormattedAs("fun f(x: Int) = when (x) {\n    1 -> 2\n    else -> 3\n}\n")
     }
 }

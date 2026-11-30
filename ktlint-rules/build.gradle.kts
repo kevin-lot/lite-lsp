@@ -1,4 +1,4 @@
-// The project's own ktlint rules (AGENTS.md, "Kotlin writing"): a rule set ktlint loads with `--ruleset`, not part of the plugin.
+// The project's own ktlint rules (AGENTS.md, "Kotlin style"): a rule set ktlint loads with `--ruleset`, not part of the plugin.
 plugins { id("org.jetbrains.kotlin.jvm") }
 
 repositories { mavenCentral() }
@@ -8,6 +8,8 @@ val ktlint = "1.8.0" // the ktlint of mise.toml
 dependencies {
     compileOnly("com.pinterest.ktlint:ktlint-cli-ruleset-core:$ktlint")
     compileOnly("com.pinterest.ktlint:ktlint-rule-engine-core:$ktlint")
+    // the standard rules the project's rules wrap (indent, chain-wrapping…), present in the ktlint CLI
+    compileOnly("com.pinterest.ktlint:ktlint-ruleset-standard:$ktlint")
     testImplementation("com.pinterest.ktlint:ktlint-cli-ruleset-core:$ktlint")
     testImplementation("com.pinterest.ktlint:ktlint-test:$ktlint")
     // the standard rules, to check this one alongside them (as `ktlint --format` runs them all)

@@ -7,7 +7,7 @@ plugins {
 
 allprojects {
     group = "me.kevinlot"
-    version = "0.48.2"
+    version = "0.48.3"
 }
 
 repositories {
@@ -62,22 +62,39 @@ val pluginRepository by tasks.registering {
     inputs.property("url", url)
     outputs.file(output)
     doLast {
-        val plugin = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(descriptor.get().asFile).documentElement
-        fun child(tag: String) = (0 until plugin.childNodes.length).map { plugin.childNodes.item(it) }
-            .filterIsInstance<org.w3c.dom.Element>().firstOrNull { it.tagName == tag } ?: error("plugin.xml: no <$tag>")
+        val plugin = javax.xml.parsers.DocumentBuilderFactory
+            .newInstance()
+            .newDocumentBuilder()
+            .parse(descriptor.get().asFile)
+            .documentElement
+
+        fun child(tag: String): org.w3c.dom.Element {
+            return (0 until plugin.childNodes.length)
+                .map { plugin.childNodes.item(it) }
+                .filterIsInstance<org.w3c.dom.Element>()
+                .firstOrNull { it.tagName == tag }
+            ?:
+            error("plugin.xml: no <$tag>")
+        }
+
         fun escaped(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace("\"", "&quot;")
         val version = child("version").textContent.trim()
-        val builds = child("idea-version").let { e -> listOf("since-build", "until-build").filter { e.hasAttribute(it) }.joinToString("") { " $it=\"${e.getAttribute(it)}\"" } }
+        val id = escaped(child("id").textContent.trim())
+        val zip = escaped(url.get().replace("{version}", version))
+        val builds = child("idea-version").let { e ->
+            listOf("since-build", "until-build").filter { e.hasAttribute(it) }.joinToString("") { " $it=\"${e.getAttribute(it)}\"" }
+        }
         output.get().asFile.writeText(
             """
             |<?xml version="1.0" encoding="UTF-8"?>
             |<plugins>
-            |  <plugin id="${escaped(child("id").textContent.trim())}" url="${escaped(url.get().replace("{version}", version))}" version="$version">
+            |  <plugin id="$id" url="$zip" version="$version">
             |    <idea-version$builds/>
             |    <name>${escaped(child("name").textContent.trim())}</name>
             |  </plugin>
             |</plugins>
-            |""".trimMargin(),
+            |
+            """.trimMargin(),
         )
     }
 }

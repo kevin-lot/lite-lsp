@@ -79,7 +79,8 @@ class PyEnvironments(
             val venv = listOf(".venv", "venv", "env").map { File(root, it) }.firstOrNull { File(it, "pyvenv.cfg").isFile }
             val site = venv?.let { v -> File(v, "lib").listFiles()?.map { File(it, "site-packages") }?.filter { it.isDirectory } }.orEmpty()
             val python = venv?.let { File(it, "bin/python") }?.takeIf { it.canExecute() }?.path
-                ?: PathEnvironmentVariableUtil.findInPath("python3")?.path
+            ?:
+            PathEnvironmentVariableUtil.findInPath("python3")?.path
             val stdlib = python?.let { stdlibOf(it, root) }
             val sources = listOf(root) + listOf("$root/src").filter { File(it).isDirectory }
             val env = PyProjectEnv(root, sources, site.map { it.path } + listOfNotNull(stdlib))
@@ -120,9 +121,7 @@ class PyEnvironments(
             outputDirs = setOf("build", "dist", "__pycache__", ".tox", ".nox", ".mypy_cache", ".pytest_cache", ".idea", "node_modules"),
         )
         private val SCOPE = com.intellij.openapi.util.Key
-            .create<com.intellij.psi.util.CachedValue<com.intellij.psi.search.GlobalSearchScope>>(
-                "lite.py.scope",
-            )
+            .create<com.intellij.psi.util.CachedValue<com.intellij.psi.search.GlobalSearchScope>>("lite.py.scope")
 
         fun scopeOf(e: com.intellij.psi.PsiElement) = LAYOUT.scopeOf(e, SCOPE, PyLibraryOracle)
 

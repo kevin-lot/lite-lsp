@@ -77,7 +77,11 @@ object PyScopes {
     private val KEY = Key.create<CachedValue<List<PsiElement>>>("lite.py.bindings")
 
     fun bindings(scope: PsiElement): List<PsiElement> {
-        return LiteCache.cached(scope, KEY, PyLibraryOracle) {
+        return LiteCache.cached(
+            scope,
+            KEY,
+            PyLibraryOracle,
+        ) {
             val out = mutableListOf<PsiElement>()
 
             fun walk(e: PsiElement) {
@@ -87,13 +91,9 @@ object PyScopes {
 
                         // its own name; its body is another scope
                         c.node.elementType in NESTED -> {}
-
                         c is PyTarget -> if (c.qualifier == null) out += c
-
                         c is PyImportElement -> out += c
-
                         c.node.elementType == E.STAR_IMPORT_ELEMENT -> out += c
-
                         else -> walk(c)
                     }
                 }
@@ -124,7 +124,11 @@ object PyScopes {
     private val INDEX = Key.create<CachedValue<Index>>("lite.py.bindingIndex")
 
     private fun index(scope: PsiElement): Index {
-        return LiteCache.cached(scope, INDEX, PyLibraryOracle) {
+        return LiteCache.cached(
+            scope,
+            INDEX,
+            PyLibraryOracle,
+        ) {
             val all = bindings(scope)
             val byName = HashMap<String, MutableList<PsiElement>>()
             all.forEach { b -> (b as? PyNamedDecl)?.name?.let { byName.getOrPut(it) { ArrayList() } += b } }
@@ -169,7 +173,9 @@ object PyResolver {
     )
 
     fun resolve(ref: PyReferenceExpr): List<PsiElement> {
-        return GUARD.run(emptyList()) {
+        return GUARD.run(
+            emptyList(),
+        ) {
             LiteCache.cachedNonRecursive(ref, RESOLVE, PyLibraryOracle, emptyList()) { doResolve(ref).distinct() }
         }
     }
@@ -189,7 +195,8 @@ object PyResolver {
         val path = ref.text.replace(SPACES, "")
         if (stmt.node.elementType == E.IMPORT_STATEMENT) return listOfNotNull(findModule(ref, path))
         PsiTreeUtil.getParentOfType(ref, PyImportElement::class.java)
-            ?: return listOfNotNull(findModule(ref, path, relativeBase(stmt, ref)))
+        ?:
+        return listOfNotNull(findModule(ref, path, relativeBase(stmt, ref)))
         // `from m import name`: name is an attribute of m (or a submodule)
         val module = fromModule(stmt, ref) ?: return emptyList()
         return moduleMember(module, path, ref)
@@ -243,7 +250,10 @@ object PyResolver {
 
     /** Import root directories of [file]: they only move with the directory layout, the content roots or the environment. */
     private fun importRoots(file: PsiFile): List<VirtualFile> {
-        return CachedValuesManager.getCachedValue(file, IMPORT_ROOTS) {
+        return CachedValuesManager.getCachedValue(
+            file,
+            IMPORT_ROOTS,
+        ) {
             val vf = file.virtualFile
             val envs = PyEnvironments.getInstance(file.project)
             CachedValueProvider.Result.create(
@@ -287,7 +297,8 @@ object PyResolver {
         if (bound.isNotEmpty()) return bound
         val dir =
             (module as? PsiDirectory)
-                ?: module.takeIf { (it as? PyFile)?.name == "__init__.py" }?.let { (it as PyFile).containingDirectory }
+            ?:
+            module.takeIf { (it as? PyFile)?.name == "__init__.py" }?.let { (it as PyFile).containingDirectory }
         dir?.let { d ->
             d.findFile("$name.py")?.let { return listOf(it) }
             d.findSubdirectory(name)?.let { s -> return listOf(s.findFile("__init__.py") ?: s) }
@@ -361,8 +372,7 @@ object PyResolver {
     ): List<PsiElement> {
         if (scope.node?.elementType != E.LAMBDA_EXPRESSION) return PyScopes.named(scope, name)
         return PsiTreeUtil.findChildrenOfType(scope, PyNamedDecl::class.java).filter {
-            it.parent?.node?.elementType == E.PARAMETER_LIST &&
-                it.name == name
+            it.parent?.node?.elementType == E.PARAMETER_LIST && it.name == name
         }
     }
 
@@ -416,7 +426,11 @@ object PyResolver {
 
     /** First `self.name = …` of each name in the class body. */
     private fun selfAttributes(cls: PyClass): Map<String, PyTarget> {
-        return LiteCache.cached(cls, SELF_ATTRIBUTES, PyLibraryOracle) {
+        return LiteCache.cached(
+            cls,
+            SELF_ATTRIBUTES,
+            PyLibraryOracle,
+        ) {
             val out = HashMap<String, PyTarget>()
             PsiTreeUtil
                 .findChildrenOfType(cls.body, PyTarget::class.java)
@@ -435,7 +449,6 @@ object PyResolver {
 
     private fun infer(e: PsiElement): PyTy = when (e.node.elementType) {
         E.REFERENCE_EXPRESSION -> valueType((e as PyReferenceExpr).let { resolve(it).firstOrNull() }, e)
-
         E.CALL_EXPRESSION -> {
             when (val callee = (e.firstChild as? PyReferenceExpr)?.let { resolve(it).firstOrNull() }) {
                 is PyClass -> PyTy.Inst(callee)
@@ -443,9 +456,7 @@ object PyResolver {
                 else -> PyTy.Unknown
             }
         }
-
         E.PARENTHESIZED_EXPRESSION -> inferType(e.children.firstOrNull { it is PyElement })
-
         E.LIST_LITERAL_EXPRESSION, E.SET_LITERAL_EXPRESSION, E.TUPLE_EXPRESSION -> {
             PyTy.Coll(
                 inferType(
@@ -455,11 +466,8 @@ object PyResolver {
                 ),
             )
         }
-
         E.LIST_COMP_EXPRESSION -> PyTy.Coll(inferType(e.children.firstOrNull { it is PyElement }))
-
         E.SUBSCRIPTION_EXPRESSION -> (inferType(e.children.firstOrNull { it is PyElement }) as? PyTy.Coll)?.elem ?: PyTy.Unknown
-
         else -> PyTy.Unknown
     }
 
@@ -471,7 +479,6 @@ object PyResolver {
 
         // the class object itself: members are found through `classMembers`
         is PyTarget -> target.annotation?.let { annotationType(it, target) } ?: assignedType(target)
-
         is PyNamedDecl -> {
             when {
                 target.node.elementType != E.NAMED_PARAMETER -> PyTy.Unknown
@@ -480,7 +487,6 @@ object PyResolver {
                 else -> PyTy.Unknown
             }
         }
-
         else -> PyTy.Unknown
     }
 
@@ -495,16 +501,13 @@ object PyResolver {
         val p = t.parent ?: return PyTy.Unknown
         return when (p.node.elementType) {
             E.ASSIGNMENT_STATEMENT -> inferType(p.children.lastOrNull { it is PyElement && it !is PyTarget })
-
             E.FOR_PART -> {
                 // `for target in iterable:` — the expression right after `in`
                 var n = p.node.findChildByType(T.IN_KEYWORD)?.treeNext
                 while (n != null && n.psi !is PyElement) n = n.treeNext
                 (inferType(n?.psi) as? PyTy.Coll)?.elem ?: PyTy.Unknown
             }
-
             E.WITH_ITEM -> inferType(p.children.firstOrNull { it is PyElement && it !is PyTarget })
-
             else -> PyTy.Unknown
         }
     }
@@ -522,12 +525,10 @@ object PyResolver {
                     else -> selfType(a, ctx)
                 }
             }
-
             E.STRING_LITERAL_EXPRESSION -> {
                 val name = a.text.trim('"', '\'')
                 lexical(name, a).firstOrNull { it is PyClass }?.let { PyTy.Inst(it as PyClass) } ?: PyTy.Unknown
             }
-
             E.SUBSCRIPTION_EXPRESSION -> {
                 val head = (a.firstChild as? PyReferenceExpr)?.referencedName
                 val arg = a.children.drop(1).firstOrNull { it is PyElement }?.let { firstTypeArgument(it) }
@@ -538,15 +539,15 @@ object PyResolver {
                     else -> annotationType(a.firstChild, ctx)
                 }
             }
-
             E.BINARY_EXPRESSION -> {
                 a
                     .children
                     .filter { it is PyElement && it.text != "None" }
                     .map { annotationType(it, ctx) }
-                    .firstOrNull { it != PyTy.Unknown } ?: PyTy.Unknown
+                    .firstOrNull { it != PyTy.Unknown }
+                ?:
+                PyTy.Unknown
             }
-
             else -> PyTy.Unknown
         }
     }
