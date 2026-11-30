@@ -99,31 +99,35 @@ class TsAngularTest : BasePlatformTestCase() {
         fragmentTexts("<p>{{ when | date: 'short' : zone | uppercase }}</p>"),
     )
 
-    fun `test a ternary keeps its colon`() {
-        assertEquals(listOf("( busy ? 'a:b' : title || 'x' );"), fragmentTexts("<p>{{ busy ? 'a:b' : title || 'x' }}</p>"))
-    }
+    fun `test a ternary keeps its colon`() = assertEquals(
+        listOf("( busy ? 'a:b' : title || 'x' );"),
+        fragmentTexts("<p>{{ busy ? 'a:b' : title || 'x' }}</p>"),
+    )
 
-    fun `test a ternary in a pipe argument`() {
-        assertEquals(listOf("( when | date( busy ? 'a' : 'b' ));"), fragmentTexts("<p>{{ when | date: busy ? 'a' : 'b' }}</p>"))
-    }
+    fun `test a ternary in a pipe argument`() = assertEquals(
+        listOf("( when | date( busy ? 'a' : 'b' ));"),
+        fragmentTexts("<p>{{ when | date: busy ? 'a' : 'b' }}</p>"),
+    )
 
     fun `test a pipe in parentheses`() = assertEquals(
         listOf("( busy ? (when | date( 'short')) : (title | as( Item)).name );"),
         fragmentTexts("<p>{{ busy ? (when | date: 'short') : (title | as: Item).name }}</p>"),
     )
 
-    fun `test a handler named like a keyword`() {
-        assertEquals(listOf("this.delete.emit()"), fragmentTexts("<a (click)=\"delete.emit()\"></a>"))
-    }
+    fun `test a handler named like a keyword`() = assertEquals(
+        listOf("this.delete.emit()"),
+        fragmentTexts("<a (click)=\"delete.emit()\"></a>"),
+    )
 
     fun `test pipes in an array and an object`() = assertEquals(
         listOf("([title | upper, when | date( 'short'), busy]);", "({ a: title | cut( 3), b: busy });"),
         fragmentTexts("<a [x]=\"[title | upper, when | date: 'short', busy]\" [y]=\"{ a: title | cut: 3, b: busy }\"></a>"),
     )
 
-    fun `test a member named like a keyword`() {
-        assertEquals(listOf("(this. class );", "(this.case().title);"), fragmentTexts("<p [a]=\"case().title\">{{ class }}</p>").sorted())
-    }
+    fun `test a member named like a keyword`() = assertEquals(
+        listOf("(this. class );", "(this.case().title);"),
+        fragmentTexts("<p [a]=\"case().title\">{{ class }}</p>").sorted(),
+    )
 
     fun `test defer triggers`() = assertEquals(
         listOf("(busy && title);"),
@@ -301,17 +305,13 @@ class TsAngularTest : BasePlatformTestCase() {
         assertEquals(
             listOf("(title);", "( title | upper( 1 ));", "(items.length);", "save()"),
             injected
-                .filter {
-                    it.language == TsLanguage
-                }
+                .filter { it.language == TsLanguage }
                 .map { it.text.trim() },
         )
         assertEquals(
             "<h1 [title]=\"\">{{}}</h1>\n@if () { <a (click)=\"\">x</a> }",
             injected
-                .filter {
-                    it.language.id == "HTML"
-                }
+                .filter { it.language.id == "HTML" }
                 .map { it.text }
                 .distinct()
                 .single(),
@@ -335,9 +335,10 @@ class TsAngularTest : BasePlatformTestCase() {
         assertEquals(inlineAt(it, "#box"), inlineTarget(it))
     }
 
-    fun `test inline template in a plain string`() {
-        assertEquals(inline("<b>{{ title }}</b>", "'").indexOf("title ="), inlineTarget("<b>{{ <ref>title }}</b>", "'"))
-    }
+    fun `test inline template in a plain string`() = assertEquals(
+        inline("<b>{{ title }}</b>", "'").indexOf("title ="),
+        inlineTarget("<b>{{ <ref>title }}</b>", "'"),
+    )
 
     fun `test a template property outside a component is a string`() {
         val file = myFixture.configureByText(

@@ -235,10 +235,9 @@ class TsShorthandProperty(
 class TsPropertyKey(
     node: ASTNode,
 ) : TsElement(node) {
-    override fun getReference(): PsiReference? {
-        val identifier = firstChild?.takeIf { it.node.elementType == T.IDENTIFIER }
-        return identifier?.let { TsMemberKeyReference(this) }
-    }
+    override fun getReference(): PsiReference? = firstChild
+        ?.takeIf { it.node.elementType == T.IDENTIFIER }
+        ?.let { TsMemberKeyReference(this) }
 }
 
 /** `"./path"` after `from`, in `import("…")`, `require("…")`: navigates to the module file. */
@@ -307,8 +306,8 @@ class TsPsiFactory(
     ): TsFile = PsiFileFactory.getInstance(project).createFileFromText(name, TsFileType, text) as TsFile
 
     fun identifier(name: String): PsiElement {
-        val declaration = PsiTreeUtil.findChildOfType(file("let $name;"), TsNamedDecl::class.java)
-        return declaration?.nameIdentifier ?: throw IncorrectOperationException(name)
+        val parsed = file("let $name;")
+        return PsiTreeUtil.findChildOfType(parsed, TsNamedDecl::class.java)?.nameIdentifier ?: throw IncorrectOperationException(name)
     }
 
     fun statement(text: String): PsiElement = file(text).firstChild

@@ -116,9 +116,7 @@ class TsCorpusTest : TsTestCase() {
             "ts corpus: ${files.size - broken.size}/${files.size} files without errors in $ms ms\n" + broken.take(25).joinToString("\n"),
         )
         LiteCorpus.writeTargets("LITE_TS_TARGETS") {
-            files.flatMap { f ->
-                LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty()
-            }
+            files.flatMap { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty() }
         }
         assertTrue(broken.size * 100 <= files.size)
     }

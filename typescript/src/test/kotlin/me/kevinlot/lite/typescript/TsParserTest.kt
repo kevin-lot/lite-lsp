@@ -4,10 +4,8 @@ import me.kevinlot.lite.core.parses
 
 /** The parser: the tree of valid and broken code. */
 class TsParserTest : TsTestCase() {
-    fun `test an empty file has no element`() {
-        listOf("empty.ts", "empty.tsx", "empty.js", "empty.d.ts").forEach { name ->
-            assertEmpty(name, myFixture.configureByText(name, "").children.toList())
-        }
+    fun `test an empty file has no element`() = listOf("empty.ts", "empty.tsx", "empty.js", "empty.d.ts").forEach { name ->
+        assertEmpty(name, myFixture.configureByText(name, "").children.toList())
     }
 
     fun `test parses typescript`() = parses(

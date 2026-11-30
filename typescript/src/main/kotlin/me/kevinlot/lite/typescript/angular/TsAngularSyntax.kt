@@ -104,9 +104,7 @@ object AngularSyntax {
                 AngularPlace(
                     value,
                     "this."
-                        .takeIf {
-                            KEYWORD_MEMBER.containsMatchIn(value.substring(text))
-                        }
+                        .takeIf { KEYWORD_MEMBER.containsMatchIn(value.substring(text)) }
                         .orEmpty(),
                     "\n",
                 ),

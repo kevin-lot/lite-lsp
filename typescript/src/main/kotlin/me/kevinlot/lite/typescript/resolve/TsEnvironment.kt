@@ -339,12 +339,5 @@ object TsJsonFiles {
     fun obj(
         json: JsonElement?,
         key: String,
-    ): JsonObject? = json
-        ?.takeIf {
-            it.isJsonObject
-        }
-        ?.asJsonObject
-        ?.get(key)
-        ?.takeIf { it.isJsonObject }
-        ?.asJsonObject
+    ): JsonObject? = json?.takeIf { it.isJsonObject }?.asJsonObject?.get(key)?.takeIf { it.isJsonObject }?.asJsonObject
 }

@@ -383,9 +383,7 @@ object TsTypes {
         E.INDEX_EXPRESSION -> {
             val (obj, index) = operands(e).let { it.getOrNull(0) to it.getOrNull(1) }
             val key = index
-                ?.takeIf {
-                    it.node.elementType == E.LITERAL && it.firstChild.node.elementType == T.STRING
-                }
+                ?.takeIf { it.node.elementType == E.LITERAL && it.firstChild.node.elementType == T.STRING }
                 ?.let { TsNamedDecl.unquote(it.text) }
             val objTy = exprTy(obj)
             key?.let { member(objTy, it) } ?: elementOf(objTy)
@@ -635,9 +633,7 @@ object TsTypes {
     }
 
     private fun firstReturn(block: PsiElement): TsTy = returnsOf(block)
-        .mapNotNull { r ->
-            r.children.firstOrNull { it is TsElement }
-        }
+        .mapNotNull { r -> r.children.firstOrNull { it is TsElement } }
         .map { exprTy(it) }
         .firstOrNull { it != TsTy.Unknown }
         ?: TsTy.Unknown
@@ -719,8 +715,7 @@ object TsTypes {
     }
 
     private fun variableTy(v: TsElement): TsTy {
-        val declared = v.typeNode?.let { tyOf(it, emptyMap()) }
-        return declared ?: forOfElement(v) ?: v.initializer?.let { exprTy(it) } ?: TsTy.Unknown
+        return v.typeNode?.let { tyOf(it, emptyMap()) } ?: forOfElement(v) ?: v.initializer?.let { exprTy(it) } ?: TsTy.Unknown
     }
 
     /** `for (const x of xs)`: element of `xs`; `for (const k in o)`: a string. */
@@ -763,8 +758,7 @@ object TsTypes {
     }
 
     private fun parameterTy(p: TsNamedDecl): TsTy {
-        val declared = p.typeNode?.let { tyOf(it, emptyMap()) }
-        return declared ?: p.initializer?.let { exprTy(it) } ?: contextualParameterTy(p)
+        return p.typeNode?.let { tyOf(it, emptyMap()) } ?: p.initializer?.let { exprTy(it) } ?: contextualParameterTy(p)
     }
 
     /** `xs.map(x => x.name)`: the parameter type the callee expects for this callback. */
@@ -822,9 +816,7 @@ object TsTypes {
     private fun constructorOf(ty: TsTy): TsTy.Fn? = when (ty) {
         is TsTy.Static -> (ty.decl as? TsClass)
             ?.members
-            ?.firstOrNull {
-                (it as? TsFunction)?.isConstructor == true
-            }
+            ?.firstOrNull { (it as? TsFunction)?.isConstructor == true }
             ?.let { TsTy.Fn(it, emptyMap()) }
 
         is TsTy.Inst, is TsTy.Obj -> signatureMember(ty, E.CONSTRUCT_SIGNATURE)

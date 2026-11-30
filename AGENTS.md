@@ -60,9 +60,15 @@ The first build creates `.intellijPlatform/` (~4 GB, gitignored).
   by file, never to the whole tree at once: a change that touches a `.kt` / `.kts` file runs
   `mise exec -- ktlint --format <file>` on it and fixes what is left (`mise exec -- ktlint <file>` then reports
   nothing). `src/upstream/` is left out; tests keep their backtick names.
-- Kotlin writing (not formatting: ktlint accepts both): a function whose expression body does not fit on the line of
-  its declaration gets a block body, with a named temporary variable and a `return`, rather than a body wrapped after
-  `=`. Same rule as ktlint's: only in the files a change touches.
+- Kotlin writing (not formatting: ktlint accepts both): a body that would start on the line after its `=` is a block
+  with a `return` instead; a body that starts on the line of its `=` stays an expression, whatever follows (the links
+  of a chain, the arguments of a call, the branches of a `when`). A block holds statements of its own:
+  - an early return (`if (inline != null) return inline`), never a variable that computes ahead what the expression
+    only computed when needed (the right of `?:`, `&&`, `||`);
+  - a named temporary variable for a call passed as an argument to another call (`val file = myFixture.configureByText(…)`
+    then `return PsiTreeUtil.findChildrenOfType(file, …)`), or for a value used several times (`val n = unescape(name)`);
+    a chain is not cut into variables.
+  Only in the files a change touches.
 - Kotlin chains (`a.b().c`): on one line when they fit in 140 columns; otherwise every `.` / `?.` starts a line, the
   first one right after the root (`file` then `.containingDirectory`, not `file.containingDirectory` then `?.files`),
   and the one after a multi-line lambda too (`}` then `.map { … }`, not `}.map`). A package-qualified name

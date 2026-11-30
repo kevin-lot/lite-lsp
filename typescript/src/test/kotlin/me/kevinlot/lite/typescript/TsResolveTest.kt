@@ -26,9 +26,7 @@ class TsResolveTest : TsTestCase() {
         }
         val file = myFixture.configureFromTempProjectFile(refFile!!)
         val ref = file.findReferenceAt(refOffset) as? PsiPolyVariantReference ?: error("no reference at <ref>")
-        val paths = ref.multiResolve(false).mapNotNull {
-            it.element?.containingFile?.virtualFile?.path
-        }
+        val paths = ref.multiResolve(false).mapNotNull { it.element?.containingFile?.virtualFile?.path }
         assertTrue(paths.toString(), paths.none { forbidden in it })
     }
 
@@ -62,33 +60,33 @@ class TsResolveTest : TsTestCase() {
 
     fun `test interface member`() = one("interface P { <def>name: string }\nconst p: P = load();\np.<ref>name;")
 
-    fun `test generic argument`() {
-        one("class Item { <def>id = 1 }\ninterface Box<T> { value: T }\ndeclare const b: Box<Item>;\nb.value.<ref>id;")
-    }
+    fun `test generic argument`() = one(
+        "class Item { <def>id = 1 }\ninterface Box<T> { value: T }\ndeclare const b: Box<Item>;\nb.value.<ref>id;",
+    )
 
     fun `test inherited method`() = one("class B { <def>m() {} }\nclass A extends B {}\nnew A().<ref>m();")
 
-    fun `test generic base`() {
-        one("class Item { <def>id = 1 }\nclass Box<T> { value!: T }\nclass Items extends Box<Item> {}\nnew Items().value.<ref>id;")
-    }
+    fun `test generic base`() = one(
+        "class Item { <def>id = 1 }\nclass Box<T> { value!: T }\nclass Items extends Box<Item> {}\nnew Items().value.<ref>id;",
+    )
 
     fun `test interface extends`() = one("interface B { <def>b: number }\ninterface A extends B {}\ndeclare const a: A;\na.<ref>b;")
 
-    fun `test return type chain`() {
-        one("class B { <def>done() {} }\nclass A { next(): B { return new B(); } }\nnew A().next().<ref>done();")
-    }
+    fun `test return type chain`() = one(
+        "class B { <def>done() {} }\nclass A { next(): B { return new B(); } }\nnew A().next().<ref>done();",
+    )
 
-    fun `test inferred return type`() {
-        check("main.js" to "class B { <def>done() {} }\nfunction make() { return new B(); }\nmake().<ref>done();")
-    }
+    fun `test inferred return type`() = check(
+        "main.js" to "class B { <def>done() {} }\nfunction make() { return new B(); }\nmake().<ref>done();",
+    )
 
     fun `test object literal`() = one("const o = { <def>size: 1, grow() {} };\no.<ref>size;")
 
     fun `test parameter property`() = one("class A { constructor(private readonly <def>name: string) {} m() { return this.<ref>name; } }")
 
-    fun `test javascript this assignment`() {
-        check("main.js" to "class A {\n  constructor() { this.<def>count = 0; }\n  inc() { this.<ref>count++; }\n}")
-    }
+    fun `test javascript this assignment`() = check(
+        "main.js" to "class A {\n  constructor() { this.<def>count = 0; }\n  inc() { this.<ref>count++; }\n}",
+    )
 
     fun `test optional chaining`() = one("class A { <def>x = 1 }\ndeclare const a: A | undefined;\na?.<ref>x;")
 
@@ -102,17 +100,17 @@ class TsResolveTest : TsTestCase() {
 
     fun `test type alias object`() = one("type P = { <def>x: number };\ndeclare const p: P;\np.<ref>x;")
 
-    fun `test partial mapped type`() {
-        withLib("type Partial<T> = { [K in keyof T]?: T[K] };\ninterface P { <def>x: number }\ndeclare const p: Partial<P>;\np.<ref>x;")
-    }
+    fun `test partial mapped type`() = withLib(
+        "type Partial<T> = { [K in keyof T]?: T[K] };\ninterface P { <def>x: number }\ndeclare const p: Partial<P>;\np.<ref>x;",
+    )
 
     fun `test destructured member key`() = one("interface P { <def>name: string }\ndeclare const p: P;\nconst { <ref>name: n } = p;")
 
     fun `test destructured parameter type`() = one("class A { <def>m() {} }\nfunction f({ a }: { a: A }) { a.<ref>m(); }")
 
-    fun `test this return type`() {
-        withLib("class Item { <def>id = 1 }\nconst m = new Map<string, Item>();\nm.set('a', new Item()).get('a')?.<ref>id;")
-    }
+    fun `test this return type`() = withLib(
+        "class Item { <def>id = 1 }\nconst m = new Map<string, Item>();\nm.set('a', new Item()).get('a')?.<ref>id;",
+    )
 
     fun `test string method`() = check(
         "lib.d.ts" to lib.replace("interface String { toUpperCase", "interface String { <def>toUpperCase"),
@@ -121,23 +119,23 @@ class TsResolveTest : TsTestCase() {
 
     fun `test callback parameter`() = withLib("class Item { <def>id = 1 }\nconst xs: Item[] = [];\nxs.map(x => x.<ref>id);")
 
-    fun `test callback through generic return`() {
-        withLib("class Item { <def>id = 1 }\nconst xs = [new Item()];\nxs.map(x => x).find(y => y.<ref>id === 1);")
-    }
+    fun `test callback through generic return`() = withLib(
+        "class Item { <def>id = 1 }\nconst xs = [new Item()];\nxs.map(x => x).find(y => y.<ref>id === 1);",
+    )
 
     fun `test for of element`() = withLib("class Item { <def>id = 1 }\ndeclare const xs: Item[];\nfor (const x of xs) x.<ref>id;")
 
-    fun `test await promise`() {
-        withLib("class Item { <def>id = 1 }\ndeclare function load(): Promise<Item>;\nasync function f() { (await load()).<ref>id; }")
-    }
+    fun `test await promise`() = withLib(
+        "class Item { <def>id = 1 }\ndeclare function load(): Promise<Item>;\nasync function f() { (await load()).<ref>id; }",
+    )
 
-    fun `test then callback`() {
-        withLib("class Item { <def>id = 1 }\ndeclare function load(): Promise<Item>;\nload().then(i => i.<ref>id);")
-    }
+    fun `test then callback`() = withLib(
+        "class Item { <def>id = 1 }\ndeclare function load(): Promise<Item>;\nload().then(i => i.<ref>id);",
+    )
 
-    fun `test new from constructor interface`() {
-        withLib("class Item { <def>id = 1 }\nconst m = new Map<string, Item>();\nm.get('a')?.<ref>id;")
-    }
+    fun `test new from constructor interface`() = withLib(
+        "class Item { <def>id = 1 }\nconst m = new Map<string, Item>();\nm.get('a')?.<ref>id;",
+    )
 
     fun `test global variable`() = check(
         "lib.d.ts" to lib.replace("declare var console: { log(", "declare var console: { <def>log("),
@@ -277,9 +275,9 @@ class TsResolveTest : TsTestCase() {
         "main.js" to "import { svc } from '@/svc';\n<ref>svc();",
     )
 
-    fun `test es5 this member`() {
-        check("main.js" to "function Counter() {\n  this.<def>count = 0;\n}\nconst c = new Counter();\nc.<ref>count;")
-    }
+    fun `test es5 this member`() = check(
+        "main.js" to "function Counter() {\n  this.<def>count = 0;\n}\nconst c = new Counter();\nc.<ref>count;",
+    )
 
     fun `test module exports class`() = check(
         "k.js" to "class <def>K {}\nmodule.exports = K;",
@@ -313,9 +311,9 @@ class TsResolveTest : TsTestCase() {
         "main.ts" to "interface A extends B {}\ninterface B extends A {}\ndeclare const xs: A;\nfor (const x of xs) x.<ref>nope;",
     )
 
-    fun `test recursive tuple alias`() {
-        withLib("type Expr = [Expr, Expr, Expr, Expr, Expr, Expr, Expr, Expr] | { <def>v: number };\ndeclare const e: Expr;\ne.<ref>v;")
-    }
+    fun `test recursive tuple alias`() = withLib(
+        "type Expr = [Expr, Expr, Expr, Expr, Expr, Expr, Expr, Expr] | { <def>v: number };\ndeclare const e: Expr;\ne.<ref>v;",
+    )
 
     fun `test package exports pattern longer than subpath`() = check(
         "package.json" to "{}",

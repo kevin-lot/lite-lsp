@@ -52,12 +52,10 @@ class TsNameReference(
 class TsShorthandReference(
     element: TsShorthandProperty,
 ) : LiteReference<TsShorthandProperty>(element, { element.nameIdentifier }) {
-    override fun resolveTargets(): List<PsiElement> = element
-        .name
-        ?.let {
-            TsResolver.resolveName(it, element.parent ?: element, Space.VALUE)
-        }
-        .orEmpty()
+    override fun resolveTargets(): List<PsiElement> {
+        val name = element.name ?: return emptyList()
+        return TsResolver.resolveName(name, element.parent ?: element, Space.VALUE)
+    }
 
     override fun renameIdentifier(
         nameToken: PsiElement,
@@ -84,8 +82,10 @@ class TsMemberKeyReference(
 class TsModuleReference(
     element: TsModuleSpecifier,
 ) : com.intellij.psi.PsiPolyVariantReferenceBase<TsModuleSpecifier>(element, TextRange(1, maxOf(1, element.textLength - 1)), true) {
-    override fun multiResolve(incompleteCode: Boolean): Array<com.intellij.psi.ResolveResult> = com.intellij.psi.PsiElementResolveResult
-        .createResults(TsModules.targets(element))
+    override fun multiResolve(incompleteCode: Boolean): Array<com.intellij.psi.ResolveResult> {
+        val targets = TsModules.targets(element)
+        return com.intellij.psi.PsiElementResolveResult.createResults(targets)
+    }
 
     override fun handleElementRename(newElementName: String): PsiElement = element
 }
@@ -521,8 +521,6 @@ object TsResolver {
         return TsModules.targets(spec).firstOrNull()
     }
 
-    private fun moduleOf(decl: PsiElement?): List<PsiElement>? {
-        val specifier = (decl as? TsElement)?.child(E.MODULE_SPECIFIER) as? TsModuleSpecifier
-        return specifier?.let { TsModules.targets(it) }
-    }
+    private fun moduleOf(decl: PsiElement?): List<PsiElement>? = ((decl as? TsElement)?.child(E.MODULE_SPECIFIER) as? TsModuleSpecifier)
+        ?.let { TsModules.targets(it) }
 }

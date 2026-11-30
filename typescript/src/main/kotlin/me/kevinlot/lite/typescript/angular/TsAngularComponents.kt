@@ -73,9 +73,7 @@ object AngularComponents {
         val prefix = PREFIXES.firstOrNull(attribute::startsWith).orEmpty()
         val name = attribute.removePrefix(prefix).trim('[', ']', '(', ')', '*')
         return name.takeIf {
-            it.isNotEmpty() && it.all { c ->
-                c.isLetterOrDigit() || c == '-' || c == '_'
-            } && !attribute.startsWith("let-")
+            it.isNotEmpty() && it.all { c -> c.isLetterOrDigit() || c == '-' || c == '_' } && !attribute.startsWith("let-")
         }
     }
 
@@ -129,10 +127,8 @@ object AngularComponents {
     private fun names(tag: XmlTag): List<String> = tag.attributes.mapNotNull { bare(it.name) }
 
     /** The components [tag] is: its name is their element, and it carries the attributes their selector asks for. */
-    fun components(tag: XmlTag): List<AngularSelector> {
-        val attributes = names(tag)
-        return selectors(tag.project).filter { it.element == tag.name && attributes.containsAll(it.attributes) }
-    }
+    fun components(tag: XmlTag): List<AngularSelector> = selectors(tag.project)
+        .filter { it.element == tag.name && names(tag).containsAll(it.attributes) }
 
     /** The directives the attribute [name] puts on [tag]: `[appTip]`, `button[appTip]`. */
     fun directives(
@@ -141,16 +137,16 @@ object AngularComponents {
     ): List<AngularSelector> = selectors(tag.project).filter { name in it.attributes && (it.element == null || it.element == tag.name) }
 
     /** The classes whose inputs and outputs [tag] can bind: its component and the directives its attributes name. */
-    fun owners(tag: XmlTag): List<TsClass> {
-        val selectors = (components(tag) + names(tag).flatMap { directives(tag, it) }).distinct()
-        return selectors.mapNotNull { classOf(it, tag.project) }.distinct()
-    }
+    fun owners(tag: XmlTag): List<TsClass> = (components(tag) + names(tag).flatMap { directives(tag, it) })
+        .distinct()
+        .mapNotNull { classOf(it, tag.project) }
+        .distinct()
 
     /** The selectors declared by [cls], for the search of its tags and attributes. */
-    fun selectorsOf(cls: TsClass): List<AngularSelector> {
-        val declared = (cls.containingFile as? TsFile)?.let(::selectors).orEmpty()
-        return declared.filter { classOf(it, cls.project) == cls }
-    }
+    fun selectorsOf(cls: TsClass): List<AngularSelector> = (cls.containingFile as? TsFile)
+        ?.let(::selectors)
+        .orEmpty()
+        .filter { classOf(it, cls.project) == cls }
 }
 
 /** A custom element → its component class. Soft: an element no selector names is not an error. */
@@ -161,9 +157,7 @@ class AngularTagReference(
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> = PsiElementResolveResult.createResults(
         AngularComponents
             .components(element)
-            .mapNotNull {
-                AngularComponents.classOf(it, element.project)
-            }
+            .mapNotNull { AngularComponents.classOf(it, element.project) }
             .distinct(),
     )
 

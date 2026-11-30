@@ -61,19 +61,22 @@ object AngularMetadata {
     }
 
     /** `hostDirectives: [{ directive: Tip, inputs: ['tipDelay: delay'] }]`: the listed bindings of `Tip`, under the name given here. */
-    private fun hosted(cls: TsClass): List<AngularBinding> = HOST
-        .findAll(metadata(cls))
-        .flatMap { host ->
-            val directive = directive(cls, host)
-            listed(host.groupValues[2]).asSequence().flatMap { (member, name, input) ->
-                directive
-                    ?.let(::declared)
-                    .orEmpty()
-                    .filter { it.name == member && it.input == input }
-                    .map { AngularBinding(it.member, name, input = input, output = !input) }
+    private fun hosted(cls: TsClass): List<AngularBinding> {
+        val text = metadata(cls)
+        return HOST
+            .findAll(text)
+            .flatMap { host ->
+                val directive = directive(cls, host)
+                listed(host.groupValues[2]).asSequence().flatMap { (member, name, input) ->
+                    directive
+                        ?.let(::declared)
+                        .orEmpty()
+                        .filter { it.name == member && it.input == input }
+                        .map { AngularBinding(it.member, name, input = input, output = !input) }
+                }
             }
-        }
-        .toList()
+            .toList()
+    }
 
     /** The entries of `inputs: ['size', 'label: caption']` and `outputs: […]`: member, name in a template, input or not. */
     private fun listed(text: String): List<Triple<String, String, Boolean>> = LISTED

@@ -45,8 +45,11 @@ object AngularTemplates {
     private val VARIABLES = Key.create<CachedValue<Map<String, List<PsiElement>>>>("lite.angular.variables")
 
     /** What holds the template [host] is part of: the Angular file, or the string of an inline `template:`. */
-    private fun templateOf(host: PsiElement): PsiElement? = (host as? TsStringLiteral)?.takeIf(::isInline)
-        ?: host.containingFile?.originalFile?.viewProvider?.takeIf { it.baseLanguage == AngularLanguage }?.getPsi(AngularLanguage)
+    private fun templateOf(host: PsiElement): PsiElement? {
+        val inline = (host as? TsStringLiteral)?.takeIf(::isInline)
+        if (inline != null) return inline
+        return host.containingFile?.originalFile?.viewProvider?.takeIf { it.baseLanguage == AngularLanguage }?.getPsi(AngularLanguage)
+    }
 
     /** [literal] is the `template` of a `@Component({ … })`. */
     fun isInline(literal: TsStringLiteral): Boolean {
@@ -83,9 +86,7 @@ object AngularTemplates {
         val variable = declared.lastOrNull { offset(it) <= at } ?: declared.firstOrNull()
         return variable?.let(::listOf)
             ?: component(template)
-                ?.let { c ->
-                    TsTypes.members(TsTy.Inst(c), name).map { it.first }
-                }
+                ?.let { c -> TsTypes.members(TsTy.Inst(c), name).map { it.first } }
                 .orEmpty()
                 .ifEmpty { pipes(name, template) }
     }
@@ -112,9 +113,7 @@ object AngularTemplates {
         ((template as? PsiFile)?.viewProvider?.allFiles ?: listOf(template)).forEach { collect(it, false) }
         CachedValueProvider.Result.create(
             found
-                .sortedBy {
-                    offset(it.second)
-                }
+                .sortedBy { offset(it.second) }
                 .groupBy({ it.first }, { it.second }),
             PsiModificationTracker.MODIFICATION_COUNT,
         )
@@ -150,10 +149,9 @@ object AngularTemplates {
         else -> emptyList()
     }
 
-    private fun offset(element: PsiElement): Int {
-        val injections = InjectedLanguageManager.getInstance(element.project)
-        return injections.injectedToHost(element, element.textOffset)
-    }
+    private fun offset(element: PsiElement): Int = InjectedLanguageManager
+        .getInstance(element.project)
+        .injectedToHost(element, element.textOffset)
 }
 
 class AngularInjector : MultiHostInjector {

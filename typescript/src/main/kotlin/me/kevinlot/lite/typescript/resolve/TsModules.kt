@@ -42,8 +42,8 @@ object TsModules {
     private val CONDITIONS = listOf("types", "typings", "import", "module", "node", "require", "default")
 
     /** Files (or `declare module "x"` blocks) a specifier designates. */
-    fun targets(spec: TsModuleSpecifier): List<PsiElement> {
-        return LiteCache.cached(spec, TARGETS, TsLibraryOracle) { resolve(spec.containingFile, spec.path) }
+    fun targets(spec: TsModuleSpecifier): List<PsiElement> = LiteCache.cached(spec, TARGETS, TsLibraryOracle) {
+        resolve(spec.containingFile, spec.path)
     }
 
     fun resolve(
@@ -301,8 +301,10 @@ object TsModules {
         }
     }
 
-    private fun isAmbient(module: PsiElement) = module.node.elementType == E.AMBIENT_MODULE ||
-        generateSequence(module) { it.parent }.any { (it as? TsElement)?.hasModifier("declare") == true }
+    private fun isAmbient(module: PsiElement): Boolean {
+        if (module.node.elementType == E.AMBIENT_MODULE) return true
+        return generateSequence(module) { it.parent }.any { (it as? TsElement)?.hasModifier("declare") == true }
+    }
 
     private fun exportSpecifiers(
         st: TsElement,
@@ -361,10 +363,11 @@ object TsModules {
         }
     }
 
-    private fun valueTargets(expr: PsiElement): List<PsiElement> {
-        val local = (expr as? TsReferenceExpr)?.takeIf { it.qualifier == null }
-        return local?.let { TsResolver.resolve(it) }?.takeIf { it.isNotEmpty() } ?: listOf(expr)
-    }
+    private fun valueTargets(expr: PsiElement): List<PsiElement> = (expr as? TsReferenceExpr)
+        ?.takeIf { it.qualifier == null }
+        ?.let { TsResolver.resolve(it) }
+        ?.takeIf { it.isNotEmpty() }
+        ?: listOf(expr)
 }
 
 /** Nearest `tsconfig.json`/`jsconfig.json`: `baseUrl` and `paths` (with one level of `extends`). */

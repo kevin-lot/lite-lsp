@@ -251,6 +251,8 @@ open class TsNamesValidator : LiteNamesValidator(T.KEYWORDS.keys) {
     override fun isIdentifier(
         name: String,
         project: Project?,
-    ) = super.isIdentifier(name, project) ||
-        (name.isNotEmpty() && name.all { it == '$' || it == '_' || it.isLetterOrDigit() } && !name[0].isDigit() && name !in T.KEYWORDS)
+    ): Boolean {
+        if (super.isIdentifier(name, project)) return true
+        return name.isNotEmpty() && name.all { it == '$' || it == '_' || it.isLetterOrDigit() } && !name[0].isDigit() && name !in T.KEYWORDS
+    }
 }

@@ -97,17 +97,16 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
         sources()
         val file = myFixture.configureByText("page.component.html", html.replace("<ref>", ""))
         return references(file, html.indexOf("<ref>")).flatMap {
-            it.multiResolve(false).mapNotNull { r ->
-                (r.element as? PsiNamedElement)?.name
-            }
+            it.multiResolve(false).mapNotNull { r -> (r.element as? PsiNamedElement)?.name }
         }
     }
 
     fun `test element`() = assertEquals(listOf("CardComponent"), targets("<<ref>app-card></app-card>"))
 
-    fun `test input of an element with the attribute its selector asks for`() {
-        assertEquals(listOf("title"), targets("<section appCard [<ref>title]=\"name\"></section>"))
-    }
+    fun `test input of an element with the attribute its selector asks for`() = assertEquals(
+        listOf("title"),
+        targets("<section appCard [<ref>title]=\"name\"></section>"),
+    )
 
     fun `test native element is no component`() = assertEmpty(targets("<<ref>section [title]=\"name\"></section>"))
 
@@ -131,9 +130,10 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
 
     fun `test signal input`() = assertEquals(listOf("size"), targets("<app-card [<ref>size]=\"2\"></app-card>"))
 
-    fun `test required signal input with an alias`() {
-        assertEquals(listOf("label"), targets("<app-card [<ref>caption]=\"name\"></app-card>"))
-    }
+    fun `test required signal input with an alias`() = assertEquals(
+        listOf("label"),
+        targets("<app-card [<ref>caption]=\"name\"></app-card>"),
+    )
 
     fun `test decorated output`() = assertEquals(listOf("closed"), targets("<app-card (<ref>closed)=\"done()\"></app-card>"))
 
@@ -163,9 +163,9 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
 
     fun `test directive on a component`() = assertEquals(listOf("tipDelay"), targets("<app-card appTip [<ref>tipDelay]=\"3\"></app-card>"))
 
-    fun `test native attribute of a native element has no reference`() {
-        assertEmpty(targets("<p [<ref>hidden]=\"true\" (click)=\"done()\"></p>"))
-    }
+    fun `test native attribute of a native element has no reference`() = assertEmpty(
+        targets("<p [<ref>hidden]=\"true\" (click)=\"done()\"></p>"),
+    )
 
     fun `test input listed in the decorator`() = assertEquals(listOf("depth"), targets("<app-panel [<ref>depth]=\"1\"></app-panel>"))
 
@@ -175,13 +175,15 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
 
     fun `test output listed in the decorator`() = assertEquals(listOf("moved"), targets("<app-panel (<ref>moved)=\"done()\"></app-panel>"))
 
-    fun `test input of a host directive under its alias`() {
-        assertEquals(listOf("tipDelay"), targets("<app-panel [<ref>delay]=\"3\"></app-panel>"))
-    }
+    fun `test input of a host directive under its alias`() = assertEquals(
+        listOf("tipDelay"),
+        targets("<app-panel [<ref>delay]=\"3\"></app-panel>"),
+    )
 
-    fun `test output of a host directive`() {
-        assertEquals(listOf("tipShown"), targets("<app-panel (<ref>tipShown)=\"done()\"></app-panel>"))
-    }
+    fun `test output of a host directive`() = assertEquals(
+        listOf("tipShown"),
+        targets("<app-panel (<ref>tipShown)=\"done()\"></app-panel>"),
+    )
 
     fun `test host directive input that is not exposed`() = assertEmpty(targets("<app-panel [<ref>tipDelay]=\"3\"></app-panel>"))
 
@@ -215,9 +217,7 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
         val file = myFixture.configureByText("box.component.ts", source)
         val names = { text: String ->
             references(file, source.indexOf(text) + 1).flatMap {
-                it.multiResolve(false).mapNotNull { r ->
-                    (r.element as? PsiNamedElement)?.name
-                }
+                it.multiResolve(false).mapNotNull { r -> (r.element as? PsiNamedElement)?.name }
             }
         }
         assertEquals(listOf("CardComponent"), names("<app-card").distinct())
@@ -228,9 +228,14 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
     private fun member(
         file: String,
         name: String,
-    ): TsNamedDecl = PsiTreeUtil
-        .findChildrenOfType(psiManager.findFile(myFixture.findFileInTempDir(file))!!, TsNamedDecl::class.java)
-        .first { it.name == name && PsiTreeUtil.getParentOfType(it, TsFunction::class.java) == null }
+    ): TsNamedDecl {
+        val virtualFile = myFixture.findFileInTempDir(file)
+        val psiFile = psiManager.findFile(virtualFile)!!
+        return PsiTreeUtil.findChildrenOfType(psiFile, TsNamedDecl::class.java).first {
+            it.name == name &&
+                PsiTreeUtil.getParentOfType(it, TsFunction::class.java) == null
+        }
+    }
 
     fun `test usages and rename of an input`() {
         sources()
