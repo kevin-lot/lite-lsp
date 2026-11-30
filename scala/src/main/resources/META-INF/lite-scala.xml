@@ -15,5 +15,7 @@
         <lang.namesValidator language="LiteScala" implementationClass="me.kevinlot.lite.scala.ScalaNamesValidator"/>
         <fileBasedIndex implementation="me.kevinlot.lite.scala.ScalaNameIndex"/>
         <renamePsiElementProcessor implementation="me.kevinlot.lite.scala.ScalaRenameProcessor"/>
+        <definitionsScopedSearch implementation="me.kevinlot.lite.scala.ScalaImplementationSearcher"/>
+        <renamePsiElementProcessor implementation="me.kevinlot.lite.scala.ScalaOverrideRenameProcessor"/>
     </extensions>
 </idea-plugin>

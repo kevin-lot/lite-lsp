@@ -50,6 +50,10 @@ abstract class ScalaNamed(node: ASTNode) : ScalaElement(node), PsiNameIdentifier
     override fun setName(name: String): PsiElement { renameLeaf(nameIdentifier, name); return this }
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
 
+    private val overrideReference = ScalaOverrideReference(this)
+    override fun getReference(): PsiReference? =
+        overrideReference.takeIf { ScalaInheritance.mayOverride(this) && it.multiResolve(false).isNotEmpty() }
+
     protected open val modifierList: PsiElement? get() = children.firstOrNull { it.isA(E.MODIFIERS) }
     open val isPrivate: Boolean get() = modifierList?.hasToken(T.kw("private")) == true
 
@@ -76,7 +80,7 @@ class ScalaClass(node: ASTNode) : ScalaNamed(node) {
 
     val body: PsiElement? get() = children.firstOrNull { it.isA(E.TEMPLATE_BODY) }
     val params: List<ScalaVariable> get() = paramsOf(this)
-    val superTypes: List<ScalaType> get() = children.firstOrNull { it.isA(E.EXTENDS) }?.children?.filterIsInstance<ScalaType>().orEmpty()
+    val superTypes: List<ScalaType> get() = superTypesOf(this)
 
     /** What the body declares, with the constructor parameters. */
     val members: List<ScalaNamed> get() = body?.let(ScalaScopes::declarations).orEmpty() + params
@@ -90,10 +94,13 @@ class ScalaClass(node: ASTNode) : ScalaNamed(node) {
 
 class ScalaEnumCase(node: ASTNode) : ScalaNamed(node) {
     val params: List<ScalaVariable> get() = paramsOf(this)
+    val superTypes: List<ScalaType> get() = superTypesOf(this)
 }
 
 /** `def`: a method, a local function or a secondary constructor (which has no name). */
 class ScalaFunction(node: ASTNode) : ScalaNamed(node) {
+    /** What tells overloads apart: the number of parameters of the first clause. */
+    val arity: Int get() = paramClauses.firstOrNull()?.children.orEmpty().size
     val paramClauses: List<PsiElement> get() = children.filter { it.isA(E.PARAMS) }
     val params: List<ScalaVariable> get() = paramsOf(this)
 
@@ -136,9 +143,15 @@ class ScalaVariable(node: ASTNode) : ScalaNamed(node) {
     val isClassParam: Boolean get() = isParam && binder is ScalaClass
     val isMember: Boolean get() = isClassParam || declaration?.parent.declaresMembers()
 
-    /** A class parameter that is also a member seen from outside: `val` / `var`, or any parameter of a case class. */
-    private val isPublicParam: Boolean
-        get() = isClassParam && !isPrivate && (hasToken(T.kw("val")) || hasToken(T.kw("var")) || (binder as? ScalaClass)?.isCase == true)
+    /** A parameter that is also a member: `val` / `var`, or any parameter of a case class or of an enum case. */
+    val isFieldParam: Boolean
+        get() {
+            val owner = binder
+            if (!isParam || owner is ScalaEnumCase) return isParam
+            return owner is ScalaClass && (hasToken(T.kw("val")) || hasToken(T.kw("var")) || owner.isCase)
+        }
+
+    private val isPublicParam: Boolean get() = isClassParam && !isPrivate && isFieldParam
 
     override val modifierList: PsiElement? get() = declaration?.children?.firstOrNull { it.isA(E.MODIFIERS) }
     override val isPrivate: Boolean get() = hasToken(T.kw("private")) || super.isPrivate
@@ -171,6 +184,9 @@ class ScalaVariable(node: ASTNode) : ScalaNamed(node) {
 
 private fun paramsOf(owner: PsiElement): List<ScalaVariable> =
     owner.children.filter { it.isA(E.PARAMS) }.flatMap { it.children.filterIsInstance<ScalaVariable>() }
+
+private fun superTypesOf(owner: PsiElement): List<ScalaType> =
+    owner.children.firstOrNull { it.isA(E.EXTENDS) }?.children?.filterIsInstance<ScalaType>().orEmpty()
 
 private fun valueAfterAssign(owner: PsiElement): PsiElement? =
     owner.node.findChildByType(T.ASSIGN)?.psi?.let { PsiTreeUtil.getNextSiblingOfType(it, ScalaElement::class.java) }

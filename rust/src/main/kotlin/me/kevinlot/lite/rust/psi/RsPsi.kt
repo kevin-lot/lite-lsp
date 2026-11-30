@@ -1,7 +1,9 @@
 package me.kevinlot.lite.rust.psi
 
 import com.intellij.extapi.psi.ASTWrapperPsiElement
+import com.intellij.ide.projectView.PresentationData
 import com.intellij.lang.ASTNode
+import com.intellij.navigation.ItemPresentation
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiNameIdentifierOwner
@@ -13,8 +15,10 @@ import com.intellij.util.IncorrectOperationException
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.core.localUseScope
 import me.kevinlot.lite.rust.resolve.RsFieldReference
+import me.kevinlot.lite.rust.resolve.RsInheritance
 import me.kevinlot.lite.rust.resolve.RsMethodReference
 import me.kevinlot.lite.rust.resolve.RsModDeclReference
+import me.kevinlot.lite.rust.resolve.RsOverrideReference
 import me.kevinlot.lite.rust.resolve.RsPatBindingReference
 import me.kevinlot.lite.rust.resolve.RsPathReference
 import me.kevinlot.lite.rust.resolve.RsStructLiteralFieldReference
@@ -37,6 +41,7 @@ object RsPsi {
         T.PATH -> RsPath(node)
         T.METHOD_CALL -> RsMethodCall(node)
         T.FIELD_LOOKUP -> RsFieldLookup(node)
+        T.IMPL_ITEM -> RsImplItem(node)
         T.STRUCT_LITERAL_FIELD -> RsStructLiteralField(node)
         T.PAT_BINDING -> RsPatBinding(node)
         T.MOD_DECL_ITEM -> RsModDeclItem(node)
@@ -130,7 +135,7 @@ open class RsNamedElementImpl(node: ASTNode) : RsElement(node), RsNamedElement {
 
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
 
-    override fun getReference(): PsiReference? = null
+    override fun getReference(): PsiReference? = RsOverrideReference(this).takeIf { RsInheritance.implementsTrait(this) }
 
     /** Bindings and items declared inside a function body are only visible there. */
     override fun getUseScope(): SearchScope {
@@ -141,6 +146,21 @@ open class RsNamedElementImpl(node: ASTNode) : RsElement(node), RsNamedElement {
             else -> null
         }
         return localUseScope(local) ?: super.getUseScope()
+    }
+}
+
+/** `impl Trait for Type`: a target of Go to Implementation, listed by its header. */
+class RsImplItem(node: ASTNode) : RsElement(node) {
+    val header: String get() = text.substring(startOffsetInImpl(child(T.IMPL)), startOffsetInImpl(child(T.MEMBERS))).trim().replace(SPACES, " ")
+
+    override fun getPresentation(): ItemPresentation = PresentationData(header, containingFile.name, null, null)
+
+    override fun getTextOffset(): Int = child(T.IMPL)?.textOffset ?: super.getTextOffset()
+
+    private fun startOffsetInImpl(child: PsiElement?): Int = child?.startOffsetInParent ?: textLength
+
+    private companion object {
+        val SPACES = Regex("\\s+")
     }
 }
 

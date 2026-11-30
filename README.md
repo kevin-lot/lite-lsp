@@ -143,7 +143,13 @@ parsed language. Nothing to click, no description of the schedule.
 - **Dependencies**: std (`rustup component add rust-src`) and Cargo crates, as sources. The opened file's own
   `Cargo.toml` (nearest one, never above the attached project) → `cargo metadata --locked` → only the crates that crate
   declares. Files outside the module tree borrow the crate of their directory.
+- **Inheritance**: Go to Implementation (Cmd/Ctrl+Alt+B, Cmd/Ctrl+Alt+Click) lists the `impl Trait for X` blocks and the sub-traits of a trait, the
+  items implementing a trait `fn`, constant or associated type, and the `impl` blocks of a struct, enum or union.
+  Cmd/Ctrl+Click on the name of an item of a trait `impl` goes to the trait's item. Usages of a trait item include its
+  implementations, and renaming either side renames the trait item, every implementation and their calls.
 - **Limits**: no macro expansion, `#[cfg]` not evaluated (a chooser shows every candidate), closures have unknown types.
+  Implementations are found by the trait's name: not the ones written through a `use Trait as Other` alias, made by a
+  macro or by `#[derive]`, nor a sub-trait written `trait B where Self: A`.
 
 ### Kotlin
 
@@ -175,8 +181,14 @@ parsed language. Nothing to click, no description of the schedule.
 - **Click**: LEGB scopes, `import` / `from` / relative / `*`; members from annotations, `self.x`, bases,
   `Optional` / `list[...]`.
 - **Dependencies**: the project (`.`, `src/`), the venv's `site-packages` and the stdlib, as sources.
+- **Inheritance**: Go to Implementation (Cmd/Ctrl+Alt+B, Cmd/Ctrl+Alt+Click) lists the subclasses of a class (`class B(A)`, `pkg.A`, `A[int]`,
+  an import alias), and the methods and class attributes of the same name in them. Cmd/Ctrl+Click on the name of an
+  overriding method or attribute goes to the one of the nearest base class. Usages of a method include its overrides,
+  and renaming either side renames the whole chain.
 - **Limits**: built-ins written in C (`str`, `float`, `math`…) have no source to navigate to; types come from
-  annotations, constructors and `self` only (no inference through untyped calls).
+  annotations, constructors and `self` only (no inference through untyped calls). Inheritance follows written bases:
+  not a `Protocol` implemented by shape, `self.x = …` attributes or dunder methods (`__init__`, `__repr__`…); with
+  several bases, a rename follows the first one declaring the member.
 
 ### TypeScript and JavaScript
 
@@ -191,9 +203,16 @@ One language, JSX/TSX included.
   global Node installation's). Nothing is installed: run `npm install` once. `node_modules` itself is excluded from
   indexing; only those packages are indexed. Imports follow Node/TypeScript resolution: `exports`/`types`/`main`,
   `@types/x`, `tsconfig.json` `paths`/`baseUrl`, `./a.js` → `a.ts`, `index.*`, `declare module "x"`.
+- **Inheritance**: Go to Implementation (Cmd/Ctrl+Alt+B, Cmd/Ctrl+Alt+Click) lists the classes implementing an interface, the interfaces
+  extending it, the subclasses of a class and an object literal annotated with the type (`const x: Api = { … }`); for
+  a member, the members of the same name in them (`override` is optional; static and instance apart). Cmd/Ctrl+Click on the name
+  of such a member goes to the one of the nearest supertype. Usages of a member include its overrides, and renaming
+  either side renames the whole chain.
 - **Limits**: no full type checker (no overload resolution beyond argument count, no narrowing, no conditional-type
   evaluation: both branches are tried); untyped JavaScript is typed from initializers, `new`, returns and `this.x = …`
   only. ES5 constructor functions are followed: `X.prototype.m = …`, `this.m = …` inside `X` and static `X.m = …`.
+  Inheritance is the written one (`extends`, `implements`): not a type matched by shape, a supertype named through an
+  alias, mixins (`extends mix(Base)`), merged declarations or constructor parameter properties.
 
 ### QML
 
@@ -246,11 +265,16 @@ Scala 2 and the common Scala 3 syntax: `.scala`, `.sc`, `.sbt`.
   `a.b.C`, `a.b._` / `a.b.*`, `a.b.{C, D => E, _}`, `C as D`, relative and local imports, `import obj._`; fully
   qualified names. A type is the class, a value is the object; `C(…)` → the `apply` of the companion, else the class.
 - **Rename**: a class and its companion are renamed together; imports, types, `new`, calls and named arguments follow.
+- **Inheritance**: Go to Implementation (Cmd/Ctrl+Alt+B, Cmd/Ctrl+Alt+Click) lists the classes, objects, traits, enums, enum cases and
+  `new T { … }` naming a type after `extends` / `with`, and for a member the ones overriding or implementing it there
+  (`override` is optional; a `def` by its number of parameters, a `val` also for a parameterless `def`).
+  Cmd/Ctrl+Click on the name of such a member goes to the one of the nearest supertype. Usages of a member include its
+  overrides, and renaming either side renames the whole chain.
 - **Scala 3**: `enum`, named `given`s, `extension`, `using`, `if … then`, braceless templates and bodies with `end`
   markers; its keywords are contextual, so Scala 2 code using `end` or `given` as names is unaffected.
 - **Limits**: no jars, so the JDK, the Scala library (`String`, `List`, `Option`…) and the Gatling DSL (`exec`, `http`,
   `scenario`, `check`…) stay unresolved; no type inference (untyped lambda parameters, generics, `xs.map(_.x)`), no
-  implicits or givens; a class of another package needs an import; in a Maven multi-module build lookups stop at the
+  implicits or givens; no inheritance through a type alias, a self type or `given … with`; a class of another package needs an import; in a Maven multi-module build lookups stop at the
   nearest `pom.xml`; symbolic names (`+`, `::`) are not renamed or listed; XML literals and a few rare Scala 3
   layouts are reported as errors.
 
@@ -290,6 +314,12 @@ Scala 2 and the common Scala 3 syntax: `.scala`, `.sc`, `.sbt`.
   to, the result of the function returning it, and the type arguments of the collection it is in.
 - **Constructors**: `A()`, `new A()`, `const A()` → the unnamed constructor when the class writes one, else the class;
   Find Usages and Rename of the class still reach those calls.
+- **Inheritance**: Go to Implementation (Cmd/Ctrl+Alt+B, Cmd/Ctrl+Alt+Click) lists the classes, mixins, enums and extension types naming a
+  type in `extends` / `with` / `implements` / `on`, and for a member the ones overriding it there (`@override` is
+  optional; a getter or a field for what is read, a setter or a non-final field for what is written). Cmd/Ctrl+Click
+  on the name of an overriding member goes to the one of the nearest supertype, in the SDK and packages too
+  (`build`, `toString`). Usages of a member include its overrides, and renaming either side renames the whole chain,
+  a getter with its setter.
 - **Named arguments**: `Text(style: …)`, `f(size: 1)`, `super(x: 1)`, `@Tag(label: 'x')` → the parameter, or the field
   of a `this.x` parameter.
 - **Libraries**: `import` (relative, `package:`, `dart:`), `show` / `hide`, `as prefix`, `export` chains, `part` and
@@ -315,7 +345,7 @@ Scala 2 and the common Scala 3 syntax: `.scala`, `.sc`, `.sbt`.
 - **Limits**: no types for the parameters of a closure nothing gives a function type to (`final f = (x) => …`, a
   closure returned by a closure); record types are structural, so a field is followed from one written type (a
   `typedef` reaches every use), not across two types written alike, and `:n` in a pattern does not follow a rename;
-  the placeholders of a message are not linked; conditional imports take the default URI; the first resolve through a large library (Flutter's `material.dart`)
+  the placeholders of a message are not linked; Go to Implementation starts from a type's name, not from a constructor call; conditional imports take the default URI; the first resolve through a large library (Flutter's `material.dart`)
   takes a few seconds.
 
 ### Lua

@@ -7,6 +7,7 @@ import me.kevinlot.lite.rust.psi.RsElementTypes
 import me.kevinlot.lite.rust.psi.RsFieldLookup
 import me.kevinlot.lite.rust.psi.RsMethodCall
 import me.kevinlot.lite.rust.psi.RsModDeclItem
+import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.RsPatBinding
 import me.kevinlot.lite.rust.psi.RsPath
 import me.kevinlot.lite.rust.psi.RsPsiFactory
@@ -42,4 +43,9 @@ class RsPatBindingReference(element: RsPatBinding) : RsReferenceBase<RsPatBindin
 
 class RsModDeclReference(element: RsModDeclItem) : RsReferenceBase<RsModDeclItem>(element, { element.nameIdentifier }) {
     override fun resolveTargets(): List<PsiElement> = listOfNotNull(ModuleTree.resolveModDecl(element))
+}
+
+/** The name of an item of `impl Trait for X` points to the trait item it implements: usages and rename of that one reach it. */
+class RsOverrideReference(element: RsNamedElement) : RsReferenceBase<RsNamedElement>(element, { element.nameIdentifier }) {
+    override fun resolveTargets(): List<PsiElement> = RsInheritance.overridden(element)
 }

@@ -1,7 +1,5 @@
 package me.kevinlot.lite.kotlin.resolve
 
-import com.intellij.openapi.application.QueryExecutorBase
-import com.intellij.openapi.editor.Editor
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiField
@@ -9,11 +7,11 @@ import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.search.SearchScope
-import com.intellij.psi.search.searches.DefinitionsScopedSearch
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.refactoring.rename.RenamePsiElementProcessor
-import com.intellij.util.Processor
+import me.kevinlot.lite.core.LiteHierarchy
+import me.kevinlot.lite.core.LiteImplementationSearcher
+import me.kevinlot.lite.core.LiteOverrideRenameProcessor
 import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtElement
@@ -29,7 +27,7 @@ import me.kevinlot.lite.kotlin.upstream.lexer.KtTokens
 import me.kevinlot.lite.kotlin.upstream.parser.KtNodeTypes as N
 
 /** Supertypes and overrides, both ways: an `override` to what it overrides, a type or member to its implementations. */
-object KtInheritance {
+object KtInheritance : LiteHierarchy {
     /** Class or object whose body (or primary constructor) declares [member]. */
     fun ownerOf(member: PsiElement): PsiElement? {
         if (member is PsiMember) return member.containingClass
@@ -39,9 +37,11 @@ object KtInheritance {
         return null
     }
 
-    /** Nearest members of the supertypes that the `override` [member] overrides. */
-    fun overridden(member: KtNamedDeclaration): List<PsiElement> {
-        if (!member.hasModifier(KtTokens.OVERRIDE_KEYWORD)) return emptyList()
+    override fun isMember(element: PsiElement): Boolean =
+        element is KtNamedDeclaration && element !is KtClass && element !is KtObjectDeclaration && ownerOf(element) != null
+
+    override fun overridden(member: PsiElement): List<PsiElement> {
+        if (member !is KtNamedDeclaration || !member.hasModifier(KtTokens.OVERRIDE_KEYWORD)) return emptyList()
         return inherited(ownerOf(member), member, HashSet()).distinct()
     }
 
@@ -59,16 +59,13 @@ object KtInheritance {
         return candidates.filter { sameKind(member, it) && arity(it) == arity(member) }
     }
 
-    /** The declaration at the top of the override chain of [member], or [member] itself. */
-    fun root(member: KtNamedDeclaration): PsiElement {
-        val seen = HashSet<PsiElement>()
-        return generateSequence<PsiElement>(member) { current ->
-            (current as? KtNamedDeclaration)?.let(::overridden)?.firstOrNull { it.isWritable && seen.add(it) }
-        }.last()
+    /** Kotlin classes and objects that extend [type], Kotlin or Java. */
+    override fun inheritors(type: PsiElement, scope: SearchScope): List<KtNamedDeclaration> {
+        if (type !is KtClass && type !is PsiClass) return emptyList()
+        return subtypes(type, scope)
     }
 
-    /** Kotlin classes and objects that extend [type], directly or not. */
-    fun inheritors(type: PsiElement, scope: SearchScope): List<KtNamedDeclaration> {
+    private fun subtypes(type: PsiElement, scope: SearchScope): List<KtNamedDeclaration> {
         val found = LinkedHashSet<KtNamedDeclaration>()
         val queue = ArrayDeque(listOf(type))
         while (queue.isNotEmpty()) {
@@ -78,12 +75,12 @@ object KtInheritance {
         return found.toList()
     }
 
-    /** `override` members of the [inheritors] of the owner of [member]. */
-    fun overriders(member: PsiElement, scope: SearchScope): List<KtNamedDeclaration> {
+    override fun overriders(member: PsiElement, scope: SearchScope): List<KtNamedDeclaration> {
+        if (member !is KtFunction && member !is KtProperty && member !is KtParameter && member !is PsiMethod) return emptyList()
         val name = (member as? PsiNamedElement)?.name ?: return emptyList()
         val owner = ownerOf(member) ?: return emptyList()
         val names = listOf(name) + accessorProperty(member)
-        return inheritors(owner, scope).flatMap(::members).filter {
+        return subtypes(owner, scope).flatMap(::members).filter {
             it.name in names && it.hasModifier(KtTokens.OVERRIDE_KEYWORD) && sameKind(it, member) && arity(it) == arity(member)
         }
     }
@@ -134,28 +131,6 @@ class KtOverrideReference(element: KtNamedDeclaration) : LiteReference<KtNamedDe
         KtPsiFactory(element.project).createIdentifier(newName)
 }
 
-/** Go to Implementation: subclasses of a class or interface, overrides of a member. */
-class KtImplementationSearcher : QueryExecutorBase<PsiElement, DefinitionsScopedSearch.SearchParameters>(true) {
-    override fun processQuery(parameters: DefinitionsScopedSearch.SearchParameters, consumer: Processor<in PsiElement>) {
-        val element = parameters.element
-        val found = when (element) {
-            is KtClass, is PsiClass -> KtInheritance.inheritors(element, parameters.scope)
-            is KtFunction, is KtProperty, is KtParameter, is PsiMethod -> KtInheritance.overriders(element, parameters.scope)
-            else -> emptyList()
-        }
-        found.all(consumer::process)
-    }
-}
+class KtImplementationSearcher : LiteImplementationSearcher(KtInheritance)
 
-/** Renaming a member renames its whole override chain, from the declaration at its top. */
-class KtOverrideRenameProcessor : RenamePsiElementProcessor() {
-    override fun canProcessElement(element: PsiElement): Boolean =
-        element is KtNamedDeclaration && element !is KtClass && element !is KtObjectDeclaration && KtInheritance.ownerOf(element) != null
-
-    override fun prepareRenaming(element: PsiElement, newName: String, allRenames: MutableMap<PsiElement, String>) {
-        KtInheritance.overriders(element, element.useScope).forEach { allRenames[it] = newName }
-    }
-
-    override fun substituteElementToRename(element: PsiElement, editor: Editor?): PsiElement =
-        KtInheritance.root(element as KtNamedDeclaration)
-}
+class KtOverrideRenameProcessor : LiteOverrideRenameProcessor(KtInheritance)

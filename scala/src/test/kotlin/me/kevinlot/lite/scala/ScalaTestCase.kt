@@ -46,7 +46,8 @@ abstract class ScalaTestCase : BasePlatformTestCase() {
 
     protected fun isSource(f: File) = f.isFile && f.length() < 1_000_000 && (isScala(f) || f.name in MANIFESTS)
 
-    protected fun isName(reference: PsiPolyVariantReference): Boolean = (reference.element as? ScalaOpRef)?.isSymbolic != true
+    protected fun isName(reference: PsiPolyVariantReference): Boolean =
+        reference !is ScalaOverrideReference && (reference.element as? ScalaOpRef)?.isSymbolic != true
 
     protected fun inImport(reference: PsiPolyVariantReference): Boolean = PsiTreeUtil.getParentOfType(reference.element, ScalaImportExpr::class.java) != null
 

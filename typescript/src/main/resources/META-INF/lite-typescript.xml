@@ -22,5 +22,7 @@
         <fileBasedIndex implementation="me.kevinlot.lite.typescript.resolve.TsGlobalIndex"/>
         <additionalLibraryRootsProvider implementation="me.kevinlot.lite.typescript.resolve.TsLibraryRootsProvider"/>
         <directoryIndexExcludePolicy implementation="me.kevinlot.lite.typescript.resolve.TsExcludePolicy"/>
+        <definitionsScopedSearch implementation="me.kevinlot.lite.typescript.resolve.TsImplementationSearcher"/>
+        <renamePsiElementProcessor implementation="me.kevinlot.lite.typescript.resolve.TsOverrideRenameProcessor"/>
     </extensions>
 </idea-plugin>

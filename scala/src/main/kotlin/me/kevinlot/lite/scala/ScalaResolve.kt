@@ -260,7 +260,7 @@ object ScalaResolve {
 
     /** Overloads are told apart by their number of arguments only, and never all dropped. */
     private fun bestArity(functions: List<ScalaFunction>, arity: Int?): List<ScalaFunction> =
-        functions.filter { it.paramClauses.firstOrNull()?.children.orEmpty().size == arity }.ifEmpty { functions }
+        functions.filter { it.arity == arity }.ifEmpty { functions }
 
     private fun choose(found: List<ScalaNamed>, arity: Int?, extractor: Boolean = false): List<PsiElement> {
         val classes = found.filterIsInstance<ScalaClass>()
@@ -296,7 +296,7 @@ object ScalaResolve {
     private fun valuePath(place: PsiElement, path: List<String>): List<ScalaNamed> =
         path.drop(1).fold(lookup(place, path.first(), ::isTerm)) { owners, segment -> owners.mapNotNull(::typeOfTarget).flatMap { members(it, segment) } }
 
-    private fun classOfType(type: PsiElement?): ScalaClass? = (type as? ScalaType)?.let(::targets)?.firstNotNullOfOrNull(::asClass)
+    fun classOfType(type: PsiElement?): ScalaClass? = (type as? ScalaType)?.let(::targets)?.firstNotNullOfOrNull(::asClass)
 
     private fun asClass(target: PsiElement): ScalaClass? = when (target) {
         is ScalaClass -> target

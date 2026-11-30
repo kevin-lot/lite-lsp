@@ -9,7 +9,8 @@ IntelliJ plugins as possible and replace them with this one light plugin.
 ## Scope (decided, do not reopen)
 
 - Per language: highlighting (with rainbow brackets, from `core`), Ctrl/Cmd+Click (go to definition, with the type inference needed to follow `a.b().c`),
-  rename, Find Usages (honouring the dialog's scope). Nothing else: no completion, import management, inspections,
+  rename, Find Usages (honouring the dialog's scope); Go to Implementation where the language has inheritance (a
+  `LiteHierarchy` of `core`). Nothing else: no completion, import management, inspections,
   formatting, run/debug or tool windows.
 - Ctrl/Cmd+Click only where names actually point to each other. Many formats get highlighting alone.
 - Two non-language exceptions, asked by the user: `terminal/` gives back the keys the IDE's terminal keeps from its program (Cmd+arrows, Ctrl+A/B/R/W) (optional, needs the

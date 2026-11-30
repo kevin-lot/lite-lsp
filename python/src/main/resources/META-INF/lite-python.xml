@@ -27,5 +27,7 @@
         <lang.refactoringSupport language="LitePython" implementationClass="me.kevinlot.lite.python.ide.PyRefactoringSupportProvider"/>
         <lang.namesValidator language="LitePython" implementationClass="me.kevinlot.lite.python.ide.PyNamesValidator"/>
         <additionalLibraryRootsProvider implementation="me.kevinlot.lite.python.resolve.PyLibraryRootsProvider"/>
+        <definitionsScopedSearch implementation="me.kevinlot.lite.python.resolve.PyImplementationSearcher"/>
+        <renamePsiElementProcessor implementation="me.kevinlot.lite.python.resolve.PyOverrideRenameProcessor"/>
     </extensions>
 </idea-plugin>

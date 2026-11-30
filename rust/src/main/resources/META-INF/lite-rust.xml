@@ -15,6 +15,9 @@
         <lang.refactoringSupport language="LiteRust" implementationClass="me.kevinlot.lite.rust.ide.RsRefactoringSupportProvider"/>
         <lang.namesValidator language="LiteRust" implementationClass="me.kevinlot.lite.rust.ide.RsNamesValidator"/>
 
+        <definitionsScopedSearch implementation="me.kevinlot.lite.rust.resolve.RsImplementationSearcher"/>
+        <renamePsiElementProcessor implementation="me.kevinlot.lite.rust.resolve.RsOverrideRenameProcessor"/>
+
         <fileBasedIndex implementation="me.kevinlot.lite.rust.resolve.RsItemNameIndex"/>
         <fileBasedIndex implementation="me.kevinlot.lite.rust.resolve.RsImplIndex"/>
         <additionalLibraryRootsProvider implementation="me.kevinlot.lite.rust.cargo.RsLibraryRootsProvider"/>

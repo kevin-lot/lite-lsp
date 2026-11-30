@@ -47,7 +47,8 @@ class DartName(node: ASTNode) : DartElement(node), PsiNameIdentifierOwner {
     override fun getName(): String = text
     override fun getTextOffset(): Int = textRange.startOffset
     override fun setName(name: String): PsiElement = apply { renameLeaf(nameIdentifier, name) }
-    override fun getReference(): PsiReference? = takeIf { declaration.isA(T.RECORD_FIELD) }?.let(::DartFieldReference)
+    override fun getReference(): PsiReference? =
+        takeIf { declaration.isA(T.RECORD_FIELD) }?.let(::DartFieldReference) ?: DartOverrideReference(this).takeIf { it.resolveTargets().isNotEmpty() }
 
     /** A variable of a body is used in that body only; a parameter is named by its callers (`f(x: 1)`). */
     override fun getUseScope(): SearchScope =

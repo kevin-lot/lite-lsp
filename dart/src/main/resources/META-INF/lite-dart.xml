@@ -12,7 +12,9 @@
         <lang.findUsagesProvider language="LiteDart" implementationClass="me.kevinlot.lite.dart.DartFindUsagesProvider"/>
         <lang.refactoringSupport language="LiteDart" implementationClass="me.kevinlot.lite.dart.DartRefactoringSupportProvider"/>
         <lang.namesValidator language="LiteDart" implementationClass="me.kevinlot.lite.dart.DartNamesValidator"/>
+        <definitionsScopedSearch implementation="me.kevinlot.lite.dart.DartImplementationSearcher"/>
         <referencesSearch implementation="me.kevinlot.lite.dart.DartLocalizationSearcher"/>
+        <renamePsiElementProcessor implementation="me.kevinlot.lite.dart.DartOverrideRenameProcessor"/>
         <renamePsiElementProcessor implementation="me.kevinlot.lite.dart.DartRenameProcessor"/>
     </extensions>
 </idea-plugin>

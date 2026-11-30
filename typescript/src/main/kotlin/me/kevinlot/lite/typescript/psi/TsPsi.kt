@@ -22,10 +22,12 @@ import me.kevinlot.lite.typescript.angular.AngularListedReference
 import me.kevinlot.lite.typescript.angular.AngularMetadata
 import me.kevinlot.lite.typescript.lexer.TsTokens as T
 import me.kevinlot.lite.typescript.parser.TsElementTypes as E
+import me.kevinlot.lite.typescript.resolve.TsInheritance
 import me.kevinlot.lite.typescript.resolve.TsMemberKeyReference
 import me.kevinlot.lite.typescript.resolve.TsModuleReference
 import me.kevinlot.lite.typescript.resolve.TsModules
 import me.kevinlot.lite.typescript.resolve.TsNameReference
+import me.kevinlot.lite.typescript.resolve.TsOverrideReference
 import me.kevinlot.lite.typescript.resolve.TsShorthandReference
 
 open class TsElement(node: ASTNode) : ASTWrapperPsiElement(node) {
@@ -48,6 +50,7 @@ open class TsElement(node: ASTNode) : ASTWrapperPsiElement(node) {
 open class TsNamedDecl(node: ASTNode) : TsElement(node), PsiNameIdentifierOwner {
     override fun getNameIdentifier(): PsiElement? = node.findChildByType(NAME_TOKENS)?.psi
     override fun getName(): String? = nameIdentifier?.let { unquote(it.text) }
+    override fun getReference(): PsiReference? = TsOverrideReference(this).takeIf { TsInheritance.overridden(this).isNotEmpty() }
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
 
     override fun setName(name: String): PsiElement {

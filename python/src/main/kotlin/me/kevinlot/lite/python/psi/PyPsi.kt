@@ -12,7 +12,9 @@ import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.IncorrectOperationException
 import me.kevinlot.lite.python.parser.PyFile
+import me.kevinlot.lite.python.resolve.PyInheritance
 import me.kevinlot.lite.python.resolve.PyNameReference
+import me.kevinlot.lite.python.resolve.PyOverrideReference
 import me.kevinlot.lite.python.upstream.PyElementTypes as E
 import me.kevinlot.lite.python.upstream.PyTokenTypes as T
 import me.kevinlot.lite.python.upstream.PythonFileType
@@ -28,6 +30,7 @@ open class PyElement(node: ASTNode) : ASTWrapperPsiElement(node) {
 open class PyNamedDecl(node: ASTNode) : PyElement(node), PsiNameIdentifierOwner {
     override fun getNameIdentifier(): PsiElement? = child(T.IDENTIFIER)
     override fun getName(): String? = nameIdentifier?.text
+    override fun getReference(): PsiReference? = PyOverrideReference(this).takeIf { PyInheritance.overridden(this).isNotEmpty() }
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
 
     override fun setName(name: String): PsiElement {
