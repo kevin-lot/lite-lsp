@@ -18,5 +18,9 @@ object KtProjectScope {
     private val KEY = Key.create<CachedValue<GlobalSearchScope>>("lite.kt.scope")
 
     fun of(e: PsiElement): GlobalSearchScope = LAYOUT.scopeOf(e, KEY, KtLibraryOracle)
-    fun rootOf(project: Project, file: VirtualFile?): String? = LAYOUT.rootOf(project, file)
+
+    fun rootOf(
+        project: Project,
+        file: VirtualFile?,
+    ): String? = LAYOUT.rootOf(project, file)
 }

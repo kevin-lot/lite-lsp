@@ -7,16 +7,16 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 
 class KtParserTest : BasePlatformTestCase() {
-    private fun errors(file: PsiFile): List<String> = PsiTreeUtil.findChildrenOfType(file, PsiErrorElement::class.java).map { err ->
-        val line = file.text.substring(0, err.textOffset).count { it == '\n' } + 1
-        "${file.name}:$line ${err.errorDescription}"
+    private fun errors(file: PsiFile): List<String> {
+        return PsiTreeUtil.findChildrenOfType(file, PsiErrorElement::class.java).map { err ->
+            val line = file.text.substring(0, err.textOffset).count { it == '\n' } + 1
+            "${file.name}:$line ${err.errorDescription}"
+        }
     }
 
-    fun `test an empty file parses`() {
-        listOf("Empty.kt", "empty.gradle.kts").forEach { name ->
-            val file = myFixture.configureByText(name, "")
-            assertNull(name, com.intellij.psi.util.PsiTreeUtil.findChildOfType(file, com.intellij.psi.PsiErrorElement::class.java))
-        }
+    fun `test an empty file parses`() = listOf("Empty.kt", "empty.gradle.kts").forEach { name ->
+        val file = myFixture.configureByText(name, "")
+        assertNull(name, com.intellij.psi.util.PsiTreeUtil.findChildOfType(file, com.intellij.psi.PsiErrorElement::class.java))
     }
 
     fun `test sample parses without errors`() {

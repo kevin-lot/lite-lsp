@@ -9,19 +9,25 @@ import me.kevinlot.lite.kotlin.KtFile
 import me.kevinlot.lite.kotlin.KtFileType
 
 /** Builds PSI from source snippets (rename, imports). */
-class KtPsiFactory(private val project: Project) {
-    fun createFile(text: String): KtFile =
-        PsiFileFactory.getInstance(project).createFileFromText("dummy.kt", KtFileType, text) as KtFile
+class KtPsiFactory(
+    private val project: Project,
+) {
+    fun createFile(text: String): KtFile = PsiFileFactory.getInstance(project).createFileFromText("dummy.kt", KtFileType, text) as KtFile
 
     fun createIdentifier(name: String): PsiElement {
-        val escaped = when { KtNames.isKeyword(name) -> "`$name`"; else -> name }
+        val escaped = when {
+            KtNames.isKeyword(name) -> "`$name`"
+            else -> name
+        }
         val fn = PsiTreeUtil.findChildOfType(createFile("fun $escaped() {}"), KtFunction::class.java)
         return fn?.nameIdentifier ?: throw IncorrectOperationException("Invalid identifier: $name")
     }
 
-    fun createImport(path: String): KtImportDirective =
-        PsiTreeUtil.findChildOfType(createFile("import $path\n"), KtImportDirective::class.java)
-            ?: throw IncorrectOperationException("Invalid import: $path")
+    fun createImport(path: String): KtImportDirective {
+        return PsiTreeUtil.findChildOfType(createFile("import $path\n"), KtImportDirective::class.java)
+        ?:
+        throw IncorrectOperationException("Invalid import: $path")
+    }
 
     fun createNewline(): PsiElement = createWhiteSpace("\n")
 
@@ -31,8 +37,34 @@ class KtPsiFactory(private val project: Project) {
 object KtNames {
     /** Hard keywords: need backticks to be used as names. */
     val KEYWORDS = setOf(
-        "as", "break", "class", "continue", "do", "else", "false", "for", "fun", "if", "in", "interface", "is", "null",
-        "object", "package", "return", "super", "this", "throw", "true", "try", "typealias", "typeof", "val", "var", "when", "while",
+        "as",
+        "break",
+        "class",
+        "continue",
+        "do",
+        "else",
+        "false",
+        "for",
+        "fun",
+        "if",
+        "in",
+        "interface",
+        "is",
+        "null",
+        "object",
+        "package",
+        "return",
+        "super",
+        "this",
+        "throw",
+        "true",
+        "try",
+        "typealias",
+        "typeof",
+        "val",
+        "var",
+        "when",
+        "while",
     )
 
     fun isKeyword(name: String) = name in KEYWORDS

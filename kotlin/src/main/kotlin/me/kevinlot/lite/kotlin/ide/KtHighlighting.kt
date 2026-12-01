@@ -3,7 +3,6 @@ package me.kevinlot.lite.kotlin.ide
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lexer.Lexer
-import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import com.intellij.openapi.editor.HighlighterColors
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.editor.colors.TextAttributesKey.createTextAttributesKey
@@ -31,6 +30,7 @@ import me.kevinlot.lite.kotlin.psi.KtTypeAlias
 import me.kevinlot.lite.kotlin.psi.KtTypeParameter
 import me.kevinlot.lite.kotlin.upstream.lexer.KotlinLexer
 import me.kevinlot.lite.kotlin.upstream.lexer.KtTokens
+import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import me.kevinlot.lite.kotlin.upstream.parser.KtNodeTypes as N
 
 object KtColors {
@@ -61,11 +61,15 @@ object KtColors {
     val ANNOTATION = key("KT_ANNOTATION", C.METADATA)
     val CONSTANT = key("KT_CONSTANT", C.CONSTANT)
 
-    private fun key(name: String, fallback: TextAttributesKey) = createTextAttributesKey(name, fallback)
+    private fun key(
+        name: String,
+        fallback: TextAttributesKey,
+    ) = createTextAttributesKey(name, fallback)
 }
 
 class KtSyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = KotlinLexer()
+
     override fun getTokenHighlights(tokenType: IElementType): Array<TextAttributesKey> = pack(colorFor(tokenType))
 
     private fun colorFor(t: IElementType): TextAttributesKey? = when (t) {
@@ -90,21 +94,30 @@ class KtSyntaxHighlighter : SyntaxHighlighterBase() {
 }
 
 class KtSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
-    override fun getSyntaxHighlighter(project: Project?, virtualFile: VirtualFile?): SyntaxHighlighter = KtSyntaxHighlighter()
+    override fun getSyntaxHighlighter(
+        project: Project?,
+        virtualFile: VirtualFile?,
+    ): SyntaxHighlighter = KtSyntaxHighlighter()
 }
 
 /** Structural coloring (declarations, calls, types, annotations, soft keywords): no resolve, stays cheap. */
 class KtHighlightingAnnotator : Annotator {
-    override fun annotate(element: PsiElement, holder: AnnotationHolder) {
+    override fun annotate(
+        element: PsiElement,
+        holder: AnnotationHolder,
+    ) {
         val type = element.node.elementType
         when {
             // Soft and modifier keywords are identifiers for the lexer (`data`, `override`, `get`, `by`…).
             type in SOFT_KEYWORDS && element.parent?.node?.elementType != N.REFERENCE_EXPRESSION -> holder.color(element, KtColors.KEYWORD)
-            element is KtClass || element is KtObjectDeclaration || element is KtTypeAlias ->
+            element is KtClass || element is KtObjectDeclaration || element is KtTypeAlias -> {
                 holder.color((element as KtNamedDeclaration).nameIdentifier, KtColors.CLASS)
+            }
             element is KtTypeParameter -> holder.color(element.nameIdentifier, KtColors.TYPE_PARAMETER)
             element is KtFunction -> holder.color(element.nameIdentifier, KtColors.FUNCTION_DECL)
-            element is KtProperty && !element.isLocal && element.hasModifier(KtTokens.CONST_KEYWORD) -> holder.color(element.nameIdentifier, KtColors.CONSTANT)
+            element is KtProperty && !element.isLocal && element.hasModifier(KtTokens.CONST_KEYWORD) -> {
+                holder.color(element.nameIdentifier, KtColors.CONSTANT)
+            }
             element is KtProperty && !element.isLocal -> holder.color(element.nameIdentifier, KtColors.PROPERTY)
             element is KtParameter && element.isProperty -> holder.color(element.nameIdentifier, KtColors.PROPERTY)
             element is KtEnumEntry -> holder.color(element.nameIdentifier, KtColors.CONSTANT)
@@ -114,15 +127,18 @@ class KtHighlightingAnnotator : Annotator {
         }
     }
 
-    private fun reference(ref: KtNameReferenceExpression, holder: AnnotationHolder) {
+    private fun reference(
+        ref: KtNameReferenceExpression,
+        holder: AnnotationHolder,
+    ) {
         val parent = ref.parent ?: return
         val name = ref.referencedName ?: return
         when {
             parent.node.elementType == N.USER_TYPE -> holder.color(ref.identifier, KtColors.CLASS)
-            parent.node.elementType == N.CALL_EXPRESSION && parent.firstChild == ref && name.first().isUpperCase() ->
+            parent.node.elementType == N.CALL_EXPRESSION && parent.firstChild == ref && name.first().isUpperCase() -> {
                 holder.color(ref.identifier, KtColors.CLASS)
-            parent.node.elementType == N.CALL_EXPRESSION && parent.firstChild == ref ->
-                holder.color(ref.identifier, KtColors.FUNCTION_CALL)
+            }
+            parent.node.elementType == N.CALL_EXPRESSION && parent.firstChild == ref -> holder.color(ref.identifier, KtColors.FUNCTION_CALL)
         }
     }
 
@@ -131,9 +147,11 @@ class KtHighlightingAnnotator : Annotator {
     }
 }
 
-class KtBraceMatcher : LiteBraceMatcher(
-    Triple(KtTokens.LBRACE, KtTokens.RBRACE, true), Triple(KtTokens.LBRACKET, KtTokens.RBRACKET, false),
-    Triple(KtTokens.LPAR, KtTokens.RPAR, false),
-)
+class KtBraceMatcher :
+    LiteBraceMatcher(
+        Triple(KtTokens.LBRACE, KtTokens.RBRACE, true),
+        Triple(KtTokens.LBRACKET, KtTokens.RBRACKET, false),
+        Triple(KtTokens.LPAR, KtTokens.RPAR, false),
+    )
 
 class KtCommenter : LiteCStyleCommenter()

@@ -37,19 +37,30 @@ object KtInheritance : LiteHierarchy {
         return null
     }
 
-    override fun isMember(element: PsiElement): Boolean =
-        element is KtNamedDeclaration && element !is KtClass && element !is KtObjectDeclaration && ownerOf(element) != null
+    override fun isMember(element: PsiElement): Boolean {
+        return element is KtNamedDeclaration && element !is KtClass && element !is KtObjectDeclaration && ownerOf(element) != null
+    }
 
     override fun overridden(member: PsiElement): List<PsiElement> {
         if (member !is KtNamedDeclaration || !member.hasModifier(KtTokens.OVERRIDE_KEYWORD)) return emptyList()
         return inherited(ownerOf(member), member, HashSet()).distinct()
     }
 
-    private fun inherited(owner: PsiElement?, member: KtNamedDeclaration, seen: MutableSet<PsiElement>): List<PsiElement> =
-        superTypeReferences(owner).mapNotNull { (KtTypes.typeOf(it) as? KtTy.Cls)?.decl }.filter(seen::add)
+    private fun inherited(
+        owner: PsiElement?,
+        member: KtNamedDeclaration,
+        seen: MutableSet<PsiElement>,
+    ): List<PsiElement> {
+        return superTypeReferences(owner)
+            .mapNotNull { (KtTypes.typeOf(it) as? KtTy.Cls)?.decl }
+            .filter(seen::add)
             .flatMap { type -> declared(type, member).ifEmpty { inherited(type, member, seen) } }
+    }
 
-    private fun declared(type: PsiElement, member: KtNamedDeclaration): List<PsiElement> {
+    private fun declared(
+        type: PsiElement,
+        member: KtNamedDeclaration,
+    ): List<PsiElement> {
         val name = member.name ?: return emptyList()
         val candidates = when (type) {
             is KtNamedDeclaration -> members(type).filter { it.name == name }
@@ -60,12 +71,18 @@ object KtInheritance : LiteHierarchy {
     }
 
     /** Kotlin classes and objects that extend [type], Kotlin or Java. */
-    override fun inheritors(type: PsiElement, scope: SearchScope): List<KtNamedDeclaration> {
+    override fun inheritors(
+        type: PsiElement,
+        scope: SearchScope,
+    ): List<KtNamedDeclaration> {
         if (type !is KtClass && type !is PsiClass) return emptyList()
         return subtypes(type, scope)
     }
 
-    private fun subtypes(type: PsiElement, scope: SearchScope): List<KtNamedDeclaration> {
+    private fun subtypes(
+        type: PsiElement,
+        scope: SearchScope,
+    ): List<KtNamedDeclaration> {
         val found = LinkedHashSet<KtNamedDeclaration>()
         val queue = ArrayDeque(listOf(type))
         while (queue.isNotEmpty()) {
@@ -75,7 +92,10 @@ object KtInheritance : LiteHierarchy {
         return found.toList()
     }
 
-    override fun overriders(member: PsiElement, scope: SearchScope): List<KtNamedDeclaration> {
+    override fun overriders(
+        member: PsiElement,
+        scope: SearchScope,
+    ): List<KtNamedDeclaration> {
         if (member !is KtFunction && member !is KtProperty && member !is KtParameter && member !is PsiMethod) return emptyList()
         val name = (member as? PsiNamedElement)?.name ?: return emptyList()
         val owner = ownerOf(member) ?: return emptyList()
@@ -107,11 +127,15 @@ object KtInheritance : LiteHierarchy {
     /** A Kotlin property overrides the Java accessor `getName()` / `isOpen()`. */
     private fun accessorProperty(member: PsiElement): List<String> {
         val name = (member as? PsiMethod)?.name ?: return emptyList()
-        return listOf("get", "is").filter { name.length > it.length && name.startsWith(it) }
+        return listOf("get", "is")
+            .filter { name.length > it.length && name.startsWith(it) }
             .map { name.removePrefix(it).replaceFirstChar(Char::lowercaseChar) }
     }
 
-    private fun sameKind(member: PsiElement, other: PsiElement): Boolean {
+    private fun sameKind(
+        member: PsiElement,
+        other: PsiElement,
+    ): Boolean {
         if (member is KtFunction) return other is KtFunction || other is PsiMethod
         return other is KtProperty || other is KtParameter || other is PsiField || (other is PsiMethod && arity(other) == 0)
     }
@@ -124,11 +148,15 @@ object KtInheritance : LiteHierarchy {
 }
 
 /** The name of an `override` member points to the member it overrides: usages and rename of the base reach it. */
-class KtOverrideReference(element: KtNamedDeclaration) : LiteReference<KtNamedDeclaration>(element, { element.nameIdentifier }) {
+class KtOverrideReference(
+    element: KtNamedDeclaration,
+) : LiteReference<KtNamedDeclaration>(element, { element.nameIdentifier }) {
     override fun resolveTargets(): List<PsiElement> = KtInheritance.overridden(element)
 
-    override fun renameIdentifier(nameToken: PsiElement, newName: String): PsiElement =
-        KtPsiFactory(element.project).createIdentifier(newName)
+    override fun renameIdentifier(
+        nameToken: PsiElement,
+        newName: String,
+    ): PsiElement = KtPsiFactory(element.project).createIdentifier(newName)
 }
 
 class KtImplementationSearcher : LiteImplementationSearcher(KtInheritance)

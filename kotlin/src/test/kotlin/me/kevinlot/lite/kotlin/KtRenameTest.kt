@@ -20,7 +20,10 @@ class KtRenameTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     fun `test rename property used through receiver and named argument`() {
-        myFixture.configureByText("a.kt", "class A(val coun<caret>t: Int) { fun twice() = count * 2 }\nfun f(a: A) = a.count + A(count = 1).count")
+        myFixture.configureByText(
+            "a.kt",
+            "class A(val coun<caret>t: Int) { fun twice() = count * 2 }\nfun f(a: A) = a.count + A(count = 1).count",
+        )
         myFixture.renameElementAtCaret("size")
         myFixture.checkResult("class A(val size: Int) { fun twice() = size * 2 }\nfun f(a: A) = a.size + A(size = 1).size")
     }

@@ -15,8 +15,10 @@ import me.kevinlot.lite.kotlin.psi.KtProperty
 class KtFindUsagesTest : LightJavaCodeInsightFixtureTestCase() {
     override fun getProjectDescriptor(): LightProjectDescriptor = JAVA_21
 
-    private fun usages(target: PsiElement, scope: SearchScope): List<String> =
-        ReferencesSearch.search(target, scope).findAll().map { it.element.containingFile.name }.sorted()
+    private fun usages(
+        target: PsiElement,
+        scope: SearchScope,
+    ): List<String> = ReferencesSearch.search(target, scope).findAll().map { it.element.containingFile.name }.sorted()
 
     private fun setup(): KtFunction {
         val util = myFixture.addFileToProject("src/lib/Util.kt", "package lib\nfun helper() {}")
@@ -45,7 +47,10 @@ class KtFindUsagesTest : LightJavaCodeInsightFixtureTestCase() {
 
     /** Kotlin reads Java getters as properties: `p.name` is a usage of `getName()`, within the chosen scope. */
     fun `test usages of a java getter from kotlin`() {
-        val java = myFixture.addFileToProject("src/j/Person.java", "package j; public class Person { public String getName() { return \"\"; } }")
+        val java = myFixture.addFileToProject(
+            "src/j/Person.java",
+            "package j; public class Person { public String getName() { return \"\"; } }",
+        )
         myFixture.addFileToProject("src/app/A.kt", "package app\nimport j.Person\nfun f(p: Person) = p.name")
         myFixture.addFileToProject("src/app/B.kt", "package app\nimport j.Person\nfun g(p: Person) = p.name + p.getName()")
         val getter = PsiTreeUtil.findChildOfType(java, PsiClass::class.java)!!.findMethodsByName("getName", false).single()

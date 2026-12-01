@@ -16,7 +16,10 @@ import me.kevinlot.lite.kotlin.KtFileType
  * Kotlin files, restricted to the scope of the request (the one picked in the Find Usages dialog).
  */
 class KtJavaPropertySearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>(true) {
-    override fun processQuery(params: ReferencesSearch.SearchParameters, consumer: Processor<in PsiReference>) {
+    override fun processQuery(
+        params: ReferencesSearch.SearchParameters,
+        consumer: Processor<in PsiReference>,
+    ) {
         val target = params.elementToSearch
         val name = when (target) {
             is PsiMethod -> propertyName(target) ?: return

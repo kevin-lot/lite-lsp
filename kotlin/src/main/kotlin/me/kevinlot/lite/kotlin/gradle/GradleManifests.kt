@@ -3,9 +3,9 @@ package me.kevinlot.lite.kotlin.gradle
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
+import me.kevinlot.lite.core.BuildManifests
 import me.kevinlot.lite.core.LiteModuleRoots
 import me.kevinlot.lite.core.ModuleRoots
-import me.kevinlot.lite.core.BuildManifests
 import me.kevinlot.lite.core.dirs
 
 /** The languages of a JVM build's source sets. */
@@ -22,22 +22,34 @@ class GradleManifests : BuildManifests() {
 
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {
         val dir = manifest.parent
-        return LiteModuleRoots.sourceSets(dir, JVM) + named(dir, VfsUtilCore.loadText(manifest)) + outputs(dir, "build", setOf("generated")) +
+        return LiteModuleRoots.sourceSets(dir, JVM) +
+            named(dir, VfsUtilCore.loadText(manifest)) +
+            outputs(dir, "build", setOf("generated")) +
             ModuleRoots(excluded = dir.dirs(".gradle"))
     }
 
     /** The folders written in `srcDir("…")` / `srcDirs("…", "…")`: tests when the nearest source set before them is `test`. */
-    private fun named(dir: VirtualFile, script: String): ModuleRoots {
-        val found = SRC_DIRS.findAll(script).flatMap { call ->
-            val test = SOURCE_SET.findAll(script.substring(0, call.range.first)).lastOrNull()?.value == "test"
-            STRING.findAll(call.groupValues[1]).map { it.groupValues[1].ifEmpty { it.groupValues[2] } to test }
-        }.toList()
-        return ModuleRoots(sources = dir.dirs(found.filter { !it.second }.map { it.first }), tests = dir.dirs(found.filter { it.second }.map { it.first }))
+    private fun named(
+        dir: VirtualFile,
+        script: String,
+    ): ModuleRoots {
+        val found = SRC_DIRS
+            .findAll(script)
+            .flatMap { call ->
+                val test = SOURCE_SET.findAll(script.substring(0, call.range.first)).lastOrNull()?.value == "test"
+                STRING.findAll(call.groupValues[1]).map { it.groupValues[1].ifEmpty { it.groupValues[2] } to test }
+            }
+            .toList()
+        return ModuleRoots(
+            sources = dir.dirs(found.filter { !it.second }.map { it.first }),
+            tests = dir.dirs(found.filter { it.second }.map { it.first }),
+        )
     }
 
     private companion object {
         val SRC_DIRS = Regex("""\bsrcDirs?\s*\(([^)]*)\)""")
         val SOURCE_SET = Regex("""\b(main|test)\b""")
+
         /** A literal path: no `$` template, no variable. */
         val STRING = Regex(""""([^"$]+)"|'([^'$]+)'""")
     }
@@ -47,15 +59,22 @@ class GradleManifests : BuildManifests() {
 class MavenManifests : BuildManifests() {
     override val manifests = setOf("pom.xml")
 
-    override fun rootsOf(manifest: VirtualFile): ModuleRoots =
-        LiteModuleRoots.sourceSets(manifest.parent, JVM) + outputs(manifest.parent, "target", setOf("generated-sources"), setOf("generated-test-sources"))
+    override fun rootsOf(manifest: VirtualFile): ModuleRoots {
+        return LiteModuleRoots.sourceSets(manifest.parent, JVM) +
+            outputs(manifest.parent, "target", setOf("generated-sources"), setOf("generated-test-sources"))
+    }
 }
 
 /**
  * The build output [name] of [dir]: excluded as a whole, or, when it holds generated code (the folders [generated], and
  * [generatedTests] for test code), all but those, whose package roots become generated sources (tests).
  */
-internal fun outputs(dir: VirtualFile, name: String, generated: Set<String>, generatedTests: Set<String> = emptySet()): ModuleRoots {
+internal fun outputs(
+    dir: VirtualFile,
+    name: String,
+    generated: Set<String>,
+    generatedTests: Set<String> = emptySet(),
+): ModuleRoots {
     val out = dir.findChild(name)?.takeIf { it.isDirectory } ?: return ModuleRoots()
     val kept = generated + generatedTests
     val code = out.children.filter { it.isDirectory && it.name in kept }

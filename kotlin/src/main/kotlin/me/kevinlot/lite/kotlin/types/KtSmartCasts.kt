@@ -26,7 +26,10 @@ object KtSmartCasts {
     private val JUMPS = setOf(N.RETURN, N.THROW, N.BREAK, N.CONTINUE)
 
     /** The type [ref], which resolves to [target], has from the checks that hold where it is written; null without any. */
-    fun castOf(ref: KtNameReferenceExpression, target: PsiElement?): KtTy? {
+    fun castOf(
+        ref: KtNameReferenceExpression,
+        target: PsiElement?,
+    ): KtTy? {
         if (target == null || !stable(target)) return null
         var prev: PsiElement = ref
         var cur: PsiElement? = ref.parent
@@ -56,13 +59,21 @@ object KtSmartCasts {
     }
 
     private fun ifOf(branch: PsiElement): KtElement? = branch.parent?.takeIf { it.node.elementType == N.IF } as? KtElement
-    private fun condition(ifExpr: KtElement): PsiElement? = (ifExpr.child(N.CONDITION) as? KtElement)?.children?.firstOrNull { it is KtElement }
+
+    private fun condition(ifExpr: KtElement): PsiElement? {
+        return (ifExpr.child(N.CONDITION) as? KtElement)?.children?.firstOrNull { it is KtElement }
+    }
 
     private fun operands(e: PsiElement): List<PsiElement> = e.children.filter { it is KtElement }
+
     private fun operator(e: PsiElement): String? = e.children.firstOrNull { it.node.elementType == N.OPERATION_REFERENCE }?.text
 
     /** `x is T && x.m()`, `x !is T || x.m()`: the right operand sees the left one hold (or fail). */
-    private fun binaryCast(binary: PsiElement, prev: PsiElement, target: PsiElement): KtTy? {
+    private fun binaryCast(
+        binary: PsiElement,
+        prev: PsiElement,
+        target: PsiElement,
+    ): KtTy? {
         val parts = operands(binary)
         if (parts.size != 3 || parts[2] != prev) return null
         return when (operator(binary)) {
@@ -73,11 +84,19 @@ object KtSmartCasts {
     }
 
     /** The body of a `when` entry with one condition: `is T` on a subject that is [target], or a check of [target]. */
-    private fun entryCast(entry: PsiElement, prev: PsiElement, target: PsiElement): KtTy? {
-        val conditions = entry.children.filter { it.node.elementType == N.WHEN_CONDITION_IS_PATTERN || it.node.elementType == N.WHEN_CONDITION_EXPRESSION }
+    private fun entryCast(
+        entry: PsiElement,
+        prev: PsiElement,
+        target: PsiElement,
+    ): KtTy? {
+        val conditions = entry.children.filter {
+            it.node.elementType == N.WHEN_CONDITION_IS_PATTERN || it.node.elementType == N.WHEN_CONDITION_EXPRESSION
+        }
         if (prev in conditions || conditions.size != 1) return null
         val condition = conditions.single() as KtElement
-        if (condition.node.elementType == N.WHEN_CONDITION_EXPRESSION) return positive(condition.children.firstOrNull { it is KtElement }, target)
+        if (condition.node.elementType == N.WHEN_CONDITION_EXPRESSION) {
+            return positive(condition.children.firstOrNull { it is KtElement }, target)
+        }
         if (condition.node.findChildByType(KtTokens.NOT_IS) != null) return null
         val subject = entry.parent?.children?.firstOrNull { it is KtElement && it.node.elementType != N.WHEN_ENTRY } ?: return null
         if (subject != target && !refersTo(subject, target)) return null
@@ -85,7 +104,11 @@ object KtSmartCasts {
     }
 
     /** Statements before [prev] in [block]: `if (x !is T) return`, `if (x is T) … else return`, `require(x is T)`. */
-    private fun earlierChecks(block: PsiElement, prev: PsiElement, target: PsiElement): KtTy? {
+    private fun earlierChecks(
+        block: PsiElement,
+        prev: PsiElement,
+        target: PsiElement,
+    ): KtTy? {
         val statements = block.children.filter { it is KtElement }
         val index = statements.indexOf(prev).takeIf { it >= 0 } ?: return null
         for (i in index - 1 downTo 0) {
@@ -114,7 +137,9 @@ object KtSmartCasts {
         val e = when (branch?.node?.elementType) {
             N.THEN, N.ELSE -> branch.children.firstOrNull { it is KtElement }
             else -> branch
-        } ?: return false
+        }
+        ?:
+        return false
         return when (e.node.elementType) {
             in JUMPS -> true
             N.BLOCK -> jumps(e.children.lastOrNull { it is KtElement })
@@ -123,12 +148,18 @@ object KtSmartCasts {
     }
 
     /** The type [condition] gives [target] when it is true. */
-    private fun positive(condition: PsiElement?, target: PsiElement): KtTy? {
+    private fun positive(
+        condition: PsiElement?,
+        target: PsiElement,
+    ): KtTy? {
         condition ?: return null
         return when (condition.node.elementType) {
             N.IS_EXPRESSION -> isCheck(condition, target, negated = false)
-            N.BINARY_EXPRESSION -> operands(condition).takeIf { operator(condition) == "&&" && it.size == 3 }
-                ?.let { positive(it[0], target) ?: positive(it[2], target) }
+            N.BINARY_EXPRESSION -> {
+                operands(condition)
+                    .takeIf { operator(condition) == "&&" && it.size == 3 }
+                    ?.let { positive(it[0], target) ?: positive(it[2], target) }
+            }
             N.PARENTHESIZED -> positive(operands(condition).firstOrNull(), target)
             N.PREFIX_EXPRESSION -> operands(condition).takeIf { operator(condition) == "!" }?.lastOrNull()?.let { negative(it, target) }
             else -> null
@@ -136,12 +167,18 @@ object KtSmartCasts {
     }
 
     /** The type [condition] gives [target] when it is false. */
-    private fun negative(condition: PsiElement?, target: PsiElement): KtTy? {
+    private fun negative(
+        condition: PsiElement?,
+        target: PsiElement,
+    ): KtTy? {
         condition ?: return null
         return when (condition.node.elementType) {
             N.IS_EXPRESSION -> isCheck(condition, target, negated = true)
-            N.BINARY_EXPRESSION -> operands(condition).takeIf { operator(condition) == "||" && it.size == 3 }
-                ?.let { negative(it[0], target) ?: negative(it[2], target) }
+            N.BINARY_EXPRESSION -> {
+                operands(condition)
+                    .takeIf { operator(condition) == "||" && it.size == 3 }
+                    ?.let { negative(it[0], target) ?: negative(it[2], target) }
+            }
             N.PARENTHESIZED -> negative(operands(condition).firstOrNull(), target)
             N.PREFIX_EXPRESSION -> operands(condition).takeIf { operator(condition) == "!" }?.lastOrNull()?.let { positive(it, target) }
             else -> null
@@ -149,13 +186,20 @@ object KtSmartCasts {
     }
 
     /** `x is T` (or `x !is T` when [negated]) on [target]. */
-    private fun isCheck(check: PsiElement, target: PsiElement, negated: Boolean): KtTy? {
+    private fun isCheck(
+        check: PsiElement,
+        target: PsiElement,
+        negated: Boolean,
+    ): KtTy? {
         val parts = operands(check)
         if (parts.size != 3 || (operator(check) == "!is") != negated || !refersTo(parts[0], target)) return null
         return KtTypes.typeOf(parts[2]).known()
     }
 
-    private fun refersTo(e: PsiElement, target: PsiElement): Boolean {
+    private fun refersTo(
+        e: PsiElement,
+        target: PsiElement,
+    ): Boolean {
         val ref = e as? KtNameReferenceExpression ?: return false
         if (ref.referencedName != (target as? KtElement)?.let(::nameOf)) return false
         return KtResolver.resolve(ref).firstOrNull() == target

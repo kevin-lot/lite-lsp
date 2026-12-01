@@ -15,16 +15,18 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
+import me.kevinlot.lite.kotlin.gradle.GradleProjects
 import java.util.Optional
 import java.util.concurrent.ConcurrentHashMap
-import me.kevinlot.lite.kotlin.gradle.GradleProjects
 
 /**
  * Everything derived from the classpath (JDK, Gradle jars), memoized for the project and dropped as a
  * whole when roots or jars change. Lookups by name are hot (every unresolved name tries the default
  * imports), so each answer — including "not found" — is computed once.
  */
-class KtClasspath private constructor(private val project: Project) {
+class KtClasspath private constructor(
+    private val project: Project,
+) {
     private val facade = JavaPsiFacade.getInstance(project)
     private val psiManager = PsiManager.getInstance(project)
 
@@ -39,15 +41,26 @@ class KtClasspath private constructor(private val project: Project) {
     private val facades = ConcurrentHashMap<String, Map<String, List<PsiMember>>>()
 
     /** `a.b.C` (or nested `a.b.C.D`) in [scope], then in the Gradle jars. */
-    fun findClass(fqName: String, scope: GlobalSearchScope): PsiClass? =
-        classes.getOrPut("$scope|$fqName") { Optional.ofNullable(facade.findClass(fqName, scope) ?: jarClass(fqName)) }.orElse(null)
-
-    /** Directories of package [pkg] inside the Gradle jars. */
-    fun jarDirectories(pkg: String): List<VirtualFile> = packageDirs.getOrPut(pkg) {
-        jarRoots.mapNotNull { root -> packageDirectory(root, pkg) }.filter { it.isDirectory }
+    fun findClass(
+        fqName: String,
+        scope: GlobalSearchScope,
+    ): PsiClass? {
+        return classes.getOrPut("$scope|$fqName") { Optional.ofNullable(facade.findClass(fqName, scope) ?: jarClass(fqName)) }.orElse(null)
     }
 
-    private fun packageDirectory(root: VirtualFile, pkg: String): VirtualFile? {
+    /** Directories of package [pkg] inside the Gradle jars. */
+    fun jarDirectories(pkg: String): List<VirtualFile> {
+        return packageDirs.getOrPut(
+            pkg,
+        ) {
+            jarRoots.mapNotNull { root -> packageDirectory(root, pkg) }.filter { it.isDirectory }
+        }
+    }
+
+    private fun packageDirectory(
+        root: VirtualFile,
+        pkg: String,
+    ): VirtualFile? {
         if (pkg.isEmpty()) return root
         return root.findFileByRelativePath(pkg.replace('.', '/'))
     }
@@ -56,20 +69,40 @@ class KtClasspath private constructor(private val project: Project) {
      * JVM view of a class file. IntelliJ decompiles Kotlin-compiled classes into a Kotlin file exposing no
      * Java classes; the Java class finder (by qualified name) always gives the JVM classes and methods.
      */
-    fun jvmClasses(vf: VirtualFile): List<PsiClass> = jvm.getOrPut(vf.url) {
-        (psiManager.findFile(vf) as? PsiClassOwner)?.classes?.toList()?.takeIf { it.isNotEmpty() }
-            ?: listOfNotNull(vf.path.substringAfter("!/", "").removeSuffix(".class").replace('/', '.').takeIf { it.isNotEmpty() }
-                ?.let { facade.findClass(it, GlobalSearchScope.allScope(project)) })
+    fun jvmClasses(vf: VirtualFile): List<PsiClass> {
+        return jvm.getOrPut(
+            vf.url,
+        ) {
+            (psiManager.findFile(vf) as? PsiClassOwner)?.classes?.toList()?.takeIf { it.isNotEmpty() }
+            ?:
+            listOfNotNull(
+                vf
+                    .path
+                    .substringAfter("!/", "")
+                    .removeSuffix(".class")
+                    .replace('/', '.')
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { facade.findClass(it, GlobalSearchScope.allScope(project)) },
+            )
+        }
     }
 
     /** Static functions of the compiled Kotlin facades (`CollectionsKt`, `StandardKt__StandardKt`…) of [pkg], by name. */
-    fun facadeFunctions(pkg: String, scope: GlobalSearchScope): Map<String, List<PsiMember>> = facades.getOrPut("$scope|$pkg") {
-        val dirs = facade.findPackage(pkg)?.getDirectories(scope).orEmpty().map { it.virtualFile } + jarDirectories(pkg)
-        dirs.distinct()
-            .flatMap { dir -> dir.children.filter { it.extension == "class" && it.nameWithoutExtension.contains("Kt") } }
-            .flatMap { jvmClasses(it) }
-            .flatMap { cls -> cls.methods.filter { it.hasModifierProperty(PsiModifier.STATIC) } }
-            .groupBy { it.name }
+    fun facadeFunctions(
+        pkg: String,
+        scope: GlobalSearchScope,
+    ): Map<String, List<PsiMember>> {
+        return facades.getOrPut(
+            "$scope|$pkg",
+        ) {
+            val dirs = facade.findPackage(pkg)?.getDirectories(scope).orEmpty().map { it.virtualFile } + jarDirectories(pkg)
+            dirs
+                .distinct()
+                .flatMap { dir -> dir.children.filter { it.extension == "class" && it.nameWithoutExtension.contains("Kt") } }
+                .flatMap { jvmClasses(it) }
+                .flatMap { cls -> cls.methods.filter { it.hasModifierProperty(PsiModifier.STATIC) } }
+                .groupBy { it.name }
+        }
     }
 
     /** `a/b/C.class`, then nested `a/b/C$D.class`, in the Gradle jars. */
@@ -89,9 +122,14 @@ class KtClasspath private constructor(private val project: Project) {
     companion object {
         private val KEY = Key.create<CachedValue<KtClasspath>>("lite.kt.classpath")
 
-        fun of(project: Project): KtClasspath = CachedValuesManager.getManager(project).getCachedValue(project, KEY, {
-            CachedValueProvider.Result.create(KtClasspath(project), ProjectRootModificationTracker.getInstance(project),
-                GradleProjects.getInstance(project).modificationTracker)
-        }, false)
+        fun of(project: Project): KtClasspath {
+            return CachedValuesManager.getManager(project).getCachedValue(project, KEY, {
+                CachedValueProvider.Result.create(
+                    KtClasspath(project),
+                    ProjectRootModificationTracker.getInstance(project),
+                    GradleProjects.getInstance(project).modificationTracker,
+                )
+            }, false)
+        }
     }
 }

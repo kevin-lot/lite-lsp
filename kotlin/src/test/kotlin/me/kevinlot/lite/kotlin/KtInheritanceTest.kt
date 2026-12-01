@@ -18,16 +18,18 @@ import me.kevinlot.lite.kotlin.psi.KtProperty
 class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
     override fun getProjectDescriptor(): LightProjectDescriptor = JAVA_21
 
-    private val api = """
+    private val api =
+        """
         package api
         interface Repo {
             val size: Int
             fun find(id: String): String?
             fun find(id: String, strict: Boolean): String?
         }
-    """.trimIndent()
+        """.trimIndent()
 
-    private val impl = """
+    private val impl =
+        """
         package impl
         import api.Repo
         abstract class BaseRepo : Repo { override fun find(id: String, strict: Boolean): String? = null }
@@ -38,22 +40,28 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
             override fun find(id: String): String? = null
             override fun find(id: String, strict: Boolean): String? = null
         }
-    """.trimIndent()
+        """.trimIndent()
 
     private fun setup(): PsiElement {
         myFixture.addFileToProject("src/impl/Impl.kt", impl)
         return myFixture.addFileToProject("src/api/Repo.kt", api)
     }
 
-    private inline fun <reified T : PsiNamedElement> PsiElement.named(name: String, index: Int = 0): T =
-        PsiTreeUtil.findChildrenOfType(this, T::class.java).filter { it.name == name }[index]
+    private inline fun <reified T : PsiNamedElement> PsiElement.named(
+        name: String,
+        index: Int = 0,
+    ): T = PsiTreeUtil.findChildrenOfType(this, T::class.java).filter { it.name == name }[index]
 
-    private fun implementations(element: PsiElement): List<String> =
-        DefinitionsScopedSearch.search(element).findAll().map { it.text.substringBefore('{').substringBefore('=').trim() }.sorted()
+    private fun implementations(element: PsiElement): List<String> {
+        return DefinitionsScopedSearch.search(element).findAll().map { it.text.substringBefore('{').substringBefore('=').trim() }.sorted()
+    }
 
     fun `test implementations of an interface`() {
         val repo = setup().named<KtClass>("Repo")
-        assertEquals(listOf("abstract class BaseRepo : Repo", "class DbRepo(override val size: Int) : BaseRepo()", "object : Repo"), implementations(repo))
+        assertEquals(
+            listOf("abstract class BaseRepo : Repo", "class DbRepo(override val size: Int) : BaseRepo()", "object : Repo"),
+            implementations(repo),
+        )
     }
 
     fun `test implementations of an interface function keep the overload`() {
@@ -83,7 +91,10 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
 
     fun `test kotlin class implementing a java interface`() {
         val java = myFixture.addFileToProject("src/j/Shape.java", "package j; public interface Shape { double area(); String getName(); }")
-        myFixture.addFileToProject("src/app/Square.kt", "package app\nimport j.Shape\nclass Square : Shape {\n    override fun area() = 1.0\n    override val name = \"\"\n}")
+        myFixture.addFileToProject(
+            "src/app/Square.kt",
+            "package app\nimport j.Shape\nclass Square : Shape {\n    override fun area() = 1.0\n    override val name = \"\"\n}",
+        )
         val shape = PsiTreeUtil.findChildOfType(java, PsiClass::class.java)!!
         assertEquals(listOf("class Square : Shape"), implementations(shape))
         assertEquals(listOf("override fun area()"), implementations(shape.findMethodsByName("area", false).single()))
@@ -100,7 +111,10 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     fun `test rename from the interface renames the overrides`() {
-        myFixture.addFileToProject("src/impl/Impl.kt", "package impl\nimport api.Api\nclass Impl : Api { override fun run() {} }\nfun f(i: Impl) = i.run()")
+        myFixture.addFileToProject(
+            "src/impl/Impl.kt",
+            "package impl\nimport api.Api\nclass Impl : Api { override fun run() {} }\nfun f(i: Impl) = i.run()",
+        )
         myFixture.configureByText("Api.kt", "package api\ninterface Api { fun ru<caret>n() }")
         myFixture.renameElementAtCaret("start")
         val impl = psiManager.findFile(myFixture.findFileInTempDir("src/impl/Impl.kt"))!!.text
@@ -108,7 +122,10 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     fun `test rename from an override renames the interface`() {
-        myFixture.configureByText("a.kt", "interface Api { fun run() }\nclass Impl : Api { override fun ru<caret>n() {} }\nfun f(a: Api) = a.run()")
+        myFixture.configureByText(
+            "a.kt",
+            "interface Api { fun run() }\nclass Impl : Api { override fun ru<caret>n() {} }\nfun f(a: Api) = a.run()",
+        )
         myFixture.renameElementAtCaret("start")
         myFixture.checkResult("interface Api { fun start() }\nclass Impl : Api { override fun start() {} }\nfun f(a: Api) = a.start()")
     }
