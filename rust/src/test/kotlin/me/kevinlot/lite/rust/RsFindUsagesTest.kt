@@ -14,9 +14,10 @@ import me.kevinlot.lite.rust.psi.descendant
 
 /** Find Usages = ReferencesSearch with the scope picked in the dialog: it must be honoured. */
 class RsFindUsagesTest : BasePlatformTestCase() {
-
-    private fun usages(target: PsiNamedElement, scope: SearchScope): List<String> =
-        ReferencesSearch.search(target, scope).findAll().map { it.element.containingFile.name }.sorted()
+    private fun usages(
+        target: PsiNamedElement,
+        scope: SearchScope,
+    ): List<String> = ReferencesSearch.search(target, scope).findAll().map { it.element.containingFile.name }.sorted()
 
     private fun setup(): RsNamedElement {
         myFixture.addFileToProject("src/lib.rs", "mod util; mod a; mod b;")

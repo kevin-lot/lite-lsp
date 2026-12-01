@@ -7,7 +7,6 @@ import java.io.File
 
 /** Upstream intellij-rust "complete" fixtures: valid Rust that must parse without any error. */
 class RsParserTest : BasePlatformTestCase() {
-
     fun `test upstream fixtures parse without errors`() {
         val dir = File("src/test/testData/parser")
         // Upstream expects a parse error in these two (invalid on purpose).

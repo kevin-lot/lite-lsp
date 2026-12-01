@@ -2,8 +2,8 @@ package me.kevinlot.lite.rust.cargo
 
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
-import me.kevinlot.lite.core.ModuleRoots
 import me.kevinlot.lite.core.BuildManifests
+import me.kevinlot.lite.core.ModuleRoots
 import me.kevinlot.lite.core.dirs
 
 /** The roots of a crate (`Cargo.toml`), as the Rust plugin's import: `src/` its code, tests, benches, examples, `target/` out. */

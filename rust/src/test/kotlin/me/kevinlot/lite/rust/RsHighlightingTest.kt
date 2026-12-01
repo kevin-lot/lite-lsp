@@ -12,7 +12,9 @@ class RsHighlightingTest : BasePlatformTestCase() {
         val start = System.nanoTime()
         myFixture.configureByText(file.name, file.readText())
         myFixture.doHighlighting()
-        PsiTreeUtil.processElements(myFixture.file) { e ->
+        PsiTreeUtil.processElements(
+            myFixture.file,
+        ) { e ->
             e.references.forEach(PsiReference::resolve)
             true
         }

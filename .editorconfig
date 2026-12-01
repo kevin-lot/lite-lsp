@@ -26,7 +26,7 @@ ktlint_standard_chain-wrapping = disabled
 ktlint_standard_string-template-indent = disabled
 
 # imported by tools/import_<module>.py: never edited by hand
-[**/src/upstream/**]
+[{**/src/upstream/**,rust/src/main/kotlin/me/kevinlot/lite/rust/parser/RustParserUtil.kt}]
 ktlint_standard = disabled
 ktlint_lite = disabled
 

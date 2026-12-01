@@ -17,9 +17,14 @@ class RsRenameTest : BasePlatformTestCase() {
     }
 
     fun `test rename field through method access`() {
-        myFixture.configureByText("lib.rs", "struct S { va<caret>l: i32 } impl S { fn get(&self) -> i32 { self.val } } fn f(s: S) { S { val: 1 }; s.val; }")
+        myFixture.configureByText(
+            "lib.rs",
+            "struct S { va<caret>l: i32 } impl S { fn get(&self) -> i32 { self.val } } fn f(s: S) { S { val: 1 }; s.val; }",
+        )
         myFixture.renameElementAtCaret("value")
-        myFixture.checkResult("struct S { value: i32 } impl S { fn get(&self) -> i32 { self.value } } fn f(s: S) { S { value: 1 }; s.value; }")
+        myFixture.checkResult(
+            "struct S { value: i32 } impl S { fn get(&self) -> i32 { self.value } } fn f(s: S) { S { value: 1 }; s.value; }",
+        )
     }
 
     fun `test rename across files`() {
@@ -29,6 +34,11 @@ class RsRenameTest : BasePlatformTestCase() {
         myFixture.editor.caretModel.moveToOffset(myFixture.file.text.indexOf("helper") + 1)
         myFixture.renameElementAtCaret("assist")
         myFixture.checkResult("pub fn assist() {}")
-        assertEquals("mod util; use util::assist; fn f() { assist(); }", myFixture.findFileInTempDir("src/lib.rs").let { psiManager.findFile(it)!!.text })
+        assertEquals(
+            "mod util; use util::assist; fn f() { assist(); }",
+            myFixture.findFileInTempDir("src/lib.rs").let {
+                psiManager.findFile(it)!!.text
+            },
+        )
     }
 }
