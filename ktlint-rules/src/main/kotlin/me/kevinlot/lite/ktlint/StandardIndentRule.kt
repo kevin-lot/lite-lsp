@@ -28,7 +28,8 @@ class StandardIndentRule :
     RuleAutocorrectApproveHandler {
     private val delegate = IndentationRule()
 
-    // the white spaces of jumps ktlint gave an indent for, in this file
+    // the lines of jumps ktlint gave an indent for, in this file, by the node after their white space: reindenting replaces
+    // the white space itself
     private val handled = HashSet<ASTNode>()
 
     override fun beforeFirstNode(editorConfig: EditorConfig) {
@@ -53,7 +54,7 @@ class StandardIndentRule :
         // the lines ktlint found right, at its continuation indent: one indent less
         val start = jump.operationReference.node.treePrev.startOffset
         spaces(node)
-            .filter { it.startOffset >= start && it !in handled && Elvis.jumpOf(it) == jump }
+            .filter { it.startOffset >= start && it.treeNext !in handled && Elvis.jumpOf(it) == jump }
             .forEach { reindent(it, indentOf(it) - INDENT, emit) }
     }
 
@@ -72,7 +73,7 @@ class StandardIndentRule :
             if (space == null || Elvis.jumpOf(space) == null) {
                 emit(offset, message, canBeAutoCorrected)
             } else {
-                handled += space
+                handled += space.treeNext
                 reindent(space, expected.groupValues[1].toInt() - INDENT, emit)
                 AutocorrectDecision.NO_AUTOCORRECT
             }

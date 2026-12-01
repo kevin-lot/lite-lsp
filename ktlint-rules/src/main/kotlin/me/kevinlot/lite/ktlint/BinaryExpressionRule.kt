@@ -92,7 +92,10 @@ class BinaryExpressionRule :
         return "$left ${binary.operationReference.text} $right"
     }
 
-    /** [binary], written [joined], fits on the line it starts on. */
+    /**
+     * [binary], written [joined], fits on the line it starts on, with what follows it there: a `)` that ktlint put on a
+     * line of its own (`if (` / … / `) {`) comes back to that line.
+     */
     private fun fits(
         text: String,
         binary: KtBinaryExpression,
@@ -100,10 +103,21 @@ class BinaryExpressionRule :
     ): Boolean {
         if (maxLineLength == MAX_LINE_LENGTH_PROPERTY_OFF) return true
         val start = binary.textOffset
-        val end = binary.textRange.endOffset
         val lineStart = text.lastIndexOf('\n', start - 1) + 1
-        val lineEnd = text.indexOf('\n', end).let { if (it < 0) text.length else it }
-        return start - lineStart + joined.length + lineEnd - end <= maxLineLength
+        return start - lineStart + joined.length + tail(text, binary.textRange.endOffset).length <= maxLineLength
+    }
+
+    /** The text after [end] up to the end of its line, or of the line of a `)` that follows on the next one. */
+    private fun tail(
+        text: String,
+        end: Int,
+    ): String {
+        val rest = text.substring(end)
+        val line = rest.substringBefore('\n')
+        if (line.isNotBlank() || !rest.contains('\n')) return line
+        val next = rest.trimStart()
+        if (!next.startsWith(")")) return line
+        return next.substringBefore('\n')
     }
 
     private fun lineIndent(

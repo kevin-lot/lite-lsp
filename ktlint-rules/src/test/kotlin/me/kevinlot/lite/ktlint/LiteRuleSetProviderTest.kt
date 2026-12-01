@@ -48,6 +48,23 @@ class LiteRuleSetProviderTest {
         assertEquals(expected, format(code))
     }
 
+    /** Reindenting a line replaces its white space: the jump's lines are reindented once, not once more. */
+    @Test
+    fun `an elvis jump in a lambda of a wrapped chain`() {
+        val code = "class B {\n    fun f(): List<PsiElement> {\n        imports.star.flatMap { fq ->\n" +
+            "            KtJava.findClass(place, fq)?.let { namespaceMember(Namespace.Decl(it), name, place, call) }\n" +
+            "                ?: namespaceMember(Namespace.Pkg(fq), name, place, call)\n" +
+            "        }.filter { ok(it) || it is PsiMethod }.takeIf { it.isNotEmpty() }?.let { return it }\n" +
+            "        return emptyList()\n    }\n}\n"
+        val expected = "class B {\n    fun f(): List<PsiElement> {\n        imports\n            .star\n            .flatMap { fq ->\n" +
+            "                KtJava.findClass(place, fq)?.let { namespaceMember(Namespace.Decl(it), name, place, call) }\n" +
+            "                ?:\n                namespaceMember(Namespace.Pkg(fq), name, place, call)\n            }\n" +
+            "            .filter { ok(it) || it is PsiMethod }\n            .takeIf { it.isNotEmpty() }\n" +
+            "            ?.let { return it }\n" +
+            "        return emptyList()\n    }\n}\n"
+        assertEquals(expected, format(code))
+    }
+
     /** The form asked for: no break at `==`, `?:` a jump, the lambda lined up with the arguments before it. */
     @Test
     fun `an elvis jump with a lambda`() {

@@ -24,6 +24,16 @@ class BinaryExpressionRuleTest {
     }
 
     @Test
+    fun `a condition counts the closing parenthesis that would come back to its line`() {
+        val code = "fun f() {\n    if (aaaa &&\n        bbbb\n    ) {\n        g()\n    }\n}\n"
+        assertThatRule(code).withEditorConfigOverride(MAX_LINE_LENGTH_PROPERTY to 22).hasNoLintViolations()
+        assertThatRule(code)
+            .withEditorConfigOverride(MAX_LINE_LENGTH_PROPERTY to 23)
+            .hasLintViolation(2, 9, join)
+            .isFormattedAs("fun f() {\n    if (aaaa && bbbb\n    ) {\n        g()\n    }\n}\n")
+    }
+
+    @Test
     fun `an expression with a comment or an operand over several lines is kept`() {
         assertThatRule("val a =\n    b && // why\n        c\n").hasNoLintViolations()
         assertThatRule("val a =\n    b &&\n        f(\n            c,\n        )\n").hasNoLintViolations()
