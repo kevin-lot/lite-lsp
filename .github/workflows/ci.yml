@@ -1,32 +1,19 @@
 # Builds and tests every push and pull request. A pushed tag v<version> becomes a GitHub release: the plugin zip and the
 # updatePlugins.xml an IDE reads to update it (README, "Install"). The version is the tag's (git describe, build.gradle.kts).
-name: CI
-
-on:
-  push:
-    branches: [main]
-    tags: ['v*']
-  pull_request:
-  workflow_dispatch:
-
-permissions:
-  contents: read
+concurrency:
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
 
 # every `run:` step: bash -eo pipefail, on every runner
 defaults:
   run:
     shell: bash
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
-
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
     outputs:
       version: ${{ steps.plugin.outputs.version }}
+    runs-on: ubuntu-latest
     steps:
       # the whole history: the version is described from the last tag
       - uses: actions/checkout@v7
@@ -44,36 +31,37 @@ jobs:
       # display (xvfb) for the tests that open Swing components (the Markdown preview); --continue: every module reports.
       - name: Test and build the plugin
         run: >-
-          xvfb-run --auto-servernum ./gradlew --no-daemon --continue test buildPlugin pluginRepository
+          xvfb-run --auto-servernum ./gradlew --continue --no-daemon buildPlugin pluginRepository test
           "-PpluginUrl=https://github.com/$GITHUB_REPOSITORY/releases/download/v{version}/lite-{version}.zip"
-      - name: Plugin version
-        id: plugin
+      - id: plugin
+        name: Plugin version
         run: |
           zip=$(ls build/distributions/lite-*.zip)
           version=${zip##*/lite-}
           echo "version=${version%.zip}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
+          if-no-files-found: error
           name: plugin
           path: |
             build/distributions/lite-${{ steps.plugin.outputs.version }}.zip
             build/distributions/updatePlugins.xml
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v7
-        if: failure()
+      - if: failure()
+        uses: actions/upload-artifact@v7
         with:
           name: test-reports
           path: '*/build/reports/tests/test/'
+    timeout-minutes: 90
 
   release:
-    needs: build
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.build.outputs.version }}
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
@@ -92,5 +80,17 @@ jobs:
           previous=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_REF_NAME^" 2>/dev/null || true)
           # the commits since the previous release (the first release: its own commit)
           if [ -n "$previous" ]; then git log --format='- %s' "$previous..$GITHUB_REF_NAME"; else git log -1 --format='- %s'; fi > notes.md
-          gh release create "$GITHUB_REF_NAME" "$zip" updatePlugins.xml --verify-tag \
-            --title "Lite $VERSION" --notes-file notes.md --latest
+          gh release create "$GITHUB_REF_NAME" "$zip" updatePlugins.xml --latest --notes-file notes.md \
+            --title "Lite $VERSION" --verify-tag
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
