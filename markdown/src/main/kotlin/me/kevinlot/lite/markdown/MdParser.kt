@@ -14,20 +14,25 @@ import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.markdown.MdTokens as T
 
-class MdElementType(debugName: String) : IElementType(debugName, MdLanguage)
+class MdElementType(
+    debugName: String,
+) : IElementType(debugName, MdLanguage)
 
 object MdElementTypes {
     private fun t(name: String) = MdElementType(name)
+
     val FILE = IFileElementType("LITE_MARKDOWN_FILE", MdLanguage)
     val HEADER = t("HEADER")
     val CODE_BLOCK = t("CODE_BLOCK")
     val CODE_SPAN = t("CODE_SPAN_ELEMENT")
     val HTML_TAG = t("HTML_TAG")
-    val LINK = t("LINK")                     // [text](dest), ![alt](src), [text][label], [label]
+    val LINK = t("LINK") // [text](dest), ![alt](src), [text][label], [label]
     val LINK_DESTINATION = t("LINK_DESTINATION")
     val LINK_LABEL_REF = t("LINK_LABEL_REF")
     val LINK_DEFINITION = t("LINK_DEFINITION")
-    val EMPHASIS = t("EMPHASIS"); val STRONG = t("STRONG"); val STRIKE = t("STRIKE")
+    val EMPHASIS = t("EMPHASIS")
+    val STRONG = t("STRONG")
+    val STRIKE = t("STRIKE")
 }
 
 private val E = MdElementTypes
@@ -37,7 +42,10 @@ class MdParser : PsiParser {
     private lateinit var b: PsiBuilder
     private var wrapping = true
 
-    override fun parse(root: IElementType, builder: PsiBuilder): ASTNode {
+    override fun parse(
+        root: IElementType,
+        builder: PsiBuilder,
+    ): ASTNode {
         b = builder
         val m = b.mark()
         while (!b.eof()) {
@@ -55,7 +63,13 @@ class MdParser : PsiParser {
     }
 
     private fun at(t: IElementType) = b.tokenType == t
-    private fun eat(t: IElementType): Boolean { if (!at(t)) return false; b.advanceLexer(); return true }
+
+    private fun eat(t: IElementType): Boolean {
+        if (!at(t)) return false
+        b.advanceLexer()
+        return true
+    }
+
     private fun lineEnded() = b.eof() || at(T.NEWLINE)
 
     private fun header() {
@@ -128,13 +142,19 @@ class MdParser : PsiParser {
     private fun wraps(): Boolean {
         if (!wrapping || !at(T.NEWLINE)) return false
         val quoted = b.lookAhead(1) == T.QUOTE_MARKER
-        val first = when { quoted -> 2; else -> 1 }
+        val first = when {
+            quoted -> 2
+            else -> 1
+        }
         val next = b.lookAhead(first) ?: return false
         return next !in BLOCK_STARTS && !(next == T.LBRACKET && b.lookAhead(first + 1) == T.LINK_LABEL)
     }
 
     /** `**…**`, `*…*`, `~~…~~` on one line; a lone marker stays a marker. */
-    private fun span(marker: IElementType, type: IElementType) {
+    private fun span(
+        marker: IElementType,
+        type: IElementType,
+    ) {
         val m = b.mark()
         b.advanceLexer()
         while (!lineEnded() && !at(marker)) {
@@ -143,7 +163,11 @@ class MdParser : PsiParser {
                 else -> token()
             }
         }
-        if (!at(marker)) { m.rollbackTo(); b.advanceLexer(); return }
+        if (!at(marker)) {
+            m.rollbackTo()
+            b.advanceLexer()
+            return
+        }
         b.advanceLexer()
         m.done(type)
     }
@@ -155,17 +179,26 @@ class MdParser : PsiParser {
         val text = b.mark()
         var depth = 1
         while (!lineEnded() || wraps()) {
-            if (at(T.IMAGE_START)) { link(); continue }
+            if (at(T.IMAGE_START)) {
+                link()
+                continue
+            }
             if (at(T.LBRACKET)) depth++
             if (at(T.RBRACKET) && --depth == 0) break
             token()
         }
-        if (!at(T.RBRACKET)) { text.drop(); m.rollbackTo(); b.advanceLexer(); return }
+        if (!at(T.RBRACKET)) {
+            text.drop()
+            m.rollbackTo()
+            b.advanceLexer()
+            return
+        }
         val textEnd = b.mark()
         b.advanceLexer()
         when {
             at(T.LPAREN) -> {
-                textEnd.drop(); text.drop()
+                textEnd.drop()
+                text.drop()
                 b.advanceLexer()
                 if (at(T.LINK_DEST)) wrapped(E.LINK_DESTINATION)
                 while (!lineEnded() && !at(T.RPAREN)) b.advanceLexer()
@@ -173,7 +206,8 @@ class MdParser : PsiParser {
                 m.done(E.LINK)
             }
             at(T.LBRACKET) && b.rawLookup(-1) == T.RBRACKET -> {
-                textEnd.drop(); text.drop()
+                textEnd.drop()
+                text.drop()
                 b.advanceLexer()
                 val label = b.mark()
                 while (!lineEnded() && !at(T.RBRACKET)) b.advanceLexer()
@@ -188,7 +222,11 @@ class MdParser : PsiParser {
                 b.advanceLexer()
                 m.done(E.LINK)
             }
-            else -> { textEnd.drop(); text.drop(); m.done(E.LINK) }
+            else -> {
+                textEnd.drop()
+                text.drop()
+                m.done(E.LINK)
+            }
         }
     }
 
@@ -199,11 +237,18 @@ class MdParser : PsiParser {
 
 class MdParserDefinition : ParserDefinition {
     override fun createLexer(project: Project?): Lexer = MdLexer()
+
     override fun createParser(project: Project?): PsiParser = MdParser()
+
     override fun getFileNodeType(): IFileElementType = E.FILE
+
     override fun getCommentTokens(): TokenSet = T.COMMENTS
+
     override fun getStringLiteralElements(): TokenSet = TokenSet.EMPTY
+
     override fun getWhitespaceTokens(): TokenSet = T.WHITESPACES
+
     override fun createElement(node: ASTNode): PsiElement = MdPsiFactoryImpl.create(node)
+
     override fun createFile(viewProvider: FileViewProvider): PsiFile = MdFile(viewProvider)
 }

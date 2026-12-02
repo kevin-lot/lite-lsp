@@ -1,6 +1,5 @@
 package me.kevinlot.lite.markdown
 
-
 /** Rename. */
 class MdRenameTest : MdTestCase() {
     fun `test rename setext header updates anchors and underline`() {

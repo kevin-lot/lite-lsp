@@ -8,8 +8,10 @@ import com.intellij.util.ui.HTMLEditorKitBuilder
 import javax.swing.JEditorPane
 
 class MdPreviewTest : BasePlatformTestCase() {
-
-    private fun html(markdown: String, path: String = "docs/readme.md"): String {
+    private fun html(
+        markdown: String,
+        path: String = "docs/readme.md",
+    ): String {
         val file = myFixture.addFileToProject(path, markdown)
         return MdHtml.render(markdown, file.virtualFile)
     }
@@ -39,7 +41,11 @@ class MdPreviewTest : BasePlatformTestCase() {
 
     fun `test front matter is a block`() {
         val h = html("---\ntitle: Tour\n---\n# Tour\n")
-        assertTrue(h, Regex("""<pre><code>.*title: Tour.*</code></pre>""", RegexOption.DOT_MATCHES_ALL).containsMatchIn(h.replace(Regex("<span[^>]*>|</span>"), "")))
+        assertTrue(
+            h,
+            Regex("""<pre><code>.*title: Tour.*</code></pre>""", RegexOption.DOT_MATCHES_ALL)
+                .containsMatchIn(h.replace(Regex("<span[^>]*>|</span>"), "")),
+        )
         assertTrue(h, "<hr" !in h)
     }
 

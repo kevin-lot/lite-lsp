@@ -39,11 +39,7 @@ class MdResolveTest : MdTestCase() {
         assertEquals(listOf("Title", "Second"), PsiTreeUtil.findChildrenOfType(file, MdHeader::class.java).map { it.name })
         assertEquals(1, PsiTreeUtil.findChildrenOfType(file, MdCodeBlock::class.java).size)
         assertEquals(
-            listOf(
-                "other.md#part",
-                "logo.png",
-                "https://example.com",
-            ),
+            listOf("other.md#part", "logo.png", "https://example.com"),
             PsiTreeUtil.findChildrenOfType(file, MdLinkDestination::class.java).map {
                 it.dest
             },
@@ -251,12 +247,7 @@ class MdResolveTest : MdTestCase() {
         assertEquals("# Inner\n\n[x](y.md)\n", block.codeRanges.joinToString("") { it.substring(block.text) })
         assertEquals(
             "# Inner\n\n[x](y.md)\n",
-            InjectedLanguageManager
-                .getInstance(project)
-                .getInjectedPsiFiles(block)
-                ?.firstOrNull()
-                ?.first
-                ?.text,
+            InjectedLanguageManager.getInstance(project).getInjectedPsiFiles(block)?.firstOrNull()?.first?.text,
         )
         assertEquals(listOf("After", "Last"), PsiTreeUtil.findChildrenOfType(file, MdHeader::class.java).map { it.name })
         assertEmpty(PsiTreeUtil.findChildrenOfType(file, MdLinkDestination::class.java))
@@ -285,14 +276,7 @@ class MdResolveTest : MdTestCase() {
         val file = myFixture.configureByText("a.md", "Text\n```md\n# Inner\n```\n")
         val block = PsiTreeUtil.findChildOfType(file, MdCodeBlock::class.java)!!
         val injected = InjectedLanguageManager.getInstance(project).getInjectedPsiFiles(block)
-        assertEquals(
-            "LiteMarkdown",
-            injected
-                ?.firstOrNull()
-                ?.first
-                ?.language
-                ?.id,
-        )
+        assertEquals("LiteMarkdown", injected?.firstOrNull()?.first?.language?.id)
     }
 
     fun `test unknown code block language is plain`() {

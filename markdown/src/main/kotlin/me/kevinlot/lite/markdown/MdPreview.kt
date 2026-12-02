@@ -40,6 +40,15 @@ import com.intellij.util.io.DigestUtil
 import com.intellij.util.ui.HTMLEditorKitBuilder
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
+import org.intellij.markdown.MarkdownElementTypes
+import org.intellij.markdown.MarkdownTokenTypes
+import org.intellij.markdown.ast.ASTNode
+import org.intellij.markdown.ast.getTextInNode
+import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
+import org.intellij.markdown.html.GeneratingProvider
+import org.intellij.markdown.html.HtmlGenerator
+import org.intellij.markdown.parser.LinkMap
+import org.intellij.markdown.parser.MarkdownParser
 import java.awt.BorderLayout
 import java.awt.Color
 import java.awt.Font
@@ -59,15 +68,6 @@ import javax.swing.SwingUtilities
 import javax.swing.event.HyperlinkEvent
 import kotlin.math.pow
 import kotlin.math.roundToInt
-import org.intellij.markdown.MarkdownElementTypes
-import org.intellij.markdown.MarkdownTokenTypes
-import org.intellij.markdown.ast.ASTNode
-import org.intellij.markdown.ast.getTextInNode
-import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
-import org.intellij.markdown.html.GeneratingProvider
-import org.intellij.markdown.html.HtmlGenerator
-import org.intellij.markdown.parser.LinkMap
-import org.intellij.markdown.parser.MarkdownParser
 
 /*
  * Markdown preview: GitHub-flavoured Markdown (JetBrains' intellij-markdown, bundled with the IDE) rendered to HTML
@@ -85,13 +85,17 @@ object MdHtml {
     private val IMAGE_SRC = Regex("""src="([^"]*)"""")
     private val STRUCK = Regex("""<span class="user-del">(.*?)</span>""", RegexOption.DOT_MATCHES_ALL)
     private val TAG = Regex("<[^>]+>")
+
     /** Diagrams are shown larger than drawn: their image holds twice the pixels, and a wide one scrolls. */
     private const val DIAGRAM_ZOOM = 1.4
     private val DIAGRAM_SIZES = ConcurrentHashMap<String, Pair<Int, Int>>()
 
     /** A full HTML page for [markdown]; relative links and images are resolved from [base]'s folder. [zoom] scales text and diagrams. */
     fun render(
-        markdown: String, base: VirtualFile?, scheme: EditorColorsScheme = EditorColorsManager.getInstance().globalScheme, zoom: Double = 1.0,
+        markdown: String,
+        base: VirtualFile?,
+        scheme: EditorColorsScheme = EditorColorsManager.getInstance().globalScheme,
+        zoom: Double = 1.0,
     ): String {
         // YAML front matter (`---` … `---` on the first lines): shown as a YAML block, not as a rule and a paragraph
         val front = FRONT_MATTER.find(markdown)
@@ -111,21 +115,35 @@ object MdHtml {
     private fun polish(html: String): String {
         val seen = HashMap<String, Int>()
         return html
-            .replace(HEADING) { m ->
+            .replace(
+                HEADING,
+            ) { m ->
                 val slug = Md.slug(StringUtil.unescapeXmlEntities(m.groupValues[2].replace(TAG, "")))
                 val before = seen.getOrDefault(slug, 0)
                 seen[slug] = before + 1
                 val anchor = Md.numbered(slug, before)
                 "<h${m.groupValues[1]}><a name=\"$anchor\"></a>${m.groupValues[2]}</h${m.groupValues[1]}>"
             }
-            .replace(CHECKBOX) { when { "checked" in it.value -> "&#9745; "; else -> "&#9744; " } }
-            .replace(IMAGE) { m ->
+            .replace(
+                CHECKBOX,
+            ) {
+                when {
+                    "checked" in it.value -> "&#9745; "
+                    else -> "&#9744; "
+                }
+            }
+            .replace(
+                IMAGE,
+            ) { m ->
                 val src = IMAGE_SRC.find(m.groupValues[1])?.groupValues?.get(1).orEmpty()
                 val alt = IMAGE_ALT.find(m.groupValues[1])?.groupValues?.get(1).orEmpty()
                 val remote = src.startsWith("http:") || src.startsWith("https:") || src.startsWith("//")
                 val svg = src.substringBefore('?').substringBefore('#').endsWith(".svg", ignoreCase = true)
                 if (!remote && !svg) return@replace m.value
-                val altSuffix = when { alt.isNotEmpty() -> ": $alt"; else -> "" }
+                val altSuffix = when {
+                    alt.isNotEmpty() -> ": $alt"
+                    else -> ""
+                }
                 // not fetched (no network from the editor) nor drawable (SVG): a link to it instead
                 "<a href=\"$src\">[image$altSuffix]</a>"
             }
@@ -134,11 +152,17 @@ object MdHtml {
     }
 
     private fun hex(c: Color) = "#" + ColorUtil.toHex(c)
-    private fun mix(a: Color, b: Color, t: Double) = Color(
-        (a.red + (b.red - a.red) * t).toInt(), (a.green + (b.green - a.green) * t).toInt(), (a.blue + (b.blue - a.blue) * t).toInt(),
-    )
 
-    private fun css(scheme: EditorColorsScheme, zoom: Double): String {
+    private fun mix(
+        a: Color,
+        b: Color,
+        t: Double,
+    ) = Color((a.red + (b.red - a.red) * t).toInt(), (a.green + (b.green - a.green) * t).toInt(), (a.blue + (b.blue - a.blue) * t).toInt())
+
+    private fun css(
+        scheme: EditorColorsScheme,
+        zoom: Double,
+    ): String {
         val bg = scheme.defaultBackground
         val fg = scheme.defaultForeground
         val code = mix(bg, fg, 0.07)
@@ -147,6 +171,7 @@ object MdHtml {
         val link = JBUI.CurrentTheme.Link.Foreground.ENABLED
         val font = UIUtil.getLabelFont()
         val size = font.size + 1
+
         fun pt(points: Int) = (points * zoom).roundToInt()
         val mono = scheme.editorFontName
         return """
@@ -167,12 +192,19 @@ object MdHtml {
             th, td { border: 1px solid ${hex(border)}; }
             hr { color: ${hex(border)}; }
             li { margin-top: 2px; }
-        """.trimIndent()
+            """.trimIndent()
     }
 
     /** ```lang blocks: tokens of the Lite (or platform) lexer of that language, in the editor's colors. */
-    private class FenceProvider(private val scheme: EditorColorsScheme, private val zoom: Double) : GeneratingProvider {
-        override fun processNode(visitor: HtmlGenerator.HtmlGeneratingVisitor, text: String, node: ASTNode) {
+    private class FenceProvider(
+        private val scheme: EditorColorsScheme,
+        private val zoom: Double,
+    ) : GeneratingProvider {
+        override fun processNode(
+            visitor: HtmlGenerator.HtmlGeneratingVisitor,
+            text: String,
+            node: ASTNode,
+        ) {
             val info = node.children.firstOrNull { it.type == MarkdownTokenTypes.FENCE_LANG }?.getTextInNode(text)?.toString().orEmpty()
             val content = node.children.filter { it.type == MarkdownTokenTypes.CODE_FENCE_CONTENT }
             val code = when {
@@ -190,7 +222,9 @@ object MdHtml {
             val style = DiagramStyle(font, scheme.defaultForeground, scheme.defaultBackground)
             val key = DigestUtil.sha1Hex("$code|${font.family}|${font.size}|${style.foreground.rgb}|${style.background.rgb}")
             val file = File(File(FileUtil.getTempDirectory(), "lite-mermaid"), "$key.png")
-            val size = DIAGRAM_SIZES[key]?.takeIf { file.exists() } ?: run {
+            val size = DIAGRAM_SIZES[key]?.takeIf { file.exists() }
+            ?:
+            run {
                 val drawn = MdDiagram.paint(parsed, style) ?: return null
                 file.parentFile.mkdirs()
                 ImageIO.write(drawn.image, "png", file)
@@ -200,9 +234,13 @@ object MdHtml {
             return "<p><img src=\"${file.toURI()}\" width=\"$shown\" height=\"${size.second * shown / size.first}\"></p>"
         }
 
-        private fun highlight(code: String, info: String): String {
+        private fun highlight(
+            code: String,
+            info: String,
+        ): String {
             val language = MdCodeInjector.languageOf(info) ?: return StringUtil.escapeXmlEntities(code)
-            val highlighter = SyntaxHighlighterFactory.getSyntaxHighlighter(language, null, null) ?: return StringUtil.escapeXmlEntities(code)
+            val highlighter =
+                SyntaxHighlighterFactory.getSyntaxHighlighter(language, null, null) ?: return StringUtil.escapeXmlEntities(code)
             val lexer = highlighter.highlightingLexer
             lexer.start(code)
             val out = StringBuilder()
@@ -216,10 +254,17 @@ object MdHtml {
             return out.toString()
         }
 
-        private fun appendStyled(out: StringBuilder, piece: String, attributes: List<TextAttributes>) {
+        private fun appendStyled(
+            out: StringBuilder,
+            piece: String,
+            attributes: List<TextAttributes>,
+        ) {
             val color = attributes.lastOrNull { it.foregroundColor != null }?.foregroundColor
             val style = attributes.fold(0) { acc, a: TextAttributes -> acc or a.fontType }
-            if (color == null && style == Font.PLAIN) { out.append(piece); return }
+            if (color == null && style == Font.PLAIN) {
+                out.append(piece)
+                return
+            }
             out.append("<span style=\"")
             color?.let { out.append("color: ${hex(it)};") }
             if (style and Font.BOLD != 0) out.append(" font-weight: bold;")
@@ -230,27 +275,44 @@ object MdHtml {
 }
 
 /** The rendered side: re-rendered (off the UI thread) shortly after each change, keeping the scroll position. */
-class MdPreviewEditor(private val project: Project, private val file: VirtualFile, private val document: Document) :
-    UserDataHolderBase(), FileEditor {
-
+class MdPreviewEditor(
+    private val project: Project,
+    private val file: VirtualFile,
+    private val document: Document,
+) : UserDataHolderBase(),
+    FileEditor {
     private val pane = JEditorPane().apply {
         isEditable = false
         editorKit = HTMLEditorKitBuilder().withWordWrapViewFactory().build()
         putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, true)
-        addHyperlinkListener { e -> if (e.eventType == HyperlinkEvent.EventType.ACTIVATED) open(e.description ?: return@addHyperlinkListener) }
+        addHyperlinkListener { e ->
+            if (e.eventType == HyperlinkEvent.EventType.ACTIVATED) {
+                open(e.description ?: return@addHyperlinkListener)
+            }
+        }
     }
     private val scroll = JBScrollPane(pane).apply { border = JBUI.Borders.empty() }
     private var zoom = PropertiesComponent.getInstance().getFloat(ZOOM_KEY, 1f).toDouble()
     private val alarm = Alarm(Alarm.ThreadToUse.POOLED_THREAD, this)
 
     init {
-        document.addDocumentListener(object : DocumentListener {
-            override fun documentChanged(event: DocumentEvent) = schedule(300)
-        }, this)
-        ApplicationManager.getApplication().messageBus.connect(this).subscribe(EditorColorsManager.TOPIC, EditorColorsListener { schedule(0) })
+        document.addDocumentListener(
+            object : DocumentListener {
+                override fun documentChanged(event: DocumentEvent) = schedule(300)
+            },
+            this,
+        )
+        ApplicationManager.getApplication().messageBus.connect(this).subscribe(
+            EditorColorsManager.TOPIC,
+            EditorColorsListener {
+                schedule(0)
+            },
+        )
         // a wheel listener on the pane takes the events the scroll pane would get: hand the plain ones back
         pane.addMouseWheelListener { e ->
-            if (!e.isControlDown && !e.isMetaDown) return@addMouseWheelListener scroll.dispatchEvent(SwingUtilities.convertMouseEvent(pane, e, scroll))
+            if (!e.isControlDown && !e.isMetaDown) {
+                return@addMouseWheelListener scroll.dispatchEvent(SwingUtilities.convertMouseEvent(pane, e, scroll))
+            }
             zoomTo(zoom * ZOOM_STEP.pow(-e.preciseWheelRotation))
         }
         val menu = Toolkit.getDefaultToolkit().menuShortcutKeyMaskEx
@@ -272,12 +334,21 @@ class MdPreviewEditor(private val project: Project, private val file: VirtualFil
         add(scroll, BorderLayout.CENTER)
     }
 
-    private fun zoomAction(text: String, icon: Icon, action: () -> Unit) = object : DumbAwareAction(text, null, icon) {
-        override fun actionPerformed(e: AnActionEvent) = action()
+    private fun zoomAction(
+        text: String,
+        icon: Icon,
+        action: () -> Unit,
+    ): DumbAwareAction {
+        return object : DumbAwareAction(text, null, icon) {
+            override fun actionPerformed(e: AnActionEvent) = action()
+        }
     }
 
-    private fun key(code: Int, modifiers: Int, action: () -> Unit) =
-        pane.registerKeyboardAction({ action() }, KeyStroke.getKeyStroke(code, modifiers), JComponent.WHEN_IN_FOCUSED_WINDOW)
+    private fun key(
+        code: Int,
+        modifiers: Int,
+        action: () -> Unit,
+    ) = pane.registerKeyboardAction({ action() }, KeyStroke.getKeyStroke(code, modifiers), JComponent.WHEN_IN_FOCUSED_WINDOW)
 
     /** The zoom is kept for every preview and the next sessions. */
     internal fun zoomTo(value: Double) {
@@ -302,23 +373,41 @@ class MdPreviewEditor(private val project: Project, private val file: VirtualFil
 
     /** `#anchor` in place, web links in the browser, project files in the editor. */
     private fun open(href: String) {
-        if (href.startsWith("#")) { pane.scrollToReference(Md.decode(href.substring(1))); return }
+        if (href.startsWith("#")) {
+            pane.scrollToReference(Md.decode(href.substring(1)))
+            return
+        }
         val uri = runCatching { URI(href) }.getOrNull()
-        if (uri == null || uri.scheme != "file") { BrowserUtil.browse(href); return }
+        if (uri == null || uri.scheme != "file") {
+            BrowserUtil.browse(href)
+            return
+        }
         val target = LocalFileSystem.getInstance().findFileByPath(uri.path) ?: file.fileSystem.findFileByPath(uri.path) ?: return
-        if (target == file && uri.fragment != null) { pane.scrollToReference(uri.fragment); return }
+        if (target == file && uri.fragment != null) {
+            pane.scrollToReference(uri.fragment)
+            return
+        }
         OpenFileDescriptor(project, target).navigate(true)
     }
 
     override fun getComponent(): JComponent = panel
+
     override fun getPreferredFocusedComponent(): JComponent = pane
+
     override fun getName(): String = "Preview"
+
     override fun getFile(): VirtualFile = file
+
     override fun setState(state: FileEditorState) {}
+
     override fun isModified(): Boolean = false
+
     override fun isValid(): Boolean = file.isValid
+
     override fun addPropertyChangeListener(listener: PropertyChangeListener) {}
+
     override fun removePropertyChangeListener(listener: PropertyChangeListener) {}
+
     override fun dispose() {}
 
     /** For tests: the HTML currently shown. */
@@ -333,14 +422,24 @@ class MdPreviewEditor(private val project: Project, private val file: VirtualFil
 }
 
 /** Markdown files open as editor + preview (the toolbar switches to editor only / preview only). */
-class MdSplitEditorProvider : FileEditorProvider, DumbAware {
-    override fun accept(project: Project, file: VirtualFile): Boolean = file.fileType == MdFileType
-    override fun createEditor(project: Project, file: VirtualFile): FileEditor {
+class MdSplitEditorProvider :
+    FileEditorProvider,
+    DumbAware {
+    override fun accept(
+        project: Project,
+        file: VirtualFile,
+    ): Boolean = file.fileType == MdFileType
+
+    override fun createEditor(
+        project: Project,
+        file: VirtualFile,
+    ): FileEditor {
         val text = TextEditorProvider.getInstance().createEditor(project, file) as TextEditor
         val preview = MdPreviewEditor(project, file, text.editor.document)
         return TextEditorWithPreview(text, preview, "Markdown", TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW)
     }
+
     override fun getEditorTypeId(): String = "lite-markdown-preview"
+
     override fun getPolicy(): FileEditorPolicy = FileEditorPolicy.HIDE_DEFAULT_EDITOR
 }
-
