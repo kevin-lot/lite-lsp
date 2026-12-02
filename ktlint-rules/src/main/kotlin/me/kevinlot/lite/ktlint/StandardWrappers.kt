@@ -5,11 +5,14 @@ import com.pinterest.ktlint.rule.engine.core.api.Rule
 import com.pinterest.ktlint.rule.engine.core.api.RuleAutocorrectApproveHandler
 import com.pinterest.ktlint.rule.engine.core.api.RuleId
 import com.pinterest.ktlint.rule.engine.core.api.editorconfig.EditorConfig
+import com.pinterest.ktlint.ruleset.standard.rules.ArgumentListWrappingRule
 import com.pinterest.ktlint.ruleset.standard.rules.ChainWrappingRule
 import com.pinterest.ktlint.ruleset.standard.rules.StringTemplateIndentRule
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
+import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
+import org.jetbrains.kotlin.psi.KtStringTemplateEntry
 
-/** A standard rule run under the `lite` rule set, its reports passed through [keep]. */
+/** A standard rule run under the `lite` rule set, on the nodes it [visits], its reports passed through [keep]. */
 abstract class StandardWrapper(
     id: String,
     private val delegate: Rule,
@@ -24,6 +27,9 @@ abstract class StandardWrapper(
     // the standard rules visit through the API that asks before a correction
     private val handler = delegate as RuleAutocorrectApproveHandler
 
+    /** A node the standard rule visits. */
+    open fun visits(node: ASTNode): Boolean = true
+
     /** A report of the standard rule kept. */
     open fun keep(message: String): Boolean = true
 
@@ -35,6 +41,7 @@ abstract class StandardWrapper(
         node: ASTNode,
         emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
     ) {
+        if (!visits(node)) return
         handler.beforeVisitChildNodes(node, filter(emit))
     }
 
@@ -42,6 +49,7 @@ abstract class StandardWrapper(
         node: ASTNode,
         emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
     ) {
+        if (!visits(node)) return
         handler.afterVisitChildNodes(node, filter(emit))
     }
 
@@ -56,6 +64,14 @@ abstract class StandardWrapper(
             if (keep(message)) emit(offset, message, canBeAutoCorrected) else AutocorrectDecision.NO_AUTOCORRECT
         }
     }
+}
+
+/**
+ * ktlint's `standard:argument-list-wrapping` (one argument per line when they do not fit), but inside a string: a call in a
+ * `${'$'}{…}` of a long line is left as written, the line being the string's.
+ */
+class StandardArgumentListWrappingRule : StandardWrapper("lite:standard-argument-list-wrapping", ArgumentListWrappingRule()) {
+    override fun visits(node: ASTNode): Boolean = PsiTreeUtil.getParentOfType(node.psi, KtStringTemplateEntry::class.java) == null
 }
 
 /** ktlint's `standard:chain-wrapping` (operators at the start or the end of a line), but for `?:`: an elvis jump ends a line with it. */

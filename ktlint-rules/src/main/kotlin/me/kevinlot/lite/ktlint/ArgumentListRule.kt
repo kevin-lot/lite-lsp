@@ -16,13 +16,15 @@ import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceAfterMe
 import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceBeforeMe
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.com.intellij.psi.PsiComment
+import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.kotlin.psi.KtCallExpression
+import org.jetbrains.kotlin.psi.KtStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtValueArgumentList
 
 /**
  * The arguments of a call: one per line before a lambda over several lines, so that the lambda lines up with them
  * (`find(` / `this,` / `) {` / … / `}`); otherwise on the line of the call when they fit there, joined if ktlint or a
- * hand wrapped them.
+ * hand wrapped them. A call inside a string is left as written.
  */
 class ArgumentListRule :
     Rule(
@@ -32,7 +34,7 @@ class ArgumentListRule :
         visitorModifiers =
             setOf(
                 VisitorModifier.RunAfterRule(
-                    RuleId("standard:argument-list-wrapping"),
+                    RuleId("lite:standard-argument-list-wrapping"),
                     VisitorModifier.RunAfterRule.Mode.REGARDLESS_WHETHER_RUN_AFTER_RULE_IS_LOADED_OR_DISABLED,
                 ),
             ),
@@ -50,6 +52,8 @@ class ArgumentListRule :
         emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
     ) {
         val call = node.psi as? KtCallExpression ?: return
+        // a call inside a string: left as written
+        if (PsiTreeUtil.getParentOfType(call, KtStringTemplateEntry::class.java) != null) return
         val list = call.valueArgumentList ?: return
         if (list.arguments.isEmpty()) return
         val lambda = call.lambdaArguments.lastOrNull()

@@ -29,6 +29,11 @@ class ArgumentListRuleTest {
     }
 
     @Test
+    fun `a call inside a string is left as written`() {
+        assertThatRule("val a = \"${'$'}{f(\n    1,\n)} ${'$'}{g(1) {\n    it\n}}\"\n").hasNoLintViolations()
+    }
+
+    @Test
     fun `a lambda without arguments is kept`() {
         assertThatRule("fun f() {\n    items.forEach {\n        print(it)\n    }\n}\n").hasNoLintViolations()
     }

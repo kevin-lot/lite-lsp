@@ -15,6 +15,7 @@ class LiteRuleSetProvider : RuleSetProviderV3(RuleSetId("lite")) {
             RuleProvider { BinaryExpressionRule() },
             RuleProvider { ArgumentListRule() },
             RuleProvider { StandardIndentRule() },
+            RuleProvider { StandardArgumentListWrappingRule() },
             RuleProvider { StandardChainWrappingRule() },
             RuleProvider { StandardStringTemplateIndentRule() },
         )

@@ -48,6 +48,17 @@ class LiteRuleSetProviderTest {
         assertEquals(expected, format(code))
     }
 
+    /** A line of a raw string is the string's: a call in its `${'$'}{…}` is not wrapped, however long the line. */
+    @Test
+    fun `a call inside a long line of a raw string is left as written`() {
+        val css =
+            "body { font-family: 'Inter'; font-size: ${'$'}{pt(size)}pt; color: ${'$'}{hex(fg)}; background-color: ${'$'}{hex(bg)}; " +
+                "margin: 12px 24px; padding: 0; }"
+        val code = "class T {\n    fun css(size: Int): String {\n        return \"\"\"\n            $css\n" +
+            "            \"\"\".trimIndent()\n    }\n}\n"
+        assertEquals(code, format(code))
+    }
+
     /** Reindenting a line replaces its white space: the jump's lines are reindented once, not once more. */
     @Test
     fun `an elvis jump in a lambda of a wrapped chain`() {

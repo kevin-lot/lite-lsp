@@ -220,7 +220,7 @@ class ChainWrappingRule :
         const val FOLD = "Lambda of a single statement fits on the line of its link: fold it"
         val RUN_AFTER =
             setOf(
-                "standard:argument-list-wrapping",
+                "lite:standard-argument-list-wrapping",
                 "standard:binary-expression-wrapping",
                 "standard:expression-operand-wrapping",
                 "standard:max-line-length",

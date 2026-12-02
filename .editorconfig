@@ -19,6 +19,8 @@ ktlint_standard_chain-method-continuation = disabled
 ktlint_standard_when-entry-bracing = disabled
 # replaced by lite:when-entry: no blank line between the branches, whatever they hold
 ktlint_standard_blank-line-between-when-conditions = disabled
+# replaced by lite:standard-argument-list-wrapping, the same rule but for a call inside a string (`${f(x)}`), left as written
+ktlint_standard_argument-list-wrapping = disabled
 # replaced by lite:standard-indent and lite:standard-chain-wrapping, the same rules but for an elvis over several lines,
 # a jump: `a` / `?:` / `b` at one indent (string-template-indent runs only alongside standard:indent: replaced as well)
 ktlint_standard_indent = disabled
