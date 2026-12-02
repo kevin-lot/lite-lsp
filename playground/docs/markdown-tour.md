@@ -17,7 +17,7 @@ Part of the [Lite playground](../README.md): Markdown features of the Lite plugi
 - [Second "Usage" section](#usage-1) — GitHub numbers repeated titles
 - [Rust source](../backend/rust/src/main.rs) and [its folder](../backend/rust/src/) — code and folders
 - [My notes](my%20notes.md) — an encoded path
-- [Workspace index](~/Documents/dev/AGENTS.md) — a path from the home folder
+- [Workspace index](~/Documents/dev/CLAUDE.md) — a path from the home folder
 - [Changelog][changelog] and [FAQ] — reference links, defined at the bottom
 
 ## Usage

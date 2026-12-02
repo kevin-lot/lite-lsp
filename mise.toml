@@ -3,5 +3,5 @@
 # `platformVersion` in gradle.properties, downloaded and cached by Gradle (see README.md, "Develop").
 [tools]
 java = "temurin-25"
-# Kotlin style (.editorconfig): run on the files a change touches, `ktlint --format <file>` (AGENTS.md, "Conventions")
+# Kotlin style (.editorconfig): run on the files a change touches, `ktlint --format <file>` (CLAUDE.md, "Conventions")
 ktlint = "1.8.0"

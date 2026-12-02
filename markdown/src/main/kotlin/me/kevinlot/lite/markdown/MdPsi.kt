@@ -235,7 +235,7 @@ object Md {
     private fun find(project: Project, from: VirtualFile, path: String): VirtualFile? {
         val relative = path.removePrefix("/").ifEmpty { "." }
         return when {
-            // `~/bin/AGENTS.md`: the home folder (personal notes link across projects)
+            // `~/bin/CLAUDE.md`: the home folder (personal notes link across projects)
             path.startsWith("~/") -> from.fileSystem.findFileByPath(System.getProperty("user.home") + path.substring(1))
             path.startsWith("/") -> ProjectFileIndex.getInstance(project).getContentRootForFile(from)?.findFileByRelativePath(relative)
             else -> from.parent?.findFileByRelativePath(relative)

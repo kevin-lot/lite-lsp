@@ -910,7 +910,7 @@ on the first build (~1.5 GB) and caches it in `~/.gradle/caches`: nothing depend
 same build.
 
 Kotlin style: ktlint (`mise.toml`) with the project's rules: `./gradlew -q :ktlint-rules:jar`, then
-`ktlint --ruleset=ktlint-rules/build/libs/ktlint-rules.jar --format <file>` on the files a change touches (AGENTS.md).
+`ktlint --ruleset=ktlint-rules/build/libs/ktlint-rules.jar --format <file>` on the files a change touches (CLAUDE.md).
 
 The version is the last tag `v<version>`, described by git (`build.gradle.kts`): `0.49.0` on the tag, then
 `0.49.0-3-gabc1234` three commits later, `0.0.0` without a tag. No file holds it.

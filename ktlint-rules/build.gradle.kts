@@ -1,4 +1,4 @@
-// The project's own ktlint rules (AGENTS.md, "Kotlin style"): a rule set ktlint loads with `--ruleset`, not part of the plugin.
+// The project's own ktlint rules (CLAUDE.md, "Kotlin style"): a rule set ktlint loads with `--ruleset`, not part of the plugin.
 plugins { id("org.jetbrains.kotlin.jvm") }
 
 repositories { mavenCentral() }
@@ -25,5 +25,5 @@ kotlin { jvmToolchain(25) }
 
 tasks.test { useJUnitPlatform() }
 
-// one name whatever the version: `ktlint --ruleset=ktlint-rules/build/libs/ktlint-rules.jar` (AGENTS.md)
+// one name whatever the version: `ktlint --ruleset=ktlint-rules/build/libs/ktlint-rules.jar` (CLAUDE.md)
 tasks.jar { archiveFileName = "ktlint-rules.jar" }

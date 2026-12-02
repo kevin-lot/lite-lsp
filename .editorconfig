@@ -1,6 +1,6 @@
 # Style of the project's own Kotlin: ktlint's (ktlint_official, 140 columns, experimental rules included) and the
 # project's rules (ktlint-rules/). The IDE applies what it can of it (EditorConfig) and ktlint reads it. Applied to a
-# file when a change touches it, never to the whole tree at once (AGENTS.md).
+# file when a change touches it, never to the whole tree at once (CLAUDE.md).
 root = true
 
 [*.{kt,kts}]
