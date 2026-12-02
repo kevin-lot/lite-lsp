@@ -42,7 +42,7 @@ environment variables are not task inputs and the run would otherwise be up to d
 No machine path is committed. The committed `mise.toml` pins Java 25 (Temurin; it runs Gradle and is the
 toolchain): `mise install` once. The IntelliJ IDEA the plugin compiles and is tested against is `platformVersion` in
 `gradle.properties`, downloaded by Gradle on the first build and cached (`~/.gradle/caches`); CI
-(`.github/workflows/ci.yml`) runs the same build, and on `main` releases each new `version` (see README, "Develop").
+(`.github/workflows/ci.yml`) runs the same build, and releases each pushed tag `v<version>` (see README, "Develop").
 Run Gradle as `mise exec -- ./gradlew …` (or plain `./gradlew` when mise is active in the shell). Offline pins (`testFrameworkVersion`, `instrumentCode`) are in README.md, "Develop".
 
 The first build creates `.intellijPlatform/` (~4 GB, gitignored).
@@ -74,8 +74,7 @@ The first build creates `.intellijPlatform/` (~4 GB, gitignored).
 - A feature or language change updates, in the same change:
   - `README.md` (feature tables, limits, layout);
   - the HTML description in `src/main/resources/META-INF/plugin.xml`, grouped by feature, with the official plugin
-    each row replaces;
-  - the version in `build.gradle.kts` (minor for a new language or format, patch for fixes).
+    each row replaces.
 - A new module needs `settings.gradle.kts`, a `pluginComposedModule` in the root `build.gradle.kts`, an `xi:include`
   of `META-INF/lite-<module>.xml` in `plugin.xml`, and a test descriptor in `src/test/resources/META-INF/plugin.xml`.
 - Naming: follow Google's style guides for each language: [Java](https://google.github.io/styleguide/javaguide.html),
@@ -112,6 +111,8 @@ The first build creates `.intellijPlatform/` (~4 GB, gitignored).
   Rego, Bruno), `data` (CSV, SQL). What a format carries beyond its rules sits beside it (`TomlLinks.kt`, `Pubspec.kt`).
   Tests stay in the root package.
 - Commits: English, Conventional Commits, only when the user asks.
+- Releases: a tag `v<version>` on `main` (minor for a new language or format, patch for fixes), pushed only when the
+  user asks. The version is described from it (`git describe`, `build.gradle.kts`), written in no file.
 - Read-only outside this repo: the user's IDE config, plugins and other projects are inspected, never changed, unless
   the user asks.
 

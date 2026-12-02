@@ -5,9 +5,21 @@ plugins {
     id("org.jetbrains.intellij.platform")
 }
 
+// The version is the last tag `v<version>` (`git describe`): a pushed tag is a release (CI), a commit after it
+// `<version>-<commits since>-g<hash>`; 0.0.0 without a tag.
+val describedVersion =
+    providers
+        .exec {
+            commandLine("git", "describe", "--tags", "--match", "v*")
+            isIgnoreExitValue = true
+        }
+        .standardOutput
+        .asText
+        .map { it.trim().removePrefix("v").ifEmpty { "0.0.0" } }
+
 allprojects {
     group = "me.kevinlot"
-    version = "0.48.6"
+    version = describedVersion.get()
 }
 
 repositories {
