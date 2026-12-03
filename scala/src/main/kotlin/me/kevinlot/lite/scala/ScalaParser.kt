@@ -254,7 +254,7 @@ class ScalaParser : PsiParser {
                 if (type == E.TEMPLATE_BODY) selfType()
                 when {
                     type == E.BLOCK && atCaseClause() -> caseClauses()
-                    else -> while (!b.eof() && at !in CONTINUATIONS && indentedStatement()) Unit
+                    else -> while (!b.eof() && at !in CONTINUATIONS && indentedStatement()) {}
                 }
             }
             m.done(type)
@@ -266,7 +266,7 @@ class ScalaParser : PsiParser {
             statement()
             if (b.currentOffset == before) return false
             val separated = at(T.SEMI)
-            while (eat(T.SEMI)) Unit
+            while (eat(T.SEMI)) {}
             if (onNewLine()) return !leavesRegion()
             return separated
         }
@@ -1308,7 +1308,7 @@ class ScalaParser : PsiParser {
             val m = b.mark()
             b.advanceLexer()
             body()
-            while (eat(T.SEMI)) Unit
+            while (eat(T.SEMI)) {}
             if (eat(kw("while")) && at(T.LPAREN)) condition()
             m.done(E.DO_WHILE)
         }
@@ -1331,7 +1331,7 @@ class ScalaParser : PsiParser {
             while (!b.eof() && !stop()) {
                 val before = b.currentOffset
                 enumerator()
-                while (eat(T.SEMI)) Unit
+                while (eat(T.SEMI)) {}
                 if (b.currentOffset == before) { b.error("Unexpected '${b.tokenText}'"); b.advanceLexer() }
             }
         }

@@ -85,7 +85,7 @@ class ScalaHighlightingAnnotator : Annotator {
             is ScalaNamedArg -> holder.color(element.nameElement, ScalaColors.PARAMETER)
             is ScalaRef -> if (element.isCallee) holder.color(element, ScalaColors.FUNCTION_CALL)
             is ScalaType -> holder.color(element.nameElement, when { element.parent.isA(E.ANNOTATION) -> ScalaColors.ANNOTATION; else -> ScalaColors.TYPE })
-            is ScalaTypeAlias, is ScalaTypeParam -> holder.color((element as ScalaNamed).nameIdentifier, ScalaColors.TYPE)
+            is ScalaTypeAlias, is ScalaTypeParam -> holder.color(element.nameIdentifier, ScalaColors.TYPE)
             is ScalaVariable -> colorVariable(element, holder)
             else -> colorToken(element, holder)
         }

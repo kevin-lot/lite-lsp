@@ -52,7 +52,7 @@ object ScalaScopes {
         statement.isA(E.VAL_DECL) -> variablesOf(statement)
         statement.isA(E.EXTENSION) -> extensionMethods(statement)
         statement is ScalaClass || statement is ScalaEnumCase || statement is ScalaFunction || statement is ScalaGiven || statement is ScalaTypeAlias ->
-            listOf(statement as ScalaNamed)
+            listOf(statement)
         else -> emptyList()
     }
 
