@@ -19,9 +19,22 @@ THEIRS = "com.intellij.sh"
 SHELL = Target("shell", THEIRS)
 
 # Forms the upstream grammar misreads: `IFS= read -r line` gave IFS the value `read`; a value starts right after `=`.
+#
+# A list of commands tried `pipeline_command_list | pipeline_command`: the first reads a command, finds no `|`, `&&`
+# or `;`, and fails, then the second reads the same command again. Each nested `{` doubled the work, so 30 braces froze
+# the IDE (SECURITY-REPORT.md, S3); upstream parsed the blocks lazily. The command is now read once, and the operators
+# that follow make a `left` rule around it: the same tree.
+PIPELINE = "(pipeline_command_list | pipeline_command)"
 BNF_PATCHES = [
     ("[assignment_list | <<parseUntilSpace (literal | composed_var)>>]",
      "[assignment_list | <<adjacentUntilSpace (literal | composed_var)>>]"),
+    (f"compound_case_list ::= ({PIPELINE} end_of_list?", "compound_case_list ::= (pipeline end_of_list?"),
+    # before compound_list, whose anchor is inside this one
+    (f"block_compound_list ::= newlines ({PIPELINE} end_of_list", "block_compound_list ::= newlines (pipeline end_of_list"),
+    (f"compound_list ::= newlines ({PIPELINE} end_of_list", "compound_list ::= newlines (pipeline end_of_list"),
+    (f"list ::= newlines ({PIPELINE} end_of_list?", "list ::= newlines (pipeline end_of_list?"),
+    ("pipeline_command_list ::= pipeline_command (\n", "private pipeline ::= pipeline_command pipeline_command_list?\n\nleft pipeline_command_list ::= (\n"),
+    (")+ {pin=2} // todo with pin", ")+ {pin=1}"),
 ]
 UTIL_PATCHES = [
     ("  static boolean keywordsRemapped(",
