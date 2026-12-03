@@ -44,6 +44,7 @@ object NameResolver {
         }
     }
 
+    private val INDEX_KEY = com.intellij.openapi.util.Key.create<com.intellij.psi.util.CachedValue<ModIndex>>("lite.rs.index")
     private val PATH_KEY = com.intellij.openapi.util.Key.create<com.intellij.psi.util.CachedValue<List<PsiElement>>>("lite.rs.path")
     private val SCOPE_KEY = com.intellij.openapi.util.Key
         .create<com.intellij.psi.util.CachedValue<java.util.concurrent.ConcurrentHashMap<String, List<PsiElement>>>>("lite.rs.scope")
@@ -315,13 +316,76 @@ object NameResolver {
         try {
             val partial = mod in GLOB_PREFIXES.get()
             val out = mutableListOf<PsiElement>()
-            for (child in mod.children) collectFromItem(child, name, ALL, out, mod.takeUnless { partial })
+            val index = ModuleTree.cached(mod, INDEX_KEY) { indexOf(mod) }
+            for (entry in index.byName[name].orEmpty()) collectEntry(entry, name, out)
+            if (!partial) for (glob in index.globs) useLookup(glob, name, out, mod)
             val result = out.distinct()
             if (!partial) memo[name] = result
             return result
         } finally {
             visiting.remove(key)
         }
+    }
+
+    /** The items and imports of a module by the name they bind, and its glob imports. */
+    private class ModIndex(
+        val byName: Map<String, List<PsiElement>>,
+        val globs: List<PsiElement>,
+    )
+
+    private fun indexOf(mod: PsiElement): ModIndex {
+        val byName = HashMap<String, MutableList<PsiElement>>()
+        val globs = mutableListOf<PsiElement>()
+
+        fun add(
+            name: String?,
+            entry: PsiElement,
+        ) {
+            if (name != null) byName.getOrPut(name) { mutableListOf() } += entry
+        }
+
+        fun addUse(speck: PsiElement) {
+            val group = speck.child(T.USE_GROUP)
+            when {
+                group != null -> group.children(T.USE_SPECK).forEach(::addUse)
+                speck.child(T.MUL) != null -> globs += speck
+                else -> add(boundName(speck), speck)
+            }
+        }
+
+        fun addItem(item: PsiElement) {
+            when (item.elementType) {
+                T.USE_ITEM -> item.child(T.USE_SPECK)?.let(::addUse)
+                T.EXTERN_CRATE_ITEM -> add(externCrateName(item), item)
+                T.FOREIGN_MOD_ITEM -> item.children.forEach(::addItem)
+                else -> add((item as? RsNamedElement)?.name, item)
+            }
+        }
+        mod.children.forEach(::addItem)
+        return ModIndex(byName, globs)
+    }
+
+    /** What [entry] of a [ModIndex], bound to [name], denotes, into [out]. */
+    private fun collectEntry(
+        entry: PsiElement,
+        name: String,
+        out: MutableList<PsiElement>,
+    ) {
+        if (entry.isA(T.USE_SPECK)) return useLookup(entry, name, out, null)
+        collectFromItem(entry, name, ALL, out, null)
+    }
+
+    /** The name an `extern crate` binds. */
+    private fun externCrateName(item: PsiElement): String? {
+        return item.child(T.ALIAS)?.child(T.IDENTIFIER)?.text ?: item.child(T.IDENTIFIER)?.text
+    }
+
+    /** The name [speck], neither a group nor a glob, binds; null for `as _`. */
+    private fun boundName(speck: PsiElement): String? {
+        val path = speck.child(T.PATH) as RsPath? ?: return null
+        val alias = speck.child(T.ALIAS)
+        if (alias?.child(T.UNDERSCORE) != null) return null
+        return alias?.child(T.IDENTIFIER)?.text ?: unaliasedName(path, path.referenceName)
     }
 
     /** The items of [child] named [name], into [out]; its globs too when [scope], the scope holding it, is given. */
@@ -335,8 +399,7 @@ object NameResolver {
         when (child.elementType) {
             T.USE_ITEM -> child.child(T.USE_SPECK)?.let { useLookup(it, name, out, scope) }
             T.EXTERN_CRATE_ITEM -> {
-                val bound = child.child(T.ALIAS)?.child(T.IDENTIFIER)?.text ?: child.child(T.IDENTIFIER)?.text ?: return
-                if (bound != name) return
+                if (externCrateName(child) != name) return
                 val root = crateOf(child) ?: return
                 if (child.child(T.SELF) != null) {
                     out += root
@@ -367,10 +430,7 @@ object NameResolver {
             }
             else -> {
                 val path = speck.child(T.PATH) as RsPath? ?: return
-                val alias = speck.child(T.ALIAS)
-                if (alias?.child(T.UNDERSCORE) != null) return
-                val bound = alias?.child(T.IDENTIFIER)?.text ?: unaliasedName(path, path.referenceName)
-                if (bound == name) out += resolvePathIn(path, ALL)
+                if (boundName(speck) == name) out += resolvePathIn(path, ALL)
             }
         }
     }

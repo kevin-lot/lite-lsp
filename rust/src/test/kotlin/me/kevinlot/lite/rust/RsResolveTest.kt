@@ -1,8 +1,12 @@
 package me.kevinlot.lite.rust
 
 import com.intellij.psi.PsiPolyVariantReference
+import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.rust.psi.RsNamedElement
+import me.kevinlot.lite.rust.psi.RsPath
+import java.lang.management.ManagementFactory
 
 /**
  * `<ref>` marks the reference (just before its name), `<def>` the expected target name.
@@ -75,6 +79,23 @@ class RsResolveTest : BasePlatformTestCase() {
     fun `test a module of many globs`() {
         val mods = (0 until 2000).joinToString("\n") { "mod gen_$it { pub struct S$it; } pub use gen_$it::*;" }
         one("$mods\nmod gen_last { pub struct <def>Last; } pub use gen_last::*;\nfn f(_: <ref>Last) {}")
+    }
+
+    /** The names of a module are indexed once: without it, each of these took more than a second. CPU time: the machine may be busy. */
+    fun `test many names of a module of many globs`() {
+        val mods = (0 until 1700).joinToString("\n") { "mod gen_$it { pub struct S$it; } pub use gen_$it::*;" }
+        val functions = (0 until 20).joinToString("\n") { "fn f$it(_: S${it * 50}) {}" }
+        val file = myFixture.configureByText("lib.rs", "$mods\n$functions\n")
+        val paths = PsiTreeUtil.findChildrenOfType(file, RsPath::class.java).filter { it.text.startsWith("S") }
+        assertSize(20, paths)
+        val threads = ManagementFactory.getThreadMXBean()
+        val start = threads.currentThreadCpuTime
+        for (path in paths) {
+            val targets = (path.reference as PsiPolyVariantReference).multiResolve(false).map { (it.element as RsNamedElement).name }
+            assertEquals(listOf(path.text), targets)
+        }
+        val ms = (threads.currentThreadCpuTime - start) / 1_000_000
+        assertTrue("too slow: $ms ms", ms < 5000)
     }
 
     fun `test use path segment`() = one("""mod <def>m { pub fn g() {} } use <ref>m::g;""")
