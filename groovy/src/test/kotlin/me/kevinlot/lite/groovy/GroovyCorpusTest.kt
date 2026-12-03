@@ -29,7 +29,7 @@ class GroovyCorpusTest : GroovyTestCase() {
                 .flatMap { it.references.toList() }
                 .filterIsInstance<PsiPolyVariantReference>()
             val missed = references.filter { it.multiResolve(false).isEmpty() }.map { "${f.name}: ${it.element.text.take(40)}" }
-            Triple(LiteCorpus.firstError(psi) ?: unknown, references.size, missed)
+            Report(error = LiteCorpus.firstError(psi) ?: unknown, missed = missed, total = references.size)
         }
         LiteCorpus.writeTargets(
             "LITE_GROOVY_TARGETS",
@@ -38,9 +38,9 @@ class GroovyCorpusTest : GroovyTestCase() {
                 LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty()
             }
         }
-        val broken = reports.mapNotNull { it.first }
-        val total = reports.sumOf { it.second }
-        val missed = reports.flatMap { it.third }
+        val broken = reports.mapNotNull { it.error }
+        val total = reports.sumOf { it.total }
+        val missed = reports.flatMap { it.missed }
         val shown = (broken.take(60) + missed.shuffled(java.util.Random(1)).take(80)).takeIf { LiteCorpus.show }.orEmpty()
         println(
             "groovy corpus in ${(System.nanoTime() - started) / 1_000_000} ms: " +
@@ -50,4 +50,14 @@ class GroovyCorpusTest : GroovyTestCase() {
         )
         assertTrue("${broken.size} of ${reports.size} files with errors", broken.size <= reports.size * TOLERATED_ERROR_RATE)
     }
+
+    /** What the corpus run found in one file. */
+    private data class Report(
+        /** The first parse error or unknown character; null when the file parses. */
+        val error: String?,
+        /** The references that resolve to nothing, with the file's name. */
+        val missed: List<String>,
+        /** The number of references. */
+        val total: Int,
+    )
 }

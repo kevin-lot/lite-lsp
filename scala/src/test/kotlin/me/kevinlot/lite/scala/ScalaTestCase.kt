@@ -93,19 +93,17 @@ abstract class ScalaTestCase : BasePlatformTestCase() {
                 .filter(::isName)
             val missed = references.filter { it.multiResolve(false).isEmpty() }
             Report(
-                (firstError(psi) ?: unknown)?.let {
-                    "${psi.virtualFile.path}: $it"
-                },
-                references.size,
-                missed,
-                references.filter(::inImport),
+                error = (firstError(psi) ?: unknown)?.let { "${psi.virtualFile.path}: $it" },
+                inImports = references.filter(::inImport),
+                missed = missed,
+                total = references.size,
             )
         }
         if (System.getenv("LITE_SCALA_TARGETS") != null) targets += copies.flatMap { LiteCorpus.targets(it.virtualFile.path, it) }
-        val broken = reports.mapNotNull { it.first }
-        val total = reports.sumOf { it.second }
-        val missed = reports.flatMap { it.third }
-        val paths = reports.flatMap { it.fourth }
+        val broken = reports.mapNotNull { it.error }
+        val total = reports.sumOf { it.total }
+        val missed = reports.flatMap { it.missed }
+        val imported = reports.flatMap { it.inImports }
         val frequent = missed
             .groupingBy(::nameOf)
             .eachCount()
@@ -121,18 +119,23 @@ abstract class ScalaTestCase : BasePlatformTestCase() {
             "scala corpus $dir in ${(System.nanoTime() - started) / 1_000_000} ms: " +
                 "${reports.size - broken.size}/${reports.size} files without errors, " +
                 "names ${total - missed.size}/$total resolved (project sources only: no JDK, no Scala library, no jars), " +
-                "outside imports ${total - paths.size - missed.count { it !in paths }}/${total - paths.size}\n" +
+                "outside imports ${total - imported.size - missed.count { it !in imported }}/${total - imported.size}\n" +
                 "most missed: $frequent\n" +
                 shown.joinToString("\n"),
         )
         return broken.size > reports.size * TOLERATED_ERROR_RATE
     }
 
+    /** What the corpus run found in one file. */
     protected data class Report(
-        val first: String?,
-        val second: Int,
-        val third: List<PsiPolyVariantReference>,
-        val fourth: List<PsiPolyVariantReference>,
+        /** The first parse error or unknown character, with the file's path; null when the file parses. */
+        val error: String?,
+        /** The name references that sit in an import. */
+        val inImports: List<PsiPolyVariantReference>,
+        /** The name references that resolve to nothing. */
+        val missed: List<PsiPolyVariantReference>,
+        /** The number of name references. */
+        val total: Int,
     )
 
     protected companion object {
