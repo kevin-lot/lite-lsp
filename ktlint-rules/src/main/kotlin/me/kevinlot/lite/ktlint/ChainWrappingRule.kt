@@ -9,8 +9,8 @@ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.EditorConfig
 import com.pinterest.ktlint.rule.engine.core.api.editorconfig.MAX_LINE_LENGTH_PROPERTY
 import com.pinterest.ktlint.rule.engine.core.api.editorconfig.MAX_LINE_LENGTH_PROPERTY_OFF
 import com.pinterest.ktlint.rule.engine.core.api.ifAutocorrectAllowed
-import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpace
-import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpaceWithNewline
+import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpace20
+import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpaceWithNewline20
 import com.pinterest.ktlint.rule.engine.core.api.remove
 import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceBeforeMe
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
@@ -73,12 +73,12 @@ class ChainWrappingRule :
         val text = node.psi.containingFile.text
         val rootEnd = root.textRange.endOffset
         val rootLines = root !is KtStringTemplateExpression && root.text.contains('\n')
-        val wrapped = operators.all { it.treePrev.isWhiteSpaceWithNewline() }
+        val wrapped = operators.all { it.treePrev.isWhiteSpaceWithNewline20 }
         if (!rootLines && !wrapped && isOneLine(text, rootEnd, operators)) return
         if (!rootLines && joinable(text, rootEnd, links)) {
             emit(operators.first().startOffset, JOIN, true).ifAutocorrectAllowed {
                 links.mapNotNull(::foldable).forEach(::fold)
-                operators.forEach { if (it.treePrev.isWhiteSpace()) it.treePrev.remove() }
+                operators.forEach { if (it.treePrev.isWhiteSpace20) it.treePrev.remove() }
             }
             return
         }
@@ -86,7 +86,7 @@ class ChainWrappingRule :
         if (wrapped) return foldLambdas(text, indent, links, emit)
         emit(operators.first().startOffset, WRAP, true).ifAutocorrectAllowed {
             val folds = links.filter { fitsFolded(text, indent, it, it == links.last()) }.mapNotNull(::foldable)
-            operators.filterNot { it.treePrev.isWhiteSpaceWithNewline() }.forEach { it.upsertWhitespaceBeforeMe("\n$indent") }
+            operators.filterNot { it.treePrev.isWhiteSpaceWithNewline20 }.forEach { it.upsertWhitespaceBeforeMe("\n$indent") }
             folds.forEach(::fold)
         }
     }
@@ -139,9 +139,9 @@ class ChainWrappingRule :
 
     /** The spaces of a lambda on one line. */
     private fun fold(literal: KtFunctionLiteral) {
-        literal.node.getChildren(null).filter { it.isWhiteSpace() }.forEach { it.treeNext.upsertWhitespaceBeforeMe(" ") }
+        literal.node.getChildren(null).filter { it.isWhiteSpace20 }.forEach { it.treeNext.upsertWhitespaceBeforeMe(" ") }
         val block = literal.bodyExpression?.node ?: return
-        listOfNotNull(block.firstChildNode, block.lastChildNode).filter { it.isWhiteSpace() }.forEach { it.remove() }
+        listOfNotNull(block.firstChildNode, block.lastChildNode).filter { it.isWhiteSpace20 }.forEach { it.remove() }
     }
 
     /** The root and the links after it, in order; the links of a package-qualified name belong to the root. */

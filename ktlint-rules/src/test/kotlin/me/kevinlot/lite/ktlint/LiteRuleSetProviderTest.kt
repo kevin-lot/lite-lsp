@@ -2,6 +2,7 @@ package me.kevinlot.lite.ktlint
 
 import com.pinterest.ktlint.rule.engine.api.Code
 import com.pinterest.ktlint.rule.engine.api.KtLintRuleEngine
+import com.pinterest.ktlint.rule.engine.core.api.AutocorrectDecision
 import com.pinterest.ktlint.ruleset.standard.StandardRuleSetProvider
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -21,9 +22,13 @@ class LiteRuleSetProviderTest {
         val file = dir.resolve("src/test/kotlin/T.kt")
         Files.createDirectories(file.parent)
         Files.writeString(file, code)
-        val formatted = KtLintRuleEngine(ruleProviders = rules).format(Code.fromFile(file.toFile())) { _, _ -> }
+        val formatted = KtLintRuleEngine(ruleProviders = rules).format(
+            Code.fromFile(file.toFile()),
+        ) {
+            AutocorrectDecision.ALLOW_AUTOCORRECT
+        }
         Files.writeString(file, formatted)
-        val again = KtLintRuleEngine(ruleProviders = rules).format(Code.fromFile(file.toFile())) { _, _ -> }
+        val again = KtLintRuleEngine(ruleProviders = rules).format(Code.fromFile(file.toFile())) { AutocorrectDecision.ALLOW_AUTOCORRECT }
         assertEquals(formatted, again, "a second run changes nothing")
         return formatted
     }

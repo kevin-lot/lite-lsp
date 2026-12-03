@@ -9,8 +9,8 @@ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.EditorConfig
 import com.pinterest.ktlint.rule.engine.core.api.editorconfig.MAX_LINE_LENGTH_PROPERTY
 import com.pinterest.ktlint.rule.engine.core.api.editorconfig.MAX_LINE_LENGTH_PROPERTY_OFF
 import com.pinterest.ktlint.rule.engine.core.api.ifAutocorrectAllowed
-import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpace
-import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpaceWithNewline
+import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpace20
+import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpaceWithNewline20
 import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceAfterMe
 import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceBeforeMe
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
@@ -61,7 +61,7 @@ class BinaryExpressionRule :
         val indent = "\n" + lineIndent(text, binary.textOffset)
         operators
             .filter { it.elementType == ElementType.OPERATION_REFERENCE && it.text == "?:" }
-            .filterNot { it.treePrev.isWhiteSpaceWithNewline() && it.treeNext.isWhiteSpaceWithNewline() }
+            .filterNot { it.treePrev.isWhiteSpaceWithNewline20 && it.treeNext.isWhiteSpaceWithNewline20 }
             .forEach { operator ->
                 emit(operator.startOffset, JUMP, true).ifAutocorrectAllowed {
                     operator.upsertWhitespaceBeforeMe(indent)

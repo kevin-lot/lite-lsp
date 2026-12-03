@@ -7,7 +7,7 @@ import com.pinterest.ktlint.rule.engine.core.api.RuleAutocorrectApproveHandler
 import com.pinterest.ktlint.rule.engine.core.api.RuleId
 import com.pinterest.ktlint.rule.engine.core.api.editorconfig.EditorConfig
 import com.pinterest.ktlint.rule.engine.core.api.ifAutocorrectAllowed
-import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpace
+import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpace20
 import com.pinterest.ktlint.rule.engine.core.api.prevLeaf
 import com.pinterest.ktlint.ruleset.standard.rules.IndentationRule
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
@@ -99,8 +99,8 @@ class StandardIndentRule :
         offset: Int,
     ): ASTNode? {
         val leaf = node.psi.containingFile.findElementAt(offset)?.node ?: return null
-        if (leaf.isWhiteSpace() && leaf.text.contains('\n')) return leaf
-        return leaf.prevLeaf?.takeIf { it.isWhiteSpace() && it.text.contains('\n') && it.startOffset + it.textLength == offset }
+        if (leaf.isWhiteSpace20 && leaf.text.contains('\n')) return leaf
+        return leaf.prevLeaf?.takeIf { it.isWhiteSpace20 && it.text.contains('\n') && it.startOffset + it.textLength == offset }
     }
 
     private fun spaces(node: ASTNode): List<ASTNode> {

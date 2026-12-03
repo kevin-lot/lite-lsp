@@ -9,8 +9,8 @@ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.EditorConfig
 import com.pinterest.ktlint.rule.engine.core.api.editorconfig.MAX_LINE_LENGTH_PROPERTY
 import com.pinterest.ktlint.rule.engine.core.api.editorconfig.MAX_LINE_LENGTH_PROPERTY_OFF
 import com.pinterest.ktlint.rule.engine.core.api.ifAutocorrectAllowed
-import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpace
-import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpaceWithNewline
+import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpace20
+import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpaceWithNewline20
 import com.pinterest.ktlint.rule.engine.core.api.remove
 import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceAfterMe
 import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceBeforeMe
@@ -69,7 +69,7 @@ class ArgumentListRule :
     ) {
         val parenthesis = list.rightParenthesis?.node ?: return
         val starts = list.arguments.map { it.node } + parenthesis
-        if (starts.all { it.treePrev.isWhiteSpaceWithNewline() }) return
+        if (starts.all { it.treePrev.isWhiteSpaceWithNewline20 }) return
         emit(list.textOffset, WRAP, true).ifAutocorrectAllowed {
             val text = list.containingFile.text
             val indent = text.substring(text.lastIndexOf('\n', list.textOffset - 1) + 1).takeWhile { it == ' ' || it == '\t' }
@@ -96,7 +96,7 @@ class ArgumentListRule :
     /** `(` / `a,` / `b,` / `)` → `(a, b)`. */
     private fun join(list: KtValueArgumentList) {
         val children = list.node.getChildren(null).toList()
-        children.filter { it.isWhiteSpace() }.forEach { it.remove() }
+        children.filter { it.isWhiteSpace20 }.forEach { it.remove() }
         val commas = list.node.getChildren(null).filter { it.elementType == ElementType.COMMA }
         commas.forEach { comma ->
             if (comma.treeNext?.elementType == ElementType.RPAR) return@forEach comma.remove()

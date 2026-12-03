@@ -8,7 +8,7 @@ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.EditorConfig
 import com.pinterest.ktlint.rule.engine.core.api.editorconfig.MAX_LINE_LENGTH_PROPERTY
 import com.pinterest.ktlint.rule.engine.core.api.editorconfig.MAX_LINE_LENGTH_PROPERTY_OFF
 import com.pinterest.ktlint.rule.engine.core.api.ifAutocorrectAllowed
-import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpace
+import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpace20
 import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceAfterMe
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.com.intellij.psi.PsiComment
@@ -68,7 +68,7 @@ class WhenEntryRule :
         emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
     ) {
         whenExpression.entries.drop(1).forEach { entry ->
-            val space = entry.node.treePrev?.takeIf { it.isWhiteSpace() && it.text.count { c -> c == '\n' } > 1 } ?: return@forEach
+            val space = entry.node.treePrev?.takeIf { it.isWhiteSpace20 && it.text.count { c -> c == '\n' } > 1 } ?: return@forEach
             emit(entry.textOffset, NO_BLANK_LINE, true).ifAutocorrectAllowed {
                 (space as LeafElement).rawReplaceWithText("\n" + space.text.substringAfterLast('\n'))
             }
@@ -123,7 +123,7 @@ class WhenEntryRule :
         val created = factory.createFunction("fun lite() {\n$indent    $statement\n$indent}").bodyBlockExpression ?: return
         // a function's block is parsed lazily, from the text of the file it was made in: parsed here, before it moves
         if (created.statements.isEmpty()) return
-        val space = arrow.treeNext?.takeIf { it.isWhiteSpace() }
+        val space = arrow.treeNext?.takeIf { it.isWhiteSpace20 }
         if (space != null) entry.node.removeChild(space)
         arrow.upsertWhitespaceAfterMe(" ")
         entry.node.replaceChild(expression.node, created.node)
