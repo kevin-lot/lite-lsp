@@ -3,9 +3,10 @@ package me.kevinlot.lite.typescript.resolve
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.google.gson.Strictness
 import com.google.gson.stream.JsonReader
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.runReadAction
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
@@ -80,7 +81,7 @@ class TsEnvironments(
 
     fun projectRoot(file: VirtualFile): String? {
         if (file.fileSystem != LocalFileSystem.getInstance() && file.fileSystem.protocol != "temp") return null
-        return runReadAction { LAYOUT.rootOf(project, file) }
+        return runReadActionBlocking { LAYOUT.rootOf(project, file) }
     }
 
     private fun load(root: String) {
@@ -187,7 +188,7 @@ class TsEnvironments(
         /** The project's `typescript/lib`, else the one installed globally next to `node`. */
         fun stdlibOf(root: File): String? {
             File(root, "node_modules/typescript/lib").takeIf { File(it, "lib.es5.d.ts").isFile }?.let { return it.canonicalPath }
-            val node = com.intellij.execution.configurations.PathEnvironmentVariableUtil.findInPath("node") ?: return null
+            val node = com.intellij.execution.configurations.PathEnvironmentVariableUtil.findFirst("node")?.toFile() ?: return null
             val prefix = node.canonicalFile.parentFile?.parentFile ?: return null
             return File(prefix, "lib/node_modules/typescript/lib").takeIf { File(it, "lib.es5.d.ts").isFile }?.canonicalPath
         }
@@ -202,7 +203,7 @@ class TsEnvironments(
 
         /** JSON with comments and trailing commas (tsconfig.json). */
         fun parseJson(text: String): JsonObject? = try {
-            val reader = JsonReader(StringReader(text.replace(TRAILING_COMMA, "$1"))).apply { isLenient = true }
+            val reader = JsonReader(StringReader(text.replace(TRAILING_COMMA, "$1"))).apply { strictness = Strictness.LENIENT }
             JsonParser.parseReader(reader).takeIf { it.isJsonObject }?.asJsonObject
         } catch (_: Exception) {
             null

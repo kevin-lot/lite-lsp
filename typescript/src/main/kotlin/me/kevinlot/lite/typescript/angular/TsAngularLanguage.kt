@@ -333,6 +333,6 @@ class AngularEditorHighlighterProvider : EditorHighlighterProvider {
     ): EditorHighlighter = LayeredLexerEditorHighlighter(AngularHighlighter(), colors).apply {
         SyntaxHighlighterFactory
             .getSyntaxHighlighter(HTMLLanguage.INSTANCE, project, virtualFile)
-            ?.let { registerLayer(AngularTokens.CONTENT, LayerDescriptor(it, "")) }
+            .let { registerLayer(AngularTokens.CONTENT, LayerDescriptor(it, "")) }
     }
 }
