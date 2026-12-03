@@ -47,6 +47,7 @@ import org.intellij.markdown.ast.getTextInNode
 import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.html.GeneratingProvider
 import org.intellij.markdown.html.HtmlGenerator
+import org.intellij.markdown.parser.CancellationToken
 import org.intellij.markdown.parser.LinkMap
 import org.intellij.markdown.parser.MarkdownParser
 import java.awt.BorderLayout
@@ -101,7 +102,7 @@ object MdHtml {
         val front = FRONT_MATTER.find(markdown)
         val text = front?.let { "```yaml\n${it.groupValues[1]}\n```\n" + markdown.substring(it.range.last + 1) } ?: markdown
         val flavour = GFMFlavourDescriptor()
-        val tree = MarkdownParser(flavour).buildMarkdownTreeFromString(text)
+        val tree = MarkdownParser(flavour, true, CancellationToken.NonCancellable).buildMarkdownTreeFromString(text as CharSequence)
         val providers = flavour.createHtmlGeneratingProviders(LinkMap.buildLinkMap(tree, text), folderUri(base)) +
             (MarkdownElementTypes.CODE_FENCE to FenceProvider(scheme, zoom))
         val body = HtmlGenerator(text, tree, providers, false).generateHtml()
@@ -240,7 +241,7 @@ object MdHtml {
         ): String {
             val language = MdCodeInjector.languageOf(info) ?: return StringUtil.escapeXmlEntities(code)
             val highlighter =
-                SyntaxHighlighterFactory.getSyntaxHighlighter(language, null, null) ?: return StringUtil.escapeXmlEntities(code)
+                SyntaxHighlighterFactory.getSyntaxHighlighter(language, null, null)
             val lexer = highlighter.highlightingLexer
             lexer.start(code)
             val out = StringBuilder()
@@ -360,7 +361,7 @@ class MdPreviewEditor(
     private fun schedule(delay: Int) {
         alarm.cancelAllRequests()
         alarm.addRequest({
-            val html = ReadAction.compute<String, RuntimeException> { MdHtml.render(document.text, file, zoom = zoom) }
+            val html = ReadAction.computeBlocking<String, RuntimeException> { MdHtml.render(document.text, file, zoom = zoom) }
             ApplicationManager.getApplication().invokeLater({ show(html) }, ModalityState.any()) { project.isDisposed }
         }, delay)
     }

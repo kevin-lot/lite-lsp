@@ -571,7 +571,7 @@ class MdAnchorSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.Search
         consumer: Processor<in PsiReference>,
     ) {
         val header = params.elementToSearch as? MdHeader ?: return
-        val slug = ReadAction.compute<String, RuntimeException> { header.anchor }
+        val slug = ReadAction.computeBlocking<String, RuntimeException> { header.anchor }
         if (slug.isEmpty()) return
         val scope = when (val s = params.effectiveSearchScope) {
             is GlobalSearchScope -> GlobalSearchScope.getScopeRestrictedByFileTypes(s, MdFileType)
