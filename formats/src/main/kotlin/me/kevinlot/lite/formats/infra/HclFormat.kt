@@ -44,7 +44,13 @@ object Hcl : Format("Hcl", "HCL", "tf") {
     private const val HCL_NAME = """[A-Za-z_][\w-]*"""
     private val FILE_CALL = Regex("""\b(?:file|templatefile|fileexists)\(\s*"(?:\$\{path\.module}/)?([^"$]+)"""")
     private val FIND_IN_PARENT_CALL = Regex("""\bfind_in_parent_folders\(\s*"([^"\n$]+)"""")
-    private val LABELLED_BLOCKS = listOf("var" to "variable", "module" to "module", "output" to "output", "dep" to "dependency", "include" to "include")
+    private val LABELLED_BLOCKS = listOf(
+        "var" to "variable",
+        "module" to "module",
+        "output" to "output",
+        "dep" to "dependency",
+        "include" to "include",
+    )
         .map { (kind, block) -> kind to Regex("""(?m)^\s*$block\s+"([^"]+)"""") }
     private val LOCAL_KEY = Regex("""\s*([A-Za-z_][\w-]*)\s*=(?![=>])""")
     private val LOCALS = Regex("""(?m)^\s*locals\s*\{""")
@@ -56,28 +62,34 @@ object Hcl : Format("Hcl", "HCL", "tf") {
     private val PROVIDER_USE = Regex("""\bprovider[ \t]*=[ \t]*($HCL_NAME)\.($HCL_NAME)""")
     private val PROVIDER_VALUE = Regex("""=[ \t]*($HCL_NAME)\.($HCL_NAME)""")
     private val PROVIDERS = Regex("""\bproviders[ \t]*=[ \t]*\{[^}]*}""")
+
     // what another module or file defines: resolved by `resolve` below
     private val REMOTE_USES = listOf(
         """\bmodule\.($HCL_NAME)(?:\[[^\]\n]*])?\.($HCL_NAME)""" to "modout",
         """\bdependency\.($HCL_NAME)\.outputs\.($HCL_NAME)""" to "depout",
         """\binclude\.($HCL_NAME)\.locals\.($HCL_NAME)""" to "inclocal",
-    ).map { (pattern, kind) -> Regex(pattern) to kind }
+    )
+        .map { (pattern, kind) -> Regex(pattern) to kind }
     private val RESOURCE_USE = Regex("""(?<![\w.])([a-z][a-z0-9]*_[\w-]+)\.([A-Za-z_][\w-]*)""")
     private val TFVARS_KEY = Regex("""(?m)^\s*([A-Za-z_][\w-]*)\s*=""")
     private val TYPED_BLOCKS = listOf("res" to "resource", "data" to "data", "ephemeral" to "ephemeral")
         .map { (kind, block) -> kind to Regex("""(?m)^\s*$block\s+"([^"]+)"\s+"([^"]+)"""") }
     private val TYPED_USE = Regex("""\b(data|ephemeral)\.($HCL_NAME)\.($HCL_NAME)""")
+
     // where the attributes of `var.x.attribute` are written, and the kind they are declared as
     private val VARIABLE_OBJECTS = mapOf("default" to "var", "type" to "vartype")
+
     /** Strings are lexed by [HclLexer]. */
     override val rules = listOf(
         Rule("""(?:#|//)[^\n]*""", Cat.COMMENT),
         Rule(R.BLOCK, Cat.COMMENT),
         Rule("""<<-?(\w+)[\s\S]*?\n\s*\1(?=\s*$)""", Cat.STRING, flags = java.util.regex.Pattern.MULTILINE),
         Rule(
-            """(?:resource|data|variable|output|module|provider|locals|terraform|backend|required_providers|dynamic|moved|import|check|removed""" +
+            """(?:resource|data|variable|output|module|provider|locals|terraform|backend|required_providers|dynamic|moved|""" +
+                """import|check|removed""" +
                 """|include|dependency|dependencies|generate|remote_state|inputs)\b""",
-            Cat.KEYWORD, lineStart = true,
+            Cat.KEYWORD,
+            lineStart = true,
         ),
         // whatever opens a block: `lifecycle {`, `provisioner "local-exec" {`
         Rule("""[A-Za-z_][\w-]*+(?=(?:[ \t]+"[^"\n]*")*[ \t]*\{)""", Cat.KEYWORD, lineStart = true),
@@ -89,7 +101,10 @@ object Hcl : Format("Hcl", "HCL", "tf") {
         Rule(R.NUMBER, Cat.NUMBER),
     )
     override val linker = object : Linker() {
-        override fun links(text: CharSequence, fileName: String): Links {
+        override fun links(
+            text: CharSequence,
+            fileName: String,
+        ): Links {
             val decls = mutableListOf<Decl>()
             val refs = mutableListOf<Ref>()
             LABELLED_BLOCKS.forEach { (kind, block) -> block.ranges(text).forEach { (r, n) -> decls += Decl(r, "$kind:$n") } }
@@ -104,15 +119,27 @@ object Hcl : Format("Hcl", "HCL", "tf") {
                 var depth = 1
                 var i = m.range.last + 1
                 val start = i
-                while (i < text.length && depth > 0) { when (text[i]) { '{' -> depth++; '}' -> depth-- }; i++ }
+                while (i < text.length && depth > 0) {
+                    when (text[i]) {
+                        '{' -> depth++
+                        '}' -> depth--
+                    }
+                    i++
+                }
                 val body = text.subSequence(start, i)
                 var d = 0
                 var lineStart = 0
                 for (j in body.indices) {
-                    if (j == lineStart && d == 0) LOCAL_KEY.matchAt(body, j)?.groups?.get(1)?.let { g ->
-                        decls += Decl(TextRange(start + g.range.first, start + g.range.last + 1), "local:${g.value}")
+                    if (j == lineStart && d == 0) {
+                        LOCAL_KEY.matchAt(body, j)?.groups?.get(1)?.let { g ->
+                            decls += Decl(TextRange(start + g.range.first, start + g.range.last + 1), "local:${g.value}")
+                        }
                     }
-                    when (body[j]) { '{', '[', '(' -> d++; '}', ']', ')' -> d--; '\n' -> lineStart = j + 1 }
+                    when (body[j]) {
+                        '{', '[', '(' -> d++
+                        '}', ']', ')' -> d--
+                        '\n' -> lineStart = j + 1
+                    }
                 }
             }
             val parsed = HclFile(text)
@@ -126,19 +153,29 @@ object Hcl : Format("Hcl", "HCL", "tf") {
                 }
             }
             PROVIDER_ALIAS.ranges(text).forEach { (r, alias) ->
-                val provider = parsed.blockAt(r.startOffset)?.takeIf { it.type == "provider" }?.labels?.firstOrNull()?.first ?: return@forEach
+                val provider =
+                    parsed.blockAt(r.startOffset)?.takeIf { it.type == "provider" }?.labels?.firstOrNull()?.first ?: return@forEach
                 decls += Decl(r, "provider:$provider.$alias")
             }
             parsed.iterators().forEach { decls += Decl(TextRange.from(it.offset, it.name.length), iteratorKey(it)) }
-            parsed.iteratorUses().forEach { (at, iterator) -> refs += Ref(TextRange.from(at, iterator.name.length), listOf(iteratorKey(iterator))) }
+            parsed.iteratorUses().forEach { (at, iterator) ->
+                refs +=
+                    Ref(TextRange.from(at, iterator.name.length), listOf(iteratorKey(iterator)))
+            }
             NAMED_USE.findAll(text).forEach { m ->
                 val g = m.groups[2] ?: return@forEach
-                val kind = when (m.groupValues[1]) { "dependency" -> "dep"; else -> m.groupValues[1] }
+                val kind = when (m.groupValues[1]) {
+                    "dependency" -> "dep"
+                    else -> m.groupValues[1]
+                }
                 refs += Ref(TextRange(g.range.first, g.range.last + 1), listOf("$kind:${g.value}"))
             }
             OBJECT_PATH.findAll(text).forEach { m ->
                 val tail = m.groups[3] ?: return@forEach
-                val kinds = when (m.groupValues[1]) { "var" -> listOf("vartype", "var"); else -> listOf("local") }
+                val kinds = when (m.groupValues[1]) {
+                    "var" -> listOf("vartype", "var")
+                    else -> listOf("local")
+                }
                 val names = tail.value.drop(1).split('.')
                 names.indices.forEach { index ->
                     val start = tail.range.first + 1 + names.take(index).sumOf { it.length + 1 }
@@ -146,7 +183,8 @@ object Hcl : Format("Hcl", "HCL", "tf") {
                     refs += Ref(TextRange.from(start, names[index].length), kinds.map { "$it:$path" })
                 }
             }
-            val passedProviders = PROVIDERS.findAll(text)
+            val passedProviders = PROVIDERS
+                .findAll(text)
                 .flatMap { map -> PROVIDER_VALUE.findAll(text, map.range.first).takeWhile { it.range.last <= map.range.last } }
             (PROVIDER_USE.findAll(text) + passedProviders).forEach { m ->
                 val g = m.groups[2] ?: return@forEach
@@ -154,7 +192,10 @@ object Hcl : Format("Hcl", "HCL", "tf") {
             }
             REMOTE_USES.forEach { (pattern, kind) ->
                 pattern.findAll(text).forEach { m ->
-                    m.groups[2]?.let { refs += Ref(TextRange(it.range.first, it.range.last + 1), listOf("$kind:${m.groupValues[1]}.${it.value}")) }
+                    m.groups[2]?.let {
+                        refs +=
+                            Ref(TextRange(it.range.first, it.range.last + 1), listOf("$kind:${m.groupValues[1]}.${it.value}"))
+                    }
                 }
             }
             parsed.blocks.filter { it.type == "module" }.forEach { block ->
@@ -185,17 +226,25 @@ object Hcl : Format("Hcl", "HCL", "tf") {
         }
 
         /** Terragrunt's directory functions and `//` are understood; a remote source (git, registry) leads nowhere. */
-        override fun resolvePath(file: PsiFile, path: String): PsiFileSystemItem? {
+        override fun resolvePath(
+            file: PsiFile,
+            path: String,
+        ): PsiFileSystemItem? {
             val from = file.originalFile.virtualFile ?: return null
             val target = when {
                 path.startsWith(FIND_IN_PARENT) -> resolveHclPath("find_in_parent_folders(\"${path.removePrefix(FIND_IN_PARENT)}\")", from)
                 else -> resolveHclLiteralPath(from, path)
-            } ?: return null
+            }
+            ?:
+            return null
             return PsiManager.getInstance(file.project).findItem(target)
         }
 
         /** References into another module or file; null leaves the others to the folder-wide lookup. */
-        override fun resolve(file: PsiFile, ref: Ref): List<PsiElement>? {
+        override fun resolve(
+            file: PsiFile,
+            ref: Ref,
+        ): List<PsiElement>? {
             val key = ref.keys.firstOrNull() ?: return null
             val name = key.substringAfter(':').substringAfter('.')
             val owner = key.substringAfter(':').substringBefore('.')
@@ -212,24 +261,43 @@ object Hcl : Format("Hcl", "HCL", "tf") {
             return Fmt.declarations(files, Hcl, target)
         }
 
-        private fun moduleFiles(file: PsiFile, module: String): List<PsiFile> =
-            Fmt.scope(file).flatMap { member ->
+        private fun moduleFiles(
+            file: PsiFile,
+            module: String,
+        ): List<PsiFile> {
+            return Fmt.scope(file).flatMap { member ->
                 val parsed = parsed(member)
                 val from = member.originalFile.virtualFile ?: return@flatMap emptyList()
-                parsed.blocks.filter { it.type == "module" && it.labels.lastOrNull()?.first == module }
+                parsed
+                    .blocks
+                    .filter { it.type == "module" && it.labels.lastOrNull()?.first == module }
                     .flatMap { folderFiles(file, moduleDir(block = it, file = from, parsed = parsed)) }
             }
+        }
 
-        private fun dependencyUnits(file: PsiFile, dependency: String): List<com.intellij.openapi.vfs.VirtualFile> {
+        private fun dependencyUnits(
+            file: PsiFile,
+            dependency: String,
+        ): List<com.intellij.openapi.vfs.VirtualFile> {
             val parsed = parsed(file)
             val from = file.originalFile.virtualFile ?: return emptyList()
-            return parsed.blocks.filter { it.type == "dependency" && it.labels.lastOrNull()?.first == dependency }
+            return parsed
+                .blocks
+                .filter { it.type == "dependency" && it.labels.lastOrNull()?.first == dependency }
                 .mapNotNull { dependencyFile(block = it, file = from, parsed = parsed) }
         }
 
-        private fun folderFiles(context: PsiFile, dir: com.intellij.openapi.vfs.VirtualFile?): List<PsiFile> {
+        private fun folderFiles(
+            context: PsiFile,
+            dir: com.intellij.openapi.vfs.VirtualFile?,
+        ): List<PsiFile> {
             val manager = PsiManager.getInstance(context.project)
-            return dir?.children.orEmpty().filter { it.extension == "tf" || it.extension == "tfvars" }.sortedBy { it.name }.mapNotNull { manager.findFile(it) }
+            return dir
+                ?.children
+                .orEmpty()
+                .filter { it.extension == "tf" || it.extension == "tfvars" }
+                .sortedBy { it.name }
+                .mapNotNull { manager.findFile(it) }
         }
 
         /** A Terraform module is a folder: its `.tf`/`.tfvars` files share their names. Terragrunt files stand alone. */
@@ -246,12 +314,23 @@ object Hcl : Format("Hcl", "HCL", "tf") {
     private fun iteratorKey(iterator: HclIterator) = "iter:${iterator.offset}.${iterator.name}"
 
     /** The keys of the object [owner] holds, at every depth: `cfg = { db = { port = 1 } }` declares `cfg.db` and `cfg.db.port`. */
-    private fun nestedKeys(parsed: HclFile, owner: HclAttribute, path: String): List<Decl> =
-        parsed.entries(owner).flatMap {
+    private fun nestedKeys(
+        parsed: HclFile,
+        owner: HclAttribute,
+        path: String,
+    ): List<Decl> {
+        return parsed.entries(owner).flatMap {
             listOf(Decl(TextRange.from(it.offset, it.name.length), "$path.${it.name}")) + nestedKeys(parsed, it, "$path.${it.name}")
         }
+    }
 
     /** The structure of [file], parsed once per PSI change: resolving a module name reads every file of the folder. */
-    private fun parsed(file: PsiFile): HclFile =
-        CachedValuesManager.getCachedValue(file, PARSED) { CachedValueProvider.Result.create(HclFile(file.text), PsiModificationTracker.MODIFICATION_COUNT) }
+    private fun parsed(file: PsiFile): HclFile {
+        return CachedValuesManager.getCachedValue(
+            file,
+            PARSED,
+        ) {
+            CachedValueProvider.Result.create(HclFile(file.text), PsiModificationTracker.MODIFICATION_COUNT)
+        }
+    }
 }

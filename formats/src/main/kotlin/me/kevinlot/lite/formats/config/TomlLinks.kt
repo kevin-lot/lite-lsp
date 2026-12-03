@@ -21,7 +21,10 @@ internal object TomlLinks : Linker() {
     private val SECTIONS = mapOf("bundles" to "bundle", "libraries" to "library", "plugins" to "plugin", "versions" to "version")
     private val WORKSPACE = Regex("""(?m)^\s*\[workspace[.\]]""")
 
-    override fun links(text: CharSequence, fileName: String): Links = when {
+    override fun links(
+        text: CharSequence,
+        fileName: String,
+    ): Links = when {
         fileName == "Cargo.toml" -> cargo(TomlReader(text).entries())
         fileName.endsWith(".versions.toml") -> catalog(TomlReader(text).entries())
         else -> Links()
@@ -31,8 +34,10 @@ internal object TomlLinks : Linker() {
     override fun scope(file: PsiFile): List<PsiFile> {
         if (file.name != "Cargo.toml") return listOf(file)
         val manager = PsiManager.getInstance(file.project)
-        val root = generateSequence(file.originalFile.virtualFile?.parent?.parent) { it.parent }.take(8)
-            .mapNotNull { it.findChild("Cargo.toml")?.let(manager::findFile) }.firstOrNull { WORKSPACE.containsMatchIn(it.text) }
+        val root = generateSequence(file.originalFile.virtualFile?.parent?.parent) { it.parent }
+            .take(8)
+            .mapNotNull { it.findChild("Cargo.toml")?.let(manager::findFile) }
+            .firstOrNull { WORKSPACE.containsMatchIn(it.text) }
         return listOfNotNull(file, root)
     }
 
@@ -40,8 +45,10 @@ internal object TomlLinks : Linker() {
         val decls = LinkedHashMap<TextRange, Decl>()
         val refs = LinkedHashMap<TextRange, Ref>()
         val paths = mutableListOf<PathLink>()
-        val inherited = entries.filter { it.names.lastOrNull() == "workspace" && (it.value as? TomlValue.Scalar)?.text == "true" }
-            .mapNotNull { it.path.dropLast(1).lastOrNull()?.range }.toSet()
+        val inherited = entries
+            .filter { it.names.lastOrNull() == "workspace" && (it.value as? TomlValue.Scalar)?.text == "true" }
+            .mapNotNull { it.path.dropLast(1).lastOrNull()?.range }
+            .toSet()
         for (entry in entries) {
             val names = entry.names
             val dependency = dependencyAt(names)
@@ -60,7 +67,8 @@ internal object TomlLinks : Linker() {
             val file = names.last() == "path" || (names.size == 2 && names[0] == "package" && names[1] in FILES)
             val member = names.size == 2 && names[0] == "workspace" && names[1] in MEMBERS
             if (!file && !member) continue
-            paths += texts(entry.value).filter { it.text.isNotEmpty() && !GLOB.containsMatchIn(it.text) }.map { PathLink(it.range, it.text) }
+            paths +=
+                texts(entry.value).filter { it.text.isNotEmpty() && !GLOB.containsMatchIn(it.text) }.map { PathLink(it.range, it.text) }
         }
         return Links(decls.values.toList(), refs.values.toList(), paths)
     }
@@ -92,15 +100,27 @@ internal object TomlLinks : Linker() {
             val kind = SECTIONS[names.first()] ?: continue
             if (names.size < 2) continue
             decls.declare(entry.path[1], kind)
-            if (names.takeLast(2) == listOf("version", "ref")) refs += texts(entry.value).map { Ref(it.range, listOf("version:${it.text}")) }
+            if (names.takeLast(2) == listOf("version", "ref")) {
+                refs += texts(entry.value).map { Ref(it.range, listOf("version:${it.text}")) }
+            }
             if (kind == "bundle") refs += texts(entry.value).map { Ref(it.range, listOf("library:${it.text}")) }
         }
         return Links(decls.values.toList(), refs)
     }
 
-    private fun MutableMap<TextRange, Decl>.declare(key: TomlKey, kind: String) { putIfAbsent(key.range, Decl(key.range, "$kind:${key.name}")) }
+    private fun MutableMap<TextRange, Decl>.declare(
+        key: TomlKey,
+        kind: String,
+    ) {
+        putIfAbsent(key.range, Decl(key.range, "$kind:${key.name}"))
+    }
 
-    private fun MutableMap<TextRange, Ref>.refer(key: TomlKey, kind: String) { putIfAbsent(key.range, Ref(key.range, listOf("$kind:${key.name}"))) }
+    private fun MutableMap<TextRange, Ref>.refer(
+        key: TomlKey,
+        kind: String,
+    ) {
+        putIfAbsent(key.range, Ref(key.range, listOf("$kind:${key.name}")))
+    }
 
     private fun texts(value: TomlValue): List<TomlValue.Text> = when (value) {
         is TomlValue.Array -> value.items.flatMap(::texts)

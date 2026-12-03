@@ -22,24 +22,28 @@ import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.table.JBTable
 import com.intellij.util.Alarm
 import com.intellij.util.ui.JBUI
+import me.kevinlot.lite.formats.Cat
+import me.kevinlot.lite.formats.CsvFileType
+import me.kevinlot.lite.formats.FmtToken
 import java.beans.PropertyChangeListener
 import javax.swing.JComponent
 import javax.swing.JTable
 import javax.swing.table.DefaultTableModel
-import me.kevinlot.lite.formats.Cat
-import me.kevinlot.lite.formats.CsvFileType
-import me.kevinlot.lite.formats.FmtToken
 
-/* CSV / TSV preview: the file as a table beside the editor, read with the lexer that colors it (same delimiter, same quotes). */
+// CSV / TSV preview: the file as a table beside the editor, read with the lexer that colors it (same delimiter, same quotes).
 
 object CsvTable {
     /** The cells of the first [limit] lines; a quoted cell loses its quotes, `""` in it is one quote. */
-    fun rows(text: CharSequence, limit: Int = Int.MAX_VALUE): List<List<String>> {
+    fun rows(
+        text: CharSequence,
+        limit: Int = Int.MAX_VALUE,
+    ): List<List<String>> {
         val lexer = Csv.lexer()
         lexer.start(text)
         val rows = ArrayList<List<String>>()
         val row = ArrayList<String>()
         var cell: String? = null
+
         fun endRow() {
             if (cell != null || row.isNotEmpty()) rows += row + cell.orEmpty()
             row.clear()
@@ -48,7 +52,10 @@ object CsvTable {
         while (lexer.tokenType != null && rows.size < limit) {
             val token = text.subSequence(lexer.tokenStart, lexer.tokenEnd).toString()
             when ((lexer.tokenType as? FmtToken)?.cat) {
-                Cat.PUNCT -> { row += cell.orEmpty(); cell = "" }
+                Cat.PUNCT -> {
+                    row += cell.orEmpty()
+                    cell = ""
+                }
                 null -> if (lexer.tokenType == TokenType.WHITE_SPACE) endRow()
                 else -> cell = unquoted(token)
             }
@@ -66,9 +73,12 @@ object CsvTable {
 }
 
 /** The table side: read again (off the UI thread) shortly after each change; the first line names the columns. */
-class CsvPreviewEditor(private val project: Project, private val file: VirtualFile, private val document: Document) :
-    UserDataHolderBase(), FileEditor {
-
+class CsvPreviewEditor(
+    private val project: Project,
+    private val file: VirtualFile,
+    private val document: Document,
+) : UserDataHolderBase(),
+    FileEditor {
     private val table = JBTable().apply {
         autoResizeMode = JTable.AUTO_RESIZE_OFF
         autoCreateRowSorter = true
@@ -78,16 +88,21 @@ class CsvPreviewEditor(private val project: Project, private val file: VirtualFi
     private val alarm = Alarm(Alarm.ThreadToUse.POOLED_THREAD, this)
 
     init {
-        document.addDocumentListener(object : DocumentListener {
-            override fun documentChanged(event: DocumentEvent) = schedule(300)
-        }, this)
+        document.addDocumentListener(
+            object : DocumentListener {
+                override fun documentChanged(event: DocumentEvent) = schedule(300)
+            },
+            this,
+        )
         schedule(0)
     }
 
     private fun schedule(delay: Int) {
         alarm.cancelAllRequests()
         alarm.addRequest({
-            val rows = ReadAction.computeBlocking<List<List<String>>, RuntimeException> { CsvTable.rows(document.immutableCharSequence, MAX_ROWS + 1) }
+            val rows = ReadAction.computeBlocking<List<List<String>>, RuntimeException> {
+                CsvTable.rows(document.immutableCharSequence, MAX_ROWS + 1)
+            }
             ApplicationManager.getApplication().invokeLater({ show(rows) }, ModalityState.any()) { project.isDisposed }
         }, delay)
     }
@@ -98,13 +113,19 @@ class CsvPreviewEditor(private val project: Project, private val file: VirtualFi
         val names = (0 until columns).map { header.getOrNull(it)?.takeIf(String::isNotBlank) ?: "${it + 1}" }
         val body = rows.drop(1).map { row -> Array<Any>(columns) { row.getOrNull(it).orEmpty() } }
         table.model = object : DefaultTableModel(body.toTypedArray(), names.toTypedArray()) {
-            override fun isCellEditable(row: Int, column: Int) = false
+            override fun isCellEditable(
+                row: Int,
+                column: Int,
+            ) = false
         }
         fitColumns(names, body)
     }
 
     /** Each column as wide as its content, within limits: a long text does not push the others out of sight. */
-    private fun fitColumns(names: List<String>, body: List<Array<Any>>) {
+    private fun fitColumns(
+        names: List<String>,
+        body: List<Array<Any>>,
+    ) {
         val metrics = table.getFontMetrics(table.font)
         names.forEachIndexed { index, name ->
             val widest = (body.asSequence().take(MEASURED_ROWS).map { it[index].toString() } + name).maxOf(metrics::stringWidth)
@@ -113,14 +134,23 @@ class CsvPreviewEditor(private val project: Project, private val file: VirtualFi
     }
 
     override fun getComponent(): JComponent = scroll
+
     override fun getPreferredFocusedComponent(): JComponent = table
+
     override fun getName(): String = "Table"
+
     override fun getFile(): VirtualFile = file
+
     override fun setState(state: FileEditorState) {}
+
     override fun isModified(): Boolean = false
+
     override fun isValid(): Boolean = file.isValid
+
     override fun addPropertyChangeListener(listener: PropertyChangeListener) {}
+
     override fun removePropertyChangeListener(listener: PropertyChangeListener) {}
+
     override fun dispose() {}
 
     /** For tests: the column names, then the lines shown. */
@@ -135,13 +165,24 @@ class CsvPreviewEditor(private val project: Project, private val file: VirtualFi
 }
 
 /** CSV / TSV files open as editor + table (the toolbar switches to editor only / table only). */
-class CsvSplitEditorProvider : FileEditorProvider, DumbAware {
-    override fun accept(project: Project, file: VirtualFile): Boolean = file.fileType == CsvFileType
-    override fun createEditor(project: Project, file: VirtualFile): FileEditor {
+class CsvSplitEditorProvider :
+    FileEditorProvider,
+    DumbAware {
+    override fun accept(
+        project: Project,
+        file: VirtualFile,
+    ): Boolean = file.fileType == CsvFileType
+
+    override fun createEditor(
+        project: Project,
+        file: VirtualFile,
+    ): FileEditor {
         val text = TextEditorProvider.getInstance().createEditor(project, file) as TextEditor
         val preview = CsvPreviewEditor(project, file, text.editor.document)
         return TextEditorWithPreview(text, preview, "CSV", TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW)
     }
+
     override fun getEditorTypeId(): String = "lite-csv-preview"
+
     override fun getPolicy(): FileEditorPolicy = FileEditorPolicy.HIDE_DEFAULT_EDITOR
 }

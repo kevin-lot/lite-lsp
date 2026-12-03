@@ -9,8 +9,9 @@ private val HEREDOC = Regex("""<<-?([A-Za-z_]\w*)[ \t]*\n""")
 
 fun Char.isHclIdentifierPart(): Boolean = this == '_' || this == '-' || isLetterOrDigit()
 
-fun hclNonCodeRanges(text: CharSequence): List<IntRange> =
-    buildList { scanCode(at = 0, depth = 0, inTemplate = false, out = this, text = text) }
+fun hclNonCodeRanges(text: CharSequence): List<IntRange> {
+    return buildList { scanCode(at = 0, depth = 0, inTemplate = false, out = this, text = text) }
+}
 
 fun hclCodeMask(text: CharSequence): BooleanArray {
     val mask = BooleanArray(text.length) { true }
@@ -19,10 +20,15 @@ fun hclCodeMask(text: CharSequence): BooleanArray {
 }
 
 // After the closing quote of the string opened at `at`, or where its line ends when it has none.
-fun hclStringEnd(at: Int, text: CharSequence): Int = templateEnd(at = at + 1, chunkStart = at, limit = null, out = mutableListOf(), text = text)
+fun hclStringEnd(
+    at: Int,
+    text: CharSequence,
+): Int = templateEnd(at = at + 1, chunkStart = at, limit = null, out = mutableListOf(), text = text)
 
 // A string is one token up to its own closing quote: a quote inside its `${…}` or `%{…}` does not end it.
-class HclLexer(format: Format) : FmtLexer(format) {
+class HclLexer(
+    format: Format,
+) : FmtLexer(format) {
     override fun next(): IElementType {
         if (buf[pos] != '"') return super.next()
         pos = minOf(end, hclStringEnd(at = pos, text = buf))
@@ -30,7 +36,13 @@ class HclLexer(format: Format) : FmtLexer(format) {
     }
 }
 
-private tailrec fun scanCode(at: Int, depth: Int, inTemplate: Boolean, out: MutableList<IntRange>, text: CharSequence): Int {
+private tailrec fun scanCode(
+    at: Int,
+    depth: Int,
+    inTemplate: Boolean,
+    out: MutableList<IntRange>,
+    text: CharSequence,
+): Int {
     if (at >= text.length) return text.length
     val char = text[at]
     if (inTemplate && char == '}' && depth == 0) return at
@@ -52,7 +64,13 @@ private tailrec fun scanCode(at: Int, depth: Int, inTemplate: Boolean, out: Muta
 }
 
 // The text is non-code, each `${expr}` and `%{directive}` in it is code. A here-document ends at `limit`, a string at its quote.
-private tailrec fun templateEnd(at: Int, chunkStart: Int, limit: Int?, out: MutableList<IntRange>, text: CharSequence): Int {
+private tailrec fun templateEnd(
+    at: Int,
+    chunkStart: Int,
+    limit: Int?,
+    out: MutableList<IntRange>,
+    text: CharSequence,
+): Int {
     val stop = limit ?: text.length
     if (at >= stop) {
         out.add(chunkStart until stop)
@@ -78,14 +96,20 @@ private tailrec fun templateEnd(at: Int, chunkStart: Int, limit: Int?, out: Muta
     return templateEnd(at = close + 1, chunkStart = close, limit = limit, out = out, text = text)
 }
 
-private fun commentEnd(at: Int, text: CharSequence): Int? = when {
+private fun commentEnd(
+    at: Int,
+    text: CharSequence,
+): Int? = when {
     text[at] == '#' || text.startsWith("//", at) -> text.indexOf('\n', at).takeIf { it >= 0 } ?: text.length
     text.startsWith("/*", at) -> text.indexOf("*/", at + 2).takeIf { it >= 0 }?.plus(2) ?: text.length
     else -> null
 }
 
 // From `<<EOF` to the end of the line holding the terminator alone.
-private fun heredocBody(at: Int, text: CharSequence): IntRange? {
+private fun heredocBody(
+    at: Int,
+    text: CharSequence,
+): IntRange? {
     if (text[at] != '<') return null
     val opening = HEREDOC.matchAt(text, at) ?: return null
     val delimiter = opening.groupValues[1]
@@ -95,4 +119,7 @@ private fun heredocBody(at: Int, text: CharSequence): IntRange? {
     return at until (terminator?.let { lineEnd(it, text) } ?: text.length)
 }
 
-internal fun lineEnd(at: Int, text: CharSequence): Int = text.indexOf('\n', at).takeIf { it >= 0 } ?: text.length
+internal fun lineEnd(
+    at: Int,
+    text: CharSequence,
+): Int = text.indexOf('\n', at).takeIf { it >= 0 } ?: text.length

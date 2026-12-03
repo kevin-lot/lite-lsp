@@ -14,7 +14,10 @@ import me.kevinlot.lite.formats.config.Yaml
 class CronInjector : MultiHostInjector {
     override fun elementsToInjectIn(): List<Class<out PsiElement>> = listOf(FmtWord::class.java)
 
-    override fun getLanguagesToInject(registrar: MultiHostRegistrar, context: PsiElement) {
+    override fun getLanguagesToInject(
+        registrar: MultiHostRegistrar,
+        context: PsiElement,
+    ) {
         val word = context as? FmtWord ?: return
         val range = CronPlaces.expression(word) ?: return
         registrar.startInjecting(CronLanguage).addPlace(null, null, word, range).doneInjecting()

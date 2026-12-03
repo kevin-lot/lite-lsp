@@ -47,7 +47,8 @@ object Just : Format("Just", "Just", "just") {
     private val INTERPOLATION = Regex("""\{\{(?!\{)(.*?)}}""")
     private val MODULE = Regex("""^mod\??\s+($ID)(?:\s+(['"])([^'"\n]+)\2)?""")
     private val MODULE_NAME = Regex("""(?m)^mod\??\s+($ID)""")
-    private val PARAMETER = Regex("""([+*]?\$?)($ID)(?:\s*=\s*([xf]?'[^']*'|[xf]?"[^"\\]*+(?:\\.[^"\\]*+)*+"|`[^`]*`|$PARENS|$ID(?:\s*$PARENS)?))?""")
+    private val PARAMETER =
+        Regex("""([+*]?\$?)($ID)(?:\s*=\s*([xf]?'[^']*'|[xf]?"[^"\\]*+(?:\\.[^"\\]*+)*+"|`[^`]*`|$PARENS|$ID(?:\s*$PARENS)?))?""")
     private val SETTING = Regex("""^set\s+[\w-]+\s*:=(.*)""")
     private val SETTING_LINE = Regex("""^set\b""")
     private val STRING = Regex("""(?:(?<![\w-])[xf])?(?:'[^']*'?|"[^"\\]*+(?:\\.[^"\\]*+)*+"?|`[^`]*`?)""")
@@ -73,28 +74,31 @@ object Just : Format("Just", "Just", "just") {
     )
 
     /** The body of a recipe (the indented lines under its header) is one token. */
-    override fun lexer(): FmtLexer = object : FmtLexer(this) {
-        override fun next(): IElementType {
-            pos = bodyEnd() ?: return super.next()
-            return token(Cat.TEXT)
-        }
+    override fun lexer(): FmtLexer {
+        return object : FmtLexer(this) {
+            override fun next(): IElementType {
+                pos = bodyEnd() ?: return super.next()
+                return token(Cat.TEXT)
+            }
 
-        private fun bodyEnd(): Int? {
-            val line = buf.lastIndexOf('\n', pos - 1) + 1
-            if (pos == line || buf[pos].isWhitespace() || !onlyIndentBefore() || !underHeader(line)) return null
-            val last = generateSequence(line) { start -> (lineEnd(start, buf) + 1).takeIf { it < end && inBody(it) } }
-                .last { buf.subSequence(it, lineEnd(it, buf)).isNotBlank() }
-            return lineEnd(last, buf).coerceAtMost(end)
-        }
+            private fun bodyEnd(): Int? {
+                val line = buf.lastIndexOf('\n', pos - 1) + 1
+                if (pos == line || buf[pos].isWhitespace() || !onlyIndentBefore() || !underHeader(line)) return null
+                val last = generateSequence(line) { start -> (lineEnd(start, buf) + 1).takeIf { it < end && inBody(it) } }
+                    .last { buf.subSequence(it, lineEnd(it, buf)).isNotBlank() }
+                return lineEnd(last, buf).coerceAtMost(end)
+            }
 
-        private fun inBody(lineStart: Int): Boolean =
-            buf[lineStart] == ' ' || buf[lineStart] == '\t' || buf.subSequence(lineStart, lineEnd(lineStart, buf)).isBlank()
+            private fun inBody(lineStart: Int): Boolean {
+                return buf[lineStart] == ' ' || buf[lineStart] == '\t' || buf.subSequence(lineStart, lineEnd(lineStart, buf)).isBlank()
+            }
 
-        /** The line above (blank ones aside) is a recipe header: an indented line elsewhere continues an expression. */
-        private fun underHeader(lineStart: Int): Boolean {
-            val end = (lineStart - 1 downTo 0).firstOrNull { !buf[it].isWhitespace() }?.plus(1) ?: return false
-            val header = buf.subSequence(buf.lastIndexOf('\n', end - 1) + 1, end).toString()
-            return !header.first().isWhitespace() && colonOf(header) != null
+            /** The line above (blank ones aside) is a recipe header: an indented line elsewhere continues an expression. */
+            private fun underHeader(lineStart: Int): Boolean {
+                val end = (lineStart - 1 downTo 0).firstOrNull { !buf[it].isWhitespace() }?.plus(1) ?: return false
+                val header = buf.subSequence(buf.lastIndexOf('\n', end - 1) + 1, end).toString()
+                return !header.first().isWhitespace() && colonOf(header) != null
+            }
         }
     }
 
@@ -107,35 +111,52 @@ object Just : Format("Just", "Just", "just") {
         override val substitutions = listOf(Regex("""\{\{\{\{""") to "{{", Regex("""\{\{.*?}}""") to Scripts.PLACEHOLDER)
 
         /** Without the indentation, the `@` / `-` in front of a line, and the `#!` line; none when that line names another interpreter. */
-        override fun lines(word: FmtWord, file: FmtFile): List<TextRange> {
+        override fun lines(
+            word: FmtWord,
+            file: FmtFile,
+        ): List<TextRange> {
             if ((word.node.firstChildNode?.elementType as? FmtToken)?.cat != Cat.TEXT) return emptyList()
             val body = word.text
             val start = word.textRange.startOffset
             val indent = start - (file.viewProvider.contents.lastIndexOf('\n', (start - 1).coerceAtLeast(0)) + 1)
             val lines = Scripts.lines(body, indent = indent)
             val interpreter = shebang.matchAt(body, 0)?.value
-                ?: return lines.map { TextRange(it.startOffset + (prefix.matchAt(body, it.startOffset)?.value?.length ?: 0), it.endOffset) }
-                    .filter { !it.isEmpty }
+            ?:
+            return lines
+                .map { TextRange(it.startOffset + (prefix.matchAt(body, it.startOffset)?.value?.length ?: 0), it.endOffset) }
+                .filter { !it.isEmpty }
             if (!shells.matches(interpreter)) return emptyList()
             return lines.drop(1)
         }
     }
 
     override val linker = object : Linker() {
-        override fun links(text: CharSequence, fileName: String): Links {
+        override fun links(
+            text: CharSequence,
+            fileName: String,
+        ): Links {
             val decls = mutableListOf<Decl>()
             val refs = mutableListOf<Ref>()
             val paths = mutableListOf<PathLink>()
             var recipe: String? = null
+
             /** Names of an expression (strings and function calls left out): parameter of [recipe] first, else variable. */
-            fun expr(base: Int, s: String, inRecipe: String?) {
+            fun expr(
+                base: Int,
+                s: String,
+                inRecipe: String?,
+            ) {
                 IDENTIFIER.findAll(code(s)).filter { it.value !in KEYWORDS }.forEach { m ->
                     val keys = listOfNotNull(inRecipe?.let { "param:$it:${m.value}" }, "var:${m.value}")
                     refs += Ref(range(base, m.range), keys)
                 }
             }
+
             /** A recipe, or the module of `module::recipe` (whose recipes are not this file's). */
-            fun dependency(base: Int, path: MatchGroup): Ref {
+            fun dependency(
+                base: Int,
+                path: MatchGroup,
+            ): Ref {
                 val module = path.value.substringBefore("::")
                 if (module == path.value) return Ref(range(base, path.range), listOf("recipe:$module"))
                 return Ref(TextRange.from(base + path.range.first, module.length), listOf("mod:$module"))
@@ -173,10 +194,19 @@ object Just : Format("Just", "Just", "just") {
                     open = unclosed(m.group(2).value)
                     continue
                 }
-                SETTING.find(line)?.group(1)?.let { g -> expr(start + g.range.first, g.value, null); continue }
+                SETTING.find(line)?.group(1)?.let { g ->
+                    expr(start + g.range.first, g.value, null)
+                    continue
+                }
                 if (SETTING_LINE.containsMatchIn(line)) continue
-                UNEXPORT.find(line)?.group(1)?.let { g -> refs += Ref(range(start, g.range), listOf("var:${g.value}")); continue }
-                IMPORT.find(line)?.group(2)?.let { g -> paths += PathLink(range(start, g.range), g.value); continue }
+                UNEXPORT.find(line)?.group(1)?.let { g ->
+                    refs += Ref(range(start, g.range), listOf("var:${g.value}"))
+                    continue
+                }
+                IMPORT.find(line)?.group(2)?.let { g ->
+                    paths += PathLink(range(start, g.range), g.value)
+                    continue
+                }
                 MODULE.find(line)?.let { m ->
                     val target = m.groups[3] ?: m.group(1)
                     paths += PathLink(range(start, target.range), "mod:" + target.value)
@@ -208,7 +238,10 @@ object Just : Format("Just", "Just", "just") {
         }
 
         /** `mod name` → `name.just`, `name/mod.just`, `name/justfile`… (an explicit path may be a folder too). */
-        override fun resolvePath(file: PsiFile, path: String): PsiFileSystemItem? {
+        override fun resolvePath(
+            file: PsiFile,
+            path: String,
+        ): PsiFileSystemItem? {
             if (!path.startsWith("mod:")) return super.resolvePath(file, path)
             val p = path.removePrefix("mod:")
             val found = super.resolvePath(file, p) ?: super.resolvePath(file, "$p.just")
@@ -217,14 +250,23 @@ object Just : Format("Just", "Just", "just") {
         }
 
         /** Imported files share names; modules have their own. */
-        override fun scope(file: PsiFile): List<PsiFile> =
-            listOf(file) + Fmt.links(file).paths.filter { !it.path.startsWith("mod:") }.mapNotNull { resolvePath(file, it.path) as? PsiFile }
+        override fun scope(file: PsiFile): List<PsiFile> {
+            return listOf(file) +
+                Fmt.links(file).paths.filter { !it.path.startsWith("mod:") }.mapNotNull { resolvePath(file, it.path) as? PsiFile }
+        }
 
         /** `foo` of `foo::recipe` → the name in `mod foo`, which is no declaration: Ctrl+Click on it opens the module. */
-        override fun resolve(file: PsiFile, ref: Ref): List<PsiElement>? {
+        override fun resolve(
+            file: PsiFile,
+            ref: Ref,
+        ): List<PsiElement>? {
             val module = ref.keys.firstOrNull()?.takeIf { it.startsWith("mod:") }?.removePrefix("mod:") ?: return null
             return Fmt.scope(file).flatMap { f ->
-                MODULE_NAME.findAll(f.text).map { it.group(1) }.filter { it.value == module }.mapNotNull { f.findElementAt(it.range.first)?.parent }
+                MODULE_NAME
+                    .findAll(f.text)
+                    .map { it.group(1) }
+                    .filter { it.value == module }
+                    .mapNotNull { f.findElementAt(it.range.first)?.parent }
             }
         }
     }

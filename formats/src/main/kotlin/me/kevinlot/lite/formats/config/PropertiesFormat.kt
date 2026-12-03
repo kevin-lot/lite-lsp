@@ -21,40 +21,71 @@ object Properties : Format("Properties", "Properties", "properties") {
     private val PLACEHOLDER = Regex("""\$\{([^}:\s]+)""")
     override val lineComment = "#"
     override val rules = emptyList<Rule>()
+
     override fun lexer(): FmtLexer = PropertiesLexer(this)
 
     override val linker = object : Linker() {
-        override fun links(text: CharSequence, fileName: String): Links {
+        override fun links(
+            text: CharSequence,
+            fileName: String,
+        ): Links {
             val entries = PropertyLine.all(text).filter { !it.isComment }.toList()
             val values = Offsets(entries.asSequence().filter { it.valueStart < it.end }.map { it.valueStart until it.end })
             return Links(
-                decls = entries.filter { it.start < it.keyEnd }.map { Decl(TextRange(it.start, it.keyEnd), "prop:${text.subSequence(it.start, it.keyEnd)}") },
-                refs = PLACEHOLDER.ranges(text).filter { (r, _) -> r.startOffset in values }.map { (r, n) -> Ref(r, listOf("prop:$n")) }.toList(),
+                decls = entries
+                    .filter { it.start < it.keyEnd }
+                    .map { Decl(TextRange(it.start, it.keyEnd), "prop:${text.subSequence(it.start, it.keyEnd)}") },
+                refs = PLACEHOLDER
+                    .ranges(text)
+                    .filter { (r, _) -> r.startOffset in values }
+                    .map { (r, n) -> Ref(r, listOf("prop:$n")) }
+                    .toList(),
             )
         }
 
         /** Spring profiles (`application-dev.properties`) share their keys with the files beside them. */
-        override fun scope(file: PsiFile): List<PsiFile> =
-            listOf(file) + file.originalFile.containingDirectory?.files.orEmpty().filter { it != file && (it as? FmtFile)?.format == Properties }
+        override fun scope(file: PsiFile): List<PsiFile> {
+            return listOf(file) +
+                file.originalFile.containingDirectory?.files.orEmpty().filter { it != file && (it as? FmtFile)?.format == Properties }
+        }
     }
 }
 
 /** A logical line: `key`, a separator (`=`, `:` or blanks), then a value that a trailing `\` continues on the next line. */
-internal class PropertyLine(val start: Int, val keyEnd: Int, val valueStart: Int, val end: Int, val isComment: Boolean) {
+internal class PropertyLine(
+    val start: Int,
+    val keyEnd: Int,
+    val valueStart: Int,
+    val end: Int,
+    val isComment: Boolean,
+) {
     companion object {
         private const val BLANKS = " \t\u000C"
         private const val SEPARATORS = "=:"
 
-        fun all(text: CharSequence): Sequence<PropertyLine> =
-            generateSequence(parse(text, 0, text.length)) { line -> (line.end + 1).takeIf { it < text.length }?.let { parse(text, it, text.length) } }
+        fun all(text: CharSequence): Sequence<PropertyLine> {
+            return generateSequence(
+                parse(text, 0, text.length),
+            ) { line ->
+                (line.end + 1).takeIf { it < text.length }?.let { parse(text, it, text.length) }
+            }
+        }
 
         /** The logical line holding [offset], which is not in a line break. */
-        fun at(text: CharSequence, offset: Int, limit: Int): PropertyLine {
+        fun at(
+            text: CharSequence,
+            offset: Int,
+            limit: Int,
+        ): PropertyLine {
             val first = generateSequence(lineStart(text, offset)) { lineStart(text, it - 1) }.first { !continuesPrevious(text, it) }
             return generateSequence(parse(text, first, limit)) { parse(text, it.end + 1, limit) }.first { it.end >= offset }
         }
 
-        private fun parse(text: CharSequence, from: Int, limit: Int): PropertyLine {
+        private fun parse(
+            text: CharSequence,
+            from: Int,
+            limit: Int,
+        ): PropertyLine {
             val start = skipBlanks(text, from, limit)
             if (start < limit && text[start] in "#!") {
                 val end = minOf(lineEnd(start, text), limit)
@@ -67,18 +98,32 @@ internal class PropertyLine(val start: Int, val keyEnd: Int, val valueStart: Int
         }
 
         /** The first offset holding a line break or one of [stops]: a backslash escapes the character after it. */
-        private tailrec fun scan(text: CharSequence, at: Int, limit: Int, stops: String): Int {
+        private tailrec fun scan(
+            text: CharSequence,
+            at: Int,
+            limit: Int,
+            stops: String,
+        ): Int {
             if (at >= limit || text[at] == '\n' || text[at] in stops) return minOf(at, limit)
             if (text[at] == '\\') return scan(text, at + 2, limit, stops)
             return scan(text, at + 1, limit, stops)
         }
 
-        private fun skipBlanks(text: CharSequence, from: Int, limit: Int): Int =
-            (from until limit).firstOrNull { text[it] !in BLANKS } ?: maxOf(from, limit)
+        private fun skipBlanks(
+            text: CharSequence,
+            from: Int,
+            limit: Int,
+        ): Int = (from until limit).firstOrNull { text[it] !in BLANKS } ?: maxOf(from, limit)
 
-        private fun lineStart(text: CharSequence, offset: Int): Int = text.lastIndexOf('\n', (offset - 1).coerceAtLeast(0)) + 1
+        private fun lineStart(
+            text: CharSequence,
+            offset: Int,
+        ): Int = text.lastIndexOf('\n', (offset - 1).coerceAtLeast(0)) + 1
 
-        private fun continuesPrevious(text: CharSequence, lineStart: Int): Boolean {
+        private fun continuesPrevious(
+            text: CharSequence,
+            lineStart: Int,
+        ): Boolean {
             val breakAt = lineStart - 1
             if (breakAt < 1) return false
             val backslashes = (breakAt - 1 downTo 0).takeWhile { text[it] == '\\' }.count()
@@ -88,10 +133,17 @@ internal class PropertyLine(val start: Int, val keyEnd: Int, val valueStart: Int
 }
 
 /** The role of a token comes from its place in the logical line, found again from the text at any offset. */
-class PropertiesLexer(format: Format) : FmtLexer(format) {
+class PropertiesLexer(
+    format: Format,
+) : FmtLexer(format) {
     private var line: PropertyLine? = null
 
-    override fun start(buffer: CharSequence, startOffset: Int, endOffset: Int, initialState: Int) {
+    override fun start(
+        buffer: CharSequence,
+        startOffset: Int,
+        endOffset: Int,
+        initialState: Int,
+    ) {
         line = null
         super.start(buffer, startOffset, endOffset, initialState)
     }

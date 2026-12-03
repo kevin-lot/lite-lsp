@@ -3,8 +3,10 @@ package me.kevinlot.lite.formats
 import com.intellij.psi.util.PsiTreeUtil
 
 class D2Test : FmtTestCase() {
-    private val library = "classes: {\n  person: {\n    shape: person\n    style: {fill: \"#E10014\"; bold: true}\n  }\n  system: {shape: rectangle}\n  sync: {style.stroke-dash: 0}\n  inferred: {style.opacity: 0.6}\n}\n"
-    private val page = """
+    private val library = "classes: {\n  person: {\n    shape: person\n    style: {fill: \"#E10014\"; bold: true}\n  }\n" +
+        "  system: {shape: rectangle}\n  sync: {style.stroke-dash: 0}\n  inferred: {style.opacity: 0.6}\n}\n"
+    private val page =
+        """
         ...@common/c4
         direction: down
         vars: {
@@ -26,24 +28,50 @@ class D2Test : FmtTestCase() {
         platform.db.style.fill: ${'$'}{brand}
         (player -> platform.api)[0].style.stroke: red
         "Kong gateway" -> platform.api
-    """.trimIndent() + "\n"
+        """.trimIndent() + "\n"
 
-    private fun d2(def: String, ref: String) = arrayOf("diagrams/common/c4.d2" to library, "diagrams/page.d2" to mark(page, def, ref))
+    private fun d2(
+        def: String,
+        ref: String,
+    ) = arrayOf("diagrams/common/c4.d2" to library, "diagrams/page.d2" to mark(page, def, ref))
 
     fun `test shape`() = check(*d2("|player: \"Player", "^player -> platform.api: \"places"))
+
     fun `test nested shape`() = check(*d2("  |api: \"API", "player -> platform.^api: \"places"))
+
     fun `test container of a nested shape`() = check(*d2("|platform: \"Offer", "player -> ^platform.api: \"places"))
+
     fun `test shape inside its container`() = check(*d2("  |api: \"API", "  ^api -> db: reads"))
+
     fun `test shape of the parent container`() = check(*d2("|player: \"Player", "api -> _.^player: notifies"))
+
     fun `test shape under a reserved keyword`() = check(*d2("  |db: Database", "platform.^db.style.fill"))
+
     fun `test shape of an existing connection`() = check(*d2("|player: \"Player", "(^player -> platform.api)[0]"))
-    fun `test class of an imported file`() = check("diagrams/common/c4.d2" to library.replaceFirst("  person: {", "  <def>person: {"), "diagrams/page.d2" to page.replaceFirst("{class: person}", "{class: <ref>person}"))
-    fun `test second class of a list`() = check("diagrams/common/c4.d2" to library.replaceFirst("  inferred: {", "  <def>inferred: {"), "diagrams/page.d2" to page.replaceFirst("[sync; inferred]", "[sync; <ref>inferred]"))
+
+    fun `test class of an imported file`() = check(
+        "diagrams/common/c4.d2" to library.replaceFirst("  person: {", "  <def>person: {"),
+        "diagrams/page.d2" to page.replaceFirst("{class: person}", "{class: <ref>person}"),
+    )
+
+    fun `test second class of a list`() = check(
+        "diagrams/common/c4.d2" to library.replaceFirst("  inferred: {", "  <def>inferred: {"),
+        "diagrams/page.d2" to page.replaceFirst("[sync; inferred]", "[sync; <ref>inferred]"),
+    )
+
     fun `test class of the file`() = check("a.d2" to "classes: {\n  <def>hot: {style.fill: red}\n}\nx: X {class: <ref>hot}\n")
+
     fun `test class written with dots`() = check("a.d2" to "classes.<def>hot.style.fill: red\nx.class: <ref>hot\n")
+
     fun `test variable`() = check(*d2("  |brand: \"#8A0000\"", "platform.db.style.fill: ${'$'}{^brand}"))
+
     fun `test variable inside a block`() = check(*d2("  |brand: \"#8A0000\"", "font-color: ${'$'}{^brand}; bold"))
-    fun `test import`() = check("diagrams/common/c4.d2" to library, "diagrams/page.d2" to page.replaceFirst("...@common/c4", "...@<ref>common/c4"))
+
+    fun `test import`() = check(
+        "diagrams/common/c4.d2" to library,
+        "diagrams/page.d2" to page.replaceFirst("...@common/c4", "...@<ref>common/c4"),
+    )
+
     fun `test import through another import`() = check(
         "common/base.d2" to "classes: {\n  <def>dim: {style.opacity: 0.4}\n}\n",
         "common/c4.d2" to "...@base\n",
@@ -56,7 +84,9 @@ class D2Test : FmtTestCase() {
         val shapes = Fmt.links(file).decls.map { it.key }.filter { it.startsWith("shape:") }.map { it.removePrefix("shape:") }
         assertEquals(listOf("header", "header.title", "player", "platform", "platform.api", "platform.db", "Kong gateway"), shapes)
         assertEquals(listOf("var:brand"), Fmt.links(file).decls.map { it.key }.filter { it.startsWith("var:") })
-        val unresolved = PsiTreeUtil.findChildrenOfType(file, FmtWord::class.java).flatMap { it.references.toList() }.filter { it.resolve() == null }
+        val unresolved = PsiTreeUtil.findChildrenOfType(file, FmtWord::class.java).flatMap { it.references.toList() }.filter {
+            it.resolve() == null
+        }
         assertEmpty(unresolved.map { it.canonicalText })
     }
 
@@ -66,9 +96,18 @@ class D2Test : FmtTestCase() {
     }
 
     fun `test coloring`() = tokens("page.d2", page).let {
-        assertToken(it, Cat.META, "...@common/c4"); assertToken(it, Cat.KEYWORD, "direction"); assertToken(it, Cat.KEYWORD, "vars"); assertToken(it, Cat.KEY, "player")
-        assertToken(it, Cat.OPERATOR, "->"); assertToken(it, Cat.STRING, "\"places a bet\""); assertToken(it, Cat.STRING, "reads"); assertToken(it, Cat.KEYWORD, "class")
-        assertToken(it, Cat.NUMBER, "300"); assertToken(it, Cat.CONSTANT, "true"); assertToken(it, Cat.KEY, "sync"); assertToken(it, Cat.STRING, "person")
+        assertToken(it, Cat.META, "...@common/c4")
+        assertToken(it, Cat.KEYWORD, "direction")
+        assertToken(it, Cat.KEYWORD, "vars")
+        assertToken(it, Cat.KEY, "player")
+        assertToken(it, Cat.OPERATOR, "->")
+        assertToken(it, Cat.STRING, "\"places a bet\"")
+        assertToken(it, Cat.STRING, "reads")
+        assertToken(it, Cat.KEYWORD, "class")
+        assertToken(it, Cat.NUMBER, "300")
+        assertToken(it, Cat.CONSTANT, "true")
+        assertToken(it, Cat.KEY, "sync")
+        assertToken(it, Cat.STRING, "person")
     }
 
     fun `test rename shape`() {

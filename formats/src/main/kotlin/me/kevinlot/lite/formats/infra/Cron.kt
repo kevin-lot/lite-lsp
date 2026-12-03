@@ -27,9 +27,9 @@ import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.TokenSet
-import javax.swing.Icon
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.formats.Cat
+import javax.swing.Icon
 
 /*
  * Cron expressions, a language of their own: a lexer and a parser, so that a malformed expression is a syntax error
@@ -43,12 +43,17 @@ object CronLanguage : Language("LiteCron") {
 
 object CronFileType : LanguageFileType(CronLanguage) {
     override fun getName() = "Cron (Lite)"
+
     override fun getDescription() = "Cron expression"
+
     override fun getDefaultExtension() = "cron"
+
     override fun getIcon(): Icon? = null
 }
 
-class CronFile(viewProvider: FileViewProvider) : PsiFileBase(viewProvider, CronLanguage) {
+class CronFile(
+    viewProvider: FileViewProvider,
+) : PsiFileBase(viewProvider, CronLanguage) {
     override fun getFileType() = CronFileType
 }
 
@@ -63,6 +68,7 @@ object CronTokens {
     val QUESTION = token("QUESTION")
     val RPAREN = token("RPAREN")
     val SLASH = token("SLASH")
+
     // blanks separate fields: the parser reads them, they are not skipped as white space
     val SPACE = token("SPACE")
     val STAR = token("STAR")
@@ -84,7 +90,12 @@ class CronLexer : LexerBase() {
     private var pos = 0
     private var type: IElementType? = null
 
-    override fun start(buffer: CharSequence, startOffset: Int, endOffset: Int, initialState: Int) {
+    override fun start(
+        buffer: CharSequence,
+        startOffset: Int,
+        endOffset: Int,
+        initialState: Int,
+    ) {
         this.buffer = buffer
         end = endOffset
         pos = startOffset
@@ -111,17 +122,26 @@ class CronLexer : LexerBase() {
     }
 
     override fun getState() = 0
+
     override fun getTokenType() = type
+
     override fun getTokenStart() = start
+
     override fun getTokenEnd() = pos
+
     override fun getBufferSequence() = buffer
+
     override fun getBufferEnd() = end
 }
 
 /** What a field accepts: numbers of [range] and [names]; for the AWS day fields `?`, whole [words], a [suffix], `n#k`. */
 private class CronSlot(
-    val label: String, val range: IntRange, val names: List<String> = emptyList(),
-    val words: Set<String> = emptySet(), val suffix: String? = null, val nth: Boolean = false,
+    val label: String,
+    val range: IntRange,
+    val names: List<String> = emptyList(),
+    val words: Set<String> = emptySet(),
+    val suffix: String? = null,
+    val nth: Boolean = false,
 ) {
     val day: Boolean get() = suffix != null
 }
@@ -134,15 +154,22 @@ private object CronSlots {
     private val MONTH = CronSlot("month", 1..12, MONTHS)
 
     val AWS = listOf(
-        MINUTE, HOUR, CronSlot("day-of-month", 1..31, words = setOf("L", "LW"), suffix = "W"), MONTH,
-        CronSlot("day-of-week", 1..7, DAYS, words = setOf("L") + DAYS.map { it + "L" }, suffix = "L", nth = true), CronSlot("year", 1970..2199),
+        MINUTE,
+        HOUR,
+        CronSlot("day-of-month", 1..31, words = setOf("L", "LW"), suffix = "W"),
+        MONTH,
+        CronSlot("day-of-week", 1..7, DAYS, words = setOf("L") + DAYS.map { it + "L" }, suffix = "L", nth = true),
+        CronSlot("year", 1970..2199),
     )
     val POSIX = listOf(MINUTE, HOUR, CronSlot("day-of-month", 1..31), MONTH, CronSlot("day-of-week", 0..7, DAYS))
     val UNITS = setOf("minute", "minutes", "hour", "hours", "day", "days")
 }
 
 class CronParser : PsiParser {
-    override fun parse(root: IElementType, builder: PsiBuilder): ASTNode {
+    override fun parse(
+        root: IElementType,
+        builder: PsiBuilder,
+    ): ASTNode {
         val file = builder.mark()
         CronParsing(builder).expression()
         file.done(root)
@@ -150,7 +177,9 @@ class CronParser : PsiParser {
     }
 }
 
-private class CronParsing(private val b: PsiBuilder) {
+private class CronParsing(
+    private val b: PsiBuilder,
+) {
     private val aws = b.originalText.trimStart().startsWith("cron(")
 
     fun expression() {
@@ -178,9 +207,12 @@ private class CronParsing(private val b: PsiBuilder) {
 
     private fun fields(slots: List<CronSlot>) {
         val dayRule = dayRuleProblem()
-        val found = slots.indices.takeWhile { index ->
-            atField().also { if (it) field(slots[index], CronTokens.FIELDS[index], dayRule.takeIf { slots[index].nth }) }
-        }.size
+        val found = slots
+            .indices
+            .takeWhile { index ->
+                atField().also { if (it) field(slots[index], CronTokens.FIELDS[index], dayRule.takeIf { slots[index].nth }) }
+            }
+            .size
         if (found < slots.size) b.error("Expected ${slots.size} fields (${slots.joinToString(" ") { it.label }}), found $found")
         while (atField()) bad("Unexpected field: ${slots.size} are expected")
     }
@@ -193,7 +225,11 @@ private class CronParsing(private val b: PsiBuilder) {
         return "AWS wants ? in exactly one of day-of-month and day-of-week"
     }
 
-    private fun field(slot: CronSlot, type: IElementType, known: String?) {
+    private fun field(
+        slot: CronSlot,
+        type: IElementType,
+        known: String?,
+    ) {
         val marker = b.mark()
         val problem = known ?: fieldProblem(slot) ?: "Unexpected '${b.tokenText}' in ${slot.label}".takeIf { atField() }
         skipField()
@@ -236,7 +272,9 @@ private class CronParsing(private val b: PsiBuilder) {
     }
 
     private fun value(slot: CronSlot): String? {
-        if (b.tokenType == CronTokens.NUMBER) return number(slot.range, "${slot.label} must be between ${slot.range.first} and ${slot.range.last}")
+        if (b.tokenType == CronTokens.NUMBER) {
+            return number(slot.range, "${slot.label} must be between ${slot.range.first} and ${slot.range.last}")
+        }
         if (b.tokenType != CronTokens.WORD) return "Expected a value for ${slot.label}"
         val name = b.tokenText.orEmpty()
         b.advanceLexer()
@@ -249,7 +287,10 @@ private class CronParsing(private val b: PsiBuilder) {
         return number(1..Int.MAX_VALUE, "Expected a step after /")
     }
 
-    private fun number(range: IntRange, problem: String): String? {
+    private fun number(
+        range: IntRange,
+        problem: String,
+    ): String? {
         if (b.tokenType != CronTokens.NUMBER) return problem
         val value = b.tokenText?.toIntOrNull()
         b.advanceLexer()
@@ -262,13 +303,17 @@ private class CronParsing(private val b: PsiBuilder) {
         if (value == null || value < 1) return bad("Expected a positive number").also { skipToClose() }
         b.advanceLexer()
         skipSpaces()
-        if (b.tokenType != CronTokens.WORD || b.tokenText !in CronSlots.UNITS) return bad("Expected minute(s), hour(s) or day(s)").also { skipToClose() }
+        if (b.tokenType != CronTokens.WORD || b.tokenText !in CronSlots.UNITS) {
+            return bad("Expected minute(s), hour(s) or day(s)").also { skipToClose() }
+        }
         b.remapCurrentToken(CronTokens.UNIT)
         b.advanceLexer()
     }
 
     /** One problem per rate: what follows it up to the `)` is not read again. */
-    private fun skipToClose() { while (!b.eof() && b.tokenType != CronTokens.RPAREN) b.advanceLexer() }
+    private fun skipToClose() {
+        while (!b.eof() && b.tokenType != CronTokens.RPAREN) b.advanceLexer()
+    }
 
     private fun atField() = !b.eof() && b.tokenType != CronTokens.SPACE && b.tokenType != CronTokens.RPAREN
 
@@ -292,9 +337,13 @@ private class CronParsing(private val b: PsiBuilder) {
         marker.error(problem)
     }
 
-    private fun skipField() { while (atField()) b.advanceLexer() }
+    private fun skipField() {
+        while (atField()) b.advanceLexer()
+    }
 
-    private fun skipSpaces() { while (b.tokenType == CronTokens.SPACE) b.advanceLexer() }
+    private fun skipSpaces() {
+        while (b.tokenType == CronTokens.SPACE) b.advanceLexer()
+    }
 
     private companion object {
         val BLANKS = Regex("""\s+""")
@@ -303,22 +352,35 @@ private class CronParsing(private val b: PsiBuilder) {
 
 class CronParserDefinition : ParserDefinition {
     override fun createLexer(project: Project?): Lexer = CronLexer()
+
     override fun createParser(project: Project?): PsiParser = CronParser()
+
     override fun getFileNodeType() = CronTokens.FILE
+
     override fun getCommentTokens(): TokenSet = TokenSet.EMPTY
+
     override fun getStringLiteralElements(): TokenSet = TokenSet.EMPTY
+
     override fun getWhitespaceTokens(): TokenSet = TokenSet.EMPTY
+
     override fun createElement(node: ASTNode): PsiElement = ASTWrapperPsiElement(node)
+
     override fun createFile(viewProvider: FileViewProvider): PsiFile = CronFile(viewProvider)
 }
 
 class CronHighlighterFactory : SyntaxHighlighterFactory() {
-    override fun getSyntaxHighlighter(project: Project?, virtualFile: VirtualFile?): SyntaxHighlighter = object : SyntaxHighlighterBase() {
-        override fun getHighlightingLexer(): Lexer = CronLexer()
-        override fun getTokenHighlights(type: IElementType): Array<TextAttributesKey> = when (type) {
-            CronTokens.NUMBER -> pack(DefaultLanguageHighlighterColors.NUMBER)
-            TokenType.BAD_CHARACTER -> pack(HighlighterColors.BAD_CHARACTER)
-            else -> TextAttributesKey.EMPTY_ARRAY
+    override fun getSyntaxHighlighter(
+        project: Project?,
+        virtualFile: VirtualFile?,
+    ): SyntaxHighlighter {
+        return object : SyntaxHighlighterBase() {
+            override fun getHighlightingLexer(): Lexer = CronLexer()
+
+            override fun getTokenHighlights(type: IElementType): Array<TextAttributesKey> = when (type) {
+                CronTokens.NUMBER -> pack(DefaultLanguageHighlighterColors.NUMBER)
+                TokenType.BAD_CHARACTER -> pack(HighlighterColors.BAD_CHARACTER)
+                else -> TextAttributesKey.EMPTY_ARRAY
+            }
         }
     }
 }
@@ -328,7 +390,10 @@ class CronAnnotator : Annotator {
     private val colors = CronTokens.FIELDS.zip(listOf(Cat.COL0, Cat.COL1, Cat.COL2, Cat.COL3, Cat.COL4, Cat.COL5)).toMap() +
         mapOf(CronTokens.FUNCTION to Cat.FUNCTION, CronTokens.UNIT to Cat.KEYWORD)
 
-    override fun annotate(element: PsiElement, holder: AnnotationHolder) {
+    override fun annotate(
+        element: PsiElement,
+        holder: AnnotationHolder,
+    ) {
         val key = colors[element.node.elementType]?.key ?: return
         holder.color(element, key)
     }

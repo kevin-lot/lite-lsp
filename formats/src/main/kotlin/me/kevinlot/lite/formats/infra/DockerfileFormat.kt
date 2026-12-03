@@ -23,6 +23,7 @@ object Dockerfile : Format("Dockerfile", "Dockerfile", "dockerfile") {
     override val lineComment = "#"
     override val nameCategories = setOf(Cat.WORD, Cat.VARIABLE, Cat.ATTRIBUTE, Cat.STRING, Cat.TEXT)
     private val ARG = Regex("""(?mi)^\s*ARG\s+([A-Za-z_]\w*)""")
+
     // the shell form of an instruction, after its flags (`RUN --mount=… make`)
     private val SHELL_FORM = Regex("""[ \t]*(?i:RUN|CMD|ENTRYPOINT)[ \t]+(?:--\S+[ \t]+)*""")
     private val HERE_DOCUMENT = Regex("""<<-?["']?(\w+)""")
@@ -37,7 +38,8 @@ object Dockerfile : Format("Dockerfile", "Dockerfile", "dockerfile") {
         Rule(R.HASH, Cat.COMMENT, lineStart = true),
         Rule(
             """(?i)(?:FROM|RUN|CMD|LABEL|EXPOSE|ENV|ADD|COPY|ENTRYPOINT|VOLUME|USER|WORKDIR|ARG|ONBUILD|STOPSIGNAL|HEALTHCHECK|SHELL|MAINTAINER)\b""",
-            Cat.KEYWORD, lineStart = true,
+            Cat.KEYWORD,
+            lineStart = true,
         ),
         Rule("""(?i)\bAS\b""", Cat.KEYWORD),
         Rule("""--[\w-]+(?:=[^\s\\]*)?""", Cat.ATTRIBUTE),
@@ -47,7 +49,10 @@ object Dockerfile : Format("Dockerfile", "Dockerfile", "dockerfile") {
         Rule(R.NUMBER, Cat.NUMBER),
     )
     override val linker = object : Linker() {
-        override fun links(text: CharSequence, fileName: String): Links {
+        override fun links(
+            text: CharSequence,
+            fileName: String,
+        ): Links {
             val decls = ARG.ranges(text).map { (r, n) -> Decl(r, "var:$n") } +
                 ENV.findAll(text).mapNotNull { it.groups[1] }.flatMap { body ->
                     val names = ENV_PAIR.takeIf { '=' in body.value } ?: ENV_NAME
@@ -62,38 +67,44 @@ object Dockerfile : Format("Dockerfile", "Dockerfile", "dockerfile") {
     }
 
     /** The command of a shell-form `RUN` / `CMD` / `ENTRYPOINT` is one token, up to the end of its last continued line. */
-    override fun lexer(): FmtLexer = object : FmtLexer(this) {
-        override fun next(): IElementType {
-            pos = commandEnd() ?: return super.next()
-            return token(Cat.TEXT)
-        }
+    override fun lexer(): FmtLexer {
+        return object : FmtLexer(this) {
+            override fun next(): IElementType {
+                pos = commandEnd() ?: return super.next()
+                return token(Cat.TEXT)
+            }
 
-        private fun commandEnd(): Int? {
-            val line = buf.lastIndexOf('\n', pos - 1) + 1
-            val instruction = SHELL_FORM.matchAt(buf, line)?.takeIf { it.range.last + 1 == pos } ?: return null
-            // `["a", "b"]` is the exec form: no shell reads it
-            if (pos >= end || buf[pos] == '[' || buf[pos] == '\n') return null
-            return minOf(hereDocumentEnd() ?: continuedEnd(instruction.range.first), end)
-        }
+            private fun commandEnd(): Int? {
+                val line = buf.lastIndexOf('\n', pos - 1) + 1
+                val instruction = SHELL_FORM.matchAt(buf, line)?.takeIf { it.range.last + 1 == pos } ?: return null
+                // `["a", "b"]` is the exec form: no shell reads it
+                if (pos >= end || buf[pos] == '[' || buf[pos] == '\n') return null
+                return minOf(hereDocumentEnd() ?: continuedEnd(instruction.range.first), end)
+            }
 
-        /** A line ending with a backslash goes on, and so does a comment line in the middle of such a command. */
-        private tailrec fun continuedEnd(lineStart: Int): Int {
-            val eol = lineEnd(lineStart, buf)
-            val text = buf.subSequence(lineStart, eol).trim()
-            if (eol >= end || !(text.endsWith("\\") || text.startsWith("#"))) return eol
-            return continuedEnd(eol + 1)
-        }
+            /** A line ending with a backslash goes on, and so does a comment line in the middle of such a command. */
+            private tailrec fun continuedEnd(lineStart: Int): Int {
+                val eol = lineEnd(lineStart, buf)
+                val text = buf.subSequence(lineStart, eol).trim()
+                if (eol >= end || !(text.endsWith("\\") || text.startsWith("#"))) return eol
+                return continuedEnd(eol + 1)
+            }
 
-        private fun hereDocumentEnd(): Int? {
-            val marker = HERE_DOCUMENT.matchAt(buf, pos)?.groupValues?.get(1) ?: return null
-            val close = generateSequence(lineEnd(pos, buf) + 1) { lineEnd(it, buf) + 1 }.takeWhile { it < end }
-                .firstOrNull { buf.subSequence(it, lineEnd(it, buf)).trim() == marker }
-            return lineEnd(close ?: return end, buf)
+            private fun hereDocumentEnd(): Int? {
+                val marker = HERE_DOCUMENT.matchAt(buf, pos)?.groupValues?.get(1) ?: return null
+                val close = generateSequence(lineEnd(pos, buf) + 1) { lineEnd(it, buf) + 1 }
+                    .takeWhile { it < end }
+                    .firstOrNull { buf.subSequence(it, lineEnd(it, buf)).trim() == marker }
+                return lineEnd(close ?: return end, buf)
+            }
         }
     }
 
     override val scripts = object : ScriptRules() {
-        override fun lines(word: FmtWord, file: FmtFile): List<TextRange> {
+        override fun lines(
+            word: FmtWord,
+            file: FmtFile,
+        ): List<TextRange> {
             if ((word.node.firstChildNode?.elementType as? FmtToken)?.cat != Cat.TEXT) return emptyList()
             return Scripts.lines(word.text)
         }

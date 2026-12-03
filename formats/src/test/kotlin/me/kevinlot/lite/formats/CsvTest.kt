@@ -5,11 +5,16 @@ import me.kevinlot.lite.formats.data.CsvSplitEditorProvider
 import me.kevinlot.lite.formats.data.CsvTable
 
 class CsvTest : FmtTestCase() {
-
     fun `test quote after leading spaces opens a quoted field`() = assertEquals(
         listOf(
-            Cat.COL0 to "a", Cat.PUNCT to ",", Cat.COL1 to " \"b,c\" ", Cat.PUNCT to ",", Cat.COL2 to " d",
-            Cat.COL0 to "e", Cat.PUNCT to ",", Cat.COL1 to "f \"g",
+            Cat.COL0 to "a",
+            Cat.PUNCT to ",",
+            Cat.COL1 to " \"b,c\" ",
+            Cat.PUNCT to ",",
+            Cat.COL2 to " d",
+            Cat.COL0 to "e",
+            Cat.PUNCT to ",",
+            Cat.COL1 to "f \"g",
         ),
         tokens("a.csv", "a, \"b,c\" , d\ne,f \"g\n"),
     )
@@ -43,6 +48,7 @@ class CsvTest : FmtTestCase() {
         }
     }
 
-    fun `test other formats keep the plain editor`() =
+    fun `test other formats keep the plain editor`() {
         assertFalse(CsvSplitEditorProvider().accept(project, myFixture.addFileToProject("a.toml", "a = 1\n").virtualFile))
+    }
 }

@@ -5,22 +5,42 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 
 /** A key of a path (`a."b.c"` has two), without its quotes. */
-internal data class TomlKey(val name: String, val range: TextRange)
+internal data class TomlKey(
+    val name: String,
+    val range: TextRange,
+)
 
 internal sealed class TomlValue {
-    class Array(val items: List<TomlValue>) : TomlValue()
-    class Scalar(val text: String) : TomlValue()
-    class Text(val range: TextRange, val text: String) : TomlValue()
-    class Table(val entries: List<Pair<List<TomlKey>, TomlValue>>) : TomlValue()
+    class Array(
+        val items: List<TomlValue>,
+    ) : TomlValue()
+
+    class Scalar(
+        val text: String,
+    ) : TomlValue()
+
+    class Text(
+        val range: TextRange,
+        val text: String,
+    ) : TomlValue()
+
+    class Table(
+        val entries: List<Pair<List<TomlKey>, TomlValue>>,
+    ) : TomlValue()
 }
 
 /** A value with its whole path: table header, dotted key and inline tables together. */
-internal class TomlEntry(val path: List<TomlKey>, val value: TomlValue) {
+internal class TomlEntry(
+    val path: List<TomlKey>,
+    val value: TomlValue,
+) {
     val names: List<String> = path.map { it.name }
 }
 
 /** Reads the tables and keys of a TOML text; what it cannot read is skipped up to the end of the line. */
-internal class TomlReader(private val text: CharSequence) {
+internal class TomlReader(
+    private val text: CharSequence,
+) {
     private var at = 0
 
     fun entries(): List<TomlEntry> {
@@ -38,8 +58,15 @@ internal class TomlReader(private val text: CharSequence) {
         }
     }
 
-    private fun flatten(path: List<TomlKey>, value: TomlValue, out: MutableList<TomlEntry>) {
-        if (value !is TomlValue.Table) { out += TomlEntry(path, value); return }
+    private fun flatten(
+        path: List<TomlKey>,
+        value: TomlValue,
+        out: MutableList<TomlEntry>,
+    ) {
+        if (value !is TomlValue.Table) {
+            out += TomlEntry(path, value)
+            return
+        }
         if (value.entries.isEmpty()) out += TomlEntry(path, value)
         value.entries.forEach { (keys, inner) -> flatten(path + keys, inner, out) }
     }
@@ -75,7 +102,10 @@ internal class TomlReader(private val text: CharSequence) {
         val start = at
         val quote = text.getOrNull(at)?.takeIf { it == '"' || it == '\'' }
         if (quote != null) {
-            val end = (at + 1 until text.length).firstOrNull { text[it] == quote || text[it] == '\n' }?.takeIf { text[it] == quote } ?: return null
+            val end =
+                (at + 1 until text.length).firstOrNull { text[it] == quote || text[it] == '\n' }?.takeIf { text[it] == quote }
+                ?:
+                return null
             at = end + 1
             return TomlKey(text.substring(start + 1, end), TextRange(start + 1, end))
         }
@@ -102,7 +132,9 @@ internal class TomlReader(private val text: CharSequence) {
             return TomlValue.Text(TextRange(start + 3, end), text.substring(start + 3, end))
         }
         var end = at + 1
-        while (end < text.length && text[end] != quote && text[end] != '\n') end += 1 + (1.takeIf { quote == '"' && text[end] == '\\' } ?: 0)
+        while (end < text.length && text[end] != quote && text[end] != '\n') {
+            end += 1 + (1.takeIf { quote == '"' && text[end] == '\\' } ?: 0)
+        }
         end = end.coerceAtMost(text.length)
         at = (end + 1).coerceAtMost(text.length)
         return TomlValue.Text(TextRange(start + 1, end), text.substring(start + 1, end))
@@ -114,7 +146,10 @@ internal class TomlReader(private val text: CharSequence) {
         while (true) {
             separators()
             if (at >= text.length) return TomlValue.Array(items)
-            if (text[at] == ']') { at++; return TomlValue.Array(items) }
+            if (text[at] == ']') {
+                at++
+                return TomlValue.Array(items)
+            }
             val start = at
             items += value()
             if (at == start) at++
@@ -127,7 +162,10 @@ internal class TomlReader(private val text: CharSequence) {
         while (true) {
             separators()
             if (at >= text.length) return TomlValue.Table(entries)
-            if (text[at] == '}') { at++; return TomlValue.Table(entries) }
+            if (text[at] == '}') {
+                at++
+                return TomlValue.Table(entries)
+            }
             val start = at
             entry()?.let { entries += it }
             if (at == start) at++
@@ -140,10 +178,21 @@ internal class TomlReader(private val text: CharSequence) {
         return TomlValue.Scalar(text.substring(start, at).trim())
     }
 
-    private fun spaces() { while (at < text.length && (text[at] == ' ' || text[at] == '\t')) at++ }
-    private fun line() { while (at < text.length && text[at] != '\n') at++ }
-    private fun blank() { skip(" \t\r\n") }
-    private fun separators() { skip(" \t\r\n,") }
+    private fun spaces() {
+        while (at < text.length && (text[at] == ' ' || text[at] == '\t')) at++
+    }
+
+    private fun line() {
+        while (at < text.length && text[at] != '\n') at++
+    }
+
+    private fun blank() {
+        skip(" \t\r\n")
+    }
+
+    private fun separators() {
+        skip(" \t\r\n,")
+    }
 
     private fun skip(chars: String) {
         while (at < text.length) {

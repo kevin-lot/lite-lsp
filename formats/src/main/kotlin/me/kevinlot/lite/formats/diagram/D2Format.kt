@@ -27,13 +27,56 @@ object D2 : Format("D2", "D2", "d2") {
 
     /** The reserved keywords of d2 (`d2ast/keywords.go`): never the name of a shape. */
     private val RESERVED = setOf(
-        "3d", "animated", "bold", "border-radius", "class", "classes", "constraint", "direction", "double-border", "fill", "fill-pattern", "filled",
-        "font", "font-color", "font-size", "grid-columns", "grid-gap", "grid-rows", "height", "horizontal-gap", "icon", "italic", "label", "layers",
-        "left", "link", "multiple", "near", "opacity", "scenarios", "shadow", "shape", "source-arrowhead", "steps", "stroke", "stroke-dash",
-        "stroke-width", "style", "target-arrowhead", "text-transform", "tooltip", "top", "underline", "vars", "vertical-gap", "width",
+        "3d",
+        "animated",
+        "bold",
+        "border-radius",
+        "class",
+        "classes",
+        "constraint",
+        "direction",
+        "double-border",
+        "fill",
+        "fill-pattern",
+        "filled",
+        "font",
+        "font-color",
+        "font-size",
+        "grid-columns",
+        "grid-gap",
+        "grid-rows",
+        "height",
+        "horizontal-gap",
+        "icon",
+        "italic",
+        "label",
+        "layers",
+        "left",
+        "link",
+        "multiple",
+        "near",
+        "opacity",
+        "scenarios",
+        "shadow",
+        "shape",
+        "source-arrowhead",
+        "steps",
+        "stroke",
+        "stroke-dash",
+        "stroke-width",
+        "style",
+        "target-arrowhead",
+        "text-transform",
+        "tooltip",
+        "top",
+        "underline",
+        "vars",
+        "vertical-gap",
+        "width",
     )
     private val BOARDS = setOf("layers", "scenarios", "steps")
     private const val MAX_IMPORTS = 30
+
     // `)` ends a key before the index of a connection: `(a -> b)[0]`
     private const val SEGMENT_CHAR = """(?:[^\s.:;{}\[\]|#"'<>)-]|-(?![->])|\)(?!\[))"""
     private const val VALUE_END = """(?=[ \t]*(?:[;}\n]|\z))"""
@@ -56,12 +99,23 @@ object D2 : Format("D2", "D2", "d2") {
     )
 
     private enum class Kind { CLASSES, IGNORED, SHAPES, VARIABLES }
-    private class Frame(val kind: Kind, val path: List<String>)
-    private class Token(val cat: Cat?, val range: TextRange, val text: String, val firstOfLine: Boolean) {
+
+    private class Frame(
+        val kind: Kind,
+        val path: List<String>,
+    )
+
+    private class Token(
+        val cat: Cat?,
+        val range: TextRange,
+        val text: String,
+        val firstOfLine: Boolean,
+    ) {
         val isName: Boolean get() = cat == Cat.KEY || cat == Cat.KEYWORD || cat == Cat.STRING
         val isQuoted: Boolean get() = text.length >= 2 && (text.first() == '"' || text.first() == '\'')
         val name: String get() = text.takeUnless { isQuoted } ?: text.substring(1, text.length - 1)
         val nameRange: TextRange get() = range.takeUnless { isQuoted } ?: TextRange(range.startOffset + 1, range.endOffset - 1)
+
         fun punct(c: String) = cat != Cat.STRING && cat != Cat.COMMENT && text == c
     }
 
@@ -69,7 +123,14 @@ object D2 : Format("D2", "D2", "d2") {
     private class Names {
         val writes = mutableListOf<Pair<TextRange, String>>()
         val refs = mutableListOf<Ref>()
-        fun write(range: TextRange, key: String) { writes += range to key }
+
+        fun write(
+            range: TextRange,
+            key: String,
+        ) {
+            writes += range to key
+        }
+
         fun links(paths: List<PathLink>): Links {
             val firsts = writes.distinctBy { it.second }.toSet()
             return Links(
@@ -81,7 +142,10 @@ object D2 : Format("D2", "D2", "d2") {
     }
 
     override val linker = object : Linker() {
-        override fun links(text: CharSequence, fileName: String): Links {
+        override fun links(
+            text: CharSequence,
+            fileName: String,
+        ): Links {
             val tokens = tokens(text)
             val names = Names()
             val frames = ArrayDeque(listOf(Frame(Kind.SHAPES, emptyList())))
@@ -105,7 +169,10 @@ object D2 : Format("D2", "D2", "d2") {
             }
             val substitutions = tokens.filter { it.cat != Cat.COMMENT }.flatMap { token ->
                 SUBSTITUTION.findAll(token.text).mapNotNull { it.groups[1] }.map { name ->
-                    Ref(TextRange(token.range.startOffset + name.range.first, token.range.startOffset + name.range.last + 1), listOf("var:${name.value}"))
+                    Ref(
+                        TextRange(token.range.startOffset + name.range.first, token.range.startOffset + name.range.last + 1),
+                        listOf("var:${name.value}"),
+                    )
                 }
             }
             names.refs += substitutions
@@ -118,17 +185,26 @@ object D2 : Format("D2", "D2", "d2") {
             val pending = ArrayDeque(listOf(file))
             while (pending.isNotEmpty() && seen.size < MAX_IMPORTS) {
                 val current = pending.removeFirst()
-                Fmt.links(current).paths.mapNotNull { resolvePath(current, it.path) as? PsiFile }.filter { seen.add(it) }.forEach { pending.addLast(it) }
+                Fmt
+                    .links(current)
+                    .paths
+                    .mapNotNull { resolvePath(current, it.path) as? PsiFile }
+                    .filter { seen.add(it) }
+                    .forEach { pending.addLast(it) }
             }
             return seen.toList()
         }
 
         /** An import names its file without the extension. */
-        override fun resolvePath(file: PsiFile, path: String): PsiFileSystemItem? =
-            super.resolvePath(file, path)?.takeIf { it is PsiFile } ?: super.resolvePath(file, "$path.$extension")
+        override fun resolvePath(
+            file: PsiFile,
+            path: String,
+        ): PsiFileSystemItem? = super.resolvePath(file, path)?.takeIf { it is PsiFile } ?: super.resolvePath(file, "$path.$extension")
 
-        override fun renamedPath(old: String, newName: String): String =
-            super.renamedPath(old, newName.takeIf { old.endsWith(".$extension") } ?: newName.removeSuffix(".$extension"))
+        override fun renamedPath(
+            old: String,
+            newName: String,
+        ): String = super.renamedPath(old, newName.takeIf { old.endsWith(".$extension") } ?: newName.removeSuffix(".$extension"))
     }
 
     private fun tokens(text: CharSequence): List<Token> {
@@ -140,7 +216,13 @@ object D2 : Format("D2", "D2", "d2") {
             val cat = (lexer.tokenType as? FmtToken)?.cat
             if (cat != null && cat != Cat.COMMENT) {
                 val newline = (previousEnd until lexer.tokenStart).any { text[it] == '\n' }
-                out += Token(cat, TextRange(lexer.tokenStart, lexer.tokenEnd), text.substring(lexer.tokenStart, lexer.tokenEnd), newline || out.isEmpty())
+                out +=
+                    Token(
+                        cat,
+                        TextRange(lexer.tokenStart, lexer.tokenEnd),
+                        text.substring(lexer.tokenStart, lexer.tokenEnd),
+                        newline || out.isEmpty(),
+                    )
                 previousEnd = lexer.tokenEnd
             }
             lexer.advance()
@@ -149,7 +231,10 @@ object D2 : Format("D2", "D2", "d2") {
     }
 
     /** The index of the token after the statement starting at [from]: a `{`, a `}`, a `;`, or the first token of the next line. */
-    private fun statementEnd(tokens: List<Token>, from: Int): Int {
+    private fun statementEnd(
+        tokens: List<Token>,
+        from: Int,
+    ): Int {
         var depth = 0
         for (index in from until tokens.size) {
             val token = tokens[index]
@@ -162,21 +247,31 @@ object D2 : Format("D2", "D2", "d2") {
     }
 
     /** Reads one statement in [frame] and returns the frame of the block it would open. */
-    private fun statement(all: List<Token>, frame: Frame, names: Names): Frame {
+    private fun statement(
+        all: List<Token>,
+        frame: Frame,
+        names: Names,
+    ): Frame {
         // `(a -> b)[0].style…` names an existing connection: only its two ends are shapes
         val edge = all.firstOrNull()?.punct("(") == true
         val tokens = all.takeUnless { edge } ?: all.drop(1).takeWhile { !it.punct(")") }
         val colon = tokens.indexOfFirst { it.punct(":") }
         val head = tokens.take(colon.takeIf { it >= 0 } ?: tokens.size)
         val value = tokens.drop(head.size + 1)
-        val paths = head.fold(mutableListOf(mutableListOf<Token>())) { acc, token ->
-            if (token.cat == Cat.OPERATOR) acc += mutableListOf<Token>()
-            if (token.isName) acc.last() += token
-            acc
-        }.filter { it.isNotEmpty() }
+        val paths = head
+            .fold(
+                mutableListOf(mutableListOf<Token>()),
+            ) { acc, token ->
+                if (token.cat == Cat.OPERATOR) acc += mutableListOf<Token>()
+                if (token.isName) acc.last() += token
+                acc
+            }
+            .filter { it.isNotEmpty() }
         val first = paths.firstOrNull().orEmpty()
         // a class may be given anywhere, also in the block of a connection
-        if (first.singleOrNull()?.name == "class") value.filter { it.isName }.forEach { names.refs += Ref(it.nameRange, listOf("class:${it.name.trim()}")) }
+        if (first.singleOrNull()?.name == "class") {
+            value.filter { it.isName }.forEach { names.refs += Ref(it.nameRange, listOf("class:${it.name.trim()}")) }
+        }
         return when (frame.kind) {
             Kind.IGNORED -> Frame(Kind.IGNORED, frame.path)
             Kind.CLASSES -> {
@@ -196,16 +291,30 @@ object D2 : Format("D2", "D2", "d2") {
     }
 
     /** Declares or uses each level of a shape path; returns the frame a block opened on that path would have. */
-    private fun shapes(path: List<Token>, value: List<Token>, frame: Frame, names: Names): Frame {
+    private fun shapes(
+        path: List<Token>,
+        value: List<Token>,
+        frame: Frame,
+        names: Names,
+    ): Frame {
         val reserved = path.indexOfFirst { !it.isQuoted && it.name in RESERVED && it.name !in BOARDS }.takeIf { it >= 0 } ?: path.size
         val shape = path.take(reserved)
         val keyword = path.getOrNull(reserved)?.name
         val nested = path.drop(reserved + 1)
-        if (keyword == "class" && path.size > 1) value.filter { it.isName }.forEach { names.refs += Ref(it.nameRange, listOf("class:${it.name.trim()}")) }
+        if (keyword == "class" && path.size > 1) {
+            value.filter { it.isName }.forEach { names.refs += Ref(it.nameRange, listOf("class:${it.name.trim()}")) }
+        }
         if (keyword == "classes") nested.firstOrNull()?.let { names.write(it.nameRange, "class:${it.name}") }
         if (keyword == "vars" && nested.isNotEmpty()) names.write(nested.last().nameRange, "var:${nested.joinToString(".") { it.name }}")
 
-        val absolute = shape.fold(frame.path) { parent, token -> when (token.name) { "_" -> parent.dropLast(1); else -> parent + token.name } }
+        val absolute = shape.fold(
+            frame.path,
+        ) { parent, token ->
+            when (token.name) {
+                "_" -> parent.dropLast(1)
+                else -> parent + token.name
+            }
+        }
         if (shape.none { it.name.contains('*') || it.name.startsWith("&") || it.name.startsWith("!") }) {
             val base = absolute.size - shape.count { it.name != "_" }
             shape.filter { it.name != "_" }.forEachIndexed { index, token ->

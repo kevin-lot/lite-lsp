@@ -14,9 +14,19 @@ import me.kevinlot.lite.formats.infra.CronTokens
 
 class CronTest : FmtTestCase() {
     private fun parse(text: String): PsiFile = PsiFileFactory.getInstance(project).createFileFromText("x.cron", CronFileType, text)
-    private fun errors(text: String) = PsiTreeUtil.findChildrenOfType(parse(text), PsiErrorElement::class.java).map { "${it.text}: ${it.errorDescription}" }
-    private fun fields(text: String) = PsiTreeUtil.findChildrenOfType(parse(text), PsiElement::class.java)
-        .filter { it.elementType in CronTokens.FIELDS }.map { "${it.elementType}:${it.text}" }
+
+    private fun errors(text: String): List<String> {
+        return PsiTreeUtil.findChildrenOfType(parse(text), PsiErrorElement::class.java).map {
+            "${it.text}: ${it.errorDescription}"
+        }
+    }
+
+    private fun fields(text: String): List<String> {
+        return PsiTreeUtil
+            .findChildrenOfType(parse(text), PsiElement::class.java)
+            .filter { it.elementType in CronTokens.FIELDS }
+            .map { "${it.elementType}:${it.text}" }
+    }
 
     // ---------------------------------------------------------------- the language
 
@@ -26,7 +36,10 @@ class CronTest : FmtTestCase() {
     }
 
     fun `test steps, lists, ranges and names`() {
-        assertEquals(listOf("MINUTE:*/15", "HOUR:8-18/2", "DAY_OF_MONTH:1,15", "MONTH:JAN-MAR", "DAY_OF_WEEK:mon-fri"), fields("*/15 8-18/2 1,15 JAN-MAR mon-fri"))
+        assertEquals(
+            listOf("MINUTE:*/15", "HOUR:8-18/2", "DAY_OF_MONTH:1,15", "MONTH:JAN-MAR", "DAY_OF_WEEK:mon-fri"),
+            fields("*/15 8-18/2 1,15 JAN-MAR mon-fri"),
+        )
         assertEmpty(errors("*/15 8-18/2 1,15 JAN-MAR mon-fri"))
     }
 
@@ -36,9 +49,17 @@ class CronTest : FmtTestCase() {
     }
 
     fun `test aws special forms`() = listOf(
-        "cron(0 18 ? * MON-FRI 2026)", "cron(0 8 LW * ? *)", "cron(0 8 15W * ? *)", "cron(0 8 L * ? *)",
-        "cron(0 8 ? * 6#3 *)", "cron(0 8 ? * 6L *)", "cron(0 8 ? * FRIL *)", "cron(0/5 8-17 ? * 2-6 *)", "cron( 0 1 * * ? * )",
-    ).forEach { assertEquals(it, emptyList<String>(), errors(it)) }
+        "cron(0 18 ? * MON-FRI 2026)",
+        "cron(0 8 LW * ? *)",
+        "cron(0 8 15W * ? *)",
+        "cron(0 8 L * ? *)",
+        "cron(0 8 ? * 6#3 *)",
+        "cron(0 8 ? * 6L *)",
+        "cron(0 8 ? * FRIL *)",
+        "cron(0/5 8-17 ? * 2-6 *)",
+        "cron( 0 1 * * ? * )",
+    )
+        .forEach { assertEquals(it, emptyList<String>(), errors(it)) }
 
     fun `test aws day rule`() {
         val rule = "AWS wants ? in exactly one of day-of-month and day-of-week"
@@ -79,12 +100,18 @@ class CronTest : FmtTestCase() {
 
     private val fieldKeys = listOf(Cat.COL0, Cat.COL1, Cat.COL2, Cat.COL3, Cat.COL4, Cat.COL5, Cat.FUNCTION).mapNotNull { it.key }
 
-    private fun colored(name: String, text: String): List<String> {
+    private fun colored(
+        name: String,
+        text: String,
+    ): List<String> {
         myFixture.configureByText(name, text)
         return myFixture.doHighlighting().filter { it.forcedTextAttributesKey in fieldKeys }.sortedBy { it.startOffset }.map { it.text }
     }
 
-    private fun reported(name: String, text: String): List<String> {
+    private fun reported(
+        name: String,
+        text: String,
+    ): List<String> {
         myFixture.configureByText(name, text)
         return myFixture.doHighlighting(HighlightSeverity.ERROR).sortedBy { it.startOffset }.map { "${it.text}: ${it.description}" }
     }
@@ -108,13 +135,14 @@ class CronTest : FmtTestCase() {
     }
 
     fun `test what is not an expression is left alone`() {
-        val yaml = """
+        val yaml =
+            """
             description: It can only be a cron cron() or a rate expression rate().
             schedule: every day at noon
             schedule_expression: cron(0 ${'$'}{self:custom.hour} * * ? *)
             name: cron
             rate: 5
-        """.trimIndent()
+            """.trimIndent()
         assertEmpty(reported("a.yml", yaml))
         assertEmpty(colored("a.yml", yaml))
         assertEmpty(reported("main.tf", "x = \"cron(0 ${'$'}{var.hour} * * ? *)\"\ny = \"a cron() in a sentence\"\n"))
@@ -124,11 +152,28 @@ class CronTest : FmtTestCase() {
     fun `test corpus`() {
         val dirs = LiteCorpus.dirs("LITE_FMT_CORPUS", testRootDisposable) ?: return
         val skipped = setOf("node_modules", ".git", "target", "build", ".terraform", ".terragrunt-cache")
-        val expressions = dirs.flatMap { d -> d.walkTopDown().onEnter { it.name !in skipped }.filter { it.isFile && it.extension in setOf("yml", "yaml", "tf", "hcl", "tfvars") } }
-            .mapNotNull { com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshAndFindFileByIoFile(it)?.let(psiManager::findFile) as? FmtFile }
-            .flatMap { file -> PsiTreeUtil.findChildrenOfType(file, FmtWord::class.java).mapNotNull { word -> CronPlaces.expression(word)?.substring(word.text) } }
+        val expressions = dirs
+            .flatMap { d ->
+                d.walkTopDown().onEnter { it.name !in skipped }.filter {
+                    it.isFile && it.extension in setOf("yml", "yaml", "tf", "hcl", "tfvars")
+                }
+            }
+            .mapNotNull {
+                com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshAndFindFileByIoFile(it)?.let(psiManager::findFile) as? FmtFile
+            }
+            .flatMap { file ->
+                PsiTreeUtil.findChildrenOfType(file, FmtWord::class.java).mapNotNull { word ->
+                    CronPlaces.expression(word)?.substring(word.text)
+                }
+            }
         val broken = expressions.filter { errors(it).isNotEmpty() }
         println("cron corpus: ${expressions.size} expressions, ${broken.size} with a syntax error")
-        broken.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(25).forEach { println("  ${it.value} x ${it.key} -> ${errors(it.key)}") }
+        broken
+            .groupingBy { it }
+            .eachCount()
+            .entries
+            .sortedByDescending { it.value }
+            .take(25)
+            .forEach { println("  ${it.value} x ${it.key} -> ${errors(it.key)}") }
     }
 }

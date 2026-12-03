@@ -29,14 +29,26 @@ import me.kevinlot.lite.formats.Pointers
 
 /** JSON pointer → property (or array item) of a JSON file. */
 class JsonPointerTargets : PointerTargets {
-    override fun find(file: PsiFile, pointer: String): PsiElement? {
+    override fun find(
+        file: PsiFile,
+        pointer: String,
+    ): PsiElement? {
         var value: JsonValue? = (file as? JsonFile)?.topLevelValue ?: return null
         var found: PsiElement? = null
         for (raw in pointer.removePrefix("/").split('/')) {
             val segment = Pointers.unescape(raw)
             when (val v = value) {
-                is JsonObject -> { val p = v.findProperty(segment) ?: return null; found = p; value = p.value }
-                is JsonArray -> { val item = segment.toIntOrNull()?.let { v.valueList.getOrNull(it) } ?: return null; found = item; value = item }
+                is JsonObject -> {
+                    val p = v.findProperty(segment) ?: return null
+                    found = p
+                    value = p.value
+                }
+                is JsonArray -> {
+                    val item =
+                        segment.toIntOrNull()?.let { v.valueList.getOrNull(it) } ?: return null
+                    found = item
+                    value = item
+                }
                 else -> return null
             }
         }
@@ -46,34 +58,68 @@ class JsonPointerTargets : PointerTargets {
 
 class JsonRefContributor : PsiReferenceContributor() {
     override fun registerReferenceProviders(registrar: PsiReferenceRegistrar) {
-        registrar.registerReferenceProvider(PlatformPatterns.psiElement(JsonStringLiteral::class.java), object : PsiReferenceProvider() {
-            override fun getReferencesByElement(element: PsiElement, context: ProcessingContext): Array<PsiReference> {
-                val literal = element as JsonStringLiteral
-                val property = literal.parent as? JsonProperty ?: return PsiReference.EMPTY_ARRAY
-                if (property.value !== literal || literal.textLength < 3) return PsiReference.EMPTY_ARRAY
-                val value = literal.value
-                val name = property.name
-                val isRef = name == "\$ref" || name == "operationRef" ||
-                    ("#/" in value && (property.parent?.parent as? JsonProperty)?.name == "mapping")
-                val swagger1Model = !isRef && (name == "type" || name == "responseClass") && value !in SWAGGER1_PRIMITIVES && isSwagger1(literal.containingFile)
-                if (!isRef && !swagger1Model) return PsiReference.EMPTY_ARRAY
-                return arrayOf(JsonPointerReference(literal, value))
-            }
-        })
+        registrar.registerReferenceProvider(
+            PlatformPatterns.psiElement(JsonStringLiteral::class.java),
+            object : PsiReferenceProvider() {
+                override fun getReferencesByElement(
+                    element: PsiElement,
+                    context: ProcessingContext,
+                ): Array<PsiReference> {
+                    val literal = element as JsonStringLiteral
+                    val property = literal.parent as? JsonProperty ?: return PsiReference.EMPTY_ARRAY
+                    if (property.value !== literal || literal.textLength < 3) return PsiReference.EMPTY_ARRAY
+                    val value = literal.value
+                    val name = property.name
+                    val isRef = name == "\$ref" ||
+                        name == "operationRef" ||
+                        ("#/" in value && (property.parent?.parent as? JsonProperty)?.name == "mapping")
+                    val swagger1Model =
+                        !isRef &&
+                            (name == "type" || name == "responseClass") &&
+                            value !in SWAGGER1_PRIMITIVES &&
+                            isSwagger1(literal.containingFile)
+                    if (!isRef && !swagger1Model) return PsiReference.EMPTY_ARRAY
+                    return arrayOf(JsonPointerReference(literal, value))
+                }
+            },
+        )
     }
 
     private companion object {
         val SWAGGER1_PRIMITIVES = setOf(
-            "integer", "number", "string", "boolean", "array", "object", "void", "File", "file", "date", "date-time", "int", "long", "float", "double", "byte",
+            "integer",
+            "number",
+            "string",
+            "boolean",
+            "array",
+            "object",
+            "void",
+            "File",
+            "file",
+            "date",
+            "date-time",
+            "int",
+            "long",
+            "float",
+            "double",
+            "byte",
         )
-        fun isSwagger1(file: PsiFile) = (file as? JsonFile)?.topLevelValue.let { it is JsonObject && it.findProperty("swaggerVersion") != null }
+
+        fun isSwagger1(file: PsiFile): Boolean {
+            return (file as? JsonFile)?.topLevelValue.let {
+                it is JsonObject && it.findProperty("swaggerVersion") != null
+            }
+        }
     }
 }
 
-class JsonPointerReference(literal: JsonStringLiteral, private val value: String) :
-    PsiPolyVariantReferenceBase<JsonStringLiteral>(literal, TextRange(1, literal.textLength - 1), true) {
-    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> =
-        PsiElementResolveResult.createResults(Pointers.resolve(element.containingFile, value, Yaml.linker))
+class JsonPointerReference(
+    literal: JsonStringLiteral,
+    private val value: String,
+) : PsiPolyVariantReferenceBase<JsonStringLiteral>(literal, TextRange(1, literal.textLength - 1), true) {
+    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
+        return PsiElementResolveResult.createResults(Pointers.resolve(element.containingFile, value, Yaml.linker))
+    }
 
     /** The last pointer segment (or the file name) takes the new name. */
     override fun handleElementRename(newElementName: String): PsiElement {

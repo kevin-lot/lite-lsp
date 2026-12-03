@@ -15,7 +15,11 @@ import com.intellij.psi.impl.source.tree.LeafElement
 import com.intellij.util.IncorrectOperationException
 
 /** A name-holding token: a declaration and/or references, as the format's [Linker] decides from offsets. */
-class FmtWord(node: ASTNode) : ASTWrapperPsiElement(node), PsiNameIdentifierOwner, PsiLanguageInjectionHost {
+class FmtWord(
+    node: ASTNode,
+) : ASTWrapperPsiElement(node),
+    PsiNameIdentifierOwner,
+    PsiLanguageInjectionHost {
     private val format: Format? get() = (containingFile as? FmtFile)?.format
     val decl: Decl? get() = Fmt.links(containingFile).declsIn(textRange).firstOrNull()
 
@@ -27,7 +31,9 @@ class FmtWord(node: ASTNode) : ASTWrapperPsiElement(node), PsiNameIdentifierOwne
     }
 
     override fun getReference(): PsiReference? = references.firstOrNull()
+
     override fun getNameIdentifier(): PsiElement? = takeIf { decl != null }
+
     override fun getName(): String? = decl?.range?.shiftLeft(textRange.startOffset)?.substring(text)
 
     override fun setName(name: String): PsiElement {
@@ -37,23 +43,36 @@ class FmtWord(node: ASTNode) : ASTWrapperPsiElement(node), PsiNameIdentifierOwne
     }
 
     /** Replaces [range] (file offsets, inside this token) by [text]. */
-    fun replaceIn(range: TextRange, text: String) = replaceLocal(range.shiftLeft(textRange.startOffset), text)
+    fun replaceIn(
+        range: TextRange,
+        text: String,
+    ) = replaceLocal(range.shiftLeft(textRange.startOffset), text)
 
     /** A value may hold another language (a cron expression): the text is taken as it is written. */
     override fun isValidHost(): Boolean = true
+
     override fun createLiteralTextEscaper(): LiteralTextEscaper<FmtWord> = LiteralTextEscaper.createSimple(this)
+
     override fun updateText(text: String): PsiLanguageInjectionHost = apply { replaceLocal(TextRange(0, textLength), text) }
 
     /** Replaces [local] (offsets in this token) by [text]. */
-    fun replaceLocal(local: TextRange, text: String) {
+    fun replaceLocal(
+        local: TextRange,
+        text: String,
+    ) {
         val leaf = node.firstChildNode as? LeafElement ?: return
         leaf.replaceWithText(local.replace(leaf.text, text))
     }
 }
 
-class FmtReference(element: FmtWord, private val ref: Ref) :
-    PsiPolyVariantReferenceBase<FmtWord>(element, ref.range.shiftLeft(element.textRange.startOffset), true) {
-    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> = PsiElementResolveResult.createResults(Fmt.resolve(element, ref))
+class FmtReference(
+    element: FmtWord,
+    private val ref: Ref,
+) : PsiPolyVariantReferenceBase<FmtWord>(element, ref.range.shiftLeft(element.textRange.startOffset), true) {
+    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
+        return PsiElementResolveResult.createResults(Fmt.resolve(element, ref))
+    }
+
     /** Offsets relative to the element: earlier renames in the same file may have moved it. */
     override fun handleElementRename(newElementName: String): PsiElement {
         element.replaceLocal(ref.nameRange.shiftLeft(ref.range.startOffset).shiftRight(rangeInElement.startOffset), newElementName)
@@ -61,12 +80,15 @@ class FmtReference(element: FmtWord, private val ref: Ref) :
     }
 }
 
-class FmtPathReference(element: FmtWord, private val link: PathLink) :
-    PsiPolyVariantReferenceBase<FmtWord>(element, link.range.shiftLeft(element.textRange.startOffset), true) {
+class FmtPathReference(
+    element: FmtWord,
+    private val link: PathLink,
+) : PsiPolyVariantReferenceBase<FmtWord>(element, link.range.shiftLeft(element.textRange.startOffset), true) {
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
         val file = element.containingFile as? FmtFile ?: return ResolveResult.EMPTY_ARRAY
         return PsiElementResolveResult.createResults(listOfNotNull(file.format.linker?.resolvePath(file, link.path)))
     }
+
     override fun handleElementRename(newElementName: String): PsiElement {
         val linker = (element.containingFile as? FmtFile)?.format?.linker ?: return element
         element.replaceLocal(rangeInElement, linker.renamedPath(rangeInElement.substring(element.text), newElementName))

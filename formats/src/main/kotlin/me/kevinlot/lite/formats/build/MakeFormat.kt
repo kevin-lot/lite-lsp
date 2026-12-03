@@ -35,6 +35,7 @@ import me.kevinlot.lite.formats.ranges
  */
 object Make : Format("Make", "Makefile", "mk") {
     override val nameCategories = super.nameCategories + Cat.TEXT
+
     // a conditional may be indented with a tab where no rule is open: it is make's, not the shell's
     private val DIRECTIVE = Regex("""(?:ifeq|ifneq|ifdef|ifndef|else|endif)\b""")
     override val lineComment = "#"
@@ -43,10 +44,47 @@ object Make : Format("Make", "Makefile", "mk") {
     private const val NAME = """[A-Za-z_][\w.-]*"""
     private const val OPERATOR = """(?::::=|::=|:=|\?=|\+=|!=|=)"""
     private val FUNCTIONS = listOf(
-        "call", "value", "origin", "flavor", "eval", "info", "warning", "error", "shell", "wildcard", "patsubst", "subst", "strip",
-        "findstring", "filter", "filter-out", "sort", "word", "words", "wordlist", "firstword", "lastword", "dir", "notdir", "suffix",
-        "basename", "addsuffix", "addprefix", "join", "realpath", "abspath", "if", "or", "and", "foreach", "file", "let", "intcmp", "guile",
+        "call",
+        "value",
+        "origin",
+        "flavor",
+        "eval",
+        "info",
+        "warning",
+        "error",
+        "shell",
+        "wildcard",
+        "patsubst",
+        "subst",
+        "strip",
+        "findstring",
+        "filter",
+        "filter-out",
+        "sort",
+        "word",
+        "words",
+        "wordlist",
+        "firstword",
+        "lastword",
+        "dir",
+        "notdir",
+        "suffix",
+        "basename",
+        "addsuffix",
+        "addprefix",
+        "join",
+        "realpath",
+        "abspath",
+        "if",
+        "or",
+        "and",
+        "foreach",
+        "file",
+        "let",
+        "intcmp",
+        "guile",
     )
+
     /** Functions whose first argument is a variable name. */
     private val NAME_FUNCTIONS = setOf("call", "value", "origin", "flavor")
     private val ASSIGNMENT = Regex("""(?m)^ *$MODIFIERS($NAME)\s*$OPERATOR""")
@@ -71,17 +109,23 @@ object Make : Format("Make", "Makefile", "mk") {
         Rule(R.HASH, Cat.COMMENT),
         Rule(
             """(?:-?include|sinclude|ifeq|ifneq|ifdef|ifndef|else|endif|define|endef|export|unexport|override|vpath|undefine|private)\b""",
-            Cat.KEYWORD, lineStart = true,
+            Cat.KEYWORD,
+            lineStart = true,
         ),
         Rule("""(?<=include[ \t])[^\s#][^\n#]*""", Cat.STRING),
         Rule(
-            """\.(?:PHONY|DEFAULT|SUFFIXES|PRECIOUS|INTERMEDIATE|SECONDARY|DELETE_ON_ERROR|SILENT|ONESHELL|NOTPARALLEL|EXPORT_ALL_VARIABLES""" +
+            """\.(?:PHONY|DEFAULT|SUFFIXES|PRECIOUS|INTERMEDIATE|SECONDARY|DELETE_ON_ERROR|SILENT|ONESHELL|NOTPARALLEL|""" +
+                """EXPORT_ALL_VARIABLES""" +
                 """|DEFAULT_GOAL|POSIX|IGNORE|LOW_RESOLUTION_TIME|SECONDEXPANSION)\b""",
             Cat.META,
         ),
         Rule("""(?<![^\n])$NAME(?=\s*(?:::=|:::=|:=|\?=|\+=|!=|=))""", Cat.DECL),
         Rule("""(?<![^\n])[^\s:=#.][^:=#\n]*?(?=:(?!=))""", Cat.DECL),
-        Rule("""(?<=\b(?:define|ifdef|ifndef|undefine|export|unexport)[ \t])$NAME(?=\s*$)""", Cat.VARIABLE, flags = java.util.regex.Pattern.MULTILINE),
+        Rule(
+            """(?<=\b(?:define|ifdef|ifndef|undefine|export|unexport)[ \t])$NAME(?=\s*$)""",
+            Cat.VARIABLE,
+            flags = java.util.regex.Pattern.MULTILINE,
+        ),
         Rule("""\$\$""", Cat.PUNCT),
         // paths in rules and recipes (`src/main.c`, `main.o`): one token, so that they can be followed
         Rule("""(?<![\w$(.-])(?:[\w-]+|\.{1,2})?(?:/[\w.-]+)+/?|(?<![\w$(.-])[\w-]+(?:\.[\w-]+)+""", Cat.WORD),
@@ -92,24 +136,30 @@ object Make : Format("Make", "Makefile", "mk") {
     )
 
     /** A recipe (the lines that start with a tab, and those they continue with `\`) is one token. */
-    override fun lexer(): FmtLexer = object : FmtLexer(this) {
-        override fun next(): IElementType {
-            pos = recipeEnd() ?: return super.next()
-            return token(Cat.TEXT)
-        }
+    override fun lexer(): FmtLexer {
+        return object : FmtLexer(this) {
+            override fun next(): IElementType {
+                pos = recipeEnd() ?: return super.next()
+                return token(Cat.TEXT)
+            }
 
-        private fun recipeEnd(): Int? {
-            val line = buf.lastIndexOf('\n', pos - 1) + 1
-            if (buf[line] != '\t' || buf[pos].isWhitespace() || !onlyIndentBefore()) return null
-            // a tab after a line ending with `\` continues a variable or a rule, it opens no recipe
-            if (line >= 2 && buf[line - 2] == '\\') return null
-            if (DIRECTIVE.matchAt(buf, pos) != null) return null
-            return generateSequence(lineEnd(pos, buf)) { eol ->
-                val next = (eol + 1).takeIf { it < end } ?: return@generateSequence null
-                val continued = buf[eol - 1] == '\\'
-                val command = buf[next] == '\t' && DIRECTIVE.matchAt(buf, next + 1) == null
-                lineEnd(next, buf).takeIf { continued || command }
-            }.last().coerceAtMost(end)
+            private fun recipeEnd(): Int? {
+                val line = buf.lastIndexOf('\n', pos - 1) + 1
+                if (buf[line] != '\t' || buf[pos].isWhitespace() || !onlyIndentBefore()) return null
+                // a tab after a line ending with `\` continues a variable or a rule, it opens no recipe
+                if (line >= 2 && buf[line - 2] == '\\') return null
+                if (DIRECTIVE.matchAt(buf, pos) != null) return null
+                return generateSequence(
+                    lineEnd(pos, buf),
+                ) { eol ->
+                    val next = (eol + 1).takeIf { it < end } ?: return@generateSequence null
+                    val continued = buf[eol - 1] == '\\'
+                    val command = buf[next] == '\t' && DIRECTIVE.matchAt(buf, next + 1) == null
+                    lineEnd(next, buf).takeIf { continued || command }
+                }
+                    .last()
+                    .coerceAtMost(end)
+            }
         }
     }
 
@@ -123,33 +173,53 @@ object Make : Format("Make", "Makefile", "mk") {
          * Without the `@`, `-`, `+` in front of a command. A line continued from the one before loses its tab only,
          * as make does: the blanks after it still part `then\` from the word that follows.
          */
-        override fun lines(word: FmtWord, file: FmtFile): List<TextRange> {
+        override fun lines(
+            word: FmtWord,
+            file: FmtFile,
+        ): List<TextRange> {
             if ((word.node.firstChildNode?.elementType as? FmtToken)?.cat != Cat.TEXT) return emptyList()
             val body = word.text
-            return Scripts.lines(body).map { line ->
-                val continued = line.startOffset >= 2 && body[line.startOffset - 2] == '\\'
-                val skipped = when {
-                    continued -> 1.takeIf { body[line.startOffset] == '\t' } ?: 0
-                    else -> prefix.matchAt(body, line.startOffset)?.value?.length ?: 0
+            return Scripts
+                .lines(body)
+                .map { line ->
+                    val continued = line.startOffset >= 2 && body[line.startOffset - 2] == '\\'
+                    val skipped = when {
+                        continued -> 1.takeIf { body[line.startOffset] == '\t' } ?: 0
+                        else -> prefix.matchAt(body, line.startOffset)?.value?.length ?: 0
+                    }
+                    TextRange(minOf(line.startOffset + skipped, line.endOffset), line.endOffset)
                 }
-                TextRange(minOf(line.startOffset + skipped, line.endOffset), line.endOffset)
-            }.filter { !it.isEmpty }
+                .filter { !it.isEmpty }
         }
     }
 
     override val linker = object : Linker() {
-        override fun links(text: CharSequence, fileName: String): Links {
+        override fun links(
+            text: CharSequence,
+            fileName: String,
+        ): Links {
             val decls = mutableListOf<Decl>()
             val refs = mutableListOf<Ref>()
             val filePrereqs = mutableListOf<PathLink>()
             val joined = CONTINUATION.replace(text) { " ".repeat(it.value.length) }
-            fun ref(r: TextRange, n: String) { refs += Ref(r, listOf("var:$n")) }
+
+            fun ref(
+                r: TextRange,
+                n: String,
+            ) {
+                refs += Ref(r, listOf("var:$n"))
+            }
+
             /** The names of [words] (targets or prerequisites), each on its last literal part: `/app` of `$(DIR)/app`. */
-            fun names(words: MatchGroup) = RULE_WORD.findAll(words.value).mapNotNull { w ->
-                val start = words.range.first + w.range.first
-                val name = joined.substring(start, start + w.value.length)
-                val literal = LITERAL.findAll(w.value).lastOrNull()?.range
-                literal?.takeUnless { name in NOT_A_NAME || '%' in name || name.any(Char::isWhitespace) }?.let { range(start, it) to name }
+            fun names(words: MatchGroup): Sequence<Pair<TextRange, String>> {
+                return RULE_WORD.findAll(words.value).mapNotNull { w ->
+                    val start = words.range.first + w.range.first
+                    val name = joined.substring(start, start + w.value.length)
+                    val literal = LITERAL.findAll(w.value).lastOrNull()?.range
+                    literal
+                        ?.takeUnless { name in NOT_A_NAME || '%' in name || name.any(Char::isWhitespace) }
+                        ?.let { range(start, it) to name }
+                }
             }
             ASSIGNMENT.ranges(joined).forEach { (r, n) -> decls += Decl(r, "var:$n") }
             DEFINE.ranges(joined).forEach { (r, n) -> decls += Decl(r, "var:$n") }
@@ -174,9 +244,13 @@ object Make : Format("Make", "Makefile", "mk") {
             EXPORT.findAll(joined).map { it.group(1) }.forEach { g ->
                 WORD.findAll(g.value).filter { NAME_ONLY.matches(it.value) }.forEach { ref(range(g.range.first, it.range), it.value) }
             }
-            val paths = INCLUDE.findAll(joined).mapNotNull { it.groups[1] }.flatMap { g ->
-                WORD.findAll(g.value).filter { '$' !in it.value }.map { PathLink(range(g.range.first, it.range), it.value) }
-            }.toList()
+            val paths = INCLUDE
+                .findAll(joined)
+                .mapNotNull { it.groups[1] }
+                .flatMap { g ->
+                    WORD.findAll(g.value).filter { '$' !in it.value }.map { PathLink(range(g.range.first, it.range), it.value) }
+                }
+                .toList()
             // sources only: not another rule's target, nor a build product
             val targets = decls.mapTo(HashSet()) { it.key }
             val sources = filePrereqs.filter { "target:${it.path}" !in targets && !BUILD_PRODUCT.containsMatchIn(it.path) }
@@ -189,8 +263,13 @@ object Make : Format("Make", "Makefile", "mk") {
             val all = FileTypeIndex.getFiles(MakeFileType, GlobalSearchScope.projectScope(file.project)).mapNotNull(manager::findFile)
             // asked for every makefile at each step of the walk: resolved once
             val included = HashMap<PsiFile, List<PsiFile>>()
-            fun includes(f: PsiFile) = included.getOrPut(f) {
-                Fmt.links(f).paths.mapNotNull { resolvePath(f, it.path) as? PsiFile }.filter { it.fileType == MakeFileType }
+
+            fun includes(f: PsiFile): List<PsiFile> {
+                return included.getOrPut(
+                    f,
+                ) {
+                    Fmt.links(f).paths.mapNotNull { resolvePath(f, it.path) as? PsiFile }.filter { it.fileType == MakeFileType }
+                }
             }
             val seen = linkedSetOf(file.originalFile)
             val queue = ArrayDeque(seen)
@@ -205,7 +284,9 @@ object Make : Format("Make", "Makefile", "mk") {
     /** [joined] at the same offsets, as rules read it: `define` blocks blanked, `$(…)` filled (its `:` and spaces are not the rule's). */
     private fun flatten(joined: String): String {
         val plain = DEFINE_BLOCK.replace(joined) { " ".repeat(it.value.length) }
-        val depths = plain.indices.runningFold(0) { depth, i ->
+        val depths = plain.indices.runningFold(
+            0,
+        ) { depth, i ->
             val c = plain[i]
             when {
                 c == '\n' -> 0

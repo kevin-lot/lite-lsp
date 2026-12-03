@@ -15,16 +15,21 @@ import me.kevinlot.lite.formats.config.Yaml
 
 /** Finds the element a JSON pointer (`/a/b`, escaped segments) designates in a file of another language. */
 interface PointerTargets {
-    fun find(file: PsiFile, pointer: String): PsiElement?
+    fun find(
+        file: PsiFile,
+        pointer: String,
+    ): PsiElement?
 }
 
 object Pointers {
     val EP: ExtensionPointName<PointerTargets> = ExtensionPointName.create("me.kevinlot.lite.pointerTargets")
 
     fun escape(segment: String) = segment.replace("~", "~0").replace("/", "~1")
+
     fun unescape(segment: String) = segment.replace("~1", "/").replace("~0", "~")
 
     private val FILE = Regex("""\.(?:ya?ml|json)$""", RegexOption.IGNORE_CASE)
+
     /** Where Swagger 1.2 models, Swagger 2.0 definitions and OpenAPI 3 schemas live (for a bare `Pet`). */
     private val BARE = listOf("/components/schemas/", "/definitions/", "/models/")
 
@@ -40,7 +45,11 @@ object Pointers {
     }
 
     /** Targets of a reference [value] written in [from]. */
-    fun resolve(from: PsiFile, value: String, linker: Linker): List<PsiElement> {
+    fun resolve(
+        from: PsiFile,
+        value: String,
+        linker: Linker,
+    ): List<PsiElement> {
         val hash = value.indexOf('#')
         val path = value.substringBefore('#')
         val pointer = value.takeIf { hash >= 0 }?.substring(hash + 1)?.let(::decode)
@@ -52,7 +61,10 @@ object Pointers {
         return listOfNotNull(find(file, "/" + pointer.removePrefix("/")))
     }
 
-    fun find(file: PsiFile, pointer: String): PsiElement? {
+    fun find(
+        file: PsiFile,
+        pointer: String,
+    ): PsiElement? {
         if (file is FmtFile && file.format == Yaml) {
             val decl = Fmt.links(file).declared("key:$pointer").firstOrNull() ?: return null
             val leaf = file.findElementAt(decl.range.startOffset)
@@ -73,8 +85,10 @@ object Pointers {
             """(?:'([^'\n]*)'|"([^"\n]*)"|((?:[^\s'"#,{}\[\]]|\{[^}\s]*})[^\s,{}\[\]]*+(?:\{[^}\s]*}[^\s,{}\[\]]*+)*+))""",
         RegexOption.MULTILINE,
     )
+
     /** Any quoted value that is a pointer (`mapping: { dog: '#/components/schemas/Dog' }`). */
-    private val POINTER_VALUE = Regex(""":[ \t]*(?:'((?:[\w./-]+\.(?:ya?ml|json))?#/[^'\n]*)'|"((?:[\w./-]+\.(?:ya?ml|json))?#/[^"\n]*)")""")
+    private val POINTER_VALUE =
+        Regex(""":[ \t]*(?:'((?:[\w./-]+\.(?:ya?ml|json))?#/[^'\n]*)'|"((?:[\w./-]+\.(?:ya?ml|json))?#/[^"\n]*)")""")
 
     fun yamlRefs(text: CharSequence): List<Ref> {
         val out = linkedMapOf<Int, Ref>()
@@ -83,22 +97,32 @@ object Pointers {
             if (g.value.isEmpty()) continue
             val start = g.range.first
             val name = nameRange(g.value)
-            out.putIfAbsent(start, Ref(TextRange(start, g.range.last + 1), listOf("ref:" + g.value), TextRange(start + name.first, start + name.last + 1)))
+            out.putIfAbsent(
+                start,
+                Ref(TextRange(start, g.range.last + 1), listOf("ref:" + g.value), TextRange(start + name.first, start + name.last + 1)),
+            )
         }
         return out.values.toList()
     }
 
     private val BLOCK_SCALAR = Regex("""^(?:&\S+\s+|!\S+\s+)*[|>][-+0-9]*(?:\s+#.*)?$""")
-    private val KEY = Regex("""^("[^"\\]*+(?:\\.[^"\\]*+)*+"|'[^']*+(?:''[^']*+)*+'|[^\s#'"{\[\]},&*!|>%@`-][^:#\n]*?|-[^\s:#][^:#\n]*?)[ \t]*:(?=\s|$)""")
+    private val KEY =
+        Regex(
+            """^("[^"\\]*+(?:\\.[^"\\]*+)*+"|'[^']*+(?:''[^']*+)*+'|[^\s#'"{\[\]},&*!|>%@`-][^:#\n]*?|-[^\s:#][^:#\n]*?)[ \t]*:(?=\s|$)""",
+        )
     private val NO_VALUE = Regex("""^(?:&\S+|!\S+)(?:\s+#.*)?$""")
 
     /** Block-mapping keys of a YAML text with their JSON pointer (`/paths/~1pets/get`, `/tags/0/name`). */
     fun yamlKeys(text: CharSequence): List<Pair<TextRange, String>> {
-        class Frame(val indent: Int, val path: String, val item: Boolean)
+        class Frame(
+            val indent: Int,
+            val path: String,
+            val item: Boolean,
+        )
         val out = mutableListOf<Pair<TextRange, String>>()
         val stack = ArrayDeque<Frame>()
         val counters = HashMap<String, Int>()
-        var blockIndent = -1   // inside a `|` / `>` scalar: lines indented deeper than this
+        var blockIndent = -1 // inside a `|` / `>` scalar: lines indented deeper than this
         var offset = 0
         for (line in text.split('\n')) {
             val lineStart = offset
@@ -107,11 +131,17 @@ object Pointers {
             if (col < 0 || line[col] == '#') continue
             if (blockIndent >= 0 && col > blockIndent) continue
             blockIndent = -1
-            if (col == 0 && (line.startsWith("---") || line.startsWith("..."))) { stack.clear(); counters.clear(); continue }
+            if (col == 0 && (line.startsWith("---") || line.startsWith("..."))) {
+                stack.clear()
+                counters.clear()
+                continue
+            }
             var rest = line.substring(col)
             // `- ` items (possibly nested: `- - a`)
             while (rest == "-" || rest.startsWith("- ")) {
-                while (stack.isNotEmpty() && (stack.last().indent > col || (stack.last().indent == col && stack.last().item))) stack.removeLast()
+                while (stack.isNotEmpty() && (stack.last().indent > col || (stack.last().indent == col && stack.last().item))) {
+                    stack.removeLast()
+                }
                 val parent = stack.lastOrNull()?.path ?: ""
                 val index = counters.getOrDefault(parent, 0)
                 counters[parent] = index + 1
@@ -143,7 +173,11 @@ object Pointers {
     }
 
     /** A YAML linker part: every key is a target, every `$ref` a reference. */
-    fun resolveYaml(file: PsiFile, ref: Ref, linker: Linker): List<PsiElement>? {
+    fun resolveYaml(
+        file: PsiFile,
+        ref: Ref,
+        linker: Linker,
+    ): List<PsiElement>? {
         val key = ref.keys.singleOrNull()?.takeIf { it.startsWith("ref:") } ?: return null
         return resolve(file, key.removePrefix("ref:"), linker)
     }

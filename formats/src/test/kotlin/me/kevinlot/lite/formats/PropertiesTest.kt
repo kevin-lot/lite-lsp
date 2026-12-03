@@ -6,7 +6,19 @@ class PropertiesTest : FmtTestCase() {
     private fun kinds(text: String) = tokens("a.properties", text).map { "${it.first}:${it.second}" }
 
     fun `test the three separators`() = assertEquals(
-        listOf("KEY:a", "OPERATOR:=", "STRING:1", "KEY:b.c", "OPERATOR::", "STRING:2", "KEY:d", "STRING:3", "KEY:e", "OPERATOR:=", "STRING:x=y:z"),
+        listOf(
+            "KEY:a",
+            "OPERATOR:=",
+            "STRING:1",
+            "KEY:b.c",
+            "OPERATOR::",
+            "STRING:2",
+            "KEY:d",
+            "STRING:3",
+            "KEY:e",
+            "OPERATOR:=",
+            "STRING:x=y:z",
+        ),
         kinds("a=1\nb.c : 2\nd 3\n  e = x=y:z\n"),
     )
 
@@ -16,7 +28,18 @@ class PropertiesTest : FmtTestCase() {
     )
 
     fun `test a continued value is not a key nor a comment`() = assertEquals(
-        listOf("KEY:list", "OPERATOR:=", "STRING:a,", "CONSTANT:\\", "STRING:b=c,", "CONSTANT:\\", "STRING:#d", "KEY:next", "OPERATOR:=", "STRING:1"),
+        listOf(
+            "KEY:list",
+            "OPERATOR:=",
+            "STRING:a,",
+            "CONSTANT:\\",
+            "STRING:b=c,",
+            "CONSTANT:\\",
+            "STRING:#d",
+            "KEY:next",
+            "OPERATOR:=",
+            "STRING:1",
+        ),
         kinds("list = a,\\\n    b=c,\\\n    #d\nnext=1\n"),
     )
 
@@ -57,6 +80,5 @@ class PropertiesTest : FmtTestCase() {
         myFixture.checkResult("app.title=x\ngreeting=Hello \${app.title} \${app.title:none}\n")
     }
 
-    fun `test ini files keep their own format`() =
-        assertEquals(Ini, (myFixture.configureByText("a.ini", "[s]\nk=v\n") as FmtFile).format)
+    fun `test ini files keep their own format`() = assertEquals(Ini, (myFixture.configureByText("a.ini", "[s]\nk=v\n") as FmtFile).format)
 }

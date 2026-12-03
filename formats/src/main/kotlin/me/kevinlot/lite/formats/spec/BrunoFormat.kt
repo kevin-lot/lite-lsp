@@ -31,6 +31,7 @@ object Bruno : Format("Bruno", "Bruno", "bru") {
     private const val QUOTED_KEY = """"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+""""
     private val COLLECTION_FILES = listOf("collection.bru", "folder.bru")
     private val COLLECTION_MARKERS = listOf("bruno.json", "collection.bru", "environments")
+
     /** A key, quoted or not, without the `~` of a disabled entry and the `@` of a local variable. */
     private val ENTRY = Regex("""(?m)^[ \t]*~?(?:"([^"\\\n]*+(?:\\.[^"\\\n]*+)*+)"|@?([^\s:{}~]+))[ \t]*:""")
     private val MULTILINE_VALUE = Regex("""'''[\s\S]*?(?:'''|\z)""")
@@ -51,10 +52,16 @@ object Bruno : Format("Bruno", "Bruno", "bru") {
     )
 
     override val linker = object : Linker() {
-        override fun links(text: CharSequence, fileName: String): Links {
+        override fun links(
+            text: CharSequence,
+            fileName: String,
+        ): Links {
             val blocks = VARIABLES.findAll(text).mapNotNull { it.groups[1] }.flatMap { block ->
                 val values = Offsets(MULTILINE_VALUE.findAll(block.value).map { it.range })
-                ENTRY.findAll(block.value).filter { it.range.first !in values }.mapNotNull { it.groups[1] ?: it.groups[2] }
+                ENTRY
+                    .findAll(block.value)
+                    .filter { it.range.first !in values }
+                    .mapNotNull { it.groups[1] ?: it.groups[2] }
                     .map { name(block.range.first, it) }
             }
             val secrets = SECRET_LIST.findAll(text).mapNotNull { it.groups[1] }.flatMap { list ->
@@ -78,9 +85,15 @@ object Bruno : Format("Bruno", "Bruno", "bru") {
         }
 
         /** Bruno adds the `.env` file at the root of the collection to `process.env`. */
-        override fun resolve(file: PsiFile, ref: Ref): List<PsiElement>? {
+        override fun resolve(
+            file: PsiFile,
+            ref: Ref,
+        ): List<PsiElement>? {
             val name = ref.keys.firstOrNull { it.startsWith("env:") }?.removePrefix("env:") ?: return null
-            val dotenv = folders(file).lastOrNull()?.findChild(".env")?.let { PsiManager.getInstance(file.project).findFile(it) } ?: return emptyList()
+            val dotenv =
+                folders(file).lastOrNull()?.findChild(".env")?.let { PsiManager.getInstance(file.project).findFile(it) }
+                ?:
+                return emptyList()
             return Fmt.declarations(listOf(dotenv), Env, "var:$name")
         }
     }
@@ -93,11 +106,20 @@ object Bruno : Format("Bruno", "Bruno", "bru") {
         return above.take(above.indexOf(root) + 1)
     }
 
-    private fun name(base: Int, group: MatchGroup): Pair<TextRange, String> =
-        TextRange(base + group.range.first, base + group.range.last + 1) to group.value
+    private fun name(
+        base: Int,
+        group: MatchGroup,
+    ): Pair<TextRange, String> = TextRange(base + group.range.first, base + group.range.last + 1) to group.value
 
-    private fun use(range: TextRange, name: String): Ref {
+    private fun use(
+        range: TextRange,
+        name: String,
+    ): Ref {
         if (!name.startsWith(PROCESS_ENV)) return Ref(range, listOf("var:$name"))
-        return Ref(range, listOf("env:${name.removePrefix(PROCESS_ENV)}"), TextRange(range.startOffset + PROCESS_ENV.length, range.endOffset))
+        return Ref(
+            range,
+            listOf("env:${name.removePrefix(PROCESS_ENV)}"),
+            TextRange(range.startOffset + PROCESS_ENV.length, range.endOffset),
+        )
     }
 }

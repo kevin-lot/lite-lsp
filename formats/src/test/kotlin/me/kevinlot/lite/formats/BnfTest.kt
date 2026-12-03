@@ -1,8 +1,8 @@
 package me.kevinlot.lite.formats
 
 class BnfTest : FmtTestCase() {
-
-    private val grammar = """
+    private val grammar =
+        """
         {
           parserClass="a.b.Parser"
           extends(".*Expr")="Expr"
@@ -21,17 +21,28 @@ class BnfTest : FmtTestCase() {
         meta list ::= <<p>> (',' <<p>>)*
         Expr ::= ID
         // Expr ::= nothing
-    """.trimIndent()
+        """.trimIndent()
 
     fun `test rule use goes to its definition`() = check("G.bnf" to mark(grammar, "|Class ::=", "Item ::= ^Class |"))
+
     fun `test private rule`() = check("G.bnf" to mark(grammar, "private |Item ::=", "File ::= ^Item*"))
+
     fun `test meta rule call`() = check("G.bnf" to mark(grammar, "meta |list ::=", "<<^list Expr>>"))
+
     fun `test meta rule argument`() = check("G.bnf" to mark(grammar, "|Expr ::= ID", "<<list ^Expr>>"))
+
     fun `test token name goes to the tokens block`() = check("G.bnf" to mark(grammar, "|RBRACE = '}'", "Expr? ^RBRACE"))
+
     fun `test token text goes to the token that spells it`() = check("G.bnf" to mark(grammar, "LBRACE = '|{'", "ID '^{' Expr?"))
+
     fun `test keyword text in double quotes`() = check("G.bnf" to mark(grammar, "CLASS = \"|class\"", "Class ::= '^class'"))
-    fun `test quoted rule in an attribute`() = check("G.bnf" to mark(grammar, "private |Item_recover ::=", "recoverWhile=\"^Item_recover\""))
+
+    fun `test quoted rule in an attribute`() {
+        check("G.bnf" to mark(grammar, "private |Item_recover ::=", "recoverWhile=\"^Item_recover\""))
+    }
+
     fun `test quoted rule in a pattern attribute`() = check("G.bnf" to mark(grammar, "|Expr ::= ID", "=\"^Expr\""))
+
     fun `test bare rule in an attribute value`() = check("G.bnf" to mark(grammar, "|Class ::=", "elementType = ^Class"))
 
     fun `test attribute keys, comments and regexps name nothing`() {
@@ -45,10 +56,16 @@ class BnfTest : FmtTestCase() {
     }
 
     fun `test colors`() = tokens("G.bnf", grammar).let {
-        assertToken(it, Cat.KEYWORD, "private"); assertToken(it, Cat.KEYWORD, "meta")
-        assertToken(it, Cat.DECL, "Item"); assertToken(it, Cat.OPERATOR, "::=")
-        assertToken(it, Cat.KEY, "recoverWhile"); assertToken(it, Cat.KEY, "LBRACE"); assertToken(it, Cat.KEY, "extends")
-        assertToken(it, Cat.STRING, "'{'"); assertToken(it, Cat.META, "<<"); assertToken(it, Cat.NUMBER, "1")
+        assertToken(it, Cat.KEYWORD, "private")
+        assertToken(it, Cat.KEYWORD, "meta")
+        assertToken(it, Cat.DECL, "Item")
+        assertToken(it, Cat.OPERATOR, "::=")
+        assertToken(it, Cat.KEY, "recoverWhile")
+        assertToken(it, Cat.KEY, "LBRACE")
+        assertToken(it, Cat.KEY, "extends")
+        assertToken(it, Cat.STRING, "'{'")
+        assertToken(it, Cat.META, "<<")
+        assertToken(it, Cat.NUMBER, "1")
         assertToken(it, Cat.COMMENT, "// Expr ::= nothing")
     }
 

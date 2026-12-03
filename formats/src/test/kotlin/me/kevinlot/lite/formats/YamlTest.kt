@@ -3,8 +3,8 @@ package me.kevinlot.lite.formats
 import me.kevinlot.lite.formats.config.Yaml
 
 class YamlTest : FmtTestCase() {
-
     private fun yaml(text: String) = tokens("a.yml", text)
+
     private fun List<Pair<Cat?, String>>.of(cat: Cat) = filter { it.first == cat }.map { it.second }
 
     /** Offsets of the anchor declarations and of the alias references the linker finds in [text]. */
@@ -20,9 +20,17 @@ class YamlTest : FmtTestCase() {
 
     fun `test block scalar body is plain text`() = assertEquals(
         listOf(
-            Cat.KEY to "steps", Cat.OPERATOR to ":", Cat.OPERATOR to "-", Cat.KEY to "run", Cat.OPERATOR to ":", Cat.OPERATOR to "|",
+            Cat.KEY to "steps",
+            Cat.OPERATOR to ":",
+            Cat.OPERATOR to "-",
+            Cat.KEY to "run",
+            Cat.OPERATOR to ":",
+            Cat.OPERATOR to "|",
             Cat.TEXT to "key: true # c\n      cmd 2>&1\n      rm *.log",
-            Cat.OPERATOR to "-", Cat.KEY to "name", Cat.OPERATOR to ":", Cat.WORD to "next",
+            Cat.OPERATOR to "-",
+            Cat.KEY to "name",
+            Cat.OPERATOR to ":",
+            Cat.WORD to "next",
         ),
         yaml(script),
     )
@@ -34,15 +42,17 @@ class YamlTest : FmtTestCase() {
         assertToken(it, Cat.COMMENT, "# c")
     }
 
-    fun `test block scalar ends at the first line that is not deeper than its key`() =
+    fun `test block scalar ends at the first line that is not deeper than its key`() {
         yaml("a:\n  b: >\n    one\n\n      two: 2\n    # three\n  c: 3\n- |\n  item\n- last\n").let {
             assertEquals(listOf("one\n\n      two: 2\n    # three", "item"), it.of(Cat.TEXT))
             assertEquals(listOf("a", "b", "c"), it.of(Cat.KEY))
             assertToken(it, Cat.WORD, "last")
         }
+    }
 
-    fun `test block scalar of a sequence item key starts deeper than the key`() =
+    fun `test block scalar of a sequence item key starts deeper than the key`() {
         yaml("- run: |\n  name: x\n").let { assertEquals(listOf("run", "name"), it.of(Cat.KEY)) }
+    }
 
     fun `test lexer restarts at a block scalar body and after it`() {
         val lexer = Yaml.lexer()
@@ -60,13 +70,16 @@ class YamlTest : FmtTestCase() {
 
     // ---------------------------------------------------------------- plain scalars
 
-    fun `test apostrophe in a plain scalar opens no string`() = yaml("description: Don't do this\nother: 'yes'\nlist: ['a', \"b\"]\n- 'item'\n").let {
-        assertToken(it, Cat.WORD, "Don't do this")
-        assertEquals(listOf("'yes'", "'a'", "\"b\"", "'item'"), it.of(Cat.STRING))
+    fun `test apostrophe in a plain scalar opens no string`() {
+        yaml("description: Don't do this\nother: 'yes'\nlist: ['a', \"b\"]\n- 'item'\n").let {
+            assertToken(it, Cat.WORD, "Don't do this")
+            assertEquals(listOf("'yes'", "'a'", "\"b\"", "'item'"), it.of(Cat.STRING))
+        }
     }
 
-    fun `test quotes of a github expression open no string`() =
+    fun `test quotes of a github expression open no string`() {
         assertEquals(emptyList<String>(), yaml("if: \${{ github.ref == 'refs/heads/main' }}\n").of(Cat.STRING))
+    }
 
     fun `test json style flow mapping`() = yaml("{\"a\":\"b\", \"c\": 'd'}\n").let {
         assertEquals(listOf("\"a\"", "\"b\"", "'d'"), it.of(Cat.STRING))
@@ -74,14 +87,22 @@ class YamlTest : FmtTestCase() {
     }
 
     fun `test anchors and aliases only at the start of a node`() {
-        val text = "url: http://x.io/p?a=1&b=2\nglob: src/*.ts\nrun: make && rm *.o\nbase: &b\n  k: 1\nuse: *b\nlist: [*b, &c x]\ntagged: !!str &d \"v\"\n"
+        val text = "url: http://x.io/p?a=1&b=2\nglob: src/*.ts\nrun: make && rm *.o\nbase: &b\n  k: 1\nuse: *b\n" +
+            "list: [*b, &c x]\ntagged: !!str &d \"v\"\n"
         yaml(text).let {
             assertEquals(listOf("&b", "&c", "&d"), it.of(Cat.DECL))
             assertEquals(listOf("*b", "*b"), it.of(Cat.VARIABLE))
-            assertToken(it, Cat.WORD, "http://x.io/p?a=1&b=2"); assertToken(it, Cat.WORD, "src/*.ts"); assertToken(it, Cat.WORD, "make && rm *.o")
+            assertToken(it, Cat.WORD, "http://x.io/p?a=1&b=2")
+            assertToken(it, Cat.WORD, "src/*.ts")
+            assertToken(it, Cat.WORD, "make && rm *.o")
             assertToken(it, Cat.STRING, "\"v\"")
         }
-        assertEquals(listOf("&b\n", "&c", "&d").map { text.indexOf(it) + 1 } to listOf("*b\n", "*b,").map { text.indexOf(it) + 1 }, anchors(text))
+        assertEquals(
+            listOf("&b\n", "&c", "&d").map {
+                text.indexOf(it) + 1
+            } to listOf("*b\n", "*b,").map { text.indexOf(it) + 1 },
+            anchors(text),
+        )
     }
 
     fun `test alias after a tag and in a flow sequence`() {
@@ -89,15 +110,21 @@ class YamlTest : FmtTestCase() {
         check("b.yml" to "a: &<def>x 1\nb: [1, *<ref>x]\n")
     }
 
-    fun `test number and constant only as a whole scalar`() =
-        yaml("version: 1.2.3\ndate: 2024-01-15\nmsg: it is true or null\nn: 42 # c\nf: -1.5e3\nb: true\nl: [1, false, 2x]\nm: {k: null}\nz: ~\nt: 12:30\n").let {
-            assertEquals(listOf("42", "-1.5e3", "1"), it.of(Cat.NUMBER))
-            assertEquals(listOf("true", "false", "null", "~"), it.of(Cat.CONSTANT))
-            assertEquals(listOf("1.2.3", "2024-01-15", "it is true or null", "2x", "12:30"), it.of(Cat.WORD))
-        }
+    fun `test number and constant only as a whole scalar`() {
+        yaml(
+            "version: 1.2.3\ndate: 2024-01-15\nmsg: it is true or null\nn: 42 # c\nf: -1.5e3\nb: true\nl: [1, false, 2x]\nm: {k: null}\nz: ~\nt: 12:30\n",
+        )
+            .let {
+                assertEquals(listOf("42", "-1.5e3", "1"), it.of(Cat.NUMBER))
+                assertEquals(listOf("true", "false", "null", "~"), it.of(Cat.CONSTANT))
+                assertEquals(listOf("1.2.3", "2024-01-15", "it is true or null", "2x", "12:30"), it.of(Cat.WORD))
+            }
+    }
 
     fun `test plain scalar stops before a comment and a mapping colon`() = yaml("a: b c # d\ne: f#g:h\n").let {
-        assertEquals(listOf("b c", "f#g:h"), it.of(Cat.WORD)); assertEquals(listOf("a", "e"), it.of(Cat.KEY)); assertToken(it, Cat.COMMENT, "# d")
+        assertEquals(listOf("b c", "f#g:h"), it.of(Cat.WORD))
+        assertEquals(listOf("a", "e"), it.of(Cat.KEY))
+        assertToken(it, Cat.COMMENT, "# d")
     }
 
     fun `test a plain scalar of very many words does not overflow the regex stack`() {
@@ -107,8 +134,10 @@ class YamlTest : FmtTestCase() {
 
     // ---------------------------------------------------------------- quoted scalars
 
-    fun `test quoted scalar over several lines`() = yaml("a: \"first \\\" one\n  second: line\"\nb: 'one\n  two: ''x'' three'\nc: 1\n").let {
-        assertEquals(listOf("\"first \\\" one\n  second: line\"", "'one\n  two: ''x'' three'"), it.of(Cat.STRING))
-        assertEquals(listOf("a", "b", "c"), it.of(Cat.KEY))
+    fun `test quoted scalar over several lines`() {
+        yaml("a: \"first \\\" one\n  second: line\"\nb: 'one\n  two: ''x'' three'\nc: 1\n").let {
+            assertEquals(listOf("\"first \\\" one\n  second: line\"", "'one\n  two: ''x'' three'"), it.of(Cat.STRING))
+            assertEquals(listOf("a", "b", "c"), it.of(Cat.KEY))
+        }
     }
 }

@@ -15,6 +15,7 @@ import me.kevinlot.lite.formats.Rule
 object Ignore : Format("Ignore", "Ignore", "gitignore") {
     override val lineComment = "#"
     override val nameCategories = setOf(Cat.KEY)
+
     // possessive: a greedy repetition of an alternation recurses once per character (see R)
     private val PATTERN = Regex("""(?m)^!?((?:\\.|[^\s\\#])(?:\\.|[^\s\\])*+)""")
     override val rules = listOf(
@@ -24,16 +25,24 @@ object Ignore : Format("Ignore", "Ignore", "gitignore") {
         Rule("""-?[\w.-]+(?:=[^\s]*)?""", Cat.ATTRIBUTE),
     )
     override val linker = object : Linker() {
-        override fun links(text: CharSequence, fileName: String) = Links(
-            paths = PATTERN.findAll(text).mapNotNull { m ->
-                val g = m.groups[1] ?: return@mapNotNull null
-                val pattern = g.value
-                if (pattern.any { it in "*?[" }) return@mapNotNull null
-                val path = pattern.trim('/').replace("\\", "")
-                if (path.isEmpty()) return@mapNotNull null
-                val start = g.range.first + (pattern.length - pattern.trimStart('/').length)
-                PathLink(TextRange(start, start + pattern.trim('/').length), path)
-            }.toList(),
-        )
+        override fun links(
+            text: CharSequence,
+            fileName: String,
+        ): Links {
+            return Links(
+                paths = PATTERN
+                    .findAll(text)
+                    .mapNotNull { m ->
+                        val g = m.groups[1] ?: return@mapNotNull null
+                        val pattern = g.value
+                        if (pattern.any { it in "*?[" }) return@mapNotNull null
+                        val path = pattern.trim('/').replace("\\", "")
+                        if (path.isEmpty()) return@mapNotNull null
+                        val start = g.range.first + (pattern.length - pattern.trimStart('/').length)
+                        PathLink(TextRange(start, start + pattern.trim('/').length), path)
+                    }
+                    .toList(),
+            )
+        }
     }
 }

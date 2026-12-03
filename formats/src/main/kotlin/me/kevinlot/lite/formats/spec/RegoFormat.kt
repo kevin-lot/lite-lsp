@@ -11,7 +11,6 @@ import com.intellij.psi.PsiManager
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.PsiSearchHelper
 import com.intellij.psi.search.UsageSearchContext
-import java.util.concurrent.ConcurrentHashMap
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -23,6 +22,7 @@ import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.range
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Rego, the policy language of Open Policy Agent: a name → the variable of its rule (`x := …`, `some x`, `every x`,
@@ -35,7 +35,8 @@ object Rego : Format("Rego", "Rego", "rego") {
     override val nameCategories = setOf(Cat.DECL, Cat.FUNCTION, Cat.WORD)
 
     private const val NAME = """[A-Za-z_]\w*"""
-    private val KEYWORDS = listOf("and", "as", "contains", "default", "else", "every", "if", "import", "in", "not", "or", "package", "some", "with")
+    private val KEYWORDS =
+        listOf("and", "as", "contains", "default", "else", "every", "if", "import", "in", "not", "or", "package", "some", "with")
     private val RESERVED = KEYWORDS.toSet() + setOf("_", "false", "input", "null", "true")
 
     private val CHAIN = Regex("""(?<![\w.])$NAME(?:\.$NAME)*""")
@@ -45,6 +46,7 @@ object Rego : Format("Rego", "Rego", "rego") {
     private val IMPORT = Regex("""(?m)^import[ \t]+data\.($NAME(?:\.$NAME)*)(?:[ \t]+as[ \t]+($NAME))?""")
     private val PACKAGE = Regex("""(?m)^package[ \t]+($NAME(?:\.$NAME)*)""")
     private val SEGMENT = Regex(NAME)
+
     /** `x = …` unifies: it declares `x` unless a rule of the file bears that name. */
     private val UNIFICATION = Regex("""(?m)^[ \t]*($NAME)[ \t]*=(?!=)""")
     private val WRITES = listOf(
@@ -68,7 +70,10 @@ object Rego : Format("Rego", "Rego", "rego") {
     )
 
     /** A rule or function definition: from its first column to the next statement. */
-    private class Statement(val name: MatchGroup, val end: Int) {
+    private class Statement(
+        val name: MatchGroup,
+        val end: Int,
+    ) {
         val start: Int get() = name.range.first
         val bodyStart: Int get() = name.range.last + 1
     }
@@ -76,7 +81,10 @@ object Rego : Format("Rego", "Rego", "rego") {
     fun packageOf(text: CharSequence): String = PACKAGE.find(text)?.groupValues?.get(1).orEmpty()
 
     override val linker = object : Linker() {
-        override fun links(text: CharSequence, fileName: String): Links {
+        override fun links(
+            text: CharSequence,
+            fileName: String,
+        ): Links {
             val dead = Offsets(DEAD_TEXT.findAll(text).map { it.range })
             val pkg = packageOf(text)
             val packages = PACKAGE.find(text)?.groups?.get(1)?.let { segments(it, "pkg:") }.orEmpty()
@@ -92,23 +100,29 @@ object Rego : Format("Rego", "Rego", "rego") {
 
             val ruleNames = statements.map { it.name.value }.toSet()
             val locals = statements.associateWith { locals(it, text, dead, ruleNames) }
-            val writes = locals.flatMap { (statement, names) -> names.map { (range, name) -> range to "local:$name@${statement.start}" } }
+            val writes = locals
+                .flatMap { (statement, names) -> names.map { (range, name) -> range to "local:$name@${statement.start}" } }
                 .sortedBy { it.first.startOffset }
             val firstWrites = writes.distinctBy { it.second }.toSet()
             val taken = (writes + definitions).map { it.first.startOffset }.toSet()
 
             val uses = statements.flatMap { statement ->
                 val declared = locals.getValue(statement).map { it.second }.toSet()
-                CHAIN.findAll(text.subSequence(statement.start, statement.end)).filter { statement.start + it.range.first !in dead }.flatMap { chain ->
-                    uses(chain, statement, pkg, aliases, declared, taken)
-                }
+                CHAIN
+                    .findAll(text.subSequence(statement.start, statement.end))
+                    .filter { statement.start + it.range.first !in dead }
+                    .flatMap { chain -> uses(chain, statement, pkg, aliases, declared, taken) }
             }
             return Links(
                 decls = packages.takeLast(1).map { (range, key) -> Decl(range, key) } +
                     imports.map { Decl(alias(it).first, "import:${alias(it).second}") } +
                     (firstDefinitions + firstWrites).map { (range, key) -> Decl(range, key) },
                 refs = packages.dropLast(1).map { (range, key) -> Ref(range, listOf(key)) } +
-                    imports.flatMap { import -> import.groups[1]?.let { segments(it, "data:") }.orEmpty().map { (range, key) -> Ref(range, listOf(key)) } } +
+                    imports.flatMap { import ->
+                        import.groups[1]?.let { segments(it, "data:") }.orEmpty().map { (range, key) ->
+                            Ref(range, listOf(key))
+                        }
+                    } +
                     (definitions.filterNot { it in firstDefinitions } + writes.filterNot { it in firstWrites })
                         .map { (range, key) -> Ref(range, listOf(key)) } +
                     uses,
@@ -118,21 +132,37 @@ object Rego : Format("Rego", "Rego", "rego") {
         override fun scope(file: PsiFile): List<PsiFile> = listOf(file)
 
         /** A variable or an import lives in the file; a rule in any file of its package. */
-        override fun resolve(file: PsiFile, ref: Ref): List<PsiElement>? = ref.keys.firstNotNullOfOrNull { key ->
-            val found = when (key.substringBefore(':')) {
-                "data" -> dataPath(file, key.removePrefix("data:"))
-                "pkg" -> packageLines(file, key.removePrefix("pkg:"))
-                "rule" -> rule(file, key)
-                else -> Fmt.declarations(listOf(file), Rego, key)
-            }
-            found.takeIf { it.isNotEmpty() }
-        }.orEmpty()
+        override fun resolve(
+            file: PsiFile,
+            ref: Ref,
+        ): List<PsiElement>? {
+            return ref
+                .keys
+                .firstNotNullOfOrNull { key ->
+                    val found = when (key.substringBefore(':')) {
+                        "data" -> dataPath(file, key.removePrefix("data:"))
+                        "pkg" -> packageLines(file, key.removePrefix("pkg:"))
+                        "rule" -> rule(file, key)
+                        else -> Fmt.declarations(listOf(file), Rego, key)
+                    }
+                    found.takeIf { it.isNotEmpty() }
+                }
+                .orEmpty()
+        }
     }
 
-    private fun range(group: MatchGroup, base: Int = 0) = TextRange(base + group.range.first, base + group.range.last + 1)
+    private fun range(
+        group: MatchGroup,
+        base: Int = 0,
+    ) = TextRange(base + group.range.first, base + group.range.last + 1)
 
     /** Each segment of a dotted path, with the key of the path up to it. */
-    private fun segments(path: MatchGroup, prefix: String, base: Int = 0, parent: String = ""): List<Pair<TextRange, String>> {
+    private fun segments(
+        path: MatchGroup,
+        prefix: String,
+        base: Int = 0,
+        parent: String = "",
+    ): List<Pair<TextRange, String>> {
         val names = SEGMENT.findAll(path.value).toList()
         return names.indices.map { index ->
             val start = base + path.range.first + names[index].range.first
@@ -150,20 +180,35 @@ object Rego : Format("Rego", "Rego", "rego") {
     }
 
     /** The variables of a statement: its arguments and keys, then every `x :=`, `some x` and `every x`. */
-    private fun locals(statement: Statement, text: CharSequence, dead: Offsets, ruleNames: Set<String>): List<Pair<TextRange, String>> {
+    private fun locals(
+        statement: Statement,
+        text: CharSequence,
+        dead: Offsets,
+        ruleNames: Set<String>,
+    ): List<Pair<TextRange, String>> {
         val body = text.subSequence(statement.bodyStart, statement.end)
         val head = HEAD_NAMES.mapNotNull { it.find(body)?.groups?.get(1) }
         val written = WRITES.flatMap { pattern -> pattern.findAll(body).mapNotNull { it.groups[1] }.toList() }
         val unified = UNIFICATION.findAll(body).mapNotNull { it.groups[1] }.filter { it.value !in ruleNames }.toList()
-        return (head + written + unified).flatMap { group ->
-            SEGMENT.findAll(group.value).filter { it.value !in RESERVED && !it.value.first().isDigit() }.map { name ->
-                val start = statement.bodyStart + group.range.first + name.range.first
-                TextRange(start, start + name.value.length) to name.value
+        return (head + written + unified)
+            .flatMap { group ->
+                SEGMENT.findAll(group.value).filter { it.value !in RESERVED && !it.value.first().isDigit() }.map { name ->
+                    val start = statement.bodyStart + group.range.first + name.range.first
+                    TextRange(start, start + name.value.length) to name.value
+                }
             }
-        }.filter { (range, _) -> range.startOffset !in dead }.distinctBy { it.first.startOffset }
+            .filter { (range, _) -> range.startOffset !in dead }
+            .distinctBy { it.first.startOffset }
     }
 
-    private fun uses(chain: MatchResult, statement: Statement, pkg: String, aliases: Map<String, String>, declared: Set<String>, taken: Set<Int>): List<Ref> {
+    private fun uses(
+        chain: MatchResult,
+        statement: Statement,
+        pkg: String,
+        aliases: Map<String, String>,
+        declared: Set<String>,
+        taken: Set<Int>,
+    ): List<Ref> {
         val offset = statement.start + chain.range.first
         val head = chain.value.substringBefore('.')
         val headRange = TextRange(offset, offset + head.length)
@@ -180,7 +225,10 @@ object Rego : Format("Rego", "Rego", "rego") {
     }
 
     /** The part of a chain after its head, at [base] in the file. */
-    private class MatchPath(private val path: String, private val base: Int) {
+    private class MatchPath(
+        private val path: String,
+        private val base: Int,
+    ) {
         fun segments(parent: String): List<Ref> {
             val names = SEGMENT.findAll(path).toList()
             return names.indices.map { index ->
@@ -192,20 +240,28 @@ object Rego : Format("Rego", "Rego", "rego") {
     }
 
     /** `a.b.rule`: the rule of package `a.b`, else the `package a.b.rule` lines. */
-    private fun dataPath(file: PsiFile, path: String): List<PsiElement> {
+    private fun dataPath(
+        file: PsiFile,
+        path: String,
+    ): List<PsiElement> {
         val pkg = path.substringBeforeLast('.', "")
         return rule(file, "rule:$pkg.${path.substringAfterLast('.')}").ifEmpty { packageLines(file, path) }
     }
 
-    private fun rule(file: PsiFile, key: String): List<PsiElement> {
+    private fun rule(
+        file: PsiFile,
+        key: String,
+    ): List<PsiElement> {
         val qualified = key.removePrefix("rule:")
         val pkg = qualified.substringBeforeLast('.', "")
         val own = Fmt.declarations(listOf(file).filter { packageOf(it.text) == pkg }, Rego, key)
         return own.ifEmpty { Fmt.declarations(RegoPackages.files(file.project, pkg, qualified.substringAfterLast('.')), Rego, key) }
     }
 
-    private fun packageLines(file: PsiFile, pkg: String): List<PsiElement> =
-        Fmt.declarations(RegoPackages.files(file.project, pkg, pkg.substringAfterLast('.')), Rego, "pkg:$pkg")
+    private fun packageLines(
+        file: PsiFile,
+        pkg: String,
+    ): List<PsiElement> = Fmt.declarations(RegoPackages.files(file.project, pkg, pkg.substringAfterLast('.')), Rego, "pkg:$pkg")
 }
 
 /** The Rego files of a package, found through the word index and each file's `package` line. */
@@ -214,9 +270,18 @@ object RegoPackages {
     private const val MAX_FILES = 5000
 
     /** The files of [pkg] holding [word], in path order. */
-    fun files(project: Project, pkg: String, word: String): List<PsiFile> {
+    fun files(
+        project: Project,
+        pkg: String,
+        word: String,
+    ): List<PsiFile> {
         val candidates = linkedSetOf<VirtualFile>()
-        PsiSearchHelper.getInstance(project).processCandidateFilesForText(GlobalSearchScope.projectScope(project), UsageSearchContext.ANY, true, word) {
+        PsiSearchHelper.getInstance(project).processCandidateFilesForText(
+            GlobalSearchScope.projectScope(project),
+            UsageSearchContext.ANY,
+            true,
+            word,
+        ) {
             if (it.extension == Rego.extension) candidates.add(it)
             candidates.size < MAX_FILES
         }
@@ -224,8 +289,12 @@ object RegoPackages {
         return candidates.filter { packageOf(project, it) == pkg }.sortedBy { it.path }.mapNotNull { manager.findFile(it) }
     }
 
-    private fun packageOf(project: Project, file: VirtualFile): String {
-        val known = project.getUserData(CACHE) ?: ConcurrentHashMap<VirtualFile, Pair<Long, String>>().also { project.putUserData(CACHE, it) }
+    private fun packageOf(
+        project: Project,
+        file: VirtualFile,
+    ): String {
+        val known =
+            project.getUserData(CACHE) ?: ConcurrentHashMap<VirtualFile, Pair<Long, String>>().also { project.putUserData(CACHE, it) }
         known[file]?.takeIf { it.first == file.modificationStamp }?.let { return it.second }
         val pkg = Rego.packageOf(LoadTextUtil.loadText(file))
         known[file] = file.modificationStamp to pkg

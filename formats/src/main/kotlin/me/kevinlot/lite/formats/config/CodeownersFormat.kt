@@ -31,17 +31,29 @@ object Codeowners : Format("Codeowners", "CODEOWNERS", "CODEOWNERS") {
     )
 
     override val linker = object : Linker() {
-        override fun links(text: CharSequence, fileName: String) = Links(
-            paths = PATTERN.findAll(text).mapNotNull { it.groups[1] }.mapNotNull { pattern ->
-                if (pattern.value.any { it in "*?[" }) return@mapNotNull null
-                val literal = pattern.value.trim('/')
-                if (literal.isEmpty()) return@mapNotNull null
-                val start = pattern.range.first + (pattern.value.length - pattern.value.trimStart('/').length)
-                PathLink(TextRange(start, start + literal.length), literal.replace("\\", ""))
-            }.toList(),
-        )
+        override fun links(
+            text: CharSequence,
+            fileName: String,
+        ): Links {
+            return Links(
+                paths = PATTERN
+                    .findAll(text)
+                    .mapNotNull { it.groups[1] }
+                    .mapNotNull { pattern ->
+                        if (pattern.value.any { it in "*?[" }) return@mapNotNull null
+                        val literal = pattern.value.trim('/')
+                        if (literal.isEmpty()) return@mapNotNull null
+                        val start = pattern.range.first + (pattern.value.length - pattern.value.trimStart('/').length)
+                        PathLink(TextRange(start, start + literal.length), literal.replace("\\", ""))
+                    }
+                    .toList(),
+            )
+        }
 
-        override fun resolvePath(file: PsiFile, path: String): PsiFileSystemItem? {
+        override fun resolvePath(
+            file: PsiFile,
+            path: String,
+        ): PsiFileSystemItem? {
             val folder = file.originalFile.virtualFile?.parent ?: return null
             val root = folder.parent?.takeIf { folder.name in HOLDERS } ?: folder
             val target = root.findFileByRelativePath(path) ?: return null

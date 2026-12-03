@@ -21,18 +21,79 @@ object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
     override val nameCategories = setOf(Cat.WORD)
 
     private val DIAGRAMS = listOf(
-        "C4Component", "C4Container", "C4Context", "C4Deployment", "C4Dynamic", "architecture-beta", "block-beta", "classDiagram", "classDiagram-v2",
-        "erDiagram", "flowchart", "gantt", "gitGraph", "graph", "journey", "kanban", "mindmap", "packet-beta", "pie", "quadrantChart",
-        "requirementDiagram", "sankey-beta", "sequenceDiagram", "stateDiagram", "stateDiagram-v2", "timeline", "xychart-beta", "zenuml",
+        "C4Component",
+        "C4Container",
+        "C4Context",
+        "C4Deployment",
+        "C4Dynamic",
+        "architecture-beta",
+        "block-beta",
+        "classDiagram",
+        "classDiagram-v2",
+        "erDiagram",
+        "flowchart",
+        "gantt",
+        "gitGraph",
+        "graph",
+        "journey",
+        "kanban",
+        "mindmap",
+        "packet-beta",
+        "pie",
+        "quadrantChart",
+        "requirementDiagram",
+        "sankey-beta",
+        "sequenceDiagram",
+        "stateDiagram",
+        "stateDiagram-v2",
+        "timeline",
+        "xychart-beta",
+        "zenuml",
     )
     private val KEYWORDS = listOf(
-        "Note", "accDescr", "accTitle", "activate", "actor", "alt", "and", "as", "autonumber", "box", "break", "class", "classDef", "click", "critical",
-        "deactivate", "direction", "else", "end", "left", "linkStyle", "loop", "namespace", "note", "of", "opt", "option", "over", "par", "participant",
-        "rect", "right", "section", "state", "style", "subgraph", "title",
+        "Note",
+        "accDescr",
+        "accTitle",
+        "activate",
+        "actor",
+        "alt",
+        "and",
+        "as",
+        "autonumber",
+        "box",
+        "break",
+        "class",
+        "classDef",
+        "click",
+        "critical",
+        "deactivate",
+        "direction",
+        "else",
+        "end",
+        "left",
+        "linkStyle",
+        "loop",
+        "namespace",
+        "note",
+        "of",
+        "opt",
+        "option",
+        "over",
+        "par",
+        "participant",
+        "rect",
+        "right",
+        "section",
+        "state",
+        "style",
+        "subgraph",
+        "title",
     )
     private val DIRECTIONS = setOf("BT", "LR", "RL", "TB", "TD")
+
     /** The diagram types whose identifiers name things; a `{ … }` block holds other names in a state diagram only. */
-    private val LINKED = setOf("classDiagram", "classDiagram-v2", "erDiagram", "flowchart", "graph", "sequenceDiagram", "stateDiagram", "stateDiagram-v2")
+    private val LINKED =
+        setOf("classDiagram", "classDiagram-v2", "erDiagram", "flowchart", "graph", "sequenceDiagram", "stateDiagram", "stateDiagram-v2")
     private val COLON_STARTS_TEXT = LINKED - setOf("flowchart", "graph")
     private val BLOCK_HOLDS_TEXT = setOf("classDiagram", "classDiagram-v2", "erDiagram")
     private val STYLED = setOf("flowchart", "graph", "stateDiagram", "stateDiagram-v2")
@@ -48,6 +109,7 @@ object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
     private val COMMENT = Regex("""%%[^\n]*""")
     private val FIRST_WORD = Regex("""[A-Za-z][\w-]*""")
     private val FRONT_MATTER = Regex("""\A\s*---[ \t]*\n[\s\S]*?\n---[ \t]*(?:\n|\z)""")
+
     /** Lines that hold free text after their keyword, or a name followed by text. */
     private val FREE_TEXT = Regex(
         """(?m)^[ \t]*(?:(?:accDescr|accTitle|alt|and|autonumber|box|break|critical|direction|else|linkStyle|loop|opt|option|par|rect""" +
@@ -72,13 +134,18 @@ object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
     )
 
     override val linker = object : Linker() {
-        override fun links(text: CharSequence, fileName: String): Links {
+        override fun links(
+            text: CharSequence,
+            fileName: String,
+        ): Links {
             val start = FRONT_MATTER.find(text)?.range?.last?.plus(1) ?: 0
             val body = text.substring(start)
             val type = COMMENT.replace(body, "").lineSequence().firstNotNullOfOrNull { FIRST_WORD.find(it)?.value } ?: return Links()
             if (type !in LINKED) return Links()
 
-            val classes = CLASS_DEF.findAll(body).mapNotNull { it.groups[1] }
+            val classes = CLASS_DEF
+                .findAll(body)
+                .mapNotNull { it.groups[1] }
                 .flatMap { names -> WORD.findAll(names.value).map { range(start + names.range.first, it) to it.value } }
             val styled = type in STYLED
             val classUses = CLASS_SUFFIX.findAll(body).mapNotNull { it.groups[1] }.map { range(start, it) to it.value } +
@@ -87,9 +154,12 @@ object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
 
             val live = live(body, type)
             val header = live.indexOf(type).takeIf { it >= 0 }?.let { it + type.length } ?: 0
-            val names = WORD.findAll(live, header)
+            val names = WORD
+                .findAll(live, header)
                 .filter { it.value !in KEYWORDS && it.value !in DIRECTIONS && start + it.range.first !in taken }
-                .map { range(start, it.groups[0] ?: return@map null) to it.value }.filterNotNull().toList()
+                .map { range(start, it.groups[0] ?: return@map null) to it.value }
+                .filterNotNull()
+                .toList()
             val firsts = names.distinctBy { it.second }.toSet()
             return Links(
                 decls = firsts.map { (range, name) -> Decl(range, "node:$name") } +
@@ -100,18 +170,33 @@ object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
         }
     }
 
-    private fun range(base: Int, group: MatchGroup) = TextRange(base + group.range.first, base + group.range.last + 1)
-    private fun range(base: Int, match: MatchResult) = TextRange(base + match.range.first, base + match.range.last + 1)
+    private fun range(
+        base: Int,
+        group: MatchGroup,
+    ) = TextRange(base + group.range.first, base + group.range.last + 1)
+
+    private fun range(
+        base: Int,
+        match: MatchResult,
+    ) = TextRange(base + match.range.first, base + match.range.last + 1)
 
     /** [body] at the same offsets, with everything that is text and not a name blanked. */
-    private fun live(body: String, type: String): String {
+    private fun live(
+        body: String,
+        type: String,
+    ): String {
         val blanked = StringBuilder(body)
+
         fun blank(range: IntRange) = range.forEach { if (blanked[it] != '\n') blanked[it] = ' ' }
+
         fun blankAll(pattern: Regex) = pattern.findAll(blanked).toList().forEach { blank(it.range) }
-        fun blankGroups(pattern: Regex) = pattern.findAll(blanked).toList().forEach { match ->
-            val groups = match.groups.drop(1).filterNotNull()
-            if (groups.isEmpty()) blank(match.range)
-            groups.forEach { blank(it.range) }
+
+        fun blankGroups(pattern: Regex) {
+            pattern.findAll(blanked).toList().forEach { match ->
+                val groups = match.groups.drop(1).filterNotNull()
+                if (groups.isEmpty()) blank(match.range)
+                groups.forEach { blank(it.range) }
+            }
         }
         blankAll(COMMENT)
         blankAll(NOTE_BLOCK)

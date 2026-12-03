@@ -12,7 +12,11 @@ private val SHEBANG = Regex("""^#![^\n]*\bfish\b""")
 
 /** A fish script without extension is recognised by its `#!` line (see ShShebangDetector for why not `hashBangs`). */
 class FishShebangDetector : FileTypeRegistry.FileTypeDetector {
-    override fun detect(file: VirtualFile, firstBytes: ByteSequence, firstCharsIfText: CharSequence?): FileType? {
+    override fun detect(
+        file: VirtualFile,
+        firstBytes: ByteSequence,
+        firstCharsIfText: CharSequence?,
+    ): FileType? {
         val firstLine = firstCharsIfText?.lineSequence()?.firstOrNull() ?: return null
         return FishFileType.takeIf { file.extension == null && SHEBANG.containsMatchIn(firstLine) }
     }

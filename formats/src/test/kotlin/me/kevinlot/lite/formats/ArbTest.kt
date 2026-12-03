@@ -22,7 +22,10 @@ class ArbTest : FmtTestCase() {
     """
 
     fun `test tokens`() = tokens("app_en.arb", "{ \"a\": \"b\", \"@a\": { \"n\": 1, \"t\": true } }\n").let {
-        assertEquals(listOf("\"a\"", "\"@a\"", "\"n\"", "\"t\""), it.filter { token -> token.first == Cat.KEY }.map { token -> token.second })
+        assertEquals(
+            listOf("\"a\"", "\"@a\"", "\"n\"", "\"t\""),
+            it.filter { token -> token.first == Cat.KEY }.map { token -> token.second },
+        )
         assertToken(it, Cat.STRING, "\"b\"")
         assertToken(it, Cat.NUMBER, "1")
         assertToken(it, Cat.CONSTANT, "true")

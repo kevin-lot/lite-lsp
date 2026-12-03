@@ -21,7 +21,13 @@ import me.kevinlot.lite.formats.ranges
  * CSS: `var(--x)` → `--x:`; `@import`/`url()` → the file. SCSS adds `$x`, `@mixin`/`@include`, `@function`, `@use`;
  * the indented Sass syntax ([indented]) also `=mixin` / `+mixin`, without braces and semicolons.
  */
-open class StyleFormat(id: String, display: String, ext: String, private val scss: Boolean, private val indented: Boolean = false) : Format(id, display, ext) {
+open class StyleFormat(
+    id: String,
+    display: String,
+    ext: String,
+    private val scss: Boolean,
+    private val indented: Boolean = false,
+) : Format(id, display, ext) {
     override val blockComment = "/*" to "*/"
     override val lineComment: String? = "//".takeIf { scss }
     override val nameCategories = setOf(Cat.VARIABLE, Cat.WORD, Cat.STRING, Cat.DECL, Cat.FUNCTION)
@@ -45,7 +51,10 @@ open class StyleFormat(id: String, display: String, ext: String, private val scs
         Rule("""-?(?:\d+\.?\d*|\.\d+)(?:%|[a-zA-Z]+)?""", Cat.NUMBER),
     )
     override val linker: Linker = object : Linker() {
-        override fun links(text: CharSequence, fileName: String): Links {
+        override fun links(
+            text: CharSequence,
+            fileName: String,
+        ): Links {
             val decls = mutableListOf<Decl>()
             val refs = mutableListOf<Ref>()
             PROPERTY.ranges(text).forEach { (r, n) -> decls += Decl(r, "prop:$n") }
@@ -65,20 +74,31 @@ open class StyleFormat(id: String, display: String, ext: String, private val scs
                 // calls of @function: not mixin heads (`@mixin card(`, `=rounded(`, `+rounded(`) nor CSS functions
                 CALL.ranges(text).filter { (_, n) -> n !in CSS_FUNCTIONS }.forEach { (r, n) -> refs += Ref(r, listOf("fn:$n")) }
             }
-            val paths = (IMPORT.ranges(text) + URL.ranges(text)).filter { (_, p) -> !NOT_A_FILE.containsMatchIn(p) }
-                .map { (r, p) -> PathLink(r, p) }.toList()
+            val paths = (IMPORT.ranges(text) + URL.ranges(text))
+                .filter { (_, p) -> !NOT_A_FILE.containsMatchIn(p) }
+                .map { (r, p) -> PathLink(r, p) }
+                .toList()
             return Links(decls, refs, paths)
         }
 
         /** SCSS partials: `@use "base"` is `_base.scss`. */
-        override fun resolvePath(file: PsiFile, path: String): PsiFileSystemItem? {
+        override fun resolvePath(
+            file: PsiFile,
+            path: String,
+        ): PsiFileSystemItem? {
             super.resolvePath(file, path)?.let { return it }
             if (!scss) return null
             val name = path.substringAfterLast('/')
             val dir = path.removeSuffix(name)
             return listOf(
-                "$dir$name.scss", "${dir}_$name.scss", "$dir$name.sass", "${dir}_$name.sass", "${dir}_$name",
-                "$dir$name/_index.scss", "$dir$name/_index.sass", "$dir$name.css",
+                "$dir$name.scss",
+                "${dir}_$name.scss",
+                "$dir$name.sass",
+                "${dir}_$name.sass",
+                "${dir}_$name",
+                "$dir$name/_index.scss",
+                "$dir$name/_index.sass",
+                "$dir$name.css",
             )
                 .firstNotNullOfOrNull { super.resolvePath(file, it) }
         }
@@ -88,8 +108,10 @@ open class StyleFormat(id: String, display: String, ext: String, private val scs
             val project = file.project
             val manager = PsiManager.getInstance(project)
             val own = super.scope(file)
-            val all = listOf(Css, Scss, Sass).flatMap { f -> FileTypeIndex.getFiles(FMT_FILE_TYPES.getValue(f), GlobalSearchScope.projectScope(project)) }
-                .take(500).mapNotNull { manager.findFile(it) }
+            val all = listOf(Css, Scss, Sass)
+                .flatMap { f -> FileTypeIndex.getFiles(FMT_FILE_TYPES.getValue(f), GlobalSearchScope.projectScope(project)) }
+                .take(500)
+                .mapNotNull { manager.findFile(it) }
             return own + all
         }
     }
@@ -112,13 +134,73 @@ open class StyleFormat(id: String, display: String, ext: String, private val scs
 }
 
 private val CSS_FUNCTIONS = setOf(
-    "var", "calc", "min", "max", "clamp", "url", "rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color", "color-mix",
-    "linear-gradient", "radial-gradient", "conic-gradient", "repeating-linear-gradient", "translate", "translateX", "translateY", "rotate",
-    "scale", "skew", "matrix", "perspective", "cubic-bezier", "steps", "attr", "env", "format", "local", "image-set", "minmax", "repeat",
-    "fit-content", "blur", "brightness", "contrast", "drop-shadow", "grayscale", "opacity", "saturate", "sepia", "not", "is", "where", "has",
-    "nth-child", "nth-of-type", "lang", "dir", "if", "map-get", "darken", "lighten", "mix", "percentage", "round", "abs",
+    "var",
+    "calc",
+    "min",
+    "max",
+    "clamp",
+    "url",
+    "rgb",
+    "rgba",
+    "hsl",
+    "hsla",
+    "hwb",
+    "lab",
+    "lch",
+    "oklab",
+    "oklch",
+    "color",
+    "color-mix",
+    "linear-gradient",
+    "radial-gradient",
+    "conic-gradient",
+    "repeating-linear-gradient",
+    "translate",
+    "translateX",
+    "translateY",
+    "rotate",
+    "scale",
+    "skew",
+    "matrix",
+    "perspective",
+    "cubic-bezier",
+    "steps",
+    "attr",
+    "env",
+    "format",
+    "local",
+    "image-set",
+    "minmax",
+    "repeat",
+    "fit-content",
+    "blur",
+    "brightness",
+    "contrast",
+    "drop-shadow",
+    "grayscale",
+    "opacity",
+    "saturate",
+    "sepia",
+    "not",
+    "is",
+    "where",
+    "has",
+    "nth-child",
+    "nth-of-type",
+    "lang",
+    "dir",
+    "if",
+    "map-get",
+    "darken",
+    "lighten",
+    "mix",
+    "percentage",
+    "round",
+    "abs",
 )
 
 object Css : StyleFormat("Css", "CSS", "css", scss = false)
+
 object Scss : StyleFormat("Scss", "SCSS", "scss", scss = true)
+
 object Sass : StyleFormat("Sass", "Sass", "sass", scss = true, indented = true)

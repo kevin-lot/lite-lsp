@@ -18,7 +18,10 @@ import com.intellij.psi.xml.XmlText
 class HtmlInjector : MultiHostInjector {
     override fun elementsToInjectIn(): List<Class<out PsiElement>> = listOf(XmlText::class.java, XmlAttributeValue::class.java)
 
-    override fun getLanguagesToInject(registrar: MultiHostRegistrar, context: PsiElement) {
+    override fun getLanguagesToInject(
+        registrar: MultiHostRegistrar,
+        context: PsiElement,
+    ) {
         val host = context as? PsiLanguageInjectionHost ?: return
         val id = languageFor(context) ?: return
         val language = Language.findLanguageByID(id) ?: return
@@ -33,18 +36,22 @@ class HtmlInjector : MultiHostInjector {
     fun languageFor(context: PsiElement): String? {
         if (context.containingFile?.language?.id?.let { it == "HTML" || it == "XHTML" || it.endsWith("HTML") } != true) return null
         return when (context) {
-            is XmlText -> context.parentTag?.let { tag ->
-                when (tag.name.lowercase()) {
-                    "script" -> scriptLanguage(tag)
-                    "style" -> "LiteCss"
-                    else -> null
+            is XmlText -> {
+                context.parentTag?.let { tag ->
+                    when (tag.name.lowercase()) {
+                        "script" -> scriptLanguage(tag)
+                        "style" -> "LiteCss"
+                        else -> null
+                    }
                 }
             }
-            is XmlAttributeValue -> (context.parent as? XmlAttribute)?.name?.lowercase()?.let { name ->
-                when {
-                    name == "style" -> "LiteCss"
-                    name.startsWith("on") && name.length > 2 -> "LiteTypeScript"
-                    else -> null
+            is XmlAttributeValue -> {
+                (context.parent as? XmlAttribute)?.name?.lowercase()?.let { name ->
+                    when {
+                        name == "style" -> "LiteCss"
+                        name.startsWith("on") && name.length > 2 -> "LiteTypeScript"
+                        else -> null
+                    }
                 }
             }
             else -> null
