@@ -12,16 +12,19 @@ abstract class PbTestCase : BasePlatformTestCase() {
 
     protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
 
-    protected fun definitions(code: String): List<PbDefinition> =
-        PsiTreeUtil.findChildrenOfType(myFixture.configureByText("a.proto", code), PbDefinition::class.java).toList()
+    protected fun definitions(code: String): List<PbDefinition> {
+        return PsiTreeUtil.findChildrenOfType(myFixture.configureByText("a.proto", code), PbDefinition::class.java).toList()
+    }
 
     protected fun referenceAt(code: String): PsiPolyVariantReference {
         val file = myFixture.configureByText("a.proto", code.replace("<ref>", ""))
-        return generateSequence(file.findElementAt(code.indexOf("<ref>"))) { it.parent }.takeWhile { it !is PsiFile }
+        return generateSequence(file.findElementAt(code.indexOf("<ref>"))) { it.parent }
+            .takeWhile { it !is PsiFile }
             .firstNotNullOf { it.reference } as PsiPolyVariantReference
     }
 
-    protected val sample = """
+    protected val sample =
+        """
         syntax = "proto2";
         package shapes;
         message Shape {
@@ -31,5 +34,5 @@ abstract class PbTestCase : BasePlatformTestCase() {
           enum Kind { KIND_A = 0; }
         }
         service Shapes { rpc Get(Shape) returns (Shape); }
-    """.trimIndent()
+        """.trimIndent()
 }

@@ -22,7 +22,13 @@ class PbFindUsagesTest : PbTestCase() {
         myFixture.addFileToProject("b.proto", "import \"types.proto\";\nmessage B { Id id = 1; repeated Id ids = 2; }\n")
         val id = PsiTreeUtil.findChildOfType(types, PbDefinition::class.java)!!
         assertEquals(3, ReferencesSearch.search(id, GlobalSearchScope.projectScope(project)).findAll().size)
-        assertEquals(1, ReferencesSearch.search(id, GlobalSearchScope.filesScope(project, listOf(myFixture.findFileInTempDir("a.proto")))).findAll().size)
+        assertEquals(
+            1,
+            ReferencesSearch
+                .search(id, GlobalSearchScope.filesScope(project, listOf(myFixture.findFileInTempDir("a.proto"))))
+                .findAll()
+                .size,
+        )
     }
 
     fun `test find usages of a nested message`() {
@@ -40,7 +46,8 @@ class PbFindUsagesTest : PbTestCase() {
             "package acme;\nimport \"google/protobuf/descriptor.proto\";\nextend google.protobuf.FieldOptions { optional bool secret = 50000; }\n",
         )
         myFixture.addFileToProject(
-            "m.proto", "package acme;\nimport \"opts.proto\";\nmessage M {\n  string pwd = 1 [(acme.secret) = true];\n  string pin = 2 [(secret) = true];\n}\n",
+            "m.proto",
+            "package acme;\nimport \"opts.proto\";\nmessage M {\n  string pwd = 1 [(acme.secret) = true];\n  string pin = 2 [(secret) = true];\n}\n",
         )
         val secret = PsiTreeUtil.findChildrenOfType(opts, PbDefinition::class.java).single()
         assertEquals(2, ReferencesSearch.search(secret, GlobalSearchScope.projectScope(project)).findAll().size)

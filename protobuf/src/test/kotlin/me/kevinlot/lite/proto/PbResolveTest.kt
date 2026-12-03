@@ -12,7 +12,9 @@ class PbResolveTest : PbTestCase() {
 
     fun `test nested type qualified`() = one("message Outer { message <def>Inner {} }\nmessage User { Outer.<ref>Inner inner = 1; }")
 
-    fun `test qualifier segment is the outer message`() = one("message <def>Outer { message Inner {} }\nmessage User { <ref>Outer.Inner inner = 1; }")
+    fun `test qualifier segment is the outer message`() {
+        one("message <def>Outer { message Inner {} }\nmessage User { <ref>Outer.Inner inner = 1; }")
+    }
 
     fun `test innermost scope wins`() = one("message Id {}\nmessage Outer {\n  message <def>Id {}\n  <ref>Id id = 1;\n}")
 
@@ -46,7 +48,8 @@ class PbResolveTest : PbTestCase() {
     fun `test extend target`() = one("message <def>Base { extensions 100 to max; }\nextend <ref>Base { optional int32 x = 100; }")
 
     fun `test custom option`() = check(
-        "opts.proto" to "package acme;\nimport \"google/protobuf/descriptor.proto\";\nextend google.protobuf.FieldOptions { optional bool <def>secret = 50000; }",
+        "opts.proto" to
+            "package acme;\nimport \"google/protobuf/descriptor.proto\";\nextend google.protobuf.FieldOptions { optional bool <def>secret = 50000; }",
         "m.proto" to "package acme;\nimport \"opts.proto\";\nmessage M { optional string pwd = 1 [(acme.<ref>secret) = true]; }",
     )
 
@@ -58,7 +61,11 @@ class PbResolveTest : PbTestCase() {
         assertEmpty(PbResolver.resolve(path))
     }
 
-    fun `test import`() = resolve.toFile("common/types.proto", "common/types.proto" to "message Id {}", "api/svc.proto" to "import \"<ref>common/types.proto\";")
+    fun `test import`() = resolve.toFile(
+        "common/types.proto",
+        "common/types.proto" to "message Id {}",
+        "api/svc.proto" to "import \"<ref>common/types.proto\";",
+    )
 
     fun `test well-known type is bundled`() {
         myFixture.configureByText("a.proto", "import \"google/protobuf/timestamp.proto\";\nmessage M { google.protobuf.Timestamp at = 1; }")
@@ -86,7 +93,9 @@ class PbResolveTest : PbTestCase() {
         "api.proto" to "package acme.api;\nimport \"common.proto\";\nmessage M {\n  string common = 1;\n  common.<ref>Id id = 2;\n}",
     )
 
-    fun `test field named like a type does not hide it`() = one("message <def>Status {}\nmessage M {\n  string Status = 1;\n  <ref>Status other = 2;\n}")
+    fun `test field named like a type does not hide it`() {
+        one("message <def>Status {}\nmessage M {\n  string Status = 1;\n  <ref>Status other = 2;\n}")
+    }
 
     fun `test first scope knowing the first component decides`() {
         val reference = referenceAt("message Outer { message Inner {} }\nmessage M {\n  message Outer {}\n  Outer.<ref>Inner inner = 1;\n}")
@@ -112,7 +121,9 @@ class PbResolveTest : PbTestCase() {
 
     fun `test oneof field type`() = one("message <def>Id {}\nmessage M { oneof key { <ref>Id id = 1; string name = 2; } }")
 
-    fun `test rpc streamed response type`() = one("message Req {}\nmessage <def>Res {}\nservice S { rpc Get(stream Req) returns (stream <ref>Res); }")
+    fun `test rpc streamed response type`() {
+        one("message Req {}\nmessage <def>Res {}\nservice S { rpc Get(stream Req) returns (stream <ref>Res); }")
+    }
 
     fun `test type of a nested extension`() = one(
         "message Base { extensions 100 to max; }\nmessage <def>Id {}\nmessage M { extend Base { optional <ref>Id id = 100; } }",
@@ -121,13 +132,24 @@ class PbResolveTest : PbTestCase() {
     fun `test well-known import`() {
         val target = referenceAt("import \"<ref>google/protobuf/duration.proto\";").multiResolve(false).single().element as PbFile
         assertEquals("duration.proto", target.name)
-        assertEquals(listOf("Duration"), PbResolver.ownSymbols(target).filter { it.kind == Kind.TYPE }.map { it.fullName.substringAfterLast('.') })
+        assertEquals(
+            listOf("Duration"),
+            PbResolver.ownSymbols(target).filter { it.kind == Kind.TYPE }.map { it.fullName.substringAfterLast('.') },
+        )
     }
 
     fun `test full names follow protoc`() = assertEquals(
         listOf(
-            "shapes.Shape", "shapes.Shape.Corner", "shapes.Shape.Corner.x", "shapes.Shape.form", "shapes.Shape.name", "shapes.Shape.tags",
-            "shapes.Shape.Kind", "shapes.Shape.KIND_A", "shapes.Shapes", "shapes.Shapes.Get",
+            "shapes.Shape",
+            "shapes.Shape.Corner",
+            "shapes.Shape.Corner.x",
+            "shapes.Shape.form",
+            "shapes.Shape.name",
+            "shapes.Shape.tags",
+            "shapes.Shape.Kind",
+            "shapes.Shape.KIND_A",
+            "shapes.Shapes",
+            "shapes.Shapes.Get",
         ),
         definitions(sample).map { it.fullName },
     )

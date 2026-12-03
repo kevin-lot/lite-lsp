@@ -2,8 +2,8 @@ package me.kevinlot.lite.proto
 
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
-import me.kevinlot.lite.core.ModuleRoots
 import me.kevinlot.lite.core.BuildManifests
+import me.kevinlot.lite.core.ModuleRoots
 import me.kevinlot.lite.core.dirs
 
 /** The roots of a Buf workspace (`buf.yaml`): the `path:` of each of its `modules:` (v2), else its own folder (v1). */
@@ -13,7 +13,9 @@ class BufManifests : BuildManifests() {
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {
         val text = VfsUtilCore.loadText(manifest)
         val modules = MODULES.find(text)?.groupValues?.get(1) ?: return ModuleRoots(sources = manifest.parent.dirs(""))
-        return ModuleRoots(sources = manifest.parent.dirs(PATH.findAll(modules).map { it.groupValues[1].removePrefix("./").trimEnd('/') }.toList()))
+        return ModuleRoots(
+            sources = manifest.parent.dirs(PATH.findAll(modules).map { it.groupValues[1].removePrefix("./").trimEnd('/') }.toList()),
+        )
     }
 
     private companion object {

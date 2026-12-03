@@ -1,6 +1,5 @@
 package me.kevinlot.lite.proto
 
-
 /** Rename. */
 class PbRenameTest : PbTestCase() {
     fun `test import reference covers the path and is not renamed`() {
@@ -20,7 +19,10 @@ class PbRenameTest : PbTestCase() {
     }
 
     fun `test rename extension follows option names`() {
-        val use = myFixture.addFileToProject("m.proto", "package acme;\nimport \"opts.proto\";\nmessage M { string pwd = 1 [(acme.secret) = true]; }\n")
+        val use = myFixture.addFileToProject(
+            "m.proto",
+            "package acme;\nimport \"opts.proto\";\nmessage M { string pwd = 1 [(acme.secret) = true]; }\n",
+        )
         myFixture.configureByText(
             "opts.proto",
             "package acme;\nimport \"google/protobuf/descriptor.proto\";\nextend google.protobuf.FieldOptions { optional bool sec<caret>ret = 50000; }\n",
@@ -30,7 +32,10 @@ class PbRenameTest : PbTestCase() {
     }
 
     fun `test rename nested message from a qualified use`() {
-        myFixture.configureByText("a.proto", "message Outer {\n  message Inner {}\n  Inner own = 1;\n}\nmessage M { Outer.In<caret>ner inner = 1; }\n")
+        myFixture.configureByText(
+            "a.proto",
+            "message Outer {\n  message Inner {}\n  Inner own = 1;\n}\nmessage M { Outer.In<caret>ner inner = 1; }\n",
+        )
         myFixture.renameElementAtCaret("Part")
         myFixture.checkResult("message Outer {\n  message Part {}\n  Part own = 1;\n}\nmessage M { Outer.Part inner = 1; }\n")
     }

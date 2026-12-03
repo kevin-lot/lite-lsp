@@ -6,7 +6,9 @@ import com.intellij.psi.util.PsiTreeUtil
 /** The parser: the tree of valid and broken code. */
 class PbParserTest : PbTestCase() {
     fun `test parses an edition file`() {
-        val file = myFixture.configureByText("a.proto", """
+        val file = myFixture.configureByText(
+            "a.proto",
+            """
             edition = "2023";
             package shapes;
             option features.field_presence = IMPLICIT;
@@ -14,12 +16,15 @@ class PbParserTest : PbTestCase() {
               string name = 1 [features.field_presence = EXPLICIT];
               repeated int32 sides = 2 [features.repeated_field_encoding = EXPANDED];
             }
-        """.trimIndent())
+            """.trimIndent(),
+        )
         assertNull(PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)?.let { "${it.errorDescription} at ${it.textOffset}" })
     }
 
     fun `test parses proto3`() {
-        val file = myFixture.configureByText("a.proto", """
+        val file = myFixture.configureByText(
+            "a.proto",
+            """
             syntax = "proto3";
             package shapes.v1;
             import "google/protobuf/timestamp.proto";
@@ -33,12 +38,15 @@ class PbParserTest : PbTestCase() {
             service Shapes {
               rpc Watch(stream Shape) returns (stream Shape);
             }
-        """.trimIndent())
+            """.trimIndent(),
+        )
         assertNull(PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)?.let { "${it.errorDescription} at ${it.textOffset}" })
     }
 
     fun `test parses proto2 proto3 and editions`() {
-        val file = myFixture.configureByText("a.proto", """
+        val file = myFixture.configureByText(
+            "a.proto",
+            """
             syntax = "proto2";
             package demo.v1;
             import public "other.proto";
@@ -61,7 +69,8 @@ class PbParserTest : PbTestCase() {
               rpc Get(Outer) returns (stream Outer.Inner) { option idempotency_level = NO_SIDE_EFFECTS; }
             }
             message message { optional string enum = 1; }
-        """.trimIndent())
+            """.trimIndent(),
+        )
         assertNull(PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)?.let { "${it.errorDescription} at ${it.textOffset}" })
     }
 

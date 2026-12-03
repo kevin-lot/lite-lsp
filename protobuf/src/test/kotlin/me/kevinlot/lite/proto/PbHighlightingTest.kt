@@ -17,14 +17,16 @@ class PbHighlightingTest : PbTestCase() {
     }
 
     fun `test declarations and type names are colored by kind`() = assertEquals(
-        "Corner:TYPE_DECL int32:KEYWORD x:FIELD form:FIELD string:KEYWORD name:FIELD string:KEYWORD int32:KEYWORD tags:FIELD Kind:TYPE_DECL " +
-            "KIND_A:ENUM_VALUE Shapes:TYPE_DECL Get:METHOD Shape:TYPE_REF Shape:TYPE_REF",
+        "Corner:TYPE_DECL int32:KEYWORD x:FIELD form:FIELD string:KEYWORD name:FIELD string:KEYWORD int32:KEYWORD tags:FIELD " +
+            "Kind:TYPE_DECL KIND_A:ENUM_VALUE Shapes:TYPE_DECL Get:METHOD Shape:TYPE_REF Shape:TYPE_REF",
         annotated(sample).removePrefix("Shape:TYPE_DECL "),
     )
 
     fun `test option names are colored`() = assertEquals(
         "java_package:OPTION M:TYPE_DECL (acme.audited):OPTION string:KEYWORD name:FIELD deprecated:OPTION",
-        annotated("option java_package = \"acme\";\nmessage M {\n  option (acme.audited) = true;\n  string name = 1 [deprecated = true];\n}"),
+        annotated(
+            "option java_package = \"acme\";\nmessage M {\n  option (acme.audited) = true;\n  string name = 1 [deprecated = true];\n}",
+        ),
     )
 
     fun `test tokens are colored`() = assertEquals(

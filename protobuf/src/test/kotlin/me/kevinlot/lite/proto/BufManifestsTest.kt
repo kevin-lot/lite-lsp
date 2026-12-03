@@ -5,7 +5,12 @@ import me.kevinlot.lite.core.rootsBelow
 
 class BufManifestsTest : BasePlatformTestCase() {
     fun `test the modules of a v2 workspace`() {
-        val manifest = myFixture.addFileToProject("a/buf.yaml", "version: v2\nmodules:\n  - path: proto\n  - path: ./vendor/googleapis # vendored\nlint:\n  use: [STANDARD]\n").virtualFile
+        val manifest = myFixture
+            .addFileToProject(
+                "a/buf.yaml",
+                "version: v2\nmodules:\n  - path: proto\n  - path: ./vendor/googleapis # vendored\nlint:\n  use: [STANDARD]\n",
+            )
+            .virtualFile
         listOf("proto/x.proto", "vendor/googleapis/y.proto").forEach { myFixture.addFileToProject("a/$it", "") }
         assertEquals(listOf("SOURCE proto", "SOURCE vendor/googleapis"), BufManifests().rootsBelow(manifest))
     }
