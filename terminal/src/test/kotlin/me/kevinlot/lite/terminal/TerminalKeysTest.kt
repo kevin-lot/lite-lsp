@@ -5,10 +5,6 @@ import com.intellij.openapi.util.SystemInfo
 import com.intellij.terminal.frontend.view.TerminalKeyEventImpl
 import com.intellij.terminal.frontend.view.TerminalKeyEventsListener
 import com.intellij.terminal.frontend.view.TerminalView
-import java.awt.event.InputEvent
-import java.awt.event.KeyEvent
-import java.lang.reflect.Proxy
-import javax.swing.JPanel
 import org.jetbrains.plugins.terminal.view.TerminalOffset
 import org.jetbrains.plugins.terminal.view.TerminalOutputModel
 import org.junit.Assert.assertEquals
@@ -18,6 +14,10 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import java.awt.event.InputEvent
+import java.awt.event.KeyEvent
+import java.lang.reflect.Proxy
+import javax.swing.JPanel
 
 class TerminalKeysTest {
     private val cmd = InputEvent.META_DOWN_MASK
@@ -69,7 +69,9 @@ class TerminalKeysTest {
 
     @Test
     fun `other control keys and cmd with a letter are left to the terminal`() {
-        listOf(KeyEvent.VK_C, KeyEvent.VK_D, KeyEvent.VK_E, KeyEvent.VK_LEFT, KeyEvent.VK_SPACE).forEach { assertNull(TerminalKeys.sequence(it, ctrl, mac = true)) }
+        listOf(KeyEvent.VK_C, KeyEvent.VK_D, KeyEvent.VK_E, KeyEvent.VK_LEFT, KeyEvent.VK_SPACE).forEach {
+            assertNull(TerminalKeys.sequence(it, ctrl, mac = true))
+        }
         assertNull(TerminalKeys.sequence(KeyEvent.VK_A, ctrl or InputEvent.SHIFT_DOWN_MASK, mac = false))
         listOf(KeyEvent.VK_A, KeyEvent.VK_E, KeyEvent.VK_W).forEach { assertNull(TerminalKeys.sequence(it, cmd, mac = true)) }
     }
@@ -133,7 +135,12 @@ private class FakeTerminal {
 
     val view: TerminalView = fake { proxy, name, args ->
         when (name) {
-            "addKeyEventsListener" -> null.also { parents += args[0] as Disposable; listeners += args[1] as TerminalKeyEventsListener }
+            "addKeyEventsListener" -> {
+                null.also {
+                    parents += args[0] as Disposable
+                    listeners += args[1] as TerminalKeyEventsListener
+                }
+            }
             "equals" -> proxy === args[0]
             "hashCode" -> System.identityHashCode(proxy)
             "sendText" -> null.also { sent += args[0] as String }
@@ -141,16 +148,30 @@ private class FakeTerminal {
         }
     }
 
-    fun key(id: Int, keyCode: Int, modifiers: Int): Boolean {
+    fun key(
+        id: Int,
+        keyCode: Int,
+        modifiers: Int,
+    ): Boolean {
         val awt = KeyEvent(JPanel(), id, 0, modifiers, keyCode, KeyEvent.CHAR_UNDEFINED)
         val output: TerminalOutputModel = fake { _, name, _ -> error("unexpected call: $name") }
         return listeners.single().beforeKeyEvent(TerminalKeyEventImpl(awt, TerminalOffset.ZERO, output))
     }
 
-    fun press(keyCode: Int, modifiers: Int): Boolean = key(KeyEvent.KEY_PRESSED, keyCode, modifiers)
+    fun press(
+        keyCode: Int,
+        modifiers: Int,
+    ): Boolean = key(KeyEvent.KEY_PRESSED, keyCode, modifiers)
 }
 
 private inline fun <reified T : Any> fake(crossinline call: (proxy: Any, name: String, args: Array<out Any?>) -> Any?): T {
     val type = T::class.java
-    return type.cast(Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { proxy, method, args -> call(proxy, method.name, args.orEmpty()) })
+    return type.cast(
+        Proxy.newProxyInstance(
+            type.classLoader,
+            arrayOf(type),
+        ) { proxy, method, args ->
+            call(proxy, method.name, args.orEmpty())
+        },
+    )
 }

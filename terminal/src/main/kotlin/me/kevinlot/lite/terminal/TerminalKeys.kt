@@ -17,16 +17,16 @@ import com.intellij.terminal.frontend.view.TerminalKeyEventsListener
 import com.intellij.terminal.frontend.view.TerminalView
 import com.jediterm.terminal.ui.JediTermWidget
 import com.jediterm.terminal.ui.TerminalPanel
-import java.awt.Component
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.awt.AWTEvent
+import java.awt.Component
 import java.awt.KeyboardFocusManager
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
 import java.util.Collections
 import java.util.WeakHashMap
 import javax.swing.SwingUtilities
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /*
  * Keys the IDE's terminal does not give the program running in it:
@@ -43,15 +43,21 @@ object TerminalKeys {
     private val CONTROL_LETTERS = setOf(KeyEvent.VK_A, KeyEvent.VK_B, KeyEvent.VK_R, KeyEvent.VK_W)
 
     /** What the key sends to the program, or null for a key left to the IDE and the terminal. */
-    fun sequence(keyCode: Int, modifiersEx: Int, mac: Boolean = SystemInfo.isMac): String? {
+    fun sequence(
+        keyCode: Int,
+        modifiersEx: Int,
+        mac: Boolean = SystemInfo.isMac,
+    ): String? {
         if (mac && modifiersEx == InputEvent.META_DOWN_MASK) return WORD_MOVES[keyCode]
         if (modifiersEx == InputEvent.CTRL_DOWN_MASK && keyCode in CONTROL_LETTERS) return control(keyCode)
         return null
     }
 
     /** The character typed with a key [sequence] already sent: it must not reach the terminal a second time. */
-    fun isSent(keyChar: Char, modifiersEx: Int): Boolean =
-        modifiersEx == InputEvent.CTRL_DOWN_MASK && CONTROL_LETTERS.any { control(it).single() == keyChar }
+    fun isSent(
+        keyChar: Char,
+        modifiersEx: Int,
+    ): Boolean = modifiersEx == InputEvent.CTRL_DOWN_MASK && CONTROL_LETTERS.any { control(it).single() == keyChar }
 
     /** Ctrl+letter: the letter's place in the alphabet (Ctrl+A is 1). */
     private fun control(keyCode: Int): String = (keyCode - KeyEvent.VK_A + 1).toChar().toString()
@@ -67,18 +73,21 @@ class TerminalKeysInstaller : Disposable {
     fun install(view: TerminalView) {
         if (!installed.add(view)) return
         LOG.info("Lite terminal keys: listening to a reworked terminal view")
-        view.addKeyEventsListener(this, object : TerminalKeyEventsListener {
-            // true keeps the key away from the terminal's encoder: the release of the key must not reach it either
-            override fun beforeKeyEvent(event: TerminalKeyEvent): Boolean {
-                val key = event.awtEvent
-                val sequence = TerminalKeys.sequence(key.keyCode, key.modifiersEx) ?: return false
-                if (key.id == KeyEvent.KEY_PRESSED) {
-                    LOG.info("Lite terminal keys: reworked terminal, key ${key.keyCode} sent to the program")
-                    view.sendText(sequence)
+        view.addKeyEventsListener(
+            this,
+            object : TerminalKeyEventsListener {
+                // true keeps the key away from the terminal's encoder: the release of the key must not reach it either
+                override fun beforeKeyEvent(event: TerminalKeyEvent): Boolean {
+                    val key = event.awtEvent
+                    val sequence = TerminalKeys.sequence(key.keyCode, key.modifiersEx) ?: return false
+                    if (key.id == KeyEvent.KEY_PRESSED) {
+                        LOG.info("Lite terminal keys: reworked terminal, key ${key.keyCode} sent to the program")
+                        view.sendText(sequence)
+                    }
+                    return true
                 }
-                return true
-            }
-        })
+            },
+        )
     }
 
     override fun dispose() = installed.clear()
@@ -108,38 +117,64 @@ class TerminalKeysDispatcher : Disposable {
     }
 
     /** Sends [sequence] (none: the key is only kept away) to the focused terminal; false outside one. */
-    private fun send(event: KeyEvent, sequence: String?): Boolean {
+    private fun send(
+        event: KeyEvent,
+        sequence: String?,
+    ): Boolean {
         // in the queue a key event targets the window: the terminal is the focus owner
         val focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner ?: return false
-        val widget = (focused as? TerminalPanel)?.let { SwingUtilities.getAncestorOfClass(JediTermWidget::class.java, it) as? JediTermWidget }
+        val widget = (focused as? TerminalPanel)?.let {
+            SwingUtilities.getAncestorOfClass(JediTermWidget::class.java, it) as? JediTermWidget
+        }
         if (widget != null) {
-            sequence?.let { widget.terminalStarter?.sendString(it, true); sent("classic", event) }
+            sequence?.let {
+                widget.terminalStarter?.sendString(it, true)
+                sent("classic", event)
+            }
             return true
         }
         val view = reworkedView(focused) ?: return false
-        sequence?.let { view.sendText(it); sent("reworked", event) }
+        sequence?.let {
+            view.sendText(it)
+            sent("reworked", event)
+        }
         return true
     }
 
-    private fun sent(engine: String, event: KeyEvent) = LOG.info("Lite terminal keys: $engine terminal, key ${event.keyCode} sent to the program")
+    private fun sent(
+        engine: String,
+        event: KeyEvent,
+    ) = LOG.info("Lite terminal keys: $engine terminal, key ${event.keyCode} sent to the program")
 
-    private fun reworkedView(focused: Component): TerminalView? =
-        ProjectManager.getInstance().openProjects.asSequence().filter { !it.isDisposed }
-            .flatMap { TerminalToolWindowTabsManager.getInstance(it).tabs }.map { it.view }
+    private fun reworkedView(focused: Component): TerminalView? {
+        return ProjectManager
+            .getInstance()
+            .openProjects
+            .asSequence()
+            .filter { !it.isDisposed }
+            .flatMap { TerminalToolWindowTabsManager.getInstance(it).tabs }
+            .map { it.view }
             .firstOrNull { SwingUtilities.isDescendingFrom(focused, it.component) }
+    }
 
     override fun dispose() = Unit
 }
 
-class TerminalKeysListener(private val project: Project) : TerminalTabsManagerListener {
+class TerminalKeysListener(
+    private val project: Project,
+) : TerminalTabsManagerListener {
     override fun terminalViewCreated(view: TerminalView) = project.service<TerminalKeysInstaller>().install(view)
 }
 
 /** Starts the dispatcher; listens to the terminals restored before this plugin's listener was there. */
 class TerminalKeysStartup : ProjectActivity {
-    override suspend fun execute(project: Project) = withContext(Dispatchers.EDT) {
-        LOG.info("Lite terminal keys: starting for ${project.name}")
-        service<TerminalKeysDispatcher>()
-        TerminalToolWindowTabsManager.getInstance(project).tabs.forEach { project.service<TerminalKeysInstaller>().install(it.view) }
+    override suspend fun execute(project: Project) {
+        withContext(
+            Dispatchers.EDT,
+        ) {
+            LOG.info("Lite terminal keys: starting for ${project.name}")
+            service<TerminalKeysDispatcher>()
+            TerminalToolWindowTabsManager.getInstance(project).tabs.forEach { project.service<TerminalKeysInstaller>().install(it.view) }
+        }
     }
 }
