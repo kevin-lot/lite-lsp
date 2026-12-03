@@ -4,7 +4,7 @@ import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.configurations.PathEnvironmentVariableUtil
 import com.intellij.execution.util.ExecUtil
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.runReadAction
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
@@ -71,7 +71,7 @@ class PyEnvironments(
 
     fun projectRoot(file: VirtualFile): String? {
         if (file.fileSystem != LocalFileSystem.getInstance() && file.fileSystem.protocol != "temp") return null
-        return runReadAction { LAYOUT.rootOf(project, file) }
+        return runReadActionBlocking { LAYOUT.rootOf(project, file) }
     }
 
     private fun load(root: String) {
@@ -80,7 +80,7 @@ class PyEnvironments(
             val site = venv?.let { v -> File(v, "lib").listFiles()?.map { File(it, "site-packages") }?.filter { it.isDirectory } }.orEmpty()
             val python = venv?.let { File(it, "bin/python") }?.takeIf { it.canExecute() }?.path
             ?:
-            PathEnvironmentVariableUtil.findInPath("python3")?.path
+            PathEnvironmentVariableUtil.findFirst("python3")?.toString()
             val stdlib = python?.let { stdlibOf(it, root) }
             val sources = listOf(root) + listOf("$root/src").filter { File(it).isDirectory }
             val env = PyProjectEnv(root, sources, site.map { it.path } + listOfNotNull(stdlib))

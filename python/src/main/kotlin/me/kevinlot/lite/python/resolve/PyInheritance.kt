@@ -22,7 +22,7 @@ object PyInheritance : LiteHierarchy {
     /** Class whose body binds [member], a method or a class-level attribute. */
     fun ownerOf(member: PsiElement): PyClass? {
         if (member !is PyFunction && member !is PyTarget) return null
-        val name = (member as PyNamedDecl).name ?: return null
+        val name = member.name ?: return null
         return PsiTreeUtil.getParentOfType(member, PyClass::class.java)?.takeIf { member in PyScopes.named(it, name) }
     }
 
