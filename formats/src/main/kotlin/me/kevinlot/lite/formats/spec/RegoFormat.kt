@@ -39,7 +39,8 @@ object Rego : Format("Rego", "Rego", "rego") {
         listOf("and", "as", "contains", "default", "else", "every", "if", "import", "in", "not", "or", "package", "some", "with")
     private val RESERVED = KEYWORDS.toSet() + setOf("_", "false", "input", "null", "true")
 
-    private val CHAIN = Regex("""(?<![\w.])$NAME(?:\.$NAME)*""")
+    // possessive: a chain of 5 000 names overflowed the stack (SECURITY-REPORT.md, S4)
+    private val CHAIN = Regex("""(?<![\w.])$NAME(?:\.$NAME)*+""")
     private val DEAD_TEXT = Regex("""${R.DQ}|`[^`]*`?|#[^\n]*""")
     private val FIRST_COLUMN = Regex("""(?m)^(?:default[ \t]+)?($NAME)""")
     private val HEAD_NAMES = listOf(Regex("""^\(([^)]*)\)"""), Regex("""^\[([^\]]*)]"""), Regex("""^[^\n{]*?\bcontains[ \t]+($NAME)"""))

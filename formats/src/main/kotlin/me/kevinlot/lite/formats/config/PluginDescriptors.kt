@@ -29,8 +29,12 @@ import com.intellij.util.ProcessingContext
  * it names. A platform or library class has no target.
  */
 object PluginDescriptors {
-    /** `me.x.Foo`, `me.x.Outer.Inner`, `me.x.Outer$Inner`: a package in lower case, then classes. */
-    private val CLASS = Regex("""[a-z_]\w*(?:\.[a-z_]\w*)*(?:\.[A-Z]\w*)(?:[.$][A-Z]\w*)*""")
+    /**
+     * `me.x.Foo`, `me.x.Outer.Inner`, `me.x.Outer$Inner`: a package in lower case, then classes. The groups are possessive
+     * (`*+`): java.util.regex then keeps no stack frame for each turn, and a package of 5 000 parts overflowed the stack
+     * (SECURITY-REPORT.md, S4). A part in lower case never starts like a class, so giving one back changes no match.
+     */
+    private val CLASS = Regex("""[a-z_]\w*(?:\.[a-z_]\w*)*+(?:\.[A-Z]\w*)(?:[.$][A-Z]\w*)*+""")
     private val PACKAGE = Regex("""^\s*package\s+([\w.]+)""", RegexOption.MULTILINE)
 
     fun isDescriptor(file: PsiFile?): Boolean = (file as? XmlFile)?.rootTag?.name == "idea-plugin"

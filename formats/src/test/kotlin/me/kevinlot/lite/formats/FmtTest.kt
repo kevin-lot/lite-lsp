@@ -1494,4 +1494,21 @@ class FmtTest : FmtTestCase() {
                 shown.joinToString("\n"),
         )
     }
+
+    /** S4 (SECURITY-REPORT.md): a long dotted name, path or header must not overflow the stack of a regex. */
+    fun `test long names do not overflow the stack`() {
+        val dotted = "a.".repeat(5_000) + "b"
+        listOf(
+            "config.fish" to "echo $dotted\n",
+            "Makefile" to "x = $dotted\n",
+            "a.toml" to "$dotted = 1\n",
+            "main.tf" to "x = $dotted\n",
+            "blocks.tf" to "a ".repeat(5_000) + "{\n}\n",
+            "a.rego" to "package p\n\nx := $dotted\n",
+        )
+            .forEach { (name, text) ->
+                myFixture.configureByText(name, text)
+                myFixture.doHighlighting()
+            }
+    }
 }

@@ -97,7 +97,8 @@ object Hcl : Format("Hcl", "HCL", "tf") {
         Rule("""\b(?:for|in|if|endfor|endif)\b""", Cat.KEYWORD),
         Rule("""[A-Za-z_][\w-]*(?=\s*=(?![=>]))""", Cat.KEY),
         Rule("""[a-z_][\w]*(?=\()""", Cat.FUNCTION),
-        Rule("""[A-Za-z_][\w-]*(?:\.(?:[A-Za-z_*][\w-]*|\d+)|\[[^\]\n]*])+""", Cat.VARIABLE),
+        // possessive: a traversal of 5 000 parts overflowed the stack (SECURITY-REPORT.md, S4)
+        Rule("""[A-Za-z_][\w-]*(?:\.(?:[A-Za-z_*][\w-]*|\d+)|\[[^\]\n]*])++""", Cat.VARIABLE),
         Rule(R.NUMBER, Cat.NUMBER),
     )
     override val linker = object : Linker() {

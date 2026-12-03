@@ -86,7 +86,8 @@ object Fish : Format("Fish", "fish", "fish") {
         Rule("""(?:${KEYWORDS.joinToString("|")})(?![\w:.-])""", Cat.KEYWORD),
         Rule("""--?[A-Za-z][\w-]*""", Cat.ATTRIBUTE),
         // paths (`./lib.fish`, `~/x/y.fish`, `conf.d/a.fish`): one token, so that they can be followed
-        Rule("""(?<![\w$(.-])(?:~|[\w-]+|\.{1,2})?(?:/[\w.-]+)+/?|(?<![\w$(.-])[\w-]+(?:\.[\w-]+)+""", Cat.WORD),
+        // possessive groups: a path of 5 000 parts overflowed the stack (SECURITY-REPORT.md, S4)
+        Rule("""(?<![\w$(.-])(?:~|[\w-]+|\.{1,2})?(?:/[\w.-]+)++/?|(?<![\w$(.-])[\w-]+(?:\.[\w-]+)++""", Cat.WORD),
         Rule(COMMAND, Cat.WORD),
         Rule(R.NUMBER, Cat.NUMBER),
     )

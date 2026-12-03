@@ -125,8 +125,11 @@ object Log : Format("Log", "Log", "log") {
 /** Where a log points to: stack frames of the JVM and of Python, and any `path:line`, `path:line:col` or `path(line,col)`. */
 internal object LogLinks : Linker() {
     private val JVM = Regex("""\bat (?:[\w$.@-]*/+)*([\w$.]+)\.[\w$<>]+\((\w[\w$.-]*\.\w+):(\d+)\)""")
+
+    // The folders are one class then `/`, not a repeated group: java.util.regex takes a stack frame for each turn of a
+    // group, and a path of 5 000 folders overflowed the stack (SECURITY-REPORT.md, S4).
     private val PATH =
-        Regex("""(?<![\w/.\\-])((?:file://)?(?:[\w@.~+-]*/)*[\w@+-][\w@.+-]*\.[A-Za-z]\w{0,9})(?::(\d+)(?::(\d+))?|\((\d+),(\d+)\))""")
+        Regex("""(?<![\w/.\\-])((?:file://)?(?:[\w@.~+/-]*/)?[\w@+-][\w@.+-]*\.[A-Za-z]\w{0,9})(?::(\d+)(?::(\d+))?|\((\d+),(\d+)\))""")
     private val PYTHON = Regex("""File "([^"\n]+)", line (\d+)""")
     private const val SEPARATOR = "\n"
 

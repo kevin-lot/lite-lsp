@@ -3,7 +3,10 @@ package me.kevinlot.lite.formats.infra
 private const val NAME = """[A-Za-z_][\w-]*"""
 
 private val ATTRIBUTE = Regex("""^[ \t]*($NAME)[ \t]*=(?![=>])""", RegexOption.MULTILINE)
-private val BLOCK_HEADER = Regex("""^[ \t]*($NAME)((?:[ \t]+(?:"[^"\n]*"|$NAME))*)[ \t]*\{""", RegexOption.MULTILINE)
+
+// The labels are possessive: a header of 5 000 labels overflowed the stack (SECURITY-REPORT.md, S4). A label given back
+// is not a `{`, so it changes no match.
+private val BLOCK_HEADER = Regex("""^[ \t]*($NAME)((?:[ \t]+(?:"[^"\n]*"|$NAME))*+)[ \t]*\{""", RegexOption.MULTILINE)
 private val DYNAMIC = Regex("""^[ \t]*dynamic[ \t]+"($NAME)"[ \t]*\{""", RegexOption.MULTILINE)
 private val FOR = Regex("""[\[{]\s*for\s+($NAME)(?:\s*,\s*($NAME))?\s+in\b""")
 

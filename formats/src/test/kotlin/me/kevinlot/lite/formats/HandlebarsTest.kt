@@ -54,4 +54,10 @@ class HandlebarsTest : FmtTestCase() {
     fun `test mustache escaped tag is text`() = tokens("a.mustache", "\\{{literal}} {{name}}").let {
         assertEquals(listOf("name"), it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text })
     }
+
+    /** S4 (SECURITY-REPORT.md): a long dotted partial name overflows the stack of the regex of the partials. */
+    fun `test a long partial name does not overflow the stack`() {
+        myFixture.configureByText("page.hbs", "{{> " + "a.".repeat(5_000) + "b}}\n")
+        myFixture.doHighlighting()
+    }
 }

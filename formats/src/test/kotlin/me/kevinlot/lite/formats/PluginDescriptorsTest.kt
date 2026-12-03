@@ -7,6 +7,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.xml.XmlAttributeValue
 import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.formats.config.DescriptorClassReference
+import me.kevinlot.lite.formats.config.PluginDescriptors
 
 /** IntelliJ plugin descriptors: Ctrl/Cmd+Click to the classes and descriptors they name. */
 class PluginDescriptorsTest : FmtTestCase() {
@@ -91,5 +92,11 @@ class PluginDescriptorsTest : FmtTestCase() {
         val cls = JavaPsiFacade.getInstance(project).findClass("me.x.Foo", GlobalSearchScope.projectScope(project))!!
         myFixture.renameElement(cls, "Bar")
         assertEquals("<idea-plugin><extensions><x implementationClass=\"me.x.Bar\"/></extensions></idea-plugin>", descriptor.text)
+    }
+
+    /** S4 (SECURITY-REPORT.md): a long package name overflows the stack of the regex of the class names. */
+    fun `test a long package name does not overflow the stack`() {
+        val name = "a.".repeat(5_000) + "B"
+        assertEquals(List(5_000) { "a" }.joinToString(".") to listOf("B"), PluginDescriptors.className(name))
     }
 }

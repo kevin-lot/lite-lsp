@@ -128,7 +128,8 @@ object Make : Format("Make", "Makefile", "mk") {
         ),
         Rule("""\$\$""", Cat.PUNCT),
         // paths in rules and recipes (`src/main.c`, `main.o`): one token, so that they can be followed
-        Rule("""(?<![\w$(.-])(?:[\w-]+|\.{1,2})?(?:/[\w.-]+)+/?|(?<![\w$(.-])[\w-]+(?:\.[\w-]+)+""", Cat.WORD),
+        // possessive groups: a path of 5 000 parts overflowed the stack (SECURITY-REPORT.md, S4)
+        Rule("""(?<![\w$(.-])(?:[\w-]+|\.{1,2})?(?:/[\w.-]+)++/?|(?<![\w$(.-])[\w-]+(?:\.[\w-]+)++""", Cat.WORD),
         Rule("""\$[({](?:${FUNCTIONS.joinToString("|")})(?=\s)""", Cat.FUNCTION),
         Rule("""\$[({][^)}\s:,]*[)}]?|\$[A-Za-z@<^?*%+|]""", Cat.VARIABLE),
         Rule(R.DQ, Cat.STRING),
