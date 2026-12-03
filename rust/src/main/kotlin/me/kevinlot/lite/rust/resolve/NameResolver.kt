@@ -211,9 +211,7 @@ object NameResolver {
             T.TRAIT_ITEM -> traitMembers(target, name)
             T.STRUCT_ITEM -> associated(target, name)
             T.TYPE_ALIAS -> {
-                guarded {
-                    RsTypes.typeTargets(target.child(RS_TYPES)).flatMap { member(it, name, ns) }
-                }
+                guarded { RsTypes.typeTargets(target.child(RS_TYPES)).flatMap { member(it, name, ns) } }
                     .ifEmpty { associated(target, name) }
             }
             T.TYPE_PARAMETER -> RsTypes.boundTraits(target).flatMap { traitMembers(it, name) }

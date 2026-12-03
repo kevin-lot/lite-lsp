@@ -32,7 +32,8 @@ import org.jetbrains.kotlin.psi.KtStringTemplateExpression
  * argument or lambda too (`}` / `.map { … }`). Only the last link may run over several lines (`.forEach { x ->` / … /
  * `}`). A package-qualified name (`com.intellij.psi.PsiManager`) is one root, a multi-line string (`"""…"""`) too.
  * Wrapped when it does not fit, joined when it does. In a wrapped chain, a lambda of a single one-line statement is on the
- * line of its link when it fits there (`.filter { it > 0 }`).
+ * line of its link when it fits there (`.filter { it > 0 }`). The root's own lambda too, first (`guarded { a.b() }` /
+ * `.ifEmpty { c }`).
  */
 class ChainWrappingRule :
     Rule(
@@ -71,6 +72,12 @@ class ChainWrappingRule :
         if (links.isEmpty()) return
         val operators = links.map { it.operationTokenNode }
         val text = node.psi.containingFile.text
+        val rootLiteral = foldableCall(root as? KtCallExpression)
+        if (rootLiteral != null && fitsFoldedRoot(text, root)) {
+            // the chain is settled on the next run, from its folded root
+            emit(rootLiteral.textOffset, FOLD_ROOT, true).ifAutocorrectAllowed { fold(rootLiteral) }
+            return
+        }
         val rootEnd = root.textRange.endOffset
         val rootLines = root !is KtStringTemplateExpression && root.text.contains('\n')
         val wrapped = operators.all { it.treePrev.isWhiteSpaceWithNewline20 }
@@ -118,9 +125,24 @@ class ChainWrappingRule :
         return fits(line.length + if (last) lineEnd(text, end) - end else 0)
     }
 
+    /** [root], a call of a lambda to fold, would fit on its line with the lambda folded. */
+    private fun fitsFoldedRoot(
+        text: String,
+        root: KtExpression,
+    ): Boolean {
+        val start = root.textRange.startOffset
+        val end = root.textRange.endOffset
+        val folded = folded(root.text, foldableCall(root as? KtCallExpression))
+        if (folded.contains('\n')) return false
+        return fits(start - lineStart(text, start) + folded.length + lineEnd(text, end) - end)
+    }
+
     /** The lambda ending [link], over several lines, of a single one-line statement and no comment: its function literal. */
-    private fun foldable(link: KtQualifiedExpression): KtFunctionLiteral? {
-        val call = link.selectorExpression as? KtCallExpression ?: return null
+    private fun foldable(link: KtQualifiedExpression): KtFunctionLiteral? = foldableCall(link.selectorExpression as? KtCallExpression)
+
+    /** The lambda ending [call], over several lines, of a single one-line statement and no comment: its function literal. */
+    private fun foldableCall(call: KtCallExpression?): KtFunctionLiteral? {
+        if (call == null) return null
         val literal = call.lambdaArguments.lastOrNull()?.getLambdaExpression()?.functionLiteral ?: return null
         if (!literal.text.contains('\n') || PsiTreeUtil.findChildOfType(literal, PsiComment::class.java) != null) return null
         val statement = literal.bodyExpression?.statements?.singleOrNull() ?: return null
@@ -130,11 +152,18 @@ class ChainWrappingRule :
 
     /** `.filter {` / `it > 0` / `}` → `.filter { it > 0 }`, as text. */
     private fun oneLine(link: KtQualifiedExpression): String {
-        val selector = link.selectorExpression?.text.orEmpty()
-        val literal = foldable(link) ?: return link.operationTokenNode.text + selector
+        return link.operationTokenNode.text + folded(link.selectorExpression?.text.orEmpty(), foldable(link))
+    }
+
+    /** [text], which holds [literal], with the lambda on one line. */
+    private fun folded(
+        text: String,
+        literal: KtFunctionLiteral?,
+    ): String {
+        if (literal == null) return text
         val parameters = literal.valueParameterList?.let { it.text + " -> " }.orEmpty()
         val statement = literal.bodyExpression?.statements?.single()?.text
-        return link.operationTokenNode.text + selector.replace(literal.text, "{ $parameters$statement }")
+        return text.replace(literal.text, "{ $parameters$statement }")
     }
 
     /** The spaces of a lambda on one line. */
@@ -218,6 +247,7 @@ class ChainWrappingRule :
         const val WRAP = "Chain does not fit on one line: every `.` starts a line, from the first one after the root"
         const val JOIN = "Chain fits on one line: join it"
         const val FOLD = "Lambda of a single statement fits on the line of its link: fold it"
+        const val FOLD_ROOT = "Lambda of a single statement fits on the line of the root of the chain: fold it"
         val RUN_AFTER =
             setOf(
                 "lite:standard-argument-list-wrapping",

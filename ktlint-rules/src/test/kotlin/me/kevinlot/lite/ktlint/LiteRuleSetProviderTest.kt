@@ -64,6 +64,16 @@ class LiteRuleSetProviderTest {
         assertEquals(code, format(code))
     }
 
+    /** The root's lambda is folded first; the chain, then on one line, is joined. */
+    @Test
+    fun `the lambda of the root of a chain`() {
+        val body = "RsTypes.typeTargets(target.child(RS_TYPES)).flatMap { member(it, name, ns) }"
+        val code = "class T {\n    fun f() {\n        guarded {\n            $body\n        }\n" +
+            "            .ifEmpty { associated(target, name) }\n    }\n}\n"
+        val expected = "class T {\n    fun f() {\n        guarded { $body }.ifEmpty { associated(target, name) }\n    }\n}\n"
+        assertEquals(expected, format(code))
+    }
+
     /** Reindenting a line replaces its white space: the jump's lines are reindented once, not once more. */
     @Test
     fun `an elvis jump in a lambda of a wrapped chain`() {

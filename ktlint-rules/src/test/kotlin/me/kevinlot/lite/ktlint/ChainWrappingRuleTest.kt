@@ -11,6 +11,29 @@ class ChainWrappingRuleTest {
 
     private val join = "Chain fits on one line: join it"
 
+    private val foldRoot = "Lambda of a single statement fits on the line of the root of the chain: fold it"
+
+    @Test
+    fun `the lambda of the root is folded when it fits on its line`() {
+        val code = "fun f() {\n    val a = guarded {\n        g(1)\n    }\n        .ifEmpty { h() }\n}\n"
+        assertThatRule(code)
+            .withEditorConfigOverride(MAX_LINE_LENGTH_PROPERTY to 40)
+            .hasLintViolation(2, 21, foldRoot)
+            .isFormattedAs("fun f() {\n    val a = guarded { g(1) }\n        .ifEmpty { h() }\n}\n")
+    }
+
+    @Test
+    fun `the lambda of the root is kept when it does not fit on its line`() {
+        val code = "fun f() {\n    val a = guarded {\n        g(1)\n    }\n        .ifEmpty { h() }\n}\n"
+        assertThatRule(code).withEditorConfigOverride(MAX_LINE_LENGTH_PROPERTY to 24).hasNoLintViolations()
+    }
+
+    @Test
+    fun `the lambda of the root is kept when it holds two statements`() {
+        val code = "fun f() {\n    val a = guarded {\n        g(1)\n        g(2)\n    }\n        .ifEmpty { h() }\n}\n"
+        assertThatRule(code).withEditorConfigOverride(MAX_LINE_LENGTH_PROPERTY to 40).hasNoLintViolations()
+    }
+
     @Test
     fun `a chain on one line is kept`() {
         assertThatRule("val a = file.containingDirectory?.files.orEmpty()\n").hasNoLintViolations()
