@@ -18,6 +18,7 @@ import com.intellij.terminal.frontend.view.TerminalView
 import com.jediterm.terminal.ui.JediTermWidget
 import com.jediterm.terminal.ui.TerminalPanel
 import java.awt.Component
+import java.awt.AWTEvent
 import java.awt.KeyboardFocusManager
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
@@ -91,7 +92,12 @@ class TerminalKeysInstaller : Disposable {
 @Service(Service.Level.APP)
 class TerminalKeysDispatcher : Disposable {
     init {
-        IdeEventQueue.getInstance().addDispatcher({ event -> event is KeyEvent && handle(event) }, this)
+        // no lock: the dispatcher reads the focus and writes to the terminal only
+        val dispatcher =
+            object : IdeEventQueue.NonLockedEventDispatcher {
+                override fun dispatch(e: AWTEvent): Boolean = e is KeyEvent && handle(e)
+            }
+        IdeEventQueue.getInstance().addDispatcher(dispatcher, this)
         LOG.info("Lite terminal keys: watching the event queue for terminals")
     }
 
