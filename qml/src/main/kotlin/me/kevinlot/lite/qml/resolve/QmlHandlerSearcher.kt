@@ -18,8 +18,8 @@ import me.kevinlot.lite.qml.psi.QmlNamed
 class QmlHandlerSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>(true) {
     override fun processQuery(params: ReferencesSearch.SearchParameters, consumer: Processor<in PsiReference>) {
         val target = params.elementToSearch as? QmlNamed ?: return
-        val words = ReadAction.compute<List<String>, RuntimeException> {
-            val cap = target.name?.replaceFirstChar { it.uppercase() } ?: return@compute emptyList()
+        val words = ReadAction.computeBlocking<List<String>, RuntimeException> {
+            val cap = target.name?.replaceFirstChar { it.uppercase() } ?: return@computeBlocking emptyList()
             when (target.type) {
                 Q.PROPERTY -> listOf("on${cap}Changed")
                 Q.SIGNAL -> listOf("on$cap")
