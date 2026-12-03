@@ -926,7 +926,8 @@ Offline (`--offline`), when the Gradle cache lacks what the IDE build asks for:
 `ORG_GRADLE_PROJECT_instrumentCode = "false"` skips the bytecode instrumentation (not-null assertions of the imported
 Java code).
 
-Optional real-world inputs (read-only; run with `--no-configuration-cache --rerun`, `LITE_SHOW=1` lists the misses).
+Optional real-world inputs (read-only; run `./gradlew --no-configuration-cache :<module>:test --rerun`: `--rerun` is an
+option of the test task and comes after it; `LITE_SHOW=1` lists the misses).
 Every `LITE_<X>_CORPUS` test also takes `LITE_<X>_TARGETS=<file>`: every reference of the corpus written there with its
 targets, to `diff` the resolution of two versions. The tests share `LiteCorpus` (core/src/testFixtures).
 

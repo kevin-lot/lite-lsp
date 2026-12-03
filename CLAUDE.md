@@ -30,7 +30,7 @@ IntelliJ plugins as possible and replace them with this one light plugin.
 ./gradlew --quiet test                               # every module
 ./gradlew --quiet :<module>:test --tests '*Name*'    # one module / test
 ./gradlew --quiet buildPlugin                        # build/distributions/lite-<version>.zip
-LITE_X_CORPUS=<dir> ./gradlew --no-configuration-cache --quiet --rerun :<module>:test   # real-world corpus run
+LITE_X_CORPUS=<dir> ./gradlew --no-configuration-cache --quiet :<module>:test --rerun   # real-world corpus run
 ```
 
 The corpus variables are listed in README › Develop, and `LITE_SHOW=1` prints the misses. Pass `--rerun`, because
