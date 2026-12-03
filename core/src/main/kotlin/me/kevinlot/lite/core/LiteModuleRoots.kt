@@ -2,7 +2,7 @@ package me.kevinlot.lite.core
 
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
-import com.intellij.openapi.application.runReadAction
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ContentEntry
@@ -105,7 +105,7 @@ object LiteModuleRoots {
     fun update(
         project: Project,
         rule: BuildManifests,
-    ) = apply(runReadAction { plan(project, rule) })
+    ) = apply(runReadActionBlocking { plan(project, rule) })
 
     /** The roots that [rule]'s manifests give and the project lacks, each with the module whose content holds it. */
     fun plan(

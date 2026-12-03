@@ -26,7 +26,7 @@ object LiteLibraryRoots {
                 AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(project, name, old, new, libraryId)
             }
             PsiManager.getInstance(project).dropPsiCaches()
-            DaemonCodeAnalyzer.getInstance(project).restart()
+            DaemonCodeAnalyzer.getInstance(project).restart("Lite: the library roots changed")
         }, modality, project.disposed)
     }
 }
