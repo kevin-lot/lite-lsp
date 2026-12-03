@@ -16,7 +16,8 @@ dependencies {
         // The IntelliJ IDEA the plugin compiles and is tested against: `platformVersion`, downloaded once and cached by Gradle.
         intellijIdea(providers.gradleProperty("platformVersion"))
         providers.gradleProperty("testFrameworkVersion").orNull?.let { testFramework(TestFrameworkType.Platform, it) }
-            ?: testFramework(TestFrameworkType.Platform)
+        ?:
+        testFramework(TestFrameworkType.Platform)
     }
     // the corpus helpers (core/src/testFixtures)
     if (project.path != ":core") testImplementation(testFixtures(project(":core")))
