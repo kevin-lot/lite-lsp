@@ -165,7 +165,7 @@ class ServerlessTest : FmtTestCase() {
         val skipped = setOf("node_modules", ".git", ".github", "target", "build", "dist", ".serverless", ".terraform", ".terragrunt-cache", ".venv")
         val files = dirs.flatMap { d -> d.walkTopDown().onEnter { it.name !in skipped }.filter { it.isFile && it.extension in setOf("yml", "yaml") } }
             .mapNotNull { com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshAndFindFileByIoFile(it)?.let(psiManager::findFile) as? FmtFile }
-        val linker = Yaml.linker!!
+        val linker = Yaml.linker
         val refs = files.flatMap { file -> Fmt.links(file).refs.filter { ref -> ref.keys.any { it.startsWith("sls:") || it.startsWith("cfn:") } }.map { file to it } }
         val missed = refs.filter { (file, ref) -> Serverless.resolve(file, ref, linker).isNullOrEmpty() }
         println("serverless corpus: ${files.size} YAML files, ${refs.size} references, ${refs.size - missed.size} resolved; by kind ${refs.groupingBy { it.second.keys.first().substringBeforeLast(':').take(12) }.eachCount()}")

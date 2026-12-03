@@ -87,7 +87,7 @@ class CsvPreviewEditor(private val project: Project, private val file: VirtualFi
     private fun schedule(delay: Int) {
         alarm.cancelAllRequests()
         alarm.addRequest({
-            val rows = ReadAction.compute<List<List<String>>, RuntimeException> { CsvTable.rows(document.immutableCharSequence, MAX_ROWS + 1) }
+            val rows = ReadAction.computeBlocking<List<List<String>>, RuntimeException> { CsvTable.rows(document.immutableCharSequence, MAX_ROWS + 1) }
             ApplicationManager.getApplication().invokeLater({ show(rows) }, ModalityState.any()) { project.isDisposed }
         }, delay)
     }
