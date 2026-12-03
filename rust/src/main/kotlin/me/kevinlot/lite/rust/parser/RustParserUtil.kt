@@ -773,7 +773,7 @@ object RustParserUtil : GeneratedParserUtilBase() {
      */
     private val PsiBuilder.offset: Int
         get() {
-            val firstMarker = (this as Builder).productions?.firstOrNull() ?: return 0
+            val firstMarker = (this as Builder).productions.firstOrNull() ?: return 0
             return firstMarker.startOffset
         }
 
