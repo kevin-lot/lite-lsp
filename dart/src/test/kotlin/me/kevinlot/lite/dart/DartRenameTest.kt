@@ -7,13 +7,19 @@ class DartRenameTest : DartTestCase() {
     fun `test rename of a record field`() {
         val file = myFixture.configureByText("main.dart", fields)
         myFixture.renameElement(named(file, "n"), "node")
-        assertEquals("class V {} typedef P = ({V node, int m}); void f(P p) { p.node; final P q = (node: p.node, m: 1); if (p case (node: final x, m: _)) {} }", file.text)
+        assertEquals(
+            "class V {} typedef P = ({V node, int m}); void f(P p) { p.node; final P q = (node: p.node, m: 1); if (p case (node: final x, m: _)) {} }",
+            file.text,
+        )
     }
 
     fun `test rename from the label of a literal renames the field of its type`() {
         myFixture.configureByText("main.dart", "$shape void f(P p) { p.n; final P q = (<caret>n: p.n, m: 1); }")
         myFixture.renameElementAtCaret("node")
-        assertEquals("class V {} typedef P = ({V node, int m}); void f(P p) { p.node; final P q = (node: p.node, m: 1); }", myFixture.file.text)
+        assertEquals(
+            "class V {} typedef P = ({V node, int m}); void f(P p) { p.node; final P q = (node: p.node, m: 1); }",
+            myFixture.file.text,
+        )
     }
 
     fun `test rename of the field of a record literal`() {

@@ -48,7 +48,10 @@ object DartLocalizations {
      * The messages [ref] names, instead of [found]: when it is a member of a localizations class (`AppLocalizations`, `S`), or,
      * the generated code being absent, of something named like one (`context.l10n.title`).
      */
-    fun entries(ref: DartRef, found: List<PsiElement>): List<PsiElement> {
+    fun entries(
+        ref: DartRef,
+        found: List<PsiElement>,
+    ): List<PsiElement> {
         val qualifier = ref.parent.takeIf { it.isA(T.REFERENCE_EXPRESSION) && it.firstChild != ref }?.firstChild ?: return found
         val owner = found.firstNotNullOfOrNull { target -> PsiTreeUtil.findFirstParent(target) { it.elementType in DartResolver.CLASSES } }
         val names = owner?.let { listOf(DartType(it)) + DartTypes.supertypes(DartType(it)) }.orEmpty().mapNotNull { it.name }
@@ -63,37 +66,62 @@ object DartLocalizations {
      * The entries named [name] in the `.arb` files of the package of [anchor], else of the project. Several bundles may hold
      * the key: the ones named like the class win (`app_en.arb` or a folder `app` for `AppLocalizations`).
      */
-    private fun messages(project: Project, anchor: VirtualFile, name: String, bundle: String?): List<PsiElement> {
+    private fun messages(
+        project: Project,
+        anchor: VirtualFile,
+        name: String,
+        bundle: String?,
+    ): List<PsiElement> {
         val root = packageOf(anchor)
         val all = files(project)
         val manager = PsiManager.getInstance(project)
         val hits = all.filter { root != null && packageOf(it) == root }.ifEmpty { all }.mapNotNull(manager::findFile).flatMap { file ->
-            keys(file)[normalized(name)].orEmpty().mapNotNull { file.findElementAt(it) }.map { leaf -> leaf.parent.takeIf { it !is PsiFile } ?: leaf }
+            keys(file)[normalized(name)].orEmpty().mapNotNull { file.findElementAt(it) }.map { leaf ->
+                leaf.parent.takeIf { it !is PsiFile } ?: leaf
+            }
         }
         return hits.filter { bundle != null && isNamed(it.containingFile.virtualFile, bundle) }.ifEmpty { hits }
     }
 
-    private fun isNamed(file: VirtualFile, bundle: String): Boolean = file.name.startsWith("${bundle}_") || bundle in file.path.split('/')
+    private fun isNamed(
+        file: VirtualFile,
+        bundle: String,
+    ): Boolean = file.name.startsWith("${bundle}_") || bundle in file.path.split('/')
 
-    private fun packageOf(file: VirtualFile): VirtualFile? = generateSequence(file.parent) { it.parent }.firstOrNull { it.findChild("pubspec.yaml") != null }
+    private fun packageOf(file: VirtualFile): VirtualFile? {
+        return generateSequence(file.parent) { it.parent }.firstOrNull {
+            it.findChild("pubspec.yaml") != null
+        }
+    }
 
-    private fun files(project: Project): List<VirtualFile> = CachedValuesManager.getManager(project).getCachedValue(project, FILES, {
-        val found = FilenameIndex.getAllFilesByExt(project, EXTENSION, GlobalSearchScope.projectScope(project))
-        CachedValueProvider.Result.create(found.sortedBy { it.path }, VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS)
-    }, false)
+    private fun files(project: Project): List<VirtualFile> {
+        return CachedValuesManager.getManager(project).getCachedValue(project, FILES, {
+            val found = FilenameIndex.getAllFilesByExt(project, EXTENSION, GlobalSearchScope.projectScope(project))
+            CachedValueProvider.Result.create(found.sortedBy { it.path }, VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS)
+        }, false)
+    }
 
     /** Normalized key -> where the top-level keys of that name start; `@key` and `@@locale` are no messages. */
-    private fun keys(file: PsiFile): Map<String, List<Int>> = CachedValuesManager.getCachedValue(file, KEYS) {
-        val tokens = TOKEN.findAll(file.text).toList()
-        val depths = tokens.runningFold(0) { depth, token ->
-            when (token.value) {
-                "{", "[" -> depth + 1
-                "}", "]" -> depth - 1
-                else -> depth
+    private fun keys(file: PsiFile): Map<String, List<Int>> {
+        return CachedValuesManager.getCachedValue(
+            file,
+            KEYS,
+        ) {
+            val tokens = TOKEN.findAll(file.text).toList()
+            val depths = tokens.runningFold(
+                0,
+            ) { depth, token ->
+                when (token.value) {
+                    "{", "[" -> depth + 1
+                    "}", "]" -> depth - 1
+                    else -> depth
+                }
             }
+            val messages = tokens.zip(depths).filter { (token, depth) ->
+                depth == 1 && token.groups[2] != null && !token.groupValues[1].startsWith("@")
+            }
+            CachedValueProvider.Result.create(messages.groupBy({ normalized(it.first.groupValues[1]) }, { it.first.range.first + 1 }), file)
         }
-        val messages = tokens.zip(depths).filter { (token, depth) -> depth == 1 && token.groups[2] != null && !token.groupValues[1].startsWith("@") }
-        CachedValueProvider.Result.create(messages.groupBy({ normalized(it.first.groupValues[1]) }, { it.first.range.first + 1 }), file)
     }
 
     private fun normalized(name: String): String = name.replace("_", "").lowercase()
@@ -101,7 +129,10 @@ object DartLocalizations {
 
 /** A message is read through its getter (`Button_Cancel` → `buttonCancel`), which a search for its key misses. */
 class DartLocalizationSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>(true) {
-    override fun processQuery(params: ReferencesSearch.SearchParameters, consumer: Processor<in PsiReference>) {
+    override fun processQuery(
+        params: ReferencesSearch.SearchParameters,
+        consumer: Processor<in PsiReference>,
+    ) {
         val target = params.elementToSearch.takeIf(DartLocalizations::isEntry) as? PsiNamedElement ?: return
         val getter = target.name?.let(DartLocalizations::getter)?.takeIf { it != target.name } ?: return
         val scope = when (val s = params.effectiveSearchScope) {

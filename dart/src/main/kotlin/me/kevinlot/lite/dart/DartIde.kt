@@ -4,7 +4,6 @@ import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.refactoring.RefactoringSupportProvider
 import com.intellij.lexer.Lexer
-import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.editor.colors.TextAttributesKey.createTextAttributesKey
@@ -26,6 +25,7 @@ import me.kevinlot.lite.core.LiteNamesValidator
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.dart.upstream.DartLexer
+import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
 import me.kevinlot.lite.dart.upstream.DartTokenTypesSets as S
 
@@ -49,36 +49,49 @@ object DartColors {
     val STRING = key("DART_STRING", C.STRING)
     val TEMPLATE = key("DART_TEMPLATE", C.VALID_STRING_ESCAPE)
     val TYPE = key("DART_TYPE", C.CLASS_REFERENCE)
-    private fun key(name: String, fallback: TextAttributesKey) = createTextAttributesKey(name, fallback)
+
+    private fun key(
+        name: String,
+        fallback: TextAttributesKey,
+    ) = createTextAttributesKey(name, fallback)
 }
 
 class DartSyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = DartLexer()
-    override fun getTokenHighlights(type: IElementType): Array<TextAttributesKey> = pack(
-        when (type) {
-            in S.RESERVED_WORDS -> DartColors.KEYWORD
-            S.SINGLE_LINE_COMMENT -> DartColors.LINE_COMMENT
-            S.MULTI_LINE_COMMENT -> DartColors.BLOCK_COMMENT
-            S.SINGLE_LINE_DOC_COMMENT, S.MULTI_LINE_DOC_COMMENT -> DartColors.DOC_COMMENT
-            in S.STRINGS -> DartColors.STRING
-            T.SHORT_TEMPLATE_ENTRY_START, T.LONG_TEMPLATE_ENTRY_START, T.LONG_TEMPLATE_ENTRY_END -> DartColors.TEMPLATE
-            T.NUMBER, T.HEX_NUMBER -> DartColors.NUMBER
-            T.LBRACE, T.RBRACE -> DartColors.BRACES
-            T.LPAREN, T.RPAREN -> DartColors.PARENS
-            T.LBRACKET, T.RBRACKET -> DartColors.BRACKETS
-            in S.OPERATORS -> DartColors.OPERATOR
-            else -> null
-        },
-    )
+
+    override fun getTokenHighlights(type: IElementType): Array<TextAttributesKey> {
+        return pack(
+            when (type) {
+                in S.RESERVED_WORDS -> DartColors.KEYWORD
+                S.SINGLE_LINE_COMMENT -> DartColors.LINE_COMMENT
+                S.MULTI_LINE_COMMENT -> DartColors.BLOCK_COMMENT
+                S.SINGLE_LINE_DOC_COMMENT, S.MULTI_LINE_DOC_COMMENT -> DartColors.DOC_COMMENT
+                in S.STRINGS -> DartColors.STRING
+                T.SHORT_TEMPLATE_ENTRY_START, T.LONG_TEMPLATE_ENTRY_START, T.LONG_TEMPLATE_ENTRY_END -> DartColors.TEMPLATE
+                T.NUMBER, T.HEX_NUMBER -> DartColors.NUMBER
+                T.LBRACE, T.RBRACE -> DartColors.BRACES
+                T.LPAREN, T.RPAREN -> DartColors.PARENS
+                T.LBRACKET, T.RBRACKET -> DartColors.BRACKETS
+                in S.OPERATORS -> DartColors.OPERATOR
+                else -> null
+            },
+        )
+    }
 }
 
 class DartSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
-    override fun getSyntaxHighlighter(project: Project?, virtualFile: VirtualFile?): SyntaxHighlighter = DartSyntaxHighlighter()
+    override fun getSyntaxHighlighter(
+        project: Project?,
+        virtualFile: VirtualFile?,
+    ): SyntaxHighlighter = DartSyntaxHighlighter()
 }
 
 /** Structure only (no resolve): declarations, called names, types and constructor calls, members after a dot, annotations, and the keywords Dart also accepts as names. */
 class DartHighlightingAnnotator : Annotator {
-    override fun annotate(element: PsiElement, holder: AnnotationHolder) {
+    override fun annotate(
+        element: PsiElement,
+        holder: AnnotationHolder,
+    ) {
         when {
             element is DartName -> declarationColor(element)?.let { holder.color(element, it) }
             element is DartRef && element.isName -> referenceColor(element)?.let { holder.color(element, it) }
@@ -109,10 +122,12 @@ class DartHighlightingAnnotator : Annotator {
             ref.isA(T.PARAMETER_NAME_REFERENCE_EXPRESSION) -> DartColors.PARAMETER
             owner.isA(T.METADATA) -> DartColors.ANNOTATION
             // a type: `int`, `Widget`, `m.Widget` (import prefix), `EdgeInsets.all` (a named constructor)
-            owner.isA(T.SIMPLE_TYPE) -> when {
-                ref == top || isTypeName(ref.text) -> DartColors.TYPE
-                afterDot -> DartColors.FUNCTION_CALL
-                else -> null
+            owner.isA(T.SIMPLE_TYPE) -> {
+                when {
+                    ref == top || isTypeName(ref.text) -> DartColors.TYPE
+                    afterDot -> DartColors.FUNCTION_CALL
+                    else -> null
+                }
             }
             isTypeName(ref.text) -> DartColors.TYPE
             owner.isA(T.CALL_EXPRESSION) && owner.firstChild == top && tail -> DartColors.FUNCTION_CALL
@@ -129,18 +144,25 @@ class DartHighlightingAnnotator : Annotator {
 
     private companion object {
         val FUNCTIONS = setOf(
-            T.FACTORY_CONSTRUCTOR_DECLARATION, T.FUNCTION_DECLARATION_WITH_BODY, T.FUNCTION_DECLARATION_WITH_BODY_OR_NATIVE, T.GETTER_DECLARATION,
-            T.METHOD_DECLARATION, T.NAMED_CONSTRUCTOR_DECLARATION, T.SETTER_DECLARATION,
+            T.FACTORY_CONSTRUCTOR_DECLARATION,
+            T.FUNCTION_DECLARATION_WITH_BODY,
+            T.FUNCTION_DECLARATION_WITH_BODY_OR_NATIVE,
+            T.GETTER_DECLARATION,
+            T.METHOD_DECLARATION,
+            T.NAMED_CONSTRUCTOR_DECLARATION,
+            T.SETTER_DECLARATION,
         )
     }
 }
 
-class DartBraceMatcher : LiteBraceMatcher(Triple(T.LBRACE, T.RBRACE, true), Triple(T.LPAREN, T.RPAREN, false), Triple(T.LBRACKET, T.RBRACKET, false))
+class DartBraceMatcher :
+    LiteBraceMatcher(Triple(T.LBRACE, T.RBRACE, true), Triple(T.LPAREN, T.RPAREN, false), Triple(T.LBRACKET, T.RBRACKET, false))
 
 class DartCommenter : LiteCStyleCommenter()
 
 class DartFindUsagesProvider : LiteFindUsagesProvider(::DartLexer, TokenSet.create(T.IDENTIFIER), S.COMMENTS, S.STRINGS) {
     override fun isDeclaration(element: PsiElement) = element is DartName
+
     override fun kindOf(element: PsiElement) = when ((element as? DartName)?.declaration?.elementType) {
         T.CLASS_DEFINITION -> "class"
         T.ENUM_DEFINITION -> "enum"
@@ -163,30 +185,80 @@ class DartFindUsagesProvider : LiteFindUsagesProvider(::DartLexer, TokenSet.crea
 }
 
 class DartRefactoringSupportProvider : RefactoringSupportProvider() {
-    override fun isInplaceRenameAvailable(element: PsiElement, context: PsiElement?) = element is DartName && element.useScope is LocalSearchScope
-    override fun isMemberInplaceRenameAvailable(element: PsiElement, context: PsiElement?) = element is DartName
+    override fun isInplaceRenameAvailable(
+        element: PsiElement,
+        context: PsiElement?,
+    ) = element is DartName && element.useScope is LocalSearchScope
+
+    override fun isMemberInplaceRenameAvailable(
+        element: PsiElement,
+        context: PsiElement?,
+    ) = element is DartName
 }
 
 /** The constructors of a class bear its name: they are renamed with it. The label of a record literal renames the field of its type. */
 class DartRenameProcessor : RenamePsiElementProcessor() {
-    override fun canProcessElement(element: PsiElement): Boolean =
-        element is DartName && (element.declaration.elementType in DartResolver.CLASSES || element.declaration.isA(T.RECORD_FIELD))
+    override fun canProcessElement(element: PsiElement): Boolean {
+        return element is DartName && (element.declaration.elementType in DartResolver.CLASSES || element.declaration.isA(T.RECORD_FIELD))
+    }
 
-    override fun substituteElementToRename(element: PsiElement, editor: Editor?): PsiElement = (element as? DartName)?.reference?.resolve() ?: element
+    override fun substituteElementToRename(
+        element: PsiElement,
+        editor: Editor?,
+    ): PsiElement = (element as? DartName)?.reference?.resolve() ?: element
 
-    override fun prepareRenaming(element: PsiElement, newName: String, allRenames: MutableMap<PsiElement, String>, scope: SearchScope) {
+    override fun prepareRenaming(
+        element: PsiElement,
+        newName: String,
+        allRenames: MutableMap<PsiElement, String>,
+        scope: SearchScope,
+    ) {
         val owner = (element as? DartName)?.declaration ?: return
         val members = (owner.child(T.CLASS_BODY)?.child(T.CLASS_MEMBERS) ?: owner.child(T.CLASS_MEMBERS))?.children.orEmpty()
-        members.filter { it.isA(T.METHOD_DECLARATION) || it.isA(T.NAMED_CONSTRUCTOR_DECLARATION) || it.isA(T.FACTORY_CONSTRUCTOR_DECLARATION) }
-            .mapNotNull { it.child(T.COMPONENT_NAME) }.filter { it.text == element.text }.forEach { allRenames[it] = newName }
+        members
+            .filter { it.isA(T.METHOD_DECLARATION) || it.isA(T.NAMED_CONSTRUCTOR_DECLARATION) || it.isA(T.FACTORY_CONSTRUCTOR_DECLARATION) }
+            .mapNotNull { it.child(T.COMPONENT_NAME) }
+            .filter { it.text == element.text }
+            .forEach { allRenames[it] = newName }
     }
 }
 
 class DartNamesValidator : LiteNamesValidator(KEYWORDS) {
     private companion object {
         val KEYWORDS = setOf(
-            "assert", "break", "case", "catch", "class", "const", "continue", "default", "do", "else", "enum", "extends", "false", "final", "finally", "for",
-            "if", "in", "is", "new", "null", "rethrow", "return", "super", "switch", "this", "throw", "true", "try", "var", "void", "while", "with",
+            "assert",
+            "break",
+            "case",
+            "catch",
+            "class",
+            "const",
+            "continue",
+            "default",
+            "do",
+            "else",
+            "enum",
+            "extends",
+            "false",
+            "final",
+            "finally",
+            "for",
+            "if",
+            "in",
+            "is",
+            "new",
+            "null",
+            "rethrow",
+            "return",
+            "super",
+            "switch",
+            "this",
+            "throw",
+            "true",
+            "try",
+            "var",
+            "void",
+            "while",
+            "with",
         )
     }
 }

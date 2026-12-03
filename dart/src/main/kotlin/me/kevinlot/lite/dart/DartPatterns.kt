@@ -10,12 +10,20 @@ object DartPatterns {
     private val WRAPPING = setOf(T.LOGICAL_AND_PATTERN, T.LOGICAL_OR_PATTERN, T.PARENTHESIZED_PATTERN, T.UNARY_PATTERN)
 
     /** The field [name] of [record], `$1` being its first positional one: its name, else its type or its value. */
-    fun recordField(record: DartType, name: String): PsiElement? {
+    fun recordField(
+        record: DartType,
+        name: String,
+    ): PsiElement? {
         val node = record.declaration
         val index = name.removePrefix("$").toIntOrNull()?.takeIf { name.startsWith("$") }
         if (node.isA(T.RECORD_TYPE)) {
             if (index != null) return node.childrenOf(T.RECORD_TYPE_FIELD).getOrNull(index - 1)?.child(T.TYPE)
-            return node.child(T.RECORD_TYPE_NAMED_FIELDS)?.childrenOf(T.RECORD_TYPE_NAMED_FIELD).orEmpty().map { it.lastChild }.firstOrNull { it?.text == name }
+            return node
+                .child(T.RECORD_TYPE_NAMED_FIELDS)
+                ?.childrenOf(T.RECORD_TYPE_NAMED_FIELD)
+                .orEmpty()
+                .map { it.lastChild }
+                .firstOrNull { it?.text == name }
         }
         if (!node.isA(T.RECORD)) return null
         val (named, positional) = node.childrenOf(T.RECORD_FIELD).partition { it.child(T.COLON) != null }
@@ -45,7 +53,11 @@ object DartPatterns {
         val named = field.child(T.COLON) != null
         val bound = PsiTreeUtil.findChildrenOfType(field, DartName::class.java).firstOrNull { !it.isLabel }
         val name = ((field.firstChild as? DartRef) ?: bound)?.text.takeIf { named }
-        if (container.isA(T.OBJECT_PATTERN)) return objectType(container)?.let { type -> DartResolver.members(type, name ?: return null).firstOrNull() }
+        if (container.isA(T.OBJECT_PATTERN)) {
+            return objectType(container)?.let { type ->
+                DartResolver.members(type, name ?: return null).firstOrNull()
+            }
+        }
         val record = matched(container)?.takeIf { container.isA(T.RECORD_PATTERN) } ?: return null
         val key = name ?: "$${container.childrenOf(T.PATTERN_FIELD).filter { it.child(T.COLON) == null }.indexOf(field) + 1}"
         return recordField(record, key)?.let { it to record }
@@ -56,6 +68,7 @@ object DartPatterns {
         val named = DartResolver.lastName(pattern.firstChild)?.let(DartResolver::resolve)?.firstOrNull()?.parent
         val declaration = named?.takeIf { it.elementType in DartResolver.CLASSES } ?: return null
         return matched(pattern)?.let { DartTypes.asInstanceOf(it, declaration) }
-            ?: DartType(declaration, DartTypes.arguments(pattern.child(T.TYPE_ARGUMENTS), emptyMap()))
+        ?:
+        DartType(declaration, DartTypes.arguments(pattern.child(T.TYPE_ARGUMENTS), emptyMap()))
     }
 }

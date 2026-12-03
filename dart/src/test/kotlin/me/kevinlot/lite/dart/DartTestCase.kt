@@ -27,7 +27,8 @@ abstract class DartTestCase : BasePlatformTestCase() {
             abstract class Future<T> { Future<R> then<R>(R onValue(T value)); }
             void print(Object? object) {}
         """,
-        "flutter/bin/cache/dart-sdk/lib/core/string.dart" to "part of dart.core;\nclass String { int get length => 0; String trim() => this; String operator +(String other) => this; }\n",
+        "flutter/bin/cache/dart-sdk/lib/core/string.dart" to
+            "part of dart.core;\nclass String { int get length => 0; String trim() => this; String operator +(String other) => this; }\n",
         "flutter/bin/cache/dart-sdk/lib/async/async.dart" to "class Timer { void cancel() {} }\n",
     )
 
@@ -41,10 +42,14 @@ abstract class DartTestCase : BasePlatformTestCase() {
 
     protected fun targets(vararg files: Pair<String, String>) = resolve.targets(*files)
 
-    protected val v = "class V { V operator +(V o) => o; V operator -() => this; int operator -(V o) => 0; V operator [](int i) => this; void <def>m() {} }"
+    protected val v =
+        "class V { V operator +(V o) => o; V operator -() => this; int operator -(V o) => 0; " +
+            "V operator [](int i) => this; void <def>m() {} }"
 
     /** What `<ref>` names, as the head of its declaration: `int abs`. */
-    protected fun found(text: String): List<String> = targets("main.dart" to text, *sdk).map { it.parent.text.substringBefore('(').substringBefore(" =>").trim() }
+    protected fun found(text: String): List<String> {
+        return targets("main.dart" to text, *sdk).map { it.parent.text.substringBefore('(').substringBefore(" =>").trim() }
+    }
 
     protected val c = "class C { final V v; C(this.v); }"
 
@@ -61,12 +66,22 @@ abstract class DartTestCase : BasePlatformTestCase() {
     protected val french = """{ "helloWorld": "Bonjour", "Button_Cancel": "Annuler" }"""
 
     protected val bundles = arrayOf(
-        "pubspec.yaml" to "name: app\n", "lib/l10n/app_localizations.dart" to generated, "lib/l10n/app_en.arb" to english, "lib/l10n/app_fr.arb" to french,
+        "pubspec.yaml" to "name: app\n",
+        "lib/l10n/app_localizations.dart" to generated,
+        "lib/l10n/app_en.arb" to english,
+        "lib/l10n/app_fr.arb" to french,
     )
 
     protected val use = "import 'l10n/app_localizations.dart';\nvoid f(Object c) { AppLocalizations.of(c)."
 
     protected val a = "class A { void <def>m() {} }"
 
-    protected fun named(file: PsiFile, name: String): DartName = PsiTreeUtil.findChildrenOfType(file, DartName::class.java).first { it.name == name }
+    protected fun named(
+        file: PsiFile,
+        name: String,
+    ): DartName {
+        return PsiTreeUtil.findChildrenOfType(file, DartName::class.java).first {
+            it.name == name
+        }
+    }
 }
