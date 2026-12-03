@@ -14,11 +14,12 @@ class QmlHighlightingTest : QmlTestCase() {
     }
 
     fun `test document structure is colored by kind`() = assertEquals(
-        "QtQuick:MODULE Item:TYPE id:KEYWORD root:ID property:KEYWORD int:TYPE count:PROPERTY signal:KEYWORD moved:SIGNAL int:TYPE x:PROPERTY " +
-            "Mode:TYPE Off:PROPERTY On:PROPERTY component:KEYWORD Card:TYPE Item:TYPE onMoved:HANDLER Layout:TYPE fillWidth:PROPERTY width:PROPERTY",
+        "QtQuick:MODULE Item:TYPE id:KEYWORD root:ID property:KEYWORD int:TYPE count:PROPERTY signal:KEYWORD moved:SIGNAL int:TYPE " +
+            "x:PROPERTY Mode:TYPE Off:PROPERTY On:PROPERTY component:KEYWORD Card:TYPE Item:TYPE onMoved:HANDLER Layout:TYPE fillWidth:PROPERTY width:PROPERTY",
         annotated(document),
     )
 
-    fun `test a soft keyword of an expression keeps the JavaScript color`() =
+    fun `test a soft keyword of an expression keeps the JavaScript color`() {
         assertEquals("Item:TYPE onMoved:HANDLER of:TS_KEYWORD", annotated("Item {\n  onMoved: { for (const a of []) {} }\n}"))
+    }
 }

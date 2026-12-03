@@ -8,15 +8,27 @@ import me.kevinlot.lite.qml.psi.QmlNamed
 
 /** Find Usages and its scopes. */
 class QmlFindUsagesTest : QmlTestCase() {
-    private fun declarations(code: String): List<QmlNamed> =
-        PsiTreeUtil.findChildrenOfType(myFixture.configureByText("Main.qml", code), QmlNamed::class.java).toList()
+    private fun declarations(code: String): List<QmlNamed> {
+        return PsiTreeUtil.findChildrenOfType(myFixture.configureByText("Main.qml", code), QmlNamed::class.java).toList()
+    }
 
-    private fun usages(declaration: QmlNamed): List<String> = ReferencesSearch.search(declaration).findAll().map { it.element.text }.sorted()
+    private fun usages(declaration: QmlNamed): List<String> {
+        return ReferencesSearch.search(declaration).findAll().map { it.element.text }.sorted()
+    }
 
     fun `test usage view names each kind`() {
         val provider = QmlFindUsagesProvider()
         assertEquals(
-            listOf("root: id", "count: property", "moved: signal", "x: parameter", "Mode: enum", "Off: enum value", "On: enum value", "Card: component"),
+            listOf(
+                "root: id",
+                "count: property",
+                "moved: signal",
+                "x: parameter",
+                "Mode: enum",
+                "Off: enum value",
+                "On: enum value",
+                "Card: component",
+            ),
             declarations(document).map { "${it.name}: ${provider.getType(it)}" },
         )
     }

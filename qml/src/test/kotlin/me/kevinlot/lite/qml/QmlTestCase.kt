@@ -21,11 +21,15 @@ abstract class QmlTestCase : BasePlatformTestCase() {
 
     protected val hasQt get() = QmlEnvironment.importPaths.any { it.findChild("builtins.qmltypes") != null }
 
-    protected fun parses(name: String, code: String) {
+    protected fun parses(
+        name: String,
+        code: String,
+    ) {
         myFixture.parses(name, code)
     }
 
-    protected val document = """
+    protected val document =
+        """
         import QtQuick
         Item {
           id: root
@@ -37,12 +41,19 @@ abstract class QmlTestCase : BasePlatformTestCase() {
           Layout.fillWidth: true
           width: 1
         }
-    """.trimIndent()
+        """.trimIndent()
 
     /** A module described by a type description, `<def>` put before [target] (once in it). */
-    protected fun described(module: String, description: String, target: String): Array<Pair<String, String>> {
+    protected fun described(
+        module: String,
+        description: String,
+        target: String,
+    ): Array<Pair<String, String>> {
         val text = description.trimIndent()
         require(text.split(target).size == 2) { "$target: not once in the description" }
-        return arrayOf("$module/qmldir" to "module $module\ntypeinfo plugins.qmltypes", "$module/plugins.qmltypes" to text.replace(target, "<def>$target"))
+        return arrayOf(
+            "$module/qmldir" to "module $module\ntypeinfo plugins.qmltypes",
+            "$module/plugins.qmltypes" to text.replace(target, "<def>$target"),
+        )
     }
 }

@@ -8,15 +8,18 @@ import com.intellij.psi.search.UsageSearchContext
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.util.Processor
 import me.kevinlot.lite.qml.QmlFileType
-import me.kevinlot.lite.qml.parser.QmlElementTypes as Q
 import me.kevinlot.lite.qml.psi.QmlNamed
+import me.kevinlot.lite.qml.parser.QmlElementTypes as Q
 
 /**
  * A property `count` is also used as `onCountChanged:` and a signal `moved` as `onMoved:`: words the default
  * search ("count", "moved") does not see. Searched in QML files of the requested scope.
  */
 class QmlHandlerSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>(true) {
-    override fun processQuery(params: ReferencesSearch.SearchParameters, consumer: Processor<in PsiReference>) {
+    override fun processQuery(
+        params: ReferencesSearch.SearchParameters,
+        consumer: Processor<in PsiReference>,
+    ) {
         val target = params.elementToSearch as? QmlNamed ?: return
         val words = ReadAction.computeBlocking<List<String>, RuntimeException> {
             val cap = target.name?.replaceFirstChar { it.uppercase() } ?: return@computeBlocking emptyList()

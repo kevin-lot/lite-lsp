@@ -1,10 +1,12 @@
 package me.kevinlot.lite.qml
 
-
 /** Rename. */
 class QmlRenameTest : QmlTestCase() {
     fun `test rename property follows bindings and handlers`() {
-        myFixture.configureByText("Main.qml", "Item {\n  id: root\n  property int cou<caret>nt: 0\n  count: 1\n  onCountChanged: console.log(root.count)\n}\n")
+        myFixture.configureByText(
+            "Main.qml",
+            "Item {\n  id: root\n  property int cou<caret>nt: 0\n  count: 1\n  onCountChanged: console.log(root.count)\n}\n",
+        )
         myFixture.renameElementAtCaret("total")
         myFixture.checkResult("Item {\n  id: root\n  property int total: 0\n  total: 1\n  onTotalChanged: console.log(root.total)\n}\n")
     }
