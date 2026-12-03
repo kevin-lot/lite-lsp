@@ -78,6 +78,6 @@ adds them: a root marked by hand stays). In the Project view, after opening `pla
 ## Checks
 
 ```bash
-make check        # bash -n on the scripts, tsc on web, cargo check on backend/rust (or: just check)
+make check        # bash -o noexec on the scripts, tsc on web, cargo check on backend/rust (or: just check)
 make test         # + the shell smoke test
 ```

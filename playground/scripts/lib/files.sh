@@ -17,7 +17,7 @@ count_files() {
 archive_dir() {
   local source_dir="$1" target="$2"
   log_debug "archiving $source_dir"
-  tar -czf "$target.$ARCHIVE_EXT" -C "$(dirname "$source_dir")" "$(basename "$source_dir")" \
+  tar --create --directory="$(dirname "$source_dir")" --file="$target.$ARCHIVE_EXT" --gzip "$(basename "$source_dir")" \
     || die "cannot archive $source_dir"
   log_info "created $target.$ARCHIVE_EXT"
 }

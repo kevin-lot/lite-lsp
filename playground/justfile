@@ -6,11 +6,11 @@ tag := "dev"
 
 alias c := check
 
-# bash -n, tsc and cargo check
+# bash -o noexec, tsc and cargo check
 check: check-shell check-web (check-rust "--quiet")
 
 check-shell:
-    for f in scripts/*.sh scripts/lib/*.sh; do bash -n "$f"; done
+    for f in scripts/*.sh scripts/lib/*.sh; do bash -o noexec "$f"; done
 
 check-web:
     npm --prefix web run check
@@ -19,7 +19,7 @@ check-rust flags="":
     cargo check {{flags}} --manifest-path backend/rust/Cargo.toml
 
 docker name=image:
-    docker build -f docker/Dockerfile -t {{name}}:{{tag}} .
+    docker build --file docker/Dockerfile --tag {{name}}:{{tag}} .
 
 lua:
     cd lua && LUA_PATH="lua/?.lua;lua/?/init.lua;;" lua init.lua

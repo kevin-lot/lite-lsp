@@ -123,7 +123,7 @@ qml, pipeline (groovy), loadtest (scala), mobile (dart), .github (workflows), se
 files. Open `playground/` itself as the project (each part has its own manifest, and Lite keeps lookups inside it)
 in the sandbox IDE (`./gradlew runIde`) or the real one, to check highlighting and navigation by hand. After a clone:
 `npm install` in `playground/web` (TypeScript lib, `@types/node`). `playground/.env` is a committed fixture, not a
-secret. Keep `make check` (bash -n, tsc, cargo check) passing when editing it.
+secret. Keep `make check` (bash -o noexec, tsc, cargo check) passing when editing it.
 
 ## IntelliJ Platform gotchas met here
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Backs up folders listed in a config file: ./backup.sh [-v] [-o OUTPUT_DIR] CONFIG
-set -euo pipefail
+set -o errexit -o nounset -o pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$SCRIPT_DIR/lib/files.sh"
@@ -32,7 +32,7 @@ parse_args() {
 
 backup_all() {
   local total=0 line name
-  mkdir -p "$OUTPUT_DIR"
+  mkdir --parents "$OUTPUT_DIR"
   while IFS= read -r line; do
     [[ -z "$line" || "$line" == \#* ]] && continue
     name="$(basename "$line")"

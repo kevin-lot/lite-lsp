@@ -11,7 +11,7 @@ all: check
 check: check-shell check-web check-rust
 
 check-shell:
-	for f in scripts/*.sh scripts/lib/*.sh scripts/tests/*.sh; do bash -n "$$f"; done
+	for f in scripts/*.sh scripts/lib/*.sh scripts/tests/*.sh; do bash -o noexec "$$f"; done
 
 check-web:
 	$(NPM) run check
@@ -23,4 +23,4 @@ test: check
 	./scripts/tests/run.sh
 
 docker:
-	docker build -f docker/Dockerfile -t $(IMAGE):$(TAG) .
+	docker build --file docker/Dockerfile --tag $(IMAGE):$(TAG) .
