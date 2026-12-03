@@ -82,8 +82,8 @@ class RsImplIndex : RsKeysIndex() {
         fun implSelfName(impl: PsiElement): String? = typeName(impl.child(RS_TYPES))
 
         fun typeName(ty: PsiElement?): String? = when (ty?.elementType) {
-            T.PATH_TYPE -> (ty!!.child(T.PATH) as RsPath).let { it.identifier?.text ?: it.child(T.CSELF)?.text }
-            T.REF_LIKE_TYPE -> typeName(ty!!.child(RS_TYPES))
+            T.PATH_TYPE -> (ty.child(T.PATH) as RsPath).let { it.identifier?.text ?: it.child(T.CSELF)?.text }
+            T.REF_LIKE_TYPE -> typeName(ty.child(RS_TYPES))
             T.ARRAY_TYPE -> "[]"
             T.TUPLE_TYPE, T.UNIT_TYPE -> "()"
             else -> null

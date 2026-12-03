@@ -6,6 +6,7 @@ import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.configurations.PathEnvironmentVariableUtil
 import com.intellij.execution.util.ExecUtil
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
@@ -107,13 +108,7 @@ class CargoProjects(
 
     /** Nearest `Cargo.toml` above [file] (same project rule as every language, see [LAYOUT]). */
     private fun owningManifest(file: VirtualFile): File? {
-        return com
-            .intellij
-            .openapi
-            .application
-            .runReadAction { LAYOUT.rootOf(project, file) }
-            ?.let { File(it, "Cargo.toml") }
-            ?.takeIf { it.isFile }
+        return runReadActionBlocking { LAYOUT.rootOf(project, file) }?.let { File(it, "Cargo.toml") }?.takeIf { it.isFile }
     }
 
     private fun load(manifest: File) {
@@ -214,7 +209,7 @@ class CargoProjects(
          * look there too, like the official plugin does.
          */
         fun findTool(name: String): String? {
-            PathEnvironmentVariableUtil.findInPath(name)?.let { return it.path }
+            PathEnvironmentVariableUtil.findFirst(name)?.let { return it.toString() }
             val dirs = listOfNotNull(System.getenv("CARGO_HOME")?.let { "$it/bin" }, System.getProperty("user.home") + "/.cargo/bin")
             return dirs.map { File(it, name) }.firstOrNull { it.canExecute() }?.path
         }

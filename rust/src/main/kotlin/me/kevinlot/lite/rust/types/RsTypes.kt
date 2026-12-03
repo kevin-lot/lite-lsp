@@ -286,8 +286,8 @@ object RsTypes {
 
     /** Items a type reference names (struct, enum, trait, alias, type parameter). */
     fun typeTargets(ref: PsiElement?): List<PsiElement> = when (ref?.elementType) {
-        T.PATH_TYPE -> (ref!!.child(T.PATH) as RsPath?)?.let { NameResolver.resolvePath(it) }.orEmpty()
-        T.REF_LIKE_TYPE, T.PAREN_TYPE -> typeTargets(ref!!.child(RS_TYPES))
+        T.PATH_TYPE -> (ref.child(T.PATH) as RsPath?)?.let { NameResolver.resolvePath(it) }.orEmpty()
+        T.REF_LIKE_TYPE, T.PAREN_TYPE -> typeTargets(ref.child(RS_TYPES))
         else -> emptyList()
     }
 
@@ -485,9 +485,9 @@ object RsTypes {
         path: RsPath,
     ): Ty = when (target?.elementType) {
         T.PAT_BINDING -> bindingType(target as RsPatBinding)
-        T.SELF_PARAMETER -> selfParamType(target!!)
-        T.CONSTANT -> typeOf(target!!.child(RS_TYPES))
-        T.STRUCT_ITEM, T.ENUM_VARIANT -> variantOrItemType(target!!, path)
+        T.SELF_PARAMETER -> selfParamType(target)
+        T.CONSTANT -> typeOf(target.child(RS_TYPES))
+        T.STRUCT_ITEM, T.ENUM_VARIANT -> variantOrItemType(target, path)
         else -> Ty.Unknown
     }
 
@@ -517,9 +517,9 @@ object RsTypes {
     fun bindingType(binding: RsPatBinding): Ty {
         val decl = binding.parent?.takeIf { it.isA(T.PAT_IDENT) }?.parent
         return when (decl?.elementType) {
-            T.LET_DECL -> decl!!.child(RS_TYPES)?.let { typeOf(it) } ?: inferType(decl.child(RS_EXPRS))
-            T.VALUE_PARAMETER -> typeOf(decl!!.child(RS_TYPES))
-            T.FOR_EXPR -> iterItem(inferType(decl!!.child(RS_EXPRS)))
+            T.LET_DECL -> decl.child(RS_TYPES)?.let { typeOf(it) } ?: inferType(decl.child(RS_EXPRS))
+            T.VALUE_PARAMETER -> typeOf(decl.child(RS_TYPES))
+            T.FOR_EXPR -> iterItem(inferType(decl.child(RS_EXPRS)))
             else -> destructured(binding)
         }
     }
@@ -547,8 +547,8 @@ object RsTypes {
         var p: PsiElement? = pat.parent
         while (p != null && p.isAny(RS_PATS)) p = p.parent
         return when (p?.elementType) {
-            T.LET_EXPR, T.LET_DECL -> inferType(p!!.child(RS_EXPRS))
-            T.MATCH_ARM -> inferType(p!!.parent?.parent?.takeIf { it.isA(T.MATCH_EXPR) }?.child(RS_EXPRS))
+            T.LET_EXPR, T.LET_DECL -> inferType(p.child(RS_EXPRS))
+            T.MATCH_ARM -> inferType(p.parent?.parent?.takeIf { it.isA(T.MATCH_EXPR) }?.child(RS_EXPRS))
             else -> null
         }
     }
