@@ -13,11 +13,9 @@ import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.com.intellij.psi.PsiComment
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.kotlin.psi.KtBlockExpression
-import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtPsiFactory
-import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtReturnExpression
 import org.jetbrains.kotlin.psi.KtWhenExpression
 
@@ -28,7 +26,8 @@ import org.jetbrains.kotlin.psi.KtWhenExpression
  * block holds the call); reported only otherwise, the type a `return` needs being unknown.
  *
  * One form for one body: a body that fits on the line of its `=` moves there, and a block of a single `return x` (a
- * function that declares its type) or a test's block of a single call becomes `= x` when that form is allowed.
+ * function that declares its type) becomes `= x` when that form is allowed. A test's block stays a block: as `= x`, a test
+ * whose call returns a value returns it too, and JUnit 3 does not run a test that does not return `void`.
  */
 class ExpressionBodyRule :
     Rule(
@@ -52,7 +51,7 @@ class ExpressionBodyRule :
         val function = node.psi as? KtNamedFunction ?: return
         val test = function.name.orEmpty().startsWith("test ") && function.typeReference == null
         val block = function.bodyBlockExpression
-        if (block != null) return checkBlock(function, block, test, emit)
+        if (block != null) return checkBlock(function, block, emit)
         val eq = function.equalsToken ?: return
         val body = function.bodyExpression ?: return
         val text = function.containingFile.text
@@ -69,27 +68,23 @@ class ExpressionBodyRule :
         }
     }
 
-    /** A block that would be allowed as an expression body becomes one. */
+    /** A block that would be allowed as an expression body becomes one: the block of a single `return` of a typed function. */
     private fun checkBlock(
         function: KtNamedFunction,
         block: KtBlockExpression,
-        test: Boolean,
         emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
     ) {
-        val expression = singleExpression(block, test, function.typeReference != null) ?: return
-        if (!fitsAsExpression(function, block.textOffset, expression, test, block.textRange.endOffset)) return
+        if (function.typeReference == null) return
+        val expression = singleExpression(block) ?: return
+        if (!fitsAsExpression(function, block.textOffset, expression, false, block.textRange.endOffset)) return
         emit(block.textOffset, TO_EXPRESSION, true).ifAutocorrectAllowed { toExpression(function, start(block.node), expression) }
     }
 
-    /** What a block of one statement gives as an expression body: `return x` of a typed function, a test's call. */
-    private fun singleExpression(
-        block: KtBlockExpression,
-        test: Boolean,
-        typed: Boolean,
-    ): KtExpression? {
+    /** What a block of one `return x` gives as an expression body: `x`. */
+    private fun singleExpression(block: KtBlockExpression): KtExpression? {
         if (PsiTreeUtil.getChildOfType(block, PsiComment::class.java) != null) return null
         val statement = block.statements.singleOrNull() ?: return null
-        val expression = if (typed) returned(statement) else statement.takeIf { test && isCall(it) }
+        val expression = returned(statement)
         // a `return` inside would not compile in an expression body
         if (expression == null || PsiTreeUtil.findChildOfType(expression, KtReturnExpression::class.java) != null) return null
         return expression
@@ -97,10 +92,6 @@ class ExpressionBodyRule :
 
     private fun returned(statement: KtExpression): KtExpression? {
         return (statement as? KtReturnExpression)?.takeIf { it.getLabelName() == null }?.returnedExpression
-    }
-
-    private fun isCall(statement: KtExpression): Boolean {
-        return statement is KtCallExpression || statement is KtQualifiedExpression || statement is KtWhenExpression
     }
 
     /**
@@ -178,6 +169,6 @@ class ExpressionBodyRule :
     private companion object {
         const val MESSAGE = "Expression body does not fit on one line: use a block with a return"
         const val TO_EQ_LINE = "Expression body fits on the line of its `=`: move it there"
-        const val TO_EXPRESSION = "A block of a single return (or a test's single call) that fits is an expression body"
+        const val TO_EXPRESSION = "A block of a single return that fits is an expression body"
     }
 }

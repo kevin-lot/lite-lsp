@@ -11,7 +11,7 @@ class ExpressionBodyRuleTest {
 
     private val toEqLine = "Expression body fits on the line of its `=`: move it there"
 
-    private val toExpression = "A block of a single return (or a test's single call) that fits is an expression body"
+    private val toExpression = "A block of a single return that fits is an expression body"
 
     @Test
     fun `a body on one line is kept`() {
@@ -52,11 +52,9 @@ class ExpressionBodyRuleTest {
     }
 
     @Test
-    fun `a test's block of a single call becomes an expression body`() {
-        val code = "class T {\n    fun `test a thing`() {\n        check(\n            a,\n        )\n    }\n}\n"
-        assertThatRule(code)
-            .hasLintViolation(2, 26, toExpression)
-            .isFormattedAs("class T {\n    fun `test a thing`() = check(\n        a,\n    )\n}\n")
+    fun `a test's block of a single call is kept`() {
+        // as `= parse(…)`, a test returns what the call returns, and JUnit 3 does not run it
+        assertThatRule("class T {\n    fun `test a thing`() {\n        parse(a)\n    }\n}\n").hasNoLintViolations()
     }
 
     @Test
