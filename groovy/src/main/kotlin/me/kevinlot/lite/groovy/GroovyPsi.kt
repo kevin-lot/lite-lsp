@@ -27,8 +27,12 @@ import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
  */
 object GroovyPsi {
     val CLASSES: TokenSet = TokenSet.create(
-        G.CLASS_TYPE_DEFINITION, G.INTERFACE_TYPE_DEFINITION, G.TRAIT_TYPE_DEFINITION, G.ENUM_TYPE_DEFINITION,
-        G.RECORD_TYPE_DEFINITION, G.ANNOTATION_TYPE_DEFINITION,
+        G.CLASS_TYPE_DEFINITION,
+        G.INTERFACE_TYPE_DEFINITION,
+        G.TRAIT_TYPE_DEFINITION,
+        G.ENUM_TYPE_DEFINITION,
+        G.RECORD_TYPE_DEFINITION,
+        G.ANNOTATION_TYPE_DEFINITION,
     )
     val METHODS: TokenSet = TokenSet.create(G.METHOD, G.CONSTRUCTOR, G.ANNOTATION_METHOD)
     val VARIABLES: TokenSet = TokenSet.create(G.VARIABLE, G.FIELD, G.PARAMETER)
@@ -37,7 +41,10 @@ object GroovyPsi {
     val REFERENCES: TokenSet = TokenSet.create(G.REFERENCE_EXPRESSION, G.METHOD_REFERENCE_EXPRESSION)
     val ARGUMENT_LISTS: TokenSet = TokenSet.create(G.ARGUMENT_LIST, G.APPLICATION_ARGUMENT_LIST)
     val TYPE_ELEMENTS: TokenSet = TokenSet.create(
-        G.CLASS_TYPE_ELEMENT, G.ARRAY_TYPE_ELEMENT, G.PRIMITIVE_TYPE_ELEMENT, G.DISJUNCTION_TYPE_ELEMENT,
+        G.CLASS_TYPE_ELEMENT,
+        G.ARRAY_TYPE_ELEMENT,
+        G.PRIMITIVE_TYPE_ELEMENT,
+        G.DISJUNCTION_TYPE_ELEMENT,
     )
     val CLASS_BODIES: TokenSet = TokenSet.create(G.CLASS_BODY, G.ENUM_BODY)
 
@@ -64,13 +71,16 @@ object GroovyPsi {
 
     private fun referenceOf(typeElement: PsiElement): GroovyType? = when (typeElement.node.elementType) {
         G.CLASS_TYPE_ELEMENT -> typeElement.children.firstNotNullOfOrNull { it as? GroovyType }
-        G.ARRAY_TYPE_ELEMENT, G.DISJUNCTION_TYPE_ELEMENT ->
+        G.ARRAY_TYPE_ELEMENT, G.DISJUNCTION_TYPE_ELEMENT -> {
             typeElement.children.firstOrNull { it.node.elementType in TYPE_ELEMENTS }?.let(::referenceOf)
+        }
         else -> null
     }
 }
 
-open class GroovyElement(node: ASTNode) : ASTWrapperPsiElement(node) {
+open class GroovyElement(
+    node: ASTNode,
+) : ASTWrapperPsiElement(node) {
     val type: IElementType get() = node.elementType
 }
 
@@ -84,15 +94,31 @@ private fun unquote(text: String): String {
     return text.substring(quote, maxOf(quote, text.length - quote))
 }
 
-internal fun identifier(project: Project, name: String): PsiElement? =
-    PsiFileFactory.getInstance(project).createFileFromText("name.groovy", GroovyFileType, name)
-        .let(PsiTreeUtil::getDeepestFirst).takeIf { it.node.elementType == G.IDENTIFIER && it.textLength == name.length }
+internal fun identifier(
+    project: Project,
+    name: String,
+): PsiElement? {
+    return PsiFileFactory
+        .getInstance(project)
+        .createFileFromText("name.groovy", GroovyFileType, name)
+        .let(PsiTreeUtil::getDeepestFirst)
+        .takeIf { it.node.elementType == G.IDENTIFIER && it.textLength == name.length }
+}
 
 /** A declaration: its name is the first name token directly under it. */
-abstract class GroovyNamed(node: ASTNode) : GroovyElement(node), PsiNameIdentifierOwner {
+abstract class GroovyNamed(
+    node: ASTNode,
+) : GroovyElement(node),
+    PsiNameIdentifierOwner {
     override fun getNameIdentifier(): PsiElement? = node.findChildByType(GroovyTokens.NAMES)?.psi
+
     override fun getName(): String? = nameIdentifier?.text?.let(::unquote)
-    override fun setName(name: String): PsiElement { renameLeaf(nameIdentifier, name); return this }
+
+    override fun setName(name: String): PsiElement {
+        renameLeaf(nameIdentifier, name)
+        return this
+    }
+
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
 
     protected open val modifierList: PsiElement? get() = children.firstOrNull { it.isA(G.MODIFIER_LIST) }
@@ -100,7 +126,9 @@ abstract class GroovyNamed(node: ASTNode) : GroovyElement(node), PsiNameIdentifi
 }
 
 /** `class`, `interface`, `trait`, `enum`, `record` or `@interface`. */
-class GroovyClass(node: ASTNode) : GroovyNamed(node) {
+class GroovyClass(
+    node: ASTNode,
+) : GroovyNamed(node) {
     override fun getNameIdentifier(): PsiElement? = node.findChildByType(G.IDENTIFIER)?.psi
 
     private val body: PsiElement? get() = children.firstOrNull { it.node.elementType in GroovyPsi.CLASS_BODIES }
@@ -108,7 +136,9 @@ class GroovyClass(node: ASTNode) : GroovyNamed(node) {
 
     /** The types after `extends` and `implements`. */
     val superTypes: List<GroovyType>
-        get() = children.filter { it.isA(G.EXTENDS_CLAUSE) || it.isA(G.IMPLEMENTS_CLAUSE) }.flatMap { it.children.filterIsInstance<GroovyType>() }
+        get() = children
+            .filter { it.isA(G.EXTENDS_CLAUSE) || it.isA(G.IMPLEMENTS_CLAUSE) }
+            .flatMap { it.children.filterIsInstance<GroovyType>() }
 
     val methods: List<GroovyMethod> get() = body?.children?.filterIsInstance<GroovyMethod>().orEmpty()
     val innerClasses: List<GroovyClass> get() = body?.children?.filterIsInstance<GroovyClass>().orEmpty()
@@ -117,13 +147,14 @@ class GroovyClass(node: ASTNode) : GroovyNamed(node) {
     val fields: List<GroovyNamed>
         get() {
             val components = children.firstOrNull { it.isA(G.PARAMETER_LIST) }?.children?.filterIsInstance<GroovyVariable>().orEmpty()
-            return components + body?.children.orEmpty().flatMap { member ->
-                when {
-                    member.isA(G.ENUM_CONSTANTS) -> member.children.filterIsInstance<GroovyEnumConstant>()
-                    member.isA(G.VARIABLE_DECLARATION) -> member.children.filterIsInstance<GroovyVariable>()
-                    else -> emptyList()
+            return components +
+                body?.children.orEmpty().flatMap { member ->
+                    when {
+                        member.isA(G.ENUM_CONSTANTS) -> member.children.filterIsInstance<GroovyEnumConstant>()
+                        member.isA(G.VARIABLE_DECLARATION) -> member.children.filterIsInstance<GroovyVariable>()
+                        else -> emptyList()
+                    }
                 }
-            }
         }
 
     val qualifiedName: String?
@@ -136,18 +167,25 @@ class GroovyClass(node: ASTNode) : GroovyNamed(node) {
     override fun getUseScope(): SearchScope = localUseScope(containingFile.takeIf { isPrivate }) ?: super.getUseScope()
 }
 
-class GroovyEnumConstant(node: ASTNode) : GroovyNamed(node)
+class GroovyEnumConstant(
+    node: ASTNode,
+) : GroovyNamed(node)
 
 /** A method or a constructor, of a class or of the script. */
-class GroovyMethod(node: ASTNode) : GroovyNamed(node) {
+class GroovyMethod(
+    node: ASTNode,
+) : GroovyNamed(node) {
     val params: List<GroovyVariable>
         get() = children.firstOrNull { it.isA(G.PARAMETER_LIST) }?.children?.filterIsInstance<GroovyVariable>().orEmpty()
     val returnType: GroovyType? get() = GroovyPsi.typeOf(this)
+
     override fun getUseScope(): SearchScope = localUseScope(containingFile.takeIf { isPrivate }) ?: super.getUseScope()
 }
 
 /** A local or script variable, a field, a parameter, a loop variable or a catch parameter. */
-class GroovyVariable(node: ASTNode) : GroovyNamed(node) {
+class GroovyVariable(
+    node: ASTNode,
+) : GroovyNamed(node) {
     private val declaration: PsiElement? get() = parent?.takeIf { it.isA(G.VARIABLE_DECLARATION) }
     override val modifierList: PsiElement? get() = super.modifierList ?: declaration?.children?.firstOrNull { it.isA(G.MODIFIER_LIST) }
 
@@ -156,7 +194,9 @@ class GroovyVariable(node: ASTNode) : GroovyNamed(node) {
     val declaredType: GroovyType? get() = GroovyPsi.typeOf(this) ?: GroovyPsi.typeOf(declaration)
 
     /** The value after `=`, of a variable declared alone. */
-    val initializer: PsiElement? get() = node.findChildByType(G.T_ASSIGN)?.psi?.let { PsiTreeUtil.getNextSiblingOfType(it, GroovyElement::class.java) }
+    val initializer: PsiElement? get() = node.findChildByType(G.T_ASSIGN)?.psi?.let {
+        PsiTreeUtil.getNextSiblingOfType(it, GroovyElement::class.java)
+    }
 
     /** Where the name is visible: the closure, method or loop of a parameter, the catch clause, the block (or file) of a local. */
     private val container: PsiElement?
@@ -177,16 +217,21 @@ class GroovyVariable(node: ASTNode) : GroovyNamed(node) {
 }
 
 /** `{ a, b -> … }`, `{ … }` (implicit `it`) or a lambda. */
-class GroovyClosure(node: ASTNode) : GroovyElement(node) {
+class GroovyClosure(
+    node: ASTNode,
+) : GroovyElement(node) {
     private val paramList: PsiElement? get() = children.firstOrNull { it.isA(G.PARAMETER_LIST) }
     val params: List<GroovyVariable> get() = paramList?.children?.filterIsInstance<GroovyVariable>().orEmpty()
+
     /** `${…}` of a string is read as a closure, but is an expression: its `it` is that of the closure around the string. */
     private val isInjection: Boolean get() = parent.isA(G.STRING_INJECTION)
     val hasImplicitIt: Boolean get() = type == G.CLOSURE && !isInjection && params.isEmpty() && node.findChildByType(G.T_ARROW) == null
 }
 
 /** A call: `f(x)`, `f x, y`, `f { … }`, `a.b(x) { … }`. */
-class GroovyCall(node: ASTNode) : GroovyElement(node) {
+class GroovyCall(
+    node: ASTNode,
+) : GroovyElement(node) {
     val callee: PsiElement? get() = firstChild
     private val argList: List<PsiElement>
         get() = children.firstOrNull { it.node.elementType in GroovyPsi.ARGUMENT_LISTS }?.children.orEmpty().toList()
@@ -198,11 +243,14 @@ class GroovyCall(node: ASTNode) : GroovyElement(node) {
 }
 
 /** The label of `name: value`, when it is a plain name. */
-internal fun entryLabel(entry: PsiElement): String? =
-    entry.children.firstOrNull { it.isA(G.ARGUMENT_LABEL) }?.firstChild?.takeIf { it.node.elementType == G.IDENTIFIER }?.text
+internal fun entryLabel(entry: PsiElement): String? {
+    return entry.children.firstOrNull { it.isA(G.ARGUMENT_LABEL) }?.firstChild?.takeIf { it.node.elementType == G.IDENTIFIER }?.text
+}
 
 /** A string, a number, `true`, `false` or `null`; the path of `load` / `apply from:` refers to its file. */
-class GroovyLiteral(node: ASTNode) : GroovyElement(node) {
+class GroovyLiteral(
+    node: ASTNode,
+) : GroovyElement(node) {
     private val isString: Boolean get() = node.firstChildNode?.elementType in GroovyTokens.STRINGS
     private val quote: Int get() = quoteLength(text)
     val stringValue: String? get() = text.takeIf { isString }?.let(::unquote)
@@ -220,12 +268,23 @@ class GroovyLiteral(node: ASTNode) : GroovyElement(node) {
  * A name used: a variable, a member of the enclosing class, a class, a step. The first `x = …` of a script that
  * declares no `x` defines a binding, and is a named element so that Find Usages and rename start from it.
  */
-class GroovyNameRef(node: ASTNode) : GroovyElement(node), PsiNameIdentifierOwner {
+class GroovyNameRef(
+    node: ASTNode,
+) : GroovyElement(node),
+    PsiNameIdentifierOwner {
     override fun getName(): String = text
+
     override fun getNameIdentifier(): PsiElement? = firstChild?.takeIf { isBindingDefinition }
-    override fun setName(name: String): PsiElement { renameLeaf(firstChild, name); return this }
+
+    override fun setName(name: String): PsiElement {
+        renameLeaf(firstChild, name)
+        return this
+    }
+
     override fun getReference(): PsiReference = GroovyNameReference(this)
+
     override fun getReferences(): Array<PsiReference> = arrayOf(reference)
+
     override fun getUseScope(): SearchScope = localUseScope(containingFile) ?: super.getUseScope()
 
     val isThis: Boolean get() = node.firstChildNode?.elementType == G.KW_THIS
@@ -237,12 +296,18 @@ class GroovyNameRef(node: ASTNode) : GroovyElement(node), PsiNameIdentifierOwner
 }
 
 /** `a.b`, `a?.b`, `a*.b`, `a.&b`, `a::b`, `a.'b'`, and the `c` of the command chain `a b c`. */
-class GroovyMember(node: ASTNode) : GroovyElement(node) {
+class GroovyMember(
+    node: ASTNode,
+) : GroovyElement(node) {
     val qualifier: PsiElement? get() = firstChild
     val nameElement: PsiElement? get() = node.lastChildNode?.takeIf { it.elementType in GroovyTokens.MEMBER_NAMES }?.psi
+
     override fun getName(): String? = nameElement?.text?.let(::unquote)
+
     val isCallee: Boolean get() = (parent as? GroovyCall)?.callee == this
+
     override fun getReference(): PsiReference? = nameElement?.let { GroovyMemberReference(this) }
+
     override fun getReferences(): Array<PsiReference> = reference?.let { arrayOf(it) } ?: PsiReference.EMPTY_ARRAY
 }
 
@@ -251,7 +316,9 @@ class GroovyMember(node: ASTNode) : GroovyElement(node) {
  * `package`: `a.b.Foo` nests `a.b`, which nests `a`. Only the whole name refers to something: the class, or for an
  * import what it imports; a `package` refers to nothing.
  */
-class GroovyType(node: ASTNode) : GroovyElement(node) {
+class GroovyType(
+    node: ASTNode,
+) : GroovyElement(node) {
     val nameElement: PsiElement? get() = node.findChildByType(G.IDENTIFIER)?.psi
     val qualifier: GroovyType? get() = children.firstNotNullOfOrNull { it as? GroovyType }
     val qualifiedName: String?
@@ -283,7 +350,9 @@ class GroovyType(node: ASTNode) : GroovyElement(node) {
 }
 
 /** `import a.b.C`, `import a.b.*`, `import static a.b.C.m`, `import static a.b.C.*`, each with an optional `as Alias`. */
-class GroovyImport(node: ASTNode) : GroovyElement(node) {
+class GroovyImport(
+    node: ASTNode,
+) : GroovyElement(node) {
     val isStatic: Boolean get() = node.findChildByType(G.KW_STATIC) != null
     val isStar: Boolean get() = node.findChildByType(G.T_STAR) != null
     val qualifiedName: String get() = children.firstNotNullOfOrNull { it as? GroovyType }?.qualifiedName.orEmpty()
@@ -295,17 +364,27 @@ class GroovyImport(node: ASTNode) : GroovyElement(node) {
 
 // ---------------------------------------------------------------- references
 
-abstract class GroovyReference<P : PsiElement>(element: P, nameElement: () -> PsiElement?) : LiteReference<P>(element, nameElement) {
-    override fun renameIdentifier(nameToken: PsiElement, newName: String): PsiElement? = identifier(nameToken.project, newName)
+abstract class GroovyReference<P : PsiElement>(
+    element: P,
+    nameElement: () -> PsiElement?,
+) : LiteReference<P>(element, nameElement) {
+    override fun renameIdentifier(
+        nameToken: PsiElement,
+        newName: String,
+    ): PsiElement? = identifier(nameToken.project, newName)
 }
 
-class GroovyNameReference(element: GroovyNameRef) : GroovyReference<GroovyNameRef>(element, { element.firstChild }) {
+class GroovyNameReference(
+    element: GroovyNameRef,
+) : GroovyReference<GroovyNameRef>(element, { element.firstChild }) {
     /** A definition is no use of itself (Ctrl+Click on it lists its usages). */
     override fun resolveTargets(): List<PsiElement> = GroovyResolve.resolveName(element).filter { it != element }
 
     private fun stepFiles(): List<PsiFile> = resolveTargets().filter(GroovySteps::isStep).mapNotNull { it.containingFile }
 
-    override fun isReferenceTo(element: PsiElement): Boolean = super.isReferenceTo(element) || (element is PsiFile && element in stepFiles())
+    override fun isReferenceTo(element: PsiElement): Boolean {
+        return super.isReferenceTo(element) || (element is PsiFile && element in stepFiles())
+    }
 
     /** A step is named after its file: it follows a rename of the file, not one of its `call` method. */
     override fun handleElementRename(newElementName: String): PsiElement {
@@ -315,21 +394,30 @@ class GroovyNameReference(element: GroovyNameRef) : GroovyReference<GroovyNameRe
     }
 }
 
-class GroovyMemberReference(element: GroovyMember) : GroovyReference<GroovyMember>(element, { element.nameElement }) {
+class GroovyMemberReference(
+    element: GroovyMember,
+) : GroovyReference<GroovyMember>(element, { element.nameElement }) {
     override fun resolveTargets(): List<PsiElement> = GroovyResolve.resolveMember(element)
 }
 
-class GroovyTypeReference(element: GroovyType) : GroovyReference<GroovyType>(element, { element.nameElement }) {
+class GroovyTypeReference(
+    element: GroovyType,
+) : GroovyReference<GroovyType>(element, { element.nameElement }) {
     override fun resolveTargets(): List<PsiElement> = GroovyResolve.resolveType(element)
 }
 
-class GroovyImportReference(element: GroovyType) : GroovyReference<GroovyType>(element, { element.nameElement }) {
+class GroovyImportReference(
+    element: GroovyType,
+) : GroovyReference<GroovyType>(element, { element.nameElement }) {
     override fun resolveTargets(): List<PsiElement> = (element.parent as? GroovyImport)?.let(GroovyResolve::resolveImport).orEmpty()
 }
 
 /** `load 'ci/deploy.groovy'`, `apply from: 'gradle/lint.gradle'` → the file; a rename of the file changes the path. */
-class GroovyPathReference(element: GroovyLiteral) : GroovyReference<GroovyLiteral>(element, { element.firstChild }) {
+class GroovyPathReference(
+    element: GroovyLiteral,
+) : GroovyReference<GroovyLiteral>(element, { element.firstChild }) {
     override fun getRangeInElement(): TextRange = element.contentRange
+
     override fun resolveTargets(): List<PsiElement> = listOfNotNull(GroovyPaths.target(element))
 
     override fun handleElementRename(newElementName: String): PsiElement {

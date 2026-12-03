@@ -6,7 +6,11 @@ import me.kevinlot.lite.core.parses
 /** Rename. */
 class GroovyRenameTest : GroovyTestCase() {
     fun `test name offset is the name leaf`() {
-        val file = parses("a.groovy", "@Deprecated class Shape { private static final int limit = 1\n  @Override String label(int size) { 'x' } }\nenum E { ONE }\ntrait T { }")
+        val file =
+            parses(
+                "a.groovy",
+                "@Deprecated class Shape { private static final int limit = 1\n  @Override String label(int size) { 'x' } }\nenum E { ONE }\ntrait T { }",
+            )
         val declarations = PsiTreeUtil.findChildrenOfType(file, GroovyNamed::class.java)
         assertEquals(listOf("Shape", "limit", "label", "size", "E", "ONE", "T"), declarations.map { it.name })
         declarations.forEach { assertEquals(it.name, file.text.indexOf(it.name.orEmpty(), it.textRange.startOffset), it.textOffset) }
@@ -32,14 +36,22 @@ class GroovyRenameTest : GroovyTestCase() {
 
     fun `test rename method across files`() {
         val main = myFixture.addFileToProject("main.groovy", "import com.acme.Deployer\nDeployer d = new Deployer()\nd.deploy('prod')\n")
-        myFixture.configureByText("Deployer.groovy", "package com.acme\nclass Deployer {\n  def dep<caret>loy(env) { }\n  def all() { deploy('dev'); this.deploy('qa') }\n}\n")
+        myFixture.configureByText(
+            "Deployer.groovy",
+            "package com.acme\nclass Deployer {\n  def dep<caret>loy(env) { }\n  def all() { deploy('dev'); this.deploy('qa') }\n}\n",
+        )
         myFixture.renameElementAtCaret("release")
-        myFixture.checkResult("package com.acme\nclass Deployer {\n  def release(env) { }\n  def all() { release('dev'); this.release('qa') }\n}\n")
+        myFixture.checkResult(
+            "package com.acme\nclass Deployer {\n  def release(env) { }\n  def all() { release('dev'); this.release('qa') }\n}\n",
+        )
         assertEquals("import com.acme.Deployer\nDeployer d = new Deployer()\nd.release('prod')\n", main.text)
     }
 
     fun `test rename class updates imports and types`() {
-        val main = myFixture.addFileToProject("main.groovy", "import com.acme.Deployer\nDeployer d = new Deployer()\nList<Deployer> all = []\n")
+        val main = myFixture.addFileToProject(
+            "main.groovy",
+            "import com.acme.Deployer\nDeployer d = new Deployer()\nList<Deployer> all = []\n",
+        )
         myFixture.configureByText("Deployer.groovy", "package com.acme\nclass Deplo<caret>yer { Deployer self() { this } }\n")
         myFixture.renameElementAtCaret("Releaser")
         myFixture.checkResult("package com.acme\nclass Releaser { Releaser self() { this } }\n")

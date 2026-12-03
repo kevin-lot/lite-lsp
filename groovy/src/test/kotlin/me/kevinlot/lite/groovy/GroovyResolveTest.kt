@@ -3,15 +3,23 @@ package me.kevinlot.lite.groovy
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
-import java.io.File
 import me.kevinlot.lite.core.parses
+import java.io.File
 
 /** Ctrl/Cmd+Click: what each reference resolves to. */
 class GroovyResolveTest : GroovyTestCase() {
-    private fun referenceAt(file: PsiFile, offset: Int): PsiPolyVariantReference =
-        generateSequence(file.findElementAt(offset)) { it.parent }.takeWhile { it !is PsiFile }
-            .flatMap { it.references.asSequence() }.firstOrNull { it.rangeInElement.shiftRight(it.element.textRange.startOffset).containsOffset(offset) }
-            as? PsiPolyVariantReference ?: error("no reference at <ref>")
+    private fun referenceAt(
+        file: PsiFile,
+        offset: Int,
+    ): PsiPolyVariantReference {
+        return generateSequence(file.findElementAt(offset)) { it.parent }
+            .takeWhile { it !is PsiFile }
+            .flatMap { it.references.asSequence() }
+            .firstOrNull { it.rangeInElement.shiftRight(it.element.textRange.startOffset).containsOffset(offset) }
+            as? PsiPolyVariantReference
+        ?:
+        error("no reference at <ref>")
+    }
 
     private fun unresolved(code: String) = resolve.none("main.groovy" to code)
 
@@ -84,7 +92,9 @@ class GroovyResolveTest : GroovyTestCase() {
 
     fun `test trailing closure counts as an argument`() = one("def f(a) { }\ndef <def>f(a, Closure body) { }\n<ref>f(1) { }")
 
-    fun `test script variable used in a method declared before`() = one("def use() { <ref>config }\n@groovy.transform.Field def <def>config = [:]")
+    fun `test script variable used in a method declared before`() {
+        one("def use() { <ref>config }\n@groovy.transform.Field def <def>config = [:]")
+    }
 
     fun `test binding`() = one("<def>version = '1.0'\nprintln <ref>version")
 
@@ -114,7 +124,9 @@ class GroovyResolveTest : GroovyTestCase() {
 
     fun `test inherited method`() = one("class Base { def <def>log(m) { } }\nclass A extends Base { def run() { <ref>log('x') } }")
 
-    fun `test method of a trait`() = one("trait Named { String <def>label() { 'n' } }\nclass A implements Named { def run() { <ref>label() } }")
+    fun `test method of a trait`() {
+        one("trait Named { String <def>label() { 'n' } }\nclass A implements Named { def run() { <ref>label() } }")
+    }
 
     fun `test super`() = one("class Base { def <def>run() { } }\nclass A extends Base { def run() { super.<ref>run() } }")
 
@@ -136,7 +148,9 @@ class GroovyResolveTest : GroovyTestCase() {
 
     fun `test member of a typed parameter`() = one("class P { int <def>x }\ndef show(P p) { p?.<ref>x }")
 
-    fun `test member of a typed field`() = one("class P { int <def>x }\nclass A {\n  P origin\n  def show() { origin.<ref>x + this.origin.x }\n}")
+    fun `test member of a typed field`() {
+        one("class P { int <def>x }\nclass A {\n  P origin\n  def show() { origin.<ref>x + this.origin.x }\n}")
+    }
 
     fun `test static member`() = one("class U { static def <def>trim(s) { s } }\nU.<ref>trim(' x ')")
 
@@ -213,7 +227,11 @@ class GroovyResolveTest : GroovyTestCase() {
         "Jenkinsfile" to "<ref>notify('done')",
     )
 
-    fun `test step without a call method`() = resolve.toFile("vars/settings.groovy", "vars/settings.groovy" to "class X { }", "Jenkinsfile" to "<ref>settings()")
+    fun `test step without a call method`() = resolve.toFile(
+        "vars/settings.groovy",
+        "vars/settings.groovy" to "class X { }",
+        "Jenkinsfile" to "<ref>settings()",
+    )
 
     fun `test local method wins over a step`() = check(
         "vars/build.groovy" to "def call() { }",
@@ -225,11 +243,23 @@ class GroovyResolveTest : GroovyTestCase() {
         unresolved("println <ref>deployApp")
     }
 
-    fun `test load`() = resolve.toFile("ci/deploy.groovy", "ci/deploy.groovy" to "def run() { }", "Jenkinsfile" to "def d = load '<ref>ci/deploy.groovy'")
+    fun `test load`() = resolve.toFile(
+        "ci/deploy.groovy",
+        "ci/deploy.groovy" to "def run() { }",
+        "Jenkinsfile" to "def d = load '<ref>ci/deploy.groovy'",
+    )
 
-    fun `test load relative to the file`() = resolve.toFile("ci/deploy.groovy", "ci/deploy.groovy" to "def run() { }", "ci/main.groovy" to "load('<ref>deploy.groovy')")
+    fun `test load relative to the file`() = resolve.toFile(
+        "ci/deploy.groovy",
+        "ci/deploy.groovy" to "def run() { }",
+        "ci/main.groovy" to "load('<ref>deploy.groovy')",
+    )
 
-    fun `test apply from`() = resolve.toFile("gradle/lint.gradle", "gradle/lint.gradle" to "task lint { }", "build.gradle" to "apply from: '<ref>gradle/lint.gradle'")
+    fun `test apply from`() = resolve.toFile(
+        "gradle/lint.gradle",
+        "gradle/lint.gradle" to "task lint { }",
+        "build.gradle" to "apply from: '<ref>gradle/lint.gradle'",
+    )
 
     fun `test apply plugin is no path`() {
         val file = parses("build.gradle", "apply plugin: 'java'\nprintln 'x.gradle'")
@@ -240,7 +270,11 @@ class GroovyResolveTest : GroovyTestCase() {
     fun `test playground sample`() {
         val root = File("../playground/pipeline")
         root.walkTopDown().filter { it.isFile }.forEach { myFixture.addFileToProject(it.relativeTo(root).path, it.readText()) }
-        fun target(path: String, snippet: String): String? {
+
+        fun target(
+            path: String,
+            snippet: String,
+        ): String? {
             val file = myFixture.configureFromTempProjectFile(path)
             assertNull(firstError(file))
             val found = referenceAt(file, file.text.indexOf(snippet)).multiResolve(false).singleOrNull()?.element ?: return null

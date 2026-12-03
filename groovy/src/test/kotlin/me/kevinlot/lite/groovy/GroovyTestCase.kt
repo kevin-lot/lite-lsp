@@ -25,13 +25,19 @@ abstract class GroovyTestCase : BasePlatformTestCase() {
 
     protected fun firstError(file: PsiFile) = LiteCorpus.firstError(file)
 
-    protected fun parses(name: String, code: String) = myFixture.parses(name, code)
+    protected fun parses(
+        name: String,
+        code: String,
+    ) = myFixture.parses(name, code)
 
     protected fun tokens(text: String) = lex(GroovyLexer(), text)
 
     /** The tokens of [text] without blanks, a name, a literal or a comment shown with its category: `IDENT<x>`. */
-    protected fun lex(text: String): String = tokens(text).filter { it.type != TokenType.WHITE_SPACE && it.type != G.NL }
-        .joinToString(" ") { (type, token) -> category(type)?.let { "$it<$token>" } ?: token }
+    protected fun lex(text: String): String {
+        return tokens(text)
+            .filter { it.type != TokenType.WHITE_SPACE && it.type != G.NL }
+            .joinToString(" ") { (type, token) -> category(type)?.let { "$it<$token>" } ?: token }
+    }
 
     protected fun category(type: IElementType): String? = when (type) {
         G.IDENTIFIER -> "IDENT"
@@ -47,8 +53,14 @@ abstract class GroovyTestCase : BasePlatformTestCase() {
         else -> null
     }
 
-    protected fun named(file: PsiFile, name: String): PsiElement =
-        PsiTreeUtil.findChildrenOfType(file, PsiNameIdentifierOwner::class.java).first { it.name == name && it.nameIdentifier != null }
+    protected fun named(
+        file: PsiFile,
+        name: String,
+    ): PsiElement {
+        return PsiTreeUtil.findChildrenOfType(file, PsiNameIdentifierOwner::class.java).first {
+            it.name == name && it.nameIdentifier != null
+        }
+    }
 
     protected companion object {
         const val TOLERATED_ERROR_RATE = 0.02

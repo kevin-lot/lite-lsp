@@ -9,8 +9,14 @@ class GroovyFindUsagesTest : GroovyTestCase() {
     private fun usages(element: PsiElement): Int = ReferencesSearch.search(element, GlobalSearchScope.projectScope(project)).findAll().size
 
     fun `test find usages of a method`() {
-        myFixture.addFileToProject("main.groovy", "import com.acme.Deployer\nDeployer d = new Deployer()\nd.deploy('a')\nd.deploy('b')\ndeploy('not this one')\n")
-        val file = myFixture.addFileToProject("src/com/acme/Deployer.groovy", "package com.acme\nclass Deployer {\n  def deploy(env) { }\n  def all() { deploy('c') }\n}\n")
+        myFixture.addFileToProject(
+            "main.groovy",
+            "import com.acme.Deployer\nDeployer d = new Deployer()\nd.deploy('a')\nd.deploy('b')\ndeploy('not this one')\n",
+        )
+        val file = myFixture.addFileToProject(
+            "src/com/acme/Deployer.groovy",
+            "package com.acme\nclass Deployer {\n  def deploy(env) { }\n  def all() { deploy('c') }\n}\n",
+        )
         assertEquals(3, usages(named(file, "deploy")))
     }
 

@@ -12,7 +12,9 @@ import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
 class GroovyLexerTest : GroovyTestCase() {
     fun `test file types`() {
         val types = FileTypeManager.getInstance()
-        listOf("A.groovy", "a.gvy", "build.gradle", "Jenkinsfile").forEach { assertEquals(it, GroovyFileType, types.getFileTypeByFileName(it)) }
+        listOf("A.groovy", "a.gvy", "build.gradle", "Jenkinsfile").forEach {
+            assertEquals(it, GroovyFileType, types.getFileTypeByFileName(it))
+        }
         listOf("build.gradle.kts", "Jenkinsfile.yaml").forEach { assertNotSame(it, GroovyFileType, types.getFileTypeByFileName(it)) }
     }
 
@@ -74,12 +76,16 @@ class GroovyLexerTest : GroovyTestCase() {
     /** The lexer keeps a keyword after a dot; the parser reads it as a member name. */
     fun `test keyword after a dot is a name`() {
         val file = parses("a.groovy", "a.class.default?.in")
-        assertEquals(listOf("class", "default", "in"), PsiTreeUtil.findChildrenOfType(file, GroovyMember::class.java).mapNotNull { it.name }.sorted())
+        assertEquals(
+            listOf("class", "default", "in"),
+            PsiTreeUtil.findChildrenOfType(file, GroovyMember::class.java).mapNotNull { it.name }.sorted(),
+        )
     }
 
     /** The editor re-lexes from the nearest token whose state is 0: the tokens must come out the same. */
     fun `test lexing restarts at any state 0 token`() {
-        val text = "def re = /a+/\nprintln \"x \${ [1, 2].collect { \"\$it/\${it / 2}\" } } y\" + a / b\nfoo.class\n\"\"\"m\n\$a.b\n\"\"\"\nq = \$/x \$y/\$\n"
+        val text = "def re = /a+/\nprintln \"x \${ [1, 2].collect { \"\$it/\${it / 2}\" } } y\" + a / b\nfoo.class\n" +
+            "\"\"\"m\n\$a.b\n\"\"\"\nq = \$/x \$y/\$\n"
         val all = assertRestartsAtState0(text) { GroovyLexer() }
         assertTrue(all.any { it.type == G.GSTRING_CONTENT })
         assertTrue(all.count { it.state == 0 } > 10)
@@ -91,7 +97,14 @@ class GroovyLexerTest : GroovyTestCase() {
         myFixture.type("}")
         myFixture.doHighlighting()
         val highlighter = myFixture.editor.highlighter
-        val edited = generateSequence(highlighter.createIterator(0)) { it.advance(); it.takeIf { !it.atEnd() } }.map { it.tokenType }.toList()
+        val edited = generateSequence(
+            highlighter.createIterator(0),
+        ) {
+            it.advance()
+            it.takeIf { !it.atEnd() }
+        }
+            .map { it.tokenType }
+            .toList()
         assertEquals(tokens(myFixture.editor.document.text).map { it.type }, edited)
     }
 }

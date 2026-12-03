@@ -11,6 +11,7 @@ import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.UsageSearchContext
 import com.intellij.psi.search.searches.ReferencesSearch
+import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
@@ -22,7 +23,6 @@ import me.kevinlot.lite.core.LiteKeysIndex
 import me.kevinlot.lite.core.ProjectLayout
 import me.kevinlot.lite.core.firstFound
 import me.kevinlot.lite.core.isA
-import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
 
 /** Groovy's project boundaries ([ProjectLayout]): Gradle settings (multi-module), else a build script or a Jenkinsfile. */
@@ -45,7 +45,10 @@ object GroovyProject {
 /** class name -> files declaring a class of that name (nested ones included). */
 class GroovyClassIndex : LiteKeysIndex<GroovyFile>(GroovyFileType, GroovyFile::class.java) {
     override fun getName(): ID<String, Void> = KEY
-    override fun keys(file: GroovyFile): Collection<String> = PsiTreeUtil.findChildrenOfType(file, GroovyClass::class.java).mapNotNull { it.name }.toSet()
+
+    override fun keys(file: GroovyFile): Collection<String> {
+        return PsiTreeUtil.findChildrenOfType(file, GroovyClass::class.java).mapNotNull { it.name }.toSet()
+    }
 
     companion object {
         val KEY = ID.create<String, Void>("lite.groovy.class")
@@ -55,14 +58,26 @@ class GroovyClassIndex : LiteKeysIndex<GroovyFile>(GroovyFileType, GroovyFile::c
 object GroovyFiles {
     private val CLASSES = Key.create<CachedValue<List<GroovyClass>>>("lite.groovy.classes")
 
-    fun packageName(file: PsiFile): String =
-        file.children.firstOrNull { it.isA(G.PACKAGE_DEFINITION) }?.children?.firstNotNullOfOrNull { it as? GroovyType }?.qualifiedName.orEmpty()
+    fun packageName(file: PsiFile): String {
+        return file
+            .children
+            .firstOrNull { it.isA(G.PACKAGE_DEFINITION) }
+            ?.children
+            ?.firstNotNullOfOrNull { it as? GroovyType }
+            ?.qualifiedName
+            .orEmpty()
+    }
 
     fun imports(file: PsiFile): List<GroovyImport> = file.children.filterIsInstance<GroovyImport>()
 
     /** Every class of the file, outer classes first. */
-    fun classes(file: PsiFile): List<GroovyClass> = CachedValuesManager.getCachedValue(file, CLASSES) {
-        CachedValueProvider.Result.create(PsiTreeUtil.findChildrenOfType(file, GroovyClass::class.java).toList(), file)
+    fun classes(file: PsiFile): List<GroovyClass> {
+        return CachedValuesManager.getCachedValue(
+            file,
+            CLASSES,
+        ) {
+            CachedValueProvider.Result.create(PsiTreeUtil.findChildrenOfType(file, GroovyClass::class.java).toList(), file)
+        }
     }
 
     fun methods(file: PsiFile): List<GroovyMethod> = file.children.filterIsInstance<GroovyMethod>()
@@ -83,7 +98,12 @@ object GroovyFiles {
 object GroovyResolve {
     private val BINDINGS = Key.create<CachedValue<Map<String, GroovyNameRef>>>("lite.groovy.bindings")
     private val SCOPES = TokenSet.create(
-        G.OPEN_BLOCK, G.CONSTRUCTOR_BLOCK, G.BLOCK_LAMBDA_BODY, G.STRING_INJECTION, G.CASE_SECTION, G.VARIABLE_DECLARATION,
+        G.OPEN_BLOCK,
+        G.CONSTRUCTOR_BLOCK,
+        G.BLOCK_LAMBDA_BODY,
+        G.STRING_INJECTION,
+        G.CASE_SECTION,
+        G.VARIABLE_DECLARATION,
     )
     private val HEADERS = TokenSet.create(G.CATCH_CLAUSE, G.FOR_STATEMENT, G.TRY_STATEMENT)
 
@@ -110,11 +130,20 @@ object GroovyResolve {
     }
 
     /** The variable [name] visible at [place]. */
-    fun local(place: PsiElement, name: String): GroovyVariable? =
-        generateSequence(place) { it.parent }.takeWhile { it !is PsiFile }
+    fun local(
+        place: PsiElement,
+        name: String,
+    ): GroovyVariable? {
+        return generateSequence(place) { it.parent }
+            .takeWhile { it !is PsiFile }
             .firstNotNullOfOrNull { child -> child.parent?.let { declared(it, child, name) } }
+    }
 
-    private fun declared(scope: PsiElement, child: PsiElement, name: String): GroovyVariable? = when {
+    private fun declared(
+        scope: PsiElement,
+        child: PsiElement,
+        name: String,
+    ): GroovyVariable? = when {
         scope is GroovyClosure -> scope.params.lastOrNull { it.name == name } ?: before(child, name)
         scope is GroovyMethod -> scope.params.lastOrNull { it.name == name }
         scope is PsiFile || scope.node.elementType in SCOPES -> before(child, name)
@@ -122,8 +151,10 @@ object GroovyResolve {
         else -> null
     }
 
-    private fun before(statement: PsiElement, name: String): GroovyVariable? =
-        generateSequence(statement.prevSibling) { it.prevSibling }.flatMap(::variablesOf).firstOrNull { it.name == name }
+    private fun before(
+        statement: PsiElement,
+        name: String,
+    ): GroovyVariable? = generateSequence(statement.prevSibling) { it.prevSibling }.flatMap(::variablesOf).firstOrNull { it.name == name }
 
     /** The variables a statement declares in its scope. */
     fun variablesOf(statement: PsiElement): List<GroovyVariable> = when {
@@ -133,15 +164,22 @@ object GroovyResolve {
         else -> emptyList()
     }
 
-    private fun implicitIt(place: PsiElement): GroovyClosure? =
-        generateSequence(closureOf(place), ::closureOf).firstOrNull { it.hasImplicitIt }
+    private fun implicitIt(place: PsiElement): GroovyClosure? {
+        return generateSequence(closureOf(place), ::closureOf).firstOrNull { it.hasImplicitIt }
+    }
 
     private fun closureOf(e: PsiElement): GroovyClosure? = PsiTreeUtil.getParentOfType(e, GroovyClosure::class.java)
+
     private fun classOf(e: PsiElement): GroovyClass? = PsiTreeUtil.getParentOfType(e, GroovyClass::class.java)
+
     private fun enclosingClasses(e: PsiElement): Sequence<GroovyClass> = generateSequence(classOf(e), ::classOf)
 
     /** Methods of the script, its top-level variables wherever they are declared, then its bindings. */
-    private fun scriptMembers(file: PsiFile, name: String, arity: Int?): List<PsiElement> {
+    private fun scriptMembers(
+        file: PsiFile,
+        name: String,
+        arity: Int?,
+    ): List<PsiElement> {
         val methods = bestArity(GroovyFiles.methods(file).filter { it.name == name }, arity)
         val variables = GroovyFiles.variables(file).filter { it.name == name }.take(1)
         val found = when (arity) {
@@ -152,16 +190,24 @@ object GroovyResolve {
     }
 
     /** First `x = …` of every name the script assigns without declaring it, in source order. */
-    fun bindings(file: PsiFile): Map<String, GroovyNameRef> = CachedValuesManager.getCachedValue(file, BINDINGS) {
-        val declared = (GroovyFiles.variables(file).mapNotNull { it.name } + GroovyFiles.methods(file).mapNotNull { it.name }).toSet()
-        val assigned = PsiTreeUtil.findChildrenOfType(file, GroovyNameRef::class.java)
-            .filter { it.isAssigned && it.name !in declared && classOf(it) == null && local(it, it.name) == null }
-        CachedValueProvider.Result.create(assigned.groupBy { it.name }.mapValues { it.value.first() }, file)
+    fun bindings(file: PsiFile): Map<String, GroovyNameRef> {
+        return CachedValuesManager.getCachedValue(
+            file,
+            BINDINGS,
+        ) {
+            val declared = (GroovyFiles.variables(file).mapNotNull { it.name } + GroovyFiles.methods(file).mapNotNull { it.name }).toSet()
+            val assigned = PsiTreeUtil
+                .findChildrenOfType(file, GroovyNameRef::class.java)
+                .filter { it.isAssigned && it.name !in declared && classOf(it) == null && local(it, it.name) == null }
+            CachedValueProvider.Result.create(assigned.groupBy { it.name }.mapValues { it.value.first() }, file)
+        }
     }
 
     /** Overloads are told apart by their number of arguments only, and never all dropped. */
-    private fun bestArity(methods: List<GroovyMethod>, arity: Int?): List<GroovyMethod> =
-        methods.filter { it.params.size == arity }.ifEmpty { methods }
+    private fun bestArity(
+        methods: List<GroovyMethod>,
+        arity: Int?,
+    ): List<GroovyMethod> = methods.filter { it.params.size == arity }.ifEmpty { methods }
 
     // ------------------------------------------------------------ classes
 
@@ -172,13 +218,19 @@ object GroovyResolve {
     }
 
     /** `Outer.Inner` where `Outer` is visible by its simple name. */
-    private fun nested(place: PsiElement, name: String): List<PsiElement> {
+    private fun nested(
+        place: PsiElement,
+        name: String,
+    ): List<PsiElement> {
         val segments = name.split('.')
         val outer = resolveClass(place, segments.first()).filterIsInstance<GroovyClass>()
         return segments.drop(1).fold(outer) { owners, segment -> owners.flatMap { it.innerClasses }.filter { it.name == segment } }
     }
 
-    fun resolveClass(place: PsiElement, name: String): List<PsiElement> {
+    fun resolveClass(
+        place: PsiElement,
+        name: String,
+    ): List<PsiElement> {
         val file = place.containingFile ?: return emptyList()
         val packageName = GroovyFiles.packageName(file)
         val imports = GroovyFiles.imports(file).filter { !it.isStatic }
@@ -192,14 +244,24 @@ object GroovyResolve {
     }
 
     /** Classes called [name] in the project of [place], in path order. */
-    private fun named(place: PsiElement, name: String): List<GroovyClass> {
+    private fun named(
+        place: PsiElement,
+        name: String,
+    ): List<GroovyClass> {
         val manager = PsiManager.getInstance(place.project)
-        return FileBasedIndex.getInstance().getContainingFiles(GroovyClassIndex.KEY, name, GroovyProject.scopeOf(place)).sortedBy { it.path }
-            .mapNotNull(manager::findFile).flatMap(GroovyFiles::classes).filter { it.name == name }
+        return FileBasedIndex
+            .getInstance()
+            .getContainingFiles(GroovyClassIndex.KEY, name, GroovyProject.scopeOf(place))
+            .sortedBy { it.path }
+            .mapNotNull(manager::findFile)
+            .flatMap(GroovyFiles::classes)
+            .filter { it.name == name }
     }
 
-    private fun qualified(place: PsiElement, qualifiedName: String): List<GroovyClass> =
-        named(place, qualifiedName.substringAfterLast('.')).filter { it.qualifiedName == qualifiedName }
+    private fun qualified(
+        place: PsiElement,
+        qualifiedName: String,
+    ): List<GroovyClass> = named(place, qualifiedName.substringAfterLast('.')).filter { it.qualifiedName == qualifiedName }
 
     fun resolveImport(import: GroovyImport): List<PsiElement> {
         val name = import.qualifiedName
@@ -207,10 +269,16 @@ object GroovyResolve {
         return qualified(import, name.substringBeforeLast('.')).flatMap { members(it, name.substringAfterLast('.'), null) }
     }
 
-    private fun staticImports(place: PsiElement, name: String, arity: Int?): List<PsiElement> {
+    private fun staticImports(
+        place: PsiElement,
+        name: String,
+        arity: Int?,
+    ): List<PsiElement> {
         val imports = GroovyFiles.imports(place.containingFile).filter { it.isStatic }
         val explicit = imports.filter { it.importedName == name }.flatMap(::resolveImport)
-        return explicit.ifEmpty { imports.filter { it.isStar }.flatMap(::resolveImport).filterIsInstance<GroovyClass>().flatMap { members(it, name, arity) } }
+        return explicit.ifEmpty {
+            imports.filter { it.isStar }.flatMap(::resolveImport).filterIsInstance<GroovyClass>().flatMap { members(it, name, arity) }
+        }
     }
 
     // ------------------------------------------------------------ members
@@ -219,7 +287,9 @@ object GroovyResolve {
         val name = member.name ?: return emptyList()
         val qualifier = member.qualifier
         val arity = (member.parent as? GroovyCall)?.takeIf { member.isCallee }?.argumentCount
-        if (qualifier is GroovyNameRef && qualifier.isThis && classOf(member) == null) return scriptMembers(member.containingFile, name, arity)
+        if (qualifier is GroovyNameRef && qualifier.isThis && classOf(member) == null) {
+            return scriptMembers(member.containingFile, name, arity)
+        }
         typeOf(qualifier)?.let { return members(it, name, arity) }
         return qualifiedClass(member)
     }
@@ -232,7 +302,12 @@ object GroovyResolve {
     }
 
     /** Members [name] of [cls]: its own, else those of the first super type that has some. A call prefers methods, a read prefers fields. */
-    fun members(cls: GroovyClass, name: String, arity: Int?, seen: Set<GroovyClass> = emptySet()): List<PsiElement> {
+    fun members(
+        cls: GroovyClass,
+        name: String,
+        arity: Int?,
+        seen: Set<GroovyClass> = emptySet(),
+    ): List<PsiElement> {
         if (cls in seen) return emptyList()
         val methods = bestArity(cls.methods.filter { it.name == name }, arity)
         val fields = cls.fields.filter { it.name == name }
@@ -246,7 +321,11 @@ object GroovyResolve {
     }
 
     /** `x.name` reads `getName()` / `isName()` and writes `setName()`. */
-    private fun accessorNames(property: String): List<String> = listOf("get", "is", "set").map { it + property.replaceFirstChar(Char::uppercaseChar) }
+    private fun accessorNames(property: String): List<String> {
+        return listOf("get", "is", "set").map {
+            it + property.replaceFirstChar(Char::uppercaseChar)
+        }
+    }
 
     private fun superClasses(cls: GroovyClass): List<GroovyClass> = cls.superTypes.flatMap(::resolveType).filterIsInstance<GroovyClass>()
 
@@ -255,7 +334,11 @@ object GroovyResolve {
         e is GroovyNameRef && e.isThis -> classOf(e)
         e is GroovyNameRef -> resolveName(e).firstNotNullOfOrNull(::typeOfTarget)
         e is GroovyMember -> resolveMember(e).firstNotNullOfOrNull(::typeOfTarget)
-        e is GroovyCall -> calleeTargets(e.callee).firstNotNullOfOrNull { method -> (method as? GroovyMethod)?.returnType?.let(::classOfType) }
+        e is GroovyCall -> {
+            calleeTargets(e.callee).firstNotNullOfOrNull { method ->
+                (method as? GroovyMethod)?.returnType?.let(::classOfType)
+            }
+        }
         e.isA(G.NEW_EXPRESSION) -> e?.children?.firstNotNullOfOrNull { it as? GroovyType }?.let(::classOfType)
         e.isA(G.PARENTHESIZED_EXPRESSION) -> typeOf(e?.children?.firstOrNull())
         else -> null
@@ -273,7 +356,9 @@ object GroovyResolve {
         is GroovyClass -> target
         is GroovyEnumConstant -> classOf(target)
         is GroovyMethod -> target.returnType?.let(::classOfType)
-        is GroovyVariable -> target.declaredType?.let(::classOfType) ?: target.initializer?.takeIf { it.isA(G.NEW_EXPRESSION) }?.let(::typeOf)
+        is GroovyVariable -> {
+            target.declaredType?.let(::classOfType) ?: target.initializer?.takeIf { it.isA(G.NEW_EXPRESSION) }?.let(::typeOf)
+        }
         else -> null
     }
 }
@@ -284,13 +369,24 @@ object GroovySteps {
     private const val FOLDER = "vars"
     private const val ENTRY_POINT = "call"
 
-    fun resolve(place: PsiElement, name: String, arity: Int): List<PsiElement> {
+    fun resolve(
+        place: PsiElement,
+        name: String,
+        arity: Int,
+    ): List<PsiElement> {
         val manager = PsiManager.getInstance(place.project)
-        return FilenameIndex.getVirtualFilesByName(name + EXTENSION, GroovyProject.scopeOf(place)).filter { it.parent?.name == FOLDER }
-            .sortedBy { it.path }.mapNotNull(manager::findFile).flatMap { entryPoints(it, arity).ifEmpty { listOf(it) } }
+        return FilenameIndex
+            .getVirtualFilesByName(name + EXTENSION, GroovyProject.scopeOf(place))
+            .filter { it.parent?.name == FOLDER }
+            .sortedBy { it.path }
+            .mapNotNull(manager::findFile)
+            .flatMap { entryPoints(it, arity).ifEmpty { listOf(it) } }
     }
 
-    private fun entryPoints(file: PsiFile, arity: Int): List<PsiElement> {
+    private fun entryPoints(
+        file: PsiFile,
+        arity: Int,
+    ): List<PsiElement> {
         val calls = GroovyFiles.methods(file).filter { it.name == ENTRY_POINT }
         return calls.filter { it.params.size == arity }.ifEmpty { calls.take(1) }
     }
@@ -304,7 +400,10 @@ object GroovySteps {
 
 /** Usages of a step's `call` method are the calls of the step, which are spelled like its file. */
 class GroovyStepUsageSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>(true) {
-    override fun processQuery(parameters: ReferencesSearch.SearchParameters, consumer: Processor<in PsiReference>) {
+    override fun processQuery(
+        parameters: ReferencesSearch.SearchParameters,
+        consumer: Processor<in PsiReference>,
+    ) {
         val method = parameters.elementToSearch as? GroovyMethod ?: return
         if (!GroovySteps.isStep(method)) return
         val step = method.containingFile.virtualFile?.nameWithoutExtension ?: return
@@ -320,7 +419,10 @@ object GroovyPaths {
         return GroovyPathReference(literal)
     }
 
-    private fun isArgumentOf(arg: PsiElement, function: String): Boolean {
+    private fun isArgumentOf(
+        arg: PsiElement,
+        function: String,
+    ): Boolean {
         val call = arg.parent?.takeIf { it.node.elementType in GroovyPsi.ARGUMENT_LISTS }?.parent as? GroovyCall ?: return false
         return (call.callee as? GroovyNameRef)?.name == function
     }
@@ -334,7 +436,8 @@ object GroovyPaths {
         val path = literal.stringValue ?: return null
         val file = literal.containingFile ?: return null
         val folders = listOfNotNull(file.originalFile.virtualFile?.parent, GroovyProject.rootOf(file))
-        val found = folders.firstNotNullOfOrNull { folder -> folder.findFileByRelativePath(path)?.takeIf { !it.isDirectory } } ?: return null
+        val found =
+            folders.firstNotNullOfOrNull { folder -> folder.findFileByRelativePath(path)?.takeIf { !it.isDirectory } } ?: return null
         return PsiManager.getInstance(literal.project).findFile(found)
     }
 }
