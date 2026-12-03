@@ -2,16 +2,24 @@ package playground
 
 sealed interface Shape {
     val name: String
+
     fun area(): Double
 }
 
-data class Circle(val radius: Double) : Shape {
+data class Circle(
+    val radius: Double,
+) : Shape {
     override val name = "circle"
+
     override fun area() = Math.PI * radius * radius
 }
 
-data class Rectangle(val width: Double, val height: Double) : Shape {
+data class Rectangle(
+    val width: Double,
+    val height: Double,
+) : Shape {
     override val name = "rectangle"
+
     override fun area() = width * height
 }
 

@@ -36,6 +36,11 @@ ktlint_standard_filename = disabled
 ktlint_standard = disabled
 ktlint_lite = disabled
 
+# fixtures, read as they are: the input of the parser tests
+[**/src/test/testData/**]
+ktlint_standard = disabled
+ktlint_lite = disabled
+
 # tests are named in backticks (`test a link to a file`): ktlint accepts them only next to a JUnit 4 or kotlin.test import
 [**/src/test/**.{kt,kts}]
 ktlint_standard_function-naming = disabled
