@@ -1,8 +1,8 @@
 # Lite
 
 Minimal native language support for IntelliJ IDEA 2026.3+ (build 262+). No LSP: everything runs inside
-the IDE, with only `cargo metadata` / `rustc --print sysroot` (Rust) and `python3 -c sysconfig` (Python) run once
-per project. Kotlin and TypeScript/JavaScript read their build files directly.
+the IDE, with only `cargo metadata` / `rustc --print sysroot` (Rust) and the system's `python3 -I -c sysconfig` (Python) run
+once per project. Kotlin and TypeScript/JavaScript read their build files directly.
 
 ## Why
 
@@ -182,7 +182,9 @@ parsed language. Nothing to click, no description of the schedule.
 
 - **Click**: LEGB scopes, `import` / `from` / relative / `*`; members from annotations, `self.x`, bases,
   `Optional` / `list[...]`.
-- **Dependencies**: the project (`.`, `src/`), the venv's `site-packages` and the stdlib, as sources.
+- **Dependencies**: the project (`.`, `src/`), the venv's `site-packages` and the stdlib, as sources. The stdlib of a
+  venv comes from its `pyvenv.cfg` (`home`, `version`): the venv's interpreter, a file of the project, never runs.
+  Without a venv, the system's `python3` runs isolated (`-I`) in the temporary folder.
 - **Inheritance**: Go to Implementation (Cmd/Ctrl+Alt+B, Cmd/Ctrl+Alt+Click) lists the subclasses of a class (`class B(A)`, `pkg.A`, `A[int]`,
   an import alias), and the methods and class attributes of the same name in them. Cmd/Ctrl+Click on the name of an
   overriding method or attribute goes to the one of the nearest base class. Usages of a method include its overrides,

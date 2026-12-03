@@ -14,6 +14,7 @@ import com.intellij.openapi.roots.SyntheticLibrary
 import com.intellij.openapi.util.SimpleModificationTracker
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileSystem
 import me.kevinlot.lite.core.LiteEnvironment
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.LiteLibraryRoots
@@ -37,6 +38,9 @@ class PyEnvironments(
 ) : LiteEnvironment {
     val modificationTracker = SimpleModificationTracker()
     private val envs = ConcurrentHashMap<String, PyProjectEnv>()
+
+    /** Roots whose environment a test set: a load never replaces it. */
+    private val fixed = ConcurrentHashMap.newKeySet<String>()
     private val loading = ConcurrentHashMap.newKeySet<String>()
 
     /** Import roots for [file], in lookup order: project sources first, then venv, then stdlib. */
@@ -52,6 +56,7 @@ class PyEnvironments(
     @org.jetbrains.annotations.TestOnly
     fun setForTests(env: PyProjectEnv) {
         envs[env.root] = env
+        fixed.add(env.root)
         modificationTracker.incModificationCount()
     }
 
@@ -59,13 +64,13 @@ class PyEnvironments(
         if (file.extension != "py") return
         val root = projectRoot(file) ?: return
         if (envs.containsKey(root) || !loading.add(root)) return
-        ApplicationManager.getApplication().executeOnPooledThread { load(root) }
+        ApplicationManager.getApplication().executeOnPooledThread { load(root, file.fileSystem) }
     }
 
     /** A manifest changed: the project in its folder is inspected again (its `src/`, its venv). */
     override fun reload(changed: Collection<String>) {
         changed.map { it.substringBeforeLast('/') }.filter { envs.containsKey(it) && loading.add(it) }.forEach { root ->
-            ApplicationManager.getApplication().executeOnPooledThread { load(root) }
+            ApplicationManager.getApplication().executeOnPooledThread { load(root, LocalFileSystem.getInstance()) }
         }
     }
 
@@ -74,15 +79,17 @@ class PyEnvironments(
         return runReadActionBlocking { LAYOUT.rootOf(project, file) }
     }
 
-    private fun load(root: String) {
+    /** Reads the project at [root], on [fs]: its `src/`, its venv and the standard library. */
+    private fun load(
+        root: String,
+        fs: VirtualFileSystem,
+    ) {
         try {
+            if (root in fixed) return
             val venv = listOf(".venv", "venv", "env").map { File(root, it) }.firstOrNull { File(it, "pyvenv.cfg").isFile }
             val site = venv?.let { v -> File(v, "lib").listFiles()?.map { File(it, "site-packages") }?.filter { it.isDirectory } }.orEmpty()
-            val python = venv?.let { File(it, "bin/python") }?.takeIf { it.canExecute() }?.path
-            ?:
-            PathEnvironmentVariableUtil.findFirst("python3")?.toString()
-            val stdlib = python?.let { stdlibOf(it, root) }
-            val sources = listOf(root) + listOf("$root/src").filter { File(it).isDirectory }
+            val stdlib = venv?.let(::venvStdlib) ?: systemStdlib
+            val sources = listOf(root) + listOf("$root/src").filter { fs.findFileByPath(it)?.isDirectory == true }
             val env = PyProjectEnv(root, sources, site.map { it.path } + listOfNotNull(stdlib))
             envs[root] = env
             LOG.info("lite: python project $root, venv=${venv?.name}, stdlib=$stdlib, ${site.size} site-packages")
@@ -92,17 +99,6 @@ class PyEnvironments(
         } finally {
             loading.remove(root)
         }
-    }
-
-    private fun stdlibOf(
-        python: String,
-        root: String,
-    ): String? {
-        val out = ExecUtil.execAndGetOutput(
-            GeneralCommandLine(python, "-c", "import sysconfig; print(sysconfig.get_paths()['stdlib'])").withWorkDirectory(root),
-            20_000,
-        )
-        return out.stdout.trim().takeIf { out.exitCode == 0 && File(it, "os.py").isFile }
     }
 
     private fun publish() {
@@ -115,6 +111,20 @@ class PyEnvironments(
     companion object {
         private val LOG = logger<PyEnvironments>()
 
+        /**
+         * The standard library of the system's `python3`. It runs isolated (`-I`: the current folder and the `PYTHON*`
+         * variables are left out) in the temporary folder, so no file of a project can run (SECURITY-REPORT.md, S1).
+         */
+        private val systemStdlib: String? by lazy {
+            val python = PathEnvironmentVariableUtil.findFirst("python3")?.toString() ?: return@lazy null
+            val out = ExecUtil.execAndGetOutput(
+                GeneralCommandLine(python, "-I", "-c", "import sysconfig; print(sysconfig.get_paths()['stdlib'])")
+                    .withWorkDirectory(System.getProperty("java.io.tmpdir")),
+                20_000,
+            )
+            out.stdout.trim().takeIf { out.exitCode == 0 && File(it, "os.py").isFile }
+        }
+
         /** Python's project boundaries (same rule as every language, see [me.kevinlot.lite.core.ProjectLayout]). */
         val LAYOUT = me.kevinlot.lite.core.ProjectLayout(
             rootManifests = listOf("pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", "Pipfile"),
@@ -126,6 +136,24 @@ class PyEnvironments(
         fun scopeOf(e: com.intellij.psi.PsiElement) = LAYOUT.scopeOf(e, SCOPE, PyLibraryOracle)
 
         fun getInstance(project: Project): PyEnvironments = project.service()
+
+        /**
+         * The standard library of the interpreter [venv] was made from, found from its `pyvenv.cfg` (`home`, `version_info`
+         * or `version`). The venv's own interpreter, a file of the project, never runs (SECURITY-REPORT.md, S1).
+         */
+        internal fun venvStdlib(venv: File): String? {
+            val config = File(venv, "pyvenv.cfg")
+                .readLines()
+                .map { it.split('=', limit = 2) }
+                .filter { it.size == 2 }
+                .associate { it[0].trim() to it[1].trim() }
+            val home = config["home"] ?: return null
+            val version = (config["version_info"] ?: config["version"])?.split('.')?.take(2)?.joinToString(".") ?: return null
+            val prefix = File(home).parentFile ?: return null
+            return listOf(File(prefix, "lib/python$version"), File(prefix, "lib64/python$version"), File(home, "Lib"))
+                .firstOrNull { File(it, "os.py").isFile }
+                ?.path
+        }
     }
 }
 
