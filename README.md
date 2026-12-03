@@ -149,6 +149,7 @@ parsed language. Nothing to click, no description of the schedule.
   Cmd/Ctrl+Click on the name of an item of a trait `impl` goes to the trait's item. Usages of a trait item include its
   implementations, and renaming either side renames the trait item, every implementation and their calls.
 - **Limits**: no macro expansion, `#[cfg]` not evaluated (a chooser shows every candidate), closures have unknown types.
+  The prefix of a glob import (`use x::*`) is found among the names of its module, not through its other globs.
   Implementations are found by the trait's name: not the ones written through a `use Trait as Other` alias, made by a
   macro or by `#[derive]`, nor a sub-trait written `trait B where Self: A`.
 

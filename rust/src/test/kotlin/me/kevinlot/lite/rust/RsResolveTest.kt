@@ -71,6 +71,12 @@ class RsResolveTest : BasePlatformTestCase() {
 
     fun `test use glob`() = one("""mod m { pub fn <def>g() {} } use m::*; fn f() { <ref>g(); }""")
 
+    /** web-sys has 1700 `pub use gen_X::*` in one module: each prefix is found among the module's names, not through the other globs. */
+    fun `test a module of many globs`() {
+        val mods = (0 until 2000).joinToString("\n") { "mod gen_$it { pub struct S$it; } pub use gen_$it::*;" }
+        one("$mods\nmod gen_last { pub struct <def>Last; } pub use gen_last::*;\nfn f(_: <ref>Last) {}")
+    }
+
     fun `test use path segment`() = one("""mod <def>m { pub fn g() {} } use <ref>m::g;""")
 
     fun `test nested group self`() = one("""mod <def>m { pub fn g() {} } use m::{self as mm}; fn f() { <ref>mm::g(); }""")

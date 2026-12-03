@@ -296,7 +296,12 @@ object NameResolver {
 
     // ---------------------------------------------------------------- modules
 
-    /** Everything [name] denotes inside module [mod] (items, imports, globs). Memoized per module. */
+    /**
+     * Everything [name] denotes inside module [mod] (items, imports, globs). Memoized per module. While the prefix of
+     * one of its globs is resolved, the module gives its names without its globs, and that partial result is not
+     * memoized: otherwise each prefix would read the next glob, one level deeper each time (web-sys has 1700
+     * `pub use gen_X::*` in one module).
+     */
     fun moduleScope(
         mod: PsiElement,
         name: String,
@@ -308,24 +313,27 @@ object NameResolver {
         val visiting = VISITING.get()
         if (!visiting.add(key)) return emptyList()
         try {
+            val partial = mod in GLOB_PREFIXES.get()
             val out = mutableListOf<PsiElement>()
-            for (child in mod.children) collectFromItem(child, name, ALL, out)
+            for (child in mod.children) collectFromItem(child, name, ALL, out, mod.takeUnless { partial })
             val result = out.distinct()
-            memo[name] = result
+            if (!partial) memo[name] = result
             return result
         } finally {
             visiting.remove(key)
         }
     }
 
+    /** The items of [child] named [name], into [out]; its globs too when [scope], the scope holding it, is given. */
     private fun collectFromItem(
         child: PsiElement,
         name: String,
         ns: Set<Ns>,
         out: MutableList<PsiElement>,
+        scope: PsiElement?,
     ) {
         when (child.elementType) {
-            T.USE_ITEM -> child.child(T.USE_SPECK)?.let { useLookup(it, name, out) }
+            T.USE_ITEM -> child.child(T.USE_SPECK)?.let { useLookup(it, name, out, scope) }
             T.EXTERN_CRATE_ITEM -> {
                 val bound = child.child(T.ALIAS)?.child(T.IDENTIFIER)?.text ?: child.child(T.IDENTIFIER)?.text ?: return
                 if (bound != name) return
@@ -337,7 +345,7 @@ object NameResolver {
                 child.child(T.IDENTIFIER)?.text?.let { ModuleTree.externPrelude(root)[it] }?.let { out += it }
             }
             T.MOD_DECL_ITEM -> if ((child as RsModDeclItem).name == name) out += (ModuleTree.resolveModDecl(child) ?: child)
-            T.FOREIGN_MOD_ITEM -> child.children.forEach { collectFromItem(it, name, ns, out) }
+            T.FOREIGN_MOD_ITEM -> child.children.forEach { collectFromItem(it, name, ns, out, scope) }
             T.PAT_BINDING -> {}
             else -> if ((child as? RsNamedElement)?.name == name) out += child
         }
@@ -347,13 +355,15 @@ object NameResolver {
         speck: PsiElement,
         name: String,
         out: MutableList<PsiElement>,
+        scope: PsiElement?,
     ) {
         val group = speck.child(T.USE_GROUP)
         when {
-            group != null -> group.children(T.USE_SPECK).forEach { useLookup(it, name, out) }
+            group != null -> group.children(T.USE_SPECK).forEach { useLookup(it, name, out, scope) }
             speck.child(T.MUL) != null -> {
+                if (scope == null) return
                 val prefix = speck.child(T.PATH) as RsPath? ?: return
-                resolvePathIn(prefix, TYPES).forEach { out += member(it, name, ALL) }
+                globPrefix(scope, prefix).forEach { out += member(it, name, ALL) }
             }
             else -> {
                 val path = speck.child(T.PATH) as RsPath? ?: return
@@ -362,6 +372,20 @@ object NameResolver {
                 val bound = alias?.child(T.IDENTIFIER)?.text ?: unaliasedName(path, path.referenceName)
                 if (bound == name) out += resolvePathIn(path, ALL)
             }
+        }
+    }
+
+    /** What [prefix], the prefix of a glob of [scope], denotes, [scope] giving its names without its globs meanwhile. */
+    private fun globPrefix(
+        scope: PsiElement,
+        prefix: RsPath,
+    ): List<PsiElement> {
+        val prefixes = GLOB_PREFIXES.get()
+        if (!prefixes.add(scope)) return resolvePathIn(prefix, TYPES)
+        try {
+            return resolvePathIn(prefix, TYPES)
+        } finally {
+            prefixes.remove(scope)
         }
     }
 
@@ -453,7 +477,7 @@ object NameResolver {
             }
         }
         val out = mutableListOf<PsiElement>()
-        for (child in stmts) if (!child.isA(T.LET_DECL)) collectFromItem(child, name, ns, out)
+        for (child in stmts) if (!child.isA(T.LET_DECL)) collectFromItem(child, name, ns, out, block)
         return out
     }
 
@@ -521,6 +545,9 @@ object NameResolver {
     // ---------------------------------------------------------------- recursion guard
 
     private val VISITING = ThreadLocal.withInitial { HashSet<Pair<PsiElement, String>>() }
+
+    // the scopes whose glob prefixes are being resolved, on this thread
+    private val GLOB_PREFIXES = ThreadLocal.withInitial { HashSet<PsiElement>() }
     private val GUARD = me.kevinlot.lite.core.RecursionGuard()
 
     private inline fun guarded(block: () -> List<PsiElement>): List<PsiElement> = GUARD.run(emptyList(), block)
