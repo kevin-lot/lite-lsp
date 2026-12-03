@@ -907,7 +907,7 @@ Gradle runs on Java 25, which is also the toolchain: the committed [`mise.toml`]
 `mise exec -- ./gradlew …`. Without mise: `JAVA_HOME` = any JDK 25.
 
 The plugin compiles and is tested against IntelliJ IDEA `platformVersion` (`gradle.properties`): Gradle downloads it
-on the first build (~1.5 GB) and caches it in `~/.gradle/caches`: nothing depends on the machine, and CI runs the
+on the first build (a 1.6 GB archive, 4.6 GB once extracted) and caches it in `~/.gradle/caches`: nothing depends on the machine, and CI runs the
 same build.
 
 Kotlin style: ktlint (`mise.toml`) with the project's rules: `./gradlew --quiet :ktlint-rules:jar`, then

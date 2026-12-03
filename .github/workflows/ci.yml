@@ -33,8 +33,9 @@ jobs:
           fetch-depth: 0
       # Java 25 from mise.toml, as on a developer machine (JAVA_HOME runs Gradle and is the toolchain)
       - uses: jdx/mise-action@v5
-      # the IntelliJ IDEA of `platformVersion` (~4 GB) is downloaded once, then restored from the cache. `basic`: the open
-      # source (MIT) cache over actions/cache; the default, `enhanced`, is a proprietary component under Gradle's terms of use
+      # the IntelliJ IDEA of `platformVersion` (a 1.6 GB archive) is downloaded once, then restored from the cache (the Gradle
+      # home: 3.7 GB). `basic`: the open source (MIT) cache over actions/cache; the default, `enhanced`, is a proprietary
+      # component under Gradle's terms of use
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic

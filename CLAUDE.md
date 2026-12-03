@@ -45,7 +45,7 @@ toolchain): `mise install` once. The IntelliJ IDEA the plugin compiles and is te
 (`.github/workflows/ci.yml`) runs the same build, and releases each pushed tag `v<version>` (see README, "Develop").
 Run Gradle as `mise exec -- ./gradlew …` (or plain `./gradlew` when mise is active in the shell). Offline pins (`testFrameworkVersion`, `instrumentCode`) are in README.md, "Develop".
 
-The first build creates `.intellijPlatform/` (~4 GB, gitignored).
+The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (gitignored).
 
 ## Conventions
 
