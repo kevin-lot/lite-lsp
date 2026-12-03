@@ -6,7 +6,9 @@ import com.intellij.psi.util.PsiTreeUtil
 /** The parser: the tree of valid and broken code. */
 class LuaParserTest : LuaTestCase() {
     fun `test parses lua 5 4`() {
-        val file = myFixture.configureByText("a.lua", """
+        val file = myFixture.configureByText(
+            "a.lua",
+            """
             #!/usr/bin/env lua
             local a <const>, b <close> = 1, nil
             local t = { 1, 2; x = 3, ["y"] = 4, f = function(...) return ... end }
@@ -22,7 +24,12 @@ class LuaParserTest : LuaTestCase() {
             a.b.c = not -x ^ 2
             print(("%d"):format(1))
             return t
-        """.trimIndent())
-        assertNull(PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)?.let { "${it.errorDescription} at ${it.textOffset}: ${file.text.substring(it.textOffset).take(20)}" })
+            """.trimIndent(),
+        )
+        assertNull(
+            PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)?.let {
+                "${it.errorDescription} at ${it.textOffset}: ${file.text.substring(it.textOffset).take(20)}"
+            },
+        )
     }
 }

@@ -1,6 +1,5 @@
 package me.kevinlot.lite.lua
 
-
 /** Rename. */
 class LuaRenameTest : LuaTestCase() {
     fun `test rename string key`() {
@@ -10,7 +9,10 @@ class LuaRenameTest : LuaTestCase() {
     }
 
     fun `test rename annotated field and class`() {
-        myFixture.configureByText("a.lua", "---@class Foo\n---@field name string\n\n---@param p Foo\nlocal function f(p) return p.na<caret>me end\n")
+        myFixture.configureByText(
+            "a.lua",
+            "---@class Foo\n---@field name string\n\n---@param p Foo\nlocal function f(p) return p.na<caret>me end\n",
+        )
         myFixture.renameElementAtCaret("label")
         myFixture.checkResult("---@class Foo\n---@field label string\n\n---@param p Foo\nlocal function f(p) return p.label end\n")
         myFixture.editor.caretModel.moveToOffset(myFixture.file.text.indexOf("p Foo") + 3)

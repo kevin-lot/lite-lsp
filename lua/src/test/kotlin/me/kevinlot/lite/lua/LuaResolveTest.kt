@@ -16,7 +16,9 @@ class LuaResolveTest : LuaTestCase() {
 
     fun `test parameter`() = one("local function f(<def>a, b)\n  return <ref>a + b\nend")
 
-    fun `test local function is visible in its body`() = one("local function <def>fact(n)\n  return n <= 1 and 1 or n * <ref>fact(n - 1)\nend")
+    fun `test local function is visible in its body`() {
+        one("local function <def>fact(n)\n  return n <= 1 and 1 or n * <ref>fact(n - 1)\nend")
+    }
 
     fun `test numeric for`() = one("for <def>i = 1, 10 do print(<ref>i) end")
 
@@ -30,9 +32,17 @@ class LuaResolveTest : LuaTestCase() {
 
     fun `test global assignment`() = one("<def>DEBUG = false\nif <ref>DEBUG then end")
 
-    fun `test require`() = resolve.toFile("lua/app/util.lua", "lua/app/util.lua" to "return {}", "init.lua" to "local u = require('<ref>app.util')")
+    fun `test require`() = resolve.toFile(
+        "lua/app/util.lua",
+        "lua/app/util.lua" to "return {}",
+        "init.lua" to "local u = require('<ref>app.util')",
+    )
 
-    fun `test require init lua`() = resolve.toFile("app/init.lua", "app/init.lua" to "return {}", "main.lua" to "local app = require \"<ref>app\"")
+    fun `test require init lua`() = resolve.toFile(
+        "app/init.lua",
+        "app/init.lua" to "return {}",
+        "main.lua" to "local app = require \"<ref>app\"",
+    )
 
     fun `test field of a required module`() = check(
         "lua/app/util.lua" to "local M = {}\nfunction M.<def>trim(s) return s end\nreturn M",
@@ -50,9 +60,13 @@ class LuaResolveTest : LuaTestCase() {
 
     fun `test nested table`() = one("local M = { sub = { <def>x = 1 } }\nprint(M.sub.<ref>x)")
 
-    fun `test method through self`() = one("local Dog = {}\nDog.__index = Dog\nfunction Dog:<def>bark() end\nfunction Dog:run()\n  self:<ref>bark()\nend")
+    fun `test method through self`() {
+        one("local Dog = {}\nDog.__index = Dog\nfunction Dog:<def>bark() end\nfunction Dog:run()\n  self:<ref>bark()\nend")
+    }
 
-    fun `test field set on self`() = one("local Dog = {}\nfunction Dog:init()\n  self.<def>name = 'rex'\nend\nfunction Dog:show()\n  print(self.<ref>name)\nend")
+    fun `test field set on self`() {
+        one("local Dog = {}\nfunction Dog:init()\n  self.<def>name = 'rex'\nend\nfunction Dog:show()\n  print(self.<ref>name)\nend")
+    }
 
     fun `test object through a constructor`() = one(
         "local Dog = {}\nDog.__index = Dog\nfunction Dog.new()\n  return setmetatable({}, Dog)\nend\nfunction Dog:<def>bark() end\nlocal d = Dog.new()\nd:<ref>bark()",
@@ -92,17 +106,28 @@ class LuaResolveTest : LuaTestCase() {
         "local M = {}\nfunction M.new() return { <def>field = 1 } end\nlocal new = M.new\nlocal create = new\nprint(create().<ref>field)",
     )
 
-    fun `test class of another file`() = check("foo.lua" to "---@class <def>Foo\nlocal Foo = {}", "main.lua" to "---@type <ref>Foo|nil\nlocal x = make()")
+    fun `test class of another file`() = check(
+        "foo.lua" to "---@class <def>Foo\nlocal Foo = {}",
+        "main.lua" to "---@type <ref>Foo|nil\nlocal x = make()",
+    )
 
-    fun `test class owns the fields of its table`() = one("---@class Foo\nlocal Foo = { <def>size = 1 }\n---@param p Foo\nlocal function f(p) return p.<ref>size end")
+    fun `test class owns the fields of its table`() {
+        one("---@class Foo\nlocal Foo = { <def>size = 1 }\n---@param p Foo\nlocal function f(p) return p.<ref>size end")
+    }
 
-    fun `test class owns the methods of its table`() = one("---@class Foo\nlocal Foo = {}\nfunction Foo:<def>show() end\n---@type Foo\nlocal x = make()\nx:<ref>show()")
+    fun `test class owns the methods of its table`() {
+        one("---@class Foo\nlocal Foo = {}\nfunction Foo:<def>show() end\n---@type Foo\nlocal x = make()\nx:<ref>show()")
+    }
 
-    fun `test field of a parent class`() = one("---@class Base\n---@field <def>id number\n\n---@class Foo : Base\nlocal Foo = {}\n---@type Foo\nlocal x = make()\nprint(x.<ref>id)")
+    fun `test field of a parent class`() = one(
+        "---@class Base\n---@field <def>id number\n\n---@class Foo : Base\nlocal Foo = {}\n---@type Foo\nlocal x = make()\nprint(x.<ref>id)",
+    )
 
     fun `test parent class is a reference`() = one("---@class <def>Base\n\n---@class Foo : <ref>Base\nlocal Foo = {}")
 
-    fun `test field typed by a class`() = one("---@class Bar\n---@field <def>n number\n\n---@class Foo\n---@field bar Bar\n\n---@param p Foo\nlocal function f(p) return p.bar.<ref>n end")
+    fun `test field typed by a class`() = one(
+        "---@class Bar\n---@field <def>n number\n\n---@class Foo\n---@field bar Bar\n\n---@param p Foo\nlocal function f(p) return p.bar.<ref>n end",
+    )
 
     fun `test global of another file after that file changes`() {
         val util = myFixture.addFileToProject("util.lua", "function helper() end\n")
@@ -112,7 +137,9 @@ class LuaResolveTest : LuaTestCase() {
         assertEmpty(LuaResolve.resolveName(refs.getValue("renamed")))
         val documents = PsiDocumentManager.getInstance(project)
         val document = documents.getDocument(util) ?: error("no document")
-        WriteCommandAction.runWriteCommandAction(project) {
+        WriteCommandAction.runWriteCommandAction(
+            project,
+        ) {
             document.setText("function renamed() end\n")
             documents.commitDocument(document)
         }
@@ -124,19 +151,29 @@ class LuaResolveTest : LuaTestCase() {
         "local M = {\n  virt = { -- state\n    ---@type X\n    <def>last = { {} }, ---@type Y\n    idx = { mode = 1 },\n  },\n}\nprint(M.virt.<ref>last, M.virt.idx)",
     )
 
-    fun `test annotated type is a reference to its class`() = one("--- A thing.\n---@class <def>Foo\nlocal Foo = {}\n---@param p <ref>Foo\nlocal function f(p) end")
+    fun `test annotated type is a reference to its class`() {
+        one("--- A thing.\n---@class <def>Foo\nlocal Foo = {}\n---@param p <ref>Foo\nlocal function f(p) end")
+    }
 
-    fun `test field of an annotated parameter`() = one(foo + "---@param n number\n---@param p Foo the thing\nlocal function f(n, p) return p.<ref>name end")
+    fun `test field of an annotated parameter`() {
+        one(foo + "---@param n number\n---@param p Foo the thing\nlocal function f(n, p) return p.<ref>name end")
+    }
 
-    fun `test field of an annotated method parameter`() = one(foo + "local M = {}\n---@param p? Foo[]\nfunction M.f(p) return p.<ref>name end")
+    fun `test field of an annotated method parameter`() {
+        one(foo + "local M = {}\n---@param p? Foo[]\nfunction M.f(p) return p.<ref>name end")
+    }
 
     fun `test field of an annotated local`() = one(foo + "---@type Foo\nlocal x = make()\nprint(x.<ref>name)")
 
     fun `test field of an annotated global`() = one(foo + "---@type Foo\ncurrent = make()\nprint(current.<ref>name)")
 
-    fun `test field of an annotated return`() = one(foo + "--- Builds one.\n---@return Foo\nlocal function make() return build() end\nprint(make().<ref>name)")
+    fun `test field of an annotated return`() {
+        one(foo + "--- Builds one.\n---@return Foo\nlocal function make() return build() end\nprint(make().<ref>name)")
+    }
 
     fun `test annotated field through self`() = one(foo + "function Foo:show() print(self.<ref>name) end")
 
-    fun `test annotation is not read across a blank line`() = one("---@class Foo\nlocal Foo = {}\n---@type Foo\n\nlocal x = {}\nx.<def>name = 1\nFoo.name = 2\nprint(x.<ref>name)")
+    fun `test annotation is not read across a blank line`() {
+        one("---@class Foo\nlocal Foo = {}\n---@type Foo\n\nlocal x = {}\nx.<def>name = 1\nFoo.name = 2\nprint(x.<ref>name)")
+    }
 }
