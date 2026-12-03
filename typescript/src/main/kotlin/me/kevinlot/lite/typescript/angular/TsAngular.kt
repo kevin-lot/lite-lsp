@@ -61,9 +61,14 @@ object AngularTemplates {
      * The component class of [template]: the one its decorator is on, or the one whose `templateUrl` names the file,
      * in a TypeScript file of the same folder.
      */
-    private fun component(template: PsiElement): TsClass? = CachedValuesManager.getCachedValue(template, COMPONENT) {
-        val found = (template as? PsiFile)?.let(::findComponent) ?: PsiTreeUtil.getParentOfType(template, TsClass::class.java)
-        CachedValueProvider.Result.create(found, PsiModificationTracker.MODIFICATION_COUNT)
+    private fun component(template: PsiElement): TsClass? {
+        return CachedValuesManager.getCachedValue(
+            template,
+            COMPONENT,
+        ) {
+            val found = (template as? PsiFile)?.let(::findComponent) ?: PsiTreeUtil.getParentOfType(template, TsClass::class.java)
+            CachedValueProvider.Result.create(found, PsiModificationTracker.MODIFICATION_COUNT)
+        }
     }
 
     private fun findComponent(file: PsiFile): TsClass? {
@@ -85,38 +90,47 @@ object AngularTemplates {
         val declared = variables(template)[name].orEmpty()
         val variable = declared.lastOrNull { offset(it) <= at } ?: declared.firstOrNull()
         return variable?.let(::listOf)
-            ?: component(template)
-                ?.let { c -> TsTypes.members(TsTy.Inst(c), name).map { it.first } }
-                .orEmpty()
-                .ifEmpty { pipes(name, template) }
+        ?:
+        component(template)?.let { c -> TsTypes.members(TsTy.Inst(c), name).map { it.first } }.orEmpty().ifEmpty { pipes(name, template) }
     }
 
     /**
      * `@for` items, `@let`, `as` aliases (declarations of the fragments) and the attributes naming one (`#ref`, `let-x`),
      * by name, in the order of the template.
      */
-    private fun variables(template: PsiElement): Map<String, List<PsiElement>> = CachedValuesManager.getCachedValue(template, VARIABLES) {
-        val manager = InjectedLanguageManager.getInstance(template.project)
-        val found = ArrayList<Pair<String, PsiElement>>()
-
-        fun collect(
-            tree: PsiElement,
-            injected: Boolean,
+    private fun variables(template: PsiElement): Map<String, List<PsiElement>> {
+        return CachedValuesManager.getCachedValue(
+            template,
+            VARIABLES,
         ) {
-            PsiTreeUtil.processElements(tree) { element ->
-                if (element is XmlAttribute) found += declared(element).map { it to element }
-                if (injected && element is TsNamedDecl && element.type == E.VARIABLE) element.name?.let { found += it to element }
-                if (!injected && element is PsiLanguageInjectionHost) manager.enumerate(element) { fragment, _ -> collect(fragment, true) }
-                true
+            val manager = InjectedLanguageManager.getInstance(template.project)
+            val found = ArrayList<Pair<String, PsiElement>>()
+
+            fun collect(
+                tree: PsiElement,
+                injected: Boolean,
+            ) {
+                PsiTreeUtil.processElements(
+                    tree,
+                ) { element ->
+                    if (element is XmlAttribute) found += declared(element).map { it to element }
+                    if (injected && element is TsNamedDecl && element.type == E.VARIABLE) element.name?.let { found += it to element }
+                    if (!injected && element is PsiLanguageInjectionHost) {
+                        manager.enumerate(
+                            element,
+                        ) { fragment, _ ->
+                            collect(fragment, true)
+                        }
+                    }
+                    true
+                }
             }
+            ((template as? PsiFile)?.viewProvider?.allFiles ?: listOf(template)).forEach { collect(it, false) }
+            CachedValueProvider.Result.create(
+                found.sortedBy { offset(it.second) }.groupBy({ it.first }, { it.second }),
+                PsiModificationTracker.MODIFICATION_COUNT,
+            )
         }
-        ((template as? PsiFile)?.viewProvider?.allFiles ?: listOf(template)).forEach { collect(it, false) }
-        CachedValueProvider.Result.create(
-            found
-                .sortedBy { offset(it.second) }
-                .groupBy({ it.first }, { it.second }),
-            PsiModificationTracker.MODIFICATION_COUNT,
-        )
     }
 
     /** The classes of the project declared as the pipe [name]: `@Pipe({ name: 'x' })`. */
@@ -149,9 +163,9 @@ object AngularTemplates {
         else -> emptyList()
     }
 
-    private fun offset(element: PsiElement): Int = InjectedLanguageManager
-        .getInstance(element.project)
-        .injectedToHost(element, element.textOffset)
+    private fun offset(element: PsiElement): Int {
+        return InjectedLanguageManager.getInstance(element.project).injectedToHost(element, element.textOffset)
+    }
 }
 
 class AngularInjector : MultiHostInjector {
@@ -164,10 +178,7 @@ class AngularInjector : MultiHostInjector {
         val host = context as? PsiLanguageInjectionHost ?: return
         if (context.containingFile?.viewProvider?.baseLanguage != AngularLanguage) return
         val fragments = when (context) {
-            is AngularFragment -> {
-                AngularSyntax.fragments(context.kind, context.text)
-            }
-
+            is AngularFragment -> AngularSyntax.fragments(context.kind, context.text)
             is XmlAttributeValue -> {
                 AngularSyntax.attribute(
                     (context.parent as? XmlAttribute)?.name.orEmpty(),
@@ -175,16 +186,12 @@ class AngularInjector : MultiHostInjector {
                     ElementManipulators.getValueTextRange(host),
                 )
             }
-
-            else -> {
-                emptyList()
-            }
+            else -> emptyList()
         }
         fragments.forEach { places ->
             places
-                .fold(
-                    registrar.startInjecting(TsLanguage),
-                ) { all, place -> all.addPlace(place.prefix, place.suffix, host, place.range) }.doneInjecting()
+                .fold(registrar.startInjecting(TsLanguage)) { all, place -> all.addPlace(place.prefix, place.suffix, host, place.range) }
+                .doneInjecting()
         }
     }
 }
@@ -218,16 +225,15 @@ class AngularInlineInjector : MultiHostInjector {
                 val piece = TextRange(first, last).takeIf { first < last } ?: return@forEachIndexed
                 val start = offsets[index] + first - from
                 registrar
-                    .startInjecting(
-                        html,
-                    ).addPlace(text.substring(0, start), text.substring(start + piece.length), literal, piece).doneInjecting()
+                    .startInjecting(html)
+                    .addPlace(text.substring(0, start), text.substring(start + piece.length), literal, piece)
+                    .doneInjecting()
             }
         }
         fragments.forEach { fragment ->
             fragment
-                .fold(
-                    registrar.startInjecting(TsLanguage),
-                ) { all, place -> all.addPlace(place.prefix, place.suffix, literal, place.range) }.doneInjecting()
+                .fold(registrar.startInjecting(TsLanguage)) { all, place -> all.addPlace(place.prefix, place.suffix, literal, place.range) }
+                .doneInjecting()
         }
     }
 }

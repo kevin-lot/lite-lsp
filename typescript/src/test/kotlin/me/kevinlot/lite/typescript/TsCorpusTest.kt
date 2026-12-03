@@ -47,8 +47,7 @@ class TsCorpusTest : TsTestCase() {
             """.trimIndent(),
         )
         val refs = PsiTreeUtil.findChildrenOfType(file, TsReferenceExpr::class.java).filter {
-            it.qualifier != null ||
-                it.referencedName in setOf("Promise", "Object", "JSON", "Map", "Date")
+            it.qualifier != null || it.referencedName in setOf("Promise", "Object", "JSON", "Map", "Date")
         }
         val unresolved = refs.filter { it.reference?.resolve() == null }.map { it.text }
         assertEmpty(unresolved)
@@ -63,10 +62,7 @@ class TsCorpusTest : TsTestCase() {
         val files = dir
             .walkTopDown()
             .onEnter { it.name !in setOf("node_modules", "dist", ".git") }
-            .filter {
-                it.isFile &&
-                    it.extension in sources
-            }
+            .filter { it.isFile && it.extension in sources }
             .toList()
         val added = files.map { myFixture.addFileToProject("proj/" + it.relativeTo(dir).path, it.readText()) }
         val root = TsEnvironments.getInstance(project).projectRoot(added.first().virtualFile)!!
@@ -105,9 +101,12 @@ class TsCorpusTest : TsTestCase() {
     /** LITE_TS_CORPUS=<dir>: every .ts/.tsx/.js/.d.ts must parse. */
     fun `test corpus parses`() {
         val dirs = LiteCorpus.dirs("LITE_TS_CORPUS", testRootDisposable) ?: return
-        val files = LiteCorpus.files(dirs, skipped = emptySet(), maxBytes = 3_000_000) {
-            it.extension in
-                setOf("ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts")
+        val files = LiteCorpus.files(
+            dirs,
+            skipped = emptySet(),
+            maxBytes = 3_000_000,
+        ) {
+            it.extension in setOf("ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts")
         }
         val started = System.nanoTime()
         val broken = files.mapNotNull { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.firstError(it) } }
@@ -115,7 +114,9 @@ class TsCorpusTest : TsTestCase() {
         println(
             "ts corpus: ${files.size - broken.size}/${files.size} files without errors in $ms ms\n" + broken.take(25).joinToString("\n"),
         )
-        LiteCorpus.writeTargets("LITE_TS_TARGETS") {
+        LiteCorpus.writeTargets(
+            "LITE_TS_TARGETS",
+        ) {
             files.flatMap { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty() }
         }
         assertTrue(broken.size * 100 <= files.size)

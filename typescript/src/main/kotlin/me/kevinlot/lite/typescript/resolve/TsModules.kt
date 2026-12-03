@@ -42,8 +42,14 @@ object TsModules {
     private val CONDITIONS = listOf("types", "typings", "import", "module", "node", "require", "default")
 
     /** Files (or `declare module "x"` blocks) a specifier designates. */
-    fun targets(spec: TsModuleSpecifier): List<PsiElement> = LiteCache.cached(spec, TARGETS, TsLibraryOracle) {
-        resolve(spec.containingFile, spec.path)
+    fun targets(spec: TsModuleSpecifier): List<PsiElement> {
+        return LiteCache.cached(
+            spec,
+            TARGETS,
+            TsLibraryOracle,
+        ) {
+            resolve(spec.containingFile, spec.path)
+        }
     }
 
     fun resolve(
@@ -55,15 +61,16 @@ object TsModules {
         val manager = PsiManager.getInstance(from.project)
         val file = when {
             spec.startsWith("./") || spec.startsWith("../") || spec == "." || spec == ".." -> resolvePath(dir, spec)
-
-            spec.startsWith("/") -> vf.fileSystem.findFileByPath(spec)?.let {
-                when {
-                    it.isDirectory -> directory(it)
-                    else -> it
+            spec.startsWith("/") -> {
+                vf.fileSystem.findFileByPath(spec)?.let {
+                    when {
+                        it.isDirectory -> directory(it)
+                        else -> it
+                    }
                 }
+                ?:
+                resolvePath(dir, spec)
             }
-                ?: resolvePath(dir, spec)
-
             else -> configured(from, vf, spec) ?: bare(from, dir, spec)
         }
         file?.let { f -> manager.findFile(f)?.let { return listOf(it) } }
@@ -77,10 +84,7 @@ object TsModules {
     ): VirtualFile? {
         // `./a.js` is `./a.ts` when it exists (TypeScript sources and typings first)
         for ((js, tsList) in JS_TO_TS) {
-            if (rel.endsWith(
-                    js,
-                )
-            ) {
+            if (rel.endsWith(js)) {
                 for (ts in tsList) {
                     base.findFileByRelativePath(rel.removeSuffix(js) + ts)?.let {
                         return it
@@ -114,22 +118,12 @@ object TsModules {
         for ((pattern, targets) in config.paths) {
             val star = pattern.indexOf('*')
             val captured = when {
-                star < 0 && spec == pattern -> {
-                    ""
-                }
-
-                star < 0 -> {
-                    continue
-                }
-
-                spec.startsWith(pattern.substring(0, star)) && spec.endsWith(pattern.substring(star + 1)) &&
-                    spec.length >= pattern.length - 1 -> {
-                    spec.substring(star, spec.length - (pattern.length - star - 1))
-                }
-
-                else -> {
-                    continue
-                }
+                star < 0 && spec == pattern -> ""
+                star < 0 -> continue
+                spec.startsWith(pattern.substring(0, star)) &&
+                    spec.endsWith(pattern.substring(star + 1)) &&
+                    spec.length >= pattern.length - 1 -> spec.substring(star, spec.length - (pattern.length - star - 1))
+                else -> continue
             }
             for (t in targets) resolvePath(config.pathsBase, t.replace("*", captured))?.let { return it }
         }
@@ -149,10 +143,11 @@ object TsModules {
         }
         val sub = spec.removePrefix("node:").removePrefix(name).removePrefix("/")
         val root = TsEnvironments.getInstance(from.project).projectRoot(from.originalFile.virtualFile ?: return null)
-        val typesName = "@types/" + when {
-            name.startsWith("@") -> name.substring(1).replace("/", "__")
-            else -> name
-        }
+        val typesName = "@types/" +
+            when {
+                name.startsWith("@") -> name.substring(1).replace("/", "__")
+                else -> name
+            }
         var d: VirtualFile? = dir
         while (d != null) {
             // typings first: the package's own, else its @types package, else its JavaScript
@@ -222,25 +217,35 @@ object TsModules {
 
     private fun condition(e: JsonElement): String? = when {
         e.isJsonPrimitive -> e.asString
-
         e.isJsonArray -> e.asJsonArray.firstNotNullOfOrNull { condition(it) }
-
-        e.isJsonObject -> e.asJsonObject.let { o ->
-            CONDITIONS.firstNotNullOfOrNull { c -> o.get(c)?.let { condition(it) } }
-                ?: o.entrySet().firstNotNullOfOrNull { condition(it.value) }
+        e.isJsonObject -> {
+            e.asJsonObject.let { o ->
+                CONDITIONS.firstNotNullOfOrNull { c -> o.get(c)?.let { condition(it) } }
+                ?:
+                o.entrySet().firstNotNullOfOrNull { condition(it.value) }
+            }
         }
-
         else -> null
     }
 
     // ---------------------------------------------------------------- exports
 
     /** A file with top-level `import`/`export` is a module; otherwise its declarations are global. */
-    fun isModule(file: PsiFile): Boolean = LiteCache.cached(file, IS_MODULE, TsLibraryOracle) {
-        file.children.any { c ->
-            val t = c.node.elementType
-            t == E.IMPORT_DECLARATION || t == E.IMPORT_EQUALS || t == E.EXPORT_DECLARATION || t == E.EXPORT_STAR ||
-                t == E.EXPORT_ASSIGNMENT || (c as? TsElement)?.hasModifier("export") == true
+    fun isModule(file: PsiFile): Boolean {
+        return LiteCache.cached(
+            file,
+            IS_MODULE,
+            TsLibraryOracle,
+        ) {
+            file.children.any { c ->
+                val t = c.node.elementType
+                t == E.IMPORT_DECLARATION ||
+                    t == E.IMPORT_EQUALS ||
+                    t == E.EXPORT_DECLARATION ||
+                    t == E.EXPORT_STAR ||
+                    t == E.EXPORT_ASSIGNMENT ||
+                    (c as? TsElement)?.hasModifier("export") == true
+            }
         }
     }
 
@@ -254,21 +259,25 @@ object TsModules {
     fun exports(
         module: PsiElement,
         name: String,
-    ): List<PsiElement> = GUARD.run(emptyList()) {
-        val index = exportIndex(module)
-        val out = mutableListOf<PsiElement>()
-        for ((_, e) in (index.declared[name].orEmpty() + index.computed).sortedBy { it.index }) {
-            when (e.node.elementType) {
-                E.EXPORT_DECLARATION -> exportSpecifiers(e as TsElement, name, module, out)
-                E.EXPORT_STAR -> exportStar(e as TsElement, name, out)
-                E.EXPORT_ASSIGNMENT -> exportAssignment(e as TsElement, name, out)
-                E.EXPRESSION_STATEMENT -> commonJs(e as TsElement, name, out)
-                else -> out += e
+    ): List<PsiElement> {
+        return GUARD.run(
+            emptyList(),
+        ) {
+            val index = exportIndex(module)
+            val out = mutableListOf<PsiElement>()
+            for ((_, e) in (index.declared[name].orEmpty() + index.computed).sortedBy { it.index }) {
+                when (e.node.elementType) {
+                    E.EXPORT_DECLARATION -> exportSpecifiers(e as TsElement, name, module, out)
+                    E.EXPORT_STAR -> exportStar(e as TsElement, name, out)
+                    E.EXPORT_ASSIGNMENT -> exportAssignment(e as TsElement, name, out)
+                    E.EXPRESSION_STATEMENT -> commonJs(e as TsElement, name, out)
+                    else -> out += e
+                }
             }
+            // a plain script without CommonJS exports (e.g. a QML JavaScript resource): its top-level declarations
+            if (out.isEmpty() && module is PsiFile && !isModule(module)) out += TsScopes.declarations(module)[name].orEmpty()
+            out
         }
-        // a plain script without CommonJS exports (e.g. a QML JavaScript resource): its top-level declarations
-        if (out.isEmpty() && module is PsiFile && !isModule(module)) out += TsScopes.declarations(module)[name].orEmpty()
-        out
     }
 
     /**
@@ -280,12 +289,20 @@ object TsModules {
         val computed: List<IndexedValue<PsiElement>>,
     )
 
-    private fun exportIndex(module: PsiElement): ExportIndex = LiteCache.cached(module, EXPORTS, TsLibraryOracle) {
-        val implicit = (module !is PsiFile && (module.containingFile as? TsFile)?.isDeclarationFile == true) || isAmbient(module)
-        val statements = body(module)?.children.orEmpty().withIndex().filter { it.value is TsElement }
-        val (computed, declaring) = statements.partition { it.value.node.elementType in COMPUTED_EXPORTS }
-        val declared = declaring.flatMap { (i, st) -> exportedBy(st as TsElement, implicit).map { (key, d) -> key to IndexedValue(i, d) } }
-        ExportIndex(declared.groupBy({ it.first }, { it.second }), computed)
+    private fun exportIndex(module: PsiElement): ExportIndex {
+        return LiteCache.cached(
+            module,
+            EXPORTS,
+            TsLibraryOracle,
+        ) {
+            val implicit = (module !is PsiFile && (module.containingFile as? TsFile)?.isDeclarationFile == true) || isAmbient(module)
+            val statements = body(module)?.children.orEmpty().withIndex().filter { it.value is TsElement }
+            val (computed, declaring) = statements.partition { it.value.node.elementType in COMPUTED_EXPORTS }
+            val declared = declaring.flatMap { (i, st) ->
+                exportedBy(st as TsElement, implicit).map { (key, d) -> key to IndexedValue(i, d) }
+            }
+            ExportIndex(declared.groupBy({ it.first }, { it.second }), computed)
+        }
     }
 
     /** The declarations [st] exports, with the name they are exported as. */
@@ -363,11 +380,11 @@ object TsModules {
         }
     }
 
-    private fun valueTargets(expr: PsiElement): List<PsiElement> = (expr as? TsReferenceExpr)
-        ?.takeIf { it.qualifier == null }
-        ?.let { TsResolver.resolve(it) }
-        ?.takeIf { it.isNotEmpty() }
-        ?: listOf(expr)
+    private fun valueTargets(expr: PsiElement): List<PsiElement> {
+        return (expr as? TsReferenceExpr)?.takeIf { it.qualifier == null }?.let { TsResolver.resolve(it) }?.takeIf { it.isNotEmpty() }
+        ?:
+        listOf(expr)
+    }
 }
 
 /** Nearest `tsconfig.json`/`jsconfig.json`: `baseUrl` and `paths` (with one level of `extends`). */

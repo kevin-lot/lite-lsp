@@ -76,10 +76,10 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
                     at -
                         (
                             leaf.containingFile.takeIf { manager.isInjectedFragment(it) }?.let {
-                                manager.injectedToHost(leaf, leaf.textOffset) -
-                                    leaf.textOffset
+                                manager.injectedToHost(leaf, leaf.textOffset) - leaf.textOffset
                             }
-                                ?: 0
+                            ?:
+                            0
                         )
                 generateSequence(leaf) { it.parent }
                     .takeWhile { it !is PsiFile }
@@ -190,16 +190,8 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
     fun `test bare names`() {
         assertEquals(
             listOf("size", "saved", "value", "size", "saved", "value", "appIf", "size"),
-            listOf(
-                "[size]",
-                "(saved)",
-                "[(value)]",
-                "bind-size",
-                "on-saved",
-                "bindon-value",
-                "*appIf",
-                "size",
-            ).map(AngularComponents::bare),
+            listOf("[size]", "(saved)", "[(value)]", "bind-size", "on-saved", "bindon-value", "*appIf", "size")
+                .map(AngularComponents::bare),
         )
         assertEquals(listOf(null, null, null, null), listOf("#ref", "let-row", "[attr.role]", "@fade").map(AngularComponents::bare))
     }
@@ -232,8 +224,7 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
         val virtualFile = myFixture.findFileInTempDir(file)
         val psiFile = psiManager.findFile(virtualFile)!!
         return PsiTreeUtil.findChildrenOfType(psiFile, TsNamedDecl::class.java).first {
-            it.name == name &&
-                PsiTreeUtil.getParentOfType(it, TsFunction::class.java) == null
+            it.name == name && PsiTreeUtil.getParentOfType(it, TsFunction::class.java) == null
         }
     }
 

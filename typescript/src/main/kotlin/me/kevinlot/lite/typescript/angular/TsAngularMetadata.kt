@@ -43,14 +43,18 @@ object AngularMetadata {
         val own = own(cls).filter { it.name == name }
         return own.ifEmpty {
             TsTypes.members(TsTy.Inst(cls), name).mapNotNull { (it.first as? TsNamedDecl)?.let(::binding) }.filter {
-                it.name ==
-                    name
+                it.name == name
             }
         }
     }
 
-    private fun own(cls: TsClass): List<AngularBinding> = CachedValuesManager.getCachedValue(cls, BINDINGS) {
-        CachedValueProvider.Result.create(declared(cls) + hosted(cls), PsiModificationTracker.MODIFICATION_COUNT)
+    private fun own(cls: TsClass): List<AngularBinding> {
+        return CachedValuesManager.getCachedValue(
+            cls,
+            BINDINGS,
+        ) {
+            CachedValueProvider.Result.create(declared(cls) + hosted(cls), PsiModificationTracker.MODIFICATION_COUNT)
+        }
     }
 
     private fun declared(cls: TsClass): List<AngularBinding> {
@@ -79,18 +83,16 @@ object AngularMetadata {
     }
 
     /** The entries of `inputs: ['size', 'label: caption']` and `outputs: […]`: member, name in a template, input or not. */
-    private fun listed(text: String): List<Triple<String, String, Boolean>> = LISTED
-        .findAll(text)
-        .flatMap { list ->
-            ENTRY.findAll(list.groupValues[2]).map {
-                Triple(
-                    it.groupValues[1],
-                    it.groupValues[2].ifEmpty { it.groupValues[1] },
-                    list.groupValues[1] == "inputs",
-                )
+    private fun listed(text: String): List<Triple<String, String, Boolean>> {
+        return LISTED
+            .findAll(text)
+            .flatMap { list ->
+                ENTRY.findAll(list.groupValues[2]).map {
+                    Triple(it.groupValues[1], it.groupValues[2].ifEmpty { it.groupValues[1] }, list.groupValues[1] == "inputs")
+                }
             }
-        }
-        .toList()
+            .toList()
+    }
 
     private fun member(
         cls: TsClass,
@@ -113,7 +115,9 @@ object AngularMetadata {
         val member = when (host) {
             null -> member(owner, name.value)
             else -> declared(owner).firstOrNull { it.name == name.value && it.input == input && it.member.name == name.value }?.member
-        } ?: return null
+        }
+        ?:
+        return null
         return member to TextRange(name.range.first, name.range.last + 1)
     }
 

@@ -165,8 +165,10 @@ class TsEnvironments(
         private fun deps(
             json: JsonObject,
             dev: Boolean,
-        ): List<String> = listOfNotNull("dependencies", "peerDependencies", "optionalDependencies", "devDependencies".takeIf { dev })
-            .flatMap { json.getAsJsonObject(it)?.keySet().orEmpty() }
+        ): List<String> {
+            return listOfNotNull("dependencies", "peerDependencies", "optionalDependencies", "devDependencies".takeIf { dev })
+                .flatMap { json.getAsJsonObject(it)?.keySet().orEmpty() }
+        }
 
         /** `"workspaces"` patterns (or `{ "packages": [...] }`): one level of `*` is expanded. */
         private fun workspaces(root: File): List<File> {
@@ -193,20 +195,24 @@ class TsEnvironments(
             return File(prefix, "lib/node_modules/typescript/lib").takeIf { File(it, "lib.es5.d.ts").isFile }?.canonicalPath
         }
 
-        fun readJson(file: File): JsonObject? = try {
-            file.takeIf { it.isFile }?.let { parseJson(it.readText()) }
-        } catch (_: Exception) {
-            null
+        fun readJson(file: File): JsonObject? {
+            return try {
+                file.takeIf { it.isFile }?.let { parseJson(it.readText()) }
+            } catch (_: Exception) {
+                null
+            }
         }
 
         private val TRAILING_COMMA = Regex(",\\s*([}\\]])")
 
         /** JSON with comments and trailing commas (tsconfig.json). */
-        fun parseJson(text: String): JsonObject? = try {
-            val reader = JsonReader(StringReader(text.replace(TRAILING_COMMA, "$1"))).apply { strictness = Strictness.LENIENT }
-            JsonParser.parseReader(reader).takeIf { it.isJsonObject }?.asJsonObject
-        } catch (_: Exception) {
-            null
+        fun parseJson(text: String): JsonObject? {
+            return try {
+                val reader = JsonReader(StringReader(text.replace(TRAILING_COMMA, "$1"))).apply { strictness = Strictness.LENIENT }
+                JsonParser.parseReader(reader).takeIf { it.isJsonObject }?.asJsonObject
+            } catch (_: Exception) {
+                null
+            }
         }
 
         // ------------------------------------------------------------ scope
@@ -219,7 +225,9 @@ class TsEnvironments(
          */
         fun scopeOf(e: PsiElement): GlobalSearchScope {
             val file = e.containingFile?.originalFile ?: return GlobalSearchScope.allScope(e.project)
-            return CachedValuesManager.getCachedValue(file) {
+            return CachedValuesManager.getCachedValue(
+                file,
+            ) {
                 val project = file.project
                 val vf = file.virtualFile
                 val envs = getInstance(project)
@@ -234,10 +242,7 @@ class TsEnvironments(
                             users.map { it.root },
                         )
                     }
-
-                    else -> {
-                        TsLookupScope(project, LAYOUT.scopeOf(file, SCOPE, TsLibraryOracle), envs.envFor(vf)?.roots().orEmpty(), null)
-                    }
+                    else -> TsLookupScope(project, LAYOUT.scopeOf(file, SCOPE, TsLibraryOracle), envs.envFor(vf)?.roots().orEmpty(), null)
                 }
                 CachedValueProvider.Result.create<GlobalSearchScope>(
                     scope,

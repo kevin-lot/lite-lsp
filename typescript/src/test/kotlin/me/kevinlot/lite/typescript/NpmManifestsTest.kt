@@ -15,20 +15,16 @@ class NpmManifestsTest : BasePlatformTestCase() {
 
     fun `test the rootDir and outDir of its tsconfig`() {
         val manifest = myFixture
-            .addFileToProject(
-                "lib/tsconfig.json",
-                "{\"compilerOptions\": {\"rootDir\": \"./lib\", \"outDir\": \"./lib-out/\"}}",
-            ).virtualFile
+            .addFileToProject("lib/tsconfig.json", "{\"compilerOptions\": {\"rootDir\": \"./lib\", \"outDir\": \"./lib-out/\"}}")
+            .virtualFile
         listOf("lib/a.ts", "lib-out/a.js").forEach { myFixture.addFileToProject("lib/$it", "") }
         assertEquals(listOf("EXCLUDED lib-out", "SOURCE lib"), NpmManifests().rootsBelow(manifest))
     }
 
     fun `test a rootDir of the package itself is no root`() {
         val manifest = myFixture
-            .addFileToProject(
-                "pkg/tsconfig.json",
-                "{\"compilerOptions\": {\"rootDir\": \".\", \"outDir\": \"dist\"}}",
-            ).virtualFile
+            .addFileToProject("pkg/tsconfig.json", "{\"compilerOptions\": {\"rootDir\": \".\", \"outDir\": \"dist\"}}")
+            .virtualFile
         myFixture.addFileToProject("pkg/src/a.ts", "")
         assertEquals(listOf("SOURCE src"), NpmManifests().rootsBelow(manifest))
     }

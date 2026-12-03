@@ -11,20 +11,23 @@ import me.kevinlot.lite.core.LiteHierarchy
 import me.kevinlot.lite.core.LiteImplementationSearcher
 import me.kevinlot.lite.core.LiteOverrideRenameProcessor
 import me.kevinlot.lite.core.LiteReference
-import me.kevinlot.lite.typescript.lexer.TsTokens as T
-import me.kevinlot.lite.typescript.parser.TsElementTypes as E
 import me.kevinlot.lite.typescript.psi.TsClass
 import me.kevinlot.lite.typescript.psi.TsElement
 import me.kevinlot.lite.typescript.psi.TsFunction
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
 import me.kevinlot.lite.typescript.psi.TsPsiFactory
+import me.kevinlot.lite.typescript.lexer.TsTokens as T
+import me.kevinlot.lite.typescript.parser.TsElementTypes as E
 
 /** Supertypes and overrides, both ways, by name: `extends`, `implements`, and an object literal annotated with a type. */
 object TsInheritance : LiteHierarchy {
     private val MEMBERS = TokenSet.create(E.METHOD, E.PROPERTY, E.PROPERTY_ASSIGNMENT)
     private val OVERRIDDEN = Key.create<CachedValue<List<PsiElement>>>("lite.ts.overridden")
 
-    override fun inheritors(type: PsiElement, scope: SearchScope): List<TsNamedDecl> {
+    override fun inheritors(
+        type: PsiElement,
+        scope: SearchScope,
+    ): List<TsNamedDecl> {
         if (type !is TsClass) return emptyList()
         val found = LinkedHashSet<TsNamedDecl>()
         val queue = ArrayDeque(listOf(type))
@@ -46,7 +49,10 @@ object TsInheritance : LiteHierarchy {
         return LiteCache.cached(member, OVERRIDDEN, TsLibraryOracle) { inherited(ownerOf(member), member, HashSet()).distinct() }
     }
 
-    override fun overriders(member: PsiElement, scope: SearchScope): List<TsNamedDecl> {
+    override fun overriders(
+        member: PsiElement,
+        scope: SearchScope,
+    ): List<TsNamedDecl> {
         if (member !is TsNamedDecl || !isMember(member)) return emptyList()
         val owner = ownerOf(member) ?: return emptyList()
         return inheritors(owner, scope).flatMap(::members).filter { matches(it, member) }
@@ -63,12 +69,22 @@ object TsInheritance : LiteHierarchy {
         }
     }
 
-    private fun inherited(owner: TsNamedDecl?, member: TsNamedDecl, seen: MutableSet<PsiElement>): List<PsiElement> =
-        supertypes(owner).filter(seen::add).flatMap { type -> members(type).filter { matches(it, member) }.ifEmpty { inherited(type, member, seen) } }
+    private fun inherited(
+        owner: TsNamedDecl?,
+        member: TsNamedDecl,
+        seen: MutableSet<PsiElement>,
+    ): List<PsiElement> {
+        return supertypes(owner).filter(seen::add).flatMap { type ->
+            members(type).filter { matches(it, member) }.ifEmpty { inherited(type, member, seen) }
+        }
+    }
 
     private fun literalOf(variable: TsNamedDecl): PsiElement? = variable.initializer?.takeIf { it.node.elementType == E.OBJECT_LITERAL }
 
-    private fun matches(candidate: TsNamedDecl, member: TsNamedDecl): Boolean = candidate.name == member.name && candidate.isStatic == member.isStatic
+    private fun matches(
+        candidate: TsNamedDecl,
+        member: TsNamedDecl,
+    ): Boolean = candidate.name == member.name && candidate.isStatic == member.isStatic
 
     private fun members(owner: TsNamedDecl): List<TsNamedDecl> {
         val holder = (owner as? TsClass)?.body ?: literalOf(owner)
@@ -84,7 +100,10 @@ object TsInheritance : LiteHierarchy {
 
     private fun supertypes(owner: TsNamedDecl?): List<TsClass> {
         val types = when (owner) {
-            is TsClass -> TsTypes.supertypes(TsTy.Inst(owner)) + owner.child(E.IMPLEMENTS_CLAUSE)?.children.orEmpty().map { TsTypes.tyOf(it, emptyMap()) }
+            is TsClass -> {
+                TsTypes.supertypes(TsTy.Inst(owner)) +
+                    owner.child(E.IMPLEMENTS_CLAUSE)?.children.orEmpty().map { TsTypes.tyOf(it, emptyMap()) }
+            }
             else -> listOfNotNull(owner?.typeNode?.let { TsTypes.tyOf(it, emptyMap()) })
         }
         return types.mapNotNull { (it as? TsTy.Inst)?.decl as? TsClass }
@@ -92,11 +111,15 @@ object TsInheritance : LiteHierarchy {
 }
 
 /** The name of an overriding member points to the member it overrides: usages and rename of the base reach it. */
-class TsOverrideReference(element: TsNamedDecl) : LiteReference<TsNamedDecl>(element, { element.nameIdentifier }) {
+class TsOverrideReference(
+    element: TsNamedDecl,
+) : LiteReference<TsNamedDecl>(element, { element.nameIdentifier }) {
     override fun resolveTargets(): List<PsiElement> = TsInheritance.overridden(element)
 
-    override fun renameIdentifier(nameToken: PsiElement, newName: String): PsiElement? =
-        nameToken.takeIf { it.node.elementType == T.IDENTIFIER }?.let { TsPsiFactory(element.project).identifier(newName) }
+    override fun renameIdentifier(
+        nameToken: PsiElement,
+        newName: String,
+    ): PsiElement? = nameToken.takeIf { it.node.elementType == T.IDENTIFIER }?.let { TsPsiFactory(element.project).identifier(newName) }
 }
 
 class TsImplementationSearcher : LiteImplementationSearcher(TsInheritance)

@@ -82,28 +82,23 @@ open class TsNamedDecl(
      */
     override fun getUseScope(): SearchScope {
         val local = when {
-            type == E.TYPE_PARAMETER -> {
-                parent?.parent
-            }
-
+            type == E.TYPE_PARAMETER -> parent?.parent
             type == E.PARAMETER -> {
-                PsiTreeUtil.findFirstParent(this, true) {
-                    it.node?.elementType in E.FUNCTIONS ||
-                        it.node?.elementType == E.CATCH_CLAUSE
+                PsiTreeUtil.findFirstParent(
+                    this,
+                    true,
+                ) {
+                    it.node?.elementType in E.FUNCTIONS || it.node?.elementType == E.CATCH_CLAUSE
                 }
             }
-
             type in MEMBERS && (hasModifier("private") || nameIdentifier?.node?.elementType == T.PRIVATE_NAME) -> {
                 PsiTreeUtil.findFirstParent(this, true) { it.node?.elementType in E.CLASSES }
             }
-
-            type in MEMBERS || type == E.ENUM_MEMBER -> {
-                null
-            }
-
+            type in MEMBERS || type == E.ENUM_MEMBER -> null
             else -> {
                 PsiTreeUtil.findFirstParent(this, true) { it.node?.elementType in E.FUNCTIONS || it.node?.elementType == E.STATIC_BLOCK }
-                    ?: (containingFile as? TsFile)?.takeIf { isTopLevelPrivate(it) }
+                ?:
+                (containingFile as? TsFile)?.takeIf { isTopLevelPrivate(it) }
             }
         }
         return localUseScope(local) ?: super.getUseScope()
@@ -140,7 +135,9 @@ class TsFunction(
     val returnType: PsiElement? get() = typeNode
 
     /** Block body, or the expression of a concise arrow. */
-    val body: PsiElement? get() = child(E.BLOCK) ?: when {
+    val body: PsiElement? get() = child(E.BLOCK)
+    ?:
+    when {
         type == E.ARROW_FUNCTION -> {
             node
                 .getChildren(null)
@@ -148,10 +145,7 @@ class TsFunction(
                 ?.psi
                 ?.takeIf { it is TsElement && it.node.elementType != E.TYPE_ANNOTATION && it.node.elementType != E.PARAMETER_LIST }
         }
-
-        else -> {
-            null
-        }
+        else -> null
     }
     val isGetter: Boolean get() = hasModifier("get")
     val isConstructor: Boolean get() = type == E.METHOD && name == "constructor"
@@ -206,8 +200,10 @@ class TsStringLiteral(
 ) : TsElement(node),
     PsiLanguageInjectionHost {
     /** A string of `inputs: […]` in an Angular decorator names a member. */
-    override fun getReference(): PsiReference? = AngularMetadata.listed(this)?.let { (member, range) ->
-        AngularListedReference(this, range, member)
+    override fun getReference(): PsiReference? {
+        return AngularMetadata.listed(this)?.let { (member, range) ->
+            AngularListedReference(this, range, member)
+        }
     }
 
     override fun isValidHost(): Boolean = node.firstChildNode == node.lastChildNode && node.firstChildNode?.elementType in HOSTS
@@ -235,9 +231,9 @@ class TsShorthandProperty(
 class TsPropertyKey(
     node: ASTNode,
 ) : TsElement(node) {
-    override fun getReference(): PsiReference? = firstChild
-        ?.takeIf { it.node.elementType == T.IDENTIFIER }
-        ?.let { TsMemberKeyReference(this) }
+    override fun getReference(): PsiReference? {
+        return firstChild?.takeIf { it.node.elementType == T.IDENTIFIER }?.let { TsMemberKeyReference(this) }
+    }
 }
 
 /** `"./path"` after `from`, in `import("…")`, `require("…")`: navigates to the module file. */
@@ -274,25 +270,16 @@ class TsSpecifier(
 object TsPsiFactoryImpl {
     fun create(node: ASTNode): PsiElement = when (node.elementType) {
         E.FUNCTION_DECLARATION, E.FUNCTION_EXPRESSION, E.ARROW_FUNCTION, E.METHOD -> TsFunction(node)
-
         E.CLASS_DECLARATION, E.CLASS_EXPRESSION, E.INTERFACE_DECLARATION -> TsClass(node)
-
         E.REFERENCE -> TsReferenceExpr(node)
-
         E.SHORTHAND_PROPERTY -> TsShorthandProperty(node)
-
         E.PROPERTY_KEY -> TsPropertyKey(node)
-
         E.LITERAL, E.TEMPLATE_EXPRESSION -> TsStringLiteral(node)
-
         E.MODULE_SPECIFIER -> TsModuleSpecifier(node)
-
         E.IMPORT_SPECIFIER, E.EXPORT_SPECIFIER -> TsSpecifier(node)
-
         E.VARIABLE, E.BINDING, E.PARAMETER, E.TYPE_PARAMETER, E.PROPERTY, E.PROPERTY_ASSIGNMENT, E.TYPE_ALIAS, E.ENUM_DECLARATION,
         E.ENUM_MEMBER, E.NAMESPACE_DECLARATION, E.AMBIENT_MODULE, E.IMPORT_DEFAULT, E.IMPORT_NAMESPACE, E.IMPORT_EQUALS, E.EXPORT_STAR,
         -> TsNamedDecl(node)
-
         else -> TsElement(node)
     }
 }

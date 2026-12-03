@@ -201,29 +201,21 @@ open class TsParser(
     private fun parseStatement() {
         val t = b.tokenType
         when {
-            t == T.LBRACE -> {
-                block()
-            }
-
+            t == T.LBRACE -> block()
             t == T.SEMICOLON -> {
                 val m = mark()
                 advance()
                 m.done(E.STATEMENT)
             }
-
             t == T.kw("var") || t == T.kw("let") -> {
                 val m = mark()
                 varDeclList()
                 semi()
                 m.done(E.VAR_STATEMENT)
             }
-
             t == T.kw("const") -> {
                 when {
-                    la(1) == T.kw("enum") -> {
-                        declaration()
-                    }
-
+                    la(1) == T.kw("enum") -> declaration()
                     else -> {
                         val m = mark()
                         varDeclList()
@@ -242,7 +234,6 @@ open class TsParser(
                 semi()
                 m.done(E.VAR_STATEMENT)
             }
-
             t == T.kw("if") -> {
                 val m = mark()
                 advance()
@@ -251,11 +242,7 @@ open class TsParser(
                 if (eatKw("else")) statement()
                 m.done(E.STATEMENT)
             }
-
-            t == T.kw("for") -> {
-                forStatement()
-            }
-
+            t == T.kw("for") -> forStatement()
             t == T.kw("while") || t == T.kw("with") -> {
                 val m = mark()
                 advance()
@@ -263,7 +250,6 @@ open class TsParser(
                 statement()
                 m.done(E.STATEMENT)
             }
-
             t == T.kw("do") -> {
                 val m = mark()
                 advance()
@@ -272,7 +258,6 @@ open class TsParser(
                 eat(T.SEMICOLON)
                 m.done(E.STATEMENT)
             }
-
             t == T.kw("return") -> {
                 val m = mark()
                 advance()
@@ -280,7 +265,6 @@ open class TsParser(
                 semi()
                 m.done(E.RETURN_STATEMENT)
             }
-
             t == T.kw("throw") -> {
                 val m = mark()
                 advance()
@@ -288,7 +272,6 @@ open class TsParser(
                 semi()
                 m.done(E.STATEMENT)
             }
-
             t == T.kw("break") || t == T.kw("continue") -> {
                 val m = mark()
                 advance()
@@ -296,34 +279,17 @@ open class TsParser(
                 semi()
                 m.done(E.STATEMENT)
             }
-
-            t == T.kw("try") -> {
-                tryStatement()
-            }
-
-            t == T.kw("switch") -> {
-                switchStatement()
-            }
-
+            t == T.kw("try") -> tryStatement()
+            t == T.kw("switch") -> switchStatement()
             t == T.kw("debugger") -> {
                 val m = mark()
                 advance()
                 semi()
                 m.done(E.STATEMENT)
             }
-
-            t == T.kw("import") && la(1) != T.LPAR && la(1) != T.DOT -> {
-                importDeclaration(mark())
-            }
-
-            t == T.kw("export") -> {
-                exportStatement()
-            }
-
-            isDeclarationStart() -> {
-                declaration()
-            }
-
+            t == T.kw("import") && la(1) != T.LPAR && la(1) != T.DOT -> importDeclaration(mark())
+            t == T.kw("export") -> exportStatement()
+            isDeclarationStart() -> declaration()
             t == T.IDENTIFIER && la(1) == T.COLON -> {
                 val m = mark()
                 advance()
@@ -331,7 +297,6 @@ open class TsParser(
                 statement()
                 m.done(E.STATEMENT)
             }
-
             else -> {
                 val m = mark()
                 expression()
@@ -371,22 +336,10 @@ open class TsParser(
             }
         }
         when {
-            atKw("function") -> {
-                functionRest(m, E.FUNCTION_DECLARATION)
-            }
-
-            atKw("class") -> {
-                classRest(m, E.CLASS_DECLARATION)
-            }
-
-            atKw("enum") -> {
-                enumRest(m)
-            }
-
-            atSoft("interface") -> {
-                interfaceRest(m)
-            }
-
+            atKw("function") -> functionRest(m, E.FUNCTION_DECLARATION)
+            atKw("class") -> classRest(m, E.CLASS_DECLARATION)
+            atKw("enum") -> enumRest(m)
+            atSoft("interface") -> interfaceRest(m)
             atSoft("type") -> {
                 soft()
                 expectIdent()
@@ -396,27 +349,18 @@ open class TsParser(
                 semi()
                 m.done(E.TYPE_ALIAS)
             }
-
-            atSoft("namespace") || atSoft("module") -> {
-                namespaceRest(m)
-            }
-
+            atSoft("namespace") || atSoft("module") -> namespaceRest(m)
             atSoft("global") -> {
                 soft()
                 moduleBlock()
                 m.done(E.GLOBAL_DECLARATION)
             }
-
             atKw("var") || atKw("let") || atKw("const") -> {
                 varDeclList()
                 semi()
                 m.done(E.VAR_STATEMENT)
             }
-
-            atKw("import") -> {
-                importDeclaration(m)
-            }
-
+            atKw("import") -> importDeclaration(m)
             else -> {
                 b.error("declaration expected")
                 m.done(E.STATEMENT)
@@ -443,19 +387,17 @@ open class TsParser(
         advance()
         eatKw("await")
         expect(T.LPAR, "'('")
-        withNoIn(true) {
+        withNoIn(
+            true,
+        ) {
             when {
                 at(T.SEMICOLON) -> {}
-
                 atKw("var") || atKw("let") || atKw("const") || (atSoft("using") && la(1) == T.IDENTIFIER) -> {
                     val d = mark()
                     varDeclList()
                     d.done(E.VAR_STATEMENT)
                 }
-
-                else -> {
-                    expression()
-                }
+                else -> expression()
             }
         }
         when {
@@ -463,11 +405,7 @@ open class TsParser(
                 soft()
                 assignment()
             }
-
-            eatKw("in") -> {
-                expression()
-            }
-
+            eatKw("in") -> expression()
             else -> {
                 expect(T.SEMICOLON, "';'")
                 if (!at(T.SEMICOLON)) expression()
@@ -512,10 +450,7 @@ open class TsParser(
         while (!at(T.RBRACE) && !b.eof()) {
             val c = mark()
             when {
-                eatKw("case") -> {
-                    expression()
-                }
-
+                eatKw("case") -> expression()
                 !eatKw("default") -> {
                     b.error("'case' expected")
                     advance()
@@ -555,23 +490,14 @@ open class TsParser(
 
     private fun parseBindingTarget() {
         when {
-            at(T.LBRACE) -> {
-                objectPattern()
-            }
-
-            at(T.LBRACKET) -> {
-                arrayPattern()
-            }
-
+            at(T.LBRACE) -> objectPattern()
+            at(T.LBRACKET) -> arrayPattern()
             identLike() || nameLike() -> {
                 val m = mark()
                 advanceAsIdent()
                 m.done(E.BINDING)
             }
-
-            else -> {
-                b.error("name expected")
-            }
+            else -> b.error("name expected")
         }
     }
 
@@ -585,7 +511,6 @@ open class TsParser(
                     bindingTarget()
                     p.drop()
                 }
-
                 (nameLike() || at(T.STRING) || at(T.NUMBER)) && la(1) == T.COLON -> {
                     val key = mark()
                     advanceAsIdent()
@@ -595,7 +520,6 @@ open class TsParser(
                     if (eat(T.EQ)) assignment()
                     p.done(E.PATTERN_PROPERTY)
                 }
-
                 at(T.LBRACKET) -> {
                     computedName()
                     expect(T.COLON, "':'")
@@ -603,13 +527,11 @@ open class TsParser(
                     if (eat(T.EQ)) assignment()
                     p.done(E.PATTERN_PROPERTY)
                 }
-
                 nameLike() -> {
                     advanceAsIdent()
                     if (eat(T.EQ)) assignment()
                     p.done(E.BINDING)
                 }
-
                 else -> {
                     b.error("name expected")
                     p.drop()
@@ -658,7 +580,9 @@ open class TsParser(
     protected fun parameterList() {
         val m = mark()
         expect(T.LPAR, "'('")
-        withNoIn(false) {
+        withNoIn(
+            false,
+        ) {
             while (!at(T.RPAR) && !b.eof()) {
                 parameter()
                 if (!eat(T.COMMA)) break
@@ -853,14 +777,8 @@ open class TsParser(
         while (!at(T.RBRACE) && !b.eof()) {
             val e = mark()
             when {
-                nameLike() -> {
-                    advanceAsIdent()
-                }
-
-                at(T.STRING) || at(T.NUMBER) -> {
-                    advance()
-                }
-
+                nameLike() -> advanceAsIdent()
+                at(T.STRING) || at(T.NUMBER) -> advance()
                 else -> {
                     b.error("member expected")
                     e.drop()
@@ -927,10 +845,7 @@ open class TsParser(
                     moduleSpecifier()
                     expect(T.RPAR, "')'")
                 }
-
-                else -> {
-                    entityName()
-                }
+                else -> entityName()
             }
             semi()
             m.done(E.IMPORT_EQUALS)
@@ -953,10 +868,7 @@ open class TsParser(
                 expectIdent()
                 n.done(E.IMPORT_NAMESPACE)
             }
-
-            at(T.LBRACE) -> {
-                specifiers(E.IMPORT_SPECIFIER)
-            }
+            at(T.LBRACE) -> specifiers(E.IMPORT_SPECIFIER)
         }
         fromClause()
         semi()
@@ -975,14 +887,8 @@ open class TsParser(
                     advanceAsIdent()
                     r.done(E.REFERENCE)
                 }
-
-                at(T.STRING) -> {
-                    advance()
-                }
-
-                else -> {
-                    b.error("name expected")
-                }
+                at(T.STRING) -> advance()
+                else -> b.error("name expected")
             }
             if (atSoft("as")) {
                 soft()
@@ -1013,7 +919,6 @@ open class TsParser(
                 soft()
                 objectLiteral()
             }
-
             atKw("with") && la(1) == T.LBRACE -> {
                 advance()
                 objectLiteral()
@@ -1042,12 +947,14 @@ open class TsParser(
                 m.done(E.EXPORT_ASSIGNMENT)
                 return
             }
-
             T.kw("default") -> {
                 val next = la(2)
                 val text = laText(2)
-                val decl = next == T.kw("function") || next == T.kw("class") || next == T.AT ||
-                    (text == "abstract" && la(3) == T.kw("class")) || (text == "async" && la(3) == T.kw("function")) ||
+                val decl = next == T.kw("function") ||
+                    next == T.kw("class") ||
+                    next == T.AT ||
+                    (text == "abstract" && la(3) == T.kw("class")) ||
+                    (text == "async" && la(3) == T.kw("function")) ||
                     (text == "interface" && la(3) == T.IDENTIFIER)
                 if (decl) {
                     advance()
@@ -1078,7 +985,6 @@ open class TsParser(
                 semi()
                 m.done(E.EXPORT_STAR)
             }
-
             at(T.LBRACE) || (atSoft("type") && la(1) == T.LBRACE) -> {
                 if (atSoft("type")) soft()
                 specifiers(E.EXPORT_SPECIFIER)
@@ -1086,7 +992,6 @@ open class TsParser(
                 semi()
                 m.done(E.EXPORT_DECLARATION)
             }
-
             atSoft("as") && laText(1) == "namespace" -> {
                 soft()
                 soft()
@@ -1094,10 +999,7 @@ open class TsParser(
                 semi()
                 m.done(E.STATEMENT)
             }
-
-            else -> {
-                declaration(m)
-            }
+            else -> declaration(m)
         }
     }
 
@@ -1121,9 +1023,7 @@ open class TsParser(
         advance()
         while (!at(T.GT) && !b.eof()) {
             val p = mark()
-            while ((atKw("in") || atSoft("out") || atKw("const")) &&
-                la(1) == T.IDENTIFIER
-            ) {
+            while ((atKw("in") || atSoft("out") || atKw("const")) && la(1) == T.IDENTIFIER) {
                 when {
                     at(T.IDENTIFIER) -> soft()
                     else -> advance()
@@ -1245,7 +1145,6 @@ open class TsParser(
                 typeOperator()
                 m.done(E.TYPE_OPERATOR)
             }
-
             atSoft("infer") && la(1) == T.IDENTIFIER -> {
                 val m = mark()
                 soft()
@@ -1258,10 +1157,7 @@ open class TsParser(
                 p.done(E.TYPE_PARAMETER)
                 m.done(E.INFER_TYPE)
             }
-
-            else -> {
-                postfixType()
-            }
+            else -> postfixType()
         }
     }
 
@@ -1275,7 +1171,6 @@ open class TsParser(
                     advance()
                     m.done(E.ARRAY_TYPE)
                 }
-
                 else -> {
                     advance()
                     type()
@@ -1291,10 +1186,7 @@ open class TsParser(
     private fun primaryType() {
         val t = b.tokenType
         when {
-            t == T.LT || (t == T.LPAR && functionTypeAhead()) -> {
-                functionType(E.FUNCTION_TYPE)
-            }
-
+            t == T.LT || (t == T.LPAR && functionTypeAhead()) -> functionType(E.FUNCTION_TYPE)
             t == T.kw("new") || (atSoft("abstract") && la(1) == T.kw("new")) -> {
                 val m = mark()
                 if (atSoft("abstract")) soft()
@@ -1305,7 +1197,6 @@ open class TsParser(
                 type()
                 m.done(E.CONSTRUCTOR_TYPE)
             }
-
             t == T.LPAR -> {
                 val m = mark()
                 advance()
@@ -1313,18 +1204,13 @@ open class TsParser(
                 expect(T.RPAR, "')'")
                 m.done(E.PAREN_TYPE)
             }
-
-            t == T.LBRACKET -> {
-                tupleType()
-            }
-
+            t == T.LBRACKET -> tupleType()
             t == T.LBRACE -> {
                 when {
                     mappedTypeAhead() -> mappedType()
                     else -> objectType()
                 }
             }
-
             t == T.kw("typeof") -> {
                 val m = mark()
                 advance()
@@ -1335,11 +1221,7 @@ open class TsParser(
                 if (at(T.LT) && !newlineBefore()) typeArguments()
                 m.done(E.TYPEOF_TYPE)
             }
-
-            t == T.kw("import") -> {
-                importType()
-            }
-
+            t == T.kw("import") -> importType()
             t == T.kw("this") -> {
                 val m = mark()
                 advance()
@@ -1349,21 +1231,14 @@ open class TsParser(
                         type()
                         m.done(E.TYPE_PREDICATE)
                     }
-
-                    else -> {
-                        m.done(E.THIS_TYPE)
-                    }
+                    else -> m.done(E.THIS_TYPE)
                 }
             }
-
             atSoft("asserts") && (la(1) == T.IDENTIFIER || la(1) == T.kw("this")) && !newlineBeforeNext() -> {
                 val m = mark()
                 soft()
                 when {
-                    atKw("this") -> {
-                        advance()
-                    }
-
+                    atKw("this") -> advance()
                     else -> {
                         val r = mark()
                         advance()
@@ -1376,7 +1251,6 @@ open class TsParser(
                 }
                 m.done(E.TYPE_PREDICATE)
             }
-
             t == T.IDENTIFIER && la(1) == T.IDENTIFIER && laText(1) == "is" && !newlineBeforeNext() -> {
                 val m = mark()
                 val r = mark()
@@ -1386,10 +1260,7 @@ open class TsParser(
                 type()
                 m.done(E.TYPE_PREDICATE)
             }
-
-            t == T.IDENTIFIER -> {
-                typeReference()
-            }
+            t == T.IDENTIFIER -> typeReference()
 
             // `var` as a type: QML function parameters (`function f(x: var)`)
             t == T.kw("var") -> {
@@ -1399,21 +1270,25 @@ open class TsParser(
                 r.done(E.REFERENCE)
                 m.done(E.TYPE_REFERENCE)
             }
-
-            t == T.kw("void") || t == T.kw("null") || t == T.STRING || t == T.NUMBER || t == T.kw("true") || t == T.kw("false") ||
-                t == T.TEMPLATE_FULL || t == T.MUL || t == T.QUEST -> {
+            t == T.kw("void") ||
+                t == T.kw("null") ||
+                t == T.STRING ||
+                t == T.NUMBER ||
+                t == T.kw("true") ||
+                t == T.kw("false") ||
+                t == T.TEMPLATE_FULL ||
+                t == T.MUL ||
+                t == T.QUEST -> {
                 val m = mark()
                 advance()
                 m.done(E.LITERAL_TYPE)
             }
-
             t == T.MINUS && la(1) == T.NUMBER -> {
                 val m = mark()
                 advance()
                 advance()
                 m.done(E.LITERAL_TYPE)
             }
-
             t == T.TEMPLATE_HEAD -> {
                 val m = mark()
                 advance()
@@ -1425,7 +1300,6 @@ open class TsParser(
                 }
                 m.done(E.TEMPLATE_TYPE)
             }
-
             else -> {
                 b.error("type expected")
                 if (t != null && t !in TYPE_FOLLOW && t != T.RBRACE && t != T.LBRACE) advance()
@@ -1471,7 +1345,6 @@ open class TsParser(
                     advance()
                     type()
                 }
-
                 else -> {
                     type()
                     eat(T.QUEST)
@@ -1540,7 +1413,6 @@ open class TsParser(
                 memberEnd()
                 m.done(E.CALL_SIGNATURE)
             }
-
             atKw("new") && (la(1) == T.LPAR || la(1) == T.LT) -> {
                 advance()
                 typeParameters()
@@ -1549,7 +1421,6 @@ open class TsParser(
                 memberEnd()
                 m.done(E.CONSTRUCT_SIGNATURE)
             }
-
             else -> {
                 memberModifiers()
                 when {
@@ -1563,12 +1434,12 @@ open class TsParser(
     /** Index of the token closing the bracket at lookahead [open] (`(`, `[`, `{`, `<`), or null. */
     private fun matching(open: Int): Int? {
         var nest = 0
-        ahead(open, 400) { i, t ->
+        ahead(
+            open,
+            400,
+        ) { i, t ->
             when (t) {
-                T.LPAR, T.LBRACKET, T.LBRACE, T.TEMPLATE_HEAD -> {
-                    nest++
-                }
-
+                T.LPAR, T.LBRACKET, T.LBRACE, T.TEMPLATE_HEAD -> nest++
                 T.RPAR, T.RBRACKET, T.RBRACE, T.TEMPLATE_TAIL -> {
                     nest--
                     if (nest == 0) return i
@@ -1616,8 +1487,10 @@ open class TsParser(
         m.done(E.ASSIGNMENT_EXPRESSION)
     }
 
-    private fun startsExpression() = b.tokenType.let {
-        it != null && it != T.RPAR && it != T.RBRACKET && it != T.RBRACE && it != T.SEMICOLON && it != T.COMMA && it != T.COLON
+    private fun startsExpression(): Boolean {
+        return b.tokenType.let {
+            it != null && it != T.RPAR && it != T.RBRACKET && it != T.RBRACE && it != T.SEMICOLON && it != T.COMMA && it != T.COLON
+        }
     }
 
     private fun conditional() {
@@ -1650,12 +1523,10 @@ open class TsParser(
                     }
                     unary()
                 }
-
                 (t == T.OPERATOR && !isAssignmentOperator(b.tokenText)) || t in BINARY || (t == T.kw("in") && !noIn) -> {
                     advance()
                     unary()
                 }
-
                 (atSoft("as") || atSoft("satisfies")) && !newlineBefore() -> {
                     soft()
                     when {
@@ -1666,10 +1537,7 @@ open class TsParser(
                     m = m.precede()
                     continue
                 }
-
-                else -> {
-                    break
-                }
+                else -> break
             }
             m.done(E.BINARY_EXPRESSION)
             m = m.precede()
@@ -1688,14 +1556,12 @@ open class TsParser(
                 unary()
                 m.done(E.UNARY_EXPRESSION)
             }
-
             t == T.kw("await") && la(1).let { it != T.RPAR && it != T.SEMICOLON && it != T.COMMA && it != T.DOT } -> {
                 val m = mark()
                 advance()
                 unary()
                 m.done(E.AWAIT_EXPRESSION)
             }
-
             t == T.LT && !jsx -> {
                 val m = mark()
                 advance()
@@ -1704,7 +1570,6 @@ open class TsParser(
                 unary()
                 m.done(E.TYPE_ASSERTION)
             }
-
             else -> {
                 val m = mark()
                 leftHandSide()
@@ -1713,10 +1578,7 @@ open class TsParser(
                         advance()
                         m.done(E.UNARY_EXPRESSION)
                     }
-
-                    else -> {
-                        m.drop()
-                    }
+                    else -> m.drop()
                 }
             }
         }
@@ -1735,14 +1597,12 @@ open class TsParser(
                             arguments()
                             m.done(E.CALL_EXPRESSION)
                         }
-
                         optional && at(T.LBRACKET) -> {
                             advance()
                             withNoIn(false) { expression() }
                             expect(T.RBRACKET, "']'")
                             m.done(E.INDEX_EXPRESSION)
                         }
-
                         else -> {
                             when {
                                 at(T.PRIVATE_NAME) -> advance()
@@ -1753,19 +1613,16 @@ open class TsParser(
                         }
                     }
                 }
-
                 at(T.LBRACKET) -> {
                     advance()
                     withNoIn(false) { expression() }
                     expect(T.RBRACKET, "']'")
                     m.done(E.INDEX_EXPRESSION)
                 }
-
                 at(T.LPAR) -> {
                     arguments()
                     m.done(E.CALL_EXPRESSION)
                 }
-
                 at(T.LT) && typeArgumentsCallAhead() -> {
                     typeArguments()
                     when {
@@ -1774,20 +1631,15 @@ open class TsParser(
                     }
                     m.done(E.CALL_EXPRESSION)
                 }
-
                 at(T.TEMPLATE_FULL) || at(T.TEMPLATE_HEAD) -> {
                     template()
                     m.done(E.CALL_EXPRESSION)
                 }
-
                 at(T.EXCL) && !newlineBefore() -> {
                     advance()
                     m.done(E.NON_NULL_EXPRESSION)
                 }
-
-                else -> {
-                    break
-                }
+                else -> break
             }
             m = m.precede()
         }
@@ -1801,29 +1653,22 @@ open class TsParser(
     private fun typeArgumentsEnd(o: Int): Int? {
         var angles = 0
         var nest = 0
-        ahead(o, 200) { i, t ->
+        ahead(
+            o,
+            200,
+        ) { i, t ->
             when (t) {
-                T.LT -> {
-                    angles++
-                }
-
+                T.LT -> angles++
                 T.GT -> {
                     angles--
                     if (angles == 0 && nest == 0) return i
                 }
-
-                T.LPAR, T.LBRACKET, T.LBRACE -> {
-                    nest++
-                }
-
+                T.LPAR, T.LBRACKET, T.LBRACE -> nest++
                 T.RPAR, T.RBRACKET, T.RBRACE -> {
                     nest--
                     if (nest < 0) return null
                 }
-
-                else -> {
-                    if (t !in TYPE_ARGUMENT_TOKENS) return null
-                }
+                else -> if (t !in TYPE_ARGUMENT_TOKENS) return null
             }
         }
         return null
@@ -1839,7 +1684,9 @@ open class TsParser(
     private fun arguments() {
         val m = mark()
         advance()
-        withNoIn(false) {
+        withNoIn(
+            false,
+        ) {
             while (!at(T.RPAR) && !b.eof()) {
                 spreadOrAssignment()
                 if (!eat(T.COMMA)) break
@@ -1865,10 +1712,7 @@ open class TsParser(
         when {
             t == T.IDENTIFIER -> {
                 when {
-                    atSoft("async") && la(1) == T.kw("function") && !newlineBeforeNext() -> {
-                        functionExpression()
-                    }
-
+                    atSoft("async") && la(1) == T.kw("function") && !newlineBeforeNext() -> functionExpression()
                     atSoft("require") && la(1) == T.LPAR && la(2) == T.STRING && la(3) == T.RPAR -> {
                         // require("x"): the string is a module specifier (navigates to the file)
                         val call = mark()
@@ -1882,7 +1726,6 @@ open class TsParser(
                         args.done(E.ARGUMENT_LIST)
                         call.done(E.CALL_EXPRESSION)
                     }
-
                     else -> {
                         val m = mark()
                         advance()
@@ -1890,69 +1733,46 @@ open class TsParser(
                     }
                 }
             }
-
             t == T.kw("let") || t == T.kw("yield") || t == T.kw("await") -> {
                 val m = mark()
                 advanceAsIdent()
                 m.done(E.REFERENCE)
             }
-
             t == T.PRIVATE_NAME -> {
                 val m = mark()
                 advance()
                 m.done(E.REFERENCE)
             }
-
             t == T.kw("this") -> {
                 val m = mark()
                 advance()
                 m.done(E.THIS_EXPRESSION)
             }
-
             t == T.kw("super") -> {
                 val m = mark()
                 advance()
                 m.done(E.SUPER_EXPRESSION)
             }
-
             t == T.NUMBER || t == T.STRING || t == T.REGEX || t == T.kw("true") || t == T.kw("false") || t == T.kw("null") -> {
                 val m = mark()
                 advance()
                 m.done(E.LITERAL)
             }
-
-            t == T.TEMPLATE_FULL || t == T.TEMPLATE_HEAD -> {
-                template()
-            }
-
+            t == T.TEMPLATE_FULL || t == T.TEMPLATE_HEAD -> template()
             t == T.LPAR -> {
                 val m = mark()
                 parenExpression()
                 m.done(E.PAREN_EXPRESSION)
             }
-
-            t == T.LBRACKET -> {
-                arrayLiteral()
-            }
-
-            t == T.LBRACE -> {
-                objectLiteral()
-            }
-
-            t == T.kw("function") -> {
-                functionExpression()
-            }
-
+            t == T.LBRACKET -> arrayLiteral()
+            t == T.LBRACE -> objectLiteral()
+            t == T.kw("function") -> functionExpression()
             t == T.kw("class") || t == T.AT -> {
                 val m = mark()
                 decorators()
                 classRest(m, E.CLASS_EXPRESSION)
             }
-
-            t == T.kw("new") -> {
-                newExpression()
-            }
-
+            t == T.kw("new") -> newExpression()
             t == T.kw("import") -> {
                 val m = mark()
                 advance()
@@ -1970,11 +1790,7 @@ open class TsParser(
                 expect(T.RPAR, "')'")
                 m.done(E.IMPORT_CALL)
             }
-
-            t == T.LT && jsx -> {
-                jsxElement()
-            }
-
+            t == T.LT && jsx -> jsxElement()
             else -> {
                 b.error("expression expected")
                 if (t != null && t !in EXPRESSION_FOLLOW) advance()
@@ -2006,7 +1822,6 @@ open class TsParser(
                     }
                     c.done(E.REFERENCE)
                 }
-
                 else -> {
                     advance()
                     expression()
@@ -2050,7 +1865,6 @@ open class TsParser(
                 p.done(E.PARAMETER)
                 list.done(E.PARAMETER_LIST)
             }
-
             else -> {
                 typeParameters()
                 parameterList()
@@ -2070,38 +1884,26 @@ open class TsParser(
     private fun parenArrowAhead(o: Int): Boolean {
         val close = matching(o) ?: return false
         return when (la(close + 1)) {
-            T.ARROW -> {
-                true
-            }
-
+            T.ARROW -> true
             T.COLON -> {
                 var nest = 0
-                ahead(close + 2, 198) { _, t ->
+                ahead(
+                    close + 2,
+                    198,
+                ) { _, t ->
                     when {
-                        t == T.ARROW && nest == 0 -> {
-                            return true
-                        }
-
-                        t == T.LPAR || t == T.LBRACKET || t == T.LBRACE || t == T.LT -> {
-                            nest++
-                        }
-
+                        t == T.ARROW && nest == 0 -> return true
+                        t == T.LPAR || t == T.LBRACKET || t == T.LBRACE || t == T.LT -> nest++
                         t == T.RPAR || t == T.RBRACKET || t == T.RBRACE || t == T.GT -> {
                             nest--
                             if (nest < 0) return false
                         }
-
-                        nest == 0 && t !in TYPE_ARGUMENT_TOKENS -> {
-                            return false
-                        }
+                        nest == 0 && t !in TYPE_ARGUMENT_TOKENS -> return false
                     }
                 }
                 false
             }
-
-            else -> {
-                false
-            }
+            else -> false
         }
     }
 
@@ -2114,7 +1916,9 @@ open class TsParser(
             return
         }
         advance() // head
-        withNoIn(false) {
+        withNoIn(
+            false,
+        ) {
             while (!b.eof()) {
                 expression()
                 if (eat(T.TEMPLATE_MIDDLE)) continue
@@ -2128,7 +1932,9 @@ open class TsParser(
     private fun arrayLiteral() {
         val m = mark()
         advance()
-        withNoIn(false) {
+        withNoIn(
+            false,
+        ) {
             while (!at(T.RBRACKET) && !b.eof()) {
                 if (eat(T.COMMA)) continue
                 spreadOrAssignment()
@@ -2142,7 +1948,9 @@ open class TsParser(
     private fun objectLiteral() {
         val m = mark()
         advance()
-        withNoIn(false) {
+        withNoIn(
+            false,
+        ) {
             while (!at(T.RBRACE) && !b.eof()) {
                 val before = b.currentOffset
                 objectMember()
@@ -2177,20 +1985,15 @@ open class TsParser(
         val shorthandCandidate = at(T.IDENTIFIER)
         propertyName()
         when {
-            at(T.LPAR) || at(T.LT) -> {
-                methodRest(p)
-            }
-
+            at(T.LPAR) || at(T.LT) -> methodRest(p)
             eat(T.COLON) -> {
                 assignment()
                 p.done(E.PROPERTY_ASSIGNMENT)
             }
-
             shorthandCandidate -> {
                 if (eat(T.EQ)) assignment()
                 p.done(E.SHORTHAND_PROPERTY)
             }
-
             else -> {
                 b.error("':' expected")
                 p.done(E.PROPERTY_ASSIGNMENT)
@@ -2226,10 +2029,7 @@ open class TsParser(
         jsxTagName()
         while (!b.eof() && !at(T.GT) && !at(T.DIV)) {
             when {
-                at(T.LBRACE) -> {
-                    jsxExpression()
-                }
-
+                at(T.LBRACE) -> jsxExpression()
                 at(T.IDENTIFIER) || at(T.JSX_NAME) -> {
                     val a = mark()
                     advance()
@@ -2244,7 +2044,6 @@ open class TsParser(
                     }
                     a.done(E.JSX_ATTRIBUTE)
                 }
-
                 else -> {
                     b.error("attribute expected")
                     advance()
@@ -2313,14 +2112,8 @@ open class TsParser(
                     if (at(T.IDENTIFIER) || at(T.JSX_NAME)) advance()
                 }
             }
-
-            at(T.JSX_NAME) -> {
-                advance()
-            }
-
-            else -> {
-                b.error("tag name expected")
-            }
+            at(T.JSX_NAME) -> advance()
+            else -> b.error("tag name expected")
         }
     }
 

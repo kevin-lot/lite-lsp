@@ -73,25 +73,27 @@ class TsSyntaxHighlighter(
 ) : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = TsLexer(jsx)
 
-    override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> = pack(
-        when (t) {
-            in T.KEYWORD_SET -> TsColors.KEYWORD
-            T.NUMBER -> TsColors.NUMBER
-            T.STRING, T.TEMPLATE_FULL, T.TEMPLATE_HEAD, T.TEMPLATE_MIDDLE, T.TEMPLATE_TAIL -> TsColors.STRING
-            T.REGEX -> TsColors.REGEX
-            T.LINE_COMMENT -> TsColors.LINE_COMMENT
-            T.BLOCK_COMMENT -> TsColors.BLOCK_COMMENT
-            T.DOC_COMMENT -> TsColors.DOC_COMMENT
-            T.LBRACE, T.RBRACE -> TsColors.BRACES
-            T.LBRACKET, T.RBRACKET -> TsColors.BRACKETS
-            T.LPAR, T.RPAR -> TsColors.PARENTHESES
-            T.COMMA -> TsColors.COMMA
-            T.SEMICOLON -> TsColors.SEMICOLON
-            T.DOT -> TsColors.DOT
-            in T.OPERATORS -> TsColors.OPERATOR
-            else -> null
-        },
-    )
+    override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
+        return pack(
+            when (t) {
+                in T.KEYWORD_SET -> TsColors.KEYWORD
+                T.NUMBER -> TsColors.NUMBER
+                T.STRING, T.TEMPLATE_FULL, T.TEMPLATE_HEAD, T.TEMPLATE_MIDDLE, T.TEMPLATE_TAIL -> TsColors.STRING
+                T.REGEX -> TsColors.REGEX
+                T.LINE_COMMENT -> TsColors.LINE_COMMENT
+                T.BLOCK_COMMENT -> TsColors.BLOCK_COMMENT
+                T.DOC_COMMENT -> TsColors.DOC_COMMENT
+                T.LBRACE, T.RBRACE -> TsColors.BRACES
+                T.LBRACKET, T.RBRACKET -> TsColors.BRACKETS
+                T.LPAR, T.RPAR -> TsColors.PARENTHESES
+                T.COMMA -> TsColors.COMMA
+                T.SEMICOLON -> TsColors.SEMICOLON
+                T.DOT -> TsColors.DOT
+                in T.OPERATORS -> TsColors.OPERATOR
+                else -> null
+            },
+        )
+    }
 }
 
 class TsSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
@@ -110,50 +112,23 @@ class TsHighlightingAnnotator : Annotator {
         val t = element.node.elementType
         when {
             // A host language (QML) reusing these tokens colors its own keywords.
-            t == T.SOFT_KEYWORD -> {
-                if (element.parent?.language?.isKindOf(TsLanguage) != false) holder.color(element, TsColors.KEYWORD)
-            }
-
-            t == E.CLASS_DECLARATION || t == E.CLASS_EXPRESSION || t == E.ENUM_DECLARATION || t == E.TYPE_ALIAS ||
-                t == E.NAMESPACE_DECLARATION -> {
-                holder.color((element as TsNamedDecl).nameIdentifier, TsColors.CLASS)
-            }
-
-            t == E.INTERFACE_DECLARATION -> {
-                holder.color((element as TsNamedDecl).nameIdentifier, TsColors.INTERFACE)
-            }
-
-            t == E.TYPE_PARAMETER -> {
-                holder.color((element as TsNamedDecl).nameIdentifier, TsColors.TYPE_PARAMETER)
-            }
-
+            t == T.SOFT_KEYWORD -> if (element.parent?.language?.isKindOf(TsLanguage) != false) holder.color(element, TsColors.KEYWORD)
+            t == E.CLASS_DECLARATION ||
+                t == E.CLASS_EXPRESSION ||
+                t == E.ENUM_DECLARATION ||
+                t == E.TYPE_ALIAS ||
+                t == E.NAMESPACE_DECLARATION -> holder.color((element as TsNamedDecl).nameIdentifier, TsColors.CLASS)
+            t == E.INTERFACE_DECLARATION -> holder.color((element as TsNamedDecl).nameIdentifier, TsColors.INTERFACE)
+            t == E.TYPE_PARAMETER -> holder.color((element as TsNamedDecl).nameIdentifier, TsColors.TYPE_PARAMETER)
             t == E.FUNCTION_DECLARATION || t == E.FUNCTION_EXPRESSION -> {
                 holder.color((element as TsNamedDecl).nameIdentifier, TsColors.FUNCTION_DECL)
             }
-
-            t == E.METHOD -> {
-                holder.color((element as TsNamedDecl).nameIdentifier, TsColors.METHOD_DECL)
-            }
-
-            t == E.PROPERTY -> {
-                holder.color((element as TsNamedDecl).nameIdentifier, TsColors.PROPERTY)
-            }
-
-            t == E.PARAMETER -> {
-                holder.color((element as TsNamedDecl).nameIdentifier, TsColors.PARAMETER)
-            }
-
-            t == E.DECORATOR -> {
-                holder.color(element, TsColors.DECORATOR)
-            }
-
-            t == E.JSX_ATTRIBUTE -> {
-                holder.color(element.firstChild, TsColors.JSX_ATTRIBUTE)
-            }
-
-            element is TsReferenceExpr -> {
-                reference(element, holder)
-            }
+            t == E.METHOD -> holder.color((element as TsNamedDecl).nameIdentifier, TsColors.METHOD_DECL)
+            t == E.PROPERTY -> holder.color((element as TsNamedDecl).nameIdentifier, TsColors.PROPERTY)
+            t == E.PARAMETER -> holder.color((element as TsNamedDecl).nameIdentifier, TsColors.PARAMETER)
+            t == E.DECORATOR -> holder.color(element, TsColors.DECORATOR)
+            t == E.JSX_ATTRIBUTE -> holder.color(element.firstChild, TsColors.JSX_ATTRIBUTE)
+            element is TsReferenceExpr -> reference(element, holder)
         }
     }
 
@@ -165,27 +140,18 @@ class TsHighlightingAnnotator : Annotator {
         val name = ref.referencedName ?: return
         when {
             parent == E.TYPE_REFERENCE && name in PRIMITIVE_TYPES -> holder.color(ref.nameElement, TsColors.KEYWORD)
-
-            parent == E.TYPE_REFERENCE && ref.qualifier == null && isTypeParameter(
-                ref,
-                name,
-            ) -> holder.color(ref.nameElement, TsColors.TYPE_PARAMETER)
-
-            parent == E.TYPE_REFERENCE && ref.qualifier == null && name in interfaces(
-                ref.containingFile,
-            ) -> holder.color(ref.nameElement, TsColors.INTERFACE)
-
+            parent == E.TYPE_REFERENCE &&
+                ref.qualifier == null &&
+                isTypeParameter(ref, name) -> holder.color(ref.nameElement, TsColors.TYPE_PARAMETER)
+            parent == E.TYPE_REFERENCE &&
+                ref.qualifier == null &&
+                name in interfaces(ref.containingFile) -> holder.color(ref.nameElement, TsColors.INTERFACE)
             parent == E.TYPE_REFERENCE -> holder.color(ref.nameElement, TsColors.CLASS)
-
-            parent == E.JSX_ELEMENT && (name.first().isUpperCase() || ref.qualifier != null) -> holder.color(
-                ref.nameElement,
-                TsColors.CLASS,
-            )
-
+            parent == E.JSX_ELEMENT && (name.first().isUpperCase() || ref.qualifier != null) -> {
+                holder.color(ref.nameElement, TsColors.CLASS)
+            }
             parent == E.JSX_ELEMENT -> holder.color(ref.nameElement, TsColors.JSX_TAG)
-
             parent == E.CALL_EXPRESSION && ref.parent.firstChild == ref -> holder.color(ref.nameElement, TsColors.FUNCTION_CALL)
-
             parent == E.NEW_EXPRESSION -> holder.color(ref.nameElement, TsColors.CLASS)
         }
     }
@@ -194,16 +160,22 @@ class TsHighlightingAnnotator : Annotator {
     private fun isTypeParameter(
         ref: PsiElement,
         name: String,
-    ): Boolean = generateSequence(ref.parent) { it.parent }.takeWhile { it !is PsiFile }.any { scope ->
-        (scope as? TsElement)?.child(E.TYPE_PARAMETER_LIST)?.children?.any { it is TsNamedDecl && it.name == name } == true
+    ): Boolean {
+        return generateSequence(ref.parent) { it.parent }.takeWhile { it !is PsiFile }.any { scope ->
+            (scope as? TsElement)?.child(E.TYPE_PARAMETER_LIST)?.children?.any { it is TsNamedDecl && it.name == name } == true
+        }
     }
 
     /** The interfaces [file] declares (not those it imports: no resolve), but a name also declared as a class stays a class. */
-    private fun interfaces(file: PsiFile): Set<String> = CachedValuesManager.getCachedValue(file) {
-        val declared = PsiTreeUtil.findChildrenOfType(file, TsNamedDecl::class.java)
-        val classes = declared.filter { it.node.elementType == E.CLASS_DECLARATION }.mapNotNull { it.name }.toSet()
-        val interfaces = declared.filter { it.node.elementType == E.INTERFACE_DECLARATION }.mapNotNull { it.name }.toSet() - classes
-        CachedValueProvider.Result.create(interfaces, file)
+    private fun interfaces(file: PsiFile): Set<String> {
+        return CachedValuesManager.getCachedValue(
+            file,
+        ) {
+            val declared = PsiTreeUtil.findChildrenOfType(file, TsNamedDecl::class.java)
+            val classes = declared.filter { it.node.elementType == E.CLASS_DECLARATION }.mapNotNull { it.name }.toSet()
+            val interfaces = declared.filter { it.node.elementType == E.INTERFACE_DECLARATION }.mapNotNull { it.name }.toSet() - classes
+            CachedValueProvider.Result.create(interfaces, file)
+        }
     }
 
     private companion object {

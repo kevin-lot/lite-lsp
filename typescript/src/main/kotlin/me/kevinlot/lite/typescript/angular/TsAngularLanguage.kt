@@ -129,28 +129,42 @@ class AngularLexer : LexerBase() {
     private fun lex() {
         val c = text[start]
         when (state) {
-            INTERPOLATION -> when {
-                text.startsWith("}}", start) -> token(AngularTokens.BRACES, start + 2, TEXT)
-                else -> token(AngularTokens.EXPRESSION, text.indexOf("}}", start).takeIf { it in start until end } ?: end, INTERPOLATION)
+            INTERPOLATION -> {
+                when {
+                    text.startsWith("}}", start) -> token(AngularTokens.BRACES, start + 2, TEXT)
+                    else -> {
+                        token(
+                            AngularTokens.EXPRESSION,
+                            text.indexOf("}}", start).takeIf {
+                                it in start until end
+                            }
+                            ?:
+                            end,
+                            INTERPOLATION,
+                        )
+                    }
+                }
             }
-
-            BLOCK, LOOP, DEFER -> when {
-                c.isWhitespace() -> token(TokenType.WHITE_SPACE, blanks(), state)
-                c == '(' -> token(AngularTokens.PUNCTUATION, start + 1, state + HEADER_OF)
-                else -> content()
+            BLOCK, LOOP, DEFER -> {
+                when {
+                    c.isWhitespace() -> token(TokenType.WHITE_SPACE, blanks(), state)
+                    c == '(' -> token(AngularTokens.PUNCTUATION, start + 1, state + HEADER_OF)
+                    else -> content()
+                }
             }
-
-            HEADER, LOOP_HEADER, DEFER_HEADER -> when {
-                c == ')' -> token(AngularTokens.PUNCTUATION, start + 1, TEXT)
-                else -> token(HEADERS.getValue(state), AngularSyntax.closing(text, start, ')') ?: end, state)
+            HEADER, LOOP_HEADER, DEFER_HEADER -> {
+                when {
+                    c == ')' -> token(AngularTokens.PUNCTUATION, start + 1, TEXT)
+                    else -> token(HEADERS.getValue(state), AngularSyntax.closing(text, start, ')') ?: end, state)
+                }
             }
-
-            LET -> when {
-                c.isWhitespace() -> token(TokenType.WHITE_SPACE, blanks(), LET)
-                c == ';' -> token(AngularTokens.PUNCTUATION, start + 1, TEXT)
-                else -> token(AngularTokens.DECLARATION, AngularSyntax.closing(text, start, ';') ?: end, LET)
+            LET -> {
+                when {
+                    c.isWhitespace() -> token(TokenType.WHITE_SPACE, blanks(), LET)
+                    c == ';' -> token(AngularTokens.PUNCTUATION, start + 1, TEXT)
+                    else -> token(AngularTokens.DECLARATION, AngularSyntax.closing(text, start, ';') ?: end, LET)
+                }
             }
-
             else -> content()
         }
     }
@@ -159,23 +173,25 @@ class AngularLexer : LexerBase() {
         val keyword = keywordAt(start)
         when {
             text.startsWith("{{", start) -> token(AngularTokens.BRACES, start + 2, INTERPOLATION)
-
-            keyword != null -> token(
-                AngularTokens.KEYWORD,
-                start + keyword.length,
-                when (keyword) {
-                    "@let" -> LET
-                    "@for" -> LOOP
-                    in DEFERRED -> DEFER
-                    else -> BLOCK
-                },
-            )
-
-            else -> token(
-                AngularTokens.CONTENT,
-                (start + 1 until end).firstOrNull { text.startsWith("{{", it) || keywordAt(it) != null } ?: end,
-                TEXT,
-            )
+            keyword != null -> {
+                token(
+                    AngularTokens.KEYWORD,
+                    start + keyword.length,
+                    when (keyword) {
+                        "@let" -> LET
+                        "@for" -> LOOP
+                        in DEFERRED -> DEFER
+                        else -> BLOCK
+                    },
+                )
+            }
+            else -> {
+                token(
+                    AngularTokens.CONTENT,
+                    (start + 1 until end).firstOrNull { text.startsWith("{{", it) || keywordAt(it) != null } ?: end,
+                    TEXT,
+                )
+            }
         }
     }
 
@@ -330,9 +346,11 @@ class AngularEditorHighlighterProvider : EditorHighlighterProvider {
         fileType: FileType,
         virtualFile: VirtualFile?,
         colors: EditorColorsScheme,
-    ): EditorHighlighter = LayeredLexerEditorHighlighter(AngularHighlighter(), colors).apply {
-        SyntaxHighlighterFactory
-            .getSyntaxHighlighter(HTMLLanguage.INSTANCE, project, virtualFile)
-            .let { registerLayer(AngularTokens.CONTENT, LayerDescriptor(it, "")) }
+    ): EditorHighlighter {
+        return LayeredLexerEditorHighlighter(AngularHighlighter(), colors).apply {
+            SyntaxHighlighterFactory
+                .getSyntaxHighlighter(HTMLLanguage.INSTANCE, project, virtualFile)
+                .let { registerLayer(AngularTokens.CONTENT, LayerDescriptor(it, "")) }
+        }
     }
 }

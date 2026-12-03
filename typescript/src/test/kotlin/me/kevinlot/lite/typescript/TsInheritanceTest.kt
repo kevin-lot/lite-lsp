@@ -13,15 +13,17 @@ import me.kevinlot.lite.typescript.psi.TsNamedDecl
 
 /** Supertypes and overrides: Go to Implementation, the reference of an overriding name, Find Usages and rename through the chain. */
 class TsInheritanceTest : TsTestCase() {
-    private val api = """
+    private val api =
+        """
         export interface Repo<T> {
             size: number;
             find(id: string): T;
         }
         export interface CachedRepo<T> extends Repo<T> { evict(): void; }
-    """.trimIndent()
+        """.trimIndent()
 
-    private val impl = """
+    private val impl =
+        """
         import { CachedRepo, Repo } from './api';
         export class User { id = ''; }
         export abstract class BaseRepo implements Repo<User> {
@@ -38,7 +40,7 @@ class TsInheritanceTest : TsTestCase() {
         }
         export class Holder { repos: Repo<User>[] = []; }
         export function first(repo: Repo<User>, db: DbRepo) { return repo.find('1') ?? db.find('2'); }
-    """.trimIndent()
+        """.trimIndent()
 
     private fun setup(): PsiFile {
         myFixture.addFileToProject("impl.ts", impl)
@@ -49,8 +51,11 @@ class TsInheritanceTest : TsTestCase() {
 
     private fun PsiElement.type(name: String): TsClass = PsiTreeUtil.findChildrenOfType(this, TsClass::class.java).first { it.name == name }
 
-    private fun PsiElement.member(type: String, name: String, index: Int = 0): TsNamedDecl =
-        type(type).members.filterIsInstance<TsNamedDecl>().filter { it.name == name }[index]
+    private fun PsiElement.member(
+        type: String,
+        name: String,
+        index: Int = 0,
+    ): TsNamedDecl = type(type).members.filterIsInstance<TsNamedDecl>().filter { it.name == name }[index]
 
     private fun label(element: PsiElement): String {
         val name = (element as PsiNamedElement).name
@@ -60,8 +65,9 @@ class TsInheritanceTest : TsTestCase() {
 
     private fun implementations(element: PsiElement): List<String> = DefinitionsScopedSearch.search(element).findAll().map(::label).sorted()
 
-    private fun overridden(member: PsiElement): List<String> =
-        (member.reference as? PsiPolyVariantReference)?.multiResolve(false).orEmpty().mapNotNull { it.element }.map(::label)
+    private fun overridden(member: PsiElement): List<String> {
+        return (member.reference as? PsiPolyVariantReference)?.multiResolve(false).orEmpty().mapNotNull { it.element }.map(::label)
+    }
 
     private fun text(path: String): String = psiManager.findFile(myFixture.findFileInTempDir(path))?.text.orEmpty()
 
@@ -134,7 +140,10 @@ class TsInheritanceTest : TsTestCase() {
 
     fun `test plain javascript subclass`() {
         val base = myFixture.addFileToProject("a.js", "export class A {\n  run() {}\n  stop() {}\n}\n")
-        val sub = myFixture.addFileToProject("b.js", "import { A } from './a';\nexport class B extends A {\n  run() {}\n}\nnew B().run();\n")
+        val sub = myFixture.addFileToProject(
+            "b.js",
+            "import { A } from './a';\nexport class B extends A {\n  run() {}\n}\nnew B().run();\n",
+        )
         assertEquals(listOf("B"), implementations(base.type("A")))
         assertEquals(listOf("B.run"), implementations(base.member("A", "run")))
         assertEmpty(implementations(base.member("A", "stop")))
@@ -142,7 +151,10 @@ class TsInheritanceTest : TsTestCase() {
     }
 
     fun `test object literal annotated with the interface`() {
-        val file = myFixture.configureByText("a.ts", "interface Api {\n  run(): void;\n  name: string;\n}\nconst local: Api = { run() {}, name: 'x' };\n")
+        val file = myFixture.configureByText(
+            "a.ts",
+            "interface Api {\n  run(): void;\n  name: string;\n}\nconst local: Api = { run() {}, name: 'x' };\n",
+        )
         assertEquals(listOf("local"), implementations(file.type("Api")))
         assertEquals(listOf("local.run"), implementations(file.member("Api", "run")))
         assertEquals(listOf("local.name"), implementations(file.member("Api", "name")))

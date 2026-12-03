@@ -42,9 +42,13 @@ class TsAngularTest : BasePlatformTestCase() {
     private fun fragments(file: PsiFile): List<PsiFile> {
         val found = LinkedHashSet<PsiFile>()
         file.viewProvider.allFiles.forEach { root ->
-            PsiTreeUtil.processElements(root) { e ->
+            PsiTreeUtil.processElements(
+                root,
+            ) { e ->
                 if (e is PsiLanguageInjectionHost) {
-                    manager.enumerate(e) { injected, _ ->
+                    manager.enumerate(
+                        e,
+                    ) { injected, _ ->
                         found +=
                             injected
                     }
@@ -68,7 +72,8 @@ class TsAngularTest : BasePlatformTestCase() {
             file.viewProvider.allFiles.firstNotNullOfOrNull { manager.findInjectedElementAt(it, at) } ?: error("nothing injected at <ref>")
         val ref =
             generateSequence(leaf) { it.parent }.firstNotNullOfOrNull { it.reference as? PsiPolyVariantReference }
-                ?: error("no reference at <ref>")
+            ?:
+            error("no reference at <ref>")
         val found = ref.multiResolve(false).firstNotNullOfOrNull { it.element } ?: return null
         val name: PsiElement = (found as? PsiNameIdentifierOwner)?.nameIdentifier ?: found
         return Triple(manager.getTopLevelFile(found).name, manager.injectedToHost(name, name.textOffset), found.text)
@@ -262,18 +267,20 @@ class TsAngularTest : BasePlatformTestCase() {
     private fun inline(
         template: String,
         quote: String = "`",
-    ) = """
-        interface Item { id: number; name: string; }
-        @Component({
-            selector: 'app-list',
-            template: $quote$template$quote,
-        })
-        export class ListComponent {
-            title = 'Items';
-            items: Item[] = [];
-            save(item?: Item): void {}
-        }
-        """.trimIndent()
+    ): String {
+        return """
+            interface Item { id: number; name: string; }
+            @Component({
+                selector: 'app-list',
+                template: $quote$template$quote,
+            })
+            export class ListComponent {
+                title = 'Items';
+                items: Item[] = [];
+                save(item?: Item): void {}
+            }
+            """.trimIndent()
+    }
 
     /** Where `<ref>` of the inline [template] points: its offset in the file, or -1. */
     private fun inlineTarget(
@@ -285,7 +292,8 @@ class TsAngularTest : BasePlatformTestCase() {
         val leaf = manager.findInjectedElementAt(file, source.indexOf("<ref>")) ?: error("nothing injected at <ref>")
         val ref =
             generateSequence(leaf) { it.parent }.firstNotNullOfOrNull { it.reference as? PsiPolyVariantReference }
-                ?: error("no reference at <ref>")
+            ?:
+            error("no reference at <ref>")
         val found = ref.multiResolve(false).firstNotNullOfOrNull { it.element } ?: return -1
         val name: PsiElement = (found as? PsiNameIdentifierOwner)?.nameIdentifier ?: found
         return manager.injectedToHost(name, name.textOffset)
@@ -304,17 +312,11 @@ class TsAngularTest : BasePlatformTestCase() {
         val injected = fragments(file)
         assertEquals(
             listOf("(title);", "( title | upper( 1 ));", "(items.length);", "save()"),
-            injected
-                .filter { it.language == TsLanguage }
-                .map { it.text.trim() },
+            injected.filter { it.language == TsLanguage }.map { it.text.trim() },
         )
         assertEquals(
             "<h1 [title]=\"\">{{}}</h1>\n@if () { <a (click)=\"\">x</a> }",
-            injected
-                .filter { it.language.id == "HTML" }
-                .map { it.text }
-                .distinct()
-                .single(),
+            injected.filter { it.language.id == "HTML" }.map { it.text }.distinct().single(),
         )
         injected.forEach { assertNull(it.text, PsiTreeUtil.findChildOfType(it, PsiErrorElement::class.java)) }
     }
@@ -363,10 +365,15 @@ class TsAngularTest : BasePlatformTestCase() {
     fun `test corpus`() {
         val dirs = LiteCorpus.dirs("LITE_NG_CORPUS", testRootDisposable) ?: return
         val inline = Regex("""\btemplate\s*:""")
-        val files = LiteCorpus.files(dirs, skipped = setOf("node_modules", "dist"), maxBytes = Long.MAX_VALUE) {
+        val files = LiteCorpus.files(
+            dirs,
+            skipped = setOf("node_modules", "dist"),
+            maxBytes = Long.MAX_VALUE,
+        ) {
             it.name.endsWith(".component.html") ||
                 (
-                    it.name.endsWith(".ts") && !it.name.endsWith(".spec.ts") &&
+                    it.name.endsWith(".ts") &&
+                        !it.name.endsWith(".spec.ts") &&
                         it.readText().let { text -> "@Component" in text && inline.containsMatchIn(text) }
                 )
         }
@@ -385,10 +392,8 @@ class TsAngularTest : BasePlatformTestCase() {
                         "${f.path}: ${it.errorDescription} in '${fragment.text.trim().take(110).replace('\n', ' ')}'"
                 }
                 PsiTreeUtil
-                    .findChildrenOfType(
-                        fragment,
-                        TsReferenceExpr::class.java,
-                    ).filter { it.qualifier == null && it.reference != null }
+                    .findChildrenOfType(fragment, TsReferenceExpr::class.java)
+                    .filter { it.qualifier == null && it.reference != null }
                     .forEach { ref ->
                         names++
                         if (TsResolver.resolve(ref).isNotEmpty()) {

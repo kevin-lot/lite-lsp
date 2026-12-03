@@ -110,7 +110,8 @@ object TsTokens {
         "let",
         "await",
         "yield",
-    ).associateWith { TsTokenType(it.uppercase() + "_KEYWORD") }
+    )
+        .associateWith { TsTokenType(it.uppercase() + "_KEYWORD") }
 
     fun kw(text: String): TsTokenType = KEYWORDS.getValue(text)
 

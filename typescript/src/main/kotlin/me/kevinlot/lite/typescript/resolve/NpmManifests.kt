@@ -27,8 +27,7 @@ class NpmManifests : BuildManifests() {
             tests = dir.dirs("test", "tests", "__tests__", "e2e"),
             excluded = dir.dirs(
                 listOfNotNull("dist", "build", "coverage", ".angular", ".next", ".nuxt", ".svelte-kit", ".turbo", outDir).filter {
-                    it.isNotEmpty() &&
-                        it != "."
+                    it.isNotEmpty() && it != "."
                 },
             ),
         )

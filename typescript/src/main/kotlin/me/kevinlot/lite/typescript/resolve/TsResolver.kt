@@ -123,55 +123,54 @@ object TsScopes {
 
     fun isScope(e: PsiElement): Boolean {
         val t = e.node?.elementType ?: return false
-        return e is PsiFile || t in BLOCKS || t in E.FUNCTIONS || t in TYPE_PARAM_OWNERS ||
-            t == E.FOR_STATEMENT || t == E.CATCH_CLAUSE || t == E.SWITCH_STATEMENT || t == E.CONDITIONAL_TYPE
+        return e is PsiFile ||
+            t in BLOCKS ||
+            t in E.FUNCTIONS ||
+            t in TYPE_PARAM_OWNERS ||
+            t == E.FOR_STATEMENT ||
+            t == E.CATCH_CLAUSE ||
+            t == E.SWITCH_STATEMENT ||
+            t == E.CONDITIONAL_TYPE
     }
 
-    fun declarations(scope: PsiElement): Map<String, List<PsiElement>> = LiteCache.cached(scope, KEY, TsLibraryOracle) {
-        val out = mutableListOf<PsiElement>()
-        val t = scope.node.elementType
-        when {
-            scope is PsiFile || t in BLOCKS -> {
-                scope.children.forEach { c ->
-                    out += declaredBy(c)
-                    hoistedVars(c, out)
-                }
-            }
-
-            t == E.SWITCH_STATEMENT -> {
-                scope
-                    .children
-                    .filter { it.node.elementType == E.CASE_CLAUSE }
-                    .forEach { cc -> cc.children.forEach { out += declaredBy(it) } }
-            }
-
-            t == E.FOR_STATEMENT -> {
-                scope.children.forEach { out += declaredBy(it) }
-            }
-
-            t == E.CATCH_CLAUSE -> {
-                (scope as TsElement).child(E.PARAMETER)?.let { bindings(it, out) }
-            }
-
-            t == E.CONDITIONAL_TYPE -> {
-                inferred(scope, out)
-            }
-
-            else -> {
-                (scope as? TsElement)?.child(E.TYPE_PARAMETER_LIST)?.children?.filterIsInstance<TsNamedDecl>()?.let { out += it }
-                (scope as? TsElement)?.child(E.TYPE_PARAMETER)?.let { out += it } // mapped type
-                (scope as? TsElement)?.child(E.PARAMETER_LIST)?.children?.forEach { p ->
-                    if (p.node.elementType ==
-                        E.PARAMETER
-                    ) {
-                        bindings(p, out)
+    fun declarations(scope: PsiElement): Map<String, List<PsiElement>> {
+        return LiteCache.cached(
+            scope,
+            KEY,
+            TsLibraryOracle,
+        ) {
+            val out = mutableListOf<PsiElement>()
+            val t = scope.node.elementType
+            when {
+                scope is PsiFile || t in BLOCKS -> {
+                    scope.children.forEach { c ->
+                        out += declaredBy(c)
+                        hoistedVars(c, out)
                     }
                 }
-                // `function f() {}` / `class C {}` expressions see their own name
-                if ((t == E.FUNCTION_EXPRESSION || t == E.CLASS_EXPRESSION) && (scope as TsNamedDecl).name != null) out += scope
+                t == E.SWITCH_STATEMENT -> {
+                    scope
+                        .children
+                        .filter { it.node.elementType == E.CASE_CLAUSE }
+                        .forEach { cc -> cc.children.forEach { out += declaredBy(it) } }
+                }
+                t == E.FOR_STATEMENT -> scope.children.forEach { out += declaredBy(it) }
+                t == E.CATCH_CLAUSE -> (scope as TsElement).child(E.PARAMETER)?.let { bindings(it, out) }
+                t == E.CONDITIONAL_TYPE -> inferred(scope, out)
+                else -> {
+                    (scope as? TsElement)?.child(E.TYPE_PARAMETER_LIST)?.children?.filterIsInstance<TsNamedDecl>()?.let { out += it }
+                    (scope as? TsElement)?.child(E.TYPE_PARAMETER)?.let { out += it } // mapped type
+                    (scope as? TsElement)?.child(E.PARAMETER_LIST)?.children?.forEach { p ->
+                        if (p.node.elementType == E.PARAMETER) {
+                            bindings(p, out)
+                        }
+                    }
+                    // `function f() {}` / `class C {}` expressions see their own name
+                    if ((t == E.FUNCTION_EXPRESSION || t == E.CLASS_EXPRESSION) && (scope as TsNamedDecl).name != null) out += scope
+                }
             }
+            out.groupBy { (it as? TsNamedDecl)?.name ?: "" }
         }
-        out.groupBy { (it as? TsNamedDecl)?.name ?: "" }
     }
 
     /** What a statement declares in its scope. */
@@ -184,20 +183,11 @@ object TsScopes {
                 }
             }
         }
-
         E.FUNCTION_DECLARATION, E.CLASS_DECLARATION, E.INTERFACE_DECLARATION, E.TYPE_ALIAS, E.ENUM_DECLARATION, E.NAMESPACE_DECLARATION,
         E.IMPORT_EQUALS,
-        -> {
-            listOf(statement).filter { (it as TsNamedDecl).name != null }
-        }
-
-        E.IMPORT_DECLARATION -> {
-            statement.children.filter { it is TsNamedDecl && it.name != null }
-        }
-
-        else -> {
-            emptyList()
-        }
+        -> listOf(statement).filter { (it as TsNamedDecl).name != null }
+        E.IMPORT_DECLARATION -> statement.children.filter { it is TsNamedDecl && it.name != null }
+        else -> emptyList()
     }
 
     /** Names in a parameter or a destructuring pattern. */
@@ -238,15 +228,9 @@ object TsScopes {
     ) {
         for (c in e.children) {
             when (c.node.elementType) {
-                E.INFER_TYPE -> {
-                    (c as TsElement).child(E.TYPE_PARAMETER)?.let { out += it }
-                }
-
+                E.INFER_TYPE -> (c as TsElement).child(E.TYPE_PARAMETER)?.let { out += it }
                 E.CONDITIONAL_TYPE -> {}
-
-                else -> {
-                    inferred(c, out)
-                }
+                else -> inferred(c, out)
             }
         }
     }
@@ -292,27 +276,35 @@ object TsGlobals {
     private val GLOBALS = Key.create<CachedValue<Map<String, List<PsiElement>>>>("lite.ts.globals")
 
     /** Declarations visible everywhere from [file]: all of a script, and `declare global` blocks of a module. */
-    fun globalDecls(file: PsiFile): Map<String, List<PsiElement>> = LiteCache.cached(file, GLOBALS, TsLibraryOracle) {
-        val out = mutableMapOf<String, MutableList<PsiElement>>()
+    fun globalDecls(file: PsiFile): Map<String, List<PsiElement>> {
+        return LiteCache.cached(
+            file,
+            GLOBALS,
+            TsLibraryOracle,
+        ) {
+            val out = mutableMapOf<String, MutableList<PsiElement>>()
 
-        fun add(m: Map<String, List<PsiElement>>) = m.forEach { (k, v) -> out.getOrPut(k) { mutableListOf() } += v }
-        if (!TsModules.isModule(file)) add(TsScopes.declarations(file))
-        globalBlocks(file).forEach { add(TsScopes.declarations(it)) }
-        out
+            fun add(m: Map<String, List<PsiElement>>) = m.forEach { (k, v) -> out.getOrPut(k) { mutableListOf() } += v }
+            if (!TsModules.isModule(file)) add(TsScopes.declarations(file))
+            globalBlocks(file).forEach { add(TsScopes.declarations(it)) }
+            out
+        }
     }
 
-    private fun globalBlocks(file: PsiFile): List<PsiElement> = file.children.flatMap { s ->
-        when (s.node.elementType) {
-            E.GLOBAL_DECLARATION -> listOfNotNull((s as TsElement).child(E.MODULE_BLOCK))
-
-            E.AMBIENT_MODULE -> (s as TsElement)
-                .child(E.MODULE_BLOCK)
-                ?.children
-                ?.filter { it.node.elementType == E.GLOBAL_DECLARATION }
-                ?.mapNotNull { (it as TsElement).child(E.MODULE_BLOCK) }
-                .orEmpty()
-
-            else -> emptyList()
+    private fun globalBlocks(file: PsiFile): List<PsiElement> {
+        return file.children.flatMap { s ->
+            when (s.node.elementType) {
+                E.GLOBAL_DECLARATION -> listOfNotNull((s as TsElement).child(E.MODULE_BLOCK))
+                E.AMBIENT_MODULE -> {
+                    (s as TsElement)
+                        .child(E.MODULE_BLOCK)
+                        ?.children
+                        ?.filter { it.node.elementType == E.GLOBAL_DECLARATION }
+                        ?.mapNotNull { (it as TsElement).child(E.MODULE_BLOCK) }
+                        .orEmpty()
+                }
+                else -> emptyList()
+            }
         }
     }
 
@@ -342,7 +334,10 @@ object TsGlobals {
         place: PsiElement,
     ): PsiElement? {
         val file = place.containingFile?.originalFile ?: return null
-        val cache = com.intellij.psi.util.CachedValuesManager.getCachedValue(file, TYPES) {
+        val cache = com.intellij.psi.util.CachedValuesManager.getCachedValue(
+            file,
+            TYPES,
+        ) {
             com.intellij.psi.util.CachedValueProvider.Result.create(
                 java.util.concurrent.ConcurrentHashMap(),
                 com.intellij.psi.util.PsiModificationTracker.MODIFICATION_COUNT,
@@ -373,8 +368,12 @@ object TsGlobals {
         val keys = HashSet<String>()
         val module = file.children.any { c ->
             val t = c.node.elementType
-            t == E.IMPORT_DECLARATION || t == E.IMPORT_EQUALS || t == E.EXPORT_DECLARATION || t == E.EXPORT_STAR ||
-                t == E.EXPORT_ASSIGNMENT || (c as? TsElement)?.hasModifier("export") == true
+            t == E.IMPORT_DECLARATION ||
+                t == E.IMPORT_EQUALS ||
+                t == E.EXPORT_DECLARATION ||
+                t == E.EXPORT_STAR ||
+                t == E.EXPORT_ASSIGNMENT ||
+                (c as? TsElement)?.hasModifier("export") == true
         }
         if (!module) file.children.forEach { s -> TsScopes.declaredBy(s).forEach { (it as? TsNamedDecl)?.name?.let(keys::add) } }
         file.children.filter { it.node.elementType == E.AMBIENT_MODULE }.forEach { s ->
@@ -393,8 +392,12 @@ object TsResolver {
     private val GUARD = RecursionGuard(48)
     private val RESOLVE = Key.create<CachedValue<List<PsiElement>>>("lite.ts.resolve")
 
-    fun resolve(ref: TsReferenceExpr): List<PsiElement> = GUARD.run(emptyList()) {
-        LiteCache.cachedNonRecursive(ref, RESOLVE, TsLibraryOracle, emptyList()) { doResolve(ref).distinct() }
+    fun resolve(ref: TsReferenceExpr): List<PsiElement> {
+        return GUARD.run(
+            emptyList(),
+        ) {
+            LiteCache.cachedNonRecursive(ref, RESOLVE, TsLibraryOracle, emptyList()) { doResolve(ref).distinct() }
+        }
     }
 
     private fun doResolve(ref: TsReferenceExpr): List<PsiElement> {
@@ -458,58 +461,50 @@ object TsResolver {
         var top: PsiElement = ref
         while (top.parent is TsReferenceExpr) top = top.parent
         return when (top.parent?.node?.elementType) {
-            E.TYPE_REFERENCE -> when {
-                top == ref -> Space.TYPE
-                else -> Space.ANY
+            E.TYPE_REFERENCE -> {
+                when {
+                    top == ref -> Space.TYPE
+                    else -> Space.ANY
+                }
             }
-
             E.IMPORT_EQUALS -> Space.ANY
-
             else -> Space.VALUE
         }
     }
 
     /** Import bindings → what they import (declarations, or module files for `* as ns`). */
-    fun follow(d: PsiElement): List<PsiElement> = GUARD.run(emptyList()) {
-        when (d.node?.elementType) {
-            E.IMPORT_SPECIFIER -> {
-                val s = d as TsSpecifier
-                s.ref?.let { resolve(it) } ?: s.sourceName?.let { n -> moduleOf(d.parent)?.flatMap { TsModules.exports(it, n) } }.orEmpty()
-            }
-
-            E.IMPORT_DEFAULT -> {
-                moduleOf(d.parent).orEmpty().flatMap { m -> TsModules.exports(m, "default").ifEmpty { listOf(m) } }
-            }
-
-            E.IMPORT_NAMESPACE -> {
-                moduleOf(d.parent).orEmpty()
-            }
-
-            E.IMPORT_EQUALS -> {
-                moduleOf(d) ?: (d as TsElement).child(E.REFERENCE)?.let { resolve(it as TsReferenceExpr) }.orEmpty()
-            }
-
-            // CommonJS imports: `const m = require("x")`, `const { a } = require("x")`
-            E.VARIABLE -> {
-                required(d as TsElement)?.let { m -> TsModules.exports(m, "default").ifEmpty { listOf(m) } }.orEmpty()
-            }
-
-            E.BINDING -> {
-                val pattern = d.parent?.takeIf { it.node.elementType == E.OBJECT_PATTERN }
-                val variable = pattern?.parent as? TsElement
-                when {
-                    variable?.type == E.VARIABLE && required(variable) != null -> {
-                        TsTypes.members(TsTypes.patternTy(pattern), (d as TsNamedDecl).name ?: "").map { TsTypes.declarationOf(it.first) }
+    fun follow(d: PsiElement): List<PsiElement> {
+        return GUARD.run(
+            emptyList(),
+        ) {
+            when (d.node?.elementType) {
+                E.IMPORT_SPECIFIER -> {
+                    val s = d as TsSpecifier
+                    s.ref?.let {
+                        resolve(it)
                     }
+                    ?:
+                    s.sourceName?.let { n -> moduleOf(d.parent)?.flatMap { TsModules.exports(it, n) } }.orEmpty()
+                }
+                E.IMPORT_DEFAULT -> moduleOf(d.parent).orEmpty().flatMap { m -> TsModules.exports(m, "default").ifEmpty { listOf(m) } }
+                E.IMPORT_NAMESPACE -> moduleOf(d.parent).orEmpty()
+                E.IMPORT_EQUALS -> moduleOf(d) ?: (d as TsElement).child(E.REFERENCE)?.let { resolve(it as TsReferenceExpr) }.orEmpty()
 
-                    else -> {
-                        emptyList()
+                // CommonJS imports: `const m = require("x")`, `const { a } = require("x")`
+                E.VARIABLE -> required(d as TsElement)?.let { m -> TsModules.exports(m, "default").ifEmpty { listOf(m) } }.orEmpty()
+                E.BINDING -> {
+                    val pattern = d.parent?.takeIf { it.node.elementType == E.OBJECT_PATTERN }
+                    val variable = pattern?.parent as? TsElement
+                    when {
+                        variable?.type == E.VARIABLE && required(variable) != null -> {
+                            TsTypes.members(TsTypes.patternTy(pattern), (d as TsNamedDecl).name ?: "").map {
+                                TsTypes.declarationOf(it.first)
+                            }
+                        }
+                        else -> emptyList()
                     }
                 }
-            }
-
-            else -> {
-                emptyList()
+                else -> emptyList()
             }
         }
     }
@@ -521,6 +516,7 @@ object TsResolver {
         return TsModules.targets(spec).firstOrNull()
     }
 
-    private fun moduleOf(decl: PsiElement?): List<PsiElement>? = ((decl as? TsElement)?.child(E.MODULE_SPECIFIER) as? TsModuleSpecifier)
-        ?.let { TsModules.targets(it) }
+    private fun moduleOf(decl: PsiElement?): List<PsiElement>? {
+        return ((decl as? TsElement)?.child(E.MODULE_SPECIFIER) as? TsModuleSpecifier)?.let { TsModules.targets(it) }
+    }
 }

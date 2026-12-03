@@ -38,15 +38,13 @@ object AngularSyntax {
         val all = TextRange(0, text.length)
         return when (kind) {
             AngularTokens.DECLARATION -> listOfNotNull(declaration(text, all))
-
             AngularTokens.EXPRESSION -> listOfNotNull(expression(text, all))
-
-            AngularTokens.TRIGGERS -> parts(text, all).mapNotNull { part ->
-                WHEN.find(part.substring(text))?.let { expression(text, TextRange(part.startOffset + it.value.length, part.endOffset)) }
+            AngularTokens.TRIGGERS -> {
+                parts(text, all).mapNotNull { part ->
+                    WHEN.find(part.substring(text))?.let { expression(text, TextRange(part.startOffset + it.value.length, part.endOffset)) }
+                }
             }
-
             in WITH_HEADER -> header(text, all, kind == AngularTokens.LOOP)
-
             else -> emptyList()
         }
     }
@@ -64,24 +62,9 @@ object AngularSyntax {
             val token = text.substring(start, lexer.tokenEnd)
             val fragments = when (val kind = lexer.tokenType) {
                 AngularTokens.CONTENT -> {
-                    BINDING
-                        .findAll(token)
-                        .flatMap {
-                            attribute(
-                                it.groupValues[1],
-                                token,
-                                range(
-                                    0,
-                                    it.groups[2] ?: it.groups[3],
-                                ),
-                            )
-                        }
-                        .toList()
+                    BINDING.findAll(token).flatMap { attribute(it.groupValues[1], token, range(0, it.groups[2] ?: it.groups[3])) }.toList()
                 }
-
-                else -> {
-                    fragments(kind ?: AngularTokens.CONTENT, token)
-                }
+                else -> fragments(kind ?: AngularTokens.CONTENT, token)
             }
             found += fragments.map { places -> places.map { AngularPlace(it.range.shiftRight(start), it.prefix, it.suffix) } }
             lexer.advance()
@@ -96,21 +79,10 @@ object AngularSyntax {
         value: TextRange,
     ): List<List<AngularPlace>> = when {
         value.isEmpty -> emptyList()
-
         name.startsWith("[") -> listOfNotNull(expression(text, value))
-
-        name.startsWith("(") -> listOf(
-            listOf(
-                AngularPlace(
-                    value,
-                    "this."
-                        .takeIf { KEYWORD_MEMBER.containsMatchIn(value.substring(text)) }
-                        .orEmpty(),
-                    "\n",
-                ),
-            ),
-        )
-
+        name.startsWith("(") -> {
+            listOf(listOf(AngularPlace(value, "this.".takeIf { KEYWORD_MEMBER.containsMatchIn(value.substring(text)) }.orEmpty(), "\n")))
+        }
         else -> emptyList()
     }
 
@@ -119,18 +91,20 @@ object AngularSyntax {
         text: String,
         range: TextRange,
         loop: Boolean,
-    ): List<List<AngularPlace>> = parts(text, range).mapIndexedNotNull { index, part ->
-        val source = part.substring(text)
-        val item = FOR_ITEM.find(source)?.takeIf { loop && index == 0 }
-        val alias = ALIAS.find(source)?.takeIf { !loop && index > 0 }
-        val track = TRACK.find(source)?.takeIf { loop }
-        when {
-            item != null -> iteration(text, part, item)
-            alias != null -> listOf(AngularPlace(range(part.startOffset, alias.groups[1]), "const ", " = 0;\n"))
-            track != null -> expression(text, TextRange(part.startOffset + track.value.length, part.endOffset))
-            loop && VARIABLES.containsMatchIn(source) -> listOf(AngularPlace(part, "", ";\n"))
-            loop || index > 0 -> null
-            else -> expression(text, part)
+    ): List<List<AngularPlace>> {
+        return parts(text, range).mapIndexedNotNull { index, part ->
+            val source = part.substring(text)
+            val item = FOR_ITEM.find(source)?.takeIf { loop && index == 0 }
+            val alias = ALIAS.find(source)?.takeIf { !loop && index > 0 }
+            val track = TRACK.find(source)?.takeIf { loop }
+            when {
+                item != null -> iteration(text, part, item)
+                alias != null -> listOf(AngularPlace(range(part.startOffset, alias.groups[1]), "const ", " = 0;\n"))
+                track != null -> expression(text, TextRange(part.startOffset + track.value.length, part.endOffset))
+                loop && VARIABLES.containsMatchIn(source) -> listOf(AngularPlace(part, "", ";\n"))
+                loop || index > 0 -> null
+                else -> expression(text, part)
+            }
         }
     }
 
@@ -142,7 +116,8 @@ object AngularSyntax {
         val name = range(part.startOffset, item.groups[2])
         val items = expression(text, TextRange(part.startOffset + item.value.length, part.endOffset)) ?: return null
         val last = items.last()
-        return listOf(AngularPlace(name, "for (const ", " of ")) + items.dropLast(1) +
+        return listOf(AngularPlace(name, "for (const ", " of ")) +
+            items.dropLast(1) +
             AngularPlace(last.range, last.prefix, last.suffix.replace(");\n", ")) {}\n"))
     }
 
@@ -186,45 +161,24 @@ object AngularSyntax {
             val single = c == '|' && text.getOrNull(at + 1) != '|' && text.getOrNull(at - 1) != '|'
             val question = c == '?' && text.getOrNull(at + 1) != '.' && text.getOrNull(at + 1) != '?' && text.getOrNull(at - 1) != '?'
             when {
-                quote != null && c == '\\' -> {
-                    at++
-                }
-
-                quote != null -> {
-                    if (c == quote) quote = null
-                }
-
-                c == '"' || c == '\'' || c == '`' -> {
-                    quote = c
-                }
-
-                c == '(' || c == '[' || c == '{' -> {
-                    open += Group()
-                }
-
+                quote != null && c == '\\' -> at++
+                quote != null -> if (c == quote) quote = null
+                c == '"' || c == '\'' || c == '`' -> quote = c
+                c == '(' || c == '[' || c == '{' -> open += Group()
                 c == ')' || c == ']' || c == '}' -> {
                     close(at)
                     if (open.size > 1) open.removeLast()
                 }
-
                 c == ',' -> {
                     close(at)
                     group.piped = false
                 }
-
                 single -> {
                     close(at)
                     group.piped = true
                 }
-
-                question && group.piped -> {
-                    group.ternaries++
-                }
-
-                c == ':' && group.piped && group.ternaries > 0 -> {
-                    group.ternaries--
-                }
-
+                question && group.piped -> group.ternaries++
+                c == ':' && group.piped && group.ternaries > 0 -> group.ternaries--
                 c == ':' && group.piped -> {
                     edits += Edit(
                         TextRange(at, at + 1),
@@ -283,34 +237,16 @@ object AngularSyntax {
         while (at < range.endOffset) {
             val c = text[at]
             when {
-                quote != null && c == '\\' -> {
-                    at++
-                }
-
-                quote != null -> {
-                    if (c == quote) quote = null
-                }
-
-                c == '"' || c == '\'' || c == '`' -> {
-                    quote = c
-                }
-
-                c == '(' || c == '[' || c == '{' -> {
-                    depth++
-                }
-
+                quote != null && c == '\\' -> at++
+                quote != null -> if (c == quote) quote = null
+                c == '"' || c == '\'' || c == '`' -> quote = c
+                c == '(' || c == '[' || c == '{' -> depth++
                 (c == ')' || c == ']' || c == '}') && depth == 0 -> {
                     visit(at, c)
                     return
                 }
-
-                c == ')' || c == ']' || c == '}' -> {
-                    depth--
-                }
-
-                depth == 0 -> {
-                    visit(at, c)
-                }
+                c == ')' || c == ']' || c == '}' -> depth--
+                depth == 0 -> visit(at, c)
             }
             at++
         }
