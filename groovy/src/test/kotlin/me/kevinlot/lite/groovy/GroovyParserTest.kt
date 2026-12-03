@@ -11,123 +11,127 @@ class GroovyParserTest : GroovyTestCase() {
         parses("blank.groovy", "\n  // nothing\n")
     }
 
-    fun `test parses classes`() = parses(
-        "Shapes.groovy",
-        """
-        package shapes.model
+    fun `test parses classes`() {
+        parses(
+            "Shapes.groovy",
+            """
+            package shapes.model
 
-        import groovy.transform.CompileStatic
-        import static java.lang.Math.*
-        import java.util.concurrent.TimeUnit as Unit
+            import groovy.transform.CompileStatic
+            import static java.lang.Math.*
+            import java.util.concurrent.TimeUnit as Unit
 
-        @CompileStatic
-        abstract class Shape implements Comparable<Shape>, Serializable {
-            static final double EPSILON = 1e-9
-            protected String name
-            private Map<String, List<Integer>> tags = [:]
-            def meta
+            @CompileStatic
+            abstract class Shape implements Comparable<Shape>, Serializable {
+                static final double EPSILON = 1e-9
+                protected String name
+                private Map<String, List<Integer>> tags = [:]
+                def meta
 
-            Shape(String name) { this.name = name }
+                Shape(String name) { this.name = name }
 
-            abstract double area()
+                abstract double area()
 
-            @Override
-            int compareTo(Shape other) { area() <=> other.area() }
+                @Override
+                int compareTo(Shape other) { area() <=> other.area() }
 
-            static <T extends Shape> T largest(List<T> shapes) { shapes.max { it.area() } }
+                static <T extends Shape> T largest(List<T> shapes) { shapes.max { it.area() } }
 
-            String toString() { "${'$'}name(${'$'}{area().round(2)})" }
+                String toString() { "${'$'}name(${'$'}{area().round(2)})" }
 
-            static class Builder { Shape build() { null } }
-        }
+                static class Builder { Shape build() { null } }
+            }
 
-        interface Scalable { Shape scaled(double factor) }
+            interface Scalable { Shape scaled(double factor) }
 
-        trait Named { String label() { "named" } }
+            trait Named { String label() { "named" } }
 
-        enum Color {
-            RED('r'), GREEN('g') { String code() { 'G' } }, BLUE('b');
-            final String code
-            Color(String code) { this.code = code }
-        }
+            enum Color {
+                RED('r'), GREEN('g') { String code() { 'G' } }, BLUE('b');
+                final String code
+                Color(String code) { this.code = code }
+            }
 
-        @interface Marker { String value() default "" }
+            @interface Marker { String value() default "" }
 
-        class Circle extends Shape implements Scalable, Named {
-            double radius
-            Circle(double radius) { super('circle'); this.radius = radius }
-            double area() { PI * radius ** 2 }
-            Shape scaled(double factor) { new Circle(radius * factor) }
-            def "spock style name"() { expect: area() > 0 }
-        }
-    """,
-    )
+            class Circle extends Shape implements Scalable, Named {
+                double radius
+                Circle(double radius) { super('circle'); this.radius = radius }
+                double area() { PI * radius ** 2 }
+                Shape scaled(double factor) { new Circle(radius * factor) }
+                def "spock style name"() { expect: area() > 0 }
+            }
+        """,
+        )
+    }
 
-    fun `test parses statements and expressions`() = parses(
-        "script.groovy",
-        """
-        def (a, b) = [1, 2]
-        def (int c, String d) = [3, 'x']
-        int i = 0, j = 1
-        final List<String> names = ['x', 'y'] as List<String>
-        def map = [a: 1, 'b': 2, (c): 3, *: other, "${'$'}{d}": 4]
-        def empty = [:]
-        x = cond ? a : b ?: c
-        y = (String) obj
-        z = obj as int[]
-        if (a in names && !(b instanceof Integer) || c !in [1, 2]) println a else println b
-        if (a) { b } else if (c) { d } else { a }
-        for (int k = 0; k < 10; k++) { continue }
-        for (name in names) println name
-        for (String s : names) { break }
-        while (i < 3) i++
-        do { i-- } while (i > 0)
-        outer:
-        for (q in 1..3) { if (q == 2) break outer }
-        switch (a) {
-            case 1: println 'one'; break
-            case 2..5:
-            case [7, 8]:
-                println 'few'
-                break
-            case String: return
-            default: println 'many'
-        }
-        def kind = switch (a) { case 1 -> 'one'; default -> 'other' }
-        try { risky() } catch (IOException | IllegalStateException e) { throw e } catch (e) { log e } finally { done() }
-        try (def r = open()) { r.read() }
-        synchronized (lock) { counter++ }
-        assert a == 1 : "a is ${'$'}a"
-        def square = { n -> n * n }
-        def add = { int p, int q = 2 -> p + q }
-        def nothing = { -> 42 }
-        def lambda = (p, q) -> p + q
-        def inc = v -> v + 1
-        names.each { println it }.collect { it.size() }
-        names.eachWithIndex { n, idx ->
-            println "${'$'}idx: ${'$'}n"
-        }
-        def r1 = a >> 2
-        def r2 = a >>> 2 << 1
-        r1 >>= 1
-        def p = names*.size()
-        def m = this.&square
-        def ref = String::valueOf
-        def len = names?.first()?.length() ?: 0
-        def range = (0..<names.size()).step(2)
-        def bits = ~a & b | c ^ d
-        println(names[0], names[-1], map['a'], map.'b', map."${'$'}d")
-        def arr = new int[3]
-        def obj2 = new ArrayList<String>(10) { int size() { 0 } }
-        def pattern = ~/\d+/
-        def half = total / 2 / count
-        def text = '''raw ${'$'}x'''
-        def multi = ${'"'}""
-            Hello ${'$'}{names.join(', ')}
-        ""${'"'}
-        return
-    """,
-    )
+    fun `test parses statements and expressions`() {
+        parses(
+            "script.groovy",
+            """
+            def (a, b) = [1, 2]
+            def (int c, String d) = [3, 'x']
+            int i = 0, j = 1
+            final List<String> names = ['x', 'y'] as List<String>
+            def map = [a: 1, 'b': 2, (c): 3, *: other, "${'$'}{d}": 4]
+            def empty = [:]
+            x = cond ? a : b ?: c
+            y = (String) obj
+            z = obj as int[]
+            if (a in names && !(b instanceof Integer) || c !in [1, 2]) println a else println b
+            if (a) { b } else if (c) { d } else { a }
+            for (int k = 0; k < 10; k++) { continue }
+            for (name in names) println name
+            for (String s : names) { break }
+            while (i < 3) i++
+            do { i-- } while (i > 0)
+            outer:
+            for (q in 1..3) { if (q == 2) break outer }
+            switch (a) {
+                case 1: println 'one'; break
+                case 2..5:
+                case [7, 8]:
+                    println 'few'
+                    break
+                case String: return
+                default: println 'many'
+            }
+            def kind = switch (a) { case 1 -> 'one'; default -> 'other' }
+            try { risky() } catch (IOException | IllegalStateException e) { throw e } catch (e) { log e } finally { done() }
+            try (def r = open()) { r.read() }
+            synchronized (lock) { counter++ }
+            assert a == 1 : "a is ${'$'}a"
+            def square = { n -> n * n }
+            def add = { int p, int q = 2 -> p + q }
+            def nothing = { -> 42 }
+            def lambda = (p, q) -> p + q
+            def inc = v -> v + 1
+            names.each { println it }.collect { it.size() }
+            names.eachWithIndex { n, idx ->
+                println "${'$'}idx: ${'$'}n"
+            }
+            def r1 = a >> 2
+            def r2 = a >>> 2 << 1
+            r1 >>= 1
+            def p = names*.size()
+            def m = this.&square
+            def ref = String::valueOf
+            def len = names?.first()?.length() ?: 0
+            def range = (0..<names.size()).step(2)
+            def bits = ~a & b | c ^ d
+            println(names[0], names[-1], map['a'], map.'b', map."${'$'}d")
+            def arr = new int[3]
+            def obj2 = new ArrayList<String>(10) { int size() { 0 } }
+            def pattern = ~/\d+/
+            def half = total / 2 / count
+            def text = '''raw ${'$'}x'''
+            def multi = ${'"'}""
+                Hello ${'$'}{names.join(', ')}
+            ""${'"'}
+            return
+        """,
+        )
+    }
 
     fun `test parses command chains`() {
         val file =
@@ -161,114 +165,118 @@ class GroovyParserTest : GroovyTestCase() {
             .forEach { assertTrue(it, it in calls) }
     }
 
-    fun `test parses a declarative Jenkinsfile`() = parses(
-        "Jenkinsfile",
-        """
-        #!/usr/bin/env groovy
-        @Library('shared-lib@main') _
-        import com.acme.Deployer
+    fun `test parses a declarative Jenkinsfile`() {
+        parses(
+            "Jenkinsfile",
+            """
+            #!/usr/bin/env groovy
+            @Library('shared-lib@main') _
+            import com.acme.Deployer
 
-        def version = '1.0'
+            def version = '1.0'
 
-        pipeline {
-            agent { docker { image 'gradle:8'; args '-v /cache:/cache' } }
-            options { timeout(time: 30, unit: 'MINUTES'); disableConcurrentBuilds() }
-            parameters {
-                string(name: 'ENV', defaultValue: 'dev', description: 'Target')
-                booleanParam name: 'DRY_RUN', defaultValue: false
-            }
-            environment {
-                APP = "shapes-${'$'}{env.BRANCH_NAME}"
-                TOKEN = credentials('api-token')
-            }
-            stages {
-                stage('Build') {
-                    steps {
-                        sh './gradlew build'
-                        script {
-                            version = sh(script: 'git describe', returnStdout: true).trim()
-                            def parts = version.split(/\./)
-                            currentBuild.displayName = "#${'$'}{env.BUILD_NUMBER} ${'$'}version"
+            pipeline {
+                agent { docker { image 'gradle:8'; args '-v /cache:/cache' } }
+                options { timeout(time: 30, unit: 'MINUTES'); disableConcurrentBuilds() }
+                parameters {
+                    string(name: 'ENV', defaultValue: 'dev', description: 'Target')
+                    booleanParam name: 'DRY_RUN', defaultValue: false
+                }
+                environment {
+                    APP = "shapes-${'$'}{env.BRANCH_NAME}"
+                    TOKEN = credentials('api-token')
+                }
+                stages {
+                    stage('Build') {
+                        steps {
+                            sh './gradlew build'
+                            script {
+                                version = sh(script: 'git describe', returnStdout: true).trim()
+                                def parts = version.split(/\./)
+                                currentBuild.displayName = "#${'$'}{env.BUILD_NUMBER} ${'$'}version"
+                            }
+                        }
+                    }
+                    stage('Test') {
+                        when { anyOf { branch 'main'; expression { params.ENV == 'prod' } } }
+                        parallel {
+                            stage('Unit') { steps { sh "./gradlew test -Pversion=${'$'}{version}" } }
+                            stage('Lint') { steps { sh 'make lint' } }
+                        }
+                    }
+                    stage('Deploy') {
+                        steps {
+                            deployApp env: params.ENV, version: version
+                            notifySlack "Deployed ${'$'}version"
                         }
                     }
                 }
-                stage('Test') {
-                    when { anyOf { branch 'main'; expression { params.ENV == 'prod' } } }
-                    parallel {
-                        stage('Unit') { steps { sh "./gradlew test -Pversion=${'$'}{version}" } }
-                        stage('Lint') { steps { sh 'make lint' } }
-                    }
-                }
-                stage('Deploy') {
-                    steps {
-                        deployApp env: params.ENV, version: version
-                        notifySlack "Deployed ${'$'}version"
-                    }
+                post {
+                    always { junit '**/build/test-results/**/*.xml' }
+                    failure { mail to: 'team@acme.io', subject: "Failed: ${'$'}{currentBuild.fullDisplayName}", body: env.BUILD_URL }
                 }
             }
-            post {
-                always { junit '**/build/test-results/**/*.xml' }
-                failure { mail to: 'team@acme.io', subject: "Failed: ${'$'}{currentBuild.fullDisplayName}", body: env.BUILD_URL }
+        """,
+        )
+    }
+
+    fun `test parses a build gradle`() {
+        parses(
+            "build.gradle",
+            """
+            buildscript {
+                ext.kotlinVersion = '2.0.0'
+                repositories { mavenCentral() }
+                dependencies { classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:${'$'}kotlinVersion" }
             }
-        }
-    """,
-    )
 
-    fun `test parses a build gradle`() = parses(
-        "build.gradle",
-        """
-        buildscript {
-            ext.kotlinVersion = '2.0.0'
-            repositories { mavenCentral() }
-            dependencies { classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:${'$'}kotlinVersion" }
-        }
+            plugins {
+                id 'java'
+                id 'org.springframework.boot' version '3.2.0' apply false
+            }
 
-        plugins {
-            id 'java'
-            id 'org.springframework.boot' version '3.2.0' apply false
-        }
+            apply plugin: 'groovy'
+            apply from: 'gradle/lint.gradle'
 
-        apply plugin: 'groovy'
-        apply from: 'gradle/lint.gradle'
+            group = 'com.acme'
+            version = '1.0-SNAPSHOT'
+            sourceCompatibility = JavaVersion.VERSION_17
 
-        group = 'com.acme'
-        version = '1.0-SNAPSHOT'
-        sourceCompatibility = JavaVersion.VERSION_17
+            def libs = [junit: 'org.junit.jupiter:junit-jupiter:5.10.0']
 
-        def libs = [junit: 'org.junit.jupiter:junit-jupiter:5.10.0']
+            repositories {
+                mavenCentral()
+                maven { url 'https://repo.acme.io/releases'; credentials { username = findProperty('user') ?: '' } }
+            }
 
-        repositories {
-            mavenCentral()
-            maven { url 'https://repo.acme.io/releases'; credentials { username = findProperty('user') ?: '' } }
-        }
+            dependencies {
+                implementation project(':core')
+                implementation group: 'org.apache.commons', name: 'commons-lang3', version: '3.14.0'
+                implementation('com.acme:lib:1.0') { exclude group: 'log4j', module: 'log4j' }
+                testImplementation libs.junit
+                testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+            }
 
-        dependencies {
-            implementation project(':core')
-            implementation group: 'org.apache.commons', name: 'commons-lang3', version: '3.14.0'
-            implementation('com.acme:lib:1.0') { exclude group: 'log4j', module: 'log4j' }
-            testImplementation libs.junit
-            testRuntimeOnly "org.junit.platform:junit-platform-launcher"
-        }
+            sourceSets { main { groovy { srcDirs = ['src/main/groovy'] } } }
 
-        sourceSets { main { groovy { srcDirs = ['src/main/groovy'] } } }
+            test {
+                useJUnitPlatform()
+                testLogging { events 'passed', 'failed' }
+                maxParallelForks = Runtime.runtime.availableProcessors() / 2 ?: 1
+            }
 
-        test {
-            useJUnitPlatform()
-            testLogging { events 'passed', 'failed' }
-            maxParallelForks = Runtime.runtime.availableProcessors() / 2 ?: 1
-        }
+            task copyDocs(type: Copy, dependsOn: 'build') {
+                from 'docs'
+                into "${'$'}buildDir/docs"
+                doLast { println "Copied to ${'$'}{destinationDir}" }
+            }
 
-        task copyDocs(type: Copy, dependsOn: 'build') {
-            from 'docs'
-            into "${'$'}buildDir/docs"
-            doLast { println "Copied to ${'$'}{destinationDir}" }
-        }
-
-        tasks.register('hello') { doLast { logger.lifecycle "Hello ${'$'}project.name" } }
-        tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
-        subprojects { p -> p.afterEvaluate { if (p.plugins.hasPlugin('java')) p.tasks.test.enabled = false } }
-    """,
-    )
+            tasks.register('hello') { doLast { logger.lifecycle "Hello ${'$'}project.name" } }
+            tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+            subprojects { p -> p.afterEvaluate { if (p.plugins.hasPlugin('java')) p.tasks.test.enabled = false } }
+        """,
+        )
+    }
 
     fun `test broken code does not stop the parser`() {
         val file = myFixture.configureByText("broken.groovy", "def x = (1 +\nclass A { def m( { ] }\n\"unclosed \${a\nfoo(")
