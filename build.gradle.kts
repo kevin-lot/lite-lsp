@@ -6,7 +6,8 @@ plugins {
 }
 
 // The version is the last tag `v<version>` (`git describe`): a pushed tag is a release (CI), a commit after it
-// `<version>-<commits since>-g<hash>`; 0.0.0 without a tag.
+// `<version>-<commits since>-g<hash>`; 0.0.0 without a tag. Only the root project has it: the version of a module
+// would go into the manifest of its jar, an input of its tests, and each commit would run all the tests again.
 val describedVersion =
     providers
         .exec {
@@ -19,8 +20,9 @@ val describedVersion =
 
 allprojects {
     group = "me.kevinlot"
-    version = describedVersion.get()
 }
+
+version = describedVersion.get()
 
 repositories {
     mavenCentral()
