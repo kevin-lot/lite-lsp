@@ -22,6 +22,8 @@ Not in scope: `*/src/upstream/`, the imported `.bnf` / `.flex` files, `rust/.../
 
 ## Task 1 — Keep the test results when only the version changes (CI time)
 
+
+**Done** in `be173af`.
 **Problem.** `build.gradle.kts` gives the version of `git describe` to all the projects (`allprojects`). The
 version is different for each commit. It goes into the manifest of each module jar, so each commit runs again
 `jar`, `compileTestKotlin` and `test` of all the modules. In CI run `46782286654` only `ci.yml` changed, and
@@ -96,6 +98,8 @@ module with 1700 globs and asserts that the total is less than 5000 ms (today: m
 
 ## Task 3 — `ci.yml`: the order and the options of the new global rules
 
+
+**Done** in `8e3052d`, and `7d71fd8`: `--rerun` is an option of the test task and must come after it.
 **Problem.** The global `CLAUDE.md` (section "GitHub Actions") says: `jobs` is the last top-level key. In
 `.github/workflows/ci.yml`, `jobs` is before `name`, `on` and `permissions`. Section "Shell": long options
 only.
@@ -111,6 +115,9 @@ only.
 
 ## Task 4 — Compiler warnings
 
+
+**Done** in `dc8f19b` and one commit per module (`78a86e6`…`5449fe6`). Left: `JediTermWidget.terminalStarter` in
+`terminal/.../TerminalKeys.kt`: its replacement does not send the keys as user input.
 **Measure.** CI run `46766883433` printed these warnings (hand-written code only):
 
 | File | Warning |
@@ -137,6 +144,8 @@ module pass.
 
 ## Task 5 — ktlint rule: fold the lambda of the root of a chain
 
+
+**Done** in `0ee4a29`.
 **Problem.** `lite:chain-wrapping` folds the one-statement lambda of a link, not the lambda of the root. Result
 in `rust/.../resolve/NameResolver.kt` (`member`, branch `T.TYPE_ALIAS`):
 
@@ -169,6 +178,14 @@ the rules; `format` already checks that a second run changes nothing.
 
 ## Task 6 — Format the modules that are not formatted
 
+
+**Done**: one `style(<module>)` commit per module, and `b3407e9` for the build scripts. Found on the way:
+- `2063439`: `lite:expression-body` turned a test's block of one call into `= call`. When the call returns a value,
+  JUnit 3 skips the test without a message: 4 tests of groovy (`3534e3e`) and 5 of scala stopped running. A test
+  keeps its block now. To check that each declared test runs, compare the `fun `test …`` of each class with the
+  `<testcase>` of its report.
+- `formats`: `<Name>Format.kt` is the project's rule (`CLAUDE.md`); `.editorconfig` turns off `standard:filename`
+  for these files.
 **Measure** (ktlint violations, 2026-12-03): terminal 98, shell 320, protobuf 467, groovy 696, lua 732,
 typescript 827, qml 888, scala 2205, dart 2550, formats 7693. Done: core, kotlin, markdown, python, rust.
 
@@ -195,6 +212,8 @@ dart, scala, formats. For each module:
 
 ## Task 7 — A time limit that fails when the machine is busy
 
+
+**Done** in `63472cc`.
 **Problem.** `RsHighlightingTest` (`test highlighting and resolve on upstream fixtures`) fails when one file
 takes more than `MAX_MS = 10_000`. It took 16 269 ms one time, during a full run of the module with the
 standard library. Alone it takes 13.9 s for all the files.
@@ -208,6 +227,8 @@ standard library. Alone it takes 13.9 s for all the files.
 
 ## Task 8 — Sizes in the docs
 
+
+**Done** in `4f82882`.
 **Problem.** Three different sizes for the same download: `README.md:910` "~1.5 GB", `CLAUDE.md:48` and
 `ci.yml` "~4 GB". Measured: `.intellijPlatform/` is 7.9 GB, the CI cache of the Gradle home is 3.7 GB.
 
