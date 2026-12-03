@@ -5,11 +5,15 @@ import com.google.gson.JsonParser
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.configurations.PathEnvironmentVariableUtil
 import com.intellij.execution.util.ExecUtil
+import com.intellij.ide.trustedProjects.TrustedProjects
+import com.intellij.ide.trustedProjects.TrustedProjectsListener
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
 import com.intellij.openapi.roots.SyntheticLibrary
@@ -22,6 +26,7 @@ import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.LiteLibraryRoots
 import me.kevinlot.lite.rust.resolve.RsLibraryOracle
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** A compilation unit: its root file and the crates it can name (`extern prelude`). */
 data class CrateInfo(
@@ -51,11 +56,14 @@ data class CargoWorkspace(
 /**
  * Runs `cargo metadata` / `rustc --print sysroot` in the background and keeps the result.
  * Resolution never blocks on it: until it is loaded, crates are inferred from the file layout.
+ * Both run only in a trusted project: the project's `.cargo/config.toml` chooses the `rustc` that cargo runs
+ * (SECURITY-REPORT.md, S2).
  */
 @Service(Service.Level.PROJECT)
 class CargoProjects(
     private val project: Project,
-) : LiteEnvironment {
+) : LiteEnvironment,
+    Disposable {
     @Volatile var workspace: CargoWorkspace = CargoWorkspace.EMPTY
         private set(value) {
             field = value
@@ -74,6 +82,9 @@ class CargoProjects(
     @Volatile private var stdlib: String? = null
 
     @Volatile private var stdlibLoaded = false
+
+    /** Set while a load waits for the user to trust the project. */
+    private val waitsForTrust = AtomicBoolean()
 
     /** Replaces the workspace without running cargo (tests). */
     @org.jetbrains.annotations.TestOnly
@@ -106,12 +117,15 @@ class CargoProjects(
         }
     }
 
+    override fun dispose() = Unit
+
     /** Nearest `Cargo.toml` above [file] (same project rule as every language, see [LAYOUT]). */
     private fun owningManifest(file: VirtualFile): File? {
         return runReadActionBlocking { LAYOUT.rootOf(project, file) }?.let { File(it, "Cargo.toml") }?.takeIf { it.isFile }
     }
 
     private fun load(manifest: File) {
+        if (!TrustedProjects.isProjectTrusted(project)) return waitForTrust(manifest)
         try {
             if (!stdlibLoaded) {
                 stdlib = sysrootLibrary(manifest.parent)
@@ -129,6 +143,18 @@ class CargoProjects(
             publish()
         } catch (e: Exception) {
             LOG.warn("lite: cannot load ${manifest.path}", e)
+        }
+    }
+
+    /** Forgets [manifest] until the user trusts the project, then loads the crates of the open files. */
+    private fun waitForTrust(manifest: File) {
+        known.remove(manifest.path)
+        if (!waitsForTrust.compareAndSet(false, true)) return
+        TrustedProjectsListener.onceWhenProjectTrusted(
+            this,
+        ) {
+            waitsForTrust.set(false)
+            FileEditorManager.getInstance(project).openFiles.forEach(::ensureLoadedFor)
         }
     }
 

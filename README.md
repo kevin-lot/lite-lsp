@@ -1,8 +1,9 @@
 # Lite
 
 Minimal native language support for IntelliJ IDEA 2026.3+ (build 262+). No LSP: everything runs inside
-the IDE, with only `cargo metadata` / `rustc --print sysroot` (Rust) and the system's `python3 -I -c sysconfig` (Python) run
-once per project. Kotlin and TypeScript/JavaScript read their build files directly.
+the IDE, with only `cargo metadata` / `rustc --print sysroot` (Rust, in a trusted project) and the system's
+`python3 -I -c sysconfig` (Python) run once per project. Kotlin and TypeScript/JavaScript read their build files
+directly.
 
 ## Why
 
@@ -143,7 +144,9 @@ parsed language. Nothing to click, no description of the schedule.
   (generics, traits, `Deref`, `#[derive]` through the trait).
 - **Dependencies**: std (`rustup component add rust-src`) and Cargo crates, as sources. The opened file's own
   `Cargo.toml` (nearest one, never above the attached project) → `cargo metadata --locked` → only the crates that crate
-  declares. Files outside the module tree borrow the crate of their directory.
+  declares. Files outside the module tree borrow the crate of their directory. Cargo and rustc run only when the user
+  trusts the project, because the project's `.cargo/config.toml` chooses the `rustc` that cargo runs; until then,
+  crates are inferred from the file layout.
 - **Inheritance**: Go to Implementation (Cmd/Ctrl+Alt+B, Cmd/Ctrl+Alt+Click) lists the `impl Trait for X` blocks and the sub-traits of a trait, the
   items implementing a trait `fn`, constant or associated type, and the `impl` blocks of a struct, enum or union.
   Cmd/Ctrl+Click on the name of an item of a trait `impl` goes to the trait's item. Usages of a trait item include its
