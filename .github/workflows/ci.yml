@@ -9,6 +9,18 @@ defaults:
   run:
     shell: bash
 
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
   build:
     outputs:
@@ -32,7 +44,7 @@ jobs:
       - name: Test and build the plugin
         run: >-
           xvfb-run --auto-servernum ./gradlew --continue --no-daemon buildPlugin pluginRepository test
-          "-PpluginUrl=https://github.com/$GITHUB_REPOSITORY/releases/download/v{version}/lite-{version}.zip"
+          "--project-prop=pluginUrl=https://github.com/$GITHUB_REPOSITORY/releases/download/v{version}/lite-{version}.zip"
       - id: plugin
         name: Plugin version
         run: |
@@ -77,20 +89,8 @@ jobs:
             exit 1
           fi
           zip="lite-$VERSION.zip"
-          previous=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_REF_NAME^" 2>/dev/null || true)
+          previous=$(git describe --abbrev=0 --match 'v*' --tags "$GITHUB_REF_NAME^" 2>/dev/null || true)
           # the commits since the previous release (the first release: its own commit)
-          if [ -n "$previous" ]; then git log --format='- %s' "$previous..$GITHUB_REF_NAME"; else git log -1 --format='- %s'; fi > notes.md
+          if [ -n "$previous" ]; then git log --format='- %s' "$previous..$GITHUB_REF_NAME"; else git log --format='- %s' --max-count=1; fi > notes.md
           gh release create "$GITHUB_REF_NAME" "$zip" updatePlugins.xml --latest --notes-file notes.md \
             --title "Lite $VERSION" --verify-tag
-
-name: CI
-
-on:
-  pull_request:
-  push:
-    branches: [main]
-    tags: ['v*']
-  workflow_dispatch:
-
-permissions:
-  contents: read

@@ -11,7 +11,7 @@ plugins {
 val describedVersion =
     providers
         .exec {
-            commandLine("git", "describe", "--tags", "--match", "v*")
+            commandLine("git", "describe", "--match", "v*", "--tags")
             isIgnoreExitValue = true
         }
         .standardOutput
@@ -66,7 +66,7 @@ intellijPlatform {
 }
 
 // The updatePlugins.xml of a custom plugin repository (README, "Install"), next to the plugin zip: what an IDE reads to
-// install and update the plugin. `-PpluginUrl=<url of the zip>`, `{version}` standing for the version (CI's release).
+// install and update the plugin. `--project-prop=pluginUrl=<url of the zip>`, `{version}` standing for the version (CI's release).
 val pluginRepository by tasks.registering {
     description = "Writes build/distributions/updatePlugins.xml, the plugin repository of the plugin zip."
     val descriptor = tasks.patchPluginXml.flatMap { it.outputFile }

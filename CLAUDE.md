@@ -27,10 +27,10 @@ IntelliJ plugins as possible and replace them with this one light plugin.
 ## Commands
 
 ```
-./gradlew -q test                                    # every module
-./gradlew -q :<module>:test --tests '*Name*'         # one module / test
-./gradlew -q buildPlugin                             # build/distributions/lite-<version>.zip
-LITE_X_CORPUS=<dir> ./gradlew -q :<module>:test --rerun --no-configuration-cache   # real-world corpus run
+./gradlew --quiet test                               # every module
+./gradlew --quiet :<module>:test --tests '*Name*'    # one module / test
+./gradlew --quiet buildPlugin                        # build/distributions/lite-<version>.zip
+LITE_X_CORPUS=<dir> ./gradlew --no-configuration-cache --quiet --rerun :<module>:test   # real-world corpus run
 ```
 
 The corpus variables are listed in README › Develop, and `LITE_SHOW=1` prints the misses. Pass `--rerun`, because
@@ -61,7 +61,7 @@ The first build creates `.intellijPlatform/` (~4 GB, gitignored).
   indent and operator rules, but for an elvis over several lines). Applied file by file, never to the whole tree at
   once: a change that touches a `.kt` / `.kts` file runs
   `mise exec -- ktlint --ruleset=ktlint-rules/build/libs/ktlint-rules.jar --format <file>` on it (the jar built by
-  `mise exec -- ./gradlew -q :ktlint-rules:jar`) and fixes what is left by hand (the same command without `--format`
+  `mise exec -- ./gradlew --quiet :ktlint-rules:jar`) and fixes what is left by hand (the same command without `--format`
   then reports nothing). `src/upstream/` is left out; tests keep their backtick names. A layout rule is a rule in
   `ktlint-rules/`, with its tests, not a line here.
 - Kotlin writing, which no rule checks: a block holds statements of its own:
