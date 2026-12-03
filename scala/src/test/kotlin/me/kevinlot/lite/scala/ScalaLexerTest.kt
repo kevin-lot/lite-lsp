@@ -17,7 +17,9 @@ class ScalaLexerTest : ScalaTestCase() {
         lex("// line\n/* a /* b */ c */ /** doc */ /**/ x"),
     )
 
-    fun `test script header`() = assertEquals("SHEBANG<#!/usr/bin/env scala\n!#> IDENT<println> ( STRING<\"x\"> )", lex("#!/usr/bin/env scala\n!#\nprintln(\"x\")"))
+    fun `test script header`() {
+        assertEquals("SHEBANG<#!/usr/bin/env scala\n!#> IDENT<println> ( STRING<\"x\"> )", lex("#!/usr/bin/env scala\n!#\nprintln(\"x\")"))
+    }
 
     fun `test numbers`() = assertEquals(
         "NUMBER<1> NUMBER<1_000> NUMBER<0x1F> NUMBER<0b101> NUMBER<1.5> NUMBER<1e10> NUMBER<2.5e-3f> NUMBER<7L> NUMBER<.5> NUMBER<1> . IDENT<second> NUMBER<3> . IDENT<toString>",
@@ -34,7 +36,9 @@ class ScalaLexerTest : ScalaTestCase() {
         lex("x: T = y => z <- w <: A >: B # C @ D _ ⇒ ←"),
     )
 
-    fun `test operator stops before a comment`() = assertEquals("IDENT<a> OP<+> LINE_COMMENT<// c> IDENT<b> OP<*> BLOCK_COMMENT</* d */>", lex("a +// c\nb */* d */"))
+    fun `test operator stops before a comment`() {
+        assertEquals("IDENT<a> OP<+> LINE_COMMENT<// c> IDENT<b> OP<*> BLOCK_COMMENT</* d */>", lex("a +// c\nb */* d */"))
+    }
 
     fun `test identifiers`() = assertEquals(
         "IDENT<`type`> IDENT<unary_!> IDENT<value_=> IDENT<x_1> IDENT<\$name> _ IDENT<_x> _ OP<+> _ IDENT<`a b`>",
@@ -87,7 +91,14 @@ class ScalaLexerTest : ScalaTestCase() {
         myFixture.type("}")
         myFixture.doHighlighting()
         val highlighter = myFixture.editor.highlighter
-        val edited = generateSequence(highlighter.createIterator(0)) { it.advance(); it.takeIf { !it.atEnd() } }.map { it.tokenType.toString() }.toList()
+        val edited = generateSequence(
+            highlighter.createIterator(0),
+        ) {
+            it.advance()
+            it.takeIf { !it.atEnd() }
+        }
+            .map { it.tokenType.toString() }
+            .toList()
         assertEquals(tokens(myFixture.editor.document.text).map { it.type.toString() }, edited)
     }
 }

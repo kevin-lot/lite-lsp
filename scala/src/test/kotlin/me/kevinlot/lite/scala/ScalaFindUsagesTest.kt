@@ -11,8 +11,14 @@ class ScalaFindUsagesTest : ScalaTestCase() {
     private fun usages(element: PsiElement): Int = ReferencesSearch.search(element, GlobalSearchScope.projectScope(project)).findAll().size
 
     fun `test find usages of a method`() {
-        myFixture.addFileToProject("Main.scala", "import com.acme.Deployer\nobject Main {\n  val d = new Deployer\n  d.deploy(\"a\")\n  d.deploy(\"b\")\n  deploy(\"not this one\")\n}\n")
-        val file = myFixture.addFileToProject("src/com/acme/Deployer.scala", "package com.acme\nclass Deployer {\n  def deploy(env: String) = env\n  def all() = deploy(\"c\")\n}\n")
+        myFixture.addFileToProject(
+            "Main.scala",
+            "import com.acme.Deployer\nobject Main {\n  val d = new Deployer\n  d.deploy(\"a\")\n  d.deploy(\"b\")\n  deploy(\"not this one\")\n}\n",
+        )
+        val file = myFixture.addFileToProject(
+            "src/com/acme/Deployer.scala",
+            "package com.acme\nclass Deployer {\n  def deploy(env: String) = env\n  def all() = deploy(\"c\")\n}\n",
+        )
         assertEquals(3, usages(named(file, "deploy")))
     }
 
@@ -23,7 +29,10 @@ class ScalaFindUsagesTest : ScalaTestCase() {
     }
 
     fun `test find usages of a val through an object`() {
-        myFixture.addFileToProject("Main.scala", "import config.Settings\nimport config.Settings.users\nobject Main { val a = Settings.users + users }\n")
+        myFixture.addFileToProject(
+            "Main.scala",
+            "import config.Settings\nimport config.Settings.users\nobject Main { val a = Settings.users + users }\n",
+        )
         val file = myFixture.addFileToProject("config/Settings.scala", "package config\nobject Settings { val users = 10 }\n")
         assertEquals(3, usages(named(file, "users")))
     }
@@ -36,7 +45,9 @@ class ScalaFindUsagesTest : ScalaTestCase() {
     }
 
     fun `test use scopes`() {
-        val file = parses("""
+        val file =
+            parses(
+                """
             class A(plain: Int, val shown: Int) {
               private val secret = 1
               val open = 2
@@ -44,7 +55,8 @@ class ScalaFindUsagesTest : ScalaTestCase() {
               def visible(named: Int) = xs.map(item => item + named)
               def loop() = for (each <- xs) yield each match { case found => found }
             }
-        """)
+        """,
+            )
         val local = listOf("plain", "secret", "hidden", "arg", "item", "each", "found")
         val global = listOf("A", "shown", "open", "visible", "named", "loop")
         local.forEach { assertTrue(it, named(file, it).useScope is LocalSearchScope) }

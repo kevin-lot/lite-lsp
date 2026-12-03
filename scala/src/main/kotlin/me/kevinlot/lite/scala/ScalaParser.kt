@@ -14,33 +14,75 @@ import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.scala.ScalaTokens as T
 
-class ScalaElementType(debugName: String) : IElementType(debugName, ScalaLanguage)
+class ScalaElementType(
+    debugName: String,
+) : IElementType(debugName, ScalaLanguage)
 
 object ScalaElementTypes {
     val FILE = IFileElementType("LITE_SCALA_FILE", ScalaLanguage)
+
     private fun e(n: String) = ScalaElementType(n)
-    val PACKAGE = e("PACKAGE"); val PACKAGE_NAME = e("PACKAGE_NAME")
-    val IMPORT = e("IMPORT"); val IMPORT_EXPR = e("IMPORT_EXPR"); val SELECTORS = e("SELECTORS"); val SELECTOR = e("SELECTOR")
-    val MODIFIERS = e("MODIFIERS"); val ANNOTATION = e("ANNOTATION")
-    val CLASS = e("CLASS")                        // class, trait, object, enum, package object
-    val EXTENDS = e("EXTENDS"); val TEMPLATE_BODY = e("TEMPLATE_BODY"); val SELF_TYPE = e("SELF_TYPE"); val ENUM_CASE = e("ENUM_CASE")
-    val FUNCTION = e("FUNCTION"); val PARAMS = e("PARAMS"); val PARAM = e("PARAM")
-    val TYPE_PARAMS = e("TYPE_PARAMS"); val TYPE_PARAM = e("TYPE_PARAM")
-    val VAL_DECL = e("VAL_DECL")                  // val / var: names or patterns, a type, a value
-    val VARIABLE = e("VARIABLE")                  // a name bound by a declaration, a pattern or a generator
-    val TYPE_ALIAS = e("TYPE_ALIAS"); val GIVEN = e("GIVEN"); val EXTENSION = e("EXTENSION"); val END_MARKER = e("END_MARKER")
-    val TYPE = e("TYPE")                          // a named type: a.b.C[X]
-    val COMPOUND_TYPE = e("COMPOUND_TYPE")        // any other type: function, tuple, infix, wildcard
+
+    val PACKAGE = e("PACKAGE")
+    val PACKAGE_NAME = e("PACKAGE_NAME")
+    val IMPORT = e("IMPORT")
+    val IMPORT_EXPR = e("IMPORT_EXPR")
+    val SELECTORS = e("SELECTORS")
+    val SELECTOR = e("SELECTOR")
+    val MODIFIERS = e("MODIFIERS")
+    val ANNOTATION = e("ANNOTATION")
+    val CLASS = e("CLASS") // class, trait, object, enum, package object
+    val EXTENDS = e("EXTENDS")
+    val TEMPLATE_BODY = e("TEMPLATE_BODY")
+    val SELF_TYPE = e("SELF_TYPE")
+    val ENUM_CASE = e("ENUM_CASE")
+    val FUNCTION = e("FUNCTION")
+    val PARAMS = e("PARAMS")
+    val PARAM = e("PARAM")
+    val TYPE_PARAMS = e("TYPE_PARAMS")
+    val TYPE_PARAM = e("TYPE_PARAM")
+    val VAL_DECL = e("VAL_DECL") // val / var: names or patterns, a type, a value
+    val VARIABLE = e("VARIABLE") // a name bound by a declaration, a pattern or a generator
+    val TYPE_ALIAS = e("TYPE_ALIAS")
+    val GIVEN = e("GIVEN")
+    val EXTENSION = e("EXTENSION")
+    val END_MARKER = e("END_MARKER")
+    val TYPE = e("TYPE") // a named type: a.b.C[X]
+    val COMPOUND_TYPE = e("COMPOUND_TYPE") // any other type: function, tuple, infix, wildcard
     val TYPE_ARGS = e("TYPE_ARGS")
-    val BLOCK = e("BLOCK"); val LAMBDA = e("LAMBDA"); val CASE_CLAUSE = e("CASE_CLAUSE"); val PATTERN = e("PATTERN"); val GUARD = e("GUARD")
-    val IF = e("IF"); val WHILE = e("WHILE"); val DO_WHILE = e("DO_WHILE"); val FOR = e("FOR"); val GENERATOR = e("GENERATOR")
-    val TRY = e("TRY"); val CATCH = e("CATCH"); val FINALLY = e("FINALLY"); val MATCH = e("MATCH"); val RETURN = e("RETURN"); val THROW = e("THROW")
-    val REF = e("REF")                            // a name, `this`, `super`
-    val MEMBER = e("MEMBER")                      // a.b
-    val OP_REF = e("OP_REF")                      // the operator of `a op b`
-    val CALL = e("CALL"); val ARGS = e("ARGS"); val NAMED_ARG = e("NAMED_ARG"); val TYPE_APPLY = e("TYPE_APPLY"); val NEW = e("NEW")
-    val LITERAL = e("LITERAL"); val ISTRING = e("ISTRING"); val INJECTION = e("INJECTION"); val PLACEHOLDER = e("PLACEHOLDER")
-    val ASSIGN = e("ASSIGN"); val INFIX = e("INFIX"); val POSTFIX = e("POSTFIX"); val PREFIX = e("PREFIX"); val ASCRIPTION = e("ASCRIPTION")
+    val BLOCK = e("BLOCK")
+    val LAMBDA = e("LAMBDA")
+    val CASE_CLAUSE = e("CASE_CLAUSE")
+    val PATTERN = e("PATTERN")
+    val GUARD = e("GUARD")
+    val IF = e("IF")
+    val WHILE = e("WHILE")
+    val DO_WHILE = e("DO_WHILE")
+    val FOR = e("FOR")
+    val GENERATOR = e("GENERATOR")
+    val TRY = e("TRY")
+    val CATCH = e("CATCH")
+    val FINALLY = e("FINALLY")
+    val MATCH = e("MATCH")
+    val RETURN = e("RETURN")
+    val THROW = e("THROW")
+    val REF = e("REF") // a name, `this`, `super`
+    val MEMBER = e("MEMBER") // a.b
+    val OP_REF = e("OP_REF") // the operator of `a op b`
+    val CALL = e("CALL")
+    val ARGS = e("ARGS")
+    val NAMED_ARG = e("NAMED_ARG")
+    val TYPE_APPLY = e("TYPE_APPLY")
+    val NEW = e("NEW")
+    val LITERAL = e("LITERAL")
+    val ISTRING = e("ISTRING")
+    val INJECTION = e("INJECTION")
+    val PLACEHOLDER = e("PLACEHOLDER")
+    val ASSIGN = e("ASSIGN")
+    val INFIX = e("INFIX")
+    val POSTFIX = e("POSTFIX")
+    val PREFIX = e("PREFIX")
+    val ASCRIPTION = e("ASCRIPTION")
     val PAREN = e("PAREN")
 }
 
@@ -53,37 +95,73 @@ private typealias E = ScalaElementTypes
  * indented less. What a statement does not consume is read as the next one.
  */
 class ScalaParser : PsiParser {
-    override fun parse(root: IElementType, builder: PsiBuilder): ASTNode {
+    override fun parse(
+        root: IElementType,
+        builder: PsiBuilder,
+    ): ASTNode {
         val m = builder.mark()
         Impl(builder).statements { false }
         m.done(root)
         return builder.treeBuilt
     }
 
-    private class Impl(val b: PsiBuilder) {
+    private class Impl(
+        val b: PsiBuilder,
+    ) {
         // What the enclosing constructs ask of the code at the cursor: saved and restored around each nested one.
-        private var groups = 0              // open `(` and `[` around the cursor: line breaks do not end an expression inside them
-        private var typeGroups = 0          // open `(` and `[` of a type: a `{` there is a refinement
-        private var noLambda = false        // in a case guard: `=>` ends the guard
-        private var noFunctionType = false  // in a typed pattern or a lambda parameter: `=>` ends the type
-        private var noBarType = false       // in a typed pattern: `|` separates alternatives
-        private var inCondition = false     // in `if … then`: `then` is no operator
-        private var inEnum = false          // directly in an enum body: `case A, B` declares cases
-        private var bracedStatement = -1    // offset of a statement that starts directly in `{ }`: a lambda there owns the rest of the block
-        private var statementIndent = 0     // indentation of the line where the current statement starts
-        private var regionColumn = -1       // column of the indentation region around the cursor; -1 inside braces
+        private var groups = 0 // open `(` and `[` around the cursor: line breaks do not end an expression inside them
+        private var typeGroups = 0 // open `(` and `[` of a type: a `{` there is a refinement
+        private var noLambda = false // in a case guard: `=>` ends the guard
+        private var noFunctionType = false // in a typed pattern or a lambda parameter: `=>` ends the type
+        private var noBarType = false // in a typed pattern: `|` separates alternatives
+        private var inCondition = false // in `if … then`: `then` is no operator
+        private var inEnum = false // directly in an enum body: `case A, B` declares cases
+        private var bracedStatement = -1 // offset of a statement that starts directly in `{ }`: a lambda there owns the rest of the block
+        private var statementIndent = 0 // indentation of the line where the current statement starts
+        private var regionColumn = -1 // column of the indentation region around the cursor; -1 inside braces
 
         private val text: CharSequence get() = b.originalText
         private val at get() = b.tokenType
+
         private fun at(t: IElementType) = b.tokenType == t
+
         private fun atWord(word: String) = at(T.IDENT) && b.tokenText == word
+
         private fun atOp(op: String) = at(T.OP) && b.tokenText == op
-        private fun eat(t: IElementType): Boolean { if (b.tokenType == t) { b.advanceLexer(); return true }; return false }
-        private fun expect(t: IElementType, what: String) { if (!eat(t)) b.error("$what expected") }
+
+        private fun eat(t: IElementType): Boolean {
+            if (b.tokenType == t) {
+                b.advanceLexer()
+                return true
+            }
+            return false
+        }
+
+        private fun expect(
+            t: IElementType,
+            what: String,
+        ) {
+            if (!eat(t)) b.error("$what expected")
+        }
+
         private fun kw(word: String) = T.kw(word)
-        private fun softKeyword() { b.remapCurrentToken(T.SOFT_KEYWORD); b.advanceLexer() }
-        private fun eatWord(word: String): Boolean { if (!atWord(word)) return false; softKeyword(); return true }
-        private fun eatOp(op: String): Boolean { if (!atOp(op)) return false; b.advanceLexer(); return true }
+
+        private fun softKeyword() {
+            b.remapCurrentToken(T.SOFT_KEYWORD)
+            b.advanceLexer()
+        }
+
+        private fun eatWord(word: String): Boolean {
+            if (!atWord(word)) return false
+            softKeyword()
+            return true
+        }
+
+        private fun eatOp(op: String): Boolean {
+            if (!atOp(op)) return false
+            b.advanceLexer()
+            return true
+        }
 
         // ---------------------------------------------------------------- layout
 
@@ -101,7 +179,8 @@ class ScalaParser : PsiParser {
         /** An empty line before the current token; comment lines are not empty. */
         private fun blankLineBefore(): Boolean {
             b.tokenType
-            return generateSequence(-1) { it - 1 }.takeWhile { isTrivia(b.rawLookup(it)) }
+            return generateSequence(-1) { it - 1 }
+                .takeWhile { isTrivia(b.rawLookup(it)) }
                 .any { b.rawLookup(it) == T.WHITE_SPACE && rawText(it).count { c -> c == '\n' } > 1 }
         }
 
@@ -113,7 +192,10 @@ class ScalaParser : PsiParser {
             return text.lastIndexOf('\n', offset - 1) + 1
         }
 
-        private fun column(): Int { b.tokenType; return b.currentOffset - lineStart(b.currentOffset) }
+        private fun column(): Int {
+            b.tokenType
+            return b.currentOffset - lineStart(b.currentOffset)
+        }
 
         private fun indentOfLine(offset: Int): Int {
             val start = lineStart(offset)
@@ -130,8 +212,11 @@ class ScalaParser : PsiParser {
         }
 
         private fun rawText(step: Int): String = text.subSequence(b.rawTokenTypeStart(step), b.rawTokenTypeStart(step + 1)).toString()
+
         private fun breaksLine(step: Int): Boolean = isTrivia(b.rawLookup(step)) && '\n' in rawText(step)
+
         private fun wordAhead(n: Int): String? = ahead().elementAtOrNull(n - 1)?.takeIf { b.rawLookup(it) == T.IDENT }?.let(::rawText)
+
         private fun opAhead(n: Int): String? = ahead().elementAtOrNull(n - 1)?.takeIf { b.rawLookup(it) == T.OP }?.let(::rawText)
 
         /** Whether the [n]th token after the current one is the last of its line. */
@@ -152,8 +237,11 @@ class ScalaParser : PsiParser {
             b.tokenType
             val steps = generateSequence(0) { it + 1 }.take(LINE_LOOKAHEAD).takeWhile { b.rawLookup(it) != null }
             val depths = steps.runningFold(0) { depth, step -> depth + depthChange(b.rawLookup(step)) }
-            return steps.zip(depths).takeWhile { (step, depth) -> depth >= 0 && !(depth == 0 && breaksLine(step)) }
-                .filter { (step, depth) -> depth == 0 && !isTrivia(b.rawLookup(step)) }.map { it.first }
+            return steps
+                .zip(depths)
+                .takeWhile { (step, depth) -> depth >= 0 && !(depth == 0 && breaksLine(step)) }
+                .filter { (step, depth) -> depth == 0 && !isTrivia(b.rawLookup(step)) }
+                .map { it.first }
         }
 
         private fun depthChange(t: IElementType?): Int = when (t) {
@@ -211,7 +299,10 @@ class ScalaParser : PsiParser {
         }
 
         /** Runs [parse] as a region of its own: what the enclosing expression set does not reach into it. */
-        private fun <R> nested(enum: Boolean = false, parse: () -> R): R {
+        private fun <R> nested(
+            enum: Boolean = false,
+            parse: () -> R,
+        ): R {
             val saved = Saved()
             clearExpressionFlags()
             groups = 0
@@ -236,20 +327,36 @@ class ScalaParser : PsiParser {
 
         // ---------------------------------------------------------------- statements
 
-        fun statements(braced: Boolean = false, enum: Boolean = false, stop: () -> Boolean) = nested(enum) {
-            while (!b.eof() && !stop()) {
-                val before = b.currentOffset
-                if (braced) bracedStatement = before
-                statement()
-                if (b.currentOffset == before) { b.error("Unexpected '${b.tokenText}'"); b.advanceLexer() }
+        fun statements(
+            braced: Boolean = false,
+            enum: Boolean = false,
+            stop: () -> Boolean,
+        ) {
+            nested(
+                enum,
+            ) {
+                while (!b.eof() && !stop()) {
+                    val before = b.currentOffset
+                    if (braced) bracedStatement = before
+                    statement()
+                    if (b.currentOffset == before) {
+                        b.error("Unexpected '${b.tokenText}'")
+                        b.advanceLexer()
+                    }
+                }
             }
         }
 
         /** The statements of an indentation region: every line that starts at the column of the first one, or deeper. */
-        private fun indented(type: IElementType, enum: Boolean = false) {
+        private fun indented(
+            type: IElementType,
+            enum: Boolean = false,
+        ) {
             val m = b.mark()
             val column = column()
-            nested(enum = enum) {
+            nested(
+                enum = enum,
+            ) {
                 regionColumn = column
                 if (type == E.TEMPLATE_BODY) selfType()
                 when {
@@ -300,14 +407,28 @@ class ScalaParser : PsiParser {
 
         private fun packageClause() {
             val m = b.mark()
-            if (b.lookAhead(1) == kw("object")) { b.advanceLexer(); classDeclaration(m); return }
+            if (b.lookAhead(1) == kw("object")) {
+                b.advanceLexer()
+                classDeclaration(m)
+                return
+            }
             b.advanceLexer()
             val name = b.mark()
             expect(T.IDENT, "Package name")
-            while (at(T.DOT) && b.lookAhead(1) == T.IDENT) { b.advanceLexer(); b.advanceLexer() }
+            while (at(T.DOT) && b.lookAhead(1) == T.IDENT) {
+                b.advanceLexer()
+                b.advanceLexer()
+            }
             name.done(E.PACKAGE_NAME)
-            if (at(T.LBRACE)) { b.advanceLexer(); statements { at(T.RBRACE) }; expect(T.RBRACE, "'}'") }
-            if (at(T.COLON) && newlineAfter()) { b.advanceLexer(); if (startsIndentedBlock()) indented(E.BLOCK) }
+            if (at(T.LBRACE)) {
+                b.advanceLexer()
+                statements { at(T.RBRACE) }
+                expect(T.RBRACE, "'}'")
+            }
+            if (at(T.COLON) && newlineAfter()) {
+                b.advanceLexer()
+                if (startsIndentedBlock()) indented(E.BLOCK)
+            }
             m.done(E.PACKAGE)
         }
 
@@ -327,7 +448,8 @@ class ScalaParser : PsiParser {
             var path = b.mark()
             if (at(T.IDENT) || at(kw("this")) || at(kw("super"))) leaf(E.REF)
             while (at(T.DOT) && isPathName(b.lookAhead(1)) && wordAhead(1) != "given") {
-                b.advanceLexer(); b.advanceLexer()
+                b.advanceLexer()
+                b.advanceLexer()
                 path.done(E.MEMBER)
                 path = path.precede()
             }
@@ -365,9 +487,15 @@ class ScalaParser : PsiParser {
         private fun selector() {
             val m = b.mark()
             when {
-                atWord("given") -> { softKeyword(); type() }
+                atWord("given") -> {
+                    softKeyword()
+                    type()
+                }
                 at(T.IDENT) || at(T.UNDERSCORE) || at(T.OP) -> b.advanceLexer()
-                else -> { m.drop(); return }
+                else -> {
+                    m.drop()
+                    return
+                }
             }
             if ((eat(T.ARROW) || eatWord("as")) && !eat(T.IDENT)) eat(T.UNDERSCORE)
             m.done(E.SELECTOR)
@@ -391,7 +519,10 @@ class ScalaParser : PsiParser {
         private fun atSoftModifier(): Boolean {
             if (!at(T.IDENT) || b.tokenText !in SOFT_MODIFIERS || newlineAfter()) return false
             val next = b.lookAhead(1)
-            return next in MODIFIERS || next in DEFINITION_KEYWORDS || next == kw("case") || wordAhead(1)?.let { it in DEFINITION_WORDS } == true
+            return next in MODIFIERS ||
+                next in DEFINITION_KEYWORDS ||
+                next == kw("case") ||
+                wordAhead(1)?.let { it in DEFINITION_WORDS } == true
         }
 
         private fun atEnum(): Boolean = atWord("enum") && b.lookAhead(1) == T.IDENT && !newlineAfter()
@@ -418,7 +549,10 @@ class ScalaParser : PsiParser {
                 at(kw("type")) -> typeAlias(m)
                 atGiven() -> given(m)
                 atExtension() -> extension(m)
-                inEnum && at(kw("case")) -> { enumCases(); m.drop() }
+                inEnum && at(kw("case")) -> {
+                    enumCases()
+                    m.drop()
+                }
                 else -> m.drop()
             }
         }
@@ -462,7 +596,10 @@ class ScalaParser : PsiParser {
             if (!onNewLine()) modifiers()
             while (atParamClause()) params()
             if (at(kw("extends"))) extendsClause()
-            if (eatWord("derives")) { simpleType(); while (eat(T.COMMA)) simpleType() }
+            if (eatWord("derives")) {
+                simpleType()
+                while (eat(T.COMMA)) simpleType()
+            }
             templateBodyOpt(enum)
             m.done(E.CLASS)
         }
@@ -480,7 +617,10 @@ class ScalaParser : PsiParser {
             b.advanceLexer()
             if (at(T.LBRACE)) templateBody()
             if (!at(kw("with"))) parent()
-            while ((at(kw("with")) && b.lookAhead(1) != T.LBRACE && !lineEndsAfter(0)) || at(T.COMMA)) { b.advanceLexer(); parent() }
+            while ((at(kw("with")) && b.lookAhead(1) != T.LBRACE && !lineEndsAfter(0)) || at(T.COMMA)) {
+                b.advanceLexer()
+                parent()
+            }
             m.done(E.EXTENDS)
         }
 
@@ -510,7 +650,10 @@ class ScalaParser : PsiParser {
             noFunctionType = true
             if (eat(T.COLON)) type()
             noFunctionType = false
-            if (!eat(T.ARROW)) { m.rollbackTo(); return }
+            if (!eat(T.ARROW)) {
+                m.rollbackTo()
+                return
+            }
             m.done(E.SELF_TYPE)
         }
 
@@ -535,7 +678,10 @@ class ScalaParser : PsiParser {
                 if (at(T.LPAREN)) params()
             }
             if (eat(T.COLON)) type()
-            if (eat(T.ASSIGN)) { eat(kw("macro")); body() }
+            if (eat(T.ASSIGN)) {
+                eat(kw("macro"))
+                body()
+            }
             if (at(T.LBRACE) && !onNewLine()) block()
             m.done(E.FUNCTION)
         }
@@ -543,7 +689,9 @@ class ScalaParser : PsiParser {
         /** A parameter clause may open the line after the previous one. */
         private fun atParamClause(): Boolean = at(T.LPAREN) && !blankLineBefore()
 
-        private fun name() { if (!eat(T.IDENT) && !eat(T.OP)) b.error("Name expected") }
+        private fun name() {
+            if (!eat(T.IDENT) && !eat(T.OP)) b.error("Name expected")
+        }
 
         private fun params() {
             val m = b.mark()
@@ -563,15 +711,24 @@ class ScalaParser : PsiParser {
         private fun param() {
             val named = b.mark()
             while (at(T.AT) || at in MODIFIERS || at(kw("val")) || at(kw("var")) || atParamSoftModifier()) modifier()
-            if (!(at(T.IDENT) && b.lookAhead(1) in PARAM_NAME_FOLLOWERS)) { named.drop(); type(); return }
+            if (!(at(T.IDENT) && b.lookAhead(1) in PARAM_NAME_FOLLOWERS)) {
+                named.drop()
+                type()
+                return
+            }
             b.advanceLexer()
             if (eat(T.COLON)) paramType()
             if (eat(T.ASSIGN)) expr()
             named.done(E.PARAM)
         }
 
-        private fun atParamSoftModifier(): Boolean =
-            at(T.IDENT) && b.tokenText in PARAM_SOFT_MODIFIERS && b.lookAhead(1) != T.COLON && b.lookAhead(1) != T.COMMA && b.lookAhead(1) != T.RPAREN
+        private fun atParamSoftModifier(): Boolean {
+            return at(T.IDENT) &&
+                b.tokenText in PARAM_SOFT_MODIFIERS &&
+                b.lookAhead(1) != T.COLON &&
+                b.lookAhead(1) != T.COMMA &&
+                b.lookAhead(1) != T.RPAREN
+        }
 
         /** `=> T` (by name), `T*` (repeated). */
         private fun paramType() {
@@ -598,7 +755,10 @@ class ScalaParser : PsiParser {
             val m = b.mark()
             while (at(T.AT)) annotation()
             if (atOp("+") || atOp("-")) b.advanceLexer()
-            if (!eat(T.IDENT) && !eat(T.UNDERSCORE)) { m.drop(); return }
+            if (!eat(T.IDENT) && !eat(T.UNDERSCORE)) {
+                m.drop()
+                return
+            }
             if (at(T.LBRACKET)) typeParams()
             bounds()
             m.done(E.TYPE_PARAM)
@@ -661,7 +821,10 @@ class ScalaParser : PsiParser {
                 if (at(T.LPAREN)) params()
             }
             if (!eat(T.COLON)) eat(T.ARROW)
-            if (at(T.LBRACKET)) { typeParams(); eat(T.ARROW) }
+            if (at(T.LBRACKET)) {
+                typeParams()
+                eat(T.ARROW)
+            }
             parent()
             if (eat(kw("with"))) givenBody()
             if (eat(T.ASSIGN)) body()
@@ -676,7 +839,12 @@ class ScalaParser : PsiParser {
 
         /** The token after the consecutive bracket groups that start at lookahead [from]. */
         private fun afterGroups(from: Int): IElementType? {
-            val end = generateSequence(groupEnd(from)) { last -> groupEnd(last + 1).takeIf { b.lookAhead(last + 1) in GROUP_OPENERS } }.lastOrNull()
+            val end = generateSequence(
+                groupEnd(from),
+            ) { last ->
+                groupEnd(last + 1).takeIf { b.lookAhead(last + 1) in GROUP_OPENERS }
+            }
+                .lastOrNull()
             return end?.let { b.lookAhead(it + 1) }
         }
 
@@ -700,10 +868,27 @@ class ScalaParser : PsiParser {
         /** Any type; false (nothing consumed) when no type is there. */
         private fun type(): Boolean {
             val m = b.mark()
-            if (at(T.ARROW)) { b.advanceLexer(); type(); m.done(E.COMPOUND_TYPE); return true }
-            if (at(T.LBRACKET)) { skipGroup(); eatFunctionArrow(); type(); m.done(E.COMPOUND_TYPE); return true }
-            if (!infixType()) { m.drop(); return false }
-            if (noFunctionType || !eatFunctionArrow()) { m.drop(); return true }
+            if (at(T.ARROW)) {
+                b.advanceLexer()
+                type()
+                m.done(E.COMPOUND_TYPE)
+                return true
+            }
+            if (at(T.LBRACKET)) {
+                skipGroup()
+                eatFunctionArrow()
+                type()
+                m.done(E.COMPOUND_TYPE)
+                return true
+            }
+            if (!infixType()) {
+                m.drop()
+                return false
+            }
+            if (noFunctionType || !eatFunctionArrow()) {
+                m.drop()
+                return true
+            }
             type()
             m.done(E.COMPOUND_TYPE)
             return true
@@ -719,11 +904,20 @@ class ScalaParser : PsiParser {
         /** `A | B`, `A & B`, `A :: B`, `A with B`: only symbolic operators join types. */
         private fun infixType(): Boolean {
             val m = b.mark()
-            if (!compoundType()) { m.drop(); return false }
+            if (!compoundType()) {
+                m.drop()
+                return false
+            }
             val start = b.currentOffset
-            while (at(T.OP) && !newlineBefore() && !(noBarType && atOp("|")) && startsType(b.lookAhead(1))) { b.advanceLexer(); compoundType() }
+            while (at(T.OP) && !newlineBefore() && !(noBarType && atOp("|")) && startsType(b.lookAhead(1))) {
+                b.advanceLexer()
+                compoundType()
+            }
             if (eat(kw("forSome")) && at(T.LBRACE)) skipGroup()
-            if (b.currentOffset == start) { m.drop(); return true }
+            if (b.currentOffset == start) {
+                m.drop()
+                return true
+            }
             m.done(E.COMPOUND_TYPE)
             return true
         }
@@ -732,11 +926,20 @@ class ScalaParser : PsiParser {
 
         private fun compoundType(): Boolean {
             val m = b.mark()
-            if (!annotatedType()) { m.drop(); return false }
+            if (!annotatedType()) {
+                m.drop()
+                return false
+            }
             val start = b.currentOffset
-            while (at(kw("with")) && startsType(b.lookAhead(1))) { b.advanceLexer(); annotatedType() }
+            while (at(kw("with")) && startsType(b.lookAhead(1))) {
+                b.advanceLexer()
+                annotatedType()
+            }
             if (atRefinement()) skipGroup()
-            if (b.currentOffset == start) { m.drop(); return true }
+            if (b.currentOffset == start) {
+                m.drop()
+                return true
+            }
             m.done(E.COMPOUND_TYPE)
             return true
         }
@@ -754,14 +957,41 @@ class ScalaParser : PsiParser {
         private fun simpleType(): Boolean {
             val m = b.mark()
             when {
-                at(T.IDENT) || at(kw("this")) || at(kw("super")) -> { namedType(); m.done(E.TYPE) }
-                at(T.LPAREN) -> { tupleType(); projections(); m.done(E.COMPOUND_TYPE) }
-                at(T.UNDERSCORE) || atOp("?") -> { b.advanceLexer(); bounds(); m.done(E.COMPOUND_TYPE) }
-                at(T.LBRACE) && typeGroups > 0 -> { skipGroup(); m.done(E.COMPOUND_TYPE) }
-                at in LITERALS -> { b.advanceLexer(); m.done(E.COMPOUND_TYPE) }
-                atOp("-") && b.lookAhead(1) == T.NUMBER -> { b.advanceLexer(); b.advanceLexer(); m.done(E.COMPOUND_TYPE) }
-                at(T.OP) -> { namedType(); m.done(E.TYPE) }
-                else -> { m.drop(); return false }
+                at(T.IDENT) || at(kw("this")) || at(kw("super")) -> {
+                    namedType()
+                    m.done(E.TYPE)
+                }
+                at(T.LPAREN) -> {
+                    tupleType()
+                    projections()
+                    m.done(E.COMPOUND_TYPE)
+                }
+                at(T.UNDERSCORE) || atOp("?") -> {
+                    b.advanceLexer()
+                    bounds()
+                    m.done(E.COMPOUND_TYPE)
+                }
+                at(T.LBRACE) && typeGroups > 0 -> {
+                    skipGroup()
+                    m.done(E.COMPOUND_TYPE)
+                }
+                at in LITERALS -> {
+                    b.advanceLexer()
+                    m.done(E.COMPOUND_TYPE)
+                }
+                atOp("-") && b.lookAhead(1) == T.NUMBER -> {
+                    b.advanceLexer()
+                    b.advanceLexer()
+                    m.done(E.COMPOUND_TYPE)
+                }
+                at(T.OP) -> {
+                    namedType()
+                    m.done(E.TYPE)
+                }
+                else -> {
+                    m.drop()
+                    return false
+                }
             }
             return true
         }
@@ -769,7 +999,10 @@ class ScalaParser : PsiParser {
         /** `a.b.C[X]`, `x.type`, `A#B`. */
         private fun namedType() {
             b.advanceLexer()
-            while (at(T.DOT) && (isPathName(b.lookAhead(1)) || b.lookAhead(1) == T.OP)) { b.advanceLexer(); b.advanceLexer() }
+            while (at(T.DOT) && (isPathName(b.lookAhead(1)) || b.lookAhead(1) == T.OP)) {
+                b.advanceLexer()
+                b.advanceLexer()
+            }
             if (at(T.LBRACKET) && !onNewLine()) typeArgs()
             projections()
         }
@@ -777,7 +1010,8 @@ class ScalaParser : PsiParser {
         /** `#Name[X]` after a type. */
         private fun projections() {
             while (at(T.HASH) && b.lookAhead(1) == T.IDENT) {
-                b.advanceLexer(); b.advanceLexer()
+                b.advanceLexer()
+                b.advanceLexer()
                 if (at(T.LBRACKET) && !onNewLine()) typeArgs()
             }
         }
@@ -789,16 +1023,21 @@ class ScalaParser : PsiParser {
             expect(T.RPAREN, "')'")
         }
 
-        private fun typeList(close: IElementType) = grouped {
-            typeGroups++
-            while (!b.eof() && !at(close)) {
-                val before = b.currentOffset
-                if (at(T.IDENT) && b.lookAhead(1) == T.COLON) { b.advanceLexer(); b.advanceLexer() }
-                type()
-                if (atOp("*")) b.advanceLexer()
-                if (!eat(T.COMMA) && b.currentOffset == before) break
+        private fun typeList(close: IElementType) {
+            grouped {
+                typeGroups++
+                while (!b.eof() && !at(close)) {
+                    val before = b.currentOffset
+                    if (at(T.IDENT) && b.lookAhead(1) == T.COLON) {
+                        b.advanceLexer()
+                        b.advanceLexer()
+                    }
+                    type()
+                    if (atOp("*")) b.advanceLexer()
+                    if (!eat(T.COMMA) && b.currentOffset == before) break
+                }
+                typeGroups--
             }
-            typeGroups--
         }
 
         private fun typeArgs() {
@@ -819,7 +1058,10 @@ class ScalaParser : PsiParser {
 
         private fun alternatives() {
             typedPattern()
-            while (atOp("|")) { b.advanceLexer(); typedPattern() }
+            while (atOp("|")) {
+                b.advanceLexer()
+                typedPattern()
+            }
         }
 
         /** `x: T`, `_: T`, `x @ pattern`, else an infix pattern. */
@@ -831,14 +1073,19 @@ class ScalaParser : PsiParser {
                 eat(T.UNDERSCORE)
                 b.advanceLexer()
             }
-            if (atWord("given") && b.lookAhead(1) == T.IDENT) { softKeyword(); patternType(); return }
+            if (atWord("given") && b.lookAhead(1) == T.IDENT) {
+                softKeyword()
+                patternType()
+                return
+            }
             infixPattern()
         }
 
         private fun typedVariable() {
             val m = b.mark()
             val named = at(T.IDENT)
-            b.advanceLexer(); b.advanceLexer()
+            b.advanceLexer()
+            b.advanceLexer()
             patternType()
             if (!named) return m.drop()
             m.done(E.VARIABLE)
@@ -846,9 +1093,11 @@ class ScalaParser : PsiParser {
 
         private fun patternType() {
             val flags = noFunctionType to noBarType
-            noFunctionType = true; noBarType = true
+            noFunctionType = true
+            noBarType = true
             if (!type()) b.error("Type expected")
-            noFunctionType = flags.first; noBarType = flags.second
+            noFunctionType = flags.first
+            noBarType = flags.second
         }
 
         private fun infixPattern() {
@@ -865,13 +1114,27 @@ class ScalaParser : PsiParser {
 
         private fun simplePattern() {
             when {
-                at(T.UNDERSCORE) -> { b.advanceLexer(); if (atOp("*")) b.advanceLexer() }
+                at(T.UNDERSCORE) -> {
+                    b.advanceLexer()
+                    if (atOp("*")) b.advanceLexer()
+                }
                 at in LITERALS -> leaf(E.LITERAL)
-                atOp("-") && b.lookAhead(1) == T.NUMBER -> { val m = b.mark(); b.advanceLexer(); b.advanceLexer(); m.done(E.LITERAL) }
+                atOp("-") && b.lookAhead(1) == T.NUMBER -> {
+                    val m = b.mark()
+                    b.advanceLexer()
+                    b.advanceLexer()
+                    m.done(E.LITERAL)
+                }
                 at(T.INTERPOLATOR) -> interpolatedString()
-                at(T.QUOTE) -> { b.advanceLexer(); if (at(T.LBRACE) || at(T.LBRACKET)) skipGroup() }
+                at(T.QUOTE) -> {
+                    b.advanceLexer()
+                    if (at(T.LBRACE) || at(T.LBRACKET)) skipGroup()
+                }
                 at(T.LPAREN) -> patternGroup()
-                atBinding() -> { leaf(E.VARIABLE); if (atOp("*")) b.advanceLexer() }
+                atBinding() -> {
+                    leaf(E.VARIABLE)
+                    if (atOp("*")) b.advanceLexer()
+                }
                 at(T.IDENT) || at(kw("this")) -> stablePattern()
                 else -> b.error("Pattern expected")
             }
@@ -888,7 +1151,8 @@ class ScalaParser : PsiParser {
             var m = b.mark()
             leaf(E.REF)
             while (at(T.DOT) && (b.lookAhead(1) == T.IDENT || b.lookAhead(1) == T.OP)) {
-                b.advanceLexer(); b.advanceLexer()
+                b.advanceLexer()
+                b.advanceLexer()
                 m.done(E.MEMBER)
                 m = m.precede()
             }
@@ -902,7 +1166,10 @@ class ScalaParser : PsiParser {
             grouped {
                 while (!b.eof() && !at(T.RPAREN)) {
                     val before = b.currentOffset
-                    if (at(T.IDENT) && b.lookAhead(1) == T.ASSIGN) { b.advanceLexer(); b.advanceLexer() }
+                    if (at(T.IDENT) && b.lookAhead(1) == T.ASSIGN) {
+                        b.advanceLexer()
+                        b.advanceLexer()
+                    }
                     alternatives()
                     if (!eat(T.COMMA) && b.currentOffset == before) break
                 }
@@ -925,8 +1192,18 @@ class ScalaParser : PsiParser {
                 kw("do") -> doWhile()
                 kw("for") -> forExpr()
                 kw("try") -> tryExpr()
-                kw("throw") -> { val m = b.mark(); b.advanceLexer(); expr(); m.done(E.THROW) }
-                kw("return") -> { val m = b.mark(); b.advanceLexer(); if (!atExprEnd()) expr(); m.done(E.RETURN) }
+                kw("throw") -> {
+                    val m = b.mark()
+                    b.advanceLexer()
+                    expr()
+                    m.done(E.THROW)
+                }
+                kw("return") -> {
+                    val m = b.mark()
+                    b.advanceLexer()
+                    if (!atExprEnd()) expr()
+                    m.done(E.RETURN)
+                }
                 else -> if (!lambda()) operatorExpr()
             }
         }
@@ -945,13 +1222,19 @@ class ScalaParser : PsiParser {
                 else -> false
             }
             if (header && !at(T.ARROW)) lambdaParam()
-            if (!header || !(eat(T.ARROW) || eatOp(CONTEXT_ARROW))) { m.rollbackTo(); return false }
+            if (!header || !(eat(T.ARROW) || eatOp(CONTEXT_ARROW))) {
+                m.rollbackTo()
+                return false
+            }
             lambdaBody(braced)
             m.done(E.LAMBDA)
             return true
         }
 
-        private fun lambdaParams(): Boolean { params(); return true }
+        private fun lambdaParams(): Boolean {
+            params()
+            return true
+        }
 
         private fun lambdaParam() {
             val ps = b.mark()
@@ -980,9 +1263,21 @@ class ScalaParser : PsiParser {
             infix()
             while (true) {
                 when {
-                    at(T.ASSIGN) -> { b.advanceLexer(); body(); m.done(E.ASSIGN) }
-                    at(T.COLON) -> { b.advanceLexer(); ascription(); m.done(E.ASCRIPTION) }
-                    at(kw("match")) -> { b.advanceLexer(); matchBody(); m.done(E.MATCH) }
+                    at(T.ASSIGN) -> {
+                        b.advanceLexer()
+                        body()
+                        m.done(E.ASSIGN)
+                    }
+                    at(T.COLON) -> {
+                        b.advanceLexer()
+                        ascription()
+                        m.done(E.ASCRIPTION)
+                    }
+                    at(kw("match")) -> {
+                        b.advanceLexer()
+                        matchBody()
+                        m.done(E.MATCH)
+                    }
                     else -> break
                 }
                 m = m.precede()
@@ -992,8 +1287,15 @@ class ScalaParser : PsiParser {
 
         /** `x: T`, `xs: _*`, `x: @unchecked`. */
         private fun ascription() {
-            if (at(T.UNDERSCORE) && b.lookAhead(1) == T.OP) { b.advanceLexer(); b.advanceLexer(); return }
-            if (at(T.AT)) { while (at(T.AT)) annotation(); return }
+            if (at(T.UNDERSCORE) && b.lookAhead(1) == T.OP) {
+                b.advanceLexer()
+                b.advanceLexer()
+                return
+            }
+            if (at(T.AT)) {
+                while (at(T.AT)) annotation()
+                return
+            }
             if (!type()) b.error("Type expected")
         }
 
@@ -1014,7 +1316,12 @@ class ScalaParser : PsiParser {
                 if (at(T.LBRACKET) && !onNewLine()) typeArgs()
                 val operand = startsOperand(alphanumeric, line)
                 if (operand) prefix()
-                m.done(when { operand -> E.INFIX; else -> E.POSTFIX })
+                m.done(
+                    when {
+                        operand -> E.INFIX
+                        else -> E.POSTFIX
+                    },
+                )
                 m = m.precede()
             }
             m.drop()
@@ -1029,7 +1336,10 @@ class ScalaParser : PsiParser {
         }
 
         /** Whether a right operand follows; after a line break, a name used as an operator needs a deeper-indented one. */
-        private fun startsOperand(alphanumeric: Boolean, lineIndent: Int): Boolean {
+        private fun startsOperand(
+            alphanumeric: Boolean,
+            lineIndent: Int,
+        ): Boolean {
             if (b.eof() || at !in EXPR_STARTS) return false
             if (at(T.OP) && b.tokenText !in PREFIX_OPERATORS && b.tokenText != UNIMPLEMENTED) return false
             if (groups > 0 || !onNewLine()) return true
@@ -1048,17 +1358,44 @@ class ScalaParser : PsiParser {
         /** A value and what applies to it: `.name`, `[T]`, `(args)`, `{ block }`, `: indented block`, `_`. */
         private fun postfix() {
             var m = b.mark()
-            if (!primary()) { m.drop(); return }
+            if (!primary()) {
+                m.drop()
+                return
+            }
             while (true) {
                 when {
-                    at(T.DOT) && b.lookAhead(1) == kw("match") -> { b.advanceLexer(); b.advanceLexer(); matchBody(); m.done(E.MATCH) }
+                    at(T.DOT) && b.lookAhead(1) == kw("match") -> {
+                        b.advanceLexer()
+                        b.advanceLexer()
+                        matchBody()
+                        m.done(E.MATCH)
+                    }
                     at(T.DOT) && leavesRegion() -> break
-                    at(T.DOT) -> { b.advanceLexer(); memberName(); m.done(E.MEMBER) }
-                    at(T.LBRACKET) && !onNewLine() -> { typeArgs(); m.done(E.TYPE_APPLY) }
-                    at(T.LPAREN) && !newlineBefore() -> { args(); m.done(E.CALL) }
-                    at(T.LBRACE) && !newlineBefore() -> { blockExpr(); m.done(E.CALL) }
-                    at(T.COLON) && opensIndentedArgument() -> { indentedArgument(); m.done(E.CALL) }
-                    at(T.UNDERSCORE) && !newlineBefore() && b.lookAhead(1) != T.ARROW -> { b.advanceLexer(); m.done(E.POSTFIX) }
+                    at(T.DOT) -> {
+                        b.advanceLexer()
+                        memberName()
+                        m.done(E.MEMBER)
+                    }
+                    at(T.LBRACKET) && !onNewLine() -> {
+                        typeArgs()
+                        m.done(E.TYPE_APPLY)
+                    }
+                    at(T.LPAREN) && !newlineBefore() -> {
+                        args()
+                        m.done(E.CALL)
+                    }
+                    at(T.LBRACE) && !newlineBefore() -> {
+                        blockExpr()
+                        m.done(E.CALL)
+                    }
+                    at(T.COLON) && opensIndentedArgument() -> {
+                        indentedArgument()
+                        m.done(E.CALL)
+                    }
+                    at(T.UNDERSCORE) && !newlineBefore() && b.lookAhead(1) != T.ARROW -> {
+                        b.advanceLexer()
+                        m.done(E.POSTFIX)
+                    }
                     else -> break
                 }
                 m = m.precede()
@@ -1085,7 +1422,9 @@ class ScalaParser : PsiParser {
         }
 
         private fun leaf(type: IElementType) {
-            val m = b.mark(); b.advanceLexer(); m.done(type)
+            val m = b.mark()
+            b.advanceLexer()
+            m.done(type)
         }
 
         private fun primary(): Boolean {
@@ -1104,7 +1443,10 @@ class ScalaParser : PsiParser {
         }
 
         private fun literal(): Boolean {
-            if (at in LITERALS) { leaf(E.LITERAL); return true }
+            if (at in LITERALS) {
+                leaf(E.LITERAL)
+                return true
+            }
             b.error("Expression expected")
             return false
         }
@@ -1148,7 +1490,8 @@ class ScalaParser : PsiParser {
         private fun argument() {
             if (!(at(T.IDENT) && b.lookAhead(1) == T.ASSIGN)) return expr()
             val m = b.mark()
-            b.advanceLexer(); b.advanceLexer()
+            b.advanceLexer()
+            b.advanceLexer()
             expr()
             m.done(E.NAMED_ARG)
         }
@@ -1174,7 +1517,10 @@ class ScalaParser : PsiParser {
             b.advanceLexer()
             nested {
                 while (!b.eof() && !at(T.RBRACE)) {
-                    if (atCaseClause()) { caseClause(null); continue }
+                    if (atCaseClause()) {
+                        caseClause(null)
+                        continue
+                    }
                     b.error("'case' expected")
                     b.advanceLexer()
                 }
@@ -1184,11 +1530,13 @@ class ScalaParser : PsiParser {
         }
 
         /** Scala 3 clauses without braces: the one at the cursor and those that start lines at its column. */
-        private fun caseClauses() = nested {
-            val column = column()
-            val indent = indentOfLine(b.currentOffset)
-            caseClause(indent)
-            while (atCaseClause() && onNewLine() && column() == column) caseClause(indent)
+        private fun caseClauses() {
+            nested {
+                val column = column()
+                val indent = indentOfLine(b.currentOffset)
+                caseClause(indent)
+                while (atCaseClause() && onNewLine() && column() == column) caseClause(indent)
+            }
         }
 
         /** `case pattern [if guard] => statements`; without braces the statements end at a line indented like the one of the `case`, or less. */
@@ -1221,7 +1569,10 @@ class ScalaParser : PsiParser {
                 at(T.LBRACE) -> templateBody()
                 else -> parent()
             }
-            while (at(kw("with")) && b.lookAhead(1) != T.LBRACE) { b.advanceLexer(); parent() }
+            while (at(kw("with")) && b.lookAhead(1) != T.LBRACE) {
+                b.advanceLexer()
+                parent()
+            }
             if (at(T.LBRACE) && !onNewLine()) templateBody()
             if (at(T.COLON) && newlineAfter() && groups == 0) templateBodyOpt()
             m.done(E.NEW)
@@ -1272,7 +1623,10 @@ class ScalaParser : PsiParser {
             if (!parenthesized) conditionUntil { eatWord("then") }
             body()
             if (at(T.SEMI) && b.lookAhead(1) == kw("else")) b.advanceLexer()
-            if (at(kw("else")) && !(regionColumn >= 0 && onNewLine() && column() < indent)) { b.advanceLexer(); body() }
+            if (at(kw("else")) && !(regionColumn >= 0 && onNewLine() && column() < indent)) {
+                b.advanceLexer()
+                body()
+            }
             m.done(E.IF)
         }
 
@@ -1318,8 +1672,16 @@ class ScalaParser : PsiParser {
             val m = b.mark()
             b.advanceLexer()
             when {
-                at(T.LPAREN) && afterGroup(0) != T.LARROW -> { b.advanceLexer(); grouped { enumerators { at(T.RPAREN) } }; expect(T.RPAREN, "')'") }
-                at(T.LBRACE) -> { b.advanceLexer(); nested { enumerators { at(T.RBRACE) } }; expect(T.RBRACE, "'}'") }
+                at(T.LPAREN) && afterGroup(0) != T.LARROW -> {
+                    b.advanceLexer()
+                    grouped { enumerators { at(T.RPAREN) } }
+                    expect(T.RPAREN, "')'")
+                }
+                at(T.LBRACE) -> {
+                    b.advanceLexer()
+                    nested { enumerators { at(T.RBRACE) } }
+                    expect(T.RBRACE, "'}'")
+                }
                 else -> nested { enumerators { at(kw("yield")) || at(kw("do")) || at in CLOSERS } }
             }
             if (!eat(kw("yield"))) eat(kw("do"))
@@ -1332,7 +1694,10 @@ class ScalaParser : PsiParser {
                 val before = b.currentOffset
                 enumerator()
                 while (eat(T.SEMI)) {}
-                if (b.currentOffset == before) { b.error("Unexpected '${b.tokenText}'"); b.advanceLexer() }
+                if (b.currentOffset == before) {
+                    b.error("Unexpected '${b.tokenText}'")
+                    b.advanceLexer()
+                }
             }
         }
 
@@ -1351,7 +1716,12 @@ class ScalaParser : PsiParser {
             b.advanceLexer()
             body()
             if (at(kw("catch"))) catchClause()
-            if (at(kw("finally"))) { val f = b.mark(); b.advanceLexer(); body(); f.done(E.FINALLY) }
+            if (at(kw("finally"))) {
+                val f = b.mark()
+                b.advanceLexer()
+                body()
+                f.done(E.FINALLY)
+            }
             m.done(E.TRY)
         }
 
@@ -1374,28 +1744,87 @@ class ScalaParser : PsiParser {
             val BOUNDS = TokenSet.create(T.COLON, T.LOWER_BOUND, T.UPPER_BOUND, T.VIEW_BOUND)
             val CLOSERS = TokenSet.create(T.RBRACE, T.RBRACKET, T.RPAREN)
             val CONTINUATIONS = TokenSet.create(
-                T.ARROW, T.ASSIGN, T.COLON, T.COMMA, T.DOT, T.HASH, T.LARROW, T.LBRACKET, T.LOWER_BOUND, T.RBRACE, T.RBRACKET, T.RPAREN, T.SEMI,
-                T.UPPER_BOUND, T.VIEW_BOUND, T.kw("catch"), T.kw("else"), T.kw("extends"), T.kw("finally"), T.kw("forSome"), T.kw("match"),
-                T.kw("with"), T.kw("yield"),
+                T.ARROW,
+                T.ASSIGN,
+                T.COLON,
+                T.COMMA,
+                T.DOT,
+                T.HASH,
+                T.LARROW,
+                T.LBRACKET,
+                T.LOWER_BOUND,
+                T.RBRACE,
+                T.RBRACKET,
+                T.RPAREN,
+                T.SEMI,
+                T.UPPER_BOUND,
+                T.VIEW_BOUND,
+                T.kw("catch"),
+                T.kw("else"),
+                T.kw("extends"),
+                T.kw("finally"),
+                T.kw("forSome"),
+                T.kw("match"),
+                T.kw("with"),
+                T.kw("yield"),
             )
-            val DEFINITION_KEYWORDS = TokenSet.create(T.kw("class"), T.kw("def"), T.kw("object"), T.kw("trait"), T.kw("type"), T.kw("val"), T.kw("var"))
+            val DEFINITION_KEYWORDS = TokenSet.create(
+                T.kw("class"),
+                T.kw("def"),
+                T.kw("object"),
+                T.kw("trait"),
+                T.kw("type"),
+                T.kw("val"),
+                T.kw("var"),
+            )
             val DEFINITION_WORDS = setOf("enum", "given", "infix", "inline", "opaque", "open", "transparent")
             val END_TARGETS = TokenSet.create(
-                T.IDENT, T.kw("for"), T.kw("if"), T.kw("match"), T.kw("new"), T.kw("this"), T.kw("try"), T.kw("val"), T.kw("while"),
+                T.IDENT,
+                T.kw("for"),
+                T.kw("if"),
+                T.kw("match"),
+                T.kw("new"),
+                T.kw("this"),
+                T.kw("try"),
+                T.kw("val"),
+                T.kw("while"),
             )
             val LITERALS = TokenSet.create(T.CHAR, T.NUMBER, T.STRING, T.SYMBOL, T.kw("false"), T.kw("null"), T.kw("true"))
             val EXPR_STARTS = TokenSet.orSet(
                 LITERALS,
                 TokenSet.create(
-                    T.IDENT, T.INTERPOLATOR, T.LBRACE, T.LPAREN, T.OP, T.QUOTE, T.UNDERSCORE, T.kw("do"), T.kw("for"), T.kw("if"), T.kw("implicit"),
-                    T.kw("new"), T.kw("return"), T.kw("super"), T.kw("this"), T.kw("throw"), T.kw("try"), T.kw("while"),
+                    T.IDENT,
+                    T.INTERPOLATOR,
+                    T.LBRACE,
+                    T.LPAREN,
+                    T.OP,
+                    T.QUOTE,
+                    T.UNDERSCORE,
+                    T.kw("do"),
+                    T.kw("for"),
+                    T.kw("if"),
+                    T.kw("implicit"),
+                    T.kw("new"),
+                    T.kw("return"),
+                    T.kw("super"),
+                    T.kw("this"),
+                    T.kw("throw"),
+                    T.kw("try"),
+                    T.kw("while"),
                 ),
             )
             val EXTENSION_FOLLOWERS = TokenSet.create(T.LBRACE, T.LBRACKET, T.LPAREN, T.kw("def"), T.kw("private"), T.kw("protected"))
             val GROUP_OPENERS = TokenSet.create(T.LBRACKET, T.LPAREN)
             val MEMBER_KEYWORDS = TokenSet.create(T.kw("super"), T.kw("this"), T.kw("type"))
             val MODIFIERS = TokenSet.create(
-                T.kw("abstract"), T.kw("final"), T.kw("implicit"), T.kw("lazy"), T.kw("override"), T.kw("private"), T.kw("protected"), T.kw("sealed"),
+                T.kw("abstract"),
+                T.kw("final"),
+                T.kw("implicit"),
+                T.kw("lazy"),
+                T.kw("override"),
+                T.kw("private"),
+                T.kw("protected"),
+                T.kw("sealed"),
             )
             val PARAM_NAME_FOLLOWERS = TokenSet.create(T.ASSIGN, T.COLON, T.COMMA, T.RPAREN)
             val PARAM_SOFT_MODIFIERS = setOf("erased", "inline", "using")
@@ -1410,12 +1839,19 @@ class ScalaParser : PsiParser {
 
 class ScalaParserDefinition : ParserDefinition {
     override fun createLexer(project: Project?): Lexer = ScalaLexer()
+
     override fun createParser(project: Project?): PsiParser = ScalaParser()
+
     override fun getFileNodeType(): IFileElementType = E.FILE
+
     override fun getCommentTokens(): TokenSet = T.COMMENTS
+
     override fun getStringLiteralElements(): TokenSet = T.STRINGS
+
     override fun getWhitespaceTokens(): TokenSet = TokenSet.WHITE_SPACE
+
     override fun createFile(viewProvider: FileViewProvider): PsiFile = ScalaFile(viewProvider)
+
     override fun createElement(node: ASTNode): PsiElement = when (node.elementType) {
         E.CALL -> ScalaCall(node)
         E.CLASS -> ScalaClass(node)

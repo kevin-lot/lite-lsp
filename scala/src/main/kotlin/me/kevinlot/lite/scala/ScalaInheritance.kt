@@ -24,8 +24,9 @@ object ScalaInheritance : LiteHierarchy {
         return binder?.takeIf { it.isA(E.VAL_DECL) }?.let { templateOf(it.parent) }
     }
 
-    private fun templateOf(body: PsiElement?): PsiElement? =
-        body?.takeIf { it.isA(E.TEMPLATE_BODY) }?.parent?.takeIf { it is ScalaClass || it.isA(E.NEW) }
+    private fun templateOf(body: PsiElement?): PsiElement? {
+        return body?.takeIf { it.isA(E.TEMPLATE_BODY) }?.parent?.takeIf { it is ScalaClass || it.isA(E.NEW) }
+    }
 
     override fun isMember(element: PsiElement): Boolean = element is ScalaNamed && element.name != null && ownerOf(element) != null
 
@@ -38,12 +39,23 @@ object ScalaInheritance : LiteHierarchy {
         return inherited(owner, member, HashSet()).distinct()
     }
 
-    private fun inherited(owner: PsiElement, member: ScalaNamed, seen: MutableSet<ScalaClass>): List<ScalaNamed> =
-        superTypes(owner).asReversed().mapNotNull(ScalaResolve::classOfType).filter(seen::add)
+    private fun inherited(
+        owner: PsiElement,
+        member: ScalaNamed,
+        seen: MutableSet<ScalaClass>,
+    ): List<ScalaNamed> {
+        return superTypes(owner)
+            .asReversed()
+            .mapNotNull(ScalaResolve::classOfType)
+            .filter(seen::add)
             .flatMap { type -> members(type).filter { overrides(member, it) }.ifEmpty { inherited(type, member, seen) } }
+    }
 
     /** Classes, traits, objects, enums, enum cases and anonymous classes that name [type] as a parent. */
-    override fun inheritors(type: PsiElement, scope: SearchScope): List<PsiElement> {
+    override fun inheritors(
+        type: PsiElement,
+        scope: SearchScope,
+    ): List<PsiElement> {
         val found = LinkedHashSet<PsiElement>()
         val queue = ArrayDeque(listOfNotNull(extensible(type)))
         while (queue.isNotEmpty()) {
@@ -53,7 +65,10 @@ object ScalaInheritance : LiteHierarchy {
         return found.toList()
     }
 
-    override fun overriders(member: PsiElement, scope: SearchScope): List<PsiElement> {
+    override fun overriders(
+        member: PsiElement,
+        scope: SearchScope,
+    ): List<PsiElement> {
         if (member !is ScalaNamed) return emptyList()
         val owner = ownerOf(member) ?: return emptyList()
         return inheritors(owner, scope).flatMap(::members).filter { overrides(it, member) }
@@ -75,14 +90,20 @@ object ScalaInheritance : LiteHierarchy {
         else -> emptyList()
     }
 
-    private fun members(type: PsiElement): List<ScalaNamed> = when (type) {
-        is ScalaClass -> type.members
-        is ScalaEnumCase -> type.params
-        else -> type.children.filter { it.isA(E.TEMPLATE_BODY) }.flatMap(ScalaScopes::declarations)
-    }.filter { ownerOf(it) == type }
+    private fun members(type: PsiElement): List<ScalaNamed> {
+        return when (type) {
+            is ScalaClass -> type.members
+            is ScalaEnumCase -> type.params
+            else -> type.children.filter { it.isA(E.TEMPLATE_BODY) }.flatMap(ScalaScopes::declarations)
+        }
+            .filter { ownerOf(it) == type }
+    }
 
     /** `override` is optional when implementing: same name, same parameter count; a `val` may implement a parameterless `def`. */
-    private fun overrides(member: ScalaNamed, base: ScalaNamed): Boolean {
+    private fun overrides(
+        member: ScalaNamed,
+        base: ScalaNamed,
+    ): Boolean {
         if (base == member || base.isPrivate || member.name == null || base.name != member.name) return false
         return when (base) {
             is ScalaFunction -> arity(member) == base.arity
@@ -99,7 +120,9 @@ object ScalaInheritance : LiteHierarchy {
 }
 
 /** The name of a member points to the member it overrides or implements: usages and rename of the base reach it. */
-class ScalaOverrideReference(element: ScalaNamed) : ScalaReference<ScalaNamed>(element, { element.nameIdentifier }) {
+class ScalaOverrideReference(
+    element: ScalaNamed,
+) : ScalaReference<ScalaNamed>(element, { element.nameIdentifier }) {
     override fun resolveTargets(): List<PsiElement> = ScalaInheritance.overridden(element)
 }
 

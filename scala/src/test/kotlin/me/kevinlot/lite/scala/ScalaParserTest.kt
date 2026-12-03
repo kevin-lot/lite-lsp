@@ -11,7 +11,9 @@ class ScalaParserTest : ScalaTestCase() {
     }
 
     fun `test parses packages and imports`() {
-        val file = parses("""
+        val file =
+            parses(
+                """
             package a.b
             package c
 
@@ -27,15 +29,23 @@ class ScalaParserTest : ScalaTestCase() {
               class Inner
             }
             package object tools { val limit = 1 }
-        """)
+        """,
+            )
         val inner = PsiTreeUtil.findChildrenOfType(file, ScalaClass::class.java).first { it.name == "Inner" }
         assertEquals("a.b.c.d.Inner", inner.qualifiedName)
         assertEquals(listOf("a.b.c.d", "a.b.c", "a.b", ""), ScalaFiles.visiblePackages(inner))
-        assertEquals(listOf("a.b.c.d" to "Inner", "a.b.c" to "tools", "a.b.c.tools" to "limit"), ScalaFiles.topLevel(file).map { it.packageName to it.declaration.name })
+        assertEquals(
+            listOf("a.b.c.d" to "Inner", "a.b.c" to "tools", "a.b.c.tools" to "limit"),
+            ScalaFiles.topLevel(file).map {
+                it.packageName to it.declaration.name
+            },
+        )
     }
 
     fun `test parses templates`() {
-        val file = parses("""
+        val file =
+            parses(
+                """
             @SerialVersionUID(1L)
             sealed abstract class Shape[+A <: AnyRef : Ordering](val name: String, private var sides: Int = 0)(implicit ev: A =:= String)
               extends Base[A](name) with Serializable with Comparable[Shape[A]] { self: Named =>
@@ -59,17 +69,57 @@ class ScalaParserTest : ScalaTestCase() {
             final case class Circle(radius: Double) extends Shape[String]("circle")
             trait Named { def label: String }
             class Outer { class Inner; object Nested { val deep = 1 } }
-        """)
+        """,
+            )
         assertEquals(
-            listOf("Shape", "A", "name", "sides", "ev", "self", "area", "w", "h", "first", "a", "b", "Id", "F", "X", null, "name", "+", "other",
-                "unary_-", "area_=", "v", "toString", "curried", "B", "x", "f", "rest", "proc", "Shape", "Empty", "Circle", "radius", "Named",
-                "label", "Outer", "Inner", "Nested", "deep"),
+            listOf(
+                "Shape",
+                "A",
+                "name",
+                "sides",
+                "ev",
+                "self",
+                "area",
+                "w",
+                "h",
+                "first",
+                "a",
+                "b",
+                "Id",
+                "F",
+                "X",
+                null,
+                "name",
+                "+",
+                "other",
+                "unary_-",
+                "area_=",
+                "v",
+                "toString",
+                "curried",
+                "B",
+                "x",
+                "f",
+                "rest",
+                "proc",
+                "Shape",
+                "Empty",
+                "Circle",
+                "radius",
+                "Named",
+                "label",
+                "Outer",
+                "Inner",
+                "Nested",
+                "deep",
+            ),
             declared(file),
         )
     }
 
     fun `test parses expressions`() {
-        parses("""
+        parses(
+            """
             object Main {
               val f = (x: Int) => x + 1
               val g: (Int, Int) => Int = (a, b) => a * b
@@ -101,11 +151,14 @@ class ScalaParserTest : ScalaTestCase() {
               val y = 5.seconds + (2 minutes)
               val z = classOf[Map[String, List[_ <: AnyRef]]]
             }
-        """)
+        """,
+        )
     }
 
     fun `test line breaks`() {
-        val file = parses("""
+        val file =
+            parses(
+                """
             object Main {
               val a = foo
                 .bar
@@ -125,35 +178,42 @@ class ScalaParserTest : ScalaTestCase() {
               val g = h
               { println("block") }
             }
-        """)
+        """,
+            )
         val main = PsiTreeUtil.findChildOfType(file, ScalaClass::class.java)
         assertEquals(listOf("a", "b", "c", "d", "e", "f", "g"), main?.members?.map { it.name })
     }
 
     fun `test interpolated strings`() {
-        val file = parses("""
+        val file =
+            parses(
+                """
             val name = "x"
             val a = s"Hello ${'$'}name and ${'$'}{name.toUpperCase} or ${'$'}{ if (name.isEmpty) "none" else s"<${'$'}name>" }"
             val b = f"${'$'}{1.5}%2.2f ${'$'}${'$'}"
             val c = s""${'"'}{"id": "${'$'}name", "n": ${'$'}{name.length}}""${'"'}
             val d = custom"x${'$'}name"
-        """)
+        """,
+            )
         assertEquals(7, PsiTreeUtil.findChildrenOfType(file, ScalaRef::class.java).count { it.name == "name" })
     }
 
     fun `test nested comments`() {
-        parses("""
+        parses(
+            """
             /* outer /* inner */ still a comment */
             object A {
               /** doc with /* nested */ text */
               val x = 1 // trailing
               val y = /* inline */ 2
             }
-        """)
+        """,
+        )
     }
 
     fun `test infix chains`() {
-        parses("""
+        parses(
+            """
             val scn = scenario("Users") exec http("home").get("/") pause (1 second) exec { session => session }
             val check = status is 200
             val all = scn inject (atOnceUsers(10), rampUsers(100) during (10 seconds)) protocols httpConf
@@ -162,11 +222,13 @@ class ScalaParserTest : ScalaTestCase() {
             val list = 1 :: 2 :: Nil ++ other
             libraryDependencies ++= Seq("org" %% "name" % "1.0" % Test)
             name := "demo"
-        """)
+        """,
+        )
     }
 
     fun `test for comprehensions`() {
-        parses("""
+        parses(
+            """
             val a = for (x <- xs) yield x
             val b = for {
               x <- xs
@@ -179,11 +241,14 @@ class ScalaParserTest : ScalaTestCase() {
               swap(i, j)
             }
             val c = for (x: Int <- xs if x > 0; y <- ys) yield (x, y)
-        """)
+        """,
+        )
     }
 
     fun `test pattern matching`() {
-        val file = parses("""
+        val file =
+            parses(
+                """
             def describe(x: Any): String = x match {
               case 1 | 2 => "small"
               case -1 => "negative"
@@ -211,16 +276,44 @@ class ScalaParserTest : ScalaTestCase() {
               case scala.util.control.NonFatal(e) => log(e)
             }
             xs.foreach { case (k, v) => println(k) }
-        """)
+        """,
+            )
         val variables = PsiTreeUtil.findChildrenOfType(file, ScalaVariable::class.java).map { it.name }
         assertEquals(
-            listOf("x", "n", "s", "a", "b", "head", "tail", "r", "p", "y", "first", "xs", "rest", "pf", "other", "q", "w", "first", "second", "e", "e", "e", "k", "v"),
+            listOf(
+                "x",
+                "n",
+                "s",
+                "a",
+                "b",
+                "head",
+                "tail",
+                "r",
+                "p",
+                "y",
+                "first",
+                "xs",
+                "rest",
+                "pf",
+                "other",
+                "q",
+                "w",
+                "first",
+                "second",
+                "e",
+                "e",
+                "e",
+                "k",
+                "v",
+            ),
             variables,
         )
     }
 
     fun `test gatling simulation`() {
-        parses("Sim.scala", """
+        parses(
+            "Sim.scala",
+            """
             package simulations
 
             import io.gatling.core.Predef._
@@ -268,11 +361,15 @@ class ScalaParserTest : ScalaTestCase() {
               ).maxDuration(5 minutes)
                 .assertions(global.responseTime.max.lt(500), forAll.failedRequests.percent.lte(5))
             }
-        """)
+        """,
+        )
     }
 
     fun `test scala 3 braceless file`() {
-        val file = parses("Shapes.scala", """
+        val file =
+            parses(
+                "Shapes.scala",
+                """
             package shapes
 
             import scala.math.{Pi as pi, *}
@@ -347,17 +444,25 @@ class ScalaParserTest : ScalaTestCase() {
 
             @main def run(): Unit =
               println(Shapes.total(Nil))
-        """)
+        """,
+            )
         val names = PsiTreeUtil.findChildrenOfType(file, ScalaClass::class.java).map { it.name }
         assertEquals(listOf("Color", "Tree", "Shape", "Circle", "Shapes"), names)
         val shapes = PsiTreeUtil.findChildrenOfType(file, ScalaClass::class.java).first { it.name == "Shapes" }
-        assertEquals(listOf("ordering", null, "scaled", "isBig", "largest", "Id", "classify", "total", "each"), shapes.members.map { it.name })
+        assertEquals(
+            listOf("ordering", null, "scaled", "isBig", "largest", "Id", "classify", "total", "each"),
+            shapes.members.map {
+                it.name
+            },
+        )
         val softKeywords = PsiTreeUtil.collectElements(file) { it.node.elementType == ScalaTokens.SOFT_KEYWORD }.map { it.text }.toSet()
         assertEquals(setOf("as", "end", "enum", "extension", "given", "inline", "opaque", "then", "using"), softKeywords)
     }
 
     fun `test scala 3 names stay names in scala 2`() {
-        val file = parses("""
+        val file =
+            parses(
+                """
             object A {
               val end = 10
               val given = end - 1
@@ -367,12 +472,15 @@ class ScalaParserTest : ScalaTestCase() {
               given(using)
               extension(open)
             }
-        """)
+        """,
+            )
         assertEmpty(PsiTreeUtil.collectElements(file) { it.node.elementType == ScalaTokens.SOFT_KEYWORD })
     }
 
     fun `test scala 2 syntax of the standard library`() {
-        val file = parses("""
+        val file =
+            parses(
+                """
             object Lib {
               def fold[B](z: B)
                          (f: (B, Int) => B)(implicit @deprecated ord: Ordering[B]): B = z
@@ -393,13 +501,22 @@ class ScalaParserTest : ScalaTestCase() {
               def nothing: Nothing = ???
               val x = if (ready) ??? else 1
             }
-        """)
+        """,
+            )
         val lib = PsiTreeUtil.findChildOfType(file, ScalaClass::class.java)
-        assertEquals(listOf("fold", "Iter", "refined", "loaders", "View", "::", "::", "->", "#::", "<:<", "cast", "nothing", "x"), lib?.members?.map { it.name })
+        assertEquals(
+            listOf("fold", "Iter", "refined", "loaders", "View", "::", "::", "->", "#::", "<:<", "cast", "nothing", "x"),
+            lib?.members?.map {
+                it.name
+            },
+        )
     }
 
     fun `test scala 3 syntax of the compiler`() {
-        val file = parses("Dotc.scala", """
+        val file =
+            parses(
+                "Dotc.scala",
+                """
             object Dotc:
               def conditions(a: Boolean, b: Boolean): Int =
                 if (a) && b.self then 1
@@ -459,13 +576,22 @@ class ScalaParserTest : ScalaTestCase() {
                 case '{ ${'$'}x: Int } => 1
                 case _ => 0
             end Dotc
-        """)
+        """,
+            )
         val dotc = PsiTreeUtil.findChildOfType(file, ScalaClass::class.java)
-        assertEquals(listOf("conditions", "leading", "clauses", "recover", "Extension", "Elem", "listOrd", "captured", "quoted"), dotc?.members?.map { it.name })
+        assertEquals(
+            listOf("conditions", "leading", "clauses", "recover", "Extension", "Elem", "listOrd", "captured", "quoted"),
+            dotc?.members?.map {
+                it.name
+            },
+        )
     }
 
     fun `test broken code does not stop the parser`() {
-        val file = myFixture.configureByText("Main.scala", "class A {\n  def f(x: Int = {\n  val y = )\n}\nclass B { def ok = 1 }\nobject C { val z = 2 }\n")
+        val file = myFixture.configureByText(
+            "Main.scala",
+            "class A {\n  def f(x: Int = {\n  val y = )\n}\nclass B { def ok = 1 }\nobject C { val z = 2 }\n",
+        )
         assertNotNull(firstError(file))
         assertTrue(declared(file).containsAll(listOf("A", "f", "ok", "C", "z")))
     }
