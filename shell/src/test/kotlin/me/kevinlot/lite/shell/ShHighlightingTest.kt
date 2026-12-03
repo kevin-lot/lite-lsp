@@ -32,8 +32,9 @@ class ShHighlightingTest : ShTestCase() {
         annotated("cat <<EOF\nhello \$who in \${dir}, \${n:-0} \\\$not\nEOF\n").replace(Regex("cat:COMMAND ?"), ""),
     )
 
-    fun `test a quoted heredoc expands nothing`() =
+    fun `test a quoted heredoc expands nothing`() {
         assertEquals("", annotated("cat <<'EOF'\nhello \$who\nEOF\ncat <<\\EOF\n\$who\nEOF\n").replace(Regex("cat:COMMAND ?"), "").trim())
+    }
 
     fun `test comment line`() {
         myFixture.configureByText("a.sh", "echo<caret> hi\n")

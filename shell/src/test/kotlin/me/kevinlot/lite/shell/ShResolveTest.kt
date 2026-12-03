@@ -1,6 +1,5 @@
 package me.kevinlot.lite.shell
 
-
 /** Ctrl/Cmd+Click: what each reference resolves to. */
 class ShResolveTest : ShTestCase() {
     private fun unresolved(code: String) = resolve.none("main.sh" to code)
@@ -89,11 +88,13 @@ class ShResolveTest : ShTestCase() {
     fun `test sourced function`() = check("lib.sh" to "<def>helper() { :; }", "main.sh" to "source ./lib.sh\n<ref>helper")
 
     fun `test dot source relative to script`() = check(
-        "lib/common.sh" to "<def>LOG_LEVEL=info", "main.sh" to ". \"$(dirname \"$0\")/lib/common.sh\"\necho \$<ref>LOG_LEVEL",
+        "lib/common.sh" to "<def>LOG_LEVEL=info",
+        "main.sh" to ". \"$(dirname \"$0\")/lib/common.sh\"\necho \$<ref>LOG_LEVEL",
     )
 
     fun `test scripts sourcing each other`() = check(
-        "lib.sh" to "source ./main.sh\n<def>helper() { :; }", "main.sh" to "source ./lib.sh\nsource ./lib.sh\n<ref>helper\nmissing",
+        "lib.sh" to "source ./main.sh\n<def>helper() { :; }",
+        "main.sh" to "source ./lib.sh\nsource ./lib.sh\n<ref>helper\nmissing",
     )
 
     fun `test source path navigates`() = resolve.toFile("lib.sh", "lib.sh" to "x=1", "main.sh" to "source <ref>lib.sh")

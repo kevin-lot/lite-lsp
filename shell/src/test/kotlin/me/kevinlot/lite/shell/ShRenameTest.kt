@@ -1,6 +1,5 @@
 package me.kevinlot.lite.shell
 
-
 /** Rename. */
 class ShRenameTest : ShTestCase() {
     fun `test rename function`() {
