@@ -2,7 +2,7 @@ package me.kevinlot.lite.kotlin.gradle
 
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.WriteAction
-import com.intellij.openapi.application.runReadAction
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
@@ -81,7 +81,7 @@ class GradleProjects(
     }
 
     private fun owningBuildScript(file: VirtualFile): File? {
-        val bound = runReadAction { ProjectFileIndex.getInstance(project).getContentRootForFile(file) }?.path
+        val bound = runReadActionBlocking { ProjectFileIndex.getInstance(project).getContentRootForFile(file) }?.path
         ?:
         project.guessProjectDir()?.path
         ?:
