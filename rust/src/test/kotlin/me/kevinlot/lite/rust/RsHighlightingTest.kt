@@ -4,12 +4,14 @@ import com.intellij.psi.PsiReference
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
+import java.lang.management.ManagementFactory
 
 /** Colors and editor helpers. */
 class RsHighlightingTest : BasePlatformTestCase() {
-    /** Highlights [file] and resolves every reference in it; returns the time taken, in milliseconds. */
+    /** Highlights [file] and resolves every reference in it; returns the CPU time of this thread, in milliseconds. */
     private fun highlightAndResolve(file: File): Long {
-        val start = System.nanoTime()
+        val threads = ManagementFactory.getThreadMXBean()
+        val start = threads.currentThreadCpuTime
         myFixture.configureByText(file.name, file.readText())
         myFixture.doHighlighting()
         PsiTreeUtil.processElements(
@@ -18,13 +20,14 @@ class RsHighlightingTest : BasePlatformTestCase() {
             e.references.forEach(PsiReference::resolve)
             true
         }
-        return (System.nanoTime() - start) / 1_000_000
+        return (threads.currentThreadCpuTime - start) / 1_000_000
     }
 
     /**
      * Highlighting + every reference on 72 real-world files: must not throw, and no file may be pathologically slow.
-     * Timed per file, after a warm-up file: a total measures the load of the machine (6 s alone, 60 s with every
-     * module's tests), a file stuck in a loop or an exponential stays far above [MAX_MS] wherever it runs.
+     * Timed per file, after a warm-up file, in CPU time of the test's thread: the wall time grows with the load of the
+     * machine (a file took 16 s during a full run of the module), a file stuck in a loop or an exponential stays far
+     * above [MAX_MS] wherever it runs.
      */
     fun `test highlighting and resolve on upstream fixtures`() {
         val files = File("src/test/testData/parser").listFiles { f -> f.extension == "rs" }!!.sortedBy { it.name }
