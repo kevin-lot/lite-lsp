@@ -378,11 +378,14 @@ class MdPreviewEditor(
             pane.scrollToReference(Md.decode(href.substring(1)))
             return
         }
-        val uri = runCatching { URI(href) }.getOrNull()
-        if (uri == null || uri.scheme != "file") {
+        val uri = runCatching { URI(href) }.getOrNull() ?: return
+        val scheme = uri.scheme?.lowercase()
+        // only the web and mail: another scheme starts the program the system gives it (SECURITY-REPORT.md, S10)
+        if (scheme in WEB_SCHEMES) {
             BrowserUtil.browse(href)
             return
         }
+        if (scheme != "file") return
         val target = LocalFileSystem.getInstance().findFileByPath(uri.path) ?: file.fileSystem.findFileByPath(uri.path) ?: return
         if (target == file && uri.fragment != null) {
             pane.scrollToReference(uri.fragment)
@@ -419,6 +422,7 @@ class MdPreviewEditor(
         const val MIN_ZOOM = 0.5
         const val ZOOM_KEY = "lite.markdown.preview.zoom"
         const val ZOOM_STEP = 1.1
+        val WEB_SCHEMES = setOf("http", "https", "mailto")
     }
 }
 

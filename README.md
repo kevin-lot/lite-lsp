@@ -441,7 +441,8 @@ sh, bash and zsh. A script without extension is recognised by its `#!` line (int
   updated as you type. GitHub-flavoured Markdown (tables, task lists, strikethrough, autolinks) through JetBrains'
   intellij-markdown, which ships with the IDE; YAML front matter shown as a block; code blocks colored like the editor;
   light and dark themes follow the color scheme. Links: `#anchors` scroll the preview, project files open in the
-  editor, web links in the browser. Shown by Swing, without an embedded browser (JCEF can stay disabled).
+  editor, `http:`, `https:` and `mailto:` links in the browser; a link of another scheme does nothing. Shown by Swing,
+  without an embedded browser (JCEF can stay disabled).
 - **Zoom**: the buttons above the preview (zoom out, reset to 100%, zoom in), Ctrl/Cmd + mouse wheel over it, or
   Ctrl/Cmd `+` / `-` / `0` (reset); from 50% to 400%, text and diagrams together, kept for every preview and the next
   sessions.
