@@ -50,6 +50,11 @@ private const val SCALE = 2
 private const val MARGIN = 16.0
 private const val MAX_LABEL_GAP = 150.0
 private const val MAX_NODES = 300
+
+/** 64 MB of RGB pixels: a larger diagram shows as code, so a Markdown file cannot fill the memory (SECURITY-REPORT.md, S9). */
+private const val MAX_PIXELS = 16_000_000L
+private const val MAX_SLICES = 100
+private const val MAX_STEPS = 500
 private const val NODE_GAP = 28.0
 private val DASH = BasicStroke(1.2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, floatArrayOf(5f, 4f), 0f)
 private val SOLID = BasicStroke(1.2f)
@@ -101,6 +106,7 @@ internal object MdDiagram {
         return null
         val width = scene.width.roundToInt().coerceAtLeast(1)
         val height = scene.height.roundToInt().coerceAtLeast(1)
+        if (width.toLong() * SCALE * height * SCALE > MAX_PIXELS) return null
         val image = BufferedImage(width * SCALE, height * SCALE, BufferedImage.TYPE_INT_RGB)
         val g = image.createGraphics()
         g.scale(SCALE.toDouble(), SCALE.toDouble())
@@ -377,7 +383,7 @@ internal object MdDiagram {
         style: DiagramStyle,
         metrics: FontMetrics,
     ): Scene? {
-        if (diagram.actors.isEmpty()) return null
+        if (diagram.actors.isEmpty() || diagram.actors.size > MAX_NODES || diagram.steps.size > MAX_STEPS) return null
         val index = diagram.actors.withIndex().associate { it.value.id to it.index }
         val heads = diagram.actors.map { Label(it.label, metrics) }
         val texts = diagram.steps.map { Label(text(it), metrics) }
@@ -521,6 +527,7 @@ internal object MdDiagram {
         style: DiagramStyle,
         metrics: FontMetrics,
     ): Scene? {
+        if (diagram.slices.size > MAX_SLICES) return null
         val total = diagram.slices.sumOf { it.second }
         if (total <= 0.0) return null
         val title = Label(diagram.title, metrics)

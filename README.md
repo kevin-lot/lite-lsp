@@ -449,7 +449,8 @@ sh, bash and zsh. A script without extension is recognised by its `#!` line (int
   engine): flowcharts (`graph` / `flowchart`), sequence, state, class and entity-relationship diagrams, pies. The
   layout is plain: nodes in ranks, straight links, labels next to the node they reach; subgraphs, styles and
   activations are ignored; diagrams are shown at 140% of the text scale, and a wide one scrolls sideways. Any other type (gantt, C4, mindmap…) stays a
-  code block.
+  code block, as does a diagram too large to draw (more than 300 nodes or actors, 500 sequence steps or 100 slices, or
+  an image over 16 million pixels).
 - **Limits**: in the editor, indented code blocks are plain text, and a `---` line right under a paragraph line is a
   level-2 header, as on GitHub. In the
   preview: remote images are not downloaded and SVG images are not drawn (both become links), CSS is basic (Swing's
