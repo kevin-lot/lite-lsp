@@ -212,6 +212,8 @@ class GradleProjects(
             ext: String,
             gradleHome: File = GRADLE_HOME,
         ): File? {
+            // a part that names a parent or another folder would leave the cache
+            if (listOf(c.group, c.artifact, c.version).any { ".." in it || '/' in it || '\\' in it }) return null
             for (artifact in listOf(c.artifact, "${c.artifact}-jvm")) {
                 val dir = File(gradleHome, "caches/modules-2/files-2.1/${c.group}/$artifact/${c.version}")
                 dir
