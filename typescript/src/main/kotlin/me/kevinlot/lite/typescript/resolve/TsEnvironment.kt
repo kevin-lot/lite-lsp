@@ -26,6 +26,7 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import me.kevinlot.lite.core.LiteEnvironment
+import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.LiteLibraryRoots
 import me.kevinlot.lite.core.ProjectLayout
@@ -197,7 +198,7 @@ class TsEnvironments(
 
         fun readJson(file: File): JsonObject? {
             return try {
-                file.takeIf { it.isFile }?.let { parseJson(it.readText()) }
+                LiteFiles.readText(file)?.let(::parseJson)
             } catch (_: Exception) {
                 null
             }

@@ -16,6 +16,7 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileSystem
 import me.kevinlot.lite.core.LiteEnvironment
+import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.LiteLibraryRoots
 import java.io.File
@@ -142,8 +143,8 @@ class PyEnvironments(
          * or `version`). The venv's own interpreter, a file of the project, never runs (SECURITY-REPORT.md, S1).
          */
         internal fun venvStdlib(venv: File): String? {
-            val config = File(venv, "pyvenv.cfg")
-                .readLines()
+            val config = (LiteFiles.readText(File(venv, "pyvenv.cfg")) ?: return null)
+                .lines()
                 .map { it.split('=', limit = 2) }
                 .filter { it.size == 2 }
                 .associate { it[0].trim() to it[1].trim() }

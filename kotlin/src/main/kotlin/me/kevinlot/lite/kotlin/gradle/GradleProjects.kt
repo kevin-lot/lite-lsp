@@ -17,6 +17,7 @@ import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import me.kevinlot.lite.core.LiteEnvironment
+import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.LiteLibraryRoots
 import me.kevinlot.lite.kotlin.resolve.KtProjectScope
@@ -147,8 +148,8 @@ class GradleProjects(
             script: File?,
             gradleHome: File = GRADLE_HOME,
         ): List<File> {
-            val text = script?.readText().orEmpty()
-            val catalog = script?.let { File(it.parentFile, "gradle/libs.versions.toml") }?.takeIf { it.isFile }?.readText()
+            val text = script?.let(LiteFiles::readText).orEmpty()
+            val catalog = script?.let { LiteFiles.readText(File(it.parentFile, "gradle/libs.versions.toml")) }
             val declared = declaredCoordinates(text, catalog)
             val coords = withTransitive(declared).toMutableList()
             if (declared.none { it.group == "org.jetbrains.kotlin" && it.artifact == "kotlin-stdlib" }) {
@@ -250,7 +251,7 @@ class GradleProjects(
                 val next = mutableListOf<Coordinates>()
                 for (c in frontier) {
                     if (!seen.add(c)) continue
-                    val pom = cachedFile(c, "pom")?.readText() ?: continue
+                    val pom = cachedFile(c, "pom")?.let(LiteFiles::readText) ?: continue
                     for (m in POM_DEP.findAll(pom)) {
                         val d = m.groupValues[1]
                         val scope = tag(d, "scope")

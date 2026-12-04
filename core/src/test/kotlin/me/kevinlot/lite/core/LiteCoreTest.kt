@@ -28,6 +28,16 @@ import com.intellij.util.indexing.ID
 import java.util.concurrent.atomic.AtomicInteger
 
 class LiteCoreTest : BasePlatformTestCase() {
+    fun `test a manifest over the size limit is not read`() {
+        val dir = com.intellij.openapi.util.io.FileUtil.createTempDirectory("lite", null)
+        val small = java.io.File(dir, "small.json").apply { writeText("{}") }
+        val huge = java.io.File(dir, "huge.json")
+        java.io.RandomAccessFile(huge, "rw").use { it.setLength(LiteFiles.MAX_BYTES + 1) }
+        assertEquals("{}", LiteFiles.readText(small))
+        assertNull(LiteFiles.readText(huge))
+        assertNull(LiteFiles.readText(dir))
+    }
+
     fun `test names validator`() {
         val v = object : LiteNamesValidator(setOf("fun", "val")) {
             override fun unescape(name: String) = name.removeSurrounding("`")

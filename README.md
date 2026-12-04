@@ -81,6 +81,11 @@ Try every entry in [`playground/`](playground/README.md).
 Brackets inside strings and comments keep their color. Replaces the Rainbow Brackets plugin for these files; the
 colors are in `core/src/main/resources/colorSchemes/` (no settings page).
 
+## Project files and libraries
+
+Lite reads the manifests and configs of a project (`package.json`, `pyvenv.cfg`, Gradle scripts and catalogs) up to
+8 MB each, and runs no file of an untrusted project.
+
 ## Module roots
 
 Without the official plugins, nothing imports a build into the IDE's modules: the folders of code, tests and build
