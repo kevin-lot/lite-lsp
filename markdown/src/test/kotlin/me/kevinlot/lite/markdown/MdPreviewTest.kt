@@ -72,6 +72,37 @@ class MdPreviewTest : BasePlatformTestCase() {
         assertTrue(h, "href=\"https://example.org\"" in h && "href=\"#title\"" in h)
     }
 
+    fun `test raw html keeps what github shows`() {
+        val h =
+            html(
+                "<p align=\"center\">\n  <img src=\"img/logo.png\" width=\"120\" alt=\"Logo\">\n</p>\n\n<details><summary>More</summary>Text</details>\n",
+            )
+        assertTrue(h, Regex("""<p align="center">\s*<img src="file:[^"]*/docs/img/logo.png" width="120" alt="Logo">""").containsMatchIn(h))
+        assertTrue(h, "<details><summary>More</summary>Text</details>" in h)
+    }
+
+    fun `test raw html drops what loads or runs`() {
+        val h = html(
+            "<div style=\"background: url(http://a/b)\" onclick=\"x()\">kept</div>\n\n<script>alert(1)</script>\n\n" +
+                "<base href=\"http://a/\"><object classid=\"x\"></object><img src='//host/a.png'><a href=\"smb://h/s\">s</a> 1 < 2\n",
+        )
+        assertTrue(h, "<div>kept</div>" in h)
+        listOf("style", "onclick", "script", "alert", "base", "object", "host", "smb").forEach {
+            assertFalse(it, it in h.substringAfter("<body>"))
+        }
+        assertTrue(h, "1 &lt; 2" in h)
+    }
+
+    fun `test the page loads images only from memory and this machine`() {
+        val logo = myFixture.addFileToProject("logo.png", "").virtualFile
+        val diagram = java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        val images = MdImages(mapOf(MdDiagrams.url("k") to diagram))
+        assertSame(diagram, images[java.net.URL(MdDiagrams.url("k"))])
+        assertNotNull(images[java.net.URI("file", null, logo.path, null).toURL()])
+        assertNull(images[java.net.URI("http://127.0.0.1/a.png").toURL()])
+        assertNull(images[java.net.URI("file://host/share/a.png").toURL()])
+    }
+
     fun `test swing displays the page`() {
         val pane = JEditorPane().apply { editorKit = HTMLEditorKitBuilder().withWordWrapViewFactory().build() }
         pane.text = html("# T\n\n| a |\n|---|\n| 1 |\n\n```markdown\n# x\n```\n\n> quote\n\n- [x] ok\n")

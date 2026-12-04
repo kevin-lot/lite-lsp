@@ -443,6 +443,9 @@ sh, bash and zsh. A script without extension is recognised by its `#!` line (int
   light and dark themes follow the color scheme. Links: `#anchors` scroll the preview, project files open in the
   editor, `http:`, `https:` and `mailto:` links in the browser; a link of another scheme does nothing. Shown by Swing,
   without an embedded browser (JCEF can stay disabled).
+- **Raw HTML** in the Markdown: kept to the tags and attributes that GitHub shows (`p align`, `img width`, `details`,
+  tables, `br`…). Styles, scripts, forms, `<object>`, frames and `<base>` are dropped, and the preview loads images
+  only from this machine: a file never makes the IDE fetch an address or create a Java component.
 - **Zoom**: the buttons above the preview (zoom out, reset to 100%, zoom in), Ctrl/Cmd + mouse wheel over it, or
   Ctrl/Cmd `+` / `-` / `0` (reset); from 50% to 400%, text and diagrams together, kept for every preview and the next
   sessions.
@@ -451,7 +454,7 @@ sh, bash and zsh. A script without extension is recognised by its `#!` line (int
   layout is plain: nodes in ranks, straight links, labels next to the node they reach; subgraphs, styles and
   activations are ignored; diagrams are shown at 140% of the text scale, and a wide one scrolls sideways. Any other type (gantt, C4, mindmap…) stays a
   code block, as does a diagram too large to draw (more than 300 nodes or actors, 500 sequence steps or 100 slices, or
-  an image over 16 million pixels).
+  an image over 16 million pixels). Diagrams stay in memory; no file is written.
 - **Limits**: in the editor, indented code blocks are plain text, and a `---` line right under a paragraph line is a
   level-2 header, as on GitHub. In the
   preview: remote images are not downloaded and SVG images are not drawn (both become links), CSS is basic (Swing's

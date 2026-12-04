@@ -29,7 +29,6 @@ import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.UserDataHolderBase
-import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
@@ -56,10 +55,8 @@ import java.awt.Font
 import java.awt.Toolkit
 import java.awt.event.KeyEvent
 import java.beans.PropertyChangeListener
-import java.io.File
+import java.io.StringReader
 import java.net.URI
-import java.util.concurrent.ConcurrentHashMap
-import javax.imageio.ImageIO
 import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.JEditorPane
@@ -67,8 +64,13 @@ import javax.swing.JPanel
 import javax.swing.KeyStroke
 import javax.swing.SwingUtilities
 import javax.swing.event.HyperlinkEvent
+import javax.swing.text.EditorKit
+import javax.swing.text.StyleConstants
+import javax.swing.text.html.HTML
+import javax.swing.text.html.HTMLEditorKit
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import javax.swing.text.Document as SwingDocument
 
 /*
  * Markdown preview: GitHub-flavoured Markdown (JetBrains' intellij-markdown, bundled with the IDE) rendered to HTML
@@ -78,6 +80,9 @@ import kotlin.math.roundToInt
 
 object MdHtml {
     private val CHECKBOX = Regex("""<input[^>]*type="checkbox"[^>]*>""")
+
+    /** Tags that Swing turns into Java components (forms, `<object>`, frames): drawn as nothing. */
+    private val COMPONENT_TAGS = setOf(HTML.Tag.APPLET, HTML.Tag.FRAME, HTML.Tag.INPUT, HTML.Tag.OBJECT, HTML.Tag.SELECT, HTML.Tag.TEXTAREA)
     private val FRONT_MATTER = Regex("""\A---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|\z)""")
 
     private val HEADING = Regex("""<h([1-6])>(.*?)</h\1>""", RegexOption.DOT_MATCHES_ALL)
@@ -89,22 +94,27 @@ object MdHtml {
 
     /** Diagrams are shown larger than drawn: their image holds twice the pixels, and a wide one scrolls. */
     private const val DIAGRAM_ZOOM = 1.4
-    private val DIAGRAM_SIZES = ConcurrentHashMap<String, Pair<Int, Int>>()
 
-    /** A full HTML page for [markdown]; relative links and images are resolved from [base]'s folder. [zoom] scales text and diagrams. */
+    /**
+     * A full HTML page for [markdown]; relative links and images are resolved from [base]'s folder. [zoom] scales text
+     * and diagrams. The images of the diagrams go to [diagrams], which the page needs to show them.
+     */
     fun render(
         markdown: String,
         base: VirtualFile?,
         scheme: EditorColorsScheme = EditorColorsManager.getInstance().globalScheme,
         zoom: Double = 1.0,
+        diagrams: MdDiagrams = MdDiagrams(null),
     ): String {
         // YAML front matter (`---` … `---` on the first lines): shown as a YAML block, not as a rule and a paragraph
         val front = FRONT_MATTER.find(markdown)
         val text = front?.let { "```yaml\n${it.groupValues[1]}\n```\n" + markdown.substring(it.range.last + 1) } ?: markdown
         val flavour = GFMFlavourDescriptor()
         val tree = MarkdownParser(flavour, true, CancellationToken.NonCancellable).buildMarkdownTreeFromString(text as CharSequence)
-        val providers = flavour.createHtmlGeneratingProviders(LinkMap.buildLinkMap(tree, text), folderUri(base)) +
-            (MarkdownElementTypes.CODE_FENCE to FenceProvider(scheme, zoom))
+        val uri = folderUri(base)
+        val providers = flavour.createHtmlGeneratingProviders(LinkMap.buildLinkMap(tree, text), uri) +
+            MdHtmlFilter.providers(uri) +
+            (MarkdownElementTypes.CODE_FENCE to FenceProvider(scheme, zoom, diagrams))
         val body = HtmlGenerator(text, tree, providers, false).generateHtml()
         return "<html><head><style>${css(scheme, zoom)}</style></head>${polish(body)}</html>"
     }
@@ -150,6 +160,42 @@ object MdHtml {
             }
             .replace("<table>", "<table cellspacing=\"0\" cellpadding=\"5\">")
             .replace(STRUCK) { "<strike>${it.groupValues[1]}</strike>" }
+    }
+
+    /** The preview's HTML kit. Behind [MdHtmlFilter], a second wall: no Java component for any tag. */
+    fun kit(): HTMLEditorKit {
+        return HTMLEditorKitBuilder()
+            .withWordWrapViewFactory()
+            .withViewFactoryExtensions({ element, view ->
+                when (element.attributes.getAttribute(StyleConstants.NameAttribute)) {
+                    in COMPONENT_TAGS -> NoView(element)
+                    else -> view
+                }
+            })
+            .build()
+    }
+
+    /** A document of [kit] holding [html], whose images come from [images]; an HTML that Swing cannot read shows as an error. */
+    fun document(
+        kit: EditorKit,
+        html: String,
+        images: MdImages,
+    ): SwingDocument {
+        val read = runCatching { fill(kit, html, images) }
+        return read.getOrElse {
+            fill(kit, "<html><body><p>The preview failed: ${StringUtil.escapeXmlEntities(it.toString())}</p></body></html>", images)
+        }
+    }
+
+    private fun fill(
+        kit: EditorKit,
+        html: String,
+        images: MdImages,
+    ): SwingDocument {
+        val document = kit.createDefaultDocument()
+        document.putProperty("imageCache", images)
+        kit.read(StringReader(html), document, 0)
+        return document
     }
 
     private fun hex(c: Color) = "#" + ColorUtil.toHex(c)
@@ -200,6 +246,7 @@ object MdHtml {
     private class FenceProvider(
         private val scheme: EditorColorsScheme,
         private val zoom: Double,
+        private val diagrams: MdDiagrams,
     ) : GeneratingProvider {
         override fun processNode(
             visitor: HtmlGenerator.HtmlGeneratingVisitor,
@@ -222,17 +269,9 @@ object MdHtml {
             val font = UIUtil.getLabelFont()
             val style = DiagramStyle(font, scheme.defaultForeground, scheme.defaultBackground)
             val key = DigestUtil.sha1Hex("$code|${font.family}|${font.size}|${style.foreground.rgb}|${style.background.rgb}")
-            val file = File(File(FileUtil.getTempDirectory(), "lite-mermaid"), "$key.png")
-            val size = DIAGRAM_SIZES[key]?.takeIf { file.exists() }
-            ?:
-            run {
-                val drawn = MdDiagram.paint(parsed, style) ?: return null
-                file.parentFile.mkdirs()
-                ImageIO.write(drawn.image, "png", file)
-                (drawn.width to drawn.height).also { DIAGRAM_SIZES[key] = it }
-            }
-            val shown = (size.first * DIAGRAM_ZOOM * zoom).roundToInt()
-            return "<p><img src=\"${file.toURI()}\" width=\"$shown\" height=\"${size.second * shown / size.first}\"></p>"
+            val drawn = diagrams.image(key) { MdDiagram.paint(parsed, style) } ?: return null
+            val shown = (drawn.width * DIAGRAM_ZOOM * zoom).roundToInt()
+            return "<p><img src=\"${MdDiagrams.url(key)}\" width=\"$shown\" height=\"${drawn.height * shown / drawn.width}\"></p>"
         }
 
         private fun highlight(
@@ -284,7 +323,7 @@ class MdPreviewEditor(
     FileEditor {
     private val pane = JEditorPane().apply {
         isEditable = false
-        editorKit = HTMLEditorKitBuilder().withWordWrapViewFactory().build()
+        editorKit = MdHtml.kit()
         putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, true)
         addHyperlinkListener { e ->
             if (e.eventType == HyperlinkEvent.EventType.ACTIVATED) {
@@ -295,6 +334,10 @@ class MdPreviewEditor(
     private val scroll = JBScrollPane(pane).apply { border = JBUI.Borders.empty() }
     private var zoom = PropertiesComponent.getInstance().getFloat(ZOOM_KEY, 1f).toDouble()
     private val alarm = Alarm(Alarm.ThreadToUse.POOLED_THREAD, this)
+
+    /** The diagrams of the page shown: the next page takes the ones it still has from here. */
+    @Volatile
+    private var diagrams = MdDiagrams(null)
 
     init {
         document.addDocumentListener(
@@ -361,14 +404,22 @@ class MdPreviewEditor(
     private fun schedule(delay: Int) {
         alarm.cancelAllRequests()
         alarm.addRequest({
-            val html = ReadAction.computeBlocking<String, RuntimeException> { MdHtml.render(document.text, file, zoom = zoom) }
-            ApplicationManager.getApplication().invokeLater({ show(html) }, ModalityState.any()) { project.isDisposed }
+            val page = MdDiagrams(diagrams)
+            val html = ReadAction.computeBlocking<String, RuntimeException> {
+                MdHtml.render(document.text, file, zoom = zoom, diagrams = page)
+            }
+            ApplicationManager.getApplication().invokeLater({ show(html, page) }, ModalityState.any()) { project.isDisposed }
         }, delay)
     }
 
-    private fun show(html: String) {
+    /** [html] in a new document, whose images come from [page] and the files of the machine only ([MdImages]). */
+    private fun show(
+        html: String,
+        page: MdDiagrams,
+    ) {
         val position = scroll.viewport.viewPosition
-        pane.text = html
+        diagrams = page
+        pane.document = MdHtml.document(pane.editorKit, html, MdImages(page.images()))
         SwingUtilities.invokeLater { scroll.viewport.viewPosition = position }
     }
 

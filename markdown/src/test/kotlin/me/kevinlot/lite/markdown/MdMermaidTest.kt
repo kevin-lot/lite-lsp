@@ -4,8 +4,8 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.LiteCorpus
 import java.awt.Color
 import java.awt.Font
+import java.awt.image.BufferedImage
 import java.io.File
-import java.net.URI
 import javax.imageio.ImageIO
 
 class MdMermaidTest : BasePlatformTestCase() {
@@ -105,9 +105,10 @@ class MdMermaidTest : BasePlatformTestCase() {
         .forEach { assertNotNull(it, MdDiagram.paint(MdMermaid.parse(it)!!, style)) }
 
     fun `test the preview shows a mermaid block as an image`() {
-        val html = MdHtml.render("# T\n\n```mermaid\ngraph TD\n  A --> B\n```\n", null)
+        val diagrams = MdDiagrams(null)
+        val html = MdHtml.render("# T\n\n```mermaid\ngraph TD\n  A --> B\n```\n", null, diagrams = diagrams)
         val src = Regex("""<img src="([^"]+)" width="(\d+)" height="(\d+)">""").find(html) ?: error(html)
-        val png = ImageIO.read(File(URI(src.groupValues[1])))
+        val png = diagrams.images().getValue(src.groupValues[1]) as BufferedImage
         assertEquals(1.4, src.groupValues[2].toDouble() * 2 / png.width, 0.02)
         assertEquals(png.width.toDouble() / png.height, src.groupValues[2].toDouble() / src.groupValues[3].toDouble(), 0.05)
         assertFalse(html, "graph TD" in html)
