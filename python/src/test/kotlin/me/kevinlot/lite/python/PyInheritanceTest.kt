@@ -7,8 +7,11 @@ import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.search.searches.DefinitionsScopedSearch
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.testFramework.PsiTestUtil
 import me.kevinlot.lite.python.psi.PyClass
 import me.kevinlot.lite.python.psi.PyNamedDecl
+import me.kevinlot.lite.python.resolve.PyEnvironments
+import me.kevinlot.lite.python.resolve.PyProjectEnv
 
 /** Inheritance: Go to Implementation, an override to what it overrides, usages and rename through the overrides. */
 class PyInheritanceTest : PyTestCase() {
@@ -239,5 +242,25 @@ class PyInheritanceTest : PyTestCase() {
         myFixture.configureByText("a.py", before)
         myFixture.renameElementAtCaret("start")
         myFixture.checkResult(before.replace("<caret>", "").replace("run", "start"))
+    }
+
+    /** A member that overrides a library member (a venv): the rename starts from the project's member and leaves the library alone. */
+    fun `test rename of an override of a library member keeps the library`() {
+        PyEnvironments
+            .getInstance(project)
+            .setForTests(PyProjectEnv("/src/app", listOf("/src/app"), listOf("/src/app/.venv/site-packages")))
+        myFixture.addFileToProject("app/pyproject.toml", "")
+        val library = myFixture.addFileToProject("app/.venv/site-packages/base.py", "class Base:\n    def run(self): pass\n")
+        val venv = PsiTestUtil.addProjectLibrary(module, "venv", listOf(library.virtualFile.parent), emptyList())
+        try {
+            myFixture.addFileToProject("app/main.py", "from base import Base\nclass Mine(Base):\n    def run(self): pass\n")
+            myFixture.configureFromTempProjectFile("app/main.py")
+            myFixture.editor.caretModel.moveToOffset(myFixture.file.text.lastIndexOf("run"))
+            myFixture.renameElementAtCaret("start")
+            assertEquals("class Base:\n    def run(self): pass\n", library.text)
+            assertTrue(myFixture.file.text, "def start(self)" in myFixture.file.text)
+        } finally {
+            PsiTestUtil.removeLibrary(module, venv)
+        }
     }
 }

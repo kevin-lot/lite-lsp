@@ -84,7 +84,9 @@ colors are in `core/src/main/resources/colorSchemes/` (no settings page).
 ## Project files and libraries
 
 Lite reads the manifests and configs of a project (`package.json`, `pyvenv.cfg`, Gradle scripts and catalogs) up to
-8 MB each, and runs no file of an untrusted project.
+8 MB each, and runs no file of an untrusted project. A rename never changes a library member (a venv, `node_modules`, a jar):
+renaming an override of a library method renames the project's own chain only, and a rename that starts on a library
+member does not start.
 
 ## Module roots
 

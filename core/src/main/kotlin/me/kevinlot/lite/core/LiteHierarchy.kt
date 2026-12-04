@@ -2,7 +2,11 @@ package me.kevinlot.lite.core
 
 import com.intellij.openapi.application.QueryExecutorBase
 import com.intellij.openapi.editor.Editor
+import com.intellij.openapi.roots.ProjectFileIndex
+import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.search.SearchScope
 import com.intellij.psi.search.searches.DefinitionsScopedSearch
 import com.intellij.refactoring.rename.RenamePsiElementProcessor
@@ -28,10 +32,23 @@ interface LiteHierarchy {
         scope: SearchScope,
     ): List<PsiElement>
 
-    /** The declaration at the top of the override chain of [member], or [member] itself. */
+    /**
+     * The declaration at the top of the override chain of [member] in the project's own files, or [member] itself: a
+     * rename never starts from a library member (a `.d.ts` of `node_modules`, a venv), which is often writable.
+     */
     fun root(member: PsiElement): PsiElement {
         val seen = HashSet<PsiElement>()
-        return generateSequence(member) { current -> overridden(current).firstOrNull { it.isWritable && seen.add(it) } }.last()
+        return generateSequence(member) { current -> overridden(current).firstOrNull { isOwn(it) && seen.add(it) } }.last()
+    }
+
+    companion object {
+        /** Whether [element] is in a writable file of the project's content, not of a library: a rename may change it. */
+        fun isOwn(element: PsiElement): Boolean {
+            if (!element.isWritable) return false
+            val file = element.containingFile?.virtualFile ?: return false
+            val index = ProjectFileIndex.getInstance(element.project)
+            return index.isInContent(file) && !index.isInLibrary(file)
+        }
     }
 }
 
@@ -59,11 +76,31 @@ abstract class LiteOverrideRenameProcessor(
         newName: String,
         allRenames: MutableMap<PsiElement, String>,
     ) {
-        hierarchy.overriders(element, element.useScope).forEach { allRenames[it] = newName }
+        hierarchy.overriders(element, element.useScope).filter(LiteHierarchy::isOwn).forEach { allRenames[it] = newName }
     }
 
+    /**
+     * The top of the chain, from [element] when it is the project's own. A click on an override leads to the member it
+     * overrides, which may be a library's (a venv, `node_modules`): the rename then starts from the project's member at
+     * the caret, or does not start, so no library file changes.
+     */
     override fun substituteElementToRename(
         element: PsiElement,
         editor: Editor?,
-    ): PsiElement = hierarchy.root(element)
+    ): PsiElement? {
+        if (LiteHierarchy.isOwn(element)) return hierarchy.root(element)
+        val own = editor?.let(::memberAtCaret) ?: return null
+        return hierarchy.root(own)
+    }
+
+    /** The project's own member whose name holds the caret of [editor]. */
+    private fun memberAtCaret(editor: Editor): PsiElement? {
+        val project = editor.project ?: return null
+        val file = PsiDocumentManager.getInstance(project).getPsiFile(editor.document) ?: return null
+        val leaf = file.findElementAt(editor.caretModel.offset) ?: return null
+        return generateSequence(leaf) { it.parent }
+            .takeWhile { it !is PsiFile }
+            .firstOrNull { it is PsiNamedElement && hierarchy.isMember(it) && leaf.textRange.contains(it.textOffset) }
+            ?.takeIf(LiteHierarchy::isOwn)
+    }
 }
