@@ -213,7 +213,8 @@ One language, JSX/TSX included.
 - **Dependencies**: the file's `package.json` (and its workspaces) → the declared packages found in **its own**
   `node_modules` (never a parent folder's), their dependencies, every `@types` package, and `typescript/lib` (else the
   global Node installation's). Nothing is installed: run `npm install` once. `node_modules` itself is excluded from
-  indexing; only those packages are indexed. Imports follow Node/TypeScript resolution: `exports`/`types`/`main`,
+  indexing; only those packages are indexed. A dependency name that is not a package name (`..`, `a/b/c`) is
+  ignored, so a `package.json` cannot make another folder a library. Imports follow Node/TypeScript resolution: `exports`/`types`/`main`,
   `@types/x`, `tsconfig.json` `paths`/`baseUrl`, `./a.js` → `a.ts`, `index.*`, `declare module "x"`.
 - **Inheritance**: Go to Implementation (Cmd/Ctrl+Alt+B, Cmd/Ctrl+Alt+Click) lists the classes implementing an interface, the interfaces
   extending it, the subclasses of a class and an object literal annotated with the type (`const x: Api = { … }`); for

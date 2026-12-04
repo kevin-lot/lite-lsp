@@ -140,12 +140,23 @@ class TsEnvironments(
             File(root, "node_modules/@types").listFiles()?.filter { it.isDirectory }?.forEach { queue += "@types/${it.name}" to root }
             while (queue.isNotEmpty() && found.size < MAX_PACKAGES) {
                 val (name, from) = queue.removeFirst()
-                if (name in found) continue
+                if (name in found || !isPackageName(name)) continue
                 val dir = locate(name, from, root) ?: continue
                 found[name] = dir
                 readJson(File(dir, "package.json"))?.let { json -> deps(json, dev = false).forEach { queue += it to dir } }
             }
             return found.values.map { it.canonicalPath }.distinct()
+        }
+
+        /**
+         * Whether [name] is a package name: one part, or `@scope/` and one part; never `.` or `..`, which would lead out of
+         * `node_modules` and make any folder a library root (SECURITY-REPORT.md, S12).
+         */
+        private fun isPackageName(name: String): Boolean {
+            val parts = name.split('/')
+            val scoped = parts.size == 2 && parts[0].startsWith("@")
+            if (parts.size != 1 && !scoped) return false
+            return parts.none { it.isEmpty() || it == "." || it == ".." || it == "@" || '\\' in it }
         }
 
         /** `node_modules/<name>` next to [from], then in its parents up to [root] (never above). */
