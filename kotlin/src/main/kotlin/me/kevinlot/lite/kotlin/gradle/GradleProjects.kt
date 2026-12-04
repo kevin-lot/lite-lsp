@@ -134,8 +134,8 @@ class GradleProjects(
         private val KOTLIN_MODULE = Regex("""kotlin\(\s*"([\w-]+)"\s*\)""")
         private val KOTLIN_PLUGIN = Regex("""(?:kotlin\(\s*"jvm"\s*\)|id\(\s*"org\.jetbrains\.kotlin\.jvm"\s*\))\s*version\s*"([^"]+)"""")
         private val CATALOG_LIB =
-            Regex("""(?m)^\s*[\w.\-]+\s*=\s*\{[^}]*module\s*=\s*"([\w.\-]+):([\w.\-]+)"[^}]*version(?:\.ref)?\s*=\s*"([^"]+)"""")
-        private val CATALOG_VERSION = Regex("""(?m)^\s*([\w.\-]+)\s*=\s*"([^"]+)"""")
+            Regex("""(?m)^[ \t]*[\w.\-]+\s*=\s*\{[^}]*module\s*=\s*"([\w.\-]+):([\w.\-]+)"[^}]*version(?:\.ref)?\s*=\s*"([^"]+)"""")
+        private val CATALOG_VERSION = Regex("""(?m)^[ \t]*([\w.\-]+)\s*=\s*"([^"]+)"""")
 
         fun getInstance(project: Project): GradleProjects = project.service()
 

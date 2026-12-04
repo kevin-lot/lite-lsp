@@ -178,7 +178,7 @@ object LiteModuleRoots {
         }
     }
 
-    private val PACKAGE = Regex("""^\s*package\s+([\w.]+)""", RegexOption.MULTILINE)
+    private val PACKAGE = Regex("""^[ \t]*package\s+([\w.]+)""", RegexOption.MULTILINE)
     private val JVM_SOURCES = setOf("java", "kt", "groovy", "scala")
 
     /**

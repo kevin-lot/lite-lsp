@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats
 
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
@@ -1510,5 +1511,28 @@ class FmtTest : FmtTestCase() {
                 myFixture.configureByText(name, text)
                 myFixture.doHighlighting()
             }
+    }
+
+    /** S5 (SECURITY-REPORT.md): many blank lines must take a time that grows with the lines, not with their square. */
+    fun `test many blank lines highlight and resolve in linear time`() {
+        val blank = "\n".repeat(20_000)
+        val times = listOf(
+            "main.tf" to "${blank}x = 1\n",
+            "Containerfile" to "FROM alpine\n${blank}RUN echo\n",
+            "Makefile" to "${blank}all:\n\techo\n",
+            "a.env" to "${blank}A=1\n",
+            "vars.scss" to "${blank}a { color: red; }\n",
+            "dashes.scss" to "-".repeat(20_000) + "\n",
+        )
+            .map { (name, text) ->
+                val start = System.nanoTime()
+                val file = myFixture.configureByText(name, text)
+                myFixture.doHighlighting()
+                PsiTreeUtil.findChildrenOfType(file, FmtWord::class.java).forEach { word ->
+                    word.references.forEach { (it as? PsiPolyVariantReference)?.multiResolve(false) }
+                }
+                name to (System.nanoTime() - start) / 1_000_000
+            }
+        assertTrue("ms per file: $times", times.all { it.second < 4_000 })
     }
 }

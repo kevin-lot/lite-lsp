@@ -15,7 +15,7 @@ import java.util.regex.Pattern
 /** `.env`: `${VAR}` / `$VAR` → `VAR=` (in the same file). */
 object Env : Format("Env", "Dotenv", "env") {
     override val lineComment = "#"
-    private val ASSIGNMENT = Regex("""(?m)^\s*(?:export\s+)?([A-Za-z_][\w.-]*)\s*=""")
+    private val ASSIGNMENT = Regex("""(?m)^[ \t]*(?:export\s+)?([A-Za-z_][\w.-]*)\s*=""")
     private const val NAME = """[A-Za-z_][\w.-]*(?=[ \t]*=)"""
     private val SINGLE_QUOTED = Regex("""'[^']*'""")
     private val VARIABLE = Regex("""\$\{?([A-Za-z_]\w*)""")

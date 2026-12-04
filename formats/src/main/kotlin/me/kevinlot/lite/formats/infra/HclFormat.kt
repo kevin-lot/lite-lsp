@@ -51,9 +51,9 @@ object Hcl : Format("Hcl", "HCL", "tf") {
         "dep" to "dependency",
         "include" to "include",
     )
-        .map { (kind, block) -> kind to Regex("""(?m)^\s*$block\s+"([^"]+)"""") }
+        .map { (kind, block) -> kind to Regex("""(?m)^[ \t]*$block\s+"([^"]+)"""") }
     private val LOCAL_KEY = Regex("""\s*([A-Za-z_][\w-]*)\s*=(?![=>])""")
-    private val LOCALS = Regex("""(?m)^\s*locals\s*\{""")
+    private val LOCALS = Regex("""(?m)^[ \t]*locals\s*\{""")
     private val NAMED_USE = Regex("""\b(var|local|module|dependency|include)\.([A-Za-z_][\w-]*)""")
     private val OBJECT_PATH = Regex("""\b(var|local)\.($HCL_NAME)((?:\.$HCL_NAME)+)""")
     private val PARSED = Key.create<CachedValue<HclFile>>("lite.hcl.parsed")
@@ -71,9 +71,9 @@ object Hcl : Format("Hcl", "HCL", "tf") {
     )
         .map { (pattern, kind) -> Regex(pattern) to kind }
     private val RESOURCE_USE = Regex("""(?<![\w.])([a-z][a-z0-9]*_[\w-]+)\.([A-Za-z_][\w-]*)""")
-    private val TFVARS_KEY = Regex("""(?m)^\s*([A-Za-z_][\w-]*)\s*=""")
+    private val TFVARS_KEY = Regex("""(?m)^[ \t]*([A-Za-z_][\w-]*)\s*=""")
     private val TYPED_BLOCKS = listOf("res" to "resource", "data" to "data", "ephemeral" to "ephemeral")
-        .map { (kind, block) -> kind to Regex("""(?m)^\s*$block\s+"([^"]+)"\s+"([^"]+)"""") }
+        .map { (kind, block) -> kind to Regex("""(?m)^[ \t]*$block\s+"([^"]+)"\s+"([^"]+)"""") }
     private val TYPED_USE = Regex("""\b(data|ephemeral)\.($HCL_NAME)\.($HCL_NAME)""")
 
     // where the attributes of `var.x.attribute` are written, and the kind they are declared as

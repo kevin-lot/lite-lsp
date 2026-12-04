@@ -22,17 +22,17 @@ import me.kevinlot.lite.formats.ranges
 object Dockerfile : Format("Dockerfile", "Dockerfile", "dockerfile") {
     override val lineComment = "#"
     override val nameCategories = setOf(Cat.WORD, Cat.VARIABLE, Cat.ATTRIBUTE, Cat.STRING, Cat.TEXT)
-    private val ARG = Regex("""(?mi)^\s*ARG\s+([A-Za-z_]\w*)""")
+    private val ARG = Regex("""(?mi)^[ \t]*ARG\s+([A-Za-z_]\w*)""")
 
     // the shell form of an instruction, after its flags (`RUN --mount=… make`)
     private val SHELL_FORM = Regex("""[ \t]*(?i:RUN|CMD|ENTRYPOINT)[ \t]+(?:--\S+[ \t]+)*""")
     private val HERE_DOCUMENT = Regex("""<<-?["']?(\w+)""")
-    private val ENV = Regex("""(?mi)^\s*ENV\s+(.*)$""")
+    private val ENV = Regex("""(?mi)^[ \t]*ENV\s+(.*)$""")
     private val ENV_NAME = Regex("""^([A-Za-z_]\w*)""")
     private val ENV_PAIR = Regex("""(?:^|\s)([A-Za-z_]\w*)=""")
-    private val FROM = Regex("""(?mi)^\s*FROM\s+([\w.-]+)""")
+    private val FROM = Regex("""(?mi)^[ \t]*FROM\s+([\w.-]+)""")
     private val FROM_FLAG = Regex("""--from=([\w.-]+)""")
-    private val STAGE = Regex("""(?mi)^\s*FROM\s+\S+\s+AS\s+([\w.-]+)""")
+    private val STAGE = Regex("""(?mi)^[ \t]*FROM\s+\S+\s+AS\s+([\w.-]+)""")
     private val VARIABLE = Regex("""\$\{?([A-Za-z_]\w*)""")
     override val rules = listOf(
         Rule(R.HASH, Cat.COMMENT, lineStart = true),

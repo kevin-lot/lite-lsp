@@ -19,7 +19,7 @@ internal object TomlLinks : Linker() {
     private val GLOB = Regex("""[*?\[{]""")
     private val MEMBERS = setOf("default-members", "exclude", "members")
     private val SECTIONS = mapOf("bundles" to "bundle", "libraries" to "library", "plugins" to "plugin", "versions" to "version")
-    private val WORKSPACE = Regex("""(?m)^\s*\[workspace[.\]]""")
+    private val WORKSPACE = Regex("""(?m)^[ \t]*\[workspace[.\]]""")
 
     override fun links(
         text: CharSequence,

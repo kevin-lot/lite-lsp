@@ -123,10 +123,13 @@ open class StyleFormat(
         val INCLUDE = Regex("""@include\s+([\w-]+)""")
         val MIXIN = Regex("""@mixin\s+([\w-]+)""")
         val NOT_A_FILE = Regex("^(?:[a-z]+:|//|#)")
-        val PROPERTY = Regex("""(--[\w-]+)\s*:""")
+
+        // Starts only where a name can start: inside a run of `-`, each position read the rest of the run again, so the
+        // time grew with the square of the run (SECURITY-REPORT.md, S5). `.block--mod:hover` is no longer a property.
+        val PROPERTY = Regex("""(?<![\w-])(--[\w-]++)\s*+:""")
         val PROPERTY_USE = Regex("""var\(\s*(--[\w-]+)""")
-        val SASS_INCLUDE = Regex("""(?m)^\s*\+\s*([\w-]+)""")
-        val SASS_MIXIN = Regex("""(?m)^\s*=\s*([\w-]+)""")
+        val SASS_INCLUDE = Regex("""(?m)^[ \t]*\+\s*([\w-]+)""")
+        val SASS_MIXIN = Regex("""(?m)^[ \t]*=\s*([\w-]+)""")
         val URL = Regex("""url\(\s*["']?([^"')\s]+)""")
         val VARIABLE = Regex("""\$([\w-]+)\s*:""")
         val VARIABLE_USE = Regex("""\$([\w-]+)""")

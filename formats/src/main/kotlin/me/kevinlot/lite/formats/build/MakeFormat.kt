@@ -92,7 +92,7 @@ object Make : Format("Make", "Makefile", "mk") {
     private val CONTINUATION = Regex("""\\\r?\n""")
     private val DEFINE = Regex("""(?m)^ *define\s+($NAME)""")
     private val DEFINE_BLOCK = Regex("""(?m)^ *define\b[\s\S]*?^ *endef\b""")
-    private val DIRECTIVE_NAME = Regex("""(?m)^\s*(?:ifdef|ifndef|undefine)\s+($NAME)\s*$""")
+    private val DIRECTIVE_NAME = Regex("""(?m)^[ \t]*(?:ifdef|ifndef|undefine)\s+($NAME)\s*$""")
     private val EXPORT = Regex("""(?m)^ *(?:export|unexport)[ \t]+([^\n#=]++)(?!=)""")
     private val INCLUDE = Regex("""(?m)^ *-?s?include[ \t]+([^\n#]+)""")
     private val LITERAL = Regex("""(?<!\$)[^$FILL$]+""")

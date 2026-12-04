@@ -35,7 +35,7 @@ object PluginDescriptors {
      * (SECURITY-REPORT.md, S4). A part in lower case never starts like a class, so giving one back changes no match.
      */
     private val CLASS = Regex("""[a-z_]\w*(?:\.[a-z_]\w*)*+(?:\.[A-Z]\w*)(?:[.$][A-Z]\w*)*+""")
-    private val PACKAGE = Regex("""^\s*package\s+([\w.]+)""", RegexOption.MULTILINE)
+    private val PACKAGE = Regex("""^[ \t]*package\s+([\w.]+)""", RegexOption.MULTILINE)
 
     fun isDescriptor(file: PsiFile?): Boolean = (file as? XmlFile)?.rootTag?.name == "idea-plugin"
 
