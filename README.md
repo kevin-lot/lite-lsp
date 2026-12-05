@@ -923,8 +923,9 @@ of formats; the others are one flat package (`me.kevinlot.lite.<module>`).
 ./gradlew runIde                     # sandbox IDE
 ```
 
-Gradle runs on Java 25, which is also the toolchain: the committed [`mise.toml`](mise.toml) pins it (Temurin 25;
-`mise install` once). With mise active in the shell, `./gradlew …` works as is; otherwise run
+Gradle runs on Java 25, which is also the toolchain: the committed [`mise.toml`](mise.toml) pins it (a full
+Temurin 25 version; `mise install` once), and [`mise.lock`](mise.lock) holds the checksum of each tool. After a change
+of `mise.toml`: `mise lock --platform linux-x64`. With mise active in the shell, `./gradlew …` works as is; otherwise run
 `mise exec -- ./gradlew …`. Without mise: `JAVA_HOME` = any JDK 25.
 
 The plugin compiles and is tested against IntelliJ IDEA `platformVersion` (`gradle.properties`): Gradle downloads it

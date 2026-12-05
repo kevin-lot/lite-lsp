@@ -2,6 +2,7 @@
 # Java 25 runs Gradle and is the toolchain. The IntelliJ IDEA the plugin compiles against is
 # `platformVersion` in gradle.properties, downloaded and cached by Gradle (see README.md, "Develop").
 [tools]
-java = "temurin-25"
+# The full version: mise.lock holds its checksum (`mise lock --platform linux-x64` after a change).
+java = "temurin-25.0.5.1+2.0.LTS"
 # Kotlin style (.editorconfig): run on the files a change touches, `ktlint --format <file>` (CLAUDE.md, "Conventions")
 ktlint = "1.8.0"

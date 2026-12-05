@@ -40,7 +40,7 @@ environment variables are not task inputs and the run would otherwise be up to d
 ## New machine
 
 No machine path is committed. The committed `mise.toml` pins Java 25 (Temurin; it runs Gradle and is the
-toolchain): `mise install` once. The IntelliJ IDEA the plugin compiles and is tested against is `platformVersion` in
+toolchain), with checksums in `mise.lock` (`mise lock --platform linux-x64` after a change): `mise install` once. The IntelliJ IDEA the plugin compiles and is tested against is `platformVersion` in
 `gradle.properties`, downloaded by Gradle on the first build and cached (`~/.gradle/caches`); CI
 (`.github/workflows/ci.yml`) runs the same build, and releases each pushed tag `v<version>` (see README, "Develop").
 Run Gradle as `mise exec -- ./gradlew …` (or plain `./gradlew` when mise is active in the shell). Offline pins (`testFrameworkVersion`, `instrumentCode`) are in README.md, "Develop".
