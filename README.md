@@ -940,16 +940,31 @@ The version is the last tag `v<version>`, described by git (`build.gradle.kts`):
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): every push and pull request runs `test buildPlugin`, and
 the security lint of the workflows ([zizmor](https://docs.zizmor.sh), its exceptions with their reason in
-[`.github/zizmor.yml`](.github/zizmor.yml)).
+[`.github/zizmor.yml`](.github/zizmor.yml)). A pushed tag `v<version>` becomes the release `v<version>`: the plugin zip and the
+`updatePlugins.xml` that IDEs read to update it (the `pluginRepository` task of `build.gradle.kts`). Pushing the tag is
+what publishes: `git tag v0.49.0 && git push origin v0.49.0`.
 
 Each Gradle project pins its resolved dependencies, the transitive ones too, in its `gradle.lockfile`. After a change of
 a version (a dependency, a Gradle plugin, `platformVersion`), `./gradlew lockDependencies --write-locks` writes them
 again. The CI scans them for known vulnerabilities ([osv-scanner](https://google.github.io/osv-scanner/)):
 [`osv-scanner.toml`](osv-scanner.toml) lists the accepted ones, each with its reason and the date it comes back. With
-the offline pins below, the locks are only checked loosely. A
-pushed tag `v<version>` becomes the release `v<version>`: the plugin zip and the `updatePlugins.xml` that IDEs read to
-update it (the `pluginRepository` task of `build.gradle.kts`). Pushing the tag is what publishes:
-`git tag v0.49.0 && git push origin v0.49.0`.
+the offline pins below, the locks are only checked loosely.
+
+Dependency agent
+([`.github/workflows/dependencies-github-agentic-workflow.md`](.github/workflows/dependencies-github-agentic-workflow.md)):
+each Monday, a GitHub Agentic Workflow asks Claude to update the tools of `mise.toml`, Gradle, the Gradle plugins and
+libraries, and `platformVersion`, one at a time, then to fix the known vulnerabilities. It opens or updates one pull
+request (branch `deps/github-agentic-workflow`). The agent can only read: a separate job writes the pull request,
+after a check for threats. It needs the `ANTHROPIC_API_KEY` secret of the repository. To change the agent, change the
+`.md` file, compile it, and commit the `.md` file and the `.lock.yml` file (never edit the `.lock.yml` file):
+
+```bash
+gh extension install github/gh-aw
+```
+
+```bash
+gh aw compile dependencies-github-agentic-workflow
+```
 
 Offline (`--offline`), when the Gradle cache lacks what the IDE build asks for:
 `ORG_GRADLE_PROJECT_testFrameworkVersion = "<cached version>"` pins the platform test framework, and
