@@ -4,7 +4,6 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.LocalFileSystem
-import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.psi.PsiFile
@@ -12,6 +11,7 @@ import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
+import me.kevinlot.lite.core.LiteFiles
 
 /** Where `package:` and `dart:` URIs lead: the `lib` folder of each package, the SDK and the Flutter engine. */
 class DartPackages(
@@ -55,7 +55,7 @@ class DartPackages(
                 val folders = generateSequence(dir.virtualFile) { it.parent }.take(12).toList()
                 val config = folders.firstNotNullOfOrNull { it.findFileByRelativePath(".dart_tool/package_config.json") }
                 val own = folders.mapNotNull { folder ->
-                    val name = folder.findChild("pubspec.yaml")?.let { NAME_LINE.find(VfsUtilCore.loadText(it))?.groupValues?.get(1) }
+                    val name = folder.findChild("pubspec.yaml")?.let(LiteFiles::loadText)?.let { NAME_LINE.find(it)?.groupValues?.get(1) }
                     folder.findChild("lib")?.let { lib -> name?.let { it to lib } }
                 }
                 // a package of the pub cache or the SDK has no configuration of its own, or one without the SDK: the project's last one fills in
@@ -76,7 +76,8 @@ class DartPackages(
         }
 
         private fun read(config: VirtualFile): DartPackages {
-            val json = runCatching { JsonParser.parseString(VfsUtilCore.loadText(config)) as? JsonObject }.getOrNull() ?: return NO_PACKAGES
+            val text = LiteFiles.loadText(config) ?: return NO_PACKAGES
+            val json = runCatching { JsonParser.parseString(text) as? JsonObject }.getOrNull() ?: return NO_PACKAGES
             val base = config.parent
 
             fun folder(uri: String?): VirtualFile? = when {

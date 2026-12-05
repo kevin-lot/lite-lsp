@@ -4,6 +4,7 @@ import com.google.gson.JsonParser
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
+import me.kevinlot.lite.core.LiteFiles
 
 private const val PARENT_DIR = "\${get_parent_terragrunt_dir()}"
 private const val PATH_FROM_INCLUDE = "\${path_relative_from_include()}"
@@ -127,7 +128,8 @@ private fun downloadedModuleDir(
 ): VirtualFile? {
     return generateSequence(file.parent) { it.parent }.firstNotNullOfOrNull { dir ->
         val manifest = dir.findFileByRelativePath(".terraform/modules/modules.json") ?: return@firstNotNullOfOrNull null
-        runCatching { JsonParser.parseString(VfsUtilCore.loadText(manifest)).asJsonObject.getAsJsonArray("Modules") }
+        val text = LiteFiles.loadText(manifest) ?: return@firstNotNullOfOrNull null
+        runCatching { JsonParser.parseString(text).asJsonObject.getAsJsonArray("Modules") }
             .getOrNull()
             ?.map { it.asJsonObject }
             ?.firstOrNull { it.get("Key")?.asString == name }

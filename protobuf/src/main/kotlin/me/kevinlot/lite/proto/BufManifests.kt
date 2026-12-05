@@ -1,8 +1,8 @@
 package me.kevinlot.lite.proto
 
-import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import me.kevinlot.lite.core.BuildManifests
+import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.ModuleRoots
 import me.kevinlot.lite.core.dirs
 
@@ -11,8 +11,9 @@ class BufManifests : BuildManifests() {
     override val manifests = setOf("buf.yaml")
 
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {
-        val text = VfsUtilCore.loadText(manifest)
-        val modules = MODULES.find(text)?.groupValues?.get(1) ?: return ModuleRoots(sources = manifest.parent.dirs(""))
+        val own = ModuleRoots(sources = manifest.parent.dirs(""))
+        val text = LiteFiles.loadText(manifest) ?: return own
+        val modules = MODULES.find(text)?.groupValues?.get(1) ?: return own
         return ModuleRoots(
             sources = manifest.parent.dirs(PATH.findAll(modules).map { it.groupValues[1].removePrefix("./").trimEnd('/') }.toList()),
         )
