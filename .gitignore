@@ -7,3 +7,12 @@ mise.local.toml
 # playground/build holds sources (build/common.mk), not build outputs
 !/playground/build/
 .DS_Store
+
+# Secret files, never committed by accident (SECURITY-REPORT.md, "secrets in the history")
+*.key
+*.p12
+*.pem
+.env
+.env.*
+.npmrc
+local.properties
