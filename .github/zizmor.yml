@@ -1,0 +1,8 @@
+# zizmor (the `audit` job of ci.yml): security lint of the workflows.
+rules:
+  # The release (a tag) restores the caches that `main` wrote (Gradle home, mise tools). Only a push to `main` writes
+  # them: whoever can do that can push a tag too, so a cache gives no more power. A pull request writes to its own
+  # scope only.
+  cache-poisoning:
+    ignore:
+      - ci.yml
