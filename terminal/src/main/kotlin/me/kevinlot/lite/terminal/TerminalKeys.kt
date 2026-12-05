@@ -81,7 +81,7 @@ class TerminalKeysInstaller : Disposable {
                     val key = event.awtEvent
                     val sequence = TerminalKeys.sequence(key.keyCode, key.modifiersEx) ?: return false
                     if (key.id == KeyEvent.KEY_PRESSED) {
-                        LOG.info("Lite terminal keys: reworked terminal, key ${key.keyCode} sent to the program")
+                        logSent("reworked", key.keyCode)
                         view.sendText(sequence)
                     }
                     return true
@@ -129,22 +129,17 @@ class TerminalKeysDispatcher : Disposable {
         if (widget != null) {
             sequence?.let {
                 widget.terminalStarter?.sendString(it, true)
-                sent("classic", event)
+                logSent("classic", event.keyCode)
             }
             return true
         }
         val view = reworkedView(focused) ?: return false
         sequence?.let {
             view.sendText(it)
-            sent("reworked", event)
+            logSent("reworked", event.keyCode)
         }
         return true
     }
-
-    private fun sent(
-        engine: String,
-        event: KeyEvent,
-    ) = LOG.info("Lite terminal keys: $engine terminal, key ${event.keyCode} sent to the program")
 
     private fun reworkedView(focused: Component): TerminalView? {
         return ProjectManager
@@ -178,3 +173,12 @@ class TerminalKeysStartup : ProjectActivity {
         }
     }
 }
+
+/**
+ * One line for each key sent to the program of [engine]'s terminal, at the debug level: a day of terminal use sends
+ * hundreds of keys, which would push out of `idea.log` the lines that a bug report needs.
+ */
+internal fun logSent(
+    engine: String,
+    keyCode: Int,
+) = Logger.getInstance(TerminalKeys::class.java).debug("Lite terminal keys: $engine terminal, key $keyCode sent to the program")

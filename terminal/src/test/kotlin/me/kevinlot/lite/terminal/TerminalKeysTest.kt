@@ -1,6 +1,8 @@
 package me.kevinlot.lite.terminal
 
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.diagnostic.DefaultLogger
+import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.terminal.frontend.view.TerminalKeyEventImpl
 import com.intellij.terminal.frontend.view.TerminalKeyEventsListener
@@ -17,6 +19,7 @@ import org.junit.Test
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
 import java.lang.reflect.Proxy
+import java.util.Collections
 import javax.swing.JPanel
 
 class TerminalKeysTest {
@@ -124,6 +127,32 @@ class TerminalKeysTest {
         assertTrue(terminal.press(KeyEvent.VK_W, ctrl))
         assertTrue(terminal.key(KeyEvent.KEY_RELEASED, KeyEvent.VK_W, ctrl))
         assertEquals(listOf("\u0017"), terminal.sent)
+    }
+
+    @Test
+    fun `a sent key writes no line to the log at the info level`() {
+        val terminal = FakeTerminal().also { TerminalKeysInstaller().install(it.view) }
+        val logged = Collections.synchronizedList(mutableListOf<String>())
+        val previous = Logger.getFactory()
+        Logger.setFactory { category ->
+            object : DefaultLogger(category) {
+                override fun info(message: String?) {
+                    logged.add("$category: $message")
+                }
+
+                override fun info(
+                    message: String?,
+                    t: Throwable?,
+                ) = info(message)
+            }
+        }
+        try {
+            assertTrue(terminal.press(KeyEvent.VK_R, ctrl))
+        } finally {
+            Logger.setFactory(previous)
+        }
+        assertEquals(listOf("\u0012"), terminal.sent)
+        assertEquals(emptyList<String>(), logged.toList())
     }
 }
 
