@@ -119,6 +119,7 @@ class ScalaParser : PsiParser {
         private var bracedStatement = -1 // offset of a statement that starts directly in `{ }`: a lambda there owns the rest of the block
         private var statementIndent = 0 // indentation of the line where the current statement starts
         private var regionColumn = -1 // column of the indentation region around the cursor; -1 inside braces
+        private var depth = 0 // nested expressions, types and patterns: past MAX_DEPTH the parser stops before the stack overflows
 
         private val text: CharSequence get() = b.originalText
         private val at get() = b.tokenType
@@ -867,6 +868,16 @@ class ScalaParser : PsiParser {
 
         /** Any type; false (nothing consumed) when no type is there. */
         private fun type(): Boolean {
+            if (tooDeep()) return true
+            depth++
+            try {
+                return anyType()
+            } finally {
+                depth--
+            }
+        }
+
+        private fun anyType(): Boolean {
             val m = b.mark()
             if (at(T.ARROW)) {
                 b.advanceLexer()
@@ -1050,7 +1061,9 @@ class ScalaParser : PsiParser {
 
         // ---------------------------------------------------------------- patterns
 
-        private fun pattern() {
+        private fun pattern() = nested { anyPattern() }
+
+        private fun anyPattern() {
             val m = b.mark()
             alternatives()
             m.done(E.PATTERN)
@@ -1185,7 +1198,9 @@ class ScalaParser : PsiParser {
             expr()
         }
 
-        fun expr() {
+        fun expr() = nested { anyExpr() }
+
+        private fun anyExpr() {
             when (at) {
                 kw("if") -> ifExpr()
                 kw("while") -> whileExpr()
@@ -1735,8 +1750,27 @@ class ScalaParser : PsiParser {
             m.done(E.CATCH)
         }
 
+        /** Bounds the recursion: past [MAX_DEPTH] nested constructs (`((((…`) the next token is an error, not a stack overflow (S26). */
+        private inline fun nested(parse: () -> Unit) {
+            if (tooDeep()) return
+            depth++
+            try {
+                parse()
+            } finally {
+                depth--
+            }
+        }
+
+        private fun tooDeep(): Boolean {
+            if (depth < MAX_DEPTH) return false
+            b.error("too deeply nested")
+            b.advanceLexer()
+            return true
+        }
+
         private companion object {
             const val GROUP_LOOKAHEAD = 400
+            const val MAX_DEPTH = 500
             const val UNIMPLEMENTED = "???"
             const val CONTEXT_ARROW = "?=>"
             const val CAPTURES = "^"
