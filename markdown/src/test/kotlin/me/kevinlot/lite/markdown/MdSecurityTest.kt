@@ -142,13 +142,69 @@ class MdSecurityTest : BasePlatformTestCase() {
     }
 
     fun `test the html filter takes linear time on hostile input`() {
-        val inputs = listOf("<!--", "<style>", "<a ", "<a b=\"", "<a b='c' ", "</", "<<", "<a\n", "<a \"").map { it.repeat(50_000 / it.length) }
+        val inputs = listOf("<!--", "<style>", "<a ", "<a b=\"", "<a b='c' ", "</", "<<", "<a\n", "<a \"").map {
+            it.repeat(50_000 / it.length)
+        }
         for (input in inputs) {
             val start = System.nanoTime()
             MdHtmlFilter.clean(input, null)
             val ms = (System.nanoTime() - start) / 1_000_000
             assertTrue("${input.take(8)}: $ms ms", ms < 1_000)
         }
+    }
+
+    /** S19: a small image file of the repository that decodes to gigabytes of pixels, or a link to a device, is not loaded. */
+    fun `test a local image bomb is not loaded`() {
+        val dir = FileUtil.createTempDirectory("lite-s19", null)
+        val bomb = File(dir, "bomb.png")
+        bomb.writeBytes(png(50_000, 50_000))
+        val zero = File(dir, "zero.png")
+        java.nio.file.Files.createSymbolicLink(zero.toPath(), File("/dev/zero").toPath())
+        val images = MdImages(emptyMap())
+        assertNull("a ${bomb.length()} bytes PNG of 50 000 x 50 000 pixels is loaded", images.get(bomb.toURI().toURL()))
+        assertNull("a link to /dev/zero is loaded", images.get(zero.toURI().toURL()))
+    }
+
+    /** S19: the local images of a page share the budget of pixels of the diagrams. */
+    fun `test the local images of a page share a budget of pixels`() {
+        val dir = FileUtil.createTempDirectory("lite-s19", null)
+        val first = File(dir, "first.png").apply { writeBytes(png(8_000, 5_000)) }
+        val second = File(dir, "second.png").apply { writeBytes(png(8_000, 5_000)) }
+        val images = MdImages(emptyMap())
+        assertNotNull("an image of 40 million pixels is not loaded", images.get(first.toURI().toURL()))
+        assertNotNull("an image that was loaded is not loaded again", images.get(first.toURI().toURL()))
+        assertNull("80 million pixels are loaded in one page", images.get(second.toURI().toURL()))
+    }
+
+    /** A PNG of [width] x [height] black pixels, one bit each: a few hundred KB on disk for 2.5 billion pixels. */
+    private fun png(
+        width: Int,
+        height: Int,
+    ): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val data = java.io.DataOutputStream(out)
+
+        fun chunk(
+            type: String,
+            body: ByteArray,
+        ) {
+            val crc = java.util.zip.CRC32().apply { update(type.toByteArray()) }.apply { update(body) }
+            data.writeInt(body.size)
+            data.write(type.toByteArray())
+            data.write(body)
+            data.writeInt(crc.value.toInt())
+        }
+        data.write(byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10))
+        val header = java.nio.ByteBuffer.allocate(13).putInt(width).putInt(height).put(byteArrayOf(1, 0, 0, 0, 0))
+        chunk("IHDR", header.array())
+        val pixels = java.io.ByteArrayOutputStream()
+        java.util.zip.DeflaterOutputStream(pixels, java.util.zip.Deflater(9)).use { z ->
+            val row = ByteArray(1 + (width + 7) / 8)
+            repeat(height) { z.write(row) }
+        }
+        chunk("IDAT", pixels.toByteArray())
+        chunk("IEND", ByteArray(0))
+        return out.toByteArray()
     }
 
     private companion object {

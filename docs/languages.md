@@ -382,7 +382,9 @@ sh, bash and zsh. A script without extension is recognised by its `#!` line (int
   an image over 16 million pixels). Diagrams stay in memory; no file is written.
 - **Limits**: in the editor, indented code blocks are plain text, and a `---` line right under a paragraph line is a
   level-2 header, as on GitHub. In the
-  preview: remote images are not downloaded and SVG images are not drawn (both become links), CSS is basic (Swing's
+  preview: remote images are not downloaded and SVG images are not drawn (both become links), a local image shows as
+  its text when it is not a regular file, is over 32 MB, or would bring the page over 64 million pixels with the
+  diagrams, CSS is basic (Swing's
   HTML 3.2), no math, no scroll synchronization with the editor.
 
 ### HTML
