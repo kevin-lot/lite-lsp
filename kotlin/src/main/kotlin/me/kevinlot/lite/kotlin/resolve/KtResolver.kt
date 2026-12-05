@@ -205,17 +205,33 @@ object KtResolver {
         else -> Namespace.Decl(target)
     }
 
+    /** A loop over the parts, not a call for each: `a.b.c.…` of 3 000 parts overflowed the stack (SECURITY-REPORT.md, S28). */
     private fun qualifiedNamespace(receiver: PsiElement): List<Namespace> {
-        val inner = receiver.children.filter { it is KtElement }
-        val head = inner.firstOrNull() ?: return emptyList()
-        val tail = inner.getOrNull(1) as? KtNameReferenceExpression ?: return emptyList()
-        return namespaceOf(head).flatMap { ns ->
-            namespaceMember(ns, tail.referencedName.orEmpty(), tail, call = false).mapNotNull { t ->
-                when {
-                    t is PsiPackage -> Namespace.Pkg(t.qualifiedName)
-                    isTypeLike(t) -> Namespace.Decl(t)
-                    else -> null
-                }
+        val tails = ArrayDeque<KtNameReferenceExpression>()
+        var head = receiver
+        while (head.node.elementType == N.DOT_QUALIFIED_EXPRESSION) {
+            val inner = head.children.filter { it is KtElement }
+            head = inner.firstOrNull() ?: return emptyList()
+            tails.addFirst(inner.getOrNull(1) as? KtNameReferenceExpression ?: return emptyList())
+        }
+        var namespaces = namespaceOf(head)
+        for (tail in tails) {
+            if (namespaces.isEmpty()) return namespaces
+            namespaces = namespaces.flatMap { typeLikeMembers(it, tail) }
+        }
+        return namespaces
+    }
+
+    /** The packages and types named [tail] in [ns]: the parts of a qualified namespace. */
+    private fun typeLikeMembers(
+        ns: Namespace,
+        tail: KtNameReferenceExpression,
+    ): List<Namespace> {
+        return namespaceMember(ns, tail.referencedName.orEmpty(), tail, call = false).mapNotNull { t ->
+            when {
+                t is PsiPackage -> Namespace.Pkg(t.qualifiedName)
+                isTypeLike(t) -> Namespace.Decl(t)
+                else -> null
             }
         }
     }
