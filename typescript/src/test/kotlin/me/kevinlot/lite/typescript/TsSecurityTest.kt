@@ -16,4 +16,19 @@ class TsSecurityTest : BasePlatformTestCase() {
         File(project, "package.json").writeText(names.joinToString(", ", "{ \"dependencies\": { ", " } }") { "\"$it\": \"1\"" })
         assertEquals(listOf(File(project, "node_modules/lib").canonicalPath), TsEnvironments.packagesOf(project))
     }
+
+    /** S18: a link in `node_modules` to a folder outside the project makes this folder a library root, which the IDE indexes. */
+    fun `test a link in node_modules leads only to a package of that name`() {
+        val base = FileUtil.createTempDirectory("lite", null)
+        val home = File(base, "home").apply { mkdirs() }
+        File(home, "secret.txt").writeText("fake secret for a test\n")
+        val linked = File(base, "linked").apply { mkdirs() }
+        File(linked, "package.json").writeText("{ \"name\": \"linked\" }")
+        val project = File(base, "project")
+        File(project, "node_modules").mkdirs()
+        File(project, "package.json").writeText("{ \"dependencies\": { \"home\": \"1\", \"linked\": \"1\" } }")
+        java.nio.file.Files.createSymbolicLink(File(project, "node_modules/home").toPath(), home.toPath())
+        java.nio.file.Files.createSymbolicLink(File(project, "node_modules/linked").toPath(), linked.toPath())
+        assertEquals(listOf(linked.canonicalPath), TsEnvironments.packagesOf(project))
+    }
 }

@@ -167,11 +167,24 @@ class TsEnvironments(
         ): File? {
             var dir: File? = from
             while (dir != null) {
-                File(dir, "node_modules/$name").takeIf { it.isDirectory }?.let { return it }
+                File(dir, "node_modules/$name").takeIf { it.isDirectory && isPackageOf(it, name, root) }?.let { return it }
                 if (dir.path == root.path) return null
                 dir = dir.parentFile
             }
             return null
+        }
+
+        /**
+         * Whether [dir] is the package [name]: a folder inside [root] (pnpm links into `node_modules/.pnpm`), or one whose
+         * `package.json` has this name (`npm link`). Another link would make any folder a library root (SECURITY-REPORT.md, S18).
+         */
+        private fun isPackageOf(
+            dir: File,
+            name: String,
+            root: File,
+        ): Boolean {
+            if (dir.canonicalFile.startsWith(root.canonicalFile)) return true
+            return readJson(File(dir, "package.json"))?.get("name")?.takeIf { it.isJsonPrimitive }?.asString == name
         }
 
         private fun deps(
