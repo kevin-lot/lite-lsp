@@ -31,4 +31,16 @@ class TsSecurityTest : BasePlatformTestCase() {
         java.nio.file.Files.createSymbolicLink(File(project, "node_modules/linked").toPath(), linked.toPath())
         assertEquals(listOf(linked.canonicalPath), TsEnvironments.packagesOf(project))
     }
+
+    /** S21: a `workspaces` pattern out of the project makes the packages of another project library roots. */
+    fun `test a workspace never leaves the project`() {
+        val base = FileUtil.createTempDirectory("lite", null)
+        val other = File(base, "other/app")
+        File(other, "node_modules/lib").mkdirs()
+        File(other, "node_modules/lib/package.json").writeText("{ \"name\": \"lib\" }")
+        File(other, "package.json").writeText("{ \"dependencies\": { \"lib\": \"1\" } }")
+        val project = File(base, "project").apply { mkdirs() }
+        File(project, "package.json").writeText("{ \"workspaces\": [\"../other/*\", \"../other/app\"] }")
+        assertEquals(emptyList<String>(), TsEnvironments.packagesOf(project))
+    }
 }

@@ -159,16 +159,19 @@ class TsEnvironments(
             return parts.none { it.isEmpty() || it == "." || it == ".." || it == "@" || '\\' in it }
         }
 
-        /** `node_modules/<name>` next to [from], then in its parents up to [root] (never above). */
+        /**
+         * `node_modules/<name>` next to [from], then in its parents up to [root] (never above). A [from] out of [root] finds
+         * nothing: the packages of another project would become library roots (SECURITY-REPORT.md, S21).
+         */
         private fun locate(
             name: String,
             from: File,
             root: File,
         ): File? {
+            val top = root.toPath().normalize()
             var dir: File? = from
-            while (dir != null) {
+            while (dir != null && dir.toPath().normalize().startsWith(top)) {
                 File(dir, "node_modules/$name").takeIf { it.isDirectory && isPackageOf(it, name, root) }?.let { return it }
-                if (dir.path == root.path) return null
                 dir = dir.parentFile
             }
             return null
@@ -195,7 +198,10 @@ class TsEnvironments(
                 .flatMap { json.getAsJsonObject(it)?.keySet().orEmpty() }
         }
 
-        /** `"workspaces"` patterns (or `{ "packages": [...] }`): one level of `*` is expanded. */
+        /**
+         * `"workspaces"` patterns (or `{ "packages": [...] }`): one level of `*` is expanded. Only the folders inside [root]:
+         * a pattern that starts with `../` would list the other projects of the user (SECURITY-REPORT.md, S21).
+         */
         private fun workspaces(root: File): List<File> {
             val json = readJson(File(root, "package.json")) ?: return emptyList()
             val ws = json.get("workspaces") ?: return emptyList()
@@ -204,12 +210,15 @@ class TsEnvironments(
                 else -> ws
             }
             val patterns = packages?.takeIf { it.isJsonArray }?.asJsonArray?.map { it.asString }.orEmpty()
-            return patterns.flatMap { p ->
-                when {
-                    p.endsWith("/*") -> File(root, p.removeSuffix("/*")).listFiles()?.filter { File(it, "package.json").isFile }.orEmpty()
-                    else -> listOf(File(root, p)).filter { File(it, "package.json").isFile }
+            val home = root.canonicalFile
+            return patterns
+                .flatMap { p ->
+                    when {
+                        p.endsWith("/*") -> File(root, p.removeSuffix("/*")).listFiles()?.toList().orEmpty()
+                        else -> listOf(File(root, p))
+                    }
                 }
-            }
+                .filter { File(it, "package.json").isFile && it.canonicalFile.startsWith(home) }
         }
 
         /** The project's `typescript/lib`, else the one installed globally next to `node`. */
