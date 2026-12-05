@@ -28,7 +28,9 @@ object JFlex : Format("JFlex", "JFlex", "flex") {
     // else each `[` of `[a[a[a…` reads the line (SECURITY-REPORT.md, S24).
     private const val CLASS = """\[$CLASS_TEXT(?:\[$CLASS_TEXT]$CLASS_TEXT)*+]|\[(?:\\.|[^\]\\\n]){0,256}+]"""
     private const val NAME = """[A-Za-z_]\w*"""
-    private const val STATE_LIST = """<[ \t]*$NAME(?:[ \t]*,[ \t]*$NAME)*[ \t]*>"""
+
+    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+    private const val STATE_LIST = """<[ \t]*$NAME(?:[ \t]*,[ \t]*$NAME)*+[ \t]*>"""
     private val JAVA_KEYWORDS = listOf(
         "boolean",
         "break",

@@ -32,7 +32,9 @@ object Bnf : Format("Bnf", "Grammar-Kit BNF", "bnf") {
     private const val KEY_AHEAD = """(?=[ \t]*(?:\([^()\n]*\))?[ \t]*=(?!=))"""
 
     private val DEAD_TEXT = Regex("""${R.SLASH}|${R.BLOCK}|${R.DQ}|${R.SQ}""")
-    private val RULE = Regex("""(?m)^[ \t]*(?:$MODIFIER[ \t]+)*($NAME)[ \t]*::=""")
+
+    // at most 8 turns, not possessive: a rule can be named `meta`; `*` overflowed the stack on a long line (S27)
+    private val RULE = Regex("""(?m)^[ \t]*(?:$MODIFIER[ \t]+){0,8}($NAME)[ \t]*::=""")
     private val TOKENS = Regex("""(?<![\w.])tokens[ \t]*=[ \t]*\[""")
     private val TOKEN = Regex("""(?<![\w.])($NAME)[ \t]*=[ \t]*(${R.DQ}|${R.SQ})""")
     private val WORD = Regex("""(?<![\w.])$NAME(?!\w)""")

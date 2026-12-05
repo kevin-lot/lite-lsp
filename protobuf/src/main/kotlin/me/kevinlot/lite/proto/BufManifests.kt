@@ -20,8 +20,8 @@ class BufManifests : BuildManifests() {
     }
 
     private companion object {
-        /** The block of `modules:`, up to the next top-level key. */
-        val MODULES = Regex("""(?m)^modules:\s*\n((?:[ \t-].*\n?)*)""")
+        /** The block of `modules:`, up to the next top-level key; possessive, else a long list overflowed the stack (S27). */
+        val MODULES = Regex("""(?m)^modules:\s*\n((?:[ \t-].*\n?)*+)""")
         val PATH = Regex("""\bpath:\s*["']?([^"'\s#]+)""")
     }
 }

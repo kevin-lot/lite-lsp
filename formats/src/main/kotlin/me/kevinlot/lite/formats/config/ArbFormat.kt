@@ -31,7 +31,9 @@ object Arb : Format("Arb", "ARB", "arb") {
 /** A message is declared once per locale: the files beside this one hold the same keys. */
 internal object ArbLinks : Linker() {
     private const val KIND = "message:"
-    private val TOKEN = Regex(""""((?:[^"\\\n]|\\.)*)"(\s*:)?|[{}\[\]]""")
+
+    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+    private val TOKEN = Regex(""""([^"\\\n]*+(?:\\.[^"\\\n]*+)*+)"(\s*:)?|[{}\[\]]""")
 
     override fun links(
         text: CharSequence,

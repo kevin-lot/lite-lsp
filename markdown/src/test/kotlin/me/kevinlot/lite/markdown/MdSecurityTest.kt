@@ -4,10 +4,12 @@ import com.intellij.ide.browsers.BrowserLauncher
 import com.intellij.ide.browsers.BrowserLauncherAppless
 import com.intellij.ide.browsers.WebBrowser
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.editor.highlighter.EditorHighlighterFactory
 import com.intellij.openapi.fileEditor.TextEditorWithPreview
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.io.FileUtil
+import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.testFramework.replaceService
@@ -233,5 +235,15 @@ class MdSecurityTest : BasePlatformTestCase() {
     private companion object {
         /** 64 MB of RGB pixels. */
         const val MAX_DIAGRAM_PIXELS = 16_000_000L
+    }
+
+    /** S27: the task and autolink regexes repeat a group for each `>` or domain part: a long line overflows the stack. */
+    fun `test a long quote or autolink does not overflow the stack`() {
+        val lines = listOf("> ".repeat(10_000) + "- [ ] x", "<a@" + "b.".repeat(10_000) + "b>")
+        val errors = lines.mapNotNull { text ->
+            val highlighter = EditorHighlighterFactory.getInstance().createEditorHighlighter(project, LightVirtualFile("a.md", text))
+            runCatching { highlighter.setText(text) }.exceptionOrNull()?.let { "${text.take(4)}: ${it.javaClass.simpleName}" }
+        }
+        assertEquals(emptyList<String>(), errors)
     }
 }

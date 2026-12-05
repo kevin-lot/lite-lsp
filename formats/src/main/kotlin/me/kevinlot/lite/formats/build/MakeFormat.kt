@@ -40,7 +40,9 @@ object Make : Format("Make", "Makefile", "mk") {
     private val DIRECTIVE = Regex("""(?:ifeq|ifneq|ifdef|ifndef|else|endif)\b""")
     override val lineComment = "#"
     private const val FILL = '\u0000'
-    private const val MODIFIERS = """(?:(?:override|export|private)\s+)*"""
+
+    // at most 3 turns, not possessive: a variable can be named `export`; `*` overflowed the stack on a long line (S27)
+    private const val MODIFIERS = """(?:(?:override|export|private)\s+){0,3}"""
     private const val NAME = """[A-Za-z_][\w.-]*"""
     private const val OPERATOR = """(?::::=|::=|:=|\?=|\+=|!=|=)"""
     private val FUNCTIONS = listOf(

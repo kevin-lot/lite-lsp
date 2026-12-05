@@ -25,7 +25,8 @@ object Dockerfile : Format("Dockerfile", "Dockerfile", "dockerfile") {
     private val ARG = Regex("""(?mi)^[ \t]*ARG\s+([A-Za-z_]\w*)""")
 
     // the shell form of an instruction, after its flags (`RUN --mount=… make`)
-    private val SHELL_FORM = Regex("""[ \t]*(?i:RUN|CMD|ENTRYPOINT)[ \t]+(?:--\S+[ \t]+)*""")
+    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+    private val SHELL_FORM = Regex("""[ \t]*(?i:RUN|CMD|ENTRYPOINT)[ \t]+(?:--\S+[ \t]+)*+""")
     private val HERE_DOCUMENT = Regex("""<<-?["']?(\w+)""")
     private val ENV = Regex("""(?mi)^[ \t]*ENV\s+(.*)$""")
     private val ENV_NAME = Regex("""^([A-Za-z_]\w*)""")

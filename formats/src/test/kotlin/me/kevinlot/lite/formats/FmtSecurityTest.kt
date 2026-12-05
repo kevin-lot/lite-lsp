@@ -66,4 +66,32 @@ class FmtSecurityTest : BasePlatformTestCase() {
             .exceptionOrNull()
         assertNull("$annotated", annotated)
     }
+
+    /** S27: a repeated group that is not possessive takes one stack frame per turn, so one long line overflows the stack. */
+    fun `test a long line does not overflow the stack`() {
+        val n = 10_000
+        val files = listOf(
+            "a.arb" to "{ \"a\": \"" + "x".repeat(4 * n) + "\" }",
+            "a.dockerfile" to "RUN " + "--a ".repeat(n) + "x",
+            "a.fish" to "set " + "-a ".repeat(n) + "x",
+            "a.flex" to "<" + "a,".repeat(n) + "a> x",
+            "a.log" to "at " + "a/".repeat(n) + "a.b(A.java:1)",
+            "a.mk" to "override ".repeat(n) + "a = 1",
+            "a.rego" to "package " + "a.".repeat(n) + "a",
+            "a.tf" to "a " + "\" \" ".repeat(n),
+            "a.tf" to "b = var.a" + ".a".repeat(n),
+            "a.yaml" to "a: " + "&a ".repeat(n) + "|",
+            "package.json" to "{ \"scripts\": { \"a\": \"npm run " + "-a ".repeat(n) + "b\" } }",
+        )
+        val errors = files.mapNotNull { (name, text) ->
+            runCatching {
+                lex(name, text + "\n")
+                myFixture.configureByText(name, text + "\n")
+                myFixture.doHighlighting()
+            }
+                .exceptionOrNull()
+                ?.let { "$name ${text.take(8)}: ${it.javaClass.simpleName}" }
+        }
+        assertEquals(emptyList<String>(), errors)
+    }
 }
