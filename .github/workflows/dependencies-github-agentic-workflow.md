@@ -3,7 +3,7 @@
 # platformVersion each Monday with Claude (Sonnet, low effort): one version at a time, then the known vulnerabilities.
 # One pull request (branch deps/github-agentic-workflow). The agent can only read: a separate job writes the pull
 # request, after a check for threats.
-# Compile with `gh aw compile dependencies-github-agentic-workflow` (README, "Develop").
+# Compile with `gh aw compile dependencies-github-agentic-workflow` (docs/development.md).
 checkout:
   # The branch of the open pull request, to add commits to it.
   fetch: ["*"]
@@ -90,7 +90,7 @@ tools:
 
 # Update the dependencies
 
-Read CLAUDE.md and README.md ("Develop") first and follow them. Your branch is `deps/github-agentic-workflow`.
+Read CLAUDE.md and docs/development.md first and follow them. Your branch is `deps/github-agentic-workflow`.
 
 "The check" is `xvfb-run --auto-servernum ./gradlew --continue --quiet buildPlugin test`: every test of every module,
 and the plugin zip. After each change of a version below, run `./gradlew lockDependencies --write-locks` (the

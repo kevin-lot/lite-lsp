@@ -13,7 +13,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import java.io.File
 
 /**
- * What the real-world corpus tests share (`LITE_<X>_CORPUS=<dir:dir>`, README › Develop): the directories, their files,
+ * What the real-world corpus tests share (`LITE_<X>_CORPUS=<dir:dir>`, docs/development.md): the directories, their files,
  * the first syntax error of a file, and the references with their targets that `LITE_<X>_TARGETS=<file>` writes, to `diff`
  * the resolution of two versions.
  */
