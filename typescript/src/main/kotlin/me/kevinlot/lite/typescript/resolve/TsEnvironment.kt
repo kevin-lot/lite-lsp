@@ -27,6 +27,7 @@ import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import me.kevinlot.lite.core.LiteEnvironment
 import me.kevinlot.lite.core.LiteFiles
+import me.kevinlot.lite.core.LiteGenerations
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.LiteLibraryRoots
 import me.kevinlot.lite.core.ProjectLayout
@@ -53,6 +54,7 @@ class TsEnvironments(
 ) : LiteEnvironment {
     val modificationTracker = SimpleModificationTracker()
     private val envs = ConcurrentHashMap<String, TsProjectEnv>()
+    private val generations = LiteGenerations()
     private val loading = ConcurrentHashMap.newKeySet<String>()
 
     fun envFor(file: VirtualFile?): TsProjectEnv? = file?.let { projectRoot(it) }?.let { envs[it] }
@@ -72,10 +74,13 @@ class TsEnvironments(
         ApplicationManager.getApplication().executeOnPooledThread { load(root) }
     }
 
-    /** A manifest or lock file changed (`npm install`): the dependencies of its project are read again. */
+    /**
+     * A manifest or lock file changed (`npm install`): the dependencies of its project are read again, also while a load
+     * runs, which may have read the files before the change (SECURITY-REPORT.md, S31).
+     */
     override fun reload(changed: Collection<String>) {
         val dirs = changed.map { it.substringBeforeLast('/') }
-        envs.keys.filter { root -> dirs.any { it == root || it.startsWith("$root/") } }.filter { loading.add(it) }.forEach { root ->
+        envs.keys.filter { root -> dirs.any { it == root || it.startsWith("$root/") } }.forEach { root ->
             ApplicationManager.getApplication().executeOnPooledThread { load(root) }
         }
     }
@@ -87,8 +92,10 @@ class TsEnvironments(
 
     private fun load(root: String) {
         try {
+            val number = generations.next(root)
             val env = TsProjectEnv(root, packagesOf(File(root)), stdlibOf(File(root)))
-            envs[root] = env
+            // a load that started before a newer one writes nothing (SECURITY-REPORT.md, S31, S32)
+            if (!generations.ifLatest(root, number) { envs[root] = env }) return
             LOG.info("lite: js project $root, ${env.packages.size} packages, stdlib=${env.stdlib}")
             publish()
         } catch (e: Exception) {

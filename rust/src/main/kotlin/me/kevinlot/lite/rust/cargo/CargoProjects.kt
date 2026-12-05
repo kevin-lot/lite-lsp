@@ -22,6 +22,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.psi.PsiManager
 import me.kevinlot.lite.core.LiteEnvironment
+import me.kevinlot.lite.core.LiteGenerations
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.LiteLibraryRoots
 import me.kevinlot.lite.rust.resolve.RsLibraryOracle
@@ -75,6 +76,7 @@ class CargoProjects(
 
     /** Manifest path -> crates of its workspace (`cargo metadata` output), loaded on demand. */
     private val loaded = java.util.concurrent.ConcurrentHashMap<String, CargoWorkspace>()
+    private val generations = LiteGenerations()
 
     /** Manifests already covered by a loaded workspace (members), or currently loading. */
     private val known = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -127,13 +129,15 @@ class CargoProjects(
     private fun load(manifest: File) {
         if (!TrustedProjects.isProjectTrusted(project)) return waitForTrust(manifest)
         try {
+            val number = generations.next(manifest.path)
             if (!stdlibLoaded) {
                 stdlib = sysrootLibrary(manifest.parent)
                 stdlibLoaded = true
             }
             val json = runCargoMetadata(manifest.parent)?.let { JsonParser.parseString(it).asJsonObject } ?: return
             val ws = parseMetadata(json, stdlib)
-            loaded[manifest.path] = ws
+            // a load that started before a newer one writes nothing (SECURITY-REPORT.md, S31, S32)
+            if (!generations.ifLatest(manifest.path, number) { loaded[manifest.path] = ws }) return
             known += memberManifests(json)
             LOG.info(
                 "lite: loaded ${manifest.path}: ${ws.crates.count {

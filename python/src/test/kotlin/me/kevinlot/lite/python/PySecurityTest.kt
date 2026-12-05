@@ -5,6 +5,7 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFileSystem
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.python.resolve.PyEnvironments
+import me.kevinlot.lite.python.resolve.PyProjectEnv
 import java.io.File
 import kotlin.io.path.createTempDirectory
 
@@ -81,5 +82,32 @@ class PySecurityTest : BasePlatformTestCase() {
         val load = PyEnvironments::class.java.getDeclaredMethod("load", String::class.java, VirtualFileSystem::class.java)
         load.isAccessible = true
         load.invoke(PyEnvironments.getInstance(project), root.path, LocalFileSystem.getInstance())
+    }
+
+    /** S31: a manifest that changes while its project loads is not read again: the project keeps the old venv. */
+    fun `test a change during a load is read after it`() {
+        val root = createTempDirectory("lite-s31").toFile()
+        try {
+            File(root, "pyproject.toml").writeText("[project]\nname = \"p\"\n")
+            File(root, ".venv/pyvenv.cfg").apply { parentFile.mkdirs() }.writeText("home = /usr/bin\n")
+            val site = File(root, ".venv/lib/python3.12/site-packages").apply { mkdirs() }
+            val envs = PyEnvironments.getInstance(project)
+            // the state of a load that read the project before the venv was made and is still running
+            val fields = PyEnvironments::class.java.declaredFields.associateBy { it.name }.onEach { it.value.isAccessible = true }
+
+            @Suppress("UNCHECKED_CAST")
+            val known = fields.getValue("envs").get(envs) as MutableMap<String, PyProjectEnv>
+            known[root.path] = PyProjectEnv(root.path, listOf(root.path), emptyList())
+            @Suppress("UNCHECKED_CAST")
+            val loading = fields.getValue("loading").get(envs) as MutableSet<String>
+            loading += root.path
+            envs.reload(listOf("${root.path}/pyproject.toml"))
+            loading -= root.path
+            val deadline = System.currentTimeMillis() + 5_000
+            while (site.path !in known.getValue(root.path).libraryRoots && System.currentTimeMillis() < deadline) Thread.sleep(50)
+            assertTrue(known.getValue(root.path).libraryRoots.toString(), site.path in known.getValue(root.path).libraryRoots)
+        } finally {
+            root.deleteRecursively()
+        }
     }
 }

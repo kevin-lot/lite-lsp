@@ -17,6 +17,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileSystem
 import me.kevinlot.lite.core.LiteEnvironment
 import me.kevinlot.lite.core.LiteFiles
+import me.kevinlot.lite.core.LiteGenerations
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.LiteLibraryRoots
 import java.io.File
@@ -42,6 +43,7 @@ class PyEnvironments(
 
     /** Roots whose environment a test set: a load never replaces it. */
     private val fixed = ConcurrentHashMap.newKeySet<String>()
+    private val generations = LiteGenerations()
     private val loading = ConcurrentHashMap.newKeySet<String>()
 
     /** Import roots for [file], in lookup order: project sources first, then venv, then stdlib. */
@@ -68,9 +70,12 @@ class PyEnvironments(
         ApplicationManager.getApplication().executeOnPooledThread { load(root, file.fileSystem) }
     }
 
-    /** A manifest changed: the project in its folder is inspected again (its `src/`, its venv). */
+    /**
+     * A manifest changed: the project in its folder is inspected again (its `src/`, its venv), also while a load runs,
+     * which may have read the files before the change (SECURITY-REPORT.md, S31).
+     */
     override fun reload(changed: Collection<String>) {
-        changed.map { it.substringBeforeLast('/') }.filter { envs.containsKey(it) && loading.add(it) }.forEach { root ->
+        changed.map { it.substringBeforeLast('/') }.filter { envs.containsKey(it) }.forEach { root ->
             ApplicationManager.getApplication().executeOnPooledThread { load(root, LocalFileSystem.getInstance()) }
         }
     }
@@ -87,12 +92,14 @@ class PyEnvironments(
     ) {
         try {
             if (root in fixed) return
+            val number = generations.next(root)
             val venv = listOf(".venv", "venv", "env").map { File(root, it) }.firstOrNull { File(it, "pyvenv.cfg").isFile }
             val site = venv?.let(::sitePackages).orEmpty()
             val stdlib = venv?.let(::venvStdlib) ?: systemStdlib
             val sources = listOf(root) + listOf("$root/src").filter { fs.findFileByPath(it)?.isDirectory == true }
             val env = PyProjectEnv(root, sources, site.map { it.path } + listOfNotNull(stdlib))
-            envs[root] = env
+            // a load that started before a newer one writes nothing (SECURITY-REPORT.md, S31, S32)
+            if (!generations.ifLatest(root, number) { envs[root] = env }) return
             LOG.info("lite: python project $root, venv=${venv?.name}, stdlib=$stdlib, ${site.size} site-packages")
             publish()
         } catch (e: Exception) {
