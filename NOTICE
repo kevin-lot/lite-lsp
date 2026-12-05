@@ -2,9 +2,13 @@ Lite
 Copyright 2026 Kevin Lot
 
 This product includes code from other projects, each under its own license:
+- Dart plugin (Apache 2.0): dart/THIRD_PARTY_LICENSE-dart-intellij.txt
+- EmmyLua (Apache 2.0): lua/THIRD_PARTY_LICENSE-emmylua.txt
+- intellij-community (Apache 2.0): groovy/THIRD_PARTY_LICENSE-intellij-community.txt,
+  python/THIRD_PARTY_LICENSE-intellij-community.txt, shell/THIRD_PARTY_LICENSE-intellij-community.txt
 - intellij-rust (MIT): rust/THIRD_PARTY_LICENSE-intellij-rust.txt
 - Kotlin compiler (Apache 2.0): kotlin/THIRD_PARTY_LICENSE-kotlin.txt
-- intellij-community (Apache 2.0): python/THIRD_PARTY_LICENSE-intellij-community.txt
-- Dart plugin (Apache 2.0): dart/THIRD_PARTY_LICENSE-dart-intellij.txt
 - protoeditor (Apache 2.0): protobuf/THIRD_PARTY_LICENSE-protoeditor.txt
 - Protocol Buffers well-known types (BSD-3-Clause): protobuf/THIRD_PARTY_LICENSE-protobuf.txt
+
+In the plugin, this file, LICENSE and the files above are in the META-INF folder of its jar, at the same paths.

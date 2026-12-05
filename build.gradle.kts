@@ -87,6 +87,17 @@ intellijPlatform {
     }
 }
 
+// The licenses of Lite and of the code it imports (NOTICE), in the META-INF folder of the plugin's jar at the paths that
+// NOTICE gives: MIT and Apache 2.0 ask for them in each copy.
+tasks.processResources {
+    from(
+        layout.projectDirectory,
+    ) {
+        include("*/THIRD_PARTY_LICENSE-*.txt", "LICENSE", "NOTICE")
+        into("META-INF")
+    }
+}
+
 // The updatePlugins.xml of a custom plugin repository (README, "Install"), next to the plugin zip: what an IDE reads to
 // install and update the plugin. `--project-prop=pluginUrl=<url of the zip>`, `{version}` standing for the version (CI's release).
 tasks.register(
