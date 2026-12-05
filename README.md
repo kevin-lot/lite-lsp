@@ -88,6 +88,9 @@ Lite reads the manifests and configs of a project (`package.json`, `pyvenv.cfg`,
 renaming an override of a library method renames the project's own chain only, and a rename that starts on a library
 member does not start.
 
+When `cargo metadata` fails, Lite writes its error to `idea.log` without the user and password of the addresses it
+quotes (`https://***@host`).
+
 ## Module roots
 
 Without the official plugins, nothing imports a build into the IDE's modules: the folders of code, tests and build

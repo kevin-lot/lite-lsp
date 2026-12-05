@@ -183,7 +183,7 @@ class CargoProjects(
                 .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
             val out = ExecUtil.execAndGetOutput(cmd, 120_000)
             if (out.exitCode == 0) return out.stdout
-            LOG.info("lite: cargo ${args.joinToString(" ")} failed: ${out.stderr.take(500)}")
+            LOG.info("lite: cargo ${args.joinToString(" ")} failed: ${withoutCredentials(out.stderr).take(500)}")
         }
         return null
     }
@@ -224,11 +224,19 @@ class CargoProjects(
 
         fun scopeOf(e: com.intellij.psi.PsiElement) = LAYOUT.scopeOf(e, SCOPE, me.kevinlot.lite.rust.resolve.RsLibraryOracle)
 
+        /** The user and password of an address (`https://user:token@host`): group 1 is the scheme. */
+        private val CREDENTIALS = Regex("""([a-zA-Z][a-zA-Z0-9+.-]*+://)[^\s/@`'"]++@""")
         private val LOG = logger<CargoProjects>()
 
         fun getInstance(project: Project): CargoProjects = project.service()
 
         private fun url(path: String): String = VfsUtilCore.pathToUrl(path)
+
+        /**
+         * [text] with `***` for the user and password of each address: cargo quotes a dependency address as written,
+         * token included, and `idea.log` goes with bug reports (SECURITY-REPORT.md, S13).
+         */
+        private fun withoutCredentials(text: String): String = text.replace(CREDENTIALS, "$1***@")
 
         /**
          * IDEs started from the desktop often miss the shell PATH (rustup puts tools in ~/.cargo/bin):

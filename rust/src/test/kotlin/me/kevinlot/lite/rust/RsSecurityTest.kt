@@ -4,6 +4,10 @@ import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import java.io.File
+import java.util.Collections
+import java.util.logging.Handler
+import java.util.logging.LogRecord
+import java.util.logging.Logger
 import kotlin.io.path.createTempDirectory
 
 /** Code of an opened project must not run: each test fails while its flaw of SECURITY-REPORT.md is there. */
@@ -13,6 +17,40 @@ class RsSecurityTest : BasePlatformTestCase() {
 
     /** S2: the same for `rustc-wrapper`. */
     fun `test the rustc wrapper of the project's cargo config does not run`() = checkConfigDoesNotRun("rustc-wrapper")
+
+    /** S13: an error of `cargo metadata` quotes the address of a git dependency, with its user and token, in `idea.log`. */
+    fun `test a token in a dependency address does not reach the log`() {
+        if (CargoProjects.findTool("cargo") == null) return
+        val root = createTempDirectory("lite-s13").toFile()
+        val logged = Collections.synchronizedList(mutableListOf<String>())
+        val handler = object : Handler() {
+            override fun publish(record: LogRecord) {
+                logged.add(record.message)
+            }
+
+            override fun flush() = Unit
+
+            override fun close() = Unit
+        }
+        val log = Logger.getLogger("")
+        log.addHandler(handler)
+        try {
+            File(root, "Cargo.toml").writeText(
+                "[package]\nname = \"p\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n" +
+                    "[dependencies]\nx = { git = \"https://lite:$FAKE_TOKEN@127.0.0.1:9/x.git\" }\n",
+            )
+            File(root, "src/lib.rs").apply { parentFile.mkdirs() }.writeText("")
+            val run = CargoProjects::class.java.getDeclaredMethod("runCargoMetadata", String::class.java)
+            run.isAccessible = true
+            run.invoke(CargoProjects.getInstance(project), root.path)
+            assertTrue("cargo failed without a log line", logged.any { "cargo metadata" in it })
+            assertEmpty(logged.filter { FAKE_TOKEN in it })
+            assertTrue("the address is not kept", logged.any { "https://***@127.0.0.1:9/x.git" in it })
+        } finally {
+            log.removeHandler(handler)
+            root.deleteRecursively()
+        }
+    }
 
     /** Loads the crate of a project that the user did not trust, with [key] of its cargo config set to a script. */
     private fun checkConfigDoesNotRun(key: String) {
@@ -54,6 +92,7 @@ class RsSecurityTest : BasePlatformTestCase() {
     }
 
     private companion object {
+        const val FAKE_TOKEN = "FAKE-TOKEN-1234"
         const val TRUST_HEADLESS_DISABLED = "idea.trust.headless.disabled"
     }
 }
