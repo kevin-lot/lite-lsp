@@ -8,9 +8,9 @@ actionlint = "1.7.12"
 java = "temurin-25.0.5.1+2.0.LTS"
 # Kotlin style (.editorconfig): run on the files a change touches, `ktlint --format <file>` (CLAUDE.md, "Conventions")
 ktlint = "1.8.0"
-# Lint of the shell of the `run:` steps, for actionlint
-shellcheck = "0.11.0"
 # The known vulnerabilities of the locked Gradle dependencies (the `audit` job of the CI, osv-scanner.toml)
 osv-scanner = "2.7.1"
+# Lint of the shell of the `run:` steps, for actionlint
+shellcheck = "0.11.0"
 # Security lint of the GitHub workflows (the `audit` job of the CI, .github/zizmor.yml)
 zizmor = "1.33.1"

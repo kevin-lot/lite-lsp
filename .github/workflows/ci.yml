@@ -81,6 +81,11 @@ jobs:
           # no zip stops the step, as `ls` did
           shopt -s failglob
           zips=(build/distributions/lite-*.zip)
+          # an old zip next to the new one would give the release a wrong version
+          if (( ${#zips[@]} != 1 )); then
+            echo "::error::${#zips[@]} plugin zips: ${zips[*]}"
+            exit 1
+          fi
           version=${zips[0]##*/lite-}
           echo "version=${version%.zip}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
