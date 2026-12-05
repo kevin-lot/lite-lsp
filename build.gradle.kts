@@ -19,8 +19,30 @@ val describedVersion =
         .map { it.trim().removePrefix("v").ifEmpty { "0.0.0" } }
 
 allprojects {
+    // Each resolved dependency, the transitive ones too, is pinned in the gradle.lockfile of its project, which the CI
+    // scans for known vulnerabilities (osv-scanner). After a change of a version: `./gradlew lockDependencies --write-locks`.
+    dependencyLocking {
+        lockAllConfigurations()
+        // the offline pins (README, "Develop") resolve other versions than the locks
+        val offline = listOf("instrumentCode", "testFrameworkVersion").any { providers.gradleProperty(it).isPresent }
+        if (offline) lockMode = LockMode.LENIENT
+    }
     group = "me.kevinlot"
+
+    tasks.register(
+        "lockDependencies",
+    ) {
+        description = "Resolves every locked configuration: with --write-locks, writes the gradle.lockfile of the project."
+        notCompatibleWithConfigurationCache("reads the configurations of the project when it runs")
+        doFirst { require(gradle.startParameter.isWriteDependencyLocks) { "run it with --write-locks" } }
+        doLast {
+            configurations.filter { it.isCanBeResolved && !it.name.startsWith("intellijPluginVerifier") }.forEach { it.resolve() }
+        }
+    }
 }
+
+// The IDEs of the Plugin Verifier are the latest releases, a list that changes by itself: not locked.
+configurations.matching { it.name.startsWith("intellijPluginVerifier") }.configureEach { resolutionStrategy.deactivateDependencyLocking() }
 
 version = describedVersion.get()
 

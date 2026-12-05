@@ -940,7 +940,13 @@ The version is the last tag `v<version>`, described by git (`build.gradle.kts`):
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): every push and pull request runs `test buildPlugin`, and
 the security lint of the workflows ([zizmor](https://docs.zizmor.sh), its exceptions with their reason in
-[`.github/zizmor.yml`](.github/zizmor.yml)). A
+[`.github/zizmor.yml`](.github/zizmor.yml)).
+
+Each Gradle project pins its resolved dependencies, the transitive ones too, in its `gradle.lockfile`. After a change of
+a version (a dependency, a Gradle plugin, `platformVersion`), `./gradlew lockDependencies --write-locks` writes them
+again. The CI scans them for known vulnerabilities ([osv-scanner](https://google.github.io/osv-scanner/)):
+[`osv-scanner.toml`](osv-scanner.toml) lists the accepted ones, each with its reason and the date it comes back. With
+the offline pins below, the locks are only checked loosely. A
 pushed tag `v<version>` becomes the release `v<version>`: the plugin zip and the `updatePlugins.xml` that IDEs read to
 update it (the `pluginRepository` task of `build.gradle.kts`). Pushing the tag is what publishes:
 `git tag v0.49.0 && git push origin v0.49.0`.

@@ -30,6 +30,7 @@ IntelliJ plugins as possible and replace them with this one light plugin.
 ./gradlew --quiet test                               # every module
 ./gradlew --quiet :<module>:test --tests '*Name*'    # one module / test
 ./gradlew --quiet buildPlugin                        # build/distributions/lite-<version>.zip
+./gradlew --quiet lockDependencies --write-locks     # the gradle.lockfile of each project, after a version change
 LITE_X_CORPUS=<dir> ./gradlew --no-configuration-cache --quiet :<module>:test --rerun   # real-world corpus run
 ```
 

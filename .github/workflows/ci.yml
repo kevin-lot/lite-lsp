@@ -22,7 +22,8 @@ permissions:
   contents: read
 
 jobs:
-  # Security lint of the workflows (zizmor, .github/zizmor.yml): the tools of mise.toml, checked against mise.lock
+  # Security lint of the workflows (zizmor, .github/zizmor.yml) and the known vulnerabilities of the locked
+  # dependencies (osv-scanner, osv-scanner.toml): the tools of mise.toml, checked against mise.lock
   audit:
     runs-on: ubuntu-latest
     steps:
@@ -32,13 +33,16 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           cache: false
-          install_args: zizmor
+          install_args: osv-scanner zizmor
       # the token reads the tags and advisories of the actions (impostor commits, known vulnerabilities). Not the
       # workflows of playground/, test files of the plugin
       - env:
           GH_TOKEN: ${{ github.token }}
         name: Lint the workflows
         run: zizmor --format=github .github/workflows
+      # every gradle.lockfile, not the test projects of playground/
+      - name: Scan the locked dependencies
+        run: osv-scanner scan source --config=osv-scanner.toml --format=gh-annotations --recursive --x-exclude=playground .
     timeout-minutes: 10
 
   build:
