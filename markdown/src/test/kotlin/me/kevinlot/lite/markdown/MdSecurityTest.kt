@@ -17,6 +17,7 @@ import com.intellij.util.ui.UIUtil
 import com.sun.net.httpserver.HttpServer
 import java.awt.Container
 import java.io.File
+import java.lang.management.ManagementFactory
 import java.net.InetSocketAddress
 import java.util.Collections
 import javax.swing.JEditorPane
@@ -245,5 +246,37 @@ class MdSecurityTest : BasePlatformTestCase() {
             runCatching { highlighter.setText(text) }.exceptionOrNull()?.let { "${text.take(4)}: ${it.javaClass.simpleName}" }
         }
         assertEquals(emptyList<String>(), errors)
+    }
+
+    /** S29: Swing lays out a paragraph, or a nested list, in a time that grows with its square, on the UI thread. */
+    fun `test a long paragraph or a deep list lays out in linear time`() {
+        val markdown = listOf("[a](b) ".repeat(20_000), (0 until 600).joinToString("") { "  ".repeat(it) + "- x\n" })
+        val slow = markdown.map { text -> text.take(6) to layoutTime(text) }.filter { it.second > 1_000 }
+        assertEquals("ms of CPU on the UI thread", emptyList<Pair<String, Long>>(), slow)
+    }
+
+    /** S30: the Markdown parser of the preview calls itself for each level: 2 000 nested quotes overflow the stack. */
+    fun `test deep nesting does not overflow the preview`() {
+        val markdown = listOf("> ".repeat(2_000) + "x\n", (0 until 1_000).joinToString("") { "  ".repeat(it) + "- x\n" })
+        val errors = markdown.mapNotNull { text ->
+            runCatching { MdHtml.render(text, null) }.exceptionOrNull()?.let { "${text.take(4)}: ${it.javaClass.simpleName}" }
+        }
+        assertEquals(emptyList<String>(), errors)
+    }
+
+    /** The CPU time, in ms, of the preview of [markdown] on the UI thread: the document, then the layout of the pane. */
+    private fun layoutTime(markdown: String): Long {
+        val html = MdHtml.render(markdown, null)
+        val threads = ManagementFactory.getThreadMXBean()
+        var time = 0L
+        ApplicationManager.getApplication().invokeAndWait {
+            val start = threads.currentThreadCpuTime
+            val pane = JEditorPane().apply { editorKit = MdHtml.kit() }
+            pane.document = MdHtml.document(pane.editorKit, html, MdImages(emptyMap()))
+            pane.setSize(800, 100)
+            pane.preferredSize
+            time = (threads.currentThreadCpuTime - start) / 1_000_000
+        }
+        return time
     }
 }

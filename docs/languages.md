@@ -384,8 +384,8 @@ sh, bash and zsh. A script without extension is recognised by its `#!` line (int
   level-2 header, as on GitHub. In the
   preview: remote images are not downloaded and SVG images are not drawn (both become links), a local image shows as
   its text when it is not a regular file, is over 32 MB, or would bring the page over 64 million pixels with the
-  diagrams, CSS is basic (Swing's
-  HTML 3.2), no math, no scroll synchronization with the editor.
+  diagrams, a line or a paragraph over 10 000 characters is cut with `…`, lists and quotes deeper than about 100 levels
+  show at the last level, CSS is basic (Swing's HTML 3.2), no math, no scroll synchronization with the editor.
 
 ### HTML
 

@@ -46,9 +46,7 @@ import org.intellij.markdown.ast.getTextInNode
 import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.html.GeneratingProvider
 import org.intellij.markdown.html.HtmlGenerator
-import org.intellij.markdown.parser.CancellationToken
 import org.intellij.markdown.parser.LinkMap
-import org.intellij.markdown.parser.MarkdownParser
 import java.awt.BorderLayout
 import java.awt.Color
 import java.awt.Font
@@ -108,9 +106,16 @@ object MdHtml {
     ): String {
         // YAML front matter (`---` … `---` on the first lines): shown as a YAML block, not as a rule and a paragraph
         val front = FRONT_MATTER.find(markdown)
-        val text = front?.let { "```yaml\n${it.groupValues[1]}\n```\n" + markdown.substring(it.range.last + 1) } ?: markdown
+        val full = front?.let { "```yaml\n${it.groupValues[1]}\n```\n" + markdown.substring(it.range.last + 1) } ?: markdown
         val flavour = GFMFlavourDescriptor()
-        val tree = MarkdownParser(flavour, true, CancellationToken.NonCancellable).buildMarkdownTreeFromString(text as CharSequence)
+        // the parser calls itself for each level: the bounds keep it far from the end of the stack (SECURITY-REPORT.md, S30)
+        val bounded = try {
+            MdBounds.parse(full, flavour)
+        } catch (_: StackOverflowError) {
+            return "<html><body><p>The preview failed: the text is nested too deeply.</p></body></html>"
+        }
+        val text = bounded.text
+        val tree = bounded.tree
         val uri = folderUri(base)
         val providers = flavour.createHtmlGeneratingProviders(LinkMap.buildLinkMap(tree, text), uri) +
             MdHtmlFilter.providers(uri) +
