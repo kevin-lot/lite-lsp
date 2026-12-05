@@ -153,6 +153,29 @@ class MdSecurityTest : BasePlatformTestCase() {
         }
     }
 
+    /** S22: Shift+F6 on a link to a file out of the project renames that file, for example one of the home folder. */
+    fun `test a rename never writes a file out of the project`() {
+        val base = FileUtil.createTempDirectory("lite-l1", null)
+        val outside = File(base, "outside/target.md").apply { parentFile.mkdirs() }.apply { writeText("# T\n") }
+        File(base, "project/readme.md").apply { parentFile.mkdirs() }.writeText("[setup](../outside/target.md)\n")
+        val fs = com.intellij.openapi.vfs.LocalFileSystem.getInstance()
+        val dir = fs.refreshAndFindFileByIoFile(File(base, "project"))!!
+        com.intellij.testFramework.PsiTestUtil.addContentRoot(module, dir)
+        try {
+            val readme = dir.findChild("readme.md")!!
+            myFixture.configureFromExistingVirtualFile(readme)
+            val offset = myFixture.file.text.indexOf("target")
+            myFixture.editor.caretModel.moveToOffset(offset)
+            val target = myFixture.file.findReferenceAt(offset)?.resolve() as? com.intellij.psi.PsiFile
+            assertEquals(fs.refreshAndFindFileByIoFile(outside), target?.virtualFile)
+            assertFalse(com.intellij.psi.PsiManager.getInstance(project).isInProject(target!!))
+            runCatching { myFixture.renameElementAtCaretUsingHandler("renamed.md") }
+            assertTrue("the file out of the project was renamed", outside.isFile)
+        } finally {
+            com.intellij.testFramework.PsiTestUtil.removeContentEntry(module, dir)
+        }
+    }
+
     /** S19: a small image file of the repository that decodes to gigabytes of pixels, or a link to a device, is not loaded. */
     fun `test a local image bomb is not loaded`() {
         val dir = FileUtil.createTempDirectory("lite-s19", null)

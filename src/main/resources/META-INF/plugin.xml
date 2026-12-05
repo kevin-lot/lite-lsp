@@ -13,7 +13,7 @@
   <li><b>Highlighting</b>: lexer colors plus structure (declarations, calls, types, parameters).</li>
   <li><b>Ctrl/Cmd+Click</b>: go to the definition, with enough type inference to follow <code>a.b().c</code>;
       into dependencies (std, Cargo crates, Gradle cache, venv, node_modules, Qt) and linked files.</li>
-  <li><b>Rename</b>: declarations and every use (in place for locals).</li>
+  <li><b>Rename</b>: declarations and every use (in place for locals); never a file or a declaration out of the project.</li>
   <li><b>Find Usages</b>: honouring the scope picked in the dialog.</li>
   <li>Left out on purpose: completion, import management, inspections, formatting, run/debug, tool windows.</li>
 </ul>

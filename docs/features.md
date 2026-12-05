@@ -13,7 +13,8 @@ Lite reads the manifests and configs of a project (`package.json`, `pyvenv.cfg`,
 library root: a venv's `site-packages` stays inside the venv, and a package of `node_modules` that links out of the
 project must have the dependency's name in its `package.json` (`npm link`). A rename never changes a library member (a venv, `node_modules`, a jar):
 renaming an override of a library method renames the project's own chain only, and a rename that starts on a library
-member does not start.
+member does not start. No rename changes a file out of the project either: a link to `~/.bashrc` or
+`../other/x.md` leads to the file, but Shift+F6 on it is refused.
 
 When `cargo metadata` fails, Lite writes its error to `idea.log` without the user and password of the addresses it
 quotes (`https://***@host`).
