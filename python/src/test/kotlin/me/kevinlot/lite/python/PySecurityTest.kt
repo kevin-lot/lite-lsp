@@ -58,6 +58,25 @@ class PySecurityTest : BasePlatformTestCase() {
         }
     }
 
+    /** S17: a `site-packages` of the venv that links out of the venv makes any folder a library root, which the IDE indexes. */
+    fun `test a site-packages link never leaves the venv`() {
+        val base = createTempDirectory("lite-s17").toFile()
+        try {
+            val outside = File(base, "home").apply { mkdirs() }
+            File(outside, "secret.txt").writeText("fake secret for a test\n")
+            val root = File(base, "project")
+            File(root, "pyproject.toml").apply { parentFile.mkdirs() }.writeText("[project]\nname = \"p\"\n")
+            File(root, ".venv/pyvenv.cfg").apply { parentFile.mkdirs() }.writeText("home = /nowhere/bin\n")
+            val lib = File(root, ".venv/lib/python3.15").apply { mkdirs() }
+            java.nio.file.Files.createSymbolicLink(File(lib, "site-packages").toPath(), outside.toPath())
+            load(root)
+            val roots = PyEnvironments.getInstance(project).libraryRoots()
+            assertTrue("a library root leads out of the venv: $roots", roots.none { File(it).canonicalPath == outside.canonicalPath })
+        } finally {
+            base.deleteRecursively()
+        }
+    }
+
     private fun load(root: File) {
         val load = PyEnvironments::class.java.getDeclaredMethod("load", String::class.java, VirtualFileSystem::class.java)
         load.isAccessible = true

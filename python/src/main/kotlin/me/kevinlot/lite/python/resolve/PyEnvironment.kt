@@ -88,7 +88,7 @@ class PyEnvironments(
         try {
             if (root in fixed) return
             val venv = listOf(".venv", "venv", "env").map { File(root, it) }.firstOrNull { File(it, "pyvenv.cfg").isFile }
-            val site = venv?.let { v -> File(v, "lib").listFiles()?.map { File(it, "site-packages") }?.filter { it.isDirectory } }.orEmpty()
+            val site = venv?.let(::sitePackages).orEmpty()
             val stdlib = venv?.let(::venvStdlib) ?: systemStdlib
             val sources = listOf(root) + listOf("$root/src").filter { fs.findFileByPath(it)?.isDirectory == true }
             val env = PyProjectEnv(root, sources, site.map { it.path } + listOfNotNull(stdlib))
@@ -154,6 +154,19 @@ class PyEnvironments(
             return listOf(File(prefix, "lib/python$version"), File(prefix, "lib64/python$version"), File(home, "Lib"))
                 .firstOrNull { File(it, "os.py").isFile }
                 ?.path
+        }
+
+        /**
+         * The `site-packages` folders in the `lib` folder of [venv]. A link that leads out of the venv would make any folder, such as the
+         * home folder, a library root that the IDE indexes (SECURITY-REPORT.md, S17).
+         */
+        private fun sitePackages(venv: File): List<File> {
+            val home = venv.canonicalFile
+            return File(venv, "lib")
+                .listFiles()
+                .orEmpty()
+                .map { File(it, "site-packages") }
+                .filter { it.isDirectory && it.canonicalFile.startsWith(home) }
         }
     }
 }
