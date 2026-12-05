@@ -22,7 +22,8 @@ permissions:
   contents: read
 
 jobs:
-  # Security lint of the workflows (zizmor, .github/zizmor.yml) and the known vulnerabilities of the locked
+  # Lint of the workflows and of the shell of their steps (actionlint, shellcheck), their security (zizmor,
+  # .github/zizmor.yml) and the known vulnerabilities of the locked
   # dependencies (osv-scanner, osv-scanner.toml): the tools of mise.toml, checked against mise.lock
   audit:
     runs-on: ubuntu-latest
@@ -33,12 +34,15 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           cache: false
-          install_args: osv-scanner zizmor
+          install_args: actionlint osv-scanner shellcheck zizmor
+      # .github/actionlint.yaml leaves out the files that gh aw generates
+      - name: Lint the workflows and their shell
+        run: actionlint
       # the token reads the tags and advisories of the actions (impostor commits, known vulnerabilities). Not the
       # workflows of playground/, test files of the plugin
       - env:
           GH_TOKEN: ${{ github.token }}
-        name: Lint the workflows
+        name: Lint the security of the workflows
         run: zizmor --format=github .github/workflows
       # every gradle.lockfile, not the test projects of playground/
       - name: Scan the locked dependencies
@@ -74,8 +78,15 @@ jobs:
       - id: plugin
         name: Plugin version
         run: |
-          zip=$(ls build/distributions/lite-*.zip)
-          version=${zip##*/lite-}
+          # no zip stops the step, as `ls` did
+          shopt -s failglob
+          zips=(build/distributions/lite-*.zip)
+          # an old zip next to the new one would give the release a wrong version
+          if (( ${#zips[@]} != 1 )); then
+            echo "::error::${#zips[@]} plugin zips: ${zips[*]}"
+            exit 1
+          fi
+          version=${zips[0]##*/lite-}
           echo "version=${version%.zip}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -112,13 +123,17 @@ jobs:
       - name: Release
         run: |
           # the build described the tag itself: a tag such as v1.2 or v1.2.3-rc, not the version, stops here
-          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+          if [[ "v$VERSION" != "$GITHUB_REF_NAME" ]]; then
             echo "::error::tag $GITHUB_REF_NAME, version $VERSION"
             exit 1
           fi
           zip="lite-$VERSION.zip"
           previous=$(git describe --abbrev=0 --match 'v*' --tags "$GITHUB_REF_NAME^" 2>/dev/null || true)
           # the commits since the previous release (the first release: its own commit)
-          if [ -n "$previous" ]; then git log --format='- %s' "$previous..$GITHUB_REF_NAME"; else git log --format='- %s' --max-count=1; fi > notes.md
+          range=(--max-count=1)
+          if [[ -n "$previous" ]]; then
+            range=("$previous..$GITHUB_REF_NAME")
+          fi
+          git log --format='- %s' "${range[@]}" >notes.md
           gh release create "$GITHUB_REF_NAME" "$zip" updatePlugins.xml --latest --notes-file notes.md \
             --title "Lite $VERSION" --verify-tag

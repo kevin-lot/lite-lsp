@@ -1,0 +1,8 @@
+# actionlint (the `audit` job of the CI): the files that gh aw generates use GitHub keys and `job` properties that
+# actionlint does not know yet. Ignore only these errors: the other checks still run. Their source is the .md file next
+# to them.
+paths:
+  .github/workflows/*.lock.yml:
+    ignore:
+      - 'property "workflow_(ref|sha)" is not defined in object type'
+      - 'unexpected key ".+" for ".+" section'

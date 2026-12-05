@@ -940,8 +940,9 @@ Kotlin style: ktlint (`mise.toml`) with the project's rules: `./gradlew --quiet 
 The version is the last tag `v<version>`, described by git (`build.gradle.kts`): `0.49.0` on the tag, then
 `0.49.0-3-gabc1234` three commits later, `0.0.0` without a tag. No file holds it.
 
-CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): every push and pull request runs `test buildPlugin`, and
-the security lint of the workflows ([zizmor](https://docs.zizmor.sh), its exceptions with their reason in
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): every push and pull request runs `test buildPlugin`, the
+lint of the workflows and of the shell of their steps ([actionlint](https://github.com/rhysd/actionlint), with
+shellcheck), and the security lint of the workflows ([zizmor](https://docs.zizmor.sh), its exceptions with their reason in
 [`.github/zizmor.yml`](.github/zizmor.yml)). A pushed tag `v<version>` becomes the release `v<version>`: the plugin zip and the
 `updatePlugins.xml` that IDEs read to update it (the `pluginRepository` task of `build.gradle.kts`). Pushing the tag is
 what publishes: `git tag v0.49.0 && git push origin v0.49.0`.
