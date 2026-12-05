@@ -93,6 +93,8 @@ tasks.processResources {
     from(
         layout.projectDirectory,
     ) {
+        // else each top-level folder of the checkout gives an empty folder in META-INF
+        includeEmptyDirs = false
         include("*/THIRD_PARTY_LICENSE-*.txt", "LICENSE", "NOTICE")
         into("META-INF")
     }
