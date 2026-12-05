@@ -6,6 +6,7 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.Logger
+import com.intellij.openapi.editor.impl.EditorComponentImpl
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.startup.ProjectActivity
@@ -52,6 +53,16 @@ object TerminalKeys {
         if (modifiersEx == InputEvent.CTRL_DOWN_MASK && keyCode in CONTROL_LETTERS) return control(keyCode)
         return null
     }
+
+    /**
+     * Whether [focused], the focus owner, is where the reworked terminal of [view] takes the keys for its program: the
+     * content of one of its editors (the output, the full-screen buffer). A text field of the view, such as the search
+     * bar in the editor's header, keeps its keys (SECURITY-REPORT.md, S14).
+     */
+    fun isInput(
+        focused: Component,
+        view: Component,
+    ): Boolean = focused is EditorComponentImpl && SwingUtilities.isDescendingFrom(focused, view)
 
     /** The character typed with a key [sequence] already sent: it must not reach the terminal a second time. */
     fun isSent(
@@ -149,7 +160,7 @@ class TerminalKeysDispatcher : Disposable {
             .filter { !it.isDisposed }
             .flatMap { TerminalToolWindowTabsManager.getInstance(it).tabs }
             .map { it.view }
-            .firstOrNull { SwingUtilities.isDescendingFrom(focused, it.component) }
+            .firstOrNull { TerminalKeys.isInput(focused, it.component) }
     }
 
     override fun dispose() = Unit
