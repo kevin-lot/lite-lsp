@@ -104,8 +104,8 @@ and the plugin zip. After each change of a version below, run `./gradlew lockDep
      commits to this pull request.
    - If there is none, run `git checkout -B deps/github-agentic-workflow origin/main`.
 2. The tools of mise.toml. For each tool, run `mise latest <tool>` (for java: `mise latest java@temurin-25`, Java
-   stays 25). If this version is newer than the version in mise.toml, change it there. For ktlint, change also
-   `val ktlint` in ktlint-rules/build.gradle.kts, and run `./gradlew --quiet :ktlint-rules:test`. Run
+   stays 25). If this version is newer than the version in mise.toml, change it there. Skip ktlint: it follows the
+   ktlint of Hardening (the submodule `tool/hardening`), which changes it with its rule set. Run
    `mise lock --platform linux-x64` (the checksums of mise.lock), then `mise install`, then the check. Commit each tool,
    with mise.toml and mise.lock, with the message "build(deps): <tool> <version>".
 3. Gradle. Read the current version from https://services.gradle.org/versions/current. If it is newer than the
@@ -113,8 +113,7 @@ and the plugin zip. After each change of a version below, run `./gradlew lockDep
    then run two times
    `./gradlew wrapper --gradle-distribution-sha256-sum=<checksum> --gradle-version=<version>` (the second run updates
    the wrapper jar). Commit with the message "build(deps): gradle <version>".
-4. The Gradle plugins and libraries: in buildSrc/build.gradle.kts, buildSrc/src/main/kotlin/lite.module.gradle.kts
-   and ktlint-rules/build.gradle.kts (not the ktlint ones of step 2). Read the latest release of each one from
+4. The Gradle plugins and libraries: in buildSrc/build.gradle.kts and buildSrc/src/main/kotlin/lite.module.gradle.kts. Read the latest release of each one from
    `https://plugins.gradle.org/m2/<group as a path>/<artifact>/maven-metadata.xml` (Gradle plugins) or
    `https://repo.maven.apache.org/maven2/<group as a path>/<artifact>/maven-metadata.xml` (the `<release>`). Do them
    one at a time, the minor and patch versions first, then the major ones:

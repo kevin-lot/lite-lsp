@@ -63,11 +63,6 @@ ignoreUntil = 2027-03-05
 reason = "com.fasterxml.jackson.core:jackson-databind 2.21.4, a dependency of the Gradle plugins of buildSrc (the build only)."
 
 [[IgnoredVulns]]
-id = "GHSA-rqfh-9r24-8c9r"
-ignoreUntil = 2027-03-05
-reason = "org.assertj:assertj-core 3.27.6, a test dependency of ktlint-rules (ktlint-test)."
-
-[[IgnoredVulns]]
 id = "GHSA-vvgp-rfg2-7rr6"
 ignoreUntil = 2027-03-05
 reason = "com.fasterxml.jackson.core:jackson-databind 2.21.4, a dependency of the Gradle plugins of buildSrc (the build only)."
@@ -82,7 +77,3 @@ id = "GHSA-wv8q-qhhj-9h54"
 ignoreUntil = 2027-03-05
 reason = "com.fasterxml.jackson.core:jackson-databind 2.21.4, a dependency of the Gradle plugins of buildSrc (the build only); tools.jackson.core:jackson-databind 3.2.2, a dependency of the IntelliJ test framework of platformVersion (the tests only)."
 
-[[IgnoredVulns]]
-id = "GHSA-xxph-c9ww-hj94"
-ignoreUntil = 2027-03-05
-reason = "com.google.guava:guava 33.4.8-jre, a test dependency of ktlint-rules (ktlint-test)."

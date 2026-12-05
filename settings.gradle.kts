@@ -18,5 +18,3 @@ include(
     "dart",
     "terminal",
 )
-// the project's own ktlint rules (a jar for `ktlint --ruleset`), outside the plugin
-include("ktlint-rules")
