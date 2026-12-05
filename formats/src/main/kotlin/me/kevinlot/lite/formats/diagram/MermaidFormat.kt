@@ -127,7 +127,8 @@ object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
         Rule("""%%\{[\s\S]*?(?:}%%|\z)""", Cat.META),
         Rule("""%%[^\n]*""", Cat.COMMENT),
         Rule(R.DQ, Cat.STRING),
-        Rule("""<<[^>\n]*>>""", Cat.META),
+        // stops at the next `<<`: else each offset of `<<<<…` reads the line (SECURITY-REPORT.md, S24)
+        Rule("""<<[^<>\n]*>>""", Cat.META),
         Rule("""(?:${DIAGRAMS.sortedByDescending { it.length }.joinToString("|")})(?![\w-])""", Cat.KEYWORD, lineStart = true),
         Rule("""(?<![\w-])(?:${KEYWORDS.sortedByDescending { it.length }.joinToString("|")})(?![\w-])""", Cat.KEYWORD),
         Rule(ARROW, Cat.OPERATOR),

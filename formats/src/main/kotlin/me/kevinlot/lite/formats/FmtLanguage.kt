@@ -68,6 +68,8 @@ open class FmtLexer(
     protected var end = 0
     protected var start = 0
     protected var pos = 0
+    private var lineFrom = 0 // the start of the line that holds [lineRead]
+    private var lineRead = 0 // [lineStart] has read the text up to here
     private var type: IElementType? = null
     private var rules: List<BoundRule> = emptyList()
 
@@ -88,6 +90,8 @@ open class FmtLexer(
         buf = buffer
         end = endOffset
         pos = startOffset
+        lineRead = startOffset
+        lineFrom = buffer.lastIndexOf('\n', startOffset - 1) + 1
         rules = format.rules.map { BoundRule(it, buffer) }
         advance()
     }
@@ -111,6 +115,22 @@ open class FmtLexer(
     }
 
     protected fun token(c: Cat) = format.token(c)
+
+    /**
+     * The start of the line of [pos]. The lexer only moves forward, so all the calls together read the text once: a search
+     * back for each token was quadratic on a long line (SECURITY-REPORT.md, S24).
+     */
+    protected fun lineStart(): Int {
+        if (pos < lineRead) {
+            lineRead = pos
+            lineFrom = buf.lastIndexOf('\n', pos - 1) + 1
+        }
+        while (lineRead < pos) {
+            if (buf[lineRead] == '\n') lineFrom = lineRead + 1
+            lineRead++
+        }
+        return lineFrom
+    }
 
     protected fun onlyIndentBefore(): Boolean {
         var i = pos - 1

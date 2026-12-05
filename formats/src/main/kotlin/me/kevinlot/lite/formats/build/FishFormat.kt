@@ -75,7 +75,8 @@ object Fish : Format("Fish", "fish", "fish") {
         Rule("""(?<![\w$])#[^\n]*""", Cat.COMMENT),
         Rule("""'[^'\\]*+(?:\\.[^'\\]*+)*+'?""", Cat.STRING),
         Rule(""""[^"\\]*+(?:\\.[^"\\]*+)*+"?""", Cat.STRING),
-        Rule("""\$+$NAME""", Cat.VARIABLE),
+        // start only at the start of a run: a run that fails at each of its offsets is quadratic (SECURITY-REPORT.md, S24)
+        Rule("""(?<!\$)\$+$NAME""", Cat.VARIABLE),
         Rule("""(?<=\bfunction[ \t])$COMMAND""", Cat.DECL),
         // the name written by `set`/`for`/`read`, after up to two flags (a look-behind cannot repeat a group)
         Rule(

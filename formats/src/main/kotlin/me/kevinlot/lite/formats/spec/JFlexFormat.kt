@@ -24,8 +24,9 @@ object JFlex : Format("JFlex", "JFlex", "flex") {
     private const val CHAR = """'(?:\\.|[^'\\\n])'"""
     private const val CLASS_TEXT = """[^\[\]\\\n]*+(?:\\.[^\[\]\\\n]*+)*+"""
 
-    // one level of nested classes; a class with an unbalanced `[` ends at its first `]`
-    private const val CLASS = """\[$CLASS_TEXT(?:\[$CLASS_TEXT]$CLASS_TEXT)*+]|\[[^\]\\\n]*+(?:\\.[^\]\\\n]*+)*+]"""
+    // One level of nested classes. A class with an unbalanced `[` ends at its first `]`, in 256 characters or less:
+    // else each `[` of `[a[a[a…` reads the line (SECURITY-REPORT.md, S24).
+    private const val CLASS = """\[$CLASS_TEXT(?:\[$CLASS_TEXT]$CLASS_TEXT)*+]|\[(?:\\.|[^\]\\\n]){0,256}+]"""
     private const val NAME = """[A-Za-z_]\w*"""
     private const val STATE_LIST = """<[ \t]*$NAME(?:[ \t]*,[ \t]*$NAME)*[ \t]*>"""
     private val JAVA_KEYWORDS = listOf(

@@ -92,7 +92,7 @@ object Yaml : Format("Yaml", "YAML", "yaml") {
 
             /** The end of the block scalar that starts at this line, when the line before has its header. */
             private fun blockBodyEnd(): Int? {
-                val line = buf.lastIndexOf('\n', pos - 1) + 1
+                val line = lineStart()
                 val headerEnd = (line - 1 downTo 0).firstOrNull { !buf[it].isWhitespace() }?.plus(1) ?: return null
                 val headerLine = buf.lastIndexOf('\n', headerEnd - 1) + 1
                 if (!header.region(headerLine, headerEnd).matches()) return null

@@ -145,7 +145,7 @@ object Make : Format("Make", "Makefile", "mk") {
             }
 
             private fun recipeEnd(): Int? {
-                val line = buf.lastIndexOf('\n', pos - 1) + 1
+                val line = lineStart()
                 if (buf[line] != '\t' || buf[pos].isWhitespace() || !onlyIndentBefore()) return null
                 // a tab after a line ending with `\` continues a variable or a rule, it opens no recipe
                 if (line >= 2 && buf[line - 2] == '\\') return null

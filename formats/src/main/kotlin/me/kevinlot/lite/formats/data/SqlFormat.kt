@@ -13,7 +13,8 @@ object Sql : Format("Sql", "SQL", "sql") {
         Rule(R.BLOCK, Cat.COMMENT),
         Rule("""'[^']*+(?:''[^']*+)*+'?""", Cat.STRING),
         Rule("""\$(\w*)\$[\s\S]*?\$\1\$""", Cat.STRING), // PostgreSQL $$ … $$
-        Rule(""""[^"\n]*"|`[^`\n]*`|\[[^\]\n]*]""", Cat.KEY),
+        // `[…]` stops at the next `[`: else each offset of `[[[…` reads the line (SECURITY-REPORT.md, S24)
+        Rule(""""[^"\n]*"|`[^`\n]*`|\[[^\[\]\n]*]""", Cat.KEY),
         Rule(
             """(?i)\b(?:select|from|where|and|or|not|insert|into|values|update|set|delete|create|alter|drop|table|view|index|""" +
                 """unique|primary|foreign|key""" +

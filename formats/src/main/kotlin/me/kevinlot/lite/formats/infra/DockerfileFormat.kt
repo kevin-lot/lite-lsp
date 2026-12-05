@@ -75,7 +75,7 @@ object Dockerfile : Format("Dockerfile", "Dockerfile", "dockerfile") {
             }
 
             private fun commandEnd(): Int? {
-                val line = buf.lastIndexOf('\n', pos - 1) + 1
+                val line = lineStart()
                 val instruction = SHELL_FORM.matchAt(buf, line)?.takeIf { it.range.last + 1 == pos } ?: return null
                 // `["a", "b"]` is the exec form: no shell reads it
                 if (pos >= end || buf[pos] == '[' || buf[pos] == '\n') return null

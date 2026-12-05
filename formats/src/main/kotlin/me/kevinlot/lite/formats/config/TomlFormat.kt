@@ -27,7 +27,9 @@ object Toml : Format("Toml", "TOML", "toml") {
         Rule("""'{3}[\s\S]*?(?:'{3}|\z)""", Cat.STRING),
         // possessive: a key of 5 000 parts overflowed the stack (SECURITY-REPORT.md, S4); a part given back leaves a `.`
         // before the `=`, so it changes no match
-        Rule("""$KEY_PART(?:\s*\.\s*$KEY_PART)*+(?=\s*=)""", Cat.KEY),
+        // at most 64 parts, from the start of a run: a key that fails at each of its parts and offsets is quadratic
+        // (SECURITY-REPORT.md, S24)
+        Rule("""(?<![\w-])$KEY_PART(?:\s*\.\s*$KEY_PART){0,63}+(?=\s*=)""", Cat.KEY),
         Rule(R.DQ, Cat.STRING),
         Rule("""'[^'\n]*'?""", Cat.STRING),
         Rule(
