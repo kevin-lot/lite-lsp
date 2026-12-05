@@ -32,28 +32,62 @@ import javax.swing.table.DefaultTableModel
 
 // CSV / TSV preview: the file as a table beside the editor, read with the lexer that colors it (same delimiter, same quotes).
 
+/** The cells of a file that the table shows, and the number of [columns] of its widest line, cells left out included. */
+class CsvSheet(
+    val columns: Int,
+    val rows: List<List<String>>,
+)
+
 object CsvTable {
     /** The cells of the first [limit] lines; a quoted cell loses its quotes, `""` in it is one quote. */
     fun rows(
         text: CharSequence,
         limit: Int = Int.MAX_VALUE,
-    ): List<List<String>> {
+    ): List<List<String>> = sheet(text, rowLimit = limit).rows
+
+    /**
+     * The cells of at most [rowLimit] lines and [columnLimit] columns. The lines stop after the one that brings the
+     * cells to [cellLimit]: so a wide file keeps fewer lines, and the memory stays small.
+     */
+    fun sheet(
+        text: CharSequence,
+        cellLimit: Int = Int.MAX_VALUE,
+        columnLimit: Int = Int.MAX_VALUE,
+        rowLimit: Int = Int.MAX_VALUE,
+    ): CsvSheet {
         val lexer = Csv.lexer()
         lexer.start(text)
         val rows = ArrayList<List<String>>()
         val row = ArrayList<String>()
         var cell: String? = null
+        var cells = 0
+        var columns = 0
+        // The cells of the current line, the ones left out included
+        var width = 0
+
+        fun add(value: String) {
+            if (width < columnLimit) row += value
+            width++
+        }
 
         fun endRow() {
-            if (cell != null || row.isNotEmpty()) rows += row + cell.orEmpty()
+            if (cell != null || width > 0) {
+                add(cell.orEmpty())
+                rows += ArrayList(row)
+                cells += row.size
+                columns = maxOf(columns, width)
+            }
             row.clear()
             cell = null
+            width = 0
         }
-        while (lexer.tokenType != null && rows.size < limit) {
+
+        fun full() = rows.size >= rowLimit || cells >= cellLimit
+        while (lexer.tokenType != null && !full()) {
             val token = text.subSequence(lexer.tokenStart, lexer.tokenEnd).toString()
             when ((lexer.tokenType as? FmtToken)?.cat) {
                 Cat.PUNCT -> {
-                    row += cell.orEmpty()
+                    add(cell.orEmpty())
                     cell = ""
                 }
                 null -> if (lexer.tokenType == TokenType.WHITE_SPACE) endRow()
@@ -61,8 +95,8 @@ object CsvTable {
             }
             lexer.advance()
         }
-        if (rows.size < limit) endRow()
-        return rows
+        if (!full()) endRow()
+        return CsvSheet(columns, rows)
     }
 
     private fun unquoted(raw: String): String {
@@ -100,17 +134,21 @@ class CsvPreviewEditor(
     private fun schedule(delay: Int) {
         alarm.cancelAllRequests()
         alarm.addRequest({
-            val rows = ReadAction.computeBlocking<List<List<String>>, RuntimeException> {
-                CsvTable.rows(document.immutableCharSequence, MAX_ROWS + 1)
+            val sheet = ReadAction.computeBlocking<CsvSheet, RuntimeException> {
+                CsvTable.sheet(document.immutableCharSequence, cellLimit = MAX_CELLS, columnLimit = MAX_COLUMNS, rowLimit = MAX_ROWS + 1)
             }
-            ApplicationManager.getApplication().invokeLater({ show(rows) }, ModalityState.any()) { project.isDisposed }
+            ApplicationManager.getApplication().invokeLater({ show(sheet) }, ModalityState.any()) { project.isDisposed }
         }, delay)
     }
 
-    private fun show(rows: List<List<String>>) {
-        val columns = rows.maxOfOrNull { it.size } ?: 0
+    /** The cells of [sheet]; a last empty column tells how many columns are left out. */
+    private fun show(sheet: CsvSheet) {
+        val rows = sheet.rows
+        val kept = rows.maxOfOrNull { it.size } ?: 0
         val header = rows.firstOrNull().orEmpty()
-        val names = (0 until columns).map { header.getOrNull(it)?.takeIf(String::isNotBlank) ?: "${it + 1}" }
+        val names = (0 until kept).map { header.getOrNull(it)?.takeIf(String::isNotBlank) ?: "${it + 1}" } +
+            listOfNotNull("… ${sheet.columns - kept} more columns".takeIf { sheet.columns > kept })
+        val columns = names.size
         val body = rows.drop(1).map { row -> Array<Any>(columns) { row.getOrNull(it).orEmpty() } }
         table.model = object : DefaultTableModel(body.toTypedArray(), names.toTypedArray()) {
             override fun isCellEditable(
@@ -159,6 +197,11 @@ class CsvPreviewEditor(
             (0 until table.rowCount).map { row -> (0 until table.columnCount).map { table.getValueAt(row, it).toString() } }
 
     private companion object {
+        /** A wide file keeps fewer lines: 2 million cells of a few bytes stay small in memory (SECURITY-REPORT.md, S20). */
+        const val MAX_CELLS = 2_000_000
+
+        /** A table of 100 000 columns fills the memory and blocks the UI thread (S20). */
+        const val MAX_COLUMNS = 1_000
         const val MAX_ROWS = 20_000
         const val MEASURED_ROWS = 300
     }

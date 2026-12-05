@@ -48,6 +48,28 @@ class CsvTest : FmtTestCase() {
         }
     }
 
+    /** S20: a CSV file of 600 KB with 100 000 columns makes a table of 100 000 columns on the UI thread. */
+    fun `test a table shows a limited number of columns`() {
+        val text = (1..100_000).joinToString(",") { "c$it" } + "\n" + "1\n".repeat(200)
+        val file = myFixture.addFileToProject("data/wide.csv", text).virtualFile
+        val editor = CsvSplitEditorProvider().createEditor(project, file)
+        try {
+            val preview = (editor as com.intellij.openapi.fileEditor.TextEditorWithPreview).previewEditor as CsvPreviewEditor
+            com.intellij.testFramework.PlatformTestUtil.waitWithEventsDispatching("table not filled", { preview.shown.size == 201 }, 60)
+            val names = preview.shown.first()
+            assertEquals(1_001, names.size)
+            assertEquals("… 99000 more columns", names.last())
+        } finally {
+            com.intellij.openapi.util.Disposer.dispose(editor)
+        }
+    }
+
+    fun `test a sheet keeps the limits of columns and cells`() {
+        val sheet = CsvTable.sheet("a,b,c\n1,2,3\n4,5\n6,7,8\n", cellLimit = 4, columnLimit = 2)
+        assertEquals(3, sheet.columns)
+        assertEquals(listOf(listOf("a", "b"), listOf("1", "2")), sheet.rows)
+    }
+
     fun `test other formats keep the plain editor`() {
         assertFalse(CsvSplitEditorProvider().accept(project, myFixture.addFileToProject("a.toml", "a = 1\n").virtualFile))
     }
