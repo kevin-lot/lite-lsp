@@ -1770,7 +1770,7 @@ class ScalaParser : PsiParser {
 
         private companion object {
             const val GROUP_LOOKAHEAD = 400
-            const val MAX_DEPTH = 500
+            const val MAX_DEPTH = 200
             const val UNIMPLEMENTED = "???"
             const val CONTEXT_ARROW = "?=>"
             const val CAPTURES = "^"
