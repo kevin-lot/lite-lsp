@@ -48,6 +48,16 @@ Run Gradle as `mise exec -- ./gradlew …` (or plain `./gradlew` when mise is ac
 
 The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (gitignored).
 
+## Memory
+
+The memory of this project is in `.memory/`, at the root of the main checkout. Git ignores it.
+
+@.memory/MEMORY.md
+
+- Write each memory about this project in `.memory/`, not in the memory of the session.
+- In a worktree, use the `.memory/` of the main checkout: `$(git rev-parse --git-common-dir)/..`.
+- Do not write a memory about this project in the memory of another project.
+
 ## Conventions
 
 - Every change comes with tests (`<module>/src/test/kotlin`, `BasePlatformTestCase`; `<ref>`/`<def>` markers in
@@ -111,6 +121,8 @@ The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (
   (Makefile, just, fish), `template` (Jinja, Handlebars, CSS, HTML injection), `diagram`, `spec` (Gherkin, JFlex, Grammar-Kit BNF,
   Rego, Bruno), `data` (CSV, SQL). What a format carries beyond its rules sits beside it (`TomlLinks.kt`, `Pubspec.kt`).
   Tests stay in the root package.
+- After a change to the plugin, run `buildPlugin` with the tests, and say that the zip is up to date. The user also
+  installs the local zip, not only the CI release.
 - Commits: English, Conventional Commits, only when the user asks.
 - Releases: a tag `v<version>` on `main` (minor for a new language or format, patch for fixes), pushed only when the
   user asks. The version is described from it (`git describe`, `build.gradle.kts`), written in no file.
