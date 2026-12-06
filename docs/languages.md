@@ -133,7 +133,7 @@ One language, JSX/TSX included.
   `node_modules` (never a parent folder's), their dependencies, every `@types` package, and `typescript/lib` (else the
   global Node installation's). Nothing is installed: run `npm install` once. `node_modules` itself is excluded from
   indexing; only those packages are indexed. A dependency name that is not a package name (`..`, `a/b/c`) is
-  ignored, so a `package.json` cannot make another folder a library. Imports follow Node/TypeScript resolution: `exports`/`types`/`main`,
+  ignored, and so is a workspace out of the project (`../*`), so a `package.json` cannot make another folder a library. Imports follow Node/TypeScript resolution: `exports`/`types`/`main`,
   `@types/x`, `tsconfig.json` `paths`/`baseUrl`, `./a.js` → `a.ts`, `index.*`, `declare module "x"`.
 - **Inheritance**: Go to Implementation (Cmd/Ctrl+Alt+B, Cmd/Ctrl+Alt+Click) lists the classes implementing an interface, the interfaces
   extending it, the subclasses of a class and an object literal annotated with the type (`const x: Api = { … }`); for
@@ -382,8 +382,10 @@ sh, bash and zsh. A script without extension is recognised by its `#!` line (int
   an image over 16 million pixels). Diagrams stay in memory; no file is written.
 - **Limits**: in the editor, indented code blocks are plain text, and a `---` line right under a paragraph line is a
   level-2 header, as on GitHub. In the
-  preview: remote images are not downloaded and SVG images are not drawn (both become links), CSS is basic (Swing's
-  HTML 3.2), no math, no scroll synchronization with the editor.
+  preview: remote images are not downloaded and SVG images are not drawn (both become links), a local image shows as
+  its text when it is not a regular file, is over 32 MB, or would bring the page over 64 million pixels with the
+  diagrams, a line or a paragraph over 10 000 characters is cut with `…`, lists and quotes deeper than about 100 levels
+  show at the last level, CSS is basic (Swing's HTML 3.2), no math, no scroll synchronization with the editor.
 
 ### HTML
 
@@ -673,7 +675,7 @@ One short declaration each (`formats` module). Click, rename and Find Usages onl
 | JSON5 | `.json5` | — |
 | ARB (Flutter messages) | `.arb` | `@key` → its message; rename in every locale; see [Dart](#dart) |
 | SQL | `.sql` | — (would need the database schema) |
-| CSV, TSV | `.csv`, `.tsv` | — (one color per column, delimiter guessed). Opens as editor + table: the first line names the columns, a click on a header sorts, quoted cells are unquoted, updated as you type; read-only, the first 20 000 lines |
+| CSV, TSV | `.csv`, `.tsv` | — (one color per column, delimiter guessed). Opens as editor + table: the first line names the columns, a click on a header sorts, quoted cells are unquoted, updated as you type; read-only, the first 20 000 lines and 1 000 columns (fewer lines past 2 million cells) |
 | Log | `.log`, `*.log.*` | Each line takes the color of the first level it names (`ERROR`, `level=warn`, `"level":"info"`, `[debug]`, `error:`; the console colors of the IDE); the lines of a stack trace keep the level of their event. Click: JVM frames (`at com.foo.Bar.run(Bar.kt:42)`, the package choosing among files of that name), Python frames (`File "app.py", line 3`), and any `path:line`, `path:line:col` or `path(line,col)` (Rust, Node, compilers) → that line. A path is tried as written, from the folders above the log, then against the files of the project of that name (a log written on another machine still leads home). No filters, no folding of events, no custom formats; disable Ideolog for `.log` to be read by Lite |
 
 ### Cargo.toml and version catalogs

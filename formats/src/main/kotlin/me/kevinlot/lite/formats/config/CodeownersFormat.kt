@@ -27,7 +27,8 @@ object Codeowners : Format("Codeowners", "CODEOWNERS", "CODEOWNERS") {
         Rule("""\[[^\]\n]*](?:\[\d+])?""", Cat.SECTION, lineStart = true),
         Rule("""(?:\\.|[^\s\\@#])(?:\\.|[^\s\\])*+""", Cat.KEY, lineStart = true),
         Rule("""@[\w.-]+(?:/[\w.-]+)?""", Cat.META),
-        Rule("""[\w.+-]+@[\w.-]+""", Cat.STRING),
+        // start only at the start of a run: a run that fails at each of its offsets is quadratic (SECURITY-REPORT.md, S24)
+        Rule("""(?<![\w.+-])[\w.+-]+@[\w.-]+""", Cat.STRING),
     )
 
     override val linker = object : Linker() {

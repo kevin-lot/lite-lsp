@@ -29,6 +29,7 @@ import me.kevinlot.lite.core.LiteEnvironment
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.LiteLibraryRoots
+import me.kevinlot.lite.core.LiteLoads
 import me.kevinlot.lite.core.ProjectLayout
 import java.io.File
 import java.io.StringReader
@@ -53,7 +54,7 @@ class TsEnvironments(
 ) : LiteEnvironment {
     val modificationTracker = SimpleModificationTracker()
     private val envs = ConcurrentHashMap<String, TsProjectEnv>()
-    private val loading = ConcurrentHashMap.newKeySet<String>()
+    private val loads = LiteLoads(::load)
 
     fun envFor(file: VirtualFile?): TsProjectEnv? = file?.let { projectRoot(it) }?.let { envs[it] }
 
@@ -68,16 +69,17 @@ class TsEnvironments(
     override fun ensureLoadedFor(file: VirtualFile) {
         if (file.extension !in EXTENSIONS) return
         val root = projectRoot(file) ?: return
-        if (envs.containsKey(root) || !loading.add(root)) return
-        ApplicationManager.getApplication().executeOnPooledThread { load(root) }
+        if (envs.containsKey(root)) return
+        loads.first(root)
     }
 
-    /** A manifest or lock file changed (`npm install`): the dependencies of its project are read again. */
+    /**
+     * A manifest or lock file changed (`npm install`): the dependencies of its project are read again, after the load
+     * that runs, which may have read the files before the change (SECURITY-REPORT.md, S31).
+     */
     override fun reload(changed: Collection<String>) {
         val dirs = changed.map { it.substringBeforeLast('/') }
-        envs.keys.filter { root -> dirs.any { it == root || it.startsWith("$root/") } }.filter { loading.add(it) }.forEach { root ->
-            ApplicationManager.getApplication().executeOnPooledThread { load(root) }
-        }
+        envs.keys.filter { root -> dirs.any { it == root || it.startsWith("$root/") } }.forEach(loads::again)
     }
 
     fun projectRoot(file: VirtualFile): String? {
@@ -93,8 +95,6 @@ class TsEnvironments(
             publish()
         } catch (e: Exception) {
             LOG.warn("lite: cannot inspect js project $root", e)
-        } finally {
-            loading.remove(root)
         }
     }
 
@@ -159,16 +159,19 @@ class TsEnvironments(
             return parts.none { it.isEmpty() || it == "." || it == ".." || it == "@" || '\\' in it }
         }
 
-        /** `node_modules/<name>` next to [from], then in its parents up to [root] (never above). */
+        /**
+         * `node_modules/<name>` next to [from], then in its parents up to [root] (never above). A [from] out of [root] finds
+         * nothing: the packages of another project would become library roots (SECURITY-REPORT.md, S21).
+         */
         private fun locate(
             name: String,
             from: File,
             root: File,
         ): File? {
+            val top = root.toPath().normalize()
             var dir: File? = from
-            while (dir != null) {
+            while (dir != null && dir.toPath().normalize().startsWith(top)) {
                 File(dir, "node_modules/$name").takeIf { it.isDirectory && isPackageOf(it, name, root) }?.let { return it }
-                if (dir.path == root.path) return null
                 dir = dir.parentFile
             }
             return null
@@ -195,7 +198,10 @@ class TsEnvironments(
                 .flatMap { json.getAsJsonObject(it)?.keySet().orEmpty() }
         }
 
-        /** `"workspaces"` patterns (or `{ "packages": [...] }`): one level of `*` is expanded. */
+        /**
+         * `"workspaces"` patterns (or `{ "packages": [...] }`): one level of `*` is expanded. Only the folders inside [root]:
+         * a pattern that starts with `../` would list the other projects of the user (SECURITY-REPORT.md, S21).
+         */
         private fun workspaces(root: File): List<File> {
             val json = readJson(File(root, "package.json")) ?: return emptyList()
             val ws = json.get("workspaces") ?: return emptyList()
@@ -204,12 +210,15 @@ class TsEnvironments(
                 else -> ws
             }
             val patterns = packages?.takeIf { it.isJsonArray }?.asJsonArray?.map { it.asString }.orEmpty()
-            return patterns.flatMap { p ->
-                when {
-                    p.endsWith("/*") -> File(root, p.removeSuffix("/*")).listFiles()?.filter { File(it, "package.json").isFile }.orEmpty()
-                    else -> listOf(File(root, p)).filter { File(it, "package.json").isFile }
+            val home = root.canonicalFile
+            return patterns
+                .flatMap { p ->
+                    when {
+                        p.endsWith("/*") -> File(root, p.removeSuffix("/*")).listFiles()?.toList().orEmpty()
+                        else -> listOf(File(root, p))
+                    }
                 }
-            }
+                .filter { File(it, "package.json").isFile && it.canonicalFile.startsWith(home) }
         }
 
         /** The project's `typescript/lib`, else the one installed globally next to `node`. */

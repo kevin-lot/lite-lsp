@@ -105,7 +105,8 @@ object Pointers {
         return out.values.toList()
     }
 
-    private val BLOCK_SCALAR = Regex("""^(?:&\S+\s+|!\S+\s+)*[|>][-+0-9]*(?:\s+#.*)?$""")
+    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+    private val BLOCK_SCALAR = Regex("""^(?:&\S+\s+|!\S+\s+)*+[|>][-+0-9]*(?:\s+#.*)?$""")
     private val KEY =
         Regex(
             """^("[^"\\]*+(?:\\.[^"\\]*+)*+"|'[^']*+(?:''[^']*+)*+'|[^\s#'"{\[\]},&*!|>%@`-][^:#\n]*?|-[^\s:#][^:#\n]*?)[ \t]*:(?=\s|$)""",

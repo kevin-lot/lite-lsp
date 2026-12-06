@@ -33,7 +33,9 @@ import me.kevinlot.lite.formats.range
 object Just : Format("Just", "Just", "just") {
     override val nameCategories = super.nameCategories + Cat.TEXT
     override val lineComment = "#"
-    private const val ID = """[A-Za-z_][\w-]*"""
+
+    // possessive: a name given back char by char, each time with a scan of the line, is quadratic (SECURITY-REPORT.md, S24)
+    private const val ID = """[A-Za-z_][\w-]*+"""
     private const val PARENS = """\([^()]*+(?:\([^()]*+\)[^()]*+)*+\)"""
     private const val PATH = """$ID(?:::$ID)*+"""
     private val KEYWORDS = setOf("if", "else", "true", "false", "alias", "export", "unexport", "import", "mod", "set")
@@ -82,7 +84,7 @@ object Just : Format("Just", "Just", "just") {
             }
 
             private fun bodyEnd(): Int? {
-                val line = buf.lastIndexOf('\n', pos - 1) + 1
+                val line = lineStart()
                 if (pos == line || buf[pos].isWhitespace() || !onlyIndentBefore() || !underHeader(line)) return null
                 val last = generateSequence(line) { start -> (lineEnd(start, buf) + 1).takeIf { it < end && inBody(it) } }
                     .last { buf.subSequence(it, lineEnd(it, buf)).isNotBlank() }

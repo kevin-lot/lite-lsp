@@ -4,5 +4,6 @@
         <additionalTextAttributes scheme="Darcula" file="colorSchemes/LiteRainbowDarcula.xml"/>
         <additionalTextAttributes scheme="Default" file="colorSchemes/LiteRainbowDefault.xml"/>
         <annotator language="" implementationClass="me.kevinlot.lite.core.LiteRainbowAnnotator"/>
+        <vetoRenameCondition implementation="me.kevinlot.lite.core.LiteRenameVeto"/>
     </extensions>
 </idea-plugin>

@@ -33,7 +33,9 @@ object DartLocalizations {
     private val KEYS = Key.create<CachedValue<Map<String, List<Int>>>>("lite.dart.arb.keys")
     private const val SUFFIX = "Localizations"
     private val RECEIVER = Regex("""(?i)l10n|localizations|\bS\.(?:of|current)\b""")
-    private val TOKEN = Regex(""""((?:[^"\\\n]|\\.)*)"(\s*:)?|[{}\[\]]""")
+
+    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+    private val TOKEN = Regex(""""([^"\\\n]*+(?:\\.[^"\\\n]*+)*+)"(\s*:)?|[{}\[\]]""")
 
     fun isEntry(element: PsiElement?): Boolean = element?.containingFile?.originalFile?.virtualFile?.extension == EXTENSION
 

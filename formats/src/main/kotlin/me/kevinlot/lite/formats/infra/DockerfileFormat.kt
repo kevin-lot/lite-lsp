@@ -25,7 +25,8 @@ object Dockerfile : Format("Dockerfile", "Dockerfile", "dockerfile") {
     private val ARG = Regex("""(?mi)^[ \t]*ARG\s+([A-Za-z_]\w*)""")
 
     // the shell form of an instruction, after its flags (`RUN --mount=… make`)
-    private val SHELL_FORM = Regex("""[ \t]*(?i:RUN|CMD|ENTRYPOINT)[ \t]+(?:--\S+[ \t]+)*""")
+    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+    private val SHELL_FORM = Regex("""[ \t]*(?i:RUN|CMD|ENTRYPOINT)[ \t]+(?:--\S+[ \t]+)*+""")
     private val HERE_DOCUMENT = Regex("""<<-?["']?(\w+)""")
     private val ENV = Regex("""(?mi)^[ \t]*ENV\s+(.*)$""")
     private val ENV_NAME = Regex("""^([A-Za-z_]\w*)""")
@@ -75,7 +76,7 @@ object Dockerfile : Format("Dockerfile", "Dockerfile", "dockerfile") {
             }
 
             private fun commandEnd(): Int? {
-                val line = buf.lastIndexOf('\n', pos - 1) + 1
+                val line = lineStart()
                 val instruction = SHELL_FORM.matchAt(buf, line)?.takeIf { it.range.last + 1 == pos } ?: return null
                 // `["a", "b"]` is the exec form: no shell reads it
                 if (pos >= end || buf[pos] == '[' || buf[pos] == '\n') return null

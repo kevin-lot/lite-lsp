@@ -25,11 +25,16 @@ object Bnf : Format("Bnf", "Grammar-Kit BNF", "bnf") {
     private const val NAME = """[A-Za-z_]\w*"""
     private const val MODIFIER = """(?:private|external|meta|left|inner|upper|fake|public)"""
 
-    /** `pin = 1`, `extends(".*Expr") = Expr`, `LBRACE = '{'`: the name before `=`, not `==` or `::=`. */
-    private const val KEY_AHEAD = """(?=[ \t]*(?:\([^)\n]*\))?[ \t]*=(?!=))"""
+    /**
+     * `pin = 1`, `extends(".*Expr") = Expr`, `LBRACE = '{'`: the name before `=`, not `==` or `::=`. The `(…)` stops at the
+     * next `(`: else each name of `a(a(a(…` reads the line (SECURITY-REPORT.md, S24).
+     */
+    private const val KEY_AHEAD = """(?=[ \t]*(?:\([^()\n]*\))?[ \t]*=(?!=))"""
 
     private val DEAD_TEXT = Regex("""${R.SLASH}|${R.BLOCK}|${R.DQ}|${R.SQ}""")
-    private val RULE = Regex("""(?m)^[ \t]*(?:$MODIFIER[ \t]+)*($NAME)[ \t]*::=""")
+
+    // at most 8 turns, not possessive: a rule can be named `meta`; `*` overflowed the stack on a long line (S27)
+    private val RULE = Regex("""(?m)^[ \t]*(?:$MODIFIER[ \t]+){0,8}($NAME)[ \t]*::=""")
     private val TOKENS = Regex("""(?<![\w.])tokens[ \t]*=[ \t]*\[""")
     private val TOKEN = Regex("""(?<![\w.])($NAME)[ \t]*=[ \t]*(${R.DQ}|${R.SQ})""")
     private val WORD = Regex("""(?<![\w.])$NAME(?!\w)""")

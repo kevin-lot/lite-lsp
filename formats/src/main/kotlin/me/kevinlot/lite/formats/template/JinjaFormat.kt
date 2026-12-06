@@ -31,6 +31,7 @@ import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.range
 import java.util.TreeMap
+import java.util.regex.Matcher
 import java.util.regex.Pattern
 
 /**
@@ -105,6 +106,27 @@ class JinjaTag(
 )
 
 object JinjaTags {
+    /**
+     * The next closing delimiter after an offset, cached: the search starts move forward, so a text with many opens and no
+     * close costs one scan, not one scan for each open (SECURITY-REPORT.md, S24).
+     */
+    private class Closes(
+        val text: CharSequence,
+    ) {
+        private val found = mutableMapOf<String, Int>()
+
+        fun after(
+            close: String,
+            from: Int,
+        ): Int? {
+            val known = found[close]
+            if (known != null && (known < 0 || known >= from)) return known.takeIf { it >= 0 }
+            val index = text.indexOf(close, from)
+            found[close] = index
+            return index.takeIf { it >= 0 }
+        }
+    }
+
     /** A delimiter set: where a tag may open, the character its closing delimiters end with, the tag ending a raw block. */
     private class Delimiters(
         val closer: Char,
@@ -126,6 +148,12 @@ object JinjaTags {
     private val DEFAULT =
         Delimiters('}', variableOnOneLine = false, open = """\{[#%]|(?<!\$)\{\{""", endRaw = """\{%[-+]?\s*endraw\s*[-+]?%}""")
     private val DEFAULT_STATEMENT = Regex("""\{%[-+]?\s*\w""")
+
+    /** How far past its first closing delimiter a tag looks for a close outside its strings and brackets. */
+    private const val MAX_INNER = 256
+
+    /** The characters of a string that a tag skips: a close in a longer string ends the tag. */
+    private const val MAX_STRING = 4_096
     private const val OPENERS = "([{"
     private val RAW = Regex("""\s*raw\s*""")
     private val STRING: Pattern = Pattern.compile(""""[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"|'[^'\\\n]*+(?:\\.[^'\\\n]*+)*+'""")
@@ -138,11 +166,12 @@ object JinjaTags {
             CUSTOM_VARIABLE.containsMatchIn(text) && !DEFAULT_STATEMENT.containsMatchIn(text) -> CUSTOM
             else -> DEFAULT
         }
+        val closes = Closes(text)
         val tags = mutableListOf<JinjaTag>()
         var from = 0
         while (true) {
             val open = delimiters.open.find(text, from)?.range?.first ?: break
-            val tag = tagAt(text, open, delimiters)
+            val tag = tagAt(closes, open, delimiters)
             from = when {
                 tag == null -> open + 1
                 opensRaw(tag, text) -> delimiters.endRaw.find(text, tag.range.last + 1)?.range?.first ?: text.length
@@ -159,10 +188,11 @@ object JinjaTags {
     ): Boolean = tag.kind == '%' && RAW.matches(text.subSequence(tag.body.first, tag.body.last + 1))
 
     private fun tagAt(
-        text: CharSequence,
+        closes: Closes,
         start: Int,
         delimiters: Delimiters,
     ): JinjaTag? {
+        val text = closes.text
         val kind = when (val c = text[start + 1]) {
             '#', '%' -> c
             else -> '{'
@@ -176,8 +206,8 @@ object JinjaTags {
             else -> text.length
         }
         val end = when (kind) {
-            '#' -> text.indexOf(close, start + 2).takeIf { it >= 0 }
-            else -> closeOf(text, start + 2, limit, close)
+            '#' -> closes.after(close, start + 2)
+            else -> closeOf(closes, start + 2, limit, close)
         }
         ?:
         return null
@@ -186,25 +216,52 @@ object JinjaTags {
 
     /** Where [close] ends a tag: outside its strings and brackets when they are balanced, else at its first occurrence. */
     private fun closeOf(
-        text: CharSequence,
+        closes: Closes,
         from: Int,
         limit: Int,
         close: String,
     ): Int? {
+        var first = closes.after(close, from)?.takeIf { it in from..limit - close.length } ?: return null
+        val text = closes.text
         val string = STRING.matcher(text)
         val expected = ArrayDeque<Char>()
+        val failed = mutableMapOf<Char, Int>()
+        // `>` is no bracket: with `<% ( %>`, each tag read up to the end of the text (SECURITY-REPORT.md, S24)
+        var scanEnd = minOf(limit, first + MAX_INNER)
         var i = from
-        while (i < limit) {
+        while (i < scanEnd) {
             val c = text[i]
             if (expected.isEmpty() && text.startsWith(close, i)) return i
             when {
-                (c == '"' || c == '\'') && string.region(i, limit).lookingAt() -> i = string.end() - 1
+                (c == '"' || c == '\'') && i >= failed.getOrDefault(c, 0) -> {
+                    val quote = i
+                    i = skipString(text, string, i, minOf(limit, i + MAX_STRING), failed)
+                    // a close in a string is no candidate: the scan goes on up to the next close after the string
+                    if (first in quote..i) first = closes.after(close, i + 1)?.takeIf { it <= limit - close.length } ?: return first
+                    scanEnd = minOf(limit, first + MAX_INNER)
+                }
                 c in OPENERS -> expected.addLast(CLOSERS[OPENERS.indexOf(c)])
                 c in CLOSERS && expected.removeLastOrNull() != c -> break
             }
             i++
         }
-        return text.indexOf(close, from).takeIf { it in from..limit - close.length }
+        return first
+    }
+
+    /**
+     * The last offset of the string at [start], else [start]. A string that fails has no closing quote up to the line end,
+     * and no later string of its quote has one either: [failed] keeps that end, so `"\"\"\"…` costs one scan (S24).
+     */
+    private fun skipString(
+        text: CharSequence,
+        string: Matcher,
+        start: Int,
+        end: Int,
+        failed: MutableMap<Char, Int>,
+    ): Int {
+        if (string.region(start, end).lookingAt()) return string.end() - 1
+        failed[text[start]] = text.indexOf('\n', start).takeIf { it in start until end } ?: end
+        return start
     }
 
     private fun tag(

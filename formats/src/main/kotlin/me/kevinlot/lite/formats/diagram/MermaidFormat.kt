@@ -98,11 +98,14 @@ object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
     private val BLOCK_HOLDS_TEXT = setOf("classDiagram", "classDiagram-v2", "erDiagram")
     private val STYLED = setOf("flowchart", "graph", "stateDiagram", "stateDiagram-v2")
     private const val ARROW = """(?:<\|?|[ox*](?=[-=.])|[|}][o|]?)?(?:[-=.~]{2,}|-(?=[>x)]))(?:\|?>{1,2}|[o|]?[|{]|[ox*](?!\w)|\))?"""
-    private const val NAME = """[\p{L}_][\p{L}\p{N}_]*(?:-[\p{L}\p{N}_]+)*"""
+
+    // Possessive groups: a repeated group takes one stack frame per turn, and `a-a-a-…` overflowed the stack
+    // (SECURITY-REPORT.md, S25). A part after `-` starts with a letter, so no match needs a part given back.
+    private const val NAME = """[\p{L}_][\p{L}\p{N}_]*+(?:-[\p{L}\p{N}_]++)*+"""
 
     private val ARROWS = Regex(ARROW)
     private val BLOCK = Regex("""\{[^{}]*}""")
-    private val CLASS_DEF = Regex("""(?m)^[ \t]*classDef[ \t]+($NAME(?:[ \t]*,[ \t]*$NAME)*)[^\n]*""")
+    private val CLASS_DEF = Regex("""(?m)^[ \t]*classDef[ \t]+($NAME(?:[ \t]*+,[ \t]*+$NAME)*+)[^\n]*""")
     private val CLASS_LIST = Regex("""(?m)^[ \t]*class[ \t]+[^\n]*?[ \t]($NAME)[ \t]*;?[ \t]*$""")
     private val CLASS_SUFFIX = Regex(""":::($NAME)""")
     private val COLON_TEXT = Regex("""(?<!:):(?!::)[^\n]*""")
@@ -124,7 +127,8 @@ object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
         Rule("""%%\{[\s\S]*?(?:}%%|\z)""", Cat.META),
         Rule("""%%[^\n]*""", Cat.COMMENT),
         Rule(R.DQ, Cat.STRING),
-        Rule("""<<[^>\n]*>>""", Cat.META),
+        // stops at the next `<<`: else each offset of `<<<<…` reads the line (SECURITY-REPORT.md, S24)
+        Rule("""<<[^<>\n]*>>""", Cat.META),
         Rule("""(?:${DIAGRAMS.sortedByDescending { it.length }.joinToString("|")})(?![\w-])""", Cat.KEYWORD, lineStart = true),
         Rule("""(?<![\w-])(?:${KEYWORDS.sortedByDescending { it.length }.joinToString("|")})(?![\w-])""", Cat.KEYWORD),
         Rule(ARROW, Cat.OPERATOR),

@@ -27,7 +27,9 @@ object Hocon : Format("Hocon", "HOCON", "conf") {
     private val BLOCK_OPENERS = listOf("{", "={", ":{", "= {", ": {")
     private val INCLUDE = Regex("""\binclude\s+(?:required\(\s*)?(?:(?:file|classpath)\(\s*)?"([^"]+)"""")
     private val KEY_END = Regex("""\s*(=|:|\+=|\{)""")
-    private const val PATH_TAIL = """(?=(?:\.(?:[\w-]++|"[^"\n]*+"))*+\s*(?:=|:|\+=|\{))"""
+
+    // at most 64 parts: each part of `a.a.a.…` reads the rest of the path, and the whole path is quadratic (S24)
+    private const val PATH_TAIL = """(?=(?:\.(?:[\w-]++|"[^"\n]*+")){0,63}+\s*(?:=|:|\+=|\{))"""
     private val SEGMENT = Regex("""[\w-]+|"[^"\n]*"""")
     private val SUBSTITUTION = Regex("""\$\{\??\s*([^}\n]*?)\s*}""")
     override val rules = listOf(
@@ -37,7 +39,8 @@ object Hocon : Format("Hocon", "HOCON", "conf") {
         Rule("""\binclude\b""", Cat.KEYWORD),
         Rule("""\b(?:file|url|classpath|required)(?=\()""", Cat.FUNCTION),
         // one token per path segment, so that each one can be a name of its own
-        Rule("""(?:[\w-]+|"[^"\n]*")$PATH_TAIL""", Cat.KEY),
+        // start only at the start of a run: a run that fails at each of its offsets is quadratic (SECURITY-REPORT.md, S24)
+        Rule("""(?<![\w-])(?:[\w-]+|"[^"\n]*")$PATH_TAIL""", Cat.KEY),
         Rule(R.DQ, Cat.STRING),
         Rule("""\b(?:true|false|null|yes|no|on|off)\b""", Cat.CONSTANT),
         Rule(R.NUMBER, Cat.NUMBER),

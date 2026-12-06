@@ -1,9 +1,9 @@
 package me.kevinlot.lite.kotlin.gradle
 
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import me.kevinlot.lite.core.BuildManifests
+import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteModuleRoots
 import me.kevinlot.lite.core.ModuleRoots
 import me.kevinlot.lite.core.dirs
@@ -23,7 +23,7 @@ class GradleManifests : BuildManifests() {
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {
         val dir = manifest.parent
         return LiteModuleRoots.sourceSets(dir, JVM) +
-            named(dir, VfsUtilCore.loadText(manifest)) +
+            named(dir, LiteFiles.loadText(manifest).orEmpty()) +
             outputs(dir, "build", setOf("generated")) +
             ModuleRoots(excluded = dir.dirs(".gradle"))
     }

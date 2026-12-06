@@ -3,5 +3,6 @@
     <id>me.kevinlot.lite.markdown.test</id>
     <name>Lite markdown (tests)</name>
     <depends>com.intellij.modules.platform</depends>
+    <xi:include href="/META-INF/lite-core.xml" xpointer="xpointer(/idea-plugin/*)"/>
     <xi:include href="/META-INF/lite-markdown.xml" xpointer="xpointer(/idea-plugin/*)"/>
 </idea-plugin>

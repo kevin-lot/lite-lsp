@@ -11,7 +11,8 @@ object Json5 : Format("Json5", "JSON5", "json5") {
     override val rules = listOf(
         Rule(R.SLASH, Cat.COMMENT),
         Rule(R.BLOCK, Cat.COMMENT),
-        Rule("""(?:"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"|'[^'\\\n]*+(?:\\.[^'\\\n]*+)*+'|[A-Za-z_$][\w$]*)(?=\s*:)""", Cat.KEY),
+        // start only at the start of a run: a run that fails at each of its offsets is quadratic (SECURITY-REPORT.md, S24)
+        Rule("""(?:"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"|'[^'\\\n]*+(?:\\.[^'\\\n]*+)*+'|(?<![\w$])[A-Za-z_$][\w$]*)(?=\s*:)""", Cat.KEY),
         Rule(R.DQ, Cat.STRING),
         Rule(R.SQ, Cat.STRING),
         Rule("""\b(?:true|false|null|Infinity|NaN)\b""", Cat.CONSTANT),

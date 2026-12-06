@@ -162,4 +162,11 @@ class JinjaTest : FmtTestCase() {
             it.filter { (cat, _) -> cat == Cat.NUMBER }.map { (_, text) -> text },
         )
     }
+
+    /** A close inside a string of a long tag does not end the tag, also far from the start of the tag (S24). */
+    fun `test a long tag ends after its strings`() {
+        val text = "{{ value | replace(\"}}\", \"" + "a".repeat(300) + "\") }} after"
+        val tags = me.kevinlot.lite.formats.template.JinjaTags.of(text)
+        assertEquals(listOf(0..text.lastIndexOf("}}") + 1), tags.map { it.range })
+    }
 }

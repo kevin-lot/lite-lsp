@@ -87,3 +87,18 @@ fun CodeInsightTestFixture.annotated(
         .sortedBy { it.startOffset }
         .joinToString(" ") { "${it.text}:${it.forcedTextAttributesKey.externalName.removePrefix(prefix)}" }
 }
+
+/**
+ * Marks a load of [key] as running in [loads], as a load that read the files before a change does. The function it gives
+ * ends that load: a change that came meanwhile then starts the next load (SECURITY-REPORT.md, S31).
+ */
+fun runningLoad(
+    loads: LiteLoads,
+    key: String,
+): () -> Unit {
+    @Suppress("UNCHECKED_CAST")
+    val running = LiteLoads::class.java.getDeclaredField("running").apply { isAccessible = true }.get(loads) as MutableSet<String>
+    running += key
+    val ended = LiteLoads::class.java.getDeclaredMethod("ended", String::class.java).apply { isAccessible = true }
+    return { ended.invoke(loads, key) }
+}

@@ -32,7 +32,9 @@ object Fish : Format("Fish", "fish", "fish") {
 
     private const val NAME = """[A-Za-z_]\w*"""
     private const val COMMAND = """[A-Za-z_][\w:.-]*"""
-    private const val FLAGS = """(?:-{1,2}[\w-]+[ \t]+)*"""
+
+    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+    private const val FLAGS = """(?:-{1,2}[\w-]+[ \t]+)*+"""
     private const val FLAG = """-{1,2}[\w-]{1,24}"""
     private val KEYWORDS = listOf(
         "and",
@@ -57,7 +59,9 @@ object Fish : Format("Fish", "fish", "fish") {
         "switch",
         "while",
     )
-    private val ARGUMENT_NAMES = Regex("""(?:-a|--argument-names)((?:[ \t]+$NAME)+)""")
+
+    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+    private val ARGUMENT_NAMES = Regex("""(?:-a|--argument-names)((?:[ \t]+$NAME)++)""")
     private val ASSIGNMENT = Regex("""\bset[ \t]+($FLAGS)($NAME)""")
     private val BLOCK_WORD = Regex("""(?m)(?:^|;)[ \t]*(begin|end|for|function|if|switch|while)\b""")
     private val COMMAND_WORD = Regex("""(?m)(?:^|[;|&(]|\b(?:and|begin|command|else|if|not|or|while)\b)[ \t]*($COMMAND)(?![\w/=])""")
@@ -75,7 +79,8 @@ object Fish : Format("Fish", "fish", "fish") {
         Rule("""(?<![\w$])#[^\n]*""", Cat.COMMENT),
         Rule("""'[^'\\]*+(?:\\.[^'\\]*+)*+'?""", Cat.STRING),
         Rule(""""[^"\\]*+(?:\\.[^"\\]*+)*+"?""", Cat.STRING),
-        Rule("""\$+$NAME""", Cat.VARIABLE),
+        // start only at the start of a run: a run that fails at each of its offsets is quadratic (SECURITY-REPORT.md, S24)
+        Rule("""(?<!\$)\$+$NAME""", Cat.VARIABLE),
         Rule("""(?<=\bfunction[ \t])$COMMAND""", Cat.DECL),
         // the name written by `set`/`for`/`read`, after up to two flags (a look-behind cannot repeat a group)
         Rule(

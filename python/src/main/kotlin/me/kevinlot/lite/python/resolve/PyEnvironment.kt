@@ -19,6 +19,7 @@ import me.kevinlot.lite.core.LiteEnvironment
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.LiteLibraryRoots
+import me.kevinlot.lite.core.LiteLoads
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -42,7 +43,10 @@ class PyEnvironments(
 
     /** Roots whose environment a test set: a load never replaces it. */
     private val fixed = ConcurrentHashMap.newKeySet<String>()
-    private val loading = ConcurrentHashMap.newKeySet<String>()
+    private val loads = LiteLoads(::load)
+
+    /** The file system of each root, from its first file: `temp` in the tests. */
+    private val systems = ConcurrentHashMap<String, VirtualFileSystem>()
 
     /** Import roots for [file], in lookup order: project sources first, then venv, then stdlib. */
     fun rootsFor(file: VirtualFile?): List<String> {
@@ -64,15 +68,17 @@ class PyEnvironments(
     override fun ensureLoadedFor(file: VirtualFile) {
         if (file.extension != "py") return
         val root = projectRoot(file) ?: return
-        if (envs.containsKey(root) || !loading.add(root)) return
-        ApplicationManager.getApplication().executeOnPooledThread { load(root, file.fileSystem) }
+        if (envs.containsKey(root)) return
+        systems.putIfAbsent(root, file.fileSystem)
+        loads.first(root)
     }
 
-    /** A manifest changed: the project in its folder is inspected again (its `src/`, its venv). */
+    /**
+     * A manifest changed: the project in its folder is inspected again (its `src/`, its venv), after the load that runs,
+     * which may have read the files before the change (SECURITY-REPORT.md, S31).
+     */
     override fun reload(changed: Collection<String>) {
-        changed.map { it.substringBeforeLast('/') }.filter { envs.containsKey(it) && loading.add(it) }.forEach { root ->
-            ApplicationManager.getApplication().executeOnPooledThread { load(root, LocalFileSystem.getInstance()) }
-        }
+        changed.map { it.substringBeforeLast('/') }.filter { envs.containsKey(it) }.forEach(loads::again)
     }
 
     fun projectRoot(file: VirtualFile): String? {
@@ -80,13 +86,11 @@ class PyEnvironments(
         return runReadActionBlocking { LAYOUT.rootOf(project, file) }
     }
 
-    /** Reads the project at [root], on [fs]: its `src/`, its venv and the standard library. */
-    private fun load(
-        root: String,
-        fs: VirtualFileSystem,
-    ) {
+    /** Reads the project at [root]: its `src/`, its venv and the standard library. */
+    private fun load(root: String) {
         try {
             if (root in fixed) return
+            val fs = systems[root] ?: LocalFileSystem.getInstance()
             val venv = listOf(".venv", "venv", "env").map { File(root, it) }.firstOrNull { File(it, "pyvenv.cfg").isFile }
             val site = venv?.let(::sitePackages).orEmpty()
             val stdlib = venv?.let(::venvStdlib) ?: systemStdlib
@@ -97,8 +101,6 @@ class PyEnvironments(
             publish()
         } catch (e: Exception) {
             LOG.warn("lite: cannot inspect python project $root", e)
-        } finally {
-            loading.remove(root)
         }
     }
 

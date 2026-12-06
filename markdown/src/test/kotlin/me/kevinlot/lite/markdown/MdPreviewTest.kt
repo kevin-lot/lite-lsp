@@ -94,11 +94,13 @@ class MdPreviewTest : BasePlatformTestCase() {
     }
 
     fun `test the page loads images only from memory and this machine`() {
-        val logo = myFixture.addFileToProject("logo.png", "").virtualFile
+        val logo = java.io.File(com.intellij.openapi.util.io.FileUtil.createTempDirectory("lite-logo", null), "my logo+1.png")
         val diagram = java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        javax.imageio.ImageIO.write(diagram, "png", logo)
         val images = MdImages(mapOf(MdDiagrams.url("k") to diagram))
         assertSame(diagram, images[java.net.URL(MdDiagrams.url("k"))])
-        assertNotNull(images[java.net.URI("file", null, logo.path, null).toURL()])
+        // Swing makes the address of an image with `URL(base, src)`, which does not encode the space
+        assertNotNull(images[java.net.URL("file:" + logo.path)])
         assertNull(images[java.net.URI("http://127.0.0.1/a.png").toURL()])
         assertNull(images[java.net.URI("file://host/share/a.png").toURL()])
     }

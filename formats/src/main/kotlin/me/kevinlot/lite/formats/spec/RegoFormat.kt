@@ -44,8 +44,10 @@ object Rego : Format("Rego", "Rego", "rego") {
     private val DEAD_TEXT = Regex("""${R.DQ}|`[^`]*`?|#[^\n]*""")
     private val FIRST_COLUMN = Regex("""(?m)^(?:default[ \t]+)?($NAME)""")
     private val HEAD_NAMES = listOf(Regex("""^\(([^)]*)\)"""), Regex("""^\[([^\]]*)]"""), Regex("""^[^\n{]*?\bcontains[ \t]+($NAME)"""))
-    private val IMPORT = Regex("""(?m)^import[ \t]+data\.($NAME(?:\.$NAME)*)(?:[ \t]+as[ \t]+($NAME))?""")
-    private val PACKAGE = Regex("""(?m)^package[ \t]+($NAME(?:\.$NAME)*)""")
+
+    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+    private val IMPORT = Regex("""(?m)^import[ \t]+data\.($NAME(?:\.$NAME)*+)(?:[ \t]+as[ \t]+($NAME))?""")
+    private val PACKAGE = Regex("""(?m)^package[ \t]+($NAME(?:\.$NAME)*+)""")
     private val SEGMENT = Regex(NAME)
 
     /** `x = …` unifies: it declares `x` unless a rule of the file bears that name. */
@@ -53,8 +55,9 @@ object Rego : Format("Rego", "Rego", "rego") {
     private val WRITES = listOf(
         Regex("""(?<![\w.])($NAME)[ \t]*:="""),
         Regex("""\[([\w\s,]+)][ \t]*:="""),
-        Regex("""\bsome[ \t]+($NAME(?:[ \t]*,[ \t]*$NAME)*)"""),
-        Regex("""\bevery[ \t]+($NAME(?:[ \t]*,[ \t]*$NAME)*)[ \t]+in\b"""),
+        // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+        Regex("""\bsome[ \t]+($NAME(?:[ \t]*,[ \t]*$NAME)*+)"""),
+        Regex("""\bevery[ \t]+($NAME(?:[ \t]*,[ \t]*$NAME)*+)[ \t]+in\b"""),
     )
 
     override val rules = listOf(

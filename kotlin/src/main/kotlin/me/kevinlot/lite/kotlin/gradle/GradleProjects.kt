@@ -18,6 +18,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import me.kevinlot.lite.core.LiteEnvironment
 import me.kevinlot.lite.core.LiteFiles
+import me.kevinlot.lite.core.LiteGenerations
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.LiteLibraryRoots
 import me.kevinlot.lite.kotlin.resolve.KtProjectScope
@@ -42,6 +43,7 @@ class GradleProjects(
 ) : LiteEnvironment {
     val modificationTracker = SimpleModificationTracker()
     private val loaded = ConcurrentHashMap<String, List<String>>()
+    private val generations = LiteGenerations()
 
     // build script path -> jar urls
     @Volatile var jarUrls: List<String> = emptyList()
@@ -100,8 +102,10 @@ class GradleProjects(
         script: File?,
     ) {
         try {
+            val number = generations.next(key)
             val jars = jarsFor(script).map { "jar://${it.path}!/" }
-            loaded[key] = jars
+            // a load that started before a newer one writes nothing (SECURITY-REPORT.md, S31, S32)
+            if (!generations.ifLatest(key, number) { loaded[key] = jars }) return
             LOG.info("lite: ${script?.path ?: "$key (no build script)"}: ${jars.size} jars found in the Gradle cache")
             publish()
         } catch (e: Exception) {
