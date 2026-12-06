@@ -1,20 +1,6 @@
 # Style of the project's own Kotlin: the block of Hardening (mise run hardening:update), then the exceptions of Lite.
 root = true
 
-# one file per format, named <Name>Format.kt (CLAUDE.md): ktlint wants it named after the one object it holds
-[formats/src/main/kotlin/**/*Format.kt]
-ktlint_standard_filename = disabled
-
-# imported by tools/import_<module>.py: never edited by hand
-[{**/src/upstream/**,rust/src/main/kotlin/me/kevinlot/lite/rust/parser/RustParserUtil.kt}]
-ktlint_standard = disabled
-ktlint_hardening = disabled
-
-# fixtures, read as they are: the input of the parser tests
-[**/src/test/testData/**]
-ktlint_standard = disabled
-ktlint_hardening = disabled
-
 # >>> hardening: managed by mise run hardening:update
 # Kotlin: the style of ktlint (ktlint_official, experimental rules, 140 columns),
 # and the rule set hardening. Some hardening rules replace a standard rule.
@@ -45,3 +31,17 @@ ktlint_standard_string-template-indent = disabled
 [**/src/test/**.{kt,kts}]
 ktlint_standard_function-naming = disabled
 # <<< hardening
+
+# one file per format, named <Name>Format.kt (CLAUDE.md): ktlint wants it named after the one object it holds
+[formats/src/main/kotlin/**/*Format.kt]
+ktlint_standard_filename = disabled
+
+# imported by tools/import_<module>.py: never edited by hand
+[{**/src/upstream/**,rust/src/main/kotlin/me/kevinlot/lite/rust/parser/RustParserUtil.kt}]
+ktlint_standard = disabled
+ktlint_hardening = disabled
+
+# fixtures, read as they are: the input of the parser tests
+[**/src/test/testData/**]
+ktlint_standard = disabled
+ktlint_hardening = disabled

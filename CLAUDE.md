@@ -69,14 +69,15 @@ The memory of this project is in `.memory/`, at the root of the main checkout. G
   `<P>HighlightingTest`, `<P>RenameTest`, `<P>FindUsagesTest`, `<P>CorpusTest` (the optional `LITE_*` runs), and
   `<Tool>ManifestsTest`; what they share in an abstract `<P>TestCase`. A topic of its own keeps its class
   (`RsCargoTest`, `KtCatalogTest`, `TsAngularTest`, `MdMermaidTest`). `formats`: one class per format.
-- Kotlin style: ktlint's (`ktlint_official`, experimental rules included, 140 columns: `.editorconfig`; ktlint pinned in
-  `mise.toml`, at the version of Hardening) and the rule set of Hardening (the submodule `tools/hardening`, each rule
-  described in its class; `hardening:standard-*` are ktlint's indent and operator rules, but for an elvis over several
-  lines). Applied file by file, never to the whole tree at once: a change that touches a `.kt` / `.kts` file runs
-  `mise exec -- ktlint --ruleset=tools/hardening/tools/kotlin/build/libs/hardening-ktlint.jar --format <file>` on it (the jar
-  built by `mise exec -- tools/hardening/tools/kotlin/gradlew --project-dir=tools/hardening/tools/kotlin --quiet jar`) and fixes what
-  is left by hand (the same command without `--format` then reports nothing). `src/upstream/` is left out; tests keep
-  their backtick names. A layout rule is a rule in Hardening, with its tests, not a line here.
+- Kotlin style: ktlint's (`ktlint_official`, experimental rules included, 140 columns: `.editorconfig`) and the rule
+  set of Hardening (the submodule `tools/hardening`, each rule described in its class; `hardening:standard-*` are
+  ktlint's indent and operator rules, but for an elvis over several lines). Hardening pins ktlint, not `mise.toml`.
+  Applied file by file, never to the whole tree at once: a change that touches a `.kt` / `.kts` file runs
+  `mise run hardening:fix -- <file>` on it (paths from the root), and fixes by hand what ktlint then reports.
+  `src/upstream/` is left out; tests keep their backtick names. A layout rule is a rule in Hardening, with its tests,
+  not a line here.
+- The rules imported on the first line come from the submodule: without `git submodule update --init`, they are
+  missing and nothing says so. Initialize it before a change.
 - Kotlin writing, which no rule checks: a block holds statements of its own:
   - an early return (`if (inline != null) return inline`), never a variable that computes ahead what the expression
     only computed when needed (the right of `?:`, `&&`, `||`);
