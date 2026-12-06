@@ -202,6 +202,21 @@ class MdSecurityTest : BasePlatformTestCase() {
         assertNull("80 million pixels are loaded in one page", images.get(second.toURI().toURL()))
     }
 
+    /** S19: an image reader that fails with a runtime error leaves the image as its text, and the preview goes on. */
+    fun `test an image whose reader fails is not loaded`() {
+        val spi = FailingReaderSpi()
+        val registry = javax.imageio.spi.IIORegistry.getDefaultInstance()
+        registry.registerServiceProvider(spi)
+        try {
+            val file = File(FileUtil.createTempDirectory("lite-s19", null), "bad.img").apply { writeBytes(FailingReaderSpi.MAGIC) }
+            val image = runCatching { MdImages(emptyMap()).get(file.toURI().toURL()) }
+            assertNull("the error of the reader leaves the preview: ${image.exceptionOrNull()}", image.exceptionOrNull())
+            assertNull(image.getOrNull())
+        } finally {
+            registry.deregisterServiceProvider(spi)
+        }
+    }
+
     /** A PNG of [width] x [height] black pixels, one bit each: a few hundred KB on disk for 2.5 billion pixels. */
     private fun png(
         width: Int,
@@ -279,4 +294,72 @@ class MdSecurityTest : BasePlatformTestCase() {
         }
         return time
     }
+}
+
+/** An image reader for a fake format that fails as a broken reader of a plugin does: with a runtime error. */
+private class FailingReaderSpi :
+    javax.imageio.spi.ImageReaderSpi(
+        "lite",
+        "1",
+        arrayOf("litefail"),
+        arrayOf("litefail"),
+        arrayOf("image/x-lite-fail"),
+        "FailingReader",
+        arrayOf(javax.imageio.stream.ImageInputStream::class.java),
+        null,
+        false,
+        null,
+        null,
+        null,
+        null,
+        false,
+        null,
+        null,
+        null,
+        null,
+    ) {
+    override fun canDecodeInput(source: Any?): Boolean {
+        val input = source as? javax.imageio.stream.ImageInputStream ?: return false
+        val head = ByteArray(MAGIC.size)
+        input.mark()
+        try {
+            input.readFully(head)
+        } catch (_: java.io.IOException) {
+            return false
+        } finally {
+            input.reset()
+        }
+        return head.contentEquals(MAGIC)
+    }
+
+    override fun createReaderInstance(extension: Any?): javax.imageio.ImageReader = FailingReader(this)
+
+    override fun getDescription(locale: java.util.Locale?) = "A reader that fails, for the tests of Lite"
+
+    companion object {
+        val MAGIC = "LITEFAIL".toByteArray()
+    }
+}
+
+private class FailingReader(
+    spi: javax.imageio.spi.ImageReaderSpi,
+) : javax.imageio.ImageReader(spi) {
+    override fun getHeight(imageIndex: Int): Int = throw IllegalStateException("a broken reader")
+
+    override fun getImageMetadata(imageIndex: Int): javax.imageio.metadata.IIOMetadata? = null
+
+    override fun getImageTypes(imageIndex: Int): Iterator<javax.imageio.ImageTypeSpecifier> {
+        return emptyList<javax.imageio.ImageTypeSpecifier>().iterator()
+    }
+
+    override fun getNumImages(allowSearch: Boolean) = 1
+
+    override fun getStreamMetadata(): javax.imageio.metadata.IIOMetadata? = null
+
+    override fun getWidth(imageIndex: Int): Int = throw IllegalStateException("a broken reader")
+
+    override fun read(
+        imageIndex: Int,
+        param: javax.imageio.ImageReadParam?,
+    ): java.awt.image.BufferedImage = throw IllegalStateException("a broken reader")
 }

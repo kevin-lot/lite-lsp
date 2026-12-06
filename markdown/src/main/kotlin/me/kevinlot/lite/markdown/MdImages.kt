@@ -132,10 +132,15 @@ class MdImages(
                 Files.newInputStream(path).use { it.readNBytes(MAX_FILE_BYTES + 1) }.takeIf { it.size <= MAX_FILE_BYTES }
             } catch (_: IOException) {
                 null
+            } catch (_: RuntimeException) {
+                null
             }
         }
 
-        /** The pixels of the image in [bytes], read from its header only; null when no reader knows the format. */
+        /**
+         * The pixels of the image in [bytes], read from its header only; null when no reader knows the format or a reader
+         * fails. A reader of the JDK or of a plugin can fail with a runtime error, on the UI thread of the preview.
+         */
         fun size(bytes: ByteArray): Long? {
             return try {
                 // A cache in memory: the cache in a file that ImageIO uses by default writes to the temporary folder
@@ -149,6 +154,8 @@ class MdImages(
                     }
                 }
             } catch (_: IOException) {
+                null
+            } catch (_: RuntimeException) {
                 null
             }
         }
