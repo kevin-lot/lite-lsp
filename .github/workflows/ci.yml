@@ -32,6 +32,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        env:
+          # install only the files of mise.lock, with their checksums (rule mise-lock of Hardening)
+          MISE_LOCKED: "1"
         with:
           cache: false
           install_args: actionlint osv-scanner shellcheck zizmor
@@ -62,6 +65,9 @@ jobs:
           persist-credentials: false
       # Java 25 from mise.toml, as on a developer machine (JAVA_HOME runs Gradle and is the toolchain)
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        env:
+          # install only the files of mise.lock, with their checksums (rule mise-lock of Hardening)
+          MISE_LOCKED: "1"
       # the IntelliJ IDEA of `platformVersion` (a 1.6 GB archive) is downloaded once, then restored from the cache (the Gradle
       # home: 3.7 GB). `basic`: the open source (MIT) cache over actions/cache; the default, `enhanced`, is a proprietary
       # component under Gradle's terms of use

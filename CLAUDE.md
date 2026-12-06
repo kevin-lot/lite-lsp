@@ -1,3 +1,5 @@
+@tool/hardening/rules/index.md
+
 # CLAUDE.md
 
 Lite: a minimal IntelliJ plugin (Kotlin, IntelliJ Platform Gradle plugin, one Gradle module per language). The user
@@ -71,8 +73,8 @@ The memory of this project is in `.memory/`, at the root of the main checkout. G
   `mise.toml`, at the version of Hardening) and the rule set of Hardening (the submodule `tool/hardening`, each rule
   described in its class; `hardening:standard-*` are ktlint's indent and operator rules, but for an elvis over several
   lines). Applied file by file, never to the whole tree at once: a change that touches a `.kt` / `.kts` file runs
-  `mise exec -- ktlint --ruleset=tool/hardening/kotlin/build/libs/hardening-ktlint.jar --format <file>` on it (the jar
-  built by `mise exec -- tool/hardening/kotlin/gradlew --project-dir=tool/hardening/kotlin --quiet jar`) and fixes what
+  `mise exec -- ktlint --ruleset=tool/hardening/tools/kotlin/build/libs/hardening-ktlint.jar --format <file>` on it (the jar
+  built by `mise exec -- tool/hardening/tools/kotlin/gradlew --project-dir=tool/hardening/tools/kotlin --quiet jar`) and fixes what
   is left by hand (the same command without `--format` then reports nothing). `src/upstream/` is left out; tests keep
   their backtick names. A layout rule is a rule in Hardening, with its tests, not a line here.
 - Kotlin writing, which no rule checks: a block holds statements of its own:

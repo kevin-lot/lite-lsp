@@ -1,31 +1,5 @@
-# Style of the project's own Kotlin: ktlint's (ktlint_official, 140 columns, experimental rules included) and the
-# rule set of Hardening (tool/hardening, README.md). The IDE applies what it can of it (EditorConfig) and ktlint reads it. Applied to a
-# file when a change touches it, never to the whole tree at once (CLAUDE.md).
+# Style of the project's own Kotlin: the block of Hardening (mise run hardening:update), then the exceptions of Lite.
 root = true
-
-[*.{kt,kts}]
-ktlint_code_style = ktlint_official
-ktlint_experimental = enabled
-max_line_length = 140
-# a body or a value starts on the line of its `=` when it fits there (ktlint_official breaks the line after `=`)
-ktlint_function_signature_body_expression_wrapping = default
-ktlint_standard_multiline-expression-wrapping = disabled
-# replaced by hardening:expression-body, which turns a block into `= x` only when it fits on the line
-ktlint_standard_function-expression-body = disabled
-# replaced by hardening:chain-wrapping: one link per line from the root on (ktlint keeps the root's properties on the first
-# line, and `}.map`)
-ktlint_standard_chain-method-continuation = disabled
-# replaced by hardening:when-entry: braces on a branch that does not fit on the line of its `->`, whatever the other branches
-ktlint_standard_when-entry-bracing = disabled
-# replaced by hardening:when-entry: no blank line between the branches, whatever they hold
-ktlint_standard_blank-line-between-when-conditions = disabled
-# replaced by hardening:standard-argument-list-wrapping, the same rule but for a call inside a string (`${f(x)}`), left as written
-ktlint_standard_argument-list-wrapping = disabled
-# replaced by hardening:standard-indent and hardening:standard-chain-wrapping, the same rules but for an elvis over several lines,
-# a jump: `a` / `?:` / `b` at one indent (string-template-indent runs only alongside standard:indent: replaced as well)
-ktlint_standard_indent = disabled
-ktlint_standard_chain-wrapping = disabled
-ktlint_standard_string-template-indent = disabled
 
 # one file per format, named <Name>Format.kt (CLAUDE.md): ktlint wants it named after the one object it holds
 [formats/src/main/kotlin/**/*Format.kt]
@@ -41,6 +15,33 @@ ktlint_hardening = disabled
 ktlint_standard = disabled
 ktlint_hardening = disabled
 
-# tests are named in backticks (`test a link to a file`): ktlint accepts them only next to a JUnit 4 or kotlin.test import
+# >>> hardening: managed by mise run hardening:update
+# Kotlin: the style of ktlint (ktlint_official, experimental rules, 140 columns),
+# and the rule set hardening. Some hardening rules replace a standard rule.
+[*.{kt,kts}]
+ktlint_code_style = ktlint_official
+ktlint_experimental = enabled
+max_line_length = 140
+# A body or a value starts on the line of its `=` when it fits there.
+ktlint_function_signature_body_expression_wrapping = default
+ktlint_standard_multiline-expression-wrapping = disabled
+# Replaced by hardening:expression-body: a block becomes `= x` only when it fits on the line.
+ktlint_standard_function-expression-body = disabled
+# Replaced by hardening:chain-wrapping: one link per line from the root on.
+ktlint_standard_chain-method-continuation = disabled
+# Replaced by hardening:when-entry: braces on a branch that does not fit on the line of its `->`.
+ktlint_standard_when-entry-bracing = disabled
+# Replaced by hardening:when-entry: no blank line between the branches.
+ktlint_standard_blank-line-between-when-conditions = disabled
+# Replaced by hardening:standard-argument-list-wrapping: a call inside a string stays as written.
+ktlint_standard_argument-list-wrapping = disabled
+# Replaced by hardening:standard-indent and hardening:standard-chain-wrapping: an elvis over
+# several lines is a jump. string-template-indent runs only with standard:indent.
+ktlint_standard_indent = disabled
+ktlint_standard_chain-wrapping = disabled
+ktlint_standard_string-template-indent = disabled
+
+# Test names are in backticks: ktlint accepts them only next to a JUnit 4 or kotlin.test import.
 [**/src/test/**.{kt,kts}]
 ktlint_standard_function-naming = disabled
+# <<< hardening

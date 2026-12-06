@@ -17,8 +17,8 @@ same build.
 
 Kotlin style: ktlint (`mise.toml`) with the rule set of [Hardening](https://github.com/kevin-lot/hardening), a private
 submodule in `tool/hardening` (`git submodule update --init`):
-`tool/hardening/kotlin/gradlew --project-dir=tool/hardening/kotlin --quiet jar`, then
-`ktlint --ruleset=tool/hardening/kotlin/build/libs/hardening-ktlint.jar --format <file>` on the files a change touches
+`tool/hardening/tools/kotlin/gradlew --project-dir=tool/hardening/tools/kotlin --quiet jar`, then
+`ktlint --ruleset=tool/hardening/tools/kotlin/build/libs/hardening-ktlint.jar --format <file>` on the files a change touches
 (CLAUDE.md). The CI does not run ktlint and does not need the submodule.
 
 The version is the last tag `v<version>`, described by git (`build.gradle.kts`): `0.49.0` on the tag, then
