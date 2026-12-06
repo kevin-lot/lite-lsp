@@ -44,6 +44,8 @@ permissions:
   pull-requests: read
 safe-outputs:
   create-pull-request:
+    # The docs are not the subject of a dependency update: git leaves them out of the patch.
+    excluded-files: ["docs/**"]
     if-no-changes: ignore
     preserve-branch-name: true
     # The build files (the versions of the Gradle plugins and libraries, platformVersion) are the subject of the pull
@@ -55,6 +57,7 @@ safe-outputs:
     recreate-ref: true
     title-prefix: "build(deps): "
   push-to-pull-request-branch:
+    excluded-files: ["docs/**"]
     if-no-changes: ignore
     protected-files:
       exclude: [build.gradle.kts, gradle.properties]

@@ -44,7 +44,7 @@ No machine path is committed. The committed `mise.toml` pins Java 25 (Temurin; i
 toolchain), with checksums in `mise.lock` (`mise lock --platform linux-x64` after a change): `mise install` once. The IntelliJ IDEA the plugin compiles and is tested against is `platformVersion` in
 `gradle.properties`, downloaded by Gradle on the first build and cached (`~/.gradle/caches`); CI
 (`.github/workflows/ci.yml`) runs the same build, and releases each pushed tag `v<version>` (see `docs/development.md`).
-Run Gradle as `mise exec -- ./gradlew …` (or plain `./gradlew` when mise is active in the shell). Offline pins (`testFrameworkVersion`, `instrumentCode`) are in README.md, "Develop".
+Run Gradle as `mise exec -- ./gradlew …` (or plain `./gradlew` when mise is active in the shell). Offline pins (`testFrameworkVersion`, `instrumentCode`) are in `docs/development.md`.
 
 The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (gitignored).
 
