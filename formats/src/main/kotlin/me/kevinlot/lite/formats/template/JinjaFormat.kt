@@ -151,6 +151,9 @@ object JinjaTags {
 
     /** How far past its first closing delimiter a tag looks for a close outside its strings and brackets. */
     private const val MAX_INNER = 256
+
+    /** The characters of a string that a tag skips: a close in a longer string ends the tag. */
+    private const val MAX_STRING = 4_096
     private const val OPENERS = "([{"
     private val RAW = Regex("""\s*raw\s*""")
     private val STRING: Pattern = Pattern.compile(""""[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"|'[^'\\\n]*+(?:\\.[^'\\\n]*+)*+'""")
@@ -218,19 +221,25 @@ object JinjaTags {
         limit: Int,
         close: String,
     ): Int? {
-        val first = closes.after(close, from)?.takeIf { it in from..limit - close.length } ?: return null
+        var first = closes.after(close, from)?.takeIf { it in from..limit - close.length } ?: return null
         val text = closes.text
         val string = STRING.matcher(text)
         val expected = ArrayDeque<Char>()
         val failed = mutableMapOf<Char, Int>()
         // `>` is no bracket: with `<% ( %>`, each tag read up to the end of the text (SECURITY-REPORT.md, S24)
-        val scanEnd = minOf(limit, first + MAX_INNER)
+        var scanEnd = minOf(limit, first + MAX_INNER)
         var i = from
         while (i < scanEnd) {
             val c = text[i]
             if (expected.isEmpty() && text.startsWith(close, i)) return i
             when {
-                (c == '"' || c == '\'') && i >= failed.getOrDefault(c, 0) -> i = skipString(text, string, i, scanEnd, failed)
+                (c == '"' || c == '\'') && i >= failed.getOrDefault(c, 0) -> {
+                    val quote = i
+                    i = skipString(text, string, i, minOf(limit, i + MAX_STRING), failed)
+                    // a close in a string is no candidate: the scan goes on up to the next close after the string
+                    if (first in quote..i) first = closes.after(close, i + 1)?.takeIf { it <= limit - close.length } ?: return first
+                    scanEnd = minOf(limit, first + MAX_INNER)
+                }
                 c in OPENERS -> expected.addLast(CLOSERS[OPENERS.indexOf(c)])
                 c in CLOSERS && expected.removeLastOrNull() != c -> break
             }
