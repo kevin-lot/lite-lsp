@@ -105,7 +105,7 @@ and the plugin zip. After each change of a version below, run `./gradlew lockDep
    - If there is none, run `git checkout -B deps/github-agentic-workflow origin/main`.
 2. The tools of mise.toml. For each tool, run `mise latest <tool>` (for java: `mise latest java@temurin-25`, Java
    stays 25). If this version is newer than the version in mise.toml, change it there. Skip ktlint: it follows the
-   ktlint of Hardening (the submodule `tool/hardening`), which changes it with its rule set. Run
+   ktlint of Hardening (the submodule `tools/hardening`), which changes it with its rule set. Run
    `mise lock --platform linux-x64` (the checksums of mise.lock), then `mise install`, then the check. Commit each tool,
    with mise.toml and mise.lock, with the message "build(deps): <tool> <version>".
 3. Gradle. Read the current version from https://services.gradle.org/versions/current. If it is newer than the

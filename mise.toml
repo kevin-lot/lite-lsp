@@ -15,6 +15,6 @@ shellcheck = "0.11.0"
 # Security lint of the GitHub workflows (the `audit` job of the CI, .github/zizmor.yml)
 zizmor = "1.33.1"
 
-# The tasks of Hardening (tool/hardening): hardening:check, hardening:fix, hardening:update.
+# The tasks of Hardening (tools/hardening): hardening:check, hardening:fix, hardening:update.
 [task_config]
-includes = ["mise-tasks", "tool/hardening/tasks"]
+includes = ["mise-tasks", "tools/hardening/tasks"]
