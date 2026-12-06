@@ -5,6 +5,13 @@ import com.intellij.psi.util.PsiTreeUtil
 
 /** The parser: the tree of valid and broken code. */
 class PbParserTest : PbTestCase() {
+    fun `test names may be keywords but not paths`() {
+        val validator = PbNamesValidator()
+        listOf("message", "Shape_2", "_private").forEach { assertTrue(it, validator.isIdentifier(it, project)) }
+        listOf("", "2d", "shapes.Shape", "a-b").forEach { assertFalse(it, validator.isIdentifier(it, project)) }
+        assertFalse(validator.isKeyword("message", project))
+    }
+
     fun `test parses an edition file`() {
         val file = myFixture.configureByText(
             "a.proto",
@@ -15,28 +22,6 @@ class PbParserTest : PbTestCase() {
             message Shape {
               string name = 1 [features.field_presence = EXPLICIT];
               repeated int32 sides = 2 [features.repeated_field_encoding = EXPANDED];
-            }
-            """.trimIndent(),
-        )
-        assertNull(PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)?.let { "${it.errorDescription} at ${it.textOffset}" })
-    }
-
-    fun `test parses proto3`() {
-        val file = myFixture.configureByText(
-            "a.proto",
-            """
-            syntax = "proto3";
-            package shapes.v1;
-            import "google/protobuf/timestamp.proto";
-            message Shape {
-              optional string name = 1;
-              repeated double sides = 2 [packed = true];
-              google.protobuf.Timestamp drawn_at = 3;
-              reserved 4, 9 to 11;
-              reserved "old_name";
-            }
-            service Shapes {
-              rpc Watch(stream Shape) returns (stream Shape);
             }
             """.trimIndent(),
         )
@@ -74,10 +59,25 @@ class PbParserTest : PbTestCase() {
         assertNull(PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)?.let { "${it.errorDescription} at ${it.textOffset}" })
     }
 
-    fun `test names may be keywords but not paths`() {
-        val validator = PbNamesValidator()
-        listOf("message", "Shape_2", "_private").forEach { assertTrue(it, validator.isIdentifier(it, project)) }
-        listOf("", "2d", "shapes.Shape", "a-b").forEach { assertFalse(it, validator.isIdentifier(it, project)) }
-        assertFalse(validator.isKeyword("message", project))
+    fun `test parses proto3`() {
+        val file = myFixture.configureByText(
+            "a.proto",
+            """
+            syntax = "proto3";
+            package shapes.v1;
+            import "google/protobuf/timestamp.proto";
+            message Shape {
+              optional string name = 1;
+              repeated double sides = 2 [packed = true];
+              google.protobuf.Timestamp drawn_at = 3;
+              reserved 4, 9 to 11;
+              reserved "old_name";
+            }
+            service Shapes {
+              rpc Watch(stream Shape) returns (stream Shape);
+            }
+            """.trimIndent(),
+        )
+        assertNull(PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)?.let { "${it.errorDescription} at ${it.textOffset}" })
     }
 }

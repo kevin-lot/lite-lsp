@@ -14,10 +14,8 @@ import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 
 /**
- * How a language recognises "a project" on disk. The same rule is used by every language:
- * nearest [rootManifests] (returned at once), else nearest [moduleManifests], else the highest folder
- * with `src/` or `.git` (a folder, or the file of a worktree or submodule) below the content root, else the content root itself (a project opened directly).
- * Never above the attached content root, so sibling projects of a workspace stay apart.
+ * How a language finds its project: the nearest [rootManifests], else [moduleManifests], else the highest `src/` or `.git`.
+ * Without these, the content root. Never above it: the sibling projects of a workspace stay apart.
  */
 data class ProjectLayout(
     val rootManifests: List<String>,
@@ -73,30 +71,6 @@ class LiteProjectScope private constructor(
     private val outputs: Set<String>,
     private val extraLibrary: (VirtualFile) -> Boolean,
 ) : GlobalSearchScope(project) {
-    private val index = ProjectFileIndex.getInstance(project)
-
-    override fun contains(file: VirtualFile): Boolean {
-        if (file.fileSystem is JarFileSystem || index.isInLibrary(file) || extraLibrary(file)) return true
-        val base = root ?: return true
-        val path = file.path
-        if (path != base && !path.startsWith("$base/")) return false
-        // A file opened inside an output dir still sees its siblings there.
-        if (ownOutput != null && path.startsWith("$ownOutput/")) return true
-        return path.substring(base.length).split('/').none { it in outputs }
-    }
-
-    override fun isSearchInModuleContent(aModule: Module) = true
-
-    override fun isSearchInLibraries() = true
-
-    override fun equals(other: Any?): Boolean {
-        return other is LiteProjectScope && other.root == root && other.ownOutput == ownOutput && other.project == project
-    }
-
-    override fun hashCode() = root.hashCode() * 31 + ownOutput.hashCode()
-
-    override fun toString() = "Lite project ${root ?: "<whole project>"}"
-
     companion object {
         fun create(
             project: Project,
@@ -121,4 +95,28 @@ class LiteProjectScope private constructor(
             return root + "/" + segments.take(i + 1).joinToString("/")
         }
     }
+
+    private val index = ProjectFileIndex.getInstance(project)
+
+    override fun contains(file: VirtualFile): Boolean {
+        if (file.fileSystem is JarFileSystem || index.isInLibrary(file) || extraLibrary(file)) return true
+        val base = root ?: return true
+        val path = file.path
+        if (path != base && !path.startsWith("$base/")) return false
+        // A file opened inside an output dir still sees its siblings there.
+        if (ownOutput != null && path.startsWith("$ownOutput/")) return true
+        return path.substring(base.length).split('/').none { it in outputs }
+    }
+
+    override fun equals(other: Any?): Boolean {
+        return other is LiteProjectScope && other.root == root && other.ownOutput == ownOutput && other.project == project
+    }
+
+    override fun hashCode() = root.hashCode() * 31 + ownOutput.hashCode()
+
+    override fun isSearchInLibraries() = true
+
+    override fun isSearchInModuleContent(aModule: Module) = true
+
+    override fun toString() = "Lite project ${root ?: "<whole project>"}"
 }

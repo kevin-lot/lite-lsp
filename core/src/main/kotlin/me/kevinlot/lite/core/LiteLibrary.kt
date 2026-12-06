@@ -6,9 +6,8 @@ import com.intellij.openapi.vfs.VirtualFile
 import javax.swing.Icon
 
 /**
- * A library Lite attaches to the project (the dependencies a manifest declares, a standard library), shown as [title]
- * under External Libraries: [sources] are indexed as code, [binaries] as compiled classes; [exclude] (is a folder, name)
- * leaves files out of it (nested `node_modules`…).
+ * A library that Lite attaches, shown as [title] under External Libraries: [sources] as code, [binaries] as classes.
+ * [exclude] (a folder, a name) leaves files out of it, for example a nested `node_modules`.
  */
 class LiteLibrary(
     private val title: String,
@@ -22,20 +21,6 @@ class LiteLibrary(
         },
     ),
     ItemPresentation {
-    override fun getSourceRoots(): Collection<VirtualFile> = sources
-
-    override fun getBinaryRoots(): Collection<VirtualFile> = binaries
-
-    override fun equals(other: Any?): Boolean {
-        return other is LiteLibrary && other.title == title && other.sources == sources && other.binaries == binaries
-    }
-
-    override fun hashCode() = (title.hashCode() * 31 + sources.hashCode()) * 31 + binaries.hashCode()
-
-    override fun getPresentableText() = title
-
-    override fun getIcon(unused: Boolean): Icon? = null
-
     companion object {
         /** The library, none when it has no root (an `AdditionalLibraryRootsProvider` returns `listOfNotNull(…)`). */
         fun of(
@@ -48,4 +33,18 @@ class LiteLibrary(
             return LiteLibrary(title, sources, binaries, exclude)
         }
     }
+
+    override fun equals(other: Any?): Boolean {
+        return other is LiteLibrary && other.title == title && other.sources == sources && other.binaries == binaries
+    }
+
+    override fun getBinaryRoots(): Collection<VirtualFile> = binaries
+
+    override fun getIcon(unused: Boolean): Icon? = null
+
+    override fun getPresentableText() = title
+
+    override fun getSourceRoots(): Collection<VirtualFile> = sources
+
+    override fun hashCode() = (title.hashCode() * 31 + sources.hashCode()) * 31 + binaries.hashCode()
 }

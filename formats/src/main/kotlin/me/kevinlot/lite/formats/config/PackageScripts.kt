@@ -29,6 +29,79 @@ import me.kevinlot.lite.formats.Scripts
 import me.kevinlot.lite.formats.group
 import me.kevinlot.lite.formats.range
 
+class PackageScriptContributor : PsiReferenceContributor() {
+    override fun registerReferenceProviders(registrar: PsiReferenceRegistrar) {
+        registrar.registerReferenceProvider(
+            PlatformPatterns.psiElement(JsonStringLiteral::class.java),
+            object : PsiReferenceProvider() {
+                override fun getReferencesByElement(
+                    element: PsiElement,
+                    context: ProcessingContext,
+                ): Array<PsiReference> {
+                    val literal = (element as? JsonStringLiteral)?.takeIf(PackageScripts::isScript) ?: return PsiReference.EMPTY_ARRAY
+                    return PackageScripts.names(literal).map { PackageScriptReference(literal, it) }.toTypedArray()
+                }
+            },
+        )
+    }
+}
+
+class PackageScriptInjector : MultiHostInjector {
+    private companion object {
+        val ESCAPE = Regex("""\\["\\/]""")
+    }
+
+    override fun elementsToInjectIn(): List<Class<out PsiElement>> = listOf(JsonStringLiteral::class.java)
+
+    override fun getLanguagesToInject(
+        registrar: MultiHostRegistrar,
+        context: PsiElement,
+    ) {
+        val literal = (context as? JsonStringLiteral)?.takeIf(PackageScripts::isScript) ?: return
+        val host = literal as? PsiLanguageInjectionHost ?: return
+        val shell = Language.findLanguageByID("LiteShell") ?: return
+        val escapes = ESCAPE.findAll(literal.text).map { TextRange(it.range.first, it.range.last + 1) to it.value.drop(1) }
+        Scripts
+            .without(TextRange(1, literal.textLength - 1), PackageScripts.names(literal).map { it to Scripts.PLACEHOLDER } + escapes)
+            .fold(
+                registrar.startInjecting(shell),
+            ) { places, piece ->
+                places.addPlace(piece.prefix, piece.suffix, host, piece.range)
+            }
+            .doneInjecting()
+    }
+}
+
+/** The scripts a script runs keep a color of their own: the shell does not see them. */
+class PackageScriptNamesAnnotator : Annotator {
+    override fun annotate(
+        element: PsiElement,
+        holder: AnnotationHolder,
+    ) {
+        val literal = (element as? JsonStringLiteral)?.takeIf(PackageScripts::isScript) ?: return
+        val key = Cat.FUNCTION.key ?: return
+        val start = literal.textRange.startOffset
+        PackageScripts.names(literal).forEach {
+            holder.newSilentAnnotation(HighlightSeverity.INFORMATION).range(it.shiftRight(start)).textAttributes(key).create()
+        }
+    }
+}
+
+class PackageScriptReference(
+    literal: JsonStringLiteral,
+    range: TextRange,
+) : PsiPolyVariantReferenceBase<JsonStringLiteral>(literal, range) {
+    override fun handleElementRename(newElementName: String): PsiElement {
+        return ElementManipulators.handleContentChange(element, rangeInElement, newElementName) ?: element
+    }
+
+    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
+        return PsiElementResolveResult.createResults(
+            listOfNotNull(PackageScripts.scripts(element.containingFile)?.findProperty(rangeInElement.substring(element.text))),
+        )
+    }
+}
+
 /*
  * The `scripts` of a `package.json` (the JSON plugin's PSI; loaded with it, see lite-json.xml): each one is read as
  * Lite Shell, and the script a package manager runs there (`yarn build`, `npm run lint`, `run-s a b`) points to its entry.
@@ -40,15 +113,6 @@ object PackageScripts {
     // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
     private val RUN = Regex("""(?<![\w./-])(?:(?:bun|pnpm|yarn)\s+(?:run\s+)?|npm\s+run(?:-script)?\s+)(?:-[\w-]+\s+)*+([\w:.-]+)""")
     private val RUN_ALL = Regex("""(?<![\w./-])(?:npm-run-all|run-p|run-s)((?:\s+[\w:.-]+)++)""")
-
-    /** The `scripts` object of [file], a `package.json`. */
-    fun scripts(file: PsiFile?): JsonObject? {
-        return (
-            (file as? JsonFile)?.takeIf { it.name == "package.json" }?.topLevelValue as? JsonObject
-        )
-            ?.findProperty("scripts")
-            ?.value as? JsonObject
-    }
 
     /** [literal] is the command line of a script. */
     fun isScript(literal: JsonStringLiteral): Boolean {
@@ -69,77 +133,13 @@ object PackageScripts {
         val single = (NPM_SHORT.findAll(text) + RUN.findAll(text)).map { range(0, it.group(1).range) }
         return (listed + single).filter { it.substring(text) in declared }.distinct().sortedBy { it.startOffset }.toList()
     }
-}
 
-class PackageScriptInjector : MultiHostInjector {
-    override fun elementsToInjectIn(): List<Class<out PsiElement>> = listOf(JsonStringLiteral::class.java)
-
-    override fun getLanguagesToInject(
-        registrar: MultiHostRegistrar,
-        context: PsiElement,
-    ) {
-        val literal = (context as? JsonStringLiteral)?.takeIf(PackageScripts::isScript) ?: return
-        val host = literal as? PsiLanguageInjectionHost ?: return
-        val shell = Language.findLanguageByID("LiteShell") ?: return
-        val escapes = ESCAPE.findAll(literal.text).map { TextRange(it.range.first, it.range.last + 1) to it.value.drop(1) }
-        Scripts
-            .without(TextRange(1, literal.textLength - 1), PackageScripts.names(literal).map { it to Scripts.PLACEHOLDER } + escapes)
-            .fold(
-                registrar.startInjecting(shell),
-            ) { places, piece ->
-                places.addPlace(piece.prefix, piece.suffix, host, piece.range)
-            }
-            .doneInjecting()
-    }
-
-    private companion object {
-        val ESCAPE = Regex("""\\["\\/]""")
-    }
-}
-
-class PackageScriptContributor : PsiReferenceContributor() {
-    override fun registerReferenceProviders(registrar: PsiReferenceRegistrar) {
-        registrar.registerReferenceProvider(
-            PlatformPatterns.psiElement(JsonStringLiteral::class.java),
-            object : PsiReferenceProvider() {
-                override fun getReferencesByElement(
-                    element: PsiElement,
-                    context: ProcessingContext,
-                ): Array<PsiReference> {
-                    val literal = (element as? JsonStringLiteral)?.takeIf(PackageScripts::isScript) ?: return PsiReference.EMPTY_ARRAY
-                    return PackageScripts.names(literal).map { PackageScriptReference(literal, it) }.toTypedArray()
-                }
-            },
+    /** The `scripts` object of [file], a `package.json`. */
+    fun scripts(file: PsiFile?): JsonObject? {
+        return (
+            (file as? JsonFile)?.takeIf { it.name == "package.json" }?.topLevelValue as? JsonObject
         )
-    }
-}
-
-class PackageScriptReference(
-    literal: JsonStringLiteral,
-    range: TextRange,
-) : PsiPolyVariantReferenceBase<JsonStringLiteral>(literal, range) {
-    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        return PsiElementResolveResult.createResults(
-            listOfNotNull(PackageScripts.scripts(element.containingFile)?.findProperty(rangeInElement.substring(element.text))),
-        )
-    }
-
-    override fun handleElementRename(newElementName: String): PsiElement {
-        return ElementManipulators.handleContentChange(element, rangeInElement, newElementName) ?: element
-    }
-}
-
-/** The scripts a script runs keep a color of their own: the shell does not see them. */
-class PackageScriptNamesAnnotator : Annotator {
-    override fun annotate(
-        element: PsiElement,
-        holder: AnnotationHolder,
-    ) {
-        val literal = (element as? JsonStringLiteral)?.takeIf(PackageScripts::isScript) ?: return
-        val key = Cat.FUNCTION.key ?: return
-        val start = literal.textRange.startOffset
-        PackageScripts.names(literal).forEach {
-            holder.newSilentAnnotation(HighlightSeverity.INFORMATION).range(it.shiftRight(start)).textAttributes(key).create()
-        }
+            ?.findProperty("scripts")
+            ?.value as? JsonObject
     }
 }

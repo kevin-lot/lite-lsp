@@ -12,11 +12,10 @@ import kotlin.io.path.createTempDirectory
 
 /** Code of an opened project must not run: each test fails while its flaw of SECURITY-REPORT.md is there. */
 class RsSecurityTest : BasePlatformTestCase() {
-    /** S2: `cargo metadata` runs the `rustc` that the project's `.cargo/config.toml` names. */
-    fun `test the rustc of the project's cargo config does not run`() = checkConfigDoesNotRun("rustc")
-
-    /** S2: the same for `rustc-wrapper`. */
-    fun `test the rustc wrapper of the project's cargo config does not run`() = checkConfigDoesNotRun("rustc-wrapper")
+    private companion object {
+        const val FAKE_TOKEN = "FAKE-TOKEN-1234"
+        const val TRUST_HEADLESS_DISABLED = "idea.trust.headless.disabled"
+    }
 
     /** S13: an error of `cargo metadata` quotes the address of a git dependency, with its user and token, in `idea.log`. */
     fun `test a token in a dependency address does not reach the log`() {
@@ -24,13 +23,13 @@ class RsSecurityTest : BasePlatformTestCase() {
         val root = createTempDirectory("lite-s13").toFile()
         val logged = Collections.synchronizedList(mutableListOf<String>())
         val handler = object : Handler() {
-            override fun publish(record: LogRecord) {
-                logged.add(record.message)
-            }
+            override fun close() = Unit
 
             override fun flush() = Unit
 
-            override fun close() = Unit
+            override fun publish(record: LogRecord) {
+                logged.add(record.message)
+            }
         }
         val log = Logger.getLogger("")
         log.addHandler(handler)
@@ -51,6 +50,12 @@ class RsSecurityTest : BasePlatformTestCase() {
             root.deleteRecursively()
         }
     }
+
+    /** S2: `cargo metadata` runs the `rustc` that the project's `.cargo/config.toml` names. */
+    fun `test the rustc of the project's cargo config does not run`() = checkConfigDoesNotRun("rustc")
+
+    /** S2: the same for `rustc-wrapper`. */
+    fun `test the rustc wrapper of the project's cargo config does not run`() = checkConfigDoesNotRun("rustc-wrapper")
 
     /** Loads the crate of a project that the user did not trust, with [key] of its cargo config set to a script. */
     private fun checkConfigDoesNotRun(key: String) {
@@ -89,10 +94,5 @@ class RsSecurityTest : BasePlatformTestCase() {
             return
         }
         System.setProperty(key, value)
-    }
-
-    private companion object {
-        const val FAKE_TOKEN = "FAKE-TOKEN-1234"
-        const val TRUST_HEADLESS_DISABLED = "idea.trust.headless.disabled"
     }
 }

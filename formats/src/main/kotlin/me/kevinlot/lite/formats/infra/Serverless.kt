@@ -24,11 +24,8 @@ import me.kevinlot.lite.formats.findItem
 import me.kevinlot.lite.formats.range
 
 /*
- * Serverless Framework and CloudFormation, on top of the YAML keys (every key is a target, by its JSON pointer).
- * Serverless variables: each segment of `${self:a.b.c}` leads to the key of that level in the service file, followed
- * through a `${file(…)}` value; `${file(./x.yml):a.b}` to the file and its keys; `${param:x}` to the parameter.
- * CloudFormation: `!Ref`, `!GetAtt`, `!Sub`, `DependsOn`, `Condition`, `!If`, `!FindInMap` (and their `Fn::` forms)
- * lead to the resource, parameter, condition or mapping, in the file or in the files the service includes.
+ * Serverless and CloudFormation, on top of the YAML keys: `${self:…}`, `${file(…)}` and `${param:x}` → keys and files.
+ * `!Ref`, `!GetAtt`, `!Sub`, `DependsOn`, `Condition`, `!If`, `!FindInMap` → their target, also in the included files.
  */
 object Serverless {
     private const val NAME = """[A-Za-z][A-Za-z0-9]*"""
@@ -70,89 +67,13 @@ object Serverless {
         }
         val files = FILE.findAll(text).toList()
         return Links(
+            // a path with a variable names no single file
+            paths = files.mapNotNull { it.groups[1] }.filter { "\${" !in it.value }.map { PathLink(range(it), it.value) },
             refs = (self(text) + files.flatMap(::fileKeys) + named(text, PARAM, "sls:param:") + cloudFormation(text)).distinctBy {
                 it.range
             },
-            // a path with a variable names no single file
-            paths = files.mapNotNull { it.groups[1] }.filter { "\${" !in it.value }.map { PathLink(range(it), it.value) },
         )
     }
-
-    private fun range(
-        group: MatchGroup,
-        shift: Int = 0,
-    ) = TextRange(group.range.first + shift, group.range.last + 1 + shift)
-
-    private fun named(
-        text: CharSequence,
-        regex: Regex,
-        prefix: String,
-    ): List<Ref> {
-        return regex
-            .findAll(text)
-            .flatMap { it.groups.drop(1).filterNotNull() }
-            .filter { it.value !in PSEUDO }
-            .map { Ref(range(it), listOf(prefix + it.value)) }
-            .toList()
-    }
-
-    /** One reference per segment, to the key of that level; the index of a list (`functions.0`) names no key. */
-    private fun segments(
-        path: MatchGroup,
-        prefix: String,
-    ): List<Ref> {
-        val parts = SEGMENT.findAll(path.value).toList()
-        return parts.indices.filter { parts[it].value.toIntOrNull() == null }.map { index ->
-            val pointer = parts.take(index + 1).joinToString("") { "/" + Pointers.escape(it.value) }
-            Ref(TextRange.from(path.range.first + parts[index].range.first, parts[index].value.length), listOf(prefix + pointer))
-        }
-    }
-
-    private fun self(text: CharSequence): List<Ref> {
-        return SELF.findAll(text).mapNotNull { it.groups[1] }.flatMap { segments(it, "sls:self:") }.toList()
-    }
-
-    private fun fileKeys(match: MatchResult): List<Ref> {
-        return match.groups[2]?.let { segments(it, "sls:file:${match.groupValues[1]}#") }.orEmpty()
-    }
-
-    private fun cloudFormation(text: CharSequence): List<Ref> {
-        return named(text, REF, "cfn:value:") +
-            named(text, GET_ATT, "cfn:Resources:") +
-            named(text, CONDITION, "cfn:Conditions:") +
-            named(text, FIND_IN_MAP, "cfn:Mappings:") +
-            substituted(text) +
-            DEPENDS.findAll(text).mapNotNull { it.groups[1] }.flatMap { list ->
-                WORD.findAll(list.value).map {
-                    Ref(TextRange.from(list.range.first + it.range.first, it.value.length), listOf("cfn:Resources:${it.value}"))
-                }
-            }
-    }
-
-    /** `${Name}` and `${Name.Attr}` in the text given to a `!Sub`: the rest of its line, and the lines indented under it. */
-    private fun substituted(text: CharSequence): List<Ref> {
-        return SUB
-            .findAll(text)
-            .flatMap { sub ->
-                val indent = sub.groupValues[1].length
-                val end = generateSequence(sub.range.last + 1) { lineEnd(it + 1, text) }.takeWhile { it < text.length }.firstOrNull { eol ->
-                    text.subSequence(eol + 1, lineEnd(eol + 1, text)).let {
-                        it.isNotBlank() && it.takeWhile { c -> c == ' ' }.length <= indent
-                    }
-                }
-                ?:
-                text.length
-                val start = sub.groups[2]?.range?.first ?: return@flatMap emptySequence()
-                SUB_NAME
-                    .findAll(text.subSequence(start, end))
-                    .mapNotNull { it.groups[1] }
-                    .filter { it.value !in PSEUDO }
-                    .map { Ref(range(it, start), listOf("cfn:value:${it.value}")) }
-            }
-            .toList()
-    }
-
-    // ---------------------------------------------------------------- resolution
 
     fun resolve(
         file: PsiFile,
@@ -191,74 +112,22 @@ object Serverless {
         return PsiManager.getInstance(file.project).findItem(target)
     }
 
-    /** The files a `${file(…)}` path names: one, or every file its variable part may stand for (`env.${self:custom.stage}.yml`). */
-    private fun included(
-        file: PsiFile,
-        path: String,
-    ): List<PsiFile> {
-        if ("\${" !in path) return listOfNotNull(resolvePath(file, path) as? PsiFile)
-        val folder = path.substringBeforeLast('/', "").takeIf { "\${" !in it } ?: return emptyList()
-        val name = Regex(VARIABLE.split(path.substringAfterLast('/')).joinToString(".*") { Regex.escape(it) })
-        val directory = resolvePath(file, folder.ifEmpty { "." })?.virtualFile?.takeIf { it.isDirectory } ?: return emptyList()
-        val manager = PsiManager.getInstance(file.project)
-        return directory.children.filter { name.matches(it.name) }.sortedBy { it.name }.mapNotNull(manager::findFile)
+    private fun cloudFormation(text: CharSequence): List<Ref> {
+        return named(text, REF, "cfn:value:") +
+            named(text, GET_ATT, "cfn:Resources:") +
+            named(text, CONDITION, "cfn:Conditions:") +
+            named(text, FIND_IN_MAP, "cfn:Mappings:") +
+            substituted(text) +
+            DEPENDS.findAll(text).mapNotNull { it.groups[1] }.flatMap { list ->
+                WORD.findAll(list.value).map {
+                    Ref(TextRange.from(list.range.first + it.range.first, it.value.length), listOf("cfn:Resources:${it.value}"))
+                }
+            }
     }
 
     /**
-     * The `serverless.yml` of [file]: itself, or the nearest one above it or in a folder beside one of its parents
-     * (`middleware/serverless.yml` including `deploy/serverless/…`). An included file reads `self:` there.
-     */
-    private fun serviceOf(file: PsiFile): PsiFile {
-        return CachedValuesManager.getCachedValue(
-            file,
-            SERVICE,
-        ) {
-            CachedValueProvider.Result.create(findService(file), VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS)
-        }
-    }
-
-    private fun findService(file: PsiFile): PsiFile {
-        val own = file.originalFile.virtualFile ?: return file
-        if (own.name in SERVICE_FILES) return file
-        val found = generateSequence(own.parent) { it.parent }.take(6).firstNotNullOfOrNull { dir ->
-            (listOf(dir) + dir.children.filter { it.isDirectory && !it.name.startsWith(".") && it.name != "node_modules" })
-                .firstNotNullOfOrNull { folder -> SERVICE_FILES.firstNotNullOfOrNull(folder::findChild) }
-        }
-        ?:
-        return file
-        return PsiManager.getInstance(file.project).findFile(found) ?: file
-    }
-
-    /** The file, its service and the files the service includes: a resource may be declared in any of them. */
-    private fun project(
-        service: PsiFile,
-        file: PsiFile,
-        linker: Linker,
-    ): List<PsiFile> {
-        val includes = CachedValuesManager.getCachedValue(
-            service,
-            INCLUDES,
-        ) {
-            val files = Fmt.links(service).paths.mapNotNull { linker.resolvePath(service, it.path) as? PsiFile }
-            CachedValueProvider.Result.create(
-                files,
-                PsiModificationTracker.MODIFICATION_COUNT,
-                VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS,
-            )
-        }
-        return (listOf(file, service) + includes).distinct()
-    }
-
-    private fun element(
-        file: PsiFile,
-        decl: Decl,
-    ): PsiElement? = file.findElementAt(decl.range.startOffset)?.let { PsiTreeUtil.getParentOfType(it, FmtWord::class.java, false) ?: it }
-
-    /**
-     * What a file declares for CloudFormation, by `Kind/Name`: `Resources` and the like sit at the top of a template,
-     * under `resources:` of a service, or in an item of its list. Also the resources Serverless makes itself, by
-     * their name: `HelloLambdaFunction` and `HelloLogGroup` of the function `hello` (under `functions:` in the service,
-     * at the top of a file it includes), `XLambdaLayer` of the layer `x`.
+     * What a file declares for CloudFormation, by `Kind/Name`: `Resources` and the like, at the top or under `resources:`.
+     * Also what Serverless makes: `HelloLambdaFunction` and `HelloLogGroup` of the function `hello`, `XLambdaLayer` of `x`.
      */
     private fun declarations(file: PsiFile): Map<String, List<Decl>> {
         return CachedValuesManager.getCachedValue(
@@ -302,12 +171,25 @@ object Serverless {
         return kinds.flatMap { find("$it/$name") }.ifEmpty { find("generated/$name") }.distinct()
     }
 
-    private fun params(
-        service: PsiFile,
-        name: String,
-    ): List<PsiElement> {
-        val pointer = Regex("""key:(?:/params/[^/]+|/stages/[^/]+/params)/${Regex.escape(Pointers.escape(name))}""")
-        return Fmt.links(service).decls.filter { pointer.matches(it.key) }.mapNotNull { element(service, it) }
+    private fun element(
+        file: PsiFile,
+        decl: Decl,
+    ): PsiElement? = file.findElementAt(decl.range.startOffset)?.let { PsiTreeUtil.getParentOfType(it, FmtWord::class.java, false) ?: it }
+
+    private fun fileKeys(match: MatchResult): List<Ref> {
+        return match.groups[2]?.let { segments(it, "sls:file:${match.groupValues[1]}#") }.orEmpty()
+    }
+
+    private fun findService(file: PsiFile): PsiFile {
+        val own = file.originalFile.virtualFile ?: return file
+        if (own.name in SERVICE_FILES) return file
+        val found = generateSequence(own.parent) { it.parent }.take(6).firstNotNullOfOrNull { dir ->
+            (listOf(dir) + dir.children.filter { it.isDirectory && !it.name.startsWith(".") && it.name != "node_modules" })
+                .firstNotNullOfOrNull { folder -> SERVICE_FILES.firstNotNullOfOrNull(folder::findChild) }
+        }
+        ?:
+        return file
+        return PsiManager.getInstance(file.project).findFile(found) ?: file
     }
 
     /**
@@ -337,6 +219,19 @@ object Serverless {
         return included(file, include.groupValues[1]).flatMap { follow(it, inside + rest, depth + 1) }
     }
 
+    /** The files a `${file(…)}` path names: one, or every file its variable part may stand for (`env.${self:custom.stage}.yml`). */
+    private fun included(
+        file: PsiFile,
+        path: String,
+    ): List<PsiFile> {
+        if ("\${" !in path) return listOfNotNull(resolvePath(file, path) as? PsiFile)
+        val folder = path.substringBeforeLast('/', "").takeIf { "\${" !in it } ?: return emptyList()
+        val name = Regex(VARIABLE.split(path.substringAfterLast('/')).joinToString(".*") { Regex.escape(it) })
+        val directory = resolvePath(file, folder.ifEmpty { "." })?.virtualFile?.takeIf { it.isDirectory } ?: return emptyList()
+        val manager = PsiManager.getInstance(file.project)
+        return directory.children.filter { name.matches(it.name) }.sortedBy { it.name }.mapNotNull(manager::findFile)
+    }
+
     /** The `- ${file(…)}` items listed under the key that ends at [keyEnd]. */
     private fun items(
         text: CharSequence,
@@ -349,5 +244,103 @@ object Serverless {
             }
         }
         return lines.mapNotNull { FILE_ITEM.matchAt(text, it) }.toList()
+    }
+
+    private fun named(
+        text: CharSequence,
+        regex: Regex,
+        prefix: String,
+    ): List<Ref> {
+        return regex
+            .findAll(text)
+            .flatMap { it.groups.drop(1).filterNotNull() }
+            .filter { it.value !in PSEUDO }
+            .map { Ref(range(it), listOf(prefix + it.value)) }
+            .toList()
+    }
+
+    private fun params(
+        service: PsiFile,
+        name: String,
+    ): List<PsiElement> {
+        val pointer = Regex("""key:(?:/params/[^/]+|/stages/[^/]+/params)/${Regex.escape(Pointers.escape(name))}""")
+        return Fmt.links(service).decls.filter { pointer.matches(it.key) }.mapNotNull { element(service, it) }
+    }
+
+    /** The file, its service and the files the service includes: a resource may be declared in any of them. */
+    private fun project(
+        service: PsiFile,
+        file: PsiFile,
+        linker: Linker,
+    ): List<PsiFile> {
+        val includes = CachedValuesManager.getCachedValue(
+            service,
+            INCLUDES,
+        ) {
+            val files = Fmt.links(service).paths.mapNotNull { linker.resolvePath(service, it.path) as? PsiFile }
+            CachedValueProvider.Result.create(
+                files,
+                PsiModificationTracker.MODIFICATION_COUNT,
+                VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS,
+            )
+        }
+        return (listOf(file, service) + includes).distinct()
+    }
+
+    private fun range(
+        group: MatchGroup,
+        shift: Int = 0,
+    ) = TextRange(group.range.first + shift, group.range.last + 1 + shift)
+
+    /** One reference per segment, to the key of that level; the index of a list (`functions.0`) names no key. */
+    private fun segments(
+        path: MatchGroup,
+        prefix: String,
+    ): List<Ref> {
+        val parts = SEGMENT.findAll(path.value).toList()
+        return parts.indices.filter { parts[it].value.toIntOrNull() == null }.map { index ->
+            val pointer = parts.take(index + 1).joinToString("") { "/" + Pointers.escape(it.value) }
+            Ref(TextRange.from(path.range.first + parts[index].range.first, parts[index].value.length), listOf(prefix + pointer))
+        }
+    }
+
+    private fun self(text: CharSequence): List<Ref> {
+        return SELF.findAll(text).mapNotNull { it.groups[1] }.flatMap { segments(it, "sls:self:") }.toList()
+    }
+
+    /**
+     * The `serverless.yml` of [file]: itself, or the nearest one above it or in a folder beside one of its parents
+     * (`middleware/serverless.yml` including `deploy/serverless/…`). An included file reads `self:` there.
+     */
+    private fun serviceOf(file: PsiFile): PsiFile {
+        return CachedValuesManager.getCachedValue(
+            file,
+            SERVICE,
+        ) {
+            CachedValueProvider.Result.create(findService(file), VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS)
+        }
+    }
+
+    /** `${Name}` and `${Name.Attr}` in the text given to a `!Sub`: the rest of its line, and the lines indented under it. */
+    private fun substituted(text: CharSequence): List<Ref> {
+        return SUB
+            .findAll(text)
+            .flatMap { sub ->
+                val indent = sub.groupValues[1].length
+                val end = generateSequence(sub.range.last + 1) { lineEnd(it + 1, text) }.takeWhile { it < text.length }.firstOrNull { eol ->
+                    text.subSequence(eol + 1, lineEnd(eol + 1, text)).let {
+                        it.isNotBlank() && it.takeWhile { c -> c == ' ' }.length <= indent
+                    }
+                }
+                ?:
+                text.length
+                val start = sub.groups[2]?.range?.first ?: return@flatMap emptySequence()
+                SUB_NAME
+                    .findAll(text.subSequence(start, end))
+                    .mapNotNull { it.groups[1] }
+                    .filter { it.value !in PSEUDO }
+                    .map { Ref(range(it, start), listOf("cfn:value:${it.value}")) }
+            }
+            .toList()
     }
 }

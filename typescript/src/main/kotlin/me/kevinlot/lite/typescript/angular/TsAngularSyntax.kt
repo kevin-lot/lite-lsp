@@ -11,12 +11,8 @@ class AngularPlace(
 )
 
 object AngularSyntax {
-    private class Edit(
-        val range: TextRange,
-        val text: String,
-    )
-
     private val ALIAS = Regex("""^\s*as\s+([A-Za-z_$][\w$]*)\s*$""")
+
     private val BINDING = Regex("""([\[(][^\s=<>"'`]+[\])])\s*=\s*(?:"([^"]*)"|'([^']*)')""")
     private val FOR_ITEM = Regex("""^(\s*)([A-Za-z_$][\w$]*)(\s+of\s+)(?=\S)""")
 
@@ -24,11 +20,46 @@ object AngularSyntax {
     private val KEYWORD_MEMBER = Regex(
         """^\s*(?:break|case|catch|class|continue|default|delete|do|export|import|return|switch|throw|try|var|while|with)\s*(?:[.(]|$)""",
     )
+
     private val WHEN = Regex("""^\s*(?:(?:hydrate|prefetch)\s+)?when\s+(?=\S)""")
     private val TRACK = Regex("""^\s*track\s+(?=\S)""")
     private val VARIABLES = Regex("""^\s*let\s+\S""")
     val KEYWORD = Regex("""@(?:case|default|defer|else(?:\s+if)?|empty|error|for|if|let|loading|placeholder|switch)(?![\w-])""")
     private val WITH_HEADER = setOf(AngularTokens.HEADER, AngularTokens.LOOP)
+
+    /** The fragment of an attribute value: all of it, for a binding. */
+    fun attribute(
+        name: String,
+        text: String,
+        value: TextRange,
+    ): List<List<AngularPlace>> = when {
+        value.isEmpty -> emptyList()
+        name.startsWith("[") -> listOfNotNull(expression(text, value))
+        name.startsWith("(") -> {
+            listOf(listOf(AngularPlace(value, "this.".takeIf { KEYWORD_MEMBER.containsMatchIn(value.substring(text)) }.orEmpty(), "\n")))
+        }
+        else -> emptyList()
+    }
+
+    /** The offset of the [close] that ends what starts at [from], outside strings and brackets. */
+    fun closing(
+        text: String,
+        from: Int,
+        close: Char,
+    ): Int? {
+        var found: Int? = null
+        scan(text, TextRange(from, text.length)) { at, c -> if (c == close && found == null) found = at }
+        return found
+    }
+
+    /** [range] as one expression in parentheses, its pipes written as calls; null when it is blank. */
+    fun expression(
+        text: String,
+        range: TextRange,
+    ): List<AngularPlace>? {
+        val source = range.substring(text).ifBlank { return null }
+        return places(range, pipes(text, range), "(" + "this.".takeIf { KEYWORD_MEMBER.containsMatchIn(source) }.orEmpty(), ");\n")
+    }
 
     /** The fragments of a piece of template syntax of [kind]. */
     fun fragments(
@@ -72,18 +103,14 @@ object AngularSyntax {
         return found
     }
 
-    /** The fragment of an attribute value: all of it, for a binding. */
-    fun attribute(
-        name: String,
+    /** `name = expression` of a `@let`. */
+    private fun declaration(
         text: String,
-        value: TextRange,
-    ): List<List<AngularPlace>> = when {
-        value.isEmpty -> emptyList()
-        name.startsWith("[") -> listOfNotNull(expression(text, value))
-        name.startsWith("(") -> {
-            listOf(listOf(AngularPlace(value, "this.".takeIf { KEYWORD_MEMBER.containsMatchIn(value.substring(text)) }.orEmpty(), "\n")))
-        }
-        else -> emptyList()
+        range: TextRange,
+    ): List<AngularPlace>? {
+        val equals = (range.startOffset until range.endOffset).firstOrNull { text[it] == '=' } ?: return null
+        val value = expression(text, TextRange(equals + 1, range.endOffset)) ?: return null
+        return listOf(AngularPlace(TextRange(range.startOffset, equals + 1), "const ", "")) + value
     }
 
     /** `item of items; track item.id; let i = $index`, `cond; as alias`, or one expression. */
@@ -121,23 +148,14 @@ object AngularSyntax {
             AngularPlace(last.range, last.prefix, last.suffix.replace(");\n", ")) {}\n"))
     }
 
-    /** `name = expression` of a `@let`. */
-    private fun declaration(
+    /** [range] cut at its top-level `;`. */
+    private fun parts(
         text: String,
         range: TextRange,
-    ): List<AngularPlace>? {
-        val equals = (range.startOffset until range.endOffset).firstOrNull { text[it] == '=' } ?: return null
-        val value = expression(text, TextRange(equals + 1, range.endOffset)) ?: return null
-        return listOf(AngularPlace(TextRange(range.startOffset, equals + 1), "const ", "")) + value
-    }
-
-    /** [range] as one expression in parentheses, its pipes written as calls; null when it is blank. */
-    fun expression(
-        text: String,
-        range: TextRange,
-    ): List<AngularPlace>? {
-        val source = range.substring(text).ifBlank { return null }
-        return places(range, pipes(text, range), "(" + "this.".takeIf { KEYWORD_MEMBER.containsMatchIn(source) }.orEmpty(), ");\n")
+    ): List<TextRange> {
+        val cuts = ArrayList<Int>()
+        scan(text, range) { at, c -> if (c == ';') cuts += at }
+        return (listOf(range.startOffset) + cuts.map { it + 1 }).zip(cuts + range.endOffset).map { (from, to) -> TextRange(from, to) }
     }
 
     /** `| name: a : b` → `| name( a , b)`: the colons of a pipe become the punctuation of a call, in each pair of brackets. */
@@ -197,33 +215,29 @@ object AngularSyntax {
         return edits
     }
 
-    /** The brackets open at a point of an expression (or the expression itself): each has its own pipes. */
-    private class Group {
-        var arguments = false
-        var piped = false
-        var ternaries = 0
-    }
-
-    /** [range] cut at its top-level `;`. */
-    private fun parts(
-        text: String,
+    /** [range] without its [edits]: the text of an edit ends the place before it, or starts the first one. */
+    private fun places(
         range: TextRange,
-    ): List<TextRange> {
-        val cuts = ArrayList<Int>()
-        scan(text, range) { at, c -> if (c == ';') cuts += at }
-        return (listOf(range.startOffset) + cuts.map { it + 1 }).zip(cuts + range.endOffset).map { (from, to) -> TextRange(from, to) }
+        edits: List<Edit>,
+        prefix: String,
+        suffix: String,
+    ): List<AngularPlace>? {
+        val starts = listOf(range.startOffset) + edits.map { it.range.endOffset }
+        val ends = edits.map { it.range.startOffset } + range.endOffset
+        val kept = starts.indices.filter { starts[it] < ends[it] }.ifEmpty { return null }
+        return kept.mapIndexed { order, index ->
+            val leading =
+                prefix.takeIf { order == 0 }.orEmpty() + edits.take(index).joinToString("") { it.text }.takeIf { order == 0 }.orEmpty()
+            val until = kept.getOrNull(order + 1) ?: edits.size
+            val trailing = edits.subList(index, until).joinToString("") { it.text } + suffix.takeIf { order == kept.lastIndex }.orEmpty()
+            AngularPlace(TextRange(starts[index], ends[index]), leading, trailing)
+        }
     }
 
-    /** The offset of the [close] that ends what starts at [from], outside strings and brackets. */
-    fun closing(
-        text: String,
-        from: Int,
-        close: Char,
-    ): Int? {
-        var found: Int? = null
-        scan(text, TextRange(from, text.length)) { at, c -> if (c == close && found == null) found = at }
-        return found
-    }
+    private fun range(
+        base: Int,
+        group: MatchGroup?,
+    ): TextRange = group?.range?.let { TextRange(base + it.first, base + it.last + 1) } ?: TextRange.EMPTY_RANGE
 
     /** Calls [visit] for each character of [range] outside strings and nested brackets; stops at a closing bracket of its own. */
     private fun scan(
@@ -252,27 +266,15 @@ object AngularSyntax {
         }
     }
 
-    /** [range] without its [edits]: the text of an edit ends the place before it, or starts the first one. */
-    private fun places(
-        range: TextRange,
-        edits: List<Edit>,
-        prefix: String,
-        suffix: String,
-    ): List<AngularPlace>? {
-        val starts = listOf(range.startOffset) + edits.map { it.range.endOffset }
-        val ends = edits.map { it.range.startOffset } + range.endOffset
-        val kept = starts.indices.filter { starts[it] < ends[it] }.ifEmpty { return null }
-        return kept.mapIndexed { order, index ->
-            val leading =
-                prefix.takeIf { order == 0 }.orEmpty() + edits.take(index).joinToString("") { it.text }.takeIf { order == 0 }.orEmpty()
-            val until = kept.getOrNull(order + 1) ?: edits.size
-            val trailing = edits.subList(index, until).joinToString("") { it.text } + suffix.takeIf { order == kept.lastIndex }.orEmpty()
-            AngularPlace(TextRange(starts[index], ends[index]), leading, trailing)
-        }
-    }
+    private class Edit(
+        val range: TextRange,
+        val text: String,
+    )
 
-    private fun range(
-        base: Int,
-        group: MatchGroup?,
-    ): TextRange = group?.range?.let { TextRange(base + it.first, base + it.last + 1) } ?: TextRange.EMPTY_RANGE
+    /** The brackets open at a point of an expression (or the expression itself): each has its own pipes. */
+    private class Group {
+        var arguments = false
+        var piped = false
+        var ternaries = 0
+    }
 }

@@ -15,6 +15,6 @@ class CargoManifests : BuildManifests() {
 
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {
         val dir = manifest.parent
-        return ModuleRoots(sources = dir.dirs("src"), tests = dir.dirs("tests", "benches", "examples"), excluded = dir.dirs("target"))
+        return ModuleRoots(excluded = dir.dirs("target"), sources = dir.dirs("src"), tests = dir.dirs("tests", "benches", "examples"))
     }
 }

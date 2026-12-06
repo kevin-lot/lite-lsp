@@ -32,24 +32,9 @@ abstract class DartTestCase : BasePlatformTestCase() {
         "flutter/bin/cache/dart-sdk/lib/async/async.dart" to "class Timer { void cancel() {} }\n",
     )
 
-    protected val resolve get() = MarkedResolve(myFixture)
-
-    protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
-
-    protected fun one(text: String) = check("main.dart" to text)
-
-    protected fun clean(text: String) = text.trimIndent()
-
-    protected fun targets(vararg files: Pair<String, String>) = resolve.targets(*files)
-
     protected val v =
         "class V { V operator +(V o) => o; V operator -() => this; int operator -(V o) => 0; " +
             "V operator [](int i) => this; void <def>m() {} }"
-
-    /** What `<ref>` names, as the head of its declaration: `int abs`. */
-    protected fun found(text: String): List<String> {
-        return targets("main.dart" to text, *sdk).map { it.parent.text.substringBefore('(').substringBefore(" =>").trim() }
-    }
 
     protected val c = "class C { final V v; C(this.v); }"
 
@@ -76,6 +61,17 @@ abstract class DartTestCase : BasePlatformTestCase() {
 
     protected val a = "class A { void <def>m() {} }"
 
+    protected val resolve get() = MarkedResolve(myFixture)
+
+    protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
+
+    protected fun clean(text: String) = text.trimIndent()
+
+    /** What `<ref>` names, as the head of its declaration: `int abs`. */
+    protected fun found(text: String): List<String> {
+        return targets("main.dart" to text, *sdk).map { it.parent.text.substringBefore('(').substringBefore(" =>").trim() }
+    }
+
     protected fun named(
         file: PsiFile,
         name: String,
@@ -84,4 +80,8 @@ abstract class DartTestCase : BasePlatformTestCase() {
             it.name == name
         }
     }
+
+    protected fun one(text: String) = check("main.dart" to text)
+
+    protected fun targets(vararg files: Pair<String, String>) = resolve.targets(*files)
 }

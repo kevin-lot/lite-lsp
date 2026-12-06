@@ -22,14 +22,14 @@ class NpmManifests : BuildManifests() {
         val rootDir = TsJsonFiles.string(options, "rootDir")?.removePrefix("./")?.trimEnd('/')
         val outDir = TsJsonFiles.string(options, "outDir")?.removePrefix("./")?.trimEnd('/')
         return ModuleRoots(
-            // a rootDir of `.` is the package itself, not a folder of code
-            sources = dir.dirs(listOfNotNull("src", rootDir).filter { it.isNotEmpty() && it != "." }),
-            tests = dir.dirs("test", "tests", "__tests__", "e2e"),
             excluded = dir.dirs(
                 listOfNotNull("dist", "build", "coverage", ".angular", ".next", ".nuxt", ".svelte-kit", ".turbo", outDir).filter {
                     it.isNotEmpty() && it != "."
                 },
             ),
+            // a rootDir of `.` is the package itself, not a folder of code
+            sources = dir.dirs(listOfNotNull("src", rootDir).filter { it.isNotEmpty() && it != "." }),
+            tests = dir.dirs("test", "tests", "__tests__", "e2e"),
         )
     }
 }

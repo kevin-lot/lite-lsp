@@ -10,9 +10,8 @@ class TsTokenType(
 ) : IElementType(debugName, TsLanguage)
 
 /**
- * Tokens. Reserved words are keywords; contextual ones (`type`, `interface`, `as`, `async`…) are lexed as
- * [IDENTIFIER] and remapped to [SOFT_KEYWORD] by the parser where they act as keywords.
- * `>` is always a single token (generics close with `>>`): the parser glues `>>`, `>=`… back together.
+ * Tokens. Contextual words (`type`, `as`…) are [IDENTIFIER]; the parser makes them [SOFT_KEYWORD] where they are keywords.
+ * `>` is always one token, so generics close with `>>`: the parser glues `>>`, `>=`… back.
  */
 object TsTokens {
     val IDENTIFIER = TsTokenType("IDENTIFIER")
@@ -113,9 +112,8 @@ object TsTokens {
     )
         .associateWith { TsTokenType(it.uppercase() + "_KEYWORD") }
 
-    fun kw(text: String): TsTokenType = KEYWORDS.getValue(text)
-
     val KEYWORD_SET: TokenSet = TokenSet.create(*KEYWORDS.values.toTypedArray())
+
     val COMMENTS = TokenSet.create(LINE_COMMENT, BLOCK_COMMENT, DOC_COMMENT)
     val WHITESPACES = TokenSet.create(TokenType.WHITE_SPACE)
     val STRINGS = TokenSet.create(STRING, TEMPLATE_FULL, TEMPLATE_HEAD, TEMPLATE_MIDDLE, TEMPLATE_TAIL)
@@ -144,4 +142,6 @@ object TsTokens {
 
     /** Names usable after `.` and as property keys (keywords included). */
     val NAME_LIKE: TokenSet = TokenSet.orSet(TokenSet.create(IDENTIFIER, SOFT_KEYWORD), KEYWORD_SET)
+
+    fun kw(text: String): TsTokenType = KEYWORDS.getValue(text)
 }

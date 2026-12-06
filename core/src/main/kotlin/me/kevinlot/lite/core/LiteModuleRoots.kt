@@ -54,16 +54,6 @@ data class ModuleRoots(
     }
 }
 
-/** The folders at [paths] below this one, those that exist. */
-fun VirtualFile.dirs(vararg paths: String): List<VirtualFile> = dirs(paths.asList())
-
-fun VirtualFile.dirs(paths: Iterable<String>): List<VirtualFile> = paths.mapNotNull { at(it)?.takeIf { dir -> dir.isDirectory } }.distinct()
-
-private fun VirtualFile.at(path: String): VirtualFile? {
-    if (path.isEmpty()) return this
-    return findFileByRelativePath(path)
-}
-
 /**
  * Adds to the modules of a project the roots its manifests give that they lack, as the import of a build tool does,
  * without one. A root is only ever added: one marked by hand, by an earlier import or orphaned stays as it is.
@@ -87,98 +77,8 @@ object LiteModuleRoots {
         ".gradle",
     )
 
-    /** Updates the roots in the background, once the indexes are ready. */
-    internal fun schedule(
-        project: Project,
-        rule: BuildManifests,
-    ) {
-        ReadAction
-            .nonBlocking<List<Pair<Module, Pair<VirtualFile, RootKind>>>> { plan(project, rule) }
-            .inSmartMode(project)
-            .expireWith(project)
-            .coalesceBy(project, rule)
-            .finishOnUiThread(ModalityState.nonModal()) { apply(it) }
-            .submit(AppExecutorUtil.getAppExecutorService())
-    }
-
-    /** Updates the roots at once (on the UI thread, in smart mode): what the tests call. */
-    fun update(
-        project: Project,
-        rule: BuildManifests,
-    ) = apply(runReadActionBlocking { plan(project, rule) })
-
-    /** The roots that [rule]'s manifests give and the project lacks, each with the module whose content holds it. */
-    fun plan(
-        project: Project,
-        rule: BuildManifests,
-    ): List<Pair<Module, Pair<VirtualFile, RootKind>>> {
-        val index = ProjectFileIndex.getInstance(project)
-        val scope = GlobalSearchScope.projectScope(project)
-        val manifests = rule.manifests.flatMap { filesNamed(project, it, scope) }
-        return manifests
-            .filter { !index.isExcluded(it) && !isForeign(index, it) }
-            .sortedBy { it.path }
-            .flatMap { rule.rootsOf(it).all() }
-            .distinct()
-            .filter { (dir, kind) -> !index.isExcluded(dir) && (kind == RootKind.EXCLUDED || index.getSourceRootForFile(dir) != dir) }
-            .mapNotNull { root -> index.getModuleForFile(root.first)?.let { it to root } }
-    }
-
-    private fun filesNamed(
-        project: Project,
-        name: String,
-        scope: GlobalSearchScope,
-    ): Collection<VirtualFile> {
-        if (name.startsWith("*.")) return FilenameIndex.getAllFilesByExt(project, name.substring(2), scope)
-        return FilenameIndex.getVirtualFilesByName(name, scope)
-    }
-
-    private fun isForeign(
-        index: ProjectFileIndex,
-        manifest: VirtualFile,
-    ): Boolean {
-        val content = index.getContentRootForFile(manifest) ?: return true
-        return generateSequence(manifest.parent) { it.parent }.takeWhile { it != content }.any { it.name in FOREIGN }
-    }
-
-    private fun apply(plan: List<Pair<Module, Pair<VirtualFile, RootKind>>>) {
-        for ((module, roots) in plan.groupBy({ it.first }, { it.second })) {
-            if (module.isDisposed) continue
-            ModuleRootModificationUtil.updateModel(
-                module,
-            ) { model ->
-                for ((dir, kind) in roots) {
-                    val entry =
-                        model.contentEntries.firstOrNull { e -> e.file?.let { VfsUtilCore.isAncestor(it, dir, false) } == true } ?: continue
-                    if (entry.sourceFolders.any { it.url == dir.url } || entry.excludeFolderUrls.contains(dir.url)) continue
-                    add(entry, dir, kind)
-                }
-            }
-        }
-    }
-
-    private fun add(
-        entry: ContentEntry,
-        dir: VirtualFile,
-        kind: RootKind,
-    ) {
-        when (kind) {
-            RootKind.SOURCE -> entry.addSourceFolder(dir, false)
-            RootKind.TEST -> entry.addSourceFolder(dir, true)
-            RootKind.RESOURCE -> entry.addSourceFolder(dir, JavaResourceRootType.RESOURCE)
-            RootKind.TEST_RESOURCE -> entry.addSourceFolder(dir, JavaResourceRootType.TEST_RESOURCE)
-            RootKind.GENERATED -> {
-                entry.addSourceFolder(
-                    dir,
-                    JavaSourceRootType.SOURCE,
-                    JpsJavaExtensionService.getInstance().createSourceRootProperties("", true),
-                )
-            }
-            RootKind.EXCLUDED -> entry.addExcludeFolder(dir)
-        }
-    }
-
     private val PACKAGE = Regex("""^[ \t]*package\s+([\w.]+)""", RegexOption.MULTILINE)
+
     private val JVM_SOURCES = setOf("java", "kt", "groovy", "scala")
 
     /**
@@ -212,6 +112,23 @@ object LiteModuleRoots {
         return roots
     }
 
+    /** The roots that [rule]'s manifests give and the project lacks, each with the module whose content holds it. */
+    fun plan(
+        project: Project,
+        rule: BuildManifests,
+    ): List<Pair<Module, Pair<VirtualFile, RootKind>>> {
+        val index = ProjectFileIndex.getInstance(project)
+        val scope = GlobalSearchScope.projectScope(project)
+        val manifests = rule.manifests.flatMap { filesNamed(project, it, scope) }
+        return manifests
+            .filter { !index.isExcluded(it) && !isForeign(index, it) }
+            .sortedBy { it.path }
+            .flatMap { rule.rootsOf(it).all() }
+            .distinct()
+            .filter { (dir, kind) -> !index.isExcluded(dir) && (kind == RootKind.EXCLUDED || index.getSourceRootForFile(dir) != dir) }
+            .mapNotNull { root -> index.getModuleForFile(root.first)?.let { it to root } }
+    }
+
     /**
      * The source sets of a JVM build at [dir] (Gradle, Maven, sbt), `src/<set>/<language>`: `src/main/kotlin`,
      * `src/test/java`, `src/integrationTest/java`, `src/upstream/java`; a set named `test…` or `…Test` holds tests.
@@ -226,10 +143,94 @@ object LiteModuleRoots {
         val code = sets.flatMap { set -> set.children.filter { it.isDirectory && it.name in languages }.map { set to it } }
         val data = sets.mapNotNull { set -> set.findChild("resources")?.takeIf { it.isDirectory }?.let { set to it } }
         return ModuleRoots(
-            sources = code.filter { !isTest(it.first) }.map { it.second },
-            tests = code.filter { isTest(it.first) }.map { it.second },
             resources = data.filter { !isTest(it.first) }.map { it.second },
+            sources = code.filter { !isTest(it.first) }.map { it.second },
             testResources = data.filter { isTest(it.first) }.map { it.second },
+            tests = code.filter { isTest(it.first) }.map { it.second },
         )
     }
+
+    /** Updates the roots at once (on the UI thread, in smart mode): what the tests call. */
+    fun update(
+        project: Project,
+        rule: BuildManifests,
+    ) = apply(runReadActionBlocking { plan(project, rule) })
+
+    /** Updates the roots in the background, once the indexes are ready. */
+    internal fun schedule(
+        project: Project,
+        rule: BuildManifests,
+    ) {
+        ReadAction
+            .nonBlocking<List<Pair<Module, Pair<VirtualFile, RootKind>>>> { plan(project, rule) }
+            .inSmartMode(project)
+            .expireWith(project)
+            .coalesceBy(project, rule)
+            .finishOnUiThread(ModalityState.nonModal()) { apply(it) }
+            .submit(AppExecutorUtil.getAppExecutorService())
+    }
+
+    private fun add(
+        entry: ContentEntry,
+        dir: VirtualFile,
+        kind: RootKind,
+    ) {
+        when (kind) {
+            RootKind.SOURCE -> entry.addSourceFolder(dir, false)
+            RootKind.TEST -> entry.addSourceFolder(dir, true)
+            RootKind.RESOURCE -> entry.addSourceFolder(dir, JavaResourceRootType.RESOURCE)
+            RootKind.TEST_RESOURCE -> entry.addSourceFolder(dir, JavaResourceRootType.TEST_RESOURCE)
+            RootKind.GENERATED -> {
+                entry.addSourceFolder(
+                    dir,
+                    JavaSourceRootType.SOURCE,
+                    JpsJavaExtensionService.getInstance().createSourceRootProperties("", true),
+                )
+            }
+            RootKind.EXCLUDED -> entry.addExcludeFolder(dir)
+        }
+    }
+
+    private fun apply(plan: List<Pair<Module, Pair<VirtualFile, RootKind>>>) {
+        for ((module, roots) in plan.groupBy({ it.first }, { it.second })) {
+            if (module.isDisposed) continue
+            ModuleRootModificationUtil.updateModel(
+                module,
+            ) { model ->
+                for ((dir, kind) in roots) {
+                    val entry =
+                        model.contentEntries.firstOrNull { e -> e.file?.let { VfsUtilCore.isAncestor(it, dir, false) } == true } ?: continue
+                    if (entry.sourceFolders.any { it.url == dir.url } || entry.excludeFolderUrls.contains(dir.url)) continue
+                    add(entry, dir, kind)
+                }
+            }
+        }
+    }
+
+    private fun filesNamed(
+        project: Project,
+        name: String,
+        scope: GlobalSearchScope,
+    ): Collection<VirtualFile> {
+        if (name.startsWith("*.")) return FilenameIndex.getAllFilesByExt(project, name.substring(2), scope)
+        return FilenameIndex.getVirtualFilesByName(name, scope)
+    }
+
+    private fun isForeign(
+        index: ProjectFileIndex,
+        manifest: VirtualFile,
+    ): Boolean {
+        val content = index.getContentRootForFile(manifest) ?: return true
+        return generateSequence(manifest.parent) { it.parent }.takeWhile { it != content }.any { it.name in FOREIGN }
+    }
 }
+
+private fun VirtualFile.at(path: String): VirtualFile? {
+    if (path.isEmpty()) return this
+    return findFileByRelativePath(path)
+}
+
+/** The folders at [paths] below this one, those that exist. */
+fun VirtualFile.dirs(vararg paths: String): List<VirtualFile> = dirs(paths.asList())
+
+fun VirtualFile.dirs(paths: Iterable<String>): List<VirtualFile> = paths.mapNotNull { at(it)?.takeIf { dir -> dir.isDirectory } }.distinct()

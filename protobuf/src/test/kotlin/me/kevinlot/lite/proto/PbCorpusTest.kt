@@ -8,7 +8,7 @@ class PbCorpusTest : PbTestCase() {
     /** LITE_PROTO_CORPUS=<dir>: every .proto parses; type names resolve (scalars excepted). */
     fun `test corpus`() {
         val dirs = LiteCorpus.dirs("LITE_PROTO_CORPUS", testRootDisposable) ?: return
-        val files = LiteCorpus.files(dirs, skipped = emptySet(), maxBytes = Long.MAX_VALUE) { it.extension == "proto" }
+        val files = LiteCorpus.files(dirs, maxBytes = Long.MAX_VALUE, skipped = emptySet()) { it.extension == "proto" }
         var total = 0
         var resolved = 0
         val errors = mutableListOf<String>()

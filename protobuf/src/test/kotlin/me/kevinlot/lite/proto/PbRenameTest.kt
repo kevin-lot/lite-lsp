@@ -10,14 +10,6 @@ class PbRenameTest : PbTestCase() {
         assertEquals("import \"missing/types.proto\";", myFixture.file.text)
     }
 
-    fun `test rename message across files`() {
-        val api = myFixture.addFileToProject("api.proto", "package p;\nimport \"types.proto\";\nmessage M { p.Id id = 1; Id other = 2; }\n")
-        myFixture.configureByText("types.proto", "package p;\nmessage I<caret>d {}\n")
-        myFixture.renameElementAtCaret("Identifier")
-        myFixture.checkResult("package p;\nmessage Identifier {}\n")
-        assertEquals("package p;\nimport \"types.proto\";\nmessage M { p.Identifier id = 1; Identifier other = 2; }\n", api.text)
-    }
-
     fun `test rename extension follows option names`() {
         val use = myFixture.addFileToProject(
             "m.proto",
@@ -29,6 +21,14 @@ class PbRenameTest : PbTestCase() {
         )
         myFixture.renameElementAtCaret("hidden")
         assertEquals("package acme;\nimport \"opts.proto\";\nmessage M { string pwd = 1 [(acme.hidden) = true]; }\n", use.text)
+    }
+
+    fun `test rename message across files`() {
+        val api = myFixture.addFileToProject("api.proto", "package p;\nimport \"types.proto\";\nmessage M { p.Id id = 1; Id other = 2; }\n")
+        myFixture.configureByText("types.proto", "package p;\nmessage I<caret>d {}\n")
+        myFixture.renameElementAtCaret("Identifier")
+        myFixture.checkResult("package p;\nmessage Identifier {}\n")
+        assertEquals("package p;\nimport \"types.proto\";\nmessage M { p.Identifier id = 1; Identifier other = 2; }\n", api.text)
     }
 
     fun `test rename nested message from a qualified use`() {

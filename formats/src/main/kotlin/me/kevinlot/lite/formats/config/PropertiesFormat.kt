@@ -16,13 +16,59 @@ import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.infra.lineEnd
 import me.kevinlot.lite.formats.ranges
 
+/** The role of a token comes from its place in the logical line, found again from the text at any offset. */
+class PropertiesLexer(
+    format: Format,
+) : FmtLexer(format) {
+    private var line: PropertyLine? = null
+
+    override fun next(): IElementType {
+        if (buf[pos].isWhitespace()) return super.next()
+        val current = line?.takeIf { pos in it.start..it.end } ?: PropertyLine.at(buf, pos, end).also { line = it }
+        if (current.isComment) return token(Cat.COMMENT).also { pos = current.end }
+        if (pos < current.keyEnd) return token(Cat.KEY).also { pos = current.keyEnd }
+        if (pos < current.valueStart) return token(Cat.OPERATOR).also { pos++ }
+        return value(current.end)
+    }
+
+    override fun start(
+        buffer: CharSequence,
+        startOffset: Int,
+        endOffset: Int,
+        initialState: Int,
+    ) {
+        line = null
+        super.start(buffer, startOffset, endOffset, initialState)
+    }
+
+    private fun escapeEnd(lineEnd: Int): Int {
+        val next = pos + 1
+        if (next >= lineEnd || buf[next] == '\n') return next
+        if (buf[next] == 'u') return minOf(next + 5, lineEnd)
+        return next + 1
+    }
+
+    private fun isPlaceholder(at: Int): Boolean = buf[at] == '$' && at + 1 < end && buf[at + 1] == '{'
+
+    private fun placeholderEnd(lineEnd: Int): Int? {
+        if (!isPlaceholder(pos)) return null
+        return (pos + 2 until lineEnd).firstOrNull { buf[it] == '}' || buf[it] == '\n' }?.takeIf { buf[it] == '}' }?.plus(1)
+    }
+
+    private fun value(lineEnd: Int): IElementType {
+        if (buf[pos] == '\\') return token(Cat.CONSTANT).also { pos = escapeEnd(lineEnd) }
+        val close = placeholderEnd(lineEnd)
+        if (close != null) return token(Cat.VARIABLE).also { pos = close }
+        pos = (pos + 1 until lineEnd).firstOrNull { buf[it].isWhitespace() || buf[it] == '\\' || isPlaceholder(it) } ?: lineEnd
+        return token(Cat.STRING)
+    }
+}
+
 /** `.properties`, as `java.util.Properties` reads it: `${key}` → `key=` in the file or in a `.properties` file beside it. */
 object Properties : Format("Properties", "Properties", "properties") {
     private val PLACEHOLDER = Regex("""\$\{([^}:\s]+)""")
     override val lineComment = "#"
     override val rules = emptyList<Rule>()
-
-    override fun lexer(): FmtLexer = PropertiesLexer(this)
 
     override val linker = object : Linker() {
         override fun links(
@@ -49,6 +95,8 @@ object Properties : Format("Properties", "Properties", "properties") {
                 file.originalFile.containingDirectory?.files.orEmpty().filter { it != file && (it as? FmtFile)?.format == Properties }
         }
     }
+
+    override fun lexer(): FmtLexer = PropertiesLexer(this)
 }
 
 /** A logical line: `key`, a separator (`=`, `:` or blanks), then a value that a trailing `\` continues on the next line. */
@@ -80,6 +128,21 @@ internal class PropertyLine(
             val first = generateSequence(lineStart(text, offset)) { lineStart(text, it - 1) }.first { !continuesPrevious(text, it) }
             return generateSequence(parse(text, first, limit)) { parse(text, it.end + 1, limit) }.first { it.end >= offset }
         }
+
+        private fun continuesPrevious(
+            text: CharSequence,
+            lineStart: Int,
+        ): Boolean {
+            val breakAt = lineStart - 1
+            if (breakAt < 1) return false
+            val backslashes = (breakAt - 1 downTo 0).takeWhile { text[it] == '\\' }.count()
+            return backslashes % 2 == 1
+        }
+
+        private fun lineStart(
+            text: CharSequence,
+            offset: Int,
+        ): Int = text.lastIndexOf('\n', (offset - 1).coerceAtLeast(0)) + 1
 
         private fun parse(
             text: CharSequence,
@@ -114,68 +177,5 @@ internal class PropertyLine(
             from: Int,
             limit: Int,
         ): Int = (from until limit).firstOrNull { text[it] !in BLANKS } ?: maxOf(from, limit)
-
-        private fun lineStart(
-            text: CharSequence,
-            offset: Int,
-        ): Int = text.lastIndexOf('\n', (offset - 1).coerceAtLeast(0)) + 1
-
-        private fun continuesPrevious(
-            text: CharSequence,
-            lineStart: Int,
-        ): Boolean {
-            val breakAt = lineStart - 1
-            if (breakAt < 1) return false
-            val backslashes = (breakAt - 1 downTo 0).takeWhile { text[it] == '\\' }.count()
-            return backslashes % 2 == 1
-        }
-    }
-}
-
-/** The role of a token comes from its place in the logical line, found again from the text at any offset. */
-class PropertiesLexer(
-    format: Format,
-) : FmtLexer(format) {
-    private var line: PropertyLine? = null
-
-    override fun start(
-        buffer: CharSequence,
-        startOffset: Int,
-        endOffset: Int,
-        initialState: Int,
-    ) {
-        line = null
-        super.start(buffer, startOffset, endOffset, initialState)
-    }
-
-    override fun next(): IElementType {
-        if (buf[pos].isWhitespace()) return super.next()
-        val current = line?.takeIf { pos in it.start..it.end } ?: PropertyLine.at(buf, pos, end).also { line = it }
-        if (current.isComment) return token(Cat.COMMENT).also { pos = current.end }
-        if (pos < current.keyEnd) return token(Cat.KEY).also { pos = current.keyEnd }
-        if (pos < current.valueStart) return token(Cat.OPERATOR).also { pos++ }
-        return value(current.end)
-    }
-
-    private fun value(lineEnd: Int): IElementType {
-        if (buf[pos] == '\\') return token(Cat.CONSTANT).also { pos = escapeEnd(lineEnd) }
-        val close = placeholderEnd(lineEnd)
-        if (close != null) return token(Cat.VARIABLE).also { pos = close }
-        pos = (pos + 1 until lineEnd).firstOrNull { buf[it].isWhitespace() || buf[it] == '\\' || isPlaceholder(it) } ?: lineEnd
-        return token(Cat.STRING)
-    }
-
-    private fun escapeEnd(lineEnd: Int): Int {
-        val next = pos + 1
-        if (next >= lineEnd || buf[next] == '\n') return next
-        if (buf[next] == 'u') return minOf(next + 5, lineEnd)
-        return next + 1
-    }
-
-    private fun isPlaceholder(at: Int): Boolean = buf[at] == '$' && at + 1 < end && buf[at + 1] == '{'
-
-    private fun placeholderEnd(lineEnd: Int): Int? {
-        if (!isPlaceholder(pos)) return null
-        return (pos + 2 until lineEnd).firstOrNull { buf[it] == '}' || buf[it] == '\n' }?.takeIf { buf[it] == '}' }?.plus(1)
     }
 }

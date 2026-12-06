@@ -6,10 +6,6 @@ import me.kevinlot.lite.core.lexed
 
 /** Colors and editor helpers (comments, rainbow brackets). */
 class PbHighlightingTest : PbTestCase() {
-    private fun annotated(code: String) = myFixture.annotated("a.proto", code, "PB_")
-
-    private fun lexed(code: String) = lexed(PbSyntaxHighlighter(), code, "PB_")
-
     fun `test comment line`() {
         myFixture.configureByText("a.proto", "message <caret>M {}\n")
         myFixture.performEditorAction(IdeActions.ACTION_COMMENT_LINE)
@@ -33,4 +29,8 @@ class PbHighlightingTest : PbTestCase() {
         "syntax:KEYWORD \"proto3\":STRING // shapes:LINE_COMMENT /* all of them */:BLOCK_COMMENT message:KEYWORD 1:NUMBER 2.5:NUMBER",
         lexed("syntax = \"proto3\"; // shapes\n/* all of them */\nmessage M { Id id = 1 [weight = 2.5]; }"),
     )
+
+    private fun annotated(code: String) = myFixture.annotated("a.proto", code, "PB_")
+
+    private fun lexed(code: String) = lexed(PbSyntaxHighlighter(), code, "PB_")
 }

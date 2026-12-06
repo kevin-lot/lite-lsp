@@ -37,24 +37,7 @@ class RsFindUsagesProvider :
     }
 }
 
-/** In-place rename (inline in the editor) for locals; dialog for everything else. */
-class RsRefactoringSupportProvider : RefactoringSupportProvider() {
-    override fun isInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ): Boolean = element.elementType == T.PAT_BINDING || element.elementType == T.TYPE_PARAMETER
-
-    override fun isMemberInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ): Boolean = element is RsNamedElement
-}
-
 class RsNamesValidator : me.kevinlot.lite.core.LiteNamesValidator(KEYWORDS) {
-    override fun unescape(name: String): String = name.removePrefix("r#")
-
-    override fun isEscaped(name: String): Boolean = name.startsWith("r#")
-
     private companion object {
         val KEYWORDS = setOf(
             "as",
@@ -98,4 +81,21 @@ class RsNamesValidator : me.kevinlot.lite.core.LiteNamesValidator(KEYWORDS) {
             "yield",
         )
     }
+
+    override fun isEscaped(name: String): Boolean = name.startsWith("r#")
+
+    override fun unescape(name: String): String = name.removePrefix("r#")
+}
+
+/** In-place rename (inline in the editor) for locals; dialog for everything else. */
+class RsRefactoringSupportProvider : RefactoringSupportProvider() {
+    override fun isInplaceRenameAvailable(
+        element: PsiElement,
+        context: PsiElement?,
+    ): Boolean = element.elementType == T.PAT_BINDING || element.elementType == T.TYPE_PARAMETER
+
+    override fun isMemberInplaceRenameAvailable(
+        element: PsiElement,
+        context: PsiElement?,
+    ): Boolean = element is RsNamedElement
 }

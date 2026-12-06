@@ -15,6 +15,13 @@ import com.intellij.psi.impl.source.tree.TreeUtil
  * matcher, so a bracket inside a string or a comment keeps its color. Colors: `colorSchemes/LiteRainbow*.xml`.
  */
 class LiteRainbowAnnotator : Annotator {
+    companion object {
+        private const val LITE_PACKAGE = "me.kevinlot.lite."
+        private const val MAX_LENGTH = 500_000
+
+        val KEYS: List<TextAttributesKey> = (1..5).map { TextAttributesKey.createTextAttributesKey("LITE_RAINBOW_$it") }
+    }
+
     override fun annotate(
         element: PsiElement,
         holder: AnnotationHolder,
@@ -43,10 +50,4 @@ class LiteRainbowAnnotator : Annotator {
         leaf: ASTNode,
         depth: Int,
     ) = newSilentAnnotation(HighlightSeverity.INFORMATION).range(leaf.textRange).textAttributes(KEYS[depth % KEYS.size]).create()
-
-    companion object {
-        val KEYS: List<TextAttributesKey> = (1..5).map { TextAttributesKey.createTextAttributesKey("LITE_RAINBOW_$it") }
-        private const val LITE_PACKAGE = "me.kevinlot.lite."
-        private const val MAX_LENGTH = 500_000
-    }
 }

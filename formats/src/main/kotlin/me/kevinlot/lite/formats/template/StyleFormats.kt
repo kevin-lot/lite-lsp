@@ -17,6 +17,72 @@ import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.ranges
 
+private val CSS_FUNCTIONS = setOf(
+    "var",
+    "calc",
+    "min",
+    "max",
+    "clamp",
+    "url",
+    "rgb",
+    "rgba",
+    "hsl",
+    "hsla",
+    "hwb",
+    "lab",
+    "lch",
+    "oklab",
+    "oklch",
+    "color",
+    "color-mix",
+    "linear-gradient",
+    "radial-gradient",
+    "conic-gradient",
+    "repeating-linear-gradient",
+    "translate",
+    "translateX",
+    "translateY",
+    "rotate",
+    "scale",
+    "skew",
+    "matrix",
+    "perspective",
+    "cubic-bezier",
+    "steps",
+    "attr",
+    "env",
+    "format",
+    "local",
+    "image-set",
+    "minmax",
+    "repeat",
+    "fit-content",
+    "blur",
+    "brightness",
+    "contrast",
+    "drop-shadow",
+    "grayscale",
+    "opacity",
+    "saturate",
+    "sepia",
+    "not",
+    "is",
+    "where",
+    "has",
+    "nth-child",
+    "nth-of-type",
+    "lang",
+    "dir",
+    "if",
+    "map-get",
+    "darken",
+    "lighten",
+    "mix",
+    "percentage",
+    "round",
+    "abs",
+)
+
 /**
  * CSS: `var(--x)` → `--x:`; `@import`/`url()` → the file. SCSS adds `$x`, `@mixin`/`@include`, `@function`, `@use`;
  * the indented Sass syntax ([indented]) also `=mixin` / `+mixin`, without braces and semicolons.
@@ -28,6 +94,25 @@ open class StyleFormat(
     private val scss: Boolean,
     private val indented: Boolean = false,
 ) : Format(id, display, ext) {
+    private companion object {
+        val CALL = Regex("""(?<![@\w$=+-])(?<!@mixin )(?<!@include )(?<!@function )([\w-]+)\(""")
+        val FUNCTION = Regex("""@function\s+([\w-]+)""")
+        val IMPORT = Regex("""@(?:import|use|forward)\s+["']([^"']+)""")
+        val INCLUDE = Regex("""@include\s+([\w-]+)""")
+        val MIXIN = Regex("""@mixin\s+([\w-]+)""")
+        val NOT_A_FILE = Regex("^(?:[a-z]+:|//|#)")
+
+        // Starts only where a name can start: inside a run of `-`, each position read the rest of the run again, so the
+        // time grew with the square of the run (SECURITY-REPORT.md, S5). `.block--mod:hover` is no longer a property.
+        val PROPERTY = Regex("""(?<![\w-])(--[\w-]++)\s*+:""")
+        val PROPERTY_USE = Regex("""var\(\s*(--[\w-]+)""")
+        val SASS_INCLUDE = Regex("""(?m)^[ \t]*\+\s*([\w-]+)""")
+        val SASS_MIXIN = Regex("""(?m)^[ \t]*=\s*([\w-]+)""")
+        val URL = Regex("""url\(\s*["']?([^"')\s]+)""")
+        val VARIABLE = Regex("""\$([\w-]+)\s*:""")
+        val VARIABLE_USE = Regex("""\$([\w-]+)""")
+    }
+
     override val blockComment = "/*" to "*/"
     override val lineComment: String? = "//".takeIf { scss }
     override val nameCategories = setOf(Cat.VARIABLE, Cat.WORD, Cat.STRING, Cat.DECL, Cat.FUNCTION)
@@ -115,95 +200,10 @@ open class StyleFormat(
             return own + all
         }
     }
-
-    private companion object {
-        val CALL = Regex("""(?<![@\w$=+-])(?<!@mixin )(?<!@include )(?<!@function )([\w-]+)\(""")
-        val FUNCTION = Regex("""@function\s+([\w-]+)""")
-        val IMPORT = Regex("""@(?:import|use|forward)\s+["']([^"']+)""")
-        val INCLUDE = Regex("""@include\s+([\w-]+)""")
-        val MIXIN = Regex("""@mixin\s+([\w-]+)""")
-        val NOT_A_FILE = Regex("^(?:[a-z]+:|//|#)")
-
-        // Starts only where a name can start: inside a run of `-`, each position read the rest of the run again, so the
-        // time grew with the square of the run (SECURITY-REPORT.md, S5). `.block--mod:hover` is no longer a property.
-        val PROPERTY = Regex("""(?<![\w-])(--[\w-]++)\s*+:""")
-        val PROPERTY_USE = Regex("""var\(\s*(--[\w-]+)""")
-        val SASS_INCLUDE = Regex("""(?m)^[ \t]*\+\s*([\w-]+)""")
-        val SASS_MIXIN = Regex("""(?m)^[ \t]*=\s*([\w-]+)""")
-        val URL = Regex("""url\(\s*["']?([^"')\s]+)""")
-        val VARIABLE = Regex("""\$([\w-]+)\s*:""")
-        val VARIABLE_USE = Regex("""\$([\w-]+)""")
-    }
 }
-
-private val CSS_FUNCTIONS = setOf(
-    "var",
-    "calc",
-    "min",
-    "max",
-    "clamp",
-    "url",
-    "rgb",
-    "rgba",
-    "hsl",
-    "hsla",
-    "hwb",
-    "lab",
-    "lch",
-    "oklab",
-    "oklch",
-    "color",
-    "color-mix",
-    "linear-gradient",
-    "radial-gradient",
-    "conic-gradient",
-    "repeating-linear-gradient",
-    "translate",
-    "translateX",
-    "translateY",
-    "rotate",
-    "scale",
-    "skew",
-    "matrix",
-    "perspective",
-    "cubic-bezier",
-    "steps",
-    "attr",
-    "env",
-    "format",
-    "local",
-    "image-set",
-    "minmax",
-    "repeat",
-    "fit-content",
-    "blur",
-    "brightness",
-    "contrast",
-    "drop-shadow",
-    "grayscale",
-    "opacity",
-    "saturate",
-    "sepia",
-    "not",
-    "is",
-    "where",
-    "has",
-    "nth-child",
-    "nth-of-type",
-    "lang",
-    "dir",
-    "if",
-    "map-get",
-    "darken",
-    "lighten",
-    "mix",
-    "percentage",
-    "round",
-    "abs",
-)
 
 object Css : StyleFormat("Css", "CSS", "css", scss = false)
 
-object Scss : StyleFormat("Scss", "SCSS", "scss", scss = true)
+object Sass : StyleFormat("Sass", "Sass", "sass", indented = true, scss = true)
 
-object Sass : StyleFormat("Sass", "Sass", "sass", scss = true, indented = true)
+object Scss : StyleFormat("Scss", "SCSS", "scss", scss = true)

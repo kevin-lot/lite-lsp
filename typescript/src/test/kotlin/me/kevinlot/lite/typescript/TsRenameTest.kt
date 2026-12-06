@@ -7,12 +7,6 @@ class TsRenameTest : TsTestCase() {
         "main.js" to "const { api } = require('./impl');\n<ref>api();",
     )
 
-    fun `test rename method follows calls`() {
-        myFixture.configureByText("a.ts", "class A {\n  ar<caret>ea() { return 1; }\n}\nnew A().area();\n")
-        myFixture.renameElementAtCaret("size")
-        myFixture.checkResult("class A {\n  size() { return 1; }\n}\nnew A().size();\n")
-    }
-
     fun `test rename across import`() {
         myFixture.addFileToProject("util.ts", "export function helper() {}\n")
         val main = myFixture.addFileToProject("main.ts", "import { helper } from './util';\nhelper();\n")
@@ -29,5 +23,11 @@ class TsRenameTest : TsTestCase() {
         )
         myFixture.renameElementAtCaret("y")
         myFixture.checkResult("function f() {\n  const y = 1;\n  return y;\n}\nfunction g() {\n  const x = 2;\n  return x;\n}\n")
+    }
+
+    fun `test rename method follows calls`() {
+        myFixture.configureByText("a.ts", "class A {\n  ar<caret>ea() { return 1; }\n}\nnew A().area();\n")
+        myFixture.renameElementAtCaret("size")
+        myFixture.checkResult("class A {\n  size() { return 1; }\n}\nnew A().size();\n")
     }
 }

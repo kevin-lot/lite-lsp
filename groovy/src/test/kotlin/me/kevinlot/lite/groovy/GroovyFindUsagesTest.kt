@@ -6,18 +6,9 @@ import com.intellij.psi.search.searches.ReferencesSearch
 
 /** Find Usages and its scopes. */
 class GroovyFindUsagesTest : GroovyTestCase() {
-    private fun usages(element: PsiElement): Int = ReferencesSearch.search(element, GlobalSearchScope.projectScope(project)).findAll().size
-
-    fun `test find usages of a method`() {
-        myFixture.addFileToProject(
-            "main.groovy",
-            "import com.acme.Deployer\nDeployer d = new Deployer()\nd.deploy('a')\nd.deploy('b')\ndeploy('not this one')\n",
-        )
-        val file = myFixture.addFileToProject(
-            "src/com/acme/Deployer.groovy",
-            "package com.acme\nclass Deployer {\n  def deploy(env) { }\n  def all() { deploy('c') }\n}\n",
-        )
-        assertEquals(3, usages(named(file, "deploy")))
+    fun `test find usages of a binding`() {
+        val file = myFixture.configureByText("Jenkinsfile", "TAG = 'a'\nnode { echo TAG; echo \"\$TAG\" }\nTAG = 'b'\n")
+        assertEquals(3, ReferencesSearch.search(named(file, "TAG")).findAll().size)
     }
 
     fun `test find usages of a class`() {
@@ -33,9 +24,16 @@ class GroovyFindUsagesTest : GroovyTestCase() {
         assertTrue(x.useScope is com.intellij.psi.search.LocalSearchScope)
     }
 
-    fun `test find usages of a binding`() {
-        val file = myFixture.configureByText("Jenkinsfile", "TAG = 'a'\nnode { echo TAG; echo \"\$TAG\" }\nTAG = 'b'\n")
-        assertEquals(3, ReferencesSearch.search(named(file, "TAG")).findAll().size)
+    fun `test find usages of a method`() {
+        myFixture.addFileToProject(
+            "main.groovy",
+            "import com.acme.Deployer\nDeployer d = new Deployer()\nd.deploy('a')\nd.deploy('b')\ndeploy('not this one')\n",
+        )
+        val file = myFixture.addFileToProject(
+            "src/com/acme/Deployer.groovy",
+            "package com.acme\nclass Deployer {\n  def deploy(env) { }\n  def all() { deploy('c') }\n}\n",
+        )
+        assertEquals(3, usages(named(file, "deploy")))
     }
 
     fun `test find usages of a step`() {
@@ -44,4 +42,6 @@ class GroovyFindUsagesTest : GroovyTestCase() {
         assertEquals(2, usages(named(step, "call")))
         assertEquals(2, usages(step))
     }
+
+    private fun usages(element: PsiElement): Int = ReferencesSearch.search(element, GlobalSearchScope.projectScope(project)).findAll().size
 }

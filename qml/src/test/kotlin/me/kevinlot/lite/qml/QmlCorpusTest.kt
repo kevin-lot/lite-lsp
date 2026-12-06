@@ -8,40 +8,64 @@ import java.io.File
 
 /** Real files (read-only, optional: the LITE_* variables). */
 class QmlCorpusTest : QmlTestCase() {
-    private fun shapes(target: String): Array<Pair<String, String>> {
-        return described(
-            "Shapes",
-            """
-            Module {
-                Component {
-                    name: "ShapeItem"
-                    exports: ["Shapes/Shape 1.0"]
-                    Enum { name: "Mode"; values: ["Off", "On"] }
-                    Property { name: "size"; type: "int" }
-                }
+    /** LITE_QML_CORPUS=<dir>: every .qml / .qmltypes must parse. */
+    fun `test corpus parses`() {
+        val dirs = LiteCorpus.dirs("LITE_QML_CORPUS", testRootDisposable) ?: return
+        val files = LiteCorpus.files(
+            dirs,
+            maxBytes = Long.MAX_VALUE,
+            skipped = emptySet(),
+        ) {
+            it.extension == "qml" || it.extension == "qmltypes"
+        }
+        val broken = files.mapNotNull { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.firstError(it) } }
+        LiteCorpus.writeTargets(
+            "LITE_QML_TARGETS",
+        ) {
+            files.flatMap { f ->
+                LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty()
             }
-        """,
-            target,
-        )
+        }
+        println("qml corpus: ${files.size - broken.size}/${files.size} files without errors\n" + broken.take(25).joinToString("\n"))
+        assertTrue(broken.size * 100 <= files.size)
     }
 
-    private fun gauges(target: String): Array<Pair<String, String>> {
-        return described(
-            "Gauges",
-            """
-            Module {
-                Component {
-                    name: "GaugeItem"
-                    exports: ["Gauges/Gauge 1.0"]
-                    Property { name: "level"; type: "int" }
-                    Signal { name: "overflowed" }
-                    Method { name: "reset" }
-                }
-            }
-        """,
-            target,
-        )
+    fun `test deeply nested objects`() {
+        val depth = 20_000
+        val file = myFixture.configureByText("Deep.qml", "Item { ".repeat(depth) + "}".repeat(depth))
+        assertEquals("Item", (file as QmlFile).rootObject?.typeName)
     }
+
+    fun `test type description enum value`() = check(
+        *shapes("Enum {"),
+        "Main.qml" to "import Shapes\nShape { property int mode: Shape.<ref>On }",
+    )
+
+    fun `test type description member from javascript`() = check(
+        *gauges("Property {"),
+        "Main.qml" to "import Gauges\nItem {\n  Gauge { id: gauge }\n  Item { width: gauge.<ref>level }\n}",
+    )
+
+    fun `test type description method from javascript`() = check(
+        *gauges("Method {"),
+        "Main.qml" to "import Gauges\nItem {\n  Gauge { id: gauge }\n  Item { visible: gauge.<ref>reset() }\n}",
+    )
+
+    fun `test type description property`() = check(
+        *shapes("Property { name: \"size\""),
+        "Main.qml" to "import Shapes\nShape { <ref>size: 1 }",
+    )
+
+    fun `test type description property change handler`() = check(
+        *gauges("Property {"),
+        "Main.qml" to "import Gauges\nGauge { <ref>onLevelChanged: {} }",
+    )
+
+    fun `test type description signal handler`() {
+        check(*gauges("Signal {"), "Main.qml" to "import Gauges\nGauge { <ref>onOverflowed: {} }")
+    }
+
+    fun `test type description type`() = check(*gauges("Component {"), "Main.qml" to "import Gauges\nItem { <ref>Gauge {} }")
 
     /** LITE_QML_PROJECT=<dir>: resolution rate of every QML name (types, bindings, JavaScript); LITE_SHOW=1 lists misses. */
     fun `test whole project`() {
@@ -78,62 +102,38 @@ class QmlCorpusTest : QmlTestCase() {
         if (LiteCorpus.show) println(where.take(60).joinToString("\n"))
     }
 
-    fun `test type description property`() = check(
-        *shapes("Property { name: \"size\""),
-        "Main.qml" to "import Shapes\nShape { <ref>size: 1 }",
-    )
-
-    fun `test type description enum value`() = check(
-        *shapes("Enum {"),
-        "Main.qml" to "import Shapes\nShape { property int mode: Shape.<ref>On }",
-    )
-
-    fun `test type description member from javascript`() = check(
-        *gauges("Property {"),
-        "Main.qml" to "import Gauges\nItem {\n  Gauge { id: gauge }\n  Item { width: gauge.<ref>level }\n}",
-    )
-
-    fun `test type description method from javascript`() = check(
-        *gauges("Method {"),
-        "Main.qml" to "import Gauges\nItem {\n  Gauge { id: gauge }\n  Item { visible: gauge.<ref>reset() }\n}",
-    )
-
-    fun `test type description property change handler`() = check(
-        *gauges("Property {"),
-        "Main.qml" to "import Gauges\nGauge { <ref>onLevelChanged: {} }",
-    )
-
-    fun `test type description signal handler`() {
-        check(*gauges("Signal {"), "Main.qml" to "import Gauges\nGauge { <ref>onOverflowed: {} }")
-    }
-
-    fun `test type description type`() = check(*gauges("Component {"), "Main.qml" to "import Gauges\nItem { <ref>Gauge {} }")
-
-    fun `test deeply nested objects`() {
-        val depth = 20_000
-        val file = myFixture.configureByText("Deep.qml", "Item { ".repeat(depth) + "}".repeat(depth))
-        assertEquals("Item", (file as QmlFile).rootObject?.typeName)
-    }
-
-    /** LITE_QML_CORPUS=<dir>: every .qml / .qmltypes must parse. */
-    fun `test corpus parses`() {
-        val dirs = LiteCorpus.dirs("LITE_QML_CORPUS", testRootDisposable) ?: return
-        val files = LiteCorpus.files(
-            dirs,
-            skipped = emptySet(),
-            maxBytes = Long.MAX_VALUE,
-        ) {
-            it.extension == "qml" || it.extension == "qmltypes"
-        }
-        val broken = files.mapNotNull { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.firstError(it) } }
-        LiteCorpus.writeTargets(
-            "LITE_QML_TARGETS",
-        ) {
-            files.flatMap { f ->
-                LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty()
+    private fun gauges(target: String): Array<Pair<String, String>> {
+        return described(
+            "Gauges",
+            """
+            Module {
+                Component {
+                    name: "GaugeItem"
+                    exports: ["Gauges/Gauge 1.0"]
+                    Property { name: "level"; type: "int" }
+                    Signal { name: "overflowed" }
+                    Method { name: "reset" }
+                }
             }
-        }
-        println("qml corpus: ${files.size - broken.size}/${files.size} files without errors\n" + broken.take(25).joinToString("\n"))
-        assertTrue(broken.size * 100 <= files.size)
+        """,
+            target,
+        )
+    }
+
+    private fun shapes(target: String): Array<Pair<String, String>> {
+        return described(
+            "Shapes",
+            """
+            Module {
+                Component {
+                    name: "ShapeItem"
+                    exports: ["Shapes/Shape 1.0"]
+                    Enum { name: "Mode"; values: ["Off", "On"] }
+                    Property { name: "size"; type: "int" }
+                }
+            }
+        """,
+            target,
+        )
     }
 }

@@ -4,11 +4,6 @@ import com.intellij.psi.search.searches.ReferencesSearch
 
 /** Find Usages and its scopes. */
 class DartFindUsagesTest : DartTestCase() {
-    fun `test usages of a record field`() {
-        val file = myFixture.configureByText("main.dart", fields)
-        assertEquals(4, myFixture.findUsages(named(file, "n")).size)
-    }
-
     fun `test usages of a message are its getter`() {
         targets("lib/main.dart" to "$use<ref>buttonCancel; }", *bundles)
         val arb = myFixture.configureFromTempProjectFile("lib/l10n/app_en.arb")
@@ -20,5 +15,10 @@ class DartFindUsagesTest : DartTestCase() {
         val shape = myFixture.addFileToProject("shape.dart", "class Shape { void draw() {} }")
         myFixture.addFileToProject("main.dart", "import 'shape.dart';\nvoid f(Shape s) { s.draw(); s..draw(); }")
         assertEquals(2, ReferencesSearch.search(named(shape, "draw")).findAll().size)
+    }
+
+    fun `test usages of a record field`() {
+        val file = myFixture.configureByText("main.dart", fields)
+        assertEquals(4, myFixture.findUsages(named(file, "n")).size)
     }
 }

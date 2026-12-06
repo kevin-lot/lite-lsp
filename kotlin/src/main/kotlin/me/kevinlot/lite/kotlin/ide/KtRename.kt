@@ -47,6 +47,13 @@ class KtFindUsagesProvider :
     }
 }
 
+/** Backticks make any name valid: `` `fun` ``. */
+class KtNamesValidator : LiteNamesValidator(KtNames.KEYWORDS) {
+    override fun isEscaped(name: String): Boolean = name.length > 2 && name.startsWith("`") && name.endsWith("`")
+
+    override fun unescape(name: String): String = name.removeSurrounding("`")
+}
+
 class KtRefactoringSupportProvider : RefactoringSupportProvider() {
     override fun isInplaceRenameAvailable(
         element: PsiElement,
@@ -61,11 +68,4 @@ class KtRefactoringSupportProvider : RefactoringSupportProvider() {
         element: PsiElement,
         context: PsiElement?,
     ): Boolean = element is KtNamedDeclaration
-}
-
-/** Backticks make any name valid: `` `fun` ``. */
-class KtNamesValidator : LiteNamesValidator(KtNames.KEYWORDS) {
-    override fun unescape(name: String): String = name.removeSurrounding("`")
-
-    override fun isEscaped(name: String): Boolean = name.length > 2 && name.startsWith("`") && name.endsWith("`")
 }

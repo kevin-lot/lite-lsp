@@ -8,26 +8,6 @@ import me.kevinlot.lite.qml.resolve.QmlEnvironment
 
 /** What the tests of the module share: how they read their files, resolve and parse. */
 abstract class QmlTestCase : BasePlatformTestCase() {
-    override fun setUp() {
-        super.setUp()
-        QmlEnvironment.importPaths.forEach { VfsRootAccess.allowRootAccess(testRootDisposable, it.path) }
-    }
-
-    protected val resolve get() = MarkedResolve(myFixture, parses = true)
-
-    protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
-
-    protected fun unresolved(vararg files: Pair<String, String>) = resolve.none(*files)
-
-    protected val hasQt get() = QmlEnvironment.importPaths.any { it.findChild("builtins.qmltypes") != null }
-
-    protected fun parses(
-        name: String,
-        code: String,
-    ) {
-        myFixture.parses(name, code)
-    }
-
     protected val document =
         """
         import QtQuick
@@ -43,6 +23,17 @@ abstract class QmlTestCase : BasePlatformTestCase() {
         }
         """.trimIndent()
 
+    protected val hasQt get() = QmlEnvironment.importPaths.any { it.findChild("builtins.qmltypes") != null }
+
+    protected val resolve get() = MarkedResolve(myFixture, parses = true)
+
+    override fun setUp() {
+        super.setUp()
+        QmlEnvironment.importPaths.forEach { VfsRootAccess.allowRootAccess(testRootDisposable, it.path) }
+    }
+
+    protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
+
     /** A module described by a type description, `<def>` put before [target] (once in it). */
     protected fun described(
         module: String,
@@ -56,4 +47,13 @@ abstract class QmlTestCase : BasePlatformTestCase() {
             "$module/plugins.qmltypes" to text.replace(target, "<def>$target"),
         )
     }
+
+    protected fun parses(
+        name: String,
+        code: String,
+    ) {
+        myFixture.parses(name, code)
+    }
+
+    protected fun unresolved(vararg files: Pair<String, String>) = resolve.none(*files)
 }

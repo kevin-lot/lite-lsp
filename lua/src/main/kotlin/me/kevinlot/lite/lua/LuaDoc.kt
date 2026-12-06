@@ -10,7 +10,55 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
 
+/** An annotation line; its type is a reference to a `---@class`. */
+open class LuaDocComment internal constructor(
+    type: IElementType,
+    text: CharSequence,
+    private val annotation: LuaAnnotation,
+) : PsiCommentImpl(type, text) {
+    /** The class or field declared, or the parameter annotated. */
+    val annotatedName: String? get() = annotation.name?.substring(text)
+
+    val tag: LuaTag get() = annotation.tag
+    val typeName: String? get() = annotation.type?.substring(text)
+    internal val nameRange: TextRange? get() = annotation.name
+
+    override fun getReferences(): Array<PsiReference> {
+        return annotation.type?.let { arrayOf(LuaClassReference(this, it)) } ?: PsiReference.EMPTY_ARRAY
+    }
+
+    internal fun withText(
+        range: TextRange,
+        replacement: String,
+    ): PsiElement = replaceWithText(range.replace(text, replacement)).psi
+}
+
 enum class LuaTag { CLASS, FIELD, PARAM, TYPE, RETURN }
+
+class LuaClassReference(
+    element: LuaDocComment,
+    range: TextRange,
+) : LuaReference<LuaDocComment>(element, range) {
+    override fun handleElementRename(newElementName: String): PsiElement = element.withText(rangeInElement, newElementName)
+
+    override fun targets(): List<PsiElement> = listOfNotNull(element.typeName?.let { LuaResolve.classOf(element.containingFile, it) })
+}
+
+/** `---@class Name` or `---@field name Type`: a definition. */
+class LuaDocDeclaration internal constructor(
+    type: IElementType,
+    text: CharSequence,
+    annotation: LuaAnnotation,
+) : LuaDocComment(type, text, annotation),
+    PsiNamedElement {
+    override fun getName(): String? = annotatedName
+
+    override fun getTextOffset(): Int = startOffset + (nameRange?.startOffset ?: 0)
+
+    override fun getUseScope(): SearchScope = GlobalSearchScope.projectScope(project)
+
+    override fun setName(name: String): PsiElement = nameRange?.let { withText(it, name) } ?: this
+}
 
 /**
  * An EmmyLua / LuaLS annotation line: `---@class Name[: Parent]`, `---@field name Type`, `---@param name Type`,
@@ -27,17 +75,6 @@ internal class LuaAnnotation(
             """^---+\s*@(class|field|param|type|return)\s+(?:(?:public|protected|private|package)\s+)?($NAME)\??(?:\s*:\s*($NAME)|\s+($NAME))?""",
         )
 
-        fun parse(text: CharSequence): LuaAnnotation? {
-            val groups = LINE.find(text)?.groups ?: return null
-            val tag = LuaTag.valueOf(groups[1]?.value.orEmpty().uppercase())
-            val ranges = groups.map { g -> g?.range?.let { TextRange(it.first, it.last + 1) } }
-            return when (tag) {
-                LuaTag.CLASS -> LuaAnnotation(tag, ranges[2], ranges[3])
-                LuaTag.FIELD, LuaTag.PARAM -> LuaAnnotation(tag, ranges[2], ranges[4])
-                LuaTag.TYPE, LuaTag.RETURN -> LuaAnnotation(tag, null, ranges[2])
-            }
-        }
-
         /** The leaf of a comment token: annotation lines get a PSI class of their own. */
         fun leaf(
             type: IElementType,
@@ -49,53 +86,16 @@ internal class LuaAnnotation(
                 else -> LuaDocComment(type, text, annotation)
             }
         }
+
+        fun parse(text: CharSequence): LuaAnnotation? {
+            val groups = LINE.find(text)?.groups ?: return null
+            val tag = LuaTag.valueOf(groups[1]?.value.orEmpty().uppercase())
+            val ranges = groups.map { g -> g?.range?.let { TextRange(it.first, it.last + 1) } }
+            return when (tag) {
+                LuaTag.CLASS -> LuaAnnotation(tag, ranges[2], ranges[3])
+                LuaTag.FIELD, LuaTag.PARAM -> LuaAnnotation(tag, ranges[2], ranges[4])
+                LuaTag.TYPE, LuaTag.RETURN -> LuaAnnotation(tag, null, ranges[2])
+            }
+        }
     }
-}
-
-/** An annotation line; its type is a reference to a `---@class`. */
-open class LuaDocComment internal constructor(
-    type: IElementType,
-    text: CharSequence,
-    private val annotation: LuaAnnotation,
-) : PsiCommentImpl(type, text) {
-    val tag: LuaTag get() = annotation.tag
-    internal val nameRange: TextRange? get() = annotation.name
-
-    /** The class or field declared, or the parameter annotated. */
-    val annotatedName: String? get() = annotation.name?.substring(text)
-    val typeName: String? get() = annotation.type?.substring(text)
-
-    override fun getReferences(): Array<PsiReference> {
-        return annotation.type?.let { arrayOf(LuaClassReference(this, it)) } ?: PsiReference.EMPTY_ARRAY
-    }
-
-    internal fun withText(
-        range: TextRange,
-        replacement: String,
-    ): PsiElement = replaceWithText(range.replace(text, replacement)).psi
-}
-
-/** `---@class Name` or `---@field name Type`: a definition. */
-class LuaDocDeclaration internal constructor(
-    type: IElementType,
-    text: CharSequence,
-    annotation: LuaAnnotation,
-) : LuaDocComment(type, text, annotation),
-    PsiNamedElement {
-    override fun getName(): String? = annotatedName
-
-    override fun setName(name: String): PsiElement = nameRange?.let { withText(it, name) } ?: this
-
-    override fun getTextOffset(): Int = startOffset + (nameRange?.startOffset ?: 0)
-
-    override fun getUseScope(): SearchScope = GlobalSearchScope.projectScope(project)
-}
-
-class LuaClassReference(
-    element: LuaDocComment,
-    range: TextRange,
-) : LuaReference<LuaDocComment>(element, range) {
-    override fun targets(): List<PsiElement> = listOfNotNull(element.typeName?.let { LuaResolve.classOf(element.containingFile, it) })
-
-    override fun handleElementRename(newElementName: String): PsiElement = element.withText(rangeInElement, newElementName)
 }

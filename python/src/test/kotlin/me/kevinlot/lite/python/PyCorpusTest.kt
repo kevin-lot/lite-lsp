@@ -16,8 +16,8 @@ class PyCorpusTest : PyTestCase() {
         val dirs = LiteCorpus.dirs("LITE_PYTHON_CORPUS", testRootDisposable) ?: return
         val files = LiteCorpus.files(
             dirs,
-            skipped = setOf("test", "tests", "__pycache__", "site-packages", "lib2to3"),
             maxBytes = Long.MAX_VALUE,
+            skipped = setOf("test", "tests", "__pycache__", "site-packages", "lib2to3"),
         ) {
             it.extension == "py"
         }

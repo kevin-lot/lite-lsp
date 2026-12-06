@@ -19,16 +19,16 @@ import me.kevinlot.lite.formats.config.Env
 import me.kevinlot.lite.formats.ranges
 
 /**
- * Bruno requests (`.bru`): `{{name}}` → the variable of that name in a `vars` block or a `bru.setVar("name", …)` of the
- * request, of the `folder.bru` and `collection.bru` above it, and of every environment of the collection;
+ * Bruno `.bru`: `{{name}}` → its `vars` entry or `bru.setVar`, in the request, `folder.bru`, `collection.bru`, environments.
  * `{{process.env.NAME}}` → `NAME=` in the `.env` file of the collection.
  */
 object Bruno : Format("Bruno", "Bruno", "bru") {
-    override val nameCategories = setOf(Cat.KEY, Cat.STRING, Cat.VARIABLE, Cat.WORD)
-
     private const val MAX_DEPTH = 8
+
     private const val PROCESS_ENV = "process.env."
     private const val QUOTED_KEY = """"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+""""
+
+    override val nameCategories = setOf(Cat.KEY, Cat.STRING, Cat.VARIABLE, Cat.WORD)
     private val COLLECTION_FILES = listOf("collection.bru", "folder.bru")
     private val COLLECTION_MARKERS = listOf("bruno.json", "collection.bru", "environments")
 
@@ -42,8 +42,8 @@ object Bruno : Format("Bruno", "Bruno", "bru") {
     private val VARIABLES = Regex("""(?m)^vars(?::[\w-]+)?[ \t]*\{[ \t]*\n([\s\S]*?)^}""")
 
     override val rules = listOf(
-        Rule("""[a-z][\w:-]*(?=[ \t]*[{\[][ \t]*$)""", Cat.KEYWORD, lineStart = true, flags = java.util.regex.Pattern.MULTILINE),
-        Rule("""~?(?:$QUOTED_KEY|[^\s:{}~]+)(?=[ \t]*:(?:\s|$))""", Cat.KEY, lineStart = true, flags = java.util.regex.Pattern.MULTILINE),
+        Rule("""[a-z][\w:-]*(?=[ \t]*[{\[][ \t]*$)""", Cat.KEYWORD, flags = java.util.regex.Pattern.MULTILINE, lineStart = true),
+        Rule("""~?(?:$QUOTED_KEY|[^\s:{}~]+)(?=[ \t]*:(?:\s|$))""", Cat.KEY, flags = java.util.regex.Pattern.MULTILINE, lineStart = true),
         Rule("""\{\{[^{}\n]*}}""", Cat.VARIABLE),
         Rule(R.DQ, Cat.STRING),
         Rule(R.SQ, Cat.STRING),
@@ -74,16 +74,6 @@ object Bruno : Format("Bruno", "Bruno", "bru") {
             )
         }
 
-        /** The request, the folders above it up to the collection, and the collection's environments. */
-        override fun scope(file: PsiFile): List<PsiFile> {
-            val folders = folders(file)
-            val root = folders.lastOrNull() ?: return listOf(file)
-            val shared = folders.flatMap { dir -> COLLECTION_FILES.mapNotNull { dir.findChild(it) } }
-            val environments = root.findChild("environments")?.children.orEmpty().filter { it.extension == extension }.sortedBy { it.name }
-            val manager = PsiManager.getInstance(file.project)
-            return (listOf(file) + (shared + environments).mapNotNull { manager.findFile(it) }).distinct()
-        }
-
         /** Bruno adds the `.env` file at the root of the collection to `process.env`. */
         override fun resolve(
             file: PsiFile,
@@ -95,6 +85,16 @@ object Bruno : Format("Bruno", "Bruno", "bru") {
                 ?:
                 return emptyList()
             return Fmt.declarations(listOf(dotenv), Env, "var:$name")
+        }
+
+        /** The request, the folders above it up to the collection, and the collection's environments. */
+        override fun scope(file: PsiFile): List<PsiFile> {
+            val folders = folders(file)
+            val root = folders.lastOrNull() ?: return listOf(file)
+            val shared = folders.flatMap { dir -> COLLECTION_FILES.mapNotNull { dir.findChild(it) } }
+            val environments = root.findChild("environments")?.children.orEmpty().filter { it.extension == extension }.sortedBy { it.name }
+            val manager = PsiManager.getInstance(file.project)
+            return (listOf(file) + (shared + environments).mapNotNull { manager.findFile(it) }).distinct()
         }
     }
 

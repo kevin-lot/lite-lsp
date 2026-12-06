@@ -14,6 +14,16 @@ import com.intellij.util.Processor
 
 /** Supertypes and overrides of one language, both ways. Every function answers "none" for what is not its language's. */
 interface LiteHierarchy {
+    companion object {
+        /** Whether [element] is in a writable file of the project's content, not of a library: a rename may change it. */
+        fun isOwn(element: PsiElement): Boolean {
+            if (!element.isWritable) return false
+            val file = element.containingFile?.virtualFile ?: return false
+            val index = ProjectFileIndex.getInstance(element.project)
+            return index.isInContent(file) && !index.isInLibrary(file)
+        }
+    }
+
     /** Types that extend or implement [type], directly or not. */
     fun inheritors(
         type: PsiElement,
@@ -39,16 +49,6 @@ interface LiteHierarchy {
     fun root(member: PsiElement): PsiElement {
         val seen = HashSet<PsiElement>()
         return generateSequence(member) { current -> overridden(current).firstOrNull { isOwn(it) && seen.add(it) } }.last()
-    }
-
-    companion object {
-        /** Whether [element] is in a writable file of the project's content, not of a library: a rename may change it. */
-        fun isOwn(element: PsiElement): Boolean {
-            if (!element.isWritable) return false
-            val file = element.containingFile?.virtualFile ?: return false
-            val index = ProjectFileIndex.getInstance(element.project)
-            return index.isInContent(file) && !index.isInLibrary(file)
-        }
     }
 }
 
@@ -80,9 +80,8 @@ abstract class LiteOverrideRenameProcessor(
     }
 
     /**
-     * The top of the chain, from [element] when it is the project's own. A click on an override leads to the member it
-     * overrides, which may be a library's (a venv, `node_modules`): the rename then starts from the project's member at
-     * the caret, or does not start, so no library file changes.
+     * The top of the chain, from [element] when it is the project's own. The top can be a library member (a venv).
+     * Then the rename starts from the project's member at the caret, or does not start: no library file changes.
      */
     override fun substituteElementToRename(
         element: PsiElement,

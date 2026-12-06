@@ -73,6 +73,22 @@ internal object TomlLinks : Linker() {
         return Links(decls.values.toList(), refs.values.toList(), paths)
     }
 
+    private fun catalog(entries: List<TomlEntry>): Links {
+        val decls = LinkedHashMap<TextRange, Decl>()
+        val refs = mutableListOf<Ref>()
+        for (entry in entries) {
+            val names = entry.names
+            val kind = SECTIONS[names.first()] ?: continue
+            if (names.size < 2) continue
+            decls.declare(entry.path[1], kind)
+            if (names.takeLast(2) == listOf("version", "ref")) {
+                refs += texts(entry.value).map { Ref(it.range, listOf("version:${it.text}")) }
+            }
+            if (kind == "bundle") refs += texts(entry.value).map { Ref(it.range, listOf("library:${it.text}")) }
+        }
+        return Links(decls.values.toList(), refs)
+    }
+
     /** The index of the dependency's name in a path: `dependencies.x`, `target.'cfg(unix)'.dependencies.x`, `workspace.dependencies.x`. */
     private fun dependencyAt(names: List<String>): Int? {
         val table = when {
@@ -92,20 +108,10 @@ internal object TomlLinks : Linker() {
         return Ref(TextRange(start, start + name.length), keys)
     }
 
-    private fun catalog(entries: List<TomlEntry>): Links {
-        val decls = LinkedHashMap<TextRange, Decl>()
-        val refs = mutableListOf<Ref>()
-        for (entry in entries) {
-            val names = entry.names
-            val kind = SECTIONS[names.first()] ?: continue
-            if (names.size < 2) continue
-            decls.declare(entry.path[1], kind)
-            if (names.takeLast(2) == listOf("version", "ref")) {
-                refs += texts(entry.value).map { Ref(it.range, listOf("version:${it.text}")) }
-            }
-            if (kind == "bundle") refs += texts(entry.value).map { Ref(it.range, listOf("library:${it.text}")) }
-        }
-        return Links(decls.values.toList(), refs)
+    private fun texts(value: TomlValue): List<TomlValue.Text> = when (value) {
+        is TomlValue.Array -> value.items.flatMap(::texts)
+        is TomlValue.Text -> listOf(value)
+        else -> emptyList()
     }
 
     private fun MutableMap<TextRange, Decl>.declare(
@@ -120,11 +126,5 @@ internal object TomlLinks : Linker() {
         kind: String,
     ) {
         putIfAbsent(key.range, Ref(key.range, listOf("$kind:${key.name}")))
-    }
-
-    private fun texts(value: TomlValue): List<TomlValue.Text> = when (value) {
-        is TomlValue.Array -> value.items.flatMap(::texts)
-        is TomlValue.Text -> listOf(value)
-        else -> emptyList()
     }
 }

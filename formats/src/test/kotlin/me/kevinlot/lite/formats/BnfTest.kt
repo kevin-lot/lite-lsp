@@ -23,27 +23,10 @@ class BnfTest : FmtTestCase() {
         // Expr ::= nothing
         """.trimIndent()
 
-    fun `test rule use goes to its definition`() = check("G.bnf" to mark(grammar, "|Class ::=", "Item ::= ^Class |"))
-
-    fun `test private rule`() = check("G.bnf" to mark(grammar, "private |Item ::=", "File ::= ^Item*"))
-
-    fun `test meta rule call`() = check("G.bnf" to mark(grammar, "meta |list ::=", "<<^list Expr>>"))
-
-    fun `test meta rule argument`() = check("G.bnf" to mark(grammar, "|Expr ::= ID", "<<list ^Expr>>"))
-
-    fun `test token name goes to the tokens block`() = check("G.bnf" to mark(grammar, "|RBRACE = '}'", "Expr? ^RBRACE"))
-
-    fun `test token text goes to the token that spells it`() = check("G.bnf" to mark(grammar, "LBRACE = '|{'", "ID '^{' Expr?"))
-
-    fun `test keyword text in double quotes`() = check("G.bnf" to mark(grammar, "CLASS = \"|class\"", "Class ::= '^class'"))
-
-    fun `test quoted rule in an attribute`() {
-        check("G.bnf" to mark(grammar, "private |Item_recover ::=", "recoverWhile=\"^Item_recover\""))
+    fun `test a closing bracket inside a token value does not end the block`() {
+        val file = myFixture.configureByText("G.bnf", "{ tokens = [ RBRACK = ']' COMMA = ',' ] }\nA ::= COMMA\n")
+        assertEquals(1, Fmt.links(file).declared("token:COMMA").size)
     }
-
-    fun `test quoted rule in a pattern attribute`() = check("G.bnf" to mark(grammar, "|Expr ::= ID", "=\"^Expr\""))
-
-    fun `test bare rule in an attribute value`() = check("G.bnf" to mark(grammar, "|Class ::=", "elementType = ^Class"))
 
     fun `test attribute keys, comments and regexps name nothing`() {
         val file = myFixture.configureByText("G.bnf", grammar)
@@ -54,6 +37,8 @@ class BnfTest : FmtTestCase() {
         assertTrue(links.declared("token:NOTE").isEmpty())
         assertTrue(links.declared("value:regexp:\\w+").isEmpty())
     }
+
+    fun `test bare rule in an attribute value`() = check("G.bnf" to mark(grammar, "|Class ::=", "elementType = ^Class"))
 
     fun `test colors`() = tokens("G.bnf", grammar).let {
         assertToken(it, Cat.KEYWORD, "private")
@@ -69,6 +54,20 @@ class BnfTest : FmtTestCase() {
         assertToken(it, Cat.COMMENT, "// Expr ::= nothing")
     }
 
+    fun `test keyword text in double quotes`() = check("G.bnf" to mark(grammar, "CLASS = \"|class\"", "Class ::= '^class'"))
+
+    fun `test meta rule argument`() = check("G.bnf" to mark(grammar, "|Expr ::= ID", "<<list ^Expr>>"))
+
+    fun `test meta rule call`() = check("G.bnf" to mark(grammar, "meta |list ::=", "<<^list Expr>>"))
+
+    fun `test private rule`() = check("G.bnf" to mark(grammar, "private |Item ::=", "File ::= ^Item*"))
+
+    fun `test quoted rule in a pattern attribute`() = check("G.bnf" to mark(grammar, "|Expr ::= ID", "=\"^Expr\""))
+
+    fun `test quoted rule in an attribute`() {
+        check("G.bnf" to mark(grammar, "private |Item_recover ::=", "recoverWhile=\"^Item_recover\""))
+    }
+
     fun `test rename a rule`() {
         myFixture.configureByText("G.bnf", "Fi<caret>le ::= Item\nItem ::= x { recoverWhile = \"File\" }\nOther ::= File\n")
         myFixture.renameElementAtCaret("Root")
@@ -81,10 +80,7 @@ class BnfTest : FmtTestCase() {
         myFixture.checkResult("{ tokens = [ SEMICOLON = ';' ] }\nA ::= x SEMICOLON ';'\n")
     }
 
-    fun `test a closing bracket inside a token value does not end the block`() {
-        val file = myFixture.configureByText("G.bnf", "{ tokens = [ RBRACK = ']' COMMA = ',' ] }\nA ::= COMMA\n")
-        assertEquals(1, Fmt.links(file).declared("token:COMMA").size)
-    }
+    fun `test rule use goes to its definition`() = check("G.bnf" to mark(grammar, "|Class ::=", "Item ::= ^Class |"))
 
     fun `test the imported grammars of this repository are read`() {
         val text = java.io.File("../protobuf/src/main/grammars/Proto.bnf").readText()
@@ -94,4 +90,8 @@ class BnfTest : FmtTestCase() {
         assertTrue(links.decls.count { it.key.startsWith("token:") } > 10)
         assertTrue(links.refs.size > 200)
     }
+
+    fun `test token name goes to the tokens block`() = check("G.bnf" to mark(grammar, "|RBRACE = '}'", "Expr? ^RBRACE"))
+
+    fun `test token text goes to the token that spells it`() = check("G.bnf" to mark(grammar, "LBRACE = '|{'", "ID '^{' Expr?"))
 }

@@ -15,7 +15,11 @@ abstract class LiteReference<T : PsiElement>(
     element: T,
     private val nameElement: () -> PsiElement?,
 ) : PsiPolyVariantReferenceBase<T>(element) {
-    abstract fun resolveTargets(): List<PsiElement>
+    private companion object {
+        val RESOLVER = ResolveCache.PolyVariantResolver<LiteReference<*>> { ref, _ ->
+            ref.resolveTargets().distinct().map { PsiElementResolveResult(it) }.toTypedArray()
+        }
+    }
 
     /** Builds the identifier token that replaces the old name, or null if the name token is not renamable. */
     protected abstract fun renameIdentifier(
@@ -23,16 +27,14 @@ abstract class LiteReference<T : PsiElement>(
         newName: String,
     ): PsiElement?
 
+    abstract fun resolveTargets(): List<PsiElement>
+
     override fun getRangeInElement(): TextRange {
         val id = nameElement() ?: return TextRange.EMPTY_RANGE
         return TextRange.from(id.textRange.startOffset - element.textRange.startOffset, id.textLength)
     }
 
-    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        return ResolveCache.getInstance(element.project).resolveWithCaching(this, RESOLVER, true, incompleteCode)
-    }
-
-    override fun resolve(): PsiElement? = multiResolve(false).firstOrNull()?.element
+    override fun getVariants(): Array<Any> = emptyArray()
 
     override fun handleElementRename(newElementName: String): PsiElement {
         val id = nameElement() ?: return element
@@ -40,11 +42,9 @@ abstract class LiteReference<T : PsiElement>(
         return element
     }
 
-    override fun getVariants(): Array<Any> = emptyArray()
-
-    private companion object {
-        val RESOLVER = ResolveCache.PolyVariantResolver<LiteReference<*>> { ref, _ ->
-            ref.resolveTargets().distinct().map { PsiElementResolveResult(it) }.toTypedArray()
-        }
+    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
+        return ResolveCache.getInstance(element.project).resolveWithCaching(this, RESOLVER, true, incompleteCode)
     }
+
+    override fun resolve(): PsiElement? = multiResolve(false).firstOrNull()?.element
 }

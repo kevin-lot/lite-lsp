@@ -28,11 +28,19 @@ open class DartElement(
     val type: IElementType get() = node.elementType
 }
 
-internal fun PsiElement.child(type: IElementType): PsiElement? = node?.findChildByType(type)?.psi
+/** The label of a record literal is the field of the record type the literal is given to, when one is written. */
+class DartFieldReference(
+    element: DartName,
+) : PsiReferenceBase<DartName>(element, TextRange(0, element.textLength), true) {
+    override fun handleElementRename(newElementName: String): PsiElement = element.setName(newElementName)
 
-internal fun PsiElement.childrenOf(type: IElementType): List<PsiElement> = node?.getChildren(TokenSet.create(type)).orEmpty().map { it.psi }
-
-internal val PsiElement.elementType: IElementType? get() = node?.elementType
+    override fun resolve(): PsiElement? {
+        return DartTypes
+            .expected(element.declaration.parent?.parent)
+            ?.let { DartPatterns.recordField(it, element.text) }
+            ?.takeIf { it != element }
+    }
+}
 
 /**
  * A declared name: a `componentName`, the variable a pattern binds (`final (a, b) = …`, `case int n`), the name of an extension,
@@ -42,6 +50,18 @@ class DartName(
     node: ASTNode,
 ) : DartElement(node),
     PsiNameIdentifierOwner {
+    private companion object {
+        val LOCALS =
+            setOf(
+                T.VAR_ACCESS_DECLARATION,
+                T.VAR_DECLARATION_LIST_PART,
+                T.VARIABLE_PATTERN,
+                T.CONSTANT_PATTERN,
+                T.CATCH_PART,
+                T.FOR_IN_PART,
+            )
+    }
+
     /** What the name is the name of: the declaration around a `componentName`, the pattern around a bound variable. */
     val declaration: PsiElement get() = parent
 
@@ -50,19 +70,17 @@ class DartName(
 
     val isLocal: Boolean get() = declaration.elementType in LOCALS && PsiTreeUtil.findFirstParent(this) { it.isA(T.STATEMENTS) } != null
 
-    override fun getNameIdentifier(): PsiElement = PsiTreeUtil.getDeepestFirst(this)
-
     override fun getName(): String = text
 
-    override fun getTextOffset(): Int = textRange.startOffset
-
-    override fun setName(name: String): PsiElement = apply { renameLeaf(nameIdentifier, name) }
+    override fun getNameIdentifier(): PsiElement = PsiTreeUtil.getDeepestFirst(this)
 
     override fun getReference(): PsiReference? {
         return takeIf { declaration.isA(T.RECORD_FIELD) }?.let(::DartFieldReference)
         ?:
         DartOverrideReference(this).takeIf { it.resolveTargets().isNotEmpty() }
     }
+
+    override fun getTextOffset(): Int = textRange.startOffset
 
     /** A variable of a body is used in that body only; a parameter is named by its callers (`f(x: 1)`). */
     override fun getUseScope(): SearchScope {
@@ -79,31 +97,7 @@ class DartName(
         super.getUseScope()
     }
 
-    private companion object {
-        val LOCALS =
-            setOf(
-                T.VAR_ACCESS_DECLARATION,
-                T.VAR_DECLARATION_LIST_PART,
-                T.VARIABLE_PATTERN,
-                T.CONSTANT_PATTERN,
-                T.CATCH_PART,
-                T.FOR_IN_PART,
-            )
-    }
-}
-
-/** The label of a record literal is the field of the record type the literal is given to, when one is written. */
-class DartFieldReference(
-    element: DartName,
-) : PsiReferenceBase<DartName>(element, TextRange(0, element.textLength), true) {
-    override fun resolve(): PsiElement? {
-        return DartTypes
-            .expected(element.declaration.parent?.parent)
-            ?.let { DartPatterns.recordField(it, element.text) }
-            ?.takeIf { it != element }
-    }
-
-    override fun handleElementRename(newElementName: String): PsiElement = element.setName(newElementName)
+    override fun setName(name: String): PsiElement = apply { renameLeaf(nameIdentifier, name) }
 }
 
 /** A name that is used: `x`, the `b` of `a.b`, a named argument, a name of `show` / `hide`. */
@@ -121,7 +115,9 @@ class DartRef(
 class DartReference(
     element: DartRef,
 ) : LiteReference<DartRef>(element, { PsiTreeUtil.getDeepestFirst(element) }) {
-    override fun resolveTargets(): List<PsiElement> = DartResolver.constructed(element, DartResolver.resolve(element))
+    private companion object {
+        val MESSAGE = Key.create<Boolean>("lite.dart.message")
+    }
 
     /**
      * `A()` leads to the constructor and is a use of the class all the same. A use of a message is noted when it is found:
@@ -143,9 +139,7 @@ class DartReference(
         return DartPsi.identifier(element, DartLocalizations.getter(newName).takeIf { message } ?: newName)
     }
 
-    private companion object {
-        val MESSAGE = Key.create<Boolean>("lite.dart.message")
-    }
+    override fun resolveTargets(): List<PsiElement> = DartResolver.constructed(element, DartResolver.resolve(element))
 }
 
 /** The string of `import`, `export`, `part` and `part of`: the file it names. */
@@ -160,10 +154,6 @@ class DartUri(
 class DartUriReference(
     element: DartUri,
 ) : PsiPolyVariantReferenceBase<DartUri>(element, TextRange(1, element.textLength - 1), true) {
-    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        return PsiElementResolveResult.createResults(listOfNotNull(DartLibraries.resolveUri(element.containingFile, element.uri)))
-    }
-
     /** A renamed file keeps its folder: only the last segment of the URI changes. */
     override fun handleElementRename(newElementName: String): PsiElement {
         val uri = element.uri.substringBeforeLast('/', "").let { folder ->
@@ -171,6 +161,10 @@ class DartUriReference(
         }
         renameLeaf(PsiTreeUtil.collectElements(element) { it.isA(T.REGULAR_STRING_PART) }.singleOrNull() ?: return element, uri)
         return element
+    }
+
+    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
+        return PsiElementResolveResult.createResults(listOfNotNull(DartLibraries.resolveUri(element.containingFile, element.uri)))
     }
 }
 
@@ -185,7 +179,13 @@ object DartPsi {
         else -> DartElement(node)
     }
 
-    private fun labels(node: ASTNode): Boolean = node.elementType == T.ID && node.treeParent?.elementType in LABELLED
+    fun identifier(
+        context: PsiElement,
+        name: String,
+    ): PsiElement? {
+        val file = PsiFileFactory.getInstance(context.project).createFileFromText("a.dart", DartLanguage, "var $name;")
+        return PsiTreeUtil.findChildOfType(file, DartName::class.java)?.nameIdentifier
+    }
 
     /** A reference a pattern declares: the variable of `var x` / `int x`, and the names of a destructuring declaration. */
     private fun binds(node: ASTNode): Boolean {
@@ -198,11 +198,11 @@ object DartPsi {
             .any { it.elementType == T.PATTERN_VARIABLE_DECLARATION || it.elementType == T.FOR_IN_PART }
     }
 
-    fun identifier(
-        context: PsiElement,
-        name: String,
-    ): PsiElement? {
-        val file = PsiFileFactory.getInstance(context.project).createFileFromText("a.dart", DartLanguage, "var $name;")
-        return PsiTreeUtil.findChildOfType(file, DartName::class.java)?.nameIdentifier
-    }
+    private fun labels(node: ASTNode): Boolean = node.elementType == T.ID && node.treeParent?.elementType in LABELLED
 }
+
+internal val PsiElement.elementType: IElementType? get() = node?.elementType
+
+internal fun PsiElement.child(type: IElementType): PsiElement? = node?.findChildByType(type)?.psi
+
+internal fun PsiElement.childrenOf(type: IElementType): List<PsiElement> = node?.getChildren(TokenSet.create(type)).orEmpty().map { it.psi }
