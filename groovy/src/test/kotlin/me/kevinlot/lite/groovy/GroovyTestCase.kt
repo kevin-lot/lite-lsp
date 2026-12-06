@@ -17,27 +17,11 @@ import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
 
 /** What the tests of the module share: how they read their files, resolve and parse. */
 abstract class GroovyTestCase : BasePlatformTestCase() {
-    protected val resolve get() = MarkedResolve(myFixture, single = true, parses = true)
-
-    protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
-
-    protected fun one(code: String) = check("main.groovy" to code)
-
-    protected fun firstError(file: PsiFile) = LiteCorpus.firstError(file)
-
-    protected fun parses(
-        name: String,
-        code: String,
-    ) = myFixture.parses(name, code)
-
-    protected fun tokens(text: String) = lex(GroovyLexer(), text)
-
-    /** The tokens of [text] without blanks, a name, a literal or a comment shown with its category: `IDENT<x>`. */
-    protected fun lex(text: String): String {
-        return tokens(text)
-            .filter { it.type != TokenType.WHITE_SPACE && it.type != G.NL }
-            .joinToString(" ") { (type, token) -> category(type)?.let { "$it<$token>" } ?: token }
+    protected companion object {
+        const val TOLERATED_ERROR_RATE = 0.02
     }
+
+    protected val resolve get() = MarkedResolve(myFixture, parses = true, single = true)
 
     protected fun category(type: IElementType): String? = when (type) {
         G.IDENTIFIER -> "IDENT"
@@ -53,6 +37,17 @@ abstract class GroovyTestCase : BasePlatformTestCase() {
         else -> null
     }
 
+    protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
+
+    protected fun firstError(file: PsiFile) = LiteCorpus.firstError(file)
+
+    /** The tokens of [text] without blanks, a name, a literal or a comment shown with its category: `IDENT<x>`. */
+    protected fun lex(text: String): String {
+        return tokens(text)
+            .filter { it.type != TokenType.WHITE_SPACE && it.type != G.NL }
+            .joinToString(" ") { (type, token) -> category(type)?.let { "$it<$token>" } ?: token }
+    }
+
     protected fun named(
         file: PsiFile,
         name: String,
@@ -62,7 +57,12 @@ abstract class GroovyTestCase : BasePlatformTestCase() {
         }
     }
 
-    protected companion object {
-        const val TOLERATED_ERROR_RATE = 0.02
-    }
+    protected fun one(code: String) = check("main.groovy" to code)
+
+    protected fun parses(
+        name: String,
+        code: String,
+    ) = myFixture.parses(name, code)
+
+    protected fun tokens(text: String) = lex(GroovyLexer(), text)
 }

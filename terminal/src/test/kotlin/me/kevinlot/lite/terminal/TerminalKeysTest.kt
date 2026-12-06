@@ -22,24 +22,21 @@ import java.lang.reflect.Proxy
 import java.util.Collections
 import javax.swing.JPanel
 
+private inline fun <reified T : Any> fake(crossinline call: (proxy: Any, name: String, args: Array<out Any?>) -> Any?): T {
+    val type = T::class.java
+    return type.cast(
+        Proxy.newProxyInstance(
+            type.classLoader,
+            arrayOf(type),
+        ) { proxy, method, args ->
+            call(proxy, method.name, args.orEmpty())
+        },
+    )
+}
+
 class TerminalKeysTest {
     private val cmd = InputEvent.META_DOWN_MASK
     private val ctrl = InputEvent.CTRL_DOWN_MASK
-
-    @Test
-    fun `cmd with an arrow moves by word`() {
-        assertEquals("\u001bb", TerminalKeys.sequence(KeyEvent.VK_LEFT, cmd, mac = true))
-        assertEquals("\u001bf", TerminalKeys.sequence(KeyEvent.VK_RIGHT, cmd, mac = true))
-    }
-
-    @Test
-    fun `other keys, other modifiers and other systems are left to the terminal`() {
-        assertNull(TerminalKeys.sequence(KeyEvent.VK_UP, cmd, mac = true))
-        assertNull(TerminalKeys.sequence(KeyEvent.VK_LEFT, 0, mac = true))
-        assertNull(TerminalKeys.sequence(KeyEvent.VK_LEFT, cmd or InputEvent.SHIFT_DOWN_MASK, mac = true))
-        assertNull(TerminalKeys.sequence(KeyEvent.VK_LEFT, InputEvent.ALT_DOWN_MASK, mac = true))
-        assertNull(TerminalKeys.sequence(KeyEvent.VK_LEFT, cmd, mac = false))
-    }
 
     @Test
     fun `a disposed installer listens to the view again`() {
@@ -52,12 +49,44 @@ class TerminalKeysTest {
     }
 
     @Test
+    fun `a sent key writes no line to the log at the info level`() {
+        val terminal = FakeTerminal().also { TerminalKeysInstaller().install(it.view) }
+        val logged = Collections.synchronizedList(mutableListOf<String>())
+        val previous = Logger.getFactory()
+        Logger.setFactory { category ->
+            object : DefaultLogger(category) {
+                override fun info(
+                    message: String?,
+                    t: Throwable?,
+                ) = info(message)
+
+                override fun info(message: String?) {
+                    logged.add("$category: $message")
+                }
+            }
+        }
+        try {
+            assertTrue(terminal.press(KeyEvent.VK_R, ctrl))
+        } finally {
+            Logger.setFactory(previous)
+        }
+        assertEquals(listOf("\u0012"), terminal.sent)
+        assertEquals(emptyList<String>(), logged.toList())
+    }
+
+    @Test
     fun `a view is listened to once, with the installer as parent`() {
         val installer = TerminalKeysInstaller()
         val terminal = FakeTerminal()
         repeat(3) { installer.install(terminal.view) }
         assertEquals(1, terminal.listeners.size)
         assertSame(installer, terminal.parents.single())
+    }
+
+    @Test
+    fun `cmd with an arrow moves by word`() {
+        assertEquals("\u001bb", TerminalKeys.sequence(KeyEvent.VK_LEFT, cmd, mac = true))
+        assertEquals("\u001bf", TerminalKeys.sequence(KeyEvent.VK_RIGHT, cmd, mac = true))
     }
 
     @Test
@@ -68,23 +97,6 @@ class TerminalKeysTest {
             assertEquals("\u0012", TerminalKeys.sequence(KeyEvent.VK_R, ctrl, mac))
             assertEquals("\u0017", TerminalKeys.sequence(KeyEvent.VK_W, ctrl, mac))
         }
-    }
-
-    @Test
-    fun `other control keys and cmd with a letter are left to the terminal`() {
-        listOf(KeyEvent.VK_C, KeyEvent.VK_D, KeyEvent.VK_E, KeyEvent.VK_LEFT, KeyEvent.VK_SPACE).forEach {
-            assertNull(TerminalKeys.sequence(it, ctrl, mac = true))
-        }
-        assertNull(TerminalKeys.sequence(KeyEvent.VK_A, ctrl or InputEvent.SHIFT_DOWN_MASK, mac = false))
-        listOf(KeyEvent.VK_A, KeyEvent.VK_E, KeyEvent.VK_W).forEach { assertNull(TerminalKeys.sequence(it, cmd, mac = true)) }
-    }
-
-    @Test
-    fun `the character typed with a sent control key is kept away`() {
-        assertTrue(TerminalKeys.isSent('\u0001', ctrl))
-        assertTrue(TerminalKeys.isSent('\u0017', ctrl))
-        assertFalse(TerminalKeys.isSent('\u0003', ctrl))
-        assertFalse(TerminalKeys.isSent('a', 0))
     }
 
     @Test
@@ -100,6 +112,32 @@ class TerminalKeysTest {
     }
 
     @Test
+    fun `other control keys and cmd with a letter are left to the terminal`() {
+        listOf(KeyEvent.VK_C, KeyEvent.VK_D, KeyEvent.VK_E, KeyEvent.VK_LEFT, KeyEvent.VK_SPACE).forEach {
+            assertNull(TerminalKeys.sequence(it, ctrl, mac = true))
+        }
+        assertNull(TerminalKeys.sequence(KeyEvent.VK_A, ctrl or InputEvent.SHIFT_DOWN_MASK, mac = false))
+        listOf(KeyEvent.VK_A, KeyEvent.VK_E, KeyEvent.VK_W).forEach { assertNull(TerminalKeys.sequence(it, cmd, mac = true)) }
+    }
+
+    @Test
+    fun `other keys, other modifiers and other systems are left to the terminal`() {
+        assertNull(TerminalKeys.sequence(KeyEvent.VK_UP, cmd, mac = true))
+        assertNull(TerminalKeys.sequence(KeyEvent.VK_LEFT, 0, mac = true))
+        assertNull(TerminalKeys.sequence(KeyEvent.VK_LEFT, cmd or InputEvent.SHIFT_DOWN_MASK, mac = true))
+        assertNull(TerminalKeys.sequence(KeyEvent.VK_LEFT, InputEvent.ALT_DOWN_MASK, mac = true))
+        assertNull(TerminalKeys.sequence(KeyEvent.VK_LEFT, cmd, mac = false))
+    }
+
+    @Test
+    fun `the character typed with a sent control key is kept away`() {
+        assertTrue(TerminalKeys.isSent('\u0001', ctrl))
+        assertTrue(TerminalKeys.isSent('\u0017', ctrl))
+        assertFalse(TerminalKeys.isSent('\u0003', ctrl))
+        assertFalse(TerminalKeys.isSent('a', 0))
+    }
+
+    @Test
     fun `the reworked terminal keeps every other key`() {
         val terminal = FakeTerminal().also { TerminalKeysInstaller().install(it.view) }
         assertFalse(terminal.press(KeyEvent.VK_LEFT, 0))
@@ -111,17 +149,6 @@ class TerminalKeysTest {
     }
 
     @Test
-    fun `the reworked terminal sends the word move on the press and swallows the release`() {
-        assumeTrue(SystemInfo.isMac)
-        val terminal = FakeTerminal().also { TerminalKeysInstaller().install(it.view) }
-        assertTrue(terminal.press(KeyEvent.VK_LEFT, cmd))
-        assertTrue(terminal.key(KeyEvent.KEY_RELEASED, KeyEvent.VK_LEFT, cmd))
-        assertTrue(terminal.press(KeyEvent.VK_RIGHT, cmd))
-        assertTrue(terminal.key(KeyEvent.KEY_RELEASED, KeyEvent.VK_RIGHT, cmd))
-        assertEquals(listOf("\u001bb", "\u001bf"), terminal.sent)
-    }
-
-    @Test
     fun `the reworked terminal sends a control key to the program`() {
         val terminal = FakeTerminal().also { TerminalKeysInstaller().install(it.view) }
         assertTrue(terminal.press(KeyEvent.VK_W, ctrl))
@@ -130,29 +157,14 @@ class TerminalKeysTest {
     }
 
     @Test
-    fun `a sent key writes no line to the log at the info level`() {
+    fun `the reworked terminal sends the word move on the press and swallows the release`() {
+        assumeTrue(SystemInfo.isMac)
         val terminal = FakeTerminal().also { TerminalKeysInstaller().install(it.view) }
-        val logged = Collections.synchronizedList(mutableListOf<String>())
-        val previous = Logger.getFactory()
-        Logger.setFactory { category ->
-            object : DefaultLogger(category) {
-                override fun info(message: String?) {
-                    logged.add("$category: $message")
-                }
-
-                override fun info(
-                    message: String?,
-                    t: Throwable?,
-                ) = info(message)
-            }
-        }
-        try {
-            assertTrue(terminal.press(KeyEvent.VK_R, ctrl))
-        } finally {
-            Logger.setFactory(previous)
-        }
-        assertEquals(listOf("\u0012"), terminal.sent)
-        assertEquals(emptyList<String>(), logged.toList())
+        assertTrue(terminal.press(KeyEvent.VK_LEFT, cmd))
+        assertTrue(terminal.key(KeyEvent.KEY_RELEASED, KeyEvent.VK_LEFT, cmd))
+        assertTrue(terminal.press(KeyEvent.VK_RIGHT, cmd))
+        assertTrue(terminal.key(KeyEvent.KEY_RELEASED, KeyEvent.VK_RIGHT, cmd))
+        assertEquals(listOf("\u001bb", "\u001bf"), terminal.sent)
     }
 }
 
@@ -191,16 +203,4 @@ private class FakeTerminal {
         keyCode: Int,
         modifiers: Int,
     ): Boolean = key(KeyEvent.KEY_PRESSED, keyCode, modifiers)
-}
-
-private inline fun <reified T : Any> fake(crossinline call: (proxy: Any, name: String, args: Array<out Any?>) -> Any?): T {
-    val type = T::class.java
-    return type.cast(
-        Proxy.newProxyInstance(
-            type.classLoader,
-            arrayOf(type),
-        ) { proxy, method, args ->
-            call(proxy, method.name, args.orEmpty())
-        },
-    )
 }

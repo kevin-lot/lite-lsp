@@ -2,18 +2,6 @@ package me.kevinlot.lite.python
 
 /** Rename. */
 class PyRenameTest : PyTestCase() {
-    fun `test rename method follows calls`() {
-        myFixture.configureByText("a.py", "class A:\n    def ar<caret>ea(self): return 1\n\nA().area()\n")
-        myFixture.renameElementAtCaret("size")
-        myFixture.checkResult("class A:\n    def size(self): return 1\n\nA().size()\n")
-    }
-
-    fun `test rename local keeps other scopes`() {
-        myFixture.configureByText("a.py", "def f():\n    x<caret> = 1\n    return x\n\ndef g():\n    x = 2\n    return x\n")
-        myFixture.renameElementAtCaret("y")
-        myFixture.checkResult("def f():\n    y = 1\n    return y\n\ndef g():\n    x = 2\n    return x\n")
-    }
-
     fun `test rename class across files`() {
         val use = myFixture.addFileToProject("main.py", "from shapes import Shape\ns = Shape()\n")
         myFixture.configureByText("shapes.py", "class Sha<caret>pe: pass\n")
@@ -35,6 +23,18 @@ class PyRenameTest : PyTestCase() {
         )
         myFixture.renameElementAtCaret("width")
         myFixture.checkResult("class A:\n    def __init__(self):\n        self.width = 1\n    def n(self):\n        return self.width\n")
+    }
+
+    fun `test rename local keeps other scopes`() {
+        myFixture.configureByText("a.py", "def f():\n    x<caret> = 1\n    return x\n\ndef g():\n    x = 2\n    return x\n")
+        myFixture.renameElementAtCaret("y")
+        myFixture.checkResult("def f():\n    y = 1\n    return y\n\ndef g():\n    x = 2\n    return x\n")
+    }
+
+    fun `test rename method follows calls`() {
+        myFixture.configureByText("a.py", "class A:\n    def ar<caret>ea(self): return 1\n\nA().area()\n")
+        myFixture.renameElementAtCaret("size")
+        myFixture.checkResult("class A:\n    def size(self): return 1\n\nA().size()\n")
     }
 
     fun `test rename parameter stays in its function`() {

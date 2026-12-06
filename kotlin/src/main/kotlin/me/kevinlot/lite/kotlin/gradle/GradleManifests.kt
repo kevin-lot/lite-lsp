@@ -12,10 +12,39 @@ import me.kevinlot.lite.core.dirs
 private val JVM = setOf("java", "kotlin", "groovy", "scala")
 
 /**
+ * The build output [name] of [dir]: excluded as a whole, or, when it holds generated code (the folders [generated], and
+ * [generatedTests] for test code), all but those, whose package roots become generated sources (tests).
+ */
+internal fun outputs(
+    dir: VirtualFile,
+    name: String,
+    generated: Set<String>,
+    generatedTests: Set<String> = emptySet(),
+): ModuleRoots {
+    val out = dir.findChild(name)?.takeIf { it.isDirectory } ?: return ModuleRoots()
+    val kept = generated + generatedTests
+    val code = out.children.filter { it.isDirectory && it.name in kept }
+    if (code.isEmpty()) return ModuleRoots(excluded = listOf(out))
+    return ModuleRoots(
+        excluded = out.children.filter { it.isDirectory && it.name !in kept },
+        generated = code.filter { it.name in generated }.flatMap { LiteModuleRoots.packageRoots(it) },
+        tests = code.filter { it.name in generatedTests }.flatMap { LiteModuleRoots.packageRoots(it) },
+    )
+}
+
+/**
  * The roots of a Gradle project (`build.gradle(.kts)`), as the Gradle plugin's import: its source sets, the folders its
  * script names in `srcDir(…)` / `srcDirs(…)`, the code it generated (`build/generated`); out, the rest of `build/` and `.gradle/`.
  */
 class GradleManifests : BuildManifests() {
+    private companion object {
+        val SRC_DIRS = Regex("""\bsrcDirs?\s*\(([^)]*)\)""")
+        val SOURCE_SET = Regex("""\b(main|test)\b""")
+
+        /** A literal path: no `$` template, no variable. */
+        val STRING = Regex(""""([^"$]+)"|'([^'$]+)'""")
+    }
+
     override val manifests = setOf("build.gradle", "build.gradle.kts")
 
     override fun environment(project: Project) = GradleProjects.getInstance(project)
@@ -45,14 +74,6 @@ class GradleManifests : BuildManifests() {
             tests = dir.dirs(found.filter { it.second }.map { it.first }),
         )
     }
-
-    private companion object {
-        val SRC_DIRS = Regex("""\bsrcDirs?\s*\(([^)]*)\)""")
-        val SOURCE_SET = Regex("""\b(main|test)\b""")
-
-        /** A literal path: no `$` template, no variable. */
-        val STRING = Regex(""""([^"$]+)"|'([^'$]+)'""")
-    }
 }
 
 /** The roots of a Maven project (`pom.xml`): its source sets, the code it generated (`target/generated-sources`…), the rest of `target/` out. */
@@ -63,25 +84,4 @@ class MavenManifests : BuildManifests() {
         return LiteModuleRoots.sourceSets(manifest.parent, JVM) +
             outputs(manifest.parent, "target", setOf("generated-sources"), setOf("generated-test-sources"))
     }
-}
-
-/**
- * The build output [name] of [dir]: excluded as a whole, or, when it holds generated code (the folders [generated], and
- * [generatedTests] for test code), all but those, whose package roots become generated sources (tests).
- */
-internal fun outputs(
-    dir: VirtualFile,
-    name: String,
-    generated: Set<String>,
-    generatedTests: Set<String> = emptySet(),
-): ModuleRoots {
-    val out = dir.findChild(name)?.takeIf { it.isDirectory } ?: return ModuleRoots()
-    val kept = generated + generatedTests
-    val code = out.children.filter { it.isDirectory && it.name in kept }
-    if (code.isEmpty()) return ModuleRoots(excluded = listOf(out))
-    return ModuleRoots(
-        generated = code.filter { it.name in generated }.flatMap { LiteModuleRoots.packageRoots(it) },
-        tests = code.filter { it.name in generatedTests }.flatMap { LiteModuleRoots.packageRoots(it) },
-        excluded = out.children.filter { it.isDirectory && it.name !in kept },
-    )
 }

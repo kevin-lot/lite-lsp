@@ -18,6 +18,22 @@ import me.kevinlot.lite.kotlin.KtFile
 import me.kevinlot.lite.kotlin.KtFileType
 import me.kevinlot.lite.kotlin.psi.KtNameReferenceExpression
 
+/** A catalog entry is used under the last segment of its alias (`foo-bar` → `libs.foo.bar`), which a search for its name misses. */
+class KtCatalogSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>(true) {
+    override fun processQuery(
+        params: ReferencesSearch.SearchParameters,
+        consumer: Processor<in PsiReference>,
+    ) {
+        val target = params.elementToSearch.takeIf(KtCatalog::isEntry) as? PsiNamedElement ?: return
+        val segment = target.name?.split(Regex("[-_.]"))?.lastOrNull()?.takeIf { it.isNotEmpty() } ?: return
+        val scope = when (val s = params.effectiveSearchScope) {
+            is GlobalSearchScope -> GlobalSearchScope.getScopeRestrictedByFileTypes(s, KtFileType)
+            else -> s
+        }
+        params.optimizer.searchWord(segment, scope, UsageSearchContext.IN_CODE, true, target)
+    }
+}
+
 /**
  * The accessors Gradle generates for `gradle/libs.versions.toml`, in a build script: `libs.foo.bar` is the library
  * `foo-bar` (also written `foo_bar` or `foo.bar`), `libs.versions.x`, `libs.plugins.x` and `libs.bundles.x` the others.
@@ -38,6 +54,16 @@ object KtCatalog {
     private val SEPARATOR = Regex("[-_.]")
 
     fun isEntry(element: PsiElement?): Boolean = element?.containingFile?.name == FILE
+
+    /** The last segment of the accessor once its entry is named [newName], or null when the rename moves it elsewhere. */
+    fun renamed(
+        ref: KtNameReferenceExpression,
+        newName: String,
+    ): String? {
+        val path = path(ref, ref.referencedName.orEmpty()) ?: return null
+        val alias = newName.split(SEPARATOR)
+        return alias.last().takeIf { path.takeLast(alias.size).dropLast(1) == alias.dropLast(1) }
+    }
 
     /** The entries [ref] names, or null when it is no accessor: an inner segment (`libs.foo`) names every entry under it. */
     fun resolve(
@@ -60,16 +86,6 @@ object KtCatalog {
             .ifEmpty { null }
     }
 
-    /** The last segment of the accessor once its entry is named [newName], or null when the rename moves it elsewhere. */
-    fun renamed(
-        ref: KtNameReferenceExpression,
-        newName: String,
-    ): String? {
-        val path = path(ref, ref.referencedName.orEmpty()) ?: return null
-        val alias = newName.split(SEPARATOR)
-        return alias.last().takeIf { path.takeLast(alias.size).dropLast(1) == alias.dropLast(1) }
-    }
-
     /** Accessor path -> where the entries of that path start (several when two aliases differ by their separators only). */
     internal fun entries(file: PsiFile): Map<List<String>, List<Int>> {
         return CachedValuesManager.getCachedValue(
@@ -89,6 +105,13 @@ object KtCatalog {
         }
     }
 
+    private fun catalog(ref: PsiElement): PsiFile? {
+        val dir = ref.containingFile?.originalFile?.virtualFile?.parent ?: return null
+        val file =
+            generateSequence(dir) { it.parent }.take(6).firstNotNullOfOrNull { it.findFileByRelativePath("gradle/$FILE") } ?: return null
+        return PsiManager.getInstance(ref.project).findFile(file)
+    }
+
     private fun path(
         ref: KtNameReferenceExpression,
         name: String,
@@ -96,28 +119,5 @@ object KtCatalog {
         if ((ref.containingFile as? KtFile)?.isScript != true) return null
         val receiver = KtResolver.receiverOf(ref)?.text?.filterNot(Char::isWhitespace) ?: return null
         return (receiver.split('.').drop(1) + name).takeIf { ACCESSOR.matches(receiver) }
-    }
-
-    private fun catalog(ref: PsiElement): PsiFile? {
-        val dir = ref.containingFile?.originalFile?.virtualFile?.parent ?: return null
-        val file =
-            generateSequence(dir) { it.parent }.take(6).firstNotNullOfOrNull { it.findFileByRelativePath("gradle/$FILE") } ?: return null
-        return PsiManager.getInstance(ref.project).findFile(file)
-    }
-}
-
-/** A catalog entry is used under the last segment of its alias (`foo-bar` → `libs.foo.bar`), which a search for its name misses. */
-class KtCatalogSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>(true) {
-    override fun processQuery(
-        params: ReferencesSearch.SearchParameters,
-        consumer: Processor<in PsiReference>,
-    ) {
-        val target = params.elementToSearch.takeIf(KtCatalog::isEntry) as? PsiNamedElement ?: return
-        val segment = target.name?.split(Regex("[-_.]"))?.lastOrNull()?.takeIf { it.isNotEmpty() } ?: return
-        val scope = when (val s = params.effectiveSearchScope) {
-            is GlobalSearchScope -> GlobalSearchScope.getScopeRestrictedByFileTypes(s, KtFileType)
-            else -> s
-        }
-        params.optimizer.searchWord(segment, scope, UsageSearchContext.IN_CODE, true, target)
     }
 }

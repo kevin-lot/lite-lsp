@@ -5,6 +5,11 @@ import me.kevinlot.lite.core.LiteCorpus
 
 /** Real files (read-only, optional: the LITE_* variables). */
 class ShCorpusTest : ShTestCase() {
+    fun `test a script without extension is recognised by its shebang, fish is not shell`() {
+        assertTrue(myFixture.configureByText("deploy", "#!/usr/bin/env bash\necho hi\n") is ShFile)
+        assertFalse(myFixture.configureByText("greet", "#!/usr/bin/env fish\necho hi\n") is ShFile)
+    }
+
     /**
      * LITE_SH_CORPUS=<dir:dir>: every shell script (by extension or `#!` line) must parse. `LITE_SH_TARGETS=<file>` writes
      * every reference with its targets, to compare two versions with `diff`.
@@ -35,10 +40,5 @@ class ShCorpusTest : ShTestCase() {
                 broken.take(30).joinToString("\n"),
         )
         assertTrue(broken.size * 100 <= files.size * 2)
-    }
-
-    fun `test a script without extension is recognised by its shebang, fish is not shell`() {
-        assertTrue(myFixture.configureByText("deploy", "#!/usr/bin/env bash\necho hi\n") is ShFile)
-        assertFalse(myFixture.configureByText("greet", "#!/usr/bin/env fish\necho hi\n") is ShFile)
     }
 }

@@ -17,15 +17,24 @@ import me.kevinlot.lite.python.psi.PyReferenceExpr
 import me.kevinlot.lite.python.psi.PyTarget
 import me.kevinlot.lite.python.upstream.PyElementTypes as E
 
+class PyImplementationSearcher : LiteImplementationSearcher(PyInheritance)
+
+/** The name of an overriding method or attribute points to the one it overrides: usages and rename of the base reach it. */
+class PyOverrideReference(
+    element: PyNamedDecl,
+) : LiteReference<PyNamedDecl>(element, { element.nameIdentifier }) {
+    override fun renameIdentifier(
+        nameToken: PsiElement,
+        newName: String,
+    ): PsiElement = PyPsiFactory(element.project).identifier(newName)
+
+    override fun resolveTargets(): List<PsiElement> = PyInheritance.overridden(element)
+}
+
+class PyOverrideRenameProcessor : LiteOverrideRenameProcessor(PyInheritance)
+
 /** Base classes and overrides, both ways: a method or class attribute to the one it overrides, a class or member to its implementations. */
 object PyInheritance : LiteHierarchy {
-    /** Class whose body binds [member], a method or a class-level attribute. */
-    fun ownerOf(member: PsiElement): PyClass? {
-        if (member !is PyFunction && member !is PyTarget) return null
-        val name = member.name ?: return null
-        return PsiTreeUtil.getParentOfType(member, PyClass::class.java)?.takeIf { member in PyScopes.named(it, name) }
-    }
-
     override fun inheritors(
         type: PsiElement,
         scope: SearchScope,
@@ -58,6 +67,13 @@ object PyInheritance : LiteHierarchy {
         val owner = ownerOf(member) ?: return emptyList()
         val name = (member as PyNamedDecl).name ?: return emptyList()
         return inheritors(owner, scope).flatMap { declared(it, name) }
+    }
+
+    /** Class whose body binds [member], a method or a class-level attribute. */
+    fun ownerOf(member: PsiElement): PyClass? {
+        if (member !is PyFunction && member !is PyTarget) return null
+        val name = member.name ?: return null
+        return PsiTreeUtil.getParentOfType(member, PyClass::class.java)?.takeIf { member in PyScopes.named(it, name) }
     }
 
     /** Classes of the file of an `import … as` naming [type]: a text search of the class's name misses them. */
@@ -100,19 +116,3 @@ object PyInheritance : LiteHierarchy {
 
     private fun isDunder(name: String?): Boolean = name != null && name.length > 4 && name.startsWith("__") && name.endsWith("__")
 }
-
-/** The name of an overriding method or attribute points to the one it overrides: usages and rename of the base reach it. */
-class PyOverrideReference(
-    element: PyNamedDecl,
-) : LiteReference<PyNamedDecl>(element, { element.nameIdentifier }) {
-    override fun resolveTargets(): List<PsiElement> = PyInheritance.overridden(element)
-
-    override fun renameIdentifier(
-        nameToken: PsiElement,
-        newName: String,
-    ): PsiElement = PyPsiFactory(element.project).identifier(newName)
-}
-
-class PyImplementationSearcher : LiteImplementationSearcher(PyInheritance)
-
-class PyOverrideRenameProcessor : LiteOverrideRenameProcessor(PyInheritance)

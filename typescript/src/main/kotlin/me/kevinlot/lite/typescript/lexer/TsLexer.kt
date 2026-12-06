@@ -6,19 +6,23 @@ import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.typescript.lexer.TsTokens as T
 
 /**
- * Hand-written TypeScript/JavaScript lexer (JSX optional).
- *
- * Context the grammar leaves to the lexer:
- * - `/` starts a regex only where an expression may start (after an operator, `(`, a keyword…);
- * - template literals and JSX nest through a frame stack (`${ … }` inside a template, `{ … }` inside JSX);
- * - with [jsx], `<` followed by a name or `>` where an expression may start opens an element.
- *
- * State: 0 = top level, regex allowed; 1 = top level, regex not allowed; 2 = inside a template or JSX
- * (not a restart point: the editor re-lexes from the previous top-level token).
+ * TypeScript/JavaScript lexer: `/` starts a regex only where an expression can start; a frame stack nests templates and JSX.
+ * State: 0 = top level, regex allowed; 1 = top level, no regex; 2 = in a template or JSX, not a restart point.
  */
 class TsLexer(
     private val jsx: Boolean = true,
 ) : LexerBase() {
+    private companion object {
+        const val JSX_CHILDREN = 2
+        const val JSX_CLOSE = 4
+        const val JSX_EXPR = 3
+        const val JSX_TAG = 1
+        const val TEMPLATE = 0
+        val STATEMENT_HEADS = setOf(T.kw("if"), T.kw("while"), T.kw("for"), T.kw("with"))
+        val VALUE_KEYWORDS = TokenSet.create(T.kw("this"), T.kw("super"), T.kw("true"), T.kw("false"), T.kw("null"))
+        val LONGEST_KEYWORD = T.KEYWORDS.keys.maxOf { it.length }
+    }
+
     private var buf: CharSequence = ""
     private var end = 0
     private var start = 0
@@ -35,33 +39,8 @@ class TsLexer(
     private var lastSignificant: IElementType? = null
     private var closedStatementHead = false
 
-    override fun start(
-        buffer: CharSequence,
-        startOffset: Int,
-        endOffset: Int,
-        initialState: Int,
-    ) {
-        buf = buffer
-        end = endOffset
-        pos = startOffset
-        stack.clear()
-        parens.clear()
-        lastSignificant = null
-        regexOk = initialState != 1
-        advance()
-    }
-
-    override fun getState() = state
-
-    override fun getTokenType() = type
-
-    override fun getTokenStart() = start
-
-    override fun getTokenEnd() = pos
-
-    override fun getBufferSequence() = buf
-
-    override fun getBufferEnd() = end
+    /** The last `>` closed an element (it is a value: a following `/` divides). */
+    private var jsxClosed = false
 
     override fun advance() {
         start = pos
@@ -86,14 +65,32 @@ class TsLexer(
         }
     }
 
-    private fun regexAfter(t: IElementType): Boolean = when (t) {
-        T.RPAR -> closedStatementHead
-        T.IDENTIFIER, T.PRIVATE_NAME, T.NUMBER, T.STRING, T.REGEX, T.TEMPLATE_FULL, T.TEMPLATE_TAIL,
-        T.RBRACKET, T.RBRACE, T.PLUSPLUS, T.MINUSMINUS, T.JSX_NAME,
-        -> false
-        in VALUE_KEYWORDS -> false
-        T.GT -> !jsxClosed
-        else -> true
+    override fun getBufferEnd() = end
+
+    override fun getBufferSequence() = buf
+
+    override fun getState() = state
+
+    override fun getTokenEnd() = pos
+
+    override fun getTokenStart() = start
+
+    override fun getTokenType() = type
+
+    override fun start(
+        buffer: CharSequence,
+        startOffset: Int,
+        endOffset: Int,
+        initialState: Int,
+    ) {
+        buf = buffer
+        end = endOffset
+        pos = startOffset
+        stack.clear()
+        parens.clear()
+        lastSignificant = null
+        regexOk = initialState != 1
+        advance()
     }
 
     private fun ch(i: Int = 0): Char = when {
@@ -101,7 +98,34 @@ class TsLexer(
         else -> '\u0000'
     }
 
-    // ---------------------------------------------------------------- JavaScript
+    /** `&`, `&&`, `&=`, `&&=` (same for `|`). */
+    private fun doubled(
+        c: Char,
+        single: IElementType,
+    ): IElementType = when {
+        ch(1) == c -> op(withOptionalEq(2))
+        ch(1) == '=' -> op(2)
+        else -> {
+            pos++
+            single
+        }
+    }
+
+    private fun identifier(): IElementType {
+        val s = pos
+        while (pos < end && (Character.isJavaIdentifierPart(ch()) || ch() == '\\')) {
+            if (ch() == '\\') pos++ // \u escape
+            pos = minOf(pos + 1, end)
+        }
+        if (pos == s) {
+            pos++
+            return T.BAD_CHARACTER
+        }
+        if (pos - s > LONGEST_KEYWORD) return T.IDENTIFIER
+        return T.KEYWORDS[buf.subSequence(s, pos).toString()] ?: T.IDENTIFIER
+    }
+
+    private fun inJsxMarkup() = stack.lastOrNull()?.get(0).let { it == JSX_CHILDREN || it == JSX_TAG }
 
     private fun js(): IElementType {
         jsxClosed = false
@@ -272,161 +296,26 @@ class TsLexer(
         }
     }
 
-    private fun op(
-        length: Int,
-        single: IElementType = T.OPERATOR,
-    ): IElementType {
-        pos += length
-        if (length == 1) return single
-        return T.OPERATOR
-    }
-
-    private fun withOptionalEq(length: Int): Int {
-        if (ch(length) == '=') return length + 1
-        return length
-    }
-
-    /** `&`, `&&`, `&=`, `&&=` (same for `|`). */
-    private fun doubled(
-        c: Char,
-        single: IElementType,
-    ): IElementType = when {
-        ch(1) == c -> op(withOptionalEq(2))
-        ch(1) == '=' -> op(2)
-        else -> {
-            pos++
-            single
-        }
-    }
-
-    private fun identifier(): IElementType {
-        val s = pos
-        while (pos < end && (Character.isJavaIdentifierPart(ch()) || ch() == '\\')) {
-            if (ch() == '\\') pos++ // \u escape
-            pos = minOf(pos + 1, end)
-        }
-        if (pos == s) {
-            pos++
-            return T.BAD_CHARACTER
-        }
-        if (pos - s > LONGEST_KEYWORD) return T.IDENTIFIER
-        return T.KEYWORDS[buf.subSequence(s, pos).toString()] ?: T.IDENTIFIER
-    }
-
-    private fun number(): IElementType {
-        if (ch() == '0' && ch(1).lowercaseChar() in "xbo") {
-            pos += 2
-            while (pos < end && (ch().isLetterOrDigit() || ch() == '_')) pos++
-            return T.NUMBER
-        }
-        while (pos < end && (ch().isDigit() || ch() == '_')) pos++
-        if (ch() == '.') {
-            pos++
-            while (pos < end && (ch().isDigit() || ch() == '_')) pos++
-        }
-        if (ch().lowercaseChar() == 'e' && (ch(1).isDigit() || (ch(1) in "+-" && ch(2).isDigit()))) {
-            pos += 2
-            while (pos < end && ch().isDigit()) pos++
-        }
-        if (ch() == 'n') pos++
-        return T.NUMBER
-    }
-
-    private fun string(quote: Char): IElementType {
-        pos++
-        while (pos < end) {
-            val c = ch()
-            when {
-                c == '\\' -> pos += 2
-                c == quote -> {
-                    pos++
-                    break
+    private fun jsxChildren(): IElementType {
+        when (ch()) {
+            '{' -> {
+                stack += intArrayOf(JSX_EXPR, 0)
+                pos++
+                return T.LBRACE
+            }
+            '<' -> {
+                val kind = when {
+                    ch(1) == '/' -> JSX_CLOSE
+                    else -> JSX_TAG
                 }
-                c == '\n' -> break
-                else -> pos++
+                stack += intArrayOf(kind, 0)
+                pos++
+                return T.LT
             }
         }
-        if (pos > end) pos = end
-        return T.STRING
+        while (pos < end && ch() != '{' && ch() != '<') pos++
+        return T.JSX_TEXT
     }
-
-    /** After `` ` `` ([head]) or after the `}` closing a substitution. */
-    private fun template(head: Boolean): IElementType {
-        while (pos < end) {
-            val c = ch()
-            when {
-                c == '\\' -> pos += 2
-                c == '`' -> {
-                    pos++
-                    return templateEnd(head)
-                }
-                c == '$' && ch(1) == '{' -> {
-                    pos += 2
-                    stack += intArrayOf(TEMPLATE, 0)
-                    if (head) return T.TEMPLATE_HEAD
-                    return T.TEMPLATE_MIDDLE
-                }
-                else -> pos++
-            }
-        }
-        pos = end
-        return templateEnd(head)
-    }
-
-    private fun templateEnd(head: Boolean): IElementType {
-        if (head) return T.TEMPLATE_FULL
-        return T.TEMPLATE_TAIL
-    }
-
-    private fun lineComment(): IElementType {
-        while (pos < end && ch() != '\n') pos++
-        return T.LINE_COMMENT
-    }
-
-    private fun slash(): IElementType {
-        when (ch(1)) {
-            '/' -> return lineComment()
-            '*' -> {
-                val doc = ch(2) == '*' && ch(3) != '/'
-                pos += 2
-                while (pos < end && !(ch() == '*' && ch(1) == '/')) pos++
-                pos = minOf(pos + 2, end)
-                if (doc) return T.DOC_COMMENT
-                return T.BLOCK_COMMENT
-            }
-        }
-        if (regexOk) regex()?.let { return it }
-        if (ch(1) == '=') return op(2)
-        pos++
-        return T.DIV
-    }
-
-    private fun regex(): IElementType? {
-        var i = pos + 1
-        var inClass = false
-        while (i < end) {
-            val c = buf[i]
-            when {
-                c == '\n' -> return null
-                c == '\\' -> i++
-                c == '[' -> inClass = true
-                c == ']' -> inClass = false
-                c == '/' && !inClass -> {
-                    i++
-                    while (i < end && Character.isJavaIdentifierPart(buf[i])) i++
-                    pos = i
-                    return T.REGEX
-                }
-            }
-            i++
-        }
-        return null
-    }
-
-    // ---------------------------------------------------------------- JSX
-
-    /** The last `>` closed an element (it is a value: a following `/` divides). */
-    private var jsxClosed = false
 
     private fun jsxTag(): IElementType {
         jsxClosed = false
@@ -483,37 +372,137 @@ class TsLexer(
         }
     }
 
-    private fun inJsxMarkup() = stack.lastOrNull()?.get(0).let { it == JSX_CHILDREN || it == JSX_TAG }
-
-    private fun jsxChildren(): IElementType {
-        when (ch()) {
-            '{' -> {
-                stack += intArrayOf(JSX_EXPR, 0)
-                pos++
-                return T.LBRACE
-            }
-            '<' -> {
-                val kind = when {
-                    ch(1) == '/' -> JSX_CLOSE
-                    else -> JSX_TAG
-                }
-                stack += intArrayOf(kind, 0)
-                pos++
-                return T.LT
-            }
-        }
-        while (pos < end && ch() != '{' && ch() != '<') pos++
-        return T.JSX_TEXT
+    private fun lineComment(): IElementType {
+        while (pos < end && ch() != '\n') pos++
+        return T.LINE_COMMENT
     }
 
-    private companion object {
-        val STATEMENT_HEADS = setOf(T.kw("if"), T.kw("while"), T.kw("for"), T.kw("with"))
-        val VALUE_KEYWORDS = TokenSet.create(T.kw("this"), T.kw("super"), T.kw("true"), T.kw("false"), T.kw("null"))
-        val LONGEST_KEYWORD = T.KEYWORDS.keys.maxOf { it.length }
-        const val TEMPLATE = 0
-        const val JSX_TAG = 1
-        const val JSX_CHILDREN = 2
-        const val JSX_EXPR = 3
-        const val JSX_CLOSE = 4
+    private fun number(): IElementType {
+        if (ch() == '0' && ch(1).lowercaseChar() in "xbo") {
+            pos += 2
+            while (pos < end && (ch().isLetterOrDigit() || ch() == '_')) pos++
+            return T.NUMBER
+        }
+        while (pos < end && (ch().isDigit() || ch() == '_')) pos++
+        if (ch() == '.') {
+            pos++
+            while (pos < end && (ch().isDigit() || ch() == '_')) pos++
+        }
+        if (ch().lowercaseChar() == 'e' && (ch(1).isDigit() || (ch(1) in "+-" && ch(2).isDigit()))) {
+            pos += 2
+            while (pos < end && ch().isDigit()) pos++
+        }
+        if (ch() == 'n') pos++
+        return T.NUMBER
+    }
+
+    private fun op(
+        length: Int,
+        single: IElementType = T.OPERATOR,
+    ): IElementType {
+        pos += length
+        if (length == 1) return single
+        return T.OPERATOR
+    }
+
+    private fun regex(): IElementType? {
+        var i = pos + 1
+        var inClass = false
+        while (i < end) {
+            val c = buf[i]
+            when {
+                c == '\n' -> return null
+                c == '\\' -> i++
+                c == '[' -> inClass = true
+                c == ']' -> inClass = false
+                c == '/' && !inClass -> {
+                    i++
+                    while (i < end && Character.isJavaIdentifierPart(buf[i])) i++
+                    pos = i
+                    return T.REGEX
+                }
+            }
+            i++
+        }
+        return null
+    }
+
+    private fun regexAfter(t: IElementType): Boolean = when (t) {
+        T.RPAR -> closedStatementHead
+        T.IDENTIFIER, T.PRIVATE_NAME, T.NUMBER, T.STRING, T.REGEX, T.TEMPLATE_FULL, T.TEMPLATE_TAIL,
+        T.RBRACKET, T.RBRACE, T.PLUSPLUS, T.MINUSMINUS, T.JSX_NAME,
+        -> false
+        in VALUE_KEYWORDS -> false
+        T.GT -> !jsxClosed
+        else -> true
+    }
+
+    private fun slash(): IElementType {
+        when (ch(1)) {
+            '/' -> return lineComment()
+            '*' -> {
+                val doc = ch(2) == '*' && ch(3) != '/'
+                pos += 2
+                while (pos < end && !(ch() == '*' && ch(1) == '/')) pos++
+                pos = minOf(pos + 2, end)
+                if (doc) return T.DOC_COMMENT
+                return T.BLOCK_COMMENT
+            }
+        }
+        if (regexOk) regex()?.let { return it }
+        if (ch(1) == '=') return op(2)
+        pos++
+        return T.DIV
+    }
+
+    private fun string(quote: Char): IElementType {
+        pos++
+        while (pos < end) {
+            val c = ch()
+            when {
+                c == '\\' -> pos += 2
+                c == quote -> {
+                    pos++
+                    break
+                }
+                c == '\n' -> break
+                else -> pos++
+            }
+        }
+        if (pos > end) pos = end
+        return T.STRING
+    }
+
+    /** After `` ` `` ([head]) or after the `}` closing a substitution. */
+    private fun template(head: Boolean): IElementType {
+        while (pos < end) {
+            val c = ch()
+            when {
+                c == '\\' -> pos += 2
+                c == '`' -> {
+                    pos++
+                    return templateEnd(head)
+                }
+                c == '$' && ch(1) == '{' -> {
+                    pos += 2
+                    stack += intArrayOf(TEMPLATE, 0)
+                    if (head) return T.TEMPLATE_HEAD
+                    return T.TEMPLATE_MIDDLE
+                }
+                else -> pos++
+            }
+        }
+        pos = end
+        return templateEnd(head)
+    }
+
+    private fun templateEnd(head: Boolean): IElementType {
+        if (head) return T.TEMPLATE_FULL
+        return T.TEMPLATE_TAIL
+    }
+
+    private fun withOptionalEq(length: Int): Int {
+        if (ch(length) == '=') return length + 1
+        return length
     }
 }

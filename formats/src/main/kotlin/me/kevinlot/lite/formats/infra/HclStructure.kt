@@ -17,17 +17,17 @@ private val KEY = Regex("""(?:^|[{,])[ \t]*($NAME)[ \t]*=(?![=>])""", RegexOptio
 private val LABEL = Regex(""""([^"\n]*)"|($NAME)""")
 private val OBJECT_VALUE = Regex("""$NAME[ \t]*=[ \t]*(?:object\([ \t]*)?\{""")
 
+data class HclAttribute(
+    val name: String,
+    val offset: Int,
+)
+
 // `labels` hold each label's text and where it starts; `body` runs from `{` to its `}`.
 data class HclBlock(
     val body: IntRange,
     val labels: List<Pair<String, Int>>,
     val type: String,
     val typeOffset: Int,
-)
-
-data class HclAttribute(
-    val name: String,
-    val offset: Int,
 )
 
 // A name that exists in `scope` only: the variable of a `for`, the iterator of a `dynamic` block.
@@ -59,26 +59,9 @@ class HclFile(
 
     fun blockAt(offset: Int): HclBlock? = blocks.firstOrNull { offset in it.typeOffset..it.body.last }
 
-    // From the attribute name to the end of its value: the closing bracket of what it opens, or the line.
-    fun valueRange(attribute: HclAttribute): IntRange {
-        return attribute.offset..(opener(attribute)?.let(::closing) ?: (lineEnd(attribute.offset, text) - 1))
-    }
-
     // The keys of the object an attribute holds, an `object({ … })` type included: `inputs = { a = 1 }` gives `a`.
     fun entries(attribute: HclAttribute): List<HclAttribute> {
         return OBJECT_VALUE.matchAt(text, attribute.offset)?.let { keys(it.range.last) }.orEmpty()
-    }
-
-    // The keys between the brace at `open` and its closing one, also when they share a line: `{ a = 1, b = 2 }`.
-    fun keys(open: Int): List<HclAttribute> {
-        val close = closing(open)
-        return KEY
-            .findAll(text, open)
-            .mapNotNull { it.groups[1] }
-            .takeWhile { it.range.first < close }
-            .filter { mask[it.range.first] && depthAt(it.range.first) == depthAt(open) + 1 }
-            .map { HclAttribute(name = it.value, offset = it.range.first) }
-            .toList()
     }
 
     fun iterators(): List<HclIterator> {
@@ -113,8 +96,16 @@ class HclFile(
             .toList()
     }
 
-    private fun opener(attribute: HclAttribute): Int? {
-        return (attribute.offset until lineEnd(attribute.offset, text)).firstOrNull { mask[it] && text[it] in "{[(" }
+    // The keys between the brace at `open` and its closing one, also when they share a line: `{ a = 1, b = 2 }`.
+    fun keys(open: Int): List<HclAttribute> {
+        val close = closing(open)
+        return KEY
+            .findAll(text, open)
+            .mapNotNull { it.groups[1] }
+            .takeWhile { it.range.first < close }
+            .filter { mask[it.range.first] && depthAt(it.range.first) == depthAt(open) + 1 }
+            .map { HclAttribute(name = it.value, offset = it.range.first) }
+            .toList()
     }
 
     fun stringValue(
@@ -123,6 +114,11 @@ class HclFile(
     ): String? {
         val attribute = attributes(block.body.first + 1..block.body.last).firstOrNull { it.name == name } ?: return null
         return text.subSequence(attribute.offset, lineEnd(attribute.offset, text)).toString().substringAfter('=').trim()
+    }
+
+    // From the attribute name to the end of its value: the closing bracket of what it opens, or the line.
+    fun valueRange(attribute: HclAttribute): IntRange {
+        return attribute.offset..(opener(attribute)?.let(::closing) ?: (lineEnd(attribute.offset, text) - 1))
     }
 
     private fun closing(open: Int): Int {
@@ -137,7 +133,17 @@ class HclFile(
         (text.length - 1)
     }
 
+    private fun delta(char: Char): Int = when (char) {
+        '{', '[', '(' -> 1
+        '}', ']', ')' -> -1
+        else -> 0
+    }
+
     private fun depthAt(offset: Int): Int = depths[offset]
+
+    private fun opener(attribute: HclAttribute): Int? {
+        return (attribute.offset until lineEnd(attribute.offset, text)).firstOrNull { mask[it] && text[it] in "{[(" }
+    }
 
     private fun topLevelBlocks(): List<HclBlock> {
         return buildList {
@@ -164,11 +170,5 @@ class HclFile(
                 )
             }
         }
-    }
-
-    private fun delta(char: Char): Int = when (char) {
-        '{', '[', '(' -> 1
-        '}', ']', ')' -> -1
-        else -> 0
     }
 }

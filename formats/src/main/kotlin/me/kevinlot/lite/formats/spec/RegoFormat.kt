@@ -25,16 +25,14 @@ import me.kevinlot.lite.formats.range
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Rego, the policy language of Open Policy Agent: a name → the variable of its rule (`x := …`, `some x`, `every x`,
- * arguments), else the import of that name, else the rule of that name in the package (any file of it);
- * `data.a.b.rule` and `alias.rule` → the rule in package `a.b`, each package segment → a `package` line.
+ * Rego: a name → its rule variable, else its import, else the package rule; `data.a.b.rule` → the rule in package `a.b`.
  * Statements are told apart by their first column, as `opa fmt` writes them.
  */
 object Rego : Format("Rego", "Rego", "rego") {
-    override val lineComment = "#"
-    override val nameCategories = setOf(Cat.DECL, Cat.FUNCTION, Cat.WORD)
-
     private const val NAME = """[A-Za-z_]\w*"""
+    override val lineComment = "#"
+
+    override val nameCategories = setOf(Cat.DECL, Cat.FUNCTION, Cat.WORD)
     private val KEYWORDS =
         listOf("and", "as", "contains", "default", "else", "every", "if", "import", "in", "not", "or", "package", "some", "with")
     private val RESERVED = KEYWORDS.toSet() + setOf("_", "false", "input", "null", "true")
@@ -72,17 +70,6 @@ object Rego : Format("Rego", "Rego", "rego") {
         Rule(R.NUMBER, Cat.NUMBER),
         Rule(NAME, Cat.WORD),
     )
-
-    /** A rule or function definition: from its first column to the next statement. */
-    private class Statement(
-        val name: MatchGroup,
-        val end: Int,
-    ) {
-        val start: Int get() = name.range.first
-        val bodyStart: Int get() = name.range.last + 1
-    }
-
-    fun packageOf(text: CharSequence): String = PACKAGE.find(text)?.groupValues?.get(1).orEmpty()
 
     override val linker = object : Linker() {
         override fun links(
@@ -133,8 +120,6 @@ object Rego : Format("Rego", "Rego", "rego") {
             )
         }
 
-        override fun scope(file: PsiFile): List<PsiFile> = listOf(file)
-
         /** A variable or an import lives in the file; a rule in any file of its package. */
         override fun resolve(
             file: PsiFile,
@@ -153,27 +138,11 @@ object Rego : Format("Rego", "Rego", "rego") {
                 }
                 .orEmpty()
         }
+
+        override fun scope(file: PsiFile): List<PsiFile> = listOf(file)
     }
 
-    private fun range(
-        group: MatchGroup,
-        base: Int = 0,
-    ) = TextRange(base + group.range.first, base + group.range.last + 1)
-
-    /** Each segment of a dotted path, with the key of the path up to it. */
-    private fun segments(
-        path: MatchGroup,
-        prefix: String,
-        base: Int = 0,
-        parent: String = "",
-    ): List<Pair<TextRange, String>> {
-        val names = SEGMENT.findAll(path.value).toList()
-        return names.indices.map { index ->
-            val start = base + path.range.first + names[index].range.first
-            val key = (listOf(parent).filter { it.isNotEmpty() } + names.take(index + 1).map { it.value }).joinToString(".")
-            TextRange(start, start + names[index].value.length) to prefix + key
-        }
-    }
+    fun packageOf(text: CharSequence): String = PACKAGE.find(text)?.groupValues?.get(1).orEmpty()
 
     /** The name an import binds: its `as` name, else the last segment of its path. */
     private fun alias(import: MatchResult): Pair<TextRange, String> {
@@ -181,6 +150,15 @@ object Rego : Format("Rego", "Rego", "rego") {
         val path = import.groups[1] ?: return TextRange.EMPTY_RANGE to ""
         val last = path.value.substringAfterLast('.')
         return TextRange(path.range.last + 1 - last.length, path.range.last + 1) to last
+    }
+
+    /** `a.b.rule`: the rule of package `a.b`, else the `package a.b.rule` lines. */
+    private fun dataPath(
+        file: PsiFile,
+        path: String,
+    ): List<PsiElement> {
+        val pkg = path.substringBeforeLast('.', "")
+        return rule(file, "rule:$pkg.${path.substringAfterLast('.')}").ifEmpty { packageLines(file, path) }
     }
 
     /** The variables of a statement: its arguments and keys, then every `x :=`, `some x` and `every x`. */
@@ -203,6 +181,41 @@ object Rego : Format("Rego", "Rego", "rego") {
             }
             .filter { (range, _) -> range.startOffset !in dead }
             .distinctBy { it.first.startOffset }
+    }
+
+    private fun packageLines(
+        file: PsiFile,
+        pkg: String,
+    ): List<PsiElement> = Fmt.declarations(RegoPackages.files(file.project, pkg, pkg.substringAfterLast('.')), Rego, "pkg:$pkg")
+
+    private fun range(
+        group: MatchGroup,
+        base: Int = 0,
+    ) = TextRange(base + group.range.first, base + group.range.last + 1)
+
+    private fun rule(
+        file: PsiFile,
+        key: String,
+    ): List<PsiElement> {
+        val qualified = key.removePrefix("rule:")
+        val pkg = qualified.substringBeforeLast('.', "")
+        val own = Fmt.declarations(listOf(file).filter { packageOf(it.text) == pkg }, Rego, key)
+        return own.ifEmpty { Fmt.declarations(RegoPackages.files(file.project, pkg, qualified.substringAfterLast('.')), Rego, key) }
+    }
+
+    /** Each segment of a dotted path, with the key of the path up to it. */
+    private fun segments(
+        path: MatchGroup,
+        prefix: String,
+        base: Int = 0,
+        parent: String = "",
+    ): List<Pair<TextRange, String>> {
+        val names = SEGMENT.findAll(path.value).toList()
+        return names.indices.map { index ->
+            val start = base + path.range.first + names[index].range.first
+            val key = (listOf(parent).filter { it.isNotEmpty() } + names.take(index + 1).map { it.value }).joinToString(".")
+            TextRange(start, start + names[index].value.length) to prefix + key
+        }
     }
 
     private fun uses(
@@ -243,35 +256,20 @@ object Rego : Format("Rego", "Rego", "rego") {
         }
     }
 
-    /** `a.b.rule`: the rule of package `a.b`, else the `package a.b.rule` lines. */
-    private fun dataPath(
-        file: PsiFile,
-        path: String,
-    ): List<PsiElement> {
-        val pkg = path.substringBeforeLast('.', "")
-        return rule(file, "rule:$pkg.${path.substringAfterLast('.')}").ifEmpty { packageLines(file, path) }
+    /** A rule or function definition: from its first column to the next statement. */
+    private class Statement(
+        val name: MatchGroup,
+        val end: Int,
+    ) {
+        val bodyStart: Int get() = name.range.last + 1
+        val start: Int get() = name.range.first
     }
-
-    private fun rule(
-        file: PsiFile,
-        key: String,
-    ): List<PsiElement> {
-        val qualified = key.removePrefix("rule:")
-        val pkg = qualified.substringBeforeLast('.', "")
-        val own = Fmt.declarations(listOf(file).filter { packageOf(it.text) == pkg }, Rego, key)
-        return own.ifEmpty { Fmt.declarations(RegoPackages.files(file.project, pkg, qualified.substringAfterLast('.')), Rego, key) }
-    }
-
-    private fun packageLines(
-        file: PsiFile,
-        pkg: String,
-    ): List<PsiElement> = Fmt.declarations(RegoPackages.files(file.project, pkg, pkg.substringAfterLast('.')), Rego, "pkg:$pkg")
 }
 
 /** The Rego files of a package, found through the word index and each file's `package` line. */
 object RegoPackages {
-    private val CACHE = Key.create<ConcurrentHashMap<VirtualFile, Pair<Long, String>>>("lite.rego.packages")
     private const val MAX_FILES = 5000
+    private val CACHE = Key.create<ConcurrentHashMap<VirtualFile, Pair<Long, String>>>("lite.rego.packages")
 
     /** The files of [pkg] holding [word], in path order. */
     fun files(

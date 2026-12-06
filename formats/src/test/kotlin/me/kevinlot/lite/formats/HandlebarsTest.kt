@@ -3,30 +3,30 @@ package me.kevinlot.lite.formats
 import me.kevinlot.lite.formats.template.Handlebars
 
 class HandlebarsTest : FmtTestCase() {
-    private fun referenceOffsets(
-        name: String,
-        text: String,
-    ): List<Int> = Fmt.links(myFixture.configureByText(name, text)).refs.map { it.range.startOffset }
-
-    fun `test escaped mustache is text`() = tokens("a.hbs", "<p>\\{{literal}} \\{{{html}}} {{name}}</p>").let {
-        assertToken(it, Cat.VARIABLE, "name")
-        assertFalse(it.toString(), it.any { (cat, text) -> cat == Cat.VARIABLE && text != "name" })
-        assertEquals(1, it.count { (cat, _) -> cat == Cat.LBRACE })
+    /** S4 (SECURITY-REPORT.md): a long dotted partial name overflows the stack of the regex of the partials. */
+    fun `test a long partial name does not overflow the stack`() {
+        myFixture.configureByText("page.hbs", "{{> " + "a.".repeat(5_000) + "b}}\n")
+        myFixture.doHighlighting()
     }
 
-    fun `test mustache after an escaped backslash is a tag`() = tokens("a.hbs", "\\\\{{name}}").let {
-        assertToken(it, Cat.LBRACE, "{{")
-        assertToken(it, Cat.VARIABLE, "name")
+    fun `test bracket segment holds no block parameter`() {
+        val text = "{{#each xs as |baz|}}{{foo.[bar baz]}} {{baz}}{{/each}}"
+        assertEquals(listOf(text.lastIndexOf("baz")), referenceOffsets("a.hbs", text))
     }
 
-    fun `test raw block is text`() = tokens("a.hbs", "{{{{raw}}}} {{inner}} {{{{/raw}}}}{{after}}").let {
-        assertEquals(listOf("raw", "raw", "after"), it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text })
-        assertEquals(listOf("{{{{", "{{{{", "{{"), it.filter { (cat, _) -> cat == Cat.LBRACE }.map { (_, text) -> text })
+    fun `test bracket segment is one name`() = tokens("a.hbs", "{{foo.[bar baz].qux}}").let {
+        assertEquals(listOf("foo", "[bar baz]", "qux"), it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text })
     }
 
     fun `test escaped mustache and raw block hold no names`() {
         val text = "{{#each xs as |x|}}\\{{x}} {{{{raw}}}}{{x}}{{{{/raw}}}} {{x}}{{/each}}"
         assertEquals(listOf(text.lastIndexOf("{{x}}") + 2), referenceOffsets("a.hbs", text))
+    }
+
+    fun `test escaped mustache is text`() = tokens("a.hbs", "<p>\\{{literal}} \\{{{html}}} {{name}}</p>").let {
+        assertToken(it, Cat.VARIABLE, "name")
+        assertFalse(it.toString(), it.any { (cat, text) -> cat == Cat.VARIABLE && text != "name" })
+        assertEquals(1, it.count { (cat, _) -> cat == Cat.LBRACE })
     }
 
     fun `test lexer restarts inside escaped and raw text`() {
@@ -42,22 +42,22 @@ class HandlebarsTest : FmtTestCase() {
         }
     }
 
-    fun `test bracket segment is one name`() = tokens("a.hbs", "{{foo.[bar baz].qux}}").let {
-        assertEquals(listOf("foo", "[bar baz]", "qux"), it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text })
-    }
-
-    fun `test bracket segment holds no block parameter`() {
-        val text = "{{#each xs as |baz|}}{{foo.[bar baz]}} {{baz}}{{/each}}"
-        assertEquals(listOf(text.lastIndexOf("baz")), referenceOffsets("a.hbs", text))
+    fun `test mustache after an escaped backslash is a tag`() = tokens("a.hbs", "\\\\{{name}}").let {
+        assertToken(it, Cat.LBRACE, "{{")
+        assertToken(it, Cat.VARIABLE, "name")
     }
 
     fun `test mustache escaped tag is text`() = tokens("a.mustache", "\\{{literal}} {{name}}").let {
         assertEquals(listOf("name"), it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text })
     }
 
-    /** S4 (SECURITY-REPORT.md): a long dotted partial name overflows the stack of the regex of the partials. */
-    fun `test a long partial name does not overflow the stack`() {
-        myFixture.configureByText("page.hbs", "{{> " + "a.".repeat(5_000) + "b}}\n")
-        myFixture.doHighlighting()
+    fun `test raw block is text`() = tokens("a.hbs", "{{{{raw}}}} {{inner}} {{{{/raw}}}}{{after}}").let {
+        assertEquals(listOf("raw", "raw", "after"), it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text })
+        assertEquals(listOf("{{{{", "{{{{", "{{"), it.filter { (cat, _) -> cat == Cat.LBRACE }.map { (_, text) -> text })
     }
+
+    private fun referenceOffsets(
+        name: String,
+        text: String,
+    ): List<Int> = Fmt.links(myFixture.configureByText(name, text)).refs.map { it.range.startOffset }
 }

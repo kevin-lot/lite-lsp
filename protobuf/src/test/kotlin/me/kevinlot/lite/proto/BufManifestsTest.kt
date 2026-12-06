@@ -4,6 +4,11 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.rootsBelow
 
 class BufManifestsTest : BasePlatformTestCase() {
+    fun `test a v1 module is its own folder`() {
+        val manifest = myFixture.addFileToProject("b/buf.yaml", "version: v1\nlint:\n  use: [DEFAULT]\n").virtualFile
+        assertEquals(listOf("SOURCE ."), BufManifests().rootsBelow(manifest))
+    }
+
     fun `test the modules of a v2 workspace`() {
         val manifest = myFixture
             .addFileToProject(
@@ -13,10 +18,5 @@ class BufManifestsTest : BasePlatformTestCase() {
             .virtualFile
         listOf("proto/x.proto", "vendor/googleapis/y.proto").forEach { myFixture.addFileToProject("a/$it", "") }
         assertEquals(listOf("SOURCE proto", "SOURCE vendor/googleapis"), BufManifests().rootsBelow(manifest))
-    }
-
-    fun `test a v1 module is its own folder`() {
-        val manifest = myFixture.addFileToProject("b/buf.yaml", "version: v1\nlint:\n  use: [DEFAULT]\n").virtualFile
-        assertEquals(listOf("SOURCE ."), BufManifests().rootsBelow(manifest))
     }
 }

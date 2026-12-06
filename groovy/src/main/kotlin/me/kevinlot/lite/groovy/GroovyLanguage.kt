@@ -21,27 +21,6 @@ import me.kevinlot.lite.groovy.upstream.psi.GroovyTokenSets
 import javax.swing.Icon
 import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
 
-/** Groovy 2 to 5: scripts, classes, Gradle build scripts and Jenkins pipelines are one language. */
-object GroovyLanguage : Language("LiteGroovy") {
-    private fun readResolve(): Any = GroovyLanguage
-
-    override fun getDisplayName(): String = "Groovy"
-}
-
-object GroovyFileType : LanguageFileType(GroovyLanguage) {
-    override fun getName(): String = "Groovy (Lite)"
-
-    override fun getDisplayName(): String = "Groovy (Lite)"
-
-    override fun getDescription(): String = "Groovy source, Gradle build script or Jenkins pipeline"
-
-    override fun getDefaultExtension(): String = "groovy"
-
-    override fun getIcon(): Icon = ICON
-
-    private val ICON: Icon by lazy { IconLoader.getIcon("/icons/groovy.svg", GroovyFileType::class.java) }
-}
-
 class GroovyFile(
     viewProvider: FileViewProvider,
 ) : PsiFileBase(viewProvider, GroovyLanguage) {
@@ -52,22 +31,6 @@ class GroovyFile(
 
 /** The lexer and parser imported from intellij-community (`tools/import_groovy.py`); the PSI is [GroovyPsi]. */
 class GroovyParserDefinition : ParserDefinition {
-    override fun createLexer(project: Project?): Lexer = GroovyLexer()
-
-    override fun createParser(project: Project?): PsiParser = GroovyParser()
-
-    override fun getFileNodeType(): IFileElementType = FILE
-
-    override fun getCommentTokens(): TokenSet = COMMENTS
-
-    override fun getStringLiteralElements(): TokenSet = GroovyTokenSets.STRING_LITERALS
-
-    override fun getWhitespaceTokens(): TokenSet = WHITESPACES
-
-    override fun createElement(node: ASTNode): PsiElement = GroovyPsi.create(node)
-
-    override fun createFile(viewProvider: FileViewProvider): PsiFile = GroovyFile(viewProvider)
-
     companion object {
         val FILE = IFileElementType("LITE_GROOVY_FILE", GroovyLanguage)
         val COMMENTS: TokenSet = TokenSet.create(
@@ -78,6 +41,43 @@ class GroovyParserDefinition : ParserDefinition {
         )
         val WHITESPACES: TokenSet = TokenSet.create(com.intellij.psi.TokenType.WHITE_SPACE)
     }
+
+    override fun createElement(node: ASTNode): PsiElement = GroovyPsi.create(node)
+
+    override fun createFile(viewProvider: FileViewProvider): PsiFile = GroovyFile(viewProvider)
+
+    override fun createLexer(project: Project?): Lexer = GroovyLexer()
+
+    override fun createParser(project: Project?): PsiParser = GroovyParser()
+
+    override fun getCommentTokens(): TokenSet = COMMENTS
+
+    override fun getFileNodeType(): IFileElementType = FILE
+
+    override fun getStringLiteralElements(): TokenSet = GroovyTokenSets.STRING_LITERALS
+
+    override fun getWhitespaceTokens(): TokenSet = WHITESPACES
+}
+
+object GroovyFileType : LanguageFileType(GroovyLanguage) {
+    private val ICON: Icon by lazy { IconLoader.getIcon("/icons/groovy.svg", GroovyFileType::class.java) }
+
+    override fun getDefaultExtension(): String = "groovy"
+
+    override fun getDescription(): String = "Groovy source, Gradle build script or Jenkins pipeline"
+
+    override fun getDisplayName(): String = "Groovy (Lite)"
+
+    override fun getIcon(): Icon = ICON
+
+    override fun getName(): String = "Groovy (Lite)"
+}
+
+/** Groovy 2 to 5: scripts, classes, Gradle build scripts and Jenkins pipelines are one language. */
+object GroovyLanguage : Language("LiteGroovy") {
+    override fun getDisplayName(): String = "Groovy"
+
+    private fun readResolve(): Any = GroovyLanguage
 }
 
 /** Token sets of the imported lexer, as Lite reads them. */

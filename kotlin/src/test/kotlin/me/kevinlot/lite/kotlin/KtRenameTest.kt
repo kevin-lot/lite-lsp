@@ -7,6 +7,16 @@ import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 class KtRenameTest : LightJavaCodeInsightFixtureTestCase() {
     override fun getProjectDescriptor(): LightProjectDescriptor = JAVA_21
 
+    fun `test rename class across files and imports`() {
+        myFixture.addFileToProject("lib/Thing.kt", "package lib\nclass Thing")
+        myFixture.addFileToProject("app/Main.kt", "package app\nimport lib.Thing\nfun f(t: Thing) = Thing()")
+        myFixture.configureFromTempProjectFile("lib/Thing.kt")
+        myFixture.editor.caretModel.moveToOffset(myFixture.file.text.indexOf("Thing") + 1)
+        myFixture.renameElementAtCaret("Item")
+        val main = psiManager.findFile(myFixture.findFileInTempDir("app/Main.kt"))!!.text
+        assertEquals("package app\nimport lib.Item\nfun f(t: Item) = Item()", main)
+    }
+
     fun `test rename function`() {
         myFixture.configureByText("a.kt", "fun gre<caret>et() {}\nfun f() { greet(); ::greet }")
         myFixture.renameElementAtCaret("hello")
@@ -26,15 +36,5 @@ class KtRenameTest : LightJavaCodeInsightFixtureTestCase() {
         )
         myFixture.renameElementAtCaret("size")
         myFixture.checkResult("class A(val size: Int) { fun twice() = size * 2 }\nfun f(a: A) = a.size + A(size = 1).size")
-    }
-
-    fun `test rename class across files and imports`() {
-        myFixture.addFileToProject("lib/Thing.kt", "package lib\nclass Thing")
-        myFixture.addFileToProject("app/Main.kt", "package app\nimport lib.Thing\nfun f(t: Thing) = Thing()")
-        myFixture.configureFromTempProjectFile("lib/Thing.kt")
-        myFixture.editor.caretModel.moveToOffset(myFixture.file.text.indexOf("Thing") + 1)
-        myFixture.renameElementAtCaret("Item")
-        val main = psiManager.findFile(myFixture.findFileInTempDir("app/Main.kt"))!!.text
-        assertEquals("package app\nimport lib.Item\nfun f(t: Item) = Item()", main)
     }
 }

@@ -8,6 +8,12 @@ import me.kevinlot.lite.core.dirs
 
 /** The roots of a Buf workspace (`buf.yaml`): the `path:` of each of its `modules:` (v2), else its own folder (v1). */
 class BufManifests : BuildManifests() {
+    private companion object {
+        /** The block of `modules:`, up to the next top-level key; possessive, else a long list overflowed the stack (S27). */
+        val MODULES = Regex("""(?m)^modules:\s*\n((?:[ \t-].*\n?)*+)""")
+        val PATH = Regex("""\bpath:\s*["']?([^"'\s#]+)""")
+    }
+
     override val manifests = setOf("buf.yaml")
 
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {
@@ -17,11 +23,5 @@ class BufManifests : BuildManifests() {
         return ModuleRoots(
             sources = manifest.parent.dirs(PATH.findAll(modules).map { it.groupValues[1].removePrefix("./").trimEnd('/') }.toList()),
         )
-    }
-
-    private companion object {
-        /** The block of `modules:`, up to the next top-level key; possessive, else a long list overflowed the stack (S27). */
-        val MODULES = Regex("""(?m)^modules:\s*\n((?:[ \t-].*\n?)*+)""")
-        val PATH = Regex("""\bpath:\s*["']?([^"'\s#]+)""")
     }
 }

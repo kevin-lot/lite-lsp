@@ -25,23 +25,17 @@ import me.kevinlot.lite.formats.findItem
 import me.kevinlot.lite.formats.ranges
 
 /**
- * HCL (Terraform, Terragrunt): `var.x`, `local.x`, `module.x`, `data.t.n`, `t.n` (resources), `dependency.x`, `include.x`
- * → their blocks, across the `.tf` files of the folder (a Terraform module); `.tfvars` keys → `variable`.
- * `local.x.attribute` / `var.x.attribute` → the key of the object the local holds, or of the variable's `type` or `default`;
- * the variable of a `for` and the iterator of a `dynamic` block → where it is named; `provider = aws.west` → its `alias`.
- * Across modules: `module.x.out` → the output of the module's folder, `dependency.x.outputs.out` → the output of the
- * stack that unit deploys, `include.x.locals.y` → the local of the included file, the arguments of a `module` block
- * and the keys of Terragrunt `inputs` → the variable they set. `source`/`config_path`/`path` and
- * `find_in_parent_folders("x")` → the folder or file (see HclModules.kt for the Terragrunt path functions).
+ * HCL (Terraform, Terragrunt): `var.x`, `local.x`, `module.x`, resources and data → their blocks, also across modules.
+ * docs/languages.md lists all the links. HclModules.kt has the Terragrunt path functions.
  */
 object Hcl : Format("Hcl", "HCL", "tf") {
+    private const val FIND_IN_PARENT = "find_in_parent_folders:"
+    private const val HCL_NAME = """[A-Za-z_][\w-]*"""
     override val lineComment = "#"
     override val blockComment = "/*" to "*/"
     override val nameCategories = setOf(Cat.VARIABLE, Cat.STRING, Cat.KEY, Cat.WORD)
     private val RESERVED = setOf("var", "local", "module", "data", "dependency", "each", "count", "path", "terraform", "self", "include")
     private val META_ARGUMENTS = setOf("count", "depends_on", "for_each", "providers", "source", "version")
-    private const val FIND_IN_PARENT = "find_in_parent_folders:"
-    private const val HCL_NAME = """[A-Za-z_][\w-]*"""
     private val FILE_CALL = Regex("""\b(?:file|templatefile|fileexists)\(\s*"(?:\$\{path\.module}/)?([^"$]+)"""")
     private val FIND_IN_PARENT_CALL = Regex("""\bfind_in_parent_folders\(\s*"([^"\n$]+)"""")
     private val LABELLED_BLOCKS = listOf(
@@ -230,21 +224,6 @@ object Hcl : Format("Hcl", "HCL", "tf") {
             return Links(decls, refs, paths.toList())
         }
 
-        /** Terragrunt's directory functions and `//` are understood; a remote source (git, registry) leads nowhere. */
-        override fun resolvePath(
-            file: PsiFile,
-            path: String,
-        ): PsiFileSystemItem? {
-            val from = file.originalFile.virtualFile ?: return null
-            val target = when {
-                path.startsWith(FIND_IN_PARENT) -> resolveHclPath("find_in_parent_folders(\"${path.removePrefix(FIND_IN_PARENT)}\")", from)
-                else -> resolveHclLiteralPath(from, path)
-            }
-            ?:
-            return null
-            return PsiManager.getInstance(file.project).findItem(target)
-        }
-
         /** References into another module or file; null leaves the others to the folder-wide lookup. */
         override fun resolve(
             file: PsiFile,
@@ -266,18 +245,26 @@ object Hcl : Format("Hcl", "HCL", "tf") {
             return Fmt.declarations(files, Hcl, target)
         }
 
-        private fun moduleFiles(
+        /** Terragrunt's directory functions and `//` are understood; a remote source (git, registry) leads nowhere. */
+        override fun resolvePath(
             file: PsiFile,
-            module: String,
-        ): List<PsiFile> {
-            return Fmt.scope(file).flatMap { member ->
-                val parsed = parsed(member)
-                val from = member.originalFile.virtualFile ?: return@flatMap emptyList()
-                parsed
-                    .blocks
-                    .filter { it.type == "module" && it.labels.lastOrNull()?.first == module }
-                    .flatMap { folderFiles(file, moduleDir(block = it, file = from, parsed = parsed)) }
+            path: String,
+        ): PsiFileSystemItem? {
+            val from = file.originalFile.virtualFile ?: return null
+            val target = when {
+                path.startsWith(FIND_IN_PARENT) -> resolveHclPath("find_in_parent_folders(\"${path.removePrefix(FIND_IN_PARENT)}\")", from)
+                else -> resolveHclLiteralPath(from, path)
             }
+            ?:
+            return null
+            return PsiManager.getInstance(file.project).findItem(target)
+        }
+
+        /** A Terraform module is a folder: its `.tf`/`.tfvars` files share their names. Terragrunt files stand alone. */
+        override fun scope(file: PsiFile): List<PsiFile> {
+            if (file.name.endsWith(".hcl")) return listOf(file)
+            val dir = file.originalFile.containingDirectory ?: return listOf(file)
+            return listOf(file) + dir.files.filter { it != file && (it.name.endsWith(".tf") || it.name.endsWith(".tfvars")) }
         }
 
         private fun dependencyUnits(
@@ -305,11 +292,18 @@ object Hcl : Format("Hcl", "HCL", "tf") {
                 .mapNotNull { manager.findFile(it) }
         }
 
-        /** A Terraform module is a folder: its `.tf`/`.tfvars` files share their names. Terragrunt files stand alone. */
-        override fun scope(file: PsiFile): List<PsiFile> {
-            if (file.name.endsWith(".hcl")) return listOf(file)
-            val dir = file.originalFile.containingDirectory ?: return listOf(file)
-            return listOf(file) + dir.files.filter { it != file && (it.name.endsWith(".tf") || it.name.endsWith(".tfvars")) }
+        private fun moduleFiles(
+            file: PsiFile,
+            module: String,
+        ): List<PsiFile> {
+            return Fmt.scope(file).flatMap { member ->
+                val parsed = parsed(member)
+                val from = member.originalFile.virtualFile ?: return@flatMap emptyList()
+                parsed
+                    .blocks
+                    .filter { it.type == "module" && it.labels.lastOrNull()?.first == module }
+                    .flatMap { folderFiles(file, moduleDir(block = it, file = from, parsed = parsed)) }
+            }
         }
     }
 

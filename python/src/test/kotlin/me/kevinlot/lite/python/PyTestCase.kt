@@ -11,11 +11,11 @@ abstract class PyTestCase : BasePlatformTestCase() {
 
     protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
 
-    protected fun one(code: String) = check("main.py" to code)
-
-    protected fun unresolved(code: String) = resolve.none("main.py" to code)
-
     protected fun declarations(code: String): List<PyNamedDecl> {
         return PsiTreeUtil.findChildrenOfType(myFixture.configureByText("a.py", code), PyNamedDecl::class.java).toList()
     }
+
+    protected fun one(code: String) = check("main.py" to code)
+
+    protected fun unresolved(code: String) = resolve.none("main.py" to code)
 }

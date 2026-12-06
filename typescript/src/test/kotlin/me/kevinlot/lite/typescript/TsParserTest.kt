@@ -8,6 +8,36 @@ class TsParserTest : TsTestCase() {
         assertEmpty(name, myFixture.configureByText(name, "").children.toList())
     }
 
+    fun `test parses javascript`() = parses(
+        "a.js",
+        """
+        #!/usr/bin/env node
+        'use strict';
+        const fs = require('fs');
+        module.exports = { a: 1 };
+        exports.b = function () { return this; };
+        var self = this, x = a ? b : c;
+        class K { #p = 1; static s() { return new.target; } }
+        const t = tag`a${'$'}{b}c${'$'}{`nested ${'$'}{d}`}`;
+        if (x) /re/.test(x);
+    """,
+    )
+
+    fun `test parses jsx`() = parses(
+        "a.tsx",
+        """
+        import React from "react";
+        export const App = ({ items }: Props) => (
+            <Layout title="t" {...rest} data-x='1' on:click={() => go(<b>x</b>)}>
+                {items.map(i => <Item key={i.id} {...i} />)}
+                <>text {/* comment */} &amp; more</>
+                <ui.Button disabled>ok</ui.Button>
+            </Layout>
+        );
+        const cmp = a < b && c > d;
+    """,
+    )
+
     fun `test parses typescript`() = parses(
         "a.ts",
         """
@@ -44,36 +74,6 @@ class TsParserTest : TsTestCase() {
         const re = /[/]+/g.test(s) ? a / b / c : x >= y >> 2;
         async function* g() { yield* other(); await using res = x; }
         export default class {}
-    """,
-    )
-
-    fun `test parses jsx`() = parses(
-        "a.tsx",
-        """
-        import React from "react";
-        export const App = ({ items }: Props) => (
-            <Layout title="t" {...rest} data-x='1' on:click={() => go(<b>x</b>)}>
-                {items.map(i => <Item key={i.id} {...i} />)}
-                <>text {/* comment */} &amp; more</>
-                <ui.Button disabled>ok</ui.Button>
-            </Layout>
-        );
-        const cmp = a < b && c > d;
-    """,
-    )
-
-    fun `test parses javascript`() = parses(
-        "a.js",
-        """
-        #!/usr/bin/env node
-        'use strict';
-        const fs = require('fs');
-        module.exports = { a: 1 };
-        exports.b = function () { return this; };
-        var self = this, x = a ? b : c;
-        class K { #p = 1; static s() { return new.target; } }
-        const t = tag`a${'$'}{b}c${'$'}{`nested ${'$'}{d}`}`;
-        if (x) /re/.test(x);
     """,
     )
 }

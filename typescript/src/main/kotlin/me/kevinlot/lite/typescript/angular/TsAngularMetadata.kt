@@ -23,6 +23,20 @@ class AngularBinding(
     val output: Boolean,
 )
 
+/** The name of a member in `inputs: ['size', 'shade: tint']`: it follows a rename of the member. */
+class AngularListedReference(
+    literal: TsStringLiteral,
+    range: TextRange,
+    private val member: TsNamedDecl,
+) : PsiReferenceBase<TsStringLiteral>(literal, range, true) {
+    override fun handleElementRename(newElementName: String): PsiElement {
+        val text = rangeInElement.replace(element.text, newElementName)
+        return element.updateText(text)
+    }
+
+    override fun resolve(): PsiElement = member
+}
+
 /** What the decorators of a class say: its inputs and outputs, those of its host directives, the name of a pipe. TypeScript only: no XML. */
 object AngularMetadata {
     private val ALIAS = Regex("""(?:^\s*|\balias\s*:\s*)['"]([\w-]+)['"]""")
@@ -48,13 +62,48 @@ object AngularMetadata {
         }
     }
 
-    private fun own(cls: TsClass): List<AngularBinding> {
-        return CachedValuesManager.getCachedValue(
-            cls,
-            BINDINGS,
-        ) {
-            CachedValueProvider.Result.create(declared(cls) + hosted(cls), PsiModificationTracker.MODIFICATION_COUNT)
+    /**
+     * The member a string of `inputs: […]` / `outputs: […]` names, in the decorator of a class or in one of its `hostDirectives`,
+     * with the range of the name in the string (`shade` of `'shade: tint'`).
+     */
+    fun listed(literal: TsStringLiteral): Pair<TsNamedDecl, TextRange>? {
+        val cls = PsiTreeUtil.getParentOfType(literal, TsClass::class.java) ?: return null
+        val at = literal.textRange.startOffset - cls.textRange.startOffset
+        val metadata = metadata(cls).takeIf { at < it.length } ?: return null
+        val list = LISTED.findAll(metadata).firstOrNull { it.groups[2]?.range?.contains(at) == true } ?: return null
+        val name = ENTRY.find(literal.text)?.groups?.get(1) ?: return null
+        val host = HOST.findAll(metadata).firstOrNull { at in it.range }
+        val owner = host?.let { directive(cls, it) ?: return null } ?: cls
+        val input = list.groupValues[1] == "inputs"
+        val member = when (host) {
+            null -> member(owner, name.value)
+            else -> declared(owner).firstOrNull { it.name == name.value && it.input == input && it.member.name == name.value }?.member
         }
+        ?:
+        return null
+        return member to TextRange(name.range.first, name.range.last + 1)
+    }
+
+    /** The name of the pipe [cls] is: `@Pipe({ name: 'money' })`. */
+    fun pipeName(cls: TsClass): String? = PIPE.find(metadata(cls))?.groupValues?.get(1)
+
+    /** `@Input() x`, `@Output() x`, `x = input()`, `x = model()` (an input, and the output `xChange`), `x = output()`. */
+    private fun binding(member: TsNamedDecl): AngularBinding? {
+        val identifier = member.nameIdentifier ?: return null
+        val name = member.name ?: return null
+        val at = identifier.textRange.startOffset - member.textRange.startOffset
+        val decorated = DECORATED.find(member.text.substring(0, at))
+        val tail = member.text.substring(at + identifier.textLength).take(300)
+        val signal = SIGNAL.find(tail)?.groupValues?.get(1)
+        val kind = decorated?.groupValues?.get(1)?.lowercase() ?: signal ?: return null
+        val alias = ALIAS.find(decorated?.groupValues?.get(2) ?: tail.substringBefore('\n'))?.groupValues?.get(1)
+        return AngularBinding(
+            member,
+            alias ?: name,
+            input = kind == "input" || kind == "model",
+            output =
+                kind.startsWith("output") || kind == "model",
+        )
     }
 
     private fun declared(cls: TsClass): List<AngularBinding> {
@@ -62,6 +111,14 @@ object AngularMetadata {
             member(cls, member)?.let { AngularBinding(it, name, input = input, output = !input) }
         }
         return cls.members.filterIsInstance<TsNamedDecl>().mapNotNull(::binding) + listed
+    }
+
+    private fun directive(
+        cls: TsClass,
+        host: MatchResult,
+    ): TsClass? {
+        val leaf = cls.findElementAt(host.groups[1]?.range?.first ?: return null)
+        return generateSequence(leaf) { it.parent }.take(3).firstNotNullOfOrNull { it.reference?.resolve() as? TsClass }
     }
 
     /** `hostDirectives: [{ directive: Tip, inputs: ['tipDelay: delay'] }]`: the listed bindings of `Tip`, under the name given here. */
@@ -99,75 +156,18 @@ object AngularMetadata {
         name: String,
     ): TsNamedDecl? = TsTypes.members(TsTy.Inst(cls), name).firstNotNullOfOrNull { it.first as? TsNamedDecl }
 
-    /**
-     * The member a string of `inputs: […]` / `outputs: […]` names, in the decorator of a class or in one of its `hostDirectives`,
-     * with the range of the name in the string (`shade` of `'shade: tint'`).
-     */
-    fun listed(literal: TsStringLiteral): Pair<TsNamedDecl, TextRange>? {
-        val cls = PsiTreeUtil.getParentOfType(literal, TsClass::class.java) ?: return null
-        val at = literal.textRange.startOffset - cls.textRange.startOffset
-        val metadata = metadata(cls).takeIf { at < it.length } ?: return null
-        val list = LISTED.findAll(metadata).firstOrNull { it.groups[2]?.range?.contains(at) == true } ?: return null
-        val name = ENTRY.find(literal.text)?.groups?.get(1) ?: return null
-        val host = HOST.findAll(metadata).firstOrNull { at in it.range }
-        val owner = host?.let { directive(cls, it) ?: return null } ?: cls
-        val input = list.groupValues[1] == "inputs"
-        val member = when (host) {
-            null -> member(owner, name.value)
-            else -> declared(owner).firstOrNull { it.name == name.value && it.input == input && it.member.name == name.value }?.member
-        }
-        ?:
-        return null
-        return member to TextRange(name.range.first, name.range.last + 1)
-    }
-
-    /** The name of the pipe [cls] is: `@Pipe({ name: 'money' })`. */
-    fun pipeName(cls: TsClass): String? = PIPE.find(metadata(cls))?.groupValues?.get(1)
-
-    private fun directive(
-        cls: TsClass,
-        host: MatchResult,
-    ): TsClass? {
-        val leaf = cls.findElementAt(host.groups[1]?.range?.first ?: return null)
-        return generateSequence(leaf) { it.parent }.take(3).firstNotNullOfOrNull { it.reference?.resolve() as? TsClass }
-    }
-
     /** The decorators of [cls]: its text up to its name. */
     private fun metadata(cls: TsClass): String {
         val name = cls.nameIdentifier ?: return ""
         return cls.text.substring(0, name.textRange.startOffset - cls.textRange.startOffset)
     }
 
-    /** `@Input() x`, `@Output() x`, `x = input()`, `x = model()` (an input, and the output `xChange`), `x = output()`. */
-    private fun binding(member: TsNamedDecl): AngularBinding? {
-        val identifier = member.nameIdentifier ?: return null
-        val name = member.name ?: return null
-        val at = identifier.textRange.startOffset - member.textRange.startOffset
-        val decorated = DECORATED.find(member.text.substring(0, at))
-        val tail = member.text.substring(at + identifier.textLength).take(300)
-        val signal = SIGNAL.find(tail)?.groupValues?.get(1)
-        val kind = decorated?.groupValues?.get(1)?.lowercase() ?: signal ?: return null
-        val alias = ALIAS.find(decorated?.groupValues?.get(2) ?: tail.substringBefore('\n'))?.groupValues?.get(1)
-        return AngularBinding(
-            member,
-            alias ?: name,
-            input = kind == "input" || kind == "model",
-            output =
-                kind.startsWith("output") || kind == "model",
-        )
-    }
-}
-
-/** The name of a member in `inputs: ['size', 'shade: tint']`: it follows a rename of the member. */
-class AngularListedReference(
-    literal: TsStringLiteral,
-    range: TextRange,
-    private val member: TsNamedDecl,
-) : PsiReferenceBase<TsStringLiteral>(literal, range, true) {
-    override fun resolve(): PsiElement = member
-
-    override fun handleElementRename(newElementName: String): PsiElement {
-        val text = rangeInElement.replace(element.text, newElementName)
-        return element.updateText(text)
+    private fun own(cls: TsClass): List<AngularBinding> {
+        return CachedValuesManager.getCachedValue(
+            cls,
+            BINDINGS,
+        ) {
+            CachedValueProvider.Result.create(declared(cls) + hosted(cls), PsiModificationTracker.MODIFICATION_COUNT)
+        }
     }
 }

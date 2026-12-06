@@ -29,22 +29,22 @@ import me.kevinlot.lite.formats.range
 import me.kevinlot.lite.formats.ranges
 
 /**
- * GNU Make: `$(VAR)`, `${VAR}`, `$(VAR:.c=.o)`, `$(call fn,…)`, `$(value VAR)`, `ifdef VAR`, `export A B` → assignment (also
- * target-specific: `test: DEBUG := 1`) or `define`; prerequisites (and `.PHONY` names) → their rule, or the source file; `include` → file.
- * Variables and targets are shared with the included makefiles and with the makefiles that include this one.
+ * GNU Make: a variable use → its assignment or `define`; a prerequisite → its rule or source file; `include` → the file.
+ * The included makefiles and the makefiles that include this one share their variables and targets.
  */
 object Make : Format("Make", "Makefile", "mk") {
-    override val nameCategories = super.nameCategories + Cat.TEXT
-
-    // a conditional may be indented with a tab where no rule is open: it is make's, not the shell's
-    private val DIRECTIVE = Regex("""(?:ifeq|ifneq|ifdef|ifndef|else|endif)\b""")
-    override val lineComment = "#"
     private const val FILL = '\u0000'
 
     // at most 3 turns, not possessive: a variable can be named `export`; `*` overflowed the stack on a long line (S27)
     private const val MODIFIERS = """(?:(?:override|export|private)\s+){0,3}"""
     private const val NAME = """[A-Za-z_][\w.-]*"""
     private const val OPERATOR = """(?::::=|::=|:=|\?=|\+=|!=|=)"""
+
+    override val nameCategories = super.nameCategories + Cat.TEXT
+
+    // a conditional may be indented with a tab where no rule is open: it is make's, not the shell's
+    private val DIRECTIVE = Regex("""(?:ifeq|ifneq|ifdef|ifndef|else|endif)\b""")
+    override val lineComment = "#"
     private val FUNCTIONS = listOf(
         "call",
         "value",
@@ -137,34 +137,6 @@ object Make : Format("Make", "Makefile", "mk") {
         Rule(R.DQ, Cat.STRING),
         Rule(R.SQ, Cat.STRING),
     )
-
-    /** A recipe (the lines that start with a tab, and those they continue with `\`) is one token. */
-    override fun lexer(): FmtLexer {
-        return object : FmtLexer(this) {
-            override fun next(): IElementType {
-                pos = recipeEnd() ?: return super.next()
-                return token(Cat.TEXT)
-            }
-
-            private fun recipeEnd(): Int? {
-                val line = lineStart()
-                if (buf[line] != '\t' || buf[pos].isWhitespace() || !onlyIndentBefore()) return null
-                // a tab after a line ending with `\` continues a variable or a rule, it opens no recipe
-                if (line >= 2 && buf[line - 2] == '\\') return null
-                if (DIRECTIVE.matchAt(buf, pos) != null) return null
-                return generateSequence(
-                    lineEnd(pos, buf),
-                ) { eol ->
-                    val next = (eol + 1).takeIf { it < end } ?: return@generateSequence null
-                    val continued = buf[eol - 1] == '\\'
-                    val command = buf[next] == '\t' && DIRECTIVE.matchAt(buf, next + 1) == null
-                    lineEnd(next, buf).takeIf { continued || command }
-                }
-                    .last()
-                    .coerceAtMost(end)
-            }
-        }
-    }
 
     override val scripts = object : ScriptRules() {
         private val prefix = Regex("""[ \t]*[@+-]*[ \t]*""")
@@ -281,6 +253,34 @@ object Make : Format("Make", "Makefile", "mk") {
                 (includes(f) + all.filter { o -> includes(o).any { it == f } }).forEach { if (seen.add(it)) queue += it }
             }
             return listOf(file) + seen.drop(1)
+        }
+    }
+
+    /** A recipe (the lines that start with a tab, and those they continue with `\`) is one token. */
+    override fun lexer(): FmtLexer {
+        return object : FmtLexer(this) {
+            override fun next(): IElementType {
+                pos = recipeEnd() ?: return super.next()
+                return token(Cat.TEXT)
+            }
+
+            private fun recipeEnd(): Int? {
+                val line = lineStart()
+                if (buf[line] != '\t' || buf[pos].isWhitespace() || !onlyIndentBefore()) return null
+                // a tab after a line ending with `\` continues a variable or a rule, it opens no recipe
+                if (line >= 2 && buf[line - 2] == '\\') return null
+                if (DIRECTIVE.matchAt(buf, pos) != null) return null
+                return generateSequence(
+                    lineEnd(pos, buf),
+                ) { eol ->
+                    val next = (eol + 1).takeIf { it < end } ?: return@generateSequence null
+                    val continued = buf[eol - 1] == '\\'
+                    val command = buf[next] == '\t' && DIRECTIVE.matchAt(buf, next + 1) == null
+                    lineEnd(next, buf).takeIf { continued || command }
+                }
+                    .last()
+                    .coerceAtMost(end)
+            }
         }
     }
 

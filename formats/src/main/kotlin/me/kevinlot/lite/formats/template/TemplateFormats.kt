@@ -20,6 +20,25 @@ import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
 import java.util.regex.Pattern
 
+private const val TEMPLATE_COMMENT = """\{\{~?!--[\s\S]*?(?:--~?\}\}|\z)|\{\{~?![\s\S]*?(?:\}\}|\z)"""
+
+private const val TEMPLATE_RAW_OPEN = "{{{{"
+
+private const val TEMPLATE_SEGMENT = """\[[^\]\n]*]"""
+
+private const val TEMPLATE_STRING = """"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"?|'[^'\\\n]*+(?:\\.[^'\\\n]*+)*+'?"""
+
+val TEMPLATE_EXTENSIONS = listOf("handlebars", "hbs", "mustache")
+
+/** Whether the mustache [brace] belongs to follows a lone backslash: it is then output as it is written. */
+private fun escapedMustache(
+    text: CharSequence,
+    brace: Int,
+): Boolean {
+    val first = (brace downTo 1).firstOrNull { text[it - 1] != '{' } ?: return false
+    return text[first - 1] == '\\' && text.getOrNull(first - 2) != '\\'
+}
+
 /**
  * Handlebars and Mustache: `{{> name}}` → the inline partial of the file, else the partial file of the project;
  * a name inside `{{#each xs as |x i|}} … {{/each}}` → its block parameter. The text around the tags is colored as HTML.
@@ -36,29 +55,6 @@ abstract class TemplateFormat(
     override fun lexer(): FmtLexer = TemplateLexer(this)
 }
 
-object Handlebars : TemplateFormat("Handlebars", "Handlebars", "hbs") {
-    override val blockComment = "{{!--" to "--}}"
-}
-
-object Mustache : TemplateFormat("Mustache", "Mustache", "mustache") {
-    override val blockComment = "{{!" to "}}"
-}
-
-private const val TEMPLATE_COMMENT = """\{\{~?!--[\s\S]*?(?:--~?\}\}|\z)|\{\{~?![\s\S]*?(?:\}\}|\z)"""
-private const val TEMPLATE_STRING = """"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"?|'[^'\\\n]*+(?:\\.[^'\\\n]*+)*+'?"""
-private const val TEMPLATE_RAW_OPEN = "{{{{"
-private const val TEMPLATE_SEGMENT = """\[[^\]\n]*]"""
-val TEMPLATE_EXTENSIONS = listOf("handlebars", "hbs", "mustache")
-
-/** Whether the mustache [brace] belongs to follows a lone backslash: it is then output as it is written. */
-private fun escapedMustache(
-    text: CharSequence,
-    brace: Int,
-): Boolean {
-    val first = (brace downTo 1).firstOrNull { text[it - 1] != '{' } ?: return false
-    return text[first - 1] == '\\' && text.getOrNull(first - 2) != '\\'
-}
-
 /**
  * Two modes, text and tag. The mode at a restart offset is read back from the last `{{` or `}}` before it;
  * an escaped `\{{` and what a `{{{{raw}}}}` block holds are text.
@@ -66,11 +62,50 @@ private fun escapedMustache(
 class TemplateLexer(
     format: Format,
 ) : FmtLexer(format) {
+    private companion object {
+        const val TEXT_STOPS = "\"'/<=>\\{"
+        val COMMENT: Pattern = Pattern.compile(TEMPLATE_COMMENT)
+        val TAG_RULES = listOf(
+            Rule(TEMPLATE_STRING, Cat.STRING),
+            Rule(TEMPLATE_SEGMENT, Cat.VARIABLE),
+            Rule("""@[\w-]+""", Cat.META),
+            Rule("""-?\d+(?:\.\d+)?(?![\w-])""", Cat.NUMBER),
+            // possessive, as PARTIAL below (SECURITY-REPORT.md, S4)
+            Rule("""(?<=>[ \t]{0,8})[\w$-]+(?:[./][\w$-]+)*+""", Cat.FUNCTION),
+            Rule("""(?<![\w$./-])(?:false|null|true|undefined)(?![\w$.-])""", Cat.CONSTANT),
+            Rule("""(?<![\w$./-])(?:as|each|else|if|inline|this|unless|with)(?![\w$-]|=)""", Cat.KEYWORD),
+            Rule("""[A-Za-z_][\w-]*(?==)""", Cat.ATTRIBUTE),
+            Rule("""[A-Za-z_$][\w$-]*""", Cat.VARIABLE),
+        )
+        val TEXT_RULES = listOf(
+            Rule("""<!--[\s\S]*?(?:-->|\z)""", Cat.COMMENT),
+            Rule("""</?[A-Za-z][\w:-]*|/?>""", Cat.TAG),
+            Rule("""[A-Za-z_:@][\w:.-]*(?==["'{])""", Cat.ATTRIBUTE),
+            Rule("""(?<==)(?:"[^"{\n]*"|'[^'{\n]*')""", Cat.STRING),
+        )
+    }
+
     private var inside = false
     private var opensRaw = false
     private var raw = false
     private var tagRules: List<BoundRule> = emptyList()
     private var textRules: List<BoundRule> = emptyList()
+
+    override fun next(): IElementType {
+        val c = buf[pos]
+        if (c.isWhitespace()) {
+            while (pos < end && buf[pos].isWhitespace()) pos++
+            return TokenType.WHITE_SPACE
+        }
+        if (raw && !(buf.startsWith(TEMPLATE_RAW_OPEN, pos) && closesRaw(buf, pos))) return token(textToken())
+        if (c == '{' && pos + 1 < end && buf[pos + 1] == '{') return token(open())
+        if (inside) return token(tagToken(c))
+        if (c == '\\' && buf.startsWith("{{", pos + 1) && escapedMustache(buf, pos + 1)) {
+            pos += 1 + run('{', pos + 1)
+            return token(Cat.PUNCT)
+        }
+        return token(textToken())
+    }
 
     override fun start(
         buffer: CharSequence,
@@ -88,22 +123,6 @@ class TemplateLexer(
         tagRules = TAG_RULES.map { BoundRule(it, buffer) }
         textRules = TEXT_RULES.map { BoundRule(it, buffer) }
         super.start(buffer, startOffset, endOffset, initialState)
-    }
-
-    override fun next(): IElementType {
-        val c = buf[pos]
-        if (c.isWhitespace()) {
-            while (pos < end && buf[pos].isWhitespace()) pos++
-            return TokenType.WHITE_SPACE
-        }
-        if (raw && !(buf.startsWith(TEMPLATE_RAW_OPEN, pos) && closesRaw(buf, pos))) return token(textToken())
-        if (c == '{' && pos + 1 < end && buf[pos + 1] == '{') return token(open())
-        if (inside) return token(tagToken(c))
-        if (c == '\\' && buf.startsWith("{{", pos + 1) && escapedMustache(buf, pos + 1)) {
-            pos += 1 + run('{', pos + 1)
-            return token(Cat.PUNCT)
-        }
-        return token(textToken())
     }
 
     private fun closesRaw(
@@ -124,6 +143,11 @@ class TemplateLexer(
         inside = true
         return Cat.LBRACE
     }
+
+    private fun run(
+        c: Char,
+        from: Int = pos,
+    ): Int = (from until minOf(end, from + 4)).takeWhile { buf[it] == c }.size
 
     private fun tagToken(c: Char): Cat {
         if (c == '}' && run('}') >= 2) {
@@ -151,34 +175,14 @@ class TemplateLexer(
         while (pos < end && !buf[pos].isWhitespace() && buf[pos] !in TEXT_STOPS) pos++
         return Cat.PUNCT
     }
+}
 
-    private fun run(
-        c: Char,
-        from: Int = pos,
-    ): Int = (from until minOf(end, from + 4)).takeWhile { buf[it] == c }.size
+object Handlebars : TemplateFormat("Handlebars", "Handlebars", "hbs") {
+    override val blockComment = "{{!--" to "--}}"
+}
 
-    private companion object {
-        val COMMENT: Pattern = Pattern.compile(TEMPLATE_COMMENT)
-        const val TEXT_STOPS = "\"'/<=>\\{"
-        val TAG_RULES = listOf(
-            Rule(TEMPLATE_STRING, Cat.STRING),
-            Rule(TEMPLATE_SEGMENT, Cat.VARIABLE),
-            Rule("""@[\w-]+""", Cat.META),
-            Rule("""-?\d+(?:\.\d+)?(?![\w-])""", Cat.NUMBER),
-            // possessive, as PARTIAL below (SECURITY-REPORT.md, S4)
-            Rule("""(?<=>[ \t]{0,8})[\w$-]+(?:[./][\w$-]+)*+""", Cat.FUNCTION),
-            Rule("""(?<![\w$./-])(?:false|null|true|undefined)(?![\w$.-])""", Cat.CONSTANT),
-            Rule("""(?<![\w$./-])(?:as|each|else|if|inline|this|unless|with)(?![\w$-]|=)""", Cat.KEYWORD),
-            Rule("""[A-Za-z_][\w-]*(?==)""", Cat.ATTRIBUTE),
-            Rule("""[A-Za-z_$][\w$-]*""", Cat.VARIABLE),
-        )
-        val TEXT_RULES = listOf(
-            Rule("""<!--[\s\S]*?(?:-->|\z)""", Cat.COMMENT),
-            Rule("""</?[A-Za-z][\w:-]*|/?>""", Cat.TAG),
-            Rule("""[A-Za-z_:@][\w:.-]*(?==["'{])""", Cat.ATTRIBUTE),
-            Rule("""(?<==)(?:"[^"{\n]*"|'[^'{\n]*')""", Cat.STRING),
-        )
-    }
+object Mustache : TemplateFormat("Mustache", "Mustache", "mustache") {
+    override val blockComment = "{{!" to "}}"
 }
 
 object TemplateLinker : Linker() {
@@ -196,15 +200,6 @@ object TemplateLinker : Linker() {
     private val RAW = Regex("""\{{4}(?!/)[^{}]*\}{4}([\s\S]*?)(?=\{{4}/|\z)""")
     private val TAG = Regex("""\{{2,4}~?[ \t]*(#>|#\*|[#/^>&])?([^{}]*)\}{2,4}""")
     private val WORD = Regex("""[A-Za-z_$][\w$-]*""")
-
-    /** The tags a block's parameters are visible in, and the declaration key of each parameter. */
-    private class Scope(
-        val range: IntRange,
-        val start: Int,
-        val parameters: List<Pair<TextRange, String>>,
-    ) {
-        val keys = parameters.associate { (_, name) -> name to "param:$name@$start" }
-    }
 
     override fun links(
         text: CharSequence,
@@ -247,8 +242,15 @@ object TemplateLinker : Linker() {
         )
     }
 
-    /** Block parameters are keyed by offset: they mean nothing in another file. */
-    override fun scope(file: PsiFile): List<PsiFile> = listOf(file)
+    /** `{{> footer}}` names `footer.hbs` or `_footer.hbs`: the extension and the underscore stay out of the tag. */
+    override fun renamedPath(
+        old: String,
+        newName: String,
+    ): String {
+        val last = old.substringAfterLast('/')
+        val bare = newName.takeIf { '.' in last } ?: newName.substringBeforeLast('.')
+        return super.renamedPath(old, bare.takeIf { last.startsWith("_") } ?: bare.removePrefix("_"))
+    }
 
     /** A partial is registered by name, whatever its folder: the nearest file named like it, `_name` included. */
     override fun resolvePath(
@@ -268,14 +270,12 @@ object TemplateLinker : Linker() {
             ?.let { PsiManager.getInstance(file.project).findFile(it) }
     }
 
-    /** `{{> footer}}` names `footer.hbs` or `_footer.hbs`: the extension and the underscore stay out of the tag. */
-    override fun renamedPath(
-        old: String,
-        newName: String,
-    ): String {
-        val last = old.substringAfterLast('/')
-        val bare = newName.takeIf { '.' in last } ?: newName.substringBeforeLast('.')
-        return super.renamedPath(old, bare.takeIf { last.startsWith("_") } ?: bare.removePrefix("_"))
+    /** Block parameters are keyed by offset: they mean nothing in another file. */
+    override fun scope(file: PsiFile): List<PsiFile> = listOf(file)
+
+    private fun blockName(tag: MatchResult): String? {
+        if (tag.groupValues[1] == "#*") return "inline"
+        return BLOCK_NAME.find(tag.groupValues[2])?.value
     }
 
     private fun named(
@@ -318,8 +318,12 @@ object TemplateLinker : Linker() {
         return closed + open.map { it to textEnd }
     }
 
-    private fun blockName(tag: MatchResult): String? {
-        if (tag.groupValues[1] == "#*") return "inline"
-        return BLOCK_NAME.find(tag.groupValues[2])?.value
+    /** The tags a block's parameters are visible in, and the declaration key of each parameter. */
+    private class Scope(
+        val range: IntRange,
+        val start: Int,
+        val parameters: List<Pair<TextRange, String>>,
+    ) {
+        val keys = parameters.associate { (_, name) -> name to "param:$name@$start" }
     }
 }

@@ -8,9 +8,8 @@ import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.formats.config.Yaml
 
 /*
- * JSON references (`$ref`) as OpenAPI (v1/Swagger 1.2, v2/Swagger 2.0, v3.x), AsyncAPI and JSON Schema use them:
- * `#/components/schemas/Pet`, `common.yaml#/Error`, `./pet.yaml`, and the bare `Pet` of Swagger 1.2 models.
- * Targets are keys of YAML files (read here) or of JSON files (through [PointerTargets], with the JSON plugin).
+ * JSON references (`$ref`) of OpenAPI, Swagger, AsyncAPI and JSON Schema: `#/a/b`, `x.yaml#/Error`, `./pet.yaml`, `Pet`.
+ * The targets are keys of YAML files, or of JSON files through [PointerTargets] and the JSON plugin.
  */
 
 /** Finds the element a JSON pointer (`/a/b`, escaped segments) designates in a file of another language. */
@@ -24,14 +23,44 @@ interface PointerTargets {
 object Pointers {
     val EP: ExtensionPointName<PointerTargets> = ExtensionPointName.create("me.kevinlot.lite.pointerTargets")
 
-    fun escape(segment: String) = segment.replace("~", "~0").replace("/", "~1")
-
-    fun unescape(segment: String) = segment.replace("~1", "/").replace("~0", "~")
-
     private val FILE = Regex("""\.(?:ya?ml|json)$""", RegexOption.IGNORE_CASE)
 
     /** Where Swagger 1.2 models, Swagger 2.0 definitions and OpenAPI 3 schemas live (for a bare `Pet`). */
     private val BARE = listOf("/components/schemas/", "/definitions/", "/models/")
+
+    private val REF = Regex(
+        """(?:^|[\s{,])['"]?(?:\${'$'}ref|operationRef)['"]?[ \t]*:[ \t]*""" +
+            """(?:'([^'\n]*)'|"([^"\n]*)"|((?:[^\s'"#,{}\[\]]|\{[^}\s]*})[^\s,{}\[\]]*+(?:\{[^}\s]*}[^\s,{}\[\]]*+)*+))""",
+        RegexOption.MULTILINE,
+    )
+
+    /** Any quoted value that is a pointer (`mapping: { dog: '#/components/schemas/Dog' }`). */
+    private val POINTER_VALUE =
+        Regex(""":[ \t]*(?:'((?:[\w./-]+\.(?:ya?ml|json))?#/[^'\n]*)'|"((?:[\w./-]+\.(?:ya?ml|json))?#/[^"\n]*)")""")
+
+    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+    private val BLOCK_SCALAR = Regex("""^(?:&\S+\s+|!\S+\s+)*+[|>][-+0-9]*(?:\s+#.*)?$""")
+
+    private val KEY =
+        Regex(
+            """^("[^"\\]*+(?:\\.[^"\\]*+)*+"|'[^']*+(?:''[^']*+)*+'|[^\s#'"{\[\]},&*!|>%@`-][^:#\n]*?|-[^\s:#][^:#\n]*?)[ \t]*:(?=\s|$)""",
+        )
+
+    private val NO_VALUE = Regex("""^(?:&\S+|!\S+)(?:\s+#.*)?$""")
+
+    fun escape(segment: String) = segment.replace("~", "~0").replace("/", "~1")
+
+    fun find(
+        file: PsiFile,
+        pointer: String,
+    ): PsiElement? {
+        if (file is FmtFile && file.format == Yaml) {
+            val decl = Fmt.links(file).declared("key:$pointer").firstOrNull() ?: return null
+            val leaf = file.findElementAt(decl.range.startOffset)
+            return PsiTreeUtil.getParentOfType(leaf, FmtWord::class.java, false) ?: leaf
+        }
+        return EP.extensionList.firstNotNullOfOrNull { it.find(file, pointer) }
+    }
 
     /** What a rename of the target replaces in a reference [value]: its last pointer segment, else its file name. */
     fun nameRange(value: String): IntRange {
@@ -61,57 +90,17 @@ object Pointers {
         return listOfNotNull(find(file, "/" + pointer.removePrefix("/")))
     }
 
-    fun find(
+    /** A YAML linker part: every key is a target, every `$ref` a reference. */
+    fun resolveYaml(
         file: PsiFile,
-        pointer: String,
-    ): PsiElement? {
-        if (file is FmtFile && file.format == Yaml) {
-            val decl = Fmt.links(file).declared("key:$pointer").firstOrNull() ?: return null
-            val leaf = file.findElementAt(decl.range.startOffset)
-            return PsiTreeUtil.getParentOfType(leaf, FmtWord::class.java, false) ?: leaf
-        }
-        return EP.extensionList.firstNotNullOfOrNull { it.find(file, pointer) }
+        ref: Ref,
+        linker: Linker,
+    ): List<PsiElement>? {
+        val key = ref.keys.singleOrNull()?.takeIf { it.startsWith("ref:") } ?: return null
+        return resolve(file, key.removePrefix("ref:"), linker)
     }
 
-    private fun decode(s: String): String {
-        if ('%' !in s) return s
-        return runCatching { java.net.URLDecoder.decode(s.replace("+", "%2B"), Charsets.UTF_8) }.getOrDefault(s)
-    }
-
-    // ---------------------------------------------------------------- YAML
-
-    private val REF = Regex(
-        """(?:^|[\s{,])['"]?(?:\${'$'}ref|operationRef)['"]?[ \t]*:[ \t]*""" +
-            """(?:'([^'\n]*)'|"([^"\n]*)"|((?:[^\s'"#,{}\[\]]|\{[^}\s]*})[^\s,{}\[\]]*+(?:\{[^}\s]*}[^\s,{}\[\]]*+)*+))""",
-        RegexOption.MULTILINE,
-    )
-
-    /** Any quoted value that is a pointer (`mapping: { dog: '#/components/schemas/Dog' }`). */
-    private val POINTER_VALUE =
-        Regex(""":[ \t]*(?:'((?:[\w./-]+\.(?:ya?ml|json))?#/[^'\n]*)'|"((?:[\w./-]+\.(?:ya?ml|json))?#/[^"\n]*)")""")
-
-    fun yamlRefs(text: CharSequence): List<Ref> {
-        val out = linkedMapOf<Int, Ref>()
-        for (m in REF.findAll(text) + POINTER_VALUE.findAll(text)) {
-            val g = m.groups.drop(1).firstOrNull { it != null } ?: continue
-            if (g.value.isEmpty()) continue
-            val start = g.range.first
-            val name = nameRange(g.value)
-            out.putIfAbsent(
-                start,
-                Ref(TextRange(start, g.range.last + 1), listOf("ref:" + g.value), TextRange(start + name.first, start + name.last + 1)),
-            )
-        }
-        return out.values.toList()
-    }
-
-    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
-    private val BLOCK_SCALAR = Regex("""^(?:&\S+\s+|!\S+\s+)*+[|>][-+0-9]*(?:\s+#.*)?$""")
-    private val KEY =
-        Regex(
-            """^("[^"\\]*+(?:\\.[^"\\]*+)*+"|'[^']*+(?:''[^']*+)*+'|[^\s#'"{\[\]},&*!|>%@`-][^:#\n]*?|-[^\s:#][^:#\n]*?)[ \t]*:(?=\s|$)""",
-        )
-    private val NO_VALUE = Regex("""^(?:&\S+|!\S+)(?:\s+#.*)?$""")
+    fun unescape(segment: String) = segment.replace("~1", "/").replace("~0", "~")
 
     /** Block-mapping keys of a YAML text with their JSON pointer (`/paths/~1pets/get`, `/tags/0/name`). */
     fun yamlKeys(text: CharSequence): List<Pair<TextRange, String>> {
@@ -173,13 +162,23 @@ object Pointers {
         return out
     }
 
-    /** A YAML linker part: every key is a target, every `$ref` a reference. */
-    fun resolveYaml(
-        file: PsiFile,
-        ref: Ref,
-        linker: Linker,
-    ): List<PsiElement>? {
-        val key = ref.keys.singleOrNull()?.takeIf { it.startsWith("ref:") } ?: return null
-        return resolve(file, key.removePrefix("ref:"), linker)
+    fun yamlRefs(text: CharSequence): List<Ref> {
+        val out = linkedMapOf<Int, Ref>()
+        for (m in REF.findAll(text) + POINTER_VALUE.findAll(text)) {
+            val g = m.groups.drop(1).firstOrNull { it != null } ?: continue
+            if (g.value.isEmpty()) continue
+            val start = g.range.first
+            val name = nameRange(g.value)
+            out.putIfAbsent(
+                start,
+                Ref(TextRange(start, g.range.last + 1), listOf("ref:" + g.value), TextRange(start + name.first, start + name.last + 1)),
+            )
+        }
+        return out.values.toList()
+    }
+
+    private fun decode(s: String): String {
+        if ('%' !in s) return s
+        return runCatching { java.net.URLDecoder.decode(s.replace("+", "%2B"), Charsets.UTF_8) }.getOrDefault(s)
     }
 }

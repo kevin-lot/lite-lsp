@@ -1,3 +1,5 @@
+// Layout and painting of a [Diagram] with Java2D: a layered graph, a sequence chart or a pie. Plain, not pretty.
+
 package me.kevinlot.lite.markdown
 
 import java.awt.BasicStroke
@@ -21,7 +23,29 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-// Layout and painting of a [Diagram] with Java2D: a layered graph, a sequence chart or a pie. Plain, not pretty.
+private const val MARGIN = 16.0
+
+private const val MAX_LABEL_GAP = 150.0
+
+private const val MAX_NODES = 300
+
+/** 64 MB of RGB pixels: a larger diagram shows as code, so a Markdown file cannot fill the memory (SECURITY-REPORT.md, S9). */
+private const val MAX_PIXELS = 16_000_000L
+
+private const val MAX_SLICES = 100
+private const val MAX_STEPS = 500
+
+private const val NODE_GAP = 28.0
+private const val SCALE = 2
+private val DASH = BasicStroke(1.2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, floatArrayOf(5f, 4f), 0f)
+private val SOLID = BasicStroke(1.2f)
+
+/** [image] holds [SCALE] pixels per unit of [width] and [height], for sharp text on dense screens. */
+internal class DiagramImage(
+    val image: BufferedImage,
+    val width: Int,
+    val height: Int,
+)
 
 internal class DiagramStyle(
     val font: Font,
@@ -39,57 +63,10 @@ internal class DiagramStyle(
     ) = Color((a.red + (b.red - a.red) * t).toInt(), (a.green + (b.green - a.green) * t).toInt(), (a.blue + (b.blue - a.blue) * t).toInt())
 }
 
-/** [image] holds [SCALE] pixels per unit of [width] and [height], for sharp text on dense screens. */
-internal class DiagramImage(
-    val image: BufferedImage,
-    val width: Int,
-    val height: Int,
-)
-
-private const val SCALE = 2
-private const val MARGIN = 16.0
-private const val MAX_LABEL_GAP = 150.0
-private const val MAX_NODES = 300
-
-/** 64 MB of RGB pixels: a larger diagram shows as code, so a Markdown file cannot fill the memory (SECURITY-REPORT.md, S9). */
-private const val MAX_PIXELS = 16_000_000L
-private const val MAX_SLICES = 100
-private const val MAX_STEPS = 500
-private const val NODE_GAP = 28.0
-private val DASH = BasicStroke(1.2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, floatArrayOf(5f, 4f), 0f)
-private val SOLID = BasicStroke(1.2f)
-
-/** A drawing whose size is known before it is painted. */
-private class Scene(
-    val width: Double,
-    val height: Double,
-    val paint: (Graphics2D) -> Unit,
-)
-
-private class Label(
-    text: String,
-    metrics: FontMetrics,
-) {
-    val lines = text.split('\n')
-    val lineHeight = metrics.height.toDouble()
-    val ascent = metrics.ascent.toDouble()
-    val widths = lines.map { metrics.stringWidth(it).toDouble() }
-    val width = widths.maxOrNull() ?: 0.0
-    val height = lineHeight * lines.size
-
-    /** Each line centered on [cx], the block centered on [cy]. */
-    fun draw(
-        g: Graphics2D,
-        cx: Double,
-        cy: Double,
-    ) {
-        lines.forEachIndexed { i, line ->
-            g.drawString(line, (cx - widths[i] / 2).toFloat(), (cy - height / 2 + i * lineHeight + ascent).toFloat())
-        }
-    }
-}
-
 internal object MdDiagram {
+    private val PALETTE = listOf(0x4E79A7, 0xF28E2B, 0xE15759, 0x76B7B2, 0x59A14F, 0xEDC948, 0xB07AA1, 0xFF9DA7, 0x9C755F, 0xBAB0AC)
+        .map(::Color)
+
     fun paint(
         diagram: Diagram,
         style: DiagramStyle,
@@ -121,25 +98,45 @@ internal object MdDiagram {
         return DiagramImage(image, width, height)
     }
 
-    // ---------------------------------------------------------------- graph
+    /** [horizontally] when the ranks run left to right, [vertically] when they run down. */
+    private fun along(
+        horizontal: Boolean,
+        horizontally: Double,
+        vertically: Double,
+    ): Double = when {
+        horizontal -> horizontally
+        else -> vertically
+    }
 
-    /** A node box: [main] runs along the ranks (down, or right when horizontal), [cross] across them. */
-    private class Box(
-        val node: DNode,
-        val label: Label,
+    private fun arrowHead(
+        g: Graphics2D,
+        x1: Double,
+        y1: Double,
+        x2: Double,
+        y2: Double,
     ) {
-        val width = when (node.shape) {
-            Shape.DIAMOND -> label.width * 1.5 + 28
-            Shape.POINT -> 16.0
-            else -> label.width + 28
+        val angle = atan2(y2 - y1, x2 - x1)
+        val head = Path2D.Double().apply {
+            moveTo(x2, y2)
+            lineTo(x2 - 9 * cos(angle - 0.4), y2 - 9 * sin(angle - 0.4))
+            lineTo(x2 - 9 * cos(angle + 0.4), y2 - 9 * sin(angle + 0.4))
+            closePath()
         }
-        val height = when (node.shape) {
-            Shape.DIAMOND -> label.height * 1.6 + 18
-            Shape.POINT -> 16.0
-            else -> label.height + 18
-        }
-        var x = 0.0
-        var y = 0.0
+        g.fill(head)
+    }
+
+    /** Where the segment from the center of [box] to ([tx], [ty]) leaves its bounding rectangle. */
+    private fun border(
+        box: Box,
+        tx: Double,
+        ty: Double,
+    ): Pair<Double, Double> {
+        val dx = tx - box.x
+        val dy = ty - box.y
+        if (dx == 0.0 && dy == 0.0) return box.x to box.y
+        // a division by zero gives infinity, which min() then ignores
+        val t = min(box.width / 2 / abs(dx), box.height / 2 / abs(dy))
+        return box.x + dx * t to box.y + dy * t
     }
 
     private fun graph(
@@ -192,31 +189,11 @@ internal object MdDiagram {
         }
     }
 
-    /** The rank of a node is one more than its deepest predecessor; an edge closing a cycle does not count. */
-    private fun ranks(
-        ids: List<String>,
-        edges: List<DEdge>,
-    ): Map<String, Int> {
-        val next = edges.filter { it.from != it.to }.groupBy({ it.from }, { it.to })
-        val rank = LinkedHashMap<String, Int>()
-        val open = HashSet<String>()
-        val done = LinkedHashSet<String>()
-        val forward = ArrayList<Pair<String, String>>()
-
-        fun visit(id: String) {
-            open += id
-            next[id].orEmpty().filter { it !in open }.forEach { to ->
-                forward += id to to
-                if (to !in done) visit(to)
-            }
-            open -= id
-            done += id
-        }
-        ids.filter { it !in done }.forEach { if (it !in done) visit(it) }
-        val incoming = forward.groupBy({ it.second }, { it.first })
-        done.reversed().forEach { id -> rank[id] = incoming[id].orEmpty().maxOfOrNull { (rank[it] ?: 0) + 1 } ?: 0 }
-        return rank
-    }
+    private fun noteCenter(
+        note: Step.Note,
+        index: Map<String, Int>,
+        centers: List<Double>,
+    ): Double = note.over.mapNotNull { index[it] }.map { centers[it] }.ifEmpty { listOf(centers.first()) }.average()
 
     /** Layers by rank; inside a layer, nodes follow the average position of their neighbours in the layer before. */
     private fun ordered(
@@ -237,52 +214,6 @@ internal object MdDiagram {
                 .map { it.value }
             placed.plusElement(sorted)
         }
-    }
-
-    /** Each layer is packed, then centered on the widest one. */
-    private fun place(
-        layers: List<List<Box>>,
-        slots: Map<Box, Double>,
-        horizontal: Boolean,
-        lead: Double,
-        rankGap: Double,
-    ) {
-        fun mainSize(b: Box) = along(horizontal, b.width, b.height)
-
-        fun crossSize(b: Box) = slots.getValue(b)
-
-        fun extent(layer: List<Box>) = layer.sumOf(::crossSize) + NODE_GAP * (layer.size - 1)
-        val widest = layers.maxOf(::extent)
-        layers.fold(
-            MARGIN + lead,
-        ) { offset, layer ->
-            val thickness = layer.maxOf(::mainSize)
-            layer.fold(
-                MARGIN + (widest - extent(layer)) / 2,
-            ) { free, box ->
-                val cross = free + crossSize(box) / 2
-                val main = offset + thickness / 2
-                box.x = along(horizontal, main, cross)
-                box.y = along(horizontal, cross, main)
-                free + crossSize(box) + NODE_GAP
-            }
-            offset + thickness + rankGap
-        }
-    }
-
-    /** [horizontally] when the ranks run left to right, [vertically] when they run down. */
-    private fun along(
-        horizontal: Boolean,
-        horizontally: Double,
-        vertically: Double,
-    ): Double = when {
-        horizontal -> horizontally
-        else -> vertically
-    }
-
-    private fun stroke(dashed: Boolean): BasicStroke = when {
-        dashed -> DASH
-        else -> SOLID
     }
 
     private fun paintBox(
@@ -345,38 +276,164 @@ internal object MdDiagram {
         label.draw(g, cx, cy)
     }
 
-    /** Where the segment from the center of [box] to ([tx], [ty]) leaves its bounding rectangle. */
-    private fun border(
-        box: Box,
-        tx: Double,
-        ty: Double,
-    ): Pair<Double, Double> {
-        val dx = tx - box.x
-        val dy = ty - box.y
-        if (dx == 0.0 && dy == 0.0) return box.x to box.y
-        // a division by zero gives infinity, which min() then ignores
-        val t = min(box.width / 2 / abs(dx), box.height / 2 / abs(dy))
-        return box.x + dx * t to box.y + dy * t
-    }
-
-    private fun arrowHead(
+    private fun paintMessage(
         g: Graphics2D,
-        x1: Double,
-        y1: Double,
-        x2: Double,
-        y2: Double,
+        style: DiagramStyle,
+        message: Step.Message,
+        label: Label,
+        textY: Double,
+        lineY: Double,
+        from: Double,
+        to: Double,
     ) {
-        val angle = atan2(y2 - y1, x2 - x1)
-        val head = Path2D.Double().apply {
-            moveTo(x2, y2)
-            lineTo(x2 - 9 * cos(angle - 0.4), y2 - 9 * sin(angle - 0.4))
-            lineTo(x2 - 9 * cos(angle + 0.4), y2 - 9 * sin(angle + 0.4))
-            closePath()
+        g.color = style.line
+        g.stroke = stroke(message.dashed)
+        if (from == to) {
+            val loop = Path2D.Double().apply {
+                moveTo(from, lineY - 12)
+                lineTo(from + 30, lineY - 12)
+                lineTo(from + 30, lineY)
+                lineTo(from, lineY)
+            }
+            g.draw(loop)
+            g.stroke = SOLID
+            arrowHead(g, from + 30, lineY, from, lineY)
+            g.color = style.foreground
+            label.draw(g, from + 38 + label.width / 2, textY)
+            return
         }
-        g.fill(head)
+        g.draw(Line2D.Double(from, lineY, to, lineY))
+        g.stroke = SOLID
+        if (message.arrow) arrowHead(g, from, lineY, to, lineY)
+        g.color = style.foreground
+        label.draw(g, (from + to) / 2, textY)
     }
 
-    // ---------------------------------------------------------------- sequence
+    private fun paintStep(
+        g: Graphics2D,
+        style: DiagramStyle,
+        step: Step,
+        label: Label,
+        top: Double,
+        index: Map<String, Int>,
+        centers: List<Double>,
+        width: Double,
+    ) {
+        val textY = top + label.height / 2
+        val lineY = top + label.height + 6
+        when (step) {
+            is Step.Divider -> {
+                g.color = style.line
+                g.stroke = DASH
+                g.draw(Line2D.Double(MARGIN / 2, lineY, width - MARGIN / 2, lineY))
+                g.stroke = SOLID
+                g.color = style.foreground
+                label.draw(g, MARGIN + label.width / 2, textY)
+            }
+            is Step.Message -> {
+                paintMessage(g, style, step, label, textY, lineY, centers[index.getValue(step.from)], centers[index.getValue(step.to)])
+            }
+            is Step.Note -> {
+                val cx = noteCenter(step, index, centers)
+                val box = Rectangle2D.Double(cx - label.width / 2 - 8, top - 3, label.width + 16, label.height + 8)
+                g.color = style.note
+                g.fill(box)
+                g.color = style.line
+                g.draw(box)
+                g.color = style.foreground
+                label.draw(g, cx, textY + 1)
+            }
+        }
+    }
+
+    private fun pie(
+        diagram: Diagram.Pie,
+        style: DiagramStyle,
+        metrics: FontMetrics,
+    ): Scene? {
+        if (diagram.slices.size > MAX_SLICES) return null
+        val total = diagram.slices.sumOf { it.second }
+        if (total <= 0.0) return null
+        val title = Label(diagram.title, metrics)
+        val legend = diagram.slices.map { (name, value) -> Label("$name (${(value * 100 / total).roundToInt()}%)", metrics) }
+        val top = MARGIN + (title.height + 10).takeIf { diagram.title.isNotEmpty() }.let { it ?: 0.0 }
+        val diameter = max(160.0, legend.sumOf { it.height + 6 })
+        val legendX = MARGIN + diameter + 24
+        val width = max(legendX + 20 + (legend.maxOfOrNull { it.width } ?: 0.0), MARGIN + title.width) + MARGIN
+        val starts = diagram.slices.runningFold(90.0) { angle, (_, value) -> angle - value * 360 / total }
+        return Scene(
+            width,
+            top + diameter + MARGIN,
+        ) { g ->
+            g.color = style.foreground
+            if (diagram.title.isNotEmpty()) title.draw(g, MARGIN + title.width / 2, MARGIN + title.height / 2)
+            diagram.slices.forEachIndexed { i, (_, value) ->
+                g.color = PALETTE[i % PALETTE.size]
+                g.fill(Arc2D.Double(MARGIN, top, diameter, diameter, starts[i], -value * 360 / total, Arc2D.PIE))
+                val rowY = top + i * (legend[i].height + 6)
+                g.fill(Rectangle2D.Double(legendX, rowY + 2, 12.0, 12.0))
+                g.color = style.foreground
+                legend[i].draw(g, legendX + 20 + legend[i].width / 2, rowY + legend[i].height / 2)
+            }
+        }
+    }
+
+    /** Each layer is packed, then centered on the widest one. */
+    private fun place(
+        layers: List<List<Box>>,
+        slots: Map<Box, Double>,
+        horizontal: Boolean,
+        lead: Double,
+        rankGap: Double,
+    ) {
+        fun mainSize(b: Box) = along(horizontal, b.width, b.height)
+
+        fun crossSize(b: Box) = slots.getValue(b)
+
+        fun extent(layer: List<Box>) = layer.sumOf(::crossSize) + NODE_GAP * (layer.size - 1)
+        val widest = layers.maxOf(::extent)
+        layers.fold(
+            MARGIN + lead,
+        ) { offset, layer ->
+            val thickness = layer.maxOf(::mainSize)
+            layer.fold(
+                MARGIN + (widest - extent(layer)) / 2,
+            ) { free, box ->
+                val cross = free + crossSize(box) / 2
+                val main = offset + thickness / 2
+                box.x = along(horizontal, main, cross)
+                box.y = along(horizontal, cross, main)
+                free + crossSize(box) + NODE_GAP
+            }
+            offset + thickness + rankGap
+        }
+    }
+
+    /** The rank of a node is one more than its deepest predecessor; an edge closing a cycle does not count. */
+    private fun ranks(
+        ids: List<String>,
+        edges: List<DEdge>,
+    ): Map<String, Int> {
+        val next = edges.filter { it.from != it.to }.groupBy({ it.from }, { it.to })
+        val rank = LinkedHashMap<String, Int>()
+        val open = HashSet<String>()
+        val done = LinkedHashSet<String>()
+        val forward = ArrayList<Pair<String, String>>()
+
+        fun visit(id: String) {
+            open += id
+            next[id].orEmpty().filter { it !in open }.forEach { to ->
+                forward += id to to
+                if (to !in done) visit(to)
+            }
+            open -= id
+            done += id
+        }
+        ids.filter { it !in done }.forEach { if (it !in done) visit(it) }
+        val incoming = forward.groupBy({ it.second }, { it.first })
+        done.reversed().forEach { id -> rank[id] = incoming[id].orEmpty().maxOfOrNull { (rank[it] ?: 0) + 1 } ?: 0 }
+        return rank
+    }
 
     private fun sequence(
         diagram: Diagram.Sequence,
@@ -435,122 +492,63 @@ internal object MdDiagram {
         }
     }
 
+    private fun stroke(dashed: Boolean): BasicStroke = when {
+        dashed -> DASH
+        else -> SOLID
+    }
+
     private fun text(step: Step): String = when (step) {
         is Step.Divider -> "[${step.text}]"
         is Step.Message -> step.text
         is Step.Note -> step.text
     }
 
-    private fun noteCenter(
-        note: Step.Note,
-        index: Map<String, Int>,
-        centers: List<Double>,
-    ): Double = note.over.mapNotNull { index[it] }.map { centers[it] }.ifEmpty { listOf(centers.first()) }.average()
-
-    private fun paintStep(
-        g: Graphics2D,
-        style: DiagramStyle,
-        step: Step,
-        label: Label,
-        top: Double,
-        index: Map<String, Int>,
-        centers: List<Double>,
-        width: Double,
+    /** A node box: [main] runs along the ranks (down, or right when horizontal), [cross] across them. */
+    private class Box(
+        val node: DNode,
+        val label: Label,
     ) {
-        val textY = top + label.height / 2
-        val lineY = top + label.height + 6
-        when (step) {
-            is Step.Divider -> {
-                g.color = style.line
-                g.stroke = DASH
-                g.draw(Line2D.Double(MARGIN / 2, lineY, width - MARGIN / 2, lineY))
-                g.stroke = SOLID
-                g.color = style.foreground
-                label.draw(g, MARGIN + label.width / 2, textY)
-            }
-            is Step.Message -> {
-                paintMessage(g, style, step, label, textY, lineY, centers[index.getValue(step.from)], centers[index.getValue(step.to)])
-            }
-            is Step.Note -> {
-                val cx = noteCenter(step, index, centers)
-                val box = Rectangle2D.Double(cx - label.width / 2 - 8, top - 3, label.width + 16, label.height + 8)
-                g.color = style.note
-                g.fill(box)
-                g.color = style.line
-                g.draw(box)
-                g.color = style.foreground
-                label.draw(g, cx, textY + 1)
-            }
+        val width = when (node.shape) {
+            Shape.DIAMOND -> label.width * 1.5 + 28
+            Shape.POINT -> 16.0
+            else -> label.width + 28
         }
+        val height = when (node.shape) {
+            Shape.DIAMOND -> label.height * 1.6 + 18
+            Shape.POINT -> 16.0
+            else -> label.height + 18
+        }
+        var x = 0.0
+        var y = 0.0
     }
+}
 
-    private fun paintMessage(
+private class Label(
+    text: String,
+    metrics: FontMetrics,
+) {
+    val lines = text.split('\n')
+    val lineHeight = metrics.height.toDouble()
+    val ascent = metrics.ascent.toDouble()
+    val widths = lines.map { metrics.stringWidth(it).toDouble() }
+    val width = widths.maxOrNull() ?: 0.0
+    val height = lineHeight * lines.size
+
+    /** Each line centered on [cx], the block centered on [cy]. */
+    fun draw(
         g: Graphics2D,
-        style: DiagramStyle,
-        message: Step.Message,
-        label: Label,
-        textY: Double,
-        lineY: Double,
-        from: Double,
-        to: Double,
+        cx: Double,
+        cy: Double,
     ) {
-        g.color = style.line
-        g.stroke = stroke(message.dashed)
-        if (from == to) {
-            val loop = Path2D.Double().apply {
-                moveTo(from, lineY - 12)
-                lineTo(from + 30, lineY - 12)
-                lineTo(from + 30, lineY)
-                lineTo(from, lineY)
-            }
-            g.draw(loop)
-            g.stroke = SOLID
-            arrowHead(g, from + 30, lineY, from, lineY)
-            g.color = style.foreground
-            label.draw(g, from + 38 + label.width / 2, textY)
-            return
-        }
-        g.draw(Line2D.Double(from, lineY, to, lineY))
-        g.stroke = SOLID
-        if (message.arrow) arrowHead(g, from, lineY, to, lineY)
-        g.color = style.foreground
-        label.draw(g, (from + to) / 2, textY)
-    }
-
-    // ---------------------------------------------------------------- pie
-
-    private val PALETTE = listOf(0x4E79A7, 0xF28E2B, 0xE15759, 0x76B7B2, 0x59A14F, 0xEDC948, 0xB07AA1, 0xFF9DA7, 0x9C755F, 0xBAB0AC)
-        .map(::Color)
-
-    private fun pie(
-        diagram: Diagram.Pie,
-        style: DiagramStyle,
-        metrics: FontMetrics,
-    ): Scene? {
-        if (diagram.slices.size > MAX_SLICES) return null
-        val total = diagram.slices.sumOf { it.second }
-        if (total <= 0.0) return null
-        val title = Label(diagram.title, metrics)
-        val legend = diagram.slices.map { (name, value) -> Label("$name (${(value * 100 / total).roundToInt()}%)", metrics) }
-        val top = MARGIN + (title.height + 10).takeIf { diagram.title.isNotEmpty() }.let { it ?: 0.0 }
-        val diameter = max(160.0, legend.sumOf { it.height + 6 })
-        val legendX = MARGIN + diameter + 24
-        val width = max(legendX + 20 + (legend.maxOfOrNull { it.width } ?: 0.0), MARGIN + title.width) + MARGIN
-        val starts = diagram.slices.runningFold(90.0) { angle, (_, value) -> angle - value * 360 / total }
-        return Scene(
-            width,
-            top + diameter + MARGIN,
-        ) { g ->
-            g.color = style.foreground
-            if (diagram.title.isNotEmpty()) title.draw(g, MARGIN + title.width / 2, MARGIN + title.height / 2)
-            diagram.slices.forEachIndexed { i, (_, value) ->
-                g.color = PALETTE[i % PALETTE.size]
-                g.fill(Arc2D.Double(MARGIN, top, diameter, diameter, starts[i], -value * 360 / total, Arc2D.PIE))
-                val rowY = top + i * (legend[i].height + 6)
-                g.fill(Rectangle2D.Double(legendX, rowY + 2, 12.0, 12.0))
-                g.color = style.foreground
-                legend[i].draw(g, legendX + 20 + legend[i].width / 2, rowY + legend[i].height / 2)
-            }
+        lines.forEachIndexed { i, line ->
+            g.drawString(line, (cx - widths[i] / 2).toFloat(), (cy - height / 2 + i * lineHeight + ascent).toFloat())
         }
     }
 }
+
+/** A drawing whose size is known before it is painted. */
+private class Scene(
+    val width: Double,
+    val height: Double,
+    val paint: (Graphics2D) -> Unit,
+)

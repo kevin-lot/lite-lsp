@@ -26,18 +26,17 @@ import me.kevinlot.lite.formats.infra.lineEnd
 import me.kevinlot.lite.formats.range
 
 /**
- * just (justfile): `{{name}}` and `$name` in recipe bodies, expressions of assignments, parameter defaults and
- * dependency arguments → the recipe's parameter, else the variable; dependencies and `alias` → recipes (`foo::recipe` → `mod foo`);
- * `import 'x.just'` and `mod name` → file.
+ * just: `{{name}}` and `$name` → the recipe parameter, else the variable; dependencies and `alias` → recipes.
+ * `foo::recipe` → the recipe of `mod foo`; `import` and `mod` → the file. docs/languages.md has the full list.
  */
 object Just : Format("Just", "Just", "just") {
-    override val nameCategories = super.nameCategories + Cat.TEXT
-    override val lineComment = "#"
-
     // possessive: a name given back char by char, each time with a scan of the line, is quadratic (SECURITY-REPORT.md, S24)
     private const val ID = """[A-Za-z_][\w-]*+"""
     private const val PARENS = """\([^()]*+(?:\([^()]*+\)[^()]*+)*+\)"""
+
     private const val PATH = """$ID(?:::$ID)*+"""
+    override val nameCategories = super.nameCategories + Cat.TEXT
+    override val lineComment = "#"
     private val KEYWORDS = setOf("if", "else", "true", "false", "alias", "export", "unexport", "import", "mod", "set")
     private val ALIAS = Regex("""^alias\s+($ID)\s*:=\s*($PATH)""")
     private val ASSIGNMENT = Regex("""^(?:export\s+)?($ID)\s*:=(.*)""")
@@ -74,35 +73,6 @@ object Just : Format("Just", "Just", "just") {
         Rule("""\$$ID""", Cat.VARIABLE),
         Rule(""":=|&&|==|!=|=~|\|\||\+|/""", Cat.OPERATOR),
     )
-
-    /** The body of a recipe (the indented lines under its header) is one token. */
-    override fun lexer(): FmtLexer {
-        return object : FmtLexer(this) {
-            override fun next(): IElementType {
-                pos = bodyEnd() ?: return super.next()
-                return token(Cat.TEXT)
-            }
-
-            private fun bodyEnd(): Int? {
-                val line = lineStart()
-                if (pos == line || buf[pos].isWhitespace() || !onlyIndentBefore() || !underHeader(line)) return null
-                val last = generateSequence(line) { start -> (lineEnd(start, buf) + 1).takeIf { it < end && inBody(it) } }
-                    .last { buf.subSequence(it, lineEnd(it, buf)).isNotBlank() }
-                return lineEnd(last, buf).coerceAtMost(end)
-            }
-
-            private fun inBody(lineStart: Int): Boolean {
-                return buf[lineStart] == ' ' || buf[lineStart] == '\t' || buf.subSequence(lineStart, lineEnd(lineStart, buf)).isBlank()
-            }
-
-            /** The line above (blank ones aside) is a recipe header: an indented line elsewhere continues an expression. */
-            private fun underHeader(lineStart: Int): Boolean {
-                val end = (lineStart - 1 downTo 0).firstOrNull { !buf[it].isWhitespace() }?.plus(1) ?: return false
-                val header = buf.subSequence(buf.lastIndexOf('\n', end - 1) + 1, end).toString()
-                return !header.first().isWhitespace() && colonOf(header) != null
-            }
-        }
-    }
 
     override val scripts = object : ScriptRules() {
         private val shebang = Regex("""#!.*""")
@@ -239,6 +209,21 @@ object Just : Format("Just", "Just", "just") {
             return Links(decls, refs, paths)
         }
 
+        /** `foo` of `foo::recipe` → the name in `mod foo`, which is no declaration: Ctrl+Click on it opens the module. */
+        override fun resolve(
+            file: PsiFile,
+            ref: Ref,
+        ): List<PsiElement>? {
+            val module = ref.keys.firstOrNull()?.takeIf { it.startsWith("mod:") }?.removePrefix("mod:") ?: return null
+            return Fmt.scope(file).flatMap { f ->
+                MODULE_NAME
+                    .findAll(f.text)
+                    .map { it.group(1) }
+                    .filter { it.value == module }
+                    .mapNotNull { f.findElementAt(it.range.first)?.parent }
+            }
+        }
+
         /** `mod name` → `name.just`, `name/mod.just`, `name/justfile`… (an explicit path may be a folder too). */
         override fun resolvePath(
             file: PsiFile,
@@ -256,28 +241,39 @@ object Just : Format("Just", "Just", "just") {
             return listOf(file) +
                 Fmt.links(file).paths.filter { !it.path.startsWith("mod:") }.mapNotNull { resolvePath(file, it.path) as? PsiFile }
         }
+    }
 
-        /** `foo` of `foo::recipe` → the name in `mod foo`, which is no declaration: Ctrl+Click on it opens the module. */
-        override fun resolve(
-            file: PsiFile,
-            ref: Ref,
-        ): List<PsiElement>? {
-            val module = ref.keys.firstOrNull()?.takeIf { it.startsWith("mod:") }?.removePrefix("mod:") ?: return null
-            return Fmt.scope(file).flatMap { f ->
-                MODULE_NAME
-                    .findAll(f.text)
-                    .map { it.group(1) }
-                    .filter { it.value == module }
-                    .mapNotNull { f.findElementAt(it.range.first)?.parent }
+    /** The body of a recipe (the indented lines under its header) is one token. */
+    override fun lexer(): FmtLexer {
+        return object : FmtLexer(this) {
+            override fun next(): IElementType {
+                pos = bodyEnd() ?: return super.next()
+                return token(Cat.TEXT)
+            }
+
+            private fun bodyEnd(): Int? {
+                val line = lineStart()
+                if (pos == line || buf[pos].isWhitespace() || !onlyIndentBefore() || !underHeader(line)) return null
+                val last = generateSequence(line) { start -> (lineEnd(start, buf) + 1).takeIf { it < end && inBody(it) } }
+                    .last { buf.subSequence(it, lineEnd(it, buf)).isNotBlank() }
+                return lineEnd(last, buf).coerceAtMost(end)
+            }
+
+            private fun inBody(lineStart: Int): Boolean {
+                return buf[lineStart] == ' ' || buf[lineStart] == '\t' || buf.subSequence(lineStart, lineEnd(lineStart, buf)).isBlank()
+            }
+
+            /** The line above (blank ones aside) is a recipe header: an indented line elsewhere continues an expression. */
+            private fun underHeader(lineStart: Int): Boolean {
+                val end = (lineStart - 1 downTo 0).firstOrNull { !buf[it].isWhitespace() }?.plus(1) ?: return false
+                val header = buf.subSequence(buf.lastIndexOf('\n', end - 1) + 1, end).toString()
+                return !header.first().isWhitespace() && colonOf(header) != null
             }
         }
     }
 
     /** [s] at the same offsets, without its strings (blanked) nor its comment. */
     private fun code(s: String) = STRING.replace(s) { " ".repeat(it.value.length) }.substringBefore('#')
-
-    /** How many brackets [s] opens without closing them: the expression goes on over the next lines. */
-    private fun unclosed(s: String) = code(s).let { c -> c.count { it in "({[" } - c.count { it in ")}]" } }
 
     /** The header's `:` (not `:=`, not inside quotes or parentheses), or null when the line is no recipe. */
     private fun colonOf(s: String): Int? {
@@ -295,4 +291,7 @@ object Just : Format("Just", "Just", "just") {
         }
         return null
     }
+
+    /** How many brackets [s] opens without closing them: the expression goes on over the next lines. */
+    private fun unclosed(s: String) = code(s).let { c -> c.count { it in "({[" } - c.count { it in ")}]" } }
 }

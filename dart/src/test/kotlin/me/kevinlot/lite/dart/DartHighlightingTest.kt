@@ -4,8 +4,6 @@ import me.kevinlot.lite.core.annotated
 
 /** Colors and editor helpers (comments, rainbow brackets). */
 class DartHighlightingTest : DartTestCase() {
-    private fun annotated(code: String) = myFixture.annotated("a.dart", code, "DART_")
-
     /** Without resolve: a name written like a type is one (a constructor call, a static access); a member after a dot is a field. */
     fun `test a widget is colored by kind`() = assertEquals(
         "import:KEYWORD as:KEYWORD Mode:CLASS off:CONSTANT on:CONSTANT Badge:CLASS T:CLASS StatelessWidget:TYPE " +
@@ -63,4 +61,6 @@ class DartHighlightingTest : DartTestCase() {
             ),
         )
     }
+
+    private fun annotated(code: String) = myFixture.annotated("a.dart", code, "DART_")
 }

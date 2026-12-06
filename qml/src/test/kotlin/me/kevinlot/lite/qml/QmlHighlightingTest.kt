@@ -5,7 +5,9 @@ import me.kevinlot.lite.core.annotated
 
 /** Colors and editor helpers (comments, rainbow brackets). */
 class QmlHighlightingTest : QmlTestCase() {
-    private fun annotated(code: String) = myFixture.annotated("Main.qml", code, "QML_", "TS_KEYWORD")
+    fun `test a soft keyword of an expression keeps the JavaScript color`() {
+        assertEquals("Item:TYPE onMoved:HANDLER of:TS_KEYWORD", annotated("Item {\n  onMoved: { for (const a of []) {} }\n}"))
+    }
 
     fun `test comment line`() {
         myFixture.configureByText("Main.qml", "Item {\n  wid<caret>th: 1\n}\n")
@@ -19,7 +21,5 @@ class QmlHighlightingTest : QmlTestCase() {
         annotated(document),
     )
 
-    fun `test a soft keyword of an expression keeps the JavaScript color`() {
-        assertEquals("Item:TYPE onMoved:HANDLER of:TS_KEYWORD", annotated("Item {\n  onMoved: { for (const a of []) {} }\n}"))
-    }
+    private fun annotated(code: String) = myFixture.annotated("Main.qml", code, "QML_", "TS_KEYWORD")
 }

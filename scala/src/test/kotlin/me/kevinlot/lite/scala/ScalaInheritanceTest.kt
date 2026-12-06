@@ -57,76 +57,10 @@ class ScalaInheritanceTest : ScalaTestCase() {
         }
         """.trimIndent()
 
-    private fun setup(): PsiFile {
-        myFixture.addFileToProject("src/impl/Impl.scala", impl)
-        return myFixture.addFileToProject("src/api/Repo.scala", api)
-    }
-
-    private fun implFile(): PsiFile = myFixture.configureFromTempProjectFile("src/impl/Impl.scala")
-
-    private fun all(
-        file: PsiFile,
-        name: String,
-    ): List<ScalaNamed> {
-        return PsiTreeUtil.findChildrenOfType(file, ScalaNamed::class.java).filter {
-            it.name == name
-        }
-    }
-
-    private fun implementations(element: PsiElement): List<String> {
-        return DefinitionsScopedSearch
-            .search(element)
-            .findAll()
-            .map { it.text.substringBefore('{').substringBefore('=').substringBefore('\n').trim() }
-            .sorted()
-    }
-
-    private fun overridden(member: PsiElement): List<String> {
-        return (member.reference as PsiPolyVariantReference)
-            .multiResolve(false)
-            .mapNotNull { it.element }
-            .map { it.text.substringBefore('=').trim() }
-    }
-
-    fun `test implementations of a trait are transitive and skip type arguments`() {
-        val expected = listOf(
-            "abstract class BaseRepo extends Named(\"base\") with Repo[User] with Logging",
-            "class DbRepo(val size: Int, plain: Int) extends BaseRepo",
-            "new Repo[User]",
-            "object Memory extends api.Repo[User]",
-        )
-        assertEquals(expected, implementations(named(setup(), "Repo")))
-    }
-
-    fun `test implementations of an abstract class`() {
-        val expected = listOf(
-            "abstract class BaseRepo extends Named(\"base\") with Repo[User] with Logging",
-            "class DbRepo(val size: Int, plain: Int) extends BaseRepo",
-            "class Loud(override val name: String) extends Named(name)",
-        )
-        assertEquals(expected, implementations(named(setup(), "Named")))
-    }
-
-    fun `test implementations of a sealed trait`() {
-        val file =
-            parses(
-                """
-            sealed trait Shape
-            final case class Circle(radius: Double) extends Shape
-            case object Empty extends Shape
-            sealed trait Polygon extends Shape
-            case class Square(side: Double) extends Polygon
-            object Shape { val unit: Shape = Circle(1) }
-        """,
-            )
-        val expected = listOf(
-            "case class Square(side: Double) extends Polygon",
-            "case object Empty extends Shape",
-            "final case class Circle(radius: Double) extends Shape",
-            "sealed trait Polygon extends Shape",
-        )
-        assertEquals(expected, implementations(named(file, "Shape")))
-        assertEmpty(implementations(named(file, "Empty")))
+    fun `test click on an implementation goes to the trait member`() {
+        myFixture.configureByText("a.scala", "trait Api { def run(): Unit }\nclass Impl extends Api { def ru<caret>n(): Unit = () }")
+        val targets = GotoDeclarationAction.findAllTargetElements(project, myFixture.editor, myFixture.caretOffset)
+        assertEquals(listOf("def run(): Unit"), targets.map { it.text })
     }
 
     fun `test implementations in scala 3`() {
@@ -172,6 +106,47 @@ class ScalaInheritanceTest : ScalaTestCase() {
         assertEquals(listOf("def describe()", "override def describe(): String"), implementations(named(file, "describe")))
     }
 
+    fun `test implementations of a sealed trait`() {
+        val file =
+            parses(
+                """
+            sealed trait Shape
+            final case class Circle(radius: Double) extends Shape
+            case object Empty extends Shape
+            sealed trait Polygon extends Shape
+            case class Square(side: Double) extends Polygon
+            object Shape { val unit: Shape = Circle(1) }
+        """,
+            )
+        val expected = listOf(
+            "case class Square(side: Double) extends Polygon",
+            "case object Empty extends Shape",
+            "final case class Circle(radius: Double) extends Shape",
+            "sealed trait Polygon extends Shape",
+        )
+        assertEquals(expected, implementations(named(file, "Shape")))
+        assertEmpty(implementations(named(file, "Empty")))
+    }
+
+    fun `test implementations of a trait are transitive and skip type arguments`() {
+        val expected = listOf(
+            "abstract class BaseRepo extends Named(\"base\") with Repo[User] with Logging",
+            "class DbRepo(val size: Int, plain: Int) extends BaseRepo",
+            "new Repo[User]",
+            "object Memory extends api.Repo[User]",
+        )
+        assertEquals(expected, implementations(named(setup(), "Repo")))
+    }
+
+    fun `test implementations of an abstract class`() {
+        val expected = listOf(
+            "abstract class BaseRepo extends Named(\"base\") with Repo[User] with Logging",
+            "class DbRepo(val size: Int, plain: Int) extends BaseRepo",
+            "class Loud(override val name: String) extends Named(name)",
+        )
+        assertEquals(expected, implementations(named(setup(), "Named")))
+    }
+
     fun `test member points to what it overrides`() {
         setup()
         val file = implFile()
@@ -198,41 +173,19 @@ class ScalaInheritanceTest : ScalaTestCase() {
         assertNull(named(psiManager.findFile(myFixture.findFileInTempDir("src/api/Repo.scala")) as PsiFile, "find").reference)
     }
 
-    fun `test the nearest supertype wins`() = check(
-        "Main.scala" to """
-            trait Base { def run(): Unit; def stop(): Unit }
-            trait Middle extends Base { def <def>run(): Unit = () }
-            class Leaf extends Middle { override def <ref>run(): Unit = (); def stop(): Unit = () }
-        """,
-    )
-
     fun `test override across packages`() = check(
         "src/api/Api.scala" to "package api\ntrait Api { def <def>run(n: Int): Unit; def run(): Unit }",
         "src/impl/Impl.scala" to
             "package impl\nimport api._\nclass Impl extends Api { def <ref>run(n: Int): Unit = (); def run(): Unit = () }",
     )
 
-    fun `test click on an implementation goes to the trait member`() {
-        myFixture.configureByText("a.scala", "trait Api { def run(): Unit }\nclass Impl extends Api { def ru<caret>n(): Unit = () }")
-        val targets = GotoDeclarationAction.findAllTargetElements(project, myFixture.editor, myFixture.caretOffset)
-        assertEquals(listOf("def run(): Unit"), targets.map { it.text })
-    }
-
-    fun `test usages of a member include its overrides`() {
-        val file = setup()
-        assertEquals(3, ReferencesSearch.search(all(file, "find")[0]).findAll().size)
-        assertEquals(3, ReferencesSearch.search(named(file, "size")).findAll().size)
-        assertEquals(2, ReferencesSearch.search(named(file, "name")).findAll().size)
-    }
-
-    fun `test rename from the trait renames the implementations`() {
-        val code = "package impl\nimport api.Api\nclass Impl(val size: Int) extends Api { def run(n: Int) = n; def run() = 0 }\n" +
-            "object Main { val i = new Impl(size = 1); i.run(1); i.run(); i.size }"
-        val impl = myFixture.addFileToProject("src/impl/Impl.scala", code)
-        myFixture.configureByText("Api.scala", "package api\ntrait Api { def ru<caret>n(n: Int): Int; def run(): Int; def size: Int }")
-        myFixture.renameElementAtCaret("start")
-        myFixture.checkResult("package api\ntrait Api { def start(n: Int): Int; def run(): Int; def size: Int }")
-        assertEquals(code.replace("run(n", "start(n").replace("run(1)", "start(1)"), impl.text)
+    fun `test rename class with parents still renames its companion`() {
+        val code =
+            "trait Api { def run(): Unit }\nclass Im<caret>pl extends Api { def run(): Unit = () }\n" +
+                "object Impl extends Api { def run(): Unit = () }"
+        myFixture.configureByText("a.scala", code)
+        myFixture.renameElementAtCaret("Real")
+        myFixture.checkResult(code.replace("Im<caret>pl", "Real").replace("Impl", "Real"))
     }
 
     fun `test rename from a val renames the def it implements`() {
@@ -263,12 +216,59 @@ class ScalaInheritanceTest : ScalaTestCase() {
         )
     }
 
-    fun `test rename class with parents still renames its companion`() {
-        val code =
-            "trait Api { def run(): Unit }\nclass Im<caret>pl extends Api { def run(): Unit = () }\n" +
-                "object Impl extends Api { def run(): Unit = () }"
-        myFixture.configureByText("a.scala", code)
-        myFixture.renameElementAtCaret("Real")
-        myFixture.checkResult(code.replace("Im<caret>pl", "Real").replace("Impl", "Real"))
+    fun `test rename from the trait renames the implementations`() {
+        val code = "package impl\nimport api.Api\nclass Impl(val size: Int) extends Api { def run(n: Int) = n; def run() = 0 }\n" +
+            "object Main { val i = new Impl(size = 1); i.run(1); i.run(); i.size }"
+        val impl = myFixture.addFileToProject("src/impl/Impl.scala", code)
+        myFixture.configureByText("Api.scala", "package api\ntrait Api { def ru<caret>n(n: Int): Int; def run(): Int; def size: Int }")
+        myFixture.renameElementAtCaret("start")
+        myFixture.checkResult("package api\ntrait Api { def start(n: Int): Int; def run(): Int; def size: Int }")
+        assertEquals(code.replace("run(n", "start(n").replace("run(1)", "start(1)"), impl.text)
+    }
+
+    fun `test the nearest supertype wins`() = check(
+        "Main.scala" to """
+            trait Base { def run(): Unit; def stop(): Unit }
+            trait Middle extends Base { def <def>run(): Unit = () }
+            class Leaf extends Middle { override def <ref>run(): Unit = (); def stop(): Unit = () }
+        """,
+    )
+
+    fun `test usages of a member include its overrides`() {
+        val file = setup()
+        assertEquals(3, ReferencesSearch.search(all(file, "find")[0]).findAll().size)
+        assertEquals(3, ReferencesSearch.search(named(file, "size")).findAll().size)
+        assertEquals(2, ReferencesSearch.search(named(file, "name")).findAll().size)
+    }
+
+    private fun all(
+        file: PsiFile,
+        name: String,
+    ): List<ScalaNamed> {
+        return PsiTreeUtil.findChildrenOfType(file, ScalaNamed::class.java).filter {
+            it.name == name
+        }
+    }
+
+    private fun implementations(element: PsiElement): List<String> {
+        return DefinitionsScopedSearch
+            .search(element)
+            .findAll()
+            .map { it.text.substringBefore('{').substringBefore('=').substringBefore('\n').trim() }
+            .sorted()
+    }
+
+    private fun implFile(): PsiFile = myFixture.configureFromTempProjectFile("src/impl/Impl.scala")
+
+    private fun overridden(member: PsiElement): List<String> {
+        return (member.reference as PsiPolyVariantReference)
+            .multiResolve(false)
+            .mapNotNull { it.element }
+            .map { it.text.substringBefore('=').trim() }
+    }
+
+    private fun setup(): PsiFile {
+        myFixture.addFileToProject("src/impl/Impl.scala", impl)
+        return myFixture.addFileToProject("src/api/Repo.scala", api)
     }
 }

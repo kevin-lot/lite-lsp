@@ -24,9 +24,8 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * A Python project: its root (nearest `pyproject.toml`/`setup.py`/`setup.cfg`/`requirements.txt`, else the
- * highest folder with `src/` or `.git` below the content root), its import roots (`root`, `root/src`) and its
- * interpreter libraries: the venv's `site-packages` (`.venv`/`venv`) and the standard library.
+ * A Python project: its root ([LAYOUT]), its import roots (`root`, `root/src`) and its interpreter libraries.
+ * The libraries are the `site-packages` of the venv (`.venv`, `venv`) and the standard library.
  */
 data class PyProjectEnv(
     val root: String,
@@ -38,79 +37,6 @@ data class PyProjectEnv(
 class PyEnvironments(
     private val project: Project,
 ) : LiteEnvironment {
-    val modificationTracker = SimpleModificationTracker()
-    private val envs = ConcurrentHashMap<String, PyProjectEnv>()
-
-    /** Roots whose environment a test set: a load never replaces it. */
-    private val fixed = ConcurrentHashMap.newKeySet<String>()
-    private val loads = LiteLoads(::load)
-
-    /** The file system of each root, from its first file: `temp` in the tests. */
-    private val systems = ConcurrentHashMap<String, VirtualFileSystem>()
-
-    /** Import roots for [file], in lookup order: project sources first, then venv, then stdlib. */
-    fun rootsFor(file: VirtualFile?): List<String> {
-        file ?: return emptyList()
-        val root = projectRoot(file) ?: return emptyList()
-        val env = envs[root] ?: return listOf(root) + listOf("$root/src").filter { file.fileSystem.findFileByPath(it)?.isDirectory == true }
-        return env.sourceRoots + env.libraryRoots
-    }
-
-    fun libraryRoots(): List<String> = envs.values.flatMap { it.libraryRoots }.distinct()
-
-    @org.jetbrains.annotations.TestOnly
-    fun setForTests(env: PyProjectEnv) {
-        envs[env.root] = env
-        fixed.add(env.root)
-        modificationTracker.incModificationCount()
-    }
-
-    override fun ensureLoadedFor(file: VirtualFile) {
-        if (file.extension != "py") return
-        val root = projectRoot(file) ?: return
-        if (envs.containsKey(root)) return
-        systems.putIfAbsent(root, file.fileSystem)
-        loads.first(root)
-    }
-
-    /**
-     * A manifest changed: the project in its folder is inspected again (its `src/`, its venv), after the load that runs,
-     * which may have read the files before the change (SECURITY-REPORT.md, S31).
-     */
-    override fun reload(changed: Collection<String>) {
-        changed.map { it.substringBeforeLast('/') }.filter { envs.containsKey(it) }.forEach(loads::again)
-    }
-
-    fun projectRoot(file: VirtualFile): String? {
-        if (file.fileSystem != LocalFileSystem.getInstance() && file.fileSystem.protocol != "temp") return null
-        return runReadActionBlocking { LAYOUT.rootOf(project, file) }
-    }
-
-    /** Reads the project at [root]: its `src/`, its venv and the standard library. */
-    private fun load(root: String) {
-        try {
-            if (root in fixed) return
-            val fs = systems[root] ?: LocalFileSystem.getInstance()
-            val venv = listOf(".venv", "venv", "env").map { File(root, it) }.firstOrNull { File(it, "pyvenv.cfg").isFile }
-            val site = venv?.let(::sitePackages).orEmpty()
-            val stdlib = venv?.let(::venvStdlib) ?: systemStdlib
-            val sources = listOf(root) + listOf("$root/src").filter { fs.findFileByPath(it)?.isDirectory == true }
-            val env = PyProjectEnv(root, sources, site.map { it.path } + listOfNotNull(stdlib))
-            envs[root] = env
-            LOG.info("lite: python project $root, venv=${venv?.name}, stdlib=$stdlib, ${site.size} site-packages")
-            publish()
-        } catch (e: Exception) {
-            LOG.warn("lite: cannot inspect python project $root", e)
-        }
-    }
-
-    private fun publish() {
-        modificationTracker.incModificationCount()
-        val fs = LocalFileSystem.getInstance()
-        val roots = libraryRoots().mapNotNull { fs.refreshAndFindFileByPath(it) }
-        LiteLibraryRoots.changed(project, "Python", emptyList(), roots, "lite-python")
-    }
-
     companion object {
         private val LOG = logger<PyEnvironments>()
 
@@ -130,15 +56,15 @@ class PyEnvironments(
 
         /** Python's project boundaries (same rule as every language, see [me.kevinlot.lite.core.ProjectLayout]). */
         val LAYOUT = me.kevinlot.lite.core.ProjectLayout(
-            rootManifests = listOf("pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", "Pipfile"),
             outputDirs = setOf("build", "dist", "__pycache__", ".tox", ".nox", ".mypy_cache", ".pytest_cache", ".idea", "node_modules"),
+            rootManifests = listOf("pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", "Pipfile"),
         )
         private val SCOPE = com.intellij.openapi.util.Key
             .create<com.intellij.psi.util.CachedValue<com.intellij.psi.search.GlobalSearchScope>>("lite.py.scope")
 
-        fun scopeOf(e: com.intellij.psi.PsiElement) = LAYOUT.scopeOf(e, SCOPE, PyLibraryOracle)
-
         fun getInstance(project: Project): PyEnvironments = project.service()
+
+        fun scopeOf(e: com.intellij.psi.PsiElement) = LAYOUT.scopeOf(e, SCOPE, PyLibraryOracle)
 
         /**
          * The standard library of the interpreter [venv] was made from, found from its `pyvenv.cfg` (`home`, `version_info`
@@ -170,6 +96,79 @@ class PyEnvironments(
                 .map { File(it, "site-packages") }
                 .filter { it.isDirectory && it.canonicalFile.startsWith(home) }
         }
+    }
+
+    val modificationTracker = SimpleModificationTracker()
+    private val envs = ConcurrentHashMap<String, PyProjectEnv>()
+
+    /** Roots whose environment a test set: a load never replaces it. */
+    private val fixed = ConcurrentHashMap.newKeySet<String>()
+    private val loads = LiteLoads(::load)
+
+    /** The file system of each root, from its first file: `temp` in the tests. */
+    private val systems = ConcurrentHashMap<String, VirtualFileSystem>()
+
+    override fun ensureLoadedFor(file: VirtualFile) {
+        if (file.extension != "py") return
+        val root = projectRoot(file) ?: return
+        if (envs.containsKey(root)) return
+        systems.putIfAbsent(root, file.fileSystem)
+        loads.first(root)
+    }
+
+    fun libraryRoots(): List<String> = envs.values.flatMap { it.libraryRoots }.distinct()
+
+    fun projectRoot(file: VirtualFile): String? {
+        if (file.fileSystem != LocalFileSystem.getInstance() && file.fileSystem.protocol != "temp") return null
+        return runReadActionBlocking { LAYOUT.rootOf(project, file) }
+    }
+
+    /**
+     * A manifest changed: the project in its folder is inspected again (its `src/`, its venv), after the load that runs,
+     * which may have read the files before the change (SECURITY-REPORT.md, S31).
+     */
+    override fun reload(changed: Collection<String>) {
+        changed.map { it.substringBeforeLast('/') }.filter { envs.containsKey(it) }.forEach(loads::again)
+    }
+
+    /** Import roots for [file], in lookup order: project sources first, then venv, then stdlib. */
+    fun rootsFor(file: VirtualFile?): List<String> {
+        file ?: return emptyList()
+        val root = projectRoot(file) ?: return emptyList()
+        val env = envs[root] ?: return listOf(root) + listOf("$root/src").filter { file.fileSystem.findFileByPath(it)?.isDirectory == true }
+        return env.sourceRoots + env.libraryRoots
+    }
+
+    @org.jetbrains.annotations.TestOnly
+    fun setForTests(env: PyProjectEnv) {
+        envs[env.root] = env
+        fixed.add(env.root)
+        modificationTracker.incModificationCount()
+    }
+
+    /** Reads the project at [root]: its `src/`, its venv and the standard library. */
+    private fun load(root: String) {
+        try {
+            if (root in fixed) return
+            val fs = systems[root] ?: LocalFileSystem.getInstance()
+            val venv = listOf(".venv", "venv", "env").map { File(root, it) }.firstOrNull { File(it, "pyvenv.cfg").isFile }
+            val site = venv?.let(::sitePackages).orEmpty()
+            val stdlib = venv?.let(::venvStdlib) ?: systemStdlib
+            val sources = listOf(root) + listOf("$root/src").filter { fs.findFileByPath(it)?.isDirectory == true }
+            val env = PyProjectEnv(root, sources, site.map { it.path } + listOfNotNull(stdlib))
+            envs[root] = env
+            LOG.info("lite: python project $root, venv=${venv?.name}, stdlib=$stdlib, ${site.size} site-packages")
+            publish()
+        } catch (e: Exception) {
+            LOG.warn("lite: cannot inspect python project $root", e)
+        }
+    }
+
+    private fun publish() {
+        modificationTracker.incModificationCount()
+        val fs = LocalFileSystem.getInstance()
+        val roots = libraryRoots().mapNotNull { fs.refreshAndFindFileByPath(it) }
+        LiteLibraryRoots.changed(project, "Python", emptyList(), roots, "lite-python")
     }
 }
 

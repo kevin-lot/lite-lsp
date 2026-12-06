@@ -24,35 +24,16 @@ abstract class RsReferenceBase<T : PsiElement>(
     ): PsiElement? = nameToken.takeIf { it.isA(RsElementTypes.IDENTIFIER) }?.let { RsPsiFactory(element.project).createIdentifier(newName) }
 }
 
-class RsPathReference(
-    element: RsPath,
-) : RsReferenceBase<RsPath>(element, { element.referenceNameElement }) {
-    override fun resolveTargets(): List<PsiElement> = NameResolver.resolvePath(element)
-}
-
-class RsMethodReference(
-    element: RsMethodCall,
-) : RsReferenceBase<RsMethodCall>(element, { element.nameElement }) {
-    override fun resolveTargets(): List<PsiElement> = NameResolver.resolveMethod(element)
-}
-
 class RsFieldReference(
     element: RsFieldLookup,
 ) : RsReferenceBase<RsFieldLookup>(element, { element.nameElement }) {
     override fun resolveTargets(): List<PsiElement> = NameResolver.resolveField(element)
 }
 
-class RsStructLiteralFieldReference(
-    element: RsStructLiteralField,
-) : RsReferenceBase<RsStructLiteralField>(element, { element.nameElement }) {
-    override fun resolveTargets(): List<PsiElement> = NameResolver.resolveStructLiteralField(element)
-}
-
-/** Only resolves when the binding is really a path to a unit struct/variant or a const. */
-class RsPatBindingReference(
-    element: RsPatBinding,
-) : RsReferenceBase<RsPatBinding>(element, { element.nameIdentifier }) {
-    override fun resolveTargets(): List<PsiElement> = NameResolver.resolvePatBinding(element)
+class RsMethodReference(
+    element: RsMethodCall,
+) : RsReferenceBase<RsMethodCall>(element, { element.nameElement }) {
+    override fun resolveTargets(): List<PsiElement> = NameResolver.resolveMethod(element)
 }
 
 class RsModDeclReference(
@@ -66,4 +47,23 @@ class RsOverrideReference(
     element: RsNamedElement,
 ) : RsReferenceBase<RsNamedElement>(element, { element.nameIdentifier }) {
     override fun resolveTargets(): List<PsiElement> = RsInheritance.overridden(element)
+}
+
+/** Only resolves when the binding is really a path to a unit struct/variant or a const. */
+class RsPatBindingReference(
+    element: RsPatBinding,
+) : RsReferenceBase<RsPatBinding>(element, { element.nameIdentifier }) {
+    override fun resolveTargets(): List<PsiElement> = NameResolver.resolvePatBinding(element)
+}
+
+class RsPathReference(
+    element: RsPath,
+) : RsReferenceBase<RsPath>(element, { element.referenceNameElement }) {
+    override fun resolveTargets(): List<PsiElement> = NameResolver.resolvePath(element)
+}
+
+class RsStructLiteralFieldReference(
+    element: RsStructLiteralField,
+) : RsReferenceBase<RsStructLiteralField>(element, { element.nameElement }) {
+    override fun resolveTargets(): List<PsiElement> = NameResolver.resolveStructLiteralField(element)
 }

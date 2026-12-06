@@ -32,19 +32,6 @@ class PubspecTest : FmtTestCase() {
                   weight: 400
     """
 
-    private fun target(
-        file: String,
-        marked: String,
-    ) = check(file to "x", "pubspec.yaml" to pubspec.replaceFirst(marked.replace("<ref>", ""), marked))
-
-    fun `test path dependency`() = target("packages/shapes/pubspec.yaml", "path: <ref>packages/shapes")
-
-    fun `test quoted path with a comment`() = target("tools/pubspec.yaml", "path: '<ref>./tools'")
-
-    fun `test workspace member`() = target("packages/shapes/pubspec.yaml", "- <ref>packages/shapes")
-
-    fun `test quoted workspace member`() = target("packages/colors/pubspec.yaml", "- \"<ref>packages/colors\"")
-
     fun `test asset file`() = target("assets/logo.png", "- <ref>assets/logo.png")
 
     fun `test asset folder`() = target("assets/icons/add.svg", "- <ref>assets/icons/")
@@ -52,6 +39,12 @@ class PubspecTest : FmtTestCase() {
     fun `test asset with flavors`() = target("assets/dev.json", "- path: <ref>assets/dev.json")
 
     fun `test font asset`() = target("fonts/mono.ttf", "- asset: <ref>fonts/mono.ttf")
+
+    fun `test path dependency`() = target("packages/shapes/pubspec.yaml", "path: <ref>packages/shapes")
+
+    fun `test quoted path with a comment`() = target("tools/pubspec.yaml", "path: '<ref>./tools'")
+
+    fun `test quoted workspace member`() = target("packages/colors/pubspec.yaml", "- \"<ref>packages/colors\"")
 
     fun `test what is no path`() {
         val paths = Fmt.links(myFixture.configureByText("pubspec.yaml", pubspec.trimIndent())).paths.map { it.path }
@@ -70,4 +63,11 @@ class PubspecTest : FmtTestCase() {
         )
         assertEmpty(Fmt.links(myFixture.configureByText("other.yaml", pubspec.trimIndent())).paths)
     }
+
+    fun `test workspace member`() = target("packages/shapes/pubspec.yaml", "- <ref>packages/shapes")
+
+    private fun target(
+        file: String,
+        marked: String,
+    ) = check(file to "x", "pubspec.yaml" to pubspec.replaceFirst(marked.replace("<ref>", ""), marked))
 }

@@ -33,18 +33,27 @@ open class PyNamedDecl(
     node: ASTNode,
 ) : PyElement(node),
     PsiNameIdentifierOwner {
-    override fun getNameIdentifier(): PsiElement? = child(T.IDENTIFIER)
+    /** `x: Foo`, `def f(x: Foo)` */
+    val annotation: PsiElement?
+        get() = (
+            child(E.ANNOTATION)
+            ?:
+            (parent as? PyElement)
+                ?.takeIf {
+                    // `x: Foo` and `self.items: list[Foo] = []`: the annotation belongs to the statement
+                    parent.node.elementType == E.TYPE_DECLARATION_STATEMENT || parent.node.elementType == E.ASSIGNMENT_STATEMENT
+                }
+                ?.child(E.ANNOTATION)
+        )
+            ?.let { a -> a.children.lastOrNull { it is PyElement } }
 
     override fun getName(): String? = nameIdentifier?.text
+
+    override fun getNameIdentifier(): PsiElement? = child(T.IDENTIFIER)
 
     override fun getReference(): PsiReference? = PyOverrideReference(this).takeIf { PyInheritance.overridden(this).isNotEmpty() }
 
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
-
-    override fun setName(name: String): PsiElement {
-        nameIdentifier?.replace(PyPsiFactory(project).identifier(name)) ?: throw IncorrectOperationException("No name")
-        return this
-    }
 
     /** Parameters and locals are only visible in their function/lambda/comprehension. */
     override fun getUseScope(): com.intellij.psi.search.SearchScope {
@@ -64,35 +73,10 @@ open class PyNamedDecl(
         return me.kevinlot.lite.core.localUseScope(container) ?: super.getUseScope()
     }
 
-    /** `x: Foo`, `def f(x: Foo)` */
-    val annotation: PsiElement?
-        get() = (
-            child(E.ANNOTATION)
-            ?:
-            (parent as? PyElement)
-                ?.takeIf {
-                    // `x: Foo` and `self.items: list[Foo] = []`: the annotation belongs to the statement
-                    parent.node.elementType == E.TYPE_DECLARATION_STATEMENT || parent.node.elementType == E.ASSIGNMENT_STATEMENT
-                }
-                ?.child(E.ANNOTATION)
-        )
-            ?.let { a -> a.children.lastOrNull { it is PyElement } }
-}
-
-class PyFunction(
-    node: ASTNode,
-) : PyNamedDecl(node) {
-    val parameters: List<PyNamedDecl>
-        get() = (child(E.PARAMETER_LIST) as? PyElement)?.children?.filterIsInstance<PyNamedDecl>().orEmpty()
-
-    /** `-> Foo` */
-    val returnAnnotation: PsiElement? get() = child(E.ANNOTATION)?.children?.lastOrNull { it is PyElement }
-    val body: PsiElement? get() = child(E.STATEMENT_LIST)
-    val containingClass: PyClass? get() = (parent?.parent as? PyClass)
-    val decorators: List<String>
-        get() = (child(E.DECORATOR_LIST) as? PyElement)?.children.orEmpty().mapNotNull { d ->
-            d.children.firstOrNull { it is PyReferenceExpr }?.text
-        }
+    override fun setName(name: String): PsiElement {
+        nameIdentifier?.replace(PyPsiFactory(project).identifier(name)) ?: throw IncorrectOperationException("No name")
+        return this
+    }
 }
 
 class PyClass(
@@ -107,32 +91,27 @@ class PyClass(
         }
 }
 
-/** A name in an expression, possibly qualified: `a.b.c` is REF(REF(REF(a).b).c). */
-class PyReferenceExpr(
-    node: ASTNode,
-) : PyElement(node) {
-    val nameElement: PsiElement? get() = node.getChildren(IDENTIFIERS).lastOrNull()?.psi
-    val referencedName: String? get() = nameElement?.text
-    val qualifier: PsiElement? get() = node.findChildByType(T.DOT)?.let { children.firstOrNull { c -> c is PyElement } }
-
-    override fun getReference(): PsiReference? = nameElement?.let { PyNameReference(this) }
-}
-
-/** A target (`x = 1`, `self.x = 1`, `for x in`): a declaration, also a reference when qualified. */
-class PyTarget(
+class PyFunction(
     node: ASTNode,
 ) : PyNamedDecl(node) {
-    val qualifier: PsiElement? get() = node.findChildByType(T.DOT)?.let { children.firstOrNull { c -> c is PyElement } }
+    val body: PsiElement? get() = child(E.STATEMENT_LIST)
 
-    override fun getNameIdentifier(): PsiElement? = node.getChildren(IDENTIFIERS).lastOrNull()?.psi
+    val containingClass: PyClass? get() = (parent?.parent as? PyClass)
+    val decorators: List<String>
+        get() = (child(E.DECORATOR_LIST) as? PyElement)?.children.orEmpty().mapNotNull { d ->
+            d.children.firstOrNull { it is PyReferenceExpr }?.text
+        }
+    val parameters: List<PyNamedDecl>
+        get() = (child(E.PARAMETER_LIST) as? PyElement)?.children?.filterIsInstance<PyNamedDecl>().orEmpty()
+
+    /** `-> Foo` */
+    val returnAnnotation: PsiElement? get() = child(E.ANNOTATION)?.children?.lastOrNull { it is PyElement }
 }
 
 /** `import a.b as c` / `from m import a as c` element. */
 class PyImportElement(
     node: ASTNode,
 ) : PyNamedDecl(node) {
-    val importedPath: PyReferenceExpr? get() = children.firstOrNull { it is PyReferenceExpr } as? PyReferenceExpr
-
     /** The alias target, if any. */
     val alias: PyTarget? get() = children.firstOrNull { it is PyTarget } as? PyTarget
 
@@ -140,25 +119,15 @@ class PyImportElement(
     val boundName: String?
         get() = alias?.name ?: importedPath?.text?.let { boundSegment(it) }
 
-    private fun boundSegment(path: String): String {
-        if (parent?.node?.elementType == E.FROM_IMPORT_STATEMENT) return path.substringAfterLast('.')
-        return path.substringBefore('.')
-    }
+    val importedPath: PyReferenceExpr? get() = children.firstOrNull { it is PyReferenceExpr } as? PyReferenceExpr
+
+    override fun getName(): String? = boundName
 
     override fun getNameIdentifier(): PsiElement? = alias?.nameIdentifier ?: importedPath?.nameElement
 
-    override fun getName(): String? = boundName
-}
-
-object PyPsiFactoryImpl {
-    fun create(node: ASTNode): PsiElement = when (node.elementType) {
-        E.FUNCTION_DECLARATION -> PyFunction(node)
-        E.CLASS_DECLARATION -> PyClass(node)
-        E.NAMED_PARAMETER, E.TYPE_PARAMETER -> PyNamedDecl(node)
-        E.TARGET_EXPRESSION -> PyTarget(node)
-        E.IMPORT_ELEMENT -> PyImportElement(node)
-        E.REFERENCE_EXPRESSION -> PyReferenceExpr(node)
-        else -> PyElement(node)
+    private fun boundSegment(path: String): String {
+        if (parent?.node?.elementType == E.FROM_IMPORT_STATEMENT) return path.substringAfterLast('.')
+        return path.substringBefore('.')
     }
 }
 
@@ -176,4 +145,36 @@ class PyPsiFactory(
     }
 
     fun statement(text: String): PsiElement = file(text).firstChild
+}
+
+/** A name in an expression, possibly qualified: `a.b.c` is REF(REF(REF(a).b).c). */
+class PyReferenceExpr(
+    node: ASTNode,
+) : PyElement(node) {
+    val nameElement: PsiElement? get() = node.getChildren(IDENTIFIERS).lastOrNull()?.psi
+    val qualifier: PsiElement? get() = node.findChildByType(T.DOT)?.let { children.firstOrNull { c -> c is PyElement } }
+    val referencedName: String? get() = nameElement?.text
+
+    override fun getReference(): PsiReference? = nameElement?.let { PyNameReference(this) }
+}
+
+/** A target (`x = 1`, `self.x = 1`, `for x in`): a declaration, also a reference when qualified. */
+class PyTarget(
+    node: ASTNode,
+) : PyNamedDecl(node) {
+    val qualifier: PsiElement? get() = node.findChildByType(T.DOT)?.let { children.firstOrNull { c -> c is PyElement } }
+
+    override fun getNameIdentifier(): PsiElement? = node.getChildren(IDENTIFIERS).lastOrNull()?.psi
+}
+
+object PyPsiFactoryImpl {
+    fun create(node: ASTNode): PsiElement = when (node.elementType) {
+        E.FUNCTION_DECLARATION -> PyFunction(node)
+        E.CLASS_DECLARATION -> PyClass(node)
+        E.NAMED_PARAMETER, E.TYPE_PARAMETER -> PyNamedDecl(node)
+        E.TARGET_EXPRESSION -> PyTarget(node)
+        E.IMPORT_ELEMENT -> PyImportElement(node)
+        E.REFERENCE_EXPRESSION -> PyReferenceExpr(node)
+        else -> PyElement(node)
+    }
 }
