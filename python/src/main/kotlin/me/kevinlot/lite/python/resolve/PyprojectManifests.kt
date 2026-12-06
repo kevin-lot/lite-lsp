@@ -19,9 +19,9 @@ class PyprojectManifests : BuildManifests() {
         val dir = manifest.parent
         val venvs = dir.dirs(".venv", "venv", "env").filter { it.findChild("pyvenv.cfg") != null }
         return ModuleRoots(
+            excluded = venvs + dir.dirs(".tox", ".nox", ".mypy_cache", ".pytest_cache", ".ruff_cache", "build", "dist"),
             sources = dir.dirs("src"),
             tests = dir.dirs("tests", "test"),
-            excluded = venvs + dir.dirs(".tox", ".nox", ".mypy_cache", ".pytest_cache", ".ruff_cache", "build", "dist"),
         )
     }
 }

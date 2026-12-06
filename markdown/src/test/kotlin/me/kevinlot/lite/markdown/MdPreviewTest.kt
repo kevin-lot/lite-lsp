@@ -8,31 +8,6 @@ import com.intellij.util.ui.HTMLEditorKitBuilder
 import javax.swing.JEditorPane
 
 class MdPreviewTest : BasePlatformTestCase() {
-    private fun html(
-        markdown: String,
-        path: String = "docs/readme.md",
-    ): String {
-        val file = myFixture.addFileToProject(path, markdown)
-        return MdHtml.render(markdown, file.virtualFile)
-    }
-
-    fun `test gfm table`() {
-        val h = html("| a | b |\n|---|:-:|\n| 1 | 2 |\n")
-        assertTrue(h, "<table cellspacing=\"0\" cellpadding=\"5\">" in h && "<td" in h && "<th" in h)
-    }
-
-    fun `test headers get github anchors`() {
-        val h = html("# Getting Started\n## Getting Started\n## `code` & more\n")
-        assertTrue(h, "<a name=\"getting-started\"></a>" in h)
-        assertTrue(h, "<a name=\"getting-started-1\"></a>" in h)
-        assertTrue(h, "<a name=\"code--more\"></a>" in h)
-    }
-
-    fun `test task list`() {
-        val h = html("- [x] done\n- [ ] todo\n")
-        assertTrue(h, "&#9745;" in h && "&#9744;" in h && "<input" !in h)
-    }
-
     fun `test fenced code is colored by its language`() {
         val h = html("```markdown\n# Title\n[link](a.md)\n```\n")
         assertTrue(h, Regex("""<pre><code>.*<span style="[^"]*color: #[0-9a-fA-F]{6}""", RegexOption.DOT_MATCHES_ALL).containsMatchIn(h))
@@ -49,67 +24,16 @@ class MdPreviewTest : BasePlatformTestCase() {
         assertTrue(h, "<hr" !in h)
     }
 
-    fun `test strikethrough`() {
-        val h = html("~~gone~~ *i* **b**")
-        assertTrue(h, "<strike>gone</strike>" in h && "<em>i</em>" in h && "<strong>b</strong>" in h)
+    fun `test gfm table`() {
+        val h = html("| a | b |\n|---|:-:|\n| 1 | 2 |\n")
+        assertTrue(h, "<table cellspacing=\"0\" cellpadding=\"5\">" in h && "<td" in h && "<th" in h)
     }
 
-    fun `test unknown fence is escaped text`() {
-        val h = html("```nope\n<b>x</b> & y\n```\n")
-        assertTrue(h, "&lt;b&gt;x&lt;/b&gt; &amp; y" in h)
-    }
-
-    fun `test relative image becomes a file url and remote image a link`() {
-        val h = html("![logo](img/logo.png)\n![badge](https://img.shields.io/x.svg)\n![diagram](arch.svg)\n")
-        assertTrue(h, Regex("""<img [^>]*src="file:[^"]*/docs/img/logo.png"""").containsMatchIn(h))
-        assertTrue(h, "<a href=\"https://img.shields.io/x.svg\">[image: badge]</a>" in h)
-        assertTrue(h, "[image: diagram]</a>" in h && "arch.svg\"" in h)
-    }
-
-    fun `test relative link becomes a file url`() {
-        val h = html("[guide](guide.md#install)\n[web](https://example.org)\n[top](#title)\n")
-        assertTrue(h, Regex("""href="file:[^"]*/docs/guide.md#install"""").containsMatchIn(h))
-        assertTrue(h, "href=\"https://example.org\"" in h && "href=\"#title\"" in h)
-    }
-
-    fun `test raw html keeps what github shows`() {
-        val h =
-            html(
-                "<p align=\"center\">\n  <img src=\"img/logo.png\" width=\"120\" alt=\"Logo\">\n</p>\n\n<details><summary>More</summary>Text</details>\n",
-            )
-        assertTrue(h, Regex("""<p align="center">\s*<img src="file:[^"]*/docs/img/logo.png" width="120" alt="Logo">""").containsMatchIn(h))
-        assertTrue(h, "<details><summary>More</summary>Text</details>" in h)
-    }
-
-    fun `test raw html drops what loads or runs`() {
-        val h = html(
-            "<div style=\"background: url(http://a/b)\" onclick=\"x()\">kept</div>\n\n<script>alert(1)</script>\n\n" +
-                "<base href=\"http://a/\"><object classid=\"x\"></object><img src='//host/a.png'><a href=\"smb://h/s\">s</a> 1 < 2\n",
-        )
-        assertTrue(h, "<div>kept</div>" in h)
-        listOf("style", "onclick", "script", "alert", "base", "object", "host", "smb").forEach {
-            assertFalse(it, it in h.substringAfter("<body>"))
-        }
-        assertTrue(h, "1 &lt; 2" in h)
-    }
-
-    fun `test the page loads images only from memory and this machine`() {
-        val logo = java.io.File(com.intellij.openapi.util.io.FileUtil.createTempDirectory("lite-logo", null), "my logo+1.png")
-        val diagram = java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_RGB)
-        javax.imageio.ImageIO.write(diagram, "png", logo)
-        val images = MdImages(mapOf(MdDiagrams.url("k") to diagram))
-        assertSame(diagram, images[java.net.URL(MdDiagrams.url("k"))])
-        // Swing makes the address of an image with `URL(base, src)`, which does not encode the space
-        assertNotNull(images[java.net.URL("file:" + logo.path)])
-        assertNull(images[java.net.URI("http://127.0.0.1/a.png").toURL()])
-        assertNull(images[java.net.URI("file://host/share/a.png").toURL()])
-    }
-
-    fun `test swing displays the page`() {
-        val pane = JEditorPane().apply { editorKit = HTMLEditorKitBuilder().withWordWrapViewFactory().build() }
-        pane.text = html("# T\n\n| a |\n|---|\n| 1 |\n\n```markdown\n# x\n```\n\n> quote\n\n- [x] ok\n")
-        val text = pane.document.getText(0, pane.document.length)
-        assertTrue(text, "T" in text && "quote" in text && "ok" in text)
+    fun `test headers get github anchors`() {
+        val h = html("# Getting Started\n## Getting Started\n## `code` & more\n")
+        assertTrue(h, "<a name=\"getting-started\"></a>" in h)
+        assertTrue(h, "<a name=\"getting-started-1\"></a>" in h)
+        assertTrue(h, "<a name=\"code--more\"></a>" in h)
     }
 
     fun `test markdown files open with a preview`() {
@@ -126,15 +50,67 @@ class MdPreviewTest : BasePlatformTestCase() {
         }
     }
 
-    private fun bodySize(html: String) = Regex("""body \{[^}]*font-size: (\d+)pt""").find(html)!!.groupValues[1].toInt()
+    fun `test raw html drops what loads or runs`() {
+        val h = html(
+            "<div style=\"background: url(http://a/b)\" onclick=\"x()\">kept</div>\n\n<script>alert(1)</script>\n\n" +
+                "<base href=\"http://a/\"><object classid=\"x\"></object><img src='//host/a.png'><a href=\"smb://h/s\">s</a> 1 < 2\n",
+        )
+        assertTrue(h, "<div>kept</div>" in h)
+        listOf("style", "onclick", "script", "alert", "base", "object", "host", "smb").forEach {
+            assertFalse(it, it in h.substringAfter("<body>"))
+        }
+        assertTrue(h, "1 &lt; 2" in h)
+    }
 
-    fun `test zoom scales the text and the diagrams`() {
-        val markdown = "# T\n\n```mermaid\ngraph TD\n  A --> B\n```\n"
-        val width = Regex("""<img src="[^"]+" width="(\d+)"""")
-        val plain = MdHtml.render(markdown, null)
-        val zoomed = MdHtml.render(markdown, null, zoom = 2.0)
-        assertEquals(bodySize(plain) * 2, bodySize(zoomed))
-        assertEquals(width.find(plain)!!.groupValues[1].toDouble() * 2, width.find(zoomed)!!.groupValues[1].toDouble(), 1.0)
+    fun `test raw html keeps what github shows`() {
+        val h =
+            html(
+                "<p align=\"center\">\n  <img src=\"img/logo.png\" width=\"120\" alt=\"Logo\">\n</p>\n\n<details><summary>More</summary>Text</details>\n",
+            )
+        assertTrue(h, Regex("""<p align="center">\s*<img src="file:[^"]*/docs/img/logo.png" width="120" alt="Logo">""").containsMatchIn(h))
+        assertTrue(h, "<details><summary>More</summary>Text</details>" in h)
+    }
+
+    fun `test relative image becomes a file url and remote image a link`() {
+        val h = html("![logo](img/logo.png)\n![badge](https://img.shields.io/x.svg)\n![diagram](arch.svg)\n")
+        assertTrue(h, Regex("""<img [^>]*src="file:[^"]*/docs/img/logo.png"""").containsMatchIn(h))
+        assertTrue(h, "<a href=\"https://img.shields.io/x.svg\">[image: badge]</a>" in h)
+        assertTrue(h, "[image: diagram]</a>" in h && "arch.svg\"" in h)
+    }
+
+    fun `test relative link becomes a file url`() {
+        val h = html("[guide](guide.md#install)\n[web](https://example.org)\n[top](#title)\n")
+        assertTrue(h, Regex("""href="file:[^"]*/docs/guide.md#install"""").containsMatchIn(h))
+        assertTrue(h, "href=\"https://example.org\"" in h && "href=\"#title\"" in h)
+    }
+
+    fun `test strikethrough`() {
+        val h = html("~~gone~~ *i* **b**")
+        assertTrue(h, "<strike>gone</strike>" in h && "<em>i</em>" in h && "<strong>b</strong>" in h)
+    }
+
+    fun `test swing displays the page`() {
+        val pane = JEditorPane().apply { editorKit = HTMLEditorKitBuilder().withWordWrapViewFactory().build() }
+        pane.text = html("# T\n\n| a |\n|---|\n| 1 |\n\n```markdown\n# x\n```\n\n> quote\n\n- [x] ok\n")
+        val text = pane.document.getText(0, pane.document.length)
+        assertTrue(text, "T" in text && "quote" in text && "ok" in text)
+    }
+
+    fun `test task list`() {
+        val h = html("- [x] done\n- [ ] todo\n")
+        assertTrue(h, "&#9745;" in h && "&#9744;" in h && "<input" !in h)
+    }
+
+    fun `test the page loads images only from memory and this machine`() {
+        val logo = java.io.File(com.intellij.openapi.util.io.FileUtil.createTempDirectory("lite-logo", null), "my logo+1.png")
+        val diagram = java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        javax.imageio.ImageIO.write(diagram, "png", logo)
+        val images = MdImages(mapOf(MdDiagrams.url("k") to diagram))
+        assertSame(diagram, images[java.net.URL(MdDiagrams.url("k"))])
+        // Swing makes the address of an image with `URL(base, src)`, which does not encode the space
+        assertNotNull(images[java.net.URL("file:" + logo.path)])
+        assertNull(images[java.net.URI("http://127.0.0.1/a.png").toURL()])
+        assertNull(images[java.net.URI("file://host/share/a.png").toURL()])
     }
 
     fun `test the preview zooms within its limits and resets`() {
@@ -152,5 +128,29 @@ class MdPreviewTest : BasePlatformTestCase() {
         } finally {
             Disposer.dispose(editor)
         }
+    }
+
+    fun `test unknown fence is escaped text`() {
+        val h = html("```nope\n<b>x</b> & y\n```\n")
+        assertTrue(h, "&lt;b&gt;x&lt;/b&gt; &amp; y" in h)
+    }
+
+    fun `test zoom scales the text and the diagrams`() {
+        val markdown = "# T\n\n```mermaid\ngraph TD\n  A --> B\n```\n"
+        val width = Regex("""<img src="[^"]+" width="(\d+)"""")
+        val plain = MdHtml.render(markdown, null)
+        val zoomed = MdHtml.render(markdown, null, zoom = 2.0)
+        assertEquals(bodySize(plain) * 2, bodySize(zoomed))
+        assertEquals(width.find(plain)!!.groupValues[1].toDouble() * 2, width.find(zoomed)!!.groupValues[1].toDouble(), 1.0)
+    }
+
+    private fun bodySize(html: String) = Regex("""body \{[^}]*font-size: (\d+)pt""").find(html)!!.groupValues[1].toInt()
+
+    private fun html(
+        markdown: String,
+        path: String = "docs/readme.md",
+    ): String {
+        val file = myFixture.addFileToProject(path, markdown)
+        return MdHtml.render(markdown, file.virtualFile)
     }
 }

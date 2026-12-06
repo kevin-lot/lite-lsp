@@ -8,7 +8,18 @@ import me.kevinlot.lite.core.parses
 
 /** Find Usages and its scopes. */
 class ScalaFindUsagesTest : ScalaTestCase() {
-    private fun usages(element: PsiElement): Int = ReferencesSearch.search(element, GlobalSearchScope.projectScope(project)).findAll().size
+    fun `test find usages of a class`() {
+        myFixture.addFileToProject("Main.scala", "import com.acme.Deployer\nobject Main { val d: Deployer = new Deployer }\n")
+        val file = myFixture.addFileToProject("src/com/acme/Deployer.scala", "package com.acme\nclass Deployer\n")
+        assertEquals(3, usages(named(file, "Deployer")))
+    }
+
+    fun `test find usages of a local stay in its scope`() {
+        val file = myFixture.configureByText("a.scala", "object A {\n  def f() = { val x = 1; x + x }\n  def g() = { val x = 2; x }\n}\n")
+        val x = named(file, "x")
+        assertEquals(2, ReferencesSearch.search(x).findAll().size)
+        assertTrue(x.useScope is LocalSearchScope)
+    }
 
     fun `test find usages of a method`() {
         myFixture.addFileToProject(
@@ -22,12 +33,6 @@ class ScalaFindUsagesTest : ScalaTestCase() {
         assertEquals(3, usages(named(file, "deploy")))
     }
 
-    fun `test find usages of a class`() {
-        myFixture.addFileToProject("Main.scala", "import com.acme.Deployer\nobject Main { val d: Deployer = new Deployer }\n")
-        val file = myFixture.addFileToProject("src/com/acme/Deployer.scala", "package com.acme\nclass Deployer\n")
-        assertEquals(3, usages(named(file, "Deployer")))
-    }
-
     fun `test find usages of a val through an object`() {
         myFixture.addFileToProject(
             "Main.scala",
@@ -35,13 +40,6 @@ class ScalaFindUsagesTest : ScalaTestCase() {
         )
         val file = myFixture.addFileToProject("config/Settings.scala", "package config\nobject Settings { val users = 10 }\n")
         assertEquals(3, usages(named(file, "users")))
-    }
-
-    fun `test find usages of a local stay in its scope`() {
-        val file = myFixture.configureByText("a.scala", "object A {\n  def f() = { val x = 1; x + x }\n  def g() = { val x = 2; x }\n}\n")
-        val x = named(file, "x")
-        assertEquals(2, ReferencesSearch.search(x).findAll().size)
-        assertTrue(x.useScope is LocalSearchScope)
     }
 
     fun `test use scopes`() {
@@ -62,4 +60,6 @@ class ScalaFindUsagesTest : ScalaTestCase() {
         local.forEach { assertTrue(it, named(file, it).useScope is LocalSearchScope) }
         global.forEach { assertFalse(it, named(file, it).useScope is LocalSearchScope) }
     }
+
+    private fun usages(element: PsiElement): Int = ReferencesSearch.search(element, GlobalSearchScope.projectScope(project)).findAll().size
 }

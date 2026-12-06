@@ -25,16 +25,15 @@ interface LiteEnvironment {
 }
 
 /**
- * A build tool's manifests (`Cargo.toml`) and what they give the IDE in place of the official plugin's import: the roots
- * of their folder ([LiteModuleRoots]) and, when the language reads them, its libraries ([environment]). Registered as
- * a `postStartupActivity`: one listener watches the manifests and serves both.
+ * A build tool's manifests (`Cargo.toml`), and what they give in place of the official import: folder roots and libraries.
+ * One listener of a `postStartupActivity` watches the manifests, for [LiteModuleRoots] and for [environment].
  */
 abstract class BuildManifests : ProjectActivity {
-    /** File names of the manifests (`Cargo.toml`); `*.tf` stands for every file of that extension. */
-    abstract val manifests: Set<String>
-
     /** Files that change the [environment] but give no roots (`Cargo.lock`). */
     open val lockFiles: Set<String> = emptySet()
+
+    /** File names of the manifests (`Cargo.toml`); `*.tf` stands for every file of that extension. */
+    abstract val manifests: Set<String>
 
     /** The roots [manifest] gives its folder; folders that do not exist are left out (see [dirs]). */
     abstract fun rootsOf(manifest: VirtualFile): ModuleRoots
@@ -42,9 +41,9 @@ abstract class BuildManifests : ProjectActivity {
     /** The libraries these manifests give, when the language reads them. */
     open fun environment(project: Project): LiteEnvironment? = null
 
-    fun isManifest(name: String): Boolean = name in manifests || manifests.any { it.startsWith("*.") && name.endsWith(it.substring(1)) }
-
     override suspend fun execute(project: Project) = watch(project, project)
+
+    fun isManifest(name: String): Boolean = name in manifests || manifests.any { it.startsWith("*.") && name.endsWith(it.substring(1)) }
 
     /** Updates the roots and loads the environment now, then on each change, until [parent] is disposed. */
     internal fun watch(

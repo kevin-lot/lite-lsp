@@ -11,9 +11,8 @@ import org.intellij.markdown.html.HtmlGenerator
 import java.net.URI
 
 /**
- * The raw HTML of a Markdown file (HTML blocks, inline tags), kept to what GitHub shows: a list of allowed tags and
- * attributes, and nothing that loads, runs or embeds. Swing would fetch the remote images, backgrounds and frames on
- * the UI thread, and create the Java class that an `<object>` names (SECURITY-REPORT.md, S6 to S8).
+ * The raw HTML of a Markdown file, kept to what GitHub shows: allowed tags and attributes, nothing that loads, runs or embeds.
+ * Swing would fetch remote images and frames on the UI thread, and create the class an `<object>` names (S6 to S8).
  */
 internal object MdHtmlFilter {
     private val ATTRIBUTE = Regex("""([a-zA-Z_:][-\w:.]*+)(?:\s*+=\s*+(?:"([^"]*+)"|'([^']*+)'|([^\s"'=<>`]++)))?""")
@@ -106,19 +105,19 @@ internal object MdHtmlFilter {
         return mapOf(MarkdownElementTypes.HTML_BLOCK to provider, MarkdownTokenTypes.HTML_TAG to provider)
     }
 
-    /** Text between tags keeps its entities; a lone `<` or `>` is text, not markup. */
-    private fun escape(text: String) = text.replace("<", "&lt;").replace(">", "&gt;")
-
-    private fun tag(
-        piece: MatchResult,
+    /** An anchor, a relative address (made absolute), or an address of an allowed scheme; else none. */
+    private fun address(
+        value: String,
         base: URI?,
-    ): String {
-        if (piece.value.startsWith("<!--")) return ""
-        val name = piece.groupValues[2].lowercase()
-        if (name !in TAGS) return ""
-        if (piece.groupValues[1] == "/") return "</$name>"
-        val attributes = ATTRIBUTE.findAll(piece.groupValues[3]).mapNotNull { attribute(it, base) }.joinToString("")
-        return "<$name$attributes>"
+    ): String? {
+        val trimmed = value.trim()
+        if (trimmed.startsWith("#")) return trimmed
+        val uri = runCatching { URI(trimmed) }.getOrNull() ?: return null
+        val scheme = uri.scheme?.lowercase()
+        if (scheme != null) return trimmed.takeIf { scheme in SCHEMES }
+        // `//host/…` names another machine: no file to resolve it against
+        if (uri.rawAuthority != null) return null
+        return base?.resolve(uri)?.toString() ?: trimmed
     }
 
     private fun attribute(
@@ -136,19 +135,19 @@ internal object MdHtmlFilter {
         return " $name=\"${StringUtil.escapeXmlEntities(kept)}\""
     }
 
-    /** An anchor, a relative address (made absolute), or an address of an allowed scheme; else none. */
-    private fun address(
-        value: String,
+    /** Text between tags keeps its entities; a lone `<` or `>` is text, not markup. */
+    private fun escape(text: String) = text.replace("<", "&lt;").replace(">", "&gt;")
+
+    private fun tag(
+        piece: MatchResult,
         base: URI?,
-    ): String? {
-        val trimmed = value.trim()
-        if (trimmed.startsWith("#")) return trimmed
-        val uri = runCatching { URI(trimmed) }.getOrNull() ?: return null
-        val scheme = uri.scheme?.lowercase()
-        if (scheme != null) return trimmed.takeIf { scheme in SCHEMES }
-        // `//host/…` names another machine: no file to resolve it against
-        if (uri.rawAuthority != null) return null
-        return base?.resolve(uri)?.toString() ?: trimmed
+    ): String {
+        if (piece.value.startsWith("<!--")) return ""
+        val name = piece.groupValues[2].lowercase()
+        if (name !in TAGS) return ""
+        if (piece.groupValues[1] == "/") return "</$name>"
+        val attributes = ATTRIBUTE.findAll(piece.groupValues[3]).mapNotNull { attribute(it, base) }.joinToString("")
+        return "<$name$attributes>"
     }
 
     private class Provider(

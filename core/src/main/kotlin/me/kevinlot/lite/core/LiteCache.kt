@@ -28,7 +28,39 @@ interface LibraryOracle {
     ): Boolean = false
 }
 
+/** Depth guard shared by recursive resolvers (cyclic imports, re-export loops). */
+class RecursionGuard(
+    private val maxDepth: Int = 64,
+) {
+    private val depth = ThreadLocal.withInitial { intArrayOf(0) }
+
+    fun enter(): Boolean {
+        val d = depth.get()
+        if (d[0] >= maxDepth) return false
+        d[0]++
+        return true
+    }
+
+    fun exit() {
+        depth.get()[0]--
+    }
+
+    inline fun <T> run(
+        empty: T,
+        block: () -> T,
+    ): T {
+        if (!enter()) return empty
+        try {
+            return block()
+        } finally {
+            exit()
+        }
+    }
+}
+
 object LiteCache {
+    private val IN_PROGRESS = ThreadLocal.withInitial { HashSet<Pair<PsiElement, Key<*>>>() }
+
     /**
      * Memoizes [compute] on [e]. Results computed for library code survive edits of the project
      * (that is what keeps resolution fast while typing); project code is recomputed after any change.
@@ -39,8 +71,6 @@ object LiteCache {
         oracle: LibraryOracle,
         compute: () -> T,
     ): T = CachedValuesManager.getCachedValue(e, key) { CachedValueProvider.Result.create(compute(), *dependencies(e, oracle)) }
-
-    private val IN_PROGRESS = ThreadLocal.withInitial { HashSet<Pair<PsiElement, Key<*>>>() }
 
     /**
      * Like [cached], but a computation that needs its own result (`val x = x.y`, cyclic imports)
@@ -72,35 +102,5 @@ object LiteCache {
         val own = oracle.tracker(e)
         if (oracle.isLibrary(e)) return arrayOf(roots, own)
         return arrayOf(PsiModificationTracker.MODIFICATION_COUNT, roots, own)
-    }
-}
-
-/** Depth guard shared by recursive resolvers (cyclic imports, re-export loops). */
-class RecursionGuard(
-    private val maxDepth: Int = 64,
-) {
-    private val depth = ThreadLocal.withInitial { intArrayOf(0) }
-
-    inline fun <T> run(
-        empty: T,
-        block: () -> T,
-    ): T {
-        if (!enter()) return empty
-        try {
-            return block()
-        } finally {
-            exit()
-        }
-    }
-
-    fun enter(): Boolean {
-        val d = depth.get()
-        if (d[0] >= maxDepth) return false
-        d[0]++
-        return true
-    }
-
-    fun exit() {
-        depth.get()[0]--
     }
 }

@@ -69,25 +69,6 @@ object KtJava {
         "java.lang",
     )
 
-    /** Same boundaries as Kotlin lookups: the file's Gradle project + libraries (JDK, jars). */
-    fun scope(e: PsiElement): GlobalSearchScope = KtProjectScope.of(e)
-
-    fun findClass(
-        e: PsiElement,
-        fqName: String,
-    ): PsiClass? = KtClasspath.of(e.project).findClass(fqName, scope(e))
-
-    fun findPackage(
-        e: PsiElement,
-        fqName: String,
-    ): PsiElement? {
-        return JavaPsiFacade.getInstance(e.project).findPackage(fqName)
-        ?:
-        KtClasspath.of(e.project).jarDirectories(fqName).firstOrNull()?.let {
-            com.intellij.psi.PsiManager.getInstance(e.project).findDirectory(it)
-        }
-    }
-
     /** `String`, `List`… resolved to their Java class (no Kotlin stdlib sources needed). */
     fun builtin(
         e: PsiElement,
@@ -105,6 +86,22 @@ object KtJava {
         return packages.flatMap { classpath.facadeFunctions(it, scope)[name].orEmpty() }
     }
 
+    fun findClass(
+        e: PsiElement,
+        fqName: String,
+    ): PsiClass? = KtClasspath.of(e.project).findClass(fqName, scope(e))
+
+    fun findPackage(
+        e: PsiElement,
+        fqName: String,
+    ): PsiElement? {
+        return JavaPsiFacade.getInstance(e.project).findPackage(fqName)
+        ?:
+        KtClasspath.of(e.project).jarDirectories(fqName).firstOrNull()?.let {
+            com.intellij.psi.PsiManager.getInstance(e.project).findDirectory(it)
+        }
+    }
+
     /**
      * Members of a Java class as seen from Kotlin: methods for calls; fields, getters
      * (`name` -> `getName()`/`isName()`) and no-arg methods (`length`, `size`) for property access.
@@ -114,6 +111,40 @@ object KtJava {
         name: String,
         call: Boolean,
     ): List<PsiElement> = javaMembers(cls, name, call).ifEmpty { decompiledMembers(cls, name) }
+
+    /** Same boundaries as Kotlin lookups: the file's Gradle project + libraries (JDK, jars). */
+    fun scope(e: PsiElement): GlobalSearchScope = KtProjectScope.of(e)
+
+    /** Static members and nested classes: `Collections.emptyList()`, `Map.Entry`. */
+    fun staticMembers(
+        cls: PsiClass,
+        name: String,
+    ): List<PsiMember> {
+        return (
+            cls.findMethodsByName(name, true).filter { it.hasModifierProperty(PsiModifier.STATIC) } +
+                listOfNotNull(cls.findFieldByName(name, true)?.takeIf { it.hasModifierProperty(PsiModifier.STATIC) }) +
+                listOfNotNull(cls.findInnerClassByName(name, true)) +
+                // Kotlin companion objects compile to a nested `Companion` class: `Result.success(…)`
+                cls
+                    .findInnerClassByName("Companion", false)
+                    ?.let { javaMembers(it, name, call = true) + javaMembers(it, name, call = false) }
+                    .orEmpty()
+        )
+            .distinct()
+    }
+
+    /** Qualified names of [cls] and all its supertypes (for extension receiver matching). */
+    fun supertypeNames(cls: PsiClass): Set<String> {
+        val out = LinkedHashSet<String>()
+
+        fun walk(c: PsiClass) {
+            val q = c.qualifiedName ?: return
+            if (!out.add(q)) return
+            c.supers.forEach { walk(it) }
+        }
+        walk(cls)
+        return out
+    }
 
     /**
      * Members the JVM view cannot show (inline-only or mangled names of value classes such as
@@ -168,36 +199,5 @@ object KtJava {
     ): List<com.intellij.psi.PsiMethod> {
         val mangled = "$name-"
         return cls.findMethodsByName(name, true).toList() + cls.allMethods.filter { it.name.startsWith(mangled) }
-    }
-
-    /** Static members and nested classes: `Collections.emptyList()`, `Map.Entry`. */
-    fun staticMembers(
-        cls: PsiClass,
-        name: String,
-    ): List<PsiMember> {
-        return (
-            cls.findMethodsByName(name, true).filter { it.hasModifierProperty(PsiModifier.STATIC) } +
-                listOfNotNull(cls.findFieldByName(name, true)?.takeIf { it.hasModifierProperty(PsiModifier.STATIC) }) +
-                listOfNotNull(cls.findInnerClassByName(name, true)) +
-                // Kotlin companion objects compile to a nested `Companion` class: `Result.success(…)`
-                cls
-                    .findInnerClassByName("Companion", false)
-                    ?.let { javaMembers(it, name, call = true) + javaMembers(it, name, call = false) }
-                    .orEmpty()
-        )
-            .distinct()
-    }
-
-    /** Qualified names of [cls] and all its supertypes (for extension receiver matching). */
-    fun supertypeNames(cls: PsiClass): Set<String> {
-        val out = LinkedHashSet<String>()
-
-        fun walk(c: PsiClass) {
-            val q = c.qualifiedName ?: return
-            if (!out.add(q)) return
-            c.supers.forEach { walk(it) }
-        }
-        walk(cls)
-        return out
     }
 }

@@ -28,31 +28,31 @@ import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import me.kevinlot.lite.qml.parser.QmlElementTypes as Q
 import me.kevinlot.lite.typescript.lexer.TsTokens as T
 
-object QmlColors {
-    val KEYWORD = key("QML_KEYWORD", C.KEYWORD)
-    val TYPE = key("QML_TYPE", C.CLASS_NAME)
-    val ID = key("QML_ID", C.STATIC_FIELD)
-    val PROPERTY = key("QML_PROPERTY", C.INSTANCE_FIELD)
-    val HANDLER = key("QML_HANDLER", C.INSTANCE_METHOD)
-    val SIGNAL = key("QML_SIGNAL", C.FUNCTION_DECLARATION)
-    val MODULE = key("QML_MODULE", C.IDENTIFIER)
+class QmlBraceMatcher :
+    LiteBraceMatcher(Triple(T.LBRACE, T.RBRACE, true), Triple(T.LBRACKET, T.RBRACKET, false), Triple(T.LPAR, T.RPAR, false))
 
-    private fun key(
-        n: String,
-        f: TextAttributesKey,
-    ) = createTextAttributesKey(n, f)
-}
+class QmlCommenter : LiteCStyleCommenter()
 
-/** The JavaScript lexer colors QML too (same tokens); the annotator adds the QML structure. */
-class QmlSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
-    override fun getSyntaxHighlighter(
-        project: Project?,
-        virtualFile: VirtualFile?,
-    ): SyntaxHighlighter = TsSyntaxHighlighter(jsx = false)
+class QmlFindUsagesProvider : LiteFindUsagesProvider({ TsLexer(jsx = false) }, TokenSet.create(T.IDENTIFIER), T.COMMENTS, T.STRINGS) {
+    override fun isDeclaration(element: PsiElement) = element is QmlNamed
+
+    override fun kindOf(element: PsiElement) = when ((element as? QmlNamed)?.type) {
+        Q.ID -> "id"
+        Q.SIGNAL -> "signal"
+        Q.SIGNAL_PARAMETER -> "parameter"
+        Q.ENUM -> "enum"
+        Q.ENUM_MEMBER -> "enum value"
+        Q.INLINE_COMPONENT -> "component"
+        else -> "property"
+    }
 }
 
 /** Structural coloring, no resolve. */
 class QmlHighlightingAnnotator : Annotator {
+    private companion object {
+        val SOFT_KEYWORDS = TokenSet.create(T.SOFT_KEYWORD)
+    }
+
     override fun annotate(
         element: PsiElement,
         holder: AnnotationHolder,
@@ -85,30 +85,9 @@ class QmlHighlightingAnnotator : Annotator {
             element.node.elementType == Q.MODULE_URI -> holder.color(element, QmlColors.MODULE)
         }
     }
-
-    private companion object {
-        val SOFT_KEYWORDS = TokenSet.create(T.SOFT_KEYWORD)
-    }
 }
 
-class QmlBraceMatcher :
-    LiteBraceMatcher(Triple(T.LBRACE, T.RBRACE, true), Triple(T.LBRACKET, T.RBRACKET, false), Triple(T.LPAR, T.RPAR, false))
-
-class QmlCommenter : LiteCStyleCommenter()
-
-class QmlFindUsagesProvider : LiteFindUsagesProvider({ TsLexer(jsx = false) }, TokenSet.create(T.IDENTIFIER), T.COMMENTS, T.STRINGS) {
-    override fun isDeclaration(element: PsiElement) = element is QmlNamed
-
-    override fun kindOf(element: PsiElement) = when ((element as? QmlNamed)?.type) {
-        Q.ID -> "id"
-        Q.SIGNAL -> "signal"
-        Q.SIGNAL_PARAMETER -> "parameter"
-        Q.ENUM -> "enum"
-        Q.ENUM_MEMBER -> "enum value"
-        Q.INLINE_COMPONENT -> "component"
-        else -> "property"
-    }
-}
+class QmlNamesValidator : TsNamesValidator()
 
 class QmlRefactoringSupportProvider : RefactoringSupportProvider() {
     override fun isInplaceRenameAvailable(
@@ -122,4 +101,25 @@ class QmlRefactoringSupportProvider : RefactoringSupportProvider() {
     ) = element is QmlNamed
 }
 
-class QmlNamesValidator : TsNamesValidator()
+/** The JavaScript lexer colors QML too (same tokens); the annotator adds the QML structure. */
+class QmlSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
+    override fun getSyntaxHighlighter(
+        project: Project?,
+        virtualFile: VirtualFile?,
+    ): SyntaxHighlighter = TsSyntaxHighlighter(jsx = false)
+}
+
+object QmlColors {
+    val KEYWORD = key("QML_KEYWORD", C.KEYWORD)
+    val TYPE = key("QML_TYPE", C.CLASS_NAME)
+    val ID = key("QML_ID", C.STATIC_FIELD)
+    val PROPERTY = key("QML_PROPERTY", C.INSTANCE_FIELD)
+    val HANDLER = key("QML_HANDLER", C.INSTANCE_METHOD)
+    val SIGNAL = key("QML_SIGNAL", C.FUNCTION_DECLARATION)
+    val MODULE = key("QML_MODULE", C.IDENTIFIER)
+
+    private fun key(
+        n: String,
+        f: TextAttributesKey,
+    ) = createTextAttributesKey(n, f)
+}

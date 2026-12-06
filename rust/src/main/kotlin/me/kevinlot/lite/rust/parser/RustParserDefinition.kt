@@ -22,20 +22,6 @@ import me.kevinlot.lite.rust.psi.RsTokenType
 class RsLexer : FlexAdapter(_RustLexer())
 
 class RustParserDefinition : ParserDefinition {
-    override fun createLexer(project: Project?): Lexer = RsLexer()
-
-    override fun createParser(project: Project?): PsiParser = RustParser()
-
-    override fun getFileNodeType(): IFileElementType = FILE
-
-    override fun getCommentTokens(): TokenSet = RS_COMMENTS
-
-    override fun getStringLiteralElements(): TokenSet = RS_ALL_STRING_LITERALS
-
-    override fun createElement(node: ASTNode): PsiElement = RsPsi.create(node)
-
-    override fun createFile(viewProvider: FileViewProvider): PsiFile = RsFile(viewProvider)
-
     companion object {
         @JvmField val FILE = IFileElementType(RsLanguage)
 
@@ -51,4 +37,18 @@ class RustParserDefinition : ParserDefinition {
 
         @JvmField val OUTER_EOL_DOC_COMMENT = RsTokenType("<OUTER_EOL_DOC_COMMENT>")
     }
+
+    override fun createElement(node: ASTNode): PsiElement = RsPsi.create(node)
+
+    override fun createFile(viewProvider: FileViewProvider): PsiFile = RsFile(viewProvider)
+
+    override fun createLexer(project: Project?): Lexer = RsLexer()
+
+    override fun createParser(project: Project?): PsiParser = RustParser()
+
+    override fun getCommentTokens(): TokenSet = RS_COMMENTS
+
+    override fun getFileNodeType(): IFileElementType = FILE
+
+    override fun getStringLiteralElements(): TokenSet = RS_ALL_STRING_LITERALS
 }

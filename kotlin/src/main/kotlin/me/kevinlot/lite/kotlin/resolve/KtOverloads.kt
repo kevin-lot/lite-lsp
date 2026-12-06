@@ -15,24 +15,14 @@ import me.kevinlot.lite.kotlin.upstream.lexer.KtTokens
 import me.kevinlot.lite.kotlin.upstream.parser.KtNodeTypes as N
 
 /**
- * Overloads by argument types: among the candidates that take the call's argument count, keeps those whose parameters accept
- * every argument whose type is known, and of these the most specific (an exact class beats a supertype). Positional and named
- * arguments; `vararg`; Java primitives as their boxes; an integer literal also fits `Long`, `Short` and `Byte`, as in Kotlin.
- * An argument or a parameter of unknown or generic type fits anything.
+ * Overloads by argument types: of the candidates with the right count, those that accept each known type; then the most specific.
+ * A Java primitive fits its box, an integer literal also fits `Long`, `Short` and `Byte`, and an unknown type fits all.
  */
 internal object KtOverloads {
+    private const val ANY = 0
     private const val EXACT = 2
     private const val SUBTYPE = 1
-    private const val ANY = 0
     private val NARROWER_INTEGERS = setOf("java.lang.Long", "java.lang.Short", "java.lang.Byte")
-
-    private class Argument(
-        val name: String?,
-        val expression: PsiElement?,
-    ) {
-        val type: KtTy by lazy { KtTypes.inferType(expression) }
-        val isIntLiteral: Boolean get() = expression?.node?.elementType == N.INTEGER_CONSTANT && type != KtTy.Unknown
-    }
 
     fun byArgumentTypes(
         candidates: List<PsiElement>,
@@ -53,6 +43,42 @@ internal object KtOverloads {
         if (scored.isEmpty()) return candidates
         val best = scored.maxOf { it.second }
         return scored.filter { it.second == best }.map { it.first }
+    }
+
+    private fun fits(
+        arg: Argument,
+        param: KtTy,
+        place: PsiElement,
+    ): Int? {
+        val expected = param as? KtTy.Cls ?: return ANY
+        val actual = arg.type as? KtTy.Cls ?: return ANY
+        if (actual.decl == expected.decl) return EXACT
+        val kotlin = HashSet<PsiElement>()
+        val java = HashSet<String>()
+        KtResolver.supertypes(actual, kotlin, java)
+        val expectedName = (expected.decl as? PsiClass)?.qualifiedName
+        if (expected.decl in kotlin || expectedName in java) return SUBTYPE
+        if (arg.isIntLiteral && expectedName in NARROWER_INTEGERS) return ANY
+        // what the model cannot see (a Kotlin class extending a library one it cannot read) is not a mismatch
+        if (kotlin.any { hasUnknownSupertype(it) }) return ANY
+        return null
+    }
+
+    private fun hasUnknownSupertype(decl: PsiElement): Boolean {
+        val refs = (decl as? me.kevinlot.lite.kotlin.psi.KtClass)?.superTypeReferences
+        ?:
+        (decl as? me.kevinlot.lite.kotlin.psi.KtObjectDeclaration)?.superTypeReferences
+        ?:
+        return false
+        return refs.any { KtTypes.typeOf(it) == KtTy.Unknown }
+    }
+
+    private fun javaType(
+        type: PsiType,
+        place: PsiElement,
+    ): KtTy = when (type) {
+        is PsiPrimitiveType -> type.boxedTypeName?.let { KtJava.findClass(place, it) }?.let { KtTy.Cls(it) } ?: KtTy.Unknown
+        else -> KtTypes.fromPsiType(type)
     }
 
     /** The sum of how well each argument fits, or null when one does not fit. */
@@ -101,40 +127,12 @@ internal object KtOverloads {
         else -> ANY
     }
 
-    private fun javaType(
-        type: PsiType,
-        place: PsiElement,
-    ): KtTy = when (type) {
-        is PsiPrimitiveType -> type.boxedTypeName?.let { KtJava.findClass(place, it) }?.let { KtTy.Cls(it) } ?: KtTy.Unknown
-        else -> KtTypes.fromPsiType(type)
-    }
-
-    private fun fits(
-        arg: Argument,
-        param: KtTy,
-        place: PsiElement,
-    ): Int? {
-        val expected = param as? KtTy.Cls ?: return ANY
-        val actual = arg.type as? KtTy.Cls ?: return ANY
-        if (actual.decl == expected.decl) return EXACT
-        val kotlin = HashSet<PsiElement>()
-        val java = HashSet<String>()
-        KtResolver.supertypes(actual, kotlin, java)
-        val expectedName = (expected.decl as? PsiClass)?.qualifiedName
-        if (expected.decl in kotlin || expectedName in java) return SUBTYPE
-        if (arg.isIntLiteral && expectedName in NARROWER_INTEGERS) return ANY
-        // what the model cannot see (a Kotlin class extending a library one it cannot read) is not a mismatch
-        if (kotlin.any { hasUnknownSupertype(it) }) return ANY
-        return null
-    }
-
-    private fun hasUnknownSupertype(decl: PsiElement): Boolean {
-        val refs = (decl as? me.kevinlot.lite.kotlin.psi.KtClass)?.superTypeReferences
-        ?:
-        (decl as? me.kevinlot.lite.kotlin.psi.KtObjectDeclaration)?.superTypeReferences
-        ?:
-        return false
-        return refs.any { KtTypes.typeOf(it) == KtTy.Unknown }
+    private class Argument(
+        val name: String?,
+        val expression: PsiElement?,
+    ) {
+        val type: KtTy by lazy { KtTypes.inferType(expression) }
+        val isIntLiteral: Boolean get() = expression?.node?.elementType == N.INTEGER_CONSTANT && type != KtTy.Unknown
     }
 
     private inline fun <T> Iterable<T>.sumOfOrNull(selector: (T) -> Int?): Int? {

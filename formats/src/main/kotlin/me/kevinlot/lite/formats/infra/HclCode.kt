@@ -7,16 +7,14 @@ import me.kevinlot.lite.formats.Format
 
 private val HEREDOC = Regex("""<<-?([A-Za-z_]\w*)[ \t]*\n""")
 
-fun Char.isHclIdentifierPart(): Boolean = this == '_' || this == '-' || isLetterOrDigit()
-
-fun hclNonCodeRanges(text: CharSequence): List<IntRange> {
-    return buildList { scanCode(at = 0, depth = 0, inTemplate = false, out = this, text = text) }
-}
-
 fun hclCodeMask(text: CharSequence): BooleanArray {
     val mask = BooleanArray(text.length) { true }
     hclNonCodeRanges(text).forEach { range -> range.forEach { mask[it] = false } }
     return mask
+}
+
+fun hclNonCodeRanges(text: CharSequence): List<IntRange> {
+    return buildList { scanCode(at = 0, depth = 0, inTemplate = false, out = this, text = text) }
 }
 
 // After the closing quote of the string opened at `at`, or where its line ends when it has none.
@@ -25,15 +23,32 @@ fun hclStringEnd(
     text: CharSequence,
 ): Int = templateEnd(at = at + 1, chunkStart = at, limit = null, out = mutableListOf(), text = text)
 
-// A string is one token up to its own closing quote: a quote inside its `${…}` or `%{…}` does not end it.
-class HclLexer(
-    format: Format,
-) : FmtLexer(format) {
-    override fun next(): IElementType {
-        if (buf[pos] != '"') return super.next()
-        pos = minOf(end, hclStringEnd(at = pos, text = buf))
-        return token(Cat.STRING)
-    }
+internal fun lineEnd(
+    at: Int,
+    text: CharSequence,
+): Int = text.indexOf('\n', at).takeIf { it >= 0 } ?: text.length
+
+private fun commentEnd(
+    at: Int,
+    text: CharSequence,
+): Int? = when {
+    text[at] == '#' || text.startsWith("//", at) -> text.indexOf('\n', at).takeIf { it >= 0 } ?: text.length
+    text.startsWith("/*", at) -> text.indexOf("*/", at + 2).takeIf { it >= 0 }?.plus(2) ?: text.length
+    else -> null
+}
+
+// From `<<EOF` to the end of the line holding the terminator alone.
+private fun heredocBody(
+    at: Int,
+    text: CharSequence,
+): IntRange? {
+    if (text[at] != '<') return null
+    val opening = HEREDOC.matchAt(text, at) ?: return null
+    val delimiter = opening.groupValues[1]
+    val terminator = generateSequence(opening.range.last + 1) { lineEnd(it, text) + 1 }
+        .takeWhile { it < text.length }
+        .firstOrNull { text.subSequence(it, lineEnd(it, text)).trim() == delimiter }
+    return at until (terminator?.let { lineEnd(it, text) } ?: text.length)
 }
 
 private tailrec fun scanCode(
@@ -96,30 +111,15 @@ private tailrec fun templateEnd(
     return templateEnd(at = close + 1, chunkStart = close, limit = limit, out = out, text = text)
 }
 
-private fun commentEnd(
-    at: Int,
-    text: CharSequence,
-): Int? = when {
-    text[at] == '#' || text.startsWith("//", at) -> text.indexOf('\n', at).takeIf { it >= 0 } ?: text.length
-    text.startsWith("/*", at) -> text.indexOf("*/", at + 2).takeIf { it >= 0 }?.plus(2) ?: text.length
-    else -> null
+// A string is one token up to its own closing quote: a quote inside its `${…}` or `%{…}` does not end it.
+class HclLexer(
+    format: Format,
+) : FmtLexer(format) {
+    override fun next(): IElementType {
+        if (buf[pos] != '"') return super.next()
+        pos = minOf(end, hclStringEnd(at = pos, text = buf))
+        return token(Cat.STRING)
+    }
 }
 
-// From `<<EOF` to the end of the line holding the terminator alone.
-private fun heredocBody(
-    at: Int,
-    text: CharSequence,
-): IntRange? {
-    if (text[at] != '<') return null
-    val opening = HEREDOC.matchAt(text, at) ?: return null
-    val delimiter = opening.groupValues[1]
-    val terminator = generateSequence(opening.range.last + 1) { lineEnd(it, text) + 1 }
-        .takeWhile { it < text.length }
-        .firstOrNull { text.subSequence(it, lineEnd(it, text)).trim() == delimiter }
-    return at until (terminator?.let { lineEnd(it, text) } ?: text.length)
-}
-
-internal fun lineEnd(
-    at: Int,
-    text: CharSequence,
-): Int = text.indexOf('\n', at).takeIf { it >= 0 } ?: text.length
+fun Char.isHclIdentifierPart(): Boolean = this == '_' || this == '-' || isLetterOrDigit()

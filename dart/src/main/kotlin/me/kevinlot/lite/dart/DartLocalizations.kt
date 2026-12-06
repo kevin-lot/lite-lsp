@@ -23,28 +23,35 @@ import com.intellij.util.Processor
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
 
+/** A message is read through its getter (`Button_Cancel` → `buttonCancel`), which a search for its key misses. */
+class DartLocalizationSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>(true) {
+    override fun processQuery(
+        params: ReferencesSearch.SearchParameters,
+        consumer: Processor<in PsiReference>,
+    ) {
+        val target = params.elementToSearch.takeIf(DartLocalizations::isEntry) as? PsiNamedElement ?: return
+        val getter = target.name?.let(DartLocalizations::getter)?.takeIf { it != target.name } ?: return
+        val scope = when (val s = params.effectiveSearchScope) {
+            is GlobalSearchScope -> GlobalSearchScope.getScopeRestrictedByFileTypes(s, DartFileType)
+            else -> s
+        }
+        params.optimizer.searchWord(getter, scope, UsageSearchContext.IN_CODE, true, target)
+    }
+}
+
 /**
  * Flutter localization: `l10n.helloWorld` is the message `helloWorld` of the `.arb` files, which the generated getter stands for.
  * A key and its getter match whatever their case and underscores: some generators turn `Button_Cancel` into `buttonCancel`.
  */
 object DartLocalizations {
     private const val EXTENSION = "arb"
+    private const val SUFFIX = "Localizations"
     private val FILES = Key.create<CachedValue<List<VirtualFile>>>("lite.dart.arb.files")
     private val KEYS = Key.create<CachedValue<Map<String, List<Int>>>>("lite.dart.arb.keys")
-    private const val SUFFIX = "Localizations"
     private val RECEIVER = Regex("""(?i)l10n|localizations|\bS\.(?:of|current)\b""")
 
     // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
     private val TOKEN = Regex(""""([^"\\\n]*+(?:\\.[^"\\\n]*+)*+)"(\s*:)?|[{}\[\]]""")
-
-    fun isEntry(element: PsiElement?): Boolean = element?.containingFile?.originalFile?.virtualFile?.extension == EXTENSION
-
-    /** The name of the getter generated for [key]. */
-    fun getter(key: String): String {
-        val words = key.split('_').filter { it.isNotEmpty() }
-        if (words.isEmpty()) return key
-        return words.first().replaceFirstChar(Char::lowercase) + words.drop(1).joinToString("") { it.replaceFirstChar(Char::uppercase) }
-    }
 
     /**
      * The messages [ref] names, instead of [found]: when it is a member of a localizations class (`AppLocalizations`, `S`), or,
@@ -64,37 +71,14 @@ object DartLocalizations {
         return messages(ref.project, anchor, ref.referencedName, bundle?.takeIf { it.isNotEmpty() }).ifEmpty { found }
     }
 
-    /**
-     * The entries named [name] in the `.arb` files of the package of [anchor], else of the project. Several bundles may hold
-     * the key: the ones named like the class win (`app_en.arb` or a folder `app` for `AppLocalizations`).
-     */
-    private fun messages(
-        project: Project,
-        anchor: VirtualFile,
-        name: String,
-        bundle: String?,
-    ): List<PsiElement> {
-        val root = packageOf(anchor)
-        val all = files(project)
-        val manager = PsiManager.getInstance(project)
-        val hits = all.filter { root != null && packageOf(it) == root }.ifEmpty { all }.mapNotNull(manager::findFile).flatMap { file ->
-            keys(file)[normalized(name)].orEmpty().mapNotNull { file.findElementAt(it) }.map { leaf ->
-                leaf.parent.takeIf { it !is PsiFile } ?: leaf
-            }
-        }
-        return hits.filter { bundle != null && isNamed(it.containingFile.virtualFile, bundle) }.ifEmpty { hits }
+    /** The name of the getter generated for [key]. */
+    fun getter(key: String): String {
+        val words = key.split('_').filter { it.isNotEmpty() }
+        if (words.isEmpty()) return key
+        return words.first().replaceFirstChar(Char::lowercase) + words.drop(1).joinToString("") { it.replaceFirstChar(Char::uppercase) }
     }
 
-    private fun isNamed(
-        file: VirtualFile,
-        bundle: String,
-    ): Boolean = file.name.startsWith("${bundle}_") || bundle in file.path.split('/')
-
-    private fun packageOf(file: VirtualFile): VirtualFile? {
-        return generateSequence(file.parent) { it.parent }.firstOrNull {
-            it.findChild("pubspec.yaml") != null
-        }
-    }
+    fun isEntry(element: PsiElement?): Boolean = element?.containingFile?.originalFile?.virtualFile?.extension == EXTENSION
 
     private fun files(project: Project): List<VirtualFile> {
         return CachedValuesManager.getManager(project).getCachedValue(project, FILES, {
@@ -102,6 +86,11 @@ object DartLocalizations {
             CachedValueProvider.Result.create(found.sortedBy { it.path }, VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS)
         }, false)
     }
+
+    private fun isNamed(
+        file: VirtualFile,
+        bundle: String,
+    ): Boolean = file.name.startsWith("${bundle}_") || bundle in file.path.split('/')
 
     /** Normalized key -> where the top-level keys of that name start; `@key` and `@@locale` are no messages. */
     private fun keys(file: PsiFile): Map<String, List<Int>> {
@@ -126,21 +115,32 @@ object DartLocalizations {
         }
     }
 
-    private fun normalized(name: String): String = name.replace("_", "").lowercase()
-}
-
-/** A message is read through its getter (`Button_Cancel` → `buttonCancel`), which a search for its key misses. */
-class DartLocalizationSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>(true) {
-    override fun processQuery(
-        params: ReferencesSearch.SearchParameters,
-        consumer: Processor<in PsiReference>,
-    ) {
-        val target = params.elementToSearch.takeIf(DartLocalizations::isEntry) as? PsiNamedElement ?: return
-        val getter = target.name?.let(DartLocalizations::getter)?.takeIf { it != target.name } ?: return
-        val scope = when (val s = params.effectiveSearchScope) {
-            is GlobalSearchScope -> GlobalSearchScope.getScopeRestrictedByFileTypes(s, DartFileType)
-            else -> s
+    /**
+     * The entries named [name] in the `.arb` files of the package of [anchor], else of the project. Several bundles may hold
+     * the key: the ones named like the class win (`app_en.arb` or a folder `app` for `AppLocalizations`).
+     */
+    private fun messages(
+        project: Project,
+        anchor: VirtualFile,
+        name: String,
+        bundle: String?,
+    ): List<PsiElement> {
+        val root = packageOf(anchor)
+        val all = files(project)
+        val manager = PsiManager.getInstance(project)
+        val hits = all.filter { root != null && packageOf(it) == root }.ifEmpty { all }.mapNotNull(manager::findFile).flatMap { file ->
+            keys(file)[normalized(name)].orEmpty().mapNotNull { file.findElementAt(it) }.map { leaf ->
+                leaf.parent.takeIf { it !is PsiFile } ?: leaf
+            }
         }
-        params.optimizer.searchWord(getter, scope, UsageSearchContext.IN_CODE, true, target)
+        return hits.filter { bundle != null && isNamed(it.containingFile.virtualFile, bundle) }.ifEmpty { hits }
+    }
+
+    private fun normalized(name: String): String = name.replace("_", "").lowercase()
+
+    private fun packageOf(file: VirtualFile): VirtualFile? {
+        return generateSequence(file.parent) { it.parent }.firstOrNull {
+            it.findChild("pubspec.yaml") != null
+        }
     }
 }

@@ -6,9 +6,9 @@ import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Rule
 
 object Kdl : Format("Kdl", "KDL", "kdl") {
+    private const val NAME = """[^\s{}()\[\]=;"#/\\]"""
     override val lineComment = "//"
     override val blockComment = "/*" to "*/"
-    private const val NAME = """[^\s{}()\[\]=;"#/\\]"""
     override val rules = listOf(
         Rule(R.SLASH, Cat.COMMENT),
         Rule(R.BLOCK, Cat.COMMENT),

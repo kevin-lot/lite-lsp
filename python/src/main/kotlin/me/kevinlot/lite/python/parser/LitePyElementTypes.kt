@@ -13,6 +13,10 @@ import java.util.function.Function
  * created by [me.kevinlot.lite.python.psi.PyPsiFactoryImpl] from the type, so constructors are unused.
  */
 class LitePyElementTypes : PyElementTypesFacade() {
+    private companion object {
+        val GENERIC = Function<ASTNode, PsiElement> { ASTWrapperPsiElement(it) }
+    }
+
     override val functionDeclaration: IElementType = PyElementType("FUNCTION_DECLARATION")
     override val classDeclaration: IElementType = PyElementType("CLASS_DECLARATION")
     override val parameterList: IElementType = PyElementType("PARAMETER_LIST")
@@ -117,8 +121,4 @@ class LitePyElementTypes : PyElementTypesFacade() {
     override val keywordPatternConstructor: Function<in ASTNode, out PsiElement> = GENERIC
     override val orPatternConstructor: Function<in ASTNode, out PsiElement> = GENERIC
     override val asPatternConstructor: Function<in ASTNode, out PsiElement> = GENERIC
-
-    private companion object {
-        val GENERIC = Function<ASTNode, PsiElement> { ASTWrapperPsiElement(it) }
-    }
 }

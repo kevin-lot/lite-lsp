@@ -5,9 +5,201 @@ import me.kevinlot.lite.core.parses
 
 /** The parser: the tree of valid and broken code. */
 class ScalaParserTest : ScalaTestCase() {
+    fun `test broken code does not stop the parser`() {
+        val file = myFixture.configureByText(
+            "Main.scala",
+            "class A {\n  def f(x: Int = {\n  val y = )\n}\nclass B { def ok = 1 }\nobject C { val z = 2 }\n",
+        )
+        assertNotNull(firstError(file))
+        assertTrue(declared(file).containsAll(listOf("A", "f", "ok", "C", "z")))
+    }
+
     fun `test empty file`() {
         assertEmpty(parses("").children)
         parses("\n  // nothing\n")
+    }
+
+    fun `test for comprehensions`() {
+        parses(
+            """
+            val a = for (x <- xs) yield x
+            val b = for {
+              x <- xs
+              (k, v) <- x.pairs
+              y = k + v
+              if y > 0
+              Some(z) <- lookup(y)
+            } yield z
+            for (i <- 0 until n; j <- i until n if i != j) {
+              swap(i, j)
+            }
+            val c = for (x: Int <- xs if x > 0; y <- ys) yield (x, y)
+        """,
+        )
+    }
+
+    fun `test gatling simulation`() {
+        parses(
+            "Sim.scala",
+            """
+            package simulations
+
+            import io.gatling.core.Predef._
+            import io.gatling.http.Predef._
+            import scala.concurrent.duration._
+
+            class BasicSimulation extends Simulation {
+
+              val httpProtocol = http
+                .baseUrl("https://example.org")
+                .acceptHeader("application/json")
+                .userAgentHeader("Gatling")
+
+              val feeder = csv("users.csv").circular
+
+              @ScenarioName("users")
+              val scn = scenario("Users")
+                .feed(feeder)
+                .exec(
+                  http("list")
+                    .get("/users")
+                    .check(status.is(200), jsonPath("$[0].id").saveAs("id"))
+                )
+                .pause(1.second, 3 seconds)
+                .doIf(session => session("id").asOption[String].nonEmpty
+                  // a comment inside the condition
+                  && session("role").as[String] == "admin"
+                ) {
+                  exec(session => {
+                    val id = session("id").as[String]
+                    session.set("url", s"/users/${'$'}id")
+                  }).exec(http("one").get("#{url}").check(status is 200))
+                }
+                .repeat(3, "i") {
+                  exec(http("page").get("/page/#{i}"))
+                }
+
+              setUp(
+                scn.inject(
+                  nothingFor(4 seconds),
+                  atOnceUsers(10),
+                  rampUsers(100) during (30 seconds),
+                  constantUsersPerSec(20) during (15 seconds) randomized
+                ).protocols(httpProtocol)
+              ).maxDuration(5 minutes)
+                .assertions(global.responseTime.max.lt(500), forAll.failedRequests.percent.lte(5))
+            }
+        """,
+        )
+    }
+
+    fun `test infix chains`() {
+        parses(
+            """
+            val scn = scenario("Users") exec http("home").get("/") pause (1 second) exec { session => session }
+            val check = status is 200
+            val all = scn inject (atOnceUsers(10), rampUsers(100) during (10 seconds)) protocols httpConf
+            val cond = a && b || !c &&
+              d
+            val list = 1 :: 2 :: Nil ++ other
+            libraryDependencies ++= Seq("org" %% "name" % "1.0" % Test)
+            name := "demo"
+        """,
+        )
+    }
+
+    fun `test interpolated strings`() {
+        val file =
+            parses(
+                """
+            val name = "x"
+            val a = s"Hello ${'$'}name and ${'$'}{name.toUpperCase} or ${'$'}{ if (name.isEmpty) "none" else s"<${'$'}name>" }"
+            val b = f"${'$'}{1.5}%2.2f ${'$'}${'$'}"
+            val c = s""${'"'}{"id": "${'$'}name", "n": ${'$'}{name.length}}""${'"'}
+            val d = custom"x${'$'}name"
+        """,
+            )
+        assertEquals(7, PsiTreeUtil.findChildrenOfType(file, ScalaRef::class.java).count { it.name == "name" })
+    }
+
+    fun `test line breaks`() {
+        val file =
+            parses(
+                """
+            object Main {
+              val a = foo
+                .bar
+                .baz(1)
+              val b = x +
+                y
+              val c =
+                compute(1)
+              val d = xs
+              (1, 2)
+              val e = if (cond)
+                1
+              else
+                2
+              def f(x: Int)
+                : Int = x
+              val g = h
+              { println("block") }
+            }
+        """,
+            )
+        val main = PsiTreeUtil.findChildOfType(file, ScalaClass::class.java)
+        assertEquals(listOf("a", "b", "c", "d", "e", "f", "g"), main?.members?.map { it.name })
+    }
+
+    fun `test nested comments`() {
+        parses(
+            """
+            /* outer /* inner */ still a comment */
+            object A {
+              /** doc with /* nested */ text */
+              val x = 1 // trailing
+              val y = /* inline */ 2
+            }
+        """,
+        )
+    }
+
+    fun `test parses expressions`() {
+        parses(
+            """
+            object Main {
+              val f = (x: Int) => x + 1
+              val g: (Int, Int) => Int = (a, b) => a * b
+              val h = xs.map(_ + 1).filter { x => x > 0 }.foldLeft(0)(_ + _)
+              val i = if (a) b else if (c) d else e
+              val j = xs map (_.size) filter (_ > 1) mkString ","
+              val k = 1 to 10 by 2
+              val l = new Foo(1) with Bar { def x = 1 }
+              val m = try risky() catch { case e: Exception => 0 } finally cleanup()
+              val n = obj.method[Int](1)(2) { 3 }
+              val o = a -> b :: Nil
+              val p: Seq[Int] = xs: _*
+              val q = (a, b, c)
+              val r = xs.foo _
+              val s = -x + !y
+              val t = a match { case 1 => "one" case _ => "other" }
+              var u = 0
+              u += 1
+              u = u * 2
+              obj.field = 3
+              arr(0) = 1
+              while (u < 10) u += 1
+              do { u -= 1 } while (u > 0)
+              for (i <- 1 to 3; j = i * 2 if j > 2) println(j)
+              throw new IllegalStateException("x")
+              def early(): Int = { if (u > 0) return 1; 2 }
+              val v = { implicit x: Int => x }
+              val w = duration(5 seconds)
+              val y = 5.seconds + (2 minutes)
+              val z = classOf[Map[String, List[_ <: AnyRef]]]
+            }
+        """,
+        )
     }
 
     fun `test parses packages and imports`() {
@@ -117,134 +309,6 @@ class ScalaParserTest : ScalaTestCase() {
         )
     }
 
-    fun `test parses expressions`() {
-        parses(
-            """
-            object Main {
-              val f = (x: Int) => x + 1
-              val g: (Int, Int) => Int = (a, b) => a * b
-              val h = xs.map(_ + 1).filter { x => x > 0 }.foldLeft(0)(_ + _)
-              val i = if (a) b else if (c) d else e
-              val j = xs map (_.size) filter (_ > 1) mkString ","
-              val k = 1 to 10 by 2
-              val l = new Foo(1) with Bar { def x = 1 }
-              val m = try risky() catch { case e: Exception => 0 } finally cleanup()
-              val n = obj.method[Int](1)(2) { 3 }
-              val o = a -> b :: Nil
-              val p: Seq[Int] = xs: _*
-              val q = (a, b, c)
-              val r = xs.foo _
-              val s = -x + !y
-              val t = a match { case 1 => "one" case _ => "other" }
-              var u = 0
-              u += 1
-              u = u * 2
-              obj.field = 3
-              arr(0) = 1
-              while (u < 10) u += 1
-              do { u -= 1 } while (u > 0)
-              for (i <- 1 to 3; j = i * 2 if j > 2) println(j)
-              throw new IllegalStateException("x")
-              def early(): Int = { if (u > 0) return 1; 2 }
-              val v = { implicit x: Int => x }
-              val w = duration(5 seconds)
-              val y = 5.seconds + (2 minutes)
-              val z = classOf[Map[String, List[_ <: AnyRef]]]
-            }
-        """,
-        )
-    }
-
-    fun `test line breaks`() {
-        val file =
-            parses(
-                """
-            object Main {
-              val a = foo
-                .bar
-                .baz(1)
-              val b = x +
-                y
-              val c =
-                compute(1)
-              val d = xs
-              (1, 2)
-              val e = if (cond)
-                1
-              else
-                2
-              def f(x: Int)
-                : Int = x
-              val g = h
-              { println("block") }
-            }
-        """,
-            )
-        val main = PsiTreeUtil.findChildOfType(file, ScalaClass::class.java)
-        assertEquals(listOf("a", "b", "c", "d", "e", "f", "g"), main?.members?.map { it.name })
-    }
-
-    fun `test interpolated strings`() {
-        val file =
-            parses(
-                """
-            val name = "x"
-            val a = s"Hello ${'$'}name and ${'$'}{name.toUpperCase} or ${'$'}{ if (name.isEmpty) "none" else s"<${'$'}name>" }"
-            val b = f"${'$'}{1.5}%2.2f ${'$'}${'$'}"
-            val c = s""${'"'}{"id": "${'$'}name", "n": ${'$'}{name.length}}""${'"'}
-            val d = custom"x${'$'}name"
-        """,
-            )
-        assertEquals(7, PsiTreeUtil.findChildrenOfType(file, ScalaRef::class.java).count { it.name == "name" })
-    }
-
-    fun `test nested comments`() {
-        parses(
-            """
-            /* outer /* inner */ still a comment */
-            object A {
-              /** doc with /* nested */ text */
-              val x = 1 // trailing
-              val y = /* inline */ 2
-            }
-        """,
-        )
-    }
-
-    fun `test infix chains`() {
-        parses(
-            """
-            val scn = scenario("Users") exec http("home").get("/") pause (1 second) exec { session => session }
-            val check = status is 200
-            val all = scn inject (atOnceUsers(10), rampUsers(100) during (10 seconds)) protocols httpConf
-            val cond = a && b || !c &&
-              d
-            val list = 1 :: 2 :: Nil ++ other
-            libraryDependencies ++= Seq("org" %% "name" % "1.0" % Test)
-            name := "demo"
-        """,
-        )
-    }
-
-    fun `test for comprehensions`() {
-        parses(
-            """
-            val a = for (x <- xs) yield x
-            val b = for {
-              x <- xs
-              (k, v) <- x.pairs
-              y = k + v
-              if y > 0
-              Some(z) <- lookup(y)
-            } yield z
-            for (i <- 0 until n; j <- i until n if i != j) {
-              swap(i, j)
-            }
-            val c = for (x: Int <- xs if x > 0; y <- ys) yield (x, y)
-        """,
-        )
-    }
-
     fun `test pattern matching`() {
         val file =
             parses(
@@ -310,58 +374,38 @@ class ScalaParserTest : ScalaTestCase() {
         )
     }
 
-    fun `test gatling simulation`() {
-        parses(
-            "Sim.scala",
-            """
-            package simulations
-
-            import io.gatling.core.Predef._
-            import io.gatling.http.Predef._
-            import scala.concurrent.duration._
-
-            class BasicSimulation extends Simulation {
-
-              val httpProtocol = http
-                .baseUrl("https://example.org")
-                .acceptHeader("application/json")
-                .userAgentHeader("Gatling")
-
-              val feeder = csv("users.csv").circular
-
-              @ScenarioName("users")
-              val scn = scenario("Users")
-                .feed(feeder)
-                .exec(
-                  http("list")
-                    .get("/users")
-                    .check(status.is(200), jsonPath("$[0].id").saveAs("id"))
-                )
-                .pause(1.second, 3 seconds)
-                .doIf(session => session("id").asOption[String].nonEmpty
-                  // a comment inside the condition
-                  && session("role").as[String] == "admin"
-                ) {
-                  exec(session => {
-                    val id = session("id").as[String]
-                    session.set("url", s"/users/${'$'}id")
-                  }).exec(http("one").get("#{url}").check(status is 200))
-                }
-                .repeat(3, "i") {
-                  exec(http("page").get("/page/#{i}"))
-                }
-
-              setUp(
-                scn.inject(
-                  nothingFor(4 seconds),
-                  atOnceUsers(10),
-                  rampUsers(100) during (30 seconds),
-                  constantUsersPerSec(20) during (15 seconds) randomized
-                ).protocols(httpProtocol)
-              ).maxDuration(5 minutes)
-                .assertions(global.responseTime.max.lt(500), forAll.failedRequests.percent.lte(5))
+    fun `test scala 2 syntax of the standard library`() {
+        val file =
+            parses(
+                """
+            object Lib {
+              def fold[B](z: B)
+                         (f: (B, Int) => B)(implicit @deprecated ord: Ordering[B]): B = z
+              class Iter[A](start: Option[A], end: Option[A])
+                           (implicit ord: Ordering[A]) extends Iterator[A]
+              def refined[C0](c: C0): IsMap[C0] { type K = Int; type V = String } =
+                new IsMap[C0] { type K = Int; type V = String }
+              lazy val loaders = new {
+                val global: Lib.this.type = Lib.this
+              } with Loaders
+              trait View[K, +V] extends MapOps[K, V, ({ type l[X, Y] = View[(X, Y)] })#l, View[(K, V)]]
+              type ::[+A] = scala.collection.immutable.::[A]
+              val :: = scala.collection.immutable.::
+              val -> = Tuple2
+              object #:: { def unapply[A](s: Stream[A]): Option[(A, Stream[A])] = None }
+              sealed abstract class <:<[-From, +To] extends (From => To)
+              def cast[A](x: Any) = x.asInstanceOf[::[A]]
+              def nothing: Nothing = ???
+              val x = if (ready) ??? else 1
             }
         """,
+            )
+        val lib = PsiTreeUtil.findChildOfType(file, ScalaClass::class.java)
+        assertEquals(
+            listOf("fold", "Iter", "refined", "loaders", "View", "::", "::", "->", "#::", "<:<", "cast", "nothing", "x"),
+            lib?.members?.map {
+                it.name
+            },
         )
     }
 
@@ -477,41 +521,6 @@ class ScalaParserTest : ScalaTestCase() {
         assertEmpty(PsiTreeUtil.collectElements(file) { it.node.elementType == ScalaTokens.SOFT_KEYWORD })
     }
 
-    fun `test scala 2 syntax of the standard library`() {
-        val file =
-            parses(
-                """
-            object Lib {
-              def fold[B](z: B)
-                         (f: (B, Int) => B)(implicit @deprecated ord: Ordering[B]): B = z
-              class Iter[A](start: Option[A], end: Option[A])
-                           (implicit ord: Ordering[A]) extends Iterator[A]
-              def refined[C0](c: C0): IsMap[C0] { type K = Int; type V = String } =
-                new IsMap[C0] { type K = Int; type V = String }
-              lazy val loaders = new {
-                val global: Lib.this.type = Lib.this
-              } with Loaders
-              trait View[K, +V] extends MapOps[K, V, ({ type l[X, Y] = View[(X, Y)] })#l, View[(K, V)]]
-              type ::[+A] = scala.collection.immutable.::[A]
-              val :: = scala.collection.immutable.::
-              val -> = Tuple2
-              object #:: { def unapply[A](s: Stream[A]): Option[(A, Stream[A])] = None }
-              sealed abstract class <:<[-From, +To] extends (From => To)
-              def cast[A](x: Any) = x.asInstanceOf[::[A]]
-              def nothing: Nothing = ???
-              val x = if (ready) ??? else 1
-            }
-        """,
-            )
-        val lib = PsiTreeUtil.findChildOfType(file, ScalaClass::class.java)
-        assertEquals(
-            listOf("fold", "Iter", "refined", "loaders", "View", "::", "::", "->", "#::", "<:<", "cast", "nothing", "x"),
-            lib?.members?.map {
-                it.name
-            },
-        )
-    }
-
     fun `test scala 3 syntax of the compiler`() {
         val file =
             parses(
@@ -585,14 +594,5 @@ class ScalaParserTest : ScalaTestCase() {
                 it.name
             },
         )
-    }
-
-    fun `test broken code does not stop the parser`() {
-        val file = myFixture.configureByText(
-            "Main.scala",
-            "class A {\n  def f(x: Int = {\n  val y = )\n}\nclass B { def ok = 1 }\nobject C { val z = 2 }\n",
-        )
-        assertNotNull(firstError(file))
-        assertTrue(declared(file).containsAll(listOf("A", "f", "ok", "C", "z")))
     }
 }

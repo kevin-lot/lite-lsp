@@ -7,13 +7,6 @@ import java.io.File
 
 /** LITE_FMT_PERF=<file:file>: for each file, the time to highlight it (lexing, injections, annotators) and to resolve its references. */
 class PerfTest : FmtTestCase() {
-    private fun millis(action: () -> Unit): Long {
-        return System.nanoTime().let { start ->
-            action()
-            (System.nanoTime() - start) / 1_000_000
-        }
-    }
-
     fun `test timings`() {
         val files = System.getenv("LITE_FMT_PERF")?.split(':')?.map(::File) ?: return
         files.forEachIndexed { index, source ->
@@ -52,6 +45,13 @@ class PerfTest : FmtTestCase() {
             println(
                 "perf ${source.name} (${source.length() / 1024} KB, ${words.size} words): highlight ${highlight.min()} ms (first ${highlight.first()}), resolve ${resolve.min()} ms (first ${resolve.first()})",
             )
+        }
+    }
+
+    private fun millis(action: () -> Unit): Long {
+        return System.nanoTime().let { start ->
+            action()
+            (System.nanoTime() - start) / 1_000_000
         }
     }
 }

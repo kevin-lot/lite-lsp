@@ -24,7 +24,13 @@ object ModuleTree {
     private val MOD_RS_NAMES = setOf("mod.rs", "lib.rs", "main.rs")
     private val STD_CRATES = listOf("std", "core", "alloc", "proc_macro", "test")
 
-    fun isModule(e: PsiElement): Boolean = e is RsFile || e.isA(T.MOD_ITEM)
+    private val MOD_DECL_KEY = Key.create<com.intellij.psi.util.CachedValue<RsFile?>>("lite.rs.modDecl")
+
+    private val DECL_OF_KEY = Key.create<com.intellij.psi.util.CachedValue<RsModDeclItem?>>("lite.rs.declOf")
+
+    private val MOD_DECLS_KEY = Key.create<com.intellij.psi.util.CachedValue<List<RsModDeclItem>>>("lite.rs.modDecls")
+
+    private val EXTERN_PRELUDE_KEY = Key.create<com.intellij.psi.util.CachedValue<Map<String, RsFile>>>("lite.rs.externPrelude")
 
     /** Nearest enclosing module (the element itself if it is one). */
     fun containingMod(e: PsiElement): PsiElement {
@@ -32,16 +38,13 @@ object ModuleTree {
         return e.ancestor(T.MOD_ITEM) ?: e.containingFile
     }
 
-    fun parentOfMod(mod: PsiElement): PsiElement? = when {
-        mod.isA(T.MOD_ITEM) -> containingMod(mod.parent)
-        mod is RsFile -> declOf(mod)?.let { containingMod(it) }
-        else -> null
-    }
-
-    fun modName(mod: PsiElement): String? = when {
-        mod.isA(T.MOD_ITEM) -> (mod as RsNamedElement).name
-        mod is RsFile -> declOf(mod)?.name
-        else -> null
+    /** Cargo crate whose root is [root], or a standard library crate. */
+    fun crateInfo(root: RsFile): CrateInfo? {
+        val path = root.originalFile.virtualFile?.url ?: return null
+        val ws = CargoProjects.getInstance(root.project).workspace
+        ws.byRoot[path]?.let { return it }
+        val std = ws.stdlibDir ?: return null
+        return STD_CRATES.firstOrNull { path == "$std/$it/src/lib.rs" }?.let { CrateInfo(it, path, emptyMap(), "2021", false) }
     }
 
     fun crateRoot(e: PsiElement): RsFile? {
@@ -52,20 +55,6 @@ object ModuleTree {
             file = decl.containingFile as? RsFile ?: return file
         }
         return file
-    }
-
-    fun resolveModDecl(decl: RsModDeclItem): RsFile? {
-        return cached(
-            decl,
-            MOD_DECL_KEY,
-        ) {
-            val name = decl.name ?: return@cached null
-            val file = decl.containingFile.originalFile.virtualFile ?: return@cached null
-            val target: VirtualFile? = pathAttr(decl)?.let { file.parent?.findFileByRelativePath(it) }
-            ?:
-            modDir(containingMod(decl))?.let { dir -> dir.findChild("$name.rs") ?: dir.findChild(name)?.findChild("mod.rs") }
-            target?.let { PsiManager.getInstance(decl.project).findFile(it) as? RsFile }
-        }
     }
 
     /** The `mod x;` declaration that includes [file], or null for a crate root. */
@@ -95,32 +84,9 @@ object ModuleTree {
         }
     }
 
-    private fun modDecls(file: RsFile): List<RsModDeclItem> {
-        return cached(file, MOD_DECLS_KEY) { file.descendants(T.MOD_DECL_ITEM).filterIsInstance<RsModDeclItem>() }
-    }
+    fun dependencies(e: PsiElement): Array<Any> = me.kevinlot.lite.core.LiteCache.dependencies(e, RsLibraryOracle)
 
-    /** Directory holding the files of [mod]'s child modules. */
-    fun modDir(mod: PsiElement): VirtualFile? = when {
-        mod.isA(T.MOD_ITEM) -> modDir(containingMod(mod.parent))?.findChild((mod as RsNamedElement).name ?: return null)
-        mod is RsFile -> {
-            val vf = mod.originalFile.virtualFile
-            when {
-                vf == null -> null
-                vf.name in MOD_RS_NAMES || declOf(mod) == null -> vf.parent
-                else -> vf.parent?.findChild(vf.nameWithoutExtension)
-            }
-        }
-        else -> null
-    }
-
-    /** Cargo crate whose root is [root], or a standard library crate. */
-    fun crateInfo(root: RsFile): CrateInfo? {
-        val path = root.originalFile.virtualFile?.url ?: return null
-        val ws = CargoProjects.getInstance(root.project).workspace
-        ws.byRoot[path]?.let { return it }
-        val std = ws.stdlibDir ?: return null
-        return STD_CRATES.firstOrNull { path == "$std/$it/src/lib.rs" }?.let { CrateInfo(it, path, emptyMap(), "2021", false) }
-    }
+    fun edition(root: RsFile): String = effectiveCrateInfo(root)?.edition ?: "2021"
 
     /**
      * Crate settings for [root]. A file outside every module tree (e.g. its `mod x;` is commented out)
@@ -154,26 +120,71 @@ object ModuleTree {
         }
     }
 
-    fun edition(root: RsFile): String = effectiveCrateInfo(root)?.edition ?: "2021"
-
-    private fun pathAttr(decl: RsModDeclItem): String? {
-        return decl.children(T.OUTER_ATTR).firstNotNullOfOrNull { attr ->
-            val meta = attr.descendant(T.META_ITEM) ?: return@firstNotNullOfOrNull null
-            if (meta.firstChild?.text != "path") return@firstNotNullOfOrNull null
-            meta.descendant(T.LIT_EXPR)?.text?.trim('"')
-        }
+    /** Standard library or a Cargo dependency (read-only for the session). */
+    fun isLibrary(e: PsiElement): Boolean {
+        val vf = e.containingFile?.originalFile?.virtualFile ?: return false
+        return isLibraryUrl(e.project, vf.url)
     }
 
-    private val MOD_DECL_KEY = Key.create<com.intellij.psi.util.CachedValue<RsFile?>>("lite.rs.modDecl")
-    private val DECL_OF_KEY = Key.create<com.intellij.psi.util.CachedValue<RsModDeclItem?>>("lite.rs.declOf")
-    private val MOD_DECLS_KEY = Key.create<com.intellij.psi.util.CachedValue<List<RsModDeclItem>>>("lite.rs.modDecls")
-    private val EXTERN_PRELUDE_KEY = Key.create<com.intellij.psi.util.CachedValue<Map<String, RsFile>>>("lite.rs.externPrelude")
+    fun isLibraryUrl(
+        project: com.intellij.openapi.project.Project,
+        url: String,
+    ): Boolean = CargoProjects.getInstance(project).workspace.libraryPrefixes.any { url.startsWith(it) }
+
+    fun isModule(e: PsiElement): Boolean = e is RsFile || e.isA(T.MOD_ITEM)
+
+    /** Directory holding the files of [mod]'s child modules. */
+    fun modDir(mod: PsiElement): VirtualFile? = when {
+        mod.isA(T.MOD_ITEM) -> modDir(containingMod(mod.parent))?.findChild((mod as RsNamedElement).name ?: return null)
+        mod is RsFile -> {
+            val vf = mod.originalFile.virtualFile
+            when {
+                vf == null -> null
+                vf.name in MOD_RS_NAMES || declOf(mod) == null -> vf.parent
+                else -> vf.parent?.findChild(vf.nameWithoutExtension)
+            }
+        }
+        else -> null
+    }
+
+    fun modName(mod: PsiElement): String? = when {
+        mod.isA(T.MOD_ITEM) -> (mod as RsNamedElement).name
+        mod is RsFile -> declOf(mod)?.name
+        else -> null
+    }
+
+    fun parentOfMod(mod: PsiElement): PsiElement? = when {
+        mod.isA(T.MOD_ITEM) -> containingMod(mod.parent)
+        mod is RsFile -> declOf(mod)?.let { containingMod(it) }
+        else -> null
+    }
+
+    fun resolveModDecl(decl: RsModDeclItem): RsFile? {
+        return cached(
+            decl,
+            MOD_DECL_KEY,
+        ) {
+            val name = decl.name ?: return@cached null
+            val file = decl.containingFile.originalFile.virtualFile ?: return@cached null
+            val target: VirtualFile? = pathAttr(decl)?.let { file.parent?.findFileByRelativePath(it) }
+            ?:
+            modDir(containingMod(decl))?.let { dir -> dir.findChild("$name.rs") ?: dir.findChild(name)?.findChild("mod.rs") }
+            target?.let { PsiManager.getInstance(decl.project).findFile(it) as? RsFile }
+        }
+    }
 
     internal fun <T> cached(
         e: PsiElement,
         key: Key<com.intellij.psi.util.CachedValue<T>>,
         compute: () -> T,
     ): T = me.kevinlot.lite.core.LiteCache.cached(e, key, RsLibraryOracle, compute)
+
+    internal fun <T> cachedNonRecursive(
+        e: PsiElement,
+        key: Key<com.intellij.psi.util.CachedValue<T>>,
+        onCycle: T,
+        compute: () -> T,
+    ): T = me.kevinlot.lite.core.LiteCache.cachedNonRecursive(e, key, RsLibraryOracle, onCycle, compute)
 
     /** Like [cached], but a value on library code is also recomputed after an edit: it may depend on project code. */
     internal fun <T> cachedUntilEdit(
@@ -190,37 +201,29 @@ object ModuleTree {
         }
     }
 
-    fun dependencies(e: PsiElement): Array<Any> = me.kevinlot.lite.core.LiteCache.dependencies(e, RsLibraryOracle)
-
-    internal fun <T> cachedNonRecursive(
-        e: PsiElement,
-        key: Key<com.intellij.psi.util.CachedValue<T>>,
-        onCycle: T,
-        compute: () -> T,
-    ): T = me.kevinlot.lite.core.LiteCache.cachedNonRecursive(e, key, RsLibraryOracle, onCycle, compute)
-
-    /** Standard library or a Cargo dependency (read-only for the session). */
-    fun isLibrary(e: PsiElement): Boolean {
-        val vf = e.containingFile?.originalFile?.virtualFile ?: return false
-        return isLibraryUrl(e.project, vf.url)
+    private fun modDecls(file: RsFile): List<RsModDeclItem> {
+        return cached(file, MOD_DECLS_KEY) { file.descendants(T.MOD_DECL_ITEM).filterIsInstance<RsModDeclItem>() }
     }
 
-    fun isLibraryUrl(
-        project: com.intellij.openapi.project.Project,
-        url: String,
-    ): Boolean = CargoProjects.getInstance(project).workspace.libraryPrefixes.any { url.startsWith(it) }
+    private fun pathAttr(decl: RsModDeclItem): String? {
+        return decl.children(T.OUTER_ATTR).firstNotNullOfOrNull { attr ->
+            val meta = attr.descendant(T.META_ITEM) ?: return@firstNotNullOfOrNull null
+            if (meta.firstChild?.text != "path") return@firstNotNullOfOrNull null
+            meta.descendant(T.LIT_EXPR)?.text?.trim('"')
+        }
+    }
 }
 
 /** Std and Cargo dependencies are read-only for the session; the crate graph invalidates them. */
 object RsLibraryOracle : me.kevinlot.lite.core.LibraryOracle {
     override fun isLibrary(e: PsiElement): Boolean = ModuleTree.isLibrary(e)
 
-    override fun tracker(e: PsiElement): com.intellij.openapi.util.ModificationTracker {
-        return CargoProjects.getInstance(e.project).modificationTracker
-    }
-
     override fun isLibraryFile(
         project: com.intellij.openapi.project.Project,
         file: com.intellij.openapi.vfs.VirtualFile,
     ): Boolean = ModuleTree.isLibraryUrl(project, file.url)
+
+    override fun tracker(e: PsiElement): com.intellij.openapi.util.ModificationTracker {
+        return CargoProjects.getInstance(e.project).modificationTracker
+    }
 }

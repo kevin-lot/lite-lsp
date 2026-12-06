@@ -5,13 +5,27 @@ import com.intellij.psi.tree.IElementType
 import me.kevinlot.lite.markdown.MdTokens as T
 
 /**
- * Line-oriented Markdown lexer: block markers where only indentation precedes them on the line (headers,
- * fences, quotes, list items, rules, link definitions), inline tokens elsewhere (code spans, links,
- * emphasis, autolinks, HTML). A fenced block's lines are single CODE_TEXT tokens.
- *
+ * Line-oriented Markdown lexer: block markers after indentation only, inline tokens elsewhere. A fenced line is one CODE_TEXT.
  * State: 0 = outside a fence and a link destination (a restart point), 1 otherwise.
  */
 class MdLexer : LexerBase() {
+    private companion object {
+        const val INDENT = " \t>"
+        const val RULE_MARKERS = "-*_"
+        const val SPECIAL = "\n \t\r\\`![]()<*_~|"
+        val NOT_PARAGRAPH = Regex("^(#{1,6}([ \\t]|$)|[>|<]|```|~~~|[-*+][ \\t]|\\d{1,9}[.)][ \\t]|\\[[^\\]]+\\]:)")
+        val ORDERED = Regex("^\\d{1,9}[.)](?=[ \\t])")
+        val DEFINITION = Regex("^\\[[^\\]]+\\]:[ \\t]*\\S")
+
+        /**
+         * What precedes the box of a task: the marker of its list item, after indentation and quote markers. Possessive
+         * groups here and in [AUTOLINK]: a repeated group takes one stack frame per turn, so a long line overflowed (S27).
+         */
+        val TASK_PREFIX = Regex("[ \\t]*(?:>[ \\t]*)*+(?:[-*+]|\\d{1,9}[.)])[ \\t]+")
+        val AUTOLINK = Regex("^<([a-zA-Z][a-zA-Z0-9+.-]{1,31}:[^<>\\s]*|[\\w.+-]+@[\\w-]+(\\.[\\w-]+)++)>")
+        val HTML_TAG = Regex("^</?[a-zA-Z][a-zA-Z0-9-]*(\\s[^<>]*)?/?>")
+    }
+
     private var buf: CharSequence = ""
     private var end = 0
     private var start = 0
@@ -28,6 +42,33 @@ class MdLexer : LexerBase() {
     private var inLinkParens = false // a `)` closes the link
     private var defLine = false // `[label]: url` line: label, then `]`, `:`, destination
     private var defStage = 0
+
+    private var pendingParen = false
+
+    override fun advance() {
+        start = pos
+        state = when {
+            fenceLen == 0 && !destNext && !inLinkParens && !defLine && !pendingParen -> 0
+            else -> 1
+        }
+        if (pos >= end) {
+            type = null
+            return
+        }
+        type = next()
+    }
+
+    override fun getBufferEnd() = end
+
+    override fun getBufferSequence() = buf
+
+    override fun getState() = state
+
+    override fun getTokenEnd() = pos
+
+    override fun getTokenStart() = start
+
+    override fun getTokenType() = type
 
     override fun start(
         buffer: CharSequence,
@@ -50,147 +91,28 @@ class MdLexer : LexerBase() {
         advance()
     }
 
-    override fun getState() = state
-
-    override fun getTokenType() = type
-
-    override fun getTokenStart() = start
-
-    override fun getTokenEnd() = pos
-
-    override fun getBufferSequence() = buf
-
-    override fun getBufferEnd() = end
-
-    override fun advance() {
-        start = pos
-        state = when {
-            fenceLen == 0 && !destNext && !inLinkParens && !defLine && !pendingParen -> 0
-            else -> 1
-        }
-        if (pos >= end) {
-            type = null
-            return
-        }
-        type = next()
-    }
-
-    private fun ch(i: Int = 0): Char = when {
-        pos + i < end -> buf[pos + i]
-        else -> '\u0000'
-    }
-
-    private fun atLineStart() = pos == 0 || buf[pos - 1] == '\n'
-
-    /** Only blanks and quote markers between the line start and here: a block marker may follow. */
-    private fun onlyIndentBefore(): Boolean {
-        var i = pos - 1
-        while (i >= 0 && buf[i] != '\n') {
-            if (buf[i] !in INDENT) return false
-            i--
-        }
-        return true
-    }
-
-    private fun lineStart(from: Int): Int {
-        var i = from
-        while (i > 0 && buf[i - 1] != '\n') i--
-        return i
-    }
-
-    private fun lineEnd(from: Int = pos): Int {
-        var i = from
-        while (i < end && buf[i] != '\n') i++
-        return i
-    }
-
-    private fun restOfLine() = buf.subSequence(pos, lineEnd())
-
-    private fun next(): IElementType {
-        if (fenceLen > 0) return fenced()
-        if (atLineStart() && pos == 0 && restOfLine().toString() == "---") frontMatter()?.let { return it }
-        val c = ch()
-        if (c == '\n') {
-            pos++
-            destNext = false
-            inLinkParens = false
-            defLine = false
-            pendingParen = false
-            return T.NEWLINE
-        }
-        if (c == ' ' || c == '\t' || c == '\r') {
-            while (ch() == ' ' || ch() == '\t' || ch() == '\r') pos++
-            return T.WHITE_SPACE
-        }
-        if (defLine) definition()?.let { return it }
-        if (onlyIndentBefore()) block()?.let { return it }
-        if (c == '[' && isCheckbox()) {
-            pos += 3
-            return T.CHECKBOX
-        }
-        return inline()
-    }
-
-    // ---------------------------------------------------------------- blocks
-
-    private fun frontMatter(): IElementType? {
-        var i = lineEnd() + 1
-        while (i < end) {
-            val e = lineEnd(i)
-            val line = buf.subSequence(i, e).toString().trimEnd()
-            if (line == "---" || line == "...") {
-                pos = e
-                return T.FRONT_MATTER
+    private fun angle(): IElementType? {
+        val rest = restOfLine()
+        if (rest.startsWith("<!--")) {
+            val close = buf.indexOf("-->", pos)
+            pos = when {
+                close < 0 -> end
+                else -> close + 3
             }
-            i = e + 1
+            return T.HTML_COMMENT
+        }
+        AUTOLINK.find(rest)?.let {
+            pos += it.value.length
+            return T.AUTOLINK
+        }
+        HTML_TAG.find(rest)?.let {
+            pos += it.value.length
+            return T.HTML
         }
         return null
     }
 
-    private fun fenced(): IElementType {
-        if (fenceInfoNext) {
-            fenceInfoNext = false
-            val e = lineEnd()
-            if (buf.subSequence(pos, e).isNotBlank()) {
-                pos = e
-                return T.FENCE_INFO
-            }
-        }
-        if (ch() == '\n' && !atLineStart() && !fenceQuoteDone) {
-            pos++
-            return T.NEWLINE
-        }
-        if (fenceQuoted && !fenceQuoteDone) return quotedFenceLine()
-        fenceQuoteDone = false
-        val e = lineEnd()
-        // any indentation: fences inside list items are indented like their item
-        var runStart = pos
-        while (runStart < e && (buf[runStart] == ' ' || buf[runStart] == '\t')) runStart++
-        var runEnd = runStart
-        while (runEnd < e && buf[runEnd] == fenceChar) runEnd++
-        if (runEnd - runStart >= fenceLen && buf.subSequence(runEnd, e).isBlank()) {
-            pos = e
-            fenceLen = 0
-            return T.FENCE_END
-        }
-        pos = minOf(e + 1, end)
-        return T.CODE_TEXT
-    }
-
-    /** The `>` of a line of a quoted fence; a line without it ends the quote, and the fence with it. */
-    private fun quotedFenceLine(): IElementType {
-        var i = pos
-        while (i < end && (buf[i] == ' ' || buf[i] == '\t')) i++
-        if (i >= end || buf[i] != '>') {
-            fenceLen = 0
-            return next()
-        }
-        i++
-        if (i < end && buf[i] == ' ') i++
-        pos = i
-        fenceQuoteDone = true
-        return T.QUOTE_MARKER
-    }
+    private fun atLineStart() = pos == 0 || buf[pos - 1] == '\n'
 
     private fun block(): IElementType? {
         val c = ch()
@@ -246,29 +168,35 @@ class MdLexer : LexerBase() {
         return null
     }
 
-    /** `---`, `* * *`, `___`: three or more of the same marker, spaces allowed around and between. */
-    private fun isRule(
-        line: String,
-        marker: Char,
-    ) = line.all { it == marker || it == ' ' } && line.count { it == marker } >= 3
-
-    /** The line above is paragraph text, read from the buffer alone so that a restart here decides the same. */
-    private fun paragraphAbove(): Boolean {
-        val start = lineStart(pos)
-        if (start == 0) return false
-        val above = buf.subSequence(lineStart(start - 1), start - 1).trim().toString()
-        return above.isNotEmpty() &&
-            !NOT_PARAGRAPH.containsMatchIn(above) &&
-            !above.endsWith("-->") &&
-            !above.all { it == '=' } &&
-            RULE_MARKERS.none { isRule(above, it) }
+    private fun ch(i: Int = 0): Char = when {
+        pos + i < end -> buf[pos + i]
+        else -> '\u0000'
     }
 
-    /** `[ ]`, `[x]` right after the marker of a list item (inside quotes too): a task. */
-    private fun isCheckbox(): Boolean {
-        val box = buf.subSequence(pos, minOf(pos + 3, end)).toString()
-        if (box != "[ ]" && box != "[x]" && box != "[X]") return false
-        return TASK_PREFIX.matches(buf.subSequence(lineStart(pos), pos))
+    private fun codeSpan(): IElementType {
+        val s = pos
+        var n = 0
+        while (ch() == '`') {
+            n++
+            pos++
+        }
+        val e = lineEnd()
+        var i = pos
+        while (i < e) {
+            if (buf[i] != '`') {
+                i++
+                continue
+            }
+            var m = 0
+            while (i + m < e && buf[i + m] == '`') m++
+            if (m == n) {
+                pos = i + m
+                return T.CODE_SPAN
+            }
+            i += m
+        }
+        pos = s + n
+        return T.TEXT
     }
 
     /** `[label]: destination "title"`. */
@@ -319,7 +247,74 @@ class MdLexer : LexerBase() {
         }
     }
 
-    // ---------------------------------------------------------------- inline
+    private fun emphasis(): IElementType? {
+        val c = ch()
+        if (c == '~') {
+            if (ch(1) != '~') return null
+            pos += 2
+            return T.STRIKE
+        }
+        // snake_case and 2*3 are not emphasis
+        val before = when {
+            pos > 0 -> buf[pos - 1]
+            else -> ' '
+        }
+        val doubled = ch(1) == c
+        val length = when {
+            doubled -> 2
+            else -> 1
+        }
+        val after = ch(length)
+        if (c == '_' && before.isLetterOrDigit() && after.isLetterOrDigit()) return null
+        if (before.isWhitespace() && after.isWhitespace()) return null
+        pos += length
+        if (doubled) return T.STRONG
+        return T.EMPH
+    }
+
+    private fun fenced(): IElementType {
+        if (fenceInfoNext) {
+            fenceInfoNext = false
+            val e = lineEnd()
+            if (buf.subSequence(pos, e).isNotBlank()) {
+                pos = e
+                return T.FENCE_INFO
+            }
+        }
+        if (ch() == '\n' && !atLineStart() && !fenceQuoteDone) {
+            pos++
+            return T.NEWLINE
+        }
+        if (fenceQuoted && !fenceQuoteDone) return quotedFenceLine()
+        fenceQuoteDone = false
+        val e = lineEnd()
+        // any indentation: fences inside list items are indented like their item
+        var runStart = pos
+        while (runStart < e && (buf[runStart] == ' ' || buf[runStart] == '\t')) runStart++
+        var runEnd = runStart
+        while (runEnd < e && buf[runEnd] == fenceChar) runEnd++
+        if (runEnd - runStart >= fenceLen && buf.subSequence(runEnd, e).isBlank()) {
+            pos = e
+            fenceLen = 0
+            return T.FENCE_END
+        }
+        pos = minOf(e + 1, end)
+        return T.CODE_TEXT
+    }
+
+    private fun frontMatter(): IElementType? {
+        var i = lineEnd() + 1
+        while (i < end) {
+            val e = lineEnd(i)
+            val line = buf.subSequence(i, e).toString().trimEnd()
+            if (line == "---" || line == "...") {
+                pos = e
+                return T.FRONT_MATTER
+            }
+            i = e + 1
+        }
+        return null
+    }
 
     private fun inline(): IElementType {
         val c = ch()
@@ -388,7 +383,94 @@ class MdLexer : LexerBase() {
         return T.TEXT
     }
 
-    private var pendingParen = false
+    /** `[ ]`, `[x]` right after the marker of a list item (inside quotes too): a task. */
+    private fun isCheckbox(): Boolean {
+        val box = buf.subSequence(pos, minOf(pos + 3, end)).toString()
+        if (box != "[ ]" && box != "[x]" && box != "[X]") return false
+        return TASK_PREFIX.matches(buf.subSequence(lineStart(pos), pos))
+    }
+
+    /** `---`, `* * *`, `___`: three or more of the same marker, spaces allowed around and between. */
+    private fun isRule(
+        line: String,
+        marker: Char,
+    ) = line.all { it == marker || it == ' ' } && line.count { it == marker } >= 3
+
+    private fun lineEnd(from: Int = pos): Int {
+        var i = from
+        while (i < end && buf[i] != '\n') i++
+        return i
+    }
+
+    private fun lineStart(from: Int): Int {
+        var i = from
+        while (i > 0 && buf[i - 1] != '\n') i--
+        return i
+    }
+
+    private fun next(): IElementType {
+        if (fenceLen > 0) return fenced()
+        if (atLineStart() && pos == 0 && restOfLine().toString() == "---") frontMatter()?.let { return it }
+        val c = ch()
+        if (c == '\n') {
+            pos++
+            destNext = false
+            inLinkParens = false
+            defLine = false
+            pendingParen = false
+            return T.NEWLINE
+        }
+        if (c == ' ' || c == '\t' || c == '\r') {
+            while (ch() == ' ' || ch() == '\t' || ch() == '\r') pos++
+            return T.WHITE_SPACE
+        }
+        if (defLine) definition()?.let { return it }
+        if (onlyIndentBefore()) block()?.let { return it }
+        if (c == '[' && isCheckbox()) {
+            pos += 3
+            return T.CHECKBOX
+        }
+        return inline()
+    }
+
+    /** Only blanks and quote markers between the line start and here: a block marker may follow. */
+    private fun onlyIndentBefore(): Boolean {
+        var i = pos - 1
+        while (i >= 0 && buf[i] != '\n') {
+            if (buf[i] !in INDENT) return false
+            i--
+        }
+        return true
+    }
+
+    /** The line above is paragraph text, read from the buffer alone so that a restart here decides the same. */
+    private fun paragraphAbove(): Boolean {
+        val start = lineStart(pos)
+        if (start == 0) return false
+        val above = buf.subSequence(lineStart(start - 1), start - 1).trim().toString()
+        return above.isNotEmpty() &&
+            !NOT_PARAGRAPH.containsMatchIn(above) &&
+            !above.endsWith("-->") &&
+            !above.all { it == '=' } &&
+            RULE_MARKERS.none { isRule(above, it) }
+    }
+
+    /** The `>` of a line of a quoted fence; a line without it ends the quote, and the fence with it. */
+    private fun quotedFenceLine(): IElementType {
+        var i = pos
+        while (i < end && (buf[i] == ' ' || buf[i] == '\t')) i++
+        if (i >= end || buf[i] != '>') {
+            fenceLen = 0
+            return next()
+        }
+        i++
+        if (i < end && buf[i] == ' ') i++
+        pos = i
+        fenceQuoteDone = true
+        return T.QUOTE_MARKER
+    }
+
+    private fun restOfLine() = buf.subSequence(pos, lineEnd())
 
     private fun startsUrl(): Boolean {
         return (pos == 0 || !buf[pos - 1].isLetterOrDigit()) && (buf.startsWith("https://", pos) || buf.startsWith("http://", pos))
@@ -397,94 +479,5 @@ class MdLexer : LexerBase() {
     /** A trailing `.`/`,` ends the sentence, not the URL. */
     private fun trimUrl() {
         while (pos > start && buf[pos - 1] in ".,;:") pos--
-    }
-
-    private fun codeSpan(): IElementType {
-        val s = pos
-        var n = 0
-        while (ch() == '`') {
-            n++
-            pos++
-        }
-        val e = lineEnd()
-        var i = pos
-        while (i < e) {
-            if (buf[i] != '`') {
-                i++
-                continue
-            }
-            var m = 0
-            while (i + m < e && buf[i + m] == '`') m++
-            if (m == n) {
-                pos = i + m
-                return T.CODE_SPAN
-            }
-            i += m
-        }
-        pos = s + n
-        return T.TEXT
-    }
-
-    private fun angle(): IElementType? {
-        val rest = restOfLine()
-        if (rest.startsWith("<!--")) {
-            val close = buf.indexOf("-->", pos)
-            pos = when {
-                close < 0 -> end
-                else -> close + 3
-            }
-            return T.HTML_COMMENT
-        }
-        AUTOLINK.find(rest)?.let {
-            pos += it.value.length
-            return T.AUTOLINK
-        }
-        HTML_TAG.find(rest)?.let {
-            pos += it.value.length
-            return T.HTML
-        }
-        return null
-    }
-
-    private fun emphasis(): IElementType? {
-        val c = ch()
-        if (c == '~') {
-            if (ch(1) != '~') return null
-            pos += 2
-            return T.STRIKE
-        }
-        // snake_case and 2*3 are not emphasis
-        val before = when {
-            pos > 0 -> buf[pos - 1]
-            else -> ' '
-        }
-        val doubled = ch(1) == c
-        val length = when {
-            doubled -> 2
-            else -> 1
-        }
-        val after = ch(length)
-        if (c == '_' && before.isLetterOrDigit() && after.isLetterOrDigit()) return null
-        if (before.isWhitespace() && after.isWhitespace()) return null
-        pos += length
-        if (doubled) return T.STRONG
-        return T.EMPH
-    }
-
-    private companion object {
-        const val INDENT = " \t>"
-        const val RULE_MARKERS = "-*_"
-        const val SPECIAL = "\n \t\r\\`![]()<*_~|"
-        val NOT_PARAGRAPH = Regex("^(#{1,6}([ \\t]|$)|[>|<]|```|~~~|[-*+][ \\t]|\\d{1,9}[.)][ \\t]|\\[[^\\]]+\\]:)")
-        val ORDERED = Regex("^\\d{1,9}[.)](?=[ \\t])")
-        val DEFINITION = Regex("^\\[[^\\]]+\\]:[ \\t]*\\S")
-
-        /**
-         * What precedes the box of a task: the marker of its list item, after indentation and quote markers. Possessive
-         * groups here and in [AUTOLINK]: a repeated group takes one stack frame per turn, so a long line overflowed (S27).
-         */
-        val TASK_PREFIX = Regex("[ \\t]*(?:>[ \\t]*)*+(?:[-*+]|\\d{1,9}[.)])[ \\t]+")
-        val AUTOLINK = Regex("^<([a-zA-Z][a-zA-Z0-9+.-]{1,31}:[^<>\\s]*|[\\w.+-]+@[\\w-]+(\\.[\\w-]+)++)>")
-        val HTML_TAG = Regex("^</?[a-zA-Z][a-zA-Z0-9-]*(\\s[^<>]*)?/?>")
     }
 }

@@ -13,11 +13,13 @@ import com.intellij.psi.util.PsiTreeUtil
 import java.io.File
 
 /**
- * What the real-world corpus tests share (`LITE_<X>_CORPUS=<dir:dir>`, docs/development.md): the directories, their files,
- * the first syntax error of a file, and the references with their targets that `LITE_<X>_TARGETS=<file>` writes, to `diff`
- * the resolution of two versions.
+ * What the corpus tests share (`LITE_<X>_CORPUS`, docs/development.md): the folders, their files, the first syntax error.
+ * `LITE_<X>_TARGETS=<file>` writes the references and their targets, to compare two versions with `diff`.
  */
 object LiteCorpus {
+    /** Directories no corpus test enters. */
+    val SKIPPED = setOf(".git", "node_modules")
+
     /** `LITE_SHOW` is set: the test prints its misses. */
     val show: Boolean get() = System.getenv("LITE_SHOW") != null
 
@@ -49,12 +51,6 @@ object LiteCorpus {
             .sortedBy { it.path }
     }
 
-    /** [file] read through the VFS, so that what it refers to in other files of the corpus resolves. */
-    fun psi(
-        project: Project,
-        file: File,
-    ): PsiFile? = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(file)?.let(PsiManager.getInstance(project)::findFile)
-
     /** The first syntax error of [psi]: `<path>:<line>: <description> '<text that follows>'`, or null. */
     fun firstError(
         psi: PsiFile,
@@ -65,6 +61,12 @@ object LiteCorpus {
         val line = text.substring(0, error.textOffset).count { it == '\n' } + 1
         return "$path:$line: ${error.errorDescription} '${text.substring(error.textOffset).take(40).replace('\n', ' ')}'"
     }
+
+    /** [file] read through the VFS, so that what it refers to in other files of the corpus resolves. */
+    fun psi(
+        project: Project,
+        file: File,
+    ): PsiFile? = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(file)?.let(PsiManager.getInstance(project)::findFile)
 
     /** Every reference of [psi] (at [path]) with its targets: `<path>:<offset> <text> -> <file>:<offset>…`. */
     fun targets(
@@ -97,7 +99,4 @@ object LiteCorpus {
         val out = System.getenv(variable) ?: return
         File(out).writeText(lines().joinToString("\n", postfix = "\n"))
     }
-
-    /** Directories no corpus test enters. */
-    val SKIPPED = setOf(".git", "node_modules")
 }

@@ -8,16 +8,6 @@ import me.kevinlot.lite.python.ide.PySyntaxHighlighter
 
 /** Colors and editor helpers (comments, rainbow brackets). */
 class PyHighlightingTest : PyTestCase() {
-    private fun annotated(code: String) = myFixture.annotated("a.py", code, "PY_")
-
-    private fun lexed(code: String) = lexed(PySyntaxHighlighter(), code, "PY_")
-
-    fun `test stub file is highlighted without error`() {
-        myFixture.configureByText("lib.pyi", "class Shape:\n    area: float\n")
-        myFixture.doHighlighting()
-        assertEquals("LitePythonStub", myFixture.file.language.id)
-    }
-
     fun `test comment line`() {
         myFixture.configureByText("a.py", "x<caret> = 1\n")
         myFixture.performEditorAction(IdeActions.ACTION_COMMENT_LINE)
@@ -36,10 +26,20 @@ class PyHighlightingTest : PyTestCase() {
         assertTrue(validator.isKeyword("lambda", project))
     }
 
+    fun `test stub file is highlighted without error`() {
+        myFixture.configureByText("lib.pyi", "class Shape:\n    area: float\n")
+        myFixture.doHighlighting()
+        assertEquals("LitePythonStub", myFixture.file.language.id)
+    }
+
     fun `test tokens are colored`() = assertEquals(
         "def:KEYWORD (:PARENTHESES ):PARENTHESES \"\"\"Doc.\"\"\":DOCSTRING return:KEYWORD " +
             "[:BRACKETS 1:NUMBER 'a':STRING {:BRACES }:BRACES None:KEYWORD " +
             "]:BRACKETS # note:COMMENT",
         lexed("def f():\n    \"\"\"Doc.\"\"\"\n    return [1, 'a', {}, None]  # note\n").replace(Regex(" \\S+:OPERATOR"), ""),
     )
+
+    private fun annotated(code: String) = myFixture.annotated("a.py", code, "PY_")
+
+    private fun lexed(code: String) = lexed(PySyntaxHighlighter(), code, "PY_")
 }

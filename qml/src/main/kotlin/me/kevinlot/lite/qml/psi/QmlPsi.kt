@@ -28,16 +28,44 @@ private val SOFT_KEYWORDS = TokenSet.create(T.SOFT_KEYWORD)
 open class QmlElement(
     node: ASTNode,
 ) : ASTWrapperPsiElement(node) {
+    private companion object {
+        val MODIFIERS = TokenSet.orSet(TokenSet.create(T.SOFT_KEYWORD), T.KEYWORD_SET)
+    }
+
     val type: IElementType get() = node.elementType
 
     fun child(t: IElementType): PsiElement? = node.findChildByType(t)?.psi
 
     /** Text of the soft keywords and keywords among the direct tokens (`readonly`, `default`…). */
     fun hasModifier(text: String) = node.getChildren(MODIFIERS).any { it.text == text }
+}
 
-    private companion object {
-        val MODIFIERS = TokenSet.orSet(TokenSet.create(T.SOFT_KEYWORD), T.KEYWORD_SET)
-    }
+/** `a.b: value`. */
+class QmlBinding(
+    node: ASTNode,
+) : QmlElement(node) {
+    val path: String? get() = target?.text?.replace(" ", "")
+    val target: QmlPropertyRef? get() = child(Q.PROPERTY_REF) as? QmlPropertyRef
+    val value: PsiElement? get() = children.lastOrNull { it !is QmlPropertyRef }
+}
+
+/** `import QtQuick.Layouts 1.15 as L` / `import "dir"`; with an alias, a JavaScript namespace (`L.Layout`). */
+class QmlImport(
+    node: ASTNode,
+) : QmlElement(node),
+    TsHostDecl {
+    val alias: String?
+        get() {
+            val asToken = node.getChildren(SOFT_KEYWORDS).firstOrNull { it.text == "as" } ?: return null
+            var n = asToken.treeNext
+            while (n != null && n.elementType != T.IDENTIFIER) n = n.treeNext
+            return n?.text
+        }
+
+    val path: String? get() = node.findChildByType(T.STRING)?.text?.let { TsNamedDecl.unquote(it) }
+    val uri: String? get() = child(Q.MODULE_URI)?.text?.replace(" ", "")
+
+    override fun hostType(): TsTy = QmlTypes.namespace(this)
 }
 
 /** `id:`, `property`, `signal`, `enum`, enum member, signal parameter, inline `component`: named by their first identifier. */
@@ -46,24 +74,7 @@ class QmlNamed(
 ) : QmlElement(node),
     PsiNameIdentifierOwner,
     TsHostDecl {
-    override fun getNameIdentifier(): PsiElement? = node.findChildByType(T.IDENTIFIER)?.psi
-
-    override fun getName(): String? = nameIdentifier?.text
-
-    override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
-
-    override fun setName(name: String): PsiElement {
-        nameIdentifier?.replace(TsPsiFactory(project).identifier(name)) ?: throw IncorrectOperationException("No name")
-        return this
-    }
-
-    /** `id`s are only visible in their document. */
-    override fun getUseScope(): SearchScope {
-        if (type == Q.ID) return LocalSearchScope(containingFile)
-        return super.getUseScope()
-    }
-
-    override fun hostType(): TsTy = QmlTypes.ofDeclaration(this)
+    val isAlias: Boolean get() = type == Q.PROPERTY && node.getChildren(SOFT_KEYWORDS).any { it.text == "alias" }
 
     val typeRef: QmlTypeRef? get() = children.firstOrNull { it is QmlTypeRef } as? QmlTypeRef
 
@@ -74,7 +85,25 @@ class QmlNamed(
             .dropWhile { it.elementType != T.COLON }
             .firstOrNull { it.elementType != T.COLON && it.psi !is com.intellij.psi.PsiWhiteSpace && it.elementType !in T.COMMENTS }
             ?.psi
-    val isAlias: Boolean get() = type == Q.PROPERTY && node.getChildren(SOFT_KEYWORDS).any { it.text == "alias" }
+
+    override fun getName(): String? = nameIdentifier?.text
+
+    override fun getNameIdentifier(): PsiElement? = node.findChildByType(T.IDENTIFIER)?.psi
+
+    override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
+
+    /** `id`s are only visible in their document. */
+    override fun getUseScope(): SearchScope {
+        if (type == Q.ID) return LocalSearchScope(containingFile)
+        return super.getUseScope()
+    }
+
+    override fun hostType(): TsTy = QmlTypes.ofDeclaration(this)
+
+    override fun setName(name: String): PsiElement {
+        nameIdentifier?.replace(TsPsiFactory(project).identifier(name)) ?: throw IncorrectOperationException("No name")
+        return this
+    }
 }
 
 /** `Type { members }`: also a JavaScript scope (ids, its properties, the document's root properties). */
@@ -83,18 +112,11 @@ class QmlObject(
 ) : QmlElement(node),
     TsHostScope,
     TsHostDecl {
-    val typeRef: QmlTypeRef? get() = child(Q.TYPE_REF) as? QmlTypeRef
-    val typeName: String? get() = typeRef?.text
     val body: PsiElement? get() = child(Q.OBJECT_BODY)
-    val members: List<PsiElement> get() = body?.children?.toList().orEmpty()
     val id: QmlNamed? get() = members.firstOrNull { it.node.elementType == Q.ID } as? QmlNamed
-
-    override fun hostLookup(
-        name: String,
-        place: PsiElement,
-    ): List<PsiElement> = QmlResolver.javaScriptName(name, this)
-
-    override fun hostType(): TsTy = QmlTypes.ofObjectValue(this)
+    val members: List<PsiElement> get() = body?.children?.toList().orEmpty()
+    val typeName: String? get() = typeRef?.text
+    val typeRef: QmlTypeRef? get() = child(Q.TYPE_REF) as? QmlTypeRef
 
     /** In a `.qmltypes` file: the value of `name: "…"` (and other string fields). */
     fun field(key: String): String? {
@@ -105,15 +127,13 @@ class QmlObject(
             ?.text
             ?.let { TsNamedDecl.unquote(it) }
     }
-}
 
-/** `a.b: value`. */
-class QmlBinding(
-    node: ASTNode,
-) : QmlElement(node) {
-    val target: QmlPropertyRef? get() = child(Q.PROPERTY_REF) as? QmlPropertyRef
-    val path: String? get() = target?.text?.replace(" ", "")
-    val value: PsiElement? get() = children.lastOrNull { it !is QmlPropertyRef }
+    override fun hostLookup(
+        name: String,
+        place: PsiElement,
+    ): List<PsiElement> = QmlResolver.javaScriptName(name, this)
+
+    override fun hostType(): TsTy = QmlTypes.ofObjectValue(this)
 }
 
 /** A property name in a binding, a group or `on`: `anchors.fill`, `Layout.fillWidth`, `onClicked`. */
@@ -121,8 +141,8 @@ class QmlPropertyRef(
     node: ASTNode,
 ) : QmlElement(node) {
     val nameElement: PsiElement? get() = node.getChildren(IDENTIFIERS).lastOrNull()?.psi
-    val referencedName: String? get() = nameElement?.text
     val qualifier: QmlPropertyRef? get() = firstChild as? QmlPropertyRef
+    val referencedName: String? get() = nameElement?.text
 
     override fun getReference(): PsiReference? = nameElement?.let { QmlPropertyReference(this) }
 }
@@ -132,30 +152,13 @@ class QmlTypeRef(
     node: ASTNode,
 ) : QmlElement(node) {
     val nameElement: PsiElement? get() = node.getChildren(IDENTIFIERS).lastOrNull()?.psi
-    val referencedName: String? get() = nameElement?.text
 
     /** `Controls` in `Controls.Button` (an import alias). */
     val qualifier: String? get() = text.substringBeforeLast('.', "").takeIf { it.isNotEmpty() }
 
+    val referencedName: String? get() = nameElement?.text
+
     override fun getReference(): PsiReference? = nameElement?.let { QmlTypeReference(this) }
-}
-
-/** `import QtQuick.Layouts 1.15 as L` / `import "dir"`; with an alias, a JavaScript namespace (`L.Layout`). */
-class QmlImport(
-    node: ASTNode,
-) : QmlElement(node),
-    TsHostDecl {
-    override fun hostType(): TsTy = QmlTypes.namespace(this)
-
-    val uri: String? get() = child(Q.MODULE_URI)?.text?.replace(" ", "")
-    val path: String? get() = node.findChildByType(T.STRING)?.text?.let { TsNamedDecl.unquote(it) }
-    val alias: String?
-        get() {
-            val asToken = node.getChildren(SOFT_KEYWORDS).firstOrNull { it.text == "as" } ?: return null
-            var n = asToken.treeNext
-            while (n != null && n.elementType != T.IDENTIFIER) n = n.treeNext
-            return n?.text
-        }
 }
 
 object QmlPsiFactoryImpl {

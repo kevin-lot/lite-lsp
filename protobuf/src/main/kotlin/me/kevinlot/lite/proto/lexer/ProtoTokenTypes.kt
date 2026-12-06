@@ -8,11 +8,11 @@ open class ProtoTokenType(
     debugName: String,
 ) : IElementType(debugName, PbLanguage)
 
-/** `message`, `enum`…: keywords that may also be names (`message message {}` is valid protobuf). */
-class ProtoKeywordTokenType(
+class ProtoCommentTokenType(
     debugName: String,
 ) : ProtoTokenType(debugName)
 
-class ProtoCommentTokenType(
+/** `message`, `enum`…: keywords that may also be names (`message message {}` is valid protobuf). */
+class ProtoKeywordTokenType(
     debugName: String,
 ) : ProtoTokenType(debugName)

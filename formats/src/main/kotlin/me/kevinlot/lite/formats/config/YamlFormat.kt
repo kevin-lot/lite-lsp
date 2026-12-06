@@ -29,11 +29,17 @@ import java.util.regex.Pattern
 
 /** YAML: `*alias` → `&anchor` (in the same document). */
 object Yaml : Format("Yaml", "YAML", "yaml") {
+    private const val BLOCK_INDICATOR = """[|>](?:[-+]\d?|\d[-+]?)?"""
+
+    // ends before `: `, ` #` and the flow indicators
+    private const val PLAIN = """(?:[^\s,\[\]{}#&*!|>'"%@`:?-]|[?-](?=[^\s,\[\]{}]))[^\s:#,\[\]{}]*+""" +
+        """(?:(?:[ \t]++(?![\s#]|\z|:(?:\s|\z))|:(?=[^\s,\[\]{}])|#)[^\s:#,\[\]{}]*+)*+"""
+    private const val SCALAR_END = """(?=[ \t]*+(?:[\n,\]}]|\z|(?<=[ \t])#))"""
+
     override val lineComment = "#"
 
     /** A script (block scalar) holds `${{ … }}` names and the outputs of its step. */
     override val nameCategories = super.nameCategories + Cat.TEXT
-    private const val BLOCK_INDICATOR = """[|>](?:[-+]\d?|\d[-+]?)?"""
 
     // a line that ends with the header of a block scalar: group 1 = its `- ` items, group 2 = its key
     private val BLOCK_HEADER: Pattern = Pattern.compile(
@@ -41,14 +47,6 @@ object Yaml : Format("Yaml", "YAML", "yaml") {
             """>%@`-][^:#\n]*?)[ \t]*+:[ \t]++)?""" +
             """(?:[&!]\S*+[ \t]++)*+$BLOCK_INDICATOR[ \t]*+(?:#[^\n]*+)?""",
     )
-
-    // ends before `: `, ` #` and the flow indicators
-    private const val PLAIN = """(?:[^\s,\[\]{}#&*!|>'"%@`:?-]|[?-](?=[^\s,\[\]{}]))[^\s:#,\[\]{}]*+""" +
-        """(?:(?:[ \t]++(?![\s#]|\z|:(?:\s|\z))|:(?=[^\s,\[\]{}])|#)[^\s:#,\[\]{}]*+)*+"""
-    private const val SCALAR_END = """(?=[ \t]*+(?:[\n,\]}]|\z|(?<=[ \t])#))"""
-
-    /** [first] where a node may start: on a new line, or after an indicator, a tag or an anchor. */
-    private fun atNodeStart(first: String) = """$first(?<=(?:(?m:^)|[\[{,]|[:?-][ \t]|["']:|[!&][\w./:-]{0,40}[ \t])[ \t]{0,40}$first)"""
 
     override val rules = listOf(
         Rule("""(?<!\S)#[^\n]*""", Cat.COMMENT),
@@ -68,57 +66,6 @@ object Yaml : Format("Yaml", "YAML", "yaml") {
         Rule(R.NUMBER + SCALAR_END, Cat.NUMBER),
         Rule(PLAIN, Cat.WORD),
     )
-
-    /** The body of a block scalar (`|`, `>`) is one token of plain text, found from the line before it. */
-    override fun lexer(): FmtLexer {
-        return object : FmtLexer(this) {
-            private val header = BLOCK_HEADER.matcher("")
-
-            override fun start(
-                buffer: CharSequence,
-                startOffset: Int,
-                endOffset: Int,
-                initialState: Int,
-            ) {
-                header.reset(buffer)
-                super.start(buffer, startOffset, endOffset, initialState)
-            }
-
-            override fun next(): IElementType {
-                if (buf[pos].isWhitespace() || !onlyIndentBefore()) return super.next()
-                pos = blockBodyEnd() ?: return super.next()
-                return token(Cat.TEXT)
-            }
-
-            /** The end of the block scalar that starts at this line, when the line before has its header. */
-            private fun blockBodyEnd(): Int? {
-                val line = lineStart()
-                val headerEnd = (line - 1 downTo 0).firstOrNull { !buf[it].isWhitespace() }?.plus(1) ?: return null
-                val headerLine = buf.lastIndexOf('\n', headerEnd - 1) + 1
-                if (!header.region(headerLine, headerEnd).matches()) return null
-                val parent = (header.start(2).takeIf { it >= 0 } ?: (header.end(1) - 1)) - headerLine
-                if (pos - line <= parent) return null
-                return minOf(bodyEnd(line, parent), end)
-            }
-
-            /** The end of the last line, from [first] on, before one that is not indented deeper than [parent]. */
-            private fun bodyEnd(
-                first: Int,
-                parent: Int,
-            ): Int {
-                var last = first
-                var line = first
-                while (line < end) {
-                    val eol = lineEnd(line, buf)
-                    val text = (line until eol).firstOrNull { buf[it] != ' ' && buf[it] != '\t' }
-                    if (text != null && text - line <= parent) return last
-                    if (text != null) last = eol
-                    line = eol + 1
-                }
-                return last
-            }
-        }
-    }
 
     /** The body of a `run: |` is a shell script, unless its step names another `shell:`. */
     override val scripts = object : ScriptRules() {
@@ -166,20 +113,6 @@ object Yaml : Format("Yaml", "YAML", "yaml") {
         }
     }
 
-    /** Anchors and aliases as the lexer finds them (none in a comment, a string or a block scalar), without their sigil. */
-    private fun names(text: CharSequence): List<Pair<Cat?, TextRange>> {
-        if ('&' !in text) return emptyList()
-        val lexer = lexer()
-        lexer.start(text)
-        return generateSequence {
-            lexer.tokenType?.let { type ->
-                ((type as? FmtToken)?.cat to TextRange(lexer.tokenStart + 1, lexer.tokenEnd)).also { lexer.advance() }
-            }
-        }
-            .filter { it.first == Cat.DECL || it.first == Cat.VARIABLE }
-            .toList()
-    }
-
     /**
      * Anchors; for `$ref` (OpenAPI, AsyncAPI, JSON Schema), every key as a JSON pointer target; the names of GitHub
      * Actions workflows ([GithubActions]); Serverless variables and CloudFormation references ([Serverless]).
@@ -202,11 +135,11 @@ object Yaml : Format("Yaml", "YAML", "yaml") {
                 decls = anchors.map { (_, r) -> Decl(r, "anchor:${r.subSequence(text)}") } +
                     keys.map { (r, p) -> Decl(r, "key:$p") } +
                     actions?.decls.orEmpty(),
+                paths = actions?.paths.orEmpty() + service?.paths.orEmpty() + pubspec?.paths.orEmpty(),
                 refs = aliases.map { (_, r) -> Ref(r, listOf("anchor:${r.subSequence(text)}")) } +
                     Pointers.yamlRefs(text) +
                     actions?.refs.orEmpty() +
                     service?.refs.orEmpty(),
-                paths = actions?.paths.orEmpty() + service?.paths.orEmpty() + pubspec?.paths.orEmpty(),
             )
         }
 
@@ -214,9 +147,6 @@ object Yaml : Format("Yaml", "YAML", "yaml") {
             file: PsiFile,
             ref: Ref,
         ) = Pointers.resolveYaml(file, ref, this) ?: GithubActions.resolve(file, ref, this) ?: Serverless.resolve(file, ref, this)
-
-        /** Keys are looked up in the file itself: another file is reached by a `$ref` or a `uses:`, never by name. */
-        override fun scope(file: PsiFile): List<PsiFile> = listOf(file)
 
         /** `./.github/…` (a local workflow or action) starts at the repository root; a folder is its `action.yml`. */
         override fun resolvePath(
@@ -237,5 +167,76 @@ object Yaml : Format("Yaml", "YAML", "yaml") {
                 target
             return PsiManager.getInstance(file.project).findItem(item)
         }
+
+        /** Keys are looked up in the file itself: another file is reached by a `$ref` or a `uses:`, never by name. */
+        override fun scope(file: PsiFile): List<PsiFile> = listOf(file)
+    }
+
+    /** The body of a block scalar (`|`, `>`) is one token of plain text, found from the line before it. */
+    override fun lexer(): FmtLexer {
+        return object : FmtLexer(this) {
+            private val header = BLOCK_HEADER.matcher("")
+
+            override fun next(): IElementType {
+                if (buf[pos].isWhitespace() || !onlyIndentBefore()) return super.next()
+                pos = blockBodyEnd() ?: return super.next()
+                return token(Cat.TEXT)
+            }
+
+            override fun start(
+                buffer: CharSequence,
+                startOffset: Int,
+                endOffset: Int,
+                initialState: Int,
+            ) {
+                header.reset(buffer)
+                super.start(buffer, startOffset, endOffset, initialState)
+            }
+
+            /** The end of the block scalar that starts at this line, when the line before has its header. */
+            private fun blockBodyEnd(): Int? {
+                val line = lineStart()
+                val headerEnd = (line - 1 downTo 0).firstOrNull { !buf[it].isWhitespace() }?.plus(1) ?: return null
+                val headerLine = buf.lastIndexOf('\n', headerEnd - 1) + 1
+                if (!header.region(headerLine, headerEnd).matches()) return null
+                val parent = (header.start(2).takeIf { it >= 0 } ?: (header.end(1) - 1)) - headerLine
+                if (pos - line <= parent) return null
+                return minOf(bodyEnd(line, parent), end)
+            }
+
+            /** The end of the last line, from [first] on, before one that is not indented deeper than [parent]. */
+            private fun bodyEnd(
+                first: Int,
+                parent: Int,
+            ): Int {
+                var last = first
+                var line = first
+                while (line < end) {
+                    val eol = lineEnd(line, buf)
+                    val text = (line until eol).firstOrNull { buf[it] != ' ' && buf[it] != '\t' }
+                    if (text != null && text - line <= parent) return last
+                    if (text != null) last = eol
+                    line = eol + 1
+                }
+                return last
+            }
+        }
+    }
+
+    /** [first] where a node may start: on a new line, or after an indicator, a tag or an anchor. */
+    private fun atNodeStart(first: String) = """$first(?<=(?:(?m:^)|[\[{,]|[:?-][ \t]|["']:|[!&][\w./:-]{0,40}[ \t])[ \t]{0,40}$first)"""
+
+    /** Anchors and aliases as the lexer finds them (none in a comment, a string or a block scalar), without their sigil. */
+    private fun names(text: CharSequence): List<Pair<Cat?, TextRange>> {
+        if ('&' !in text) return emptyList()
+        val lexer = lexer()
+        lexer.start(text)
+        return generateSequence {
+            lexer.tokenType?.let { type ->
+                ((type as? FmtToken)?.cat to TextRange(lexer.tokenStart + 1, lexer.tokenEnd)).also { lexer.advance() }
+            }
+        }
+            .filter { it.first == Cat.DECL || it.first == Cat.VARIABLE }
+            .toList()
     }
 }

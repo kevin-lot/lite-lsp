@@ -10,8 +10,6 @@ import me.kevinlot.lite.kotlin.upstream.lexer.KtTokens
 class KtSimpleNameReference(
     element: KtNameReferenceExpression,
 ) : LiteReference<KtNameReferenceExpression>(element, { element.identifier }) {
-    override fun resolveTargets(): List<PsiElement> = KtResolver.resolve(element)
-
     override fun renameIdentifier(
         nameToken: PsiElement,
         newName: String,
@@ -23,4 +21,6 @@ class KtSimpleNameReference(
         }
         return KtPsiFactory(element.project).createIdentifier(name)
     }
+
+    override fun resolveTargets(): List<PsiElement> = KtResolver.resolve(element)
 }

@@ -19,28 +19,11 @@ class DartPackages(
     val sdk: VirtualFile?,
     val engine: VirtualFile?,
 ) {
-    val isValid: Boolean get() = (packages.values + listOfNotNull(sdk, engine)).all { it.isValid }
-
     companion object {
         private val KNOWN = Key.create<DartPackages>("lite.dart.packages.known")
         private val NAME_LINE = Regex("""(?m)^name:\s*['"]?([\w.]+)""")
         private val NO_PACKAGES = DartPackages(emptyMap(), null, null)
         private val PACKAGES = Key.create<CachedValue<DartPackages>>("lite.dart.packages")
-
-        fun packageFile(
-            context: PsiFile,
-            path: String,
-        ): VirtualFile? = of(context).packages[path.substringBefore('/')]?.findFileByRelativePath(path.substringAfter('/', ""))
-
-        /** `dart:core` is `lib/core/core.dart` of the SDK; `dart:ui` comes with the Flutter engine. */
-        fun sdkLibrary(
-            context: PsiFile,
-            name: String,
-        ): VirtualFile? {
-            val packages = of(context)
-            val roots = listOfNotNull(packages.sdk?.findFileByRelativePath("lib"), packages.engine)
-            return roots.firstNotNullOfOrNull { it.findFileByRelativePath("$name/$name.dart") }
-        }
 
         /**
          * The packages of the nearest `.dart_tool/package_config.json` above [context] (written by `pub get`), plus the packages of the
@@ -73,6 +56,21 @@ class DartPackages(
                     PsiModificationTracker.MODIFICATION_COUNT,
                 )
             }
+        }
+
+        fun packageFile(
+            context: PsiFile,
+            path: String,
+        ): VirtualFile? = of(context).packages[path.substringBefore('/')]?.findFileByRelativePath(path.substringAfter('/', ""))
+
+        /** `dart:core` is `lib/core/core.dart` of the SDK; `dart:ui` comes with the Flutter engine. */
+        fun sdkLibrary(
+            context: PsiFile,
+            name: String,
+        ): VirtualFile? {
+            val packages = of(context)
+            val roots = listOfNotNull(packages.sdk?.findFileByRelativePath("lib"), packages.engine)
+            return roots.firstNotNullOfOrNull { it.findFileByRelativePath("$name/$name.dart") }
         }
 
         private fun read(config: VirtualFile): DartPackages {
@@ -124,4 +122,6 @@ class DartPackages(
             return config.fileSystem.findFileByPath(home)?.takeIf { it.findFileByRelativePath("lib/core/core.dart") != null }
         }
     }
+
+    val isValid: Boolean get() = (packages.values + listOfNotNull(sdk, engine)).all { it.isValid }
 }

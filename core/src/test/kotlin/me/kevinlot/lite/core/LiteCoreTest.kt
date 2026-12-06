@@ -28,6 +28,9 @@ import com.intellij.util.indexing.ID
 import java.util.concurrent.atomic.AtomicInteger
 
 class LiteCoreTest : BasePlatformTestCase() {
+    private val layout =
+        ProjectLayout(moduleManifests = listOf("module.toml"), outputDirs = setOf("dist", "out"), rootManifests = listOf("root.toml"))
+
     fun `test a manifest over the size limit is not read`() {
         val dir = com.intellij.openapi.util.io.FileUtil.createTempDirectory("lite", null)
         val small = java.io.File(dir, "small.json").apply { writeText("{}") }
@@ -38,25 +41,38 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertNull(LiteFiles.readText(dir))
     }
 
-    fun `test names validator`() {
-        val v = object : LiteNamesValidator(setOf("fun", "val")) {
-            override fun unescape(name: String) = name.removeSurrounding("`")
-
-            override fun isEscaped(name: String) = name.startsWith("`")
-        }
-        assertTrue(v.isIdentifier("hello_1", null))
-        assertFalse(v.isIdentifier("1abc", null))
-        assertFalse(v.isIdentifier("fun", null))
-        assertTrue(v.isIdentifier("`fun`", null))
-        assertFalse(v.isIdentifier("_", null))
-        assertTrue(v.isKeyword("val", null))
+    fun `test cache dependencies of library code leave out the PSI counter`() {
+        val element: PsiElement = myFixture.configureByText("a.txt", "x")
+        val ofProject = LiteCache.dependencies(element, oracle(library = false))
+        val ofLibrary = LiteCache.dependencies(element, oracle(library = true))
+        assertEquals(3, ofProject.size)
+        assertTrue(PsiModificationTracker.MODIFICATION_COUNT in ofProject)
+        assertEquals(ofProject.filter { it != PsiModificationTracker.MODIFICATION_COUNT }, ofLibrary.toList())
     }
 
-    fun `test recursion guard limits depth`() {
-        val guard = RecursionGuard(maxDepth = 3)
+    fun `test cached value of library code survives a change of the project`() {
+        IdempotenceChecker.disableRandomChecksUntil(testRootDisposable)
+        val element: PsiElement = myFixture.configureByText("a.txt", "x")
+        val key = Key.create<CachedValue<Int>>("test.library")
+        val runs = AtomicInteger()
 
-        fun dive(n: Int): Int = guard.run(n) { dive(n + 1) }
-        assertEquals(3, dive(0))
+        fun value(): Int = LiteCache.cached(element, key, oracle(library = true)) { runs.incrementAndGet() }
+        assertEquals(1, value())
+        psiManager.dropPsiCaches()
+        assertEquals(1, value())
+    }
+
+    fun `test cached value of project code is computed again after a change`() {
+        IdempotenceChecker.disableRandomChecksUntil(testRootDisposable)
+        val element: PsiElement = myFixture.configureByText("a.txt", "x")
+        val key = Key.create<CachedValue<Int>>("test.project")
+        val runs = AtomicInteger()
+
+        fun value(): Int = LiteCache.cached(element, key, oracle(library = false)) { runs.incrementAndGet() }
+        assertEquals(1, value())
+        assertEquals(1, value())
+        psiManager.dropPsiCaches()
+        assertEquals(2, value())
     }
 
     /** A computation that needs its own cached result gets the fallback instead of re-entering the cache. */
@@ -114,80 +130,6 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertEquals(listOf("a", "b", "b"), runs)
     }
 
-    fun `test first lookup that finds something wins`() {
-        val element: PsiElement = myFixture.configureByText("a.txt", "x")
-        assertEquals(listOf(element), firstFound({ emptyList() }, { listOf(element) }, { error("not reached") }))
-        assertEmpty(firstFound({ emptyList() }))
-    }
-
-    fun `test library roots change is published where the model may change`() {
-        val seen = mutableListOf<String>()
-        project.messageBus.connect(testRootDisposable).subscribe(
-            com.intellij.openapi.roots.AdditionalLibraryRootsListener.TOPIC,
-            com.intellij.openapi.roots.AdditionalLibraryRootsListener { name, _, _, _ -> seen += name.orEmpty() },
-        )
-        LiteLibraryRoots.changed(project, "Lite", emptyList(), listOf(myFixture.tempDirFixture.findOrCreateDir("lib")), "lite-test")
-        com.intellij.testFramework.PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
-        assertEquals(listOf("Lite"), seen)
-        val guard = com.intellij.openapi.application.TransactionGuard.getInstance()
-        assertTrue(guard.isWriteSafeModality(LiteLibraryRoots.modality))
-        assertFalse(guard.isWriteSafeModality(com.intellij.openapi.application.ModalityState.any()))
-    }
-
-    private val layout =
-        ProjectLayout(rootManifests = listOf("root.toml"), moduleManifests = listOf("module.toml"), outputDirs = setOf("dist", "out"))
-
-    private fun failsToRename(name: PsiElement?) = assertThrows(IncorrectOperationException::class.java) { renameLeaf(name, "square") }
-
-    private fun file(path: String): VirtualFile = myFixture.addFileToProject(path, "").virtualFile
-
-    private fun oracle(library: Boolean): LibraryOracle {
-        return object : LibraryOracle {
-            override fun isLibrary(e: PsiElement) = library
-
-            override fun isLibraryFile(
-                project: Project,
-                file: VirtualFile,
-            ) = file.name == "vendored.txt"
-
-            override fun tracker(e: PsiElement) = ModificationTracker.NEVER_CHANGED
-        }
-    }
-
-    fun `test cache dependencies of library code leave out the PSI counter`() {
-        val element: PsiElement = myFixture.configureByText("a.txt", "x")
-        val ofProject = LiteCache.dependencies(element, oracle(library = false))
-        val ofLibrary = LiteCache.dependencies(element, oracle(library = true))
-        assertEquals(3, ofProject.size)
-        assertTrue(PsiModificationTracker.MODIFICATION_COUNT in ofProject)
-        assertEquals(ofProject.filter { it != PsiModificationTracker.MODIFICATION_COUNT }, ofLibrary.toList())
-    }
-
-    fun `test cached value of library code survives a change of the project`() {
-        IdempotenceChecker.disableRandomChecksUntil(testRootDisposable)
-        val element: PsiElement = myFixture.configureByText("a.txt", "x")
-        val key = Key.create<CachedValue<Int>>("test.library")
-        val runs = AtomicInteger()
-
-        fun value(): Int = LiteCache.cached(element, key, oracle(library = true)) { runs.incrementAndGet() }
-        assertEquals(1, value())
-        psiManager.dropPsiCaches()
-        assertEquals(1, value())
-    }
-
-    fun `test cached value of project code is computed again after a change`() {
-        IdempotenceChecker.disableRandomChecksUntil(testRootDisposable)
-        val element: PsiElement = myFixture.configureByText("a.txt", "x")
-        val key = Key.create<CachedValue<Int>>("test.project")
-        val runs = AtomicInteger()
-
-        fun value(): Int = LiteCache.cached(element, key, oracle(library = false)) { runs.incrementAndGet() }
-        assertEquals(1, value())
-        assertEquals(1, value())
-        psiManager.dropPsiCaches()
-        assertEquals(2, value())
-    }
-
     fun `test find usages provider describes declarations only`() {
         val file = myFixture.configureByText("a.txt", "x")
         val provider = object : LiteFindUsagesProvider({ EmptyLexer() }, TokenSet.EMPTY, TokenSet.EMPTY, TokenSet.EMPTY) {
@@ -202,6 +144,12 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertEquals("a.txt", provider.getNodeText(file, true))
         assertEquals("", provider.getDescriptiveName(file.firstChild))
         assertNull(provider.getHelpId(file))
+    }
+
+    fun `test first lookup that finds something wins`() {
+        val element: PsiElement = myFixture.configureByText("a.txt", "x")
+        assertEquals(listOf(element), firstFound({ emptyList() }, { listOf(element) }, { error("not reached") }))
+        assertEmpty(firstFound({ emptyList() }))
     }
 
     fun `test keys index maps a file of its class to its keys`() {
@@ -233,6 +181,20 @@ class LiteCoreTest : BasePlatformTestCase() {
         failsToRename(file)
     }
 
+    fun `test library roots change is published where the model may change`() {
+        val seen = mutableListOf<String>()
+        project.messageBus.connect(testRootDisposable).subscribe(
+            com.intellij.openapi.roots.AdditionalLibraryRootsListener.TOPIC,
+            com.intellij.openapi.roots.AdditionalLibraryRootsListener { name, _, _, _ -> seen += name.orEmpty() },
+        )
+        LiteLibraryRoots.changed(project, "Lite", emptyList(), listOf(myFixture.tempDirFixture.findOrCreateDir("lib")), "lite-test")
+        com.intellij.testFramework.PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+        assertEquals(listOf("Lite"), seen)
+        val guard = com.intellij.openapi.application.TransactionGuard.getInstance()
+        assertTrue(guard.isWriteSafeModality(LiteLibraryRoots.modality))
+        assertFalse(guard.isWriteSafeModality(com.intellij.openapi.application.ModalityState.any()))
+    }
+
     fun `test local use scope is the container alone`() {
         val file = myFixture.configureByText("a.txt", "x")
         assertNull(localUseScope(null))
@@ -248,6 +210,20 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertTrue(scope.contains(file("other/vendored.txt")))
         assertFalse(scope.contains(file("other/b.txt")))
         assertFalse(layout.scopeOf(element, Key.create("test.scope.plain")).contains(file("third/vendored.txt")))
+    }
+
+    fun `test names validator`() {
+        val v = object : LiteNamesValidator(setOf("fun", "val")) {
+            override fun isEscaped(name: String) = name.startsWith("`")
+
+            override fun unescape(name: String) = name.removeSurrounding("`")
+        }
+        assertTrue(v.isIdentifier("hello_1", null))
+        assertFalse(v.isIdentifier("1abc", null))
+        assertFalse(v.isIdentifier("fun", null))
+        assertTrue(v.isIdentifier("`fun`", null))
+        assertFalse(v.isIdentifier("_", null))
+        assertTrue(v.isKeyword("val", null))
     }
 
     fun `test names validator without escaping`() {
@@ -325,6 +301,13 @@ class LiteCoreTest : BasePlatformTestCase() {
         guard.exit()
     }
 
+    fun `test recursion guard limits depth`() {
+        val guard = RecursionGuard(maxDepth = 3)
+
+        fun dive(n: Int): Int = guard.run(n) { dive(n + 1) }
+        assertEquals(3, dive(0))
+    }
+
     fun `test reference has the range of its name, distinct targets and the first of them as result`() {
         val file = myFixture.configureByText("a.txt", "circle")
 
@@ -368,5 +351,22 @@ class LiteCoreTest : BasePlatformTestCase() {
         psiManager.dropPsiCaches()
         assertSame(element, resolve().single().element)
         assertEquals(2, runs.get())
+    }
+
+    private fun failsToRename(name: PsiElement?) = assertThrows(IncorrectOperationException::class.java) { renameLeaf(name, "square") }
+
+    private fun file(path: String): VirtualFile = myFixture.addFileToProject(path, "").virtualFile
+
+    private fun oracle(library: Boolean): LibraryOracle {
+        return object : LibraryOracle {
+            override fun isLibrary(e: PsiElement) = library
+
+            override fun isLibraryFile(
+                project: Project,
+                file: VirtualFile,
+            ) = file.name == "vendored.txt"
+
+            override fun tracker(e: PsiElement) = ModificationTracker.NEVER_CHANGED
+        }
     }
 }

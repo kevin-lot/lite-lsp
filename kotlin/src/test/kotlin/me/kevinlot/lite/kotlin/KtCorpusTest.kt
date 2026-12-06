@@ -19,8 +19,8 @@ class KtCorpusTest : LightJavaCodeInsightFixtureTestCase() {
         val dirs = LiteCorpus.dirs("LITE_KOTLIN_CORPUS", testRootDisposable) ?: return
         val files = LiteCorpus.files(
             dirs,
-            skipped = setOf("build", ".gradle", ".git"),
             maxBytes = Long.MAX_VALUE,
+            skipped = setOf("build", ".gradle", ".git"),
         ) {
             it.extension == "kt" || it.extension == "kts"
         }
@@ -43,6 +43,28 @@ class KtCorpusTest : LightJavaCodeInsightFixtureTestCase() {
         val ms = (System.nanoTime() - start) / 1_000_000
         println("kotlin corpus: ${files.size} files, $resolved/$refs references resolved (isolated files, no classpath), $ms ms")
         assertTrue(ms < 120_000)
+    }
+
+    /** LITE_KOTLIN_CORPUS=<dir>: every .kt/.kts below it must parse (read-only). */
+    fun `test corpus parses`() {
+        val dirs = LiteCorpus.dirs("LITE_KOTLIN_CORPUS", testRootDisposable) ?: return
+        val files = LiteCorpus.files(
+            dirs,
+            maxBytes = Long.MAX_VALUE,
+            skipped = setOf("build", ".gradle", "node_modules", ".git"),
+        ) {
+            it.extension == "kt" || it.extension == "kts"
+        }
+        val broken = files.mapNotNull { f -> LiteCorpus.firstError(LiteCorpus.psi(project, f)!!, f.path) }
+        LiteCorpus.writeTargets(
+            "LITE_KOTLIN_TARGETS",
+        ) {
+            files.flatMap { f ->
+                LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty()
+            }
+        }
+        println("kotlin corpus: ${files.size - broken.size}/${files.size} files without errors\n" + broken.joinToString("\n"))
+        assertEmpty(broken)
     }
 
     /** Dev tool: LITE_KOTLIN_PROJECT=<dir> loads all its .kt files together (read-only) and lists unresolved names. */
@@ -84,27 +106,5 @@ class KtCorpusTest : LightJavaCodeInsightFixtureTestCase() {
                 "\nSAMPLES\n" +
                 samples,
         )
-    }
-
-    /** LITE_KOTLIN_CORPUS=<dir>: every .kt/.kts below it must parse (read-only). */
-    fun `test corpus parses`() {
-        val dirs = LiteCorpus.dirs("LITE_KOTLIN_CORPUS", testRootDisposable) ?: return
-        val files = LiteCorpus.files(
-            dirs,
-            skipped = setOf("build", ".gradle", "node_modules", ".git"),
-            maxBytes = Long.MAX_VALUE,
-        ) {
-            it.extension == "kt" || it.extension == "kts"
-        }
-        val broken = files.mapNotNull { f -> LiteCorpus.firstError(LiteCorpus.psi(project, f)!!, f.path) }
-        LiteCorpus.writeTargets(
-            "LITE_KOTLIN_TARGETS",
-        ) {
-            files.flatMap { f ->
-                LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty()
-            }
-        }
-        println("kotlin corpus: ${files.size - broken.size}/${files.size} files without errors\n" + broken.joinToString("\n"))
-        assertEmpty(broken)
     }
 }

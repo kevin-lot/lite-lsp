@@ -22,43 +22,31 @@ import me.kevinlot.lite.typescript.psi.TsPsiFactoryImpl
 import me.kevinlot.lite.typescript.lexer.TsTokens as T
 import me.kevinlot.lite.typescript.parser.TsElementTypes as JS
 
+private val Q = QmlElementTypes
+
 class QmlElementType(
     debugName: String,
 ) : IElementType(debugName, QmlLanguage)
-
-object QmlElementTypes {
-    private fun t(name: String) = QmlElementType(name)
-
-    val PRAGMA = t("PRAGMA")
-    val IMPORT = t("IMPORT")
-    val MODULE_URI = t("MODULE_URI")
-    val OBJECT = t("OBJECT") // Type { … }
-    val OBJECT_BODY = t("OBJECT_BODY")
-    val OBJECT_LIST = t("OBJECT_LIST") // [ A {}, B {} ]
-    val TYPE_REF = t("TYPE_REF")
-    val ID = t("ID") // id: name
-    val PROPERTY = t("PROPERTY") // [default|required|readonly] property type name[: value]
-    val SIGNAL = t("SIGNAL")
-    val SIGNAL_PARAMETER = t("SIGNAL_PARAMETER")
-    val ENUM = t("ENUM")
-    val ENUM_MEMBER = t("ENUM_MEMBER")
-    val INLINE_COMPONENT = t("INLINE_COMPONENT") // component Name: Base { … }
-    val REQUIRED = t("REQUIRED") // required name (makes an inherited property required)
-    val BINDING = t("BINDING") // a.b: value
-    val GROUP = t("GROUP") // font { bold: true }
-    val PROPERTY_REF = t("PROPERTY_REF") // a.b on the left of a binding (also `on x`)
-    val ANNOTATION = t("ANNOTATION") // @Deprecated { … }
-
-    val DECLARATIONS = TokenSet.create(ID, PROPERTY, SIGNAL, SIGNAL_PARAMETER, ENUM, ENUM_MEMBER, INLINE_COMPONENT)
-}
-
-private val Q = QmlElementTypes
 
 /**
  * QML documents (and `.qmltypes`): imports, pragmas and object trees are parsed here; every JavaScript part
  * (binding values, handlers, functions) by the TypeScript/JavaScript parser this one extends.
  */
 class QmlParser : TsParser(jsx = false) {
+    private companion object {
+        val STATEMENT_KEYWORDS = TokenSet.create(
+            T.kw("if"),
+            T.kw("switch"),
+            T.kw("for"),
+            T.kw("while"),
+            T.kw("do"),
+            T.kw("try"),
+            T.kw("throw"),
+            T.kw("return"),
+        )
+        val PROPERTY_MODIFIERS = setOf("readonly", "required", "final", "virtual", "override")
+    }
+
     override fun parse(
         root: IElementType,
         builder: PsiBuilder,
@@ -84,12 +72,82 @@ class QmlParser : TsParser(jsx = false) {
         return b.treeBuilt
     }
 
-    private fun pragma() {
+    /** `@Deprecated { reason: "…" }` before an object or a member. */
+    private fun annotation() {
         val m = mark()
-        soft()
+        advance()
+        typeRef()
+        if (at(T.LBRACE)) objectBody()
+        m.done(Q.ANNOTATION)
+    }
+
+    /** `a.b: value`, `Type { }`, `Type on prop { }`, `group { }`. */
+    private fun bindingOrObject() {
+        val last = pathEnd(0)
+        val next = la(last + 1)
+        val upper = laText(last)?.firstOrNull()?.isUpperCase() == true
+        val m = mark()
+        when {
+            upper && (next == T.LBRACE || (next == T.IDENTIFIER && laText(last + 1) == "on")) -> objectDefinition(m)
+            next == T.LBRACE -> {
+                propertyRef()
+                objectBody()
+                m.done(Q.GROUP)
+            }
+            else -> {
+                propertyRef()
+                if (expect(T.COLON, "':'")) bindingValue()
+                m.done(Q.BINDING)
+            }
+        }
+    }
+
+    /** An object, a list of objects, a JavaScript block (handlers) or a JavaScript expression. */
+    private fun bindingValue() {
+        when {
+            identLike() && startsObject(0) -> objectDefinition(mark())
+            at(T.LBRACKET) && la(1) == T.IDENTIFIER && startsObject(1) -> {
+                val m = mark()
+                advance()
+                while (!at(T.RBRACKET) && !b.eof()) {
+                    objectDefinition(mark())
+                    if (!eat(T.COMMA)) break
+                }
+                expect(T.RBRACKET, "']'")
+                m.done(Q.OBJECT_LIST)
+            }
+            // `{ "key": value }` is an object; any other `{` a block (handlers)
+            at(T.LBRACE) && la(2) == T.COLON && la(1).let { it == T.STRING || it == T.NUMBER } -> {
+                expression()
+                semi()
+            }
+            at(T.LBRACE) -> block()
+            // `x: if (c) a; else b`, `x: switch (v) { … }`: a statement
+            b.tokenType in STATEMENT_KEYWORDS -> statement()
+            else -> {
+                expression()
+                semi()
+            }
+        }
+    }
+
+    private fun enum() {
+        val m = mark()
+        advance()
         expectIdent()
-        if (eat(T.COLON)) do expectIdent() while (eat(T.COMMA))
-        m.done(Q.PRAGMA)
+        expect(T.LBRACE, "'{'")
+        while (!at(T.RBRACE) && !b.eof()) {
+            val e = mark()
+            expectIdent()
+            if (eat(T.EQ)) {
+                eat(T.MINUS)
+                expect(T.NUMBER, "number")
+            }
+            e.done(Q.ENUM_MEMBER)
+            if (!eat(T.COMMA)) break
+        }
+        expect(T.RBRACE, "'}'")
+        m.done(Q.ENUM)
     }
 
     /** `import QtQuick 2.15`, `import QtQuick.Layouts as L`, `import "dir"`, `import "util.js" as Util`. */
@@ -116,25 +174,20 @@ class QmlParser : TsParser(jsx = false) {
         m.done(Q.IMPORT)
     }
 
-    private fun objectDefinition(m: PsiBuilder.Marker) {
-        typeRef()
-        if (atSoft("on")) {
-            soft()
-            propertyRef()
+    private fun isPropertyDeclaration(): Boolean {
+        var i = 0
+        while (true) {
+            val t = la(i) ?: return false
+            val text = t.takeIf { it == T.IDENTIFIER }?.let { laText(i) }
+            when {
+                t == T.kw("default") || (t == T.IDENTIFIER && text in PROPERTY_MODIFIERS) -> i++
+                t == T.IDENTIFIER && text == "property" -> return la(i + 1) == T.IDENTIFIER || la(i + 1) == T.kw("var")
+                else -> return false
+            }
         }
-        objectBody()
-        m.done(Q.OBJECT)
     }
 
-    private fun typeRef() {
-        val r = mark()
-        expectIdent("type")
-        while (at(T.DOT) && la(1) == T.IDENTIFIER) {
-            advance()
-            advance()
-        }
-        r.done(Q.TYPE_REF)
-    }
+    private fun member() = nested { parseMember() }
 
     private fun objectBody() {
         val m = mark()
@@ -152,16 +205,15 @@ class QmlParser : TsParser(jsx = false) {
         m.done(Q.OBJECT_BODY)
     }
 
-    /** `@Deprecated { reason: "…" }` before an object or a member. */
-    private fun annotation() {
-        val m = mark()
-        advance()
+    private fun objectDefinition(m: PsiBuilder.Marker) {
         typeRef()
-        if (at(T.LBRACE)) objectBody()
-        m.done(Q.ANNOTATION)
+        if (atSoft("on")) {
+            soft()
+            propertyRef()
+        }
+        objectBody()
+        m.done(Q.OBJECT)
     }
-
-    private fun member() = nested { parseMember() }
 
     private fun parseMember() {
         when {
@@ -203,17 +255,19 @@ class QmlParser : TsParser(jsx = false) {
         }
     }
 
-    private fun isPropertyDeclaration(): Boolean {
-        var i = 0
-        while (true) {
-            val t = la(i) ?: return false
-            val text = t.takeIf { it == T.IDENTIFIER }?.let { laText(i) }
-            when {
-                t == T.kw("default") || (t == T.IDENTIFIER && text in PROPERTY_MODIFIERS) -> i++
-                t == T.IDENTIFIER && text == "property" -> return la(i + 1) == T.IDENTIFIER || la(i + 1) == T.kw("var")
-                else -> return false
-            }
-        }
+    /** Lookahead index of the last name of a dotted path starting at [i]. */
+    private fun pathEnd(i: Int): Int {
+        var j = i
+        while (la(j + 1) == T.DOT && la(j + 2).let { it == T.IDENTIFIER || it in T.NAME_LIKE }) j += 2
+        return j
+    }
+
+    private fun pragma() {
+        val m = mark()
+        soft()
+        expectIdent()
+        if (eat(T.COLON)) do expectIdent() while (eat(T.COMMA))
+        m.done(Q.PRAGMA)
     }
 
     private fun property() {
@@ -238,6 +292,25 @@ class QmlParser : TsParser(jsx = false) {
         expectIdent()
         if (eat(T.COLON)) bindingValue()
         m.done(Q.PROPERTY)
+    }
+
+    private fun propertyName() {
+        when {
+            nameLike() -> advanceAsIdent()
+            else -> b.error("property expected")
+        }
+    }
+
+    private fun propertyRef() {
+        var r = mark()
+        propertyName()
+        r.done(Q.PROPERTY_REF)
+        while (at(T.DOT)) {
+            r = r.precede()
+            advance()
+            propertyName()
+            r.done(Q.PROPERTY_REF)
+        }
     }
 
     /** `signal moved(int x, real y)` or `signal moved(x: int, y: real)`. */
@@ -267,120 +340,69 @@ class QmlParser : TsParser(jsx = false) {
         m.done(Q.SIGNAL)
     }
 
-    private fun enum() {
-        val m = mark()
-        advance()
-        expectIdent()
-        expect(T.LBRACE, "'{'")
-        while (!at(T.RBRACE) && !b.eof()) {
-            val e = mark()
-            expectIdent()
-            if (eat(T.EQ)) {
-                eat(T.MINUS)
-                expect(T.NUMBER, "number")
-            }
-            e.done(Q.ENUM_MEMBER)
-            if (!eat(T.COMMA)) break
-        }
-        expect(T.RBRACE, "'}'")
-        m.done(Q.ENUM)
-    }
-
-    /** `a.b: value`, `Type { }`, `Type on prop { }`, `group { }`. */
-    private fun bindingOrObject() {
-        val last = pathEnd(0)
-        val next = la(last + 1)
-        val upper = laText(last)?.firstOrNull()?.isUpperCase() == true
-        val m = mark()
-        when {
-            upper && (next == T.LBRACE || (next == T.IDENTIFIER && laText(last + 1) == "on")) -> objectDefinition(m)
-            next == T.LBRACE -> {
-                propertyRef()
-                objectBody()
-                m.done(Q.GROUP)
-            }
-            else -> {
-                propertyRef()
-                if (expect(T.COLON, "':'")) bindingValue()
-                m.done(Q.BINDING)
-            }
-        }
-    }
-
-    /** Lookahead index of the last name of a dotted path starting at [i]. */
-    private fun pathEnd(i: Int): Int {
-        var j = i
-        while (la(j + 1) == T.DOT && la(j + 2).let { it == T.IDENTIFIER || it in T.NAME_LIKE }) j += 2
-        return j
-    }
-
-    private fun propertyName() {
-        when {
-            nameLike() -> advanceAsIdent()
-            else -> b.error("property expected")
-        }
-    }
-
-    private fun propertyRef() {
-        var r = mark()
-        propertyName()
-        r.done(Q.PROPERTY_REF)
-        while (at(T.DOT)) {
-            r = r.precede()
-            advance()
-            propertyName()
-            r.done(Q.PROPERTY_REF)
-        }
-    }
-
-    /** An object, a list of objects, a JavaScript block (handlers) or a JavaScript expression. */
-    private fun bindingValue() {
-        when {
-            identLike() && startsObject(0) -> objectDefinition(mark())
-            at(T.LBRACKET) && la(1) == T.IDENTIFIER && startsObject(1) -> {
-                val m = mark()
-                advance()
-                while (!at(T.RBRACKET) && !b.eof()) {
-                    objectDefinition(mark())
-                    if (!eat(T.COMMA)) break
-                }
-                expect(T.RBRACKET, "']'")
-                m.done(Q.OBJECT_LIST)
-            }
-            // `{ "key": value }` is an object; any other `{` a block (handlers)
-            at(T.LBRACE) && la(2) == T.COLON && la(1).let { it == T.STRING || it == T.NUMBER } -> {
-                expression()
-                semi()
-            }
-            at(T.LBRACE) -> block()
-            // `x: if (c) a; else b`, `x: switch (v) { … }`: a statement
-            b.tokenType in STATEMENT_KEYWORDS -> statement()
-            else -> {
-                expression()
-                semi()
-            }
-        }
-    }
-
     private fun startsObject(i: Int): Boolean {
         val last = pathEnd(i)
         return laText(last)?.firstOrNull()?.isUpperCase() == true &&
             (la(last + 1) == T.LBRACE || (la(last + 1) == T.IDENTIFIER && laText(last + 1) == "on"))
     }
 
-    private companion object {
-        val STATEMENT_KEYWORDS = TokenSet.create(
-            T.kw("if"),
-            T.kw("switch"),
-            T.kw("for"),
-            T.kw("while"),
-            T.kw("do"),
-            T.kw("try"),
-            T.kw("throw"),
-            T.kw("return"),
-        )
-        val PROPERTY_MODIFIERS = setOf("readonly", "required", "final", "virtual", "override")
+    private fun typeRef() {
+        val r = mark()
+        expectIdent("type")
+        while (at(T.DOT) && la(1) == T.IDENTIFIER) {
+            advance()
+            advance()
+        }
+        r.done(Q.TYPE_REF)
     }
+}
+
+class QmlParserDefinition : ParserDefinition {
+    /** QML nodes get QML PSI; the embedded JavaScript gets the TypeScript/JavaScript PSI. */
+    override fun createElement(node: ASTNode): PsiElement {
+        if (node.elementType is QmlElementType) return QmlPsiFactoryImpl.create(node)
+        return TsPsiFactoryImpl.create(node)
+    }
+
+    override fun createFile(viewProvider: FileViewProvider): PsiFile = QmlFile(viewProvider)
+
+    override fun createLexer(project: Project?): Lexer = TsLexer(jsx = false)
+
+    override fun createParser(project: Project?): PsiParser = QmlParser()
+
+    override fun getCommentTokens(): TokenSet = T.COMMENTS
+
+    override fun getFileNodeType(): IFileElementType = QmlFileElementType
+
+    override fun getStringLiteralElements(): TokenSet = T.STRINGS
+
+    override fun getWhitespaceTokens(): TokenSet = T.WHITESPACES
+}
+
+object QmlElementTypes {
+    val PRAGMA = t("PRAGMA")
+
+    val IMPORT = t("IMPORT")
+    val MODULE_URI = t("MODULE_URI")
+    val OBJECT = t("OBJECT") // Type { … }
+    val OBJECT_BODY = t("OBJECT_BODY")
+    val OBJECT_LIST = t("OBJECT_LIST") // [ A {}, B {} ]
+    val TYPE_REF = t("TYPE_REF")
+    val ID = t("ID") // id: name
+    val PROPERTY = t("PROPERTY") // [default|required|readonly] property type name[: value]
+    val SIGNAL = t("SIGNAL")
+    val SIGNAL_PARAMETER = t("SIGNAL_PARAMETER")
+    val ENUM = t("ENUM")
+    val ENUM_MEMBER = t("ENUM_MEMBER")
+    val INLINE_COMPONENT = t("INLINE_COMPONENT") // component Name: Base { … }
+    val REQUIRED = t("REQUIRED") // required name (makes an inherited property required)
+    val BINDING = t("BINDING") // a.b: value
+    val GROUP = t("GROUP") // font { bold: true }
+    val PROPERTY_REF = t("PROPERTY_REF") // a.b on the left of a binding (also `on x`)
+    val ANNOTATION = t("ANNOTATION") // @Deprecated { … }
+    val DECLARATIONS = TokenSet.create(ID, PROPERTY, SIGNAL, SIGNAL_PARAMETER, ENUM, ENUM_MEMBER, INLINE_COMPONENT)
+
+    private fun t(name: String) = QmlElementType(name)
 }
 
 object QmlFileElementType : IFileElementType("LITE_QML_FILE", QmlLanguage) {
@@ -392,26 +414,4 @@ object QmlFileElementType : IFileElementType("LITE_QML_FILE", QmlLanguage) {
         val builder = PsiBuilderFactory.getInstance().createBuilder(psi.project, chameleon, TsLexer(jsx = false), language, chameleon.chars)
         return QmlParser().parse(this, builder).firstChildNode
     }
-}
-
-class QmlParserDefinition : ParserDefinition {
-    override fun createLexer(project: Project?): Lexer = TsLexer(jsx = false)
-
-    override fun createParser(project: Project?): PsiParser = QmlParser()
-
-    override fun getFileNodeType(): IFileElementType = QmlFileElementType
-
-    override fun getCommentTokens(): TokenSet = T.COMMENTS
-
-    override fun getStringLiteralElements(): TokenSet = T.STRINGS
-
-    override fun getWhitespaceTokens(): TokenSet = T.WHITESPACES
-
-    /** QML nodes get QML PSI; the embedded JavaScript gets the TypeScript/JavaScript PSI. */
-    override fun createElement(node: ASTNode): PsiElement {
-        if (node.elementType is QmlElementType) return QmlPsiFactoryImpl.create(node)
-        return TsPsiFactoryImpl.create(node)
-    }
-
-    override fun createFile(viewProvider: FileViewProvider): PsiFile = QmlFile(viewProvider)
 }

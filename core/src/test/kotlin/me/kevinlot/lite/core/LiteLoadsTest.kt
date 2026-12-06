@@ -6,6 +6,14 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 class LiteLoadsTest : TestCase() {
+    fun `test a change with no load running starts a load at once`() {
+        val loads = mutableListOf<String>()
+        val subject = LiteLoads(load = { loads += it }, start = { it.run() })
+        subject.again("a")
+        subject.again("b")
+        assertEquals(listOf("a", "b"), loads)
+    }
+
     /** S31: a burst of changes during a load starts one more load after it, not one for each change. */
     fun `test changes during a load start one more load`() {
         val release = CountDownLatch(1)
@@ -27,13 +35,5 @@ class LiteLoadsTest : TestCase() {
         assertTrue(ended.await(5, TimeUnit.SECONDS))
         threads.toList().forEach { it.join(5_000) }
         assertEquals(listOf("root", "root"), loads)
-    }
-
-    fun `test a change with no load running starts a load at once`() {
-        val loads = mutableListOf<String>()
-        val subject = LiteLoads(load = { loads += it }, start = { it.run() })
-        subject.again("a")
-        subject.again("b")
-        assertEquals(listOf("a", "b"), loads)
     }
 }

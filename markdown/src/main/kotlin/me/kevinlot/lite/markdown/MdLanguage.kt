@@ -10,27 +10,6 @@ import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import javax.swing.Icon
 
-/** CommonMark + the GitHub extensions agents write (tables, task lists, strikethrough, front matter). */
-object MdLanguage : Language("LiteMarkdown") {
-    private fun readResolve(): Any = MdLanguage
-
-    override fun getDisplayName(): String = "Markdown"
-}
-
-object MdFileType : LanguageFileType(MdLanguage) {
-    override fun getName(): String = "Markdown (Lite)"
-
-    override fun getDisplayName(): String = "Markdown"
-
-    override fun getDescription(): String = "Markdown document"
-
-    override fun getDefaultExtension(): String = "md"
-
-    override fun getIcon(): Icon = ICON
-
-    private val ICON: Icon by lazy { IconLoader.getIcon("/icons/markdown.svg", MdFileType::class.java) }
-}
-
 class MdFile(
     viewProvider: FileViewProvider,
 ) : PsiFileBase(viewProvider, MdLanguage) {
@@ -43,10 +22,30 @@ class MdTokenType(
     debugName: String,
 ) : IElementType(debugName, MdLanguage)
 
-object MdTokens {
-    private fun t(name: String) = MdTokenType(name)
+object MdFileType : LanguageFileType(MdLanguage) {
+    private val ICON: Icon by lazy { IconLoader.getIcon("/icons/markdown.svg", MdFileType::class.java) }
 
+    override fun getDefaultExtension(): String = "md"
+
+    override fun getDescription(): String = "Markdown document"
+
+    override fun getDisplayName(): String = "Markdown"
+
+    override fun getIcon(): Icon = ICON
+
+    override fun getName(): String = "Markdown (Lite)"
+}
+
+/** CommonMark + the GitHub extensions agents write (tables, task lists, strikethrough, front matter). */
+object MdLanguage : Language("LiteMarkdown") {
+    override fun getDisplayName(): String = "Markdown"
+
+    private fun readResolve(): Any = MdLanguage
+}
+
+object MdTokens {
     val TEXT = t("TEXT")
+
     val NEWLINE = t("NEWLINE")
     val WHITE_SPACE: IElementType = TokenType.WHITE_SPACE
     val HEADER_MARKER = t("HEADER_MARKER")
@@ -77,8 +76,10 @@ object MdTokens {
     val STRONG = t("STRONG") // ** or __
     val STRIKE = t("STRIKE") // ~~
     val PIPE = t("|")
-
     val COMMENTS = TokenSet.create(HTML_COMMENT)
+
     val WHITESPACES = TokenSet.create(TokenType.WHITE_SPACE)
     val TEXTS = TokenSet.create(TEXT, CODE_TEXT, CODE_SPAN, LINK_DEST)
+
+    private fun t(name: String) = MdTokenType(name)
 }

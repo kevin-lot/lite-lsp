@@ -18,18 +18,17 @@ import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.ranges
 
 /**
- * HOCON (Typesafe/Lightbend config): `${a.b.c}` → the key `a.b.c` (nested blocks included), `include "x.conf"`.
- * Each segment of a path is a name of its own: `a.b.c = 1` declares `a`, `a.b` and `a.b.c`, and `${a.b.c}` refers to each.
+ * HOCON: `${a.b.c}` → the key, `include "x.conf"` → the file. Each segment is a name: `a.b = 1` declares `a` and `a.b`.
  * A quoted segment is one name, dots included: `a."b.c"` has two.
  */
 object Hocon : Format("Hocon", "HOCON", "conf") {
+    // at most 64 parts: each part of `a.a.a.…` reads the rest of the path, and the whole path is quadratic (S24)
+    private const val PATH_TAIL = """(?=(?:\.(?:[\w-]++|"[^"\n]*+")){0,63}+\s*(?:=|:|\+=|\{))"""
     override val lineComment = "#"
     private val BLOCK_OPENERS = listOf("{", "={", ":{", "= {", ": {")
     private val INCLUDE = Regex("""\binclude\s+(?:required\(\s*)?(?:(?:file|classpath)\(\s*)?"([^"]+)"""")
-    private val KEY_END = Regex("""\s*(=|:|\+=|\{)""")
 
-    // at most 64 parts: each part of `a.a.a.…` reads the rest of the path, and the whole path is quadratic (S24)
-    private const val PATH_TAIL = """(?=(?:\.(?:[\w-]++|"[^"\n]*+")){0,63}+\s*(?:=|:|\+=|\{))"""
+    private val KEY_END = Regex("""\s*(=|:|\+=|\{)""")
     private val SEGMENT = Regex("""[\w-]+|"[^"\n]*"""")
     private val SUBSTITUTION = Regex("""\$\{\??\s*([^}\n]*?)\s*}""")
     override val rules = listOf(
@@ -117,18 +116,6 @@ object Hocon : Format("Hocon", "HOCON", "conf") {
             return Links(decls, refs, paths)
         }
 
-        /** `include "base"` may leave the extension out; a classpath resource is any file of the project ending with that path. */
-        override fun resolvePath(
-            file: PsiFile,
-            path: String,
-        ): PsiFileSystemItem? {
-            val candidates = listOf(path, "$path.conf")
-            candidates.firstNotNullOfOrNull { super.resolvePath(file, it) }?.let { return it }
-            val suffixes = candidates.map { "/" + it.trimStart('/') }
-            val resource = Fmt.projectFiles(file.project, Hocon).firstOrNull { vf -> suffixes.any(vf.path::endsWith) } ?: return null
-            return PsiManager.getInstance(file.project).findFile(resource)
-        }
-
         /** A key is looked up where it is used, then in the included files, then in every HOCON file of the project (`reference.conf`, overrides). */
         override fun resolve(
             file: PsiFile,
@@ -143,22 +130,18 @@ object Hocon : Format("Hocon", "HOCON", "conf") {
                 .firstNotNullOfOrNull { key -> tiers.map { Fmt.declarations(it(), Hocon, key) }.firstOrNull { it.isNotEmpty() } }
                 .orEmpty()
         }
-    }
 
-    /** One level of a path: its name without the quotes, where that name is, and where the segment ends. */
-    private data class Segment(
-        val end: Int,
-        val name: String,
-        val range: TextRange,
-    )
-
-    private fun segment(
-        match: MatchResult,
-        shift: Int = 0,
-    ): Segment {
-        val quote = 1.takeIf { match.value.startsWith('"') } ?: 0
-        val end = shift + match.range.last + 1
-        return Segment(end = end, name = match.value.trim('"'), range = TextRange(shift + match.range.first + quote, end - quote))
+        /** `include "base"` may leave the extension out; a classpath resource is any file of the project ending with that path. */
+        override fun resolvePath(
+            file: PsiFile,
+            path: String,
+        ): PsiFileSystemItem? {
+            val candidates = listOf(path, "$path.conf")
+            candidates.firstNotNullOfOrNull { super.resolvePath(file, it) }?.let { return it }
+            val suffixes = candidates.map { "/" + it.trimStart('/') }
+            val resource = Fmt.projectFiles(file.project, Hocon).firstOrNull { vf -> suffixes.any(vf.path::endsWith) } ?: return null
+            return PsiManager.getInstance(file.project).findFile(resource)
+        }
     }
 
     /** The levels of the path starting at [at]: `a."b.c".d` has three. */
@@ -174,4 +157,20 @@ object Hocon : Format("Hocon", "HOCON", "conf") {
             .map { segment(it) }
             .toList()
     }
+
+    private fun segment(
+        match: MatchResult,
+        shift: Int = 0,
+    ): Segment {
+        val quote = 1.takeIf { match.value.startsWith('"') } ?: 0
+        val end = shift + match.range.last + 1
+        return Segment(end = end, name = match.value.trim('"'), range = TextRange(shift + match.range.first + quote, end - quote))
+    }
+
+    /** One level of a path: its name without the quotes, where that name is, and where the segment ends. */
+    private data class Segment(
+        val end: Int,
+        val name: String,
+        val range: TextRange,
+    )
 }

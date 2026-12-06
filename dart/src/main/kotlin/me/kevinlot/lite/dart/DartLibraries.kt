@@ -20,18 +20,18 @@ class DartDirective(
     private val show: Set<String>,
     private val hide: Set<String>,
 ) {
-    fun allows(name: String): Boolean = (show.isEmpty() || name in show) && name !in hide
-
     val isRestricted: Boolean get() = show.isNotEmpty() || hide.isNotEmpty()
+
+    fun allows(name: String): Boolean = (show.isEmpty() || name in show) && name !in hide
 }
 
 /** Libraries: the files a file imports, what they export, and where `package:` and `dart:` URIs lead. */
 object DartLibraries {
+    private const val MAX_CHAINS = 4
     private val COMBINATOR = Regex("""\b(show|hide)\s+([\w\s,$]+?)(?=\bshow\b|\bhide\b|$)""")
     private val DIRECTIVE = Regex("""(?m)^[ \t]*(import|export|part)\s+(?:augment\s+)?(['"])([^'"\n]+)\2([^;]*);""")
     private val DIRECTIVES = Key.create<CachedValue<List<DartDirective>>>("lite.dart.directives")
     private val EXPORTS = Key.create<CachedValue<Map<DartFile, List<List<DartDirective>>>>>("lite.dart.exports")
-    private const val MAX_CHAINS = 4
     private val LIBRARY = Key.create<CachedValue<List<DartFile>>>("lite.dart.library")
     private val PART_OF = Regex("""(?m)^[ \t]*part\s+of\s+(?:(['"])([^'"\n]+)\1|[\w.]+)\s*;""")
     private val PREFIX = Regex("""\bas\s+([\w$]+)""")
@@ -47,6 +47,12 @@ object DartLibraries {
         T.MIXIN_DECLARATION,
         T.SETTER_DECLARATION,
     )
+
+    /** What the library of [file] declares as [name]. A file whose text lacks the name is not parsed. */
+    fun declared(
+        file: DartFile,
+        name: String,
+    ): List<DartName> = library(file).filter { name in it.text }.flatMap { topLevel(it)[name].orEmpty() }
 
     fun directives(file: PsiFile): List<DartDirective> {
         return CachedValuesManager.getCachedValue(
@@ -71,20 +77,31 @@ object DartLibraries {
         }
     }
 
-    /** The file a URI of [context] names: relative, `package:` or `dart:`. */
-    fun resolveUri(
-        context: PsiFile,
-        uri: String,
-    ): DartFile? {
-        val file = context.originalFile.virtualFile ?: return null
-        val target = when {
-            uri.startsWith("dart:") -> DartPackages.sdkLibrary(context, uri.removePrefix("dart:"))
-            uri.startsWith("package:") -> DartPackages.packageFile(context, uri.removePrefix("package:"))
-            else -> file.parent?.findFileByRelativePath(uri)
-        }
-        ?:
-        return null
-        return PsiManager.getInstance(context.project).findFile(target) as? DartFile
+    /** [name] as an import of [file] sees it: public, declared by the library or one it exports. */
+    fun exported(
+        file: DartFile,
+        name: String,
+    ): List<DartName> {
+        if (name.startsWith("_")) return emptyList()
+        return exports(file)
+            .filter { (_, chains) -> chains.any { chain -> chain.all { it.allows(name) } } }
+            .keys
+            .flatMap { declared(it, name) }
+            .distinct()
+    }
+
+    /** [name] through the imports of the library of [file]: those under [prefix], or the ones without a prefix and `dart:core`. */
+    fun imported(
+        file: DartFile,
+        name: String,
+        prefix: String? = null,
+    ): List<DartName> {
+        val owner = library(file).first()
+        val imports = directives(owner)
+            .filter { it.kind == "import" && it.prefix == prefix && it.allows(name) }
+            .mapNotNull { resolveUri(owner, it.uri) }
+        val core = listOfNotNull(resolveUri(owner, "dart:core").takeIf { prefix == null })
+        return (imports + core).distinct().flatMap { exported(it, name) }.distinct()
     }
 
     /** The files of the library [file] is part of: the library file first, then its parts. */
@@ -104,14 +121,33 @@ object DartLibraries {
         }
     }
 
-    /** `part of name;` does not say where the library is: it is the file of the folder (or the one above) naming this one as a part. */
-    private fun siblingOwner(file: DartFile): DartFile? {
-        val folders = listOfNotNull(file.originalFile.containingDirectory, file.originalFile.containingDirectory?.parentDirectory)
-        return folders
-            .flatMap { it.files.filterIsInstance<DartFile>() }
-            .firstOrNull { candidate ->
-                directives(candidate).any { it.kind == "part" && resolveUri(candidate, it.uri) == file.originalFile }
-            }
+    /** The `as x` names of the imports of [file]'s library. */
+    fun prefixes(
+        file: DartFile,
+        name: String,
+    ): List<PsiElement> {
+        return library(file)
+            .first()
+            .children
+            .filter { it.elementType == T.IMPORT_STATEMENT }
+            .mapNotNull { it.child(T.COMPONENT_NAME) }
+            .filter { it.text == name }
+    }
+
+    /** The file a URI of [context] names: relative, `package:` or `dart:`. */
+    fun resolveUri(
+        context: PsiFile,
+        uri: String,
+    ): DartFile? {
+        val file = context.originalFile.virtualFile ?: return null
+        val target = when {
+            uri.startsWith("dart:") -> DartPackages.sdkLibrary(context, uri.removePrefix("dart:"))
+            uri.startsWith("package:") -> DartPackages.packageFile(context, uri.removePrefix("package:"))
+            else -> file.parent?.findFileByRelativePath(uri)
+        }
+        ?:
+        return null
+        return PsiManager.getInstance(context.project).findFile(target) as? DartFile
     }
 
     /** The declarations at the top of [file], by name. */
@@ -131,12 +167,6 @@ object DartLibraries {
             CachedValueProvider.Result.create(names.groupBy { it.name }, file)
         }
     }
-
-    /** What the library of [file] declares as [name]. A file whose text lacks the name is not parsed. */
-    fun declared(
-        file: DartFile,
-        name: String,
-    ): List<DartName> = library(file).filter { name in it.text }.flatMap { topLevel(it)[name].orEmpty() }
 
     /**
      * The libraries [file] gives to who imports it: itself and what it exports, each with the chains of exports leading to it.
@@ -172,43 +202,13 @@ object DartLibraries {
         }
     }
 
-    /** [name] as an import of [file] sees it: public, declared by the library or one it exports. */
-    fun exported(
-        file: DartFile,
-        name: String,
-    ): List<DartName> {
-        if (name.startsWith("_")) return emptyList()
-        return exports(file)
-            .filter { (_, chains) -> chains.any { chain -> chain.all { it.allows(name) } } }
-            .keys
-            .flatMap { declared(it, name) }
-            .distinct()
-    }
-
-    /** [name] through the imports of the library of [file]: those under [prefix], or the ones without a prefix and `dart:core`. */
-    fun imported(
-        file: DartFile,
-        name: String,
-        prefix: String? = null,
-    ): List<DartName> {
-        val owner = library(file).first()
-        val imports = directives(owner)
-            .filter { it.kind == "import" && it.prefix == prefix && it.allows(name) }
-            .mapNotNull { resolveUri(owner, it.uri) }
-        val core = listOfNotNull(resolveUri(owner, "dart:core").takeIf { prefix == null })
-        return (imports + core).distinct().flatMap { exported(it, name) }.distinct()
-    }
-
-    /** The `as x` names of the imports of [file]'s library. */
-    fun prefixes(
-        file: DartFile,
-        name: String,
-    ): List<PsiElement> {
-        return library(file)
-            .first()
-            .children
-            .filter { it.elementType == T.IMPORT_STATEMENT }
-            .mapNotNull { it.child(T.COMPONENT_NAME) }
-            .filter { it.text == name }
+    /** `part of name;` does not say where the library is: it is the file of the folder (or the one above) naming this one as a part. */
+    private fun siblingOwner(file: DartFile): DartFile? {
+        val folders = listOfNotNull(file.originalFile.containingDirectory, file.originalFile.containingDirectory?.parentDirectory)
+        return folders
+            .flatMap { it.files.filterIsInstance<DartFile>() }
+            .firstOrNull { candidate ->
+                directives(candidate).any { it.kind == "part" && resolveUri(candidate, it.uri) == file.originalFile }
+            }
     }
 }

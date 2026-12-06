@@ -12,29 +12,12 @@ import me.kevinlot.lite.formats.infra.lineEnd
 object Csv : Format("Csv", "CSV", "csv") {
     override val rules = emptyList<Rule>()
 
+    private val COLUMNS = listOf(Cat.COL0, Cat.COL1, Cat.COL2, Cat.COL3, Cat.COL4, Cat.COL5)
+
     override fun lexer(): FmtLexer {
         return object : FmtLexer(this) {
             private var delimiter = ','
             private var column = 0
-
-            override fun start(
-                buffer: CharSequence,
-                startOffset: Int,
-                endOffset: Int,
-                initialState: Int,
-            ) {
-                val first = buffer.subSequence(0, lineEnd(0, buffer))
-                delimiter = listOf('\t', ';', ',', '|').maxByOrNull { d -> first.count { it == d } }?.takeIf { d -> first.contains(d) }
-                ?:
-                ','
-                column = 0
-                var i = startOffset - 1
-                while (i >= 0 && buffer[i] != '\n') {
-                    if (buffer[i] == delimiter) column++
-                    i--
-                }
-                super.start(buffer, startOffset, endOffset, initialState)
-            }
 
             override fun next(): IElementType {
                 val c = buf[pos]
@@ -57,6 +40,25 @@ object Csv : Format("Csv", "CSV", "csv") {
                 return token(COLUMNS[column % COLUMNS.size])
             }
 
+            override fun start(
+                buffer: CharSequence,
+                startOffset: Int,
+                endOffset: Int,
+                initialState: Int,
+            ) {
+                val first = buffer.subSequence(0, lineEnd(0, buffer))
+                delimiter = listOf('\t', ';', ',', '|').maxByOrNull { d -> first.count { it == d } }?.takeIf { d -> first.contains(d) }
+                ?:
+                ','
+                column = 0
+                var i = startOffset - 1
+                while (i >= 0 && buffer[i] != '\n') {
+                    if (buffer[i] == delimiter) column++
+                    i--
+                }
+                super.start(buffer, startOffset, endOffset, initialState)
+            }
+
             private fun isBlank(c: Char) = c != delimiter && (c == ' ' || c == '\t')
 
             /** To the closing quote: a doubled one (`""`) is a quote of the value. */
@@ -71,6 +73,4 @@ object Csv : Format("Csv", "CSV", "csv") {
             }
         }
     }
-
-    private val COLUMNS = listOf(Cat.COL0, Cat.COL1, Cat.COL2, Cat.COL3, Cat.COL4, Cat.COL5)
 }

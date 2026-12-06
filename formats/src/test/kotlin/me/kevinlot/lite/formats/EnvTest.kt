@@ -1,11 +1,6 @@
 package me.kevinlot.lite.formats
 
 class EnvTest : FmtTestCase() {
-    fun `test trailing comments`() = tokens(".env", "KEY=value # trailing\nQ=\"v\" # c\nS='v'#d\nH=a#b\n").let { found ->
-        listOf("# trailing", "# c", "#d").forEach { assertToken(found, Cat.COMMENT, it) }
-        assertEquals(found.toString(), 3, found.count { it.first == Cat.COMMENT })
-    }
-
     fun `test a hash inside quotes is not a comment`() = tokens(".env", "A=\"x # y\"\nB='x # y'\n").let { found ->
         assertToken(found, Cat.STRING, "\"x # y\"")
         assertToken(found, Cat.STRING, "'x # y'")
@@ -26,5 +21,10 @@ class EnvTest : FmtTestCase() {
     fun `test key with a dash`() {
         assertToken(tokens(".env", "MY-KEY=1\n"), Cat.DECL, "MY-KEY")
         assertEquals(listOf("var:MY-KEY"), Fmt.links(myFixture.file).decls.map { it.key })
+    }
+
+    fun `test trailing comments`() = tokens(".env", "KEY=value # trailing\nQ=\"v\" # c\nS='v'#d\nH=a#b\n").let { found ->
+        listOf("# trailing", "# c", "#d").forEach { assertToken(found, Cat.COMMENT, it) }
+        assertEquals(found.toString(), 3, found.count { it.first == Cat.COMMENT })
     }
 }

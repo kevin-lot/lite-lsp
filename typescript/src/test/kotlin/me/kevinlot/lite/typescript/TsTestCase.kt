@@ -34,12 +34,12 @@ abstract class TsTestCase : BasePlatformTestCase() {
 
     protected fun one(code: String) = check("main.ts" to code)
 
-    protected fun unresolved(code: String) = resolve.none("main.ts" to code)
-
     protected fun parses(
         name: String,
         code: String,
     ) {
         myFixture.parses(name, code)
     }
+
+    protected fun unresolved(code: String) = resolve.none("main.ts" to code)
 }

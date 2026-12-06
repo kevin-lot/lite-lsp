@@ -1,3 +1,8 @@
+/*
+ * Markdown preview: GitHub-flavoured Markdown (intellij-markdown, bundled) as HTML, shown by Swing without a browser.
+ * Code blocks get the colors of the Lite lexer of their fence, in the editor's color scheme.
+ */
+
 package me.kevinlot.lite.markdown
 
 import com.intellij.icons.AllIcons
@@ -70,255 +75,6 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import javax.swing.text.Document as SwingDocument
 
-/*
- * Markdown preview: GitHub-flavoured Markdown (JetBrains' intellij-markdown, bundled with the IDE) rendered to HTML
- * and shown by Swing (no embedded browser), beside the editor. Code blocks are colored by the Lite lexer of their
- * fence, with the editor's color scheme.
- */
-
-object MdHtml {
-    private val CHECKBOX = Regex("""<input[^>]*type="checkbox"[^>]*>""")
-
-    /** Tags that Swing turns into Java components (forms, `<object>`, frames): drawn as nothing. */
-    private val COMPONENT_TAGS = setOf(HTML.Tag.APPLET, HTML.Tag.FRAME, HTML.Tag.INPUT, HTML.Tag.OBJECT, HTML.Tag.SELECT, HTML.Tag.TEXTAREA)
-    private val FRONT_MATTER = Regex("""\A---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|\z)""")
-
-    private val HEADING = Regex("""<h([1-6])>(.*?)</h\1>""", RegexOption.DOT_MATCHES_ALL)
-    private val IMAGE = Regex("""<img\s+([^>]*)/?>""")
-    private val IMAGE_ALT = Regex("""alt="([^"]*)"""")
-    private val IMAGE_SRC = Regex("""src="([^"]*)"""")
-    private val STRUCK = Regex("""<span class="user-del">(.*?)</span>""", RegexOption.DOT_MATCHES_ALL)
-    private val TAG = Regex("<[^>]+>")
-
-    /** Diagrams are shown larger than drawn: their image holds twice the pixels, and a wide one scrolls. */
-    private const val DIAGRAM_ZOOM = 1.4
-
-    /**
-     * A full HTML page for [markdown]; relative links and images are resolved from [base]'s folder. [zoom] scales text
-     * and diagrams. The images of the diagrams go to [diagrams], which the page needs to show them.
-     */
-    fun render(
-        markdown: String,
-        base: VirtualFile?,
-        scheme: EditorColorsScheme = EditorColorsManager.getInstance().globalScheme,
-        zoom: Double = 1.0,
-        diagrams: MdDiagrams = MdDiagrams(null),
-    ): String {
-        // YAML front matter (`---` … `---` on the first lines): shown as a YAML block, not as a rule and a paragraph
-        val front = FRONT_MATTER.find(markdown)
-        val full = front?.let { "```yaml\n${it.groupValues[1]}\n```\n" + markdown.substring(it.range.last + 1) } ?: markdown
-        val flavour = GFMFlavourDescriptor()
-        // the parser calls itself for each level: the bounds keep it far from the end of the stack (SECURITY-REPORT.md, S30)
-        val bounded = try {
-            MdBounds.parse(full, flavour)
-        } catch (_: StackOverflowError) {
-            return "<html><body><p>The preview failed: the text is nested too deeply.</p></body></html>"
-        }
-        val text = bounded.text
-        val tree = bounded.tree
-        val uri = folderUri(base)
-        val providers = flavour.createHtmlGeneratingProviders(LinkMap.buildLinkMap(tree, text), uri) +
-            MdHtmlFilter.providers(uri) +
-            (MarkdownElementTypes.CODE_FENCE to FenceProvider(scheme, zoom, diagrams))
-        val body = HtmlGenerator(text, tree, providers, false).generateHtml()
-        return "<html><head><style>${css(scheme, zoom)}</style></head>${polish(body)}</html>"
-    }
-
-    /** The document's own URI: relative references resolve against it, as a browser does. */
-    private fun folderUri(file: VirtualFile?): URI? = file?.let { URI("file", null, it.path, null) }
-
-    /** What Swing's HTML 3.2 cannot show as is: anchors on headers, task boxes, remote and SVG images, table borders. */
-    private fun polish(html: String): String {
-        val seen = HashMap<String, Int>()
-        return html
-            .replace(
-                HEADING,
-            ) { m ->
-                val slug = Md.slug(StringUtil.unescapeXmlEntities(m.groupValues[2].replace(TAG, "")))
-                val before = seen.getOrDefault(slug, 0)
-                seen[slug] = before + 1
-                val anchor = Md.numbered(slug, before)
-                "<h${m.groupValues[1]}><a name=\"$anchor\"></a>${m.groupValues[2]}</h${m.groupValues[1]}>"
-            }
-            .replace(
-                CHECKBOX,
-            ) {
-                when {
-                    "checked" in it.value -> "&#9745; "
-                    else -> "&#9744; "
-                }
-            }
-            .replace(
-                IMAGE,
-            ) { m ->
-                val src = IMAGE_SRC.find(m.groupValues[1])?.groupValues?.get(1).orEmpty()
-                val alt = IMAGE_ALT.find(m.groupValues[1])?.groupValues?.get(1).orEmpty()
-                val remote = src.startsWith("http:") || src.startsWith("https:") || src.startsWith("//")
-                val svg = src.substringBefore('?').substringBefore('#').endsWith(".svg", ignoreCase = true)
-                if (!remote && !svg) return@replace m.value
-                val altSuffix = when {
-                    alt.isNotEmpty() -> ": $alt"
-                    else -> ""
-                }
-                // not fetched (no network from the editor) nor drawable (SVG): a link to it instead
-                "<a href=\"$src\">[image$altSuffix]</a>"
-            }
-            .replace("<table>", "<table cellspacing=\"0\" cellpadding=\"5\">")
-            .replace(STRUCK) { "<strike>${it.groupValues[1]}</strike>" }
-    }
-
-    /** The preview's HTML kit. Behind [MdHtmlFilter], a second wall: no Java component for any tag. */
-    fun kit(): HTMLEditorKit {
-        return HTMLEditorKitBuilder()
-            .withWordWrapViewFactory()
-            .withViewFactoryExtensions({ element, view ->
-                when (element.attributes.getAttribute(StyleConstants.NameAttribute)) {
-                    in COMPONENT_TAGS -> NoView(element)
-                    else -> view
-                }
-            })
-            .build()
-    }
-
-    /** A document of [kit] holding [html], whose images come from [images]; an HTML that Swing cannot read shows as an error. */
-    fun document(
-        kit: EditorKit,
-        html: String,
-        images: MdImages,
-    ): SwingDocument {
-        val read = runCatching { fill(kit, html, images) }
-        return read.getOrElse {
-            fill(kit, "<html><body><p>The preview failed: ${StringUtil.escapeXmlEntities(it.toString())}</p></body></html>", images)
-        }
-    }
-
-    private fun fill(
-        kit: EditorKit,
-        html: String,
-        images: MdImages,
-    ): SwingDocument {
-        val document = kit.createDefaultDocument()
-        document.putProperty("imageCache", images)
-        kit.read(StringReader(html), document, 0)
-        return document
-    }
-
-    private fun hex(c: Color) = "#" + ColorUtil.toHex(c)
-
-    private fun mix(
-        a: Color,
-        b: Color,
-        t: Double,
-    ) = Color((a.red + (b.red - a.red) * t).toInt(), (a.green + (b.green - a.green) * t).toInt(), (a.blue + (b.blue - a.blue) * t).toInt())
-
-    private fun css(
-        scheme: EditorColorsScheme,
-        zoom: Double,
-    ): String {
-        val bg = scheme.defaultBackground
-        val fg = scheme.defaultForeground
-        val code = mix(bg, fg, 0.07)
-        val border = mix(bg, fg, 0.25)
-        val muted = mix(bg, fg, 0.6)
-        val link = JBUI.CurrentTheme.Link.Foreground.ENABLED
-        val font = UIUtil.getLabelFont()
-        val size = font.size + 1
-
-        fun pt(points: Int) = (points * zoom).roundToInt()
-        val mono = scheme.editorFontName
-        return """
-            body { font-family: '${font.family}'; font-size: ${pt(size)}pt; color: ${hex(fg)}; background-color: ${hex(bg)}; margin: 12px 24px; }
-            p, ul, ol, table, pre, blockquote { margin-top: 6px; margin-bottom: 8px; }
-            h1 { font-size: ${pt(size + 9)}pt; margin-top: 18px; margin-bottom: 8px; border-bottom: 1px solid ${hex(border)}; }
-            h2 { font-size: ${pt(size + 6)}pt; margin-top: 16px; margin-bottom: 6px; border-bottom: 1px solid ${hex(border)}; }
-            h3 { font-size: ${pt(size + 3)}pt; margin-top: 14px; margin-bottom: 4px; }
-            h4, h5, h6 { font-size: ${pt(size + 1)}pt; margin-top: 12px; margin-bottom: 4px; }
-            h1, h2, h3, h4, h5, h6, strong, b { font-weight: bold; }
-            em, i { font-style: italic; }
-            ul, ol { margin-left: 22px; }
-            a { color: ${hex(link)}; }
-            code { font-family: '$mono'; font-size: ${pt(size - 1)}pt; background-color: ${hex(code)}; }
-            pre { font-family: '$mono'; font-size: ${pt(size - 1)}pt; background-color: ${hex(code)}; padding: 8px 10px; }
-            blockquote { color: ${hex(muted)}; margin-left: 4px; padding-left: 12px; border-left: 3px solid ${hex(border)}; }
-            th { background-color: ${hex(code)}; font-weight: bold; }
-            th, td { border: 1px solid ${hex(border)}; }
-            hr { color: ${hex(border)}; }
-            li { margin-top: 2px; }
-            """.trimIndent()
-    }
-
-    /** ```lang blocks: tokens of the Lite (or platform) lexer of that language, in the editor's colors. */
-    private class FenceProvider(
-        private val scheme: EditorColorsScheme,
-        private val zoom: Double,
-        private val diagrams: MdDiagrams,
-    ) : GeneratingProvider {
-        override fun processNode(
-            visitor: HtmlGenerator.HtmlGeneratingVisitor,
-            text: String,
-            node: ASTNode,
-        ) {
-            val info = node.children.firstOrNull { it.type == MarkdownTokenTypes.FENCE_LANG }?.getTextInNode(text)?.toString().orEmpty()
-            val content = node.children.filter { it.type == MarkdownTokenTypes.CODE_FENCE_CONTENT }
-            val code = when {
-                content.isEmpty() -> ""
-                else -> text.substring(content.first().startOffset, content.last().endOffset)
-            }
-            val drawn = code.takeIf { info.trim().substringBefore(' ').equals("mermaid", ignoreCase = true) }?.let(::diagram)
-            visitor.consumeHtml(drawn ?: "<pre><code>${highlight(code, info)}</code></pre>")
-        }
-
-        /** A Mermaid block as an image drawn by [MdDiagram]: Swing's HTML shows a picture, not a script's output. */
-        private fun diagram(code: String): String? {
-            val parsed = MdMermaid.parse(code) ?: return null
-            val font = UIUtil.getLabelFont()
-            val style = DiagramStyle(font, scheme.defaultForeground, scheme.defaultBackground)
-            val key = DigestUtil.sha1Hex("$code|${font.family}|${font.size}|${style.foreground.rgb}|${style.background.rgb}")
-            val drawn = diagrams.image(key) { MdDiagram.paint(parsed, style) } ?: return null
-            val shown = (drawn.width * DIAGRAM_ZOOM * zoom).roundToInt()
-            return "<p><img src=\"${MdDiagrams.url(key)}\" width=\"$shown\" height=\"${drawn.height * shown / drawn.width}\"></p>"
-        }
-
-        private fun highlight(
-            code: String,
-            info: String,
-        ): String {
-            val language = MdCodeInjector.languageOf(info) ?: return StringUtil.escapeXmlEntities(code)
-            val highlighter =
-                SyntaxHighlighterFactory.getSyntaxHighlighter(language, null, null)
-            val lexer = highlighter.highlightingLexer
-            lexer.start(code)
-            val out = StringBuilder()
-            while (true) {
-                val type = lexer.tokenType ?: break
-                val piece = StringUtil.escapeXmlEntities(code.substring(lexer.tokenStart, lexer.tokenEnd))
-                val attributes = highlighter.getTokenHighlights(type).mapNotNull { scheme.getAttributes(it) }
-                appendStyled(out, piece, attributes)
-                lexer.advance()
-            }
-            return out.toString()
-        }
-
-        private fun appendStyled(
-            out: StringBuilder,
-            piece: String,
-            attributes: List<TextAttributes>,
-        ) {
-            val color = attributes.lastOrNull { it.foregroundColor != null }?.foregroundColor
-            val style = attributes.fold(0) { acc, a: TextAttributes -> acc or a.fontType }
-            if (color == null && style == Font.PLAIN) {
-                out.append(piece)
-                return
-            }
-            out.append("<span style=\"")
-            color?.let { out.append("color: ${hex(it)};") }
-            if (style and Font.BOLD != 0) out.append(" font-weight: bold;")
-            if (style and Font.ITALIC != 0) out.append(" font-style: italic;")
-            out.append("\">").append(piece).append("</span>")
-        }
-    }
-}
-
 /** The rendered side: re-rendered (off the UI thread) shortly after each change, keeping the scroll position. */
 class MdPreviewEditor(
     private val project: Project,
@@ -326,6 +82,14 @@ class MdPreviewEditor(
     private val document: Document,
 ) : UserDataHolderBase(),
     FileEditor {
+    private companion object {
+        const val MAX_ZOOM = 4.0
+        const val MIN_ZOOM = 0.5
+        const val ZOOM_KEY = "lite.markdown.preview.zoom"
+        const val ZOOM_STEP = 1.1
+        val WEB_SCHEMES = setOf("http", "https", "mailto")
+    }
+
     private val pane = JEditorPane().apply {
         isEditable = false
         editorKit = MdHtml.kit()
@@ -383,21 +147,28 @@ class MdPreviewEditor(
         add(scroll, BorderLayout.CENTER)
     }
 
-    private fun zoomAction(
-        text: String,
-        icon: Icon,
-        action: () -> Unit,
-    ): DumbAwareAction {
-        return object : DumbAwareAction(text, null, icon) {
-            override fun actionPerformed(e: AnActionEvent) = action()
-        }
-    }
+    /** For tests: the HTML currently shown. */
+    internal val shownText: String get() = pane.text
 
-    private fun key(
-        code: Int,
-        modifiers: Int,
-        action: () -> Unit,
-    ) = pane.registerKeyboardAction({ action() }, KeyStroke.getKeyStroke(code, modifiers), JComponent.WHEN_IN_FOCUSED_WINDOW)
+    override fun addPropertyChangeListener(listener: PropertyChangeListener) {}
+
+    override fun dispose() {}
+
+    override fun getComponent(): JComponent = panel
+
+    override fun getFile(): VirtualFile = file
+
+    override fun getName(): String = "Preview"
+
+    override fun getPreferredFocusedComponent(): JComponent = pane
+
+    override fun isModified(): Boolean = false
+
+    override fun isValid(): Boolean = file.isValid
+
+    override fun removePropertyChangeListener(listener: PropertyChangeListener) {}
+
+    override fun setState(state: FileEditorState) {}
 
     /** The zoom is kept for every preview and the next sessions. */
     internal fun zoomTo(value: Double) {
@@ -406,27 +177,11 @@ class MdPreviewEditor(
         schedule(0)
     }
 
-    private fun schedule(delay: Int) {
-        alarm.cancelAllRequests()
-        alarm.addRequest({
-            val page = MdDiagrams(diagrams)
-            val html = ReadAction.computeBlocking<String, RuntimeException> {
-                MdHtml.render(document.text, file, zoom = zoom, diagrams = page)
-            }
-            ApplicationManager.getApplication().invokeLater({ show(html, page) }, ModalityState.any()) { project.isDisposed }
-        }, delay)
-    }
-
-    /** [html] in a new document, whose images come from [page] and the files of the machine only ([MdImages]). */
-    private fun show(
-        html: String,
-        page: MdDiagrams,
-    ) {
-        val position = scroll.viewport.viewPosition
-        diagrams = page
-        pane.document = MdHtml.document(pane.editorKit, html, MdImages(page.images()))
-        SwingUtilities.invokeLater { scroll.viewport.viewPosition = position }
-    }
+    private fun key(
+        code: Int,
+        modifiers: Int,
+        action: () -> Unit,
+    ) = pane.registerKeyboardAction({ action() }, KeyStroke.getKeyStroke(code, modifiers), JComponent.WHEN_IN_FOCUSED_WINDOW)
 
     /** `#anchor` in place, web links in the browser, project files in the editor. */
     private fun open(href: String) {
@@ -450,35 +205,36 @@ class MdPreviewEditor(
         OpenFileDescriptor(project, target).navigate(true)
     }
 
-    override fun getComponent(): JComponent = panel
+    private fun schedule(delay: Int) {
+        alarm.cancelAllRequests()
+        alarm.addRequest({
+            val page = MdDiagrams(diagrams)
+            val html = ReadAction.computeBlocking<String, RuntimeException> {
+                MdHtml.render(document.text, file, diagrams = page, zoom = zoom)
+            }
+            ApplicationManager.getApplication().invokeLater({ show(html, page) }, ModalityState.any()) { project.isDisposed }
+        }, delay)
+    }
 
-    override fun getPreferredFocusedComponent(): JComponent = pane
+    /** [html] in a new document, whose images come from [page] and the files of the machine only ([MdImages]). */
+    private fun show(
+        html: String,
+        page: MdDiagrams,
+    ) {
+        val position = scroll.viewport.viewPosition
+        diagrams = page
+        pane.document = MdHtml.document(pane.editorKit, html, MdImages(page.images()))
+        SwingUtilities.invokeLater { scroll.viewport.viewPosition = position }
+    }
 
-    override fun getName(): String = "Preview"
-
-    override fun getFile(): VirtualFile = file
-
-    override fun setState(state: FileEditorState) {}
-
-    override fun isModified(): Boolean = false
-
-    override fun isValid(): Boolean = file.isValid
-
-    override fun addPropertyChangeListener(listener: PropertyChangeListener) {}
-
-    override fun removePropertyChangeListener(listener: PropertyChangeListener) {}
-
-    override fun dispose() {}
-
-    /** For tests: the HTML currently shown. */
-    internal val shownText: String get() = pane.text
-
-    private companion object {
-        const val MAX_ZOOM = 4.0
-        const val MIN_ZOOM = 0.5
-        const val ZOOM_KEY = "lite.markdown.preview.zoom"
-        const val ZOOM_STEP = 1.1
-        val WEB_SCHEMES = setOf("http", "https", "mailto")
+    private fun zoomAction(
+        text: String,
+        icon: Icon,
+        action: () -> Unit,
+    ): DumbAwareAction {
+        return object : DumbAwareAction(text, null, icon) {
+            override fun actionPerformed(e: AnActionEvent) = action()
+        }
     }
 }
 
@@ -503,4 +259,248 @@ class MdSplitEditorProvider :
     override fun getEditorTypeId(): String = "lite-markdown-preview"
 
     override fun getPolicy(): FileEditorPolicy = FileEditorPolicy.HIDE_DEFAULT_EDITOR
+}
+
+object MdHtml {
+    /** Diagrams are shown larger than drawn: their image holds twice the pixels, and a wide one scrolls. */
+    private const val DIAGRAM_ZOOM = 1.4
+
+    private val CHECKBOX = Regex("""<input[^>]*type="checkbox"[^>]*>""")
+
+    /** Tags that Swing turns into Java components (forms, `<object>`, frames): drawn as nothing. */
+    private val COMPONENT_TAGS = setOf(HTML.Tag.APPLET, HTML.Tag.FRAME, HTML.Tag.INPUT, HTML.Tag.OBJECT, HTML.Tag.SELECT, HTML.Tag.TEXTAREA)
+
+    private val FRONT_MATTER = Regex("""\A---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|\z)""")
+    private val HEADING = Regex("""<h([1-6])>(.*?)</h\1>""", RegexOption.DOT_MATCHES_ALL)
+    private val IMAGE = Regex("""<img\s+([^>]*)/?>""")
+    private val IMAGE_ALT = Regex("""alt="([^"]*)"""")
+    private val IMAGE_SRC = Regex("""src="([^"]*)"""")
+    private val STRUCK = Regex("""<span class="user-del">(.*?)</span>""", RegexOption.DOT_MATCHES_ALL)
+
+    private val TAG = Regex("<[^>]+>")
+
+    /** A document of [kit] holding [html], whose images come from [images]; an HTML that Swing cannot read shows as an error. */
+    fun document(
+        kit: EditorKit,
+        html: String,
+        images: MdImages,
+    ): SwingDocument {
+        val read = runCatching { fill(kit, html, images) }
+        return read.getOrElse {
+            fill(kit, "<html><body><p>The preview failed: ${StringUtil.escapeXmlEntities(it.toString())}</p></body></html>", images)
+        }
+    }
+
+    /** The preview's HTML kit. Behind [MdHtmlFilter], a second wall: no Java component for any tag. */
+    fun kit(): HTMLEditorKit {
+        return HTMLEditorKitBuilder()
+            .withWordWrapViewFactory()
+            .withViewFactoryExtensions({ element, view ->
+                when (element.attributes.getAttribute(StyleConstants.NameAttribute)) {
+                    in COMPONENT_TAGS -> NoView(element)
+                    else -> view
+                }
+            })
+            .build()
+    }
+
+    /**
+     * A full HTML page for [markdown]; relative links and images are resolved from [base]'s folder. [zoom] scales text
+     * and diagrams. The images of the diagrams go to [diagrams], which the page needs to show them.
+     */
+    fun render(
+        markdown: String,
+        base: VirtualFile?,
+        scheme: EditorColorsScheme = EditorColorsManager.getInstance().globalScheme,
+        zoom: Double = 1.0,
+        diagrams: MdDiagrams = MdDiagrams(null),
+    ): String {
+        // YAML front matter (`---` … `---` on the first lines): shown as a YAML block, not as a rule and a paragraph
+        val front = FRONT_MATTER.find(markdown)
+        val full = front?.let { "```yaml\n${it.groupValues[1]}\n```\n" + markdown.substring(it.range.last + 1) } ?: markdown
+        val flavour = GFMFlavourDescriptor()
+        // the parser calls itself for each level: the bounds keep it far from the end of the stack (SECURITY-REPORT.md, S30)
+        val bounded = try {
+            MdBounds.parse(full, flavour)
+        } catch (_: StackOverflowError) {
+            return "<html><body><p>The preview failed: the text is nested too deeply.</p></body></html>"
+        }
+        val text = bounded.text
+        val tree = bounded.tree
+        val uri = folderUri(base)
+        val providers = flavour.createHtmlGeneratingProviders(LinkMap.buildLinkMap(tree, text), uri) +
+            MdHtmlFilter.providers(uri) +
+            (MarkdownElementTypes.CODE_FENCE to FenceProvider(scheme, zoom, diagrams))
+        val body = HtmlGenerator(text, tree, providers, false).generateHtml()
+        return "<html><head><style>${css(scheme, zoom)}</style></head>${polish(body)}</html>"
+    }
+
+    private fun css(
+        scheme: EditorColorsScheme,
+        zoom: Double,
+    ): String {
+        val bg = scheme.defaultBackground
+        val fg = scheme.defaultForeground
+        val code = mix(bg, fg, 0.07)
+        val border = mix(bg, fg, 0.25)
+        val muted = mix(bg, fg, 0.6)
+        val link = JBUI.CurrentTheme.Link.Foreground.ENABLED
+        val font = UIUtil.getLabelFont()
+        val size = font.size + 1
+
+        fun pt(points: Int) = (points * zoom).roundToInt()
+        val mono = scheme.editorFontName
+        return """
+            body { font-family: '${font.family}'; font-size: ${pt(size)}pt; color: ${hex(fg)}; background-color: ${hex(bg)}; margin: 12px 24px; }
+            p, ul, ol, table, pre, blockquote { margin-top: 6px; margin-bottom: 8px; }
+            h1 { font-size: ${pt(size + 9)}pt; margin-top: 18px; margin-bottom: 8px; border-bottom: 1px solid ${hex(border)}; }
+            h2 { font-size: ${pt(size + 6)}pt; margin-top: 16px; margin-bottom: 6px; border-bottom: 1px solid ${hex(border)}; }
+            h3 { font-size: ${pt(size + 3)}pt; margin-top: 14px; margin-bottom: 4px; }
+            h4, h5, h6 { font-size: ${pt(size + 1)}pt; margin-top: 12px; margin-bottom: 4px; }
+            h1, h2, h3, h4, h5, h6, strong, b { font-weight: bold; }
+            em, i { font-style: italic; }
+            ul, ol { margin-left: 22px; }
+            a { color: ${hex(link)}; }
+            code { font-family: '$mono'; font-size: ${pt(size - 1)}pt; background-color: ${hex(code)}; }
+            pre { font-family: '$mono'; font-size: ${pt(size - 1)}pt; background-color: ${hex(code)}; padding: 8px 10px; }
+            blockquote { color: ${hex(muted)}; margin-left: 4px; padding-left: 12px; border-left: 3px solid ${hex(border)}; }
+            th { background-color: ${hex(code)}; font-weight: bold; }
+            th, td { border: 1px solid ${hex(border)}; }
+            hr { color: ${hex(border)}; }
+            li { margin-top: 2px; }
+            """.trimIndent()
+    }
+
+    private fun fill(
+        kit: EditorKit,
+        html: String,
+        images: MdImages,
+    ): SwingDocument {
+        val document = kit.createDefaultDocument()
+        document.putProperty("imageCache", images)
+        kit.read(StringReader(html), document, 0)
+        return document
+    }
+
+    /** The document's own URI: relative references resolve against it, as a browser does. */
+    private fun folderUri(file: VirtualFile?): URI? = file?.let { URI("file", null, it.path, null) }
+
+    private fun hex(c: Color) = "#" + ColorUtil.toHex(c)
+
+    private fun mix(
+        a: Color,
+        b: Color,
+        t: Double,
+    ) = Color((a.red + (b.red - a.red) * t).toInt(), (a.green + (b.green - a.green) * t).toInt(), (a.blue + (b.blue - a.blue) * t).toInt())
+
+    /** What Swing's HTML 3.2 cannot show as is: anchors on headers, task boxes, remote and SVG images, table borders. */
+    private fun polish(html: String): String {
+        val seen = HashMap<String, Int>()
+        return html
+            .replace(
+                HEADING,
+            ) { m ->
+                val slug = Md.slug(StringUtil.unescapeXmlEntities(m.groupValues[2].replace(TAG, "")))
+                val before = seen.getOrDefault(slug, 0)
+                seen[slug] = before + 1
+                val anchor = Md.numbered(slug, before)
+                "<h${m.groupValues[1]}><a name=\"$anchor\"></a>${m.groupValues[2]}</h${m.groupValues[1]}>"
+            }
+            .replace(
+                CHECKBOX,
+            ) {
+                when {
+                    "checked" in it.value -> "&#9745; "
+                    else -> "&#9744; "
+                }
+            }
+            .replace(
+                IMAGE,
+            ) { m ->
+                val src = IMAGE_SRC.find(m.groupValues[1])?.groupValues?.get(1).orEmpty()
+                val alt = IMAGE_ALT.find(m.groupValues[1])?.groupValues?.get(1).orEmpty()
+                val remote = src.startsWith("http:") || src.startsWith("https:") || src.startsWith("//")
+                val svg = src.substringBefore('?').substringBefore('#').endsWith(".svg", ignoreCase = true)
+                if (!remote && !svg) return@replace m.value
+                val altSuffix = when {
+                    alt.isNotEmpty() -> ": $alt"
+                    else -> ""
+                }
+                // not fetched (no network from the editor) nor drawable (SVG): a link to it instead
+                "<a href=\"$src\">[image$altSuffix]</a>"
+            }
+            .replace("<table>", "<table cellspacing=\"0\" cellpadding=\"5\">")
+            .replace(STRUCK) { "<strike>${it.groupValues[1]}</strike>" }
+    }
+
+    /** ```lang blocks: tokens of the Lite (or platform) lexer of that language, in the editor's colors. */
+    private class FenceProvider(
+        private val scheme: EditorColorsScheme,
+        private val zoom: Double,
+        private val diagrams: MdDiagrams,
+    ) : GeneratingProvider {
+        override fun processNode(
+            visitor: HtmlGenerator.HtmlGeneratingVisitor,
+            text: String,
+            node: ASTNode,
+        ) {
+            val info = node.children.firstOrNull { it.type == MarkdownTokenTypes.FENCE_LANG }?.getTextInNode(text)?.toString().orEmpty()
+            val content = node.children.filter { it.type == MarkdownTokenTypes.CODE_FENCE_CONTENT }
+            val code = when {
+                content.isEmpty() -> ""
+                else -> text.substring(content.first().startOffset, content.last().endOffset)
+            }
+            val drawn = code.takeIf { info.trim().substringBefore(' ').equals("mermaid", ignoreCase = true) }?.let(::diagram)
+            visitor.consumeHtml(drawn ?: "<pre><code>${highlight(code, info)}</code></pre>")
+        }
+
+        private fun appendStyled(
+            out: StringBuilder,
+            piece: String,
+            attributes: List<TextAttributes>,
+        ) {
+            val color = attributes.lastOrNull { it.foregroundColor != null }?.foregroundColor
+            val style = attributes.fold(0) { acc, a: TextAttributes -> acc or a.fontType }
+            if (color == null && style == Font.PLAIN) {
+                out.append(piece)
+                return
+            }
+            out.append("<span style=\"")
+            color?.let { out.append("color: ${hex(it)};") }
+            if (style and Font.BOLD != 0) out.append(" font-weight: bold;")
+            if (style and Font.ITALIC != 0) out.append(" font-style: italic;")
+            out.append("\">").append(piece).append("</span>")
+        }
+
+        /** A Mermaid block as an image drawn by [MdDiagram]: Swing's HTML shows a picture, not a script's output. */
+        private fun diagram(code: String): String? {
+            val parsed = MdMermaid.parse(code) ?: return null
+            val font = UIUtil.getLabelFont()
+            val style = DiagramStyle(font, scheme.defaultForeground, scheme.defaultBackground)
+            val key = DigestUtil.sha1Hex("$code|${font.family}|${font.size}|${style.foreground.rgb}|${style.background.rgb}")
+            val drawn = diagrams.image(key) { MdDiagram.paint(parsed, style) } ?: return null
+            val shown = (drawn.width * DIAGRAM_ZOOM * zoom).roundToInt()
+            return "<p><img src=\"${MdDiagrams.url(key)}\" width=\"$shown\" height=\"${drawn.height * shown / drawn.width}\"></p>"
+        }
+
+        private fun highlight(
+            code: String,
+            info: String,
+        ): String {
+            val language = MdCodeInjector.languageOf(info) ?: return StringUtil.escapeXmlEntities(code)
+            val highlighter =
+                SyntaxHighlighterFactory.getSyntaxHighlighter(language, null, null)
+            val lexer = highlighter.highlightingLexer
+            lexer.start(code)
+            val out = StringBuilder()
+            while (true) {
+                val type = lexer.tokenType ?: break
+                val piece = StringUtil.escapeXmlEntities(code.substring(lexer.tokenStart, lexer.tokenEnd))
+                val attributes = highlighter.getTokenHighlights(type).mapNotNull { scheme.getAttributes(it) }
+                appendStyled(out, piece, attributes)
+                lexer.advance()
+            }
+            return out.toString()
+        }
+    }
 }

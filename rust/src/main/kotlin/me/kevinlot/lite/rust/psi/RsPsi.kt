@@ -24,47 +24,6 @@ import me.kevinlot.lite.rust.resolve.RsPathReference
 import me.kevinlot.lite.rust.resolve.RsStructLiteralFieldReference
 import me.kevinlot.lite.rust.psi.RsElementTypes as T
 
-/**
- * The Rust tree: the nodes are generic ([RsElement]); declarations ([RsNamedElement]) and references ([RsPath],
- * [RsMethodCall], [RsFieldLookup], [RsStructLiteralField], [RsPatBinding], [RsModDeclItem]) get a class, chosen from the
- * element type by [create].
- */
-object RsPsi {
-    /** Declarations: the target of Ctrl+Click, renamed and searched by Find Usages. */
-    val NAMED: TokenSet = TokenSet.create(
-        T.FUNCTION,
-        T.CONSTANT,
-        T.STRUCT_ITEM,
-        T.ENUM_ITEM,
-        T.ENUM_VARIANT,
-        T.NAMED_FIELD_DECL,
-        T.TRAIT_ITEM,
-        T.TYPE_ALIAS,
-        T.MOD_ITEM,
-        T.MOD_DECL_ITEM,
-        T.TYPE_PARAMETER,
-        T.CONST_PARAMETER,
-        T.PAT_BINDING,
-        T.ALIAS,
-        T.EXTERN_CRATE_ITEM,
-        T.TRAIT_ALIAS,
-        T.MACRO,
-        T.MACRO_2,
-    )
-
-    fun create(node: ASTNode): PsiElement = when (node.elementType) {
-        T.PATH -> RsPath(node)
-        T.METHOD_CALL -> RsMethodCall(node)
-        T.FIELD_LOOKUP -> RsFieldLookup(node)
-        T.IMPL_ITEM -> RsImplItem(node)
-        T.STRUCT_LITERAL_FIELD -> RsStructLiteralField(node)
-        T.PAT_BINDING -> RsPatBinding(node)
-        T.MOD_DECL_ITEM -> RsModDeclItem(node)
-        in NAMED -> RsNamedElementImpl(node)
-        else -> RsElement(node)
-    }
-}
-
 // The families the grammar groups with `extends(…)`: a child of one of these types is "the" expression, pattern, type
 // or statement of its parent, as the generated accessors (`findChildByClass(RsExpr.class)`) read it.
 val RS_EXPRS: TokenSet = TokenSet.create(
@@ -102,6 +61,7 @@ val RS_EXPRS: TokenSet = TokenSet.create(
     T.WHILE_EXPR,
     T.YIELD_EXPR,
 )
+
 val RS_PATS: TokenSet = TokenSet.create(
     T.PAT,
     T.OR_PAT,
@@ -118,6 +78,7 @@ val RS_PATS: TokenSet = TokenSet.create(
     T.PAT_TUPLE_STRUCT,
     T.PAT_WILD,
 )
+
 val RS_TYPES: TokenSet = TokenSet.create(
     T.TYPE_REFERENCE,
     T.ARRAY_TYPE,
@@ -133,11 +94,190 @@ val RS_TYPES: TokenSet = TokenSet.create(
     T.TUPLE_TYPE,
     T.UNIT_TYPE,
 )
+
 val RS_STMTS: TokenSet = TokenSet.create(T.STMT, T.EXPR_STMT, T.LET_DECL, T.EMPTY_STMT)
+
+/** An item, binding, field… that can be the target of Ctrl+Click and can be renamed. */
+interface RsNamedElement : PsiNameIdentifierOwner
+
+open class RsElement(
+    node: ASTNode,
+) : ASTWrapperPsiElement(node)
+
+open class RsNamedElementImpl(
+    node: ASTNode,
+) : RsElement(node),
+    RsNamedElement {
+    override fun getName(): String? = nameIdentifier?.text?.removePrefix("r#")
+
+    override fun getNameIdentifier(): PsiElement? = when (elementType) {
+        // `macro_rules! name`: "macro_rules" is itself lexed as an identifier.
+        T.MACRO -> children(T.IDENTIFIER).lastOrNull()
+        else -> child(T.IDENTIFIER)
+    }
+
+    override fun getReference(): PsiReference? = RsOverrideReference(this).takeIf { RsInheritance.implementsTrait(this) }
+
+    override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
+
+    /** Bindings and items declared inside a function body are only visible there. */
+    override fun getUseScope(): SearchScope {
+        val local = when {
+            isA(T.PAT_BINDING) || isA(T.TYPE_PARAMETER) -> {
+                ancestor(T.LAMBDA_EXPR, T.FUNCTION, T.IMPL_ITEM, T.TRAIT_ITEM, T.STRUCT_ITEM, T.ENUM_ITEM)
+            }
+            parent.isA(T.BLOCK) -> parent
+            else -> null
+        }
+        return localUseScope(local) ?: super.getUseScope()
+    }
+
+    override fun setName(name: String): PsiElement {
+        val id = nameIdentifier ?: throw IncorrectOperationException("No name identifier")
+        id.replace(RsPsiFactory(project).createIdentifier(name))
+        return this
+    }
+}
+
+/** `.foo` or `.0` */
+class RsFieldLookup(
+    node: ASTNode,
+) : RsElement(node) {
+    val nameElement: PsiElement? get() = child(T.IDENTIFIER) ?: child(T.INTEGER_LITERAL)
+
+    override fun getReference(): PsiReference? = nameElement?.let { RsFieldReference(this) }
+}
+
+/** `impl Trait for Type`: a target of Go to Implementation, listed by its header. */
+class RsImplItem(
+    node: ASTNode,
+) : RsElement(node) {
+    private companion object {
+        val SPACES = Regex("\\s+")
+    }
+
+    val header: String get() = text
+        .substring(startOffsetInImpl(child(T.IMPL)), startOffsetInImpl(child(T.MEMBERS)))
+        .trim()
+        .replace(SPACES, " ")
+
+    override fun getPresentation(): ItemPresentation = PresentationData(header, containingFile.name, null, null)
+
+    override fun getTextOffset(): Int = child(T.IMPL)?.textOffset ?: super.getTextOffset()
+
+    private fun startOffsetInImpl(child: PsiElement?): Int = child?.startOffsetInParent ?: textLength
+}
+
+/** `.foo(...)` */
+class RsMethodCall(
+    node: ASTNode,
+) : RsElement(node) {
+    val nameElement: PsiElement? get() = child(T.IDENTIFIER)
+
+    override fun getReference(): PsiReference? = nameElement?.let { RsMethodReference(this) }
+}
+
+/** `mod foo;`: Ctrl+Click on the name opens `foo.rs` / `foo/mod.rs`. */
+class RsModDeclItem(
+    node: ASTNode,
+) : RsNamedElementImpl(node) {
+    override fun getReference(): PsiReference? = nameIdentifier?.let { RsModDeclReference(this) }
+}
+
+/**
+ * `let x = …`, `|x| …`, `Some(x)`: a binding declaration, except when the identifier names an existing unit variant or
+ * const (`None`, `MAX`): then it is a reference.
+ */
+class RsPatBinding(
+    node: ASTNode,
+) : RsNamedElementImpl(node) {
+    /** `ref x`, `mut x`: such a binding is never a path. */
+    val bindingMode: PsiElement? get() = child(T.BINDING_MODE)
+
+    override fun getReference(): PsiReference? = RsPatBindingReference(this)
+}
+
+/** `a::b::c`: the reference is on the last segment of each (nested) path node. */
+class RsPath(
+    node: ASTNode,
+) : RsElement(node) {
+    private companion object {
+        val SEGMENTS = TokenSet.create(T.IDENTIFIER, T.SELF, T.SUPER, T.CRATE, T.CSELF)
+    }
+
+    val identifier: PsiElement? get() = child(T.IDENTIFIER)
+
+    /** The qualifier, `a::b` in `a::b::c`. */
+    val qualifier: RsPath? get() = child(T.PATH) as RsPath?
+
+    val referenceName: String? get() = referenceNameElement?.text?.removePrefix("r#")
+
+    /** The segment token: identifier, `self`, `super`, `crate` or `Self`. */
+    val referenceNameElement: PsiElement? get() = child(SEGMENTS)
+
+    override fun getReference(): PsiReference? = referenceNameElement?.let { RsPathReference(this) }
+}
+
+/** `Foo { bar: 1, baz }` */
+class RsStructLiteralField(
+    node: ASTNode,
+) : RsElement(node) {
+    val nameElement: PsiElement? get() = child(T.IDENTIFIER) ?: child(T.INTEGER_LITERAL)
+
+    override fun getReference(): PsiReference? = nameElement?.let { RsStructLiteralFieldReference(this) }
+}
+
+/**
+ * The Rust tree: generic nodes ([RsElement]); declarations ([RsNamedElement]) and references ([RsPath]…) get a class.
+ * [create] chooses the class from the element type.
+ */
+object RsPsi {
+    /** Declarations: the target of Ctrl+Click, renamed and searched by Find Usages. */
+    val NAMED: TokenSet = TokenSet.create(
+        T.FUNCTION,
+        T.CONSTANT,
+        T.STRUCT_ITEM,
+        T.ENUM_ITEM,
+        T.ENUM_VARIANT,
+        T.NAMED_FIELD_DECL,
+        T.TRAIT_ITEM,
+        T.TYPE_ALIAS,
+        T.MOD_ITEM,
+        T.MOD_DECL_ITEM,
+        T.TYPE_PARAMETER,
+        T.CONST_PARAMETER,
+        T.PAT_BINDING,
+        T.ALIAS,
+        T.EXTERN_CRATE_ITEM,
+        T.TRAIT_ALIAS,
+        T.MACRO,
+        T.MACRO_2,
+    )
+
+    fun create(node: ASTNode): PsiElement = when (node.elementType) {
+        T.PATH -> RsPath(node)
+        T.METHOD_CALL -> RsMethodCall(node)
+        T.FIELD_LOOKUP -> RsFieldLookup(node)
+        T.IMPL_ITEM -> RsImplItem(node)
+        T.STRUCT_LITERAL_FIELD -> RsStructLiteralField(node)
+        T.PAT_BINDING -> RsPatBinding(node)
+        T.MOD_DECL_ITEM -> RsModDeclItem(node)
+        in NAMED -> RsNamedElementImpl(node)
+        else -> RsElement(node)
+    }
+}
 
 val PsiElement.elementType: IElementType? get() = node?.elementType
 
-fun PsiElement.isAny(types: TokenSet): Boolean = node?.elementType in types
+/** The nearest ancestor of one of [types], not crossing the file (`PsiTreeUtil.getParentOfType`). */
+fun PsiElement.ancestor(vararg types: IElementType): PsiElement? {
+    var cur = parent
+    while (cur != null && cur !is PsiFile) {
+        if (cur.elementType in types) return cur
+        cur = cur.parent
+    }
+    return null
+}
 
 /** The first child of [type] (a node or a token). */
 fun PsiElement.child(type: IElementType): PsiElement? = node?.findChildByType(type)?.psi
@@ -149,15 +289,8 @@ fun PsiElement.children(type: IElementType): List<PsiElement> = node?.getChildre
 
 fun PsiElement.children(types: TokenSet): List<PsiElement> = node?.getChildren(types).orEmpty().map { it.psi }
 
-/** The nearest ancestor of one of [types], not crossing the file (`PsiTreeUtil.getParentOfType`). */
-fun PsiElement.ancestor(vararg types: IElementType): PsiElement? {
-    var cur = parent
-    while (cur != null && cur !is PsiFile) {
-        if (cur.elementType in types) return cur
-        cur = cur.parent
-    }
-    return null
-}
+/** The first node of [type] below this one (`PsiTreeUtil.findChildOfType`). */
+fun PsiElement.descendant(type: IElementType): PsiElement? = descendants(type).firstOrNull()
 
 /** Every node of [type] below this one, in document order (`PsiTreeUtil.findChildrenOfType`). */
 fun PsiElement.descendants(type: IElementType): List<PsiElement> = descendants(TokenSet.create(type))
@@ -178,135 +311,4 @@ fun PsiElement.descendants(types: TokenSet): List<PsiElement> {
     return out
 }
 
-/** The first node of [type] below this one (`PsiTreeUtil.findChildOfType`). */
-fun PsiElement.descendant(type: IElementType): PsiElement? = descendants(type).firstOrNull()
-
-open class RsElement(
-    node: ASTNode,
-) : ASTWrapperPsiElement(node)
-
-/** An item, binding, field… that can be the target of Ctrl+Click and can be renamed. */
-interface RsNamedElement : PsiNameIdentifierOwner
-
-open class RsNamedElementImpl(
-    node: ASTNode,
-) : RsElement(node),
-    RsNamedElement {
-    override fun getNameIdentifier(): PsiElement? = when (elementType) {
-        // `macro_rules! name`: "macro_rules" is itself lexed as an identifier.
-        T.MACRO -> children(T.IDENTIFIER).lastOrNull()
-        else -> child(T.IDENTIFIER)
-    }
-
-    override fun getName(): String? = nameIdentifier?.text?.removePrefix("r#")
-
-    override fun setName(name: String): PsiElement {
-        val id = nameIdentifier ?: throw IncorrectOperationException("No name identifier")
-        id.replace(RsPsiFactory(project).createIdentifier(name))
-        return this
-    }
-
-    override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
-
-    override fun getReference(): PsiReference? = RsOverrideReference(this).takeIf { RsInheritance.implementsTrait(this) }
-
-    /** Bindings and items declared inside a function body are only visible there. */
-    override fun getUseScope(): SearchScope {
-        val local = when {
-            isA(T.PAT_BINDING) || isA(T.TYPE_PARAMETER) -> {
-                ancestor(T.LAMBDA_EXPR, T.FUNCTION, T.IMPL_ITEM, T.TRAIT_ITEM, T.STRUCT_ITEM, T.ENUM_ITEM)
-            }
-            parent.isA(T.BLOCK) -> parent
-            else -> null
-        }
-        return localUseScope(local) ?: super.getUseScope()
-    }
-}
-
-/** `impl Trait for Type`: a target of Go to Implementation, listed by its header. */
-class RsImplItem(
-    node: ASTNode,
-) : RsElement(node) {
-    val header: String get() = text
-        .substring(startOffsetInImpl(child(T.IMPL)), startOffsetInImpl(child(T.MEMBERS)))
-        .trim()
-        .replace(SPACES, " ")
-
-    override fun getPresentation(): ItemPresentation = PresentationData(header, containingFile.name, null, null)
-
-    override fun getTextOffset(): Int = child(T.IMPL)?.textOffset ?: super.getTextOffset()
-
-    private fun startOffsetInImpl(child: PsiElement?): Int = child?.startOffsetInParent ?: textLength
-
-    private companion object {
-        val SPACES = Regex("\\s+")
-    }
-}
-
-/** `a::b::c`: the reference is on the last segment of each (nested) path node. */
-class RsPath(
-    node: ASTNode,
-) : RsElement(node) {
-    /** The segment token: identifier, `self`, `super`, `crate` or `Self`. */
-    val referenceNameElement: PsiElement? get() = child(SEGMENTS)
-
-    val referenceName: String? get() = referenceNameElement?.text?.removePrefix("r#")
-
-    /** The qualifier, `a::b` in `a::b::c`. */
-    val qualifier: RsPath? get() = child(T.PATH) as RsPath?
-
-    val identifier: PsiElement? get() = child(T.IDENTIFIER)
-
-    override fun getReference(): PsiReference? = referenceNameElement?.let { RsPathReference(this) }
-
-    private companion object {
-        val SEGMENTS = TokenSet.create(T.IDENTIFIER, T.SELF, T.SUPER, T.CRATE, T.CSELF)
-    }
-}
-
-/** `.foo(...)` */
-class RsMethodCall(
-    node: ASTNode,
-) : RsElement(node) {
-    val nameElement: PsiElement? get() = child(T.IDENTIFIER)
-
-    override fun getReference(): PsiReference? = nameElement?.let { RsMethodReference(this) }
-}
-
-/** `.foo` or `.0` */
-class RsFieldLookup(
-    node: ASTNode,
-) : RsElement(node) {
-    val nameElement: PsiElement? get() = child(T.IDENTIFIER) ?: child(T.INTEGER_LITERAL)
-
-    override fun getReference(): PsiReference? = nameElement?.let { RsFieldReference(this) }
-}
-
-/** `Foo { bar: 1, baz }` */
-class RsStructLiteralField(
-    node: ASTNode,
-) : RsElement(node) {
-    val nameElement: PsiElement? get() = child(T.IDENTIFIER) ?: child(T.INTEGER_LITERAL)
-
-    override fun getReference(): PsiReference? = nameElement?.let { RsStructLiteralFieldReference(this) }
-}
-
-/**
- * `let x = …`, `|x| …`, `Some(x)`: a binding declaration, except when the identifier names an existing unit variant or
- * const (`None`, `MAX`): then it is a reference.
- */
-class RsPatBinding(
-    node: ASTNode,
-) : RsNamedElementImpl(node) {
-    /** `ref x`, `mut x`: such a binding is never a path. */
-    val bindingMode: PsiElement? get() = child(T.BINDING_MODE)
-
-    override fun getReference(): PsiReference? = RsPatBindingReference(this)
-}
-
-/** `mod foo;`: Ctrl+Click on the name opens `foo.rs` / `foo/mod.rs`. */
-class RsModDeclItem(
-    node: ASTNode,
-) : RsNamedElementImpl(node) {
-    override fun getReference(): PsiReference? = nameIdentifier?.let { RsModDeclReference(this) }
-}
+fun PsiElement.isAny(types: TokenSet): Boolean = node?.elementType in types

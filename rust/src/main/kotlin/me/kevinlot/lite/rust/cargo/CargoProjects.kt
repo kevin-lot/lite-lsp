@@ -29,6 +29,20 @@ import me.kevinlot.lite.rust.resolve.RsLibraryOracle
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** All locations are VFS urls (`file://…`), so tests can point at an in-memory standard library. */
+data class CargoWorkspace(
+    val crates: List<CrateInfo>,
+    val packageDirs: List<String>,
+    val stdlibDir: String?,
+) {
+    companion object {
+        val EMPTY = CargoWorkspace(emptyList(), emptyList(), null)
+    }
+
+    val byRoot: Map<String, CrateInfo> = crates.associateBy { it.rootUrl }
+    val libraryPrefixes: List<String> = (listOfNotNull(stdlibDir) + packageDirs).map { "$it/" }
+}
+
 /** A compilation unit: its root file and the crates it can name (`extern prelude`). */
 data class CrateInfo(
     val name: String,
@@ -40,31 +54,135 @@ data class CrateInfo(
     val isMember: Boolean,
 )
 
-/** All locations are VFS urls (`file://…`), so tests can point at an in-memory standard library. */
-data class CargoWorkspace(
-    val crates: List<CrateInfo>,
-    val packageDirs: List<String>,
-    val stdlibDir: String?,
-) {
-    val byRoot: Map<String, CrateInfo> = crates.associateBy { it.rootUrl }
-    val libraryPrefixes: List<String> = (listOfNotNull(stdlibDir) + packageDirs).map { "$it/" }
-
-    companion object {
-        val EMPTY = CargoWorkspace(emptyList(), emptyList(), null)
-    }
-}
-
 /**
- * Runs `cargo metadata` / `rustc --print sysroot` in the background and keeps the result.
- * Resolution never blocks on it: until it is loaded, crates are inferred from the file layout.
- * Both run only in a trusted project: the project's `.cargo/config.toml` chooses the `rustc` that cargo runs
- * (SECURITY-REPORT.md, S2).
+ * Runs `cargo metadata` and `rustc --print sysroot` in the background; until then, crates come from the file layout.
+ * Both run only in a trusted project: its `.cargo/config.toml` chooses the `rustc` that cargo runs (S2).
  */
 @Service(Service.Level.PROJECT)
 class CargoProjects(
     private val project: Project,
 ) : LiteEnvironment,
     Disposable {
+    companion object {
+        /** Rust's project boundaries: the crate's `Cargo.toml`; `target/` holds build outputs. */
+        val LAYOUT = me.kevinlot.lite.core.ProjectLayout(outputDirs = setOf("target", ".idea"), rootManifests = listOf("Cargo.toml"))
+        private val SCOPE = com.intellij.openapi.util.Key
+            .create<com.intellij.psi.util.CachedValue<com.intellij.psi.search.GlobalSearchScope>>("lite.rs.scope")
+
+        /** The user and password of an address (`https://user:token@host`): group 1 is the scheme. */
+        private val CREDENTIALS = Regex("""([a-zA-Z][a-zA-Z0-9+.-]*+://)[^\s/@`'"]++@""")
+
+        private val LOG = logger<CargoProjects>()
+        private val LIB_KINDS = setOf("lib", "rlib", "dylib", "proc-macro", "cdylib", "staticlib")
+
+        /**
+         * IDEs started from the desktop often miss the shell PATH (rustup puts tools in ~/.cargo/bin):
+         * look there too, like the official plugin does.
+         */
+        fun findTool(name: String): String? {
+            PathEnvironmentVariableUtil.findFirst(name)?.let { return it.toString() }
+            val dirs = listOfNotNull(System.getenv("CARGO_HOME")?.let { "$it/bin" }, System.getProperty("user.home") + "/.cargo/bin")
+            return dirs.map { File(it, name) }.firstOrNull { it.canExecute() }?.path
+        }
+
+        fun getInstance(project: Project): CargoProjects = project.service()
+
+        fun libraryRootPaths(w: CargoWorkspace): List<String> = w.packageDirs + listOfNotNull(w.stdlibDir)
+
+        /** Manifests of the workspace members described by a `cargo metadata` output. */
+        fun memberManifests(json: String): Set<String> = memberManifests(JsonParser.parseString(json).asJsonObject)
+
+        /** Visible for tests. */
+        fun parseMetadata(
+            json: String,
+            stdlibDir: String?,
+        ): CargoWorkspace = parseMetadata(JsonParser.parseString(json).asJsonObject, stdlibDir)
+
+        fun scopeOf(e: com.intellij.psi.PsiElement) = LAYOUT.scopeOf(e, SCOPE, me.kevinlot.lite.rust.resolve.RsLibraryOracle)
+
+        private fun memberManifests(root: JsonObject): Set<String> {
+            val members = root.getAsJsonArray("workspace_members").map { it.asString }.toSet()
+            return root
+                .getAsJsonArray("packages")
+                .map { it.asJsonObject }
+                .filter { it.get("id").asString in members }
+                .map { it.get("manifest_path").asString }
+                .toSet()
+        }
+
+        private fun parseMetadata(
+            root: JsonObject,
+            stdlibDir: String?,
+        ): CargoWorkspace {
+            val members = root.getAsJsonArray("workspace_members").map { it.asString }.toSet()
+
+            data class Pkg(
+                val id: String,
+                val dir: String,
+                val edition: String,
+                val lib: Pair<String, String>?,
+                val targets: List<Pair<String, String>>,
+            )
+            val pkgs = root
+                .getAsJsonArray("packages")
+                .map { p ->
+                    val o = p.asJsonObject
+                    val targets = o.getAsJsonArray("targets").map { t ->
+                        val to = t.asJsonObject
+                        val kinds = to.getAsJsonArray("kind").map { it.asString }
+                        Triple(kinds, to.get("name").asString.replace('-', '_'), url(to.get("src_path").asString))
+                    }
+                    val lib = targets.firstOrNull { (k, _, _) -> k.any { it in LIB_KINDS } }
+                    Pkg(
+                        dir = url(File(o.get("manifest_path").asString).parent),
+                        edition = o.get("edition")?.asString ?: "2021",
+                        id = o.get("id").asString,
+                        lib = lib?.let { it.second to it.third },
+                        targets = targets.filter { (k, _, _) -> k.none { it == "custom-build" } }.map { it.second to it.third },
+                    )
+                }
+                .associateBy { it.id }
+
+            val depsByPkg = mutableMapOf<String, Map<String, String>>()
+            root.getAsJsonObject("resolve")?.getAsJsonArray("nodes")?.forEach { n ->
+                val no = n.asJsonObject
+                val deps = no
+                    .getAsJsonArray("deps")
+                    ?.mapNotNull { d ->
+                        val dobj = d.asJsonObject
+                        val target = pkgs[dobj.get("pkg").asString]?.lib?.second ?: return@mapNotNull null
+                        dobj.get("name").asString to target
+                    }
+                    ?.toMap()
+                    .orEmpty()
+                depsByPkg[no.get("id").asString] = deps
+            }
+
+            val crates = pkgs.values.flatMap { p ->
+                val deps = depsByPkg[p.id].orEmpty()
+                // Binaries, tests, examples can use the package's own library by name.
+                val withOwnLib = p.lib?.let { deps + it } ?: deps
+                p.targets.map { (name, src) ->
+                    val crateDeps = when {
+                        src == p.lib?.second -> deps
+                        else -> withOwnLib
+                    }
+                    CrateInfo(name, src, crateDeps, p.edition, p.id in members)
+                }
+            }
+            val external = pkgs.values.filter { it.id !in members }.map { it.dir }
+            return CargoWorkspace(crates, external, stdlibDir)
+        }
+
+        private fun url(path: String): String = VfsUtilCore.pathToUrl(path)
+
+        /**
+         * [text] with `***` for the user and password of each address: cargo quotes a dependency address as written,
+         * token included, and `idea.log` goes with bug reports (SECURITY-REPORT.md, S13).
+         */
+        private fun withoutCredentials(text: String): String = text.replace(CREDENTIALS, "$1***@")
+    }
+
     @Volatile var workspace: CargoWorkspace = CargoWorkspace.EMPTY
         private set(value) {
             field = value
@@ -88,17 +206,11 @@ class CargoProjects(
     /** Set while a load waits for the user to trust the project. */
     private val waitsForTrust = AtomicBoolean()
 
-    /** Replaces the workspace without running cargo (tests). */
-    @org.jetbrains.annotations.TestOnly
-    fun setWorkspaceForTests(ws: CargoWorkspace) {
-        workspace = ws
-        PsiManager.getInstance(project).dropPsiCaches()
-    }
+    override fun dispose() = Unit
 
     /**
-     * Loads the crate that owns [file]: its own `Cargo.toml` (nearest one above the file, never
-     * above the opened folder), then only the dependencies that crate declares. Sibling projects
-     * of the opened folder are not looked at.
+     * Loads the crate of [file]: its nearest `Cargo.toml`, never above the opened folder, then the dependencies it declares.
+     * The sibling projects of the opened folder are not read.
      */
     override fun ensureLoadedFor(file: VirtualFile) {
         if (file.extension != "rs" && file.name != "Cargo.toml") return
@@ -119,11 +231,11 @@ class CargoProjects(
         }
     }
 
-    override fun dispose() = Unit
-
-    /** Nearest `Cargo.toml` above [file] (same project rule as every language, see [LAYOUT]). */
-    private fun owningManifest(file: VirtualFile): File? {
-        return runReadActionBlocking { LAYOUT.rootOf(project, file) }?.let { File(it, "Cargo.toml") }?.takeIf { it.isFile }
+    /** Replaces the workspace without running cargo (tests). */
+    @org.jetbrains.annotations.TestOnly
+    fun setWorkspaceForTests(ws: CargoWorkspace) {
+        workspace = ws
+        PsiManager.getInstance(project).dropPsiCaches()
     }
 
     private fun load(manifest: File) {
@@ -150,16 +262,21 @@ class CargoProjects(
         }
     }
 
-    /** Forgets [manifest] until the user trusts the project, then loads the crates of the open files. */
-    private fun waitForTrust(manifest: File) {
-        known.remove(manifest.path)
-        if (!waitsForTrust.compareAndSet(false, true)) return
-        TrustedProjectsListener.onceWhenProjectTrusted(
-            this,
-        ) {
-            waitsForTrust.set(false)
-            FileEditorManager.getInstance(project).openFiles.forEach(::ensureLoadedFor)
-        }
+    private fun onChanged(
+        old: CargoWorkspace,
+        new: CargoWorkspace,
+    ) {
+        val vfm = VirtualFileManager.getInstance()
+
+        fun roots(w: CargoWorkspace) = libraryRootPaths(w).mapNotNull { vfm.refreshAndFindFileByUrl(it) }
+        val oldRoots = roots(old)
+        val newRoots = roots(new)
+        LiteLibraryRoots.changed(project, "Rust", oldRoots, newRoots, "lite-rust")
+    }
+
+    /** Nearest `Cargo.toml` above [file] (same project rule as every language, see [LAYOUT]). */
+    private fun owningManifest(file: VirtualFile): File? {
+        return runReadActionBlocking { LAYOUT.rootOf(project, file) }?.let { File(it, "Cargo.toml") }?.takeIf { it.isFile }
     }
 
     @Synchronized
@@ -208,136 +325,16 @@ class CargoProjects(
             .also { if (it == null) LOG.info("lite: rust-src missing (rustup component add rust-src)") }
     }
 
-    private fun onChanged(
-        old: CargoWorkspace,
-        new: CargoWorkspace,
-    ) {
-        val vfm = VirtualFileManager.getInstance()
-
-        fun roots(w: CargoWorkspace) = libraryRootPaths(w).mapNotNull { vfm.refreshAndFindFileByUrl(it) }
-        val oldRoots = roots(old)
-        val newRoots = roots(new)
-        LiteLibraryRoots.changed(project, "Rust", oldRoots, newRoots, "lite-rust")
-    }
-
-    companion object {
-        /** Rust's project boundaries: the crate's `Cargo.toml`; `target/` holds build outputs. */
-        val LAYOUT = me.kevinlot.lite.core.ProjectLayout(rootManifests = listOf("Cargo.toml"), outputDirs = setOf("target", ".idea"))
-        private val SCOPE = com.intellij.openapi.util.Key
-            .create<com.intellij.psi.util.CachedValue<com.intellij.psi.search.GlobalSearchScope>>("lite.rs.scope")
-
-        fun scopeOf(e: com.intellij.psi.PsiElement) = LAYOUT.scopeOf(e, SCOPE, me.kevinlot.lite.rust.resolve.RsLibraryOracle)
-
-        /** The user and password of an address (`https://user:token@host`): group 1 is the scheme. */
-        private val CREDENTIALS = Regex("""([a-zA-Z][a-zA-Z0-9+.-]*+://)[^\s/@`'"]++@""")
-        private val LOG = logger<CargoProjects>()
-
-        fun getInstance(project: Project): CargoProjects = project.service()
-
-        private fun url(path: String): String = VfsUtilCore.pathToUrl(path)
-
-        /**
-         * [text] with `***` for the user and password of each address: cargo quotes a dependency address as written,
-         * token included, and `idea.log` goes with bug reports (SECURITY-REPORT.md, S13).
-         */
-        private fun withoutCredentials(text: String): String = text.replace(CREDENTIALS, "$1***@")
-
-        /**
-         * IDEs started from the desktop often miss the shell PATH (rustup puts tools in ~/.cargo/bin):
-         * look there too, like the official plugin does.
-         */
-        fun findTool(name: String): String? {
-            PathEnvironmentVariableUtil.findFirst(name)?.let { return it.toString() }
-            val dirs = listOfNotNull(System.getenv("CARGO_HOME")?.let { "$it/bin" }, System.getProperty("user.home") + "/.cargo/bin")
-            return dirs.map { File(it, name) }.firstOrNull { it.canExecute() }?.path
+    /** Forgets [manifest] until the user trusts the project, then loads the crates of the open files. */
+    private fun waitForTrust(manifest: File) {
+        known.remove(manifest.path)
+        if (!waitsForTrust.compareAndSet(false, true)) return
+        TrustedProjectsListener.onceWhenProjectTrusted(
+            this,
+        ) {
+            waitsForTrust.set(false)
+            FileEditorManager.getInstance(project).openFiles.forEach(::ensureLoadedFor)
         }
-
-        /** Manifests of the workspace members described by a `cargo metadata` output. */
-        fun memberManifests(json: String): Set<String> = memberManifests(JsonParser.parseString(json).asJsonObject)
-
-        private fun memberManifests(root: JsonObject): Set<String> {
-            val members = root.getAsJsonArray("workspace_members").map { it.asString }.toSet()
-            return root
-                .getAsJsonArray("packages")
-                .map { it.asJsonObject }
-                .filter { it.get("id").asString in members }
-                .map { it.get("manifest_path").asString }
-                .toSet()
-        }
-
-        fun libraryRootPaths(w: CargoWorkspace): List<String> = w.packageDirs + listOfNotNull(w.stdlibDir)
-
-        /** Visible for tests. */
-        fun parseMetadata(
-            json: String,
-            stdlibDir: String?,
-        ): CargoWorkspace = parseMetadata(JsonParser.parseString(json).asJsonObject, stdlibDir)
-
-        private fun parseMetadata(
-            root: JsonObject,
-            stdlibDir: String?,
-        ): CargoWorkspace {
-            val members = root.getAsJsonArray("workspace_members").map { it.asString }.toSet()
-
-            data class Pkg(
-                val id: String,
-                val dir: String,
-                val edition: String,
-                val lib: Pair<String, String>?,
-                val targets: List<Pair<String, String>>,
-            )
-            val pkgs = root
-                .getAsJsonArray("packages")
-                .map { p ->
-                    val o = p.asJsonObject
-                    val targets = o.getAsJsonArray("targets").map { t ->
-                        val to = t.asJsonObject
-                        val kinds = to.getAsJsonArray("kind").map { it.asString }
-                        Triple(kinds, to.get("name").asString.replace('-', '_'), url(to.get("src_path").asString))
-                    }
-                    val lib = targets.firstOrNull { (k, _, _) -> k.any { it in LIB_KINDS } }
-                    Pkg(
-                        id = o.get("id").asString,
-                        dir = url(File(o.get("manifest_path").asString).parent),
-                        edition = o.get("edition")?.asString ?: "2021",
-                        lib = lib?.let { it.second to it.third },
-                        targets = targets.filter { (k, _, _) -> k.none { it == "custom-build" } }.map { it.second to it.third },
-                    )
-                }
-                .associateBy { it.id }
-
-            val depsByPkg = mutableMapOf<String, Map<String, String>>()
-            root.getAsJsonObject("resolve")?.getAsJsonArray("nodes")?.forEach { n ->
-                val no = n.asJsonObject
-                val deps = no
-                    .getAsJsonArray("deps")
-                    ?.mapNotNull { d ->
-                        val dobj = d.asJsonObject
-                        val target = pkgs[dobj.get("pkg").asString]?.lib?.second ?: return@mapNotNull null
-                        dobj.get("name").asString to target
-                    }
-                    ?.toMap()
-                    .orEmpty()
-                depsByPkg[no.get("id").asString] = deps
-            }
-
-            val crates = pkgs.values.flatMap { p ->
-                val deps = depsByPkg[p.id].orEmpty()
-                // Binaries, tests, examples can use the package's own library by name.
-                val withOwnLib = p.lib?.let { deps + it } ?: deps
-                p.targets.map { (name, src) ->
-                    val crateDeps = when {
-                        src == p.lib?.second -> deps
-                        else -> withOwnLib
-                    }
-                    CrateInfo(name, src, crateDeps, p.edition, p.id in members)
-                }
-            }
-            val external = pkgs.values.filter { it.id !in members }.map { it.dir }
-            return CargoWorkspace(crates, external, stdlibDir)
-        }
-
-        private val LIB_KINDS = setOf("lib", "rlib", "dylib", "proc-macro", "cdylib", "staticlib")
     }
 }
 

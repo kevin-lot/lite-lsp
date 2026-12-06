@@ -13,6 +13,13 @@ import java.io.File
 
 /** Real files (read-only, optional: dev tools run by their variables). */
 class RsCorpusTest : BasePlatformTestCase() {
+    /** Dev tool: LITE_RUST_DUMP=<file.rs> writes its tree to `<file.rs>.psi`. */
+    fun `test dump`() {
+        val src = System.getenv("LITE_RUST_DUMP") ?: return
+        val f = myFixture.configureByText("a.rs", java.io.File(src).readText())
+        java.io.File("$src.psi").writeText(DebugUtil.psiToString(f, true, false))
+    }
+
     /** Dev tool: LITE_REAL_MAIN=<crate>/src/main.rs LITE_REAL_METADATA=<cargo metadata json>. Read-only. */
     fun `test resolve imports of a real crate`() {
         val main = System.getenv("LITE_REAL_MAIN") ?: return
@@ -43,12 +50,5 @@ class RsCorpusTest : BasePlatformTestCase() {
             }
         }
         println("REAL<<\n$out>>")
-    }
-
-    /** Dev tool: LITE_RUST_DUMP=<file.rs> writes its tree to `<file.rs>.psi`. */
-    fun `test dump`() {
-        val src = System.getenv("LITE_RUST_DUMP") ?: return
-        val f = myFixture.configureByText("a.rs", java.io.File(src).readText())
-        java.io.File("$src.psi").writeText(DebugUtil.psiToString(f, true, false))
     }
 }

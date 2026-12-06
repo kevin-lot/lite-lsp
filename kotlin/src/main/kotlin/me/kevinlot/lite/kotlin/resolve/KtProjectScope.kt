@@ -11,9 +11,9 @@ import me.kevinlot.lite.core.ProjectLayout
 /** Kotlin's project boundaries ([ProjectLayout]): Gradle settings (multi-module), else build script. */
 object KtProjectScope {
     val LAYOUT = ProjectLayout(
-        rootManifests = listOf("settings.gradle.kts", "settings.gradle"),
         moduleManifests = listOf("build.gradle.kts", "build.gradle"),
         outputDirs = setOf("bin", "build", "out", ".gradle", ".idea", "node_modules"),
+        rootManifests = listOf("settings.gradle.kts", "settings.gradle"),
     )
     private val KEY = Key.create<CachedValue<GlobalSearchScope>>("lite.kt.scope")
 

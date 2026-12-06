@@ -12,16 +12,6 @@ import me.kevinlot.lite.rust.parser.RustParserDefinition.Companion.OUTER_BLOCK_D
 import me.kevinlot.lite.rust.parser.RustParserDefinition.Companion.OUTER_EOL_DOC_COMMENT
 import me.kevinlot.lite.rust.psi.RsElementTypes as T
 
-open class RsTokenType(
-    debugName: String,
-) : IElementType(debugName, RsLanguage)
-
-class RsElementType(
-    debugName: String,
-) : IElementType(debugName, RsLanguage)
-
-fun tokenSetOf(vararg tokens: IElementType): TokenSet = TokenSet.create(*tokens)
-
 val RS_KEYWORDS = tokenSetOf(
     T.AS,
     T.ASYNC,
@@ -115,7 +105,9 @@ val RS_OPERATORS = tokenSetOf(
 )
 
 val RS_DOC_COMMENTS = tokenSetOf(INNER_BLOCK_DOC_COMMENT, INNER_EOL_DOC_COMMENT, OUTER_BLOCK_DOC_COMMENT, OUTER_EOL_DOC_COMMENT)
+
 val RS_REGULAR_COMMENTS = tokenSetOf(BLOCK_COMMENT, EOL_COMMENT)
+
 val RS_COMMENTS: TokenSet = TokenSet.orSet(RS_REGULAR_COMMENTS, RS_DOC_COMMENTS)
 
 val RS_ALL_STRING_LITERALS = tokenSetOf(
@@ -127,6 +119,12 @@ val RS_ALL_STRING_LITERALS = tokenSetOf(
     T.RAW_CSTRING_LITERAL,
 )
 val RS_BLOCK_LIKE_EXPRESSIONS = tokenSetOf(T.WHILE_EXPR, T.IF_EXPR, T.FOR_EXPR, T.LOOP_EXPR, T.MATCH_EXPR, T.BLOCK_EXPR)
+
+fun tokenSetOf(vararg tokens: IElementType): TokenSet = TokenSet.create(*tokens)
+
+open class RsTokenType(
+    debugName: String,
+) : IElementType(debugName, RsLanguage)
 
 /** Brace kinds of token trees. */
 enum class MacroBraces(
@@ -140,16 +138,7 @@ enum class MacroBraces(
     BRACES("{", "}", T.LBRACE, T.RBRACE),
     ;
 
-    val needsSemicolon: Boolean get() = this != BRACES
-
     companion object {
-        fun fromToken(token: IElementType): MacroBraces? = when (token) {
-            T.LPAREN, T.RPAREN -> PARENS
-            T.LBRACK, T.RBRACK -> BRACKS
-            T.LBRACE, T.RBRACE -> BRACES
-            else -> null
-        }
-
         fun fromOpenToken(token: IElementType): MacroBraces? = when (token) {
             T.LPAREN -> PARENS
             T.LBRACK -> BRACKS
@@ -157,6 +146,19 @@ enum class MacroBraces(
             else -> null
         }
 
+        fun fromToken(token: IElementType): MacroBraces? = when (token) {
+            T.LPAREN, T.RPAREN -> PARENS
+            T.LBRACK, T.RBRACK -> BRACKS
+            T.LBRACE, T.RBRACE -> BRACES
+            else -> null
+        }
+
         fun fromTokenOrFail(token: IElementType): MacroBraces = fromToken(token) ?: error("Not a brace: $token")
     }
+
+    val needsSemicolon: Boolean get() = this != BRACES
 }
+
+class RsElementType(
+    debugName: String,
+) : IElementType(debugName, RsLanguage)
