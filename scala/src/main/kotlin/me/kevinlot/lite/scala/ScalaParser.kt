@@ -1627,22 +1627,30 @@ class ScalaParser : PsiParser {
 
         private fun lineHas(word: (Int) -> Boolean): Boolean = restOfLine().any(word)
 
-        /** `if (c) a else b`, `if c then a else b`; in an indentation region, an `else` left of the line of the `if` belongs to an outer one. */
+        /**
+         * `if (c) a else b`, `if c then a else b`; in an indentation region, an `else` left of the line of the `if` belongs to
+         * an outer one. An `else if` chain is a loop, each `if` in the one before: a long chain is no deep nesting (S26).
+         */
         private fun ifExpr() {
-            val m = b.mark()
-            val indent = indentOfLine(b.currentOffset)
-            b.advanceLexer()
-            val scala3 = conditionContinues() || lineHas { b.rawLookup(it) == T.IDENT && rawText(it) == "then" }
-            val parenthesized = !scala3 && at(T.LPAREN)
-            if (parenthesized) condition()
-            if (!parenthesized) conditionUntil { eatWord("then") }
-            body()
-            if (at(T.SEMI) && b.lookAhead(1) == kw("else")) b.advanceLexer()
-            if (at(kw("else")) && !(regionColumn >= 0 && onNewLine() && column() < indent)) {
+            val open = ArrayDeque<PsiBuilder.Marker>()
+            while (true) {
+                open.addLast(b.mark())
+                val indent = indentOfLine(b.currentOffset)
                 b.advanceLexer()
+                val scala3 = conditionContinues() || lineHas { b.rawLookup(it) == T.IDENT && rawText(it) == "then" }
+                val parenthesized = !scala3 && at(T.LPAREN)
+                if (parenthesized) condition()
+                if (!parenthesized) conditionUntil { eatWord("then") }
                 body()
+                if (at(T.SEMI) && b.lookAhead(1) == kw("else")) b.advanceLexer()
+                if (!at(kw("else")) || (regionColumn >= 0 && onNewLine() && column() < indent)) break
+                b.advanceLexer()
+                if (!at(kw("if")) || startsIndentedBlock()) {
+                    body()
+                    break
+                }
             }
-            m.done(E.IF)
+            while (open.isNotEmpty()) open.removeLast().done(E.IF)
         }
 
         /** `(a) && b`, `(a).c`: the parentheses only open the condition, which a keyword will close. */

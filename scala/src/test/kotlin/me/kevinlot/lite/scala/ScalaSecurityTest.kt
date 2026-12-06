@@ -1,6 +1,8 @@
 package me.kevinlot.lite.scala
 
+import com.intellij.lang.ASTNode
 import com.intellij.openapi.application.ReadAction
+import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.util.PsiTreeUtil
 
@@ -44,6 +46,28 @@ class ScalaSecurityTest : ScalaTestCase() {
             error?.javaClass?.simpleName
         }
         assertEquals(emptyMap<String, String>(), errors.filterValues { it != null })
+    }
+
+    /** S26: the depth limit counts nested levels, not the branches of an `else if` chain, which valid code can make long. */
+    fun `test a long else if chain has no error`() {
+        val texts = mapOf(
+            "lines" to (1..300).joinToString("") { "\n    else if (x == $it) $it" },
+            "one line" to (1..300).joinToString("") { " else if (x == $it) $it" },
+        )
+        val found = texts.mapValues { (name, branches) ->
+            val text = "object A {\n  def f(x: Int) =\n    if (x == 0) 0$branches\n    else -1\n}\n"
+            val file = myFixture.configureByText("$name.scala", text)
+            val errors = PsiTreeUtil.findChildrenOfType(file, PsiErrorElement::class.java).map { it.errorDescription }.distinct()
+            val ifs = generateSequence(
+                listOf<ASTNode>(file.node),
+            ) { nodes ->
+                nodes.flatMap { it.getChildren(null).toList() }.takeIf { it.isNotEmpty() }
+            }
+                .flatten()
+                .count { it.elementType == ScalaElementTypes.IF }
+            "$ifs ifs, errors $errors"
+        }
+        assertEquals(texts.mapValues { "301 ifs, errors []" }, found)
     }
 
     private companion object {
