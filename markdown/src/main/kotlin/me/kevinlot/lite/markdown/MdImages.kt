@@ -66,8 +66,11 @@ class MdDiagrams(
 class MdImages(
     private val diagrams: Map<String, Image>,
 ) : Dictionary<URL, Image>() {
-    /** The local images, by address: Swing asks again for an image at each layout, and a refused one stays null. */
-    private val files = HashMap<String, Image?>()
+    /**
+     * The local images, by normalized path: Swing asks again for an image at each layout, and a refused one stays null.
+     * One file under two addresses (`a.png`, `./a.png`) uses the budget once.
+     */
+    private val files = HashMap<Path, Image?>()
 
     /** The pixels of the diagrams and of the local images of the page. */
     private var pixels = diagrams.values.sumOf { it.getWidth(null).coerceAtLeast(0).toLong() * it.getHeight(null).coerceAtLeast(0) }
@@ -78,7 +81,8 @@ class MdImages(
         diagrams[url.toString()]?.let { return it }
         // `file://host/…` is a share of another machine
         if (url.protocol != "file" || !url.host.isNullOrEmpty()) return null
-        return files.getOrPut(url.toString()) { load(url) }
+        val path = path(url)?.toAbsolutePath()?.normalize() ?: return null
+        return files.getOrPut(path) { load(path) }
     }
 
     override fun elements(): Enumeration<Image> = Collections.enumeration(diagrams.values)
@@ -96,9 +100,8 @@ class MdImages(
 
     override fun size() = diagrams.size
 
-    /** The image of the file [url], made from the bytes that were checked: a file replaced after the check is not read. */
-    private fun load(url: URL): Image? {
-        val path = path(url) ?: return null
+    /** The image of the file [path], made from the bytes that were checked: a file replaced after the check is not read. */
+    private fun load(path: Path): Image? {
         // A link to a device or a FIFO is not a regular file: reading it would never end
         if (!Files.isRegularFile(path)) return null
         val bytes = read(path) ?: return null
@@ -109,11 +112,11 @@ class MdImages(
     }
 
     private companion object {
-        /** A larger file shows as its `alt` text, as a missing file does. */
-        const val MAX_FILE_BYTES = 32 * 1024 * 1024
-
         /** The signature, the version, and the width and height of the logical screen. */
         const val GIF_HEADER_BYTES = 10
+
+        /** A larger file shows as its `alt` text, as a missing file does. */
+        const val MAX_FILE_BYTES = 32 * 1024 * 1024
 
         /** The path of [url]. Swing does not encode the address, so a space stays a space and `+` is not a space. */
         fun path(url: URL): Path? {

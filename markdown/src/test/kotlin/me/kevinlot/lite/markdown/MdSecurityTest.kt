@@ -217,6 +217,15 @@ class MdSecurityTest : BasePlatformTestCase() {
         }
     }
 
+    /** S19: one file under two addresses uses the budget of pixels once. */
+    fun `test one image under two addresses counts once`() {
+        val dir = FileUtil.createTempDirectory("lite-s19", null)
+        val file = File(dir, "first.png").apply { writeBytes(png(8_000, 5_000)) }
+        val images = MdImages(emptyMap())
+        assertNotNull(images.get(file.toURI().toURL()))
+        assertNotNull("the same file through `./` is refused", images.get(File(dir, "./first.png").toURI().toURL()))
+    }
+
     /** A PNG of [width] x [height] black pixels, one bit each: a few hundred KB on disk for 2.5 billion pixels. */
     private fun png(
         width: Int,
