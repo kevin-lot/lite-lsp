@@ -23,7 +23,7 @@ allprojects {
     // scans for known vulnerabilities (osv-scanner). After a change of a version: `./gradlew lockDependencies --write-locks`.
     dependencyLocking {
         lockAllConfigurations()
-        // the offline pins (README, "Develop") resolve other versions than the locks
+        // the offline pins (docs/development.md) resolve other versions than the locks
         val offline = listOf("instrumentCode", "testFrameworkVersion").any { providers.gradleProperty(it).isPresent }
         if (offline) lockMode = LockMode.LENIENT
     }

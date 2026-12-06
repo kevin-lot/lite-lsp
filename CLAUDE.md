@@ -4,7 +4,7 @@ Lite: a minimal IntelliJ plugin (Kotlin, IntelliJ Platform Gradle plugin, one Gr
 no longer writes code: agents do, and the IDE is only for **reading** it. The goal is to disable as many bundled
 IntelliJ plugins as possible and replace them with this one light plugin.
 
-`README.md` is the reference for features, limits, code layout and upstream credits. Read it before changing a module.
+`docs/` is the reference: `languages.md` (features and limits of each language), `features.md`, `architecture.md` (code layout, upstream credits) and `development.md`. Read them before changing a module.
 
 ## Scope (decided, do not reopen)
 
@@ -34,7 +34,7 @@ IntelliJ plugins as possible and replace them with this one light plugin.
 LITE_X_CORPUS=<dir> ./gradlew --no-configuration-cache --quiet :<module>:test --rerun   # real-world corpus run
 ```
 
-The corpus variables are listed in README › Develop, and `LITE_SHOW=1` prints the misses. Pass `--rerun`, because
+The corpus variables are listed in `docs/development.md`, and `LITE_SHOW=1` prints the misses. Pass `--rerun`, because
 environment variables are not task inputs and the run would otherwise be up to date. Reports are in
 `<module>/build/test-results/test/*.xml`.
 
@@ -43,8 +43,8 @@ environment variables are not task inputs and the run would otherwise be up to d
 No machine path is committed. The committed `mise.toml` pins Java 25 (Temurin; it runs Gradle and is the
 toolchain), with checksums in `mise.lock` (`mise lock --platform linux-x64` after a change): `mise install` once. The IntelliJ IDEA the plugin compiles and is tested against is `platformVersion` in
 `gradle.properties`, downloaded by Gradle on the first build and cached (`~/.gradle/caches`); CI
-(`.github/workflows/ci.yml`) runs the same build, and releases each pushed tag `v<version>` (see README, "Develop").
-Run Gradle as `mise exec -- ./gradlew …` (or plain `./gradlew` when mise is active in the shell). Offline pins (`testFrameworkVersion`, `instrumentCode`) are in README.md, "Develop".
+(`.github/workflows/ci.yml`) runs the same build, and releases each pushed tag `v<version>` (see `docs/development.md`).
+Run Gradle as `mise exec -- ./gradlew …` (or plain `./gradlew` when mise is active in the shell). Offline pins (`testFrameworkVersion`, `instrumentCode`) are in `docs/development.md`.
 
 The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (gitignored).
 
@@ -83,7 +83,7 @@ The memory of this project is in `.memory/`, at the root of the main checkout. G
     a chain is not cut into variables.
   Only in the files a change touches.
 - A feature or language change updates, in the same change:
-  - `README.md` (feature tables, limits, layout);
+  - `docs/` (feature tables, limits, layout);
   - the HTML description in `src/main/resources/META-INF/plugin.xml`, grouped by feature, with the official plugin
     each row replaces.
 - A new module needs `settings.gradle.kts`, a `pluginComposedModule` in the root `build.gradle.kts`, an `xi:include`
