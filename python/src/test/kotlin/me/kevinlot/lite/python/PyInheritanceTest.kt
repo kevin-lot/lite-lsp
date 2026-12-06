@@ -82,26 +82,22 @@ class PyInheritanceTest : PyTestCase() {
             def area(self): return 0
         """.trimIndent() + "\n"
 
-    private fun setup(): PsiFile {
-        myFixture.addFileToProject("pkg/__init__.py", "")
-        myFixture.addFileToProject("impl.py", impl)
-        return myFixture.addFileToProject("pkg/shapes.py", shapes)
+    fun `test click on an override goes to the base member`() {
+        myFixture.configureByText("a.py", "class A:\n    def run(self): pass\nclass B(A):\n    def ru<caret>n(self): pass\n")
+        val targets = GotoDeclarationAction.findAllTargetElements(project, myFixture.editor, myFixture.caretOffset)
+        assertEquals(listOf(0), targets.map { it.textOffset - "class A:\n    def ".length })
     }
 
-    private fun PsiElement.named(
-        name: String,
-        index: Int = 0,
-    ): PyNamedDecl = PsiTreeUtil.findChildrenOfType(this, PyNamedDecl::class.java).filter { it.name == name }[index]
-
-    private fun implementations(element: PsiElement): List<String> {
-        return DefinitionsScopedSearch.search(element).findAll().map { it.text.substringBefore(':').trim() }.sorted()
+    fun `test dunder methods do not override`() {
+        setup()
+        assertNull(file("impl.py").named("__init__").reference)
+        myFixture.configureByText(
+            "a.py",
+            "class A:\n    def __repr__(self): return ''\nclass B(A):\n    def __re<caret>pr__(self): return 'b'\n",
+        )
+        myFixture.renameElementAtCaret("__str__")
+        myFixture.checkResult("class A:\n    def __repr__(self): return ''\nclass B(A):\n    def __str__(self): return 'b'\n")
     }
-
-    private fun owners(elements: Collection<PsiElement>): List<String> {
-        return elements.map { PsiTreeUtil.getParentOfType(it, PyClass::class.java)?.name.orEmpty() }.sorted()
-    }
-
-    private fun file(path: String): PsiFile = requireNotNull(psiManager.findFile(myFixture.findFileInTempDir(path)))
 
     fun `test implementations of a class`() {
         val expected = listOf(
@@ -147,34 +143,6 @@ class PyInheritanceTest : PyTestCase() {
         assertEquals(listOf("Disc"), owners(DefinitionsScopedSearch.search(file("impl.py").named("area", 1)).findAll()))
     }
 
-    fun `test override points to the nearest base member`() {
-        setup()
-        val file = file("impl.py")
-        assertEquals("Shape", owners(listOfNotNull(file.named("area").reference?.resolve())).single())
-        assertEquals("Circle", owners(listOfNotNull(file.named("area", 2).reference?.resolve())).single())
-        listOf("sides", "name", "unit", "make", "load").forEach { name ->
-            assertEquals(
-                name,
-                "pkg/shapes.py",
-                file.named(name).reference?.resolve()?.containingFile?.virtualFile?.path?.removePrefix("/src/"),
-            )
-        }
-        assertNull(file.named("area", 3).reference)
-        assertNull(file.named("shape").reference)
-        assertNull(file.named("Square").reference)
-    }
-
-    fun `test dunder methods do not override`() {
-        setup()
-        assertNull(file("impl.py").named("__init__").reference)
-        myFixture.configureByText(
-            "a.py",
-            "class A:\n    def __repr__(self): return ''\nclass B(A):\n    def __re<caret>pr__(self): return 'b'\n",
-        )
-        myFixture.renameElementAtCaret("__str__")
-        myFixture.checkResult("class A:\n    def __repr__(self): return ''\nclass B(A):\n    def __str__(self): return 'b'\n")
-    }
-
     fun `test multiple inheritance`() {
         val code =
             """
@@ -195,33 +163,21 @@ class PyInheritanceTest : PyTestCase() {
         assertEquals(listOf("class C(A, B)"), implementations(all.first { it.name == "B" }))
     }
 
-    fun `test click on an override goes to the base member`() {
-        myFixture.configureByText("a.py", "class A:\n    def run(self): pass\nclass B(A):\n    def ru<caret>n(self): pass\n")
-        val targets = GotoDeclarationAction.findAllTargetElements(project, myFixture.editor, myFixture.caretOffset)
-        assertEquals(listOf(0), targets.map { it.textOffset - "class A:\n    def ".length })
-    }
-
-    fun `test usages of a base member include its overrides`() {
-        val base = setup()
-        val usages = ReferencesSearch.search(base.named("area")).findAll().map { it.element }
-        assertEquals(listOf("Circle", "Square"), owners(usages))
-        assertEquals(1, ReferencesSearch.search(base.named("sides")).findAll().size)
-        assertEmpty(ReferencesSearch.search(base.named("__init__")).findAll())
-    }
-
-    fun `test rename from the base renames the overrides`() {
-        myFixture.addFileToProject("pkg/__init__.py", "")
-        val use = myFixture.addFileToProject("impl.py", impl + "Square().area()\nDisc().area()\nSquare.sides\n")
-        val base = myFixture.addFileToProject("pkg/shapes.py", shapes)
-        myFixture.renameElement(base.named("area"), "surface")
-        myFixture.renameElement(base.named("sides"), "edges")
-        assertTrue(base.text.contains("def surface(self): ...") && base.text.contains("edges = 0"))
-        val expected = impl
-            .replace("def area(self): return 0", "def kept(self): return 0")
-            .replace("area", "surface")
-            .replace("sides", "edges")
-            .replace("def kept(self): return 0", "def area(self): return 0")
-        assertEquals(expected + "Square().surface()\nDisc().surface()\nSquare.edges\n", use.text)
+    fun `test override points to the nearest base member`() {
+        setup()
+        val file = file("impl.py")
+        assertEquals("Shape", owners(listOfNotNull(file.named("area").reference?.resolve())).single())
+        assertEquals("Circle", owners(listOfNotNull(file.named("area", 2).reference?.resolve())).single())
+        listOf("sides", "name", "unit", "make", "load").forEach { name ->
+            assertEquals(
+                name,
+                "pkg/shapes.py",
+                file.named(name).reference?.resolve()?.containingFile?.virtualFile?.path?.removePrefix("/src/"),
+            )
+        }
+        assertNull(file.named("area", 3).reference)
+        assertNull(file.named("shape").reference)
+        assertNull(file.named("Square").reference)
     }
 
     fun `test rename from an override renames the chain`() {
@@ -244,6 +200,21 @@ class PyInheritanceTest : PyTestCase() {
         myFixture.checkResult(before.replace("<caret>", "").replace("run", "start"))
     }
 
+    fun `test rename from the base renames the overrides`() {
+        myFixture.addFileToProject("pkg/__init__.py", "")
+        val use = myFixture.addFileToProject("impl.py", impl + "Square().area()\nDisc().area()\nSquare.sides\n")
+        val base = myFixture.addFileToProject("pkg/shapes.py", shapes)
+        myFixture.renameElement(base.named("area"), "surface")
+        myFixture.renameElement(base.named("sides"), "edges")
+        assertTrue(base.text.contains("def surface(self): ...") && base.text.contains("edges = 0"))
+        val expected = impl
+            .replace("def area(self): return 0", "def kept(self): return 0")
+            .replace("area", "surface")
+            .replace("sides", "edges")
+            .replace("def kept(self): return 0", "def area(self): return 0")
+        assertEquals(expected + "Square().surface()\nDisc().surface()\nSquare.edges\n", use.text)
+    }
+
     /** A member that overrides a library member (a venv): the rename starts from the project's member and leaves the library alone. */
     fun `test rename of an override of a library member keeps the library`() {
         PyEnvironments
@@ -263,4 +234,33 @@ class PyInheritanceTest : PyTestCase() {
             PsiTestUtil.removeLibrary(module, venv)
         }
     }
+
+    fun `test usages of a base member include its overrides`() {
+        val base = setup()
+        val usages = ReferencesSearch.search(base.named("area")).findAll().map { it.element }
+        assertEquals(listOf("Circle", "Square"), owners(usages))
+        assertEquals(1, ReferencesSearch.search(base.named("sides")).findAll().size)
+        assertEmpty(ReferencesSearch.search(base.named("__init__")).findAll())
+    }
+
+    private fun file(path: String): PsiFile = requireNotNull(psiManager.findFile(myFixture.findFileInTempDir(path)))
+
+    private fun implementations(element: PsiElement): List<String> {
+        return DefinitionsScopedSearch.search(element).findAll().map { it.text.substringBefore(':').trim() }.sorted()
+    }
+
+    private fun owners(elements: Collection<PsiElement>): List<String> {
+        return elements.map { PsiTreeUtil.getParentOfType(it, PyClass::class.java)?.name.orEmpty() }.sorted()
+    }
+
+    private fun setup(): PsiFile {
+        myFixture.addFileToProject("pkg/__init__.py", "")
+        myFixture.addFileToProject("impl.py", impl)
+        return myFixture.addFileToProject("pkg/shapes.py", shapes)
+    }
+
+    private fun PsiElement.named(
+        name: String,
+        index: Int = 0,
+    ): PyNamedDecl = PsiTreeUtil.findChildrenOfType(this, PyNamedDecl::class.java).filter { it.name == name }[index]
 }

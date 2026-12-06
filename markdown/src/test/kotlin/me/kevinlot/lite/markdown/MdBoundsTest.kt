@@ -4,8 +4,6 @@ import junit.framework.TestCase
 import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 
 class MdBoundsTest : TestCase() {
-    private fun bounded(text: String) = MdBounds.parse(text, GFMFlavourDescriptor()).text
-
     fun `test a deep list keeps its first levels`() {
         val text = (0 until 300).joinToString("") { "  ".repeat(it) + "- x\n" }
         val lines = bounded(text).lines()
@@ -36,4 +34,6 @@ class MdBoundsTest : TestCase() {
         val text = "# Title\n\n> quote\n> - item\n\n1. one\n   2. two\n\n```kotlin\n    code\n```\n"
         assertEquals(text, bounded(text))
     }
+
+    private fun bounded(text: String) = MdBounds.parse(text, GFMFlavourDescriptor()).text
 }

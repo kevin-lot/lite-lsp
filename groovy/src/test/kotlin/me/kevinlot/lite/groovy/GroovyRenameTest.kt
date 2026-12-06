@@ -16,22 +16,34 @@ class GroovyRenameTest : GroovyTestCase() {
         declarations.forEach { assertEquals(it.name, file.text.indexOf(it.name.orEmpty(), it.textRange.startOffset), it.textOffset) }
     }
 
-    fun `test rename local`() {
-        myFixture.configureByText("a.groovy", "def co<caret>unt = 0\ncount = count + 1\nprintln \"\$count \${count * 2}\"\n")
-        myFixture.renameElementAtCaret("total")
-        myFixture.checkResult("def total = 0\ntotal = total + 1\nprintln \"\$total \${total * 2}\"\n")
-    }
-
-    fun `test rename parameter from a use`() {
-        myFixture.configureByText("a.groovy", "def greet(who) { println wh<caret>o }\ndef who = 1\n")
-        myFixture.renameElementAtCaret("name")
-        myFixture.checkResult("def greet(name) { println name }\ndef who = 1\n")
-    }
-
     fun `test rename binding`() {
         myFixture.configureByText("Jenkinsfile", "TAG = 'a'\nnode { echo T<caret>AG }\nTAG = 'b'\n")
         myFixture.renameElementAtCaret("VERSION")
         myFixture.checkResult("VERSION = 'a'\nnode { echo VERSION }\nVERSION = 'b'\n")
+    }
+
+    fun `test rename class updates imports and types`() {
+        val main = myFixture.addFileToProject(
+            "main.groovy",
+            "import com.acme.Deployer\nDeployer d = new Deployer()\nList<Deployer> all = []\n",
+        )
+        myFixture.configureByText("Deployer.groovy", "package com.acme\nclass Deplo<caret>yer { Deployer self() { this } }\n")
+        myFixture.renameElementAtCaret("Releaser")
+        myFixture.checkResult("package com.acme\nclass Releaser { Releaser self() { this } }\n")
+        assertEquals("import com.acme.Releaser\nReleaser d = new Releaser()\nList<Releaser> all = []\n", main.text)
+    }
+
+    fun `test rename loaded file`() {
+        val pipeline = myFixture.addFileToProject("Jenkinsfile", "def d = load 'ci/deploy.groovy'\n")
+        val script = myFixture.addFileToProject("ci/deploy.groovy", "def run() { }\n")
+        myFixture.renameElement(script, "release.groovy")
+        assertEquals("def d = load 'ci/release.groovy'\n", pipeline.text)
+    }
+
+    fun `test rename local`() {
+        myFixture.configureByText("a.groovy", "def co<caret>unt = 0\ncount = count + 1\nprintln \"\$count \${count * 2}\"\n")
+        myFixture.renameElementAtCaret("total")
+        myFixture.checkResult("def total = 0\ntotal = total + 1\nprintln \"\$total \${total * 2}\"\n")
     }
 
     fun `test rename method across files`() {
@@ -47,15 +59,10 @@ class GroovyRenameTest : GroovyTestCase() {
         assertEquals("import com.acme.Deployer\nDeployer d = new Deployer()\nd.release('prod')\n", main.text)
     }
 
-    fun `test rename class updates imports and types`() {
-        val main = myFixture.addFileToProject(
-            "main.groovy",
-            "import com.acme.Deployer\nDeployer d = new Deployer()\nList<Deployer> all = []\n",
-        )
-        myFixture.configureByText("Deployer.groovy", "package com.acme\nclass Deplo<caret>yer { Deployer self() { this } }\n")
-        myFixture.renameElementAtCaret("Releaser")
-        myFixture.checkResult("package com.acme\nclass Releaser { Releaser self() { this } }\n")
-        assertEquals("import com.acme.Releaser\nReleaser d = new Releaser()\nList<Releaser> all = []\n", main.text)
+    fun `test rename parameter from a use`() {
+        myFixture.configureByText("a.groovy", "def greet(who) { println wh<caret>o }\ndef who = 1\n")
+        myFixture.renameElementAtCaret("name")
+        myFixture.checkResult("def greet(name) { println name }\ndef who = 1\n")
     }
 
     fun `test rename step file`() {
@@ -63,12 +70,5 @@ class GroovyRenameTest : GroovyTestCase() {
         val step = myFixture.addFileToProject("vars/deployApp.groovy", "def call(Map args) { }\n")
         myFixture.renameElement(step, "releaseApp.groovy")
         assertEquals("node { releaseApp env: 'prod' }\n", pipeline.text)
-    }
-
-    fun `test rename loaded file`() {
-        val pipeline = myFixture.addFileToProject("Jenkinsfile", "def d = load 'ci/deploy.groovy'\n")
-        val script = myFixture.addFileToProject("ci/deploy.groovy", "def run() { }\n")
-        myFixture.renameElement(script, "release.groovy")
-        assertEquals("def d = load 'ci/release.groovy'\n", pipeline.text)
     }
 }

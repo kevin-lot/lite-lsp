@@ -25,57 +25,14 @@ class ScalaRenameTest : ScalaTestCase() {
         declarations.forEach { assertEquals(it.name, file.text.indexOf(it.name.orEmpty(), it.textRange.startOffset), it.textOffset) }
     }
 
-    fun `test rename local`() {
-        myFixture.configureByText("a.scala", "def f() = {\n  val co<caret>unt = 0\n  println(s\"\$count \${count * 2}\")\n  count + 1\n}\n")
-        myFixture.renameElementAtCaret("total")
-        myFixture.checkResult("def f() = {\n  val total = 0\n  println(s\"\$total \${total * 2}\")\n  total + 1\n}\n")
-    }
-
-    fun `test rename parameter from a use`() {
+    fun `test rename apply keeps the calls through the object`() {
         myFixture.configureByText(
-            "a.scala",
-            "object A {\n  def greet(who: String) = println(wh<caret>o)\n  val who = 1\n  greet(who = \"x\")\n}\n",
+            "Urls.scala",
+            "class Urls(env: String)\nobject Urls {\n  def app<caret>ly(env: String): Urls = new Urls(env)\n  val a = Urls(\"dev\")\n  val b = Urls.apply(\"dev\")\n}\n",
         )
-        myFixture.renameElementAtCaret("name")
-        myFixture.checkResult("object A {\n  def greet(name: String) = println(name)\n  val who = 1\n  greet(name = \"x\")\n}\n")
-    }
-
-    fun `test rename pattern variable`() {
-        myFixture.configureByText("a.scala", "val r = x match {\n  case Some(va<caret>lue) if value > 0 => value\n  case value => 0\n}\n")
-        myFixture.renameElementAtCaret("v")
-        myFixture.checkResult("val r = x match {\n  case Some(v) if v > 0 => v\n  case value => 0\n}\n")
-    }
-
-    fun `test rename method across files`() {
-        val main = myFixture.addFileToProject(
-            "Main.scala",
-            "import com.acme.Deployer\nobject Main {\n  val d = new Deployer\n  d.deploy(\"prod\")\n  d deploy \"dev\"\n}\n",
-        )
-        myFixture.configureByText(
-            "Deployer.scala",
-            "package com.acme\nclass Deployer {\n  def dep<caret>loy(env: String) = env\n  def all() = { deploy(\"dev\"); this.deploy(\"qa\") }\n}\n",
-        )
-        myFixture.renameElementAtCaret("release")
+        myFixture.renameElementAtCaret("of")
         myFixture.checkResult(
-            "package com.acme\nclass Deployer {\n  def release(env: String) = env\n  def all() = { release(\"dev\"); this.release(\"qa\") }\n}\n",
-        )
-        assertEquals(
-            "import com.acme.Deployer\nobject Main {\n  val d = new Deployer\n  d.release(\"prod\")\n  d release \"dev\"\n}\n",
-            main.text,
-        )
-    }
-
-    fun `test rename class updates imports and types`() {
-        val main = myFixture.addFileToProject(
-            "Main.scala",
-            "import com.acme.Deployer\nimport com.acme.{Deployer => D}\nobject Main {\n  val d: Deployer = new Deployer\n  val all: List[Deployer] = Nil\n}\n",
-        )
-        myFixture.configureByText("Deployer.scala", "package com.acme\nclass Deplo<caret>yer { def self: Deployer = this }\n")
-        myFixture.renameElementAtCaret("Releaser")
-        myFixture.checkResult("package com.acme\nclass Releaser { def self: Releaser = this }\n")
-        assertEquals(
-            "import com.acme.Releaser\nimport com.acme.{Releaser => D}\nobject Main {\n  val d: Releaser = new Releaser\n  val all: List[Releaser] = Nil\n}\n",
-            main.text,
+            "class Urls(env: String)\nobject Urls {\n  def of(env: String): Urls = new Urls(env)\n  val a = Urls(\"dev\")\n  val b = Urls.of(\"dev\")\n}\n",
         )
     }
 
@@ -98,14 +55,57 @@ class ScalaRenameTest : ScalaTestCase() {
         )
     }
 
-    fun `test rename apply keeps the calls through the object`() {
+    fun `test rename class updates imports and types`() {
+        val main = myFixture.addFileToProject(
+            "Main.scala",
+            "import com.acme.Deployer\nimport com.acme.{Deployer => D}\nobject Main {\n  val d: Deployer = new Deployer\n  val all: List[Deployer] = Nil\n}\n",
+        )
+        myFixture.configureByText("Deployer.scala", "package com.acme\nclass Deplo<caret>yer { def self: Deployer = this }\n")
+        myFixture.renameElementAtCaret("Releaser")
+        myFixture.checkResult("package com.acme\nclass Releaser { def self: Releaser = this }\n")
+        assertEquals(
+            "import com.acme.Releaser\nimport com.acme.{Releaser => D}\nobject Main {\n  val d: Releaser = new Releaser\n  val all: List[Releaser] = Nil\n}\n",
+            main.text,
+        )
+    }
+
+    fun `test rename local`() {
+        myFixture.configureByText("a.scala", "def f() = {\n  val co<caret>unt = 0\n  println(s\"\$count \${count * 2}\")\n  count + 1\n}\n")
+        myFixture.renameElementAtCaret("total")
+        myFixture.checkResult("def f() = {\n  val total = 0\n  println(s\"\$total \${total * 2}\")\n  total + 1\n}\n")
+    }
+
+    fun `test rename method across files`() {
+        val main = myFixture.addFileToProject(
+            "Main.scala",
+            "import com.acme.Deployer\nobject Main {\n  val d = new Deployer\n  d.deploy(\"prod\")\n  d deploy \"dev\"\n}\n",
+        )
         myFixture.configureByText(
-            "Urls.scala",
-            "class Urls(env: String)\nobject Urls {\n  def app<caret>ly(env: String): Urls = new Urls(env)\n  val a = Urls(\"dev\")\n  val b = Urls.apply(\"dev\")\n}\n",
+            "Deployer.scala",
+            "package com.acme\nclass Deployer {\n  def dep<caret>loy(env: String) = env\n  def all() = { deploy(\"dev\"); this.deploy(\"qa\") }\n}\n",
         )
-        myFixture.renameElementAtCaret("of")
+        myFixture.renameElementAtCaret("release")
         myFixture.checkResult(
-            "class Urls(env: String)\nobject Urls {\n  def of(env: String): Urls = new Urls(env)\n  val a = Urls(\"dev\")\n  val b = Urls.of(\"dev\")\n}\n",
+            "package com.acme\nclass Deployer {\n  def release(env: String) = env\n  def all() = { release(\"dev\"); this.release(\"qa\") }\n}\n",
         )
+        assertEquals(
+            "import com.acme.Deployer\nobject Main {\n  val d = new Deployer\n  d.release(\"prod\")\n  d release \"dev\"\n}\n",
+            main.text,
+        )
+    }
+
+    fun `test rename parameter from a use`() {
+        myFixture.configureByText(
+            "a.scala",
+            "object A {\n  def greet(who: String) = println(wh<caret>o)\n  val who = 1\n  greet(who = \"x\")\n}\n",
+        )
+        myFixture.renameElementAtCaret("name")
+        myFixture.checkResult("object A {\n  def greet(name: String) = println(name)\n  val who = 1\n  greet(name = \"x\")\n}\n")
+    }
+
+    fun `test rename pattern variable`() {
+        myFixture.configureByText("a.scala", "val r = x match {\n  case Some(va<caret>lue) if value > 0 => value\n  case value => 0\n}\n")
+        myFixture.renameElementAtCaret("v")
+        myFixture.checkResult("val r = x match {\n  case Some(v) if v > 0 => v\n  case value => 0\n}\n")
     }
 }

@@ -17,20 +17,23 @@ import me.kevinlot.lite.formats.ranges
  * `%state` / `%xstate` line. Names are local to the file.
  */
 object JFlex : Format("JFlex", "JFlex", "flex") {
-    override val blockComment = "/*" to "*/"
-    override val lineComment = "//"
-    override val nameCategories = setOf(Cat.DECL, Cat.STRING, Cat.TYPE, Cat.VARIABLE, Cat.WORD)
-
     private const val CHAR = """'(?:\\.|[^'\\\n])'"""
     private const val CLASS_TEXT = """[^\[\]\\\n]*+(?:\\.[^\[\]\\\n]*+)*+"""
 
     // One level of nested classes. A class with an unbalanced `[` ends at its first `]`, in 256 characters or less:
     // else each `[` of `[a[a[a…` reads the line (SECURITY-REPORT.md, S24).
     private const val CLASS = """\[$CLASS_TEXT(?:\[$CLASS_TEXT]$CLASS_TEXT)*+]|\[(?:\\.|[^\]\\\n]){0,256}+]"""
+
     private const val NAME = """[A-Za-z_]\w*"""
 
     // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
     private const val STATE_LIST = """<[ \t]*$NAME(?:[ \t]*,[ \t]*$NAME)*+[ \t]*>"""
+
+    override val blockComment = "/*" to "*/"
+    override val lineComment = "//"
+
+    override val nameCategories = setOf(Cat.DECL, Cat.STRING, Cat.TYPE, Cat.VARIABLE, Cat.WORD)
+
     private val JAVA_KEYWORDS = listOf(
         "boolean",
         "break",

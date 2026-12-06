@@ -36,9 +36,8 @@ import java.io.StringReader
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * A JavaScript/TypeScript project: its root and the dependencies it declares, found in its own `node_modules`
- * (nothing is installed or downloaded): every declared package (+ their dependencies), every `@types` package, and
- * the TypeScript standard library (the `.d.ts` files of `typescript/lib`, else the one of the global Node installation).
+ * A JavaScript/TypeScript project: its root and its declared dependencies in its own `node_modules`. Nothing is installed.
+ * Also every `@types` package and the TypeScript standard library (`typescript/lib`, else the global Node installation).
  */
 data class TsProjectEnv(
     val root: String,
@@ -52,65 +51,17 @@ data class TsProjectEnv(
 class TsEnvironments(
     private val project: Project,
 ) : LiteEnvironment {
-    val modificationTracker = SimpleModificationTracker()
-    private val envs = ConcurrentHashMap<String, TsProjectEnv>()
-    private val loads = LiteLoads(::load)
-
-    fun envFor(file: VirtualFile?): TsProjectEnv? = file?.let { projectRoot(it) }?.let { envs[it] }
-
-    fun all(): Collection<TsProjectEnv> = envs.values
-
-    @org.jetbrains.annotations.TestOnly
-    fun setForTests(env: TsProjectEnv) {
-        envs[env.root] = env
-        modificationTracker.incModificationCount()
-    }
-
-    override fun ensureLoadedFor(file: VirtualFile) {
-        if (file.extension !in EXTENSIONS) return
-        val root = projectRoot(file) ?: return
-        if (envs.containsKey(root)) return
-        loads.first(root)
-    }
-
-    /**
-     * A manifest or lock file changed (`npm install`): the dependencies of its project are read again, after the load
-     * that runs, which may have read the files before the change (SECURITY-REPORT.md, S31).
-     */
-    override fun reload(changed: Collection<String>) {
-        val dirs = changed.map { it.substringBeforeLast('/') }
-        envs.keys.filter { root -> dirs.any { it == root || it.startsWith("$root/") } }.forEach(loads::again)
-    }
-
-    fun projectRoot(file: VirtualFile): String? {
-        if (file.fileSystem != LocalFileSystem.getInstance() && file.fileSystem.protocol != "temp") return null
-        return runReadActionBlocking { LAYOUT.rootOf(project, file) }
-    }
-
-    private fun load(root: String) {
-        try {
-            val env = TsProjectEnv(root, packagesOf(File(root)), stdlibOf(File(root)))
-            envs[root] = env
-            LOG.info("lite: js project $root, ${env.packages.size} packages, stdlib=${env.stdlib}")
-            publish()
-        } catch (e: Exception) {
-            LOG.warn("lite: cannot inspect js project $root", e)
-        }
-    }
-
-    private fun publish() {
-        modificationTracker.incModificationCount()
-        val fs = LocalFileSystem.getInstance()
-        val roots = envs.values.flatMap { it.roots() }.mapNotNull { fs.refreshAndFindFileByPath(it) }
-        LiteLibraryRoots.changed(project, "JavaScript", emptyList(), roots, "lite-js")
-    }
-
     companion object {
+        private const val MAX_PACKAGES = 500
+
         private val LOG = logger<TsEnvironments>()
+
         val EXTENSIONS = setOf("ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs")
 
         /** Lock files mark the install root (also of a monorepo); a package or a config marks a project. */
         val LAYOUT = ProjectLayout(
+            moduleManifests = listOf("package.json", "tsconfig.json", "jsconfig.json"),
+            outputDirs = setOf("node_modules", "dist", "build", "out", "coverage", ".next", ".nuxt", ".svelte-kit", ".turbo", ".idea"),
             rootManifests = listOf(
                 "pnpm-workspace.yaml",
                 "package-lock.json",
@@ -120,13 +71,13 @@ class TsEnvironments(
                 "bun.lockb",
                 "lerna.json",
             ),
-            moduleManifests = listOf("package.json", "tsconfig.json", "jsconfig.json"),
-            outputDirs = setOf("node_modules", "dist", "build", "out", "coverage", ".next", ".nuxt", ".svelte-kit", ".turbo", ".idea"),
         )
 
-        fun getInstance(project: Project): TsEnvironments = project.service()
+        private val TRAILING_COMMA = Regex(",\\s*([}\\]])")
 
-        private const val MAX_PACKAGES = 500
+        private val SCOPE = Key.create<CachedValue<GlobalSearchScope>>("lite.ts.scope")
+
+        fun getInstance(project: Project): TsEnvironments = project.service()
 
         /** Declared dependencies (root + workspace packages), their own dependencies, and every `@types` package. */
         fun packagesOf(root: File): List<String> {
@@ -148,97 +99,6 @@ class TsEnvironments(
             return found.values.map { it.canonicalPath }.distinct()
         }
 
-        /**
-         * Whether [name] is a package name: one part, or `@scope/` and one part; never `.` or `..`, which would lead out of
-         * `node_modules` and make any folder a library root (SECURITY-REPORT.md, S12).
-         */
-        private fun isPackageName(name: String): Boolean {
-            val parts = name.split('/')
-            val scoped = parts.size == 2 && parts[0].startsWith("@")
-            if (parts.size != 1 && !scoped) return false
-            return parts.none { it.isEmpty() || it == "." || it == ".." || it == "@" || '\\' in it }
-        }
-
-        /**
-         * `node_modules/<name>` next to [from], then in its parents up to [root] (never above). A [from] out of [root] finds
-         * nothing: the packages of another project would become library roots (SECURITY-REPORT.md, S21).
-         */
-        private fun locate(
-            name: String,
-            from: File,
-            root: File,
-        ): File? {
-            val top = root.toPath().normalize()
-            var dir: File? = from
-            while (dir != null && dir.toPath().normalize().startsWith(top)) {
-                File(dir, "node_modules/$name").takeIf { it.isDirectory && isPackageOf(it, name, root) }?.let { return it }
-                dir = dir.parentFile
-            }
-            return null
-        }
-
-        /**
-         * Whether [dir] is the package [name]: a folder inside [root] (pnpm links into `node_modules/.pnpm`), or one whose
-         * `package.json` has this name (`npm link`). Another link would make any folder a library root (SECURITY-REPORT.md, S18).
-         */
-        private fun isPackageOf(
-            dir: File,
-            name: String,
-            root: File,
-        ): Boolean {
-            if (dir.canonicalFile.startsWith(root.canonicalFile)) return true
-            return readJson(File(dir, "package.json"))?.get("name")?.takeIf { it.isJsonPrimitive }?.asString == name
-        }
-
-        private fun deps(
-            json: JsonObject,
-            dev: Boolean,
-        ): List<String> {
-            return listOfNotNull("dependencies", "peerDependencies", "optionalDependencies", "devDependencies".takeIf { dev })
-                .flatMap { json.getAsJsonObject(it)?.keySet().orEmpty() }
-        }
-
-        /**
-         * `"workspaces"` patterns (or `{ "packages": [...] }`): one level of `*` is expanded. Only the folders inside [root]:
-         * a pattern that starts with `../` would list the other projects of the user (SECURITY-REPORT.md, S21).
-         */
-        private fun workspaces(root: File): List<File> {
-            val json = readJson(File(root, "package.json")) ?: return emptyList()
-            val ws = json.get("workspaces") ?: return emptyList()
-            val packages = when {
-                ws.isJsonObject -> ws.asJsonObject.get("packages")
-                else -> ws
-            }
-            val patterns = packages?.takeIf { it.isJsonArray }?.asJsonArray?.map { it.asString }.orEmpty()
-            val home = root.canonicalFile
-            return patterns
-                .flatMap { p ->
-                    when {
-                        p.endsWith("/*") -> File(root, p.removeSuffix("/*")).listFiles()?.toList().orEmpty()
-                        else -> listOf(File(root, p))
-                    }
-                }
-                .filter { File(it, "package.json").isFile && it.canonicalFile.startsWith(home) }
-        }
-
-        /** The project's `typescript/lib`, else the one installed globally next to `node`. */
-        fun stdlibOf(root: File): String? {
-            File(root, "node_modules/typescript/lib").takeIf { File(it, "lib.es5.d.ts").isFile }?.let { return it.canonicalPath }
-            val node = com.intellij.execution.configurations.PathEnvironmentVariableUtil.findFirst("node")?.toFile() ?: return null
-            val prefix = node.canonicalFile.parentFile?.parentFile ?: return null
-            return File(prefix, "lib/node_modules/typescript/lib").takeIf { File(it, "lib.es5.d.ts").isFile }?.canonicalPath
-        }
-
-        fun readJson(file: File): JsonObject? {
-            return try {
-                LiteFiles.readText(file)?.let(::parseJson)
-            } catch (_: Exception) {
-                null
-            }
-        }
-
-        private val TRAILING_COMMA = Regex(",\\s*([}\\]])")
-
         /** JSON with comments and trailing commas (tsconfig.json). */
         fun parseJson(text: String): JsonObject? {
             return try {
@@ -249,9 +109,13 @@ class TsEnvironments(
             }
         }
 
-        // ------------------------------------------------------------ scope
-
-        private val SCOPE = Key.create<CachedValue<GlobalSearchScope>>("lite.ts.scope")
+        fun readJson(file: File): JsonObject? {
+            return try {
+                LiteFiles.readText(file)?.let(::parseJson)
+            } catch (_: Exception) {
+                null
+            }
+        }
 
         /**
          * Lookups of [e]'s project: its files (minus build outputs) plus the libraries of *its* environment
@@ -285,53 +149,140 @@ class TsEnvironments(
                 )
             }
         }
+
+        /** The project's `typescript/lib`, else the one installed globally next to `node`. */
+        fun stdlibOf(root: File): String? {
+            File(root, "node_modules/typescript/lib").takeIf { File(it, "lib.es5.d.ts").isFile }?.let { return it.canonicalPath }
+            val node = com.intellij.execution.configurations.PathEnvironmentVariableUtil.findFirst("node")?.toFile() ?: return null
+            val prefix = node.canonicalFile.parentFile?.parentFile ?: return null
+            return File(prefix, "lib/node_modules/typescript/lib").takeIf { File(it, "lib.es5.d.ts").isFile }?.canonicalPath
+        }
+
+        private fun deps(
+            json: JsonObject,
+            dev: Boolean,
+        ): List<String> {
+            return listOfNotNull("dependencies", "peerDependencies", "optionalDependencies", "devDependencies".takeIf { dev })
+                .flatMap { json.getAsJsonObject(it)?.keySet().orEmpty() }
+        }
+
+        /**
+         * Whether [name] is a package name: one part, or `@scope/` and one part; never `.` or `..`, which would lead out of
+         * `node_modules` and make any folder a library root (SECURITY-REPORT.md, S12).
+         */
+        private fun isPackageName(name: String): Boolean {
+            val parts = name.split('/')
+            val scoped = parts.size == 2 && parts[0].startsWith("@")
+            if (parts.size != 1 && !scoped) return false
+            return parts.none { it.isEmpty() || it == "." || it == ".." || it == "@" || '\\' in it }
+        }
+
+        /**
+         * Whether [dir] is the package [name]: a folder inside [root] (pnpm links into `node_modules/.pnpm`), or one whose
+         * `package.json` has this name (`npm link`). Another link would make any folder a library root (SECURITY-REPORT.md, S18).
+         */
+        private fun isPackageOf(
+            dir: File,
+            name: String,
+            root: File,
+        ): Boolean {
+            if (dir.canonicalFile.startsWith(root.canonicalFile)) return true
+            return readJson(File(dir, "package.json"))?.get("name")?.takeIf { it.isJsonPrimitive }?.asString == name
+        }
+
+        /**
+         * `node_modules/<name>` next to [from], then in its parents up to [root] (never above). A [from] out of [root] finds
+         * nothing: the packages of another project would become library roots (SECURITY-REPORT.md, S21).
+         */
+        private fun locate(
+            name: String,
+            from: File,
+            root: File,
+        ): File? {
+            val top = root.toPath().normalize()
+            var dir: File? = from
+            while (dir != null && dir.toPath().normalize().startsWith(top)) {
+                File(dir, "node_modules/$name").takeIf { it.isDirectory && isPackageOf(it, name, root) }?.let { return it }
+                dir = dir.parentFile
+            }
+            return null
+        }
+
+        /**
+         * `"workspaces"` patterns (or `{ "packages": [...] }`): one level of `*` is expanded. Only the folders inside [root]:
+         * a pattern that starts with `../` would list the other projects of the user (SECURITY-REPORT.md, S21).
+         */
+        private fun workspaces(root: File): List<File> {
+            val json = readJson(File(root, "package.json")) ?: return emptyList()
+            val ws = json.get("workspaces") ?: return emptyList()
+            val packages = when {
+                ws.isJsonObject -> ws.asJsonObject.get("packages")
+                else -> ws
+            }
+            val patterns = packages?.takeIf { it.isJsonArray }?.asJsonArray?.map { it.asString }.orEmpty()
+            val home = root.canonicalFile
+            return patterns
+                .flatMap { p ->
+                    when {
+                        p.endsWith("/*") -> File(root, p.removeSuffix("/*")).listFiles()?.toList().orEmpty()
+                        else -> listOf(File(root, p))
+                    }
+                }
+                .filter { File(it, "package.json").isFile && it.canonicalFile.startsWith(home) }
+        }
     }
-}
 
-/**
- * Project sources (of [projects], or those of [base]) plus only the given [libraries]: never typings other
- * plugins index (HTTP Client's…), another project's `node_modules`, or another TypeScript version.
- */
-private class TsLookupScope(
-    project: Project,
-    private val base: GlobalSearchScope,
-    private val libraries: List<String>,
-    private val projects: List<String>?,
-) : GlobalSearchScope(project) {
-    private val index = com.intellij.openapi.roots.ProjectFileIndex.getInstance(project)
-    private val libraryPrefixes = libraries.map { "$it/" }
-    private val projectPrefixes = projects?.map { "$it/" }
+    val modificationTracker = SimpleModificationTracker()
+    private val envs = ConcurrentHashMap<String, TsProjectEnv>()
+    private val loads = LiteLoads(::load)
 
-    override fun contains(file: VirtualFile): Boolean {
-        val path = file.path
-        if (libraryPrefixes.any { path.startsWith(it) }) return true
-        if (!index.isInContent(file) || index.isInLibrary(file)) return false
-        return projectPrefixes?.any { path.startsWith(it) } ?: base.contains(file)
+    fun all(): Collection<TsProjectEnv> = envs.values
+
+    override fun ensureLoadedFor(file: VirtualFile) {
+        if (file.extension !in EXTENSIONS) return
+        val root = projectRoot(file) ?: return
+        if (envs.containsKey(root)) return
+        loads.first(root)
     }
 
-    override fun isSearchInModuleContent(aModule: com.intellij.openapi.module.Module) = true
+    fun envFor(file: VirtualFile?): TsProjectEnv? = file?.let { projectRoot(it) }?.let { envs[it] }
 
-    override fun isSearchInLibraries() = true
-
-    override fun equals(other: Any?): Boolean {
-        if (other !is TsLookupScope) return false
-        return other.base == base && other.libraries == libraries && other.projects == projects
+    fun projectRoot(file: VirtualFile): String? {
+        if (file.fileSystem != LocalFileSystem.getInstance() && file.fileSystem.protocol != "temp") return null
+        return runReadActionBlocking { LAYOUT.rootOf(project, file) }
     }
 
-    override fun hashCode() = (base.hashCode() * 31 + libraries.hashCode()) * 31 + projects.hashCode()
-}
+    /**
+     * A manifest or lock file changed (`npm install`): the dependencies of its project are read again, after the load
+     * that runs, which may have read the files before the change (SECURITY-REPORT.md, S31).
+     */
+    override fun reload(changed: Collection<String>) {
+        val dirs = changed.map { it.substringBeforeLast('/') }
+        envs.keys.filter { root -> dirs.any { it == root || it.startsWith("$root/") } }.forEach(loads::again)
+    }
 
-/** Packages are indexed as libraries (sources), without their nested `node_modules`; TypeScript's lib: `.d.ts` only. */
-class TsLibraryRootsProvider : AdditionalLibraryRootsProvider() {
-    override fun getAdditionalProjectLibraries(project: Project): Collection<SyntheticLibrary> {
+    @org.jetbrains.annotations.TestOnly
+    fun setForTests(env: TsProjectEnv) {
+        envs[env.root] = env
+        modificationTracker.incModificationCount()
+    }
+
+    private fun load(root: String) {
+        try {
+            val env = TsProjectEnv(root, packagesOf(File(root)), stdlibOf(File(root)))
+            envs[root] = env
+            LOG.info("lite: js project $root, ${env.packages.size} packages, stdlib=${env.stdlib}")
+            publish()
+        } catch (e: Exception) {
+            LOG.warn("lite: cannot inspect js project $root", e)
+        }
+    }
+
+    private fun publish() {
+        modificationTracker.incModificationCount()
         val fs = LocalFileSystem.getInstance()
-        val envs = TsEnvironments.getInstance(project).all()
-        val packages = envs.flatMap { it.packages }.distinct().mapNotNull { fs.findFileByPath(it) }
-        val stdlib = envs.mapNotNull { it.stdlib }.distinct().mapNotNull { fs.findFileByPath(it) }
-        return listOfNotNull(
-            LiteLibrary.of("node_modules", packages) { dir, name -> dir && name == "node_modules" },
-            LiteLibrary.of("TypeScript library", stdlib) { dir, name -> !dir && !name.endsWith(".d.ts") },
-        )
+        val roots = envs.values.flatMap { it.roots() }.mapNotNull { fs.refreshAndFindFileByPath(it) }
+        LiteLibraryRoots.changed(project, "JavaScript", emptyList(), roots, "lite-js")
     }
 }
 
@@ -355,9 +306,28 @@ class TsExcludePolicy(
     }
 }
 
+/** Packages are indexed as libraries (sources), without their nested `node_modules`; TypeScript's lib: `.d.ts` only. */
+class TsLibraryRootsProvider : AdditionalLibraryRootsProvider() {
+    override fun getAdditionalProjectLibraries(project: Project): Collection<SyntheticLibrary> {
+        val fs = LocalFileSystem.getInstance()
+        val envs = TsEnvironments.getInstance(project).all()
+        val packages = envs.flatMap { it.packages }.distinct().mapNotNull { fs.findFileByPath(it) }
+        val stdlib = envs.mapNotNull { it.stdlib }.distinct().mapNotNull { fs.findFileByPath(it) }
+        return listOfNotNull(
+            LiteLibrary.of("node_modules", packages) { dir, name -> dir && name == "node_modules" },
+            LiteLibrary.of("TypeScript library", stdlib) { dir, name -> !dir && !name.endsWith(".d.ts") },
+        )
+    }
+}
+
 /** Parsed `package.json` / `tsconfig.json`, cached by modification stamp. */
 object TsJsonFiles {
     private val cache = ConcurrentHashMap<String, Pair<Long, JsonObject?>>()
+
+    fun obj(
+        json: JsonElement?,
+        key: String,
+    ): JsonObject? = json?.takeIf { it.isJsonObject }?.asJsonObject?.get(key)?.takeIf { it.isJsonObject }?.asJsonObject
 
     fun read(file: VirtualFile): JsonObject? {
         val stamp = file.modificationStamp
@@ -375,9 +345,37 @@ object TsJsonFiles {
         json: JsonObject?,
         key: String,
     ): String? = json?.get(key)?.takeIf { it.isJsonPrimitive }?.asString
+}
 
-    fun obj(
-        json: JsonElement?,
-        key: String,
-    ): JsonObject? = json?.takeIf { it.isJsonObject }?.asJsonObject?.get(key)?.takeIf { it.isJsonObject }?.asJsonObject
+/**
+ * Project sources (of [projects], or those of [base]) plus only the given [libraries]: never typings other
+ * plugins index (HTTP Client's…), another project's `node_modules`, or another TypeScript version.
+ */
+private class TsLookupScope(
+    project: Project,
+    private val base: GlobalSearchScope,
+    private val libraries: List<String>,
+    private val projects: List<String>?,
+) : GlobalSearchScope(project) {
+    private val index = com.intellij.openapi.roots.ProjectFileIndex.getInstance(project)
+    private val libraryPrefixes = libraries.map { "$it/" }
+    private val projectPrefixes = projects?.map { "$it/" }
+
+    override fun contains(file: VirtualFile): Boolean {
+        val path = file.path
+        if (libraryPrefixes.any { path.startsWith(it) }) return true
+        if (!index.isInContent(file) || index.isInLibrary(file)) return false
+        return projectPrefixes?.any { path.startsWith(it) } ?: base.contains(file)
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (other !is TsLookupScope) return false
+        return other.base == base && other.libraries == libraries && other.projects == projects
+    }
+
+    override fun hashCode() = (base.hashCode() * 31 + libraries.hashCode()) * 31 + projects.hashCode()
+
+    override fun isSearchInLibraries() = true
+
+    override fun isSearchInModuleContent(aModule: com.intellij.openapi.module.Module) = true
 }

@@ -19,45 +19,26 @@ import com.intellij.psi.tree.TokenSet
 import java.util.regex.Matcher
 import javax.swing.Icon
 
+open class FmtFileType(
+    val format: Format,
+    secondary: Boolean = false,
+) : LanguageFileType(format.language, secondary) {
+    override fun getDefaultExtension() = format.extension
+
+    override fun getDescription() = "${format.displayName} file"
+
+    override fun getDisplayName() = format.displayName
+
+    override fun getIcon(): Icon? = null
+
+    override fun getName() = "${format.displayName} (Lite)"
+}
+
 open class FmtLanguage(
     id: String,
     private val display: String,
 ) : Language("Lite$id") {
     override fun getDisplayName() = display
-}
-
-class FmtToken(
-    val cat: Cat,
-    language: Language,
-) : IElementType(cat.name, language)
-
-class FmtElementType(
-    name: String,
-    language: Language,
-) : IElementType(name, language)
-
-open class FmtFileType(
-    val format: Format,
-    secondary: Boolean = false,
-) : LanguageFileType(format.language, secondary) {
-    override fun getName() = "${format.displayName} (Lite)"
-
-    override fun getDisplayName() = format.displayName
-
-    override fun getDescription() = "${format.displayName} file"
-
-    override fun getDefaultExtension() = format.extension
-
-    override fun getIcon(): Icon? = null
-}
-
-class FmtFile(
-    viewProvider: FileViewProvider,
-    val format: Format,
-) : PsiFileBase(viewProvider, format.language) {
-    override fun getFileType() = viewProvider.fileType
-
-    override fun toString() = "${format.displayName} file"
 }
 
 /** Whitespace, then the first [Format.rules] that matches; else a word, else one character. */
@@ -73,13 +54,23 @@ open class FmtLexer(
     private var type: IElementType? = null
     private var rules: List<BoundRule> = emptyList()
 
-    /** A rule and the matcher every token of a buffer reuses: one matcher per attempt is the lexer's main allocation. */
-    protected class BoundRule(
-        val rule: Rule,
-        buffer: CharSequence,
-    ) {
-        val matcher: Matcher = rule.pattern.matcher(buffer).useTransparentBounds(true).useAnchoringBounds(false)
+    override fun advance() {
+        start = pos
+        type = null
+        if (pos < end) type = next()
     }
+
+    override fun getBufferEnd() = end
+
+    override fun getBufferSequence() = buf
+
+    override fun getState() = 0
+
+    override fun getTokenEnd() = pos
+
+    override fun getTokenStart() = start
+
+    override fun getTokenType() = type
 
     override fun start(
         buffer: CharSequence,
@@ -96,26 +87,6 @@ open class FmtLexer(
         advance()
     }
 
-    override fun getState() = 0
-
-    override fun getTokenType() = type
-
-    override fun getTokenStart() = start
-
-    override fun getTokenEnd() = pos
-
-    override fun getBufferSequence() = buf
-
-    override fun getBufferEnd() = end
-
-    override fun advance() {
-        start = pos
-        type = null
-        if (pos < end) type = next()
-    }
-
-    protected fun token(c: Cat) = format.token(c)
-
     /**
      * The start of the line of [pos]. The lexer only moves forward, so all the calls together read the text once: a search
      * back for each token was quadratic on a long line (SECURITY-REPORT.md, S24).
@@ -130,15 +101,6 @@ open class FmtLexer(
             lineRead++
         }
         return lineFrom
-    }
-
-    protected fun onlyIndentBefore(): Boolean {
-        var i = pos - 1
-        while (i >= 0 && buf[i] != '\n') {
-            if (buf[i] != ' ' && buf[i] != '\t') return false
-            i--
-        }
-        return true
     }
 
     /** The category of the first of [rules] that matches at the current position, which then moves past the match. */
@@ -183,6 +145,60 @@ open class FmtLexer(
             },
         )
     }
+
+    protected fun onlyIndentBefore(): Boolean {
+        var i = pos - 1
+        while (i >= 0 && buf[i] != '\n') {
+            if (buf[i] != ' ' && buf[i] != '\t') return false
+            i--
+        }
+        return true
+    }
+
+    protected fun token(c: Cat) = format.token(c)
+
+    /** A rule and the matcher every token of a buffer reuses: one matcher per attempt is the lexer's main allocation. */
+    protected class BoundRule(
+        val rule: Rule,
+        buffer: CharSequence,
+    ) {
+        val matcher: Matcher = rule.pattern.matcher(buffer).useTransparentBounds(true).useAnchoringBounds(false)
+    }
+}
+
+open class FmtParserDefinition(
+    private val format: Format,
+) : ParserDefinition {
+    override fun createElement(node: ASTNode): PsiElement = FmtWord(node)
+
+    override fun createFile(viewProvider: FileViewProvider): PsiFile = FmtFile(viewProvider, format)
+
+    override fun createLexer(project: Project?): Lexer = format.lexer()
+
+    override fun createParser(project: Project?): PsiParser = FmtParser(format)
+
+    override fun getCommentTokens(): TokenSet = TokenSet.create(format.token(Cat.COMMENT))
+
+    override fun getFileNodeType() = format.fileElementType
+
+    /** None: names live in strings (`variable "region"`), and literal tokens are not offered for rename. */
+    override fun getStringLiteralElements(): TokenSet = TokenSet.EMPTY
+
+    override fun getWhitespaceTokens(): TokenSet = TokenSet.WHITE_SPACE
+}
+
+class FmtElementType(
+    name: String,
+    language: Language,
+) : IElementType(name, language)
+
+class FmtFile(
+    viewProvider: FileViewProvider,
+    val format: Format,
+) : PsiFileBase(viewProvider, format.language) {
+    override fun getFileType() = viewProvider.fileType
+
+    override fun toString() = "${format.displayName} file"
 }
 
 /** Name-holding tokens get a node: it carries the references and declarations the [Linker] found there. */
@@ -208,23 +224,7 @@ class FmtParser(
     }
 }
 
-open class FmtParserDefinition(
-    private val format: Format,
-) : ParserDefinition {
-    override fun createLexer(project: Project?): Lexer = format.lexer()
-
-    override fun createParser(project: Project?): PsiParser = FmtParser(format)
-
-    override fun getFileNodeType() = format.fileElementType
-
-    override fun getCommentTokens(): TokenSet = TokenSet.create(format.token(Cat.COMMENT))
-
-    /** None: names live in strings (`variable "region"`), and literal tokens are not offered for rename. */
-    override fun getStringLiteralElements(): TokenSet = TokenSet.EMPTY
-
-    override fun getWhitespaceTokens(): TokenSet = TokenSet.WHITE_SPACE
-
-    override fun createElement(node: ASTNode): PsiElement = FmtWord(node)
-
-    override fun createFile(viewProvider: FileViewProvider): PsiFile = FmtFile(viewProvider, format)
-}
+class FmtToken(
+    val cat: Cat,
+    language: Language,
+) : IElementType(cat.name, language)

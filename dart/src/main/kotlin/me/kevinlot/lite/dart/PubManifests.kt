@@ -12,9 +12,9 @@ class PubManifests : BuildManifests() {
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {
         val dir = manifest.parent
         return ModuleRoots(
+            excluded = dir.dirs(".dart_tool", "build"),
             sources = dir.dirs("lib", "bin"),
             tests = dir.dirs("test", "integration_test"),
-            excluded = dir.dirs(".dart_tool", "build"),
         )
     }
 }

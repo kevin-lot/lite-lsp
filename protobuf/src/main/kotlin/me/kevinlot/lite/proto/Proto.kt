@@ -39,22 +39,40 @@ import javax.swing.Icon
 import me.kevinlot.lite.proto.parser.PbTypes as E
 import me.kevinlot.lite.proto.upstream.ProtoTokenTypes as T
 
-object PbLanguage : Language("LiteProto") {
-    private fun readResolve(): Any = PbLanguage
+/**
+ * `a.b.C`: SymbolPath(SymbolPath(SymbolPath(a).b).C); each level refers to the symbol its path names
+ * (a package, a message…), the outermost one to what its context expects (a type, an extension field).
+ */
+private val BLANK = Regex("\\s")
 
-    override fun getDisplayName() = "Protocol Buffers"
-}
+private val IDENTIFIERS = TokenSet.create(T.IDENTIFIER_LITERAL)
 
-object PbFileType : LanguageFileType(PbLanguage) {
-    override fun getName() = "Protocol Buffers (Lite)"
+enum class Kind { PACKAGE, TYPE, SERVICE, FIELD, ENUM_VALUE, METHOD, ONEOF }
 
-    override fun getDisplayName() = "Protocol Buffers"
+data class Sym(
+    val fullName: String,
+    val element: PsiElement,
+    val kind: Kind,
+)
 
-    override fun getDescription() = "Protocol Buffers file"
+/** message, enum, service, group, oneof, field, enum value, rpc: named by their identifier. */
+class PbDefinition(
+    node: ASTNode,
+) : ASTWrapperPsiElement(node),
+    PsiNameIdentifierOwner {
+    /** Full name: `package.Outer.Inner` (enum values are siblings of their enum, as in protoc). */
+    val fullName: String? get() = PbResolver.fullNameOf(this)
 
-    override fun getDefaultExtension() = "proto"
+    override fun getName(): String? = nameIdentifier?.text
 
-    override fun getIcon(): Icon? = null
+    override fun getNameIdentifier(): PsiElement? = node.findChildByType(T.IDENTIFIER_LITERAL)?.psi
+
+    override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
+
+    override fun setName(name: String): PsiElement {
+        (nameIdentifier?.node as? LeafElement)?.replaceWithText(name) ?: throw IncorrectOperationException("No name")
+        return this
+    }
 }
 
 class PbFile(
@@ -65,28 +83,30 @@ class PbFile(
     override fun toString() = "Protocol Buffers file"
 }
 
-class PbParserDefinition : ParserDefinition {
-    override fun createLexer(project: Project?): Lexer = FlexAdapter(_ProtoLexer(null))
+/** `import "a/b.proto"`: the file. */
+class PbImportName(
+    node: ASTNode,
+) : ASTWrapperPsiElement(node) {
+    val path: String get() = text.trim().trim('"', '\'')
 
-    override fun createParser(project: Project?): PsiParser = PbParser()
+    override fun getReference(): PsiReference = PbImportReference(this)
+}
 
-    override fun getFileNodeType(): IFileElementType = FILE
+class PbImportReference(
+    element: PbImportName,
+) : PsiPolyVariantReferenceBase<PbImportName>(
+        element,
+        TextRange(1, maxOf(1, element.textLength - 1)),
+        true,
+    ) {
+    override fun handleElementRename(newElementName: String): PsiElement = element
 
-    override fun getCommentTokens(): TokenSet = COMMENTS
-
-    override fun getStringLiteralElements(): TokenSet = TokenSet.create(T.STRING_LITERAL)
-
-    override fun getWhitespaceTokens(): TokenSet = TokenSet.WHITE_SPACE
-
-    override fun createElement(node: ASTNode): PsiElement = when (node.elementType) {
-        in DEFINITIONS -> PbDefinition(node)
-        E.SYMBOL_PATH -> PbSymbolPath(node)
-        E.IMPORT_NAME -> PbImportName(node)
-        else -> ASTWrapperPsiElement(node)
+    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
+        return PsiElementResolveResult.createResults(listOfNotNull(PbResolver.importedFile(element.containingFile, element.path)))
     }
+}
 
-    override fun createFile(viewProvider: FileViewProvider): PsiFile = PbFile(viewProvider)
-
+class PbParserDefinition : ParserDefinition {
     companion object {
         val FILE = IFileElementType("LITE_PROTO_FILE", PbLanguage)
         val COMMENTS: TokenSet = TokenSet.create(T.LINE_COMMENT, T.BLOCK_COMMENT)
@@ -103,36 +123,28 @@ class PbParserDefinition : ParserDefinition {
             E.SERVICE_STREAM,
         )
     }
-}
 
-// ---------------------------------------------------------------- PSI
-
-/** message, enum, service, group, oneof, field, enum value, rpc: named by their identifier. */
-class PbDefinition(
-    node: ASTNode,
-) : ASTWrapperPsiElement(node),
-    PsiNameIdentifierOwner {
-    override fun getNameIdentifier(): PsiElement? = node.findChildByType(T.IDENTIFIER_LITERAL)?.psi
-
-    override fun getName(): String? = nameIdentifier?.text
-
-    override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
-
-    override fun setName(name: String): PsiElement {
-        (nameIdentifier?.node as? LeafElement)?.replaceWithText(name) ?: throw IncorrectOperationException("No name")
-        return this
+    override fun createElement(node: ASTNode): PsiElement = when (node.elementType) {
+        in DEFINITIONS -> PbDefinition(node)
+        E.SYMBOL_PATH -> PbSymbolPath(node)
+        E.IMPORT_NAME -> PbImportName(node)
+        else -> ASTWrapperPsiElement(node)
     }
 
-    /** Full name: `package.Outer.Inner` (enum values are siblings of their enum, as in protoc). */
-    val fullName: String? get() = PbResolver.fullNameOf(this)
-}
+    override fun createFile(viewProvider: FileViewProvider): PsiFile = PbFile(viewProvider)
 
-/**
- * `a.b.C`: SymbolPath(SymbolPath(SymbolPath(a).b).C); each level refers to the symbol its path names
- * (a package, a message…), the outermost one to what its context expects (a type, an extension field).
- */
-private val BLANK = Regex("\\s")
-private val IDENTIFIERS = TokenSet.create(T.IDENTIFIER_LITERAL)
+    override fun createLexer(project: Project?): Lexer = FlexAdapter(_ProtoLexer(null))
+
+    override fun createParser(project: Project?): PsiParser = PbParser()
+
+    override fun getCommentTokens(): TokenSet = COMMENTS
+
+    override fun getFileNodeType(): IFileElementType = FILE
+
+    override fun getStringLiteralElements(): TokenSet = TokenSet.create(T.STRING_LITERAL)
+
+    override fun getWhitespaceTokens(): TokenSet = TokenSet.WHITE_SPACE
+}
 
 class PbSymbolPath(
     node: ASTNode,
@@ -143,59 +155,43 @@ class PbSymbolPath(
     override fun getReference(): PsiReference? = nameElement?.let { PbSymbolReference(this) }
 }
 
-/** `import "a/b.proto"`: the file. */
-class PbImportName(
-    node: ASTNode,
-) : ASTWrapperPsiElement(node) {
-    val path: String get() = text.trim().trim('"', '\'')
-
-    override fun getReference(): PsiReference = PbImportReference(this)
-}
-
 class PbSymbolReference(
     element: PbSymbolPath,
 ) : PsiPolyVariantReferenceBase<PbSymbolPath>(
         element,
         element.nameElement?.let { TextRange.from(it.startOffsetInParent, it.textLength) } ?: TextRange.EMPTY_RANGE,
     ) {
-    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        return PsiElementResolveResult.createResults(PbResolver.resolve(element))
-    }
-
     override fun handleElementRename(newElementName: String): PsiElement {
         (element.nameElement?.node as? LeafElement)?.replaceWithText(newElementName)
         return element
     }
-}
 
-class PbImportReference(
-    element: PbImportName,
-) : PsiPolyVariantReferenceBase<PbImportName>(
-        element,
-        TextRange(1, maxOf(1, element.textLength - 1)),
-        true,
-    ) {
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        return PsiElementResolveResult.createResults(listOfNotNull(PbResolver.importedFile(element.containingFile, element.path)))
+        return PsiElementResolveResult.createResults(PbResolver.resolve(element))
     }
-
-    override fun handleElementRename(newElementName: String): PsiElement = element
 }
 
-// ---------------------------------------------------------------- resolution
+object PbFileType : LanguageFileType(PbLanguage) {
+    override fun getDefaultExtension() = "proto"
 
-enum class Kind { PACKAGE, TYPE, SERVICE, FIELD, ENUM_VALUE, METHOD, ONEOF }
+    override fun getDescription() = "Protocol Buffers file"
 
-data class Sym(
-    val fullName: String,
-    val element: PsiElement,
-    val kind: Kind,
-)
+    override fun getDisplayName() = "Protocol Buffers"
+
+    override fun getIcon(): Icon? = null
+
+    override fun getName() = "Protocol Buffers (Lite)"
+}
+
+object PbLanguage : Language("LiteProto") {
+    override fun getDisplayName() = "Protocol Buffers"
+
+    private fun readResolve(): Any = PbLanguage
+}
 
 /**
- * protoc's rules: names are package-qualified; a relative name is searched from the innermost scope
- * (`pkg.Outer.Inner`) outwards, its first component deciding the scope; `.a.b.C` is absolute. Visible
- * symbols are the file's and those of the files it imports (transitively).
+ * protoc's rules: names are package-qualified, and `.a.b.C` is absolute. A relative name searches from the innermost scope out.
+ * The visible symbols are those of the file and of the files it imports, transitively.
  */
 object PbResolver {
     private val GUARD = RecursionGuard(16)
@@ -226,16 +222,24 @@ object PbResolver {
         "bytes",
     )
 
-    private fun join(
-        a: String,
-        b: String,
-    ): String {
-        if (a.isEmpty()) return b
-        return "$a.$b"
-    }
+    fun fullNameOf(def: PbDefinition): String? = fullNames(def.containingFile)[def]
 
-    private fun packageOf(file: PsiFile): String {
-        return file.node.findChildByType(E.PACKAGE_STATEMENT)?.findChildByType(E.PACKAGE_NAME)?.text?.replace(BLANK, "").orEmpty()
+    /** Imports are relative to a proto root: the file's folder or one of its parents, up to the content root. */
+    fun importedFile(
+        from: PsiFile,
+        path: String,
+    ): PsiFile? {
+        val vf = from.originalFile.virtualFile ?: return null
+        val root = ProjectFileIndex.getInstance(from.project).getContentRootForFile(vf)
+        var dir = vf.parent
+        while (dir != null) {
+            dir.findFileByRelativePath(path)?.let { return PsiManager.getInstance(from.project).findFile(it) }
+            if (dir == root) break
+            dir = dir.parent
+        }
+        // well-known types bundled with the plugin (google/protobuf/timestamp.proto…)
+        val bundled = PbResolver::class.java.getResource("/include/$path")?.let { com.intellij.openapi.vfs.VfsUtil.findFileByURL(it) }
+        return bundled?.let { PsiManager.getInstance(from.project).findFile(it) }
     }
 
     /** Symbols declared by [file] itself. */
@@ -308,57 +312,6 @@ object PbResolver {
         }
     }
 
-    /** The file and every file it imports, transitively. */
-    fun visibleFiles(file: PsiFile): List<PsiFile> {
-        val seen = LinkedHashSet<PsiFile>()
-
-        fun visit(
-            f: PsiFile,
-            depth: Int,
-        ) {
-            if (!seen.add(f) || depth > 12) return
-            PsiTreeUtil.findChildrenOfType(f, PbImportName::class.java).forEach { i ->
-                importedFile(f, i.path)?.let { visit(it, depth + 1) }
-            }
-        }
-        visit(file, 0)
-        return seen.toList()
-    }
-
-    fun table(file: PsiFile): Map<String, List<Sym>> {
-        return CachedValuesManager.getCachedValue(
-            file,
-            TABLE,
-        ) {
-            CachedValueProvider.Result.create(
-                visibleFiles(file).flatMap { ownSymbols(it) }.groupBy { it.fullName },
-                PsiModificationTracker.MODIFICATION_COUNT,
-            )
-        }
-    }
-
-    /** The first full name of each symbol of [file] (a group is a type, then a field). */
-    private fun fullNames(file: PsiFile): Map<PsiElement, String> {
-        return CachedValuesManager.getCachedValue(
-            file,
-            FULL_NAMES,
-        ) {
-            val names = ownSymbols(file).distinctBy { it.element }.associate { it.element to it.fullName }
-            CachedValueProvider.Result.create(names, PsiModificationTracker.MODIFICATION_COUNT)
-        }
-    }
-
-    fun fullNameOf(def: PbDefinition): String? = fullNames(def.containingFile)[def]
-
-    /** `pkg.Outer.Inner` for an element inside `message Inner` inside `message Outer`. */
-    private fun scopeOf(e: PsiElement): String {
-        val file = e.containingFile
-        val enclosing = generateSequence(e.parent) { it.parent }
-            .takeWhile { it !is PsiFile }
-            .firstOrNull { it.node.elementType == E.MESSAGE_DEFINITION || it.node.elementType == E.GROUP_DEFINITION } as? PbDefinition
-        return enclosing?.fullName ?: packageOf(file)
-    }
-
     fun resolve(path: PbSymbolPath): List<PsiElement> {
         return GUARD.run(
             emptyList(),
@@ -398,26 +351,69 @@ object PbResolver {
         }
     }
 
+    fun table(file: PsiFile): Map<String, List<Sym>> {
+        return CachedValuesManager.getCachedValue(
+            file,
+            TABLE,
+        ) {
+            CachedValueProvider.Result.create(
+                visibleFiles(file).flatMap { ownSymbols(it) }.groupBy { it.fullName },
+                PsiModificationTracker.MODIFICATION_COUNT,
+            )
+        }
+    }
+
+    /** The file and every file it imports, transitively. */
+    fun visibleFiles(file: PsiFile): List<PsiFile> {
+        val seen = LinkedHashSet<PsiFile>()
+
+        fun visit(
+            f: PsiFile,
+            depth: Int,
+        ) {
+            if (!seen.add(f) || depth > 12) return
+            PsiTreeUtil.findChildrenOfType(f, PbImportName::class.java).forEach { i ->
+                importedFile(f, i.path)?.let { visit(it, depth + 1) }
+            }
+        }
+        visit(file, 0)
+        return seen.toList()
+    }
+
     /** `a.b.c`, `a.b`, `a`, then the root scope. */
     private fun enclosingScopes(scope: String): Sequence<String> {
         return generateSequence(scope) { s -> s.takeIf { it.isNotEmpty() }?.substringBeforeLast('.', "") }
     }
 
-    /** Imports are relative to a proto root: the file's folder or one of its parents, up to the content root. */
-    fun importedFile(
-        from: PsiFile,
-        path: String,
-    ): PsiFile? {
-        val vf = from.originalFile.virtualFile ?: return null
-        val root = ProjectFileIndex.getInstance(from.project).getContentRootForFile(vf)
-        var dir = vf.parent
-        while (dir != null) {
-            dir.findFileByRelativePath(path)?.let { return PsiManager.getInstance(from.project).findFile(it) }
-            if (dir == root) break
-            dir = dir.parent
+    /** The first full name of each symbol of [file] (a group is a type, then a field). */
+    private fun fullNames(file: PsiFile): Map<PsiElement, String> {
+        return CachedValuesManager.getCachedValue(
+            file,
+            FULL_NAMES,
+        ) {
+            val names = ownSymbols(file).distinctBy { it.element }.associate { it.element to it.fullName }
+            CachedValueProvider.Result.create(names, PsiModificationTracker.MODIFICATION_COUNT)
         }
-        // well-known types bundled with the plugin (google/protobuf/timestamp.proto…)
-        val bundled = PbResolver::class.java.getResource("/include/$path")?.let { com.intellij.openapi.vfs.VfsUtil.findFileByURL(it) }
-        return bundled?.let { PsiManager.getInstance(from.project).findFile(it) }
+    }
+
+    private fun join(
+        a: String,
+        b: String,
+    ): String {
+        if (a.isEmpty()) return b
+        return "$a.$b"
+    }
+
+    private fun packageOf(file: PsiFile): String {
+        return file.node.findChildByType(E.PACKAGE_STATEMENT)?.findChildByType(E.PACKAGE_NAME)?.text?.replace(BLANK, "").orEmpty()
+    }
+
+    /** `pkg.Outer.Inner` for an element inside `message Inner` inside `message Outer`. */
+    private fun scopeOf(e: PsiElement): String {
+        val file = e.containingFile
+        val enclosing = generateSequence(e.parent) { it.parent }
+            .takeWhile { it !is PsiFile }
+            .firstOrNull { it.node.elementType == E.MESSAGE_DEFINITION || it.node.elementType == E.GROUP_DEFINITION } as? PbDefinition
+        return enclosing?.fullName ?: packageOf(file)
     }
 }

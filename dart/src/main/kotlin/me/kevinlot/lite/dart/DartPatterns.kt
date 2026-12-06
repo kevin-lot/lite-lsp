@@ -9,6 +9,22 @@ import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
 object DartPatterns {
     private val WRAPPING = setOf(T.LOGICAL_AND_PATTERN, T.LOGICAL_OR_PATTERN, T.PARENTHESIZED_PATTERN, T.UNARY_PATTERN)
 
+    /** The type of the value [pattern] is matched against: the value of the declaration, loop, `switch` or `case` it is in. */
+    fun matched(pattern: PsiElement): DartType? {
+        val holder = pattern.parent ?: return null
+        return when (holder.elementType) {
+            T.FOR_IN_PART -> DartTypes.of(holder.lastChild)?.arguments?.firstOrNull()
+            T.IF_ELEMENT, T.IF_STATEMENT -> DartTypes.of(holder.children.firstOrNull())
+            T.LIST_PATTERN_ELEMENT -> matched(holder.parent ?: return null)?.arguments?.firstOrNull()
+            T.MAP_PATTERN_ENTRY -> matched(holder.parent ?: return null)?.arguments?.getOrNull(1)
+            T.PATTERN_FIELD -> target(holder)?.let { (member, owner) -> DartTypes.declared(member, owner) }
+            T.PATTERN_VARIABLE_DECLARATION -> DartTypes.of(holder.lastChild)
+            T.SWITCH_CASE, T.SWITCH_EXPRESSION_CASE -> DartTypes.of(holder.parent?.children?.firstOrNull())
+            in WRAPPING -> matched(holder)
+            else -> null
+        }
+    }
+
     /** The field [name] of [record], `$1` being its first positional one: its name, else its type or its value. */
     fun recordField(
         record: DartType,
@@ -29,22 +45,6 @@ object DartPatterns {
         val (named, positional) = node.childrenOf(T.RECORD_FIELD).partition { it.child(T.COLON) != null }
         if (index != null) return positional.getOrNull(index - 1)?.lastChild
         return named.map { it.firstChild }.firstOrNull { it?.text == name }
-    }
-
-    /** The type of the value [pattern] is matched against: the value of the declaration, loop, `switch` or `case` it is in. */
-    fun matched(pattern: PsiElement): DartType? {
-        val holder = pattern.parent ?: return null
-        return when (holder.elementType) {
-            T.FOR_IN_PART -> DartTypes.of(holder.lastChild)?.arguments?.firstOrNull()
-            T.IF_ELEMENT, T.IF_STATEMENT -> DartTypes.of(holder.children.firstOrNull())
-            T.LIST_PATTERN_ELEMENT -> matched(holder.parent ?: return null)?.arguments?.firstOrNull()
-            T.MAP_PATTERN_ENTRY -> matched(holder.parent ?: return null)?.arguments?.getOrNull(1)
-            T.PATTERN_FIELD -> target(holder)?.let { (member, owner) -> DartTypes.declared(member, owner) }
-            T.PATTERN_VARIABLE_DECLARATION -> DartTypes.of(holder.lastChild)
-            T.SWITCH_CASE, T.SWITCH_EXPRESSION_CASE -> DartTypes.of(holder.parent?.children?.firstOrNull())
-            in WRAPPING -> matched(holder)
-            else -> null
-        }
     }
 
     /** What [field] of a record or object pattern reads: `n: var x` and `:n` read `n`, a bare `var x` the next positional field. */

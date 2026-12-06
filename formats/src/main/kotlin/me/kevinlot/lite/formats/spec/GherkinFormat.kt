@@ -27,15 +27,47 @@ import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.ranges
 import java.util.TreeSet
 
+/** The pattern of a step definition: where it is written, and what it accepts. */
+class StepDefinition(
+    val file: VirtualFile,
+    val offset: Int,
+    val length: Int,
+    val matches: (String) -> Boolean,
+)
+
+/** Where a click on a step lands: the pattern itself, in a file of any language (a plain-text file has no element there). */
+class StepPattern(
+    private val file: PsiFile,
+    private val offset: Int,
+    private val length: Int,
+) : FakePsiElement() {
+    override fun equals(other: Any?) = other is StepPattern && other.file == file && other.offset == offset
+
+    override fun getName(): String = file.text.substring(offset, offset + length)
+
+    override fun getParent(): PsiElement = file
+
+    override fun getText(): String = name
+
+    override fun getTextOffset() = offset
+
+    override fun getTextRange() = TextRange(offset, offset + length)
+
+    override fun hashCode() = 31 * file.hashCode() + offset
+
+    override fun isValid() = file.isValid
+}
+
 /**
- * Gherkin (`.feature`, English and French keywords): a step → its definition in the code (Cucumber for Rust, JVM,
- * JavaScript, Go, .NET; behave and pytest-bdd), matched as a Cucumber expression or a regular expression;
- * `<name>` of a scenario outline (in a step, its doc string or its table) → its column in `Examples`.
+ * Gherkin (English, French): a step → its definition in the code (Cucumber, behave, pytest-bdd), as an expression or a regex.
+ * `<name>` of a scenario outline → its column in `Examples`.
  */
 object Gherkin : Format("Gherkin", "Gherkin", "feature") {
+    private const val CELL = """(?<=\|[ \t]{0,60})(?:\\[^\n]|[^|\s])[^|\\\n]*?(?:\\[^\n][^|\\\n]*?)*?(?=[ \t]*\|)"""
+    private const val DOC_STRING = "\"\"\"[\\s\\S]*?(?:\"\"\"|\\z)|```[\\s\\S]*?(?:```|\\z)"
+
     override val lineComment = "#"
     override val nameCategories = setOf(Cat.KEY, Cat.STRING, Cat.VARIABLE, Cat.WORD)
-
     private val SCENARIOS = listOf(
         "Background",
         "Contexte",
@@ -48,6 +80,7 @@ object Gherkin : Format("Gherkin", "Gherkin", "feature") {
         "Scenario Template",
         "Scénario",
     )
+
     private val TABLES = listOf("Examples", "Exemples", "Scenarios")
     private val BLOCKS = (SCENARIOS + TABLES + listOf("Ability", "Business Need", "Feature", "Fonctionnalité", "Règle", "Rule"))
         .sortedByDescending { it.length }
@@ -89,8 +122,6 @@ object Gherkin : Format("Gherkin", "Gherkin", "feature") {
         "Étant donnés",
     )
     private val STEPS = STEP_KEYWORDS.sortedByDescending { it.length }.joinToString("|")
-    private const val CELL = """(?<=\|[ \t]{0,60})(?:\\[^\n]|[^|\s])[^|\\\n]*?(?:\\[^\n][^|\\\n]*?)*?(?=[ \t]*\|)"""
-    private const val DOC_STRING = "\"\"\"[\\s\\S]*?(?:\"\"\"|\\z)|```[\\s\\S]*?(?:```|\\z)"
 
     private val DEAD_TEXT = Regex("""(?m)^[ \t]*(?:#[^\n]*|$DOC_STRING)""")
     private val EXAMPLES = Regex(
@@ -165,8 +196,6 @@ object Gherkin : Format("Gherkin", "Gherkin", "feature") {
             return Links(decls = columns, refs = placeholders + definitions)
         }
 
-        override fun scope(file: PsiFile): List<PsiFile> = listOf(file)
-
         /** A word of a step leads to the pattern of its definition, wherever the code is. */
         override fun resolve(
             file: PsiFile,
@@ -182,48 +211,20 @@ object Gherkin : Format("Gherkin", "Gherkin", "feature") {
                 }
                 .distinct()
         }
+
+        override fun scope(file: PsiFile): List<PsiFile> = listOf(file)
     }
 }
 
-/** The pattern of a step definition: where it is written, and what it accepts. */
-class StepDefinition(
-    val file: VirtualFile,
-    val offset: Int,
-    val length: Int,
-    val matches: (String) -> Boolean,
-)
-
-/** Where a click on a step lands: the pattern itself, in a file of any language (a plain-text file has no element there). */
-class StepPattern(
-    private val file: PsiFile,
-    private val offset: Int,
-    private val length: Int,
-) : FakePsiElement() {
-    override fun equals(other: Any?) = other is StepPattern && other.file == file && other.offset == offset
-
-    override fun getName(): String = file.text.substring(offset, offset + length)
-
-    override fun getParent(): PsiElement = file
-
-    override fun getText(): String = name
-
-    override fun getTextOffset() = offset
-
-    override fun getTextRange() = TextRange(offset, offset + length)
-
-    override fun hashCode() = 31 * file.hashCode() + offset
-
-    override fun isValid() = file.isValid
-}
-
 object StepDefinitions {
+    private const val MAX_FILES = 2000
+
+    private const val STRING = """"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"|'[^'\\\n]*+(?:\\.[^'\\\n]*+)*+'|`[^`\n]*+`|""" +
+        """/[^/\\\n]*+(?:\\.[^/\\\n]*+)*+/"""
     private val CACHE = Key.create<CachedValue<List<StepDefinition>>>("lite.gherkin.steps")
 
     /** A word found in every file defining steps, whatever the library. */
     private val LIBRARIES = listOf("behave", "cucumber", "godog", "pytest_bdd", "Reqnroll", "TechTalk")
-    private const val MAX_FILES = 2000
-    private const val STRING = """"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"|'[^'\\\n]*+(?:\\.[^'\\\n]*+)*+'|`[^`\n]*+`|""" +
-        """/[^/\\\n]*+(?:\\.[^/\\\n]*+)*+/"""
 
     /** Cucumber-JVM names an annotation after its keyword, without spaces and apostrophes (`@Etantdonnéque`). */
     private val FUNCTIONS = (
@@ -242,6 +243,19 @@ object StepDefinitions {
         return CachedValuesManager.getManager(project).getCachedValue(project, CACHE, {
             CachedValueProvider.Result.create(collect(project), PsiModificationTracker.MODIFICATION_COUNT)
         }, false)
+    }
+
+    /** The alternatives of a word (`cat/dog`), or the word as written: a `parse` format has no alternation. */
+    private fun alternation(word: List<Part>): String {
+        val written = word.joinToString("") { it.regex }
+        if (word.none { it.kind == Kind.SLASH }) return written
+        return (
+            word.runs(Kind.SLASH).map { alternative ->
+                alternative.joinToString("") { it.regex }
+            } +
+                written
+        )
+            .joinToString("|", "(?:", ")")
     }
 
     private fun collect(project: Project): List<StepDefinition> {
@@ -291,13 +305,6 @@ object StepDefinitions {
         }
     }
 
-    private enum class Kind { BOUNDARY, SLASH, TEXT }
-
-    private class Part(
-        val regex: String,
-        val kind: Kind = Kind.TEXT,
-    )
-
     /** A Cucumber expression (`{string}`, `{int}`, `cucumber(s)`, `cat/dog`) or a `parse` format (`{name:d}`) as a regular expression. */
     private fun expression(text: String): Regex {
         val parts = EXPRESSION_PART.findAll(text).map(::part).toList()
@@ -323,18 +330,12 @@ object StepDefinitions {
         }
     }
 
-    /** The alternatives of a word (`cat/dog`), or the word as written: a `parse` format has no alternation. */
-    private fun alternation(word: List<Part>): String {
-        val written = word.joinToString("") { it.regex }
-        if (word.none { it.kind == Kind.SLASH }) return written
-        return (
-            word.runs(Kind.SLASH).map { alternative ->
-                alternative.joinToString("") { it.regex }
-            } +
-                written
-        )
-            .joinToString("|", "(?:", ")")
-    }
+    private enum class Kind { BOUNDARY, SLASH, TEXT }
+
+    private class Part(
+        val regex: String,
+        val kind: Kind = Kind.TEXT,
+    )
 
     /** The runs of parts between those of [kind], which are left out. */
     private fun List<Part>.runs(kind: Kind): List<List<Part>> {

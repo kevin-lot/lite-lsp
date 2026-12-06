@@ -61,71 +61,43 @@ class RsInheritanceTest : BasePlatformTestCase() {
         fn holder(_: &dyn Shape, _: Vec<Box<dyn Convert<Kind>>>) {}
         """.trimIndent()
 
+    private val renamedImpl =
+        """
+        use crate::api::Api;
+        pub struct A;
+        pub struct B<T>(T);
+        pub struct Other;
+        impl Api for A { fn run(&self) {} }
+        impl<T> Api for B<T> { fn run(&self) {} }
+        impl Other { fn run(&self) {} }
+        fn f(a: A, b: B<u8>, o: Other, d: &dyn Api) { a.run(); b.run(); o.run(); d.run(); Api::run(&a); <A as Api>::run(&a); }
+        """.trimIndent()
+
+    private val renamedImplAfter = renamedImpl
+        .replace("run", "start")
+        .replace("Other { fn start", "Other { fn run")
+        .replace("o.start", "o.run")
+
     private val resolve get() = MarkedResolve(myFixture)
 
-    private fun setup(): PsiFile {
-        myFixture.addFileToProject("src/lib.rs", "mod api; mod shapes;")
-        myFixture.addFileToProject("src/shapes.rs", shapes)
-        return myFixture.addFileToProject("src/api.rs", api)
+    fun `test an impl block is listed by its header and opens on impl`() {
+        val code = "trait Tr<T> {}\nstruct S;\n/// doc\n#[cfg(test)]\nunsafe impl<T>\n    Tr<T> for S\nwhere T: Copy {}"
+        val file = myFixture.configureByText("lib.rs", code)
+        val impl = DefinitionsScopedSearch.search(file.named("Tr")).findAll().single() as RsImplItem
+        assertEquals("impl<T> Tr<T> for S where T: Copy", impl.presentation.presentableText)
+        assertEquals("lib.rs", impl.presentation.locationString)
+        assertEquals(file.text.indexOf("impl"), impl.textOffset)
     }
 
-    private fun shapesFile(): PsiFile = psiManager.findFile(myFixture.findFileInTempDir("src/shapes.rs"))!!
-
-    private fun PsiElement.named(
-        name: String,
-        index: Int = 0,
-    ): RsNamedElement = PsiTreeUtil.findChildrenOfType(this, RsNamedElement::class.java).filter { it.name == name }[index]
-
-    private fun header(element: PsiElement): String = (element as? RsImplItem)?.header ?: element.text.substringBefore('{').trim()
-
-    private fun implementations(element: PsiElement): List<String> {
-        return DefinitionsScopedSearch.search(element).findAll().map(::header).sorted()
+    fun `test click on an implementing function goes to the trait function`() {
+        myFixture.configureByText("lib.rs", "trait Api { fn run(&self); }\nstruct Impl;\nimpl Api for Impl { fn ru<caret>n(&self) {} }")
+        val targets = GotoDeclarationAction.findAllTargetElements(project, myFixture.editor, myFixture.caretOffset)
+        assertEquals(listOf("fn run(&self);"), targets.map { it.text })
     }
 
-    /** `impl header :: item`, to tell the items of one impl block from another's. */
-    private fun memberImplementations(element: PsiElement): List<String> {
-        return DefinitionsScopedSearch
-            .search(element)
-            .findAll()
-            .map { "${header(it.ancestor(RsElementTypes.IMPL_ITEM)!!)} :: ${it.text.substringBefore('{').substringBefore('=').trim()}" }
-            .sorted()
-    }
-
-    private fun text(path: String): String = psiManager.findFile(myFixture.findFileInTempDir(path))!!.text
-
-    // ---------------------------------------------------------------- go to implementation
-
-    fun `test implementations of a trait are its impl blocks and sub-traits`() {
-        val shape = setup().named("Shape")
-        val expected = listOf(
-            "impl Shape for Square",
-            "impl<T> crate::api::Shape for Wrap<T> where T: Shape,",
-            "pub trait Cube: Solid",
-            "pub trait Solid: Shape",
-        )
-        assertEquals(expected, implementations(shape))
-    }
-
-    fun `test implementations of a generic trait leave out its type arguments and bounds`() {
-        val convert = setup().named("Convert")
-        assertEquals(listOf("impl Convert<Square> for Kind", "impl<T> Convert<T> for Wrap<T>"), implementations(convert))
-    }
-
-    fun `test implementations of a trait honour the scope`() {
-        val shape = setup().named("Shape")
-        val onlyApi = GlobalSearchScope.fileScope(shape.containingFile)
-        val found = DefinitionsScopedSearch.search(shape, onlyApi).findAll().map(::header).sorted()
-        assertEquals(listOf("pub trait Cube: Solid", "pub trait Solid: Shape"), found)
-    }
-
-    fun `test implementations of a trait function skip the inherent one`() {
-        val area = setup().named("area")
-        val expected = listOf(
-            "impl Shape for Square :: fn area(&self) -> f64",
-            "impl<T> crate::api::Shape for Wrap<T> where T: Shape, :: fn area(&self) -> f64",
-        )
-        assertEquals(expected, memberImplementations(area))
-    }
+    fun `test function missing from the trait resolves to nothing`() = resolve.none(
+        "src/lib.rs" to "trait Tr { fn run(&self); } struct S; impl Tr for S { fn <ref>walk(&self) {} }",
+    )
 
     fun `test implementations of a default function`() {
         val name = setup().named("name")
@@ -141,14 +113,9 @@ class RsInheritanceTest : BasePlatformTestCase() {
         assertEquals(expected, memberImplementations(convert))
     }
 
-    fun `test implementations of an associated const and type`() {
-        val file = setup()
-        val impls = listOf("impl Shape for Square", "impl<T> crate::api::Shape for Wrap<T> where T: Shape,")
-        assertEquals(
-            listOf("${impls[0]} :: const SIDES: u32", "${impls[1]} :: const SIDES: u32"),
-            memberImplementations(file.named("SIDES")),
-        )
-        assertEquals(listOf("${impls[0]} :: type Unit", "${impls[1]} :: type Unit"), memberImplementations(file.named("Unit")))
+    fun `test implementations of a generic trait leave out its type arguments and bounds`() {
+        val convert = setup().named("Convert")
+        assertEquals(listOf("impl Convert<Square> for Kind", "impl<T> Convert<T> for Wrap<T>"), implementations(convert))
     }
 
     fun `test implementations of a struct and an enum are their impl blocks`() {
@@ -160,10 +127,75 @@ class RsInheritanceTest : BasePlatformTestCase() {
         assertEquals(wrap, implementations(file.named("Wrap")))
     }
 
+    fun `test implementations of a trait are its impl blocks and sub-traits`() {
+        val shape = setup().named("Shape")
+        val expected = listOf(
+            "impl Shape for Square",
+            "impl<T> crate::api::Shape for Wrap<T> where T: Shape,",
+            "pub trait Cube: Solid",
+            "pub trait Solid: Shape",
+        )
+        assertEquals(expected, implementations(shape))
+    }
+
+    fun `test implementations of a trait function skip the inherent one`() {
+        val area = setup().named("area")
+        val expected = listOf(
+            "impl Shape for Square :: fn area(&self) -> f64",
+            "impl<T> crate::api::Shape for Wrap<T> where T: Shape, :: fn area(&self) -> f64",
+        )
+        assertEquals(expected, memberImplementations(area))
+    }
+
+    fun `test implementations of a trait honour the scope`() {
+        val shape = setup().named("Shape")
+        val onlyApi = GlobalSearchScope.fileScope(shape.containingFile)
+        val found = DefinitionsScopedSearch.search(shape, onlyApi).findAll().map(::header).sorted()
+        assertEquals(listOf("pub trait Cube: Solid", "pub trait Solid: Shape"), found)
+    }
+
     fun `test implementations of a union`() {
         val file = myFixture.configureByText("lib.rs", "union Bits { a: u32, b: f32 }\nimpl Bits { fn zero() {} }")
         assertEquals(listOf("impl Bits"), implementations(file.named("Bits")))
     }
+
+    fun `test implementations of an associated const and type`() {
+        val file = setup()
+        val impls = listOf("impl Shape for Square", "impl<T> crate::api::Shape for Wrap<T> where T: Shape,")
+        assertEquals(
+            listOf("${impls[0]} :: const SIDES: u32", "${impls[1]} :: const SIDES: u32"),
+            memberImplementations(file.named("SIDES")),
+        )
+        assertEquals(listOf("${impls[0]} :: type Unit", "${impls[1]} :: type Unit"), memberImplementations(file.named("Unit")))
+    }
+
+    fun `test implementing const points to the trait const`() = resolve.check(
+        "src/lib.rs" to "trait Tr { const <def>N: u8; fn N() {} } struct S; impl Tr for S { const <ref>N: u8 = 1; }",
+    )
+
+    fun `test implementing function of a generic trait`() = resolve.check(
+        "src/lib.rs" to
+            "trait Tr<T> { fn <def>get(&self) -> T; } struct W<T>(T); impl<T> Tr<T> for W<T> { fn <ref>get(&self) -> T { todo!() } }",
+    )
+
+    fun `test implementing function points to the trait function`() = resolve.check(
+        "src/lib.rs" to "mod api; mod imp;",
+        "src/api.rs" to "pub trait Shape { fn <def>area(&self); }",
+        "src/imp.rs" to "use crate::api::Shape; struct S; impl Shape for S { fn <ref>area(&self) {} }",
+    )
+
+    fun `test implementing function through an aliased trait`() = resolve.check(
+        "src/lib.rs" to
+            "mod m { pub trait Tr { fn <def>run(&self); } } use m::Tr as Other; struct S; impl Other for S { fn <ref>run(&self) {} }",
+    )
+
+    fun `test implementing type points to the trait type`() = resolve.check(
+        "src/lib.rs" to "trait Tr { type <def>Out; } struct S; impl Tr for S { type <ref>Out = u8; }",
+    )
+
+    fun `test inherent function has no reference to the trait function`() = resolve.noReference(
+        "src/lib.rs" to "trait Tr { fn run(&self); } struct S; impl S { fn <ref>run(&self) {} } impl Tr for S { fn run(&self) {} }",
+    )
 
     fun `test inherent items and plain functions have no implementation`() {
         setup()
@@ -172,60 +204,57 @@ class RsInheritanceTest : BasePlatformTestCase() {
         assertEmpty(implementations(file.named("holder")))
     }
 
-    fun `test an impl block is listed by its header and opens on impl`() {
-        val code = "trait Tr<T> {}\nstruct S;\n/// doc\n#[cfg(test)]\nunsafe impl<T>\n    Tr<T> for S\nwhere T: Copy {}"
-        val file = myFixture.configureByText("lib.rs", code)
-        val impl = DefinitionsScopedSearch.search(file.named("Tr")).findAll().single() as RsImplItem
-        assertEquals("impl<T> Tr<T> for S where T: Copy", impl.presentation.presentableText)
-        assertEquals("lib.rs", impl.presentation.locationString)
-        assertEquals(file.text.indexOf("impl"), impl.textOffset)
+    fun `test rename from an implementation renames the trait and the other implementations`() {
+        myFixture.addFileToProject("src/lib.rs", "mod api; mod imp;")
+        myFixture.addFileToProject("src/api.rs", "pub trait Api { fn run(&self); }\npub fn g<T: Api>(t: T) { t.run(); }")
+        myFixture.addFileToProject("src/imp.rs", renamedImpl)
+        myFixture.configureFromTempProjectFile("src/imp.rs")
+        myFixture.editor.caretModel.moveToOffset(myFixture.file.text.indexOf("fn run", myFixture.file.text.indexOf("impl<T>")) + 4)
+        myFixture.renameElementAtCaret("start")
+        myFixture.checkResult(renamedImplAfter)
+        assertEquals("pub trait Api { fn start(&self); }\npub fn g<T: Api>(t: T) { t.start(); }", text("src/api.rs"))
     }
 
-    // ---------------------------------------------------------------- implementing item -> trait item
+    fun `test rename from the trait renames the implementations and the calls`() {
+        myFixture.addFileToProject("src/lib.rs", "mod api; mod imp;")
+        myFixture.addFileToProject("src/imp.rs", renamedImpl)
+        myFixture.addFileToProject("src/api.rs", "pub trait Api { fn run(&self); }\npub fn g<T: Api>(t: T) { t.run(); }")
+        myFixture.configureFromTempProjectFile("src/api.rs")
+        myFixture.editor.caretModel.moveToOffset(myFixture.file.text.indexOf("run") + 1)
+        myFixture.renameElementAtCaret("start")
+        myFixture.checkResult("pub trait Api { fn start(&self); }\npub fn g<T: Api>(t: T) { t.start(); }")
+        assertEquals(renamedImplAfter, text("src/imp.rs"))
+    }
 
-    fun `test implementing function points to the trait function`() = resolve.check(
-        "src/lib.rs" to "mod api; mod imp;",
-        "src/api.rs" to "pub trait Shape { fn <def>area(&self); }",
-        "src/imp.rs" to "use crate::api::Shape; struct S; impl Shape for S { fn <ref>area(&self) {} }",
-    )
+    fun `test rename of an associated const from its implementation`() {
+        myFixture.configureByText(
+            "lib.rs",
+            "trait Tr { const N: u8; }\nstruct S;\nimpl Tr for S { const <caret>N: u8 = 1; }\nfn f() { S::N; }",
+        )
+        myFixture.renameElementAtCaret("M")
+        myFixture.checkResult("trait Tr { const M: u8; }\nstruct S;\nimpl Tr for S { const M: u8 = 1; }\nfn f() { S::M; }")
+    }
 
-    fun `test implementing function of a generic trait`() = resolve.check(
-        "src/lib.rs" to
-            "trait Tr<T> { fn <def>get(&self) -> T; } struct W<T>(T); impl<T> Tr<T> for W<T> { fn <ref>get(&self) -> T { todo!() } }",
-    )
+    fun `test rename of an associated type renames its implementations`() {
+        val code =
+            "trait Tr { type Ou<caret>t; fn get(&self) -> Self::Out; }\nstruct S;\n" +
+                "impl Tr for S { type Out = u8; fn get(&self) -> u8 { 0 } }"
+        myFixture.configureByText("lib.rs", code)
+        myFixture.renameElementAtCaret("Res")
+        myFixture.checkResult(code.replace("Ou<caret>t", "Out").replace("Out", "Res"))
+    }
 
-    fun `test implementing const points to the trait const`() = resolve.check(
-        "src/lib.rs" to "trait Tr { const <def>N: u8; fn N() {} } struct S; impl Tr for S { const <ref>N: u8 = 1; }",
-    )
-
-    fun `test implementing type points to the trait type`() = resolve.check(
-        "src/lib.rs" to "trait Tr { type <def>Out; } struct S; impl Tr for S { type <ref>Out = u8; }",
-    )
-
-    fun `test implementing function through an aliased trait`() = resolve.check(
-        "src/lib.rs" to
-            "mod m { pub trait Tr { fn <def>run(&self); } } use m::Tr as Other; struct S; impl Other for S { fn <ref>run(&self) {} }",
-    )
-
-    fun `test inherent function has no reference to the trait function`() = resolve.noReference(
-        "src/lib.rs" to "trait Tr { fn run(&self); } struct S; impl S { fn <ref>run(&self) {} } impl Tr for S { fn run(&self) {} }",
-    )
+    fun `test rename of an inherent function leaves the trait alone`() {
+        val code = "trait Tr { fn run(&self); }\nstruct S;\nstruct O;\nimpl Tr for S { fn run(&self) {} }\n" +
+            "impl O { fn ru<caret>n(&self) {} }\nfn f(o: O) { o.run(); }"
+        myFixture.configureByText("lib.rs", code)
+        myFixture.renameElementAtCaret("go")
+        myFixture.checkResult(code.replace("ru<caret>n", "go").replace("o.run", "o.go"))
+    }
 
     fun `test trait function has no reference`() = resolve.noReference(
         "src/lib.rs" to "trait A { fn run(&self); } trait B: A { fn <ref>run(&self); }",
     )
-
-    fun `test function missing from the trait resolves to nothing`() = resolve.none(
-        "src/lib.rs" to "trait Tr { fn run(&self); } struct S; impl Tr for S { fn <ref>walk(&self) {} }",
-    )
-
-    fun `test click on an implementing function goes to the trait function`() {
-        myFixture.configureByText("lib.rs", "trait Api { fn run(&self); }\nstruct Impl;\nimpl Api for Impl { fn ru<caret>n(&self) {} }")
-        val targets = GotoDeclarationAction.findAllTargetElements(project, myFixture.editor, myFixture.caretOffset)
-        assertEquals(listOf("fn run(&self);"), targets.map { it.text })
-    }
-
-    // ---------------------------------------------------------------- find usages
 
     fun `test usages of a trait function include its implementations`() {
         val area = setup().named("area")
@@ -245,70 +274,33 @@ class RsInheritanceTest : BasePlatformTestCase() {
         assertEmpty(ReferencesSearch.search(shapesFile().named("area")).findAll())
     }
 
-    // ---------------------------------------------------------------- rename
+    private fun header(element: PsiElement): String = (element as? RsImplItem)?.header ?: element.text.substringBefore('{').trim()
 
-    private val renamedImpl =
-        """
-        use crate::api::Api;
-        pub struct A;
-        pub struct B<T>(T);
-        pub struct Other;
-        impl Api for A { fn run(&self) {} }
-        impl<T> Api for B<T> { fn run(&self) {} }
-        impl Other { fn run(&self) {} }
-        fn f(a: A, b: B<u8>, o: Other, d: &dyn Api) { a.run(); b.run(); o.run(); d.run(); Api::run(&a); <A as Api>::run(&a); }
-        """.trimIndent()
-
-    private val renamedImplAfter = renamedImpl
-        .replace("run", "start")
-        .replace("Other { fn start", "Other { fn run")
-        .replace("o.start", "o.run")
-
-    fun `test rename from the trait renames the implementations and the calls`() {
-        myFixture.addFileToProject("src/lib.rs", "mod api; mod imp;")
-        myFixture.addFileToProject("src/imp.rs", renamedImpl)
-        myFixture.addFileToProject("src/api.rs", "pub trait Api { fn run(&self); }\npub fn g<T: Api>(t: T) { t.run(); }")
-        myFixture.configureFromTempProjectFile("src/api.rs")
-        myFixture.editor.caretModel.moveToOffset(myFixture.file.text.indexOf("run") + 1)
-        myFixture.renameElementAtCaret("start")
-        myFixture.checkResult("pub trait Api { fn start(&self); }\npub fn g<T: Api>(t: T) { t.start(); }")
-        assertEquals(renamedImplAfter, text("src/imp.rs"))
+    private fun implementations(element: PsiElement): List<String> {
+        return DefinitionsScopedSearch.search(element).findAll().map(::header).sorted()
     }
 
-    fun `test rename from an implementation renames the trait and the other implementations`() {
-        myFixture.addFileToProject("src/lib.rs", "mod api; mod imp;")
-        myFixture.addFileToProject("src/api.rs", "pub trait Api { fn run(&self); }\npub fn g<T: Api>(t: T) { t.run(); }")
-        myFixture.addFileToProject("src/imp.rs", renamedImpl)
-        myFixture.configureFromTempProjectFile("src/imp.rs")
-        myFixture.editor.caretModel.moveToOffset(myFixture.file.text.indexOf("fn run", myFixture.file.text.indexOf("impl<T>")) + 4)
-        myFixture.renameElementAtCaret("start")
-        myFixture.checkResult(renamedImplAfter)
-        assertEquals("pub trait Api { fn start(&self); }\npub fn g<T: Api>(t: T) { t.start(); }", text("src/api.rs"))
+    /** `impl header :: item`, to tell the items of one impl block from another's. */
+    private fun memberImplementations(element: PsiElement): List<String> {
+        return DefinitionsScopedSearch
+            .search(element)
+            .findAll()
+            .map { "${header(it.ancestor(RsElementTypes.IMPL_ITEM)!!)} :: ${it.text.substringBefore('{').substringBefore('=').trim()}" }
+            .sorted()
     }
 
-    fun `test rename of an associated type renames its implementations`() {
-        val code =
-            "trait Tr { type Ou<caret>t; fn get(&self) -> Self::Out; }\nstruct S;\n" +
-                "impl Tr for S { type Out = u8; fn get(&self) -> u8 { 0 } }"
-        myFixture.configureByText("lib.rs", code)
-        myFixture.renameElementAtCaret("Res")
-        myFixture.checkResult(code.replace("Ou<caret>t", "Out").replace("Out", "Res"))
+    private fun setup(): PsiFile {
+        myFixture.addFileToProject("src/lib.rs", "mod api; mod shapes;")
+        myFixture.addFileToProject("src/shapes.rs", shapes)
+        return myFixture.addFileToProject("src/api.rs", api)
     }
 
-    fun `test rename of an associated const from its implementation`() {
-        myFixture.configureByText(
-            "lib.rs",
-            "trait Tr { const N: u8; }\nstruct S;\nimpl Tr for S { const <caret>N: u8 = 1; }\nfn f() { S::N; }",
-        )
-        myFixture.renameElementAtCaret("M")
-        myFixture.checkResult("trait Tr { const M: u8; }\nstruct S;\nimpl Tr for S { const M: u8 = 1; }\nfn f() { S::M; }")
-    }
+    private fun shapesFile(): PsiFile = psiManager.findFile(myFixture.findFileInTempDir("src/shapes.rs"))!!
 
-    fun `test rename of an inherent function leaves the trait alone`() {
-        val code = "trait Tr { fn run(&self); }\nstruct S;\nstruct O;\nimpl Tr for S { fn run(&self) {} }\n" +
-            "impl O { fn ru<caret>n(&self) {} }\nfn f(o: O) { o.run(); }"
-        myFixture.configureByText("lib.rs", code)
-        myFixture.renameElementAtCaret("go")
-        myFixture.checkResult(code.replace("ru<caret>n", "go").replace("o.run", "o.go"))
-    }
+    private fun text(path: String): String = psiManager.findFile(myFixture.findFileInTempDir(path))!!.text
+
+    private fun PsiElement.named(
+        name: String,
+        index: Int = 0,
+    ): RsNamedElement = PsiTreeUtil.findChildrenOfType(this, RsNamedElement::class.java).filter { it.name == name }[index]
 }

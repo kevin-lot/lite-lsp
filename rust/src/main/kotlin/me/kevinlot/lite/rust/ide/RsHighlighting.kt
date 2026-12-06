@@ -28,6 +28,104 @@ import me.kevinlot.lite.rust.psi.elementType
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import me.kevinlot.lite.rust.psi.RsElementTypes as T
 
+class RsBraceMatcher :
+    me.kevinlot.lite.core.LiteBraceMatcher(
+        Triple(T.LBRACE, T.RBRACE, true),
+        Triple(T.LBRACK, T.RBRACK, false),
+        Triple(T.LPAREN, T.RPAREN, false),
+    )
+
+class RsCommenter : me.kevinlot.lite.core.LiteCStyleCommenter()
+
+/**
+ * Syntax-based coloring that the lexer cannot do (declarations, calls, types, macros, attributes).
+ * Purely structural: no resolve, so it stays cheap on big files.
+ */
+class RsHighlightingAnnotator : Annotator {
+    override fun annotate(
+        element: PsiElement,
+        holder: AnnotationHolder,
+    ) {
+        val name = (element as? RsNamedElement)?.nameIdentifier
+        val (target, color) = when (element.elementType) {
+            T.FUNCTION -> name to RsColors.FUNCTION_DECL
+            T.STRUCT_ITEM, T.ENUM_ITEM, T.TRAIT_ITEM, T.TYPE_ALIAS -> name to RsColors.TYPE
+            T.TYPE_PARAMETER -> name to RsColors.TYPE_PARAMETER
+            T.ENUM_VARIANT -> name to RsColors.ENUM_VARIANT
+            T.CONSTANT -> name to RsColors.CONSTANT
+            T.NAMED_FIELD_DECL -> name to RsColors.FIELD
+            T.FIELD_LOOKUP, T.STRUCT_LITERAL_FIELD -> element.child(T.IDENTIFIER) to RsColors.FIELD
+            T.METHOD_CALL -> element.child(T.IDENTIFIER) to RsColors.METHOD_CALL
+            T.MACRO_CALL -> element.child(T.PATH) to RsColors.MACRO
+            T.MACRO -> name to RsColors.MACRO
+            T.OUTER_ATTR, T.INNER_ATTR -> element to RsColors.ATTRIBUTE
+            T.SELF_PARAMETER -> element.child(T.SELF) to RsColors.SELF
+            T.PATH -> pathColor(element as RsPath)
+            else -> return
+        }
+        target ?: return
+        holder.newSilentAnnotation(HighlightSeverity.INFORMATION).range(target).textAttributes(color).create()
+    }
+
+    private fun calleeColor(capitalized: Boolean): TextAttributesKey {
+        if (capitalized) return RsColors.TYPE
+        return RsColors.FUNCTION_CALL
+    }
+
+    /** Type-like paths (`Vec<T>`, `Foo::new`) and calls (`foo()`), from syntax only. */
+    private fun pathColor(path: RsPath): Pair<PsiElement?, TextAttributesKey> {
+        val id = path.identifier ?: return null to RsColors.TYPE
+        val parent = path.parent
+        val name = id.text
+        val capitalized = name.first().isUpperCase()
+        return when {
+            parent.isA(T.PATH_TYPE) -> id to RsColors.TYPE
+            parent.isA(T.PATH_EXPR) && parent.parent.isA(T.CALL_EXPR) && parent.parent.child(RS_EXPRS) == parent -> {
+                id to calleeColor(capitalized)
+            }
+            parent is RsPath -> id.takeIf { capitalized } to RsColors.TYPE
+            else -> id.takeIf { name.length > 1 && name.all { it.isUpperCase() || it == '_' || it.isDigit() } } to RsColors.CONSTANT
+        }
+    }
+}
+
+class RsSyntaxHighlighter : SyntaxHighlighterBase() {
+    override fun getHighlightingLexer(): Lexer = RsLexer()
+
+    override fun getTokenHighlights(tokenType: IElementType): Array<TextAttributesKey> = pack(colorFor(tokenType))
+
+    private fun colorFor(t: IElementType): TextAttributesKey? = when (t) {
+        T.IDENTIFIER -> RsColors.IDENTIFIER
+        T.QUOTE_IDENTIFIER -> RsColors.LIFETIME
+        T.INTEGER_LITERAL, T.FLOAT_LITERAL -> RsColors.NUMBER
+        T.CHAR_LITERAL, T.BYTE_LITERAL -> RsColors.CHAR
+        T.STRING_LITERAL, T.BYTE_STRING_LITERAL, T.CSTRING_LITERAL,
+        T.RAW_STRING_LITERAL, T.RAW_BYTE_STRING_LITERAL, T.RAW_CSTRING_LITERAL,
+        -> RsColors.STRING
+        T.BOOL_LITERAL -> RsColors.KEYWORD
+        RustParserDefinition.EOL_COMMENT -> RsColors.LINE_COMMENT
+        RustParserDefinition.BLOCK_COMMENT -> RsColors.BLOCK_COMMENT
+        in RS_DOC_COMMENTS -> RsColors.DOC_COMMENT
+        T.LBRACE, T.RBRACE -> RsColors.BRACES
+        T.LBRACK, T.RBRACK -> RsColors.BRACKETS
+        T.LPAREN, T.RPAREN -> RsColors.PARENTHESES
+        T.SEMICOLON -> RsColors.SEMICOLON
+        T.COMMA -> RsColors.COMMA
+        T.DOT -> RsColors.DOT
+        in RS_KEYWORDS -> RsColors.KEYWORD
+        in RS_OPERATORS -> RsColors.OPERATOR
+        TokenType.BAD_CHARACTER -> RsColors.BAD_CHAR
+        else -> null
+    }
+}
+
+class RsSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
+    override fun getSyntaxHighlighter(
+        project: Project?,
+        virtualFile: VirtualFile?,
+    ): SyntaxHighlighter = RsSyntaxHighlighter()
+}
+
 /** Color keys, mapped onto the theme's defaults so every color scheme works out of the box. */
 object RsColors {
     val KEYWORD = key("RS_KEYWORD", C.KEYWORD)
@@ -68,101 +166,3 @@ object RsColors {
         fallback: TextAttributesKey,
     ) = createTextAttributesKey(name, fallback)
 }
-
-class RsSyntaxHighlighter : SyntaxHighlighterBase() {
-    override fun getHighlightingLexer(): Lexer = RsLexer()
-
-    override fun getTokenHighlights(tokenType: IElementType): Array<TextAttributesKey> = pack(colorFor(tokenType))
-
-    private fun colorFor(t: IElementType): TextAttributesKey? = when (t) {
-        T.IDENTIFIER -> RsColors.IDENTIFIER
-        T.QUOTE_IDENTIFIER -> RsColors.LIFETIME
-        T.INTEGER_LITERAL, T.FLOAT_LITERAL -> RsColors.NUMBER
-        T.CHAR_LITERAL, T.BYTE_LITERAL -> RsColors.CHAR
-        T.STRING_LITERAL, T.BYTE_STRING_LITERAL, T.CSTRING_LITERAL,
-        T.RAW_STRING_LITERAL, T.RAW_BYTE_STRING_LITERAL, T.RAW_CSTRING_LITERAL,
-        -> RsColors.STRING
-        T.BOOL_LITERAL -> RsColors.KEYWORD
-        RustParserDefinition.EOL_COMMENT -> RsColors.LINE_COMMENT
-        RustParserDefinition.BLOCK_COMMENT -> RsColors.BLOCK_COMMENT
-        in RS_DOC_COMMENTS -> RsColors.DOC_COMMENT
-        T.LBRACE, T.RBRACE -> RsColors.BRACES
-        T.LBRACK, T.RBRACK -> RsColors.BRACKETS
-        T.LPAREN, T.RPAREN -> RsColors.PARENTHESES
-        T.SEMICOLON -> RsColors.SEMICOLON
-        T.COMMA -> RsColors.COMMA
-        T.DOT -> RsColors.DOT
-        in RS_KEYWORDS -> RsColors.KEYWORD
-        in RS_OPERATORS -> RsColors.OPERATOR
-        TokenType.BAD_CHARACTER -> RsColors.BAD_CHAR
-        else -> null
-    }
-}
-
-class RsSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
-    override fun getSyntaxHighlighter(
-        project: Project?,
-        virtualFile: VirtualFile?,
-    ): SyntaxHighlighter = RsSyntaxHighlighter()
-}
-
-/**
- * Syntax-based coloring that the lexer cannot do (declarations, calls, types, macros, attributes).
- * Purely structural: no resolve, so it stays cheap on big files.
- */
-class RsHighlightingAnnotator : Annotator {
-    override fun annotate(
-        element: PsiElement,
-        holder: AnnotationHolder,
-    ) {
-        val name = (element as? RsNamedElement)?.nameIdentifier
-        val (target, color) = when (element.elementType) {
-            T.FUNCTION -> name to RsColors.FUNCTION_DECL
-            T.STRUCT_ITEM, T.ENUM_ITEM, T.TRAIT_ITEM, T.TYPE_ALIAS -> name to RsColors.TYPE
-            T.TYPE_PARAMETER -> name to RsColors.TYPE_PARAMETER
-            T.ENUM_VARIANT -> name to RsColors.ENUM_VARIANT
-            T.CONSTANT -> name to RsColors.CONSTANT
-            T.NAMED_FIELD_DECL -> name to RsColors.FIELD
-            T.FIELD_LOOKUP, T.STRUCT_LITERAL_FIELD -> element.child(T.IDENTIFIER) to RsColors.FIELD
-            T.METHOD_CALL -> element.child(T.IDENTIFIER) to RsColors.METHOD_CALL
-            T.MACRO_CALL -> element.child(T.PATH) to RsColors.MACRO
-            T.MACRO -> name to RsColors.MACRO
-            T.OUTER_ATTR, T.INNER_ATTR -> element to RsColors.ATTRIBUTE
-            T.SELF_PARAMETER -> element.child(T.SELF) to RsColors.SELF
-            T.PATH -> pathColor(element as RsPath)
-            else -> return
-        }
-        target ?: return
-        holder.newSilentAnnotation(HighlightSeverity.INFORMATION).range(target).textAttributes(color).create()
-    }
-
-    /** Type-like paths (`Vec<T>`, `Foo::new`) and calls (`foo()`), from syntax only. */
-    private fun pathColor(path: RsPath): Pair<PsiElement?, TextAttributesKey> {
-        val id = path.identifier ?: return null to RsColors.TYPE
-        val parent = path.parent
-        val name = id.text
-        val capitalized = name.first().isUpperCase()
-        return when {
-            parent.isA(T.PATH_TYPE) -> id to RsColors.TYPE
-            parent.isA(T.PATH_EXPR) && parent.parent.isA(T.CALL_EXPR) && parent.parent.child(RS_EXPRS) == parent -> {
-                id to calleeColor(capitalized)
-            }
-            parent is RsPath -> id.takeIf { capitalized } to RsColors.TYPE
-            else -> id.takeIf { name.length > 1 && name.all { it.isUpperCase() || it == '_' || it.isDigit() } } to RsColors.CONSTANT
-        }
-    }
-
-    private fun calleeColor(capitalized: Boolean): TextAttributesKey {
-        if (capitalized) return RsColors.TYPE
-        return RsColors.FUNCTION_CALL
-    }
-}
-
-class RsBraceMatcher :
-    me.kevinlot.lite.core.LiteBraceMatcher(
-        Triple(T.LBRACE, T.RBRACE, true),
-        Triple(T.LBRACK, T.RBRACK, false),
-        Triple(T.LPAREN, T.RPAREN, false),
-    )
-
-class RsCommenter : me.kevinlot.lite.core.LiteCStyleCommenter()

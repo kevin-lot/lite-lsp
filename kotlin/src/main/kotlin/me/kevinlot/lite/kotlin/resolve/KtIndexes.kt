@@ -21,50 +21,47 @@ import me.kevinlot.lite.kotlin.psi.KtPackageDirective
 
 /** package name -> files declaring it (`""` for the default package). */
 class KtPackageIndex : LiteKeysIndex<KtFile>(KtFileType, KtFile::class.java) {
-    override fun getName(): ID<String, Void> = KEY
-
-    override fun keys(file: KtFile): Collection<String> = listOf(KtFiles.packageName(file))
-
     companion object {
         val KEY = ID.create<String, Void>("lite.kotlin.package")
     }
+
+    override fun getName(): ID<String, Void> = KEY
+
+    override fun keys(file: KtFile): Collection<String> = listOf(KtFiles.packageName(file))
 }
 
 /** short name -> files with a top-level declaration of that name (extension lookup). */
 class KtTopLevelNameIndex : LiteKeysIndex<KtFile>(KtFileType, KtFile::class.java) {
-    override fun getName(): ID<String, Void> = KEY
-
-    override fun keys(file: KtFile): Collection<String> = KtFiles.topLevel(file).mapNotNull { it.name }.toSet()
-
     companion object {
         val KEY = ID.create<String, Void>("lite.kotlin.topLevelName")
     }
+
+    override fun getName(): ID<String, Void> = KEY
+
+    override fun keys(file: KtFile): Collection<String> = KtFiles.topLevel(file).mapNotNull { it.name }.toSet()
 }
 
 object KtFiles {
-    fun packageName(file: KtFile): String = file.children.firstNotNullOfOrNull { it as? KtPackageDirective }?.packageName.orEmpty()
+    private val TOP_LEVEL = Key.create<CachedValue<List<KtNamedDeclaration>>>("lite.kt.topLevel")
 
-    fun topLevel(file: KtFile): List<KtNamedDeclaration> {
-        return cached(
-            file,
-            TOP_LEVEL,
-        ) {
-            file.children.filterIsInstance<KtNamedDeclaration>() +
-                // `.kts` scripts wrap declarations in a SCRIPT/BLOCK node
-                file.children.filter { it !is KtNamedDeclaration }.flatMap { c ->
-                    c.children.flatMap { it.children.filterIsInstance<KtNamedDeclaration>() }
-                }
-        }
-    }
+    private val DEFAULT_PACKAGES_WITH_SOURCES = Key.create<CachedValue<List<String>>>("lite.kt.defaultPackagesWithSources")
 
-    /** Kotlin files of [pkg] visible from [place] (its Gradle project and libraries, see [KtProjectScope]). */
-    fun filesInPackage(
-        place: PsiElement,
-        pkg: String,
-    ): List<KtFile> {
-        val pm = PsiManager.getInstance(place.project)
-        return PACKAGE_INDEX.files(place.project, pkg, KtProjectScope.of(place)).mapNotNull { pm.findFile(it) as? KtFile }
-    }
+    private val PACKAGE_INDEX = KtPackageIndex()
+
+    private val TOP_LEVEL_NAME_INDEX = KtTopLevelNameIndex()
+
+    fun <T> cached(
+        e: PsiElement,
+        key: Key<CachedValue<T>>,
+        compute: () -> T,
+    ): T = LiteCache.cached(e, key, KtLibraryOracle, compute)
+
+    fun <T> cachedNonRecursive(
+        e: PsiElement,
+        key: Key<CachedValue<T>>,
+        onCycle: T,
+        compute: () -> T,
+    ): T = LiteCache.cachedNonRecursive(e, key, KtLibraryOracle, onCycle, compute)
 
     /** Default-import packages with Kotlin sources visible from [place]: usually none, which spares an index query per package and name. */
     fun defaultPackagesWithSources(place: PsiElement): List<String> {
@@ -80,6 +77,30 @@ object KtFiles {
                 ProjectRootModificationTracker.getInstance(file.project),
                 KtLibraryOracle.tracker(file),
             )
+        }
+    }
+
+    /** Kotlin files of [pkg] visible from [place] (its Gradle project and libraries, see [KtProjectScope]). */
+    fun filesInPackage(
+        place: PsiElement,
+        pkg: String,
+    ): List<KtFile> {
+        val pm = PsiManager.getInstance(place.project)
+        return PACKAGE_INDEX.files(place.project, pkg, KtProjectScope.of(place)).mapNotNull { pm.findFile(it) as? KtFile }
+    }
+
+    fun packageName(file: KtFile): String = file.children.firstNotNullOfOrNull { it as? KtPackageDirective }?.packageName.orEmpty()
+
+    fun topLevel(file: KtFile): List<KtNamedDeclaration> {
+        return cached(
+            file,
+            TOP_LEVEL,
+        ) {
+            file.children.filterIsInstance<KtNamedDeclaration>() +
+                // `.kts` scripts wrap declarations in a SCRIPT/BLOCK node
+                file.children.filter { it !is KtNamedDeclaration }.flatMap { c ->
+                    c.children.flatMap { it.children.filterIsInstance<KtNamedDeclaration>() }
+                }
         }
     }
 
@@ -99,24 +120,6 @@ object KtFiles {
             .mapNotNull { pm.findFile(it) as? KtFile }
             .flatMap { f -> topLevel(f).filter { it.name == name } }
     }
-
-    private val TOP_LEVEL = Key.create<CachedValue<List<KtNamedDeclaration>>>("lite.kt.topLevel")
-    private val DEFAULT_PACKAGES_WITH_SOURCES = Key.create<CachedValue<List<String>>>("lite.kt.defaultPackagesWithSources")
-    private val PACKAGE_INDEX = KtPackageIndex()
-    private val TOP_LEVEL_NAME_INDEX = KtTopLevelNameIndex()
-
-    fun <T> cached(
-        e: PsiElement,
-        key: Key<CachedValue<T>>,
-        compute: () -> T,
-    ): T = LiteCache.cached(e, key, KtLibraryOracle, compute)
-
-    fun <T> cachedNonRecursive(
-        e: PsiElement,
-        key: Key<CachedValue<T>>,
-        onCycle: T,
-        compute: () -> T,
-    ): T = LiteCache.cachedNonRecursive(e, key, KtLibraryOracle, onCycle, compute)
 }
 
 /** Jars (libraries, JDK) never change during a session; a new classpath invalidates them. */

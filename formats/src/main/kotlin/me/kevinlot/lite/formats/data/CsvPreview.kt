@@ -1,3 +1,5 @@
+// CSV / TSV preview: the file as a table beside the editor, read with the lexer that colors it (same delimiter, same quotes).
+
 package me.kevinlot.lite.formats.data
 
 import com.intellij.openapi.application.ApplicationManager
@@ -30,13 +32,135 @@ import javax.swing.JComponent
 import javax.swing.JTable
 import javax.swing.table.DefaultTableModel
 
-// CSV / TSV preview: the file as a table beside the editor, read with the lexer that colors it (same delimiter, same quotes).
+/** The table side: read again (off the UI thread) shortly after each change; the first line names the columns. */
+class CsvPreviewEditor(
+    private val project: Project,
+    private val file: VirtualFile,
+    private val document: Document,
+) : UserDataHolderBase(),
+    FileEditor {
+    private companion object {
+        /** A wide file keeps fewer lines: 2 million cells of a few bytes stay small in memory (SECURITY-REPORT.md, S20). */
+        const val MAX_CELLS = 2_000_000
+
+        /** A table of 100 000 columns fills the memory and blocks the UI thread (S20). */
+        const val MAX_COLUMNS = 1_000
+        const val MAX_ROWS = 20_000
+        const val MEASURED_ROWS = 300
+    }
+
+    private val table = JBTable().apply {
+        autoResizeMode = JTable.AUTO_RESIZE_OFF
+        autoCreateRowSorter = true
+        setShowGrid(true)
+    }
+    private val scroll = JBScrollPane(table).apply { border = JBUI.Borders.empty() }
+    private val alarm = Alarm(Alarm.ThreadToUse.POOLED_THREAD, this)
+
+    init {
+        document.addDocumentListener(
+            object : DocumentListener {
+                override fun documentChanged(event: DocumentEvent) = schedule(300)
+            },
+            this,
+        )
+        schedule(0)
+    }
+
+    /** For tests: the column names, then the lines shown. */
+    internal val shown: List<List<String>>
+        get() = listOf((0 until table.columnCount).map(table::getColumnName)) +
+            (0 until table.rowCount).map { row -> (0 until table.columnCount).map { table.getValueAt(row, it).toString() } }
+
+    override fun addPropertyChangeListener(listener: PropertyChangeListener) {}
+
+    override fun dispose() {}
+
+    override fun getComponent(): JComponent = scroll
+
+    override fun getFile(): VirtualFile = file
+
+    override fun getName(): String = "Table"
+
+    override fun getPreferredFocusedComponent(): JComponent = table
+
+    override fun isModified(): Boolean = false
+
+    override fun isValid(): Boolean = file.isValid
+
+    override fun removePropertyChangeListener(listener: PropertyChangeListener) {}
+
+    override fun setState(state: FileEditorState) {}
+
+    /** Each column as wide as its content, within limits: a long text does not push the others out of sight. */
+    private fun fitColumns(
+        names: List<String>,
+        body: List<Array<Any>>,
+    ) {
+        val metrics = table.getFontMetrics(table.font)
+        names.forEachIndexed { index, name ->
+            val widest = (body.asSequence().take(MEASURED_ROWS).map { it[index].toString() } + name).maxOf(metrics::stringWidth)
+            table.columnModel.getColumn(index).preferredWidth = (widest + JBUI.scale(18)).coerceIn(JBUI.scale(40), JBUI.scale(420))
+        }
+    }
+
+    private fun schedule(delay: Int) {
+        alarm.cancelAllRequests()
+        alarm.addRequest({
+            val sheet = ReadAction.computeBlocking<CsvSheet, RuntimeException> {
+                CsvTable.sheet(document.immutableCharSequence, cellLimit = MAX_CELLS, columnLimit = MAX_COLUMNS, rowLimit = MAX_ROWS + 1)
+            }
+            ApplicationManager.getApplication().invokeLater({ show(sheet) }, ModalityState.any()) { project.isDisposed }
+        }, delay)
+    }
+
+    /** The cells of [sheet]; a last empty column tells how many columns are left out. */
+    private fun show(sheet: CsvSheet) {
+        val rows = sheet.rows
+        val kept = rows.maxOfOrNull { it.size } ?: 0
+        val header = rows.firstOrNull().orEmpty()
+        val names = (0 until kept).map { header.getOrNull(it)?.takeIf(String::isNotBlank) ?: "${it + 1}" } +
+            listOfNotNull("… ${sheet.columns - kept} more columns".takeIf { sheet.columns > kept })
+        val columns = names.size
+        val body = rows.drop(1).map { row -> Array<Any>(columns) { row.getOrNull(it).orEmpty() } }
+        table.model = object : DefaultTableModel(body.toTypedArray(), names.toTypedArray()) {
+            override fun isCellEditable(
+                row: Int,
+                column: Int,
+            ) = false
+        }
+        fitColumns(names, body)
+    }
+}
 
 /** The cells of a file that the table shows, and the number of [columns] of its widest line, cells left out included. */
 class CsvSheet(
     val columns: Int,
     val rows: List<List<String>>,
 )
+
+/** CSV / TSV files open as editor + table (the toolbar switches to editor only / table only). */
+class CsvSplitEditorProvider :
+    FileEditorProvider,
+    DumbAware {
+    override fun accept(
+        project: Project,
+        file: VirtualFile,
+    ): Boolean = file.fileType == CsvFileType
+
+    override fun createEditor(
+        project: Project,
+        file: VirtualFile,
+    ): FileEditor {
+        val text = TextEditorProvider.getInstance().createEditor(project, file) as TextEditor
+        val preview = CsvPreviewEditor(project, file, text.editor.document)
+        return TextEditorWithPreview(text, preview, "CSV", TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW)
+    }
+
+    override fun getEditorTypeId(): String = "lite-csv-preview"
+
+    override fun getPolicy(): FileEditorPolicy = FileEditorPolicy.HIDE_DEFAULT_EDITOR
+}
 
 object CsvTable {
     /** The cells of the first [limit] lines; a quoted cell loses its quotes, `""` in it is one quote. */
@@ -104,128 +228,4 @@ object CsvTable {
         if (trimmed.length < 2 || !trimmed.startsWith('"') || !trimmed.endsWith('"')) return raw
         return trimmed.substring(1, trimmed.length - 1).replace("\"\"", "\"")
     }
-}
-
-/** The table side: read again (off the UI thread) shortly after each change; the first line names the columns. */
-class CsvPreviewEditor(
-    private val project: Project,
-    private val file: VirtualFile,
-    private val document: Document,
-) : UserDataHolderBase(),
-    FileEditor {
-    private val table = JBTable().apply {
-        autoResizeMode = JTable.AUTO_RESIZE_OFF
-        autoCreateRowSorter = true
-        setShowGrid(true)
-    }
-    private val scroll = JBScrollPane(table).apply { border = JBUI.Borders.empty() }
-    private val alarm = Alarm(Alarm.ThreadToUse.POOLED_THREAD, this)
-
-    init {
-        document.addDocumentListener(
-            object : DocumentListener {
-                override fun documentChanged(event: DocumentEvent) = schedule(300)
-            },
-            this,
-        )
-        schedule(0)
-    }
-
-    private fun schedule(delay: Int) {
-        alarm.cancelAllRequests()
-        alarm.addRequest({
-            val sheet = ReadAction.computeBlocking<CsvSheet, RuntimeException> {
-                CsvTable.sheet(document.immutableCharSequence, cellLimit = MAX_CELLS, columnLimit = MAX_COLUMNS, rowLimit = MAX_ROWS + 1)
-            }
-            ApplicationManager.getApplication().invokeLater({ show(sheet) }, ModalityState.any()) { project.isDisposed }
-        }, delay)
-    }
-
-    /** The cells of [sheet]; a last empty column tells how many columns are left out. */
-    private fun show(sheet: CsvSheet) {
-        val rows = sheet.rows
-        val kept = rows.maxOfOrNull { it.size } ?: 0
-        val header = rows.firstOrNull().orEmpty()
-        val names = (0 until kept).map { header.getOrNull(it)?.takeIf(String::isNotBlank) ?: "${it + 1}" } +
-            listOfNotNull("… ${sheet.columns - kept} more columns".takeIf { sheet.columns > kept })
-        val columns = names.size
-        val body = rows.drop(1).map { row -> Array<Any>(columns) { row.getOrNull(it).orEmpty() } }
-        table.model = object : DefaultTableModel(body.toTypedArray(), names.toTypedArray()) {
-            override fun isCellEditable(
-                row: Int,
-                column: Int,
-            ) = false
-        }
-        fitColumns(names, body)
-    }
-
-    /** Each column as wide as its content, within limits: a long text does not push the others out of sight. */
-    private fun fitColumns(
-        names: List<String>,
-        body: List<Array<Any>>,
-    ) {
-        val metrics = table.getFontMetrics(table.font)
-        names.forEachIndexed { index, name ->
-            val widest = (body.asSequence().take(MEASURED_ROWS).map { it[index].toString() } + name).maxOf(metrics::stringWidth)
-            table.columnModel.getColumn(index).preferredWidth = (widest + JBUI.scale(18)).coerceIn(JBUI.scale(40), JBUI.scale(420))
-        }
-    }
-
-    override fun getComponent(): JComponent = scroll
-
-    override fun getPreferredFocusedComponent(): JComponent = table
-
-    override fun getName(): String = "Table"
-
-    override fun getFile(): VirtualFile = file
-
-    override fun setState(state: FileEditorState) {}
-
-    override fun isModified(): Boolean = false
-
-    override fun isValid(): Boolean = file.isValid
-
-    override fun addPropertyChangeListener(listener: PropertyChangeListener) {}
-
-    override fun removePropertyChangeListener(listener: PropertyChangeListener) {}
-
-    override fun dispose() {}
-
-    /** For tests: the column names, then the lines shown. */
-    internal val shown: List<List<String>>
-        get() = listOf((0 until table.columnCount).map(table::getColumnName)) +
-            (0 until table.rowCount).map { row -> (0 until table.columnCount).map { table.getValueAt(row, it).toString() } }
-
-    private companion object {
-        /** A wide file keeps fewer lines: 2 million cells of a few bytes stay small in memory (SECURITY-REPORT.md, S20). */
-        const val MAX_CELLS = 2_000_000
-
-        /** A table of 100 000 columns fills the memory and blocks the UI thread (S20). */
-        const val MAX_COLUMNS = 1_000
-        const val MAX_ROWS = 20_000
-        const val MEASURED_ROWS = 300
-    }
-}
-
-/** CSV / TSV files open as editor + table (the toolbar switches to editor only / table only). */
-class CsvSplitEditorProvider :
-    FileEditorProvider,
-    DumbAware {
-    override fun accept(
-        project: Project,
-        file: VirtualFile,
-    ): Boolean = file.fileType == CsvFileType
-
-    override fun createEditor(
-        project: Project,
-        file: VirtualFile,
-    ): FileEditor {
-        val text = TextEditorProvider.getInstance().createEditor(project, file) as TextEditor
-        val preview = CsvPreviewEditor(project, file, text.editor.document)
-        return TextEditorWithPreview(text, preview, "CSV", TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW)
-    }
-
-    override fun getEditorTypeId(): String = "lite-csv-preview"
-
-    override fun getPolicy(): FileEditorPolicy = FileEditorPolicy.HIDE_DEFAULT_EDITOR
 }

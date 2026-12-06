@@ -17,6 +17,23 @@ import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
 
+/** Renaming a message renames it in every locale. */
+class ArbRenameProcessor : RenamePsiElementProcessor() {
+    override fun canProcessElement(element: PsiElement): Boolean {
+        return (element.containingFile as? FmtFile)?.format == Arb && (element as? FmtWord)?.decl != null
+    }
+
+    override fun prepareRenaming(
+        element: PsiElement,
+        newName: String,
+        allRenames: MutableMap<PsiElement, String>,
+        scope: SearchScope,
+    ) {
+        val key = (element as? FmtWord)?.decl?.key ?: return
+        Fmt.declarations(ArbLinks.siblings(element.containingFile), Arb, key).forEach { allRenames[it] = newName }
+    }
+}
+
 /** Flutter's Application Resource Bundle: JSON whose top-level keys are the messages, `@key` holding the description of `key`. */
 object Arb : Format("Arb", "ARB", "arb") {
     override val linker: Linker = ArbLinks
@@ -59,32 +76,15 @@ internal object ArbLinks : Linker() {
         )
     }
 
-    override fun scope(file: PsiFile): List<PsiFile> = listOf(file) + siblings(file)
-
     /** `@key` describes the `key` of its own file. */
     override fun resolve(
         file: PsiFile,
         ref: Ref,
     ): List<PsiElement>? = ref.keys.flatMap { Fmt.declarations(listOf(file), Arb, it) }.ifEmpty { null }
 
+    override fun scope(file: PsiFile): List<PsiFile> = listOf(file) + siblings(file)
+
     fun siblings(file: PsiFile): List<PsiFile> {
         return file.originalFile.containingDirectory?.files.orEmpty().filter { it != file.originalFile && (it as? FmtFile)?.format == Arb }
-    }
-}
-
-/** Renaming a message renames it in every locale. */
-class ArbRenameProcessor : RenamePsiElementProcessor() {
-    override fun canProcessElement(element: PsiElement): Boolean {
-        return (element.containingFile as? FmtFile)?.format == Arb && (element as? FmtWord)?.decl != null
-    }
-
-    override fun prepareRenaming(
-        element: PsiElement,
-        newName: String,
-        allRenames: MutableMap<PsiElement, String>,
-        scope: SearchScope,
-    ) {
-        val key = (element as? FmtWord)?.decl?.key ?: return
-        Fmt.declarations(ArbLinks.siblings(element.containingFile), Arb, key).forEach { allRenames[it] = newName }
     }
 }

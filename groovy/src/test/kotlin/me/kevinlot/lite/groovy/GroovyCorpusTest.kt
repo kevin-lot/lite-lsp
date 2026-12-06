@@ -8,8 +8,6 @@ import java.io.File
 
 /** Real files (read-only, optional: the LITE_* variables). */
 class GroovyCorpusTest : GroovyTestCase() {
-    private fun isGroovy(f: File) = f.extension in setOf("groovy", "gvy", "gradle") || f.name == "Jenkinsfile"
-
     /**
      * LITE_GROOVY_CORPUS=<dir:dir>: every Groovy file lexes and parses; prints the share of references resolved.
      * `LITE_GROOVY_TARGETS=<file>` writes every reference with its targets, to compare two versions with `diff`.
@@ -50,6 +48,8 @@ class GroovyCorpusTest : GroovyTestCase() {
         )
         assertTrue("${broken.size} of ${reports.size} files with errors", broken.size <= reports.size * TOLERATED_ERROR_RATE)
     }
+
+    private fun isGroovy(f: File) = f.extension in setOf("groovy", "gvy", "gradle") || f.name == "Jenkinsfile"
 
     /** What the corpus run found in one file. */
     private data class Report(

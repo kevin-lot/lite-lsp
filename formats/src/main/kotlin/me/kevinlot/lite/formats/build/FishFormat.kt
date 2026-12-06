@@ -21,21 +21,21 @@ import me.kevinlot.lite.formats.findItem
 import me.kevinlot.lite.formats.ranges
 
 /**
- * fish: a command word → `function name`; `$x` → its first `set x` / `for x in` / `read x` / `function -a x`;
- * `source file` → the file. A variable declared with `set -l`, as a function argument or by a `for` inside a function
- * belongs to that function. Functions and global variables are shared by every fish file of the project (fish
- * autoloads `functions/name.fish`), the sourced files first.
+ * fish: a command → its `function`, `$x` → its first `set`/`for`/`read`/`function -a`, `source file` → the file.
+ * A local variable belongs to its function. Functions and globals are shared across the project: see docs/languages.md.
  */
 object Fish : Format("Fish", "fish", "fish") {
-    override val lineComment = "#"
-    override val nameCategories = setOf(Cat.VARIABLE, Cat.WORD, Cat.DECL, Cat.STRING, Cat.KEY)
-
-    private const val NAME = """[A-Za-z_]\w*"""
     private const val COMMAND = """[A-Za-z_][\w:.-]*"""
+    private const val FLAG = """-{1,2}[\w-]{1,24}"""
 
     // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
     private const val FLAGS = """(?:-{1,2}[\w-]+[ \t]+)*+"""
-    private const val FLAG = """-{1,2}[\w-]{1,24}"""
+
+    private const val NAME = """[A-Za-z_]\w*"""
+
+    override val lineComment = "#"
+    override val nameCategories = setOf(Cat.VARIABLE, Cat.WORD, Cat.DECL, Cat.STRING, Cat.KEY)
+
     private val KEYWORDS = listOf(
         "and",
         "begin",
@@ -156,17 +156,6 @@ object Fish : Format("Fish", "fish", "fish") {
             return Links(decls.toList(), refs.toList(), paths.toList())
         }
 
-        /** `~/…` is the home folder. */
-        override fun resolvePath(
-            file: PsiFile,
-            path: String,
-        ): PsiFileSystemItem? {
-            if (!path.startsWith("~/")) return super.resolvePath(file, path)
-            val target =
-                LocalFileSystem.getInstance().findFileByPath(System.getProperty("user.home") + path.removePrefix("~")) ?: return null
-            return PsiManager.getInstance(file.project).findItem(target)
-        }
-
         /** The file, what it sources, then the other fish files: one definition is enough, the nearest wins. */
         override fun resolve(
             file: PsiFile,
@@ -182,6 +171,22 @@ object Fish : Format("Fish", "fish", "fish") {
                 .firstNotNullOfOrNull { key -> tiers.map { Fmt.declarations(it(), Fish, key) }.firstOrNull { it.isNotEmpty() } }
                 .orEmpty()
         }
+
+        /** `~/…` is the home folder. */
+        override fun resolvePath(
+            file: PsiFile,
+            path: String,
+        ): PsiFileSystemItem? {
+            if (!path.startsWith("~/")) return super.resolvePath(file, path)
+            val target =
+                LocalFileSystem.getInstance().findFileByPath(System.getProperty("user.home") + path.removePrefix("~")) ?: return null
+            return PsiManager.getInstance(file.project).findItem(target)
+        }
+    }
+
+    private fun depthChange(word: String): Int = when (word) {
+        "end" -> -1
+        else -> 1
     }
 
     /** From `function` to its `end`, counting the blocks opened in between. */
@@ -198,10 +203,5 @@ object Fish : Format("Fish", "fish", "fish") {
                 .indexOfFirst { it == 0 }
             words.getOrNull(start + close)?.takeIf { close >= 0 }?.let { words[start].range.first..it.range.last }
         }
-    }
-
-    private fun depthChange(word: String): Int = when (word) {
-        "end" -> -1
-        else -> 1
     }
 }

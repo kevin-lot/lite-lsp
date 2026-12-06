@@ -31,66 +31,42 @@ import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import me.kevinlot.lite.python.upstream.PyElementTypes as E
 import me.kevinlot.lite.python.upstream.PyTokenTypes as T
 
-object PyColors {
-    val KEYWORD = key("PY_KEYWORD", C.KEYWORD)
-    val NUMBER = key("PY_NUMBER", C.NUMBER)
-    val STRING = key("PY_STRING", C.STRING)
-    val DOCSTRING = key("PY_DOCSTRING", C.DOC_COMMENT)
-    val COMMENT = key("PY_COMMENT", C.LINE_COMMENT)
-    val OPERATOR = key("PY_OPERATOR", C.OPERATION_SIGN)
-    val BRACES = key("PY_BRACES", C.BRACES)
-    val BRACKETS = key("PY_BRACKETS", C.BRACKETS)
-    val PARENTHESES = key("PY_PARENTHESES", C.PARENTHESES)
-    val CLASS = key("PY_CLASS", C.CLASS_NAME)
-    val FUNCTION_DECL = key("PY_FUNCTION_DECL", C.FUNCTION_DECLARATION)
-    val FUNCTION_CALL = key("PY_FUNCTION_CALL", C.FUNCTION_CALL)
-    val DECORATOR = key("PY_DECORATOR", C.METADATA)
-    val SELF = key("PY_SELF", C.KEYWORD)
-    val PARAMETER = key("PY_PARAMETER", C.PARAMETER)
+class PyBraceMatcher :
+    LiteBraceMatcher(Triple(T.LBRACE, T.RBRACE, false), Triple(T.LBRACKET, T.RBRACKET, false), Triple(T.LPAR, T.RPAR, false))
 
-    private fun key(
-        n: String,
-        f: TextAttributesKey,
-    ) = createTextAttributesKey(n, f)
+class PyCommenter : com.intellij.lang.Commenter {
+    override fun getBlockCommentPrefix(): String? = null
+
+    override fun getBlockCommentSuffix(): String? = null
+
+    override fun getCommentedBlockCommentPrefix(): String? = null
+
+    override fun getCommentedBlockCommentSuffix(): String? = null
+
+    override fun getLineCommentPrefix() = "#"
 }
 
-class PySyntaxHighlighter : SyntaxHighlighterBase() {
-    override fun getHighlightingLexer(): Lexer = PythonHighlightingLexer(LanguageLevel.getLatest())
+class PyFindUsagesProvider :
+    LiteFindUsagesProvider(::PythonLexer, TokenSet.create(T.IDENTIFIER), PyParserDefinition.COMMENTS, T.STRING_NODES) {
+    override fun isDeclaration(element: PsiElement) = element is PyNamedDecl
 
-    override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
-        return pack(
-            when {
-                t == T.DOCSTRING -> PyColors.DOCSTRING
-                t in T.STRING_NODES || t in T.FSTRING_TOKENS -> PyColors.STRING
-                t in T.NUMERIC_LITERALS -> PyColors.NUMBER
-                t == T.END_OF_LINE_COMMENT -> PyColors.COMMENT
-                t == T.LBRACE || t == T.RBRACE -> PyColors.BRACES
-                t == T.LBRACKET || t == T.RBRACKET -> PyColors.BRACKETS
-                t == T.LPAR || t == T.RPAR -> PyColors.PARENTHESES
-                isKeyword(t) || t in T.BOOL_LITERALS || t == T.NONE_KEYWORD -> PyColors.KEYWORD
-                t in T.OPERATIONS -> PyColors.OPERATOR
-                else -> null
-            },
-        )
+    override fun kindOf(element: PsiElement) = when {
+        element is PyClass -> "class"
+        element is PyFunction && element.containingClass != null -> "method"
+        element is PyFunction -> "function"
+        element is PyTarget && element.qualifier != null -> "attribute"
+        element is PyTarget -> "variable"
+        element.node.elementType == E.NAMED_PARAMETER -> "parameter"
+        else -> "name"
     }
-
-    private companion object {
-        val KEYWORD_TOKENS = java.util.concurrent.ConcurrentHashMap<IElementType, Boolean>()
-
-        // The token's toString() builds a new string: asked once per token type, not once per token.
-        fun isKeyword(t: IElementType): Boolean = KEYWORD_TOKENS.computeIfAbsent(t) { it.toString().endsWith("_KEYWORD") }
-    }
-}
-
-class PySyntaxHighlighterFactory : SyntaxHighlighterFactory() {
-    override fun getSyntaxHighlighter(
-        project: Project?,
-        virtualFile: VirtualFile?,
-    ): SyntaxHighlighter = PySyntaxHighlighter()
 }
 
 /** Structural coloring: no resolve, cheap. */
 class PyHighlightingAnnotator : Annotator {
+    private companion object {
+        val SELF = setOf("self", "cls")
+    }
+
     override fun annotate(
         element: PsiElement,
         holder: AnnotationHolder,
@@ -122,52 +98,6 @@ class PyHighlightingAnnotator : Annotator {
             }
         }
     }
-
-    private companion object {
-        val SELF = setOf("self", "cls")
-    }
-}
-
-class PyBraceMatcher :
-    LiteBraceMatcher(Triple(T.LBRACE, T.RBRACE, false), Triple(T.LBRACKET, T.RBRACKET, false), Triple(T.LPAR, T.RPAR, false))
-
-class PyCommenter : com.intellij.lang.Commenter {
-    override fun getLineCommentPrefix() = "#"
-
-    override fun getBlockCommentPrefix(): String? = null
-
-    override fun getBlockCommentSuffix(): String? = null
-
-    override fun getCommentedBlockCommentPrefix(): String? = null
-
-    override fun getCommentedBlockCommentSuffix(): String? = null
-}
-
-class PyFindUsagesProvider :
-    LiteFindUsagesProvider(::PythonLexer, TokenSet.create(T.IDENTIFIER), PyParserDefinition.COMMENTS, T.STRING_NODES) {
-    override fun isDeclaration(element: PsiElement) = element is PyNamedDecl
-
-    override fun kindOf(element: PsiElement) = when {
-        element is PyClass -> "class"
-        element is PyFunction && element.containingClass != null -> "method"
-        element is PyFunction -> "function"
-        element is PyTarget && element.qualifier != null -> "attribute"
-        element is PyTarget -> "variable"
-        element.node.elementType == E.NAMED_PARAMETER -> "parameter"
-        else -> "name"
-    }
-}
-
-class PyRefactoringSupportProvider : RefactoringSupportProvider() {
-    override fun isInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = element is PyNamedDecl && element.useScope is com.intellij.psi.search.LocalSearchScope
-
-    override fun isMemberInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = element is PyNamedDecl
 }
 
 class PyNamesValidator :
@@ -210,3 +140,73 @@ class PyNamesValidator :
             "yield",
         ),
     )
+
+class PyRefactoringSupportProvider : RefactoringSupportProvider() {
+    override fun isInplaceRenameAvailable(
+        element: PsiElement,
+        context: PsiElement?,
+    ) = element is PyNamedDecl && element.useScope is com.intellij.psi.search.LocalSearchScope
+
+    override fun isMemberInplaceRenameAvailable(
+        element: PsiElement,
+        context: PsiElement?,
+    ) = element is PyNamedDecl
+}
+
+class PySyntaxHighlighter : SyntaxHighlighterBase() {
+    private companion object {
+        val KEYWORD_TOKENS = java.util.concurrent.ConcurrentHashMap<IElementType, Boolean>()
+
+        // The token's toString() builds a new string: asked once per token type, not once per token.
+        fun isKeyword(t: IElementType): Boolean = KEYWORD_TOKENS.computeIfAbsent(t) { it.toString().endsWith("_KEYWORD") }
+    }
+
+    override fun getHighlightingLexer(): Lexer = PythonHighlightingLexer(LanguageLevel.getLatest())
+
+    override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
+        return pack(
+            when {
+                t == T.DOCSTRING -> PyColors.DOCSTRING
+                t in T.STRING_NODES || t in T.FSTRING_TOKENS -> PyColors.STRING
+                t in T.NUMERIC_LITERALS -> PyColors.NUMBER
+                t == T.END_OF_LINE_COMMENT -> PyColors.COMMENT
+                t == T.LBRACE || t == T.RBRACE -> PyColors.BRACES
+                t == T.LBRACKET || t == T.RBRACKET -> PyColors.BRACKETS
+                t == T.LPAR || t == T.RPAR -> PyColors.PARENTHESES
+                isKeyword(t) || t in T.BOOL_LITERALS || t == T.NONE_KEYWORD -> PyColors.KEYWORD
+                t in T.OPERATIONS -> PyColors.OPERATOR
+                else -> null
+            },
+        )
+    }
+}
+
+class PySyntaxHighlighterFactory : SyntaxHighlighterFactory() {
+    override fun getSyntaxHighlighter(
+        project: Project?,
+        virtualFile: VirtualFile?,
+    ): SyntaxHighlighter = PySyntaxHighlighter()
+}
+
+object PyColors {
+    val KEYWORD = key("PY_KEYWORD", C.KEYWORD)
+    val NUMBER = key("PY_NUMBER", C.NUMBER)
+    val STRING = key("PY_STRING", C.STRING)
+    val DOCSTRING = key("PY_DOCSTRING", C.DOC_COMMENT)
+    val COMMENT = key("PY_COMMENT", C.LINE_COMMENT)
+    val OPERATOR = key("PY_OPERATOR", C.OPERATION_SIGN)
+    val BRACES = key("PY_BRACES", C.BRACES)
+    val BRACKETS = key("PY_BRACKETS", C.BRACKETS)
+    val PARENTHESES = key("PY_PARENTHESES", C.PARENTHESES)
+    val CLASS = key("PY_CLASS", C.CLASS_NAME)
+    val FUNCTION_DECL = key("PY_FUNCTION_DECL", C.FUNCTION_DECLARATION)
+    val FUNCTION_CALL = key("PY_FUNCTION_CALL", C.FUNCTION_CALL)
+    val DECORATOR = key("PY_DECORATOR", C.METADATA)
+    val SELF = key("PY_SELF", C.KEYWORD)
+    val PARAMETER = key("PY_PARAMETER", C.PARAMETER)
+
+    private fun key(
+        n: String,
+        f: TextAttributesKey,
+    ) = createTextAttributesKey(n, f)
+}

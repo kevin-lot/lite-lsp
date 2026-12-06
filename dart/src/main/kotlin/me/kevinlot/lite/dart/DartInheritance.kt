@@ -16,6 +16,38 @@ import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
 
+class DartImplementationSearcher : LiteImplementationSearcher(DartInheritance)
+
+/** The name of an overriding member points to the member it overrides: usages and rename of the base reach it. */
+class DartOverrideReference(
+    element: DartName,
+) : LiteReference<DartName>(element, { element.nameIdentifier }) {
+    /** The override of an override is a use of the member at the top of the chain too. */
+    override fun isReferenceTo(element: PsiElement): Boolean = element in DartInheritance.ancestors(this.element)
+
+    override fun renameIdentifier(
+        nameToken: PsiElement,
+        newName: String,
+    ): PsiElement? = DartPsi.identifier(element, newName)
+
+    override fun resolveTargets(): List<PsiElement> = DartInheritance.overridden(element)
+}
+
+/** A getter and its setter are one name: the whole chain is renamed with both. */
+class DartOverrideRenameProcessor : LiteOverrideRenameProcessor(DartInheritance) {
+    override fun prepareRenaming(
+        element: PsiElement,
+        newName: String,
+        allRenames: MutableMap<PsiElement, String>,
+    ) {
+        val pair = listOfNotNull(element as? DartName).flatMap { listOf(it) + DartInheritance.twins(it) }
+        val chain = pair.flatMap { listOf(it) + DartInheritance.overriders(it, it.useScope) }.flatMap {
+            listOf(it) + DartInheritance.twins(it)
+        }
+        chain.distinct().filter { it != element }.forEach { allRenames[it] = newName }
+    }
+}
+
 /** Supertypes and overrides, both ways: an overriding member to what it overrides, a type or a member to its implementations. */
 object DartInheritance : LiteHierarchy {
     private val CLAUSES = setOf(T.INTERFACES, T.MIXINS, T.ON_MIXINS)
@@ -31,21 +63,6 @@ object DartInheritance : LiteHierarchy {
             if (seen.add(next)) queue += overridden(next)
         }
         return seen
-    }
-
-    /** The class, mixin, enum or extension type [member] is an instance member of; none for a constructor or a static member. */
-    fun ownerOf(member: DartName): PsiElement? {
-        val declaration = member.declaration
-        val holder = when (declaration.elementType) {
-            T.GETTER_DECLARATION, T.METHOD_DECLARATION, T.SETTER_DECLARATION -> declaration.parent
-            in FIELDS -> declaration.parent?.parent
-            else -> null
-        }
-        val owner = holder?.takeIf { it.isA(T.CLASS_MEMBERS) }?.parent?.let { body ->
-            body.parent.takeIf { body.isA(T.CLASS_BODY) } ?: body
-        }
-        if (owner?.elementType !in DartResolver.CLASSES || head(member).child(T.STATIC) != null) return null
-        return owner?.takeIf { it.child(T.COMPONENT_NAME)?.text != member.text }
     }
 
     override fun inheritors(
@@ -76,6 +93,21 @@ object DartInheritance : LiteHierarchy {
         if (member !is DartName) return emptyList()
         val owner = ownerOf(member)?.child(T.COMPONENT_NAME) as? DartName ?: return emptyList()
         return subtypes(owner, scope).flatMap { declared(it.declaration, member) }
+    }
+
+    /** The class, mixin, enum or extension type [member] is an instance member of; none for a constructor or a static member. */
+    fun ownerOf(member: DartName): PsiElement? {
+        val declaration = member.declaration
+        val holder = when (declaration.elementType) {
+            T.GETTER_DECLARATION, T.METHOD_DECLARATION, T.SETTER_DECLARATION -> declaration.parent
+            in FIELDS -> declaration.parent?.parent
+            else -> null
+        }
+        val owner = holder?.takeIf { it.isA(T.CLASS_MEMBERS) }?.parent?.let { body ->
+            body.parent.takeIf { body.isA(T.CLASS_BODY) } ?: body
+        }
+        if (owner?.elementType !in DartResolver.CLASSES || head(member).child(T.STATIC) != null) return null
+        return owner?.takeIf { it.child(T.COMPONENT_NAME)?.text != member.text }
     }
 
     /** The accessor declared beside [member] under its name: the setter of a getter, the getter of a setter. */
@@ -161,37 +193,5 @@ object DartInheritance : LiteHierarchy {
         if (member.declaration.isA(T.SETTER_DECLARATION)) return true
         val head = head(member)
         return member.declaration.elementType in FIELDS && head.child(T.CONST) == null && head.child(T.FINAL) == null
-    }
-}
-
-/** The name of an overriding member points to the member it overrides: usages and rename of the base reach it. */
-class DartOverrideReference(
-    element: DartName,
-) : LiteReference<DartName>(element, { element.nameIdentifier }) {
-    /** The override of an override is a use of the member at the top of the chain too. */
-    override fun isReferenceTo(element: PsiElement): Boolean = element in DartInheritance.ancestors(this.element)
-
-    override fun renameIdentifier(
-        nameToken: PsiElement,
-        newName: String,
-    ): PsiElement? = DartPsi.identifier(element, newName)
-
-    override fun resolveTargets(): List<PsiElement> = DartInheritance.overridden(element)
-}
-
-class DartImplementationSearcher : LiteImplementationSearcher(DartInheritance)
-
-/** A getter and its setter are one name: the whole chain is renamed with both. */
-class DartOverrideRenameProcessor : LiteOverrideRenameProcessor(DartInheritance) {
-    override fun prepareRenaming(
-        element: PsiElement,
-        newName: String,
-        allRenames: MutableMap<PsiElement, String>,
-    ) {
-        val pair = listOfNotNull(element as? DartName).flatMap { listOf(it) + DartInheritance.twins(it) }
-        val chain = pair.flatMap { listOf(it) + DartInheritance.overriders(it, it.useScope) }.flatMap {
-            listOf(it) + DartInheritance.twins(it)
-        }
-        chain.distinct().filter { it != element }.forEach { allRenames[it] = newName }
     }
 }

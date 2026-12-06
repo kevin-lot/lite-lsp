@@ -14,31 +14,18 @@ import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.markdown.MdTokens as T
 
+private val E = MdElementTypes
+
 class MdElementType(
     debugName: String,
 ) : IElementType(debugName, MdLanguage)
 
-object MdElementTypes {
-    private fun t(name: String) = MdElementType(name)
-
-    val FILE = IFileElementType("LITE_MARKDOWN_FILE", MdLanguage)
-    val HEADER = t("HEADER")
-    val CODE_BLOCK = t("CODE_BLOCK")
-    val CODE_SPAN = t("CODE_SPAN_ELEMENT")
-    val HTML_TAG = t("HTML_TAG")
-    val LINK = t("LINK") // [text](dest), ![alt](src), [text][label], [label]
-    val LINK_DESTINATION = t("LINK_DESTINATION")
-    val LINK_LABEL_REF = t("LINK_LABEL_REF")
-    val LINK_DEFINITION = t("LINK_DEFINITION")
-    val EMPHASIS = t("EMPHASIS")
-    val STRONG = t("STRONG")
-    val STRIKE = t("STRIKE")
-}
-
-private val E = MdElementTypes
-
 /** Only what navigation and coloring need: headers, fenced code, links, link definitions, code spans, HTML tags, emphasis spans. */
 class MdParser : PsiParser {
+    private companion object {
+        val BLOCK_STARTS = TokenSet.create(T.NEWLINE, T.HEADER_MARKER, T.SETEXT_MARKER, T.FENCE_START, T.LIST_MARKER, T.HR)
+    }
+
     private lateinit var b: PsiBuilder
     private var wrapping = true
 
@@ -64,34 +51,6 @@ class MdParser : PsiParser {
 
     private fun at(t: IElementType) = b.tokenType == t
 
-    private fun eat(t: IElementType): Boolean {
-        if (!at(t)) return false
-        b.advanceLexer()
-        return true
-    }
-
-    private fun lineEnded() = b.eof() || at(T.NEWLINE)
-
-    private fun header() {
-        val m = b.mark()
-        b.advanceLexer()
-        wrapping = false
-        inline()
-        wrapping = true
-        m.done(E.HEADER)
-    }
-
-    /** A line of text, and the header it is when a `===` or `---` line underlines it. */
-    private fun paragraphLine() {
-        if (lineEnded()) return
-        val m = b.mark()
-        inline()
-        if (!(at(T.NEWLINE) && b.lookAhead(1) == T.SETEXT_MARKER)) return m.drop()
-        b.advanceLexer()
-        b.advanceLexer()
-        m.done(E.HEADER)
-    }
-
     private fun codeBlock() {
         val m = b.mark()
         b.advanceLexer()
@@ -113,6 +72,21 @@ class MdParser : PsiParser {
         m.done(E.LINK_DEFINITION)
     }
 
+    private fun eat(t: IElementType): Boolean {
+        if (!at(t)) return false
+        b.advanceLexer()
+        return true
+    }
+
+    private fun header() {
+        val m = b.mark()
+        b.advanceLexer()
+        wrapping = false
+        inline()
+        wrapping = true
+        m.done(E.HEADER)
+    }
+
     private fun inline() {
         while (!lineEnded()) {
             when (b.tokenType) {
@@ -125,52 +99,7 @@ class MdParser : PsiParser {
         }
     }
 
-    /** One token, as an element of its own when it holds references. */
-    private fun token() = when (b.tokenType) {
-        T.CODE_SPAN -> wrapped(E.CODE_SPAN)
-        T.HTML -> wrapped(E.HTML_TAG)
-        else -> b.advanceLexer()
-    }
-
-    private fun wrapped(type: IElementType) {
-        val m = b.mark()
-        b.advanceLexer()
-        m.done(type)
-    }
-
-    /** A link text may wrap inside its paragraph: not over a blank line, nor into another block. */
-    private fun wraps(): Boolean {
-        if (!wrapping || !at(T.NEWLINE)) return false
-        val quoted = b.lookAhead(1) == T.QUOTE_MARKER
-        val first = when {
-            quoted -> 2
-            else -> 1
-        }
-        val next = b.lookAhead(first) ?: return false
-        return next !in BLOCK_STARTS && !(next == T.LBRACKET && b.lookAhead(first + 1) == T.LINK_LABEL)
-    }
-
-    /** `**…**`, `*…*`, `~~…~~` on one line; a lone marker stays a marker. */
-    private fun span(
-        marker: IElementType,
-        type: IElementType,
-    ) {
-        val m = b.mark()
-        b.advanceLexer()
-        while (!lineEnded() && !at(marker)) {
-            when (b.tokenType) {
-                T.LBRACKET, T.IMAGE_START -> link()
-                else -> token()
-            }
-        }
-        if (!at(marker)) {
-            m.rollbackTo()
-            b.advanceLexer()
-            return
-        }
-        b.advanceLexer()
-        m.done(type)
-    }
+    private fun lineEnded() = b.eof() || at(T.NEWLINE)
 
     private fun link() {
         val m = b.mark()
@@ -230,25 +159,97 @@ class MdParser : PsiParser {
         }
     }
 
-    private companion object {
-        val BLOCK_STARTS = TokenSet.create(T.NEWLINE, T.HEADER_MARKER, T.SETEXT_MARKER, T.FENCE_START, T.LIST_MARKER, T.HR)
+    /** A line of text, and the header it is when a `===` or `---` line underlines it. */
+    private fun paragraphLine() {
+        if (lineEnded()) return
+        val m = b.mark()
+        inline()
+        if (!(at(T.NEWLINE) && b.lookAhead(1) == T.SETEXT_MARKER)) return m.drop()
+        b.advanceLexer()
+        b.advanceLexer()
+        m.done(E.HEADER)
+    }
+
+    /** `**…**`, `*…*`, `~~…~~` on one line; a lone marker stays a marker. */
+    private fun span(
+        marker: IElementType,
+        type: IElementType,
+    ) {
+        val m = b.mark()
+        b.advanceLexer()
+        while (!lineEnded() && !at(marker)) {
+            when (b.tokenType) {
+                T.LBRACKET, T.IMAGE_START -> link()
+                else -> token()
+            }
+        }
+        if (!at(marker)) {
+            m.rollbackTo()
+            b.advanceLexer()
+            return
+        }
+        b.advanceLexer()
+        m.done(type)
+    }
+
+    /** One token, as an element of its own when it holds references. */
+    private fun token() = when (b.tokenType) {
+        T.CODE_SPAN -> wrapped(E.CODE_SPAN)
+        T.HTML -> wrapped(E.HTML_TAG)
+        else -> b.advanceLexer()
+    }
+
+    private fun wrapped(type: IElementType) {
+        val m = b.mark()
+        b.advanceLexer()
+        m.done(type)
+    }
+
+    /** A link text may wrap inside its paragraph: not over a blank line, nor into another block. */
+    private fun wraps(): Boolean {
+        if (!wrapping || !at(T.NEWLINE)) return false
+        val quoted = b.lookAhead(1) == T.QUOTE_MARKER
+        val first = when {
+            quoted -> 2
+            else -> 1
+        }
+        val next = b.lookAhead(first) ?: return false
+        return next !in BLOCK_STARTS && !(next == T.LBRACKET && b.lookAhead(first + 1) == T.LINK_LABEL)
     }
 }
 
 class MdParserDefinition : ParserDefinition {
+    override fun createElement(node: ASTNode): PsiElement = MdPsiFactoryImpl.create(node)
+
+    override fun createFile(viewProvider: FileViewProvider): PsiFile = MdFile(viewProvider)
+
     override fun createLexer(project: Project?): Lexer = MdLexer()
 
     override fun createParser(project: Project?): PsiParser = MdParser()
 
-    override fun getFileNodeType(): IFileElementType = E.FILE
-
     override fun getCommentTokens(): TokenSet = T.COMMENTS
+
+    override fun getFileNodeType(): IFileElementType = E.FILE
 
     override fun getStringLiteralElements(): TokenSet = TokenSet.EMPTY
 
     override fun getWhitespaceTokens(): TokenSet = T.WHITESPACES
+}
 
-    override fun createElement(node: ASTNode): PsiElement = MdPsiFactoryImpl.create(node)
+object MdElementTypes {
+    val FILE = IFileElementType("LITE_MARKDOWN_FILE", MdLanguage)
 
-    override fun createFile(viewProvider: FileViewProvider): PsiFile = MdFile(viewProvider)
+    val HEADER = t("HEADER")
+    val CODE_BLOCK = t("CODE_BLOCK")
+    val CODE_SPAN = t("CODE_SPAN_ELEMENT")
+    val HTML_TAG = t("HTML_TAG")
+    val LINK = t("LINK") // [text](dest), ![alt](src), [text][label], [label]
+    val LINK_DESTINATION = t("LINK_DESTINATION")
+    val LINK_LABEL_REF = t("LINK_LABEL_REF")
+    val LINK_DEFINITION = t("LINK_DEFINITION")
+    val EMPHASIS = t("EMPHASIS")
+    val STRONG = t("STRONG")
+    val STRIKE = t("STRIKE")
+
+    private fun t(name: String) = MdElementType(name)
 }

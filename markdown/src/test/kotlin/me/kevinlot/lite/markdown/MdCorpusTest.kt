@@ -10,8 +10,8 @@ class MdCorpusTest : MdTestCase() {
         val dirs = LiteCorpus.dirs("LITE_MD_CORPUS", testRootDisposable) ?: return
         val files = LiteCorpus.files(
             dirs,
-            skipped = setOf("node_modules", ".git", "target", "build"),
             maxBytes = Long.MAX_VALUE,
+            skipped = setOf("node_modules", ".git", "target", "build"),
         ) {
             it.extension == "md"
         }

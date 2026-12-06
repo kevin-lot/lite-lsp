@@ -18,6 +18,10 @@ import me.kevinlot.lite.rust.psi.isAny
 import me.kevinlot.lite.rust.types.RsTypes
 import me.kevinlot.lite.rust.psi.RsElementTypes as T
 
+class RsImplementationSearcher : LiteImplementationSearcher(RsInheritance)
+
+class RsOverrideRenameProcessor : LiteOverrideRenameProcessor(RsInheritance)
+
 /** Traits and their impls, both ways: an item of `impl Trait for X` to the trait item, a trait or type to its impls. */
 object RsInheritance : LiteHierarchy {
     private val MEMBERS = TokenSet.create(T.CONSTANT, T.FUNCTION, T.TYPE_ALIAS)
@@ -97,7 +101,3 @@ object RsInheritance : LiteHierarchy {
         return found.filter { it != trait }
     }
 }
-
-class RsImplementationSearcher : LiteImplementationSearcher(RsInheritance)
-
-class RsOverrideRenameProcessor : LiteOverrideRenameProcessor(RsInheritance)

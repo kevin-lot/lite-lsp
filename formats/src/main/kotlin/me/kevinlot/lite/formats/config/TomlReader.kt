@@ -4,12 +4,6 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 
-/** A key of a path (`a."b.c"` has two), without its quotes. */
-internal data class TomlKey(
-    val name: String,
-    val range: TextRange,
-)
-
 internal sealed class TomlValue {
     class Array(
         val items: List<TomlValue>,
@@ -19,15 +13,21 @@ internal sealed class TomlValue {
         val text: String,
     ) : TomlValue()
 
+    class Table(
+        val entries: List<Pair<List<TomlKey>, TomlValue>>,
+    ) : TomlValue()
+
     class Text(
         val range: TextRange,
         val text: String,
     ) : TomlValue()
-
-    class Table(
-        val entries: List<Pair<List<TomlKey>, TomlValue>>,
-    ) : TomlValue()
 }
+
+/** A key of a path (`a."b.c"` has two), without its quotes. */
+internal data class TomlKey(
+    val name: String,
+    val range: TextRange,
+)
 
 /** A value with its whole path: table header, dotted key and inline tables together. */
 internal class TomlEntry(
@@ -58,6 +58,35 @@ internal class TomlReader(
         }
     }
 
+    private fun array(): TomlValue {
+        at++
+        val items = mutableListOf<TomlValue>()
+        while (true) {
+            separators()
+            if (at >= text.length) return TomlValue.Array(items)
+            if (text[at] == ']') {
+                at++
+                return TomlValue.Array(items)
+            }
+            val start = at
+            items += value()
+            if (at == start) at++
+        }
+    }
+
+    private fun blank() {
+        skip(" \t\r\n")
+    }
+
+    private fun entry(): Pair<List<TomlKey>, TomlValue>? {
+        val keys = keys().ifEmpty { return null }
+        spaces()
+        if (text.getOrNull(at) != '=') return null
+        at++
+        spaces()
+        return keys to value()
+    }
+
     private fun flatten(
         path: List<TomlKey>,
         value: TomlValue,
@@ -78,26 +107,6 @@ internal class TomlReader(
         return keys
     }
 
-    private fun entry(): Pair<List<TomlKey>, TomlValue>? {
-        val keys = keys().ifEmpty { return null }
-        spaces()
-        if (text.getOrNull(at) != '=') return null
-        at++
-        spaces()
-        return keys to value()
-    }
-
-    private fun keys(): List<TomlKey> {
-        val out = mutableListOf<TomlKey>()
-        while (true) {
-            spaces()
-            out += key() ?: return out
-            spaces()
-            if (text.getOrNull(at) != '.') return out
-            at++
-        }
-    }
-
     private fun key(): TomlKey? {
         val start = at
         val quote = text.getOrNull(at)?.takeIf { it == '"' || it == '\'' }
@@ -113,14 +122,43 @@ internal class TomlReader(
         return TomlKey(text.substring(start, at), TextRange(start, at)).takeIf { at > start }
     }
 
-    private fun value(): TomlValue {
-        val c = text.getOrNull(at) ?: return TomlValue.Scalar("")
-        return when {
-            c == '"' || c == '\'' -> string(c)
-            c == '[' -> array()
-            c == '{' -> table()
-            else -> scalar()
+    private fun keys(): List<TomlKey> {
+        val out = mutableListOf<TomlKey>()
+        while (true) {
+            spaces()
+            out += key() ?: return out
+            spaces()
+            if (text.getOrNull(at) != '.') return out
+            at++
         }
+    }
+
+    private fun line() {
+        while (at < text.length && text[at] != '\n') at++
+    }
+
+    private fun scalar(): TomlValue {
+        val start = at
+        while (at < text.length && text[at] !in ",]}\n#") at++
+        return TomlValue.Scalar(text.substring(start, at).trim())
+    }
+
+    private fun separators() {
+        skip(" \t\r\n,")
+    }
+
+    private fun skip(chars: String) {
+        while (at < text.length) {
+            when {
+                text[at] == '#' -> line()
+                text[at] in chars -> at++
+                else -> return
+            }
+        }
+    }
+
+    private fun spaces() {
+        while (at < text.length && (text[at] == ' ' || text[at] == '\t')) at++
     }
 
     private fun string(quote: Char): TomlValue {
@@ -140,22 +178,6 @@ internal class TomlReader(
         return TomlValue.Text(TextRange(start + 1, end), text.substring(start + 1, end))
     }
 
-    private fun array(): TomlValue {
-        at++
-        val items = mutableListOf<TomlValue>()
-        while (true) {
-            separators()
-            if (at >= text.length) return TomlValue.Array(items)
-            if (text[at] == ']') {
-                at++
-                return TomlValue.Array(items)
-            }
-            val start = at
-            items += value()
-            if (at == start) at++
-        }
-    }
-
     private fun table(): TomlValue {
         at++
         val entries = mutableListOf<Pair<List<TomlKey>, TomlValue>>()
@@ -172,35 +194,13 @@ internal class TomlReader(
         }
     }
 
-    private fun scalar(): TomlValue {
-        val start = at
-        while (at < text.length && text[at] !in ",]}\n#") at++
-        return TomlValue.Scalar(text.substring(start, at).trim())
-    }
-
-    private fun spaces() {
-        while (at < text.length && (text[at] == ' ' || text[at] == '\t')) at++
-    }
-
-    private fun line() {
-        while (at < text.length && text[at] != '\n') at++
-    }
-
-    private fun blank() {
-        skip(" \t\r\n")
-    }
-
-    private fun separators() {
-        skip(" \t\r\n,")
-    }
-
-    private fun skip(chars: String) {
-        while (at < text.length) {
-            when {
-                text[at] == '#' -> line()
-                text[at] in chars -> at++
-                else -> return
-            }
+    private fun value(): TomlValue {
+        val c = text.getOrNull(at) ?: return TomlValue.Scalar("")
+        return when {
+            c == '"' || c == '\'' -> string(c)
+            c == '[' -> array()
+            c == '{' -> table()
+            else -> scalar()
         }
     }
 }

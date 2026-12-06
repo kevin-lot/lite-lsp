@@ -67,6 +67,16 @@ object Dockerfile : Format("Dockerfile", "Dockerfile", "dockerfile") {
         }
     }
 
+    override val scripts = object : ScriptRules() {
+        override fun lines(
+            word: FmtWord,
+            file: FmtFile,
+        ): List<TextRange> {
+            if ((word.node.firstChildNode?.elementType as? FmtToken)?.cat != Cat.TEXT) return emptyList()
+            return Scripts.lines(word.text)
+        }
+    }
+
     /** The command of a shell-form `RUN` / `CMD` / `ENTRYPOINT` is one token, up to the end of its last continued line. */
     override fun lexer(): FmtLexer {
         return object : FmtLexer(this) {
@@ -98,16 +108,6 @@ object Dockerfile : Format("Dockerfile", "Dockerfile", "dockerfile") {
                     .firstOrNull { buf.subSequence(it, lineEnd(it, buf)).trim() == marker }
                 return lineEnd(close ?: return end, buf)
             }
-        }
-    }
-
-    override val scripts = object : ScriptRules() {
-        override fun lines(
-            word: FmtWord,
-            file: FmtFile,
-        ): List<TextRange> {
-            if ((word.node.firstChildNode?.elementType as? FmtToken)?.cat != Cat.TEXT) return emptyList()
-            return Scripts.lines(word.text)
         }
     }
 }

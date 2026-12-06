@@ -11,8 +11,24 @@ import me.kevinlot.lite.python.psi.PyNamedDecl
 
 /** Find Usages and its scopes. */
 class PyFindUsagesTest : PyTestCase() {
-    private fun usages(declaration: PyNamedDecl): List<String> {
-        return ReferencesSearch.search(declaration).findAll().map { "${it.element.containingFile.name}:${it.element.textOffset}" }.sorted()
+    fun `test find usages honours scope`() {
+        val util = myFixture.addFileToProject("pkg/util.py", "def helper(): pass\n")
+        myFixture.addFileToProject("a.py", "from pkg.util import helper\nhelper()\n")
+        myFixture.addFileToProject("b.py", "from pkg.util import helper\nhelper()\nhelper()\n")
+        val fn = PsiTreeUtil.findChildOfType(util, PyFunction::class.java)!!
+        assertEquals(5, ReferencesSearch.search(fn, GlobalSearchScope.projectScope(project)).findAll().size)
+        val onlyA = GlobalSearchScope.filesScope(project, listOf(myFixture.findFileInTempDir("a.py")))
+        assertEquals(2, ReferencesSearch.search(fn, onlyA).findAll().size)
+    }
+
+    fun `test find usages of a local stay in its function`() {
+        val locals = declarations("def f():\n    x = 1\n    return x\n\ndef g():\n    x = 2\n    return x + x\n").filter { it.name == "x" }
+        assertEquals(listOf(1, 2), locals.map { usages(it).size })
+    }
+
+    fun `test find usages of a method include inherited calls`() {
+        val all = declarations("class Shape:\n    def area(self): return 1\nclass Square(Shape): pass\nShape().area()\nSquare().area()\n")
+        assertEquals(2, usages(all.single { it.name == "area" }).size)
     }
 
     fun `test usage view names each kind`() {
@@ -45,23 +61,7 @@ class PyFindUsagesTest : PyTestCase() {
         assertTrue(provider.isMemberInplaceRenameAvailable(byName.getValue("m"), null))
     }
 
-    fun `test find usages honours scope`() {
-        val util = myFixture.addFileToProject("pkg/util.py", "def helper(): pass\n")
-        myFixture.addFileToProject("a.py", "from pkg.util import helper\nhelper()\n")
-        myFixture.addFileToProject("b.py", "from pkg.util import helper\nhelper()\nhelper()\n")
-        val fn = PsiTreeUtil.findChildOfType(util, PyFunction::class.java)!!
-        assertEquals(5, ReferencesSearch.search(fn, GlobalSearchScope.projectScope(project)).findAll().size)
-        val onlyA = GlobalSearchScope.filesScope(project, listOf(myFixture.findFileInTempDir("a.py")))
-        assertEquals(2, ReferencesSearch.search(fn, onlyA).findAll().size)
-    }
-
-    fun `test find usages of a local stay in its function`() {
-        val locals = declarations("def f():\n    x = 1\n    return x\n\ndef g():\n    x = 2\n    return x + x\n").filter { it.name == "x" }
-        assertEquals(listOf(1, 2), locals.map { usages(it).size })
-    }
-
-    fun `test find usages of a method include inherited calls`() {
-        val all = declarations("class Shape:\n    def area(self): return 1\nclass Square(Shape): pass\nShape().area()\nSquare().area()\n")
-        assertEquals(2, usages(all.single { it.name == "area" }).size)
+    private fun usages(declaration: PyNamedDecl): List<String> {
+        return ReferencesSearch.search(declaration).findAll().map { "${it.element.containingFile.name}:${it.element.textOffset}" }.sorted()
     }
 }

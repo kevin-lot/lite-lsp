@@ -13,23 +13,24 @@ import me.kevinlot.lite.formats.Rule
 import java.util.regex.Pattern
 
 /**
- * Grammar-Kit grammars (`.bnf`): a rule name → its `Name ::=` line, also inside `<<meta Name>>` and in quoted attribute values
- * (`recoverWhile="Name_recover"`, `extends(".*Expr")="Expr"`); a token name → its line in `tokens=[…]`; a quoted token text
- * (`'{'`, `"class"`) → the token that declares it. Names are local to the file.
+ * Grammar-Kit `.bnf`: a rule name → its `::=` line, also in `<<meta Name>>` and quoted attributes; a token → its `tokens` line.
+ * A quoted token text (`'{'`) → the token that declares it. Names are local to the file.
  */
 object Bnf : Format("Bnf", "Grammar-Kit BNF", "bnf") {
-    override val blockComment = "/*" to "*/"
-    override val lineComment = "//"
-    override val nameCategories = setOf(Cat.DECL, Cat.KEY, Cat.STRING, Cat.WORD)
-
-    private const val NAME = """[A-Za-z_]\w*"""
-    private const val MODIFIER = """(?:private|external|meta|left|inner|upper|fake|public)"""
-
     /**
      * `pin = 1`, `extends(".*Expr") = Expr`, `LBRACE = '{'`: the name before `=`, not `==` or `::=`. The `(…)` stops at the
      * next `(`: else each name of `a(a(a(…` reads the line (SECURITY-REPORT.md, S24).
      */
     private const val KEY_AHEAD = """(?=[ \t]*(?:\([^()\n]*\))?[ \t]*=(?!=))"""
+
+    private const val MODIFIER = """(?:private|external|meta|left|inner|upper|fake|public)"""
+
+    private const val NAME = """[A-Za-z_]\w*"""
+
+    override val blockComment = "/*" to "*/"
+    override val lineComment = "//"
+
+    override val nameCategories = setOf(Cat.DECL, Cat.KEY, Cat.STRING, Cat.WORD)
 
     private val DEAD_TEXT = Regex("""${R.SLASH}|${R.BLOCK}|${R.DQ}|${R.SQ}""")
 
@@ -108,6 +109,25 @@ object Bnf : Format("Bnf", "Grammar-Kit BNF", "bnf") {
         }
     }
 
+    /** Whether the character before [offset] (spaces skipped) is the `=` of an attribute. */
+    private fun afterEquals(
+        text: CharSequence,
+        offset: Int,
+    ): Boolean {
+        var i = offset - 1
+        while (i >= 0 && (text[i] == ' ' || text[i] == '\t')) i--
+        return i >= 0 && text[i] == '='
+    }
+
+    /** The text between the quotes of [quoted] (starting at [start]), when it is closed and not empty. */
+    private fun inner(
+        quoted: String,
+        start: Int,
+    ): Pair<TextRange, String>? {
+        if (quoted.length < 3 || quoted.last() != quoted[0]) return null
+        return TextRange(start + 1, start + quoted.length - 1) to quoted.substring(1, quoted.length - 1)
+    }
+
     /** The offsets inside `tokens=[…]`: up to its first `]` outside strings and comments. */
     private fun tokensBlock(
         text: CharSequence,
@@ -127,24 +147,5 @@ object Bnf : Format("Bnf", "Grammar-Kit BNF", "bnf") {
             i++
         }
         return open.range.last + 1..text.length
-    }
-
-    /** The text between the quotes of [quoted] (starting at [start]), when it is closed and not empty. */
-    private fun inner(
-        quoted: String,
-        start: Int,
-    ): Pair<TextRange, String>? {
-        if (quoted.length < 3 || quoted.last() != quoted[0]) return null
-        return TextRange(start + 1, start + quoted.length - 1) to quoted.substring(1, quoted.length - 1)
-    }
-
-    /** Whether the character before [offset] (spaces skipped) is the `=` of an attribute. */
-    private fun afterEquals(
-        text: CharSequence,
-        offset: Int,
-    ): Boolean {
-        var i = offset - 1
-        while (i >= 0 && (text[i] == ' ' || text[i] == '\t')) i--
-        return i >= 0 && text[i] == '='
     }
 }

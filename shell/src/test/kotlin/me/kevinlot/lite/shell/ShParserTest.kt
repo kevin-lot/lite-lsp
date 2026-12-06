@@ -4,6 +4,15 @@ import me.kevinlot.lite.core.parses
 
 /** The parser: the tree of valid and broken code. */
 class ShParserTest : ShTestCase() {
+    fun `test a dollar string in an expansion pattern`() = parses("local s=\${1//\$'\\e'\\[+([0-9;])m/}\ns=\${s//\$'\\xef'/}\n")
+
+    /** The editor re-lexes from the nearest token whose state is 0: the tokens must come out the same. */
+    fun `test a line continuation ends a keyword`() {
+        parses("if [ -z \"\$x\" ]; then\\\n\techo empty;\\\nfi\nfor f in a b; do\\\n  echo \$f;\\\ndone\n")
+    }
+
+    fun `test a word may hold any non-ASCII character`() = parses("icon=🚨\n(( n < 90 )) && icon=🔥\necho \"\$icon\" é\n")
+
     fun `test parses shell`() = parses(
         """
         #!/usr/bin/env bash
@@ -36,13 +45,4 @@ class ShParserTest : ShTestCase() {
         echo done fi then
     """,
     )
-
-    /** The editor re-lexes from the nearest token whose state is 0: the tokens must come out the same. */
-    fun `test a line continuation ends a keyword`() {
-        parses("if [ -z \"\$x\" ]; then\\\n\techo empty;\\\nfi\nfor f in a b; do\\\n  echo \$f;\\\ndone\n")
-    }
-
-    fun `test a word may hold any non-ASCII character`() = parses("icon=🚨\n(( n < 90 )) && icon=🔥\necho \"\$icon\" é\n")
-
-    fun `test a dollar string in an expansion pattern`() = parses("local s=\${1//\$'\\e'\\[+([0-9;])m/}\ns=\${s//\$'\\xef'/}\n")
 }

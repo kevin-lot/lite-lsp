@@ -8,7 +8,20 @@ import me.kevinlot.lite.core.MarkedResolve
 
 /** What the tests of the module share: how they read their files, resolve and parse. */
 abstract class PbTestCase : BasePlatformTestCase() {
-    protected val resolve get() = MarkedResolve(myFixture, single = true, parses = true)
+    protected val sample =
+        """
+        syntax = "proto2";
+        package shapes;
+        message Shape {
+          optional group Corner = 1 { optional int32 x = 2; }
+          oneof form { string name = 3; }
+          map<string, int32> tags = 4;
+          enum Kind { KIND_A = 0; }
+        }
+        service Shapes { rpc Get(Shape) returns (Shape); }
+        """.trimIndent()
+
+    protected val resolve get() = MarkedResolve(myFixture, parses = true, single = true)
 
     protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
 
@@ -22,17 +35,4 @@ abstract class PbTestCase : BasePlatformTestCase() {
             .takeWhile { it !is PsiFile }
             .firstNotNullOf { it.reference } as PsiPolyVariantReference
     }
-
-    protected val sample =
-        """
-        syntax = "proto2";
-        package shapes;
-        message Shape {
-          optional group Corner = 1 { optional int32 x = 2; }
-          oneof form { string name = 3; }
-          map<string, int32> tags = 4;
-          enum Kind { KIND_A = 0; }
-        }
-        service Shapes { rpc Get(Shape) returns (Shape); }
-        """.trimIndent()
 }

@@ -12,25 +12,12 @@ import com.intellij.util.containers.ContainerUtil
 import java.util.concurrent.ConcurrentMap
 
 /**
- * Resolve results per reference, dropped on any PSI change, for languages where resolving a name may need the name
- * itself (parents found through imports found through parents). A reference met again while it is being resolved
- * gets no result there. What was computed on top of that cut is kept for the running resolution only, so that it
- * stays linear; the platform cache asserts on such cycles instead.
+ * Resolve results per reference, dropped on a PSI change, for languages whose resolution can need the name itself.
+ * A reference met again in its own resolution gets no result. What depends on that cut is kept for the run only: it stays linear.
  */
 object LiteResolveCache {
     private val CACHE = Key.create<CachedValue<ConcurrentMap<PsiReference, Array<ResolveResult>>>>("lite.resolve.cache")
     private val RUNNING = ThreadLocal.withInitial(::Resolution)
-
-    private class Frame(
-        val reference: PsiReference,
-        var cut: Boolean = false,
-    )
-
-    /** The references being resolved on this thread, the outermost first, and the results that depend on a cut. */
-    private class Resolution(
-        val frames: ArrayList<Frame> = ArrayList(),
-        val partial: HashMap<PsiReference, Array<ResolveResult>> = HashMap(),
-    )
 
     fun resolve(
         project: Project,
@@ -68,4 +55,15 @@ object LiteResolveCache {
             )
         }, false)
     }
+
+    private class Frame(
+        val reference: PsiReference,
+        var cut: Boolean = false,
+    )
+
+    /** The references being resolved on this thread, the outermost first, and the results that depend on a cut. */
+    private class Resolution(
+        val frames: ArrayList<Frame> = ArrayList(),
+        val partial: HashMap<PsiReference, Array<ResolveResult>> = HashMap(),
+    )
 }

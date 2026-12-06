@@ -13,17 +13,17 @@ internal class MdBounded(
 )
 
 /**
- * The limits of what the preview shows; the editor keeps the full text. Swing lays out a block in a time that grows
- * with the square of its inline elements or of its depth, on the UI thread (SECURITY-REPORT.md, S29). The parser
- * calls itself for each level of lists and quotes (S30).
+ * The limits of the preview; the editor keeps the full text. Swing lays out a block in quadratic time, on the UI thread (S29).
+ * The parser also calls itself for each level of lists and quotes (S30).
  */
 internal object MdBounds {
+    const val CUT = " …"
+
     /** The characters of a line or a paragraph: 20 000 links (140 KB) took 5 s of layout, 1 400 links (10 KB) less than 0.3 s. */
     const val MAX_BLOCK = 10_000
 
     /** The characters of quote markers, list markers and indentation at the start of a line: about 100 levels. */
     const val MAX_PREFIX = 200
-    const val CUT = " …"
 
     /** [text] with each line and each paragraph cut at [MAX_BLOCK] characters and each prefix at [MAX_PREFIX], parsed. */
     fun parse(
@@ -44,11 +44,6 @@ internal object MdBounds {
         return MdBounded(cut.toString(), tree(cut.toString(), flavour))
     }
 
-    private fun tree(
-        text: String,
-        flavour: MarkdownFlavourDescriptor,
-    ): ASTNode = MarkdownParser(flavour, true, CancellationToken.NonCancellable).buildMarkdownTreeFromString(text)
-
     /** [text], or its first [MAX_BLOCK] characters and a mark. */
     private fun cut(text: String): String {
         if (text.length <= MAX_BLOCK) return text
@@ -62,6 +57,21 @@ internal object MdBounds {
         val prefix = prefixLength(line)
         if (prefix <= MAX_PREFIX) return cut(line)
         return cut(line.substring(0, MAX_PREFIX) + line.substring(prefix))
+    }
+
+    /** The length of a list marker at [start] of [line] that a space or a tab follows, else 0. */
+    private fun markerLength(
+        line: String,
+        start: Int,
+    ): Int {
+        var end = start
+        while (end < line.length && end - start < 9 && line[end].isDigit()) end++
+        val ordered = end > start && end < line.length && (line[end] == '.' || line[end] == ')')
+        val bullet = end == start && line[start] in "-*+"
+        if (!ordered && !bullet) return 0
+        val after = end + 1
+        if (after < line.length && line[after] != ' ' && line[after] != '\t') return 0
+        return after - start
     }
 
     /** The paragraphs of [tree], outer first; a loop, not a call for each level of the tree. */
@@ -87,18 +97,8 @@ internal object MdBounds {
         return i
     }
 
-    /** The length of a list marker at [start] of [line] that a space or a tab follows, else 0. */
-    private fun markerLength(
-        line: String,
-        start: Int,
-    ): Int {
-        var end = start
-        while (end < line.length && end - start < 9 && line[end].isDigit()) end++
-        val ordered = end > start && end < line.length && (line[end] == '.' || line[end] == ')')
-        val bullet = end == start && line[start] in "-*+"
-        if (!ordered && !bullet) return 0
-        val after = end + 1
-        if (after < line.length && line[after] != ' ' && line[after] != '\t') return 0
-        return after - start
-    }
+    private fun tree(
+        text: String,
+        flavour: MarkdownFlavourDescriptor,
+    ): ASTNode = MarkdownParser(flavour, true, CancellationToken.NonCancellable).buildMarkdownTreeFromString(text)
 }

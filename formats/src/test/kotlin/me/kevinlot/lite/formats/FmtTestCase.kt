@@ -5,6 +5,12 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 
 /** Helpers shared by the tests of the formats: `<ref>` / `<def>` markers and token lists. */
 abstract class FmtTestCase : BasePlatformTestCase() {
+    protected fun assertToken(
+        tokens: List<Pair<Cat?, String>>,
+        cat: Cat,
+        text: String,
+    ) = assertTrue("no $cat '$text' in $tokens", tokens.any { it.first == cat && it.second == text })
+
     /** <ref> resolves to <def> (or to the first file when it has no <def>: a path). */
     protected fun check(vararg files: Pair<String, String>) {
         var refFile: String? = null
@@ -56,6 +62,13 @@ abstract class FmtTestCase : BasePlatformTestCase() {
         )
     }
 
+    /** [text] with `<def>` at the `|` of [def] and `<ref>` at the `^` of [ref]. */
+    protected fun mark(
+        text: String,
+        def: String,
+        ref: String,
+    ) = text.replaceFirst(ref.replace("^", ""), ref.replace("^", "<ref>")).replaceFirst(def.replace("|", ""), def.replace("|", "<def>"))
+
     protected fun tokens(
         name: String,
         text: String,
@@ -74,17 +87,4 @@ abstract class FmtTestCase : BasePlatformTestCase() {
         assertEquals(text.length, last)
         return out.filter { it.second.isNotBlank() }
     }
-
-    protected fun assertToken(
-        tokens: List<Pair<Cat?, String>>,
-        cat: Cat,
-        text: String,
-    ) = assertTrue("no $cat '$text' in $tokens", tokens.any { it.first == cat && it.second == text })
-
-    /** [text] with `<def>` at the `|` of [def] and `<ref>` at the `^` of [ref]. */
-    protected fun mark(
-        text: String,
-        def: String,
-        ref: String,
-    ) = text.replaceFirst(ref.replace("^", ""), ref.replace("^", "<ref>")).replaceFirst(def.replace("|", ""), def.replace("|", "<def>"))
 }

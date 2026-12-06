@@ -31,13 +31,53 @@ import me.kevinlot.lite.typescript.psi.TsSpecifier
 import me.kevinlot.lite.typescript.lexer.TsTokens as T
 import me.kevinlot.lite.typescript.parser.TsElementTypes as E
 
-// ---------------------------------------------------------------- references
+enum class Space { VALUE, TYPE, ANY }
+
+/** Global names (script files, `declare global`, lib.d.ts) and ambient modules (`module:<name>`). */
+class TsGlobalIndex : LiteKeysIndex<TsFile>(TsFileType, TsFile::class.java) {
+    companion object {
+        val KEY = ID.create<String, Void>("lite.ts.globals")
+    }
+
+    override fun getInputFilter() = DefaultFileTypeSpecificInputFilter(TsFileType, JsFileType)
+
+    override fun getName(): ID<String, Void> = KEY
+
+    override fun getVersion() = 2
+
+    override fun keys(file: TsFile): Collection<String> = TsGlobals.indexKeys(file)
+}
+
+/** `const { key: local } = value`: the member `key` of `value`. */
+class TsMemberKeyReference(
+    element: TsPropertyKey,
+) : LiteReference<TsPropertyKey>(element, { element.firstChild }) {
+    override fun renameIdentifier(
+        nameToken: PsiElement,
+        newName: String,
+    ): PsiElement = TsPsiFactory(element.project).identifier(newName)
+
+    override fun resolveTargets(): List<PsiElement> {
+        val pattern = element.parent?.parent ?: return emptyList()
+        return TsTypes.members(TsTypes.patternTy(pattern), element.text).map { it.first }
+    }
+}
+
+/** Module specifier → file (or `declare module` blocks). Not renamed with files. */
+class TsModuleReference(
+    element: TsModuleSpecifier,
+) : com.intellij.psi.PsiPolyVariantReferenceBase<TsModuleSpecifier>(element, TextRange(1, maxOf(1, element.textLength - 1)), true) {
+    override fun handleElementRename(newElementName: String): PsiElement = element
+
+    override fun multiResolve(incompleteCode: Boolean): Array<com.intellij.psi.ResolveResult> {
+        val targets = TsModules.targets(element)
+        return com.intellij.psi.PsiElementResolveResult.createResults(targets)
+    }
+}
 
 class TsNameReference(
     element: TsReferenceExpr,
 ) : LiteReference<TsReferenceExpr>(element, { element.nameElement }) {
-    override fun resolveTargets(): List<PsiElement> = TsResolver.resolve(element)
-
     /** A class used under another name (an Angular pipe, by the name its decorator gives) keeps it. */
     override fun renameIdentifier(
         nameToken: PsiElement,
@@ -46,53 +86,280 @@ class TsNameReference(
         if (resolveTargets().any { it is TsClass && it.name != nameToken.text }) return null
         return nameToken.takeIf { it.node.elementType == T.IDENTIFIER }?.let { TsPsiFactory(element.project).identifier(newName) }
     }
+
+    override fun resolveTargets(): List<PsiElement> = TsResolver.resolve(element)
 }
 
 /** `{ x }`: the variable `x`. */
 class TsShorthandReference(
     element: TsShorthandProperty,
 ) : LiteReference<TsShorthandProperty>(element, { element.nameIdentifier }) {
+    override fun renameIdentifier(
+        nameToken: PsiElement,
+        newName: String,
+    ): PsiElement = TsPsiFactory(element.project).identifier(newName)
+
     override fun resolveTargets(): List<PsiElement> {
         val name = element.name ?: return emptyList()
         return TsResolver.resolveName(name, element.parent ?: element, Space.VALUE)
     }
-
-    override fun renameIdentifier(
-        nameToken: PsiElement,
-        newName: String,
-    ): PsiElement = TsPsiFactory(element.project).identifier(newName)
 }
 
-/** `const { key: local } = value`: the member `key` of `value`. */
-class TsMemberKeyReference(
-    element: TsPropertyKey,
-) : LiteReference<TsPropertyKey>(element, { element.firstChild }) {
-    override fun resolveTargets(): List<PsiElement> {
-        val pattern = element.parent?.parent ?: return emptyList()
-        return TsTypes.members(TsTypes.patternTy(pattern), element.text).map { it.first }
+object TsGlobals {
+    private val GLOBALS = Key.create<CachedValue<Map<String, List<PsiElement>>>>("lite.ts.globals")
+
+    private val TYPES = Key.create<CachedValue<java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<PsiElement>>>>(
+        "lite.ts.globalTypes",
+    )
+
+    fun ambientModules(
+        from: PsiFile,
+        spec: String,
+    ): List<PsiElement> {
+        val manager = com.intellij.psi.PsiManager.getInstance(from.project)
+        return FileBasedIndex
+            .getInstance()
+            .getContainingFiles(TsGlobalIndex.KEY, "module:$spec", TsEnvironments.scopeOf(from))
+            .mapNotNull { manager.findFile(it) }
+            .flatMap { f -> f.children.filter { it.node.elementType == E.AMBIENT_MODULE && (it as TsNamedDecl).name == spec } }
     }
 
-    override fun renameIdentifier(
-        nameToken: PsiElement,
-        newName: String,
-    ): PsiElement = TsPsiFactory(element.project).identifier(newName)
-}
+    /** Declarations visible everywhere from [file]: all of a script, and `declare global` blocks of a module. */
+    fun globalDecls(file: PsiFile): Map<String, List<PsiElement>> {
+        return LiteCache.cached(
+            file,
+            GLOBALS,
+            TsLibraryOracle,
+        ) {
+            val out = mutableMapOf<String, MutableList<PsiElement>>()
 
-/** Module specifier → file (or `declare module` blocks). Not renamed with files. */
-class TsModuleReference(
-    element: TsModuleSpecifier,
-) : com.intellij.psi.PsiPolyVariantReferenceBase<TsModuleSpecifier>(element, TextRange(1, maxOf(1, element.textLength - 1)), true) {
-    override fun multiResolve(incompleteCode: Boolean): Array<com.intellij.psi.ResolveResult> {
-        val targets = TsModules.targets(element)
-        return com.intellij.psi.PsiElementResolveResult.createResults(targets)
+            fun add(m: Map<String, List<PsiElement>>) = m.forEach { (k, v) -> out.getOrPut(k) { mutableListOf() } += v }
+            if (!TsModules.isModule(file)) add(TsScopes.declarations(file))
+            globalBlocks(file).forEach { add(TsScopes.declarations(it)) }
+            out
+        }
     }
 
-    override fun handleElementRename(newElementName: String): PsiElement = element
+    // index keys: computed without caches (indexing PSI is a throwaway copy)
+    fun indexKeys(file: TsFile): Collection<String> {
+        val keys = HashSet<String>()
+        val module = file.children.any { c ->
+            val t = c.node.elementType
+            t == E.IMPORT_DECLARATION ||
+                t == E.IMPORT_EQUALS ||
+                t == E.EXPORT_DECLARATION ||
+                t == E.EXPORT_STAR ||
+                t == E.EXPORT_ASSIGNMENT ||
+                (c as? TsElement)?.hasModifier("export") == true
+        }
+        if (!module) file.children.forEach { s -> TsScopes.declaredBy(s).forEach { (it as? TsNamedDecl)?.name?.let(keys::add) } }
+        file.children.filter { it.node.elementType == E.AMBIENT_MODULE }.forEach { s ->
+            (s as TsNamedDecl).name?.let { keys += "module:$it" }
+        }
+        globalBlocks(file).forEach { b ->
+            b.children.forEach { st -> TsScopes.declaredBy(st).forEach { (it as? TsNamedDecl)?.name?.let(keys::add) } }
+        }
+        return keys
+    }
+
+    fun lookup(
+        name: String,
+        place: PsiElement,
+        space: Space,
+    ): List<PsiElement> {
+        val project = place.project
+        val scope = TsEnvironments.scopeOf(place)
+        val manager = com.intellij.psi.PsiManager.getInstance(project)
+        return FileBasedIndex
+            .getInstance()
+            .getContainingFiles(TsGlobalIndex.KEY, name, scope)
+            .mapNotNull { manager.findFile(it) }
+            .flatMap { f -> globalDecls(f)[name].orEmpty() }
+            .filter { TsScopes.matches(it, space) }
+    }
+
+    /** First global class/interface named [name] (`String`, `Array`, `Promise`…), memoized per file. */
+    fun type(
+        name: String,
+        place: PsiElement,
+    ): PsiElement? {
+        val file = place.containingFile?.originalFile ?: return null
+        val cache = com.intellij.psi.util.CachedValuesManager.getCachedValue(
+            file,
+            TYPES,
+        ) {
+            com.intellij.psi.util.CachedValueProvider.Result.create(
+                java.util.concurrent.ConcurrentHashMap(),
+                com.intellij.psi.util.PsiModificationTracker.MODIFICATION_COUNT,
+                TsEnvironments.getInstance(file.project).modificationTracker,
+            )
+        }
+        cache[name]?.let { return it.orElse(null) }
+        val found = lookup(name, place, Space.TYPE).firstOrNull { it is TsClass }
+        cache[name] = java.util.Optional.ofNullable(found)
+        return found
+    }
+
+    private fun globalBlocks(file: PsiFile): List<PsiElement> {
+        return file.children.flatMap { s ->
+            when (s.node.elementType) {
+                E.GLOBAL_DECLARATION -> listOfNotNull((s as TsElement).child(E.MODULE_BLOCK))
+                E.AMBIENT_MODULE -> {
+                    (s as TsElement)
+                        .child(E.MODULE_BLOCK)
+                        ?.children
+                        ?.filter { it.node.elementType == E.GLOBAL_DECLARATION }
+                        ?.mapNotNull { (it as TsElement).child(E.MODULE_BLOCK) }
+                        .orEmpty()
+                }
+                else -> emptyList()
+            }
+        }
+    }
 }
 
-// ---------------------------------------------------------------- scopes
+/** Interpreter-like libraries never change during a session; the environment tracker invalidates them. */
+object TsLibraryOracle : LibraryOracle {
+    override fun isLibrary(e: PsiElement): Boolean {
+        val vf = e.containingFile?.originalFile?.virtualFile ?: return false
+        return ProjectFileIndex.getInstance(e.project).isInLibrary(vf)
+    }
 
-enum class Space { VALUE, TYPE, ANY }
+    override fun tracker(e: PsiElement): ModificationTracker = TsEnvironments.getInstance(e.project).modificationTracker
+}
+
+object TsResolver {
+    private val GUARD = RecursionGuard(48)
+    private val RESOLVE = Key.create<CachedValue<List<PsiElement>>>("lite.ts.resolve")
+
+    /** Import bindings → what they import (declarations, or module files for `* as ns`). */
+    fun follow(d: PsiElement): List<PsiElement> {
+        return GUARD.run(
+            emptyList(),
+        ) {
+            when (d.node?.elementType) {
+                E.IMPORT_SPECIFIER -> {
+                    val s = d as TsSpecifier
+                    s.ref?.let {
+                        resolve(it)
+                    }
+                    ?:
+                    s.sourceName?.let { n -> moduleOf(d.parent)?.flatMap { TsModules.exports(it, n) } }.orEmpty()
+                }
+                E.IMPORT_DEFAULT -> moduleOf(d.parent).orEmpty().flatMap { m -> TsModules.exports(m, "default").ifEmpty { listOf(m) } }
+                E.IMPORT_NAMESPACE -> moduleOf(d.parent).orEmpty()
+                E.IMPORT_EQUALS -> moduleOf(d) ?: (d as TsElement).child(E.REFERENCE)?.let { resolve(it as TsReferenceExpr) }.orEmpty()
+
+                // CommonJS imports: `const m = require("x")`, `const { a } = require("x")`
+                E.VARIABLE -> required(d as TsElement)?.let { m -> TsModules.exports(m, "default").ifEmpty { listOf(m) } }.orEmpty()
+                E.BINDING -> {
+                    val pattern = d.parent?.takeIf { it.node.elementType == E.OBJECT_PATTERN }
+                    val variable = pattern?.parent as? TsElement
+                    when {
+                        variable?.type == E.VARIABLE && required(variable) != null -> {
+                            TsTypes.members(TsTypes.patternTy(pattern), (d as TsNamedDecl).name ?: "").map {
+                                TsTypes.declarationOf(it.first)
+                            }
+                        }
+                        else -> emptyList()
+                    }
+                }
+                else -> emptyList()
+            }
+        }
+    }
+
+    fun resolve(ref: TsReferenceExpr): List<PsiElement> {
+        return GUARD.run(
+            emptyList(),
+        ) {
+            LiteCache.cachedNonRecursive(ref, RESOLVE, TsLibraryOracle, emptyList()) { doResolve(ref).distinct() }
+        }
+    }
+
+    /** Lexical scopes outwards, then globals; imports are followed to the declaration they bring in. */
+    fun resolveName(
+        name: String,
+        place: PsiElement,
+        space: Space,
+    ): List<PsiElement> {
+        var e: PsiElement? = place
+        while (e != null) {
+            // JavaScript embedded in another language (QML): the host knows the rest of the scope chain
+            if (e is TsHostScope) return e.hostLookup(name, place)
+            if (TsScopes.isScope(e)) {
+                val found = TsScopes.declarations(e)[name]
+                if (!found.isNullOrEmpty()) {
+                    val followed = found.flatMap { d -> follow(d).ifEmpty { listOf(d) } }
+                    val matching = followed.filter { TsScopes.matches(it, space) }
+                    if (matching.isNotEmpty()) return matching
+                    if (found.any { it is TsSpecifier || it.node.elementType == E.IMPORT_DEFAULT }) return followed
+                }
+            }
+            if (e is PsiFile) break
+            e = e.parent
+        }
+        return injected(name, place) ?: TsGlobals.lookup(name, place, space)
+    }
+
+    private fun doResolve(ref: TsReferenceExpr): List<PsiElement> {
+        val name = ref.referencedName ?: return emptyList()
+        val parent = ref.parent
+        if (parent is TsSpecifier) {
+            val decl = parent.parent as? TsElement ?: return emptyList()
+            val from = decl.child(E.MODULE_SPECIFIER) as? TsModuleSpecifier
+            return when {
+                from != null -> TsModules.targets(from).flatMap { TsModules.exports(it, name) }
+                parent.type == E.EXPORT_SPECIFIER -> resolveName(name, decl, Space.ANY)
+                else -> emptyList()
+            }
+        }
+        val q = ref.qualifier
+        if (q != null) {
+            val space = when {
+                parent?.node?.elementType == E.TYPE_REFERENCE -> Space.TYPE
+                else -> Space.ANY
+            }
+            return TsTypes.members(TsTypes.qualifierTy(q), name).map { it.first }.filter { TsScopes.matches(it, space) }
+        }
+        return resolveName(name, ref, spaceOf(ref))
+    }
+
+    private fun injected(
+        name: String,
+        place: PsiElement,
+    ): List<PsiElement>? {
+        val host = InjectedLanguageManager.getInstance(place.project).getInjectionHost(place) ?: return null
+        return TsInjectionScope.EP.extensionList.firstNotNullOfOrNull { it.lookup(name, place, host) }?.ifEmpty { null }
+    }
+
+    private fun moduleOf(decl: PsiElement?): List<PsiElement>? {
+        return ((decl as? TsElement)?.child(E.MODULE_SPECIFIER) as? TsModuleSpecifier)?.let { TsModules.targets(it) }
+    }
+
+    /** The module of `require("x")` initializing [variable]. */
+    private fun required(variable: TsElement): PsiElement? {
+        val call = variable.initializer?.takeIf { it.node.elementType == E.CALL_EXPRESSION } as? TsElement ?: return null
+        val spec = (call.child(E.ARGUMENT_LIST) as? TsElement)?.child(E.MODULE_SPECIFIER) as? TsModuleSpecifier ?: return null
+        return TsModules.targets(spec).firstOrNull()
+    }
+
+    /** `T` in a type is a type; `A` in `A.B` is a namespace inside a type, a value inside an expression. */
+    private fun spaceOf(ref: TsReferenceExpr): Space {
+        var top: PsiElement = ref
+        while (top.parent is TsReferenceExpr) top = top.parent
+        return when (top.parent?.node?.elementType) {
+            E.TYPE_REFERENCE -> {
+                when {
+                    top == ref -> Space.TYPE
+                    else -> Space.ANY
+                }
+            }
+            E.IMPORT_EQUALS -> Space.ANY
+            else -> Space.VALUE
+        }
+    }
+}
 
 /** Names declared directly in a scope (block, function, class type parameters…), not in nested scopes. */
 object TsScopes {
@@ -121,16 +388,21 @@ object TsScopes {
     )
     private val TYPE_ONLY = setOf(E.INTERFACE_DECLARATION, E.TYPE_ALIAS, E.TYPE_PARAMETER)
 
-    fun isScope(e: PsiElement): Boolean {
-        val t = e.node?.elementType ?: return false
-        return e is PsiFile ||
-            t in BLOCKS ||
-            t in E.FUNCTIONS ||
-            t in TYPE_PARAM_OWNERS ||
-            t == E.FOR_STATEMENT ||
-            t == E.CATCH_CLAUSE ||
-            t == E.SWITCH_STATEMENT ||
-            t == E.CONDITIONAL_TYPE
+    /** Names in a parameter or a destructuring pattern. */
+    fun bindings(
+        e: PsiElement,
+        out: MutableList<PsiElement>,
+    ) {
+        if (e is TsNamedDecl && e.nameIdentifier != null && e.node.elementType != E.PROPERTY_ASSIGNMENT) {
+            out += e
+            if (e.node.elementType == E.BINDING) return
+        }
+        for (c in e.children) {
+            when (c.node.elementType) {
+                E.OBJECT_PATTERN, E.ARRAY_PATTERN, E.PATTERN_PROPERTY -> bindings(c, out)
+                E.BINDING -> out += c
+            }
+        }
     }
 
     fun declarations(scope: PsiElement): Map<String, List<PsiElement>> {
@@ -190,21 +462,25 @@ object TsScopes {
         else -> emptyList()
     }
 
-    /** Names in a parameter or a destructuring pattern. */
-    fun bindings(
-        e: PsiElement,
-        out: MutableList<PsiElement>,
-    ) {
-        if (e is TsNamedDecl && e.nameIdentifier != null && e.node.elementType != E.PROPERTY_ASSIGNMENT) {
-            out += e
-            if (e.node.elementType == E.BINDING) return
-        }
-        for (c in e.children) {
-            when (c.node.elementType) {
-                E.OBJECT_PATTERN, E.ARRAY_PATTERN, E.PATTERN_PROPERTY -> bindings(c, out)
-                E.BINDING -> out += c
-            }
-        }
+    fun isScope(e: PsiElement): Boolean {
+        val t = e.node?.elementType ?: return false
+        return e is PsiFile ||
+            t in BLOCKS ||
+            t in E.FUNCTIONS ||
+            t in TYPE_PARAM_OWNERS ||
+            t == E.FOR_STATEMENT ||
+            t == E.CATCH_CLAUSE ||
+            t == E.SWITCH_STATEMENT ||
+            t == E.CONDITIONAL_TYPE
+    }
+
+    fun matches(
+        d: PsiElement,
+        space: Space,
+    ): Boolean = when (space) {
+        Space.ANY -> true
+        Space.TYPE -> d.node?.elementType in TYPE_DECLS || d is PsiFile || d.node?.elementType == E.AMBIENT_MODULE
+        Space.VALUE -> d.node?.elementType !in TYPE_ONLY
     }
 
     /** `var` declared in nested statements belongs to the enclosing function/file. */
@@ -233,290 +509,5 @@ object TsScopes {
                 else -> inferred(c, out)
             }
         }
-    }
-
-    fun matches(
-        d: PsiElement,
-        space: Space,
-    ): Boolean = when (space) {
-        Space.ANY -> true
-        Space.TYPE -> d.node?.elementType in TYPE_DECLS || d is PsiFile || d.node?.elementType == E.AMBIENT_MODULE
-        Space.VALUE -> d.node?.elementType !in TYPE_ONLY
-    }
-}
-
-// ---------------------------------------------------------------- globals and indexes
-
-/** Interpreter-like libraries never change during a session; the environment tracker invalidates them. */
-object TsLibraryOracle : LibraryOracle {
-    override fun isLibrary(e: PsiElement): Boolean {
-        val vf = e.containingFile?.originalFile?.virtualFile ?: return false
-        return ProjectFileIndex.getInstance(e.project).isInLibrary(vf)
-    }
-
-    override fun tracker(e: PsiElement): ModificationTracker = TsEnvironments.getInstance(e.project).modificationTracker
-}
-
-/** Global names (script files, `declare global`, lib.d.ts) and ambient modules (`module:<name>`). */
-class TsGlobalIndex : LiteKeysIndex<TsFile>(TsFileType, TsFile::class.java) {
-    override fun getName(): ID<String, Void> = KEY
-
-    override fun getInputFilter() = DefaultFileTypeSpecificInputFilter(TsFileType, JsFileType)
-
-    override fun keys(file: TsFile): Collection<String> = TsGlobals.indexKeys(file)
-
-    override fun getVersion() = 2
-
-    companion object {
-        val KEY = ID.create<String, Void>("lite.ts.globals")
-    }
-}
-
-object TsGlobals {
-    private val GLOBALS = Key.create<CachedValue<Map<String, List<PsiElement>>>>("lite.ts.globals")
-
-    /** Declarations visible everywhere from [file]: all of a script, and `declare global` blocks of a module. */
-    fun globalDecls(file: PsiFile): Map<String, List<PsiElement>> {
-        return LiteCache.cached(
-            file,
-            GLOBALS,
-            TsLibraryOracle,
-        ) {
-            val out = mutableMapOf<String, MutableList<PsiElement>>()
-
-            fun add(m: Map<String, List<PsiElement>>) = m.forEach { (k, v) -> out.getOrPut(k) { mutableListOf() } += v }
-            if (!TsModules.isModule(file)) add(TsScopes.declarations(file))
-            globalBlocks(file).forEach { add(TsScopes.declarations(it)) }
-            out
-        }
-    }
-
-    private fun globalBlocks(file: PsiFile): List<PsiElement> {
-        return file.children.flatMap { s ->
-            when (s.node.elementType) {
-                E.GLOBAL_DECLARATION -> listOfNotNull((s as TsElement).child(E.MODULE_BLOCK))
-                E.AMBIENT_MODULE -> {
-                    (s as TsElement)
-                        .child(E.MODULE_BLOCK)
-                        ?.children
-                        ?.filter { it.node.elementType == E.GLOBAL_DECLARATION }
-                        ?.mapNotNull { (it as TsElement).child(E.MODULE_BLOCK) }
-                        .orEmpty()
-                }
-                else -> emptyList()
-            }
-        }
-    }
-
-    fun lookup(
-        name: String,
-        place: PsiElement,
-        space: Space,
-    ): List<PsiElement> {
-        val project = place.project
-        val scope = TsEnvironments.scopeOf(place)
-        val manager = com.intellij.psi.PsiManager.getInstance(project)
-        return FileBasedIndex
-            .getInstance()
-            .getContainingFiles(TsGlobalIndex.KEY, name, scope)
-            .mapNotNull { manager.findFile(it) }
-            .flatMap { f -> globalDecls(f)[name].orEmpty() }
-            .filter { TsScopes.matches(it, space) }
-    }
-
-    private val TYPES = Key.create<CachedValue<java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<PsiElement>>>>(
-        "lite.ts.globalTypes",
-    )
-
-    /** First global class/interface named [name] (`String`, `Array`, `Promise`…), memoized per file. */
-    fun type(
-        name: String,
-        place: PsiElement,
-    ): PsiElement? {
-        val file = place.containingFile?.originalFile ?: return null
-        val cache = com.intellij.psi.util.CachedValuesManager.getCachedValue(
-            file,
-            TYPES,
-        ) {
-            com.intellij.psi.util.CachedValueProvider.Result.create(
-                java.util.concurrent.ConcurrentHashMap(),
-                com.intellij.psi.util.PsiModificationTracker.MODIFICATION_COUNT,
-                TsEnvironments.getInstance(file.project).modificationTracker,
-            )
-        }
-        cache[name]?.let { return it.orElse(null) }
-        val found = lookup(name, place, Space.TYPE).firstOrNull { it is TsClass }
-        cache[name] = java.util.Optional.ofNullable(found)
-        return found
-    }
-
-    fun ambientModules(
-        from: PsiFile,
-        spec: String,
-    ): List<PsiElement> {
-        val manager = com.intellij.psi.PsiManager.getInstance(from.project)
-        return FileBasedIndex
-            .getInstance()
-            .getContainingFiles(TsGlobalIndex.KEY, "module:$spec", TsEnvironments.scopeOf(from))
-            .mapNotNull { manager.findFile(it) }
-            .flatMap { f -> f.children.filter { it.node.elementType == E.AMBIENT_MODULE && (it as TsNamedDecl).name == spec } }
-    }
-
-    // index keys: computed without caches (indexing PSI is a throwaway copy)
-
-    fun indexKeys(file: TsFile): Collection<String> {
-        val keys = HashSet<String>()
-        val module = file.children.any { c ->
-            val t = c.node.elementType
-            t == E.IMPORT_DECLARATION ||
-                t == E.IMPORT_EQUALS ||
-                t == E.EXPORT_DECLARATION ||
-                t == E.EXPORT_STAR ||
-                t == E.EXPORT_ASSIGNMENT ||
-                (c as? TsElement)?.hasModifier("export") == true
-        }
-        if (!module) file.children.forEach { s -> TsScopes.declaredBy(s).forEach { (it as? TsNamedDecl)?.name?.let(keys::add) } }
-        file.children.filter { it.node.elementType == E.AMBIENT_MODULE }.forEach { s ->
-            (s as TsNamedDecl).name?.let { keys += "module:$it" }
-        }
-        globalBlocks(file).forEach { b ->
-            b.children.forEach { st -> TsScopes.declaredBy(st).forEach { (it as? TsNamedDecl)?.name?.let(keys::add) } }
-        }
-        return keys
-    }
-}
-
-// ---------------------------------------------------------------- name resolution
-
-object TsResolver {
-    private val GUARD = RecursionGuard(48)
-    private val RESOLVE = Key.create<CachedValue<List<PsiElement>>>("lite.ts.resolve")
-
-    fun resolve(ref: TsReferenceExpr): List<PsiElement> {
-        return GUARD.run(
-            emptyList(),
-        ) {
-            LiteCache.cachedNonRecursive(ref, RESOLVE, TsLibraryOracle, emptyList()) { doResolve(ref).distinct() }
-        }
-    }
-
-    private fun doResolve(ref: TsReferenceExpr): List<PsiElement> {
-        val name = ref.referencedName ?: return emptyList()
-        val parent = ref.parent
-        if (parent is TsSpecifier) {
-            val decl = parent.parent as? TsElement ?: return emptyList()
-            val from = decl.child(E.MODULE_SPECIFIER) as? TsModuleSpecifier
-            return when {
-                from != null -> TsModules.targets(from).flatMap { TsModules.exports(it, name) }
-                parent.type == E.EXPORT_SPECIFIER -> resolveName(name, decl, Space.ANY)
-                else -> emptyList()
-            }
-        }
-        val q = ref.qualifier
-        if (q != null) {
-            val space = when {
-                parent?.node?.elementType == E.TYPE_REFERENCE -> Space.TYPE
-                else -> Space.ANY
-            }
-            return TsTypes.members(TsTypes.qualifierTy(q), name).map { it.first }.filter { TsScopes.matches(it, space) }
-        }
-        return resolveName(name, ref, spaceOf(ref))
-    }
-
-    /** Lexical scopes outwards, then globals; imports are followed to the declaration they bring in. */
-    fun resolveName(
-        name: String,
-        place: PsiElement,
-        space: Space,
-    ): List<PsiElement> {
-        var e: PsiElement? = place
-        while (e != null) {
-            // JavaScript embedded in another language (QML): the host knows the rest of the scope chain
-            if (e is TsHostScope) return e.hostLookup(name, place)
-            if (TsScopes.isScope(e)) {
-                val found = TsScopes.declarations(e)[name]
-                if (!found.isNullOrEmpty()) {
-                    val followed = found.flatMap { d -> follow(d).ifEmpty { listOf(d) } }
-                    val matching = followed.filter { TsScopes.matches(it, space) }
-                    if (matching.isNotEmpty()) return matching
-                    if (found.any { it is TsSpecifier || it.node.elementType == E.IMPORT_DEFAULT }) return followed
-                }
-            }
-            if (e is PsiFile) break
-            e = e.parent
-        }
-        return injected(name, place) ?: TsGlobals.lookup(name, place, space)
-    }
-
-    private fun injected(
-        name: String,
-        place: PsiElement,
-    ): List<PsiElement>? {
-        val host = InjectedLanguageManager.getInstance(place.project).getInjectionHost(place) ?: return null
-        return TsInjectionScope.EP.extensionList.firstNotNullOfOrNull { it.lookup(name, place, host) }?.ifEmpty { null }
-    }
-
-    /** `T` in a type is a type; `A` in `A.B` is a namespace inside a type, a value inside an expression. */
-    private fun spaceOf(ref: TsReferenceExpr): Space {
-        var top: PsiElement = ref
-        while (top.parent is TsReferenceExpr) top = top.parent
-        return when (top.parent?.node?.elementType) {
-            E.TYPE_REFERENCE -> {
-                when {
-                    top == ref -> Space.TYPE
-                    else -> Space.ANY
-                }
-            }
-            E.IMPORT_EQUALS -> Space.ANY
-            else -> Space.VALUE
-        }
-    }
-
-    /** Import bindings → what they import (declarations, or module files for `* as ns`). */
-    fun follow(d: PsiElement): List<PsiElement> {
-        return GUARD.run(
-            emptyList(),
-        ) {
-            when (d.node?.elementType) {
-                E.IMPORT_SPECIFIER -> {
-                    val s = d as TsSpecifier
-                    s.ref?.let {
-                        resolve(it)
-                    }
-                    ?:
-                    s.sourceName?.let { n -> moduleOf(d.parent)?.flatMap { TsModules.exports(it, n) } }.orEmpty()
-                }
-                E.IMPORT_DEFAULT -> moduleOf(d.parent).orEmpty().flatMap { m -> TsModules.exports(m, "default").ifEmpty { listOf(m) } }
-                E.IMPORT_NAMESPACE -> moduleOf(d.parent).orEmpty()
-                E.IMPORT_EQUALS -> moduleOf(d) ?: (d as TsElement).child(E.REFERENCE)?.let { resolve(it as TsReferenceExpr) }.orEmpty()
-
-                // CommonJS imports: `const m = require("x")`, `const { a } = require("x")`
-                E.VARIABLE -> required(d as TsElement)?.let { m -> TsModules.exports(m, "default").ifEmpty { listOf(m) } }.orEmpty()
-                E.BINDING -> {
-                    val pattern = d.parent?.takeIf { it.node.elementType == E.OBJECT_PATTERN }
-                    val variable = pattern?.parent as? TsElement
-                    when {
-                        variable?.type == E.VARIABLE && required(variable) != null -> {
-                            TsTypes.members(TsTypes.patternTy(pattern), (d as TsNamedDecl).name ?: "").map {
-                                TsTypes.declarationOf(it.first)
-                            }
-                        }
-                        else -> emptyList()
-                    }
-                }
-                else -> emptyList()
-            }
-        }
-    }
-
-    /** The module of `require("x")` initializing [variable]. */
-    private fun required(variable: TsElement): PsiElement? {
-        val call = variable.initializer?.takeIf { it.node.elementType == E.CALL_EXPRESSION } as? TsElement ?: return null
-        val spec = (call.child(E.ARGUMENT_LIST) as? TsElement)?.child(E.MODULE_SPECIFIER) as? TsModuleSpecifier ?: return null
-        return TsModules.targets(spec).firstOrNull()
-    }
-
-    private fun moduleOf(decl: PsiElement?): List<PsiElement>? {
-        return ((decl as? TsElement)?.child(E.MODULE_SPECIFIER) as? TsModuleSpecifier)?.let { TsModules.targets(it) }
     }
 }

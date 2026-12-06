@@ -22,6 +22,34 @@ import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
 
+/** A line of a file, whatever its type: the file is not parsed to point at it. */
+class LogTarget(
+    private val file: PsiFile,
+    val line: Int,
+    val column: Int,
+) : FakePsiElement() {
+    override fun canNavigate(): Boolean = true
+
+    override fun equals(other: Any?): Boolean = other is LogTarget && other.file == file && other.line == line && other.column == column
+
+    override fun getContainingFile(): PsiFile = file
+
+    override fun getName(): String = "${file.name}:$line"
+
+    override fun getParent(): PsiElement = file
+
+    override fun getPresentableText(): String = name
+
+    override fun hashCode(): Int = file.hashCode() * 31 + line
+
+    override fun isValid(): Boolean = file.isValid
+
+    override fun navigate(requestFocus: Boolean) {
+        val target = file.virtualFile ?: return
+        OpenFileDescriptor(file.project, target, line - 1, column - 1).navigate(requestFocus)
+    }
+}
+
 /**
  * Log files: each line is one token, colored by the first level it names (`ERROR`, `level=warn`, `[info]`, `error:`).
  * The lines of a stack trace keep the level of the line they follow. Stack frames and `path:line` lead to the source.
@@ -50,6 +78,12 @@ object Log : Format("Log", "Log", "log") {
     override val nameCategories = setOf(Cat.LOG_DEBUG, Cat.LOG_ERROR, Cat.LOG_INFO, Cat.LOG_LINE, Cat.LOG_WARNING)
     override val rules = emptyList<Rule>()
 
+    /** [line] goes on with the event above it: it is indented, or a part of a stack trace. */
+    fun continues(
+        line: CharSequence,
+        indented: Boolean,
+    ): Boolean = indented || CONTINUATION.containsMatchIn(line)
+
     /** The level the first level word of [line] names, the leftmost one: `INFO … ERROR code` is an `INFO` line. */
     fun level(line: CharSequence): Cat? {
         val matcher = LEVEL.matcher(line)
@@ -57,29 +91,9 @@ object Log : Format("Log", "Log", "log") {
         return WORDS.map { it.first }.firstOrNull { matcher.group(it.name.replace("_", "")) != null }
     }
 
-    /** [line] goes on with the event above it: it is indented, or a part of a stack trace. */
-    fun continues(
-        line: CharSequence,
-        indented: Boolean,
-    ): Boolean = indented || CONTINUATION.containsMatchIn(line)
-
     override fun lexer(): FmtLexer {
         return object : FmtLexer(this) {
             private var current: Cat? = null
-
-            /** The level of the event the first line belongs to is the one of a line above. */
-            override fun start(
-                buffer: CharSequence,
-                startOffset: Int,
-                endOffset: Int,
-                initialState: Int,
-            ) {
-                current =
-                    lines(buffer, startOffset).firstNotNullOfOrNull { (line, indented) ->
-                        level(line) ?: Cat.LOG_LINE.takeIf { !continues(line, indented) }
-                    }
-                super.start(buffer, startOffset, endOffset, initialState)
-            }
 
             override fun next(): IElementType {
                 if (buf[pos].isWhitespace()) {
@@ -94,7 +108,30 @@ object Log : Format("Log", "Log", "log") {
                 current = cat
                 return token(cat)
             }
+
+            /** The level of the event the first line belongs to is the one of a line above. */
+            override fun start(
+                buffer: CharSequence,
+                startOffset: Int,
+                endOffset: Int,
+                initialState: Int,
+            ) {
+                current =
+                    lines(buffer, startOffset).firstNotNullOfOrNull { (line, indented) ->
+                        level(line) ?: Cat.LOG_LINE.takeIf { !continues(line, indented) }
+                    }
+                super.start(buffer, startOffset, endOffset, initialState)
+            }
         }
+    }
+
+    /** The bounds of the line ending at the line break before [offset]; null at the top. */
+    private fun above(
+        buffer: CharSequence,
+        offset: Int,
+    ): TextRange? {
+        val end = StringUtil.lastIndexOf(buffer, '\n', 0, offset).takeIf { it >= 0 } ?: return null
+        return TextRange(StringUtil.lastIndexOf(buffer, '\n', 0, end) + 1, end)
     }
 
     /** The lines above [offset] that are not blank, the nearest first, each with whether it is indented. */
@@ -111,19 +148,12 @@ object Log : Format("Log", "Log", "log") {
             .filter { it.isNotBlank() }
             .map { it.trimStart() to it[0].isWhitespace() }
     }
-
-    /** The bounds of the line ending at the line break before [offset]; null at the top. */
-    private fun above(
-        buffer: CharSequence,
-        offset: Int,
-    ): TextRange? {
-        val end = StringUtil.lastIndexOf(buffer, '\n', 0, offset).takeIf { it >= 0 } ?: return null
-        return TextRange(StringUtil.lastIndexOf(buffer, '\n', 0, end) + 1, end)
-    }
 }
 
 /** Where a log points to: stack frames of the JVM and of Python, and any `path:line`, `path:line:col` or `path(line,col)`. */
 internal object LogLinks : Linker() {
+    private const val SEPARATOR = "\n"
+
     // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
     private val JVM = Regex("""\bat (?:[\w$.@-]*/+)*+([\w$.]+)\.[\w$<>]+\((\w[\w$.-]*\.\w+):(\d+)\)""")
 
@@ -132,7 +162,6 @@ internal object LogLinks : Linker() {
     private val PATH =
         Regex("""(?<![\w/.\\-])((?:file://)?(?:[\w@.~+/-]*/)?[\w@+-][\w@.+-]*\.[A-Za-z]\w{0,9})(?::(\d+)(?::(\d+))?|\((\d+),(\d+)\))""")
     private val PYTHON = Regex("""File "([^"\n]+)", line (\d+)""")
-    private const val SEPARATOR = "\n"
 
     override fun links(
         text: CharSequence,
@@ -168,18 +197,6 @@ internal object LogLinks : Linker() {
         return Links(refs = (known + paths).sortedBy { it.range.startOffset })
     }
 
-    private fun ref(
-        from: Int,
-        to: Int,
-        path: String,
-        line: String,
-        column: String,
-        pkg: String,
-    ): Ref = Ref(TextRange(from, to), listOf(listOf(path.removePrefix("file://"), line, column, pkg).joinToString(SEPARATOR)))
-
-    /** A log names no file of its own: nothing to list beside it. */
-    override fun scope(file: PsiFile): List<PsiFile> = listOf(file)
-
     override fun resolve(
         file: PsiFile,
         ref: Ref,
@@ -190,6 +207,9 @@ internal object LogLinks : Linker() {
             LogTarget(it, line.toIntOrNull() ?: 1, column.toIntOrNull() ?: 1)
         }
     }
+
+    /** A log names no file of its own: nothing to list beside it. */
+    override fun scope(file: PsiFile): List<PsiFile> = listOf(file)
 
     /**
      * The files [path] names: as written, from a folder above the log, else the files of the project of that name whose path
@@ -214,32 +234,13 @@ internal object LogLinks : Linker() {
         }
         return scored.maxByOrNull { it.key }?.value.orEmpty()
     }
-}
 
-/** A line of a file, whatever its type: the file is not parsed to point at it. */
-class LogTarget(
-    private val file: PsiFile,
-    val line: Int,
-    val column: Int,
-) : FakePsiElement() {
-    override fun getParent(): PsiElement = file
-
-    override fun getContainingFile(): PsiFile = file
-
-    override fun isValid(): Boolean = file.isValid
-
-    override fun getName(): String = "${file.name}:$line"
-
-    override fun getPresentableText(): String = name
-
-    override fun canNavigate(): Boolean = true
-
-    override fun navigate(requestFocus: Boolean) {
-        val target = file.virtualFile ?: return
-        OpenFileDescriptor(file.project, target, line - 1, column - 1).navigate(requestFocus)
-    }
-
-    override fun equals(other: Any?): Boolean = other is LogTarget && other.file == file && other.line == line && other.column == column
-
-    override fun hashCode(): Int = file.hashCode() * 31 + line
+    private fun ref(
+        from: Int,
+        to: Int,
+        path: String,
+        line: String,
+        column: String,
+        pkg: String,
+    ): Ref = Ref(TextRange(from, to), listOf(listOf(path.removePrefix("file://"), line, column, pkg).joinToString(SEPARATOR)))
 }

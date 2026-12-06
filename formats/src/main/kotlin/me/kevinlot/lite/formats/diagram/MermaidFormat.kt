@@ -12,14 +12,18 @@ import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.range
 
 /**
- * Mermaid diagrams: in flowcharts, sequence, state, class and entity-relationship diagrams, an identifier → where it
- * first appears (its `participant`, `state`, `class` line or its first use); `:::name` and `class A,B name` → `classDef`.
- * The other diagram types are colored only: their lines are text, not names.
+ * Mermaid: in flowchart, sequence, state, class and ER diagrams, a name → its first line; `:::name` → its `classDef`.
+ * The other diagram types get colors only: their lines are text, not names.
  */
 object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
+    private const val ARROW = """(?:<\|?|[ox*](?=[-=.])|[|}][o|]?)?(?:[-=.~]{2,}|-(?=[>x)]))(?:\|?>{1,2}|[o|]?[|{]|[ox*](?!\w)|\))?"""
+
+    // Possessive groups: a repeated group takes one stack frame per turn, and `a-a-a-…` overflowed the stack
+    // (SECURITY-REPORT.md, S25). A part after `-` starts with a letter, so no match needs a part given back.
+    private const val NAME = """[\p{L}_][\p{L}\p{N}_]*+(?:-[\p{L}\p{N}_]++)*+"""
+
     override val lineComment = "%%"
     override val nameCategories = setOf(Cat.WORD)
-
     private val DIAGRAMS = listOf(
         "C4Component",
         "C4Container",
@@ -50,6 +54,7 @@ object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
         "xychart-beta",
         "zenuml",
     )
+
     private val KEYWORDS = listOf(
         "Note",
         "accDescr",
@@ -96,12 +101,8 @@ object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
         setOf("classDiagram", "classDiagram-v2", "erDiagram", "flowchart", "graph", "sequenceDiagram", "stateDiagram", "stateDiagram-v2")
     private val COLON_STARTS_TEXT = LINKED - setOf("flowchart", "graph")
     private val BLOCK_HOLDS_TEXT = setOf("classDiagram", "classDiagram-v2", "erDiagram")
-    private val STYLED = setOf("flowchart", "graph", "stateDiagram", "stateDiagram-v2")
-    private const val ARROW = """(?:<\|?|[ox*](?=[-=.])|[|}][o|]?)?(?:[-=.~]{2,}|-(?=[>x)]))(?:\|?>{1,2}|[o|]?[|{]|[ox*](?!\w)|\))?"""
 
-    // Possessive groups: a repeated group takes one stack frame per turn, and `a-a-a-…` overflowed the stack
-    // (SECURITY-REPORT.md, S25). A part after `-` starts with a letter, so no match needs a part given back.
-    private const val NAME = """[\p{L}_][\p{L}\p{N}_]*+(?:-[\p{L}\p{N}_]++)*+"""
+    private val STYLED = setOf("flowchart", "graph", "stateDiagram", "stateDiagram-v2")
 
     private val ARROWS = Regex(ARROW)
     private val BLOCK = Regex("""\{[^{}]*}""")
@@ -174,16 +175,6 @@ object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
         }
     }
 
-    private fun range(
-        base: Int,
-        group: MatchGroup,
-    ) = TextRange(base + group.range.first, base + group.range.last + 1)
-
-    private fun range(
-        base: Int,
-        match: MatchResult,
-    ) = TextRange(base + match.range.first, base + match.range.last + 1)
-
     /** [body] at the same offsets, with everything that is text and not a name blanked. */
     private fun live(
         body: String,
@@ -215,4 +206,14 @@ object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
         if (type in COLON_STARTS_TEXT) blankAll(COLON_TEXT)
         return blanked.toString()
     }
+
+    private fun range(
+        base: Int,
+        group: MatchGroup,
+    ) = TextRange(base + group.range.first, base + group.range.last + 1)
+
+    private fun range(
+        base: Int,
+        match: MatchResult,
+    ) = TextRange(base + match.range.first, base + match.range.last + 1)
 }

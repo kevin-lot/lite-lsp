@@ -25,64 +25,29 @@ import me.kevinlot.lite.groovy.upstream.lexer.GroovyTokenTypes
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
 
-object GroovyColors {
-    val KEYWORD = key("GROOVY_KEYWORD", C.KEYWORD)
-    val LINE_COMMENT = key("GROOVY_LINE_COMMENT", C.LINE_COMMENT)
-    val BLOCK_COMMENT = key("GROOVY_BLOCK_COMMENT", C.BLOCK_COMMENT)
-    val DOC_COMMENT = key("GROOVY_DOC_COMMENT", C.DOC_COMMENT)
-    val STRING = key("GROOVY_STRING", C.STRING)
-    val INTERPOLATION = key("GROOVY_INTERPOLATION", C.VALID_STRING_ESCAPE)
-    val NUMBER = key("GROOVY_NUMBER", C.NUMBER)
-    val OPERATOR = key("GROOVY_OPERATOR", C.OPERATION_SIGN)
-    val BRACES = key("GROOVY_BRACES", C.BRACES)
-    val PARENS = key("GROOVY_PARENS", C.PARENTHESES)
-    val BRACKETS = key("GROOVY_BRACKETS", C.BRACKETS)
-    val ANNOTATION = key("GROOVY_ANNOTATION", C.METADATA)
-    val CLASS = key("GROOVY_CLASS", C.CLASS_NAME)
-    val TYPE = key("GROOVY_TYPE", C.CLASS_REFERENCE)
-    val FUNCTION_DECL = key("GROOVY_FUNCTION_DECL", C.FUNCTION_DECLARATION)
-    val FUNCTION_CALL = key("GROOVY_FUNCTION_CALL", C.FUNCTION_CALL)
-    val PARAMETER = key("GROOVY_PARAMETER", C.PARAMETER)
-    val FIELD = key("GROOVY_FIELD", C.INSTANCE_FIELD)
-    val CONSTANT = key("GROOVY_CONSTANT", C.CONSTANT)
-    val LABEL = key("GROOVY_LABEL", C.LABEL)
+class GroovyBraceMatcher :
+    LiteBraceMatcher(Triple(G.T_LBRACE, G.T_RBRACE, true), Triple(G.T_LPAREN, G.T_RPAREN, false), Triple(G.T_LBRACK, G.T_RBRACK, false))
 
-    private fun key(
-        n: String,
-        f: TextAttributesKey,
-    ) = createTextAttributesKey(n, f)
-}
+class GroovyCommenter : LiteCStyleCommenter()
 
-class GroovySyntaxHighlighter : SyntaxHighlighterBase() {
-    override fun getHighlightingLexer(): Lexer = GroovyLexer()
+class GroovyFindUsagesProvider :
+    LiteFindUsagesProvider(
+        ::GroovyLexer,
+        TokenSet.create(G.IDENTIFIER),
+        GroovyParserDefinition.COMMENTS,
+        TokenSet.orSet(GroovyTokens.STRINGS, TokenSet.create(G.GSTRING_CONTENT)),
+    ) {
+    override fun isDeclaration(element: PsiElement) = element is GroovyNamed || (element is GroovyNameRef && element.isBindingDefinition)
 
-    override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
-        return pack(
-            when (t) {
-                in GroovyTokens.KEYWORDS -> GroovyColors.KEYWORD
-                G.SL_COMMENT, G.SH_COMMENT -> GroovyColors.LINE_COMMENT
-                G.ML_COMMENT -> GroovyColors.BLOCK_COMMENT
-                GroovyTokenTypes.mDOC_COMMENT -> GroovyColors.DOC_COMMENT
-                in GroovyTokens.STRINGS, in GroovyTokens
-                    .GSTRING_PARTS, GroovyTokenTypes.mREGEX_LITERAL, GroovyTokenTypes.mDOLLAR_SLASH_REGEX_LITERAL,
-                -> GroovyColors.STRING
-                G.T_DOLLAR -> GroovyColors.INTERPOLATION
-                in GroovyTokens.NUMBERS -> GroovyColors.NUMBER
-                in GroovyTokens.OPERATORS -> GroovyColors.OPERATOR
-                G.T_LBRACE, G.T_RBRACE -> GroovyColors.BRACES
-                G.T_LPAREN, G.T_RPAREN -> GroovyColors.PARENS
-                G.T_LBRACK, G.T_RBRACK -> GroovyColors.BRACKETS
-                else -> null
-            },
-        )
+    override fun kindOf(element: PsiElement) = when {
+        element is GroovyClass -> "class"
+        element is GroovyMethod -> "method"
+        element is GroovyEnumConstant -> "enum constant"
+        element is GroovyVariable && element.isParameter -> "parameter"
+        element is GroovyVariable && element.isField -> "field"
+        element is GroovyNameRef -> "script binding"
+        else -> "variable"
     }
-}
-
-class GroovySyntaxHighlighterFactory : SyntaxHighlighterFactory() {
-    override fun getSyntaxHighlighter(
-        project: Project?,
-        virtualFile: VirtualFile?,
-    ): SyntaxHighlighter = GroovySyntaxHighlighter()
 }
 
 /** Structure only (no resolve): declarations, called names, types, annotations and labels. */
@@ -128,30 +93,7 @@ class GroovyHighlightingAnnotator : Annotator {
     }
 }
 
-class GroovyBraceMatcher :
-    LiteBraceMatcher(Triple(G.T_LBRACE, G.T_RBRACE, true), Triple(G.T_LPAREN, G.T_RPAREN, false), Triple(G.T_LBRACK, G.T_RBRACK, false))
-
-class GroovyCommenter : LiteCStyleCommenter()
-
-class GroovyFindUsagesProvider :
-    LiteFindUsagesProvider(
-        ::GroovyLexer,
-        TokenSet.create(G.IDENTIFIER),
-        GroovyParserDefinition.COMMENTS,
-        TokenSet.orSet(GroovyTokens.STRINGS, TokenSet.create(G.GSTRING_CONTENT)),
-    ) {
-    override fun isDeclaration(element: PsiElement) = element is GroovyNamed || (element is GroovyNameRef && element.isBindingDefinition)
-
-    override fun kindOf(element: PsiElement) = when {
-        element is GroovyClass -> "class"
-        element is GroovyMethod -> "method"
-        element is GroovyEnumConstant -> "enum constant"
-        element is GroovyVariable && element.isParameter -> "parameter"
-        element is GroovyVariable && element.isField -> "field"
-        element is GroovyNameRef -> "script binding"
-        else -> "variable"
-    }
-}
+class GroovyNamesValidator : LiteNamesValidator(GroovyTokens.KEYWORDS.types.map { it.toString() }.toSet())
 
 class GroovyRefactoringSupportProvider : RefactoringSupportProvider() {
     override fun isInplaceRenameAvailable(
@@ -165,4 +107,62 @@ class GroovyRefactoringSupportProvider : RefactoringSupportProvider() {
     ) = element is GroovyNamed || element is GroovyNameRef
 }
 
-class GroovyNamesValidator : LiteNamesValidator(GroovyTokens.KEYWORDS.types.map { it.toString() }.toSet())
+class GroovySyntaxHighlighter : SyntaxHighlighterBase() {
+    override fun getHighlightingLexer(): Lexer = GroovyLexer()
+
+    override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
+        return pack(
+            when (t) {
+                in GroovyTokens.KEYWORDS -> GroovyColors.KEYWORD
+                G.SL_COMMENT, G.SH_COMMENT -> GroovyColors.LINE_COMMENT
+                G.ML_COMMENT -> GroovyColors.BLOCK_COMMENT
+                GroovyTokenTypes.mDOC_COMMENT -> GroovyColors.DOC_COMMENT
+                in GroovyTokens.STRINGS, in GroovyTokens
+                    .GSTRING_PARTS, GroovyTokenTypes.mREGEX_LITERAL, GroovyTokenTypes.mDOLLAR_SLASH_REGEX_LITERAL,
+                -> GroovyColors.STRING
+                G.T_DOLLAR -> GroovyColors.INTERPOLATION
+                in GroovyTokens.NUMBERS -> GroovyColors.NUMBER
+                in GroovyTokens.OPERATORS -> GroovyColors.OPERATOR
+                G.T_LBRACE, G.T_RBRACE -> GroovyColors.BRACES
+                G.T_LPAREN, G.T_RPAREN -> GroovyColors.PARENS
+                G.T_LBRACK, G.T_RBRACK -> GroovyColors.BRACKETS
+                else -> null
+            },
+        )
+    }
+}
+
+class GroovySyntaxHighlighterFactory : SyntaxHighlighterFactory() {
+    override fun getSyntaxHighlighter(
+        project: Project?,
+        virtualFile: VirtualFile?,
+    ): SyntaxHighlighter = GroovySyntaxHighlighter()
+}
+
+object GroovyColors {
+    val KEYWORD = key("GROOVY_KEYWORD", C.KEYWORD)
+    val LINE_COMMENT = key("GROOVY_LINE_COMMENT", C.LINE_COMMENT)
+    val BLOCK_COMMENT = key("GROOVY_BLOCK_COMMENT", C.BLOCK_COMMENT)
+    val DOC_COMMENT = key("GROOVY_DOC_COMMENT", C.DOC_COMMENT)
+    val STRING = key("GROOVY_STRING", C.STRING)
+    val INTERPOLATION = key("GROOVY_INTERPOLATION", C.VALID_STRING_ESCAPE)
+    val NUMBER = key("GROOVY_NUMBER", C.NUMBER)
+    val OPERATOR = key("GROOVY_OPERATOR", C.OPERATION_SIGN)
+    val BRACES = key("GROOVY_BRACES", C.BRACES)
+    val PARENS = key("GROOVY_PARENS", C.PARENTHESES)
+    val BRACKETS = key("GROOVY_BRACKETS", C.BRACKETS)
+    val ANNOTATION = key("GROOVY_ANNOTATION", C.METADATA)
+    val CLASS = key("GROOVY_CLASS", C.CLASS_NAME)
+    val TYPE = key("GROOVY_TYPE", C.CLASS_REFERENCE)
+    val FUNCTION_DECL = key("GROOVY_FUNCTION_DECL", C.FUNCTION_DECLARATION)
+    val FUNCTION_CALL = key("GROOVY_FUNCTION_CALL", C.FUNCTION_CALL)
+    val PARAMETER = key("GROOVY_PARAMETER", C.PARAMETER)
+    val FIELD = key("GROOVY_FIELD", C.INSTANCE_FIELD)
+    val CONSTANT = key("GROOVY_CONSTANT", C.CONSTANT)
+    val LABEL = key("GROOVY_LABEL", C.LABEL)
+
+    private fun key(
+        n: String,
+        f: TextAttributesKey,
+    ) = createTextAttributesKey(n, f)
+}

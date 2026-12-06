@@ -15,6 +15,30 @@ import java.io.File
 
 /** Real files (read-only, optional: the LITE_* variables). */
 class TsCorpusTest : TsTestCase() {
+    /** LITE_TS_CORPUS=<dir>: every .ts/.tsx/.js/.d.ts must parse. */
+    fun `test corpus parses`() {
+        val dirs = LiteCorpus.dirs("LITE_TS_CORPUS", testRootDisposable) ?: return
+        val files = LiteCorpus.files(
+            dirs,
+            maxBytes = 3_000_000,
+            skipped = emptySet(),
+        ) {
+            it.extension in setOf("ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts")
+        }
+        val started = System.nanoTime()
+        val broken = files.mapNotNull { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.firstError(it) } }
+        val ms = (System.nanoTime() - started) / 1_000_000
+        println(
+            "ts corpus: ${files.size - broken.size}/${files.size} files without errors in $ms ms\n" + broken.take(25).joinToString("\n"),
+        )
+        LiteCorpus.writeTargets(
+            "LITE_TS_TARGETS",
+        ) {
+            files.flatMap { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty() }
+        }
+        assertTrue(broken.size * 100 <= files.size)
+    }
+
     /** LITE_TS_LIB=<typescript/lib>: navigation into the real standard library. */
     fun `test real standard library`() {
         val dir = System.getenv("LITE_TS_LIB") ?: return
@@ -96,29 +120,5 @@ class TsCorpusTest : TsTestCase() {
                 unresolved.entries.sortedByDescending { it.value }.joinToString { "${it.key}×${it.value}" },
         )
         if (LiteCorpus.show) println(where.joinToString("\n"))
-    }
-
-    /** LITE_TS_CORPUS=<dir>: every .ts/.tsx/.js/.d.ts must parse. */
-    fun `test corpus parses`() {
-        val dirs = LiteCorpus.dirs("LITE_TS_CORPUS", testRootDisposable) ?: return
-        val files = LiteCorpus.files(
-            dirs,
-            skipped = emptySet(),
-            maxBytes = 3_000_000,
-        ) {
-            it.extension in setOf("ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts")
-        }
-        val started = System.nanoTime()
-        val broken = files.mapNotNull { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.firstError(it) } }
-        val ms = (System.nanoTime() - started) / 1_000_000
-        println(
-            "ts corpus: ${files.size - broken.size}/${files.size} files without errors in $ms ms\n" + broken.take(25).joinToString("\n"),
-        )
-        LiteCorpus.writeTargets(
-            "LITE_TS_TARGETS",
-        ) {
-            files.flatMap { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty() }
-        }
-        assertTrue(broken.size * 100 <= files.size)
     }
 }

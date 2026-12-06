@@ -19,22 +19,6 @@ import me.kevinlot.lite.dart.upstream.DartParser
 import me.kevinlot.lite.dart.upstream.DartTokenTypesSets
 import javax.swing.Icon
 
-object DartLanguage : Language("LiteDart") {
-    private fun readResolve(): Any = DartLanguage
-
-    override fun getDisplayName() = "Dart"
-}
-
-object DartFileType : LanguageFileType(DartLanguage) {
-    override fun getName() = "Dart (Lite)"
-
-    override fun getDescription() = "Dart"
-
-    override fun getDefaultExtension() = "dart"
-
-    override fun getIcon(): Icon = IconLoader.getIcon("/icons/dart.svg", DartFileType::class.java)
-}
-
 class DartFile(
     viewProvider: FileViewProvider,
 ) : PsiFileBase(viewProvider, DartLanguage) {
@@ -44,21 +28,37 @@ class DartFile(
 }
 
 class DartParserDefinition : ParserDefinition {
-    override fun createLexer(project: Project?): Lexer = DartLexer()
-
-    override fun createParser(project: Project?): PsiParser = DartParser()
-
-    override fun getFileNodeType(): IFileElementType = FILE
-
-    override fun getCommentTokens(): TokenSet = DartTokenTypesSets.COMMENTS
-
-    override fun getStringLiteralElements(): TokenSet = DartTokenTypesSets.STRINGS
+    companion object {
+        val FILE = IFileElementType("LITE_DART_FILE", DartLanguage)
+    }
 
     override fun createElement(node: ASTNode): PsiElement = DartPsi.create(node)
 
     override fun createFile(viewProvider: FileViewProvider): PsiFile = DartFile(viewProvider)
 
-    companion object {
-        val FILE = IFileElementType("LITE_DART_FILE", DartLanguage)
-    }
+    override fun createLexer(project: Project?): Lexer = DartLexer()
+
+    override fun createParser(project: Project?): PsiParser = DartParser()
+
+    override fun getCommentTokens(): TokenSet = DartTokenTypesSets.COMMENTS
+
+    override fun getFileNodeType(): IFileElementType = FILE
+
+    override fun getStringLiteralElements(): TokenSet = DartTokenTypesSets.STRINGS
+}
+
+object DartFileType : LanguageFileType(DartLanguage) {
+    override fun getDefaultExtension() = "dart"
+
+    override fun getDescription() = "Dart"
+
+    override fun getIcon(): Icon = IconLoader.getIcon("/icons/dart.svg", DartFileType::class.java)
+
+    override fun getName() = "Dart (Lite)"
+}
+
+object DartLanguage : Language("LiteDart") {
+    override fun getDisplayName() = "Dart"
+
+    private fun readResolve(): Any = DartLanguage
 }

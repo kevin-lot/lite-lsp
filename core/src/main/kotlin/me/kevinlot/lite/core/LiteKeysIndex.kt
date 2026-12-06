@@ -24,6 +24,14 @@ abstract class LiteKeysIndex<F : PsiFile>(
 ) : FileBasedIndexExtension<String, Void>() {
     abstract fun keys(file: F): Collection<String>
 
+    override fun dependsOnFileContent() = true
+
+    fun files(
+        project: Project,
+        key: String,
+        scope: GlobalSearchScope = GlobalSearchScope.allScope(project),
+    ): Collection<VirtualFile> = FileBasedIndex.getInstance().getContainingFiles(name, key, scope)
+
     override fun getIndexer(): DataIndexer<String, Void, FileContent> {
         return DataIndexer { input ->
             val file = input.psiFile.takeIf(fileClass::isInstance)?.let(fileClass::cast)
@@ -31,19 +39,11 @@ abstract class LiteKeysIndex<F : PsiFile>(
         }
     }
 
+    override fun getInputFilter() = DefaultFileTypeSpecificInputFilter(fileType)
+
     override fun getKeyDescriptor(): KeyDescriptor<String> = EnumeratorStringDescriptor.INSTANCE
 
     override fun getValueExternalizer() = VoidDataExternalizer.INSTANCE
 
-    override fun getInputFilter() = DefaultFileTypeSpecificInputFilter(fileType)
-
-    override fun dependsOnFileContent() = true
-
     override fun getVersion() = 1
-
-    fun files(
-        project: Project,
-        key: String,
-        scope: GlobalSearchScope = GlobalSearchScope.allScope(project),
-    ): Collection<VirtualFile> = FileBasedIndex.getInstance().getContainingFiles(name, key, scope)
 }

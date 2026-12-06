@@ -1,3 +1,8 @@
+/*
+ * Shell scripts in other formats (`run: |`, `RUN`, recipes): one token, read as Lite Shell found by id, with no compile link.
+ * What the format itself links (`${{ … }}`, `$(VAR)`, `{{name}}`) stays its own: the shell sees a plain word.
+ */
+
 package me.kevinlot.lite.formats
 
 import com.intellij.lang.Language
@@ -9,23 +14,16 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import me.kevinlot.lite.core.color
 
-/*
- * Shell scripts held by other formats: the `run: |` of a workflow, the `RUN` of a Dockerfile, the recipes of a
- * Makefile or a justfile, the `run` of a mise task. The lexer of the format makes one token of the script, and that
- * token is read as Lite Shell (found by id: nothing to compile against). What the format itself links or
- * interpolates there (`${{ … }}`, `$(VAR)`, `{{name}}`) stays its own: the shell sees a plain word instead.
- */
-
 /** Where a format holds shell text, and what it writes into it before the shell reads it. */
 abstract class ScriptRules {
+    /** Texts the format replaces itself, with what the shell reads in their place. */
+    open val substitutions: List<Pair<Regex, String>> = emptyList()
+
     /** The lines of the script in [word] (offsets in its text), without what is not shell (indentation, `@` prefixes); none when it is no shell script. */
     abstract fun lines(
         word: FmtWord,
         file: FmtFile,
     ): List<TextRange>
-
-    /** Texts the format replaces itself, with what the shell reads in their place. */
-    open val substitutions: List<Pair<Regex, String>> = emptyList()
 }
 
 class ScriptInjector : MultiHostInjector {
@@ -48,29 +46,28 @@ class ScriptInjector : MultiHostInjector {
     }
 }
 
+/** In a script, the names the format links keep a color of their own: the shell does not see them. */
+class ScriptNamesAnnotator : Annotator {
+    override fun annotate(
+        element: PsiElement,
+        holder: AnnotationHolder,
+    ) {
+        val word = element as? FmtWord ?: return
+        if ((word.node.firstChildNode?.elementType as? FmtToken)?.cat != Cat.TEXT) return
+        val key = Cat.VARIABLE.key ?: return
+        Fmt.links(word.containingFile).refsIn(word.textRange).forEach {
+            holder
+                .newSilentAnnotation(com.intellij.lang.annotation.HighlightSeverity.INFORMATION)
+                .range(it.range)
+                .textAttributes(key)
+                .create()
+        }
+    }
+}
+
 object Scripts {
-    /** A stretch of the script (offsets in its token), with what stands for the texts cut out around it. */
-    class Piece(
-        val range: TextRange,
-        val prefix: String?,
-        val suffix: String?,
-    )
-
-    private class Cut(
-        val range: TextRange,
-        val replacement: String,
-    )
-
     /** A name the format resolves is given to the shell as a plain word. */
     const val PLACEHOLDER = "__name__"
-
-    fun pieces(word: FmtWord): List<Piece> {
-        val file = word.containingFile as? FmtFile ?: return emptyList()
-        val rules = file.format.scripts ?: return emptyList()
-        val lines = rules.lines(word, file).ifEmpty { return emptyList() }
-        val cuts = cuts(word, file, rules)
-        return lines.flatMap { line -> pieces(line, cuts.filter { line.contains(it.range) }) }
-    }
 
     /** Each line of [body] from [from] on, with its line break, after at most [indent] blanks (not for the first line when [first] is false). */
     fun lines(
@@ -96,6 +93,20 @@ object Scripts {
             }
             .filter { !it.isEmpty }
     }
+
+    fun pieces(word: FmtWord): List<Piece> {
+        val file = word.containingFile as? FmtFile ?: return emptyList()
+        val rules = file.format.scripts ?: return emptyList()
+        val lines = rules.lines(word, file).ifEmpty { return emptyList() }
+        val cuts = cuts(word, file, rules)
+        return lines.flatMap { line -> pieces(line, cuts.filter { line.contains(it.range) }) }
+    }
+
+    /** [line] where each of the [replaced] ranges reads as its text (they must not overlap). */
+    fun without(
+        line: TextRange,
+        replaced: List<Pair<TextRange, String>>,
+    ): List<Piece> = pieces(line, replaced.sortedBy { it.first.startOffset }.map { (range, text) -> Cut(range, text) })
 
     /** What the format replaces or links in the script, outermost first when two overlap. */
     private fun cuts(
@@ -125,12 +136,6 @@ object Scripts {
         }
     }
 
-    /** [line] where each of the [replaced] ranges reads as its text (they must not overlap). */
-    fun without(
-        line: TextRange,
-        replaced: List<Pair<TextRange, String>>,
-    ): List<Piece> = pieces(line, replaced.sortedBy { it.first.startOffset }.map { (range, text) -> Cut(range, text) })
-
     /** [line] without its [cuts]: what replaces a cut is the suffix of the text before it, or the prefix of the text after. */
     private fun pieces(
         line: TextRange,
@@ -153,23 +158,16 @@ object Scripts {
             )
         }
     }
-}
 
-/** In a script, the names the format links keep a color of their own: the shell does not see them. */
-class ScriptNamesAnnotator : Annotator {
-    override fun annotate(
-        element: PsiElement,
-        holder: AnnotationHolder,
-    ) {
-        val word = element as? FmtWord ?: return
-        if ((word.node.firstChildNode?.elementType as? FmtToken)?.cat != Cat.TEXT) return
-        val key = Cat.VARIABLE.key ?: return
-        Fmt.links(word.containingFile).refsIn(word.textRange).forEach {
-            holder
-                .newSilentAnnotation(com.intellij.lang.annotation.HighlightSeverity.INFORMATION)
-                .range(it.range)
-                .textAttributes(key)
-                .create()
-        }
-    }
+    /** A stretch of the script (offsets in its token), with what stands for the texts cut out around it. */
+    class Piece(
+        val range: TextRange,
+        val prefix: String?,
+        val suffix: String?,
+    )
+
+    private class Cut(
+        val range: TextRange,
+        val replacement: String,
+    )
 }

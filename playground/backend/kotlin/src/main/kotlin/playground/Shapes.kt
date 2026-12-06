@@ -14,6 +14,8 @@ data class Circle(
     override fun area() = Math.PI * radius * radius
 }
 
+fun Circle.scaled(factor: Double) = copy(radius = radius * factor)
+
 data class Rectangle(
     val width: Double,
     val height: Double,
@@ -25,5 +27,3 @@ data class Rectangle(
 
 /** An extension: Ctrl+Click on `largest()` in Main.kt lands here. */
 fun List<Shape>.largest(): Shape? = maxByOrNull { it.area() }
-
-fun Circle.scaled(factor: Double) = copy(radius = radius * factor)

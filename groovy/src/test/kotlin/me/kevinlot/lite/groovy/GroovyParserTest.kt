@@ -6,9 +6,129 @@ import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
 
 /** The parser: the tree of valid and broken code. */
 class GroovyParserTest : GroovyTestCase() {
+    fun `test broken code does not stop the parser`() {
+        val file = myFixture.configureByText("broken.groovy", "def x = (1 +\nclass A { def m( { ] }\n\"unclosed \${a\nfoo(")
+        assertNotNull(firstError(file))
+        assertEquals(file.text.length, file.node.textLength)
+        assertNotNull(PsiTreeUtil.findChildOfType(file, GroovyClass::class.java))
+    }
+
     fun `test empty file`() {
         assertEmpty(parses("empty.groovy", "").children)
         parses("blank.groovy", "\n  // nothing\n")
+    }
+
+    fun `test parses a build gradle`() {
+        parses(
+            "build.gradle",
+            """
+            buildscript {
+                ext.kotlinVersion = '2.0.0'
+                repositories { mavenCentral() }
+                dependencies { classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:${'$'}kotlinVersion" }
+            }
+
+            plugins {
+                id 'java'
+                id 'org.springframework.boot' version '3.2.0' apply false
+            }
+
+            apply plugin: 'groovy'
+            apply from: 'gradle/lint.gradle'
+
+            group = 'com.acme'
+            version = '1.0-SNAPSHOT'
+            sourceCompatibility = JavaVersion.VERSION_17
+
+            def libs = [junit: 'org.junit.jupiter:junit-jupiter:5.10.0']
+
+            repositories {
+                mavenCentral()
+                maven { url 'https://repo.acme.io/releases'; credentials { username = findProperty('user') ?: '' } }
+            }
+
+            dependencies {
+                implementation project(':core')
+                implementation group: 'org.apache.commons', name: 'commons-lang3', version: '3.14.0'
+                implementation('com.acme:lib:1.0') { exclude group: 'log4j', module: 'log4j' }
+                testImplementation libs.junit
+                testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+            }
+
+            sourceSets { main { groovy { srcDirs = ['src/main/groovy'] } } }
+
+            test {
+                useJUnitPlatform()
+                testLogging { events 'passed', 'failed' }
+                maxParallelForks = Runtime.runtime.availableProcessors() / 2 ?: 1
+            }
+
+            task copyDocs(type: Copy, dependsOn: 'build') {
+                from 'docs'
+                into "${'$'}buildDir/docs"
+                doLast { println "Copied to ${'$'}{destinationDir}" }
+            }
+
+            tasks.register('hello') { doLast { logger.lifecycle "Hello ${'$'}project.name" } }
+            tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+            subprojects { p -> p.afterEvaluate { if (p.plugins.hasPlugin('java')) p.tasks.test.enabled = false } }
+        """,
+        )
+    }
+
+    fun `test parses a declarative Jenkinsfile`() {
+        parses(
+            "Jenkinsfile",
+            """
+            #!/usr/bin/env groovy
+            @Library('shared-lib@main') _
+            import com.acme.Deployer
+
+            def version = '1.0'
+
+            pipeline {
+                agent { docker { image 'gradle:8'; args '-v /cache:/cache' } }
+                options { timeout(time: 30, unit: 'MINUTES'); disableConcurrentBuilds() }
+                parameters {
+                    string(name: 'ENV', defaultValue: 'dev', description: 'Target')
+                    booleanParam name: 'DRY_RUN', defaultValue: false
+                }
+                environment {
+                    APP = "shapes-${'$'}{env.BRANCH_NAME}"
+                    TOKEN = credentials('api-token')
+                }
+                stages {
+                    stage('Build') {
+                        steps {
+                            sh './gradlew build'
+                            script {
+                                version = sh(script: 'git describe', returnStdout: true).trim()
+                                def parts = version.split(/\./)
+                                currentBuild.displayName = "#${'$'}{env.BUILD_NUMBER} ${'$'}version"
+                            }
+                        }
+                    }
+                    stage('Test') {
+                        when { anyOf { branch 'main'; expression { params.ENV == 'prod' } } }
+                        parallel {
+                            stage('Unit') { steps { sh "./gradlew test -Pversion=${'$'}{version}" } }
+                            stage('Lint') { steps { sh 'make lint' } }
+                        }
+                    }
+                    stage('Deploy') {
+                        steps {
+                            deployApp env: params.ENV, version: version
+                            notifySlack "Deployed ${'$'}version"
+                        }
+                    }
+                }
+                post {
+                    always { junit '**/build/test-results/**/*.xml' }
+                    failure { mail to: 'team@acme.io', subject: "Failed: ${'$'}{currentBuild.fullDisplayName}", body: env.BUILD_URL }
+                }
+            }
+        """,
+        )
     }
 
     fun `test parses classes`() {
@@ -63,6 +183,38 @@ class GroovyParserTest : GroovyTestCase() {
             }
         """,
         )
+    }
+
+    fun `test parses command chains`() {
+        val file =
+            parses(
+                "chains.groovy",
+                """
+            println x
+            println "a", b
+            sh script: 'ls', returnStdout: true
+            status = sh returnStatus: true, script: 'true'
+            def out = sh(script: 'ls').trim()
+            id 'java' version '1.0' apply false
+            id('org.x') version '2.0'
+            implementation 'a:b:c'
+            compile project(':core'), files('lib.jar')
+            checkout scm
+            run [1, 2]
+            list[0].foo bar
+            take 2 pills of medicine
+        """,
+            )
+        val calls = PsiTreeUtil.findChildrenOfType(file, GroovyCall::class.java).map { it.text }
+        // `run [1, 2]` is an index (`run[1, 2]`), as for Groovy itself (`println [1, 2]` reads a property `println`)
+        listOf(
+            "println x",
+            "println \"a\", b",
+            "id 'java' version '1.0' apply false",
+            "take 2 pills of",
+            "sh returnStatus: true, script: 'true'",
+        )
+            .forEach { assertTrue(it, it in calls) }
     }
 
     fun `test parses statements and expressions`() {
@@ -131,157 +283,5 @@ class GroovyParserTest : GroovyTestCase() {
             return
         """,
         )
-    }
-
-    fun `test parses command chains`() {
-        val file =
-            parses(
-                "chains.groovy",
-                """
-            println x
-            println "a", b
-            sh script: 'ls', returnStdout: true
-            status = sh returnStatus: true, script: 'true'
-            def out = sh(script: 'ls').trim()
-            id 'java' version '1.0' apply false
-            id('org.x') version '2.0'
-            implementation 'a:b:c'
-            compile project(':core'), files('lib.jar')
-            checkout scm
-            run [1, 2]
-            list[0].foo bar
-            take 2 pills of medicine
-        """,
-            )
-        val calls = PsiTreeUtil.findChildrenOfType(file, GroovyCall::class.java).map { it.text }
-        // `run [1, 2]` is an index (`run[1, 2]`), as for Groovy itself (`println [1, 2]` reads a property `println`)
-        listOf(
-            "println x",
-            "println \"a\", b",
-            "id 'java' version '1.0' apply false",
-            "take 2 pills of",
-            "sh returnStatus: true, script: 'true'",
-        )
-            .forEach { assertTrue(it, it in calls) }
-    }
-
-    fun `test parses a declarative Jenkinsfile`() {
-        parses(
-            "Jenkinsfile",
-            """
-            #!/usr/bin/env groovy
-            @Library('shared-lib@main') _
-            import com.acme.Deployer
-
-            def version = '1.0'
-
-            pipeline {
-                agent { docker { image 'gradle:8'; args '-v /cache:/cache' } }
-                options { timeout(time: 30, unit: 'MINUTES'); disableConcurrentBuilds() }
-                parameters {
-                    string(name: 'ENV', defaultValue: 'dev', description: 'Target')
-                    booleanParam name: 'DRY_RUN', defaultValue: false
-                }
-                environment {
-                    APP = "shapes-${'$'}{env.BRANCH_NAME}"
-                    TOKEN = credentials('api-token')
-                }
-                stages {
-                    stage('Build') {
-                        steps {
-                            sh './gradlew build'
-                            script {
-                                version = sh(script: 'git describe', returnStdout: true).trim()
-                                def parts = version.split(/\./)
-                                currentBuild.displayName = "#${'$'}{env.BUILD_NUMBER} ${'$'}version"
-                            }
-                        }
-                    }
-                    stage('Test') {
-                        when { anyOf { branch 'main'; expression { params.ENV == 'prod' } } }
-                        parallel {
-                            stage('Unit') { steps { sh "./gradlew test -Pversion=${'$'}{version}" } }
-                            stage('Lint') { steps { sh 'make lint' } }
-                        }
-                    }
-                    stage('Deploy') {
-                        steps {
-                            deployApp env: params.ENV, version: version
-                            notifySlack "Deployed ${'$'}version"
-                        }
-                    }
-                }
-                post {
-                    always { junit '**/build/test-results/**/*.xml' }
-                    failure { mail to: 'team@acme.io', subject: "Failed: ${'$'}{currentBuild.fullDisplayName}", body: env.BUILD_URL }
-                }
-            }
-        """,
-        )
-    }
-
-    fun `test parses a build gradle`() {
-        parses(
-            "build.gradle",
-            """
-            buildscript {
-                ext.kotlinVersion = '2.0.0'
-                repositories { mavenCentral() }
-                dependencies { classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:${'$'}kotlinVersion" }
-            }
-
-            plugins {
-                id 'java'
-                id 'org.springframework.boot' version '3.2.0' apply false
-            }
-
-            apply plugin: 'groovy'
-            apply from: 'gradle/lint.gradle'
-
-            group = 'com.acme'
-            version = '1.0-SNAPSHOT'
-            sourceCompatibility = JavaVersion.VERSION_17
-
-            def libs = [junit: 'org.junit.jupiter:junit-jupiter:5.10.0']
-
-            repositories {
-                mavenCentral()
-                maven { url 'https://repo.acme.io/releases'; credentials { username = findProperty('user') ?: '' } }
-            }
-
-            dependencies {
-                implementation project(':core')
-                implementation group: 'org.apache.commons', name: 'commons-lang3', version: '3.14.0'
-                implementation('com.acme:lib:1.0') { exclude group: 'log4j', module: 'log4j' }
-                testImplementation libs.junit
-                testRuntimeOnly "org.junit.platform:junit-platform-launcher"
-            }
-
-            sourceSets { main { groovy { srcDirs = ['src/main/groovy'] } } }
-
-            test {
-                useJUnitPlatform()
-                testLogging { events 'passed', 'failed' }
-                maxParallelForks = Runtime.runtime.availableProcessors() / 2 ?: 1
-            }
-
-            task copyDocs(type: Copy, dependsOn: 'build') {
-                from 'docs'
-                into "${'$'}buildDir/docs"
-                doLast { println "Copied to ${'$'}{destinationDir}" }
-            }
-
-            tasks.register('hello') { doLast { logger.lifecycle "Hello ${'$'}project.name" } }
-            tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
-            subprojects { p -> p.afterEvaluate { if (p.plugins.hasPlugin('java')) p.tasks.test.enabled = false } }
-        """,
-        )
-    }
-
-    fun `test broken code does not stop the parser`() {
-        val file = myFixture.configureByText("broken.groovy", "def x = (1 +\nclass A { def m( { ] }\n\"unclosed \${a\nfoo(")
-        assertNotNull(firstError(file))
-        assertEquals(file.text.length, file.node.textLength)
-        assertNotNull(PsiTreeUtil.findChildOfType(file, GroovyClass::class.java))
     }
 }

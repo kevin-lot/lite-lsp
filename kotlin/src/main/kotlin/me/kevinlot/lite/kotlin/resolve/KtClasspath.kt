@@ -20,13 +20,26 @@ import java.util.Optional
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Everything derived from the classpath (JDK, Gradle jars), memoized for the project and dropped as a
- * whole when roots or jars change. Lookups by name are hot (every unresolved name tries the default
- * imports), so each answer — including "not found" — is computed once.
+ * All that comes from the classpath (JDK, Gradle jars), kept for the project and dropped when the roots or jars change.
+ * Each answer, "not found" included, is computed once: each unresolved name tries the default imports.
  */
 class KtClasspath private constructor(
     private val project: Project,
 ) {
+    companion object {
+        private val KEY = Key.create<CachedValue<KtClasspath>>("lite.kt.classpath")
+
+        fun of(project: Project): KtClasspath {
+            return CachedValuesManager.getManager(project).getCachedValue(project, KEY, {
+                CachedValueProvider.Result.create(
+                    KtClasspath(project),
+                    ProjectRootModificationTracker.getInstance(project),
+                    GradleProjects.getInstance(project).modificationTracker,
+                )
+            }, false)
+        }
+    }
+
     private val facade = JavaPsiFacade.getInstance(project)
     private val psiManager = PsiManager.getInstance(project)
 
@@ -39,6 +52,24 @@ class KtClasspath private constructor(
     private val packageDirs = ConcurrentHashMap<String, List<VirtualFile>>()
     private val jvm = ConcurrentHashMap<String, List<PsiClass>>()
     private val facades = ConcurrentHashMap<String, Map<String, List<PsiMember>>>()
+
+    /** Static functions of the compiled Kotlin facades (`CollectionsKt`, `StandardKt__StandardKt`…) of [pkg], by name. */
+    fun facadeFunctions(
+        pkg: String,
+        scope: GlobalSearchScope,
+    ): Map<String, List<PsiMember>> {
+        return facades.getOrPut(
+            "$scope|$pkg",
+        ) {
+            val dirs = facade.findPackage(pkg)?.getDirectories(scope).orEmpty().map { it.virtualFile } + jarDirectories(pkg)
+            dirs
+                .distinct()
+                .flatMap { dir -> dir.children.filter { it.extension == "class" && it.nameWithoutExtension.contains("Kt") } }
+                .flatMap { jvmClasses(it) }
+                .flatMap { cls -> cls.methods.filter { it.hasModifierProperty(PsiModifier.STATIC) } }
+                .groupBy { it.name }
+        }
+    }
 
     /** `a.b.C` (or nested `a.b.C.D`) in [scope], then in the Gradle jars. */
     fun findClass(
@@ -55,14 +86,6 @@ class KtClasspath private constructor(
         ) {
             jarRoots.mapNotNull { root -> packageDirectory(root, pkg) }.filter { it.isDirectory }
         }
-    }
-
-    private fun packageDirectory(
-        root: VirtualFile,
-        pkg: String,
-    ): VirtualFile? {
-        if (pkg.isEmpty()) return root
-        return root.findFileByRelativePath(pkg.replace('.', '/'))
     }
 
     /**
@@ -87,24 +110,6 @@ class KtClasspath private constructor(
         }
     }
 
-    /** Static functions of the compiled Kotlin facades (`CollectionsKt`, `StandardKt__StandardKt`…) of [pkg], by name. */
-    fun facadeFunctions(
-        pkg: String,
-        scope: GlobalSearchScope,
-    ): Map<String, List<PsiMember>> {
-        return facades.getOrPut(
-            "$scope|$pkg",
-        ) {
-            val dirs = facade.findPackage(pkg)?.getDirectories(scope).orEmpty().map { it.virtualFile } + jarDirectories(pkg)
-            dirs
-                .distinct()
-                .flatMap { dir -> dir.children.filter { it.extension == "class" && it.nameWithoutExtension.contains("Kt") } }
-                .flatMap { jvmClasses(it) }
-                .flatMap { cls -> cls.methods.filter { it.hasModifierProperty(PsiModifier.STATIC) } }
-                .groupBy { it.name }
-        }
-    }
-
     /** `a/b/C.class`, then nested `a/b/C$D.class`, in the Gradle jars. */
     private fun jarClass(fqName: String): PsiClass? {
         val parts = fqName.split('.')
@@ -119,17 +124,11 @@ class KtClasspath private constructor(
         return null
     }
 
-    companion object {
-        private val KEY = Key.create<CachedValue<KtClasspath>>("lite.kt.classpath")
-
-        fun of(project: Project): KtClasspath {
-            return CachedValuesManager.getManager(project).getCachedValue(project, KEY, {
-                CachedValueProvider.Result.create(
-                    KtClasspath(project),
-                    ProjectRootModificationTracker.getInstance(project),
-                    GradleProjects.getInstance(project).modificationTracker,
-                )
-            }, false)
-        }
+    private fun packageDirectory(
+        root: VirtualFile,
+        pkg: String,
+    ): VirtualFile? {
+        if (pkg.isEmpty()) return root
+        return root.findFileByRelativePath(pkg.replace('.', '/'))
     }
 }

@@ -14,64 +14,18 @@ import java.io.File
 
 /** What the tests of the module share: how they read their files, resolve and parse. */
 abstract class ScalaTestCase : BasePlatformTestCase() {
-    protected val resolve get() = MarkedResolve(myFixture, single = true, parses = true)
-
-    protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
-
-    protected fun one(code: String) = check("Main.scala" to code)
-
-    protected fun firstError(file: PsiFile) = LiteCorpus.firstError(file)
-
-    protected fun parses(
-        name: String,
-        code: String,
-    ) = myFixture.parses(name, code)
-
-    protected fun parses(code: String): PsiFile = parses("Main.scala", code)
-
-    /** Names declared by the file, in source order. */
-    protected fun declared(file: PsiFile): List<String?> = PsiTreeUtil.findChildrenOfType(file, ScalaNamed::class.java).map { it.name }
-
-    protected fun tokens(text: String) = lex(ScalaLexer(), text)
-
-    protected fun lex(text: String): String {
-        return tokens(text).filter { it.type.toString() != "WHITE_SPACE" }.joinToString(
-            " ",
-        ) { (type, token) ->
-            when (type.toString()) {
-                "IDENT", "OP", "NUMBER", "CHAR", "SYMBOL", "STRING", "INTERPOLATOR", "ISTRING_BEGIN", "ISTRING_TEXT", "ISTRING_END",
-                "LINE_COMMENT", "BLOCK_COMMENT", "DOC_COMMENT", "SHEBANG", "BAD_CHARACTER",
-                -> "$type<$token>"
-                else -> token
-            }
-        }
+    protected companion object {
+        const val TOLERATED_ERROR_RATE = 0.02
+        val IGNORED_DIRS = setOf(".bloop", ".git", ".metals", "node_modules", "target")
+        val MANIFESTS = setOf("build.gradle", "build.gradle.kts", "pom.xml", "settings.gradle", "settings.gradle.kts")
     }
-
-    protected fun named(
-        file: PsiFile,
-        name: String,
-    ): PsiElement {
-        return PsiTreeUtil.findChildrenOfType(file, PsiNameIdentifierOwner::class.java).first {
-            it.name == name && it.nameIdentifier != null
-        }
-    }
-
-    protected fun isScala(f: File) = f.extension in setOf("scala", "sc", "sbt")
-
-    protected fun isSource(f: File) = f.isFile && f.length() < 1_000_000 && (isScala(f) || f.name in MANIFESTS)
-
-    protected fun isName(reference: PsiPolyVariantReference): Boolean {
-        return reference !is ScalaOverrideReference && (reference.element as? ScalaOpRef)?.isSymbolic != true
-    }
-
-    protected fun inImport(reference: PsiPolyVariantReference): Boolean {
-        return PsiTreeUtil.getParentOfType(reference.element, ScalaImportExpr::class.java) != null
-    }
-
-    protected fun nameOf(reference: PsiPolyVariantReference): String = reference.rangeInElement.substring(reference.element.text)
 
     /** The references of the corpus with their targets, for `LITE_SCALA_TARGETS`. */
     protected val targets = mutableListOf<String>()
+
+    protected val resolve get() = MarkedResolve(myFixture, parses = true, single = true)
+
+    protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
 
     /** Copies [dir] into the test project (the index only knows project files), then tells whether it is over the tolerated error rate. */
     protected fun corpus(
@@ -126,6 +80,58 @@ abstract class ScalaTestCase : BasePlatformTestCase() {
         return broken.size > reports.size * TOLERATED_ERROR_RATE
     }
 
+    /** Names declared by the file, in source order. */
+    protected fun declared(file: PsiFile): List<String?> = PsiTreeUtil.findChildrenOfType(file, ScalaNamed::class.java).map { it.name }
+
+    protected fun firstError(file: PsiFile) = LiteCorpus.firstError(file)
+
+    protected fun inImport(reference: PsiPolyVariantReference): Boolean {
+        return PsiTreeUtil.getParentOfType(reference.element, ScalaImportExpr::class.java) != null
+    }
+
+    protected fun isName(reference: PsiPolyVariantReference): Boolean {
+        return reference !is ScalaOverrideReference && (reference.element as? ScalaOpRef)?.isSymbolic != true
+    }
+
+    protected fun isScala(f: File) = f.extension in setOf("scala", "sc", "sbt")
+
+    protected fun isSource(f: File) = f.isFile && f.length() < 1_000_000 && (isScala(f) || f.name in MANIFESTS)
+
+    protected fun lex(text: String): String {
+        return tokens(text).filter { it.type.toString() != "WHITE_SPACE" }.joinToString(
+            " ",
+        ) { (type, token) ->
+            when (type.toString()) {
+                "IDENT", "OP", "NUMBER", "CHAR", "SYMBOL", "STRING", "INTERPOLATOR", "ISTRING_BEGIN", "ISTRING_TEXT", "ISTRING_END",
+                "LINE_COMMENT", "BLOCK_COMMENT", "DOC_COMMENT", "SHEBANG", "BAD_CHARACTER",
+                -> "$type<$token>"
+                else -> token
+            }
+        }
+    }
+
+    protected fun named(
+        file: PsiFile,
+        name: String,
+    ): PsiElement {
+        return PsiTreeUtil.findChildrenOfType(file, PsiNameIdentifierOwner::class.java).first {
+            it.name == name && it.nameIdentifier != null
+        }
+    }
+
+    protected fun nameOf(reference: PsiPolyVariantReference): String = reference.rangeInElement.substring(reference.element.text)
+
+    protected fun one(code: String) = check("Main.scala" to code)
+
+    protected fun parses(
+        name: String,
+        code: String,
+    ) = myFixture.parses(name, code)
+
+    protected fun parses(code: String): PsiFile = parses("Main.scala", code)
+
+    protected fun tokens(text: String) = lex(ScalaLexer(), text)
+
     /** What the corpus run found in one file. */
     protected data class Report(
         /** The first parse error or unknown character, with the file's path; null when the file parses. */
@@ -137,10 +143,4 @@ abstract class ScalaTestCase : BasePlatformTestCase() {
         /** The number of name references. */
         val total: Int,
     )
-
-    protected companion object {
-        const val TOLERATED_ERROR_RATE = 0.02
-        val IGNORED_DIRS = setOf(".bloop", ".git", ".metals", "node_modules", "target")
-        val MANIFESTS = setOf("build.gradle", "build.gradle.kts", "pom.xml", "settings.gradle", "settings.gradle.kts")
-    }
 }

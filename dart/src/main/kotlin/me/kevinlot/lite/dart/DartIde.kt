@@ -29,132 +29,6 @@ import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
 import me.kevinlot.lite.dart.upstream.DartTokenTypesSets as S
 
-object DartColors {
-    val ANNOTATION = key("DART_ANNOTATION", C.METADATA)
-    val BLOCK_COMMENT = key("DART_BLOCK_COMMENT", C.BLOCK_COMMENT)
-    val BRACES = key("DART_BRACES", C.BRACES)
-    val BRACKETS = key("DART_BRACKETS", C.BRACKETS)
-    val CLASS = key("DART_CLASS", C.CLASS_NAME)
-    val CONSTANT = key("DART_CONSTANT", C.CONSTANT)
-    val DOC_COMMENT = key("DART_DOC_COMMENT", C.DOC_COMMENT)
-    val FIELD = key("DART_FIELD", C.INSTANCE_FIELD)
-    val FUNCTION_CALL = key("DART_FUNCTION_CALL", C.FUNCTION_CALL)
-    val FUNCTION_DECL = key("DART_FUNCTION_DECL", C.FUNCTION_DECLARATION)
-    val KEYWORD = key("DART_KEYWORD", C.KEYWORD)
-    val LINE_COMMENT = key("DART_LINE_COMMENT", C.LINE_COMMENT)
-    val NUMBER = key("DART_NUMBER", C.NUMBER)
-    val OPERATOR = key("DART_OPERATOR", C.OPERATION_SIGN)
-    val PARAMETER = key("DART_PARAMETER", C.PARAMETER)
-    val PARENS = key("DART_PARENS", C.PARENTHESES)
-    val STRING = key("DART_STRING", C.STRING)
-    val TEMPLATE = key("DART_TEMPLATE", C.VALID_STRING_ESCAPE)
-    val TYPE = key("DART_TYPE", C.CLASS_REFERENCE)
-
-    private fun key(
-        name: String,
-        fallback: TextAttributesKey,
-    ) = createTextAttributesKey(name, fallback)
-}
-
-class DartSyntaxHighlighter : SyntaxHighlighterBase() {
-    override fun getHighlightingLexer(): Lexer = DartLexer()
-
-    override fun getTokenHighlights(type: IElementType): Array<TextAttributesKey> {
-        return pack(
-            when (type) {
-                in S.RESERVED_WORDS -> DartColors.KEYWORD
-                S.SINGLE_LINE_COMMENT -> DartColors.LINE_COMMENT
-                S.MULTI_LINE_COMMENT -> DartColors.BLOCK_COMMENT
-                S.SINGLE_LINE_DOC_COMMENT, S.MULTI_LINE_DOC_COMMENT -> DartColors.DOC_COMMENT
-                in S.STRINGS -> DartColors.STRING
-                T.SHORT_TEMPLATE_ENTRY_START, T.LONG_TEMPLATE_ENTRY_START, T.LONG_TEMPLATE_ENTRY_END -> DartColors.TEMPLATE
-                T.NUMBER, T.HEX_NUMBER -> DartColors.NUMBER
-                T.LBRACE, T.RBRACE -> DartColors.BRACES
-                T.LPAREN, T.RPAREN -> DartColors.PARENS
-                T.LBRACKET, T.RBRACKET -> DartColors.BRACKETS
-                in S.OPERATORS -> DartColors.OPERATOR
-                else -> null
-            },
-        )
-    }
-}
-
-class DartSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
-    override fun getSyntaxHighlighter(
-        project: Project?,
-        virtualFile: VirtualFile?,
-    ): SyntaxHighlighter = DartSyntaxHighlighter()
-}
-
-/** Structure only (no resolve): declarations, called names, types and constructor calls, members after a dot, annotations, and the keywords Dart also accepts as names. */
-class DartHighlightingAnnotator : Annotator {
-    override fun annotate(
-        element: PsiElement,
-        holder: AnnotationHolder,
-    ) {
-        when {
-            element is DartName -> declarationColor(element)?.let { holder.color(element, it) }
-            element is DartRef && element.isName -> referenceColor(element)?.let { holder.color(element, it) }
-            element.elementType in S.BUILT_IN_IDENTIFIERS && !element.parent.isA(T.ID) -> holder.color(element, DartColors.KEYWORD)
-            element.isA(T.AT) && element.parent.isA(T.METADATA) -> holder.color(element, DartColors.ANNOTATION)
-        }
-    }
-
-    private fun declarationColor(name: DartName): TextAttributesKey? = when (name.declaration.elementType) {
-        in DartResolver.CLASSES, T.EXTENSION_DECLARATION, T.FUNCTION_TYPE_ALIAS, T.TYPE_PARAMETER -> DartColors.CLASS
-        T.ENUM_CONSTANT_DECLARATION -> DartColors.CONSTANT
-        in FUNCTIONS -> DartColors.FUNCTION_DECL
-        T.SIMPLE_FORMAL_PARAMETER, T.FUNCTION_FORMAL_PARAMETER -> DartColors.PARAMETER
-        T.VAR_ACCESS_DECLARATION, T.VAR_DECLARATION_LIST_PART -> DartColors.FIELD.takeIf { !name.isLocal }
-        else -> null
-    }
-
-    /**
-     * A qualified name nests: `a.b.c` is a reference holding the reference `a.b`, a dot and `c`. Without resolve, a name
-     * written like a type (`Text`, `_BadgeState`, `T`) is one: a constructor call, a static access (`Colors.blue`).
-     */
-    private fun referenceColor(ref: DartRef): TextAttributesKey? {
-        val top = generateSequence<PsiElement>(ref) { e -> e.parent.takeIf { it.isA(T.REFERENCE_EXPRESSION) } }.last()
-        val owner = top.parent
-        val afterDot = ref.parent.isA(T.REFERENCE_EXPRESSION) && ref.parent.lastChild == ref
-        val tail = ref == top || (ref.parent == top && afterDot)
-        return when {
-            ref.isA(T.PARAMETER_NAME_REFERENCE_EXPRESSION) -> DartColors.PARAMETER
-            owner.isA(T.METADATA) -> DartColors.ANNOTATION
-            // a type: `int`, `Widget`, `m.Widget` (import prefix), `EdgeInsets.all` (a named constructor)
-            owner.isA(T.SIMPLE_TYPE) -> {
-                when {
-                    ref == top || isTypeName(ref.text) -> DartColors.TYPE
-                    afterDot -> DartColors.FUNCTION_CALL
-                    else -> null
-                }
-            }
-            isTypeName(ref.text) -> DartColors.TYPE
-            owner.isA(T.CALL_EXPRESSION) && owner.firstChild == top && tail -> DartColors.FUNCTION_CALL
-            afterDot -> DartColors.FIELD
-            else -> null
-        }
-    }
-
-    /** `Text`, `_BadgeState`, `T`: an upper-case initial (after `_`), not a constant written `MAX_SIZE`. */
-    private fun isTypeName(name: String): Boolean {
-        val bare = name.trimStart('_')
-        return bare.firstOrNull()?.isUpperCase() == true && (bare.length == 1 || bare.any { it.isLowerCase() })
-    }
-
-    private companion object {
-        val FUNCTIONS = setOf(
-            T.FACTORY_CONSTRUCTOR_DECLARATION,
-            T.FUNCTION_DECLARATION_WITH_BODY,
-            T.FUNCTION_DECLARATION_WITH_BODY_OR_NATIVE,
-            T.GETTER_DECLARATION,
-            T.METHOD_DECLARATION,
-            T.NAMED_CONSTRUCTOR_DECLARATION,
-            T.SETTER_DECLARATION,
-        )
-    }
-}
-
 class DartBraceMatcher :
     LiteBraceMatcher(Triple(T.LBRACE, T.RBRACE, true), Triple(T.LPAREN, T.RPAREN, false), Triple(T.LBRACKET, T.RBRACKET, false))
 
@@ -184,42 +58,72 @@ class DartFindUsagesProvider : LiteFindUsagesProvider(::DartLexer, TokenSet.crea
     }
 }
 
-class DartRefactoringSupportProvider : RefactoringSupportProvider() {
-    override fun isInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = element is DartName && element.useScope is LocalSearchScope
-
-    override fun isMemberInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = element is DartName
-}
-
-/** The constructors of a class bear its name: they are renamed with it. The label of a record literal renames the field of its type. */
-class DartRenameProcessor : RenamePsiElementProcessor() {
-    override fun canProcessElement(element: PsiElement): Boolean {
-        return element is DartName && (element.declaration.elementType in DartResolver.CLASSES || element.declaration.isA(T.RECORD_FIELD))
+/** Structure only (no resolve): declarations, called names, types and constructor calls, members after a dot, annotations, and the keywords Dart also accepts as names. */
+class DartHighlightingAnnotator : Annotator {
+    private companion object {
+        val FUNCTIONS = setOf(
+            T.FACTORY_CONSTRUCTOR_DECLARATION,
+            T.FUNCTION_DECLARATION_WITH_BODY,
+            T.FUNCTION_DECLARATION_WITH_BODY_OR_NATIVE,
+            T.GETTER_DECLARATION,
+            T.METHOD_DECLARATION,
+            T.NAMED_CONSTRUCTOR_DECLARATION,
+            T.SETTER_DECLARATION,
+        )
     }
 
-    override fun substituteElementToRename(
+    override fun annotate(
         element: PsiElement,
-        editor: Editor?,
-    ): PsiElement = (element as? DartName)?.reference?.resolve() ?: element
-
-    override fun prepareRenaming(
-        element: PsiElement,
-        newName: String,
-        allRenames: MutableMap<PsiElement, String>,
-        scope: SearchScope,
+        holder: AnnotationHolder,
     ) {
-        val owner = (element as? DartName)?.declaration ?: return
-        val members = (owner.child(T.CLASS_BODY)?.child(T.CLASS_MEMBERS) ?: owner.child(T.CLASS_MEMBERS))?.children.orEmpty()
-        members
-            .filter { it.isA(T.METHOD_DECLARATION) || it.isA(T.NAMED_CONSTRUCTOR_DECLARATION) || it.isA(T.FACTORY_CONSTRUCTOR_DECLARATION) }
-            .mapNotNull { it.child(T.COMPONENT_NAME) }
-            .filter { it.text == element.text }
-            .forEach { allRenames[it] = newName }
+        when {
+            element is DartName -> declarationColor(element)?.let { holder.color(element, it) }
+            element is DartRef && element.isName -> referenceColor(element)?.let { holder.color(element, it) }
+            element.elementType in S.BUILT_IN_IDENTIFIERS && !element.parent.isA(T.ID) -> holder.color(element, DartColors.KEYWORD)
+            element.isA(T.AT) && element.parent.isA(T.METADATA) -> holder.color(element, DartColors.ANNOTATION)
+        }
+    }
+
+    private fun declarationColor(name: DartName): TextAttributesKey? = when (name.declaration.elementType) {
+        in DartResolver.CLASSES, T.EXTENSION_DECLARATION, T.FUNCTION_TYPE_ALIAS, T.TYPE_PARAMETER -> DartColors.CLASS
+        T.ENUM_CONSTANT_DECLARATION -> DartColors.CONSTANT
+        in FUNCTIONS -> DartColors.FUNCTION_DECL
+        T.SIMPLE_FORMAL_PARAMETER, T.FUNCTION_FORMAL_PARAMETER -> DartColors.PARAMETER
+        T.VAR_ACCESS_DECLARATION, T.VAR_DECLARATION_LIST_PART -> DartColors.FIELD.takeIf { !name.isLocal }
+        else -> null
+    }
+
+    /** `Text`, `_BadgeState`, `T`: an upper-case initial (after `_`), not a constant written `MAX_SIZE`. */
+    private fun isTypeName(name: String): Boolean {
+        val bare = name.trimStart('_')
+        return bare.firstOrNull()?.isUpperCase() == true && (bare.length == 1 || bare.any { it.isLowerCase() })
+    }
+
+    /**
+     * A qualified name nests: `a.b.c` is a reference holding the reference `a.b`, a dot and `c`. Without resolve, a name
+     * written like a type (`Text`, `_BadgeState`, `T`) is one: a constructor call, a static access (`Colors.blue`).
+     */
+    private fun referenceColor(ref: DartRef): TextAttributesKey? {
+        val top = generateSequence<PsiElement>(ref) { e -> e.parent.takeIf { it.isA(T.REFERENCE_EXPRESSION) } }.last()
+        val owner = top.parent
+        val afterDot = ref.parent.isA(T.REFERENCE_EXPRESSION) && ref.parent.lastChild == ref
+        val tail = ref == top || (ref.parent == top && afterDot)
+        return when {
+            ref.isA(T.PARAMETER_NAME_REFERENCE_EXPRESSION) -> DartColors.PARAMETER
+            owner.isA(T.METADATA) -> DartColors.ANNOTATION
+            // a type: `int`, `Widget`, `m.Widget` (import prefix), `EdgeInsets.all` (a named constructor)
+            owner.isA(T.SIMPLE_TYPE) -> {
+                when {
+                    ref == top || isTypeName(ref.text) -> DartColors.TYPE
+                    afterDot -> DartColors.FUNCTION_CALL
+                    else -> null
+                }
+            }
+            isTypeName(ref.text) -> DartColors.TYPE
+            owner.isA(T.CALL_EXPRESSION) && owner.firstChild == top && tail -> DartColors.FUNCTION_CALL
+            afterDot -> DartColors.FIELD
+            else -> null
+        }
     }
 }
 
@@ -261,4 +165,100 @@ class DartNamesValidator : LiteNamesValidator(KEYWORDS) {
             "with",
         )
     }
+}
+
+class DartRefactoringSupportProvider : RefactoringSupportProvider() {
+    override fun isInplaceRenameAvailable(
+        element: PsiElement,
+        context: PsiElement?,
+    ) = element is DartName && element.useScope is LocalSearchScope
+
+    override fun isMemberInplaceRenameAvailable(
+        element: PsiElement,
+        context: PsiElement?,
+    ) = element is DartName
+}
+
+/** The constructors of a class bear its name: they are renamed with it. The label of a record literal renames the field of its type. */
+class DartRenameProcessor : RenamePsiElementProcessor() {
+    override fun canProcessElement(element: PsiElement): Boolean {
+        return element is DartName && (element.declaration.elementType in DartResolver.CLASSES || element.declaration.isA(T.RECORD_FIELD))
+    }
+
+    override fun prepareRenaming(
+        element: PsiElement,
+        newName: String,
+        allRenames: MutableMap<PsiElement, String>,
+        scope: SearchScope,
+    ) {
+        val owner = (element as? DartName)?.declaration ?: return
+        val members = (owner.child(T.CLASS_BODY)?.child(T.CLASS_MEMBERS) ?: owner.child(T.CLASS_MEMBERS))?.children.orEmpty()
+        members
+            .filter { it.isA(T.METHOD_DECLARATION) || it.isA(T.NAMED_CONSTRUCTOR_DECLARATION) || it.isA(T.FACTORY_CONSTRUCTOR_DECLARATION) }
+            .mapNotNull { it.child(T.COMPONENT_NAME) }
+            .filter { it.text == element.text }
+            .forEach { allRenames[it] = newName }
+    }
+
+    override fun substituteElementToRename(
+        element: PsiElement,
+        editor: Editor?,
+    ): PsiElement = (element as? DartName)?.reference?.resolve() ?: element
+}
+
+class DartSyntaxHighlighter : SyntaxHighlighterBase() {
+    override fun getHighlightingLexer(): Lexer = DartLexer()
+
+    override fun getTokenHighlights(type: IElementType): Array<TextAttributesKey> {
+        return pack(
+            when (type) {
+                in S.RESERVED_WORDS -> DartColors.KEYWORD
+                S.SINGLE_LINE_COMMENT -> DartColors.LINE_COMMENT
+                S.MULTI_LINE_COMMENT -> DartColors.BLOCK_COMMENT
+                S.SINGLE_LINE_DOC_COMMENT, S.MULTI_LINE_DOC_COMMENT -> DartColors.DOC_COMMENT
+                in S.STRINGS -> DartColors.STRING
+                T.SHORT_TEMPLATE_ENTRY_START, T.LONG_TEMPLATE_ENTRY_START, T.LONG_TEMPLATE_ENTRY_END -> DartColors.TEMPLATE
+                T.NUMBER, T.HEX_NUMBER -> DartColors.NUMBER
+                T.LBRACE, T.RBRACE -> DartColors.BRACES
+                T.LPAREN, T.RPAREN -> DartColors.PARENS
+                T.LBRACKET, T.RBRACKET -> DartColors.BRACKETS
+                in S.OPERATORS -> DartColors.OPERATOR
+                else -> null
+            },
+        )
+    }
+}
+
+class DartSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
+    override fun getSyntaxHighlighter(
+        project: Project?,
+        virtualFile: VirtualFile?,
+    ): SyntaxHighlighter = DartSyntaxHighlighter()
+}
+
+object DartColors {
+    val ANNOTATION = key("DART_ANNOTATION", C.METADATA)
+    val BLOCK_COMMENT = key("DART_BLOCK_COMMENT", C.BLOCK_COMMENT)
+    val BRACES = key("DART_BRACES", C.BRACES)
+    val BRACKETS = key("DART_BRACKETS", C.BRACKETS)
+    val CLASS = key("DART_CLASS", C.CLASS_NAME)
+    val CONSTANT = key("DART_CONSTANT", C.CONSTANT)
+    val DOC_COMMENT = key("DART_DOC_COMMENT", C.DOC_COMMENT)
+    val FIELD = key("DART_FIELD", C.INSTANCE_FIELD)
+    val FUNCTION_CALL = key("DART_FUNCTION_CALL", C.FUNCTION_CALL)
+    val FUNCTION_DECL = key("DART_FUNCTION_DECL", C.FUNCTION_DECLARATION)
+    val KEYWORD = key("DART_KEYWORD", C.KEYWORD)
+    val LINE_COMMENT = key("DART_LINE_COMMENT", C.LINE_COMMENT)
+    val NUMBER = key("DART_NUMBER", C.NUMBER)
+    val OPERATOR = key("DART_OPERATOR", C.OPERATION_SIGN)
+    val PARAMETER = key("DART_PARAMETER", C.PARAMETER)
+    val PARENS = key("DART_PARENS", C.PARENTHESES)
+    val STRING = key("DART_STRING", C.STRING)
+    val TEMPLATE = key("DART_TEMPLATE", C.VALID_STRING_ESCAPE)
+    val TYPE = key("DART_TYPE", C.CLASS_REFERENCE)
+
+    private fun key(
+        name: String,
+        fallback: TextAttributesKey,
+    ) = createTextAttributesKey(name, fallback)
 }

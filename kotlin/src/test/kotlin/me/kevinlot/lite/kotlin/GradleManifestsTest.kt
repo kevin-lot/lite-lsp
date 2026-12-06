@@ -17,6 +17,23 @@ class GradleManifestsTest : BasePlatformTestCase() {
         )
     }
 
+    fun `test a Maven project gives its source sets and target out`() {
+        val manifest = myFixture.addFileToProject("svc/pom.xml", "<project/>").virtualFile
+        listOf("src/main/java/A.java", "src/test/java/B.java", "target/classes/A.class").forEach {
+            myFixture.addFileToProject("svc/$it", "")
+        }
+        myFixture.addFileToProject("svc/target/generated-sources/annotations/me/G.java", "package me;\nclass G {}")
+        assertEquals(
+            listOf(
+                "EXCLUDED target/classes",
+                "GENERATED target/generated-sources/annotations",
+                "SOURCE src/main/java",
+                "TEST src/test/java",
+            ),
+            MavenManifests().rootsBelow(manifest),
+        )
+    }
+
     fun `test the folders its script names and the code it generated`() {
         val script = "sourceSets.main {\n    java.srcDir(\"src/upstream/java\")\n    kotlin.srcDirs(\"gen\", 'more')\n}\n" +
             "sourceSets.test { java.srcDir(\"fixtures\") }\nval x = \"\${'$'}dir/no\"\n"
@@ -35,23 +52,6 @@ class GradleManifestsTest : BasePlatformTestCase() {
                 "TEST fixtures",
             ),
             GradleManifests().rootsBelow(manifest),
-        )
-    }
-
-    fun `test a Maven project gives its source sets and target out`() {
-        val manifest = myFixture.addFileToProject("svc/pom.xml", "<project/>").virtualFile
-        listOf("src/main/java/A.java", "src/test/java/B.java", "target/classes/A.class").forEach {
-            myFixture.addFileToProject("svc/$it", "")
-        }
-        myFixture.addFileToProject("svc/target/generated-sources/annotations/me/G.java", "package me;\nclass G {}")
-        assertEquals(
-            listOf(
-                "EXCLUDED target/classes",
-                "GENERATED target/generated-sources/annotations",
-                "SOURCE src/main/java",
-                "TEST src/test/java",
-            ),
-            MavenManifests().rootsBelow(manifest),
         )
     }
 }

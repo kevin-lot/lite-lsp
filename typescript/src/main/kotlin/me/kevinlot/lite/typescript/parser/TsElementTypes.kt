@@ -10,10 +10,9 @@ class TsElementType(
 
 /** Composite nodes. Only what navigation, typing and editing need gets its own node. */
 object TsElementTypes {
-    private fun t(name: String) = TsElementType(name)
-
     // declarations
     val VAR_STATEMENT = t("VAR_STATEMENT")
+
     val VARIABLE = t("VARIABLE")
     val BINDING = t("BINDING") // a name inside a destructuring pattern
     val OBJECT_PATTERN = t("OBJECT_PATTERN")
@@ -37,6 +36,7 @@ object TsElementTypes {
 
     // class / type members
     val PROPERTY = t("PROPERTY")
+
     val METHOD = t("METHOD")
     val CALL_SIGNATURE = t("CALL_SIGNATURE")
     val CONSTRUCT_SIGNATURE = t("CONSTRUCT_SIGNATURE")
@@ -52,6 +52,7 @@ object TsElementTypes {
 
     // modules
     val IMPORT_DECLARATION = t("IMPORT_DECLARATION")
+
     val IMPORT_SPECIFIER = t("IMPORT_SPECIFIER")
     val IMPORT_DEFAULT = t("IMPORT_DEFAULT")
     val IMPORT_NAMESPACE = t("IMPORT_NAMESPACE")
@@ -64,6 +65,7 @@ object TsElementTypes {
 
     // statements
     val BLOCK = t("BLOCK")
+
     val STATEMENT = t("STATEMENT")
     val EXPRESSION_STATEMENT = t("EXPRESSION_STATEMENT")
     val FOR_STATEMENT = t("FOR_STATEMENT")
@@ -74,6 +76,7 @@ object TsElementTypes {
 
     // expressions
     val REFERENCE = t("REFERENCE")
+
     val THIS_EXPRESSION = t("THIS_EXPRESSION")
     val SUPER_EXPRESSION = t("SUPER_EXPRESSION")
     val LITERAL = t("LITERAL")
@@ -106,6 +109,7 @@ object TsElementTypes {
 
     // types
     val TYPE_REFERENCE = t("TYPE_REFERENCE")
+
     val UNION_TYPE = t("UNION_TYPE")
     val INTERSECTION_TYPE = t("INTERSECTION_TYPE")
     val ARRAY_TYPE = t("ARRAY_TYPE")
@@ -125,8 +129,8 @@ object TsElementTypes {
     val TYPE_PREDICATE = t("TYPE_PREDICATE")
     val THIS_TYPE = t("THIS_TYPE")
     val IMPORT_TYPE = t("IMPORT_TYPE")
-
     val FUNCTIONS = TokenSet.create(FUNCTION_DECLARATION, FUNCTION_EXPRESSION, ARROW_FUNCTION, METHOD)
+
     val CLASSES = TokenSet.create(CLASS_DECLARATION, CLASS_EXPRESSION)
     val TYPES = TokenSet.create(
         TYPE_REFERENCE,
@@ -150,4 +154,6 @@ object TsElementTypes {
         THIS_TYPE,
         IMPORT_TYPE,
     )
+
+    private fun t(name: String) = TsElementType(name)
 }

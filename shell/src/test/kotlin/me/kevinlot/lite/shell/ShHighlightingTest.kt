@@ -6,32 +6,6 @@ import me.kevinlot.lite.core.lexed
 
 /** Colors and editor helpers (comments, brace matching). */
 class ShHighlightingTest : ShTestCase() {
-    private fun lexed(code: String) = lexed(ShSyntaxHighlighter(), code, "SH_")
-
-    private fun annotated(code: String) = myFixture.annotated("a.sh", code, "SH_")
-
-    fun `test tokens are colored`() = assertEquals(
-        "#!/bin/sh:COMMENT if:KEYWORD \":STRING \$NAME:VARIABLE \":STRING ;:OPERATOR then:KEYWORD 'raw':STRING 42:NUMBER >:REDIRECT " +
-            "2:NUMBER >&:REDIRECT 1:NUMBER |:OPERATOR ;:OPERATOR fi:KEYWORD # done:COMMENT",
-        lexed("#!/bin/sh\nif [ -n \"\$NAME\" ]; then echo 'raw' 42 > out.log 2>&1 | wc -l; fi # done\n"),
-    )
-
-    /** The body is one token, its expansions included: the upstream lexer's. */
-    fun `test heredoc is colored`() = assertEquals(
-        "<<:HEREDOC_MARKER EOF:HEREDOC_MARKER hello \$who\n:HEREDOC EOF:HEREDOC_MARKER",
-        lexed("cat <<EOF\nhello \$who\nEOF\n"),
-    )
-
-    fun `test functions, commands and assignments are colored by kind`() = assertEquals(
-        "greet:FUNCTION_DECL local:COMMAND who:ASSIGNED printf:COMMAND NAME:ASSIGNED greet:COMMAND",
-        annotated("greet() { local who=\"\$1\"; printf '%s\\n' \"\$who\"; }\nNAME=world\ngreet \"\$NAME\"\n"),
-    )
-
-    fun `test expansions in a heredoc are colored over its body`() = assertEquals(
-        "\$who:VARIABLE \${dir}:VARIABLE \${n:VARIABLE",
-        annotated("cat <<EOF\nhello \$who in \${dir}, \${n:-0} \\\$not\nEOF\n").replace(Regex("cat:COMMAND ?"), ""),
-    )
-
     fun `test a quoted heredoc expands nothing`() {
         assertEquals("", annotated("cat <<'EOF'\nhello \$who\nEOF\ncat <<\\EOF\n\$who\nEOF\n").replace(Regex("cat:COMMAND ?"), "").trim())
     }
@@ -41,4 +15,30 @@ class ShHighlightingTest : ShTestCase() {
         myFixture.performEditorAction(IdeActions.ACTION_COMMENT_LINE)
         myFixture.checkResult("#echo hi\n")
     }
+
+    fun `test expansions in a heredoc are colored over its body`() = assertEquals(
+        "\$who:VARIABLE \${dir}:VARIABLE \${n:VARIABLE",
+        annotated("cat <<EOF\nhello \$who in \${dir}, \${n:-0} \\\$not\nEOF\n").replace(Regex("cat:COMMAND ?"), ""),
+    )
+
+    fun `test functions, commands and assignments are colored by kind`() = assertEquals(
+        "greet:FUNCTION_DECL local:COMMAND who:ASSIGNED printf:COMMAND NAME:ASSIGNED greet:COMMAND",
+        annotated("greet() { local who=\"\$1\"; printf '%s\\n' \"\$who\"; }\nNAME=world\ngreet \"\$NAME\"\n"),
+    )
+
+    /** The body is one token, its expansions included: the upstream lexer's. */
+    fun `test heredoc is colored`() = assertEquals(
+        "<<:HEREDOC_MARKER EOF:HEREDOC_MARKER hello \$who\n:HEREDOC EOF:HEREDOC_MARKER",
+        lexed("cat <<EOF\nhello \$who\nEOF\n"),
+    )
+
+    fun `test tokens are colored`() = assertEquals(
+        "#!/bin/sh:COMMENT if:KEYWORD \":STRING \$NAME:VARIABLE \":STRING ;:OPERATOR then:KEYWORD 'raw':STRING 42:NUMBER >:REDIRECT " +
+            "2:NUMBER >&:REDIRECT 1:NUMBER |:OPERATOR ;:OPERATOR fi:KEYWORD # done:COMMENT",
+        lexed("#!/bin/sh\nif [ -n \"\$NAME\" ]; then echo 'raw' 42 > out.log 2>&1 | wc -l; fi # done\n"),
+    )
+
+    private fun annotated(code: String) = myFixture.annotated("a.sh", code, "SH_")
+
+    private fun lexed(code: String) = lexed(ShSyntaxHighlighter(), code, "SH_")
 }

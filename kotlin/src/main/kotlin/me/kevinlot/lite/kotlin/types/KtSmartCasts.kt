@@ -15,11 +15,8 @@ import me.kevinlot.lite.kotlin.upstream.lexer.KtTokens
 import me.kevinlot.lite.kotlin.upstream.parser.KtNodeTypes as N
 
 /**
- * Smart casts: the type an `is` check gives a stable value (parameter, `val`, local `var`, `it`, destructured entry) where the
- * check holds. `if (x is T) x.m()`, `if (x !is T) return` then `x.m()`, `x is T && x.m()`, `x !is T || x.m()`,
- * `when (x) { is T -> x.m() }`, `when { x is T -> … }`, `require(x is T)` / `check(x is T)`, and the `else` of a negated check.
- * Not modelled: assignments that invalidate a cast, several `is` conditions of one `when` entry, null checks (types here are
- * never nullable).
+ * Smart casts: the type that an `is` check gives a stable value where it holds (`if`, `&&`, `||`, `when`, `require`, return).
+ * Not modelled: an assignment that ends a cast, several `is` in one `when` entry, null checks.
  */
 object KtSmartCasts {
     private val CONTRACTS = setOf("require", "check", "assert")
@@ -49,25 +46,6 @@ object KtSmartCasts {
         return null
     }
 
-    /** Values a cast sticks to: not a member `var`, which another thread may change between the check and the use. */
-    private fun stable(target: PsiElement): Boolean = when (target) {
-        is KtParameter -> target.node.findChildByType(KtTokens.VAR_KEYWORD) == null // `class H(var x: T)` is a member `var`
-        is KtDestructuringEntry -> true
-        is KtProperty -> target.isLocal || target.node.findChildByType(KtTokens.VAR_KEYWORD) == null
-        is KtElement -> target.node.elementType == N.FUNCTION_LITERAL // `it`
-        else -> false
-    }
-
-    private fun ifOf(branch: PsiElement): KtElement? = branch.parent?.takeIf { it.node.elementType == N.IF } as? KtElement
-
-    private fun condition(ifExpr: KtElement): PsiElement? {
-        return (ifExpr.child(N.CONDITION) as? KtElement)?.children?.firstOrNull { it is KtElement }
-    }
-
-    private fun operands(e: PsiElement): List<PsiElement> = e.children.filter { it is KtElement }
-
-    private fun operator(e: PsiElement): String? = e.children.firstOrNull { it.node.elementType == N.OPERATION_REFERENCE }?.text
-
     /** `x is T && x.m()`, `x !is T || x.m()`: the right operand sees the left one hold (or fail). */
     private fun binaryCast(
         binary: PsiElement,
@@ -83,24 +61,8 @@ object KtSmartCasts {
         }
     }
 
-    /** The body of a `when` entry with one condition: `is T` on a subject that is [target], or a check of [target]. */
-    private fun entryCast(
-        entry: PsiElement,
-        prev: PsiElement,
-        target: PsiElement,
-    ): KtTy? {
-        val conditions = entry.children.filter {
-            it.node.elementType == N.WHEN_CONDITION_IS_PATTERN || it.node.elementType == N.WHEN_CONDITION_EXPRESSION
-        }
-        if (prev in conditions || conditions.size != 1) return null
-        val condition = conditions.single() as KtElement
-        if (condition.node.elementType == N.WHEN_CONDITION_EXPRESSION) {
-            return positive(condition.children.firstOrNull { it is KtElement }, target)
-        }
-        if (condition.node.findChildByType(KtTokens.NOT_IS) != null) return null
-        val subject = entry.parent?.children?.firstOrNull { it is KtElement && it.node.elementType != N.WHEN_ENTRY } ?: return null
-        if (subject != target && !refersTo(subject, target)) return null
-        return KtTypes.typeOf(condition.child(N.TYPE_REFERENCE)).known()
+    private fun condition(ifExpr: KtElement): PsiElement? {
+        return (ifExpr.child(N.CONDITION) as? KtElement)?.children?.firstOrNull { it is KtElement }
     }
 
     /** Statements before [prev] in [block]: `if (x !is T) return`, `if (x is T) … else return`, `require(x is T)`. */
@@ -132,6 +94,39 @@ object KtSmartCasts {
         return null
     }
 
+    /** The body of a `when` entry with one condition: `is T` on a subject that is [target], or a check of [target]. */
+    private fun entryCast(
+        entry: PsiElement,
+        prev: PsiElement,
+        target: PsiElement,
+    ): KtTy? {
+        val conditions = entry.children.filter {
+            it.node.elementType == N.WHEN_CONDITION_IS_PATTERN || it.node.elementType == N.WHEN_CONDITION_EXPRESSION
+        }
+        if (prev in conditions || conditions.size != 1) return null
+        val condition = conditions.single() as KtElement
+        if (condition.node.elementType == N.WHEN_CONDITION_EXPRESSION) {
+            return positive(condition.children.firstOrNull { it is KtElement }, target)
+        }
+        if (condition.node.findChildByType(KtTokens.NOT_IS) != null) return null
+        val subject = entry.parent?.children?.firstOrNull { it is KtElement && it.node.elementType != N.WHEN_ENTRY } ?: return null
+        if (subject != target && !refersTo(subject, target)) return null
+        return KtTypes.typeOf(condition.child(N.TYPE_REFERENCE)).known()
+    }
+
+    private fun ifOf(branch: PsiElement): KtElement? = branch.parent?.takeIf { it.node.elementType == N.IF } as? KtElement
+
+    /** `x is T` (or `x !is T` when [negated]) on [target]. */
+    private fun isCheck(
+        check: PsiElement,
+        target: PsiElement,
+        negated: Boolean,
+    ): KtTy? {
+        val parts = operands(check)
+        if (parts.size != 3 || (operator(check) == "!is") != negated || !refersTo(parts[0], target)) return null
+        return KtTypes.typeOf(parts[2]).known()
+    }
+
     /** A branch that always leaves: `return`, `throw`, `break`, `continue`, or a block ending with one. */
     private fun jumps(branch: PsiElement?): Boolean {
         val e = when (branch?.node?.elementType) {
@@ -147,23 +142,9 @@ object KtSmartCasts {
         }
     }
 
-    /** The type [condition] gives [target] when it is true. */
-    private fun positive(
-        condition: PsiElement?,
-        target: PsiElement,
-    ): KtTy? {
-        condition ?: return null
-        return when (condition.node.elementType) {
-            N.IS_EXPRESSION -> isCheck(condition, target, negated = false)
-            N.BINARY_EXPRESSION -> {
-                operands(condition)
-                    .takeIf { operator(condition) == "&&" && it.size == 3 }
-                    ?.let { positive(it[0], target) ?: positive(it[2], target) }
-            }
-            N.PARENTHESIZED -> positive(operands(condition).firstOrNull(), target)
-            N.PREFIX_EXPRESSION -> operands(condition).takeIf { operator(condition) == "!" }?.lastOrNull()?.let { negative(it, target) }
-            else -> null
-        }
+    private fun nameOf(target: KtElement): String? = when (target.node.elementType) {
+        N.FUNCTION_LITERAL -> "it"
+        else -> (target as? me.kevinlot.lite.kotlin.psi.KtNamedDeclaration)?.name
     }
 
     /** The type [condition] gives [target] when it is false. */
@@ -185,15 +166,27 @@ object KtSmartCasts {
         }
     }
 
-    /** `x is T` (or `x !is T` when [negated]) on [target]. */
-    private fun isCheck(
-        check: PsiElement,
+    private fun operands(e: PsiElement): List<PsiElement> = e.children.filter { it is KtElement }
+
+    private fun operator(e: PsiElement): String? = e.children.firstOrNull { it.node.elementType == N.OPERATION_REFERENCE }?.text
+
+    /** The type [condition] gives [target] when it is true. */
+    private fun positive(
+        condition: PsiElement?,
         target: PsiElement,
-        negated: Boolean,
     ): KtTy? {
-        val parts = operands(check)
-        if (parts.size != 3 || (operator(check) == "!is") != negated || !refersTo(parts[0], target)) return null
-        return KtTypes.typeOf(parts[2]).known()
+        condition ?: return null
+        return when (condition.node.elementType) {
+            N.IS_EXPRESSION -> isCheck(condition, target, negated = false)
+            N.BINARY_EXPRESSION -> {
+                operands(condition)
+                    .takeIf { operator(condition) == "&&" && it.size == 3 }
+                    ?.let { positive(it[0], target) ?: positive(it[2], target) }
+            }
+            N.PARENTHESIZED -> positive(operands(condition).firstOrNull(), target)
+            N.PREFIX_EXPRESSION -> operands(condition).takeIf { operator(condition) == "!" }?.lastOrNull()?.let { negative(it, target) }
+            else -> null
+        }
     }
 
     private fun refersTo(
@@ -205,9 +198,13 @@ object KtSmartCasts {
         return KtResolver.resolve(ref).firstOrNull() == target
     }
 
-    private fun nameOf(target: KtElement): String? = when (target.node.elementType) {
-        N.FUNCTION_LITERAL -> "it"
-        else -> (target as? me.kevinlot.lite.kotlin.psi.KtNamedDeclaration)?.name
+    /** Values a cast sticks to: not a member `var`, which another thread may change between the check and the use. */
+    private fun stable(target: PsiElement): Boolean = when (target) {
+        is KtParameter -> target.node.findChildByType(KtTokens.VAR_KEYWORD) == null // `class H(var x: T)` is a member `var`
+        is KtDestructuringEntry -> true
+        is KtProperty -> target.isLocal || target.node.findChildByType(KtTokens.VAR_KEYWORD) == null
+        is KtElement -> target.node.elementType == N.FUNCTION_LITERAL // `it`
+        else -> false
     }
 
     private fun KtTy.known(): KtTy? = takeUnless { it == KtTy.Unknown }
