@@ -27,9 +27,9 @@ import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import me.kevinlot.lite.core.LiteEnvironment
 import me.kevinlot.lite.core.LiteFiles
-import me.kevinlot.lite.core.LiteGenerations
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.LiteLibraryRoots
+import me.kevinlot.lite.core.LiteLoads
 import me.kevinlot.lite.core.ProjectLayout
 import java.io.File
 import java.io.StringReader
@@ -54,8 +54,7 @@ class TsEnvironments(
 ) : LiteEnvironment {
     val modificationTracker = SimpleModificationTracker()
     private val envs = ConcurrentHashMap<String, TsProjectEnv>()
-    private val generations = LiteGenerations()
-    private val loading = ConcurrentHashMap.newKeySet<String>()
+    private val loads = LiteLoads(::load)
 
     fun envFor(file: VirtualFile?): TsProjectEnv? = file?.let { projectRoot(it) }?.let { envs[it] }
 
@@ -70,19 +69,17 @@ class TsEnvironments(
     override fun ensureLoadedFor(file: VirtualFile) {
         if (file.extension !in EXTENSIONS) return
         val root = projectRoot(file) ?: return
-        if (envs.containsKey(root) || !loading.add(root)) return
-        ApplicationManager.getApplication().executeOnPooledThread { load(root) }
+        if (envs.containsKey(root)) return
+        loads.first(root)
     }
 
     /**
-     * A manifest or lock file changed (`npm install`): the dependencies of its project are read again, also while a load
-     * runs, which may have read the files before the change (SECURITY-REPORT.md, S31).
+     * A manifest or lock file changed (`npm install`): the dependencies of its project are read again, after the load
+     * that runs, which may have read the files before the change (SECURITY-REPORT.md, S31).
      */
     override fun reload(changed: Collection<String>) {
         val dirs = changed.map { it.substringBeforeLast('/') }
-        envs.keys.filter { root -> dirs.any { it == root || it.startsWith("$root/") } }.forEach { root ->
-            ApplicationManager.getApplication().executeOnPooledThread { load(root) }
-        }
+        envs.keys.filter { root -> dirs.any { it == root || it.startsWith("$root/") } }.forEach(loads::again)
     }
 
     fun projectRoot(file: VirtualFile): String? {
@@ -92,16 +89,12 @@ class TsEnvironments(
 
     private fun load(root: String) {
         try {
-            val number = generations.next(root)
             val env = TsProjectEnv(root, packagesOf(File(root)), stdlibOf(File(root)))
-            // a load that started before a newer one writes nothing (SECURITY-REPORT.md, S31, S32)
-            if (!generations.ifLatest(root, number) { envs[root] = env }) return
+            envs[root] = env
             LOG.info("lite: js project $root, ${env.packages.size} packages, stdlib=${env.stdlib}")
             publish()
         } catch (e: Exception) {
             LOG.warn("lite: cannot inspect js project $root", e)
-        } finally {
-            loading.remove(root)
         }
     }
 

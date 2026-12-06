@@ -2,6 +2,8 @@ package me.kevinlot.lite.typescript
 
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import me.kevinlot.lite.core.LiteLoads
+import me.kevinlot.lite.core.runningLoad
 import me.kevinlot.lite.typescript.resolve.TsEnvironments
 import me.kevinlot.lite.typescript.resolve.TsProjectEnv
 import java.io.File
@@ -56,11 +58,10 @@ class TsSecurityTest : BasePlatformTestCase() {
         val envs = TsEnvironments.getInstance(project)
         // the state of a load that read the project before `npm install` and is still running
         envs.setForTests(TsProjectEnv(root.path, emptyList(), null))
-        @Suppress("UNCHECKED_CAST")
-        val loading = TsEnvironments::class.java.getDeclaredField("loading").apply { isAccessible = true }.get(envs) as MutableSet<String>
-        loading += root.path
+        val loads = TsEnvironments::class.java.getDeclaredField("loads").apply { isAccessible = true }.get(envs) as LiteLoads
+        val running = runningLoad(loads, root.path)
         envs.reload(listOf("${root.path}/package.json"))
-        loading -= root.path
+        running()
         val deadline = System.currentTimeMillis() + 5_000
         while (envs.all().none { it.packages.isNotEmpty() } && System.currentTimeMillis() < deadline) Thread.sleep(50)
         assertEquals(listOf(File(root, "node_modules/lib").canonicalPath), envs.all().single { it.root == root.path }.packages)
