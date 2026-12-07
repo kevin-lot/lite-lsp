@@ -13,7 +13,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import java.io.File
 
 /**
- * What the corpus tests share (`LITE_<X>_CORPUS`, docs/development.md): the folders, their files, the first syntax error.
+ * What the corpus tests share (`LITE_<X>_CORPUS`, doc/development.md): the folders, their files, the first syntax error.
  * `LITE_<X>_TARGETS=<file>` writes the references and their targets, to compare two versions with `diff`.
  */
 object LiteCorpus {

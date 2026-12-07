@@ -132,7 +132,7 @@ object GroovyProject {
 
 /*
  * Groovy resolution is lexical: locals, parameters, members, script variables, classes, imports, Jenkins `vars/`.
- * A member `a.b` resolves only where the type of `a` is written. docs/languages.md has the order.
+ * A member `a.b` resolves only where the type of `a` is written. doc/languages.md has the order.
  */
 object GroovyResolve {
     private val BINDINGS = Key.create<CachedValue<Map<String, GroovyNameRef>>>("lite.groovy.bindings")

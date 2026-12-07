@@ -150,7 +150,7 @@ class TerminalKeysStartup : ProjectActivity {
 
 /*
  * Keys that the IDE terminal keeps from its program. On macOS, Cmd+Left/Right become ESC b / ESC f: a word back or forward.
- * Ctrl+A, B, R and W reach the program, not the IDE actions of the keymap. docs/features.md has the reasons.
+ * Ctrl+A, B, R and W reach the program, not the IDE actions of the keymap. doc/features.md has the reasons.
  */
 object TerminalKeys {
     private val WORD_MOVES = mapOf(KeyEvent.VK_LEFT to "\u001bb", KeyEvent.VK_RIGHT to "\u001bf")

@@ -1,6 +1,6 @@
 /*
  * Angular templates (`*.component.html`, XML PSI, see lite-angular.xml): each expression is a Lite TypeScript fragment.
- * An inline `template:` of a `@Component` gets the same. docs/languages.md lists the fragments and the lookup order.
+ * An inline `template:` of a `@Component` gets the same. doc/languages.md lists the fragments and the lookup order.
  */
 
 package me.kevinlot.lite.typescript.angular

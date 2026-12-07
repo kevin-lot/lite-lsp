@@ -1,6 +1,6 @@
 # Tools of this project (https://mise.jdx.dev): `mise install` once, then Gradle as usual.
 # Java 25 runs Gradle and is the toolchain. The IntelliJ IDEA the plugin compiles against is
-# `platformVersion` in gradle.properties, downloaded and cached by Gradle (see docs/development.md).
+# `platformVersion` in gradle.properties, downloaded and cached by Gradle (see doc/development.md).
 [tools]
 # Lint of the GitHub workflows and of the shell of their `run:` steps, with shellcheck (the `audit` job of the CI)
 actionlint = "1.7.12"

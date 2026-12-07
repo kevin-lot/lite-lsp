@@ -18,7 +18,7 @@ open, and there is less to maintain.
 Lite supports more than 60 languages and formats: Rust, Kotlin, Python,
 TypeScript and JavaScript, Dart, Scala, Groovy, Markdown, YAML and more. Each
 one has highlighting, and most have Ctrl/Cmd+Click, Find Usages and rename.
-The table and the limits of each language: [docs/languages.md](docs/languages.md).
+The table and the limits of each language are in `doc/languages.md`.
 
 ## Install
 
@@ -27,17 +27,14 @@ The table and the limits of each language: [docs/languages.md](docs/languages.md
    *Marketplace* tab. The IDE then offers each new release as an update; installing one restarts the IDE (Lite is not
    reloaded in place: the element types of an unloaded plugin are never freed, and a few reloads fill their registry). Without it: `./gradlew buildPlugin` →
    *Install Plugin from Disk…* → `build/distributions/lite-<version>.zip`.
-2. Disable the plugins in the *Replaces* column of [the table of languages](docs/languages.md): they register
+2. Disable the plugins in the *Replaces* column of the table of languages (`doc/languages.md`): they register
    the same file extensions.
 3. Rust std navigation: `rustup component add rust-src`.
 
 ## Docs
 
-- [Architecture: project boundaries, code layout, upstream code](docs/architecture.md)
-- [Development: build, tests, corpus variables, releases](docs/development.md)
-- [Features for every language: rainbow brackets, module roots, terminal keys, cron](docs/features.md)
-- [Languages and formats](docs/languages.md)
+The docs are listed in [doc/DOC.md](doc/DOC.md).
 
 ## License
 
-[Apache License 2.0](LICENSE). Imported code keeps its own license: see [NOTICE](NOTICE) and "Upstream code".
+[Apache License 2.0](LICENSE). Imported code keeps its own license: see [NOTICE](NOTICE) and "Upstream code" in `design/architecture.md`.

@@ -3,7 +3,7 @@
 # platformVersion each Monday with Claude (Sonnet, low effort): one version at a time, then the known vulnerabilities.
 # One pull request (branch deps/github-agentic-workflow). The agent can only read: a separate job writes the pull
 # request, after a check for threats.
-# Compile with `gh aw compile dependencies-github-agentic-workflow` (docs/development.md).
+# Compile with `gh aw compile dependencies-github-agentic-workflow` (doc/development.md).
 checkout:
   # The branch of the open pull request, to add commits to it.
   fetch: ["*"]
@@ -44,8 +44,8 @@ permissions:
   pull-requests: read
 safe-outputs:
   create-pull-request:
-    # The docs are not the subject of a dependency update: git leaves them out of the patch.
-    excluded-files: ["docs/**"]
+    # The docs and the design are not the subject of a dependency update: git leaves them out of the patch.
+    excluded-files: ["design/**", "doc/**"]
     if-no-changes: ignore
     preserve-branch-name: true
     # The build files (the versions of the Gradle plugins and libraries, platformVersion) are the subject of the pull
@@ -57,7 +57,7 @@ safe-outputs:
     recreate-ref: true
     title-prefix: "build(deps): "
   push-to-pull-request-branch:
-    excluded-files: ["docs/**"]
+    excluded-files: ["design/**", "doc/**"]
     if-no-changes: ignore
     protected-files:
       exclude: [build.gradle.kts, gradle.properties]
@@ -93,7 +93,7 @@ tools:
 
 # Update the dependencies
 
-Read CLAUDE.md and docs/development.md first and follow them. Your branch is `deps/github-agentic-workflow`.
+Read CLAUDE.md and doc/development.md first and follow them. Your branch is `deps/github-agentic-workflow`.
 
 "The check" is `xvfb-run --auto-servernum ./gradlew --continue --quiet buildPlugin test`: every test of every module,
 and the plugin zip. After each change of a version below, run `./gradlew lockDependencies --write-locks` (the

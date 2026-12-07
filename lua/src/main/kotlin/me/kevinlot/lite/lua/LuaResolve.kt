@@ -97,7 +97,7 @@ object LuaRequire {
 
 /*
  * Lua resolution: lexical scopes, then globals of the file, the required files and the project. Fields follow tables and `---@class`.
- * The first definition is the target. docs/languages.md has the full rules.
+ * The first definition is the target. doc/languages.md has the full rules.
  */
 object LuaResolve {
     private const val MAX_ALIASES = 8

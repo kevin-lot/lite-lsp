@@ -26,7 +26,7 @@ import me.kevinlot.lite.formats.ranges
 
 /**
  * HCL (Terraform, Terragrunt): `var.x`, `local.x`, `module.x`, resources and data → their blocks, also across modules.
- * docs/languages.md lists all the links. HclModules.kt has the Terragrunt path functions.
+ * doc/languages.md lists all the links. HclModules.kt has the Terragrunt path functions.
  */
 object Hcl : Format("Hcl", "HCL", "tf") {
     private const val FIND_IN_PARENT = "find_in_parent_folders:"

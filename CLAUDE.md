@@ -1,4 +1,6 @@
-@tools/hardening/rules/index.md
+<!-- >>> hardening -->
+Load the skill `/hardening` before you change code, and follow its last step when the change is done.
+<!-- <<< hardening -->
 
 # CLAUDE.md
 
@@ -6,7 +8,9 @@ Lite: a minimal IntelliJ plugin (Kotlin, IntelliJ Platform Gradle plugin, one Gr
 no longer writes code: agents do, and the IDE is only for **reading** it. The goal is to disable as many bundled
 IntelliJ plugins as possible and replace them with this one light plugin.
 
-`docs/` is the reference: `languages.md` (features and limits of each language), `features.md`, `architecture.md` (code layout, upstream credits) and `development.md`. Read them before changing a module.
+The docs are the reference. `doc/DOC.md` lists the docs for the users: `languages.md` (features and limits of each
+language), `features.md` and `development.md`. `design/DESIGN.md` lists the design docs: `architecture.md` (code layout,
+upstream credits) and `plan.md`. Read them before changing a module.
 
 ## Scope (decided, do not reopen)
 
@@ -36,7 +40,7 @@ IntelliJ plugins as possible and replace them with this one light plugin.
 LITE_X_CORPUS=<dir> ./gradlew --no-configuration-cache --quiet :<module>:test --rerun   # real-world corpus run
 ```
 
-The corpus variables are listed in `docs/development.md`, and `LITE_SHOW=1` prints the misses. Pass `--rerun`, because
+The corpus variables are listed in `doc/development.md`, and `LITE_SHOW=1` prints the misses. Pass `--rerun`, because
 environment variables are not task inputs and the run would otherwise be up to date. Reports are in
 `<module>/build/test-results/test/*.xml`.
 
@@ -45,8 +49,8 @@ environment variables are not task inputs and the run would otherwise be up to d
 No machine path is committed. The committed `mise.toml` pins Java 25 (Temurin; it runs Gradle and is the
 toolchain), with checksums in `mise.lock` (`mise lock --platform linux-x64` after a change): `mise install` once. The IntelliJ IDEA the plugin compiles and is tested against is `platformVersion` in
 `gradle.properties`, downloaded by Gradle on the first build and cached (`~/.gradle/caches`); CI
-(`.github/workflows/ci.yml`) runs the same build, and releases each pushed tag `v<version>` (see `docs/development.md`).
-Run Gradle as `mise exec -- ./gradlew …` (or plain `./gradlew` when mise is active in the shell). Offline pins (`testFrameworkVersion`, `instrumentCode`) are in `docs/development.md`.
+(`.github/workflows/ci.yml`) runs the same build, and releases each pushed tag `v<version>` (see `doc/development.md`).
+Run Gradle as `mise exec -- ./gradlew …` (or plain `./gradlew` when mise is active in the shell). Offline pins (`testFrameworkVersion`, `instrumentCode`) are in `doc/development.md`.
 
 The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (gitignored).
 
@@ -76,8 +80,8 @@ The memory of this project is in `.memory/`, at the root of the main checkout. G
   `mise run hardening:fix -- <file>` on it (paths from the root), and fixes by hand what ktlint then reports.
   `src/upstream/` is left out; tests keep their backtick names. A layout rule is a rule in Hardening, with its tests,
   not a line here.
-- The rules imported on the first line come from the submodule: without `git submodule update --init`, they are
-  missing and nothing says so. Initialize it before a change.
+- The skill `/hardening` is a copy of the submodule, made by `mise run hardening:update` (git ignores it). Without
+  `git submodule update --init` and this task, the skill is missing. Run them before a change.
 - Kotlin writing, which no rule checks: a block holds statements of its own:
   - an early return (`if (inline != null) return inline`), never a variable that computes ahead what the expression
     only computed when needed (the right of `?:`, `&&`, `||`);
@@ -86,7 +90,7 @@ The memory of this project is in `.memory/`, at the root of the main checkout. G
     a chain is not cut into variables.
   Only in the files a change touches.
 - A feature or language change updates, in the same change:
-  - `docs/` (feature tables, limits, layout);
+  - `doc/` and `design/` (feature tables, limits, layout), and their lists `doc/DOC.md` and `design/DESIGN.md`;
   - the HTML description in `src/main/resources/META-INF/plugin.xml`, grouped by feature, with the official plugin
     each row replaces.
 - A new module needs `settings.gradle.kts`, a `pluginComposedModule` in the root `build.gradle.kts`, an `xi:include`

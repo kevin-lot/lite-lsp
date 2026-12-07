@@ -42,7 +42,7 @@ sealed class Namespace {
 }
 
 /**
- * Kotlin name resolution: locals, lambdas, members, supertypes, extensions, imports, Java classes. docs/languages.md has limits.
+ * Kotlin name resolution: locals, lambdas, members, supertypes, extensions, imports, Java classes. doc/languages.md has limits.
  * Overloads: by count, then by types ([KtOverloads]). An `is` check narrows a value ([KtSmartCasts]).
  */
 object KtResolver {
