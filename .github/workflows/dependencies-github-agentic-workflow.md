@@ -86,6 +86,7 @@ tools:
     - "curl --fail --location --show-error --silent https://plugins.gradle.org/m2/:*"
     - "curl --fail --location --show-error --silent https://repo.maven.apache.org/maven2/:*"
     - "curl --fail --location --show-error --silent https://services.gradle.org/:*"
+    - "git submodule update --depth=1 --init"
     - "mise install"
     - "mise latest:*"
     - "mise lock --platform linux-x64"
@@ -106,6 +107,8 @@ and the plugin zip. After each change of a version below, run `./gradlew lockDep
    - If there is one, run `git checkout deps/github-agentic-workflow`, then `git merge origin/main`. You add your
      commits to this pull request.
    - If there is none, run `git checkout -B deps/github-agentic-workflow origin/main`.
+   - Then run `git submodule update --depth=1 --init`: the branch can pin another commit of Hardening
+     (`tools/hardening`), whose tasks `mise lock` reads. Never commit `tools/hardening`.
 2. The tools of mise.toml. For each tool, run `mise latest <tool>` (for java: `mise latest java@temurin-25`, Java
    stays 25). If this version is newer than the version in mise.toml, change it there. Run
    `mise lock --platform linux-x64` (the checksums of mise.lock), then `mise install`, then the check. Commit each tool,

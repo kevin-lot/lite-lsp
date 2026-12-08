@@ -139,8 +139,9 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.build.outputs.version }}
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    # a tag is released only when the audit and the rules of Hardening pass too
-    needs: [audit, build, hardening]
+    # the rules of Hardening hold for a published plugin too; not the audit: an advisory published after the merge
+    # must not block the tag of a commit that passed
+    needs: [build, hardening]
     permissions:
       contents: write
     runs-on: ubuntu-latest
