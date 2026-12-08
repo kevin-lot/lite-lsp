@@ -73,6 +73,9 @@ safe-outputs:
     target: "*"
     title: false
 steps:
+  # mise lock reads the tasks of Hardening (tools/hardening): without them, mise.lock loses ktlint and yq.
+  - name: Hardening
+    run: git submodule update --depth=1 --init
   - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 timeout-minutes: 180
 tools:
@@ -83,6 +86,7 @@ tools:
     - "curl --fail --location --show-error --silent https://plugins.gradle.org/m2/:*"
     - "curl --fail --location --show-error --silent https://repo.maven.apache.org/maven2/:*"
     - "curl --fail --location --show-error --silent https://services.gradle.org/:*"
+    - "git submodule update --depth=1 --init"
     - "mise install"
     - "mise latest:*"
     - "mise lock --platform linux-x64"
@@ -103,6 +107,9 @@ and the plugin zip. After each change of a version below, run `./gradlew lockDep
    - If there is one, run `git checkout deps/github-agentic-workflow`, then `git merge origin/main`. You add your
      commits to this pull request.
    - If there is none, run `git checkout -B deps/github-agentic-workflow origin/main`.
+   - Then run `git submodule update --depth=1 --init`: the branch can pin another commit of Hardening
+     (`tools/hardening`), whose tasks `mise lock` reads. Never change `tools/hardening` yourself: only the merge of
+     main moves it.
 2. The tools of mise.toml. For each tool, run `mise latest <tool>` (for java: `mise latest java@temurin-25`, Java
    stays 25). If this version is newer than the version in mise.toml, change it there. Run
    `mise lock --platform linux-x64` (the checksums of mise.lock), then `mise install`, then the check. Commit each tool,
