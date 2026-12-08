@@ -2,6 +2,7 @@ package me.kevinlot.lite.typescript
 
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteLoads
 import me.kevinlot.lite.core.runningLoad
 import me.kevinlot.lite.typescript.resolve.TsEnvironments
@@ -21,7 +22,7 @@ class TsSecurityTest : BasePlatformTestCase() {
         val envs = TsEnvironments.getInstance(project)
         // the state of a load that read the project before `npm install` and is still running
         envs.setForTests(TsProjectEnv(root.path, emptyList(), null))
-        val loads = TsEnvironments::class.java.getDeclaredField("loads").apply { isAccessible = true }.get(envs) as LiteLoads
+        val loads = LiteEnvironments::class.java.getDeclaredField("loads").apply { isAccessible = true }.get(envs) as LiteLoads
         val running = runningLoad(loads, root.path)
         envs.reload(listOf("${root.path}/package.json"))
         running()
