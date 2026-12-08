@@ -197,6 +197,9 @@ class CargoProjects(
 
     @Volatile private var stdlibLoaded = false
 
+    /** Set when the log has the line of a cargo that is not found: a load starts again for each opened file. */
+    private val cargoMissing = AtomicBoolean()
+
     /** Set while a load waits for the user to trust the project. */
     private val waitsForTrust = AtomicBoolean()
 
@@ -243,6 +246,16 @@ class CargoProjects(
         return ws
     }
 
+    /** A member that is gone has no key of its own: the workspaces that cover it are read again. */
+    override fun removed(folders: Collection<String>) {
+        super.removed(folders)
+        val gone = members.values.flatten().filter { manifest ->
+            val path = FileUtil.toSystemIndependentName(manifest)
+            folders.any { path.startsWith("$it/") }
+        }
+        reload(gone)
+    }
+
     /** Replaces the workspace without running cargo (tests). */
     @org.jetbrains.annotations.TestOnly
     fun setWorkspaceForTests(ws: CargoWorkspace) {
@@ -268,7 +281,7 @@ class CargoProjects(
         return true
     }
 
-    /** A file changed in one of [dirs], beside the manifest [key] or in its workspace root. */
+    /** A file changed in one of [dirs]: beside the manifest [key], in its workspace root, or beside a member that it covers. */
     private fun isStale(
         key: String,
         dirs: Set<File>,
@@ -276,7 +289,8 @@ class CargoProjects(
         val dir = File(key).parentFile
         // no load gave the root yet: a manifest above can be the one that made the load fail
         val root = workspaceRoots[key] ?: return dirs.any { FileUtil.isAncestor(it, dir, false) }
-        return dir in dirs || File(root) in dirs
+        if (dir in dirs || File(root) in dirs) return true
+        return members[key].orEmpty().any { File(it).parentFile in dirs }
     }
 
     /** Nearest `Cargo.toml` above [file] (same project rule as every language, see [LAYOUT]). */
@@ -285,7 +299,11 @@ class CargoProjects(
     }
 
     private fun runCargoMetadata(dir: String): String? {
-        val cargo = findTool("cargo") ?: return null.also { LOG.warn("lite: cargo not found (PATH, \$CARGO_HOME/bin, ~/.cargo/bin)") }
+        val cargo = findTool("cargo")
+        if (cargo == null) {
+            if (cargoMissing.compareAndSet(false, true)) LOG.warn("lite: cargo not found (PATH, \$CARGO_HOME/bin, ~/.cargo/bin)")
+            return null
+        }
         // `--locked` first: never rewrite the user's Cargo.lock; without it only if the lock is stale.
         val attempts = listOf(
             listOf("metadata", "--format-version", "1", "--locked"),

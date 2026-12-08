@@ -41,6 +41,30 @@ class RsCargoTest : BasePlatformTestCase() {
         }
     }
 
+    fun `test a change or a delete of a member reloads the workspace that covers it`() {
+        val cargo = CargoProjects.getInstance(project)
+        val stale = CargoProjects::class.java.getDeclaredMethod("staleKeys", Collection::class.java, Set::class.java)
+        stale.isAccessible = true
+        val covered = CargoProjects::class.java.getDeclaredField("members").apply { isAccessible = true }
+        val rooted = CargoProjects::class.java.getDeclaredField("workspaceRoots").apply { isAccessible = true }
+
+        @Suppress("UNCHECKED_CAST")
+        val members = covered.get(cargo) as MutableMap<String, Set<String>>
+
+        @Suppress("UNCHECKED_CAST")
+        val roots = rooted.get(cargo) as MutableMap<String, String>
+        members["/w/Cargo.toml"] = setOf("/w/Cargo.toml", "/w/m/Cargo.toml")
+        roots["/w/Cargo.toml"] = "/w"
+        roots["/other/Cargo.toml"] = "/other"
+        try {
+            val keys = setOf("/w/Cargo.toml", "/other/Cargo.toml")
+            assertEquals(listOf("/w/Cargo.toml"), stale.invoke(cargo, listOf("/w/m/Cargo.toml"), keys))
+        } finally {
+            members.clear()
+            roots.clear()
+        }
+    }
+
     fun `test a manifest that is gone takes its workspace away`() {
         val cargo = CargoProjects.getInstance(project)
         val fields = LiteEnvironments::class.java.declaredFields.associateBy { it.name }.onEach { it.value.isAccessible = true }
