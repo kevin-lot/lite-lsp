@@ -193,7 +193,7 @@ class PyResolveTest : PyTestCase() {
             "app/.venv/site-packages/shapes/__init__.py" to "def <def>area(): pass",
             "app/main.py" to "from shapes import area\n<ref>area()",
         )
-        assertTrue("/src/app/.venv/site-packages" in PyEnvironments.getInstance(project).libraryRoots())
+        assertTrue("/src/app/.venv/site-packages" in PyEnvironments.getInstance(project).libraryPaths())
     }
 
     fun `test src layout`() = check(

@@ -8,7 +8,6 @@ import com.intellij.execution.util.ExecUtil
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.ide.trustedProjects.TrustedProjectsListener
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
@@ -17,14 +16,13 @@ import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
 import com.intellij.openapi.roots.SyntheticLibrary
+import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.psi.PsiManager
-import me.kevinlot.lite.core.LiteEnvironment
-import me.kevinlot.lite.core.LiteGenerations
+import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteLibrary
-import me.kevinlot.lite.core.LiteLibraryRoots
 import me.kevinlot.lite.rust.resolve.RsLibraryOracle
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -60,8 +58,8 @@ data class CrateInfo(
  */
 @Service(Service.Level.PROJECT)
 class CargoProjects(
-    private val project: Project,
-) : LiteEnvironment,
+    project: Project,
+) : LiteEnvironments<CargoWorkspace>(project, "Rust", "lite-rust"),
     Disposable {
     companion object {
         /** Rust's project boundaries: the crate's `Cargo.toml`; `target/` holds build outputs. */
@@ -185,25 +183,22 @@ class CargoProjects(
         private fun withoutCredentials(text: String): String = text.replace(CREDENTIALS, "$1***@")
     }
 
+    /** The crates of all the loaded workspaces. */
     @Volatile var workspace: CargoWorkspace = CargoWorkspace.EMPTY
-        private set(value) {
-            field = value
-            modificationTracker.incModificationCount()
-        }
+        private set
 
-    /** Bumped whenever the crate graph changes: invalidates long-lived (library) caches. */
-    val modificationTracker = com.intellij.openapi.util.SimpleModificationTracker()
-
-    /** Manifest path -> crates of its workspace (`cargo metadata` output), loaded on demand. */
-    private val loaded = java.util.concurrent.ConcurrentHashMap<String, CargoWorkspace>()
-    private val generations = LiteGenerations()
-
-    /** Manifests already covered by a loaded workspace (members), or currently loading. */
-    private val known = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    /** Manifest path -> the manifests of the members of its workspace: its load covers them. */
+    private val members = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()
 
     @Volatile private var stdlib: String? = null
 
+    /** Manifest path -> the root folder of its workspace: a change there (`Cargo.lock`) is a change of this manifest. */
+    private val workspaceRoots = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     @Volatile private var stdlibLoaded = false
+
+    /** Set when the log has the line of a cargo that is not found: a load starts again for each opened file. */
+    private val cargoMissing = AtomicBoolean()
 
     /** Set while a load waits for the user to trust the project. */
     private val waitsForTrust = AtomicBoolean()
@@ -211,69 +206,94 @@ class CargoProjects(
     override fun dispose() = Unit
 
     /**
-     * Loads the crate of [file]: its nearest `Cargo.toml`, never above the opened folder, then the dependencies it declares.
+     * The crate of [file]: its nearest `Cargo.toml`, never above the opened folder, with the dependencies it declares.
      * The sibling projects of the opened folder are not read.
      */
-    override fun ensureLoadedFor(file: VirtualFile) {
-        if (file.extension != "rs" && file.name != "Cargo.toml") return
-        val manifest = owningManifest(file) ?: return
-        if (!known.add(manifest.path)) return
-        ApplicationManager.getApplication().executeOnPooledThread { load(manifest) }
+    override fun keyOf(file: VirtualFile): String? {
+        if (file.extension != "rs" && file.name != "Cargo.toml") return null
+        return owningManifest(file)?.path?.takeIf { path -> members.values.none { path in it } }
     }
 
-    /** Re-runs `cargo metadata` for workspaces whose manifest or lock file changed. */
-    override fun reload(changed: Collection<String>) {
-        val dirs = changed.map { File(it).parent }
-        val stale = loaded.keys.filter { m -> dirs.any { d -> File(m).parent == d } }
-        stale.forEach { m ->
-            known.removeIf { File(it).parent.startsWith(File(m).parent) }
-            loaded.remove(m)
-            known.add(m)
-            ApplicationManager.getApplication().executeOnPooledThread { load(File(m)) }
+    override fun libraryRoots(): List<VirtualFile> {
+        val vfm = VirtualFileManager.getInstance()
+        return libraryRootPaths(workspace).mapNotNull { vfm.refreshAndFindFileByUrl(it) }
+    }
+
+    /** Runs `cargo metadata` in the folder of the manifest [key]. */
+    override fun read(key: String): CargoWorkspace? {
+        if (!File(key).isFile) {
+            members -= key
+            workspaceRoots -= key
+            drop(key)
+            return null
         }
+        if (!TrustedProjects.isProjectTrusted(project)) {
+            waitForTrust(key)
+            return null
+        }
+        val dir = File(key).parent
+        if (!stdlibLoaded) {
+            stdlib = sysrootLibrary(dir)
+            stdlibLoaded = true
+        }
+        val json = runCargoMetadata(dir)?.let { JsonParser.parseString(it).asJsonObject } ?: return null
+        val ws = parseMetadata(json, stdlib)
+        // a manifest that left the workspace loads by itself from now on
+        members[key] = memberManifests(json)
+        workspaceRoots[key] = json.get("workspace_root")?.asString ?: dir
+        val crates = ws.crates.count { it.isMember }
+        LOG.info("lite: loaded $key: $crates crates, ${ws.packageDirs.size} dependencies, std=${stdlib != null}")
+        return ws
+    }
+
+    /** A member that is gone has no key of its own: the workspaces that cover it are read again. */
+    override fun removed(folders: Collection<String>) {
+        super.removed(folders)
+        val gone = members.values.flatten().filter { manifest ->
+            val path = FileUtil.toSystemIndependentName(manifest)
+            folders.any { path.startsWith("$it/") }
+        }
+        reload(gone)
     }
 
     /** Replaces the workspace without running cargo (tests). */
     @org.jetbrains.annotations.TestOnly
     fun setWorkspaceForTests(ws: CargoWorkspace) {
         workspace = ws
+        modificationTracker.incModificationCount()
         PsiManager.getInstance(project).dropPsiCaches()
     }
 
-    private fun load(manifest: File) {
-        if (!TrustedProjects.isProjectTrusted(project)) return waitForTrust(manifest)
-        try {
-            val number = generations.next(manifest.path)
-            if (!stdlibLoaded) {
-                stdlib = sysrootLibrary(manifest.parent)
-                stdlibLoaded = true
-            }
-            val json = runCargoMetadata(manifest.parent)?.let { JsonParser.parseString(it).asJsonObject } ?: return
-            val ws = parseMetadata(json, stdlib)
-            // a load that started before a newer one writes nothing (SECURITY-REPORT.md, S31, S32)
-            if (!generations.ifLatest(manifest.path, number) { loaded[manifest.path] = ws }) return
-            known += memberManifests(json)
-            LOG.info(
-                "lite: loaded ${manifest.path}: ${ws.crates.count {
-                    it.isMember
-                }} crates, ${ws.packageDirs.size} dependencies, std=${stdlib != null}",
-            )
-            publish()
-        } catch (e: Exception) {
-            LOG.warn("lite: cannot load ${manifest.path}", e)
-        }
+    /** The manifests beside a changed file, and those whose workspace root holds it: the first file opened can be in a member. */
+    override fun staleKeys(
+        changed: Collection<String>,
+        keys: Set<String>,
+    ): Collection<String> {
+        val dirs = changed.map { File(it).parentFile }.toSet()
+        return keys.filter { isStale(it, dirs) }
     }
 
-    private fun onChanged(
-        old: CargoWorkspace,
-        new: CargoWorkspace,
-    ) {
-        val vfm = VirtualFileManager.getInstance()
+    override fun updated(): Boolean {
+        val parts = loaded.values
+        val new = CargoWorkspace(parts.flatMap { it.crates }.distinctBy { it.rootUrl }, parts.flatMap { it.packageDirs }.distinct(), stdlib)
+        if (new == workspace) return false
+        workspace = new
+        return true
+    }
 
-        fun roots(w: CargoWorkspace) = libraryRootPaths(w).mapNotNull { vfm.refreshAndFindFileByUrl(it) }
-        val oldRoots = roots(old)
-        val newRoots = roots(new)
-        LiteLibraryRoots.changed(project, "Rust", oldRoots, newRoots, "lite-rust")
+    /** A file changed in one of [dirs]: beside the manifest [key], in its workspace root or under it, or beside a member. */
+    private fun isStale(
+        key: String,
+        dirs: Set<File>,
+    ): Boolean {
+        val dir = File(key).parentFile
+        // no load gave the root yet: a manifest above can be the one that made the load fail
+        val root = workspaceRoots[key] ?: return dirs.any { FileUtil.isAncestor(it, dir, false) }
+        if (dir in dirs) return true
+        // under the root too: a glob of the workspace (`crates/*`) takes a new crate without a change of the root manifest
+        val folder = File(root)
+        if (dirs.any { FileUtil.isAncestor(folder, it, false) }) return true
+        return members[key].orEmpty().any { File(it).parentFile in dirs }
     }
 
     /** Nearest `Cargo.toml` above [file] (same project rule as every language, see [LAYOUT]). */
@@ -281,19 +301,12 @@ class CargoProjects(
         return runReadActionBlocking { LAYOUT.rootOf(project, file) }?.let { File(it, "Cargo.toml") }?.takeIf { it.isFile }
     }
 
-    @Synchronized
-    private fun publish() {
-        val parts = loaded.values
-        val new = CargoWorkspace(parts.flatMap { it.crates }.distinctBy { it.rootUrl }, parts.flatMap { it.packageDirs }.distinct(), stdlib)
-        val old = workspace
-        if (new != old) {
-            workspace = new
-            onChanged(old, new)
-        }
-    }
-
     private fun runCargoMetadata(dir: String): String? {
-        val cargo = findTool("cargo") ?: return null.also { LOG.warn("lite: cargo not found (PATH, \$CARGO_HOME/bin, ~/.cargo/bin)") }
+        val cargo = findTool("cargo")
+        if (cargo == null) {
+            if (cargoMissing.compareAndSet(false, true)) LOG.warn("lite: cargo not found (PATH, \$CARGO_HOME/bin, ~/.cargo/bin)")
+            return null
+        }
         // `--locked` first: never rewrite the user's Cargo.lock; without it only if the lock is stale.
         val attempts = listOf(
             listOf("metadata", "--format-version", "1", "--locked"),
@@ -328,8 +341,8 @@ class CargoProjects(
     }
 
     /** Forgets [manifest] until the user trusts the project, then loads the crates of the open files. */
-    private fun waitForTrust(manifest: File) {
-        known.remove(manifest.path)
+    private fun waitForTrust(manifest: String) {
+        forget(manifest)
         if (!waitsForTrust.compareAndSet(false, true)) return
         TrustedProjectsListener.onceWhenProjectTrusted(
             this,

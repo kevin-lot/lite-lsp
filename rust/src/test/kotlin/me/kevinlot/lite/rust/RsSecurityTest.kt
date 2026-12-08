@@ -2,6 +2,7 @@ package me.kevinlot.lite.rust
 
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import java.io.File
 import java.util.Collections
@@ -73,9 +74,9 @@ class RsSecurityTest : BasePlatformTestCase() {
             File(root, "Cargo.toml").writeText("[package]\nname = \"p\"\nversion = \"0.1.0\"\nedition = \"2021\"\n")
             File(root, "src/main.rs").apply { parentFile.mkdirs() }.writeText("fn main() {}\n")
             File(root, ".cargo/config.toml").apply { parentFile.mkdirs() }.writeText("[build]\n$key = \"${tool.path}\"\n")
-            val load = CargoProjects::class.java.getDeclaredMethod("load", File::class.java)
+            val load = LiteEnvironments::class.java.getDeclaredMethod("load", String::class.java)
             load.isAccessible = true
-            load.invoke(CargoProjects.getInstance(project), File(root, "Cargo.toml"))
+            load.invoke(CargoProjects.getInstance(project), File(root, "Cargo.toml").path)
             assertFalse("the project's $key ran", marker.isFile)
         } finally {
             TrustedProjects.setProjectTrusted(project, true)

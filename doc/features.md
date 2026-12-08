@@ -43,7 +43,8 @@ Only folders that exist and are written as they are: no build is run, a path com
 Manifests inside dependencies and outputs (`node_modules`, `target`, `build`…) are not read. Each module declares its
 manifests once (`<Tool>Manifests`, a `BuildManifests` in core): one listener updates the roots (`LiteModuleRoots`)
 and reloads the language's libraries when it reads them (Gradle, Cargo, Python, npm: a `LiteEnvironment`, shown as a
-`LiteLibrary`). A lock file (`Cargo.lock`, `package-lock.json`…) only reloads the libraries.
+`LiteLibrary`). A lock file (`Cargo.lock`, `package-lock.json`…) only reloads the libraries. A folder that is deleted
+reloads the libraries of the projects in it. A load that gave nothing starts again for the next file that opens.
 
 ## Terminal keys
 

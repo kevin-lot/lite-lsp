@@ -23,11 +23,6 @@ class LiteLoads(
         start { run(key) }
     }
 
-    /** Loads [key] for the first time, unless a load of [key] runs. */
-    fun first(key: String) {
-        if (running.add(key)) start { run(key) }
-    }
-
     /** The load of [key] ended: a change that came during it starts the next load. */
     private fun ended(key: String) {
         running -= key

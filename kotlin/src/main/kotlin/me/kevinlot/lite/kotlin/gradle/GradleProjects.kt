@@ -1,29 +1,22 @@
 package me.kevinlot.lite.kotlin.gradle
 
-import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
-import com.intellij.openapi.roots.AdditionalLibraryRootsListener
 import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.roots.SyntheticLibrary
-import com.intellij.openapi.util.SimpleModificationTracker
 import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
-import me.kevinlot.lite.core.LiteEnvironment
+import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFiles
-import me.kevinlot.lite.core.LiteGenerations
 import me.kevinlot.lite.core.LiteLibrary
-import me.kevinlot.lite.core.LiteLibraryRoots
 import me.kevinlot.lite.kotlin.resolve.KtProjectScope
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
 
 /** A dependency declared as `"group:artifact:version"` (or the Kotlin stdlib of the Kotlin plugin version). */
 data class Coordinates(
@@ -38,8 +31,8 @@ data class Coordinates(
  */
 @Service(Service.Level.PROJECT)
 class GradleProjects(
-    private val project: Project,
-) : LiteEnvironment {
+    project: Project,
+) : LiteEnvironments<List<String>>(project, "Kotlin", "lite-kotlin") {
     companion object {
         private val LOG = logger<GradleProjects>()
         private val BUILD_FILES = listOf("build.gradle.kts", "build.gradle")
@@ -184,62 +177,46 @@ class GradleProjects(
         ) = POM_TAGS.getValue(name).find(xml)?.groupValues?.get(1)
     }
 
-    val modificationTracker = SimpleModificationTracker()
-    private val loaded = ConcurrentHashMap<String, List<String>>()
-    private val generations = LiteGenerations()
-
-    // build script path -> jar urls
+    /** The jars of all the loaded builds, as urls. */
     @Volatile var jarUrls: List<String> = emptyList()
         private set
 
-    override fun ensureLoadedFor(file: VirtualFile) {
-        if (file.extension != "kt" && file.extension != "kts") return
-        // No build script (loose sources): still give the project a Kotlin stdlib.
-        val script = owningBuildScript(file)
-        val key = script?.path ?: me.kevinlot.lite.kotlin.resolve.KtProjectScope.rootOf(project, file) ?: return
-        if (loaded.putIfAbsent(key, emptyList()) != null) return
-        ApplicationManager.getApplication().executeOnPooledThread { load(key, script) }
+    /** The build script of [file]. Without one (loose sources), the root of its project: it still gets a Kotlin stdlib. */
+    override fun keyOf(file: VirtualFile): String? {
+        if (file.extension != "kt" && file.extension != "kts") return null
+        owningBuildScript(file)?.let { return it.path }
+        return KtProjectScope.rootOf(project, file)
     }
 
-    override fun reload(changed: Collection<String>) {
-        changed.filter { loaded.containsKey(it) }.forEach { path ->
-            ApplicationManager.getApplication().executeOnPooledThread { load(path, File(path)) }
-        }
+    override fun libraryRoots(): List<VirtualFile> {
+        val vfm = VirtualFileManager.getInstance()
+        return jarUrls.mapNotNull { vfm.findFileByUrl(it) }
+    }
+
+    override fun read(key: String): List<String> {
+        val script = File(key).takeIf { it.isFile }
+        val jars = jarsFor(script).map { "jar://${it.path}!/" }
+        LOG.info("lite: ${script?.path ?: "$key (no build script)"}: ${jars.size} jars found in the Gradle cache")
+        return jars
     }
 
     /** Attaches jars exactly like a real load does (synthetic library), for tests. */
     @org.jetbrains.annotations.TestOnly
     fun setJarsForTests(jars: List<File>) {
         loaded["test"] = jars.map { "jar://${it.path}!/" }
-        val old = jarUrls
-        jarUrls = loaded.values.flatten().distinct()
-        modificationTracker.incModificationCount()
-        val vfm = VirtualFileManager.getInstance()
-        WriteAction.run<RuntimeException> {
-            AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(
-                project,
-                "Kotlin",
-                old.mapNotNull { vfm.findFileByUrl(it) },
-                jarUrls.mapNotNull { vfm.findFileByUrl(it) },
-                "lite-kotlin",
-            )
-        }
+        publishNow()
     }
 
-    private fun load(
-        key: String,
-        script: File?,
-    ) {
-        try {
-            val number = generations.next(key)
-            val jars = jarsFor(script).map { "jar://${it.path}!/" }
-            // a load that started before a newer one writes nothing (SECURITY-REPORT.md, S31, S32)
-            if (!generations.ifLatest(key, number) { loaded[key] = jars }) return
-            LOG.info("lite: ${script?.path ?: "$key (no build script)"}: ${jars.size} jars found in the Gradle cache")
-            publish()
-        } catch (e: Exception) {
-            LOG.warn("lite: cannot read ${script?.path ?: key}", e)
-        }
+    override fun staleKeys(
+        changed: Collection<String>,
+        keys: Set<String>,
+    ): Collection<String> = changed.filter { it in keys }
+
+    override fun updated(): Boolean {
+        val new = loaded.values.flatten().distinct()
+        if (new == jarUrls) return false
+        jarUrls = new
+        return true
     }
 
     private fun owningBuildScript(file: VirtualFile): File? {
@@ -254,25 +231,6 @@ class GradleProjects(
             dir = dir.parentFile
         }
         return null
-    }
-
-    @Synchronized
-    private fun publish() {
-        val old = jarUrls
-        val new = loaded.values.flatten().distinct()
-        if (new == old) return
-        jarUrls = new
-        modificationTracker.incModificationCount()
-        val vfm = VirtualFileManager.getInstance()
-        LiteLibraryRoots.changed(
-            project,
-            "Kotlin",
-            old.mapNotNull {
-                vfm.findFileByUrl(it)
-            },
-            new.mapNotNull { vfm.findFileByUrl(it) },
-            "lite-kotlin",
-        )
     }
 }
 

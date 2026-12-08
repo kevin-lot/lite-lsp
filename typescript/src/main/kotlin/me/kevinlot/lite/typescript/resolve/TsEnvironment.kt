@@ -16,7 +16,6 @@ import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.roots.SyntheticLibrary
 import com.intellij.openapi.roots.impl.DirectoryIndexExcludePolicy
 import com.intellij.openapi.util.Key
-import com.intellij.openapi.util.SimpleModificationTracker
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
@@ -25,11 +24,9 @@ import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
-import me.kevinlot.lite.core.LiteEnvironment
+import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
-import me.kevinlot.lite.core.LiteLibraryRoots
-import me.kevinlot.lite.core.LiteLoads
 import me.kevinlot.lite.core.ProjectLayout
 import java.io.File
 import java.io.StringReader
@@ -49,8 +46,8 @@ data class TsProjectEnv(
 
 @Service(Service.Level.PROJECT)
 class TsEnvironments(
-    private val project: Project,
-) : LiteEnvironment {
+    project: Project,
+) : LiteEnvironments<TsProjectEnv>(project, "JavaScript", "lite-js") {
     companion object {
         private const val MAX_PACKAGES = 500
 
@@ -232,57 +229,41 @@ class TsEnvironments(
         }
     }
 
-    val modificationTracker = SimpleModificationTracker()
-    private val envs = ConcurrentHashMap<String, TsProjectEnv>()
-    private val loads = LiteLoads(::load)
+    fun all(): Collection<TsProjectEnv> = loaded.values
 
-    fun all(): Collection<TsProjectEnv> = envs.values
+    fun envFor(file: VirtualFile?): TsProjectEnv? = file?.let { projectRoot(it) }?.let { loaded[it] }
 
-    override fun ensureLoadedFor(file: VirtualFile) {
-        if (file.extension !in EXTENSIONS) return
-        val root = projectRoot(file) ?: return
-        if (envs.containsKey(root)) return
-        loads.first(root)
+    override fun keyOf(file: VirtualFile): String? {
+        if (file.extension !in EXTENSIONS) return null
+        return projectRoot(file)
     }
 
-    fun envFor(file: VirtualFile?): TsProjectEnv? = file?.let { projectRoot(it) }?.let { envs[it] }
+    override fun libraryRoots(): List<VirtualFile> {
+        val fs = LocalFileSystem.getInstance()
+        return loaded.values.flatMap { it.roots() }.mapNotNull { fs.refreshAndFindFileByPath(it) }
+    }
 
     fun projectRoot(file: VirtualFile): String? {
         if (file.fileSystem != LocalFileSystem.getInstance() && file.fileSystem.protocol != "temp") return null
         return runReadActionBlocking { LAYOUT.rootOf(project, file) }
     }
 
-    /**
-     * A manifest or lock file changed (`npm install`): the dependencies of its project are read again, after the load
-     * that runs, which may have read the files before the change (SECURITY-REPORT.md, S31).
-     */
-    override fun reload(changed: Collection<String>) {
-        val dirs = changed.map { it.substringBeforeLast('/') }
-        envs.keys.filter { root -> dirs.any { it == root || it.startsWith("$root/") } }.forEach(loads::again)
+    override fun read(key: String): TsProjectEnv {
+        val env = TsProjectEnv(key, packagesOf(File(key)), stdlibOf(File(key)))
+        LOG.info("lite: js project $key, ${env.packages.size} packages, stdlib=${env.stdlib}")
+        return env
     }
 
     @org.jetbrains.annotations.TestOnly
-    fun setForTests(env: TsProjectEnv) {
-        envs[env.root] = env
-        modificationTracker.incModificationCount()
-    }
+    fun setForTests(env: TsProjectEnv) = put(env.root, env)
 
-    private fun load(root: String) {
-        try {
-            val env = TsProjectEnv(root, packagesOf(File(root)), stdlibOf(File(root)))
-            envs[root] = env
-            LOG.info("lite: js project $root, ${env.packages.size} packages, stdlib=${env.stdlib}")
-            publish()
-        } catch (e: Exception) {
-            LOG.warn("lite: cannot inspect js project $root", e)
-        }
-    }
-
-    private fun publish() {
-        modificationTracker.incModificationCount()
-        val fs = LocalFileSystem.getInstance()
-        val roots = envs.values.flatMap { it.roots() }.mapNotNull { fs.refreshAndFindFileByPath(it) }
-        LiteLibraryRoots.changed(project, "JavaScript", emptyList(), roots, "lite-js")
+    /** A manifest or lock file changed (`npm install`): the projects that hold it. */
+    override fun staleKeys(
+        changed: Collection<String>,
+        keys: Set<String>,
+    ): Collection<String> {
+        val dirs = changed.map { it.substringBeforeLast('/') }
+        return keys.filter { root -> dirs.any { it == root || it.startsWith("$root/") } }
     }
 }
 

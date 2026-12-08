@@ -3,8 +3,10 @@ package me.kevinlot.lite.rust
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.cargo.CargoWorkspace
+import me.kevinlot.lite.rust.cargo.CrateInfo
 
 /** External crates: only what `cargo metadata` declares as dependencies of the current crate. */
 class RsCargoTest : BasePlatformTestCase() {
@@ -14,6 +16,71 @@ class RsCargoTest : BasePlatformTestCase() {
         } finally {
             super.tearDown()
         }
+    }
+
+    fun `test a change at the workspace root reloads a workspace loaded from a member`() {
+        val cargo = CargoProjects.getInstance(project)
+        val stale = CargoProjects::class.java.getDeclaredMethod("staleKeys", Collection::class.java, Set::class.java)
+        stale.isAccessible = true
+        val field = CargoProjects::class.java.getDeclaredField("workspaceRoots").apply { isAccessible = true }
+
+        @Suppress("UNCHECKED_CAST")
+        val roots = field.get(cargo) as MutableMap<String, String>
+        roots["/w/a/Cargo.toml"] = "/w"
+        roots["/w/alone/Cargo.toml"] = "/w/alone"
+        roots["/w/Cargo.toml"] = "/w"
+        roots["/other/Cargo.toml"] = "/other"
+        try {
+            // `/w/alone` is a crate of its own in a subfolder: the root's lock file is not its lock file
+            // `/w/failed` has no root: its load never worked, and the manifest above can be the cause
+            val keys = setOf("/w/a/Cargo.toml", "/w/Cargo.toml", "/w/alone/Cargo.toml", "/other/Cargo.toml", "/w/failed/Cargo.toml")
+            val found = stale.invoke(cargo, listOf("/w/Cargo.lock"), keys)
+            assertEquals(listOf("/w/a/Cargo.toml", "/w/Cargo.toml", "/w/failed/Cargo.toml"), found)
+        } finally {
+            roots.clear()
+        }
+    }
+
+    fun `test a change or a delete of a member reloads the workspace that covers it`() {
+        val cargo = CargoProjects.getInstance(project)
+        val stale = CargoProjects::class.java.getDeclaredMethod("staleKeys", Collection::class.java, Set::class.java)
+        stale.isAccessible = true
+        val covered = CargoProjects::class.java.getDeclaredField("members").apply { isAccessible = true }
+        val rooted = CargoProjects::class.java.getDeclaredField("workspaceRoots").apply { isAccessible = true }
+
+        @Suppress("UNCHECKED_CAST")
+        val members = covered.get(cargo) as MutableMap<String, Set<String>>
+
+        @Suppress("UNCHECKED_CAST")
+        val roots = rooted.get(cargo) as MutableMap<String, String>
+        members["/w/Cargo.toml"] = setOf("/w/Cargo.toml", "/w/m/Cargo.toml")
+        roots["/w/Cargo.toml"] = "/w"
+        roots["/other/Cargo.toml"] = "/other"
+        try {
+            val keys = setOf("/w/Cargo.toml", "/other/Cargo.toml")
+            assertEquals(listOf("/w/Cargo.toml"), stale.invoke(cargo, listOf("/w/m/Cargo.toml"), keys))
+            // a crate that a glob of the workspace takes: no member has it yet
+            assertEquals(listOf("/w/Cargo.toml"), stale.invoke(cargo, listOf("/w/crates/new/Cargo.toml"), keys))
+        } finally {
+            members.clear()
+            roots.clear()
+        }
+    }
+
+    fun `test a manifest that is gone takes its workspace away`() {
+        val cargo = CargoProjects.getInstance(project)
+        val fields = LiteEnvironments::class.java.declaredFields.associateBy { it.name }.onEach { it.value.isAccessible = true }
+        val manifest = "/lite-gone/Cargo.toml"
+        val crate = CrateInfo("gone", "file:///lite-gone/src/lib.rs", emptyMap(), "2021", true)
+
+        @Suppress("UNCHECKED_CAST")
+        val loaded = fields.getValue("loaded").get(cargo) as MutableMap<String, CargoWorkspace>
+        loaded[manifest] = CargoWorkspace(listOf(crate), emptyList(), null)
+        val load = LiteEnvironments::class.java.getDeclaredMethod("load", String::class.java)
+        load.isAccessible = true
+        load.invoke(cargo, manifest)
+        assertEmpty(loaded.keys)
+        assertEmpty(cargo.workspace.crates)
     }
 
     fun `test dependency is renamed with underscores`() {

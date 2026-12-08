@@ -1,0 +1,133 @@
+package me.kevinlot.lite.core
+
+import com.intellij.openapi.application.WriteAction
+import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.roots.AdditionalLibraryRootsListener
+import com.intellij.openapi.util.SimpleModificationTracker
+import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.vfs.VirtualFile
+import org.jetbrains.annotations.TestOnly
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * The base of a [LiteEnvironment]: one state [E] for each key, which is a project root or a manifest path.
+ * A key loads in the background, one load at a time, and the roots of the library [libraryId] follow each load.
+ */
+abstract class LiteEnvironments<E : Any>(
+    protected val project: Project,
+    private val libraryName: String,
+    private val libraryId: String,
+    start: ((Runnable) -> Unit)? = null,
+) : LiteEnvironment {
+    companion object {
+        private val LOG = logger<LiteEnvironments<*>>()
+    }
+
+    /** Bumped at each change of the loaded states: it ends the caches that depend on the libraries. */
+    val modificationTracker = SimpleModificationTracker()
+
+    /** The keys whose last load threw or left no state: the next file that needs one starts its load again. */
+    private val failed = ConcurrentHashMap.newKeySet<String>()
+
+    /** The keys that a load started for: a change of their manifest starts one more. */
+    private val keys = ConcurrentHashMap.newKeySet<String>()
+    protected val loaded = ConcurrentHashMap<String, E>()
+    private val loads = start?.let { LiteLoads(::load, it) } ?: LiteLoads(::load)
+    private var published: List<VirtualFile> = emptyList()
+
+    /** The key of the state that [file] needs, or null when [file] is not for this environment. */
+    protected abstract fun keyOf(file: VirtualFile): String?
+
+    /** The roots of the library, from all the [loaded] states. */
+    protected abstract fun libraryRoots(): List<VirtualFile>
+
+    /** Reads the state of [key] from the disk. Null: there is nothing to keep, and the old state stays. */
+    protected abstract fun read(key: String): E?
+
+    /** The [keys] that the manifests or lock files at [changed] belong to. */
+    protected abstract fun staleKeys(
+        changed: Collection<String>,
+        keys: Set<String>,
+    ): Collection<String>
+
+    override fun ensureLoadedFor(file: VirtualFile) {
+        val key = keyOf(file) ?: return
+        // after a load that runs, when the key was forgotten during it: that load does not count
+        if (keys.add(key) || failed.remove(key)) loads.again(key)
+    }
+
+    /** A load after the one that runs: the running load may have read the files before the change. */
+    override fun reload(changed: Collection<String>) = staleKeys(changed, keys).forEach(loads::again)
+
+    /** The loads of the keys in [folders] start again: each `read` sees what is left of its project. */
+    override fun removed(folders: Collection<String>) {
+        val gone = keys.filter { key ->
+            val path = FileUtil.toSystemIndependentName(key)
+            folders.any { path == it || path.startsWith("$it/") }
+        }
+        gone.forEach(loads::again)
+    }
+
+    /** Removes the state of [key], whose manifest is gone. The key stays: a manifest that comes back loads it again. */
+    protected fun drop(key: String) {
+        loaded -= key
+    }
+
+    /** Forgets [key]: the next file that needs it starts its load again. */
+    protected fun forget(key: String) {
+        keys -= key
+    }
+
+    /** Tells the platform the roots at once, where a test cannot wait for the event queue. */
+    @TestOnly
+    protected fun publishNow() {
+        publish { old, new ->
+            WriteAction.run<RuntimeException> {
+                AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(project, libraryName, old, new, libraryId)
+            }
+        }
+    }
+
+    /** Sets the state of [key] without a load: no file starts one after that, and a change of its manifest does. */
+    protected fun put(
+        key: String,
+        state: E,
+    ) {
+        keys += key
+        loaded[key] = state
+        modificationTracker.incModificationCount()
+    }
+
+    /** Builds what the language reads from all the [loaded] states. False: nothing changed, and the platform is not told. */
+    protected open fun updated(): Boolean = true
+
+    private fun load(key: String) {
+        try {
+            val before = loaded[key]
+            read(key)?.let { loaded[key] = it }
+            val after = loaded[key]
+            failed -= key
+            if (after == null) failed += key
+            if (after !== before) publish { old, new -> LiteLibraryRoots.changed(project, libraryName, old, new, libraryId) }
+            // a state that is gone covered other files (the members of a workspace): they find their own key
+            if (before != null && after == null && !project.isDisposed) {
+                FileEditorManager.getInstance(project).openFiles.forEach(::ensureLoadedFor)
+            }
+        } catch (e: Exception) {
+            failed += key
+            LOG.warn("lite: cannot load $key", e)
+        }
+    }
+
+    /** Gives [tell] the roots after a change of [loaded]. One call at a time, so the old roots are the last ones told. */
+    @Synchronized
+    private fun publish(tell: (List<VirtualFile>, List<VirtualFile>) -> Unit) {
+        if (!updated()) return
+        modificationTracker.incModificationCount()
+        val old = published
+        published = libraryRoots()
+        tell(old, published)
+    }
+}
