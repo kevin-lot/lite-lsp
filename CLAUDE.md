@@ -56,13 +56,7 @@ The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (
 
 ## Memory
 
-The memory of this project is in `.memory/`, at the root of the main checkout. Git ignores it.
-
 @.memory/MEMORY.md
-
-- Write each memory about this project in `.memory/`, not in the memory of the session.
-- In a worktree, use the `.memory/` of the main checkout: `$(git rev-parse --git-common-dir)/..`.
-- Do not write a memory about this project in the memory of another project.
 
 ## Conventions
 
