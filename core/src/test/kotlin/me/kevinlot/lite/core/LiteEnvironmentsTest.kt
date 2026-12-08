@@ -27,6 +27,16 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         assertEquals(mapOf(file.path to "back"), subject.states)
     }
 
+    fun `test a dropped state loads the keys of the open files`() {
+        val subject = Subject(project)
+        val covered = myFixture.addFileToProject("p/a.txt", "").virtualFile
+        val open = myFixture.configureByText("b.txt", "").virtualFile
+        subject.ensureLoadedFor(covered)
+        subject.answer = { subject.dropForTest(it) }
+        subject.reload(listOf(covered.path))
+        assertEquals(listOf(covered.path, covered.path, open.path), subject.reads)
+    }
+
     fun `test a file loads its key one time`() {
         val subject = Subject(project)
         val file = myFixture.configureByText("a.txt", "").virtualFile
@@ -87,6 +97,18 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         assertEquals(mapOf(file.path to "new"), subject.states)
         subject.ensureLoadedFor(file)
         assertEquals(5, subject.reads.size)
+    }
+
+    fun `test a load that gives no state starts again for the next file`() {
+        val subject = Subject(project)
+        val file = myFixture.configureByText("a.txt", "").virtualFile
+        subject.answer = { null }
+        subject.ensureLoadedFor(file)
+        subject.answer = { "now" }
+        subject.ensureLoadedFor(file)
+        subject.ensureLoadedFor(file)
+        assertEquals(mapOf(file.path to "now"), subject.states)
+        assertEquals(2, subject.reads.size)
     }
 
     fun `test the tracker moves only when the states changed`() {

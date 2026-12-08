@@ -16,6 +16,7 @@ import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
 import com.intellij.openapi.roots.SyntheticLibrary
+import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -256,7 +257,7 @@ class CargoProjects(
         keys: Set<String>,
     ): Collection<String> {
         val dirs = changed.map { File(it).parentFile }.toSet()
-        return keys.filter { key -> File(key).parentFile in dirs || workspaceRoots[key]?.let(::File) in dirs }
+        return keys.filter { isStale(it, dirs) }
     }
 
     override fun updated(): Boolean {
@@ -265,6 +266,17 @@ class CargoProjects(
         if (new == workspace) return false
         workspace = new
         return true
+    }
+
+    /** A file changed in one of [dirs], beside the manifest [key] or in its workspace root. */
+    private fun isStale(
+        key: String,
+        dirs: Set<File>,
+    ): Boolean {
+        val dir = File(key).parentFile
+        // no load gave the root yet: a manifest above can be the one that made the load fail
+        val root = workspaceRoots[key] ?: return dirs.any { FileUtil.isAncestor(it, dir, false) }
+        return dir in dirs || File(root) in dirs
     }
 
     /** Nearest `Cargo.toml` above [file] (same project rule as every language, see [LAYOUT]). */

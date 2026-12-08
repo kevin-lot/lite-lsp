@@ -27,11 +27,15 @@ class RsCargoTest : BasePlatformTestCase() {
         @Suppress("UNCHECKED_CAST")
         val roots = field.get(cargo) as MutableMap<String, String>
         roots["/w/a/Cargo.toml"] = "/w"
+        roots["/w/alone/Cargo.toml"] = "/w/alone"
+        roots["/w/Cargo.toml"] = "/w"
+        roots["/other/Cargo.toml"] = "/other"
         try {
             // `/w/alone` is a crate of its own in a subfolder: the root's lock file is not its lock file
-            val keys = setOf("/w/a/Cargo.toml", "/w/Cargo.toml", "/w/alone/Cargo.toml", "/other/Cargo.toml")
+            // `/w/failed` has no root: its load never worked, and the manifest above can be the cause
+            val keys = setOf("/w/a/Cargo.toml", "/w/Cargo.toml", "/w/alone/Cargo.toml", "/other/Cargo.toml", "/w/failed/Cargo.toml")
             val found = stale.invoke(cargo, listOf("/w/Cargo.lock"), keys)
-            assertEquals(listOf("/w/a/Cargo.toml", "/w/Cargo.toml"), found)
+            assertEquals(listOf("/w/a/Cargo.toml", "/w/Cargo.toml", "/w/failed/Cargo.toml"), found)
         } finally {
             roots.clear()
         }

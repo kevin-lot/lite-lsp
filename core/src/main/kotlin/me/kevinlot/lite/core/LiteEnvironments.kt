@@ -2,6 +2,7 @@ package me.kevinlot.lite.core
 
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.AdditionalLibraryRootsListener
 import com.intellij.openapi.util.SimpleModificationTracker
@@ -27,7 +28,7 @@ abstract class LiteEnvironments<E : Any>(
     /** Bumped at each change of the loaded states: it ends the caches that depend on the libraries. */
     val modificationTracker = SimpleModificationTracker()
 
-    /** The keys whose last load threw: the next file that needs one starts its load again. */
+    /** The keys whose last load threw or left no state: the next file that needs one starts its load again. */
     private val failed = ConcurrentHashMap.newKeySet<String>()
 
     /** The keys that a load started for: a change of their manifest starts one more. */
@@ -106,8 +107,14 @@ abstract class LiteEnvironments<E : Any>(
         try {
             val before = loaded[key]
             read(key)?.let { loaded[key] = it }
+            val after = loaded[key]
             failed -= key
-            if (loaded[key] !== before) publish { old, new -> LiteLibraryRoots.changed(project, libraryName, old, new, libraryId) }
+            if (after == null) failed += key
+            if (after !== before) publish { old, new -> LiteLibraryRoots.changed(project, libraryName, old, new, libraryId) }
+            // a state that is gone covered other files (the members of a workspace): they find their own key
+            if (before != null && after == null && !project.isDisposed) {
+                FileEditorManager.getInstance(project).openFiles.forEach(::ensureLoadedFor)
+            }
         } catch (e: Exception) {
             failed += key
             LOG.warn("lite: cannot load $key", e)
