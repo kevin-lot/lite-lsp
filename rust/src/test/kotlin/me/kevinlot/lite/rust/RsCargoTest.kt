@@ -59,6 +59,8 @@ class RsCargoTest : BasePlatformTestCase() {
         try {
             val keys = setOf("/w/Cargo.toml", "/other/Cargo.toml")
             assertEquals(listOf("/w/Cargo.toml"), stale.invoke(cargo, listOf("/w/m/Cargo.toml"), keys))
+            // a crate that a glob of the workspace takes: no member has it yet
+            assertEquals(listOf("/w/Cargo.toml"), stale.invoke(cargo, listOf("/w/crates/new/Cargo.toml"), keys))
         } finally {
             members.clear()
             roots.clear()

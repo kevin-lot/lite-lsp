@@ -281,7 +281,7 @@ class CargoProjects(
         return true
     }
 
-    /** A file changed in one of [dirs]: beside the manifest [key], in its workspace root, or beside a member that it covers. */
+    /** A file changed in one of [dirs]: beside the manifest [key], in its workspace root or under it, or beside a member. */
     private fun isStale(
         key: String,
         dirs: Set<File>,
@@ -289,7 +289,10 @@ class CargoProjects(
         val dir = File(key).parentFile
         // no load gave the root yet: a manifest above can be the one that made the load fail
         val root = workspaceRoots[key] ?: return dirs.any { FileUtil.isAncestor(it, dir, false) }
-        if (dir in dirs || File(root) in dirs) return true
+        if (dir in dirs) return true
+        // under the root too: a glob of the workspace (`crates/*`) takes a new crate without a change of the root manifest
+        val folder = File(root)
+        if (dirs.any { FileUtil.isAncestor(folder, it, false) }) return true
         return members[key].orEmpty().any { File(it).parentFile in dirs }
     }
 
