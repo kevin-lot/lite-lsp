@@ -73,6 +73,9 @@ safe-outputs:
     target: "*"
     title: false
 steps:
+  # mise lock reads the tasks of Hardening (tools/hardening): without them, mise.lock loses ktlint and yq.
+  - name: Hardening
+    run: git submodule update --depth=1 --init
   - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 timeout-minutes: 180
 tools:
