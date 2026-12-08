@@ -7,44 +7,68 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 class LiteEnvironmentsTest : BasePlatformTestCase() {
     fun `test a change loads only the keys that a load started for`() {
         val subject = Subject(project)
-        subject.ensureLoadedFor(myFixture.configureByText("a.txt", "").virtualFile)
-        subject.reload(listOf("/p/a.txt", "/p/other.txt"))
-        assertEquals(listOf("a.txt", "a.txt"), subject.reads)
+        val file = myFixture.configureByText("a.txt", "").virtualFile
+        subject.ensureLoadedFor(file)
+        subject.reload(listOf(file.path, "/p/other.txt"))
+        assertEquals(listOf(file.path, file.path), subject.reads)
     }
 
-    fun `test a dropped key loses its state and loads again for its next file`() {
+    fun `test a dropped key loses its state and loads again when its manifest changes`() {
         val subject = Subject(project)
         val file = myFixture.configureByText("a.txt", "").virtualFile
         subject.ensureLoadedFor(file)
         val before = subject.modificationTracker.modificationCount
         subject.answer = { subject.dropForTest(it) }
-        subject.reload(listOf("/p/a.txt"))
+        subject.reload(listOf(file.path))
         assertEmpty(subject.states.keys)
         assertTrue(subject.modificationTracker.modificationCount > before)
         subject.answer = { "back" }
-        subject.reload(listOf("/p/a.txt"))
-        assertEmpty(subject.states.keys)
-        subject.ensureLoadedFor(file)
-        assertEquals(mapOf("a.txt" to "back"), subject.states)
+        subject.reload(listOf(file.path))
+        assertEquals(mapOf(file.path to "back"), subject.states)
     }
 
     fun `test a file loads its key one time`() {
         val subject = Subject(project)
         val file = myFixture.configureByText("a.txt", "").virtualFile
+        val other = myFixture.configureByText("b.md", "").virtualFile
         subject.ensureLoadedFor(file)
         subject.ensureLoadedFor(file)
-        subject.ensureLoadedFor(myFixture.configureByText("b.md", "").virtualFile)
-        assertEquals(listOf("a.txt"), subject.reads)
-        assertEquals(mapOf("a.txt" to "state of a.txt"), subject.states)
+        subject.ensureLoadedFor(other)
+        assertEquals(listOf(file.path), subject.reads)
+        assertEquals(mapOf(file.path to "state of ${file.path}"), subject.states)
+    }
+
+    fun `test a folder that is gone loads the keys in it again`() {
+        val subject = Subject(project)
+        val file = myFixture.addFileToProject("p/a.txt", "").virtualFile
+        val beside = myFixture.addFileToProject("pp/a.txt", "").virtualFile
+        subject.ensureLoadedFor(file)
+        subject.ensureLoadedFor(beside)
+        subject.removed(listOf(file.parent.path))
+        assertEquals(listOf(file.path, beside.path, file.path), subject.reads)
     }
 
     fun `test a forgotten key loads again for its next file`() {
         val subject = Subject(project)
         val file = myFixture.configureByText("a.txt", "").virtualFile
         subject.ensureLoadedFor(file)
-        subject.forgetForTest("a.txt")
+        subject.forgetForTest(file.path)
         subject.ensureLoadedFor(file)
-        assertEquals(listOf("a.txt", "a.txt"), subject.reads)
+        assertEquals(listOf(file.path, file.path), subject.reads)
+    }
+
+    fun `test a key forgotten during its load loads again after it`() {
+        val subject = Subject(project)
+        val file = myFixture.configureByText("a.txt", "").virtualFile
+        // the first load forgets its key, as a load that waits for the user does, and a file opens before it ends
+        subject.answer = { key ->
+            subject.answer = { "second" }
+            subject.forgetForTest(key)
+            subject.ensureLoadedFor(file)
+            null
+        }
+        subject.ensureLoadedFor(file)
+        assertEquals(mapOf(file.path to "second"), subject.states)
     }
 
     fun `test a load that fails keeps the old state and starts again on a change or for the next file`() {
@@ -52,31 +76,32 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         val file = myFixture.configureByText("a.txt", "").virtualFile
         subject.ensureLoadedFor(file)
         subject.answer = { null }
-        subject.reload(listOf("/p/a.txt"))
-        assertEquals(mapOf("a.txt" to "state of a.txt"), subject.states)
+        subject.reload(listOf(file.path))
+        assertEquals(mapOf(file.path to "state of ${file.path}"), subject.states)
         subject.answer = { error("a broken manifest") }
-        subject.reload(listOf("/p/a.txt"))
+        subject.reload(listOf(file.path))
         subject.ensureLoadedFor(file)
-        assertEquals(mapOf("a.txt" to "state of a.txt"), subject.states)
+        assertEquals(mapOf(file.path to "state of ${file.path}"), subject.states)
         subject.answer = { "new" }
-        subject.reload(listOf("/p/a.txt"))
-        assertEquals(mapOf("a.txt" to "new"), subject.states)
+        subject.reload(listOf(file.path))
+        assertEquals(mapOf(file.path to "new"), subject.states)
         subject.ensureLoadedFor(file)
         assertEquals(5, subject.reads.size)
     }
 
     fun `test the tracker moves only when the states changed`() {
         val subject = Subject(project)
+        val file = myFixture.configureByText("a.txt", "").virtualFile
         val before = subject.modificationTracker.modificationCount
-        subject.ensureLoadedFor(myFixture.configureByText("a.txt", "").virtualFile)
+        subject.ensureLoadedFor(file)
         val after = subject.modificationTracker.modificationCount
         assertTrue(after > before)
         subject.changes = false
-        subject.reload(listOf("/p/a.txt"))
+        subject.reload(listOf(file.path))
         assertEquals(after, subject.modificationTracker.modificationCount)
     }
 
-    /** An environment whose keys are file names, loaded on the calling thread. */
+    /** An environment whose keys are the paths of `.txt` files, loaded on the calling thread. */
     private class Subject(
         project: Project,
     ) : LiteEnvironments<String>(project, "Test", "lite-test", { it.run() }) {
@@ -93,7 +118,7 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
 
         fun forgetForTest(key: String) = forget(key)
 
-        override fun keyOf(file: VirtualFile): String? = file.name.takeIf { it.endsWith(".txt") }
+        override fun keyOf(file: VirtualFile): String? = file.path.takeIf { it.endsWith(".txt") }
 
         override fun libraryRoots(): List<VirtualFile> = emptyList()
 
@@ -105,7 +130,7 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         override fun staleKeys(
             changed: Collection<String>,
             keys: Set<String>,
-        ): Collection<String> = changed.map { it.substringAfterLast('/') }.filter { it in keys }
+        ): Collection<String> = changed.filter { it in keys }
 
         override fun updated(): Boolean = changes
     }

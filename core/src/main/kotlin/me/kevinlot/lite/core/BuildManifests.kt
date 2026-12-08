@@ -10,6 +10,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.BulkFileListener
 import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
+import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 
 /**
@@ -22,6 +23,9 @@ interface LiteEnvironment {
 
     /** The manifests or lock files at [changed] (paths) changed: the environments they belong to are read again. */
     fun reload(changed: Collection<String>)
+
+    /** The [folders] (paths) are gone: the environments in them are read again, to see what is left. */
+    fun removed(folders: Collection<String>) = Unit
 }
 
 /**
@@ -84,6 +88,9 @@ abstract class BuildManifests : ProjectActivity {
         val manifests = events.map { it.path }.filter { isManifest(it.substringAfterLast('/')) }
         val locks = events.map { it.path }.filter { it.substringAfterLast('/') in lockFiles }
         if (environment != null && (manifests.isNotEmpty() || locks.isNotEmpty())) environment.reload(manifests + locks)
+        // the delete of a folder is one event: its manifests have no event of their own
+        val folders = events.filter { it is VFileDeleteEvent && it.file.isDirectory }.map { it.path }
+        if (environment != null && folders.isNotEmpty()) environment.removed(folders)
         if (roots && (manifests.isNotEmpty() || events.any { it is VFileCreateEvent && it.isDirectory })) {
             LiteModuleRoots.schedule(project, this)
         }

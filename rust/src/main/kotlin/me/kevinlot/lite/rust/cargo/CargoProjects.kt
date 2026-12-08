@@ -191,6 +191,9 @@ class CargoProjects(
 
     @Volatile private var stdlib: String? = null
 
+    /** Manifest path -> the root folder of its workspace: a change there (`Cargo.lock`) is a change of this manifest. */
+    private val workspaceRoots = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     @Volatile private var stdlibLoaded = false
 
     /** Set while a load waits for the user to trust the project. */
@@ -216,6 +219,7 @@ class CargoProjects(
     override fun read(key: String): CargoWorkspace? {
         if (!File(key).isFile) {
             members -= key
+            workspaceRoots -= key
             drop(key)
             return null
         }
@@ -232,6 +236,7 @@ class CargoProjects(
         val ws = parseMetadata(json, stdlib)
         // a manifest that left the workspace loads by itself from now on
         members[key] = memberManifests(json)
+        workspaceRoots[key] = json.get("workspace_root")?.asString ?: dir
         val crates = ws.crates.count { it.isMember }
         LOG.info("lite: loaded $key: $crates crates, ${ws.packageDirs.size} dependencies, std=${stdlib != null}")
         return ws
@@ -245,13 +250,13 @@ class CargoProjects(
         PsiManager.getInstance(project).dropPsiCaches()
     }
 
-    /** The workspaces at or under a changed manifest or lock file: the first file opened can be in a member. */
+    /** The manifests beside a changed file, and those whose workspace root holds it: the first file opened can be in a member. */
     override fun staleKeys(
         changed: Collection<String>,
         keys: Set<String>,
     ): Collection<String> {
-        val dirs = changed.map { File(it).parent }
-        return keys.filter { key -> dirs.any { File(key).parent == it || key.startsWith("$it/") } }
+        val dirs = changed.map { File(it).parentFile }.toSet()
+        return keys.filter { key -> File(key).parentFile in dirs || workspaceRoots[key]?.let(::File) in dirs }
     }
 
     override fun updated(): Boolean {

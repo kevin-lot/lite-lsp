@@ -28,9 +28,7 @@ class LiteLoadsTest : TestCase() {
             },
             start = { runnable -> threads += Thread(runnable).apply { start() } },
         )
-        subject.first("root")
-        repeat(10) { subject.again("root") }
-        subject.first("root")
+        repeat(11) { subject.again("root") }
         release.countDown()
         assertTrue(ended.await(5, TimeUnit.SECONDS))
         threads.toList().forEach { it.join(5_000) }

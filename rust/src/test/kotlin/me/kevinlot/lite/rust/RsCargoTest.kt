@@ -19,11 +19,22 @@ class RsCargoTest : BasePlatformTestCase() {
     }
 
     fun `test a change at the workspace root reloads a workspace loaded from a member`() {
+        val cargo = CargoProjects.getInstance(project)
         val stale = CargoProjects::class.java.getDeclaredMethod("staleKeys", Collection::class.java, Set::class.java)
         stale.isAccessible = true
-        val keys = setOf("/w/a/Cargo.toml", "/w/Cargo.toml", "/web/Cargo.toml", "/other/Cargo.toml")
-        val found = stale.invoke(CargoProjects.getInstance(project), listOf("/w/Cargo.lock"), keys)
-        assertEquals(listOf("/w/a/Cargo.toml", "/w/Cargo.toml"), found)
+        val field = CargoProjects::class.java.getDeclaredField("workspaceRoots").apply { isAccessible = true }
+
+        @Suppress("UNCHECKED_CAST")
+        val roots = field.get(cargo) as MutableMap<String, String>
+        roots["/w/a/Cargo.toml"] = "/w"
+        try {
+            // `/w/alone` is a crate of its own in a subfolder: the root's lock file is not its lock file
+            val keys = setOf("/w/a/Cargo.toml", "/w/Cargo.toml", "/w/alone/Cargo.toml", "/other/Cargo.toml")
+            val found = stale.invoke(cargo, listOf("/w/Cargo.lock"), keys)
+            assertEquals(listOf("/w/a/Cargo.toml", "/w/Cargo.toml"), found)
+        } finally {
+            roots.clear()
+        }
     }
 
     fun `test a manifest that is gone takes its workspace away`() {

@@ -1,10 +1,21 @@
 package me.kevinlot.lite.core
 
+import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 
 class BuildManifestsTest : BasePlatformTestCase() {
+    fun `test a folder that is deleted is told to the environment`() {
+        val recorder = Recorder()
+        TxtManifests(recorder).watch(project, testRootDisposable)
+        val manifest = myFixture.addFileToProject("p/build.txt", "").virtualFile
+        val folder = manifest.parent
+        val path = folder.path
+        WriteAction.runAndWait<RuntimeException> { folder.delete(this) }
+        assertEquals(listOf(path), recorder.removed)
+    }
+
     fun `test a library leaves out what its condition excludes`() {
         val dir = myFixture.tempDirFixture.findOrCreateDir("pkg")
         val nested = myFixture.addFileToProject("pkg/node_modules/x/a.js", "").virtualFile.parent.parent
@@ -52,6 +63,7 @@ class BuildManifestsTest : BasePlatformTestCase() {
     private class Recorder : LiteEnvironment {
         val opened = mutableListOf<String>()
         val reloaded = mutableListOf<String>()
+        val removed = mutableListOf<String>()
 
         override fun ensureLoadedFor(file: VirtualFile) {
             opened += file.name
@@ -59,6 +71,10 @@ class BuildManifestsTest : BasePlatformTestCase() {
 
         override fun reload(changed: Collection<String>) {
             reloaded += changed.map { it.substringAfterLast('/') }
+        }
+
+        override fun removed(folders: Collection<String>) {
+            removed += folders
         }
     }
 

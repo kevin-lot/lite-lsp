@@ -5,6 +5,7 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.AdditionalLibraryRootsListener
 import com.intellij.openapi.util.SimpleModificationTracker
+import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VirtualFile
 import org.jetbrains.annotations.TestOnly
 import java.util.concurrent.ConcurrentHashMap
@@ -52,15 +53,24 @@ abstract class LiteEnvironments<E : Any>(
 
     override fun ensureLoadedFor(file: VirtualFile) {
         val key = keyOf(file) ?: return
-        if (keys.add(key) || failed.remove(key)) loads.first(key)
+        // after a load that runs, when the key was forgotten during it: that load does not count
+        if (keys.add(key) || failed.remove(key)) loads.again(key)
     }
 
     /** A load after the one that runs: the running load may have read the files before the change. */
     override fun reload(changed: Collection<String>) = staleKeys(changed, keys).forEach(loads::again)
 
-    /** Removes the state of [key], whose manifest is gone. The next file that needs the key starts its load again. */
+    /** The loads of the keys in [folders] start again: each `read` sees what is left of its project. */
+    override fun removed(folders: Collection<String>) {
+        val gone = keys.filter { key ->
+            val path = FileUtil.toSystemIndependentName(key)
+            folders.any { path == it || path.startsWith("$it/") }
+        }
+        gone.forEach(loads::again)
+    }
+
+    /** Removes the state of [key], whose manifest is gone. The key stays: a manifest that comes back loads it again. */
     protected fun drop(key: String) {
-        keys -= key
         loaded -= key
     }
 
