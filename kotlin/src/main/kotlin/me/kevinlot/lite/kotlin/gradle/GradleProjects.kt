@@ -1,13 +1,11 @@
 package me.kevinlot.lite.kotlin.gradle
 
-import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
-import com.intellij.openapi.roots.AdditionalLibraryRootsListener
 import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.roots.SyntheticLibrary
@@ -205,14 +203,8 @@ class GradleProjects(
     /** Attaches jars exactly like a real load does (synthetic library), for tests. */
     @org.jetbrains.annotations.TestOnly
     fun setJarsForTests(jars: List<File>) {
-        val old = libraryRoots()
         loaded["test"] = jars.map { "jar://${it.path}!/" }
-        jarUrls = loaded.values.flatten().distinct()
-        modificationTracker.incModificationCount()
-        val new = libraryRoots()
-        WriteAction.run<RuntimeException> {
-            AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(project, "Kotlin", old, new, "lite-kotlin")
-        }
+        publishNow()
     }
 
     override fun staleKeys(

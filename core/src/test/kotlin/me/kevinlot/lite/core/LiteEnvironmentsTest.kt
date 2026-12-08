@@ -12,6 +12,22 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         assertEquals(listOf("a.txt", "a.txt"), subject.reads)
     }
 
+    fun `test a dropped key loses its state and loads again for its next file`() {
+        val subject = Subject(project)
+        val file = myFixture.configureByText("a.txt", "").virtualFile
+        subject.ensureLoadedFor(file)
+        val before = subject.modificationTracker.modificationCount
+        subject.answer = { subject.dropForTest(it) }
+        subject.reload(listOf("/p/a.txt"))
+        assertEmpty(subject.states.keys)
+        assertTrue(subject.modificationTracker.modificationCount > before)
+        subject.answer = { "back" }
+        subject.reload(listOf("/p/a.txt"))
+        assertEmpty(subject.states.keys)
+        subject.ensureLoadedFor(file)
+        assertEquals(mapOf("a.txt" to "back"), subject.states)
+    }
+
     fun `test a file loads its key one time`() {
         val subject = Subject(project)
         val file = myFixture.configureByText("a.txt", "").virtualFile
@@ -31,7 +47,7 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         assertEquals(listOf("a.txt", "a.txt"), subject.reads)
     }
 
-    fun `test a load that fails keeps the old state and starts again on a change`() {
+    fun `test a load that fails keeps the old state and starts again on a change or for the next file`() {
         val subject = Subject(project)
         val file = myFixture.configureByText("a.txt", "").virtualFile
         subject.ensureLoadedFor(file)
@@ -45,7 +61,8 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         subject.answer = { "new" }
         subject.reload(listOf("/p/a.txt"))
         assertEquals(mapOf("a.txt" to "new"), subject.states)
-        assertEquals(4, subject.reads.size)
+        subject.ensureLoadedFor(file)
+        assertEquals(5, subject.reads.size)
     }
 
     fun `test the tracker moves only when the states changed`() {
@@ -68,6 +85,11 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         var changes = true
 
         val states: Map<String, String> get() = loaded
+
+        fun dropForTest(key: String): String? {
+            drop(key)
+            return null
+        }
 
         fun forgetForTest(key: String) = forget(key)
 

@@ -101,14 +101,12 @@ class PyEnvironments(
     /** The file system of each root, from its first file: `temp` in the tests. */
     private val systems = ConcurrentHashMap<String, VirtualFileSystem>()
 
-    override fun ensureLoadedFor(file: VirtualFile) {
-        keyOf(file)?.let { systems.putIfAbsent(it, file.fileSystem) }
-        super.ensureLoadedFor(file)
-    }
-
+    /** The root of the project of [file]. It also records the file system that the load of the root reads. */
     override fun keyOf(file: VirtualFile): String? {
         if (file.extension != "py") return null
-        return projectRoot(file)
+        val root = projectRoot(file) ?: return null
+        systems.putIfAbsent(root, file.fileSystem)
+        return root
     }
 
     fun libraryPaths(): List<String> = loaded.values.flatMap { it.libraryRoots }.distinct()

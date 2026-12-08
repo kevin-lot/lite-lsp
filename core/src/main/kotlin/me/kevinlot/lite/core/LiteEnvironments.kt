@@ -1,9 +1,12 @@
 package me.kevinlot.lite.core
 
+import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.roots.AdditionalLibraryRootsListener
 import com.intellij.openapi.util.SimpleModificationTracker
 import com.intellij.openapi.vfs.VirtualFile
+import org.jetbrains.annotations.TestOnly
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -23,7 +26,10 @@ abstract class LiteEnvironments<E : Any>(
     /** Bumped at each change of the loaded states: it ends the caches that depend on the libraries. */
     val modificationTracker = SimpleModificationTracker()
 
-    /** The keys that a load started for. A load that failed starts again only when its manifest changes. */
+    /** The keys whose last load threw: the next file that needs one starts its load again. */
+    private val failed = ConcurrentHashMap.newKeySet<String>()
+
+    /** The keys that a load started for: a change of their manifest starts one more. */
     private val keys = ConcurrentHashMap.newKeySet<String>()
     protected val loaded = ConcurrentHashMap<String, E>()
     private val loads = start?.let { LiteLoads(::load, it) } ?: LiteLoads(::load)
@@ -46,25 +52,31 @@ abstract class LiteEnvironments<E : Any>(
 
     override fun ensureLoadedFor(file: VirtualFile) {
         val key = keyOf(file) ?: return
-        if (keys.add(key)) loads.first(key)
+        if (keys.add(key) || failed.remove(key)) loads.first(key)
     }
 
-    /** A load after the one that runs: the running load may have read the files before the change (S31). */
+    /** A load after the one that runs: the running load may have read the files before the change. */
     override fun reload(changed: Collection<String>) = staleKeys(changed, keys).forEach(loads::again)
+
+    /** Removes the state of [key], whose manifest is gone. The next file that needs the key starts its load again. */
+    protected fun drop(key: String) {
+        keys -= key
+        loaded -= key
+    }
 
     /** Forgets [key]: the next file that needs it starts its load again. */
     protected fun forget(key: String) {
         keys -= key
     }
 
-    /** Tells the platform the roots after a change of [loaded]. One call at a time, so the old roots are the last ones told. */
-    @Synchronized
-    protected fun publish() {
-        if (!updated()) return
-        modificationTracker.incModificationCount()
-        val old = published
-        published = libraryRoots()
-        LiteLibraryRoots.changed(project, libraryName, old, published, libraryId)
+    /** Tells the platform the roots at once, where a test cannot wait for the event queue. */
+    @TestOnly
+    protected fun publishNow() {
+        publish { old, new ->
+            WriteAction.run<RuntimeException> {
+                AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(project, libraryName, old, new, libraryId)
+            }
+        }
     }
 
     /** Sets the state of [key] without a load: no file starts one after that, and a change of its manifest does. */
@@ -82,10 +94,23 @@ abstract class LiteEnvironments<E : Any>(
 
     private fun load(key: String) {
         try {
-            loaded[key] = read(key) ?: return
-            publish()
+            val before = loaded[key]
+            read(key)?.let { loaded[key] = it }
+            failed -= key
+            if (loaded[key] !== before) publish { old, new -> LiteLibraryRoots.changed(project, libraryName, old, new, libraryId) }
         } catch (e: Exception) {
+            failed += key
             LOG.warn("lite: cannot load $key", e)
         }
+    }
+
+    /** Gives [tell] the roots after a change of [loaded]. One call at a time, so the old roots are the last ones told. */
+    @Synchronized
+    private fun publish(tell: (List<VirtualFile>, List<VirtualFile>) -> Unit) {
+        if (!updated()) return
+        modificationTracker.incModificationCount()
+        val old = published
+        published = libraryRoots()
+        tell(old, published)
     }
 }

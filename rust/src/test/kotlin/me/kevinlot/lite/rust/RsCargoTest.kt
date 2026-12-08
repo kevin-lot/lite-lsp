@@ -3,8 +3,10 @@ package me.kevinlot.lite.rust
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.cargo.CargoWorkspace
+import me.kevinlot.lite.rust.cargo.CrateInfo
 
 /** External crates: only what `cargo metadata` declares as dependencies of the current crate. */
 class RsCargoTest : BasePlatformTestCase() {
@@ -14,6 +16,30 @@ class RsCargoTest : BasePlatformTestCase() {
         } finally {
             super.tearDown()
         }
+    }
+
+    fun `test a change at the workspace root reloads a workspace loaded from a member`() {
+        val stale = CargoProjects::class.java.getDeclaredMethod("staleKeys", Collection::class.java, Set::class.java)
+        stale.isAccessible = true
+        val keys = setOf("/w/a/Cargo.toml", "/w/Cargo.toml", "/web/Cargo.toml", "/other/Cargo.toml")
+        val found = stale.invoke(CargoProjects.getInstance(project), listOf("/w/Cargo.lock"), keys)
+        assertEquals(listOf("/w/a/Cargo.toml", "/w/Cargo.toml"), found)
+    }
+
+    fun `test a manifest that is gone takes its workspace away`() {
+        val cargo = CargoProjects.getInstance(project)
+        val fields = LiteEnvironments::class.java.declaredFields.associateBy { it.name }.onEach { it.value.isAccessible = true }
+        val manifest = "/lite-gone/Cargo.toml"
+        val crate = CrateInfo("gone", "file:///lite-gone/src/lib.rs", emptyMap(), "2021", true)
+
+        @Suppress("UNCHECKED_CAST")
+        val loaded = fields.getValue("loaded").get(cargo) as MutableMap<String, CargoWorkspace>
+        loaded[manifest] = CargoWorkspace(listOf(crate), emptyList(), null)
+        val load = LiteEnvironments::class.java.getDeclaredMethod("load", String::class.java)
+        load.isAccessible = true
+        load.invoke(cargo, manifest)
+        assertEmpty(loaded.keys)
+        assertEmpty(cargo.workspace.crates)
     }
 
     fun `test dependency is renamed with underscores`() {

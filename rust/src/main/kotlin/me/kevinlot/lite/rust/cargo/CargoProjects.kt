@@ -186,8 +186,8 @@ class CargoProjects(
     @Volatile var workspace: CargoWorkspace = CargoWorkspace.EMPTY
         private set
 
-    /** The manifests of the members of a loaded workspace: its load covers them. */
-    private val members = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    /** Manifest path -> the manifests of the members of its workspace: its load covers them. */
+    private val members = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()
 
     @Volatile private var stdlib: String? = null
 
@@ -204,7 +204,7 @@ class CargoProjects(
      */
     override fun keyOf(file: VirtualFile): String? {
         if (file.extension != "rs" && file.name != "Cargo.toml") return null
-        return owningManifest(file)?.path?.takeIf { it !in members }
+        return owningManifest(file)?.path?.takeIf { path -> members.values.none { path in it } }
     }
 
     override fun libraryRoots(): List<VirtualFile> {
@@ -214,6 +214,11 @@ class CargoProjects(
 
     /** Runs `cargo metadata` in the folder of the manifest [key]. */
     override fun read(key: String): CargoWorkspace? {
+        if (!File(key).isFile) {
+            members -= key
+            drop(key)
+            return null
+        }
         if (!TrustedProjects.isProjectTrusted(project)) {
             waitForTrust(key)
             return null
@@ -226,8 +231,7 @@ class CargoProjects(
         val json = runCargoMetadata(dir)?.let { JsonParser.parseString(it).asJsonObject } ?: return null
         val ws = parseMetadata(json, stdlib)
         // a manifest that left the workspace loads by itself from now on
-        members.removeIf { it.startsWith("$dir/") }
-        members += memberManifests(json)
+        members[key] = memberManifests(json)
         val crates = ws.crates.count { it.isMember }
         LOG.info("lite: loaded $key: $crates crates, ${ws.packageDirs.size} dependencies, std=${stdlib != null}")
         return ws
@@ -241,13 +245,13 @@ class CargoProjects(
         PsiManager.getInstance(project).dropPsiCaches()
     }
 
-    /** The workspaces whose manifest or lock file changed. */
+    /** The workspaces at or under a changed manifest or lock file: the first file opened can be in a member. */
     override fun staleKeys(
         changed: Collection<String>,
         keys: Set<String>,
     ): Collection<String> {
         val dirs = changed.map { File(it).parent }
-        return keys.filter { File(it).parent in dirs }
+        return keys.filter { key -> dirs.any { File(key).parent == it || key.startsWith("$it/") } }
     }
 
     override fun updated(): Boolean {
