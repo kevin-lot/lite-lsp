@@ -99,6 +99,10 @@ tools:
 
 Read CLAUDE.md and doc/development.md first and follow them. Your branch is `deps/github-agentic-workflow`.
 
+Run each command alone, exactly as written: no `;`, `&&`, `|`, loop or redirection. Bash
+refuses each command that is not in the list of this workflow. If Bash refuses a command, run
+its parts one at a time.
+
 "The check" is `xvfb-run --auto-servernum ./gradlew --continue --quiet buildPlugin test`: every test of every module,
 and the plugin zip. After each change of a version below, run `./gradlew lockDependencies --write-locks` (the
 `gradle.lockfile` of each project), then the check until it passes. Commit the change with its lock files.
