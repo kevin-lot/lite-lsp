@@ -366,10 +366,7 @@ object LuaResolve {
         }
         ?:
         return emptyList()
-        val name = when (doc.tag) {
-            LuaTag.CLASS -> doc.annotatedName
-            else -> doc.typeName
-        }
+        val name = if (doc.tag == LuaTag.CLASS) doc.annotatedName else doc.typeName
         return classTypes(name, def.containingFile)
     }
 
