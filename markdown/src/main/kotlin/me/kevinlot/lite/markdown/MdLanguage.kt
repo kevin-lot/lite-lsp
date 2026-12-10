@@ -79,7 +79,6 @@ object MdTokens {
     val COMMENTS = TokenSet.create(HTML_COMMENT)
 
     val WHITESPACES = TokenSet.create(TokenType.WHITE_SPACE)
-    val TEXTS = TokenSet.create(TEXT, CODE_TEXT, CODE_SPAN, LINK_DEST)
 
     private fun t(name: String) = MdTokenType(name)
 }

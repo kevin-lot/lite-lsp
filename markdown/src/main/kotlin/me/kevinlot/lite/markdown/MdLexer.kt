@@ -47,10 +47,7 @@ class MdLexer : LexerBase() {
 
     override fun advance() {
         start = pos
-        state = when {
-            fenceLen == 0 && !destNext && !inLinkParens && !defLine && !pendingParen -> 0
-            else -> 1
-        }
+        state = if (fenceLen == 0 && !destNext && !inLinkParens && !defLine && !pendingParen) 0 else 1
         if (pos >= end) {
             type = null
             return
@@ -95,10 +92,7 @@ class MdLexer : LexerBase() {
         val rest = restOfLine()
         if (rest.startsWith("<!--")) {
             val close = buf.indexOf("-->", pos)
-            pos = when {
-                close < 0 -> end
-                else -> close + 3
-            }
+            pos = if (close < 0) end else close + 3
             return T.HTML_COMMENT
         }
         AUTOLINK.find(rest)?.let {
@@ -168,10 +162,7 @@ class MdLexer : LexerBase() {
         return null
     }
 
-    private fun ch(i: Int = 0): Char = when {
-        pos + i < end -> buf[pos + i]
-        else -> '\u0000'
-    }
+    private fun ch(i: Int = 0): Char = if (pos + i < end) buf[pos + i] else '\u0000'
 
     private fun codeSpan(): IElementType {
         val s = pos
@@ -255,15 +246,9 @@ class MdLexer : LexerBase() {
             return T.STRIKE
         }
         // snake_case and 2*3 are not emphasis
-        val before = when {
-            pos > 0 -> buf[pos - 1]
-            else -> ' '
-        }
+        val before = if (pos > 0) buf[pos - 1] else ' '
         val doubled = ch(1) == c
-        val length = when {
-            doubled -> 2
-            else -> 1
-        }
+        val length = if (doubled) 2 else 1
         val after = ch(length)
         if (c == '_' && before.isLetterOrDigit() && after.isLetterOrDigit()) return null
         if (before.isWhitespace() && after.isWhitespace()) return null
@@ -326,10 +311,7 @@ class MdLexer : LexerBase() {
         }
         when (c) {
             '\\' -> {
-                pos += when {
-                    ch(1) == '\n' || ch(1) == '\u0000' -> 1
-                    else -> 2
-                }
+                pos += if (ch(1) == '\n' || ch(1) == '\u0000') 1 else 2
                 return T.TEXT
             }
             '`' -> return codeSpan()

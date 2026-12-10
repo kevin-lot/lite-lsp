@@ -22,6 +22,7 @@ import me.kevinlot.lite.core.LiteBraceMatcher
 import me.kevinlot.lite.core.LiteCommenter
 import me.kevinlot.lite.core.LiteFindUsagesProvider
 import me.kevinlot.lite.core.color
+import java.awt.Color
 import java.awt.Font
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import me.kevinlot.lite.markdown.MdElementTypes as E
@@ -40,10 +41,7 @@ class MdFindUsagesProvider :
     ) {
     override fun isDeclaration(element: PsiElement) = element is MdHeader || element is MdLinkDefinition
 
-    override fun kindOf(element: PsiElement) = when (element) {
-        is MdHeader -> "header"
-        else -> "link definition"
-    }
+    override fun kindOf(element: PsiElement) = if (element is MdHeader) "header" else "link definition"
 }
 
 /** Headers in bold header color, emphasis in italic/bold/struck, link texts. */
@@ -52,7 +50,7 @@ class MdHighlightingAnnotator : Annotator {
         val BOLD = TextAttributes(null, null, null, null, Font.BOLD)
         val ITALIC = TextAttributes(null, null, null, null, Font.ITALIC)
         val LINK_TEXTS = TokenSet.create(T.TEXT)
-        val STRUCK = TextAttributes(null, null, java.awt.Color.GRAY, EffectType.STRIKEOUT, Font.PLAIN)
+        val STRUCK = TextAttributes(null, null, Color.GRAY, EffectType.STRIKEOUT, Font.PLAIN)
     }
 
     override fun annotate(
@@ -102,20 +100,19 @@ class MdSyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = MdLexer()
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
-        return pack(
-            when (t) {
-                T.HEADER_MARKER, T.SETEXT_MARKER -> MdColors.HEADER
-                T.QUOTE_MARKER, T.LIST_MARKER, T.CHECKBOX, T.HR, T.EMPH, T.STRONG, T.STRIKE, T.PIPE -> MdColors.MARKER
-                T.CODE_SPAN, T.CODE_TEXT -> MdColors.CODE
-                T.FENCE_START, T.FENCE_END, T.FENCE_INFO -> MdColors.FENCE
-                T.LINK_DEST, T.AUTOLINK, T.URL -> MdColors.LINK_DEST
-                T.LINK_LABEL -> MdColors.LABEL
-                T.HTML -> MdColors.HTML
-                T.HTML_COMMENT -> MdColors.COMMENT
-                T.FRONT_MATTER -> MdColors.FRONT_MATTER
-                else -> null
-            },
-        )
+        val key = when (t) {
+            T.HEADER_MARKER, T.SETEXT_MARKER -> MdColors.HEADER
+            T.QUOTE_MARKER, T.LIST_MARKER, T.CHECKBOX, T.HR, T.EMPH, T.STRONG, T.STRIKE, T.PIPE -> MdColors.MARKER
+            T.CODE_SPAN, T.CODE_TEXT -> MdColors.CODE
+            T.FENCE_START, T.FENCE_END, T.FENCE_INFO -> MdColors.FENCE
+            T.LINK_DEST, T.AUTOLINK, T.URL -> MdColors.LINK_DEST
+            T.LINK_LABEL -> MdColors.LABEL
+            T.HTML -> MdColors.HTML
+            T.HTML_COMMENT -> MdColors.COMMENT
+            T.FRONT_MATTER -> MdColors.FRONT_MATTER
+            else -> null
+        }
+        return pack(key)
     }
 }
 
