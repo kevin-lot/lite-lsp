@@ -69,7 +69,8 @@ class TsMemberKeyReference(
 
     override fun resolveTargets(): List<PsiElement> {
         val pattern = element.parent?.parent ?: return emptyList()
-        return TsTypes.members(TsTypes.patternTy(pattern), element.text).map { it.first }
+        val patternTy = TsTypes.patternTy(pattern)
+        return TsTypes.members(patternTy, element.text).map { it.first }
     }
 }
 
@@ -125,9 +126,10 @@ object TsGlobals {
         spec: String,
     ): List<PsiElement> {
         val manager = PsiManager.getInstance(from.project)
+        val scope = TsEnvironments.scopeOf(from)
         return FileBasedIndex
             .getInstance()
-            .getContainingFiles(TsGlobalIndex.KEY, "module:$spec", TsEnvironments.scopeOf(from))
+            .getContainingFiles(TsGlobalIndex.KEY, "module:$spec", scope)
             .mapNotNull { manager.findFile(it) }
             .flatMap { f -> f.children.filter { it.node.elementType == E.AMBIENT_MODULE && (it as TsNamedDecl).name == spec } }
     }
@@ -142,8 +144,14 @@ object TsGlobals {
             val out = mutableMapOf<String, MutableList<PsiElement>>()
 
             fun add(m: Map<String, List<PsiElement>>) = m.forEach { (k, v) -> out.getOrPut(k) { mutableListOf() } += v }
-            if (!TsModules.isModule(file)) add(TsScopes.declarations(file))
-            globalBlocks(file).forEach { add(TsScopes.declarations(it)) }
+            if (!TsModules.isModule(file)) {
+                val declarations = TsScopes.declarations(file)
+                add(declarations)
+            }
+            globalBlocks(file).forEach {
+                val declarations = TsScopes.declarations(it)
+                add(declarations)
+            }
             out
         }
     }
@@ -196,11 +204,8 @@ object TsGlobals {
             file,
             TYPES,
         ) {
-            CachedValueProvider.Result.create(
-                ConcurrentHashMap(),
-                PsiModificationTracker.MODIFICATION_COUNT,
-                TsEnvironments.getInstance(file.project).modificationTracker,
-            )
+            val environments = TsEnvironments.getInstance(file.project).modificationTracker
+            CachedValueProvider.Result.create(ConcurrentHashMap(), PsiModificationTracker.MODIFICATION_COUNT, environments)
         }
         cache[name]?.let { return it.orElse(null) }
         val found = lookup(name, place, Space.TYPE).firstOrNull { it is TsClass }
@@ -211,7 +216,10 @@ object TsGlobals {
     private fun globalBlocks(file: PsiFile): List<PsiElement> {
         return file.children.flatMap { s ->
             when (s.node.elementType) {
-                E.GLOBAL_DECLARATION -> listOfNotNull((s as TsElement).child(E.MODULE_BLOCK))
+                E.GLOBAL_DECLARATION -> {
+                    val block = (s as TsElement).child(E.MODULE_BLOCK)
+                    listOfNotNull(block)
+                }
                 E.AMBIENT_MODULE -> {
                     (s as TsElement)
                         .child(E.MODULE_BLOCK)
@@ -260,18 +268,7 @@ object TsResolver {
 
                 // CommonJS imports: `const m = require("x")`, `const { a } = require("x")`
                 E.VARIABLE -> required(d as TsElement)?.let { m -> TsModules.exports(m, "default").ifEmpty { listOf(m) } }.orEmpty()
-                E.BINDING -> {
-                    val pattern = d.parent?.takeIf { it.node.elementType == E.OBJECT_PATTERN }
-                    val variable = pattern?.parent as? TsElement
-                    when {
-                        variable?.type == E.VARIABLE && required(variable) != null -> {
-                            TsTypes.members(TsTypes.patternTy(pattern), (d as TsNamedDecl).name ?: "").map {
-                                TsTypes.declarationOf(it.first)
-                            }
-                        }
-                        else -> emptyList()
-                    }
-                }
+                E.BINDING -> requiredMembers(d as TsNamedDecl)
                 else -> emptyList()
             }
         }
@@ -324,13 +321,12 @@ object TsResolver {
         }
         val q = ref.qualifier
         if (q != null) {
-            val space = when {
-                parent?.node?.elementType == E.TYPE_REFERENCE -> Space.TYPE
-                else -> Space.ANY
-            }
-            return TsTypes.members(TsTypes.qualifierTy(q), name).map { it.first }.filter { TsScopes.matches(it, space) }
+            val space = if (parent?.node?.elementType == E.TYPE_REFERENCE) Space.TYPE else Space.ANY
+            val qualifierTy = TsTypes.qualifierTy(q)
+            return TsTypes.members(qualifierTy, name).map { it.first }.filter { TsScopes.matches(it, space) }
         }
-        return resolveName(name, ref, spaceOf(ref))
+        val space = spaceOf(ref)
+        return resolveName(name, ref, space)
     }
 
     private fun injected(
@@ -352,17 +348,21 @@ object TsResolver {
         return TsModules.targets(spec).firstOrNull()
     }
 
+    /** `const { a } = require("x")`: the members of the module that [binding] takes. */
+    private fun requiredMembers(binding: TsNamedDecl): List<PsiElement> {
+        val pattern = binding.parent?.takeIf { it.node.elementType == E.OBJECT_PATTERN } ?: return emptyList()
+        val variable = pattern.parent as? TsElement ?: return emptyList()
+        if (variable.type != E.VARIABLE || required(variable) == null) return emptyList()
+        val patternTy = TsTypes.patternTy(pattern)
+        return TsTypes.members(patternTy, binding.name ?: "").map { TsTypes.declarationOf(it.first) }
+    }
+
     /** `T` in a type is a type; `A` in `A.B` is a namespace inside a type, a value inside an expression. */
     private fun spaceOf(ref: TsReferenceExpr): Space {
         var top: PsiElement = ref
         while (top.parent is TsReferenceExpr) top = top.parent
         return when (top.parent?.node?.elementType) {
-            E.TYPE_REFERENCE -> {
-                when {
-                    top == ref -> Space.TYPE
-                    else -> Space.ANY
-                }
-            }
+            E.TYPE_REFERENCE -> if (top == ref) Space.TYPE else Space.ANY
             E.IMPORT_EQUALS -> Space.ANY
             else -> Space.VALUE
         }
@@ -457,10 +457,7 @@ object TsScopes {
     fun declaredBy(statement: PsiElement): List<PsiElement> = when (statement.node?.elementType) {
         E.VAR_STATEMENT -> {
             statement.children.filter { it.node.elementType == E.VARIABLE }.flatMap { v ->
-                when {
-                    (v as TsNamedDecl).nameIdentifier != null -> listOf(v)
-                    else -> mutableListOf<PsiElement>().also { bindings(v, it) }
-                }
+                if ((v as TsNamedDecl).nameIdentifier != null) listOf(v) else mutableListOf<PsiElement>().also { bindings(v, it) }
             }
         }
         E.FUNCTION_DECLARATION, E.CLASS_DECLARATION, E.INTERFACE_DECLARATION, E.TYPE_ALIAS, E.ENUM_DECLARATION, E.NAMESPACE_DECLARATION,

@@ -94,10 +94,7 @@ class TsLexer(
         advance()
     }
 
-    private fun ch(i: Int = 0): Char = when {
-        pos + i < end -> buf[pos + i]
-        else -> '\u0000'
-    }
+    private fun ch(i: Int = 0): Char = if (pos + i < end) buf[pos + i] else '\u0000'
 
     /** `&`, `&&`, `&=`, `&&=` (same for `|`). */
     private fun doubled(
@@ -201,12 +198,12 @@ class TsLexer(
                 }
             }
             '!' -> {
-                return when {
-                    ch(1) == '=' -> op(withOptionalEq(2))
-                    else -> {
-                        pos++
-                        T.EXCL
-                    }
+                return if (ch(1) == '=') {
+                    val length = withOptionalEq(2)
+                    op(length)
+                } else {
+                    pos++
+                    T.EXCL
                 }
             }
             '?' -> {
@@ -223,15 +220,12 @@ class TsLexer(
                 }
             }
             '.' -> {
-                return when {
-                    ch(1) == '.' && ch(2) == '.' -> {
-                        pos += 3
-                        T.ELLIPSIS
-                    }
-                    else -> {
-                        pos++
-                        T.DOT
-                    }
+                return if (ch(1) == '.' && ch(2) == '.') {
+                    pos += 3
+                    T.ELLIPSIS
+                } else {
+                    pos++
+                    T.DOT
                 }
             }
             '*' -> {
@@ -305,10 +299,7 @@ class TsLexer(
                 return T.LBRACE
             }
             '<' -> {
-                val kind = when {
-                    ch(1) == '/' -> JSX_CLOSE
-                    else -> JSX_TAG
-                }
+                val kind = if (ch(1) == '/') JSX_CLOSE else JSX_TAG
                 stack += intArrayOf(kind, 0)
                 pos++
                 return T.LT

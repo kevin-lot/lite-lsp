@@ -62,9 +62,12 @@ object TsConfigs {
             .obj(o, "paths")
             ?.entrySet()
             ?.map { (k, v) ->
-                val targets = when {
-                    v.isJsonArray -> v.asJsonArray.mapNotNull { it.takeIf { e -> e.isJsonPrimitive }?.asString }
-                    else -> emptyList()
+                val targets = if (v.isJsonArray) {
+                    v.asJsonArray.mapNotNull {
+                        it.takeIf { e -> e.isJsonPrimitive }?.asString
+                    }
+                } else {
+                    emptyList()
                 }
                 k to targets
             }
@@ -97,10 +100,7 @@ object TsModules {
     private val CONDITIONS = listOf("types", "typings", "import", "module", "node", "require", "default")
 
     /** The statements of a module: a file, an ambient module or a namespace (their block). */
-    fun body(module: PsiElement): PsiElement? = when (module) {
-        is PsiFile -> module
-        else -> (module as? TsElement)?.child(E.MODULE_BLOCK)
-    }
+    fun body(module: PsiElement): PsiElement? = if (module is PsiFile) module else (module as? TsElement)?.child(E.MODULE_BLOCK)
 
     /** Declarations of [module] exported as [name] (`"default"` for the default export). */
     fun exports(
@@ -156,14 +156,7 @@ object TsModules {
         val file = when {
             spec.startsWith("./") || spec.startsWith("../") || spec == "." || spec == ".." -> resolvePath(dir, spec)
             spec.startsWith("/") -> {
-                vf.fileSystem.findFileByPath(spec)?.let {
-                    when {
-                        it.isDirectory -> directory(it)
-                        else -> it
-                    }
-                }
-                ?:
-                resolvePath(dir, spec)
+                vf.fileSystem.findFileByPath(spec)?.let { if (it.isDirectory) directory(it) else it } ?: resolvePath(dir, spec)
             }
             else -> configured(from, vf, spec) ?: bare(from, dir, spec)
         }
@@ -190,17 +183,12 @@ object TsModules {
         spec: String,
     ): VirtualFile? {
         val parts = spec.removePrefix("node:").split('/')
-        val name = when {
-            spec.startsWith("@") && parts.size > 1 -> parts[0] + "/" + parts[1]
-            else -> parts[0]
-        }
+        val name = if (spec.startsWith("@") && parts.size > 1) parts[0] + "/" + parts[1] else parts[0]
         val sub = spec.removePrefix("node:").removePrefix(name).removePrefix("/")
-        val root = TsEnvironments.getInstance(from.project).projectRoot(from.originalFile.virtualFile ?: return null)
-        val typesName = "@types/" +
-            when {
-                name.startsWith("@") -> name.substring(1).replace("/", "__")
-                else -> name
-            }
+        val file = from.originalFile.virtualFile ?: return null
+        val root = TsEnvironments.getInstance(from.project).projectRoot(file)
+        val typesPackage = if (name.startsWith("@")) name.substring(1).replace("/", "__") else name
+        val typesName = "@types/$typesPackage"
         var d: VirtualFile? = dir
         while (d != null) {
             // typings first: the package's own, else its @types package, else its JavaScript
@@ -228,7 +216,10 @@ object TsModules {
         val path = left.text.replace(" ", "")
         when {
             path == "module.exports" && name == "default" -> out += valueTargets(right)
-            path == "module.exports" -> out += TsTypes.members(TsTypes.exprTy(right), name).map { TsTypes.declarationOf(it.first) }
+            path == "module.exports" -> {
+                val rightTy = TsTypes.exprTy(right)
+                out += TsTypes.members(rightTy, name).map { TsTypes.declarationOf(it.first) }
+            }
             path == "module.exports.$name" || path == "exports.$name" -> out += left
         }
     }
@@ -254,16 +245,12 @@ object TsModules {
     ): VirtualFile? {
         val config = TsConfigs.of(from.project, vf) ?: return null
         for ((pattern, targets) in config.paths) {
-            val star = pattern.indexOf('*')
-            val captured = when {
-                star < 0 && spec == pattern -> ""
-                star < 0 -> continue
-                spec.startsWith(pattern.substring(0, star)) &&
-                    spec.endsWith(pattern.substring(star + 1)) &&
-                    spec.length >= pattern.length - 1 -> spec.substring(star, spec.length - (pattern.length - star - 1))
-                else -> continue
+            val exact = '*' !in pattern && spec == pattern
+            val captured = if (exact) "" else starMatch(pattern, spec) ?: continue
+            for (t in targets) {
+                val target = t.replace("*", captured)
+                resolvePath(config.pathsBase, target)?.let { return it }
             }
-            for (t in targets) resolvePath(config.pathsBase, t.replace("*", captured))?.let { return it }
         }
         return config.baseUrl?.let { resolvePath(it, spec) }
     }
@@ -283,7 +270,10 @@ object TsModules {
         val expr = st.children.lastOrNull { it is TsElement } ?: return
         when {
             name == "default" -> out += valueTargets(expr)
-            !st.hasToken(T.kw("default")) -> out += TsTypes.members(TsTypes.exprTy(expr), name).map { it.first }
+            !st.hasToken(T.kw("default")) -> {
+                val exprTy = TsTypes.exprTy(expr)
+                out += TsTypes.members(exprTy, name).map { it.first }
+            }
         }
     }
 
@@ -312,7 +302,8 @@ object TsModules {
             val declared = declaring.flatMap { (i, st) ->
                 exportedBy(st as TsElement, implicit).map { (key, d) -> key to IndexedValue(i, d) }
             }
-            ExportIndex(declared.groupBy({ it.first }, { it.second }), computed)
+            val byName = declared.groupBy({ it.first }, { it.second })
+            ExportIndex(byName, computed)
         }
     }
 
@@ -353,13 +344,8 @@ object TsModules {
         if (obj.keySet().any { it.startsWith(".") }) {
             obj.get(sub)?.let { return condition(it) }
             for ((key, value) in obj.entrySet()) {
-                val star = key.indexOf('*')
-                if (star < 0) continue
-                val prefix = key.substring(0, star)
-                val suffix = key.substring(star + 1)
-                if (sub.length >= prefix.length + suffix.length && sub.startsWith(prefix) && sub.endsWith(suffix)) {
-                    return condition(value)?.replace("*", sub.substring(prefix.length, sub.length - suffix.length))
-                }
+                val captured = starMatch(key, sub) ?: continue
+                return condition(value)?.replace("*", captured)
             }
             return null
         }
@@ -382,14 +368,14 @@ object TsModules {
         json: JsonObject,
         sub: String,
     ): VirtualFile? {
-        val subpath = when {
-            sub.isEmpty() -> "."
-            else -> "./$sub"
-        }
+        val subpath = if (sub.isEmpty()) "." else "./$sub"
         json.get("exports")?.let { exports -> exportTarget(exports, subpath)?.let { t -> resolvePath(pkg, t)?.let { return it } } }
         if (sub.isNotEmpty()) return resolvePath(pkg, sub)
         for (key in listOf("types", "typings", "module", "main")) {
-            TsJsonFiles.string(json, key)?.let { t -> resolvePath(pkg, t.removePrefix("./").let { "./$it" })?.let { return it } }
+            TsJsonFiles.string(json, key)?.let { t ->
+                val relative = "./" + t.removePrefix("./")
+                resolvePath(pkg, relative)?.let { return it }
+            }
         }
         return null
     }
@@ -412,9 +398,8 @@ object TsModules {
         for ((js, tsList) in JS_TO_TS) {
             if (rel.endsWith(js)) {
                 for (ts in tsList) {
-                    base.findFileByRelativePath(rel.removeSuffix(js) + ts)?.let {
-                        return it
-                    }
+                    val candidate = rel.removeSuffix(js) + ts
+                    base.findFileByRelativePath(candidate)?.let { return it }
                 }
             }
         }
@@ -422,6 +407,19 @@ object TsModules {
         if (exact != null && !exact.isDirectory && isSource(exact)) return exact
         for (ext in SOURCE_EXTENSIONS) base.findFileByRelativePath(rel + ext)?.takeIf { !it.isDirectory }?.let { return it }
         return exact?.takeIf { it.isDirectory }?.let { directory(it) }
+    }
+
+    /** What the one `*` of [pattern] matches in [text]; null when [pattern] has no `*` or [text] does not match it. */
+    private fun starMatch(
+        pattern: String,
+        text: String,
+    ): String? {
+        val star = pattern.indexOf('*')
+        if (star < 0) return null
+        val prefix = pattern.substring(0, star)
+        val suffix = pattern.substring(star + 1)
+        if (text.length < prefix.length + suffix.length || !text.startsWith(prefix) || !text.endsWith(suffix)) return null
+        return text.substring(prefix.length, text.length - suffix.length)
     }
 
     private fun valueTargets(expr: PsiElement): List<PsiElement> {

@@ -86,7 +86,7 @@ class TsHighlightingAnnotator : Annotator {
             E.PROPERTY to TsColors.PROPERTY,
             E.PARAMETER to TsColors.PARAMETER,
         )
-        val PRIMITIVE_TYPES = setOf("string", "number", "boolean", "bigint", "symbol", "object", "any", "unknown", "never", "undefined")
+        val PRIMITIVE_TYPES = TsReferenceExpr.BUILTIN_TYPES - "void"
     }
 
     override fun annotate(
@@ -172,25 +172,24 @@ class TsSyntaxHighlighter(
     override fun getHighlightingLexer(): Lexer = TsLexer(jsx)
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
-        return pack(
-            when (t) {
-                in T.KEYWORD_SET -> TsColors.KEYWORD
-                T.NUMBER -> TsColors.NUMBER
-                in T.STRINGS -> TsColors.STRING
-                T.REGEX -> TsColors.REGEX
-                T.LINE_COMMENT -> TsColors.LINE_COMMENT
-                T.BLOCK_COMMENT -> TsColors.BLOCK_COMMENT
-                T.DOC_COMMENT -> TsColors.DOC_COMMENT
-                T.LBRACE, T.RBRACE -> TsColors.BRACES
-                T.LBRACKET, T.RBRACKET -> TsColors.BRACKETS
-                T.LPAR, T.RPAR -> TsColors.PARENTHESES
-                T.COMMA -> TsColors.COMMA
-                T.SEMICOLON -> TsColors.SEMICOLON
-                T.DOT -> TsColors.DOT
-                in T.OPERATORS -> TsColors.OPERATOR
-                else -> null
-            },
-        )
+        val color = when (t) {
+            in T.KEYWORD_SET -> TsColors.KEYWORD
+            T.NUMBER -> TsColors.NUMBER
+            in T.STRINGS -> TsColors.STRING
+            T.REGEX -> TsColors.REGEX
+            T.LINE_COMMENT -> TsColors.LINE_COMMENT
+            T.BLOCK_COMMENT -> TsColors.BLOCK_COMMENT
+            T.DOC_COMMENT -> TsColors.DOC_COMMENT
+            T.LBRACE, T.RBRACE -> TsColors.BRACES
+            T.LBRACKET, T.RBRACKET -> TsColors.BRACKETS
+            T.LPAR, T.RPAR -> TsColors.PARENTHESES
+            T.COMMA -> TsColors.COMMA
+            T.SEMICOLON -> TsColors.SEMICOLON
+            T.DOT -> TsColors.DOT
+            in T.OPERATORS -> TsColors.OPERATOR
+            else -> null
+        }
+        return pack(color)
     }
 }
 
@@ -198,7 +197,10 @@ class TsSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
     override fun getSyntaxHighlighter(
         project: Project?,
         virtualFile: VirtualFile?,
-    ): SyntaxHighlighter = TsSyntaxHighlighter(TsFile.hasJsx(virtualFile?.name))
+    ): SyntaxHighlighter {
+        val jsx = TsFile.hasJsx(virtualFile?.name)
+        return TsSyntaxHighlighter(jsx)
+    }
 }
 
 object TsColors {

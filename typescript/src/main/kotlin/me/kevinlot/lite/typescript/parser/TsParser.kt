@@ -345,10 +345,7 @@ open class TsParser(
     /** `x =>`, `async x =>`, `(…) =>`, `(…): T =>`, `<T>(…) =>` (not in JSX files). */
     private fun arrowFunction(): Boolean {
         val async = atSoft("async") && !newlineBeforeNext() && la(1).let { it == T.IDENTIFIER || it == T.LPAR || it == T.LT }
-        val o = when {
-            async -> 1
-            else -> 0
-        }
+        val o = if (async) 1 else 0
         val first = la(o)
         val simple = (first == T.IDENTIFIER || first == T.kw("yield") || first == T.kw("await")) && la(o + 1) == T.ARROW
         val parens = first == T.LPAR && parenArrowAhead(o)
@@ -652,10 +649,7 @@ open class TsParser(
                 advance()
                 if (atSoft("as")) {
                     soft()
-                    when {
-                        at(T.STRING) -> advance()
-                        else -> expectIdent()
-                    }
+                    if (!eat(T.STRING)) expectIdent()
                 }
                 fromClause()
                 semi()
@@ -929,10 +923,7 @@ open class TsParser(
                 while (at(T.DOT)) {
                     r = r.precede()
                     advance()
-                    when {
-                        at(T.IDENTIFIER) -> advance()
-                        else -> b.error("name expected")
-                    }
+                    if (!eat(T.IDENTIFIER)) b.error("name expected")
                     r.done(E.REFERENCE)
                 }
                 if (eat(T.COLON)) {
@@ -1414,10 +1405,7 @@ open class TsParser(
         while (at(T.DOT) || at(T.LBRACKET)) {
             when {
                 eat(T.DOT) -> {
-                    when {
-                        at(T.PRIVATE_NAME) -> advance()
-                        else -> expectIdent()
-                    }
+                    if (!eat(T.PRIVATE_NAME)) expectIdent()
                     c.done(E.REFERENCE)
                 }
                 else -> {
@@ -1886,10 +1874,7 @@ open class TsParser(
             }
             if (atSoft("as")) {
                 soft()
-                when {
-                    at(T.STRING) -> advance()
-                    else -> expectIdent()
-                }
+                if (!eat(T.STRING)) expectIdent()
             }
             s.done(type)
             if (!eat(T.COMMA)) break

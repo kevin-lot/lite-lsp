@@ -117,7 +117,6 @@ object TsTokens {
     val COMMENTS = TokenSet.create(LINE_COMMENT, BLOCK_COMMENT, DOC_COMMENT)
     val WHITESPACES = TokenSet.create(TokenType.WHITE_SPACE)
     val STRINGS = TokenSet.create(STRING, TEMPLATE_FULL, TEMPLATE_HEAD, TEMPLATE_MIDDLE, TEMPLATE_TAIL)
-    val TEMPLATES = TokenSet.create(TEMPLATE_FULL, TEMPLATE_HEAD, TEMPLATE_MIDDLE, TEMPLATE_TAIL)
     val OPERATORS = TokenSet.create(
         LT,
         GT,

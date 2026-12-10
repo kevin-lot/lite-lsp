@@ -66,10 +66,7 @@ open class TsNamedDecl(
         val NAME_TOKENS = TokenSet.create(T.IDENTIFIER, T.STRING, T.NUMBER, T.PRIVATE_NAME)
         val MEMBERS = TokenSet.create(E.PROPERTY, E.METHOD)
 
-        fun unquote(s: String) = when {
-            s.length >= 2 && (s[0] == '"' || s[0] == '\'') -> s.substring(1, s.length - 1)
-            else -> s
-        }
+        fun unquote(s: String) = if (s.length >= 2 && (s[0] == '"' || s[0] == '\'')) s.substring(1, s.length - 1) else s
     }
 
     val isDefault: Boolean get() = hasModifier("default")
@@ -115,15 +112,19 @@ open class TsNamedDecl(
 
     override fun setName(name: String): PsiElement {
         val id = nameIdentifier ?: throw IncorrectOperationException("No name")
-        if (id.node.elementType == T.IDENTIFIER) id.replace(TsPsiFactory(project).identifier(name))
+        if (id.node.elementType == T.IDENTIFIER) {
+            val identifier = TsPsiFactory(project).identifier(name)
+            id.replace(identifier)
+        }
         return this
     }
 
     private fun isTopLevelPrivate(file: TsFile): Boolean {
         if (isExported || file.isDeclarationFile) return false
-        val statement = when {
-            type == E.VARIABLE || type == E.BINDING -> PsiTreeUtil.findFirstParent(this) { it.node?.elementType == E.VAR_STATEMENT }
-            else -> this
+        val statement = if (type == E.VARIABLE || type == E.BINDING) {
+            PsiTreeUtil.findFirstParent(this) { it.node?.elementType == E.VAR_STATEMENT }
+        } else {
+            this
         }
         if (statement?.parent != file) return false
         if ((statement as? TsElement)?.hasModifier("export") == true) return false
@@ -199,18 +200,17 @@ class TsPsiFactory(
 class TsReferenceExpr(
     node: ASTNode,
 ) : TsElement(node) {
-    private companion object {
-        val REF_NAMES = TokenSet.create(T.IDENTIFIER, T.PRIVATE_NAME)
+    companion object {
+        /** The names of the type language's own types: keywords where a type is named, never references. */
         val BUILTIN_TYPES =
             setOf("string", "number", "boolean", "bigint", "symbol", "object", "any", "unknown", "never", "undefined", "void")
+
+        private val REF_NAMES = TokenSet.create(T.IDENTIFIER, T.PRIVATE_NAME)
     }
 
     val nameElement: PsiElement? get() = node.getChildren(REF_NAMES).lastOrNull()?.psi
 
-    val qualifier: PsiElement? get() = when {
-        hasToken(T.DOT) || hasToken(T.QUEST_DOT) -> firstChild?.takeIf { it is TsElement }
-        else -> null
-    }
+    val qualifier: PsiElement? get() = if (hasToken(T.DOT) || hasToken(T.QUEST_DOT)) firstChild?.takeIf { it is TsElement } else null
 
     val referencedName: String? get() = nameElement?.text
 
