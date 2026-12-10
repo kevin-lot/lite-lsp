@@ -17,11 +17,12 @@ class BufManifests : BuildManifests() {
     override val manifests = setOf("buf.yaml")
 
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {
-        val own = ModuleRoots(sources = manifest.parent.dirs(""))
+        val ownDir = manifest.parent.dirs("")
+        val own = ModuleRoots(sources = ownDir)
         val text = LiteFiles.loadText(manifest) ?: return own
         val modules = MODULES.find(text)?.groupValues?.get(1) ?: return own
-        return ModuleRoots(
-            sources = manifest.parent.dirs(PATH.findAll(modules).map { it.groupValues[1].removePrefix("./").trimEnd('/') }.toList()),
-        )
+        val paths = PATH.findAll(modules).map { it.groupValues[1].removePrefix("./").trimEnd('/') }.toList()
+        val moduleDirs = manifest.parent.dirs(paths)
+        return ModuleRoots(sources = moduleDirs)
     }
 }
