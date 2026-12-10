@@ -1,30 +1,47 @@
-# Builds and tests every push and pull request. A pushed tag v<version> becomes a GitHub release: the plugin zip and the
-# updatePlugins.xml an IDE reads to update it (README, "Install"). The version is the tag's (git describe, build.gradle.kts).
-concurrency:
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
-  group: ${{ github.workflow }}-${{ github.ref }}
+# Checks each pull request and each push to main. The Release workflow calls it on the tagged
+# commit (release.yml).
+# Keys are in alphabetical order, except: `jobs` is the last top-level key, and a job comes after
+# the jobs in its needs. Steps keep their execution order.
 
-# every `run:` step: bash -eo pipefail, on every runner
+# A new push to a pull request stops its old run. Each run of `main` and of a release has its
+# own group: GitHub keeps only one pending run in a group, and a new pending run replaces it.
+concurrency:
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: >-
+    ${{ github.workflow }}-${{
+    github.event_name == 'pull_request' && github.ref || github.run_id }}
+
+# Each `run:` step: bash -eo pipefail, on each runner.
 defaults:
   run:
     shell: bash
+
+env:
+  # Install only the files of mise.lock, with their checksums, in each step of jdx/mise-action.
+  # mise.lock also has the tools of the Hardening tasks: mise lock reads the includes of mise.toml.
+  MISE_LOCKED: "1"
 
 name: CI
 
 on:
   pull_request:
   push:
+    # main only: the Release workflow runs the CI on a tag.
     branches: [main]
-    tags: ['v*']
+  # The Release workflow runs the full CI on the tagged commit. It reads the version of the
+  # plugin.
+  workflow_call:
+    outputs:
+      version:
+        value: ${{ jobs.check.outputs.version }}
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  # Lint of the workflows and of the shell of their steps (actionlint, shellcheck), their security (zizmor,
-  # .github/zizmor.yml) and the known vulnerabilities of the locked
-  # dependencies (osv-scanner, osv-scanner.toml): the tools of mise.toml, checked against mise.lock
+  # The known vulnerabilities of the locked dependencies (mise run audit, osv-scanner.toml). A new
+  # advisory makes the CI red: update the dependency, or accept the advisory.
   audit:
     runs-on: ubuntu-latest
     steps:
@@ -32,62 +49,51 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
-        env:
-          # install only the files of mise.lock, with their checksums (rule mise-lock of Hardening)
-          MISE_LOCKED: "1"
         with:
           cache: false
-          install_args: actionlint osv-scanner shellcheck zizmor
-      # .github/actionlint.yaml leaves out the files that gh aw generates
-      - name: Lint the workflows and their shell
-        run: actionlint
-      # the token reads the tags and advisories of the actions (impostor commits, known vulnerabilities). Not the
-      # workflows of playground/, test files of the plugin
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        name: Lint the security of the workflows
-        run: zizmor --format=github .github/workflows
-      # every gradle.lockfile, not the test projects of playground/
-      - name: Scan the locked dependencies
-        run: osv-scanner scan source --config=osv-scanner.toml --format=gh-annotations --recursive --x-exclude=playground .
+          install_args: osv-scanner
+      - name: Audit
+        run: mise run audit
     timeout-minutes: 10
 
-  build:
+  # The workflows, then the tests and the build of the plugin (mise run check).
+  check:
     outputs:
       version: ${{ steps.plugin.outputs.version }}
     runs-on: ubuntu-latest
     steps:
-      # the whole history: the version is described from the last tag. No token in .git/config: the build runs the
-      # code of a pull request, and no step pushes with git
+      # The whole history: the version is described from the last tag. No token in .git/config:
+      # the build runs the code of a pull request, and no step pushes with git.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      # Java 25 from mise.toml, as on a developer machine (JAVA_HOME runs Gradle and is the toolchain)
+      # Java 25 from mise.toml, as on a developer computer (JAVA_HOME runs Gradle and is the
+      # toolchain).
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
-        env:
-          # install only the files of mise.lock, with their checksums (rule mise-lock of Hardening)
-          MISE_LOCKED: "1"
-      # the IntelliJ IDEA of `platformVersion` (a 1.6 GB archive) is downloaded once, then restored from the cache (the Gradle
-      # home: 3.7 GB). `basic`: the open source (MIT) cache over actions/cache; the default, `enhanced`, is a proprietary
-      # component under Gradle's terms of use
+      # The IntelliJ IDEA of `platformVersion` (a 1.6 GB archive) is downloaded once, then restored
+      # from the cache (the Gradle home: 3.7 GB). `basic`: the open source (MIT) cache over
+      # actions/cache. The default, `enhanced`, is a proprietary component under the terms of
+      # Gradle.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-provider: basic
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
-      # updatePlugins.xml points at the zip of the release v<version> (the release job publishes both). A virtual
-      # display (xvfb) for the tests that open Swing components (the Markdown preview); --continue: every module reports.
-      - name: Test and build the plugin
-        run: >-
-          xvfb-run --auto-servernum ./gradlew --continue --no-daemon buildPlugin pluginRepository test
-          "--project-prop=pluginUrl=https://github.com/$GITHUB_REPOSITORY/releases/download/v{version}/lite-{version}.zip"
+      # updatePlugins.xml points at the zip of the release v<version> (the Release workflow
+      # publishes both). A virtual display (xvfb) for the tests that open Swing components (the
+      # Markdown preview). The token lets zizmor read the tags and the advisories of the actions.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ORG_GRADLE_PROJECT_pluginUrl: https://github.com/${{ github.repository }}/releases/download/v{version}/lite-{version}.zip
+        name: Check
+        run: xvfb-run --auto-servernum mise run check
       - id: plugin
         name: Plugin version
         run: |
-          # no zip stops the step, as `ls` did
+          # No zip stops the step.
           shopt -s failglob
           zips=(build/distributions/lite-*.zip)
-          # an old zip next to the new one would give the release a wrong version
+          # An old zip next to the new one would give the release a wrong version.
           if (( ${#zips[@]} != 1 )); then
             echo "::error::${#zips[@]} plugin zips: ${zips[*]}"
             exit 1
@@ -108,8 +114,9 @@ jobs:
           path: '*/build/reports/tests/test/'
     timeout-minutes: 90
 
-  # the rules of Hardening (the submodule tools/hardening, from the checkout): ktlint with its rule set, the managed
-  # files, zizmor, mise.lock. The same as `mise run hardening:check` on a developer machine
+  # The rules of Hardening (the submodule tools/hardening, from the checkout): ktlint with its
+  # rule set, the managed files, the workflows, the shell scripts, mise.lock. The same as
+  # `mise run hardening:check` on a developer computer.
   hardening:
     runs-on: ubuntu-latest
     steps:
@@ -117,15 +124,14 @@ jobs:
         with:
           persist-credentials: false
           submodules: true
-      # Java 25 builds the rule set; ktlint, yq and zizmor come from the tasks of Hardening (mise.lock has them)
+      # Java 25 builds the rule set. The tasks of Hardening install their own tools (mise.lock
+      # has them).
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
-        env:
-          # install only the files of mise.lock, with their checksums (rule mise-lock of Hardening)
-          MISE_LOCKED: "1"
         with:
           cache: false
           install_args: java
-      # the Gradle home of the rule set build (its wrapper and the ktlint libraries), restored from the cache of main
+      # The Gradle home of the build of the rule set (its wrapper and the ktlint libraries),
+      # restored from the cache of main.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-provider: basic
@@ -134,40 +140,21 @@ jobs:
         run: mise run hardening:check
     timeout-minutes: 20
 
-  release:
-    env:
-      GH_TOKEN: ${{ github.token }}
-      VERSION: ${{ needs.build.outputs.version }}
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    # the rules of Hardening hold for a published plugin too; not the audit: an advisory published after the merge
-    # must not block the tag of a commit that passed
-    needs: [build, hardening]
-    permissions:
-      contents: write
+  # The only check that the ruleset of main needs, so a new job needs no change of the ruleset.
+  # It always runs and fails if a job did not pass: a skipped required check counts as a pass.
+  check-all-jobs:
+    if: always()
+    needs: [audit, check, hardening]
     runs-on: ubuntu-latest
     steps:
-      # no token in .git/config: `gh` takes GH_TOKEN, and git only reads the tags
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: plugin
-      - name: Release
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        name: Every job passed
         run: |
-          # the build described the tag itself: a tag such as v1.2 or v1.2.3-rc, not the version, stops here
-          if [[ "v$VERSION" != "$GITHUB_REF_NAME" ]]; then
-            echo "::error::tag $GITHUB_REF_NAME, version $VERSION"
-            exit 1
-          fi
-          zip="lite-$VERSION.zip"
-          previous=$(git describe --abbrev=0 --match 'v*' --tags "$GITHUB_REF_NAME^" 2>/dev/null || true)
-          # the commits since the previous release (the first release: its own commit)
-          range=(--max-count=1)
-          if [[ -n "$previous" ]]; then
-            range=("$previous..$GITHUB_REF_NAME")
-          fi
-          git log --format='- %s' "${range[@]}" >notes.md
-          gh release create "$GITHUB_REF_NAME" "$zip" updatePlugins.xml --latest --notes-file notes.md \
-            --title "Lite $VERSION" --verify-tag
+          echo "Results: ${RESULTS}"
+          for result in ${RESULTS}; do
+            if [[ "${result}" != success ]]; then
+              exit 1
+            fi
+          done
+    timeout-minutes: 5

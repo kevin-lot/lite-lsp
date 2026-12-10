@@ -4,6 +4,9 @@
 ./gradlew test                       # core and every language
 ./gradlew buildPlugin                # build/distributions/lite-<version>.zip
 ./gradlew runIde                     # sandbox IDE
+mise run check                       # lint of the workflows, then test and build: the same as the CI
+mise run audit                       # known vulnerabilities of the locked dependencies
+mise run check-tag v0.49.0           # checks a release tag before its push
 ```
 
 Gradle runs on Java 25, which is also the toolchain: the committed [`mise.toml`](../mise.toml) pins it (a full
@@ -22,12 +25,17 @@ Kotlin style: ktlint with the rule set of [Hardening](https://github.com/kevin-l
 The version is the last tag `v<version>`, described by git (`build.gradle.kts`): `0.49.0` on the tag, then
 `0.49.0-3-gabc1234` three commits later, `0.0.0` without a tag. No file holds it.
 
-CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)): every push and pull request runs `test buildPlugin`, the
-lint of the workflows and of the shell of their steps ([actionlint](https://github.com/rhysd/actionlint), with
-shellcheck), and the security lint of the workflows ([zizmor](https://docs.zizmor.sh), its exceptions with their reason in
-[`.github/zizmor.yml`](../.github/zizmor.yml)). A pushed tag `v<version>` becomes the release `v<version>`: the plugin zip and the
-`updatePlugins.xml` that IDEs read to update it (the `pluginRepository` task of `build.gradle.kts`). Pushing the tag is
-what publishes: `git tag v0.49.0 && git push origin v0.49.0`.
+CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)): each pull request and each push to `main` runs
+`mise run check` (the lint of the workflows with [actionlint](https://github.com/rhysd/actionlint) and
+[zizmor](https://docs.zizmor.sh), its exceptions with their reason in [`.github/zizmor.yml`](../.github/zizmor.yml), then
+`test buildPlugin`), `mise run audit` and `mise run hardening:check`. The job `check-all-jobs` passes only when every
+job passed: the ruleset of `main` asks only for it.
+
+Release ([`.github/workflows/release.yml`](../.github/workflows/release.yml)): a pushed tag `v<version>` becomes the
+release `v<version>`: the plugin zip and the `updatePlugins.xml` that IDEs read to update it (the `pluginRepository`
+task of `build.gradle.kts`). The workflow checks the tag (`mise run check-tag`: the form `v<major>.<minor>.<patch>`, a
+commit of `main`, a version higher than the last release), runs the full CI on the tagged commit, then publishes.
+Pushing the tag is what publishes: `git tag v0.49.0 && git push origin v0.49.0`.
 
 Each Gradle project pins its resolved dependencies, the transitive ones too, in its `gradle.lockfile`. After a change of
 a version (a dependency, a Gradle plugin, `platformVersion`), `./gradlew lockDependencies --write-locks` writes them
