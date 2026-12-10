@@ -21,6 +21,7 @@ import com.intellij.psi.search.FileTypeIndex
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.IFileElementType
+import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
@@ -57,6 +58,12 @@ abstract class Format(
     val language: Language by lazy { FMT_LANGUAGES.getValue(id) }
 
     val tokens: Map<Cat, IElementType> by lazy { Cat.entries.associateWith { FmtToken(it, language) } }
+
+    /** The tokens of [nameCategories]. */
+    val nameTokens: TokenSet by lazy {
+        val types = nameCategories.map(::token).toTypedArray()
+        TokenSet.create(*types)
+    }
 
     val fileElementType: IFileElementType by lazy { IFileElementType("LITE_${id.uppercase()}_FILE", language) }
     val wordType: IElementType by lazy { FmtElementType("NAME", language) }
@@ -212,26 +219,12 @@ object Fmt {
         files: List<PsiFile>,
         format: Format,
         key: String,
-    ): List<PsiElement> {
-        return files
-            .flatMap { f ->
-                linksAs(f, format).declared(key).mapNotNull { d ->
-                    val leaf = f.findElementAt(d.range.startOffset)
-                    PsiTreeUtil.getParentOfType(leaf, FmtWord::class.java, false) ?: leaf
-                }
-            }
-            .distinct()
-    }
+    ): List<PsiElement> = files.flatMap { f -> linksAs(f, format).declared(key).mapNotNull(f::elementOf) }.distinct()
 
     fun links(file: PsiFile?): Links {
         val f = file as? FmtFile ?: return NO_LINKS
         val linker = f.format.linker ?: return NO_LINKS
-        return CachedValuesManager.getCachedValue(
-            f,
-            LINKS,
-        ) {
-            CachedValueProvider.Result.create(linker.links(f.text, f.name), PsiModificationTracker.MODIFICATION_COUNT)
-        }
+        return cachedLinks(f, linker, LINKS)
     }
 
     /** The project's files of [format], sorted by path and capped. Cached: a resolve must not list the project again. */
@@ -281,6 +274,20 @@ object Fmt {
         }
     }
 
+    private fun cachedLinks(
+        file: PsiFile,
+        linker: Linker,
+        key: Key<CachedValue<Links>>,
+    ): Links {
+        return CachedValuesManager.getCachedValue(
+            file,
+            key,
+        ) {
+            val links = linker.links(file.text, file.name)
+            CachedValueProvider.Result.create(links, PsiModificationTracker.MODIFICATION_COUNT)
+        }
+    }
+
     /** A file of the scope read with [format]'s linker (an included `defaults.conf` is HOCON, whatever its type). */
     private fun linksAs(
         f: PsiFile,
@@ -289,12 +296,7 @@ object Fmt {
         if ((f as? FmtFile)?.format == format) return links(f)
         val linker = format.linker ?: return NO_LINKS
         val key = LINKS_AS.computeIfAbsent(format) { Key.create("lite.fmt.links.${it.id}") }
-        return CachedValuesManager.getCachedValue(
-            f,
-            key,
-        ) {
-            CachedValueProvider.Result.create(linker.links(f.text, f.name), PsiModificationTracker.MODIFICATION_COUNT)
-        }
+        return cachedLinks(f, linker, key)
     }
 }
 
@@ -341,6 +343,12 @@ private class ByOffset<T>(
 
 /** A group its pattern always fills when it matches. */
 internal fun MatchResult.group(index: Int): MatchGroup = checkNotNull(groups[index])
+
+/** The name token that holds [decl], else the leaf where it starts. */
+internal fun PsiFile.elementOf(decl: Decl): PsiElement? {
+    val leaf = findElementAt(decl.range.startOffset)
+    return PsiTreeUtil.getParentOfType(leaf, FmtWord::class.java, false) ?: leaf
+}
 
 /** The folder or the file [vf] is. */
 internal fun PsiManager.findItem(vf: VirtualFile): PsiFileSystemItem? = when {

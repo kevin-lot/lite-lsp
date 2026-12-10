@@ -4,8 +4,8 @@ import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
-import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.formats.config.Yaml
+import java.net.URLDecoder
 
 /*
  * JSON references (`$ref`) of OpenAPI, Swagger, AsyncAPI and JSON Schema: `#/a/b`, `x.yaml#/Error`, `./pet.yaml`, `Pet`.
@@ -56,8 +56,7 @@ object Pointers {
     ): PsiElement? {
         if (file is FmtFile && file.format == Yaml) {
             val decl = Fmt.links(file).declared("key:$pointer").firstOrNull() ?: return null
-            val leaf = file.findElementAt(decl.range.startOffset)
-            return PsiTreeUtil.getParentOfType(leaf, FmtWord::class.java, false) ?: leaf
+            return file.elementOf(decl)
         }
         return EP.extensionList.firstNotNullOfOrNull { it.find(file, pointer) }
     }
@@ -179,6 +178,6 @@ object Pointers {
 
     private fun decode(s: String): String {
         if ('%' !in s) return s
-        return runCatching { java.net.URLDecoder.decode(s.replace("+", "%2B"), Charsets.UTF_8) }.getOrDefault(s)
+        return runCatching { URLDecoder.decode(s.replace("+", "%2B"), Charsets.UTF_8) }.getOrDefault(s)
     }
 }

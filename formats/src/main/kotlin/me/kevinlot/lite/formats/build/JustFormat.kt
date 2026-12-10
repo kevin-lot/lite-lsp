@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats.build
 
 import com.intellij.openapi.util.TextRange
+import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
@@ -233,7 +234,7 @@ object Just : Format("Just", "Just", "just") {
             if (!path.startsWith("mod:")) return super.resolvePath(file, path)
             val p = path.removePrefix("mod:")
             val found = super.resolvePath(file, p) ?: super.resolvePath(file, "$p.just")
-            val dir = (found as? com.intellij.psi.PsiDirectory) ?: return found ?: super.resolvePath(file, p)
+            val dir = (found as? PsiDirectory) ?: return found ?: super.resolvePath(file, p)
             return listOf("mod.just", "justfile", "Justfile", ".justfile").firstNotNullOfOrNull { dir.findFile(it) } ?: dir
         }
 

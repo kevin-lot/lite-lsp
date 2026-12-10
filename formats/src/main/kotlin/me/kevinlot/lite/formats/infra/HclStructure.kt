@@ -116,11 +116,6 @@ class HclFile(
         return text.subSequence(attribute.offset, lineEnd(attribute.offset, text)).toString().substringAfter('=').trim()
     }
 
-    // From the attribute name to the end of its value: the closing bracket of what it opens, or the line.
-    fun valueRange(attribute: HclAttribute): IntRange {
-        return attribute.offset..(opener(attribute)?.let(::closing) ?: (lineEnd(attribute.offset, text) - 1))
-    }
-
     private fun closing(open: Int): Int {
         return (open until text.length)
             .asSequence()
@@ -140,10 +135,6 @@ class HclFile(
     }
 
     private fun depthAt(offset: Int): Int = depths[offset]
-
-    private fun opener(attribute: HclAttribute): Int? {
-        return (attribute.offset until lineEnd(attribute.offset, text)).firstOrNull { mask[it] && text[it] in "{[(" }
-    }
 
     private fun topLevelBlocks(): List<HclBlock> {
         return buildList {

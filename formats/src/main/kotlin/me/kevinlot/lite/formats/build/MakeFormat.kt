@@ -27,6 +27,7 @@ import me.kevinlot.lite.formats.group
 import me.kevinlot.lite.formats.infra.lineEnd
 import me.kevinlot.lite.formats.range
 import me.kevinlot.lite.formats.ranges
+import java.util.regex.Pattern
 
 /**
  * GNU Make: a variable use → its assignment or `define`; a prerequisite → its rule or source file; `include` → the file.
@@ -124,11 +125,7 @@ object Make : Format("Make", "Makefile", "mk") {
         ),
         Rule("""(?<![^\n])$NAME(?=\s*(?:::=|:::=|:=|\?=|\+=|!=|=))""", Cat.DECL),
         Rule("""(?<![^\n])[^\s:=#.][^:=#\n]*?(?=:(?!=))""", Cat.DECL),
-        Rule(
-            """(?<=\b(?:define|ifdef|ifndef|undefine|export|unexport)[ \t])$NAME(?=\s*$)""",
-            Cat.VARIABLE,
-            flags = java.util.regex.Pattern.MULTILINE,
-        ),
+        Rule("""(?<=\b(?:define|ifdef|ifndef|undefine|export|unexport)[ \t])$NAME(?=\s*$)""", Cat.VARIABLE, flags = Pattern.MULTILINE),
         Rule("""\$\$""", Cat.PUNCT),
         // paths in rules and recipes (`src/main.c`, `main.o`): one token, so that they can be followed
         // possessive groups: a path of 5 000 parts overflowed the stack (SECURITY-REPORT.md, S4)

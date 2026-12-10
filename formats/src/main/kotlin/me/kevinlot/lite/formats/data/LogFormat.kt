@@ -9,7 +9,6 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
-import com.intellij.psi.TokenType
 import com.intellij.psi.impl.FakePsiElement
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
@@ -96,10 +95,7 @@ object Log : Format("Log", "Log", "log") {
             private var current: Cat? = null
 
             override fun next(): IElementType {
-                if (buf[pos].isWhitespace()) {
-                    while (pos < end && buf[pos].isWhitespace()) pos++
-                    return TokenType.WHITE_SPACE
-                }
+                whitespace()?.let { return it }
                 val indented = pos > 0 && buf[pos - 1] != '\n'
                 val from = pos
                 while (pos < end && buf[pos] != '\n') pos++

@@ -2,6 +2,7 @@ package me.kevinlot.lite.formats.infra
 
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.TextRange
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
@@ -272,7 +273,7 @@ object Hcl : Format("Hcl", "HCL", "tf") {
         private fun dependencyUnits(
             file: PsiFile,
             dependency: String,
-        ): List<com.intellij.openapi.vfs.VirtualFile> {
+        ): List<VirtualFile> {
             val parsed = parsed(file)
             val from = file.originalFile.virtualFile ?: return emptyList()
             return parsed
@@ -283,7 +284,7 @@ object Hcl : Format("Hcl", "HCL", "tf") {
 
         private fun folderFiles(
             context: PsiFile,
-            dir: com.intellij.openapi.vfs.VirtualFile?,
+            dir: VirtualFile?,
         ): List<PsiFile> {
             val manager = PsiManager.getInstance(context.project)
             return dir

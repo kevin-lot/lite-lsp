@@ -71,12 +71,7 @@ open class FmtFindUsagesProvider(
     override fun getType(element: PsiElement) = (element as? FmtWord)?.decl?.key?.substringBefore(':') ?: "name"
 
     override fun getWordsScanner(): WordsScanner {
-        return DefaultWordsScanner(
-            format.lexer(),
-            TokenSet.create(*format.nameCategories.map { format.token(it) }.toTypedArray()),
-            TokenSet.create(format.token(Cat.COMMENT)),
-            TokenSet.EMPTY,
-        )
+        return DefaultWordsScanner(format.lexer(), format.nameTokens, TokenSet.create(format.token(Cat.COMMENT)), TokenSet.EMPTY)
     }
 }
 

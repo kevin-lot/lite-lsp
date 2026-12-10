@@ -11,15 +11,14 @@ import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
-import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
-import me.kevinlot.lite.formats.FmtWord
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.PathLink
 import me.kevinlot.lite.formats.Pointers
 import me.kevinlot.lite.formats.Ref
+import me.kevinlot.lite.formats.elementOf
 import me.kevinlot.lite.formats.findItem
 import me.kevinlot.lite.formats.range
 
@@ -167,14 +166,9 @@ object Serverless {
     ): List<PsiElement> {
         val kinds = listOf("Resources", "Parameters").takeIf { kind == "value" } ?: listOf(kind)
 
-        fun find(key: String) = files.flatMap { file -> declarations(file)[key].orEmpty().mapNotNull { element(file, it) } }
+        fun find(key: String) = files.flatMap { file -> declarations(file)[key].orEmpty().mapNotNull(file::elementOf) }
         return kinds.flatMap { find("$it/$name") }.ifEmpty { find("generated/$name") }.distinct()
     }
-
-    private fun element(
-        file: PsiFile,
-        decl: Decl,
-    ): PsiElement? = file.findElementAt(decl.range.startOffset)?.let { PsiTreeUtil.getParentOfType(it, FmtWord::class.java, false) ?: it }
 
     private fun fileKeys(match: MatchResult): List<Ref> {
         return match.groups[2]?.let { segments(it, "sls:file:${match.groupValues[1]}#") }.orEmpty()
@@ -203,7 +197,7 @@ object Serverless {
     ): List<PsiElement> {
         fun pointer(parts: List<String>) = "key:" + parts.joinToString("") { "/" + Pointers.escape(it) }
         val links = Fmt.links(file)
-        links.declared(pointer(path)).firstOrNull()?.let { return listOfNotNull(element(file, it)) }
+        links.declared(pointer(path)).firstOrNull()?.let { return listOfNotNull(file.elementOf(it)) }
         if (depth > 4) return emptyList()
         val known = (path.size - 1 downTo 1).firstOrNull { links.declared(pointer(path.take(it))).isNotEmpty() } ?: return emptyList()
         val holder = links.declared(pointer(path.take(known))).first()
@@ -264,7 +258,7 @@ object Serverless {
         name: String,
     ): List<PsiElement> {
         val pointer = Regex("""key:(?:/params/[^/]+|/stages/[^/]+/params)/${Regex.escape(Pointers.escape(name))}""")
-        return Fmt.links(service).decls.filter { pointer.matches(it.key) }.mapNotNull { element(service, it) }
+        return Fmt.links(service).decls.filter { pointer.matches(it.key) }.mapNotNull(service::elementOf)
     }
 
     /** The file, its service and the files the service includes: a resource may be declared in any of them. */

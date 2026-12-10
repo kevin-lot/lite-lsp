@@ -13,7 +13,6 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiManager
-import com.intellij.psi.TokenType
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.tree.IElementType
@@ -69,11 +68,8 @@ class JinjaLexer(
     private var tags = TreeMap<Int, JinjaTag>()
 
     override fun next(): IElementType {
+        whitespace()?.let { return it }
         val c = buf[pos]
-        if (c.isWhitespace()) {
-            while (pos < end && buf[pos].isWhitespace()) pos++
-            return TokenType.WHITE_SPACE
-        }
         val tag = tags.floorEntry(pos)?.value?.takeIf { pos <= it.range.last } ?: return token(textToken(c))
         return token(tagToken(tag, c))
     }
@@ -88,22 +84,6 @@ class JinjaLexer(
         tagRules = TAG_RULES.map { BoundRule(it, buffer) }
         tags = JinjaTags.of(buffer).associateByTo(TreeMap()) { it.range.first }
         super.start(buffer, startOffset, endOffset, initialState)
-    }
-
-    private fun matchUntil(
-        rules: List<BoundRule>,
-        limit: Int,
-        lineStart: Boolean,
-    ): Cat? {
-        for (bound in rules) {
-            if (bound.rule.lineStart && !lineStart) continue
-            val m = bound.matcher.region(pos, limit)
-            if (m.lookingAt() && m.end() > pos) {
-                pos = m.end()
-                return bound.rule.cat
-            }
-        }
-        return null
     }
 
     private fun tagToken(
@@ -123,7 +103,8 @@ class JinjaLexer(
             pos = tagEnd
             return Cat.RBRACE
         }
-        matchUntil(tagRules, minOf(tag.body.last + 1, end), lineStart = false)?.let { return it }
+        val bodyEnd = minOf(tag.body.last + 1, end)
+        match(tagRules, limit = bodyEnd, lineStart = false)?.let { return it }
         pos++
         return when (c) {
             '(' -> Cat.LPAREN
@@ -138,7 +119,8 @@ class JinjaLexer(
     /** The generated text, colored with the rules of its own format up to the next tag. */
     private fun textToken(c: Char): Cat {
         val limit = minOf(tags.ceilingKey(pos) ?: end, end)
-        matchUntil(hostRules, limit, onlyIndentBefore())?.let { return it }
+        val lineStart = onlyIndentBefore()
+        match(hostRules, lineStart, limit)?.let { return it }
         if (host != null && (c.isLetterOrDigit() || c == '_')) {
             while (pos < limit && (buf[pos].isLetterOrDigit() || buf[pos] == '_' || buf[pos] == '-')) pos++
             return Cat.WORD
@@ -362,8 +344,9 @@ object JinjaLinker : Linker() {
             .mapNotNull { item ->
                 val name = item.groups[1] ?: return@mapNotNull null
                 val base = tag.tag.body.first + list.range.first
-                val alias = item.groups[2]?.let { TextRange(base + it.range.first, base + it.range.last + 1) to it.value }
-                Imported(TextRange(base + name.range.first, base + name.range.last + 1) to name.value, alias)
+                val alias = item.groups[2]?.let { range(base, it.range) to it.value }
+                val nameRange = range(base, name.range)
+                Imported(nameRange to name.value, alias)
             }
             .toList()
     }

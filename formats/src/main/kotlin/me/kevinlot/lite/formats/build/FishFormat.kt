@@ -19,6 +19,7 @@ import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.findItem
 import me.kevinlot.lite.formats.ranges
+import java.util.regex.Pattern
 
 /**
  * fish: a command → its `function`, `$x` → its first `set`/`for`/`read`/`function -a`, `source file` → the file.
@@ -86,7 +87,7 @@ object Fish : Format("Fish", "fish", "fish") {
         Rule(
             """(?:(?<=\b(?:set|for|read) )|(?<=\b(?:set|read) $FLAG )|(?<=\b(?:set|read) $FLAG $FLAG ))$NAME(?=[ \t]|$)""",
             Cat.KEY,
-            flags = java.util.regex.Pattern.MULTILINE,
+            flags = Pattern.MULTILINE,
         ),
         Rule("""(?:${KEYWORDS.joinToString("|")})(?![\w:.-])""", Cat.KEYWORD),
         Rule("""--?[A-Za-z][\w-]*""", Cat.ATTRIBUTE),

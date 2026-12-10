@@ -1,8 +1,6 @@
 package me.kevinlot.lite.formats.config
 
 import com.intellij.openapi.util.TextRange
-import com.intellij.psi.PsiFile
-import com.intellij.psi.PsiManager
 
 internal sealed class TomlValue {
     class Array(

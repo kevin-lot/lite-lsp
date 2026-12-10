@@ -4,7 +4,6 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiManager
-import com.intellij.psi.TokenType
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.tree.IElementType
@@ -91,11 +90,8 @@ class TemplateLexer(
     private var textRules: List<BoundRule> = emptyList()
 
     override fun next(): IElementType {
+        whitespace()?.let { return it }
         val c = buf[pos]
-        if (c.isWhitespace()) {
-            while (pos < end && buf[pos].isWhitespace()) pos++
-            return TokenType.WHITE_SPACE
-        }
         if (raw && !(buf.startsWith(TEMPLATE_RAW_OPEN, pos) && closesRaw(buf, pos))) return token(textToken())
         if (c == '{' && pos + 1 < end && buf[pos + 1] == '{') return token(open())
         if (inside) return token(tagToken(c))

@@ -103,15 +103,16 @@ open class FmtLexer(
         return lineFrom
     }
 
-    /** The category of the first of [rules] that matches at the current position, which then moves past the match. */
+    /** The category of the first of [rules] that matches before [limit], and the position then moves past the match. */
     protected fun match(
         rules: List<BoundRule>,
         lineStart: Boolean = true,
+        limit: Int = end,
     ): Cat? {
         for (index in rules.indices) {
             val bound = rules[index]
             if (bound.rule.lineStart && !lineStart) continue
-            val m = bound.matcher.region(pos, end)
+            val m = bound.matcher.region(pos, limit)
             if (m.lookingAt() && m.end() > pos) {
                 pos = m.end()
                 return bound.rule.cat
@@ -121,11 +122,8 @@ open class FmtLexer(
     }
 
     protected open fun next(): IElementType {
+        whitespace()?.let { return it }
         val c = buf[pos]
-        if (c.isWhitespace()) {
-            while (pos < end && buf[pos].isWhitespace()) pos++
-            return TokenType.WHITE_SPACE
-        }
         match(rules, onlyIndentBefore())?.let { return format.token(it) }
         if (c.isLetterOrDigit() || c == '_') {
             while (pos < end && (buf[pos].isLetterOrDigit() || buf[pos] == '_' || buf[pos] == '-')) pos++
@@ -156,6 +154,13 @@ open class FmtLexer(
     }
 
     protected fun token(c: Cat) = format.token(c)
+
+    /** A whitespace token that moves past all the blanks at the current position, or null when there is none. */
+    protected fun whitespace(): IElementType? {
+        if (!buf[pos].isWhitespace()) return null
+        while (pos < end && buf[pos].isWhitespace()) pos++
+        return TokenType.WHITE_SPACE
+    }
 
     /** A rule and the matcher every token of a buffer reuses: one matcher per attempt is the lexer's main allocation. */
     protected class BoundRule(
@@ -205,8 +210,6 @@ class FmtFile(
 class FmtParser(
     private val format: Format,
 ) : PsiParser {
-    private val named = TokenSet.create(*format.nameCategories.map { format.token(it) }.toTypedArray())
-
     override fun parse(
         root: IElementType,
         builder: PsiBuilder,
@@ -214,7 +217,7 @@ class FmtParser(
         val m = builder.mark()
         val wrap = format.linker != null
         while (!builder.eof()) {
-            val isName = wrap && builder.tokenType in named
+            val isName = wrap && builder.tokenType in format.nameTokens
             val word = builder.takeIf { isName }?.mark()
             builder.advanceLexer()
             word?.done(format.wordType)

@@ -8,6 +8,7 @@ package me.kevinlot.lite.formats
 import com.intellij.lang.Language
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
+import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.lang.injection.MultiHostInjector
 import com.intellij.lang.injection.MultiHostRegistrar
 import com.intellij.openapi.util.TextRange
@@ -56,11 +57,7 @@ class ScriptNamesAnnotator : Annotator {
         if ((word.node.firstChildNode?.elementType as? FmtToken)?.cat != Cat.TEXT) return
         val key = Cat.VARIABLE.key ?: return
         Fmt.links(word.containingFile).refsIn(word.textRange).forEach {
-            holder
-                .newSilentAnnotation(com.intellij.lang.annotation.HighlightSeverity.INFORMATION)
-                .range(it.range)
-                .textAttributes(key)
-                .create()
+            holder.newSilentAnnotation(HighlightSeverity.INFORMATION).range(it.range).textAttributes(key).create()
         }
     }
 }

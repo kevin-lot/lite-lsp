@@ -121,5 +121,3 @@ class HclLexer(
         return token(Cat.STRING)
     }
 }
-
-fun Char.isHclIdentifierPart(): Boolean = this == '_' || this == '-' || isLetterOrDigit()

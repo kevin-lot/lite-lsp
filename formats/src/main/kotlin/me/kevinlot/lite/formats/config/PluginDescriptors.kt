@@ -21,6 +21,7 @@ import com.intellij.psi.xml.XmlAttribute
 import com.intellij.psi.xml.XmlAttributeValue
 import com.intellij.psi.xml.XmlFile
 import com.intellij.util.ProcessingContext
+import me.kevinlot.lite.formats.group
 
 /** A class written in full: resolved among the project's sources; renamed on its last name only. */
 class DescriptorClassReference(
@@ -115,7 +116,7 @@ object PluginDescriptors {
         PsiSearchHelper.getInstance(project).processAllFilesWithWord(name, GlobalSearchScope.projectScope(project), { file ->
             val text = file.text
             if (PACKAGE.find(text)?.groupValues?.get(1) == pkg) {
-                declaration.findAll(text).forEach { found += named(file, it.groups[1]!!.range.first) }
+                declaration.findAll(text).forEach { found += named(file, it.group(1).range.first) }
             }
             true
         }, true)
