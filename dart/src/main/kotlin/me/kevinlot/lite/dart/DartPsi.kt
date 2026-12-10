@@ -84,17 +84,8 @@ class DartName(
 
     /** A variable of a body is used in that body only; a parameter is named by its callers (`f(x: 1)`). */
     override fun getUseScope(): SearchScope {
-        return localUseScope(
-            PsiTreeUtil
-                .findFirstParent(
-                    this,
-                ) {
-                    it.isA(T.FUNCTION_BODY) || it.isA(T.FUNCTION_EXPRESSION_BODY)
-                }
-                ?.takeIf { isLocal },
-        )
-        ?:
-        super.getUseScope()
+        val body = PsiTreeUtil.findFirstParent(this) { it.isA(T.FUNCTION_BODY) || it.isA(T.FUNCTION_EXPRESSION_BODY) }?.takeIf { isLocal }
+        return localUseScope(body) ?: super.getUseScope()
     }
 
     override fun setName(name: String): PsiElement = apply { renameLeaf(nameIdentifier, name) }
@@ -106,6 +97,9 @@ class DartRef(
 ) : DartElement(node) {
     /** `a.b` is a reference around two: only the innermost ones carry a name. */
     val isName: Boolean get() = children.none { it is DartRef || it is DartName }
+
+    /** The qualified name that holds this one and no other holds: `a.b.c` for `a`, `b` and `c`. */
+    val outermost: PsiElement get() = generateSequence<PsiElement>(this) { it.parent.takeIf { p -> p.isA(T.REFERENCE_EXPRESSION) } }.last()
 
     val referencedName: String get() = text
 
@@ -136,10 +130,14 @@ class DartReference(
     ): PsiElement? {
         val message = element.getUserData(MESSAGE) == true || resolveTargets().any(DartLocalizations::isEntry)
         element.putUserData(MESSAGE, null)
-        return DartPsi.identifier(element, DartLocalizations.getter(newName).takeIf { message } ?: newName)
+        val written = if (message) DartLocalizations.getter(newName) else newName
+        return DartPsi.identifier(element, written)
     }
 
-    override fun resolveTargets(): List<PsiElement> = DartResolver.constructed(element, DartResolver.resolve(element))
+    override fun resolveTargets(): List<PsiElement> {
+        val found = DartResolver.resolve(element)
+        return DartResolver.constructed(element, found)
+    }
 }
 
 /** The string of `import`, `export`, `part` and `part of`: the file it names. */
@@ -156,15 +154,17 @@ class DartUriReference(
 ) : PsiPolyVariantReferenceBase<DartUri>(element, TextRange(1, element.textLength - 1), true) {
     /** A renamed file keeps its folder: only the last segment of the URI changes. */
     override fun handleElementRename(newElementName: String): PsiElement {
-        val uri = element.uri.substringBeforeLast('/', "").let { folder ->
-            newElementName.takeIf { folder.isEmpty() } ?: "$folder/$newElementName"
-        }
-        renameLeaf(PsiTreeUtil.collectElements(element) { it.isA(T.REGULAR_STRING_PART) }.singleOrNull() ?: return element, uri)
+        val folder = element.uri.substringBeforeLast('/', "")
+        val uri = if (folder.isEmpty()) newElementName else "$folder/$newElementName"
+        val leaf = PsiTreeUtil.collectElements(element) { it.isA(T.REGULAR_STRING_PART) }.singleOrNull() ?: return element
+        renameLeaf(leaf, uri)
         return element
     }
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        return PsiElementResolveResult.createResults(listOfNotNull(DartLibraries.resolveUri(element.containingFile, element.uri)))
+        val file = DartLibraries.resolveUri(element.containingFile, element.uri)
+        val files = listOfNotNull(file)
+        return PsiElementResolveResult.createResults(files)
     }
 }
 
