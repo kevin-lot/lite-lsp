@@ -4,7 +4,6 @@ import com.intellij.lang.ASTNode
 import com.intellij.lang.LanguageBraceMatching
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
-import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
@@ -33,21 +32,21 @@ class LiteRainbowAnnotator : Annotator {
         leaves(element.node).fold(
             0,
         ) { depth, leaf ->
-            when (leaf.elementType) {
+            val next = when (leaf.elementType) {
                 in opening -> depth + 1
                 in closing -> maxOf(depth - 1, 0)
                 else -> return@fold depth
             }
-                .also { next -> holder.rainbow(leaf, minOf(depth, next)) }
+            val key = KEYS[minOf(depth, next) % KEYS.size]
+            holder.color(leaf.textRange, key)
+            next
         }
     }
 
     private fun isLite(file: PsiFile): Boolean = file.language.javaClass.name.startsWith(LITE_PACKAGE)
 
-    private fun leaves(root: ASTNode): Sequence<ASTNode> = generateSequence(TreeUtil.findFirstLeaf(root)) { TreeUtil.nextLeaf(it) }
-
-    private fun AnnotationHolder.rainbow(
-        leaf: ASTNode,
-        depth: Int,
-    ) = newSilentAnnotation(HighlightSeverity.INFORMATION).range(leaf.textRange).textAttributes(KEYS[depth % KEYS.size]).create()
+    private fun leaves(root: ASTNode): Sequence<ASTNode> {
+        val first = TreeUtil.findFirstLeaf(root)
+        return generateSequence(first) { TreeUtil.nextLeaf(it) }
+    }
 }
