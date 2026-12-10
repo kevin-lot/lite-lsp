@@ -143,7 +143,8 @@ class TerminalKeysStartup : ProjectActivity {
         ) {
             LOG.info("Lite terminal keys: starting for ${project.name}")
             service<TerminalKeysDispatcher>()
-            TerminalToolWindowTabsManager.getInstance(project).tabs.forEach { project.service<TerminalKeysInstaller>().install(it.view) }
+            val installer = project.service<TerminalKeysInstaller>()
+            TerminalToolWindowTabsManager.getInstance(project).tabs.forEach { installer.install(it.view) }
         }
     }
 }
