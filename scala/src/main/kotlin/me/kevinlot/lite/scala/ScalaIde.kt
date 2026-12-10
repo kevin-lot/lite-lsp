@@ -69,13 +69,11 @@ class ScalaHighlightingAnnotator : Annotator {
             is ScalaNamedArg -> holder.color(element.nameElement, ScalaColors.PARAMETER)
             is ScalaRef -> if (element.isCallee) holder.color(element, ScalaColors.FUNCTION_CALL)
             is ScalaType -> {
-                holder.color(
-                    element.nameElement,
-                    when {
-                        element.parent.isA(E.ANNOTATION) -> ScalaColors.ANNOTATION
-                        else -> ScalaColors.TYPE
-                    },
-                )
+                val color = when {
+                    element.parent.isA(E.ANNOTATION) -> ScalaColors.ANNOTATION
+                    else -> ScalaColors.TYPE
+                }
+                holder.color(element.nameElement, color)
             }
             is ScalaTypeAlias, is ScalaTypeParam -> holder.color(element.nameIdentifier, ScalaColors.TYPE)
             is ScalaVariable -> colorVariable(element, holder)
@@ -87,14 +85,12 @@ class ScalaHighlightingAnnotator : Annotator {
         member: ScalaMember,
         holder: AnnotationHolder,
     ) {
-        if (PATH_OWNERS.any { member.parent.isA(it) }) return
-        holder.color(
-            member.nameElement?.takeIf { !member.isThis },
-            when {
-                member.isCallee -> ScalaColors.FUNCTION_CALL
-                else -> ScalaColors.FIELD
-            },
-        )
+        if (PATH_OWNERS.any { member.parent.isA(it) } || member.isThis) return
+        val color = when {
+            member.isCallee -> ScalaColors.FUNCTION_CALL
+            else -> ScalaColors.FIELD
+        }
+        holder.color(member.nameElement, color)
     }
 
     private fun colorToken(

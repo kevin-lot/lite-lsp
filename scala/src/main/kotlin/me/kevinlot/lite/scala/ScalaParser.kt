@@ -283,11 +283,7 @@ class ScalaParser : PsiParser {
             b.advanceLexer()
             grouped {
                 if (atWord("using") && b.lookAhead(1) in EXPR_STARTS) softKeyword()
-                while (!b.eof() && !at(T.RPAREN)) {
-                    val before = b.currentOffset
-                    argument()
-                    if (!eat(T.COMMA) && b.currentOffset == before) break
-                }
+                commaSeparated(T.RPAREN, ::argument)
             }
             expect(T.RPAREN, "')'")
             m.done(E.ARGS)
@@ -511,6 +507,18 @@ class ScalaParser : PsiParser {
         private fun column(): Int {
             b.tokenType
             return b.currentOffset - lineStart(b.currentOffset)
+        }
+
+        /** Items up to [close], separated by commas; it stops at an item that reads nothing. */
+        private inline fun commaSeparated(
+            close: IElementType,
+            item: () -> Unit,
+        ) {
+            while (!b.eof() && !at(close)) {
+                val before = b.currentOffset
+                item()
+                if (!eat(T.COMMA) && b.currentOffset == before) break
+            }
         }
 
         private fun compoundType(): Boolean {
@@ -899,12 +907,11 @@ class ScalaParser : PsiParser {
                 if (at(T.LBRACKET) && !onNewLine()) typeArgs()
                 val operand = startsOperand(alphanumeric, line)
                 if (operand) prefix()
-                m.done(
-                    when {
-                        operand -> E.INFIX
-                        else -> E.POSTFIX
-                    },
-                )
+                val elementType = when {
+                    operand -> E.INFIX
+                    else -> E.POSTFIX
+                }
+                m.done(elementType)
                 m = m.precede()
             }
             m.drop()
@@ -978,10 +985,11 @@ class ScalaParser : PsiParser {
             val m = b.mark()
             eat(kw("implicit"))
             val header = when {
-                at(T.LPAREN) -> afterGroup(0) == T.ARROW && lambdaParams()
+                at(T.LPAREN) -> afterGroup(0) == T.ARROW
                 at(T.IDENT) || at(T.UNDERSCORE) -> b.lookAhead(1) == T.ARROW || b.lookAhead(1) == T.COLON || opAhead(1) == CONTEXT_ARROW
                 else -> false
             }
+            if (header && at(T.LPAREN)) params()
             if (header && !at(T.ARROW)) lambdaParam()
             if (!header || !(eat(T.ARROW) || eatOp(CONTEXT_ARROW))) {
                 m.rollbackTo()
@@ -1011,11 +1019,6 @@ class ScalaParser : PsiParser {
             if (named) p.done(E.PARAM)
             if (!named) p.drop()
             ps.done(E.PARAMS)
-        }
-
-        private fun lambdaParams(): Boolean {
-            params()
-            return true
         }
 
         private fun leaf(type: IElementType) {
@@ -1239,13 +1242,7 @@ class ScalaParser : PsiParser {
         private fun params() {
             val m = b.mark()
             b.advanceLexer()
-            grouped {
-                while (!b.eof() && !at(T.RPAREN)) {
-                    val before = b.currentOffset
-                    param()
-                    if (!eat(T.COMMA) && b.currentOffset == before) break
-                }
-            }
+            grouped { commaSeparated(T.RPAREN, ::param) }
             expect(T.RPAREN, "')'")
             m.done(E.PARAMS)
         }
@@ -1259,13 +1256,7 @@ class ScalaParser : PsiParser {
         private fun paren() {
             val m = b.mark()
             b.advanceLexer()
-            grouped {
-                while (!b.eof() && !at(T.RPAREN)) {
-                    val before = b.currentOffset
-                    expr()
-                    if (!eat(T.COMMA) && b.currentOffset == before) break
-                }
-            }
+            grouped { commaSeparated(T.RPAREN, ::expr) }
             expect(T.RPAREN, "')'")
             m.done(E.PAREN)
         }
@@ -1281,14 +1272,14 @@ class ScalaParser : PsiParser {
         private fun patternGroup() {
             b.advanceLexer()
             grouped {
-                while (!b.eof() && !at(T.RPAREN)) {
-                    val before = b.currentOffset
+                commaSeparated(
+                    T.RPAREN,
+                ) {
                     if (at(T.IDENT) && b.lookAhead(1) == T.ASSIGN) {
                         b.advanceLexer()
                         b.advanceLexer()
                     }
                     alternatives()
-                    if (!eat(T.COMMA) && b.currentOffset == before) break
                 }
             }
             expect(T.RPAREN, "')'")
@@ -1424,13 +1415,7 @@ class ScalaParser : PsiParser {
         private fun selectors() {
             val m = b.mark()
             b.advanceLexer()
-            grouped {
-                while (!b.eof() && !at(T.RBRACE)) {
-                    val before = b.currentOffset
-                    selector()
-                    if (!eat(T.COMMA) && b.currentOffset == before) break
-                }
-            }
+            grouped { commaSeparated(T.RBRACE, ::selector) }
             expect(T.RBRACE, "'}'")
             m.done(E.SELECTORS)
         }
@@ -1696,15 +1681,15 @@ class ScalaParser : PsiParser {
         private fun typeList(close: IElementType) {
             grouped {
                 typeGroups++
-                while (!b.eof() && !at(close)) {
-                    val before = b.currentOffset
+                commaSeparated(
+                    close,
+                ) {
                     if (at(T.IDENT) && b.lookAhead(1) == T.COLON) {
                         b.advanceLexer()
                         b.advanceLexer()
                     }
                     type()
                     if (atOp("*")) b.advanceLexer()
-                    if (!eat(T.COMMA) && b.currentOffset == before) break
                 }
                 typeGroups--
             }
@@ -1727,13 +1712,7 @@ class ScalaParser : PsiParser {
         private fun typeParams() {
             val m = b.mark()
             b.advanceLexer()
-            grouped {
-                while (!b.eof() && !at(T.RBRACKET)) {
-                    val before = b.currentOffset
-                    typeParam()
-                    if (!eat(T.COMMA) && b.currentOffset == before) break
-                }
-            }
+            grouped { commaSeparated(T.RBRACKET, ::typeParam) }
             expect(T.RBRACKET, "']'")
             m.done(E.TYPE_PARAMS)
         }

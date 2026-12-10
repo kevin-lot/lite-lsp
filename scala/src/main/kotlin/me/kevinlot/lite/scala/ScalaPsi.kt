@@ -156,9 +156,7 @@ class ScalaClass(
 
     /** The class and the object of the same name declared side by side. */
     val companion: ScalaClass?
-        get() = parent?.children?.firstOrNull {
-            it is ScalaClass && it != this && it.name == name && it.isObject != isObject
-        } as? ScalaClass
+        get() = parent?.children?.filterIsInstance<ScalaClass>()?.firstOrNull { it != this && it.name == name && it.isObject != isObject }
     val isCase: Boolean get() = modifierList?.hasToken(T.kw("case")) == true
     val isEnum: Boolean get() = !isObject && !isTrait && !hasToken(T.kw("class"))
 

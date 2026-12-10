@@ -165,13 +165,12 @@ object ScalaResolve {
             else -> op.left
         }
         val owner = typeOf(operand) ?: return emptyList()
-        return choose(
-            members(owner, op.name),
-            when {
-                op.parent.isA(E.INFIX) -> 1
-                else -> 0
-            },
-        )
+        val found = members(owner, op.name)
+        val arity = when {
+            op.parent.isA(E.INFIX) -> 1
+            else -> 0
+        }
+        return choose(found, arity)
     }
 
     fun resolveSelector(selector: ScalaSelector): List<PsiElement> {
@@ -215,13 +214,11 @@ object ScalaResolve {
     ): ScalaClass? = when (target) {
         is ScalaFunction -> afterApply(resultClass(target), calls - maxOf(target.paramClauses.size, 1))
         is ScalaClass -> {
-            afterApply(
-                target,
-                when {
-                    target.isObject -> calls
-                    else -> calls - 1
-                },
-            )
+            val remaining = when {
+                target.isObject -> calls
+                else -> calls - 1
+            }
+            afterApply(target, remaining)
         }
         else -> afterApply(typeOfTarget(target), calls)
     }

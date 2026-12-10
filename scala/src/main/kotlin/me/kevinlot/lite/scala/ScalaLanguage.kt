@@ -316,12 +316,11 @@ class ScalaLexer : LexerBase() {
         }
         if (interpolates(pos)) {
             pos++
-            stack += Frame(
-                when {
-                    buf[pos] == '{' -> Mode.CODE
-                    else -> Mode.NAME
-                },
-            )
+            val mode = when {
+                buf[pos] == '{' -> Mode.CODE
+                else -> Mode.NAME
+            }
+            stack += Frame(mode)
             return T.DOLLAR
         }
         if (!frame.triple && buf[pos] == '\n') {
