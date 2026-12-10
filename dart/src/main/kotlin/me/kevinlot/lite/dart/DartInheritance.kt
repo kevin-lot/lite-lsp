@@ -40,7 +40,8 @@ class DartOverrideRenameProcessor : LiteOverrideRenameProcessor(DartInheritance)
         newName: String,
         allRenames: MutableMap<PsiElement, String>,
     ) {
-        val pair = listOfNotNull(element as? DartName).flatMap { listOf(it) + DartInheritance.twins(it) }
+        val name = element as? DartName ?: return
+        val pair = listOf(name) + DartInheritance.twins(name)
         val chain = pair.flatMap { listOf(it) + DartInheritance.overriders(it, it.useScope) }.flatMap {
             listOf(it) + DartInheritance.twins(it)
         }

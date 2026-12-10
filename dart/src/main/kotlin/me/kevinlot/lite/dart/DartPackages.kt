@@ -12,6 +12,8 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import me.kevinlot.lite.core.LiteFiles
+import java.io.File
+import java.net.URI
 
 /** Where `package:` and `dart:` URIs lead: the `lib` folder of each package, the SDK and the Flutter engine. */
 class DartPackages(
@@ -81,7 +83,7 @@ class DartPackages(
             fun folder(uri: String?): VirtualFile? = when {
                 uri == null -> null
                 uri.startsWith("file:") -> {
-                    java.net.URI(uri).path.let { config.fileSystem.findFileByPath(it) ?: LocalFileSystem.getInstance().findFileByPath(it) }
+                    URI(uri).path.let { config.fileSystem.findFileByPath(it) ?: LocalFileSystem.getInstance().findFileByPath(it) }
                 }
                 else -> base.findFileByRelativePath(uri)
             }
@@ -113,8 +115,8 @@ class DartPackages(
                 System
                     .getenv("PATH")
                     .orEmpty()
-                    .split(java.io.File.pathSeparator)
-                    .map { java.io.File(it, "dart") }
+                    .split(File.pathSeparator)
+                    .map { File(it, "dart") }
                     .firstOrNull { it.isFile }
                     ?.let { runCatching { it.canonicalFile.parentFile?.parentFile?.path }.getOrNull() }
                 ?:

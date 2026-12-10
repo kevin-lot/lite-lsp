@@ -25,7 +25,6 @@ class DartSignature(
  */
 object DartCalls {
     private val FUNCTION_TYPES = setOf(T.TYPED_FUNCTION_TYPE, T.UNTYPED_FUNCTION_TYPE)
-    private val FUTURES = setOf("Future", "FutureOr")
 
     /** What calling [target] gives when it is a variable: the result of its function type, or of the closure it holds. */
     fun called(
@@ -97,7 +96,7 @@ object DartCalls {
         val open = DartResolver.typeParameters(callee.owner?.declaration?.takeIf { constructor } ?: callee.function)
         if (open.isEmpty()) return emptyMap()
         val written = DartTypes.arguments(call.child(T.TYPE_ARGUMENTS), emptyMap())
-        if (written.isNotEmpty()) return open.mapIndexed { index, parameter -> parameter to written.getOrNull(index) }.toMap()
+        if (written.isNotEmpty()) return DartTypes.bindings(open, written)
         val known = HashMap<PsiElement, DartType?>()
         val base = DartTypes.bindings(callee.owner).filterKeys { it !in open }
         val (functions, values) = filled(call, callee.function).partition { it.second.isA(T.FUNCTION_EXPRESSION) }
@@ -143,10 +142,11 @@ object DartCalls {
             return DartSignature(parameters, function.children.firstOrNull { it.isA(T.SIMPLE_TYPE) }, bindings)
         }
         val simple = type?.child(T.SIMPLE_TYPE) ?: return null
-        val named = DartResolver.lastName(simple.firstChild)?.let(DartResolver::resolve)?.firstOrNull()?.parent
+        val named = DartResolver.resolveFirst(simple.firstChild)?.parent
         val alias = named?.takeIf { it.isA(T.FUNCTION_TYPE_ALIAS) } ?: return null
         val given = DartTypes.arguments(simple.child(T.TYPE_ARGUMENTS), bindings)
-        val own = DartResolver.typeParameters(alias).mapIndexed { index, parameter -> parameter to given.getOrNull(index) }.toMap()
+        val parameters = DartResolver.typeParameters(alias)
+        val own = DartTypes.bindings(parameters, given)
         return alias.child(T.TYPE)?.let { signatureOf(it, own) }
         ?:
         declared(alias, own).takeIf { alias.child(T.FORMAL_PARAMETER_LIST) != null }
@@ -161,7 +161,7 @@ object DartCalls {
     ) {
         actual ?: return
         val simple = written?.child(T.SIMPLE_TYPE) ?: written?.takeIf { it.isA(T.SIMPLE_TYPE) } ?: return
-        val target = DartResolver.lastName(simple.firstChild)?.let(DartResolver::resolve)?.firstOrNull() ?: return
+        val target = DartResolver.resolveFirst(simple.firstChild) ?: return
         if (target in open) {
             known.putIfAbsent(target, actual)
             return
@@ -170,7 +170,8 @@ object DartCalls {
         if (arguments.isEmpty()) return
         // `FutureOr<R>` takes an `R` as well as a `Future<R>`
         if (target.text == "FutureOr") {
-            return unify(arguments.first(), actual.arguments.firstOrNull().takeIf { actual.name in FUTURES } ?: actual, known, open)
+            val value = actual.arguments.firstOrNull().takeIf { actual.name in DartTypes.FUTURES } ?: actual
+            return unify(arguments.first(), value, known, open)
         }
         val instance = DartTypes.asInstanceOf(actual, target.parent) ?: return
         arguments.forEachIndexed { index, argument -> unify(argument, instance.arguments.getOrNull(index), known, open) }
@@ -250,8 +251,9 @@ object DartCalls {
         function: PsiElement,
     ): List<Pair<PsiElement, PsiElement>> {
         val parameters = parameters(function)
-        val positional = arguments(call).filter { it.first == null }.map { it.second }
-        return arguments(call).mapNotNull { (name, argument) ->
+        val arguments = arguments(call)
+        val positional = arguments.filter { it.first == null }.map { it.second }
+        return arguments.mapNotNull { (name, argument) ->
             val parameter = name?.let { parameters.firstOrNull { p -> p.text == it } }
             ?:
             parameters.getOrNull(positional.indexOf(argument)).takeIf { name == null }
@@ -270,7 +272,7 @@ object DartCalls {
         ?:
         PsiTreeUtil.collectElements(body) { it.isA(T.RETURN_STATEMENT) }.firstOrNull()?.children?.lastOrNull()
         val type = DartTypes.of(returned)
-        if (body.child(T.ASYNC) == null || type?.name in FUTURES) return type
+        if (body.child(T.ASYNC) == null || type?.name in DartTypes.FUTURES) return type
         return DartTypes.core(closure, "Future")?.copy(arguments = listOf(type)) ?: type
     }
 

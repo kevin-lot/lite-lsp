@@ -65,7 +65,7 @@ object DartPatterns {
 
     /** `Circle(:radius)` matched against a `Shape`: a `Circle`, with the type arguments the value gives when it is one already. */
     private fun objectType(pattern: PsiElement): DartType? {
-        val named = DartResolver.lastName(pattern.firstChild)?.let(DartResolver::resolve)?.firstOrNull()?.parent
+        val named = DartResolver.resolveFirst(pattern.firstChild)?.parent
         val declaration = named?.takeIf { it.elementType in DartResolver.CLASSES } ?: return null
         return matched(pattern)?.let { DartTypes.asInstanceOf(it, declaration) }
         ?:

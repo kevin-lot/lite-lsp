@@ -22,9 +22,9 @@ data class DartType(
 /** Types of expressions, as far as they are written: declared types, constructor calls, return types, initializers. */
 object DartTypes {
     private val GUARD = RecursionGuard()
+    val FUTURES = setOf("Future", "FutureOr")
     private val BINARY = setOf(T.ADDITIVE_EXPRESSION, T.BITWISE_EXPRESSION, T.MULTIPLICATIVE_EXPRESSION, T.SHIFT_EXPRESSION)
     private val BOOLEAN = setOf(T.COMPARE_EXPRESSION, T.IS_EXPRESSION, T.LOGIC_AND_EXPRESSION, T.LOGIC_OR_EXPRESSION)
-    private val FUTURES = setOf("Future", "FutureOr")
     private val OPERATORS = setOf(T.ADDITIVE_OPERATOR, T.BITWISE_OPERATOR, T.MULTIPLICATIVE_OPERATOR, T.SHIFT_OPERATOR)
     private val RETURNING = setOf(
         T.FUNCTION_DECLARATION_WITH_BODY,
@@ -62,19 +62,17 @@ object DartTypes {
         return supertypes(type).firstNotNullOfOrNull { asInstanceOf(it, declaration, seen) }
     }
 
+    /** Each type parameter with the argument at its position, null when none is given. */
+    fun bindings(
+        parameters: List<PsiElement>,
+        arguments: List<DartType?>,
+    ): Map<PsiElement, DartType?> = parameters.mapIndexed { index, parameter -> parameter to arguments.getOrNull(index) }.toMap()
+
     /** The type parameters of [type]'s declaration with the arguments [type] gives them. */
     fun bindings(type: DartType?): Map<PsiElement, DartType?> {
-        return type
-            ?.let {
-                it.scope +
-                    DartResolver.typeParameters(it.declaration).mapIndexed {
-                        index,
-                        parameter,
-                        ->
-                        parameter to it.arguments.getOrNull(index)
-                    }
-            }
-            .orEmpty()
+        type ?: return emptyMap()
+        val parameters = DartResolver.typeParameters(type.declaration)
+        return type.scope + bindings(parameters, type.arguments)
     }
 
     /** A class of `dart:core`, when the SDK is known. */
@@ -151,7 +149,7 @@ object DartTypes {
     ): DartType? {
         type?.child(T.RECORD_TYPE)?.let { return DartType(it, scope = bindings) }
         val simple = type?.child(T.SIMPLE_TYPE) ?: type?.takeIf { it.isA(T.SIMPLE_TYPE) } ?: return null
-        val target = DartResolver.lastName(simple.firstChild)?.let(DartResolver::resolve)?.firstOrNull() ?: return null
+        val target = DartResolver.resolveFirst(simple.firstChild) ?: return null
         val declaration = target.parent ?: return null
         return when (declaration.elementType) {
             T.TYPE_PARAMETER -> bindings[target]
@@ -231,7 +229,7 @@ object DartTypes {
     private fun created(e: PsiElement): DartType? {
         e.child(T.TYPE)?.let { return resolve(it, emptyMap()) }
         val name = e.children.firstOrNull { it is DartRef } ?: return null
-        val named = DartResolver.lastName(name)?.let(DartResolver::resolve)?.firstOrNull()?.parent
+        val named = DartResolver.resolveFirst(name)?.parent
         val target = named?.takeIf { it.elementType in DartResolver.CLASSES } ?: return null
         return DartType(target, arguments(e.child(T.TYPE_ARGUMENTS), emptyMap()))
     }
@@ -242,11 +240,7 @@ object DartTypes {
 
     /** `List<int>.filled(…)`, `Box<Shape>()`: the type arguments written after the name. */
     private fun explicit(ref: DartRef): List<DartType?> {
-        return generateSequence<PsiElement>(ref) { it.parent.takeIf { p -> p.isA(T.REFERENCE_EXPRESSION) } }
-            .last()
-            .nextSibling
-            ?.takeIf { it.isA(T.TYPE_ARGUMENTS) }
-            .let { arguments(it, emptyMap()) }
+        return ref.outermost.nextSibling?.takeIf { it.isA(T.TYPE_ARGUMENTS) }.let { arguments(it, emptyMap()) }
     }
 
     /** `Ext(x)` is the extension applied to `x`, `Ext` alone the holder of its static members. */
@@ -260,12 +254,7 @@ object DartTypes {
 
     /** The class [extension] is `on`; none for a type parameter (`on T`), a function or a record type. */
     private fun extendedClass(extension: PsiElement): PsiElement? {
-        val head = extension
-            .child(T.TYPE)
-            ?.child(T.SIMPLE_TYPE)
-            ?.let { DartResolver.lastName(it.firstChild) }
-            ?.let(DartResolver::resolve)
-            ?.firstOrNull()
+        val head = extension.child(T.TYPE)?.child(T.SIMPLE_TYPE)?.let { DartResolver.resolveFirst(it.firstChild) }
         return head?.parent?.takeIf { it.elementType in DartResolver.CLASSES }
     }
 
@@ -280,10 +269,6 @@ object DartTypes {
         val owner = variable.parent ?: return null
         if (owner.isA(T.FOR_IN_PART)) return iterated(owner)
         return of(owner.child(T.VAR_INIT)?.lastChild)
-    }
-
-    private fun isConstructor(declaration: PsiElement): Boolean {
-        return declaration.isA(T.NAMED_CONSTRUCTOR_DECLARATION) || declaration.isA(T.FACTORY_CONSTRUCTOR_DECLARATION)
     }
 
     /** What an element adds: itself, an entry, the elements of a spread, those of the branches of an `if` or of the body of a `for`. */
@@ -359,20 +344,11 @@ object DartTypes {
         call: Boolean,
     ): DartType? {
         val declaration = target.parent ?: return null
-        val expression = generateSequence<PsiElement>(
-            ref,
-        ) {
-            it.parent.takeIf { p ->
-                p.isA(T.REFERENCE_EXPRESSION)
-            }
-        }
-            .last()
-            .parent
-            .takeIf { call }
+        val expression = ref.outermost.parent.takeIf { call }
+        if (declaration.isA(T.EXTENSION_DECLARATION)) return extended(declaration, expression)
         val callee = expression?.let(DartCalls::callee)
         val given = callee?.let { DartCalls.inferred(expression, it) }.orEmpty()
-        if (declaration.isA(T.EXTENSION_DECLARATION)) return extended(declaration, expression)
-        if (declaration.elementType in DartResolver.CLASSES || (call && isConstructor(declaration))) {
+        if (declaration.elementType in DartResolver.CLASSES || (call && declaration.elementType in DartResolver.CONSTRUCTORS)) {
             val owning = PsiTreeUtil.findFirstParent(declaration, false) { it.elementType in DartResolver.CLASSES } ?: return null
             val read = DartResolver.typeParameters(owning).map(given::get).takeIf { arguments -> arguments.any { it != null } }.orEmpty()
             return DartType(owning, explicit(ref).ifEmpty { read })

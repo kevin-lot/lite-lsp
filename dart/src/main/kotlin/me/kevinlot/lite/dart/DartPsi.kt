@@ -84,17 +84,8 @@ class DartName(
 
     /** A variable of a body is used in that body only; a parameter is named by its callers (`f(x: 1)`). */
     override fun getUseScope(): SearchScope {
-        return localUseScope(
-            PsiTreeUtil
-                .findFirstParent(
-                    this,
-                ) {
-                    it.isA(T.FUNCTION_BODY) || it.isA(T.FUNCTION_EXPRESSION_BODY)
-                }
-                ?.takeIf { isLocal },
-        )
-        ?:
-        super.getUseScope()
+        val body = PsiTreeUtil.findFirstParent(this) { it.isA(T.FUNCTION_BODY) || it.isA(T.FUNCTION_EXPRESSION_BODY) }?.takeIf { isLocal }
+        return localUseScope(body) ?: super.getUseScope()
     }
 
     override fun setName(name: String): PsiElement = apply { renameLeaf(nameIdentifier, name) }
@@ -106,6 +97,9 @@ class DartRef(
 ) : DartElement(node) {
     /** `a.b` is a reference around two: only the innermost ones carry a name. */
     val isName: Boolean get() = children.none { it is DartRef || it is DartName }
+
+    /** The qualified name that holds this one and no other holds: `a.b.c` for `a`, `b` and `c`. */
+    val outermost: PsiElement get() = generateSequence<PsiElement>(this) { it.parent.takeIf { p -> p.isA(T.REFERENCE_EXPRESSION) } }.last()
 
     val referencedName: String get() = text
 

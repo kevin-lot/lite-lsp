@@ -35,6 +35,11 @@ object DartResolver {
     private val PATTERN_OWNERS = setOf(T.IF_ELEMENT, T.IF_STATEMENT, T.SWITCH_CASE, T.SWITCH_EXPRESSION_CASE)
     private val TRANSPARENT = setOf(T.ARRAY_ACCESS_EXPRESSION, T.CALL_EXPRESSION, T.REFERENCE_EXPRESSION)
 
+    fun classMembers(owner: PsiElement): List<PsiElement> {
+        val members = owner.child(T.CLASS_BODY)?.child(T.CLASS_MEMBERS) ?: owner.child(T.CLASS_MEMBERS)
+        return members?.children.orEmpty().toList()
+    }
+
     /** `A()` runs the unnamed constructor of `A`: where a click leads when one is written, the class staying what the name means. */
     fun constructed(
         ref: DartRef,
@@ -52,8 +57,7 @@ object DartResolver {
         name: String?,
     ): PsiElement? {
         val className = owner.child(T.COMPONENT_NAME)?.text
-        val members = (owner.child(T.CLASS_BODY)?.child(T.CLASS_MEMBERS) ?: owner.child(T.CLASS_MEMBERS))?.children.orEmpty()
-        return members.firstOrNull { member ->
+        return classMembers(owner).firstOrNull { member ->
             val names = member.childrenOf(T.COMPONENT_NAME).map { it.text }
             when {
                 name != null -> member.elementType in CONSTRUCTORS && names.getOrNull(1) == name
@@ -65,11 +69,10 @@ object DartResolver {
 
     /** Fields, methods, accessors, named constructors and enum values. The unnamed constructor bears the name of the class: it is no member. */
     fun declaredMembers(owner: PsiElement): List<DartName> {
-        val body = owner.child(T.CLASS_BODY)?.child(T.CLASS_MEMBERS) ?: owner.child(T.CLASS_MEMBERS)
         val className = owner.child(T.COMPONENT_NAME)?.text
         val values = owner.childrenOf(T.ENUM_CONSTANT_DECLARATION).mapNotNull { it.child(T.COMPONENT_NAME) as? DartName }
         return values +
-            body?.children.orEmpty().flatMap { member ->
+            classMembers(owner).flatMap { member ->
                 when (member.elementType) {
                     T.VAR_DECLARATION_LIST -> variables(member)
                     in CONSTRUCTORS -> member.childrenOf(T.COMPONENT_NAME).drop(1).filterIsInstance<DartName>()
@@ -93,9 +96,7 @@ object DartResolver {
         return generateSequence(
             expression as? DartRef,
         ) {
-            it.children.lastOrNull { child ->
-                child is DartRef
-            } as? DartRef
+            it.children.filterIsInstance<DartRef>().lastOrNull()
         }
             .lastOrNull()
             ?.takeIf { it.isName }
@@ -137,14 +138,15 @@ object DartResolver {
         }
     }
 
+    /** The first target of the name [expression] ends with. */
+    fun resolveFirst(expression: PsiElement?): PsiElement? = lastName(expression)?.let(::resolve)?.firstOrNull()
+
     /** What [ref] names, each with the type it is a member of (whose type arguments give its own type). */
     fun targets(ref: DartRef): List<Pair<PsiElement, DartType?>> {
         val name = ref.referencedName
         val file = ref.containingFile as? DartFile ?: return emptyList()
         if (ref.isA(T.PARAMETER_NAME_REFERENCE_EXPRESSION)) {
-            return namedParameters(ref).filter { it.text == name }.map(::parameterTarget).map {
-                it to null
-            }
+            return namedParameters(ref).filter { it.text == name }.map { parameterTarget(it) to null }
         }
         if (ref.isA(T.LIBRARY_COMPONENT_REFERENCE_EXPRESSION)) return shown(ref, file, name).map { it to null }
         if (ref.parent.isA(T.FIELD_FORMAL_PARAMETER)) return formalField(ref, name)
@@ -185,19 +187,14 @@ object DartResolver {
         name: String,
         type: DartType?,
     ): List<Pair<PsiElement, DartType?>> {
-        val libraries =
-            DartLibraries.library(file) +
-                DartLibraries
-                    .directives(DartLibraries.library(file).first())
-                    .filter { it.kind == "import" }
-                    .mapNotNull { DartLibraries.resolveUri(file, it.uri) }
-        val found = libraries
+        val library = DartLibraries.library(file)
+        val imports = DartLibraries
+            .directives(library.first())
+            .filter { it.kind == "import" }
+            .mapNotNull { DartLibraries.resolveUri(file, it.uri) }
+        val found = (library + imports)
             .filter { name in it.text }
-            .flatMap {
-                it.children.filter { declaration ->
-                    declaration.isA(T.EXTENSION_DECLARATION)
-                }
-            }
+            .flatMap { it.children.filter { declaration -> declaration.isA(T.EXTENSION_DECLARATION) } }
             .flatMap { extension -> declaredMembers(extension).filter { it.text == name }.map { it to extension } }
         val applied = found.mapNotNull { (member, extension) -> type?.let { DartTypes.applied(extension, it) }?.let { member to it } }
         val specific = applied.filter { (_, own) ->
