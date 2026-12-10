@@ -39,6 +39,7 @@ import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.IncorrectOperationException
 import com.intellij.util.Processor
+import me.kevinlot.lite.core.restrictedScope
 import java.net.URLDecoder
 import me.kevinlot.lite.markdown.MdElementTypes as E
 import me.kevinlot.lite.markdown.MdTokens as T
@@ -112,10 +113,7 @@ class MdAnchorSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.Search
         val header = params.elementToSearch as? MdHeader ?: return
         val slug = ReadAction.computeBlocking<String, RuntimeException> { header.anchor }
         if (slug.isEmpty()) return
-        val scope = when (val s = params.effectiveSearchScope) {
-            is GlobalSearchScope -> GlobalSearchScope.getScopeRestrictedByFileTypes(s, MdFileType)
-            else -> s
-        }
+        val scope = restrictedScope(params.effectiveSearchScope, MdFileType)
         slug.split('-', '_').filter { it.isNotEmpty() }.maxByOrNull { it.length }?.let {
             params.optimizer.searchWord(it, scope, UsageSearchContext.ANY, false, header)
         }

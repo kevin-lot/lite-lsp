@@ -41,7 +41,7 @@ class MarkedResolve(
         val marked = write(files)
         val (path, offset) = marked.def ?: error("no <def>: use none() for no target, toFile() for a file")
         val targets = targets(marked)
-        val found = if (single) listOfNotNull(targets.singleOrNull()) else targets
+        val found = accepted(targets)
         assertTrue("resolved to ${describe(targets)}", found.any { it.isIn(path) && nameOffset(it) == offset })
     }
 
@@ -60,9 +60,12 @@ class MarkedResolve(
         vararg files: Pair<String, String>,
     ) {
         val targets = targets(write(files))
-        val found = if (single) listOfNotNull(targets.singleOrNull()) else targets
+        val found = accepted(targets)
         assertTrue("resolved to ${describe(targets)}", found.any { it is PsiFile && it.isIn(path) })
     }
+
+    /** The [targets] a check looks at: with [single], only a target that is alone. */
+    private fun accepted(targets: List<PsiElement>): List<PsiElement> = if (single) listOfNotNull(targets.singleOrNull()) else targets
 
     /** The references of the innermost element whose reference covers `<ref>`. */
     private fun references(marked: Marked): List<PsiReference> {

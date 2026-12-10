@@ -34,6 +34,8 @@ network:
     - java
     - kotlin
     - plugins.jetbrains.com
+    # The Gradle distribution: services.gradle.org redirects to a GitHub release.
+    - release-assets.githubusercontent.com
     - www.jetbrains.com
 on:
   # Each Monday: gh aw spreads the time between repositories.
@@ -72,7 +74,16 @@ safe-outputs:
     required-title-prefix: "build(deps): "
     target: "*"
     title: false
+sandbox:
+  agent:
+    # Gradle writes its distributions and caches there: the sandbox gives a read-only home.
+    # The home of a GitHub-hosted runner.
+    mounts:
+      - /home/runner/.gradle:/home/runner/.gradle:rw
 steps:
+  # A bind mount needs its folder: Docker creates a missing one for root only.
+  - name: Gradle home
+    run: mkdir --parents /home/runner/.gradle
   # mise lock reads the tasks of Hardening (tools/hardening): without them, mise.lock loses ktlint and yq.
   - name: Hardening
     run: git submodule update --depth=1 --init
@@ -98,6 +109,10 @@ tools:
 # Update the dependencies
 
 Read CLAUDE.md and doc/development.md first and follow them. Your branch is `deps/github-agentic-workflow`.
+
+Run each command alone, exactly as written: no `;`, `&&`, `|`, loop or redirection. Bash
+refuses each command that is not in the list of this workflow. If Bash refuses a command, run
+its parts one at a time.
 
 "The check" is `xvfb-run --auto-servernum ./gradlew --continue --quiet buildPlugin test`: every test of every module,
 and the plugin zip. After each change of a version below, run `./gradlew lockDependencies --write-locks` (the
