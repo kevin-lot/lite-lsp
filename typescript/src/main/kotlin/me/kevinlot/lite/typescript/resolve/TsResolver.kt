@@ -6,8 +6,16 @@ import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiElementResolveResult
 import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiManager
+import com.intellij.psi.PsiPolyVariantReferenceBase
+import com.intellij.psi.ResolveResult
+import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.CachedValue
+import com.intellij.psi.util.CachedValueProvider
+import com.intellij.psi.util.CachedValuesManager
+import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.util.indexing.DefaultFileTypeSpecificInputFilter
 import com.intellij.util.indexing.FileBasedIndex
 import com.intellij.util.indexing.ID
@@ -28,6 +36,8 @@ import me.kevinlot.lite.typescript.psi.TsPsiFactory
 import me.kevinlot.lite.typescript.psi.TsReferenceExpr
 import me.kevinlot.lite.typescript.psi.TsShorthandProperty
 import me.kevinlot.lite.typescript.psi.TsSpecifier
+import java.util.Optional
+import java.util.concurrent.ConcurrentHashMap
 import me.kevinlot.lite.typescript.lexer.TsTokens as T
 import me.kevinlot.lite.typescript.parser.TsElementTypes as E
 
@@ -66,12 +76,12 @@ class TsMemberKeyReference(
 /** Module specifier → file (or `declare module` blocks). Not renamed with files. */
 class TsModuleReference(
     element: TsModuleSpecifier,
-) : com.intellij.psi.PsiPolyVariantReferenceBase<TsModuleSpecifier>(element, TextRange(1, maxOf(1, element.textLength - 1)), true) {
+) : PsiPolyVariantReferenceBase<TsModuleSpecifier>(element, TextRange(1, maxOf(1, element.textLength - 1)), true) {
     override fun handleElementRename(newElementName: String): PsiElement = element
 
-    override fun multiResolve(incompleteCode: Boolean): Array<com.intellij.psi.ResolveResult> {
+    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
         val targets = TsModules.targets(element)
-        return com.intellij.psi.PsiElementResolveResult.createResults(targets)
+        return PsiElementResolveResult.createResults(targets)
     }
 }
 
@@ -108,15 +118,13 @@ class TsShorthandReference(
 object TsGlobals {
     private val GLOBALS = Key.create<CachedValue<Map<String, List<PsiElement>>>>("lite.ts.globals")
 
-    private val TYPES = Key.create<CachedValue<java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<PsiElement>>>>(
-        "lite.ts.globalTypes",
-    )
+    private val TYPES = Key.create<CachedValue<ConcurrentHashMap<String, Optional<PsiElement>>>>("lite.ts.globalTypes")
 
     fun ambientModules(
         from: PsiFile,
         spec: String,
     ): List<PsiElement> {
-        val manager = com.intellij.psi.PsiManager.getInstance(from.project)
+        val manager = PsiManager.getInstance(from.project)
         return FileBasedIndex
             .getInstance()
             .getContainingFiles(TsGlobalIndex.KEY, "module:$spec", TsEnvironments.scopeOf(from))
@@ -169,7 +177,7 @@ object TsGlobals {
     ): List<PsiElement> {
         val project = place.project
         val scope = TsEnvironments.scopeOf(place)
-        val manager = com.intellij.psi.PsiManager.getInstance(project)
+        val manager = PsiManager.getInstance(project)
         return FileBasedIndex
             .getInstance()
             .getContainingFiles(TsGlobalIndex.KEY, name, scope)
@@ -184,19 +192,19 @@ object TsGlobals {
         place: PsiElement,
     ): PsiElement? {
         val file = place.containingFile?.originalFile ?: return null
-        val cache = com.intellij.psi.util.CachedValuesManager.getCachedValue(
+        val cache = CachedValuesManager.getCachedValue(
             file,
             TYPES,
         ) {
-            com.intellij.psi.util.CachedValueProvider.Result.create(
-                java.util.concurrent.ConcurrentHashMap(),
-                com.intellij.psi.util.PsiModificationTracker.MODIFICATION_COUNT,
+            CachedValueProvider.Result.create(
+                ConcurrentHashMap(),
+                PsiModificationTracker.MODIFICATION_COUNT,
                 TsEnvironments.getInstance(file.project).modificationTracker,
             )
         }
         cache[name]?.let { return it.orElse(null) }
         val found = lookup(name, place, Space.TYPE).firstOrNull { it is TsClass }
-        cache[name] = java.util.Optional.ofNullable(found)
+        cache[name] = Optional.ofNullable(found)
         return found
     }
 
@@ -376,7 +384,7 @@ object TsScopes {
         E.CONSTRUCT_SIGNATURE,
         E.MAPPED_TYPE,
     )
-    private val STOP = com.intellij.psi.tree.TokenSet.orSet(E.FUNCTIONS, E.CLASSES)
+    private val STOP = TokenSet.orSet(E.FUNCTIONS, E.CLASSES)
     private val TYPE_DECLS = setOf(
         E.CLASS_DECLARATION,
         E.CLASS_EXPRESSION,
@@ -430,7 +438,7 @@ object TsScopes {
                 t == E.CATCH_CLAUSE -> (scope as TsElement).child(E.PARAMETER)?.let { bindings(it, out) }
                 t == E.CONDITIONAL_TYPE -> inferred(scope, out)
                 else -> {
-                    (scope as? TsElement)?.child(E.TYPE_PARAMETER_LIST)?.children?.filterIsInstance<TsNamedDecl>()?.let { out += it }
+                    (scope as? TsElement)?.typeParameters?.let { out += it }
                     (scope as? TsElement)?.child(E.TYPE_PARAMETER)?.let { out += it } // mapped type
                     (scope as? TsElement)?.child(E.PARAMETER_LIST)?.children?.forEach { p ->
                         if (p.node.elementType == E.PARAMETER) {

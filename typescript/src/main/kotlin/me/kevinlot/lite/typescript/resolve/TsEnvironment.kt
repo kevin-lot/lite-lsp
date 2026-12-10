@@ -5,13 +5,16 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.Strictness
 import com.google.gson.stream.JsonReader
+import com.intellij.execution.configurations.PathEnvironmentVariableUtil
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
+import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.roots.SyntheticLibrary
 import com.intellij.openapi.roots.impl.DirectoryIndexExcludePolicy
@@ -150,7 +153,7 @@ class TsEnvironments(
         /** The project's `typescript/lib`, else the one installed globally next to `node`. */
         fun stdlibOf(root: File): String? {
             File(root, "node_modules/typescript/lib").takeIf { File(it, "lib.es5.d.ts").isFile }?.let { return it.canonicalPath }
-            val node = com.intellij.execution.configurations.PathEnvironmentVariableUtil.findFirst("node")?.toFile() ?: return null
+            val node = PathEnvironmentVariableUtil.findFirst("node")?.toFile() ?: return null
             val prefix = node.canonicalFile.parentFile?.parentFile ?: return null
             return File(prefix, "lib/node_modules/typescript/lib").takeIf { File(it, "lib.es5.d.ts").isFile }?.canonicalPath
         }
@@ -338,7 +341,7 @@ private class TsLookupScope(
     private val libraries: List<String>,
     private val projects: List<String>?,
 ) : GlobalSearchScope(project) {
-    private val index = com.intellij.openapi.roots.ProjectFileIndex.getInstance(project)
+    private val index = ProjectFileIndex.getInstance(project)
     private val libraryPrefixes = libraries.map { "$it/" }
     private val projectPrefixes = projects?.map { "$it/" }
 
@@ -358,5 +361,5 @@ private class TsLookupScope(
 
     override fun isSearchInLibraries() = true
 
-    override fun isSearchInModuleContent(aModule: com.intellij.openapi.module.Module) = true
+    override fun isSearchInModuleContent(aModule: Module) = true
 }

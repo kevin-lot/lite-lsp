@@ -41,9 +41,13 @@ open class TsElement(
     val initializer: PsiElement?
         get() = node.getChildren(null).dropWhile { it.elementType != T.EQ }.firstNotNullOfOrNull { it.psi as? TsElement }
 
+    val parameters: List<TsNamedDecl> get() = child(E.PARAMETER_LIST)?.children?.filterIsInstance<TsNamedDecl>().orEmpty()
+
     val type: IElementType get() = node.elementType
 
     val typeNode: PsiElement? get() = child(E.TYPE_ANNOTATION)?.let { a -> a.children.firstOrNull { it.node.elementType in E.TYPES } }
+
+    val typeParameters: List<TsNamedDecl> get() = child(E.TYPE_PARAMETER_LIST)?.children?.filterIsInstance<TsNamedDecl>().orEmpty()
 
     fun child(t: IElementType): PsiElement? = node.findChildByType(t)?.psi
 
@@ -123,7 +127,7 @@ open class TsNamedDecl(
         }
         if (statement?.parent != file) return false
         if ((statement as? TsElement)?.hasModifier("export") == true) return false
-        return me.kevinlot.lite.typescript.resolve.TsModules.isModule(file)
+        return TsModules.isModule(file)
     }
 }
 
@@ -135,7 +139,6 @@ class TsClass(
     val extendsClause: PsiElement? get() = child(E.EXTENDS_CLAUSE)
     val isInterface: Boolean get() = type == E.INTERFACE_DECLARATION
     val members: List<PsiElement> get() = body?.children?.filter { it is TsElement }.orEmpty()
-    val typeParameters: List<TsNamedDecl> get() = child(E.TYPE_PARAMETER_LIST)?.children?.filterIsInstance<TsNamedDecl>().orEmpty()
 }
 
 /** function, method, arrow, function expression. */
@@ -143,24 +146,19 @@ class TsFunction(
     node: ASTNode,
 ) : TsNamedDecl(node) {
     /** Block body, or the expression of a concise arrow. */
-    val body: PsiElement? get() = child(E.BLOCK)
-    ?:
-    when {
-        type == E.ARROW_FUNCTION -> {
-            node
-                .getChildren(null)
-                .lastOrNull()
+    val body: PsiElement?
+        get() {
+            val block = child(E.BLOCK)
+            if (block != null || type != E.ARROW_FUNCTION) return block
+            return node
+                .lastChildNode
                 ?.psi
                 ?.takeIf { it is TsElement && it.node.elementType != E.TYPE_ANNOTATION && it.node.elementType != E.PARAMETER_LIST }
         }
-        else -> null
-    }
     val isConstructor: Boolean get() = type == E.METHOD && name == "constructor"
     val isGetter: Boolean get() = hasModifier("get")
 
-    val parameters: List<TsNamedDecl> get() = child(E.PARAMETER_LIST)?.children?.filterIsInstance<TsNamedDecl>().orEmpty()
     val returnType: PsiElement? get() = typeNode
-    val typeParameters: List<TsNamedDecl> get() = child(E.TYPE_PARAMETER_LIST)?.children?.filterIsInstance<TsNamedDecl>().orEmpty()
 }
 
 /** `"./path"` after `from`, in `import("…")`, `require("…")`: navigates to the module file. */

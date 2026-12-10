@@ -2,6 +2,7 @@ package me.kevinlot.lite.typescript.resolve
 
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
@@ -28,7 +29,7 @@ data class TsConfig(
 
 object TsConfigs {
     fun of(
-        project: com.intellij.openapi.project.Project,
+        project: Project,
         file: VirtualFile,
     ): TsConfig? {
         val root = TsEnvironments.getInstance(project).projectRoot(file)
