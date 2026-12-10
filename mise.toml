@@ -17,7 +17,9 @@ shellcheck = "0.11.0"
 # Security lint of the GitHub workflows (the `audit` job of the CI, .github/zizmor.yml)
 zizmor = "1.33.1"
 
-# The tasks of Hardening (tools/hardening): hardening:check, hardening:fix, hardening:update. They pin
-# their own tools, ktlint included: mise.lock holds them too.
+# The tasks of Hardening (tools/hardening): tasks/ has hardening:check, hardening:fix and
+# hardening:update for the managed files and the repository. tasks-kotlin/ has the Kotlin check and
+# fix, and tells Hardening that this project is in Kotlin. The tasks pin their own tools (java and
+# ktlint for tasks-kotlin): mise.lock holds them too.
 [task_config]
-includes = ["mise-tasks", "tools/hardening/tasks"]
+includes = ["mise-tasks", "tools/hardening/tasks", "tools/hardening/tasks-kotlin"]
