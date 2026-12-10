@@ -198,22 +198,21 @@ class DartSyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = DartLexer()
 
     override fun getTokenHighlights(type: IElementType): Array<TextAttributesKey> {
-        return pack(
-            when (type) {
-                in S.RESERVED_WORDS -> DartColors.KEYWORD
-                S.SINGLE_LINE_COMMENT -> DartColors.LINE_COMMENT
-                S.MULTI_LINE_COMMENT -> DartColors.BLOCK_COMMENT
-                S.SINGLE_LINE_DOC_COMMENT, S.MULTI_LINE_DOC_COMMENT -> DartColors.DOC_COMMENT
-                in S.STRINGS -> DartColors.STRING
-                T.SHORT_TEMPLATE_ENTRY_START, T.LONG_TEMPLATE_ENTRY_START, T.LONG_TEMPLATE_ENTRY_END -> DartColors.TEMPLATE
-                T.NUMBER, T.HEX_NUMBER -> DartColors.NUMBER
-                T.LBRACE, T.RBRACE -> DartColors.BRACES
-                T.LPAREN, T.RPAREN -> DartColors.PARENS
-                T.LBRACKET, T.RBRACKET -> DartColors.BRACKETS
-                in S.OPERATORS -> DartColors.OPERATOR
-                else -> null
-            },
-        )
+        val key = when (type) {
+            in S.RESERVED_WORDS -> DartColors.KEYWORD
+            S.SINGLE_LINE_COMMENT -> DartColors.LINE_COMMENT
+            S.MULTI_LINE_COMMENT -> DartColors.BLOCK_COMMENT
+            S.SINGLE_LINE_DOC_COMMENT, S.MULTI_LINE_DOC_COMMENT -> DartColors.DOC_COMMENT
+            in S.STRINGS -> DartColors.STRING
+            T.SHORT_TEMPLATE_ENTRY_START, T.LONG_TEMPLATE_ENTRY_START, T.LONG_TEMPLATE_ENTRY_END -> DartColors.TEMPLATE
+            T.NUMBER, T.HEX_NUMBER -> DartColors.NUMBER
+            T.LBRACE, T.RBRACE -> DartColors.BRACES
+            T.LPAREN, T.RPAREN -> DartColors.PARENS
+            T.LBRACKET, T.RBRACKET -> DartColors.BRACKETS
+            in S.OPERATORS -> DartColors.OPERATOR
+            else -> null
+        }
+        return pack(key)
     }
 }
 

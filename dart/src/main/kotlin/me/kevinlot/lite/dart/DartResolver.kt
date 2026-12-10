@@ -77,11 +77,10 @@ object DartResolver {
                     T.VAR_DECLARATION_LIST -> variables(member)
                     in CONSTRUCTORS -> member.childrenOf(T.COMPONENT_NAME).drop(1).filterIsInstance<DartName>()
                     T.GETTER_DECLARATION, T.METHOD_DECLARATION, T.SETTER_DECLARATION -> {
-                        listOfNotNull(
-                            (member.child(T.COMPONENT_NAME) as? DartName)?.takeIf {
-                                it.text != className || !member.isA(T.METHOD_DECLARATION)
-                            },
-                        )
+                        val name = (member.child(T.COMPONENT_NAME) as? DartName)?.takeIf {
+                            it.text != className || !member.isA(T.METHOD_DECLARATION)
+                        }
+                        listOfNotNull(name)
                     }
                     else -> emptyList()
                 }
@@ -129,7 +128,8 @@ object DartResolver {
                     ref,
                     RESOLVED,
                 ) {
-                    val found = DartLocalizations.entries(ref, targets(ref).map { it.first }.distinct())
+                    val resolved = targets(ref).map { it.first }.distinct()
+                    val found = DartLocalizations.entries(ref, resolved)
                     CachedValueProvider.Result.create(found, PsiModificationTracker.MODIFICATION_COUNT)
                 }
             }
@@ -150,7 +150,10 @@ object DartResolver {
         }
         if (ref.isA(T.LIBRARY_COMPONENT_REFERENCE_EXPRESSION)) return shown(ref, file, name).map { it to null }
         if (ref.parent.isA(T.FIELD_FORMAL_PARAMETER)) return formalField(ref, name)
-        if (ref.parent.isA(T.PATTERN_FIELD)) return listOfNotNull(DartPatterns.target(ref.parent))
+        if (ref.parent.isA(T.PATTERN_FIELD)) {
+            val field = DartPatterns.target(ref.parent)
+            return listOfNotNull(field)
+        }
         constructorName(ref)?.let { type -> return members(type, name) }
         val receiver = receiverOf(ref) ?: return lexical(ref, name, file).map { it to null }
         return memberOf(receiver, ref, name, file)
@@ -188,8 +191,9 @@ object DartResolver {
         type: DartType?,
     ): List<Pair<PsiElement, DartType?>> {
         val library = DartLibraries.library(file)
+        val definingFile = library.first()
         val imports = DartLibraries
-            .directives(library.first())
+            .directives(definingFile)
             .filter { it.kind == "import" }
             .mapNotNull { DartLibraries.resolveUri(file, it.uri) }
         val found = (library + imports)
@@ -240,7 +244,10 @@ object DartResolver {
             val found = when (scope.elementType) {
                 T.STATEMENTS -> statements(scope, name, at)
                 T.FOR_LOOP_PARTS -> loopVariables(scope, name)
-                T.FOR_STATEMENT, T.FOR_ELEMENT -> loopVariables(parts(scope), name)
+                T.FOR_STATEMENT, T.FOR_ELEMENT -> {
+                    val loopParts = parts(scope)
+                    loopVariables(loopParts, name)
+                }
                 T.ON_PART -> scope.child(T.CATCH_PART)?.childrenOf(T.COMPONENT_NAME).orEmpty().filter { it.text == name }
                 in PATTERN_OWNERS -> patternVariables(scope, name)
                 in FUNCTIONS -> DartCalls.parameters(scope).filter { it.text == name }.map(::parameterTarget) + typeParameters(scope, name)
@@ -265,9 +272,10 @@ object DartResolver {
         name: String,
     ): List<PsiElement> {
         val loop = parts?.child(T.FOR_IN_PART)
-        val declared = parts?.childrenOf(T.VAR_DECLARATION_LIST).orEmpty().flatMap(::variables) +
-            listOfNotNull(loop?.child(T.VAR_ACCESS_DECLARATION)?.child(T.COMPONENT_NAME))
-        return (declared + listOfNotNull(loop?.child(T.COMPONENT_NAME)) + loop?.let(::bound).orEmpty()).filter { it.text == name }
+        val loopVariable = loop?.child(T.VAR_ACCESS_DECLARATION)?.child(T.COMPONENT_NAME)
+        val declared = parts?.childrenOf(T.VAR_DECLARATION_LIST).orEmpty().flatMap(::variables) + listOfNotNull(loopVariable)
+        val loopName = loop?.child(T.COMPONENT_NAME)
+        return (declared + listOfNotNull(loopName) + loop?.let(::bound).orEmpty()).filter { it.text == name }
     }
 
     private fun memberOf(
@@ -292,7 +300,8 @@ object DartResolver {
         extension: PsiElement,
         name: String,
     ): List<PsiElement> {
-        return DartTypes.resolve(extension.child(T.TYPE), emptyMap())?.let { members(it, name).map { member -> member.first } }.orEmpty()
+        val onType = extension.child(T.TYPE)
+        return DartTypes.resolve(onType, emptyMap())?.let { members(it, name).map { member -> member.first } }.orEmpty()
     }
 
     /** `this.x` as a parameter is the field `x`. */
@@ -338,7 +347,10 @@ object DartResolver {
             .children
             .flatMap { statement ->
                 when (statement.elementType) {
-                    T.FUNCTION_DECLARATION_WITH_BODY -> listOfNotNull(statement.child(T.COMPONENT_NAME))
+                    T.FUNCTION_DECLARATION_WITH_BODY -> {
+                        val function = statement.child(T.COMPONENT_NAME)
+                        listOfNotNull(function)
+                    }
                     T.PATTERN_VARIABLE_DECLARATION -> bound(statement).filter { statement.textRange.endOffset <= at }
                     T.VAR_DECLARATION_LIST -> variables(statement).filter { visibleFrom(it) <= at }
                     else -> emptyList()

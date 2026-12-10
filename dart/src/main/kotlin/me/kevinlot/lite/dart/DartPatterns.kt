@@ -14,12 +14,18 @@ object DartPatterns {
         val holder = pattern.parent ?: return null
         return when (holder.elementType) {
             T.FOR_IN_PART -> DartTypes.of(holder.lastChild)?.arguments?.firstOrNull()
-            T.IF_ELEMENT, T.IF_STATEMENT -> DartTypes.of(holder.children.firstOrNull())
+            T.IF_ELEMENT, T.IF_STATEMENT -> {
+                val condition = holder.children.firstOrNull()
+                DartTypes.of(condition)
+            }
             T.LIST_PATTERN_ELEMENT -> matched(holder.parent ?: return null)?.arguments?.firstOrNull()
             T.MAP_PATTERN_ENTRY -> matched(holder.parent ?: return null)?.arguments?.getOrNull(1)
             T.PATTERN_FIELD -> target(holder)?.let { (member, owner) -> DartTypes.declared(member, owner) }
             T.PATTERN_VARIABLE_DECLARATION -> DartTypes.of(holder.lastChild)
-            T.SWITCH_CASE, T.SWITCH_EXPRESSION_CASE -> DartTypes.of(holder.parent?.children?.firstOrNull())
+            T.SWITCH_CASE, T.SWITCH_EXPRESSION_CASE -> {
+                val subject = holder.parent?.children?.firstOrNull()
+                DartTypes.of(subject)
+            }
             in WRAPPING -> matched(holder)
             else -> null
         }

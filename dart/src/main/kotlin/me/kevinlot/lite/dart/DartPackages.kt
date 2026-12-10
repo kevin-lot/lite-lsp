@@ -46,11 +46,8 @@ class DartPackages(
                 // a package of the pub cache or the SDK has no configuration of its own, or one without the SDK: the project's last one fills in
                 val known = dir.project.getUserData(KNOWN)?.takeIf { it.isValid }
                 val read = config?.let(::read)
-                val merged = DartPackages(
-                    known?.packages.orEmpty() + own + read?.packages.orEmpty(),
-                    read?.sdk ?: known?.sdk,
-                    read?.engine ?: known?.engine,
-                )
+                val packages = known?.packages.orEmpty() + own + read?.packages.orEmpty()
+                val merged = DartPackages(packages, read?.sdk ?: known?.sdk, read?.engine ?: known?.engine)
                 if (read?.sdk != null) dir.project.putUserData(KNOWN, merged)
                 CachedValueProvider.Result.create(
                     merged,
@@ -63,7 +60,11 @@ class DartPackages(
         fun packageFile(
             context: PsiFile,
             path: String,
-        ): VirtualFile? = of(context).packages[path.substringBefore('/')]?.findFileByRelativePath(path.substringAfter('/', ""))
+        ): VirtualFile? {
+            val name = path.substringBefore('/')
+            val inside = path.substringAfter('/', "")
+            return of(context).packages[name]?.findFileByRelativePath(inside)
+        }
 
         /** `dart:core` is `lib/core/core.dart` of the SDK; `dart:ui` comes with the Flutter engine. */
         fun sdkLibrary(
@@ -71,7 +72,8 @@ class DartPackages(
             name: String,
         ): VirtualFile? {
             val packages = of(context)
-            val roots = listOfNotNull(packages.sdk?.findFileByRelativePath("lib"), packages.engine)
+            val sdkLib = packages.sdk?.findFileByRelativePath("lib")
+            val roots = listOfNotNull(sdkLib, packages.engine)
             return roots.firstNotNullOfOrNull { it.findFileByRelativePath("$name/$name.dart") }
         }
 
@@ -92,19 +94,23 @@ class DartPackages(
                 ?.mapNotNull { it as? JsonObject }
                 .orEmpty()
                 .mapNotNull { entry ->
-                    val root = folder(entry.get("rootUri")?.asString) ?: return@mapNotNull null
-                    val lib = root.findFileByRelativePath(entry.get("packageUri")?.asString?.trimEnd('/') ?: "") ?: return@mapNotNull null
+                    val rootUri = entry.get("rootUri")?.asString
+                    val root = folder(rootUri) ?: return@mapNotNull null
+                    val packageUri = entry.get("packageUri")?.asString?.trimEnd('/') ?: ""
+                    val lib = root.findFileByRelativePath(packageUri) ?: return@mapNotNull null
                     entry.get("name")?.asString?.let { it to lib }
                 }
                 .toMap()
-            val flutter = folder(json.get("flutterRoot")?.asString)
+            val flutterRoot = json.get("flutterRoot")?.asString
+            val flutter = folder(flutterRoot)
             val sdk =
                 flutter?.findFileByRelativePath("bin/cache/dart-sdk")
                 ?:
                 packages["sky_engine"]?.parent?.parent?.parent?.findChild("dart-sdk")
                 ?:
                 sdkFromPath(config)
-            return DartPackages(packages, sdk, flutter?.findFileByRelativePath("bin/cache/pkg/sky_engine/lib") ?: packages["sky_engine"])
+            val engine = flutter?.findFileByRelativePath("bin/cache/pkg/sky_engine/lib") ?: packages["sky_engine"]
+            return DartPackages(packages, sdk, engine)
         }
 
         /** Without Flutter: the SDK of `DART_SDK`, else the one the `dart` of the `PATH` belongs to. */
