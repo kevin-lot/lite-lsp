@@ -59,7 +59,7 @@ class QmlParser : TsParser(jsx = false) {
                 atSoft("pragma") -> pragma()
                 atKw("import") -> import()
                 at(T.AT) -> annotation()
-                identLike() -> objectDefinition(mark())
+                identLike() -> objectDefinition()
                 else -> {
                     b.error("object expected")
                     advance()
@@ -102,12 +102,12 @@ class QmlParser : TsParser(jsx = false) {
     /** An object, a list of objects, a JavaScript block (handlers) or a JavaScript expression. */
     private fun bindingValue() {
         when {
-            identLike() && startsObject(0) -> objectDefinition(mark())
+            identLike() && startsObject(0) -> objectDefinition()
             at(T.LBRACKET) && la(1) == T.IDENTIFIER && startsObject(1) -> {
                 val m = mark()
                 advance()
                 while (!at(T.RBRACKET) && !b.eof()) {
-                    objectDefinition(mark())
+                    objectDefinition()
                     if (!eat(T.COMMA)) break
                 }
                 expect(T.RBRACKET, "']'")
@@ -178,7 +178,10 @@ class QmlParser : TsParser(jsx = false) {
             val text = t.takeIf { it == T.IDENTIFIER }?.let { laText(i) }
             when {
                 t == T.kw("default") || text in PROPERTY_MODIFIERS -> i++
-                text == "property" -> return la(i + 1) == T.IDENTIFIER || la(i + 1) == T.kw("var")
+                text == "property" -> {
+                    val next = la(i + 1)
+                    return next == T.IDENTIFIER || next == T.kw("var")
+                }
                 else -> return false
             }
         }
@@ -202,7 +205,8 @@ class QmlParser : TsParser(jsx = false) {
         m.done(Q.OBJECT_BODY)
     }
 
-    private fun objectDefinition(m: PsiBuilder.Marker) {
+    /** `Type { … }`, `Type on prop { … }`: [m] is a new marker unless the caller made it. */
+    private fun objectDefinition(m: PsiBuilder.Marker = mark()) {
         typeRef()
         if (atSoft("on")) {
             soft()
@@ -235,7 +239,7 @@ class QmlParser : TsParser(jsx = false) {
                 soft()
                 advance()
                 advance()
-                objectDefinition(mark())
+                objectDefinition()
                 m.done(Q.INLINE_COMPONENT)
             }
             atSoft("required") && la(1) == T.IDENTIFIER && la(2) != T.IDENTIFIER && laText(1) != "property" -> {
@@ -408,7 +412,8 @@ object QmlFileElementType : IFileElementType("LITE_QML_FILE", QmlLanguage) {
         chameleon: ASTNode,
         psi: PsiElement,
     ): ASTNode? {
-        val builder = PsiBuilderFactory.getInstance().createBuilder(psi.project, chameleon, TsLexer(jsx = false), language, chameleon.chars)
+        val lexer = TsLexer(jsx = false)
+        val builder = PsiBuilderFactory.getInstance().createBuilder(psi.project, chameleon, lexer, language, chameleon.chars)
         return QmlParser().parse(this, builder).firstChildNode
     }
 }

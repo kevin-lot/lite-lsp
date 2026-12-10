@@ -106,7 +106,9 @@ class QmlNamed(
     override fun hostType(): TsTy = QmlTypes.ofDeclaration(this)
 
     override fun setName(name: String): PsiElement {
-        nameIdentifier?.replace(TsPsiFactory(project).identifier(name)) ?: throw IncorrectOperationException("No name")
+        val identifier = nameIdentifier ?: throw IncorrectOperationException("No name")
+        val renamed = TsPsiFactory(project).identifier(name)
+        identifier.replace(renamed)
         return this
     }
 }

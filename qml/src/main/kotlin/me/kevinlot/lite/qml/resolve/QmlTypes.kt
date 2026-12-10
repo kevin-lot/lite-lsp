@@ -104,7 +104,7 @@ object QmlTypes {
         if (isTypeInfo(obj, "Property")) {
             val type = obj.field("type") ?: return TsTy.Unknown
             BASIC[type]?.let { return builtin(it, obj) }
-            return QmlTypeInfo.component(type.removeSuffix("*"), obj.project)?.let { instance(it) } ?: TsTy.Unknown
+            return typeComponent(type, obj)?.let { instance(it) } ?: TsTy.Unknown
         }
         if (isTypeInfo(obj, "Method") || isTypeInfo(obj, "Signal") || isTypeInfo(obj, "Enum")) return TsTy.Unknown
         if (isTypeInfo(obj, "Component")) return TsTy.Host(TypeValue(obj))
@@ -117,7 +117,8 @@ object QmlTypes {
             (member.value as? QmlObject)?.let { listOf(it) } ?: member.typeRef?.let { QmlResolver.resolveType(it) }.orEmpty()
         }
         isTypeInfo(member, "Property") -> {
-            listOfNotNull((member as QmlObject).field("type")?.let { QmlTypeInfo.component(it.removeSuffix("*"), member.project) })
+            val component = (member as QmlObject).field("type")?.let { typeComponent(it, member) }
+            listOfNotNull(component)
         }
         else -> emptyList()
     }
@@ -136,6 +137,15 @@ object QmlTypes {
         BASIC[typeName]?.let { return builtin(it, p) }
         if (typeName == "var" || typeName == "variant") return TsTypes.exprTy(value)
         return QmlResolver.resolveType(typeRef).firstNotNullOfOrNull { objectOf(it) }?.let { instance(it) } ?: TsTy.Unknown
+    }
+
+    /** The Qt description of the C++ type of a `Property` (`QQuickItem*` is `QQuickItem`). */
+    private fun typeComponent(
+        type: String,
+        place: PsiElement,
+    ): QmlObject? {
+        val cppName = type.removeSuffix("*")
+        return QmlTypeInfo.component(cppName, place.project)
     }
 
     /** A QML object (or Qt type description) as a JavaScript value. */

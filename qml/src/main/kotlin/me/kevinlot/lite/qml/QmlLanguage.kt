@@ -26,10 +26,7 @@ class QmlFile(
 
     val rootObject: QmlObject? get() = findChildByClass(QmlObject::class.java)
 
-    override fun getFileType() = when {
-        isTypeInfo -> QmlTypesFileType
-        else -> QmlFileType
-    }
+    override fun getFileType() = if (isTypeInfo) QmlTypesFileType else QmlFileType
 
     /** Used as a JavaScript value (`Style.margin` on a singleton, `Panel.Mode` on an enum): its root object. */
     override fun hostType(): TsTy = rootObject?.let { QmlTypes.instance(it) } ?: TsTy.Unknown
