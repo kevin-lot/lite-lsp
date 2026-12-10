@@ -110,11 +110,8 @@ open class RsNamedElementImpl(
     RsNamedElement {
     override fun getName(): String? = nameIdentifier?.text?.removePrefix("r#")
 
-    override fun getNameIdentifier(): PsiElement? = when (elementType) {
-        // `macro_rules! name`: "macro_rules" is itself lexed as an identifier.
-        T.MACRO -> children(T.IDENTIFIER).lastOrNull()
-        else -> child(T.IDENTIFIER)
-    }
+    // `macro_rules! name`: "macro_rules" is itself lexed as an identifier.
+    override fun getNameIdentifier(): PsiElement? = if (elementType == T.MACRO) children(T.IDENTIFIER).lastOrNull() else child(T.IDENTIFIER)
 
     override fun getReference(): PsiReference? = RsOverrideReference(this).takeIf { RsInheritance.implementsTrait(this) }
 
@@ -134,7 +131,8 @@ open class RsNamedElementImpl(
 
     override fun setName(name: String): PsiElement {
         val id = nameIdentifier ?: throw IncorrectOperationException("No name identifier")
-        id.replace(RsPsiFactory(project).createIdentifier(name))
+        val identifier = RsPsiFactory(project).createIdentifier(name)
+        id.replace(identifier)
         return this
     }
 }
@@ -156,16 +154,18 @@ class RsImplItem(
         val SPACES = Regex("\\s+")
     }
 
-    val header: String get() = text
-        .substring(startOffsetInImpl(child(T.IMPL)), startOffsetInImpl(child(T.MEMBERS)))
-        .trim()
-        .replace(SPACES, " ")
+    val header: String get() {
+        val start = offsetOf(T.IMPL)
+        val end = offsetOf(T.MEMBERS)
+        return text.substring(start, end).trim().replace(SPACES, " ")
+    }
 
     override fun getPresentation(): ItemPresentation = PresentationData(header, containingFile.name, null, null)
 
     override fun getTextOffset(): Int = child(T.IMPL)?.textOffset ?: super.getTextOffset()
 
-    private fun startOffsetInImpl(child: PsiElement?): Int = child?.startOffsetInParent ?: textLength
+    /** The offset in this impl of its child of [type], or its end when it has none. */
+    private fun offsetOf(type: IElementType): Int = child(type)?.startOffsetInParent ?: textLength
 }
 
 /** `.foo(...)` */
@@ -269,6 +269,12 @@ object RsPsi {
 
 val PsiElement.elementType: IElementType? get() = node?.elementType
 
+/** The `self` parameter of a function. */
+val PsiElement.selfParameter: PsiElement? get() = child(T.VALUE_PARAMETER_LIST)?.child(T.SELF_PARAMETER)
+
+/** The trait path of an `impl Trait for X`, of a `<X as Trait>` or of a bound: the path of its `TRAIT_REF` child. */
+val PsiElement.traitPath: RsPath? get() = child(T.TRAIT_REF)?.child(T.PATH) as RsPath?
+
 /** The nearest ancestor of one of [types], not crossing the file (`PsiTreeUtil.getParentOfType`). */
 fun PsiElement.ancestor(vararg types: IElementType): PsiElement? {
     var cur = parent
@@ -285,7 +291,7 @@ fun PsiElement.child(type: IElementType): PsiElement? = node?.findChildByType(ty
 /** The first child whose type is in [types]: [RS_EXPRS] for the expression of a node, [RS_TYPES] for its type… */
 fun PsiElement.child(types: TokenSet): PsiElement? = node?.findChildByType(types)?.psi
 
-fun PsiElement.children(type: IElementType): List<PsiElement> = node?.getChildren(TokenSet.create(type)).orEmpty().map { it.psi }
+fun PsiElement.children(type: IElementType): List<PsiElement> = children(TokenSet.create(type))
 
 fun PsiElement.children(types: TokenSet): List<PsiElement> = node?.getChildren(types).orEmpty().map { it.psi }
 
