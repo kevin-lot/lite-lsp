@@ -30,12 +30,7 @@ class KtFindUsagesProvider :
     override fun isDeclaration(element: PsiElement): Boolean = element is KtNamedDeclaration
 
     override fun kindOf(element: PsiElement): String = when (element) {
-        is KtClass -> {
-            when {
-                element.isInterface -> "interface"
-                else -> "class"
-            }
-        }
+        is KtClass -> if (element.isInterface) "interface" else "class"
         is KtObjectDeclaration -> "object"
         is KtFunction -> "function"
         is KtProperty -> "property"
