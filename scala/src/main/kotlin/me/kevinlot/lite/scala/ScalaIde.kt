@@ -69,13 +69,8 @@ class ScalaHighlightingAnnotator : Annotator {
             is ScalaNamedArg -> holder.color(element.nameElement, ScalaColors.PARAMETER)
             is ScalaRef -> if (element.isCallee) holder.color(element, ScalaColors.FUNCTION_CALL)
             is ScalaType -> {
-                holder.color(
-                    element.nameElement,
-                    when {
-                        element.parent.isA(E.ANNOTATION) -> ScalaColors.ANNOTATION
-                        else -> ScalaColors.TYPE
-                    },
-                )
+                val color = if (element.parent.isA(E.ANNOTATION)) ScalaColors.ANNOTATION else ScalaColors.TYPE
+                holder.color(element.nameElement, color)
             }
             is ScalaTypeAlias, is ScalaTypeParam -> holder.color(element.nameIdentifier, ScalaColors.TYPE)
             is ScalaVariable -> colorVariable(element, holder)
@@ -87,14 +82,9 @@ class ScalaHighlightingAnnotator : Annotator {
         member: ScalaMember,
         holder: AnnotationHolder,
     ) {
-        if (PATH_OWNERS.any { member.parent.isA(it) }) return
-        holder.color(
-            member.nameElement?.takeIf { !member.isThis },
-            when {
-                member.isCallee -> ScalaColors.FUNCTION_CALL
-                else -> ScalaColors.FIELD
-            },
-        )
+        if (PATH_OWNERS.any { member.parent.isA(it) } || member.isThis) return
+        val color = if (member.isCallee) ScalaColors.FUNCTION_CALL else ScalaColors.FIELD
+        holder.color(member.nameElement, color)
     }
 
     private fun colorToken(
@@ -154,22 +144,21 @@ class ScalaSyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = ScalaLexer()
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
-        return pack(
-            when (t) {
-                in T.KEYWORD_SET -> ScalaColors.KEYWORD
-                T.LINE_COMMENT, T.SHEBANG -> ScalaColors.LINE_COMMENT
-                T.BLOCK_COMMENT -> ScalaColors.BLOCK_COMMENT
-                T.DOC_COMMENT -> ScalaColors.DOC_COMMENT
-                T.STRING, T.CHAR, T.SYMBOL, T.ISTRING_BEGIN, T.ISTRING_TEXT, T.ISTRING_END -> ScalaColors.STRING
-                T.DOLLAR, T.INTERPOLATOR -> ScalaColors.INTERPOLATION
-                T.NUMBER -> ScalaColors.NUMBER
-                in T.OPERATORS -> ScalaColors.OPERATOR
-                T.LBRACE, T.RBRACE -> ScalaColors.BRACES
-                T.LPAREN, T.RPAREN -> ScalaColors.PARENS
-                T.LBRACKET, T.RBRACKET -> ScalaColors.BRACKETS
-                else -> null
-            },
-        )
+        val key = when (t) {
+            in T.KEYWORD_SET -> ScalaColors.KEYWORD
+            T.LINE_COMMENT, T.SHEBANG -> ScalaColors.LINE_COMMENT
+            T.BLOCK_COMMENT -> ScalaColors.BLOCK_COMMENT
+            T.DOC_COMMENT -> ScalaColors.DOC_COMMENT
+            T.STRING, T.CHAR, T.SYMBOL, T.ISTRING_BEGIN, T.ISTRING_TEXT, T.ISTRING_END -> ScalaColors.STRING
+            T.DOLLAR, T.INTERPOLATOR -> ScalaColors.INTERPOLATION
+            T.NUMBER -> ScalaColors.NUMBER
+            in T.OPERATORS -> ScalaColors.OPERATOR
+            T.LBRACE, T.RBRACE -> ScalaColors.BRACES
+            T.LPAREN, T.RPAREN -> ScalaColors.PARENS
+            T.LBRACKET, T.RBRACKET -> ScalaColors.BRACKETS
+            else -> null
+        }
+        return pack(key)
     }
 }
 
