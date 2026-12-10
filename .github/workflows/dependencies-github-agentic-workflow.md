@@ -13,6 +13,9 @@ engine:
   args: ["--effort", "low"]
   id: claude
   model: claude-sonnet-5-5
+env:
+  # The sandbox of the agent cannot write to ~/.gradle.
+  GRADLE_USER_HOME: ${{ github.workspace }}/.gradle/home
 max-turns: 120
 network:
   allowed:
