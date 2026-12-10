@@ -20,6 +20,7 @@ import me.kevinlot.lite.core.LiteCStyleCommenter
 import me.kevinlot.lite.core.LiteFindUsagesProvider
 import me.kevinlot.lite.core.LiteNamesValidator
 import me.kevinlot.lite.core.color
+import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.groovy.upstream.lexer.GroovyLexer
 import me.kevinlot.lite.groovy.upstream.lexer.GroovyTokenTypes
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
@@ -69,13 +70,8 @@ class GroovyHighlightingAnnotator : Annotator {
             is GroovyType -> if (element.reference != null) holder.color(element.nameElement, GroovyColors.TYPE)
             is GroovyNameRef -> if (element.isCallee) holder.color(element, GroovyColors.FUNCTION_CALL)
             is GroovyMember -> {
-                holder.color(
-                    element.nameElement,
-                    when {
-                        element.isCallee -> GroovyColors.FUNCTION_CALL
-                        else -> GroovyColors.FIELD
-                    },
-                )
+                val color = if (element.isCallee) GroovyColors.FUNCTION_CALL else GroovyColors.FIELD
+                holder.color(element.nameElement, color)
             }
             else -> annotateByType(element, holder)
         }
@@ -87,7 +83,7 @@ class GroovyHighlightingAnnotator : Annotator {
     ) {
         when (element.node.elementType) {
             G.ANNOTATION -> holder.color(element, GroovyColors.ANNOTATION)
-            G.ARGUMENT_LABEL -> holder.color(element.firstChild?.takeIf { it.node.elementType == G.IDENTIFIER }, GroovyColors.LABEL)
+            G.ARGUMENT_LABEL -> holder.color(element.firstChild?.takeIf { it.isA(G.IDENTIFIER) }, GroovyColors.LABEL)
             G.LABELED_STATEMENT -> holder.color(element.firstChild, GroovyColors.LABEL)
         }
     }

@@ -25,7 +25,7 @@ private val QUOTES = listOf("'''", "\"\"\"", "$/", "'", "\"", "/")
 
 /** The label of `name: value`, when it is a plain name. */
 internal fun entryLabel(entry: PsiElement): String? {
-    return entry.children.firstOrNull { it.isA(G.ARGUMENT_LABEL) }?.firstChild?.takeIf { it.node.elementType == G.IDENTIFIER }?.text
+    return entry.children.firstOrNull { it.isA(G.ARGUMENT_LABEL) }?.firstChild?.takeIf { it.isA(G.IDENTIFIER) }?.text
 }
 
 internal fun identifier(
@@ -106,8 +106,7 @@ class GroovyClass(
     /** Fields, properties, enum constants and record components. */
     val fields: List<GroovyNamed>
         get() {
-            val components = children.firstOrNull { it.isA(G.PARAMETER_LIST) }?.children?.filterIsInstance<GroovyVariable>().orEmpty()
-            return components +
+            return GroovyPsi.paramsOf(this) +
                 body?.children.orEmpty().flatMap { member ->
                     when {
                         member.isA(G.ENUM_CONSTANTS) -> member.children.filterIsInstance<GroovyEnumConstant>()
@@ -147,12 +146,10 @@ class GroovyClosure(
     node: ASTNode,
 ) : GroovyElement(node) {
     val hasImplicitIt: Boolean get() = type == G.CLOSURE && !isInjection && params.isEmpty() && node.findChildByType(G.T_ARROW) == null
-    val params: List<GroovyVariable> get() = paramList?.children?.filterIsInstance<GroovyVariable>().orEmpty()
+    val params: List<GroovyVariable> get() = GroovyPsi.paramsOf(this)
 
     /** `${…}` of a string is read as a closure, but is an expression: its `it` is that of the closure around the string. */
     private val isInjection: Boolean get() = parent.isA(G.STRING_INJECTION)
-
-    private val paramList: PsiElement? get() = children.firstOrNull { it.isA(G.PARAMETER_LIST) }
 }
 
 class GroovyEnumConstant(
@@ -224,8 +221,7 @@ class GroovyMemberReference(
 class GroovyMethod(
     node: ASTNode,
 ) : GroovyNamed(node) {
-    val params: List<GroovyVariable>
-        get() = children.firstOrNull { it.isA(G.PARAMETER_LIST) }?.children?.filterIsInstance<GroovyVariable>().orEmpty()
+    val params: List<GroovyVariable> get() = GroovyPsi.paramsOf(this)
     val returnType: GroovyType? get() = GroovyPsi.typeOf(this)
 
     override fun getUseScope(): SearchScope = localUseScope(containingFile.takeIf { isPrivate }) ?: super.getUseScope()
@@ -270,8 +266,7 @@ class GroovyNameReference(
 ) : GroovyReference<GroovyNameRef>(element, { element.firstChild }) {
     /** A step is named after its file: it follows a rename of the file, not one of its `call` method. */
     override fun handleElementRename(newElementName: String): PsiElement {
-        val fileRenamed = newElementName.endsWith(GroovySteps.EXTENSION)
-        if (stepFiles().isNotEmpty() && !fileRenamed) return element
+        if (stepFiles().isNotEmpty() && !newElementName.endsWith(GroovySteps.EXTENSION)) return element
         return super.handleElementRename(newElementName.removeSuffix(GroovySteps.EXTENSION))
     }
 
@@ -419,6 +414,11 @@ object GroovyPsi {
         G.IMPORT -> GroovyImport(node)
         G.LITERAL -> GroovyLiteral(node)
         else -> GroovyElement(node)
+    }
+
+    /** The parameters of a method or a closure, or the components of a record. */
+    fun paramsOf(owner: PsiElement): List<GroovyVariable> {
+        return owner.children.firstOrNull { it.isA(G.PARAMETER_LIST) }?.children?.filterIsInstance<GroovyVariable>().orEmpty()
     }
 
     /** The type written in [owner] (a declaration, a method), as the reference to its class: `Foo` of `List<Foo>[]`. */
