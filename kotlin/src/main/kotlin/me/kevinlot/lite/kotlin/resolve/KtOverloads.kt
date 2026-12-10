@@ -39,7 +39,8 @@ internal object KtOverloads {
             .filter { it.node.elementType == N.VALUE_ARGUMENT }
             .map { arg ->
                 val name = (arg as KtElement).child(N.VALUE_ARGUMENT_NAME)?.text
-                Argument(name, arg.children.lastOrNull { it is KtElement && it.node.elementType != N.VALUE_ARGUMENT_NAME })
+                val expression = arg.children.lastOrNull { it is KtElement && it.node.elementType != N.VALUE_ARGUMENT_NAME }
+                Argument(name, expression)
             }
         if (arguments.isEmpty()) return candidates
         val scored = candidates.mapNotNull { c -> score(c, arguments, call)?.let { c to it } }
@@ -74,9 +75,12 @@ internal object KtOverloads {
     private fun javaType(
         type: PsiType,
         place: PsiElement,
-    ): KtTy = when (type) {
-        is PsiPrimitiveType -> type.boxedTypeName?.let { KtJava.findClass(place, it) }?.let { KtTy.Cls(it) } ?: KtTy.Unknown
-        else -> KtTypes.fromPsiType(type)
+    ): KtTy {
+        return if (type is PsiPrimitiveType) {
+            type.boxedTypeName?.let { KtJava.findClass(place, it) }?.let { KtTy.Cls(it) } ?: KtTy.Unknown
+        } else {
+            KtTypes.fromPsiType(type)
+        }
     }
 
     /** The sum of how well each argument fits, or null when one does not fit. */

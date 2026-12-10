@@ -96,7 +96,8 @@ abstract class KtNamedDeclaration(
 
     override fun setName(name: String): PsiElement {
         val id = nameIdentifier ?: throw IncorrectOperationException("No name")
-        id.replace(KtPsiFactory(project).createIdentifier(name))
+        val identifier = KtPsiFactory(project).createIdentifier(name)
+        id.replace(identifier)
         return this
     }
 

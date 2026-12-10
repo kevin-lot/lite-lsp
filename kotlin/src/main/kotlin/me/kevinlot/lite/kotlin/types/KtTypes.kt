@@ -150,7 +150,10 @@ object KtTypes {
         return when (val cls = ct.resolve()) {
             is PsiTypeParameter -> subst[cls] ?: KtTy.Param(cls)
             null -> KtTy.Unknown
-            else -> KtTy.Cls(cls, ct.parameters.map { fromPsiType(it, subst) })
+            else -> {
+                val arguments = ct.parameters.map { fromPsiType(it, subst) }
+                KtTy.Cls(cls, arguments)
+            }
         }
     }
 
@@ -167,7 +170,8 @@ object KtTypes {
         val name = (call.children.firstOrNull() as? KtNameReferenceExpression)?.referencedName
         if (name == "with") {
             val firstArg = call.child(N.VALUE_ARGUMENT_LIST)?.children?.firstOrNull { it.node.elementType == N.VALUE_ARGUMENT }
-            return inferType(firstArg?.children?.lastOrNull())
+            val value = firstArg?.children?.lastOrNull()
+            return inferType(value)
         }
         if (name in THIS_IS_RECEIVER) return KtResolver.receiverOf(call)?.let { inferType(it) }
         return null
@@ -201,7 +205,10 @@ object KtTypes {
             when {
                 e.node.elementType == N.FUNCTION_LITERAL -> lambdaThis(e as KtElement)?.let { return it }
                 e is KtFunction && e.receiverTypeReference != null -> return typeOf(e.receiverTypeReference)
-                e is KtClass -> return KtTy.Cls(e, e.typeParameters.map { KtTy.Param(it) })
+                e is KtClass -> {
+                    val ownParameters = e.typeParameters.map { KtTy.Param(it) }
+                    return KtTy.Cls(e, ownParameters)
+                }
                 e is KtObjectDeclaration -> return KtTy.Cls(e)
             }
             e = e.parent
@@ -215,9 +222,10 @@ object KtTypes {
     ): KtTy {
         typeRef ?: return KtTy.Unknown
         val inner = (typeRef as? KtElement)?.children?.firstOrNull { it.node.elementType in TYPE_NODES } ?: return KtTy.Unknown
-        val user = when (inner.node.elementType) {
-            N.NULLABLE_TYPE -> inner.children.firstOrNull { it.node.elementType in TYPE_NODES }
-            else -> inner
+        val user = if (inner.node.elementType == N.NULLABLE_TYPE) {
+            inner.children.firstOrNull { it.node.elementType in TYPE_NODES }
+        } else {
+            inner
         }
         if (user?.node?.elementType == N.NULLABLE_TYPE) return typeOf(user.parent, subst)
         if (user?.node?.elementType != N.USER_TYPE) return KtTy.Unknown
@@ -225,7 +233,10 @@ object KtTypes {
         val args = typeArguments(user as KtElement, subst)
         return when (val target = KtResolver.resolve(name).firstOrNull()) {
             is KtTypeParameter -> subst[target] ?: KtTy.Param(target)
-            is KtTypeAlias -> typeOf(target.typeReference, subst + target.typeParameters.zip(args).toMap())
+            is KtTypeAlias -> {
+                val aliased = subst + target.typeParameters.zip(args).toMap()
+                typeOf(target.typeReference, aliased)
+            }
             is KtClass, is KtObjectDeclaration -> KtTy.Cls(target, args)
             is PsiTypeParameter -> subst[target] ?: KtTy.Param(target)
             is PsiClass -> KtTy.Cls(target, args)
@@ -254,12 +265,7 @@ object KtTypes {
             target.body?.childrenOf<KtObjectDeclaration>()?.firstOrNull { it.isCompanion }?.let { KtTy.Cls(it) } ?: KtTy.Cls(target)
         }
         is KtEnumEntry -> PsiTreeUtil.getParentOfType(target, KtClass::class.java)?.let { KtTy.Cls(it) } ?: KtTy.Unknown
-        is KtElement -> {
-            when (target.node.elementType) {
-                N.FUNCTION_LITERAL -> itType(target)
-                else -> KtTy.Unknown
-            }
-        }
+        is KtElement -> if (target.node.elementType == N.FUNCTION_LITERAL) itType(target) else KtTy.Unknown
         is PsiField -> fromPsiType(target.type, subst)
         is PsiMethod -> fromPsiType(target.returnType, subst)
         is PsiClass -> KtTy.Cls(target)
@@ -274,16 +280,15 @@ object KtTypes {
         if (method.typeParameters.isEmpty()) return emptyMap()
         val args = call.child(N.VALUE_ARGUMENT_LIST)?.children.orEmpty().filter { it.node.elementType == N.VALUE_ARGUMENT }
         val params = method.parameterList.parameters
-        val offset = when {
-            KtResolver.receiverOf(call) != null && method.hasModifierProperty(PsiModifier.STATIC) -> 1
-            else -> 0
-        }
+        val offset = if (KtResolver.receiverOf(call) != null && method.hasModifierProperty(PsiModifier.STATIC)) 1 else 0
         val out = HashMap<PsiElement, KtTy>()
         args.forEachIndexed { i, arg ->
             val p = params.getOrNull(i + offset) ?: params.lastOrNull()?.takeIf { it.isVarArgs } ?: return@forEachIndexed
             val type = (p.type as? PsiArrayType)?.componentType ?: p.type
             val tp = (type as? PsiClassType)?.resolve() as? PsiTypeParameter ?: return@forEachIndexed
-            if (tp !in out) inferType(arg.children.lastOrNull { it is KtElement }).takeIf { it != KtTy.Unknown }?.let { out[tp] = it }
+            if (tp in out) return@forEachIndexed
+            val value = arg.children.lastOrNull { it is KtElement }
+            inferType(value).takeIf { it != KtTy.Unknown }?.let { out[tp] = it }
         }
         return out
     }
@@ -318,13 +323,19 @@ object KtTypes {
         val index = decl.childrenOf<KtDestructuringEntry>().indexOf(entry)
         val holder = decl.parent
         val whole: KtTy = when {
-            holder?.node?.elementType == N.FOR -> elementType(inferType((holder as KtElement).child(N.LOOP_RANGE)?.children?.firstOrNull()))
+            holder?.node?.elementType == N.FOR -> iteratedType(holder as KtElement)
             holder is KtParameter -> lambdaParameterType(holder)
-            else -> inferType(decl.children.lastOrNull { it is KtElement && it !is KtDestructuringEntry })
+            else -> {
+                val value = decl.children.lastOrNull { it is KtElement && it !is KtDestructuringEntry }
+                inferType(value)
+            }
         }
         val cls = whole as? KtTy.Cls ?: return KtTy.Unknown
         return when (val d = cls.decl) {
-            is KtClass -> d.primaryConstructorParameters.getOrNull(index)?.typeReference?.let { typeOf(it, substOf(cls)) } ?: KtTy.Unknown
+            is KtClass -> {
+                val subst = substOf(cls)
+                d.primaryConstructorParameters.getOrNull(index)?.typeReference?.let { typeOf(it, subst) } ?: KtTy.Unknown
+            }
             is PsiClass -> {
                 when (d.qualifiedName) {
                     "kotlin.Pair", "kotlin.Triple", "java.util.Map.Entry" -> cls.args.getOrNull(index) ?: KtTy.Unknown
@@ -368,21 +379,52 @@ object KtTypes {
             KtSmartCasts.castOf(e, target) ?: valueType(target, receiverSubst(e))
         }
         N.CALL_EXPRESSION -> callType(e as KtElement)
-        N.DOT_QUALIFIED_EXPRESSION, N.SAFE_ACCESS_EXPRESSION -> inferType(e.children.lastOrNull())
-        N.PARENTHESIZED, N.ANNOTATED_EXPRESSION, N.LABELED_EXPRESSION -> inferType(e.children.lastOrNull { it is KtElement })
-        N.POSTFIX_EXPRESSION -> inferType(e.children.firstOrNull { it is KtElement })
-        N.BINARY_WITH_TYPE -> typeOf((e as KtElement).child(N.TYPE_REFERENCE))
+        N.DOT_QUALIFIED_EXPRESSION, N.SAFE_ACCESS_EXPRESSION -> {
+            val selector = e.children.lastOrNull()
+            inferType(selector)
+        }
+        N.PARENTHESIZED, N.ANNOTATED_EXPRESSION, N.LABELED_EXPRESSION -> {
+            val inner = e.children.lastOrNull { it is KtElement }
+            inferType(inner)
+        }
+        N.POSTFIX_EXPRESSION -> {
+            val operand = e.children.firstOrNull { it is KtElement }
+            inferType(operand)
+        }
+        N.BINARY_WITH_TYPE -> {
+            val type = (e as KtElement).child(N.TYPE_REFERENCE)
+            typeOf(type)
+        }
         N.THIS_EXPRESSION -> thisType(e)
         N.STRING_TEMPLATE -> builtin(e, "String")
         N.INTEGER_CONSTANT -> integerType(e)
-        N.FLOAT_CONSTANT -> builtin(e, if (e.text.endsWith('f') || e.text.endsWith('F')) "Float" else "Double")
+        N.FLOAT_CONSTANT -> {
+            val name = if (e.text.endsWith('f') || e.text.endsWith('F')) "Float" else "Double"
+            builtin(e, name)
+        }
         N.BOOLEAN_CONSTANT -> builtin(e, "Boolean")
         N.CHARACTER_CONSTANT -> builtin(e, "Char")
-        N.IF -> inferType((e as KtElement).child(N.THEN)?.children?.firstOrNull())
-        N.WHEN -> inferType((e as KtElement).child(N.WHEN_ENTRY)?.children?.lastOrNull { it is KtElement })
-        N.TRY -> inferType((e as KtElement).child(N.BLOCK))
-        N.BLOCK -> inferType(e.children.lastOrNull { it is KtElement && it !is KtNamedDeclaration })
-        N.ARRAY_ACCESS_EXPRESSION -> indexedType(inferType(e.children.firstOrNull { it is KtElement }))
+        N.IF -> {
+            val then = (e as KtElement).child(N.THEN)?.children?.firstOrNull()
+            inferType(then)
+        }
+        N.WHEN -> {
+            val branch = (e as KtElement).child(N.WHEN_ENTRY)?.children?.lastOrNull { it is KtElement }
+            inferType(branch)
+        }
+        N.TRY -> {
+            val block = (e as KtElement).child(N.BLOCK)
+            inferType(block)
+        }
+        N.BLOCK -> {
+            val last = e.children.lastOrNull { it is KtElement && it !is KtNamedDeclaration }
+            inferType(last)
+        }
+        N.ARRAY_ACCESS_EXPRESSION -> {
+            val container = e.children.firstOrNull { it is KtElement }
+            val containerType = inferType(container)
+            indexedType(containerType)
+        }
         else -> KtTy.Unknown
     }
 
@@ -396,13 +438,21 @@ object KtTypes {
         }
     }
 
+    /** The element type of the range of the `for` [loop]. */
+    private fun iteratedType(loop: KtElement): KtTy {
+        val range = loop.child(N.LOOP_RANGE)?.children?.firstOrNull()
+        val rangeType = inferType(range)
+        return elementType(rangeType)
+    }
+
     private fun javaCallType(
         method: PsiMethod,
         call: KtElement,
         subst: Subst,
     ): KtTy {
         if (method.isConstructor) return method.containingClass?.let { KtTy.Cls(it) } ?: KtTy.Unknown
-        return fromPsiType(method.returnType, subst + argumentSubst(method, call) + extensionSubst(method, call))
+        val bound = subst + argumentSubst(method, call) + extensionSubst(method, call)
+        return fromPsiType(method.returnType, bound)
     }
 
     private fun lambdaArgumentType(
@@ -422,7 +472,8 @@ object KtTypes {
         ?:
         return KtTy.Unknown
         val params = ((fnType as KtElement).child(N.VALUE_PARAMETER_LIST) as? KtElement)?.childrenOf<KtParameter>().orEmpty()
-        return params.getOrNull(index)?.typeReference?.let { typeOf(it, substOf(receiverTy)) } ?: KtTy.Unknown
+        val receiverSubst = substOf(receiverTy)
+        return params.getOrNull(index)?.typeReference?.let { typeOf(it, receiverSubst) } ?: KtTy.Unknown
     }
 
     /** Parameter of a lambda without explicit type: `list.map { x -> … }`. */
@@ -435,7 +486,7 @@ object KtTypes {
         }
         // `for (x in xs)`
         val loop = listOf(list, literal).firstOrNull { it.node.elementType == N.FOR } ?: return KtTy.Unknown
-        return elementType(inferType((loop as KtElement).child(N.LOOP_RANGE)?.children?.firstOrNull()))
+        return iteratedType(loop as KtElement)
     }
 
     /** `val x by lazy { Foo() }` */
@@ -448,7 +499,8 @@ object KtTypes {
     /** Generic arguments of the receiver when [ref] is `receiver.ref`. */
     private fun receiverSubst(ref: PsiElement): Subst {
         val receiver = KtResolver.receiverOf(ref) ?: return emptyMap()
-        return substOf(inferType(receiver))
+        val receiverType = inferType(receiver)
+        return substOf(receiverType)
     }
 
     /** `x.let { … }` returns the lambda result, `x.apply { … }` / `also` return `x`. */
@@ -468,11 +520,9 @@ object KtTypes {
         owner: KtElement,
         subst: Subst,
     ): List<KtTy> {
-        return owner
-            .child(N.TYPE_ARGUMENT_LIST)
-            ?.children
-            .orEmpty()
-            .filter { it.node.elementType == N.TYPE_PROJECTION }
-            .map { typeOf((it as KtElement).child(N.TYPE_REFERENCE), subst) }
+        return owner.child(N.TYPE_ARGUMENT_LIST)?.children.orEmpty().filter { it.node.elementType == N.TYPE_PROJECTION }.map {
+            val type = (it as KtElement).child(N.TYPE_REFERENCE)
+            typeOf(type, subst)
+        }
     }
 }

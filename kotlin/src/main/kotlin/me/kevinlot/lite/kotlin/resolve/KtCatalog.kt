@@ -57,7 +57,8 @@ object KtCatalog {
         ref: KtNameReferenceExpression,
         newName: String,
     ): String? {
-        val path = path(ref, ref.referencedName.orEmpty()) ?: return null
+        val name = ref.referencedName.orEmpty()
+        val path = path(ref, name) ?: return null
         val alias = newName.split(SEPARATOR)
         return alias.last().takeIf { path.takeLast(alias.size).dropLast(1) == alias.dropLast(1) }
     }
@@ -96,7 +97,8 @@ object KtCatalog {
                 if (table != null) section = SECTIONS[table.value]
                 val key = (line.groups[2] ?: line.groups[3].takeIf { table == null }) ?: continue
                 val quoted = if (key.value.startsWith('"')) 1 else 0
-                section?.let { out.getOrPut(it + key.value.trim('"').split(SEPARATOR)) { mutableListOf() } += key.range.first + quoted }
+                val alias = key.value.trim('"').split(SEPARATOR)
+                section?.let { out.getOrPut(it + alias) { mutableListOf() } += key.range.first + quoted }
             }
             CachedValueProvider.Result.create(out, file)
         }

@@ -95,7 +95,10 @@ object KtJava {
     fun findClass(
         e: PsiElement,
         fqName: String,
-    ): PsiClass? = KtClasspath.of(e.project).findClass(fqName, scope(e))
+    ): PsiClass? {
+        val scope = scope(e)
+        return KtClasspath.of(e.project).findClass(fqName, scope)
+    }
 
     fun findPackage(
         e: PsiElement,
@@ -126,17 +129,15 @@ object KtJava {
         cls: PsiClass,
         name: String,
     ): List<PsiMember> {
-        return (
-            cls.findMethodsByName(name, true).filter { it.hasModifierProperty(PsiModifier.STATIC) } +
-                listOfNotNull(cls.findFieldByName(name, true)?.takeIf { it.hasModifierProperty(PsiModifier.STATIC) }) +
-                listOfNotNull(cls.findInnerClassByName(name, true)) +
-                // Kotlin companion objects compile to a nested `Companion` class: `Result.success(…)`
-                cls
-                    .findInnerClassByName("Companion", false)
-                    ?.let { javaMembers(it, name, call = true) + javaMembers(it, name, call = false) }
-                    .orEmpty()
-        )
-            .distinct()
+        val methods = cls.findMethodsByName(name, true).filter { it.hasModifierProperty(PsiModifier.STATIC) }
+        val field = cls.findFieldByName(name, true)?.takeIf { it.hasModifierProperty(PsiModifier.STATIC) }
+        val nested = cls.findInnerClassByName(name, true)
+        // Kotlin companion objects compile to a nested `Companion` class: `Result.success(…)`
+        val companion = cls
+            .findInnerClassByName("Companion", false)
+            ?.let { javaMembers(it, name, call = true) + javaMembers(it, name, call = false) }
+            .orEmpty()
+        return (methods + listOfNotNull(field) + listOfNotNull(nested) + companion).distinct()
     }
 
     /** Qualified names of [cls] and all its supertypes (for extension receiver matching). */
