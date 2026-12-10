@@ -38,7 +38,7 @@ private val LOG = Logger.getInstance(TerminalKeys::class.java)
 internal fun logSent(
     engine: String,
     keyCode: Int,
-) = Logger.getInstance(TerminalKeys::class.java).debug("Lite terminal keys: $engine terminal, key $keyCode sent to the program")
+) = LOG.debug("Lite terminal keys: $engine terminal, key $keyCode sent to the program")
 
 /**
  * Takes the key from the IDE event queue, before the keymap, while a terminal has the focus. [TerminalKeysInstaller] also listens.
@@ -61,7 +61,8 @@ class TerminalKeysDispatcher : Disposable {
     private fun handle(event: KeyEvent): Boolean {
         if (event.id == KeyEvent.KEY_TYPED) return TerminalKeys.isSent(event.keyChar, event.modifiersEx) && send(event, null)
         val sequence = TerminalKeys.sequence(event.keyCode, event.modifiersEx) ?: return false
-        return send(event, sequence.takeIf { event.id == KeyEvent.KEY_PRESSED })
+        val sequenceOnPress = sequence.takeIf { event.id == KeyEvent.KEY_PRESSED }
+        return send(event, sequenceOnPress)
     }
 
     private fun reworkedView(focused: Component): TerminalView? {
