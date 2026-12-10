@@ -113,7 +113,8 @@ class HclFile(
         name: String,
     ): String? {
         val attribute = attributes(block.body.first + 1..block.body.last).firstOrNull { it.name == name } ?: return null
-        return text.subSequence(attribute.offset, lineEnd(attribute.offset, text)).toString().substringAfter('=').trim()
+        val end = lineEnd(attribute.offset, text)
+        return text.subSequence(attribute.offset, end).toString().substringAfter('=').trim()
     }
 
     private fun closing(open: Int): Int {

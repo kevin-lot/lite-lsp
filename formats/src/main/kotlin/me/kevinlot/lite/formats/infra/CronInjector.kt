@@ -54,10 +54,7 @@ object CronPlaces {
     /** Without the quotes and the blanks around. */
     private fun content(text: String): TextRange? {
         val quoted = text.length >= 2 && text.first() in "\"'" && text.last() == text.first()
-        val inner = when {
-            quoted -> TextRange(1, text.length - 1)
-            else -> TextRange(0, text.length)
-        }
+        val inner = if (quoted) TextRange(1, text.length - 1) else TextRange(0, text.length)
         val body = inner.substring(text)
         val trimmed = body.trim()
         if (trimmed.isEmpty()) return null

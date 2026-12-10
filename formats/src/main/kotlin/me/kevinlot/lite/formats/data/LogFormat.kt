@@ -87,7 +87,10 @@ object Log : Format("Log", "Log", "log") {
     fun level(line: CharSequence): Cat? {
         val matcher = LEVEL.matcher(line)
         if (!matcher.find()) return null
-        return WORDS.map { it.first }.firstOrNull { matcher.group(it.name.replace("_", "")) != null }
+        return WORDS.map { it.first }.firstOrNull {
+            val group = it.name.replace("_", "")
+            matcher.group(group) != null
+        }
     }
 
     override fun lexer(): FmtLexer {
@@ -127,7 +130,8 @@ object Log : Format("Log", "Log", "log") {
         offset: Int,
     ): TextRange? {
         val end = StringUtil.lastIndexOf(buffer, '\n', 0, offset).takeIf { it >= 0 } ?: return null
-        return TextRange(StringUtil.lastIndexOf(buffer, '\n', 0, end) + 1, end)
+        val start = StringUtil.lastIndexOf(buffer, '\n', 0, end) + 1
+        return TextRange(start, end)
     }
 
     /** The lines above [offset] that are not blank, the nearest first, each with whether it is indented. */
@@ -224,7 +228,8 @@ internal object LogLinks : Linker() {
         }
         if (DumbService.isDumb(file.project)) return emptyList()
         val wanted = (pkg.split('.') + relative.split('/')).filter { it.isNotEmpty() }.reversed()
-        val named = FilenameIndex.getVirtualFilesByName(wanted.first(), GlobalSearchScope.projectScope(file.project)).sortedBy { it.path }
+        val scope = GlobalSearchScope.projectScope(file.project)
+        val named = FilenameIndex.getVirtualFilesByName(wanted.first(), scope).sortedBy { it.path }
         val scored = named.groupBy { candidate ->
             candidate.path.split('/').reversed().zip(wanted).takeWhile { it.first == it.second }.size
         }
@@ -238,5 +243,8 @@ internal object LogLinks : Linker() {
         line: String,
         column: String,
         pkg: String,
-    ): Ref = Ref(TextRange(from, to), listOf(listOf(path.removePrefix("file://"), line, column, pkg).joinToString(SEPARATOR)))
+    ): Ref {
+        val key = listOf(path.removePrefix("file://"), line, column, pkg).joinToString(SEPARATOR)
+        return Ref(TextRange(from, to), listOf(key))
+    }
 }

@@ -45,9 +45,10 @@ private fun heredocBody(
     if (text[at] != '<') return null
     val opening = HEREDOC.matchAt(text, at) ?: return null
     val delimiter = opening.groupValues[1]
-    val terminator = generateSequence(opening.range.last + 1) { lineEnd(it, text) + 1 }
-        .takeWhile { it < text.length }
-        .firstOrNull { text.subSequence(it, lineEnd(it, text)).trim() == delimiter }
+    val terminator = generateSequence(opening.range.last + 1) { lineEnd(it, text) + 1 }.takeWhile { it < text.length }.firstOrNull {
+        val eol = lineEnd(it, text)
+        text.subSequence(it, eol).trim() == delimiter
+    }
     return at until (terminator?.let { lineEnd(it, text) } ?: text.length)
 }
 
@@ -117,7 +118,8 @@ class HclLexer(
 ) : FmtLexer(format) {
     override fun next(): IElementType {
         if (buf[pos] != '"') return super.next()
-        pos = minOf(end, hclStringEnd(at = pos, text = buf))
+        val stringEnd = hclStringEnd(at = pos, text = buf)
+        pos = minOf(end, stringEnd)
         return token(Cat.STRING)
     }
 }

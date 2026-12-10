@@ -126,10 +126,7 @@ object Yaml : Format("Yaml", "YAML", "yaml") {
             val keys = Pointers.yamlKeys(text)
             val actions = GithubActions.links(text, keys)
             // a workflow is no service: its scripts are not scanned for Serverless and CloudFormation forms
-            val service = when {
-                actions != null -> null
-                else -> Serverless.links(text)
-            }
+            val service = if (actions != null) null else Serverless.links(text)
             val pubspec = Pubspec.links(text, fileName)
             return Links(
                 decls = anchors.map { (_, r) -> Decl(r, "anchor:${r.subSequence(text)}") } +

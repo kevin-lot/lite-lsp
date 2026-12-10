@@ -88,7 +88,7 @@ object Rego : Format("Rego", "Rego", "rego") {
             val statements = firstColumn.mapIndexedNotNull { index, name ->
                 Statement(name, firstColumn.getOrNull(index + 1)?.range?.first ?: text.length).takeIf { name.value !in KEYWORDS }
             }
-            val definitions = statements.map { range(it.name) to "rule:$pkg.${it.name.value}" }
+            val definitions = statements.map { range(0, it.name.range) to "rule:$pkg.${it.name.value}" }
             val firstDefinitions = definitions.distinctBy { it.second }.toSet()
 
             val ruleNames = statements.map { it.name.value }.toSet()
@@ -148,7 +148,7 @@ object Rego : Format("Rego", "Rego", "rego") {
 
     /** The name an import binds: its `as` name, else the last segment of its path. */
     private fun alias(import: MatchResult): Pair<TextRange, String> {
-        import.groups[2]?.let { return range(it) to it.value }
+        import.groups[2]?.let { return range(0, it.range) to it.value }
         val path = import.groups[1] ?: return TextRange.EMPTY_RANGE to ""
         val last = path.value.substringAfterLast('.')
         return TextRange(path.range.last + 1 - last.length, path.range.last + 1) to last
@@ -189,11 +189,6 @@ object Rego : Format("Rego", "Rego", "rego") {
         file: PsiFile,
         pkg: String,
     ): List<PsiElement> = Fmt.declarations(RegoPackages.files(file.project, pkg, pkg.substringAfterLast('.')), Rego, "pkg:$pkg")
-
-    private fun range(
-        group: MatchGroup,
-        base: Int = 0,
-    ) = TextRange(base + group.range.first, base + group.range.last + 1)
 
     private fun rule(
         file: PsiFile,

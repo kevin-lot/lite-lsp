@@ -65,7 +65,8 @@ object Pointers {
     fun nameRange(value: String): IntRange {
         val hash = value.indexOf('#')
         if (hash >= 0 && value.length > hash + 1) {
-            val start = maxOf(value.lastIndexOf('/'), hash) + 1
+            val slash = value.lastIndexOf('/')
+            val start = maxOf(slash, hash) + 1
             return start until value.length
         }
         val path = value.substringBefore('#')
@@ -82,11 +83,13 @@ object Pointers {
         val path = value.substringBefore('#')
         val pointer = value.takeIf { hash >= 0 }?.substring(hash + 1)?.let(::decode)
         if (hash < 0 && '/' !in value && !FILE.containsMatchIn(value)) {
-            return BARE.firstNotNullOfOrNull { find(from, it + escape(value)) }?.let(::listOf).orEmpty()
+            val escaped = escape(value)
+            return BARE.firstNotNullOfOrNull { find(from, it + escaped) }?.let(::listOf).orEmpty()
         }
         val file = from.takeIf { path.isEmpty() } ?: linker.resolvePath(from, path) as? PsiFile ?: return emptyList()
         if (pointer.isNullOrEmpty() || pointer == "/") return listOf(file)
-        return listOfNotNull(find(file, "/" + pointer.removePrefix("/")))
+        val found = find(file, "/" + pointer.removePrefix("/"))
+        return listOfNotNull(found)
     }
 
     /** A YAML linker part: every key is a target, every `$ref` a reference. */
@@ -96,7 +99,8 @@ object Pointers {
         linker: Linker,
     ): List<PsiElement>? {
         val key = ref.keys.singleOrNull()?.takeIf { it.startsWith("ref:") } ?: return null
-        return resolve(file, key.removePrefix("ref:"), linker)
+        val pointer = key.removePrefix("ref:")
+        return resolve(file, pointer, linker)
     }
 
     fun unescape(segment: String) = segment.replace("~1", "/").replace("~0", "~")
@@ -137,7 +141,8 @@ object Pointers {
                 stack.addLast(Frame(col, "$parent/$index", true))
                 val skip = rest.drop(1).indexOfFirst { it != ' ' }.takeIf { it >= 0 }?.plus(1) ?: rest.length
                 col += skip
-                rest = rest.substring(minOf(skip, rest.length))
+                val skipped = minOf(skip, rest.length)
+                rest = rest.substring(skipped)
             }
             if (rest.isEmpty() || rest.startsWith("#")) continue
             val m = KEY.find(rest) ?: continue
@@ -168,16 +173,14 @@ object Pointers {
             if (g.value.isEmpty()) continue
             val start = g.range.first
             val name = nameRange(g.value)
-            out.putIfAbsent(
-                start,
-                Ref(TextRange(start, g.range.last + 1), listOf("ref:" + g.value), TextRange(start + name.first, start + name.last + 1)),
-            )
+            out.putIfAbsent(start, Ref(TextRange(start, g.range.last + 1), listOf("ref:" + g.value), range(start, name)))
         }
         return out.values.toList()
     }
 
     private fun decode(s: String): String {
         if ('%' !in s) return s
-        return runCatching { URLDecoder.decode(s.replace("+", "%2B"), Charsets.UTF_8) }.getOrDefault(s)
+        val plusKept = s.replace("+", "%2B")
+        return runCatching { URLDecoder.decode(plusKept, Charsets.UTF_8) }.getOrDefault(s)
     }
 }

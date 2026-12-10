@@ -124,7 +124,8 @@ open class FmtLexer(
     protected open fun next(): IElementType {
         whitespace()?.let { return it }
         val c = buf[pos]
-        match(rules, onlyIndentBefore())?.let { return format.token(it) }
+        val indentOnly = onlyIndentBefore()
+        match(rules, indentOnly)?.let { return format.token(it) }
         if (c.isLetterOrDigit() || c == '_') {
             while (pos < end && (buf[pos].isLetterOrDigit() || buf[pos] == '_' || buf[pos] == '-')) pos++
             return format.token(Cat.WORD)

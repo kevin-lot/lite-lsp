@@ -11,6 +11,7 @@ import me.kevinlot.lite.formats.PathLink
 import me.kevinlot.lite.formats.Pointers
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.config.Yaml
+import me.kevinlot.lite.formats.range
 
 /*
  * GitHub Actions, on top of the YAML keys: a name in `${{ … }}` or `if:` → its job, step, input, output, variable or secret.
@@ -50,9 +51,11 @@ object GithubActions {
         return ref
             .keys
             .firstNotNullOfOrNull { key ->
-                val found = when {
-                    key.startsWith("ref:") -> Pointers.resolve(file, key.removePrefix("ref:"), linker)
-                    else -> Fmt.declarations(listOf(file), Yaml, key)
+                val found = if (key.startsWith("ref:")) {
+                    val pointer = key.removePrefix("ref:")
+                    Pointers.resolve(file, pointer, linker)
+                } else {
+                    Fmt.declarations(listOf(file), Yaml, key)
                 }
                 found.takeIf { it.isNotEmpty() }
             }
@@ -282,7 +285,7 @@ object GithubActions {
         private fun value(index: Int): Pair<TextRange, String>? {
             val match = VALUE.matchAt(text, keys[index].range.endOffset) ?: return null
             val group = match.groups.drop(1).firstOrNull { it != null } ?: return null
-            return TextRange(group.range.first, group.range.last + 1) to group.value
+            return range(0, group.range) to group.value
         }
     }
 

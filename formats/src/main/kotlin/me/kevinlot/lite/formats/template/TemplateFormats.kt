@@ -17,6 +17,7 @@ import me.kevinlot.lite.formats.Offsets
 import me.kevinlot.lite.formats.PathLink
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
+import me.kevinlot.lite.formats.range
 import java.util.regex.Pattern
 
 private const val TEMPLATE_COMMENT = """\{\{~?!--[\s\S]*?(?:--~?\}\}|\z)|\{\{~?![\s\S]*?(?:\}\}|\z)"""
@@ -92,14 +93,17 @@ class TemplateLexer(
     override fun next(): IElementType {
         whitespace()?.let { return it }
         val c = buf[pos]
-        if (raw && !(buf.startsWith(TEMPLATE_RAW_OPEN, pos) && closesRaw(buf, pos))) return token(textToken())
-        if (c == '{' && pos + 1 < end && buf[pos + 1] == '{') return token(open())
-        if (inside) return token(tagToken(c))
-        if (c == '\\' && buf.startsWith("{{", pos + 1) && escapedMustache(buf, pos + 1)) {
-            pos += 1 + run('{', pos + 1)
-            return token(Cat.PUNCT)
+        val category = when {
+            raw && !(buf.startsWith(TEMPLATE_RAW_OPEN, pos) && closesRaw(buf, pos)) -> textToken()
+            c == '{' && pos + 1 < end && buf[pos + 1] == '{' -> open()
+            inside -> tagToken(c)
+            c == '\\' && buf.startsWith("{{", pos + 1) && escapedMustache(buf, pos + 1) -> {
+                pos += 1 + run('{', pos + 1)
+                Cat.PUNCT
+            }
+            else -> textToken()
         }
-        return token(textToken())
+        return token(category)
     }
 
     override fun start(
@@ -200,8 +204,10 @@ object TemplateLinker : Linker() {
         text: CharSequence,
         fileName: String,
     ): Links {
-        val comments = Offsets(COMMENT.findAll(text).map { it.range })
-        val raw = Offsets(RAW.findAll(text).mapNotNull { it.groups[1]?.range })
+        val commentRanges = COMMENT.findAll(text).map { it.range }
+        val comments = Offsets(commentRanges)
+        val rawRanges = RAW.findAll(text).mapNotNull { it.groups[1]?.range }
+        val raw = Offsets(rawRanges)
         val tags = TAG
             .findAll(text)
             .filter { it.range.first !in comments && it.range.first !in raw && !escapedMustache(text, it.range.first) }
@@ -216,13 +222,22 @@ object TemplateLinker : Linker() {
         val (local, files) = partials.partition { (_, name) -> "partial:$name" in inlineKeys }
 
         val scopes = scopes(tags, text.length)
-            .map { (tag, end) -> Scope(tag.range.last + 1..end, tag.range.first, parametersOf(tag)) }
+            .map { (tag, end) ->
+                val parameters = parametersOf(tag)
+                Scope(tag.range.last + 1..end, tag.range.first, parameters)
+            }
             .filter { it.parameters.isNotEmpty() }
-        val params = scopes.flatMap { scope -> scope.parameters.map { (range, name) -> Decl(range, scope.keys.getValue(name)) } }
+        val params = scopes.flatMap { scope ->
+            scope.parameters.map { (range, name) ->
+                val key = scope.keys.getValue(name)
+                Decl(range, key)
+            }
+        }
         val uses = tags.filter { it.groupValues[1] != "/" }.flatMap { tag ->
             val body = tag.groups[2] ?: return@flatMap emptyList()
+            val code = QUOTED.replace(body.value) { " ".repeat(it.value.length) }
             HEAD
-                .findAll(QUOTED.replace(body.value) { " ".repeat(it.value.length) })
+                .findAll(code)
                 .mapNotNull { head ->
                     val offset = body.range.first + head.range.first
                     val key = scopes.filter { offset in it.range && head.value in it.keys }.maxByOrNull { it.start }?.keys?.get(head.value)
@@ -244,7 +259,8 @@ object TemplateLinker : Linker() {
     ): String {
         val last = old.substringAfterLast('/')
         val bare = newName.takeIf { '.' in last } ?: newName.substringBeforeLast('.')
-        return super.renamedPath(old, bare.takeIf { last.startsWith("_") } ?: bare.removePrefix("_"))
+        val partial = bare.takeIf { last.startsWith("_") } ?: bare.removePrefix("_")
+        return super.renamedPath(old, partial)
     }
 
     /** A partial is registered by name, whatever its folder: the nearest file named like it, `_name` included. */
@@ -279,7 +295,7 @@ object TemplateLinker : Linker() {
     ): Pair<TextRange, String>? {
         val body = tag.groups[2] ?: return null
         val name = pattern.find(body.value)?.groups?.drop(1)?.firstNotNullOfOrNull { it } ?: return null
-        return TextRange(body.range.first + name.range.first, body.range.first + name.range.last + 1) to name.value
+        return range(body.range.first, name.range) to name.value
     }
 
     private fun parametersOf(tag: MatchResult): List<Pair<TextRange, String>> {

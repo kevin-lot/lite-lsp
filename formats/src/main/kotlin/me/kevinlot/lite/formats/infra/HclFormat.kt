@@ -23,6 +23,7 @@ import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.findItem
+import me.kevinlot.lite.formats.range
 import me.kevinlot.lite.formats.ranges
 
 /**
@@ -113,7 +114,7 @@ object Hcl : Format("Hcl", "HCL", "tf") {
             TYPED_BLOCKS.forEach { (kind, block) ->
                 block.findAll(text).forEach { m ->
                     val g = m.groups[2] ?: return@forEach
-                    decls += Decl(TextRange(g.range.first, g.range.last + 1), "$kind:${m.groupValues[1]}.${g.value}")
+                    decls += Decl(range(0, g.range), "$kind:${m.groupValues[1]}.${g.value}")
                 }
             }
             // keys of `locals { … }` blocks (depth 1 only)
@@ -134,7 +135,7 @@ object Hcl : Format("Hcl", "HCL", "tf") {
                 for (j in body.indices) {
                     if (j == lineStart && d == 0) {
                         LOCAL_KEY.matchAt(body, j)?.groups?.get(1)?.let { g ->
-                            decls += Decl(TextRange(start + g.range.first, start + g.range.last + 1), "local:${g.value}")
+                            decls += Decl(range(start, g.range), "local:${g.value}")
                         }
                     }
                     when (body[j]) {
@@ -146,7 +147,9 @@ object Hcl : Format("Hcl", "HCL", "tf") {
             }
             val parsed = HclFile(text)
             decls += decls.filter { it.key.startsWith("local:") }.flatMap { local ->
-                nestedKeys(parsed, HclAttribute(name = local.key.substringAfter(':'), offset = local.range.startOffset), local.key)
+                val name = local.key.substringAfter(':')
+                val attribute = HclAttribute(name = name, offset = local.range.startOffset)
+                nestedKeys(parsed, attribute, local.key)
             }
             parsed.blocks.filter { it.type == "variable" }.forEach { block ->
                 val variable = block.labels.lastOrNull()?.first ?: return@forEach
@@ -159,25 +162,22 @@ object Hcl : Format("Hcl", "HCL", "tf") {
                     parsed.blockAt(r.startOffset)?.takeIf { it.type == "provider" }?.labels?.firstOrNull()?.first ?: return@forEach
                 decls += Decl(r, "provider:$provider.$alias")
             }
-            parsed.iterators().forEach { decls += Decl(TextRange.from(it.offset, it.name.length), iteratorKey(it)) }
+            parsed.iterators().forEach {
+                val key = iteratorKey(it)
+                decls += Decl(TextRange.from(it.offset, it.name.length), key)
+            }
             parsed.iteratorUses().forEach { (at, iterator) ->
-                refs +=
-                    Ref(TextRange.from(at, iterator.name.length), listOf(iteratorKey(iterator)))
+                val key = iteratorKey(iterator)
+                refs += Ref(TextRange.from(at, iterator.name.length), listOf(key))
             }
             NAMED_USE.findAll(text).forEach { m ->
                 val g = m.groups[2] ?: return@forEach
-                val kind = when (m.groupValues[1]) {
-                    "dependency" -> "dep"
-                    else -> m.groupValues[1]
-                }
-                refs += Ref(TextRange(g.range.first, g.range.last + 1), listOf("$kind:${g.value}"))
+                val kind = if (m.groupValues[1] == "dependency") "dep" else m.groupValues[1]
+                refs += Ref(range(0, g.range), listOf("$kind:${g.value}"))
             }
             OBJECT_PATH.findAll(text).forEach { m ->
                 val tail = m.groups[3] ?: return@forEach
-                val kinds = when (m.groupValues[1]) {
-                    "var" -> listOf("vartype", "var")
-                    else -> listOf("local")
-                }
+                val kinds = if (m.groupValues[1] == "var") listOf("vartype", "var") else listOf("local")
                 val names = tail.value.drop(1).split('.')
                 names.indices.forEach { index ->
                     val start = tail.range.first + 1 + names.take(index).sumOf { it.length + 1 }
@@ -190,13 +190,13 @@ object Hcl : Format("Hcl", "HCL", "tf") {
                 .flatMap { map -> PROVIDER_VALUE.findAll(text, map.range.first).takeWhile { it.range.last <= map.range.last } }
             (PROVIDER_USE.findAll(text) + passedProviders).forEach { m ->
                 val g = m.groups[2] ?: return@forEach
-                refs += Ref(TextRange(g.range.first, g.range.last + 1), listOf("provider:${m.groupValues[1]}.${g.value}"))
+                refs += Ref(range(0, g.range), listOf("provider:${m.groupValues[1]}.${g.value}"))
             }
             REMOTE_USES.forEach { (pattern, kind) ->
                 pattern.findAll(text).forEach { m ->
                     m.groups[2]?.let {
                         refs +=
-                            Ref(TextRange(it.range.first, it.range.last + 1), listOf("$kind:${m.groupValues[1]}.${it.value}"))
+                            Ref(range(0, it.range), listOf("$kind:${m.groupValues[1]}.${it.value}"))
                     }
                 }
             }
@@ -213,12 +213,12 @@ object Hcl : Format("Hcl", "HCL", "tf") {
             }
             TYPED_USE.findAll(text).forEach { m ->
                 val g = m.groups[3] ?: return@forEach
-                refs += Ref(TextRange(g.range.first, g.range.last + 1), listOf("${m.groupValues[1]}:${m.groupValues[2]}.${g.value}"))
+                refs += Ref(range(0, g.range), listOf("${m.groupValues[1]}:${m.groupValues[2]}.${g.value}"))
             }
             RESOURCE_USE.findAll(text).forEach { m ->
                 if (m.groupValues[1] in RESERVED) return@forEach
                 val g = m.groups[2] ?: return@forEach
-                refs += Ref(TextRange(g.range.first, g.range.last + 1), listOf("res:${m.groupValues[1]}.${g.value}"))
+                refs += Ref(range(0, g.range), listOf("res:${m.groupValues[1]}.${g.value}"))
             }
             if (fileName.endsWith(".tfvars")) TFVARS_KEY.ranges(text).forEach { (r, n) -> refs += Ref(r, listOf("var:$n")) }
             val paths = PATH_ATTRIBUTE.ranges(text).filterNot { (_, p) -> isRemoteHclSource(p) }.map { (r, p) -> PathLink(r, p) } +
@@ -239,8 +239,14 @@ object Hcl : Format("Hcl", "HCL", "tf") {
             val (files, target) = when (key.substringBefore(':')) {
                 "modout" -> moduleFiles(file, owner) to "output:$name"
                 "modarg" -> moduleFiles(file, owner) to "var:$name"
-                "input" -> folderFiles(file, terragruntSourceDir(from)) to "var:$name"
-                "depout" -> folderFiles(file, dependencyUnits(file, owner).firstNotNullOfOrNull(::terragruntSourceDir)) to "output:$name"
+                "input" -> {
+                    val source = terragruntSourceDir(from)
+                    folderFiles(file, source) to "var:$name"
+                }
+                "depout" -> {
+                    val source = dependencyUnits(file, owner).firstNotNullOfOrNull(::terragruntSourceDir)
+                    folderFiles(file, source) to "output:$name"
+                }
                 "inclocal" -> includedFiles(from).mapNotNull { PsiManager.getInstance(file.project).findFile(it) } to "local:$name"
                 "iter" -> listOf(file) to key
                 else -> return null
@@ -254,12 +260,13 @@ object Hcl : Format("Hcl", "HCL", "tf") {
             path: String,
         ): PsiFileSystemItem? {
             val from = file.originalFile.virtualFile ?: return null
-            val target = when {
-                path.startsWith(FIND_IN_PARENT) -> resolveHclPath("find_in_parent_folders(\"${path.removePrefix(FIND_IN_PARENT)}\")", from)
-                else -> resolveHclLiteralPath(from, path)
+            val found = if (path.startsWith(FIND_IN_PARENT)) {
+                val call = "find_in_parent_folders(\"${path.removePrefix(FIND_IN_PARENT)}\")"
+                resolveHclPath(call, from)
+            } else {
+                resolveHclLiteralPath(from, path)
             }
-            ?:
-            return null
+            val target = found ?: return null
             return PsiManager.getInstance(file.project).findItem(target)
         }
 
@@ -302,10 +309,10 @@ object Hcl : Format("Hcl", "HCL", "tf") {
             return Fmt.scope(file).flatMap { member ->
                 val parsed = parsed(member)
                 val from = member.originalFile.virtualFile ?: return@flatMap emptyList()
-                parsed
-                    .blocks
-                    .filter { it.type == "module" && it.labels.lastOrNull()?.first == module }
-                    .flatMap { folderFiles(file, moduleDir(block = it, file = from, parsed = parsed)) }
+                parsed.blocks.filter { it.type == "module" && it.labels.lastOrNull()?.first == module }.flatMap {
+                    val dir = moduleDir(block = it, file = from, parsed = parsed)
+                    folderFiles(file, dir)
+                }
             }
         }
     }

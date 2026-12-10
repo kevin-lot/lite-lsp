@@ -104,12 +104,8 @@ abstract class Linker {
         path: String,
     ): PsiFileSystemItem? {
         val dir = file.originalFile.virtualFile?.parent ?: return null
-        val vf = when {
-            path.startsWith("/") -> dir.fileSystem.findFileByPath(path)
-            else -> dir.findFileByRelativePath(path)
-        }
-        ?:
-        return null
+        val found = if (path.startsWith("/")) dir.fileSystem.findFileByPath(path) else dir.findFileByRelativePath(path)
+        val vf = found ?: return null
         return PsiManager.getInstance(file.project).findItem(vf)
     }
 
@@ -234,9 +230,12 @@ object Fmt {
     ): List<VirtualFile> {
         val key = PROJECT_FILES.computeIfAbsent(format) { Key.create("lite.fmt.files.${it.id}") }
         return CachedValuesManager.getManager(project).getCachedValue(project, key, {
-            val files = FileTypeIndex.getFiles(FMT_FILE_TYPES.getValue(format), GlobalSearchScope.projectScope(project))
+            val fileType = FMT_FILE_TYPES.getValue(format)
+            val scope = GlobalSearchScope.projectScope(project)
+            val files = FileTypeIndex.getFiles(fileType, scope)
+            val capped = files.sortedBy { it.path }.take(MAX_PROJECT_FILES)
             CachedValueProvider.Result.create(
-                files.sortedBy { it.path }.take(MAX_PROJECT_FILES),
+                capped,
                 PsiModificationTracker.MODIFICATION_COUNT,
                 VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS,
             )
@@ -335,7 +334,10 @@ private class ByOffset<T>(
             .subMap(outer.startOffset, true, outer.endOffset, true)
             .values
             .flatten()
-            .filter { outer.contains(range(it.value)) }
+            .filter {
+                val itemRange = range(it.value)
+                outer.contains(itemRange)
+            }
             .sortedBy { it.index }
             .map { it.value }
     }
@@ -351,15 +353,10 @@ internal fun PsiFile.elementOf(decl: Decl): PsiElement? {
 }
 
 /** The folder or the file [vf] is. */
-internal fun PsiManager.findItem(vf: VirtualFile): PsiFileSystemItem? = when {
-    vf.isDirectory -> findDirectory(vf)
-    else -> findFile(vf)
-}
+internal fun PsiManager.findItem(vf: VirtualFile): PsiFileSystemItem? = if (vf.isDirectory) findDirectory(vf) else findFile(vf)
 
 /** Helpers for linkers: matches of a regex group as ranges. */
 fun Regex.ranges(
     text: CharSequence,
     group: Int = 1,
-): Sequence<Pair<TextRange, String>> {
-    return findAll(text).mapNotNull { m -> m.groups[group]?.let { g -> TextRange(g.range.first, g.range.last + 1) to g.value } }
-}
+): Sequence<Pair<TextRange, String>> = findAll(text).mapNotNull { m -> m.groups[group]?.let { g -> range(0, g.range) to g.value } }

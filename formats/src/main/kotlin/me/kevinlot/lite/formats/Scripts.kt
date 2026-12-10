@@ -116,13 +116,14 @@ object Scripts {
         val links = Fmt.links(file)
         val substituted = rules
             .substitutions
-            .flatMap { (regex, replacement) -> regex.findAll(text).map { Cut(TextRange(it.range.first, it.range.last + 1), replacement) } }
+            .flatMap { (regex, replacement) -> regex.findAll(text).map { Cut(range(0, it.range), replacement) } }
         val named = links.refsIn(word.textRange).filter { Fmt.resolve(word, it).isNotEmpty() }.map { it.range } +
             links.pathsIn(word.textRange).filter { file.format.linker?.resolvePath(file, it.path) != null }.map { it.range }
         val all = (
             substituted +
                 named.map {
-                    Cut(it.shiftLeft(offset), PLACEHOLDER)
+                    val shifted = it.shiftLeft(offset)
+                    Cut(shifted, PLACEHOLDER)
                 }
         )
             .sortedWith(compareBy({ it.range.startOffset }, { -it.range.length }))
