@@ -1,6 +1,5 @@
 package me.kevinlot.lite.core
 
-import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.module.Module
@@ -140,27 +139,36 @@ object LiteModuleRoots {
         fun code(sets: List<VirtualFile>) = sets.flatMap { set -> set.children.filter { it.isDirectory && it.name in languages } }
 
         fun data(sets: List<VirtualFile>) = sets.mapNotNull { set -> set.findChild("resources")?.takeIf { it.isDirectory } }
-        return ModuleRoots(resources = data(mainSets), sources = code(mainSets), testResources = data(testSets), tests = code(testSets))
+        val sources = code(mainSets)
+        val tests = code(testSets)
+        val resources = data(mainSets)
+        val testResources = data(testSets)
+        return ModuleRoots(sources, tests, resources, testResources)
     }
 
     /** Updates the roots at once (on the UI thread, in smart mode): what the tests call. */
     fun update(
         project: Project,
         rule: BuildManifests,
-    ) = apply(runReadActionBlocking { plan(project, rule) })
+    ) {
+        val plan = runReadActionBlocking { plan(project, rule) }
+        apply(plan)
+    }
 
     /** Updates the roots in the background, once the indexes are ready. */
     internal fun schedule(
         project: Project,
         rule: BuildManifests,
     ) {
+        val modality = LiteLibraryRoots.modality
+        val executor = AppExecutorUtil.getAppExecutorService()
         ReadAction
             .nonBlocking<List<Pair<Module, Pair<VirtualFile, RootKind>>>> { plan(project, rule) }
             .inSmartMode(project)
             .expireWith(project)
             .coalesceBy(project, rule)
-            .finishOnUiThread(ModalityState.nonModal()) { apply(it) }
-            .submit(AppExecutorUtil.getAppExecutorService())
+            .finishOnUiThread(modality) { apply(it) }
+            .submit(executor)
     }
 
     private fun add(
@@ -174,11 +182,8 @@ object LiteModuleRoots {
             RootKind.RESOURCE -> entry.addSourceFolder(dir, JavaResourceRootType.RESOURCE)
             RootKind.TEST_RESOURCE -> entry.addSourceFolder(dir, JavaResourceRootType.TEST_RESOURCE)
             RootKind.GENERATED -> {
-                entry.addSourceFolder(
-                    dir,
-                    JavaSourceRootType.SOURCE,
-                    JpsJavaExtensionService.getInstance().createSourceRootProperties("", true),
-                )
+                val generated = JpsJavaExtensionService.getInstance().createSourceRootProperties("", true)
+                entry.addSourceFolder(dir, JavaSourceRootType.SOURCE, generated)
             }
             RootKind.EXCLUDED -> entry.addExcludeFolder(dir)
         }
@@ -205,7 +210,10 @@ object LiteModuleRoots {
         name: String,
         scope: GlobalSearchScope,
     ): Collection<VirtualFile> {
-        if (name.startsWith("*.")) return FilenameIndex.getAllFilesByExt(project, name.substring(2), scope)
+        if (name.startsWith("*.")) {
+            val extension = name.substring(2)
+            return FilenameIndex.getAllFilesByExt(project, extension, scope)
+        }
         return FilenameIndex.getVirtualFilesByName(name, scope)
     }
 
@@ -222,7 +230,8 @@ object LiteModuleRoots {
         folder: VirtualFile,
         source: VirtualFile,
     ): VirtualFile? {
-        val pkg = PACKAGE.find(VfsUtilCore.loadText(source, 4096))?.groupValues?.get(1)?.split('.').orEmpty()
+        val head = VfsUtilCore.loadText(source, 4096)
+        val pkg = PACKAGE.find(head)?.groupValues?.get(1)?.split('.').orEmpty()
         var root: VirtualFile? = folder
         for (part in pkg.asReversed()) root = root?.takeIf { it.name == part }?.parent
         return root

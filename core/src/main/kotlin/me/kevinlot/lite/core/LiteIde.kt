@@ -63,7 +63,10 @@ abstract class LiteFindUsagesProvider(
 
     override fun getType(element: PsiElement): String = kindOf(element)
 
-    override fun getWordsScanner(): WordsScanner = DefaultWordsScanner(lexer(), identifiers, comments, literals)
+    override fun getWordsScanner(): WordsScanner {
+        val wordLexer = lexer()
+        return DefaultWordsScanner(wordLexer, identifiers, comments, literals)
+    }
 }
 
 /** Brace matching from (open, close, structural) triples. */

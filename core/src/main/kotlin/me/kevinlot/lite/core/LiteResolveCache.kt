@@ -49,10 +49,8 @@ object LiteResolveCache {
 
     private fun cache(project: Project): ConcurrentMap<PsiReference, Array<ResolveResult>> {
         return CachedValuesManager.getManager(project).getCachedValue(project, CACHE, {
-            CachedValueProvider.Result.create(
-                ContainerUtil.createConcurrentWeakKeySoftValueMap(),
-                PsiModificationTracker.MODIFICATION_COUNT,
-            )
+            val results = ContainerUtil.createConcurrentWeakKeySoftValueMap<PsiReference, Array<ResolveResult>>()
+            CachedValueProvider.Result.create(results, PsiModificationTracker.MODIFICATION_COUNT)
         }, false)
     }
 

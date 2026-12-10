@@ -72,7 +72,16 @@ object LiteCache {
         key: Key<CachedValue<T>>,
         oracle: LibraryOracle,
         compute: () -> T,
-    ): T = CachedValuesManager.getCachedValue(e, key) { CachedValueProvider.Result.create(compute(), *dependencies(e, oracle)) }
+    ): T {
+        return CachedValuesManager.getCachedValue(
+            e,
+            key,
+        ) {
+            val value = compute()
+            val trackers = dependencies(e, oracle)
+            CachedValueProvider.Result.create(value, *trackers)
+        }
+    }
 
     /**
      * Like [cached], but a computation that needs its own result (`val x = x.y`, cyclic imports)

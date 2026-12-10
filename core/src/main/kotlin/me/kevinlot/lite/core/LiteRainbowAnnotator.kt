@@ -45,5 +45,8 @@ class LiteRainbowAnnotator : Annotator {
 
     private fun isLite(file: PsiFile): Boolean = file.language.javaClass.name.startsWith(LITE_PACKAGE)
 
-    private fun leaves(root: ASTNode): Sequence<ASTNode> = generateSequence(TreeUtil.findFirstLeaf(root)) { TreeUtil.nextLeaf(it) }
+    private fun leaves(root: ASTNode): Sequence<ASTNode> {
+        val first = TreeUtil.findFirstLeaf(root)
+        return generateSequence(first) { TreeUtil.nextLeaf(it) }
+    }
 }
