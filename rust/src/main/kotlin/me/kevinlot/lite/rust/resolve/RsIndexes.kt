@@ -45,14 +45,9 @@ class RsImplIndex : RsKeysIndex() {
             }
         }
 
-        fun implSelfName(impl: PsiElement): String? = typeName(impl.child(RS_TYPES))
-
-        fun typeName(ty: PsiElement?): String? = when (ty?.elementType) {
-            T.PATH_TYPE -> (ty.child(T.PATH) as RsPath).let { it.identifier?.text ?: it.child(T.CSELF)?.text }
-            T.REF_LIKE_TYPE -> typeName(ty.child(RS_TYPES))
-            T.ARRAY_TYPE -> "[]"
-            T.TUPLE_TYPE, T.UNIT_TYPE -> "()"
-            else -> null
+        fun implSelfName(impl: PsiElement): String? {
+            val selfType = impl.child(RS_TYPES)
+            return typeName(selfType)
         }
 
         private fun implsByName(file: RsFile): Map<String, List<PsiElement>> {
@@ -62,6 +57,17 @@ class RsImplIndex : RsKeysIndex() {
             ) {
                 file.descendants(T.IMPL_ITEM).groupBy { implSelfName(it).orEmpty() }
             }
+        }
+
+        private fun typeName(ty: PsiElement?): String? = when (ty?.elementType) {
+            T.PATH_TYPE -> (ty.child(T.PATH) as RsPath).let { it.identifier?.text ?: it.child(T.CSELF)?.text }
+            T.REF_LIKE_TYPE -> {
+                val inner = ty.child(RS_TYPES)
+                typeName(inner)
+            }
+            T.ARRAY_TYPE -> "[]"
+            T.TUPLE_TYPE, T.UNIT_TYPE -> "()"
+            else -> null
         }
     }
 
@@ -93,7 +99,10 @@ class RsItemNameIndex : RsKeysIndex() {
         fun find(
             place: PsiElement,
             name: String,
-        ): List<RsNamedElement> = find(place.project, name, CargoProjects.scopeOf(place))
+        ): List<RsNamedElement> {
+            val scope = CargoProjects.scopeOf(place)
+            return find(place.project, name, scope)
+        }
 
         fun find(
             project: Project,

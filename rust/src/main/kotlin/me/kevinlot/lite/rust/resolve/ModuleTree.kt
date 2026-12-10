@@ -74,10 +74,7 @@ object ModuleTree {
         ) {
             val vf = file.originalFile.virtualFile ?: return@cached null
             if (crateInfo(file) != null) return@cached null
-            val (stem, base) = when {
-                vf.name == "mod.rs" -> vf.parent?.name to vf.parent?.parent
-                else -> vf.nameWithoutExtension to vf.parent
-            }
+            val (stem, base) = if (vf.name == "mod.rs") vf.parent?.name to vf.parent?.parent else vf.nameWithoutExtension to vf.parent
             if (stem == null || base == null) return@cached null
             val candidates = buildList {
                 MOD_RS_NAMES.forEach { base.findChild(it)?.let(::add) }
@@ -142,7 +139,10 @@ object ModuleTree {
 
     /** Directory holding the files of [mod]'s child modules. */
     fun modDir(mod: PsiElement): VirtualFile? = when {
-        mod.isA(T.MOD_ITEM) -> modDir(containingMod(mod.parent))?.findChild((mod as RsNamedElement).name ?: return null)
+        mod.isA(T.MOD_ITEM) -> {
+            val parent = containingMod(mod.parent)
+            modDir(parent)?.findChild((mod as RsNamedElement).name ?: return null)
+        }
         mod is RsFile -> {
             val vf = mod.originalFile.virtualFile
             when {

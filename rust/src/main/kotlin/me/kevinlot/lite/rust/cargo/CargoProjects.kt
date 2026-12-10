@@ -87,7 +87,9 @@ class CargoProjects(
          */
         fun findTool(name: String): String? {
             PathEnvironmentVariableUtil.findFirst(name)?.let { return it.toString() }
-            val dirs = listOfNotNull(System.getenv("CARGO_HOME")?.let { "$it/bin" }, System.getProperty("user.home") + "/.cargo/bin")
+            val cargoHome = System.getenv("CARGO_HOME")?.let { "$it/bin" }
+            val userHome = System.getProperty("user.home") + "/.cargo/bin"
+            val dirs = listOfNotNull(cargoHome, userHome)
             return dirs.map { File(it, name) }.firstOrNull { it.canExecute() }?.path
         }
 
@@ -99,13 +101,18 @@ class CargoProjects(
         fun parseMetadata(
             json: String,
             stdlibDir: String?,
-        ): CargoWorkspace = parseMetadata(JsonParser.parseString(json).asJsonObject, stdlibDir)
+        ): CargoWorkspace {
+            val root = JsonParser.parseString(json).asJsonObject
+            return parseMetadata(root, stdlibDir)
+        }
 
         fun scopeOf(e: PsiElement) = LAYOUT.scopeOf(e, SCOPE, RsLibraryOracle)
 
+        private fun memberIds(root: JsonObject): Set<String> = root.getAsJsonArray("workspace_members").map { it.asString }.toSet()
+
         /** Manifests of the workspace members described by a `cargo metadata` output. */
         private fun memberManifests(root: JsonObject): Set<String> {
-            val members = root.getAsJsonArray("workspace_members").map { it.asString }.toSet()
+            val members = memberIds(root)
             return root
                 .getAsJsonArray("packages")
                 .map { it.asJsonObject }
@@ -118,7 +125,7 @@ class CargoProjects(
             root: JsonObject,
             stdlibDir: String?,
         ): CargoWorkspace {
-            val members = root.getAsJsonArray("workspace_members").map { it.asString }.toSet()
+            val members = memberIds(root)
 
             data class Pkg(
                 val id: String,
@@ -134,16 +141,19 @@ class CargoProjects(
                     val targets = o.getAsJsonArray("targets").map { t ->
                         val to = t.asJsonObject
                         val kinds = to.getAsJsonArray("kind").map { it.asString }
-                        Triple(kinds, to.get("name").asString.replace('-', '_'), url(to.get("src_path").asString))
+                        val name = to.get("name").asString.replace('-', '_')
+                        val srcPath = to.get("src_path").asString
+                        val src = url(srcPath)
+                        Triple(kinds, name, src)
                     }
                     val lib = targets.firstOrNull { (k, _, _) -> k.any { it in LIB_KINDS } }
-                    Pkg(
-                        dir = url(File(o.get("manifest_path").asString).parent),
-                        edition = o.get("edition")?.asString ?: "2021",
-                        id = o.get("id").asString,
-                        lib = lib?.let { it.second to it.third },
-                        targets = targets.filter { (k, _, _) -> k.none { it == "custom-build" } }.map { it.second to it.third },
-                    )
+                    val manifestPath = o.get("manifest_path").asString
+                    val dir = url(File(manifestPath).parent)
+                    val edition = o.get("edition")?.asString ?: "2021"
+                    val id = o.get("id").asString
+                    val libTarget = lib?.let { it.second to it.third }
+                    val buildTargets = targets.filter { (k, _, _) -> k.none { it == "custom-build" } }.map { it.second to it.third }
+                    Pkg(dir = dir, edition = edition, id = id, lib = libTarget, targets = buildTargets)
                 }
                 .associateBy { it.id }
 
@@ -154,12 +164,14 @@ class CargoProjects(
                     .getAsJsonArray("deps")
                     ?.mapNotNull { d ->
                         val dobj = d.asJsonObject
-                        val target = pkgs[dobj.get("pkg").asString]?.lib?.second ?: return@mapNotNull null
+                        val pkg = dobj.get("pkg").asString
+                        val target = pkgs[pkg]?.lib?.second ?: return@mapNotNull null
                         dobj.get("name").asString to target
                     }
                     ?.toMap()
                     .orEmpty()
-                depsByPkg[no.get("id").asString] = deps
+                val id = no.get("id").asString
+                depsByPkg[id] = deps
             }
 
             val crates = pkgs.values.flatMap { p ->
@@ -167,10 +179,7 @@ class CargoProjects(
                 // Binaries, tests, examples can use the package's own library by name.
                 val withOwnLib = p.lib?.let { deps + it } ?: deps
                 p.targets.map { (name, src) ->
-                    val crateDeps = when {
-                        src == p.lib?.second -> deps
-                        else -> withOwnLib
-                    }
+                    val crateDeps = if (src == p.lib?.second) deps else withOwnLib
                     CrateInfo(name, src, crateDeps, p.edition, p.id in members)
                 }
             }
@@ -279,7 +288,9 @@ class CargoProjects(
 
     override fun updated(): Boolean {
         val parts = loaded.values
-        val new = CargoWorkspace(parts.flatMap { it.crates }.distinctBy { it.rootUrl }, parts.flatMap { it.packageDirs }.distinct(), stdlib)
+        val crates = parts.flatMap { it.crates }.distinctBy { it.rootUrl }
+        val packageDirs = parts.flatMap { it.packageDirs }.distinct()
+        val new = CargoWorkspace(crates, packageDirs, stdlib)
         if (new == workspace) return false
         workspace = new
         return true
@@ -323,21 +334,22 @@ class CargoProjects(
                 .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
             val out = ExecUtil.execAndGetOutput(cmd, 120_000)
             if (out.exitCode == 0) return out.stdout
-            LOG.info("lite: cargo ${args.joinToString(" ")} failed: ${withoutCredentials(out.stderr).take(500)}")
+            val command = args.joinToString(" ")
+            val error = withoutCredentials(out.stderr).take(500)
+            LOG.info("lite: cargo $command failed: $error")
         }
         return null
     }
 
     private fun sysrootLibrary(dir: String): String? {
         val rustc = findTool("rustc") ?: return null.also { LOG.warn("lite: rustc not found (PATH, \$CARGO_HOME/bin, ~/.cargo/bin)") }
-        val out = ExecUtil.execAndGetOutput(
-            GeneralCommandLine(rustc, "--print", "sysroot")
-                .withWorkDirectory(dir)
-                .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE),
-            30_000,
-        )
+        val cmd = GeneralCommandLine(rustc, "--print", "sysroot")
+            .withWorkDirectory(dir)
+            .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
+        val out = ExecUtil.execAndGetOutput(cmd, 30_000)
         if (out.exitCode != 0) return null
-        val lib = File(out.stdout.trim(), "lib/rustlib/src/rust/library")
+        val sysroot = out.stdout.trim()
+        val lib = File(sysroot, "lib/rustlib/src/rust/library")
         return lib
             .takeIf { File(it, "std/src/lib.rs").exists() }
             ?.let { url(it.path) }
@@ -361,8 +373,10 @@ class CargoProjects(
 class RsLibraryRootsProvider : AdditionalLibraryRootsProvider() {
     override fun getAdditionalProjectLibraries(project: Project): Collection<SyntheticLibrary> {
         val vfm = VirtualFileManager.getInstance()
-        val roots = CargoProjects.libraryRootPaths(CargoProjects.getInstance(project).workspace).mapNotNull { vfm.findFileByUrl(it) }
-        return listOfNotNull(LiteLibrary.of("Rust dependencies", roots))
+        val workspace = CargoProjects.getInstance(project).workspace
+        val roots = CargoProjects.libraryRootPaths(workspace).mapNotNull { vfm.findFileByUrl(it) }
+        val library = LiteLibrary.of("Rust dependencies", roots)
+        return listOfNotNull(library)
     }
 
     override fun getRootsToWatch(project: Project): Collection<VirtualFile> = emptyList()

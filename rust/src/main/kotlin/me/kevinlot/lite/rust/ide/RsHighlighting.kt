@@ -84,7 +84,8 @@ class RsHighlightingAnnotator : Annotator {
         return when {
             parent.isA(T.PATH_TYPE) -> id to RsColors.TYPE
             parent.isA(T.PATH_EXPR) && parent.parent.isA(T.CALL_EXPR) && parent.parent.child(RS_EXPRS) == parent -> {
-                id to calleeColor(capitalized)
+                val color = calleeColor(capitalized)
+                id to color
             }
             parent is RsPath -> id.takeIf { capitalized } to RsColors.TYPE
             else -> id.takeIf { name.length > 1 && name.all { it.isUpperCase() || it == '_' || it.isDigit() } } to RsColors.CONSTANT
@@ -95,7 +96,10 @@ class RsHighlightingAnnotator : Annotator {
 class RsSyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = RsLexer()
 
-    override fun getTokenHighlights(tokenType: IElementType): Array<TextAttributesKey> = pack(colorFor(tokenType))
+    override fun getTokenHighlights(tokenType: IElementType): Array<TextAttributesKey> {
+        val color = colorFor(tokenType)
+        return pack(color)
+    }
 
     private fun colorFor(t: IElementType): TextAttributesKey? = when (t) {
         T.IDENTIFIER -> RsColors.IDENTIFIER
