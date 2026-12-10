@@ -6,7 +6,6 @@ import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LiteCache
 import me.kevinlot.lite.qml.QmlFile
-import me.kevinlot.lite.qml.psi.QmlBinding
 import me.kevinlot.lite.qml.psi.QmlImport
 import me.kevinlot.lite.qml.psi.QmlNamed
 import me.kevinlot.lite.qml.psi.QmlObject
@@ -68,10 +67,7 @@ object QmlTypes {
         ) {
             val out = HashMap<String, QmlObject>()
             for (c in components(file).values) {
-                val list =
-                    c.members.filterIsInstance<me.kevinlot.lite.qml.psi.QmlBinding>().firstOrNull { it.path == "exports" }?.value?.text
-                    ?:
-                    continue
+                val list = c.binding("exports")?.value?.text ?: continue
                 EXPORTED_NAME.findAll(list).forEach { out.putIfAbsent(it.groupValues[1], c) }
             }
             out
@@ -85,7 +81,7 @@ object QmlTypes {
         kind: String,
     ) = e is QmlObject && e.typeName == kind && (e.containingFile as? QmlFile)?.isTypeInfo == true
 
-    fun namespace(import: me.kevinlot.lite.qml.psi.QmlImport): TsTy = TsTy.Host(Namespace(import))
+    fun namespace(import: QmlImport): TsTy = TsTy.Host(Namespace(import))
 
     /** The object behind a type target: a document's root, an inline component's object, a Qt `Component`. */
     fun objectOf(target: PsiElement): QmlObject? = when {
@@ -135,12 +131,11 @@ object QmlTypes {
         val value = p.value
         if (p.isAlias) return TsTypes.exprTy(value)
         if (value is QmlObject) return instance(value)
-        val typeName = p.typeRef?.referencedName ?: return TsTy.Unknown
+        val typeRef = p.typeRef ?: return TsTy.Unknown
+        val typeName = typeRef.referencedName ?: return TsTy.Unknown
         BASIC[typeName]?.let { return builtin(it, p) }
         if (typeName == "var" || typeName == "variant") return TsTypes.exprTy(value)
-        return p.typeRef?.let { QmlResolver.resolveType(it) }.orEmpty().firstNotNullOfOrNull { objectOf(it) }?.let { instance(it) }
-        ?:
-        TsTy.Unknown
+        return QmlResolver.resolveType(typeRef).firstNotNullOfOrNull { objectOf(it) }?.let { instance(it) } ?: TsTy.Unknown
     }
 
     /** A QML object (or Qt type description) as a JavaScript value. */
@@ -152,7 +147,7 @@ object QmlTypes {
 
     /** `import org.kde.kirigami as Kirigami`: `Kirigami.Units` is a type of that module. */
     data class Namespace(
-        val import: me.kevinlot.lite.qml.psi.QmlImport,
+        val import: QmlImport,
     ) : TsHostType {
         override fun hostMembers(name: String): List<PsiElement> = QmlResolver.typesOf(import, name)
     }

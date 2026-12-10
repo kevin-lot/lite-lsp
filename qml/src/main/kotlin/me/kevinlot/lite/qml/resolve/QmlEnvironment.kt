@@ -11,6 +11,7 @@ import com.intellij.psi.PsiManager
 import me.kevinlot.lite.core.LibraryOracle
 import me.kevinlot.lite.qml.QmlFile
 import me.kevinlot.lite.qml.psi.QmlObject
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /** A module's `qmldir`: its QML types, singletons, implied imports and type-info files. */
@@ -152,24 +153,19 @@ object QmlTypeInfo {
         return QmlTypes.components(file)[cppName]
     }
 
-    private fun registry(): Map<String, String> {
-        return byName
-        ?:
-        synchronized(
-            this,
-        ) {
-            byName
-                ?:
-                HashMap<String, String>()
-                    .also { out ->
-                        // plain files: the import paths hold thousands of files the VFS does not need to know
-                        for (root in QmlEnvironment.importPaths) {
-                            java.io.File(root.path).walkTopDown().filter { it.isFile && it.name.endsWith(".qmltypes") }.forEach { f ->
-                                COMPONENT_NAME.findAll(f.readText()).forEach { out.putIfAbsent(it.groupValues[1], f.path) }
-                            }
-                        }
-                    }
-                    .also { byName = it }
+    @Synchronized
+    private fun load(): Map<String, String> {
+        byName?.let { return it }
+        val out = HashMap<String, String>()
+        // plain files: the import paths hold thousands of files the VFS does not need to know
+        for (root in QmlEnvironment.importPaths) {
+            File(root.path).walkTopDown().filter { it.isFile && it.name.endsWith(".qmltypes") }.forEach { f ->
+                COMPONENT_NAME.findAll(f.readText()).forEach { out.putIfAbsent(it.groupValues[1], f.path) }
+            }
         }
+        byName = out
+        return out
     }
+
+    private fun registry(): Map<String, String> = byName ?: load()
 }

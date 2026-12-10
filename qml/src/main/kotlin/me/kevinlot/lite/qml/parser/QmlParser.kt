@@ -83,13 +83,10 @@ class QmlParser : TsParser(jsx = false) {
 
     /** `a.b: value`, `Type { }`, `Type on prop { }`, `group { }`. */
     private fun bindingOrObject() {
-        val last = pathEnd(0)
-        val next = la(last + 1)
-        val upper = laText(last)?.firstOrNull()?.isUpperCase() == true
         val m = mark()
         when {
-            upper && (next == T.LBRACE || (next == T.IDENTIFIER && laText(last + 1) == "on")) -> objectDefinition(m)
-            next == T.LBRACE -> {
+            startsObject(0) -> objectDefinition(m)
+            la(pathEnd(0) + 1) == T.LBRACE -> {
                 propertyRef()
                 objectBody()
                 m.done(Q.GROUP)
@@ -180,8 +177,8 @@ class QmlParser : TsParser(jsx = false) {
             val t = la(i) ?: return false
             val text = t.takeIf { it == T.IDENTIFIER }?.let { laText(i) }
             when {
-                t == T.kw("default") || (t == T.IDENTIFIER && text in PROPERTY_MODIFIERS) -> i++
-                t == T.IDENTIFIER && text == "property" -> return la(i + 1) == T.IDENTIFIER || la(i + 1) == T.kw("var")
+                t == T.kw("default") || text in PROPERTY_MODIFIERS -> i++
+                text == "property" -> return la(i + 1) == T.IDENTIFIER || la(i + 1) == T.kw("var")
                 else -> return false
             }
         }

@@ -2,6 +2,7 @@ package me.kevinlot.lite.qml.resolve
 
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.TextRange
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiElementResolveResult
 import com.intellij.psi.PsiFile
@@ -15,7 +16,6 @@ import me.kevinlot.lite.core.LiteCache
 import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.qml.QmlFile
-import me.kevinlot.lite.qml.psi.QmlBinding
 import me.kevinlot.lite.qml.psi.QmlImport
 import me.kevinlot.lite.qml.psi.QmlNamed
 import me.kevinlot.lite.qml.psi.QmlObject
@@ -90,11 +90,7 @@ object QmlResolver {
             PsiTreeUtil
                 .findChildrenOfType(file, QmlNamed::class.java)
                 .filter { it.type == Q.ID }
-                .mapNotNull { named ->
-                    named.name?.let {
-                        it to named
-                    }
-                }
+                .mapNotNull { named -> named.name?.let { it to named } }
                 .toMap()
         }
     }
@@ -200,7 +196,7 @@ object QmlResolver {
             emptyList(),
         ) {
             if (file.isTypeInfo) return@run emptyList()
-            val imports = PsiTreeUtil.getChildrenOfTypeAsList(file, QmlImport::class.java)
+            val imports = file.imports
             if (qualifier != null) {
                 // `Controls.Button` (import alias), or `Document.Inline` (inline component of another document)
                 val viaAlias = imports.filter { it.alias == qualifier }.flatMap { typesInImport(it, name, file) }
@@ -209,14 +205,13 @@ object QmlResolver {
             }
             inlineComponents(file, name).ifEmpty { null }?.let { return@run it }
             val dir = file.originalFile.virtualFile?.parent
-            val manager = PsiManager.getInstance(file.project)
             dir?.let { d -> typesInDirectory(d, name, file) }?.ifEmpty { null }?.let { return@run it }
             imports.filter { it.alias == null }.flatMap { typesInImport(it, name, file) }.ifEmpty { null }?.let { return@run it }
             QmlEnvironment
                 .builtins(file.project)
                 ?.let { b -> listOfNotNull(QmlTypes.exports(b)["QML/$name"]) }
                 .orEmpty()
-                .ifEmpty { listOfNotNull(dir?.findChild("$name.qml")?.let { manager.findFile(it) }) }
+                .ifEmpty { listOfNotNull(dir?.findChild("$name.qml")?.let { PsiManager.getInstance(file.project).findFile(it) }) }
         }
     }
 
@@ -235,7 +230,7 @@ object QmlResolver {
     private fun aliasImport(
         file: QmlFile,
         name: String,
-    ): QmlImport? = PsiTreeUtil.getChildrenOfTypeAsList(file, QmlImport::class.java).firstOrNull { it.alias == name && it.uri != null }
+    ): QmlImport? = file.imports.firstOrNull { it.alias == name && it.uri != null }
 
     /** `Layout.fillWidth`, `Component.onCompleted`: members of the type's attached type. */
     private fun attachedMembers(
@@ -244,11 +239,8 @@ object QmlResolver {
     ): List<PsiElement> {
         return types.flatMap { t ->
             val component = QmlTypes.objectOf(t)?.takeIf { QmlTypes.isTypeInfo(it, "Component") } ?: return@flatMap emptyList()
-            val attached = component.field("attachedType")?.let {
-                QmlTypeInfo.component(it, component.project)
-            }
-            ?:
-            return@flatMap emptyList()
+            val attachedType = component.field("attachedType") ?: return@flatMap emptyList()
+            val attached = QmlTypeInfo.component(attachedType, component.project) ?: return@flatMap emptyList()
             memberOrHandler(attached, name)
         }
     }
@@ -287,8 +279,7 @@ object QmlResolver {
         var top: PsiElement = ref
         while (top.parent is QmlPropertyRef) top = top.parent
         // binding / group / `Behavior on x` / `required x` → object body → its object (or group)
-        val owner = top.parent?.parent?.parent
-        return when (owner) {
+        return when (val owner = top.parent?.parent?.parent) {
             is QmlObject -> listOf(owner)
             null -> emptyList()
             else -> {
@@ -303,7 +294,7 @@ object QmlResolver {
 
     private fun enumValues(member: QmlObject): List<String> {
         if (member.typeName != "Enum") return emptyList()
-        val values = member.members.filterIsInstance<QmlBinding>().firstOrNull { it.path == "values" }?.value?.text ?: return emptyList()
+        val values = member.binding("values")?.value?.text ?: return emptyList()
         return QUOTED.findAll(values).map { it.groupValues[1] }.toList()
     }
 
@@ -326,6 +317,8 @@ object QmlResolver {
         }
     }
 
+    private fun isScript(path: String) = path.endsWith(".js") || path.endsWith(".mjs")
+
     private fun isTypeTarget(t: PsiElement): Boolean {
         return t is QmlFile || t.node?.elementType == Q.INLINE_COMPONENT || QmlTypes.isTypeInfo(t, "Component")
     }
@@ -335,8 +328,8 @@ object QmlResolver {
         file: QmlFile,
         name: String,
     ): PsiElement? {
-        val import = PsiTreeUtil.getChildrenOfTypeAsList(file, QmlImport::class.java).firstOrNull { it.alias == name } ?: return null
-        val path = import.path?.takeIf { it.endsWith(".js") || it.endsWith(".mjs") } ?: return import
+        val import = file.imports.firstOrNull { it.alias == name } ?: return null
+        val path = import.path?.takeIf { isScript(it) } ?: return import
         val vf = file.originalFile.virtualFile?.parent?.findFileByRelativePath(path) ?: return null
         return PsiManager.getInstance(file.project).findFile(vf) as? TsFile
     }
@@ -382,7 +375,7 @@ object QmlResolver {
     }
 
     private fun typesInDirectory(
-        dir: com.intellij.openapi.vfs.VirtualFile,
+        dir: VirtualFile,
         name: String,
         from: PsiFile,
     ): List<PsiElement> {
@@ -398,7 +391,7 @@ object QmlResolver {
     ): List<PsiElement> {
         val from = file.originalFile.virtualFile ?: return emptyList()
         import.path?.let { path ->
-            if (path.endsWith(".js") || path.endsWith(".mjs")) return emptyList()
+            if (isScript(path)) return emptyList()
             val dir = from.parent?.findFileByRelativePath(path)?.takeIf { it.isDirectory } ?: return emptyList()
             return typesInDirectory(dir, name, file)
         }

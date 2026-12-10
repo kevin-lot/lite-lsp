@@ -5,6 +5,8 @@ import com.intellij.lang.Language
 import com.intellij.openapi.fileTypes.LanguageFileType
 import com.intellij.openapi.util.IconLoader
 import com.intellij.psi.FileViewProvider
+import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.qml.psi.QmlImport
 import me.kevinlot.lite.qml.psi.QmlObject
 import me.kevinlot.lite.qml.resolve.QmlTypes
 import me.kevinlot.lite.typescript.resolve.TsHostDecl
@@ -18,12 +20,14 @@ class QmlFile(
     TsHostDecl {
     val componentName: String get() = name.substringBefore('.')
 
+    val imports: List<QmlImport> get() = PsiTreeUtil.getChildrenOfTypeAsList(this, QmlImport::class.java)
+
     val isTypeInfo: Boolean get() = name.endsWith(".qmltypes")
 
-    val rootObject: QmlObject? get() = children.firstOrNull { it is QmlObject } as? QmlObject
+    val rootObject: QmlObject? get() = findChildByClass(QmlObject::class.java)
 
     override fun getFileType() = when {
-        name.endsWith(".qmltypes") -> QmlTypesFileType
+        isTypeInfo -> QmlTypesFileType
         else -> QmlFileType
     }
 
