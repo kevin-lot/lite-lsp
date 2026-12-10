@@ -7,8 +7,10 @@ import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiModifier
 import com.intellij.psi.PsiPrimitiveType
 import com.intellij.psi.PsiType
+import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtElement
 import me.kevinlot.lite.kotlin.psi.KtFunction
+import me.kevinlot.lite.kotlin.psi.KtObjectDeclaration
 import me.kevinlot.lite.kotlin.types.KtTy
 import me.kevinlot.lite.kotlin.types.KtTypes
 import me.kevinlot.lite.kotlin.upstream.lexer.KtTokens
@@ -37,7 +39,8 @@ internal object KtOverloads {
             .filter { it.node.elementType == N.VALUE_ARGUMENT }
             .map { arg ->
                 val name = (arg as KtElement).child(N.VALUE_ARGUMENT_NAME)?.text
-                Argument(name, arg.children.lastOrNull { it is KtElement && it.node.elementType != N.VALUE_ARGUMENT_NAME })
+                val expression = arg.children.lastOrNull { it is KtElement && it.node.elementType != N.VALUE_ARGUMENT_NAME }
+                Argument(name, expression)
             }
         if (arguments.isEmpty()) return candidates
         val scored = candidates.mapNotNull { c -> score(c, arguments, call)?.let { c to it } }
@@ -49,7 +52,6 @@ internal object KtOverloads {
     private fun fits(
         arg: Argument,
         param: KtTy,
-        place: PsiElement,
     ): Int? {
         val expected = param as? KtTy.Cls ?: return ANY
         val actual = arg.type as? KtTy.Cls ?: return ANY
@@ -66,20 +68,19 @@ internal object KtOverloads {
     }
 
     private fun hasUnknownSupertype(decl: PsiElement): Boolean {
-        val refs = (decl as? me.kevinlot.lite.kotlin.psi.KtClass)?.superTypeReferences
-        ?:
-        (decl as? me.kevinlot.lite.kotlin.psi.KtObjectDeclaration)?.superTypeReferences
-        ?:
-        return false
+        val refs = (decl as? KtClass)?.superTypeReferences ?: (decl as? KtObjectDeclaration)?.superTypeReferences ?: return false
         return refs.any { KtTypes.typeOf(it) == KtTy.Unknown }
     }
 
     private fun javaType(
         type: PsiType,
         place: PsiElement,
-    ): KtTy = when (type) {
-        is PsiPrimitiveType -> type.boxedTypeName?.let { KtJava.findClass(place, it) }?.let { KtTy.Cls(it) } ?: KtTy.Unknown
-        else -> KtTypes.fromPsiType(type)
+    ): KtTy {
+        return if (type is PsiPrimitiveType) {
+            type.boxedTypeName?.let { KtJava.findClass(place, it) }?.let { KtTy.Cls(it) } ?: KtTy.Unknown
+        } else {
+            KtTypes.fromPsiType(type)
+        }
     }
 
     /** The sum of how well each argument fits, or null when one does not fit. */
@@ -97,7 +98,8 @@ internal object KtOverloads {
                     vararg in 0..i -> params[vararg]
                     else -> params.getOrNull(i) ?: return@sumOfOrNull null
                 }
-                fits(arg, KtTypes.typeOf(param.typeReference), call)
+                val paramType = KtTypes.typeOf(param.typeReference)
+                fits(arg, paramType)
             }
         }
         is PsiMethod -> {
@@ -122,7 +124,8 @@ internal object KtOverloads {
                         it
                     }
                 }
-                fits(arg, javaType(type, call), call)
+                val paramType = javaType(type, call)
+                fits(arg, paramType)
             }
         }
         else -> ANY
