@@ -387,12 +387,6 @@ object MdHtml {
 
     private fun hex(c: Color) = "#" + ColorUtil.toHex(c)
 
-    private fun mix(
-        a: Color,
-        b: Color,
-        t: Double,
-    ) = Color((a.red + (b.red - a.red) * t).toInt(), (a.green + (b.green - a.green) * t).toInt(), (a.blue + (b.blue - a.blue) * t).toInt())
-
     /** What Swing's HTML 3.2 cannot show as is: anchors on headers, task boxes, remote and SVG images, table borders. */
     private fun polish(html: String): String {
         val seen = HashMap<String, Int>()
@@ -460,7 +454,7 @@ object MdHtml {
             attributes: List<TextAttributes>,
         ) {
             val color = attributes.lastOrNull { it.foregroundColor != null }?.foregroundColor
-            val style = attributes.fold(0) { acc, a: TextAttributes -> acc or a.fontType }
+            val style = attributes.fold(0) { acc, a -> acc or a.fontType }
             if (color == null && style == Font.PLAIN) {
                 out.append(piece)
                 return
@@ -488,8 +482,7 @@ object MdHtml {
             info: String,
         ): String {
             val language = MdCodeInjector.languageOf(info) ?: return StringUtil.escapeXmlEntities(code)
-            val highlighter =
-                SyntaxHighlighterFactory.getSyntaxHighlighter(language, null, null)
+            val highlighter = SyntaxHighlighterFactory.getSyntaxHighlighter(language, null, null)
             val lexer = highlighter.highlightingLexer
             lexer.start(code)
             val out = StringBuilder()

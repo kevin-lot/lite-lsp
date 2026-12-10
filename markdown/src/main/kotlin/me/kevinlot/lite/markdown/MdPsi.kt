@@ -7,6 +7,9 @@ import com.intellij.lang.injection.MultiHostInjector
 import com.intellij.lang.injection.MultiHostRegistrar
 import com.intellij.openapi.application.QueryExecutorBase
 import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.fileTypes.FileTypeManager
+import com.intellij.openapi.fileTypes.LanguageFileType
+import com.intellij.openapi.fileTypes.UnknownFileType
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectFileIndex
@@ -199,13 +202,13 @@ class MdCodeInjector : MultiHostInjector {
             val id = info.trim().substringBefore(' ').substringBefore('{').lowercase()
             if (id.isEmpty()) return null
             LANGUAGES[id]?.let { Language.findLanguageByID(it) }?.let { return it }
-            val types = com.intellij.openapi.fileTypes.FileTypeManager.getInstance()
-            val type = types.getFileTypeByExtension(id).takeIf { it !is com.intellij.openapi.fileTypes.UnknownFileType }
+            val types = FileTypeManager.getInstance()
+            val type = types.getFileTypeByExtension(id).takeIf { it !is UnknownFileType }
             ?:
-            types.getFileTypeByFileName(id).takeIf { it !is com.intellij.openapi.fileTypes.UnknownFileType }
+            types.getFileTypeByFileName(id).takeIf { it !is UnknownFileType }
             ?:
             types.getFileTypeByFileName(id.replaceFirstChar { it.uppercase() })
-            return (type as? com.intellij.openapi.fileTypes.LanguageFileType)?.language
+            return (type as? LanguageFileType)?.language
         }
     }
 
@@ -427,7 +430,7 @@ class MdLinkLabelRef(
 object Md {
     private const val MAX_PATH = 260
 
-    val EXTERNAL = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*:|//)")
+    private val EXTERNAL = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*:|//)")
     private val FILE_NAME = Regex("\\.[a-zA-Z][a-zA-Z0-9]*$")
     private val LINE = Regex("^L(\\d{1,9})(C\\d+)?(-L?\\d+(C\\d+)?)?$")
     private val PATH = Regex("^[\\w./@~+-]+$")
@@ -441,7 +444,7 @@ object Md {
             ANCHORS,
         ) {
             val seen = HashMap<String, Int>()
-            val anchors = headers(file).associateWith { header ->
+            val anchors = PsiTreeUtil.findChildrenOfType(file, MdHeader::class.java).associateWith { header ->
                 val slug = slug(header.name)
                 val before = seen.getOrDefault(slug, 0)
                 seen[slug] = before + 1
@@ -458,8 +461,6 @@ object Md {
             s
         }
     }
-
-    fun headers(file: PsiFile?): List<MdHeader> = PsiTreeUtil.findChildrenOfType(file, MdHeader::class.java).toList()
 
     /** Where `#L10` lands in [file]; a line past the end is the last one. */
     fun line(

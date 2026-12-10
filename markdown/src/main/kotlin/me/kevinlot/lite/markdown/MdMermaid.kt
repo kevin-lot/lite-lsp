@@ -337,10 +337,8 @@ private class GraphBuilder {
         label: String? = null,
         shape: Shape = Shape.BOX,
     ): String {
-        val known = nodes[id]
-        if (known == null || label != null) {
-            nodes[id] = DNode(id, label ?: id, shape.takeIf { label != null || known == null } ?: known?.shape ?: shape)
-        }
+        if (label == null && id in nodes) return id
+        nodes[id] = DNode(id, label ?: id, shape)
         return id
     }
 }

@@ -41,6 +41,13 @@ private const val SCALE = 2
 private val DASH = BasicStroke(1.2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, floatArrayOf(5f, 4f), 0f)
 private val SOLID = BasicStroke(1.2f)
 
+/** The color at [t] of the way from [a] to [b]: the preview and the diagrams take their shades from the editor colors. */
+internal fun mix(
+    a: Color,
+    b: Color,
+    t: Double,
+) = Color((a.red + (b.red - a.red) * t).toInt(), (a.green + (b.green - a.green) * t).toInt(), (a.blue + (b.blue - a.blue) * t).toInt())
+
 /** [image] holds [SCALE] pixels per unit of [width] and [height], for sharp text on dense screens. */
 internal class DiagramImage(
     val image: BufferedImage,
@@ -56,12 +63,6 @@ internal class DiagramStyle(
     val fill: Color = mix(background, foreground, 0.08)
     val line: Color = mix(background, foreground, 0.55)
     val note: Color = mix(background, Color(0xE6, 0xB4, 0x22), 0.35)
-
-    private fun mix(
-        a: Color,
-        b: Color,
-        t: Double,
-    ) = Color((a.red + (b.red - a.red) * t).toInt(), (a.green + (b.green - a.green) * t).toInt(), (a.blue + (b.blue - a.blue) * t).toInt())
 }
 
 internal object MdDiagram {
@@ -357,7 +358,7 @@ internal object MdDiagram {
         if (total <= 0.0) return null
         val title = Label(diagram.title, metrics)
         val legend = diagram.slices.map { (name, value) -> Label("$name (${(value * 100 / total).roundToInt()}%)", metrics) }
-        val top = MARGIN + (title.height + 10).takeIf { diagram.title.isNotEmpty() }.let { it ?: 0.0 }
+        val top = MARGIN + ((title.height + 10).takeIf { diagram.title.isNotEmpty() } ?: 0.0)
         val diameter = max(160.0, legend.sumOf { it.height + 6 })
         val legendX = MARGIN + diameter + 24
         val width = max(legendX + 20 + (legend.maxOfOrNull { it.width } ?: 0.0), MARGIN + title.width) + MARGIN
@@ -430,7 +431,7 @@ internal object MdDiagram {
             open -= id
             done += id
         }
-        ids.filter { it !in done }.forEach { if (it !in done) visit(it) }
+        ids.forEach { if (it !in done) visit(it) }
         val incoming = forward.groupBy({ it.second }, { it.first })
         done.reversed().forEach { id -> rank[id] = incoming[id].orEmpty().maxOfOrNull { (rank[it] ?: 0) + 1 } ?: 0 }
         return rank

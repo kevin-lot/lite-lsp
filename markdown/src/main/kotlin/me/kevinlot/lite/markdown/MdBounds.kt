@@ -80,8 +80,11 @@ internal object MdBounds {
         val pending = ArrayDeque(listOf(tree))
         while (pending.isNotEmpty()) {
             val node = pending.removeFirst()
-            if (node.type == MarkdownElementTypes.PARAGRAPH) found += node
-            if (node.type != MarkdownElementTypes.PARAGRAPH) pending.addAll(0, node.children)
+            if (node.type == MarkdownElementTypes.PARAGRAPH) {
+                found += node
+                continue
+            }
+            pending.addAll(0, node.children)
         }
         return found.sortedBy { it.startOffset }
     }

@@ -22,6 +22,7 @@ import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteBraceMatcher
 import me.kevinlot.lite.core.LiteFindUsagesProvider
 import me.kevinlot.lite.core.color
+import java.awt.Color
 import java.awt.Font
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import me.kevinlot.lite.markdown.MdElementTypes as E
@@ -62,7 +63,7 @@ class MdHighlightingAnnotator : Annotator {
         val BOLD = TextAttributes(null, null, null, null, Font.BOLD)
         val ITALIC = TextAttributes(null, null, null, null, Font.ITALIC)
         val LINK_TEXTS = TokenSet.create(T.TEXT)
-        val STRUCK = TextAttributes(null, null, java.awt.Color.GRAY, EffectType.STRIKEOUT, Font.PLAIN)
+        val STRUCK = TextAttributes(null, null, Color.GRAY, EffectType.STRIKEOUT, Font.PLAIN)
     }
 
     override fun annotate(
