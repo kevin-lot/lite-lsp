@@ -27,6 +27,7 @@ import me.kevinlot.lite.formats.group
 import me.kevinlot.lite.formats.infra.lineEnd
 import me.kevinlot.lite.formats.range
 import me.kevinlot.lite.formats.ranges
+import java.util.regex.Pattern
 
 /**
  * GNU Make: a variable use → its assignment or `define`; a prerequisite → its rule or source file; `include` → the file.
@@ -124,11 +125,7 @@ object Make : Format("Make", "Makefile", "mk") {
         ),
         Rule("""(?<![^\n])$NAME(?=\s*(?:::=|:::=|:=|\?=|\+=|!=|=))""", Cat.DECL),
         Rule("""(?<![^\n])[^\s:=#.][^:=#\n]*?(?=:(?!=))""", Cat.DECL),
-        Rule(
-            """(?<=\b(?:define|ifdef|ifndef|undefine|export|unexport)[ \t])$NAME(?=\s*$)""",
-            Cat.VARIABLE,
-            flags = java.util.regex.Pattern.MULTILINE,
-        ),
+        Rule("""(?<=\b(?:define|ifdef|ifndef|undefine|export|unexport)[ \t])$NAME(?=\s*$)""", Cat.VARIABLE, flags = Pattern.MULTILINE),
         Rule("""\$\$""", Cat.PUNCT),
         // paths in rules and recipes (`src/main.c`, `main.o`): one token, so that they can be followed
         // possessive groups: a path of 5 000 parts overflowed the stack (SECURITY-REPORT.md, S4)
@@ -159,11 +156,13 @@ object Make : Format("Make", "Makefile", "mk") {
                 .lines(body)
                 .map { line ->
                     val continued = line.startOffset >= 2 && body[line.startOffset - 2] == '\\'
-                    val skipped = when {
-                        continued -> 1.takeIf { body[line.startOffset] == '\t' } ?: 0
-                        else -> prefix.matchAt(body, line.startOffset)?.value?.length ?: 0
+                    val skipped = if (continued) {
+                        1.takeIf { body[line.startOffset] == '\t' } ?: 0
+                    } else {
+                        prefix.matchAt(body, line.startOffset)?.value?.length ?: 0
                     }
-                    TextRange(minOf(line.startOffset + skipped, line.endOffset), line.endOffset)
+                    val start = minOf(line.startOffset + skipped, line.endOffset)
+                    TextRange(start, line.endOffset)
                 }
                 .filter { !it.isEmpty }
         }
@@ -200,7 +199,8 @@ object Make : Format("Make", "Makefile", "mk") {
             ASSIGNMENT.ranges(joined).forEach { (r, n) -> decls += Decl(r, "var:$n") }
             DEFINE.ranges(joined).forEach { (r, n) -> decls += Decl(r, "var:$n") }
             // rules: `a b: c d | e` (special targets such as .PHONY declare nothing; their names are references)
-            RULE.findAll(flatten(joined)).forEach { m ->
+            val flat = flatten(joined)
+            RULE.findAll(flat).forEach { m ->
                 val targets = m.group(1)
                 val prereqs = m.group(2)
                 TARGET_VARIABLE.find(prereqs.value)?.group(1)?.let { v ->
@@ -236,7 +236,8 @@ object Make : Format("Make", "Makefile", "mk") {
         /** The included makefiles (transitively) and the project makefiles that include this one. */
         override fun scope(file: PsiFile): List<PsiFile> {
             val manager = PsiManager.getInstance(file.project)
-            val all = FileTypeIndex.getFiles(MakeFileType, GlobalSearchScope.projectScope(file.project)).mapNotNull(manager::findFile)
+            val scope = GlobalSearchScope.projectScope(file.project)
+            val all = FileTypeIndex.getFiles(MakeFileType, scope).mapNotNull(manager::findFile)
             // asked for every makefile at each step of the walk: resolved once
             val included = HashMap<PsiFile, List<PsiFile>>()
 

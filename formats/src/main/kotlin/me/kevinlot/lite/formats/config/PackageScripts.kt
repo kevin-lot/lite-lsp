@@ -60,7 +60,7 @@ class PackageScriptInjector : MultiHostInjector {
         val literal = (context as? JsonStringLiteral)?.takeIf(PackageScripts::isScript) ?: return
         val host = literal as? PsiLanguageInjectionHost ?: return
         val shell = Language.findLanguageByID("LiteShell") ?: return
-        val escapes = ESCAPE.findAll(literal.text).map { TextRange(it.range.first, it.range.last + 1) to it.value.drop(1) }
+        val escapes = ESCAPE.findAll(literal.text).map { range(0, it.range) to it.value.drop(1) }
         Scripts
             .without(TextRange(1, literal.textLength - 1), PackageScripts.names(literal).map { it to Scripts.PLACEHOLDER } + escapes)
             .fold(

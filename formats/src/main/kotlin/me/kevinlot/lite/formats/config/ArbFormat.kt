@@ -16,6 +16,7 @@ import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
+import me.kevinlot.lite.formats.range
 
 /** Renaming a message renames it in every locale. */
 class ArbRenameProcessor : RenamePsiElementProcessor() {
@@ -71,7 +72,7 @@ internal object ArbLinks : Linker() {
             .filter { !it.value.startsWith("@@") && it.value.isNotEmpty() }
             .partition { it.value.startsWith("@") }
         return Links(
-            decls = messages.map { Decl(TextRange(it.range.first, it.range.last + 1), KIND + it.value) },
+            decls = messages.map { Decl(range(0, it.range), KIND + it.value) },
             refs = described.map { Ref(TextRange(it.range.first + 1, it.range.last + 1), listOf(KIND + it.value.drop(1))) },
         )
     }

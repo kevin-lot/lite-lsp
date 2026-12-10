@@ -1,6 +1,5 @@
 package me.kevinlot.lite.formats.diagram
 
-import com.intellij.openapi.util.TextRange
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Format
@@ -151,10 +150,10 @@ object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
             val classes = CLASS_DEF
                 .findAll(body)
                 .mapNotNull { it.groups[1] }
-                .flatMap { names -> WORD.findAll(names.value).map { range(start + names.range.first, it) to it.value } }
+                .flatMap { names -> WORD.findAll(names.value).map { range(start + names.range.first, it.range) to it.value } }
             val styled = type in STYLED
-            val classUses = CLASS_SUFFIX.findAll(body).mapNotNull { it.groups[1] }.map { range(start, it) to it.value } +
-                CLASS_LIST.findAll(body).filter { styled }.mapNotNull { it.groups[1] }.map { range(start, it) to it.value }
+            val classUses = CLASS_SUFFIX.findAll(body).mapNotNull { it.groups[1] }.map { range(start, it.range) to it.value } +
+                CLASS_LIST.findAll(body).filter { styled }.mapNotNull { it.groups[1] }.map { range(start, it.range) to it.value }
             val taken = (classes + classUses).map { it.first.startOffset }.toSet()
 
             val live = live(body, type)
@@ -162,8 +161,7 @@ object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
             val names = WORD
                 .findAll(live, header)
                 .filter { it.value !in KEYWORDS && it.value !in DIRECTIONS && start + it.range.first !in taken }
-                .map { range(start, it.groups[0] ?: return@map null) to it.value }
-                .filterNotNull()
+                .map { range(start, it.range) to it.value }
                 .toList()
             val firsts = names.distinctBy { it.second }.toSet()
             return Links(
@@ -206,14 +204,4 @@ object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
         if (type in COLON_STARTS_TEXT) blankAll(COLON_TEXT)
         return blanked.toString()
     }
-
-    private fun range(
-        base: Int,
-        group: MatchGroup,
-    ) = TextRange(base + group.range.first, base + group.range.last + 1)
-
-    private fun range(
-        base: Int,
-        match: MatchResult,
-    ) = TextRange(base + match.range.first, base + match.range.last + 1)
 }

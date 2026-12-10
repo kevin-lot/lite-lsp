@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats.build
 
 import com.intellij.openapi.util.TextRange
+import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
@@ -119,7 +120,8 @@ object Just : Format("Just", "Just", "just") {
                 s: String,
                 inRecipe: String?,
             ) {
-                IDENTIFIER.findAll(code(s)).filter { it.value !in KEYWORDS }.forEach { m ->
+                val bare = code(s)
+                IDENTIFIER.findAll(bare).filter { it.value !in KEYWORDS }.forEach { m ->
                     val keys = listOfNotNull(inRecipe?.let { "param:$it:${m.value}" }, "var:${m.value}")
                     refs += Ref(range(base, m.range), keys)
                 }
@@ -157,14 +159,18 @@ object Just : Format("Just", "Just", "just") {
                 recipe = null
                 if (line.startsWith("#") || line.startsWith("[")) continue
                 ALIAS.find(line)?.let { m ->
-                    decls += Decl(range(start, m.group(1).range), "recipe:${m.group(1).value}")
-                    refs += dependency(start, m.group(2))
+                    val alias = m.group(1)
+                    val target = m.group(2)
+                    decls += Decl(range(start, alias.range), "recipe:${alias.value}")
+                    refs += dependency(start, target)
                     continue
                 }
                 ASSIGNMENT.find(line)?.let { m ->
-                    decls += Decl(range(start, m.group(1).range), "var:${m.group(1).value}")
-                    expr(start + m.group(2).range.first, m.group(2).value, null)
-                    open = unclosed(m.group(2).value)
+                    val variable = m.group(1)
+                    val value = m.group(2)
+                    decls += Decl(range(start, variable.range), "var:${variable.value}")
+                    expr(start + value.range.first, value.value, null)
+                    open = unclosed(value.value)
                     continue
                 }
                 SETTING.find(line)?.group(1)?.let { g ->
@@ -194,7 +200,8 @@ object Just : Format("Just", "Just", "just") {
                 decls += Decl(range(start, name.range), "recipe:${name.value}")
                 val base = start + rest.range.first
                 // parameters and their defaults
-                PARAMETER.findAll(rest.value.substring(0, colon)).forEach { p ->
+                val parameters = rest.value.substring(0, colon)
+                PARAMETER.findAll(parameters).forEach { p ->
                     val n = p.group(2)
                     decls += Decl(range(base, n.range), "param:${name.value}:${n.value}")
                     p.groups[3]?.let { d -> expr(base + d.range.first, d.value, name.value) }
@@ -203,7 +210,8 @@ object Just : Format("Just", "Just", "just") {
                 val deps = rest.value.substring(colon + 1).substringBefore('#')
                 val depsBase = base + colon + 1
                 DEPENDENCY.findAll(deps).forEach { d ->
-                    refs += dependency(depsBase, d.groups[1] ?: d.group(3))
+                    val target = d.groups[1] ?: d.group(3)
+                    refs += dependency(depsBase, target)
                     d.groups[2]?.let { a -> expr(depsBase + a.range.first, a.value, name.value) }
                 }
             }
@@ -233,7 +241,7 @@ object Just : Format("Just", "Just", "just") {
             if (!path.startsWith("mod:")) return super.resolvePath(file, path)
             val p = path.removePrefix("mod:")
             val found = super.resolvePath(file, p) ?: super.resolvePath(file, "$p.just")
-            val dir = (found as? com.intellij.psi.PsiDirectory) ?: return found ?: super.resolvePath(file, p)
+            val dir = (found as? PsiDirectory) ?: return found ?: super.resolvePath(file, p)
             return listOf("mod.just", "justfile", "Justfile", ".justfile").firstNotNullOfOrNull { dir.findFile(it) } ?: dir
         }
 
@@ -255,8 +263,10 @@ object Just : Format("Just", "Just", "just") {
             private fun bodyEnd(): Int? {
                 val line = lineStart()
                 if (pos == line || buf[pos].isWhitespace() || !onlyIndentBefore() || !underHeader(line)) return null
-                val last = generateSequence(line) { start -> (lineEnd(start, buf) + 1).takeIf { it < end && inBody(it) } }
-                    .last { buf.subSequence(it, lineEnd(it, buf)).isNotBlank() }
+                val last = generateSequence(line) { start -> (lineEnd(start, buf) + 1).takeIf { it < end && inBody(it) } }.last {
+                    val eol = lineEnd(it, buf)
+                    buf.subSequence(it, eol).isNotBlank()
+                }
                 return lineEnd(last, buf).coerceAtMost(end)
             }
 
@@ -267,7 +277,8 @@ object Just : Format("Just", "Just", "just") {
             /** The line above (blank ones aside) is a recipe header: an indented line elsewhere continues an expression. */
             private fun underHeader(lineStart: Int): Boolean {
                 val end = (lineStart - 1 downTo 0).firstOrNull { !buf[it].isWhitespace() }?.plus(1) ?: return false
-                val header = buf.subSequence(buf.lastIndexOf('\n', end - 1) + 1, end).toString()
+                val headerStart = buf.lastIndexOf('\n', end - 1) + 1
+                val header = buf.subSequence(headerStart, end).toString()
                 return !header.first().isWhitespace() && colonOf(header) != null
             }
         }

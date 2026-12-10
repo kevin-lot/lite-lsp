@@ -10,6 +10,7 @@ import me.kevinlot.lite.formats.Offsets
 import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
+import me.kevinlot.lite.formats.range
 import me.kevinlot.lite.formats.ranges
 
 /**
@@ -110,9 +111,7 @@ object JFlex : Format("JFlex", "JFlex", "flex") {
                     STATE_NAME
                         .findAll(names.value)
                         .filter { live(names.range.first + it.range.first) }
-                        .map {
-                            Decl(TextRange(names.range.first + it.range.first, names.range.first + it.range.last + 1), "state:${it.value}")
-                        }
+                        .map { Decl(range(names.range.first, it.range), "state:${it.value}") }
                 }
                 .toList()
             val stateNames = states.map { it.key.removePrefix("state:") }.toSet()
@@ -132,9 +131,7 @@ object JFlex : Format("JFlex", "JFlex", "flex") {
                     .filter { it.value in macroNames }
                     .map { inClass.range.first + it.range.first..inClass.range.first + it.range.last }
             }
-            val macroUses = (plainUses + classUses)
-                .map { Ref(TextRange(it.first, it.last + 1), listOf("macro:${text.substring(it)}")) }
-                .toList()
+            val macroUses = (plainUses + classUses).map { Ref(range(0, it), listOf("macro:${text.substring(it)}")) }.toList()
             val macroUseStarts = macroUses.map { it.range.startOffset }.toSet()
             val stateUses = WORD
                 .findAll(text)
@@ -142,7 +139,7 @@ object JFlex : Format("JFlex", "JFlex", "flex") {
                     it.value in stateNames && it.range.first !in declared && it.range.first !in macroUseStarts && live(it.range.first)
                 }
                 .filterNot { text.getOrNull(it.range.first - 1) == '{' && text.getOrNull(it.range.last + 1) == '}' }
-                .map { Ref(TextRange(it.range.first, it.range.last + 1), listOf("state:${it.value}")) }
+                .map { Ref(range(0, it.range), listOf("state:${it.value}")) }
             return Links(decls = macros + states, refs = macroUses + stateUses)
         }
     }

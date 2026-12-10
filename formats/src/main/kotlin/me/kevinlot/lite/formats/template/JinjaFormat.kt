@@ -13,7 +13,6 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiManager
-import com.intellij.psi.TokenType
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.tree.IElementType
@@ -41,7 +40,10 @@ class JinjaHighlighterFactory : SyntaxHighlighterFactory() {
         virtualFile: VirtualFile?,
     ): SyntaxHighlighter {
         return object : SyntaxHighlighterBase() {
-            override fun getHighlightingLexer(): Lexer = JinjaLexer(Jinja, Jinja.hostOf(virtualFile?.name))
+            override fun getHighlightingLexer(): Lexer {
+                val host = Jinja.hostOf(virtualFile?.name)
+                return JinjaLexer(Jinja, host)
+            }
 
             override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> = pack((t as? FmtToken)?.cat?.key)
         }
@@ -69,13 +71,11 @@ class JinjaLexer(
     private var tags = TreeMap<Int, JinjaTag>()
 
     override fun next(): IElementType {
+        whitespace()?.let { return it }
         val c = buf[pos]
-        if (c.isWhitespace()) {
-            while (pos < end && buf[pos].isWhitespace()) pos++
-            return TokenType.WHITE_SPACE
-        }
         val tag = tags.floorEntry(pos)?.value?.takeIf { pos <= it.range.last } ?: return token(textToken(c))
-        return token(tagToken(tag, c))
+        val category = tagToken(tag, c)
+        return token(category)
     }
 
     override fun start(
@@ -88,22 +88,6 @@ class JinjaLexer(
         tagRules = TAG_RULES.map { BoundRule(it, buffer) }
         tags = JinjaTags.of(buffer).associateByTo(TreeMap()) { it.range.first }
         super.start(buffer, startOffset, endOffset, initialState)
-    }
-
-    private fun matchUntil(
-        rules: List<BoundRule>,
-        limit: Int,
-        lineStart: Boolean,
-    ): Cat? {
-        for (bound in rules) {
-            if (bound.rule.lineStart && !lineStart) continue
-            val m = bound.matcher.region(pos, limit)
-            if (m.lookingAt() && m.end() > pos) {
-                pos = m.end()
-                return bound.rule.cat
-            }
-        }
-        return null
     }
 
     private fun tagToken(
@@ -123,7 +107,8 @@ class JinjaLexer(
             pos = tagEnd
             return Cat.RBRACE
         }
-        matchUntil(tagRules, minOf(tag.body.last + 1, end), lineStart = false)?.let { return it }
+        val bodyEnd = minOf(tag.body.last + 1, end)
+        match(tagRules, limit = bodyEnd, lineStart = false)?.let { return it }
         pos++
         return when (c) {
             '(' -> Cat.LPAREN
@@ -137,8 +122,10 @@ class JinjaLexer(
 
     /** The generated text, colored with the rules of its own format up to the next tag. */
     private fun textToken(c: Char): Cat {
-        val limit = minOf(tags.ceilingKey(pos) ?: end, end)
-        matchUntil(hostRules, limit, onlyIndentBefore())?.let { return it }
+        val nextTag = tags.ceilingKey(pos) ?: end
+        val limit = minOf(nextTag, end)
+        val lineStart = onlyIndentBefore()
+        match(hostRules, lineStart, limit)?.let { return it }
         if (host != null && (c.isLetterOrDigit() || c == '_')) {
             while (pos < limit && (buf[pos].isLetterOrDigit() || buf[pos] == '_' || buf[pos] == '-')) pos++
             return Cat.WORD
@@ -256,7 +243,7 @@ object JinjaLinker : Linker() {
         val blocks = blocks(tags, text.length)
         val macros = tags.filter { it.statement == "macro" }.mapNotNull { tag ->
             MACRO.find(tag.code)?.groups?.get(1)?.let {
-                tag.range(it) to it.value
+                range(tag.tag.body.first, it.range) to it.value
             }
         }
         val imports = tags.filter { it.statement == "from" }.flatMap { imported(it) }
@@ -279,12 +266,13 @@ object JinjaLinker : Linker() {
         val uses = tags.flatMap { tag ->
             NAME.findAll(tag.code).filter { it.value !in RESERVED && tag.tag.body.first + it.range.first !in taken }.map { name ->
                 val offset = tag.tag.body.first + name.range.first
-                Ref(TextRange(offset, offset + name.value.length), keys(name.value, offset, blocks, declared))
+                val keys = keys(name.value, offset, blocks, declared)
+                Ref(TextRange(offset, offset + name.value.length), keys)
             }
         }
         return Links(
             decls = firsts.map { Decl(it.range, it.key) } + macros.map { (range, name) -> Decl(range, "macro:$name") },
-            paths = tags.mapNotNull { tag -> tag.path?.let { PathLink(tag.range(it), it.value) } },
+            paths = tags.mapNotNull { tag -> tag.path?.let { PathLink(range(tag.tag.body.first, it.range), it.value) } },
             refs = (ordered.filterNot { it in firsts } + inherited).map { Ref(it.range, listOf(it.key)) } +
                 imports.map { Ref(it.name.first, listOf("macro:${it.name.second}", "var:${it.name.second}")) } +
                 members(tags) +
@@ -305,8 +293,10 @@ object JinjaLinker : Linker() {
         super.resolvePath(file, path)?.let { return it }
         val origin = file.originalFile.virtualFile?.path ?: return null
         val folder = path.substringBeforeLast('/', "")
+        val fileName = path.substringAfterLast('/')
+        val scope = GlobalSearchScope.projectScope(file.project)
         return FilenameIndex
-            .getVirtualFilesByName(path.substringAfterLast('/'), GlobalSearchScope.projectScope(file.project))
+            .getVirtualFilesByName(fileName, scope)
             .filter { !it.isDirectory && (folder.isEmpty() || it.parent?.path.orEmpty().endsWith("/$folder")) }
             .sortedBy { it.path }
             .maxByOrNull { it.path.commonPrefixWith(origin).length }
@@ -328,7 +318,10 @@ object JinjaLinker : Linker() {
             if (!statement.startsWith("end")) continue
             val index = open.indexOfLast { it.statement == statement.removePrefix("end") }
             if (index < 0) continue
-            while (open.size > index) closed += Block(open.removeLast(), tag.start)
+            while (open.size > index) {
+                val opening = open.removeLast()
+                closed += Block(opening, tag.start)
+            }
         }
         return closed + open.map { Block(it, textEnd) }
     }
@@ -338,10 +331,16 @@ object JinjaLinker : Linker() {
         file: PsiFile,
         key: String,
     ): List<PsiElement>? = when {
-        key.startsWith(MEMBER_KEY) -> memberDeclarations(file, key.removePrefix(MEMBER_KEY))
+        key.startsWith(MEMBER_KEY) -> {
+            val member = key.removePrefix(MEMBER_KEY)
+            memberDeclarations(file, member)
+        }
         key.startsWith(BLOCK_KEY) -> lineage(file).firstNotNullOfOrNull { declarationsIn(listOf(it), key) }
         '@' in key -> declarationsIn(listOf(file), key)
-        else -> declarationsIn(Fmt.scope(file), key)
+        else -> {
+            val scope = Fmt.scope(file)
+            declarationsIn(scope, key)
+        }
     }
 
     private fun declarationsIn(
@@ -362,8 +361,9 @@ object JinjaLinker : Linker() {
             .mapNotNull { item ->
                 val name = item.groups[1] ?: return@mapNotNull null
                 val base = tag.tag.body.first + list.range.first
-                val alias = item.groups[2]?.let { TextRange(base + it.range.first, base + it.range.last + 1) to it.value }
-                Imported(TextRange(base + name.range.first, base + name.range.last + 1) to name.value, alias)
+                val alias = item.groups[2]?.let { range(base, it.range) to it.value }
+                val nameRange = range(base, name.range)
+                Imported(nameRange to name.value, alias)
             }
             .toList()
     }
@@ -389,7 +389,8 @@ object JinjaLinker : Linker() {
         file: PsiFile,
         member: String,
     ): List<PsiElement>? {
-        val template = resolvePath(file, member.substringAfter('@')) as? PsiFile ?: return null
+        val templatePath = member.substringAfter('@')
+        val template = resolvePath(file, templatePath) as? PsiFile ?: return null
         val name = member.substringBefore('@')
         return listOf("macro:$name", "var:$name").firstNotNullOfOrNull { declarationsIn(listOf(template), it) }
     }
@@ -406,7 +407,7 @@ object JinjaLinker : Linker() {
         return tags.takeIf { templates.isNotEmpty() }.orEmpty().flatMap { tag ->
             MEMBER.findAll(tag.code).mapNotNull { use ->
                 val path = templates[use.groupValues[1]] ?: return@mapNotNull null
-                use.groups[2]?.let { Ref(tag.range(it), listOf("$MEMBER_KEY${it.value}@$path")) }
+                use.groups[2]?.let { Ref(range(tag.tag.body.first, it.range), listOf("$MEMBER_KEY${it.value}@$path")) }
             }
         }
     }
@@ -430,7 +431,7 @@ object JinjaLinker : Linker() {
 
     private fun templateBlock(tag: Tag): Write? {
         if (tag.statement != "block" && tag.statement != "endblock") return null
-        return BLOCK.find(tag.code)?.groups?.get(1)?.let { Write(tag.range(it), "$BLOCK_KEY${it.value}") }
+        return BLOCK.find(tag.code)?.groups?.get(1)?.let { Write(range(tag.tag.body.first, it.range), "$BLOCK_KEY${it.value}") }
     }
 
     /** `set` writes into the enclosing macro (or the template); the other names belong to the block their tag opens. */
@@ -442,7 +443,8 @@ object JinjaLinker : Linker() {
         val outer = macro?.let { "@${it.open.start}" }.orEmpty()
         return when (tag.statement) {
             "call" -> {
-                parameters(tag, CALL.find(tag.shallow(1))?.groups?.get(1)).map { (range, name) ->
+                val list = CALL.find(tag.shallow(1))?.groups?.get(1)
+                parameters(tag, list).map { (range, name) ->
                     Write(range, "var:$name@${tag.start}")
                 }
             }
@@ -451,9 +453,17 @@ object JinjaLinker : Linker() {
                     Write(range, "var:$name@${tag.start}")
                 }
             }
-            "import" -> IMPORT_AS.find(tag.code)?.groups?.get(1)?.let { listOf(Write(tag.range(it), "var:${it.value}$outer")) }.orEmpty()
+            "import" -> {
+                IMPORT_AS
+                    .find(tag.code)
+                    ?.groups
+                    ?.get(1)
+                    ?.let { listOf(Write(range(tag.tag.body.first, it.range), "var:${it.value}$outer")) }
+                    .orEmpty()
+            }
             "macro" -> {
-                parameters(tag, MACRO.find(tag.shallow(1))?.groups?.get(2)).map { (range, name) ->
+                val list = MACRO.find(tag.shallow(1))?.groups?.get(2)
+                parameters(tag, list).map { (range, name) ->
                     Write(range, "var:$name@${tag.start}")
                 }
             }
@@ -463,10 +473,11 @@ object JinjaLinker : Linker() {
                 }
             }
             "with" -> {
+                val items = tag.shallow(0)
                 WITH
-                    .findAll(tag.shallow(0))
+                    .findAll(items)
                     .mapNotNull { it.groups[1] }
-                    .map { Write(tag.range(it), "var:${it.value}@${tag.start}") }
+                    .map { Write(range(tag.tag.body.first, it.range), "var:${it.value}@${tag.start}") }
                     .toList()
             }
             else -> emptyList()
@@ -498,8 +509,6 @@ object JinjaLinker : Linker() {
         val statement: String? = STATEMENT.find(code)?.groupValues?.get(1)?.takeIf { tag.kind == '%' }
         val path: MatchGroup? get() = PATH.find(body)?.groups?.drop(1)?.firstNotNullOfOrNull { it }
         val start: Int get() = tag.range.first
-
-        fun range(group: MatchGroup): TextRange = TextRange(tag.body.first + group.range.first, tag.body.first + group.range.last + 1)
 
         /** [code] with what lies deeper than [depth] brackets blanked: the commas left separate the tag's own items. */
         fun shallow(depth: Int): String {
@@ -603,12 +612,16 @@ object JinjaTags {
             when {
                 (c == '"' || c == '\'') && i >= failed.getOrDefault(c, 0) -> {
                     val quote = i
-                    i = skipString(text, string, i, minOf(limit, i + MAX_STRING), failed)
+                    val stringLimit = minOf(limit, i + MAX_STRING)
+                    i = skipString(text, string, i, stringLimit, failed)
                     // a close in a string is no candidate: the scan goes on up to the next close after the string
                     if (first in quote..i) first = closes.after(close, i + 1)?.takeIf { it <= limit - close.length } ?: return first
                     scanEnd = minOf(limit, first + MAX_INNER)
                 }
-                c in OPENERS -> expected.addLast(CLOSERS[OPENERS.indexOf(c)])
+                c in OPENERS -> {
+                    val closer = CLOSERS[OPENERS.indexOf(c)]
+                    expected.addLast(closer)
+                }
                 c in CLOSERS && expected.removeLastOrNull() != c -> break
             }
             i++
@@ -662,16 +675,13 @@ object JinjaTags {
             '{' -> "${delimiters.closer}${delimiters.closer}"
             else -> "$kind${delimiters.closer}"
         }
-        val limit = when {
-            kind == '{' && delimiters.variableOnOneLine -> text.indexOf('\n', start).takeIf { it >= 0 } ?: text.length
-            else -> text.length
+        val limit = if (kind == '{' && delimiters.variableOnOneLine) {
+            text.indexOf('\n', start).takeIf { it >= 0 } ?: text.length
+        } else {
+            text.length
         }
-        val end = when (kind) {
-            '#' -> closes.after(close, start + 2)
-            else -> closeOf(closes, start + 2, limit, close)
-        }
-        ?:
-        return null
+        val found = if (kind == '#') closes.after(close, start + 2) else closeOf(closes, start + 2, limit, close)
+        val end = found ?: return null
         return tag(text, start..end + 1, kind)
     }
 

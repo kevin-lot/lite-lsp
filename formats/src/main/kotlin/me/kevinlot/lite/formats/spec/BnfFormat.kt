@@ -10,6 +10,7 @@ import me.kevinlot.lite.formats.Offsets
 import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
+import me.kevinlot.lite.formats.range
 import java.util.regex.Pattern
 
 /**
@@ -69,7 +70,7 @@ object Bnf : Format("Bnf", "Grammar-Kit BNF", "bnf") {
                 .findAll(text)
                 .mapNotNull { it.groups[1] }
                 .filter { live(it.range.first) }
-                .map { Decl(TextRange(it.range.first, it.range.last + 1), "rule:${it.value}") }
+                .map { Decl(range(0, it.range), "rule:${it.value}") }
                 .toList()
             val tokens = mutableListOf<Decl>()
             val values = mutableListOf<Decl>()
@@ -77,7 +78,7 @@ object Bnf : Format("Bnf", "Grammar-Kit BNF", "bnf") {
                 for (m in TOKEN.findAll(text.subSequence(0, block.last), block.first)) {
                     val name = m.groups[1] ?: continue
                     if (!live(name.range.first)) continue
-                    tokens += Decl(TextRange(name.range.first, name.range.last + 1), "token:${name.value}")
+                    tokens += Decl(range(0, name.range), "token:${name.value}")
                     val value = m.groups[2] ?: continue
                     inner(value.value, value.range.first)
                         ?.takeUnless { (_, s) -> s.startsWith("regexp:") }
@@ -94,7 +95,7 @@ object Bnf : Format("Bnf", "Grammar-Kit BNF", "bnf") {
                 .findAll(text)
                 .filter { (it.value in ruleNames || it.value in tokenNames) && it.range.first !in declared && live(it.range.first) }
                 .filterNot { KEY.matcher(text).region(it.range.last + 1, text.length).lookingAt() }
-                .map { Ref(TextRange(it.range.first, it.range.last + 1), listOf("rule:${it.value}", "token:${it.value}")) }
+                .map { Ref(range(0, it.range), listOf("rule:${it.value}", "token:${it.value}")) }
             // a quoted text: the token it spells in an expression, the rule it names in an attribute value
             val strings = deadText
                 .asSequence()

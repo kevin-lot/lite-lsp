@@ -14,6 +14,7 @@ import me.kevinlot.lite.formats.PathLink
 import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
+import me.kevinlot.lite.formats.range
 
 /**
  * D2: a shape → where it is first named, each level of `a.b.c` apart; `class: x` → its `classes` entry; `${x}` → `vars`.
@@ -126,10 +127,7 @@ object D2 : Format("D2", "D2", "d2") {
             }
             val substitutions = tokens.filter { it.cat != Cat.COMMENT }.flatMap { token ->
                 SUBSTITUTION.findAll(token.text).mapNotNull { it.groups[1] }.map { name ->
-                    Ref(
-                        TextRange(token.range.startOffset + name.range.first, token.range.startOffset + name.range.last + 1),
-                        listOf("var:${name.value}"),
-                    )
+                    Ref(range(token.range.startOffset, name.range), listOf("var:${name.value}"))
                 }
             }
             names.refs += substitutions
@@ -184,10 +182,7 @@ object D2 : Format("D2", "D2", "d2") {
         val absolute = shape.fold(
             frame.path,
         ) { parent, token ->
-            when (token.name) {
-                "_" -> parent.dropLast(1)
-                else -> parent + token.name
-            }
+            if (token.name == "_") parent.dropLast(1) else parent + token.name
         }
         if (shape.none { it.name.contains('*') || it.name.startsWith("&") || it.name.startsWith("!") }) {
             val base = absolute.size - shape.count { it.name != "_" }

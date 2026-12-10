@@ -8,6 +8,7 @@ package me.kevinlot.lite.formats
 import com.intellij.lang.Language
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
+import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.lang.injection.MultiHostInjector
 import com.intellij.lang.injection.MultiHostRegistrar
 import com.intellij.openapi.util.TextRange
@@ -56,11 +57,7 @@ class ScriptNamesAnnotator : Annotator {
         if ((word.node.firstChildNode?.elementType as? FmtToken)?.cat != Cat.TEXT) return
         val key = Cat.VARIABLE.key ?: return
         Fmt.links(word.containingFile).refsIn(word.textRange).forEach {
-            holder
-                .newSilentAnnotation(com.intellij.lang.annotation.HighlightSeverity.INFORMATION)
-                .range(it.range)
-                .textAttributes(key)
-                .create()
+            holder.newSilentAnnotation(HighlightSeverity.INFORMATION).range(it.range).textAttributes(key).create()
         }
     }
 }
@@ -119,13 +116,14 @@ object Scripts {
         val links = Fmt.links(file)
         val substituted = rules
             .substitutions
-            .flatMap { (regex, replacement) -> regex.findAll(text).map { Cut(TextRange(it.range.first, it.range.last + 1), replacement) } }
+            .flatMap { (regex, replacement) -> regex.findAll(text).map { Cut(range(0, it.range), replacement) } }
         val named = links.refsIn(word.textRange).filter { Fmt.resolve(word, it).isNotEmpty() }.map { it.range } +
             links.pathsIn(word.textRange).filter { file.format.linker?.resolvePath(file, it.path) != null }.map { it.range }
         val all = (
             substituted +
                 named.map {
-                    Cut(it.shiftLeft(offset), PLACEHOLDER)
+                    val shifted = it.shiftLeft(offset)
+                    Cut(shifted, PLACEHOLDER)
                 }
         )
             .sortedWith(compareBy({ it.range.startOffset }, { -it.range.length }))

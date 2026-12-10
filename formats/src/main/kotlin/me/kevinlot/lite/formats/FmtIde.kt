@@ -22,9 +22,9 @@ open class FmtBraceMatcher(
     format: Format,
 ) : PairedBraceMatcher {
     private val pairs = arrayOf(
-        BracePair(format.token(Cat.LBRACE), format.token(Cat.RBRACE), true),
-        BracePair(format.token(Cat.LBRACKET), format.token(Cat.RBRACKET), false),
-        BracePair(format.token(Cat.LPAREN), format.token(Cat.RPAREN), false),
+        bracePair(format, Cat.LBRACE, Cat.RBRACE, structural = true),
+        bracePair(format, Cat.LBRACKET, Cat.RBRACKET, structural = false),
+        bracePair(format, Cat.LPAREN, Cat.RPAREN, structural = false),
     )
 
     override fun getCodeConstructStart(
@@ -38,6 +38,17 @@ open class FmtBraceMatcher(
         lbraceType: IElementType,
         contextType: IElementType?,
     ) = true
+
+    private fun bracePair(
+        format: Format,
+        left: Cat,
+        right: Cat,
+        structural: Boolean,
+    ): BracePair {
+        val leftToken = format.token(left)
+        val rightToken = format.token(right)
+        return BracePair(leftToken, rightToken, structural)
+    }
 }
 
 open class FmtCommenter(
@@ -61,12 +72,8 @@ open class FmtFindUsagesProvider(
     override fun getType(element: PsiElement) = (element as? FmtWord)?.decl?.key?.substringBefore(':') ?: "name"
 
     override fun getWordsScanner(): WordsScanner {
-        return DefaultWordsScanner(
-            format.lexer(),
-            TokenSet.create(*format.nameCategories.map { format.token(it) }.toTypedArray()),
-            TokenSet.create(format.token(Cat.COMMENT)),
-            TokenSet.EMPTY,
-        )
+        val lexer = format.lexer()
+        return DefaultWordsScanner(lexer, format.nameTokens, TokenSet.create(format.token(Cat.COMMENT)), TokenSet.EMPTY)
     }
 }
 

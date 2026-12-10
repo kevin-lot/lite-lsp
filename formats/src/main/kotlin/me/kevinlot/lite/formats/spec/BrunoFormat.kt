@@ -16,6 +16,7 @@ import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.config.Env
+import me.kevinlot.lite.formats.range
 import me.kevinlot.lite.formats.ranges
 
 /**
@@ -109,7 +110,7 @@ object Bruno : Format("Bruno", "Bruno", "bru") {
     private fun name(
         base: Int,
         group: MatchGroup,
-    ): Pair<TextRange, String> = TextRange(base + group.range.first, base + group.range.last + 1) to group.value
+    ): Pair<TextRange, String> = range(base, group.range) to group.value
 
     private fun use(
         range: TextRange,

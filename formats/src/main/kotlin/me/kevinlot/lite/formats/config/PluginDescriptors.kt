@@ -21,6 +21,7 @@ import com.intellij.psi.xml.XmlAttribute
 import com.intellij.psi.xml.XmlAttributeValue
 import com.intellij.psi.xml.XmlFile
 import com.intellij.util.ProcessingContext
+import me.kevinlot.lite.formats.group
 
 /** A class written in full: resolved among the project's sources; renamed on its last name only. */
 class DescriptorClassReference(
@@ -31,7 +32,8 @@ class DescriptorClassReference(
 ) : PsiPolyVariantReferenceBase<XmlAttributeValue>(value, range, true) {
     private companion object {
         val RESOLVER = ResolveCache.PolyVariantResolver<DescriptorClassReference> { ref, _ ->
-            PsiElementResolveResult.createResults(PluginDescriptors.classes(ref.element, ref.pkg, ref.name))
+            val classes = PluginDescriptors.classes(ref.element, ref.pkg, ref.name)
+            PsiElementResolveResult.createResults(classes)
         }
     }
 
@@ -58,7 +60,8 @@ class DescriptorFileReference(
     }
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        return PsiElementResolveResult.createResults(PluginDescriptors.descriptors(element.containingFile, path))
+        val descriptors = PluginDescriptors.descriptors(element.containingFile, path)
+        return PsiElementResolveResult.createResults(descriptors)
     }
 }
 
@@ -78,7 +81,8 @@ class PluginDescriptorContributor : PsiReferenceContributor() {
                     val range = TextRange.from(value.valueTextRange.startOffset - value.textRange.startOffset, text.length)
                     if (isFileAttribute(attribute)) return arrayOf(DescriptorFileReference(value, range, text))
                     val (pkg, names) = PluginDescriptors.className(text) ?: return PsiReference.EMPTY_ARRAY
-                    return arrayOf(DescriptorClassReference(value, range, pkg, names.last()))
+                    val reference = DescriptorClassReference(value, range, pkg, names.last())
+                    return arrayOf(reference)
                 }
             },
         )
@@ -112,10 +116,14 @@ object PluginDescriptors {
         val project = anchor.project
         val declaration = Regex("""\b(?:class|interface|object|enum|record)\s+(${Regex.escape(name)})\b""")
         val found = mutableListOf<PsiElement>()
-        PsiSearchHelper.getInstance(project).processAllFilesWithWord(name, GlobalSearchScope.projectScope(project), { file ->
+        val scope = GlobalSearchScope.projectScope(project)
+        PsiSearchHelper.getInstance(project).processAllFilesWithWord(name, scope, { file ->
             val text = file.text
             if (PACKAGE.find(text)?.groupValues?.get(1) == pkg) {
-                declaration.findAll(text).forEach { found += named(file, it.groups[1]!!.range.first) }
+                declaration.findAll(text).forEach {
+                    val start = it.group(1).range.first
+                    found += named(file, start)
+                }
             }
             true
         }, true)
@@ -136,10 +144,14 @@ object PluginDescriptors {
         path: String,
     ): List<PsiFile> {
         val relative = path.takeIf { !it.startsWith("/") }?.let { anchor.originalFile.virtualFile?.parent?.findFileByRelativePath(it) }
-        if (relative != null) return listOfNotNull(anchor.manager.findFile(relative))
+        if (relative != null) {
+            val file = anchor.manager.findFile(relative)
+            return listOfNotNull(file)
+        }
         val name = path.substringAfterLast('/')
         val suffix = if (path.startsWith("/")) path else "/META-INF/$path"
-        val files = FilenameIndex.getVirtualFilesByName(name, GlobalSearchScope.projectScope(anchor.project))
+        val scope = GlobalSearchScope.projectScope(anchor.project)
+        val files = FilenameIndex.getVirtualFilesByName(name, scope)
         return files.filter { it.path.endsWith(suffix) }.mapNotNull { anchor.manager.findFile(it) }
     }
 

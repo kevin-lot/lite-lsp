@@ -1,8 +1,6 @@
 package me.kevinlot.lite.formats.config
 
 import com.intellij.openapi.util.TextRange
-import com.intellij.psi.PsiFile
-import com.intellij.psi.PsiManager
 
 internal sealed class TomlValue {
     class Array(
@@ -116,10 +114,12 @@ internal class TomlReader(
                 ?:
                 return null
             at = end + 1
-            return TomlKey(text.substring(start + 1, end), TextRange(start + 1, end))
+            val quoted = text.substring(start + 1, end)
+            return TomlKey(quoted, TextRange(start + 1, end))
         }
         while (at < text.length && (text[at].isLetterOrDigit() || text[at] == '_' || text[at] == '-')) at++
-        return TomlKey(text.substring(start, at), TextRange(start, at)).takeIf { at > start }
+        val bare = text.substring(start, at)
+        return TomlKey(bare, TextRange(start, at)).takeIf { at > start }
     }
 
     private fun keys(): List<TomlKey> {
@@ -140,7 +140,8 @@ internal class TomlReader(
     private fun scalar(): TomlValue {
         val start = at
         while (at < text.length && text[at] !in ",]}\n#") at++
-        return TomlValue.Scalar(text.substring(start, at).trim())
+        val scalar = text.substring(start, at).trim()
+        return TomlValue.Scalar(scalar)
     }
 
     private fun separators() {
@@ -167,7 +168,8 @@ internal class TomlReader(
         if (text.startsWith(long, at)) {
             val end = text.indexOf(long, at + 3).takeIf { it >= 0 } ?: text.length
             at = (end + 3).coerceAtMost(text.length)
-            return TomlValue.Text(TextRange(start + 3, end), text.substring(start + 3, end))
+            val multiline = text.substring(start + 3, end)
+            return TomlValue.Text(TextRange(start + 3, end), multiline)
         }
         var end = at + 1
         while (end < text.length && text[end] != quote && text[end] != '\n') {
@@ -175,7 +177,8 @@ internal class TomlReader(
         }
         end = end.coerceAtMost(text.length)
         at = (end + 1).coerceAtMost(text.length)
-        return TomlValue.Text(TextRange(start + 1, end), text.substring(start + 1, end))
+        val string = text.substring(start + 1, end)
+        return TomlValue.Text(TextRange(start + 1, end), string)
     }
 
     private fun table(): TomlValue {

@@ -21,6 +21,7 @@ import com.intellij.psi.search.FileTypeIndex
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.IFileElementType
+import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
@@ -57,6 +58,12 @@ abstract class Format(
     val language: Language by lazy { FMT_LANGUAGES.getValue(id) }
 
     val tokens: Map<Cat, IElementType> by lazy { Cat.entries.associateWith { FmtToken(it, language) } }
+
+    /** The tokens of [nameCategories]. */
+    val nameTokens: TokenSet by lazy {
+        val types = nameCategories.map(::token).toTypedArray()
+        TokenSet.create(*types)
+    }
 
     val fileElementType: IFileElementType by lazy { IFileElementType("LITE_${id.uppercase()}_FILE", language) }
     val wordType: IElementType by lazy { FmtElementType("NAME", language) }
@@ -97,12 +104,8 @@ abstract class Linker {
         path: String,
     ): PsiFileSystemItem? {
         val dir = file.originalFile.virtualFile?.parent ?: return null
-        val vf = when {
-            path.startsWith("/") -> dir.fileSystem.findFileByPath(path)
-            else -> dir.findFileByRelativePath(path)
-        }
-        ?:
-        return null
+        val found = if (path.startsWith("/")) dir.fileSystem.findFileByPath(path) else dir.findFileByRelativePath(path)
+        val vf = found ?: return null
         return PsiManager.getInstance(file.project).findItem(vf)
     }
 
@@ -212,26 +215,12 @@ object Fmt {
         files: List<PsiFile>,
         format: Format,
         key: String,
-    ): List<PsiElement> {
-        return files
-            .flatMap { f ->
-                linksAs(f, format).declared(key).mapNotNull { d ->
-                    val leaf = f.findElementAt(d.range.startOffset)
-                    PsiTreeUtil.getParentOfType(leaf, FmtWord::class.java, false) ?: leaf
-                }
-            }
-            .distinct()
-    }
+    ): List<PsiElement> = files.flatMap { f -> linksAs(f, format).declared(key).mapNotNull(f::elementOf) }.distinct()
 
     fun links(file: PsiFile?): Links {
         val f = file as? FmtFile ?: return NO_LINKS
         val linker = f.format.linker ?: return NO_LINKS
-        return CachedValuesManager.getCachedValue(
-            f,
-            LINKS,
-        ) {
-            CachedValueProvider.Result.create(linker.links(f.text, f.name), PsiModificationTracker.MODIFICATION_COUNT)
-        }
+        return cachedLinks(f, linker, LINKS)
     }
 
     /** The project's files of [format], sorted by path and capped. Cached: a resolve must not list the project again. */
@@ -241,9 +230,12 @@ object Fmt {
     ): List<VirtualFile> {
         val key = PROJECT_FILES.computeIfAbsent(format) { Key.create("lite.fmt.files.${it.id}") }
         return CachedValuesManager.getManager(project).getCachedValue(project, key, {
-            val files = FileTypeIndex.getFiles(FMT_FILE_TYPES.getValue(format), GlobalSearchScope.projectScope(project))
+            val fileType = FMT_FILE_TYPES.getValue(format)
+            val scope = GlobalSearchScope.projectScope(project)
+            val files = FileTypeIndex.getFiles(fileType, scope)
+            val capped = files.sortedBy { it.path }.take(MAX_PROJECT_FILES)
             CachedValueProvider.Result.create(
-                files.sortedBy { it.path }.take(MAX_PROJECT_FILES),
+                capped,
                 PsiModificationTracker.MODIFICATION_COUNT,
                 VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS,
             )
@@ -281,6 +273,20 @@ object Fmt {
         }
     }
 
+    private fun cachedLinks(
+        file: PsiFile,
+        linker: Linker,
+        key: Key<CachedValue<Links>>,
+    ): Links {
+        return CachedValuesManager.getCachedValue(
+            file,
+            key,
+        ) {
+            val links = linker.links(file.text, file.name)
+            CachedValueProvider.Result.create(links, PsiModificationTracker.MODIFICATION_COUNT)
+        }
+    }
+
     /** A file of the scope read with [format]'s linker (an included `defaults.conf` is HOCON, whatever its type). */
     private fun linksAs(
         f: PsiFile,
@@ -289,12 +295,7 @@ object Fmt {
         if ((f as? FmtFile)?.format == format) return links(f)
         val linker = format.linker ?: return NO_LINKS
         val key = LINKS_AS.computeIfAbsent(format) { Key.create("lite.fmt.links.${it.id}") }
-        return CachedValuesManager.getCachedValue(
-            f,
-            key,
-        ) {
-            CachedValueProvider.Result.create(linker.links(f.text, f.name), PsiModificationTracker.MODIFICATION_COUNT)
-        }
+        return cachedLinks(f, linker, key)
     }
 }
 
@@ -333,7 +334,10 @@ private class ByOffset<T>(
             .subMap(outer.startOffset, true, outer.endOffset, true)
             .values
             .flatten()
-            .filter { outer.contains(range(it.value)) }
+            .filter {
+                val itemRange = range(it.value)
+                outer.contains(itemRange)
+            }
             .sortedBy { it.index }
             .map { it.value }
     }
@@ -342,16 +346,17 @@ private class ByOffset<T>(
 /** A group its pattern always fills when it matches. */
 internal fun MatchResult.group(index: Int): MatchGroup = checkNotNull(groups[index])
 
-/** The folder or the file [vf] is. */
-internal fun PsiManager.findItem(vf: VirtualFile): PsiFileSystemItem? = when {
-    vf.isDirectory -> findDirectory(vf)
-    else -> findFile(vf)
+/** The name token that holds [decl], else the leaf where it starts. */
+internal fun PsiFile.elementOf(decl: Decl): PsiElement? {
+    val leaf = findElementAt(decl.range.startOffset)
+    return PsiTreeUtil.getParentOfType(leaf, FmtWord::class.java, false) ?: leaf
 }
+
+/** The folder or the file [vf] is. */
+internal fun PsiManager.findItem(vf: VirtualFile): PsiFileSystemItem? = if (vf.isDirectory) findDirectory(vf) else findFile(vf)
 
 /** Helpers for linkers: matches of a regex group as ranges. */
 fun Regex.ranges(
     text: CharSequence,
     group: Int = 1,
-): Sequence<Pair<TextRange, String>> {
-    return findAll(text).mapNotNull { m -> m.groups[group]?.let { g -> TextRange(g.range.first, g.range.last + 1) to g.value } }
-}
+): Sequence<Pair<TextRange, String>> = findAll(text).mapNotNull { m -> m.groups[group]?.let { g -> range(0, g.range) to g.value } }
