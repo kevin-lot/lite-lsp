@@ -20,8 +20,7 @@ class BufManifests : BuildManifests() {
         val own = ModuleRoots(sources = manifest.parent.dirs(""))
         val text = LiteFiles.loadText(manifest) ?: return own
         val modules = MODULES.find(text)?.groupValues?.get(1) ?: return own
-        return ModuleRoots(
-            sources = manifest.parent.dirs(PATH.findAll(modules).map { it.groupValues[1].removePrefix("./").trimEnd('/') }.toList()),
-        )
+        val paths = PATH.findAll(modules).map { it.groupValues[1].removePrefix("./").trimEnd('/') }.toList()
+        return ModuleRoots(sources = manifest.parent.dirs(paths))
     }
 }

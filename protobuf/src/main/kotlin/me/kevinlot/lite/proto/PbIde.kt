@@ -94,13 +94,8 @@ class PbHighlightingAnnotator : Annotator {
                 )
             }
             element.node.elementType == E.TYPE_NAME || element.node.elementType == E.MESSAGE_TYPE_NAME -> {
-                holder.color(
-                    element,
-                    when (element.text) {
-                        in PbResolver.SCALARS -> PbColors.KEYWORD
-                        else -> PbColors.TYPE_REF
-                    },
-                )
+                val key = if (element.text in PbResolver.SCALARS) PbColors.KEYWORD else PbColors.TYPE_REF
+                holder.color(element, key)
             }
             element.node.elementType == E.OPTION_NAME && element.parent?.node?.elementType != E.OPTION_NAME -> {
                 holder.color(element, PbColors.OPTION)
