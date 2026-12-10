@@ -15,10 +15,7 @@ class KtSimpleNameReference(
         newName: String,
     ): PsiElement? {
         if (nameToken.node.elementType != KtTokens.IDENTIFIER) return null
-        val name = when {
-            KtCatalog.isEntry(resolve()) -> KtCatalog.renamed(element, newName) ?: return null
-            else -> newName
-        }
+        val name = if (KtCatalog.isEntry(resolve())) KtCatalog.renamed(element, newName) ?: return null else newName
         return KtPsiFactory(element.project).createIdentifier(name)
     }
 
