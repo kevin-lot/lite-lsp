@@ -21,6 +21,7 @@ import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.Processor
 import me.kevinlot.lite.core.isA
+import me.kevinlot.lite.core.restrictedScope
 import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
 
 /** A message is read through its getter (`Button_Cancel` → `buttonCancel`), which a search for its key misses. */
@@ -31,10 +32,7 @@ class DartLocalizationSearcher : QueryExecutorBase<PsiReference, ReferencesSearc
     ) {
         val target = params.elementToSearch.takeIf(DartLocalizations::isEntry) as? PsiNamedElement ?: return
         val getter = target.name?.let(DartLocalizations::getter)?.takeIf { it != target.name } ?: return
-        val scope = when (val s = params.effectiveSearchScope) {
-            is GlobalSearchScope -> GlobalSearchScope.getScopeRestrictedByFileTypes(s, DartFileType)
-            else -> s
-        }
+        val scope = restrictedScope(params.effectiveSearchScope, DartFileType)
         params.optimizer.searchWord(getter, scope, UsageSearchContext.IN_CODE, true, target)
     }
 }

@@ -1,4 +1,4 @@
-# zizmor (the `audit` job of ci.yml): security lint of the workflows.
+# zizmor (mise run check, mise run hardening:check): security lint of the workflows.
 rules:
   # gh aw generates the .lock.yml file: it installs Claude Code with npm at a fixed version
   # (NPM_CONFIG_MIN_RELEASE_AGE: a release is at least 3 days old), outside a lockfile.
@@ -11,3 +11,8 @@ rules:
   cache-poisoning:
     ignore:
       - ci.yml
+  # The call of ci.yml keeps the form `./.github/workflows/`, as in Lokal Drive. GitHub has the
+  # form `$/` since 2026-07, but the release workflow is not tested with it yet.
+  self-repository:
+    ignore:
+      - release.yml
