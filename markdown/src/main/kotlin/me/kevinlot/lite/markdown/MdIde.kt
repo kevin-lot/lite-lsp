@@ -1,6 +1,5 @@
 package me.kevinlot.lite.markdown
 
-import com.intellij.lang.Commenter
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.annotation.HighlightSeverity
@@ -20,6 +19,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteBraceMatcher
+import me.kevinlot.lite.core.LiteCommenter
 import me.kevinlot.lite.core.LiteFindUsagesProvider
 import me.kevinlot.lite.core.color
 import java.awt.Color
@@ -30,17 +30,7 @@ import me.kevinlot.lite.markdown.MdTokens as T
 
 class MdBraceMatcher : LiteBraceMatcher(Triple(T.LBRACKET, T.RBRACKET, false), Triple(T.LPAREN, T.RPAREN, false))
 
-class MdCommenter : Commenter {
-    override fun getBlockCommentPrefix() = "<!--"
-
-    override fun getBlockCommentSuffix() = "-->"
-
-    override fun getCommentedBlockCommentPrefix(): String? = null
-
-    override fun getCommentedBlockCommentSuffix(): String? = null
-
-    override fun getLineCommentPrefix(): String? = null
-}
+class MdCommenter : LiteCommenter(null, "<!--" to "-->")
 
 class MdFindUsagesProvider :
     LiteFindUsagesProvider(

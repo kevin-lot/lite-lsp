@@ -62,15 +62,13 @@ class QmlHighlightingAnnotator : Annotator {
         when {
             element is QmlTypeRef -> holder.color(element, QmlColors.TYPE)
             element is QmlNamed -> {
-                holder.color(
-                    element.nameIdentifier,
-                    when (element.type) {
-                        Q.ID -> QmlColors.ID
-                        Q.SIGNAL -> QmlColors.SIGNAL
-                        Q.INLINE_COMPONENT, Q.ENUM -> QmlColors.TYPE
-                        else -> QmlColors.PROPERTY
-                    },
-                )
+                val color = when (element.type) {
+                    Q.ID -> QmlColors.ID
+                    Q.SIGNAL -> QmlColors.SIGNAL
+                    Q.INLINE_COMPONENT, Q.ENUM -> QmlColors.TYPE
+                    else -> QmlColors.PROPERTY
+                }
+                holder.color(element.nameIdentifier, color)
             }
             element is QmlPropertyRef -> {
                 val name = element.referencedName ?: return

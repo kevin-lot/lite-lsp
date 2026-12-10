@@ -9,6 +9,7 @@ import com.intellij.psi.PsiElementResolveResult
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiNameIdentifierOwner
+import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.PsiPolyVariantReferenceBase
 import com.intellij.psi.PsiReference
 import com.intellij.psi.PsiWhiteSpace
@@ -25,6 +26,7 @@ import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.IncorrectOperationException
 import me.kevinlot.lite.core.isA
+import me.kevinlot.lite.shell.upstream.ShTokenTypes
 import me.kevinlot.lite.shell.upstream.ShTypes as T
 
 open class ShElement(
@@ -62,12 +64,11 @@ open class ShVarDecl(
     internal val localFunction: ShFunction?
         get() {
             val command = ShCommands.enclosingCommand(this) ?: return null
-            if (ShCommands.name(command) !in LOCAL_BUILTINS) return null
+            val commandName = ShCommands.name(command)
+            if (commandName !in LOCAL_BUILTINS) return null
             if (command.children.any { it.isA(T.LITERAL) && it.text == "-g" }) return null
             return PsiTreeUtil.getParentOfType(this, ShFunction::class.java)
         }
-
-    private val nameRange: TextRange? get() = nameToken?.let { TextRange(0, ShPsi.baseName(it.text).length) }
 
     override fun getName(): String? = nameToken?.text?.let(ShPsi::baseName)
 
@@ -78,7 +79,9 @@ open class ShVarDecl(
         val t = nameToken ?: return null
         val n = name ?: return null
         if (ShResolver.variable(n, this).let { it == null || it == this }) return null
-        return ShReassignReference(this, nameRange!!.shiftRight(t.textRange.startOffset - textRange.startOffset))
+        val offset = t.textRange.startOffset - textRange.startOffset
+        val range = nameRange(t).shiftRight(offset)
+        return ShReassignReference(this, range)
     }
 
     override fun getTextOffset(): Int = nameToken?.textOffset ?: super.getTextOffset()
@@ -87,8 +90,15 @@ open class ShVarDecl(
 
     override fun setName(name: String): PsiElement {
         val t = nameToken ?: throw IncorrectOperationException("No name")
-        ShPsi.rename(t, nameRange!!, name)
+        val range = nameRange(t)
+        ShPsi.rename(t, range, name)
         return this
+    }
+
+    /** The name in [token], without an index or a suffix (`arr` of `arr[@]`). */
+    protected fun nameRange(token: PsiElement): TextRange {
+        val nameLength = ShPsi.baseName(token.text).length
+        return TextRange(0, nameLength)
     }
 }
 
@@ -119,7 +129,8 @@ class ShFunctionReference(
     }
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        return PsiElementResolveResult.createResults(listOfNotNull(ShResolver.function(element.text, element.containingFile)))
+        val function = ShResolver.function(element.text, element.containingFile)
+        return PsiElementResolveResult.createResults(listOfNotNull(function))
     }
 }
 
@@ -145,7 +156,10 @@ class ShHeredoc(
 
     override fun getReferences(): Array<PsiReference> {
         return variables()
-            .map { (line, m) -> ShVarReference(this, line, (m.groups[1] ?: m.groups[2])!!.range.let { TextRange(it.first, it.last + 1) }) }
+            .map { (line, m) ->
+                val name = (m.groups[1] ?: m.groups[2])!!.range
+                ShVarReference(this, line, TextRange(name.first, name.last + 1))
+            }
             .toTypedArray()
     }
 
@@ -166,10 +180,9 @@ class ShInclude(
 ) : ShElement(node) {
     /** The path argument. */
     val path: PsiElement?
-        get() = child(T.INCLUDE_DIRECTIVE)?.nextSibling?.let {
-            generateSequence(it) { s -> s.nextSibling }.firstOrNull { s ->
-                s !is PsiWhiteSpace
-            }
+        get() {
+            val directive = child(T.INCLUDE_DIRECTIVE)
+            return PsiTreeUtil.skipWhitespacesForward(directive)
         }
 
     /** The literal tail of the path: what follows the last expansion (`$DIR/lib.sh` → `lib.sh` next to the script). */
@@ -182,7 +195,10 @@ class ShInclude(
             fun visit(e: PsiElement) {
                 when (e.node.elementType) {
                     T.WORD, T.STRING_CONTENT, T.INT -> sb.append(e.text)
-                    T.RAW_STRING -> sb.append(e.text.trim('\''))
+                    T.RAW_STRING -> {
+                        val unquoted = e.text.trim('\'')
+                        sb.append(unquoted)
+                    }
                     T.VARIABLE, T.SHELL_PARAMETER_EXPANSION, T.SUBSHELL_COMMAND, T.COMMAND_SUBSTITUTION_COMMAND -> {
                         dynamic = true
                         sb.clear()
@@ -250,7 +266,8 @@ class ShParamExpansion(
     override fun getReference(): PsiReference? {
         if (isDeclaration) return super.getReference()
         val w = word ?: return null
-        return ShVarReference(this, w, TextRange(0, ShPsi.baseName(w.text).length))
+        val range = nameRange(w)
+        return ShVarReference(this, w, range)
     }
 }
 
@@ -261,9 +278,8 @@ class ShReassignReference(
     override fun handleElementRename(newElementName: String): PsiElement = element.setName(newElementName)
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        return PsiElementResolveResult.createResults(
-            listOfNotNull(element.name?.let { ShResolver.variable(it, element) }?.takeIf { it != element }),
-        )
+        val declaration = element.name?.let { ShResolver.variable(it, element) }?.takeIf { it != element }
+        return PsiElementResolveResult.createResults(listOfNotNull(declaration))
     }
 }
 
@@ -274,7 +290,8 @@ class ShSourceReference(
     override fun handleElementRename(newElementName: String): PsiElement = element
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        return PsiElementResolveResult.createResults(listOfNotNull(ShResolver.sourced(element)))
+        val script = ShResolver.sourced(element)
+        return PsiElementResolveResult.createResults(listOfNotNull(script))
     }
 }
 
@@ -289,7 +306,8 @@ class ShVarRef(
         // the variable set by `(( x = … ))` is that declaration's own name
         if (parent.isA(T.ASSIGNMENT_EXPRESSION) && parent.firstChild === this) return null
         val start = if (t.isA(T.VAR)) 1 else 0
-        if (!ShPsi.NAME.matches(t.text.substring(start))) return null // $1, $@, $?, a.b
+        val varName = t.text.substring(start)
+        if (!ShPsi.NAME.matches(varName)) return null // $1, $@, $?, a.b
         return ShVarReference(this, t, TextRange(start, t.textLength))
     }
 }
@@ -315,7 +333,8 @@ class ShVarReference(
     }
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        return PsiElementResolveResult.createResults(listOfNotNull(ShResolver.variable(value, element)))
+        val declaration = ShResolver.variable(value, element)
+        return PsiElementResolveResult.createResults(listOfNotNull(declaration))
     }
 }
 
@@ -347,10 +366,9 @@ object ShCommands {
             .takeWhile { it !== commandWord }
             .filter { it !is PsiWhiteSpace }
             .toList()
-        val first = before.isEmpty()
         val option = before.firstOrNull()?.takeIf { it.isA(T.LITERAL) && it.text.startsWith("-") }?.text
         return when (name) {
-            "getopts" -> !first
+            "getopts" -> before.isNotEmpty()
             "printf" -> option == "-v"
             else -> option == null || option.last() !in VALUE_OPTIONS[name].orEmpty()
         }
@@ -375,7 +393,7 @@ object ShCommands {
     /** [next] continues the previous word (no blank between them). */
     private fun adjacent(next: PsiElement?): Boolean {
         if (next == null || next is PsiWhiteSpace) return false
-        return next.text.firstOrNull()?.let { it !in "<>&|;" } ?: false
+        return next.text.firstOrNull()?.let { it !in "<>&|;" } == true
     }
 }
 
@@ -407,10 +425,14 @@ object ShPsi {
         name: String,
     ) {
         val leaf = token.node as? LeafElement ?: throw IncorrectOperationException("not a token")
-        leaf.replaceWithText(range.replace(token.text, name))
+        val newText = range.replace(token.text, name)
+        leaf.replaceWithText(newText)
     }
 
     fun startsName(text: String) = text.firstOrNull()?.let { it.isLetter() || it == '_' } == true
+
+    /** The named elements that rename and Find Usages start from. */
+    internal fun isDeclaration(element: PsiElement) = element is ShFunction || (element is ShVarDecl && element.isDeclaration)
 }
 
 /**
@@ -433,13 +455,14 @@ object ShResolver {
         val rel = include.relativePath ?: return null
         val vf = include.containingFile.originalFile.virtualFile ?: return null
         val target = when {
-            rel.startsWith("~/") -> vf.fileSystem.findFileByPath(System.getProperty("user.home") + rel.substring(1))
+            rel.startsWith("~/") -> {
+                val absolute = System.getProperty("user.home") + rel.substring(1)
+                vf.fileSystem.findFileByPath(absolute)
+            }
             rel.startsWith("/") -> vf.fileSystem.findFileByPath(rel)
             else -> vf.parent?.findFileByRelativePath(rel)
         }
-            ?.takeUnless { it.isDirectory }
-        ?:
-        return null
+        if (target == null || target.isDirectory) return null
         return PsiManager.getInstance(include.project).findFile(target)
     }
 
@@ -447,8 +470,10 @@ object ShResolver {
         name: String,
         place: PsiElement,
     ): ShVarDecl? {
-        val enclosing = generateSequence(enclosingFunction(place)) { enclosingFunction(it) }
-        enclosing.firstNotNullOfOrNull { locals(it)[name] }?.let { return it }
+        val innermost = enclosingFunction(place)
+        val enclosing = generateSequence(innermost) { enclosingFunction(it) }
+        val local = enclosing.firstNotNullOfOrNull { locals(it)[name] }
+        if (local != null) return local
         val file = place.containingFile ?: return null
         return globals(file)[name] ?: sourcedFiles(file).firstNotNullOfOrNull { globals(it)[name] }
     }
@@ -462,7 +487,8 @@ object ShResolver {
             holder,
             key,
         ) {
-            CachedValueProvider.Result.create(compute(), PsiModificationTracker.MODIFICATION_COUNT)
+            val value = compute()
+            CachedValueProvider.Result.create(value, PsiModificationTracker.MODIFICATION_COUNT)
         }
     }
 
@@ -472,15 +498,20 @@ object ShResolver {
 
     private fun enclosingFunction(e: PsiElement): ShFunction? = PsiTreeUtil.getParentOfType(e, ShFunction::class.java)
 
-    /** Functions of a script by name (the first definition wins). */
+    /** The elements by name; the first one wins. */
+    private fun <E : PsiNamedElement> firstByName(elements: Iterable<E>): Map<String, E> {
+        val byName = LinkedHashMap<String, E>()
+        elements.forEach { e -> e.name?.let { byName.putIfAbsent(it, e) } }
+        return byName
+    }
+
     private fun functions(file: PsiFile): Map<String, ShFunction> {
         return cached(
             file,
             FUNCTIONS,
         ) {
-            val out = LinkedHashMap<String, ShFunction>()
-            PsiTreeUtil.findChildrenOfType(file, ShFunction::class.java).forEach { f -> f.name?.let { out.putIfAbsent(it, f) } }
-            out
+            val functions = PsiTreeUtil.findChildrenOfType(file, ShFunction::class.java)
+            firstByName(functions)
         }
     }
 
@@ -489,19 +520,19 @@ object ShResolver {
             file,
             GLOBALS,
         ) {
-            val out = LinkedHashMap<String, ShVarDecl>()
-            declarations(file).forEach { d -> if (!d.isLocal) d.name?.let { out.putIfAbsent(it, d) } }
-            out
+            val globals = declarations(file).filterNot { it.isLocal }
+            firstByName(globals)
         }
     }
 
-    /** Variables local to [function] by name (the first declaration wins). */
+    /** Variables local to [function]. */
     private fun locals(function: ShFunction): Map<String, ShVarDecl> {
         return cached(
             function,
             LOCALS,
         ) {
-            declarations(function).filter { it.localFunction == function }.distinctBy { it.name }.associateBy { it.name.orEmpty() }
+            val locals = declarations(function).filter { it.localFunction == function }
+            firstByName(locals)
         }
     }
 
@@ -523,7 +554,8 @@ object ShResolver {
                 val script = pending.removeLast()
                 if (!seen.add(script)) continue
                 yield(script)
-                pending.addAll(sourcedFiles(script).asReversed())
+                val sourced = sourcedFiles(script).asReversed()
+                pending.addAll(sourced)
             }
         }
     }
@@ -531,10 +563,7 @@ object ShResolver {
 
 /** Token sets of the imported lexer, as Lite reads them. */
 object ShTokenSets {
-    val KEYWORDS: TokenSet = TokenSet.orSet(
-        me.kevinlot.lite.shell.upstream.ShTokenTypes.HUMAN_READABLE_KEYWORDS,
-        TokenSet.create(T.LET, T.EVAL),
-    )
+    val KEYWORDS: TokenSet = TokenSet.orSet(ShTokenTypes.HUMAN_READABLE_KEYWORDS, TokenSet.create(T.LET, T.EVAL))
     val STRINGS: TokenSet = TokenSet.create(T.STRING_CONTENT, T.RAW_STRING, T.HEREDOC_CONTENT)
     val NAMES: TokenSet = TokenSet.create(T.WORD, T.VAR)
 }

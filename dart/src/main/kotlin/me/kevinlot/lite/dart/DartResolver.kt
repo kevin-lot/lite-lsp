@@ -35,6 +35,11 @@ object DartResolver {
     private val PATTERN_OWNERS = setOf(T.IF_ELEMENT, T.IF_STATEMENT, T.SWITCH_CASE, T.SWITCH_EXPRESSION_CASE)
     private val TRANSPARENT = setOf(T.ARRAY_ACCESS_EXPRESSION, T.CALL_EXPRESSION, T.REFERENCE_EXPRESSION)
 
+    fun classMembers(owner: PsiElement): List<PsiElement> {
+        val members = owner.child(T.CLASS_BODY)?.child(T.CLASS_MEMBERS) ?: owner.child(T.CLASS_MEMBERS)
+        return members?.children.orEmpty().toList()
+    }
+
     /** `A()` runs the unnamed constructor of `A`: where a click leads when one is written, the class staying what the name means. */
     fun constructed(
         ref: DartRef,
@@ -52,8 +57,7 @@ object DartResolver {
         name: String?,
     ): PsiElement? {
         val className = owner.child(T.COMPONENT_NAME)?.text
-        val members = (owner.child(T.CLASS_BODY)?.child(T.CLASS_MEMBERS) ?: owner.child(T.CLASS_MEMBERS))?.children.orEmpty()
-        return members.firstOrNull { member ->
+        return classMembers(owner).firstOrNull { member ->
             val names = member.childrenOf(T.COMPONENT_NAME).map { it.text }
             when {
                 name != null -> member.elementType in CONSTRUCTORS && names.getOrNull(1) == name
@@ -65,20 +69,18 @@ object DartResolver {
 
     /** Fields, methods, accessors, named constructors and enum values. The unnamed constructor bears the name of the class: it is no member. */
     fun declaredMembers(owner: PsiElement): List<DartName> {
-        val body = owner.child(T.CLASS_BODY)?.child(T.CLASS_MEMBERS) ?: owner.child(T.CLASS_MEMBERS)
         val className = owner.child(T.COMPONENT_NAME)?.text
         val values = owner.childrenOf(T.ENUM_CONSTANT_DECLARATION).mapNotNull { it.child(T.COMPONENT_NAME) as? DartName }
         return values +
-            body?.children.orEmpty().flatMap { member ->
+            classMembers(owner).flatMap { member ->
                 when (member.elementType) {
                     T.VAR_DECLARATION_LIST -> variables(member)
                     in CONSTRUCTORS -> member.childrenOf(T.COMPONENT_NAME).drop(1).filterIsInstance<DartName>()
                     T.GETTER_DECLARATION, T.METHOD_DECLARATION, T.SETTER_DECLARATION -> {
-                        listOfNotNull(
-                            (member.child(T.COMPONENT_NAME) as? DartName)?.takeIf {
-                                it.text != className || !member.isA(T.METHOD_DECLARATION)
-                            },
-                        )
+                        val name = (member.child(T.COMPONENT_NAME) as? DartName)?.takeIf {
+                            it.text != className || !member.isA(T.METHOD_DECLARATION)
+                        }
+                        listOfNotNull(name)
                     }
                     else -> emptyList()
                 }
@@ -93,9 +95,7 @@ object DartResolver {
         return generateSequence(
             expression as? DartRef,
         ) {
-            it.children.lastOrNull { child ->
-                child is DartRef
-            } as? DartRef
+            it.children.filterIsInstance<DartRef>().lastOrNull()
         }
             .lastOrNull()
             ?.takeIf { it.isName }
@@ -128,7 +128,8 @@ object DartResolver {
                     ref,
                     RESOLVED,
                 ) {
-                    val found = DartLocalizations.entries(ref, targets(ref).map { it.first }.distinct())
+                    val resolved = targets(ref).map { it.first }.distinct()
+                    val found = DartLocalizations.entries(ref, resolved)
                     CachedValueProvider.Result.create(found, PsiModificationTracker.MODIFICATION_COUNT)
                 }
             }
@@ -137,18 +138,22 @@ object DartResolver {
         }
     }
 
+    /** The first target of the name [expression] ends with. */
+    fun resolveFirst(expression: PsiElement?): PsiElement? = lastName(expression)?.let(::resolve)?.firstOrNull()
+
     /** What [ref] names, each with the type it is a member of (whose type arguments give its own type). */
     fun targets(ref: DartRef): List<Pair<PsiElement, DartType?>> {
         val name = ref.referencedName
         val file = ref.containingFile as? DartFile ?: return emptyList()
         if (ref.isA(T.PARAMETER_NAME_REFERENCE_EXPRESSION)) {
-            return namedParameters(ref).filter { it.text == name }.map(::parameterTarget).map {
-                it to null
-            }
+            return namedParameters(ref).filter { it.text == name }.map { parameterTarget(it) to null }
         }
         if (ref.isA(T.LIBRARY_COMPONENT_REFERENCE_EXPRESSION)) return shown(ref, file, name).map { it to null }
         if (ref.parent.isA(T.FIELD_FORMAL_PARAMETER)) return formalField(ref, name)
-        if (ref.parent.isA(T.PATTERN_FIELD)) return listOfNotNull(DartPatterns.target(ref.parent))
+        if (ref.parent.isA(T.PATTERN_FIELD)) {
+            val field = DartPatterns.target(ref.parent)
+            return listOfNotNull(field)
+        }
         constructorName(ref)?.let { type -> return members(type, name) }
         val receiver = receiverOf(ref) ?: return lexical(ref, name, file).map { it to null }
         return memberOf(receiver, ref, name, file)
@@ -185,19 +190,15 @@ object DartResolver {
         name: String,
         type: DartType?,
     ): List<Pair<PsiElement, DartType?>> {
-        val libraries =
-            DartLibraries.library(file) +
-                DartLibraries
-                    .directives(DartLibraries.library(file).first())
-                    .filter { it.kind == "import" }
-                    .mapNotNull { DartLibraries.resolveUri(file, it.uri) }
-        val found = libraries
+        val library = DartLibraries.library(file)
+        val definingFile = library.first()
+        val imports = DartLibraries
+            .directives(definingFile)
+            .filter { it.kind == "import" }
+            .mapNotNull { DartLibraries.resolveUri(file, it.uri) }
+        val found = (library + imports)
             .filter { name in it.text }
-            .flatMap {
-                it.children.filter { declaration ->
-                    declaration.isA(T.EXTENSION_DECLARATION)
-                }
-            }
+            .flatMap { it.children.filter { declaration -> declaration.isA(T.EXTENSION_DECLARATION) } }
             .flatMap { extension -> declaredMembers(extension).filter { it.text == name }.map { it to extension } }
         val applied = found.mapNotNull { (member, extension) -> type?.let { DartTypes.applied(extension, it) }?.let { member to it } }
         val specific = applied.filter { (_, own) ->
@@ -243,7 +244,10 @@ object DartResolver {
             val found = when (scope.elementType) {
                 T.STATEMENTS -> statements(scope, name, at)
                 T.FOR_LOOP_PARTS -> loopVariables(scope, name)
-                T.FOR_STATEMENT, T.FOR_ELEMENT -> loopVariables(parts(scope), name)
+                T.FOR_STATEMENT, T.FOR_ELEMENT -> {
+                    val loopParts = parts(scope)
+                    loopVariables(loopParts, name)
+                }
                 T.ON_PART -> scope.child(T.CATCH_PART)?.childrenOf(T.COMPONENT_NAME).orEmpty().filter { it.text == name }
                 in PATTERN_OWNERS -> patternVariables(scope, name)
                 in FUNCTIONS -> DartCalls.parameters(scope).filter { it.text == name }.map(::parameterTarget) + typeParameters(scope, name)
@@ -268,9 +272,10 @@ object DartResolver {
         name: String,
     ): List<PsiElement> {
         val loop = parts?.child(T.FOR_IN_PART)
-        val declared = parts?.childrenOf(T.VAR_DECLARATION_LIST).orEmpty().flatMap(::variables) +
-            listOfNotNull(loop?.child(T.VAR_ACCESS_DECLARATION)?.child(T.COMPONENT_NAME))
-        return (declared + listOfNotNull(loop?.child(T.COMPONENT_NAME)) + loop?.let(::bound).orEmpty()).filter { it.text == name }
+        val loopVariable = loop?.child(T.VAR_ACCESS_DECLARATION)?.child(T.COMPONENT_NAME)
+        val declared = parts?.childrenOf(T.VAR_DECLARATION_LIST).orEmpty().flatMap(::variables) + listOfNotNull(loopVariable)
+        val loopName = loop?.child(T.COMPONENT_NAME)
+        return (declared + listOfNotNull(loopName) + loop?.let(::bound).orEmpty()).filter { it.text == name }
     }
 
     private fun memberOf(
@@ -295,7 +300,8 @@ object DartResolver {
         extension: PsiElement,
         name: String,
     ): List<PsiElement> {
-        return DartTypes.resolve(extension.child(T.TYPE), emptyMap())?.let { members(it, name).map { member -> member.first } }.orEmpty()
+        val onType = extension.child(T.TYPE)
+        return DartTypes.resolve(onType, emptyMap())?.let { members(it, name).map { member -> member.first } }.orEmpty()
     }
 
     /** `this.x` as a parameter is the field `x`. */
@@ -341,7 +347,10 @@ object DartResolver {
             .children
             .flatMap { statement ->
                 when (statement.elementType) {
-                    T.FUNCTION_DECLARATION_WITH_BODY -> listOfNotNull(statement.child(T.COMPONENT_NAME))
+                    T.FUNCTION_DECLARATION_WITH_BODY -> {
+                        val function = statement.child(T.COMPONENT_NAME)
+                        listOfNotNull(function)
+                    }
                     T.PATTERN_VARIABLE_DECLARATION -> bound(statement).filter { statement.textRange.endOffset <= at }
                     T.VAR_DECLARATION_LIST -> variables(statement).filter { visibleFrom(it) <= at }
                     else -> emptyList()

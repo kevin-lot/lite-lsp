@@ -7,6 +7,7 @@ import me.kevinlot.lite.kotlin.psi.KtDestructuringEntry
 import me.kevinlot.lite.kotlin.psi.KtElement
 import me.kevinlot.lite.kotlin.psi.KtFunction
 import me.kevinlot.lite.kotlin.psi.KtNameReferenceExpression
+import me.kevinlot.lite.kotlin.psi.KtNamedDeclaration
 import me.kevinlot.lite.kotlin.psi.KtObjectDeclaration
 import me.kevinlot.lite.kotlin.psi.KtParameter
 import me.kevinlot.lite.kotlin.psi.KtProperty
@@ -32,8 +33,8 @@ object KtSmartCasts {
         var cur: PsiElement? = ref.parent
         while (cur != null && cur !is PsiFile) {
             when (cur.node.elementType) {
-                N.THEN -> ifOf(cur)?.let { positive(condition(it), target) }?.let { return it }
-                N.ELSE -> ifOf(cur)?.let { negative(condition(it), target) }?.let { return it }
+                N.THEN -> ifOf(cur)?.let(::condition)?.let { positive(it, target) }?.let { return it }
+                N.ELSE -> ifOf(cur)?.let(::condition)?.let { negative(it, target) }?.let { return it }
                 N.BINARY_EXPRESSION -> binaryCast(cur, prev, target)?.let { return it }
                 N.WHEN_ENTRY -> entryCast(cur, prev, target)?.let { return it }
                 N.BLOCK -> earlierChecks(cur, prev, target)?.let { return it }
@@ -79,14 +80,16 @@ object KtSmartCasts {
                 N.IF -> {
                     val then = s.child(N.THEN)
                     val otherwise = s.child(N.ELSE)
-                    if (jumps(then) && !jumps(otherwise)) negative(condition(s), target)?.let { return it }
-                    if (otherwise != null && jumps(otherwise) && !jumps(then)) positive(condition(s), target)?.let { return it }
+                    val checked = condition(s)
+                    if (jumps(then) && !jumps(otherwise)) negative(checked, target)?.let { return it }
+                    if (otherwise != null && jumps(otherwise) && !jumps(then)) positive(checked, target)?.let { return it }
                 }
                 N.CALL_EXPRESSION -> {
                     val name = (s.firstChild as? KtNameReferenceExpression)?.referencedName
                     if (name in CONTRACTS) {
                         val argument = s.child(N.VALUE_ARGUMENT_LIST)?.children?.firstOrNull { it.node.elementType == N.VALUE_ARGUMENT }
-                        positive(argument?.children?.lastOrNull { it is KtElement }, target)?.let { return it }
+                        val checked = argument?.children?.lastOrNull { it is KtElement }
+                        positive(checked, target)?.let { return it }
                     }
                 }
             }
@@ -106,12 +109,14 @@ object KtSmartCasts {
         if (prev in conditions || conditions.size != 1) return null
         val condition = conditions.single() as KtElement
         if (condition.node.elementType == N.WHEN_CONDITION_EXPRESSION) {
-            return positive(condition.children.firstOrNull { it is KtElement }, target)
+            val checked = condition.children.firstOrNull { it is KtElement }
+            return positive(checked, target)
         }
         if (condition.node.findChildByType(KtTokens.NOT_IS) != null) return null
         val subject = entry.parent?.children?.firstOrNull { it is KtElement && it.node.elementType != N.WHEN_ENTRY } ?: return null
         if (subject != target && !refersTo(subject, target)) return null
-        return KtTypes.typeOf(condition.child(N.TYPE_REFERENCE)).known()
+        val type = condition.child(N.TYPE_REFERENCE)
+        return KtTypes.typeOf(type).known()
     }
 
     private fun ifOf(branch: PsiElement): KtElement? = branch.parent?.takeIf { it.node.elementType == N.IF } as? KtElement
@@ -137,14 +142,20 @@ object KtSmartCasts {
         return false
         return when (e.node.elementType) {
             in JUMPS -> true
-            N.BLOCK -> jumps(e.children.lastOrNull { it is KtElement })
+            N.BLOCK -> {
+                val last = e.children.lastOrNull { it is KtElement }
+                jumps(last)
+            }
             else -> false
         }
     }
 
-    private fun nameOf(target: KtElement): String? = when (target.node.elementType) {
-        N.FUNCTION_LITERAL -> "it"
-        else -> (target as? me.kevinlot.lite.kotlin.psi.KtNamedDeclaration)?.name
+    private fun nameOf(target: KtElement): String? {
+        return if (target.node.elementType == N.FUNCTION_LITERAL) {
+            "it"
+        } else {
+            (target as? KtNamedDeclaration)?.name
+        }
     }
 
     /** The type [condition] gives [target] when it is false. */
@@ -160,7 +171,10 @@ object KtSmartCasts {
                     .takeIf { operator(condition) == "||" && it.size == 3 }
                     ?.let { negative(it[0], target) ?: negative(it[2], target) }
             }
-            N.PARENTHESIZED -> negative(operands(condition).firstOrNull(), target)
+            N.PARENTHESIZED -> {
+                val inner = operands(condition).firstOrNull()
+                negative(inner, target)
+            }
             N.PREFIX_EXPRESSION -> operands(condition).takeIf { operator(condition) == "!" }?.lastOrNull()?.let { positive(it, target) }
             else -> null
         }
@@ -183,7 +197,10 @@ object KtSmartCasts {
                     .takeIf { operator(condition) == "&&" && it.size == 3 }
                     ?.let { positive(it[0], target) ?: positive(it[2], target) }
             }
-            N.PARENTHESIZED -> positive(operands(condition).firstOrNull(), target)
+            N.PARENTHESIZED -> {
+                val inner = operands(condition).firstOrNull()
+                positive(inner, target)
+            }
             N.PREFIX_EXPRESSION -> operands(condition).takeIf { operator(condition) == "!" }?.lastOrNull()?.let { negative(it, target) }
             else -> null
         }
