@@ -116,8 +116,8 @@ The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (
   (Makefile, just, fish), `template` (Jinja, Handlebars, CSS, HTML injection), `diagram`, `spec` (Gherkin, JFlex, Grammar-Kit BNF,
   Rego, Bruno), `data` (CSV, SQL). What a format carries beyond its rules sits beside it (`TomlLinks.kt`, `Pubspec.kt`).
   Tests stay in the root package.
-- After a change to the plugin, run `buildPlugin` with the tests, and say that the zip is up to date. The user also
-  installs the local zip, not only the CI release.
+- The user installs the GitHub release, not a local zip. After a change to the plugin, run the tests; do not build
+  the zip only for the user. When the user asks for a release, wait for a green CI on `main`, then push the tag.
 - Commit only when the user asks.
 - Releases: a tag `v<version>` on `main` (minor for a new language or format, patch for fixes), pushed only when the
   user asks. The version is described from it (`git describe`, `build.gradle.kts`), written in no file.
