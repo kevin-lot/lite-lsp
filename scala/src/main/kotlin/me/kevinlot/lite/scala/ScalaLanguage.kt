@@ -88,10 +88,7 @@ class ScalaLexer : LexerBase() {
         advance()
     }
 
-    private fun at(i: Int) = when {
-        i < end -> buf[i]
-        else -> '\u0000'
-    }
+    private fun at(i: Int) = if (i < end) buf[i] else '\u0000'
 
     private fun backquoted(): IElementType {
         val close = (pos + 1 until end).firstOrNull { buf[it] == '`' || buf[it] == '\n' }
@@ -121,10 +118,7 @@ class ScalaLexer : LexerBase() {
                 else -> pos++
             }
         }
-        return when {
-            doc -> T.DOC_COMMENT
-            else -> T.BLOCK_COMMENT
-        }
+        return if (doc) T.DOC_COMMENT else T.BLOCK_COMMENT
     }
 
     private fun charEscape() {
@@ -220,7 +214,8 @@ class ScalaLexer : LexerBase() {
     /** A run of operator characters; it stops before a comment. */
     private fun operator(): IElementType {
         skipOperator()
-        return T.operator(buf.subSequence(start, pos).toString())
+        val text = buf.subSequence(start, pos).toString()
+        return T.operator(text)
     }
 
     private fun pop() {
@@ -247,21 +242,19 @@ class ScalaLexer : LexerBase() {
             return T.CHAR
         }
         pos++
-        if (isNameStart(at(pos))) {
+        val c = at(pos)
+        if (isNameStart(c)) {
             while (pos < end && isNamePart(buf[pos])) pos++
             return T.SYMBOL
         }
-        if (isOpChar(at(pos))) {
+        if (isOpChar(c)) {
             skipOperator()
             return T.SYMBOL
         }
         return T.QUOTE
     }
 
-    private fun quoteLength(frame: Frame) = when {
-        frame.triple -> 3
-        else -> 1
-    }
+    private fun quoteLength(frame: Frame) = if (frame.triple) 3 else 1
 
     /** A script header runs to `!#` when there is one, else to the end of its line. */
     private fun shebang(): IElementType {
@@ -289,10 +282,7 @@ class ScalaLexer : LexerBase() {
         }
         pos++
         while (pos < end && buf[pos] != '"' && buf[pos] != '\n') {
-            pos += when {
-                buf[pos] == '\\' -> 2
-                else -> 1
-            }
+            pos += if (buf[pos] == '\\') 2 else 1
         }
         pos = minOf(pos, end)
         if (at(pos) == '"') pos++
@@ -316,10 +306,7 @@ class ScalaLexer : LexerBase() {
         }
         if (interpolates(pos)) {
             pos++
-            val mode = when {
-                buf[pos] == '{' -> Mode.CODE
-                else -> Mode.NAME
-            }
+            val mode = if (buf[pos] == '{') Mode.CODE else Mode.NAME
             stack += Frame(mode)
             return T.DOLLAR
         }
@@ -327,7 +314,8 @@ class ScalaLexer : LexerBase() {
             pop()
             return null
         }
-        pos = minOf(textEnd(frame, pos), end)
+        val stop = textEnd(frame, pos)
+        pos = minOf(stop, end)
         return T.ISTRING_TEXT
     }
 
@@ -358,7 +346,8 @@ class ScalaLexer : LexerBase() {
         while (pos < end && isNamePart(buf[pos])) pos++
         if (buf[pos - 1] == '_' && pos - start > 1) skipOperator()
         if (at(pos) == '"') {
-            stack += Frame(Mode.TEXT, triple = matches(pos, TRIPLE))
+            val triple = matches(pos, TRIPLE)
+            stack += Frame(Mode.TEXT, triple)
             return T.INTERPOLATOR
         }
         val text = buf.subSequence(start, pos).toString()
@@ -484,7 +473,10 @@ object ScalaTokens {
         "with",
         "yield",
     )
-        .associateWith { t(it.uppercase()) }
+        .associateWith {
+            val name = it.uppercase()
+            t(name)
+        }
 
     /** Scala 3 keywords. All are names in Scala 2 sources, so the parser reads their text where the grammar allows one. */
     val SOFT_KEYWORDS = setOf(

@@ -195,7 +195,7 @@ class ScalaParser : PsiParser {
         /** Raw steps of the significant tokens after the current one. */
         private fun ahead(): Sequence<Int> {
             b.tokenType
-            return generateSequence(1) { it + 1 }.takeWhile { b.rawLookup(it) != null }.filter { !isTrivia(b.rawLookup(it)) }
+            return generateSequence(1) { it + 1 }.takeWhile { b.rawLookup(it) != null }.filter { !isTrivia(it) }
         }
 
         private fun alternatives() {
@@ -353,7 +353,7 @@ class ScalaParser : PsiParser {
             if (!at(T.IDENT) && !at(T.OP)) return false
             if (inCondition && atWord("then")) return false
             if (groups > 0 || !onNewLine()) return true
-            return at(T.OP) && isTrivia(b.rawLookup(1)) && !newlineAfter()
+            return at(T.OP) && isTrivia(1) && !newlineAfter()
         }
 
         private fun atModifier(): Boolean = when {
@@ -395,7 +395,7 @@ class ScalaParser : PsiParser {
         private fun blankLineBefore(): Boolean {
             b.tokenType
             return generateSequence(-1) { it - 1 }
-                .takeWhile { isTrivia(b.rawLookup(it)) }
+                .takeWhile { isTrivia(it) }
                 .any { b.rawLookup(it) == T.WHITE_SPACE && rawText(it).count { c -> c == '\n' } > 1 }
         }
 
@@ -427,7 +427,7 @@ class ScalaParser : PsiParser {
             }
         }
 
-        private fun breaksLine(step: Int): Boolean = isTrivia(b.rawLookup(step)) && '\n' in rawText(step)
+        private fun breaksLine(step: Int): Boolean = isTrivia(step) && '\n' in rawText(step)
 
         private fun caseBlock() {
             val m = b.mark()
@@ -801,7 +801,8 @@ class ScalaParser : PsiParser {
         private fun ifExpr() {
             val open = ArrayDeque<PsiBuilder.Marker>()
             while (true) {
-                open.addLast(b.mark())
+                val marker = b.mark()
+                open.addLast(marker)
                 val indent = indentOfLine(b.currentOffset)
                 b.advanceLexer()
                 val scala3 = conditionContinues() || lineHas { b.rawLookup(it) == T.IDENT && rawText(it) == "then" }
@@ -907,10 +908,7 @@ class ScalaParser : PsiParser {
                 if (at(T.LBRACKET) && !onNewLine()) typeArgs()
                 val operand = startsOperand(alphanumeric, line)
                 if (operand) prefix()
-                val elementType = when {
-                    operand -> E.INFIX
-                    else -> E.POSTFIX
-                }
+                val elementType = if (operand) E.INFIX else E.POSTFIX
                 m.done(elementType)
                 m = m.precede()
             }
@@ -974,7 +972,11 @@ class ScalaParser : PsiParser {
 
         private fun isPathName(t: IElementType?) = t == T.IDENT || t == kw("this") || t == kw("type")
 
-        private fun isTrivia(t: IElementType?) = t == T.WHITE_SPACE || (t != null && t in T.COMMENTS)
+        /** The raw token at [step] is white space or a comment. */
+        private fun isTrivia(step: Int): Boolean {
+            val t = b.rawLookup(step)
+            return t == T.WHITE_SPACE || (t != null && t in T.COMMENTS)
+        }
 
         private fun kw(word: String) = T.kw(word)
 
@@ -1033,11 +1035,8 @@ class ScalaParser : PsiParser {
         /** Whether the [n]th token after the current one is the last of its line. */
         private fun lineEndsAfter(n: Int): Boolean {
             b.tokenType
-            val step = when (n) {
-                0 -> 0
-                else -> ahead().elementAtOrNull(n - 1) ?: return true
-            }
-            val next = generateSequence(step + 1) { it + 1 }.first { !isTrivia(b.rawLookup(it)) || breaksLine(it) }
+            val step = if (n == 0) 0 else ahead().elementAtOrNull(n - 1) ?: return true
+            val next = generateSequence(step + 1) { it + 1 }.first { !isTrivia(it) || breaksLine(it) }
             return b.rawLookup(next) == null || breaksLine(next)
         }
 
@@ -1166,7 +1165,8 @@ class ScalaParser : PsiParser {
         private fun opensIndentedArgument(): Boolean {
             val rest = restOfLine().drop(1).toList()
             if (rest.isEmpty()) return true
-            return b.rawLookup(rest.last()) == T.ARROW
+            val last = rest.last()
+            return b.rawLookup(last) == T.ARROW
         }
 
         /** An infix expression, then `= value`, `: Type` and `match { … }`. */
@@ -1286,12 +1286,13 @@ class ScalaParser : PsiParser {
         }
 
         private fun patternType() {
-            val flags = noFunctionType to noBarType
+            val outerFunctionType = noFunctionType
+            val outerBarType = noBarType
             noFunctionType = true
             noBarType = true
             if (!type()) b.error("Type expected")
-            noFunctionType = flags.first
-            noBarType = flags.second
+            noFunctionType = outerFunctionType
+            noBarType = outerBarType
         }
 
         /** A value and what applies to it: `.name`, `[T]`, `(args)`, `{ block }`, `: indented block`, `_`. */
@@ -1381,17 +1382,26 @@ class ScalaParser : PsiParser {
             if (at(T.LBRACE)) blockExpr()
         }
 
-        private fun rawText(step: Int): String = text.subSequence(b.rawTokenTypeStart(step), b.rawTokenTypeStart(step + 1)).toString()
+        private fun rawText(step: Int): String {
+            val start = b.rawTokenTypeStart(step)
+            val end = b.rawTokenTypeStart(step + 1)
+            return text.subSequence(start, end).toString()
+        }
 
         /** The current token and the rest of its line at bracket depth 0, as raw steps. */
         private fun restOfLine(): Sequence<Int> {
             b.tokenType
             val steps = generateSequence(0) { it + 1 }.take(LINE_LOOKAHEAD).takeWhile { b.rawLookup(it) != null }
-            val depths = steps.runningFold(0) { depth, step -> depth + depthChange(b.rawLookup(step)) }
+            val depths = steps.runningFold(
+                0,
+            ) { depth, step ->
+                val token = b.rawLookup(step)
+                depth + depthChange(token)
+            }
             return steps
                 .zip(depths)
                 .takeWhile { (step, depth) -> depth >= 0 && !(depth == 0 && breaksLine(step)) }
-                .filter { (step, depth) -> depth == 0 && !isTrivia(b.rawLookup(step)) }
+                .filter { (step, depth) -> depth == 0 && !isTrivia(step) }
                 .map { it.first }
         }
 
@@ -1595,7 +1605,7 @@ class ScalaParser : PsiParser {
         /** Offset where the white space and comments before the current token start. */
         private fun triviaStart(): Int {
             b.tokenType
-            val first = generateSequence(-1) { it - 1 }.takeWhile { isTrivia(b.rawLookup(it)) }.lastOrNull() ?: return b.currentOffset
+            val first = generateSequence(-1) { it - 1 }.takeWhile { isTrivia(it) }.lastOrNull() ?: return b.currentOffset
             return b.rawTokenTypeStart(first)
         }
 
