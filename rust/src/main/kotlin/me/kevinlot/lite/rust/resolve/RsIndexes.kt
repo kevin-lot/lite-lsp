@@ -1,12 +1,15 @@
 package me.kevinlot.lite.rust.resolve
 
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiManager
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.tree.TokenSet
+import com.intellij.psi.util.CachedValue
 import com.intellij.util.indexing.FileBasedIndex
 import com.intellij.util.indexing.ID
+import me.kevinlot.lite.core.LiteKeysIndex
 import me.kevinlot.lite.rust.RsFile
 import me.kevinlot.lite.rust.RsFileType
 import me.kevinlot.lite.rust.cargo.CargoProjects
@@ -18,16 +21,14 @@ import me.kevinlot.lite.rust.psi.descendants
 import me.kevinlot.lite.rust.psi.elementType
 import me.kevinlot.lite.rust.psi.RsElementTypes as T
 
-abstract class RsKeysIndex : me.kevinlot.lite.core.LiteKeysIndex<RsFile>(RsFileType, RsFile::class.java)
+abstract class RsKeysIndex : LiteKeysIndex<RsFile>(RsFileType, RsFile::class.java)
 
 /** Last segment of the self type of every `impl` block: `impl<T> Foo<T>` -> "Foo". */
 class RsImplIndex : RsKeysIndex() {
     companion object {
         val KEY = ID.create<String, Void>("lite.rust.impl")
 
-        private val IMPLS_KEY = com.intellij.openapi.util.Key.create<com.intellij.psi.util.CachedValue<Map<String, List<PsiElement>>>>(
-            "lite.rs.impls",
-        )
+        private val IMPLS_KEY = Key.create<CachedValue<Map<String, List<PsiElement>>>>("lite.rs.impls")
 
         /** Impl blocks for [selfName]; [library] selects dependency/std files or project files. */
         fun find(
@@ -86,15 +87,13 @@ class RsItemNameIndex : RsKeysIndex() {
             T.MOD_ITEM,
         )
 
-        private val ITEMS_KEY = com.intellij.openapi.util.Key.create<com.intellij.psi.util.CachedValue<Map<String, List<RsNamedElement>>>>(
-            "lite.rs.items",
-        )
+        private val ITEMS_KEY = Key.create<CachedValue<Map<String, List<RsNamedElement>>>>("lite.rs.items")
 
         /** Items named [name] visible from [place]'s project (its files + libraries), see [me.kevinlot.lite.core.ProjectLayout]. */
         fun find(
             place: PsiElement,
             name: String,
-        ): List<RsNamedElement> = find(place.project, name, me.kevinlot.lite.rust.cargo.CargoProjects.scopeOf(place))
+        ): List<RsNamedElement> = find(place.project, name, CargoProjects.scopeOf(place))
 
         fun find(
             project: Project,

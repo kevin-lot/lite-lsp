@@ -3,6 +3,8 @@ package me.kevinlot.lite.rust.ide
 import com.intellij.lang.refactoring.RefactoringSupportProvider
 import com.intellij.psi.PsiElement
 import com.intellij.psi.tree.TokenSet
+import me.kevinlot.lite.core.LiteFindUsagesProvider
+import me.kevinlot.lite.core.LiteNamesValidator
 import me.kevinlot.lite.rust.parser.RsLexer
 import me.kevinlot.lite.rust.psi.RS_ALL_STRING_LITERALS
 import me.kevinlot.lite.rust.psi.RS_COMMENTS
@@ -12,7 +14,7 @@ import me.kevinlot.lite.rust.psi.RsElementTypes as T
 
 /** Needed by rename: finds candidate files through the identifier word index. */
 class RsFindUsagesProvider :
-    me.kevinlot.lite.core.LiteFindUsagesProvider(
+    LiteFindUsagesProvider(
         ::RsLexer,
         TokenSet.create(T.IDENTIFIER),
         RS_COMMENTS,
@@ -37,7 +39,7 @@ class RsFindUsagesProvider :
     }
 }
 
-class RsNamesValidator : me.kevinlot.lite.core.LiteNamesValidator(KEYWORDS) {
+class RsNamesValidator : LiteNamesValidator(KEYWORDS) {
     private companion object {
         val KEYWORDS = setOf(
             "as",

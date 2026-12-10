@@ -4,6 +4,7 @@ import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.lexer.Lexer
+import com.intellij.openapi.editor.HighlighterColors
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.editor.colors.TextAttributesKey.createTextAttributesKey
 import com.intellij.openapi.fileTypes.SyntaxHighlighter
@@ -14,6 +15,8 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
+import me.kevinlot.lite.core.LiteBraceMatcher
+import me.kevinlot.lite.core.LiteCStyleCommenter
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.rust.parser.RsLexer
 import me.kevinlot.lite.rust.parser.RustParserDefinition
@@ -29,13 +32,13 @@ import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import me.kevinlot.lite.rust.psi.RsElementTypes as T
 
 class RsBraceMatcher :
-    me.kevinlot.lite.core.LiteBraceMatcher(
+    LiteBraceMatcher(
         Triple(T.LBRACE, T.RBRACE, true),
         Triple(T.LBRACK, T.RBRACK, false),
         Triple(T.LPAREN, T.RPAREN, false),
     )
 
-class RsCommenter : me.kevinlot.lite.core.LiteCStyleCommenter()
+class RsCommenter : LiteCStyleCommenter()
 
 /**
  * Syntax-based coloring that the lexer cannot do (declarations, calls, types, macros, attributes).
@@ -144,7 +147,7 @@ object RsColors {
     val COMMA = key("RS_COMMA", C.COMMA)
     val DOT = key("RS_DOT", C.DOT)
     val LIFETIME = key("RS_LIFETIME", C.LABEL)
-    val BAD_CHAR = key("RS_BAD_CHAR", com.intellij.openapi.editor.HighlighterColors.BAD_CHARACTER)
+    val BAD_CHAR = key("RS_BAD_CHAR", HighlighterColors.BAD_CHARACTER)
 
     // Semantic (annotator)
     val FUNCTION_DECL = key("RS_FUNCTION_DECL", C.FUNCTION_DECLARATION)

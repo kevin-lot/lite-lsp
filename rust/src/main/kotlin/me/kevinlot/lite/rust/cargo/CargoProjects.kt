@@ -16,15 +16,22 @@ import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
 import com.intellij.openapi.roots.SyntheticLibrary
+import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiManager
+import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.psi.util.CachedValue
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteLibrary
+import me.kevinlot.lite.core.ProjectLayout
 import me.kevinlot.lite.rust.resolve.RsLibraryOracle
+import org.jetbrains.annotations.TestOnly
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** All locations are VFS urls (`file://…`), so tests can point at an in-memory standard library. */
@@ -63,10 +70,9 @@ class CargoProjects(
     Disposable {
     companion object {
         /** Rust's project boundaries: the crate's `Cargo.toml`; `target/` holds build outputs. */
-        val LAYOUT = me.kevinlot.lite.core.ProjectLayout(outputDirs = setOf("target", ".idea"), rootManifests = listOf("Cargo.toml"))
+        val LAYOUT = ProjectLayout(outputDirs = setOf("target", ".idea"), rootManifests = listOf("Cargo.toml"))
 
-        private val SCOPE = com.intellij.openapi.util.Key
-            .create<com.intellij.psi.util.CachedValue<com.intellij.psi.search.GlobalSearchScope>>("lite.rs.scope")
+        private val SCOPE = Key.create<CachedValue<GlobalSearchScope>>("lite.rs.scope")
 
         /** The user and password of an address (`https://user:token@host`): group 1 is the scheme. */
         private val CREDENTIALS = Regex("""([a-zA-Z][a-zA-Z0-9+.-]*+://)[^\s/@`'"]++@""")
@@ -89,17 +95,15 @@ class CargoProjects(
 
         fun libraryRootPaths(w: CargoWorkspace): List<String> = w.packageDirs + listOfNotNull(w.stdlibDir)
 
-        /** Manifests of the workspace members described by a `cargo metadata` output. */
-        fun memberManifests(json: String): Set<String> = memberManifests(JsonParser.parseString(json).asJsonObject)
-
         /** Visible for tests. */
         fun parseMetadata(
             json: String,
             stdlibDir: String?,
         ): CargoWorkspace = parseMetadata(JsonParser.parseString(json).asJsonObject, stdlibDir)
 
-        fun scopeOf(e: com.intellij.psi.PsiElement) = LAYOUT.scopeOf(e, SCOPE, me.kevinlot.lite.rust.resolve.RsLibraryOracle)
+        fun scopeOf(e: PsiElement) = LAYOUT.scopeOf(e, SCOPE, RsLibraryOracle)
 
+        /** Manifests of the workspace members described by a `cargo metadata` output. */
         private fun memberManifests(root: JsonObject): Set<String> {
             val members = root.getAsJsonArray("workspace_members").map { it.asString }.toSet()
             return root
@@ -188,12 +192,12 @@ class CargoProjects(
         private set
 
     /** Manifest path -> the manifests of the members of its workspace: its load covers them. */
-    private val members = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()
+    private val members = ConcurrentHashMap<String, Set<String>>()
 
     @Volatile private var stdlib: String? = null
 
     /** Manifest path -> the root folder of its workspace: a change there (`Cargo.lock`) is a change of this manifest. */
-    private val workspaceRoots = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val workspaceRoots = ConcurrentHashMap<String, String>()
 
     @Volatile private var stdlibLoaded = false
 
@@ -257,7 +261,7 @@ class CargoProjects(
     }
 
     /** Replaces the workspace without running cargo (tests). */
-    @org.jetbrains.annotations.TestOnly
+    @TestOnly
     fun setWorkspaceForTests(ws: CargoWorkspace) {
         workspace = ws
         modificationTracker.incModificationCount()
@@ -336,7 +340,7 @@ class CargoProjects(
         val lib = File(out.stdout.trim(), "lib/rustlib/src/rust/library")
         return lib
             .takeIf { File(it, "std/src/lib.rs").exists() }
-            ?.let { VfsUtilCore.pathToUrl(it.path) }
+            ?.let { url(it.path) }
             .also { if (it == null) LOG.info("lite: rust-src missing (rustup component add rust-src)") }
     }
 

@@ -1,6 +1,10 @@
 package me.kevinlot.lite.rust.resolve
 
+import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
+import com.intellij.psi.util.CachedValue
+import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.rust.RsFile
 import me.kevinlot.lite.rust.psi.RS_PATS
@@ -18,6 +22,7 @@ import me.kevinlot.lite.rust.psi.children
 import me.kevinlot.lite.rust.psi.descendants
 import me.kevinlot.lite.rust.psi.elementType
 import me.kevinlot.lite.rust.types.RsTypes
+import java.util.concurrent.ConcurrentHashMap
 import me.kevinlot.lite.rust.psi.RsElementTypes as T
 
 private val ALL = setOf(Ns.TYPES, Ns.VALUES, Ns.MACROS)
@@ -34,32 +39,25 @@ enum class Ns { TYPES, VALUES, MACROS }
  * No macro expansion, `cfg` or visibility, to stay light: when several candidates remain, all are returned.
  */
 object NameResolver {
-    private val INDEX_KEY = com.intellij.openapi.util.Key.create<com.intellij.psi.util.CachedValue<ModIndex>>("lite.rs.index")
+    private val INDEX_KEY = Key.create<CachedValue<ModIndex>>("lite.rs.index")
 
-    private val PATH_KEY = com.intellij.openapi.util.Key.create<com.intellij.psi.util.CachedValue<List<PsiElement>>>("lite.rs.path")
-    private val SCOPE_KEY = com.intellij.openapi.util.Key
-        .create<com.intellij.psi.util.CachedValue<java.util.concurrent.ConcurrentHashMap<String, List<PsiElement>>>>("lite.rs.scope")
+    private val PATH_KEY = Key.create<CachedValue<List<PsiElement>>>("lite.rs.path")
+    private val SCOPE_KEY = Key.create<CachedValue<ConcurrentHashMap<String, List<PsiElement>>>>("lite.rs.scope")
 
-    private val IMPLS_KEY = com.intellij.openapi.util.Key.create<com.intellij.psi.util.CachedValue<List<PsiElement>>>("lite.rs.impls")
+    private val IMPLS_KEY = Key.create<CachedValue<List<PsiElement>>>("lite.rs.impls")
 
-    private val PROJECT_IMPLS_KEY = com.intellij.openapi.util.Key.create<com.intellij.psi.util.CachedValue<List<PsiElement>>>(
-        "lite.rs.projectImpls",
-    )
+    private val PROJECT_IMPLS_KEY = Key.create<CachedValue<List<PsiElement>>>("lite.rs.projectImpls")
 
-    private val LIB_IMPLS_KEY = com.intellij.openapi.util.Key.create<com.intellij.psi.util.CachedValue<List<PsiElement>>>(
-        "lite.rs.libImpls",
-    )
+    private val LIB_IMPLS_KEY = Key.create<CachedValue<List<PsiElement>>>("lite.rs.libImpls")
 
-    private val MACROS_KEY = com.intellij.openapi.util.Key.create<com.intellij.psi.util.CachedValue<Map<String, List<RsNamedElement>>>>(
-        "lite.rs.macros",
-    )
+    private val MACROS_KEY = Key.create<CachedValue<Map<String, List<RsNamedElement>>>>("lite.rs.macros")
 
     private val VISITING = ThreadLocal.withInitial { HashSet<Pair<PsiElement, String>>() }
 
     // the scopes whose glob prefixes are being resolved, on this thread
     private val GLOB_PREFIXES = ThreadLocal.withInitial { HashSet<PsiElement>() }
 
-    private val GUARD = me.kevinlot.lite.core.RecursionGuard()
+    private val GUARD = RecursionGuard()
 
     /** Items of `impl Type` and `impl Trait for Type` blocks (plus trait defaults). */
     fun associated(
@@ -192,7 +190,7 @@ object NameResolver {
         name: String,
         ns: Set<Ns>,
     ): List<PsiElement> {
-        val memo = ModuleTree.cached(mod, SCOPE_KEY) { java.util.concurrent.ConcurrentHashMap() }
+        val memo = ModuleTree.cached(mod, SCOPE_KEY) { ConcurrentHashMap() }
         memo[name]?.let { return it }
         val key = mod to name
         val visiting = VISITING.get()
@@ -253,16 +251,7 @@ object NameResolver {
         return guarded {
             val name = binding.name ?: return@guarded emptyList()
             if (!name.first().isUpperCase() || binding.bindingMode != null) return@guarded emptyList()
-            lexical(name, VALUES, binding, itemsOnly = true).filter {
-                it.isA(T.CONSTANT) ||
-                    (
-                        (
-                            it.isA(T.ENUM_VARIANT) || it.isA(T.STRUCT_ITEM)
-                        ) &&
-                            it.child(T.BLOCK_FIELDS) == null &&
-                            it.child(T.TUPLE_FIELDS) == null
-                    )
-            }
+            lexical(name, VALUES, binding, itemsOnly = true).filter { it.isA(T.CONSTANT) || isUnitItem(it) }
         }
     }
 
@@ -437,6 +426,12 @@ object NameResolver {
         return path.parent is RsPath || path.ancestor(T.USE_ITEM) != null || path.parent.isA(T.VIS_RESTRICTION)
     }
 
+    /** A struct or variant without fields, which a pattern names like a value. */
+    private fun isUnitItem(item: PsiElement): Boolean {
+        if (!item.isA(T.ENUM_VARIANT) && !item.isA(T.STRUCT_ITEM)) return false
+        return item.child(T.BLOCK_FIELDS) == null && item.child(T.TUPLE_FIELDS) == null
+    }
+
     /** Textual scope of `macro_rules!` first, then exported macros anywhere (dependencies, std). */
     private fun macros(
         name: String,
@@ -450,7 +445,7 @@ object NameResolver {
         return sameCrate.ifEmpty { all }
     }
 
-    private fun macrosByName(file: com.intellij.psi.PsiFile): Map<String, List<RsNamedElement>> {
+    private fun macrosByName(file: PsiFile): Map<String, List<RsNamedElement>> {
         return ModuleTree.cached(
             file,
             MACROS_KEY,

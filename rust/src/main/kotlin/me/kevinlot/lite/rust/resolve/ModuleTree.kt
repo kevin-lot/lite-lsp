@@ -1,9 +1,18 @@
 package me.kevinlot.lite.rust.resolve
 
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
+import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiManager
+import com.intellij.psi.util.CachedValue
+import com.intellij.psi.util.CachedValueProvider
+import com.intellij.psi.util.CachedValuesManager
+import com.intellij.psi.util.PsiModificationTracker
+import me.kevinlot.lite.core.LibraryOracle
+import me.kevinlot.lite.core.LiteCache
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.rust.RsFile
 import me.kevinlot.lite.rust.cargo.CargoProjects
@@ -24,13 +33,13 @@ object ModuleTree {
     private val MOD_RS_NAMES = setOf("mod.rs", "lib.rs", "main.rs")
     private val STD_CRATES = listOf("std", "core", "alloc", "proc_macro", "test")
 
-    private val MOD_DECL_KEY = Key.create<com.intellij.psi.util.CachedValue<RsFile?>>("lite.rs.modDecl")
+    private val MOD_DECL_KEY = Key.create<CachedValue<RsFile?>>("lite.rs.modDecl")
 
-    private val DECL_OF_KEY = Key.create<com.intellij.psi.util.CachedValue<RsModDeclItem?>>("lite.rs.declOf")
+    private val DECL_OF_KEY = Key.create<CachedValue<RsModDeclItem?>>("lite.rs.declOf")
 
-    private val MOD_DECLS_KEY = Key.create<com.intellij.psi.util.CachedValue<List<RsModDeclItem>>>("lite.rs.modDecls")
+    private val MOD_DECLS_KEY = Key.create<CachedValue<List<RsModDeclItem>>>("lite.rs.modDecls")
 
-    private val EXTERN_PRELUDE_KEY = Key.create<com.intellij.psi.util.CachedValue<Map<String, RsFile>>>("lite.rs.externPrelude")
+    private val EXTERN_PRELUDE_KEY = Key.create<CachedValue<Map<String, RsFile>>>("lite.rs.externPrelude")
 
     /** Nearest enclosing module (the element itself if it is one). */
     fun containingMod(e: PsiElement): PsiElement {
@@ -84,8 +93,6 @@ object ModuleTree {
         }
     }
 
-    fun dependencies(e: PsiElement): Array<Any> = me.kevinlot.lite.core.LiteCache.dependencies(e, RsLibraryOracle)
-
     fun edition(root: RsFile): String = effectiveCrateInfo(root)?.edition ?: "2021"
 
     /**
@@ -112,7 +119,7 @@ object ModuleTree {
             val ws = CargoProjects.getInstance(root.project).workspace
             val deps = effectiveCrateInfo(root)?.dependencies.orEmpty()
             val std = ws.stdlibDir?.let { dir -> STD_CRATES.take(3).associateWith { "$dir/$it/src/lib.rs" } }.orEmpty()
-            val vfm = com.intellij.openapi.vfs.VirtualFileManager.getInstance()
+            val vfm = VirtualFileManager.getInstance()
             val pm = PsiManager.getInstance(root.project)
             (std + deps)
                 .mapNotNull { (name, url) -> vfm.findFileByUrl(url)?.let { pm.findFile(it) as? RsFile }?.let { name to it } }
@@ -127,7 +134,7 @@ object ModuleTree {
     }
 
     fun isLibraryUrl(
-        project: com.intellij.openapi.project.Project,
+        project: Project,
         url: String,
     ): Boolean = CargoProjects.getInstance(project).workspace.libraryPrefixes.any { url.startsWith(it) }
 
@@ -144,12 +151,6 @@ object ModuleTree {
                 else -> vf.parent?.findChild(vf.nameWithoutExtension)
             }
         }
-        else -> null
-    }
-
-    fun modName(mod: PsiElement): String? = when {
-        mod.isA(T.MOD_ITEM) -> (mod as RsNamedElement).name
-        mod is RsFile -> declOf(mod)?.name
         else -> null
     }
 
@@ -175,29 +176,31 @@ object ModuleTree {
 
     internal fun <T> cached(
         e: PsiElement,
-        key: Key<com.intellij.psi.util.CachedValue<T>>,
+        key: Key<CachedValue<T>>,
         compute: () -> T,
-    ): T = me.kevinlot.lite.core.LiteCache.cached(e, key, RsLibraryOracle, compute)
+    ): T = LiteCache.cached(e, key, RsLibraryOracle, compute)
 
     internal fun <T> cachedNonRecursive(
         e: PsiElement,
-        key: Key<com.intellij.psi.util.CachedValue<T>>,
+        key: Key<CachedValue<T>>,
         onCycle: T,
         compute: () -> T,
-    ): T = me.kevinlot.lite.core.LiteCache.cachedNonRecursive(e, key, RsLibraryOracle, onCycle, compute)
+    ): T = LiteCache.cachedNonRecursive(e, key, RsLibraryOracle, onCycle, compute)
 
     /** Like [cached], but a value on library code is also recomputed after an edit: it may depend on project code. */
     internal fun <T> cachedUntilEdit(
         e: PsiElement,
-        key: Key<com.intellij.psi.util.CachedValue<T>>,
+        key: Key<CachedValue<T>>,
         compute: () -> T,
     ): T {
-        return com.intellij.psi.util.CachedValuesManager.getCachedValue(
+        return CachedValuesManager.getCachedValue(
             e,
             key,
         ) {
-            val deps = arrayOf<Any>(com.intellij.psi.util.PsiModificationTracker.MODIFICATION_COUNT, *dependencies(e))
-            com.intellij.psi.util.CachedValueProvider.Result.create(compute(), *deps)
+            val libraryDeps = LiteCache.dependencies(e, RsLibraryOracle)
+            val deps = arrayOf<Any>(PsiModificationTracker.MODIFICATION_COUNT, *libraryDeps)
+            val value = compute()
+            CachedValueProvider.Result.create(value, *deps)
         }
     }
 
@@ -215,15 +218,13 @@ object ModuleTree {
 }
 
 /** Std and Cargo dependencies are read-only for the session; the crate graph invalidates them. */
-object RsLibraryOracle : me.kevinlot.lite.core.LibraryOracle {
+object RsLibraryOracle : LibraryOracle {
     override fun isLibrary(e: PsiElement): Boolean = ModuleTree.isLibrary(e)
 
     override fun isLibraryFile(
-        project: com.intellij.openapi.project.Project,
-        file: com.intellij.openapi.vfs.VirtualFile,
+        project: Project,
+        file: VirtualFile,
     ): Boolean = ModuleTree.isLibraryUrl(project, file.url)
 
-    override fun tracker(e: PsiElement): com.intellij.openapi.util.ModificationTracker {
-        return CargoProjects.getInstance(e.project).modificationTracker
-    }
+    override fun tracker(e: PsiElement): ModificationTracker = CargoProjects.getInstance(e.project).modificationTracker
 }

@@ -128,24 +128,15 @@ open class RsTokenType(
 
 /** Brace kinds of token trees. */
 enum class MacroBraces(
-    val openText: String,
     val closeText: String,
-    val openToken: IElementType,
     val closeToken: IElementType,
 ) {
-    PARENS("(", ")", T.LPAREN, T.RPAREN),
-    BRACKS("[", "]", T.LBRACK, T.RBRACK),
-    BRACES("{", "}", T.LBRACE, T.RBRACE),
+    PARENS(")", T.RPAREN),
+    BRACKS("]", T.RBRACK),
+    BRACES("}", T.RBRACE),
     ;
 
     companion object {
-        fun fromOpenToken(token: IElementType): MacroBraces? = when (token) {
-            T.LPAREN -> PARENS
-            T.LBRACK -> BRACKS
-            T.LBRACE -> BRACES
-            else -> null
-        }
-
         fun fromToken(token: IElementType): MacroBraces? = when (token) {
             T.LPAREN, T.RPAREN -> PARENS
             T.LBRACK, T.RBRACK -> BRACKS

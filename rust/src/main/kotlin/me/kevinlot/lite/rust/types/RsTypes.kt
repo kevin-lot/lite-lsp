@@ -1,8 +1,10 @@
 package me.kevinlot.lite.rust.types
 
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.CachedValue
+import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.rust.psi.RS_EXPRS
 import me.kevinlot.lite.rust.psi.RS_PATS
@@ -97,7 +99,7 @@ object RsTypes {
         "str",
     )
 
-    private val ALIAS_GUARD = me.kevinlot.lite.core.RecursionGuard()
+    private val ALIAS_GUARD = RecursionGuard()
 
     private val TYPE_KEY = Key.create<CachedValue<Ty>>("lite.rs.exprType")
 
@@ -164,7 +166,7 @@ object RsTypes {
     fun methodCandidates(
         receiver: Ty,
         name: String,
-        project: com.intellij.openapi.project.Project,
+        project: Project,
     ): List<MethodHit> {
         for (ty in derefChain(receiver)) {
             val hits = methodsOn(ty, name, project)
@@ -465,7 +467,7 @@ object RsTypes {
     private fun methodsOn(
         ty: Ty,
         name: String,
-        project: com.intellij.openapi.project.Project,
+        project: Project,
     ): List<MethodHit> = when (ty) {
         is Ty.Adt -> implItemsFor(ty, name) + derivedTraitMethods(ty, name)
         is Ty.Param -> boundTraits(ty.param).flatMap { traitFns(it, name, Subst(self = ty)) }
@@ -510,7 +512,7 @@ object RsTypes {
 
     private fun primitiveImpls(
         ty: Ty,
-        project: com.intellij.openapi.project.Project,
+        project: Project,
     ): List<PsiElement> {
         val key = when (ty) {
             is Ty.Prim -> ty.name
