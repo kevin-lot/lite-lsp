@@ -110,7 +110,7 @@ class GroovySyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = GroovyLexer()
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
-        return pack(
+        val key =
             when (t) {
                 in GroovyTokens.KEYWORDS -> GroovyColors.KEYWORD
                 G.SL_COMMENT, G.SH_COMMENT -> GroovyColors.LINE_COMMENT
@@ -126,8 +126,8 @@ class GroovySyntaxHighlighter : SyntaxHighlighterBase() {
                 G.T_LPAREN, G.T_RPAREN -> GroovyColors.PARENS
                 G.T_LBRACK, G.T_RBRACK -> GroovyColors.BRACKETS
                 else -> null
-            },
-        )
+            }
+        return pack(key)
     }
 }
 
