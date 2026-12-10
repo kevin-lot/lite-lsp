@@ -31,14 +31,15 @@ data class ModuleRoots(
 ) {
     /** Every root once (a folder found by two rules of a build counts once). */
     fun all(): List<Pair<VirtualFile, RootKind>> {
-        return (
-            sources.map { it to RootKind.SOURCE } +
-                tests.map { it to RootKind.TEST } +
-                resources.map { it to RootKind.RESOURCE } +
-                testResources.map { it to RootKind.TEST_RESOURCE } +
-                generated.map { it to RootKind.GENERATED } +
-                excluded.map { it to RootKind.EXCLUDED }
+        return listOf(
+            sources to RootKind.SOURCE,
+            tests to RootKind.TEST,
+            resources to RootKind.RESOURCE,
+            testResources to RootKind.TEST_RESOURCE,
+            generated to RootKind.GENERATED,
+            excluded to RootKind.EXCLUDED,
         )
+            .flatMap { (dirs, kind) -> dirs.map { it to kind } }
             .distinct()
     }
 
@@ -96,15 +97,10 @@ object LiteModuleRoots {
             depth: Int,
         ) {
             if (depth > maxDepth || roots.any { VfsUtilCore.isAncestor(it, d, false) }) return
-            val source = d.children.firstOrNull { !it.isDirectory && it.extension in JVM_SOURCES }
-            if (source != null) {
-                val pkg = PACKAGE.find(VfsUtilCore.loadText(source, 4096))?.groupValues?.get(1)?.split('.').orEmpty()
-                var root: VirtualFile? = d
-                for (part in pkg.asReversed()) root = root?.takeIf { it.name == part }?.parent
-                root?.takeIf { VfsUtilCore.isAncestor(dir, it, false) }?.let {
-                    roots += it
-                    return
-                }
+            val root = d.children.firstOrNull { !it.isDirectory && it.extension in JVM_SOURCES }?.let { packageRoot(d, it) }
+            if (root != null && VfsUtilCore.isAncestor(dir, root, false)) {
+                roots += root
+                return
             }
             for (c in d.children) if (c.isDirectory) visit(c, depth + 1)
         }
@@ -119,8 +115,9 @@ object LiteModuleRoots {
     ): List<Pair<Module, Pair<VirtualFile, RootKind>>> {
         val index = ProjectFileIndex.getInstance(project)
         val scope = GlobalSearchScope.projectScope(project)
-        val manifests = rule.manifests.flatMap { filesNamed(project, it, scope) }
-        return manifests
+        return rule
+            .manifests
+            .flatMap { filesNamed(project, it, scope) }
             .filter { !index.isExcluded(it) && !isForeign(index, it) }
             .sortedBy { it.path }
             .flatMap { rule.rootsOf(it).all() }
@@ -138,16 +135,12 @@ object LiteModuleRoots {
         languages: Set<String>,
     ): ModuleRoots {
         val sets = dir.findChild("src")?.children?.filter { it.isDirectory }.orEmpty()
+        val (testSets, mainSets) = sets.partition { it.name.startsWith("test") || it.name.endsWith("Test") }
 
-        fun isTest(set: VirtualFile) = set.name.startsWith("test") || set.name.endsWith("Test")
-        val code = sets.flatMap { set -> set.children.filter { it.isDirectory && it.name in languages }.map { set to it } }
-        val data = sets.mapNotNull { set -> set.findChild("resources")?.takeIf { it.isDirectory }?.let { set to it } }
-        return ModuleRoots(
-            resources = data.filter { !isTest(it.first) }.map { it.second },
-            sources = code.filter { !isTest(it.first) }.map { it.second },
-            testResources = data.filter { isTest(it.first) }.map { it.second },
-            tests = code.filter { isTest(it.first) }.map { it.second },
-        )
+        fun code(sets: List<VirtualFile>) = sets.flatMap { set -> set.children.filter { it.isDirectory && it.name in languages } }
+
+        fun data(sets: List<VirtualFile>) = sets.mapNotNull { set -> set.findChild("resources")?.takeIf { it.isDirectory } }
+        return ModuleRoots(resources = data(mainSets), sources = code(mainSets), testResources = data(testSets), tests = code(testSets))
     }
 
     /** Updates the roots at once (on the UI thread, in smart mode): what the tests call. */
@@ -222,6 +215,17 @@ object LiteModuleRoots {
     ): Boolean {
         val content = index.getContentRootForFile(manifest) ?: return true
         return generateSequence(manifest.parent) { it.parent }.takeWhile { it != content }.any { it.name in FOREIGN }
+    }
+
+    /** The folder that the `package` declaration of [source], a file in [folder], starts from. */
+    private fun packageRoot(
+        folder: VirtualFile,
+        source: VirtualFile,
+    ): VirtualFile? {
+        val pkg = PACKAGE.find(VfsUtilCore.loadText(source, 4096))?.groupValues?.get(1)?.split('.').orEmpty()
+        var root: VirtualFile? = folder
+        for (part in pkg.asReversed()) root = root?.takeIf { it.name == part }?.parent
+        return root
     }
 }
 

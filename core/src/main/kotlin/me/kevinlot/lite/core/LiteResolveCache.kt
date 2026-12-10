@@ -42,7 +42,7 @@ object LiteResolveCache {
             }
             return result
         } finally {
-            running.frames.removeAt(running.frames.size - 1)
+            running.frames.removeAt(running.frames.lastIndex)
             if (running.frames.isEmpty()) running.partial.clear()
         }
     }

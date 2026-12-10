@@ -1,22 +1,31 @@
 package me.kevinlot.lite.core
 
+import com.intellij.lang.BracePair
+import com.intellij.lang.Commenter
+import com.intellij.lang.PairedBraceMatcher
+import com.intellij.lang.annotation.AnnotationHolder
+import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.lang.cacheBuilder.DefaultWordsScanner
 import com.intellij.lang.cacheBuilder.WordsScanner
 import com.intellij.lang.findUsages.FindUsagesProvider
 import com.intellij.lang.refactoring.NamesValidator
 import com.intellij.lexer.Lexer
+import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiNamedElement
+import com.intellij.psi.search.LocalSearchScope
+import com.intellij.psi.search.SearchScope
+import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 
 /**
  * Use scope of a declaration that is only visible inside [container] (locals, parameters, private
  * members): Find Usages and rename then search that element only, intersected with the scope the user picked.
  */
-fun localUseScope(container: PsiElement?): com.intellij.psi.search.SearchScope? {
-    return container?.let { com.intellij.psi.search.LocalSearchScope(it) }
-}
+fun localUseScope(container: PsiElement?): SearchScope? = container?.let { LocalSearchScope(it) }
 
 /** Find usages / rename candidates come from the identifier word index built with the language lexer. */
 abstract class LiteFindUsagesProvider(
@@ -48,25 +57,25 @@ abstract class LiteFindUsagesProvider(
 
 /** Brace matching from (open, close, structural) triples. */
 open class LiteBraceMatcher(
-    vararg pairs: Triple<com.intellij.psi.tree.IElementType, com.intellij.psi.tree.IElementType, Boolean>,
-) : com.intellij.lang.PairedBraceMatcher {
-    private val pairs = pairs.map { (l, r, structural) -> com.intellij.lang.BracePair(l, r, structural) }.toTypedArray()
+    vararg pairs: Triple<IElementType, IElementType, Boolean>,
+) : PairedBraceMatcher {
+    private val pairs = pairs.map { (l, r, structural) -> BracePair(l, r, structural) }.toTypedArray()
 
     override fun getCodeConstructStart(
-        file: com.intellij.psi.PsiFile,
+        file: PsiFile,
         openingBraceOffset: Int,
     ) = openingBraceOffset
 
-    override fun getPairs(): Array<com.intellij.lang.BracePair> = pairs
+    override fun getPairs(): Array<BracePair> = pairs
 
     override fun isPairedBracesAllowedBeforeType(
-        lbraceType: com.intellij.psi.tree.IElementType,
-        contextType: com.intellij.psi.tree.IElementType?,
+        lbraceType: IElementType,
+        contextType: IElementType?,
     ) = true
 }
 
 /** `//` and `/* */` comments (shared by C-like languages). */
-open class LiteCStyleCommenter : com.intellij.lang.Commenter {
+open class LiteCStyleCommenter : Commenter {
     override fun getBlockCommentPrefix() = "/*"
 
     override fun getBlockCommentSuffix() = "*/"
@@ -105,16 +114,16 @@ open class LiteNamesValidator(
 }
 
 /** Adds an information-level coloring annotation (no inspection, no message). */
-fun com.intellij.lang.annotation.AnnotationHolder.color(
+fun AnnotationHolder.color(
     element: PsiElement?,
-    key: com.intellij.openapi.editor.colors.TextAttributesKey,
+    key: TextAttributesKey,
 ) {
     element ?: return
-    newSilentAnnotation(com.intellij.lang.annotation.HighlightSeverity.INFORMATION).range(element).textAttributes(key).create()
+    newSilentAnnotation(HighlightSeverity.INFORMATION).range(element).textAttributes(key).create()
 }
 
 /** The same, on [range] of the element being annotated (a part of a token: `$NAME` inside a heredoc line). */
-fun com.intellij.lang.annotation.AnnotationHolder.color(
-    range: com.intellij.openapi.util.TextRange,
-    key: com.intellij.openapi.editor.colors.TextAttributesKey,
-) = newSilentAnnotation(com.intellij.lang.annotation.HighlightSeverity.INFORMATION).range(range).textAttributes(key).create()
+fun AnnotationHolder.color(
+    range: TextRange,
+    key: TextAttributesKey,
+) = newSilentAnnotation(HighlightSeverity.INFORMATION).range(range).textAttributes(key).create()

@@ -58,7 +58,7 @@ data class ProjectLayout(
             val project = file.project
             val extra: (VirtualFile) -> Boolean = { vf -> oracle?.isLibraryFile(project, vf) == true }
             val deps = listOfNotNull(PsiModificationTracker.MODIFICATION_COUNT, oracle?.tracker(file)).toTypedArray()
-            CachedValueProvider.Result.create(LiteProjectScope.create(file.project, this, file.virtualFile, extra), *deps)
+            CachedValueProvider.Result.create(LiteProjectScope.create(project, this, file.virtualFile, extra), *deps)
         }
     }
 }

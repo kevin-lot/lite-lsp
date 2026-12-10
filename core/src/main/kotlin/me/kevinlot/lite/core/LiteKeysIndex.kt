@@ -5,6 +5,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiFile
 import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.util.ObjectUtils
 import com.intellij.util.indexing.DataIndexer
 import com.intellij.util.indexing.DefaultFileTypeSpecificInputFilter
 import com.intellij.util.indexing.FileBasedIndex
@@ -34,8 +35,7 @@ abstract class LiteKeysIndex<F : PsiFile>(
 
     override fun getIndexer(): DataIndexer<String, Void, FileContent> {
         return DataIndexer { input ->
-            val file = input.psiFile.takeIf(fileClass::isInstance)?.let(fileClass::cast)
-            file?.let(::keys).orEmpty().associateWith { null }
+            ObjectUtils.tryCast(input.psiFile, fileClass)?.let(::keys).orEmpty().associateWith { null }
         }
     }
 
