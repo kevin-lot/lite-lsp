@@ -78,7 +78,8 @@ class PyHighlightingAnnotator : Annotator {
             element is PyClass -> holder.color(element.nameIdentifier, PyColors.CLASS)
             element is PyFunction -> holder.color(element.nameIdentifier, PyColors.FUNCTION_DECL)
             element.node.elementType == E.DECORATOR_CALL -> {
-                holder.color(element.children.firstOrNull { it is PyReferenceExpr } ?: element, PyColors.DECORATOR)
+                val decorator = element.children.firstOrNull { it is PyReferenceExpr } ?: element
+                holder.color(decorator, PyColors.DECORATOR)
             }
             element is PyReferenceExpr && element.qualifier == null && element.referencedName in SELF -> {
                 holder.color(element, PyColors.SELF)
@@ -161,10 +162,13 @@ class PySyntaxHighlighter : SyntaxHighlighterBase() {
         fun isKeyword(t: IElementType): Boolean = KEYWORD_TOKENS.computeIfAbsent(t) { it.toString().endsWith("_KEYWORD") }
     }
 
-    override fun getHighlightingLexer(): Lexer = PythonHighlightingLexer(LanguageLevel.getLatest())
+    override fun getHighlightingLexer(): Lexer {
+        val level = LanguageLevel.getLatest()
+        return PythonHighlightingLexer(level)
+    }
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
-        return pack(
+        val key =
             when {
                 t == T.DOCSTRING -> PyColors.DOCSTRING
                 t in T.STRING_NODES || t in T.FSTRING_TOKENS -> PyColors.STRING
@@ -176,8 +180,8 @@ class PySyntaxHighlighter : SyntaxHighlighterBase() {
                 isKeyword(t) || t in T.BOOL_LITERALS || t == T.NONE_KEYWORD -> PyColors.KEYWORD
                 t in T.OPERATIONS -> PyColors.OPERATOR
                 else -> null
-            },
-        )
+            }
+        return pack(key)
     }
 }
 

@@ -123,7 +123,10 @@ object PyResolver {
                 val arg = a.children.drop(1).firstOrNull { it is PyElement }?.let { firstTypeArgument(it) }
                 when (head) {
                     in TYPING_ONE, "Union" -> annotationType(arg, ctx)
-                    in TYPING_COLL -> PyTy.Coll(annotationType(arg, ctx))
+                    in TYPING_COLL -> {
+                        val elem = annotationType(arg, ctx)
+                        PyTy.Coll(elem)
+                    }
                     else -> annotationType(a.firstChild, ctx)
                 }
             }
@@ -234,14 +237,20 @@ object PyResolver {
     private fun assignedType(t: PyTarget): PyTy {
         val p = t.parent ?: return PyTy.Unknown
         return when (p.node.elementType) {
-            E.ASSIGNMENT_STATEMENT -> inferType(p.children.lastOrNull { it is PyElement && it !is PyTarget })
+            E.ASSIGNMENT_STATEMENT -> {
+                val value = p.children.lastOrNull { it is PyElement && it !is PyTarget }
+                inferType(value)
+            }
             E.FOR_PART -> {
                 // `for target in iterable:` — the expression right after `in`
                 var n = p.node.findChildByType(T.IN_KEYWORD)?.treeNext
                 while (n != null && n.psi !is PyElement) n = n.treeNext
                 (inferType(n?.psi) as? PyTy.Coll)?.elem ?: PyTy.Unknown
             }
-            E.WITH_ITEM -> inferType(p.children.firstOrNull { it is PyElement && it !is PyTarget })
+            E.WITH_ITEM -> {
+                val value = p.children.firstOrNull { it is PyElement && it !is PyTarget }
+                inferType(value)
+            }
             else -> PyTy.Unknown
         }
     }
@@ -255,7 +264,8 @@ object PyResolver {
         if (named.isEmpty()) return emptyList()
         // nearest binding before the use, else the first one (assigned later in the same scope)
         val before = named.filter { it.textRange.startOffset <= place.textRange.startOffset }
-        return listOf(before.lastOrNull() ?: named.first())
+        val nearest = before.lastOrNull() ?: named.first()
+        return listOf(nearest)
     }
 
     private fun dirOf(
@@ -282,7 +292,10 @@ object PyResolver {
         val dir = module as? PsiDirectory ?: (module as? PyFile)?.takeIf { it.name == "__init__.py" }?.containingDirectory
         dir?.let { d ->
             d.findFile("$name.py")?.let { return listOf(it) }
-            d.findSubdirectory(name)?.let { s -> return listOf(s.findFile("__init__.py") ?: s) }
+            d.findSubdirectory(name)?.let { s ->
+                val subModule = s.findFile("__init__.py") ?: s
+                return listOf(subModule)
+            }
         }
         // `from m import *` in the module itself
         return file?.let { starImports(it, name, place, visiting) }.orEmpty()
@@ -306,7 +319,8 @@ object PyResolver {
         }
         // `import a.b` binds `a`; `import a.b as c` binds `a.b`
         val target = if (e.alias != null) path else path.substringBefore('.')
-        return listOfNotNull(findModule(e, target)).ifEmpty { listOf(e) }
+        val module = findModule(e, target)
+        return listOfNotNull(module).ifEmpty { listOf(e) }
     }
 
     /** Module of a `from ... import` statement. */
@@ -317,16 +331,22 @@ object PyResolver {
         val modRef = stmt.children.firstOrNull { it is PyReferenceExpr } as? PyReferenceExpr
         val base = relativeBase(stmt, place)
         modRef ?: return base?.let { PsiManager.getInstance(place.project).findDirectory(it) }
-        return findModule(place, modRef.text.replace(SPACES, ""), base)
+        val path = modRef.text.replace(SPACES, "")
+        return findModule(place, path, base)
     }
 
     /** `import a.b`, `from a.b import c`, `from . import x`: resolved as module paths, never lexically. */
     private fun importPath(ref: PyReferenceExpr): List<PsiElement>? {
         val stmt = PsiTreeUtil.findFirstParent(ref) { it.node?.elementType in IMPORT_STATEMENTS } ?: return null
         val path = ref.text.replace(SPACES, "")
-        if (stmt.node.elementType == E.IMPORT_STATEMENT) return listOfNotNull(findModule(ref, path))
+        if (stmt.node.elementType == E.IMPORT_STATEMENT) {
+            val module = findModule(ref, path)
+            return listOfNotNull(module)
+        }
         if (PsiTreeUtil.getParentOfType(ref, PyImportElement::class.java) == null) {
-            return listOfNotNull(findModule(ref, path, relativeBase(stmt, ref)))
+            val base = relativeBase(stmt, ref)
+            val module = findModule(ref, path, base)
+            return listOfNotNull(module)
         }
         // `from m import name`: name is an attribute of m (or a submodule)
         val module = fromModule(stmt, ref) ?: return emptyList()
@@ -341,12 +361,9 @@ object PyResolver {
         ) {
             val vf = file.virtualFile
             val envs = PyEnvironments.getInstance(file.project)
-            CachedValueProvider.Result.create(
-                envs.rootsFor(vf).mapNotNull { dirOf(it, vf) },
-                VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS,
-                ProjectRootModificationTracker.getInstance(file.project),
-                envs.modificationTracker,
-            )
+            val roots = envs.rootsFor(vf).mapNotNull { dirOf(it, vf) }
+            val rootTracker = ProjectRootModificationTracker.getInstance(file.project)
+            CachedValueProvider.Result.create(roots, VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS, rootTracker, envs.modificationTracker)
         }
     }
 
@@ -362,13 +379,19 @@ object PyResolver {
                 else -> PyTy.Unknown
             }
         }
-        E.PARENTHESIZED_EXPRESSION -> inferType(e.children.firstOrNull { it is PyElement })
+        E.PARENTHESIZED_EXPRESSION -> {
+            val inner = e.children.firstOrNull { it is PyElement }
+            inferType(inner)
+        }
         E.LIST_COMP_EXPRESSION, E.LIST_LITERAL_EXPRESSION, E.SET_LITERAL_EXPRESSION, E.TUPLE_EXPRESSION -> {
             val first = e.children.firstOrNull { it is PyElement }
             val elem = inferType(first)
             PyTy.Coll(elem)
         }
-        E.SUBSCRIPTION_EXPRESSION -> (inferType(e.children.firstOrNull { it is PyElement }) as? PyTy.Coll)?.elem ?: PyTy.Unknown
+        E.SUBSCRIPTION_EXPRESSION -> {
+            val collection = e.children.firstOrNull { it is PyElement }
+            (inferType(collection) as? PyTy.Coll)?.elem ?: PyTy.Unknown
+        }
         else -> PyTy.Unknown
     }
 
@@ -538,7 +561,8 @@ object PyScopes {
             val all = bindings(scope)
             val byName = HashMap<String, MutableList<PsiElement>>()
             all.forEach { b -> (b as? PyNamedDecl)?.name?.let { byName.getOrPut(it) { ArrayList() } += b } }
-            Index(byName, all.filter { it.node.elementType == E.STAR_IMPORT_ELEMENT })
+            val stars = all.filter { it.node.elementType == E.STAR_IMPORT_ELEMENT }
+            Index(byName, stars)
         }
     }
 

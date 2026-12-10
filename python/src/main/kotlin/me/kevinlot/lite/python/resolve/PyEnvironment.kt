@@ -48,11 +48,10 @@ class PyEnvironments(
          */
         private val systemStdlib: String? by lazy {
             val python = PathEnvironmentVariableUtil.findFirst("python3")?.toString() ?: return@lazy null
-            val out = ExecUtil.execAndGetOutput(
-                GeneralCommandLine(python, "-I", "-c", "import sysconfig; print(sysconfig.get_paths()['stdlib'])")
-                    .withWorkDirectory(System.getProperty("java.io.tmpdir")),
-                20_000,
-            )
+            val tempDir = System.getProperty("java.io.tmpdir")
+            val command = GeneralCommandLine(python, "-I", "-c", "import sysconfig; print(sysconfig.get_paths()['stdlib'])")
+                .withWorkDirectory(tempDir)
+            val out = ExecUtil.execAndGetOutput(command, 20_000)
             out.stdout.trim().takeIf { out.exitCode == 0 && File(it, "os.py").isFile }
         }
 
@@ -134,7 +133,8 @@ class PyEnvironments(
         val stdlib = venv?.let(::venvStdlib) ?: systemStdlib
         val sources = sourceRoots(key, fs)
         LOG.info("lite: python project $key, venv=${venv?.name}, stdlib=$stdlib, ${site.size} site-packages")
-        return PyProjectEnv(key, sources, site.map { it.path } + listOfNotNull(stdlib))
+        val libraries = site.map { it.path } + listOfNotNull(stdlib)
+        return PyProjectEnv(key, sources, libraries)
     }
 
     /** Import roots for [file], in lookup order: project sources first, then venv, then stdlib. */
@@ -169,6 +169,7 @@ class PyLibraryRootsProvider : AdditionalLibraryRootsProvider() {
     override fun getAdditionalProjectLibraries(project: Project): Collection<SyntheticLibrary> {
         val fs = LocalFileSystem.getInstance()
         val roots = PyEnvironments.getInstance(project).libraryPaths().mapNotNull { fs.findFileByPath(it) }
-        return listOfNotNull(LiteLibrary.of("Python interpreter", roots))
+        val library = LiteLibrary.of("Python interpreter", roots)
+        return listOfNotNull(library)
     }
 }

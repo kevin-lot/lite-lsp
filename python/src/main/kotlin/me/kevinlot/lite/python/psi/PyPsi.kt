@@ -78,7 +78,9 @@ open class PyNamedDecl(
     }
 
     override fun setName(name: String): PsiElement {
-        nameIdentifier?.replace(PyPsiFactory(project).identifier(name)) ?: throw IncorrectOperationException("No name")
+        val identifier = nameIdentifier ?: throw IncorrectOperationException("No name")
+        val renamed = PyPsiFactory(project).identifier(name)
+        identifier.replace(renamed)
         return this
     }
 }
@@ -143,9 +145,8 @@ class PyPsiFactory(
     }
 
     fun identifier(name: String): PsiElement {
-        return PsiTreeUtil.findChildOfType(file("def $name(): pass"), PyFunction::class.java)?.nameIdentifier
-        ?:
-        throw IncorrectOperationException(name)
+        val dummy = file("def $name(): pass")
+        return PsiTreeUtil.findChildOfType(dummy, PyFunction::class.java)?.nameIdentifier ?: throw IncorrectOperationException(name)
     }
 
     fun statement(text: String): PsiElement = file(text).firstChild
