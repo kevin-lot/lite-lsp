@@ -79,28 +79,26 @@ class LuaHighlightingAnnotator : Annotator {
                 }
             }
             is LuaIndexExpr -> {
-                holder.color(
-                    element.field,
-                    when {
-                        element.isFunctionName -> LuaColors.FUNCTION_DECL
-                        element.parent is LuaCall && element.parent.firstChild == element -> LuaColors.FUNCTION_CALL
-                        else -> LuaColors.FIELD
-                    },
-                )
+                val color = when {
+                    element.isFunctionName -> LuaColors.FUNCTION_DECL
+                    isCallee(element) -> LuaColors.FUNCTION_CALL
+                    else -> LuaColors.FIELD
+                }
+                holder.color(element.field, color)
             }
             is LuaNameRef -> {
                 when {
                     element.name == "self" -> holder.color(element.nameToken, LuaColors.SELF)
                     element.isFunctionName -> holder.color(element.nameToken, LuaColors.FUNCTION_DECL)
-                    element.parent is LuaCall && element.parent.firstChild == element -> {
-                        holder.color(element.nameToken, LuaColors.FUNCTION_CALL)
-                    }
+                    isCallee(element) -> holder.color(element.nameToken, LuaColors.FUNCTION_CALL)
                     element.isGoto -> holder.color(element.nameToken, LuaColors.LABEL)
                 }
             }
             is LuaTableField -> holder.color(element.nameIdentifier, LuaColors.FIELD)
         }
     }
+
+    private fun isCallee(element: PsiElement): Boolean = (element.parent as? LuaCall)?.callee == element
 }
 
 class LuaNamesValidator : LiteNamesValidator(LuaTokens.KEYWORDS.types.map { it.toString() }.toSet())
@@ -184,7 +182,6 @@ object LuaColors {
     val FUNCTION_CALL = key("LUA_FUNCTION_CALL", C.FUNCTION_CALL)
     val PARAMETER = key("LUA_PARAMETER", C.PARAMETER)
     val FIELD = key("LUA_FIELD", C.INSTANCE_FIELD)
-    val GLOBAL = key("LUA_GLOBAL", C.GLOBAL_VARIABLE)
     val SELF = key("LUA_SELF", C.KEYWORD)
     val LABEL = key("LUA_LABEL", C.LABEL)
 
