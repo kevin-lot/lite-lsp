@@ -15,8 +15,6 @@ class RsPsiFactory(
 
     fun createIdentifier(name: String): PsiElement {
         val fn = createFile("fn $name() {}").descendant(RsElementTypes.FUNCTION) as? RsNamedElement
-        ?:
-        throw IncorrectOperationException("Invalid identifier: $name")
-        return fn.nameIdentifier ?: throw IncorrectOperationException("Invalid identifier: $name")
+        return fn?.nameIdentifier ?: throw IncorrectOperationException("Invalid identifier: $name")
     }
 }

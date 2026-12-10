@@ -1,8 +1,10 @@
 package me.kevinlot.lite.rust.types
 
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.CachedValue
+import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.rust.psi.RS_EXPRS
 import me.kevinlot.lite.rust.psi.RS_PATS
@@ -20,6 +22,8 @@ import me.kevinlot.lite.rust.psi.descendant
 import me.kevinlot.lite.rust.psi.descendants
 import me.kevinlot.lite.rust.psi.elementType
 import me.kevinlot.lite.rust.psi.isAny
+import me.kevinlot.lite.rust.psi.selfParameter
+import me.kevinlot.lite.rust.psi.traitPath
 import me.kevinlot.lite.rust.resolve.ModuleTree
 import me.kevinlot.lite.rust.resolve.NameResolver
 import me.kevinlot.lite.rust.resolve.Ns
@@ -97,7 +101,7 @@ object RsTypes {
         "str",
     )
 
-    private val ALIAS_GUARD = me.kevinlot.lite.core.RecursionGuard()
+    private val ALIAS_GUARD = RecursionGuard()
 
     private val TYPE_KEY = Key.create<CachedValue<Ty>>("lite.rs.exprType")
 
@@ -108,7 +112,7 @@ object RsTypes {
         name: String,
     ): Ty? {
         for (impl in NameResolver.implsOf(ty.item)) {
-            if (traitName != null && traitPath(impl)?.identifier?.text != traitName) continue
+            if (traitName != null && impl.traitPath?.identifier?.text != traitName) continue
             val alias = impl
                 .child(T.MEMBERS)
                 ?.children
@@ -116,7 +120,8 @@ object RsTypes {
                 .firstOrNull { it.isA(T.TYPE_ALIAS) && (it as RsNamedElement).name == name }
             ?:
             continue
-            val t = typeOf(alias.child(RS_TYPES), unifyImpl(impl, ty))
+            val subst = unifyImpl(impl, ty)
+            val t = typeOfChild(alias, subst)
             if (t != Ty.Unknown) return t
         }
         return null
@@ -125,23 +130,26 @@ object RsTypes {
     fun bindingType(binding: RsPatBinding): Ty {
         val decl = binding.parent?.takeIf { it.isA(T.PAT_IDENT) }?.parent
         return when (decl?.elementType) {
-            T.LET_DECL -> decl.child(RS_TYPES)?.let { typeOf(it) } ?: inferType(decl.child(RS_EXPRS))
-            T.VALUE_PARAMETER -> typeOf(decl.child(RS_TYPES))
-            T.FOR_EXPR -> iterItem(inferType(decl.child(RS_EXPRS)))
+            T.LET_DECL -> decl.child(RS_TYPES)?.let { typeOf(it) } ?: inferTypeOfChild(decl)
+            T.VALUE_PARAMETER -> typeOfChild(decl)
+            T.FOR_EXPR -> {
+                val iterable = inferTypeOfChild(decl)
+                iterItem(iterable)
+            }
             else -> destructured(binding)
         }
     }
 
     /** The traits a type parameter is bound by: `T: Trait` and `where T: Trait`. */
     fun boundTraits(param: PsiElement): List<PsiElement> {
-        val bounds = param.child(T.TYPE_PARAM_BOUNDS)?.children(T.POLYBOUND).orEmpty().toMutableList()
+        val bounds = polybounds(param).toMutableList()
         val owner = param.parent?.parent
         owner
             ?.children(T.WHERE_CLAUSE)
             .orEmpty()
             .flatMap { it.children(T.WHERE_PRED) }
             .filter { pred -> pred.child(RS_TYPES)?.takeIf { it.isA(T.PATH_TYPE) }?.child(T.PATH)?.text == (param as RsNamedElement).name }
-            .forEach { bounds += it.child(T.TYPE_PARAM_BOUNDS)?.children(T.POLYBOUND).orEmpty() }
+            .forEach { bounds += polybounds(it) }
         return traitsOf(bounds)
     }
 
@@ -164,7 +172,7 @@ object RsTypes {
     fun methodCandidates(
         receiver: Ty,
         name: String,
-        project: com.intellij.openapi.project.Project,
+        project: Project,
     ): List<MethodHit> {
         for (ty in derefChain(receiver)) {
             val hits = methodsOn(ty, name, project)
@@ -176,7 +184,8 @@ object RsTypes {
     fun resolveField(lookup: RsFieldLookup): List<PsiElement> {
         val dot = lookup.parent?.takeIf { it.isA(T.DOT_EXPR) } ?: return emptyList()
         val name = lookup.nameElement?.text ?: return emptyList()
-        return derefChain(inferType(dot.child(RS_EXPRS)))
+        val receiver = inferTypeOfChild(dot)
+        return derefChain(receiver)
             .filterIsInstance<Ty.Adt>()
             .firstNotNullOfOrNull { ty ->
                 NameResolver.fieldsOf(ty.item).filter { NameResolver.fieldName(it) == name }.takeIf { it.isNotEmpty() }
@@ -187,11 +196,11 @@ object RsTypes {
     fun resolveMethod(call: RsMethodCall): List<PsiElement> {
         val dot = call.parent?.takeIf { it.isA(T.DOT_EXPR) } ?: return emptyList()
         val name = call.nameElement?.text ?: return emptyList()
-        val receiver = inferType(dot.child(RS_EXPRS))
+        val receiver = inferTypeOfChild(dot)
         methodCandidates(receiver, name, call.project).takeIf { it.isNotEmpty() }?.let { return it.map { m -> m.fn } }
         // Unknown receiver: fall back on every method with that name (Ctrl+Click shows a chooser).
         if (receiver == Ty.Unknown || receiver is Ty.Param) {
-            return RsItemNameIndex.find(call, name).filter { it.isA(T.FUNCTION) && selfParameter(it) != null }.take(20)
+            return RsItemNameIndex.find(call, name).filter { it.isA(T.FUNCTION) && it.selfParameter != null }.take(20)
         }
         return emptyList()
     }
@@ -204,12 +213,25 @@ object RsTypes {
         ref ?: return Ty.Unknown
         return when (ref.elementType) {
             T.PATH_TYPE -> (ref.child(T.PATH) as RsPath?)?.let { pathType(it, subst) } ?: Ty.Unknown
-            T.REF_LIKE_TYPE -> Ty.Ref(typeOf(ref.child(RS_TYPES), subst))
-            T.PAREN_TYPE -> typeOf(ref.child(RS_TYPES), subst)
-            T.TUPLE_TYPE -> Ty.Tuple(ref.children(RS_TYPES).map { typeOf(it, subst) })
+            T.REF_LIKE_TYPE -> {
+                val inner = typeOfChild(ref, subst)
+                Ty.Ref(inner)
+            }
+            T.PAREN_TYPE -> typeOfChild(ref, subst)
+            T.TUPLE_TYPE -> {
+                val items = ref.children(RS_TYPES).map { typeOf(it, subst) }
+                Ty.Tuple(items)
+            }
             T.UNIT_TYPE -> Ty.Tuple(emptyList())
-            T.ARRAY_TYPE -> Ty.Slice(typeOf(ref.child(RS_TYPES), subst))
-            T.TRAIT_TYPE -> Ty.Dyn(traitsOf(ref.children(T.POLYBOUND)))
+            T.ARRAY_TYPE -> {
+                val elem = typeOfChild(ref, subst)
+                Ty.Slice(elem)
+            }
+            T.TRAIT_TYPE -> {
+                val bounds = ref.children(T.POLYBOUND)
+                val traits = traitsOf(bounds)
+                Ty.Dyn(traits)
+            }
             else -> Ty.Unknown
         }
     }
@@ -217,8 +239,14 @@ object RsTypes {
     /** Items a type reference names (struct, enum, trait, alias, type parameter). */
     fun typeTargets(ref: PsiElement?): List<PsiElement> = when (ref?.elementType) {
         T.PATH_TYPE -> (ref.child(T.PATH) as RsPath?)?.let { NameResolver.resolvePath(it) }.orEmpty()
-        T.REF_LIKE_TYPE, T.PAREN_TYPE -> typeTargets(ref.child(RS_TYPES))
+        T.REF_LIKE_TYPE, T.PAREN_TYPE -> typeTargetsOfChild(ref)
         else -> emptyList()
+    }
+
+    /** Items the type child (one of [RS_TYPES]) of [owner] names. */
+    fun typeTargetsOfChild(owner: PsiElement?): List<PsiElement> {
+        val ref = owner?.child(RS_TYPES)
+        return typeTargets(ref)
     }
 
     /** Matches `impl<T> Foo<T>` against `Foo<i32>`: T -> i32, Self -> Foo<i32>. */
@@ -227,7 +255,7 @@ object RsTypes {
         actual: Ty,
     ): Subst {
         val map = HashMap<PsiElement, Ty>()
-        val pattern = typeOf(impl.child(RS_TYPES))
+        val pattern = typeOfChild(impl)
         unify(pattern, actual, map)
         return Subst(map, actual)
     }
@@ -239,16 +267,18 @@ object RsTypes {
             ?.child(T.TYPE_PARAMETER_LIST)
             ?.children(T.TYPE_PARAMETER)
             .orEmpty()
-        return Subst(params.zip(ty.args).toMap(), ty)
+        val map = params.zip(ty.args).toMap()
+        return Subst(map, ty)
     }
 
-    /** The value of a block: its last statement, when it is an expression without `;`. */
-    private fun blockType(block: PsiElement?): Ty {
-        return block
+    /** The value of the block of [expr]: its last statement, when it is an expression without `;`. */
+    private fun blockType(expr: PsiElement): Ty {
+        return expr
+            .child(T.BLOCK)
             ?.children
             ?.lastOrNull { it.isAny(RS_STMTS) }
             ?.takeIf { it.isA(T.EXPR_STMT) && it.lastChild?.text != ";" }
-            ?.let { inferType(it.child(RS_EXPRS)) }
+            ?.let { inferTypeOfChild(it) }
         ?:
         Ty.Unknown
     }
@@ -259,15 +289,17 @@ object RsTypes {
         return when (target.elementType) {
             T.FUNCTION -> {
                 val owner = callee.qualifier?.let { q -> NameResolver.resolvePath(q).firstOrNull() }
-                val self = owner
-                    ?.takeIf { it.isA(T.STRUCT_ITEM) || it.isA(T.ENUM_ITEM) }
-                    ?.let { Ty.Adt(it as RsNamedElement, typeArguments(callee.qualifier)) }
+                val self = owner?.takeIf { it.isA(T.STRUCT_ITEM) || it.isA(T.ENUM_ITEM) }?.let {
+                    val args = typeArguments(callee.qualifier)
+                    Ty.Adt(it as RsNamedElement, args)
+                }
                 val implSubst = target
                     .parent
                     ?.parent
                     ?.takeIf { it.isA(T.IMPL_ITEM) }
-                    ?.let { impl -> self?.let { unifyImpl(impl, it) } ?: Subst(self = typeOf(impl.child(RS_TYPES))) }
-                typeOf(target.child(T.RET_TYPE)?.child(RS_TYPES), implSubst ?: Subst(self = self))
+                    ?.let { impl -> self?.let { unifyImpl(impl, it) } ?: Subst(self = typeOfChild(impl)) }
+                val subst = implSubst ?: Subst(self = self)
+                returnType(target, subst)
             }
             T.STRUCT_ITEM -> Ty.Adt(target as RsNamedElement, emptyList())
             T.ENUM_VARIANT -> variantOrItemType(target, callee)
@@ -314,15 +346,16 @@ object RsTypes {
             ?.children(T.ENUM_VARIANT)
             ?.firstOrNull { (it as RsNamedElement).name == variant }
         val field = v?.child(T.TUPLE_FIELDS)?.children(T.TUPLE_FIELD_DECL)?.getOrNull(idx) ?: return Ty.Unknown
-        return typeOf(field.child(RS_TYPES), adtSubst(adt))
+        val subst = adtSubst(adt)
+        return typeOfChild(field, subst)
     }
 
     private fun dotType(dot: PsiElement): Ty {
-        val receiver = inferType(dot.child(RS_EXPRS))
+        val receiver = inferTypeOfChild(dot)
         (dot.child(T.METHOD_CALL) as RsMethodCall?)?.let { call ->
             val name = call.nameElement?.text ?: return Ty.Unknown
             val hit = methodCandidates(receiver, name, dot.project).firstOrNull() ?: return Ty.Unknown
-            return typeOf(hit.fn.child(T.RET_TYPE)?.child(RS_TYPES), hit.subst)
+            return returnType(hit.fn, hit.subst)
         }
         (dot.child(T.FIELD_LOOKUP) as RsFieldLookup?)?.let { lookup ->
             val name = lookup.nameElement?.text ?: return Ty.Unknown
@@ -330,7 +363,8 @@ object RsTypes {
                 when (t) {
                     is Ty.Adt -> {
                         NameResolver.fieldsOf(t.item).firstOrNull { NameResolver.fieldName(it) == name }?.let { f ->
-                            return typeOf(f.child(RS_TYPES), adtSubst(t))
+                            val subst = adtSubst(t)
+                            return typeOfChild(f, subst)
                         }
                     }
                     is Ty.Tuple -> name.toIntOrNull()?.let { return t.items.getOrNull(it) ?: Ty.Unknown }
@@ -382,13 +416,14 @@ object RsTypes {
 
     private fun infer(expr: PsiElement): Ty = when (expr.elementType) {
         T.LIT_EXPR -> literalType(expr)
-        T.PATH_EXPR -> (expr.child(T.PATH) as RsPath?)?.let { valueType(NameResolver.resolvePath(it).firstOrNull(), it) } ?: Ty.Unknown
-        T.PAREN_EXPR -> inferType(expr.child(RS_EXPRS))
+        T.PATH_EXPR -> (expr.child(T.PATH) as RsPath?)?.let { valueType(it) } ?: Ty.Unknown
+        T.PAREN_EXPR -> inferTypeOfChild(expr)
         T.UNARY_EXPR -> {
+            val operand = inferTypeOfChild(expr)
             when {
-                expr.child(T.AND) != null -> Ty.Ref(inferType(expr.child(RS_EXPRS)))
-                expr.child(T.MUL) != null -> inferType(expr.child(RS_EXPRS)).let { deref(it) ?: Ty.Unknown }
-                else -> inferType(expr.child(RS_EXPRS))
+                expr.child(T.AND) != null -> Ty.Ref(operand)
+                expr.child(T.MUL) != null -> deref(operand) ?: Ty.Unknown
+                else -> operand
             }
         }
         T.STRUCT_LITERAL -> {
@@ -399,16 +434,37 @@ object RsTypes {
         }
         T.CALL_EXPR -> callType(expr)
         T.DOT_EXPR -> dotType(expr)
-        T.TRY_EXPR -> unwrapTry(inferType(expr.child(RS_EXPRS)))
-        T.CAST_EXPR -> typeOf(expr.child(RS_TYPES))
-        T.TUPLE_EXPR -> Ty.Tuple(expr.children(RS_EXPRS).map { inferType(it) })
+        T.TRY_EXPR -> {
+            val tried = inferTypeOfChild(expr)
+            unwrapTry(tried)
+        }
+        T.CAST_EXPR -> typeOfChild(expr)
+        T.TUPLE_EXPR -> {
+            val items = expr.children(RS_EXPRS).map { inferType(it) }
+            Ty.Tuple(items)
+        }
         T.UNIT_EXPR -> Ty.Tuple(emptyList())
-        T.ARRAY_EXPR -> Ty.Slice(inferType(expr.child(RS_EXPRS)))
-        T.INDEX_EXPR -> indexType(inferType(expr.child(RS_EXPRS)))
-        T.BLOCK_EXPR, T.IF_EXPR -> blockType(expr.child(T.BLOCK))
-        T.MATCH_EXPR -> inferType(expr.child(T.MATCH_BODY)?.child(T.MATCH_ARM)?.child(RS_EXPRS))
-        T.MACRO_EXPR -> macroType(expr.child(T.MACRO_CALL))
+        T.ARRAY_EXPR -> {
+            val elem = inferTypeOfChild(expr)
+            Ty.Slice(elem)
+        }
+        T.INDEX_EXPR -> {
+            val indexed = inferTypeOfChild(expr)
+            indexType(indexed)
+        }
+        T.BLOCK_EXPR, T.IF_EXPR -> blockType(expr)
+        T.MATCH_EXPR -> {
+            val firstArm = expr.child(T.MATCH_BODY)?.child(T.MATCH_ARM)
+            inferTypeOfChild(firstArm)
+        }
+        T.MACRO_EXPR -> macroType(expr)
         else -> Ty.Unknown
+    }
+
+    /** The type of the expression child (one of [RS_EXPRS]) of [owner]. */
+    private fun inferTypeOfChild(owner: PsiElement?): Ty {
+        val expr = owner?.child(RS_EXPRS)
+        return inferType(expr)
     }
 
     private fun itemType(
@@ -431,7 +487,10 @@ object RsTypes {
                 is Ty.Adt -> {
                     assocType(t, "Iterator", "Item")?.let { return it }
                     assocType(t, "IntoIterator", "Item")?.let { return it }
-                    if (t.item.name == "Vec") return item(t.args.firstOrNull() ?: Ty.Unknown)
+                    if (t.item.name == "Vec") {
+                        val elem = t.args.firstOrNull() ?: Ty.Unknown
+                        return item(elem)
+                    }
                 }
                 else -> {}
             }
@@ -444,7 +503,10 @@ object RsTypes {
         val float = expr.child(T.FLOAT_LITERAL) != null
         return when {
             expr.child(T.STRING_LITERAL) != null || expr.child(T.RAW_STRING_LITERAL) != null -> Ty.Ref(Ty.Prim("str"))
-            expr.child(T.INTEGER_LITERAL) != null -> Ty.Prim(PRIMITIVES.firstOrNull { text.endsWith(it) && it != "str" } ?: "i32")
+            expr.child(T.INTEGER_LITERAL) != null -> {
+                val name = PRIMITIVES.firstOrNull { text.endsWith(it) && it != "str" } ?: "i32"
+                Ty.Prim(name)
+            }
             float && text.endsWith("f32") -> Ty.Prim("f32")
             float -> Ty.Prim("f64")
             expr.child(T.BOOL_LITERAL) != null -> Ty.Prim("bool")
@@ -453,10 +515,15 @@ object RsTypes {
         }
     }
 
-    private fun macroType(call: PsiElement?): Ty {
-        call ?: return Ty.Unknown
+    /** The type of a macro expression [expr]: `vec!` and `format!`. */
+    private fun macroType(expr: PsiElement): Ty {
+        val call = expr.child(T.MACRO_CALL) ?: return Ty.Unknown
         return when ((call.child(T.PATH) as RsPath?)?.identifier?.text) {
-            "vec" -> stdAdt(call, "Vec", listOf(inferType(call.child(T.VEC_MACRO_ARGUMENT)?.child(RS_EXPRS))))
+            "vec" -> {
+                val argument = call.child(T.VEC_MACRO_ARGUMENT)
+                val elem = inferTypeOfChild(argument)
+                stdAdt(call, "Vec", listOf(elem))
+            }
             "format" -> stdAdt(call, "String", emptyList())
             else -> Ty.Unknown
         }
@@ -465,7 +532,7 @@ object RsTypes {
     private fun methodsOn(
         ty: Ty,
         name: String,
-        project: com.intellij.openapi.project.Project,
+        project: Project,
     ): List<MethodHit> = when (ty) {
         is Ty.Adt -> implItemsFor(ty, name) + derivedTraitMethods(ty, name)
         is Ty.Param -> boundTraits(ty.param).flatMap { traitFns(it, name, Subst(self = ty)) }
@@ -503,14 +570,19 @@ object RsTypes {
         if (target.isA(T.TYPE_PARAMETER)) return subst[target] ?: Ty.Param(target)
         if (target.isA(T.TYPE_ALIAS)) {
             val params = target.child(T.TYPE_PARAMETER_LIST)?.children(T.TYPE_PARAMETER).orEmpty()
-            return ALIAS_GUARD.run(Ty.Unknown) { typeOf(target.child(RS_TYPES), subst + Subst(params.zip(args).toMap())) }
+            val bound = params.zip(args).toMap()
+            val aliasSubst = subst + Subst(bound)
+            return ALIAS_GUARD.run(Ty.Unknown) { typeOfChild(target, aliasSubst) }
         }
         return itemType(target, args)
     }
 
+    /** The bounds of [owner]'s `TYPE_PARAM_BOUNDS` (`T: A + B`, `trait B: A`, `where T: A`). */
+    private fun polybounds(owner: PsiElement): List<PsiElement> = owner.child(T.TYPE_PARAM_BOUNDS)?.children(T.POLYBOUND).orEmpty()
+
     private fun primitiveImpls(
         ty: Ty,
-        project: com.intellij.openapi.project.Project,
+        project: Project,
     ): List<PsiElement> {
         val key = when (ty) {
             is Ty.Prim -> ty.name
@@ -520,24 +592,31 @@ object RsTypes {
         return RsImplIndex.find(project, key)
     }
 
+    /** The return type of the function [fn]. */
+    private fun returnType(
+        fn: PsiElement,
+        subst: Subst,
+    ): Ty {
+        val ret = fn.child(T.RET_TYPE)
+        return typeOfChild(ret, subst)
+    }
+
     private fun scrutineeType(pat: PsiElement): Ty? {
         var p: PsiElement? = pat.parent
         while (p != null && p.isAny(RS_PATS)) p = p.parent
         return when (p?.elementType) {
-            T.LET_EXPR, T.LET_DECL -> inferType(p.child(RS_EXPRS))
-            T.MATCH_ARM -> inferType(p.parent?.parent?.takeIf { it.isA(T.MATCH_EXPR) }?.child(RS_EXPRS))
+            T.LET_EXPR, T.LET_DECL -> inferTypeOfChild(p)
+            T.MATCH_ARM -> {
+                val match = p.parent?.parent?.takeIf { it.isA(T.MATCH_EXPR) }
+                inferTypeOfChild(match)
+            }
             else -> null
         }
     }
 
-    private fun selfParameter(fn: PsiElement): PsiElement? = fn.child(T.VALUE_PARAMETER_LIST)?.child(T.SELF_PARAMETER)
-
     private fun selfParamType(self: PsiElement): Ty {
         val impl = self.ancestor(T.IMPL_ITEM)
-        val base: Ty = when {
-            impl != null -> typeOf(impl.child(RS_TYPES))
-            else -> self.ancestor(T.TRAIT_ITEM)?.let { Ty.Dyn(listOf(it)) } ?: Ty.Unknown
-        }
+        val base = if (impl != null) typeOfChild(impl) else self.ancestor(T.TRAIT_ITEM)?.let { Ty.Dyn(listOf(it)) } ?: Ty.Unknown
         self.child(RS_TYPES)?.let { return typeOf(it, Subst(self = base)) }
         if (self.child(T.AND) != null) return Ty.Ref(base)
         return base
@@ -563,19 +642,18 @@ object RsTypes {
         val own = functionsNamed(trait, name)
         if (own.isNotEmpty()) return own.map { MethodHit(it, subst) }
         // Supertraits: `trait A: B`
-        return traitsOf(trait.child(T.TYPE_PARAM_BOUNDS)?.children(T.POLYBOUND).orEmpty()).flatMap { traitFns(it, name, subst, seen) }
+        val bounds = polybounds(trait)
+        return traitsOf(bounds).flatMap { traitFns(it, name, subst, seen) }
     }
 
     private fun traitOf(impl: PsiElement): PsiElement? {
-        return traitPath(impl)?.let { NameResolver.resolvePath(it) }?.firstOrNull { it.isA(T.TRAIT_ITEM) }
+        return impl.traitPath?.let { NameResolver.resolvePath(it) }?.firstOrNull { it.isA(T.TRAIT_ITEM) }
     }
-
-    private fun traitPath(impl: PsiElement): RsPath? = impl.child(T.TRAIT_REF)?.child(T.PATH) as RsPath?
 
     /** The traits that `Trait` bounds (`T: A + B`, `dyn A + B`) name. */
     private fun traitsOf(polybounds: List<PsiElement>): List<PsiElement> {
         return polybounds
-            .mapNotNull { it.child(T.BOUND)?.child(T.TRAIT_REF)?.child(T.PATH) as RsPath? }
+            .mapNotNull { it.child(T.BOUND)?.traitPath }
             .flatMap { NameResolver.resolvePath(it) }
             .filter { it.isA(T.TRAIT_ITEM) }
     }
@@ -584,6 +662,15 @@ object RsTypes {
         path: RsPath?,
         subst: Subst = Subst(),
     ): List<Ty> = path?.child(T.TYPE_ARGUMENT_LIST)?.children(RS_TYPES).orEmpty().map { typeOf(it, subst) }
+
+    /** The type of the type child (one of [RS_TYPES]) of [owner]. */
+    private fun typeOfChild(
+        owner: PsiElement?,
+        subst: Subst = Subst(),
+    ): Ty {
+        val ref = owner?.child(RS_TYPES)
+        return typeOf(ref, subst)
+    }
 
     private fun unify(
         pattern: Ty,
@@ -605,16 +692,16 @@ object RsTypes {
         return adt.args.firstOrNull() ?: Ty.Unknown
     }
 
-    /** Type of the value a path denotes (binding, fn item, const, unit struct/variant). */
-    private fun valueType(
-        target: PsiElement?,
-        path: RsPath,
-    ): Ty = when (target?.elementType) {
-        T.PAT_BINDING -> bindingType(target as RsPatBinding)
-        T.SELF_PARAMETER -> selfParamType(target)
-        T.CONSTANT -> typeOf(target.child(RS_TYPES))
-        T.STRUCT_ITEM, T.ENUM_VARIANT -> variantOrItemType(target, path)
-        else -> Ty.Unknown
+    /** Type of the value [path] denotes (binding, fn item, const, unit struct/variant). */
+    private fun valueType(path: RsPath): Ty {
+        val target = NameResolver.resolvePath(path).firstOrNull()
+        return when (target?.elementType) {
+            T.PAT_BINDING -> bindingType(target as RsPatBinding)
+            T.SELF_PARAMETER -> selfParamType(target)
+            T.CONSTANT -> typeOfChild(target)
+            T.STRUCT_ITEM, T.ENUM_VARIANT -> variantOrItemType(target, path)
+            else -> Ty.Unknown
+        }
     }
 
     private fun variantOrItemType(
@@ -622,8 +709,11 @@ object RsTypes {
         path: RsPath,
     ): Ty = when (target.elementType) {
         T.ENUM_VARIANT -> (target.ancestor(T.ENUM_ITEM) as RsNamedElement?)?.let { Ty.Adt(it, emptyList()) } ?: Ty.Unknown
-        T.STRUCT_ITEM -> Ty.Adt(target as RsNamedElement, typeArguments(path))
-        T.TYPE_ALIAS -> typeOf(target.child(RS_TYPES))
+        T.STRUCT_ITEM -> {
+            val args = typeArguments(path)
+            Ty.Adt(target as RsNamedElement, args)
+        }
+        T.TYPE_ALIAS -> typeOfChild(target)
         else -> Ty.Unknown
     }
 

@@ -60,18 +60,6 @@ class DartFindUsagesProvider : LiteFindUsagesProvider(::DartLexer, TokenSet.crea
 
 /** Structure only (no resolve): declarations, called names, types and constructor calls, members after a dot, annotations, and the keywords Dart also accepts as names. */
 class DartHighlightingAnnotator : Annotator {
-    private companion object {
-        val FUNCTIONS = setOf(
-            T.FACTORY_CONSTRUCTOR_DECLARATION,
-            T.FUNCTION_DECLARATION_WITH_BODY,
-            T.FUNCTION_DECLARATION_WITH_BODY_OR_NATIVE,
-            T.GETTER_DECLARATION,
-            T.METHOD_DECLARATION,
-            T.NAMED_CONSTRUCTOR_DECLARATION,
-            T.SETTER_DECLARATION,
-        )
-    }
-
     override fun annotate(
         element: PsiElement,
         holder: AnnotationHolder,
@@ -87,7 +75,7 @@ class DartHighlightingAnnotator : Annotator {
     private fun declarationColor(name: DartName): TextAttributesKey? = when (name.declaration.elementType) {
         in DartResolver.CLASSES, T.EXTENSION_DECLARATION, T.FUNCTION_TYPE_ALIAS, T.TYPE_PARAMETER -> DartColors.CLASS
         T.ENUM_CONSTANT_DECLARATION -> DartColors.CONSTANT
-        in FUNCTIONS -> DartColors.FUNCTION_DECL
+        in DartResolver.FUNCTIONS -> DartColors.FUNCTION_DECL
         T.SIMPLE_FORMAL_PARAMETER, T.FUNCTION_FORMAL_PARAMETER -> DartColors.PARAMETER
         T.VAR_ACCESS_DECLARATION, T.VAR_DECLARATION_LIST_PART -> DartColors.FIELD.takeIf { !name.isLocal }
         else -> null
@@ -104,7 +92,7 @@ class DartHighlightingAnnotator : Annotator {
      * written like a type (`Text`, `_BadgeState`, `T`) is one: a constructor call, a static access (`Colors.blue`).
      */
     private fun referenceColor(ref: DartRef): TextAttributesKey? {
-        val top = generateSequence<PsiElement>(ref) { e -> e.parent.takeIf { it.isA(T.REFERENCE_EXPRESSION) } }.last()
+        val top = ref.outermost
         val owner = top.parent
         val afterDot = ref.parent.isA(T.REFERENCE_EXPRESSION) && ref.parent.lastChild == ref
         val tail = ref == top || (ref.parent == top && afterDot)
@@ -192,8 +180,8 @@ class DartRenameProcessor : RenamePsiElementProcessor() {
         scope: SearchScope,
     ) {
         val owner = (element as? DartName)?.declaration ?: return
-        val members = (owner.child(T.CLASS_BODY)?.child(T.CLASS_MEMBERS) ?: owner.child(T.CLASS_MEMBERS))?.children.orEmpty()
-        members
+        DartResolver
+            .classMembers(owner)
             .filter { it.isA(T.METHOD_DECLARATION) || it.isA(T.NAMED_CONSTRUCTOR_DECLARATION) || it.isA(T.FACTORY_CONSTRUCTOR_DECLARATION) }
             .mapNotNull { it.child(T.COMPONENT_NAME) }
             .filter { it.text == element.text }
@@ -210,22 +198,21 @@ class DartSyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = DartLexer()
 
     override fun getTokenHighlights(type: IElementType): Array<TextAttributesKey> {
-        return pack(
-            when (type) {
-                in S.RESERVED_WORDS -> DartColors.KEYWORD
-                S.SINGLE_LINE_COMMENT -> DartColors.LINE_COMMENT
-                S.MULTI_LINE_COMMENT -> DartColors.BLOCK_COMMENT
-                S.SINGLE_LINE_DOC_COMMENT, S.MULTI_LINE_DOC_COMMENT -> DartColors.DOC_COMMENT
-                in S.STRINGS -> DartColors.STRING
-                T.SHORT_TEMPLATE_ENTRY_START, T.LONG_TEMPLATE_ENTRY_START, T.LONG_TEMPLATE_ENTRY_END -> DartColors.TEMPLATE
-                T.NUMBER, T.HEX_NUMBER -> DartColors.NUMBER
-                T.LBRACE, T.RBRACE -> DartColors.BRACES
-                T.LPAREN, T.RPAREN -> DartColors.PARENS
-                T.LBRACKET, T.RBRACKET -> DartColors.BRACKETS
-                in S.OPERATORS -> DartColors.OPERATOR
-                else -> null
-            },
-        )
+        val key = when (type) {
+            in S.RESERVED_WORDS -> DartColors.KEYWORD
+            S.SINGLE_LINE_COMMENT -> DartColors.LINE_COMMENT
+            S.MULTI_LINE_COMMENT -> DartColors.BLOCK_COMMENT
+            S.SINGLE_LINE_DOC_COMMENT, S.MULTI_LINE_DOC_COMMENT -> DartColors.DOC_COMMENT
+            in S.STRINGS -> DartColors.STRING
+            T.SHORT_TEMPLATE_ENTRY_START, T.LONG_TEMPLATE_ENTRY_START, T.LONG_TEMPLATE_ENTRY_END -> DartColors.TEMPLATE
+            T.NUMBER, T.HEX_NUMBER -> DartColors.NUMBER
+            T.LBRACE, T.RBRACE -> DartColors.BRACES
+            T.LPAREN, T.RPAREN -> DartColors.PARENS
+            T.LBRACKET, T.RBRACKET -> DartColors.BRACKETS
+            in S.OPERATORS -> DartColors.OPERATOR
+            else -> null
+        }
+        return pack(key)
     }
 }
 

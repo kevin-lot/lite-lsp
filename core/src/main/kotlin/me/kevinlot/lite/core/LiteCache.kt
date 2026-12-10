@@ -1,8 +1,10 @@
 package me.kevinlot.lite.core
 
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectRootModificationTracker
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.ModificationTracker
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
@@ -23,8 +25,8 @@ interface LibraryOracle {
      * Default: none, the project's library roots already cover them.
      */
     fun isLibraryFile(
-        project: com.intellij.openapi.project.Project,
-        file: com.intellij.openapi.vfs.VirtualFile,
+        project: Project,
+        file: VirtualFile,
     ): Boolean = false
 }
 
@@ -70,7 +72,16 @@ object LiteCache {
         key: Key<CachedValue<T>>,
         oracle: LibraryOracle,
         compute: () -> T,
-    ): T = CachedValuesManager.getCachedValue(e, key) { CachedValueProvider.Result.create(compute(), *dependencies(e, oracle)) }
+    ): T {
+        return CachedValuesManager.getCachedValue(
+            e,
+            key,
+        ) {
+            val value = compute()
+            val trackers = dependencies(e, oracle)
+            CachedValueProvider.Result.create(value, *trackers)
+        }
+    }
 
     /**
      * Like [cached], but a computation that needs its own result (`val x = x.y`, cyclic imports)

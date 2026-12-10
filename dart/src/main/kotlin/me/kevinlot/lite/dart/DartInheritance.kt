@@ -40,7 +40,8 @@ class DartOverrideRenameProcessor : LiteOverrideRenameProcessor(DartInheritance)
         newName: String,
         allRenames: MutableMap<PsiElement, String>,
     ) {
-        val pair = listOfNotNull(element as? DartName).flatMap { listOf(it) + DartInheritance.twins(it) }
+        val name = element as? DartName ?: return
+        val pair = listOf(name) + DartInheritance.twins(name)
         val chain = pair.flatMap { listOf(it) + DartInheritance.overriders(it, it.useScope) }.flatMap {
             listOf(it) + DartInheritance.twins(it)
         }
@@ -57,7 +58,8 @@ object DartInheritance : LiteHierarchy {
     /** Every member [member] overrides, up to the top of its chain. */
     fun ancestors(member: DartName): Set<PsiElement> {
         val seen = LinkedHashSet<PsiElement>()
-        val queue = ArrayDeque<PsiElement>(overridden(member))
+        val direct = overridden(member)
+        val queue = ArrayDeque<PsiElement>(direct)
         while (queue.isNotEmpty()) {
             val next = queue.removeFirst()
             if (seen.add(next)) queue += overridden(next)
@@ -183,7 +185,8 @@ object DartInheritance : LiteHierarchy {
         val found = LinkedHashSet<DartName>()
         val queue = ArrayDeque(listOf(type))
         while (queue.isNotEmpty()) {
-            val direct = ReferencesSearch.search(queue.removeFirst(), scope).findAll().mapNotNull { inheritorAt(it.element) }
+            val next = queue.removeFirst()
+            val direct = ReferencesSearch.search(next, scope).findAll().mapNotNull { inheritorAt(it.element) }
             queue += direct.filter(found::add)
         }
         return found.toList()
