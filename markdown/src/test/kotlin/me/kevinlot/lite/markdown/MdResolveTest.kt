@@ -22,7 +22,7 @@ class MdResolveTest : MdTestCase() {
         val file = myFixture.configureByText("a.md", "````md\n```sh\nls\n```\n````\n# After\n")
         val block = PsiTreeUtil.findChildrenOfType(file, MdCodeBlock::class.java).single()
         assertEquals("md", block.info)
-        assertEquals("```sh\nls\n```\n", block.codeRange?.substring(block.text))
+        assertEquals("```sh\nls\n```\n", block.codeRanges.joinToString("") { it.substring(block.text) })
         assertEquals(listOf("After"), PsiTreeUtil.findChildrenOfType(file, MdHeader::class.java).map { it.name })
     }
 

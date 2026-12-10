@@ -11,6 +11,7 @@ import com.intellij.psi.PsiManager
 import me.kevinlot.lite.core.LibraryOracle
 import me.kevinlot.lite.qml.QmlFile
 import me.kevinlot.lite.qml.psi.QmlObject
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /** A module's `qmldir`: its QML types, singletons, implied imports and type-info files. */
@@ -33,7 +34,7 @@ object QmlDirs {
         val singletons = HashSet<String>()
         val imports = mutableListOf<String>()
         val typeInfo = mutableListOf<String>()
-        String(file.contentsToByteArray(), Charsets.UTF_8).lineSequence().map { it.trim() }.forEach { line ->
+        file.contentsToByteArray().toString(Charsets.UTF_8).lineSequence().map { it.trim() }.forEach { line ->
             val words = line.split(SPACES)
             when (words.firstOrNull()) {
                 "typeinfo" -> words.getOrNull(1)?.let { typeInfo += it }
@@ -91,7 +92,9 @@ object QmlEnvironment {
         if (uri == "qs" || uri.startsWith("qs.")) {
             val root = quickshellRoot(from, project) ?: return emptyList()
             if (uri == "qs") return listOf(root)
-            return listOfNotNull(root.findFileByRelativePath(rel.removePrefix("qs/")))
+            val path = rel.removePrefix("qs/")
+            val dir = root.findFileByRelativePath(path)
+            return listOfNotNull(dir)
         }
         val content = ProjectFileIndex.getInstance(project).getContentRootForFile(from)
         return (importPaths + listOfNotNull(content)).mapNotNull { it.findFileByRelativePath(rel)?.takeIf { d -> d.isDirectory } }
@@ -103,10 +106,7 @@ object QmlEnvironment {
         project: Project,
     ): VirtualFile? {
         val bound = ProjectFileIndex.getInstance(project).getContentRootForFile(from)
-        var dir: VirtualFile? = when {
-            from.isDirectory -> from
-            else -> from.parent
-        }
+        var dir: VirtualFile? = if (from.isDirectory) from else from.parent
         while (dir != null) {
             if (dir.findChild("shell.qml") != null) return dir
             if (dir == bound) return null
@@ -152,24 +152,20 @@ object QmlTypeInfo {
         return QmlTypes.components(file)[cppName]
     }
 
-    private fun registry(): Map<String, String> {
-        return byName
-        ?:
-        synchronized(
-            this,
-        ) {
-            byName
-                ?:
-                HashMap<String, String>()
-                    .also { out ->
-                        // plain files: the import paths hold thousands of files the VFS does not need to know
-                        for (root in QmlEnvironment.importPaths) {
-                            java.io.File(root.path).walkTopDown().filter { it.isFile && it.name.endsWith(".qmltypes") }.forEach { f ->
-                                COMPONENT_NAME.findAll(f.readText()).forEach { out.putIfAbsent(it.groupValues[1], f.path) }
-                            }
-                        }
-                    }
-                    .also { byName = it }
+    @Synchronized
+    private fun load(): Map<String, String> {
+        byName?.let { return it }
+        val out = HashMap<String, String>()
+        // plain files: the import paths hold thousands of files the VFS does not need to know
+        for (root in QmlEnvironment.importPaths) {
+            File(root.path).walkTopDown().filter { it.isFile && it.name.endsWith(".qmltypes") }.forEach { f ->
+                val text = f.readText()
+                COMPONENT_NAME.findAll(text).forEach { out.putIfAbsent(it.groupValues[1], f.path) }
+            }
         }
+        byName = out
+        return out
     }
+
+    private fun registry(): Map<String, String> = byName ?: load()
 }

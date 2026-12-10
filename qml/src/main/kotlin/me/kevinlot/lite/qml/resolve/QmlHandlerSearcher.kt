@@ -3,10 +3,10 @@ package me.kevinlot.lite.qml.resolve
 import com.intellij.openapi.application.QueryExecutorBase
 import com.intellij.openapi.application.ReadAction
 import com.intellij.psi.PsiReference
-import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.UsageSearchContext
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.util.Processor
+import me.kevinlot.lite.core.restrictedScope
 import me.kevinlot.lite.qml.QmlFileType
 import me.kevinlot.lite.qml.psi.QmlNamed
 import me.kevinlot.lite.qml.parser.QmlElementTypes as Q
@@ -29,10 +29,7 @@ class QmlHandlerSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.Sear
                 else -> emptyList()
             }
         }
-        val scope = when (val s = params.effectiveSearchScope) {
-            is GlobalSearchScope -> GlobalSearchScope.getScopeRestrictedByFileTypes(s, QmlFileType)
-            else -> s
-        }
+        val scope = restrictedScope(params.effectiveSearchScope, QmlFileType)
         words.forEach { params.optimizer.searchWord(it, scope, UsageSearchContext.IN_CODE, true, target) }
     }
 }
