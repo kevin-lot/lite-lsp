@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="Look for the OSV advisories of the locked dependencies (the CI runs it too)"
+set -o errexit -o nounset -o pipefail
+
+# Each gradle.lockfile, not the test projects of playground/ and not Hardening (its lockfiles
+# hold only the tools of its checks). osv-scanner.toml lists the accepted advisories.
+osv-scanner scan source --config=osv-scanner.toml --recursive --x-exclude=playground --x-exclude=tools/hardening .

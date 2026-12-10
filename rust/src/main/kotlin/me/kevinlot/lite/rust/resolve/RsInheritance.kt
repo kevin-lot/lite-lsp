@@ -9,12 +9,11 @@ import me.kevinlot.lite.core.LiteHierarchy
 import me.kevinlot.lite.core.LiteImplementationSearcher
 import me.kevinlot.lite.core.LiteOverrideRenameProcessor
 import me.kevinlot.lite.core.isA
-import me.kevinlot.lite.rust.psi.RS_TYPES
 import me.kevinlot.lite.rust.psi.RsNamedElement
-import me.kevinlot.lite.rust.psi.RsPath
 import me.kevinlot.lite.rust.psi.child
 import me.kevinlot.lite.rust.psi.elementType
 import me.kevinlot.lite.rust.psi.isAny
+import me.kevinlot.lite.rust.psi.traitPath
 import me.kevinlot.lite.rust.types.RsTypes
 import me.kevinlot.lite.rust.psi.RsElementTypes as T
 
@@ -35,7 +34,7 @@ object RsInheritance : LiteHierarchy {
         scope: SearchScope,
     ): List<PsiElement> = when (type.elementType) {
         T.ENUM_ITEM, T.STRUCT_ITEM -> {
-            NameResolver.implsOf(type).filter { type in RsTypes.typeTargets(it.child(RS_TYPES)) && PsiSearchScopeUtil.isInScope(scope, it) }
+            NameResolver.implsOf(type).filter { type in RsTypes.typeTargetsOfChild(it) && PsiSearchScopeUtil.isInScope(scope, it) }
         }
         T.TRAIT_ITEM -> traitInheritors(type, scope)
         else -> emptyList()
@@ -46,7 +45,7 @@ object RsInheritance : LiteHierarchy {
     override fun overridden(member: PsiElement): List<PsiElement> {
         if (!implementsTrait(member)) return emptyList()
         val name = (member as? RsNamedElement)?.name ?: return emptyList()
-        val path = ownerOf(member)?.child(T.TRAIT_REF)?.child(T.PATH) as? RsPath ?: return emptyList()
+        val path = ownerOf(member)?.traitPath ?: return emptyList()
         return NameResolver
             .resolvePath(path)
             .filter { it.isA(T.TRAIT_ITEM) }
@@ -95,9 +94,14 @@ object RsInheritance : LiteHierarchy {
         trait: PsiElement,
         scope: SearchScope,
     ): List<PsiElement> {
-        val found = LinkedHashSet(direct(trait, scope))
-        val queue = ArrayDeque(found.filter { it.isA(T.TRAIT_ITEM) })
-        while (queue.isNotEmpty()) queue += direct(queue.removeFirst(), scope).filter { it.isA(T.TRAIT_ITEM) && found.add(it) }
+        val inheritors = direct(trait, scope)
+        val found = LinkedHashSet(inheritors)
+        val subTraits = found.filter { it.isA(T.TRAIT_ITEM) }
+        val queue = ArrayDeque(subTraits)
+        while (queue.isNotEmpty()) {
+            val next = queue.removeFirst()
+            queue += direct(next, scope).filter { it.isA(T.TRAIT_ITEM) && found.add(it) }
+        }
         return found.filter { it != trait }
     }
 }

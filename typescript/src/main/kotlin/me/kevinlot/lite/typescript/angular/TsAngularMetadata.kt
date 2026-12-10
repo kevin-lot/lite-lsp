@@ -75,12 +75,12 @@ object AngularMetadata {
         val host = HOST.findAll(metadata).firstOrNull { at in it.range }
         val owner = host?.let { directive(cls, it) ?: return null } ?: cls
         val input = list.groupValues[1] == "inputs"
-        val member = when (host) {
-            null -> member(owner, name.value)
-            else -> declared(owner).firstOrNull { it.name == name.value && it.input == input && it.member.name == name.value }?.member
+        val found = if (host == null) {
+            member(owner, name.value)
+        } else {
+            declared(owner).firstOrNull { it.name == name.value && it.input == input && it.member.name == name.value }?.member
         }
-        ?:
-        return null
+        val member = found ?: return null
         return member to TextRange(name.range.first, name.range.last + 1)
     }
 

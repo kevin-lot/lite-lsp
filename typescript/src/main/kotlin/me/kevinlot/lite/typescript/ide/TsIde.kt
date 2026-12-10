@@ -72,7 +72,21 @@ class TsFindUsagesProvider : LiteFindUsagesProvider({ TsLexer() }, TokenSet.crea
 /** Structural coloring: contextual keywords, declarations, calls, JSX, types (type parameters and the file's interfaces told apart). No resolve, cheap. */
 class TsHighlightingAnnotator : Annotator {
     private companion object {
-        val PRIMITIVE_TYPES = setOf("string", "number", "boolean", "bigint", "symbol", "object", "any", "unknown", "never", "undefined")
+        val DECLARATION_COLORS = mapOf<IElementType, TextAttributesKey>(
+            E.CLASS_DECLARATION to TsColors.CLASS,
+            E.CLASS_EXPRESSION to TsColors.CLASS,
+            E.ENUM_DECLARATION to TsColors.CLASS,
+            E.TYPE_ALIAS to TsColors.CLASS,
+            E.NAMESPACE_DECLARATION to TsColors.CLASS,
+            E.INTERFACE_DECLARATION to TsColors.INTERFACE,
+            E.TYPE_PARAMETER to TsColors.TYPE_PARAMETER,
+            E.FUNCTION_DECLARATION to TsColors.FUNCTION_DECL,
+            E.FUNCTION_EXPRESSION to TsColors.FUNCTION_DECL,
+            E.METHOD to TsColors.METHOD_DECL,
+            E.PROPERTY to TsColors.PROPERTY,
+            E.PARAMETER to TsColors.PARAMETER,
+        )
+        val PRIMITIVE_TYPES = TsReferenceExpr.BUILTIN_TYPES - "void"
     }
 
     override fun annotate(
@@ -83,19 +97,10 @@ class TsHighlightingAnnotator : Annotator {
         when {
             // A host language (QML) reusing these tokens colors its own keywords.
             t == T.SOFT_KEYWORD -> if (element.parent?.language?.isKindOf(TsLanguage) != false) holder.color(element, TsColors.KEYWORD)
-            t == E.CLASS_DECLARATION ||
-                t == E.CLASS_EXPRESSION ||
-                t == E.ENUM_DECLARATION ||
-                t == E.TYPE_ALIAS ||
-                t == E.NAMESPACE_DECLARATION -> holder.color((element as TsNamedDecl).nameIdentifier, TsColors.CLASS)
-            t == E.INTERFACE_DECLARATION -> holder.color((element as TsNamedDecl).nameIdentifier, TsColors.INTERFACE)
-            t == E.TYPE_PARAMETER -> holder.color((element as TsNamedDecl).nameIdentifier, TsColors.TYPE_PARAMETER)
-            t == E.FUNCTION_DECLARATION || t == E.FUNCTION_EXPRESSION -> {
-                holder.color((element as TsNamedDecl).nameIdentifier, TsColors.FUNCTION_DECL)
+            t in DECLARATION_COLORS -> {
+                val color = DECLARATION_COLORS.getValue(t)
+                holder.color((element as TsNamedDecl).nameIdentifier, color)
             }
-            t == E.METHOD -> holder.color((element as TsNamedDecl).nameIdentifier, TsColors.METHOD_DECL)
-            t == E.PROPERTY -> holder.color((element as TsNamedDecl).nameIdentifier, TsColors.PROPERTY)
-            t == E.PARAMETER -> holder.color((element as TsNamedDecl).nameIdentifier, TsColors.PARAMETER)
             t == E.DECORATOR -> holder.color(element, TsColors.DECORATOR)
             t == E.JSX_ATTRIBUTE -> holder.color(element.firstChild, TsColors.JSX_ATTRIBUTE)
             element is TsReferenceExpr -> reference(element, holder)
@@ -120,7 +125,7 @@ class TsHighlightingAnnotator : Annotator {
         name: String,
     ): Boolean {
         return generateSequence(ref.parent) { it.parent }.takeWhile { it !is PsiFile }.any { scope ->
-            (scope as? TsElement)?.child(E.TYPE_PARAMETER_LIST)?.children?.any { it is TsNamedDecl && it.name == name } == true
+            (scope as? TsElement)?.typeParameters?.any { it.name == name } == true
         }
     }
 
@@ -167,25 +172,24 @@ class TsSyntaxHighlighter(
     override fun getHighlightingLexer(): Lexer = TsLexer(jsx)
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
-        return pack(
-            when (t) {
-                in T.KEYWORD_SET -> TsColors.KEYWORD
-                T.NUMBER -> TsColors.NUMBER
-                T.STRING, T.TEMPLATE_FULL, T.TEMPLATE_HEAD, T.TEMPLATE_MIDDLE, T.TEMPLATE_TAIL -> TsColors.STRING
-                T.REGEX -> TsColors.REGEX
-                T.LINE_COMMENT -> TsColors.LINE_COMMENT
-                T.BLOCK_COMMENT -> TsColors.BLOCK_COMMENT
-                T.DOC_COMMENT -> TsColors.DOC_COMMENT
-                T.LBRACE, T.RBRACE -> TsColors.BRACES
-                T.LBRACKET, T.RBRACKET -> TsColors.BRACKETS
-                T.LPAR, T.RPAR -> TsColors.PARENTHESES
-                T.COMMA -> TsColors.COMMA
-                T.SEMICOLON -> TsColors.SEMICOLON
-                T.DOT -> TsColors.DOT
-                in T.OPERATORS -> TsColors.OPERATOR
-                else -> null
-            },
-        )
+        val color = when (t) {
+            in T.KEYWORD_SET -> TsColors.KEYWORD
+            T.NUMBER -> TsColors.NUMBER
+            in T.STRINGS -> TsColors.STRING
+            T.REGEX -> TsColors.REGEX
+            T.LINE_COMMENT -> TsColors.LINE_COMMENT
+            T.BLOCK_COMMENT -> TsColors.BLOCK_COMMENT
+            T.DOC_COMMENT -> TsColors.DOC_COMMENT
+            T.LBRACE, T.RBRACE -> TsColors.BRACES
+            T.LBRACKET, T.RBRACKET -> TsColors.BRACKETS
+            T.LPAR, T.RPAR -> TsColors.PARENTHESES
+            T.COMMA -> TsColors.COMMA
+            T.SEMICOLON -> TsColors.SEMICOLON
+            T.DOT -> TsColors.DOT
+            in T.OPERATORS -> TsColors.OPERATOR
+            else -> null
+        }
+        return pack(color)
     }
 }
 
@@ -193,7 +197,10 @@ class TsSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
     override fun getSyntaxHighlighter(
         project: Project?,
         virtualFile: VirtualFile?,
-    ): SyntaxHighlighter = TsSyntaxHighlighter(TsFile.hasJsx(virtualFile?.name))
+    ): SyntaxHighlighter {
+        val jsx = TsFile.hasJsx(virtualFile?.name)
+        return TsSyntaxHighlighter(jsx)
+    }
 }
 
 object TsColors {

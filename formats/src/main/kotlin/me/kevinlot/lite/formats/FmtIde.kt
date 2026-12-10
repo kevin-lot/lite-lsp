@@ -1,7 +1,6 @@
 package me.kevinlot.lite.formats
 
 import com.intellij.lang.BracePair
-import com.intellij.lang.Commenter
 import com.intellij.lang.PairedBraceMatcher
 import com.intellij.lang.cacheBuilder.DefaultWordsScanner
 import com.intellij.lang.cacheBuilder.WordsScanner
@@ -17,6 +16,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
+import me.kevinlot.lite.core.LiteCommenter
 
 open class FmtBraceMatcher(
     format: Format,
@@ -52,18 +52,8 @@ open class FmtBraceMatcher(
 }
 
 open class FmtCommenter(
-    private val format: Format,
-) : Commenter {
-    override fun getBlockCommentPrefix() = format.blockComment?.first
-
-    override fun getBlockCommentSuffix() = format.blockComment?.second
-
-    override fun getCommentedBlockCommentPrefix(): String? = null
-
-    override fun getCommentedBlockCommentSuffix(): String? = null
-
-    override fun getLineCommentPrefix() = format.lineComment
-}
+    format: Format,
+) : LiteCommenter(format.lineComment, format.blockComment)
 
 open class FmtFindUsagesProvider(
     private val format: Format,

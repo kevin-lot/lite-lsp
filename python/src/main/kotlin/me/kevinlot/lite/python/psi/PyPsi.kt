@@ -7,10 +7,12 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiReference
+import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.IncorrectOperationException
+import me.kevinlot.lite.core.localUseScope
 import me.kevinlot.lite.python.parser.PyFile
 import me.kevinlot.lite.python.resolve.PyInheritance
 import me.kevinlot.lite.python.resolve.PyNameReference
@@ -26,6 +28,12 @@ open class PyElement(
     node: ASTNode,
 ) : ASTWrapperPsiElement(node) {
     fun child(type: IElementType): PsiElement? = node.findChildByType(type)?.psi
+
+    /** `a.b`: the last name of a dotted name. */
+    protected fun lastIdentifier(): PsiElement? = node.getChildren(IDENTIFIERS).lastOrNull()?.psi
+
+    /** `a` in `a.b`, null without a dot. */
+    protected fun qualifierBeforeDot(): PsiElement? = node.findChildByType(T.DOT)?.let { children.firstOrNull { c -> c is PyElement } }
 }
 
 /** def, class, parameter, assignment target, import alias, type parameter. */
@@ -56,25 +64,23 @@ open class PyNamedDecl(
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
 
     /** Parameters and locals are only visible in their function/lambda/comprehension. */
-    override fun getUseScope(): com.intellij.psi.search.SearchScope {
+    override fun getUseScope(): SearchScope {
         val container = when {
             this is PyClass || (this as? PyTarget)?.qualifier != null -> null
             node.elementType == E.NAMED_PARAMETER -> {
                 PsiTreeUtil.getParentOfType(this, PyFunction::class.java, true)
                 ?:
-                PsiTreeUtil.findFirstParent(
-                    this,
-                ) {
-                    it.node?.elementType == me.kevinlot.lite.python.upstream.PyElementTypes.LAMBDA_EXPRESSION
-                }
+                PsiTreeUtil.findFirstParent(this) { it.node?.elementType == E.LAMBDA_EXPRESSION }
             }
             else -> PsiTreeUtil.getParentOfType(this, PyFunction::class.java, true)?.takeIf { this !is PyFunction || it != parent?.parent }
         }
-        return me.kevinlot.lite.core.localUseScope(container) ?: super.getUseScope()
+        return localUseScope(container) ?: super.getUseScope()
     }
 
     override fun setName(name: String): PsiElement {
-        nameIdentifier?.replace(PyPsiFactory(project).identifier(name)) ?: throw IncorrectOperationException("No name")
+        val identifier = nameIdentifier ?: throw IncorrectOperationException("No name")
+        val renamed = PyPsiFactory(project).identifier(name)
+        identifier.replace(renamed)
         return this
     }
 }
@@ -96,7 +102,7 @@ class PyFunction(
 ) : PyNamedDecl(node) {
     val body: PsiElement? get() = child(E.STATEMENT_LIST)
 
-    val containingClass: PyClass? get() = (parent?.parent as? PyClass)
+    val containingClass: PyClass? get() = parent?.parent as? PyClass
     val decorators: List<String>
         get() = (child(E.DECORATOR_LIST) as? PyElement)?.children.orEmpty().mapNotNull { d ->
             d.children.firstOrNull { it is PyReferenceExpr }?.text
@@ -139,9 +145,8 @@ class PyPsiFactory(
     }
 
     fun identifier(name: String): PsiElement {
-        return PsiTreeUtil.findChildOfType(file("def $name(): pass"), PyFunction::class.java)?.nameIdentifier
-        ?:
-        throw IncorrectOperationException(name)
+        val dummy = file("def $name(): pass")
+        return PsiTreeUtil.findChildOfType(dummy, PyFunction::class.java)?.nameIdentifier ?: throw IncorrectOperationException(name)
     }
 
     fun statement(text: String): PsiElement = file(text).firstChild
@@ -151,8 +156,8 @@ class PyPsiFactory(
 class PyReferenceExpr(
     node: ASTNode,
 ) : PyElement(node) {
-    val nameElement: PsiElement? get() = node.getChildren(IDENTIFIERS).lastOrNull()?.psi
-    val qualifier: PsiElement? get() = node.findChildByType(T.DOT)?.let { children.firstOrNull { c -> c is PyElement } }
+    val nameElement: PsiElement? get() = lastIdentifier()
+    val qualifier: PsiElement? get() = qualifierBeforeDot()
     val referencedName: String? get() = nameElement?.text
 
     override fun getReference(): PsiReference? = nameElement?.let { PyNameReference(this) }
@@ -162,9 +167,9 @@ class PyReferenceExpr(
 class PyTarget(
     node: ASTNode,
 ) : PyNamedDecl(node) {
-    val qualifier: PsiElement? get() = node.findChildByType(T.DOT)?.let { children.firstOrNull { c -> c is PyElement } }
+    val qualifier: PsiElement? get() = qualifierBeforeDot()
 
-    override fun getNameIdentifier(): PsiElement? = node.getChildren(IDENTIFIERS).lastOrNull()?.psi
+    override fun getNameIdentifier(): PsiElement? = lastIdentifier()
 }
 
 object PyPsiFactoryImpl {

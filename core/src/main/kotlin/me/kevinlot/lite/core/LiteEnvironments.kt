@@ -63,11 +63,12 @@ abstract class LiteEnvironments<E : Any>(
 
     /** The loads of the keys in [folders] start again: each `read` sees what is left of its project. */
     override fun removed(folders: Collection<String>) {
-        val gone = keys.filter { key ->
-            val path = FileUtil.toSystemIndependentName(key)
-            folders.any { path == it || path.startsWith("$it/") }
-        }
-        gone.forEach(loads::again)
+        keys
+            .filter { key ->
+                val path = FileUtil.toSystemIndependentName(key)
+                folders.any { path == it || path.startsWith("$it/") }
+            }
+            .forEach(loads::again)
     }
 
     /** Removes the state of [key], whose manifest is gone. The key stays: a manifest that comes back loads it again. */

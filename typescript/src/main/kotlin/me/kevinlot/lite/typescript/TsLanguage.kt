@@ -24,10 +24,7 @@ class TsFile(
 
     val isDeclarationFile: Boolean get() = isDeclaration(name)
 
-    override fun getFileType() = when {
-        isJavaScript(name) -> JsFileType
-        else -> TsFileType
-    }
+    override fun getFileType() = if (isJavaScript(name)) JsFileType else TsFileType
 
     override fun toString(): String = "TypeScript file"
 }

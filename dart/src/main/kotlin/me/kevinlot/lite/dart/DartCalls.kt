@@ -25,7 +25,6 @@ class DartSignature(
  */
 object DartCalls {
     private val FUNCTION_TYPES = setOf(T.TYPED_FUNCTION_TYPE, T.UNTYPED_FUNCTION_TYPE)
-    private val FUTURES = setOf("Future", "FutureOr")
 
     /** What calling [target] gives when it is a variable: the result of its function type, or of the closure it holds. */
     fun called(
@@ -34,7 +33,8 @@ object DartCalls {
     ): DartType? {
         val declaration = target.parent ?: return null
         val type = declaration.child(T.TYPE)
-        val written = signatureOf(type, DartTypes.bindings(owner))
+        val bindings = DartTypes.bindings(owner)
+        val written = signatureOf(type, bindings)
         if (written != null) return DartTypes.resolve(written.result, written.bindings)
         val value = declaration.parent?.child(T.VAR_INIT)?.lastChild?.takeIf {
             declaration.isA(T.VAR_ACCESS_DECLARATION) && it.isA(T.FUNCTION_EXPRESSION)
@@ -45,14 +45,8 @@ object DartCalls {
     /** The function the arguments of [call] are given to. */
     fun callee(call: PsiElement): DartCallee? = when (call.elementType) {
         T.CALL_EXPRESSION, T.METADATA -> {
-            DartResolver
-                .lastName(
-                    call.firstChild?.let { first ->
-                        first.takeIf { it is DartRef } ?: call.children.firstOrNull()
-                    },
-                )
-                ?.let(DartResolver::targets)
-                ?.firstNotNullOfOrNull { (target, owner) -> callable(target, owner) }
+            val called = call.firstChild?.takeIf { it is DartRef } ?: call.children.firstOrNull()
+            DartResolver.lastName(called)?.let(DartResolver::targets)?.firstNotNullOfOrNull { (target, owner) -> callable(target, owner) }
         }
         T.CONST_OBJECT_EXPRESSION, T.NEW_EXPRESSION -> {
             DartTypes.of(call)?.let { type ->
@@ -67,7 +61,8 @@ object DartCalls {
                 ?:
                 owner?.let(DartTypes::supertypes)?.firstOrNull()
             target?.let { type ->
-                DartResolver.constructor(type.declaration, call.children.firstOrNull { it is DartRef }?.text)?.let { DartCallee(it, type) }
+                val named = call.children.firstOrNull { it is DartRef }?.text
+                DartResolver.constructor(type.declaration, named)?.let { DartCallee(it, type) }
             }
         }
         else -> null
@@ -81,7 +76,8 @@ object DartCalls {
             return null
         val index = parameters(closure).indexOfFirst { it.parent == form }
         val expected = expected(closure) ?: return null
-        return DartTypes.resolve(expected.parameters.getOrNull(index), expected.bindings)
+        val parameter = expected.parameters.getOrNull(index)
+        return DartTypes.resolve(parameter, expected.bindings)
     }
 
     /**
@@ -94,17 +90,25 @@ object DartCalls {
         closures: Boolean = true,
     ): Map<PsiElement, DartType?> {
         val constructor = callee.function.elementType in DartResolver.CONSTRUCTORS || isUnnamedConstructor(callee.function)
-        val open = DartResolver.typeParameters(callee.owner?.declaration?.takeIf { constructor } ?: callee.function)
+        val generic = callee.owner?.declaration?.takeIf { constructor } ?: callee.function
+        val open = DartResolver.typeParameters(generic)
         if (open.isEmpty()) return emptyMap()
-        val written = DartTypes.arguments(call.child(T.TYPE_ARGUMENTS), emptyMap())
-        if (written.isNotEmpty()) return open.mapIndexed { index, parameter -> parameter to written.getOrNull(index) }.toMap()
+        val typeArguments = call.child(T.TYPE_ARGUMENTS)
+        val written = DartTypes.arguments(typeArguments, emptyMap())
+        if (written.isNotEmpty()) return DartTypes.bindings(open, written)
         val known = HashMap<PsiElement, DartType?>()
         val base = DartTypes.bindings(callee.owner).filterKeys { it !in open }
         val (functions, values) = filled(call, callee.function).partition { it.second.isA(T.FUNCTION_EXPRESSION) }
-        values.forEach { (parameter, argument) -> unify(typeOf(parameter), DartTypes.of(argument), known, open) }
+        values.forEach { (parameter, argument) ->
+            val parameterType = typeOf(parameter)
+            val argumentType = DartTypes.of(argument)
+            unify(parameterType, argumentType, known, open)
+        }
         if (closures) {
             functions.forEach { (parameter, closure) ->
-                unify(signature(parameter, base + known)?.result, result(closure), known, open)
+                val expectedResult = signature(parameter, base + known)?.result
+                val returned = result(closure)
+                unify(expectedResult, returned, known, open)
             }
         }
         return known
@@ -126,10 +130,10 @@ object DartCalls {
 
     /** The type written on the parameter [argument] fills. */
     fun parameterType(argument: PsiElement): DartType? {
-        val call = PsiTreeUtil.findFirstParent(argument) { it.isA(T.ARGUMENTS) }?.parent ?: return null
-        val callee = callee(call) ?: return null
-        val parameter = filled(call, callee.function).firstOrNull { it.second == argument }?.first ?: return null
-        return DartTypes.resolve(typeOf(parameter), DartTypes.bindings(callee.owner))
+        val site = argumentSite(argument) ?: return null
+        val type = typeOf(site.parameter)
+        val bindings = DartTypes.bindings(site.callee.owner)
+        return DartTypes.resolve(type, bindings)
     }
 
     /** The function type a `type` node writes: `R Function(A)`, or a name a `typedef` gives one. */
@@ -140,13 +144,16 @@ object DartCalls {
         val function = type?.children?.firstOrNull { it.elementType in FUNCTION_TYPES }
         if (function != null) {
             val parameters = function.child(T.PARAMETER_TYPE_LIST)?.childrenOf(T.NORMAL_PARAMETER_TYPE).orEmpty().map { it.child(T.TYPE) }
-            return DartSignature(parameters, function.children.firstOrNull { it.isA(T.SIMPLE_TYPE) }, bindings)
+            val result = function.children.firstOrNull { it.isA(T.SIMPLE_TYPE) }
+            return DartSignature(parameters, result, bindings)
         }
         val simple = type?.child(T.SIMPLE_TYPE) ?: return null
-        val named = DartResolver.lastName(simple.firstChild)?.let(DartResolver::resolve)?.firstOrNull()?.parent
+        val named = DartResolver.resolveFirst(simple.firstChild)?.parent
         val alias = named?.takeIf { it.isA(T.FUNCTION_TYPE_ALIAS) } ?: return null
-        val given = DartTypes.arguments(simple.child(T.TYPE_ARGUMENTS), bindings)
-        val own = DartResolver.typeParameters(alias).mapIndexed { index, parameter -> parameter to given.getOrNull(index) }.toMap()
+        val typeArguments = simple.child(T.TYPE_ARGUMENTS)
+        val given = DartTypes.arguments(typeArguments, bindings)
+        val parameters = DartResolver.typeParameters(alias)
+        val own = DartTypes.bindings(parameters, given)
         return alias.child(T.TYPE)?.let { signatureOf(it, own) }
         ?:
         declared(alias, own).takeIf { alias.child(T.FORMAL_PARAMETER_LIST) != null }
@@ -160,8 +167,8 @@ object DartCalls {
         open: List<PsiElement>,
     ) {
         actual ?: return
-        val simple = written?.child(T.SIMPLE_TYPE) ?: written?.takeIf { it.isA(T.SIMPLE_TYPE) } ?: return
-        val target = DartResolver.lastName(simple.firstChild)?.let(DartResolver::resolve)?.firstOrNull() ?: return
+        val simple = DartTypes.simpleType(written) ?: return
+        val target = DartResolver.resolveFirst(simple.firstChild) ?: return
         if (target in open) {
             known.putIfAbsent(target, actual)
             return
@@ -170,27 +177,36 @@ object DartCalls {
         if (arguments.isEmpty()) return
         // `FutureOr<R>` takes an `R` as well as a `Future<R>`
         if (target.text == "FutureOr") {
-            return unify(arguments.first(), actual.arguments.firstOrNull().takeIf { actual.name in FUTURES } ?: actual, known, open)
+            val value = actual.arguments.firstOrNull().takeIf { actual.name in DartTypes.FUTURES } ?: actual
+            val argument = arguments.first()
+            return unify(argument, value, known, open)
         }
         val instance = DartTypes.asInstanceOf(actual, target.parent) ?: return
-        arguments.forEachIndexed { index, argument -> unify(argument, instance.arguments.getOrNull(index), known, open) }
+        arguments.forEachIndexed { index, argument ->
+            val held = instance.arguments.getOrNull(index)
+            unify(argument, held, known, open)
+        }
     }
 
     private fun argument(closure: PsiElement): DartSignature? {
-        val call = PsiTreeUtil.findFirstParent(closure) { it.isA(T.ARGUMENTS) }?.parent ?: return null
-        val callee = callee(call) ?: return null
-        val parameter = filled(call, callee.function).firstOrNull { it.second == closure }?.first ?: return null
-        return signature(parameter, DartTypes.bindings(callee.owner) + inferred(call, callee, closures = false))
+        val site = argumentSite(closure) ?: return null
+        val bindings = DartTypes.bindings(site.callee.owner) + inferred(site.call, site.callee, closures = false)
+        return signature(site.parameter, bindings)
     }
 
     /** The arguments of [call]: each expression, with its name when it has one. */
     private fun arguments(call: PsiElement): List<Pair<String?, PsiElement>> {
         return call.child(T.ARGUMENTS)?.child(T.ARGUMENT_LIST)?.children.orEmpty().mapNotNull { argument ->
-            when {
-                argument.isA(T.NAMED_ARGUMENT) -> argument.lastChild?.let { argument.firstChild?.text to it }
-                else -> null to argument
-            }
+            if (argument.isA(T.NAMED_ARGUMENT)) argument.lastChild?.let { argument.firstChild?.text to it } else null to argument
         }
+    }
+
+    /** The call [argument] is given to, the function it runs, and the parameter [argument] fills. */
+    private fun argumentSite(argument: PsiElement): ArgumentSite? {
+        val call = PsiTreeUtil.findFirstParent(argument) { it.isA(T.ARGUMENTS) }?.parent ?: return null
+        val callee = callee(call) ?: return null
+        val parameter = filled(call, callee.function).firstOrNull { it.second == argument }?.first ?: return null
+        return ArgumentSite(call, callee, parameter)
     }
 
     /** What a call of [target] runs: a function, or the unnamed constructor of a class. */
@@ -201,7 +217,10 @@ object DartCalls {
         val declaration = target.parent ?: return null
         return when (declaration.elementType) {
             in DartResolver.CLASSES -> DartResolver.constructor(declaration, null)?.let { DartCallee(it, DartType(declaration)) }
-            in DartResolver.CONSTRUCTORS -> DartCallee(declaration, DartResolver.enclosingType(declaration))
+            in DartResolver.CONSTRUCTORS -> {
+                val enclosing = DartResolver.enclosingType(declaration)
+                DartCallee(declaration, enclosing)
+            }
             in DartResolver.FUNCTIONS -> DartCallee(declaration, owner)
             else -> null
         }
@@ -212,13 +231,16 @@ object DartCalls {
         owner: PsiElement,
         bindings: Map<PsiElement, DartType?>,
     ): DartSignature {
-        return DartSignature(parameters(owner).map { it.parent?.child(T.TYPE) }, owner.child(T.RETURN_TYPE)?.child(T.TYPE), bindings)
+        val parameters = parameters(owner).map { it.parent?.child(T.TYPE) }
+        val result = owner.child(T.RETURN_TYPE)?.child(T.TYPE)
+        return DartSignature(parameters, result, bindings)
     }
 
     /** `<void Function(A)>[(a) => …]`, `<String, void Function(A)>{'k': (a) => …}`: the last type argument of the literal. */
     private fun element(holder: PsiElement): DartSignature? {
         val literal = PsiTreeUtil.findFirstParent(holder) { it.isA(T.LIST_LITERAL_EXPRESSION) || it.isA(T.SET_OR_MAP_LITERAL_EXPRESSION) }
-        return signatureOf(literal?.child(T.TYPE_ARGUMENTS)?.child(T.TYPE_LIST)?.childrenOf(T.TYPE)?.lastOrNull(), emptyMap())
+        val type = literal?.child(T.TYPE_ARGUMENTS)?.child(T.TYPE_LIST)?.childrenOf(T.TYPE)?.lastOrNull()
+        return signatureOf(type, emptyMap())
     }
 
     /**
@@ -230,16 +252,22 @@ object DartCalls {
         return when (holder.elementType) {
             T.ARGUMENT_LIST, T.NAMED_ARGUMENT -> argument(closure)
             T.ASSIGN_EXPRESSION -> {
-                DartResolver
-                    .lastName(holder.firstChild.takeIf { it != closure })
-                    ?.let(DartResolver::targets)
-                    ?.firstOrNull()
-                    ?.let { (target, owner) -> signature(target, DartTypes.bindings(owner)) }
+                val assigned = holder.firstChild.takeIf { it != closure }
+                DartResolver.lastName(assigned)?.let(DartResolver::targets)?.firstOrNull()?.let { (target, owner) ->
+                    val bindings = DartTypes.bindings(owner)
+                    signature(target, bindings)
+                }
             }
             T.ELEMENT, T.MAP_ENTRY -> element(holder)
-            T.FUNCTION_BODY, T.RETURN_STATEMENT -> signatureOf(DartTypes.returnType(holder), emptyMap())
+            T.FUNCTION_BODY, T.RETURN_STATEMENT -> {
+                val returnType = DartTypes.returnType(holder)
+                signatureOf(returnType, emptyMap())
+            }
             T.IF_NULL_EXPRESSION, T.PARENTHESIZED_EXPRESSION, T.TERNARY_EXPRESSION -> expected(holder)
-            T.VAR_INIT -> holder.parent?.child(T.VAR_ACCESS_DECLARATION)?.let { signatureOf(it.child(T.TYPE), emptyMap()) }
+            T.VAR_INIT -> {
+                val type = holder.parent?.child(T.VAR_ACCESS_DECLARATION)?.child(T.TYPE)
+                signatureOf(type, emptyMap())
+            }
             else -> null
         }
     }
@@ -250,8 +278,9 @@ object DartCalls {
         function: PsiElement,
     ): List<Pair<PsiElement, PsiElement>> {
         val parameters = parameters(function)
-        val positional = arguments(call).filter { it.first == null }.map { it.second }
-        return arguments(call).mapNotNull { (name, argument) ->
+        val arguments = arguments(call)
+        val positional = arguments.filter { it.first == null }.map { it.second }
+        return arguments.mapNotNull { (name, argument) ->
             val parameter = name?.let { parameters.firstOrNull { p -> p.text == it } }
             ?:
             parameters.getOrNull(positional.indexOf(argument)).takeIf { name == null }
@@ -270,7 +299,7 @@ object DartCalls {
         ?:
         PsiTreeUtil.collectElements(body) { it.isA(T.RETURN_STATEMENT) }.firstOrNull()?.children?.lastOrNull()
         val type = DartTypes.of(returned)
-        if (body.child(T.ASYNC) == null || type?.name in FUTURES) return type
+        if (body.child(T.ASYNC) == null || type?.name in DartTypes.FUTURES) return type
         return DartTypes.core(closure, "Future")?.copy(arguments = listOf(type)) ?: type
     }
 
@@ -294,4 +323,11 @@ object DartCalls {
         if (!form.isA(T.FIELD_FORMAL_PARAMETER)) return form.child(T.TYPE)
         return (parameter as? DartRef)?.let(DartResolver::resolve)?.firstOrNull()?.parent?.child(T.TYPE)
     }
+
+    /** Where an argument goes: the [call] it is in, the [callee] that call runs, and the [parameter] it fills. */
+    private data class ArgumentSite(
+        val call: PsiElement,
+        val callee: DartCallee,
+        val parameter: PsiElement,
+    )
 }

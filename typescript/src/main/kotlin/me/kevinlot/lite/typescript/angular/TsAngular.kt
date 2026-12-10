@@ -81,14 +81,8 @@ class AngularInlineInjector : MultiHostInjector {
         // one HTML file per piece, the other pieces as prefix and suffix: a smart pointer into a fragment is restored in any injected file spanning it
         Language.findLanguageByID("HTML")?.let { html ->
             markup.forEachIndexed { index, (from, to) ->
-                val first = when (from) {
-                    content.startOffset -> from
-                    else -> from + 1
-                }
-                val last = when (to) {
-                    content.endOffset -> to
-                    else -> to - 1
-                }
+                val first = if (from == content.startOffset) from else from + 1
+                val last = if (to == content.endOffset) to else to - 1
                 val piece = TextRange(first, last).takeIf { first < last } ?: return@forEachIndexed
                 val start = offsets[index] + first - from
                 registrar

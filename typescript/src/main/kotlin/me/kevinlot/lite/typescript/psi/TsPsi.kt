@@ -41,9 +41,13 @@ open class TsElement(
     val initializer: PsiElement?
         get() = node.getChildren(null).dropWhile { it.elementType != T.EQ }.firstNotNullOfOrNull { it.psi as? TsElement }
 
+    val parameters: List<TsNamedDecl> get() = child(E.PARAMETER_LIST)?.children?.filterIsInstance<TsNamedDecl>().orEmpty()
+
     val type: IElementType get() = node.elementType
 
     val typeNode: PsiElement? get() = child(E.TYPE_ANNOTATION)?.let { a -> a.children.firstOrNull { it.node.elementType in E.TYPES } }
+
+    val typeParameters: List<TsNamedDecl> get() = child(E.TYPE_PARAMETER_LIST)?.children?.filterIsInstance<TsNamedDecl>().orEmpty()
 
     fun child(t: IElementType): PsiElement? = node.findChildByType(t)?.psi
 
@@ -62,10 +66,7 @@ open class TsNamedDecl(
         val NAME_TOKENS = TokenSet.create(T.IDENTIFIER, T.STRING, T.NUMBER, T.PRIVATE_NAME)
         val MEMBERS = TokenSet.create(E.PROPERTY, E.METHOD)
 
-        fun unquote(s: String) = when {
-            s.length >= 2 && (s[0] == '"' || s[0] == '\'') -> s.substring(1, s.length - 1)
-            else -> s
-        }
+        fun unquote(s: String) = if (s.length >= 2 && (s[0] == '"' || s[0] == '\'')) s.substring(1, s.length - 1) else s
     }
 
     val isDefault: Boolean get() = hasModifier("default")
@@ -111,19 +112,23 @@ open class TsNamedDecl(
 
     override fun setName(name: String): PsiElement {
         val id = nameIdentifier ?: throw IncorrectOperationException("No name")
-        if (id.node.elementType == T.IDENTIFIER) id.replace(TsPsiFactory(project).identifier(name))
+        if (id.node.elementType == T.IDENTIFIER) {
+            val identifier = TsPsiFactory(project).identifier(name)
+            id.replace(identifier)
+        }
         return this
     }
 
     private fun isTopLevelPrivate(file: TsFile): Boolean {
         if (isExported || file.isDeclarationFile) return false
-        val statement = when {
-            type == E.VARIABLE || type == E.BINDING -> PsiTreeUtil.findFirstParent(this) { it.node?.elementType == E.VAR_STATEMENT }
-            else -> this
+        val statement = if (type == E.VARIABLE || type == E.BINDING) {
+            PsiTreeUtil.findFirstParent(this) { it.node?.elementType == E.VAR_STATEMENT }
+        } else {
+            this
         }
         if (statement?.parent != file) return false
         if ((statement as? TsElement)?.hasModifier("export") == true) return false
-        return me.kevinlot.lite.typescript.resolve.TsModules.isModule(file)
+        return TsModules.isModule(file)
     }
 }
 
@@ -135,7 +140,6 @@ class TsClass(
     val extendsClause: PsiElement? get() = child(E.EXTENDS_CLAUSE)
     val isInterface: Boolean get() = type == E.INTERFACE_DECLARATION
     val members: List<PsiElement> get() = body?.children?.filter { it is TsElement }.orEmpty()
-    val typeParameters: List<TsNamedDecl> get() = child(E.TYPE_PARAMETER_LIST)?.children?.filterIsInstance<TsNamedDecl>().orEmpty()
 }
 
 /** function, method, arrow, function expression. */
@@ -143,24 +147,19 @@ class TsFunction(
     node: ASTNode,
 ) : TsNamedDecl(node) {
     /** Block body, or the expression of a concise arrow. */
-    val body: PsiElement? get() = child(E.BLOCK)
-    ?:
-    when {
-        type == E.ARROW_FUNCTION -> {
-            node
-                .getChildren(null)
-                .lastOrNull()
+    val body: PsiElement?
+        get() {
+            val block = child(E.BLOCK)
+            if (block != null || type != E.ARROW_FUNCTION) return block
+            return node
+                .lastChildNode
                 ?.psi
                 ?.takeIf { it is TsElement && it.node.elementType != E.TYPE_ANNOTATION && it.node.elementType != E.PARAMETER_LIST }
         }
-        else -> null
-    }
     val isConstructor: Boolean get() = type == E.METHOD && name == "constructor"
     val isGetter: Boolean get() = hasModifier("get")
 
-    val parameters: List<TsNamedDecl> get() = child(E.PARAMETER_LIST)?.children?.filterIsInstance<TsNamedDecl>().orEmpty()
     val returnType: PsiElement? get() = typeNode
-    val typeParameters: List<TsNamedDecl> get() = child(E.TYPE_PARAMETER_LIST)?.children?.filterIsInstance<TsNamedDecl>().orEmpty()
 }
 
 /** `"./path"` after `from`, in `import("…")`, `require("…")`: navigates to the module file. */
@@ -201,18 +200,17 @@ class TsPsiFactory(
 class TsReferenceExpr(
     node: ASTNode,
 ) : TsElement(node) {
-    private companion object {
-        val REF_NAMES = TokenSet.create(T.IDENTIFIER, T.PRIVATE_NAME)
+    companion object {
+        /** The names of the type language's own types: keywords where a type is named, never references. */
         val BUILTIN_TYPES =
             setOf("string", "number", "boolean", "bigint", "symbol", "object", "any", "unknown", "never", "undefined", "void")
+
+        private val REF_NAMES = TokenSet.create(T.IDENTIFIER, T.PRIVATE_NAME)
     }
 
     val nameElement: PsiElement? get() = node.getChildren(REF_NAMES).lastOrNull()?.psi
 
-    val qualifier: PsiElement? get() = when {
-        hasToken(T.DOT) || hasToken(T.QUEST_DOT) -> firstChild?.takeIf { it is TsElement }
-        else -> null
-    }
+    val qualifier: PsiElement? get() = if (hasToken(T.DOT) || hasToken(T.QUEST_DOT)) firstChild?.takeIf { it is TsElement } else null
 
     val referencedName: String? get() = nameElement?.text
 
