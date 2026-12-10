@@ -90,7 +90,11 @@ class LuaBracketIndex(
 
     override fun getNameIdentifier(): PsiElement? = key?.takeIf { isDefinitionSite }
 
-    override fun getReference(): PsiReference? = key?.let { LuaFieldReference(this, it.contentRange.shiftRight(it.startOffsetInParent)) }
+    override fun getReference(): PsiReference? {
+        val literal = key ?: return null
+        val range = literal.contentRange.shiftRight(literal.startOffsetInParent)
+        return LuaFieldReference(this, range)
+    }
 
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
 
@@ -172,7 +176,11 @@ class LuaLiteral(
     }
 
     /** What lies between the delimiters. */
-    val contentRange: TextRange get() = TextRange(quoteLength, (textLength - quoteLength).coerceAtLeast(quoteLength))
+    val contentRange: TextRange
+        get() {
+            val end = (textLength - quoteLength).coerceAtLeast(quoteLength)
+            return TextRange(quoteLength, end)
+        }
 
     /** The value when it reads as a name: `t["name"]` is `t.name`. */
     val identifier: String? get() = stringValue?.takeIf(IDENTIFIER::matches)
@@ -193,7 +201,11 @@ class LuaLiteral(
                     .substringAfter('[')
                     .dropWhile { it == '=' }
                     .removePrefix("[")
-                    .let { s -> s.substring(0, s.lastIndexOf(']').let { i -> s.lastIndexOf(']', i - 1) }.coerceAtLeast(0)) }
+                    .let { s ->
+                        val closing = s.lastIndexOf(']')
+                        val end = s.lastIndexOf(']', closing - 1).coerceAtLeast(0)
+                        s.substring(0, end)
+                    }
                     .removePrefix("\n")
             }
             t.length >= 2 && t.last() == t.first() -> t.substring(1, t.length - 1)
@@ -205,7 +217,8 @@ class LuaLiteral(
 
     fun setStringValue(value: String) {
         val open = text.take(quoteLength)
-        renameLeaf(firstChild, open + value + open.replace('[', ']'))
+        val close = open.replace('[', ']')
+        renameLeaf(firstChild, open + value + close)
     }
 }
 
@@ -294,13 +307,19 @@ class LuaRequireReference(
         val replaced = when {
             !dotted -> sibling('/', newElementName)
             isInitFile() -> module // the folder names the module
-            else -> sibling('.', newElementName.removeSuffix(".lua"))
+            else -> {
+                val fileModule = newElementName.removeSuffix(".lua")
+                sibling('.', fileModule)
+            }
         }
         element.setStringValue(replaced)
         return element
     }
 
-    override fun targets(): List<PsiElement> = listOfNotNull(LuaRequire.target(element.containingFile, module, dotted))
+    override fun targets(): List<PsiElement> {
+        val file = LuaRequire.target(element.containingFile, module, dotted)
+        return listOfNotNull(file)
+    }
 
     private fun isInitFile(): Boolean = (multiResolve(false).firstOrNull()?.element as? PsiFileSystemItem)?.name == "init.lua"
 

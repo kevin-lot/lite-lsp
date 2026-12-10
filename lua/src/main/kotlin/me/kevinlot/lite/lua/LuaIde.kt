@@ -145,7 +145,7 @@ class LuaSyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = LuaLexer(LuaLanguageLevel.LUA54)
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
-        return pack(
+        val key =
             when (t) {
                 in LuaTokens.KEYWORDS -> LuaColors.KEYWORD
                 in LuaTokens.COMMENTS -> LuaColors.COMMENT
@@ -157,8 +157,8 @@ class LuaSyntaxHighlighter : SyntaxHighlighterBase() {
                 T.LBRACK, T.RBRACK -> LuaColors.BRACKETS
                 T.DOUBLE_COLON -> LuaColors.LABEL
                 else -> null
-            },
-        )
+            }
+        return pack(key)
     }
 }
 
