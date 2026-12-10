@@ -37,7 +37,8 @@ class LiteRainbowAnnotator : Annotator {
                 in closing -> maxOf(depth - 1, 0)
                 else -> return@fold depth
             }
-            holder.color(leaf.textRange, KEYS[minOf(depth, next) % KEYS.size])
+            val key = KEYS[minOf(depth, next) % KEYS.size]
+            holder.color(leaf.textRange, key)
             next
         }
     }
