@@ -99,7 +99,8 @@ class PbImportReference(
     override fun handleElementRename(newElementName: String): PsiElement = element
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        return PsiElementResolveResult.createResults(listOfNotNull(PbResolver.importedFile(element.containingFile, element.path)))
+        val file = PbResolver.importedFile(element.containingFile, element.path)
+        return PsiElementResolveResult.createResults(listOfNotNull(file))
     }
 }
 
@@ -168,7 +169,8 @@ class PbSymbolReference(
     }
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        return PsiElementResolveResult.createResults(PbResolver.resolve(element))
+        val targets = PbResolver.resolve(element)
+        return PsiElementResolveResult.createResults(targets)
     }
 }
 
@@ -253,9 +255,11 @@ object PbResolver {
             val packageName = packageNameOf(file)
             // `a.b.c` gives the packages `a`, `a.b` and `a.b.c`, one for each PackageName level.
             // Each package points to the last segment of its level.
-            generateSequence(packageName) { it.firstChildNode }
-                .takeWhile { it.elementType == E.PACKAGE_NAME }
-                .forEach { out += Sym(it.text.replace(BLANK, ""), PsiTreeUtil.getDeepestLast(it.psi), Kind.PACKAGE) }
+            generateSequence(packageName) { it.firstChildNode }.takeWhile { it.elementType == E.PACKAGE_NAME }.forEach {
+                val name = it.text.replace(BLANK, "")
+                val lastSegment = PsiTreeUtil.getDeepestLast(it.psi)
+                out += Sym(name, lastSegment, Kind.PACKAGE)
+            }
             val pkg = packageOf(file)
             collectSymbols(file.node, pkg, out)
             CachedValueProvider.Result.create(out.toList(), PsiModificationTracker.MODIFICATION_COUNT)
@@ -282,17 +286,22 @@ object PbResolver {
             }
             val absolute = generateSequence(top.prevSibling) { it.prevSibling }.firstOrNull { it.text.isNotBlank() }?.text == "."
             val target = segments.joinToString(".")
-            val candidate = when {
-                absolute -> target
-                // innermost scope first; the first scope knowing the first component decides
-                else -> {
+            val candidate =
+                if (absolute) {
+                    target
+                } else {
+                    // innermost scope first; the first scope knowing the first component decides.
                     // protoc skips a scope whose symbol cannot be the one looked for: a field before a dot, a field where a type is expected
                     val first = if (segments.size > 1) AGGREGATES else kinds
-                    enclosingScopes(scopeOf(path))
-                        .firstOrNull { s -> table[join(s, segments.first())]?.any { it.kind in first } == true }
+                    val head = segments.first()
+                    val scope = scopeOf(path)
+                    enclosingScopes(scope)
+                        .firstOrNull { s ->
+                            val headName = join(s, head)
+                            table[headName]?.any { it.kind in first } == true
+                        }
                         ?.let { join(it, target) }
                 }
-            }
             candidate?.let { table[it] }.orEmpty().filter { it.kind in kinds }.map { it.element }.distinct()
         }
     }
@@ -302,10 +311,8 @@ object PbResolver {
             file,
             TABLE,
         ) {
-            CachedValueProvider.Result.create(
-                visibleFiles(file).flatMap { ownSymbols(it) }.groupBy { it.fullName },
-                PsiModificationTracker.MODIFICATION_COUNT,
-            )
+            val symbolsByName = visibleFiles(file).flatMap { ownSymbols(it) }.groupBy { it.fullName }
+            CachedValueProvider.Result.create(symbolsByName, PsiModificationTracker.MODIFICATION_COUNT)
         }
     }
 
@@ -339,14 +346,21 @@ object PbResolver {
                     if (name == null) continue
                     val full = join(scope, name)
                     out += Sym(full, def, Kind.TYPE)
-                    if (c.elementType == E.GROUP_DEFINITION) out += Sym(join(scope, name.lowercase()), def, Kind.FIELD)
+                    if (c.elementType == E.GROUP_DEFINITION) {
+                        val fieldName = name.lowercase()
+                        val field = join(scope, fieldName)
+                        out += Sym(field, def, Kind.FIELD)
+                    }
                     c.findChildByType(E.MESSAGE_BODY)?.let { collectSymbols(it, full, out) }
                 }
                 E.ENUM_DEFINITION -> {
                     if (name == null) continue
-                    out += Sym(join(scope, name), def, Kind.TYPE)
+                    val full = join(scope, name)
+                    out += Sym(full, def, Kind.TYPE)
                     c.findChildByType(E.ENUM_BODY)?.getChildren(ENUM_VALUES)?.forEach { v ->
-                        (v.psi as PbDefinition).name?.let { out += Sym(join(scope, it), v.psi, Kind.ENUM_VALUE) }
+                        val valueName = (v.psi as PbDefinition).name ?: return@forEach
+                        val value = join(scope, valueName)
+                        out += Sym(value, v.psi, Kind.ENUM_VALUE)
                     }
                 }
                 E.SERVICE_DEFINITION -> {
@@ -354,12 +368,21 @@ object PbResolver {
                     val full = join(scope, name)
                     out += Sym(full, def, Kind.SERVICE)
                     c.findChildByType(E.SERVICE_BODY)?.getChildren(METHODS)?.forEach { m ->
-                        (m.psi as PbDefinition).name?.let { out += Sym(join(full, it), m.psi, Kind.METHOD) }
+                        val methodName = (m.psi as PbDefinition).name ?: return@forEach
+                        val method = join(full, methodName)
+                        out += Sym(method, m.psi, Kind.METHOD)
                     }
                 }
-                E.SIMPLE_FIELD, E.MAP_FIELD -> if (name != null) out += Sym(join(scope, name), def, Kind.FIELD)
+                E.SIMPLE_FIELD, E.MAP_FIELD -> {
+                    if (name == null) continue
+                    val full = join(scope, name)
+                    out += Sym(full, def, Kind.FIELD)
+                }
                 E.ONEOF_DEFINITION -> {
-                    if (name != null) out += Sym(join(scope, name), def, Kind.ONEOF)
+                    if (name != null) {
+                        val full = join(scope, name)
+                        out += Sym(full, def, Kind.ONEOF)
+                    }
                     c.findChildByType(E.ONEOF_BODY)?.let { collectSymbols(it, scope, out) }
                 }
                 // fields of `extend Foo { … }` are declared in the enclosing scope
@@ -399,10 +422,9 @@ object PbResolver {
 
     /** `pkg.Outer.Inner` for an element inside `message Inner` inside `message Outer`. */
     private fun scopeOf(e: PsiElement): String {
-        val file = e.containingFile
         val enclosing = generateSequence(e.parent) { it.parent }
             .takeWhile { it !is PsiFile }
             .firstOrNull { it.node.elementType == E.MESSAGE_DEFINITION || it.node.elementType == E.GROUP_DEFINITION } as? PbDefinition
-        return enclosing?.fullName ?: packageOf(file)
+        return enclosing?.fullName ?: packageOf(e.containingFile)
     }
 }
