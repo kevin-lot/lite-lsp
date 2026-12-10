@@ -83,15 +83,14 @@ class PbHighlightingAnnotator : Annotator {
     ) {
         when {
             element is PbDefinition -> {
-                holder.color(
-                    element.nameIdentifier,
+                val color =
                     when (element.node.elementType) {
                         E.MESSAGE_DEFINITION, E.ENUM_DEFINITION, E.SERVICE_DEFINITION, E.GROUP_DEFINITION -> PbColors.TYPE_DECL
                         E.ENUM_VALUE -> PbColors.ENUM_VALUE
                         E.SERVICE_METHOD, E.SERVICE_STREAM -> PbColors.METHOD
                         else -> PbColors.FIELD
-                    },
-                )
+                    }
+                holder.color(element.nameIdentifier, color)
             }
             element.node.elementType == E.TYPE_NAME || element.node.elementType == E.MESSAGE_TYPE_NAME -> {
                 val key = if (element.text in PbResolver.SCALARS) PbColors.KEYWORD else PbColors.TYPE_REF
@@ -131,7 +130,7 @@ class PbSyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = FlexAdapter(_ProtoLexer(null))
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
-        return pack(
+        val key =
             when {
                 t is ProtoKeywordTokenType -> PbColors.KEYWORD
                 t == T.STRING_LITERAL -> PbColors.STRING
@@ -139,8 +138,8 @@ class PbSyntaxHighlighter : SyntaxHighlighterBase() {
                 t == T.LINE_COMMENT -> PbColors.LINE_COMMENT
                 t == T.BLOCK_COMMENT -> PbColors.BLOCK_COMMENT
                 else -> null
-            },
-        )
+            }
+        return pack(key)
     }
 }
 
