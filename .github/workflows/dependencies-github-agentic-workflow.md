@@ -13,9 +13,6 @@ engine:
   args: ["--effort", "low"]
   id: claude
   model: claude-sonnet-5-5
-env:
-  # The sandbox of the agent cannot write to ~/.gradle.
-  GRADLE_USER_HOME: ${{ github.workspace }}/.gradle/home
 max-turns: 120
 network:
   allowed:
@@ -75,7 +72,15 @@ safe-outputs:
     required-title-prefix: "build(deps): "
     target: "*"
     title: false
+sandbox:
+  agent:
+    # Gradle writes its distributions and caches there: the sandbox gives a read-only home.
+    mounts:
+      - /home/runner/.gradle:/home/runner/.gradle:rw
 steps:
+  # A bind mount needs its folder: Docker creates a missing one for root only.
+  - name: Gradle home
+    run: mkdir --parents ~/.gradle
   # mise lock reads the tasks of Hardening (tools/hardening): without them, mise.lock loses ktlint and yq.
   - name: Hardening
     run: git submodule update --depth=1 --init
