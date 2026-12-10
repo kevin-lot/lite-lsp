@@ -12,6 +12,7 @@ import com.intellij.openapi.util.IconLoader
 import com.intellij.psi.FileViewProvider
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.groovy.upstream.lexer.GroovyLexer
@@ -39,7 +40,7 @@ class GroovyParserDefinition : ParserDefinition {
             GroovyTokenTypes.mSH_COMMENT,
             GroovyTokenTypes.mDOC_COMMENT,
         )
-        val WHITESPACES: TokenSet = TokenSet.create(com.intellij.psi.TokenType.WHITE_SPACE)
+        val WHITESPACES: TokenSet = TokenSet.create(TokenType.WHITE_SPACE)
     }
 
     override fun createElement(node: ASTNode): PsiElement = GroovyPsi.create(node)
