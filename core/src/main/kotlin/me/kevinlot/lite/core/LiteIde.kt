@@ -11,11 +11,13 @@ import com.intellij.lang.findUsages.FindUsagesProvider
 import com.intellij.lang.refactoring.NamesValidator
 import com.intellij.lexer.Lexer
 import com.intellij.openapi.editor.colors.TextAttributesKey
+import com.intellij.openapi.fileTypes.FileType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiNamedElement
+import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
@@ -26,6 +28,15 @@ import com.intellij.psi.tree.TokenSet
  * members): Find Usages and rename then search that element only, intersected with the scope the user picked.
  */
 fun localUseScope(container: PsiElement?): SearchScope? = container?.let { LocalSearchScope(it) }
+
+/** [scope] without the files of other types than [type]. A local scope names its elements, so it stays as it is. */
+fun restrictedScope(
+    scope: SearchScope,
+    type: FileType,
+): SearchScope {
+    if (scope !is GlobalSearchScope) return scope
+    return GlobalSearchScope.getScopeRestrictedByFileTypes(scope, type)
+}
 
 /** Find usages / rename candidates come from the identifier word index built with the language lexer. */
 abstract class LiteFindUsagesProvider(

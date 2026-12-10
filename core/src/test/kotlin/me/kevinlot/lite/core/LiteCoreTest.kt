@@ -3,6 +3,7 @@ package me.kevinlot.lite.core
 import com.intellij.lexer.EmptyLexer
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.fileTypes.PlainTextFileType
+import com.intellij.openapi.fileTypes.UnknownFileType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.ModificationTracker
@@ -39,6 +40,22 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertEquals("{}", LiteFiles.readText(small))
         assertNull(LiteFiles.readText(huge))
         assertNull(LiteFiles.readText(dir))
+    }
+
+    fun `test a restricted local scope stays as it is`() {
+        val file = myFixture.configureByText("notes.txt", "text")
+        val local = LocalSearchScope(file)
+        val restricted = restrictedScope(local, UnknownFileType.INSTANCE)
+        assertSame(local, restricted)
+    }
+
+    fun `test a restricted scope keeps only the files of its type`() {
+        val file = myFixture.configureByText("notes.txt", "text").virtualFile
+        val all = GlobalSearchScope.projectScope(project)
+        val text = restrictedScope(all, PlainTextFileType.INSTANCE) as GlobalSearchScope
+        val other = restrictedScope(all, UnknownFileType.INSTANCE) as GlobalSearchScope
+        assertTrue(text.contains(file))
+        assertFalse(other.contains(file))
     }
 
     fun `test cache dependencies of library code leave out the PSI counter`() {

@@ -7,13 +7,13 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.PsiReference
-import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.UsageSearchContext
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.util.Processor
+import me.kevinlot.lite.core.restrictedScope
 import me.kevinlot.lite.kotlin.KtFile
 import me.kevinlot.lite.kotlin.KtFileType
 import me.kevinlot.lite.kotlin.psi.KtNameReferenceExpression
@@ -26,10 +26,7 @@ class KtCatalogSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.Searc
     ) {
         val target = params.elementToSearch.takeIf(KtCatalog::isEntry) as? PsiNamedElement ?: return
         val segment = target.name?.split(Regex("[-_.]"))?.lastOrNull()?.takeIf { it.isNotEmpty() } ?: return
-        val scope = when (val s = params.effectiveSearchScope) {
-            is GlobalSearchScope -> GlobalSearchScope.getScopeRestrictedByFileTypes(s, KtFileType)
-            else -> s
-        }
+        val scope = restrictedScope(params.effectiveSearchScope, KtFileType)
         params.optimizer.searchWord(segment, scope, UsageSearchContext.IN_CODE, true, target)
     }
 }
