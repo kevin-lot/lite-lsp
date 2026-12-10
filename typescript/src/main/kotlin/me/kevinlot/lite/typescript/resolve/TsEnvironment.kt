@@ -5,13 +5,16 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.Strictness
 import com.google.gson.stream.JsonReader
+import com.intellij.execution.configurations.PathEnvironmentVariableUtil
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
+import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.roots.SyntheticLibrary
 import com.intellij.openapi.roots.impl.DirectoryIndexExcludePolicy
@@ -28,6 +31,7 @@ import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.ProjectLayout
+import org.jetbrains.annotations.TestOnly
 import java.io.File
 import java.io.StringReader
 import java.util.concurrent.ConcurrentHashMap
@@ -99,7 +103,8 @@ class TsEnvironments(
         /** JSON with comments and trailing commas (tsconfig.json). */
         fun parseJson(text: String): JsonObject? {
             return try {
-                val reader = JsonReader(StringReader(text.replace(TRAILING_COMMA, "$1"))).apply { strictness = Strictness.LENIENT }
+                val clean = text.replace(TRAILING_COMMA, "$1")
+                val reader = JsonReader(StringReader(clean)).apply { strictness = Strictness.LENIENT }
                 JsonParser.parseReader(reader).takeIf { it.isJsonObject }?.asJsonObject
             } catch (_: Exception) {
                 null
@@ -128,16 +133,15 @@ class TsEnvironments(
                 val envs = getInstance(project)
                 // a library file sees the libraries (and sources) of the projects that use it
                 val users = vf?.let { f -> envs.all().filter { e -> e.roots().any { f.path.startsWith("$it/") } } }.orEmpty()
-                val scope = when {
-                    users.isNotEmpty() -> {
-                        TsLookupScope(
-                            project,
-                            GlobalSearchScope.allScope(project),
-                            users.flatMap { it.roots() }.distinct(),
-                            users.map { it.root },
-                        )
-                    }
-                    else -> TsLookupScope(project, LAYOUT.scopeOf(file, SCOPE, TsLibraryOracle), envs.envFor(vf)?.roots().orEmpty(), null)
+                val scope = if (users.isNotEmpty()) {
+                    val all = GlobalSearchScope.allScope(project)
+                    val libraries = users.flatMap { it.roots() }.distinct()
+                    val projects = users.map { it.root }
+                    TsLookupScope(project, all, libraries, projects)
+                } else {
+                    val base = LAYOUT.scopeOf(file, SCOPE, TsLibraryOracle)
+                    val libraries = envs.envFor(vf)?.roots().orEmpty()
+                    TsLookupScope(project, base, libraries, null)
                 }
                 CachedValueProvider.Result.create<GlobalSearchScope>(
                     scope,
@@ -150,7 +154,7 @@ class TsEnvironments(
         /** The project's `typescript/lib`, else the one installed globally next to `node`. */
         fun stdlibOf(root: File): String? {
             File(root, "node_modules/typescript/lib").takeIf { File(it, "lib.es5.d.ts").isFile }?.let { return it.canonicalPath }
-            val node = com.intellij.execution.configurations.PathEnvironmentVariableUtil.findFirst("node")?.toFile() ?: return null
+            val node = PathEnvironmentVariableUtil.findFirst("node")?.toFile() ?: return null
             val prefix = node.canonicalFile.parentFile?.parentFile ?: return null
             return File(prefix, "lib/node_modules/typescript/lib").takeIf { File(it, "lib.es5.d.ts").isFile }?.canonicalPath
         }
@@ -159,7 +163,8 @@ class TsEnvironments(
             json: JsonObject,
             dev: Boolean,
         ): List<String> {
-            return listOfNotNull("dependencies", "peerDependencies", "optionalDependencies", "devDependencies".takeIf { dev })
+            val devDependencies = "devDependencies".takeIf { dev }
+            return listOfNotNull("dependencies", "peerDependencies", "optionalDependencies", devDependencies)
                 .flatMap { json.getAsJsonObject(it)?.keySet().orEmpty() }
         }
 
@@ -212,17 +217,16 @@ class TsEnvironments(
         private fun workspaces(root: File): List<File> {
             val json = readJson(File(root, "package.json")) ?: return emptyList()
             val ws = json.get("workspaces") ?: return emptyList()
-            val packages = when {
-                ws.isJsonObject -> ws.asJsonObject.get("packages")
-                else -> ws
-            }
+            val packages = if (ws.isJsonObject) ws.asJsonObject.get("packages") else ws
             val patterns = packages?.takeIf { it.isJsonArray }?.asJsonArray?.map { it.asString }.orEmpty()
             val home = root.canonicalFile
             return patterns
                 .flatMap { p ->
-                    when {
-                        p.endsWith("/*") -> File(root, p.removeSuffix("/*")).listFiles()?.toList().orEmpty()
-                        else -> listOf(File(root, p))
+                    if (p.endsWith("/*")) {
+                        val parent = p.removeSuffix("/*")
+                        File(root, parent).listFiles()?.toList().orEmpty()
+                    } else {
+                        listOf(File(root, p))
                     }
                 }
                 .filter { File(it, "package.json").isFile && it.canonicalFile.startsWith(home) }
@@ -249,12 +253,15 @@ class TsEnvironments(
     }
 
     override fun read(key: String): TsProjectEnv {
-        val env = TsProjectEnv(key, packagesOf(File(key)), stdlibOf(File(key)))
+        val dir = File(key)
+        val packages = packagesOf(dir)
+        val stdlib = stdlibOf(dir)
+        val env = TsProjectEnv(key, packages, stdlib)
         LOG.info("lite: js project $key, ${env.packages.size} packages, stdlib=${env.stdlib}")
         return env
     }
 
-    @org.jetbrains.annotations.TestOnly
+    @TestOnly
     fun setForTests(env: TsProjectEnv) = put(env.root, env)
 
     /** A manifest or lock file changed (`npm install`): the projects that hold it. */
@@ -294,10 +301,9 @@ class TsLibraryRootsProvider : AdditionalLibraryRootsProvider() {
         val envs = TsEnvironments.getInstance(project).all()
         val packages = envs.flatMap { it.packages }.distinct().mapNotNull { fs.findFileByPath(it) }
         val stdlib = envs.mapNotNull { it.stdlib }.distinct().mapNotNull { fs.findFileByPath(it) }
-        return listOfNotNull(
-            LiteLibrary.of("node_modules", packages) { dir, name -> dir && name == "node_modules" },
-            LiteLibrary.of("TypeScript library", stdlib) { dir, name -> !dir && !name.endsWith(".d.ts") },
-        )
+        val dependencies = LiteLibrary.of("node_modules", packages) { dir, name -> dir && name == "node_modules" }
+        val typescript = LiteLibrary.of("TypeScript library", stdlib) { dir, name -> !dir && !name.endsWith(".d.ts") }
+        return listOfNotNull(dependencies, typescript)
     }
 }
 
@@ -314,7 +320,9 @@ object TsJsonFiles {
         val stamp = file.modificationStamp
         cache[file.path]?.let { (s, json) -> if (s == stamp) return json }
         val json = try {
-            TsEnvironments.parseJson(String(file.contentsToByteArray(), Charsets.UTF_8))
+            val bytes = file.contentsToByteArray()
+            val text = String(bytes, Charsets.UTF_8)
+            TsEnvironments.parseJson(text)
         } catch (_: Exception) {
             null
         }
@@ -338,7 +346,7 @@ private class TsLookupScope(
     private val libraries: List<String>,
     private val projects: List<String>?,
 ) : GlobalSearchScope(project) {
-    private val index = com.intellij.openapi.roots.ProjectFileIndex.getInstance(project)
+    private val index = ProjectFileIndex.getInstance(project)
     private val libraryPrefixes = libraries.map { "$it/" }
     private val projectPrefixes = projects?.map { "$it/" }
 
@@ -358,5 +366,5 @@ private class TsLookupScope(
 
     override fun isSearchInLibraries() = true
 
-    override fun isSearchInModuleContent(aModule: com.intellij.openapi.module.Module) = true
+    override fun isSearchInModuleContent(aModule: Module) = true
 }

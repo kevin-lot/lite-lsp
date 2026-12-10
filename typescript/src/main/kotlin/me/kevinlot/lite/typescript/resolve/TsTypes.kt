@@ -3,6 +3,7 @@ package me.kevinlot.lite.typescript.resolve
 import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import com.intellij.psi.tree.IElementType
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
@@ -103,15 +104,14 @@ object TsTypes {
 
     private val PARAMETER_PROPERTY = listOf("public", "private", "protected", "readonly")
 
-    fun awaited(t: TsTy): TsTy = when (t) {
-        is TsTy.Inst -> {
-            when {
-                (t.decl as? TsNamedDecl)?.name in PROMISES -> awaited(t.args.firstOrNull() ?: TsTy.Unknown)
-                else -> t
-            }
+    fun awaited(t: TsTy): TsTy {
+        if (t is TsTy.Union) {
+            val parts = t.parts.map { awaited(it) }
+            return union(parts)
         }
-        is TsTy.Union -> union(t.parts.map { awaited(it) })
-        else -> t
+        if (t !is TsTy.Inst || (t.decl as? TsNamedDecl)?.name !in PROMISES) return t
+        val promised = t.args.firstOrNull() ?: TsTy.Unknown
+        return awaited(promised)
     }
 
     /** Where a member is really declared: `{ helper }` is the variable/function `helper`. */
@@ -138,7 +138,10 @@ object TsTypes {
                 }
             }
         }
-        is TsTy.Union -> union(t.parts.map { elementOf(it) })
+        is TsTy.Union -> {
+            val elements = t.parts.map { elementOf(it) }
+            union(elements)
+        }
         else -> TsTy.Unknown
     }
 
@@ -158,9 +161,10 @@ object TsTypes {
             when (ty) {
                 is TsTy.Inst -> {
                     instanceMembers(ty, name).ifEmpty {
-                        when {
-                            (ty.decl as? TsNamedDecl)?.name == "Object" || ty.decl !is TsClass -> emptyList()
-                            else -> TsGlobals.type("Object", ty.decl)?.let { instanceMembers(TsTy.Inst(it), name) }.orEmpty()
+                        if ((ty.decl as? TsNamedDecl)?.name == "Object" || ty.decl !is TsClass) {
+                            emptyList()
+                        } else {
+                            TsGlobals.type("Object", ty.decl)?.let { instanceMembers(TsTy.Inst(it), name) }.orEmpty()
                         }
                     }
                 }
@@ -186,13 +190,8 @@ object TsTypes {
         val env = envOf(receiver)
         return when (m.node.elementType) {
             E.PROPERTY, E.PARAMETER -> (m as TsElement).typeNode?.let { tyOf(it, env) } ?: m.initializer?.let { exprTy(it) } ?: TsTy.Unknown
-            E.METHOD -> {
-                when {
-                    (m as TsFunction).isGetter -> m.returnType?.let { tyOf(it, env) } ?: TsTy.Unknown
-                    else -> TsTy.Fn(m, env, receiver)
-                }
-            }
-            E.PROPERTY_ASSIGNMENT -> exprTy(operands(m).lastOrNull())
+            E.METHOD -> if ((m as TsFunction).isGetter) m.returnType?.let { tyOf(it, env) } ?: TsTy.Unknown else TsTy.Fn(m, env, receiver)
+            E.PROPERTY_ASSIGNMENT -> lastOperandTy(m)
             E.SHORTHAND_PROPERTY -> (m as TsShorthandProperty).reference?.resolve()?.let { declTy(it) } ?: TsTy.Unknown
             E.ENUM_MEMBER -> TsTy.Inst(m.parent)
             else -> declTy(m)
@@ -205,8 +204,15 @@ object TsTypes {
         return when (parent.node.elementType) {
             E.VARIABLE -> variableTy(parent as TsElement)
             E.PARAMETER -> parameterTy(parent as TsNamedDecl)
-            E.PATTERN_PROPERTY -> member(patternTy(parent.parent), (parent as TsElement).child(E.PROPERTY_KEY)?.text)
-            E.ARRAY_PATTERN -> elementOf(patternTy(parent))
+            E.PATTERN_PROPERTY -> {
+                val objectTy = patternTy(parent.parent)
+                val key = (parent as TsElement).child(E.PROPERTY_KEY)?.text
+                member(objectTy, key)
+            }
+            E.ARRAY_PATTERN -> {
+                val arrayTy = patternTy(parent)
+                elementOf(arrayTy)
+            }
             else -> TsTy.Unknown
         }
     }
@@ -224,7 +230,8 @@ object TsTypes {
         val base = TsResolver.resolve(expr).firstOrNull { it is TsClass }
         ?:
         expr.referencedName?.let { n -> TsResolver.resolveName(n, expr, Space.TYPE).firstOrNull { it is TsClass } }
-        return listOfNotNull(base?.let { TsTy.Inst(it, args) })
+        val baseTy = base?.let { TsTy.Inst(it, args) }
+        return listOfNotNull(baseTy)
     }
 
     fun tyOf(
@@ -237,22 +244,33 @@ object TsTypes {
             node ?: return@run TsTy.Unknown
             when (node.node.elementType) {
                 E.TYPE_REFERENCE -> typeReference(node as TsElement, env)
-                E.ARRAY_TYPE -> global("Array", node, listOf(tyOf(types(node).firstOrNull(), env)))
-                E.TUPLE_TYPE -> global("Array", node, listOf(union(types(node).map { tyOf(it, env) })))
-                E.UNION_TYPE, E.INTERSECTION_TYPE -> union(types(node).map { tyOf(it, env) })
-                E.PAREN_TYPE -> tyOf(types(node).firstOrNull(), env)
+                E.ARRAY_TYPE -> {
+                    val elementTy = firstTypeTy(node, env)
+                    global("Array", node, listOf(elementTy))
+                }
+                E.TUPLE_TYPE -> {
+                    val items = types(node).map { tyOf(it, env) }
+                    val itemTy = union(items)
+                    global("Array", node, listOf(itemTy))
+                }
+                E.UNION_TYPE, E.INTERSECTION_TYPE -> {
+                    val parts = types(node).map { tyOf(it, env) }
+                    union(parts)
+                }
+                E.PAREN_TYPE -> firstTypeTy(node, env)
                 E.OBJECT_TYPE -> TsTy.Obj(node, env)
                 E.MAPPED_TYPE -> mapped(node as TsElement, env)
                 E.FUNCTION_TYPE, E.CONSTRUCTOR_TYPE -> TsTy.Fn(node, env)
                 E.TYPEOF_TYPE -> (node as TsElement).child(E.REFERENCE)?.let { exprTy(it) } ?: TsTy.Unknown
-                E.TYPE_OPERATOR -> {
-                    when {
-                        node.firstChild?.text == "keyof" -> global("String", node)
-                        else -> tyOf(types(node).firstOrNull(), env)
-                    }
-                }
+                E.TYPE_OPERATOR -> if (node.firstChild?.text == "keyof") global("String", node) else firstTypeTy(node, env)
                 E.INDEXED_ACCESS_TYPE -> indexedAccess(node, env)
-                E.CONDITIONAL_TYPE -> types(node).let { t -> union(listOfNotNull(t.getOrNull(2), t.getOrNull(3)).map { tyOf(it, env) }) }
+                E.CONDITIONAL_TYPE -> {
+                    val parts = types(node)
+                    val trueType = parts.getOrNull(2)
+                    val falseType = parts.getOrNull(3)
+                    val branches = listOfNotNull(trueType, falseType).map { tyOf(it, env) }
+                    union(branches)
+                }
                 E.THIS_TYPE -> owner(node)?.let { env[it] ?: TsTy.Inst(it) } ?: TsTy.Unknown
                 E.LITERAL_TYPE -> literal(node.firstChild, node)
                 E.TEMPLATE_TYPE -> global("String", node)
@@ -264,15 +282,7 @@ object TsTypes {
     }
 
     fun union(parts: List<TsTy>): TsTy {
-        val flat = parts
-            .flatMap {
-                when (it) {
-                    is TsTy.Union -> it.parts
-                    else -> listOf(it)
-                }
-            }
-            .filter { it != TsTy.Unknown }
-            .distinct()
+        val flat = parts.flatMap { if (it is TsTy.Union) it.parts else listOf(it) }.filter { it != TsTy.Unknown }.distinct()
         return when (flat.size) {
             0 -> TsTy.Unknown
             1 -> flat[0]
@@ -281,7 +291,10 @@ object TsTypes {
     }
 
     private fun arrayElementTy(e: PsiElement): TsTy {
-        if (e.node.elementType == E.SPREAD) return elementOf(exprTy(operands(e).firstOrNull()))
+        if (e.node.elementType == E.SPREAD) {
+            val spreadTy = firstOperandTy(e)
+            return elementOf(spreadTy)
+        }
         return exprTy(e)
     }
 
@@ -308,7 +321,14 @@ object TsTypes {
     ): Env {
         return params.withIndex().associate { (i, p) ->
             p as PsiElement to (
-                args.getOrNull(i) ?: p.takeIf { it.hasToken(T.EQ) }?.let { tyOf(types(it).lastOrNull(), env) } ?: TsTy.Unknown
+                args.getOrNull(i)
+                ?:
+                p.takeIf { it.hasToken(T.EQ) }?.let {
+                    val default = types(it).lastOrNull()
+                    tyOf(default, env)
+                }
+                ?:
+                TsTy.Unknown
             )
         }
     }
@@ -319,12 +339,15 @@ object TsTypes {
         call: TsElement,
         env: Env,
     ): Env {
-        val tps = typeParametersOf(sig)
+        val tps = (sig as? TsElement)?.typeParameters.orEmpty()
         if (tps.isEmpty()) return emptyMap()
-        call.child(E.TYPE_ARGUMENT_LIST)?.let { list -> return bind(tps, types(list).map { tyOf(it, env) }, env) }
+        call.child(E.TYPE_ARGUMENT_LIST)?.let { list ->
+            val typeArgs = types(list).map { tyOf(it, env) }
+            return bind(tps, typeArgs, env)
+        }
         val args = call.child(E.ARGUMENT_LIST)?.let { operands(it) }.orEmpty()
         val out = HashMap<PsiElement, TsTy>()
-        parametersOf(sig).forEachIndexed { i, p ->
+        (sig as? TsElement)?.parameters.orEmpty().forEachIndexed { i, p ->
             val arg = args.getOrNull(i) ?: return@forEachIndexed
             val ann = p.typeNode ?: return@forEachIndexed
             if (arg.node.elementType in E.FUNCTIONS) {
@@ -343,20 +366,21 @@ object TsTypes {
             val tp = typeParameterIn(refNode, tps)?.takeIf { refNode.node.elementType == E.TYPE_REFERENCE } ?: return@forEachIndexed
             if (tp in out) return@forEachIndexed
             val argTy = exprTy(arg)
-            out[tp] = when {
-                element -> elementOf(argTy)
-                else -> argTy
-            }
+            out[tp] = if (element) elementOf(argTy) else argTy
         }
-        return bind(tps, tps.map { out[it] ?: TsTy.Unknown }, env).filterValues { it != TsTy.Unknown } + out
+        val inferred = tps.map { out[it] ?: TsTy.Unknown }
+        return bind(tps, inferred, env).filterValues { it != TsTy.Unknown } + out
     }
 
     private fun bindingTy(b: PsiElement): TsTy {
         val parent = b.parent ?: return TsTy.Unknown
         return when (parent.node.elementType) {
-            E.OBJECT_PATTERN -> member(patternTy(parent), (b as TsNamedDecl).name)
-            E.PATTERN_PROPERTY -> member(patternTy(parent.parent), (parent as TsElement).child(E.PROPERTY_KEY)?.text)
-            E.ARRAY_PATTERN -> elementOf(patternTy(parent))
+            E.OBJECT_PATTERN -> {
+                val objectTy = patternTy(parent)
+                member(objectTy, (b as TsNamedDecl).name)
+            }
+            // a binding in these patterns takes the type the pattern itself would take there
+            E.PATTERN_PROPERTY, E.ARRAY_PATTERN -> patternTy(b)
             else -> TsTy.Unknown
         }
     }
@@ -368,13 +392,24 @@ object TsTypes {
         else -> null
     }
 
+    /** The bindings of [fn] at [call] of its overload [sig], with `this` bound to the receiver. */
+    private fun callEnv(
+        fn: TsTy.Fn,
+        sig: PsiElement,
+        call: TsElement,
+    ): Env {
+        val receiver = fn.self?.let { s -> owner(sig)?.let { it to s } }
+        return fn.env + bindCall(sig, call, fn.env) + listOfNotNull(receiver)
+    }
+
     private fun callTy(call: TsElement): TsTy {
         val callee = call.firstChild ?: return TsTy.Unknown
         // require("x")
         call.child(E.ARGUMENT_LIST)?.let { (it as TsElement).child(E.MODULE_SPECIFIER) as? TsModuleSpecifier }?.let { spec ->
             return TsModules.targets(spec).firstOrNull()?.let { TsTy.Static(it) } ?: TsTy.Unknown
         }
-        val fn = signature(exprTy(callee), call) ?: return TsTy.Unknown
+        val calleeTy = exprTy(callee)
+        val fn = signature(calleeTy, call) ?: return TsTy.Unknown
         return returnTy(fn, call)
     }
 
@@ -390,55 +425,57 @@ object TsTypes {
             // `module.exports = { … }`: the module required elsewhere is that object
             E.OBJECT_LITERAL -> TsTy.Obj(d, emptyMap())
             E.PROPERTY, E.PROPERTY_ASSIGNMENT, E.SHORTHAND_PROPERTY, E.ENUM_MEMBER -> memberTy(d, TsTy.Unknown)
-            E.REFERENCE -> {
-                d.parent?.takeIf { it.node.elementType == E.ASSIGNMENT_EXPRESSION }?.let { exprTy(operands(it).lastOrNull()) }
-                ?:
-                TsTy.Unknown
+            E.REFERENCE -> d.parent?.takeIf { it.node.elementType == E.ASSIGNMENT_EXPRESSION }?.let { lastOperandTy(it) } ?: TsTy.Unknown
+            E.IMPORT_SPECIFIER, E.IMPORT_DEFAULT, E.IMPORT_NAMESPACE, E.IMPORT_EQUALS -> {
+                val imported = TsResolver.follow(d).firstOrNull()
+                declTy(imported)
             }
-            E.IMPORT_SPECIFIER, E.IMPORT_DEFAULT, E.IMPORT_NAMESPACE, E.IMPORT_EQUALS -> declTy(TsResolver.follow(d).firstOrNull())
-            else -> {
-                when (d) {
-                    is PsiFile -> TsTy.Static(d)
-                    else -> TsTy.Unknown
-                }
-            }
+            else -> if (d is PsiFile) TsTy.Static(d) else TsTy.Unknown
         }
     }
 
     private fun computeExpr(e: PsiElement): TsTy = when (e.node.elementType) {
-        E.REFERENCE -> {
-            val r = e as TsReferenceExpr
-            when (val q = r.qualifier) {
-                // merged declarations (`function f` + `namespace f`): the value has the members of all of them
-                null -> union(TsResolver.resolve(r).map { declTy(it) })
-                else -> member(exprTy(q), r.referencedName ?: "")
-            }
-        }
+        E.REFERENCE -> referenceTy(e as TsReferenceExpr)
         E.THIS_EXPRESSION -> thisTy(e)
         E.SUPER_EXPRESSION -> (owner(e) as? TsClass)?.let { supertypes(TsTy.Inst(it)).firstOrNull() } ?: TsTy.Unknown
         E.CALL_EXPRESSION -> callTy(e as TsElement)
         E.NEW_EXPRESSION -> newTy(e as TsElement)
-        E.PAREN_EXPRESSION, E.NON_NULL_EXPRESSION -> exprTy(operands(e).firstOrNull())
-        E.AS_EXPRESSION, E.TYPE_ASSERTION -> types(e).firstOrNull()?.let { tyOf(it, emptyMap()) } ?: exprTy(operands(e).firstOrNull())
-        E.AWAIT_EXPRESSION -> awaited(exprTy(operands(e).firstOrNull()))
+        E.PAREN_EXPRESSION, E.NON_NULL_EXPRESSION -> firstOperandTy(e)
+        E.AS_EXPRESSION, E.TYPE_ASSERTION -> types(e).firstOrNull()?.let { tyOf(it, emptyMap()) } ?: firstOperandTy(e)
+        E.AWAIT_EXPRESSION -> {
+            val promise = firstOperandTy(e)
+            awaited(promise)
+        }
         E.LITERAL -> literal(e.firstChild, e)
         E.TEMPLATE_EXPRESSION -> global("String", e)
-        E.ARRAY_LITERAL -> global("Array", e, listOf(union(operands(e).take(8).map { arrayElementTy(it) })))
+        E.ARRAY_LITERAL -> {
+            val items = operands(e).take(8).map { arrayElementTy(it) }
+            val itemTy = union(items)
+            global("Array", e, listOf(itemTy))
+        }
         E.OBJECT_LITERAL -> TsTy.Obj(e, emptyMap())
         E.ARROW_FUNCTION, E.FUNCTION_EXPRESSION -> TsTy.Fn(e, emptyMap())
         E.CLASS_EXPRESSION -> TsTy.Static(e)
-        E.CONDITIONAL_EXPRESSION -> union(operands(e).drop(1).map { exprTy(it) })
+        E.CONDITIONAL_EXPRESSION -> {
+            val branches = operands(e).drop(1).map { exprTy(it) }
+            union(branches)
+        }
         E.BINARY_EXPRESSION -> {
             val op = e.node.getChildren(null).firstOrNull { it.elementType == T.OPERATOR }?.text
             when (op) {
-                "??", "||" -> union(operands(e).map { exprTy(it) })
-                "&&" -> exprTy(operands(e).lastOrNull())
+                "??", "||" -> {
+                    val sides = operands(e).map { exprTy(it) }
+                    union(sides)
+                }
+                "&&" -> lastOperandTy(e)
                 else -> TsTy.Unknown
             }
         }
-        E.ASSIGNMENT_EXPRESSION -> exprTy(operands(e).lastOrNull())
+        E.ASSIGNMENT_EXPRESSION -> lastOperandTy(e)
         E.INDEX_EXPRESSION -> {
-            val (obj, index) = operands(e).let { it.getOrNull(0) to it.getOrNull(1) }
+            val parts = operands(e)
+            val obj = parts.getOrNull(0)
+            val index = parts.getOrNull(1)
             val key = index
                 ?.takeIf { it.node.elementType == E.LITERAL && it.firstChild.node.elementType == T.STRING }
                 ?.let { TsNamedDecl.unquote(it.text) }
@@ -462,10 +499,7 @@ object TsTypes {
         val local = TsScopes.declarations(container)[name].orEmpty().filterIsInstance<TsClass>()
         val isGlobal =
             (container is PsiFile && !TsModules.isModule(container)) || container.parent?.node?.elementType == E.GLOBAL_DECLARATION
-        val global = when {
-            isGlobal -> TsGlobals.lookup(name, cls, Space.TYPE).filterIsInstance<TsClass>()
-            else -> emptyList()
-        }
+        val global = if (isGlobal) TsGlobals.lookup(name, cls, Space.TYPE).filterIsInstance<TsClass>() else emptyList()
         return (listOf(cls) + local + global).distinct()
     }
 
@@ -482,10 +516,7 @@ object TsTypes {
         val fn = p.parent?.parent as? TsFunction ?: return TsTy.Unknown
         val index = fn.parameters.indexOf(p)
         val expected = expectedFn(fn) ?: return TsTy.Unknown
-        val param =
-            parametersOf(expected.sig).let { ps -> ps.getOrNull(index) ?: ps.lastOrNull()?.takeIf { it.hasToken(T.ELLIPSIS) } }
-            ?:
-            return TsTy.Unknown
+        val param = parameterAt(expected.sig, index) ?: return TsTy.Unknown
         return param.typeNode?.let { tyOf(it, expected.env) } ?: TsTy.Unknown
     }
 
@@ -519,15 +550,7 @@ object TsTypes {
         val owner = fnName.takeIf { static } ?: "$fnName.prototype"
         val assigned = assignedMembers(fn.containingFile)[owner to name].orEmpty()
         if (static || assigned.isNotEmpty()) return assigned
-        return PsiTreeUtil
-            .findChildrenOfType(fn, TsReferenceExpr::class.java)
-            .filter { r ->
-                r.referencedName == name &&
-                    r.qualifier?.node?.elementType == E.THIS_EXPRESSION &&
-                    r.parent?.node?.elementType == E.ASSIGNMENT_EXPRESSION &&
-                    r.parent.firstChild == r
-            }
-            .take(1)
+        return thisAssignment(fn, name)
     }
 
     /** A recursive alias or a cyclic `extends` re-enters [decl]: past a few rounds the work only grows (exponentially). */
@@ -546,7 +569,10 @@ object TsTypes {
         }
     }
 
-    private fun expectedFn(fn: PsiElement): TsTy.Fn? = callable(expectedTy(fn) ?: return null)
+    private fun expectedFn(fn: PsiElement): TsTy.Fn? {
+        val expected = expectedTy(fn) ?: return null
+        return callable(expected)
+    }
 
     /** The type a value is expected to have from where it is written (argument, annotated variable, typed object). */
     private fun expectedTy(value: PsiElement): TsTy? {
@@ -554,26 +580,31 @@ object TsTypes {
         return when (parent.node.elementType) {
             E.ARGUMENT_LIST -> {
                 val call = parent.parent as? TsElement ?: return null
-                val index = operands(parent).indexOf(value)
+                val arguments = operands(parent)
+                val index = arguments.indexOf(value)
                 val callee = operands(call).firstOrNull() ?: return null
-                val fn = when {
-                    call.type == E.NEW_EXPRESSION -> constructorOf(exprTy(callee))
-                    else -> callable(exprTy(callee))
-                }
+                val calleeTy = exprTy(callee)
+                val fn = if (call.type == E.NEW_EXPRESSION) constructorOf(calleeTy) else callable(calleeTy)
                 fn ?: return null
-                val sig = overload(fn.sig, operands(parent).size)
-                val env = fn.env + bindCall(sig, call, fn.env) + listOfNotNull(fn.self?.let { s -> owner(sig)?.let { it to s } })
-                val param =
-                    parametersOf(sig).let { ps -> ps.getOrNull(index) ?: ps.lastOrNull()?.takeIf { it.hasToken(T.ELLIPSIS) } }
-                    ?:
-                    return null
-                param.typeNode?.let { tyOf(it, env) }
+                val sig = overload(fn.sig, arguments.size)
+                val annotation = parameterAt(sig, index)?.typeNode ?: return null
+                val env = callEnv(fn, sig, call)
+                tyOf(annotation, env)
             }
             E.VARIABLE -> (parent as TsElement).typeNode?.let { tyOf(it, emptyMap()) }
-            E.PROPERTY_ASSIGNMENT -> member(expectedTy(parent.parent) ?: return null, (parent as TsNamedDecl).name)
+            E.PROPERTY_ASSIGNMENT -> {
+                val objectTy = expectedTy(parent.parent) ?: return null
+                member(objectTy, (parent as TsNamedDecl).name)
+            }
             E.PAREN_EXPRESSION -> expectedTy(parent)
             else -> null
         }
+    }
+
+    /** The type of the first operand of [e]. */
+    private fun firstOperandTy(e: PsiElement): TsTy {
+        val first = operands(e).firstOrNull()
+        return exprTy(first)
     }
 
     private fun firstReturn(block: PsiElement): TsTy {
@@ -585,6 +616,15 @@ object TsTypes {
         TsTy.Unknown
     }
 
+    /** The type of the first type child of [node]. */
+    private fun firstTypeTy(
+        node: PsiElement,
+        env: Env,
+    ): TsTy {
+        val first = types(node).firstOrNull()
+        return tyOf(first, env)
+    }
+
     /** `for (const x of xs)`: element of `xs`; `for (const k in o)`: a string. */
     private fun forOfElement(v: PsiElement): TsTy? {
         val loop =
@@ -593,7 +633,11 @@ object TsTypes {
             return null
         val nodes = loop.node.getChildren(null)
         val of = nodes.indexOfFirst { it.elementType == T.SOFT_KEYWORD && it.text == "of" }
-        if (of >= 0) return elementOf(exprTy(nodes.drop(of + 1).firstOrNull { it.psi is TsElement }?.psi))
+        if (of >= 0) {
+            val iterable = nodes.drop(of + 1).firstOrNull { it.psi is TsElement }?.psi
+            val iterableTy = exprTy(iterable)
+            return elementOf(iterableTy)
+        }
         if (nodes.any { it.elementType == T.kw("in") }) return global("String", v)
         return null
     }
@@ -632,7 +676,9 @@ object TsTypes {
         node: PsiElement,
         env: Env,
     ): TsTy {
-        val (objNode, indexNode) = types(node).let { (it.getOrNull(0) ?: return TsTy.Unknown) to (it.getOrNull(1) ?: return TsTy.Unknown) }
+        val parts = types(node)
+        val objNode = parts.getOrNull(0) ?: return TsTy.Unknown
+        val indexNode = parts.getOrNull(1) ?: return TsTy.Unknown
         val obj = tyOf(objNode, env)
         val key = indexNode
             .takeIf { it.node.elementType == E.LITERAL_TYPE && it.firstChild?.node?.elementType == T.STRING }
@@ -649,6 +695,12 @@ object TsTypes {
         val own = merged(cls).flatMap { d -> ownMembers(d, name, static = false).map { it to TsTy.Inst(d, ty.args) } }
         if (own.isNotEmpty()) return own
         return expanding(cls, emptyList()) { supertypes(ty).flatMap { members(it, name) } }
+    }
+
+    /** The type of the last operand of [e]. */
+    private fun lastOperandTy(e: PsiElement): TsTy {
+        val last = operands(e).lastOrNull()
+        return exprTy(last)
     }
 
     private fun literal(
@@ -669,7 +721,7 @@ object TsTypes {
     ): TsTy {
         val constraint = node.child(E.TYPE_PARAMETER)?.let { types(it).firstOrNull() } ?: return TsTy.Unknown
         if (constraint.node.elementType != E.TYPE_OPERATOR || constraint.firstChild?.text != "keyof") return TsTy.Unknown
-        return tyOf(types(constraint).firstOrNull(), env)
+        return firstTypeTy(constraint, env)
     }
 
     private fun member(
@@ -683,11 +735,9 @@ object TsTypes {
             cls,
             MERGED,
         ) {
-            CachedValueProvider.Result.create(
-                computeMerged(cls),
-                PsiModificationTracker.MODIFICATION_COUNT,
-                TsEnvironments.getInstance(cls.project).modificationTracker,
-            )
+            val merged = computeMerged(cls)
+            val environments = TsEnvironments.getInstance(cls.project).modificationTracker
+            CachedValueProvider.Result.create(merged, PsiModificationTracker.MODIFICATION_COUNT, environments)
         }
     }
 
@@ -743,7 +793,10 @@ object TsTypes {
         for (m in ty.node.children) {
             when (m.node.elementType) {
                 E.PROPERTY, E.METHOD, E.PROPERTY_ASSIGNMENT, E.SHORTHAND_PROPERTY -> if ((m as TsNamedDecl).name == name) out += m to ty
-                E.SPREAD -> out += members(exprTy(operands(m).firstOrNull()), name)
+                E.SPREAD -> {
+                    val spreadTy = firstOperandTy(m)
+                    out += members(spreadTy, name)
+                }
             }
         }
         return out
@@ -788,23 +841,31 @@ object TsTypes {
         // constructor(private readonly x: T): parameter properties
         ctor.parameters.firstOrNull { p -> p.name == name && PARAMETER_PROPERTY.any { p.hasModifier(it) } }?.let { return listOf(it) }
         // JavaScript: `this.x = …` in the constructor
-        return PsiTreeUtil
-            .findChildrenOfType(ctor.body, TsReferenceExpr::class.java)
-            .filter { r ->
-                r.referencedName == name &&
-                    r.qualifier?.node?.elementType == E.THIS_EXPRESSION &&
-                    r.parent?.node?.elementType == E.ASSIGNMENT_EXPRESSION &&
-                    r.parent.firstChild == r
-            }
-            .take(1)
+        return thisAssignment(ctor.body, name)
     }
 
-    private fun parametersOf(sig: PsiElement): List<TsNamedDecl> {
-        return (sig as? TsElement)?.child(E.PARAMETER_LIST)?.children?.filterIsInstance<TsNamedDecl>().orEmpty()
+    /** The parameter that takes argument [index] of [sig]: past the end, a rest parameter. */
+    private fun parameterAt(
+        sig: PsiElement,
+        index: Int,
+    ): TsNamedDecl? {
+        val parameters = (sig as? TsElement)?.parameters.orEmpty()
+        return parameters.getOrNull(index) ?: parameters.lastOrNull()?.takeIf { it.hasToken(T.ELLIPSIS) }
     }
 
     private fun parameterTy(p: TsNamedDecl): TsTy {
         return p.typeNode?.let { tyOf(it, emptyMap()) } ?: p.initializer?.let { exprTy(it) } ?: contextualParameterTy(p)
+    }
+
+    /** The value [r] names: unqualified, the union of what it resolves to (`function f` + `namespace f` merge their members). */
+    private fun referenceTy(r: TsReferenceExpr): TsTy {
+        val q = r.qualifier
+        if (q == null) {
+            val merged = TsResolver.resolve(r).map { declTy(it) }
+            return union(merged)
+        }
+        val qualifierTy = exprTy(q)
+        return member(qualifierTy, r.referencedName ?: "")
     }
 
     /** `return` statements below [e], in order, without those of nested functions. */
@@ -830,10 +891,7 @@ object TsTypes {
         if (annotation != null) return tyOf(annotation, fn.env)
         val f = sig as? TsFunction ?: return TsTy.Unknown
         val body = f.body ?: return TsTy.Unknown
-        val inferred = when {
-            body.node.elementType == E.BLOCK -> firstReturn(body)
-            else -> exprTy(body)
-        }
+        val inferred = if (body.node.elementType == E.BLOCK) firstReturn(body) else exprTy(body)
         if (!f.hasModifier("async")) return inferred
         return global("Promise", sig, listOf(inferred))
     }
@@ -844,14 +902,15 @@ object TsTypes {
         call: TsElement,
     ): TsTy.Fn? {
         val fn = callable(ty) ?: return null
-        val sig = overload(fn.sig, call.child(E.ARGUMENT_LIST)?.let { operands(it).size } ?: 0)
-        val env = fn.env + bindCall(sig, call, fn.env) + listOfNotNull(fn.self?.let { s -> owner(sig)?.let { it to s } })
+        val argc = call.child(E.ARGUMENT_LIST)?.let { operands(it).size } ?: 0
+        val sig = overload(fn.sig, argc)
+        val env = callEnv(fn, sig, call)
         return TsTy.Fn(sig, env, fn.self)
     }
 
     private fun signatureMember(
         ty: TsTy,
-        kind: com.intellij.psi.tree.IElementType,
+        kind: IElementType,
     ): TsTy.Fn? {
         val body = when (ty) {
             is TsTy.Inst -> (ty.decl as? TsClass)?.body
@@ -860,7 +919,10 @@ object TsTypes {
         }
         ?:
         return null
-        return body.children.firstOrNull { it.node.elementType == kind }?.let { TsTy.Fn(it, envOf(ty)) }
+        return body.children.firstOrNull { it.node.elementType == kind }?.let {
+            val env = envOf(ty)
+            TsTy.Fn(it, env)
+        }
     }
 
     private fun staticMembers(
@@ -870,12 +932,15 @@ object TsTypes {
         val d = ty.decl
         return when {
             d is TsClass -> {
-                ownMembers(d, name, static = true).map { it to ty as TsTy } +
-                    expanding(
-                        d,
-                        emptyList(),
-                    ) { supertypes(TsTy.Inst(d)).filterIsInstance<TsTy.Inst>().flatMap { staticMembers(TsTy.Static(it.decl), name) } } +
-                    namespacesNamed(d).flatMap { ns -> TsModules.exports(ns, name).map { it to TsTy.Static(ns) } }
+                val own = ownMembers(d, name, static = true).map { it to ty as TsTy }
+                val inherited = expanding(
+                    d,
+                    emptyList(),
+                ) {
+                    supertypes(TsTy.Inst(d)).filterIsInstance<TsTy.Inst>().flatMap { staticMembers(TsTy.Static(it.decl), name) }
+                }
+                val namespaced = namespacesNamed(d).flatMap { ns -> TsModules.exports(ns, name).map { it to TsTy.Static(ns) } }
+                own + inherited + namespaced
             }
             d.node.elementType == E.ENUM_DECLARATION -> {
                 d.children.filter { it.node.elementType == E.ENUM_MEMBER && (it as TsNamedDecl).name == name }.map { it to ty }
@@ -885,6 +950,22 @@ object TsTypes {
             }
             else -> TsModules.exports(d, name).map { it to ty }
         }
+    }
+
+    /** The first `this.[name] = …` below [root]: its target is the declaration of the member. */
+    private fun thisAssignment(
+        root: PsiElement?,
+        name: String,
+    ): List<TsReferenceExpr> {
+        return PsiTreeUtil
+            .findChildrenOfType(root, TsReferenceExpr::class.java)
+            .filter { r ->
+                r.referencedName == name &&
+                    r.qualifier?.node?.elementType == E.THIS_EXPRESSION &&
+                    r.parent?.node?.elementType == E.ASSIGNMENT_EXPRESSION &&
+                    r.parent.firstChild == r
+            }
+            .take(1)
     }
 
     private fun thisTy(e: PsiElement): TsTy {
@@ -928,18 +1009,14 @@ object TsTypes {
                 TsTy.Unknown,
             ) {
                 val alias = target as TsElement
-                val params = alias.child(E.TYPE_PARAMETER_LIST)?.children?.filterIsInstance<TsNamedDecl>().orEmpty()
-                tyOf(types(alias).lastOrNull(), env + bind(params, args, env))
+                val aliased = types(alias).lastOrNull()
+                val bound = env + bind(alias.typeParameters, args, env)
+                tyOf(aliased, bound)
             }
         }
         E.ENUM_MEMBER -> TsTy.Inst(target.parent)
         E.NAMESPACE_DECLARATION, E.AMBIENT_MODULE -> TsTy.Static(target)
-        else -> {
-            when (target) {
-                is PsiFile -> TsTy.Static(target)
-                else -> TsTy.Unknown
-            }
-        }
+        else -> if (target is PsiFile) TsTy.Static(target) else TsTy.Unknown
     }
 
     /** One of [tps] named directly by [t] (or by a member of the union [t]). */
@@ -954,10 +1031,6 @@ object TsTypes {
         }
         E.UNION_TYPE, E.PAREN_TYPE -> types(t).firstNotNullOfOrNull { typeParameterIn(it, tps) }
         else -> null
-    }
-
-    private fun typeParametersOf(sig: PsiElement): List<TsNamedDecl> {
-        return (sig as? TsElement)?.child(E.TYPE_PARAMETER_LIST)?.children?.filterIsInstance<TsNamedDecl>().orEmpty()
     }
 
     private fun typeReference(

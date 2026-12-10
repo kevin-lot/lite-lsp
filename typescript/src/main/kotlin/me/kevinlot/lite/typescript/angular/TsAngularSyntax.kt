@@ -91,11 +91,17 @@ object AngularSyntax {
         while (lexer.tokenType != null) {
             val start = lexer.tokenStart
             val token = text.substring(start, lexer.tokenEnd)
-            val fragments = when (val kind = lexer.tokenType) {
-                AngularTokens.CONTENT -> {
-                    BINDING.findAll(token).flatMap { attribute(it.groupValues[1], token, range(0, it.groups[2] ?: it.groups[3])) }.toList()
-                }
-                else -> fragments(kind ?: AngularTokens.CONTENT, token)
+            val kind = lexer.tokenType
+            val fragments = if (kind == AngularTokens.CONTENT) {
+                BINDING
+                    .findAll(token)
+                    .flatMap {
+                        val value = range(0, it.groups[2] ?: it.groups[3])
+                        attribute(it.groupValues[1], token, value)
+                    }
+                    .toList()
+            } else {
+                fragments(kind ?: AngularTokens.CONTENT, token)
             }
             found += fragments.map { places -> places.map { AngularPlace(it.range.shiftRight(start), it.prefix, it.suffix) } }
             lexer.advance()
@@ -198,13 +204,8 @@ object AngularSyntax {
                 question && group.piped -> group.ternaries++
                 c == ':' && group.piped && group.ternaries > 0 -> group.ternaries--
                 c == ':' && group.piped -> {
-                    edits += Edit(
-                        TextRange(at, at + 1),
-                        when {
-                            group.arguments -> ","
-                            else -> "("
-                        },
-                    )
+                    val separator = if (group.arguments) "," else "("
+                    edits += Edit(TextRange(at, at + 1), separator)
                     group.arguments =
                         true
                 }
