@@ -5,15 +5,18 @@ import com.intellij.lang.ASTNode
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiReference
+import com.intellij.psi.PsiWhiteSpace
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
+import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.IncorrectOperationException
 import me.kevinlot.lite.qml.resolve.QmlPropertyReference
 import me.kevinlot.lite.qml.resolve.QmlResolver
 import me.kevinlot.lite.qml.resolve.QmlTypeReference
 import me.kevinlot.lite.qml.resolve.QmlTypes
+import me.kevinlot.lite.typescript.parser.TsElementTypes
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
 import me.kevinlot.lite.typescript.psi.TsPsiFactory
 import me.kevinlot.lite.typescript.resolve.TsHostDecl
@@ -29,7 +32,7 @@ open class QmlElement(
     node: ASTNode,
 ) : ASTWrapperPsiElement(node) {
     private companion object {
-        val MODIFIERS = TokenSet.orSet(TokenSet.create(T.SOFT_KEYWORD), T.KEYWORD_SET)
+        val MODIFIERS = TokenSet.orSet(SOFT_KEYWORDS, T.KEYWORD_SET)
     }
 
     val type: IElementType get() = node.elementType
@@ -78,14 +81,14 @@ class QmlNamed(
     TsHostDecl {
     val isAlias: Boolean get() = type == Q.PROPERTY && node.getChildren(SOFT_KEYWORDS).any { it.text == "alias" }
 
-    val typeRef: QmlTypeRef? get() = children.firstOrNull { it is QmlTypeRef } as? QmlTypeRef
+    val typeRef: QmlTypeRef? get() = PsiTreeUtil.getChildOfType(this, QmlTypeRef::class.java)
 
     /** Binding value of a property (an object, or JavaScript). */
     val value: PsiElement?
         get() = node
             .getChildren(null)
             .dropWhile { it.elementType != T.COLON }
-            .firstOrNull { it.elementType != T.COLON && it.psi !is com.intellij.psi.PsiWhiteSpace && it.elementType !in T.COMMENTS }
+            .firstOrNull { it.elementType != T.COLON && it.psi !is PsiWhiteSpace && it.elementType !in T.COMMENTS }
             ?.psi
 
     override fun getName(): String? = nameIdentifier?.text
@@ -103,7 +106,9 @@ class QmlNamed(
     override fun hostType(): TsTy = QmlTypes.ofDeclaration(this)
 
     override fun setName(name: String): PsiElement {
-        nameIdentifier?.replace(TsPsiFactory(project).identifier(name)) ?: throw IncorrectOperationException("No name")
+        val identifier = nameIdentifier ?: throw IncorrectOperationException("No name")
+        val renamed = TsPsiFactory(project).identifier(name)
+        identifier.replace(renamed)
         return this
     }
 }
@@ -121,14 +126,11 @@ class QmlObject(
 
     val typeRef: QmlTypeRef? get() = child(Q.TYPE_REF) as? QmlTypeRef
 
+    fun binding(path: String): QmlBinding? = members.filterIsInstance<QmlBinding>().firstOrNull { it.path == path }
+
     /** In a `.qmltypes` file: the value of `name: "…"` (and other string fields). */
     fun field(key: String): String? {
-        return members
-            .firstOrNull { it is QmlBinding && it.path == key }
-            ?.let { (it as QmlBinding).value }
-            ?.takeIf { it.node.elementType == me.kevinlot.lite.typescript.parser.TsElementTypes.LITERAL }
-            ?.text
-            ?.let { TsNamedDecl.unquote(it) }
+        return binding(key)?.value?.takeIf { it.node.elementType == TsElementTypes.LITERAL }?.text?.let { TsNamedDecl.unquote(it) }
     }
 
     override fun hostLookup(
