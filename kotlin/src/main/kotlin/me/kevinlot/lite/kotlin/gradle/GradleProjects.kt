@@ -16,6 +16,7 @@ import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.kotlin.resolve.KtProjectScope
+import org.jetbrains.annotations.TestOnly
 import java.io.File
 
 /** A dependency declared as `"group:artifact:version"` (or the Kotlin stdlib of the Kotlin plugin version). */
@@ -102,10 +103,7 @@ class GradleProjects(
             val declared = declaredCoordinates(text, catalog)
             val coords = withTransitive(declared).toMutableList()
             if (declared.none { it.group == "org.jetbrains.kotlin" && it.artifact == "kotlin-stdlib" }) {
-                newestStdlib(gradleHome)?.let {
-                    coords +=
-                        it
-                }
+                newestStdlib(gradleHome)?.let { coords += it }
             }
             return coords.mapNotNull { cachedJar(it, gradleHome) }.distinct()
         }
@@ -201,7 +199,7 @@ class GradleProjects(
     }
 
     /** Attaches jars exactly like a real load does (synthetic library), for tests. */
-    @org.jetbrains.annotations.TestOnly
+    @TestOnly
     fun setJarsForTests(jars: List<File>) {
         loaded["test"] = jars.map { "jar://${it.path}!/" }
         publishNow()

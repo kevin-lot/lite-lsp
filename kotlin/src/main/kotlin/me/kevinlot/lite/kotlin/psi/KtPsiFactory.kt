@@ -8,7 +8,7 @@ import com.intellij.util.IncorrectOperationException
 import me.kevinlot.lite.kotlin.KtFile
 import me.kevinlot.lite.kotlin.KtFileType
 
-/** Builds PSI from source snippets (rename, imports). */
+/** Builds PSI from source snippets (rename). */
 class KtPsiFactory(
     private val project: Project,
 ) {
@@ -22,16 +22,6 @@ class KtPsiFactory(
         val fn = PsiTreeUtil.findChildOfType(createFile("fun $escaped() {}"), KtFunction::class.java)
         return fn?.nameIdentifier ?: throw IncorrectOperationException("Invalid identifier: $name")
     }
-
-    fun createImport(path: String): KtImportDirective {
-        return PsiTreeUtil.findChildOfType(createFile("import $path\n"), KtImportDirective::class.java)
-        ?:
-        throw IncorrectOperationException("Invalid import: $path")
-    }
-
-    fun createNewline(): PsiElement = createWhiteSpace("\n")
-
-    fun createWhiteSpace(text: String): PsiElement = com.intellij.psi.PsiParserFacade.getInstance(project).createWhiteSpaceFromText(text)
 }
 
 object KtNames {

@@ -3,9 +3,15 @@ package me.kevinlot.lite.kotlin.resolve
 import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiJavaFile
+import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiMember
+import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiModifier
+import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.psi.util.PsiTreeUtil
 
 /** Bridge to Java PSI: JDK, project Java sources and library jars. */
 object KtJava {
@@ -98,7 +104,7 @@ object KtJava {
         return JavaPsiFacade.getInstance(e.project).findPackage(fqName)
         ?:
         KtClasspath.of(e.project).jarDirectories(fqName).firstOrNull()?.let {
-            com.intellij.psi.PsiManager.getInstance(e.project).findDirectory(it)
+            PsiManager.getInstance(e.project).findDirectory(it)
         }
     }
 
@@ -156,13 +162,13 @@ object KtJava {
     ): List<PsiElement> {
         val vf = cls.containingFile?.virtualFile ?: return emptyList()
         if (vf.extension != "class") return emptyList()
-        val decompiled = com.intellij.psi.PsiManager.getInstance(cls.project).findFile(vf) ?: return emptyList()
-        if (decompiled is com.intellij.psi.PsiJavaFile) return emptyList()
+        val decompiled = PsiManager.getInstance(cls.project).findFile(vf) ?: return emptyList()
+        if (decompiled is PsiJavaFile) return emptyList()
         val out = mutableListOf<PsiElement>()
-        com.intellij.psi.util.PsiTreeUtil.processElements(
+        PsiTreeUtil.processElements(
             decompiled,
         ) { e ->
-            if (e !is com.intellij.psi.PsiFile && e is com.intellij.psi.PsiNamedElement && e.name == name) out += e
+            if (e !is PsiFile && e is PsiNamedElement && e.name == name) out += e
             out.size < 10
         }
         return out
@@ -184,7 +190,7 @@ object KtJava {
         return out
     }
 
-    private fun maxGetterParameters(method: com.intellij.psi.PsiMethod): Int {
+    private fun maxGetterParameters(method: PsiMethod): Int {
         if (method.name.contains('-')) return 1
         return 0
     }
@@ -196,7 +202,7 @@ object KtJava {
     private fun methodsNamed(
         cls: PsiClass,
         name: String,
-    ): List<com.intellij.psi.PsiMethod> {
+    ): List<PsiMethod> {
         val mangled = "$name-"
         return cls.findMethodsByName(name, true).toList() + cls.allMethods.filter { it.name.startsWith(mangled) }
     }

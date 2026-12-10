@@ -7,6 +7,7 @@ import me.kevinlot.lite.kotlin.psi.KtDestructuringEntry
 import me.kevinlot.lite.kotlin.psi.KtElement
 import me.kevinlot.lite.kotlin.psi.KtFunction
 import me.kevinlot.lite.kotlin.psi.KtNameReferenceExpression
+import me.kevinlot.lite.kotlin.psi.KtNamedDeclaration
 import me.kevinlot.lite.kotlin.psi.KtObjectDeclaration
 import me.kevinlot.lite.kotlin.psi.KtParameter
 import me.kevinlot.lite.kotlin.psi.KtProperty
@@ -144,7 +145,7 @@ object KtSmartCasts {
 
     private fun nameOf(target: KtElement): String? = when (target.node.elementType) {
         N.FUNCTION_LITERAL -> "it"
-        else -> (target as? me.kevinlot.lite.kotlin.psi.KtNamedDeclaration)?.name
+        else -> (target as? KtNamedDeclaration)?.name
     }
 
     /** The type [condition] gives [target] when it is false. */

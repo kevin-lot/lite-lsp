@@ -1,8 +1,10 @@
 package me.kevinlot.lite.kotlin.resolve
 
+import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.roots.ProjectRootModificationTracker
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.ModificationTracker
+import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiManager
 import com.intellij.psi.util.CachedValue
@@ -126,8 +128,7 @@ object KtFiles {
 object KtLibraryOracle : LibraryOracle {
     override fun isLibrary(e: PsiElement): Boolean {
         val vf = e.containingFile?.originalFile?.virtualFile ?: return false
-        return vf.fileSystem is com.intellij.openapi.vfs.JarFileSystem ||
-            com.intellij.openapi.roots.ProjectFileIndex.getInstance(e.project).isInLibrary(vf)
+        return vf.fileSystem is JarFileSystem || ProjectFileIndex.getInstance(e.project).isInLibrary(vf)
     }
 
     override fun tracker(e: PsiElement): ModificationTracker = GradleProjects.getInstance(e.project).modificationTracker

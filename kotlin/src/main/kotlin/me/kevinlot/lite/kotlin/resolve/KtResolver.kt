@@ -2,10 +2,13 @@ package me.kevinlot.lite.kotlin.resolve
 
 import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiClass
+import com.intellij.psi.PsiClassType
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiPackage
+import com.intellij.psi.PsiPrimitiveType
+import com.intellij.psi.PsiTypeParameter
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.RecursionGuard
@@ -142,8 +145,9 @@ object KtResolver {
         }
         val q = selector.parent ?: return null
         return when (q.node.elementType) {
-            N.DOT_QUALIFIED_EXPRESSION, N.SAFE_ACCESS_EXPRESSION -> q.children.firstOrNull { it is KtElement }?.takeIf { it != selector }
-            N.CALLABLE_REFERENCE_EXPRESSION -> q.children.firstOrNull { it is KtElement }?.takeIf { it != selector }
+            N.DOT_QUALIFIED_EXPRESSION, N.SAFE_ACCESS_EXPRESSION, N.CALLABLE_REFERENCE_EXPRESSION -> {
+                q.children.firstOrNull { it is KtElement }?.takeIf { it != selector }
+            }
             else -> null
         }
     }
@@ -251,19 +255,8 @@ object KtResolver {
             val inInit = PsiTreeUtil.getParentOfType(place, KtFunction::class.java, true, KtClass::class.java) == null
             if (inInit) cls.primaryConstructorParameters.filter { it.name == name }.takeIf { it.isNotEmpty() }?.let { return it }
         }
-        typeMembers(
-            KtTy.Cls(
-                cls,
-                cls.typeParameters.map {
-                    KtTy.Param(it)
-                },
-            ),
-            name,
-            call,
-            place,
-        )
-            .takeIf { it.isNotEmpty() }
-            ?.let { return it }
+        val self = KtTy.Cls(cls, cls.typeParameters.map { KtTy.Param(it) })
+        typeMembers(self, name, call, place).takeIf { it.isNotEmpty() }?.let { return it }
         return nested(cls.body, name) + companionMembers(cls, name, call)
     }
 
@@ -282,32 +275,23 @@ object KtResolver {
                     is KtClass -> {
                         out += declarationsIn(d.body, name, call)
                         if (!call) out += d.primaryConstructorParameters.filter { it.isProperty && it.name == name }
+                        if (out.isNotEmpty()) return
                         // Generated members of data classes navigate to the class itself.
-                        if (out.isEmpty() &&
-                            call &&
-                            d.hasModifier(KtTokens.DATA_KEYWORD) &&
-                            (name == "copy" || name.matches(COMPONENT_N))
-                        ) {
+                        if (call && d.hasModifier(KtTokens.DATA_KEYWORD) && (name == "copy" || name.matches(COMPONENT_N))) {
                             out += d
+                            return
                         }
-                        if (out.isEmpty()) {
-                            val subst = KtTypes.substOf(ty)
-                            d.superTypeReferences.forEach { collectMembers(KtTypes.typeOf(it, subst), name, call, place, seen, out) }
-                        }
+                        val subst = KtTypes.substOf(ty)
+                        d.superTypeReferences.forEach { collectMembers(KtTypes.typeOf(it, subst), name, call, place, seen, out) }
+                        if (out.isNotEmpty()) return
                         // Implicit supertypes: enums extend java.lang.Enum (`ordinal`, `name`), everything extends Any.
-                        val implicit = when {
-                            d.isEnum -> "java.lang.Enum"
-                            else -> "java.lang.Object"
-                        }
-                        if (out.isEmpty()) KtJava.findClass(place, implicit)?.let { out += KtJava.members(it, name, call) }
+                        val implicit = if (d.isEnum) "java.lang.Enum" else "java.lang.Object"
+                        KtJava.findClass(place, implicit)?.let { out += KtJava.members(it, name, call) }
                     }
                     is KtObjectDeclaration -> {
                         out += declarationsIn(d.body, name, call)
-                        if (out.isEmpty()) {
-                            d.superTypeReferences.forEach {
-                                collectMembers(KtTypes.typeOf(it), name, call, place, seen, out)
-                            }
-                        }
+                        if (out.isNotEmpty()) return
+                        d.superTypeReferences.forEach { collectMembers(KtTypes.typeOf(it), name, call, place, seen, out) }
                     }
                     is PsiClass -> out += KtJava.members(d, name, call)
                 }
@@ -411,12 +395,8 @@ object KtResolver {
         // Compiled stdlib/libraries: `CollectionsKt.map(Iterable, Function1)`.
         return KtJava.facadeFunctions(place, KtJava.DEFAULT_PACKAGES + starImports(place), name).filter { m ->
             when (val first = (m as? PsiMethod)?.parameterList?.parameters?.firstOrNull()?.type) {
-                is com.intellij.psi.PsiClassType -> {
-                    first.resolve().let {
-                        it is com.intellij.psi.PsiTypeParameter || it?.qualifiedName in javaSupers
-                    }
-                }
-                is com.intellij.psi.PsiPrimitiveType -> first.boxedTypeName in javaSupers // `fun Int.coerceAtLeast()`
+                is PsiClassType -> first.resolve().let { it is PsiTypeParameter || it?.qualifiedName in javaSupers }
+                is PsiPrimitiveType -> first.boxedTypeName in javaSupers // `fun Int.coerceAtLeast()`
                 else -> false
             }
         }
@@ -540,17 +520,12 @@ object KtResolver {
     ): List<PsiElement> {
         val param = loop.child(N.VALUE_PARAMETER) as? KtParameter
         if (param?.name == name) return listOf(param)
-        return param
-            ?.let {
-                PsiTreeUtil.findChildrenOfType(it, KtDestructuringEntry::class.java).filter { e ->
-                    e.name == name
-                }
-            }
-            .orEmpty() +
-            loop
-                .children
-                .filter { it.node.elementType == N.DESTRUCTURING_DECLARATION }
-                .flatMap { d -> d.children.filter { it is KtDestructuringEntry && it.name == name } }
+        val inParameter = PsiTreeUtil.findChildrenOfType(param, KtDestructuringEntry::class.java).filter { it.name == name }
+        val inLoop = loop
+            .children
+            .filter { it.node.elementType == N.DESTRUCTURING_DECLARATION }
+            .flatMap { d -> d.children.filter { it is KtDestructuringEntry && it.name == name } }
+        return inParameter + inLoop
     }
 
     private fun memberOf(
@@ -559,10 +534,7 @@ object KtResolver {
         call: Boolean,
         place: PsiElement,
     ): List<PsiElement> {
-        val ns = namespaceOf(receiver)
-        if (ns.isNotEmpty()) {
-            ns.flatMap { namespaceMember(it, name, place, call) }.takeIf { it.isNotEmpty() }?.let { return it }
-        }
+        namespaceOf(receiver).flatMap { namespaceMember(it, name, place, call) }.takeIf { it.isNotEmpty() }?.let { return it }
         return typeMembers(KtTypes.inferType(receiver), name, call, place)
     }
 
@@ -716,15 +688,10 @@ object KtResolver {
             type == N.BLOCK -> blockScope(cur, prev, name, call)
             type == N.FUNCTION_LITERAL -> lambdaScope(cur as KtElement, name, call, place)
             type == N.FOR && prev.node.elementType == N.BODY -> loopVariables(cur as KtElement, name)
-            type == N.CATCH -> {
-                (cur as KtElement).child(N.VALUE_PARAMETER_LIST)?.children.orEmpty().filter {
-                    it is KtParameter && it.name == name
-                }
-            }
-            type == N.WHEN -> cur.children.filter { it is KtProperty && it.name == name }
-            type == N.SECONDARY_CONSTRUCTOR -> {
+            type == N.CATCH || type == N.SECONDARY_CONSTRUCTOR -> {
                 (cur as KtElement).child(N.VALUE_PARAMETER_LIST)?.children.orEmpty().filter { it is KtParameter && it.name == name }
             }
+            type == N.WHEN -> cur.children.filter { it is KtProperty && it.name == name }
             cur is KtFunction -> {
                 cur.valueParameters.filter { it.name == name } +
                     cur.typeParameters.filter { it.name == name } +

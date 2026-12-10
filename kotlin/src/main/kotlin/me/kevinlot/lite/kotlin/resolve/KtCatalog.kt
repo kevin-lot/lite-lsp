@@ -25,7 +25,7 @@ class KtCatalogSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.Searc
         consumer: Processor<in PsiReference>,
     ) {
         val target = params.elementToSearch.takeIf(KtCatalog::isEntry) as? PsiNamedElement ?: return
-        val segment = target.name?.split(Regex("[-_.]"))?.lastOrNull()?.takeIf { it.isNotEmpty() } ?: return
+        val segment = target.name?.split(KtCatalog.SEPARATOR)?.lastOrNull()?.takeIf { it.isNotEmpty() } ?: return
         val scope = restrictedScope(params.effectiveSearchScope, KtFileType)
         params.optimizer.searchWord(segment, scope, UsageSearchContext.IN_CODE, true, target)
     }
@@ -48,7 +48,7 @@ object KtCatalog {
         "plugins" to listOf("plugins"),
         "versions" to listOf("versions"),
     )
-    private val SEPARATOR = Regex("[-_.]")
+    internal val SEPARATOR = Regex("[-_.]")
 
     fun isEntry(element: PsiElement?): Boolean = element?.containingFile?.name == FILE
 
@@ -95,7 +95,7 @@ object KtCatalog {
                 val table = line.groups[1]
                 if (table != null) section = SECTIONS[table.value]
                 val key = (line.groups[2] ?: line.groups[3].takeIf { table == null }) ?: continue
-                val quoted = 1.takeIf { key.value.startsWith('"') } ?: 0
+                val quoted = if (key.value.startsWith('"')) 1 else 0
                 section?.let { out.getOrPut(it + key.value.trim('"').split(SEPARATOR)) { mutableListOf() } += key.range.first + quoted }
             }
             CachedValueProvider.Result.create(out, file)
