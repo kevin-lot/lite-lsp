@@ -41,7 +41,7 @@ class ShBraceMatcher :
 class ShCommenter : LiteCommenter("#", null)
 
 class ShFindUsagesProvider : LiteFindUsagesProvider(::ShLexer, ShTokenSets.NAMES, ShTokenTypes.commentTokens, ShTokenSets.STRINGS) {
-    override fun isDeclaration(element: PsiElement) = element is ShFunction || (element is ShVarDecl && element.isDeclaration)
+    override fun isDeclaration(element: PsiElement) = ShPsi.isDeclaration(element)
 
     override fun kindOf(element: PsiElement) = when (element) {
         is ShFunction -> "function"
@@ -58,14 +58,9 @@ class ShHighlightingAnnotator : Annotator {
         when (element) {
             is ShFunction -> holder.color(element.nameIdentifier, ShColors.FUNCTION_DECL)
             is ShLiteral -> {
-                holder.color(
-                    element.commandToken ?: element.nameIdentifier,
-                    if (element.commandToken != null) {
-                        ShColors.COMMAND
-                    } else {
-                        ShColors.ASSIGNED
-                    },
-                )
+                val command = element.commandToken
+                val color = if (command != null) ShColors.COMMAND else ShColors.ASSIGNED
+                holder.color(command ?: element.nameIdentifier, color)
             }
             is ShVarDecl -> holder.color(element.nameIdentifier, ShColors.ASSIGNED)
             // the lexer makes one token of a heredoc's body: its expansions are colored over it
@@ -119,7 +114,7 @@ class ShRefactoringSupportProvider : RefactoringSupportProvider() {
     override fun isMemberInplaceRenameAvailable(
         element: PsiElement,
         context: PsiElement?,
-    ) = element is ShFunction || (element is ShVarDecl && element.isDeclaration)
+    ) = ShPsi.isDeclaration(element)
 }
 
 class ShSyntaxHighlighter : SyntaxHighlighterBase() {
@@ -142,7 +137,7 @@ class ShSyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = ShLexer()
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
-        return pack(
+        val key =
             when (t) {
                 in ShTokenSets.KEYWORDS -> ShColors.KEYWORD
                 T.SHEBANG, ShTokenTypes.COMMENT -> ShColors.COMMENT
@@ -157,8 +152,8 @@ class ShSyntaxHighlighter : SyntaxHighlighterBase() {
                 in REDIRECTS -> ShColors.REDIRECT
                 T.PIPE, T.PIPE_AMP, T.AND_AND, T.OR_OR, T.SEMI, T.CASE_END, T.AMP -> ShColors.OPERATOR
                 else -> null
-            },
-        )
+            }
+        return pack(key)
     }
 }
 
@@ -175,37 +170,30 @@ class ShSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
  */
 class ShTargetElementEvaluator : TargetElementEvaluatorEx2() {
     override fun getNamedElement(element: PsiElement): PsiElement? {
-        var e: PsiElement? = element.parent
-        while (e != null && e !is PsiFile) {
-            val owner = e as? PsiNameIdentifierOwner
-            if (owner != null && isDeclaration(owner)) return owner.takeIf { it.nameIdentifier === element }
-            e = e.parent
-        }
+        val declaration = generateSequence(element.parent) { it.parent }
+            .takeWhile { it !is PsiFile }
+            .filterIsInstance<PsiNameIdentifierOwner>()
+            .firstOrNull(ShPsi::isDeclaration)
+        ?:
         return null
+        return declaration.takeIf { it.nameIdentifier === element }
     }
 
     override fun isAcceptableNamedParent(parent: PsiElement): Boolean = parent !is ShVarDecl || parent.isDeclaration
-
-    private fun isDeclaration(e: PsiElement) = e is ShFunction || (e is ShVarDecl && e.isDeclaration)
 }
 
 object ShColors {
-    val KEYWORD = key("SH_KEYWORD", C.KEYWORD)
-    val COMMENT = key("SH_COMMENT", C.LINE_COMMENT)
-    val STRING = key("SH_STRING", C.STRING)
-    val HEREDOC = key("SH_HEREDOC", C.STRING)
-    val HEREDOC_MARKER = key("SH_HEREDOC_MARKER", C.LABEL)
-    val NUMBER = key("SH_NUMBER", C.NUMBER)
-    val VARIABLE = key("SH_VARIABLE", C.INSTANCE_FIELD)
-    val EXPANSION = key("SH_EXPANSION", C.BRACES)
-    val OPERATOR = key("SH_OPERATOR", C.OPERATION_SIGN)
-    val REDIRECT = key("SH_REDIRECT", C.OPERATION_SIGN)
-    val FUNCTION_DECL = key("SH_FUNCTION_DECL", C.FUNCTION_DECLARATION)
-    val COMMAND = key("SH_COMMAND", C.FUNCTION_CALL)
-    val ASSIGNED = key("SH_ASSIGNED", C.INSTANCE_FIELD)
-
-    private fun key(
-        n: String,
-        f: TextAttributesKey,
-    ) = createTextAttributesKey(n, f)
+    val KEYWORD = createTextAttributesKey("SH_KEYWORD", C.KEYWORD)
+    val COMMENT = createTextAttributesKey("SH_COMMENT", C.LINE_COMMENT)
+    val STRING = createTextAttributesKey("SH_STRING", C.STRING)
+    val HEREDOC = createTextAttributesKey("SH_HEREDOC", C.STRING)
+    val HEREDOC_MARKER = createTextAttributesKey("SH_HEREDOC_MARKER", C.LABEL)
+    val NUMBER = createTextAttributesKey("SH_NUMBER", C.NUMBER)
+    val VARIABLE = createTextAttributesKey("SH_VARIABLE", C.INSTANCE_FIELD)
+    val EXPANSION = createTextAttributesKey("SH_EXPANSION", C.BRACES)
+    val OPERATOR = createTextAttributesKey("SH_OPERATOR", C.OPERATION_SIGN)
+    val REDIRECT = createTextAttributesKey("SH_REDIRECT", C.OPERATION_SIGN)
+    val FUNCTION_DECL = createTextAttributesKey("SH_FUNCTION_DECL", C.FUNCTION_DECLARATION)
+    val COMMAND = createTextAttributesKey("SH_COMMAND", C.FUNCTION_CALL)
+    val ASSIGNED = createTextAttributesKey("SH_ASSIGNED", C.INSTANCE_FIELD)
 }
