@@ -147,7 +147,7 @@ class ShSyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = ShLexer()
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
-        return pack(
+        val key =
             when (t) {
                 in ShTokenSets.KEYWORDS -> ShColors.KEYWORD
                 T.SHEBANG, ShTokenTypes.COMMENT -> ShColors.COMMENT
@@ -162,8 +162,8 @@ class ShSyntaxHighlighter : SyntaxHighlighterBase() {
                 in REDIRECTS -> ShColors.REDIRECT
                 T.PIPE, T.PIPE_AMP, T.AND_AND, T.OR_OR, T.SEMI, T.CASE_END, T.AMP -> ShColors.OPERATOR
                 else -> null
-            },
-        )
+            }
+        return pack(key)
     }
 }
 
