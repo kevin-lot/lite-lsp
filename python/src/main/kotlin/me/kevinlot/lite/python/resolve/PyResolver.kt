@@ -1,5 +1,6 @@
 package me.kevinlot.lite.python.resolve
 
+import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.roots.ProjectRootModificationTracker
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.ModificationTracker
@@ -62,7 +63,7 @@ class PyNameReference(
 object PyLibraryOracle : LibraryOracle {
     override fun isLibrary(e: PsiElement): Boolean {
         val vf = e.containingFile?.originalFile?.virtualFile ?: return false
-        return com.intellij.openapi.roots.ProjectFileIndex.getInstance(e.project).isInLibrary(vf)
+        return ProjectFileIndex.getInstance(e.project).isInLibrary(vf)
     }
 
     override fun tracker(e: PsiElement): ModificationTracker = PyEnvironments.getInstance(e.project).modificationTracker
@@ -115,15 +116,14 @@ object PyResolver {
             }
             E.STRING_LITERAL_EXPRESSION -> {
                 val name = a.text.trim('"', '\'')
-                lexical(name, a).firstOrNull { it is PyClass }?.let { PyTy.Inst(it as PyClass) } ?: PyTy.Unknown
+                lexical(name, a).firstNotNullOfOrNull { it as? PyClass }?.let { PyTy.Inst(it) } ?: PyTy.Unknown
             }
             E.SUBSCRIPTION_EXPRESSION -> {
                 val head = (a.firstChild as? PyReferenceExpr)?.referencedName
                 val arg = a.children.drop(1).firstOrNull { it is PyElement }?.let { firstTypeArgument(it) }
                 when (head) {
-                    in TYPING_ONE -> annotationType(arg, ctx)
+                    in TYPING_ONE, "Union" -> annotationType(arg, ctx)
                     in TYPING_COLL -> PyTy.Coll(annotationType(arg, ctx))
-                    "Union" -> annotationType(arg, ctx)
                     else -> annotationType(a.firstChild, ctx)
                 }
             }
@@ -279,10 +279,7 @@ object PyResolver {
         val file = module as? PyFile ?: (module as? PsiDirectory)?.findFile("__init__.py") as? PyFile
         val bound = file?.let { f -> PyScopes.named(f, name).flatMap { follow(it, visiting) } }.orEmpty()
         if (bound.isNotEmpty()) return bound
-        val dir =
-            (module as? PsiDirectory)
-            ?:
-            module.takeIf { (it as? PyFile)?.name == "__init__.py" }?.let { (it as PyFile).containingDirectory }
+        val dir = module as? PsiDirectory ?: (module as? PyFile)?.takeIf { it.name == "__init__.py" }?.containingDirectory
         dir?.let { d ->
             d.findFile("$name.py")?.let { return listOf(it) }
             d.findSubdirectory(name)?.let { s -> return listOf(s.findFile("__init__.py") ?: s) }
@@ -308,10 +305,7 @@ object PyResolver {
             return fromModule(stmt, e)?.let { moduleMember(it, path, e, visiting) }.orEmpty().ifEmpty { listOf(e) }
         }
         // `import a.b` binds `a`; `import a.b as c` binds `a.b`
-        val target = when {
-            e.alias != null -> path
-            else -> path.substringBefore('.')
-        }
+        val target = if (e.alias != null) path else path.substringBefore('.')
         return listOfNotNull(findModule(e, target)).ifEmpty { listOf(e) }
     }
 
@@ -331,9 +325,9 @@ object PyResolver {
         val stmt = PsiTreeUtil.findFirstParent(ref) { it.node?.elementType in IMPORT_STATEMENTS } ?: return null
         val path = ref.text.replace(SPACES, "")
         if (stmt.node.elementType == E.IMPORT_STATEMENT) return listOfNotNull(findModule(ref, path))
-        PsiTreeUtil.getParentOfType(ref, PyImportElement::class.java)
-        ?:
-        return listOfNotNull(findModule(ref, path, relativeBase(stmt, ref)))
+        if (PsiTreeUtil.getParentOfType(ref, PyImportElement::class.java) == null) {
+            return listOfNotNull(findModule(ref, path, relativeBase(stmt, ref)))
+        }
         // `from m import name`: name is an attribute of m (or a submodule)
         val module = fromModule(stmt, ref) ?: return emptyList()
         return moduleMember(module, path, ref)
@@ -357,7 +351,10 @@ object PyResolver {
     }
 
     private fun infer(e: PsiElement): PyTy = when (e.node.elementType) {
-        E.REFERENCE_EXPRESSION -> valueType((e as PyReferenceExpr).let { resolve(it).firstOrNull() }, e)
+        E.REFERENCE_EXPRESSION -> {
+            val target = resolve(e as PyReferenceExpr).firstOrNull()
+            valueType(target, e)
+        }
         E.CALL_EXPRESSION -> {
             when (val callee = (e.firstChild as? PyReferenceExpr)?.let { resolve(it).firstOrNull() }) {
                 is PyClass -> PyTy.Inst(callee)
@@ -366,16 +363,11 @@ object PyResolver {
             }
         }
         E.PARENTHESIZED_EXPRESSION -> inferType(e.children.firstOrNull { it is PyElement })
-        E.LIST_LITERAL_EXPRESSION, E.SET_LITERAL_EXPRESSION, E.TUPLE_EXPRESSION -> {
-            PyTy.Coll(
-                inferType(
-                    e.children.firstOrNull {
-                        it is PyElement
-                    },
-                ),
-            )
+        E.LIST_COMP_EXPRESSION, E.LIST_LITERAL_EXPRESSION, E.SET_LITERAL_EXPRESSION, E.TUPLE_EXPRESSION -> {
+            val first = e.children.firstOrNull { it is PyElement }
+            val elem = inferType(first)
+            PyTy.Coll(elem)
         }
-        E.LIST_COMP_EXPRESSION -> PyTy.Coll(inferType(e.children.firstOrNull { it is PyElement }))
         E.SUBSCRIPTION_EXPRESSION -> (inferType(e.children.firstOrNull { it is PyElement }) as? PyTy.Coll)?.elem ?: PyTy.Unknown
         else -> PyTy.Unknown
     }
@@ -470,9 +462,8 @@ object PyResolver {
         target: PsiElement?,
         place: PsiElement,
     ): PyTy = when (target) {
+        // The class object itself: `classMembers` finds its members.
         is PyClass -> PyTy.Unknown
-
-        // the class object itself: members are found through `classMembers`
         is PyTarget -> target.annotation?.let { annotationType(it, target) } ?: assignedType(target)
         is PyNamedDecl -> {
             when {
@@ -510,9 +501,8 @@ object PyScopes {
             fun walk(e: PsiElement) {
                 for (c in e.children) {
                     when {
+                        // Its own name: its body is another scope.
                         c is PyFunction || c is PyClass -> out += c
-
-                        // its own name; its body is another scope
                         c.node.elementType in NESTED -> {}
                         c is PyTarget -> if (c.qualifier == null) out += c
                         c is PyImportElement -> out += c

@@ -1,5 +1,6 @@
 package me.kevinlot.lite.python.ide
 
+import com.intellij.lang.Commenter
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.refactoring.RefactoringSupportProvider
@@ -12,6 +13,7 @@ import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
+import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteBraceMatcher
@@ -27,6 +29,7 @@ import me.kevinlot.lite.python.psi.PyTarget
 import me.kevinlot.lite.python.upstream.lexer.PythonHighlightingLexer
 import me.kevinlot.lite.python.upstream.lexer.PythonLexer
 import me.kevinlot.lite.python.upstream.psi.LanguageLevel
+import java.util.concurrent.ConcurrentHashMap
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import me.kevinlot.lite.python.upstream.PyElementTypes as E
 import me.kevinlot.lite.python.upstream.PyTokenTypes as T
@@ -34,7 +37,7 @@ import me.kevinlot.lite.python.upstream.PyTokenTypes as T
 class PyBraceMatcher :
     LiteBraceMatcher(Triple(T.LBRACE, T.RBRACE, false), Triple(T.LBRACKET, T.RBRACKET, false), Triple(T.LPAR, T.RPAR, false))
 
-class PyCommenter : com.intellij.lang.Commenter {
+class PyCommenter : Commenter {
     override fun getBlockCommentPrefix(): String? = null
 
     override fun getBlockCommentSuffix(): String? = null
@@ -90,10 +93,7 @@ class PyHighlightingAnnotator : Annotator {
                 element.parent?.node?.elementType == E.CALL_EXPRESSION &&
                 element.parent.firstChild == element -> {
                 val name = element.referencedName ?: return
-                val color = when {
-                    name.first().isUpperCase() -> PyColors.CLASS
-                    else -> PyColors.FUNCTION_CALL
-                }
+                val color = if (name.first().isUpperCase()) PyColors.CLASS else PyColors.FUNCTION_CALL
                 holder.color(element.nameElement, color)
             }
         }
@@ -145,7 +145,7 @@ class PyRefactoringSupportProvider : RefactoringSupportProvider() {
     override fun isInplaceRenameAvailable(
         element: PsiElement,
         context: PsiElement?,
-    ) = element is PyNamedDecl && element.useScope is com.intellij.psi.search.LocalSearchScope
+    ) = element is PyNamedDecl && element.useScope is LocalSearchScope
 
     override fun isMemberInplaceRenameAvailable(
         element: PsiElement,
@@ -155,7 +155,7 @@ class PyRefactoringSupportProvider : RefactoringSupportProvider() {
 
 class PySyntaxHighlighter : SyntaxHighlighterBase() {
     private companion object {
-        val KEYWORD_TOKENS = java.util.concurrent.ConcurrentHashMap<IElementType, Boolean>()
+        val KEYWORD_TOKENS = ConcurrentHashMap<IElementType, Boolean>()
 
         // The token's toString() builds a new string: asked once per token type, not once per token.
         fun isKeyword(t: IElementType): Boolean = KEYWORD_TOKENS.computeIfAbsent(t) { it.toString().endsWith("_KEYWORD") }

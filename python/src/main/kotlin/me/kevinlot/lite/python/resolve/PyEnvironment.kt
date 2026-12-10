@@ -3,7 +3,6 @@ package me.kevinlot.lite.python.resolve
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.configurations.PathEnvironmentVariableUtil
 import com.intellij.execution.util.ExecUtil
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
@@ -11,12 +10,18 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
 import com.intellij.openapi.roots.SyntheticLibrary
+import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileSystem
+import com.intellij.psi.PsiElement
+import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.psi.util.CachedValue
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
+import me.kevinlot.lite.core.ProjectLayout
+import org.jetbrains.annotations.TestOnly
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -51,17 +56,16 @@ class PyEnvironments(
             out.stdout.trim().takeIf { out.exitCode == 0 && File(it, "os.py").isFile }
         }
 
-        /** Python's project boundaries (same rule as every language, see [me.kevinlot.lite.core.ProjectLayout]). */
-        val LAYOUT = me.kevinlot.lite.core.ProjectLayout(
+        /** Python's project boundaries (same rule as every language, see [ProjectLayout]). */
+        val LAYOUT = ProjectLayout(
             outputDirs = setOf("build", "dist", "__pycache__", ".tox", ".nox", ".mypy_cache", ".pytest_cache", ".idea", "node_modules"),
             rootManifests = listOf("pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", "Pipfile"),
         )
-        private val SCOPE = com.intellij.openapi.util.Key
-            .create<com.intellij.psi.util.CachedValue<com.intellij.psi.search.GlobalSearchScope>>("lite.py.scope")
+        private val SCOPE = Key.create<CachedValue<GlobalSearchScope>>("lite.py.scope")
 
         fun getInstance(project: Project): PyEnvironments = project.service()
 
-        fun scopeOf(e: com.intellij.psi.PsiElement) = LAYOUT.scopeOf(e, SCOPE, PyLibraryOracle)
+        fun scopeOf(e: PsiElement) = LAYOUT.scopeOf(e, SCOPE, PyLibraryOracle)
 
         /**
          * The standard library of the interpreter [venv] was made from, found from its `pyvenv.cfg` (`home`, `version_info`
@@ -128,7 +132,7 @@ class PyEnvironments(
         val venv = listOf(".venv", "venv", "env").map { File(key, it) }.firstOrNull { File(it, "pyvenv.cfg").isFile }
         val site = venv?.let(::sitePackages).orEmpty()
         val stdlib = venv?.let(::venvStdlib) ?: systemStdlib
-        val sources = listOf(key) + listOf("$key/src").filter { fs.findFileByPath(it)?.isDirectory == true }
+        val sources = sourceRoots(key, fs)
         LOG.info("lite: python project $key, venv=${venv?.name}, stdlib=$stdlib, ${site.size} site-packages")
         return PyProjectEnv(key, sources, site.map { it.path } + listOfNotNull(stdlib))
     }
@@ -137,12 +141,11 @@ class PyEnvironments(
     fun rootsFor(file: VirtualFile?): List<String> {
         file ?: return emptyList()
         val root = projectRoot(file) ?: return emptyList()
-        val env =
-            loaded[root] ?: return listOf(root) + listOf("$root/src").filter { file.fileSystem.findFileByPath(it)?.isDirectory == true }
+        val env = loaded[root] ?: return sourceRoots(root, file.fileSystem)
         return env.sourceRoots + env.libraryRoots
     }
 
-    @org.jetbrains.annotations.TestOnly
+    @TestOnly
     fun setForTests(env: PyProjectEnv) {
         fixed.add(env.root)
         put(env.root, env)
@@ -153,6 +156,12 @@ class PyEnvironments(
         changed: Collection<String>,
         keys: Set<String>,
     ): Collection<String> = changed.map { it.substringBeforeLast('/') }.filter { it in keys }
+
+    /** [root] and its `src/`, when it exists. */
+    private fun sourceRoots(
+        root: String,
+        fs: VirtualFileSystem,
+    ): List<String> = listOf(root) + listOf("$root/src").filter { fs.findFileByPath(it)?.isDirectory == true }
 }
 
 /** Standard library and venv packages are indexed as a library (sources: navigation shows real code). */
