@@ -88,6 +88,9 @@ steps:
   - name: Hardening
     run: git submodule update --depth=1 --init
   - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+    env:
+      # Install only the files of mise.lock, with their checksums (rule mise-lock of Hardening).
+      MISE_LOCKED: "1"
 timeout-minutes: 180
 tools:
   # Claude Code's syntax; gh-aw adds the git commands that a pull request needs.
