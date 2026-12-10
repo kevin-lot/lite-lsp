@@ -55,7 +55,8 @@ private fun MdElement.rewritten(
     range: TextRange,
     replacement: String,
 ): PsiElement {
-    (node.firstChildNode as? LeafElement)?.replaceWithText(range.replace(text, replacement))
+    val replaced = range.replace(text, replacement)
+    (node.firstChildNode as? LeafElement)?.replaceWithText(replaced)
     return this
 }
 
@@ -68,19 +69,14 @@ open class MdFileReference(
     override fun handleElementRename(newElementName: String): PsiElement {
         val old = rangeInElement.substring(element.text)
         val folder = old.substringBeforeLast('/', "")
-        val name = when {
-            '.' in old.substringAfterLast('/') -> newElementName
-            else -> newElementName.removeSuffix(".md")
-        }
-        val renamed = when {
-            folder.isEmpty() -> name
-            else -> "$folder/$name"
-        }
+        val name = if ('.' in old.substringAfterLast('/')) newElementName else newElementName.removeSuffix(".md")
+        val renamed = if (folder.isEmpty()) name else "$folder/$name"
         return element.rewritten(rangeInElement, renamed)
     }
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        return PsiElementResolveResult.createResults(listOfNotNull(target()))
+        val file = target()
+        return PsiElementResolveResult.createResults(listOfNotNull(file))
     }
 
     protected open fun target(): PsiFileSystemItem? = Md.target(element, path)
@@ -93,16 +89,17 @@ class MdAnchorReference(
     private val anchor: String,
 ) : PsiPolyVariantReferenceBase<MdElement>(element, range, true) {
     /** Renaming the header `Getting started` → `Setup` turns `#getting-started` into `#setup`. */
-    override fun handleElementRename(newElementName: String): PsiElement = element.rewritten(rangeInElement, Md.slug(newElementName))
+    override fun handleElementRename(newElementName: String): PsiElement {
+        val slug = Md.slug(newElementName)
+        return element.rewritten(rangeInElement, slug)
+    }
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        val file = when {
-            path.isEmpty() -> element.containingFile
-            else -> Md.target(element, path) as? MdFile
-        }
+        val file = if (path.isEmpty()) element.containingFile else Md.target(element, path) as? MdFile
         val wanted = Md.decode(anchor).lowercase()
         val anchors = file?.let { Md.anchors(it) }.orEmpty()
-        return PsiElementResolveResult.createResults(anchors.filterValues { it == wanted }.keys)
+        val headers = anchors.filterValues { it == wanted }.keys
+        return PsiElementResolveResult.createResults(headers)
     }
 }
 
@@ -135,8 +132,6 @@ class MdCodeBlock(
         val INFO_END = Regex("[\\s{,]")
     }
 
-    val codeRange: TextRange? get() = codeRanges.takeIf { it.isNotEmpty() }?.let { TextRange(it.first().startOffset, it.last().endOffset) }
-
     /** The code alone: in a block quote, every line of the block starts with a `>` that is not code. */
     val codeRanges: List<TextRange>
         get() = node.getChildren(CODE).map { TextRange.from(it.startOffsetInParent, it.textLength) }.fold(
@@ -157,7 +152,8 @@ class MdCodeBlock(
     override fun isValidHost() = true
 
     override fun updateText(text: String): PsiLanguageInjectionHost {
-        return replace(MdFactory(project).codeBlock(text)) as PsiLanguageInjectionHost
+        val block = MdFactory(project).codeBlock(text)
+        return replace(block) as PsiLanguageInjectionHost
     }
 }
 
@@ -221,7 +217,8 @@ class MdCodeInjector : MultiHostInjector {
         val block = context as? MdCodeBlock ?: return
         val ranges = block.codeRanges.ifEmpty { return }
         val language = languageOf(block.info) ?: return
-        ranges.fold(registrar.startInjecting(language)) { places, range -> places.addPlace(null, null, block, range) }.doneInjecting()
+        val injecting = registrar.startInjecting(language)
+        ranges.fold(injecting) { places, range -> places.addPlace(null, null, block, range) }.doneInjecting()
     }
 }
 
@@ -235,7 +232,8 @@ class MdCodeSpan(
         val ticks = text.takeWhile { it == '`' }.length
         val path = text.substring(ticks, text.length - ticks).trim()
         if (!Md.looksLikePath(path)) return PsiReference.EMPTY_ARRAY
-        return arrayOf(MdCodeSpanReference(this, TextRange.from(text.indexOf(path, ticks), path.length), path))
+        val start = text.indexOf(path, ticks)
+        return arrayOf(MdCodeSpanReference(this, TextRange.from(start, path.length), path))
     }
 }
 
@@ -251,21 +249,23 @@ class MdFactory(
     private val project: Project,
 ) {
     fun codeBlock(text: String): PsiElement {
-        return PsiTreeUtil.findChildOfType(file(text), MdCodeBlock::class.java) ?: throw IncorrectOperationException(text)
+        val dummy = file(text)
+        return PsiTreeUtil.findChildOfType(dummy, MdCodeBlock::class.java) ?: throw IncorrectOperationException(text)
     }
 
     fun definitionLabel(label: String): PsiElement {
-        return PsiTreeUtil.findChildOfType(file("[$label]: x"), MdLinkDefinition::class.java)?.nameIdentifier
-        ?:
-        throw IncorrectOperationException(label)
+        val dummy = file("[$label]: x")
+        return PsiTreeUtil.findChildOfType(dummy, MdLinkDefinition::class.java)?.nameIdentifier ?: throw IncorrectOperationException(label)
     }
 
     fun header(text: String): PsiElement {
-        return PsiTreeUtil.findChildOfType(file(text), MdHeader::class.java) ?: throw IncorrectOperationException(text)
+        val dummy = file(text)
+        return PsiTreeUtil.findChildOfType(dummy, MdHeader::class.java) ?: throw IncorrectOperationException(text)
     }
 
     fun labelRef(label: String): PsiElement {
-        return PsiTreeUtil.findChildOfType(file("[x][$label]"), MdLinkLabelRef::class.java) ?: throw IncorrectOperationException(label)
+        val dummy = file("[x][$label]")
+        return PsiTreeUtil.findChildOfType(dummy, MdLinkLabelRef::class.java) ?: throw IncorrectOperationException(label)
     }
 
     private fun file(text: String): PsiFile = PsiFileFactory.getInstance(project).createFileFromText("dummy.md", MdFileType, text)
@@ -278,12 +278,7 @@ class MdHeader(
     PsiNameIdentifierOwner {
     val anchor: String get() = Md.anchors(containingFile)[this] ?: Md.slug(name)
     val level: Int
-        get() = node.findChildByType(T.HEADER_MARKER)?.textLength
-        ?:
-        when (underline?.chars?.firstOrNull()) {
-            '-' -> 2
-            else -> 1
-        }
+        get() = node.findChildByType(T.HEADER_MARKER)?.textLength ?: if (underline?.chars?.firstOrNull() == '-') 2 else 1
 
     private val underline: ASTNode? get() = node.findChildByType(T.SETEXT_MARKER)
 
@@ -304,8 +299,11 @@ class MdHeader(
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
 
     override fun setName(name: String): PsiElement {
-        val underlined = underline?.let { name + "\n" + it.text.take(1).repeat(maxOf(name.length, 3)) }
-        return replace(MdFactory(project).header(underlined ?: ("#".repeat(level) + " " + name)))
+        val width = maxOf(name.length, 3)
+        val underlined = underline?.let { name + "\n" + it.text.take(1).repeat(width) }
+        val written = underlined ?: ("#".repeat(level) + " " + name)
+        val header = MdFactory(project).header(written)
+        return replace(header)
     }
 }
 
@@ -337,16 +335,17 @@ class MdLabelReference(
     }
 
     override fun handleElementRename(newElementName: String): PsiElement {
-        return element.replace(MdFactory(element.project).labelRef(newElementName))
+        val label = MdFactory(element.project).labelRef(newElementName)
+        return element.replace(label)
     }
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
         val label = normalize(element.text)
-        return PsiElementResolveResult.createResults(
-            PsiTreeUtil.findChildrenOfType(element.containingFile, MdLinkDefinition::class.java).filter {
-                normalize(it.name.orEmpty()) == label
-            },
-        )
+        val definitions = PsiTreeUtil.findChildrenOfType(element.containingFile, MdLinkDefinition::class.java).filter {
+            val name = it.name.orEmpty()
+            normalize(name) == label
+        }
+        return PsiElementResolveResult.createResults(definitions)
     }
 
     private fun normalize(s: String) = s.trim().lowercase().replace(BLANKS, " ")
@@ -400,7 +399,9 @@ class MdLinkDefinition(
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
 
     override fun setName(name: String): PsiElement {
-        nameIdentifier?.replace(MdFactory(project).definitionLabel(name)) ?: throw IncorrectOperationException("No label")
+        val identifier = nameIdentifier ?: throw IncorrectOperationException("No label")
+        val label = MdFactory(project).definitionLabel(name)
+        identifier.replace(label)
         return this
     }
 }
@@ -410,10 +411,7 @@ class MdLinkDestination(
     node: ASTNode,
 ) : MdElement(node) {
     val dest: String get() = text.removePrefix("<").removeSuffix(">")
-    private val offset: Int get() = when {
-        text.startsWith("<") -> 1
-        else -> 0
-    }
+    private val offset: Int get() = if (text.startsWith("<")) 1 else 0
 
     override fun getReference(): PsiReference? = references.firstOrNull()
 
@@ -443,20 +441,19 @@ object Md {
             file,
             ANCHORS,
         ) {
-            val seen = HashMap<String, Int>()
+            val numbers = AnchorNumbers()
             val anchors = PsiTreeUtil.findChildrenOfType(file, MdHeader::class.java).associateWith { header ->
                 val slug = slug(header.name)
-                val before = seen.getOrDefault(slug, 0)
-                seen[slug] = before + 1
-                numbered(slug, before)
+                numbers.next(slug)
             }
             CachedValueProvider.Result.create(anchors, file)
         }
     }
 
     fun decode(s: String): String {
+        val escaped = s.replace("+", "%2B")
         return try {
-            URLDecoder.decode(s.replace("+", "%2B"), Charsets.UTF_8)
+            URLDecoder.decode(escaped, Charsets.UTF_8)
         } catch (_: IllegalArgumentException) {
             s
         }
@@ -468,7 +465,9 @@ object Md {
         number: Int,
     ): PsiElement? {
         val document = file.viewProvider.document?.takeIf { it.lineCount > 0 } ?: return null
-        return MdLine(file, document.getLineStartOffset((number - 1).coerceIn(0, document.lineCount - 1)))
+        val index = (number - 1).coerceIn(0, document.lineCount - 1)
+        val start = document.getLineStartOffset(index)
+        return MdLine(file, start)
     }
 
     /** Checked before any lookup: a code span is a path when it has a `/`, or is a file name with an extension. */
@@ -491,14 +490,6 @@ object Md {
         path.takeIf { '/' !in it }?.let { unique(from.project, it) }
     }
 
-    fun numbered(
-        slug: String,
-        before: Int,
-    ): String {
-        if (before == 0) return slug
-        return "$slug-$before"
-    }
-
     /** The references of the link target written at [start] in [element]: the file, then `#header` or `#L10`. */
     fun references(
         element: MdElement,
@@ -507,18 +498,13 @@ object Md {
     ): List<PsiReference> {
         if (EXTERNAL.containsMatchIn(dest)) return emptyList()
         val hash = dest.indexOf('#')
-        val path = when {
-            hash >= 0 -> dest.substring(0, hash)
-            else -> dest.substringBefore('?')
-        }
+        val path = if (hash >= 0) dest.substring(0, hash) else dest.substringBefore('?')
         val file = path.takeIf { it.isNotEmpty() }?.let { MdFileReference(element, TextRange.from(start, it.length), it) }
         val fragment = dest.substring(hash + 1).takeIf { hash >= 0 && it.isNotEmpty() } ?: return listOfNotNull(file)
         val range = TextRange.from(start + hash + 1, fragment.length)
         val line = LINE.find(fragment)?.groupValues?.get(1)?.toInt()?.takeIf { path.isNotEmpty() }
-        return listOfNotNull(
-            file,
-            line?.let { MdLineReference(element, range, path, it) } ?: MdAnchorReference(element, range, path, fragment),
-        )
+        val place = line?.let { MdLineReference(element, range, path, it) } ?: MdAnchorReference(element, range, path, fragment)
+        return listOfNotNull(file, place)
     }
 
     /** GitHub anchors: lower case, punctuation dropped (but `-` and `_`), spaces → `-`. */
@@ -551,7 +537,10 @@ object Md {
         val relative = path.removePrefix("/").ifEmpty { "." }
         return when {
             // `~/bin/CLAUDE.md`: the home folder (personal notes link across projects)
-            path.startsWith("~/") -> from.fileSystem.findFileByPath(System.getProperty("user.home") + path.substring(1))
+            path.startsWith("~/") -> {
+                val home = System.getProperty("user.home")
+                from.fileSystem.findFileByPath(home + path.substring(1))
+            }
             path.startsWith("/") -> ProjectFileIndex.getInstance(project).getContentRootForFile(from)?.findFileByRelativePath(relative)
             else -> from.parent?.findFileByRelativePath(relative)
         }
@@ -562,8 +551,21 @@ object Md {
         name: String,
     ): PsiFile? {
         if (DumbService.isDumb(project)) return null
-        val file = FilenameIndex.getVirtualFilesByName(name, GlobalSearchScope.projectScope(project)).singleOrNull() ?: return null
+        val scope = GlobalSearchScope.projectScope(project)
+        val file = FilenameIndex.getVirtualFilesByName(name, scope).singleOrNull() ?: return null
         return PsiManager.getInstance(project).findFile(file)
+    }
+
+    /** GitHub numbers repeated anchors: the first `#macos`, then `#macos-1`, `#macos-2`. */
+    class AnchorNumbers {
+        private val seen = HashMap<String, Int>()
+
+        fun next(slug: String): String {
+            val before = seen.getOrDefault(slug, 0)
+            seen[slug] = before + 1
+            if (before == 0) return slug
+            return "$slug-$before"
+        }
     }
 }
 

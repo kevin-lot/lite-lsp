@@ -51,10 +51,7 @@ class MdFindUsagesProvider :
     ) {
     override fun isDeclaration(element: PsiElement) = element is MdHeader || element is MdLinkDefinition
 
-    override fun kindOf(element: PsiElement) = when (element) {
-        is MdHeader -> "header"
-        else -> "link definition"
-    }
+    override fun kindOf(element: PsiElement) = if (element is MdHeader) "header" else "link definition"
 }
 
 /** Headers in bold header color, emphasis in italic/bold/struck, link texts. */
@@ -113,20 +110,19 @@ class MdSyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = MdLexer()
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
-        return pack(
-            when (t) {
-                T.HEADER_MARKER, T.SETEXT_MARKER -> MdColors.HEADER
-                T.QUOTE_MARKER, T.LIST_MARKER, T.CHECKBOX, T.HR, T.EMPH, T.STRONG, T.STRIKE, T.PIPE -> MdColors.MARKER
-                T.CODE_SPAN, T.CODE_TEXT -> MdColors.CODE
-                T.FENCE_START, T.FENCE_END, T.FENCE_INFO -> MdColors.FENCE
-                T.LINK_DEST, T.AUTOLINK, T.URL -> MdColors.LINK_DEST
-                T.LINK_LABEL -> MdColors.LABEL
-                T.HTML -> MdColors.HTML
-                T.HTML_COMMENT -> MdColors.COMMENT
-                T.FRONT_MATTER -> MdColors.FRONT_MATTER
-                else -> null
-            },
-        )
+        val key = when (t) {
+            T.HEADER_MARKER, T.SETEXT_MARKER -> MdColors.HEADER
+            T.QUOTE_MARKER, T.LIST_MARKER, T.CHECKBOX, T.HR, T.EMPH, T.STRONG, T.STRIKE, T.PIPE -> MdColors.MARKER
+            T.CODE_SPAN, T.CODE_TEXT -> MdColors.CODE
+            T.FENCE_START, T.FENCE_END, T.FENCE_INFO -> MdColors.FENCE
+            T.LINK_DEST, T.AUTOLINK, T.URL -> MdColors.LINK_DEST
+            T.LINK_LABEL -> MdColors.LABEL
+            T.HTML -> MdColors.HTML
+            T.HTML_COMMENT -> MdColors.COMMENT
+            T.FRONT_MATTER -> MdColors.FRONT_MATTER
+            else -> null
+        }
+        return pack(key)
     }
 }
 

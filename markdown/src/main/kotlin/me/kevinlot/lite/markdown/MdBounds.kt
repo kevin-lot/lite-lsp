@@ -37,11 +37,15 @@ internal object MdBounds {
         val cut = StringBuilder(lines.length)
         var from = 0
         for (paragraph in long) {
-            cut.append(lines, from, paragraph.startOffset).append(cut(lines.substring(paragraph.startOffset, paragraph.endOffset)))
+            val paragraphText = lines.substring(paragraph.startOffset, paragraph.endOffset)
+            val shortened = cut(paragraphText)
+            cut.append(lines, from, paragraph.startOffset).append(shortened)
             from = paragraph.endOffset
         }
         cut.append(lines, from, lines.length)
-        return MdBounded(cut.toString(), tree(cut.toString(), flavour))
+        val bounded = cut.toString()
+        val boundedTree = tree(bounded, flavour)
+        return MdBounded(bounded, boundedTree)
     }
 
     /** [text], or its first [MAX_BLOCK] characters and a mark. */
@@ -56,7 +60,8 @@ internal object MdBounds {
     private fun line(line: String): String {
         val prefix = prefixLength(line)
         if (prefix <= MAX_PREFIX) return cut(line)
-        return cut(line.substring(0, MAX_PREFIX) + line.substring(prefix))
+        val kept = line.substring(0, MAX_PREFIX) + line.substring(prefix)
+        return cut(kept)
     }
 
     /** The length of a list marker at [start] of [line] that a space or a tab follows, else 0. */

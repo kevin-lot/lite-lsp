@@ -124,9 +124,11 @@ class MdPreviewEditor(
         // a wheel listener on the pane takes the events the scroll pane would get: hand the plain ones back
         pane.addMouseWheelListener { e ->
             if (!e.isControlDown && !e.isMetaDown) {
-                return@addMouseWheelListener scroll.dispatchEvent(SwingUtilities.convertMouseEvent(pane, e, scroll))
+                val event = SwingUtilities.convertMouseEvent(pane, e, scroll)
+                return@addMouseWheelListener scroll.dispatchEvent(event)
             }
-            zoomTo(zoom * ZOOM_STEP.pow(-e.preciseWheelRotation))
+            val zoomed = zoom * ZOOM_STEP.pow(-e.preciseWheelRotation)
+            zoomTo(zoomed)
         }
         val menu = Toolkit.getDefaultToolkit().menuShortcutKeyMaskEx
         listOf(KeyEvent.VK_ADD, KeyEvent.VK_EQUALS, KeyEvent.VK_PLUS).forEach { key(it, menu) { zoomTo(zoom * ZOOM_STEP) } }
@@ -136,14 +138,14 @@ class MdPreviewEditor(
     }
 
     private val panel = JPanel(BorderLayout()).apply {
-        val actions = DefaultActionGroup(
-            zoomAction("Zoom Out", AllIcons.Graph.ZoomOut) { zoomTo(zoom / ZOOM_STEP) },
-            zoomAction("Reset Zoom", AllIcons.Graph.ActualZoom) { zoomTo(1.0) },
-            zoomAction("Zoom In", AllIcons.Graph.ZoomIn) { zoomTo(zoom * ZOOM_STEP) },
-        )
+        val zoomOut = zoomAction("Zoom Out", AllIcons.Graph.ZoomOut) { zoomTo(zoom / ZOOM_STEP) }
+        val resetZoom = zoomAction("Reset Zoom", AllIcons.Graph.ActualZoom) { zoomTo(1.0) }
+        val zoomIn = zoomAction("Zoom In", AllIcons.Graph.ZoomIn) { zoomTo(zoom * ZOOM_STEP) }
+        val actions = DefaultActionGroup(zoomOut, resetZoom, zoomIn)
         val toolbar = ActionManager.getInstance().createActionToolbar("LiteMarkdownPreview", actions, true)
         toolbar.targetComponent = pane
-        add(JPanel(BorderLayout()).apply { add(toolbar.component, BorderLayout.EAST) }, BorderLayout.NORTH)
+        val toolbarRow = JPanel(BorderLayout()).apply { add(toolbar.component, BorderLayout.EAST) }
+        add(toolbarRow, BorderLayout.NORTH)
         add(scroll, BorderLayout.CENTER)
     }
 
@@ -181,12 +183,17 @@ class MdPreviewEditor(
         code: Int,
         modifiers: Int,
         action: () -> Unit,
-    ) = pane.registerKeyboardAction({ action() }, KeyStroke.getKeyStroke(code, modifiers), JComponent.WHEN_IN_FOCUSED_WINDOW)
+    ) {
+        val stroke = KeyStroke.getKeyStroke(code, modifiers)
+        pane.registerKeyboardAction({ action() }, stroke, JComponent.WHEN_IN_FOCUSED_WINDOW)
+    }
 
     /** `#anchor` in place, web links in the browser, project files in the editor. */
     private fun open(href: String) {
         if (href.startsWith("#")) {
-            pane.scrollToReference(Md.decode(href.substring(1)))
+            val encoded = href.substring(1)
+            val anchor = Md.decode(encoded)
+            pane.scrollToReference(anchor)
             return
         }
         val uri = runCatching { URI(href) }.getOrNull() ?: return
@@ -223,7 +230,8 @@ class MdPreviewEditor(
     ) {
         val position = scroll.viewport.viewPosition
         diagrams = page
-        pane.document = MdHtml.document(pane.editorKit, html, MdImages(page.images()))
+        val images = page.images()
+        pane.document = MdHtml.document(pane.editorKit, html, MdImages(images))
         SwingUtilities.invokeLater { scroll.viewport.viewPosition = position }
     }
 
@@ -287,7 +295,8 @@ object MdHtml {
     ): SwingDocument {
         val read = runCatching { fill(kit, html, images) }
         return read.getOrElse {
-            fill(kit, "<html><body><p>The preview failed: ${StringUtil.escapeXmlEntities(it.toString())}</p></body></html>", images)
+            val message = StringUtil.escapeXmlEntities(it.toString())
+            fill(kit, "<html><body><p>The preview failed: $message</p></body></html>", images)
         }
     }
 
@@ -296,10 +305,8 @@ object MdHtml {
         return HTMLEditorKitBuilder()
             .withWordWrapViewFactory()
             .withViewFactoryExtensions({ element, view ->
-                when (element.attributes.getAttribute(StyleConstants.NameAttribute)) {
-                    in COMPONENT_TAGS -> NoView(element)
-                    else -> view
-                }
+                val tag = element.attributes.getAttribute(StyleConstants.NameAttribute)
+                if (tag in COMPONENT_TAGS) NoView(element) else view
             })
             .build()
     }
@@ -328,7 +335,8 @@ object MdHtml {
         val text = bounded.text
         val tree = bounded.tree
         val uri = folderUri(base)
-        val providers = flavour.createHtmlGeneratingProviders(LinkMap.buildLinkMap(tree, text), uri) +
+        val links = LinkMap.buildLinkMap(tree, text)
+        val providers = flavour.createHtmlGeneratingProviders(links, uri) +
             MdHtmlFilter.providers(uri) +
             (MarkdownElementTypes.CODE_FENCE to FenceProvider(scheme, zoom, diagrams))
         val body = HtmlGenerator(text, tree, providers, false).generateHtml()
@@ -389,24 +397,21 @@ object MdHtml {
 
     /** What Swing's HTML 3.2 cannot show as is: anchors on headers, task boxes, remote and SVG images, table borders. */
     private fun polish(html: String): String {
-        val seen = HashMap<String, Int>()
+        val numbers = Md.AnchorNumbers()
         return html
             .replace(
                 HEADING,
             ) { m ->
-                val slug = Md.slug(StringUtil.unescapeXmlEntities(m.groupValues[2].replace(TAG, "")))
-                val before = seen.getOrDefault(slug, 0)
-                seen[slug] = before + 1
-                val anchor = Md.numbered(slug, before)
+                val markup = m.groupValues[2].replace(TAG, "")
+                val title = StringUtil.unescapeXmlEntities(markup)
+                val slug = Md.slug(title)
+                val anchor = numbers.next(slug)
                 "<h${m.groupValues[1]}><a name=\"$anchor\"></a>${m.groupValues[2]}</h${m.groupValues[1]}>"
             }
             .replace(
                 CHECKBOX,
             ) {
-                when {
-                    "checked" in it.value -> "&#9745; "
-                    else -> "&#9744; "
-                }
+                if ("checked" in it.value) "&#9745; " else "&#9744; "
             }
             .replace(
                 IMAGE,
@@ -416,10 +421,7 @@ object MdHtml {
                 val remote = src.startsWith("http:") || src.startsWith("https:") || src.startsWith("//")
                 val svg = src.substringBefore('?').substringBefore('#').endsWith(".svg", ignoreCase = true)
                 if (!remote && !svg) return@replace m.value
-                val altSuffix = when {
-                    alt.isNotEmpty() -> ": $alt"
-                    else -> ""
-                }
+                val altSuffix = if (alt.isNotEmpty()) ": $alt" else ""
                 // not fetched (no network from the editor) nor drawable (SVG): a link to it instead
                 "<a href=\"$src\">[image$altSuffix]</a>"
             }
@@ -440,12 +442,10 @@ object MdHtml {
         ) {
             val info = node.children.firstOrNull { it.type == MarkdownTokenTypes.FENCE_LANG }?.getTextInNode(text)?.toString().orEmpty()
             val content = node.children.filter { it.type == MarkdownTokenTypes.CODE_FENCE_CONTENT }
-            val code = when {
-                content.isEmpty() -> ""
-                else -> text.substring(content.first().startOffset, content.last().endOffset)
-            }
+            val code = if (content.isEmpty()) "" else text.substring(content.first().startOffset, content.last().endOffset)
             val drawn = code.takeIf { info.trim().substringBefore(' ').equals("mermaid", ignoreCase = true) }?.let(::diagram)
-            visitor.consumeHtml(drawn ?: "<pre><code>${highlight(code, info)}</code></pre>")
+            val html = drawn ?: "<pre><code>${highlight(code, info)}</code></pre>"
+            visitor.consumeHtml(html)
         }
 
         private fun appendStyled(
@@ -488,7 +488,8 @@ object MdHtml {
             val out = StringBuilder()
             while (true) {
                 val type = lexer.tokenType ?: break
-                val piece = StringUtil.escapeXmlEntities(code.substring(lexer.tokenStart, lexer.tokenEnd))
+                val token = code.substring(lexer.tokenStart, lexer.tokenEnd)
+                val piece = StringUtil.escapeXmlEntities(token)
                 val attributes = highlighter.getTokenHighlights(type).mapNotNull { scheme.getAttributes(it) }
                 appendStyled(out, piece, attributes)
                 lexer.advance()
