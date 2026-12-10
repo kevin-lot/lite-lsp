@@ -39,13 +39,17 @@ internal fun identifier(
         .takeIf { it.node.elementType == G.IDENTIFIER && it.textLength == name.length }
 }
 
+/** The range of the content of a quoted token, without its delimiters. */
+private fun contentRangeOf(text: String): TextRange {
+    val quote = quoteLength(text)
+    val end = maxOf(quote, text.length - quote)
+    return TextRange(quote, end)
+}
+
 /** Length of the delimiter that opens a quoted token. */
 private fun quoteLength(text: String): Int = QUOTES.firstOrNull(text::startsWith)?.length ?: 0
 
-private fun unquote(text: String): String {
-    val quote = quoteLength(text)
-    return text.substring(quote, maxOf(quote, text.length - quote))
-}
+private fun unquote(text: String): String = contentRangeOf(text).substring(text)
 
 /** A declaration: its name is the first name token directly under it. */
 abstract class GroovyNamed(
@@ -125,7 +129,8 @@ class GroovyClass(
         get() {
             val name = name ?: return null
             val owner = outerClass?.qualifiedName ?: (containingFile as? GroovyFile)?.let(GroovyFiles::packageName)
-            return listOfNotNull(owner?.takeIf { it.isNotEmpty() }, name).joinToString(".")
+            val prefix = owner?.takeIf { it.isNotEmpty() }
+            return listOfNotNull(prefix, name).joinToString(".")
         }
 
     /** The types after `extends` and `implements`. */
@@ -138,7 +143,10 @@ class GroovyClass(
 
     override fun getNameIdentifier(): PsiElement? = node.findChildByType(G.IDENTIFIER)?.psi
 
-    override fun getUseScope(): SearchScope = localUseScope(containingFile.takeIf { isPrivate }) ?: super.getUseScope()
+    override fun getUseScope(): SearchScope {
+        val privateFile = containingFile.takeIf { isPrivate }
+        return localUseScope(privateFile) ?: super.getUseScope()
+    }
 }
 
 /** `{ a, b -> … }`, `{ … }` (implicit `it`) or a lambda. */
@@ -181,7 +189,7 @@ class GroovyImportReference(
 class GroovyLiteral(
     node: ASTNode,
 ) : GroovyElement(node) {
-    val contentRange: TextRange get() = TextRange(quote, maxOf(quote, textLength - quote))
+    val contentRange: TextRange get() = contentRangeOf(text)
     val stringValue: String? get() = text.takeIf { isString }?.let(::unquote)
 
     private val isString: Boolean get() = node.firstChildNode?.elementType in GroovyTokens.STRINGS
@@ -224,7 +232,10 @@ class GroovyMethod(
     val params: List<GroovyVariable> get() = GroovyPsi.paramsOf(this)
     val returnType: GroovyType? get() = GroovyPsi.typeOf(this)
 
-    override fun getUseScope(): SearchScope = localUseScope(containingFile.takeIf { isPrivate }) ?: super.getUseScope()
+    override fun getUseScope(): SearchScope {
+        val privateFile = containingFile.takeIf { isPrivate }
+        return localUseScope(privateFile) ?: super.getUseScope()
+    }
 }
 
 /**
@@ -267,7 +278,8 @@ class GroovyNameReference(
     /** A step is named after its file: it follows a rename of the file, not one of its `call` method. */
     override fun handleElementRename(newElementName: String): PsiElement {
         if (stepFiles().isNotEmpty() && !newElementName.endsWith(GroovySteps.EXTENSION)) return element
-        return super.handleElementRename(newElementName.removeSuffix(GroovySteps.EXTENSION))
+        val stepName = newElementName.removeSuffix(GroovySteps.EXTENSION)
+        return super.handleElementRename(stepName)
     }
 
     override fun isReferenceTo(element: PsiElement): Boolean {
@@ -288,11 +300,15 @@ class GroovyPathReference(
 
     override fun handleElementRename(newElementName: String): PsiElement {
         val folder = element.stringValue.orEmpty().substringBeforeLast('/', "")
-        element.setStringValue(listOf(folder, newElementName).filter { it.isNotEmpty() }.joinToString("/"))
+        val path = listOf(folder, newElementName).filter { it.isNotEmpty() }.joinToString("/")
+        element.setStringValue(path)
         return element
     }
 
-    override fun resolveTargets(): List<PsiElement> = listOfNotNull(GroovyPaths.target(element))
+    override fun resolveTargets(): List<PsiElement> {
+        val file = GroovyPaths.target(element)
+        return listOfNotNull(file)
+    }
 }
 
 /**

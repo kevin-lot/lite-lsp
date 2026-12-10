@@ -83,7 +83,10 @@ class GroovyHighlightingAnnotator : Annotator {
     ) {
         when (element.node.elementType) {
             G.ANNOTATION -> holder.color(element, GroovyColors.ANNOTATION)
-            G.ARGUMENT_LABEL -> holder.color(element.firstChild?.takeIf { it.isA(G.IDENTIFIER) }, GroovyColors.LABEL)
+            G.ARGUMENT_LABEL -> {
+                val label = element.firstChild?.takeIf { it.isA(G.IDENTIFIER) }
+                holder.color(label, GroovyColors.LABEL)
+            }
             G.LABELED_STATEMENT -> holder.color(element.firstChild, GroovyColors.LABEL)
         }
     }
