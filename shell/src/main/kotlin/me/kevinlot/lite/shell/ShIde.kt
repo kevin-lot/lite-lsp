@@ -1,7 +1,6 @@
 package me.kevinlot.lite.shell
 
 import com.intellij.codeInsight.TargetElementEvaluatorEx2
-import com.intellij.lang.Commenter
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.refactoring.NamesValidator
@@ -21,6 +20,7 @@ import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteBraceMatcher
+import me.kevinlot.lite.core.LiteCommenter
 import me.kevinlot.lite.core.LiteFindUsagesProvider
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.shell.upstream.ShLexer
@@ -38,17 +38,7 @@ class ShBraceMatcher :
         Triple(T.OPEN_BACKQUOTE, T.CLOSE_BACKQUOTE, false),
     )
 
-class ShCommenter : Commenter {
-    override fun getBlockCommentPrefix(): String? = null
-
-    override fun getBlockCommentSuffix(): String? = null
-
-    override fun getCommentedBlockCommentPrefix(): String? = null
-
-    override fun getCommentedBlockCommentSuffix(): String? = null
-
-    override fun getLineCommentPrefix() = "#"
-}
+class ShCommenter : LiteCommenter("#", null)
 
 class ShFindUsagesProvider : LiteFindUsagesProvider(::ShLexer, ShTokenSets.NAMES, ShTokenTypes.commentTokens, ShTokenSets.STRINGS) {
     override fun isDeclaration(element: PsiElement) = ShPsi.isDeclaration(element)
