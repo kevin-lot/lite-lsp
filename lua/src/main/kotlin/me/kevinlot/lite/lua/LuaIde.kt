@@ -1,6 +1,5 @@
 package me.kevinlot.lite.lua
 
-import com.intellij.lang.Commenter
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.refactoring.RefactoringSupportProvider
@@ -17,6 +16,7 @@ import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteBraceMatcher
+import me.kevinlot.lite.core.LiteCommenter
 import me.kevinlot.lite.core.LiteFindUsagesProvider
 import me.kevinlot.lite.core.LiteNamesValidator
 import me.kevinlot.lite.core.color
@@ -28,17 +28,7 @@ import me.kevinlot.lite.lua.upstream.LuaTypes as T
 class LuaBraceMatcher :
     LiteBraceMatcher(Triple(T.LCURLY, T.RCURLY, true), Triple(T.LPAREN, T.RPAREN, false), Triple(T.LBRACK, T.RBRACK, false))
 
-class LuaCommenter : Commenter {
-    override fun getBlockCommentPrefix() = "--[["
-
-    override fun getBlockCommentSuffix() = "]]"
-
-    override fun getCommentedBlockCommentPrefix(): String? = null
-
-    override fun getCommentedBlockCommentSuffix(): String? = null
-
-    override fun getLineCommentPrefix() = "--"
-}
+class LuaCommenter : LiteCommenter("--", "--[[" to "]]")
 
 class LuaFindUsagesProvider :
     LiteFindUsagesProvider({
@@ -79,28 +69,26 @@ class LuaHighlightingAnnotator : Annotator {
                 }
             }
             is LuaIndexExpr -> {
-                holder.color(
-                    element.field,
-                    when {
-                        element.isFunctionName -> LuaColors.FUNCTION_DECL
-                        element.parent is LuaCall && element.parent.firstChild == element -> LuaColors.FUNCTION_CALL
-                        else -> LuaColors.FIELD
-                    },
-                )
+                val color = when {
+                    element.isFunctionName -> LuaColors.FUNCTION_DECL
+                    isCallee(element) -> LuaColors.FUNCTION_CALL
+                    else -> LuaColors.FIELD
+                }
+                holder.color(element.field, color)
             }
             is LuaNameRef -> {
                 when {
                     element.name == "self" -> holder.color(element.nameToken, LuaColors.SELF)
                     element.isFunctionName -> holder.color(element.nameToken, LuaColors.FUNCTION_DECL)
-                    element.parent is LuaCall && element.parent.firstChild == element -> {
-                        holder.color(element.nameToken, LuaColors.FUNCTION_CALL)
-                    }
+                    isCallee(element) -> holder.color(element.nameToken, LuaColors.FUNCTION_CALL)
                     element.isGoto -> holder.color(element.nameToken, LuaColors.LABEL)
                 }
             }
             is LuaTableField -> holder.color(element.nameIdentifier, LuaColors.FIELD)
         }
     }
+
+    private fun isCallee(element: PsiElement): Boolean = (element.parent as? LuaCall)?.callee == element
 }
 
 class LuaNamesValidator : LiteNamesValidator(LuaTokens.KEYWORDS.types.map { it.toString() }.toSet())
@@ -147,7 +135,7 @@ class LuaSyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = LuaLexer(LuaLanguageLevel.LUA54)
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
-        return pack(
+        val key =
             when (t) {
                 in LuaTokens.KEYWORDS -> LuaColors.KEYWORD
                 in LuaTokens.COMMENTS -> LuaColors.COMMENT
@@ -159,8 +147,8 @@ class LuaSyntaxHighlighter : SyntaxHighlighterBase() {
                 T.LBRACK, T.RBRACK -> LuaColors.BRACKETS
                 T.DOUBLE_COLON -> LuaColors.LABEL
                 else -> null
-            },
-        )
+            }
+        return pack(key)
     }
 }
 
@@ -184,7 +172,6 @@ object LuaColors {
     val FUNCTION_CALL = key("LUA_FUNCTION_CALL", C.FUNCTION_CALL)
     val PARAMETER = key("LUA_PARAMETER", C.PARAMETER)
     val FIELD = key("LUA_FIELD", C.INSTANCE_FIELD)
-    val GLOBAL = key("LUA_GLOBAL", C.GLOBAL_VARIABLE)
     val SELF = key("LUA_SELF", C.KEYWORD)
     val LABEL = key("LUA_LABEL", C.LABEL)
 

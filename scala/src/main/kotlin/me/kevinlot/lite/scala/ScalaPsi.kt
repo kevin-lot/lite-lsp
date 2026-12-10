@@ -62,7 +62,8 @@ private fun superTypesOf(owner: PsiElement): List<ScalaType> {
 }
 
 private fun valueAfterAssign(owner: PsiElement): PsiElement? {
-    return owner.node.findChildByType(T.ASSIGN)?.psi?.let { PsiTreeUtil.getNextSiblingOfType(it, ScalaElement::class.java) }
+    val assign = owner.node.findChildByType(T.ASSIGN)?.psi ?: return null
+    return PsiTreeUtil.getNextSiblingOfType(assign, ScalaElement::class.java)
 }
 
 /** A declaration: its name is the first name token directly under it. */
@@ -95,7 +96,8 @@ abstract class ScalaNamed(
     /** Private members are searched in their file (a companion sees them), locals in their block. */
     override fun getUseScope(): SearchScope {
         if (!container.declaresMembers()) return localUseScope(container) ?: super.getUseScope()
-        return localUseScope(containingFile.takeIf { isPrivate }) ?: super.getUseScope()
+        val file = containingFile.takeIf { isPrivate }
+        return localUseScope(file) ?: super.getUseScope()
     }
 
     override fun setName(name: String): PsiElement {
@@ -156,9 +158,7 @@ class ScalaClass(
 
     /** The class and the object of the same name declared side by side. */
     val companion: ScalaClass?
-        get() = parent?.children?.firstOrNull {
-            it is ScalaClass && it != this && it.name == name && it.isObject != isObject
-        } as? ScalaClass
+        get() = parent?.children?.filterIsInstance<ScalaClass>()?.firstOrNull { it != this && it.name == name && it.isObject != isObject }
     val isCase: Boolean get() = modifierList?.hasToken(T.kw("case")) == true
     val isEnum: Boolean get() = !isObject && !isTrait && !hasToken(T.kw("class"))
 
@@ -171,7 +171,11 @@ class ScalaClass(
 
     val params: List<ScalaVariable> get() = paramsOf(this)
 
-    val qualifiedName: String? get() = name?.let { listOf(ScalaFiles.ownerName(this), it).filter(String::isNotEmpty).joinToString(".") }
+    val qualifiedName: String?
+        get() = name?.let {
+            val owner = ScalaFiles.ownerName(this)
+            listOf(owner, it).filter(String::isNotEmpty).joinToString(".")
+        }
 
     val superTypes: List<ScalaType> get() = superTypesOf(this)
 }
@@ -224,10 +228,7 @@ class ScalaImportExpr(
         !hasToken(T.SOFT_KEYWORD)
 
     /** The path whose members are imported. */
-    val prefix: PsiElement? get() = when {
-        isSingle -> (path as? ScalaMember)?.qualifier
-        else -> path
-    }
+    val prefix: PsiElement? get() = if (isSingle) (path as? ScalaMember)?.qualifier else path
 
     val selectors: List<ScalaSelector> get() = children
         .firstOrNull { it.isA(E.SELECTORS) }
@@ -355,10 +356,7 @@ class ScalaSelector(
     private val cachedReference = ScalaSelectorReference(this)
 
     /** The name the selector brings into scope. */
-    val importedName: String? get() = when {
-        isHidden -> null
-        else -> renamed?.takeIf { it.isA(T.IDENT) }?.text?.let(::unquoted) ?: name
-    }
+    val importedName: String? get() = if (isHidden) null else renamed?.takeIf { it.isA(T.IDENT) }?.text?.let(::unquoted) ?: name
 
     val isHidden: Boolean get() = renamed.isA(T.UNDERSCORE)
 
@@ -422,9 +420,15 @@ class ScalaVariable(
 ) : ScalaNamed(node) {
     /** What binds the name: a VAL_DECL, CASE_CLAUSE, GENERATOR or SELF_TYPE; for a parameter its function, class or lambda. */
     val binder: PsiElement?
-        get() = when {
-            isParam -> parent?.parent
-            else -> generateSequence(parent) { it.parent }.firstOrNull { it.node.elementType !in PATTERN_PARTS }
+        get() = if (isParam) {
+            parent?.parent
+        } else {
+            generateSequence(
+                parent,
+            ) {
+                it.parent
+            }
+                .firstOrNull { it.node.elementType !in PATTERN_PARTS }
         }
 
     override val container: PsiElement? get() = declaration?.parent
@@ -473,7 +477,10 @@ class ScalaVariable(
             isClassParam -> localUseScope(containingFile) ?: super.getUseScope()
             isParam && owner is ScalaNamed && owner.node.elementType in FUNCTION_OWNERS -> owner.useScope
             isParam -> localUseScope(owner) ?: super.getUseScope()
-            declaration == null -> localUseScope(owner?.parent.takeIf { owner.isA(E.GENERATOR) || isSelf } ?: owner) ?: super.getUseScope()
+            declaration == null -> {
+                val scopeOwner = owner?.parent.takeIf { owner.isA(E.GENERATOR) || isSelf } ?: owner
+                localUseScope(scopeOwner) ?: super.getUseScope()
+            }
             else -> super.getUseScope()
         }
     }

@@ -49,20 +49,14 @@ environment variables are not task inputs and the run would otherwise be up to d
 No machine path is committed. The committed `mise.toml` pins Java 25 (Temurin; it runs Gradle and is the
 toolchain), with checksums in `mise.lock` (`mise lock --platform linux-x64` after a change): `mise install` once. The IntelliJ IDEA the plugin compiles and is tested against is `platformVersion` in
 `gradle.properties`, downloaded by Gradle on the first build and cached (`~/.gradle/caches`); CI
-(`.github/workflows/ci.yml`) runs the same build, and releases each pushed tag `v<version>` (see `doc/development.md`).
+(`.github/workflows/ci.yml`) runs the same build (`mise run check`), and `.github/workflows/release.yml` releases each pushed tag `v<version>` (see `doc/development.md`).
 Run Gradle as `mise exec -- ./gradlew …` (or plain `./gradlew` when mise is active in the shell). Offline pins (`testFrameworkVersion`, `instrumentCode`) are in `doc/development.md`.
 
 The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (gitignored).
 
 ## Memory
 
-The memory of this project is in `.memory/`, at the root of the main checkout. Git ignores it.
-
 @.memory/MEMORY.md
-
-- Write each memory about this project in `.memory/`, not in the memory of the session.
-- In a worktree, use the `.memory/` of the main checkout: `$(git rev-parse --git-common-dir)/..`.
-- Do not write a memory about this project in the memory of another project.
 
 ## Conventions
 
@@ -73,15 +67,9 @@ The memory of this project is in `.memory/`, at the root of the main checkout. G
   `<P>HighlightingTest`, `<P>RenameTest`, `<P>FindUsagesTest`, `<P>CorpusTest` (the optional `LITE_*` runs), and
   `<Tool>ManifestsTest`; what they share in an abstract `<P>TestCase`. A topic of its own keeps its class
   (`RsCargoTest`, `KtCatalogTest`, `TsAngularTest`, `MdMermaidTest`). `formats`: one class per format.
-- Kotlin style: ktlint's (`ktlint_official`, experimental rules included, 140 columns: `.editorconfig`) and the rule
-  set of Hardening (the submodule `tools/hardening`, each rule described in its class; `hardening:standard-*` are
-  ktlint's indent and operator rules, but for an elvis over several lines). Hardening pins ktlint, not `mise.toml`.
-  Applied file by file, never to the whole tree at once: a change that touches a `.kt` / `.kts` file runs
-  `mise run hardening:fix -- <file>` on it (paths from the root), and fixes by hand what ktlint then reports.
-  `src/upstream/` is left out; tests keep their backtick names. A layout rule is a rule in Hardening, with its tests,
-  not a line here.
-- The skill `/hardening` is a copy of the submodule, made by `mise run hardening:update` (git ignores it). Without
-  `git submodule update --init` and this task, the skill is missing. Run them before a change.
+- Kotlin style: the rules of Hardening, file by file, never to the whole tree at once. A change that touches a `.kt` /
+  `.kts` file runs `mise run hardening:fix -- <file>` on it (paths from the root). `src/upstream/` is left out. A
+  layout rule is a rule in Hardening, with its tests, not a line here.
 - Kotlin writing, which no rule checks: a block holds statements of its own:
   - an early return (`if (inline != null) return inline`), never a variable that computes ahead what the expression
     only computed when needed (the right of `?:`, `&&`, `||`);
@@ -130,7 +118,7 @@ The memory of this project is in `.memory/`, at the root of the main checkout. G
   Tests stay in the root package.
 - After a change to the plugin, run `buildPlugin` with the tests, and say that the zip is up to date. The user also
   installs the local zip, not only the CI release.
-- Commits: English, Conventional Commits, only when the user asks.
+- Commit only when the user asks.
 - Releases: a tag `v<version>` on `main` (minor for a new language or format, patch for fixes), pushed only when the
   user asks. The version is described from it (`git describe`, `build.gradle.kts`), written in no file.
 - Read-only outside this repo: the user's IDE config, plugins and other projects are inspected, never changed, unless

@@ -209,10 +209,7 @@ class MdParser : PsiParser {
     private fun wraps(): Boolean {
         if (!wrapping || !at(T.NEWLINE)) return false
         val quoted = b.lookAhead(1) == T.QUOTE_MARKER
-        val first = when {
-            quoted -> 2
-            else -> 1
-        }
+        val first = if (quoted) 2 else 1
         val next = b.lookAhead(first) ?: return false
         return next !in BLOCK_STARTS && !(next == T.LBRACKET && b.lookAhead(first + 1) == T.LINK_LABEL)
     }

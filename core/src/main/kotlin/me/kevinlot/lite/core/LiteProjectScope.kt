@@ -30,7 +30,8 @@ data class ProjectLayout(
         file ?: return null
         if (file.fileSystem is JarFileSystem) return null
         val bound = ProjectFileIndex.getInstance(project).getContentRootForFile(file)?.path
-        val dirs = generateSequence(file.takeIf { it.isDirectory } ?: file.parent) { it.parent }
+        val start = file.takeIf { it.isDirectory } ?: file.parent
+        val dirs = generateSequence(start) { it.parent }
             .takeWhile { bound == null || it.path == bound || it.path.startsWith("$bound/") }
             .toList()
         val root = dirs.firstOrNull { dir -> rootManifests.any { dir.findChild(it) != null } }
@@ -57,8 +58,10 @@ data class ProjectLayout(
         ) {
             val project = file.project
             val extra: (VirtualFile) -> Boolean = { vf -> oracle?.isLibraryFile(project, vf) == true }
-            val deps = listOfNotNull(PsiModificationTracker.MODIFICATION_COUNT, oracle?.tracker(file)).toTypedArray()
-            CachedValueProvider.Result.create(LiteProjectScope.create(file.project, this, file.virtualFile, extra), *deps)
+            val libraryTracker = oracle?.tracker(file)
+            val deps = listOfNotNull(PsiModificationTracker.MODIFICATION_COUNT, libraryTracker).toTypedArray()
+            val scope = LiteProjectScope.create(project, this, file.virtualFile, extra)
+            CachedValueProvider.Result.create(scope, *deps)
         }
     }
 }
@@ -79,7 +82,8 @@ class LiteProjectScope private constructor(
             extraLibrary: (VirtualFile) -> Boolean = { false },
         ): LiteProjectScope {
             val root = layout.rootOf(project, file)
-            return LiteProjectScope(project, root, ownOutput(root, file?.path, layout.outputDirs), layout.outputDirs, extraLibrary)
+            val ownOutput = ownOutput(root, file?.path, layout.outputDirs)
+            return LiteProjectScope(project, root, ownOutput, layout.outputDirs, extraLibrary)
         }
 
         /** The output dir of [root] that [path] is in, when it is below one. */

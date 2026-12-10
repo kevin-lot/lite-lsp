@@ -14,12 +14,18 @@ object DartPatterns {
         val holder = pattern.parent ?: return null
         return when (holder.elementType) {
             T.FOR_IN_PART -> DartTypes.of(holder.lastChild)?.arguments?.firstOrNull()
-            T.IF_ELEMENT, T.IF_STATEMENT -> DartTypes.of(holder.children.firstOrNull())
+            T.IF_ELEMENT, T.IF_STATEMENT -> {
+                val condition = holder.children.firstOrNull()
+                DartTypes.of(condition)
+            }
             T.LIST_PATTERN_ELEMENT -> matched(holder.parent ?: return null)?.arguments?.firstOrNull()
             T.MAP_PATTERN_ENTRY -> matched(holder.parent ?: return null)?.arguments?.getOrNull(1)
             T.PATTERN_FIELD -> target(holder)?.let { (member, owner) -> DartTypes.declared(member, owner) }
             T.PATTERN_VARIABLE_DECLARATION -> DartTypes.of(holder.lastChild)
-            T.SWITCH_CASE, T.SWITCH_EXPRESSION_CASE -> DartTypes.of(holder.parent?.children?.firstOrNull())
+            T.SWITCH_CASE, T.SWITCH_EXPRESSION_CASE -> {
+                val subject = holder.parent?.children?.firstOrNull()
+                DartTypes.of(subject)
+            }
             in WRAPPING -> matched(holder)
             else -> null
         }
@@ -65,7 +71,7 @@ object DartPatterns {
 
     /** `Circle(:radius)` matched against a `Shape`: a `Circle`, with the type arguments the value gives when it is one already. */
     private fun objectType(pattern: PsiElement): DartType? {
-        val named = DartResolver.lastName(pattern.firstChild)?.let(DartResolver::resolve)?.firstOrNull()?.parent
+        val named = DartResolver.resolveFirst(pattern.firstChild)?.parent
         val declaration = named?.takeIf { it.elementType in DartResolver.CLASSES } ?: return null
         return matched(pattern)?.let { DartTypes.asInstanceOf(it, declaration) }
         ?:

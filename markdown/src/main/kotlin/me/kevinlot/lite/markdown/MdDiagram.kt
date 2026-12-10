@@ -41,6 +41,13 @@ private const val SCALE = 2
 private val DASH = BasicStroke(1.2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, floatArrayOf(5f, 4f), 0f)
 private val SOLID = BasicStroke(1.2f)
 
+/** The color at [t] of the way from [a] to [b]: the preview and the diagrams take their shades from the editor colors. */
+internal fun mix(
+    a: Color,
+    b: Color,
+    t: Double,
+) = Color((a.red + (b.red - a.red) * t).toInt(), (a.green + (b.green - a.green) * t).toInt(), (a.blue + (b.blue - a.blue) * t).toInt())
+
 /** [image] holds [SCALE] pixels per unit of [width] and [height], for sharp text on dense screens. */
 internal class DiagramImage(
     val image: BufferedImage,
@@ -56,12 +63,6 @@ internal class DiagramStyle(
     val fill: Color = mix(background, foreground, 0.08)
     val line: Color = mix(background, foreground, 0.55)
     val note: Color = mix(background, Color(0xE6, 0xB4, 0x22), 0.35)
-
-    private fun mix(
-        a: Color,
-        b: Color,
-        t: Double,
-    ) = Color((a.red + (b.red - a.red) * t).toInt(), (a.green + (b.green - a.green) * t).toInt(), (a.blue + (b.blue - a.blue) * t).toInt())
 }
 
 internal object MdDiagram {
@@ -104,10 +105,7 @@ internal object MdDiagram {
         horizontal: Boolean,
         horizontally: Double,
         vertically: Double,
-    ): Double = when {
-        horizontal -> horizontally
-        else -> vertically
-    }
+    ): Double = if (horizontal) horizontally else vertically
 
     private fun arrowHead(
         g: Graphics2D,
@@ -149,30 +147,39 @@ internal object MdDiagram {
         val boxes = diagram.nodes.associate { it.id to Box(it, Label(it.label, metrics)) }
         val edges = diagram.edges.filter { it.from in boxes && it.to in boxes }
         val labels = edges.associateWith { Label(it.label, metrics) }
-        val ranks = ranks(diagram.nodes.map { it.id }, edges)
+        val ids = diagram.nodes.map { it.id }
+        val ranks = ranks(ids, edges)
         val layers = ordered(ranks, edges)
         val labelGap = labels.values.maxOfOrNull { along(diagram.horizontal, it.width, it.height) } ?: 0.0
         val incoming = edges.groupBy { it.to }
         // a node keeps room across the ranks for the labels of the links reaching it, drawn next to it
         val slots = boxes.values.associateWith { box ->
             val reaching = incoming[box.node.id].orEmpty().map(labels::getValue)
-            val widest = along(diagram.horizontal, reaching.sumOf { it.height }, reaching.maxOfOrNull { it.width } ?: 0.0)
-            max(along(diagram.horizontal, box.height, box.width), widest + 8)
+            val stackedHeight = reaching.sumOf { it.height }
+            val widestLabel = reaching.maxOfOrNull { it.width } ?: 0.0
+            val widest = along(diagram.horizontal, stackedHeight, widestLabel)
+            val boxSize = along(diagram.horizontal, box.height, box.width)
+            max(boxSize, widest + 8)
         }
         // a link coming back to the first rank writes its label before that rank
         val lead =
             layers.first().flatMap { incoming[it].orEmpty() }.maxOfOrNull { labels.getValue(it).width + 8 }?.takeIf { diagram.horizontal }
             ?:
             0.0
-        place(
-            layers.map { layer -> layer.mapNotNull(boxes::get) },
-            slots,
-            diagram.horizontal,
-            lead,
-            rankGap = 44 + min(labelGap, along(diagram.horizontal, 2 * MAX_LABEL_GAP, MAX_LABEL_GAP)),
-        )
-        val width = boxes.values.maxOf { it.x + along(diagram.horizontal, it.width, slots.getValue(it)) / 2 } + MARGIN
-        val height = boxes.values.maxOf { it.y + along(diagram.horizontal, slots.getValue(it), it.height) / 2 } + MARGIN
+        val layerBoxes = layers.map { layer -> layer.mapNotNull(boxes::get) }
+        val maxGap = along(diagram.horizontal, 2 * MAX_LABEL_GAP, MAX_LABEL_GAP)
+        val rankGap = 44 + min(labelGap, maxGap)
+        place(layerBoxes, slots, diagram.horizontal, lead, rankGap = rankGap)
+        val right = boxes.values.maxOf {
+            val slot = slots.getValue(it)
+            it.x + along(diagram.horizontal, it.width, slot) / 2
+        }
+        val bottom = boxes.values.maxOf {
+            val slot = slots.getValue(it)
+            it.y + along(diagram.horizontal, slot, it.height) / 2
+        }
+        val width = right + MARGIN
+        val height = bottom + MARGIN
         return Scene(
             width,
             height,
@@ -184,7 +191,9 @@ internal object MdDiagram {
                 val above = same.takeWhile { it !== edge }.sumOf { labels.getValue(it).height }
                 val stacked = to.y - same.sumOf { labels.getValue(it).height } / 2 + above + label.height / 2
                 val beside = (to.x - to.width / 2 - 8 - label.width / 2 to stacked).takeIf { diagram.horizontal }
-                paintEdge(g, style, edge, boxes.getValue(edge.from), to, label, 0.75 - 0.3 * same.indexOf(edge) / same.size, beside)
+                val from = boxes.getValue(edge.from)
+                val labelAt = 0.75 - 0.3 * same.indexOf(edge) / same.size
+                paintEdge(g, style, edge, from, to, label, labelAt, beside)
             }
             boxes.values.forEach { paintBox(g, style, it) }
         }
@@ -194,7 +203,17 @@ internal object MdDiagram {
         note: Step.Note,
         index: Map<String, Int>,
         centers: List<Double>,
-    ): Double = note.over.mapNotNull { index[it] }.map { centers[it] }.ifEmpty { listOf(centers.first()) }.average()
+    ): Double {
+        return note
+            .over
+            .mapNotNull { index[it] }
+            .map { centers[it] }
+            .ifEmpty {
+                val first = centers.first()
+                listOf(first)
+            }
+            .average()
+    }
 
     /** Layers by rank; inside a layer, nodes follow the average position of their neighbours in the layer before. */
     private fun ordered(
@@ -203,8 +222,9 @@ internal object MdDiagram {
     ): List<List<String>> {
         val neighbours = (edges.map { it.from to it.to } + edges.map { it.to to it.from }).groupBy({ it.first }, { it.second })
         val initial = ranks.entries.groupBy({ it.value }, { it.key }).toSortedMap().values.toList()
+        val first = initial.first()
         return initial.drop(1).fold(
-            listOf(initial.first()),
+            listOf(first),
         ) { placed, layer ->
             val previous = placed.last().withIndex().associate { it.value to it.index }
             val sorted = layer
@@ -332,7 +352,9 @@ internal object MdDiagram {
                 label.draw(g, MARGIN + label.width / 2, textY)
             }
             is Step.Message -> {
-                paintMessage(g, style, step, label, textY, lineY, centers[index.getValue(step.from)], centers[index.getValue(step.to)])
+                val from = centers[index.getValue(step.from)]
+                val to = centers[index.getValue(step.to)]
+                paintMessage(g, style, step, label, textY, lineY, from, to)
             }
             is Step.Note -> {
                 val cx = noteCenter(step, index, centers)
@@ -357,10 +379,12 @@ internal object MdDiagram {
         if (total <= 0.0) return null
         val title = Label(diagram.title, metrics)
         val legend = diagram.slices.map { (name, value) -> Label("$name (${(value * 100 / total).roundToInt()}%)", metrics) }
-        val top = MARGIN + (title.height + 10).takeIf { diagram.title.isNotEmpty() }.let { it ?: 0.0 }
-        val diameter = max(160.0, legend.sumOf { it.height + 6 })
+        val top = MARGIN + ((title.height + 10).takeIf { diagram.title.isNotEmpty() } ?: 0.0)
+        val legendHeight = legend.sumOf { it.height + 6 }
+        val diameter = max(160.0, legendHeight)
         val legendX = MARGIN + diameter + 24
-        val width = max(legendX + 20 + (legend.maxOfOrNull { it.width } ?: 0.0), MARGIN + title.width) + MARGIN
+        val legendWidth = legend.maxOfOrNull { it.width } ?: 0.0
+        val width = max(legendX + 20 + legendWidth, MARGIN + title.width) + MARGIN
         val starts = diagram.slices.runningFold(90.0) { angle, (_, value) -> angle - value * 360 / total }
         return Scene(
             width,
@@ -397,8 +421,9 @@ internal object MdDiagram {
             MARGIN + lead,
         ) { offset, layer ->
             val thickness = layer.maxOf(::mainSize)
+            val start = MARGIN + (widest - extent(layer)) / 2
             layer.fold(
-                MARGIN + (widest - extent(layer)) / 2,
+                start,
             ) { free, box ->
                 val cross = free + crossSize(box) / 2
                 val main = offset + thickness / 2
@@ -430,7 +455,7 @@ internal object MdDiagram {
             open -= id
             done += id
         }
-        ids.filter { it !in done }.forEach { if (it !in done) visit(it) }
+        ids.forEach { if (it !in done) visit(it) }
         val incoming = forward.groupBy({ it.second }, { it.first })
         done.reversed().forEach { id -> rank[id] = incoming[id].orEmpty().maxOfOrNull { (rank[it] ?: 0) + 1 } ?: 0 }
         return rank
@@ -444,7 +469,10 @@ internal object MdDiagram {
         if (diagram.actors.isEmpty() || diagram.actors.size > MAX_NODES || diagram.steps.size > MAX_STEPS) return null
         val index = diagram.actors.withIndex().associate { it.value.id to it.index }
         val heads = diagram.actors.map { Label(it.label, metrics) }
-        val texts = diagram.steps.map { Label(text(it), metrics) }
+        val texts = diagram.steps.map {
+            val content = text(it)
+            Label(content, metrics)
+        }
         val messages = diagram.steps.zip(texts).mapNotNull { (step, label) -> (step as? Step.Message)?.let { it to label } }
 
         fun widestBetween(left: Int): Double {
@@ -452,10 +480,12 @@ internal object MdDiagram {
             ?:
             0.0
         }
+        val firstCenter = MARGIN + heads.first().width / 2 + 14
         val centers = heads.indices.drop(1).runningFold(
-            MARGIN + heads.first().width / 2 + 14,
+            firstCenter,
         ) { x, i ->
-            x + maxOf(130.0, (heads[i - 1].width + heads[i].width) / 2 + 48, widestBetween(i - 1) + 36)
+            val between = widestBetween(i - 1)
+            x + maxOf(130.0, (heads[i - 1].width + heads[i].width) / 2 + 48, between + 36)
         }
         val headHeight = heads.maxOf { it.height } + 16
         val tops = texts.runningFold(MARGIN + headHeight + 14) { y, label -> y + label.height + 26 }
@@ -470,7 +500,8 @@ internal object MdDiagram {
             .maxOfOrNull { (step, label) -> noteCenter(step as Step.Note, index, centers) + label.width / 2 + 10 }
         ?:
         0.0
-        val width = maxOf(centers.last() + heads.last().width / 2 + 14, selfWidth, noteWidth) + MARGIN
+        val lastEdge = centers.last() + heads.last().width / 2 + 14
+        val width = maxOf(lastEdge, selfWidth, noteWidth) + MARGIN
         val bottom = tops.last() + 6
         return Scene(
             width,
@@ -493,10 +524,7 @@ internal object MdDiagram {
         }
     }
 
-    private fun stroke(dashed: Boolean): BasicStroke = when {
-        dashed -> DASH
-        else -> SOLID
-    }
+    private fun stroke(dashed: Boolean): BasicStroke = if (dashed) DASH else SOLID
 
     private fun text(step: Step): String = when (step) {
         is Step.Divider -> "[${step.text}]"
@@ -542,7 +570,9 @@ private class Label(
         cy: Double,
     ) {
         lines.forEachIndexed { i, line ->
-            g.drawString(line, (cx - widths[i] / 2).toFloat(), (cy - height / 2 + i * lineHeight + ascent).toFloat())
+            val x = (cx - widths[i] / 2).toFloat()
+            val y = (cy - height / 2 + i * lineHeight + ascent).toFloat()
+            g.drawString(line, x, y)
         }
     }
 }

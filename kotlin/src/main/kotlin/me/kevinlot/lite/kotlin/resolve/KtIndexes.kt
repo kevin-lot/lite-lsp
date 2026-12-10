@@ -1,8 +1,10 @@
 package me.kevinlot.lite.kotlin.resolve
 
+import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.roots.ProjectRootModificationTracker
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.ModificationTracker
+import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiManager
 import com.intellij.psi.util.CachedValue
@@ -27,7 +29,10 @@ class KtPackageIndex : LiteKeysIndex<KtFile>(KtFileType, KtFile::class.java) {
 
     override fun getName(): ID<String, Void> = KEY
 
-    override fun keys(file: KtFile): Collection<String> = listOf(KtFiles.packageName(file))
+    override fun keys(file: KtFile): Collection<String> {
+        val name = KtFiles.packageName(file)
+        return listOf(name)
+    }
 }
 
 /** short name -> files with a top-level declaration of that name (extension lookup). */
@@ -71,12 +76,10 @@ object KtFiles {
             DEFAULT_PACKAGES_WITH_SOURCES,
         ) {
             val scope = KtProjectScope.of(file)
-            CachedValueProvider.Result.create(
-                KtJava.DEFAULT_PACKAGES.filter { PACKAGE_INDEX.files(file.project, it, scope).isNotEmpty() },
-                PsiModificationTracker.MODIFICATION_COUNT,
-                ProjectRootModificationTracker.getInstance(file.project),
-                KtLibraryOracle.tracker(file),
-            )
+            val packages = KtJava.DEFAULT_PACKAGES.filter { PACKAGE_INDEX.files(file.project, it, scope).isNotEmpty() }
+            val roots = ProjectRootModificationTracker.getInstance(file.project)
+            val libraries = KtLibraryOracle.tracker(file)
+            CachedValueProvider.Result.create(packages, PsiModificationTracker.MODIFICATION_COUNT, roots, libraries)
         }
     }
 
@@ -86,7 +89,8 @@ object KtFiles {
         pkg: String,
     ): List<KtFile> {
         val pm = PsiManager.getInstance(place.project)
-        return PACKAGE_INDEX.files(place.project, pkg, KtProjectScope.of(place)).mapNotNull { pm.findFile(it) as? KtFile }
+        val scope = KtProjectScope.of(place)
+        return PACKAGE_INDEX.files(place.project, pkg, scope).mapNotNull { pm.findFile(it) as? KtFile }
     }
 
     fun packageName(file: KtFile): String = file.children.firstNotNullOfOrNull { it as? KtPackageDirective }?.packageName.orEmpty()
@@ -115,8 +119,9 @@ object KtFiles {
         name: String,
     ): List<KtNamedDeclaration> {
         val pm = PsiManager.getInstance(place.project)
+        val scope = KtProjectScope.of(place)
         return TOP_LEVEL_NAME_INDEX
-            .files(place.project, name, KtProjectScope.of(place))
+            .files(place.project, name, scope)
             .mapNotNull { pm.findFile(it) as? KtFile }
             .flatMap { f -> topLevel(f).filter { it.name == name } }
     }
@@ -126,8 +131,7 @@ object KtFiles {
 object KtLibraryOracle : LibraryOracle {
     override fun isLibrary(e: PsiElement): Boolean {
         val vf = e.containingFile?.originalFile?.virtualFile ?: return false
-        return vf.fileSystem is com.intellij.openapi.vfs.JarFileSystem ||
-            com.intellij.openapi.roots.ProjectFileIndex.getInstance(e.project).isInLibrary(vf)
+        return vf.fileSystem is JarFileSystem || ProjectFileIndex.getInstance(e.project).isInLibrary(vf)
     }
 
     override fun tracker(e: PsiElement): ModificationTracker = GradleProjects.getInstance(e.project).modificationTracker
