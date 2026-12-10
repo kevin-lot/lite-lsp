@@ -32,6 +32,17 @@ class LiteCoreTest : BasePlatformTestCase() {
     private val layout =
         ProjectLayout(moduleManifests = listOf("module.toml"), outputDirs = setOf("dist", "out"), rootManifests = listOf("root.toml"))
 
+    fun `test a commenter gives the comment texts of its language`() {
+        val commenter = LiteCommenter("#", null)
+        assertEquals("#", commenter.lineCommentPrefix)
+        assertNull(commenter.blockCommentPrefix)
+        assertNull(commenter.blockCommentSuffix)
+        val cStyle = LiteCStyleCommenter()
+        assertEquals("//", cStyle.lineCommentPrefix)
+        assertEquals("/*", cStyle.blockCommentPrefix)
+        assertEquals("*/", cStyle.blockCommentSuffix)
+    }
+
     fun `test a manifest over the size limit is not read`() {
         val dir = com.intellij.openapi.util.io.FileUtil.createTempDirectory("lite", null)
         val small = java.io.File(dir, "small.json").apply { writeText("{}") }

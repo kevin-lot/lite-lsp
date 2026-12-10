@@ -1,6 +1,5 @@
 package me.kevinlot.lite.lua
 
-import com.intellij.lang.Commenter
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.refactoring.RefactoringSupportProvider
@@ -17,6 +16,7 @@ import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteBraceMatcher
+import me.kevinlot.lite.core.LiteCommenter
 import me.kevinlot.lite.core.LiteFindUsagesProvider
 import me.kevinlot.lite.core.LiteNamesValidator
 import me.kevinlot.lite.core.color
@@ -28,17 +28,7 @@ import me.kevinlot.lite.lua.upstream.LuaTypes as T
 class LuaBraceMatcher :
     LiteBraceMatcher(Triple(T.LCURLY, T.RCURLY, true), Triple(T.LPAREN, T.RPAREN, false), Triple(T.LBRACK, T.RBRACK, false))
 
-class LuaCommenter : Commenter {
-    override fun getBlockCommentPrefix() = "--[["
-
-    override fun getBlockCommentSuffix() = "]]"
-
-    override fun getCommentedBlockCommentPrefix(): String? = null
-
-    override fun getCommentedBlockCommentSuffix(): String? = null
-
-    override fun getLineCommentPrefix() = "--"
-}
+class LuaCommenter : LiteCommenter("--", "--[[" to "]]")
 
 class LuaFindUsagesProvider :
     LiteFindUsagesProvider({

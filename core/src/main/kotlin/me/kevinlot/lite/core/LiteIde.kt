@@ -88,18 +88,24 @@ open class LiteBraceMatcher(
     ) = true
 }
 
-/** `//` and `/* */` comments (shared by C-like languages). */
-open class LiteCStyleCommenter : Commenter {
-    override fun getBlockCommentPrefix() = "/*"
+/** The comment of a line starts with [line]; a block comment sits between the two texts of [block]. Null when the language has none. */
+open class LiteCommenter(
+    private val line: String?,
+    private val block: Pair<String, String>?,
+) : Commenter {
+    override fun getBlockCommentPrefix() = block?.first
 
-    override fun getBlockCommentSuffix() = "*/"
+    override fun getBlockCommentSuffix() = block?.second
 
     override fun getCommentedBlockCommentPrefix(): String? = null
 
     override fun getCommentedBlockCommentSuffix(): String? = null
 
-    override fun getLineCommentPrefix() = "//"
+    override fun getLineCommentPrefix() = line
 }
+
+/** `//` and `/* */` comments (shared by C-like languages). */
+open class LiteCStyleCommenter : LiteCommenter("//", "/*" to "*/")
 
 /** Identifier = letter or `_` then letters/digits/`_`, not a keyword (unless escaped by the language). */
 open class LiteNamesValidator(
