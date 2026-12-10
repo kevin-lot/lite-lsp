@@ -85,12 +85,17 @@ abstract class BuildManifests : ProjectActivity {
         roots: Boolean,
         environment: LiteEnvironment?,
     ) {
-        val manifests = events.map { it.path }.filter { isManifest(it.substringAfterLast('/')) }
-        val locks = events.map { it.path }.filter { it.substringAfterLast('/') in lockFiles }
-        if (environment != null && (manifests.isNotEmpty() || locks.isNotEmpty())) environment.reload(manifests + locks)
+        val paths = events.map { it.path }
+        val manifests = paths.filter { path ->
+            val name = path.substringAfterLast('/')
+            isManifest(name)
+        }
+        val locks = paths.filter { it.substringAfterLast('/') in lockFiles }
+        val changedFiles = manifests + locks
+        if (changedFiles.isNotEmpty()) environment?.reload(changedFiles)
         // the delete of a folder is one event: its manifests have no event of their own
         val folders = events.filter { it is VFileDeleteEvent && it.file.isDirectory }.map { it.path }
-        if (environment != null && folders.isNotEmpty()) environment.removed(folders)
+        if (folders.isNotEmpty()) environment?.removed(folders)
         if (roots && (manifests.isNotEmpty() || events.any { it is VFileCreateEvent && it.isDirectory })) {
             LiteModuleRoots.schedule(project, this)
         }

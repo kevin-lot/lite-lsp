@@ -1,13 +1,12 @@
 package me.kevinlot.lite.kotlin.resolve
 
 import com.intellij.openapi.application.QueryExecutorBase
-import com.intellij.psi.PsiField
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiReference
-import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.UsageSearchContext
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.util.Processor
+import me.kevinlot.lite.core.restrictedScope
 import me.kevinlot.lite.kotlin.KtFileType
 
 /**
@@ -19,16 +18,10 @@ class KtJavaPropertySearcher : QueryExecutorBase<PsiReference, ReferencesSearch.
         params: ReferencesSearch.SearchParameters,
         consumer: Processor<in PsiReference>,
     ) {
-        val target = params.elementToSearch
-        val name = when (target) {
-            is PsiMethod -> propertyName(target) ?: return
-            is PsiField -> return // field name == property name: the default search already finds it
-            else -> return
-        }
-        val scope = when (val s = params.effectiveSearchScope) {
-            is GlobalSearchScope -> GlobalSearchScope.getScopeRestrictedByFileTypes(s, KtFileType)
-            else -> s
-        }
+        // A field has the name of its property: the default search already finds it.
+        val target = params.elementToSearch as? PsiMethod ?: return
+        val name = propertyName(target) ?: return
+        val scope = restrictedScope(params.effectiveSearchScope, KtFileType)
         params.optimizer.searchWord(name, scope, UsageSearchContext.IN_CODE, true, target)
     }
 
