@@ -4,23 +4,21 @@ import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.lang.refactoring.NamesValidator
-import com.intellij.lang.refactoring.RefactoringSupportProvider
 import com.intellij.lexer.Lexer
 import com.intellij.openapi.editor.colors.TextAttributesKey
-import com.intellij.openapi.editor.colors.TextAttributesKey.createTextAttributesKey
 import com.intellij.openapi.editor.markup.EffectType
 import com.intellij.openapi.editor.markup.TextAttributes
-import com.intellij.openapi.fileTypes.SyntaxHighlighter
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
-import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteBraceMatcher
+import me.kevinlot.lite.core.LiteColors
 import me.kevinlot.lite.core.LiteCommenter
 import me.kevinlot.lite.core.LiteFindUsagesProvider
+import me.kevinlot.lite.core.LiteHighlighterFactory
+import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.core.color
 import java.awt.Color
 import java.awt.Font
@@ -89,12 +87,10 @@ class MdNamesValidator : NamesValidator {
     ) = false
 }
 
-class MdRefactoringSupportProvider : RefactoringSupportProvider() {
-    override fun isMemberInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = element is MdHeader || element is MdLinkDefinition
-}
+class MdRefactoringSupportProvider :
+    LiteRefactoringSupport(
+        member = { it is MdHeader || it is MdLinkDefinition },
+    )
 
 class MdSyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = MdLexer()
@@ -116,27 +112,17 @@ class MdSyntaxHighlighter : SyntaxHighlighterBase() {
     }
 }
 
-class MdSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
-    override fun getSyntaxHighlighter(
-        project: Project?,
-        virtualFile: VirtualFile?,
-    ): SyntaxHighlighter = MdSyntaxHighlighter()
-}
+class MdSyntaxHighlighterFactory : LiteHighlighterFactory(::MdSyntaxHighlighter)
 
-object MdColors {
-    val HEADER = key("MD_HEADER", C.KEYWORD)
-    val MARKER = key("MD_MARKER", C.OPERATION_SIGN)
-    val CODE = key("MD_CODE", C.STRING)
-    val FENCE = key("MD_FENCE", C.BLOCK_COMMENT)
-    val LINK_TEXT = key("MD_LINK_TEXT", C.FUNCTION_CALL)
-    val LINK_DEST = key("MD_LINK_DEST", C.HIGHLIGHTED_REFERENCE)
-    val LABEL = key("MD_LABEL", C.LABEL)
-    val HTML = key("MD_HTML", C.MARKUP_TAG)
-    val COMMENT = key("MD_COMMENT", C.BLOCK_COMMENT)
-    val FRONT_MATTER = key("MD_FRONT_MATTER", C.DOC_COMMENT)
-
-    private fun key(
-        n: String,
-        f: TextAttributesKey,
-    ) = createTextAttributesKey(n, f)
+object MdColors : LiteColors("MD") {
+    val HEADER = key("HEADER", C.KEYWORD)
+    val MARKER = key("MARKER", C.OPERATION_SIGN)
+    val CODE = key("CODE", C.STRING)
+    val FENCE = key("FENCE", C.BLOCK_COMMENT)
+    val LINK_TEXT = key("LINK_TEXT", C.FUNCTION_CALL)
+    val LINK_DEST = key("LINK_DEST", C.HIGHLIGHTED_REFERENCE)
+    val LABEL = key("LABEL", C.LABEL)
+    val HTML = key("HTML", C.MARKUP_TAG)
+    val COMMENT = key("COMMENT", C.BLOCK_COMMENT)
+    val FRONT_MATTER = key("FRONT_MATTER", C.DOC_COMMENT)
 }

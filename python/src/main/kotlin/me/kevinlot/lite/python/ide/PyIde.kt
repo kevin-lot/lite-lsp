@@ -3,22 +3,19 @@ package me.kevinlot.lite.python.ide
 import com.intellij.lang.Commenter
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
-import com.intellij.lang.refactoring.RefactoringSupportProvider
 import com.intellij.lexer.Lexer
 import com.intellij.openapi.editor.colors.TextAttributesKey
-import com.intellij.openapi.editor.colors.TextAttributesKey.createTextAttributesKey
-import com.intellij.openapi.fileTypes.SyntaxHighlighter
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
-import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
-import com.intellij.openapi.project.Project
-import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteBraceMatcher
+import me.kevinlot.lite.core.LiteColors
 import me.kevinlot.lite.core.LiteFindUsagesProvider
+import me.kevinlot.lite.core.LiteHighlighterFactory
 import me.kevinlot.lite.core.LiteNamesValidator
+import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.python.parser.PyParserDefinition
 import me.kevinlot.lite.python.psi.PyClass
@@ -142,17 +139,11 @@ class PyNamesValidator :
         ),
     )
 
-class PyRefactoringSupportProvider : RefactoringSupportProvider() {
-    override fun isInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = element is PyNamedDecl && element.useScope is LocalSearchScope
-
-    override fun isMemberInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = element is PyNamedDecl
-}
+class PyRefactoringSupportProvider :
+    LiteRefactoringSupport(
+        local = { it is PyNamedDecl && it.useScope is LocalSearchScope },
+        member = { it is PyNamedDecl },
+    )
 
 class PySyntaxHighlighter : SyntaxHighlighterBase() {
     private companion object {
@@ -185,32 +176,22 @@ class PySyntaxHighlighter : SyntaxHighlighterBase() {
     }
 }
 
-class PySyntaxHighlighterFactory : SyntaxHighlighterFactory() {
-    override fun getSyntaxHighlighter(
-        project: Project?,
-        virtualFile: VirtualFile?,
-    ): SyntaxHighlighter = PySyntaxHighlighter()
-}
+class PySyntaxHighlighterFactory : LiteHighlighterFactory(::PySyntaxHighlighter)
 
-object PyColors {
-    val KEYWORD = key("PY_KEYWORD", C.KEYWORD)
-    val NUMBER = key("PY_NUMBER", C.NUMBER)
-    val STRING = key("PY_STRING", C.STRING)
-    val DOCSTRING = key("PY_DOCSTRING", C.DOC_COMMENT)
-    val COMMENT = key("PY_COMMENT", C.LINE_COMMENT)
-    val OPERATOR = key("PY_OPERATOR", C.OPERATION_SIGN)
-    val BRACES = key("PY_BRACES", C.BRACES)
-    val BRACKETS = key("PY_BRACKETS", C.BRACKETS)
-    val PARENTHESES = key("PY_PARENTHESES", C.PARENTHESES)
-    val CLASS = key("PY_CLASS", C.CLASS_NAME)
-    val FUNCTION_DECL = key("PY_FUNCTION_DECL", C.FUNCTION_DECLARATION)
-    val FUNCTION_CALL = key("PY_FUNCTION_CALL", C.FUNCTION_CALL)
-    val DECORATOR = key("PY_DECORATOR", C.METADATA)
-    val SELF = key("PY_SELF", C.KEYWORD)
-    val PARAMETER = key("PY_PARAMETER", C.PARAMETER)
-
-    private fun key(
-        n: String,
-        f: TextAttributesKey,
-    ) = createTextAttributesKey(n, f)
+object PyColors : LiteColors("PY") {
+    val KEYWORD = key("KEYWORD", C.KEYWORD)
+    val NUMBER = key("NUMBER", C.NUMBER)
+    val STRING = key("STRING", C.STRING)
+    val DOCSTRING = key("DOCSTRING", C.DOC_COMMENT)
+    val COMMENT = key("COMMENT", C.LINE_COMMENT)
+    val OPERATOR = key("OPERATOR", C.OPERATION_SIGN)
+    val BRACES = key("BRACES", C.BRACES)
+    val BRACKETS = key("BRACKETS", C.BRACKETS)
+    val PARENTHESES = key("PARENTHESES", C.PARENTHESES)
+    val CLASS = key("CLASS", C.CLASS_NAME)
+    val FUNCTION_DECL = key("FUNCTION_DECL", C.FUNCTION_DECLARATION)
+    val FUNCTION_CALL = key("FUNCTION_CALL", C.FUNCTION_CALL)
+    val DECORATOR = key("DECORATOR", C.METADATA)
+    val SELF = key("SELF", C.KEYWORD)
+    val PARAMETER = key("PARAMETER", C.PARAMETER)
 }

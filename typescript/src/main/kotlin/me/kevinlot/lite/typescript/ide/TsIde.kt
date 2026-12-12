@@ -2,10 +2,8 @@ package me.kevinlot.lite.typescript.ide
 
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
-import com.intellij.lang.refactoring.RefactoringSupportProvider
 import com.intellij.lexer.Lexer
 import com.intellij.openapi.editor.colors.TextAttributesKey
-import com.intellij.openapi.editor.colors.TextAttributesKey.createTextAttributesKey
 import com.intellij.openapi.fileTypes.SyntaxHighlighter
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
 import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
@@ -21,8 +19,10 @@ import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LiteBraceMatcher
 import me.kevinlot.lite.core.LiteCStyleCommenter
+import me.kevinlot.lite.core.LiteColors
 import me.kevinlot.lite.core.LiteFindUsagesProvider
 import me.kevinlot.lite.core.LiteNamesValidator
+import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.typescript.TsFile
 import me.kevinlot.lite.typescript.TsLanguage
@@ -154,17 +154,11 @@ class TsHighlightingAnnotator : Annotator {
     }
 }
 
-class TsRefactoringSupportProvider : RefactoringSupportProvider() {
-    override fun isInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = element is TsNamedDecl && element.useScope is LocalSearchScope
-
-    override fun isMemberInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = element is TsNamedDecl
-}
+class TsRefactoringSupportProvider :
+    LiteRefactoringSupport(
+        local = { it is TsNamedDecl && it.useScope is LocalSearchScope },
+        member = { it is TsNamedDecl },
+    )
 
 class TsSyntaxHighlighter(
     private val jsx: Boolean,
@@ -203,35 +197,30 @@ class TsSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
     }
 }
 
-object TsColors {
-    val KEYWORD = key("TS_KEYWORD", C.KEYWORD)
-    val NUMBER = key("TS_NUMBER", C.NUMBER)
-    val STRING = key("TS_STRING", C.STRING)
-    val REGEX = key("TS_REGEX", C.VALID_STRING_ESCAPE)
-    val LINE_COMMENT = key("TS_LINE_COMMENT", C.LINE_COMMENT)
-    val BLOCK_COMMENT = key("TS_BLOCK_COMMENT", C.BLOCK_COMMENT)
-    val DOC_COMMENT = key("TS_DOC_COMMENT", C.DOC_COMMENT)
-    val OPERATOR = key("TS_OPERATOR", C.OPERATION_SIGN)
-    val BRACES = key("TS_BRACES", C.BRACES)
-    val BRACKETS = key("TS_BRACKETS", C.BRACKETS)
-    val PARENTHESES = key("TS_PARENTHESES", C.PARENTHESES)
-    val COMMA = key("TS_COMMA", C.COMMA)
-    val SEMICOLON = key("TS_SEMICOLON", C.SEMICOLON)
-    val DOT = key("TS_DOT", C.DOT)
-    val CLASS = key("TS_CLASS", C.CLASS_NAME)
-    val INTERFACE = key("TS_INTERFACE", C.INTERFACE_NAME)
-    val TYPE_PARAMETER = key("TS_TYPE_PARAMETER", C.CLASS_REFERENCE)
-    val FUNCTION_DECL = key("TS_FUNCTION_DECL", C.FUNCTION_DECLARATION)
-    val FUNCTION_CALL = key("TS_FUNCTION_CALL", C.FUNCTION_CALL)
-    val METHOD_DECL = key("TS_METHOD_DECL", C.INSTANCE_METHOD)
-    val PROPERTY = key("TS_PROPERTY", C.INSTANCE_FIELD)
-    val PARAMETER = key("TS_PARAMETER", C.PARAMETER)
-    val DECORATOR = key("TS_DECORATOR", C.METADATA)
-    val JSX_TAG = key("TS_JSX_TAG", C.MARKUP_TAG)
-    val JSX_ATTRIBUTE = key("TS_JSX_ATTRIBUTE", C.MARKUP_ATTRIBUTE)
-
-    private fun key(
-        n: String,
-        f: TextAttributesKey,
-    ) = createTextAttributesKey(n, f)
+object TsColors : LiteColors("TS") {
+    val KEYWORD = key("KEYWORD", C.KEYWORD)
+    val NUMBER = key("NUMBER", C.NUMBER)
+    val STRING = key("STRING", C.STRING)
+    val REGEX = key("REGEX", C.VALID_STRING_ESCAPE)
+    val LINE_COMMENT = key("LINE_COMMENT", C.LINE_COMMENT)
+    val BLOCK_COMMENT = key("BLOCK_COMMENT", C.BLOCK_COMMENT)
+    val DOC_COMMENT = key("DOC_COMMENT", C.DOC_COMMENT)
+    val OPERATOR = key("OPERATOR", C.OPERATION_SIGN)
+    val BRACES = key("BRACES", C.BRACES)
+    val BRACKETS = key("BRACKETS", C.BRACKETS)
+    val PARENTHESES = key("PARENTHESES", C.PARENTHESES)
+    val COMMA = key("COMMA", C.COMMA)
+    val SEMICOLON = key("SEMICOLON", C.SEMICOLON)
+    val DOT = key("DOT", C.DOT)
+    val CLASS = key("CLASS", C.CLASS_NAME)
+    val INTERFACE = key("INTERFACE", C.INTERFACE_NAME)
+    val TYPE_PARAMETER = key("TYPE_PARAMETER", C.CLASS_REFERENCE)
+    val FUNCTION_DECL = key("FUNCTION_DECL", C.FUNCTION_DECLARATION)
+    val FUNCTION_CALL = key("FUNCTION_CALL", C.FUNCTION_CALL)
+    val METHOD_DECL = key("METHOD_DECL", C.INSTANCE_METHOD)
+    val PROPERTY = key("PROPERTY", C.INSTANCE_FIELD)
+    val PARAMETER = key("PARAMETER", C.PARAMETER)
+    val DECORATOR = key("DECORATOR", C.METADATA)
+    val JSX_TAG = key("JSX_TAG", C.MARKUP_TAG)
+    val JSX_ATTRIBUTE = key("JSX_ATTRIBUTE", C.MARKUP_ATTRIBUTE)
 }

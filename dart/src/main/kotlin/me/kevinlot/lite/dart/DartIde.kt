@@ -2,16 +2,10 @@ package me.kevinlot.lite.dart
 
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
-import com.intellij.lang.refactoring.RefactoringSupportProvider
 import com.intellij.lexer.Lexer
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.colors.TextAttributesKey
-import com.intellij.openapi.editor.colors.TextAttributesKey.createTextAttributesKey
-import com.intellij.openapi.fileTypes.SyntaxHighlighter
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
-import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
-import com.intellij.openapi.project.Project
-import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.SearchScope
@@ -20,8 +14,11 @@ import com.intellij.psi.tree.TokenSet
 import com.intellij.refactoring.rename.RenamePsiElementProcessor
 import me.kevinlot.lite.core.LiteBraceMatcher
 import me.kevinlot.lite.core.LiteCStyleCommenter
+import me.kevinlot.lite.core.LiteColors
 import me.kevinlot.lite.core.LiteFindUsagesProvider
+import me.kevinlot.lite.core.LiteHighlighterFactory
 import me.kevinlot.lite.core.LiteNamesValidator
+import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.dart.upstream.DartLexer
@@ -155,17 +152,11 @@ class DartNamesValidator : LiteNamesValidator(KEYWORDS) {
     }
 }
 
-class DartRefactoringSupportProvider : RefactoringSupportProvider() {
-    override fun isInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = element is DartName && element.useScope is LocalSearchScope
-
-    override fun isMemberInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = element is DartName
-}
+class DartRefactoringSupportProvider :
+    LiteRefactoringSupport(
+        local = { it is DartName && it.useScope is LocalSearchScope },
+        member = { it is DartName },
+    )
 
 /** The constructors of a class bear its name: they are renamed with it. The label of a record literal renames the field of its type. */
 class DartRenameProcessor : RenamePsiElementProcessor() {
@@ -216,36 +207,26 @@ class DartSyntaxHighlighter : SyntaxHighlighterBase() {
     }
 }
 
-class DartSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
-    override fun getSyntaxHighlighter(
-        project: Project?,
-        virtualFile: VirtualFile?,
-    ): SyntaxHighlighter = DartSyntaxHighlighter()
-}
+class DartSyntaxHighlighterFactory : LiteHighlighterFactory(::DartSyntaxHighlighter)
 
-object DartColors {
-    val ANNOTATION = key("DART_ANNOTATION", C.METADATA)
-    val BLOCK_COMMENT = key("DART_BLOCK_COMMENT", C.BLOCK_COMMENT)
-    val BRACES = key("DART_BRACES", C.BRACES)
-    val BRACKETS = key("DART_BRACKETS", C.BRACKETS)
-    val CLASS = key("DART_CLASS", C.CLASS_NAME)
-    val CONSTANT = key("DART_CONSTANT", C.CONSTANT)
-    val DOC_COMMENT = key("DART_DOC_COMMENT", C.DOC_COMMENT)
-    val FIELD = key("DART_FIELD", C.INSTANCE_FIELD)
-    val FUNCTION_CALL = key("DART_FUNCTION_CALL", C.FUNCTION_CALL)
-    val FUNCTION_DECL = key("DART_FUNCTION_DECL", C.FUNCTION_DECLARATION)
-    val KEYWORD = key("DART_KEYWORD", C.KEYWORD)
-    val LINE_COMMENT = key("DART_LINE_COMMENT", C.LINE_COMMENT)
-    val NUMBER = key("DART_NUMBER", C.NUMBER)
-    val OPERATOR = key("DART_OPERATOR", C.OPERATION_SIGN)
-    val PARAMETER = key("DART_PARAMETER", C.PARAMETER)
-    val PARENS = key("DART_PARENS", C.PARENTHESES)
-    val STRING = key("DART_STRING", C.STRING)
-    val TEMPLATE = key("DART_TEMPLATE", C.VALID_STRING_ESCAPE)
-    val TYPE = key("DART_TYPE", C.CLASS_REFERENCE)
-
-    private fun key(
-        name: String,
-        fallback: TextAttributesKey,
-    ) = createTextAttributesKey(name, fallback)
+object DartColors : LiteColors("DART") {
+    val ANNOTATION = key("ANNOTATION", C.METADATA)
+    val BLOCK_COMMENT = key("BLOCK_COMMENT", C.BLOCK_COMMENT)
+    val BRACES = key("BRACES", C.BRACES)
+    val BRACKETS = key("BRACKETS", C.BRACKETS)
+    val CLASS = key("CLASS", C.CLASS_NAME)
+    val CONSTANT = key("CONSTANT", C.CONSTANT)
+    val DOC_COMMENT = key("DOC_COMMENT", C.DOC_COMMENT)
+    val FIELD = key("FIELD", C.INSTANCE_FIELD)
+    val FUNCTION_CALL = key("FUNCTION_CALL", C.FUNCTION_CALL)
+    val FUNCTION_DECL = key("FUNCTION_DECL", C.FUNCTION_DECLARATION)
+    val KEYWORD = key("KEYWORD", C.KEYWORD)
+    val LINE_COMMENT = key("LINE_COMMENT", C.LINE_COMMENT)
+    val NUMBER = key("NUMBER", C.NUMBER)
+    val OPERATOR = key("OPERATOR", C.OPERATION_SIGN)
+    val PARAMETER = key("PARAMETER", C.PARAMETER)
+    val PARENS = key("PARENS", C.PARENTHESES)
+    val STRING = key("STRING", C.STRING)
+    val TEMPLATE = key("TEMPLATE", C.VALID_STRING_ESCAPE)
+    val TYPE = key("TYPE", C.CLASS_REFERENCE)
 }

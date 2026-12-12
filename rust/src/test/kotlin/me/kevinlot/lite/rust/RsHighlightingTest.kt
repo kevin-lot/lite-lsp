@@ -3,6 +3,7 @@ package me.kevinlot.lite.rust
 import com.intellij.psi.PsiReference
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import me.kevinlot.lite.rust.ide.RsColors
 import java.io.File
 import java.lang.management.ManagementFactory
 
@@ -12,6 +13,8 @@ class RsHighlightingTest : BasePlatformTestCase() {
         /** About 30 times the slowest file on a quiet machine (~0.3 s). */
         const val MAX_MS = 10_000L
     }
+
+    fun `test color keys keep their saved name`() = assertEquals("RS_KEYWORD", RsColors.KEYWORD.externalName)
 
     /**
      * Highlighting and every reference on 72 real files: no throw, no slow file. CPU time of the thread, after a warm-up file.

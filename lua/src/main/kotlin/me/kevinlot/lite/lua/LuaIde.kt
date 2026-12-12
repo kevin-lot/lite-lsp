@@ -2,23 +2,20 @@ package me.kevinlot.lite.lua
 
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
-import com.intellij.lang.refactoring.RefactoringSupportProvider
 import com.intellij.lexer.Lexer
 import com.intellij.openapi.editor.colors.TextAttributesKey
-import com.intellij.openapi.editor.colors.TextAttributesKey.createTextAttributesKey
-import com.intellij.openapi.fileTypes.SyntaxHighlighter
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
-import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
-import com.intellij.openapi.project.Project
-import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteBraceMatcher
+import me.kevinlot.lite.core.LiteColors
 import me.kevinlot.lite.core.LiteCommenter
 import me.kevinlot.lite.core.LiteFindUsagesProvider
+import me.kevinlot.lite.core.LiteHighlighterFactory
 import me.kevinlot.lite.core.LiteNamesValidator
+import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.lua.upstream.LuaLanguageLevel
 import me.kevinlot.lite.lua.upstream.LuaLexer
@@ -93,17 +90,11 @@ class LuaHighlightingAnnotator : Annotator {
 
 class LuaNamesValidator : LiteNamesValidator(LuaTokens.KEYWORDS.types.map { it.toString() }.toSet())
 
-class LuaRefactoringSupportProvider : RefactoringSupportProvider() {
-    override fun isInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = element is LuaNameDecl && element.useScope is LocalSearchScope
-
-    override fun isMemberInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = element is LuaNameDecl || element is LuaNameRef || element is LuaIndexExpr || element is LuaTableField
-}
+class LuaRefactoringSupportProvider :
+    LiteRefactoringSupport(
+        local = { it is LuaNameDecl && it.useScope is LocalSearchScope },
+        member = { it is LuaNameDecl || it is LuaNameRef || it is LuaIndexExpr || it is LuaTableField },
+    )
 
 class LuaSyntaxHighlighter : SyntaxHighlighterBase() {
     private companion object {
@@ -152,31 +143,21 @@ class LuaSyntaxHighlighter : SyntaxHighlighterBase() {
     }
 }
 
-class LuaSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
-    override fun getSyntaxHighlighter(
-        project: Project?,
-        virtualFile: VirtualFile?,
-    ): SyntaxHighlighter = LuaSyntaxHighlighter()
-}
+class LuaSyntaxHighlighterFactory : LiteHighlighterFactory(::LuaSyntaxHighlighter)
 
-object LuaColors {
-    val KEYWORD = key("LUA_KEYWORD", C.KEYWORD)
-    val COMMENT = key("LUA_COMMENT", C.LINE_COMMENT)
-    val STRING = key("LUA_STRING", C.STRING)
-    val NUMBER = key("LUA_NUMBER", C.NUMBER)
-    val OPERATOR = key("LUA_OPERATOR", C.OPERATION_SIGN)
-    val BRACES = key("LUA_BRACES", C.BRACES)
-    val PARENS = key("LUA_PARENS", C.PARENTHESES)
-    val BRACKETS = key("LUA_BRACKETS", C.BRACKETS)
-    val FUNCTION_DECL = key("LUA_FUNCTION_DECL", C.FUNCTION_DECLARATION)
-    val FUNCTION_CALL = key("LUA_FUNCTION_CALL", C.FUNCTION_CALL)
-    val PARAMETER = key("LUA_PARAMETER", C.PARAMETER)
-    val FIELD = key("LUA_FIELD", C.INSTANCE_FIELD)
-    val SELF = key("LUA_SELF", C.KEYWORD)
-    val LABEL = key("LUA_LABEL", C.LABEL)
-
-    private fun key(
-        n: String,
-        f: TextAttributesKey,
-    ) = createTextAttributesKey(n, f)
+object LuaColors : LiteColors("LUA") {
+    val KEYWORD = key("KEYWORD", C.KEYWORD)
+    val COMMENT = key("COMMENT", C.LINE_COMMENT)
+    val STRING = key("STRING", C.STRING)
+    val NUMBER = key("NUMBER", C.NUMBER)
+    val OPERATOR = key("OPERATOR", C.OPERATION_SIGN)
+    val BRACES = key("BRACES", C.BRACES)
+    val PARENS = key("PARENS", C.PARENTHESES)
+    val BRACKETS = key("BRACKETS", C.BRACKETS)
+    val FUNCTION_DECL = key("FUNCTION_DECL", C.FUNCTION_DECLARATION)
+    val FUNCTION_CALL = key("FUNCTION_CALL", C.FUNCTION_CALL)
+    val PARAMETER = key("PARAMETER", C.PARAMETER)
+    val FIELD = key("FIELD", C.INSTANCE_FIELD)
+    val SELF = key("SELF", C.KEYWORD)
+    val LABEL = key("LABEL", C.LABEL)
 }

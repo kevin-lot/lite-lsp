@@ -1,10 +1,10 @@
 package me.kevinlot.lite.rust.ide
 
-import com.intellij.lang.refactoring.RefactoringSupportProvider
 import com.intellij.psi.PsiElement
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteFindUsagesProvider
 import me.kevinlot.lite.core.LiteNamesValidator
+import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.rust.parser.RsLexer
 import me.kevinlot.lite.rust.psi.RS_ALL_STRING_LITERALS
 import me.kevinlot.lite.rust.psi.RS_COMMENTS
@@ -89,15 +89,9 @@ class RsNamesValidator : LiteNamesValidator(KEYWORDS) {
     override fun unescape(name: String): String = name.removePrefix("r#")
 }
 
-/** In-place rename (inline in the editor) for locals; dialog for everything else. */
-class RsRefactoringSupportProvider : RefactoringSupportProvider() {
-    override fun isInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ): Boolean = element.elementType == T.PAT_BINDING || element.elementType == T.TYPE_PARAMETER
-
-    override fun isMemberInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ): Boolean = element is RsNamedElement
-}
+/** In-place rename (inline in the editor) for all the named elements. */
+class RsRefactoringSupportProvider :
+    LiteRefactoringSupport(
+        local = { it.elementType == T.PAT_BINDING || it.elementType == T.TYPE_PARAMETER },
+        member = { it is RsNamedElement },
+    )

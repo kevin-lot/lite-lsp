@@ -1,17 +1,13 @@
 package me.kevinlot.lite.scala
 
 import com.intellij.lang.ASTNode
-import com.intellij.lang.ParserDefinition
 import com.intellij.lang.PsiBuilder
 import com.intellij.lang.PsiParser
-import com.intellij.lexer.Lexer
-import com.intellij.openapi.project.Project
-import com.intellij.psi.FileViewProvider
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiFile
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.TokenSet
+import me.kevinlot.lite.core.LiteParserDefinition
 import me.kevinlot.lite.scala.ScalaTokens as T
 
 private typealias E = ScalaElementTypes
@@ -1783,39 +1779,36 @@ class ScalaParser : PsiParser {
     }
 }
 
-class ScalaParserDefinition : ParserDefinition {
-    override fun createElement(node: ASTNode): PsiElement = when (node.elementType) {
-        E.CALL -> ScalaCall(node)
-        E.CLASS -> ScalaClass(node)
-        E.ENUM_CASE -> ScalaEnumCase(node)
-        E.FUNCTION -> ScalaFunction(node)
-        E.GIVEN -> ScalaGiven(node)
-        E.IMPORT_EXPR -> ScalaImportExpr(node)
-        E.MEMBER -> ScalaMember(node)
-        E.NAMED_ARG -> ScalaNamedArg(node)
-        E.OP_REF -> ScalaOpRef(node)
-        E.PARAM, E.VARIABLE -> ScalaVariable(node)
-        E.REF -> ScalaRef(node)
-        E.SELECTOR -> ScalaSelector(node)
-        E.TYPE -> ScalaType(node)
-        E.TYPE_ALIAS -> ScalaTypeAlias(node)
-        E.TYPE_PARAM -> ScalaTypeParam(node)
-        else -> ScalaElement(node)
+class ScalaParserDefinition :
+    LiteParserDefinition(
+        comments = T.COMMENTS,
+        element = ::createElement,
+        file = ::ScalaFile,
+        fileNode = E.FILE,
+        lexer = ::ScalaLexer,
+        parser = ::ScalaParser,
+        strings = T.STRINGS,
+    ) {
+    private companion object {
+        private fun createElement(node: ASTNode): PsiElement = when (node.elementType) {
+            E.CALL -> ScalaCall(node)
+            E.CLASS -> ScalaClass(node)
+            E.ENUM_CASE -> ScalaEnumCase(node)
+            E.FUNCTION -> ScalaFunction(node)
+            E.GIVEN -> ScalaGiven(node)
+            E.IMPORT_EXPR -> ScalaImportExpr(node)
+            E.MEMBER -> ScalaMember(node)
+            E.NAMED_ARG -> ScalaNamedArg(node)
+            E.OP_REF -> ScalaOpRef(node)
+            E.PARAM, E.VARIABLE -> ScalaVariable(node)
+            E.REF -> ScalaRef(node)
+            E.SELECTOR -> ScalaSelector(node)
+            E.TYPE -> ScalaType(node)
+            E.TYPE_ALIAS -> ScalaTypeAlias(node)
+            E.TYPE_PARAM -> ScalaTypeParam(node)
+            else -> ScalaElement(node)
+        }
     }
-
-    override fun createFile(viewProvider: FileViewProvider): PsiFile = ScalaFile(viewProvider)
-
-    override fun createLexer(project: Project?): Lexer = ScalaLexer()
-
-    override fun createParser(project: Project?): PsiParser = ScalaParser()
-
-    override fun getCommentTokens(): TokenSet = T.COMMENTS
-
-    override fun getFileNodeType(): IFileElementType = E.FILE
-
-    override fun getStringLiteralElements(): TokenSet = T.STRINGS
-
-    override fun getWhitespaceTokens(): TokenSet = TokenSet.WHITE_SPACE
 }
 
 object ScalaElementTypes {

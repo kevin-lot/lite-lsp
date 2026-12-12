@@ -1,31 +1,21 @@
 package me.kevinlot.lite.rust
 
-import com.intellij.extapi.psi.PsiFileBase
 import com.intellij.lang.Language
-import com.intellij.openapi.fileTypes.LanguageFileType
-import com.intellij.openapi.util.IconLoader
 import com.intellij.psi.FileViewProvider
-import javax.swing.Icon
+import me.kevinlot.lite.core.LiteFile
+import me.kevinlot.lite.core.LiteFileType
 
 class RsFile(
     viewProvider: FileViewProvider,
-) : PsiFileBase(viewProvider, RsLanguage) {
-    override fun getFileType() = RsFileType
+) : LiteFile(viewProvider, RsLanguage, RsFileType, "Rust file")
 
-    override fun toString(): String = "Rust file"
-}
-
-object RsFileType : LanguageFileType(RsLanguage) {
-    private val ICON: Icon by lazy { IconLoader.getIcon("/icons/rust.svg", RsFileType::class.java) }
-
-    override fun getDefaultExtension(): String = "rs"
-
-    override fun getDescription(): String = "Rust source file"
-
-    override fun getIcon(): Icon = ICON
-
-    override fun getName(): String = "Rust (Lite)"
-}
+object RsFileType : LiteFileType(
+    RsLanguage,
+    description = "Rust source file",
+    extension = "rs",
+    icon = "/icons/rust.svg",
+    name = "Rust (Lite)",
+)
 
 /** Distinct id from the official plugin ("Rust") so both can coexist on disk. */
 object RsLanguage : Language("LiteRust") {

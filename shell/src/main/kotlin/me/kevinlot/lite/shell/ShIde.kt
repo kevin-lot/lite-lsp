@@ -4,15 +4,10 @@ import com.intellij.codeInsight.TargetElementEvaluatorEx2
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.refactoring.NamesValidator
-import com.intellij.lang.refactoring.RefactoringSupportProvider
 import com.intellij.lexer.Lexer
 import com.intellij.openapi.editor.colors.TextAttributesKey
-import com.intellij.openapi.editor.colors.TextAttributesKey.createTextAttributesKey
-import com.intellij.openapi.fileTypes.SyntaxHighlighter
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
-import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiNameIdentifierOwner
@@ -20,8 +15,11 @@ import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteBraceMatcher
+import me.kevinlot.lite.core.LiteColors
 import me.kevinlot.lite.core.LiteCommenter
 import me.kevinlot.lite.core.LiteFindUsagesProvider
+import me.kevinlot.lite.core.LiteHighlighterFactory
+import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.shell.upstream.ShLexer
 import me.kevinlot.lite.shell.upstream.ShTokenTypes
@@ -105,17 +103,11 @@ class ShNamesValidator : NamesValidator {
     ) = name in KEYWORDS
 }
 
-class ShRefactoringSupportProvider : RefactoringSupportProvider() {
-    override fun isInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = element is ShVarDecl && element.isDeclaration && element.useScope is LocalSearchScope
-
-    override fun isMemberInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = ShPsi.isDeclaration(element)
-}
+class ShRefactoringSupportProvider :
+    LiteRefactoringSupport(
+        local = { it is ShVarDecl && it.isDeclaration && it.useScope is LocalSearchScope },
+        member = { ShPsi.isDeclaration(it) },
+    )
 
 class ShSyntaxHighlighter : SyntaxHighlighterBase() {
     private companion object {
@@ -157,12 +149,7 @@ class ShSyntaxHighlighter : SyntaxHighlighterBase() {
     }
 }
 
-class ShSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
-    override fun getSyntaxHighlighter(
-        project: Project?,
-        virtualFile: VirtualFile?,
-    ): SyntaxHighlighter = ShSyntaxHighlighter()
-}
+class ShSyntaxHighlighterFactory : LiteHighlighterFactory(::ShSyntaxHighlighter)
 
 /**
  * The declaration under the caret, for rename and Find Usages: a word is a [ShLiteral] node, which declares only for
@@ -182,18 +169,18 @@ class ShTargetElementEvaluator : TargetElementEvaluatorEx2() {
     override fun isAcceptableNamedParent(parent: PsiElement): Boolean = parent !is ShVarDecl || parent.isDeclaration
 }
 
-object ShColors {
-    val KEYWORD = createTextAttributesKey("SH_KEYWORD", C.KEYWORD)
-    val COMMENT = createTextAttributesKey("SH_COMMENT", C.LINE_COMMENT)
-    val STRING = createTextAttributesKey("SH_STRING", C.STRING)
-    val HEREDOC = createTextAttributesKey("SH_HEREDOC", C.STRING)
-    val HEREDOC_MARKER = createTextAttributesKey("SH_HEREDOC_MARKER", C.LABEL)
-    val NUMBER = createTextAttributesKey("SH_NUMBER", C.NUMBER)
-    val VARIABLE = createTextAttributesKey("SH_VARIABLE", C.INSTANCE_FIELD)
-    val EXPANSION = createTextAttributesKey("SH_EXPANSION", C.BRACES)
-    val OPERATOR = createTextAttributesKey("SH_OPERATOR", C.OPERATION_SIGN)
-    val REDIRECT = createTextAttributesKey("SH_REDIRECT", C.OPERATION_SIGN)
-    val FUNCTION_DECL = createTextAttributesKey("SH_FUNCTION_DECL", C.FUNCTION_DECLARATION)
-    val COMMAND = createTextAttributesKey("SH_COMMAND", C.FUNCTION_CALL)
-    val ASSIGNED = createTextAttributesKey("SH_ASSIGNED", C.INSTANCE_FIELD)
+object ShColors : LiteColors("SH") {
+    val KEYWORD = key("KEYWORD", C.KEYWORD)
+    val COMMENT = key("COMMENT", C.LINE_COMMENT)
+    val STRING = key("STRING", C.STRING)
+    val HEREDOC = key("HEREDOC", C.STRING)
+    val HEREDOC_MARKER = key("HEREDOC_MARKER", C.LABEL)
+    val NUMBER = key("NUMBER", C.NUMBER)
+    val VARIABLE = key("VARIABLE", C.INSTANCE_FIELD)
+    val EXPANSION = key("EXPANSION", C.BRACES)
+    val OPERATOR = key("OPERATOR", C.OPERATION_SIGN)
+    val REDIRECT = key("REDIRECT", C.OPERATION_SIGN)
+    val FUNCTION_DECL = key("FUNCTION_DECL", C.FUNCTION_DECLARATION)
+    val COMMAND = key("COMMAND", C.FUNCTION_CALL)
+    val ASSIGNED = key("ASSIGNED", C.INSTANCE_FIELD)
 }

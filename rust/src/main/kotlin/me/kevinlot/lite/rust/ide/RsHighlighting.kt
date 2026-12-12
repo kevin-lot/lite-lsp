@@ -6,17 +6,14 @@ import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.lexer.Lexer
 import com.intellij.openapi.editor.HighlighterColors
 import com.intellij.openapi.editor.colors.TextAttributesKey
-import com.intellij.openapi.editor.colors.TextAttributesKey.createTextAttributesKey
-import com.intellij.openapi.fileTypes.SyntaxHighlighter
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
-import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
-import com.intellij.openapi.project.Project
-import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
 import me.kevinlot.lite.core.LiteBraceMatcher
 import me.kevinlot.lite.core.LiteCStyleCommenter
+import me.kevinlot.lite.core.LiteColors
+import me.kevinlot.lite.core.LiteHighlighterFactory
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.rust.parser.RsLexer
 import me.kevinlot.lite.rust.parser.RustParserDefinition
@@ -126,50 +123,40 @@ class RsSyntaxHighlighter : SyntaxHighlighterBase() {
     }
 }
 
-class RsSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
-    override fun getSyntaxHighlighter(
-        project: Project?,
-        virtualFile: VirtualFile?,
-    ): SyntaxHighlighter = RsSyntaxHighlighter()
-}
+class RsSyntaxHighlighterFactory : LiteHighlighterFactory(::RsSyntaxHighlighter)
 
 /** Color keys, mapped onto the theme's defaults so every color scheme works out of the box. */
-object RsColors {
-    val KEYWORD = key("RS_KEYWORD", C.KEYWORD)
-    val IDENTIFIER = key("RS_IDENTIFIER", C.IDENTIFIER)
-    val NUMBER = key("RS_NUMBER", C.NUMBER)
-    val STRING = key("RS_STRING", C.STRING)
-    val CHAR = key("RS_CHAR", C.STRING)
-    val LINE_COMMENT = key("RS_LINE_COMMENT", C.LINE_COMMENT)
-    val BLOCK_COMMENT = key("RS_BLOCK_COMMENT", C.BLOCK_COMMENT)
-    val DOC_COMMENT = key("RS_DOC_COMMENT", C.DOC_COMMENT)
-    val OPERATOR = key("RS_OPERATOR", C.OPERATION_SIGN)
-    val BRACES = key("RS_BRACES", C.BRACES)
-    val BRACKETS = key("RS_BRACKETS", C.BRACKETS)
-    val PARENTHESES = key("RS_PARENTHESES", C.PARENTHESES)
-    val SEMICOLON = key("RS_SEMICOLON", C.SEMICOLON)
-    val COMMA = key("RS_COMMA", C.COMMA)
-    val DOT = key("RS_DOT", C.DOT)
-    val LIFETIME = key("RS_LIFETIME", C.LABEL)
-    val BAD_CHAR = key("RS_BAD_CHAR", HighlighterColors.BAD_CHARACTER)
+object RsColors : LiteColors("RS") {
+    val KEYWORD = key("KEYWORD", C.KEYWORD)
+    val IDENTIFIER = key("IDENTIFIER", C.IDENTIFIER)
+    val NUMBER = key("NUMBER", C.NUMBER)
+    val STRING = key("STRING", C.STRING)
+    val CHAR = key("CHAR", C.STRING)
+    val LINE_COMMENT = key("LINE_COMMENT", C.LINE_COMMENT)
+    val BLOCK_COMMENT = key("BLOCK_COMMENT", C.BLOCK_COMMENT)
+    val DOC_COMMENT = key("DOC_COMMENT", C.DOC_COMMENT)
+    val OPERATOR = key("OPERATOR", C.OPERATION_SIGN)
+    val BRACES = key("BRACES", C.BRACES)
+    val BRACKETS = key("BRACKETS", C.BRACKETS)
+    val PARENTHESES = key("PARENTHESES", C.PARENTHESES)
+    val SEMICOLON = key("SEMICOLON", C.SEMICOLON)
+    val COMMA = key("COMMA", C.COMMA)
+    val DOT = key("DOT", C.DOT)
+    val LIFETIME = key("LIFETIME", C.LABEL)
+    val BAD_CHAR = key("BAD_CHAR", HighlighterColors.BAD_CHARACTER)
 
     // Semantic (annotator)
-    val FUNCTION_DECL = key("RS_FUNCTION_DECL", C.FUNCTION_DECLARATION)
-    val METHOD_CALL = key("RS_METHOD_CALL", C.INSTANCE_METHOD)
-    val FUNCTION_CALL = key("RS_FUNCTION_CALL", C.FUNCTION_CALL)
-    val TYPE = key("RS_TYPE", C.CLASS_NAME)
-    val TYPE_PARAMETER = key("RS_TYPE_PARAMETER", C.CLASS_REFERENCE)
-    val FIELD = key("RS_FIELD", C.INSTANCE_FIELD)
-    val CONSTANT = key("RS_CONSTANT", C.CONSTANT)
-    val ENUM_VARIANT = key("RS_ENUM_VARIANT", C.STATIC_FIELD)
-    val MACRO = key("RS_MACRO", C.METADATA)
-    val ATTRIBUTE = key("RS_ATTRIBUTE", C.METADATA)
-    val SELF = key("RS_SELF", C.KEYWORD)
-    val MUT_BINDING = key("RS_MUT_BINDING", C.LOCAL_VARIABLE)
-    val PARAMETER = key("RS_PARAMETER", C.PARAMETER)
-
-    private fun key(
-        name: String,
-        fallback: TextAttributesKey,
-    ) = createTextAttributesKey(name, fallback)
+    val FUNCTION_DECL = key("FUNCTION_DECL", C.FUNCTION_DECLARATION)
+    val METHOD_CALL = key("METHOD_CALL", C.INSTANCE_METHOD)
+    val FUNCTION_CALL = key("FUNCTION_CALL", C.FUNCTION_CALL)
+    val TYPE = key("TYPE", C.CLASS_NAME)
+    val TYPE_PARAMETER = key("TYPE_PARAMETER", C.CLASS_REFERENCE)
+    val FIELD = key("FIELD", C.INSTANCE_FIELD)
+    val CONSTANT = key("CONSTANT", C.CONSTANT)
+    val ENUM_VARIANT = key("ENUM_VARIANT", C.STATIC_FIELD)
+    val MACRO = key("MACRO", C.METADATA)
+    val ATTRIBUTE = key("ATTRIBUTE", C.METADATA)
+    val SELF = key("SELF", C.KEYWORD)
+    val MUT_BINDING = key("MUT_BINDING", C.LOCAL_VARIABLE)
+    val PARAMETER = key("PARAMETER", C.PARAMETER)
 }

@@ -2,10 +2,9 @@ package me.kevinlot.lite.typescript
 
 import com.intellij.extapi.psi.PsiFileBase
 import com.intellij.lang.Language
-import com.intellij.openapi.fileTypes.LanguageFileType
-import com.intellij.openapi.util.IconLoader
+import com.intellij.openapi.fileTypes.FileType
 import com.intellij.psi.FileViewProvider
-import javax.swing.Icon
+import me.kevinlot.lite.core.LiteFileType
 
 class TsFile(
     viewProvider: FileViewProvider,
@@ -24,38 +23,29 @@ class TsFile(
 
     val isDeclarationFile: Boolean get() = isDeclaration(name)
 
-    override fun getFileType() = if (isJavaScript(name)) JsFileType else TsFileType
+    override fun getFileType(): FileType = if (isJavaScript(name)) JsFileType else TsFileType
 
     override fun toString(): String = "TypeScript file"
 }
 
-object JsFileType : LanguageFileType(TsLanguage, true) {
-    private val ICON: Icon by lazy { IconLoader.getIcon("/icons/javascript.svg", JsFileType::class.java) }
+object JsFileType : LiteFileType(
+    TsLanguage,
+    description = "JavaScript source file",
+    displayName = "JavaScript",
+    extension = "js",
+    icon = "/icons/javascript.svg",
+    name = "JavaScript (Lite)",
+    secondary = true,
+)
 
-    override fun getDefaultExtension(): String = "js"
-
-    override fun getDescription(): String = "JavaScript source file"
-
-    override fun getDisplayName(): String = "JavaScript"
-
-    override fun getIcon(): Icon = ICON
-
-    override fun getName(): String = "JavaScript (Lite)"
-}
-
-object TsFileType : LanguageFileType(TsLanguage) {
-    private val ICON: Icon by lazy { IconLoader.getIcon("/icons/typescript.svg", TsFileType::class.java) }
-
-    override fun getDefaultExtension(): String = "ts"
-
-    override fun getDescription(): String = "TypeScript source file"
-
-    override fun getDisplayName(): String = "TypeScript"
-
-    override fun getIcon(): Icon = ICON
-
-    override fun getName(): String = "TypeScript (Lite)"
-}
+object TsFileType : LiteFileType(
+    TsLanguage,
+    description = "TypeScript source file",
+    displayName = "TypeScript",
+    extension = "ts",
+    icon = "/icons/typescript.svg",
+    name = "TypeScript (Lite)",
+)
 
 /**
  * One language for TypeScript and JavaScript (TypeScript is a superset: one parser, one resolver).

@@ -1,15 +1,9 @@
 package me.kevinlot.lite.proto
 
 import com.intellij.extapi.psi.ASTWrapperPsiElement
-import com.intellij.extapi.psi.PsiFileBase
 import com.intellij.lang.ASTNode
 import com.intellij.lang.Language
-import com.intellij.lang.ParserDefinition
-import com.intellij.lang.PsiParser
 import com.intellij.lexer.FlexAdapter
-import com.intellij.lexer.Lexer
-import com.intellij.openapi.fileTypes.LanguageFileType
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.TextRange
@@ -24,7 +18,6 @@ import com.intellij.psi.PsiPolyVariantReferenceBase
 import com.intellij.psi.PsiReference
 import com.intellij.psi.ResolveResult
 import com.intellij.psi.impl.source.tree.LeafElement
-import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.CachedValue
@@ -33,10 +26,12 @@ import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.IncorrectOperationException
+import me.kevinlot.lite.core.LiteFile
+import me.kevinlot.lite.core.LiteFileType
+import me.kevinlot.lite.core.LiteParserDefinition
 import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.proto.lexer._ProtoLexer
 import me.kevinlot.lite.proto.parser.PbParser
-import javax.swing.Icon
 import me.kevinlot.lite.proto.parser.PbTypes as E
 import me.kevinlot.lite.proto.upstream.ProtoTokenTypes as T
 
@@ -74,11 +69,7 @@ class PbDefinition(
 
 class PbFile(
     viewProvider: FileViewProvider,
-) : PsiFileBase(viewProvider, PbLanguage) {
-    override fun getFileType() = PbFileType
-
-    override fun toString() = "Protocol Buffers file"
-}
+) : LiteFile(viewProvider, PbLanguage, PbFileType, "Protocol Buffers file")
 
 /** `import "a/b.proto"`: the file. */
 class PbImportName(
@@ -104,10 +95,20 @@ class PbImportReference(
     }
 }
 
-class PbParserDefinition : ParserDefinition {
+class PbParserDefinition :
+    LiteParserDefinition(
+        comments = COMMENTS,
+        element = ::createElement,
+        file = ::PbFile,
+        fileNode = FILE,
+        lexer = { FlexAdapter(_ProtoLexer(null)) },
+        parser = ::PbParser,
+        strings = STRINGS,
+    ) {
     companion object {
         val FILE = IFileElementType("LITE_PROTO_FILE", PbLanguage)
         val COMMENTS: TokenSet = TokenSet.create(T.LINE_COMMENT, T.BLOCK_COMMENT)
+        val STRINGS: TokenSet = TokenSet.create(T.STRING_LITERAL)
         val DEFINITIONS = TokenSet.create(
             E.MESSAGE_DEFINITION,
             E.ENUM_DEFINITION,
@@ -120,28 +121,14 @@ class PbParserDefinition : ParserDefinition {
             E.SERVICE_METHOD,
             E.SERVICE_STREAM,
         )
+
+        private fun createElement(node: ASTNode): PsiElement = when (node.elementType) {
+            in DEFINITIONS -> PbDefinition(node)
+            E.SYMBOL_PATH -> PbSymbolPath(node)
+            E.IMPORT_NAME -> PbImportName(node)
+            else -> ASTWrapperPsiElement(node)
+        }
     }
-
-    override fun createElement(node: ASTNode): PsiElement = when (node.elementType) {
-        in DEFINITIONS -> PbDefinition(node)
-        E.SYMBOL_PATH -> PbSymbolPath(node)
-        E.IMPORT_NAME -> PbImportName(node)
-        else -> ASTWrapperPsiElement(node)
-    }
-
-    override fun createFile(viewProvider: FileViewProvider): PsiFile = PbFile(viewProvider)
-
-    override fun createLexer(project: Project?): Lexer = FlexAdapter(_ProtoLexer(null))
-
-    override fun createParser(project: Project?): PsiParser = PbParser()
-
-    override fun getCommentTokens(): TokenSet = COMMENTS
-
-    override fun getFileNodeType(): IFileElementType = FILE
-
-    override fun getStringLiteralElements(): TokenSet = TokenSet.create(T.STRING_LITERAL)
-
-    override fun getWhitespaceTokens(): TokenSet = TokenSet.WHITE_SPACE
 }
 
 /**
@@ -174,17 +161,13 @@ class PbSymbolReference(
     }
 }
 
-object PbFileType : LanguageFileType(PbLanguage) {
-    override fun getDefaultExtension() = "proto"
-
-    override fun getDescription() = "Protocol Buffers file"
-
-    override fun getDisplayName() = "Protocol Buffers"
-
-    override fun getIcon(): Icon? = null
-
-    override fun getName() = "Protocol Buffers (Lite)"
-}
+object PbFileType : LiteFileType(
+    PbLanguage,
+    description = "Protocol Buffers file",
+    displayName = "Protocol Buffers",
+    extension = "proto",
+    name = "Protocol Buffers (Lite)",
+)
 
 object PbLanguage : Language("LiteProto") {
     override fun getDisplayName() = "Protocol Buffers"

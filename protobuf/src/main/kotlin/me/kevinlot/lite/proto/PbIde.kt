@@ -2,24 +2,21 @@ package me.kevinlot.lite.proto
 
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
-import com.intellij.lang.cacheBuilder.DefaultWordsScanner
 import com.intellij.lang.refactoring.NamesValidator
-import com.intellij.lang.refactoring.RefactoringSupportProvider
 import com.intellij.lexer.FlexAdapter
 import com.intellij.lexer.Lexer
 import com.intellij.openapi.editor.colors.TextAttributesKey
-import com.intellij.openapi.editor.colors.TextAttributesKey.createTextAttributesKey
-import com.intellij.openapi.fileTypes.SyntaxHighlighter
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
-import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteBraceMatcher
 import me.kevinlot.lite.core.LiteCStyleCommenter
+import me.kevinlot.lite.core.LiteColors
 import me.kevinlot.lite.core.LiteFindUsagesProvider
+import me.kevinlot.lite.core.LiteHighlighterFactory
+import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.proto.lexer.ProtoKeywordTokenType
 import me.kevinlot.lite.proto.lexer._ProtoLexer
@@ -119,12 +116,10 @@ class PbNamesValidator : NamesValidator {
     ) = false // keywords are valid protobuf names
 }
 
-class PbRefactoringSupportProvider : RefactoringSupportProvider() {
-    override fun isMemberInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = element is PbDefinition
-}
+class PbRefactoringSupportProvider :
+    LiteRefactoringSupport(
+        member = { it is PbDefinition },
+    )
 
 class PbSyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = FlexAdapter(_ProtoLexer(null))
@@ -143,28 +138,18 @@ class PbSyntaxHighlighter : SyntaxHighlighterBase() {
     }
 }
 
-class PbSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
-    override fun getSyntaxHighlighter(
-        project: Project?,
-        virtualFile: VirtualFile?,
-    ): SyntaxHighlighter = PbSyntaxHighlighter()
-}
+class PbSyntaxHighlighterFactory : LiteHighlighterFactory(::PbSyntaxHighlighter)
 
-object PbColors {
-    val KEYWORD = key("PB_KEYWORD", C.KEYWORD)
-    val STRING = key("PB_STRING", C.STRING)
-    val NUMBER = key("PB_NUMBER", C.NUMBER)
-    val LINE_COMMENT = key("PB_LINE_COMMENT", C.LINE_COMMENT)
-    val BLOCK_COMMENT = key("PB_BLOCK_COMMENT", C.BLOCK_COMMENT)
-    val TYPE_DECL = key("PB_TYPE_DECL", C.CLASS_NAME)
-    val TYPE_REF = key("PB_TYPE_REF", C.CLASS_REFERENCE)
-    val FIELD = key("PB_FIELD", C.INSTANCE_FIELD)
-    val ENUM_VALUE = key("PB_ENUM_VALUE", C.CONSTANT)
-    val METHOD = key("PB_METHOD", C.FUNCTION_DECLARATION)
-    val OPTION = key("PB_OPTION", C.METADATA)
-
-    private fun key(
-        n: String,
-        f: TextAttributesKey,
-    ) = createTextAttributesKey(n, f)
+object PbColors : LiteColors("PB") {
+    val KEYWORD = key("KEYWORD", C.KEYWORD)
+    val STRING = key("STRING", C.STRING)
+    val NUMBER = key("NUMBER", C.NUMBER)
+    val LINE_COMMENT = key("LINE_COMMENT", C.LINE_COMMENT)
+    val BLOCK_COMMENT = key("BLOCK_COMMENT", C.BLOCK_COMMENT)
+    val TYPE_DECL = key("TYPE_DECL", C.CLASS_NAME)
+    val TYPE_REF = key("TYPE_REF", C.CLASS_REFERENCE)
+    val FIELD = key("FIELD", C.INSTANCE_FIELD)
+    val ENUM_VALUE = key("ENUM_VALUE", C.CONSTANT)
+    val METHOD = key("METHOD", C.FUNCTION_DECLARATION)
+    val OPTION = key("OPTION", C.METADATA)
 }
