@@ -18,17 +18,13 @@ The plugin compiles and is tested against IntelliJ IDEA `platformVersion` (`grad
 on the first build (a 1.6 GB archive, 4.6 GB once extracted) and caches it in `~/.gradle/caches`: nothing depends on the machine, and CI runs the
 same build.
 
-Kotlin style: ktlint with the rule set of [Hardening](https://github.com/kevin-lot/hardening), the submodule
-`tools/hardening` (`git submodule update --init`). `mise run hardening:fix -- <file>` formats the files a change touches
-(CLAUDE.md); `mise run hardening:check` checks the whole project. The job `hardening` of the CI runs the same check.
-
 The version is the last tag `v<version>`, described by git (`build.gradle.kts`): `0.49.0` on the tag, then
 `0.49.0-3-gabc1234` three commits later, `0.0.0` without a tag. No file holds it.
 
 CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)): each pull request and each push to `main` runs
 `mise run check` (the lint of the workflows with [actionlint](https://github.com/rhysd/actionlint) and
-[zizmor](https://docs.zizmor.sh), its exceptions with their reason in [`.github/zizmor.yml`](../.github/zizmor.yml), then
-`test buildPlugin`), `mise run audit` and `mise run hardening:check`. The job `check-all-jobs` passes only when every
+[zizmor](https://docs.zizmor.sh), its exceptions with their reason in [`.github/zizmor.yml`](../.github/zizmor.yml), the
+coding rules, then `test buildPlugin`) and `mise run audit`. The job `check-all-jobs` passes only when every
 job passed: the ruleset of `main` asks only for it.
 
 Release ([`.github/workflows/release.yml`](../.github/workflows/release.yml)): a pushed tag `v<version>` becomes the

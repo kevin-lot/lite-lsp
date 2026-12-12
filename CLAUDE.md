@@ -1,7 +1,3 @@
-<!-- >>> hardening -->
-Load the skill `/hardening` before you change code, and follow its last step when the change is done.
-<!-- <<< hardening -->
-
 # CLAUDE.md
 
 Lite: a minimal IntelliJ plugin (Kotlin, IntelliJ Platform Gradle plugin, one Gradle module per language). The user
@@ -60,6 +56,7 @@ The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (
 
 ## Conventions
 
+- After a change, run `mise run hardening:fix-code`, then `mise run check`.
 - A feature or language change updates, in the same change:
   - `doc/` and `design/` (feature tables, limits, layout), and their lists `doc/DOC.md` and `design/DESIGN.md`;
   - the HTML description in `src/main/resources/META-INF/plugin.xml`, grouped by feature, with the official plugin
@@ -76,9 +73,6 @@ The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (
   (Makefile, just, fish), `template` (Jinja, Handlebars, CSS, HTML injection), `diagram`, `spec` (Gherkin, JFlex, Grammar-Kit BNF,
   Rego, Bruno), `data` (CSV, SQL). What a format carries beyond its rules sits beside it (`TomlLinks.kt`, `Pubspec.kt`).
   Tests stay in the root package.
-- Kotlin style: the rules of Hardening, file by file, never to the whole tree at once. A change that touches a `.kt` /
-  `.kts` file runs `mise run hardening:fix -- <file>` on it (paths from the root). `src/upstream/` is left out. A
-  layout rule is a rule in Hardening, with its tests, not a line here.
 - Kotlin writing, which no rule checks: a block holds statements of its own:
   - an early return (`if (inline != null) return inline`), never a variable that computes ahead what the expression
     only computed when needed (the right of `?:`, `&&`, `||`);
