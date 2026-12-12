@@ -144,6 +144,8 @@ secret. Keep `make check` (bash -o noexec, tsc, cargo check) passing when editin
 - `LeafElement.replaceWithText` is the simplest way to rename a token.
 - `invokeLater(action, expired)` without a modality means `ModalityState.any()`, where a write action logs
   "Write-unsafe context". Publish library roots through `LiteLibraryRoots.changed` (core). Tests do not reproduce it.
+- Run an external tool with `runTool` (core), never with `ExecUtil`: since 2026.3, `ExecUtil` fails when the bundled PTY
+  plugin (`com.intellij.modules.pty4j`) is disabled.
 - In tests, the bundled CSS/JS plugins still parse HTML `<style>`/`<script>`. Test the injector's language choice
   directly.
 - Kotlin: `/*` inside KDoc opens a nested comment. Escape `$` in test strings that contain templates.

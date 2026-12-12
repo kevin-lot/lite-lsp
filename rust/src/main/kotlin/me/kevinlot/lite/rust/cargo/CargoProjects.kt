@@ -4,7 +4,6 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.configurations.PathEnvironmentVariableUtil
-import com.intellij.execution.util.ExecUtil
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.ide.trustedProjects.TrustedProjectsListener
 import com.intellij.openapi.Disposable
@@ -28,6 +27,7 @@ import com.intellij.psi.util.CachedValue
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.ProjectLayout
+import me.kevinlot.lite.core.runTool
 import me.kevinlot.lite.rust.resolve.RsLibraryOracle
 import org.jetbrains.annotations.TestOnly
 import java.io.File
@@ -332,7 +332,7 @@ class CargoProjects(
             val cmd = GeneralCommandLine(listOf(cargo) + args)
                 .withWorkDirectory(dir)
                 .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
-            val out = ExecUtil.execAndGetOutput(cmd, 120_000)
+            val out = runTool(cmd, 120_000)
             if (out.exitCode == 0) return out.stdout
             val command = args.joinToString(" ")
             val error = withoutCredentials(out.stderr).take(500)
@@ -346,7 +346,7 @@ class CargoProjects(
         val cmd = GeneralCommandLine(rustc, "--print", "sysroot")
             .withWorkDirectory(dir)
             .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
-        val out = ExecUtil.execAndGetOutput(cmd, 30_000)
+        val out = runTool(cmd, 30_000)
         if (out.exitCode != 0) return null
         val sysroot = out.stdout.trim()
         val lib = File(sysroot, "lib/rustlib/src/rust/library")

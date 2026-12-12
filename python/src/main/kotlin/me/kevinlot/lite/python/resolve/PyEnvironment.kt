@@ -2,7 +2,6 @@ package me.kevinlot.lite.python.resolve
 
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.configurations.PathEnvironmentVariableUtil
-import com.intellij.execution.util.ExecUtil
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
@@ -21,6 +20,7 @@ import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.ProjectLayout
+import me.kevinlot.lite.core.runTool
 import org.jetbrains.annotations.TestOnly
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -51,7 +51,7 @@ class PyEnvironments(
             val tempDir = System.getProperty("java.io.tmpdir")
             val command = GeneralCommandLine(python, "-I", "-c", "import sysconfig; print(sysconfig.get_paths()['stdlib'])")
                 .withWorkDirectory(tempDir)
-            val out = ExecUtil.execAndGetOutput(command, 20_000)
+            val out = runTool(command, 20_000)
             out.stdout.trim().takeIf { out.exitCode == 0 && File(it, "os.py").isFile }
         }
 
