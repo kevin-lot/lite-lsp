@@ -1,4 +1,4 @@
-# Style of the project's own Kotlin: the block of Hardening (mise run hardening:update), then the exceptions of Lite.
+# Style of the project's own Kotlin: the block of Hardening, then the exceptions of Lite.
 root = true
 
 # >>> hardening

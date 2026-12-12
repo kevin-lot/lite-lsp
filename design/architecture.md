@@ -53,8 +53,7 @@ shell/      Shell (sh, bash, zsh): declarations and references chosen by node ty
 src/        the plugin descriptor only: includes META-INF/lite-<module>.xml of each module
 terminal/   keys the IDE's terminal keeps from its program (Cmd+arrows on macOS, Ctrl+A/B/R/W): the event queue and a key listener on the Terminal plugin's views
 tools/      import scripts for the upstream grammars (pinned commits and shared helpers in upstream.py: `Target`, the
-            module an import writes into); hardening/, the submodule Hardening: its rule set for ktlint and its mise
-            tasks (`mise run hardening:check`), not part of the plugin
+            module an import writes into)
 typescript/ TypeScript + JavaScript (one language): hand-written lexer/parser (JSX), PSI, node_modules/tsconfig
             environment, module resolution, resolve + types; hooks for languages embedding JavaScript;
             Angular templates: a template language over HTML (with the XML/HTML plugin), expressions injected as TypeScript

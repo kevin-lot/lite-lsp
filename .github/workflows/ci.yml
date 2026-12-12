@@ -18,7 +18,6 @@ defaults:
 
 env:
   # Install only the files of mise.lock, with their checksums, in each step of jdx/mise-action.
-  # mise.lock also has the tools of the Hardening tasks: mise lock reads the includes of mise.toml.
   MISE_LOCKED: "1"
 
 name: CI
@@ -56,7 +55,7 @@ jobs:
         run: mise run audit
     timeout-minutes: 10
 
-  # The workflows, then the tests and the build of the plugin (mise run check).
+  # The workflows, the coding rules, then the tests and the build of the plugin.
   check:
     outputs:
       version: ${{ steps.plugin.outputs.version }}
@@ -79,12 +78,10 @@ jobs:
         with:
           cache-provider: basic
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
-      # updatePlugins.xml points at the zip of the release v<version> (the Release workflow
-      # publishes both). A virtual display (xvfb) for the tests that open Swing components (the
-      # Markdown preview). The token lets zizmor read the tags and the advisories of the actions.
+      # A virtual display (xvfb) for the tests that open Swing components (the Markdown preview).
+      # The token lets zizmor read the tags and the advisories of the actions.
       - env:
           GH_TOKEN: ${{ github.token }}
-          ORG_GRADLE_PROJECT_pluginUrl: https://github.com/${{ github.repository }}/releases/download/v{version}/lite-{version}.zip
         name: Check
         run: xvfb-run --auto-servernum mise run check
       - id: plugin
@@ -114,37 +111,11 @@ jobs:
           path: '*/build/reports/tests/test/'
     timeout-minutes: 90
 
-  # The rules of Hardening (the submodule tools/hardening, from the checkout): ktlint with its
-  # rule set, the managed files, the workflows, the shell scripts, mise.lock. The same as
-  # `mise run hardening:check` on a developer computer.
-  hardening:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          submodules: true
-      # Java 25 builds the rule set. The tasks of Hardening install their own tools (mise.lock
-      # has them).
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
-        with:
-          cache: false
-          install_args: java
-      # The Gradle home of the build of the rule set (its wrapper and the ktlint libraries),
-      # restored from the cache of main.
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-        with:
-          cache-provider: basic
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
-      - name: Check the rules of Hardening
-        run: mise run hardening:check
-    timeout-minutes: 20
-
   # The only check that the ruleset of main needs, so a new job needs no change of the ruleset.
   # It always runs and fails if a job did not pass: a skipped required check counts as a pass.
   check-all-jobs:
     if: always()
-    needs: [audit, check, hardening]
+    needs: [audit, check]
     runs-on: ubuntu-latest
     steps:
       - env:

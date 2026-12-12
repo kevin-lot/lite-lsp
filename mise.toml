@@ -5,6 +5,17 @@
 # The shell scripts of playground/ are test files of the plugin: their faults are on purpose.
 HARDENING_SHELL_EXCLUDE = "playground"
 
+[settings]
+# The git:: includes of [task_config] are experimental in mise.
+experimental = true
+
+[task_config]
+includes = [
+  "mise-tasks",
+  "git::https://github.com/kevin-lot/hardening.git//tasks",
+  "git::https://github.com/kevin-lot/hardening.git//tasks-kotlin",
+]
+
 [tools]
 # Lint of the GitHub workflows and of the shell of their `run:` steps, with shellcheck (the `audit` job of the CI)
 actionlint = "1.7.12"
@@ -12,14 +23,7 @@ actionlint = "1.7.12"
 java = "temurin-25.0.5.1+2.0.LTS"
 # The known vulnerabilities of the locked Gradle dependencies (the `audit` job of the CI, osv-scanner.toml)
 osv-scanner = "2.7.1"
-# Lint of the shell of the `run:` steps, for actionlint, and of the tasks (mise run hardening:check)
+# Lint of the shell of the `run:` steps, for actionlint, and of the tasks (mise run check)
 shellcheck = "0.11.0"
 # Security lint of the GitHub workflows (the `audit` job of the CI, .github/zizmor.yml)
 zizmor = "1.33.1"
-
-# The tasks of Hardening (tools/hardening): tasks/ has hardening:check, hardening:fix and
-# hardening:update for the managed files and the repository. tasks-kotlin/ has the Kotlin check and
-# fix, and tells Hardening that this project is in Kotlin. The tasks pin their own tools (java and
-# ktlint for tasks-kotlin): mise.lock holds them too.
-[task_config]
-includes = ["mise-tasks", "tools/hardening/tasks", "tools/hardening/tasks-kotlin"]

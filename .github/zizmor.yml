@@ -1,4 +1,4 @@
-# zizmor (mise run check, mise run hardening:check): security lint of the workflows.
+# zizmor (mise run check): security lint of the workflows.
 rules:
   # gh aw generates the .lock.yml file: it installs Claude Code with npm at a fixed version
   # (NPM_CONFIG_MIN_RELEASE_AGE: a release is at least 3 days old), outside a lockfile.

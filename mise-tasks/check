@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Lint the workflows, then test and build the plugin; the CI runs the same"
+#MISE description="Check the workflows and the coding rules, then test and build the plugin; the CI runs the same"
 set -o errexit -o nounset -o pipefail
 
 # The workflows and the shell of their steps (.github/actionlint.yaml leaves out the files that
@@ -8,7 +8,8 @@ actionlint
 # The security of the workflows (.github/zizmor.yml). With GH_TOKEN, zizmor also reads the tags
 # and the advisories of the actions. Not the workflows of playground/: they are test files.
 zizmor .github/workflows
+mise run hardening:check-code
 # The tests of check-tag.
 bash mise-tasks/check-tag.test
-# --continue: each module reports. The CI gives pluginUrl (ORG_GRADLE_PROJECT_pluginUrl).
+# --continue: each module reports.
 ./gradlew --continue buildPlugin pluginRepository test

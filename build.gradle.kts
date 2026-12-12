@@ -100,7 +100,7 @@ tasks.processResources {
 }
 
 // The updatePlugins.xml of a custom plugin repository (README, "Install"), next to the plugin zip: what an IDE reads to
-// install and update the plugin. `--project-prop=pluginUrl=<url of the zip>`, `{version}` standing for the version (CI's release).
+// install and update the plugin. `pluginUrl` (gradle.properties) is the URL of the zip, `{version}` standing for the version.
 tasks.register(
     "pluginRepository",
 ) {
