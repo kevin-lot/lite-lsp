@@ -27,5 +27,6 @@ class FmtIdeTest : BasePlatformTestCase() {
         assertEquals("build", provider.getDescriptiveName(declaration))
         assertEquals("build", provider.getNodeText(declaration, true))
         assertEquals("name", provider.getType(other))
+        assertEquals("target", provider.getType(declaration))
     }
 }
