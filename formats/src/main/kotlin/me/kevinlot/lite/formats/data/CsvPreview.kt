@@ -2,9 +2,7 @@
 
 package me.kevinlot.lite.formats.data
 
-import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.editor.Document
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.TokenType
 import com.intellij.ui.components.JBScrollPane
@@ -21,10 +19,9 @@ import javax.swing.table.DefaultTableModel
 
 /** The table side: read again (off the UI thread) shortly after each change; the first line names the columns. */
 class CsvPreviewEditor(
-    project: Project,
     file: VirtualFile,
-    private val document: Document,
-) : LitePreviewEditor<CsvSheet>(document, file, "Table", project) {
+    document: Document,
+) : LitePreviewEditor<CsvSheet>(document, file, "Table") {
     private companion object {
         /** A wide file keeps fewer lines: 2 million cells of a few bytes stay small in memory (SECURITY-REPORT.md, S20). */
         const val MAX_CELLS = 2_000_000
@@ -55,10 +52,8 @@ class CsvPreviewEditor(
 
     override fun getPreferredFocusedComponent(): JComponent = table
 
-    override fun read(): CsvSheet {
-        return ReadAction.computeBlocking<CsvSheet, RuntimeException> {
-            CsvTable.sheet(document.immutableCharSequence, cellLimit = MAX_CELLS, columnLimit = MAX_COLUMNS, rowLimit = MAX_ROWS + 1)
-        }
+    override fun read(text: CharSequence): CsvSheet {
+        return CsvTable.sheet(text, cellLimit = MAX_CELLS, columnLimit = MAX_COLUMNS, rowLimit = MAX_ROWS + 1)
     }
 
     /** The cells of [page]; a last empty column tells how many columns are left out. */
@@ -99,7 +94,14 @@ class CsvSheet(
 )
 
 /** CSV / TSV files open as editor + table (the toolbar switches to editor only / table only). */
-class CsvSplitEditorProvider : LiteSplitEditorProvider("lite-csv-preview", CsvFileType, "CSV", ::CsvPreviewEditor)
+class CsvSplitEditorProvider :
+    LiteSplitEditorProvider("lite-csv-preview", CsvFileType, "CSV", {
+        _,
+        file,
+        document,
+        ->
+        CsvPreviewEditor(file, document)
+    })
 
 object CsvTable {
     /** The cells of the first [limit] lines; a quoted cell loses its quotes, `""` in it is one quote. */

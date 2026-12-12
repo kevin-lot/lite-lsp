@@ -25,10 +25,9 @@ import java.beans.PropertyChangeListener
  * displays it. The subclass calls [schedule] at the end of its `init` for the first page.
  */
 abstract class LitePreviewEditor<T>(
-    document: Document,
+    private val document: Document,
     private val file: VirtualFile,
     private val name: String,
-    private val project: Project,
 ) : UserDataHolderBase(),
     FileEditor {
     private companion object {
@@ -46,8 +45,8 @@ abstract class LitePreviewEditor<T>(
         )
     }
 
-    /** The new page. It runs on a background thread, without a read action. */
-    protected abstract fun read(): T
+    /** The new page, of [text]. It runs on a background thread, without a read action: the user can type while it works. */
+    protected abstract fun read(text: CharSequence): T
 
     /** Displays [page], on the UI thread. */
     protected abstract fun show(page: T)
@@ -68,12 +67,12 @@ abstract class LitePreviewEditor<T>(
 
     override fun setState(state: FileEditorState) {}
 
-    /** Makes the page again after [delay] milliseconds, in place of the page that waits. */
+    /** Makes the page again after [delay] milliseconds, in place of the page that waits. A closed editor shows no page. */
     protected fun schedule(delay: Int = 0) {
         alarm.cancelAllRequests()
         alarm.addRequest({
-            val page = read()
-            ApplicationManager.getApplication().invokeLater({ show(page) }, ModalityState.any()) { project.isDisposed }
+            val page = read(document.immutableCharSequence)
+            ApplicationManager.getApplication().invokeLater({ show(page) }, ModalityState.any()) { alarm.isDisposed }
         }, delay)
     }
 }

@@ -12,7 +12,6 @@ import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.colors.EditorColorsListener
 import com.intellij.openapi.editor.colors.EditorColorsManager
@@ -73,8 +72,8 @@ class MdPage(
 class MdPreviewEditor(
     private val project: Project,
     private val file: VirtualFile,
-    private val document: Document,
-) : LitePreviewEditor<MdPage>(document, file, "Preview", project) {
+    document: Document,
+) : LitePreviewEditor<MdPage>(document, file, "Preview") {
     private companion object {
         const val MAX_ZOOM = 4.0
         const val MIN_ZOOM = 0.5
@@ -142,11 +141,9 @@ class MdPreviewEditor(
 
     override fun getPreferredFocusedComponent(): JComponent = pane
 
-    override fun read(): MdPage {
+    override fun read(text: CharSequence): MdPage {
         val next = MdDiagrams(diagrams)
-        val html = ReadAction.computeBlocking<String, RuntimeException> {
-            MdHtml.render(document.text, file, diagrams = next, zoom = zoom)
-        }
+        val html = MdHtml.render(text.toString(), file, diagrams = next, zoom = zoom)
         return MdPage(next, html)
     }
 

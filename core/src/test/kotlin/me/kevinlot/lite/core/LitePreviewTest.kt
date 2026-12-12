@@ -1,19 +1,45 @@
 package me.kevinlot.lite.core
 
-import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.Document
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.TextEditorWithPreview
 import com.intellij.openapi.fileTypes.PlainTextFileType
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import javax.swing.JComponent
 import javax.swing.JLabel
 
 class LitePreviewTest : BasePlatformTestCase() {
+    fun `test a closed preview shows no page`() {
+        val file = myFixture.addFileToProject("a.txt", "one").virtualFile
+        val document = checkNotNull(FileDocumentManager.getInstance().getDocument(file))
+        val preview = TextPreviewEditor(file, document)
+        // the UI thread waits here, so the page cannot show before the editor closes
+        assertTrue(preview.read.await(10, TimeUnit.SECONDS))
+        Thread.sleep(200)
+        Disposer.dispose(preview)
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+        assertEquals("", preview.label.text)
+    }
+
+    fun `test the page is made without a read action`() {
+        val file = myFixture.addFileToProject("a.txt", "one").virtualFile
+        val editor = TextSplitEditorProvider().createEditor(project, file) as TextEditorWithPreview
+        try {
+            val preview = editor.previewEditor as TextPreviewEditor
+            PlatformTestUtil.waitWithEventsDispatching("first page not shown", { preview.label.text == "one" }, 10)
+            assertFalse(preview.locked)
+        } finally {
+            Disposer.dispose(editor)
+        }
+    }
+
     fun `test the preview follows the changes of the text`() {
         val file = myFixture.addFileToProject("a.txt", "one").virtualFile
         val provider = TextSplitEditorProvider()
@@ -31,11 +57,15 @@ class LitePreviewTest : BasePlatformTestCase() {
     }
 
     private class TextPreviewEditor(
-        project: Project,
         file: VirtualFile,
-        private val document: Document,
-    ) : LitePreviewEditor<String>(document, file, "Text", project) {
-        val label = JLabel()
+        document: Document,
+    ) : LitePreviewEditor<String>(document, file, "Text") {
+        val label = JLabel("")
+        val read = CountDownLatch(1)
+
+        /** True when a page was made with the read lock, which makes a key press wait. */
+        @Volatile
+        var locked = false
 
         init {
             schedule()
@@ -45,7 +75,11 @@ class LitePreviewTest : BasePlatformTestCase() {
 
         override fun getPreferredFocusedComponent(): JComponent = label
 
-        override fun read(): String = ReadAction.computeBlocking<String, RuntimeException> { document.text }
+        override fun read(text: CharSequence): String {
+            locked = locked || ApplicationManager.getApplication().isReadAccessAllowed
+            read.countDown()
+            return text.toString()
+        }
 
         override fun show(page: String) {
             label.text = page
@@ -53,5 +87,11 @@ class LitePreviewTest : BasePlatformTestCase() {
     }
 
     private class TextSplitEditorProvider :
-        LiteSplitEditorProvider("lite-text-preview", PlainTextFileType.INSTANCE, "Text", ::TextPreviewEditor)
+        LiteSplitEditorProvider("lite-text-preview", PlainTextFileType.INSTANCE, "Text", {
+            _,
+            file,
+            document,
+            ->
+            TextPreviewEditor(file, document)
+        })
 }
