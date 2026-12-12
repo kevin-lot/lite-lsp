@@ -1,10 +1,5 @@
 package me.kevinlot.lite.formats
 
-import com.intellij.lang.BracePair
-import com.intellij.lang.PairedBraceMatcher
-import com.intellij.lang.cacheBuilder.DefaultWordsScanner
-import com.intellij.lang.cacheBuilder.WordsScanner
-import com.intellij.lang.findUsages.FindUsagesProvider
 import com.intellij.lexer.Lexer
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.fileTypes.SyntaxHighlighter
@@ -13,68 +8,30 @@ import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiFile
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
+import me.kevinlot.lite.core.LiteBraceMatcher
 import me.kevinlot.lite.core.LiteCommenter
+import me.kevinlot.lite.core.LiteFindUsagesProvider
 
 open class FmtBraceMatcher(
     format: Format,
-) : PairedBraceMatcher {
-    private val pairs = arrayOf(
-        bracePair(format, Cat.LBRACE, Cat.RBRACE, structural = true),
-        bracePair(format, Cat.LBRACKET, Cat.RBRACKET, structural = false),
-        bracePair(format, Cat.LPAREN, Cat.RPAREN, structural = false),
+) : LiteBraceMatcher(
+        Triple(format.token(Cat.LBRACE), format.token(Cat.RBRACE), true),
+        Triple(format.token(Cat.LBRACKET), format.token(Cat.RBRACKET), false),
+        Triple(format.token(Cat.LPAREN), format.token(Cat.RPAREN), false),
     )
-
-    override fun getCodeConstructStart(
-        file: PsiFile?,
-        openingBraceOffset: Int,
-    ) = openingBraceOffset
-
-    override fun getPairs() = pairs
-
-    override fun isPairedBracesAllowedBeforeType(
-        lbraceType: IElementType,
-        contextType: IElementType?,
-    ) = true
-
-    private fun bracePair(
-        format: Format,
-        left: Cat,
-        right: Cat,
-        structural: Boolean,
-    ): BracePair {
-        val leftToken = format.token(left)
-        val rightToken = format.token(right)
-        return BracePair(leftToken, rightToken, structural)
-    }
-}
 
 open class FmtCommenter(
     format: Format,
 ) : LiteCommenter(format.lineComment, format.blockComment)
 
 open class FmtFindUsagesProvider(
-    private val format: Format,
-) : FindUsagesProvider {
-    override fun canFindUsagesFor(element: PsiElement) = element is FmtWord && element.decl != null
+    format: Format,
+) : LiteFindUsagesProvider(format::lexer, format.nameTokens, TokenSet.create(format.token(Cat.COMMENT)), TokenSet.EMPTY) {
+    override fun isDeclaration(element: PsiElement) = element is FmtWord && element.decl != null
 
-    override fun getDescriptiveName(element: PsiElement) = (element as? FmtWord)?.name.orEmpty()
-
-    override fun getHelpId(element: PsiElement): String? = null
-
-    override fun getNodeText(
-        element: PsiElement,
-        useFullName: Boolean,
-    ) = getDescriptiveName(element)
-
-    override fun getType(element: PsiElement) = (element as? FmtWord)?.decl?.key?.substringBefore(':') ?: "name"
-
-    override fun getWordsScanner(): WordsScanner {
-        val lexer = format.lexer()
-        return DefaultWordsScanner(lexer, format.nameTokens, TokenSet.create(format.token(Cat.COMMENT)), TokenSet.EMPTY)
-    }
+    override fun kindOf(element: PsiElement) = (element as? FmtWord)?.decl?.key?.substringBefore(':') ?: "name"
 }
 
 open class FmtHighlighterFactory(
