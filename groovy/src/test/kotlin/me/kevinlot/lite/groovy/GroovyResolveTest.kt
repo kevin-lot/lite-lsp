@@ -1,9 +1,8 @@
 package me.kevinlot.lite.groovy
 
-import com.intellij.psi.PsiFile
-import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.parses
+import me.kevinlot.lite.core.referenceAt
 import java.io.File
 
 /** Ctrl/Cmd+Click: what each reference resolves to. */
@@ -278,19 +277,6 @@ class GroovyResolveTest : GroovyTestCase() {
     fun `test unknown name`() = unresolved("println <ref>env")
 
     fun `test variable named after a contextual keyword`() = one("def <def>record = 1\ndef var = 2\nprintln <ref>record + var")
-
-    private fun referenceAt(
-        file: PsiFile,
-        offset: Int,
-    ): PsiPolyVariantReference {
-        return generateSequence(file.findElementAt(offset)) { it.parent }
-            .takeWhile { it !is PsiFile }
-            .flatMap { it.references.asSequence() }
-            .firstOrNull { it.rangeInElement.shiftRight(it.element.textRange.startOffset).containsOffset(offset) }
-            as? PsiPolyVariantReference
-        ?:
-        error("no reference at <ref>")
-    }
 
     private fun unresolved(code: String) = resolve.none("main.groovy" to code)
 }

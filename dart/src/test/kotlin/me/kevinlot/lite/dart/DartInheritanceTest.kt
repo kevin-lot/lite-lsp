@@ -2,9 +2,9 @@ package me.kevinlot.lite.dart
 
 import com.intellij.codeInsight.navigation.actions.GotoDeclarationAction
 import com.intellij.psi.PsiFile
-import com.intellij.psi.search.searches.DefinitionsScopedSearch
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.implementations
 import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
 
 /** Go to Implementation, the override a name points to, and the usages and rename of a chain of overrides. */
@@ -202,9 +202,7 @@ class DartInheritanceTest : DartTestCase() {
         assertEquals(3, myFixture.findUsages(nth(file, "area")).size)
     }
 
-    private fun implementations(element: DartName): List<String> {
-        return DefinitionsScopedSearch.search(element).findAll().map { label(it as DartName) }.sorted()
-    }
+    private fun implementations(element: DartName): List<String> = implementations(element) { label(it as DartName) }
 
     /** `UserRepo` for a type, `UserRepo.find` for a member, `UserRepo.find=` for a setter. */
     private fun label(name: DartName): String {

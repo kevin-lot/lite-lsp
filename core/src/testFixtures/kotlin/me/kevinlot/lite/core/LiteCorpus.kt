@@ -62,6 +62,12 @@ object LiteCorpus {
         return "$path:$line: ${error.errorDescription} '${text.substring(error.textOffset).take(40).replace('\n', ' ')}'"
     }
 
+    /** The first syntax error of each of [files] that has one. */
+    fun firstErrors(
+        project: Project,
+        files: List<File>,
+    ): List<String> = files.mapNotNull { file -> psi(project, file)?.let { firstError(it) } }
+
     /** [file] read through the VFS, so that what it refers to in other files of the corpus resolves. */
     fun psi(
         project: Project,
@@ -99,4 +105,11 @@ object LiteCorpus {
         val out = System.getenv(variable) ?: return
         File(out).writeText(lines().joinToString("\n", postfix = "\n"))
     }
+
+    /** The same, with the [targets] of all the references of [files]. */
+    fun writeTargets(
+        variable: String,
+        project: Project,
+        files: List<File>,
+    ) = writeTargets(variable) { files.flatMap { file -> psi(project, file)?.let { targets(file.path, it) }.orEmpty() } }
 }

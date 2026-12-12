@@ -56,13 +56,7 @@ class KtCorpusTest : LightJavaCodeInsightFixtureTestCase() {
             it.extension == "kt" || it.extension == "kts"
         }
         val broken = files.mapNotNull { f -> LiteCorpus.firstError(LiteCorpus.psi(project, f)!!, f.path) }
-        LiteCorpus.writeTargets(
-            "LITE_KOTLIN_TARGETS",
-        ) {
-            files.flatMap { f ->
-                LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty()
-            }
-        }
+        LiteCorpus.writeTargets("LITE_KOTLIN_TARGETS", project, files)
         println("kotlin corpus: ${files.size - broken.size}/${files.size} files without errors\n" + broken.joinToString("\n"))
         assertEmpty(broken)
     }

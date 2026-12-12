@@ -26,16 +26,12 @@ class TsCorpusTest : TsTestCase() {
             it.extension in setOf("ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts")
         }
         val started = System.nanoTime()
-        val broken = files.mapNotNull { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.firstError(it) } }
+        val broken = LiteCorpus.firstErrors(project, files)
         val ms = (System.nanoTime() - started) / 1_000_000
         println(
             "ts corpus: ${files.size - broken.size}/${files.size} files without errors in $ms ms\n" + broken.take(25).joinToString("\n"),
         )
-        LiteCorpus.writeTargets(
-            "LITE_TS_TARGETS",
-        ) {
-            files.flatMap { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty() }
-        }
+        LiteCorpus.writeTargets("LITE_TS_TARGETS", project, files)
         assertTrue(broken.size * 100 <= files.size)
     }
 

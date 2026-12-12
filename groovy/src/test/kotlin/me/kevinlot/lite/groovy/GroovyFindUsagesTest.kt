@@ -1,8 +1,8 @@
 package me.kevinlot.lite.groovy
 
-import com.intellij.psi.PsiElement
-import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
+import me.kevinlot.lite.core.named
+import me.kevinlot.lite.core.usages
 
 /** Find Usages and its scopes. */
 class GroovyFindUsagesTest : GroovyTestCase() {
@@ -14,7 +14,7 @@ class GroovyFindUsagesTest : GroovyTestCase() {
     fun `test find usages of a class`() {
         myFixture.addFileToProject("main.groovy", "import com.acme.Deployer\nDeployer d = new Deployer()\n")
         val file = myFixture.addFileToProject("src/com/acme/Deployer.groovy", "package com.acme\nclass Deployer { }\n")
-        assertEquals(3, usages(named(file, "Deployer")))
+        assertEquals(3, usages(named(file, "Deployer")).size)
     }
 
     fun `test find usages of a local stay in its scope`() {
@@ -33,15 +33,13 @@ class GroovyFindUsagesTest : GroovyTestCase() {
             "src/com/acme/Deployer.groovy",
             "package com.acme\nclass Deployer {\n  def deploy(env) { }\n  def all() { deploy('c') }\n}\n",
         )
-        assertEquals(3, usages(named(file, "deploy")))
+        assertEquals(3, usages(named(file, "deploy")).size)
     }
 
     fun `test find usages of a step`() {
         myFixture.addFileToProject("Jenkinsfile", "node { deployApp env: 'prod' }\ndeployApp(env: 'dev')\n")
         val step = myFixture.addFileToProject("vars/deployApp.groovy", "def call(Map args) { }\n")
-        assertEquals(2, usages(named(step, "call")))
-        assertEquals(2, usages(step))
+        assertEquals(2, usages(named(step, "call")).size)
+        assertEquals(2, usages(step).size)
     }
-
-    private fun usages(element: PsiElement): Int = ReferencesSearch.search(element, GlobalSearchScope.projectScope(project)).findAll().size
 }

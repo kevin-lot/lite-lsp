@@ -4,6 +4,7 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.usages
 import me.kevinlot.lite.python.ide.PyFindUsagesProvider
 import me.kevinlot.lite.python.ide.PyRefactoringSupportProvider
 import me.kevinlot.lite.python.psi.PyFunction
@@ -62,6 +63,6 @@ class PyFindUsagesTest : PyTestCase() {
     }
 
     private fun usages(declaration: PyNamedDecl): List<String> {
-        return ReferencesSearch.search(declaration).findAll().map { "${it.element.containingFile.name}:${it.element.textOffset}" }.sorted()
+        return usages(declaration) { "${it.element.containingFile.name}:${it.element.textOffset}" }
     }
 }

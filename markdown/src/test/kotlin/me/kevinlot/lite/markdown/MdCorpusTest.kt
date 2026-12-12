@@ -30,13 +30,7 @@ class MdCorpusTest : MdTestCase() {
                 }
             }
         }
-        LiteCorpus.writeTargets(
-            "LITE_MD_TARGETS",
-        ) {
-            files.flatMap { f ->
-                LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty()
-            }
-        }
+        LiteCorpus.writeTargets("LITE_MD_TARGETS", project, files)
         println("md corpus: ${files.size} files, $resolved/$local local links resolved\n" + misses.take(20).joinToString("\n"))
     }
 }

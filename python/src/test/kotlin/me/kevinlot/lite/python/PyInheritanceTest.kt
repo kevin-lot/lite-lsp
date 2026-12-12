@@ -8,6 +8,7 @@ import com.intellij.psi.search.searches.DefinitionsScopedSearch
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.PsiTestUtil
+import me.kevinlot.lite.core.implementations
 import me.kevinlot.lite.python.psi.PyClass
 import me.kevinlot.lite.python.psi.PyNamedDecl
 import me.kevinlot.lite.python.resolve.PyEnvironments
@@ -245,9 +246,7 @@ class PyInheritanceTest : PyTestCase() {
 
     private fun file(path: String): PsiFile = requireNotNull(psiManager.findFile(myFixture.findFileInTempDir(path)))
 
-    private fun implementations(element: PsiElement): List<String> {
-        return DefinitionsScopedSearch.search(element).findAll().map { it.text.substringBefore(':').trim() }.sorted()
-    }
+    private fun implementations(element: PsiElement): List<String> = implementations(element) { it.text.substringBefore(':').trim() }
 
     private fun owners(elements: Collection<PsiElement>): List<String> {
         return elements.map { PsiTreeUtil.getParentOfType(it, PyClass::class.java)?.name.orEmpty() }.sorted()

@@ -9,6 +9,7 @@ import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.implementations
 import me.kevinlot.lite.rust.psi.RsElementTypes
 import me.kevinlot.lite.rust.psi.RsImplItem
 import me.kevinlot.lite.rust.psi.RsNamedElement
@@ -276,9 +277,7 @@ class RsInheritanceTest : BasePlatformTestCase() {
 
     private fun header(element: PsiElement): String = (element as? RsImplItem)?.header ?: element.text.substringBefore('{').trim()
 
-    private fun implementations(element: PsiElement): List<String> {
-        return DefinitionsScopedSearch.search(element).findAll().map(::header).sorted()
-    }
+    private fun implementations(element: PsiElement): List<String> = implementations(element, ::header)
 
     /** `impl header :: item`, to tell the items of one impl block from another's. */
     private fun memberImplementations(element: PsiElement): List<String> {

@@ -5,9 +5,9 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.PsiPolyVariantReference
-import com.intellij.psi.search.searches.DefinitionsScopedSearch
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.implementations
 import me.kevinlot.lite.typescript.psi.TsClass
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
 
@@ -180,7 +180,7 @@ class TsInheritanceTest : TsTestCase() {
         assertEquals(listOf("DbRepo.find"), overrides.filterIsInstance<TsNamedDecl>().map(::label))
     }
 
-    private fun implementations(element: PsiElement): List<String> = DefinitionsScopedSearch.search(element).findAll().map(::label).sorted()
+    private fun implementations(element: PsiElement): List<String> = implementations(element, ::label)
 
     private fun implFile(): PsiFile = myFixture.configureFromTempProjectFile("impl.ts")
 

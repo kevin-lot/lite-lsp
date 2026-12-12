@@ -1,12 +1,11 @@
 package me.kevinlot.lite.rust
 
-import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.LocalSearchScope
-import com.intellij.psi.search.SearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import me.kevinlot.lite.core.usages
 import me.kevinlot.lite.rust.psi.RsElementTypes
 import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.RsPatBinding
@@ -51,9 +50,4 @@ class RsFindUsagesTest : BasePlatformTestCase() {
         myFixture.addFileToProject("src/b.rs", "fn g() { crate::util::helper(); }")
         return util.descendant(RsElementTypes.FUNCTION) as RsNamedElement
     }
-
-    private fun usages(
-        target: PsiNamedElement,
-        scope: SearchScope,
-    ): List<String> = ReferencesSearch.search(target, scope).findAll().map { it.element.containingFile.name }.sorted()
 }

@@ -21,14 +21,8 @@ class PyCorpusTest : PyTestCase() {
         ) {
             it.extension == "py"
         }
-        val broken = files.mapNotNull { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.firstError(it) } }
-        LiteCorpus.writeTargets(
-            "LITE_PYTHON_TARGETS",
-        ) {
-            files.flatMap { f ->
-                LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty()
-            }
-        }
+        val broken = LiteCorpus.firstErrors(project, files)
+        LiteCorpus.writeTargets("LITE_PYTHON_TARGETS", project, files)
         println("python corpus: ${files.size - broken.size}/${files.size} files without errors\n" + broken.take(15).joinToString("\n"))
         assertTrue(broken.size * 100 <= files.size)
     }

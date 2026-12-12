@@ -4,9 +4,10 @@ import com.intellij.codeInsight.navigation.actions.GotoDeclarationAction
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiPolyVariantReference
-import com.intellij.psi.search.searches.DefinitionsScopedSearch
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.implementations
+import me.kevinlot.lite.core.named
 
 /** Go to Implementation, and the overrides: click, Find Usages, rename. */
 class ScalaInheritanceTest : ScalaTestCase() {
@@ -251,11 +252,7 @@ class ScalaInheritanceTest : ScalaTestCase() {
     }
 
     private fun implementations(element: PsiElement): List<String> {
-        return DefinitionsScopedSearch
-            .search(element)
-            .findAll()
-            .map { it.text.substringBefore('{').substringBefore('=').substringBefore('\n').trim() }
-            .sorted()
+        return implementations(element) { it.text.substringBefore('{').substringBefore('=').substringBefore('\n').trim() }
     }
 
     private fun implFile(): PsiFile = myFixture.configureFromTempProjectFile("src/impl/Impl.scala")
