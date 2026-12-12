@@ -38,7 +38,7 @@ shell/      Shell (sh, bash, zsh): declarations and references chosen by node ty
             `local x`, `read x`), resolve, sourced scripts
             shell/src/upstream/java + src/main/grammars: lexer/grammar imported from intellij-community (do not edit)
 markdown/   Markdown: line lexer, links/anchors/definitions, code blocks injected with the Lite language of their fence,
-            preview (intellij-markdown → HTML → Swing, beside the editor), Mermaid blocks drawn with Java2D
+            preview (intellij-markdown → HTML → Swing, beside the editor: LitePreview of core, as the CSV table), Mermaid blocks drawn with Java2D
 protobuf/   Protocol Buffers: PSI over the imported grammar, protoc-style package/scope resolution, imports
             protobuf/src/upstream/java + src/main/grammars: lexer/grammar imported from protoeditor (do not edit)
 terminal/   keys the IDE's terminal keeps from its program (Cmd+arrows on macOS, Ctrl+A/B/R/W): the event queue and a key listener on the Terminal plugin's views
