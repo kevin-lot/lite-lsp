@@ -6,12 +6,10 @@
 package me.kevinlot.lite.typescript.angular
 
 import com.intellij.extapi.psi.ASTWrapperPsiElement
-import com.intellij.extapi.psi.PsiFileBase
 import com.intellij.icons.AllIcons
 import com.intellij.lang.ASTNode
 import com.intellij.lang.Language
 import com.intellij.lang.LanguageParserDefinitions
-import com.intellij.lang.ParserDefinition
 import com.intellij.lang.PsiBuilder
 import com.intellij.lang.PsiParser
 import com.intellij.lang.html.HTMLLanguage
@@ -26,7 +24,6 @@ import com.intellij.openapi.editor.highlighter.EditorHighlighter
 import com.intellij.openapi.fileTypes.EditorHighlighterProvider
 import com.intellij.openapi.fileTypes.FileType
 import com.intellij.openapi.fileTypes.LanguageFileType
-import com.intellij.openapi.fileTypes.SyntaxHighlighter
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
 import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
 import com.intellij.openapi.fileTypes.TemplateLanguageFileType
@@ -36,7 +33,6 @@ import com.intellij.psi.FileViewProvider
 import com.intellij.psi.FileViewProviderFactory
 import com.intellij.psi.LiteralTextEscaper
 import com.intellij.psi.MultiplePsiFilesPerDocumentFileViewProvider
-import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiLanguageInjectionHost
 import com.intellij.psi.PsiManager
@@ -50,6 +46,9 @@ import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.OuterLanguageElementType
 import com.intellij.psi.tree.TokenSet
+import me.kevinlot.lite.core.LiteFile
+import me.kevinlot.lite.core.LiteHighlighterFactory
+import me.kevinlot.lite.core.LiteParserDefinition
 import javax.swing.Icon
 
 /** The HTML between the template syntax keeps the colors of HTML. */
@@ -70,11 +69,7 @@ class AngularEditorHighlighterProvider : EditorHighlighterProvider {
 
 class AngularFile(
     viewProvider: FileViewProvider,
-) : PsiFileBase(viewProvider, AngularLanguage) {
-    override fun getFileType(): FileType = AngularFileType
-
-    override fun toString(): String = "Angular template"
-}
+) : LiteFile(viewProvider, AngularLanguage, AngularFileType, "Angular template")
 
 /** An expression of the template, read as TypeScript (see [AngularInjector]). */
 class AngularFragment(
@@ -108,12 +103,7 @@ class AngularHighlighter : SyntaxHighlighterBase() {
     }
 }
 
-class AngularHighlighterFactory : SyntaxHighlighterFactory() {
-    override fun getSyntaxHighlighter(
-        project: Project?,
-        virtualFile: VirtualFile?,
-    ): SyntaxHighlighter = AngularHighlighter()
-}
+class AngularHighlighterFactory : LiteHighlighterFactory(::AngularHighlighter)
 
 /** HTML until `{{` or a block keyword; the state says what the template syntax expects next. */
 class AngularLexer : LexerBase() {
@@ -278,21 +268,15 @@ class AngularParser : PsiParser {
     }
 }
 
-class AngularParserDefinition : ParserDefinition {
-    override fun createElement(node: ASTNode): PsiElement = AngularFragment(node)
-
-    override fun createFile(viewProvider: FileViewProvider): PsiFile = AngularFile(viewProvider)
-
-    override fun createLexer(project: Project?): Lexer = AngularLexer()
-
-    override fun createParser(project: Project?): PsiParser = AngularParser()
-
-    override fun getCommentTokens(): TokenSet = TokenSet.EMPTY
-
-    override fun getFileNodeType(): IFileElementType = AngularTokens.FILE
-
-    override fun getStringLiteralElements(): TokenSet = TokenSet.EMPTY
-}
+class AngularParserDefinition :
+    LiteParserDefinition(
+        comments = TokenSet.EMPTY,
+        element = ::AngularFragment,
+        file = ::AngularFile,
+        fileNode = AngularTokens.FILE,
+        lexer = ::AngularLexer,
+        parser = ::AngularParser,
+    )
 
 class AngularViewProvider(
     manager: PsiManager,

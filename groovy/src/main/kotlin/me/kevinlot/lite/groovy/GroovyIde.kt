@@ -2,23 +2,20 @@ package me.kevinlot.lite.groovy
 
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
-import com.intellij.lang.refactoring.RefactoringSupportProvider
 import com.intellij.lexer.Lexer
 import com.intellij.openapi.editor.colors.TextAttributesKey
-import com.intellij.openapi.editor.colors.TextAttributesKey.createTextAttributesKey
-import com.intellij.openapi.fileTypes.SyntaxHighlighter
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
-import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
-import com.intellij.openapi.project.Project
-import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteBraceMatcher
 import me.kevinlot.lite.core.LiteCStyleCommenter
+import me.kevinlot.lite.core.LiteColors
 import me.kevinlot.lite.core.LiteFindUsagesProvider
+import me.kevinlot.lite.core.LiteHighlighterFactory
 import me.kevinlot.lite.core.LiteNamesValidator
+import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.groovy.upstream.lexer.GroovyLexer
@@ -94,17 +91,11 @@ class GroovyHighlightingAnnotator : Annotator {
 
 class GroovyNamesValidator : LiteNamesValidator(GroovyTokens.KEYWORDS.types.map { it.toString() }.toSet())
 
-class GroovyRefactoringSupportProvider : RefactoringSupportProvider() {
-    override fun isInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = element is GroovyVariable && element.useScope is LocalSearchScope
-
-    override fun isMemberInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = element is GroovyNamed || element is GroovyNameRef
-}
+class GroovyRefactoringSupportProvider :
+    LiteRefactoringSupport(
+        local = { it is GroovyVariable && it.useScope is LocalSearchScope },
+        member = { it is GroovyNamed || it is GroovyNameRef },
+    )
 
 class GroovySyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = GroovyLexer()
@@ -131,37 +122,27 @@ class GroovySyntaxHighlighter : SyntaxHighlighterBase() {
     }
 }
 
-class GroovySyntaxHighlighterFactory : SyntaxHighlighterFactory() {
-    override fun getSyntaxHighlighter(
-        project: Project?,
-        virtualFile: VirtualFile?,
-    ): SyntaxHighlighter = GroovySyntaxHighlighter()
-}
+class GroovySyntaxHighlighterFactory : LiteHighlighterFactory(::GroovySyntaxHighlighter)
 
-object GroovyColors {
-    val KEYWORD = key("GROOVY_KEYWORD", C.KEYWORD)
-    val LINE_COMMENT = key("GROOVY_LINE_COMMENT", C.LINE_COMMENT)
-    val BLOCK_COMMENT = key("GROOVY_BLOCK_COMMENT", C.BLOCK_COMMENT)
-    val DOC_COMMENT = key("GROOVY_DOC_COMMENT", C.DOC_COMMENT)
-    val STRING = key("GROOVY_STRING", C.STRING)
-    val INTERPOLATION = key("GROOVY_INTERPOLATION", C.VALID_STRING_ESCAPE)
-    val NUMBER = key("GROOVY_NUMBER", C.NUMBER)
-    val OPERATOR = key("GROOVY_OPERATOR", C.OPERATION_SIGN)
-    val BRACES = key("GROOVY_BRACES", C.BRACES)
-    val PARENS = key("GROOVY_PARENS", C.PARENTHESES)
-    val BRACKETS = key("GROOVY_BRACKETS", C.BRACKETS)
-    val ANNOTATION = key("GROOVY_ANNOTATION", C.METADATA)
-    val CLASS = key("GROOVY_CLASS", C.CLASS_NAME)
-    val TYPE = key("GROOVY_TYPE", C.CLASS_REFERENCE)
-    val FUNCTION_DECL = key("GROOVY_FUNCTION_DECL", C.FUNCTION_DECLARATION)
-    val FUNCTION_CALL = key("GROOVY_FUNCTION_CALL", C.FUNCTION_CALL)
-    val PARAMETER = key("GROOVY_PARAMETER", C.PARAMETER)
-    val FIELD = key("GROOVY_FIELD", C.INSTANCE_FIELD)
-    val CONSTANT = key("GROOVY_CONSTANT", C.CONSTANT)
-    val LABEL = key("GROOVY_LABEL", C.LABEL)
-
-    private fun key(
-        n: String,
-        f: TextAttributesKey,
-    ) = createTextAttributesKey(n, f)
+object GroovyColors : LiteColors("GROOVY") {
+    val KEYWORD = key("KEYWORD", C.KEYWORD)
+    val LINE_COMMENT = key("LINE_COMMENT", C.LINE_COMMENT)
+    val BLOCK_COMMENT = key("BLOCK_COMMENT", C.BLOCK_COMMENT)
+    val DOC_COMMENT = key("DOC_COMMENT", C.DOC_COMMENT)
+    val STRING = key("STRING", C.STRING)
+    val INTERPOLATION = key("INTERPOLATION", C.VALID_STRING_ESCAPE)
+    val NUMBER = key("NUMBER", C.NUMBER)
+    val OPERATOR = key("OPERATOR", C.OPERATION_SIGN)
+    val BRACES = key("BRACES", C.BRACES)
+    val PARENS = key("PARENS", C.PARENTHESES)
+    val BRACKETS = key("BRACKETS", C.BRACKETS)
+    val ANNOTATION = key("ANNOTATION", C.METADATA)
+    val CLASS = key("CLASS", C.CLASS_NAME)
+    val TYPE = key("TYPE", C.CLASS_REFERENCE)
+    val FUNCTION_DECL = key("FUNCTION_DECL", C.FUNCTION_DECLARATION)
+    val FUNCTION_CALL = key("FUNCTION_CALL", C.FUNCTION_CALL)
+    val PARAMETER = key("PARAMETER", C.PARAMETER)
+    val FIELD = key("FIELD", C.INSTANCE_FIELD)
+    val CONSTANT = key("CONSTANT", C.CONSTANT)
+    val LABEL = key("LABEL", C.LABEL)
 }

@@ -1,18 +1,13 @@
 package me.kevinlot.lite.qml.parser
 
 import com.intellij.lang.ASTNode
-import com.intellij.lang.ParserDefinition
 import com.intellij.lang.PsiBuilder
 import com.intellij.lang.PsiBuilderFactory
-import com.intellij.lang.PsiParser
-import com.intellij.lexer.Lexer
-import com.intellij.openapi.project.Project
-import com.intellij.psi.FileViewProvider
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiFile
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.TokenSet
+import me.kevinlot.lite.core.LiteParserDefinition
 import me.kevinlot.lite.qml.QmlFile
 import me.kevinlot.lite.qml.QmlLanguage
 import me.kevinlot.lite.qml.psi.QmlPsiFactoryImpl
@@ -358,26 +353,24 @@ class QmlParser : TsParser(jsx = false) {
     }
 }
 
-class QmlParserDefinition : ParserDefinition {
-    /** QML nodes get QML PSI; the embedded JavaScript gets the TypeScript/JavaScript PSI. */
-    override fun createElement(node: ASTNode): PsiElement {
-        if (node.elementType is QmlElementType) return QmlPsiFactoryImpl.create(node)
-        return TsPsiFactoryImpl.create(node)
+class QmlParserDefinition :
+    LiteParserDefinition(
+        comments = T.COMMENTS,
+        element = ::createElement,
+        file = ::QmlFile,
+        fileNode = QmlFileElementType,
+        lexer = { TsLexer(jsx = false) },
+        parser = ::QmlParser,
+        strings = T.STRINGS,
+        whitespaces = T.WHITESPACES,
+    ) {
+    private companion object {
+        /** QML nodes get QML PSI; the embedded JavaScript gets the TypeScript/JavaScript PSI. */
+        private fun createElement(node: ASTNode): PsiElement {
+            if (node.elementType is QmlElementType) return QmlPsiFactoryImpl.create(node)
+            return TsPsiFactoryImpl.create(node)
+        }
     }
-
-    override fun createFile(viewProvider: FileViewProvider): PsiFile = QmlFile(viewProvider)
-
-    override fun createLexer(project: Project?): Lexer = TsLexer(jsx = false)
-
-    override fun createParser(project: Project?): PsiParser = QmlParser()
-
-    override fun getCommentTokens(): TokenSet = T.COMMENTS
-
-    override fun getFileNodeType(): IFileElementType = QmlFileElementType
-
-    override fun getStringLiteralElements(): TokenSet = T.STRINGS
-
-    override fun getWhitespaceTokens(): TokenSet = T.WHITESPACES
 }
 
 object QmlElementTypes {

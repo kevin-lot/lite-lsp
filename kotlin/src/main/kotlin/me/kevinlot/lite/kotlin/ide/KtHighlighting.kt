@@ -5,18 +5,15 @@ import com.intellij.lang.annotation.Annotator
 import com.intellij.lexer.Lexer
 import com.intellij.openapi.editor.HighlighterColors
 import com.intellij.openapi.editor.colors.TextAttributesKey
-import com.intellij.openapi.editor.colors.TextAttributesKey.createTextAttributesKey
-import com.intellij.openapi.fileTypes.SyntaxHighlighter
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
-import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
-import com.intellij.openapi.project.Project
-import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteBraceMatcher
 import me.kevinlot.lite.core.LiteCStyleCommenter
+import me.kevinlot.lite.core.LiteColors
+import me.kevinlot.lite.core.LiteHighlighterFactory
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtEnumEntry
@@ -115,43 +112,33 @@ class KtSyntaxHighlighter : SyntaxHighlighterBase() {
     }
 }
 
-class KtSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
-    override fun getSyntaxHighlighter(
-        project: Project?,
-        virtualFile: VirtualFile?,
-    ): SyntaxHighlighter = KtSyntaxHighlighter()
-}
+class KtSyntaxHighlighterFactory : LiteHighlighterFactory(::KtSyntaxHighlighter)
 
-object KtColors {
-    val KEYWORD = key("KT_KEYWORD", C.KEYWORD)
-    val NUMBER = key("KT_NUMBER", C.NUMBER)
-    val STRING = key("KT_STRING", C.STRING)
-    val ESCAPE = key("KT_ESCAPE", C.VALID_STRING_ESCAPE)
-    val TEMPLATE = key("KT_TEMPLATE", C.KEYWORD)
-    val LINE_COMMENT = key("KT_LINE_COMMENT", C.LINE_COMMENT)
-    val BLOCK_COMMENT = key("KT_BLOCK_COMMENT", C.BLOCK_COMMENT)
-    val DOC_COMMENT = key("KT_DOC_COMMENT", C.DOC_COMMENT)
-    val OPERATOR = key("KT_OPERATOR", C.OPERATION_SIGN)
-    val BRACES = key("KT_BRACES", C.BRACES)
-    val BRACKETS = key("KT_BRACKETS", C.BRACKETS)
-    val PARENTHESES = key("KT_PARENTHESES", C.PARENTHESES)
-    val COMMA = key("KT_COMMA", C.COMMA)
-    val DOT = key("KT_DOT", C.DOT)
-    val SEMICOLON = key("KT_SEMICOLON", C.SEMICOLON)
-    val BAD_CHAR = key("KT_BAD_CHAR", HighlighterColors.BAD_CHARACTER)
-    val LABEL = key("KT_LABEL", C.LABEL)
+object KtColors : LiteColors("KT") {
+    val KEYWORD = key("KEYWORD", C.KEYWORD)
+    val NUMBER = key("NUMBER", C.NUMBER)
+    val STRING = key("STRING", C.STRING)
+    val ESCAPE = key("ESCAPE", C.VALID_STRING_ESCAPE)
+    val TEMPLATE = key("TEMPLATE", C.KEYWORD)
+    val LINE_COMMENT = key("LINE_COMMENT", C.LINE_COMMENT)
+    val BLOCK_COMMENT = key("BLOCK_COMMENT", C.BLOCK_COMMENT)
+    val DOC_COMMENT = key("DOC_COMMENT", C.DOC_COMMENT)
+    val OPERATOR = key("OPERATOR", C.OPERATION_SIGN)
+    val BRACES = key("BRACES", C.BRACES)
+    val BRACKETS = key("BRACKETS", C.BRACKETS)
+    val PARENTHESES = key("PARENTHESES", C.PARENTHESES)
+    val COMMA = key("COMMA", C.COMMA)
+    val DOT = key("DOT", C.DOT)
+    val SEMICOLON = key("SEMICOLON", C.SEMICOLON)
+    val BAD_CHAR = key("BAD_CHAR", HighlighterColors.BAD_CHARACTER)
+    val LABEL = key("LABEL", C.LABEL)
 
-    val CLASS = key("KT_CLASS", C.CLASS_NAME)
-    val TYPE_PARAMETER = key("KT_TYPE_PARAMETER", C.CLASS_REFERENCE)
-    val FUNCTION_DECL = key("KT_FUNCTION_DECL", C.FUNCTION_DECLARATION)
-    val FUNCTION_CALL = key("KT_FUNCTION_CALL", C.FUNCTION_CALL)
-    val PROPERTY = key("KT_PROPERTY", C.INSTANCE_FIELD)
-    val PARAMETER = key("KT_PARAMETER", C.PARAMETER)
-    val ANNOTATION = key("KT_ANNOTATION", C.METADATA)
-    val CONSTANT = key("KT_CONSTANT", C.CONSTANT)
-
-    private fun key(
-        name: String,
-        fallback: TextAttributesKey,
-    ) = createTextAttributesKey(name, fallback)
+    val CLASS = key("CLASS", C.CLASS_NAME)
+    val TYPE_PARAMETER = key("TYPE_PARAMETER", C.CLASS_REFERENCE)
+    val FUNCTION_DECL = key("FUNCTION_DECL", C.FUNCTION_DECLARATION)
+    val FUNCTION_CALL = key("FUNCTION_CALL", C.FUNCTION_CALL)
+    val PROPERTY = key("PROPERTY", C.INSTANCE_FIELD)
+    val PARAMETER = key("PARAMETER", C.PARAMETER)
+    val ANNOTATION = key("ANNOTATION", C.METADATA)
+    val CONSTANT = key("CONSTANT", C.CONSTANT)
 }

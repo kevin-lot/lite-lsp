@@ -2,15 +2,9 @@ package me.kevinlot.lite.scala
 
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
-import com.intellij.lang.refactoring.RefactoringSupportProvider
 import com.intellij.lexer.Lexer
 import com.intellij.openapi.editor.colors.TextAttributesKey
-import com.intellij.openapi.editor.colors.TextAttributesKey.createTextAttributesKey
-import com.intellij.openapi.fileTypes.SyntaxHighlighter
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
-import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
-import com.intellij.openapi.project.Project
-import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.SearchScope
@@ -19,8 +13,11 @@ import com.intellij.psi.tree.TokenSet
 import com.intellij.refactoring.rename.RenamePsiElementProcessor
 import me.kevinlot.lite.core.LiteBraceMatcher
 import me.kevinlot.lite.core.LiteCStyleCommenter
+import me.kevinlot.lite.core.LiteColors
 import me.kevinlot.lite.core.LiteFindUsagesProvider
+import me.kevinlot.lite.core.LiteHighlighterFactory
 import me.kevinlot.lite.core.LiteNamesValidator
+import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.core.isA
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
@@ -114,17 +111,11 @@ class ScalaNamesValidator : LiteNamesValidator(T.KEYWORDS.keys) {
     override fun unescape(name: String): String = unquoted(name)
 }
 
-class ScalaRefactoringSupportProvider : RefactoringSupportProvider() {
-    override fun isInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = element is ScalaVariable && element.useScope is LocalSearchScope
-
-    override fun isMemberInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = element is ScalaNamed
-}
+class ScalaRefactoringSupportProvider :
+    LiteRefactoringSupport(
+        local = { it is ScalaVariable && it.useScope is LocalSearchScope },
+        member = { it is ScalaNamed },
+    )
 
 /** A class and its companion object share their name: renaming one renames the other. */
 class ScalaRenameProcessor : RenamePsiElementProcessor() {
@@ -162,36 +153,26 @@ class ScalaSyntaxHighlighter : SyntaxHighlighterBase() {
     }
 }
 
-class ScalaSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
-    override fun getSyntaxHighlighter(
-        project: Project?,
-        virtualFile: VirtualFile?,
-    ): SyntaxHighlighter = ScalaSyntaxHighlighter()
-}
+class ScalaSyntaxHighlighterFactory : LiteHighlighterFactory(::ScalaSyntaxHighlighter)
 
-object ScalaColors {
-    val KEYWORD = key("SCALA_KEYWORD", C.KEYWORD)
-    val LINE_COMMENT = key("SCALA_LINE_COMMENT", C.LINE_COMMENT)
-    val BLOCK_COMMENT = key("SCALA_BLOCK_COMMENT", C.BLOCK_COMMENT)
-    val DOC_COMMENT = key("SCALA_DOC_COMMENT", C.DOC_COMMENT)
-    val STRING = key("SCALA_STRING", C.STRING)
-    val INTERPOLATION = key("SCALA_INTERPOLATION", C.VALID_STRING_ESCAPE)
-    val NUMBER = key("SCALA_NUMBER", C.NUMBER)
-    val OPERATOR = key("SCALA_OPERATOR", C.OPERATION_SIGN)
-    val BRACES = key("SCALA_BRACES", C.BRACES)
-    val PARENS = key("SCALA_PARENS", C.PARENTHESES)
-    val BRACKETS = key("SCALA_BRACKETS", C.BRACKETS)
-    val ANNOTATION = key("SCALA_ANNOTATION", C.METADATA)
-    val CLASS = key("SCALA_CLASS", C.CLASS_NAME)
-    val TYPE = key("SCALA_TYPE", C.CLASS_REFERENCE)
-    val FUNCTION_DECL = key("SCALA_FUNCTION_DECL", C.FUNCTION_DECLARATION)
-    val FUNCTION_CALL = key("SCALA_FUNCTION_CALL", C.FUNCTION_CALL)
-    val PARAMETER = key("SCALA_PARAMETER", C.PARAMETER)
-    val FIELD = key("SCALA_FIELD", C.INSTANCE_FIELD)
-    val CONSTANT = key("SCALA_CONSTANT", C.CONSTANT)
-
-    private fun key(
-        n: String,
-        f: TextAttributesKey,
-    ) = createTextAttributesKey(n, f)
+object ScalaColors : LiteColors("SCALA") {
+    val KEYWORD = key("KEYWORD", C.KEYWORD)
+    val LINE_COMMENT = key("LINE_COMMENT", C.LINE_COMMENT)
+    val BLOCK_COMMENT = key("BLOCK_COMMENT", C.BLOCK_COMMENT)
+    val DOC_COMMENT = key("DOC_COMMENT", C.DOC_COMMENT)
+    val STRING = key("STRING", C.STRING)
+    val INTERPOLATION = key("INTERPOLATION", C.VALID_STRING_ESCAPE)
+    val NUMBER = key("NUMBER", C.NUMBER)
+    val OPERATOR = key("OPERATOR", C.OPERATION_SIGN)
+    val BRACES = key("BRACES", C.BRACES)
+    val PARENS = key("PARENS", C.PARENTHESES)
+    val BRACKETS = key("BRACKETS", C.BRACKETS)
+    val ANNOTATION = key("ANNOTATION", C.METADATA)
+    val CLASS = key("CLASS", C.CLASS_NAME)
+    val TYPE = key("TYPE", C.CLASS_REFERENCE)
+    val FUNCTION_DECL = key("FUNCTION_DECL", C.FUNCTION_DECLARATION)
+    val FUNCTION_CALL = key("FUNCTION_CALL", C.FUNCTION_CALL)
+    val PARAMETER = key("PARAMETER", C.PARAMETER)
+    val FIELD = key("FIELD", C.INSTANCE_FIELD)
+    val CONSTANT = key("CONSTANT", C.CONSTANT)
 }

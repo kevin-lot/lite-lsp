@@ -1,10 +1,10 @@
 package me.kevinlot.lite.kotlin.ide
 
-import com.intellij.lang.refactoring.RefactoringSupportProvider
 import com.intellij.psi.PsiElement
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteFindUsagesProvider
 import me.kevinlot.lite.core.LiteNamesValidator
+import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.kotlin.parser.KtParserDefinition
 import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtDestructuringEntry
@@ -49,18 +49,8 @@ class KtNamesValidator : LiteNamesValidator(KtNames.KEYWORDS) {
     override fun unescape(name: String): String = name.removeSurrounding("`")
 }
 
-class KtRefactoringSupportProvider : RefactoringSupportProvider() {
-    override fun isInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ): Boolean {
-        return (element is KtProperty && element.isLocal) ||
-            element is KtDestructuringEntry ||
-            (element is KtParameter && element.parent?.parent !is KtClass)
-    }
-
-    override fun isMemberInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ): Boolean = element is KtNamedDeclaration
-}
+class KtRefactoringSupportProvider :
+    LiteRefactoringSupport(
+        local = { (it is KtProperty && it.isLocal) || it is KtDestructuringEntry || (it is KtParameter && it.parent?.parent !is KtClass) },
+        member = { it is KtNamedDeclaration },
+    )

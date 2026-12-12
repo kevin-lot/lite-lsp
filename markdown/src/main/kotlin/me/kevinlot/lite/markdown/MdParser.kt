@@ -1,17 +1,12 @@
 package me.kevinlot.lite.markdown
 
 import com.intellij.lang.ASTNode
-import com.intellij.lang.ParserDefinition
 import com.intellij.lang.PsiBuilder
 import com.intellij.lang.PsiParser
-import com.intellij.lexer.Lexer
-import com.intellij.openapi.project.Project
-import com.intellij.psi.FileViewProvider
-import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiFile
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.TokenSet
+import me.kevinlot.lite.core.LiteParserDefinition
 import me.kevinlot.lite.markdown.MdTokens as T
 
 private val E = MdElementTypes
@@ -215,23 +210,16 @@ class MdParser : PsiParser {
     }
 }
 
-class MdParserDefinition : ParserDefinition {
-    override fun createElement(node: ASTNode): PsiElement = MdPsiFactoryImpl.create(node)
-
-    override fun createFile(viewProvider: FileViewProvider): PsiFile = MdFile(viewProvider)
-
-    override fun createLexer(project: Project?): Lexer = MdLexer()
-
-    override fun createParser(project: Project?): PsiParser = MdParser()
-
-    override fun getCommentTokens(): TokenSet = T.COMMENTS
-
-    override fun getFileNodeType(): IFileElementType = E.FILE
-
-    override fun getStringLiteralElements(): TokenSet = TokenSet.EMPTY
-
-    override fun getWhitespaceTokens(): TokenSet = T.WHITESPACES
-}
+class MdParserDefinition :
+    LiteParserDefinition(
+        comments = T.COMMENTS,
+        element = MdPsiFactoryImpl::create,
+        file = ::MdFile,
+        fileNode = E.FILE,
+        lexer = ::MdLexer,
+        parser = ::MdParser,
+        whitespaces = T.WHITESPACES,
+    )
 
 object MdElementTypes {
     val FILE = IFileElementType("LITE_MARKDOWN_FILE", MdLanguage)

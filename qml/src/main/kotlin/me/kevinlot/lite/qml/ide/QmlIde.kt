@@ -2,19 +2,15 @@ package me.kevinlot.lite.qml.ide
 
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
-import com.intellij.lang.refactoring.RefactoringSupportProvider
-import com.intellij.openapi.editor.colors.TextAttributesKey
-import com.intellij.openapi.editor.colors.TextAttributesKey.createTextAttributesKey
-import com.intellij.openapi.fileTypes.SyntaxHighlighter
-import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
-import com.intellij.openapi.project.Project
-import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteBraceMatcher
 import me.kevinlot.lite.core.LiteCStyleCommenter
+import me.kevinlot.lite.core.LiteColors
 import me.kevinlot.lite.core.LiteFindUsagesProvider
+import me.kevinlot.lite.core.LiteHighlighterFactory
+import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.qml.psi.QmlElement
 import me.kevinlot.lite.qml.psi.QmlNamed
@@ -87,37 +83,21 @@ class QmlHighlightingAnnotator : Annotator {
 
 class QmlNamesValidator : TsNamesValidator()
 
-class QmlRefactoringSupportProvider : RefactoringSupportProvider() {
-    override fun isInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = element is QmlNamed && element.useScope is LocalSearchScope
-
-    override fun isMemberInplaceRenameAvailable(
-        element: PsiElement,
-        context: PsiElement?,
-    ) = element is QmlNamed
-}
+class QmlRefactoringSupportProvider :
+    LiteRefactoringSupport(
+        local = { it is QmlNamed && it.useScope is LocalSearchScope },
+        member = { it is QmlNamed },
+    )
 
 /** The JavaScript lexer colors QML too (same tokens); the annotator adds the QML structure. */
-class QmlSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
-    override fun getSyntaxHighlighter(
-        project: Project?,
-        virtualFile: VirtualFile?,
-    ): SyntaxHighlighter = TsSyntaxHighlighter(jsx = false)
-}
+class QmlSyntaxHighlighterFactory : LiteHighlighterFactory({ TsSyntaxHighlighter(jsx = false) })
 
-object QmlColors {
-    val KEYWORD = key("QML_KEYWORD", C.KEYWORD)
-    val TYPE = key("QML_TYPE", C.CLASS_NAME)
-    val ID = key("QML_ID", C.STATIC_FIELD)
-    val PROPERTY = key("QML_PROPERTY", C.INSTANCE_FIELD)
-    val HANDLER = key("QML_HANDLER", C.INSTANCE_METHOD)
-    val SIGNAL = key("QML_SIGNAL", C.FUNCTION_DECLARATION)
-    val MODULE = key("QML_MODULE", C.IDENTIFIER)
-
-    private fun key(
-        n: String,
-        f: TextAttributesKey,
-    ) = createTextAttributesKey(n, f)
+object QmlColors : LiteColors("QML") {
+    val KEYWORD = key("KEYWORD", C.KEYWORD)
+    val TYPE = key("TYPE", C.CLASS_NAME)
+    val ID = key("ID", C.STATIC_FIELD)
+    val PROPERTY = key("PROPERTY", C.INSTANCE_FIELD)
+    val HANDLER = key("HANDLER", C.INSTANCE_METHOD)
+    val SIGNAL = key("SIGNAL", C.FUNCTION_DECLARATION)
+    val MODULE = key("MODULE", C.IDENTIFIER)
 }

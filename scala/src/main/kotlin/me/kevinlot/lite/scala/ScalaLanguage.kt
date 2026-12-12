@@ -1,25 +1,19 @@
 package me.kevinlot.lite.scala
 
-import com.intellij.extapi.psi.PsiFileBase
 import com.intellij.lang.Language
 import com.intellij.lexer.LexerBase
-import com.intellij.openapi.fileTypes.LanguageFileType
-import com.intellij.openapi.util.IconLoader
 import com.intellij.psi.FileViewProvider
 import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
-import javax.swing.Icon
+import me.kevinlot.lite.core.LiteFile
+import me.kevinlot.lite.core.LiteFileType
 
 private typealias T = ScalaTokens
 
 class ScalaFile(
     viewProvider: FileViewProvider,
-) : PsiFileBase(viewProvider, ScalaLanguage) {
-    override fun getFileType() = ScalaFileType
-
-    override fun toString(): String = "Scala file"
-}
+) : LiteFile(viewProvider, ScalaLanguage, ScalaFileType, "Scala file")
 
 /**
  * Scala lexer, after the language specification. A frame stack follows interpolated strings: text, `$name`, `${ … }` code.
@@ -370,19 +364,14 @@ class ScalaTokenType(
     debugName: String,
 ) : IElementType(debugName, ScalaLanguage)
 
-object ScalaFileType : LanguageFileType(ScalaLanguage) {
-    private val ICON: Icon by lazy { IconLoader.getIcon("/icons/scala.svg", ScalaFileType::class.java) }
-
-    override fun getDefaultExtension(): String = "scala"
-
-    override fun getDescription(): String = "Scala source, script or sbt build file"
-
-    override fun getDisplayName(): String = "Scala (Lite)"
-
-    override fun getIcon(): Icon = ICON
-
-    override fun getName(): String = "Scala (Lite)"
-}
+object ScalaFileType : LiteFileType(
+    ScalaLanguage,
+    description = "Scala source, script or sbt build file",
+    displayName = "Scala (Lite)",
+    extension = "scala",
+    icon = "/icons/scala.svg",
+    name = "Scala (Lite)",
+)
 
 /** Scala 2 and 3: sources, worksheets / scripts and sbt build files are one language. */
 object ScalaLanguage : Language("LiteScala") {

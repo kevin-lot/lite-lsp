@@ -6,10 +6,8 @@
 package me.kevinlot.lite.formats.infra
 
 import com.intellij.extapi.psi.ASTWrapperPsiElement
-import com.intellij.extapi.psi.PsiFileBase
 import com.intellij.lang.ASTNode
 import com.intellij.lang.Language
-import com.intellij.lang.ParserDefinition
 import com.intellij.lang.PsiBuilder
 import com.intellij.lang.PsiParser
 import com.intellij.lang.annotation.AnnotationHolder
@@ -19,7 +17,6 @@ import com.intellij.lexer.LexerBase
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors
 import com.intellij.openapi.editor.HighlighterColors
 import com.intellij.openapi.editor.colors.TextAttributesKey
-import com.intellij.openapi.fileTypes.LanguageFileType
 import com.intellij.openapi.fileTypes.SyntaxHighlighter
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
 import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
@@ -27,14 +24,15 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.FileViewProvider
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiFile
 import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.TokenSet
+import me.kevinlot.lite.core.LiteFile
+import me.kevinlot.lite.core.LiteFileType
+import me.kevinlot.lite.core.LiteParserDefinition
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.formats.Cat
-import javax.swing.Icon
 
 /** One color per field, so that the position tells minute from hour; the lexer alone cannot know the position. */
 class CronAnnotator : Annotator {
@@ -52,9 +50,7 @@ class CronAnnotator : Annotator {
 
 class CronFile(
     viewProvider: FileViewProvider,
-) : PsiFileBase(viewProvider, CronLanguage) {
-    override fun getFileType() = CronFileType
-}
+) : LiteFile(viewProvider, CronLanguage, CronFileType, "Cron file")
 
 class CronHighlighterFactory : SyntaxHighlighterFactory() {
     override fun getSyntaxHighlighter(
@@ -136,33 +132,18 @@ class CronParser : PsiParser {
     }
 }
 
-class CronParserDefinition : ParserDefinition {
-    override fun createElement(node: ASTNode): PsiElement = ASTWrapperPsiElement(node)
+class CronParserDefinition :
+    LiteParserDefinition(
+        comments = TokenSet.EMPTY,
+        element = ::ASTWrapperPsiElement,
+        file = ::CronFile,
+        fileNode = CronTokens.FILE,
+        lexer = ::CronLexer,
+        parser = ::CronParser,
+        whitespaces = TokenSet.EMPTY,
+    )
 
-    override fun createFile(viewProvider: FileViewProvider): PsiFile = CronFile(viewProvider)
-
-    override fun createLexer(project: Project?): Lexer = CronLexer()
-
-    override fun createParser(project: Project?): PsiParser = CronParser()
-
-    override fun getCommentTokens(): TokenSet = TokenSet.EMPTY
-
-    override fun getFileNodeType() = CronTokens.FILE
-
-    override fun getStringLiteralElements(): TokenSet = TokenSet.EMPTY
-
-    override fun getWhitespaceTokens(): TokenSet = TokenSet.EMPTY
-}
-
-object CronFileType : LanguageFileType(CronLanguage) {
-    override fun getDefaultExtension() = "cron"
-
-    override fun getDescription() = "Cron expression"
-
-    override fun getIcon(): Icon? = null
-
-    override fun getName() = "Cron (Lite)"
-}
+object CronFileType : LiteFileType(CronLanguage, description = "Cron expression", extension = "cron", name = "Cron (Lite)")
 
 object CronLanguage : Language("LiteCron") {
     override fun getDisplayName() = "Cron"

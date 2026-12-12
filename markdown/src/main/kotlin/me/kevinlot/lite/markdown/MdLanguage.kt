@@ -1,40 +1,29 @@
 package me.kevinlot.lite.markdown
 
-import com.intellij.extapi.psi.PsiFileBase
 import com.intellij.lang.Language
-import com.intellij.openapi.fileTypes.LanguageFileType
-import com.intellij.openapi.util.IconLoader
 import com.intellij.psi.FileViewProvider
 import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
-import javax.swing.Icon
+import me.kevinlot.lite.core.LiteFile
+import me.kevinlot.lite.core.LiteFileType
 
 class MdFile(
     viewProvider: FileViewProvider,
-) : PsiFileBase(viewProvider, MdLanguage) {
-    override fun getFileType() = MdFileType
-
-    override fun toString(): String = "Markdown file"
-}
+) : LiteFile(viewProvider, MdLanguage, MdFileType, "Markdown file")
 
 class MdTokenType(
     debugName: String,
 ) : IElementType(debugName, MdLanguage)
 
-object MdFileType : LanguageFileType(MdLanguage) {
-    private val ICON: Icon by lazy { IconLoader.getIcon("/icons/markdown.svg", MdFileType::class.java) }
-
-    override fun getDefaultExtension(): String = "md"
-
-    override fun getDescription(): String = "Markdown document"
-
-    override fun getDisplayName(): String = "Markdown"
-
-    override fun getIcon(): Icon = ICON
-
-    override fun getName(): String = "Markdown (Lite)"
-}
+object MdFileType : LiteFileType(
+    MdLanguage,
+    description = "Markdown document",
+    displayName = "Markdown",
+    extension = "md",
+    icon = "/icons/markdown.svg",
+    name = "Markdown (Lite)",
+)
 
 /** CommonMark + the GitHub extensions agents write (tables, task lists, strikethrough, front matter). */
 object MdLanguage : Language("LiteMarkdown") {

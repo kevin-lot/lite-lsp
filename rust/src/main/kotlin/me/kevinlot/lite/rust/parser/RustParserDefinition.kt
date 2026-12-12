@@ -1,16 +1,8 @@
 package me.kevinlot.lite.rust.parser
 
-import com.intellij.lang.ASTNode
-import com.intellij.lang.ParserDefinition
-import com.intellij.lang.PsiParser
 import com.intellij.lexer.FlexAdapter
-import com.intellij.lexer.Lexer
-import com.intellij.openapi.project.Project
-import com.intellij.psi.FileViewProvider
-import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiFile
 import com.intellij.psi.tree.IFileElementType
-import com.intellij.psi.tree.TokenSet
+import me.kevinlot.lite.core.LiteParserDefinition
 import me.kevinlot.lite.rust.RsFile
 import me.kevinlot.lite.rust.RsLanguage
 import me.kevinlot.lite.rust.lexer._RustLexer
@@ -21,7 +13,16 @@ import me.kevinlot.lite.rust.psi.RsTokenType
 
 class RsLexer : FlexAdapter(_RustLexer())
 
-class RustParserDefinition : ParserDefinition {
+class RustParserDefinition :
+    LiteParserDefinition(
+        comments = RS_COMMENTS,
+        element = RsPsi::create,
+        file = ::RsFile,
+        fileNode = FILE,
+        lexer = ::RsLexer,
+        parser = ::RustParser,
+        strings = RS_ALL_STRING_LITERALS,
+    ) {
     companion object {
         @JvmField val FILE = IFileElementType(RsLanguage)
 
@@ -37,18 +38,4 @@ class RustParserDefinition : ParserDefinition {
 
         @JvmField val OUTER_EOL_DOC_COMMENT = RsTokenType("<OUTER_EOL_DOC_COMMENT>")
     }
-
-    override fun createElement(node: ASTNode): PsiElement = RsPsi.create(node)
-
-    override fun createFile(viewProvider: FileViewProvider): PsiFile = RsFile(viewProvider)
-
-    override fun createLexer(project: Project?): Lexer = RsLexer()
-
-    override fun createParser(project: Project?): PsiParser = RustParser()
-
-    override fun getCommentTokens(): TokenSet = RS_COMMENTS
-
-    override fun getFileNodeType(): IFileElementType = FILE
-
-    override fun getStringLiteralElements(): TokenSet = RS_ALL_STRING_LITERALS
 }

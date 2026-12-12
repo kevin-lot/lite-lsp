@@ -2,7 +2,9 @@ package me.kevinlot.lite.core
 
 import com.intellij.lexer.EmptyLexer
 import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.editor.DefaultLanguageHighlighterColors
 import com.intellij.openapi.fileTypes.PlainTextFileType
+import com.intellij.openapi.fileTypes.PlainTextLanguage
 import com.intellij.openapi.fileTypes.UnknownFileType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
@@ -41,6 +43,14 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertEquals("//", cStyle.lineCommentPrefix)
         assertEquals("/*", cStyle.blockCommentPrefix)
         assertEquals("*/", cStyle.blockCommentSuffix)
+    }
+
+    fun `test a file type takes the display name of its language when it has none`() {
+        assertEquals("notes", NotesFileType.defaultExtension)
+        assertEquals("Notes", NotesFileType.description)
+        assertEquals(PlainTextLanguage.INSTANCE.displayName, NotesFileType.displayName)
+        assertNull(NotesFileType.icon)
+        assertEquals("Notes (Lite)", NotesFileType.name)
     }
 
     fun `test a manifest over the size limit is not read`() {
@@ -101,6 +111,14 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertEquals(1, value())
         psiManager.dropPsiCaches()
         assertEquals(2, value())
+    }
+
+    fun `test color keys keep the prefix of their language`() {
+        val colors = object : LiteColors("NOTES") {
+            val keyword = key("KEYWORD", DefaultLanguageHighlighterColors.KEYWORD)
+        }
+        assertEquals("NOTES_KEYWORD", colors.keyword.externalName)
+        assertSame(DefaultLanguageHighlighterColors.KEYWORD, colors.keyword.fallbackAttributeKey)
     }
 
     /** A computation that needs its own cached result gets the fallback instead of re-entering the cache. */
@@ -178,6 +196,13 @@ class LiteCoreTest : BasePlatformTestCase() {
         val element: PsiElement = myFixture.configureByText("a.txt", "x")
         assertEquals(listOf(element), firstFound({ emptyList() }, { listOf(element) }, { error("not reached") }))
         assertEmpty(firstFound({ emptyList() }))
+    }
+
+    fun `test in-place rename of a local element is off unless the language allows it`() {
+        val element = myFixture.configureByText("a.txt", "x")
+        val support = LiteRefactoringSupport(member = { it is PsiFile })
+        assertFalse(support.isInplaceRenameAvailable(element, null))
+        assertTrue(support.isMemberInplaceRenameAvailable(element, null))
     }
 
     fun `test keys index maps a file of its class to its keys`() {
@@ -397,4 +422,12 @@ class LiteCoreTest : BasePlatformTestCase() {
             override fun tracker(e: PsiElement) = ModificationTracker.NEVER_CHANGED
         }
     }
+
+    private object NotesFileType : LiteFileType(
+        PlainTextLanguage.INSTANCE,
+        description = "Notes",
+        extension = "notes",
+        name = "Notes (Lite)",
+        secondary = true,
+    )
 }
