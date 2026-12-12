@@ -63,6 +63,6 @@ class PyFindUsagesTest : PyTestCase() {
     }
 
     private fun usages(declaration: PyNamedDecl): List<String> {
-        return usages(declaration) { "${it.element.containingFile.name}:${it.element.textOffset}" }
+        return usages(declaration, GlobalSearchScope.allScope(project)) { "${it.element.containingFile.name}:${it.element.textOffset}" }
     }
 }

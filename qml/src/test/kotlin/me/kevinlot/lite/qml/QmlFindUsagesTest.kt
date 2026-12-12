@@ -1,5 +1,6 @@
 package me.kevinlot.lite.qml
 
+import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.usages
@@ -46,5 +47,5 @@ class QmlFindUsagesTest : QmlTestCase() {
         return PsiTreeUtil.findChildrenOfType(myFixture.configureByText("Main.qml", code), QmlNamed::class.java).toList()
     }
 
-    private fun usages(declaration: QmlNamed): List<String> = usages(declaration) { it.element.text }
+    private fun usages(declaration: QmlNamed): List<String> = usages(declaration, GlobalSearchScope.allScope(project)) { it.element.text }
 }

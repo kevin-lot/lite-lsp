@@ -103,7 +103,10 @@ fun runningLoad(
     return { ended.invoke(loads, key) }
 }
 
-/** What Find Usages finds for [element] in [scope], each usage as its [label] (by default the name of its file), sorted. */
+/**
+ * What Find Usages finds for [element] in [scope] (by default the project, without its libraries), each usage as its
+ * [label] (by default the name of its file), sorted.
+ */
 fun usages(
     element: PsiElement,
     scope: SearchScope = GlobalSearchScope.projectScope(element.project),
