@@ -12,38 +12,27 @@ import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.colors.EditorColorsListener
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.colors.EditorColorsScheme
-import com.intellij.openapi.editor.event.DocumentEvent
-import com.intellij.openapi.editor.event.DocumentListener
 import com.intellij.openapi.editor.markup.TextAttributes
-import com.intellij.openapi.fileEditor.FileEditor
-import com.intellij.openapi.fileEditor.FileEditorPolicy
-import com.intellij.openapi.fileEditor.FileEditorProvider
-import com.intellij.openapi.fileEditor.FileEditorState
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
-import com.intellij.openapi.fileEditor.TextEditor
-import com.intellij.openapi.fileEditor.TextEditorWithPreview
-import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider
 import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
-import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.ColorUtil
 import com.intellij.ui.components.JBScrollPane
-import com.intellij.util.Alarm
 import com.intellij.util.io.DigestUtil
 import com.intellij.util.ui.HTMLEditorKitBuilder
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
+import me.kevinlot.lite.core.LitePreviewEditor
+import me.kevinlot.lite.core.LiteSplitEditorProvider
 import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
@@ -57,7 +46,6 @@ import java.awt.Color
 import java.awt.Font
 import java.awt.Toolkit
 import java.awt.event.KeyEvent
-import java.beans.PropertyChangeListener
 import java.io.StringReader
 import java.net.URI
 import javax.swing.Icon
@@ -75,13 +63,18 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import javax.swing.text.Document as SwingDocument
 
+/** A page to show: its [html], and the [diagrams] that it refers to. */
+class MdPage(
+    val diagrams: MdDiagrams,
+    val html: String,
+)
+
 /** The rendered side: re-rendered (off the UI thread) shortly after each change, keeping the scroll position. */
 class MdPreviewEditor(
     private val project: Project,
     private val file: VirtualFile,
     private val document: Document,
-) : UserDataHolderBase(),
-    FileEditor {
+) : LitePreviewEditor<MdPage>(document, file, "Preview", project) {
     private companion object {
         const val MAX_ZOOM = 4.0
         const val MIN_ZOOM = 0.5
@@ -102,23 +95,16 @@ class MdPreviewEditor(
     }
     private val scroll = JBScrollPane(pane).apply { border = JBUI.Borders.empty() }
     private var zoom = PropertiesComponent.getInstance().getFloat(ZOOM_KEY, 1f).toDouble()
-    private val alarm = Alarm(Alarm.ThreadToUse.POOLED_THREAD, this)
 
     /** The diagrams of the page shown: the next page takes the ones it still has from here. */
     @Volatile
     private var diagrams = MdDiagrams(null)
 
     init {
-        document.addDocumentListener(
-            object : DocumentListener {
-                override fun documentChanged(event: DocumentEvent) = schedule(300)
-            },
-            this,
-        )
         ApplicationManager.getApplication().messageBus.connect(this).subscribe(
             EditorColorsManager.TOPIC,
             EditorColorsListener {
-                schedule(0)
+                schedule()
             },
         )
         // a wheel listener on the pane takes the events the scroll pane would get: hand the plain ones back
@@ -134,7 +120,7 @@ class MdPreviewEditor(
         listOf(KeyEvent.VK_ADD, KeyEvent.VK_EQUALS, KeyEvent.VK_PLUS).forEach { key(it, menu) { zoomTo(zoom * ZOOM_STEP) } }
         listOf(KeyEvent.VK_MINUS, KeyEvent.VK_SUBTRACT).forEach { key(it, menu) { zoomTo(zoom / ZOOM_STEP) } }
         listOf(KeyEvent.VK_0, KeyEvent.VK_NUMPAD0).forEach { key(it, menu) { zoomTo(1.0) } }
-        schedule(0)
+        schedule()
     }
 
     private val panel = JPanel(BorderLayout()).apply {
@@ -152,31 +138,32 @@ class MdPreviewEditor(
     /** For tests: the HTML currently shown. */
     internal val shownText: String get() = pane.text
 
-    override fun addPropertyChangeListener(listener: PropertyChangeListener) {}
-
-    override fun dispose() {}
-
     override fun getComponent(): JComponent = panel
-
-    override fun getFile(): VirtualFile = file
-
-    override fun getName(): String = "Preview"
 
     override fun getPreferredFocusedComponent(): JComponent = pane
 
-    override fun isModified(): Boolean = false
+    override fun read(): MdPage {
+        val next = MdDiagrams(diagrams)
+        val html = ReadAction.computeBlocking<String, RuntimeException> {
+            MdHtml.render(document.text, file, diagrams = next, zoom = zoom)
+        }
+        return MdPage(next, html)
+    }
 
-    override fun isValid(): Boolean = file.isValid
-
-    override fun removePropertyChangeListener(listener: PropertyChangeListener) {}
-
-    override fun setState(state: FileEditorState) {}
+    /** [page] in a new document, whose images come from its diagrams and the files of the machine only ([MdImages]). */
+    override fun show(page: MdPage) {
+        val position = scroll.viewport.viewPosition
+        diagrams = page.diagrams
+        val images = page.diagrams.images()
+        pane.document = MdHtml.document(pane.editorKit, page.html, MdImages(images))
+        SwingUtilities.invokeLater { scroll.viewport.viewPosition = position }
+    }
 
     /** The zoom is kept for every preview and the next sessions. */
     internal fun zoomTo(value: Double) {
         zoom = value.coerceIn(MIN_ZOOM, MAX_ZOOM)
         PropertiesComponent.getInstance().setValue(ZOOM_KEY, zoom.toFloat(), 1f)
-        schedule(0)
+        schedule()
     }
 
     private fun key(
@@ -212,29 +199,6 @@ class MdPreviewEditor(
         OpenFileDescriptor(project, target).navigate(true)
     }
 
-    private fun schedule(delay: Int) {
-        alarm.cancelAllRequests()
-        alarm.addRequest({
-            val page = MdDiagrams(diagrams)
-            val html = ReadAction.computeBlocking<String, RuntimeException> {
-                MdHtml.render(document.text, file, diagrams = page, zoom = zoom)
-            }
-            ApplicationManager.getApplication().invokeLater({ show(html, page) }, ModalityState.any()) { project.isDisposed }
-        }, delay)
-    }
-
-    /** [html] in a new document, whose images come from [page] and the files of the machine only ([MdImages]). */
-    private fun show(
-        html: String,
-        page: MdDiagrams,
-    ) {
-        val position = scroll.viewport.viewPosition
-        diagrams = page
-        val images = page.images()
-        pane.document = MdHtml.document(pane.editorKit, html, MdImages(images))
-        SwingUtilities.invokeLater { scroll.viewport.viewPosition = position }
-    }
-
     private fun zoomAction(
         text: String,
         icon: Icon,
@@ -247,27 +211,7 @@ class MdPreviewEditor(
 }
 
 /** Markdown files open as editor + preview (the toolbar switches to editor only / preview only). */
-class MdSplitEditorProvider :
-    FileEditorProvider,
-    DumbAware {
-    override fun accept(
-        project: Project,
-        file: VirtualFile,
-    ): Boolean = file.fileType == MdFileType
-
-    override fun createEditor(
-        project: Project,
-        file: VirtualFile,
-    ): FileEditor {
-        val text = TextEditorProvider.getInstance().createEditor(project, file) as TextEditor
-        val preview = MdPreviewEditor(project, file, text.editor.document)
-        return TextEditorWithPreview(text, preview, "Markdown", TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW)
-    }
-
-    override fun getEditorTypeId(): String = "lite-markdown-preview"
-
-    override fun getPolicy(): FileEditorPolicy = FileEditorPolicy.HIDE_DEFAULT_EDITOR
-}
+class MdSplitEditorProvider : LiteSplitEditorProvider("lite-markdown-preview", MdFileType, "Markdown", ::MdPreviewEditor)
 
 object MdHtml {
     /** Diagrams are shown larger than drawn: their image holds twice the pixels, and a wide one scrolls. */
