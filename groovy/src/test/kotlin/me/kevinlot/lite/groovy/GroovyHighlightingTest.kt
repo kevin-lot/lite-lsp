@@ -2,6 +2,8 @@ package me.kevinlot.lite.groovy
 
 /** Colors and editor helpers (comments, rainbow brackets). */
 class GroovyHighlightingTest : GroovyTestCase() {
+    fun `test color keys keep their saved name`() = assertEquals("GROOVY_KEYWORD", GroovyColors.KEYWORD.externalName)
+
     fun `test highlighting has no errors on valid code`() {
         myFixture.configureByText(
             "a.groovy",

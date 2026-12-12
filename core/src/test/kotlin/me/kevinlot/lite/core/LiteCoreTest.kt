@@ -45,6 +45,12 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertEquals("*/", cStyle.blockCommentSuffix)
     }
 
+    fun `test a file type loads its icon from the resources`() {
+        val icon = IconsFileType.icon
+        assertEquals(24, icon?.iconWidth)
+        assertEquals("Icons", IconsFileType.displayName)
+    }
+
     fun `test a file type takes the display name of its language when it has none`() {
         assertEquals("notes", NotesFileType.defaultExtension)
         assertEquals("Notes", NotesFileType.description)
@@ -422,6 +428,16 @@ class LiteCoreTest : BasePlatformTestCase() {
             override fun tracker(e: PsiElement) = ModificationTracker.NEVER_CHANGED
         }
     }
+
+    private object IconsFileType : LiteFileType(
+        PlainTextLanguage.INSTANCE,
+        description = "Icons",
+        displayName = "Icons",
+        extension = "icons",
+        icon = "/icons/test.svg",
+        name = "Icons (Lite)",
+        secondary = true,
+    )
 
     private object NotesFileType : LiteFileType(
         PlainTextLanguage.INSTANCE,

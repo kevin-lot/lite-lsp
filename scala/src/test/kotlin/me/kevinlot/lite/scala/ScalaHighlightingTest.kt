@@ -2,6 +2,8 @@ package me.kevinlot.lite.scala
 
 /** Colors and editor helpers (comments, rainbow brackets). */
 class ScalaHighlightingTest : ScalaTestCase() {
+    fun `test color keys keep their saved name`() = assertEquals("SCALA_KEYWORD", ScalaColors.KEYWORD.externalName)
+
     fun `test highlighting has no errors on valid code`() {
         myFixture.configureByText(
             "a.scala",

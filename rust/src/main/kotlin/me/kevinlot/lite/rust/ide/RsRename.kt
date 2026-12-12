@@ -89,7 +89,7 @@ class RsNamesValidator : LiteNamesValidator(KEYWORDS) {
     override fun unescape(name: String): String = name.removePrefix("r#")
 }
 
-/** In-place rename (inline in the editor) for locals; dialog for everything else. */
+/** In-place rename (inline in the editor) for all the named elements. */
 class RsRefactoringSupportProvider :
     LiteRefactoringSupport(
         local = { it.elementType == T.PAT_BINDING || it.elementType == T.TYPE_PARAMETER },
