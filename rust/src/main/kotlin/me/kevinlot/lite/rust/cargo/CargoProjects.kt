@@ -4,7 +4,6 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.configurations.PathEnvironmentVariableUtil
-import com.intellij.execution.util.ExecUtil
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.ide.trustedProjects.TrustedProjectsListener
 import com.intellij.openapi.Disposable
@@ -25,9 +24,11 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiManager
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.CachedValue
+import me.kevinlot.lite.core.KeptValue
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.ProjectLayout
+import me.kevinlot.lite.core.runTool
 import me.kevinlot.lite.rust.resolve.RsLibraryOracle
 import org.jetbrains.annotations.TestOnly
 import java.io.File
@@ -70,16 +71,16 @@ class CargoProjects(
     Disposable {
     companion object {
         /** Rust's project boundaries: the crate's `Cargo.toml`; `target/` holds build outputs. */
-        val LAYOUT = ProjectLayout(outputDirs = setOf("target", ".idea"), rootManifests = listOf("Cargo.toml"))
-
-        private val SCOPE = Key.create<CachedValue<GlobalSearchScope>>("lite.rs.scope")
+        val LAYOUT = ProjectLayout(outputDirs = setOf(".idea", "target"), rootManifests = listOf("Cargo.toml"))
 
         /** The user and password of an address (`https://user:token@host`): group 1 is the scheme. */
         private val CREDENTIALS = Regex("""([a-zA-Z][a-zA-Z0-9+.-]*+://)[^\s/@`'"]++@""")
 
+        private val LIB_KINDS = setOf("cdylib", "dylib", "lib", "proc-macro", "rlib", "staticlib")
+
         private val LOG = logger<CargoProjects>()
 
-        private val LIB_KINDS = setOf("lib", "rlib", "dylib", "proc-macro", "cdylib", "staticlib")
+        private val SCOPE = Key.create<CachedValue<GlobalSearchScope>>("lite.rs.scope")
 
         /**
          * IDEs started from the desktop often miss the shell PATH (rustup puts tools in ~/.cargo/bin):
@@ -200,21 +201,19 @@ class CargoProjects(
     @Volatile var workspace: CargoWorkspace = CargoWorkspace.EMPTY
         private set
 
-    /** Manifest path -> the manifests of the members of its workspace: its load covers them. */
-    private val members = ConcurrentHashMap<String, Set<String>>()
-
-    @Volatile private var stdlib: String? = null
-
-    /** Manifest path -> the root folder of its workspace: a change there (`Cargo.lock`) is a change of this manifest. */
-    private val workspaceRoots = ConcurrentHashMap<String, String>()
-
-    @Volatile private var stdlibLoaded = false
-
     /** Set when the log has the line of a cargo that is not found: a load starts again for each opened file. */
     private val cargoMissing = AtomicBoolean()
 
+    /** Manifest path -> the manifests of the members of its workspace: its load covers them. */
+    private val members = ConcurrentHashMap<String, Set<String>>()
+
+    private val stdlib = KeptValue<String>()
+
     /** Set while a load waits for the user to trust the project. */
     private val waitsForTrust = AtomicBoolean()
+
+    /** Manifest path -> the root folder of its workspace: a change there (`Cargo.lock`) is a change of this manifest. */
+    private val workspaceRoots = ConcurrentHashMap<String, String>()
 
     override fun dispose() = Unit
 
@@ -245,17 +244,15 @@ class CargoProjects(
             return null
         }
         val dir = File(key).parent
-        if (!stdlibLoaded) {
-            stdlib = sysrootLibrary(dir)
-            stdlibLoaded = true
-        }
         val json = runCargoMetadata(dir)?.let { JsonParser.parseString(it).asJsonObject } ?: return null
-        val ws = parseMetadata(json, stdlib)
+        // after cargo: its longer time limit lets rustup install the toolchain
+        val stdlibDir = stdlib.get { sysrootLibrary(dir) }
+        val ws = parseMetadata(json, stdlibDir)
         // a manifest that left the workspace loads by itself from now on
         members[key] = memberManifests(json)
         workspaceRoots[key] = json.get("workspace_root")?.asString ?: dir
         val crates = ws.crates.count { it.isMember }
-        LOG.info("lite: loaded $key: $crates crates, ${ws.packageDirs.size} dependencies, std=${stdlib != null}")
+        LOG.info("lite: loaded $key: $crates crates, ${ws.packageDirs.size} dependencies, std=${stdlibDir != null}")
         return ws
     }
 
@@ -290,7 +287,7 @@ class CargoProjects(
         val parts = loaded.values
         val crates = parts.flatMap { it.crates }.distinctBy { it.rootUrl }
         val packageDirs = parts.flatMap { it.packageDirs }.distinct()
-        val new = CargoWorkspace(crates, packageDirs, stdlib)
+        val new = CargoWorkspace(crates, packageDirs, stdlib.value)
         if (new == workspace) return false
         workspace = new
         return true
@@ -332,7 +329,7 @@ class CargoProjects(
             val cmd = GeneralCommandLine(listOf(cargo) + args)
                 .withWorkDirectory(dir)
                 .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
-            val out = ExecUtil.execAndGetOutput(cmd, 120_000)
+            val out = runTool(cmd, 120_000)
             if (out.exitCode == 0) return out.stdout
             val command = args.joinToString(" ")
             val error = withoutCredentials(out.stderr).take(500)
@@ -346,7 +343,7 @@ class CargoProjects(
         val cmd = GeneralCommandLine(rustc, "--print", "sysroot")
             .withWorkDirectory(dir)
             .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
-        val out = ExecUtil.execAndGetOutput(cmd, 30_000)
+        val out = runTool(cmd, 30_000)
         if (out.exitCode != 0) return null
         val sysroot = out.stdout.trim()
         val lib = File(sysroot, "lib/rustlib/src/rust/library")

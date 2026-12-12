@@ -2,7 +2,6 @@ package me.kevinlot.lite.python.resolve
 
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.configurations.PathEnvironmentVariableUtil
-import com.intellij.execution.util.ExecUtil
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
@@ -17,10 +16,12 @@ import com.intellij.openapi.vfs.VirtualFileSystem
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.CachedValue
+import me.kevinlot.lite.core.KeptValue
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.ProjectLayout
+import me.kevinlot.lite.core.runTool
 import org.jetbrains.annotations.TestOnly
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -40,27 +41,17 @@ class PyEnvironments(
     project: Project,
 ) : LiteEnvironments<PyProjectEnv>(project, "Python", "lite-python") {
     companion object {
-        private val LOG = logger<PyEnvironments>()
-
-        /**
-         * The standard library of the system's `python3`. It runs isolated (`-I`: the current folder and the `PYTHON*`
-         * variables are left out) in the temporary folder, so no file of a project can run (SECURITY-REPORT.md, S1).
-         */
-        private val systemStdlib: String? by lazy {
-            val python = PathEnvironmentVariableUtil.findFirst("python3")?.toString() ?: return@lazy null
-            val tempDir = System.getProperty("java.io.tmpdir")
-            val command = GeneralCommandLine(python, "-I", "-c", "import sysconfig; print(sysconfig.get_paths()['stdlib'])")
-                .withWorkDirectory(tempDir)
-            val out = ExecUtil.execAndGetOutput(command, 20_000)
-            out.stdout.trim().takeIf { out.exitCode == 0 && File(it, "os.py").isFile }
-        }
-
         /** Python's project boundaries (same rule as every language, see [ProjectLayout]). */
         val LAYOUT = ProjectLayout(
-            outputDirs = setOf("build", "dist", "__pycache__", ".tox", ".nox", ".mypy_cache", ".pytest_cache", ".idea", "node_modules"),
-            rootManifests = listOf("pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", "Pipfile"),
+            outputDirs = setOf(".idea", ".mypy_cache", ".nox", ".pytest_cache", ".tox", "__pycache__", "build", "dist", "node_modules"),
+            rootManifests = listOf("Pipfile", "pyproject.toml", "requirements.txt", "setup.cfg", "setup.py"),
         )
+
+        private val LOG = logger<PyEnvironments>()
+
         private val SCOPE = Key.create<CachedValue<GlobalSearchScope>>("lite.py.scope")
+
+        private val systemStdlib = KeptValue<String>()
 
         fun getInstance(project: Project): PyEnvironments = project.service()
 
@@ -82,6 +73,19 @@ class PyEnvironments(
             return listOf(File(prefix, "lib/python$version"), File(prefix, "lib64/python$version"), File(home, "Lib"))
                 .firstOrNull { File(it, "os.py").isFile }
                 ?.path
+        }
+
+        /**
+         * The standard library of the system's `python3`. It runs isolated (`-I`: the current folder and the `PYTHON*`
+         * variables are left out) in the temporary folder, so no file of a project can run (SECURITY-REPORT.md, S1).
+         */
+        private fun findSystemStdlib(): String? {
+            val python = PathEnvironmentVariableUtil.findFirst("python3")?.toString() ?: return null
+            val tempDir = System.getProperty("java.io.tmpdir")
+            val command = GeneralCommandLine(python, "-I", "-c", "import sysconfig; print(sysconfig.get_paths()['stdlib'])")
+                .withWorkDirectory(tempDir)
+            val out = runTool(command, 20_000)
+            return out.stdout.trim().takeIf { out.exitCode == 0 && File(it, "os.py").isFile }
         }
 
         /**
@@ -130,7 +134,7 @@ class PyEnvironments(
         val fs = systems[key] ?: LocalFileSystem.getInstance()
         val venv = listOf(".venv", "venv", "env").map { File(key, it) }.firstOrNull { File(it, "pyvenv.cfg").isFile }
         val site = venv?.let(::sitePackages).orEmpty()
-        val stdlib = venv?.let(::venvStdlib) ?: systemStdlib
+        val stdlib = venv?.let(::venvStdlib) ?: systemStdlib.get(::findSystemStdlib)
         val sources = sourceRoots(key, fs)
         LOG.info("lite: python project $key, venv=${venv?.name}, stdlib=$stdlib, ${site.size} site-packages")
         val libraries = site.map { it.path } + listOfNotNull(stdlib)
