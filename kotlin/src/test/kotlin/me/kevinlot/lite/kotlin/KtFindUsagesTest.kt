@@ -1,14 +1,13 @@
 package me.kevinlot.lite.kotlin
 
 import com.intellij.psi.PsiClass
-import com.intellij.psi.PsiElement
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.LocalSearchScope
-import com.intellij.psi.search.SearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import me.kevinlot.lite.core.usages
 import me.kevinlot.lite.kotlin.psi.KtFunction
 import me.kevinlot.lite.kotlin.psi.KtProperty
 
@@ -53,9 +52,4 @@ class KtFindUsagesTest : LightJavaCodeInsightFixtureTestCase() {
         myFixture.addFileToProject("src/app/B.kt", "package app\nfun g() = lib.helper()")
         return PsiTreeUtil.findChildOfType(util, KtFunction::class.java)!!
     }
-
-    private fun usages(
-        target: PsiElement,
-        scope: SearchScope,
-    ): List<String> = ReferencesSearch.search(target, scope).findAll().map { it.element.containingFile.name }.sorted()
 }

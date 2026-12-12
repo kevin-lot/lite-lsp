@@ -1,8 +1,8 @@
 package me.kevinlot.lite.scala
 
 import com.intellij.psi.PsiFile
-import com.intellij.psi.PsiPolyVariantReference
 import me.kevinlot.lite.core.parses
+import me.kevinlot.lite.core.referenceAt
 import java.io.File
 
 /** Ctrl/Cmd+Click: what each reference resolves to. */
@@ -810,19 +810,6 @@ class ScalaResolveTest : ScalaTestCase() {
         file: PsiFile,
         offset: Int,
     ): String = file.text.substring(file.text.lastIndexOf('\n', offset) + 1).substringBefore('\n').trim()
-
-    private fun referenceAt(
-        file: PsiFile,
-        offset: Int,
-    ): PsiPolyVariantReference {
-        return generateSequence(file.findElementAt(offset)) { it.parent }
-            .takeWhile { it !is PsiFile }
-            .flatMap { it.references.asSequence() }
-            .firstOrNull { it.rangeInElement.shiftRight(it.element.textRange.startOffset).containsOffset(offset) }
-            as? PsiPolyVariantReference
-        ?:
-        error("no reference at <ref>")
-    }
 
     private fun unresolved(code: String) = resolve.none("Main.scala" to code)
 }

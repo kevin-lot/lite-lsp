@@ -1,11 +1,8 @@
 package me.kevinlot.lite.groovy
 
-import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
-import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
-import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.MarkedResolve
@@ -46,15 +43,6 @@ abstract class GroovyTestCase : BasePlatformTestCase() {
         return tokens(text)
             .filter { it.type != TokenType.WHITE_SPACE && it.type != G.NL }
             .joinToString(" ") { (type, token) -> category(type)?.let { "$it<$token>" } ?: token }
-    }
-
-    protected fun named(
-        file: PsiFile,
-        name: String,
-    ): PsiElement {
-        return PsiTreeUtil.findChildrenOfType(file, PsiNameIdentifierOwner::class.java).first {
-            it.name == name && it.nameIdentifier != null
-        }
     }
 
     protected fun one(code: String) = check("main.groovy" to code)

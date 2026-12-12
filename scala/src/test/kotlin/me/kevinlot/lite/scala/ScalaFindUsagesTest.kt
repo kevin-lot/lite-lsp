@@ -1,17 +1,17 @@
 package me.kevinlot.lite.scala
 
-import com.intellij.psi.PsiElement
-import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
+import me.kevinlot.lite.core.named
 import me.kevinlot.lite.core.parses
+import me.kevinlot.lite.core.usages
 
 /** Find Usages and its scopes. */
 class ScalaFindUsagesTest : ScalaTestCase() {
     fun `test find usages of a class`() {
         myFixture.addFileToProject("Main.scala", "import com.acme.Deployer\nobject Main { val d: Deployer = new Deployer }\n")
         val file = myFixture.addFileToProject("src/com/acme/Deployer.scala", "package com.acme\nclass Deployer\n")
-        assertEquals(3, usages(named(file, "Deployer")))
+        assertEquals(3, usages(named(file, "Deployer")).size)
     }
 
     fun `test find usages of a local stay in its scope`() {
@@ -30,7 +30,7 @@ class ScalaFindUsagesTest : ScalaTestCase() {
             "src/com/acme/Deployer.scala",
             "package com.acme\nclass Deployer {\n  def deploy(env: String) = env\n  def all() = deploy(\"c\")\n}\n",
         )
-        assertEquals(3, usages(named(file, "deploy")))
+        assertEquals(3, usages(named(file, "deploy")).size)
     }
 
     fun `test find usages of a val through an object`() {
@@ -39,7 +39,7 @@ class ScalaFindUsagesTest : ScalaTestCase() {
             "import config.Settings\nimport config.Settings.users\nobject Main { val a = Settings.users + users }\n",
         )
         val file = myFixture.addFileToProject("config/Settings.scala", "package config\nobject Settings { val users = 10 }\n")
-        assertEquals(3, usages(named(file, "users")))
+        assertEquals(3, usages(named(file, "users")).size)
     }
 
     fun `test use scopes`() {
@@ -60,6 +60,4 @@ class ScalaFindUsagesTest : ScalaTestCase() {
         local.forEach { assertTrue(it, named(file, it).useScope is LocalSearchScope) }
         global.forEach { assertFalse(it, named(file, it).useScope is LocalSearchScope) }
     }
-
-    private fun usages(element: PsiElement): Int = ReferencesSearch.search(element, GlobalSearchScope.projectScope(project)).findAll().size
 }

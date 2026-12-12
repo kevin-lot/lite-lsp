@@ -29,13 +29,7 @@ class GroovyCorpusTest : GroovyTestCase() {
             val missed = references.filter { it.multiResolve(false).isEmpty() }.map { "${f.name}: ${it.element.text.take(40)}" }
             Report(error = LiteCorpus.firstError(psi) ?: unknown, missed = missed, total = references.size)
         }
-        LiteCorpus.writeTargets(
-            "LITE_GROOVY_TARGETS",
-        ) {
-            files.flatMap { f ->
-                LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty()
-            }
-        }
+        LiteCorpus.writeTargets("LITE_GROOVY_TARGETS", project, files)
         val broken = reports.mapNotNull { it.error }
         val total = reports.sumOf { it.total }
         val missed = reports.flatMap { it.missed }

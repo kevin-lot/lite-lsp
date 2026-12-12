@@ -2,8 +2,17 @@ package me.kevinlot.lite.core
 
 import com.intellij.lexer.Lexer
 import com.intellij.openapi.fileTypes.SyntaxHighlighter
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiNameIdentifierOwner
+import com.intellij.psi.PsiPolyVariantReference
+import com.intellij.psi.PsiReference
+import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.psi.search.SearchScope
+import com.intellij.psi.search.searches.DefinitionsScopedSearch
+import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.tree.IElementType
+import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
 import junit.framework.TestCase.assertEquals
 import junit.framework.TestCase.assertNull
@@ -26,6 +35,12 @@ fun assertRestartsAtState0(
     }
     return all
 }
+
+/** What Go to Implementation finds for [element], each result as its [label], sorted. */
+fun implementations(
+    element: PsiElement,
+    label: (PsiElement) -> String,
+): List<String> = DefinitionsScopedSearch.search(element).findAll().map(label).sorted()
 
 /** The tokens [lexer] gives [text], lexed from [from] (state 0). */
 fun lex(
@@ -53,6 +68,26 @@ fun lexed(
         .joinToString(" ")
 }
 
+/** The first declaration called [name] in [file]. */
+fun named(
+    file: PsiFile,
+    name: String,
+): PsiElement {
+    return PsiTreeUtil.findChildrenOfType(file, PsiNameIdentifierOwner::class.java).first { it.name == name && it.nameIdentifier != null }
+}
+
+/** The reference of [file] that covers [offset], in the innermost element that has one. */
+fun referenceAt(
+    file: PsiFile,
+    offset: Int,
+): PsiPolyVariantReference {
+    val reference = generateSequence(file.findElementAt(offset)) { it.parent }
+        .takeWhile { it !is PsiFile }
+        .flatMap { it.references.asSequence() }
+        .firstOrNull { it.rangeInElement.shiftRight(it.element.textRange.startOffset).containsOffset(offset) }
+    return reference as? PsiPolyVariantReference ?: error("no reference at $offset")
+}
+
 /**
  * Marks a load of [key] as running in [loads], as a load that read the files before a change does. The function it gives
  * ends that load: a change that came meanwhile then starts the next load (SECURITY-REPORT.md, S31).
@@ -67,6 +102,16 @@ fun runningLoad(
     val ended = LiteLoads::class.java.getDeclaredMethod("ended", String::class.java).apply { isAccessible = true }
     return { ended.invoke(loads, key) }
 }
+
+/**
+ * What Find Usages finds for [element] in [scope] (by default the project, without its libraries), each usage as its
+ * [label] (by default the name of its file), sorted.
+ */
+fun usages(
+    element: PsiElement,
+    scope: SearchScope = GlobalSearchScope.projectScope(element.project),
+    label: (PsiReference) -> String = { it.element.containingFile.name },
+): List<String> = ReferencesSearch.search(element, scope).findAll().map(label).sorted()
 
 /** A token: its type, its text, where it starts and the lexer's state there. */
 data class LexedToken(
@@ -102,3 +147,9 @@ fun CodeInsightTestFixture.parses(
     assertNull(LiteCorpus.firstError(file, name))
     return file
 }
+
+/** The brackets of [code], opened as [name], that have a rainbow color, each with the number of its color: `(1 [2 ]2 )1`. */
+fun CodeInsightTestFixture.rainbow(
+    name: String,
+    code: String,
+): String = annotated(name, code, "LITE_RAINBOW_").replace(":", "")

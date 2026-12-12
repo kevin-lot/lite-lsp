@@ -5,11 +5,11 @@ import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.PsiPolyVariantReference
-import com.intellij.psi.search.searches.DefinitionsScopedSearch
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import me.kevinlot.lite.core.implementations
 import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtFunction
 import me.kevinlot.lite.kotlin.psi.KtParameter
@@ -117,7 +117,7 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     private fun implementations(element: PsiElement): List<String> {
-        return DefinitionsScopedSearch.search(element).findAll().map { it.text.substringBefore('{').substringBefore('=').trim() }.sorted()
+        return implementations(element) { it.text.substringBefore('{').substringBefore('=').trim() }
     }
 
     private fun setup(): PsiElement {

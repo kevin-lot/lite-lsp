@@ -18,14 +18,8 @@ class QmlCorpusTest : QmlTestCase() {
         ) {
             it.extension == "qml" || it.extension == "qmltypes"
         }
-        val broken = files.mapNotNull { f -> LiteCorpus.psi(project, f)?.let { LiteCorpus.firstError(it) } }
-        LiteCorpus.writeTargets(
-            "LITE_QML_TARGETS",
-        ) {
-            files.flatMap { f ->
-                LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty()
-            }
-        }
+        val broken = LiteCorpus.firstErrors(project, files)
+        LiteCorpus.writeTargets("LITE_QML_TARGETS", project, files)
         println("qml corpus: ${files.size - broken.size}/${files.size} files without errors\n" + broken.take(25).joinToString("\n"))
         assertTrue(broken.size * 100 <= files.size)
     }

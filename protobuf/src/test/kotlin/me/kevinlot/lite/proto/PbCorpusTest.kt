@@ -27,13 +27,7 @@ class PbCorpusTest : PbTestCase() {
                     if (LiteCorpus.show) println("  unresolved ${f.name}: ${it.text}")
                 }
         }
-        LiteCorpus.writeTargets(
-            "LITE_PROTO_TARGETS",
-        ) {
-            files.flatMap { f ->
-                LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty()
-            }
-        }
+        LiteCorpus.writeTargets("LITE_PROTO_TARGETS", project, files)
         println(
             "proto corpus: ${files.size - errors.size}/${files.size} files without errors, $resolved/$total names resolved\n" +
                 errors.take(15).joinToString("\n"),

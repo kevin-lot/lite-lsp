@@ -57,13 +57,7 @@ class DartCorpusTest : DartTestCase() {
             }
             assertTrue("$broken of ${files.size} files with errors", broken * 50 <= files.size)
         }
-        LiteCorpus.writeTargets(
-            "LITE_DART_TARGETS",
-        ) {
-            corpus.flatMap { f ->
-                LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty()
-            }
-        }
+        LiteCorpus.writeTargets("LITE_DART_TARGETS", project, corpus)
     }
 
     /** LITE_DART_SDK=<flutter root>: names of the real SDK and of Flutter, through the exports of `material.dart`. */

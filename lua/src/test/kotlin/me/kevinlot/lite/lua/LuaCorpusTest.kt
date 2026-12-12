@@ -42,13 +42,7 @@ class LuaCorpusTest : LuaTestCase() {
                 if (LiteCorpus.show && misses.size < 40) misses += "${f.name}: ${it.text.take(50)}"
             }
         }
-        LiteCorpus.writeTargets(
-            "LITE_LUA_TARGETS",
-        ) {
-            files.flatMap { f ->
-                LiteCorpus.psi(project, f)?.let { LiteCorpus.targets(f.path, it) }.orEmpty()
-            }
-        }
+        LiteCorpus.writeTargets("LITE_LUA_TARGETS", project, files)
         println(
             "lua corpus in ${(System.nanoTime() - started) / 1_000_000} ms: ${files.size - broken}/${files.size} files without errors, " +
                 "names $namesOk/$names, fields $fieldsOk/$fields ($typedMisses misses on a known table)\n" +

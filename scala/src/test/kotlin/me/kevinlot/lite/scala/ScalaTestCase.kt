@@ -1,8 +1,6 @@
 package me.kevinlot.lite.scala
 
-import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
-import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
@@ -107,15 +105,6 @@ abstract class ScalaTestCase : BasePlatformTestCase() {
                 -> "$type<$token>"
                 else -> token
             }
-        }
-    }
-
-    protected fun named(
-        file: PsiFile,
-        name: String,
-    ): PsiElement {
-        return PsiTreeUtil.findChildrenOfType(file, PsiNameIdentifierOwner::class.java).first {
-            it.name == name && it.nameIdentifier != null
         }
     }
 
