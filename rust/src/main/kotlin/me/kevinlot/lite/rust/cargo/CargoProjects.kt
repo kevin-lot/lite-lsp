@@ -71,16 +71,16 @@ class CargoProjects(
     Disposable {
     companion object {
         /** Rust's project boundaries: the crate's `Cargo.toml`; `target/` holds build outputs. */
-        val LAYOUT = ProjectLayout(outputDirs = setOf("target", ".idea"), rootManifests = listOf("Cargo.toml"))
-
-        private val SCOPE = Key.create<CachedValue<GlobalSearchScope>>("lite.rs.scope")
+        val LAYOUT = ProjectLayout(outputDirs = setOf(".idea", "target"), rootManifests = listOf("Cargo.toml"))
 
         /** The user and password of an address (`https://user:token@host`): group 1 is the scheme. */
         private val CREDENTIALS = Regex("""([a-zA-Z][a-zA-Z0-9+.-]*+://)[^\s/@`'"]++@""")
 
+        private val LIB_KINDS = setOf("cdylib", "dylib", "lib", "proc-macro", "rlib", "staticlib")
+
         private val LOG = logger<CargoProjects>()
 
-        private val LIB_KINDS = setOf("lib", "rlib", "dylib", "proc-macro", "cdylib", "staticlib")
+        private val SCOPE = Key.create<CachedValue<GlobalSearchScope>>("lite.rs.scope")
 
         /**
          * IDEs started from the desktop often miss the shell PATH (rustup puts tools in ~/.cargo/bin):
@@ -201,19 +201,19 @@ class CargoProjects(
     @Volatile var workspace: CargoWorkspace = CargoWorkspace.EMPTY
         private set
 
+    /** Set when the log has the line of a cargo that is not found: a load starts again for each opened file. */
+    private val cargoMissing = AtomicBoolean()
+
     /** Manifest path -> the manifests of the members of its workspace: its load covers them. */
     private val members = ConcurrentHashMap<String, Set<String>>()
 
     private val stdlib = KeptValue<String>()
 
-    /** Manifest path -> the root folder of its workspace: a change there (`Cargo.lock`) is a change of this manifest. */
-    private val workspaceRoots = ConcurrentHashMap<String, String>()
-
-    /** Set when the log has the line of a cargo that is not found: a load starts again for each opened file. */
-    private val cargoMissing = AtomicBoolean()
-
     /** Set while a load waits for the user to trust the project. */
     private val waitsForTrust = AtomicBoolean()
+
+    /** Manifest path -> the root folder of its workspace: a change there (`Cargo.lock`) is a change of this manifest. */
+    private val workspaceRoots = ConcurrentHashMap<String, String>()
 
     override fun dispose() = Unit
 

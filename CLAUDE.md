@@ -14,17 +14,17 @@ upstream credits) and `plan.md`. Read them before changing a module.
 
 ## Scope (decided, do not reopen)
 
+- Ctrl/Cmd+Click only where names actually point to each other. Many formats get highlighting alone.
+- Each language module depends on `core` only. `typescript` also holds the Angular templates (`angular/TsAngular*.kt`, loaded
+  with the XML plugin). QML also depends on `typescript`, for its embedded JavaScript; the
+  tests of `formats` load `shell`, for the scripts other formats hold (YAML `run:`, Dockerfile, Makefile, justfile).
 - Per language: highlighting (with rainbow brackets, from `core`), Ctrl/Cmd+Click (go to definition, with the type inference needed to follow `a.b().c`),
   rename, Find Usages (honouring the dialog's scope); Go to Implementation where the language has inheritance (a
   `LiteHierarchy` of `core`). Nothing else: no completion, import management, inspections,
   formatting, run/debug or tool windows.
-- Ctrl/Cmd+Click only where names actually point to each other. Many formats get highlighting alone.
 - Two non-language exceptions, asked by the user: `terminal/` gives back the keys the IDE's terminal keeps from its program (Cmd+arrows, Ctrl+A/B/R/W) (optional, needs the
   Terminal plugin); the module roots (sources, tests, excluded outputs) that build imports would give, marked from the
   manifests (`LiteModuleRoots` in `core`, a `<Tool>Manifests` rule per language module), only added, never removed.
-- Each language module depends on `core` only. `typescript` also holds the Angular templates (`angular/TsAngular*.kt`, loaded
-  with the XML plugin). QML also depends on `typescript`, for its embedded JavaScript; the
-  tests of `formats` load `shell`, for the scripts other formats hold (YAML `run:`, Dockerfile, Makefile, justfile).
 - When an official plugin is enabled alongside, Lite has won the file-type conflicts in tests, except for the name
   `Dockerfile`, which the bundled Docker plugin takes there: test our Dockerfile format through `Containerfile`. The
   intended setup still disables the official plugins. The bundled JavaScript plugin also links
@@ -60,13 +60,22 @@ The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (
 
 ## Conventions
 
+- A feature or language change updates, in the same change:
+  - `doc/` and `design/` (feature tables, limits, layout), and their lists `doc/DOC.md` and `design/DESIGN.md`;
+  - the HTML description in `src/main/resources/META-INF/plugin.xml`, grouped by feature, with the official plugin
+    each row replaces.
+- A new module needs `settings.gradle.kts`, a `pluginComposedModule` in the root `build.gradle.kts`, an `xi:include`
+  of `META-INF/lite-<module>.xml` in `plugin.xml`, and a test descriptor in `src/test/resources/META-INF/plugin.xml`.
+- Commit only when the user asks.
 - Every change comes with tests (`<module>/src/test/kotlin`, `BasePlatformTestCase`; `<ref>`/`<def>` markers in
   resolve tests, checked by `MarkedResolve`: `check`, `none`, `toFile`). What the tests of several modules share goes in
   `core/src/testFixtures` (`MarkedResolve`, `LiteTesting`, `LiteCorpus`), not in a copy per module.
-- Tests, one class per feature, named after the module's prefix: `<P>LexerTest`, `<P>ParserTest`, `<P>ResolveTest`,
-  `<P>HighlightingTest`, `<P>RenameTest`, `<P>FindUsagesTest`, `<P>CorpusTest` (the optional `LITE_*` runs), and
-  `<Tool>ManifestsTest`; what they share in an abstract `<P>TestCase`. A topic of its own keeps its class
-  (`RsCargoTest`, `KtCatalogTest`, `TsAngularTest`, `MdMermaidTest`). `formats`: one class per format.
+- `formats`: the engine at the root of the package (`Fmt.kt` the model, `FmtLanguage.kt`, `FmtPsi.kt`, `FmtIde.kt`,
+  `Registrations.kt`, `Scripts.kt`, `Pointers.kt`), one file per format (`<Name>Format.kt`) in the sub-package of its
+  family: `config` (TOML, YAML, INI, HOCON…), `infra` (HCL, Dockerfile, GitHub Actions, Serverless, cron), `build`
+  (Makefile, just, fish), `template` (Jinja, Handlebars, CSS, HTML injection), `diagram`, `spec` (Gherkin, JFlex, Grammar-Kit BNF,
+  Rego, Bruno), `data` (CSV, SQL). What a format carries beyond its rules sits beside it (`TomlLinks.kt`, `Pubspec.kt`).
+  Tests stay in the root package.
 - Kotlin style: the rules of Hardening, file by file, never to the whole tree at once. A change that touches a `.kt` /
   `.kts` file runs `mise run hardening:fix -- <file>` on it (paths from the root). `src/upstream/` is left out. A
   layout rule is a rule in Hardening, with its tests, not a line here.
@@ -77,12 +86,8 @@ The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (
     then `return PsiTreeUtil.findChildrenOfType(file, …)`), or for a value used several times (`val n = unescape(name)`);
     a chain is not cut into variables.
   Only in the files a change touches.
-- A feature or language change updates, in the same change:
-  - `doc/` and `design/` (feature tables, limits, layout), and their lists `doc/DOC.md` and `design/DESIGN.md`;
-  - the HTML description in `src/main/resources/META-INF/plugin.xml`, grouped by feature, with the official plugin
-    each row replaces.
-- A new module needs `settings.gradle.kts`, a `pluginComposedModule` in the root `build.gradle.kts`, an `xi:include`
-  of `META-INF/lite-<module>.xml` in `plugin.xml`, and a test descriptor in `src/test/resources/META-INF/plugin.xml`.
+- `kotlin`, `protobuf`, `python`, `qml`, `rust` and `typescript` keep one sub-package per role (`ide`, `lexer`, `parser`,
+  `psi`, `resolve`, `types`…) or feature (`typescript/angular`); the other modules are one flat package.
 - Naming: follow Google's style guides for each language: [Java](https://google.github.io/styleguide/javaguide.html),
   [Python](https://google.github.io/styleguide/pyguide.html), [Shell](https://google.github.io/styleguide/shellguide.html),
   [TypeScript](https://google.github.io/styleguide/tsguide.html), and for Kotlin the
@@ -105,24 +110,19 @@ The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (
   - PSI: no generated or imported PSI classes. The tree's nodes are generic; only declarations (named elements, for
     rename and Find Usages) and references (for Ctrl/Cmd+Click) get a hand-written class, chosen from the node's type.
     For a Grammar-Kit grammar, this is `generate=[psi="no"]`.
+- Read-only outside this repo: the user's IDE config, plugins and other projects are inspected, never changed, unless
+  the user asks.
+- Releases: a tag `v<version>` on `main` (minor for a new language or format, patch for fixes), pushed only when the
+  user asks. The version is described from it (`git describe`, `build.gradle.kts`), written in no file.
 - `*/src/upstream/` and the imported `.bnf`/`.flex` files are generated by `tools/import_<module>.py`. Never edit them
   by hand: change the script and re-run it. Each import fetches the upstream commit pinned in `tools/upstream.py`
   (`SOURCES`, cached in `~/.cache/lite-upstream`) and writes it in the headers; to update one, change its commit there.
-- `kotlin`, `protobuf`, `python`, `qml`, `rust` and `typescript` keep one sub-package per role (`ide`, `lexer`, `parser`,
-  `psi`, `resolve`, `types`…) or feature (`typescript/angular`); the other modules are one flat package.
-- `formats`: the engine at the root of the package (`Fmt.kt` the model, `FmtLanguage.kt`, `FmtPsi.kt`, `FmtIde.kt`,
-  `Registrations.kt`, `Scripts.kt`, `Pointers.kt`), one file per format (`<Name>Format.kt`) in the sub-package of its
-  family: `config` (TOML, YAML, INI, HOCON…), `infra` (HCL, Dockerfile, GitHub Actions, Serverless, cron), `build`
-  (Makefile, just, fish), `template` (Jinja, Handlebars, CSS, HTML injection), `diagram`, `spec` (Gherkin, JFlex, Grammar-Kit BNF,
-  Rego, Bruno), `data` (CSV, SQL). What a format carries beyond its rules sits beside it (`TomlLinks.kt`, `Pubspec.kt`).
-  Tests stay in the root package.
+- Tests, one class per feature, named after the module's prefix: `<P>LexerTest`, `<P>ParserTest`, `<P>ResolveTest`,
+  `<P>HighlightingTest`, `<P>RenameTest`, `<P>FindUsagesTest`, `<P>CorpusTest` (the optional `LITE_*` runs), and
+  `<Tool>ManifestsTest`; what they share in an abstract `<P>TestCase`. A topic of its own keeps its class
+  (`RsCargoTest`, `KtCatalogTest`, `TsAngularTest`, `MdMermaidTest`). `formats`: one class per format.
 - The user installs the GitHub release, not a local zip. After a change to the plugin, run the tests; do not build
   the zip only for the user. When the user asks for a release, wait for a green CI on `main`, then push the tag.
-- Commit only when the user asks.
-- Releases: a tag `v<version>` on `main` (minor for a new language or format, patch for fixes), pushed only when the
-  user asks. The version is described from it (`git describe`, `build.gradle.kts`), written in no file.
-- Read-only outside this repo: the user's IDE config, plugins and other projects are inspected, never changed, unless
-  the user asks.
 
 ## Manual test project
 
@@ -135,17 +135,17 @@ secret. Keep `make check` (bash -o noexec, tsc, cargo check) passing when editin
 
 ## IntelliJ Platform gotchas met here
 
-- One `Language` instance per class: give each format its own `Language` subclass. Keep registries such as
-  `FMT_LANGUAGES` lazy to avoid null fields during class init.
 - A secondary `LanguageFileType` has no `language` attribute in XML, and file types need distinct display names.
-- `TargetElementUtil` needs a named element's `getTextOffset()` to equal its name leaf's start. Do not override it
-  elsewhere, or rename fails with "element not found".
-- `PsiPolyVariantReferenceBase.resolve()` returns null when there are several results, so deduplicate targets.
-- `LeafElement.replaceWithText` is the simplest way to rename a token.
-- `invokeLater(action, expired)` without a modality means `ModalityState.any()`, where a write action logs
-  "Write-unsafe context". Publish library roots through `LiteLibraryRoots.changed` (core). Tests do not reproduce it.
-- Run an external tool with `runTool` (core), never with `ExecUtil`: since 2026.3, `ExecUtil` fails when the bundled PTY
-  plugin (`com.intellij.modules.pty4j`) is disabled.
 - In tests, the bundled CSS/JS plugins still parse HTML `<style>`/`<script>`. Test the injector's language choice
   directly.
+- `invokeLater(action, expired)` without a modality means `ModalityState.any()`, where a write action logs
+  "Write-unsafe context". Publish library roots through `LiteLibraryRoots.changed` (core). Tests do not reproduce it.
 - Kotlin: `/*` inside KDoc opens a nested comment. Escape `$` in test strings that contain templates.
+- `LeafElement.replaceWithText` is the simplest way to rename a token.
+- One `Language` instance per class: give each format its own `Language` subclass. Keep registries such as
+  `FMT_LANGUAGES` lazy to avoid null fields during class init.
+- `PsiPolyVariantReferenceBase.resolve()` returns null when there are several results, so deduplicate targets.
+- Run an external tool with `runTool` (core), never with `ExecUtil`: since 2026.3, `ExecUtil` fails when the bundled PTY
+  plugin (`com.intellij.modules.pty4j`) is disabled.
+- `TargetElementUtil` needs a named element's `getTextOffset()` to equal its name leaf's start. Do not override it
+  elsewhere, or rename fails with "element not found".

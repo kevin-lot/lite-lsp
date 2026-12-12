@@ -41,17 +41,17 @@ class PyEnvironments(
     project: Project,
 ) : LiteEnvironments<PyProjectEnv>(project, "Python", "lite-python") {
     companion object {
-        private val LOG = logger<PyEnvironments>()
-
-        private val systemStdlib = KeptValue<String>()
-
         /** Python's project boundaries (same rule as every language, see [ProjectLayout]). */
         val LAYOUT = ProjectLayout(
-            outputDirs = setOf("build", "dist", "__pycache__", ".tox", ".nox", ".mypy_cache", ".pytest_cache", ".idea", "node_modules"),
-            rootManifests = listOf("pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", "Pipfile"),
+            outputDirs = setOf(".idea", ".mypy_cache", ".nox", ".pytest_cache", ".tox", "__pycache__", "build", "dist", "node_modules"),
+            rootManifests = listOf("Pipfile", "pyproject.toml", "requirements.txt", "setup.cfg", "setup.py"),
         )
 
+        private val LOG = logger<PyEnvironments>()
+
         private val SCOPE = Key.create<CachedValue<GlobalSearchScope>>("lite.py.scope")
+
+        private val systemStdlib = KeptValue<String>()
 
         fun getInstance(project: Project): PyEnvironments = project.service()
 
