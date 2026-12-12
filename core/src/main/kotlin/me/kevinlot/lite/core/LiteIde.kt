@@ -76,7 +76,7 @@ open class LiteBraceMatcher(
     private val pairs = pairs.map { (l, r, structural) -> BracePair(l, r, structural) }.toTypedArray()
 
     override fun getCodeConstructStart(
-        file: PsiFile,
+        file: PsiFile?,
         openingBraceOffset: Int,
     ) = openingBraceOffset
 
