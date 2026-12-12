@@ -24,6 +24,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiManager
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.CachedValue
+import me.kevinlot.lite.core.KeptValue
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.ProjectLayout
@@ -203,12 +204,10 @@ class CargoProjects(
     /** Manifest path -> the manifests of the members of its workspace: its load covers them. */
     private val members = ConcurrentHashMap<String, Set<String>>()
 
-    @Volatile private var stdlib: String? = null
+    private val stdlib = KeptValue<String>()
 
     /** Manifest path -> the root folder of its workspace: a change there (`Cargo.lock`) is a change of this manifest. */
     private val workspaceRoots = ConcurrentHashMap<String, String>()
-
-    @Volatile private var stdlibLoaded = false
 
     /** Set when the log has the line of a cargo that is not found: a load starts again for each opened file. */
     private val cargoMissing = AtomicBoolean()
@@ -245,17 +244,15 @@ class CargoProjects(
             return null
         }
         val dir = File(key).parent
-        if (!stdlibLoaded) {
-            stdlib = sysrootLibrary(dir)
-            stdlibLoaded = true
-        }
         val json = runCargoMetadata(dir)?.let { JsonParser.parseString(it).asJsonObject } ?: return null
-        val ws = parseMetadata(json, stdlib)
+        // after cargo: its longer time limit lets rustup install the toolchain
+        val stdlibDir = stdlib.get { sysrootLibrary(dir) }
+        val ws = parseMetadata(json, stdlibDir)
         // a manifest that left the workspace loads by itself from now on
         members[key] = memberManifests(json)
         workspaceRoots[key] = json.get("workspace_root")?.asString ?: dir
         val crates = ws.crates.count { it.isMember }
-        LOG.info("lite: loaded $key: $crates crates, ${ws.packageDirs.size} dependencies, std=${stdlib != null}")
+        LOG.info("lite: loaded $key: $crates crates, ${ws.packageDirs.size} dependencies, std=${stdlibDir != null}")
         return ws
     }
 
@@ -290,7 +287,7 @@ class CargoProjects(
         val parts = loaded.values
         val crates = parts.flatMap { it.crates }.distinctBy { it.rootUrl }
         val packageDirs = parts.flatMap { it.packageDirs }.distinct()
-        val new = CargoWorkspace(crates, packageDirs, stdlib)
+        val new = CargoWorkspace(crates, packageDirs, stdlib.value)
         if (new == workspace) return false
         workspace = new
         return true
