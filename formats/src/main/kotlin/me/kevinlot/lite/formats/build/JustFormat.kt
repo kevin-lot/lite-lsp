@@ -28,7 +28,7 @@ import me.kevinlot.lite.formats.range
 
 /**
  * just: `{{name}}` and `$name` → the recipe parameter, else the variable; dependencies and `alias` → recipes.
- * `foo::recipe` → the recipe of `mod foo`; `import` and `mod` → the file. docs/languages.md has the full list.
+ * `foo::recipe` → the recipe of `mod foo`; `import` and `mod` → the file. doc/languages.md has the full list.
  */
 object Just : Format("Just", "Just", "just") {
     // possessive: a name given back char by char, each time with a scan of the line, is quadratic (SECURITY-REPORT.md, S24)

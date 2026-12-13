@@ -24,7 +24,7 @@ import java.util.regex.Pattern
 
 /**
  * fish: a command → its `function`, `$x` → its first `set`/`for`/`read`/`function -a`, `source file` → the file.
- * A local variable belongs to its function. Functions and globals are shared across the project: see docs/languages.md.
+ * A local variable belongs to its function. Functions and globals are shared across the project: see doc/languages.md.
  */
 object Fish : Format("Fish", "fish", "fish") {
     private const val COMMAND = """[A-Za-z_][\w:.-]*"""

@@ -1,68 +1,145 @@
 # Architecture
 
-## Project boundaries (same rule for every language)
+Lite is one IntelliJ plugin, built from one Gradle module for each language, and the module `core` that they share.
+Everything runs inside the IDE: there is no language server.
 
-Name lookups never leave the file's project: nearest manifest (`Cargo.toml`; `settings.gradle(.kts)` then
-`build.gradle(.kts)`; `pyproject.toml`/`setup.py`/`setup.cfg`/`requirements.txt`; a lock file, else `package.json`/
-`tsconfig.json`; for Scala `build.sbt` or `settings.gradle(.kts)`, else the nearest `pom.xml` / `build.gradle(.kts)`), else the highest folder with `src/` or `.git` (a folder, or the file of a worktree or submodule) below the workspace root, else the workspace root.
-Build outputs are ignored (`target/`; `bin/`, `build/`, `out/`; `build/`, `dist/`, `__pycache__/`…; `node_modules/`,
-`dist/`, `.next/`…); libraries are always visible. Implemented once in `core`
-(`ProjectLayout`, `LiteProjectScope`); each language only declares its manifests and output dirs.
+## Rules between the modules
 
-## Code layout (modular)
+- Each language module depends on `core` only. `qml` also depends on `typescript`, for the JavaScript that it embeds.
+- A module finds the language of another module by its language id or its file type, at run time. Only its tests depend
+  on that module: `formats` on `shell`, for the scripts that the other formats hold, and `dart` on `formats`, for the
+  `.arb` files.
+- A new language is a new module and one `xi:include` line in the descriptor of `src/`.
+- What needs an optional plugin of the IDE (XML/HTML, JSON, Terminal) has its own descriptor, loaded with that plugin:
+  `lite-angular.xml`, `lite-html.xml`, `lite-xml.xml`, `lite-json.xml`, `lite-terminal.xml`.
 
-```
-buildSrc/   `lite.module` convention (local IDE, JBR 25, platform test framework); `lite.grammar` for a generated lexer or
-            parser (`liteGrammar { lexer(…); parser(…) }`, LiteGrammar.kt)
-core/       language-agnostic: brace/commenter helpers, build manifests (BuildManifests: module roots, LiteModuleRoots; libraries, LiteEnvironment and LiteLibrary; LiteEnvironments, the base of the four loaders: one background load at a time for each project or manifest, then the library roots; a load starts for an opened file, a changed manifest or lock file, or a deleted folder), cycle-safe resolve cache, external tools (runTool: works without the PTY plugin of the IDE), keys index, library-aware cache, parts each language plugs into the IDE (LiteLanguage: file, file type, parser definition, highlighter factory, color keys, in-place rename), rainbow brackets, reference base, rename/find-usages bases; testFixtures: what the tests share (MarkedResolve: `<ref>`/`<def>` resolve checks; LiteTesting: lexing, restart at state 0, parse and coloring checks; corpus and roots helpers)
-dart/       Dart: PSI over the imported grammar, lexical and member resolve, types (written, read from values, inferred
-            for closures and generic calls), libraries (imports, exports, parts), packages and SDK from
-            `.dart_tool/package_config.json`
-            dart/src/upstream/java + src/main/grammars: lexer/grammar imported from the official Dart plugin (do not edit)
-formats/    configuration and data formats: a rule-based lexer and a generic declaration/reference linker (the engine,
-            at the root of the package), one short declaration per format in a sub-package per family: `config`,
-            `infra`, `build`, `template`, `diagram`, `spec`, `data`; `$ref` JSON pointers (YAML here, JSON with the JSON plugin);
-            HTML `<script>`/`<style>` injection (with the XML/HTML plugin);
-            links of IntelliJ plugin descriptors: classes, includes (with the XML/HTML plugin);
-            CSV / TSV table preview (Swing, beside the editor);
-            cron expressions: a small language (lexer, parser) injected into YAML and HCL values;
-            scripts held by YAML, Dockerfile, Makefile, justfile, mise tasks and `package.json` read as Lite Shell
-            (found by language id; a test-only dependency on shell/)
-groovy/     Groovy (scripts, classes, Gradle build scripts, Jenkinsfiles): declarations and references chosen by node
-            type, lexical resolve, class index, Jenkins steps
-            groovy/src/upstream + src/main/grammars: lexer/grammar imported from intellij-community (do not edit)
-kotlin/     Kotlin: PSI, Gradle classpath, resolve (+ Java bridge), types
-            kotlin/src/upstream/java: parser imported from the Kotlin compiler (generated, do not edit)
-lua/        Lua: declarations and references chosen by node type, scopes, `require` and table-field resolution
-            lua/src/upstream + src/main/grammars: lexer/parser imported from EmmyLua (do not edit)
-markdown/   Markdown: line lexer, links/anchors/definitions, code blocks injected with the Lite language of their fence,
-            preview (intellij-markdown → HTML → Swing, beside the editor: LitePreview of core, as the CSV table), Mermaid blocks drawn with Java2D
-playground/ manual test project: one small project per language and format (see its README)
-protobuf/   Protocol Buffers: PSI over the imported grammar, protoc-style package/scope resolution, imports
-            protobuf/src/upstream/java + src/main/grammars: lexer/grammar imported from protoeditor (do not edit)
-python/     Python: PSI, environment (project root, venv, stdlib), resolve + annotation types
-            python/src/upstream/java: lexer/parser imported from intellij-community (generated, do not edit)
-qml/        QML (+ `.qmltypes`): object/binding parser extending the JavaScript one, Qt import paths, qmldir/qmltypes,
-            resolve (types, bindings, attached properties, JavaScript names); depends on core and typescript
-rust/       Rust: PSI over the imported grammar (Grammar-Kit, from intellij-rust), Cargo, module tree, resolve, types
-scala/      Scala 2 and 3 (sources, scripts, sbt files): string-aware lexer (interpolation, nested comments), tolerant
-            recursive-descent parser (line breaks, Scala 3 indentation regions), lexical resolve, name index
-shell/      Shell (sh, bash, zsh): declarations and references chosen by node type (a word declares by its command:
-            `local x`, `read x`), resolve, sourced scripts
-            shell/src/upstream/java + src/main/grammars: lexer/grammar imported from intellij-community (do not edit)
-src/        the plugin descriptor only: includes META-INF/lite-<module>.xml of each module
-terminal/   keys the IDE's terminal keeps from its program (Cmd+arrows on macOS, Ctrl+A/B/R/W): the event queue and a key listener on the Terminal plugin's views
-tools/      import scripts for the upstream grammars (pinned commits and shared helpers in upstream.py: `Target`, the
-            module an import writes into)
-typescript/ TypeScript + JavaScript (one language): hand-written lexer/parser (JSX), PSI, node_modules/tsconfig
-            environment, module resolution, resolve + types; hooks for languages embedding JavaScript;
-            Angular templates: a template language over HTML (with the XML/HTML plugin), expressions injected as TypeScript
-```
+## Project boundaries
 
-Each language module depends on `core` only (QML also on `typescript`, for the JavaScript it embeds); adding a
-language = a new module + one `xi:include` line. The larger modules (`kotlin`, `protobuf`, `python`, `qml`, `rust`,
-`typescript`) split their package by role (`ide`, `lexer`, `parser`, `psi`, `resolve`, `types`…), `formats` by family
-of formats; the others are one flat package (`me.kevinlot.lite.<module>`).
+In Groovy, Kotlin, Python, Rust, Scala and TypeScript, a name lookup never leaves the project of its file. The libraries
+are always visible. `core` has the rule (`ProjectLayout`, `LiteProjectScope`), and each language declares only its
+manifests and its output folders.
+
+The root of the project is the first of these that exists, and never a folder above the content root of the IDE:
+
+1. the nearest folder with a root manifest;
+2. the nearest folder with a module manifest;
+3. the highest folder, below the content root, with `src/` or `.git` (a folder, or the file of a worktree or of a
+   submodule);
+4. the content root.
+
+| Language | Root manifests | Module manifests | Output folders, ignored |
+|---|---|---|---|
+| Groovy | `settings.gradle` | `build.gradle`, `Jenkinsfile` | `.gradle/`, `build/`, `out/` |
+| Kotlin | `settings.gradle(.kts)` | `build.gradle(.kts)` | `bin/`, `build/`, `out/`, `.gradle/`, `node_modules/` |
+| Python | `pyproject.toml`, `setup.py`, `setup.cfg`, `requirements.txt`, `Pipfile` | | `build/`, `dist/`, `__pycache__/`, `node_modules/`, the caches of the tools |
+| Rust | `Cargo.toml` | | `target/` |
+| Scala | `build.sbt`, `settings.gradle(.kts)` | `pom.xml`, `build.gradle(.kts)` | `target/`, `build/`, `out/`, `.bloop/`, `.metals/` |
+| TypeScript | a lock file (npm, yarn, pnpm, bun), `pnpm-workspace.yaml`, `lerna.json` | `package.json`, `tsconfig.json`, `jsconfig.json` | `node_modules/`, `dist/`, `build/`, `out/`, `coverage/`, the caches of the frameworks |
+
+A file that is open in an output folder still sees the other files of that folder.
+
+The other languages have their own lookup. For example, Lua and Protocol Buffers stop at the content root, and most
+formats search all the project.
+
+## Build manifests
+
+Without the official plugins, nothing imports a build into the IDE. Each build tool has a rule, `<Tool>Manifests`, a
+subclass of `BuildManifests` (`core`). The rule declares the names of the manifests once. One listener for each rule uses
+them for two things:
+
+- **The module roots** (`LiteModuleRoots`): sources, tests and excluded outputs. A root is only added, never removed.
+- **The libraries** (`LiteEnvironment`), when the language reads them from the manifests: Gradle, Cargo, Python and npm.
+  The IDE shows them as a `LiteLibrary`. A lock file changes only the libraries.
+
+| Module | Rules |
+|---|---|
+| `dart` | `PubManifests` |
+| `formats` | `TerraformManifests` |
+| `kotlin` | `GradleManifests`, `MavenManifests` |
+| `protobuf` | `BufManifests` |
+| `python` | `PyprojectManifests` |
+| `rust` | `CargoManifests` |
+| `scala` | `SbtManifests` |
+| `typescript` | `NpmManifests` |
+
+`LiteEnvironments` is the base of the four loaders of libraries. It runs one load at a time for each project or manifest,
+in the background, then it tells the IDE the new library roots. A load starts for an opened file, for a changed manifest
+or lock file, and for a deleted folder.
+
+## Terminal keys
+
+`terminal` takes a key from the event queue of the IDE, before the actions of the keymap, while a terminal has the focus.
+The classic engine has no listener before its encoder, and the reworked engine runs its allowed actions first. In the
+reworked engine, Lite also uses the key listener of the terminal view, an experimental API of 2026.3.
+
+## Code layout
+
+The larger modules (`kotlin`, `protobuf`, `python`, `qml`, `rust`, `typescript`) split their package by role (`ide`,
+`lexer`, `parser`, `psi`, `resolve`, `types`…), and `formats` by family of formats. The others are one flat package
+(`me.kevinlot.lite.<module>`).
+
+Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`. A script writes it: do not edit it. See
+[Upstream code](#upstream-code).
+
+### The modules
+
+- `core`: what does not depend on a language.
+  - The parts that each language plugs into the IDE (`LiteLanguage.kt`): file, file type, parser definition, highlighter
+    factory, color keys, in-place rename.
+  - The bases for braces, comments, references, rename, Find Usages and Go to Implementation (`LiteHierarchy`).
+  - The rainbow brackets. Their colors are in `core/src/main/resources/colorSchemes/`.
+  - The project boundaries and the build manifests, described above.
+  - The resolve cache, safe with cycles, the cache that knows the libraries, and the index of keys.
+  - `runTool`, which runs an external tool. It works when the PTY plugin of the IDE is disabled.
+  - The editor with a preview beside it (`LitePreview.kt`), for Markdown and CSV.
+  - `testFixtures`: what the tests share. `MarkedResolve` checks the `<ref>`/`<def>` markers. `LiteTesting.kt` checks
+    lexing, the restart at state 0, parsing and coloring. `LiteCorpus` and `ModuleRootsTesting.kt` help with the
+    corpus and the module roots.
+- `dart`: PSI over the imported grammar, lexical and member resolve, types (written, read from values, inferred for
+  closures and generic calls), libraries (imports, exports, parts), packages and SDK from
+  `.dart_tool/package_config.json`.
+- `formats`: the configuration and data formats.
+  - The engine is at the root of the package: a rule-based lexer, and a generic linker of declarations and references.
+  - Each format is one short declaration, in the sub-package of its family: `config`, `infra`, `build`, `template`,
+    `diagram`, `spec`, `data`.
+  - `$ref` JSON pointers, in YAML, and in JSON with the JSON plugin.
+  - With the XML/HTML plugin: the injection of HTML `<script>` and `<style>`, and the links of the IntelliJ plugin
+    descriptors (classes, includes).
+  - The table preview of CSV and TSV, in Swing.
+  - Cron expressions: a small language (lexer, parser) injected into YAML and HCL values.
+  - The scripts that YAML, Dockerfile, Makefile, justfile, mise tasks and `package.json` hold, read as Lite Shell.
+- `groovy`: Groovy scripts, classes, Gradle build scripts and Jenkinsfiles. Declarations and references chosen by node
+  type, lexical resolve, class index, Jenkins steps.
+- `kotlin`: PSI, Gradle classpath, resolve (with a bridge to Java), types.
+- `lua`: declarations and references chosen by node type, scopes, resolve of `require` and of table fields.
+- `markdown`: line lexer, links, anchors and definitions. A code block is injected with the Lite language of its fence.
+  The preview goes from intellij-markdown to HTML to Swing, and Java2D draws the Mermaid blocks.
+- `protobuf`: PSI over the imported grammar, resolve of packages and scopes as `protoc` does, imports.
+- `python`: PSI, environment (project root, venv, stdlib), resolve with the types of annotations.
+- `qml`: QML and `.qmltypes`. The parser of objects and bindings extends the JavaScript one. Qt import paths, qmldir and
+  qmltypes, resolve (types, bindings, attached properties, JavaScript names).
+- `rust`: PSI over the imported grammar, Cargo, module tree, resolve, types.
+- `scala`: Scala 2 and 3 (sources, scripts, sbt files). The lexer knows strings (interpolation) and nested comments. The
+  parser is a tolerant recursive descent (line breaks, Scala 3 indentation regions). Lexical resolve, name index.
+- `shell`: sh, bash and zsh. Declarations and references chosen by node type (a word declares by its command: `local x`,
+  `read x`), resolve, sourced scripts.
+- `terminal`: the keys that the terminal of the IDE keeps from its program.
+- `typescript`: TypeScript and JavaScript, one language. Hand-written lexer and parser (JSX), PSI, environment
+  (`node_modules`, `tsconfig.json`), module resolution, resolve and types, hooks for the languages that embed JavaScript.
+  The Angular templates are a template language over HTML, with expressions injected as TypeScript (with the XML/HTML
+  plugin).
+
+### The other folders
+
+- `buildSrc/`: the conventions of the Gradle modules. `lite.module` gives the IDE, the toolchain and the test framework
+  of the platform. `lite.grammar` is for a module with a generated lexer or parser
+  (`liteGrammar { lexer(…); parser(…) }`, `LiteGrammar.kt`).
+- `mise-tasks/`: the checks that a developer and the CI run. See [Development](development.md).
+- `playground/`: the manual test project, one small project for each language and format (see
+  [its README](../playground/README.md)).
+- `src/`: the plugin descriptor only. It includes `META-INF/lite-<module>.xml` of each module.
+- `tools/`: the import scripts of the upstream code. `upstream.py` has the pinned commits and the shared helpers
+  (`Target`: the module that an import writes into).
 
 ## Upstream code
 
@@ -81,7 +158,8 @@ of formats; the others are one flat package (`me.kevinlot.lite.<module>`).
   as platform nodes, the parser's messages reduced to the keys it uses; `/` after `return`, `else`, `case`… opens a
   slashy string (see `groovy/src/upstream/README.md`). License: `groovy/THIRD_PARTY_LICENSE-intellij-community.txt`.
 - Kotlin lexer/parser: the [Kotlin compiler](https://github.com/JetBrains/kotlin) (Apache 2.0) via
-  [`tools/import_kotlin.py`](../tools/import_kotlin.py): stubs and KDoc parsing removed, eager parsing; the token ids come from its `core/language.syntax`.
+  [`tools/import_kotlin.py`](../tools/import_kotlin.py): stubs and KDoc parsing removed, eager parsing; the token ids come from its `core/language.syntax`
+  (see `kotlin/src/upstream/README.md`). License: `kotlin/THIRD_PARTY_LICENSE-kotlin.txt`.
 - Lua lexer/parser: [EmmyLua](https://github.com/EmmyLua/IntelliJ-EmmyLua) (Apache 2.0), an exception approved by the
   user, JetBrains' Lua plugin being closed source, via [`tools/import_lua.py`](../tools/import_lua.py): its hand-written
   statement and expression parsers over the element types of `lua.bnf`; their PSI and stubs dropped, a `---` line one
@@ -89,13 +167,15 @@ of formats; the others are one flat package (`me.kevinlot.lite.<module>`).
   `lua/THIRD_PARTY_LICENSE-emmylua.txt`.
 - Protocol Buffers lexer/grammar: [protoeditor](https://github.com/JetBrains/intellij-plugins/tree/master/protobuf)
   (Apache 2.0) via [`tools/import_protobuf.py`](../tools/import_protobuf.py): their PSI dropped, aggregate option
-  values `{ … }` skipped as a balanced block; Google's well-known types (BSD-3) copied as is. Licenses:
+  values `{ … }` skipped as a balanced block (see `protobuf/src/upstream/README.md`); Google's well-known types (BSD-3) copied as is. Licenses:
   `protobuf/THIRD_PARTY_LICENSE-protoeditor.txt`, `protobuf/THIRD_PARTY_LICENSE-protobuf.txt`.
 - Python lexer/parser: [intellij-community](https://github.com/JetBrains/intellij-community) (Apache 2.0) via
-  [`tools/import_python.py`](../tools/import_python.py).
+  [`tools/import_python.py`](../tools/import_python.py): plain node types, no stubs (see `python/src/upstream/README.md`).
+  License: `python/THIRD_PARTY_LICENSE-intellij-community.txt`.
 - Rust lexer/grammar: [intellij-rust](https://github.com/intellij-rust/intellij-rust) (MIT, archived January 2024) via
   [`tools/import_rust.py`](../tools/import_rust.py): their PSI dropped; the script also adds the syntax used by today's std
-  (`const trait`, `const impl`, `[const]` bounds, `impl(crate) trait`, `safe fn`, `final fn`, `use<..>`).
+  (`const trait`, `const impl`, `[const]` bounds, `impl(crate) trait`, `safe fn`, `final fn`, `use<..>`) (see `rust/src/main/grammars/README.md`).
+  License: `rust/THIRD_PARTY_LICENSE-intellij-rust.txt`.
 - Shell lexer/grammar: [intellij-community](https://github.com/JetBrains/intellij-community) (`plugins/sh`, Apache
   2.0) via [`tools/import_shell.py`](../tools/import_shell.py): their PSI and lazy blocks dropped, four forms patched (see
   `shell/src/upstream/README.md`). License: `shell/THIRD_PARTY_LICENSE-intellij-community.txt`.

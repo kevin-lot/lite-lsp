@@ -1,6 +1,6 @@
 # Tools of this project (https://mise.jdx.dev): `mise install` once, then Gradle as usual.
 # Java 25 runs Gradle and is the toolchain. The IntelliJ IDEA the plugin compiles against is
-# `platformVersion` in gradle.properties, downloaded and cached by Gradle (see doc/development.md).
+# `platformVersion` in gradle.properties, downloaded and cached by Gradle (see design/development.md).
 [env]
 # The shell scripts of playground/ are test files of the plugin: their faults are on purpose.
 HARDENING_SHELL_EXCLUDE = "playground"
