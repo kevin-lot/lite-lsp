@@ -3,7 +3,7 @@
 # platformVersion each Monday with Claude (Sonnet, low effort): one version at a time, then the known vulnerabilities.
 # One pull request (branch deps/github-agentic-workflow). The agent can only read: a separate job writes the pull
 # request, after a check for threats.
-# Compile with `gh aw compile dependencies-github-agentic-workflow` (doc/development.md).
+# Compile with `gh aw compile dependencies-github-agentic-workflow` (design/development.md).
 checkout:
   # The branch of the open pull request, to add commits to it.
   fetch: ["*"]
@@ -124,7 +124,7 @@ tools:
 
 # Update the dependencies
 
-Read CLAUDE.md and doc/development.md first and follow them. Your branch is `deps/github-agentic-workflow`.
+Read CLAUDE.md and design/development.md first and follow them. Your branch is `deps/github-agentic-workflow`.
 
 Run each command alone, exactly as written: no `;`, `&&`, `|`, loop or redirection. Bash
 refuses each command that is not in the list of this workflow. If Bash refuses a command, run

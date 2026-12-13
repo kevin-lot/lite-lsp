@@ -55,7 +55,7 @@ formatting, run/debug and build tool windows: none, by design.
 | | [Log files](#configuration-and-data-formats) | stack frames, `path:line` | — | Ideolog (reading and click; not its filters) |
 | | [SQL](#configuration-and-data-formats) | — | — | Database Tools and SQL (language part) |
 
-Plugin size: ~3.3 MB zipped, every language included (official Rust plugin ~150 MB, official Kotlin plugin ~500 MB, official Python plugins ~325 MB,
+Plugin size: ~3.7 MB zipped, every language included (official Rust plugin ~150 MB, official Kotlin plugin ~500 MB, official Python plugins ~325 MB,
 official JavaScript/TypeScript plugin ~220 MB).
 
 Try every entry in [`playground/`](../playground/README.md).
@@ -67,9 +67,9 @@ Try every entry in [`playground/`](../playground/README.md).
 - **Click**: locals, parameters, items, modules, `use` (groups, aliases, globs); members with type inference
   (generics, traits, `Deref`, `#[derive]` through the trait).
 - **Dependencies**: std (`rustup component add rust-src`) and Cargo crates, as sources. The opened file's own
-  `Cargo.toml` (nearest one, never above the attached project) → `cargo metadata --locked` → only the crates that crate
-  declares. Files outside the module tree borrow the crate of their directory. Cargo and rustc run only when the user
-  trusts the project, because the project's `.cargo/config.toml` chooses the `rustc` that cargo runs; until then,
+  `Cargo.toml` (nearest one, never above the attached project) → `cargo metadata --locked` (without `--locked` when
+  that fails, for example on a stale `Cargo.lock`) → only the crates that crate declares. Files outside the module tree
+  borrow the crate of their directory. Cargo and rustc run only when the user trusts the project, because the project's `.cargo/config.toml` chooses the `rustc` that cargo runs; until then,
   crates are inferred from the file layout.
 - **Inheritance**: Go to Implementation (Cmd/Ctrl+Alt+B, Cmd/Ctrl+Alt+Click) lists the `impl Trait for X` blocks and the sub-traits of a trait, the
   items implementing a trait `fn`, constant or associated type, and the `impl` blocks of a struct, enum or union.
@@ -178,7 +178,7 @@ Groovy 2 to 5: `.groovy`, `.gvy`, `.gradle` (not `.gradle.kts`), `Jenkinsfile`, 
   unresolved); no type inference (`def x = make(); x.m()` needs a declared return type; closure delegates are not
   followed); classes of another package need an import; paths in interpolated strings are not followed;
   `Jenkinsfile.<suffix>` names are not taken (`Jenkinsfile.yaml` is YAML); `<% %>` templates are not Groovy. The syntax
-  is that of the intellij-community grammar (see [Upstream code](#upstream-code)): `run [1, 2]` is an index, as for
+  is that of the grammar of IntelliJ's own Groovy plugin: `run [1, 2]` is an index, as for
   Groovy itself, and a keyword ends the path of `"$a.b"` (`"$this.class"` reads `this`).
 
 ### Scala
@@ -297,8 +297,7 @@ Lua 5.1 to 5.4 and LuaJIT (`.lua`, `.rockspec`, `.luacheckrc`).
 - **Rename**: renamed module files update their `require` strings.
 - **Limits**: the runtime library (`string`, `table`, `vim.*`…) has no source in the project and is left unresolved;
   fields added by other files and dynamic `__index` functions are not followed; rename and Find Usages start from a
-  use, not from a `---@class` / `---@field` line. The syntax is that of the EmmyLua parser (see
-  [Upstream code](#upstream-code)): Lua 5.5 (`global`, `...t`) is not read.
+  use, not from a `---@class` / `---@field` line. The syntax is that of the EmmyLua parser: Lua 5.5 (`global`, `...t`) is not read.
 
 ### Shell
 
@@ -321,8 +320,8 @@ sh, bash and zsh. A script without extension is recognised by its `#!` line (int
   later assignments → the first; `source` / `.` files and what they define (relative, `$(dirname "$0")/…`, `~/…`).
 - **Highlighting**: heredocs (the `$NAME` / `${NAME}` of an unquoted one colored as variables), `$( )`, `${ }`, `$(( ))`.
 - **Limits**: variables are resolved statically (first assignment of the script, `local` of the enclosing function,
-  sourced scripts); environment variables and external commands are left unresolved. The syntax is that of the
-  intellij-community grammar (see [Upstream code](#upstream-code)), with four forms it misread fixed.
+  sourced scripts); environment variables and external commands are left unresolved. The syntax is that of the grammar
+  of IntelliJ's own Shell Script plugin, with four forms it misread fixed.
 
 ### fish
 
@@ -634,7 +633,7 @@ An XML file whose root is `<idea-plugin>` (`plugin.xml` and the files it include
 
 ### Makefile
 
-`Makefile`, `GNUmakefile`, `.mk`.
+`Makefile`, `GNUmakefile`, `.mk`, `.mak`.
 
 - **Click**: `$(VAR)`, `${VAR}`, `$(VAR:.c=.o)`, `$(call fn,…)`, `$(value VAR)`, `ifdef VAR`, `export A B` →
   assignment (also target-specific: `test: DEBUG := 1`) or `define`; prerequisites and `.PHONY` names (continued
@@ -656,7 +655,7 @@ An XML file whose root is `<idea-plugin>` (`plugin.xml` and the files it include
 
 ## Configuration and data formats
 
-One short declaration each (`formats` module). Click, rename and Find Usages only where names point to each other.
+Click, rename and Find Usages only where names point to each other.
 
 | Format | Files | Click |
 |---|---|---|
@@ -664,12 +663,12 @@ One short declaration each (`formats` module). Click, rename and Find Usages onl
 | HOCON | `.hocon`, `.conf` | each segment of `${a.b.c}` → the key of that level (nested blocks, dotted keys): the file, its includes, then every HOCON file of the project; `include "x"`, `include classpath("x")` → file (`.conf` optional); `a."b.c"` is a two-level path |
 | Dotenv | `.env`, `.env.*` | `${VAR}` / `$VAR` → `VAR=` (keys may hold `-`; ` # comment` after a value) |
 | Properties | `.properties` | `${key}`, `${key:default}` → `key=` in the file or a `.properties` file beside it; `=`, `:` or blank separators, `#`/`!` comments, values continued by a trailing `\` |
-| Dockerfile | `Dockerfile`, `Containerfile`, `*.dockerfile` | `$VAR` → `ARG`/`ENV`, `COPY --from=build` / `FROM build` → `FROM … AS build` |
+| Dockerfile | `Dockerfile`, `Dockerfile.*`, `*.dockerfile`, `Containerfile`, `*.containerfile` | `$VAR` → `ARG`/`ENV`, `COPY --from=build` / `FROM build` → `FROM … AS build` |
 | HCL: Terraform, Terragrunt | `.tf`, `.tfvars`, `.hcl` | see [Terraform and Terragrunt](#terraform-and-terragrunt) |
 | CSS, SCSS, Sass | `.css`, `.scss`, `.sass` (indented syntax) | `var(--x)` → `--x:` (any stylesheet of the project), `$x`, `@include`/`+mixin` → `@mixin`/`=mixin`, `@import`/`@use`/`url()` → file (partials `_x.scss`/`_x.sass`) |
 | CODEOWNERS | `CODEOWNERS` | literal patterns (`/deploy/`, `src/main.rs`) → the file or folder, from the repository root (the file may sit in `.github/`, `.gitlab/` or `docs/`) |
 | Ignore files | `.gitignore`, `.dockerignore`, `.npmignore`, `.helmignore`, `.prettierignore`, `.gitattributes`… | literal patterns (`/build/`, `config.local.json`) → the file or folder |
-| TOML | `.toml`, `Cargo.lock`, `Pipfile` | see [Cargo.toml and version catalogs](#cargotoml-and-version-catalogs); the `run` of a mise task is [Shell](#shell); any other TOML file: — |
+| TOML | `.toml`, `Cargo.lock`, `uv.lock`, `poetry.lock`, `Pipfile` | see [Cargo.toml and version catalogs](#cargotoml-and-version-catalogs); the `run` of a mise task is [Shell](#shell); any other TOML file: — |
 | INI and relatives | `.ini`, `.cfg`, `.editorconfig`, `.gitconfig`, systemd units, `.desktop` | — |
 | KDL | `.kdl` | — |
 | JSON5 | `.json5` | — |

@@ -3,8 +3,8 @@
 ## Rainbow brackets
 
 `()`, `[]` and `{}` are colored by nesting depth (five colors, cycling) in every language and format of the plugin.
-Brackets inside strings and comments keep their color. Replaces the Rainbow Brackets plugin for these files; the
-colors are in `core/src/main/resources/colorSchemes/` (no settings page).
+Brackets inside strings and comments keep their color, and so do all the brackets of a file over 500 000 characters.
+Replaces the Rainbow Brackets plugin for these files. There is no settings page for the colors.
 
 ## Project files and libraries
 
@@ -27,24 +27,24 @@ indexed). Lite marks them from the manifests it finds in the project, as those i
 marked by hand or by an earlier import stays as it is. Updated when a manifest changes or a folder appears (`target/`
 after a build).
 
-| Manifest | Module | Sources | Tests | Excluded |
-|---|---|---|---|---|
-| `build.gradle(.kts)` | kotlin | `src/<set>/{java,kotlin,groovy,scala}`, `resources`, folders named in `srcDir(…)`, the package roots of `build/generated` | sets `test…` / `…Test` | `build/` (but `generated`), `.gradle/` |
-| `pom.xml` | kotlin | the same source sets, the package roots of `target/generated-sources` | `target/generated-test-sources` | `target/` (but those) |
-| `build.sbt` | scala | `src/<set>/{scala,java}`, `resources` | sets `test…` | `target/`, `project/target/`, `.bsp/`, `.bloop/`, `.metals/` |
-| `Cargo.toml` | rust | `src/` | `tests/`, `benches/`, `examples/` | `target/` |
-| `pubspec.yaml` | dart | `lib/`, `bin/` | `test/`, `integration_test/` | `.dart_tool/`, `build/` |
-| `pyproject.toml`, `setup.cfg`, `setup.py` | python | `src/` | `tests/`, `test/` | the venv (a folder with `pyvenv.cfg`), `.tox/`, caches, `build/`, `dist/` |
-| `package.json`, `tsconfig.json` | typescript | `src/`, `rootDir` | `test/`, `tests/`, `__tests__/`, `e2e/` | `dist/`, `build/`, `coverage/`, framework caches, `outDir` (`node_modules`: a library) |
-| `buf.yaml` | protobuf | the `path:` of each module (v2), else its folder | | |
-| `*.tf`, `terragrunt.hcl` | formats | | | `.terraform/`, `.terragrunt-cache/` |
+| Manifest | Sources | Tests | Excluded |
+|---|---|---|---|
+| `build.gradle(.kts)` | `src/<set>/{java,kotlin,groovy,scala}`, `resources`, folders named in `srcDir(…)`, the package roots of `build/generated` | sets `test…` / `…Test` | `build/` (but `generated`), `.gradle/` |
+| `pom.xml` | the same source sets, the package roots of `target/generated-sources` | `target/generated-test-sources` | `target/` (but those) |
+| `build.sbt` | `src/<set>/{scala,java}`, `resources` | sets `test…` | `target/`, `project/target/`, `project/project/`, `.bsp/`, `.bloop/`, `.metals/` |
+| `Cargo.toml` | `src/` | `tests/`, `benches/`, `examples/` | `target/` |
+| `pubspec.yaml` | `lib/`, `bin/` | `test/`, `integration_test/` | `.dart_tool/`, `build/` |
+| `pyproject.toml`, `setup.cfg`, `setup.py` | `src/` | `tests/`, `test/` | the venv (`.venv/`, `venv/` or `env/` with a `pyvenv.cfg`), `.tox/`, `.nox/`, caches, `build/`, `dist/` |
+| `package.json`, `tsconfig.json` | `src/`, `rootDir` | `test/`, `tests/`, `__tests__/`, `e2e/` | `dist/`, `build/`, `coverage/`, framework caches, `outDir` (`node_modules`: a library) |
+| `buf.yaml` | the `path:` of each module (v2), else its folder | | |
+| `*.tf`, `terragrunt.hcl` | | | `.terraform/`, `.terragrunt-cache/` |
 
 Only folders that exist and are written as they are: no build is run, a path computed by a script is not seen.
-Manifests inside dependencies and outputs (`node_modules`, `target`, `build`…) are not read. Each module declares its
-manifests once (`<Tool>Manifests`, a `BuildManifests` in core): one listener updates the roots (`LiteModuleRoots`)
-and reloads the language's libraries when it reads them (Gradle, Cargo, Python, npm: a `LiteEnvironment`, shown as a
-`LiteLibrary`). A lock file (`Cargo.lock`, `package-lock.json`…) only reloads the libraries. A folder that is deleted
-reloads the libraries of the projects in it. A load that gave nothing starts again for the next file that opens.
+Manifests inside dependencies and outputs (`node_modules`, `target`, `build`…) are not read.
+
+For Gradle, Cargo, Python and npm, a change of a manifest also loads the libraries of the project again. A change of a
+lock file (`Cargo.lock`, `package-lock.json`…) loads only the libraries. When a folder is deleted, the libraries of the
+projects in it load again. A load that gave nothing starts again for the next file that opens.
 
 ## Terminal keys
 
@@ -57,9 +57,8 @@ Keys the IDE's terminal keeps from the program running in it, given back:
   terminal lets run first (select all, close the tab, rename the session). Claude Code's session picker reads them
   (all projects, worktrees, branch filter, rename), the shell too. In a terminal these IDE actions stay on their menus.
 
-Both terminal engines, only with the Terminal plugin enabled: the key is taken from the IDE's event queue, before the
-keymap's actions, while a terminal has the focus; the reworked engine also through its experimental key listener API
-of 2026.3.
+This works in the classic and the reworked terminal engines, while a terminal has the focus. It needs the Terminal
+plugin.
 
 ## Cron expressions
 
