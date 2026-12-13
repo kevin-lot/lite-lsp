@@ -1,4 +1,6 @@
 build/
+# The files of the release (mise run local:package)
+/dist/
 .gradle/
 .kotlin/
 .intellijPlatform/

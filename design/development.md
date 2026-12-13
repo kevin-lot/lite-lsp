@@ -9,9 +9,9 @@ How to build, test and release Lite.
 ./gradlew buildPlugin                # build/distributions/lite-<version>.zip
 ./gradlew runIde                     # sandbox IDE
 mise run hardening:fix-code          # the automatic fixes of the coding rules
-mise run check                       # every check, the tests and the build: the same as the CI
-mise run audit                       # known vulnerabilities of the locked dependencies
-mise run check-tag v0.49.0           # checks a release tag before its push
+mise run local:check                 # every check, the tests and the build: the same as the CI
+mise run local:package               # dist/: the files of the release
+mise run hardening:audit             # known vulnerabilities of the locked dependencies
 ```
 
 ## Tools and IDE
@@ -32,19 +32,31 @@ The version is the last tag `v<version>`, described by git (`build.gradle.kts`):
 
 ## CI
 
-The CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)): each pull request and each push to `main` runs
-`mise run check` (the lint of the workflows with [actionlint](https://github.com/rhysd/actionlint) and
-[zizmor](https://docs.zizmor.sh), its exceptions with their reason in [`.github/zizmor.yml`](../.github/zizmor.yml), the
-coding rules, the tests of `check-tag`, then the tests and the build of the plugin) and `mise run audit`. The job
-`check-all-jobs` passes only when every job passed: the ruleset of `main` asks only for it.
+The CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)): each pull request, and each
+commit of `main` through the release workflow, runs these jobs:
+
+- `audit`: `mise run hardening:audit`.
+- `check`: `mise run local:check`, that is the coding rules, the lint of the workflows
+  ([actionlint](https://github.com/rhysd/actionlint) and [zizmor](https://docs.zizmor.sh), its exceptions with their
+  reason in [`.github/zizmor.yml`](../.github/zizmor.yml)), then the tests and the build of the plugin.
+- `package`: `mise run local:package`, the files of the release. It uses no cache: these files come only from the
+  commit.
+- `check-all-jobs` passes only when every job passed: the ruleset of `main` asks only for it.
 
 ## Release
 
-Release ([`.github/workflows/release.yml`](../.github/workflows/release.yml)): a pushed tag `v<version>` becomes the
-release `v<version>`: the plugin zip and the `updatePlugins.xml` that IDEs read to update it (the `pluginRepository`
-task of `build.gradle.kts`). The workflow checks the tag (`mise run check-tag`: the form `v<major>.<minor>.<patch>`, a
-commit of `main` after the one of the last release, a higher version), runs the full CI on the tagged commit, then
-publishes. Pushing the tag is what publishes: `git tag v0.49.0 && git push origin v0.49.0`.
+Release ([`.github/workflows/release.yml`](../.github/workflows/release.yml)): each commit of `main` is a
+release. Nobody pushes a tag by hand. The workflow:
+
+1. creates the tag `v<version>` (`hardening:create-tag`). The version comes from the Conventional Commits since the last
+   tag: `feat` gives a minor version, `!` or `BREAKING CHANGE` a major one, the rest a patch. It reads the title of the
+   squash commit and the commits that its body lists;
+2. runs the full CI on this commit;
+3. creates the GitHub release (`hardening:create-release`) with the plugin zip and the `updatePlugins.xml` that IDEs read
+   to update it (the `pluginRepository` task of `build.gradle.kts`).
+
+Two close merges give two releases, in their order. When a release fails, run its failed jobs again: the tag stays the
+same.
 
 ## Dependencies
 

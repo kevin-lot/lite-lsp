@@ -1,10 +1,10 @@
-# Checks each pull request and each push to main. The Release workflow calls it on the tagged
-# commit (release.yml).
+# Checks each pull request, and makes the files of the release. The Release workflow calls it for
+# each commit of main (release.yml).
 # Keys are in alphabetical order, except: `jobs` is the last top-level key, and a job comes after
 # the jobs in its needs. Steps keep their execution order.
 
-# A new push to a pull request stops its old run. Each run of `main` and of a release has its
-# own group: GitHub keeps only one pending run in a group, and a new pending run replaces it.
+# A new push to a pull request stops its old run. Each release has its own group: release.yml
+# puts the releases in a queue.
 concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   group: >-
@@ -24,22 +24,15 @@ name: CI
 
 on:
   pull_request:
-  push:
-    # main only: the Release workflow runs the CI on a tag.
-    branches: [main]
-  # The Release workflow runs the full CI on the tagged commit. It reads the version of the
-  # plugin.
+  # release.yml calls it for each commit of main.
   workflow_call:
-    outputs:
-      version:
-        value: ${{ jobs.check.outputs.version }}
 
 # Read only, whatever the default of the repository.
 permissions:
   contents: read
 
 jobs:
-  # The known vulnerabilities of the locked dependencies (mise run audit, osv-scanner.toml). A new
+  # The known vulnerabilities of the locked dependencies (osv-scanner.toml). A new
   # advisory makes the CI red: update the dependency, or accept the advisory.
   audit:
     runs-on: ubuntu-latest
@@ -49,18 +42,16 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          install_args: osv-scanner
+          install: false
       - env:
-          # Without it, `mise run` installs all the other tools of mise.toml.
-          MISE_TASK_RUN_AUTO_INSTALL: false
+          # Only the tool of this task: without it, `mise run` installs all the tools of mise.toml.
+          MISE_ENABLE_TOOLS: osv-scanner
         name: Audit
-        run: mise run audit
+        run: mise run hardening:audit
     timeout-minutes: 10
 
   # The workflows, the coding rules, then the tests and the build of the plugin.
   check:
-    outputs:
-      version: ${{ steps.plugin.outputs.version }}
     runs-on: ubuntu-latest
     steps:
       # The whole history: the version is described from the last tag. No token in .git/config:
@@ -85,27 +76,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         name: Check
-        run: xvfb-run --auto-servernum mise run check
-      - id: plugin
-        name: Plugin version
-        run: |
-          # No zip stops the step.
-          shopt -s failglob
-          zips=(build/distributions/lite-*.zip)
-          # An old zip next to the new one would give the release a wrong version.
-          if (( ${#zips[@]} != 1 )); then
-            echo "::error::${#zips[@]} plugin zips: ${zips[*]}"
-            exit 1
-          fi
-          version=${zips[0]##*/lite-}
-          echo "version=${version%.zip}" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          if-no-files-found: error
-          name: plugin
-          path: |
-            build/distributions/lite-${{ steps.plugin.outputs.version }}.zip
-            build/distributions/updatePlugins.xml
+        run: xvfb-run --auto-servernum mise run local:check
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -113,11 +84,34 @@ jobs:
           path: '*/build/reports/tests/test/'
     timeout-minutes: 90
 
+  # The files of the release: the plugin zip and updatePlugins.xml. A pull request makes them too:
+  # an error shows before the merge.
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      # The whole history, tags included: the version comes from the last release tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # No cache, of mise or of Gradle: the files come only from this commit.
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          cache: false
+      - name: Package
+        run: mise run local:package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          if-no-files-found: error
+          name: dist-plugin
+          path: dist/*
+    timeout-minutes: 45
+
   # The only check that the ruleset of main needs, so a new job needs no change of the ruleset.
   # It always runs and fails if a job did not pass: a skipped required check counts as a pass.
   check-all-jobs:
     if: always()
-    needs: [audit, check]
+    needs: [audit, check, package]
     runs-on: ubuntu-latest
     steps:
       - env:
