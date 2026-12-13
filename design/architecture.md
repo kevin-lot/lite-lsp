@@ -134,7 +134,7 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
 - `buildSrc/`: the conventions of the Gradle modules. `lite.module` gives the IDE, the toolchain and the test framework
   of the platform. `lite.grammar` is for a module with a generated lexer or parser
   (`liteGrammar { lexer(…); parser(…) }`, `LiteGrammar.kt`).
-- `mise-tasks/`: the checks that a developer and the CI run. See [Development](development.md).
+- `mise-tasks/`: the checks and the package that a developer and the CI run. See [Development](development.md).
 - `playground/`: the manual test project, one small project for each language and format (see
   [its README](../playground/README.md)).
 - `src/`: the plugin descriptor only. It includes `META-INF/lite-<module>.xml` of each module.
