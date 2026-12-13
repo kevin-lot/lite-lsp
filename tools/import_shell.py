@@ -22,7 +22,7 @@ SHELL = Target("shell", THEIRS)
 #
 # A list of commands tried `pipeline_command_list | pipeline_command`: the first reads a command, finds no `|`, `&&`
 # or `;`, and fails, then the second reads the same command again. Each nested `{` doubled the work, so 30 braces froze
-# the IDE (SECURITY-REPORT.md, S3); upstream parsed the blocks lazily. The command is now read once, and the operators
+# the IDE; upstream parsed the blocks lazily. The command is now read once, and the operators
 # that follow make a `left` rule around it: the same tree.
 PIPELINE = "(pipeline_command_list | pipeline_command)"
 BNF_PATCHES = [

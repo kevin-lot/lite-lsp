@@ -879,7 +879,7 @@ class FmtTest : FmtTestCase() {
         assertToken(it, Cat.CONSTANT, "#true")
     }
 
-    /** S4 (SECURITY-REPORT.md): a long dotted name, path or header must not overflow the stack of a regex. */
+    /** A long dotted name, path or header must not overflow the stack of a regex. */
     fun `test long names do not overflow the stack`() {
         val dotted = "a.".repeat(5_000) + "b"
         listOf(
@@ -930,7 +930,7 @@ class FmtTest : FmtTestCase() {
         "build/common.mk" to "show:\n\techo $(<ref>APP)\n",
     )
 
-    /** S5 (SECURITY-REPORT.md): many blank lines must take a time that grows with the lines, not with their square. */
+    /** Many blank lines must take a time that grows with the lines, not with their square. */
     fun `test many blank lines highlight and resolve in linear time`() {
         val blank = "\n".repeat(20_000)
         val times = listOf(

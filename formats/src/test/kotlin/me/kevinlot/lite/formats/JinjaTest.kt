@@ -4,7 +4,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
 
 class JinjaTest : FmtTestCase() {
-    /** A close inside a string of a long tag does not end the tag, also far from the start of the tag (S24). */
+    /** A close inside a string of a long tag does not end the tag, also far from the start of the tag. */
     fun `test a long tag ends after its strings`() {
         val text = "{{ value | replace(\"}}\", \"" + "a".repeat(300) + "\") }} after"
         val tags = me.kevinlot.lite.formats.template.JinjaTags.of(text)

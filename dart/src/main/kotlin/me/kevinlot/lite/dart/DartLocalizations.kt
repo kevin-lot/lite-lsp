@@ -48,7 +48,7 @@ object DartLocalizations {
     private val KEYS = Key.create<CachedValue<Map<String, List<Int>>>>("lite.dart.arb.keys")
     private val RECEIVER = Regex("""(?i)l10n|localizations|\bS\.(?:of|current)\b""")
 
-    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack
     private val TOKEN = Regex(""""([^"\\\n]*+(?:\\.[^"\\\n]*+)*+)"(\s*:)?|[{}\[\]]""")
 
     /**

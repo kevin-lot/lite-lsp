@@ -7,9 +7,9 @@ import me.kevinlot.lite.kotlin.gradle.Coordinates
 import me.kevinlot.lite.kotlin.gradle.GradleProjects
 import java.io.File
 
-/** The checks of the Kotlin findings and hardening of SECURITY-REPORT.md. */
+/** A hostile build file must not overflow the stack or read a file out of the Gradle cache. */
 class KtSecurityTest : BasePlatformTestCase() {
-    /** S28: the resolver and the catalog accessor regex recurse once for each part: `libs.a.a.…` overflows the stack. */
+    /** `libs.a.a.…` must not overflow the stack of the resolver or of the catalog accessor regex. */
     fun `test a long catalog accessor does not overflow the stack`() {
         myFixture.addFileToProject("gradle/libs.versions.toml", "[libraries]\nb = \"org.x:b:1\"\n")
         val script = "val v = libs" + ".a".repeat(10_000) + ".b\n"

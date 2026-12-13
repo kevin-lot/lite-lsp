@@ -3,7 +3,7 @@ package me.kevinlot.lite.formats
 import me.kevinlot.lite.formats.template.Handlebars
 
 class HandlebarsTest : FmtTestCase() {
-    /** S4 (SECURITY-REPORT.md): a long dotted partial name overflows the stack of the regex of the partials. */
+    /** A long dotted partial name must not overflow the stack of the regex of the partials. */
     fun `test a long partial name does not overflow the stack`() {
         myFixture.configureByText("page.hbs", "{{> " + "a.".repeat(5_000) + "b}}\n")
         myFixture.doHighlighting()

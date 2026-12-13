@@ -22,14 +22,14 @@ import javax.swing.text.Position
 import javax.swing.text.View
 
 /**
- * The diagrams of one preview page, in memory: no file, so no other user can block or replace them (S11).
+ * The diagrams of one preview page, in memory: no file, so no other user can block or replace them.
  * A diagram of the [previous] page with the same key is not drawn again. A page holds at most [MAX_PAGE_PIXELS].
  */
 class MdDiagrams(
     previous: MdDiagrams?,
 ) {
     companion object {
-        /** 256 MB of RGB pixels: the diagrams and the local images of a page share it (S9, S19). */
+        /** 256 MB of RGB pixels: the diagrams and the local images of a page share it. */
         internal const val MAX_PAGE_PIXELS = 64_000_000L
 
         /** The address of the diagram [key] in the page: a `file:` URL that [MdImages] answers from memory. */
@@ -57,8 +57,8 @@ class MdDiagrams(
 }
 
 /**
- * The `imageCache` of a preview: Swing takes each image here and loads none. Never a remote address: it tells the author (S6).
- * A local file loads only when it is a regular file of at most [MAX_FILE_BYTES], within the pixels left to the page (S19).
+ * The `imageCache` of a preview: Swing takes each image here and loads none. Never a remote address: it tells the author.
+ * A local file loads only when it is a regular file of at most [MAX_FILE_BYTES], within the pixels left to the page.
  */
 class MdImages(
     private val diagrams: Map<String, Image>,

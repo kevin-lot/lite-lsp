@@ -38,7 +38,7 @@ class KtCatalogSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.Searc
 object KtCatalog {
     private const val FILE = "libs.versions.toml"
 
-    // possessive: a repeated group takes one stack frame per turn, and a long accessor overflowed the stack (S28)
+    // possessive: a repeated group takes one stack frame per turn, and a long accessor overflowed the stack
     private val ACCESSOR = Regex("""libs(?:\.\w+)*+""")
     private val ENTRIES = Key.create<CachedValue<Map<List<String>, List<Int>>>>("lite.kt.catalog")
     private val LINE = Regex("""(?m)^[ \t]*(?:\[(\w+)(?:\.("[^"\n]+"|[\w-]+))?[.\]]|("[^"\n]+"|[\w-]+)[ \t]*[.=])""")

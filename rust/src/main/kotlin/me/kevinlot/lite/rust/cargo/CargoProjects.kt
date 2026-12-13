@@ -62,7 +62,7 @@ data class CrateInfo(
 
 /**
  * Runs `cargo metadata` and `rustc --print sysroot` in the background; until then, crates come from the file layout.
- * Both run only in a trusted project: its `.cargo/config.toml` chooses the `rustc` that cargo runs (S2).
+ * Both run only in a trusted project: its `.cargo/config.toml` chooses the `rustc` that cargo runs.
  */
 @Service(Service.Level.PROJECT)
 class CargoProjects(
@@ -192,7 +192,7 @@ class CargoProjects(
 
         /**
          * [text] with `***` for the user and password of each address: cargo quotes a dependency address as written,
-         * token included, and `idea.log` goes with bug reports (SECURITY-REPORT.md, S13).
+         * token included, and `idea.log` goes with bug reports.
          */
         private fun withoutCredentials(text: String): String = text.replace(CREDENTIALS, "$1***@")
     }

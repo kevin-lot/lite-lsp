@@ -12,7 +12,7 @@ import java.net.URI
 
 /**
  * The raw HTML of a Markdown file, kept to what GitHub shows: allowed tags and attributes, nothing that loads, runs or embeds.
- * Swing would fetch remote images and frames on the UI thread, and create the class an `<object>` names (S6 to S8).
+ * Swing would fetch remote images and frames on the UI thread, and create the class an `<object>` names.
  */
 internal object MdHtmlFilter {
     private val ATTRIBUTE = Regex("""([a-zA-Z_:][-\w:.]*+)(?:\s*+=\s*+(?:"([^"]*+)"|'([^']*+)'|([^\s"'=<>`]++)))?""")

@@ -17,8 +17,8 @@ import me.kevinlot.lite.formats.range
 object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
     private const val ARROW = """(?:<\|?|[ox*](?=[-=.])|[|}][o|]?)?(?:[-=.~]{2,}|-(?=[>x)]))(?:\|?>{1,2}|[o|]?[|{]|[ox*](?!\w)|\))?"""
 
-    // Possessive groups: a repeated group takes one stack frame per turn, and `a-a-a-…` overflowed the stack
-    // (SECURITY-REPORT.md, S25). A part after `-` starts with a letter, so no match needs a part given back.
+    // Possessive groups: a repeated group takes one stack frame per turn, and `a-a-a-…` overflowed the stack.
+    // A part after `-` starts with a letter, so no match needs a part given back.
     private const val NAME = """[\p{L}_][\p{L}\p{N}_]*+(?:-[\p{L}\p{N}_]++)*+"""
 
     override val lineComment = "%%"
@@ -127,7 +127,7 @@ object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
         Rule("""%%\{[\s\S]*?(?:}%%|\z)""", Cat.META),
         Rule("""%%[^\n]*""", Cat.COMMENT),
         Rule(R.DQ, Cat.STRING),
-        // stops at the next `<<`: else each offset of `<<<<…` reads the line (SECURITY-REPORT.md, S24)
+        // stops at the next `<<`: else each offset of `<<<<…` reads the line
         Rule("""<<[^<>\n]*>>""", Cat.META),
         Rule("""(?:${DIAGRAMS.sortedByDescending { it.length }.joinToString("|")})(?![\w-])""", Cat.KEYWORD, lineStart = true),
         Rule("""(?<![\w-])(?:${KEYWORDS.sortedByDescending { it.length }.joinToString("|")})(?![\w-])""", Cat.KEYWORD),

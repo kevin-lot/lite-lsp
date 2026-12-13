@@ -22,7 +22,7 @@ import me.kevinlot.lite.formats.ranges
  * A quoted segment is one name, dots included: `a."b.c"` has two.
  */
 object Hocon : Format("Hocon", "HOCON", "conf") {
-    // at most 64 parts: each part of `a.a.a.…` reads the rest of the path, and the whole path is quadratic (S24)
+    // at most 64 parts: each part of `a.a.a.…` reads the rest of the path, and the whole path is quadratic
     private const val PATH_TAIL = """(?=(?:\.(?:[\w-]++|"[^"\n]*+")){0,63}+\s*(?:=|:|\+=|\{))"""
 
     override val lineComment = "#"
@@ -40,7 +40,7 @@ object Hocon : Format("Hocon", "HOCON", "conf") {
         Rule("""\binclude\b""", Cat.KEYWORD),
         Rule("""\b(?:file|url|classpath|required)(?=\()""", Cat.FUNCTION),
         // one token per path segment, so that each one can be a name of its own
-        // start only at the start of a run: a run that fails at each of its offsets is quadratic (SECURITY-REPORT.md, S24)
+        // start only at the start of a run: a run that fails at each of its offsets is quadratic
         Rule("""(?<![\w-])(?:[\w-]+|"[^"\n]*")$PATH_TAIL""", Cat.KEY),
         Rule(R.DQ, Cat.STRING),
         Rule("""\b(?:true|false|null|yes|no|on|off)\b""", Cat.CONSTANT),

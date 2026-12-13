@@ -14,7 +14,7 @@ class LiteLoadsTest : TestCase() {
         assertEquals(listOf("a", "b"), loads)
     }
 
-    /** S31: a burst of changes during a load starts one more load after it, not one for each change. */
+    /** A burst of changes during a load starts one more load after it, not one for each change. */
     fun `test changes during a load start one more load`() {
         val release = CountDownLatch(1)
         val ended = CountDownLatch(2)

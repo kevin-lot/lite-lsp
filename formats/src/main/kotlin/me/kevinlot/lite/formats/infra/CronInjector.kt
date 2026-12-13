@@ -27,7 +27,7 @@ class CronInjector : MultiHostInjector {
 object CronPlaces {
     private val AWS_CALL = Regex("""(?:cron|rate)\(.*\)""")
 
-    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack
     private val CRON_LIKE = Regex("""[\d*/,?#LW-]+|(?i:[a-z]{3})(?:[-,](?i:[a-z]{3}))*+""")
     private val KEY = Regex("""(?:^|[\s{,-])["']?(cron|schedule\w*)["']?[ \t]*[:=][ \t]*$""")
     private val BLANKS = Regex("""\s+""")

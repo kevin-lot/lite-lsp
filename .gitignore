@@ -12,7 +12,7 @@ build/
 !/playground/build/
 .DS_Store
 
-# Secret files, never committed by accident (SECURITY-REPORT.md, "secrets in the history")
+# Secret files, never committed by accident
 *.key
 *.p12
 *.pem

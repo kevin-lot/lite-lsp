@@ -90,7 +90,7 @@ fun referenceAt(
 
 /**
  * Marks a load of [key] as running in [loads], as a load that read the files before a change does. The function it gives
- * ends that load: a change that came meanwhile then starts the next load (SECURITY-REPORT.md, S31).
+ * ends that load: a change that came meanwhile then starts the next load.
  */
 fun runningLoad(
     loads: LiteLoads,

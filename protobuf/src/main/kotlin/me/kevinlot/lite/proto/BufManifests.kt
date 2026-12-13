@@ -9,7 +9,7 @@ import me.kevinlot.lite.core.dirs
 /** The roots of a Buf workspace (`buf.yaml`): the `path:` of each of its `modules:` (v2), else its own folder (v1). */
 class BufManifests : BuildManifests() {
     private companion object {
-        /** The block of `modules:`, up to the next top-level key; possessive, else a long list overflowed the stack (S27). */
+        /** The block of `modules:`, up to the next top-level key; possessive, else a long list overflowed the stack. */
         val MODULES = Regex("""(?m)^modules:\s*\n((?:[ \t-].*\n?)*+)""")
         val PATH = Regex("""\bpath:\s*["']?([^"'\s#]+)""")
     }

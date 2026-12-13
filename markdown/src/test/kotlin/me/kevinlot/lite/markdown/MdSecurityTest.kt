@@ -23,7 +23,7 @@ import java.util.Collections
 import javax.swing.JEditorPane
 import javax.swing.event.HyperlinkEvent
 
-/** The proofs of the Markdown findings of SECURITY-REPORT.md (domain "Markdown preview and links"). */
+/** A hostile Markdown file must not freeze the IDE, send a request or reach a file out of the project. */
 class MdSecurityTest : BasePlatformTestCase() {
     private companion object {
         /** 64 MB of RGB pixels. */
@@ -88,9 +88,9 @@ class MdSecurityTest : BasePlatformTestCase() {
         assertEquals(links.take(2), opened.toList())
     }
 
-    /** S19: a small image file of the repository that decodes to gigabytes of pixels, or a link to a device, is not loaded. */
+    /** A small image file of the repository that decodes to gigabytes of pixels, or a link to a device, is not loaded. */
     fun `test a local image bomb is not loaded`() {
-        val dir = FileUtil.createTempDirectory("lite-s19", null)
+        val dir = FileUtil.createTempDirectory("lite", null)
         val bomb = File(dir, "bomb.png")
         bomb.writeBytes(png(50_000, 50_000))
         val zero = File(dir, "zero.png")
@@ -100,14 +100,14 @@ class MdSecurityTest : BasePlatformTestCase() {
         assertNull("a link to /dev/zero is loaded", images.get(zero.toURI().toURL()))
     }
 
-    /** S29: Swing lays out a paragraph, or a nested list, in a time that grows with its square, on the UI thread. */
+    /** Swing lays out a paragraph, or a nested list, in a time that grows with its square, on the UI thread. */
     fun `test a long paragraph or a deep list lays out in linear time`() {
         val markdown = listOf("[a](b) ".repeat(20_000), (0 until 600).joinToString("") { "  ".repeat(it) + "- x\n" })
         val slow = markdown.map { text -> text.take(6) to layoutTime(text) }.filter { it.second > 1_000 }
         assertEquals("ms of CPU on the UI thread", emptyList<Pair<String, Long>>(), slow)
     }
 
-    /** S27: the task and autolink regexes repeat a group for each `>` or domain part: a long line overflows the stack. */
+    /** A long line of `>` or of domain parts must not overflow the stack of the task and autolink regexes. */
     fun `test a long quote or autolink does not overflow the stack`() {
         val lines = listOf("> ".repeat(10_000) + "- [ ] x", "<a@" + "b.".repeat(10_000) + "b>")
         val errors = lines.mapNotNull { text ->
@@ -117,7 +117,7 @@ class MdSecurityTest : BasePlatformTestCase() {
         assertEquals(emptyList<String>(), errors)
     }
 
-    /** S22: Shift+F6 on a link to a file out of the project renames that file, for example one of the home folder. */
+    /** Shift+F6 on a link must not rename a file out of the project, for example one of the home folder. */
     fun `test a rename never writes a file out of the project`() {
         val base = FileUtil.createTempDirectory("lite-l1", null)
         val outside = File(base, "outside/target.md").apply { parentFile.mkdirs() }.apply { writeText("# T\n") }
@@ -140,13 +140,13 @@ class MdSecurityTest : BasePlatformTestCase() {
         }
     }
 
-    /** S19: an image reader that fails with a runtime error leaves the image as its text, and the preview goes on. */
+    /** An image reader that fails with a runtime error leaves the image as its text, and the preview goes on. */
     fun `test an image whose reader fails is not loaded`() {
         val spi = FailingReaderSpi()
         val registry = javax.imageio.spi.IIORegistry.getDefaultInstance()
         registry.registerServiceProvider(spi)
         try {
-            val file = File(FileUtil.createTempDirectory("lite-s19", null), "bad.img").apply { writeBytes(FailingReaderSpi.MAGIC) }
+            val file = File(FileUtil.createTempDirectory("lite", null), "bad.img").apply { writeBytes(FailingReaderSpi.MAGIC) }
             val image = runCatching { MdImages(emptyMap()).get(file.toURI().toURL()) }
             assertNull("the error of the reader leaves the preview: ${image.exceptionOrNull()}", image.exceptionOrNull())
             assertNull(image.getOrNull())
@@ -164,7 +164,7 @@ class MdSecurityTest : BasePlatformTestCase() {
         }
     }
 
-    /** S30: the Markdown parser of the preview calls itself for each level: 2 000 nested quotes overflow the stack. */
+    /** The Markdown parser calls itself for each level: 2 000 nested quotes must not overflow the stack. */
     fun `test deep nesting does not overflow the preview`() {
         val markdown = listOf("> ".repeat(2_000) + "x\n", (0 until 1_000).joinToString("") { "  ".repeat(it) + "- x\n" })
         val errors = markdown.mapNotNull { text ->
@@ -173,9 +173,9 @@ class MdSecurityTest : BasePlatformTestCase() {
         assertEquals(emptyList<String>(), errors)
     }
 
-    /** S19: one file under two addresses uses the budget of pixels once. */
+    /** One file under two addresses uses the budget of pixels once. */
     fun `test one image under two addresses counts once`() {
-        val dir = FileUtil.createTempDirectory("lite-s19", null)
+        val dir = FileUtil.createTempDirectory("lite", null)
         val file = File(dir, "first.png").apply { writeBytes(png(8_000, 5_000)) }
         val images = MdImages(emptyMap())
         assertNotNull(images.get(file.toURI().toURL()))
@@ -225,9 +225,9 @@ class MdSecurityTest : BasePlatformTestCase() {
         }
     }
 
-    /** S19: the local images of a page share the budget of pixels of the diagrams. */
+    /** The local images of a page share the budget of pixels of the diagrams. */
     fun `test the local images of a page share a budget of pixels`() {
-        val dir = FileUtil.createTempDirectory("lite-s19", null)
+        val dir = FileUtil.createTempDirectory("lite", null)
         val first = File(dir, "first.png").apply { writeBytes(png(8_000, 5_000)) }
         val second = File(dir, "second.png").apply { writeBytes(png(8_000, 5_000)) }
         val images = MdImages(emptyMap())

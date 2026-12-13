@@ -38,7 +38,7 @@ object Pointers {
     private val POINTER_VALUE =
         Regex(""":[ \t]*(?:'((?:[\w./-]+\.(?:ya?ml|json))?#/[^'\n]*)'|"((?:[\w./-]+\.(?:ya?ml|json))?#/[^"\n]*)")""")
 
-    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack
     private val BLOCK_SCALAR = Regex("""^(?:&\S+\s+|!\S+\s+)*+[|>][-+0-9]*(?:\s+#.*)?$""")
 
     private val KEY =

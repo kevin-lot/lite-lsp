@@ -32,7 +32,7 @@ object Serverless {
 
     private val CONDITION = Regex("""(?m)\bCondition:[ \t]*($NAME)[ \t]*(?:#.*)?$|(?:![Ii]f[ \t]+\[[ \t]*|Fn::If:$OPEN)($NAME)""")
 
-    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack
     private val DEPENDS = Regex("""\bDependsOn:((?:[ \t]*\[[^\]\n]*]|[ \t]*$NAME|(?:\s*\n[ \t]*-[ \t]*$NAME[ \t]*)++))""")
     private val FILE = Regex("""\$\{file\(["']?([^)"'\n]+)["']?\)(?::([\w.-]+))?""")
     private val FILE_ITEM = Regex("""(?m)^[ \t]*-[ \t]*["']?\$\{file\(["']?([^)"'\n]+)["']?\)(?::([\w.-]+))?}""")

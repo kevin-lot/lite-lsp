@@ -39,13 +39,13 @@ object Rego : Format("Rego", "Rego", "rego") {
         listOf("and", "as", "contains", "default", "else", "every", "if", "import", "in", "not", "or", "package", "some", "with")
     private val RESERVED = KEYWORDS.toSet() + setOf("_", "false", "input", "null", "true")
 
-    // possessive: a chain of 5 000 names overflowed the stack (SECURITY-REPORT.md, S4)
+    // possessive: a chain of 5 000 names overflowed the stack
     private val CHAIN = Regex("""(?<![\w.])$NAME(?:\.$NAME)*+""")
     private val DEAD_TEXT = Regex("""${R.DQ}|`[^`]*`?|#[^\n]*""")
     private val FIRST_COLUMN = Regex("""(?m)^(?:default[ \t]+)?($NAME)""")
     private val HEAD_NAMES = listOf(Regex("""^\(([^)]*)\)"""), Regex("""^\[([^\]]*)]"""), Regex("""^[^\n{]*?\bcontains[ \t]+($NAME)"""))
 
-    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack
     private val IMPORT = Regex("""(?m)^import[ \t]+data\.($NAME(?:\.$NAME)*+)(?:[ \t]+as[ \t]+($NAME))?""")
     private val PACKAGE = Regex("""(?m)^package[ \t]+($NAME(?:\.$NAME)*+)""")
     private val SEGMENT = Regex(NAME)
@@ -55,7 +55,7 @@ object Rego : Format("Rego", "Rego", "rego") {
     private val WRITES = listOf(
         Regex("""(?<![\w.])($NAME)[ \t]*:="""),
         Regex("""\[([\w\s,]+)][ \t]*:="""),
-        // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+        // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack
         Regex("""\bsome[ \t]+($NAME(?:[ \t]*,[ \t]*$NAME)*+)"""),
         Regex("""\bevery[ \t]+($NAME(?:[ \t]*,[ \t]*$NAME)*+)[ \t]+in\b"""),
     )

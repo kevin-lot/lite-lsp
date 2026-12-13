@@ -31,7 +31,7 @@ import me.kevinlot.lite.formats.range
  * `foo::recipe` → the recipe of `mod foo`; `import` and `mod` → the file. doc/languages.md has the full list.
  */
 object Just : Format("Just", "Just", "just") {
-    // possessive: a name given back char by char, each time with a scan of the line, is quadratic (SECURITY-REPORT.md, S24)
+    // possessive: a name given back char by char, each time with a scan of the line, is quadratic
     private const val ID = """[A-Za-z_][\w-]*+"""
     private const val PARENS = """\([^()]*+(?:\([^()]*+\)[^()]*+)*+\)"""
 

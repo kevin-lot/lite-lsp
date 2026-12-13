@@ -170,7 +170,7 @@ class TsEnvironments(
 
         /**
          * Whether [name] is a package name: one part, or `@scope/` and one part; never `.` or `..`, which would lead out of
-         * `node_modules` and make any folder a library root (SECURITY-REPORT.md, S12).
+         * `node_modules` and make any folder a library root.
          */
         private fun isPackageName(name: String): Boolean {
             val parts = name.split('/')
@@ -181,7 +181,7 @@ class TsEnvironments(
 
         /**
          * Whether [dir] is the package [name]: a folder inside [root] (pnpm links into `node_modules/.pnpm`), or one whose
-         * `package.json` has this name (`npm link`). Another link would make any folder a library root (SECURITY-REPORT.md, S18).
+         * `package.json` has this name (`npm link`). Another link would make any folder a library root.
          */
         private fun isPackageOf(
             dir: File,
@@ -194,7 +194,7 @@ class TsEnvironments(
 
         /**
          * `node_modules/<name>` next to [from], then in its parents up to [root] (never above). A [from] out of [root] finds
-         * nothing: the packages of another project would become library roots (SECURITY-REPORT.md, S21).
+         * nothing: the packages of another project would become library roots.
          */
         private fun locate(
             name: String,
@@ -212,7 +212,7 @@ class TsEnvironments(
 
         /**
          * `"workspaces"` patterns (or `{ "packages": [...] }`): one level of `*` is expanded. Only the folders inside [root]:
-         * a pattern that starts with `../` would list the other projects of the user (SECURITY-REPORT.md, S21).
+         * a pattern that starts with `../` would list the other projects of the user.
          */
         private fun workspaces(root: File): List<File> {
             val json = readJson(File(root, "package.json")) ?: return emptyList()

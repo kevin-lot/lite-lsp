@@ -11,7 +11,7 @@ class CsvTest : FmtTestCase() {
         assertEquals(listOf(listOf("a", "b"), listOf("1", "2")), sheet.rows)
     }
 
-    /** S20: a CSV file of 600 KB with 100 000 columns makes a table of 100 000 columns on the UI thread. */
+    /** A CSV file of 600 KB with 100 000 columns must not make a table of 100 000 columns on the UI thread. */
     fun `test a table shows a limited number of columns`() {
         val text = (1..100_000).joinToString(",") { "c$it" } + "\n" + "1\n".repeat(200)
         val file = myFixture.addFileToProject("data/wide.csv", text).virtualFile

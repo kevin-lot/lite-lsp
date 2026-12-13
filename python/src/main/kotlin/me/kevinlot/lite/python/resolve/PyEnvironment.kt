@@ -59,7 +59,7 @@ class PyEnvironments(
 
         /**
          * The standard library of the interpreter [venv] was made from, found from its `pyvenv.cfg` (`home`, `version_info`
-         * or `version`). The venv's own interpreter, a file of the project, never runs (SECURITY-REPORT.md, S1).
+         * or `version`). The venv's own interpreter, a file of the project, never runs.
          */
         internal fun venvStdlib(venv: File): String? {
             val config = (LiteFiles.readText(File(venv, "pyvenv.cfg")) ?: return null)
@@ -77,7 +77,7 @@ class PyEnvironments(
 
         /**
          * The standard library of the system's `python3`. It runs isolated (`-I`: the current folder and the `PYTHON*`
-         * variables are left out) in the temporary folder, so no file of a project can run (SECURITY-REPORT.md, S1).
+         * variables are left out) in the temporary folder, so no file of a project can run.
          */
         private fun findSystemStdlib(): String? {
             val python = PathEnvironmentVariableUtil.findFirst("python3")?.toString() ?: return null
@@ -90,7 +90,7 @@ class PyEnvironments(
 
         /**
          * The `site-packages` folders in the `lib` folder of [venv]. A link that leads out of the venv would make any folder, such as the
-         * home folder, a library root that the IDE indexes (SECURITY-REPORT.md, S17).
+         * home folder, a library root that the IDE indexes.
          */
         private fun sitePackages(venv: File): List<File> {
             val home = venv.canonicalFile

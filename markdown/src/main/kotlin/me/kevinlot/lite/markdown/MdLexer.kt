@@ -19,7 +19,7 @@ class MdLexer : LexerBase() {
 
         /**
          * What precedes the box of a task: the marker of its list item, after indentation and quote markers. Possessive
-         * groups here and in [AUTOLINK]: a repeated group takes one stack frame per turn, so a long line overflowed (S27).
+         * groups here and in [AUTOLINK]: a repeated group takes one stack frame per turn, so a long line overflowed.
          */
         val TASK_PREFIX = Regex("[ \\t]*(?:>[ \\t]*)*+(?:[-*+]|\\d{1,9}[.)])[ \\t]+")
         val AUTOLINK = Regex("^<([a-zA-Z][a-zA-Z0-9+.-]{1,31}:[^<>\\s]*|[\\w.+-]+@[\\w-]+(\\.[\\w-]+)++)>")
