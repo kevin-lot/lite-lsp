@@ -90,7 +90,7 @@ class MdSecurityTest : BasePlatformTestCase() {
 
     /** A small image file of the repository that decodes to gigabytes of pixels, or a link to a device, is not loaded. */
     fun `test a local image bomb is not loaded`() {
-        val dir = FileUtil.createTempDirectory("lite-s19", null)
+        val dir = FileUtil.createTempDirectory("lite", null)
         val bomb = File(dir, "bomb.png")
         bomb.writeBytes(png(50_000, 50_000))
         val zero = File(dir, "zero.png")
@@ -146,7 +146,7 @@ class MdSecurityTest : BasePlatformTestCase() {
         val registry = javax.imageio.spi.IIORegistry.getDefaultInstance()
         registry.registerServiceProvider(spi)
         try {
-            val file = File(FileUtil.createTempDirectory("lite-s19", null), "bad.img").apply { writeBytes(FailingReaderSpi.MAGIC) }
+            val file = File(FileUtil.createTempDirectory("lite", null), "bad.img").apply { writeBytes(FailingReaderSpi.MAGIC) }
             val image = runCatching { MdImages(emptyMap()).get(file.toURI().toURL()) }
             assertNull("the error of the reader leaves the preview: ${image.exceptionOrNull()}", image.exceptionOrNull())
             assertNull(image.getOrNull())
@@ -175,7 +175,7 @@ class MdSecurityTest : BasePlatformTestCase() {
 
     /** One file under two addresses uses the budget of pixels once. */
     fun `test one image under two addresses counts once`() {
-        val dir = FileUtil.createTempDirectory("lite-s19", null)
+        val dir = FileUtil.createTempDirectory("lite", null)
         val file = File(dir, "first.png").apply { writeBytes(png(8_000, 5_000)) }
         val images = MdImages(emptyMap())
         assertNotNull(images.get(file.toURI().toURL()))
@@ -227,7 +227,7 @@ class MdSecurityTest : BasePlatformTestCase() {
 
     /** The local images of a page share the budget of pixels of the diagrams. */
     fun `test the local images of a page share a budget of pixels`() {
-        val dir = FileUtil.createTempDirectory("lite-s19", null)
+        val dir = FileUtil.createTempDirectory("lite", null)
         val first = File(dir, "first.png").apply { writeBytes(png(8_000, 5_000)) }
         val second = File(dir, "second.png").apply { writeBytes(png(8_000, 5_000)) }
         val images = MdImages(emptyMap())

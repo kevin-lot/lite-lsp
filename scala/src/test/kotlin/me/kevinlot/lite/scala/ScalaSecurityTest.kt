@@ -42,7 +42,7 @@ class ScalaSecurityTest : ScalaTestCase() {
         assertEquals(texts.mapValues { "301 ifs, errors []" }, found)
     }
 
-    /** The parser recurses once per level: 1 000 nested parentheses or links of a chain must not overflow the stack. */
+    /** The parser recurses once per level: 2 000 nested parentheses or links of a chain must not overflow the stack. */
     fun `test deep nesting does not overflow the stack`() {
         val errors = DEEP.mapValues { (name, text) ->
             runCatching {

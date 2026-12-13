@@ -21,7 +21,7 @@ class RsSecurityTest : BasePlatformTestCase() {
     /** An error of `cargo metadata` quotes the address of a git dependency: its token must not reach `idea.log`. */
     fun `test a token in a dependency address does not reach the log`() {
         if (CargoProjects.findTool("cargo") == null) return
-        val root = createTempDirectory("lite-s13").toFile()
+        val root = createTempDirectory("lite").toFile()
         val logged = Collections.synchronizedList(mutableListOf<String>())
         val handler = object : Handler() {
             override fun close() = Unit
@@ -52,7 +52,7 @@ class RsSecurityTest : BasePlatformTestCase() {
         }
     }
 
-    /** `cargo metadata` runs the `rustc` that `.cargo/config.toml` names: it must not run in an untrusted project. */
+    /** In an untrusted project, the `rustc` that `.cargo/config.toml` names must not run. */
     fun `test the rustc of the project's cargo config does not run`() = checkConfigDoesNotRun("rustc")
 
     /** The same for `rustc-wrapper`. */
@@ -61,7 +61,7 @@ class RsSecurityTest : BasePlatformTestCase() {
     /** Loads the crate of a project that the user did not trust, with [key] of its cargo config set to a script. */
     private fun checkConfigDoesNotRun(key: String) {
         if (CargoProjects.findTool("cargo") == null) return
-        val root = createTempDirectory("lite-s2").toFile()
+        val root = createTempDirectory("lite").toFile()
         // In tests the platform trusts every project, unless this property says otherwise.
         val headless = System.setProperty(TRUST_HEADLESS_DISABLED, "false")
         try {
