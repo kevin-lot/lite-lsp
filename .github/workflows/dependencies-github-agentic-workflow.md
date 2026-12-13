@@ -13,26 +13,40 @@ engine:
   args: ["--effort", "low"]
   id: claude
   model: claude-sonnet-5-5
+env:
+  # A long check stays in the foreground: the agent waits for its result.
+  CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
+  # mise installs the tools from mise.lock: the URLs and the checksums are in it.
+  MISE_LOCKED: "1"
+  # mise reads the versions from the GitHub API: the firewall blocks the cache of mise
+  # (mise-versions.jdx.dev).
+  MISE_USE_VERSIONS_HOST: "0"
 max-turns: 120
 network:
   allowed:
-    # osv-scanner: the package data.
-    - api.deps.dev
     # The releases of the mise tools (mise latest).
     - api.github.com
-    # osv-scanner: the advisories.
+    # The OSV advisories (mise run audit).
     - api.osv.dev
+    # cache-redirector.jetbrains.com redirects there.
+    - artifacts-caching-proxy.aws.intellij.net
     # The IntelliJ IDEA of platformVersion, its test framework and bundled modules (the defaultRepositories of
     # intellijPlatform), and the list of its releases; the rest of JetBrains' hosts is in `kotlin`.
     - cache-redirector.jetbrains.com
+    # The IntelliJ repository (www.jetbrains.com) redirects there: its releases, then its snapshots. The exact names:
+    # anyone can have a host on cloudfront.net.
+    - d2cico3c979uwg.cloudfront.net
+    - d2s4y8xcwt8bet.cloudfront.net
     - data.services.jetbrains.com
     - defaults
     - download-cdn.jetbrains.com
-    # The downloads of the mise tools.
+    # The downloads of the mise tools, and the tasks of Hardening (mise run check).
     - github
     # Gradle, its plugins and Maven Central.
     - java
     - kotlin
+    # The Java versions: mise does not read them from the GitHub API (mise latest, mise lock).
+    - mise-java.jdx.dev
     - plugins.jetbrains.com
     # The Gradle distribution: services.gradle.org redirects to a GitHub release.
     - release-assets.githubusercontent.com
@@ -85,12 +99,9 @@ steps:
   - name: Gradle home
     run: mkdir --parents /home/runner/.gradle
   - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
-    env:
-      # Install only the files of mise.lock, with their checksums.
-      MISE_LOCKED: "1"
   # The coding rules, in a file that the agent reads.
   - name: Coding rules
-    run: mise run prompt apply-guidelines --output /tmp/gh-aw/agent/apply-guidelines.md
+    run: mise run hardening:prompt apply-guidelines --save-prompt /tmp/gh-aw/agent/apply-guidelines.md
 timeout-minutes: 180
 tools:
   # Claude Code's syntax; gh-aw adds the git commands that a pull request needs.
@@ -103,10 +114,12 @@ tools:
     - "mise install"
     - "mise latest:*"
     - "mise lock --platform linux-x64"
+    - "mise run audit"
     - "mise run hardening:check-code"
-    - "osv-scanner:*"
-    - "xvfb-run --auto-servernum ./gradlew:*"
+    - "xvfb-run --auto-servernum mise run check"
   edit:
+  # The time limit of a command, in seconds. The default is 60: too short for the check.
+  timeout: 1800
 ---
 
 # Update the dependencies
@@ -118,12 +131,12 @@ refuses each command that is not in the list of this workflow. If Bash refuses a
 its parts one at a time.
 
 Before you change code, read `/tmp/gh-aw/agent/apply-guidelines.md`, the coding rules, and follow them. The task
-`hardening:fix-code` does not run here: fix each finding of `mise run hardening:check-code` yourself.
+`hardening:fix-code` does not run here: fix each finding of the check yourself.
 
-"The check" is `mise run hardening:check-code`, then
-`xvfb-run --auto-servernum ./gradlew --continue --quiet buildPlugin test`: every test of every module, and the plugin
-zip. After each change of a version below, run `./gradlew lockDependencies --write-locks` (the
-`gradle.lockfile` of each project), then the check until it passes. Commit the change with its lock files.
+"The check" is `xvfb-run --auto-servernum mise run check`, the command of the CI: the workflows, the coding rules,
+every test of every module, and the plugin zip. After each change of a version below, run
+`./gradlew lockDependencies --write-locks` (the `gradle.lockfile` of each project), then the check until it passes.
+Commit the change with its lock files.
 
 1. Look for an open pull request of this repository whose head branch is `deps/github-agentic-workflow`.
    - If there is one, run `git checkout deps/github-agentic-workflow`, then `git merge origin/main`. You add your
@@ -151,14 +164,15 @@ zip. After each change of a version below, run `./gradlew lockDependencies --wri
    newer, change `platformVersion`, then run the check until it passes, as in step 4. A new major version (2027.1 after
    2026.3) changes the platform's API: fix the code, but do not change `sinceBuild` in build.gradle.kts. Commit with
    the message "build(deps): intellij idea <version>".
-6. Run `osv-scanner scan source --config=osv-scanner.toml --recursive --x-exclude=playground .` (the command of the
-   CI). For each vulnerability that a newer version of the dependency of step 4 or 5 fixes, update it as there, with the
-   message "fix(deps): <artifact> <version> (<advisory ID>)". Remove from osv-scanner.toml each entry whose
-   vulnerability osv-scanner no longer finds without it. Never add an entry: list the others in the text of step 8.
+6. Run `mise run audit`. For each vulnerability that a newer version of the dependency of step 4 or 5 fixes, update it
+   as there, with the message "fix(deps): <artifact> <version> (<advisory ID>)". Remove from osv-scanner.toml each
+   entry that the audit lists under "unused ignores", with the message "build(deps): remove the fixed advisories".
+   Never add an entry, and do not change an `ignoreUntil` date: list the others in the text of step 8.
 7. If you made no commit, stop: propose nothing.
 8. Write a text that lists each update, each dependency that you had to leave out, with the reason, and each
-   vulnerability that has no fix.
+   vulnerability that has no fix. If the `ignoreUntil` date of an entry of osv-scanner.toml is past, start the text with
+   the title "Advisories to review" and list them.
    - If the pull request of step 1 is open, push your commits to it, and add the text to the end of its body.
    - Else, create a pull request from the branch `deps/github-agentic-workflow`, with the text as its body.
 
-Never change the files under .github/, src/upstream/ or tools/, and never run tools/*.py.
+Never change the files under .github/, mise-tasks/, src/upstream/ or tools/, and never run tools/*.py.

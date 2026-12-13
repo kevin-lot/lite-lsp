@@ -33,8 +33,8 @@ on:
     outputs:
       version:
         value: ${{ jobs.check.outputs.version }}
-  workflow_dispatch:
 
+# Read only, whatever the default of the repository.
 permissions:
   contents: read
 
@@ -49,9 +49,11 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          cache: false
           install_args: osv-scanner
-      - name: Audit
+      - env:
+          # Without it, `mise run` installs all the other tools of mise.toml.
+          MISE_TASK_RUN_AUTO_INSTALL: false
+        name: Audit
         run: mise run audit
     timeout-minutes: 10
 
