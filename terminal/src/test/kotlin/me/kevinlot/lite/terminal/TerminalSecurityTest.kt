@@ -6,9 +6,9 @@ import java.awt.BorderLayout
 import javax.swing.JPanel
 import javax.swing.JTextField
 
-/** The proofs of the terminal findings of SECURITY-REPORT.md (domain "terminal"). */
+/** A key typed in a text field of the terminal must not reach the program. */
 class TerminalSecurityTest : BasePlatformTestCase() {
-    /** S14: the search bar of a reworked terminal sits in the header of its editor, inside the view. */
+    /** The search bar of a reworked terminal sits in the header of its editor, inside the view. */
     fun `test a key typed in the search bar of a terminal stays there`() {
         val factory = EditorFactory.getInstance()
         val document = factory.createDocument("$ ")

@@ -160,7 +160,7 @@ object TerminalKeys {
 
     /**
      * Whether [focused] is where the reworked terminal of [view] takes keys for its program: the content of one of its editors.
-     * A text field of the view, such as the search bar, keeps its keys (S14).
+     * A text field of the view, such as the search bar, keeps its keys.
      */
     fun isInput(
         focused: Component,

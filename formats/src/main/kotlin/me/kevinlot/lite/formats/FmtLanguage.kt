@@ -89,7 +89,7 @@ open class FmtLexer(
 
     /**
      * The start of the line of [pos]. The lexer only moves forward, so all the calls together read the text once: a search
-     * back for each token was quadratic on a long line (SECURITY-REPORT.md, S24).
+     * back for each token was quadratic on a long line.
      */
     protected fun lineStart(): Int {
         if (pos < lineRead) {

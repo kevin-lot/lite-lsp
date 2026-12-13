@@ -27,8 +27,8 @@ object Toml : Format("Toml", "TOML", "toml") {
         Rule("""\[[^\]\n,]*]$HEADER_END""", Cat.SECTION, flags = Pattern.MULTILINE, lineStart = true),
         Rule(""""{3}[\s\S]*?(?:"{3}|\z)""", Cat.STRING),
         Rule("""'{3}[\s\S]*?(?:'{3}|\z)""", Cat.STRING),
-        // Possessive: a key of 5 000 parts overflowed the stack (S4). A part given back leaves a `.` before `=`: no match changes.
-        // At most 64 parts from the start of a run: a key that fails at each part and offset is quadratic (S24).
+        // Possessive: a key of 5 000 parts overflowed the stack. A part given back leaves a `.` before `=`: no match changes.
+        // At most 64 parts from the start of a run: a key that fails at each part and offset is quadratic.
         Rule("""(?<![\w-])$KEY_PART(?:\s*\.\s*$KEY_PART){0,63}+(?=\s*=)""", Cat.KEY),
         Rule(R.DQ, Cat.STRING),
         Rule("""'[^'\n]*'?""", Cat.STRING),

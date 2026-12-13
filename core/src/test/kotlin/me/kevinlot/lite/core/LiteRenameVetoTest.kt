@@ -10,7 +10,7 @@ import com.intellij.psi.PsiManager
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 
-/** The rename veto of S22 refuses only a file on disk out of the project content, or a library file. */
+/** The rename veto refuses only a file on disk out of the project content, or a library file. */
 class LiteRenameVetoTest : BasePlatformTestCase() {
     fun `test a file of the project can be renamed`() {
         val file = myFixture.configureByText("a.txt", "a")

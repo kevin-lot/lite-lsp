@@ -101,7 +101,7 @@ class PluginDescriptorContributor : PsiReferenceContributor() {
  */
 object PluginDescriptors {
     /**
-     * `me.x.Foo`, `me.x.Outer$Inner`: a lower-case package, then classes. Possessive groups keep no stack frame per turn (S4).
+     * `me.x.Foo`, `me.x.Outer$Inner`: a lower-case package, then classes. Possessive groups keep no stack frame per turn.
      * A package of 5 000 parts overflowed the stack. A lower-case part never starts a class, so no match changes.
      */
     private val CLASS = Regex("""[a-z_]\w*(?:\.[a-z_]\w*)*+(?:\.[A-Z]\w*)(?:[.$][A-Z]\w*)*+""")

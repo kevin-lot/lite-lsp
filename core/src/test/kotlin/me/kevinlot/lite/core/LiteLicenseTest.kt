@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
 
-/** The licenses of the imported code (SECURITY-REPORT.md, S16): MIT and Apache 2.0 ask for them in every copy. */
+/** The licenses of the imported code: MIT and Apache 2.0 ask for them in every copy. */
 class LiteLicenseTest {
     /** The repository: the tests of a module run in its folder. */
     private val root = File("..").canonicalFile

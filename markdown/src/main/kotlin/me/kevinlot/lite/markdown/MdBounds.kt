@@ -13,8 +13,8 @@ internal class MdBounded(
 )
 
 /**
- * The limits of the preview; the editor keeps the full text. Swing lays out a block in quadratic time, on the UI thread (S29).
- * The parser also calls itself for each level of lists and quotes (S30).
+ * The limits of the preview; the editor keeps the full text. Swing lays out a block in quadratic time, on the UI thread.
+ * The parser also calls itself for each level of lists and quotes.
  */
 internal object MdBounds {
     const val CUT = " …"

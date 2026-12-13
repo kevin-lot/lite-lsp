@@ -792,7 +792,7 @@ class ScalaParser : PsiParser {
 
         /**
          * `if (c) a else b`, `if c then a else b`; in an indentation region, an `else` left of the line of the `if` belongs to
-         * an outer one. An `else if` chain is a loop, each `if` in the one before: a long chain is no deep nesting (S26).
+         * an outer one. An `else if` chain is a loop, each `if` in the one before: a long chain is no deep nesting.
          */
         private fun ifExpr() {
             val open = ArrayDeque<PsiBuilder.Marker>()
@@ -1121,7 +1121,7 @@ class ScalaParser : PsiParser {
             return result
         }
 
-        /** Bounds the recursion: past [MAX_DEPTH] nested constructs (`((((…`) the next token is an error, not a stack overflow (S26). */
+        /** Bounds the recursion: past [MAX_DEPTH] nested constructs (`((((…`) the next token is an error, not a stack overflow. */
         private inline fun nested(parse: () -> Unit) {
             if (tooDeep()) return
             depth++

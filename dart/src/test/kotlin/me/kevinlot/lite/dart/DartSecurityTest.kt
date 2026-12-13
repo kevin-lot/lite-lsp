@@ -1,8 +1,8 @@
 package me.kevinlot.lite.dart
 
-/** The proofs of the Dart findings of SECURITY-REPORT.md. */
+/** A hostile message file must not stop the lexer. */
 class DartSecurityTest : DartTestCase() {
-    /** S27: the `.arb` token regex repeats a group for each character of a string: a long message overflows the stack. */
+    /** A long message must not overflow the stack of the `.arb` token regex. */
     fun `test a long message does not overflow the stack`() {
         val found = targets(
             "lib/main.dart" to "void f(dynamic context) { context.l10n.<ref>hello; }",

@@ -54,7 +54,7 @@ object Hcl : Format("Hcl", "HCL", "tf") {
     private val LOCALS = Regex("""(?m)^[ \t]*locals\s*\{""")
     private val NAMED_USE = Regex("""\b(var|local|module|dependency|include)\.([A-Za-z_][\w-]*)""")
 
-    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack
     private val OBJECT_PATH = Regex("""\b(var|local)\.($HCL_NAME)((?:\.$HCL_NAME)++)""")
     private val PARSED = Key.create<CachedValue<HclFile>>("lite.hcl.parsed")
     private val PATH_ATTRIBUTE = Regex("""\b(?:source|config_path|path)\s*=\s*"([^"\n]+)"""")
@@ -92,14 +92,14 @@ object Hcl : Format("Hcl", "HCL", "tf") {
             lineStart = true,
         ),
         // whatever opens a block: `lifecycle {`, `provisioner "local-exec" {`
-        // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+        // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack
         Rule("""[A-Za-z_][\w-]*+(?=(?:[ \t]+"[^"\n]*")*+[ \t]*\{)""", Cat.KEYWORD, lineStart = true),
         Rule("""\b(?:true|false|null)\b""", Cat.CONSTANT),
         Rule("""\b(?:for|in|if|endfor|endif)\b""", Cat.KEYWORD),
         Rule("""[A-Za-z_][\w-]*(?=\s*=(?![=>]))""", Cat.KEY),
         Rule("""[a-z_][\w]*(?=\()""", Cat.FUNCTION),
-        // possessive: a traversal of 5 000 parts overflowed the stack (SECURITY-REPORT.md, S4)
-        // an index of 256 characters or less: else each name of `a[a[a[…` reads the line (SECURITY-REPORT.md, S24)
+        // possessive: a traversal of 5 000 parts overflowed the stack
+        // an index of 256 characters or less: else each name of `a[a[a[…` reads the line
         Rule("""[A-Za-z_][\w-]*(?:\.(?:[A-Za-z_*][\w-]*|\d+)|\[[^\]\n]{0,256}+])++""", Cat.VARIABLE),
         Rule(R.NUMBER, Cat.NUMBER),
     )

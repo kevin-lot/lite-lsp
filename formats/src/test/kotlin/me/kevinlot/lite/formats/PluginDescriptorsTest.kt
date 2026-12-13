@@ -28,7 +28,7 @@ class PluginDescriptorsTest : FmtTestCase() {
         descriptor("<applicationListeners><listener class=\"<ref>me.x.Foo\" topic=\"me.x.Foo\"/></applicationListeners>"),
     )
 
-    /** S4 (SECURITY-REPORT.md): a long package name overflows the stack of the regex of the class names. */
+    /** A long package name must not overflow the stack of the regex of the class names. */
     fun `test a long package name does not overflow the stack`() {
         val name = "a.".repeat(5_000) + "B"
         assertEquals(List(5_000) { "a" }.joinToString(".") to listOf("B"), PluginDescriptors.className(name))

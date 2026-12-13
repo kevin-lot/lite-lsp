@@ -182,7 +182,7 @@ class MdPreviewEditor(
         }
         val uri = runCatching { URI(href) }.getOrNull() ?: return
         val scheme = uri.scheme?.lowercase()
-        // only the web and mail: another scheme starts the program the system gives it (SECURITY-REPORT.md, S10)
+        // only the web and mail: another scheme starts the program the system gives it
         if (scheme in WEB_SCHEMES) {
             BrowserUtil.browse(href)
             return
@@ -267,7 +267,7 @@ object MdHtml {
         val front = FRONT_MATTER.find(markdown)
         val full = front?.let { "```yaml\n${it.groupValues[1]}\n```\n" + markdown.substring(it.range.last + 1) } ?: markdown
         val flavour = GFMFlavourDescriptor()
-        // the parser calls itself for each level: the bounds keep it far from the end of the stack (SECURITY-REPORT.md, S30)
+        // the parser calls itself for each level: the bounds keep it far from the end of the stack
         val bounded = try {
             MdBounds.parse(full, flavour)
         } catch (_: StackOverflowError) {

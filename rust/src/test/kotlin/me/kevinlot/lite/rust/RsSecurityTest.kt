@@ -11,14 +11,14 @@ import java.util.logging.LogRecord
 import java.util.logging.Logger
 import kotlin.io.path.createTempDirectory
 
-/** Code of an opened project must not run: each test fails while its flaw of SECURITY-REPORT.md is there. */
+/** Code of an opened project must not run: each test fails while its flaw is there. */
 class RsSecurityTest : BasePlatformTestCase() {
     private companion object {
         const val FAKE_TOKEN = "FAKE-TOKEN-1234"
         const val TRUST_HEADLESS_DISABLED = "idea.trust.headless.disabled"
     }
 
-    /** S13: an error of `cargo metadata` quotes the address of a git dependency, with its user and token, in `idea.log`. */
+    /** An error of `cargo metadata` quotes the address of a git dependency: its token must not reach `idea.log`. */
     fun `test a token in a dependency address does not reach the log`() {
         if (CargoProjects.findTool("cargo") == null) return
         val root = createTempDirectory("lite-s13").toFile()
@@ -52,10 +52,10 @@ class RsSecurityTest : BasePlatformTestCase() {
         }
     }
 
-    /** S2: `cargo metadata` runs the `rustc` that the project's `.cargo/config.toml` names. */
+    /** `cargo metadata` runs the `rustc` that `.cargo/config.toml` names: it must not run in an untrusted project. */
     fun `test the rustc of the project's cargo config does not run`() = checkConfigDoesNotRun("rustc")
 
-    /** S2: the same for `rustc-wrapper`. */
+    /** The same for `rustc-wrapper`. */
     fun `test the rustc wrapper of the project's cargo config does not run`() = checkConfigDoesNotRun("rustc-wrapper")
 
     /** Loads the crate of a project that the user did not trust, with [key] of its cargo config set to a script. */

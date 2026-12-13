@@ -5,9 +5,9 @@ import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.lang.management.ManagementFactory
 
-/** The proofs of the format findings of SECURITY-REPORT.md: the editor lexes a file on the UI thread when it opens. */
+/** A hostile file must not freeze the IDE: the editor lexes a file on the UI thread when it opens. */
 class FmtSecurityTest : BasePlatformTestCase() {
-    /** S27: a repeated group that is not possessive takes one stack frame per turn, so one long line overflows the stack. */
+    /** A repeated group that is not possessive takes one stack frame per turn, so one long line overflows the stack. */
     fun `test a long line does not overflow the stack`() {
         val n = 10_000
         val files = listOf(
@@ -35,7 +35,7 @@ class FmtSecurityTest : BasePlatformTestCase() {
         assertEquals(emptyList<String>(), errors)
     }
 
-    /** S25: a long Mermaid name with dashes overflows the stack of the lexer. */
+    /** A long Mermaid name with dashes must not overflow the stack of the lexer. */
     fun `test a long mermaid name does not overflow the stack`() {
         val error = runCatching { lex("a.mmd", "graph TD\n" + "a-".repeat(10_000) + "a\n") }.exceptionOrNull()
         assertNull("$error", error)
@@ -49,7 +49,7 @@ class FmtSecurityTest : BasePlatformTestCase() {
     }
 
     /**
-     * S24: one line of 40 000 characters took seconds on the UI thread, and 4 times more at each doubling. A lexer that
+     * One line of 40 000 characters took seconds on the UI thread, and 4 times more at each doubling. A lexer that
      * reads the line again for each token has a smaller cost by character: it gets 160 000.
      */
     fun `test one long line is lexed in linear time`() {

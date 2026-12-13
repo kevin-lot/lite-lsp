@@ -603,7 +603,7 @@ object JinjaTags {
         val string = STRING.matcher(text)
         val expected = ArrayDeque<Char>()
         val failed = mutableMapOf<Char, Int>()
-        // `>` is no bracket: with `<% ( %>`, each tag read up to the end of the text (SECURITY-REPORT.md, S24)
+        // `>` is no bracket: with `<% ( %>`, each tag read up to the end of the text
         var scanEnd = minOf(limit, first + MAX_INNER)
         var i = from
         while (i < scanEnd) {
@@ -636,7 +636,7 @@ object JinjaTags {
 
     /**
      * The last offset of the string at [start], else [start]. A string that fails has no closing quote up to the line end,
-     * and no later string of its quote has one either: [failed] keeps that end, so `"\"\"\"…` costs one scan (S24).
+     * and no later string of its quote has one either: [failed] keeps that end, so `"\"\"\"…` costs one scan.
      */
     private fun skipString(
         text: CharSequence,
@@ -692,7 +692,7 @@ object JinjaTags {
 
     /**
      * The next closing delimiter after an offset, cached: the search starts move forward, so a text with many opens and no
-     * close costs one scan, not one scan for each open (SECURITY-REPORT.md, S24).
+     * close costs one scan, not one scan for each open.
      */
     private class Closes(
         val text: CharSequence,

@@ -103,7 +103,7 @@ open class StyleFormat(
         val NOT_A_FILE = Regex("^(?:[a-z]+:|//|#)")
 
         // Starts only where a name can start: inside a run of `-`, each position read the rest of the run again, so the
-        // time grew with the square of the run (SECURITY-REPORT.md, S5). `.block--mod:hover` is no longer a property.
+        // time grew with the square of the run. `.block--mod:hover` is no longer a property.
         val PROPERTY = Regex("""(?<![\w-])(--[\w-]++)\s*+:""")
         val PROPERTY_USE = Regex("""var\(\s*(--[\w-]+)""")
         val SASS_INCLUDE = Regex("""(?m)^[ \t]*\+\s*([\w-]+)""")

@@ -23,10 +23,10 @@ class CsvPreviewEditor(
     document: Document,
 ) : LitePreviewEditor<CsvSheet>(document, file, "Table") {
     private companion object {
-        /** A wide file keeps fewer lines: 2 million cells of a few bytes stay small in memory (SECURITY-REPORT.md, S20). */
+        /** A wide file keeps fewer lines: 2 million cells of a few bytes stay small in memory. */
         const val MAX_CELLS = 2_000_000
 
-        /** A table of 100 000 columns fills the memory and blocks the UI thread (S20). */
+        /** A table of 100 000 columns fills the memory and blocks the UI thread. */
         const val MAX_COLUMNS = 1_000
         const val MAX_ROWS = 20_000
         const val MEASURED_ROWS = 300

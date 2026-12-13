@@ -9,11 +9,11 @@ import me.kevinlot.lite.typescript.resolve.TsEnvironments
 import me.kevinlot.lite.typescript.resolve.TsProjectEnv
 import java.io.File
 
-/** The proofs of the TypeScript findings of SECURITY-REPORT.md. */
+/** A hostile project must not make a folder out of the project a library root. */
 class TsSecurityTest : BasePlatformTestCase() {
     /**
-     * S31: a manifest that changes while its project loads is not read again. The load may have read the files before the
-     * change (`npm install` writes for seconds): its project keeps the old packages until the next change.
+     * A manifest that changes while its project loads is read again. The load may have read the files before the
+     * change (`npm install` writes for seconds): else its project keeps the old packages until the next change.
      */
     fun `test a change during a load is read after it`() {
         val root = FileUtil.createTempDirectory("lite", null)
@@ -41,7 +41,7 @@ class TsSecurityTest : BasePlatformTestCase() {
         assertEquals(listOf(File(project, "node_modules/lib").canonicalPath), TsEnvironments.packagesOf(project))
     }
 
-    /** S18: a link in `node_modules` to a folder outside the project makes this folder a library root, which the IDE indexes. */
+    /** A link in `node_modules` must not make a folder outside the project a library root, which the IDE indexes. */
     fun `test a link in node_modules leads only to a package of that name`() {
         val base = FileUtil.createTempDirectory("lite", null)
         val home = File(base, "home").apply { mkdirs() }
@@ -56,7 +56,7 @@ class TsSecurityTest : BasePlatformTestCase() {
         assertEquals(listOf(linked.canonicalPath), TsEnvironments.packagesOf(project))
     }
 
-    /** S21: a `workspaces` pattern out of the project makes the packages of another project library roots. */
+    /** A `workspaces` pattern must not make the packages of another project library roots. */
     fun `test a workspace never leaves the project`() {
         val base = FileUtil.createTempDirectory("lite", null)
         val other = File(base, "other/app")

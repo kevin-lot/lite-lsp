@@ -14,7 +14,7 @@ class LogTest : FmtTestCase() {
         targets("<ref>src/a.ts:99\n", "src/a.ts" to "let a\n"),
     )
 
-    /** S4 (SECURITY-REPORT.md): a long path in a log line overflows the stack of the regex of the links. */
+    /** A long path in a log line must not overflow the stack of the regex of the links. */
     fun `test a long path does not overflow the stack`() {
         val file = myFixture.configureByText("app.log", "ERROR " + "a/".repeat(5_000) + "x.kt:1\n")
         assertEquals(1, Fmt.links(file).refs.size)

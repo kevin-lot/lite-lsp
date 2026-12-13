@@ -110,7 +110,7 @@ object PackageScripts {
     private val NAME = Regex("""(?<![\w:.-])[\w:.-]+""")
     private val NPM_SHORT = Regex("""(?<![\w./-])npm\s+(restart|start|stop|test)(?![\w:.-])""")
 
-    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack
     private val RUN = Regex("""(?<![\w./-])(?:(?:bun|pnpm|yarn)\s+(?:run\s+)?|npm\s+run(?:-script)?\s+)(?:-[\w-]+\s+)*+([\w:.-]+)""")
     private val RUN_ALL = Regex("""(?<![\w./-])(?:npm-run-all|run-p|run-s)((?:\s+[\w:.-]+)++)""")
 

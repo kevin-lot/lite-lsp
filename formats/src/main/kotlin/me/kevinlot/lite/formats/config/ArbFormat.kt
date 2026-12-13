@@ -50,7 +50,7 @@ object Arb : Format("Arb", "ARB", "arb") {
 internal object ArbLinks : Linker() {
     private const val KIND = "message:"
 
-    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack
     private val TOKEN = Regex(""""([^"\\\n]*+(?:\\.[^"\\\n]*+)*+)"(\s*:)?|[{}\[\]]""")
 
     override fun links(

@@ -36,7 +36,7 @@ import java.util.regex.Pattern
 object Make : Format("Make", "Makefile", "mk") {
     private const val FILL = '\u0000'
 
-    // at most 3 turns, not possessive: a variable can be named `export`; `*` overflowed the stack on a long line (S27)
+    // at most 3 turns, not possessive: a variable can be named `export`; `*` overflowed the stack on a long line
     private const val MODIFIERS = """(?:(?:override|export|private)\s+){0,3}"""
     private const val NAME = """[A-Za-z_][\w.-]*"""
     private const val OPERATOR = """(?::::=|::=|:=|\?=|\+=|!=|=)"""
@@ -128,7 +128,7 @@ object Make : Format("Make", "Makefile", "mk") {
         Rule("""(?<=\b(?:define|ifdef|ifndef|undefine|export|unexport)[ \t])$NAME(?=\s*$)""", Cat.VARIABLE, flags = Pattern.MULTILINE),
         Rule("""\$\$""", Cat.PUNCT),
         // paths in rules and recipes (`src/main.c`, `main.o`): one token, so that they can be followed
-        // possessive groups: a path of 5 000 parts overflowed the stack (SECURITY-REPORT.md, S4)
+        // possessive groups: a path of 5 000 parts overflowed the stack
         Rule("""(?<![\w$(.-])(?:[\w-]+|\.{1,2})?(?:/[\w.-]+)++/?|(?<![\w$(.-])[\w-]+(?:\.[\w-]+)++""", Cat.WORD),
         Rule("""\$[({](?:${FUNCTIONS.joinToString("|")})(?=\s)""", Cat.FUNCTION),
         Rule("""\$[({][^)}\s:,]*[)}]?|\$[A-Za-z@<^?*%+|]""", Cat.VARIABLE),

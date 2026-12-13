@@ -15,7 +15,7 @@ open, and there is less to maintain.
 
 ## Languages
 
-Lite supports more than 60 languages and formats: Rust, Kotlin, Python,
+Lite supports about 50 languages and formats: Rust, Kotlin, Python,
 TypeScript and JavaScript, Dart, Scala, Groovy, Markdown, YAML and more. Each
 one has highlighting, and most have Ctrl/Cmd+Click, Find Usages and rename.
 The table and the limits of each language are in `doc/languages.md`.

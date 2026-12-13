@@ -29,7 +29,7 @@ private const val MAX_LABEL_GAP = 150.0
 
 private const val MAX_NODES = 300
 
-/** 64 MB of RGB pixels: a larger diagram shows as code, so a Markdown file cannot fill the memory (SECURITY-REPORT.md, S9). */
+/** 64 MB of RGB pixels: a larger diagram shows as code, so a Markdown file cannot fill the memory. */
 private const val MAX_PIXELS = 16_000_000L
 
 private const val MAX_SLICES = 100

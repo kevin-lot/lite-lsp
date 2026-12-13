@@ -30,7 +30,7 @@ object Fish : Format("Fish", "fish", "fish") {
     private const val COMMAND = """[A-Za-z_][\w:.-]*"""
     private const val FLAG = """-{1,2}[\w-]{1,24}"""
 
-    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack
     private const val FLAGS = """(?:-{1,2}[\w-]+[ \t]+)*+"""
 
     private const val NAME = """[A-Za-z_]\w*"""
@@ -62,7 +62,7 @@ object Fish : Format("Fish", "fish", "fish") {
         "while",
     )
 
-    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack (S27)
+    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack
     private val ARGUMENT_NAMES = Regex("""(?:-a|--argument-names)((?:[ \t]+$NAME)++)""")
     private val ASSIGNMENT = Regex("""\bset[ \t]+($FLAGS)($NAME)""")
     private val BLOCK_WORD = Regex("""(?m)(?:^|;)[ \t]*(begin|end|for|function|if|switch|while)\b""")
@@ -81,7 +81,7 @@ object Fish : Format("Fish", "fish", "fish") {
         Rule("""(?<![\w$])#[^\n]*""", Cat.COMMENT),
         Rule("""'[^'\\]*+(?:\\.[^'\\]*+)*+'?""", Cat.STRING),
         Rule(""""[^"\\]*+(?:\\.[^"\\]*+)*+"?""", Cat.STRING),
-        // start only at the start of a run: a run that fails at each of its offsets is quadratic (SECURITY-REPORT.md, S24)
+        // start only at the start of a run: a run that fails at each of its offsets is quadratic
         Rule("""(?<!\$)\$+$NAME""", Cat.VARIABLE),
         Rule("""(?<=\bfunction[ \t])$COMMAND""", Cat.DECL),
         // the name written by `set`/`for`/`read`, after up to two flags (a look-behind cannot repeat a group)
@@ -93,7 +93,7 @@ object Fish : Format("Fish", "fish", "fish") {
         Rule("""(?:${KEYWORDS.joinToString("|")})(?![\w:.-])""", Cat.KEYWORD),
         Rule("""--?[A-Za-z][\w-]*""", Cat.ATTRIBUTE),
         // paths (`./lib.fish`, `~/x/y.fish`, `conf.d/a.fish`): one token, so that they can be followed
-        // possessive groups: a path of 5 000 parts overflowed the stack (SECURITY-REPORT.md, S4)
+        // possessive groups: a path of 5 000 parts overflowed the stack
         Rule("""(?<![\w$(.-])(?:~|[\w-]+|\.{1,2})?(?:/[\w.-]+)++/?|(?<![\w$(.-])[\w-]+(?:\.[\w-]+)++""", Cat.WORD),
         Rule(COMMAND, Cat.WORD),
         Rule(R.NUMBER, Cat.NUMBER),

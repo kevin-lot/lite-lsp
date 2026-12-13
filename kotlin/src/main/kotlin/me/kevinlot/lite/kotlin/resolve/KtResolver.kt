@@ -630,7 +630,7 @@ object KtResolver {
         return "$pkg.$name"
     }
 
-    /** A loop over the parts, not a call for each: `a.b.c.…` of 3 000 parts overflowed the stack (SECURITY-REPORT.md, S28). */
+    /** A loop over the parts, not a call for each: `a.b.c.…` of 3 000 parts overflowed the stack. */
     private fun qualifiedNamespace(receiver: PsiElement): List<Namespace> {
         val tails = ArrayDeque<KtNameReferenceExpression>()
         var head = receiver

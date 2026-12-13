@@ -69,7 +69,7 @@ class TemplateLexer(
             Rule(TEMPLATE_SEGMENT, Cat.VARIABLE),
             Rule("""@[\w-]+""", Cat.META),
             Rule("""-?\d+(?:\.\d+)?(?![\w-])""", Cat.NUMBER),
-            // possessive, as PARTIAL below (SECURITY-REPORT.md, S4)
+            // possessive, as PARTIAL below
             Rule("""(?<=>[ \t]{0,8})[\w$-]+(?:[./][\w$-]+)*+""", Cat.FUNCTION),
             Rule("""(?<![\w$./-])(?:false|null|true|undefined)(?![\w$.-])""", Cat.CONSTANT),
             Rule("""(?<![\w$./-])(?:as|each|else|if|inline|this|unless|with)(?![\w$-]|=)""", Cat.KEYWORD),
@@ -193,7 +193,7 @@ object TemplateLinker : Linker() {
     private val PARAMS = Regex("""\bas\s*\|([^|]*)\|""")
 
     // Possessive (`*+`): java.util.regex then keeps no stack frame for each turn of the group, and a name of 5 000 dots
-    // overflowed the stack (SECURITY-REPORT.md, S4). Nothing follows the group, so giving back changes no match.
+    // overflowed the stack. Nothing follows the group, so giving back changes no match.
     private val PARTIAL = Regex("""^\s*(?:"([^"\n]+)"|'([^'\n]+)'|([\w$-]+(?:[./][\w$-]+)*+))""")
     private val QUOTED = Regex(""""[^"\n]*"|'[^'\n]*'|$TEMPLATE_SEGMENT""")
     private val RAW = Regex("""\{{4}(?!/)[^{}]*\}{4}([\s\S]*?)(?=\{{4}/|\z)""")

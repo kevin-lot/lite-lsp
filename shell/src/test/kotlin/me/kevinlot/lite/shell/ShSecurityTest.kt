@@ -3,9 +3,9 @@ package me.kevinlot.lite.shell
 import com.intellij.psi.PsiFileFactory
 import java.lang.management.ManagementFactory
 
-/** A hostile script must not freeze the IDE: each test fails while its flaw of SECURITY-REPORT.md is there. */
+/** A hostile script must not freeze the IDE: each test fails while its flaw is there. */
 class ShSecurityTest : ShTestCase() {
-    /** S3: the imported parser backtracks on each `{`, so the time doubles every few braces. */
+    /** The parser must not read a command again for each `{`: the time would double every few braces. */
     fun `test nested braces parse in linear time`() {
         val times = listOf(12, 16).map { braces -> braces to parseMillis("echo " + "{".repeat(braces) + "\n") }
         assertTrue("CPU ms per number of braces: $times", times.all { it.second < 500 })
