@@ -26,7 +26,7 @@ network:
   allowed:
     # The releases of the mise tools (mise latest).
     - api.github.com
-    # The OSV advisories (mise run audit).
+    # The OSV advisories (mise run hardening:audit).
     - api.osv.dev
     # cache-redirector.jetbrains.com redirects there.
     - artifacts-caching-proxy.aws.intellij.net
@@ -40,7 +40,7 @@ network:
     - data.services.jetbrains.com
     - defaults
     - download-cdn.jetbrains.com
-    # The downloads of the mise tools, and the tasks of Hardening (mise run check).
+    # The downloads of the mise tools, and the tasks of Hardening (mise run local:check).
     - github
     # Gradle, its plugins and Maven Central.
     - java
@@ -114,9 +114,9 @@ tools:
     - "mise install"
     - "mise latest:*"
     - "mise lock --platform linux-x64"
-    - "mise run audit"
+    - "mise run hardening:audit"
     - "mise run hardening:check-code"
-    - "xvfb-run --auto-servernum mise run check"
+    - "xvfb-run --auto-servernum mise run local:check"
   edit:
   # The time limit of a command, in seconds. The default is 60: too short for the check.
   timeout: 1800
@@ -133,7 +133,7 @@ its parts one at a time.
 Before you change code, read `/tmp/gh-aw/agent/apply-guidelines.md`, the coding rules, and follow them. The task
 `hardening:fix-code` does not run here: fix each finding of the check yourself.
 
-"The check" is `xvfb-run --auto-servernum mise run check`, the command of the CI: the workflows, the coding rules,
+"The check" is `xvfb-run --auto-servernum mise run local:check`, the command of the CI: the workflows, the coding rules,
 every test of every module, and the plugin zip. After each change of a version below, run
 `./gradlew lockDependencies --write-locks` (the `gradle.lockfile` of each project), then the check until it passes.
 Commit the change with its lock files.
@@ -164,13 +164,14 @@ Commit the change with its lock files.
    newer, change `platformVersion`, then run the check until it passes, as in step 4. A new major version (2027.1 after
    2026.3) changes the platform's API: fix the code, but do not change `sinceBuild` in build.gradle.kts. Commit with
    the message "build(deps): intellij idea <version>".
-6. Run `mise run audit`. For each vulnerability that a newer version of the dependency of step 4 or 5 fixes, update it
-   as there, with the message "fix(deps): <artifact> <version> (<advisory ID>)". Remove from osv-scanner.toml each
-   entry that the audit lists under "unused ignores", with the message "build(deps): remove the fixed advisories".
-   Never add an entry, and do not change an `ignoreUntil` date: list the others in the text of step 8.
+6. Run `mise run hardening:audit`. For each vulnerability that a newer version of the dependency of step 4 or 5 fixes,
+   update it as there, with the message "fix(deps): <artifact> <version> (<advisory ID>)". When the audit fails because
+   an accepted advisory does not apply anymore, remove from osv-scanner.toml each entry that it lists, with the message
+   "build(deps): remove the fixed advisories".
+   Never add an entry, and do not change an `effectiveUntil` date: list the others in the text of step 8.
 7. If you made no commit, stop: propose nothing.
 8. Write a text that lists each update, each dependency that you had to leave out, with the reason, and each
-   vulnerability that has no fix. If the `ignoreUntil` date of an entry of osv-scanner.toml is past, start the text with
+   vulnerability that has no fix. If the `effectiveUntil` date of an entry of osv-scanner.toml is past, start the text with
    the title "Advisories to review" and list them.
    - If the pull request of step 1 is open, push your commits to it, and add the text to the end of its body.
    - Else, create a pull request from the branch `deps/github-agentic-workflow`, with the text as its body.
