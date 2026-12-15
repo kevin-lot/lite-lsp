@@ -5,7 +5,7 @@ import com.intellij.openapi.actionSystem.IdeActions
 import me.kevinlot.lite.core.annotated
 import me.kevinlot.lite.core.lexed
 
-/** Colors and editor helpers (comments, rainbow brackets). */
+/** Colors, the file icon and editor helpers (comments, rainbow brackets). */
 class PbHighlightingTest : PbTestCase() {
     fun `test a proto file has the idl icon`() = assertSame(AllIcons.FileTypes.Idl, PbFileType.icon)
 
