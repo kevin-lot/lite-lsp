@@ -2,6 +2,7 @@
 
 package me.kevinlot.lite.formats
 
+import com.intellij.icons.AllIcons
 import me.kevinlot.lite.formats.build.Fish
 import me.kevinlot.lite.formats.build.Just
 import me.kevinlot.lite.formats.build.Make
@@ -413,7 +414,7 @@ class YamlHighlighterFactory : FmtHighlighterFactory(Yaml)
 
 class YamlParserDefinition : FmtParserDefinition(Yaml)
 
-object ArbFileType : FmtFileType(Arb)
+object ArbFileType : FmtFileType(Arb, AllIcons.FileTypes.Json)
 
 object ArbLanguage : FmtLanguage("Arb", "ARB")
 
@@ -421,31 +422,31 @@ object BnfFileType : FmtFileType(Bnf)
 
 object BnfLanguage : FmtLanguage("Bnf", "Grammar-Kit BNF")
 
-object BrunoFileType : FmtFileType(Bruno)
+object BrunoFileType : FmtFileType(Bruno, AllIcons.FileTypes.Http)
 
 object BrunoLanguage : FmtLanguage("Bruno", "Bruno")
 
-object CodeownersFileType : FmtFileType(Codeowners)
+object CodeownersFileType : FmtFileType(Codeowners, AllIcons.FileTypes.Config)
 
 object CodeownersLanguage : FmtLanguage("Codeowners", "CODEOWNERS")
 
-object CssFileType : FmtFileType(Css)
+object CssFileType : FmtFileType(Css, AllIcons.FileTypes.Css)
 
 object CssLanguage : FmtLanguage("Css", "CSS")
 
-object CsvFileType : FmtFileType(Csv)
+object CsvFileType : FmtFileType(Csv, AllIcons.FileTypes.Csv)
 
 object CsvLanguage : FmtLanguage("Csv", "CSV")
 
-object D2FileType : FmtFileType(D2)
+object D2FileType : FmtFileType(D2, AllIcons.FileTypes.Diagram)
 
 object D2Language : FmtLanguage("D2", "D2")
 
-object DockerfileFileType : FmtFileType(Dockerfile)
+object DockerfileFileType : FmtFileType(Dockerfile, AllIcons.FileTypes.Docker)
 
 object DockerfileLanguage : FmtLanguage("Dockerfile", "Dockerfile")
 
-object EnvFileType : FmtFileType(Env)
+object EnvFileType : FmtFileType(Env, AllIcons.FileTypes.Config)
 
 object EnvLanguage : FmtLanguage("Env", "Dotenv")
 
@@ -457,23 +458,23 @@ object GherkinFileType : FmtFileType(Gherkin)
 
 object GherkinLanguage : FmtLanguage("Gherkin", "Gherkin")
 
-object HandlebarsFileType : FmtFileType(Handlebars)
+object HandlebarsFileType : FmtFileType(Handlebars, AllIcons.FileTypes.Html)
 
 object HandlebarsLanguage : FmtLanguage("Handlebars", "Handlebars")
 
-object HclFileType : FmtFileType(Hcl)
+object HclFileType : FmtFileType(Hcl, AllIcons.FileTypes.Terraform)
 
 object HclLanguage : FmtLanguage("Hcl", "HCL")
 
-object HoconFileType : FmtFileType(Hocon)
+object HoconFileType : FmtFileType(Hocon, AllIcons.FileTypes.Config)
 
 object HoconLanguage : FmtLanguage("Hocon", "HOCON")
 
-object IgnoreFileType : FmtFileType(Ignore)
+object IgnoreFileType : FmtFileType(Ignore, AllIcons.FileTypes.Gitignore)
 
 object IgnoreLanguage : FmtLanguage("Ignore", "Ignore")
 
-object IniFileType : FmtFileType(Ini)
+object IniFileType : FmtFileType(Ini, AllIcons.FileTypes.Config)
 
 object IniLanguage : FmtLanguage("Ini", "INI")
 
@@ -485,7 +486,7 @@ object JinjaFileType : FmtFileType(Jinja)
 
 object JinjaLanguage : FmtLanguage("Jinja", "Jinja2")
 
-object Json5FileType : FmtFileType(Json5)
+object Json5FileType : FmtFileType(Json5, AllIcons.FileTypes.Json)
 
 object Json5Language : FmtLanguage("Json5", "JSON5")
 
@@ -493,7 +494,7 @@ object JustFileType : FmtFileType(Just)
 
 object JustLanguage : FmtLanguage("Just", "Just")
 
-object KdlFileType : FmtFileType(Kdl)
+object KdlFileType : FmtFileType(Kdl, AllIcons.FileTypes.Config)
 
 object KdlLanguage : FmtLanguage("Kdl", "KDL")
 
@@ -505,15 +506,15 @@ object MakeFileType : FmtFileType(Make)
 
 object MakeLanguage : FmtLanguage("Make", "Makefile")
 
-object MermaidFileType : FmtFileType(Mermaid)
+object MermaidFileType : FmtFileType(Mermaid, AllIcons.FileTypes.Diagram)
 
 object MermaidLanguage : FmtLanguage("Mermaid", "Mermaid")
 
-object MustacheFileType : FmtFileType(Mustache)
+object MustacheFileType : FmtFileType(Mustache, AllIcons.FileTypes.Html)
 
 object MustacheLanguage : FmtLanguage("Mustache", "Mustache")
 
-object PropertiesFileType : FmtFileType(Properties)
+object PropertiesFileType : FmtFileType(Properties, AllIcons.FileTypes.Properties)
 
 object PropertiesLanguage : FmtLanguage("Properties", "Properties")
 
@@ -521,22 +522,22 @@ object RegoFileType : FmtFileType(Rego)
 
 object RegoLanguage : FmtLanguage("Rego", "Rego")
 
-object SassFileType : FmtFileType(Sass)
+object SassFileType : FmtFileType(Sass, AllIcons.FileTypes.Css)
 
 object SassLanguage : FmtLanguage("Sass", "Sass")
 
-object ScssFileType : FmtFileType(Scss)
+object ScssFileType : FmtFileType(Scss, AllIcons.FileTypes.Css)
 
 object ScssLanguage : FmtLanguage("Scss", "SCSS")
 
-object SqlFileType : FmtFileType(Sql)
+object SqlFileType : FmtFileType(Sql, AllIcons.FileTypes.Sql)
 
 object SqlLanguage : FmtLanguage("Sql", "SQL")
 
-object TomlFileType : FmtFileType(Toml)
+object TomlFileType : FmtFileType(Toml, AllIcons.FileTypes.Toml)
 
 object TomlLanguage : FmtLanguage("Toml", "TOML")
 
-object YamlFileType : FmtFileType(Yaml)
+object YamlFileType : FmtFileType(Yaml, AllIcons.FileTypes.Yaml)
 
 object YamlLanguage : FmtLanguage("Yaml", "YAML")

@@ -6,6 +6,7 @@
 package me.kevinlot.lite.formats.infra
 
 import com.intellij.extapi.psi.ASTWrapperPsiElement
+import com.intellij.icons.AllIcons
 import com.intellij.lang.ASTNode
 import com.intellij.lang.Language
 import com.intellij.lang.PsiBuilder
@@ -33,6 +34,7 @@ import me.kevinlot.lite.core.LiteFileType
 import me.kevinlot.lite.core.LiteParserDefinition
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.formats.Cat
+import javax.swing.Icon
 
 /** One color per field, so that the position tells minute from hour; the lexer alone cannot know the position. */
 class CronAnnotator : Annotator {
@@ -143,7 +145,9 @@ class CronParserDefinition :
         whitespaces = TokenSet.EMPTY,
     )
 
-object CronFileType : LiteFileType(CronLanguage, description = "Cron expression", extension = "cron", name = "Cron (Lite)")
+object CronFileType : LiteFileType(CronLanguage, description = "Cron expression", extension = "cron", name = "Cron (Lite)") {
+    override fun getIcon(): Icon = AllIcons.FileTypes.Config
+}
 
 object CronLanguage : Language("LiteCron") {
     override fun getDisplayName() = "Cron"

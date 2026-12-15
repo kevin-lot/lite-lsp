@@ -1,6 +1,7 @@
 package me.kevinlot.lite.proto
 
 import com.intellij.extapi.psi.ASTWrapperPsiElement
+import com.intellij.icons.AllIcons
 import com.intellij.lang.ASTNode
 import com.intellij.lang.Language
 import com.intellij.lexer.FlexAdapter
@@ -32,6 +33,7 @@ import me.kevinlot.lite.core.LiteParserDefinition
 import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.proto.lexer._ProtoLexer
 import me.kevinlot.lite.proto.parser.PbParser
+import javax.swing.Icon
 import me.kevinlot.lite.proto.parser.PbTypes as E
 import me.kevinlot.lite.proto.upstream.ProtoTokenTypes as T
 
@@ -167,7 +169,9 @@ object PbFileType : LiteFileType(
     displayName = "Protocol Buffers",
     extension = "proto",
     name = "Protocol Buffers (Lite)",
-)
+) {
+    override fun getIcon(): Icon = AllIcons.FileTypes.Idl
+}
 
 object PbLanguage : Language("LiteProto") {
     override fun getDisplayName() = "Protocol Buffers"
