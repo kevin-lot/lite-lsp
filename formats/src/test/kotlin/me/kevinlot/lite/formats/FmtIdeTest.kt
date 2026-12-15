@@ -13,7 +13,8 @@ class FmtIdeTest : BasePlatformTestCase() {
         val types = FileTypeManager.getInstance().registeredFileTypes.filter { it.javaClass.name.startsWith("me.kevinlot.lite.") }
         assertTrue("no file type of Lite: $types", types.size > 30)
         // a file type with no icon shifts its name in the project tree
-        assertEmpty(types.filter { it.icon == null }.map { it.name })
+        val missing = types.filter { it.icon == null }.map { it.name }
+        assertEmpty(missing)
         assertSame(AllIcons.FileTypes.Yaml, YamlFileType.icon)
         assertSame(AllIcons.FileTypes.Text, LogFileType.icon)
     }
