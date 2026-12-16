@@ -1,12 +1,24 @@
 package me.kevinlot.lite.formats
 
+import com.intellij.icons.AllIcons
 import com.intellij.lang.LanguageBraceMatching
 import com.intellij.lang.findUsages.LanguageFindUsages
+import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.formats.infra.Hcl
 
 class FmtIdeTest : BasePlatformTestCase() {
+    fun `test each file type of lite has an icon`() {
+        val types = FileTypeManager.getInstance().registeredFileTypes.filter { it.javaClass.name.startsWith("me.kevinlot.lite.") }
+        assertTrue("no file type of Lite: $types", types.size > 30)
+        // a file type with no icon shifts its name in the project tree
+        val missing = types.filter { it.icon == null }.map { it.name }
+        assertEmpty(missing)
+        assertSame(AllIcons.FileTypes.Yaml, YamlFileType.icon)
+        assertSame(AllIcons.FileTypes.Text, LogFileType.icon)
+    }
+
     fun `test each format pairs its own braces`() {
         val matcher = LanguageBraceMatching.INSTANCE.forLanguage(Hcl.language)
         val pairs = matcher.pairs.map { it.leftBraceType to it.rightBraceType }

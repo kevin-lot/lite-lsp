@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats
 
 import com.intellij.extapi.psi.PsiFileBase
+import com.intellij.icons.AllIcons
 import com.intellij.lang.ASTNode
 import com.intellij.lang.Language
 import com.intellij.lang.ParserDefinition
@@ -19,8 +20,10 @@ import com.intellij.psi.tree.TokenSet
 import java.util.regex.Matcher
 import javax.swing.Icon
 
+/** [icon]: the platform icon of the kind of file, else a text file: a file type with no icon shifts its name in the tree. */
 open class FmtFileType(
     val format: Format,
+    private val icon: Icon = AllIcons.FileTypes.Text,
     secondary: Boolean = false,
 ) : LanguageFileType(format.language, secondary) {
     override fun getDefaultExtension() = format.extension
@@ -29,7 +32,7 @@ open class FmtFileType(
 
     override fun getDisplayName() = format.displayName
 
-    override fun getIcon(): Icon? = null
+    override fun getIcon(): Icon = icon
 
     override fun getName() = "${format.displayName} (Lite)"
 }

@@ -1,6 +1,7 @@
 package me.kevinlot.lite.core
 
 import com.intellij.extapi.psi.PsiFileBase
+import com.intellij.icons.AllIcons
 import com.intellij.lang.ASTNode
 import com.intellij.lang.Language
 import com.intellij.lang.ParserDefinition
@@ -45,8 +46,8 @@ open class LiteFile(
 }
 
 /**
- * A file type of a language. [name] is unique in the IDE; [displayName] is null when the name of the language is
- * correct. The icon at [icon] loads on its first use, from the resources of the module of the subclass.
+ * A file type of a language. [name] is unique in the IDE; [displayName] is null when the name of the language is correct.
+ * [icon] is a resource of the module of the subclass. Without it, the text icon: else the name shifts in the tree.
  */
 open class LiteFileType(
     language: Language,
@@ -57,7 +58,7 @@ open class LiteFileType(
     private val name: String,
     secondary: Boolean = false,
 ) : LanguageFileType(language, secondary) {
-    private val loadedIcon: Icon? by lazy { icon?.let { IconLoader.getIcon(it, javaClass) } }
+    private val loadedIcon: Icon by lazy { icon?.let { IconLoader.getIcon(it, javaClass) } ?: AllIcons.FileTypes.Text }
 
     override fun getDefaultExtension(): String = extension
 
@@ -65,7 +66,7 @@ open class LiteFileType(
 
     override fun getDisplayName(): String = displayName ?: super.getDisplayName()
 
-    override fun getIcon(): Icon? = loadedIcon
+    override fun getIcon(): Icon = loadedIcon
 
     override fun getName(): String = name
 }

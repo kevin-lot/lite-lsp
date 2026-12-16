@@ -6,6 +6,12 @@
 Brackets inside strings and comments keep their color, and so do all the brackets of a file over 500 000 characters.
 Replaces the Rainbow Brackets plugin for these files. There is no settings page for the colors.
 
+## File icons
+
+Each file type of Lite has an icon in the Project view, so that the names stay aligned. A format takes the icon of
+IntelliJ for its kind of file when there is one (YAML, TOML, JSON, CSS, SQL, Docker, Terraform, `.gitignore`), else the
+icon of a text file.
+
 ## Project files and libraries
 
 Lite reads the manifests and configs of a project (`package.json`, `pyvenv.cfg`, Gradle scripts and catalogs,

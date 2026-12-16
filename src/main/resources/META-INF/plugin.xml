@@ -78,6 +78,7 @@
   <tr><td>HTML &lt;script&gt; / &lt;style&gt;, style= / on…=</td><td>as Lite JavaScript / CSS</td><td>JavaScript and CSS inside HTML (HTML itself stays with XML and HTML)</td></tr>
 </table>
 <p>Rainbow brackets: (), [] and {} are colored by nesting depth in every language and format above (replaces Rainbow Brackets for these files).</p>
+<p>File icons: each file type above has an icon in the Project view, the IntelliJ icon of its kind of file or else a text icon, so that the names stay aligned.</p>
 <p>Shell scripts inside other files are read as Shell: run: of workflows, RUN of Dockerfiles, recipes of Makefiles and justfiles, mise tasks, scripts of package.json (yarn build → its script).</p>
 <p>Cron expressions inside YAML and HCL, parsed as a language: one color per field and syntax errors, for the five-field form and for AWS cron(…) / rate(…).</p>
 <p>Module roots without the build imports (Gradle, Maven, sbt, Cargo, pub, npm, Python, Buf, Terraform): sources, tests and build outputs marked from the manifests, only added (replaces the source roots of the Gradle and Maven imports).</p>

@@ -1,5 +1,6 @@
 package me.kevinlot.lite.core
 
+import com.intellij.icons.AllIcons
 import com.intellij.lexer.EmptyLexer
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors
@@ -46,16 +47,15 @@ class LiteCoreTest : BasePlatformTestCase() {
     }
 
     fun `test a file type loads its icon from the resources`() {
-        val icon = IconsFileType.icon
-        assertEquals(24, icon?.iconWidth)
+        assertEquals(24, IconsFileType.icon.iconWidth)
         assertEquals("Icons", IconsFileType.displayName)
     }
 
-    fun `test a file type takes the display name of its language when it has none`() {
+    fun `test a file type takes the display name of its language and the text icon when it has none`() {
         assertEquals("notes", NotesFileType.defaultExtension)
         assertEquals("Notes", NotesFileType.description)
         assertEquals(PlainTextLanguage.INSTANCE.displayName, NotesFileType.displayName)
-        assertNull(NotesFileType.icon)
+        assertSame(AllIcons.FileTypes.Text, NotesFileType.icon)
         assertEquals("Notes (Lite)", NotesFileType.name)
     }
 
