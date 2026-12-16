@@ -4,7 +4,7 @@
 
 ## Context
 
-About 40 file types of Lite had no icon (see [file icons](../feature/file-icons.md)). Ten languages
+About 40 file types of Lite had no icon (see [file icons](../feature/file-icons.md)). Twelve languages
 have their own SVG in their module.
 
 ## Decision
