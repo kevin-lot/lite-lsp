@@ -107,6 +107,8 @@ tools:
   # Claude Code's syntax; gh-aw adds the git commands that a pull request needs.
   bash:
     - "./gradlew:*"
+    # The URL of the JetBrains releases has `&`: the shell needs it in quotes.
+    - 'curl --fail --location --show-error --silent "https://data.services.jetbrains.com/products/releases?code=IIU&latest=true&type=release"'
     - "curl --fail --location --show-error --silent https://data.services.jetbrains.com/:*"
     - "curl --fail --location --show-error --silent https://plugins.gradle.org/m2/:*"
     - "curl --fail --location --show-error --silent https://repo.maven.apache.org/maven2/:*"
@@ -130,6 +132,9 @@ Run each command alone, exactly as written: no `;`, `&&`, `|`, loop or redirecti
 refuses each command that is not in the list of this workflow. If Bash refuses a command, run
 its parts one at a time.
 
+Read a URL only with `curl --fail --location --show-error --silent <URL>`: these options, in this order.
+Bash refuses `curl` with other options.
+
 Before you change code, read `/tmp/gh-aw/agent/apply-guidelines.md`, the coding rules, and follow them. The task
 `hardening:fix-code` does not run here: fix each finding of the check yourself.
 
@@ -146,22 +151,26 @@ Commit the change with its lock files.
    stays 25). If this version is newer than the version in mise.toml, change it there. Run
    `mise lock --platform linux-x64` (the checksums of mise.lock), then `mise install`, then the check. Commit each tool,
    with mise.toml and mise.lock, with the message "build(deps): <tool> <version>".
-3. Gradle. Read the current version from https://services.gradle.org/versions/current. If it is newer than the
-   version in gradle/wrapper/gradle-wrapper.properties, read its checksum from the `checksumUrl` of the same answer,
-   then run two times
-   `./gradlew wrapper --gradle-distribution-sha256-sum=<checksum> --gradle-version=<version>` (the second run updates
-   the wrapper jar). Commit with the message "build(deps): gradle <version>".
-4. The Gradle plugins and libraries: in buildSrc/build.gradle.kts and buildSrc/src/main/kotlin/lite.module.gradle.kts. Read the latest release of each one from
-   `https://plugins.gradle.org/m2/<group as a path>/<artifact>/maven-metadata.xml` (Gradle plugins) or
-   `https://repo.maven.apache.org/maven2/<group as a path>/<artifact>/maven-metadata.xml` (the `<release>`). Do them
-   one at a time, the minor and patch versions first, then the major ones:
+3. Gradle. Run `curl --fail --location --show-error --silent https://services.gradle.org/versions/current`.
+   If its `version` is newer than the version in gradle/wrapper/gradle-wrapper.properties, read its checksum with
+   `curl --fail --location --show-error --silent <checksumUrl>`, the `checksumUrl` of the same answer. Then run two
+   times `./gradlew wrapper --gradle-distribution-sha256-sum=<checksum> --gradle-version=<version>` (the second run
+   updates the wrapper jar). Commit with the message "build(deps): gradle <version>".
+4. The Gradle plugins and libraries: in buildSrc/build.gradle.kts and
+   buildSrc/src/main/kotlin/lite.module.gradle.kts. Read the latest release of each one, the `<release>` of:
+   - a Gradle plugin:
+     `curl --fail --location --show-error --silent https://plugins.gradle.org/m2/<group as a path>/<artifact>/maven-metadata.xml`;
+   - a library:
+     `curl --fail --location --show-error --silent https://repo.maven.apache.org/maven2/<group as a path>/<artifact>/maven-metadata.xml`.
+
+   Do them one at a time, the minor and patch versions first, then the major ones:
    - Change the version, then run the check until it passes. When the API changed, read the changes of the
      dependency and fix the code; add a test when the behaviour can change.
    - Commit with the message "build(deps): <artifact> <version>", and a body that tells what changed in the code.
    - If you cannot make the check pass, undo this dependency (git checkout) and go on with the next one.
-5. The IntelliJ IDEA of `platformVersion` (gradle.properties). Read the latest release from
-   https://data.services.jetbrains.com/products/releases?code=IIU&latest=true&type=release (its `version`). If it is
-   newer, change `platformVersion`, then run the check until it passes, as in step 4. A new major version (2027.1 after
+5. The IntelliJ IDEA of `platformVersion` (gradle.properties). Read the latest release with
+   `curl --fail --location --show-error --silent "https://data.services.jetbrains.com/products/releases?code=IIU&latest=true&type=release"`
+   (its `version`). If it is newer, change `platformVersion`, then run the check until it passes, as in step 4. A new major version (2027.1 after
    2026.3) changes the platform's API: fix the code, but do not change `sinceBuild` in build.gradle.kts. Commit with
    the message "build(deps): intellij idea <version>".
 6. Run `mise run hardening:audit`. For each vulnerability that a newer version of the dependency of step 4 or 5 fixes,
