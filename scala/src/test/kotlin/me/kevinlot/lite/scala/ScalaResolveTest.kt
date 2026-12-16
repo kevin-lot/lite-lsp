@@ -3,11 +3,16 @@ package me.kevinlot.lite.scala
 import com.intellij.psi.PsiFile
 import me.kevinlot.lite.core.parses
 import me.kevinlot.lite.core.referenceAt
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.io.File
 
 /** Ctrl/Cmd+Click: what each reference resolves to. */
+@RunWith(JUnit4::class)
 class ScalaResolveTest : ScalaTestCase() {
-    fun `test a type is the class and a value is the object`() = one(
+    @Test
+    fun `a type is the class and a value is the object`() = one(
         """
         class Config
         object <def>Config { val default = 1 }
@@ -15,19 +20,22 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test a value defined by itself resolves to nothing`() {
+    @Test
+    fun `a value defined by itself resolves to nothing`() {
         unresolved("object A { def f = f.<ref>x }")
         resolve.none("B.scala" to "object B { val a = b.c; val b = a.<ref>d }")
     }
 
-    fun `test annotation class`() = one(
+    @Test
+    fun `annotation class`() = one(
         """
         class <def>ScenarioName(name: String) extends scala.annotation.StaticAnnotation
         class A { @<ref>ScenarioName("x") val scn = 1 }
     """,
     )
 
-    fun `test block lambda owns the rest of the block`() = one(
+    @Test
+    fun `block lambda owns the rest of the block`() = one(
         """
         xs.foreach { <def>item =>
           val twice = item * 2
@@ -36,7 +44,8 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test build output is ignored`() {
+    @Test
+    fun `build output is ignored`() {
         myFixture.addFileToProject("pom.xml", "<project/>")
         myFixture.addFileToProject("target/generated/a/Base.scala", "package a\nclass Base\n")
         val source = myFixture.addFileToProject("src/a/Base.scala", "package a\nclass Base\n")
@@ -44,7 +53,8 @@ class ScalaResolveTest : ScalaTestCase() {
         assertEquals(listOf(source), referenceAt(file, file.text.indexOf("Base")).multiResolve(false).map { it.element?.containingFile })
     }
 
-    fun `test call of an object with apply is its apply`() = one(
+    @Test
+    fun `call of an object with apply is its apply`() = one(
         """
         class User(name: String)
         object User { def <def>apply(name: String): User = new User(name) }
@@ -52,14 +62,16 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test case class call is the class`() = one(
+    @Test
+    fun `case class call is the class`() = one(
         """
         case class <def>User(name: String)
         val u = <ref>User("a")
     """,
     )
 
-    fun `test case pattern variable`() = one(
+    @Test
+    fun `case pattern variable`() = one(
         """
         x match {
           case Some(<def>value) if value > 0 => <ref>value
@@ -68,9 +80,11 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test catch variable`() = one("try run() catch { case <def>e: Exception => log(<ref>e) }")
+    @Test
+    fun `catch variable`() = one("try run() catch { case <def>e: Exception => log(<ref>e) }")
 
-    fun `test class after new`() = one(
+    @Test
+    fun `class after new`() = one(
         """
         class <def>Config(x: Int)
         object Config
@@ -78,45 +92,53 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test class beside a package object`() = check(
+    @Test
+    fun `class beside a package object`() = check(
         "shared/package.scala" to "package object shared { val limit = 1 }\n",
         "shared/Feeder.scala" to "package shared\nclass <def>Feeder\n",
         "Main.scala" to "package scenarios\nimport shared._\nclass Sim(f: <ref>Feeder)\n",
     )
 
-    fun `test class in a type`() = one(
+    @Test
+    fun `class in a type`() = one(
         """
         class <def>Config
         def f(c: <ref>Config) = c
     """,
     )
 
-    fun `test class in a type argument`() = one(
+    @Test
+    fun `class in a type argument`() = one(
         """
         class <def>Config
         val all: List[Map[String, <ref>Config]] = Nil
     """,
     )
 
-    fun `test class of an enclosing package`() = check(
+    @Test
+    fun `class of an enclosing package`() = check(
         "a/Base.scala" to "package a\nclass <def>Base\n",
         "a/b/Main.scala" to "package a\npackage b\nclass Main extends <ref>Base\n",
     )
 
-    fun `test class of another package needs an import`() {
+    @Test
+    fun `class of another package needs an import`() {
         myFixture.addFileToProject("a/Base.scala", "package a\nclass Base\n")
         unresolved("package b\nclass Main extends <ref>Base\n")
     }
 
-    fun `test class of the same package in another file`() = check(
+    @Test
+    fun `class of the same package in another file`() = check(
         "src/main/scala/shop/Reward.scala" to "package scenarios.shop\nclass <def>Reward(p: Params)\n",
         "src/main/scala/shop/RewardScenarios.scala" to
             "package scenarios.shop\nclass RewardScenarios(p: Params) { val reward = new <ref>Reward(p) }\n",
     )
 
-    fun `test class type parameter`() = one("class Box[<def>A](value: A) { def get: <ref>A = value }")
+    @Test
+    fun `class type parameter`() = one("class Box[<def>A](value: A) { def get: <ref>A = value }")
 
-    fun `test constructor parameter`() = one(
+    @Test
+    fun `constructor parameter`() = one(
         """
         class A(<def>base: String) {
           val url = <ref>base + "/x"
@@ -124,16 +146,19 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test constructor parameter in the parent arguments`() = one("class A(<def>base: String) extends B(<ref>base)")
+    @Test
+    fun `constructor parameter in the parent arguments`() = one("class A(<def>base: String) extends B(<ref>base)")
 
-    fun `test cyclic inheritance`() = unresolved(
+    @Test
+    fun `cyclic inheritance`() = unresolved(
         """
         class A extends B
         class B extends A { val x = <ref>missing }
     """,
     )
 
-    fun `test enum case in a pattern`() = one(
+    @Test
+    fun `enum case in a pattern`() = one(
         """
         enum Color:
           case <def>Red, Green
@@ -143,13 +168,15 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test expression in an interpolated string`() = one(
+    @Test
+    fun `expression in an interpolated string`() = one(
         """
         def greet(<def>who: String) = s"Hello ${'$'}{<ref>who.trim}!"
     """,
     )
 
-    fun `test extension method`() = one(
+    @Test
+    fun `extension method`() = one(
         """
         object Syntax:
           extension (s: String)
@@ -158,21 +185,24 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test extension parameter`() = one(
+    @Test
+    fun `extension parameter`() = one(
         """
         extension (<def>s: String)
           def shout: String = <ref>s.toUpperCase
     """,
     )
 
-    fun `test extractor is the class`() = one(
+    @Test
+    fun `extractor is the class`() = one(
         """
         case class <def>User(name: String)
         def f(x: Any) = x match { case <ref>User(n) => n }
     """,
     )
 
-    fun `test extractor pattern definition`() = one(
+    @Test
+    fun `extractor pattern definition`() = one(
         """
         def f() = {
           val Some(<def>x) = maybe
@@ -181,17 +211,20 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test fully qualified class`() = check(
+    @Test
+    fun `fully qualified class`() = check(
         "a/Base.scala" to "package a.b\nclass <def>Base\n",
         "Main.scala" to "package c\nclass Main extends a.b.<ref>Base\n",
     )
 
-    fun `test fully qualified object in an expression`() = check(
+    @Test
+    fun `fully qualified object in an expression`() = check(
         "a/Tools.scala" to "package a.b\nobject Tools { def <def>run() = 1 }\n",
         "Main.scala" to "package c\nobject Main { val x = a.b.Tools.<ref>run() }\n",
     )
 
-    fun `test generator definition and guard`() = one(
+    @Test
+    fun `generator definition and guard`() = one(
         """
         for {
           x <- xs
@@ -201,13 +234,17 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test generator variable in a later generator`() = one("for { <def>x <- xs; y <- <ref>x.items } yield y")
+    @Test
+    fun `generator variable in a later generator`() = one("for { <def>x <- xs; y <- <ref>x.items } yield y")
 
-    fun `test generator variable in the body`() = one("for (<def>x <- xs) yield <ref>x * 2")
+    @Test
+    fun `generator variable in the body`() = one("for (<def>x <- xs) yield <ref>x * 2")
 
-    fun `test generator variable is not visible in its own source`() = unresolved("for (x <- <ref>x) yield 1")
+    @Test
+    fun `generator variable is not visible in its own source`() = unresolved("for (x <- <ref>x) yield 1")
 
-    fun `test given by name`() = one(
+    @Test
+    fun `given by name`() = one(
         """
         trait Ord[T]
         object Ords:
@@ -217,28 +254,33 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test hidden import`() {
+    @Test
+    fun `hidden import`() {
         myFixture.addFileToProject("a/Base.scala", "package a.b\nclass Base\nclass Other\n")
         unresolved("package c\nimport a.b.{Base => _, _}\nclass Main extends <ref>Base\n")
     }
 
-    fun `test import inside a block`() = check(
+    @Test
+    fun `import inside a block`() = check(
         "a/Tools.scala" to "package a\nobject Tools { def <def>run() = 1 }\n",
         "Main.scala" to "package c\nobject Main { def f() = { import a.Tools._; <ref>run() } }\n",
     )
 
-    fun `test import of a class`() = check(
+    @Test
+    fun `import of a class`() = check(
         "a/Base.scala" to "package a.b\nclass <def>Base\n",
         "Main.scala" to "package c\nimport a.b.Base\nclass Main extends <ref>Base\n",
     )
 
-    fun `test import of an object member`() = check(
+    @Test
+    fun `import of an object member`() = check(
         "shared/UrlHelper.scala" to "package shared\nobject UrlHelper { def <def>awsInternalUrl(d: String, e: String) = d + e }\n",
         "Main.scala" to
             "package scenarios\nimport shared.UrlHelper.awsInternalUrl\nclass Urls(env: String) { val t = <ref>awsInternalUrl(\"t\", env) }\n",
     )
 
-    fun `test import of the enclosing object`() = one(
+    @Test
+    fun `import of the enclosing object`() = one(
         """
         object A {
           import A._
@@ -248,7 +290,8 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test import of the members of a value`() = one(
+    @Test
+    fun `import of the members of a value`() = one(
         """
         class Params { val <def>env = "dev" }
         class Sim(params: Params) {
@@ -258,24 +301,28 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test import selectors`() = check(
+    @Test
+    fun `import selectors`() = check(
         "a/Base.scala" to "package a.b\nclass Other\nclass <def>Base\n",
         "Main.scala" to "package c\nimport a.b.{Other, Base}\nclass Main extends <ref>Base\n",
     )
 
-    fun `test import written after the use is not visible`() {
+    @Test
+    fun `import written after the use is not visible`() {
         myFixture.addFileToProject("a/Tools.scala", "package a\nobject Tools { def run() = 1 }\n")
         unresolved("package c\nobject Main { def f() = { val x = <ref>run(); import a.Tools._; x } }\n")
     }
 
-    fun `test infix operator is a method of the left operand`() = one(
+    @Test
+    fun `infix operator is a method of the left operand`() = one(
         """
         class Money(n: Int) { def <def>plus(o: Money): Money = this }
         def f(a: Money, b: Money) = a <ref>plus b
     """,
     )
 
-    fun `test inherited member`() = one(
+    @Test
+    fun `inherited member`() = one(
         """
         trait Base { def <def>greet(): String = "hi" }
         trait Other
@@ -285,16 +332,20 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test inherited member across files`() = check(
+    @Test
+    fun `inherited member across files`() = check(
         "src/base/Base.scala" to "package base\nabstract class Base(val name: String) { protected def <def>log(m: String): Unit = () }\n",
         "src/app/Main.scala" to "package app\nimport base.Base\nclass Main extends Base(\"m\") { def run() = <ref>log(name) }\n",
     )
 
-    fun `test lambda parameter`() = one("val f = xs.map(<def>x => <ref>x + 1)")
+    @Test
+    fun `lambda parameter`() = one("val f = xs.map(<def>x => <ref>x + 1)")
 
-    fun `test lambda parameters in parentheses`() = one("val f = xs.fold(0)((acc, <def>x) => acc + <ref>x)")
+    @Test
+    fun `lambda parameters in parentheses`() = one("val f = xs.fold(0)((acc, <def>x) => acc + <ref>x)")
 
-    fun `test local declared later is not visible`() = unresolved(
+    @Test
+    fun `local declared later is not visible`() = unresolved(
         """
         def f(): Int = {
           val a = <ref>later
@@ -304,7 +355,8 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test local function is visible before its declaration`() = one(
+    @Test
+    fun `local function is visible before its declaration`() = one(
         """
         def f(): Int = {
           val a = <ref>helper(1)
@@ -314,7 +366,8 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test local in a block lambda`() = one(
+    @Test
+    fun `local in a block lambda`() = one(
         """
         xs.foreach { item =>
           val <def>twice = item * 2
@@ -323,7 +376,8 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test local in an indented body`() = one(
+    @Test
+    fun `local in an indented body`() = one(
         """
         def f(x: Int) =
           val <def>two = 2
@@ -333,7 +387,8 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test local val`() = one(
+    @Test
+    fun `local val`() = one(
         """
         def f(): Int = {
           val <def>count = 1
@@ -342,7 +397,8 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test lookups stay inside the project`() {
+    @Test
+    fun `lookups stay inside the project`() {
         myFixture.addFileToProject("one/build.sbt", "name := \"one\"\n")
         myFixture.addFileToProject("one/src/a/Base.scala", "package a\nclass Base\n")
         myFixture.addFileToProject("two/pom.xml", "<project/>")
@@ -350,7 +406,8 @@ class ScalaResolveTest : ScalaTestCase() {
         assertEmpty(referenceAt(file, file.text.indexOf("Base")).multiResolve(false).toList())
     }
 
-    fun `test member in an indented template`() = one(
+    @Test
+    fun `member in an indented template`() = one(
         """
         class A(x: Int):
           val <def>size = x
@@ -360,7 +417,8 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test member of a case class instance`() = one(
+    @Test
+    fun `member of a case class instance`() = one(
         """
         case class User(<def>name: String, age: Int)
         object Main {
@@ -370,19 +428,22 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test member of a nested object`() = one(
+    @Test
+    fun `member of a nested object`() = one(
         """
         object A { object B { def <def>c = 1 } }
         val x = A.B.<ref>c
     """,
     )
 
-    fun `test member of a package object`() = check(
+    @Test
+    fun `member of a package object`() = check(
         "shared/package.scala" to "package object shared { def <def>env(name: String) = name }\n",
         "Main.scala" to "package scenarios\nimport shared._\nclass Sim { val e = <ref>env(\"x\") }\n",
     )
 
-    fun `test member of an enum`() = one(
+    @Test
+    fun `member of an enum`() = one(
         """
         enum Color:
           case Red, <def>Green
@@ -390,14 +451,16 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test member of an object`() = one(
+    @Test
+    fun `member of an object`() = one(
         """
         object Headers { val <def>Json = "application/json" }
         val h = Headers.<ref>Json
     """,
     )
 
-    fun `test member of an outer class`() = one(
+    @Test
+    fun `member of an outer class`() = one(
         """
         class Outer {
           val <def>limit = 1
@@ -406,7 +469,8 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test member of the enclosing class`() = one(
+    @Test
+    fun `member of the enclosing class`() = one(
         """
         class A {
           def run() = <ref>helper()
@@ -415,7 +479,8 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test member through a companion apply`() = one(
+    @Test
+    fun `member through a companion apply`() = one(
         """
         class Urls(env: String) { val <def>internal = env }
         object Urls { def apply(p: Params): Urls = new Urls(p.env) }
@@ -426,7 +491,8 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test member through a declared result type`() = one(
+    @Test
+    fun `member through a declared result type`() = one(
         """
         class Config { def <def>url = "x" }
         object Main {
@@ -436,14 +502,16 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test member through a declared type`() = one(
+    @Test
+    fun `member through a declared type`() = one(
         """
         class Config { val <def>url = "x" }
         def f(c: Config) = c.<ref>url
     """,
     )
 
-    fun `test member through a function whose value is written`() = one(
+    @Test
+    fun `member through a function whose value is written`() = one(
         """
         class Urls(env: String) { val <def>internal = env }
         class Spec {
@@ -453,14 +521,16 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test member through a method chain`() = one(
+    @Test
+    fun `member through a method chain`() = one(
         """
         class Builder { def step(): Builder = this; def <def>build(): String = "" }
         val s = new Builder().step().step().<ref>build()
     """,
     )
 
-    fun `test member through a type alias`() = one(
+    @Test
+    fun `member through a type alias`() = one(
         """
         class Config { val <def>url = "" }
         object Types { type Conf = Config }
@@ -468,14 +538,16 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test member through an ascription`() = one(
+    @Test
+    fun `member through an ascription`() = one(
         """
         class Config { val <def>url = "x" }
         val u = (any: Config).<ref>url
     """,
     )
 
-    fun `test member through new`() = one(
+    @Test
+    fun `member through new`() = one(
         """
         class Config { val <def>url = "x" }
         object Main {
@@ -485,41 +557,47 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test member without a written type is not guessed`() = unresolved(
+    @Test
+    fun `member without a written type is not guessed`() = unresolved(
         """
         class Config { val url = "x" }
         def f(c: Any) = { val d = identity(c); d.<ref>url }
     """,
     )
 
-    fun `test mixed in trait`() = one(
+    @Test
+    fun `mixed in trait`() = one(
         """
         trait <def>Logging
         class A extends Object with <ref>Logging
     """,
     )
 
-    fun `test name in an interpolated string`() = one(
+    @Test
+    fun `name in an interpolated string`() = one(
         """
         def greet(<def>who: String) = s"Hello ${'$'}<ref>who"
     """,
     )
 
-    fun `test named argument`() = one(
+    @Test
+    fun `named argument`() = one(
         """
         def connect(host: String, <def>port: Int = 80) = host
         val c = connect("h", <ref>port = 8080)
     """,
     )
 
-    fun `test named argument of a constructor`() = one(
+    @Test
+    fun `named argument of a constructor`() = one(
         """
         case class User(name: String, <def>age: Int)
         val u = User(name = "a", <ref>age = 3)
     """,
     )
 
-    fun `test named argument of copy`() = one(
+    @Test
+    fun `named argument of copy`() = one(
         """
         case class User(name: String, <def>age: Int) {
           def older = copy(<ref>age = age + 1)
@@ -527,28 +605,32 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test named argument of copy through a value`() = one(
+    @Test
+    fun `named argument of copy through a value`() = one(
         """
         case class User(name: String, <def>age: Int)
         def f(u: User) = u.copy(<ref>age = 1)
     """,
     )
 
-    fun `test named argument of new`() = one(
+    @Test
+    fun `named argument of new`() = one(
         """
         class User(name: String, <def>age: Int)
         val u = new User(name = "a", <ref>age = 3)
     """,
     )
 
-    fun `test object as a value`() = one(
+    @Test
+    fun `object as a value`() = one(
         """
         object <def>Registry
         val r = register(<ref>Registry)
     """,
     )
 
-    fun `test overloads are never all dropped`() {
+    @Test
+    fun `overloads are never all dropped`() {
         val file =
             parses(
                 """
@@ -562,7 +644,8 @@ class ScalaResolveTest : ScalaTestCase() {
         assertEquals(2, referenceAt(file, file.text.lastIndexOf("f(1")).multiResolve(false).size)
     }
 
-    fun `test overloads are told apart by their arity`() = one(
+    @Test
+    fun `overloads are told apart by their arity`() = one(
         """
         object A {
           def f(x: Int) = 1
@@ -572,11 +655,14 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test parameter`() = one("def f(a: Int, <def>b: Int): Int = a + <ref>b")
+    @Test
+    fun `parameter`() = one("def f(a: Int, <def>b: Int): Int = a + <ref>b")
 
-    fun `test parameter of a second clause in a default value`() = one("def f(<def>a: Int)(b: Int = <ref>a): Int = b")
+    @Test
+    fun `parameter of a second clause in a default value`() = one("def f(<def>a: Int)(b: Int = <ref>a): Int = b")
 
-    fun `test parameter of an indented lambda`() = one(
+    @Test
+    fun `parameter of an indented lambda`() = one(
         """
         def f(xs: List[Int]) =
           xs.map: <def>x =>
@@ -585,14 +671,16 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test parent class`() = one(
+    @Test
+    fun `parent class`() = one(
         """
         abstract class <def>Base(x: Int)
         class A extends <ref>Base(1)
     """,
     )
 
-    fun `test parent found through an import of the enclosing object`() = one(
+    @Test
+    fun `parent found through an import of the enclosing object`() = one(
         """
         object Trees {
           import Trees._
@@ -602,9 +690,11 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test partial function argument`() = one("pairs.map { case (<def>k, v) => <ref>k + v }")
+    @Test
+    fun `partial function argument`() = one("pairs.map { case (<def>k, v) => <ref>k + v }")
 
-    fun `test pattern definition`() = one(
+    @Test
+    fun `pattern definition`() = one(
         """
         def f() = {
           val (a, <def>b) = pair
@@ -613,7 +703,8 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test pattern variable in a guard`() = one(
+    @Test
+    fun `pattern variable in a guard`() = one(
         """
         x match {
           case (<def>a, b) if <ref>a > b => a
@@ -621,7 +712,8 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test pattern variable in an indented case`() = one(
+    @Test
+    fun `pattern variable in an indented case`() = one(
         """
         def f(x: Option[Int]) = x match
           case Some(<def>v) =>
@@ -631,7 +723,8 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test pattern variable of another case is not visible`() = unresolved(
+    @Test
+    fun `pattern variable of another case is not visible`() = unresolved(
         """
         x match {
           case Some(value) => 1
@@ -640,7 +733,8 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test playground sample`() {
+    @Test
+    fun `playground sample`() {
         val root = File("../playground/loadtest")
         root.walkTopDown().filter { it.isFile }.forEach { myFixture.addFileToProject(it.relativeTo(root).path, it.readText()) }
 
@@ -669,34 +763,40 @@ class ScalaResolveTest : ScalaTestCase() {
         )
     }
 
-    fun `test postfix operator`() = one(
+    @Test
+    fun `postfix operator`() = one(
         """
         class Money(n: Int) { def <def>cents: Int = n }
         def f(a: Money) = a <ref>cents
     """,
     )
 
-    fun `test relative import`() = check(
+    @Test
+    fun `relative import`() = check(
         "a/b/Tools.scala" to "package a.b\nobject <def>Tools\n",
         "a/Main.scala" to "package a\nimport b.Tools\nobject Main { val t = <ref>Tools }\n",
     )
 
-    fun `test renaming import`() = check(
+    @Test
+    fun `renaming import`() = check(
         "a/Base.scala" to "package a.b\nclass <def>Base\n",
         "Main.scala" to "package c\nimport a.b.{Base => Parent}\nclass Main extends <ref>Parent\n",
     )
 
-    fun `test scala 3 renaming import`() = check(
+    @Test
+    fun `scala 3 renaming import`() = check(
         "a/Base.scala" to "package a.b\nclass <def>Base\n",
         "Main.scala" to "package c\nimport a.b.Base as Parent\nclass Main extends <ref>Parent\n",
     )
 
-    fun `test scala 3 wildcard import`() = check(
+    @Test
+    fun `scala 3 wildcard import`() = check(
         "a/Base.scala" to "package a.b\nclass <def>Base\n",
         "Main.scala" to "package c\nimport a.b.*\nclass Main extends <ref>Base\n",
     )
 
-    fun `test self type name`() = one(
+    @Test
+    fun `self type name`() = one(
         """
         trait A { <def>self =>
           def f = <ref>self
@@ -704,7 +804,8 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test shadowing takes the nearest`() = one(
+    @Test
+    fun `shadowing takes the nearest`() = one(
         """
         val x = 1
         def f(): Int = {
@@ -717,36 +818,42 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test super member`() = one(
+    @Test
+    fun `super member`() = one(
         """
         class Base { def <def>name = "b" }
         class A extends Base { override def name = super.<ref>name + "a" }
     """,
     )
 
-    fun `test symbolic operator`() = one(
+    @Test
+    fun `symbolic operator`() = one(
         """
         class Money(n: Int) { def <def>+(o: Money): Money = this }
         def f(a: Money, b: Money) = a <ref>+ b
     """,
     )
 
-    fun `test the name in an import`() = check(
+    @Test
+    fun `the name in an import`() = check(
         "a/Base.scala" to "package a.b\nclass <def>Base\n",
         "Main.scala" to "package c\nimport a.b.<ref>Base\nclass Main\n",
     )
 
-    fun `test the name in an import selector`() = check(
+    @Test
+    fun `the name in an import selector`() = check(
         "a/Base.scala" to "package a.b\nclass Other\nclass <def>Base\n",
         "Main.scala" to "package c\nimport a.b.{Other, <ref>Base}\nclass Main\n",
     )
 
-    fun `test the object in an import path`() = check(
+    @Test
+    fun `the object in an import path`() = check(
         "shared/Config.scala" to "package shared\nobject <def>Config { val baseUrl = \"x\" }\n",
         "Main.scala" to "package scenarios\nimport shared.<ref>Config._\nclass Sim\n",
     )
 
-    fun `test this`() = one(
+    @Test
+    fun `this`() = one(
         """
         class <def>A {
           def f = <ref>this
@@ -754,7 +861,8 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test this member`() = one(
+    @Test
+    fun `this member`() = one(
         """
         class A(x: Int) {
           val <def>size = x
@@ -763,12 +871,14 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test top level function of scala 3`() = check(
+    @Test
+    fun `top level function of scala 3`() = check(
         "a/tools.scala" to "package a\ndef <def>helper(x: Int) = x\n",
         "Main.scala" to "package c\nimport a.helper\nval y = <ref>helper(1)\n",
     )
 
-    fun `test type alias`() = one(
+    @Test
+    fun `type alias`() = one(
         """
         class Config { val url = "" }
         object Types { type <def>Conf = Config }
@@ -777,11 +887,14 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test type parameter`() = one("def id[<def>T](x: <ref>T): T = x")
+    @Test
+    fun `type parameter`() = one("def id[<def>T](x: <ref>T): T = x")
 
-    fun `test typed lambda parameter at the start of a block`() = one("xs.foreach { <def>item: Item => println(<ref>item) }")
+    @Test
+    fun `typed lambda parameter at the start of a block`() = one("xs.foreach { <def>item: Item => println(<ref>item) }")
 
-    fun `test typed pattern variable`() = one(
+    @Test
+    fun `typed pattern variable`() = one(
         """
         x match {
           case <def>e: Exception => throw <ref>e
@@ -789,19 +902,22 @@ class ScalaResolveTest : ScalaTestCase() {
     """,
     )
 
-    fun `test using parameter`() = one(
+    @Test
+    fun `using parameter`() = one(
         """
         trait Ctx
         def f(x: Int)(using <def>ctx: Ctx) = g(x)(using <ref>ctx)
     """,
     )
 
-    fun `test wildcard import`() = check(
+    @Test
+    fun `wildcard import`() = check(
         "a/Base.scala" to "package a.b\nclass <def>Base\n",
         "Main.scala" to "package c\nimport a.b._\nclass Main extends <ref>Base\n",
     )
 
-    fun `test wildcard import of object members`() = check(
+    @Test
+    fun `wildcard import of object members`() = check(
         "shared/Config.scala" to "package shared\nobject Config { val <def>baseUrl = \"x\" }\n",
         "Main.scala" to "package scenarios\nimport shared.Config._\nclass Sim { val u = <ref>baseUrl }\n",
     )

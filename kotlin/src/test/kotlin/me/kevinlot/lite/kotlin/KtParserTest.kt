@@ -4,21 +4,28 @@ import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.io.File
 
+@RunWith(JUnit4::class)
 class KtParserTest : BasePlatformTestCase() {
-    fun `test an empty file parses`() = listOf("Empty.kt", "empty.gradle.kts").forEach { name ->
+    @Test
+    fun `an empty file parses`() = listOf("Empty.kt", "empty.gradle.kts").forEach { name ->
         val file = myFixture.configureByText(name, "")
         assertNull(name, com.intellij.psi.util.PsiTreeUtil.findChildOfType(file, com.intellij.psi.PsiErrorElement::class.java))
     }
 
-    fun `test sample parses without errors`() {
+    @Test
+    fun `sample parses without errors`() {
         val f = myFixture.configureByText("sample.kt", File("src/test/testData/parser/sample.kt").readText())
         assertEquals(KtFile::class.java, f.javaClass)
         assertEquals("", errors(f).joinToString("\n"))
     }
 
-    fun `test script parses top level statements`() {
+    @Test
+    fun `script parses top level statements`() {
         val f = myFixture.configureByText("build.gradle.kts", "plugins { kotlin(\"jvm\") }\nval x = 1\nprintln(x)\n")
         assertEquals("", errors(f).joinToString("\n"))
     }

@@ -1,5 +1,10 @@
 package me.kevinlot.lite.formats
 
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
+
+@RunWith(JUnit4::class)
 class GithubActionsTest : FmtTestCase() {
     private val d = "$"
 
@@ -87,28 +92,38 @@ class GithubActionsTest : FmtTestCase() {
     private val action = "inputs:\n  text:\n    required: true\nruns:\n  using: composite\n  steps:\n    - id: one\n" +
         "      run: echo \"$d{{ inputs.text }}\"\n      shell: bash\n"
 
-    fun `test a yaml file that is not a workflow has no such links`() {
+    @Test
+    fun `a yaml file that is not a workflow has no such links`() {
         myFixture.configureByText("values.yml", "steps:\n  - id: a\nmessage: $d{{ steps.a.outputs.x }}\n")
         assertEmpty(Fmt.links(myFixture.file).refs)
     }
 
-    fun `test job env`() = link("|TARGET: lambda", "env.^TARGET }}")
+    @Test
+    fun `job env`() = link("|TARGET: lambda", "env.^TARGET }}")
 
-    fun `test job output`() = link("    outputs:\n      |version: $d{{ steps", "needs.build.outputs.^version }}")
+    @Test
+    fun `job output`() = link("    outputs:\n      |version: $d{{ steps", "needs.build.outputs.^version }}")
 
-    fun `test jobs context of a called workflow`() = link("    outputs:\n      |version: $d{{ steps", "jobs.build.outputs.^version")
+    @Test
+    fun `jobs context of a called workflow`() = link("    outputs:\n      |version: $d{{ steps", "jobs.build.outputs.^version")
 
-    fun `test matrix key`() = link("|node: [20, 22]", "matrix.^node }}")
+    @Test
+    fun `matrix key`() = link("|node: [20, 22]", "matrix.^node }}")
 
-    fun `test needs in a condition`() = link("  |build:\n    runs-on", "if: needs.^build.result")
+    @Test
+    fun `needs in a condition`() = link("  |build:\n    runs-on", "if: needs.^build.result")
 
-    fun `test needs items to the job`() = link("  |deploy:\n    needs", "- ^deploy # last")
+    @Test
+    fun `needs items to the job`() = link("  |deploy:\n    needs", "- ^deploy # last")
 
-    fun `test needs list to the job`() = link("  |build:\n    runs-on", "needs: [^build]")
+    @Test
+    fun `needs list to the job`() = link("  |build:\n    runs-on", "needs: [^build]")
 
-    fun `test output of a job that calls a workflow`() = link("      |url:\n        value", "needs.deploy.outputs.^url", defIn = "deploy")
+    @Test
+    fun `output of a job that calls a workflow`() = link("      |url:\n        value", "needs.deploy.outputs.^url", defIn = "deploy")
 
-    fun `test rename a job renames needs and expressions`() {
+    @Test
+    fun `rename a job renames needs and expressions`() {
         myFixture.configureByText(
             "ci.yml",
             "on: push\njobs:\n  bui<caret>ld:\n    runs-on: x\n  test:\n    needs: build\n    if: needs.build.result == 'success'\n    runs-on: $d{{ needs.build.outputs.os }}\n",
@@ -119,44 +134,57 @@ class GithubActionsTest : FmtTestCase() {
         )
     }
 
-    fun `test secret`() = link("      |token:", "$d{{ secrets.^token }}\"")
+    @Test
+    fun `secret`() = link("      |token:", "$d{{ secrets.^token }}\"")
 
-    fun `test secrets key to the secret of the called workflow`() {
+    @Test
+    fun `secrets key to the secret of the called workflow`() {
         link("      |key:\n        required", "    secrets:\n      ^key:", defIn = "deploy")
     }
 
-    fun `test step env wins inside its step`() = link("|LOCAL: 1", "env.^LOCAL }}")
+    @Test
+    fun `step env wins inside its step`() = link("|LOCAL: 1", "env.^LOCAL }}")
 
-    fun `test step id`() = link("- id: |tag", "$d{{ steps.^tag.outputs.value }}")
+    @Test
+    fun `step id`() = link("- id: |tag", "$d{{ steps.^tag.outputs.value }}")
 
-    fun `test step in a condition without braces`() = link("- id: |tag", "if: steps.^tag.outputs")
+    @Test
+    fun `step in a condition without braces`() = link("- id: |tag", "if: steps.^tag.outputs")
 
-    fun `test step output written by the script`() = link("echo \"|value=1.2.3\"", "steps.tag.outputs.^value }}")
+    @Test
+    fun `step output written by the script`() = link("echo \"|value=1.2.3\"", "steps.tag.outputs.^value }}")
 
-    fun `test uses leads to the action file`() = check(
+    @Test
+    fun `uses leads to the action file`() = check(
         ".github/actions/say/action.yml" to action,
         ".github/workflows/release.yml" to workflow.replaceFirst("uses: ./.github/actions/say", "uses: ./.github/<ref>actions/say"),
     )
 
-    fun `test uses leads to the workflow file`() = check(
+    @Test
+    fun `uses leads to the workflow file`() = check(
         ".github/workflows/_deploy.yml" to deploy,
         ".github/workflows/release.yml" to
             workflow.replaceFirst("uses: ./.github/workflows/_deploy.yml", "uses: ./.github/<ref>workflows/_deploy.yml"),
     )
 
-    fun `test with key to the input of a local action`() {
+    @Test
+    fun `with key to the input of a local action`() {
         link("  |text:\n    required", "        with:\n          ^text:", defIn = "action")
     }
 
-    fun `test with key to the input of the called workflow`() {
+    @Test
+    fun `with key to the input of the called workflow`() {
         link("      |version:\n        type", "    with:\n      ^version:", defIn = "deploy")
     }
 
-    fun `test workflow env`() = link("|REGION: eu-west-1", "env.^REGION }}")
+    @Test
+    fun `workflow env`() = link("|REGION: eu-west-1", "env.^REGION }}")
 
-    fun `test workflow_call input`() = link("      |environment:", "inputs.^environment }}")
+    @Test
+    fun `workflow_call input`() = link("      |environment:", "inputs.^environment }}")
 
-    fun `test workflow_dispatch input in a condition`() = link("      |dry-run:", "&& inputs.^dry-run")
+    @Test
+    fun `workflow_dispatch input in a condition`() = link("      |dry-run:", "&& inputs.^dry-run")
 
     private fun link(
         def: String,

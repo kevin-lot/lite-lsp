@@ -2,10 +2,15 @@ package me.kevinlot.lite.scala
 
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.parses
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** Rename. */
+@RunWith(JUnit4::class)
 class ScalaRenameTest : ScalaTestCase() {
-    fun `test name offset is the name leaf`() {
+    @Test
+    fun `name offset is the name leaf`() {
         val file =
             parses(
                 """
@@ -25,7 +30,8 @@ class ScalaRenameTest : ScalaTestCase() {
         declarations.forEach { assertEquals(it.name, file.text.indexOf(it.name.orEmpty(), it.textRange.startOffset), it.textOffset) }
     }
 
-    fun `test rename apply keeps the calls through the object`() {
+    @Test
+    fun `rename apply keeps the calls through the object`() {
         myFixture.configureByText(
             "Urls.scala",
             "class Urls(env: String)\nobject Urls {\n  def app<caret>ly(env: String): Urls = new Urls(env)\n  val a = Urls(\"dev\")\n  val b = Urls.apply(\"dev\")\n}\n",
@@ -36,7 +42,8 @@ class ScalaRenameTest : ScalaTestCase() {
         )
     }
 
-    fun `test rename class renames its companion`() {
+    @Test
+    fun `rename class renames its companion`() {
         val main = myFixture.addFileToProject(
             "Main.scala",
             "import com.acme.Urls\nobject Main {\n  val a = Urls(\"dev\")\n  val b: Urls = new Urls(\"x\")\n  val c = Urls.default\n}\n",
@@ -55,7 +62,8 @@ class ScalaRenameTest : ScalaTestCase() {
         )
     }
 
-    fun `test rename class updates imports and types`() {
+    @Test
+    fun `rename class updates imports and types`() {
         val main = myFixture.addFileToProject(
             "Main.scala",
             "import com.acme.Deployer\nimport com.acme.{Deployer => D}\nobject Main {\n  val d: Deployer = new Deployer\n  val all: List[Deployer] = Nil\n}\n",
@@ -69,13 +77,15 @@ class ScalaRenameTest : ScalaTestCase() {
         )
     }
 
-    fun `test rename local`() {
+    @Test
+    fun `rename local`() {
         myFixture.configureByText("a.scala", "def f() = {\n  val co<caret>unt = 0\n  println(s\"\$count \${count * 2}\")\n  count + 1\n}\n")
         myFixture.renameElementAtCaret("total")
         myFixture.checkResult("def f() = {\n  val total = 0\n  println(s\"\$total \${total * 2}\")\n  total + 1\n}\n")
     }
 
-    fun `test rename method across files`() {
+    @Test
+    fun `rename method across files`() {
         val main = myFixture.addFileToProject(
             "Main.scala",
             "import com.acme.Deployer\nobject Main {\n  val d = new Deployer\n  d.deploy(\"prod\")\n  d deploy \"dev\"\n}\n",
@@ -94,7 +104,8 @@ class ScalaRenameTest : ScalaTestCase() {
         )
     }
 
-    fun `test rename parameter from a use`() {
+    @Test
+    fun `rename parameter from a use`() {
         myFixture.configureByText(
             "a.scala",
             "object A {\n  def greet(who: String) = println(wh<caret>o)\n  val who = 1\n  greet(who = \"x\")\n}\n",
@@ -103,7 +114,8 @@ class ScalaRenameTest : ScalaTestCase() {
         myFixture.checkResult("object A {\n  def greet(name: String) = println(name)\n  val who = 1\n  greet(name = \"x\")\n}\n")
     }
 
-    fun `test rename pattern variable`() {
+    @Test
+    fun `rename pattern variable`() {
         myFixture.configureByText("a.scala", "val r = x match {\n  case Some(va<caret>lue) if value > 0 => value\n  case value => 0\n}\n")
         myFixture.renameElementAtCaret("v")
         myFixture.checkResult("val r = x match {\n  case Some(v) if v > 0 => v\n  case value => 0\n}\n")

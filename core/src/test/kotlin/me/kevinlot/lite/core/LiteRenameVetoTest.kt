@@ -8,16 +8,22 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiManager
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.io.File
 
 /** The rename veto refuses only a file on disk out of the project content, or a library file. */
+@RunWith(JUnit4::class)
 class LiteRenameVetoTest : BasePlatformTestCase() {
-    fun `test a file of the project can be renamed`() {
+    @Test
+    fun `a file of the project can be renamed`() {
         val file = myFixture.configureByText("a.txt", "a")
         assertFalse(LiteRenameVeto().value(file))
     }
 
-    fun `test a file on disk out of the project cannot be renamed`() {
+    @Test
+    fun `a file on disk out of the project cannot be renamed`() {
         val outside = File(FileUtil.createTempDirectory("lite-veto", null), "target.txt").apply { writeText("t") }
         val virtual = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(outside)!!
         val file = PsiManager.getInstance(project).findFile(virtual)!!
@@ -25,7 +31,8 @@ class LiteRenameVetoTest : BasePlatformTestCase() {
     }
 
     /** The veto applies to every language of the IDE: a file that is in no project, such as a scratch, keeps its renames. */
-    fun `test a scratch or a file in memory can be renamed`() {
+    @Test
+    fun `a scratch or a file in memory can be renamed`() {
         val language = Language.findLanguageByID("TEXT")!!
         val scratch = ScratchRootType.getInstance().createScratchFile(project, "lite-veto.txt", language, "s")!!
         try {

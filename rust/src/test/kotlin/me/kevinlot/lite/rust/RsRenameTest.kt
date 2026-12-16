@@ -1,10 +1,15 @@
 package me.kevinlot.lite.rust
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** Rename. */
+@RunWith(JUnit4::class)
 class RsRenameTest : BasePlatformTestCase() {
-    fun `test rename across files`() {
+    @Test
+    fun `rename across files`() {
         myFixture.addFileToProject("src/util.rs", "pub fn helper() {}")
         myFixture.addFileToProject("src/lib.rs", "mod util; use util::helper; fn f() { helper(); }")
         myFixture.configureFromTempProjectFile("src/util.rs")
@@ -19,7 +24,8 @@ class RsRenameTest : BasePlatformTestCase() {
         )
     }
 
-    fun `test rename field through method access`() {
+    @Test
+    fun `rename field through method access`() {
         myFixture.configureByText(
             "lib.rs",
             "struct S { va<caret>l: i32 } impl S { fn get(&self) -> i32 { self.val } } fn f(s: S) { S { val: 1 }; s.val; }",
@@ -30,13 +36,15 @@ class RsRenameTest : BasePlatformTestCase() {
         )
     }
 
-    fun `test rename function updates calls`() {
+    @Test
+    fun `rename function updates calls`() {
         myFixture.configureByText("lib.rs", "fn fo<caret>o() {} fn main() { foo(); self::foo(); }")
         myFixture.renameElementAtCaret("bar")
         myFixture.checkResult("fn bar() {} fn main() { bar(); self::bar(); }")
     }
 
-    fun `test rename local keeps other bindings`() {
+    @Test
+    fun `rename local keeps other bindings`() {
         myFixture.configureByText("lib.rs", "fn f() { let x<caret> = 1; let y = x + 1; { let x = 2; x; } }")
         myFixture.renameElementAtCaret("z")
         myFixture.checkResult("fn f() { let z = 1; let y = z + 1; { let x = 2; x; } }")

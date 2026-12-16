@@ -4,15 +4,20 @@ import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.TokenType
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LiteCorpus
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.io.File
 
 /** Real files (read-only, optional: the LITE_* variables). */
+@RunWith(JUnit4::class)
 class GroovyCorpusTest : GroovyTestCase() {
     /**
      * LITE_GROOVY_CORPUS=<dir:dir>: every Groovy file lexes and parses; prints the share of references resolved.
      * `LITE_GROOVY_TARGETS=<file>` writes every reference with its targets, to compare two versions with `diff`.
      */
-    fun `test corpus`() {
+    @Test
+    fun `corpus`() {
         val dirs = LiteCorpus.dirs("LITE_GROOVY_CORPUS", testRootDisposable) ?: return
         val files = LiteCorpus.files(dirs, accept = ::isGroovy)
         val started = System.nanoTime()

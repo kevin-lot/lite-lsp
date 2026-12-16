@@ -4,9 +4,14 @@ import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
+@RunWith(JUnit4::class)
 class BuildManifestsTest : BasePlatformTestCase() {
-    fun `test a folder that is deleted is told to the environment`() {
+    @Test
+    fun `a folder that is deleted is told to the environment`() {
         val recorder = Recorder()
         TxtManifests(recorder).watch(project, testRootDisposable)
         val manifest = myFixture.addFileToProject("p/build.txt", "").virtualFile
@@ -16,7 +21,8 @@ class BuildManifestsTest : BasePlatformTestCase() {
         assertEquals(listOf(path), recorder.removed)
     }
 
-    fun `test a library leaves out what its condition excludes`() {
+    @Test
+    fun `a library leaves out what its condition excludes`() {
         val dir = myFixture.tempDirFixture.findOrCreateDir("pkg")
         val nested = myFixture.addFileToProject("pkg/node_modules/x/a.js", "").virtualFile.parent.parent
         val code = myFixture.addFileToProject("pkg/a.js", "").virtualFile
@@ -26,7 +32,8 @@ class BuildManifestsTest : BasePlatformTestCase() {
         assertFalse(condition.value(code))
     }
 
-    fun `test a library without roots is none`() {
+    @Test
+    fun `a library without roots is none`() {
         assertNull(LiteLibrary.of("empty", emptyList()))
         val dir = myFixture.tempDirFixture.findOrCreateDir("lib")
         assertEquals(LiteLibrary("deps", listOf(dir)), LiteLibrary.of("deps", listOf(dir)))
@@ -34,7 +41,8 @@ class BuildManifestsTest : BasePlatformTestCase() {
         assertFalse(LiteLibrary("deps", listOf(dir)) == LiteLibrary("deps", emptyList(), binaries = listOf(dir)))
     }
 
-    fun `test a manifest or a lock file that changes reloads the environment`() {
+    @Test
+    fun `a manifest or a lock file that changes reloads the environment`() {
         val recorder = Recorder()
         TxtManifests(recorder).watch(project, testRootDisposable)
         myFixture.addFileToProject("p/build.txt", "")
@@ -44,14 +52,16 @@ class BuildManifestsTest : BasePlatformTestCase() {
         assertEquals(listOf("build.txt", "build.lock", "a.conf"), recorder.reloaded.distinct())
     }
 
-    fun `test an opened file loads the environment`() {
+    @Test
+    fun `an opened file loads the environment`() {
         val recorder = Recorder()
         TxtManifests(recorder).watch(project, testRootDisposable)
         myFixture.configureByText("a.txt", "")
         assertEquals(listOf("a.txt"), recorder.opened)
     }
 
-    fun `test manifests by name and by extension`() {
+    @Test
+    fun `manifests by name and by extension`() {
         val rule = TxtManifests(null)
         assertTrue(rule.isManifest("build.txt"))
         assertTrue(rule.isManifest("main.conf"))

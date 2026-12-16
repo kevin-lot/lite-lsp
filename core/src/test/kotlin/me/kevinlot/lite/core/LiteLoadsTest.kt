@@ -1,12 +1,15 @@
 package me.kevinlot.lite.core
 
-import junit.framework.TestCase
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-class LiteLoadsTest : TestCase() {
-    fun `test a change with no load running starts a load at once`() {
+class LiteLoadsTest {
+    @Test
+    fun `a change with no load running starts a load at once`() {
         val loads = mutableListOf<String>()
         val subject = LiteLoads(load = { loads += it }, start = { it.run() })
         subject.again("a")
@@ -15,7 +18,8 @@ class LiteLoadsTest : TestCase() {
     }
 
     /** A burst of changes during a load starts one more load after it, not one for each change. */
-    fun `test changes during a load start one more load`() {
+    @Test
+    fun `changes during a load start one more load`() {
         val release = CountDownLatch(1)
         val ended = CountDownLatch(2)
         val loads = Collections.synchronizedList(mutableListOf<String>())

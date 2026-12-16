@@ -10,8 +10,12 @@ import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.implementations
 import me.kevinlot.lite.typescript.psi.TsClass
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** Supertypes and overrides: Go to Implementation, the reference of an overriding name, Find Usages and rename through the chain. */
+@RunWith(JUnit4::class)
 class TsInheritanceTest : TsTestCase() {
     private val api =
         """
@@ -42,7 +46,8 @@ class TsInheritanceTest : TsTestCase() {
         export function first(repo: Repo<User>, db: DbRepo) { return repo.find('1') ?? db.find('2'); }
         """.trimIndent()
 
-    fun `test a name that overrides nothing has no reference`() {
+    @Test
+    fun `a name that overrides nothing has no reference`() {
         setup()
         val file = implFile()
         assertNull(file.member("User", "id").reference)
@@ -50,7 +55,8 @@ class TsInheritanceTest : TsTestCase() {
         assertNull(file.type("DbRepo").reference)
     }
 
-    fun `test an overriding name points to the member of the nearest supertype`() {
+    @Test
+    fun `an overriding name points to the member of the nearest supertype`() {
         setup()
         val file = implFile()
         assertEquals(listOf("BaseRepo.find"), overridden(file.member("DbRepo", "find")))
@@ -60,7 +66,8 @@ class TsInheritanceTest : TsTestCase() {
         assertEquals(listOf("CachedRepo.evict"), overridden(file.member("MemoryRepo", "evict")))
     }
 
-    fun `test click on an overriding name goes to the overridden member`() {
+    @Test
+    fun `click on an overriding name goes to the overridden member`() {
         setup()
         implFile()
         myFixture.editor.caretModel.moveToOffset(myFixture.file.text.indexOf("evict") + 1)
@@ -68,32 +75,37 @@ class TsInheritanceTest : TsTestCase() {
         assertEquals(listOf("CachedRepo.evict"), targets.map(::label))
     }
 
-    fun `test implementations of a class are its subclasses, not the users of the type`() {
+    @Test
+    fun `implementations of a class are its subclasses, not the users of the type`() {
         setup()
         assertEquals(listOf("DbRepo"), implementations(implFile().type("BaseRepo")))
         assertEmpty(implementations(implFile().type("User")))
     }
 
-    fun `test implementations of an abstract member`() {
+    @Test
+    fun `implementations of an abstract member`() {
         setup()
         assertEquals(listOf("DbRepo.find"), implementations(implFile().member("BaseRepo", "find")))
         assertEmpty(implementations(implFile().member("DbRepo", "find")))
     }
 
-    fun `test implementations of an interface are its classes and interfaces, transitively`() {
+    @Test
+    fun `implementations of an interface are its classes and interfaces, transitively`() {
         val file = setup()
         assertEquals(listOf("BaseRepo", "CachedRepo", "DbRepo", "MemoryRepo"), implementations(file.type("Repo")))
         assertEquals(listOf("MemoryRepo"), implementations(file.type("CachedRepo")))
     }
 
-    fun `test implementations of an interface member`() {
+    @Test
+    fun `implementations of an interface member`() {
         val file = setup()
         assertEquals(listOf("BaseRepo.find", "DbRepo.find", "MemoryRepo.find"), implementations(file.member("Repo", "find")))
         assertEquals(listOf("BaseRepo.size", "MemoryRepo.size"), implementations(file.member("Repo", "size")))
         assertEquals(listOf("MemoryRepo.evict"), implementations(file.member("CachedRepo", "evict")))
     }
 
-    fun `test object literal annotated with the interface`() {
+    @Test
+    fun `object literal annotated with the interface`() {
         val file = myFixture.configureByText(
             "a.ts",
             "interface Api {\n  run(): void;\n  name: string;\n}\nconst local: Api = { run() {}, name: 'x' };\n",
@@ -105,7 +117,8 @@ class TsInheritanceTest : TsTestCase() {
         assertSame(file.member("Api", "run"), run.reference?.resolve())
     }
 
-    fun `test plain javascript subclass`() {
+    @Test
+    fun `plain javascript subclass`() {
         val base = myFixture.addFileToProject("a.js", "export class A {\n  run() {}\n  stop() {}\n}\n")
         val sub = myFixture.addFileToProject(
             "b.js",
@@ -117,7 +130,8 @@ class TsInheritanceTest : TsTestCase() {
         assertSame(base.member("A", "run"), sub.member("B", "run").reference?.resolve())
     }
 
-    fun `test private members and constructors override nothing`() {
+    @Test
+    fun `private members and constructors override nothing`() {
         val file = myFixture.configureByText(
             "a.ts",
             "class A {\n  constructor() {}\n  private cache = 1;\n  #key = 1;\n}\n" +
@@ -130,7 +144,8 @@ class TsInheritanceTest : TsTestCase() {
         assertNull(file.member("B", "cache").reference)
     }
 
-    fun `test rename from an override renames the whole chain`() {
+    @Test
+    fun `rename from an override renames the whole chain`() {
         setup()
         implFile()
         myFixture.editor.caretModel.moveToOffset(myFixture.file.text.indexOf("find(id: string): User {") + 1)
@@ -139,7 +154,8 @@ class TsInheritanceTest : TsTestCase() {
         assertEquals(impl.replace("find", "get"), text("impl.ts"))
     }
 
-    fun `test rename from the interface renames every override and call`() {
+    @Test
+    fun `rename from the interface renames every override and call`() {
         setup()
         myFixture.configureFromTempProjectFile("api.ts")
         myFixture.editor.caretModel.moveToOffset(myFixture.file.text.indexOf("find") + 1)
@@ -148,19 +164,22 @@ class TsInheritanceTest : TsTestCase() {
         assertEquals(impl.replace("find", "get"), text("impl.ts"))
     }
 
-    fun `test rename from the interface renames the object literal`() {
+    @Test
+    fun `rename from the interface renames the object literal`() {
         myFixture.configureByText("a.ts", "interface Api { ru<caret>n(): void; }\nconst local: Api = { run() {} };\nlocal.run();\n")
         myFixture.renameElementAtCaret("start")
         myFixture.checkResult("interface Api { start(): void; }\nconst local: Api = { start() {} };\nlocal.start();\n")
     }
 
-    fun `test rename of a member that overrides nothing keeps the same name elsewhere`() {
+    @Test
+    fun `rename of a member that overrides nothing keeps the same name elsewhere`() {
         myFixture.configureByText("a.ts", "class A {\n  ru<caret>n() {}\n}\nclass B {\n  run() {}\n}\nnew A().run();\nnew B().run();\n")
         myFixture.renameElementAtCaret("start")
         myFixture.checkResult("class A {\n  start() {}\n}\nclass B {\n  run() {}\n}\nnew A().start();\nnew B().run();\n")
     }
 
-    fun `test static and instance members do not override each other`() {
+    @Test
+    fun `static and instance members do not override each other`() {
         val file = myFixture.configureByText(
             "a.ts",
             "class A {\n  static make() {}\n  make() {}\n}\nclass B extends A {\n  static make() {}\n}\nclass C extends A {\n  make() {}\n}\n",
@@ -171,7 +190,8 @@ class TsInheritanceTest : TsTestCase() {
         assertSame(file.member("A", "make", 1), file.member("C", "make").reference?.resolve())
     }
 
-    fun `test usages of a base member include its overrides`() {
+    @Test
+    fun `usages of a base member include its overrides`() {
         val file = setup()
         val usages = ReferencesSearch.search(file.member("Repo", "find")).findAll().map { it.element }
         assertEquals(listOf("BaseRepo.find", "MemoryRepo.find"), usages.filterIsInstance<TsNamedDecl>().map(::label).sorted())

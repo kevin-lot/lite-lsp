@@ -15,6 +15,9 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.testFramework.replaceService
 import com.intellij.util.ui.UIUtil
 import com.sun.net.httpserver.HttpServer
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.awt.Container
 import java.io.File
 import java.lang.management.ManagementFactory
@@ -24,6 +27,7 @@ import javax.swing.JEditorPane
 import javax.swing.event.HyperlinkEvent
 
 /** A hostile Markdown file must not freeze the IDE, send a request or reach a file out of the project. */
+@RunWith(JUnit4::class)
 class MdSecurityTest : BasePlatformTestCase() {
     private companion object {
         /** 64 MB of RGB pixels. */
@@ -31,7 +35,8 @@ class MdSecurityTest : BasePlatformTestCase() {
     }
 
     /** Another user of the machine can make `lite-mermaid` first in the shared temporary folder (here: a file). */
-    fun `test a diagram does not depend on the shared temporary folder`() {
+    @Test
+    fun `a diagram does not depend on the shared temporary folder`() {
         val folder = File(FileUtil.getTempDirectory(), "lite-mermaid")
         FileUtil.delete(folder)
         folder.writeText("taken")
@@ -43,7 +48,8 @@ class MdSecurityTest : BasePlatformTestCase() {
         }
     }
 
-    fun `test a frameset does not break the preview`() {
+    @Test
+    fun `a frameset does not break the preview`() {
         preview(
             "<frameset><frame src=\"a.html\"></frameset>\n\n# Done\n",
             "Done",
@@ -52,7 +58,8 @@ class MdSecurityTest : BasePlatformTestCase() {
         }
     }
 
-    fun `test a huge diagram makes no huge image`() {
+    @Test
+    fun `a huge diagram makes no huge image`() {
         val diagrams = mapOf(
             "long label" to "graph TD\n  A[\"${"x".repeat(3_000)}\"] --> B\n",
             "many messages" to "sequenceDiagram\n" + (1..800).joinToString("\n") { "  A->>B: m$it" } + "\n",
@@ -66,7 +73,8 @@ class MdSecurityTest : BasePlatformTestCase() {
         }
     }
 
-    fun `test a link opens only web and mail addresses`() {
+    @Test
+    fun `a link opens only web and mail addresses`() {
         val opened = Collections.synchronizedList(mutableListOf<String>())
         val launcher = object : BrowserLauncherAppless() {
             override fun browse(
@@ -89,7 +97,8 @@ class MdSecurityTest : BasePlatformTestCase() {
     }
 
     /** A small image file of the repository that decodes to gigabytes of pixels, or a link to a device, is not loaded. */
-    fun `test a local image bomb is not loaded`() {
+    @Test
+    fun `a local image bomb is not loaded`() {
         val dir = FileUtil.createTempDirectory("lite", null)
         val bomb = File(dir, "bomb.png")
         bomb.writeBytes(png(50_000, 50_000))
@@ -101,14 +110,19 @@ class MdSecurityTest : BasePlatformTestCase() {
     }
 
     /** Swing lays out a paragraph, or a nested list, in a time that grows with its square, on the UI thread. */
-    fun `test a long paragraph or a deep list lays out in linear time`() {
-        val markdown = listOf("[a](b) ".repeat(20_000), (0 until 600).joinToString("") { "  ".repeat(it) + "- x\n" })
-        val slow = markdown.map { text -> text.take(6) to layoutTime(text) }.filter { it.second > 1_000 }
-        assertEquals("ms of CPU on the UI thread", emptyList<Pair<String, Long>>(), slow)
+    @Test
+    fun `a long paragraph or a deep list lays out in linear time`() {
+        val paragraph = "[a](b) ".repeat(10_000)
+        val longParagraph = "[a](b) ".repeat(20_000)
+        assertLinearTime(paragraph, longParagraph, ::layoutTime)
+        val list = deepList(300)
+        val deeperList = deepList(600)
+        assertLinearTime(list, deeperList, ::layoutTime)
     }
 
     /** A long line of `>` or of domain parts must not overflow the stack of the task and autolink regexes. */
-    fun `test a long quote or autolink does not overflow the stack`() {
+    @Test
+    fun `a long quote or autolink does not overflow the stack`() {
         val lines = listOf("> ".repeat(10_000) + "- [ ] x", "<a@" + "b.".repeat(10_000) + "b>")
         val errors = lines.mapNotNull { text ->
             val highlighter = EditorHighlighterFactory.getInstance().createEditorHighlighter(project, LightVirtualFile("a.md", text))
@@ -118,7 +132,8 @@ class MdSecurityTest : BasePlatformTestCase() {
     }
 
     /** Shift+F6 on a link must not rename a file out of the project, for example one of the home folder. */
-    fun `test a rename never writes a file out of the project`() {
+    @Test
+    fun `a rename never writes a file out of the project`() {
         val base = FileUtil.createTempDirectory("lite-l1", null)
         val outside = File(base, "outside/target.md").apply { parentFile.mkdirs() }.apply { writeText("# T\n") }
         File(base, "project/readme.md").apply { parentFile.mkdirs() }.writeText("[setup](../outside/target.md)\n")
@@ -141,7 +156,8 @@ class MdSecurityTest : BasePlatformTestCase() {
     }
 
     /** An image reader that fails with a runtime error leaves the image as its text, and the preview goes on. */
-    fun `test an image whose reader fails is not loaded`() {
+    @Test
+    fun `an image whose reader fails is not loaded`() {
         val spi = FailingReaderSpi()
         val registry = javax.imageio.spi.IIORegistry.getDefaultInstance()
         registry.registerServiceProvider(spi)
@@ -155,7 +171,8 @@ class MdSecurityTest : BasePlatformTestCase() {
         }
     }
 
-    fun `test an object tag creates no java component`() {
+    @Test
+    fun `an object tag creates no java component`() {
         preview(
             "<object classid=\"javax.swing.JLabel\"><param name=\"text\" value=\"made\"></object>\n\n# Done\n",
             "Done",
@@ -165,7 +182,8 @@ class MdSecurityTest : BasePlatformTestCase() {
     }
 
     /** The Markdown parser calls itself for each level: 2 000 nested quotes must not overflow the stack. */
-    fun `test deep nesting does not overflow the preview`() {
+    @Test
+    fun `deep nesting does not overflow the preview`() {
         val markdown = listOf("> ".repeat(2_000) + "x\n", (0 until 1_000).joinToString("") { "  ".repeat(it) + "- x\n" })
         val errors = markdown.mapNotNull { text ->
             runCatching { MdHtml.render(text, null) }.exceptionOrNull()?.let { "${text.take(4)}: ${it.javaClass.simpleName}" }
@@ -174,7 +192,8 @@ class MdSecurityTest : BasePlatformTestCase() {
     }
 
     /** One file under two addresses uses the budget of pixels once. */
-    fun `test one image under two addresses counts once`() {
+    @Test
+    fun `one image under two addresses counts once`() {
         val dir = FileUtil.createTempDirectory("lite", null)
         val file = File(dir, "first.png").apply { writeBytes(png(8_000, 5_000)) }
         val images = MdImages(emptyMap())
@@ -182,7 +201,8 @@ class MdSecurityTest : BasePlatformTestCase() {
         assertNotNull("the same file through `./` is refused", images.get(File(dir, "./first.png").toURI().toURL()))
     }
 
-    fun `test raw html of a readme sends no request`() {
+    @Test
+    fun `raw html of a readme sends no request`() {
         val requests = Collections.synchronizedList(mutableListOf<String>())
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext(
@@ -213,20 +233,20 @@ class MdSecurityTest : BasePlatformTestCase() {
         }
     }
 
-    fun `test the html filter takes linear time on hostile input`() {
+    @Test
+    fun `the html filter takes linear time on hostile input`() {
         val inputs = listOf("<!--", "<style>", "<a ", "<a b=\"", "<a b='c' ", "</", "<<", "<a\n", "<a \"").map {
             it.repeat(50_000 / it.length)
         }
         for (input in inputs) {
-            val start = System.nanoTime()
-            MdHtmlFilter.clean(input, null)
-            val ms = (System.nanoTime() - start) / 1_000_000
-            assertTrue("${input.take(8)}: $ms ms", ms < 1_000)
+            val half = input.take(input.length / 2)
+            assertLinearTime(half, input) { text -> cpuTime { MdHtmlFilter.clean(text, null) } }
         }
     }
 
     /** The local images of a page share the budget of pixels of the diagrams. */
-    fun `test the local images of a page share a budget of pixels`() {
+    @Test
+    fun `the local images of a page share a budget of pixels`() {
         val dir = FileUtil.createTempDirectory("lite", null)
         val first = File(dir, "first.png").apply { writeBytes(png(8_000, 5_000)) }
         val second = File(dir, "second.png").apply { writeBytes(png(8_000, 5_000)) }
@@ -236,22 +256,47 @@ class MdSecurityTest : BasePlatformTestCase() {
         assertNull("80 million pixels are loaded in one page", images.get(second.toURI().toURL()))
     }
 
+    /**
+     * Fails when [time] grows faster than the length, from [small] to [large]. A ratio of two times, not a limit in ms: a
+     * busy machine makes both slower. The best of 3 runs, and 100 ms of margin for the short times.
+     */
+    private fun assertLinearTime(
+        small: String,
+        large: String,
+        time: (String) -> Long,
+    ) {
+        val smallTime = (1..3).minOf { time(small) }
+        val largeTime = (1..3).minOf { time(large) }
+        val limit = 1.5 * large.length / small.length * smallTime + 100
+        assertTrue("${large.take(8)}: $smallTime ms, then $largeTime ms for ${large.length} characters", largeTime < limit)
+    }
+
     private fun components(container: Container): List<String> {
         return container.components.flatMap { listOf(it.javaClass.name) + ((it as? Container)?.let(::components) ?: emptyList()) }
     }
 
+    /** The CPU time of [action] on this thread, in ms. */
+    private fun cpuTime(action: () -> Unit): Long {
+        val threads = ManagementFactory.getThreadMXBean()
+        val start = threads.currentThreadCpuTime
+        action()
+        return (threads.currentThreadCpuTime - start) / 1_000_000
+    }
+
+    /** A list of [depth] levels, each one level deeper than the one before. */
+    private fun deepList(depth: Int): String = (0 until depth).joinToString("") { "  ".repeat(it) + "- x\n" }
+
     /** The CPU time, in ms, of the preview of [markdown] on the UI thread: the document, then the layout of the pane. */
     private fun layoutTime(markdown: String): Long {
         val html = MdHtml.render(markdown, null)
-        val threads = ManagementFactory.getThreadMXBean()
         var time = 0L
         ApplicationManager.getApplication().invokeAndWait {
-            val start = threads.currentThreadCpuTime
-            val pane = JEditorPane().apply { editorKit = MdHtml.kit() }
-            pane.document = MdHtml.document(pane.editorKit, html, MdImages(emptyMap()))
-            pane.setSize(800, 100)
-            pane.preferredSize
-            time = (threads.currentThreadCpuTime - start) / 1_000_000
+            time = cpuTime {
+                val pane = JEditorPane().apply { editorKit = MdHtml.kit() }
+                pane.document = MdHtml.document(pane.editorKit, html, MdImages(emptyMap()))
+                pane.setSize(800, 100)
+                pane.preferredSize
+            }
         }
         return time
     }

@@ -1,35 +1,45 @@
 package me.kevinlot.lite.formats
 
 import me.kevinlot.lite.formats.template.Handlebars
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
+@RunWith(JUnit4::class)
 class HandlebarsTest : FmtTestCase() {
     /** A long dotted partial name must not overflow the stack of the regex of the partials. */
-    fun `test a long partial name does not overflow the stack`() {
+    @Test
+    fun `a long partial name does not overflow the stack`() {
         myFixture.configureByText("page.hbs", "{{> " + "a.".repeat(5_000) + "b}}\n")
         myFixture.doHighlighting()
     }
 
-    fun `test bracket segment holds no block parameter`() {
+    @Test
+    fun `bracket segment holds no block parameter`() {
         val text = "{{#each xs as |baz|}}{{foo.[bar baz]}} {{baz}}{{/each}}"
         assertEquals(listOf(text.lastIndexOf("baz")), referenceOffsets("a.hbs", text))
     }
 
-    fun `test bracket segment is one name`() = tokens("a.hbs", "{{foo.[bar baz].qux}}").let {
+    @Test
+    fun `bracket segment is one name`() = tokens("a.hbs", "{{foo.[bar baz].qux}}").let {
         assertEquals(listOf("foo", "[bar baz]", "qux"), it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text })
     }
 
-    fun `test escaped mustache and raw block hold no names`() {
+    @Test
+    fun `escaped mustache and raw block hold no names`() {
         val text = "{{#each xs as |x|}}\\{{x}} {{{{raw}}}}{{x}}{{{{/raw}}}} {{x}}{{/each}}"
         assertEquals(listOf(text.lastIndexOf("{{x}}") + 2), referenceOffsets("a.hbs", text))
     }
 
-    fun `test escaped mustache is text`() = tokens("a.hbs", "<p>\\{{literal}} \\{{{html}}} {{name}}</p>").let {
+    @Test
+    fun `escaped mustache is text`() = tokens("a.hbs", "<p>\\{{literal}} \\{{{html}}} {{name}}</p>").let {
         assertToken(it, Cat.VARIABLE, "name")
         assertFalse(it.toString(), it.any { (cat, text) -> cat == Cat.VARIABLE && text != "name" })
         assertEquals(1, it.count { (cat, _) -> cat == Cat.LBRACE })
     }
 
-    fun `test lexer restarts inside escaped and raw text`() {
+    @Test
+    fun `lexer restarts inside escaped and raw text`() {
         val text = "\\{{literal and more}} {{{{raw}}}} {{inner one}} {{{{/raw}}}}{{after}}"
         val lexer = Handlebars.lexer()
         listOf("and", "more", "inner", "one").forEach { word ->
@@ -42,16 +52,19 @@ class HandlebarsTest : FmtTestCase() {
         }
     }
 
-    fun `test mustache after an escaped backslash is a tag`() = tokens("a.hbs", "\\\\{{name}}").let {
+    @Test
+    fun `mustache after an escaped backslash is a tag`() = tokens("a.hbs", "\\\\{{name}}").let {
         assertToken(it, Cat.LBRACE, "{{")
         assertToken(it, Cat.VARIABLE, "name")
     }
 
-    fun `test mustache escaped tag is text`() = tokens("a.mustache", "\\{{literal}} {{name}}").let {
+    @Test
+    fun `mustache escaped tag is text`() = tokens("a.mustache", "\\{{literal}} {{name}}").let {
         assertEquals(listOf("name"), it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text })
     }
 
-    fun `test raw block is text`() = tokens("a.hbs", "{{{{raw}}}} {{inner}} {{{{/raw}}}}{{after}}").let {
+    @Test
+    fun `raw block is text`() = tokens("a.hbs", "{{{{raw}}}} {{inner}} {{{{/raw}}}}{{after}}").let {
         assertEquals(listOf("raw", "raw", "after"), it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text })
         assertEquals(listOf("{{{{", "{{{{", "{{"), it.filter { (cat, _) -> cat == Cat.LBRACE }.map { (_, text) -> text })
     }

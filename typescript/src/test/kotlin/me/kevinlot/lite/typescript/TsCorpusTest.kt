@@ -11,12 +11,17 @@ import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.typescript.psi.TsReferenceExpr
 import me.kevinlot.lite.typescript.resolve.TsEnvironments
 import me.kevinlot.lite.typescript.resolve.TsProjectEnv
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.io.File
 
 /** Real files (read-only, optional: the LITE_* variables). */
+@RunWith(JUnit4::class)
 class TsCorpusTest : TsTestCase() {
     /** LITE_TS_CORPUS=<dir>: every .ts/.tsx/.js/.d.ts must parse. */
-    fun `test corpus parses`() {
+    @Test
+    fun `corpus parses`() {
         val dirs = LiteCorpus.dirs("LITE_TS_CORPUS", testRootDisposable) ?: return
         val files = LiteCorpus.files(
             dirs,
@@ -36,7 +41,8 @@ class TsCorpusTest : TsTestCase() {
     }
 
     /** LITE_TS_LIB=<typescript/lib>: navigation into the real standard library. */
-    fun `test real standard library`() {
+    @Test
+    fun `real standard library`() {
         val dir = System.getenv("LITE_TS_LIB") ?: return
         VfsRootAccess.allowRootAccess(testRootDisposable, dir)
         LocalFileSystem.getInstance().refreshAndFindFileByPath(dir)
@@ -74,7 +80,8 @@ class TsCorpusTest : TsTestCase() {
     }
 
     /** LITE_TS_PROJECT=<dir> (+ LITE_TS_LIB): resolution rate of a whole project (sources only). */
-    fun `test whole project`() {
+    @Test
+    fun `whole project`() {
         val dir = System.getenv("LITE_TS_PROJECT")?.let(::File) ?: return
         val lib = System.getenv("LITE_TS_LIB")
         VfsRootAccess.allowRootAccess(testRootDisposable, dir.path, *listOfNotNull(lib).toTypedArray())

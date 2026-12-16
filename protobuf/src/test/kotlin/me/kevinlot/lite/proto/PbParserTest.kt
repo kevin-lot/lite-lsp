@@ -2,17 +2,23 @@ package me.kevinlot.lite.proto
 
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.util.PsiTreeUtil
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** The parser: the tree of valid and broken code. */
+@RunWith(JUnit4::class)
 class PbParserTest : PbTestCase() {
-    fun `test names may be keywords but not paths`() {
+    @Test
+    fun `names may be keywords but not paths`() {
         val validator = PbNamesValidator()
         listOf("message", "Shape_2", "_private").forEach { assertTrue(it, validator.isIdentifier(it, project)) }
         listOf("", "2d", "shapes.Shape", "a-b").forEach { assertFalse(it, validator.isIdentifier(it, project)) }
         assertFalse(validator.isKeyword("message", project))
     }
 
-    fun `test parses an edition file`() {
+    @Test
+    fun `parses an edition file`() {
         val file = myFixture.configureByText(
             "a.proto",
             """
@@ -28,7 +34,8 @@ class PbParserTest : PbTestCase() {
         assertNull(PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)?.let { "${it.errorDescription} at ${it.textOffset}" })
     }
 
-    fun `test parses proto2 proto3 and editions`() {
+    @Test
+    fun `parses proto2 proto3 and editions`() {
         val file = myFixture.configureByText(
             "a.proto",
             """
@@ -59,7 +66,8 @@ class PbParserTest : PbTestCase() {
         assertNull(PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)?.let { "${it.errorDescription} at ${it.textOffset}" })
     }
 
-    fun `test parses proto3`() {
+    @Test
+    fun `parses proto3`() {
         val file = myFixture.configureByText(
             "a.proto",
             """

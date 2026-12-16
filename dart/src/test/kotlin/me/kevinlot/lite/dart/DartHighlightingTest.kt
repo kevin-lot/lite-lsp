@@ -1,11 +1,16 @@
 package me.kevinlot.lite.dart
 
 import me.kevinlot.lite.core.annotated
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** Colors and editor helpers (comments, rainbow brackets). */
+@RunWith(JUnit4::class)
 class DartHighlightingTest : DartTestCase() {
     /** Without resolve: a name written like a type is one (a constructor call, a static access); a member after a dot is a field. */
-    fun `test a widget is colored by kind`() = assertEquals(
+    @Test
+    fun `a widget is colored by kind`() = assertEquals(
         "import:KEYWORD as:KEYWORD Mode:CLASS off:CONSTANT on:CONSTANT Badge:CLASS T:CLASS StatelessWidget:TYPE " +
             "static:KEYWORD int:TYPE max:FIELD String:TYPE label:FIELD Badge:FUNCTION_DECL required:KEYWORD String:TYPE " +
             "get:KEYWORD title:FUNCTION_DECL toUpperCase:FUNCTION_CALL @:ANNOTATION override:ANNOTATION Widget:TYPE " +
@@ -41,7 +46,8 @@ class DartHighlightingTest : DartTestCase() {
         ),
     )
 
-    fun `test annotator colors`() {
+    @Test
+    fun `annotator colors`() {
         myFixture.configureByText(
             "a.dart",
             "class A { int n = 0; void m(int p) { g(p); } }\nvoid g(int v) {}\n@override A make({A? other}) => A();",

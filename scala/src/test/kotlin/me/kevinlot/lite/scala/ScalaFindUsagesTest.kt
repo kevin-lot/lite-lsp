@@ -5,23 +5,30 @@ import com.intellij.psi.search.searches.ReferencesSearch
 import me.kevinlot.lite.core.named
 import me.kevinlot.lite.core.parses
 import me.kevinlot.lite.core.usages
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** Find Usages and its scopes. */
+@RunWith(JUnit4::class)
 class ScalaFindUsagesTest : ScalaTestCase() {
-    fun `test find usages of a class`() {
+    @Test
+    fun `find usages of a class`() {
         myFixture.addFileToProject("Main.scala", "import com.acme.Deployer\nobject Main { val d: Deployer = new Deployer }\n")
         val file = myFixture.addFileToProject("src/com/acme/Deployer.scala", "package com.acme\nclass Deployer\n")
         assertEquals(3, usages(named(file, "Deployer")).size)
     }
 
-    fun `test find usages of a local stay in its scope`() {
+    @Test
+    fun `find usages of a local stay in its scope`() {
         val file = myFixture.configureByText("a.scala", "object A {\n  def f() = { val x = 1; x + x }\n  def g() = { val x = 2; x }\n}\n")
         val x = named(file, "x")
         assertEquals(2, ReferencesSearch.search(x).findAll().size)
         assertTrue(x.useScope is LocalSearchScope)
     }
 
-    fun `test find usages of a method`() {
+    @Test
+    fun `find usages of a method`() {
         myFixture.addFileToProject(
             "Main.scala",
             "import com.acme.Deployer\nobject Main {\n  val d = new Deployer\n  d.deploy(\"a\")\n  d.deploy(\"b\")\n  deploy(\"not this one\")\n}\n",
@@ -33,7 +40,8 @@ class ScalaFindUsagesTest : ScalaTestCase() {
         assertEquals(3, usages(named(file, "deploy")).size)
     }
 
-    fun `test find usages of a val through an object`() {
+    @Test
+    fun `find usages of a val through an object`() {
         myFixture.addFileToProject(
             "Main.scala",
             "import config.Settings\nimport config.Settings.users\nobject Main { val a = Settings.users + users }\n",
@@ -42,7 +50,8 @@ class ScalaFindUsagesTest : ScalaTestCase() {
         assertEquals(3, usages(named(file, "users")).size)
     }
 
-    fun `test use scopes`() {
+    @Test
+    fun `use scopes`() {
         val file =
             parses(
                 """

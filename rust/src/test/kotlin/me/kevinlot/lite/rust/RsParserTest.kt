@@ -3,16 +3,22 @@ package me.kevinlot.lite.rust
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.io.File
 
 /** Upstream intellij-rust "complete" fixtures: valid Rust that must parse without any error. */
+@RunWith(JUnit4::class)
 class RsParserTest : BasePlatformTestCase() {
-    fun `test file type is registered for rs`() {
+    @Test
+    fun `file type is registered for rs`() {
         val psi = myFixture.configureByText("main.rs", "fn main() {}")
         assertEquals(RsFileType, psi.fileType)
     }
 
-    fun `test upstream fixtures parse without errors`() {
+    @Test
+    fun `upstream fixtures parse without errors`() {
         val dir = File("src/test/testData/parser")
         // Upstream expects a parse error in these two (invalid on purpose).
         val expectedErrors = setOf("block_cast_expr.rs", "trait_aliases.rs")

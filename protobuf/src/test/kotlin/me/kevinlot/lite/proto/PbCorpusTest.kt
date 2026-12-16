@@ -2,11 +2,16 @@ package me.kevinlot.lite.proto
 
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LiteCorpus
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** Real files (read-only, optional: the LITE_* variables). */
+@RunWith(JUnit4::class)
 class PbCorpusTest : PbTestCase() {
     /** LITE_PROTO_CORPUS=<dir>: every .proto parses; type names resolve (scalars excepted). */
-    fun `test corpus`() {
+    @Test
+    fun `corpus`() {
         val dirs = LiteCorpus.dirs("LITE_PROTO_CORPUS", testRootDisposable) ?: return
         val files = LiteCorpus.files(dirs, maxBytes = Long.MAX_VALUE, skipped = emptySet()) { it.extension == "proto" }
         var total = 0

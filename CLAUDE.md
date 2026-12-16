@@ -72,23 +72,10 @@ The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (
   (Makefile, just, fish), `template` (Jinja, Handlebars, CSS, HTML injection), `diagram`, `spec` (Gherkin, JFlex, Grammar-Kit BNF,
   Rego, Bruno), `data` (CSV, SQL). What a format carries beyond its rules sits beside it (`TomlLinks.kt`, `Pubspec.kt`).
   Tests stay in the root package.
-- Kotlin writing, which no rule checks: a block holds statements of its own:
-  - an early return (`if (inline != null) return inline`), never a variable that computes ahead what the expression
-    only computed when needed (the right of `?:`, `&&`, `||`);
-  - a named temporary variable for a call passed as an argument to another call (`val file = myFixture.configureByText(…)`
-    then `return PsiTreeUtil.findChildrenOfType(file, …)`), or for a value used several times (`val n = unescape(name)`);
-    a chain is not cut into variables.
-  Only in the files a change touches.
 - `kotlin`, `protobuf`, `python`, `qml`, `rust` and `typescript` keep one sub-package per role (`ide`, `lexer`, `parser`,
   `psi`, `resolve`, `types`…) or feature (`typescript/angular`); the other modules are one flat package.
-- Naming: follow Google's style guides for each language: [Java](https://google.github.io/styleguide/javaguide.html),
-  [Python](https://google.github.io/styleguide/pyguide.html), [Shell](https://google.github.io/styleguide/shellguide.html),
-  [TypeScript](https://google.github.io/styleguide/tsguide.html), and for Kotlin the
-  [Android Kotlin style guide](https://developer.android.com/kotlin/style-guide), which is Google's. On top of them:
-  - one thing, one name: what belongs to a module is named after the module (`tools/import_<module>.py`, its
-    `SOURCES` key, `lite-<module>.xml`), and the name stays the same everywhere, same order and same words;
-  - a family of names has one pattern; when one member breaks it, rename the whole family together, not just the new one;
-  - the words keep one meaning: *lexer* (tokens), *grammar* (a Grammar-Kit `.bnf` the parser is generated from),
+- Naming: what belongs to a module is named after the module (`tools/import_<module>.py`, its `SOURCES` key,
+  `lite-<module>.xml`). The words keep one meaning: *lexer* (tokens), *grammar* (a Grammar-Kit `.bnf` the parser is generated from),
     *parser* (hand-written parsing code), *PSI* (the classes of the tree's nodes), *upstream* (the project code is
     imported from).
 - Parsers, for every language (the formats are outside these rules: regex rules, no parser):

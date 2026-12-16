@@ -10,30 +10,38 @@ import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import me.kevinlot.lite.core.usages
 import me.kevinlot.lite.kotlin.psi.KtFunction
 import me.kevinlot.lite.kotlin.psi.KtProperty
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
+@RunWith(JUnit4::class)
 class KtFindUsagesTest : LightJavaCodeInsightFixtureTestCase() {
     override fun getProjectDescriptor(): LightProjectDescriptor = JAVA_21
 
-    fun `test local property has a local use scope`() {
+    @Test
+    fun `local property has a local use scope`() {
         myFixture.configureByText("a.kt", "fun f() { val x = 1; x + x }\nfun g() { val x = 2; x }")
         val x = PsiTreeUtil.findChildrenOfType(myFixture.file, KtProperty::class.java).first()
         assertTrue(x.useScope is LocalSearchScope)
         assertEquals(2, ReferencesSearch.search(x).findAll().size)
     }
 
-    fun `test project scope finds every usage`() {
+    @Test
+    fun `project scope finds every usage`() {
         val fn = setup()
         assertEquals(listOf("A.kt", "A.kt", "A.kt", "B.kt"), usages(fn, GlobalSearchScope.projectScope(project)))
     }
 
-    fun `test restricted scope keeps only its files`() {
+    @Test
+    fun `restricted scope keeps only its files`() {
         val fn = setup()
         val onlyB = GlobalSearchScope.filesScope(project, listOf(myFixture.findFileInTempDir("src/app/B.kt")))
         assertEquals(listOf("B.kt"), usages(fn, onlyB))
     }
 
     /** Kotlin reads Java getters as properties: `p.name` is a usage of `getName()`, within the chosen scope. */
-    fun `test usages of a java getter from kotlin`() {
+    @Test
+    fun `usages of a java getter from kotlin`() {
         val java = myFixture.addFileToProject(
             "src/j/Person.java",
             "package j; public class Person { public String getName() { return \"\"; } }",

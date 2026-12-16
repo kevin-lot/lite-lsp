@@ -3,7 +3,11 @@ package me.kevinlot.lite.formats
 import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.formats.config.Yaml
 import me.kevinlot.lite.formats.infra.Serverless
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
+@RunWith(JUnit4::class)
 class ServerlessTest : FmtTestCase() {
     private val d = "$"
 
@@ -76,12 +80,14 @@ class ServerlessTest : FmtTestCase() {
         "deploy/functions/api.yml" to "api:\n  name: $d{self:service}-api\n",
     )
 
-    fun `test a list of included files is indexed`() = layout(
+    @Test
+    fun `a list of included files is indexed`() = layout(
         "deploy/functions/api.yml" to "api:\n  <def>name: x\n",
         "deploy/functions/worker.yml" to "worker:\n  tag: $d{self:functions.1.api.<ref>name}\n",
     )
 
-    fun `test a path with a variable stands for each file it may name`() {
+    @Test
+    fun `a path with a variable stands for each file it may name`() {
         split.forEach { (path, text) -> myFixture.addFileToProject(path, text) }
         val text = "worker:\n  limit: $d{self:provider.environment.LIMIT}\n"
         val file = myFixture.addFileToProject("deploy/functions/worker.yml", text)
@@ -95,20 +101,24 @@ class ServerlessTest : FmtTestCase() {
         assertEquals(listOf("env.dev.yml", "env.prod.yml"), targets)
     }
 
-    fun `test a plain cloudformation template`() = check(
+    @Test
+    fun `a plain cloudformation template`() = check(
         "template.yaml" to
             "Parameters:\n  <def>Env:\n    Type: String\nResources:\n  Bucket:\n    Type: AWS::S3::Bucket\n    Properties:\n      BucketName: !Sub \"data-$d{<ref>Env}\"\n",
     )
 
-    fun `test an included file reads the service of a folder beside it`() = layout(
+    @Test
+    fun `an included file reads the service of a folder beside it`() = layout(
         "middleware/serverless.yml" to split.getValue("middleware/serverless.yml").replace("  stage: dev", "  <def>stage: dev"),
         "deploy/functions/worker.yml" to "worker:\n  name: w-$d{self:custom.<ref>stage}\n",
     )
 
-    fun `test condition`() = link("      |IsProd: !Equals", "Condition: ^IsProd")
+    @Test
+    fun `condition`() = link("      |IsProd: !Equals", "Condition: ^IsProd")
 
     /** LITE_FMT_CORPUS=<dir:dir>: the Serverless and CloudFormation references of YAML files, and those that lead nowhere. */
-    fun `test corpus`() {
+    @Test
+    fun `corpus`() {
         val dirs = LiteCorpus.dirs("LITE_FMT_CORPUS", testRootDisposable) ?: return
         val skipped =
             setOf("node_modules", ".git", ".github", "target", "build", "dist", ".serverless", ".terraform", ".terragrunt-cache", ".venv")
@@ -149,29 +159,39 @@ class ServerlessTest : FmtTestCase() {
             .forEach { println("  ${it.value} x ${it.key}") }
     }
 
-    fun `test depends on, block list`() = link("      |OrdersQueue:\n        Type", "          - ^OrdersQueue")
+    @Test
+    fun `depends on, block list`() = link("      |OrdersQueue:\n        Type", "          - ^OrdersQueue")
 
-    fun `test depends on, flow list`() = link("      |OrdersTopic:\n        Type", "DependsOn: [^OrdersTopic]")
+    @Test
+    fun `depends on, flow list`() = link("      |OrdersTopic:\n        Type", "DependsOn: [^OrdersTopic]")
 
-    fun `test each segment of self`() = link("  |tables:\n", "TABLE: $d{self:custom.^tables.orders}")
+    @Test
+    fun `each segment of self`() = link("  |tables:\n", "TABLE: $d{self:custom.^tables.orders}")
 
-    fun `test file path`() = check(
+    @Test
+    fun `file path`() = check(
         "config/shared.yml" to shared,
         "serverless.yml" to service.replaceFirst("shared: $d{file(./config/shared.yml)}", "shared: $d{file(./config/<ref>shared.yml)}"),
     )
 
-    fun `test find in map`() = link("      |Sizes:", "!FindInMap [^Sizes, dev, memory]")
+    @Test
+    fun `find in map`() = link("      |Sizes:", "!FindInMap [^Sizes, dev, memory]")
 
-    fun `test first segment of self`() = link("|custom:\n", "TABLE: $d{self:^custom.tables.orders}")
+    @Test
+    fun `first segment of self`() = link("|custom:\n", "TABLE: $d{self:^custom.tables.orders}")
 
-    fun `test getatt to a resource of an included file`() = link("  |OrdersTable:", "!GetAtt ^OrdersTable.Arn", defIn = "dynamodb")
+    @Test
+    fun `getatt to a resource of an included file`() = link("  |OrdersTable:", "!GetAtt ^OrdersTable.Arn", defIn = "dynamodb")
 
-    fun `test if`() = link("      |IsProd: !Equals", "!If [^IsProd, a, b]")
+    @Test
+    fun `if`() = link("      |IsProd: !Equals", "!If [^IsProd, a, b]")
 
-    fun `test keys after a file`() = link("  |timeout: 30", "$d{file(./config/shared.yml):limits.^timeout}", defIn = "shared")
+    @Test
+    fun `keys after a file`() = link("  |timeout: 30", "$d{file(./config/shared.yml):limits.^timeout}", defIn = "shared")
 
     /** One target per stage: the IDE offers the choice. */
-    fun `test param leads to every stage that sets it`() {
+    @Test
+    fun `param leads to every stage that sets it`() {
         val file = myFixture.configureByText("serverless.yml", service)
         val word = com.intellij.psi.util.PsiTreeUtil.getParentOfType(
             file.findElementAt(service.indexOf("param:domain") + 7),
@@ -185,7 +205,8 @@ class ServerlessTest : FmtTestCase() {
         assertEquals(listOf("domain", "domain"), targets.map { it.text })
     }
 
-    fun `test pseudo parameters are no references`() {
+    @Test
+    fun `pseudo parameters are no references`() {
         myFixture.configureByText(
             "template.yaml",
             "Resources:\n  A:\n    Properties:\n      R: !Ref AWS::Region\n      S: !Sub \"$d{AWS::StackName}-x\"\n",
@@ -193,11 +214,14 @@ class ServerlessTest : FmtTestCase() {
         assertEmpty(Fmt.links(myFixture.file).refs)
     }
 
-    fun `test ref key`() = link("      |OrdersQueue:\n        Type", "Ref: ^OrdersQueue")
+    @Test
+    fun `ref key`() = link("      |OrdersQueue:\n        Type", "Ref: ^OrdersQueue")
 
-    fun `test ref tag`() = link("      |OrdersQueue:\n        Type", "QUEUE_URL: !Ref ^OrdersQueue")
+    @Test
+    fun `ref tag`() = link("      |OrdersQueue:\n        Type", "QUEUE_URL: !Ref ^OrdersQueue")
 
-    fun `test rename a custom key renames its uses`() {
+    @Test
+    fun `rename a custom key renames its uses`() {
         myFixture.configureByText(
             "serverless.yml",
             "service: x\ncustom:\n  tab<caret>le: t\nprovider:\n  environment:\n    A: $d{self:custom.table}\n    B: \"$d{self:custom.table}-b\"\n",
@@ -208,23 +232,30 @@ class ServerlessTest : FmtTestCase() {
         )
     }
 
-    fun `test self from an included file reads the service`() {
+    @Test
+    fun `self from an included file reads the service`() {
         link("    |orders: orders-", "TableName: $d{self:custom.tables.^orders}", refIn = "dynamodb")
     }
 
-    fun `test self through a file value`() = link("|region: eu-west-1", "$d{self:custom.shared.^region}", defIn = "shared")
+    @Test
+    fun `self through a file value`() = link("|region: eu-west-1", "$d{self:custom.shared.^region}", defIn = "shared")
 
-    fun `test self through a file value with a key`() = link("  |max: 10", "$d{self:custom.limits.^max}", defIn = "shared")
+    @Test
+    fun `self through a file value with a key`() = link("  |max: 10", "$d{self:custom.limits.^max}", defIn = "shared")
 
-    fun `test self to a nested key`() = link("    |orders: orders-", "TABLE: $d{self:custom.tables.^orders}")
+    @Test
+    fun `self to a nested key`() = link("    |orders: orders-", "TABLE: $d{self:custom.tables.^orders}")
 
-    fun `test sub`() = link("      |OrdersTopic:\n        Type", "$d{^OrdersTopic.TopicName}")
+    @Test
+    fun `sub`() = link("      |OrdersTopic:\n        Type", "$d{^OrdersTopic.TopicName}")
 
-    fun `test the lambda function of a serverless function`() {
+    @Test
+    fun `the lambda function of a serverless function`() {
         link("  |create-order:", "Fn::GetAtt: [^CreateDashorderLambdaFunction, Arn]")
     }
 
-    fun `test the log group of a function in an included file`() = layout(
+    @Test
+    fun `the log group of a function in an included file`() = layout(
         "deploy/functions/api.yml" to "<def>api:\n  name: x\n",
         "deploy/functions/worker.yml" to "worker:\n  log: !Ref <ref>ApiLogGroup\n",
     )

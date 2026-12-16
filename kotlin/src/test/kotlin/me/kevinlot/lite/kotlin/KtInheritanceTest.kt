@@ -14,7 +14,11 @@ import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtFunction
 import me.kevinlot.lite.kotlin.psi.KtParameter
 import me.kevinlot.lite.kotlin.psi.KtProperty
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
+@RunWith(JUnit4::class)
 class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
     private val api =
         """
@@ -40,15 +44,17 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
         }
         """.trimIndent()
 
-    override fun getProjectDescriptor(): LightProjectDescriptor = JAVA_21
-
-    fun `test click on an override goes to the interface member`() {
+    @Test
+    fun `click on an override goes to the interface member`() {
         myFixture.configureByText("a.kt", "interface Api { fun run() }\nclass Impl : Api { override fun ru<caret>n() {} }")
         val targets = GotoDeclarationAction.findAllTargetElements(project, myFixture.editor, myFixture.caretOffset)
         assertEquals(listOf("fun run()"), targets.map { it.text })
     }
 
-    fun `test implementations of an interface`() {
+    override fun getProjectDescriptor(): LightProjectDescriptor = JAVA_21
+
+    @Test
+    fun `implementations of an interface`() {
         val repo = setup().named<KtClass>("Repo")
         assertEquals(
             listOf("abstract class BaseRepo : Repo", "class DbRepo(override val size: Int) : BaseRepo()", "object : Repo"),
@@ -56,17 +62,20 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
         )
     }
 
-    fun `test implementations of an interface function keep the overload`() {
+    @Test
+    fun `implementations of an interface function keep the overload`() {
         val find = setup().named<KtFunction>("find")
         assertEquals(listOf("override fun find(id: String): String?", "override fun find(id: String): String?"), implementations(find))
     }
 
-    fun `test implementations of an interface property`() {
+    @Test
+    fun `implementations of an interface property`() {
         val size = setup().named<KtProperty>("size")
         assertEquals(listOf("override val size", "override val size: Int"), implementations(size))
     }
 
-    fun `test kotlin class implementing a java interface`() {
+    @Test
+    fun `kotlin class implementing a java interface`() {
         val java = myFixture.addFileToProject("src/j/Shape.java", "package j; public interface Shape { double area(); String getName(); }")
         myFixture.addFileToProject(
             "src/app/Square.kt",
@@ -81,7 +90,8 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals("getName", (square.named<KtProperty>("name").reference?.resolve() as? PsiNamedElement)?.name)
     }
 
-    fun `test override points to the interface member`() {
+    @Test
+    fun `override points to the interface member`() {
         setup()
         val file = myFixture.configureFromTempProjectFile("src/impl/Impl.kt")
         val override = file.named<KtFunction>("find", 1)
@@ -91,7 +101,8 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
         assertNull(file.named<KtClass>("DbRepo").reference)
     }
 
-    fun `test rename from an override renames the interface`() {
+    @Test
+    fun `rename from an override renames the interface`() {
         myFixture.configureByText(
             "a.kt",
             "interface Api { fun run() }\nclass Impl : Api { override fun ru<caret>n() {} }\nfun f(a: Api) = a.run()",
@@ -100,7 +111,8 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
         myFixture.checkResult("interface Api { fun start() }\nclass Impl : Api { override fun start() {} }\nfun f(a: Api) = a.start()")
     }
 
-    fun `test rename from the interface renames the overrides`() {
+    @Test
+    fun `rename from the interface renames the overrides`() {
         myFixture.addFileToProject(
             "src/impl/Impl.kt",
             "package impl\nimport api.Api\nclass Impl : Api { override fun run() {} }\nfun f(i: Impl) = i.run()",
@@ -111,7 +123,8 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals("package impl\nimport api.Api\nclass Impl : Api { override fun start() {} }\nfun f(i: Impl) = i.start()", impl)
     }
 
-    fun `test usages of an interface member include its overrides`() {
+    @Test
+    fun `usages of an interface member include its overrides`() {
         val find = setup().named<KtFunction>("find")
         assertEquals(2, ReferencesSearch.search(find).findAll().size)
     }

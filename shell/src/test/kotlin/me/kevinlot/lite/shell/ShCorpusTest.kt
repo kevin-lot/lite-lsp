@@ -2,10 +2,15 @@ package me.kevinlot.lite.shell
 
 import com.intellij.psi.PsiFileFactory
 import me.kevinlot.lite.core.LiteCorpus
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** Real files (read-only, optional: the LITE_* variables). */
+@RunWith(JUnit4::class)
 class ShCorpusTest : ShTestCase() {
-    fun `test a script without extension is recognised by its shebang, fish is not shell`() {
+    @Test
+    fun `a script without extension is recognised by its shebang, fish is not shell`() {
         assertTrue(myFixture.configureByText("deploy", "#!/usr/bin/env bash\necho hi\n") is ShFile)
         assertFalse(myFixture.configureByText("greet", "#!/usr/bin/env fish\necho hi\n") is ShFile)
     }
@@ -14,7 +19,8 @@ class ShCorpusTest : ShTestCase() {
      * LITE_SH_CORPUS=<dir:dir>: every shell script (by extension or `#!` line) must parse. `LITE_SH_TARGETS=<file>` writes
      * every reference with its targets, to compare two versions with `diff`.
      */
-    fun `test corpus parses`() {
+    @Test
+    fun `corpus parses`() {
         val dirs = LiteCorpus.dirs("LITE_SH_CORPUS", testRootDisposable) ?: return
         val shebang = Regex("^#!\\s*\\S*(/|env\\s+)(ba|z|da|k)?sh\\b")
         val files = LiteCorpus.files(

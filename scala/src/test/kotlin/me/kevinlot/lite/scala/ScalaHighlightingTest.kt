@@ -1,10 +1,17 @@
 package me.kevinlot.lite.scala
 
-/** Colors and editor helpers (comments, rainbow brackets). */
-class ScalaHighlightingTest : ScalaTestCase() {
-    fun `test color keys keep their saved name`() = assertEquals("SCALA_KEYWORD", ScalaColors.KEYWORD.externalName)
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
-    fun `test highlighting has no errors on valid code`() {
+/** Colors and editor helpers (comments, rainbow brackets). */
+@RunWith(JUnit4::class)
+class ScalaHighlightingTest : ScalaTestCase() {
+    @Test
+    fun `color keys keep their saved name`() = assertEquals("SCALA_KEYWORD", ScalaColors.KEYWORD.externalName)
+
+    @Test
+    fun `highlighting has no errors on valid code`() {
         myFixture.configureByText(
             "a.scala",
             "class A(n: Int) {\n  def m(p: Int) = List(1, 2).foreach { i => println(s\"\$i \${p + n}\") }\n}\nobject A { new A(1).m(1) }\n",

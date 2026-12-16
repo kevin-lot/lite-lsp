@@ -3,11 +3,16 @@ package me.kevinlot.lite.proto
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.rootsBelow
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** A hostile Buf manifest must not fill the memory or overflow the stack. */
+@RunWith(JUnit4::class)
 class PbSecurityTest : BasePlatformTestCase() {
     /** A manifest of 1 GB must not fill the memory of the IDE. */
-    fun `test a huge buf yaml is not read`() {
+    @Test
+    fun `a huge buf yaml is not read`() {
         val padding = "# padding\n".repeat((LiteFiles.MAX_BYTES / 10 + 1).toInt())
         val manifest = myFixture.addFileToProject("a/buf.yaml", "version: v2\n${padding}modules:\n  - path: proto\n").virtualFile
         myFixture.addFileToProject("a/proto/x.proto", "")
@@ -15,7 +20,8 @@ class PbSecurityTest : BasePlatformTestCase() {
     }
 
     /** A long list must not overflow the stack of the `modules:` regex. */
-    fun `test a long module list does not overflow the stack`() {
+    @Test
+    fun `a long module list does not overflow the stack`() {
         val modules = "  - path: proto\n".repeat(20_000)
         val manifest = myFixture.addFileToProject("a/buf.yaml", "version: v2\nmodules:\n$modules").virtualFile
         myFixture.addFileToProject("a/proto/x.proto", "")

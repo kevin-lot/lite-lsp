@@ -3,10 +3,15 @@ package me.kevinlot.lite.lua
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** Find Usages and its scopes. */
+@RunWith(JUnit4::class)
 class LuaFindUsagesTest : LuaTestCase() {
-    fun `test find usages of a field`() {
+    @Test
+    fun `find usages of a field`() {
         myFixture.addFileToProject("a.lua", "local u = require('util')\nu.trim('a')\nu.trim('b')\n")
         val util = myFixture.addFileToProject(
             "util.lua",

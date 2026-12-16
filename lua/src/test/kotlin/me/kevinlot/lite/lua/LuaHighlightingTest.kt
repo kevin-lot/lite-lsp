@@ -3,16 +3,22 @@ package me.kevinlot.lite.lua
 import com.intellij.openapi.actionSystem.IdeActions
 import me.kevinlot.lite.core.annotated
 import me.kevinlot.lite.core.lexed
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** Colors and editor helpers (comments). */
+@RunWith(JUnit4::class)
 class LuaHighlightingTest : LuaTestCase() {
-    fun `test comment line`() {
+    @Test
+    fun `comment line`() {
         myFixture.configureByText("a.lua", "print<caret>(1)\n")
         myFixture.performEditorAction(IdeActions.ACTION_COMMENT_LINE)
         myFixture.checkResult("--print(1)\n")
     }
 
-    fun `test declarations, calls, parameters, fields and labels are colored by kind`() = assertEquals(
+    @Test
+    fun `declarations, calls, parameters, fields and labels are colored by kind`() = assertEquals(
         "size:FIELD area:FUNCTION_DECL w:PARAMETER h:PARAMETER scale:FUNCTION_DECL n:PARAMETER show:FUNCTION_DECL print:FUNCTION_CALL " +
             "self:SELF size:FIELD scale:FUNCTION_CALL area:FUNCTION_CALL done:LABEL done:LABEL",
         annotated(
@@ -21,7 +27,8 @@ class LuaHighlightingTest : LuaTestCase() {
         ),
     )
 
-    fun `test tokens are colored`() = assertEquals(
+    @Test
+    fun `tokens are colored`() = assertEquals(
         "-- note:COMMENT local:KEYWORD =:OPERATOR {:BRACES 1:NUMBER 'a':STRING [[long]]:STRING }:BRACES " +
             "if:KEYWORD #:OPERATOR >=:OPERATOR " +
             "2:NUMBER and:KEYWORD [:BRACKETS 1:NUMBER ]:BRACKETS ~=:OPERATOR nil:KEYWORD then:KEYWORD goto:KEYWORD end:KEYWORD :::LABEL :::LABEL",

@@ -2,10 +2,15 @@ package me.kevinlot.lite.scala
 
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.parses
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** The parser: the tree of valid and broken code. */
+@RunWith(JUnit4::class)
 class ScalaParserTest : ScalaTestCase() {
-    fun `test broken code does not stop the parser`() {
+    @Test
+    fun `broken code does not stop the parser`() {
         val file = myFixture.configureByText(
             "Main.scala",
             "class A {\n  def f(x: Int = {\n  val y = )\n}\nclass B { def ok = 1 }\nobject C { val z = 2 }\n",
@@ -14,12 +19,14 @@ class ScalaParserTest : ScalaTestCase() {
         assertTrue(declared(file).containsAll(listOf("A", "f", "ok", "C", "z")))
     }
 
-    fun `test empty file`() {
+    @Test
+    fun `empty file`() {
         assertEmpty(parses("").children)
         parses("\n  // nothing\n")
     }
 
-    fun `test for comprehensions`() {
+    @Test
+    fun `for comprehensions`() {
         parses(
             """
             val a = for (x <- xs) yield x
@@ -38,7 +45,8 @@ class ScalaParserTest : ScalaTestCase() {
         )
     }
 
-    fun `test gatling simulation`() {
+    @Test
+    fun `gatling simulation`() {
         parses(
             "Sim.scala",
             """
@@ -93,7 +101,8 @@ class ScalaParserTest : ScalaTestCase() {
         )
     }
 
-    fun `test infix chains`() {
+    @Test
+    fun `infix chains`() {
         parses(
             """
             val scn = scenario("Users") exec http("home").get("/") pause (1 second) exec { session => session }
@@ -108,7 +117,8 @@ class ScalaParserTest : ScalaTestCase() {
         )
     }
 
-    fun `test interpolated strings`() {
+    @Test
+    fun `interpolated strings`() {
         val file =
             parses(
                 """
@@ -122,7 +132,8 @@ class ScalaParserTest : ScalaTestCase() {
         assertEquals(7, PsiTreeUtil.findChildrenOfType(file, ScalaRef::class.java).count { it.name == "name" })
     }
 
-    fun `test line breaks`() {
+    @Test
+    fun `line breaks`() {
         val file =
             parses(
                 """
@@ -151,7 +162,8 @@ class ScalaParserTest : ScalaTestCase() {
         assertEquals(listOf("a", "b", "c", "d", "e", "f", "g"), main?.members?.map { it.name })
     }
 
-    fun `test nested comments`() {
+    @Test
+    fun `nested comments`() {
         parses(
             """
             /* outer /* inner */ still a comment */
@@ -164,7 +176,8 @@ class ScalaParserTest : ScalaTestCase() {
         )
     }
 
-    fun `test parses expressions`() {
+    @Test
+    fun `parses expressions`() {
         parses(
             """
             object Main {
@@ -202,7 +215,8 @@ class ScalaParserTest : ScalaTestCase() {
         )
     }
 
-    fun `test parses packages and imports`() {
+    @Test
+    fun `parses packages and imports`() {
         val file =
             parses(
                 """
@@ -234,7 +248,8 @@ class ScalaParserTest : ScalaTestCase() {
         )
     }
 
-    fun `test parses templates`() {
+    @Test
+    fun `parses templates`() {
         val file =
             parses(
                 """
@@ -309,7 +324,8 @@ class ScalaParserTest : ScalaTestCase() {
         )
     }
 
-    fun `test pattern matching`() {
+    @Test
+    fun `pattern matching`() {
         val file =
             parses(
                 """
@@ -374,7 +390,8 @@ class ScalaParserTest : ScalaTestCase() {
         )
     }
 
-    fun `test scala 2 syntax of the standard library`() {
+    @Test
+    fun `scala 2 syntax of the standard library`() {
         val file =
             parses(
                 """
@@ -409,7 +426,8 @@ class ScalaParserTest : ScalaTestCase() {
         )
     }
 
-    fun `test scala 3 braceless file`() {
+    @Test
+    fun `scala 3 braceless file`() {
         val file =
             parses(
                 "Shapes.scala",
@@ -503,7 +521,8 @@ class ScalaParserTest : ScalaTestCase() {
         assertEquals(setOf("as", "end", "enum", "extension", "given", "inline", "opaque", "then", "using"), softKeywords)
     }
 
-    fun `test scala 3 names stay names in scala 2`() {
+    @Test
+    fun `scala 3 names stay names in scala 2`() {
         val file =
             parses(
                 """
@@ -521,7 +540,8 @@ class ScalaParserTest : ScalaTestCase() {
         assertEmpty(PsiTreeUtil.collectElements(file) { it.node.elementType == ScalaTokens.SOFT_KEYWORD })
     }
 
-    fun `test scala 3 syntax of the compiler`() {
+    @Test
+    fun `scala 3 syntax of the compiler`() {
         val file =
             parses(
                 "Dotc.scala",

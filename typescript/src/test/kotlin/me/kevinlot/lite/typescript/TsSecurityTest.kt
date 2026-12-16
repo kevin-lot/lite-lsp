@@ -7,15 +7,20 @@ import me.kevinlot.lite.core.LiteLoads
 import me.kevinlot.lite.core.runningLoad
 import me.kevinlot.lite.typescript.resolve.TsEnvironments
 import me.kevinlot.lite.typescript.resolve.TsProjectEnv
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.io.File
 
 /** A hostile project must not make a folder out of the project a library root. */
+@RunWith(JUnit4::class)
 class TsSecurityTest : BasePlatformTestCase() {
     /**
      * A manifest that changes while its project loads is read again. The load may have read the files before the
      * change (`npm install` writes for seconds): else its project keeps the old packages until the next change.
      */
-    fun `test a change during a load is read after it`() {
+    @Test
+    fun `a change during a load is read after it`() {
         val root = FileUtil.createTempDirectory("lite", null)
         File(root, "package.json").writeText("{ \"dependencies\": { \"lib\": \"1\" } }")
         File(root, "node_modules/lib").mkdirs()
@@ -31,7 +36,8 @@ class TsSecurityTest : BasePlatformTestCase() {
         assertEquals(listOf(File(root, "node_modules/lib").canonicalPath), envs.all().single { it.root == root.path }.packages)
     }
 
-    fun `test a dependency name never leaves node_modules`() {
+    @Test
+    fun `a dependency name never leaves node_modules`() {
         val base = FileUtil.createTempDirectory("lite", null)
         File(base, "outside").mkdirs()
         val project = File(base, "project/app")
@@ -42,7 +48,8 @@ class TsSecurityTest : BasePlatformTestCase() {
     }
 
     /** A link in `node_modules` must not make a folder outside the project a library root, which the IDE indexes. */
-    fun `test a link in node_modules leads only to a package of that name`() {
+    @Test
+    fun `a link in node_modules leads only to a package of that name`() {
         val base = FileUtil.createTempDirectory("lite", null)
         val home = File(base, "home").apply { mkdirs() }
         File(home, "secret.txt").writeText("fake secret for a test\n")
@@ -57,7 +64,8 @@ class TsSecurityTest : BasePlatformTestCase() {
     }
 
     /** A `workspaces` pattern must not make the packages of another project library roots. */
-    fun `test a workspace never leaves the project`() {
+    @Test
+    fun `a workspace never leaves the project`() {
         val base = FileUtil.createTempDirectory("lite", null)
         val other = File(base, "other/app")
         File(other, "node_modules/lib").mkdirs()

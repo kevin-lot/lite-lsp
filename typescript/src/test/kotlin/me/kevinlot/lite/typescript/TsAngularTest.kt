@@ -14,7 +14,11 @@ import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
 import me.kevinlot.lite.typescript.psi.TsReferenceExpr
 import me.kevinlot.lite.typescript.resolve.TsResolver
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
+@RunWith(JUnit4::class)
 class TsAngularTest : BasePlatformTestCase() {
     private val component =
         """
@@ -31,27 +35,29 @@ class TsAngularTest : BasePlatformTestCase() {
 
     private val manager get() = InjectedLanguageManager.getInstance(project)
 
-    fun `test a handler named like a keyword`() = assertEquals(
-        listOf("this.delete.emit()"),
-        fragmentTexts("<a (click)=\"delete.emit()\"></a>"),
-    )
+    @Test
+    fun `a handler named like a keyword`() = assertEquals(listOf("this.delete.emit()"), fragmentTexts("<a (click)=\"delete.emit()\"></a>"))
 
-    fun `test a member named like a keyword`() = assertEquals(
+    @Test
+    fun `a member named like a keyword`() = assertEquals(
         listOf("(this. class );", "(this.case().title);"),
         fragmentTexts("<p [a]=\"case().title\">{{ class }}</p>").sorted(),
     )
 
-    fun `test a pipe in parentheses`() = assertEquals(
+    @Test
+    fun `a pipe in parentheses`() = assertEquals(
         listOf("( busy ? (when | date( 'short')) : (title | as( Item)).name );"),
         fragmentTexts("<p>{{ busy ? (when | date: 'short') : (title | as: Item).name }}</p>"),
     )
 
-    fun `test a pipe is a call`() = assertEquals(
+    @Test
+    fun `a pipe is a call`() = assertEquals(
         listOf("( when | date( 'short' , zone )| uppercase );"),
         fragmentTexts("<p>{{ when | date: 'short' : zone | uppercase }}</p>"),
     )
 
-    fun `test a realistic template has no syntax error`() {
+    @Test
+    fun `a realistic template has no syntax error`() {
         val file =
             template(
                 """
@@ -80,7 +86,8 @@ class TsAngularTest : BasePlatformTestCase() {
         }
     }
 
-    fun `test a template property outside a component is a string`() {
+    @Test
+    fun `a template property outside a component is a string`() {
         val file = myFixture.configureByText(
             "x.ts",
             "const options = { template: `<b>{{ title }}</b>` };\n@Directive({ template: `{{ a }}` }) class D {}",
@@ -88,46 +95,58 @@ class TsAngularTest : BasePlatformTestCase() {
         assertEmpty(fragments(file))
     }
 
-    fun `test a ternary in a pipe argument`() = assertEquals(
+    @Test
+    fun `a ternary in a pipe argument`() = assertEquals(
         listOf("( when | date( busy ? 'a' : 'b' ));"),
         fragmentTexts("<p>{{ when | date: busy ? 'a' : 'b' }}</p>"),
     )
 
-    fun `test a ternary keeps its colon`() = assertEquals(
+    @Test
+    fun `a ternary keeps its colon`() = assertEquals(
         listOf("( busy ? 'a:b' : title || 'x' );"),
         fragmentTexts("<p>{{ busy ? 'a:b' : title || 'x' }}</p>"),
     )
 
-    fun `test alias`() = variable("@if (items.length; as count) { {{ <ref>count }} }", "count)")
+    @Test
+    fun `alias`() = variable("@if (items.length; as count) { {{ <ref>count }} }", "count)")
 
-    fun `test an alias`() = assertEquals(
+    @Test
+    fun `an alias`() = assertEquals(
         listOf("(items.length);", "const count = 0;", "( count );"),
         fragmentTexts("@if (items.length; as count) { {{ count }} }"),
     )
 
-    fun `test an html file without a component is left alone`() {
+    @Test
+    fun `an html file without a component is left alone`() {
         myFixture.addFileToProject("other.ts", "export class Other { title = 1 }")
         assertEmpty(fragments(myFixture.configureByText("page.html", "<h1>{{ title }}</h1>")))
     }
 
-    fun `test an interpolation in an attribute`() = assertEquals(listOf("( title );"), fragmentTexts("<img alt=\"the {{ title }}\">"))
+    @Test
+    fun `an interpolation in an attribute`() = assertEquals(listOf("( title );"), fragmentTexts("<img alt=\"the {{ title }}\">"))
 
-    fun `test an interpolation is an expression`() = assertEquals(listOf("( title );"), fragmentTexts("<h1>{{ title }}</h1>"))
+    @Test
+    fun `an interpolation is an expression`() = assertEquals(listOf("( title );"), fragmentTexts("<h1>{{ title }}</h1>"))
 
-    fun `test an unknown name is not resolved`() = assertNull(target("<p>{{ <ref>missing }}</p>"))
+    @Test
+    fun `an unknown name is not resolved`() = assertNull(target("<p>{{ <ref>missing }}</p>"))
 
-    fun `test binding to a property`() = member("<button [disabled]=\"<ref>busy\"></button>", "busy =")
+    @Test
+    fun `binding to a property`() = member("<button [disabled]=\"<ref>busy\"></button>", "busy =")
 
-    fun `test bindings`() = assertEquals(
+    @Test
+    fun `bindings`() = assertEquals(
         listOf("(busy || !items.length);", "save(); busy = true", "(title);", "({ on: busy, 'is-off': !busy });"),
         fragmentTexts(
             "<button [disabled]=\"busy || !items.length\" (click)=\"save(); busy = true\" [(value)]=\"title\" [ngClass]=\"{ on: busy, 'is-off': !busy }\" class=\"x\">ok</button>",
         ),
     )
 
-    fun `test block header to a property`() = member("@if (<ref>items.length) { x }", "items:")
+    @Test
+    fun `block header to a property`() = member("@if (<ref>items.length) { x }", "items:")
 
-    fun `test block headers`() = assertEquals(
+    @Test
+    fun `block headers`() = assertEquals(
         listOf(
             "(items.length > 0);",
             "for (const item of (items | slice(0,3))) {}",
@@ -144,7 +163,8 @@ class TsAngularTest : BasePlatformTestCase() {
     )
 
     /** LITE_NG_CORPUS=<dir>: fragments of every `*.component.html` without syntax error, and how many of their names resolve. */
-    fun `test corpus`() {
+    @Test
+    fun `corpus`() {
         val dirs = LiteCorpus.dirs("LITE_NG_CORPUS", testRootDisposable) ?: return
         val inline = Regex("""\btemplate\s*:""")
         val files = LiteCorpus.files(
@@ -197,28 +217,34 @@ class TsAngularTest : BasePlatformTestCase() {
         )
     }
 
-    fun `test defer triggers`() = assertEquals(
+    @Test
+    fun `defer triggers`() = assertEquals(
         listOf("(busy && title);"),
         fragmentTexts(
             "@defer (on viewport; when busy && title) { <a></a> } @placeholder (minimum 1s) { x } @loading (after 100ms; minimum 1s) { y }",
         ),
     )
 
-    fun `test event to a method`() = member("<button (click)=\"<ref>save()\"></button>", "save(")
+    @Test
+    fun `event to a method`() = member("<button (click)=\"<ref>save()\"></button>", "save(")
 
-    fun `test inline event to a method`() {
+    @Test
+    fun `inline event to a method`() {
         "<a (click)=\"<ref>save()\"></a>".let { assertEquals(inlineAt(it, "save(item"), inlineTarget(it)) }
     }
 
-    fun `test inline interpolation to a property`() = "<h1>{{ <ref>title }}</h1>".let {
+    @Test
+    fun `inline interpolation to a property`() = "<h1>{{ <ref>title }}</h1>".let {
         assertEquals(inlineAt(it, "title ="), inlineTarget(it))
     }
 
-    fun `test inline loop item`() = "@for (item of items; track item.id) { {{ <ref>item.name }} }".let {
+    @Test
+    fun `inline loop item`() = "@for (item of items; track item.id) { {{ <ref>item.name }} }".let {
         assertEquals(inlineAt(it, "item of"), inlineTarget(it))
     }
 
-    fun `test inline template fragments`() {
+    @Test
+    fun `inline template fragments`() {
         val file = myFixture.configureByText(
             "list.component.ts",
             inline("<h1 [title]=\"title\">{{ title | upper: 1 }}</h1>\n@if (items.length) { <a (click)=\"save()\">x</a> }"),
@@ -235,36 +261,47 @@ class TsAngularTest : BasePlatformTestCase() {
         injected.forEach { assertNull(it.text, PsiTreeUtil.findChildOfType(it, PsiErrorElement::class.java)) }
     }
 
-    fun `test inline template in a plain string`() = assertEquals(
+    @Test
+    fun `inline template in a plain string`() = assertEquals(
         inline("<b>{{ title }}</b>", "'").indexOf("title ="),
         inlineTarget("<b>{{ <ref>title }}</b>", "'"),
     )
 
-    fun `test inline template reference`() = "<input #box><a (click)=\"<ref>box.focus()\"></a>".let {
+    @Test
+    fun `inline template reference`() = "<input #box><a (click)=\"<ref>box.focus()\"></a>".let {
         assertEquals(inlineAt(it, "#box"), inlineTarget(it))
     }
 
-    fun `test interpolation to a property`() = member("<h1>{{ <ref>title }}</h1>", "title =")
+    @Test
+    fun `interpolation to a property`() = member("<h1>{{ <ref>title }}</h1>", "title =")
 
-    fun `test let`() = variable("@let total = items.length;\n<p>{{ <ref>total }}</p>", "total =")
+    @Test
+    fun `let`() = variable("@let total = items.length;\n<p>{{ <ref>total }}</p>", "total =")
 
-    fun `test let attribute`() = variable("<ng-template let-row><b>{{ <ref>row.id }}</b></ng-template>", "let-row")
+    @Test
+    fun `let attribute`() = variable("<ng-template let-row><b>{{ <ref>row.id }}</b></ng-template>", "let-row")
 
-    fun `test loop index`() = variable("@for (item of items; track item; let i = \$index) { {{ <ref>i }} }", "i =")
+    @Test
+    fun `loop index`() = variable("@for (item of items; track item; let i = \$index) { {{ <ref>i }} }", "i =")
 
-    fun `test loop item`() = variable("@for (item of items; track item.id) { <b>{{ <ref>item.name }}</b> }", "item of")
+    @Test
+    fun `loop item`() = variable("@for (item of items; track item.id) { <b>{{ <ref>item.name }}</b> }", "item of")
 
-    fun `test loop item in track`() = variable("@for (item of items; track <ref>item.id) { x }", "item of")
+    @Test
+    fun `loop item in track`() = variable("@for (item of items; track <ref>item.id) { x }", "item of")
 
-    fun `test loop source to a property`() = member("@for (item of <ref>items; track item) { x }", "items:")
+    @Test
+    fun `loop source to a property`() = member("@for (item of <ref>items; track item) { x }", "items:")
 
-    fun `test member of a loop item`() {
+    @Test
+    fun `member of a loop item`() {
         myFixture.addFileToProject("lib.d.ts", "interface Array<T> { length: number; }")
         val found = target("@for (item of items; track item.id) { {{ item.<ref>name }} }") ?: error("unresolved")
         assertEquals("list.component.ts" to component.indexOf("name: string"), found.first to found.second)
     }
 
-    fun `test pipe`() {
+    @Test
+    fun `pipe`() {
         myFixture.addFileToProject(
             "money.pipe.ts",
             "@Pipe({ name: 'money', standalone: true })\nexport class MoneyPipe { transform(value: number): string { return '' } }",
@@ -273,23 +310,29 @@ class TsAngularTest : BasePlatformTestCase() {
         assertEquals("money.pipe.ts" to "MoneyPipe", found.first to found.third.substringAfter("class ").substringBefore(" "))
     }
 
-    fun `test piped value to a property`() = member("<p>{{ <ref>when | date: 'short' }}</p>", "when =")
+    @Test
+    fun `piped value to a property`() = member("<p>{{ <ref>when | date: 'short' }}</p>", "when =")
 
-    fun `test pipes in an array and an object`() = assertEquals(
+    @Test
+    fun `pipes in an array and an object`() = assertEquals(
         listOf("([title | upper, when | date( 'short'), busy]);", "({ a: title | cut( 3), b: busy });"),
         fragmentTexts("<a [x]=\"[title | upper, when | date: 'short', busy]\" [y]=\"{ a: title | cut: 3, b: busy }\"></a>"),
     )
 
-    fun `test structural directive variable`() = variable("<td *matCellDef=\"let row; let i = index\">{{ <ref>i }}</td>", "*matCellDef")
+    @Test
+    fun `structural directive variable`() = variable("<td *matCellDef=\"let row; let i = index\">{{ <ref>i }}</td>", "*matCellDef")
 
-    fun `test template reference`() = variable("<input #box><button (click)=\"<ref>box.focus()\"></button>", "#box")
+    @Test
+    fun `template reference`() = variable("<input #box><button (click)=\"<ref>box.focus()\"></button>", "#box")
 
-    fun `test the nearest loop item`() = variable(
+    @Test
+    fun `the nearest loop item`() = variable(
         "@for (item of items; track item) { a }\n@for (item of items; track item) { {{ <ref>item }} }",
         "item of items; track item) { {{",
     )
 
-    fun `test usages and rename of a property`() {
+    @Test
+    fun `usages and rename of a property`() {
         val html = template("<h1>{{ title }}</h1>\n@if (title) { <p [title]=\"title\"></p> }\n")
         val source = myFixture.findFileInTempDir("list.component.ts").let { psiManager.findFile(it)!! }
         val title = PsiTreeUtil.findChildrenOfType(source, TsNamedDecl::class.java).first { it.name == "title" }
@@ -298,7 +341,8 @@ class TsAngularTest : BasePlatformTestCase() {
         assertEquals("<h1>{{ heading }}</h1>\n@if (heading) { <p [title]=\"heading\"></p> }\n", html.text)
     }
 
-    fun `test usages and rename reach an inline template`() {
+    @Test
+    fun `usages and rename reach an inline template`() {
         val file = myFixture.configureByText("list.component.ts", inline("<h1>{{ title }}</h1>\n@if (title) { x }"))
         val title = PsiTreeUtil.findChildrenOfType(file, TsNamedDecl::class.java).first { it.name == "title" }
         assertEquals(2, ReferencesSearch.search(title).findAll().size)

@@ -8,14 +8,17 @@ import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.kotlin.gradle.GradleProjects
 import me.kevinlot.lite.kotlin.psi.KtNameReferenceExpression
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.io.File
 
 /** Real files (read-only, optional: the LITE_* variables). */
+@RunWith(JUnit4::class)
 class KtCorpusTest : LightJavaCodeInsightFixtureTestCase() {
-    override fun getProjectDescriptor(): LightProjectDescriptor = JAVA_21
-
     /** Highlighting + every reference of real files (LITE_KOTLIN_CORPUS): no exception, bounded time. */
-    fun `test corpus highlighting and resolve`() {
+    @Test
+    fun `corpus highlighting and resolve`() {
         val dirs = LiteCorpus.dirs("LITE_KOTLIN_CORPUS", testRootDisposable) ?: return
         val files = LiteCorpus.files(
             dirs,
@@ -46,7 +49,8 @@ class KtCorpusTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     /** LITE_KOTLIN_CORPUS=<dir>: every .kt/.kts below it must parse (read-only). */
-    fun `test corpus parses`() {
+    @Test
+    fun `corpus parses`() {
         val dirs = LiteCorpus.dirs("LITE_KOTLIN_CORPUS", testRootDisposable) ?: return
         val files = LiteCorpus.files(
             dirs,
@@ -61,8 +65,11 @@ class KtCorpusTest : LightJavaCodeInsightFixtureTestCase() {
         assertEmpty(broken)
     }
 
+    override fun getProjectDescriptor(): LightProjectDescriptor = JAVA_21
+
     /** Dev tool: LITE_KOTLIN_PROJECT=<dir> loads all its .kt files together (read-only) and lists unresolved names. */
-    fun `test whole project`() {
+    @Test
+    fun `whole project`() {
         val dir = System.getenv("LITE_KOTLIN_PROJECT")?.let(::File) ?: return
         val files = dir
             .walkTopDown()

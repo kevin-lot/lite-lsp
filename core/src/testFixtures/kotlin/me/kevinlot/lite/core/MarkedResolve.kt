@@ -7,9 +7,9 @@ import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.PsiReference
 import com.intellij.testFramework.UsefulTestCase.assertEmpty
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
-import junit.framework.TestCase.assertNull
-import junit.framework.TestCase.assertTrue
-import junit.framework.TestCase.fail
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 
 /**
  * Resolve tests with markers: `<ref>` marks the reference, `<def>` the name it resolves to. [fixture] opens the `<ref>` file.

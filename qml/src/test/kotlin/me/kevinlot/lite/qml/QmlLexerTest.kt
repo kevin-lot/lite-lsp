@@ -1,10 +1,15 @@
 package me.kevinlot.lite.qml
 
 import com.intellij.psi.PsiPolyVariantReference
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** File types and the lexer. */
+@RunWith(JUnit4::class)
 class QmlLexerTest : QmlTestCase() {
-    fun `test type description file is told apart from a document`() {
+    @Test
+    fun `type description file is told apart from a document`() {
         val types = myFixture.addFileToProject("Told/plugins.qmltypes", "Module { Component { name: \"ToldItem\" } }") as QmlFile
         val document = myFixture.addFileToProject("Told/Square.qml", "Item {}") as QmlFile
         assertTrue(types.isTypeInfo)

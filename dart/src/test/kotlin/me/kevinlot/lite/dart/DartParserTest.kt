@@ -2,10 +2,15 @@ package me.kevinlot.lite.dart
 
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.util.PsiTreeUtil
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** The parser: the tree of valid and broken code. */
+@RunWith(JUnit4::class)
 class DartParserTest : DartTestCase() {
-    fun `test alternatives with a guard in a switch`() {
+    @Test
+    fun `alternatives with a guard in a switch`() {
         assertEmpty(
             errors("int f(Object o, bool c) => switch (o) { A() || B() when c => 1, 1 || 2 when c => 3, C.a || C.b when c => 4, _ => 2 };"),
         )
@@ -13,12 +18,14 @@ class DartParserTest : DartTestCase() {
         assertEmpty(errors("void f(Object o, bool c) { if (o case 1 || 2 when c) {} }"))
     }
 
-    fun `test cascade from an index`() {
+    @Test
+    fun `cascade from an index`() {
         assertEmpty(errors("void f(List<A> l) { l..[0].x = 1..[1].y()..[2]![3].z..[4] = 5; }"))
         assertEmpty(errors("void f(List<A> l) => l..[0].x.add(1)..length;"))
     }
 
-    fun `test function type as a record field`() {
+    @Test
+    fun `function type as a record field`() {
         assertEmpty(
             errors(
                 "final cases = <({String given, (A, B) Function() build})>[]; (A, B) Function(int)? make; typedef P = (int, int)? Function();",
@@ -46,7 +53,8 @@ class DartParserTest : DartTestCase() {
         assertEmpty(errors("void g() { final ({VoidCallback? onTap, T Function<T>() make}) r; final (Function, Function()) s; }"))
     }
 
-    fun `test kinds`() {
+    @Test
+    fun `kinds`() {
         val file = myFixture.configureByText(
             "a.dart",
             "class A { int n = 0; void m(int p) {} A.make(); int get g => 1; }\nenum E { v }\ntypedef T = int;\nvoid f() { var l = 1; }",
@@ -71,14 +79,16 @@ class DartParserTest : DartTestCase() {
         )
     }
 
-    fun `test record type of a required parameter`() {
+    @Test
+    fun `record type of a required parameter`() {
         assertEmpty(errors("void f({required (A, B) pair, required (A, void Function(B) on)? cb, required({int x}) named}) {}"))
         assertEmpty(
             errors("class X { X({required (A, B)? cb, required this.x}); void g(void required(int a), {required int Function() h}) {} }"),
         )
     }
 
-    fun `test sample parses without error`() {
+    @Test
+    fun `sample parses without error`() {
         val file = myFixture.configureByText(
             "a.dart",
             """

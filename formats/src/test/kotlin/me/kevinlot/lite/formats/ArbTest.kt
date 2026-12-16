@@ -1,5 +1,10 @@
 package me.kevinlot.lite.formats
 
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
+
+@RunWith(JUnit4::class)
 class ArbTest : FmtTestCase() {
     private val en = """
         {
@@ -21,9 +26,11 @@ class ArbTest : FmtTestCase() {
         }
     """
 
-    fun `test description names its message`() = check("app_en.arb" to mark(en, "\"|helloWorld\": \"Hello", "\"@^helloWorld\""))
+    @Test
+    fun `description names its message`() = check("app_en.arb" to mark(en, "\"|helloWorld\": \"Hello", "\"@^helloWorld\""))
 
-    fun `test description resolves in its own file`() {
+    @Test
+    fun `description resolves in its own file`() {
         myFixture.addFileToProject("app_fr.arb", fr.trimIndent())
         val file = myFixture.configureByText("app_en.arb", en.trimIndent())
         val targets = (file.findElementAt(file.text.indexOf("@helloWorld") + 2)?.parent as FmtWord).references.flatMap { ref ->
@@ -32,13 +39,15 @@ class ArbTest : FmtTestCase() {
         assertEquals(listOf("app_en.arb"), targets)
     }
 
-    fun `test only top level keys are messages`() {
+    @Test
+    fun `only top level keys are messages`() {
         val links = Fmt.links(myFixture.configureByText("app_en.arb", en.trimIndent()))
         assertEquals(listOf("message:helloWorld", "message:title", "message:count"), links.decls.map { it.key })
         assertEquals(listOf("message:helloWorld"), links.refs.flatMap { it.keys })
     }
 
-    fun `test rename reaches the description and the other locales`() {
+    @Test
+    fun `rename reaches the description and the other locales`() {
         val other = myFixture.addFileToProject("app_fr.arb", fr.trimIndent())
         val file = myFixture.configureByText("app_en.arb", en.trimIndent())
         myFixture.renameElement(checkNotNull(file.findElementAt(file.text.indexOf("helloWorld"))?.parent), "greeting")
@@ -46,7 +55,8 @@ class ArbTest : FmtTestCase() {
         assertTrue(other.text, "\"greeting\": \"Bonjour" in other.text && "\"title\": \"Accueil\"" in other.text)
     }
 
-    fun `test tokens`() = tokens("app_en.arb", "{ \"a\": \"b\", \"@a\": { \"n\": 1, \"t\": true } }\n").let {
+    @Test
+    fun `tokens`() = tokens("app_en.arb", "{ \"a\": \"b\", \"@a\": { \"n\": 1, \"t\": true } }\n").let {
         assertEquals(
             listOf("\"a\"", "\"@a\"", "\"n\"", "\"t\""),
             it.filter { token -> token.first == Cat.KEY }.map { token -> token.second },
@@ -56,7 +66,8 @@ class ArbTest : FmtTestCase() {
         assertToken(it, Cat.CONSTANT, "true")
     }
 
-    fun `test usages of a message`() {
+    @Test
+    fun `usages of a message`() {
         val file = myFixture.configureByText("app_en.arb", en.trimIndent())
         assertEquals(1, myFixture.findUsages(checkNotNull(file.findElementAt(file.text.indexOf("helloWorld"))?.parent)).size)
     }

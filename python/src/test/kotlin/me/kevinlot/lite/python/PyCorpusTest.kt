@@ -7,12 +7,17 @@ import me.kevinlot.lite.python.parser.PyFile
 import me.kevinlot.lite.python.psi.PyReferenceExpr
 import me.kevinlot.lite.python.resolve.PyEnvironments
 import me.kevinlot.lite.python.resolve.PyProjectEnv
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.io.File
 
 /** Real files (read-only, optional: the LITE_* variables). */
+@RunWith(JUnit4::class)
 class PyCorpusTest : PyTestCase() {
     /** LITE_PYTHON_CORPUS=<dir>: every .py must parse. */
-    fun `test corpus parses`() {
+    @Test
+    fun `corpus parses`() {
         val dirs = LiteCorpus.dirs("LITE_PYTHON_CORPUS", testRootDisposable) ?: return
         val files = LiteCorpus.files(
             dirs,
@@ -28,15 +33,14 @@ class PyCorpusTest : PyTestCase() {
     }
 
     /** LITE_PYTHON_PROJECT=<dir> (+ LITE_PYTHON_STDLIB): resolution rate of a whole project. */
-    fun `test whole project`() {
+    @Test
+    fun `whole project`() {
         val dir = System.getenv("LITE_PYTHON_PROJECT")?.let(::File) ?: return
         val stdlib = System.getenv("LITE_PYTHON_STDLIB")
         VfsRootAccess.allowRootAccess(testRootDisposable, dir.path, *listOfNotNull(stdlib).toTypedArray())
         val files = dir.walkTopDown().filter { it.extension == "py" || it.name == "pyproject.toml" }.toList()
         val added = files.map { myFixture.addFileToProject("proj/" + it.relativeTo(dir).path, it.readText()) }
-        PyEnvironments
-            .getInstance(project)
-            .setForTests(PyProjectEnv("/src/proj", listOf("/src/proj", "/src/proj/src"), listOfNotNull(stdlib)))
+        PyEnvironments.getInstance(project).setForTests(PyProjectEnv("/src/proj", listOfNotNull(stdlib)))
         var total = 0
         val unresolved = mutableMapOf<String, Int>()
         added.filter { it is PyFile }.forEach { f ->

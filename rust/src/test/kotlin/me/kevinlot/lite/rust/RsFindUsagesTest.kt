@@ -10,10 +10,15 @@ import me.kevinlot.lite.rust.psi.RsElementTypes
 import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.RsPatBinding
 import me.kevinlot.lite.rust.psi.descendant
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** Find Usages = ReferencesSearch with the scope picked in the dialog: it must be honoured. */
+@RunWith(JUnit4::class)
 class RsFindUsagesTest : BasePlatformTestCase() {
-    fun `test local binding has a local use scope`() {
+    @Test
+    fun `local binding has a local use scope`() {
         myFixture.configureByText("main.rs", "fn f() { let x = 1; x + x; } fn g() { let x = 2; x; }")
         val x = PsiTreeUtil.findChildrenOfType(myFixture.file, RsPatBinding::class.java).first()
         assertTrue(x.useScope is LocalSearchScope)
@@ -21,7 +26,8 @@ class RsFindUsagesTest : BasePlatformTestCase() {
     }
 
     /** Name-based fallbacks (macros, unknown receivers, imports) stay in the file's Cargo project. */
-    fun `test macro lookup stays in its cargo project`() {
+    @Test
+    fun `macro lookup stays in its cargo project`() {
         myFixture.addFileToProject("app/Cargo.toml", "[package]\nname = \"app\"")
         myFixture.addFileToProject("app/src/lib.rs", "mod util;\nfn f() { shout!(); }")
         myFixture.addFileToProject("app/src/util.rs", "#[macro_export] macro_rules! shout { () => {} }")
@@ -32,12 +38,14 @@ class RsFindUsagesTest : BasePlatformTestCase() {
         assertEquals(listOf("util.rs"), ref.multiResolve(false).mapNotNull { it.element?.containingFile?.name })
     }
 
-    fun `test project scope finds every usage`() {
+    @Test
+    fun `project scope finds every usage`() {
         val fn = setup()
         assertEquals(listOf("a.rs", "a.rs", "b.rs"), usages(fn, GlobalSearchScope.projectScope(project)))
     }
 
-    fun `test restricted scope keeps only its files`() {
+    @Test
+    fun `restricted scope keeps only its files`() {
         val fn = setup()
         val onlyB = GlobalSearchScope.filesScope(project, listOf(myFixture.findFileInTempDir("src/b.rs")))
         assertEquals(listOf("b.rs"), usages(fn, onlyB))

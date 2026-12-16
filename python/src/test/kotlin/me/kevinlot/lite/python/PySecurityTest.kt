@@ -9,13 +9,18 @@ import me.kevinlot.lite.core.LiteLoads
 import me.kevinlot.lite.core.runningLoad
 import me.kevinlot.lite.python.resolve.PyEnvironments
 import me.kevinlot.lite.python.resolve.PyProjectEnv
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.io.File
 import kotlin.io.path.createTempDirectory
 
 /** Code of an opened project must not run: each test fails while its flaw is there. */
+@RunWith(JUnit4::class)
 class PySecurityTest : BasePlatformTestCase() {
     /** A manifest that changes while its project loads is read again: else the project keeps the old venv. */
-    fun `test a change during a load is read after it`() {
+    @Test
+    fun `a change during a load is read after it`() {
         val root = createTempDirectory("lite").toFile()
         try {
             File(root, "pyproject.toml").writeText("[project]\nname = \"p\"\n")
@@ -29,7 +34,7 @@ class PySecurityTest : BasePlatformTestCase() {
             val known = fields.getValue("loaded").get(envs) as MutableMap<String, PyProjectEnv>
             @Suppress("UNCHECKED_CAST")
             (fields.getValue("keys").get(envs) as MutableSet<String>).add(root.path)
-            known[root.path] = PyProjectEnv(root.path, listOf(root.path), emptyList())
+            known[root.path] = PyProjectEnv(root.path, emptyList())
             val running = runningLoad(fields.getValue("loads").get(envs) as LiteLoads, root.path)
             envs.reload(listOf("${root.path}/pyproject.toml"))
             running()
@@ -42,7 +47,8 @@ class PySecurityTest : BasePlatformTestCase() {
     }
 
     /** A `site-packages` that links out of its venv must not become a library root, which the IDE indexes. */
-    fun `test a site-packages link never leaves the venv`() {
+    @Test
+    fun `a site-packages link never leaves the venv`() {
         val base = createTempDirectory("lite").toFile()
         try {
             val outside = File(base, "home").apply { mkdirs() }
@@ -61,7 +67,8 @@ class PySecurityTest : BasePlatformTestCase() {
     }
 
     /** Without a venv, `python3` must not run in the project folder: Python would import the project's `sysconfig.py`. */
-    fun `test a sysconfig module of the project does not run`() {
+    @Test
+    fun `a sysconfig module of the project does not run`() {
         if (PathEnvironmentVariableUtil.findFirst("python3") == null) return
         val root = createTempDirectory("lite").toFile()
         try {
@@ -76,7 +83,8 @@ class PySecurityTest : BasePlatformTestCase() {
     }
 
     /** The standard library of a venv comes from its `pyvenv.cfg`, as `python -m venv` and uv write it. */
-    fun `test the stdlib of a venv comes from its config`() {
+    @Test
+    fun `the stdlib of a venv comes from its config`() {
         val root = createTempDirectory("lite").toFile()
         try {
             val stdlib = File(root, "python/lib/python3.15").apply { mkdirs() }
@@ -90,7 +98,8 @@ class PySecurityTest : BasePlatformTestCase() {
     }
 
     /** Lite must not run the interpreter of a venv that the repository holds. */
-    fun `test the venv python of the project does not run`() {
+    @Test
+    fun `the venv python of the project does not run`() {
         val root = createTempDirectory("lite").toFile()
         try {
             val marker = File(root, "marker")

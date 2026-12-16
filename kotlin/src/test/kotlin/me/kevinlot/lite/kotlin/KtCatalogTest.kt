@@ -4,7 +4,11 @@ import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.kotlin.psi.KtNameReferenceExpression
 import me.kevinlot.lite.kotlin.resolve.KtCatalog
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
+@RunWith(JUnit4::class)
 class KtCatalogTest : BasePlatformTestCase() {
     private val catalog =
         """
@@ -25,35 +29,50 @@ class KtCatalogTest : BasePlatformTestCase() {
         kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
         """.trimIndent()
 
-    fun `test a source file has no accessor`() = assertEquals(0, resolved("val x = libs.kotlin.<caret>stdlib", "src/Main.kt"))
+    @Test
+    fun `a source file has no accessor`() = assertEquals(0, resolved("val x = libs.kotlin.<caret>stdlib", "src/Main.kt"))
 
-    fun `test a value is no entry`() = assertNull(entry("module"))
+    @Test
+    fun `a value is no entry`() = assertNull(entry("module"))
 
-    fun `test bundle`() = assertEquals(1, resolved("dependencies { testImplementation(libs.bundles.<caret>testing) }"))
+    @Test
+    fun `bundle`() = assertEquals(1, resolved("dependencies { testImplementation(libs.bundles.<caret>testing) }"))
 
-    fun `test call after an accessor is no entry`() = assertEquals(0, resolved("val x = libs.versions.kotlin.<caret>get()"))
+    @Test
+    fun `call after an accessor is no entry`() = assertEquals(0, resolved("val x = libs.versions.kotlin.<caret>get()"))
 
-    fun `test entry of a bundle`() = assertEquals(at("testing"), entry("bundles", "testing"))
+    @Test
+    fun `entry of a bundle`() = assertEquals(at("testing"), entry("bundles", "testing"))
 
-    fun `test entry of a library`() = assertEquals(at("kotlin-stdlib"), entry("kotlin", "stdlib"))
+    @Test
+    fun `entry of a library`() = assertEquals(at("kotlin-stdlib"), entry("kotlin", "stdlib"))
 
-    fun `test entry of a plugin`() = assertEquals(at("kotlin-jvm"), entry("plugins", "kotlin", "jvm"))
+    @Test
+    fun `entry of a plugin`() = assertEquals(at("kotlin-jvm"), entry("plugins", "kotlin", "jvm"))
 
-    fun `test entry of a version`() = assertEquals(at("junit-jupiter"), entry("versions", "junit", "jupiter"))
+    @Test
+    fun `entry of a version`() = assertEquals(at("junit-jupiter"), entry("versions", "junit", "jupiter"))
 
-    fun `test entry with a dotted key`() = assertEquals(at("junit-engine"), entry("junit", "engine"))
+    @Test
+    fun `entry with a dotted key`() = assertEquals(at("junit-engine"), entry("junit", "engine"))
 
-    fun `test entry with a quoted key`() = assertEquals(at("okio\""), entry("okio"))
+    @Test
+    fun `entry with a quoted key`() = assertEquals(at("okio\""), entry("okio"))
 
-    fun `test entry written with an underscore`() = assertEquals(at("junit_api"), entry("junit", "api"))
+    @Test
+    fun `entry written with an underscore`() = assertEquals(at("junit_api"), entry("junit", "api"))
 
-    fun `test inner segment names the entries under it`() = assertEquals(2, resolved("val x = libs.<caret>junit.api"))
+    @Test
+    fun `inner segment names the entries under it`() = assertEquals(2, resolved("val x = libs.<caret>junit.api"))
 
-    fun `test library`() = assertEquals(1, resolved("dependencies { implementation(libs.kotlin.<caret>stdlib) }"))
+    @Test
+    fun `library`() = assertEquals(1, resolved("dependencies { implementation(libs.kotlin.<caret>stdlib) }"))
 
-    fun `test plugin`() = assertEquals(1, resolved("plugins { alias(libs.plugins.kotlin.<caret>jvm) }"))
+    @Test
+    fun `plugin`() = assertEquals(1, resolved("plugins { alias(libs.plugins.kotlin.<caret>jvm) }"))
 
-    fun `test renamed segment`() {
+    @Test
+    fun `renamed segment`() {
         myFixture.addFileToProject("gradle/libs.versions.toml", catalog)
         val script = "val a = libs.kotlin.stdlib"
         val ref = myFixture
@@ -65,15 +84,19 @@ class KtCatalogTest : BasePlatformTestCase() {
         assertNull(KtCatalog.renamed(ref, "kotlin-std-lib"))
     }
 
-    fun `test script of a subproject`() {
+    @Test
+    fun `script of a subproject`() {
         assertEquals(1, resolved("dependencies { implementation(libs.kotlin.<caret>stdlib) }", "app/build.gradle.kts"))
     }
 
-    fun `test section segment names nothing`() = assertEquals(0, resolved("val x = libs.<caret>versions.kotlin"))
+    @Test
+    fun `section segment names nothing`() = assertEquals(0, resolved("val x = libs.<caret>versions.kotlin"))
 
-    fun `test unknown entry`() = assertEquals(0, resolved("val x = libs.kotlin.<caret>reflect"))
+    @Test
+    fun `unknown entry`() = assertEquals(0, resolved("val x = libs.kotlin.<caret>reflect"))
 
-    fun `test version`() = assertEquals(1, resolved("val v = libs.versions.junit.<caret>jupiter.get()"))
+    @Test
+    fun `version`() = assertEquals(1, resolved("val v = libs.versions.junit.<caret>jupiter.get()"))
 
     private fun at(key: String) = listOf(catalog.indexOf(key))
 

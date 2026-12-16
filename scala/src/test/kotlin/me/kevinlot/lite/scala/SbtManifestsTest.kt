@@ -2,9 +2,14 @@ package me.kevinlot.lite.scala
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.rootsBelow
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
+@RunWith(JUnit4::class)
 class SbtManifestsTest : BasePlatformTestCase() {
-    fun `test an sbt project gives its source sets and targets`() {
+    @Test
+    fun `an sbt project gives its source sets and targets`() {
         val manifest = myFixture.addFileToProject("load/build.sbt", "name := \"load\"\n").virtualFile
         listOf(
             "src/main/scala/A.scala",

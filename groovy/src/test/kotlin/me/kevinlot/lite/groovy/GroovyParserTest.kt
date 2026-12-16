@@ -2,23 +2,30 @@ package me.kevinlot.lite.groovy
 
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.parses
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
 
 /** The parser: the tree of valid and broken code. */
+@RunWith(JUnit4::class)
 class GroovyParserTest : GroovyTestCase() {
-    fun `test broken code does not stop the parser`() {
+    @Test
+    fun `broken code does not stop the parser`() {
         val file = myFixture.configureByText("broken.groovy", "def x = (1 +\nclass A { def m( { ] }\n\"unclosed \${a\nfoo(")
         assertNotNull(firstError(file))
         assertEquals(file.text.length, file.node.textLength)
         assertNotNull(PsiTreeUtil.findChildOfType(file, GroovyClass::class.java))
     }
 
-    fun `test empty file`() {
+    @Test
+    fun `empty file`() {
         assertEmpty(parses("empty.groovy", "").children)
         parses("blank.groovy", "\n  // nothing\n")
     }
 
-    fun `test parses a build gradle`() {
+    @Test
+    fun `parses a build gradle`() {
         parses(
             "build.gradle",
             """
@@ -76,7 +83,8 @@ class GroovyParserTest : GroovyTestCase() {
         )
     }
 
-    fun `test parses a declarative Jenkinsfile`() {
+    @Test
+    fun `parses a declarative Jenkinsfile`() {
         parses(
             "Jenkinsfile",
             """
@@ -131,7 +139,8 @@ class GroovyParserTest : GroovyTestCase() {
         )
     }
 
-    fun `test parses classes`() {
+    @Test
+    fun `parses classes`() {
         parses(
             "Shapes.groovy",
             """
@@ -185,7 +194,8 @@ class GroovyParserTest : GroovyTestCase() {
         )
     }
 
-    fun `test parses command chains`() {
+    @Test
+    fun `parses command chains`() {
         val file =
             parses(
                 "chains.groovy",
@@ -217,7 +227,8 @@ class GroovyParserTest : GroovyTestCase() {
             .forEach { assertTrue(it, it in calls) }
     }
 
-    fun `test parses statements and expressions`() {
+    @Test
+    fun `parses statements and expressions`() {
         parses(
             "script.groovy",
             """

@@ -1,10 +1,17 @@
 package me.kevinlot.lite.groovy
 
-/** Colors and editor helpers (comments, rainbow brackets). */
-class GroovyHighlightingTest : GroovyTestCase() {
-    fun `test color keys keep their saved name`() = assertEquals("GROOVY_KEYWORD", GroovyColors.KEYWORD.externalName)
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
-    fun `test highlighting has no errors on valid code`() {
+/** Colors and editor helpers (comments, rainbow brackets). */
+@RunWith(JUnit4::class)
+class GroovyHighlightingTest : GroovyTestCase() {
+    @Test
+    fun `color keys keep their saved name`() = assertEquals("GROOVY_KEYWORD", GroovyColors.KEYWORD.externalName)
+
+    @Test
+    fun `highlighting has no errors on valid code`() {
         myFixture.configureByText(
             "a.groovy",
             "class A { int n\n  def m(int p) { [1, 2].each { println \"\$it \${p + n}\" } } }\nnew A().m(1)\n",

@@ -1,7 +1,11 @@
 package me.kevinlot.lite.formats
 
+import com.intellij.openapi.editor.highlighter.EditorHighlighterFactory
+import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.psi.PsiFile
+import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import java.lang.management.ManagementFactory
 
 /** Helpers shared by the tests of the formats: `<ref>` / `<def>` markers and token lists. */
 abstract class FmtTestCase : BasePlatformTestCase() {
@@ -60,6 +64,19 @@ abstract class FmtTestCase : BasePlatformTestCase() {
                 (t.containingFile?.virtualFile?.path ?: "").endsWith(defFile!!) && off == defOffset
             },
         )
+    }
+
+    /** CPU time of the editor lexer on [text], in ms. */
+    protected fun lex(
+        name: String,
+        text: String,
+    ): Long {
+        val type = FileTypeManager.getInstance().getFileTypeByFileName(name)
+        val highlighter = EditorHighlighterFactory.getInstance().createEditorHighlighter(project, LightVirtualFile(name, type, text))
+        val threads = ManagementFactory.getThreadMXBean()
+        val start = threads.currentThreadCpuTime
+        highlighter.setText(text)
+        return (threads.currentThreadCpuTime - start) / 1_000_000
     }
 
     /** [text] with `<def>` at the `|` of [def] and `<ref>` at the `^` of [ref]. */

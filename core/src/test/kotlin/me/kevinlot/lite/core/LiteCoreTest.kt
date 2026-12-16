@@ -29,13 +29,18 @@ import com.intellij.util.IdempotenceChecker
 import com.intellij.util.IncorrectOperationException
 import com.intellij.util.indexing.FileContentImpl
 import com.intellij.util.indexing.ID
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.util.concurrent.atomic.AtomicInteger
 
+@RunWith(JUnit4::class)
 class LiteCoreTest : BasePlatformTestCase() {
     private val layout =
         ProjectLayout(moduleManifests = listOf("module.toml"), outputDirs = setOf("dist", "out"), rootManifests = listOf("root.toml"))
 
-    fun `test a commenter gives the comment texts of its language`() {
+    @Test
+    fun `a commenter gives the comment texts of its language`() {
         val commenter = LiteCommenter("#", null)
         assertEquals("#", commenter.lineCommentPrefix)
         assertNull(commenter.blockCommentPrefix)
@@ -46,12 +51,14 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertEquals("*/", cStyle.blockCommentSuffix)
     }
 
-    fun `test a file type loads its icon from the resources`() {
+    @Test
+    fun `a file type loads its icon from the resources`() {
         assertEquals(24, IconsFileType.icon.iconWidth)
         assertEquals("Icons", IconsFileType.displayName)
     }
 
-    fun `test a file type takes the display name of its language and the text icon when it has none`() {
+    @Test
+    fun `a file type takes the display name of its language and the text icon when it has none`() {
         assertEquals("notes", NotesFileType.defaultExtension)
         assertEquals("Notes", NotesFileType.description)
         assertEquals(PlainTextLanguage.INSTANCE.displayName, NotesFileType.displayName)
@@ -59,7 +66,8 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertEquals("Notes (Lite)", NotesFileType.name)
     }
 
-    fun `test a manifest over the size limit is not read`() {
+    @Test
+    fun `a manifest over the size limit is not read`() {
         val dir = com.intellij.openapi.util.io.FileUtil.createTempDirectory("lite", null)
         val small = java.io.File(dir, "small.json").apply { writeText("{}") }
         val huge = java.io.File(dir, "huge.json")
@@ -69,14 +77,16 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertNull(LiteFiles.readText(dir))
     }
 
-    fun `test a restricted local scope stays as it is`() {
+    @Test
+    fun `a restricted local scope stays as it is`() {
         val file = myFixture.configureByText("notes.txt", "text")
         val local = LocalSearchScope(file)
         val restricted = restrictedScope(local, UnknownFileType.INSTANCE)
         assertSame(local, restricted)
     }
 
-    fun `test a restricted scope keeps only the files of its type`() {
+    @Test
+    fun `a restricted scope keeps only the files of its type`() {
         val file = myFixture.configureByText("notes.txt", "text").virtualFile
         val all = GlobalSearchScope.projectScope(project)
         val text = restrictedScope(all, PlainTextFileType.INSTANCE) as GlobalSearchScope
@@ -85,7 +95,8 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertFalse(other.contains(file))
     }
 
-    fun `test cache dependencies of library code leave out the PSI counter`() {
+    @Test
+    fun `cache dependencies of library code leave out the PSI counter`() {
         val element: PsiElement = myFixture.configureByText("a.txt", "x")
         val ofProject = LiteCache.dependencies(element, oracle(library = false))
         val ofLibrary = LiteCache.dependencies(element, oracle(library = true))
@@ -94,7 +105,8 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertEquals(ofProject.filter { it != PsiModificationTracker.MODIFICATION_COUNT }, ofLibrary.toList())
     }
 
-    fun `test cached value of library code survives a change of the project`() {
+    @Test
+    fun `cached value of library code survives a change of the project`() {
         IdempotenceChecker.disableRandomChecksUntil(testRootDisposable)
         val element: PsiElement = myFixture.configureByText("a.txt", "x")
         val key = Key.create<CachedValue<Int>>("test.library")
@@ -106,7 +118,8 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertEquals(1, value())
     }
 
-    fun `test cached value of project code is computed again after a change`() {
+    @Test
+    fun `cached value of project code is computed again after a change`() {
         IdempotenceChecker.disableRandomChecksUntil(testRootDisposable)
         val element: PsiElement = myFixture.configureByText("a.txt", "x")
         val key = Key.create<CachedValue<Int>>("test.project")
@@ -119,7 +132,8 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertEquals(2, value())
     }
 
-    fun `test color keys keep the prefix of their language`() {
+    @Test
+    fun `color keys keep the prefix of their language`() {
         val colors = object : LiteColors("NOTES") {
             val keyword = key("KEYWORD", DefaultLanguageHighlighterColors.KEYWORD)
         }
@@ -128,7 +142,8 @@ class LiteCoreTest : BasePlatformTestCase() {
     }
 
     /** A computation that needs its own cached result gets the fallback instead of re-entering the cache. */
-    fun `test cyclic cached computation returns fallback`() {
+    @Test
+    fun `cyclic cached computation returns fallback`() {
         val element: PsiElement = myFixture.configureByText("a.txt", "x")
         val oracle = object : LibraryOracle {
             override fun isLibrary(e: PsiElement) = false
@@ -142,7 +157,8 @@ class LiteCoreTest : BasePlatformTestCase() {
     }
 
     /** A reference met again while it resolves gets nothing there; what was computed above that cut is computed again later. */
-    fun `test cyclic resolution is cut and only kept below the cut`() {
+    @Test
+    fun `cyclic resolution is cut and only kept below the cut`() {
         val element: PsiElement = myFixture.configureByText("a.txt", "x")
 
         fun reference(): PsiReferenceBase<PsiElement> {
@@ -182,7 +198,8 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertEquals(listOf("a", "b", "b"), runs)
     }
 
-    fun `test find usages provider describes declarations only`() {
+    @Test
+    fun `find usages provider describes declarations only`() {
         val file = myFixture.configureByText("a.txt", "x")
         val provider = object : LiteFindUsagesProvider({ EmptyLexer() }, TokenSet.EMPTY, TokenSet.EMPTY, TokenSet.EMPTY) {
             override fun isDeclaration(element: PsiElement) = element is PsiFile
@@ -198,20 +215,23 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertNull(provider.getHelpId(file))
     }
 
-    fun `test first lookup that finds something wins`() {
+    @Test
+    fun `first lookup that finds something wins`() {
         val element: PsiElement = myFixture.configureByText("a.txt", "x")
         assertEquals(listOf(element), firstFound({ emptyList() }, { listOf(element) }, { error("not reached") }))
         assertEmpty(firstFound({ emptyList() }))
     }
 
-    fun `test in-place rename of a local element is off unless the language allows it`() {
+    @Test
+    fun `in-place rename of a local element is off unless the language allows it`() {
         val element = myFixture.configureByText("a.txt", "x")
         val support = LiteRefactoringSupport(member = { it is PsiFile })
         assertFalse(support.isInplaceRenameAvailable(element, null))
         assertTrue(support.isMemberInplaceRenameAvailable(element, null))
     }
 
-    fun `test keys index maps a file of its class to its keys`() {
+    @Test
+    fun `keys index maps a file of its class to its keys`() {
         val words = object : LiteKeysIndex<PsiPlainTextFile>(PlainTextFileType.INSTANCE, PsiPlainTextFile::class.java) {
             override fun getName(): ID<String, Void> = error("not registered")
 
@@ -229,7 +249,8 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertTrue(words.dependsOnFileContent())
     }
 
-    fun `test leaf is renamed in place, and a missing name is an error`() {
+    @Test
+    fun `leaf is renamed in place, and a missing name is an error`() {
         val file = myFixture.configureByText("a.txt", "circle")
         assertTrue(file.firstChild.isA(PlainTextTokenTypes.PLAIN_TEXT))
         assertFalse(file.isA(PlainTextTokenTypes.PLAIN_TEXT))
@@ -240,7 +261,8 @@ class LiteCoreTest : BasePlatformTestCase() {
         failsToRename(file)
     }
 
-    fun `test library roots change is published where the model may change`() {
+    @Test
+    fun `library roots change is published where the model may change`() {
         val seen = mutableListOf<String>()
         project.messageBus.connect(testRootDisposable).subscribe(
             com.intellij.openapi.roots.AdditionalLibraryRootsListener.TOPIC,
@@ -254,13 +276,15 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertFalse(guard.isWriteSafeModality(com.intellij.openapi.application.ModalityState.any()))
     }
 
-    fun `test local use scope is the container alone`() {
+    @Test
+    fun `local use scope is the container alone`() {
         val file = myFixture.configureByText("a.txt", "x")
         assertNull(localUseScope(null))
         assertEquals(LocalSearchScope(file), localUseScope(file))
     }
 
-    fun `test lookup scope of an element is its project, plus what the oracle calls a library`() {
+    @Test
+    fun `lookup scope of an element is its project, plus what the oracle calls a library`() {
         file("ws/root.toml")
         val element = myFixture.addFileToProject("ws/a.txt", "x")
         val scope = layout.scopeOf(element, Key.create("test.scope"), oracle(library = false))
@@ -271,7 +295,8 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertFalse(layout.scopeOf(element, Key.create("test.scope.plain")).contains(file("third/vendored.txt")))
     }
 
-    fun `test names validator`() {
+    @Test
+    fun `names validator`() {
         val v = object : LiteNamesValidator(setOf("fun", "val")) {
             override fun isEscaped(name: String) = name.startsWith("`")
 
@@ -285,7 +310,8 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertTrue(v.isKeyword("val", null))
     }
 
-    fun `test names validator without escaping`() {
+    @Test
+    fun `names validator without escaping`() {
         val v = LiteNamesValidator(setOf("fun"))
         assertTrue(v.isIdentifier("_private", null))
         assertTrue(v.isIdentifier("café2", null))
@@ -296,7 +322,8 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertFalse(v.isKeyword("Fun", null))
     }
 
-    fun `test project root is the nearest root manifest, before any module manifest`() {
+    @Test
+    fun `project root is the nearest root manifest, before any module manifest`() {
         file("ws/root.toml")
         file("ws/sub/module.toml")
         file("ws/inner/root.toml")
@@ -307,7 +334,8 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertNull(layout.rootOf(project, null))
     }
 
-    fun `test project root without a root manifest is the module, then the highest marked folder, then the content root`() {
+    @Test
+    fun `project root without a root manifest is the module, then the highest marked folder, then the content root`() {
         file("mod/module.toml")
         myFixture.tempDirFixture.findOrCreateDir("repo/.git")
         assertEquals("/src/mod", layout.rootOf(project, file("mod/deep/a.txt")))
@@ -318,7 +346,8 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertEquals("/src", layout.rootOf(project, file("plain/d.txt")))
     }
 
-    fun `test project scope keeps the project, minus its outputs, plus the libraries`() {
+    @Test
+    fun `project scope keeps the project, minus its outputs, plus the libraries`() {
         file("ws/root.toml")
         val scope = LiteProjectScope.create(project, layout, file("ws/a.txt")) { it.name == "vendored.txt" }
         assertTrue(scope.contains(file("ws/lib/b.txt")))
@@ -330,7 +359,8 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertTrue(scope.isSearchInLibraries)
     }
 
-    fun `test project scope of a file inside an output dir also sees that dir`() {
+    @Test
+    fun `project scope of a file inside an output dir also sees that dir`() {
         file("ws/root.toml")
         val scope = LiteProjectScope.create(project, layout, file("ws/out/gen/a.txt"))
         assertTrue(scope.contains(file("ws/out/b.txt")))
@@ -338,7 +368,8 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertFalse(scope.contains(file("ws/dist/d.txt")))
     }
 
-    fun `test project scopes of one project are equal`() {
+    @Test
+    fun `project scopes of one project are equal`() {
         file("ws/root.toml")
         file("other/root.toml")
         val scope: GlobalSearchScope = LiteProjectScope.create(project, layout, file("ws/a.txt"))
@@ -350,7 +381,8 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertEquals("Lite project /src/ws", scope.toString())
     }
 
-    fun `test recursion guard is released after a failure and refuses what is too deep`() {
+    @Test
+    fun `recursion guard is released after a failure and refuses what is too deep`() {
         val guard = RecursionGuard(maxDepth = 1)
         assertThrows(IllegalStateException::class.java) { guard.run(0) { error("failed") } }
         assertEquals(1, guard.run(0) { 1 })
@@ -360,14 +392,16 @@ class LiteCoreTest : BasePlatformTestCase() {
         guard.exit()
     }
 
-    fun `test recursion guard limits depth`() {
+    @Test
+    fun `recursion guard limits depth`() {
         val guard = RecursionGuard(maxDepth = 3)
 
         fun dive(n: Int): Int = guard.run(n) { dive(n + 1) }
         assertEquals(3, dive(0))
     }
 
-    fun `test reference has the range of its name, distinct targets and the first of them as result`() {
+    @Test
+    fun `reference has the range of its name, distinct targets and the first of them as result`() {
         val file = myFixture.configureByText("a.txt", "circle")
 
         fun reference(
@@ -396,7 +430,8 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertEmpty(nameless.variants)
     }
 
-    fun `test resolve cache is dropped on a PSI change`() {
+    @Test
+    fun `resolve cache is dropped on a PSI change`() {
         val element: PsiElement = myFixture.configureByText("a.txt", "x")
         val reference = object : PsiReferenceBase<PsiElement>(element) {
             override fun resolve(): PsiElement? = null
