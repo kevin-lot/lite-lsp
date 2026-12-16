@@ -170,9 +170,9 @@ Commit the change with its lock files.
    - If you cannot make the check pass, undo this dependency (git checkout) and go on with the next one.
 5. The IntelliJ IDEA of `platformVersion` (gradle.properties). Read the latest release with
    `curl --fail --location --show-error --silent "https://data.services.jetbrains.com/products/releases?code=IIU&latest=true&type=release"`
-   (its `version`). If it is newer, change `platformVersion`, then run the check until it passes, as in step 4. A new major version (2027.1 after
-   2026.3) changes the platform's API: fix the code, but do not change `sinceBuild` in build.gradle.kts. Commit with
-   the message "build(deps): intellij idea <version>".
+   (its `version`). If it is newer, change `platformVersion`, then run the check until it passes, as in step 4. A new
+   major version (2027.1 after 2026.3) changes the platform's API: fix the code, but do not change `sinceBuild` in
+   build.gradle.kts. Commit with the message "build(deps): intellij idea <version>".
 6. Run `mise run hardening:audit`. For each vulnerability that a newer version of the dependency of step 4 or 5 fixes,
    update it as there, with the message "fix(deps): <artifact> <version> (<advisory ID>)". When the audit fails because
    an accepted advisory does not apply anymore, remove from osv-scanner.toml each entry that it lists, with the message
