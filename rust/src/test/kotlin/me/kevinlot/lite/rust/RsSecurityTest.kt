@@ -4,6 +4,9 @@ import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.rust.cargo.CargoProjects
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.io.File
 import java.util.Collections
 import java.util.logging.Handler
@@ -12,6 +15,7 @@ import java.util.logging.Logger
 import kotlin.io.path.createTempDirectory
 
 /** Code of an opened project must not run: each test fails while its flaw is there. */
+@RunWith(JUnit4::class)
 class RsSecurityTest : BasePlatformTestCase() {
     private companion object {
         const val FAKE_TOKEN = "FAKE-TOKEN-1234"
@@ -19,7 +23,8 @@ class RsSecurityTest : BasePlatformTestCase() {
     }
 
     /** An error of `cargo metadata` quotes the address of a git dependency: its token must not reach `idea.log`. */
-    fun `test a token in a dependency address does not reach the log`() {
+    @Test
+    fun `a token in a dependency address does not reach the log`() {
         if (CargoProjects.findTool("cargo") == null) return
         val root = createTempDirectory("lite").toFile()
         val logged = Collections.synchronizedList(mutableListOf<String>())
@@ -53,10 +58,12 @@ class RsSecurityTest : BasePlatformTestCase() {
     }
 
     /** In an untrusted project, the `rustc` that `.cargo/config.toml` names must not run. */
-    fun `test the rustc of the project's cargo config does not run`() = checkConfigDoesNotRun("rustc")
+    @Test
+    fun `the rustc of the project's cargo config does not run`() = checkConfigDoesNotRun("rustc")
 
     /** The same for `rustc-wrapper`. */
-    fun `test the rustc wrapper of the project's cargo config does not run`() = checkConfigDoesNotRun("rustc-wrapper")
+    @Test
+    fun `the rustc wrapper of the project's cargo config does not run`() = checkConfigDoesNotRun("rustc-wrapper")
 
     /** Loads the crate of a project that the user did not trust, with [key] of its cargo config set to a script. */
     private fun checkConfigDoesNotRun(key: String) {

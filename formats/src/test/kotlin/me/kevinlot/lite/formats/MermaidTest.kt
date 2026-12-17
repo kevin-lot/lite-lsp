@@ -1,5 +1,10 @@
 package me.kevinlot.lite.formats
 
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
+
+@RunWith(JUnit4::class)
 class MermaidTest : FmtTestCase() {
     private val sequence =
         """
@@ -17,12 +22,14 @@ class MermaidTest : FmtTestCase() {
           Bus--)User: notification
         """.trimIndent() + "\n"
 
-    fun `test class diagram`() = check(
+    @Test
+    fun `class diagram`() = check(
         "a.mmd" to
             "classDiagram\n  class <def>Animal {\n    +int age\n    +isMammal() bool\n  }\n  <ref>Animal <|-- Duck\n  Duck : +swim()\n",
     )
 
-    fun `test class members are not names`() {
+    @Test
+    fun `class members are not names`() {
         assertEquals(
             listOf("node:Animal", "node:Duck"),
             names(
@@ -32,7 +39,8 @@ class MermaidTest : FmtTestCase() {
         )
     }
 
-    fun `test coloring`() = tokens("a.mermaid", sequence).let {
+    @Test
+    fun `coloring`() = tokens("a.mermaid", sequence).let {
         assertToken(it, Cat.KEYWORD, "sequenceDiagram")
         assertToken(it, Cat.KEYWORD, "participant")
         assertToken(it, Cat.KEYWORD, "as")
@@ -44,7 +52,8 @@ class MermaidTest : FmtTestCase() {
         assertToken(it, Cat.KEYWORD, "end")
     }
 
-    fun `test entity attributes and arrows are not names`() {
+    @Test
+    fun `entity attributes and arrows are not names`() {
         assertEquals(
             listOf("node:Campaign", "node:Mission"),
             names(
@@ -54,12 +63,14 @@ class MermaidTest : FmtTestCase() {
         )
     }
 
-    fun `test entity relation`() = check(
+    @Test
+    fun `entity relation`() = check(
         "a.mermaid" to
             "erDiagram\n  <def>Campaign[\"Campaign (100)\"] {\n    identifier UUID\n    brand enum \"BETCLIC\"\n  }\n  Mission {\n    string name\n  }\n  <ref>Campaign ||--o{ Mission: \"has 0..n\"\n",
     )
 
-    fun `test entity relation coloring`() {
+    @Test
+    fun `entity relation coloring`() {
         tokens("a.mermaid", "%%{init: {'theme': 'dark'}}%%\nerDiagram\n  %% note\n  A ||--o{ B : \"has\"\n").let {
             assertToken(it, Cat.META, "%%{init: {'theme': 'dark'}}%%")
             assertToken(it, Cat.COMMENT, "%% note")
@@ -68,11 +79,14 @@ class MermaidTest : FmtTestCase() {
         }
     }
 
-    fun `test flowchart class`() = check("a.mmd" to "flowchart LR\n  A:::<ref>hot --> B\n  classDef <def>hot fill:#f96,stroke:#333\n")
+    @Test
+    fun `flowchart class`() = check("a.mmd" to "flowchart LR\n  A:::<ref>hot --> B\n  classDef <def>hot fill:#f96,stroke:#333\n")
 
-    fun `test flowchart class list`() = check("a.mmd" to "flowchart LR\n  A --> B\n  classDef <def>hot fill:#f96\n  class A,B <ref>hot\n")
+    @Test
+    fun `flowchart class list`() = check("a.mmd" to "flowchart LR\n  A --> B\n  classDef <def>hot fill:#f96\n  class A,B <ref>hot\n")
 
-    fun `test flowchart labels and styles are not names`() = assertEquals(
+    @Test
+    fun `flowchart labels and styles are not names`() = assertEquals(
         listOf("node:A", "node:B", "node:C", "class:hot"),
         names(
             "a.mmd",
@@ -80,22 +94,27 @@ class MermaidTest : FmtTestCase() {
         ),
     )
 
-    fun `test flowchart node`() {
+    @Test
+    fun `flowchart node`() {
         check("a.mmd" to "flowchart LR\n  A[Start] --> <def>B{Is it ok?}\n  <ref>B -->|yes| C(Done)\n  B -- no --> A\n")
     }
 
-    fun `test flowchart node of a class list`() {
+    @Test
+    fun `flowchart node of a class list`() {
         check("a.mmd" to "flowchart LR\n  <def>A --> B\n  classDef hot fill:#f96\n  class <ref>A,B hot\n")
     }
 
-    fun `test flowchart subgraph`() = check("a.mmd" to "graph TD\n  subgraph <def>one [First zone]\n    a --> b\n  end\n  c --> <ref>one\n")
+    @Test
+    fun `flowchart subgraph`() = check("a.mmd" to "graph TD\n  subgraph <def>one [First zone]\n    a --> b\n  end\n  c --> <ref>one\n")
 
-    fun `test other diagrams are text`() {
+    @Test
+    fun `other diagrams are text`() {
         assertEmpty(names("a.mmd", "gantt\n  title A plan\n  section First\n  Task one :a1, 2026-01-01, 30d\n"))
         assertEmpty(names("b.mmd", "pie title Pets\n  \"Dogs\" : 386\n  \"Cats\" : 85\n"))
     }
 
-    fun `test rename participant`() {
+    @Test
+    fun `rename participant`() {
         myFixture.configureByText(
             "a.mermaid",
             "sequenceDiagram\n  participant MGC as config service\n  WEB ->> M<caret>GC: POST MGC\n  MGC -->> WEB: ok\n",
@@ -106,22 +125,28 @@ class MermaidTest : FmtTestCase() {
         )
     }
 
-    fun `test sequence note`() = check("a.mermaid" to mark(sequence, "participant |WEB as", "Note right of ^WEB"))
+    @Test
+    fun `sequence note`() = check("a.mermaid" to mark(sequence, "participant |WEB as", "Note right of ^WEB"))
 
-    fun `test sequence participant`() = check("a.mermaid" to mark(sequence, "participant |MGC as", "WEB ->> ^MGC: POST"))
+    @Test
+    fun `sequence participant`() = check("a.mermaid" to mark(sequence, "participant |MGC as", "WEB ->> ^MGC: POST"))
 
-    fun `test sequence participant first used in a message`() = check("a.mermaid" to mark(sequence, "MGC--)|Bus", "^Bus--)User"))
+    @Test
+    fun `sequence participant first used in a message`() = check("a.mermaid" to mark(sequence, "MGC--)|Bus", "^Bus--)User"))
 
-    fun `test sequence text is not a name`() {
+    @Test
+    fun `sequence text is not a name`() {
         assertEquals(listOf("node:WEB", "node:MGC", "node:User", "node:Bus"), names("a.mermaid", sequence))
     }
 
-    fun `test state`() = check(
+    @Test
+    fun `state`() = check(
         "a.mmd" to
             "---\ntitle: Content page life cycle\n---\nstateDiagram-v2\n    IN_DESIGN --> [*] : DELETE /{id}\n    state <def>if_activation <<choice>>\n    [*] --> IN_DESIGN : POST /\n    IN_DESIGN --> <ref>if_activation : POST /{id}/publish\n",
     )
 
-    fun `test state front matter and labels are not names`() = assertEquals(
+    @Test
+    fun `state front matter and labels are not names`() = assertEquals(
         listOf("node:IN_DESIGN", "node:ACTIVE", "node:Moving"),
         names(
             "a.mmd",

@@ -4,12 +4,17 @@ import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LiteCorpus
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.io.File
 
 /** Real files (read-only, optional: the LITE_* variables). */
+@RunWith(JUnit4::class)
 class QmlCorpusTest : QmlTestCase() {
     /** LITE_QML_CORPUS=<dir>: every .qml / .qmltypes must parse. */
-    fun `test corpus parses`() {
+    @Test
+    fun `corpus parses`() {
         val dirs = LiteCorpus.dirs("LITE_QML_CORPUS", testRootDisposable) ?: return
         val files = LiteCorpus.files(
             dirs,
@@ -24,45 +29,51 @@ class QmlCorpusTest : QmlTestCase() {
         assertTrue(broken.size * 100 <= files.size)
     }
 
-    fun `test deeply nested objects`() {
+    @Test
+    fun `deeply nested objects`() {
         val depth = 20_000
         val file = myFixture.configureByText("Deep.qml", "Item { ".repeat(depth) + "}".repeat(depth))
         assertEquals("Item", (file as QmlFile).rootObject?.typeName)
     }
 
-    fun `test type description enum value`() = check(
+    @Test
+    fun `type description enum value`() = check(
         *shapes("Enum {"),
         "Main.qml" to "import Shapes\nShape { property int mode: Shape.<ref>On }",
     )
 
-    fun `test type description member from javascript`() = check(
+    @Test
+    fun `type description member from javascript`() = check(
         *gauges("Property {"),
         "Main.qml" to "import Gauges\nItem {\n  Gauge { id: gauge }\n  Item { width: gauge.<ref>level }\n}",
     )
 
-    fun `test type description method from javascript`() = check(
+    @Test
+    fun `type description method from javascript`() = check(
         *gauges("Method {"),
         "Main.qml" to "import Gauges\nItem {\n  Gauge { id: gauge }\n  Item { visible: gauge.<ref>reset() }\n}",
     )
 
-    fun `test type description property`() = check(
-        *shapes("Property { name: \"size\""),
-        "Main.qml" to "import Shapes\nShape { <ref>size: 1 }",
-    )
+    @Test
+    fun `type description property`() = check(*shapes("Property { name: \"size\""), "Main.qml" to "import Shapes\nShape { <ref>size: 1 }")
 
-    fun `test type description property change handler`() = check(
+    @Test
+    fun `type description property change handler`() = check(
         *gauges("Property {"),
         "Main.qml" to "import Gauges\nGauge { <ref>onLevelChanged: {} }",
     )
 
-    fun `test type description signal handler`() {
+    @Test
+    fun `type description signal handler`() {
         check(*gauges("Signal {"), "Main.qml" to "import Gauges\nGauge { <ref>onOverflowed: {} }")
     }
 
-    fun `test type description type`() = check(*gauges("Component {"), "Main.qml" to "import Gauges\nItem { <ref>Gauge {} }")
+    @Test
+    fun `type description type`() = check(*gauges("Component {"), "Main.qml" to "import Gauges\nItem { <ref>Gauge {} }")
 
     /** LITE_QML_PROJECT=<dir>: resolution rate of every QML name (types, bindings, JavaScript); LITE_SHOW=1 lists misses. */
-    fun `test whole project`() {
+    @Test
+    fun `whole project`() {
         val dir = System.getenv("LITE_QML_PROJECT")?.let(::File) ?: return
         VfsRootAccess.allowRootAccess(testRootDisposable, dir.path)
         val files = dir.walkTopDown().filter { (it.isFile && it.extension in setOf("qml", "js")) || it.name == "qmldir" }.toList()

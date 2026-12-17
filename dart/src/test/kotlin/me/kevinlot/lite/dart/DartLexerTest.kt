@@ -1,8 +1,14 @@
 package me.kevinlot.lite.dart
 
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
+
 /** File types and the lexer. */
+@RunWith(JUnit4::class)
 class DartLexerTest : DartTestCase() {
-    fun `test lexer colors`() {
+    @Test
+    fun `lexer colors`() {
         myFixture.configureByText("a.dart", "/// doc\nclass A { final x = 'a \$b'; } // end")
         val highlighter = DartSyntaxHighlighter()
         val lexer = highlighter.highlightingLexer.apply { start(myFixture.file.text) }

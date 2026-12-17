@@ -7,9 +7,14 @@ import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.formats.infra.Hcl
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
+@RunWith(JUnit4::class)
 class FmtIdeTest : BasePlatformTestCase() {
-    fun `test each file type of lite has an icon`() {
+    @Test
+    fun `each file type of lite has an icon`() {
         val types = FileTypeManager.getInstance().registeredFileTypes.filter { it.javaClass.name.startsWith("me.kevinlot.lite.") }
         assertTrue("no file type of Lite: $types", types.size > 30)
         // a file type with no icon shifts its name in the project tree
@@ -19,7 +24,8 @@ class FmtIdeTest : BasePlatformTestCase() {
         assertSame(AllIcons.FileTypes.Text, LogFileType.icon)
     }
 
-    fun `test each format pairs its own braces`() {
+    @Test
+    fun `each format pairs its own braces`() {
         val matcher = LanguageBraceMatching.INSTANCE.forLanguage(Hcl.language)
         val pairs = matcher.pairs.map { it.leftBraceType to it.rightBraceType }
         val expected = listOf(Cat.LBRACE to Cat.RBRACE, Cat.LBRACKET to Cat.RBRACKET, Cat.LPAREN to Cat.RPAREN)
@@ -28,7 +34,8 @@ class FmtIdeTest : BasePlatformTestCase() {
         assertEquals(3, matcher.getCodeConstructStart(null, 3))
     }
 
-    fun `test find usages takes declarations only, and names their kind`() {
+    @Test
+    fun `find usages takes declarations only, and names their kind`() {
         val file = myFixture.configureByText("Makefile", "build:\n\techo hi\n\nall: build\n")
         val words = PsiTreeUtil.findChildrenOfType(file, FmtWord::class.java)
         val provider = LanguageFindUsages.INSTANCE.forLanguage(file.language)

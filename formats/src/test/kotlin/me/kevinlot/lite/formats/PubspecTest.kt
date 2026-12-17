@@ -1,5 +1,10 @@
 package me.kevinlot.lite.formats
 
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
+
+@RunWith(JUnit4::class)
 class PubspecTest : FmtTestCase() {
     private val pubspec = """
         name: app
@@ -32,21 +37,29 @@ class PubspecTest : FmtTestCase() {
                   weight: 400
     """
 
-    fun `test asset file`() = target("assets/logo.png", "- <ref>assets/logo.png")
+    @Test
+    fun `asset file`() = target("assets/logo.png", "- <ref>assets/logo.png")
 
-    fun `test asset folder`() = target("assets/icons/add.svg", "- <ref>assets/icons/")
+    @Test
+    fun `asset folder`() = target("assets/icons/add.svg", "- <ref>assets/icons/")
 
-    fun `test asset with flavors`() = target("assets/dev.json", "- path: <ref>assets/dev.json")
+    @Test
+    fun `asset with flavors`() = target("assets/dev.json", "- path: <ref>assets/dev.json")
 
-    fun `test font asset`() = target("fonts/mono.ttf", "- asset: <ref>fonts/mono.ttf")
+    @Test
+    fun `font asset`() = target("fonts/mono.ttf", "- asset: <ref>fonts/mono.ttf")
 
-    fun `test path dependency`() = target("packages/shapes/pubspec.yaml", "path: <ref>packages/shapes")
+    @Test
+    fun `path dependency`() = target("packages/shapes/pubspec.yaml", "path: <ref>packages/shapes")
 
-    fun `test quoted path with a comment`() = target("tools/pubspec.yaml", "path: '<ref>./tools'")
+    @Test
+    fun `quoted path with a comment`() = target("tools/pubspec.yaml", "path: '<ref>./tools'")
 
-    fun `test quoted workspace member`() = target("packages/colors/pubspec.yaml", "- \"<ref>packages/colors\"")
+    @Test
+    fun `quoted workspace member`() = target("packages/colors/pubspec.yaml", "- \"<ref>packages/colors\"")
 
-    fun `test what is no path`() {
+    @Test
+    fun `what is no path`() {
         val paths = Fmt.links(myFixture.configureByText("pubspec.yaml", pubspec.trimIndent())).paths.map { it.path }
         assertEquals(
             listOf(
@@ -64,7 +77,8 @@ class PubspecTest : FmtTestCase() {
         assertEmpty(Fmt.links(myFixture.configureByText("other.yaml", pubspec.trimIndent())).paths)
     }
 
-    fun `test workspace member`() = target("packages/shapes/pubspec.yaml", "- <ref>packages/shapes")
+    @Test
+    fun `workspace member`() = target("packages/shapes/pubspec.yaml", "- <ref>packages/shapes")
 
     private fun target(
         file: String,

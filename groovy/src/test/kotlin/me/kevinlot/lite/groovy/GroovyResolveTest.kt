@@ -3,183 +3,249 @@ package me.kevinlot.lite.groovy
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.parses
 import me.kevinlot.lite.core.referenceAt
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.io.File
 
 /** Ctrl/Cmd+Click: what each reference resolves to. */
+@RunWith(JUnit4::class)
 class GroovyResolveTest : GroovyTestCase() {
-    fun `test a name that is not called is no step`() {
+    @Test
+    fun `a name that is not called is no step`() {
         myFixture.addFileToProject("vars/deployApp.groovy", "def call() { }")
         unresolved("println <ref>deployApp")
     }
 
-    fun `test another package is not visible without an import`() {
+    @Test
+    fun `another package is not visible without an import`() {
         myFixture.addFileToProject("src/com/acme/Deployer.groovy", "package com.acme\nclass Deployer { }")
         unresolved("new <ref>Deployer()")
     }
 
-    fun `test apply from`() = resolve.toFile(
+    @Test
+    fun `apply from`() = resolve.toFile(
         "gradle/lint.gradle",
         "gradle/lint.gradle" to "task lint { }",
         "build.gradle" to "apply from: '<ref>gradle/lint.gradle'",
     )
 
-    fun `test apply plugin is no path`() {
+    @Test
+    fun `apply plugin is no path`() {
         val file = parses("build.gradle", "apply plugin: 'java'\nprintln 'x.gradle'")
         assertEmpty(PsiTreeUtil.findChildrenOfType(file, GroovyLiteral::class.java).flatMap { it.references.toList() })
     }
 
-    fun `test argument count never drops every candidate`() = one("def <def>f(a) { }\n<ref>f(1, 2, 3)")
+    @Test
+    fun `argument count never drops every candidate`() = one("def <def>f(a) { }\n<ref>f(1, 2, 3)")
 
-    fun `test binding`() = one("<def>version = '1.0'\nprintln <ref>version")
+    @Test
+    fun `binding`() = one("<def>version = '1.0'\nprintln <ref>version")
 
-    fun `test binding assigned in a closure`() = one("node {\n  <def>TAG = sh(script: 'git describe')\n}\necho \"\$<ref>TAG\"")
+    @Test
+    fun `binding assigned in a closure`() = one("node {\n  <def>TAG = sh(script: 'git describe')\n}\necho \"\$<ref>TAG\"")
 
-    fun `test call prefers a method over a field`() = one("class A {\n  def run\n  def <def>run() { }\n  def go() { <ref>run() }\n}")
+    @Test
+    fun `call prefers a method over a field`() = one("class A {\n  def run\n  def <def>run() { }\n  def go() { <ref>run() }\n}")
 
-    fun `test catch parameter`() = one("try { } catch (Exception <def>e) { println <ref>e }")
+    @Test
+    fun `catch parameter`() = one("try { } catch (Exception <def>e) { println <ref>e }")
 
-    fun `test class as a type`() = one("class <def>Point { }\n<ref>Point origin = null")
+    @Test
+    fun `class as a type`() = one("class <def>Point { }\n<ref>Point origin = null")
 
-    fun `test class in generics`() = one("class <def>Point { }\nList<<ref>Point> points = []")
+    @Test
+    fun `class in generics`() = one("class <def>Point { }\nList<<ref>Point> points = []")
 
-    fun `test class in the same file`() = one("class <def>Point { }\ndef p = new <ref>Point()")
+    @Test
+    fun `class in the same file`() = one("class <def>Point { }\ndef p = new <ref>Point()")
 
-    fun `test classic for variable`() = one("for (int <def>i = 0; i < 3; i++) { println <ref>i }")
+    @Test
+    fun `classic for variable`() = one("for (int <def>i = 0; i < 3; i++) { println <ref>i }")
 
-    fun `test closure inside a string`() = one("def xs = []\nprintln \"\${xs.collect { <def>v -> <ref>v * 2 }}\"")
+    @Test
+    fun `closure inside a string`() = one("def xs = []\nprintln \"\${xs.collect { <def>v -> <ref>v * 2 }}\"")
 
-    fun `test closure parameter`() = one("[1].each { <def>n -> println <ref>n }")
+    @Test
+    fun `closure parameter`() = one("[1].each { <def>n -> println <ref>n }")
 
-    fun `test declared variable is no binding`() = one("def <def>x = 1\n<ref>x = 2")
+    @Test
+    fun `declared variable is no binding`() = one("def <def>x = 1\n<ref>x = 2")
 
-    fun `test enum constant`() = one("enum Color { RED, <def>GREEN }\ndef c = Color.<ref>GREEN")
+    @Test
+    fun `enum constant`() = one("enum Color { RED, <def>GREEN }\ndef c = Color.<ref>GREEN")
 
-    fun `test field declared after the method`() = one("class A {\n  def get() { <ref>cache }\n  private Map <def>cache = [:]\n}")
+    @Test
+    fun `field declared after the method`() = one("class A {\n  def get() { <ref>cache }\n  private Map <def>cache = [:]\n}")
 
-    fun `test field through implicit this`() = one("class A {\n  int <def>count\n  def inc() { <ref>count++ }\n}")
+    @Test
+    fun `field through implicit this`() = one("class A {\n  int <def>count\n  def inc() { <ref>count++ }\n}")
 
-    fun `test field through this`() = one("class A {\n  int <def>count\n  A(int count) { this.<ref>count = count }\n}")
+    @Test
+    fun `field through this`() = one("class A {\n  int <def>count\n  A(int count) { this.<ref>count = count }\n}")
 
-    fun `test for in variable`() = one("for (<def>item in [1, 2]) { println <ref>item }")
+    @Test
+    fun `for in variable`() = one("for (<def>item in [1, 2]) { println <ref>item }")
 
-    fun `test fully qualified class`() = check(
+    @Test
+    fun `fully qualified class`() = check(
         "src/com/acme/Deployer.groovy" to "package com.acme\nclass <def>Deployer { }",
         "main.groovy" to "def d = new com.acme.<ref>Deployer()",
     )
 
-    fun `test implicit it`() = one("[1].each <def>{ println <ref>it }")
+    @Test
+    fun `implicit it`() = one("[1].each <def>{ println <ref>it }")
 
-    fun `test implicit it of the outer closure`() = one("[1].each <def>{ [2].each { x -> println <ref>it } }")
+    @Test
+    fun `implicit it of the outer closure`() = one("[1].each <def>{ [2].each { x -> println <ref>it } }")
 
-    fun `test import alias`() = check(
+    @Test
+    fun `import alias`() = check(
         "src/com/acme/Deployer.groovy" to "package com.acme\nclass <def>Deployer { }",
         "main.groovy" to "import com.acme.Deployer as D\nnew <ref>D()",
     )
 
-    fun `test import statement`() = check(
+    @Test
+    fun `import statement`() = check(
         "src/com/acme/Deployer.groovy" to "package com.acme\nclass <def>Deployer { }",
         "main.groovy" to "import com.acme.<ref>Deployer",
     )
 
-    fun `test imported class`() = check(
+    @Test
+    fun `imported class`() = check(
         "src/com/acme/Deployer.groovy" to "package com.acme\nclass <def>Deployer { }",
         "main.groovy" to "import com.acme.Deployer\nnew <ref>Deployer()",
     )
 
-    fun `test inherited member across files`() = check(
+    @Test
+    fun `inherited member across files`() = check(
         "src/com/acme/Base.groovy" to "package com.acme\nclass Base { def <def>log(m) { } }",
         "src/com/acme/Job.groovy" to "package com.acme\nclass Job extends Base { def run() { <ref>log 'x' } }",
     )
 
-    fun `test inherited method`() = one("class Base { def <def>log(m) { } }\nclass A extends Base { def run() { <ref>log('x') } }")
+    @Test
+    fun `inherited method`() = one("class Base { def <def>log(m) { } }\nclass A extends Base { def run() { <ref>log('x') } }")
 
-    fun `test it inside a string is that of the closure`() = one("list.collect <def>{ \"at \${<ref>it.name}\" }")
+    @Test
+    fun `it inside a string is that of the closure`() = one("list.collect <def>{ \"at \${<ref>it.name}\" }")
 
-    fun `test lambda parameter`() = one("def f = (<def>a, b) -> <ref>a + b")
+    @Test
+    fun `lambda parameter`() = one("def f = (<def>a, b) -> <ref>a + b")
 
-    fun `test later assignment refers to the first`() = one("<def>count = 0\n<ref>count = count + 1")
+    @Test
+    fun `later assignment refers to the first`() = one("<def>count = 0\n<ref>count = count + 1")
 
-    fun `test load`() = resolve.toFile(
+    @Test
+    fun `load`() = resolve.toFile(
         "ci/deploy.groovy",
         "ci/deploy.groovy" to "def run() { }",
         "Jenkinsfile" to "def d = load '<ref>ci/deploy.groovy'",
     )
 
-    fun `test load relative to the file`() = resolve.toFile(
+    @Test
+    fun `load relative to the file`() = resolve.toFile(
         "ci/deploy.groovy",
         "ci/deploy.groovy" to "def run() { }",
         "ci/main.groovy" to "load('<ref>deploy.groovy')",
     )
 
-    fun `test local`() = one("def <def>x = 1\nprintln <ref>x")
+    @Test
+    fun `local`() = one("def <def>x = 1\nprintln <ref>x")
 
-    fun `test local after a label`() = one("def test() {\n  given:\n  def <def>x = 1\n  expect:\n  <ref>x == 1\n}")
+    @Test
+    fun `local after a label`() = one("def test() {\n  given:\n  def <def>x = 1\n  expect:\n  <ref>x == 1\n}")
 
-    fun `test local declared after the use is not visible`() = unresolved("def f = { <ref>later }\nf()\nif (true) { def later = 1 }")
+    @Test
+    fun `local declared after the use is not visible`() = unresolved("def f = { <ref>later }\nf()\nif (true) { def later = 1 }")
 
-    fun `test local is not visible in its own initializer`() = one("def <def>x = 1\nif (x) { def x = <ref>x + 1 }")
+    @Test
+    fun `local is not visible in its own initializer`() = one("def <def>x = 1\nif (x) { def x = <ref>x + 1 }")
 
-    fun `test local method wins over a step`() = check(
+    @Test
+    fun `local method wins over a step`() = check(
         "vars/build.groovy" to "def call() { }",
         "Jenkinsfile" to "def <def>build() { }\n<ref>build()",
     )
 
-    fun `test member of a declared type`() = one("class P { def <def>move() { } }\nP p = make()\np.<ref>move()")
+    @Test
+    fun `member of a declared type`() = one("class P { def <def>move() { } }\nP p = make()\np.<ref>move()")
 
-    fun `test member of a new expression`() = one("class P { int <def>x }\ndef p = new P()\nprintln p.<ref>x")
+    @Test
+    fun `member of a new expression`() = one("class P { int <def>x }\ndef p = new P()\nprintln p.<ref>x")
 
-    fun `test member of a typed field`() {
+    @Test
+    fun `member of a typed field`() {
         one("class P { int <def>x }\nclass A {\n  P origin\n  def show() { origin.<ref>x + this.origin.x }\n}")
     }
 
-    fun `test member of a typed parameter`() = one("class P { int <def>x }\ndef show(P p) { p?.<ref>x }")
+    @Test
+    fun `member of a typed parameter`() = one("class P { int <def>x }\ndef show(P p) { p?.<ref>x }")
 
-    fun `test member of an imported class`() = check(
+    @Test
+    fun `member of an imported class`() = check(
         "src/com/acme/Deployer.groovy" to "package com.acme\nclass Deployer { def <def>deploy(env) { } }",
         "main.groovy" to "import com.acme.Deployer\ndef d = new Deployer()\nd.<ref>deploy('prod')",
     )
 
-    fun `test member of an untyped value is unresolved`() = unresolved("class P { int x }\ndef p = make()\np.<ref>x")
+    @Test
+    fun `member of an untyped value is unresolved`() = unresolved("class P { int x }\ndef p = make()\np.<ref>x")
 
-    fun `test member through a declared return type`() = one("class P { int <def>x }\nP make() { new P() }\nmake().<ref>x")
+    @Test
+    fun `member through a declared return type`() = one("class P { int <def>x }\nP make() { new P() }\nmake().<ref>x")
 
-    fun `test method of a trait`() {
+    @Test
+    fun `method of a trait`() {
         one("trait Named { String <def>label() { 'n' } }\nclass A implements Named { def run() { <ref>label() } }")
     }
 
-    fun `test method of the class`() = one("class A {\n  def <def>helper() { }\n  def run() { <ref>helper() }\n}")
+    @Test
+    fun `method of the class`() = one("class A {\n  def <def>helper() { }\n  def run() { <ref>helper() }\n}")
 
-    fun `test method of the outer class`() = one("class A {\n  def <def>helper() { }\n  class B { def run() { <ref>helper() } }\n}")
+    @Test
+    fun `method of the outer class`() = one("class A {\n  def <def>helper() { }\n  class B { def run() { <ref>helper() } }\n}")
 
-    fun `test method pointer`() = one("class P { def <def>move() { } }\nP p = new P()\ndef m = p.&<ref>move")
+    @Test
+    fun `method pointer`() = one("class P { def <def>move() { } }\nP p = new P()\ndef m = p.&<ref>move")
 
-    fun `test multiple assignment`() = one("def (a, <def>b) = [1, 2]\nprintln a + <ref>b")
+    @Test
+    fun `multiple assignment`() = one("def (a, <def>b) = [1, 2]\nprintln a + <ref>b")
 
-    fun `test name inside a string`() = one("def <def>who = 'x'\nprintln \"hi \$<ref>who\"")
+    @Test
+    fun `name inside a string`() = one("def <def>who = 'x'\nprintln \"hi \$<ref>who\"")
 
-    fun `test name inside a string expression`() = one("def <def>who = 'x'\nprintln \"hi \${<ref>who.size()}\"")
+    @Test
+    fun `name inside a string expression`() = one("def <def>who = 'x'\nprintln \"hi \${<ref>who.size()}\"")
 
-    fun `test named argument label is no reference`() {
+    @Test
+    fun `named argument label is no reference`() {
         val file = parses("a.groovy", "def name = 1\nfoo(name: 2)")
         assertEquals(listOf("foo"), PsiTreeUtil.findChildrenOfType(file, GroovyNameRef::class.java).map { it.text })
     }
 
-    fun `test named arguments count as one map`() = one("def f() { }\ndef <def>f(Map args) { }\n<ref>f name: 'x', size: 2")
+    @Test
+    fun `named arguments count as one map`() = one("def f() { }\ndef <def>f(Map args) { }\n<ref>f name: 'x', size: 2")
 
-    fun `test nested class`() = one("class A {\n  static class <def>Builder { }\n  def make() { new <ref>Builder() }\n}")
+    @Test
+    fun `nested class`() = one("class A {\n  static class <def>Builder { }\n  def make() { new <ref>Builder() }\n}")
 
-    fun `test overload by argument count`() = one("def f(a) { }\ndef <def>f(a, b) { }\n<ref>f(1, 2)")
+    @Test
+    fun `overload by argument count`() = one("def f(a) { }\ndef <def>f(a, b) { }\n<ref>f(1, 2)")
 
-    fun `test parameter`() = one("def greet(String <def>who, int n) {\n  return 'hi ' + <ref>who\n}")
+    @Test
+    fun `parameter`() = one("def greet(String <def>who, int n) {\n  return 'hi ' + <ref>who\n}")
 
-    fun `test parameter default sees an earlier parameter`() = one("def f(<def>a, b = <ref>a) { b }")
+    @Test
+    fun `parameter default sees an earlier parameter`() = one("def f(<def>a, b = <ref>a) { b }")
 
-    fun `test parameter shadows a field`() = one("class A {\n  int n\n  def set(int <def>n) { this.n = <ref>n }\n}")
+    @Test
+    fun `parameter shadows a field`() = one("class A {\n  int n\n  def set(int <def>n) { this.n = <ref>n }\n}")
 
-    fun `test path inside a string`() = one("class P { String <def>name }\nP p = new P()\nprintln \"hi \$p.<ref>name!\"")
+    @Test
+    fun `path inside a string`() = one("class P { String <def>name }\nP p = new P()\nprintln \"hi \$p.<ref>name!\"")
 
     /** What `playground/README.md` promises for `playground/pipeline`. */
-    fun `test playground sample`() {
+    @Test
+    fun `playground sample`() {
         val root = File("../playground/pipeline")
         root.walkTopDown().filter { it.isFile }.forEach { myFixture.addFileToProject(it.relativeTo(root).path, it.readText()) }
 
@@ -206,77 +272,101 @@ class GroovyResolveTest : GroovyTestCase() {
         assertEquals("Release.groovy: private boolean snapshot() {", target("src/playground/ci/Release.groovy", "snapshot()"))
     }
 
-    fun `test property read through its getter`() = one("class P { String <def>getName() { 'p' } }\nP p = new P()\np.<ref>name")
+    @Test
+    fun `property read through its getter`() = one("class P { String <def>getName() { 'p' } }\nP p = new P()\np.<ref>name")
 
-    fun `test qualified nested class`() = one("class A { static class <def>Builder { } }\ndef b = new A.<ref>Builder()")
+    @Test
+    fun `qualified nested class`() = one("class A { static class <def>Builder { } }\ndef b = new A.<ref>Builder()")
 
-    fun `test resource variable`() = one("try (def <def>r = open()) { <ref>r.read() }")
+    @Test
+    fun `resource variable`() = one("try (def <def>r = open()) { <ref>r.read() }")
 
-    fun `test same package`() = check(
+    @Test
+    fun `same package`() = check(
         "src/com/acme/Deployer.groovy" to "package com.acme\nclass <def>Deployer { }",
         "src/com/acme/Main.groovy" to "package com.acme\nclass Main { <ref>Deployer d }",
     )
 
-    fun `test script method`() = one("def <def>build(target) { }\n<ref>build('x')")
+    @Test
+    fun `script method`() = one("def <def>build(target) { }\n<ref>build('x')")
 
-    fun `test script method declared later`() = one("<ref>build 'x'\nvoid <def>build(String target) { }")
+    @Test
+    fun `script method declared later`() = one("<ref>build 'x'\nvoid <def>build(String target) { }")
 
-    fun `test script variable used in a method declared before`() {
+    @Test
+    fun `script variable used in a method declared before`() {
         one("def use() { <ref>config }\n@groovy.transform.Field def <def>config = [:]")
     }
 
-    fun `test second variable of a declaration`() = one("int a = 1, <def>b = 2\nprintln <ref>b")
+    @Test
+    fun `second variable of a declaration`() = one("int a = 1, <def>b = 2\nprintln <ref>b")
 
-    fun `test shadowing in a nested block`() = one("def x = 1\nif (true) {\n  def <def>x = 2\n  println <ref>x\n}")
+    @Test
+    fun `shadowing in a nested block`() = one("def x = 1\nif (true) {\n  def <def>x = 2\n  println <ref>x\n}")
 
-    fun `test star import`() = check(
+    @Test
+    fun `star import`() = check(
         "src/com/acme/Deployer.groovy" to "package com.acme\nclass <def>Deployer { }",
         "main.groovy" to "import com.acme.*\n<ref>Deployer d = null",
     )
 
-    fun `test static import`() = check(
+    @Test
+    fun `static import`() = check(
         "src/com/acme/Util.groovy" to "package com.acme\nclass Util { static def <def>slug(s) { s } }",
         "main.groovy" to "import static com.acme.Util.slug\n<ref>slug('A b')",
     )
 
-    fun `test static member`() = one("class U { static def <def>trim(s) { s } }\nU.<ref>trim(' x ')")
+    @Test
+    fun `static member`() = one("class U { static def <def>trim(s) { s } }\nU.<ref>trim(' x ')")
 
-    fun `test static star import`() = check(
+    @Test
+    fun `static star import`() = check(
         "src/com/acme/Util.groovy" to "package com.acme\nclass Util { static final int <def>LIMIT = 3 }",
         "main.groovy" to "import static com.acme.Util.*\nprintln <ref>LIMIT",
     )
 
-    fun `test step chooses the call method by argument count`() = check(
+    @Test
+    fun `step chooses the call method by argument count`() = check(
         "vars/notify.groovy" to "def call() { }\ndef <def>call(String message) { }",
         "Jenkinsfile" to "<ref>notify('done')",
     )
 
-    fun `test step with a call method`() = check(
+    @Test
+    fun `step with a call method`() = check(
         "vars/deployApp.groovy" to "def <def>call(Map args) { echo args.env }",
         "Jenkinsfile" to "node { <ref>deployApp env: 'prod' }",
     )
 
-    fun `test step without a call method`() = resolve.toFile(
+    @Test
+    fun `step without a call method`() = resolve.toFile(
         "vars/settings.groovy",
         "vars/settings.groovy" to "class X { }",
         "Jenkinsfile" to "<ref>settings()",
     )
 
-    fun `test super`() = one("class Base { def <def>run() { } }\nclass A extends Base { def run() { super.<ref>run() } }")
+    @Test
+    fun `super`() = one("class Base { def <def>run() { } }\nclass A extends Base { def run() { super.<ref>run() } }")
 
-    fun `test this in a script`() = one("def <def>helper() { }\nthis.<ref>helper()")
+    @Test
+    fun `this in a script`() = one("def <def>helper() { }\nthis.<ref>helper()")
 
-    fun `test trailing closure counts as an argument`() = one("def f(a) { }\ndef <def>f(a, Closure body) { }\n<ref>f(1) { }")
+    @Test
+    fun `trailing closure counts as an argument`() = one("def f(a) { }\ndef <def>f(a, Closure body) { }\n<ref>f(1) { }")
 
-    fun `test typed closure parameter`() = one("def add = { int p, int <def>q -> p + <ref>q }")
+    @Test
+    fun `typed closure parameter`() = one("def add = { int p, int <def>q -> p + <ref>q }")
 
-    fun `test typed for variable`() = one("for (String <def>s : names) println <ref>s")
+    @Test
+    fun `typed for variable`() = one("for (String <def>s : names) println <ref>s")
 
-    fun `test typed local`() = one("String <def>name = 'a'\nprintln(<ref>name)")
+    @Test
+    fun `typed local`() = one("String <def>name = 'a'\nprintln(<ref>name)")
 
-    fun `test unknown name`() = unresolved("println <ref>env")
+    @Test
+    fun `unknown name`() = unresolved("println <ref>env")
 
-    fun `test variable named after a contextual keyword`() = one("def <def>record = 1\ndef var = 2\nprintln <ref>record + var")
+    @Test
+    fun `variable named after a contextual keyword`() = one("def <def>record = 1\ndef var = 2\nprintln <ref>record + var")
 
     private fun unresolved(code: String) = resolve.none("main.groovy" to code)
 }

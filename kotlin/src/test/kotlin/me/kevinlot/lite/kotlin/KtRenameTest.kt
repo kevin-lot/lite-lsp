@@ -2,12 +2,17 @@ package me.kevinlot.lite.kotlin
 
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** Rename. */
+@RunWith(JUnit4::class)
 class KtRenameTest : LightJavaCodeInsightFixtureTestCase() {
     override fun getProjectDescriptor(): LightProjectDescriptor = JAVA_21
 
-    fun `test rename class across files and imports`() {
+    @Test
+    fun `rename class across files and imports`() {
         myFixture.addFileToProject("lib/Thing.kt", "package lib\nclass Thing")
         myFixture.addFileToProject("app/Main.kt", "package app\nimport lib.Thing\nfun f(t: Thing) = Thing()")
         myFixture.configureFromTempProjectFile("lib/Thing.kt")
@@ -17,19 +22,22 @@ class KtRenameTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals("package app\nimport lib.Item\nfun f(t: Item) = Item()", main)
     }
 
-    fun `test rename function`() {
+    @Test
+    fun `rename function`() {
         myFixture.configureByText("a.kt", "fun gre<caret>et() {}\nfun f() { greet(); ::greet }")
         myFixture.renameElementAtCaret("hello")
         myFixture.checkResult("fun hello() {}\nfun f() { hello(); ::hello }")
     }
 
-    fun `test rename local keeps shadowed`() {
+    @Test
+    fun `rename local keeps shadowed`() {
         myFixture.configureByText("a.kt", "fun f() { val x<caret> = 1; println(x); run { val x = 2; x } }")
         myFixture.renameElementAtCaret("y")
         myFixture.checkResult("fun f() { val y = 1; println(y); run { val x = 2; x } }")
     }
 
-    fun `test rename property used through receiver and named argument`() {
+    @Test
+    fun `rename property used through receiver and named argument`() {
         myFixture.configureByText(
             "a.kt",
             "class A(val coun<caret>t: Int) { fun twice() = count * 2 }\nfun f(a: A) = a.count + A(count = 1).count",

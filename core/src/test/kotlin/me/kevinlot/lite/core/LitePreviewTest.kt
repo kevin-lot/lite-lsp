@@ -10,13 +10,18 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import javax.swing.JComponent
 import javax.swing.JLabel
 
+@RunWith(JUnit4::class)
 class LitePreviewTest : BasePlatformTestCase() {
-    fun `test a closed preview shows no page`() {
+    @Test
+    fun `a closed preview shows no page`() {
         val file = myFixture.addFileToProject("a.txt", "one").virtualFile
         val document = checkNotNull(FileDocumentManager.getInstance().getDocument(file))
         val preview = TextPreviewEditor(file, document)
@@ -28,7 +33,8 @@ class LitePreviewTest : BasePlatformTestCase() {
         assertEquals("", preview.label.text)
     }
 
-    fun `test the page is made without a read action`() {
+    @Test
+    fun `the page is made without a read action`() {
         val file = myFixture.addFileToProject("a.txt", "one").virtualFile
         val editor = TextSplitEditorProvider().createEditor(project, file) as TextEditorWithPreview
         try {
@@ -40,7 +46,8 @@ class LitePreviewTest : BasePlatformTestCase() {
         }
     }
 
-    fun `test the preview follows the changes of the text`() {
+    @Test
+    fun `the preview follows the changes of the text`() {
         val file = myFixture.addFileToProject("a.txt", "one").virtualFile
         val provider = TextSplitEditorProvider()
         assertTrue(provider.accept(project, file))

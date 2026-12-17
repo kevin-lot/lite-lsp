@@ -8,34 +8,25 @@ import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.cargo.CargoWorkspace
 import me.kevinlot.lite.rust.cargo.CrateInfo
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.io.File
 
 /**
  * Resolution against the real standard library sources.
  * Needs RUST_SRC_LIBRARY=<sysroot>/lib/rustlib/src/rust/library (skipped otherwise).
  */
+@RunWith(JUnit4::class)
 class RsStdlibTest : BasePlatformTestCase() {
     private val library = System.getenv("RUST_SRC_LIBRARY")?.let(::File)?.takeIf { File(it, "std/src/lib.rs").exists() }
-
-    override fun setUp() {
-        super.setUp()
-        val lib = library ?: return
-        myFixture.testDataPath = lib.path
-        if (myFixture.findFileInTempDir("stdlib/std/src/lib.rs") == null) {
-            for (crate in listOf("std", "core", "alloc")) myFixture.copyDirectoryToProject("$crate/src", "stdlib/$crate/src")
-        }
-        val root = myFixture.tempDirFixture.getFile("")!!.url
-        myFixture.addFileToProject("demo/src/main.rs", "")
-        CargoProjects.getInstance(project).setWorkspaceForTests(
-            CargoWorkspace(listOf(CrateInfo("demo", "$root/demo/src/main.rs", emptyMap(), "2021", true)), emptyList(), "$root/stdlib"),
-        )
-    }
 
     /**
      * Share of the references of `alloc` that resolve, and how long it takes. `LITE_SHOW=1` lists the misses;
      * `LITE_RUST_TARGETS=<file>` writes every reference with its targets, to compare two versions with `diff`.
      */
-    fun `test alloc resolution rate`() {
+    @Test
+    fun `alloc resolution rate`() {
         if (library == null) return
         val root = myFixture.findFileInTempDir("stdlib/alloc/src")!!
         val files = mutableListOf<com.intellij.openapi.vfs.VirtualFile>()
@@ -59,30 +50,52 @@ class RsStdlibTest : BasePlatformTestCase() {
         assertTrue("$resolved/$total resolved", resolved * 100 >= total * 50)
     }
 
-    fun `test format result`() = check("fn main() { format!(\"x\").<ref>len(); }", "alloc/src/string.rs", "len")
+    @Test
+    fun `format result`() = check("fn main() { format!(\"x\").<ref>len(); }", "alloc/src/string.rs", "len")
 
-    fun `test HashMap get`() = check(
+    @Test
+    fun `HashMap get`() = check(
         "use std::collections::HashMap; fn main() { let m: HashMap<String, i32> = HashMap::new(); m.<ref>get(\"a\"); }",
         "std/src/collections/hash/map.rs",
         "get",
     )
 
-    fun `test HashMap import`() = check("use std::collections::<ref>HashMap;", "std/src/collections/hash/map.rs", "HashMap")
+    @Test
+    fun `HashMap import`() = check("use std::collections::<ref>HashMap;", "std/src/collections/hash/map.rs", "HashMap")
 
-    fun `test iterator adapter`() = check(
+    @Test
+    fun `iterator adapter`() = check(
         "fn main() { let v: Vec<i32> = Vec::new(); v.iter().<ref>map(|x| x); }",
         "core/src/iter/traits/iterator.rs",
         "map",
     )
 
-    fun `test Option method`() = check("fn main() { let o: Option<i32> = None; o.<ref>unwrap_or(0); }", "core/src/option.rs", "unwrap_or")
+    @Test
+    fun `Option method`() = check("fn main() { let o: Option<i32> = None; o.<ref>unwrap_or(0); }", "core/src/option.rs", "unwrap_or")
 
-    fun `test println macro`() = check("fn main() { <ref>println!(\"hi\"); }", "std/src/macros.rs", "println")
+    @Test
+    fun `println macro`() = check("fn main() { <ref>println!(\"hi\"); }", "std/src/macros.rs", "println")
 
-    fun `test Some from prelude`() = check("fn main() { let o = <ref>Some(1); }", "core/src/option.rs", "Some")
+    override fun setUp() {
+        super.setUp()
+        val lib = library ?: return
+        myFixture.testDataPath = lib.path
+        if (myFixture.findFileInTempDir("stdlib/std/src/lib.rs") == null) {
+            for (crate in listOf("std", "core", "alloc")) myFixture.copyDirectoryToProject("$crate/src", "stdlib/$crate/src")
+        }
+        val root = myFixture.tempDirFixture.getFile("")!!.url
+        myFixture.addFileToProject("demo/src/main.rs", "")
+        CargoProjects.getInstance(project).setWorkspaceForTests(
+            CargoWorkspace(listOf(CrateInfo("demo", "$root/demo/src/main.rs", emptyMap(), "2021", true)), emptyList(), "$root/stdlib"),
+        )
+    }
+
+    @Test
+    fun `Some from prelude`() = check("fn main() { let o = <ref>Some(1); }", "core/src/option.rs", "Some")
 
     /** Today's std must parse: lists the files that still contain a syntax error. */
-    fun `test stdlib parses`() {
+    @Test
+    fun `stdlib parses`() {
         if (library == null) return
         val root = myFixture.findFileInTempDir("stdlib")!!
         val files = mutableListOf<com.intellij.openapi.vfs.VirtualFile>()
@@ -103,20 +116,27 @@ class RsStdlibTest : BasePlatformTestCase() {
         assertTrue("${broken.size} files with errors:\n" + broken.take(30).joinToString("\n"), broken.size * 100 < files.size * 2)
     }
 
-    fun `test String deref to str`() = check("fn main() { let s = String::new(); s.<ref>trim(); }", "core/src/str/mod.rs", "trim")
+    @Test
+    fun `String deref to str`() = check("fn main() { let s = String::new(); s.<ref>trim(); }", "core/src/str/mod.rs", "trim")
 
-    fun `test String len`() = check("fn main() { let s = String::new(); s.<ref>len(); }", "alloc/src/string.rs", "len")
+    @Test
+    fun `String len`() = check("fn main() { let s = String::new(); s.<ref>len(); }", "alloc/src/string.rs", "len")
 
-    fun `test Vec deref to slice`() = check("fn main() { let v: Vec<i32> = Vec::new(); v.<ref>iter(); }", "core/src/slice/mod.rs", "iter")
+    @Test
+    fun `Vec deref to slice`() = check("fn main() { let v: Vec<i32> = Vec::new(); v.<ref>iter(); }", "core/src/slice/mod.rs", "iter")
 
-    fun `test vec macro then method`() = check("fn main() { let v = vec![1, 2]; v.<ref>len(); }", "alloc/src/vec/mod.rs", "len")
+    @Test
+    fun `vec macro then method`() = check("fn main() { let v = vec![1, 2]; v.<ref>len(); }", "alloc/src/vec/mod.rs", "len")
 
-    fun `test Vec new`() = check("fn main() { let v: Vec<i32> = Vec::<ref>new(); }", "alloc/src/vec/mod.rs", "new")
+    @Test
+    fun `Vec new`() = check("fn main() { let v: Vec<i32> = Vec::<ref>new(); }", "alloc/src/vec/mod.rs", "new")
 
-    fun `test Vec push`() = check("fn main() { let mut v: Vec<i32> = Vec::new(); v.<ref>push(1); }", "alloc/src/vec/mod.rs", "push")
+    @Test
+    fun `Vec push`() = check("fn main() { let mut v: Vec<i32> = Vec::new(); v.<ref>push(1); }", "alloc/src/vec/mod.rs", "push")
 
     /** Typing in a file must not re-resolve the standard library: warm resolution stays fast. */
-    fun `test warm resolution after edits`() {
+    @Test
+    fun `warm resolution after edits`() {
         if (library == null) return
         val code =
             "use std::collections::HashMap;\nfn main() {\n    let v: Vec<String> = Vec::new();\n" +

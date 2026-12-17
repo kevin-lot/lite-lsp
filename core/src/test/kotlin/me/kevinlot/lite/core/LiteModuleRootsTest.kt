@@ -4,11 +4,16 @@ import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
+@RunWith(JUnit4::class)
 class LiteModuleRootsTest : BasePlatformTestCase() {
     private val index get() = ProjectFileIndex.getInstance(project)
 
-    fun `test a folder of a build output without manifest is not excluded`() {
+    @Test
+    fun `a folder of a build output without manifest is not excluded`() {
         // playground/build holds the Makefile's common.mk: `build/` is only out next to a manifest that says so
         val mk = myFixture.addFileToProject("s/build/common.mk", "").virtualFile
         myFixture.addFileToProject("s/app/build.txt", "")
@@ -16,7 +21,8 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
         withRoots("s") { assertFalse(index.isExcluded(mk)) }
     }
 
-    fun `test a manifest inside a dependency or a build output gives no root`() {
+    @Test
+    fun `a manifest inside a dependency or a build output gives no root`() {
         // a crate packaged by `cargo package` into target/, a dependency under node_modules (the platform excludes it already)
         myFixture.addFileToProject("t/target/package/dep/build.txt", "")
         val dep = myFixture.addFileToProject("t/target/package/dep/out/a.txt", "").virtualFile
@@ -24,7 +30,8 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
         withRoots("t") { assertFalse(index.isExcluded(dep)) }
     }
 
-    fun `test a root marked by hand is kept as it is`() {
+    @Test
+    fun `a root marked by hand is kept as it is`() {
         myFixture.addFileToProject("r/build.txt", "")
         val code = myFixture.addFileToProject("r/src/a.txt", "").virtualFile
         val dir = myFixture.findFileInTempDir("r")
@@ -37,13 +44,15 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
         }
     }
 
-    fun `test folders that do not exist give no root`() {
+    @Test
+    fun `folders that do not exist give no root`() {
         val manifest = myFixture.addFileToProject("q/build.txt", "").virtualFile
         myFixture.addFileToProject("q/src/a.txt", "")
         assertEquals(listOf("SOURCE src"), TxtManifests().rootsBelow(manifest))
     }
 
-    fun `test package roots of generated code`() {
+    @Test
+    fun `package roots of generated code`() {
         myFixture.addFileToProject("g/generated/parser/me/x/P.java", "// header\npackage me.x;\nclass P {}")
         myFixture.addFileToProject("g/generated/lexer/me/y/_L.java", "package me.y;\nclass _L {}")
         myFixture.addFileToProject("g/generated/flat/F.java", "class F {}")
@@ -54,7 +63,8 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
         )
     }
 
-    fun `test roots of a manifest are added`() {
+    @Test
+    fun `roots of a manifest are added`() {
         myFixture.addFileToProject("p/build.txt", "")
         val code = myFixture.addFileToProject("p/src/a.txt", "").virtualFile
         val test = myFixture.addFileToProject("p/test/a.txt", "").virtualFile
@@ -70,7 +80,8 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
         }
     }
 
-    fun `test source sets of a JVM build`() {
+    @Test
+    fun `source sets of a JVM build`() {
         listOf(
             "main/kotlin",
             "main/java",

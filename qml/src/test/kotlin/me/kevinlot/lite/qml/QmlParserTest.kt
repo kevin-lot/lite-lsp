@@ -2,14 +2,20 @@ package me.kevinlot.lite.qml
 
 import me.kevinlot.lite.core.parses
 import me.kevinlot.lite.qml.resolve.QmlDirs
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** The parser: the tree of valid and broken code. */
+@RunWith(JUnit4::class)
 class QmlParserTest : QmlTestCase() {
-    fun `test an empty file has no element`() = listOf("Empty.qml", "empty.qmltypes").forEach { name ->
+    @Test
+    fun `an empty file has no element`() = listOf("Empty.qml", "empty.qmltypes").forEach { name ->
         assertEmpty(name, myFixture.configureByText(name, "").children.toList())
     }
 
-    fun `test parses qml`() = parses(
+    @Test
+    fun `parses qml`() = parses(
         "A.qml",
         """
         pragma Singleton
@@ -50,7 +56,8 @@ class QmlParserTest : QmlTestCase() {
     """,
     )
 
-    fun `test parses qmltypes`() = parses(
+    @Test
+    fun `parses qmltypes`() = parses(
         "plugins.qmltypes",
         """
         import QtQuick.tooling 1.2
@@ -68,7 +75,8 @@ class QmlParserTest : QmlTestCase() {
     """,
     )
 
-    fun `test qmldir lists types, singletons, imports and type descriptions`() {
+    @Test
+    fun `qmldir lists types, singletons, imports and type descriptions`() {
         val text =
             """
             module Listed

@@ -13,8 +13,12 @@ import me.kevinlot.lite.python.psi.PyClass
 import me.kevinlot.lite.python.psi.PyNamedDecl
 import me.kevinlot.lite.python.resolve.PyEnvironments
 import me.kevinlot.lite.python.resolve.PyProjectEnv
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** Inheritance: Go to Implementation, an override to what it overrides, usages and rename through the overrides. */
+@RunWith(JUnit4::class)
 class PyInheritanceTest : PyTestCase() {
     private val shapes =
         """
@@ -83,13 +87,15 @@ class PyInheritanceTest : PyTestCase() {
             def area(self): return 0
         """.trimIndent() + "\n"
 
-    fun `test click on an override goes to the base member`() {
+    @Test
+    fun `click on an override goes to the base member`() {
         myFixture.configureByText("a.py", "class A:\n    def run(self): pass\nclass B(A):\n    def ru<caret>n(self): pass\n")
         val targets = GotoDeclarationAction.findAllTargetElements(project, myFixture.editor, myFixture.caretOffset)
         assertEquals(listOf(0), targets.map { it.textOffset - "class A:\n    def ".length })
     }
 
-    fun `test dunder methods do not override`() {
+    @Test
+    fun `dunder methods do not override`() {
         setup()
         assertNull(file("impl.py").named("__init__").reference)
         myFixture.configureByText(
@@ -100,7 +106,8 @@ class PyInheritanceTest : PyTestCase() {
         myFixture.checkResult("class A:\n    def __repr__(self): return ''\nclass B(A):\n    def __str__(self): return 'b'\n")
     }
 
-    fun `test implementations of a class`() {
+    @Test
+    fun `implementations of a class`() {
         val expected = listOf(
             "class Aliased(Base)",
             "class Circle(pkg.shapes.Shape, object, metaclass=type)",
@@ -112,7 +119,8 @@ class PyInheritanceTest : PyTestCase() {
         assertEquals(expected, implementations(setup().named("Shape")))
     }
 
-    fun `test implementations of a generic base and a protocol`() {
+    @Test
+    fun `implementations of a generic base and a protocol`() {
         val code =
             """
             from typing import Generic, Protocol, TypeVar
@@ -135,7 +143,8 @@ class PyInheritanceTest : PyTestCase() {
         assertEquals("size", all.last { it.name == "size" }.reference?.resolve()?.text)
     }
 
-    fun `test implementations of methods and attributes`() {
+    @Test
+    fun `implementations of methods and attributes`() {
         val base = setup()
         assertEquals(listOf("Circle", "Disc", "Square"), owners(DefinitionsScopedSearch.search(base.named("area")).findAll()))
         listOf("sides", "name", "unit", "make", "load", "__init__").forEach { name ->
@@ -144,7 +153,8 @@ class PyInheritanceTest : PyTestCase() {
         assertEquals(listOf("Disc"), owners(DefinitionsScopedSearch.search(file("impl.py").named("area", 1)).findAll()))
     }
 
-    fun `test multiple inheritance`() {
+    @Test
+    fun `multiple inheritance`() {
         val code =
             """
             class A:
@@ -164,7 +174,8 @@ class PyInheritanceTest : PyTestCase() {
         assertEquals(listOf("class C(A, B)"), implementations(all.first { it.name == "B" }))
     }
 
-    fun `test override points to the nearest base member`() {
+    @Test
+    fun `override points to the nearest base member`() {
         setup()
         val file = file("impl.py")
         assertEquals("Shape", owners(listOfNotNull(file.named("area").reference?.resolve())).single())
@@ -181,7 +192,8 @@ class PyInheritanceTest : PyTestCase() {
         assertNull(file.named("Square").reference)
     }
 
-    fun `test rename from an override renames the chain`() {
+    @Test
+    fun `rename from an override renames the chain`() {
         val before =
             """
             class A:
@@ -201,7 +213,8 @@ class PyInheritanceTest : PyTestCase() {
         myFixture.checkResult(before.replace("<caret>", "").replace("run", "start"))
     }
 
-    fun `test rename from the base renames the overrides`() {
+    @Test
+    fun `rename from the base renames the overrides`() {
         myFixture.addFileToProject("pkg/__init__.py", "")
         val use = myFixture.addFileToProject("impl.py", impl + "Square().area()\nDisc().area()\nSquare.sides\n")
         val base = myFixture.addFileToProject("pkg/shapes.py", shapes)
@@ -217,10 +230,9 @@ class PyInheritanceTest : PyTestCase() {
     }
 
     /** A member that overrides a library member (a venv): the rename starts from the project's member and leaves the library alone. */
-    fun `test rename of an override of a library member keeps the library`() {
-        PyEnvironments
-            .getInstance(project)
-            .setForTests(PyProjectEnv("/src/app", listOf("/src/app"), listOf("/src/app/.venv/site-packages")))
+    @Test
+    fun `rename of an override of a library member keeps the library`() {
+        PyEnvironments.getInstance(project).setForTests(PyProjectEnv("/src/app", listOf("/src/app/.venv/site-packages")))
         myFixture.addFileToProject("app/pyproject.toml", "")
         val library = myFixture.addFileToProject("app/.venv/site-packages/base.py", "class Base:\n    def run(self): pass\n")
         val venv = PsiTestUtil.addProjectLibrary(module, "venv", listOf(library.virtualFile.parent), emptyList())
@@ -236,7 +248,8 @@ class PyInheritanceTest : PyTestCase() {
         }
     }
 
-    fun `test usages of a base member include its overrides`() {
+    @Test
+    fun `usages of a base member include its overrides`() {
         val base = setup()
         val usages = ReferencesSearch.search(base.named("area")).findAll().map { it.element }
         assertEquals(listOf("Circle", "Square"), owners(usages))

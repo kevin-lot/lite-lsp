@@ -3,7 +3,11 @@ package me.kevinlot.lite.formats
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
+@RunWith(JUnit4::class)
 class BrunoTest : FmtTestCase() {
     private val request =
         """
@@ -24,32 +28,41 @@ class BrunoTest : FmtTestCase() {
         }
         """.trimIndent() + "\n"
 
-    fun `test a setter bruno does not have declares nothing`() = assertEmpty(targets(script("setGlobalVar"), "{{token}}"))
+    @Test
+    fun `a setter bruno does not have declares nothing`() = assertEmpty(targets(script("setGlobalVar"), "{{token}}"))
 
-    fun `test global environment variable set by a script`() {
+    @Test
+    fun `global environment variable set by a script`() {
         check("api/users.bru" to mark(script("setGlobalEnvVar"), "setGlobalEnvVar(\"|token\"", "{{^token}}"))
     }
 
-    fun `test line of a multi-line value is not a variable`() {
+    @Test
+    fun `line of a multi-line value is not a variable`() {
         val found = targets(request, "{{host}}")
         assertEquals(listOf(request.indexOf("host: example.com")), found.map { it.textOffset })
     }
 
-    fun `test local variable`() = check("api/users.bru" to mark(request, "@|token: res", "token={{^token}}"))
+    @Test
+    fun `local variable`() = check("api/users.bru" to mark(request, "@|token: res", "token={{^token}}"))
 
-    fun `test process environment variable`() = check(
+    @Test
+    fun `process environment variable`() = check(
         "api/.env" to "OTHER=1\n<def>API_KEY=secret\n",
         "api/bruno.json" to "{}",
         "api/users/list.bru" to request.replaceFirst("process.env.API_KEY", "process.env.<ref>API_KEY"),
     )
 
-    fun `test process environment variable without a dotenv file`() = assertEmpty(targets(request, "{{process.env.API_KEY}}"))
+    @Test
+    fun `process environment variable without a dotenv file`() = assertEmpty(targets(request, "{{process.env.API_KEY}}"))
 
-    fun `test quoted key`() = check("api/users.bru" to mark(request, "\"|api.key\": 12", "key={{^api.key}}"))
+    @Test
+    fun `quoted key`() = check("api/users.bru" to mark(request, "\"|api.key\": 12", "key={{^api.key}}"))
 
-    fun `test quoted key is colored as a key`() = assertToken(tokens("users.bru", "headers {\n  \"my key\": 1\n}\n"), Cat.KEY, "\"my key\"")
+    @Test
+    fun `quoted key is colored as a key`() = assertToken(tokens("users.bru", "headers {\n  \"my key\": 1\n}\n"), Cat.KEY, "\"my key\"")
 
-    fun `test variable set for the collection by a script`() {
+    @Test
+    fun `variable set for the collection by a script`() {
         check("api/users.bru" to mark(script("setCollectionVar"), "setCollectionVar(\"|token\"", "{{^token}}"))
     }
 

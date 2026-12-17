@@ -1,12 +1,17 @@
 package me.kevinlot.lite.shell
 
 import com.intellij.psi.PsiFileFactory
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.lang.management.ManagementFactory
 
 /** A hostile script must not freeze the IDE: each test fails while its flaw is there. */
+@RunWith(JUnit4::class)
 class ShSecurityTest : ShTestCase() {
     /** The parser must not read a command again for each `{`: the time would double every few braces. */
-    fun `test nested braces parse in linear time`() {
+    @Test
+    fun `nested braces parse in linear time`() {
         val times = listOf(12, 16).map { braces -> braces to parseMillis("echo " + "{".repeat(braces) + "\n") }
         assertTrue("CPU ms per number of braces: $times", times.all { it.second < 500 })
     }

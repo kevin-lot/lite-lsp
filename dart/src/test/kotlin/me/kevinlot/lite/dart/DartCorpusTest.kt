@@ -4,12 +4,17 @@ import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LiteCorpus
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.io.File
 
 /** Real files (read-only, optional: the LITE_* variables). */
+@RunWith(JUnit4::class)
 class DartCorpusTest : DartTestCase() {
     /** LITE_DART_CORPUS=<dir:dir>: every `.dart` file parses (at most 2% of the files with errors), and the share of names resolved. */
-    fun `test corpus`() {
+    @Test
+    fun `corpus`() {
         val roots = LiteCorpus.dirs("LITE_DART_CORPUS", testRootDisposable) ?: return
         val corpus = mutableListOf<File>()
         for (root in roots) {
@@ -61,7 +66,8 @@ class DartCorpusTest : DartTestCase() {
     }
 
     /** LITE_DART_SDK=<flutter root>: names of the real SDK and of Flutter, through the exports of `material.dart`. */
-    fun `test real sdk`() {
+    @Test
+    fun `real sdk`() {
         val flutter = System.getenv("LITE_DART_SDK")?.let(::File)?.canonicalFile ?: return
         VfsRootAccess.allowRootAccess(testRootDisposable, flutter.path)
         myFixture.addFileToProject(

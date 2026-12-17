@@ -7,18 +7,15 @@ import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.cargo.CargoWorkspace
 import me.kevinlot.lite.rust.cargo.CrateInfo
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** External crates: only what `cargo metadata` declares as dependencies of the current crate. */
+@RunWith(JUnit4::class)
 class RsCargoTest : BasePlatformTestCase() {
-    override fun tearDown() {
-        try {
-            CargoProjects.getInstance(project).setWorkspaceForTests(CargoWorkspace.EMPTY)
-        } finally {
-            super.tearDown()
-        }
-    }
-
-    fun `test a change at the workspace root reloads a workspace loaded from a member`() {
+    @Test
+    fun `a change at the workspace root reloads a workspace loaded from a member`() {
         val cargo = CargoProjects.getInstance(project)
         val stale = CargoProjects::class.java.getDeclaredMethod("staleKeys", Collection::class.java, Set::class.java)
         stale.isAccessible = true
@@ -41,7 +38,8 @@ class RsCargoTest : BasePlatformTestCase() {
         }
     }
 
-    fun `test a change or a delete of a member reloads the workspace that covers it`() {
+    @Test
+    fun `a change or a delete of a member reloads the workspace that covers it`() {
         val cargo = CargoProjects.getInstance(project)
         val stale = CargoProjects::class.java.getDeclaredMethod("staleKeys", Collection::class.java, Set::class.java)
         stale.isAccessible = true
@@ -67,7 +65,8 @@ class RsCargoTest : BasePlatformTestCase() {
         }
     }
 
-    fun `test a manifest that is gone takes its workspace away`() {
+    @Test
+    fun `a manifest that is gone takes its workspace away`() {
         val cargo = CargoProjects.getInstance(project)
         val fields = LiteEnvironments::class.java.declaredFields.associateBy { it.name }.onEach { it.value.isAccessible = true }
         val manifest = "/lite-gone/Cargo.toml"
@@ -83,18 +82,21 @@ class RsCargoTest : BasePlatformTestCase() {
         assertEmpty(cargo.workspace.crates)
     }
 
-    fun `test dependency is renamed with underscores`() {
+    @Test
+    fun `dependency is renamed with underscores`() {
         val (_, t) = setup("use my_dep::model::<ref>Thing; fn main() {}")
         assertTarget(t, "registry/my-dep/src/model.rs", "Thing")
     }
 
-    fun `test method of a dependency type`() {
+    @Test
+    fun `method of a dependency type`() {
         val (_, t) = setup("use my_dep::model::Thing; fn main() { let t = Thing; t.<ref>run(); }")
         assertTarget(t, "registry/my-dep/src/model.rs", "run")
     }
 
     /** `mod handler;` commented out in main.rs: the orphan file still sees the crate's dependencies. */
-    fun `test orphan file uses dependencies of its directory crate`() {
+    @Test
+    fun `orphan file uses dependencies of its directory crate`() {
         myFixture.addFileToProject("app/src/handler.rs", "use my_dep::model::Thing;")
         setup("fn main() {}")
         val file = myFixture.configureFromTempProjectFile("app/src/handler.rs")
@@ -102,12 +104,22 @@ class RsCargoTest : BasePlatformTestCase() {
         assertTarget(ref.multiResolve(false).mapNotNull { it.element }, "registry/my-dep/src/model.rs", "Thing")
     }
 
-    fun `test reexport from a transitive dependency`() {
+    @Test
+    fun `reexport from a transitive dependency`() {
         val (_, t) = setup("fn main() { let _: my_dep::<ref>Shared; }")
         assertTarget(t, "registry/other/src/lib.rs", "Shared")
     }
 
-    fun `test transitive dependency is not nameable directly`() {
+    override fun tearDown() {
+        try {
+            CargoProjects.getInstance(project).setWorkspaceForTests(CargoWorkspace.EMPTY)
+        } finally {
+            super.tearDown()
+        }
+    }
+
+    @Test
+    fun `transitive dependency is not nameable directly`() {
         val (_, t) = setup("fn main() { let _: other::<ref>Shared; }")
         assertEmpty(t)
     }

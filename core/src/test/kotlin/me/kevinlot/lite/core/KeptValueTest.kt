@@ -1,23 +1,28 @@
 package me.kevinlot.lite.core
 
-import junit.framework.TestCase
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
-class KeptValueTest : TestCase() {
-    fun `test a failure is not kept`() {
+class KeptValueTest {
+    @Test
+    fun `a failure is not kept`() {
         val kept = KeptValue<String>()
         assertNull(kept.get { null })
         assertEquals("found", kept.get { "found" })
     }
 
-    fun `test a found value is kept`() {
+    @Test
+    fun `a found value is kept`() {
         val kept = KeptValue<String>()
         kept.get { "first" }
         assertEquals("first", kept.get { error("it must not search again") })
     }
 
-    fun `test two threads search once`() {
+    @Test
+    fun `two threads search once`() {
         val kept = KeptValue<String>()
         val searches = AtomicInteger()
         val threads = (1..2).map {

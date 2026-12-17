@@ -27,12 +27,11 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * A Python project: its root ([LAYOUT]), its import roots (`root`, `root/src`) and its interpreter libraries.
- * The libraries are the `site-packages` of the venv (`.venv`, `venv`) and the standard library.
+ * A Python project: its root ([LAYOUT]) and its interpreter libraries: the `site-packages` of the venv (`.venv`,
+ * `venv`) and the standard library. Its source roots are not kept: a `src/` made after the load must count.
  */
 data class PyProjectEnv(
     val root: String,
-    val sourceRoots: List<String>,
     val libraryRoots: List<String>,
 )
 
@@ -105,15 +104,16 @@ class PyEnvironments(
     /** Roots whose environment a test set: a load never replaces it. */
     private val fixed = ConcurrentHashMap.newKeySet<String>()
 
-    /** The file system of each root, from its first file: `temp` in the tests. */
-    private val systems = ConcurrentHashMap<String, VirtualFileSystem>()
+    @TestOnly
+    override fun clearForTests() {
+        fixed.clear()
+        super.clearForTests()
+    }
 
-    /** The root of the project of [file]. It also records the file system that the load of the root reads. */
+    /** The root of the project of [file]. */
     override fun keyOf(file: VirtualFile): String? {
         if (file.extension != "py") return null
-        val root = projectRoot(file) ?: return null
-        systems.putIfAbsent(root, file.fileSystem)
-        return root
+        return projectRoot(file)
     }
 
     fun libraryPaths(): List<String> = loaded.values.flatMap { it.libraryRoots }.distinct()
@@ -128,25 +128,23 @@ class PyEnvironments(
         return runReadActionBlocking { LAYOUT.rootOf(project, file) }
     }
 
-    /** Reads the project at [key]: its `src/`, its venv and the standard library. */
+    /** Reads the project at [key]: its venv and the standard library. */
     override fun read(key: String): PyProjectEnv? {
         if (key in fixed) return null
-        val fs = systems[key] ?: LocalFileSystem.getInstance()
         val venv = listOf(".venv", "venv", "env").map { File(key, it) }.firstOrNull { File(it, "pyvenv.cfg").isFile }
         val site = venv?.let(::sitePackages).orEmpty()
         val stdlib = venv?.let(::venvStdlib) ?: systemStdlib.get(::findSystemStdlib)
-        val sources = sourceRoots(key, fs)
         LOG.info("lite: python project $key, venv=${venv?.name}, stdlib=$stdlib, ${site.size} site-packages")
         val libraries = site.map { it.path } + listOfNotNull(stdlib)
-        return PyProjectEnv(key, sources, libraries)
+        return PyProjectEnv(key, libraries)
     }
 
     /** Import roots for [file], in lookup order: project sources first, then venv, then stdlib. */
     fun rootsFor(file: VirtualFile?): List<String> {
         file ?: return emptyList()
         val root = projectRoot(file) ?: return emptyList()
-        val env = loaded[root] ?: return sourceRoots(root, file.fileSystem)
-        return env.sourceRoots + env.libraryRoots
+        val libraries = loaded[root]?.libraryRoots.orEmpty()
+        return sourceRoots(root, file.fileSystem) + libraries
     }
 
     @TestOnly

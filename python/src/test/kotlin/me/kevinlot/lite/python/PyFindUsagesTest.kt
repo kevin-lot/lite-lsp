@@ -9,10 +9,15 @@ import me.kevinlot.lite.python.ide.PyFindUsagesProvider
 import me.kevinlot.lite.python.ide.PyRefactoringSupportProvider
 import me.kevinlot.lite.python.psi.PyFunction
 import me.kevinlot.lite.python.psi.PyNamedDecl
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** Find Usages and its scopes. */
+@RunWith(JUnit4::class)
 class PyFindUsagesTest : PyTestCase() {
-    fun `test find usages honours scope`() {
+    @Test
+    fun `find usages honours scope`() {
         val util = myFixture.addFileToProject("pkg/util.py", "def helper(): pass\n")
         myFixture.addFileToProject("a.py", "from pkg.util import helper\nhelper()\n")
         myFixture.addFileToProject("b.py", "from pkg.util import helper\nhelper()\nhelper()\n")
@@ -22,17 +27,20 @@ class PyFindUsagesTest : PyTestCase() {
         assertEquals(2, ReferencesSearch.search(fn, onlyA).findAll().size)
     }
 
-    fun `test find usages of a local stay in its function`() {
+    @Test
+    fun `find usages of a local stay in its function`() {
         val locals = declarations("def f():\n    x = 1\n    return x\n\ndef g():\n    x = 2\n    return x + x\n").filter { it.name == "x" }
         assertEquals(listOf(1, 2), locals.map { usages(it).size })
     }
 
-    fun `test find usages of a method include inherited calls`() {
+    @Test
+    fun `find usages of a method include inherited calls`() {
         val all = declarations("class Shape:\n    def area(self): return 1\nclass Square(Shape): pass\nShape().area()\nSquare().area()\n")
         assertEquals(2, usages(all.single { it.name == "area" }).size)
     }
 
-    fun `test usage view names each kind`() {
+    @Test
+    fun `usage view names each kind`() {
         val provider = PyFindUsagesProvider()
         val all = declarations("import os\nclass A:\n    def m(self, p):\n        self.size = 1\ndef f(): pass\ncount = 0\n")
         val kinds = all.map { "${it.name}: ${provider.getType(it)}" }
@@ -51,7 +59,8 @@ class PyFindUsagesTest : PyTestCase() {
         )
     }
 
-    fun `test use scope of locals is their function`() {
+    @Test
+    fun `use scope of locals is their function`() {
         val byName = declarations("limit = 1\nclass A:\n    def m(self, p):\n        local = lambda k: k\n        self.size = p\n")
             .associateBy { it.name }
         listOf("p", "local", "k").forEach { assertTrue(it, byName.getValue(it).useScope is LocalSearchScope) }

@@ -4,23 +4,29 @@ import com.intellij.psi.PsiReference
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.rust.ide.RsColors
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.io.File
 import java.lang.management.ManagementFactory
 
 /** Colors and editor helpers. */
+@RunWith(JUnit4::class)
 class RsHighlightingTest : BasePlatformTestCase() {
     private companion object {
         /** About 30 times the slowest file on a quiet machine (~0.3 s). */
         const val MAX_MS = 10_000L
     }
 
-    fun `test color keys keep their saved name`() = assertEquals("RS_KEYWORD", RsColors.KEYWORD.externalName)
+    @Test
+    fun `color keys keep their saved name`() = assertEquals("RS_KEYWORD", RsColors.KEYWORD.externalName)
 
     /**
      * Highlighting and every reference on 72 real files: no throw, no slow file. CPU time of the thread, after a warm-up file.
      * Wall time grows with the load of the machine; a loop or an exponential stays far above [MAX_MS] anywhere.
      */
-    fun `test highlighting and resolve on upstream fixtures`() {
+    @Test
+    fun `highlighting and resolve on upstream fixtures`() {
         val files = File("src/test/testData/parser").listFiles { f -> f.extension == "rs" }!!.sortedBy { it.name }
         highlightAndResolve(files.first())
         val slowest = files.map { it.name to highlightAndResolve(it) }.maxBy { it.second }

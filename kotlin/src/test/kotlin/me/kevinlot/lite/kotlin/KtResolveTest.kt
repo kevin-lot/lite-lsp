@@ -7,8 +7,12 @@ import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.kotlin.gradle.GradleProjects
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** `<ref>` marks the reference, `<def>` the expected target name (Kotlin or Java file). */
+@RunWith(JUnit4::class)
 class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     private val shapes =
         "sealed interface Shape\nclass Circle(val r: Int) : Shape { fun <def>area() = r }\n" +
@@ -16,29 +20,37 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
 
     private val resolve get() = MarkedResolve(myFixture)
 
-    override fun getProjectDescriptor(): LightProjectDescriptor = JAVA_21
+    @Test
+    fun `apply receiver`() = one("class A { var <def>p = 1 } fun f() = A().apply { <ref>p = 2 }")
 
-    fun `test apply receiver`() = one("class A { var <def>p = 1 } fun f() = A().apply { <ref>p = 2 }")
+    @Test
+    fun `catch parameter`() = one("fun f() { try {} catch (<def>e: Exception) { <ref>e } }")
 
-    fun `test catch parameter`() = one("fun f() { try {} catch (<def>e: Exception) { <ref>e } }")
-
-    fun `test chained call with inferred type`() = one(
+    @Test
+    fun `chained call with inferred type`() = one(
         "class B { fun <def>done() {} } class A { fun next() = B() } fun f() { A().next().<ref>done() }",
     )
 
-    fun `test class constructor`() = one("class <def>A; fun f() = <ref>A()")
+    @Test
+    fun `class constructor`() = one("class <def>A; fun f() = <ref>A()")
 
-    fun `test collection element it`() = one("class A { val <def>p = 1 } fun f(xs: List<A>) = xs.map { it.<ref>p }")
+    @Test
+    fun `collection element it`() = one("class A { val <def>p = 1 } fun f(xs: List<A>) = xs.map { it.<ref>p }")
 
-    fun `test companion member`() = one("class A { companion object { fun <def>create() = A() } } fun f() = A.<ref>create()")
+    @Test
+    fun `companion member`() = one("class A { companion object { fun <def>create() = A() } } fun f() = A.<ref>create()")
 
-    fun `test constructor param in init`() = one("class A(<def>x: Int) { val y = <ref>x }")
+    @Test
+    fun `constructor param in init`() = one("class A(<def>x: Int) { val y = <ref>x }")
 
-    fun `test constructor property`() = one("class A(val <def>p: Int) fun f(a: A) = a.<ref>p")
+    @Test
+    fun `constructor property`() = one("class A(val <def>p: Int) fun f(a: A) = a.<ref>p")
 
-    fun `test data class copy`() = one("data class <def>P(val x: Int) fun f(p: P) = p.<ref>copy(x = 1)")
+    @Test
+    fun `data class copy`() = one("data class <def>P(val x: Int) fun f(p: P) = p.<ref>copy(x = 1)")
 
-    fun `test default package source added later`() {
+    @Test
+    fun `default package source added later`() {
         val main = myFixture.addFileToProject("src/main.kt", "fun f() = shout()")
 
         fun targets(): List<com.intellij.psi.PsiElement> {
@@ -51,29 +63,37 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(listOf("text.kt"), targets().map { it.containingFile.name })
     }
 
-    fun `test destructured data class component type`() = one(
+    @Test
+    fun `destructured data class component type`() = one(
         "class R { val <def>p = 1 } data class Out(val r: R, val msg: String) fun g() = Out(R(), \"\") fun f() { val (r, m) = g(); r.<ref>p }",
     )
 
-    fun `test destructuring`() = one("fun f(p: Pair<Int, Int>) { val (<def>a, b) = p; <ref>a }")
+    @Test
+    fun `destructuring`() = one("fun f(p: Pair<Int, Int>) { val (<def>a, b) = p; <ref>a }")
 
-    fun `test enum entry`() = one("enum class C { <def>RED, GREEN } fun f() = C.<ref>RED")
+    @Test
+    fun `enum entry`() = one("enum class C { <def>RED, GREEN } fun f() = C.<ref>RED")
 
-    fun `test explicit import`() = check(
+    @Test
+    fun `explicit import`() = check(
         "src/lib/Lib.kt" to "package lib\nclass <def>Thing",
         "src/app/Main.kt" to "package app\nimport lib.Thing\nfun f(t: <ref>Thing) {}",
     )
 
     /** `import kotlin.collections.List` names the type, not the `List(size) {}` factory function. */
-    fun `test explicit import of builtin type keeps extension receiver`() = one(
+    @Test
+    fun `explicit import of builtin type keeps extension receiver`() = one(
         "import kotlin.collections.List\nclass C { val <def>s = 1 }\nfun List<C>.top() = this\nfun f(xs: List<C>) { xs.top()[0].<ref>s }",
     )
 
-    fun `test extension function`() = one("class A fun A.<def>ext() {} fun f(a: A) = a.<ref>ext()")
+    @Test
+    fun `extension function`() = one("class A fun A.<def>ext() {} fun f(a: A) = a.<ref>ext()")
 
-    fun `test extension on supertype`() = one("open class B class A : B() fun B.<def>ext() {} fun f(a: A) = a.<ref>ext()")
+    @Test
+    fun `extension on supertype`() = one("open class B class A : B() fun B.<def>ext() {} fun f(a: A) = a.<ref>ext()")
 
-    fun `test file in an output dir still sees its siblings`() {
+    @Test
+    fun `file in an output dir still sees its siblings`() {
         myFixture.addFileToProject("app/build.gradle.kts", "")
         myFixture.addFileToProject("app/bin/main/A.kt", "class Helper")
         val code = "fun f(h: Helper) {}"
@@ -82,7 +102,8 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     /** No build script at all: the project is the top-level folder of the workspace holding the file. */
-    fun `test folder without build script is its own project`() {
+    @Test
+    fun `folder without build script is its own project`() {
         myFixture.addFileToProject("loose/src/Cards.kt", "enum class CardStrength { ACE }")
         myFixture.addFileToProject("other/src/Cards.kt", "enum class CardStrength { ACE }")
         val code = "fun f(s: CardStrength) {}"
@@ -90,24 +111,31 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(listOf("loose/src/Cards.kt"), targetsAt("loose/test/Fixture.kt", code.indexOf("CardStrength")))
     }
 
-    fun `test for over list element`() = one("class A { val <def>p = 1 } fun f(xs: List<A>) { for (x in xs) x.<ref>p }")
+    @Test
+    fun `for over list element`() = one("class A { val <def>p = 1 } fun f(xs: List<A>) { for (x in xs) x.<ref>p }")
 
-    fun `test for variable`() = one("fun f() { for (<def>i in 0..3) <ref>i }")
+    @Test
+    fun `for variable`() = one("fun f() { for (<def>i in 0..3) <ref>i }")
 
-    fun `test fully qualified call`() = check(
+    @Test
+    fun `fully qualified call`() = check(
         "src/lib/Lib.kt" to "package lib\nobject Tools { fun <def>run() {} }",
         "src/app/Main.kt" to "package app\nfun f() = lib.Tools.<ref>run()",
     )
 
-    fun `test generic member substitution`() = one(
-        "class Box<T>(val value: T) class In { val <def>z = 1 } fun f(b: Box<In>) = b.value.<ref>z",
-    )
+    @Test
+    fun `generic member substitution`() = one("class Box<T>(val value: T) class In { val <def>z = 1 } fun f(b: Box<In>) = b.value.<ref>z")
 
-    fun `test generic type parameter`() = one("fun <<def>T> f(x: <ref>T) = x")
+    @Test
+    fun `generic type parameter`() = one("fun <<def>T> f(x: <ref>T) = x")
 
-    fun `test implicit this member`() = one("class A { fun <def>m() {} fun n() { <ref>m() } }")
+    override fun getProjectDescriptor(): LightProjectDescriptor = JAVA_21
 
-    fun `test import added later`() {
+    @Test
+    fun `implicit this member`() = one("class A { fun <def>m() {} fun n() { <ref>m() } }")
+
+    @Test
+    fun `import added later`() {
         myFixture.addFileToProject("src/lib/Lib.kt", "package lib\nclass Thing")
         val main = myFixture.configureByText("Main.kt", "package app\n\nfun f(t: Thing) {}")
 
@@ -123,58 +151,75 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(listOf("Lib.kt"), targets().map { it.containingFile.name })
     }
 
-    fun `test import alias`() = check(
+    @Test
+    fun `import alias`() = check(
         "src/lib/Lib.kt" to "package lib\nclass <def>Thing",
         "src/app/Main.kt" to "package app\nimport lib.Thing as T\nfun f(t: <ref>T) {}",
     )
 
-    fun `test import middle segment`() = check(
+    @Test
+    fun `import middle segment`() = check(
         "src/j/Outer.java" to "package j; public class <def>Outer { public static class Inner {} }",
         "src/app/Main.kt" to "package app\nimport j . <ref>Outer.Inner",
     )
 
-    fun `test import segment`() = check(
+    @Test
+    fun `import segment`() = check(
         "src/lib/Lib.kt" to "package lib\nclass <def>Thing",
         "src/app/Main.kt" to "package app\nimport lib.<ref>Thing",
     )
 
-    fun `test inherited member`() = one("open class B { fun <def>m() {} } class A : B() fun f(a: A) = a.<ref>m()")
+    @Test
+    fun `inherited member`() = one("open class B { fun <def>m() {} } class A : B() fun f(a: A) = a.<ref>m()")
 
-    fun `test integer literal fits a Long parameter`() = only("fun <def>g(a: Long) {}\nfun g(a: String) {}\nfun f() = <ref>g(1)")
+    @Test
+    fun `integer literal fits a Long parameter`() = only("fun <def>g(a: Long) {}\nfun g(a: String) {}\nfun f() = <ref>g(1)")
 
-    fun `test interface default member`() = one("interface I { fun <def>m() {} } class A : I fun f(a: A) = a.<ref>m()")
+    @Test
+    fun `interface default member`() = one("interface I { fun <def>m() {} } class A : I fun f(a: A) = a.<ref>m()")
 
-    fun `test it`() = one("fun f() { listOf(1).forEach <def>{ println(<ref>it) } }")
+    @Test
+    fun `it`() = one("fun f() { listOf(1).forEach <def>{ println(<ref>it) } }")
 
-    fun `test java class from kotlin`() = check(
+    @Test
+    fun `java class from kotlin`() = check(
         "src/j/Person.java" to "package j; public class <def>Person { public String getName() { return \"\"; } }",
         "src/app/Main.kt" to "package app\nimport j.Person\nfun f(p: <ref>Person) {}",
     )
 
-    fun `test java getter as property`() = check(
+    @Test
+    fun `java getter as property`() = check(
         "src/j/Person.java" to "package j; public class Person { public String <def>getName() { return \"\"; } }",
         "src/app/Main.kt" to "package app\nimport j.Person\nfun f(p: Person) = p.<ref>name",
     )
 
-    fun `test java lang default import`() = java("fun f() = <ref>System.currentTimeMillis()", "java.lang.System.System")
+    @Test
+    fun `java lang default import`() = java("fun f() = <ref>System.currentTimeMillis()", "java.lang.System.System")
 
-    fun `test java static member`() = check(
+    @Test
+    fun `java static member`() = check(
         "src/j/Util.java" to "package j; public class Util { public static int <def>twice(int x) { return 2 * x; } }",
         "src/app/Main.kt" to "package app\nimport j.Util\nfun f() = Util.<ref>twice(2)",
     )
 
-    fun `test kotlin String maps to java`() = java("fun f(s: String) = s.<ref>length", "java.lang.String.length")
+    @Test
+    fun `kotlin String maps to java`() = java("fun f(s: String) = s.<ref>length", "java.lang.String.length")
 
-    fun `test lambda parameter`() = one("fun f() { listOf(1).map { <def>v -> <ref>v } }")
+    @Test
+    fun `lambda parameter`() = one("fun f() { listOf(1).map { <def>v -> <ref>v } }")
 
-    fun `test lazy delegate type`() = one("class A { val <def>p = 1 } class U { val a by lazy { A() } fun f() = a.<ref>p }")
+    @Test
+    fun `lazy delegate type`() = one("class A { val <def>p = 1 } class U { val a by lazy { A() } fun f() = a.<ref>p }")
 
-    fun `test let it type`() = one("class A { val <def>p = 1 } fun f(a: A) = a.let { it.<ref>p }")
+    @Test
+    fun `let it type`() = one("class A { val <def>p = 1 } fun f(a: A) = a.let { it.<ref>p }")
 
-    fun `test local val`() = one("fun f() { val <def>x = 1; println(<ref>x) }")
+    @Test
+    fun `local val`() = one("fun f() { val <def>x = 1; println(<ref>x) }")
 
     /** Same default-package class in a sibling Gradle project and in a `bin/` copy: only our own counts. */
-    fun `test lookups stay inside the gradle project`() {
+    @Test
+    fun `lookups stay inside the gradle project`() {
         myFixture.addFileToProject("poker/settings.gradle.kts", "rootProject.name = \"poker\"")
         myFixture.addFileToProject("poker/src/main/kotlin/Cards.kt", "enum class CardStrength { ACE }")
         myFixture.addFileToProject("poker/bin/main/Cards.kt", "enum class CardStrength { ACE }")
@@ -185,11 +230,14 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(listOf("poker/src/main/kotlin/Cards.kt"), targetsAt("poker/src/test/kotlin/Fixture.kt", code.indexOf("CardStrength")))
     }
 
-    fun `test member function`() = one("class A { fun <def>m() {} } fun f(a: A) { a.<ref>m() }")
+    @Test
+    fun `member function`() = one("class A { fun <def>m() {} } fun f(a: A) { a.<ref>m() }")
 
-    fun `test member property`() = one("class A { val <def>p = 1 } fun f(a: A) = a.<ref>p")
+    @Test
+    fun `member property`() = one("class A { val <def>p = 1 } fun f(a: A) = a.<ref>p")
 
-    fun `test multi module build sees sibling modules`() {
+    @Test
+    fun `multi module build sees sibling modules`() {
         myFixture.addFileToProject("shop/settings.gradle.kts", "include(\"core\", \"web\")")
         myFixture.addFileToProject("shop/core/build.gradle.kts", "")
         myFixture.addFileToProject("shop/core/src/main/kotlin/shop/Order.kt", "package shop\nclass Order")
@@ -202,118 +250,156 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         )
     }
 
-    fun `test named argument`() = one("fun g(<def>count: Int) {} fun f() = g(<ref>count = 1)")
+    @Test
+    fun `named argument`() = one("fun g(<def>count: Int) {} fun f() = g(<ref>count = 1)")
 
-    fun `test named argument of a super constructor`() = one("open class Base(val <def>size: Int)\nclass Small : Base(<ref>size = 1)")
+    @Test
+    fun `named argument of a super constructor`() = one("open class Base(val <def>size: Int)\nclass Small : Base(<ref>size = 1)")
 
-    fun `test named argument of an annotation`() = one("annotation class Tag(val <def>label: String)\n@Tag(<ref>label = \"x\") fun f() {}")
+    @Test
+    fun `named argument of an annotation`() = one("annotation class Tag(val <def>label: String)\n@Tag(<ref>label = \"x\") fun f() {}")
 
-    fun `test named argument of an unknown annotation resolves to nothing`() {
+    @Test
+    fun `named argument of an unknown annotation resolves to nothing`() {
         myFixture.configureByText("main.kt", "@Unknown(lab<caret>el = \"x\") fun f() {}")
         val ref = myFixture.file.findReferenceAt(myFixture.caretOffset) as PsiPolyVariantReference
         assertEmpty(ref.multiResolve(false))
     }
 
-    fun `test nested class`() = one("class A { class <def>B } fun f(b: A.<ref>B) {}")
+    @Test
+    fun `nested class`() = one("class A { class <def>B } fun f(b: A.<ref>B) {}")
 
-    fun `test no smart cast of a member var`() {
+    @Test
+    fun `no smart cast of a member var`() {
         myFixture.configureByText("main.kt", shapes + "class H(var x: Shape) { fun f() { if (x is Circle) x.ar<caret>ea() } }")
         assertEmpty((myFixture.file.findReferenceAt(myFixture.caretOffset) as PsiPolyVariantReference).multiResolve(false))
     }
 
-    fun `test no smart cast outside the checked branch`() {
+    @Test
+    fun `no smart cast outside the checked branch`() {
         myFixture.configureByText("main.kt", shapes + "fun f(x: Shape) { if (x is Circle) {}\n x.ar<caret>ea() }")
         assertEmpty((myFixture.file.findReferenceAt(myFixture.caretOffset) as PsiPolyVariantReference).multiResolve(false))
     }
 
-    fun `test object member`() = one("object O { val <def>x = 1 } fun f() = O.<ref>x")
+    @Test
+    fun `object member`() = one("object O { val <def>x = 1 } fun f() = O.<ref>x")
 
-    fun `test overload accepts a subtype`() = only(
+    @Test
+    fun `overload accepts a subtype`() = only(
         "open class A\nclass B : A()\nclass C\nfun <def>g(a: A) {}\nfun g(c: C) {}\nfun f(b: B) = <ref>g(b)",
     )
 
-    fun `test overload by argument type`() = only("fun g(a: String) {}\nfun <def>g(a: Int) {}\nfun f() = <ref>g(1)")
+    @Test
+    fun `overload by argument type`() = only("fun g(a: String) {}\nfun <def>g(a: Int) {}\nfun f() = <ref>g(1)")
 
-    fun `test overload by arity`() = one("fun g(a: Int) {} fun <def>g(a: Int, b: Int) {} fun f() = <ref>g(1, 2)")
+    @Test
+    fun `overload by arity`() = one("fun g(a: Int) {} fun <def>g(a: Int, b: Int) {} fun f() = <ref>g(1, 2)")
 
-    fun `test overload by class argument`() = only("class A\nclass B\nfun g(a: A) {}\nfun <def>g(b: B) {}\nfun f() = <ref>g(B())")
+    @Test
+    fun `overload by class argument`() = only("class A\nclass B\nfun g(a: A) {}\nfun <def>g(b: B) {}\nfun f() = <ref>g(B())")
 
-    fun `test overload by named argument`() {
+    @Test
+    fun `overload by named argument`() {
         only("fun g(a: Int, b: String = \"\") {}\nfun <def>g(a: Int, c: Int = 0) {}\nfun f() = <ref>g(1, c = 2)")
     }
 
-    fun `test overload by smart cast argument`() = only(
+    @Test
+    fun `overload by smart cast argument`() = only(
         "class A\nclass B\nfun g(a: A) {}\nfun <def>g(b: B) {}\nfun f(x: Any) { if (x is B) <ref>g(x) }",
     )
 
-    fun `test overload by string argument`() = only("fun <def>g(a: String) {}\nfun g(a: Int) {}\nfun f() = <ref>g(\"x\")")
+    @Test
+    fun `overload by string argument`() = only("fun <def>g(a: String) {}\nfun g(a: Int) {}\nfun f() = <ref>g(\"x\")")
 
-    fun `test overload by vararg element type`() {
+    @Test
+    fun `overload by vararg element type`() {
         only("fun g(vararg a: String) {}\nfun <def>g(vararg a: Int) {}\nfun f() = <ref>g(1, 2, 3)")
     }
 
-    fun `test overload of a java method by argument type`() {
+    @Test
+    fun `overload of a java method by argument type`() {
         java("fun f(b: StringBuilder) = b.<ref>indexOf(\"x\")", "java.lang.StringBuilder.indexOf")
     }
 
-    fun `test overload of a method by argument type`() = only(
+    @Test
+    fun `overload of a method by argument type`() = only(
         "class P {\n  fun put(k: String) {}\n  fun <def>put(k: Long) {}\n}\nfun f(p: P) = p.<ref>put(2L)",
     )
 
-    fun `test overload prefers the most specific parameter`() = only(
+    @Test
+    fun `overload prefers the most specific parameter`() = only(
         "open class A\nclass B : A()\nfun g(a: A) {}\nfun <def>g(b: B) {}\nfun f(b: B) = <ref>g(b)",
     )
 
-    fun `test parameter`() = one("fun f(<def>a: Int) = <ref>a")
+    @Test
+    fun `parameter`() = one("fun f(<def>a: Int) = <ref>a")
 
-    fun `test return type follows the chosen overload`() = one(
+    @Test
+    fun `return type follows the chosen overload`() = one(
         "class R { fun <def>go() {} }\nclass S\nfun g(a: String): S = S()\nfun g(a: Int): R = R()\nfun f() = g(1).<ref>go()",
     )
 
-    fun `test same package other file`() = check(
+    @Test
+    fun `same package other file`() = check(
         "src/a/Util.kt" to "package a\nfun <def>helper() {}",
         "src/a/Main.kt" to "package a\nfun f() = <ref>helper()",
     )
 
-    fun `test shadowing nearest`() = one("fun f() { val x = 1; val <def>x = 2; <ref>x }")
+    @Test
+    fun `shadowing nearest`() = one("fun f() { val x = 1; val <def>x = 2; <ref>x }")
 
-    fun `test smart cast after an early return`() = one(shapes + "fun f(x: Shape) {\n  if (x !is Circle) return\n  x.<ref>area()\n}")
+    @Test
+    fun `smart cast after an early return`() = one(shapes + "fun f(x: Shape) {\n  if (x !is Circle) return\n  x.<ref>area()\n}")
 
-    fun `test smart cast after an early throw in a block`() {
+    @Test
+    fun `smart cast after an early throw in a block`() {
         one(shapes + "fun f(x: Shape) {\n  if (x !is Circle) { log(); throw IllegalStateException() }\n  x.<ref>area()\n}")
     }
 
-    fun `test smart cast by require`() = one(shapes + "fun f(x: Shape) {\n  require(x is Circle)\n  x.<ref>area()\n}")
+    @Test
+    fun `smart cast by require`() = one(shapes + "fun f(x: Shape) {\n  require(x is Circle)\n  x.<ref>area()\n}")
 
-    fun `test smart cast by when subject`() = one(shapes + "fun f(x: Shape) = when (x) { is Square -> 0\n is Circle -> x.<ref>area() }")
+    @Test
+    fun `smart cast by when subject`() = one(shapes + "fun f(x: Shape) = when (x) { is Square -> 0\n is Circle -> x.<ref>area() }")
 
-    fun `test smart cast by when subject variable`() {
+    @Test
+    fun `smart cast by when subject variable`() {
         one(shapes + "fun g(): Shape = TODO()\nfun f() = when (val s = g()) { is Circle -> s.<ref>area()\n else -> 0 }")
     }
 
-    fun `test smart cast by when without subject`() = one(shapes + "fun f(x: Shape) = when { x is Circle -> x.<ref>area()\n else -> 0 }")
+    @Test
+    fun `smart cast by when without subject`() = one(shapes + "fun f(x: Shape) = when { x is Circle -> x.<ref>area()\n else -> 0 }")
 
-    fun `test smart cast gives the type of a chained call`() = one(
+    @Test
+    fun `smart cast gives the type of a chained call`() = one(
         "class R { fun <def>go() {} }\ninterface A\nclass B : A { fun r() = R() }\nfun f(a: A) { if (a is B) a.r().<ref>go() }",
     )
 
-    fun `test smart cast in the else of a negated check`() = one(shapes + "fun f(x: Shape) { if (x !is Circle) {} else x.<ref>area() }")
+    @Test
+    fun `smart cast in the else of a negated check`() = one(shapes + "fun f(x: Shape) { if (x !is Circle) {} else x.<ref>area() }")
 
-    fun `test smart cast in the then branch`() = one(shapes + "fun f(x: Shape) { if (x is Circle) x.<ref>area() }")
+    @Test
+    fun `smart cast in the then branch`() = one(shapes + "fun f(x: Shape) { if (x is Circle) x.<ref>area() }")
 
-    fun `test smart cast of it`() = one(shapes + "fun f(xs: List<Shape>) = xs.forEach { if (it is Circle) it.<ref>area() }")
+    @Test
+    fun `smart cast of it`() = one(shapes + "fun f(xs: List<Shape>) = xs.forEach { if (it is Circle) it.<ref>area() }")
 
-    fun `test smart cast on the right of and`() = one(shapes + "fun f(x: Shape) = x is Circle && x.<ref>area() > 0")
+    @Test
+    fun `smart cast on the right of and`() = one(shapes + "fun f(x: Shape) = x is Circle && x.<ref>area() > 0")
 
-    fun `test smart cast on the right of or`() = one(shapes + "fun f(x: Shape) = x !is Circle || x.<ref>area() > 0")
+    @Test
+    fun `smart cast on the right of or`() = one(shapes + "fun f(x: Shape) = x !is Circle || x.<ref>area() > 0")
 
-    fun `test smart cast picks the checked class among two`() = only(
+    @Test
+    fun `smart cast picks the checked class among two`() = only(
         "class Circle { fun <def>area() = 1 }\nclass Square { fun area() = 2 }\nfun f(x: Any) { if (x is Square) return\n if (x is Circle) x.<ref>area() }",
     )
 
-    fun `test smart cast with a negated parenthesized check`() = one(shapes + "fun f(x: Shape) { if (!(x !is Circle)) x.<ref>area() }")
+    @Test
+    fun `smart cast with a negated parenthesized check`() = one(shapes + "fun f(x: Shape) { if (!(x !is Circle)) x.<ref>area() }")
 
-    fun `test star import`() = check(
+    @Test
+    fun `star import`() = check(
         "src/lib/Lib.kt" to "package lib\nfun <def>tool() {}",
         "src/app/Main.kt" to "package app\nimport lib.*\nfun f() = <ref>tool()",
     )
@@ -322,7 +408,8 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
      * The plugin attaches Gradle jars as a *synthetic* library (not a module library): reproduce that and
      * check that compiled stdlib members and extensions are found (`Result.getOrNull`, `filter`, `maxByOrNull`).
      */
-    fun `test stdlib through synthetic library like in the IDE`() {
+    @Test
+    fun `stdlib through synthetic library like in the IDE`() {
         val jars = me.kevinlot.lite.kotlin.gradle.GradleProjects.jarsFor(null)
         if (jars.isEmpty()) return // no kotlin-stdlib in the Gradle cache of this machine
         com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess.allowRootAccess(testRootDisposable, jars.first().parentFile.path)
@@ -348,18 +435,31 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals("maxByOrNull", targetOf("maxByOrNull"))
     }
 
-    fun `test this in extension`() = one("class A { val <def>p = 1 } fun A.ext() = <ref>p")
+    override fun tearDown() {
+        try {
+            GradleProjects.getInstance(project).clearForTests()
+        } finally {
+            super.tearDown()
+        }
+    }
 
-    fun `test top level function`() = one("fun <def>g() {} fun f() { <ref>g() }")
+    @Test
+    fun `this in extension`() = one("class A { val <def>p = 1 } fun A.ext() = <ref>p")
 
-    fun `test type reference`() = one("class <def>A; fun f(a: <ref>A) {}")
+    @Test
+    fun `top level function`() = one("fun <def>g() {} fun f() { <ref>g() }")
 
-    fun `test unknown argument types keep every overload`() {
+    @Test
+    fun `type reference`() = one("class <def>A; fun f(a: <ref>A) {}")
+
+    @Test
+    fun `unknown argument types keep every overload`() {
         myFixture.configureByText("main.kt", "fun g(a: String) {}\nfun g(a: Int) {}\nfun f() = <caret>g(unknown())")
         assertEquals(2, (myFixture.file.findReferenceAt(myFixture.caretOffset) as PsiPolyVariantReference).multiResolve(false).size)
     }
 
-    fun `test unresolved`() = unresolved("fun f() = <ref>nope()")
+    @Test
+    fun `unresolved`() = unresolved("fun f() = <ref>nope()")
 
     private fun check(vararg files: Pair<String, String>) = resolve.check(*files)
 

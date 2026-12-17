@@ -2,10 +2,15 @@ package me.kevinlot.lite.lua
 
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.util.PsiTreeUtil
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** The parser: the tree of valid and broken code. */
+@RunWith(JUnit4::class)
 class LuaParserTest : LuaTestCase() {
-    fun `test parses lua 5 4`() {
+    @Test
+    fun `parses lua 5 4`() {
         val file = myFixture.configureByText(
             "a.lua",
             """

@@ -9,19 +9,25 @@ import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.psi.RsElementTypes
 import me.kevinlot.lite.rust.psi.RsPath
 import me.kevinlot.lite.rust.psi.descendants
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.io.File
 
 /** Real files (read-only, optional: dev tools run by their variables). */
+@RunWith(JUnit4::class)
 class RsCorpusTest : BasePlatformTestCase() {
     /** Dev tool: LITE_RUST_DUMP=<file.rs> writes its tree to `<file.rs>.psi`. */
-    fun `test dump`() {
+    @Test
+    fun `dump`() {
         val src = System.getenv("LITE_RUST_DUMP") ?: return
         val f = myFixture.configureByText("a.rs", java.io.File(src).readText())
         java.io.File("$src.psi").writeText(DebugUtil.psiToString(f, true, false))
     }
 
     /** Dev tool: LITE_REAL_MAIN=<crate>/src/main.rs LITE_REAL_METADATA=<cargo metadata json>. Read-only. */
-    fun `test resolve imports of a real crate`() {
+    @Test
+    fun `resolve imports of a real crate`() {
         val main = System.getenv("LITE_REAL_MAIN") ?: return
         val json = File(System.getenv("LITE_REAL_METADATA") ?: return).readText()
         CargoProjects.getInstance(project).setWorkspaceForTests(CargoProjects.parseMetadata(json, null))

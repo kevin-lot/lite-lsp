@@ -3,19 +3,28 @@ package me.kevinlot.lite.kotlin
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.rainbow
 import me.kevinlot.lite.kotlin.ide.KtColors
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
+@RunWith(JUnit4::class)
 class KtHighlightingTest : BasePlatformTestCase() {
-    fun `test brackets are colored by depth`() = assertEquals("(1 )1 {1 (2 [3 ]3 )2 }1", myFixture.rainbow("a.kt", "fun f() { g(a[0]) }"))
+    @Test
+    fun `brackets are colored by depth`() = assertEquals("(1 )1 {1 (2 [3 ]3 )2 }1", myFixture.rainbow("a.kt", "fun f() { g(a[0]) }"))
 
-    fun `test brackets in strings and comments keep their color`() {
+    @Test
+    fun `brackets in strings and comments keep their color`() {
         assertEquals("(1 )1", myFixture.rainbow("a.kt", "fun f() = \"([{\" // ([{"))
     }
 
-    fun `test color keys keep their saved name`() = assertEquals("KT_KEYWORD", KtColors.KEYWORD.externalName)
+    @Test
+    fun `color keys keep their saved name`() = assertEquals("KT_KEYWORD", KtColors.KEYWORD.externalName)
 
-    fun `test colors cycle and a stray closer does not shift the rest`() {
+    @Test
+    fun `colors cycle and a stray closer does not shift the rest`() {
         assertEquals("(1 (2 (3 (4 (5 (1 )1 )5 )4 )3 )2 )1 )1 (1 )1", myFixture.rainbow("a.kt", "val x = ((((((1)))))) ) + (2)"))
     }
 
-    fun `test other languages are left alone`() = assertEquals("", myFixture.rainbow("A.java", "class A { void f() {} }"))
+    @Test
+    fun `other languages are left alone`() = assertEquals("", myFixture.rainbow("A.java", "class A { void f() {} }"))
 }

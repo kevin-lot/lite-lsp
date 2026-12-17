@@ -3,11 +3,16 @@ package me.kevinlot.lite.formats
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.formats.infra.CronPlaces
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.io.File
 
 /** LITE_FMT_PERF=<file:file>: for each file, the time to highlight it (lexing, injections, annotators) and to resolve its references. */
+@RunWith(JUnit4::class)
 class PerfTest : FmtTestCase() {
-    fun `test timings`() {
+    @Test
+    fun `timings`() {
         val files = System.getenv("LITE_FMT_PERF")?.split(':')?.map(::File) ?: return
         files.forEachIndexed { index, source ->
             val name = "Containerfile".takeIf { source.name.startsWith("Dockerfile") } ?: source.name

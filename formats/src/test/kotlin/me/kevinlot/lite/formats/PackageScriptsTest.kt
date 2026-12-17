@@ -7,49 +7,63 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.formats.config.PackageScriptReference
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
+@RunWith(JUnit4::class)
 class PackageScriptsTest : FmtTestCase() {
-    fun `test a binary is no script`() {
+    @Test
+    fun `a binary is no script`() {
         val file = myFixture.configureByText("package.json", pkg("\"build\"" to "tsc", "\"ci\"" to "yarn tsc && npm build && npm install"))
         val literal = PsiTreeUtil.findChildrenOfType(file, JsonProperty::class.java).first { it.name == "ci" }.value!!
         assertEmpty(literal.references.filterIsInstance<PackageScriptReference>())
     }
 
-    fun `test a script is shell`() {
+    @Test
+    fun `a script is shell`() {
         val script = injected(pkg("\"build\"" to "tsc -p . && echo \\\"done\\\" > out.txt"), "tsc")!!
         assertEquals("LiteShell", script.language.id)
         assertEquals("tsc -p . && echo \"done\" > out.txt", script.text)
         assertNull(PsiTreeUtil.findChildOfType(script, PsiErrorElement::class.java))
     }
 
-    fun `test npm run`() = check("package.json" to pkg("<def>\"test:unit\"" to "jest", "\"test\"" to "npm run <ref>test:unit -- --ci"))
+    @Test
+    fun `npm run`() = check("package.json" to pkg("<def>\"test:unit\"" to "jest", "\"test\"" to "npm run <ref>test:unit -- --ci"))
 
-    fun `test npm test`() = check("package.json" to pkg("<def>\"test\"" to "jest", "\"ci\"" to "npm <ref>test"))
+    @Test
+    fun `npm test`() = check("package.json" to pkg("<def>\"test\"" to "jest", "\"ci\"" to "npm <ref>test"))
 
-    fun `test only scripts of a package json are shell`() {
+    @Test
+    fun `only scripts of a package json are shell`() {
         assertNull(injected("{\"scripts\": {\"build\": \"tsc\"}}", "tsc", "other.json"))
         assertNull(injected("{\"config\": {\"build\": \"tsc\"}, \"scripts\": {}}", "tsc"))
         assertNull(injected("{\"scripts\": {\"a\": {\"build\": \"tsc\"}}}", "tsc"))
     }
 
-    fun `test pnpm after another command`() {
+    @Test
+    fun `pnpm after another command`() {
         check("package.json" to pkg("<def>\"lint\"" to "eslint .", "\"ci\"" to "tsc && pnpm <ref>lint"))
     }
 
-    fun `test quoted command of concurrently`() {
+    @Test
+    fun `quoted command of concurrently`() {
         check("package.json" to pkg("<def>\"api\"" to "node .", "\"dev\"" to "concurrently \\\"yarn <ref>api\\\""))
     }
 
-    fun `test run-s list`() = check("package.json" to pkg("\"a\"" to "x", "<def>\"b\"" to "y", "\"all\"" to "run-s a <ref>b"))
+    @Test
+    fun `run-s list`() = check("package.json" to pkg("\"a\"" to "x", "<def>\"b\"" to "y", "\"all\"" to "run-s a <ref>b"))
 
-    fun `test the script run is a plain word for the shell`() {
+    @Test
+    fun `the script run is a plain word for the shell`() {
         assertEquals(
             "yarn ${Scripts.PLACEHOLDER} && jest",
             injected(pkg("\"lint\"" to "eslint .", "\"test\"" to "yarn lint && jest"), "yarn")!!.text,
         )
     }
 
-    fun `test usages and rename`() {
+    @Test
+    fun `usages and rename`() {
         val file = myFixture.configureByText(
             "package.json",
             pkg("\"test:unit\"" to "jest", "\"test\"" to "yarn test:unit && npm run test:unit"),
@@ -64,9 +78,11 @@ class PackageScriptsTest : FmtTestCase() {
         myFixture.checkResult(pkg("\"unit\"" to "jest", "\"test\"" to "yarn unit && npm run unit"))
     }
 
-    fun `test yarn`() = check("package.json" to pkg("<def>\"build\"" to "tsc", "\"ci\"" to "yarn <ref>build"))
+    @Test
+    fun `yarn`() = check("package.json" to pkg("<def>\"build\"" to "tsc", "\"ci\"" to "yarn <ref>build"))
 
-    fun `test yarn run with a flag`() = check("package.json" to pkg("<def>\"build\"" to "tsc", "\"ci\"" to "yarn run --silent <ref>build"))
+    @Test
+    fun `yarn run with a flag`() = check("package.json" to pkg("<def>\"build\"" to "tsc", "\"ci\"" to "yarn run --silent <ref>build"))
 
     private fun injected(
         text: String,

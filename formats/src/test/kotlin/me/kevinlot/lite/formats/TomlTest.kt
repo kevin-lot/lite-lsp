@@ -2,7 +2,11 @@ package me.kevinlot.lite.formats
 
 import me.kevinlot.lite.formats.config.TomlReader
 import me.kevinlot.lite.formats.config.TomlValue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
+@RunWith(JUnit4::class)
 class TomlTest : FmtTestCase() {
     private val root = """
         [workspace]
@@ -61,17 +65,23 @@ class TomlTest : FmtTestCase() {
         kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
     """
 
-    fun `test cargo build script path`() = check("build.rs" to "fn main() {}\n", "Cargo.toml" to "[package]\nbuild = \"<ref>build.rs\"\n")
+    @Test
+    fun `cargo build script path`() = check("build.rs" to "fn main() {}\n", "Cargo.toml" to "[package]\nbuild = \"<ref>build.rs\"\n")
 
-    fun `test cargo dep prefix`() = cargo("|log = { version", "\"dep:^log\"", inRoot = false)
+    @Test
+    fun `cargo dep prefix`() = cargo("|log = { version", "\"dep:^log\"", inRoot = false)
 
-    fun `test cargo feature naming an optional dependency`() = cargo("|log = { version", "\"json\", \"^log\"]", inRoot = false)
+    @Test
+    fun `cargo feature naming an optional dependency`() = cargo("|log = { version", "\"json\", \"^log\"]", inRoot = false)
 
-    fun `test cargo feature of a workspace dependency`() = cargo("|serde = { version", "\"^serde/derive\"")
+    @Test
+    fun `cargo feature of a workspace dependency`() = cargo("|serde = { version", "\"^serde/derive\"")
 
-    fun `test cargo feature of the same table`() = cargo("|json = [", "full = [\"^json\"", inRoot = false)
+    @Test
+    fun `cargo feature of the same table`() = cargo("|json = [", "full = [\"^json\"", inRoot = false)
 
-    fun `test cargo glob member and plain toml have no link`() {
+    @Test
+    fun `cargo glob member and plain toml have no link`() {
         val links = { name: String, text: String -> Fmt.links(myFixture.configureByText(name, text)) }
         assertEmpty(links("Cargo.toml", "[workspace]\nmembers = [\"crates/*\"]\n").paths)
         links("settings.toml", "[dependencies]\nserde = { workspace = true }\n[features]\na = [\"b\"]\n").let {
@@ -79,12 +89,14 @@ class TomlTest : FmtTestCase() {
         }
     }
 
-    fun `test cargo path dependency`() = check(
+    @Test
+    fun `cargo path dependency`() = check(
         "local/Cargo.toml" to "[package]\nname = \"local\"\n",
         "api/Cargo.toml" to "[dependencies]\nlocal = { path = \"<ref>../local\" }\n",
     )
 
-    fun `test cargo rename of a workspace dependency reaches the crates`() {
+    @Test
+    fun `cargo rename of a workspace dependency reaches the crates`() {
         val api = myFixture.addFileToProject("crates/api/Cargo.toml", member.trimIndent())
         val file = myFixture.addFileToProject("Cargo.toml", root.trimIndent())
         myFixture.configureFromExistingVirtualFile(file.virtualFile)
@@ -93,41 +105,55 @@ class TomlTest : FmtTestCase() {
         assertTrue(file.text, "serde2 = { version = \"1\"" in file.text)
     }
 
-    fun `test cargo weak feature of a target dependency`() = cargo("|libc = \"0.2\"", "\"^libc?/std\"", inRoot = false)
+    @Test
+    fun `cargo weak feature of a target dependency`() = cargo("|libc = \"0.2\"", "\"^libc?/std\"", inRoot = false)
 
-    fun `test cargo workspace dependency declared and used as tables`() = cargo("dependencies.|tracing]", "dev-dependencies.^tracing]")
+    @Test
+    fun `cargo workspace dependency declared and used as tables`() = cargo("dependencies.|tracing]", "dev-dependencies.^tracing]")
 
-    fun `test cargo workspace dependency in an inline table`() = cargo("|serde = { version", "^serde = { workspace")
+    @Test
+    fun `cargo workspace dependency in an inline table`() = cargo("|serde = { version", "^serde = { workspace")
 
-    fun `test cargo workspace dependency with a dotted key`() = cargo("|tokio = \"1\"", "^tokio.workspace")
+    @Test
+    fun `cargo workspace dependency with a dotted key`() = cargo("|tokio = \"1\"", "^tokio.workspace")
 
-    fun `test cargo workspace member path`() = check(
+    @Test
+    fun `cargo workspace member path`() = check(
         "crates/api/Cargo.toml" to "[package]\nname = \"api\"\n",
         "Cargo.toml" to "[workspace]\nmembers = [\"crates/*\", \"<ref>crates/api\"]\n",
     )
 
-    fun `test cargo workspace package key in an inline table`() = cargo("|edition = \"2021\"", "^edition = {")
+    @Test
+    fun `cargo workspace package key in an inline table`() = cargo("|edition = \"2021\"", "^edition = {")
 
-    fun `test cargo workspace package key with a dotted key`() = cargo("|version = \"1.2.0\"", "^version.workspace")
+    @Test
+    fun `cargo workspace package key with a dotted key`() = cargo("|version = \"1.2.0\"", "^version.workspace")
 
-    fun `test catalog bundle library`() = catalog("|junit-api = {", "testing = [\"^junit-api\"")
+    @Test
+    fun `catalog bundle library`() = catalog("|junit-api = {", "testing = [\"^junit-api\"")
 
-    fun `test catalog bundle library with a dotted key`() = catalog("|junit-engine.module", "\"junit-api\", \"^junit-engine\"")
+    @Test
+    fun `catalog bundle library with a dotted key`() = catalog("|junit-engine.module", "\"junit-api\", \"^junit-engine\"")
 
-    fun `test catalog rename of a version`() {
+    @Test
+    fun `catalog rename of a version`() {
         val file = myFixture.configureByText("libs.versions.toml", catalog.trimIndent())
         myFixture.renameElement(checkNotNull(file.findElementAt(file.text.indexOf("kotlin = \"2.1.0\""))?.parent), "kotlin-lang")
         assertEquals(2, Regex("""version\.ref = "kotlin-lang"""").findAll(file.text).count())
         assertTrue(file.text, "kotlin-lang = \"2.1.0\"" in file.text)
     }
 
-    fun `test catalog version ref in a nested table`() = catalog("|junit-jupiter = {", "version = { ref = \"^junit-jupiter\"")
+    @Test
+    fun `catalog version ref in a nested table`() = catalog("|junit-jupiter = {", "version = { ref = \"^junit-jupiter\"")
 
-    fun `test catalog version ref of a library`() = catalog("|kotlin = \"2.1.0\"", "kotlin-stdlib\", version.ref = \"^kotlin\"")
+    @Test
+    fun `catalog version ref of a library`() = catalog("|kotlin = \"2.1.0\"", "kotlin-stdlib\", version.ref = \"^kotlin\"")
 
-    fun `test catalog version ref of a plugin`() = catalog("|kotlin = \"2.1.0\"", "kotlin.jvm\", version.ref = \"^kotlin\"")
+    @Test
+    fun `catalog version ref of a plugin`() = catalog("|kotlin = \"2.1.0\"", "kotlin.jvm\", version.ref = \"^kotlin\"")
 
-    fun `test nested array at the start of a line is no table header`() {
+    @Test
+    fun `nested array at the start of a line is no table header`() {
         tokens("a.toml", "deps = [\n  [\"a\", \"b\"],\n  [1, 2],\n]\n[table]\n  [table.sub] # c\n[[bin]]\n").let {
             assertEquals(listOf("[table]", "[table.sub]", "[[bin]]"), it.of(Cat.SECTION))
             assertEquals(listOf("\"a\"", "\"b\""), it.of(Cat.STRING))
@@ -135,12 +161,14 @@ class TomlTest : FmtTestCase() {
         }
     }
 
-    fun `test single quoted key`() = tokens("a.toml", "'quoted' = 1\n\"dq\".'sq'.bare = 'v'\n").let {
+    @Test
+    fun `single quoted key`() = tokens("a.toml", "'quoted' = 1\n\"dq\".'sq'.bare = 'v'\n").let {
         assertEquals(listOf("'quoted'", "\"dq\".'sq'.bare"), it.of(Cat.KEY))
         assertEquals(listOf("'v'"), it.of(Cat.STRING))
     }
 
-    fun `test toml reader`() {
+    @Test
+    fun `toml reader`() {
         val entries = TomlReader(
             "# c\n[a.\"b.c\"]\nx.y = { z = [1, \"two\", { w = 'three' }], q = true } # t\n[[bin]]\nname = \"\"\"\nmulti\"\"\"\nbroken line\nok = 1\n",
         )

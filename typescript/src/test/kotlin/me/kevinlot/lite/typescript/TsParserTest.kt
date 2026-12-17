@@ -1,14 +1,20 @@
 package me.kevinlot.lite.typescript
 
 import me.kevinlot.lite.core.parses
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** The parser: the tree of valid and broken code. */
+@RunWith(JUnit4::class)
 class TsParserTest : TsTestCase() {
-    fun `test an empty file has no element`() = listOf("empty.ts", "empty.tsx", "empty.js", "empty.d.ts").forEach { name ->
+    @Test
+    fun `an empty file has no element`() = listOf("empty.ts", "empty.tsx", "empty.js", "empty.d.ts").forEach { name ->
         assertEmpty(name, myFixture.configureByText(name, "").children.toList())
     }
 
-    fun `test parses javascript`() = parses(
+    @Test
+    fun `parses javascript`() = parses(
         "a.js",
         """
         #!/usr/bin/env node
@@ -23,7 +29,8 @@ class TsParserTest : TsTestCase() {
     """,
     )
 
-    fun `test parses jsx`() = parses(
+    @Test
+    fun `parses jsx`() = parses(
         "a.tsx",
         """
         import React from "react";
@@ -38,7 +45,8 @@ class TsParserTest : TsTestCase() {
     """,
     )
 
-    fun `test parses typescript`() = parses(
+    @Test
+    fun `parses typescript`() = parses(
         "a.ts",
         """
         import type { A } from "./a";

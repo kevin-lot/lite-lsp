@@ -2,21 +2,27 @@ package me.kevinlot.lite.markdown
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.LiteCorpus
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import java.awt.Color
 import java.awt.Font
 import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
 
+@RunWith(JUnit4::class)
 class MdMermaidTest : BasePlatformTestCase() {
     private val style = DiagramStyle(Font(Font.SANS_SERIF, Font.PLAIN, 13), Color.BLACK, Color.WHITE)
 
-    fun `test a horizontal graph is wider than tall`() {
+    @Test
+    fun `a horizontal graph is wider than tall`() {
         val image = MdDiagram.paint(graph("graph LR\n A --> B --> C --> D\n"), style)!!
         assertTrue("${image.width}x${image.height}", image.width > image.height * 2)
     }
 
-    fun `test class diagram`() {
+    @Test
+    fun `class diagram`() {
         val g =
             graph(
                 "classDiagram\n  Animal <|-- Dog : is\n  class Animal {\n    +String name\n    +eat()\n  }\n  Dog : +bark()\n  Dog ..> Bone\n",
@@ -27,7 +33,8 @@ class MdMermaidTest : BasePlatformTestCase() {
     }
 
     /** LITE_MD_CORPUS=<dir:dir>: every ```mermaid block of the .md files is drawn into build/mermaid (LITE_SHOW=1 names the ones kept as code). */
-    fun `test corpus`() {
+    @Test
+    fun `corpus`() {
         val dirs = LiteCorpus.dirs("LITE_MD_CORPUS", testRootDisposable) ?: return
         val out = File("build/mermaid").apply {
             deleteRecursively()
@@ -57,27 +64,31 @@ class MdMermaidTest : BasePlatformTestCase() {
         if (LiteCorpus.show) kept.forEach { println(it.first) }
     }
 
-    fun `test entity relationship diagram`() {
+    @Test
+    fun `entity relationship diagram`() {
         val g = graph("erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  ORDER {\n    int id PK\n  }\n")
         assertEquals(listOf("CUSTOMER>ORDER:places"), g.links())
         assertEquals("ORDER\nint id PK", g.nodes.single { it.id == "ORDER" }.label)
     }
 
-    fun `test every kind paints`() = listOf(
+    @Test
+    fun `every kind paints`() = listOf(
         "sequenceDiagram\n A->>B: hi\n Note right of B: ok\n B-->>A: yo\n",
         "pie\n \"a\" : 1\n \"b\" : 3\n",
         "stateDiagram\n [*] --> S\n S --> [*]\n",
     )
         .forEach { assertNotNull(it, MdDiagram.paint(MdMermaid.parse(it)!!, style)) }
 
-    fun `test flowchart chains, groups and skipped statements`() {
+    @Test
+    fun `flowchart chains, groups and skipped statements`() {
         val g = graph("graph TD\n  subgraph one\n  a --> b & c --> d\n  end\n  classDef x fill:#fff\n  a --- e\n  %% comment\n")
         assertFalse(g.horizontal)
         assertEquals(listOf("a>b:", "a>c:", "b>d:", "c>d:", "a>e:"), g.links())
         assertEquals(listOf(true, true, true, true, false), g.edges.map { it.arrow })
     }
 
-    fun `test flowchart nodes, shapes and labelled links`() {
+    @Test
+    fun `flowchart nodes, shapes and labelled links`() {
         val g = graph("flowchart LR\n  A[Start] --> B{Ok?}\n  B -->|yes| C(Done)\n  B -- no --> D((Stop)); D -.-> A\n")
         assertTrue(g.horizontal)
         assertEquals(
@@ -90,19 +101,22 @@ class MdMermaidTest : BasePlatformTestCase() {
         assertEquals(listOf(false, false, false, true), g.edges.map { it.dashed })
     }
 
-    fun `test pie`() {
+    @Test
+    fun `pie`() {
         val p = MdMermaid.parse("pie title Pets\n  \"Dogs\" : 30\n  \"Cats\" : 10.5\n") as Diagram.Pie
         assertEquals("Pets", p.title)
         assertEquals(listOf("Dogs" to 30.0, "Cats" to 10.5), p.slices)
     }
 
-    fun `test ranks follow the links and a cycle does not loop`() {
+    @Test
+    fun `ranks follow the links and a cycle does not loop`() {
         val image = MdDiagram.paint(graph("graph TD\n A --> B --> C --> A\n B --> D\n D --> D\n"), style)!!
         assertTrue("${image.width}x${image.height}", image.height > image.width / 2 && image.width > 60)
         assertEquals(image.width * 2, image.image.width)
     }
 
-    fun `test sequence diagram`() {
+    @Test
+    fun `sequence diagram`() {
         val d = MdMermaid.parse(
             "sequenceDiagram\n  participant A as Alice\n  A->>Bob: Hello\n  loop retry\n  Bob-->>A: Hi\n  end\n  Note over A,Bob: done\n  Bob->>Bob: think\n",
         ) as Diagram.Sequence
@@ -119,7 +133,8 @@ class MdMermaidTest : BasePlatformTestCase() {
         )
     }
 
-    fun `test state diagram`() {
+    @Test
+    fun `state diagram`() {
         val g =
             graph(
                 "stateDiagram-v2\n  [*] --> Idle\n  Idle --> Running : start\n  state \"Shut down\" as Off\n  Running --> Off\n  Off --> [*]\n",
@@ -129,12 +144,14 @@ class MdMermaidTest : BasePlatformTestCase() {
         assertEquals(Shape.POINT, g.nodes.single { it.id == "[start]" }.shape)
     }
 
-    fun `test the preview keeps an unknown diagram as code`() {
+    @Test
+    fun `the preview keeps an unknown diagram as code`() {
         val html = MdHtml.render("```mermaid\ngantt\n  title Plan\n```\n", null)
         assertTrue(html, "<pre><code>" in html && "<img" !in html)
     }
 
-    fun `test the preview shows a mermaid block as an image`() {
+    @Test
+    fun `the preview shows a mermaid block as an image`() {
         val diagrams = MdDiagrams(null)
         val html = MdHtml.render("# T\n\n```mermaid\ngraph TD\n  A --> B\n```\n", null, diagrams = diagrams)
         val src = Regex("""<img src="([^"]+)" width="(\d+)" height="(\d+)">""").find(html) ?: error(html)
@@ -144,7 +161,8 @@ class MdMermaidTest : BasePlatformTestCase() {
         assertFalse(html, "graph TD" in html)
     }
 
-    fun `test unknown diagram types are not drawn`() = assertNull(MdMermaid.parse("gantt\n  title Plan\n"))
+    @Test
+    fun `unknown diagram types are not drawn`() = assertNull(MdMermaid.parse("gantt\n  title Plan\n"))
 
     private fun graph(code: String) = MdMermaid.parse(code) as Diagram.Graph
 

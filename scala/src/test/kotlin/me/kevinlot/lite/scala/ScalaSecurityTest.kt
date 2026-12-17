@@ -5,8 +5,12 @@ import com.intellij.openapi.application.ReadAction
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.util.PsiTreeUtil
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** Deep code must not overflow the stack of the parser, and long valid code has no error. */
+@RunWith(JUnit4::class)
 class ScalaSecurityTest : ScalaTestCase() {
     private companion object {
         const val SMALL_STACK = 512 * 1024L
@@ -21,7 +25,8 @@ class ScalaSecurityTest : ScalaTestCase() {
     }
 
     /** The depth limit counts nested levels, not the branches of an `else if` chain, which valid code can make long. */
-    fun `test a long else if chain has no error`() {
+    @Test
+    fun `a long else if chain has no error`() {
         val texts = mapOf(
             "lines" to (1..300).joinToString("") { "\n    else if (x == $it) $it" },
             "one line" to (1..300).joinToString("") { " else if (x == $it) $it" },
@@ -43,7 +48,8 @@ class ScalaSecurityTest : ScalaTestCase() {
     }
 
     /** The parser recurses once per level: 2 000 nested parentheses or links of a chain must not overflow the stack. */
-    fun `test deep nesting does not overflow the stack`() {
+    @Test
+    fun `deep nesting does not overflow the stack`() {
         val errors = DEEP.mapValues { (name, text) ->
             runCatching {
                 val file = myFixture.configureByText("$name.scala", text)
@@ -61,7 +67,8 @@ class ScalaSecurityTest : ScalaTestCase() {
      * The limit of levels keeps a margin. Before the JIT, each level of parentheses takes about 2 KB of stack.
      * 500 levels took the 1 MB of the UI thread. A small stack makes each run the same.
      */
-    fun `test deep nesting parses on a small stack`() {
+    @Test
+    fun `deep nesting parses on a small stack`() {
         val errors = DEEP.mapValues { (name, text) ->
             var error: Throwable? = null
             val parse = Runnable {

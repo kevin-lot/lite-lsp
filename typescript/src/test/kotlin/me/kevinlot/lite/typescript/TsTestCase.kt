@@ -3,6 +3,7 @@ package me.kevinlot.lite.typescript
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.core.parses
+import me.kevinlot.lite.typescript.resolve.TsEnvironments
 
 /** What the tests of the module share: how they read their files, resolve and parse. */
 abstract class TsTestCase : BasePlatformTestCase() {
@@ -29,6 +30,14 @@ abstract class TsTestCase : BasePlatformTestCase() {
         """.trimIndent()
 
     protected val resolve get() = MarkedResolve(myFixture, parses = true)
+
+    override fun tearDown() {
+        try {
+            TsEnvironments.getInstance(project).clearForTests()
+        } finally {
+            super.tearDown()
+        }
+    }
 
     protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
 

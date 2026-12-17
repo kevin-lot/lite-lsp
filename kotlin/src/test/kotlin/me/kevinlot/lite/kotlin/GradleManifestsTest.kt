@@ -4,9 +4,14 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.rootsBelow
 import me.kevinlot.lite.kotlin.gradle.GradleManifests
 import me.kevinlot.lite.kotlin.gradle.MavenManifests
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
+@RunWith(JUnit4::class)
 class GradleManifestsTest : BasePlatformTestCase() {
-    fun `test a Gradle project gives its source sets and build out`() {
+    @Test
+    fun `a Gradle project gives its source sets and build out`() {
         val manifest = myFixture.addFileToProject("app/build.gradle.kts", "plugins { kotlin(\"jvm\") }\n").virtualFile
         listOf("src/main/kotlin/A.kt", "src/main/resources/a.txt", "src/test/kotlin/B.kt", "build/classes/x", ".gradle/y").forEach {
             myFixture.addFileToProject("app/$it", "")
@@ -17,7 +22,8 @@ class GradleManifestsTest : BasePlatformTestCase() {
         )
     }
 
-    fun `test a Maven project gives its source sets and target out`() {
+    @Test
+    fun `a Maven project gives its source sets and target out`() {
         val manifest = myFixture.addFileToProject("svc/pom.xml", "<project/>").virtualFile
         listOf("src/main/java/A.java", "src/test/java/B.java", "target/classes/A.class").forEach {
             myFixture.addFileToProject("svc/$it", "")
@@ -34,7 +40,8 @@ class GradleManifestsTest : BasePlatformTestCase() {
         )
     }
 
-    fun `test the folders its script names and the code it generated`() {
+    @Test
+    fun `the folders its script names and the code it generated`() {
         val script = "sourceSets.main {\n    java.srcDir(\"src/upstream/java\")\n    kotlin.srcDirs(\"gen\", 'more')\n}\n" +
             "sourceSets.test { java.srcDir(\"fixtures\") }\nval x = \"\${'$'}dir/no\"\n"
         val manifest = myFixture.addFileToProject("lib/build.gradle", script).virtualFile

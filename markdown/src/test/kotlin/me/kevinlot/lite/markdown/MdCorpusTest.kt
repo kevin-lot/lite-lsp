@@ -2,11 +2,16 @@ package me.kevinlot.lite.markdown
 
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LiteCorpus
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** Real files (read-only, optional: the LITE_* variables). */
+@RunWith(JUnit4::class)
 class MdCorpusTest : MdTestCase() {
     /** LITE_MD_CORPUS=<dir:dir>: every .md parses; local links are counted and resolved. */
-    fun `test corpus`() {
+    @Test
+    fun `corpus`() {
         val dirs = LiteCorpus.dirs("LITE_MD_CORPUS", testRootDisposable) ?: return
         val files = LiteCorpus.files(
             dirs,
