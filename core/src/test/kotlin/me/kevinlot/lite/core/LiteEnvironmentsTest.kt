@@ -125,6 +125,17 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `the clear of a test forgets the states and loads the keys again`() {
+        val subject = Subject(project)
+        val file = myFixture.configureByText("a.txt", "").virtualFile
+        subject.ensureLoadedFor(file)
+        subject.clearForTests()
+        assertEmpty(subject.states.keys)
+        subject.ensureLoadedFor(file)
+        assertEquals(listOf(file.path, file.path), subject.reads)
+    }
+
+    @Test
     fun `the tracker moves only when the states changed`() {
         val subject = Subject(project)
         val file = myFixture.configureByText("a.txt", "").virtualFile

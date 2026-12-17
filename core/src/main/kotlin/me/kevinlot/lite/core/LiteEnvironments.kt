@@ -52,6 +52,18 @@ abstract class LiteEnvironments<E : Any>(
         keys: Set<String>,
     ): Collection<String>
 
+    /**
+     * Forgets every state, at the end of a test. The tests of a module share one project, so a state that a test set
+     * must not reach the next one.
+     */
+    @TestOnly
+    open fun clearForTests() {
+        keys.clear()
+        failed.clear()
+        loaded.clear()
+        publishNow()
+    }
+
     override fun ensureLoadedFor(file: VirtualFile) {
         val key = keyOf(file) ?: return
         // after a load that runs, when the key was forgotten during it: that load does not count

@@ -104,6 +104,12 @@ class PyEnvironments(
     /** Roots whose environment a test set: a load never replaces it. */
     private val fixed = ConcurrentHashMap.newKeySet<String>()
 
+    @TestOnly
+    override fun clearForTests() {
+        fixed.clear()
+        super.clearForTests()
+    }
+
     /** The root of the project of [file]. */
     override fun keyOf(file: VirtualFile): String? {
         if (file.extension != "py") return null

@@ -435,6 +435,14 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals("maxByOrNull", targetOf("maxByOrNull"))
     }
 
+    override fun tearDown() {
+        try {
+            GradleProjects.getInstance(project).clearForTests()
+        } finally {
+            super.tearDown()
+        }
+    }
+
     @Test
     fun `this in extension`() = one("class A { val <def>p = 1 } fun A.ext() = <ref>p")
 

@@ -26,7 +26,8 @@ A list of independent cases is a class of its own with `@RunWith(Parameterized::
 
 ## Other options
 
-- JUnit 5: the platform test framework of this IDE version runs on JUnit 4 (`TestFrameworkType.Platform`).
+- JUnit 5: `BasePlatformTestCase` and its fixtures are JUnit 3 and 4 classes. JUnit 5 needs other fixtures and a
+  rewrite of each test.
 - `com.intellij.testFramework.Parameterized`: it needs its own `Parameters` annotation and is made for the tests of
   IntelliJ.
 - A library for parameters by method (JUnitParams): one more dependency for few lists.

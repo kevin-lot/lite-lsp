@@ -75,4 +75,12 @@ class TsSecurityTest : BasePlatformTestCase() {
         File(project, "package.json").writeText("{ \"workspaces\": [\"../other/*\", \"../other/app\"] }")
         assertEquals(emptyList<String>(), TsEnvironments.packagesOf(project))
     }
+
+    override fun tearDown() {
+        try {
+            TsEnvironments.getInstance(project).clearForTests()
+        } finally {
+            super.tearDown()
+        }
+    }
 }
