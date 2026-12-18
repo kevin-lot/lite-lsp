@@ -7,22 +7,6 @@ readonly REPOSITORY_XML_PATH="build/distributions/updatePlugins.xml"
 # Global: each test adds 1 when it fails, and main reads it.
 failures=0
 
-# The arguments after the expected version are the environment of Gradle. The URL in updatePlugins.xml
-# names the zip of the version: local:package checks that this zip is in dist/.
-expect_version() {
-  local expected="$2" name="$1"
-  shift 2
-  # A failure of Gradle counts as the failure of this test only: the other tests still run.
-  if env --unset=RELEASE_VERSION "$@" ./gradlew --quiet pluginRepository &&
-    grep --fixed-strings --quiet "/v${expected}/lite-${expected}.zip\" version=\"${expected}\">" \
-      "${REPOSITORY_XML_PATH}"; then
-    return
-  fi
-  echo "FAIL ${name}: expected the version ${expected} in ${REPOSITORY_XML_PATH}:" >&2
-  cat "${REPOSITORY_XML_PATH}" >&2 || true
-  failures=$((failures + 1))
-}
-
 # The arguments are the environment of Gradle. Only the check of the version in pluginRepository
 # (build.gradle.kts) may stop Gradle: another error does not test it.
 expect_refused() {
@@ -34,6 +18,24 @@ expect_refused() {
   fi
   echo "FAIL ${name}: Gradle did not refuse the environment $*:" >&2
   echo "${output}" >&2
+  failures=$((failures + 1))
+}
+
+# The arguments after the expected version are the environment of Gradle. The URL in updatePlugins.xml
+# names the zip of the version: local:package checks that this zip is in dist/.
+expect_version() {
+  local expected="$2" name="$1"
+  shift 2
+  # Else a failed run would show the file of the test before.
+  rm -f "${REPOSITORY_XML_PATH}"
+  # A failure of Gradle counts as the failure of this test only: the other tests still run.
+  if env --unset=RELEASE_VERSION "$@" ./gradlew --quiet pluginRepository &&
+    grep --fixed-strings --quiet "/v${expected}/lite-${expected}.zip\" version=\"${expected}\">" \
+      "${REPOSITORY_XML_PATH}"; then
+    return
+  fi
+  echo "FAIL ${name}: expected the version ${expected} in ${REPOSITORY_XML_PATH}:" >&2
+  cat "${REPOSITORY_XML_PATH}" >&2 || true
   failures=$((failures + 1))
 }
 
