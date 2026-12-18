@@ -1,29 +1,42 @@
 #!/usr/bin/env bash
-#MISE description="Test the version of the plugin: exactly RELEASE_VERSION, else 0.0.0"
+#MISE description="Test the version of the plugin: exactly RELEASE_VERSION, else 0.0.0; another form fails"
 set -o errexit -o nounset -o pipefail
 
-repository_xml_path="build/distributions/updatePlugins.xml"
+readonly REPOSITORY_XML_PATH="build/distributions/updatePlugins.xml"
 
 # Global: each test adds 1 when it fails, and main reads it.
 failures=0
 
-# The arguments after the expected version are the environment of Gradle. updatePlugins.xml shows
-# the version of the plugin, and the zip of the same version.
+# The arguments after the expected version are the environment of Gradle. The URL in updatePlugins.xml
+# names the zip of the version: local:package checks that this zip is in dist/.
 expect_version() {
   local expected="$2" name="$1"
   shift 2
   env --unset=RELEASE_VERSION "$@" ./gradlew --quiet pluginRepository
   if grep --fixed-strings --quiet "/v${expected}/lite-${expected}.zip\" version=\"${expected}\">" \
-    "$repository_xml_path"; then
+    "${REPOSITORY_XML_PATH}"; then
     return
   fi
-  echo "FAIL ${name}: expected the version ${expected} in ${repository_xml_path}:" >&2
-  cat "$repository_xml_path" >&2
+  echo "FAIL ${name}: expected the version ${expected} in ${REPOSITORY_XML_PATH}:" >&2
+  cat "${REPOSITORY_XML_PATH}" >&2
+  failures=$((failures + 1))
+}
+
+# The arguments are the environment of Gradle. Gradle must stop before it writes a file.
+expect_failure() {
+  local name="$1"
+  shift
+  if ! env --unset=RELEASE_VERSION "$@" ./gradlew --quiet pluginRepository >/dev/null 2>&1; then
+    return
+  fi
+  echo "FAIL ${name}: Gradle accepted the environment $*" >&2
   failures=$((failures + 1))
 }
 
 main() {
   expect_version "release" 1.2.3 RELEASE_VERSION=1.2.3
+  expect_failure "tag in place of the version" RELEASE_VERSION=v1.2.3
+  expect_failure "not a version" RELEASE_VERSION=1.2
   expect_version "pull request" 0.0.0 RELEASE_VERSION=
   # The last one: local:check then builds the plugin with the same version, from the cache.
   expect_version "computer" 0.0.0

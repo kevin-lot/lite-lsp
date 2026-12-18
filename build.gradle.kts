@@ -7,7 +7,12 @@ plugins {
 
 // Only create-tag chooses the version of a release: release.yml gives it in RELEASE_VERSION. A pull request or a computer
 // gives no version: 0.0.0. Only the root project has it: a module version goes into its jar.
-version = providers.environmentVariable("RELEASE_VERSION").getOrElse("").ifEmpty { "0.0.0" }
+version = providers.environmentVariable("RELEASE_VERSION").getOrElse("").ifEmpty { "0.0.0" }.also {
+    // Another form (the tag v1.2.3, a value left in a shell) would give a zip and a URL that are not those of the tag.
+    require(Regex("""(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)""").matches(it)) {
+        "RELEASE_VERSION is \"$it\": the version of a release has the form 1.2.3, as create-tag gives it."
+    }
+}
 
 allprojects {
     // Each resolved dependency, the transitive ones too, is pinned in the gradle.lockfile of its project, which the CI

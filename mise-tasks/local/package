@@ -8,3 +8,10 @@ rm --force --recursive build/distributions dist
 ./gradlew buildPlugin pluginRepository
 mkdir dist
 cp build/distributions/lite-*.zip build/distributions/updatePlugins.xml dist/
+
+# updatePlugins.xml gives the IDE the URL of lite-<version>.zip: a zip of another name gives a 404.
+version="${RELEASE_VERSION:-0.0.0}"
+if [[ ! -f "dist/lite-${version}.zip" ]]; then
+  echo "No zip of the version ${version} in dist/:" dist/* >&2
+  exit 1
+fi
