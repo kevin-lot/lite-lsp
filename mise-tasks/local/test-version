@@ -39,6 +39,13 @@ expect_version() {
   failures=$((failures + 1))
 }
 
+# The task fails when one test or more failed.
+fail_on_failures() {
+  if ((failures > 0)); then
+    exit 1
+  fi
+}
+
 main() {
   expect_version "release" 1.2.3 RELEASE_VERSION=1.2.3
   expect_refused "tag in place of the version" RELEASE_VERSION=v1.2.3
@@ -48,9 +55,7 @@ main() {
   expect_version "pull request" 0.0.0 RELEASE_VERSION=
   # The last one: without RELEASE_VERSION in the shell, local:check then builds the same version, from the cache.
   expect_version "computer" 0.0.0
-  if ((failures > 0)); then
-    exit 1
-  fi
+  fail_on_failures
 }
 
 main "$@"
