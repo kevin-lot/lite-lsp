@@ -7,12 +7,7 @@ plugins {
 
 // Only create-tag chooses the version of a release: release.yml gives it in RELEASE_VERSION. A pull request or a computer
 // gives no version: 0.0.0. Only the root project has it: a module version goes into its jar.
-version = providers.environmentVariable("RELEASE_VERSION").getOrElse("").ifEmpty { "0.0.0" }.also {
-    // A tag such as v1.2.3 in place of the version gives a wrong zip name and URL.
-    require(Regex("""(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)""").matches(it)) {
-        "RELEASE_VERSION is \"$it\": the version of a release has the form 1.2.3, as create-tag gives it."
-    }
-}
+version = providers.environmentVariable("RELEASE_VERSION").getOrElse("").ifEmpty { "0.0.0" }
 
 allprojects {
     // Each resolved dependency, the transitive ones too, is pinned in the gradle.lockfile of its project, which the CI
@@ -103,7 +98,10 @@ tasks.register(
     val descriptor = tasks.patchPluginXml.flatMap { it.outputFile }
     val url = providers.gradleProperty("pluginUrl")
     val output = layout.buildDirectory.file("distributions/updatePlugins.xml")
+    // Not trimmed, as in the name of the zip. An input: plugin.xml has it trimmed, so a bad form could be up to date.
+    val release = project.version.toString()
     inputs.file(descriptor)
+    inputs.property("release", release)
     inputs.property("url", url)
     outputs.file(output)
     doLast {
@@ -123,6 +121,10 @@ tasks.register(
         }
 
         fun escaped(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace("\"", "&quot;")
+        // A tag such as v1.2.3 in place of the version gives a wrong zip name and URL. Only the release files check it.
+        require(Regex("""(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)""").matches(release)) {
+            "RELEASE_VERSION is \"$release\": the version of a release has the form 1.2.3, as create-tag gives it."
+        }
         val version = child("version").textContent.trim()
         val id = escaped(child("id").textContent.trim())
         val zip = escaped(url.get().replace("{version}", version))

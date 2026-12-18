@@ -23,8 +23,8 @@ expect_version() {
   failures=$((failures + 1))
 }
 
-# The arguments are the environment of Gradle. Only the check of RELEASE_VERSION (build.gradle.kts) may
-# stop Gradle: another error does not test it.
+# The arguments are the environment of Gradle. Only the check of the version in pluginRepository
+# (build.gradle.kts) may stop Gradle: another error does not test it.
 expect_refused() {
   local name="$1" output
   shift
@@ -44,7 +44,7 @@ main() {
   expect_refused "leading zero" RELEASE_VERSION=01.2.3
   expect_refused "space before the version" "RELEASE_VERSION= 1.2.3"
   expect_version "pull request" 0.0.0 RELEASE_VERSION=
-  # The last one: local:check then builds the plugin with the same version, from the cache.
+  # The last one: without RELEASE_VERSION in the shell, local:check then builds the same version, from the cache.
   expect_version "computer" 0.0.0
   if ((failures > 0)); then
     exit 1
