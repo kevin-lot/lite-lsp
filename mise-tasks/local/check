@@ -2,6 +2,7 @@
 #MISE description="Test and build the plugin; the CI runs the same"
 set -o errexit -o nounset -o pipefail
 
-mise run local:test-version
 # --continue: each module reports.
 ./gradlew --continue buildPlugin pluginRepository test
+# After the build: a failed test of the version does not hide the tests of the modules.
+mise run local:test-version

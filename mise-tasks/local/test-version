@@ -53,7 +53,7 @@ main() {
   expect_refused "leading zero" RELEASE_VERSION=01.2.3
   expect_refused "space before the version" "RELEASE_VERSION= 1.2.3"
   expect_version "pull request" 0.0.0 RELEASE_VERSION=
-  # The last one: without RELEASE_VERSION in the shell, local:check then builds the same version, from the cache.
+  # The last one: without RELEASE_VERSION in the shell, build/ keeps the version of the build of local:check.
   expect_version "computer" 0.0.0
   fail_on_failures
 }
