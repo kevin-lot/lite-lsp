@@ -13,5 +13,3 @@ HARDENING_SHELL_EXCLUDE = "playground"
 [tools]
 # The full version: mise.lock holds its checksum (`mise lock --platform linux-x64` after a change).
 java = "temurin-25.0.5.1+2.0.LTS"
-# Security lint of the GitHub workflows, with the advisories of the actions (mise run local:check, .github/zizmor.yml)
-zizmor = "1.33.1"

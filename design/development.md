@@ -37,9 +37,9 @@ The CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)): each pull re
 commit of `main` through the release workflow, runs these jobs:
 
 - `audit`: `mise run generated:hardening:audit`.
-- `check`: `mise run local:check`, that is [zizmor](https://docs.zizmor.sh) on the workflows (its exceptions with
-  their reason in [`.github/zizmor.yml`](../.github/zizmor.yml)), then the tests and the build of the plugin. Hardening
-  checks the coding rules and the workflows with its own tools.
+- `check`: `mise run local:check`, that is the tests and the build of the plugin. The CI runs only them. The control
+  tower of Hardening checks the coding rules and the workflows later, with its own tools: for example
+  [zizmor](https://docs.zizmor.sh), with the exceptions and their reason in [`.github/zizmor.yml`](../.github/zizmor.yml).
 - `package`: `mise run local:package`, the files of the release. It uses no cache: these files come only from the
   commit.
 - `check-all-jobs` passes only when every job passed: the ruleset of `main` asks only for it.
