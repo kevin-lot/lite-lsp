@@ -26,8 +26,10 @@ machine, and CI runs the same build.
 
 ## Version
 
-The version is the last tag `v<version>`, described by git (`build.gradle.kts`): `0.49.0` on the tag, then
-`0.49.0-3-gabc1234` three commits later, `0.0.0` without a tag. No file holds it.
+Only `generated:hardening:create-tag` chooses the version of a release. `release.yml` gives it to `ci.yml` (the input
+`version`), and the job `package` gives it to Gradle in `RELEASE_VERSION` (`build.gradle.kts`). In a pull request or on a
+computer, the version is `0.0.0`. No file holds it, and no task looks for a git tag: two searches could give two
+versions. `mise run local:test-version` tests it, in `local:check`.
 
 ## CI
 
@@ -50,9 +52,9 @@ release. Nobody pushes a tag by hand. The workflow:
 1. creates the tag `v<version>` (`generated:hardening:create-tag`). The version comes from the Conventional Commits since
    the last tag: `feat` gives a minor version, `!` or `BREAKING CHANGE` a major one, the rest a patch. It reads the
    title of the squash commit and the commits that its body lists;
-2. runs the full CI on this commit;
-3. creates the GitHub release (`generated:hardening:create-release`) with the plugin zip and the `updatePlugins.xml` that
-   IDEs read to update it (the `pluginRepository` task of `build.gradle.kts`).
+2. runs the full CI on this commit, with the version of this tag;
+3. creates the GitHub release of this tag (`generated:hardening:create-release`) with the plugin zip and the
+   `updatePlugins.xml` that IDEs read to update it (the `pluginRepository` task of `build.gradle.kts`).
 
 Two close merges give two releases, in their order. When a release fails, run its failed jobs again: the tag stays the
 same.
