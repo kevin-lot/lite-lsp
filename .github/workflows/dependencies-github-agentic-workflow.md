@@ -134,8 +134,8 @@ Bash refuses `curl` with other options.
 Before you change code, read the coding rules in `.claude/rules/apply-guidelines-generated/`, and
 follow them. Fix each finding of the check yourself.
 
-"The check" is `xvfb-run --auto-servernum mise run local:check`, the command of the CI: the workflows,
-every test of every module, and the plugin zip. After each change of a version below, run
+"The check" is `xvfb-run --auto-servernum mise run local:check`, the command of the CI: every test
+of every module, and the plugin zip. After each change of a version below, run
 `./gradlew lockDependencies --write-locks` (the `gradle.lockfile` of each project), then the check until it passes.
 Commit the change with its lock files.
 

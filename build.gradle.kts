@@ -8,7 +8,7 @@ plugins {
 // Only create-tag chooses the version of a release: release.yml gives it in RELEASE_VERSION. A pull request or a computer
 // gives no version: 0.0.0. Only the root project has it: a module version goes into its jar.
 version = providers.environmentVariable("RELEASE_VERSION").getOrElse("").ifEmpty { "0.0.0" }.also {
-    // Another form (the tag v1.2.3, a value left in a shell) would give a zip and a URL that are not those of the tag.
+    // A tag such as v1.2.3 in place of the version gives a wrong zip name and URL.
     require(Regex("""(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)""").matches(it)) {
         "RELEASE_VERSION is \"$it\": the version of a release has the form 1.2.3, as create-tag gives it."
     }

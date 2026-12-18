@@ -12,31 +12,37 @@ failures=0
 expect_version() {
   local expected="$2" name="$1"
   shift 2
-  env --unset=RELEASE_VERSION "$@" ./gradlew --quiet pluginRepository
-  if grep --fixed-strings --quiet "/v${expected}/lite-${expected}.zip\" version=\"${expected}\">" \
-    "${REPOSITORY_XML_PATH}"; then
+  # A failure of Gradle counts as the failure of this test only: the other tests still run.
+  if env --unset=RELEASE_VERSION "$@" ./gradlew --quiet pluginRepository &&
+    grep --fixed-strings --quiet "/v${expected}/lite-${expected}.zip\" version=\"${expected}\">" \
+      "${REPOSITORY_XML_PATH}"; then
     return
   fi
   echo "FAIL ${name}: expected the version ${expected} in ${REPOSITORY_XML_PATH}:" >&2
-  cat "${REPOSITORY_XML_PATH}" >&2
+  cat "${REPOSITORY_XML_PATH}" >&2 || true
   failures=$((failures + 1))
 }
 
-# The arguments are the environment of Gradle. Gradle must stop before it writes a file.
-expect_failure() {
-  local name="$1"
+# The arguments are the environment of Gradle. Only the check of RELEASE_VERSION (build.gradle.kts) may
+# stop Gradle: another error does not test it.
+expect_refused() {
+  local name="$1" output
   shift
-  if ! env --unset=RELEASE_VERSION "$@" ./gradlew --quiet pluginRepository >/dev/null 2>&1; then
+  if ! output="$(env --unset=RELEASE_VERSION "$@" ./gradlew --quiet pluginRepository 2>&1)" &&
+    grep --fixed-strings --quiet "RELEASE_VERSION is" <<<"${output}"; then
     return
   fi
-  echo "FAIL ${name}: Gradle accepted the environment $*" >&2
+  echo "FAIL ${name}: Gradle did not refuse the environment $*:" >&2
+  echo "${output}" >&2
   failures=$((failures + 1))
 }
 
 main() {
   expect_version "release" 1.2.3 RELEASE_VERSION=1.2.3
-  expect_failure "tag in place of the version" RELEASE_VERSION=v1.2.3
-  expect_failure "not a version" RELEASE_VERSION=1.2
+  expect_refused "tag in place of the version" RELEASE_VERSION=v1.2.3
+  expect_refused "two numbers" RELEASE_VERSION=1.2
+  expect_refused "leading zero" RELEASE_VERSION=01.2.3
+  expect_refused "space before the version" "RELEASE_VERSION= 1.2.3"
   expect_version "pull request" 0.0.0 RELEASE_VERSION=
   # The last one: local:check then builds the plugin with the same version, from the cache.
   expect_version "computer" 0.0.0
