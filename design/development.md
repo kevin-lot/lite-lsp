@@ -8,10 +8,9 @@ How to build, test and release Lite.
 ./gradlew test                       # core and every language
 ./gradlew buildPlugin                # build/distributions/lite-<version>.zip
 ./gradlew runIde                     # sandbox IDE
-mise run hardening:fix-code          # the automatic fixes of the coding rules
 mise run local:check                 # every check, the tests and the build: the same as the CI
 mise run local:package               # dist/: the files of the release
-mise run hardening:audit             # known vulnerabilities of the locked dependencies
+mise run generated:hardening:audit       # known vulnerabilities of the locked dependencies
 ```
 
 ## Tools and IDE
@@ -35,10 +34,10 @@ The version is the last tag `v<version>`, described by git (`build.gradle.kts`):
 The CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)): each pull request, and each
 commit of `main` through the release workflow, runs these jobs:
 
-- `audit`: `mise run hardening:audit`.
-- `check`: `mise run local:check`, that is the coding rules, the lint of the workflows
-  ([actionlint](https://github.com/rhysd/actionlint) and [zizmor](https://docs.zizmor.sh), its exceptions with their
-  reason in [`.github/zizmor.yml`](../.github/zizmor.yml)), then the tests and the build of the plugin.
+- `audit`: `mise run generated:hardening:audit`.
+- `check`: `mise run local:check`, that is [zizmor](https://docs.zizmor.sh) on the workflows (its exceptions with
+  their reason in [`.github/zizmor.yml`](../.github/zizmor.yml)), then the tests and the build of the plugin. Hardening
+  checks the coding rules and the workflows with its own tools.
 - `package`: `mise run local:package`, the files of the release. It uses no cache: these files come only from the
   commit.
 - `check-all-jobs` passes only when every job passed: the ruleset of `main` asks only for it.
@@ -48,12 +47,12 @@ commit of `main` through the release workflow, runs these jobs:
 Release ([`.github/workflows/release.yml`](../.github/workflows/release.yml)): each commit of `main` is a
 release. Nobody pushes a tag by hand. The workflow:
 
-1. creates the tag `v<version>` (`hardening:create-tag`). The version comes from the Conventional Commits since the last
-   tag: `feat` gives a minor version, `!` or `BREAKING CHANGE` a major one, the rest a patch. It reads the title of the
-   squash commit and the commits that its body lists;
+1. creates the tag `v<version>` (`generated:hardening:create-tag`). The version comes from the Conventional Commits since
+   the last tag: `feat` gives a minor version, `!` or `BREAKING CHANGE` a major one, the rest a patch. It reads the
+   title of the squash commit and the commits that its body lists;
 2. runs the full CI on this commit;
-3. creates the GitHub release (`hardening:create-release`) with the plugin zip and the `updatePlugins.xml` that IDEs read
-   to update it (the `pluginRepository` task of `build.gradle.kts`).
+3. creates the GitHub release (`generated:hardening:create-release`) with the plugin zip and the `updatePlugins.xml` that
+   IDEs read to update it (the `pluginRepository` task of `build.gradle.kts`).
 
 Two close merges give two releases, in their order. When a release fails, run its failed jobs again: the tag stays the
 same.

@@ -47,10 +47,10 @@ jobs:
           # Only the tool of this task: without it, `mise run` installs all the tools of mise.toml.
           MISE_ENABLE_TOOLS: osv-scanner
         name: Audit
-        run: mise run hardening:audit
+        run: mise run generated:hardening:audit
     timeout-minutes: 10
 
-  # The workflows, the coding rules, then the tests and the build of the plugin.
+  # zizmor on the workflows, then the tests and the build of the plugin.
   check:
     runs-on: ubuntu-latest
     steps:

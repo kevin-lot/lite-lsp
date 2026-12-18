@@ -55,7 +55,7 @@ The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (
 
 ## Conventions
 
-- After a change, run `mise run hardening:fix-code`, then `mise run local:check`.
+- After a change, run `mise run local:check`.
 - A feature or language change updates, in the same change:
   - `doc/` and `design/` (feature tables, limits, layout), and their lists `doc/DOC.md` and `design/INDEX.md`;
   - the HTML description in `src/main/resources/META-INF/plugin.xml`, grouped by feature, with the official plugin

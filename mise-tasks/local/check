@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-#MISE description="Check the workflows and the coding rules, then test and build the plugin; the CI runs the same"
+#MISE description="Check the workflows, then test and build the plugin; the CI runs the same"
 set -o errexit -o nounset -o pipefail
 
-mise run hardening:check-code
-# Hardening runs zizmor offline. With GH_TOKEN, this one also reads the tags and the advisories of
+# The check of Hardening runs zizmor offline. With GH_TOKEN, this one also reads the tags and the advisories of
 # the actions (.github/zizmor.yml). Not the workflows of playground/: they are test files.
 zizmor .github/workflows
 # --continue: each module reports.

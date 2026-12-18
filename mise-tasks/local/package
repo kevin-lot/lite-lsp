@@ -8,8 +8,8 @@ rm --force --recursive build/distributions dist
 mkdir dist
 cp build/distributions/lite-*.zip build/distributions/updatePlugins.xml dist/
 
-# hardening:create-release takes the highest release tag of the commit. With another version,
-# updatePlugins.xml gives the IDE the zip of another release.
+# generated:hardening:create-release takes the highest release tag of the commit. With another
+# version, updatePlugins.xml gives the IDE the zip of another release.
 tag="$(git tag --list 'v[0-9]*' --points-at HEAD --sort=version:refname | tail --lines=1)"
 if [[ -n "${tag}" && ! -f "dist/lite-${tag#v}.zip" ]]; then
   echo "The version of the plugin is not the release tag ${tag}:" dist/*.zip >&2
