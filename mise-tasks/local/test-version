@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+#MISE description="Test the version of the plugin: exactly RELEASE_VERSION, else 0.0.0"
+set -o errexit -o nounset -o pipefail
+
+repository_xml_path="build/distributions/updatePlugins.xml"
+
+# Global: each test adds 1 when it fails, and main reads it.
+failures=0
+
+# The arguments after the expected version are the environment of Gradle. updatePlugins.xml shows
+# the version of the plugin, and the zip of the same version.
+expect_version() {
+  local expected="$2" name="$1"
+  shift 2
+  env --unset=RELEASE_VERSION "$@" ./gradlew --quiet pluginRepository
+  if grep --fixed-strings --quiet "/v${expected}/lite-${expected}.zip\" version=\"${expected}\">" \
+    "$repository_xml_path"; then
+    return
+  fi
+  echo "FAIL ${name}: expected the version ${expected} in ${repository_xml_path}:" >&2
+  cat "$repository_xml_path" >&2
+  failures=$((failures + 1))
+}
+
+main() {
+  expect_version "release" 1.2.3 RELEASE_VERSION=1.2.3
+  expect_version "pull request" 0.0.0 RELEASE_VERSION=
+  # The last one: local:check then builds the plugin with the same version, from the cache.
+  expect_version "computer" 0.0.0
+  if ((failures > 0)); then
+    exit 1
+  fi
+}
+
+main "$@"

@@ -5,17 +5,9 @@ plugins {
     id("org.jetbrains.intellij.platform")
 }
 
-// The version comes from the last tag `v<version>` (`git describe`), and is 0.0.0 without a tag.
-// Only the root project has it: a module version goes into its jar, and each commit would run all the tests again.
-val describedVersion =
-    providers
-        .exec {
-            commandLine("git", "describe", "--match", "v*", "--tags")
-            isIgnoreExitValue = true
-        }
-        .standardOutput
-        .asText
-        .map { it.trim().removePrefix("v").ifEmpty { "0.0.0" } }
+// Only create-tag chooses the version of a release: release.yml gives it in RELEASE_VERSION. A pull request or a computer
+// gives no version: 0.0.0. Only the root project has it: a module version goes into its jar.
+version = providers.environmentVariable("RELEASE_VERSION").getOrElse("").ifEmpty { "0.0.0" }
 
 allprojects {
     // Each resolved dependency, the transitive ones too, is pinned in the gradle.lockfile of its project, which the CI
@@ -42,8 +34,6 @@ allprojects {
 
 // The IDEs of the Plugin Verifier are the latest releases, a list that changes by itself: not locked.
 configurations.matching { it.name.startsWith("intellijPluginVerifier") }.configureEach { resolutionStrategy.deactivateDependencyLocking() }
-
-version = describedVersion.get()
 
 repositories {
     mavenCentral()
