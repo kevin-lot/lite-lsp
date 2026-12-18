@@ -10,7 +10,7 @@ How to build, test and release Lite.
 ./gradlew runIde                     # sandbox IDE
 mise run local:check                 # every check, the tests and the build: the same as the CI
 mise run local:package               # dist/: the files of the release
-mise run generated:hardening:audit       # known vulnerabilities of the locked dependencies
+mise run generated:hardening:audit   # known vulnerabilities of the locked dependencies
 ```
 
 ## Tools and IDE
