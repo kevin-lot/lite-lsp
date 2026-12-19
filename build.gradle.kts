@@ -5,17 +5,9 @@ plugins {
     id("org.jetbrains.intellij.platform")
 }
 
-// The version comes from the last tag `v<version>` (`git describe`), and is 0.0.0 without a tag.
-// Only the root project has it: a module version goes into its jar, and each commit would run all the tests again.
-val describedVersion =
-    providers
-        .exec {
-            commandLine("git", "describe", "--match", "v*", "--tags")
-            isIgnoreExitValue = true
-        }
-        .standardOutput
-        .asText
-        .map { it.trim().removePrefix("v").ifEmpty { "0.0.0" } }
+// Only create-tag chooses the version of a release: release.yml gives it in RELEASE_VERSION. A pull request or a computer
+// gives no version: 0.0.0. Only the root project has it: a module version goes into its jar.
+version = providers.environmentVariable("RELEASE_VERSION").getOrElse("").ifEmpty { "0.0.0" }
 
 allprojects {
     // Each resolved dependency, the transitive ones too, is pinned in the gradle.lockfile of its project, which the CI
@@ -42,8 +34,6 @@ allprojects {
 
 // The IDEs of the Plugin Verifier are the latest releases, a list that changes by itself: not locked.
 configurations.matching { it.name.startsWith("intellijPluginVerifier") }.configureEach { resolutionStrategy.deactivateDependencyLocking() }
-
-version = describedVersion.get()
 
 repositories {
     mavenCentral()
@@ -108,7 +98,10 @@ tasks.register(
     val descriptor = tasks.patchPluginXml.flatMap { it.outputFile }
     val url = providers.gradleProperty("pluginUrl")
     val output = layout.buildDirectory.file("distributions/updatePlugins.xml")
+    // Not trimmed, as in the name of the zip. An input: plugin.xml has it trimmed, so a bad form could be up to date.
+    val release = project.version.toString()
     inputs.file(descriptor)
+    inputs.property("release", release)
     inputs.property("url", url)
     outputs.file(output)
     doLast {
@@ -128,6 +121,10 @@ tasks.register(
         }
 
         fun escaped(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace("\"", "&quot;")
+        // A tag such as v1.2.3 in place of the version gives a wrong zip name and URL. Only the release files check it.
+        require(Regex("""(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)""").matches(release)) {
+            "RELEASE_VERSION is \"$release\": the version of a release has the form 1.2.3, as create-tag gives it."
+        }
         val version = child("version").textContent.trim()
         val id = escaped(child("id").textContent.trim())
         val zip = escaped(url.get().replace("{version}", version))

@@ -1,47 +1,5 @@
-# Style of the project's own Kotlin: the block of Hardening, then the exceptions of Lite.
+# The style of the Kotlin code, for the editors. Hardening writes the layout: ktfmt, 140 columns.
 root = true
 
-# >>> hardening
-# Kotlin: the style of ktlint (ktlint_official, experimental rules, 140 columns),
-# and the rule set hardening. Some hardening rules replace a standard rule.
 [*.{kt,kts}]
-ktlint_code_style = ktlint_official
-ktlint_experimental = enabled
 max_line_length = 140
-# A body or a value starts on the line of its `=` when it fits there.
-ktlint_function_signature_body_expression_wrapping = default
-ktlint_standard_multiline-expression-wrapping = disabled
-# Replaced by hardening:expression-body: a block becomes `= x` only when it fits on the line.
-ktlint_standard_function-expression-body = disabled
-# Replaced by hardening:chain-wrapping: one link per line from the root on.
-ktlint_standard_chain-method-continuation = disabled
-# Replaced by hardening:when-entry: braces on a branch that does not fit on the line of its `->`.
-ktlint_standard_when-entry-bracing = disabled
-# Replaced by hardening:when-entry: no blank line between the branches.
-ktlint_standard_blank-line-between-when-conditions = disabled
-# Replaced by hardening:standard-argument-list-wrapping: a call inside a string stays as written.
-ktlint_standard_argument-list-wrapping = disabled
-# Replaced by hardening:standard-indent and hardening:standard-chain-wrapping: an elvis over
-# several lines is a jump. string-template-indent runs only with standard:indent.
-ktlint_standard_indent = disabled
-ktlint_standard_chain-wrapping = disabled
-ktlint_standard_string-template-indent = disabled
-
-# Test names are in backticks: ktlint accepts them only next to a JUnit 4 or kotlin.test import.
-[**/src/test/**.{kt,kts}]
-ktlint_standard_function-naming = disabled
-# <<< hardening
-
-# one file per format, named <Name>Format.kt (CLAUDE.md): ktlint wants it named after the one object it holds
-[formats/src/main/kotlin/**/*Format.kt]
-ktlint_standard_filename = disabled
-
-# imported by tools/import_<module>.py: never edited by hand
-[{**/src/upstream/**,rust/src/main/kotlin/me/kevinlot/lite/rust/parser/RustParserUtil.kt}]
-ktlint_standard = disabled
-ktlint_hardening = disabled
-
-# fixtures, read as they are: the input of the parser tests
-[**/src/test/testData/**]
-ktlint_standard = disabled
-ktlint_hardening = disabled

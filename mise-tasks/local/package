@@ -4,14 +4,14 @@ set -o errexit -o nounset -o pipefail
 
 # The zip of an old version must not go into the release.
 rm --force --recursive build/distributions dist
+# RELEASE_VERSION gives the version of a release (build.gradle.kts).
 ./gradlew buildPlugin pluginRepository
 mkdir dist
 cp build/distributions/lite-*.zip build/distributions/updatePlugins.xml dist/
 
-# hardening:create-release takes the highest release tag of the commit. With another version,
-# updatePlugins.xml gives the IDE the zip of another release.
-tag="$(git tag --list 'v[0-9]*' --points-at HEAD --sort=version:refname | tail --lines=1)"
-if [[ -n "${tag}" && ! -f "dist/lite-${tag#v}.zip" ]]; then
-  echo "The version of the plugin is not the release tag ${tag}:" dist/*.zip >&2
+# updatePlugins.xml gives the IDE the URL of lite-<version>.zip: a zip of another name gives a 404.
+version="${RELEASE_VERSION:-0.0.0}"
+if [[ ! -f "dist/lite-${version}.zip" ]]; then
+  echo "No zip of the version ${version} in dist/:" dist/* >&2
   exit 1
 fi
