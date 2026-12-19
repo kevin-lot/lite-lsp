@@ -12,8 +12,8 @@ failures=0
 expect_refused() {
   local name="$1" output
   shift
-  if ! output="$(env --unset=RELEASE_VERSION "$@" ./gradlew --quiet pluginRepository 2>&1)" &&
-    grep --fixed-strings --quiet "RELEASE_VERSION is" <<<"${output}"; then
+  if ! output="$(env --unset=RELEASE_VERSION "$@" ./gradlew --quiet pluginRepository 2>&1)" \
+    && grep --fixed-strings --quiet "RELEASE_VERSION is" <<<"${output}"; then
     return
   fi
   echo "FAIL ${name}: Gradle did not refuse the environment $*:" >&2
@@ -29,8 +29,8 @@ expect_version() {
   # Else a failed run would show the file of the test before.
   rm -f "${REPOSITORY_XML_PATH}"
   # A failure of Gradle counts as the failure of this test only: the other tests still run.
-  if env --unset=RELEASE_VERSION "$@" ./gradlew --quiet pluginRepository &&
-    grep --fixed-strings --quiet "/v${expected}/lite-${expected}.zip\" version=\"${expected}\">" \
+  if env --unset=RELEASE_VERSION "$@" ./gradlew --quiet pluginRepository \
+    && grep --fixed-strings --quiet "/v${expected}/lite-${expected}.zip\" version=\"${expected}\">" \
       "${REPOSITORY_XML_PATH}"; then
     return
   fi
