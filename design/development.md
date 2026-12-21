@@ -67,22 +67,6 @@ again. The CI scans them for known vulnerabilities ([osv-scanner](https://google
 [`osv-scanner.toml`](../osv-scanner.toml) lists the accepted ones, each with its reason and the date it comes back. With
 the [offline pins](#offline), the locks are only checked loosely.
 
-Dependency agent
-([`.github/workflows/dependencies-github-agentic-workflow.md`](../.github/workflows/dependencies-github-agentic-workflow.md)):
-each Monday, a GitHub Agentic Workflow asks Claude to update the tools of `mise.toml`, Gradle, the Gradle plugins and
-libraries, and `platformVersion`, one at a time, then to fix the known vulnerabilities. It opens or updates one pull
-request (branch `deps/github-agentic-workflow`). The agent can only read: a separate job writes the pull request, after
-a check for threats. To change the agent, change the `.md` file, compile it, and commit the `.md` file and the
-`.lock.yml` file (never edit the `.lock.yml` file):
-
-```bash
-gh extension install github/gh-aw
-```
-
-```bash
-gh aw compile dependencies-github-agentic-workflow
-```
-
 ## Offline
 
 Offline (`--offline`), when the Gradle cache lacks what the IDE build asks for:

@@ -1,6 +1,6 @@
 # osv-scanner (the `audit` job of the CI): the known vulnerabilities of the locked dependencies (gradle.lockfile).
 # None of these is in the plugin zip, which holds only Lite's own jar: they run in the build or in the tests, on the
-# project's own files. Each one comes back on its date, unless an update (the dependency agent) fixed it first.
+# project's own files. Each one comes back on its date, unless an update fixed it first.
 
 [[IgnoredVulns]]
 id = "GHSA-3x3v-w654-m28m"
