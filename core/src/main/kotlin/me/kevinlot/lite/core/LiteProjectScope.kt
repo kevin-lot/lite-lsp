@@ -14,8 +14,8 @@ import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 
 /**
- * How a language finds its project: the nearest [rootManifests], else [moduleManifests], else the highest `src/` or `.git`.
- * Without these, the content root. Never above it: the sibling projects of a workspace stay apart.
+ * How a language finds its project: the nearest [rootManifests], else [moduleManifests], else the highest `src/` or `.git`. Without these,
+ * the content root. Never above it: the sibling projects of a workspace stay apart.
  */
 data class ProjectLayout(
     val rootManifests: List<String>,
@@ -29,7 +29,10 @@ data class ProjectLayout(
     ): String? {
         file ?: return null
         if (file.fileSystem is JarFileSystem) return null
-        val bound = ProjectFileIndex.getInstance(project).getContentRootForFile(file)?.path
+        val bound = ProjectFileIndex
+            .getInstance(project)
+            .getContentRootForFile(file)
+            ?.path
         val start = file.takeIf { it.isDirectory } ?: file.parent
         val dirs = generateSequence(start) { it.parent }
             .takeWhile { bound == null || it.path == bound || it.path.startsWith("$bound/") }
@@ -43,8 +46,8 @@ data class ProjectLayout(
     }
 
     /**
-     * Lookup scope of [e]'s project (cached on its file; the provider only captures the file).
-     * [oracle] adds what the language itself treats as libraries (e.g. Rust's std and Cargo crates).
+     * Lookup scope of [e]'s project (cached on its file; the provider only captures the file). [oracle] adds what the language itself
+     * treats as libraries (e.g. Rust's std and Cargo crates).
      */
     fun scopeOf(
         e: PsiElement,
@@ -67,13 +70,16 @@ data class ProjectLayout(
 }
 
 /** Files of one project (minus its output dirs) plus every library (JDK, jars, std, venv…). */
-class LiteProjectScope private constructor(
+class LiteProjectScope
+private constructor(
     project: Project,
     private val root: String?,
     private val ownOutput: String?,
     private val outputs: Set<String>,
     private val extraLibrary: (VirtualFile) -> Boolean,
-) : GlobalSearchScope(project) {
+) : GlobalSearchScope(
+    project,
+) {
     companion object {
         fun create(
             project: Project,
@@ -93,7 +99,9 @@ class LiteProjectScope private constructor(
             outputDirs: Set<String>,
         ): String? {
             if (root == null || path == null || !path.startsWith("$root/")) return null
-            val segments = path.substring(root.length + 1).split('/')
+            val segments = path
+                .substring(root.length + 1)
+                .split('/')
             val i = segments.indexOfFirst { it in outputDirs }
             if (i < 0 || i >= segments.size - 1) return null
             return root + "/" + segments.take(i + 1).joinToString("/")
@@ -109,7 +117,10 @@ class LiteProjectScope private constructor(
         if (path != base && !path.startsWith("$base/")) return false
         // A file opened inside an output dir still sees its siblings there.
         if (ownOutput != null && path.startsWith("$ownOutput/")) return true
-        return path.substring(base.length).split('/').none { it in outputs }
+        return path
+            .substring(base.length)
+            .split('/')
+            .none { it in outputs }
     }
 
     override fun equals(other: Any?): Boolean {

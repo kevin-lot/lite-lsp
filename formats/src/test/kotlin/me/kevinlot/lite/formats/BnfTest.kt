@@ -6,8 +6,7 @@ import org.junit.runners.JUnit4
 
 @RunWith(JUnit4::class)
 class BnfTest : FmtTestCase() {
-    private val grammar =
-        """
+    private val grammar = """
         {
           parserClass="a.b.Parser"
           extends(".*Expr")="Expr"
@@ -26,7 +25,8 @@ class BnfTest : FmtTestCase() {
         meta list ::= <<p>> (',' <<p>>)*
         Expr ::= ID
         // Expr ::= nothing
-        """.trimIndent()
+        """
+        .trimIndent()
 
     @Test
     fun `a closing bracket inside a token value does not end the block`() {
@@ -38,7 +38,9 @@ class BnfTest : FmtTestCase() {
     fun `attribute keys, comments and regexps name nothing`() {
         val file = myFixture.configureByText("G.bnf", grammar)
         val links = Fmt.links(file)
-        val refs = links.refs.map { grammar.substring(it.range.startOffset, it.range.endOffset) }
+        val refs = links
+            .refs
+            .map { grammar.substring(it.range.startOffset, it.range.endOffset) }
         assertFalse(refs.toString(), "pin" in refs || "nothing" in refs || "p" in refs)
         assertEquals(1, links.declared("rule:Expr").size)
         assertTrue(links.declared("token:NOTE").isEmpty())
@@ -49,18 +51,20 @@ class BnfTest : FmtTestCase() {
     fun `bare rule in an attribute value`() = check("G.bnf" to mark(grammar, "|Class ::=", "elementType = ^Class"))
 
     @Test
-    fun `colors`() = tokens("G.bnf", grammar).let {
-        assertToken(it, Cat.KEYWORD, "private")
-        assertToken(it, Cat.KEYWORD, "meta")
-        assertToken(it, Cat.DECL, "Item")
-        assertToken(it, Cat.OPERATOR, "::=")
-        assertToken(it, Cat.KEY, "recoverWhile")
-        assertToken(it, Cat.KEY, "LBRACE")
-        assertToken(it, Cat.KEY, "extends")
-        assertToken(it, Cat.STRING, "'{'")
-        assertToken(it, Cat.META, "<<")
-        assertToken(it, Cat.NUMBER, "1")
-        assertToken(it, Cat.COMMENT, "// Expr ::= nothing")
+    fun `colors`() {
+        tokens("G.bnf", grammar).let {
+            assertToken(it, Cat.KEYWORD, "private")
+            assertToken(it, Cat.KEYWORD, "meta")
+            assertToken(it, Cat.DECL, "Item")
+            assertToken(it, Cat.OPERATOR, "::=")
+            assertToken(it, Cat.KEY, "recoverWhile")
+            assertToken(it, Cat.KEY, "LBRACE")
+            assertToken(it, Cat.KEY, "extends")
+            assertToken(it, Cat.STRING, "'{'")
+            assertToken(it, Cat.META, "<<")
+            assertToken(it, Cat.NUMBER, "1")
+            assertToken(it, Cat.COMMENT, "// Expr ::= nothing")
+        }
     }
 
     @Test
@@ -102,7 +106,10 @@ class BnfTest : FmtTestCase() {
 
     @Test
     fun `the imported grammars of this repository are read`() {
-        val text = java.io.File("../protobuf/src/main/grammars/Proto.bnf").readText()
+        val text = java
+            .io
+            .File("../protobuf/src/main/grammars/Proto.bnf")
+            .readText()
         val file = myFixture.configureByText("Proto.bnf", text)
         val links = Fmt.links(file)
         assertTrue(links.decls.count { it.key.startsWith("rule:") } > 50)

@@ -5,7 +5,11 @@ import me.kevinlot.lite.formats.Format
 import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Rule
 
-object Json5 : Format("Json5", "JSON5", "json5") {
+object Json5 : Format(
+    "Json5",
+    "JSON5",
+    "json5",
+) {
     override val lineComment = "//"
     override val blockComment = "/*" to "*/"
     override val rules = listOf(

@@ -4,13 +4,13 @@ import com.intellij.extapi.psi.ASTWrapperPsiElement
 import com.intellij.lang.ASTNode
 import com.intellij.psi.PsiElement
 import com.intellij.psi.tree.IElementType
+import java.util.function.Function
 import me.kevinlot.lite.python.upstream.PyElementTypesFacade
 import me.kevinlot.lite.python.upstream.psi.PyElementType
-import java.util.function.Function
 
 /**
- * Element types for the upstream parser: plain types (no stubs, no upstream PSI). Our PSI is
- * created by [me.kevinlot.lite.python.psi.PyPsiFactoryImpl] from the type, so constructors are unused.
+ * Element types for the upstream parser: plain types (no stubs, no upstream PSI). Our PSI is created by
+ * [me.kevinlot.lite.python.psi.PyPsiFactoryImpl] from the type, so constructors are unused.
  */
 class LitePyElementTypes : PyElementTypesFacade() {
     private companion object {

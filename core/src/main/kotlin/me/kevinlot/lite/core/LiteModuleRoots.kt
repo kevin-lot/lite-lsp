@@ -17,7 +17,14 @@ import org.jetbrains.jps.model.java.JavaSourceRootType
 import org.jetbrains.jps.model.java.JpsJavaExtensionService
 
 /** What a root is to the IDE: code, test code, data, code a build generated, or a folder it does not index. */
-enum class RootKind { SOURCE, TEST, RESOURCE, TEST_RESOURCE, GENERATED, EXCLUDED }
+enum class RootKind {
+    SOURCE,
+    TEST,
+    RESOURCE,
+    TEST_RESOURCE,
+    GENERATED,
+    EXCLUDED,
+}
 
 /** The roots a build manifest gives its folder, in place of the import of the official plugins (Gradle, Cargo…). */
 data class ModuleRoots(
@@ -55,8 +62,8 @@ data class ModuleRoots(
 }
 
 /**
- * Adds to the modules of a project the roots its manifests give that they lack, as the import of a build tool does,
- * without one. A root is only ever added: one marked by hand, by an earlier import or orphaned stays as it is.
+ * Adds to the modules of a project the roots its manifests give that they lack, as the import of a build tool does, without one. A root is
+ * only ever added: one marked by hand, by an earlier import or orphaned stays as it is.
  */
 object LiteModuleRoots {
     /** Folders whose manifests are not the project's own: dependencies, build outputs, caches. */
@@ -82,8 +89,8 @@ object LiteModuleRoots {
     private val JVM_SOURCES = setOf("java", "kt", "groovy", "scala")
 
     /**
-     * The package roots below [dir] (code a build generated, `build/generated/…`): the folder each source file's
-     * `package` declaration starts from, as the IDE's own detection of source roots does.
+     * The package roots below [dir] (code a build generated, `build/generated/…`): the folder each source file's `package` declaration
+     * starts from, as the IDE's own detection of source roots does.
      */
     fun packageRoots(
         dir: VirtualFile,
@@ -96,7 +103,10 @@ object LiteModuleRoots {
             depth: Int,
         ) {
             if (depth > maxDepth || roots.any { VfsUtilCore.isAncestor(it, d, false) }) return
-            val root = d.children.firstOrNull { !it.isDirectory && it.extension in JVM_SOURCES }?.let { packageRoot(d, it) }
+            val root = d
+                .children
+                .firstOrNull { !it.isDirectory && it.extension in JVM_SOURCES }
+                ?.let { packageRoot(d, it) }
             if (root != null && VfsUtilCore.isAncestor(dir, root, false)) {
                 roots += root
                 return
@@ -126,14 +136,18 @@ object LiteModuleRoots {
     }
 
     /**
-     * The source sets of a JVM build at [dir] (Gradle, Maven, sbt), `src/<set>/<language>`: `src/main/kotlin`,
-     * `src/test/java`, `src/integrationTest/java`, `src/upstream/java`; a set named `test…` or `…Test` holds tests.
+     * The source sets of a JVM build at [dir] (Gradle, Maven, sbt), `src/<set>/<language>`: `src/main/kotlin`, `src/test/java`,
+     * `src/integrationTest/java`, `src/upstream/java`; a set named `test…` or `…Test` holds tests.
      */
     fun sourceSets(
         dir: VirtualFile,
         languages: Set<String>,
     ): ModuleRoots {
-        val sets = dir.findChild("src")?.children?.filter { it.isDirectory }.orEmpty()
+        val sets = dir
+            .findChild("src")
+            ?.children
+            ?.filter { it.isDirectory }
+            .orEmpty()
         val (testSets, mainSets) = sets.partition { it.name.startsWith("test") || it.name.endsWith("Test") }
 
         fun code(sets: List<VirtualFile>) = sets.flatMap { set -> set.children.filter { it.isDirectory && it.name in languages } }
@@ -182,7 +196,9 @@ object LiteModuleRoots {
             RootKind.RESOURCE -> entry.addSourceFolder(dir, JavaResourceRootType.RESOURCE)
             RootKind.TEST_RESOURCE -> entry.addSourceFolder(dir, JavaResourceRootType.TEST_RESOURCE)
             RootKind.GENERATED -> {
-                val generated = JpsJavaExtensionService.getInstance().createSourceRootProperties("", true)
+                val generated = JpsJavaExtensionService
+                    .getInstance()
+                    .createSourceRootProperties("", true)
                 entry.addSourceFolder(dir, JavaSourceRootType.SOURCE, generated)
             }
             RootKind.EXCLUDED -> entry.addExcludeFolder(dir)
@@ -196,8 +212,10 @@ object LiteModuleRoots {
                 module,
             ) { model ->
                 for ((dir, kind) in roots) {
-                    val entry =
-                        model.contentEntries.firstOrNull { e -> e.file?.let { VfsUtilCore.isAncestor(it, dir, false) } == true } ?: continue
+                    val entry = model
+                        .contentEntries
+                        .firstOrNull { e -> e.file?.let { VfsUtilCore.isAncestor(it, dir, false) } == true }
+                        ?: continue
                     if (entry.sourceFolders.any { it.url == dir.url } || entry.excludeFolderUrls.contains(dir.url)) continue
                     add(entry, dir, kind)
                 }
@@ -222,7 +240,9 @@ object LiteModuleRoots {
         manifest: VirtualFile,
     ): Boolean {
         val content = index.getContentRootForFile(manifest) ?: return true
-        return generateSequence(manifest.parent) { it.parent }.takeWhile { it != content }.any { it.name in FOREIGN }
+        return generateSequence(manifest.parent) { it.parent }
+            .takeWhile { it != content }
+            .any { it.name in FOREIGN }
     }
 
     /** The folder that the `package` declaration of [source], a file in [folder], starts from. */
@@ -231,7 +251,12 @@ object LiteModuleRoots {
         source: VirtualFile,
     ): VirtualFile? {
         val head = VfsUtilCore.loadText(source, 4096)
-        val pkg = PACKAGE.find(head)?.groupValues?.get(1)?.split('.').orEmpty()
+        val pkg = PACKAGE
+            .find(head)
+            ?.groupValues
+            ?.get(1)
+            ?.split('.')
+            .orEmpty()
         var root: VirtualFile? = folder
         for (part in pkg.asReversed()) root = root?.takeIf { it.name == part }?.parent
         return root

@@ -45,8 +45,8 @@ sealed class Namespace {
 }
 
 /**
- * Kotlin name resolution: locals, lambdas, members, supertypes, extensions, imports, Java classes. doc/languages.md has limits.
- * Overloads: by count, then by types ([KtOverloads]). An `is` check narrows a value ([KtSmartCasts]).
+ * Kotlin name resolution: locals, lambdas, members, supertypes, extensions, imports, Java classes. doc/languages.md has limits. Overloads:
+ * by count, then by types ([KtOverloads]). An `is` check narrows a value ([KtSmartCasts]).
  */
 object KtResolver {
     private val GUARD = RecursionGuard(48)
@@ -60,13 +60,13 @@ object KtResolver {
 
     /** Call position, or `::name` (a callable reference names functions too). */
     fun isCall(ref: PsiElement): Boolean {
-        return (ref.parent?.node?.elementType == N.CALL_EXPRESSION && ref.parent.firstChild == ref) ||
-            ref.parent?.node?.elementType == N.CALLABLE_REFERENCE_EXPRESSION
+        return (ref.parent?.node?.elementType == N.CALL_EXPRESSION && ref.parent.firstChild == ref)
+            || ref.parent?.node?.elementType == N.CALLABLE_REFERENCE_EXPRESSION
     }
 
     /**
-     * Scopes from [place] outward: block locals, lambda parameters, receivers, `for`/`catch`/`when` variables, parameters, members.
-     * Then the file: top level, imports, same package, default imports.
+     * Scopes from [place] outward: block locals, lambda parameters, receivers, `for`/`catch`/`when` variables, parameters, members. Then
+     * the file: top level, imports, same package, default imports.
      */
     fun lexical(
         name: String,
@@ -95,48 +95,58 @@ object KtResolver {
         name: String,
         place: PsiElement,
         call: Boolean,
-    ): List<PsiElement> = when (ns) {
-        is Namespace.Pkg -> {
-            val fq = qualified(ns.fqName, name)
-            val cls = KtJava.findClass(place, fq)
-            val pkg = KtJava.findPackage(place, fq)
-            KtFiles.topLevelInPackage(place, ns.fqName, name) +
-                listOfNotNull(cls) +
-                KtJava.facadeFunctions(place, listOf(ns.fqName), name) +
-                listOfNotNull(pkg)
-        }
-        is Namespace.Decl -> {
-            when (val d = ns.element) {
-                is KtClass -> nested(d.body, name) + companionMembers(d, name, call)
-                is KtObjectDeclaration -> declarationsIn(d.body, name, call)
-                is KtTypeAlias -> {
-                    KtTypes
-                        .typeOf(d.typeReference)
-                        .let { t -> (t as? KtTy.Cls)?.decl?.let { namespaceMember(Namespace.Decl(it), name, place, call) } }
-                        .orEmpty()
+    ): List<PsiElement> {
+        return when (ns) {
+            is Namespace.Pkg -> {
+                val fq = qualified(ns.fqName, name)
+                val cls = KtJava.findClass(place, fq)
+                val pkg = KtJava.findPackage(place, fq)
+                (
+                    KtFiles.topLevelInPackage(place, ns.fqName, name)
+                    + listOfNotNull(cls)
+                    + KtJava.facadeFunctions(place, listOf(ns.fqName), name)
+                    + listOfNotNull(pkg)
+                )
+            }
+            is Namespace.Decl -> {
+                when (val d = ns.element) {
+                    is KtClass -> nested(d.body, name) + companionMembers(d, name, call)
+                    is KtObjectDeclaration -> declarationsIn(d.body, name, call)
+                    is KtTypeAlias -> {
+                        KtTypes
+                            .typeOf(d.typeReference)
+                            .let { t -> (t as? KtTy.Cls)?.decl?.let { namespaceMember(Namespace.Decl(it), name, place, call) } }
+                            .orEmpty()
+                    }
+                    is PsiClass -> KtJava.staticMembers(d, name)
+                    else -> emptyList()
                 }
-                is PsiClass -> KtJava.staticMembers(d, name)
-                else -> emptyList()
             }
         }
     }
 
     /** A receiver that names a package, a class or an object (`kotlin.math.max`, `Color.RED`, `Foo.create()`). */
-    fun namespaceOf(receiver: PsiElement): List<Namespace> = when (receiver.node.elementType) {
-        N.REFERENCE_EXPRESSION -> {
-            val ref = receiver as KtNameReferenceExpression
-            val name = ref.referencedName.orEmpty()
-            val targets = resolve(ref)
-            val decls = targets.filter { isTypeLike(it) || it is PsiPackage }.map { namespaceFor(it) }
-            when {
-                decls.isNotEmpty() -> decls
-                targets.isNotEmpty() -> emptyList() // a value
-                KtJava.findPackage(ref, name) != null || KtFiles.filesInPackage(ref, name).isNotEmpty() -> listOf(Namespace.Pkg(name))
-                else -> emptyList()
+    fun namespaceOf(receiver: PsiElement): List<Namespace> {
+        return when (receiver.node.elementType) {
+            N.REFERENCE_EXPRESSION -> {
+                val ref = receiver as KtNameReferenceExpression
+                val name = ref
+                    .referencedName
+                    .orEmpty()
+                val targets = resolve(ref)
+                val decls = targets
+                    .filter { isTypeLike(it) || it is PsiPackage }
+                    .map { namespaceFor(it) }
+                when {
+                    decls.isNotEmpty() -> decls
+                    targets.isNotEmpty() -> emptyList() // a value
+                    KtJava.findPackage(ref, name) != null || KtFiles.filesInPackage(ref, name).isNotEmpty() -> listOf(Namespace.Pkg(name))
+                    else -> emptyList()
+                }
             }
+            N.DOT_QUALIFIED_EXPRESSION -> qualifiedNamespace(receiver)
+            else -> emptyList()
         }
-        N.DOT_QUALIFIED_EXPRESSION -> qualifiedNamespace(receiver)
-        else -> emptyList()
     }
 
     /** `receiver.ref`, `receiver?.ref(...)`, `Receiver::ref` -> receiver expression. */
@@ -144,8 +154,13 @@ object KtResolver {
         val selector = if (e is KtNameReferenceExpression && isCall(e)) e.parent else e
         val q = selector.parent ?: return null
         return when (q.node.elementType) {
-            N.DOT_QUALIFIED_EXPRESSION, N.SAFE_ACCESS_EXPRESSION, N.CALLABLE_REFERENCE_EXPRESSION -> {
-                q.children.firstOrNull { it is KtElement }?.takeIf { it != selector }
+            N.DOT_QUALIFIED_EXPRESSION,
+            N.SAFE_ACCESS_EXPRESSION,
+            N.CALLABLE_REFERENCE_EXPRESSION -> {
+                q
+                    .children
+                    .firstOrNull { it is KtElement }
+                    ?.takeIf { it != selector }
             }
             else -> null
         }
@@ -164,9 +179,13 @@ object KtResolver {
         val last = fq.substringAfterLast('.')
         val out = mutableListOf<PsiElement>()
         out += KtFiles.topLevelInPackage(place, pkg, last)
-        KtJava.findClass(place, fq)?.let { out += it }
+        KtJava
+            .findClass(place, fq)
+            ?.let { out += it }
         if (out.isEmpty()) {
-            KtJava.findClass(place, pkg)?.let { out += namespaceMember(Namespace.Decl(it), last, place, call = false) }
+            KtJava
+                .findClass(place, pkg)
+                ?.let { out += namespaceMember(Namespace.Decl(it), last, place, call = false) }
             out += KtJava.facadeFunctions(place, listOf(pkg), last)
             out += kotlinClassNamespace(place, pkg).flatMap { namespaceMember(it, last, place, call = false) }
         }
@@ -196,19 +215,23 @@ object KtResolver {
         when (val d = cls.decl) {
             is KtClass -> {
                 if (kotlin.add(d)) {
-                    d.superTypeReferences.forEach {
-                        val superType = KtTypes.typeOf(it)
-                        supertypes(superType, kotlin, java)
-                    }
+                    d
+                        .superTypeReferences
+                        .forEach {
+                            val superType = KtTypes.typeOf(it)
+                            supertypes(superType, kotlin, java)
+                        }
                     java += "java.lang.Object"
                 }
             }
             is KtObjectDeclaration -> {
                 if (kotlin.add(d)) {
-                    d.superTypeReferences.forEach {
-                        val superType = KtTypes.typeOf(it)
-                        supertypes(superType, kotlin, java)
-                    }
+                    d
+                        .superTypeReferences
+                        .forEach {
+                            val superType = KtTypes.typeOf(it)
+                            supertypes(superType, kotlin, java)
+                        }
                 }
             }
             is PsiClass -> java += KtJava.supertypeNames(d)
@@ -231,12 +254,18 @@ object KtResolver {
         call: Boolean,
     ): List<PsiElement> {
         val stmts = block.children
-        val idx = stmts.indexOf(prev).takeIf { it >= 0 } ?: stmts.size
+        val idx = stmts
+            .indexOf(prev)
+            .takeIf { it >= 0 }
+            ?: stmts.size
         for (i in idx - 1 downTo 0) {
             val s = stmts[i]
             if (s is KtNamedDeclaration && s.name == name && accepts(s, call)) return listOf(s)
             if (s.node.elementType == N.DESTRUCTURING_DECLARATION) {
-                s.children.firstOrNull { it is KtDestructuringEntry && it.name == name }?.let { return listOf(it) }
+                s
+                    .children
+                    .firstOrNull { it is KtDestructuringEntry && it.name == name }
+                    ?.let { return listOf(it) }
             }
         }
         return emptyList()
@@ -245,9 +274,9 @@ object KtResolver {
     private fun calleeOf(call: PsiElement): KtNameReferenceExpression? {
         if (call is PsiFile) return null
         if (call.node.elementType == N.CALL_EXPRESSION) return call.firstChild as? KtNameReferenceExpression
-        val type = PsiTreeUtil.findChildrenOfAnyType(call, false, PsiElement::class.java).firstOrNull {
-            it.node?.elementType == N.USER_TYPE
-        }
+        val type = PsiTreeUtil
+            .findChildrenOfAnyType(call, false, PsiElement::class.java)
+            .firstOrNull { it.node?.elementType == N.USER_TYPE }
         return type?.children?.lastOrNull { it is KtNameReferenceExpression } as? KtNameReferenceExpression
     }
 
@@ -258,15 +287,27 @@ object KtResolver {
         call: Boolean,
         place: PsiElement,
     ): List<PsiElement> {
-        cls.typeParameters.filter { it.name == name }.takeIf { it.isNotEmpty() }?.let { return it }
+        cls
+            .typeParameters
+            .filter { it.name == name }
+            .takeIf { it.isNotEmpty() }
+            ?.let { return it }
         // Constructor parameters are visible in initializers and property initializers.
         if (prev.node.elementType == N.CLASS_BODY || prev.node.elementType == N.SUPER_TYPE_LIST) {
             val inInit = PsiTreeUtil.getParentOfType(place, KtFunction::class.java, true, KtClass::class.java) == null
-            if (inInit) cls.primaryConstructorParameters.filter { it.name == name }.takeIf { it.isNotEmpty() }?.let { return it }
+            if (inInit)
+                cls.primaryConstructorParameters
+                    .filter { it.name == name }
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { return it }
         }
-        val ownParameters = cls.typeParameters.map { KtTy.Param(it) }
+        val ownParameters = cls
+            .typeParameters
+            .map { KtTy.Param(it) }
         val self = KtTy.Cls(cls, ownParameters)
-        typeMembers(self, name, call, place).takeIf { it.isNotEmpty() }?.let { return it }
+        typeMembers(self, name, call, place)
+            .takeIf { it.isNotEmpty() }
+            ?.let { return it }
         return nested(cls.body, name) + companionMembers(cls, name, call)
     }
 
@@ -292,22 +333,28 @@ object KtResolver {
                             return
                         }
                         val subst = KtTypes.substOf(ty)
-                        d.superTypeReferences.forEach {
-                            val superType = KtTypes.typeOf(it, subst)
-                            collectMembers(superType, name, call, place, seen, out)
-                        }
+                        d
+                            .superTypeReferences
+                            .forEach {
+                                val superType = KtTypes.typeOf(it, subst)
+                                collectMembers(superType, name, call, place, seen, out)
+                            }
                         if (out.isNotEmpty()) return
                         // Implicit supertypes: enums extend java.lang.Enum (`ordinal`, `name`), everything extends Any.
                         val implicit = if (d.isEnum) "java.lang.Enum" else "java.lang.Object"
-                        KtJava.findClass(place, implicit)?.let { out += KtJava.members(it, name, call) }
+                        KtJava
+                            .findClass(place, implicit)
+                            ?.let { out += KtJava.members(it, name, call) }
                     }
                     is KtObjectDeclaration -> {
                         out += declarationsIn(d.body, name, call)
                         if (out.isNotEmpty()) return
-                        d.superTypeReferences.forEach {
-                            val superType = KtTypes.typeOf(it)
-                            collectMembers(superType, name, call, place, seen, out)
-                        }
+                        d
+                            .superTypeReferences
+                            .forEach {
+                                val superType = KtTypes.typeOf(it)
+                                collectMembers(superType, name, call, place, seen, out)
+                            }
                     }
                     is PsiClass -> out += KtJava.members(d, name, call)
                 }
@@ -351,8 +398,12 @@ object KtResolver {
             .flatMap { KtFiles.topLevelInPackage(place, it, name) }
             .takeIf { it.isNotEmpty() }
             ?.let { return it }
-        KtJava.builtin(place, name)?.let { return listOf(it) }
-        KtJava.DEFAULT_PACKAGES.firstNotNullOfOrNull { KtJava.findClass(place, "$it.$name") }?.let { return listOf(it) }
+        KtJava
+            .builtin(place, name)
+            ?.let { return listOf(it) }
+        KtJava.DEFAULT_PACKAGES
+            .firstNotNullOfOrNull { KtJava.findClass(place, "$it.$name") }
+            ?.let { return listOf(it) }
         if (typeOnly) return emptyList()
         return KtJava.facadeFunctions(place, KtJava.DEFAULT_PACKAGES, name)
     }
@@ -376,12 +427,18 @@ object KtResolver {
         val name = ref.referencedName ?: return emptyList()
         val parent = ref.parent ?: return emptyList()
         directiveSegment(ref)?.let { return it }
-        KtCatalog.resolve(ref, name)?.let { return it }
+        KtCatalog
+            .resolve(ref, name)
+            ?.let { return it }
         if (parent.node.elementType == N.VALUE_ARGUMENT_NAME) return namedArgument(ref, name)
         if (parent.node.elementType == N.USER_TYPE) {
-            val qualifier = parent.children.firstOrNull { it.node.elementType == N.USER_TYPE }
+            val qualifier = parent
+                .children
+                .firstOrNull { it.node.elementType == N.USER_TYPE }
             if (qualifier != null) {
-                return userTypeNamespaces(qualifier).flatMap { namespaceMember(it, name, ref, call = false) }.filter { isTypeLike(it) }
+                return userTypeNamespaces(qualifier)
+                    .flatMap { namespaceMember(it, name, ref, call = false) }
+                    .filter { isTypeLike(it) }
             }
             return lexical(name, ref, call = false, typeOnly = true)
         }
@@ -405,27 +462,32 @@ object KtResolver {
         val javaSupers = HashSet<String>()
         supertypes(ty, kotlinSupers, javaSupers)
         if (kotlinSupers.isEmpty() && javaSupers.isEmpty()) return emptyList()
-        val source = KtFiles.topLevelNamed(place, name).filter { decl ->
-            val receiverRef =
-                (decl as? KtFunction)?.receiverTypeReference ?: (decl as? KtProperty)?.receiverTypeReference ?: return@filter false
-            if (!accepts(decl, call)) return@filter false
-            when (val r = KtTypes.typeOf(receiverRef)) {
-                is KtTy.Cls -> r.decl in kotlinSupers || (r.decl as? PsiClass)?.qualifiedName in javaSupers
-                is KtTy.Param -> true // `fun <T> T.also()`
-                KtTy.Unknown -> false
+        val source = KtFiles
+            .topLevelNamed(place, name)
+            .filter { decl ->
+                val receiverRef = (decl as? KtFunction)?.receiverTypeReference
+                    ?: (decl as? KtProperty)?.receiverTypeReference
+                    ?: return@filter false
+                if (!accepts(decl, call)) return@filter false
+                when (val r = KtTypes.typeOf(receiverRef)) {
+                    is KtTy.Cls -> r.decl in kotlinSupers || (r.decl as? PsiClass)?.qualifiedName in javaSupers
+                    is KtTy.Param -> true // `fun <T> T.also()`
+                    KtTy.Unknown -> false
+                }
             }
-        }
         if (source.isNotEmpty()) return source
         if (!call || javaSupers.isEmpty()) return emptyList()
         // Compiled stdlib/libraries: `CollectionsKt.map(Iterable, Function1)`.
         val packages = KtJava.DEFAULT_PACKAGES + starImports(place)
-        return KtJava.facadeFunctions(place, packages, name).filter { m ->
-            when (val first = (m as? PsiMethod)?.parameterList?.parameters?.firstOrNull()?.type) {
-                is PsiClassType -> first.resolve().let { it is PsiTypeParameter || it?.qualifiedName in javaSupers }
-                is PsiPrimitiveType -> first.boxedTypeName in javaSupers // `fun Int.coerceAtLeast()`
-                else -> false
+        return KtJava
+            .facadeFunctions(place, packages, name)
+            .filter { m ->
+                when (val first = (m as? PsiMethod)?.parameterList?.parameters?.firstOrNull()?.type) {
+                    is PsiClassType -> first.resolve().let { it is PsiTypeParameter || it?.qualifiedName in javaSupers }
+                    is PsiPrimitiveType -> first.boxedTypeName in javaSupers // `fun Int.coerceAtLeast()`
+                    else -> false
+                }
             }
-        }
     }
 
     private fun fileScope(
@@ -439,25 +501,37 @@ object KtResolver {
             if (typeOnly) return isTypeLike(e)
             return accepts(e, call)
         }
-        KtFiles.topLevel(file).filter { it.name == name && ok(it) }.takeIf { it.isNotEmpty() }?.let { return it }
+        KtFiles
+            .topLevel(file)
+            .filter { it.name == name && ok(it) }
+            .takeIf { it.isNotEmpty() }
+            ?.let { return it }
         val imports = imports(file)
         // In a type position only classes count: `import kotlin.collections.List` must not pick the `List(size) {}` factory.
-        imports.named[name]
+        imports
+            .named[name]
             .orEmpty()
             .flatMap { resolveImportPath(place, it) }
             .filter { !typeOnly || isTypeLike(it) }
             .takeIf { it.isNotEmpty() }
             ?.let { return it }
         val pkg = KtFiles.packageName(file)
-        KtFiles.topLevelInPackage(file, pkg, name).filter { ok(it) }.takeIf { it.isNotEmpty() }?.let { return it }
+        KtFiles
+            .topLevelInPackage(file, pkg, name)
+            .filter { ok(it) }
+            .takeIf { it.isNotEmpty() }
+            ?.let { return it }
         val fq = qualified(pkg, name)
-        KtJava.findClass(place, fq)?.let { return listOf(it) }
+        KtJava
+            .findClass(place, fq)
+            ?.let { return listOf(it) }
         imports
             .star
             .flatMap { fq ->
-                KtJava.findClass(place, fq)?.let { namespaceMember(Namespace.Decl(it), name, place, call) }
-                ?:
-                namespaceMember(Namespace.Pkg(fq), name, place, call)
+                KtJava
+                    .findClass(place, fq)
+                    ?.let { namespaceMember(Namespace.Decl(it), name, place, call) }
+                    ?: namespaceMember(Namespace.Pkg(fq), name, place, call)
             }
             .filter { ok(it) || it is PsiMethod }
             .takeIf { it.isNotEmpty() }
@@ -472,8 +546,10 @@ object KtResolver {
     ): List<PsiElement> {
         if (targets.size < 2 || ref.parent?.node?.elementType != N.CALL_EXPRESSION) return targets
         val call = ref.parent as KtElement
-        val args = (call.child(N.VALUE_ARGUMENT_LIST)?.children.orEmpty().count { it.node.elementType == N.VALUE_ARGUMENT }) +
-            call.childrenOf(N.LAMBDA_ARGUMENT).size
+        val args = (
+            (call.child(N.VALUE_ARGUMENT_LIST)?.children.orEmpty().count { it.node.elementType == N.VALUE_ARGUMENT })
+            + call.childrenOf(N.LAMBDA_ARGUMENT).size
+        )
         val fitting = targets.filter { t ->
             when (t) {
                 is KtFunction -> {
@@ -524,7 +600,10 @@ object KtResolver {
     ): List<Namespace> {
         val pkg = fq.substringBeforeLast('.', "")
         val name = fq.substringAfterLast('.')
-        return KtFiles.topLevelInPackage(place, pkg, name).filter { isTypeLike(it) }.map { Namespace.Decl(it) }
+        return KtFiles
+            .topLevelInPackage(place, pkg, name)
+            .filter { isTypeLike(it) }
+            .map { Namespace.Decl(it) }
     }
 
     private fun lambdaScope(
@@ -533,8 +612,12 @@ object KtResolver {
         call: Boolean,
         place: PsiElement,
     ): List<PsiElement> {
-        val params = (literal.child(N.VALUE_PARAMETER_LIST) as? KtElement)?.children.orEmpty()
-        params.firstOrNull { it is KtParameter && it.name == name }?.let { return listOf(it) }
+        val params = (literal.child(N.VALUE_PARAMETER_LIST) as? KtElement)
+            ?.children
+            .orEmpty()
+        params
+            .firstOrNull { it is KtParameter && it.name == name }
+            ?.let { return listOf(it) }
         params
             .flatMap { p -> PsiTreeUtil.findChildrenOfType(p, KtDestructuringEntry::class.java) }
             .firstOrNull { it.name == name }
@@ -551,7 +634,9 @@ object KtResolver {
     ): List<PsiElement> {
         val param = loop.child(N.VALUE_PARAMETER) as? KtParameter
         if (param?.name == name) return listOf(param)
-        val inParameter = PsiTreeUtil.findChildrenOfType(param, KtDestructuringEntry::class.java).filter { it.name == name }
+        val inParameter = PsiTreeUtil
+            .findChildrenOfType(param, KtDestructuringEntry::class.java)
+            .filter { it.name == name }
         val inLoop = loop
             .children
             .filter { it.node.elementType == N.DESTRUCTURING_DECLARATION }
@@ -565,7 +650,10 @@ object KtResolver {
         call: Boolean,
         place: PsiElement,
     ): List<PsiElement> {
-        namespaceOf(receiver).flatMap { namespaceMember(it, name, place, call) }.takeIf { it.isNotEmpty() }?.let { return it }
+        namespaceOf(receiver)
+            .flatMap { namespaceMember(it, name, place, call) }
+            .takeIf { it.isNotEmpty() }
+            ?.let { return it }
         val receiverType = KtTypes.inferType(receiver)
         return typeMembers(receiverType, name, call, place)
     }
@@ -594,20 +682,23 @@ object KtResolver {
         body: KtElement?,
         name: String,
     ): List<PsiElement> {
-        return body?.children.orEmpty().filter {
-            (it is KtClass || it is KtObjectDeclaration || it is KtEnumEntry) && (it as KtNamedDeclaration).name == name
-        }
+        return body
+            ?.children
+            .orEmpty()
+            .filter { (it is KtClass || it is KtObjectDeclaration || it is KtEnumEntry) && (it as KtNamedDeclaration).name == name }
     }
 
     private fun nestedTypes(
         decl: KtNamedDeclaration,
         prev: PsiElement,
         name: String,
-    ): List<PsiElement> = when {
-        decl is KtObjectDeclaration -> nested(decl.body, name)
-        // Nested classes are not visible from the class header (`class A : B()`): that would be circular.
-        decl is KtClass && prev.node.elementType != N.SUPER_TYPE_LIST -> nested(decl.body, name) + supertypeNested(decl, name)
-        else -> emptyList()
+    ): List<PsiElement> {
+        return when {
+            decl is KtObjectDeclaration -> nested(decl.body, name)
+            // Nested classes are not visible from the class header (`class A : B()`): that would be circular.
+            decl is KtClass && prev.node.elementType != N.SUPER_TYPE_LIST -> nested(decl.body, name) + supertypeNested(decl, name)
+            else -> emptyList()
+        }
     }
 
     /** `a.b.c` of an import/package path, up to and including [ref]. */
@@ -615,10 +706,13 @@ object KtResolver {
         directive: KtElement,
         ref: PsiElement,
     ): String {
-        val path = directive.children.firstOrNull { it.node.elementType == N.DOT_QUALIFIED_EXPRESSION || it is KtNameReferenceExpression }
-        ?:
-        return ref.text
-        val text = path.text.substring(0, ref.textRange.endOffset - path.textRange.startOffset)
+        val path = directive
+            .children
+            .firstOrNull { it.node.elementType == N.DOT_QUALIFIED_EXPRESSION || it is KtNameReferenceExpression }
+            ?: return ref.text
+        val text = path
+            .text
+            .substring(0, ref.textRange.endOffset - path.textRange.startOffset)
         return compactPath(text)
     }
 
@@ -635,7 +729,9 @@ object KtResolver {
         val tails = ArrayDeque<KtNameReferenceExpression>()
         var head = receiver
         while (head.node.elementType == N.DOT_QUALIFIED_EXPRESSION) {
-            val inner = head.children.filter { it is KtElement }
+            val inner = head
+                .children
+                .filter { it is KtElement }
             head = inner.firstOrNull() ?: return emptyList()
             val tail = inner.getOrNull(1) as? KtNameReferenceExpression ?: return emptyList()
             tails.addFirst(tail)
@@ -654,16 +750,18 @@ object KtResolver {
         cls: KtClass,
         name: String,
     ): List<PsiElement> {
-        return cls.superTypeReferences.flatMap { ref ->
-            when (val d = (KtTypes.typeOf(ref) as? KtTy.Cls)?.decl) {
-                is KtClass -> nested(d.body, name)
-                is PsiClass -> {
-                    val inner = d.findInnerClassByName(name, true)
-                    listOfNotNull(inner)
+        return cls
+            .superTypeReferences
+            .flatMap { ref ->
+                when (val d = (KtTypes.typeOf(ref) as? KtTy.Cls)?.decl) {
+                    is KtClass -> nested(d.body, name)
+                    is PsiClass -> {
+                        val inner = d.findInnerClassByName(name, true)
+                        listOfNotNull(inner)
+                    }
+                    else -> emptyList()
                 }
-                else -> emptyList()
             }
-        }
     }
 
     /** The packages and types named [tail] in [ns]: the parts of a qualified namespace. */
@@ -671,7 +769,9 @@ object KtResolver {
         ns: Namespace,
         tail: KtNameReferenceExpression,
     ): List<Namespace> {
-        val name = tail.referencedName.orEmpty()
+        val name = tail
+            .referencedName
+            .orEmpty()
         return namespaceMember(ns, name, tail, call = false).mapNotNull { t ->
             when {
                 t is PsiPackage -> Namespace.Pkg(t.qualifiedName)
@@ -685,34 +785,43 @@ object KtResolver {
         cur: PsiElement,
         prev: PsiElement,
         name: String,
-    ): List<PsiElement> = when {
-        cur is KtNamedDeclaration -> cur.typeParameters.filter { it.name == name } + nestedTypes(cur, prev, name)
-        cur.node.elementType == N.BLOCK -> {
-            cur.children.filter {
-                (it is KtClass || it is KtTypeAlias) && (it as KtNamedDeclaration).name == name
+    ): List<PsiElement> {
+        return when {
+            cur is KtNamedDeclaration -> cur.typeParameters.filter { it.name == name } + nestedTypes(cur, prev, name)
+            cur.node.elementType == N.BLOCK -> {
+                cur
+                    .children
+                    .filter { (it is KtClass || it is KtTypeAlias) && (it as KtNamedDeclaration).name == name }
             }
+            else -> emptyList()
         }
-        else -> emptyList()
     }
 
     private fun userTypeNamespaces(userType: PsiElement): List<Namespace> {
         val ref = userType.children.lastOrNull { it is KtNameReferenceExpression } as? KtNameReferenceExpression ?: return emptyList()
         val name = ref.referencedName ?: return emptyList()
-        val qualifier = userType.children.firstOrNull { it.node.elementType == N.USER_TYPE }
+        val qualifier = userType
+            .children
+            .firstOrNull { it.node.elementType == N.USER_TYPE }
         val targets = if (qualifier == null) {
             lexical(name, ref, call = false, typeOnly = true)
         } else {
             userTypeNamespaces(qualifier).flatMap { namespaceMember(it, name, ref, call = false) }
         }
-        return targets.filter { isTypeLike(it) }.map { Namespace.Decl(it) }.ifEmpty {
-            val written = userType.text.replace(TYPE_ARGUMENTS, "")
-            val fq = compactPath(written)
-            if (KtJava.findPackage(ref, fq) != null || KtFiles.filesInPackage(ref, fq).isNotEmpty()) {
-                listOf(Namespace.Pkg(fq))
-            } else {
-                emptyList()
+        return targets
+            .filter { isTypeLike(it) }
+            .map { Namespace.Decl(it) }
+            .ifEmpty {
+                val written = userType
+                    .text
+                    .replace(TYPE_ARGUMENTS, "")
+                val fq = compactPath(written)
+                if (KtJava.findPackage(ref, fq) != null || KtFiles.filesInPackage(ref, fq).isNotEmpty()) {
+                    listOf(Namespace.Pkg(fq))
+                } else {
+                    emptyList()
+                }
             }
-        }
     }
 
     private fun valueScope(
@@ -728,14 +837,20 @@ object KtResolver {
             type == N.FUNCTION_LITERAL -> lambdaScope(cur as KtElement, name, call, place)
             type == N.FOR && prev.node.elementType == N.BODY -> loopVariables(cur as KtElement, name)
             type == N.CATCH || type == N.SECONDARY_CONSTRUCTOR -> {
-                (cur as KtElement).child(N.VALUE_PARAMETER_LIST)?.children.orEmpty().filter { it is KtParameter && it.name == name }
+                (cur as KtElement)
+                    .child(N.VALUE_PARAMETER_LIST)
+                    ?.children
+                    .orEmpty()
+                    .filter { it is KtParameter && it.name == name }
             }
             type == N.WHEN -> cur.children.filter { it is KtProperty && it.name == name }
             cur is KtFunction -> {
-                val receiverMembers = cur.receiverTypeReference?.let {
-                    val receiverType = KtTypes.typeOf(it)
-                    typeMembers(receiverType, name, call, place)
-                }
+                val receiverMembers = cur
+                    .receiverTypeReference
+                    ?.let {
+                        val receiverType = KtTypes.typeOf(it)
+                        typeMembers(receiverType, name, call, place)
+                    }
                 cur.valueParameters.filter { it.name == name } + cur.typeParameters.filter { it.name == name } + receiverMembers.orEmpty()
             }
             cur is KtProperty && cur.receiverTypeReference != null && prev != cur.receiverTypeReference -> {

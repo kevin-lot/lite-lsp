@@ -3,6 +3,7 @@ package me.kevinlot.lite.kotlin.ide
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lexer.Lexer
+import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import com.intellij.openapi.editor.HighlighterColors
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
@@ -27,15 +28,13 @@ import me.kevinlot.lite.kotlin.psi.KtTypeAlias
 import me.kevinlot.lite.kotlin.psi.KtTypeParameter
 import me.kevinlot.lite.kotlin.upstream.lexer.KotlinLexer
 import me.kevinlot.lite.kotlin.upstream.lexer.KtTokens
-import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import me.kevinlot.lite.kotlin.upstream.parser.KtNodeTypes as N
 
-class KtBraceMatcher :
-    LiteBraceMatcher(
-        Triple(KtTokens.LBRACE, KtTokens.RBRACE, true),
-        Triple(KtTokens.LBRACKET, KtTokens.RBRACKET, false),
-        Triple(KtTokens.LPAR, KtTokens.RPAR, false),
-    )
+class KtBraceMatcher : LiteBraceMatcher(
+    Triple(KtTokens.LBRACE, KtTokens.RBRACE, true),
+    Triple(KtTokens.LBRACKET, KtTokens.RBRACKET, false),
+    Triple(KtTokens.LPAR, KtTokens.RPAR, false),
+)
 
 class KtCommenter : LiteCStyleCommenter()
 
@@ -91,30 +90,47 @@ class KtSyntaxHighlighter : SyntaxHighlighterBase() {
 
     override fun getTokenHighlights(tokenType: IElementType): Array<TextAttributesKey> = pack(colorFor(tokenType))
 
-    private fun colorFor(t: IElementType): TextAttributesKey? = when (t) {
-        in KtTokens.KEYWORDS -> KtColors.KEYWORD
-        KtTokens.INTEGER_LITERAL, KtTokens.FLOAT_LITERAL -> KtColors.NUMBER
-        KtTokens.CHARACTER_LITERAL, KtTokens.OPEN_QUOTE, KtTokens.CLOSING_QUOTE, KtTokens.REGULAR_STRING_PART -> KtColors.STRING
-        KtTokens.ESCAPE_SEQUENCE -> KtColors.ESCAPE
-        KtTokens.SHORT_TEMPLATE_ENTRY_START, KtTokens.LONG_TEMPLATE_ENTRY_START, KtTokens.LONG_TEMPLATE_ENTRY_END -> KtColors.TEMPLATE
-        KtTokens.EOL_COMMENT, KtTokens.SHEBANG_COMMENT -> KtColors.LINE_COMMENT
-        KtTokens.BLOCK_COMMENT -> KtColors.BLOCK_COMMENT
-        KtTokens.DOC_COMMENT -> KtColors.DOC_COMMENT
-        KtTokens.LBRACE, KtTokens.RBRACE -> KtColors.BRACES
-        KtTokens.LBRACKET, KtTokens.RBRACKET -> KtColors.BRACKETS
-        KtTokens.LPAR, KtTokens.RPAR -> KtColors.PARENTHESES
-        KtTokens.COMMA -> KtColors.COMMA
-        KtTokens.DOT, KtTokens.SAFE_ACCESS -> KtColors.DOT
-        KtTokens.SEMICOLON -> KtColors.SEMICOLON
-        TokenType.BAD_CHARACTER -> KtColors.BAD_CHAR
-        in KtTokens.OPERATIONS -> KtColors.OPERATOR
-        else -> null
+    private fun colorFor(t: IElementType): TextAttributesKey? {
+        return when (t) {
+            in KtTokens.KEYWORDS -> KtColors.KEYWORD
+            KtTokens.INTEGER_LITERAL,
+            KtTokens.FLOAT_LITERAL -> KtColors.NUMBER
+            KtTokens.CHARACTER_LITERAL,
+            KtTokens.OPEN_QUOTE,
+            KtTokens.CLOSING_QUOTE,
+            KtTokens.REGULAR_STRING_PART -> KtColors.STRING
+            KtTokens.ESCAPE_SEQUENCE -> KtColors.ESCAPE
+            KtTokens.SHORT_TEMPLATE_ENTRY_START,
+            KtTokens.LONG_TEMPLATE_ENTRY_START,
+            KtTokens.LONG_TEMPLATE_ENTRY_END -> KtColors.TEMPLATE
+            KtTokens.EOL_COMMENT,
+            KtTokens.SHEBANG_COMMENT -> KtColors.LINE_COMMENT
+            KtTokens.BLOCK_COMMENT -> KtColors.BLOCK_COMMENT
+            KtTokens.DOC_COMMENT -> KtColors.DOC_COMMENT
+            KtTokens.LBRACE,
+            KtTokens.RBRACE -> KtColors.BRACES
+            KtTokens.LBRACKET,
+            KtTokens.RBRACKET -> KtColors.BRACKETS
+            KtTokens.LPAR,
+            KtTokens.RPAR -> KtColors.PARENTHESES
+            KtTokens.COMMA -> KtColors.COMMA
+            KtTokens.DOT,
+            KtTokens.SAFE_ACCESS -> KtColors.DOT
+            KtTokens.SEMICOLON -> KtColors.SEMICOLON
+            TokenType.BAD_CHARACTER -> KtColors.BAD_CHAR
+            in KtTokens.OPERATIONS -> KtColors.OPERATOR
+            else -> null
+        }
     }
 }
 
-class KtSyntaxHighlighterFactory : LiteHighlighterFactory(::KtSyntaxHighlighter)
+class KtSyntaxHighlighterFactory : LiteHighlighterFactory(
+    ::KtSyntaxHighlighter,
+)
 
-object KtColors : LiteColors("KT") {
+object KtColors : LiteColors(
+    "KT",
+) {
     val KEYWORD = key("KEYWORD", C.KEYWORD)
     val NUMBER = key("NUMBER", C.NUMBER)
     val STRING = key("STRING", C.STRING)

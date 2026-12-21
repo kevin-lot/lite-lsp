@@ -7,7 +7,11 @@ import com.intellij.util.IncorrectOperationException
 
 /** The result of the first lookup that finds something: lookups are ordered from the nearest scope to the farthest. */
 fun firstFound(vararg lookups: () -> List<PsiElement>): List<PsiElement> {
-    return lookups.asSequence().map { it() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+    return lookups
+        .asSequence()
+        .map { it() }
+        .firstOrNull { it.isNotEmpty() }
+        .orEmpty()
 }
 
 /** Name tokens are renamed in place. */

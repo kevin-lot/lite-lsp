@@ -33,7 +33,10 @@ object LuaRequire {
         if (call.argList != literal.parent || call.args.firstOrNull() != literal) return null
         val callee = call.callee as? LuaNameRef ?: return null
         val dotted = CALLS[callee.name] ?: return null
-        val value = literal.stringValue?.takeIf { it.isNotEmpty() } ?: return null
+        val value = literal
+            .stringValue
+            ?.takeIf { it.isNotEmpty() }
+            ?: return null
         return LuaRequireReference(literal, value, dotted)
     }
 
@@ -62,7 +65,9 @@ object LuaRequire {
             for (candidate in candidates) {
                 val file = root.findFileByRelativePath(candidate) ?: continue
                 if (file.isDirectory) continue
-                manager.findFile(file)?.let { return it }
+                manager
+                    .findFile(file)
+                    ?.let { return it }
             }
         }
         return null
@@ -80,7 +85,9 @@ object LuaRequire {
     /** Folders a module name is searched from: the content root (and its `lua/`, `src/`), then the file's folders. */
     private fun roots(from: PsiFile): List<VirtualFile> {
         val vf = from.originalFile.virtualFile ?: return emptyList()
-        val root = ProjectFileIndex.getInstance(from.project).getContentRootForFile(vf)
+        val root = ProjectFileIndex
+            .getInstance(from.project)
+            .getContentRootForFile(vf)
         val out = LinkedHashSet<VirtualFile>()
         if (root != null) {
             out += root
@@ -89,7 +96,9 @@ object LuaRequire {
         var dir = vf.parent
         while (dir != null) {
             out += dir
-            dir.findChild("lua")?.let { out += it }
+            dir
+                .findChild("lua")
+                ?.let { out += it }
             if (dir == root) break
             dir = dir.parent
         }
@@ -143,10 +152,11 @@ object LuaResolve {
             is LuaTable -> t.children.filterIsInstance<LuaTableField>()
             is LuaDocDeclaration -> docFields(t)
             else -> emptyList()
-        }
-            .filter { it.name == name }
+        }.filter { it.name == name }
         val file = t.containingFile ?: return own
-        val assigned = fieldSites(file)[name].orEmpty().filter { t in typeOf(it.base) }
+        val assigned = fieldSites(file)[name]
+            .orEmpty()
+            .filter { t in typeOf(it.base) }
         return own + assigned
     }
 
@@ -162,7 +172,9 @@ object LuaResolve {
         while (queue.isNotEmpty() && seen.size < 200) {
             val f = queue.removeFirst()
             if (!seen.add(f)) continue
-            globals(f)[name]?.firstOrNull()?.let { return it }
+            globals(f)[name]
+                ?.firstOrNull()
+                ?.let { return it }
             queue += LuaRequire.requiredFiles(f)
         }
         return projectGlobals(from.project)[name]
@@ -196,14 +208,25 @@ object LuaResolve {
                     val before = generateSequence(child.prevSibling) { it.prevSibling }
                     lastDecl(before, name)?.let { return it }
                 }
-                p is LuaFuncBody -> p.params.lastOrNull { it.name == name }?.let { return it }
+                p is LuaFuncBody ->
+                    p.params
+                        .lastOrNull { it.name == name }
+                        ?.let { return it }
                 p.isA(T.FOR_A_STAT) || p.isA(T.FOR_B_STAT) -> {
-                    if (child is LuaBlock) p.children.filterIsInstance<LuaNameDecl>().lastOrNull { it.name == name }?.let { return it }
+                    if (child is LuaBlock)
+                        p.children
+                            .filterIsInstance<LuaNameDecl>()
+                            .lastOrNull { it.name == name }
+                            ?.let { return it }
                 }
                 p is LuaNameDecl && p.isLocalFunction -> if (child is LuaFuncBody && p.name == name) return p
                 p.isA(T.REPEAT_STAT) && child !is LuaBlock -> {
                     val body = PsiTreeUtil.getChildOfType(p, LuaBlock::class.java)
-                    val statements = body?.children?.reversed().orEmpty().asSequence()
+                    val statements = body
+                        ?.children
+                        ?.reversed()
+                        .orEmpty()
+                        .asSequence()
                     lastDecl(statements, name)?.let { return it }
                 }
             }
@@ -216,8 +239,13 @@ object LuaResolve {
 
     /** The table a module file returns (`return M`). */
     fun moduleType(file: PsiFile): List<PsiElement> {
-        val ret = file.children.lastOrNull { it.isA(T.RETURN_STAT) } ?: return emptyList()
-        val value = ret.children.firstOrNull { it is LuaElement }
+        val ret = file
+            .children
+            .lastOrNull { it.isA(T.RETURN_STAT) }
+            ?: return emptyList()
+        val value = ret
+            .children
+            .firstOrNull { it is LuaElement }
         return typeOf(value)
     }
 
@@ -260,14 +288,23 @@ object LuaResolve {
                 is LuaCall -> callType(e)
                 else -> {
                     when (e.node.elementType) {
-                        T.PAREN_EXPR, T.EXPR_LIST -> {
-                            val inner = e.children.firstOrNull { it is LuaElement }
+                        T.PAREN_EXPR,
+                        T.EXPR_LIST -> {
+                            val inner = e
+                                .children
+                                .firstOrNull { it is LuaElement }
                             typeOf(inner)
                         }
                         T.BINARY_EXPR -> {
-                            val choice = e.children.any { it.isA(T.BINARY_OP) && it.node.findChildByType(CHOICE_OPERATORS) != null }
+                            val choice = e
+                                .children
+                                .any { it.isA(T.BINARY_OP) && it.node.findChildByType(CHOICE_OPERATORS) != null }
                             if (!choice) return emptyList()
-                            e.children.filter { it is LuaElement && !it.isA(T.BINARY_OP) }.flatMap { typeOf(it) }.distinct()
+                            e
+                                .children
+                                .filter { it is LuaElement && !it.isA(T.BINARY_OP) }
+                                .flatMap { typeOf(it) }
+                                .distinct()
                         }
                         else -> emptyList()
                     }
@@ -288,7 +325,12 @@ object LuaResolve {
             T.VAR_LIST -> parent.children.filter { it is LuaElement } // a, t.b = …
             else -> return null
         }
-        val values = stmt.children.firstOrNull { it.isA(T.EXPR_LIST) }?.children?.filter { it is LuaElement }.orEmpty()
+        val values = stmt
+            .children
+            .firstOrNull { it.isA(T.EXPR_LIST) }
+            ?.children
+            ?.filter { it is LuaElement }
+            .orEmpty()
         val index = names.indexOf(def)
         return values.getOrNull(index)
     }
@@ -302,7 +344,10 @@ object LuaResolve {
             when (callee.name) {
                 "require" -> {
                     val module = (call.args.firstOrNull() as? LuaLiteral)?.stringValue ?: return emptyList()
-                    return LuaRequire.target(call.containingFile, module, true)?.let(::moduleType).orEmpty()
+                    return LuaRequire
+                        .target(call.containingFile, module, true)
+                        ?.let(::moduleType)
+                        .orEmpty()
                 }
                 "setmetatable" -> {
                     val args = call.args
@@ -324,8 +369,12 @@ object LuaResolve {
             file,
             CLASSES,
         ) {
-            val declared = PsiTreeUtil.findChildrenOfType(file, LuaDocDeclaration::class.java).filter { it.tag == LuaTag.CLASS }
-            val firstByName = declared.reversed().associateBy { it.name.orEmpty() }
+            val declared = PsiTreeUtil
+                .findChildrenOfType(file, LuaDocDeclaration::class.java)
+                .filter { it.tag == LuaTag.CLASS }
+            val firstByName = declared
+                .reversed()
+                .associateBy { it.name.orEmpty() }
             CachedValueProvider.Result.create(firstByName, file)
         }
     }
@@ -336,44 +385,54 @@ object LuaResolve {
         from: PsiFile,
         seen: MutableSet<String> = HashSet(),
     ): List<PsiElement> {
-        val cls = name?.takeIf(seen::add)?.let { classOf(from, it) } ?: return emptyList()
-        val value = documented(cls)?.let(::valueOf)?.let(::typeOf).orEmpty()
+        val cls = name
+            ?.takeIf(seen::add)
+            ?.let { classOf(from, it) }
+            ?: return emptyList()
+        val value = documented(cls)
+            ?.let(::valueOf)
+            ?.let(::typeOf)
+            .orEmpty()
         return (listOf(cls) + value + classTypes(cls.typeName, cls.containingFile, seen)).distinct()
     }
 
     private fun declaredReturn(body: LuaFuncBody): List<PsiElement> {
         val statement = statementOf(body)
-        val returnType = docAbove(statement).lastOrNull { it.tag == LuaTag.RETURN }?.typeName
+        val returnType = docAbove(statement)
+            .lastOrNull { it.tag == LuaTag.RETURN }
+            ?.typeName
         return classTypes(returnType, body.containingFile)
     }
 
-    /** Annotated types of a definition: `---@type` / `---@class` above its statement, `---@param` above its function, a `---@field`'s own. */
+    /**
+     * Annotated types of a definition: `---@type` / `---@class` above its statement, `---@param` above its function, a `---@field`'s own.
+     */
     private fun declaredTypes(def: PsiElement): List<PsiElement> {
         if (def is LuaDocComment) {
-            val fieldType = def.typeName.takeIf { def.tag == LuaTag.FIELD }
+            val fieldType = def
+                .typeName
+                .takeIf { def.tag == LuaTag.FIELD }
             return classTypes(fieldType, def.containingFile)
         }
         val parent = def.parent ?: return emptyList()
         val doc = when {
             def is LuaNameDecl && def.isParameter -> {
                 val statement = statementOf(parent)
-                docAbove(statement).firstOrNull {
-                    it.tag == LuaTag.PARAM && it.annotatedName == def.name
-                }
+                docAbove(statement).firstOrNull { it.tag == LuaTag.PARAM && it.annotatedName == def.name }
             }
             parent.isA(T.NAME_LIST) || parent.isA(T.VAR_LIST) -> docAbove(parent.parent).firstOrNull { it.tag in VALUE_TAGS }
             else -> null
-        }
-        ?:
-        return emptyList()
+        } ?: return emptyList()
         val name = if (doc.tag == LuaTag.CLASS) doc.annotatedName else doc.typeName
         return classTypes(name, def.containingFile)
     }
 
-    private fun declsOf(stmt: PsiElement): List<LuaNameDecl> = when (stmt.node?.elementType) {
-        T.LOCAL_DEF -> stmt.children.firstOrNull { it.isA(T.NAME_LIST) }?.children?.filterIsInstance<LuaNameDecl>().orEmpty()
-        T.LOCAL_FUNC_DEF -> listOf(stmt as LuaNameDecl)
-        else -> emptyList()
+    private fun declsOf(stmt: PsiElement): List<LuaNameDecl> {
+        return when (stmt.node?.elementType) {
+            T.LOCAL_DEF -> stmt.children.firstOrNull { it.isA(T.NAME_LIST) }?.children?.filterIsInstance<LuaNameDecl>().orEmpty()
+            T.LOCAL_FUNC_DEF -> listOf(stmt as LuaNameDecl)
+            else -> emptyList()
+        }
     }
 
     /** The annotation lines right above a statement, nearest first (the parser binds the last of them to the statement). */
@@ -382,17 +441,27 @@ object LuaResolve {
         val first = PsiTreeUtil.firstChild(stmt)
         val code = generateSequence(first) { PsiTreeUtil.nextLeaf(it) }.firstOrNull { !inDocBlock(it) } ?: return emptySequence()
         val above = PsiTreeUtil.prevLeaf(code)
-        return generateSequence(above) { PsiTreeUtil.prevLeaf(it) }.takeWhile(::inDocBlock).filterIsInstance<LuaDocComment>()
+        return generateSequence(above) { PsiTreeUtil.prevLeaf(it) }
+            .takeWhile(::inDocBlock)
+            .filterIsInstance<LuaDocComment>()
     }
 
     /** The `---@field` lines under a `---@class` line. */
     private fun docFields(cls: LuaDocDeclaration): List<LuaDocDeclaration> {
-        return leavesBelow(cls).takeWhile(::inDocBlock).filterIsInstance<LuaDocDeclaration>().takeWhile { it.tag == LuaTag.FIELD }.toList()
+        return leavesBelow(cls)
+            .takeWhile(::inDocBlock)
+            .filterIsInstance<LuaDocDeclaration>()
+            .takeWhile { it.tag == LuaTag.FIELD }
+            .toList()
     }
 
     /** The definition a `---@class` line documents: the first name of the statement right below its block. */
     private fun documented(cls: LuaDocDeclaration): PsiElement? {
-        val stmt = leavesBelow(cls).firstOrNull { !inDocBlock(it) }?.takeIf { it !is PsiWhiteSpace }?.let(::statementOf) ?: return null
+        val stmt = leavesBelow(cls)
+            .firstOrNull { !inDocBlock(it) }
+            ?.takeIf { it !is PsiWhiteSpace }
+            ?.let(::statementOf)
+            ?: return null
         return when (stmt.node.elementType) {
             T.LOCAL_DEF -> declsOf(stmt).firstOrNull()
             T.ASSIGN_STAT -> stmt.children.firstOrNull { it.isA(T.VAR_LIST) }?.children?.firstOrNull { it is LuaElement }
@@ -406,9 +475,9 @@ object LuaResolve {
             file,
             FIELD_SITES,
         ) {
-            val sites = PsiTreeUtil.findChildrenOfType(file, LuaFieldAccess::class.java).filter {
-                it.isDefinitionSite && it.fieldName != null
-            }
+            val sites = PsiTreeUtil
+                .findChildrenOfType(file, LuaFieldAccess::class.java)
+                .filter { it.isDefinitionSite && it.fieldName != null }
             val byName = sites.groupBy { it.fieldName.orEmpty() }
             CachedValueProvider.Result.create(byName, file)
         }
@@ -447,10 +516,12 @@ object LuaResolve {
     /** Comments and line ends: what may separate the lines of one annotation block, and the block from its statement. */
     private fun inDocBlock(leaf: PsiElement): Boolean = leaf is PsiComment || (leaf is PsiWhiteSpace && leaf.text.count { it == '\n' } < 2)
 
-    private fun isGlobalDefinition(e: PsiElement): Boolean = when (e) {
-        is LuaNameRef -> e.isGlobalDefinition
-        is LuaFieldAccess -> e.isGlobalDefinition
-        else -> false
+    private fun isGlobalDefinition(e: PsiElement): Boolean {
+        return when (e) {
+            is LuaNameRef -> e.isGlobalDefinition
+            is LuaFieldAccess -> e.isGlobalDefinition
+            else -> false
+        }
     }
 
     private fun label(ref: LuaNameRef): LuaNameDecl? {
@@ -475,7 +546,11 @@ object LuaResolve {
     private fun methodOwner(place: PsiElement): PsiElement? {
         var body = functionOf(place)
         while (body != null) {
-            val target = body.parent?.children?.firstNotNullOfOrNull { it as? LuaIndexExpr }?.takeIf { it.isFunctionName }
+            val target = body
+                .parent
+                ?.children
+                ?.firstNotNullOfOrNull { it as? LuaIndexExpr }
+                ?.takeIf { it.isFunctionName }
             if (target?.isMethod == true) return target.base
             body = functionOf(body)
         }
@@ -485,30 +560,54 @@ object LuaResolve {
     private fun nameType(ref: LuaNameRef): List<PsiElement> {
         val local = local(ref, ref.name)
         if (local != null) return valueTypes(local).ifEmpty { listOf(local) }
-        if (ref.name == "self") methodOwner(ref)?.let { return typeOf(it) }
+        if (ref.name == "self")
+            methodOwner(ref)?.let { return typeOf(it) }
         return globalType(ref.containingFile, ref.name)
     }
 
     private fun projectClasses(project: Project): Map<String, LuaDocDeclaration> {
-        return CachedValuesManager.getManager(project).getCachedValue(project, PROJECT_CLASSES, {
-            val first = projectFiles(project).flatMap { classes(it).entries }.distinctBy { it.key }.associate { it.key to it.value }
-            CachedValueProvider.Result.create(first, PsiModificationTracker.MODIFICATION_COUNT)
-        }, false)
+        return CachedValuesManager
+            .getManager(project)
+            .getCachedValue(
+                project,
+                PROJECT_CLASSES,
+                {
+                    val first = projectFiles(project)
+                        .flatMap { classes(it).entries }
+                        .distinctBy { it.key }
+                        .associate { it.key to it.value }
+                    CachedValueProvider.Result.create(first, PsiModificationTracker.MODIFICATION_COUNT)
+                },
+                false,
+            )
     }
 
     /** The Lua files of the project, in path order. */
     private fun projectFiles(project: Project): List<PsiFile> {
         val manager = PsiManager.getInstance(project)
         val scope = GlobalSearchScope.projectScope(project)
-        return FileTypeIndex.getFiles(LuaFileType, scope).sortedBy { it.path }.mapNotNull { manager.findFile(it) }
+        return FileTypeIndex
+            .getFiles(LuaFileType, scope)
+            .sortedBy { it.path }
+            .mapNotNull { manager.findFile(it) }
     }
 
     /** First definition of every global of the project, its files taken in path order. */
     private fun projectGlobals(project: Project): Map<String, PsiNameIdentifierOwner> {
-        return CachedValuesManager.getManager(project).getCachedValue(project, PROJECT_GLOBALS, {
-            val first = projectFiles(project).flatMap { globals(it).entries }.distinctBy { it.key }.associate { it.key to it.value.first() }
-            CachedValueProvider.Result.create(first, PsiModificationTracker.MODIFICATION_COUNT)
-        }, false)
+        return CachedValuesManager
+            .getManager(project)
+            .getCachedValue(
+                project,
+                PROJECT_GLOBALS,
+                {
+                    val first = projectFiles(project)
+                        .flatMap { globals(it).entries }
+                        .distinctBy { it.key }
+                        .associate { it.key to it.value.first() }
+                    CachedValueProvider.Result.create(first, PsiModificationTracker.MODIFICATION_COUNT)
+                },
+                false,
+            )
     }
 
     private fun returnsOf(body: LuaFuncBody): List<PsiElement> {

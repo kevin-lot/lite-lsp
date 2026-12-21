@@ -20,18 +20,17 @@ import org.junit.runners.JUnit4
 
 @RunWith(JUnit4::class)
 class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
-    private val api =
-        """
+    private val api = """
         package api
         interface Repo {
             val size: Int
             fun find(id: String): String?
             fun find(id: String, strict: Boolean): String?
         }
-        """.trimIndent()
-
-    private val impl =
         """
+        .trimIndent()
+
+    private val impl = """
         package impl
         import api.Repo
         abstract class BaseRepo : Repo { override fun find(id: String, strict: Boolean): String? = null }
@@ -42,7 +41,8 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
             override fun find(id: String): String? = null
             override fun find(id: String, strict: Boolean): String? = null
         }
-        """.trimIndent()
+        """
+        .trimIndent()
 
     @Test
     fun `click on an override goes to the interface member`() {
@@ -95,7 +95,9 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
         setup()
         val file = myFixture.configureFromTempProjectFile("src/impl/Impl.kt")
         val override = file.named<KtFunction>("find", 1)
-        val targets = (override.reference as PsiPolyVariantReference).multiResolve(false).mapNotNull { it.element }
+        val targets = (override.reference as PsiPolyVariantReference)
+            .multiResolve(false)
+            .mapNotNull { it.element }
         assertEquals(listOf("fun find(id: String): String?"), targets.map { it.text })
         assertEquals("val size: Int", file.named<KtParameter>("size").reference?.resolve()?.text)
         assertNull(file.named<KtClass>("DbRepo").reference)
@@ -119,7 +121,9 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
         )
         myFixture.configureByText("Api.kt", "package api\ninterface Api { fun ru<caret>n() }")
         myFixture.renameElementAtCaret("start")
-        val impl = psiManager.findFile(myFixture.findFileInTempDir("src/impl/Impl.kt"))!!.text
+        val impl = psiManager
+            .findFile(myFixture.findFileInTempDir("src/impl/Impl.kt"))!!
+            .text
         assertEquals("package impl\nimport api.Api\nclass Impl : Api { override fun start() {} }\nfun f(i: Impl) = i.start()", impl)
     }
 

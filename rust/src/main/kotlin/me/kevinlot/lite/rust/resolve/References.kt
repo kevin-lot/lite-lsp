@@ -17,7 +17,10 @@ import me.kevinlot.lite.rust.psi.RsStructLiteralField
 abstract class RsReferenceBase<T : PsiElement>(
     element: T,
     nameElement: () -> PsiElement?,
-) : LiteReference<T>(element, nameElement) {
+) : LiteReference<T>(
+    element,
+    nameElement,
+) {
     override fun renameIdentifier(
         nameToken: PsiElement,
         newName: String,
@@ -26,44 +29,65 @@ abstract class RsReferenceBase<T : PsiElement>(
 
 class RsFieldReference(
     element: RsFieldLookup,
-) : RsReferenceBase<RsFieldLookup>(element, { element.nameElement }) {
+) : RsReferenceBase<RsFieldLookup>(
+    element,
+    { element.nameElement },
+) {
     override fun resolveTargets(): List<PsiElement> = NameResolver.resolveField(element)
 }
 
 class RsMethodReference(
     element: RsMethodCall,
-) : RsReferenceBase<RsMethodCall>(element, { element.nameElement }) {
+) : RsReferenceBase<RsMethodCall>(
+    element,
+    { element.nameElement },
+) {
     override fun resolveTargets(): List<PsiElement> = NameResolver.resolveMethod(element)
 }
 
 class RsModDeclReference(
     element: RsModDeclItem,
-) : RsReferenceBase<RsModDeclItem>(element, { element.nameIdentifier }) {
+) : RsReferenceBase<RsModDeclItem>(
+    element,
+    { element.nameIdentifier },
+) {
     override fun resolveTargets(): List<PsiElement> = listOfNotNull(ModuleTree.resolveModDecl(element))
 }
 
 /** The name of an item of `impl Trait for X` points to the trait item it implements: usages and rename of that one reach it. */
 class RsOverrideReference(
     element: RsNamedElement,
-) : RsReferenceBase<RsNamedElement>(element, { element.nameIdentifier }) {
+) : RsReferenceBase<RsNamedElement>(
+    element,
+    { element.nameIdentifier },
+) {
     override fun resolveTargets(): List<PsiElement> = RsInheritance.overridden(element)
 }
 
 /** Only resolves when the binding is really a path to a unit struct/variant or a const. */
 class RsPatBindingReference(
     element: RsPatBinding,
-) : RsReferenceBase<RsPatBinding>(element, { element.nameIdentifier }) {
+) : RsReferenceBase<RsPatBinding>(
+    element,
+    { element.nameIdentifier },
+) {
     override fun resolveTargets(): List<PsiElement> = NameResolver.resolvePatBinding(element)
 }
 
 class RsPathReference(
     element: RsPath,
-) : RsReferenceBase<RsPath>(element, { element.referenceNameElement }) {
+) : RsReferenceBase<RsPath>(
+    element,
+    { element.referenceNameElement },
+) {
     override fun resolveTargets(): List<PsiElement> = NameResolver.resolvePath(element)
 }
 
 class RsStructLiteralFieldReference(
     element: RsStructLiteralField,
-) : RsReferenceBase<RsStructLiteralField>(element, { element.nameElement }) {
+) : RsReferenceBase<RsStructLiteralField>(
+    element,
+    { element.nameElement },
+) {
     override fun resolveTargets(): List<PsiElement> = NameResolver.resolveStructLiteralField(element)
 }

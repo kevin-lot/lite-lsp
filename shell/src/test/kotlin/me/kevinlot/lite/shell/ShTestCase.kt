@@ -6,7 +6,8 @@ import me.kevinlot.lite.core.parses
 
 /** What the tests of the module share: how they read their files, resolve and parse. */
 abstract class ShTestCase : BasePlatformTestCase() {
-    protected val resolve get() = MarkedResolve(myFixture, parses = true)
+    protected val resolve
+        get() = MarkedResolve(myFixture, parses = true)
 
     protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
 

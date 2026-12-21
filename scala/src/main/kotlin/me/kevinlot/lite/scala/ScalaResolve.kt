@@ -25,7 +25,10 @@ data class ScalaTopLevel(
 )
 
 /** name -> files declaring it at the top of a package or in a package object. */
-class ScalaNameIndex : LiteKeysIndex<ScalaFile>(ScalaFileType, ScalaFile::class.java) {
+class ScalaNameIndex : LiteKeysIndex<ScalaFile>(
+    ScalaFileType,
+    ScalaFile::class.java,
+) {
     companion object {
         val KEY = ID.create<String, Void>("lite.scala.name")
     }
@@ -85,8 +88,15 @@ object ScalaFiles {
     fun visiblePackages(e: PsiElement): List<String> = packageChain(e).runningFold("") { outer, name -> join(outer, name) }.asReversed()
 
     private fun clausesBefore(level: PsiElement): List<String> {
-        val container = level.parent?.takeIf { it is PsiFile || it.isA(E.PACKAGE) } ?: return emptyList()
-        return container.children.takeWhile { it != level }.filter(::isClause).map(::nameOf)
+        val container = level
+            .parent
+            ?.takeIf { it is PsiFile || it.isA(E.PACKAGE) }
+            ?: return emptyList()
+        return container
+            .children
+            .takeWhile { it != level }
+            .filter(::isClause)
+            .map(::nameOf)
     }
 
     /** `package a.b` without a body: it holds the rest of its container. */
@@ -95,15 +105,24 @@ object ScalaFiles {
     private fun join(vararg parts: String?): String = parts.filterNot { it.isNullOrEmpty() }.joinToString(".")
 
     private fun nameOf(pkg: PsiElement): String {
-        return pkg.children.firstOrNull { it.isA(E.PACKAGE_NAME) }?.text.orEmpty().filterNot(Char::isWhitespace)
+        return pkg
+            .children
+            .firstOrNull { it.isA(E.PACKAGE_NAME) }
+            ?.text
+            .orEmpty()
+            .filterNot(Char::isWhitespace)
     }
 
     /** The package names that apply to [e] as written, outermost first: `package a.b` then `package c` gives [a.b, c]. */
     private fun packageChain(e: PsiElement): List<String> {
-        return generateSequence(e) { it.parent }.takeWhile { it !is PsiFile }.toList().asReversed().flatMap { level ->
-            val own = nameOf(level).takeIf { level.isA(E.PACKAGE) && level != e }
-            clausesBefore(level) + listOfNotNull(own)
-        }
+        return generateSequence(e) { it.parent }
+            .takeWhile { it !is PsiFile }
+            .toList()
+            .asReversed()
+            .flatMap { level ->
+                val own = nameOf(level).takeIf { level.isA(E.PACKAGE) && level != e }
+                clausesBefore(level) + listOfNotNull(own)
+            }
     }
 
     private fun withPackageObject(
@@ -149,7 +168,9 @@ object ScalaResolve {
     ): List<ScalaNamed> {
         if (cls in seen) return emptyList()
         return named(cls.members, name).ifEmpty {
-            parents(cls).firstNotNullOfOrNull { members(it, name, seen + cls).ifEmpty { null } }.orEmpty()
+            parents(cls)
+                .firstNotNullOfOrNull { members(it, name, seen + cls).ifEmpty { null } }
+                .orEmpty()
         }
     }
 
@@ -196,23 +217,30 @@ object ScalaResolve {
         if (type.isSingleton) return valuePath(type, path)
         if (path.size == 1) return lookup(type, name, ::isType).ifEmpty { lookup(type, name) { it is ScalaClass } }
         val owners = path.dropLast(1)
-        val nested = valuePath(type, owners).mapNotNull(::typeOfTarget).flatMap { members(it, name) }
-        return nested.filter(::isType).ifEmpty { nested }.ifEmpty {
-            val qualifiedName = path.joinToString(".")
-            qualified(type, qualifiedName)
-        }
+        val nested = valuePath(type, owners)
+            .mapNotNull(::typeOfTarget)
+            .flatMap { members(it, name) }
+        return nested
+            .filter(::isType)
+            .ifEmpty { nested }
+            .ifEmpty {
+                val qualifiedName = path.joinToString(".")
+                qualified(type, qualifiedName)
+            }
     }
 
     /** The class or object of an expression whose type is written down; null for anything that would need inference. */
     fun typeOf(e: PsiElement?): ScalaClass? = e?.let { GUARD.run<ScalaClass?>(null) { typeOfExpression(it) } }
 
-    fun typeOfTarget(target: PsiElement): ScalaClass? = when (target) {
-        is ScalaClass -> target.takeIf { it.isObject || it.isEnum }
-        is ScalaEnumCase -> target.containingClass
-        is ScalaFunction -> resultClass(target)
-        is ScalaGiven -> classOfType(target.givenType)
-        is ScalaVariable -> valueClass(target)
-        else -> null
+    fun typeOfTarget(target: PsiElement): ScalaClass? {
+        return when (target) {
+            is ScalaClass -> target.takeIf { it.isObject || it.isEnum }
+            is ScalaEnumCase -> target.containingClass
+            is ScalaFunction -> resultClass(target)
+            is ScalaGiven -> classOfType(target.givenType)
+            is ScalaVariable -> valueClass(target)
+            else -> null
+        }
     }
 
     private fun afterApply(
@@ -227,26 +255,30 @@ object ScalaResolve {
     private fun applyTo(
         target: PsiElement,
         calls: Int,
-    ): ScalaClass? = when (target) {
-        is ScalaFunction -> {
-            val result = resultClass(target)
-            val clauses = maxOf(target.paramClauses.size, 1)
-            afterApply(result, calls - clauses)
-        }
-        is ScalaClass -> {
-            val remaining = if (target.isObject) calls else calls - 1
-            afterApply(target, remaining)
-        }
-        else -> {
-            val type = typeOfTarget(target)
-            afterApply(type, calls)
+    ): ScalaClass? {
+        return when (target) {
+            is ScalaFunction -> {
+                val result = resultClass(target)
+                val clauses = maxOf(target.paramClauses.size, 1)
+                afterApply(result, calls - clauses)
+            }
+            is ScalaClass -> {
+                val remaining = if (target.isObject) calls else calls - 1
+                afterApply(target, remaining)
+            }
+            else -> {
+                val type = typeOfTarget(target)
+                afterApply(type, calls)
+            }
         }
     }
 
-    private fun asClass(target: PsiElement): ScalaClass? = when (target) {
-        is ScalaClass -> target
-        is ScalaTypeAlias -> GUARD.run<ScalaClass?>(null) { classOfType(target.aliased) }
-        else -> null
+    private fun asClass(target: PsiElement): ScalaClass? {
+        return when (target) {
+            is ScalaClass -> target
+            is ScalaTypeAlias -> GUARD.run<ScalaClass?>(null) { classOfType(target.aliased) }
+            else -> null
+        }
     }
 
     /** Overloads are told apart by their number of arguments only, and never all dropped. */
@@ -268,7 +300,10 @@ object ScalaResolve {
                 }
                 .orEmpty()
         }
-        return generateSequence(args?.prevSibling) { it.prevSibling }.firstNotNullOfOrNull { it as? ScalaType }?.let(::targets).orEmpty()
+        return generateSequence(args?.prevSibling) { it.prevSibling }
+            .firstNotNullOfOrNull { it as? ScalaType }
+            ?.let(::targets)
+            .orEmpty()
     }
 
     private fun choose(
@@ -295,8 +330,12 @@ object ScalaResolve {
             extractor -> "unapply"
             else -> return objects.ifEmpty { others }
         }
-        val written = objects.flatMap { members(it, method) }.filterIsInstance<ScalaFunction>()
-        return bestArity(written, arity).ifEmpty { others }.ifEmpty { objects }
+        val written = objects
+            .flatMap { members(it, method) }
+            .filterIsInstance<ScalaFunction>()
+        return bestArity(written, arity)
+            .ifEmpty { others }
+            .ifEmpty { objects }
     }
 
     /** `x.copy(name = …)` and `copy(name = …)`: the case class whose parameters are copied. */
@@ -305,8 +344,7 @@ object ScalaResolve {
             callee is ScalaRef && callee.name == COPY -> enclosingClass(callee)
             callee is ScalaMember && callee.name == COPY -> typeOf(callee.qualifier)
             else -> null
-        }
-            ?.takeIf { it.isCase }
+        }?.takeIf { it.isCase }
     }
 
     /** What [scope] declares under [name] for its part [child]. */
@@ -330,12 +368,17 @@ object ScalaResolve {
                 named(declarations, name).filter { declaredBefore(it, child) }
             }
             type == E.CASE_CLAUSE -> {
-                val others = scope.children.filter { it != child }
+                val others = scope
+                    .children
+                    .filter { it != child }
                 val variables = patternVariables(others)
                 named(variables, name)
             }
             type == E.FOR -> {
-                val generators = scope.children.takeWhile { it != child }.filter { it.isA(E.GENERATOR) }
+                val generators = scope
+                    .children
+                    .takeWhile { it != child }
+                    .filter { it.isA(E.GENERATOR) }
                 val variables = patternVariables(generators)
                 named(variables, name)
             }
@@ -379,7 +422,10 @@ object ScalaResolve {
         val single = import.single
         if (single != null) {
             val importedName = import.alias ?: single.name
-            return targets(single).filterIsInstance<ScalaNamed>().takeIf { importedName == name }.orEmpty()
+            return targets(single)
+                .filterIsInstance<ScalaNamed>()
+                .takeIf { importedName == name }
+                .orEmpty()
         }
         val selectors = import.selectors
         val explicit = selectors.firstOrNull { it.importedName == name }
@@ -442,7 +488,9 @@ object ScalaResolve {
         name: String,
     ): List<ScalaNamed> {
         path ?: return emptyList()
-        val ofValue = typeOf(path)?.let { members(it, name) }.orEmpty()
+        val ofValue = typeOf(path)
+            ?.let { members(it, name) }
+            .orEmpty()
         return ofValue.ifEmpty { pathText(path)?.let { qualified(path, "$it.$name") }.orEmpty() }
     }
 
@@ -451,11 +499,13 @@ object ScalaResolve {
         name: String,
     ): List<ScalaNamed> = declarations.filter { it.name == name }
 
-    private fun parametersOf(target: PsiElement): List<ScalaVariable> = when (target) {
-        is ScalaClass -> target.params
-        is ScalaEnumCase -> target.params
-        is ScalaFunction -> target.params
-        else -> emptyList()
+    private fun parametersOf(target: PsiElement): List<ScalaVariable> {
+        return when (target) {
+            is ScalaClass -> target.params
+            is ScalaEnumCase -> target.params
+            is ScalaFunction -> target.params
+            else -> emptyList()
+        }
     }
 
     /** The parents found in the project, the last one written first (it wins in the linearization). */
@@ -482,9 +532,13 @@ object ScalaResolve {
     ): List<ScalaNamed> {
         val last = qualifiedName.substringAfterLast('.')
         val name = unquoted(last)
-        val owner = qualifiedName.substringBeforeLast('.', "").replace("`", "")
+        val owner = qualifiedName
+            .substringBeforeLast('.', "")
+            .replace("`", "")
         val owners = listOf(owner) + ScalaFiles.visiblePackages(place).filter { it.isNotEmpty() }.map { "$it.$owner" }
-        return owners.firstNotNullOfOrNull { inPackage(place, it, name).ifEmpty { null } }.orEmpty()
+        return owners
+            .firstNotNullOfOrNull { inPackage(place, it, name).ifEmpty { null } }
+            .orEmpty()
     }
 
     /** The written result type; without one, the value when its own type is written (`= new C(…)`). */
@@ -494,11 +548,17 @@ object ScalaResolve {
     }
 
     private fun selfNames(body: PsiElement): List<ScalaNamed> {
-        return body.children.filter { it.isA(E.SELF_TYPE) }.flatMap { it.children.filterIsInstance<ScalaVariable>() }
+        return body
+            .children
+            .filter { it.isA(E.SELF_TYPE) }
+            .flatMap { it.children.filterIsInstance<ScalaVariable>() }
     }
 
     private fun targets(e: PsiElement): List<PsiElement> {
-        return (e.reference as? PsiPolyVariantReference)?.multiResolve(false)?.mapNotNull { it.element }.orEmpty()
+        return (e.reference as? PsiPolyVariantReference)
+            ?.multiResolve(false)
+            ?.mapNotNull { it.element }
+            .orEmpty()
     }
 
     /** Members of the template that owns [body]: a class, an anonymous class or a given. */
@@ -532,30 +592,38 @@ object ScalaResolve {
         return targets(root).firstNotNullOfOrNull { applyTo(it, calls.size) }
     }
 
-    private fun typeOfExpression(e: PsiElement): ScalaClass? = when {
-        e is ScalaRef && e.isThis -> enclosingClass(e)
-        e is ScalaRef && e.isSuper -> enclosingClass(e)?.let(::parents)?.firstOrNull()
-        e is ScalaMember && e.isThis -> {
-            val inner = enclosingClass(e)
-            generateSequence(inner, ::enclosingClass).firstOrNull { it.name == e.qualifier?.text }
+    private fun typeOfExpression(e: PsiElement): ScalaClass? {
+        return when {
+            e is ScalaRef && e.isThis -> enclosingClass(e)
+            e is ScalaRef && e.isSuper -> enclosingClass(e)?.let(::parents)?.firstOrNull()
+            e is ScalaMember && e.isThis -> {
+                val inner = enclosingClass(e)
+                generateSequence(inner, ::enclosingClass).firstOrNull { it.name == e.qualifier?.text }
+            }
+            e is ScalaRef || e is ScalaMember -> targets(e).firstNotNullOfOrNull(::typeOfTarget)
+            e is ScalaCall -> typeOfCall(e)
+            e.isA(E.NEW) -> {
+                val type = e
+                    .children
+                    .firstOrNull { it is ScalaType }
+                classOfType(type)
+            }
+            e.isA(E.ASCRIPTION) -> classOfType(e.lastChild)
+            e.isA(E.TYPE_APPLY) -> typeOf(e.firstChild)
+            e.isA(E.PAREN) -> {
+                val inner = e
+                    .children
+                    .singleOrNull()
+                typeOf(inner)
+            }
+            e.isA(E.BLOCK) -> {
+                val last = e
+                    .children
+                    .lastOrNull()
+                typeOf(last)
+            }
+            else -> null
         }
-        e is ScalaRef || e is ScalaMember -> targets(e).firstNotNullOfOrNull(::typeOfTarget)
-        e is ScalaCall -> typeOfCall(e)
-        e.isA(E.NEW) -> {
-            val type = e.children.firstOrNull { it is ScalaType }
-            classOfType(type)
-        }
-        e.isA(E.ASCRIPTION) -> classOfType(e.lastChild)
-        e.isA(E.TYPE_APPLY) -> typeOf(e.firstChild)
-        e.isA(E.PAREN) -> {
-            val inner = e.children.singleOrNull()
-            typeOf(inner)
-        }
-        e.isA(E.BLOCK) -> {
-            val last = e.children.lastOrNull()
-            typeOf(last)
-        }
-        else -> null
     }
 
     private fun valueClass(variable: ScalaVariable): ScalaClass? {
@@ -571,11 +639,9 @@ object ScalaResolve {
     ): List<ScalaNamed> {
         val first = path.first()
         val roots = lookup(place, first, ::isTerm)
-        return path.drop(1).fold(
-            roots,
-        ) { owners, segment ->
-            owners.mapNotNull(::typeOfTarget).flatMap { members(it, segment) }
-        }
+        return path
+            .drop(1)
+            .fold(roots) { owners, segment -> owners.mapNotNull(::typeOfTarget).flatMap { members(it, segment) } }
     }
 
     private fun visible(
@@ -595,46 +661,55 @@ object ScalaScopes {
             container,
             DECLARATIONS,
         ) {
-            val found = container.children.flatMap(::declared)
+            val found = container
+                .children
+                .flatMap(::declared)
             val dependency = container.containingFile ?: container
             CachedValueProvider.Result.create(found, dependency)
         }
     }
 
-    fun declared(statement: PsiElement): List<ScalaNamed> = when {
-        statement.isA(E.VAL_DECL) -> variablesOf(statement)
-        statement.isA(E.EXTENSION) -> extensionMethods(statement)
-        statement is ScalaClass ||
-            statement is ScalaEnumCase ||
-            statement is ScalaFunction ||
-            statement is ScalaGiven ||
-            statement is ScalaTypeAlias -> listOf(statement)
-        else -> emptyList()
+    fun declared(statement: PsiElement): List<ScalaNamed> {
+        return when {
+            statement.isA(E.VAL_DECL) -> variablesOf(statement)
+            statement.isA(E.EXTENSION) -> extensionMethods(statement)
+            statement is ScalaClass
+                || statement is ScalaEnumCase
+                || statement is ScalaFunction
+                || statement is ScalaGiven
+                || statement is ScalaTypeAlias -> listOf(statement)
+            else -> emptyList()
+        }
     }
 
     /** Parameters and type parameters of a function, class, lambda, given, extension, enum case or type alias. */
     fun parameters(owner: PsiElement): List<ScalaNamed> {
-        return owner.children.filter { it.isA(E.PARAMS) || it.isA(E.TYPE_PARAMS) }.flatMap { it.children.filterIsInstance<ScalaNamed>() }
+        return owner
+            .children
+            .filter { it.isA(E.PARAMS) || it.isA(E.TYPE_PARAMS) }
+            .flatMap { it.children.filterIsInstance<ScalaNamed>() }
     }
 
     fun patternVariables(pattern: PsiElement): List<ScalaVariable> {
-        return PsiTreeUtil.findChildrenOfType(pattern, ScalaVariable::class.java).toList()
+        return PsiTreeUtil
+            .findChildrenOfType(pattern, ScalaVariable::class.java)
+            .toList()
     }
 
     private fun extensionMethods(extension: PsiElement): List<ScalaFunction> {
-        return (
-            extension.children.toList() + extension.children.filter { it.isA(E.BLOCK) }.flatMap { it.children.toList() }
-        )
+        return (extension.children.toList() + extension.children.filter { it.isA(E.BLOCK) }.flatMap { it.children.toList() })
             .filterIsInstance<ScalaFunction>()
     }
 
     private fun variablesOf(declaration: PsiElement): List<ScalaVariable> {
-        return declaration.children.flatMap { child ->
-            when {
-                child is ScalaVariable -> listOf(child)
-                child.isA(E.PATTERN) -> patternVariables(child)
-                else -> emptyList()
+        return declaration
+            .children
+            .flatMap { child ->
+                when {
+                    child is ScalaVariable -> listOf(child)
+                    child.isA(E.PATTERN) -> patternVariables(child)
+                    else -> emptyList()
+                }
             }
-        }
     }
 }

@@ -7,6 +7,11 @@ import com.intellij.openapi.util.SystemInfo
 import com.intellij.terminal.frontend.view.TerminalKeyEventImpl
 import com.intellij.terminal.frontend.view.TerminalKeyEventsListener
 import com.intellij.terminal.frontend.view.TerminalView
+import java.awt.event.InputEvent
+import java.awt.event.KeyEvent
+import java.lang.reflect.Proxy
+import java.util.Collections
+import javax.swing.JPanel
 import org.jetbrains.plugins.terminal.view.TerminalOffset
 import org.jetbrains.plugins.terminal.view.TerminalOutputModel
 import org.junit.Assert.assertEquals
@@ -16,21 +21,11 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
-import java.awt.event.InputEvent
-import java.awt.event.KeyEvent
-import java.lang.reflect.Proxy
-import java.util.Collections
-import javax.swing.JPanel
 
 private inline fun <reified T : Any> fake(crossinline call: (proxy: Any, name: String, args: Array<out Any?>) -> Any?): T {
     val type = T::class.java
     return type.cast(
-        Proxy.newProxyInstance(
-            type.classLoader,
-            arrayOf(type),
-        ) { proxy, method, args ->
-            call(proxy, method.name, args.orEmpty())
-        },
+        Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { proxy, method, args -> call(proxy, method.name, args.orEmpty()) },
     )
 }
 
@@ -55,14 +50,14 @@ class TerminalKeysTest {
         val previous = Logger.getFactory()
         Logger.setFactory { category ->
             object : DefaultLogger(category) {
+                override fun info(message: String?) {
+                    logged.add("$category: $message")
+                }
+
                 override fun info(
                     message: String?,
                     t: Throwable?,
                 ) = info(message)
-
-                override fun info(message: String?) {
-                    logged.add("$category: $message")
-                }
             }
         }
         try {
@@ -196,7 +191,9 @@ private class FakeTerminal {
     ): Boolean {
         val awt = KeyEvent(JPanel(), id, 0, modifiers, keyCode, KeyEvent.CHAR_UNDEFINED)
         val output: TerminalOutputModel = fake { _, name, _ -> error("unexpected call: $name") }
-        return listeners.single().beforeKeyEvent(TerminalKeyEventImpl(awt, TerminalOffset.ZERO, output))
+        return listeners
+            .single()
+            .beforeKeyEvent(TerminalKeyEventImpl(awt, TerminalOffset.ZERO, output))
     }
 
     fun press(

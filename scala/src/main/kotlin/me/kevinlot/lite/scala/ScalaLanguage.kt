@@ -13,11 +13,16 @@ private typealias T = ScalaTokens
 
 class ScalaFile(
     viewProvider: FileViewProvider,
-) : LiteFile(viewProvider, ScalaLanguage, ScalaFileType, "Scala file")
+) : LiteFile(
+    viewProvider,
+    ScalaLanguage,
+    ScalaFileType,
+    "Scala file",
+)
 
 /**
- * Scala lexer, after the language specification. A frame stack follows interpolated strings: text, `$name`, `${ … }` code.
- * State: 0 = code outside any string (a restart point); 1 = inside an interpolated string.
+ * Scala lexer, after the language specification. A frame stack follows interpolated strings: text, `$name`, `${ … }` code. State: 0 = code
+ * outside any string (a restart point); 1 = inside an interpolated string.
  */
 class ScalaLexer : LexerBase() {
     companion object {
@@ -33,9 +38,9 @@ class ScalaLexer : LexerBase() {
         fun isOpChar(c: Char) = c in OP_CHARS || (c.code > 127 && isSymbol(c))
 
         private fun isSymbol(c: Char): Boolean {
-            return Character.getType(c).let {
-                it == Character.MATH_SYMBOL.toInt() || it == Character.OTHER_SYMBOL.toInt()
-            }
+            return Character
+                .getType(c)
+                .let { it == Character.MATH_SYMBOL.toInt() || it == Character.OTHER_SYMBOL.toInt() }
         }
     }
 
@@ -160,7 +165,10 @@ class ScalaLexer : LexerBase() {
     private fun interpolatedName(): IElementType {
         while (pos < end && (buf[pos].isLetterOrDigit() || buf[pos] == '_')) pos++
         pop()
-        return T.kw("this").takeIf { buf.subSequence(start, pos).toString() == "this" } ?: T.IDENT
+        return T
+            .kw("this")
+            .takeIf { buf.subSequence(start, pos).toString() == "this" }
+            ?: T.IDENT
     }
 
     private fun interpolates(i: Int) = buf[i] == '$' && (at(i + 1) == '{' || isInterpolatedNameStart(at(i + 1)))
@@ -185,7 +193,9 @@ class ScalaLexer : LexerBase() {
     }
 
     private fun number() {
-        val radix = at(pos + 1).lowercaseChar().takeIf { buf[pos] == '0' && (it == 'x' || it == 'b') }
+        val radix = at(pos + 1)
+            .lowercaseChar()
+            .takeIf { buf[pos] == '0' && (it == 'x' || it == 'b') }
         if (radix != null) pos += 2
         val digit: (Char) -> Boolean = { ch -> ch.isDigit() || ch == '_' || (radix == 'x' && ch.lowercaseChar() in 'a'..'f') }
         while (pos < end && digit(buf[pos])) pos++
@@ -208,7 +218,9 @@ class ScalaLexer : LexerBase() {
     /** A run of operator characters; it stops before a comment. */
     private fun operator(): IElementType {
         skipOperator()
-        val text = buf.subSequence(start, pos).toString()
+        val text = buf
+            .subSequence(start, pos)
+            .toString()
         return T.operator(text)
     }
 
@@ -252,7 +264,9 @@ class ScalaLexer : LexerBase() {
 
     /** A script header runs to `!#` when there is one, else to the end of its line. */
     private fun shebang(): IElementType {
-        val close = buf.indexOf("\n!#", pos).takeIf { it in 0 until end }
+        val close = buf
+            .indexOf("\n!#", pos)
+            .takeIf { it in 0 until end }
         pos = close?.plus(3) ?: pos
         skipLine()
         return T.SHEBANG
@@ -330,7 +344,10 @@ class ScalaLexer : LexerBase() {
     }
 
     private fun tripleEnd(from: Int): Int {
-        val close = buf.indexOf(TRIPLE, from).takeIf { it in 0..end - 3 } ?: return end
+        val close = buf
+            .indexOf(TRIPLE, from)
+            .takeIf { it in 0..end - 3 }
+            ?: return end
         return (close + 3..end).first { at(it) != '"' }
     }
 
@@ -344,12 +361,18 @@ class ScalaLexer : LexerBase() {
             stack += Frame(Mode.TEXT, triple)
             return T.INTERPOLATOR
         }
-        val text = buf.subSequence(start, pos).toString()
+        val text = buf
+            .subSequence(start, pos)
+            .toString()
         if (text == "_") return T.UNDERSCORE
         return T.KEYWORDS[text] ?: T.IDENT
     }
 
-    private enum class Mode { TEXT, NAME, CODE }
+    private enum class Mode {
+        TEXT,
+        NAME,
+        CODE,
+    }
 
     /** [triple]: the string closes on `"""`; [opened]: its opening quote is read; [depth]: open braces of a `${ }` block. */
     private class Frame(
@@ -362,7 +385,10 @@ class ScalaLexer : LexerBase() {
 
 class ScalaTokenType(
     debugName: String,
-) : IElementType(debugName, ScalaLanguage)
+) : IElementType(
+    debugName,
+    ScalaLanguage,
+)
 
 object ScalaFileType : LiteFileType(
     ScalaLanguage,
@@ -374,7 +400,9 @@ object ScalaFileType : LiteFileType(
 )
 
 /** Scala 2 and 3: sources, worksheets / scripts and sbt build files are one language. */
-object ScalaLanguage : Language("LiteScala") {
+object ScalaLanguage : Language(
+    "LiteScala",
+) {
     override fun getDisplayName(): String = "Scala"
 
     private fun readResolve(): Any = ScalaLanguage

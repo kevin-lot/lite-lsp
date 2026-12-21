@@ -4,6 +4,7 @@ import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import java.io.File
 import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.cargo.CargoWorkspace
@@ -11,29 +12,27 @@ import me.kevinlot.lite.rust.cargo.CrateInfo
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
-import java.io.File
 
 /**
- * Resolution against the real standard library sources.
- * Needs RUST_SRC_LIBRARY=<sysroot>/lib/rustlib/src/rust/library (skipped otherwise).
+ * Resolution against the real standard library sources. Needs RUST_SRC_LIBRARY=<sysroot>/lib/rustlib/src/rust/library (skipped otherwise).
  */
 @RunWith(JUnit4::class)
 class RsStdlibTest : BasePlatformTestCase() {
-    private val library = System.getenv("RUST_SRC_LIBRARY")?.let(::File)?.takeIf { File(it, "std/src/lib.rs").exists() }
+    private val library = System
+        .getenv("RUST_SRC_LIBRARY")
+        ?.let(::File)
+        ?.takeIf { File(it, "std/src/lib.rs").exists() }
 
     /**
-     * Share of the references of `alloc` that resolve, and how long it takes. `LITE_SHOW=1` lists the misses;
-     * `LITE_RUST_TARGETS=<file>` writes every reference with its targets, to compare two versions with `diff`.
+     * Share of the references of `alloc` that resolve, and how long it takes. `LITE_SHOW=1` lists the misses; `LITE_RUST_TARGETS=<file>`
+     * writes every reference with its targets, to compare two versions with `diff`.
      */
     @Test
     fun `alloc resolution rate`() {
         if (library == null) return
         val root = myFixture.findFileInTempDir("stdlib/alloc/src")!!
         val files = mutableListOf<com.intellij.openapi.vfs.VirtualFile>()
-        com.intellij.openapi.vfs.VfsUtilCore.iterateChildrenRecursively(
-            root,
-            null,
-        ) {
+        com.intellij.openapi.vfs.VfsUtilCore.iterateChildrenRecursively(root, null) {
             if (it.extension == "rs") files += it
             true
         }
@@ -54,21 +53,21 @@ class RsStdlibTest : BasePlatformTestCase() {
     fun `format result`() = check("fn main() { format!(\"x\").<ref>len(); }", "alloc/src/string.rs", "len")
 
     @Test
-    fun `HashMap get`() = check(
-        "use std::collections::HashMap; fn main() { let m: HashMap<String, i32> = HashMap::new(); m.<ref>get(\"a\"); }",
-        "std/src/collections/hash/map.rs",
-        "get",
-    )
+    fun `HashMap get`() {
+        check(
+            "use std::collections::HashMap; fn main() { let m: HashMap<String, i32> = HashMap::new(); m.<ref>get(\"a\"); }",
+            "std/src/collections/hash/map.rs",
+            "get",
+        )
+    }
 
     @Test
     fun `HashMap import`() = check("use std::collections::<ref>HashMap;", "std/src/collections/hash/map.rs", "HashMap")
 
     @Test
-    fun `iterator adapter`() = check(
-        "fn main() { let v: Vec<i32> = Vec::new(); v.iter().<ref>map(|x| x); }",
-        "core/src/iter/traits/iterator.rs",
-        "map",
-    )
+    fun `iterator adapter`() {
+        check("fn main() { let v: Vec<i32> = Vec::new(); v.iter().<ref>map(|x| x); }", "core/src/iter/traits/iterator.rs", "map")
+    }
 
     @Test
     fun `Option method`() = check("fn main() { let o: Option<i32> = None; o.<ref>unwrap_or(0); }", "core/src/option.rs", "unwrap_or")
@@ -83,11 +82,16 @@ class RsStdlibTest : BasePlatformTestCase() {
         if (myFixture.findFileInTempDir("stdlib/std/src/lib.rs") == null) {
             for (crate in listOf("std", "core", "alloc")) myFixture.copyDirectoryToProject("$crate/src", "stdlib/$crate/src")
         }
-        val root = myFixture.tempDirFixture.getFile("")!!.url
+        val root = myFixture
+            .tempDirFixture
+            .getFile("")!!
+            .url
         myFixture.addFileToProject("demo/src/main.rs", "")
-        CargoProjects.getInstance(project).setWorkspaceForTests(
-            CargoWorkspace(listOf(CrateInfo("demo", "$root/demo/src/main.rs", emptyMap(), "2021", true)), emptyList(), "$root/stdlib"),
-        )
+        CargoProjects
+            .getInstance(project)
+            .setWorkspaceForTests(
+                CargoWorkspace(listOf(CrateInfo("demo", "$root/demo/src/main.rs", emptyMap(), "2021", true)), emptyList(), "$root/stdlib"),
+            )
     }
 
     @Test
@@ -99,10 +103,7 @@ class RsStdlibTest : BasePlatformTestCase() {
         if (library == null) return
         val root = myFixture.findFileInTempDir("stdlib")!!
         val files = mutableListOf<com.intellij.openapi.vfs.VirtualFile>()
-        com.intellij.openapi.vfs.VfsUtilCore.iterateChildrenRecursively(
-            root,
-            null,
-        ) {
+        com.intellij.openapi.vfs.VfsUtilCore.iterateChildrenRecursively(root, null) {
             if (it.extension == "rs") files += it
             true
         }
@@ -138,29 +139,35 @@ class RsStdlibTest : BasePlatformTestCase() {
     @Test
     fun `warm resolution after edits`() {
         if (library == null) return
-        val code =
-            "use std::collections::HashMap;\nfn main() {\n    let v: Vec<String> = Vec::new();\n" +
-                "    let m: HashMap<String, i32> = HashMap::new();\n    v.iter().map(|s| s.len());\n    m.get(\"a\").unwrap_or(&0);\n" +
-                "    let s = String::from(\"x\");\n    s.trim().to_uppercase();\n}\n"
+        val code = (
+            "use std::collections::HashMap;\nfn main() {\n    let v: Vec<String> = Vec::new();\n"
+            + "    let m: HashMap<String, i32> = HashMap::new();\n    v.iter().map(|s| s.len());\n    m.get(\"a\").unwrap_or(&0);\n"
+            + "    let s = String::from(\"x\");\n    s.trim().to_uppercase();\n}\n"
+        )
         val vf = myFixture.findFileInTempDir("demo/src/main.rs")!!
         com.intellij.openapi.application.WriteAction.run<Throwable> { com.intellij.openapi.vfs.VfsUtil.saveText(vf, code) }
         myFixture.configureFromTempProjectFile("demo/src/main.rs")
 
         fun resolveAll(): Long {
             val t = System.nanoTime()
-            PsiTreeUtil.processElements(
-                myFixture.file,
-            ) { e ->
-                e.references.forEach { it.resolve() }
+            PsiTreeUtil.processElements(myFixture.file) { e ->
+                e
+                    .references
+                    .forEach { it.resolve() }
                 true
             }
             return (System.nanoTime() - t) / 1_000_000
         }
         val cold = resolveAll()
         val warm = (1..5).map {
-            myFixture.editor.caretModel.moveToOffset(myFixture.file.textLength - 2)
+            myFixture
+                .editor
+                .caretModel
+                .moveToOffset(myFixture.file.textLength - 2)
             myFixture.type("\n    let x$it = 1;")
-            com.intellij.psi.PsiDocumentManager.getInstance(project).commitAllDocuments()
+            com.intellij.psi.PsiDocumentManager
+                .getInstance(project)
+                .commitAllDocuments()
             resolveAll()
         }
         println("whole-file resolve: cold=$cold ms, after edits=$warm ms")
@@ -180,13 +187,14 @@ class RsStdlibTest : BasePlatformTestCase() {
         val file = myFixture.configureFromTempProjectFile("demo/src/main.rs")
         val ref = file.findReferenceAt(offset) ?: error("no reference")
         val start = System.nanoTime()
-        val targets = (ref as PsiPolyVariantReference).multiResolve(false).mapNotNull { it.element }
+        val targets = (ref as PsiPolyVariantReference)
+            .multiResolve(false)
+            .mapNotNull { it.element }
         val ms = (System.nanoTime() - start) / 1_000_000
         val ok = targets.any { it.containingFile.virtualFile.path.endsWith(fileSuffix) && (it as? PsiNameIdentifierOwner)?.name == name }
         assertTrue(
-            "resolved in $ms ms to ${targets.map {
-                "${it.containingFile.virtualFile.path.substringAfter("stdlib/")}: ${it.text.take(50)}"
-            }}",
+            "resolved in $ms ms to "
+            + "${targets.map { "${it.containingFile.virtualFile.path.substringAfter("stdlib/")}: ${it.text.take(50)}" }}",
             ok,
         )
         println("resolve '$name' took $ms ms")

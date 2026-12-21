@@ -8,9 +8,11 @@ import me.kevinlot.lite.core.MarkedResolve
 /** What the tests of the module share: how they read their files, resolve and parse. */
 abstract class DartTestCase : BasePlatformTestCase() {
     protected val sdk = arrayOf(
-        ".dart_tool/package_config.json" to """{"configVersion": 2, "flutterRoot": "file:///src/flutter", "packages": [
+        ".dart_tool/package_config.json" to
+            """{"configVersion": 2, "flutterRoot": "file:///src/flutter", "packages": [
             {"name": "shapes", "rootUri": "../packages/shapes", "packageUri": "lib/"}]}""",
-        "flutter/bin/cache/dart-sdk/lib/core/core.dart" to """
+        "flutter/bin/cache/dart-sdk/lib/core/core.dart" to
+            """
             library dart.core;
             part 'string.dart';
             class Object { String toString() => ''; int get hashCode => 0; }
@@ -32,9 +34,10 @@ abstract class DartTestCase : BasePlatformTestCase() {
         "flutter/bin/cache/dart-sdk/lib/async/async.dart" to "class Timer { void cancel() {} }\n",
     )
 
-    protected val v =
-        "class V { V operator +(V o) => o; V operator -() => this; int operator -(V o) => 0; " +
-            "V operator [](int i) => this; void <def>m() {} }"
+    protected val v = (
+        "class V { V operator +(V o) => o; V operator -() => this; int operator -(V o) => 0; "
+        + "V operator [](int i) => this; void <def>m() {} }"
+    )
 
     protected val c = "class C { final V v; C(this.v); }"
 
@@ -42,8 +45,10 @@ abstract class DartTestCase : BasePlatformTestCase() {
 
     protected val fields = "$shape void f(P p) { p.n; final P q = (n: p.n, m: 1); if (p case (n: final x, m: _)) {} }"
 
-    protected val generated = "abstract class AppLocalizations { static AppLocalizations of(Object context) => throw 0; " +
-        "String get helloWorld; String get buttonCancel; String greeting(String name); String get locale; }"
+    protected val generated = (
+        "abstract class AppLocalizations { static AppLocalizations of(Object context) => throw 0; "
+        + "String get helloWorld; String get buttonCancel; String greeting(String name); String get locale; }"
+    )
 
     protected val english = """{ "@@locale": "en", "helloWorld": "Hello", "@helloWorld": { "placeholders": { "greeting": {} } },
         "Button_Cancel": "Cancel", "greeting": "Hi {name}" }"""
@@ -61,7 +66,8 @@ abstract class DartTestCase : BasePlatformTestCase() {
 
     protected val a = "class A { void <def>m() {} }"
 
-    protected val resolve get() = MarkedResolve(myFixture)
+    protected val resolve
+        get() = MarkedResolve(myFixture)
 
     protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
 
@@ -76,9 +82,9 @@ abstract class DartTestCase : BasePlatformTestCase() {
         file: PsiFile,
         name: String,
     ): DartName {
-        return PsiTreeUtil.findChildrenOfType(file, DartName::class.java).first {
-            it.name == name
-        }
+        return PsiTreeUtil
+            .findChildrenOfType(file, DartName::class.java)
+            .first { it.name == name }
     }
 
     protected fun one(text: String) = check("main.dart" to text)

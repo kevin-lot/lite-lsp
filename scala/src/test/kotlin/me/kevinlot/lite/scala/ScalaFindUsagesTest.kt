@@ -31,7 +31,8 @@ class ScalaFindUsagesTest : ScalaTestCase() {
     fun `find usages of a method`() {
         myFixture.addFileToProject(
             "Main.scala",
-            "import com.acme.Deployer\nobject Main {\n  val d = new Deployer\n  d.deploy(\"a\")\n  d.deploy(\"b\")\n  deploy(\"not this one\")\n}\n",
+            "import com.acme.Deployer\nobject Main {\n  val d = new Deployer\n  d.deploy(\"a\")\n  d.deploy(\"b\")\n  deploy(\"not this "
+            + "one\")\n}\n",
         )
         val file = myFixture.addFileToProject(
             "src/com/acme/Deployer.scala",
@@ -52,9 +53,8 @@ class ScalaFindUsagesTest : ScalaTestCase() {
 
     @Test
     fun `use scopes`() {
-        val file =
-            parses(
-                """
+        val file = parses(
+            """
             class A(plain: Int, val shown: Int) {
               private val secret = 1
               val open = 2
@@ -63,7 +63,7 @@ class ScalaFindUsagesTest : ScalaTestCase() {
               def loop() = for (each <- xs) yield each match { case found => found }
             }
         """,
-            )
+        )
         val local = listOf("plain", "secret", "hidden", "arg", "item", "each", "found")
         val global = listOf("A", "shown", "open", "visible", "named", "loop")
         local.forEach { assertTrue(it, named(file, it).useScope is LocalSearchScope) }

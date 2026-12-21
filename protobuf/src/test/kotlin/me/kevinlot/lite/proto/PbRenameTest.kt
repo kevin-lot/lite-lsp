@@ -24,7 +24,8 @@ class PbRenameTest : PbTestCase() {
         )
         myFixture.configureByText(
             "opts.proto",
-            "package acme;\nimport \"google/protobuf/descriptor.proto\";\nextend google.protobuf.FieldOptions { optional bool sec<caret>ret = 50000; }\n",
+            "package acme;\nimport \"google/protobuf/descriptor.proto\";\nextend google.protobuf.FieldOptions { optional bool "
+            + "sec<caret>ret = 50000; }\n",
         )
         myFixture.renameElementAtCaret("hidden")
         assertEquals("package acme;\nimport \"opts.proto\";\nmessage M { string pwd = 1 [(acme.hidden) = true]; }\n", use.text)

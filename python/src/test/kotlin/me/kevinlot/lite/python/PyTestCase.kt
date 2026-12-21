@@ -8,11 +8,14 @@ import me.kevinlot.lite.python.resolve.PyEnvironments
 
 /** What the tests of the module share: how they read their files, resolve and parse. */
 abstract class PyTestCase : BasePlatformTestCase() {
-    protected val resolve get() = MarkedResolve(myFixture)
+    protected val resolve
+        get() = MarkedResolve(myFixture)
 
     override fun tearDown() {
         try {
-            PyEnvironments.getInstance(project).clearForTests()
+            PyEnvironments
+                .getInstance(project)
+                .clearForTests()
         } finally {
             super.tearDown()
         }
@@ -21,7 +24,9 @@ abstract class PyTestCase : BasePlatformTestCase() {
     protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
 
     protected fun declarations(code: String): List<PyNamedDecl> {
-        return PsiTreeUtil.findChildrenOfType(myFixture.configureByText("a.py", code), PyNamedDecl::class.java).toList()
+        return PsiTreeUtil
+            .findChildrenOfType(myFixture.configureByText("a.py", code), PyNamedDecl::class.java)
+            .toList()
     }
 
     protected fun one(code: String) = check("main.py" to code)

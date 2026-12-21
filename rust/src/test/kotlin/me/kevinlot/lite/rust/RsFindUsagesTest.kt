@@ -20,7 +20,9 @@ class RsFindUsagesTest : BasePlatformTestCase() {
     @Test
     fun `local binding has a local use scope`() {
         myFixture.configureByText("main.rs", "fn f() { let x = 1; x + x; } fn g() { let x = 2; x; }")
-        val x = PsiTreeUtil.findChildrenOfType(myFixture.file, RsPatBinding::class.java).first()
+        val x = PsiTreeUtil
+            .findChildrenOfType(myFixture.file, RsPatBinding::class.java)
+            .first()
         assertTrue(x.useScope is LocalSearchScope)
         assertEquals(2, ReferencesSearch.search(x).findAll().size)
     }

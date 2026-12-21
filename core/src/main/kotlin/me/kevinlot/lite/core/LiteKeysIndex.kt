@@ -16,8 +16,8 @@ import com.intellij.util.io.KeyDescriptor
 import com.intellij.util.io.VoidDataExternalizer
 
 /**
- * "Key -> files" index for one language: values are not stored, matching files are re-read
- * (and their PSI cached) on query. Enough for names, packages and impl/extension lookups.
+ * "Key -> files" index for one language: values are not stored, matching files are re-read (and their PSI cached) on query. Enough for
+ * names, packages and impl/extension lookups.
  */
 abstract class LiteKeysIndex<F : PsiFile>(
     private val fileType: LanguageFileType,
@@ -34,9 +34,7 @@ abstract class LiteKeysIndex<F : PsiFile>(
     ): Collection<VirtualFile> = FileBasedIndex.getInstance().getContainingFiles(name, key, scope)
 
     override fun getIndexer(): DataIndexer<String, Void, FileContent> {
-        return DataIndexer { input ->
-            ObjectUtils.tryCast(input.psiFile, fileClass)?.let(::keys).orEmpty().associateWith { null }
-        }
+        return DataIndexer { input -> ObjectUtils.tryCast(input.psiFile, fileClass)?.let(::keys).orEmpty().associateWith { null } }
     }
 
     override fun getInputFilter() = DefaultFileTypeSpecificInputFilter(fileType)

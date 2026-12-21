@@ -17,7 +17,11 @@ import com.intellij.util.IncorrectOperationException
 class FmtPathReference(
     element: FmtWord,
     private val link: PathLink,
-) : PsiPolyVariantReferenceBase<FmtWord>(element, link.range.shiftLeft(element.textRange.startOffset), true) {
+) : PsiPolyVariantReferenceBase<FmtWord>(
+    element,
+    link.range.shiftLeft(element.textRange.startOffset),
+    true,
+) {
     override fun handleElementRename(newElementName: String): PsiElement {
         val linker = (element.containingFile as? FmtFile)?.format?.linker ?: return element
         element.replaceLocal(rangeInElement, linker.renamedPath(rangeInElement.substring(element.text), newElementName))
@@ -33,7 +37,11 @@ class FmtPathReference(
 class FmtReference(
     element: FmtWord,
     private val ref: Ref,
-) : PsiPolyVariantReferenceBase<FmtWord>(element, ref.range.shiftLeft(element.textRange.startOffset), true) {
+) : PsiPolyVariantReferenceBase<FmtWord>(
+    element,
+    ref.range.shiftLeft(element.textRange.startOffset),
+    true,
+) {
     /** Offsets relative to the element: earlier renames in the same file may have moved it. */
     override fun handleElementRename(newElementName: String): PsiElement {
         element.replaceLocal(ref.nameRange.shiftLeft(ref.range.startOffset).shiftRight(rangeInElement.startOffset), newElementName)
@@ -48,12 +56,14 @@ class FmtReference(
 /** A name-holding token: a declaration and/or references, as the format's [Linker] decides from offsets. */
 class FmtWord(
     node: ASTNode,
-) : ASTWrapperPsiElement(node),
-    PsiNameIdentifierOwner,
-    PsiLanguageInjectionHost {
-    val decl: Decl? get() = Fmt.links(containingFile).declsIn(textRange).firstOrNull()
+) : ASTWrapperPsiElement(
+    node,
+), PsiNameIdentifierOwner, PsiLanguageInjectionHost {
+    val decl: Decl?
+        get() = Fmt.links(containingFile).declsIn(textRange).firstOrNull()
 
-    private val format: Format? get() = (containingFile as? FmtFile)?.format
+    private val format: Format?
+        get() = (containingFile as? FmtFile)?.format
 
     override fun createLiteralTextEscaper(): LiteralTextEscaper<FmtWord> = LiteralTextEscaper.createSimple(this)
 

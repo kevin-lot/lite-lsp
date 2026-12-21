@@ -2,12 +2,12 @@ package me.kevinlot.lite.terminal
 
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
 import java.awt.BorderLayout
 import javax.swing.JPanel
 import javax.swing.JTextField
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** A key typed in a text field of the terminal must not reach the program. */
 @RunWith(JUnit4::class)

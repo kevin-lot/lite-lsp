@@ -19,7 +19,9 @@ class PbCorpusTest : PbTestCase() {
         val errors = mutableListOf<String>()
         for (f in files) {
             val psi = LiteCorpus.psi(project, f) ?: continue
-            LiteCorpus.firstError(psi)?.let { errors += it }
+            LiteCorpus
+                .firstError(psi)
+                ?.let { errors += it }
             PsiTreeUtil
                 .findChildrenOfType(psi, PbSymbolPath::class.java)
                 .filter { it.parent !is PbSymbolPath && it.text !in PbResolver.SCALARS }
@@ -34,8 +36,8 @@ class PbCorpusTest : PbTestCase() {
         }
         LiteCorpus.writeTargets("LITE_PROTO_TARGETS", project, files)
         println(
-            "proto corpus: ${files.size - errors.size}/${files.size} files without errors, $resolved/$total names resolved\n" +
-                errors.take(15).joinToString("\n"),
+            "proto corpus: ${files.size - errors.size}/${files.size} files without errors, $resolved/$total names resolved\n"
+            + errors.take(15).joinToString("\n"),
         )
     }
 }

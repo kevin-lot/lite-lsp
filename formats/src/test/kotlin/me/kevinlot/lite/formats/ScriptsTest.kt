@@ -14,8 +14,7 @@ import org.junit.runners.JUnit4
 class ScriptsTest : FmtTestCase() {
     private val d = "$"
 
-    private val workflow =
-        """
+    private val workflow = """
         on: push
         jobs:
           build:
@@ -34,7 +33,8 @@ class ScriptsTest : FmtTestCase() {
               - shell: python
                 run: |
                   print("not shell: $(")
-        """.trimIndent()
+        """
+        .trimIndent()
 
     @Test
     fun `a block under another key is not shell`() = assertNull(injected("description: |\n  echo hello\n", "echo"))
@@ -61,7 +61,8 @@ class ScriptsTest : FmtTestCase() {
         val script = injected(workflow, "git describe")!!
         assertEquals("LiteShell", script.language.id)
         assertEquals(
-            "version=$(git describe)\nif [ \"__name__\" == 'true' ]; then\n  echo \"dry $d{version}\"\nfi\ncat <<EOF >> \"${d}GITHUB_OUTPUT\"\nvalue=${d}version\nEOF",
+            "version=$(git describe)\nif [ \"__name__\" == 'true' ]; then\n  echo \"dry $d{version}\"\nfi\ncat <<EOF >> "
+            + "\"${d}GITHUB_OUTPUT\"\nvalue=${d}version\nEOF",
             script.text,
         )
         assertEmpty(PsiTreeUtil.findChildrenOfType(script, PsiErrorElement::class.java))
@@ -83,7 +84,9 @@ class ScriptsTest : FmtTestCase() {
         assertTrue(target.text, target.text.startsWith("version"))
     }
 
-    /** LITE_FMT_CORPUS=<dir:dir>: the shell scripts held by other formats, per kind of file, and those the shell parser reports an error in. */
+    /**
+     * LITE_FMT_CORPUS=<dir:dir>: the shell scripts held by other formats, per kind of file, and those the shell parser reports an error in.
+     */
     @Test
     fun `corpus`() {
         val dirs = LiteCorpus.dirs("LITE_FMT_CORPUS", testRootDisposable) ?: return
@@ -92,12 +95,14 @@ class ScriptsTest : FmtTestCase() {
         val wanted = Regex("""(?i).*\.(?:ya?ml|toml|mk|just|dockerfile)|Dockerfile.*|Containerfile|Makefile|justfile""")
         val scripts = dirs
             .flatMap { d ->
-                d.walkTopDown().onEnter { it.name !in skipped }.filter {
-                    it.isFile && it.length() < 1_000_000 && wanted.matches(it.name)
-                }
+                d
+                    .walkTopDown()
+                    .onEnter { it.name !in skipped }
+                    .filter { it.isFile && it.length() < 1_000_000 && wanted.matches(it.name) }
             }
             .mapIndexedNotNull { index, file ->
-                // copied into the test project; the bundled Docker plugin takes the name `Dockerfile` in tests, `Containerfile` is ours alone
+                // copied into the test project; the bundled Docker plugin takes the name `Dockerfile` in tests, `Containerfile` is ours
+                // alone
                 val name = "Containerfile".takeIf { file.name.startsWith("Dockerfile") } ?: file.name
                 myFixture.addFileToProject("corpus/$index/$name", file.readText()) as? FmtFile
             }
@@ -105,13 +110,15 @@ class ScriptsTest : FmtTestCase() {
             .mapNotNull { word -> manager.getInjectedPsiFiles(word)?.firstOrNull()?.first as? PsiFile }
         val broken = scripts.mapNotNull { script -> PsiTreeUtil.findChildOfType(script, PsiErrorElement::class.java)?.let { script to it } }
         println(
-            "script corpus: ${scripts.groupingBy {
-                manager.getTopLevelFile(it).name.substringAfterLast('.')
-            }.eachCount()}, ${broken.size} with a shell syntax error",
+            "script corpus: ${scripts.groupingBy { manager.getTopLevelFile(it).name.substringAfterLast('.') }.eachCount()}, "
+            + "${broken.size} with a shell syntax error",
         )
         broken
             .groupingBy { (_, error) ->
-                "${error.errorDescription} at '${error.text.take(30)}' <- ${manager.getTopLevelFile(error).name}: ${error.parent.text.take(60).replace('\n', ' ')}"
+                (
+                    "${error.errorDescription} at '${error.text.take(30)}' <- ${manager.getTopLevelFile(error).name}: "
+                    + "${error.parent.text.take(60).replace('\n', ' ')}"
+                )
             }
             .eachCount()
             .entries
@@ -127,8 +134,10 @@ class ScriptsTest : FmtTestCase() {
 
     @Test
     fun `dockerfile run, with flags and continued lines`() {
-        val text = "FROM node\nARG VERSION=1\nRUN --mount=type=cache,target=/root/.npm npm ci && \\\n" +
-            "    # a comment in the middle\n    echo \"${d}VERSION ${d}HOME\"\nCMD [\"node\", \"x.js\"]\nENTRYPOINT exec node x.js\n"
+        val text = (
+            "FROM node\nARG VERSION=1\nRUN --mount=type=cache,target=/root/.npm npm ci && \\\n"
+            + "    # a comment in the middle\n    echo \"${d}VERSION ${d}HOME\"\nCMD [\"node\", \"x.js\"]\nENTRYPOINT exec node x.js\n"
+        )
         assertEquals(
             "npm ci && \\\n    # a comment in the middle\n    echo \"${d}__name__ ${d}HOME\"",
             script("Containerfile", text, "npm ci"),
@@ -139,10 +148,16 @@ class ScriptsTest : FmtTestCase() {
     }
 
     @Test
-    fun `expressions of a script still lead to the workflow`() = check(
-        "ci.yml" to
-            "on:\n  workflow_dispatch:\n    inputs:\n      <def>dry-run:\n        type: boolean\njobs:\n  a:\n    steps:\n      - run: |\n          echo \"$d{{ inputs.<ref>dry-run }}\"\n",
-    )
+    fun `expressions of a script still lead to the workflow`() {
+        check(
+            "ci.yml" to
+                (
+                    "on:\n  workflow_dispatch:\n    inputs:\n      <def>dry-run:\n        type: boolean\njobs:\n  a:\n    steps:\n      "
+                    + "- "
+                    + "run: |\n          echo \"$d{{ inputs.<ref>dry-run }}\"\n"
+                ),
+        )
+    }
 
     @Test
     fun `just interpolation is still just's`() {
@@ -178,8 +193,10 @@ class ScriptsTest : FmtTestCase() {
 
     @Test
     fun `mise task scripts`() {
-        val text = "[tools]\nnode = \"22\"\nrun = \"not a task\"\n\n[tasks.build]\ndescription = \"build\"\nrun = \"\"\"\n" +
-            "set -e\ncargo build {{arg(name=\"profile\")}}\n\"\"\"\n\n[tasks.lint]\nrun = ['cargo fmt --check', 'cargo clippy']\n"
+        val text = (
+            "[tools]\nnode = \"22\"\nrun = \"not a task\"\n\n[tasks.build]\ndescription = \"build\"\nrun = \"\"\"\n"
+            + "set -e\ncargo build {{arg(name=\"profile\")}}\n\"\"\"\n\n[tasks.lint]\nrun = ['cargo fmt --check', 'cargo clippy']\n"
+        )
         assertEquals("set -e\ncargo build __name__\n", script("mise.toml", text, "cargo build"))
         assertEquals("cargo clippy", script("mise.toml", text, "cargo clippy"))
         assertNull(script("mise.toml", text, "not a task"))
@@ -209,7 +226,10 @@ class ScriptsTest : FmtTestCase() {
         at: String,
     ): PsiFile? {
         val file = myFixture.configureByText("ci.yml", text)
-        val element = InjectedLanguageManager.getInstance(project).findInjectedElementAt(file, text.indexOf(at)) ?: return null
+        val element = InjectedLanguageManager
+            .getInstance(project)
+            .findInjectedElementAt(file, text.indexOf(at))
+            ?: return null
         return element.containingFile
     }
 
@@ -219,6 +239,10 @@ class ScriptsTest : FmtTestCase() {
         at: String,
     ): String? {
         val file = myFixture.configureByText(name, text)
-        return InjectedLanguageManager.getInstance(project).findInjectedElementAt(file, text.indexOf(at))?.containingFile?.text
+        return InjectedLanguageManager
+            .getInstance(project)
+            .findInjectedElementAt(file, text.indexOf(at))
+            ?.containingFile
+            ?.text
     }
 }

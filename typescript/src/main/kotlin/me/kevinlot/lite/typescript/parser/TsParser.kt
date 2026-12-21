@@ -9,8 +9,8 @@ import me.kevinlot.lite.typescript.lexer.TsTokens as T
 import me.kevinlot.lite.typescript.parser.TsElementTypes as E
 
 /**
- * Error-tolerant recursive descent for TypeScript, JavaScript and JSX. [jsx] only changes what `<` means where an expression starts.
- * Binary operators are flat: precedence does not matter for navigation. QML calls the protected entry points.
+ * Error-tolerant recursive descent for TypeScript, JavaScript and JSX. [jsx] only changes what `<` means where an expression starts. Binary
+ * operators are flat: precedence does not matter for navigation. QML calls the protected entry points.
  */
 open class TsParser(
     private val jsx: Boolean,
@@ -104,6 +104,7 @@ open class TsParser(
 
     /** Inside the `extends` operand of a conditional type. */
     private var noConditionalType = false
+
     protected var depth = 0
 
     override fun parse(
@@ -239,9 +240,7 @@ open class TsParser(
     protected fun parameterList() {
         val m = mark()
         expect(T.LPAR, "'('")
-        withNoIn(
-            false,
-        ) {
+        withNoIn(false) {
             while (!at(T.RPAR) && !b.eof()) {
                 parameter()
                 if (!eat(T.COMMA)) break
@@ -300,9 +299,7 @@ open class TsParser(
     private fun arguments() {
         val m = mark()
         advance()
-        withNoIn(
-            false,
-        ) {
+        withNoIn(false) {
             while (!at(T.RPAR) && !b.eof()) {
                 spreadOrAssignment()
                 if (!eat(T.COMMA)) break
@@ -315,9 +312,7 @@ open class TsParser(
     private fun arrayLiteral() {
         val m = mark()
         advance()
-        withNoIn(
-            false,
-        ) {
+        withNoIn(false) {
             while (!at(T.RBRACKET) && !b.eof()) {
                 if (eat(T.COMMA)) continue
                 spreadOrAssignment()
@@ -623,12 +618,12 @@ open class TsParser(
             T.kw("default") -> {
                 val next = la(2)
                 val text = laText(2)
-                val decl = next == T.kw("function") ||
-                    next == T.kw("class") ||
-                    next == T.AT ||
-                    (text == "abstract" && la(3) == T.kw("class")) ||
-                    (text == "async" && la(3) == T.kw("function")) ||
-                    (text == "interface" && la(3) == T.IDENTIFIER)
+                val decl = next == T.kw("function")
+                    || next == T.kw("class")
+                    || next == T.AT
+                    || (text == "abstract" && la(3) == T.kw("class"))
+                    || (text == "async" && la(3) == T.kw("function"))
+                    || (text == "interface" && la(3) == T.IDENTIFIER)
                 if (decl) {
                     advance()
                     declaration(m)
@@ -745,8 +740,8 @@ open class TsParser(
         }
         if (n1 == T.LBRACE || n1 == T.LBRACKET) {
             val close = matching(1) ?: return false
-            return la(close + 1).let { it == T.COLON || it == T.COMMA || it == T.EQ || it == T.QUEST } ||
-                (la(close + 1) == T.RPAR && la(close + 2) == T.ARROW)
+            return la(close + 1).let { it == T.COLON || it == T.COMMA || it == T.EQ || it == T.QUEST }
+                || (la(close + 1) == T.RPAR && la(close + 2) == T.ARROW)
         }
         return false
     }
@@ -768,8 +763,8 @@ open class TsParser(
 
     private fun importDeclaration(m: PsiBuilder.Marker) {
         advance() // import
-        if (atSoft("type") &&
-            (la(1) == T.LBRACE || la(1) == T.MUL || (la(1) == T.IDENTIFIER && (laText(1) != "from" || la(2) != T.STRING)))
+        if (
+            atSoft("type") && (la(1) == T.LBRACE || la(1) == T.MUL || (la(1) == T.IDENTIFIER && (laText(1) != "from" || la(2) != T.STRING)))
         ) {
             soft()
         }
@@ -880,8 +875,10 @@ open class TsParser(
         val next = la(1)
         return when (b.tokenText) {
             "async" -> next == T.kw("function") && !newlineBeforeNext()
-            "interface", "type" -> next == T.IDENTIFIER && !newlineBeforeNext()
-            "namespace", "module" -> (next == T.IDENTIFIER || next == T.STRING) && !newlineBeforeNext()
+            "interface",
+            "type" -> next == T.IDENTIFIER && !newlineBeforeNext()
+            "namespace",
+            "module" -> (next == T.IDENTIFIER || next == T.STRING) && !newlineBeforeNext()
             "abstract" -> next == T.kw("class")
             "global" -> next == T.LBRACE
             "declare" -> !newlineBeforeNext() && (next in DECLARE_KEYWORDS || (next == T.IDENTIFIER && laText(1) in DECLARE_SOFT))
@@ -1036,8 +1033,14 @@ open class TsParser(
             400,
         ) { i, t ->
             when (t) {
-                T.LPAR, T.LBRACKET, T.LBRACE, T.TEMPLATE_HEAD -> nest++
-                T.RPAR, T.RBRACKET, T.RBRACE, T.TEMPLATE_TAIL -> {
+                T.LPAR,
+                T.LBRACKET,
+                T.LBRACE,
+                T.TEMPLATE_HEAD -> nest++
+                T.RPAR,
+                T.RBRACKET,
+                T.RBRACE,
+                T.TEMPLATE_TAIL -> {
                     nest--
                     if (nest == 0) return i
                 }
@@ -1054,8 +1057,10 @@ open class TsParser(
     /** `public static async *`, `get`/`set`: only when a member name follows (else they are the name). */
     private fun memberModifiers() {
         while (
-            atSoft(MEMBER_MODIFIERS) &&
-            la(1).let { it in T.NAME_LIKE || it == T.STRING || it == T.NUMBER || it == T.PRIVATE_NAME || it == T.LBRACKET || it == T.MUL }
+            atSoft(MEMBER_MODIFIERS)
+            && la(1).let {
+                it in T.NAME_LIKE || it == T.STRING || it == T.NUMBER || it == T.PRIVATE_NAME || it == T.LBRACKET || it == T.MUL
+            }
         ) {
             soft()
         }
@@ -1170,9 +1175,8 @@ open class TsParser(
             p.done(E.SPREAD)
             return
         }
-        val accessor =
-            atSoft(OBJECT_MODIFIERS) &&
-                la(1).let { it in T.NAME_LIKE || it == T.STRING || it == T.NUMBER || it == T.LBRACKET || it == T.MUL }
+        val accessor = atSoft(OBJECT_MODIFIERS)
+            && la(1).let { it in T.NAME_LIKE || it == T.STRING || it == T.NUMBER || it == T.LBRACKET || it == T.MUL }
         if (accessor) soft()
         if (eat(T.MUL) || accessor) {
             propertyName()
@@ -1259,8 +1263,8 @@ open class TsParser(
     private fun parameter() {
         val m = mark()
         decorators()
-        while (atSoft(PARAMETER_MODIFIERS) &&
-            (la(1) == T.IDENTIFIER || la(1) == T.LBRACE || la(1) == T.LBRACKET || la(1) == T.kw("this"))
+        while (
+            atSoft(PARAMETER_MODIFIERS) && (la(1) == T.IDENTIFIER || la(1) == T.LBRACE || la(1) == T.LBRACKET || la(1) == T.kw("this"))
         ) {
             soft()
         }
@@ -1451,8 +1455,8 @@ open class TsParser(
             }
 
             // `using x = …`, `await using x = …`
-            (atSoft("using") && la(1) == T.IDENTIFIER && !newlineBeforeNext()) ||
-                (t == T.kw("await") && laText(1) == "using" && la(2) == T.IDENTIFIER) -> {
+            (atSoft("using") && la(1) == T.IDENTIFIER && !newlineBeforeNext())
+                || (t == T.kw("await") && laText(1) == "using" && la(2) == T.IDENTIFIER) -> {
                 val m = mark()
                 eatKw("await")
                 varDeclList()
@@ -1811,15 +1815,15 @@ open class TsParser(
                 r.done(E.REFERENCE)
                 m.done(E.TYPE_REFERENCE)
             }
-            t == T.kw("void") ||
-                t == T.kw("null") ||
-                t == T.STRING ||
-                t == T.NUMBER ||
-                t == T.kw("true") ||
-                t == T.kw("false") ||
-                t == T.TEMPLATE_FULL ||
-                t == T.MUL ||
-                t == T.QUEST -> {
+            t == T.kw("void")
+                || t == T.kw("null")
+                || t == T.STRING
+                || t == T.NUMBER
+                || t == T.kw("true")
+                || t == T.kw("false")
+                || t == T.TEMPLATE_FULL
+                || t == T.MUL
+                || t == T.QUEST -> {
                 val m = mark()
                 advance()
                 m.done(E.LITERAL_TYPE)
@@ -1894,9 +1898,9 @@ open class TsParser(
     }
 
     private fun startsExpression(): Boolean {
-        return b.tokenType.let {
-            it != null && it != T.RPAR && it != T.RBRACKET && it != T.RBRACE && it != T.SEMICOLON && it != T.COMMA && it != T.COLON
-        }
+        return b
+            .tokenType
+            .let { it != null && it != T.RPAR && it != T.RBRACKET && it != T.RBRACE && it != T.SEMICOLON && it != T.COMMA && it != T.COLON }
     }
 
     /** Runs [item] until [stop], always making progress (unexpected tokens are skipped with an error). */
@@ -1940,9 +1944,7 @@ open class TsParser(
             return
         }
         advance() // head
-        withNoIn(
-            false,
-        ) {
+        withNoIn(false) {
             while (!b.eof()) {
                 expression()
                 if (eat(T.TEMPLATE_MIDDLE)) continue
@@ -2021,8 +2023,8 @@ open class TsParser(
     }
 
     /**
-     * Index of the `>` closing type arguments that start at lookahead [o] (`<`), or null when the tokens
-     * in between cannot be types (unbalanced brackets, operators, `;`): `a < b) { c > (d)` is not a call.
+     * Index of the `>` closing type arguments that start at lookahead [o] (`<`), or null when the tokens in between cannot be types
+     * (unbalanced brackets, operators, `;`): `a < b) { c > (d)` is not a call.
      */
     private fun typeArgumentsEnd(o: Int): Int? {
         var angles = 0
@@ -2037,8 +2039,12 @@ open class TsParser(
                     angles--
                     if (angles == 0 && nest == 0) return i
                 }
-                T.LPAR, T.LBRACKET, T.LBRACE -> nest++
-                T.RPAR, T.RBRACKET, T.RBRACE -> {
+                T.LPAR,
+                T.LBRACKET,
+                T.LBRACE -> nest++
+                T.RPAR,
+                T.RBRACKET,
+                T.RBRACE -> {
                     nest--
                     if (nest < 0) return null
                 }

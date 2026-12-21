@@ -11,11 +11,11 @@ import org.junit.runners.JUnit4
 class GroovyRenameTest : GroovyTestCase() {
     @Test
     fun `name offset is the name leaf`() {
-        val file =
-            parses(
-                "a.groovy",
-                "@Deprecated class Shape { private static final int limit = 1\n  @Override String label(int size) { 'x' } }\nenum E { ONE }\ntrait T { }",
-            )
+        val file = parses(
+            "a.groovy",
+            "@Deprecated class Shape { private static final int limit = 1\n  @Override String label(int size) { 'x' } }\nenum E { ONE "
+            + "}\ntrait T { }",
+        )
         val declarations = PsiTreeUtil.findChildrenOfType(file, GroovyNamed::class.java)
         assertEquals(listOf("Shape", "limit", "label", "size", "E", "ONE", "T"), declarations.map { it.name })
         declarations.forEach { assertEquals(it.name, file.text.indexOf(it.name.orEmpty(), it.textRange.startOffset), it.textOffset) }

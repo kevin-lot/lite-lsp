@@ -55,18 +55,20 @@ class CronTest : FmtTestCase() {
     }
 
     @Test
-    fun `aws special forms`() = listOf(
-        "cron(0 18 ? * MON-FRI 2026)",
-        "cron(0 8 LW * ? *)",
-        "cron(0 8 15W * ? *)",
-        "cron(0 8 L * ? *)",
-        "cron(0 8 ? * 6#3 *)",
-        "cron(0 8 ? * 6L *)",
-        "cron(0 8 ? * FRIL *)",
-        "cron(0/5 8-17 ? * 2-6 *)",
-        "cron( 0 1 * * ? * )",
-    )
-        .forEach { assertEquals(it, emptyList<String>(), errors(it)) }
+    fun `aws special forms`() {
+        listOf(
+            "cron(0 18 ? * MON-FRI 2026)",
+            "cron(0 8 LW * ? *)",
+            "cron(0 8 15W * ? *)",
+            "cron(0 8 L * ? *)",
+            "cron(0 8 ? * 6#3 *)",
+            "cron(0 8 ? * 6L *)",
+            "cron(0 8 ? * FRIL *)",
+            "cron(0/5 8-17 ? * 2-6 *)",
+            "cron( 0 1 * * ? * )",
+        )
+            .forEach { assertEquals(it, emptyList<String>(), errors(it)) }
+    }
 
     /** LITE_FMT_CORPUS=<dir:dir>: the cron expressions found in YAML and HCL files, and those with a syntax error. */
     @Test
@@ -75,17 +77,19 @@ class CronTest : FmtTestCase() {
         val skipped = setOf("node_modules", ".git", "target", "build", ".terraform", ".terragrunt-cache")
         val expressions = dirs
             .flatMap { d ->
-                d.walkTopDown().onEnter { it.name !in skipped }.filter {
-                    it.isFile && it.extension in setOf("yml", "yaml", "tf", "hcl", "tfvars")
-                }
+                d
+                    .walkTopDown()
+                    .onEnter { it.name !in skipped }
+                    .filter { it.isFile && it.extension in setOf("yml", "yaml", "tf", "hcl", "tfvars") }
             }
             .mapNotNull {
-                com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshAndFindFileByIoFile(it)?.let(psiManager::findFile) as? FmtFile
+                com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshAndFindFileByIoFile(it)?.let(psiManager::findFile)
+                    as? FmtFile
             }
             .flatMap { file ->
-                PsiTreeUtil.findChildrenOfType(file, FmtWord::class.java).mapNotNull { word ->
-                    CronPlaces.expression(word)?.substring(word.text)
-                }
+                PsiTreeUtil
+                    .findChildrenOfType(file, FmtWord::class.java)
+                    .mapNotNull { word -> CronPlaces.expression(word)?.substring(word.text) }
             }
         val broken = expressions.filter { errors(it).isNotEmpty() }
         println("cron corpus: ${expressions.size} expressions, ${broken.size} with a syntax error")
@@ -117,10 +121,12 @@ class CronTest : FmtTestCase() {
     }
 
     @Test
-    fun `terraform schedule expression is colored`() = assertEquals(
-        listOf("cron", "0", "1", "*", "*", "?", "*"),
-        colored("main.tf", "resource \"aws_cloudwatch_event_rule\" \"nightly\" {\n  schedule_expression = \"cron(0 1 * * ? *)\"\n}\n"),
-    )
+    fun `terraform schedule expression is colored`() {
+        assertEquals(
+            listOf("cron", "0", "1", "*", "*", "?", "*"),
+            colored("main.tf", "resource \"aws_cloudwatch_event_rule\" \"nightly\" {\n  schedule_expression = \"cron(0 1 * * ? *)\"\n}\n"),
+        )
+    }
 
     @Test
     fun `values out of range and unknown names`() {
@@ -134,14 +140,14 @@ class CronTest : FmtTestCase() {
 
     @Test
     fun `what is not an expression is left alone`() {
-        val yaml =
-            """
+        val yaml = """
             description: It can only be a cron cron() or a rate expression rate().
             schedule: every day at noon
             schedule_expression: cron(0 ${'$'}{self:custom.hour} * * ? *)
             name: cron
             rate: 5
-            """.trimIndent()
+            """
+            .trimIndent()
         assertEmpty(reported("a.yml", yaml))
         assertEmpty(colored("a.yml", yaml))
         assertEmpty(reported("main.tf", "x = \"cron(0 ${'$'}{var.hour} * * ? *)\"\ny = \"a cron() in a sentence\"\n"))
@@ -156,23 +162,29 @@ class CronTest : FmtTestCase() {
     }
 
     @Test
-    fun `yaml fields are colored, comments are not`() = assertEquals(
-        listOf("17", "5", "*", "*", "1", "cron", "0", "3", "*", "*", "?", "*", "0", "6", "*", "*", "1-5"),
-        colored("a.yml", "# cron: '1 2 3 4 5'\njobs:\n  - cron: '17 5 * * 1'\n  - schedule: cron(0 3 * * ? *)\n  - cron: 0 6 * * 1-5\n"),
-    )
+    fun `yaml fields are colored, comments are not`() {
+        assertEquals(
+            listOf("17", "5", "*", "*", "1", "cron", "0", "3", "*", "*", "?", "*", "0", "6", "*", "*", "1-5"),
+            colored("a.yml", "# cron: '1 2 3 4 5'\njobs:\n  - cron: '17 5 * * 1'\n  - schedule: cron(0 3 * * ? *)\n  - cron: 0 6 * * 1-5\n"),
+        )
+    }
 
     private fun colored(
         name: String,
         text: String,
     ): List<String> {
         myFixture.configureByText(name, text)
-        return myFixture.doHighlighting().filter { it.forcedTextAttributesKey in fieldKeys }.sortedBy { it.startOffset }.map { it.text }
+        return myFixture
+            .doHighlighting()
+            .filter { it.forcedTextAttributesKey in fieldKeys }
+            .sortedBy { it.startOffset }
+            .map { it.text }
     }
 
     private fun errors(text: String): List<String> {
-        return PsiTreeUtil.findChildrenOfType(parse(text), PsiErrorElement::class.java).map {
-            "${it.text}: ${it.errorDescription}"
-        }
+        return PsiTreeUtil
+            .findChildrenOfType(parse(text), PsiErrorElement::class.java)
+            .map { "${it.text}: ${it.errorDescription}" }
     }
 
     private fun fields(text: String): List<String> {
@@ -189,6 +201,9 @@ class CronTest : FmtTestCase() {
         text: String,
     ): List<String> {
         myFixture.configureByText(name, text)
-        return myFixture.doHighlighting(HighlightSeverity.ERROR).sortedBy { it.startOffset }.map { "${it.text}: ${it.description}" }
+        return myFixture
+            .doHighlighting(HighlightSeverity.ERROR)
+            .sortedBy { it.startOffset }
+            .map { "${it.text}: ${it.description}" }
     }
 }

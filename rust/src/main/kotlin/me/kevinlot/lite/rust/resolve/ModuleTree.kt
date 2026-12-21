@@ -17,17 +17,17 @@ import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.rust.RsFile
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.cargo.CrateInfo
+import me.kevinlot.lite.rust.psi.RsElementTypes as T
 import me.kevinlot.lite.rust.psi.RsModDeclItem
 import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.ancestor
 import me.kevinlot.lite.rust.psi.children
 import me.kevinlot.lite.rust.psi.descendant
 import me.kevinlot.lite.rust.psi.descendants
-import me.kevinlot.lite.rust.psi.RsElementTypes as T
 
 /**
- * File <-> module mapping (`mod foo;` -> `foo.rs` / `foo/mod.rs`) and crate roots.
- * A module is either an [RsFile] or an inline `mod x { … }` (`MOD_ITEM`).
+ * File <-> module mapping (`mod foo;` -> `foo.rs` / `foo/mod.rs`) and crate roots. A module is either an [RsFile] or an inline `mod x { …
+ * }` (`MOD_ITEM`).
  */
 object ModuleTree {
     private val MOD_RS_NAMES = setOf("mod.rs", "lib.rs", "main.rs")
@@ -50,10 +50,16 @@ object ModuleTree {
     /** Cargo crate whose root is [root], or a standard library crate. */
     fun crateInfo(root: RsFile): CrateInfo? {
         val path = root.originalFile.virtualFile?.url ?: return null
-        val ws = CargoProjects.getInstance(root.project).workspace
-        ws.byRoot[path]?.let { return it }
+        val ws = CargoProjects
+            .getInstance(root.project)
+            .workspace
+        ws
+            .byRoot[path]
+            ?.let { return it }
         val std = ws.stdlibDir ?: return null
-        return STD_CRATES.firstOrNull { path == "$std/$it/src/lib.rs" }?.let { CrateInfo(it, path, emptyMap(), "2021", false) }
+        return STD_CRATES
+            .firstOrNull { path == "$std/$it/src/lib.rs" }
+            ?.let { CrateInfo(it, path, emptyMap(), "2021", false) }
     }
 
     fun crateRoot(e: PsiElement): RsFile? {
@@ -78,9 +84,11 @@ object ModuleTree {
             if (stem == null || base == null) return@cached null
             val candidates = buildList {
                 MOD_RS_NAMES.forEach { base.findChild(it)?.let(::add) }
-                base.parent?.findChild("${base.name}.rs")?.let(::add)
-            }
-                .filter { it != vf }
+                base
+                    .parent
+                    ?.findChild("${base.name}.rs")
+                    ?.let(::add)
+            }.filter { it != vf }
             val psiManager = PsiManager.getInstance(file.project)
             candidates
                 .asSequence()
@@ -93,8 +101,8 @@ object ModuleTree {
     fun edition(root: RsFile): String = effectiveCrateInfo(root)?.edition ?: "2021"
 
     /**
-     * Crate settings for [root]. A file outside every module tree (e.g. its `mod x;` is commented out)
-     * borrows the dependencies of the member crate whose root sits in the same or a parent directory.
+     * Crate settings for [root]. A file outside every module tree (e.g. its `mod x;` is commented out) borrows the dependencies of the
+     * member crate whose root sits in the same or a parent directory.
      */
     fun effectiveCrateInfo(root: RsFile): CrateInfo? {
         crateInfo(root)?.let { return it }
@@ -113,9 +121,16 @@ object ModuleTree {
             root,
             EXTERN_PRELUDE_KEY,
         ) {
-            val ws = CargoProjects.getInstance(root.project).workspace
-            val deps = effectiveCrateInfo(root)?.dependencies.orEmpty()
-            val std = ws.stdlibDir?.let { dir -> STD_CRATES.take(3).associateWith { "$dir/$it/src/lib.rs" } }.orEmpty()
+            val ws = CargoProjects
+                .getInstance(root.project)
+                .workspace
+            val deps = effectiveCrateInfo(root)
+                ?.dependencies
+                .orEmpty()
+            val std = ws
+                .stdlibDir
+                ?.let { dir -> STD_CRATES.take(3).associateWith { "$dir/$it/src/lib.rs" } }
+                .orEmpty()
             val vfm = VirtualFileManager.getInstance()
             val pm = PsiManager.getInstance(root.project)
             (std + deps)
@@ -138,26 +153,30 @@ object ModuleTree {
     fun isModule(e: PsiElement): Boolean = e is RsFile || e.isA(T.MOD_ITEM)
 
     /** Directory holding the files of [mod]'s child modules. */
-    fun modDir(mod: PsiElement): VirtualFile? = when {
-        mod.isA(T.MOD_ITEM) -> {
-            val parent = containingMod(mod.parent)
-            modDir(parent)?.findChild((mod as RsNamedElement).name ?: return null)
-        }
-        mod is RsFile -> {
-            val vf = mod.originalFile.virtualFile
-            when {
-                vf == null -> null
-                vf.name in MOD_RS_NAMES || declOf(mod) == null -> vf.parent
-                else -> vf.parent?.findChild(vf.nameWithoutExtension)
+    fun modDir(mod: PsiElement): VirtualFile? {
+        return when {
+            mod.isA(T.MOD_ITEM) -> {
+                val parent = containingMod(mod.parent)
+                modDir(parent)?.findChild((mod as RsNamedElement).name ?: return null)
             }
+            mod is RsFile -> {
+                val vf = mod.originalFile.virtualFile
+                when {
+                    vf == null -> null
+                    vf.name in MOD_RS_NAMES || declOf(mod) == null -> vf.parent
+                    else -> vf.parent?.findChild(vf.nameWithoutExtension)
+                }
+            }
+            else -> null
         }
-        else -> null
     }
 
-    fun parentOfMod(mod: PsiElement): PsiElement? = when {
-        mod.isA(T.MOD_ITEM) -> containingMod(mod.parent)
-        mod is RsFile -> declOf(mod)?.let { containingMod(it) }
-        else -> null
+    fun parentOfMod(mod: PsiElement): PsiElement? {
+        return when {
+            mod.isA(T.MOD_ITEM) -> containingMod(mod.parent)
+            mod is RsFile -> declOf(mod)?.let { containingMod(it) }
+            else -> null
+        }
     }
 
     fun resolveModDecl(decl: RsModDeclItem): RsFile? {
@@ -167,9 +186,9 @@ object ModuleTree {
         ) {
             val name = decl.name ?: return@cached null
             val file = decl.containingFile.originalFile.virtualFile ?: return@cached null
-            val target: VirtualFile? = pathAttr(decl)?.let { file.parent?.findFileByRelativePath(it) }
-            ?:
-            modDir(containingMod(decl))?.let { dir -> dir.findChild("$name.rs") ?: dir.findChild(name)?.findChild("mod.rs") }
+            val target: VirtualFile? = pathAttr(decl)
+                ?.let { file.parent?.findFileByRelativePath(it) }
+                ?: modDir(containingMod(decl))?.let { dir -> dir.findChild("$name.rs") ?: dir.findChild(name)?.findChild("mod.rs") }
             target?.let { PsiManager.getInstance(decl.project).findFile(it) as? RsFile }
         }
     }
@@ -209,11 +228,16 @@ object ModuleTree {
     }
 
     private fun pathAttr(decl: RsModDeclItem): String? {
-        return decl.children(T.OUTER_ATTR).firstNotNullOfOrNull { attr ->
-            val meta = attr.descendant(T.META_ITEM) ?: return@firstNotNullOfOrNull null
-            if (meta.firstChild?.text != "path") return@firstNotNullOfOrNull null
-            meta.descendant(T.LIT_EXPR)?.text?.trim('"')
-        }
+        return decl
+            .children(T.OUTER_ATTR)
+            .firstNotNullOfOrNull { attr ->
+                val meta = attr.descendant(T.META_ITEM) ?: return@firstNotNullOfOrNull null
+                if (meta.firstChild?.text != "path") return@firstNotNullOfOrNull null
+                meta
+                    .descendant(T.LIT_EXPR)
+                    ?.text
+                    ?.trim('"')
+            }
     }
 }
 

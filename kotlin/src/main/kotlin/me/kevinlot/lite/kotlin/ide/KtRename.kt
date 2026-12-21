@@ -20,37 +20,39 @@ import me.kevinlot.lite.kotlin.psi.KtTypeParameter
 import me.kevinlot.lite.kotlin.upstream.lexer.KotlinLexer
 import me.kevinlot.lite.kotlin.upstream.lexer.KtTokens
 
-class KtFindUsagesProvider :
-    LiteFindUsagesProvider(
-        ::KotlinLexer,
-        TokenSet.create(KtTokens.IDENTIFIER),
-        KtParserDefinition.COMMENTS,
-        KtTokens.STRINGS,
-    ) {
+class KtFindUsagesProvider : LiteFindUsagesProvider(
+    ::KotlinLexer,
+    TokenSet.create(KtTokens.IDENTIFIER),
+    KtParserDefinition.COMMENTS,
+    KtTokens.STRINGS,
+) {
     override fun isDeclaration(element: PsiElement): Boolean = element is KtNamedDeclaration
 
-    override fun kindOf(element: PsiElement): String = when (element) {
-        is KtClass -> if (element.isInterface) "interface" else "class"
-        is KtObjectDeclaration -> "object"
-        is KtFunction -> "function"
-        is KtProperty -> "property"
-        is KtParameter -> "parameter"
-        is KtTypeParameter -> "type parameter"
-        is KtTypeAlias -> "type alias"
-        is KtEnumEntry -> "enum entry"
-        else -> "declaration"
+    override fun kindOf(element: PsiElement): String {
+        return when (element) {
+            is KtClass -> if (element.isInterface) "interface" else "class"
+            is KtObjectDeclaration -> "object"
+            is KtFunction -> "function"
+            is KtProperty -> "property"
+            is KtParameter -> "parameter"
+            is KtTypeParameter -> "type parameter"
+            is KtTypeAlias -> "type alias"
+            is KtEnumEntry -> "enum entry"
+            else -> "declaration"
+        }
     }
 }
 
 /** Backticks make any name valid: `` `fun` ``. */
-class KtNamesValidator : LiteNamesValidator(KtNames.KEYWORDS) {
+class KtNamesValidator : LiteNamesValidator(
+    KtNames.KEYWORDS,
+) {
     override fun isEscaped(name: String): Boolean = name.length > 2 && name.startsWith("`") && name.endsWith("`")
 
     override fun unescape(name: String): String = name.removeSurrounding("`")
 }
 
-class KtRefactoringSupportProvider :
-    LiteRefactoringSupport(
-        local = { (it is KtProperty && it.isLocal) || it is KtDestructuringEntry || (it is KtParameter && it.parent?.parent !is KtClass) },
-        member = { it is KtNamedDeclaration },
-    )
+class KtRefactoringSupportProvider : LiteRefactoringSupport(
+    local = { (it is KtProperty && it.isLocal) || it is KtDestructuringEntry || (it is KtParameter && it.parent?.parent !is KtClass) },
+    member = { it is KtNamedDeclaration },
+)

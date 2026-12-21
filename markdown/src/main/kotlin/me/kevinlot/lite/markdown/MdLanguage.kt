@@ -10,11 +10,19 @@ import me.kevinlot.lite.core.LiteFileType
 
 class MdFile(
     viewProvider: FileViewProvider,
-) : LiteFile(viewProvider, MdLanguage, MdFileType, "Markdown file")
+) : LiteFile(
+    viewProvider,
+    MdLanguage,
+    MdFileType,
+    "Markdown file",
+)
 
 class MdTokenType(
     debugName: String,
-) : IElementType(debugName, MdLanguage)
+) : IElementType(
+    debugName,
+    MdLanguage,
+)
 
 object MdFileType : LiteFileType(
     MdLanguage,
@@ -26,7 +34,9 @@ object MdFileType : LiteFileType(
 )
 
 /** CommonMark + the GitHub extensions agents write (tables, task lists, strikethrough, front matter). */
-object MdLanguage : Language("LiteMarkdown") {
+object MdLanguage : Language(
+    "LiteMarkdown",
+) {
     override fun getDisplayName(): String = "Markdown"
 
     private fun readResolve(): Any = MdLanguage

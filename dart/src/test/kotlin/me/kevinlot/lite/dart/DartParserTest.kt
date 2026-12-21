@@ -28,7 +28,8 @@ class DartParserTest : DartTestCase() {
     fun `function type as a record field`() {
         assertEmpty(
             errors(
-                "final cases = <({String given, (A, B) Function() build})>[]; (A, B) Function(int)? make; typedef P = (int, int)? Function();",
+                "final cases = <({String given, (A, B) Function() build})>[]; (A, B) Function(int)? make; typedef P = (int, int)? "
+                + "Function();",
             ),
         )
         assertEmpty(errors("void f((A, B) Function() g, {required (A, B) Function()? h}) { final (a, b) = g(); (a, b) = h!(); }"))
@@ -44,7 +45,8 @@ class DartParserTest : DartTestCase() {
         )
         assertEmpty(
             errors(
-                "class A { (A Function<T>(T), int) get pair => throw 0; static const (int Function(), {String Function()? name}) z = (f, name: null); }",
+                "class A { (A Function<T>(T), int) get pair => throw 0; static const (int Function(), {String Function()? name}) z = "
+                + "(f, name: null); }",
             ),
         )
         assertEmpty(
@@ -92,34 +94,35 @@ class DartParserTest : DartTestCase() {
         val file = myFixture.configureByText(
             "a.dart",
             """
-            import 'package:shapes/shape.dart' as s show Shape;
-            typedef Op = int Function(int a);
-            enum Color { red, green; const Color(); }
-            mixin Named on Object { String get label => 'x'; }
-            sealed class Shape<T> extends Base with Named implements Comparable<T> {
-              final double side;
-              Shape(this.side, {required String name, int? size = 1}) : assert(side > 0);
-              factory Shape.of(double v) => throw v;
-              double scale<R>(R factor, [int n = 2]) { final x = side * n; return x; }
-            }
-            extension type Id(int value) implements int {}
-            void main(List<String> args) async {
-              var list = <Shape>[];
-              final total = list.map((e) => e.side).first;
-              final (a, b) = (1, 2);
-              final label = switch (total) { > 1 => 'big', _ => 'small' };
-              if (total case final double d when d > 0) {}
-              final record = (x: 1, y: 2);
-              list..add(a)..add(b);
-            }
-            """.trimIndent(),
+                import 'package:shapes/shape.dart' as s show Shape;
+                typedef Op = int Function(int a);
+                enum Color { red, green; const Color(); }
+                mixin Named on Object { String get label => 'x'; }
+                sealed class Shape<T> extends Base with Named implements Comparable<T> {
+                  final double side;
+                  Shape(this.side, {required String name, int? size = 1}) : assert(side > 0);
+                  factory Shape.of(double v) => throw v;
+                  double scale<R>(R factor, [int n = 2]) { final x = side * n; return x; }
+                }
+                extension type Id(int value) implements int {}
+                void main(List<String> args) async {
+                  var list = <Shape>[];
+                  final total = list.map((e) => e.side).first;
+                  final (a, b) = (1, 2);
+                  final label = switch (total) { > 1 => 'big', _ => 'small' };
+                  if (total case final double d when d > 0) {}
+                  final record = (x: 1, y: 2);
+                  list..add(a)..add(b);
+                }
+                """
+                .trimIndent(),
         )
         assertEmpty(PsiTreeUtil.findChildrenOfType(file, PsiErrorElement::class.java).map { it.errorDescription })
     }
 
     private fun errors(code: String): List<String> {
-        return PsiTreeUtil.findChildrenOfType(myFixture.configureByText("a.dart", code), PsiErrorElement::class.java).map {
-            "${it.errorDescription} at ${it.textOffset}"
-        }
+        return PsiTreeUtil
+            .findChildrenOfType(myFixture.configureByText("a.dart", code), PsiErrorElement::class.java)
+            .map { "${it.errorDescription} at ${it.textOffset}" }
     }
 }

@@ -3,6 +3,7 @@ package me.kevinlot.lite.groovy
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lexer.Lexer
+import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
 import com.intellij.psi.PsiElement
@@ -20,21 +21,22 @@ import me.kevinlot.lite.core.color
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.groovy.upstream.lexer.GroovyLexer
 import me.kevinlot.lite.groovy.upstream.lexer.GroovyTokenTypes
-import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
 
-class GroovyBraceMatcher :
-    LiteBraceMatcher(Triple(G.T_LBRACE, G.T_RBRACE, true), Triple(G.T_LPAREN, G.T_RPAREN, false), Triple(G.T_LBRACK, G.T_RBRACK, false))
+class GroovyBraceMatcher : LiteBraceMatcher(
+    Triple(G.T_LBRACE, G.T_RBRACE, true),
+    Triple(G.T_LPAREN, G.T_RPAREN, false),
+    Triple(G.T_LBRACK, G.T_RBRACK, false),
+)
 
 class GroovyCommenter : LiteCStyleCommenter()
 
-class GroovyFindUsagesProvider :
-    LiteFindUsagesProvider(
-        ::GroovyLexer,
-        TokenSet.create(G.IDENTIFIER),
-        GroovyParserDefinition.COMMENTS,
-        TokenSet.orSet(GroovyTokens.STRINGS, TokenSet.create(G.GSTRING_CONTENT)),
-    ) {
+class GroovyFindUsagesProvider : LiteFindUsagesProvider(
+    ::GroovyLexer,
+    TokenSet.create(G.IDENTIFIER),
+    GroovyParserDefinition.COMMENTS,
+    TokenSet.orSet(GroovyTokens.STRINGS, TokenSet.create(G.GSTRING_CONTENT)),
+) {
     override fun isDeclaration(element: PsiElement) = element is GroovyNamed || (element is GroovyNameRef && element.isBindingDefinition)
 
     override fun kindOf(element: PsiElement) = when {
@@ -81,7 +83,9 @@ class GroovyHighlightingAnnotator : Annotator {
         when (element.node.elementType) {
             G.ANNOTATION -> holder.color(element, GroovyColors.ANNOTATION)
             G.ARGUMENT_LABEL -> {
-                val label = element.firstChild?.takeIf { it.isA(G.IDENTIFIER) }
+                val label = element
+                    .firstChild
+                    ?.takeIf { it.isA(G.IDENTIFIER) }
                 holder.color(label, GroovyColors.LABEL)
             }
             G.LABELED_STATEMENT -> holder.color(element.firstChild, GroovyColors.LABEL)
@@ -89,42 +93,51 @@ class GroovyHighlightingAnnotator : Annotator {
     }
 }
 
-class GroovyNamesValidator : LiteNamesValidator(GroovyTokens.KEYWORDS.types.map { it.toString() }.toSet())
+class GroovyNamesValidator : LiteNamesValidator(
+    GroovyTokens.KEYWORDS.types.map { it.toString() }.toSet(),
+)
 
-class GroovyRefactoringSupportProvider :
-    LiteRefactoringSupport(
-        local = { it is GroovyVariable && it.useScope is LocalSearchScope },
-        member = { it is GroovyNamed || it is GroovyNameRef },
-    )
+class GroovyRefactoringSupportProvider : LiteRefactoringSupport(
+    local = { it is GroovyVariable && it.useScope is LocalSearchScope },
+    member = { it is GroovyNamed || it is GroovyNameRef },
+)
 
 class GroovySyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = GroovyLexer()
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
-        val key =
-            when (t) {
-                in GroovyTokens.KEYWORDS -> GroovyColors.KEYWORD
-                G.SL_COMMENT, G.SH_COMMENT -> GroovyColors.LINE_COMMENT
-                G.ML_COMMENT -> GroovyColors.BLOCK_COMMENT
-                GroovyTokenTypes.mDOC_COMMENT -> GroovyColors.DOC_COMMENT
-                in GroovyTokens.STRINGS, in GroovyTokens
-                    .GSTRING_PARTS, GroovyTokenTypes.mREGEX_LITERAL, GroovyTokenTypes.mDOLLAR_SLASH_REGEX_LITERAL,
-                -> GroovyColors.STRING
-                G.T_DOLLAR -> GroovyColors.INTERPOLATION
-                in GroovyTokens.NUMBERS -> GroovyColors.NUMBER
-                in GroovyTokens.OPERATORS -> GroovyColors.OPERATOR
-                G.T_LBRACE, G.T_RBRACE -> GroovyColors.BRACES
-                G.T_LPAREN, G.T_RPAREN -> GroovyColors.PARENS
-                G.T_LBRACK, G.T_RBRACK -> GroovyColors.BRACKETS
-                else -> null
-            }
+        val key = when (t) {
+            in GroovyTokens.KEYWORDS -> GroovyColors.KEYWORD
+            G.SL_COMMENT,
+            G.SH_COMMENT -> GroovyColors.LINE_COMMENT
+            G.ML_COMMENT -> GroovyColors.BLOCK_COMMENT
+            GroovyTokenTypes.mDOC_COMMENT -> GroovyColors.DOC_COMMENT
+            in GroovyTokens.STRINGS,
+            in GroovyTokens.GSTRING_PARTS,
+            GroovyTokenTypes.mREGEX_LITERAL,
+            GroovyTokenTypes.mDOLLAR_SLASH_REGEX_LITERAL -> GroovyColors.STRING
+            G.T_DOLLAR -> GroovyColors.INTERPOLATION
+            in GroovyTokens.NUMBERS -> GroovyColors.NUMBER
+            in GroovyTokens.OPERATORS -> GroovyColors.OPERATOR
+            G.T_LBRACE,
+            G.T_RBRACE -> GroovyColors.BRACES
+            G.T_LPAREN,
+            G.T_RPAREN -> GroovyColors.PARENS
+            G.T_LBRACK,
+            G.T_RBRACK -> GroovyColors.BRACKETS
+            else -> null
+        }
         return pack(key)
     }
 }
 
-class GroovySyntaxHighlighterFactory : LiteHighlighterFactory(::GroovySyntaxHighlighter)
+class GroovySyntaxHighlighterFactory : LiteHighlighterFactory(
+    ::GroovySyntaxHighlighter,
+)
 
-object GroovyColors : LiteColors("GROOVY") {
+object GroovyColors : LiteColors(
+    "GROOVY",
+) {
     val KEYWORD = key("KEYWORD", C.KEYWORD)
     val LINE_COMMENT = key("LINE_COMMENT", C.LINE_COMMENT)
     val BLOCK_COMMENT = key("BLOCK_COMMENT", C.BLOCK_COMMENT)

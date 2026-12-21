@@ -1,10 +1,10 @@
 package me.kevinlot.lite.shell
 
 import com.intellij.psi.PsiFileFactory
+import java.lang.management.ManagementFactory
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
-import java.lang.management.ManagementFactory
 
 /** A hostile script must not freeze the IDE: each test fails while its flaw is there. */
 @RunWith(JUnit4::class)
@@ -20,7 +20,9 @@ class ShSecurityTest : ShTestCase() {
     private fun parseMillis(code: String): Long {
         val threads = ManagementFactory.getThreadMXBean()
         val start = threads.currentThreadCpuTime
-        val file = PsiFileFactory.getInstance(project).createFileFromText("a.sh", ShLanguage, code)
+        val file = PsiFileFactory
+            .getInstance(project)
+            .createFileFromText("a.sh", ShLanguage, code)
         file.node.lastChildNode
         return (threads.currentThreadCpuTime - start) / 1_000_000
     }

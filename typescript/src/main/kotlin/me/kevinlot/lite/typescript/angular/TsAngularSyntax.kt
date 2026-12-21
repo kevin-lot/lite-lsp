@@ -32,13 +32,17 @@ object AngularSyntax {
         name: String,
         text: String,
         value: TextRange,
-    ): List<List<AngularPlace>> = when {
-        value.isEmpty -> emptyList()
-        name.startsWith("[") -> listOfNotNull(expression(text, value))
-        name.startsWith("(") -> {
-            listOf(listOf(AngularPlace(value, "this.".takeIf { KEYWORD_MEMBER.containsMatchIn(value.substring(text)) }.orEmpty(), "\n")))
+    ): List<List<AngularPlace>> {
+        return when {
+            value.isEmpty -> emptyList()
+            name.startsWith("[") -> listOfNotNull(expression(text, value))
+            name.startsWith("(") -> {
+                listOf(
+                    listOf(AngularPlace(value, "this.".takeIf { KEYWORD_MEMBER.containsMatchIn(value.substring(text)) }.orEmpty(), "\n")),
+                )
+            }
+            else -> emptyList()
         }
-        else -> emptyList()
     }
 
     /** The offset of the [close] that ends what starts at [from], outside strings and brackets. */
@@ -57,7 +61,9 @@ object AngularSyntax {
         text: String,
         range: TextRange,
     ): List<AngularPlace>? {
-        val source = range.substring(text).ifBlank { return null }
+        val source = range
+            .substring(text)
+            .ifBlank { return null }
         return places(range, pipes(text, range), "(" + "this.".takeIf { KEYWORD_MEMBER.containsMatchIn(source) }.orEmpty(), ");\n")
     }
 
@@ -72,7 +78,9 @@ object AngularSyntax {
             AngularTokens.EXPRESSION -> listOfNotNull(expression(text, all))
             AngularTokens.TRIGGERS -> {
                 parts(text, all).mapNotNull { part ->
-                    WHEN.find(part.substring(text))?.let { expression(text, TextRange(part.startOffset + it.value.length, part.endOffset)) }
+                    WHEN
+                        .find(part.substring(text))
+                        ?.let { expression(text, TextRange(part.startOffset + it.value.length, part.endOffset)) }
                 }
             }
             in WITH_HEADER -> header(text, all, kind == AngularTokens.LOOP)
@@ -127,9 +135,15 @@ object AngularSyntax {
     ): List<List<AngularPlace>> {
         return parts(text, range).mapIndexedNotNull { index, part ->
             val source = part.substring(text)
-            val item = FOR_ITEM.find(source)?.takeIf { loop && index == 0 }
-            val alias = ALIAS.find(source)?.takeIf { !loop && index > 0 }
-            val track = TRACK.find(source)?.takeIf { loop }
+            val item = FOR_ITEM
+                .find(source)
+                ?.takeIf { loop && index == 0 }
+            val alias = ALIAS
+                .find(source)
+                ?.takeIf { !loop && index > 0 }
+            val track = TRACK
+                .find(source)
+                ?.takeIf { loop }
             when {
                 item != null -> iteration(text, part, item)
                 alias != null -> listOf(AngularPlace(range(part.startOffset, alias.groups[1]), "const ", " = 0;\n"))
@@ -149,9 +163,11 @@ object AngularSyntax {
         val name = range(part.startOffset, item.groups[2])
         val items = expression(text, TextRange(part.startOffset + item.value.length, part.endOffset)) ?: return null
         val last = items.last()
-        return listOf(AngularPlace(name, "for (const ", " of ")) +
-            items.dropLast(1) +
-            AngularPlace(last.range, last.prefix, last.suffix.replace(");\n", ")) {}\n"))
+        return (
+            listOf(AngularPlace(name, "for (const ", " of "))
+            + items.dropLast(1)
+            + AngularPlace(last.range, last.prefix, last.suffix.replace(");\n", ")) {}\n"))
+        )
     }
 
     /** [range] cut at its top-level `;`. */
@@ -161,7 +177,9 @@ object AngularSyntax {
     ): List<TextRange> {
         val cuts = ArrayList<Int>()
         scan(text, range) { at, c -> if (c == ';') cuts += at }
-        return (listOf(range.startOffset) + cuts.map { it + 1 }).zip(cuts + range.endOffset).map { (from, to) -> TextRange(from, to) }
+        return (listOf(range.startOffset) + cuts.map { it + 1 })
+            .zip(cuts + range.endOffset)
+            .map { (from, to) -> TextRange(from, to) }
     }
 
     /** `| name: a : b` → `| name( a , b)`: the colons of a pipe become the punctuation of a call, in each pair of brackets. */
@@ -206,8 +224,7 @@ object AngularSyntax {
                 c == ':' && group.piped -> {
                     val separator = if (group.arguments) "," else "("
                     edits += Edit(TextRange(at, at + 1), separator)
-                    group.arguments =
-                        true
+                    group.arguments = true
                 }
             }
             at++
@@ -225,10 +242,15 @@ object AngularSyntax {
     ): List<AngularPlace>? {
         val starts = listOf(range.startOffset) + edits.map { it.range.endOffset }
         val ends = edits.map { it.range.startOffset } + range.endOffset
-        val kept = starts.indices.filter { starts[it] < ends[it] }.ifEmpty { return null }
+        val kept = starts
+            .indices
+            .filter { starts[it] < ends[it] }
+            .ifEmpty { return null }
         return kept.mapIndexed { order, index ->
-            val leading =
-                prefix.takeIf { order == 0 }.orEmpty() + edits.take(index).joinToString("") { it.text }.takeIf { order == 0 }.orEmpty()
+            val leading = (
+                prefix.takeIf { order == 0 }.orEmpty()
+                + edits.take(index).joinToString("") { it.text }.takeIf { order == 0 }.orEmpty()
+            )
             val until = kept.getOrNull(order + 1) ?: edits.size
             val trailing = edits.subList(index, until).joinToString("") { it.text } + suffix.takeIf { order == kept.lastIndex }.orEmpty()
             AngularPlace(TextRange(starts[index], ends[index]), leading, trailing)

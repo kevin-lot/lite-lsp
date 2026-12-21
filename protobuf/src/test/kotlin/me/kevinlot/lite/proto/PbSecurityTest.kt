@@ -14,7 +14,9 @@ class PbSecurityTest : BasePlatformTestCase() {
     @Test
     fun `a huge buf yaml is not read`() {
         val padding = "# padding\n".repeat((LiteFiles.MAX_BYTES / 10 + 1).toInt())
-        val manifest = myFixture.addFileToProject("a/buf.yaml", "version: v2\n${padding}modules:\n  - path: proto\n").virtualFile
+        val manifest = myFixture
+            .addFileToProject("a/buf.yaml", "version: v2\n${padding}modules:\n  - path: proto\n")
+            .virtualFile
         myFixture.addFileToProject("a/proto/x.proto", "")
         assertEquals(listOf("SOURCE ."), BufManifests().rootsBelow(manifest))
     }
@@ -23,7 +25,9 @@ class PbSecurityTest : BasePlatformTestCase() {
     @Test
     fun `a long module list does not overflow the stack`() {
         val modules = "  - path: proto\n".repeat(20_000)
-        val manifest = myFixture.addFileToProject("a/buf.yaml", "version: v2\nmodules:\n$modules").virtualFile
+        val manifest = myFixture
+            .addFileToProject("a/buf.yaml", "version: v2\nmodules:\n$modules")
+            .virtualFile
         myFixture.addFileToProject("a/proto/x.proto", "")
         assertEquals(listOf("SOURCE proto"), BufManifests().rootsBelow(manifest))
     }

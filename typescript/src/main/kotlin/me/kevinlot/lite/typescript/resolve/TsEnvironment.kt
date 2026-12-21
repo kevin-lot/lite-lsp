@@ -27,18 +27,18 @@ import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
+import java.io.File
+import java.io.StringReader
+import java.util.concurrent.ConcurrentHashMap
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.ProjectLayout
 import org.jetbrains.annotations.TestOnly
-import java.io.File
-import java.io.StringReader
-import java.util.concurrent.ConcurrentHashMap
 
 /**
- * A JavaScript/TypeScript project: its root and its declared dependencies in its own `node_modules`. Nothing is installed.
- * Also every `@types` package and the TypeScript standard library (`typescript/lib`, else the global Node installation).
+ * A JavaScript/TypeScript project: its root and its declared dependencies in its own `node_modules`. Nothing is installed. Also every
+ * `@types` package and the TypeScript standard library (`typescript/lib`, else the global Node installation).
  */
 data class TsProjectEnv(
     val root: String,
@@ -51,7 +51,11 @@ data class TsProjectEnv(
 @Service(Service.Level.PROJECT)
 class TsEnvironments(
     project: Project,
-) : LiteEnvironments<TsProjectEnv>(project, "JavaScript", "lite-js") {
+) : LiteEnvironments<TsProjectEnv>(
+    project,
+    "JavaScript",
+    "lite-js",
+) {
     companion object {
         private const val MAX_PACKAGES = 500
 
@@ -89,7 +93,10 @@ class TsEnvironments(
                 val json = readJson(File(dir, "package.json")) ?: continue
                 for (dep in deps(json, dev = true)) queue += dep to dir
             }
-            File(root, "node_modules/@types").listFiles()?.filter { it.isDirectory }?.forEach { queue += "@types/${it.name}" to root }
+            File(root, "node_modules/@types")
+                .listFiles()
+                ?.filter { it.isDirectory }
+                ?.forEach { queue += "@types/${it.name}" to root }
             while (queue.isNotEmpty() && found.size < MAX_PACKAGES) {
                 val (name, from) = queue.removeFirst()
                 if (name in found || !isPackageName(name)) continue
@@ -97,7 +104,10 @@ class TsEnvironments(
                 found[name] = dir
                 readJson(File(dir, "package.json"))?.let { json -> deps(json, dev = false).forEach { queue += it to dir } }
             }
-            return found.values.map { it.canonicalPath }.distinct()
+            return found
+                .values
+                .map { it.canonicalPath }
+                .distinct()
         }
 
         /** JSON with comments and trailing commas (tsconfig.json). */
@@ -105,7 +115,10 @@ class TsEnvironments(
             return try {
                 val clean = text.replace(TRAILING_COMMA, "$1")
                 val reader = JsonReader(StringReader(clean)).apply { strictness = Strictness.LENIENT }
-                JsonParser.parseReader(reader).takeIf { it.isJsonObject }?.asJsonObject
+                JsonParser
+                    .parseReader(reader)
+                    .takeIf { it.isJsonObject }
+                    ?.asJsonObject
             } catch (_: Exception) {
                 null
             }
@@ -113,15 +126,17 @@ class TsEnvironments(
 
         fun readJson(file: File): JsonObject? {
             return try {
-                LiteFiles.readText(file)?.let(::parseJson)
+                LiteFiles
+                    .readText(file)
+                    ?.let(::parseJson)
             } catch (_: Exception) {
                 null
             }
         }
 
         /**
-         * Lookups of [e]'s project: its files (minus build outputs) plus the libraries of *its* environment
-         * (another project's `node_modules` or TypeScript version is never mixed in).
+         * Lookups of [e]'s project: its files (minus build outputs) plus the libraries of *its* environment (another project's
+         * `node_modules` or TypeScript version is never mixed in).
          */
         fun scopeOf(e: PsiElement): GlobalSearchScope {
             val file = e.containingFile?.originalFile ?: return GlobalSearchScope.allScope(e.project)
@@ -132,15 +147,22 @@ class TsEnvironments(
                 val vf = file.virtualFile
                 val envs = getInstance(project)
                 // a library file sees the libraries (and sources) of the projects that use it
-                val users = vf?.let { f -> envs.all().filter { e -> e.roots().any { f.path.startsWith("$it/") } } }.orEmpty()
+                val users = vf
+                    ?.let { f -> envs.all().filter { e -> e.roots().any { f.path.startsWith("$it/") } } }
+                    .orEmpty()
                 val scope = if (users.isNotEmpty()) {
                     val all = GlobalSearchScope.allScope(project)
-                    val libraries = users.flatMap { it.roots() }.distinct()
+                    val libraries = users
+                        .flatMap { it.roots() }
+                        .distinct()
                     val projects = users.map { it.root }
                     TsLookupScope(project, all, libraries, projects)
                 } else {
                     val base = LAYOUT.scopeOf(file, SCOPE, TsLibraryOracle)
-                    val libraries = envs.envFor(vf)?.roots().orEmpty()
+                    val libraries = envs
+                        .envFor(vf)
+                        ?.roots()
+                        .orEmpty()
                     TsLookupScope(project, base, libraries, null)
                 }
                 CachedValueProvider.Result.create<GlobalSearchScope>(
@@ -153,10 +175,17 @@ class TsEnvironments(
 
         /** The project's `typescript/lib`, else the one installed globally next to `node`. */
         fun stdlibOf(root: File): String? {
-            File(root, "node_modules/typescript/lib").takeIf { File(it, "lib.es5.d.ts").isFile }?.let { return it.canonicalPath }
-            val node = PathEnvironmentVariableUtil.findFirst("node")?.toFile() ?: return null
+            File(root, "node_modules/typescript/lib")
+                .takeIf { File(it, "lib.es5.d.ts").isFile }
+                ?.let { return it.canonicalPath }
+            val node = PathEnvironmentVariableUtil
+                .findFirst("node")
+                ?.toFile()
+                ?: return null
             val prefix = node.canonicalFile.parentFile?.parentFile ?: return null
-            return File(prefix, "lib/node_modules/typescript/lib").takeIf { File(it, "lib.es5.d.ts").isFile }?.canonicalPath
+            return File(prefix, "lib/node_modules/typescript/lib")
+                .takeIf { File(it, "lib.es5.d.ts").isFile }
+                ?.canonicalPath
         }
 
         private fun deps(
@@ -164,13 +193,17 @@ class TsEnvironments(
             dev: Boolean,
         ): List<String> {
             val devDependencies = "devDependencies".takeIf { dev }
-            return listOfNotNull("dependencies", "peerDependencies", "optionalDependencies", devDependencies)
-                .flatMap { json.getAsJsonObject(it)?.keySet().orEmpty() }
+            return listOfNotNull("dependencies", "peerDependencies", "optionalDependencies", devDependencies).flatMap {
+                json
+                    .getAsJsonObject(it)
+                    ?.keySet()
+                    .orEmpty()
+            }
         }
 
         /**
-         * Whether [name] is a package name: one part, or `@scope/` and one part; never `.` or `..`, which would lead out of
-         * `node_modules` and make any folder a library root.
+         * Whether [name] is a package name: one part, or `@scope/` and one part; never `.` or `..`, which would lead out of `node_modules`
+         * and make any folder a library root.
          */
         private fun isPackageName(name: String): Boolean {
             val parts = name.split('/')
@@ -180,8 +213,8 @@ class TsEnvironments(
         }
 
         /**
-         * Whether [dir] is the package [name]: a folder inside [root] (pnpm links into `node_modules/.pnpm`), or one whose
-         * `package.json` has this name (`npm link`). Another link would make any folder a library root.
+         * Whether [dir] is the package [name]: a folder inside [root] (pnpm links into `node_modules/.pnpm`), or one whose `package.json`
+         * has this name (`npm link`). Another link would make any folder a library root.
          */
         private fun isPackageOf(
             dir: File,
@@ -193,38 +226,49 @@ class TsEnvironments(
         }
 
         /**
-         * `node_modules/<name>` next to [from], then in its parents up to [root] (never above). A [from] out of [root] finds
-         * nothing: the packages of another project would become library roots.
+         * `node_modules/<name>` next to [from], then in its parents up to [root] (never above). A [from] out of [root] finds nothing: the
+         * packages of another project would become library roots.
          */
         private fun locate(
             name: String,
             from: File,
             root: File,
         ): File? {
-            val top = root.toPath().normalize()
+            val top = root
+                .toPath()
+                .normalize()
             var dir: File? = from
             while (dir != null && dir.toPath().normalize().startsWith(top)) {
-                File(dir, "node_modules/$name").takeIf { it.isDirectory && isPackageOf(it, name, root) }?.let { return it }
+                File(dir, "node_modules/$name")
+                    .takeIf { it.isDirectory && isPackageOf(it, name, root) }
+                    ?.let { return it }
                 dir = dir.parentFile
             }
             return null
         }
 
         /**
-         * `"workspaces"` patterns (or `{ "packages": [...] }`): one level of `*` is expanded. Only the folders inside [root]:
-         * a pattern that starts with `../` would list the other projects of the user.
+         * `"workspaces"` patterns (or `{ "packages": [...] }`): one level of `*` is expanded. Only the folders inside [root]: a pattern
+         * that starts with `../` would list the other projects of the user.
          */
         private fun workspaces(root: File): List<File> {
             val json = readJson(File(root, "package.json")) ?: return emptyList()
             val ws = json.get("workspaces") ?: return emptyList()
             val packages = if (ws.isJsonObject) ws.asJsonObject.get("packages") else ws
-            val patterns = packages?.takeIf { it.isJsonArray }?.asJsonArray?.map { it.asString }.orEmpty()
+            val patterns = packages
+                ?.takeIf { it.isJsonArray }
+                ?.asJsonArray
+                ?.map { it.asString }
+                .orEmpty()
             val home = root.canonicalFile
             return patterns
                 .flatMap { p ->
                     if (p.endsWith("/*")) {
                         val parent = p.removeSuffix("/*")
-                        File(root, parent).listFiles()?.toList().orEmpty()
+                        File(root, parent)
+                            .listFiles()
+                            ?.toList()
+                            .orEmpty()
                     } else {
                         listOf(File(root, p))
                     }
@@ -244,7 +288,10 @@ class TsEnvironments(
 
     override fun libraryRoots(): List<VirtualFile> {
         val fs = LocalFileSystem.getInstance()
-        return loaded.values.flatMap { it.roots() }.mapNotNull { fs.refreshAndFindFileByPath(it) }
+        return loaded
+            .values
+            .flatMap { it.roots() }
+            .mapNotNull { fs.refreshAndFindFileByPath(it) }
     }
 
     fun projectRoot(file: VirtualFile): String? {
@@ -289,7 +336,10 @@ class TsExcludePolicy(
             if (depth == 0) return
             for (c in dir.children) if (c.isDirectory && c.name != "node_modules" && !c.name.startsWith(".")) walk(c, depth - 1)
         }
-        ProjectRootManager.getInstance(project).contentRoots.forEach { walk(it, 3) }
+        ProjectRootManager
+            .getInstance(project)
+            .contentRoots
+            .forEach { walk(it, 3) }
         return out.toTypedArray()
     }
 }
@@ -298,9 +348,17 @@ class TsExcludePolicy(
 class TsLibraryRootsProvider : AdditionalLibraryRootsProvider() {
     override fun getAdditionalProjectLibraries(project: Project): Collection<SyntheticLibrary> {
         val fs = LocalFileSystem.getInstance()
-        val envs = TsEnvironments.getInstance(project).all()
-        val packages = envs.flatMap { it.packages }.distinct().mapNotNull { fs.findFileByPath(it) }
-        val stdlib = envs.mapNotNull { it.stdlib }.distinct().mapNotNull { fs.findFileByPath(it) }
+        val envs = TsEnvironments
+            .getInstance(project)
+            .all()
+        val packages = envs
+            .flatMap { it.packages }
+            .distinct()
+            .mapNotNull { fs.findFileByPath(it) }
+        val stdlib = envs
+            .mapNotNull { it.stdlib }
+            .distinct()
+            .mapNotNull { fs.findFileByPath(it) }
         val dependencies = LiteLibrary.of("node_modules", packages) { dir, name -> dir && name == "node_modules" }
         val typescript = LiteLibrary.of("TypeScript library", stdlib) { dir, name -> !dir && !name.endsWith(".d.ts") }
         return listOfNotNull(dependencies, typescript)
@@ -337,15 +395,17 @@ object TsJsonFiles {
 }
 
 /**
- * Project sources (of [projects], or those of [base]) plus only the given [libraries]: never typings other
- * plugins index (HTTP Client's…), another project's `node_modules`, or another TypeScript version.
+ * Project sources (of [projects], or those of [base]) plus only the given [libraries]: never typings other plugins index (HTTP Client's…),
+ * another project's `node_modules`, or another TypeScript version.
  */
 private class TsLookupScope(
     project: Project,
     private val base: GlobalSearchScope,
     private val libraries: List<String>,
     private val projects: List<String>?,
-) : GlobalSearchScope(project) {
+) : GlobalSearchScope(
+    project,
+) {
     private val index = ProjectFileIndex.getInstance(project)
     private val libraryPrefixes = libraries.map { "$it/" }
     private val projectPrefixes = projects?.map { "$it/" }

@@ -13,8 +13,10 @@ import org.junit.runners.JUnit4
 @RunWith(JUnit4::class)
 class PyResolveTest : PyTestCase() {
     @Test
-    fun `an empty file has no element`() = listOf("empty.py", "empty.pyi", "pkg/__init__.py").forEach { name ->
-        assertEmpty(name, myFixture.addFileToProject(name, "").children.toList())
+    fun `an empty file has no element`() {
+        listOf("empty.py", "empty.pyi", "pkg/__init__.py").forEach { name ->
+            assertEmpty(name, myFixture.addFileToProject(name, "").children.toList())
+        }
     }
 
     @Test
@@ -26,9 +28,12 @@ class PyResolveTest : PyTestCase() {
     fun `annotated parameter`() = one("class A:\n    def <def>m(self): pass\ndef f(a: A):\n    a.<ref>m()\n")
 
     @Test
-    fun `annotated self attribute`() = one(
-        "class A:\n    <def>x = 1\nclass R:\n    def __init__(self):\n        self.items: list[A] = []\n    def f(self):\n        for a in self.items:\n            a.<ref>x\n",
-    )
+    fun `annotated self attribute`() {
+        one(
+            "class A:\n    <def>x = 1\nclass R:\n    def __init__(self):\n        self.items: list[A] = []\n    def f(self):\n        "
+            + "for a in self.items:\n            a.<ref>x\n",
+        )
+    }
 
     @Test
     fun `assigned instance`() = one("class A:\n    def <def>m(self): pass\na = A()\na.<ref>m()\n")
@@ -52,21 +57,17 @@ class PyResolveTest : PyTestCase() {
     fun `comprehension variable`() = one("xs = [1]\nys = [<ref>x for <def>x in xs]\n")
 
     @Test
-    fun `cyclic from imports end`() = check(
-        "a.py" to "from b import x",
-        "b.py" to "from a import <def>x",
-        "main.py" to "import a\na.<ref>x",
-    )
+    fun `cyclic from imports end`() {
+        check("a.py" to "from b import x", "b.py" to "from a import <def>x", "main.py" to "import a\na.<ref>x")
+    }
 
     @Test
     fun `cyclic inheritance ends`() = unresolved("class A(B): pass\nclass B(A): pass\nA().<ref>nope\n")
 
     @Test
-    fun `cyclic star imports end`() = resolve.none(
-        "a.py" to "from b import *",
-        "b.py" to "from a import *",
-        "main.py" to "import a\na.<ref>nope",
-    )
+    fun `cyclic star imports end`() {
+        resolve.none("a.py" to "from b import *", "b.py" to "from a import *", "main.py" to "import a\na.<ref>nope")
+    }
 
     @Test
     fun `dataclass field`() {
@@ -83,16 +84,14 @@ class PyResolveTest : PyTestCase() {
     fun `from import`() = check("pkg/util.py" to "def <def>helper(): pass", "main.py" to "from pkg.util import helper\n<ref>helper()")
 
     @Test
-    fun `from package import module`() = check(
-        "pkg/util.py" to "def <def>helper(): pass",
-        "main.py" to "from pkg import util\nutil.<ref>helper()",
-    )
+    fun `from package import module`() {
+        check("pkg/util.py" to "def <def>helper(): pass", "main.py" to "from pkg import util\nutil.<ref>helper()")
+    }
 
     @Test
-    fun `function level import`() = check(
-        "pkg/util.py" to "def <def>helper(): pass",
-        "main.py" to "def f():\n    from pkg.util import helper\n    <ref>helper()",
-    )
+    fun `function level import`() {
+        check("pkg/util.py" to "def <def>helper(): pass", "main.py" to "def f():\n    from pkg.util import helper\n    <ref>helper()")
+    }
 
     @Test
     fun `function return annotation`() = one("class A:\n    def <def>m(self): pass\ndef make() -> A: return A()\nmake().<ref>m()\n")
@@ -107,12 +106,14 @@ class PyResolveTest : PyTestCase() {
     fun `import alias`() = check("pkg/util.py" to "def <def>helper(): pass", "main.py" to "from pkg.util import helper as h\n<ref>h()")
 
     @Test
-    fun `import binds the top package`() = resolve.toFile(
-        "pkg/__init__.py",
-        "pkg/__init__.py" to "",
-        "pkg/util.py" to "x = 1",
-        "main.py" to "import pkg.util\n<ref>pkg.util.x",
-    )
+    fun `import binds the top package`() {
+        resolve.toFile(
+            "pkg/__init__.py",
+            "pkg/__init__.py" to "",
+            "pkg/util.py" to "x = 1",
+            "main.py" to "import pkg.util\n<ref>pkg.util.x",
+        )
+    }
 
     @Test
     fun `import module`() = check("pkg/util.py" to "def <def>helper(): pass", "main.py" to "import pkg.util\npkg.util.<ref>helper()")
@@ -121,7 +122,9 @@ class PyResolveTest : PyTestCase() {
     fun `import roots are the project and its src folder`() {
         myFixture.addFileToProject("lib/setup.py", "")
         myFixture.addFileToProject("lib/src/shapes/__init__.py", "")
-        val file = myFixture.addFileToProject("lib/tests/test_shapes.py", "").virtualFile
+        val file = myFixture
+            .addFileToProject("lib/tests/test_shapes.py", "")
+            .virtualFile
         val envs = PyEnvironments.getInstance(project)
         assertEquals("/src/lib", envs.projectRoot(file))
         assertEquals(listOf("/src/lib", "/src/lib/src"), envs.rootsFor(file))
@@ -140,10 +143,12 @@ class PyResolveTest : PyTestCase() {
     fun `inherited method`() = one("class B:\n    def <def>m(self): pass\nclass A(B): pass\nA().<ref>m()\n")
 
     @Test
-    fun `inherited through an import`() = check(
-        "base.py" to "class Base:\n    def <def>m(self): pass",
-        "main.py" to "from base import Base\nclass A(Base): pass\nA().<ref>m()",
-    )
+    fun `inherited through an import`() {
+        check(
+            "base.py" to "class Base:\n    def <def>m(self): pass",
+            "main.py" to "from base import Base\nclass A(Base): pass\nA().<ref>m()",
+        )
+    }
 
     @Test
     fun `instance attribute`() {
@@ -194,11 +199,13 @@ class PyResolveTest : PyTestCase() {
     }
 
     @Test
-    fun `package init reexport`() = check(
-        "pkg/__init__.py" to "from .impl import Thing",
-        "pkg/impl.py" to "class <def>Thing: pass",
-        "main.py" to "from pkg import Thing\n<ref>Thing()",
-    )
+    fun `package init reexport`() {
+        check(
+            "pkg/__init__.py" to "from .impl import Thing",
+            "pkg/impl.py" to "class <def>Thing: pass",
+            "main.py" to "from pkg import Thing\n<ref>Thing()",
+        )
+    }
 
     @Test
     fun `parameter`() = one("def f(<def>a):\n    return <ref>a\n")
@@ -214,7 +221,9 @@ class PyResolveTest : PyTestCase() {
 
     @Test
     fun `project sources win over site packages`() {
-        PyEnvironments.getInstance(project).setForTests(PyProjectEnv("/src/first", listOf("/src/first/.venv/site-packages")))
+        PyEnvironments
+            .getInstance(project)
+            .setForTests(PyProjectEnv("/src/first", listOf("/src/first/.venv/site-packages")))
         check(
             "first/pyproject.toml" to "",
             "first/.venv/site-packages/shapes.py" to "def area(): pass",
@@ -238,13 +247,18 @@ class PyResolveTest : PyTestCase() {
     fun `second base class`() = one("class B: pass\nclass C:\n    def <def>m(self): pass\nclass A(B, C): pass\nA().<ref>m()\n")
 
     @Test
-    fun `self return type`() = one(
-        "from typing import Self\nclass A:\n    def <def>m(self): pass\n    def clone(self) -> Self: return self\nA().clone().<ref>m()\n",
-    )
+    fun `self return type`() {
+        one(
+            "from typing import Self\nclass A:\n    def <def>m(self): pass\n    def clone(self) -> Self: return self\n"
+            + "A().clone().<ref>m()\n",
+        )
+    }
 
     @Test
     fun `site packages of the environment`() {
-        PyEnvironments.getInstance(project).setForTests(PyProjectEnv("/src/app", listOf("/src/app/.venv/site-packages")))
+        PyEnvironments
+            .getInstance(project)
+            .setForTests(PyProjectEnv("/src/app", listOf("/src/app/.venv/site-packages")))
         check(
             "app/pyproject.toml" to "",
             "app/.venv/site-packages/shapes/__init__.py" to "def <def>area(): pass",
@@ -254,23 +268,27 @@ class PyResolveTest : PyTestCase() {
     }
 
     @Test
-    fun `src layout`() = check(
-        "proj/pyproject.toml" to "",
-        "proj/src/lib/core.py" to "def <def>run(): pass",
-        "proj/app.py" to "from lib.core import run\n<ref>run()",
-    )
+    fun `src layout`() {
+        check(
+            "proj/pyproject.toml" to "",
+            "proj/src/lib/core.py" to "def <def>run(): pass",
+            "proj/app.py" to "from lib.core import run\n<ref>run()",
+        )
+    }
 
     /** The environment of the project loaded before its `src/` was made: its source roots are not kept. */
     @Test
     fun `src layout created after the load`() {
         myFixture.addFileToProject("later/pyproject.toml", "")
         val app = myFixture.addFileToProject("later/app.py", "from lib.core import run\nrun()")
-        PyEnvironments.getInstance(project).setForTests(PyProjectEnv("/src/later", emptyList()))
+        PyEnvironments
+            .getInstance(project)
+            .setForTests(PyProjectEnv("/src/later", emptyList()))
 
         fun target(): List<PsiElement> {
-            return (app.findReferenceAt(app.text.lastIndexOf("run")) as PsiPolyVariantReference).multiResolve(false).mapNotNull {
-                it.element
-            }
+            return (app.findReferenceAt(app.text.lastIndexOf("run")) as PsiPolyVariantReference)
+                .multiResolve(false)
+                .mapNotNull { it.element }
         }
         assertFalse(target().any { it is PyFunction })
         myFixture.addFileToProject("later/src/lib/core.py", "def run(): pass")
@@ -283,9 +301,9 @@ class PyResolveTest : PyTestCase() {
         val app = myFixture.addFileToProject("proj/app.py", "from lib.core import run\nrun()")
 
         fun target(): List<PsiElement> {
-            return (app.findReferenceAt(app.text.lastIndexOf("run")) as PsiPolyVariantReference).multiResolve(false).mapNotNull {
-                it.element
-            }
+            return (app.findReferenceAt(app.text.lastIndexOf("run")) as PsiPolyVariantReference)
+                .multiResolve(false)
+                .mapNotNull { it.element }
         }
         assertFalse(target().any { it is PyFunction })
         myFixture.addFileToProject("proj/src/lib/core.py", "def run(): pass")
@@ -296,11 +314,13 @@ class PyResolveTest : PyTestCase() {
     fun `star import`() = check("pkg/util.py" to "def <def>tool(): pass", "main.py" to "from pkg.util import *\n<ref>tool()")
 
     @Test
-    fun `star import through the package init`() = check(
-        "pkg/__init__.py" to "from .impl import *",
-        "pkg/impl.py" to "def <def>tool(): pass",
-        "main.py" to "from pkg import tool\n<ref>tool()",
-    )
+    fun `star import through the package init`() {
+        check(
+            "pkg/__init__.py" to "from .impl import *",
+            "pkg/impl.py" to "def <def>tool(): pass",
+            "main.py" to "from pkg import tool\n<ref>tool()",
+        )
+    }
 
     @Test
     fun `staticmethod has no receiver`() {

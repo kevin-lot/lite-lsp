@@ -16,8 +16,8 @@ class ShCorpusTest : ShTestCase() {
     }
 
     /**
-     * LITE_SH_CORPUS=<dir:dir>: every shell script (by extension or `#!` line) must parse. `LITE_SH_TARGETS=<file>` writes
-     * every reference with its targets, to compare two versions with `diff`.
+     * LITE_SH_CORPUS=<dir:dir>: every shell script (by extension or `#!` line) must parse. `LITE_SH_TARGETS=<file>` writes every reference
+     * with its targets, to compare two versions with `diff`.
      */
     @Test
     fun `corpus parses`() {
@@ -26,24 +26,23 @@ class ShCorpusTest : ShTestCase() {
         val files = LiteCorpus.files(
             dirs,
         ) { f ->
-            f.extension in setOf("sh", "bash", "zsh") ||
-                f.name in setOf(".zshrc", ".bashrc") ||
-                runCatching { f.bufferedReader().use { it.readLine() } }.getOrNull()?.let { shebang.containsMatchIn(it) } == true
+            f.extension in setOf("sh", "bash", "zsh")
+                || f.name in setOf(".zshrc", ".bashrc")
+                || runCatching { f.bufferedReader().use { it.readLine() } }.getOrNull()?.let { shebang.containsMatchIn(it) } == true
         }
         // a script without extension is not a shell file to the VFS: read from its text
         val scripts = files.mapNotNull { f ->
-            runCatching { f.readText() }.getOrNull()?.let {
-                f.path to PsiFileFactory.getInstance(project).createFileFromText("x.sh", ShFileType, it)
-            }
+            runCatching { f.readText() }
+                .getOrNull()
+                ?.let { f.path to PsiFileFactory.getInstance(project).createFileFromText("x.sh", ShFileType, it) }
         }
         val broken = scripts.mapNotNull { (path, psi) -> LiteCorpus.firstError(psi, path) }
         val targets = scripts.flatMap { (path, psi) -> LiteCorpus.targets(path, psi) }
         LiteCorpus.writeTargets("LITE_SH_TARGETS") { targets }
         println(
-            "shell corpus: ${files.size - broken.size}/${files.size} files without errors, ${targets.count {
-                !it.endsWith(" -> ")
-            }}/${targets.size} references resolved\n" +
-                broken.take(30).joinToString("\n"),
+            "shell corpus: ${files.size - broken.size}/${files.size} files without errors, "
+            + "${targets.count { !it.endsWith(" -> ") }}/${targets.size} references resolved\n"
+            + broken.take(30).joinToString("\n"),
         )
         assertTrue(broken.size * 100 <= files.size * 2)
     }

@@ -95,7 +95,9 @@ internal class TomlReader(
             return
         }
         if (value.entries.isEmpty()) out += TomlEntry(path, value)
-        value.entries.forEach { (keys, inner) -> flatten(path + keys, inner, out) }
+        value
+            .entries
+            .forEach { (keys, inner) -> flatten(path + keys, inner, out) }
     }
 
     private fun header(): List<TomlKey> {
@@ -107,12 +109,14 @@ internal class TomlReader(
 
     private fun key(): TomlKey? {
         val start = at
-        val quote = text.getOrNull(at)?.takeIf { it == '"' || it == '\'' }
+        val quote = text
+            .getOrNull(at)
+            ?.takeIf { it == '"' || it == '\'' }
         if (quote != null) {
-            val end =
-                (at + 1 until text.length).firstOrNull { text[it] == quote || text[it] == '\n' }?.takeIf { text[it] == quote }
-                ?:
-                return null
+            val end = (at + 1 until text.length)
+                .firstOrNull { text[it] == quote || text[it] == '\n' }
+                ?.takeIf { text[it] == quote }
+                ?: return null
             at = end + 1
             val quoted = text.substring(start + 1, end)
             return TomlKey(quoted, TextRange(start + 1, end))
@@ -140,7 +144,9 @@ internal class TomlReader(
     private fun scalar(): TomlValue {
         val start = at
         while (at < text.length && text[at] !in ",]}\n#") at++
-        val scalar = text.substring(start, at).trim()
+        val scalar = text
+            .substring(start, at)
+            .trim()
         return TomlValue.Scalar(scalar)
     }
 
@@ -166,7 +172,10 @@ internal class TomlReader(
         val long = "$quote$quote$quote"
         val start = at
         if (text.startsWith(long, at)) {
-            val end = text.indexOf(long, at + 3).takeIf { it >= 0 } ?: text.length
+            val end = text
+                .indexOf(long, at + 3)
+                .takeIf { it >= 0 }
+                ?: text.length
             at = (end + 3).coerceAtMost(text.length)
             val multiline = text.substring(start + 3, end)
             return TomlValue.Text(TextRange(start + 3, end), multiline)

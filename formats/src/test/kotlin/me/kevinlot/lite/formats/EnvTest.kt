@@ -7,10 +7,12 @@ import org.junit.runners.JUnit4
 @RunWith(JUnit4::class)
 class EnvTest : FmtTestCase() {
     @Test
-    fun `a hash inside quotes is not a comment`() = tokens(".env", "A=\"x # y\"\nB='x # y'\n").let { found ->
-        assertToken(found, Cat.STRING, "\"x # y\"")
-        assertToken(found, Cat.STRING, "'x # y'")
-        assertEquals(found.toString(), 0, found.count { it.first == Cat.COMMENT })
+    fun `a hash inside quotes is not a comment`() {
+        tokens(".env", "A=\"x # y\"\nB='x # y'\n").let { found ->
+            assertToken(found, Cat.STRING, "\"x # y\"")
+            assertToken(found, Cat.STRING, "'x # y'")
+            assertEquals(found.toString(), 0, found.count { it.first == Cat.COMMENT })
+        }
     }
 
     @Test
@@ -32,8 +34,10 @@ class EnvTest : FmtTestCase() {
     }
 
     @Test
-    fun `trailing comments`() = tokens(".env", "KEY=value # trailing\nQ=\"v\" # c\nS='v'#d\nH=a#b\n").let { found ->
-        listOf("# trailing", "# c", "#d").forEach { assertToken(found, Cat.COMMENT, it) }
-        assertEquals(found.toString(), 3, found.count { it.first == Cat.COMMENT })
+    fun `trailing comments`() {
+        tokens(".env", "KEY=value # trailing\nQ=\"v\" # c\nS='v'#d\nH=a#b\n").let { found ->
+            listOf("# trailing", "# c", "#d").forEach { assertToken(found, Cat.COMMENT, it) }
+            assertEquals(found.toString(), 3, found.count { it.first == Cat.COMMENT })
+        }
     }
 }

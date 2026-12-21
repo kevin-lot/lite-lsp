@@ -10,14 +10,15 @@ import org.junit.runners.JUnit4
 @RunWith(JUnit4::class)
 class QmlParserTest : QmlTestCase() {
     @Test
-    fun `an empty file has no element`() = listOf("Empty.qml", "empty.qmltypes").forEach { name ->
-        assertEmpty(name, myFixture.configureByText(name, "").children.toList())
+    fun `an empty file has no element`() {
+        listOf("Empty.qml", "empty.qmltypes").forEach { name -> assertEmpty(name, myFixture.configureByText(name, "").children.toList()) }
     }
 
     @Test
-    fun `parses qml`() = parses(
-        "A.qml",
-        """
+    fun `parses qml`() {
+        parses(
+            "A.qml",
+            """
         pragma Singleton
         pragma ComponentBehavior: Bound
         import QtQuick 2.15
@@ -54,12 +55,14 @@ class QmlParserTest : QmlTestCase() {
             Item { id: inner }
         }
     """,
-    )
+        )
+    }
 
     @Test
-    fun `parses qmltypes`() = parses(
-        "plugins.qmltypes",
-        """
+    fun `parses qmltypes`() {
+        parses(
+            "plugins.qmltypes",
+            """
         import QtQuick.tooling 1.2
         Module {
             Component {
@@ -73,12 +76,12 @@ class QmlParserTest : QmlTestCase() {
             }
         }
     """,
-    )
+        )
+    }
 
     @Test
     fun `qmldir lists types, singletons, imports and type descriptions`() {
-        val text =
-            """
+        val text = """
             module Listed
             typeinfo plugins.qmltypes
             import Base
@@ -90,7 +93,8 @@ class QmlParserTest : QmlTestCase() {
             Square 1.0 Square.qml
             Util 1.0 util.js
             # a comment
-            """.trimIndent()
+            """
+            .trimIndent()
         val qmldir = QmlDirs.read(myFixture.tempDirFixture.createFile("Listed/qmldir", text).parent) ?: error("no qmldir")
         assertEquals(mapOf("Theme" to "Theme.qml", "Helper" to "Helper.qml", "Square" to "Square2.qml", "Util" to "util.js"), qmldir.types)
         assertEquals(setOf("Theme"), qmldir.singletons)

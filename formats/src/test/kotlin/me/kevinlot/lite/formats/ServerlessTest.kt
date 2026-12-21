@@ -11,8 +11,7 @@ import org.junit.runners.JUnit4
 class ServerlessTest : FmtTestCase() {
     private val d = "$"
 
-    private val service =
-        """
+    private val service = """
         service: orders
         params:
           dev:
@@ -66,25 +65,33 @@ class ServerlessTest : FmtTestCase() {
                     Fn::GetAtt: [CreateDashorderLambdaFunction, Arn]
                   Queue:
                     Ref: OrdersQueue
-        """.trimIndent()
+        """
+        .trimIndent()
 
     private val shared = "region: eu-west-1\nlimits:\n  max: 10\n  timeout: 30\n"
-    private val dynamodb = "Resources:\n  OrdersTable:\n    Type: AWS::DynamoDB::Table\n    Properties:\n" +
-        "      TableName: $d{self:custom.tables.orders}\n"
+    private val dynamodb = (
+        "Resources:\n  OrdersTable:\n    Type: AWS::DynamoDB::Table\n    Properties:\n"
+        + "      TableName: $d{self:custom.tables.orders}\n"
+    )
 
     private val split = mapOf(
         "middleware/serverless.yml" to
-            "service: seg\ncustom:\n  stage: dev\nprovider:\n  environment: $d{file(../deploy/env/env.$d{self:custom.stage}.yml)}\nfunctions:\n  - $d{file(../deploy/functions/worker.yml)}\n  - $d{file(../deploy/functions/api.yml)}\n",
+            (
+                "service: seg\ncustom:\n  stage: dev\nprovider:\n  environment: $d{file(../deploy/env/env.$d{self:custom.stage}.yml)}\n"
+                + "functions:\n  - $d{file(../deploy/functions/worker.yml)}\n  - $d{file(../deploy/functions/api.yml)}\n"
+            ),
         "deploy/env/env.dev.yml" to "LIMIT: 1\n",
         "deploy/env/env.prod.yml" to "LIMIT: 9\n",
         "deploy/functions/api.yml" to "api:\n  name: $d{self:service}-api\n",
     )
 
     @Test
-    fun `a list of included files is indexed`() = layout(
-        "deploy/functions/api.yml" to "api:\n  <def>name: x\n",
-        "deploy/functions/worker.yml" to "worker:\n  tag: $d{self:functions.1.api.<ref>name}\n",
-    )
+    fun `a list of included files is indexed`() {
+        layout(
+            "deploy/functions/api.yml" to "api:\n  <def>name: x\n",
+            "deploy/functions/worker.yml" to "worker:\n  tag: $d{self:functions.1.api.<ref>name}\n",
+        )
+    }
 
     @Test
     fun `a path with a variable stands for each file it may name`() {
@@ -102,16 +109,24 @@ class ServerlessTest : FmtTestCase() {
     }
 
     @Test
-    fun `a plain cloudformation template`() = check(
-        "template.yaml" to
-            "Parameters:\n  <def>Env:\n    Type: String\nResources:\n  Bucket:\n    Type: AWS::S3::Bucket\n    Properties:\n      BucketName: !Sub \"data-$d{<ref>Env}\"\n",
-    )
+    fun `a plain cloudformation template`() {
+        check(
+            "template.yaml" to
+                (
+                    "Parameters:\n  <def>Env:\n    Type: String\nResources:\n  Bucket:\n    Type: AWS::S3::Bucket\n    Properties:\n    "
+                    + "  "
+                    + "BucketName: !Sub \"data-$d{<ref>Env}\"\n"
+                ),
+        )
+    }
 
     @Test
-    fun `an included file reads the service of a folder beside it`() = layout(
-        "middleware/serverless.yml" to split.getValue("middleware/serverless.yml").replace("  stage: dev", "  <def>stage: dev"),
-        "deploy/functions/worker.yml" to "worker:\n  name: w-$d{self:custom.<ref>stage}\n",
-    )
+    fun `an included file reads the service of a folder beside it`() {
+        layout(
+            "middleware/serverless.yml" to split.getValue("middleware/serverless.yml").replace("  stage: dev", "  <def>stage: dev"),
+            "deploy/functions/worker.yml" to "worker:\n  name: w-$d{self:custom.<ref>stage}\n",
+        )
+    }
 
     @Test
     fun `condition`() = link("      |IsProd: !Equals", "Condition: ^IsProd")
@@ -120,35 +135,36 @@ class ServerlessTest : FmtTestCase() {
     @Test
     fun `corpus`() {
         val dirs = LiteCorpus.dirs("LITE_FMT_CORPUS", testRootDisposable) ?: return
-        val skipped =
-            setOf("node_modules", ".git", ".github", "target", "build", "dist", ".serverless", ".terraform", ".terragrunt-cache", ".venv")
+        val skipped = setOf(
+            "node_modules",
+            ".git",
+            ".github",
+            "target",
+            "build",
+            "dist",
+            ".serverless",
+            ".terraform",
+            ".terragrunt-cache",
+            ".venv",
+        )
         val files = dirs
-            .flatMap { d ->
-                d.walkTopDown().onEnter { it.name !in skipped }.filter {
-                    it.isFile && it.extension in setOf("yml", "yaml")
-                }
-            }
+            .flatMap { d -> d.walkTopDown().onEnter { it.name !in skipped }.filter { it.isFile && it.extension in setOf("yml", "yaml") } }
             .mapNotNull {
-                com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshAndFindFileByIoFile(it)?.let(psiManager::findFile) as? FmtFile
+                com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshAndFindFileByIoFile(it)?.let(psiManager::findFile)
+                    as? FmtFile
             }
         val linker = Yaml.linker
         val refs = files.flatMap { file ->
             Fmt
                 .links(file)
                 .refs
-                .filter { ref ->
-                    ref.keys.any {
-                        it.startsWith("sls:") || it.startsWith("cfn:")
-                    }
-                }
+                .filter { ref -> ref.keys.any { it.startsWith("sls:") || it.startsWith("cfn:") } }
                 .map { file to it }
         }
         val missed = refs.filter { (file, ref) -> Serverless.resolve(file, ref, linker).isNullOrEmpty() }
         println(
-            "serverless corpus: ${files.size} YAML files, ${refs.size} references, ${refs.size - missed.size} resolved; " +
-                "by kind ${refs.groupingBy {
-                    it.second.keys.first().substringBeforeLast(':').take(12)
-                }.eachCount()}",
+            "serverless corpus: ${files.size} YAML files, ${refs.size} references, ${refs.size - missed.size} resolved; "
+            + "by kind ${refs.groupingBy { it.second.keys.first().substringBeforeLast(':').take(12) }.eachCount()}",
         )
         missed
             .groupingBy { (file, ref) -> "${ref.keys.first().take(70)} <- ${file.name}" }
@@ -169,10 +185,12 @@ class ServerlessTest : FmtTestCase() {
     fun `each segment of self`() = link("  |tables:\n", "TABLE: $d{self:custom.^tables.orders}")
 
     @Test
-    fun `file path`() = check(
-        "config/shared.yml" to shared,
-        "serverless.yml" to service.replaceFirst("shared: $d{file(./config/shared.yml)}", "shared: $d{file(./config/<ref>shared.yml)}"),
-    )
+    fun `file path`() {
+        check(
+            "config/shared.yml" to shared,
+            "serverless.yml" to service.replaceFirst("shared: $d{file(./config/shared.yml)}", "shared: $d{file(./config/<ref>shared.yml)}"),
+        )
+    }
 
     @Test
     fun `find in map`() = link("      |Sizes:", "!FindInMap [^Sizes, dev, memory]")
@@ -224,11 +242,13 @@ class ServerlessTest : FmtTestCase() {
     fun `rename a custom key renames its uses`() {
         myFixture.configureByText(
             "serverless.yml",
-            "service: x\ncustom:\n  tab<caret>le: t\nprovider:\n  environment:\n    A: $d{self:custom.table}\n    B: \"$d{self:custom.table}-b\"\n",
+            "service: x\ncustom:\n  tab<caret>le: t\nprovider:\n  environment:\n    A: $d{self:custom.table}\n    B: "
+            + "\"$d{self:custom.table}-b\"\n",
         )
         myFixture.renameElementAtCaret("tableName")
         myFixture.checkResult(
-            "service: x\ncustom:\n  tableName: t\nprovider:\n  environment:\n    A: $d{self:custom.tableName}\n    B: \"$d{self:custom.tableName}-b\"\n",
+            "service: x\ncustom:\n  tableName: t\nprovider:\n  environment:\n    A: $d{self:custom.tableName}\n    B: "
+            + "\"$d{self:custom.tableName}-b\"\n",
         )
     }
 
@@ -255,10 +275,12 @@ class ServerlessTest : FmtTestCase() {
     }
 
     @Test
-    fun `the log group of a function in an included file`() = layout(
-        "deploy/functions/api.yml" to "<def>api:\n  name: x\n",
-        "deploy/functions/worker.yml" to "worker:\n  log: !Ref <ref>ApiLogGroup\n",
-    )
+    fun `the log group of a function in an included file`() {
+        layout(
+            "deploy/functions/api.yml" to "<def>api:\n  name: x\n",
+            "deploy/functions/worker.yml" to "worker:\n  log: !Ref <ref>ApiLogGroup\n",
+        )
+    }
 
     private fun layout(vararg changed: Pair<String, String>) = check(*(split + changed).map { it.key to it.value }.toTypedArray())
 

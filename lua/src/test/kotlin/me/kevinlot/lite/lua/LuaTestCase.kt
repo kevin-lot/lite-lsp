@@ -7,7 +7,8 @@ import me.kevinlot.lite.core.MarkedResolve
 abstract class LuaTestCase : BasePlatformTestCase() {
     protected val foo = "---@class Foo\n---@field id number\n---@field <def>name string\nlocal Foo = {}\n"
 
-    protected val resolve get() = MarkedResolve(myFixture, parses = true, single = true)
+    protected val resolve
+        get() = MarkedResolve(myFixture, parses = true, single = true)
 
     protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
 

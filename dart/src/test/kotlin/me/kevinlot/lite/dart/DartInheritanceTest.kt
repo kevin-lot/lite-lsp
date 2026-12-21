@@ -5,25 +5,24 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.implementations
+import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
-import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
 
 /** Go to Implementation, the override a name points to, and the usages and rename of a chain of overrides. */
 @RunWith(JUnit4::class)
 class DartInheritanceTest : DartTestCase() {
-    private val api =
-        """
+    private val api = """
         abstract class Repo<T> { int get size; set limit(int value); T find(String id); void _log() {} }
         class LocalRepo implements Repo<User> { int size = 0; int limit = 0; User find(String id) => User(); void _log() {} }
         sealed class Shape { double area(); }
         mixin Named { String name = ''; }
         class User {}
-        """.trimIndent()
-
-    private val impl =
         """
+        .trimIndent()
+
+    private val impl = """
         import 'api.dart';
         class UserRepo implements Repo<User> { int size = 0; int limit = 0; User find(String id) => User(); void _log() {} static int count() => 0; }
         class CachedRepo extends UserRepo { @override User find(String id) => User(); @override int get size => 1; final int limit = 2; }
@@ -34,7 +33,8 @@ class DartInheritanceTest : DartTestCase() {
         class Square extends Shape with Named { double area() => 1; set name(String value) {} }
         class Tagged = User with Named;
         class Holder { final Repo<User> repo; final List<Shape> shapes; }
-        """.trimIndent()
+        """
+        .trimIndent()
 
     @Test
     fun `a field is implemented by a setter`() = assertEquals(listOf("Square.name="), implementations(nth(setup(), "name")))
@@ -66,12 +66,14 @@ class DartInheritanceTest : DartTestCase() {
     fun `a type argument is no supertype`() = assertEquals(listOf("Tagged"), implementations(nth(setup(), "User")))
 
     @Test
-    fun `an override of a member of a package`() = check(
-        "packages/shapes/lib/shapes.dart" to "abstract class State<T> { Object <def>build(Object context); }",
-        "lib/main.dart" to
-            "import 'package:shapes/shapes.dart';\nclass _Home extends State<int> { Object <ref>build(Object context) => 0; }",
-        *sdk,
-    )
+    fun `an override of a member of a package`() {
+        check(
+            "packages/shapes/lib/shapes.dart" to "abstract class State<T> { Object <def>build(Object context); }",
+            "lib/main.dart" to
+                "import 'package:shapes/shapes.dart';\nclass _Home extends State<int> { Object <ref>build(Object context) => 0; }",
+            *sdk,
+        )
+    }
 
     @Test
     fun `an override of a member of the SDK`() {
@@ -109,10 +111,12 @@ class DartInheritanceTest : DartTestCase() {
     }
 
     @Test
-    fun `click on an override goes to the member of another file`() = check(
-        "api.dart" to "abstract class Repo<T> { T <def>find(String id); }",
-        "main.dart" to "import 'api.dart';\nclass A {}\nclass Impl implements Repo<A> { @override A <ref>find(String id) => A(); }",
-    )
+    fun `click on an override goes to the member of another file`() {
+        check(
+            "api.dart" to "abstract class Repo<T> { T <def>find(String id); }",
+            "main.dart" to "import 'api.dart';\nclass A {}\nclass Impl implements Repo<A> { @override A <ref>find(String id) => A(); }",
+        )
+    }
 
     @Test
     fun `implementations of a generic interface are found through extends, implements and on`() {
@@ -155,15 +159,15 @@ class DartInheritanceTest : DartTestCase() {
     fun `rename from the base renames the overrides and their calls`() {
         myFixture.addFileToProject(
             "impl.dart",
-            "import 'api.dart';\nclass Impl implements Api { void run() {} }\nclass Sub extends Impl { void run() {} }\n" +
-                "void f(Sub s, Impl i) { s.run(); i.run(); }",
+            "import 'api.dart';\nclass Impl implements Api { void run() {} }\nclass Sub extends Impl { void run() {} }\n"
+            + "void f(Sub s, Impl i) { s.run(); i.run(); }",
         )
         myFixture.configureByText("api.dart", "abstract class Api { void ru<caret>n(); }\nvoid g(Api a) => a.run();")
         myFixture.renameElementAtCaret("start")
         myFixture.checkResult("abstract class Api { void start(); }\nvoid g(Api a) => a.start();")
         assertEquals(
-            "import 'api.dart';\nclass Impl implements Api { void start() {} }\nclass Sub extends Impl { void start() {} }\n" +
-                "void f(Sub s, Impl i) { s.start(); i.start(); }",
+            "import 'api.dart';\nclass Impl implements Api { void start() {} }\nclass Sub extends Impl { void start() {} }\n"
+            + "void f(Sub s, Impl i) { s.start(); i.start(); }",
             psiManager.findFile(myFixture.findFileInTempDir("impl.dart"))?.text,
         )
     }
@@ -172,13 +176,13 @@ class DartInheritanceTest : DartTestCase() {
     fun `rename of a field renames the accessors overriding it`() {
         myFixture.configureByText(
             "a.dart",
-            "class Base { int size = 0; }\nclass Impl extends Base { int get size => 1; set si<caret>ze(int v) {} }\n" +
-                "void f(Impl i, Base b) { i.size = b.size; }",
+            "class Base { int size = 0; }\nclass Impl extends Base { int get size => 1; set si<caret>ze(int v) {} }\n"
+            + "void f(Impl i, Base b) { i.size = b.size; }",
         )
         myFixture.renameElementAtCaret("width")
         myFixture.checkResult(
-            "class Base { int width = 0; }\nclass Impl extends Base { int get width => 1; set width(int v) {} }\n" +
-                "void f(Impl i, Base b) { i.width = b.width; }",
+            "class Base { int width = 0; }\nclass Impl extends Base { int get width => 1; set width(int v) {} }\n"
+            + "void f(Impl i, Base b) { i.width = b.width; }",
         )
     }
 
@@ -186,13 +190,13 @@ class DartInheritanceTest : DartTestCase() {
     fun `rename of a getter renames its setter and the overrides of both`() {
         myFixture.configureByText(
             "a.dart",
-            "abstract class Api { int get si<caret>ze; set size(int v); }\nclass Impl extends Api { set size(int v) {} }\n" +
-                "void f(Impl i) { i.size = 1; }",
+            "abstract class Api { int get si<caret>ze; set size(int v); }\nclass Impl extends Api { set size(int v) {} }\n"
+            + "void f(Impl i) { i.size = 1; }",
         )
         myFixture.renameElementAtCaret("width")
         myFixture.checkResult(
-            "abstract class Api { int get width; set width(int v); }\nclass Impl extends Api { set width(int v) {} }\n" +
-                "void f(Impl i) { i.width = 1; }",
+            "abstract class Api { int get width; set width(int v); }\nclass Impl extends Api { set width(int v) {} }\n"
+            + "void f(Impl i) { i.width = 1; }",
         )
     }
 
@@ -200,13 +204,13 @@ class DartInheritanceTest : DartTestCase() {
     fun `rename of a getter renames the fields implementing it, their parameters and named arguments`() {
         myFixture.configureByText(
             "a.dart",
-            "abstract class Api { int get si<caret>ze; }\n" +
-                "class Impl implements Api { final int size; Impl({required this.size}); }\nint f(Api a) => a.size + Impl(size: 1).size;",
+            "abstract class Api { int get si<caret>ze; }\n"
+            + "class Impl implements Api { final int size; Impl({required this.size}); }\nint f(Api a) => a.size + Impl(size: 1).size;",
         )
         myFixture.renameElementAtCaret("width")
         myFixture.checkResult(
-            "abstract class Api { int get width; }\nclass Impl implements Api { final int width; Impl({required this.width}); }\n" +
-                "int f(Api a) => a.width + Impl(width: 1).width;",
+            "abstract class Api { int get width; }\nclass Impl implements Api { final int width; Impl({required this.width}); }\n"
+            + "int f(Api a) => a.width + Impl(width: 1).width;",
         )
     }
 
@@ -235,7 +239,9 @@ class DartInheritanceTest : DartTestCase() {
     private fun label(name: DartName): String {
         val declaration = name.declaration
         if (declaration.elementType in DartResolver.CLASSES) return name.text
-        val setter = "=".takeIf { declaration.elementType == T.SETTER_DECLARATION }.orEmpty()
+        val setter = "="
+            .takeIf { declaration.elementType == T.SETTER_DECLARATION }
+            .orEmpty()
         return "${DartInheritance.ownerOf(name)?.let { DartType(it).name }}.${name.text}$setter"
     }
 

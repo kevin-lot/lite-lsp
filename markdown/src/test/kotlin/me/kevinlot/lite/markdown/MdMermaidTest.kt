@@ -1,15 +1,15 @@
 package me.kevinlot.lite.markdown
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import me.kevinlot.lite.core.LiteCorpus
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
 import java.awt.Color
 import java.awt.Font
 import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
+import me.kevinlot.lite.core.LiteCorpus
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 @RunWith(JUnit4::class)
 class MdMermaidTest : BasePlatformTestCase() {
@@ -23,16 +23,19 @@ class MdMermaidTest : BasePlatformTestCase() {
 
     @Test
     fun `class diagram`() {
-        val g =
-            graph(
-                "classDiagram\n  Animal <|-- Dog : is\n  class Animal {\n    +String name\n    +eat()\n  }\n  Dog : +bark()\n  Dog ..> Bone\n",
-            )
+        val g = graph(
+            "classDiagram\n  Animal <|-- Dog : is\n  class Animal {\n    +String name\n    +eat()\n  }\n  Dog : +bark()\n  Dog ..> "
+            + "Bone\n",
+        )
         assertEquals(listOf("Dog>Animal:is", "Dog>Bone:"), g.links())
         assertEquals("Animal\n+String name\n+eat()", g.nodes.single { it.id == "Animal" }.label)
         assertEquals("Dog\n+bark()", g.nodes.single { it.id == "Dog" }.label)
     }
 
-    /** LITE_MD_CORPUS=<dir:dir>: every ```mermaid block of the .md files is drawn into build/mermaid (LITE_SHOW=1 names the ones kept as code). */
+    /**
+     * LITE_MD_CORPUS=<dir:dir>: every ```mermaid block of the .md files is drawn into build/mermaid (LITE_SHOW=1 names the ones kept as
+     * code).
+     */
     @Test
     fun `corpus`() {
         val dirs = LiteCorpus.dirs("LITE_MD_CORPUS", testRootDisposable) ?: return
@@ -49,17 +52,22 @@ class MdMermaidTest : BasePlatformTestCase() {
                 .toList()
         }
         val blocks = files.flatMap { f ->
-            block.findAll(f.readText()).mapIndexed { i, m -> "${f.nameWithoutExtension}-$i" to m.groupValues[1] }.toList()
+            block
+                .findAll(f.readText())
+                .mapIndexed { i, m -> "${f.nameWithoutExtension}-$i" to m.groupValues[1] }
+                .toList()
         }
         val kept = blocks.filter { (name, code) ->
-            val image = MdMermaid.parse(code)?.let { MdDiagram.paint(it, style) } ?: return@filter true
+            val image = MdMermaid
+                .parse(code)
+                ?.let { MdDiagram.paint(it, style) }
+                ?: return@filter true
             ImageIO.write(image.image, "png", File(out, "$name.png"))
             false
         }
         println(
-            "mermaid corpus: ${blocks.size} blocks, ${blocks.size - kept.size} drawn, kept as code: ${kept.groupingBy {
-                it.second.trim().substringBefore('\n').substringBefore(' ')
-            }.eachCount()}",
+            "mermaid corpus: ${blocks.size} blocks, ${blocks.size - kept.size} drawn, kept as code: "
+            + "${kept.groupingBy { it.second.trim().substringBefore('\n').substringBefore(' ') }.eachCount()}",
         )
         if (LiteCorpus.show) kept.forEach { println(it.first) }
     }
@@ -72,12 +80,14 @@ class MdMermaidTest : BasePlatformTestCase() {
     }
 
     @Test
-    fun `every kind paints`() = listOf(
-        "sequenceDiagram\n A->>B: hi\n Note right of B: ok\n B-->>A: yo\n",
-        "pie\n \"a\" : 1\n \"b\" : 3\n",
-        "stateDiagram\n [*] --> S\n S --> [*]\n",
-    )
-        .forEach { assertNotNull(it, MdDiagram.paint(MdMermaid.parse(it)!!, style)) }
+    fun `every kind paints`() {
+        listOf(
+            "sequenceDiagram\n A->>B: hi\n Note right of B: ok\n B-->>A: yo\n",
+            "pie\n \"a\" : 1\n \"b\" : 3\n",
+            "stateDiagram\n [*] --> S\n S --> [*]\n",
+        )
+            .forEach { assertNotNull(it, MdDiagram.paint(MdMermaid.parse(it)!!, style)) }
+    }
 
     @Test
     fun `flowchart chains, groups and skipped statements`() {
@@ -93,9 +103,7 @@ class MdMermaidTest : BasePlatformTestCase() {
         assertTrue(g.horizontal)
         assertEquals(
             listOf("A:Start:BOX", "B:Ok?:DIAMOND", "C:Done:ROUND", "D:Stop:CIRCLE"),
-            g.nodes.map {
-                "${it.id}:${it.label}:${it.shape}"
-            },
+            g.nodes.map { "${it.id}:${it.label}:${it.shape}" },
         )
         assertEquals(listOf("A>B:", "B>C:yes", "B>D:no", "D>A:"), g.links())
         assertEquals(listOf(false, false, false, true), g.edges.map { it.dashed })
@@ -118,7 +126,8 @@ class MdMermaidTest : BasePlatformTestCase() {
     @Test
     fun `sequence diagram`() {
         val d = MdMermaid.parse(
-            "sequenceDiagram\n  participant A as Alice\n  A->>Bob: Hello\n  loop retry\n  Bob-->>A: Hi\n  end\n  Note over A,Bob: done\n  Bob->>Bob: think\n",
+            "sequenceDiagram\n  participant A as Alice\n  A->>Bob: Hello\n  loop retry\n  Bob-->>A: Hi\n  end\n  Note over A,Bob: done\n"
+            + "  Bob->>Bob: think\n",
         ) as Diagram.Sequence
         assertEquals(listOf("A:Alice", "Bob:Bob"), d.actors.map { "${it.id}:${it.label}" })
         assertEquals(
@@ -135,10 +144,10 @@ class MdMermaidTest : BasePlatformTestCase() {
 
     @Test
     fun `state diagram`() {
-        val g =
-            graph(
-                "stateDiagram-v2\n  [*] --> Idle\n  Idle --> Running : start\n  state \"Shut down\" as Off\n  Running --> Off\n  Off --> [*]\n",
-            )
+        val g = graph(
+            "stateDiagram-v2\n  [*] --> Idle\n  Idle --> Running : start\n  state \"Shut down\" as Off\n  Running --> Off\n  Off --> "
+            + "[*]\n",
+        )
         assertEquals(listOf("[start]>Idle:", "Idle>Running:start", "Running>Off:", "Off>[end]:"), g.links())
         assertEquals("Shut down", g.nodes.single { it.id == "Off" }.label)
         assertEquals(Shape.POINT, g.nodes.single { it.id == "[start]" }.shape)

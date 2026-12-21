@@ -3,12 +3,12 @@ package me.kevinlot.lite.rust
 import com.intellij.psi.PsiReference
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import java.io.File
+import java.lang.management.ManagementFactory
 import me.kevinlot.lite.rust.ide.RsColors
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
-import java.io.File
-import java.lang.management.ManagementFactory
 
 /** Colors and editor helpers. */
 @RunWith(JUnit4::class)
@@ -22,14 +22,18 @@ class RsHighlightingTest : BasePlatformTestCase() {
     fun `color keys keep their saved name`() = assertEquals("RS_KEYWORD", RsColors.KEYWORD.externalName)
 
     /**
-     * Highlighting and every reference on 72 real files: no throw, no slow file. CPU time of the thread, after a warm-up file.
-     * Wall time grows with the load of the machine; a loop or an exponential stays far above [MAX_MS] anywhere.
+     * Highlighting and every reference on 72 real files: no throw, no slow file. CPU time of the thread, after a warm-up file. Wall time
+     * grows with the load of the machine; a loop or an exponential stays far above [MAX_MS] anywhere.
      */
     @Test
     fun `highlighting and resolve on upstream fixtures`() {
-        val files = File("src/test/testData/parser").listFiles { f -> f.extension == "rs" }!!.sortedBy { it.name }
+        val files = File("src/test/testData/parser")
+            .listFiles { f -> f.extension == "rs" }!!
+            .sortedBy { it.name }
         highlightAndResolve(files.first())
-        val slowest = files.map { it.name to highlightAndResolve(it) }.maxBy { it.second }
+        val slowest = files
+            .map { it.name to highlightAndResolve(it) }
+            .maxBy { it.second }
         assertTrue("too slow: ${slowest.first} in ${slowest.second} ms", slowest.second < MAX_MS)
     }
 
@@ -39,10 +43,10 @@ class RsHighlightingTest : BasePlatformTestCase() {
         val start = threads.currentThreadCpuTime
         myFixture.configureByText(file.name, file.readText())
         myFixture.doHighlighting()
-        PsiTreeUtil.processElements(
-            myFixture.file,
-        ) { e ->
-            e.references.forEach(PsiReference::resolve)
+        PsiTreeUtil.processElements(myFixture.file) { e ->
+            e
+                .references
+                .forEach(PsiReference::resolve)
             true
         }
         return (threads.currentThreadCpuTime - start) / 1_000_000

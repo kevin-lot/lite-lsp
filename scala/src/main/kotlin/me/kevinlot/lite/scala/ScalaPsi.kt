@@ -36,7 +36,9 @@ internal fun applied(e: PsiElement?): PsiElement? = generateSequence(e) { it.fir
 /** Number of arguments the name is called with, when it is called. */
 internal fun callArity(name: PsiElement): Int? {
     val callee = generateSequence(name) { it.parent.takeIf { p -> p.isA(E.TYPE_APPLY) } }.last()
-    return (callee.parent as? ScalaCall)?.takeIf { it.callee == callee }?.argumentCount
+    return (callee.parent as? ScalaCall)
+        ?.takeIf { it.callee == callee }
+        ?.argumentCount
 }
 
 internal fun identifier(
@@ -54,34 +56,51 @@ internal fun identifier(
 internal fun unquoted(name: String): String = name.removeSurrounding("`")
 
 private fun paramsOf(owner: PsiElement): List<ScalaVariable> {
-    return owner.children.filter { it.isA(E.PARAMS) }.flatMap { it.children.filterIsInstance<ScalaVariable>() }
+    return owner
+        .children
+        .filter { it.isA(E.PARAMS) }
+        .flatMap { it.children.filterIsInstance<ScalaVariable>() }
 }
 
 private fun superTypesOf(owner: PsiElement): List<ScalaType> {
-    return owner.children.firstOrNull { it.isA(E.EXTENDS) }?.children?.filterIsInstance<ScalaType>().orEmpty()
+    return owner
+        .children
+        .firstOrNull { it.isA(E.EXTENDS) }
+        ?.children
+        ?.filterIsInstance<ScalaType>()
+        .orEmpty()
 }
 
 private fun valueAfterAssign(owner: PsiElement): PsiElement? {
-    val assign = owner.node.findChildByType(T.ASSIGN)?.psi ?: return null
+    val assign = owner
+        .node
+        .findChildByType(T.ASSIGN)
+        ?.psi
+        ?: return null
     return PsiTreeUtil.getNextSiblingOfType(assign, ScalaElement::class.java)
 }
 
 /** A declaration: its name is the first name token directly under it. */
 abstract class ScalaNamed(
     node: ASTNode,
-) : ScalaElement(node),
-    PsiNameIdentifierOwner {
+) : ScalaElement(
+    node,
+), PsiNameIdentifierOwner {
     private val overrideReference = ScalaOverrideReference(this)
 
     /** The class, trait or object whose body declares this. */
-    val containingClass: ScalaClass? get() = PsiTreeUtil.getParentOfType(this, ScalaClass::class.java)
+    val containingClass: ScalaClass?
+        get() = PsiTreeUtil.getParentOfType(this, ScalaClass::class.java)
 
-    open val isPrivate: Boolean get() = modifierList?.hasToken(T.kw("private")) == true
+    open val isPrivate: Boolean
+        get() = modifierList?.hasToken(T.kw("private")) == true
 
     /** The statement list this is declared in. */
-    protected open val container: PsiElement? get() = parent
+    protected open val container: PsiElement?
+        get() = parent
 
-    protected open val modifierList: PsiElement? get() = children.firstOrNull { it.isA(E.MODIFIERS) }
+    protected open val modifierList: PsiElement?
+        get() = children.firstOrNull { it.isA(E.MODIFIERS) }
 
     override fun getName(): String? = nameIdentifier?.text?.let(::unquoted)
 
@@ -109,13 +128,22 @@ abstract class ScalaNamed(
 abstract class ScalaReference<P : PsiElement>(
     element: P,
     private val nameElement: () -> PsiElement?,
-) : LiteReference<P>(element, nameElement) {
+) : LiteReference<P>(
+    element,
+    nameElement,
+) {
     /** `Foo(x)` runs `Foo.apply`: the text names the object and its companion class, not the method. */
     override fun isReferenceTo(element: PsiElement): Boolean {
-        val written = nameElement()?.text?.let(::unquoted)
-        val implicit = multiResolve(false).mapNotNull { it.element as? ScalaFunction }.filter { it.name != written }
+        val written = nameElement()
+            ?.text
+            ?.let(::unquoted)
+        val implicit = multiResolve(false)
+            .mapNotNull { it.element as? ScalaFunction }
+            .filter { it.name != written }
         if (implicit.isEmpty()) return super.isReferenceTo(element)
-        return implicit.mapNotNull { it.containingClass }.any { it == element || it.companion == element }
+        return implicit
+            .mapNotNull { it.containingClass }
+            .any { it == element || it.companion == element }
     }
 
     /** Scala names depend on each other in cycles (a parent found through an import found through that parent). */
@@ -123,9 +151,7 @@ abstract class ScalaReference<P : PsiElement>(
         return LiteResolveCache.resolve(
             element.project,
             this,
-        ) {
-            resolveTargets().distinct().map<PsiElement, ResolveResult>(::PsiElementResolveResult).toTypedArray()
-        }
+        ) { resolveTargets().distinct().map<PsiElement, ResolveResult>(::PsiElementResolveResult).toTypedArray() }
     }
 
     override fun renameIdentifier(
@@ -136,83 +162,124 @@ abstract class ScalaReference<P : PsiElement>(
 
 open class ScalaElement(
     node: ASTNode,
-) : ASTWrapperPsiElement(node) {
-    val type: IElementType get() = node.elementType
+) : ASTWrapperPsiElement(
+    node,
+) {
+    val type: IElementType
+        get() = node.elementType
 }
 
 /** `f(x)`, `f { … }`, `f(x)(y)`: each argument list is a call of what precedes it. */
 class ScalaCall(
     node: ASTNode,
-) : ScalaElement(node) {
-    val argumentCount: Int get() = args?.children?.size ?: 1
+) : ScalaElement(
+    node,
+) {
+    val argumentCount: Int
+        get() = args?.children?.size ?: 1
 
-    val callee: PsiElement? get() = firstChild
-    private val args: PsiElement? get() = children.firstOrNull { it.isA(E.ARGS) }
+    val callee: PsiElement?
+        get() = firstChild
+
+    private val args: PsiElement?
+        get() = children.firstOrNull { it.isA(E.ARGS) }
 }
 
 /** `class`, `case class`, `trait`, `object`, `enum` or `package object`. */
 class ScalaClass(
     node: ASTNode,
-) : ScalaNamed(node) {
-    val body: PsiElement? get() = children.firstOrNull { it.isA(E.TEMPLATE_BODY) }
+) : ScalaNamed(
+    node,
+) {
+    val body: PsiElement?
+        get() = children.firstOrNull { it.isA(E.TEMPLATE_BODY) }
 
     /** The class and the object of the same name declared side by side. */
     val companion: ScalaClass?
         get() = parent?.children?.filterIsInstance<ScalaClass>()?.firstOrNull { it != this && it.name == name && it.isObject != isObject }
-    val isCase: Boolean get() = modifierList?.hasToken(T.kw("case")) == true
-    val isEnum: Boolean get() = !isObject && !isTrait && !hasToken(T.kw("class"))
 
-    val isObject: Boolean get() = hasToken(T.kw("object"))
-    val isPackageObject: Boolean get() = hasToken(T.kw("package"))
-    val isTrait: Boolean get() = hasToken(T.kw("trait"))
+    val isCase: Boolean
+        get() = modifierList?.hasToken(T.kw("case")) == true
+
+    val isEnum: Boolean
+        get() = !isObject && !isTrait && !hasToken(T.kw("class"))
+
+    val isObject: Boolean
+        get() = hasToken(T.kw("object"))
+
+    val isPackageObject: Boolean
+        get() = hasToken(T.kw("package"))
+
+    val isTrait: Boolean
+        get() = hasToken(T.kw("trait"))
 
     /** What the body declares, with the constructor parameters. */
-    val members: List<ScalaNamed> get() = body?.let(ScalaScopes::declarations).orEmpty() + params
+    val members: List<ScalaNamed>
+        get() = body?.let(ScalaScopes::declarations).orEmpty() + params
 
-    val params: List<ScalaVariable> get() = paramsOf(this)
+    val params: List<ScalaVariable>
+        get() = paramsOf(this)
 
     val qualifiedName: String?
         get() = name?.let {
             val owner = ScalaFiles.ownerName(this)
-            listOf(owner, it).filter(String::isNotEmpty).joinToString(".")
+            listOf(owner, it)
+                .filter(String::isNotEmpty)
+                .joinToString(".")
         }
 
-    val superTypes: List<ScalaType> get() = superTypesOf(this)
+    val superTypes: List<ScalaType>
+        get() = superTypesOf(this)
 }
 
 class ScalaEnumCase(
     node: ASTNode,
-) : ScalaNamed(node) {
-    val params: List<ScalaVariable> get() = paramsOf(this)
-    val superTypes: List<ScalaType> get() = superTypesOf(this)
+) : ScalaNamed(
+    node,
+) {
+    val params: List<ScalaVariable>
+        get() = paramsOf(this)
+
+    val superTypes: List<ScalaType>
+        get() = superTypesOf(this)
 }
 
 /** `def`: a method, a local function or a secondary constructor (which has no name). */
 class ScalaFunction(
     node: ASTNode,
-) : ScalaNamed(node) {
+) : ScalaNamed(
+    node,
+) {
     /** What tells overloads apart: the number of parameters of the first clause. */
-    val arity: Int get() = paramClauses.firstOrNull()?.children.orEmpty().size
+    val arity: Int
+        get() = paramClauses.firstOrNull()?.children.orEmpty().size
 
-    val body: PsiElement? get() = valueAfterAssign(this)
+    val body: PsiElement?
+        get() = valueAfterAssign(this)
 
     /** A method of an `extension` belongs where the extension is declared. */
-    override val container: PsiElement? get() = generateSequence(parent) { it.parent }.firstOrNull {
-        !it.isA(E.EXTENSION) && !it.parent.isA(E.EXTENSION)
-    }
+    override val container: PsiElement?
+        get() = generateSequence(parent) { it.parent }.firstOrNull { !it.isA(E.EXTENSION) && !it.parent.isA(E.EXTENSION) }
 
-    val paramClauses: List<PsiElement> get() = children.filter { it.isA(E.PARAMS) }
-    val params: List<ScalaVariable> get() = paramsOf(this)
+    val paramClauses: List<PsiElement>
+        get() = children.filter { it.isA(E.PARAMS) }
+
+    val params: List<ScalaVariable>
+        get() = paramsOf(this)
 
     /** The written result type, whatever its shape. */
-    val resultType: PsiElement? get() = children.firstOrNull { it is ScalaType || it.isA(E.COMPOUND_TYPE) }
+    val resultType: PsiElement?
+        get() = children.firstOrNull { it is ScalaType || it.isA(E.COMPOUND_TYPE) }
 }
 
 /** `given name: Type …`; an anonymous given has no name. */
 class ScalaGiven(
     node: ASTNode,
-) : ScalaNamed(node) {
-    val givenType: ScalaType? get() = children.firstNotNullOfOrNull { it as? ScalaType }
+) : ScalaNamed(
+    node,
+) {
+    val givenType: ScalaType?
+        get() = children.firstNotNullOfOrNull { it as? ScalaType }
 
     override fun getNameIdentifier(): PsiElement? = node.findChildByType(T.IDENT)?.psi
 }
@@ -220,46 +287,54 @@ class ScalaGiven(
 /** One import: a path, then nothing (its last name is imported), a wildcard or selectors. */
 class ScalaImportExpr(
     node: ASTNode,
-) : ScalaElement(node) {
-    val alias: String? get() = node.findChildByType(T.SOFT_KEYWORD)?.let { node.findChildByType(T.IDENT, it) }?.text?.let(::unquoted)
+) : ScalaElement(
+    node,
+) {
+    val alias: String?
+        get() = node.findChildByType(T.SOFT_KEYWORD)?.let { node.findChildByType(T.IDENT, it) }?.text?.let(::unquoted)
 
-    val isWildcard: Boolean get() = !hasSelectors &&
-        (hasToken(T.UNDERSCORE) || node.findChildByType(T.OP)?.text == "*") &&
-        !hasToken(T.SOFT_KEYWORD)
+    val isWildcard: Boolean
+        get() = !hasSelectors && (hasToken(T.UNDERSCORE) || node.findChildByType(T.OP)?.text == "*") && !hasToken(T.SOFT_KEYWORD)
 
     /** The path whose members are imported. */
-    val prefix: PsiElement? get() = if (isSingle) (path as? ScalaMember)?.qualifier else path
+    val prefix: PsiElement?
+        get() = if (isSingle) (path as? ScalaMember)?.qualifier else path
 
-    val selectors: List<ScalaSelector> get() = children
-        .firstOrNull { it.isA(E.SELECTORS) }
-        ?.children
-        ?.filterIsInstance<ScalaSelector>()
-        .orEmpty()
+    val selectors: List<ScalaSelector>
+        get() = children.firstOrNull { it.isA(E.SELECTORS) }?.children?.filterIsInstance<ScalaSelector>().orEmpty()
 
     /** The single name the path ends with, when there is neither wildcard nor selectors. */
-    val single: ScalaMember? get() = (path as? ScalaMember)?.takeIf { isSingle }
+    val single: ScalaMember?
+        get() = (path as? ScalaMember)?.takeIf { isSingle }
 
-    private val hasSelectors: Boolean get() = children.any { it.isA(E.SELECTORS) }
+    private val hasSelectors: Boolean
+        get() = children.any { it.isA(E.SELECTORS) }
 
-    private val isSingle: Boolean get() = !hasSelectors &&
-        !isWildcard &&
-        !hasToken(T.OP) &&
-        node.lastChildNode?.elementType != T.SOFT_KEYWORD
+    private val isSingle: Boolean
+        get() = !hasSelectors && !isWildcard && !hasToken(T.OP) && node.lastChildNode?.elementType != T.SOFT_KEYWORD
 
-    private val path: PsiElement? get() = firstChild?.takeIf { it is ScalaRef || it is ScalaMember }
+    private val path: PsiElement?
+        get() = firstChild?.takeIf { it is ScalaRef || it is ScalaMember }
 }
 
 /** `a.b`: also each step of an import path. */
 class ScalaMember(
     node: ASTNode,
-) : ScalaElement(node) {
+) : ScalaElement(
+    node,
+) {
     private val cachedReference = ScalaMemberReference(this)
-    val isCallee: Boolean get() = callArity(this) != null
+    val isCallee: Boolean
+        get() = callArity(this) != null
 
-    val isThis: Boolean get() = nameElement.isA(T.kw("this"))
-    val nameElement: PsiElement? get() = node.lastChildNode?.takeIf { it.elementType in MEMBER_NAMES }?.psi
+    val isThis: Boolean
+        get() = nameElement.isA(T.kw("this"))
 
-    val qualifier: PsiElement? get() = firstChild
+    val nameElement: PsiElement?
+        get() = node.lastChildNode?.takeIf { it.elementType in MEMBER_NAMES }?.psi
+
+    val qualifier: PsiElement?
+        get() = firstChild
 
     override fun getName(): String? = nameElement?.text?.let(::unquoted)
 
@@ -270,17 +345,23 @@ class ScalaMember(
 
 class ScalaMemberReference(
     element: ScalaMember,
-) : ScalaReference<ScalaMember>(element, { element.nameElement }) {
+) : ScalaReference<ScalaMember>(
+    element,
+    { element.nameElement },
+) {
     override fun resolveTargets(): List<PsiElement> = ScalaResolve.resolveMember(element)
 }
 
 /** `name = value` in an argument list: the name refers to a parameter of what is called. */
 class ScalaNamedArg(
     node: ASTNode,
-) : ScalaElement(node) {
+) : ScalaElement(
+    node,
+) {
     private val cachedReference = ScalaNamedArgReference(this)
 
-    val nameElement: PsiElement? get() = firstChild?.takeIf { it.isA(T.IDENT) }
+    val nameElement: PsiElement?
+        get() = firstChild?.takeIf { it.isA(T.IDENT) }
 
     override fun getName(): String? = nameElement?.text?.let(::unquoted)
 
@@ -291,32 +372,49 @@ class ScalaNamedArg(
 
 class ScalaNamedArgReference(
     element: ScalaNamedArg,
-) : ScalaReference<ScalaNamedArg>(element, { element.nameElement }) {
+) : ScalaReference<ScalaNamedArg>(
+    element,
+    { element.nameElement },
+) {
     override fun resolveTargets(): List<PsiElement> = ScalaResolve.resolveNamedArg(element)
 }
 
 class ScalaNameReference(
     element: ScalaRef,
-) : ScalaReference<ScalaRef>(element, { element.firstChild }) {
+) : ScalaReference<ScalaRef>(
+    element,
+    { element.firstChild },
+) {
     override fun resolveTargets(): List<PsiElement> = ScalaResolve.resolveName(element)
 }
 
 class ScalaOperatorReference(
     element: ScalaOpRef,
-) : ScalaReference<ScalaOpRef>(element, { element.firstChild }) {
+) : ScalaReference<ScalaOpRef>(
+    element,
+    { element.firstChild },
+) {
     override fun resolveTargets(): List<PsiElement> = ScalaResolve.resolveOperator(element)
 }
 
 /** The operator of `a op b` or `a op`: a method of `a`, or of `b` when its name ends with a colon. */
 class ScalaOpRef(
     node: ASTNode,
-) : ScalaElement(node) {
+) : ScalaElement(
+    node,
+) {
     private val cachedReference = ScalaOperatorReference(this)
-    val isRightAssociative: Boolean get() = text.endsWith(':')
+    val isRightAssociative: Boolean
+        get() = text.endsWith(':')
 
-    val isSymbolic: Boolean get() = node.firstChildNode?.elementType == T.OP
-    val left: PsiElement? get() = parent?.firstChild?.takeIf { it != this }
-    val right: PsiElement? get() = parent?.lastChild?.takeIf { it != this }
+    val isSymbolic: Boolean
+        get() = node.firstChildNode?.elementType == T.OP
+
+    val left: PsiElement?
+        get() = parent?.firstChild?.takeIf { it != this }
+
+    val right: PsiElement?
+        get() = parent?.lastChild?.takeIf { it != this }
 
     override fun getName(): String = unquoted(text)
 
@@ -328,19 +426,24 @@ class ScalaOpRef(
 /** A name used: a variable, a member of an enclosing template, a class or an object; also `this` and `super`. */
 class ScalaRef(
     node: ASTNode,
-) : ScalaElement(node) {
+) : ScalaElement(
+    node,
+) {
     // kept by its element: the platform caches what a reference resolves to by reference instance
     private val cachedReference = ScalaNameReference(this)
 
-    val isCallee: Boolean get() = callArity(this) != null
+    val isCallee: Boolean
+        get() = callArity(this) != null
 
     /** `case Name(…)`: the name of an extractor. */
-    val isExtractor: Boolean get() = parent?.node?.elementType in PATTERN_PARTS &&
-        PsiTreeUtil.skipWhitespacesAndCommentsForward(this).isA(T.LPAREN)
+    val isExtractor: Boolean
+        get() = parent?.node?.elementType in PATTERN_PARTS && PsiTreeUtil.skipWhitespacesAndCommentsForward(this).isA(T.LPAREN)
 
-    val isSuper: Boolean get() = node.firstChildNode?.elementType == T.kw("super")
+    val isSuper: Boolean
+        get() = node.firstChildNode?.elementType == T.kw("super")
 
-    val isThis: Boolean get() = node.firstChildNode?.elementType == T.kw("this")
+    val isThis: Boolean
+        get() = node.firstChildNode?.elementType == T.kw("this")
 
     override fun getName(): String = unquoted(text)
 
@@ -352,18 +455,26 @@ class ScalaRef(
 /** `C`, `C => D`, `C as D`, `C => _` (hidden), `_` / `*` (the rest) between the braces of an import. */
 class ScalaSelector(
     node: ASTNode,
-) : ScalaElement(node) {
+) : ScalaElement(
+    node,
+) {
     private val cachedReference = ScalaSelectorReference(this)
 
     /** The name the selector brings into scope. */
-    val importedName: String? get() = if (isHidden) null else renamed?.takeIf { it.isA(T.IDENT) }?.text?.let(::unquoted) ?: name
+    val importedName: String?
+        get() = if (isHidden) null else renamed?.takeIf { it.isA(T.IDENT) }?.text?.let(::unquoted) ?: name
 
-    val isHidden: Boolean get() = renamed.isA(T.UNDERSCORE)
+    val isHidden: Boolean
+        get() = renamed.isA(T.UNDERSCORE)
 
-    val isWildcard: Boolean get() = nameElement == null && firstChild?.node?.elementType != T.SOFT_KEYWORD
+    val isWildcard: Boolean
+        get() = nameElement == null && firstChild?.node?.elementType != T.SOFT_KEYWORD
 
-    val nameElement: PsiElement? get() = firstChild?.takeIf { it.isA(T.IDENT) }
-    private val renamed: PsiElement? get() = lastChild?.takeIf { it != firstChild }
+    val nameElement: PsiElement?
+        get() = firstChild?.takeIf { it.isA(T.IDENT) }
+
+    private val renamed: PsiElement?
+        get() = lastChild?.takeIf { it != firstChild }
 
     override fun getName(): String? = nameElement?.text?.let(::unquoted)
 
@@ -374,20 +485,31 @@ class ScalaSelector(
 
 class ScalaSelectorReference(
     element: ScalaSelector,
-) : ScalaReference<ScalaSelector>(element, { element.nameElement }) {
+) : ScalaReference<ScalaSelector>(
+    element,
+    { element.nameElement },
+) {
     override fun resolveTargets(): List<PsiElement> = ScalaResolve.resolveSelector(element)
 }
 
 /** A named type: `Foo`, `a.b.Foo`, `List[Foo]`, `x.type`; the last name refers to its class. */
 class ScalaType(
     node: ASTNode,
-) : ScalaElement(node) {
+) : ScalaElement(
+    node,
+) {
     private val cachedReference = ScalaTypeReference(this)
-    val isSingleton: Boolean get() = hasToken(T.kw("type"))
-    val nameElement: PsiElement? get() = names.lastOrNull()
+    val isSingleton: Boolean
+        get() = hasToken(T.kw("type"))
 
-    val names: List<PsiElement> get() = node.getChildren(TokenSet.create(T.IDENT)).map { it.psi }
-    val path: List<String> get() = names.map { unquoted(it.text) }
+    val nameElement: PsiElement?
+        get() = names.lastOrNull()
+
+    val names: List<PsiElement>
+        get() = node.getChildren(TokenSet.create(T.IDENT)).map { it.psi }
+
+    val path: List<String>
+        get() = names.map { unquoted(it.text) }
 
     override fun getReference(): PsiReference? = cachedReference.takeIf { nameElement != null }
 
@@ -396,13 +518,18 @@ class ScalaType(
 
 class ScalaTypeAlias(
     node: ASTNode,
-) : ScalaNamed(node) {
-    val aliased: ScalaType? get() = children.firstNotNullOfOrNull { it as? ScalaType }
+) : ScalaNamed(
+    node,
+) {
+    val aliased: ScalaType?
+        get() = children.firstNotNullOfOrNull { it as? ScalaType }
 }
 
 class ScalaTypeParam(
     node: ASTNode,
-) : ScalaNamed(node) {
+) : ScalaNamed(
+    node,
+) {
     override fun getNameIdentifier(): PsiElement? = node.findChildByType(T.IDENT)?.psi
 
     override fun getUseScope(): SearchScope = localUseScope(parent?.parent) ?: super.getUseScope()
@@ -410,28 +537,31 @@ class ScalaTypeParam(
 
 class ScalaTypeReference(
     element: ScalaType,
-) : ScalaReference<ScalaType>(element, { element.nameElement }) {
+) : ScalaReference<ScalaType>(
+    element,
+    { element.nameElement },
+) {
     override fun resolveTargets(): List<PsiElement> = ScalaResolve.resolveType(element)
 }
 
 /** A `val` / `var`, a parameter, or a name bound by a pattern, a generator or a self type. */
 class ScalaVariable(
     node: ASTNode,
-) : ScalaNamed(node) {
+) : ScalaNamed(
+    node,
+) {
     /** What binds the name: a VAL_DECL, CASE_CLAUSE, GENERATOR or SELF_TYPE; for a parameter its function, class or lambda. */
     val binder: PsiElement?
-        get() = if (isParam) {
-            parent?.parent
-        } else {
-            generateSequence(
-                parent,
-            ) {
-                it.parent
+        get() {
+            return if (isParam) {
+                parent?.parent
+            } else {
+                generateSequence(parent) { it.parent }.firstOrNull { it.node.elementType !in PATTERN_PARTS }
             }
-                .firstOrNull { it.node.elementType !in PATTERN_PARTS }
         }
 
-    override val container: PsiElement? get() = declaration?.parent
+    override val container: PsiElement?
+        get() = declaration?.parent
 
     /** The written type, whatever its shape: its own (`x: T`) or the one of its `val`. */
     val declaredType: PsiElement?
@@ -439,15 +569,14 @@ class ScalaVariable(
 
     /** The value after `=`, of a variable declared alone. */
     val initializer: PsiElement?
-        get() = declaration
-            ?.takeIf {
-                parent == it &&
-                    it.children.count { c ->
-                        c is ScalaVariable || c.isA(E.PATTERN)
-                    } == 1
-            }
-            ?.let(::valueAfterAssign)
-    val isClassParam: Boolean get() = isParam && binder is ScalaClass
+        get() {
+            return declaration
+                ?.takeIf { parent == it && it.children.count { c -> c is ScalaVariable || c.isA(E.PATTERN) } == 1 }
+                ?.let(::valueAfterAssign)
+        }
+
+    val isClassParam: Boolean
+        get() = isParam && binder is ScalaClass
 
     /** A parameter that is also a member: `val` / `var`, or any parameter of a case class or of an enum case. */
     val isFieldParam: Boolean
@@ -457,17 +586,26 @@ class ScalaVariable(
             return owner is ScalaClass && (hasToken(T.kw("val")) || hasToken(T.kw("var")) || owner.isCase)
         }
 
-    val isMember: Boolean get() = isClassParam || declaration?.parent.declaresMembers()
+    val isMember: Boolean
+        get() = isClassParam || declaration?.parent.declaresMembers()
 
-    val isParam: Boolean get() = type == E.PARAM
-    override val isPrivate: Boolean get() = hasToken(T.kw("private")) || super.isPrivate
-    val isSelf: Boolean get() = binder.isA(E.SELF_TYPE)
+    val isParam: Boolean
+        get() = type == E.PARAM
 
-    override val modifierList: PsiElement? get() = declaration?.children?.firstOrNull { it.isA(E.MODIFIERS) }
+    override val isPrivate: Boolean
+        get() = hasToken(T.kw("private")) || super.isPrivate
 
-    private val declaration: PsiElement? get() = binder?.takeIf { it.isA(E.VAL_DECL) }
+    val isSelf: Boolean
+        get() = binder.isA(E.SELF_TYPE)
 
-    private val isPublicParam: Boolean get() = isClassParam && !isPrivate && isFieldParam
+    override val modifierList: PsiElement?
+        get() = declaration?.children?.firstOrNull { it.isA(E.MODIFIERS) }
+
+    private val declaration: PsiElement?
+        get() = binder?.takeIf { it.isA(E.VAL_DECL) }
+
+    private val isPublicParam: Boolean
+        get() = isClassParam && !isPrivate && isFieldParam
 
     /** Named arguments reach the parameters of a public function from anywhere. */
     override fun getUseScope(): SearchScope {
@@ -478,7 +616,10 @@ class ScalaVariable(
             isParam && owner is ScalaNamed && owner.node.elementType in FUNCTION_OWNERS -> owner.useScope
             isParam -> localUseScope(owner) ?: super.getUseScope()
             declaration == null -> {
-                val scopeOwner = owner?.parent.takeIf { owner.isA(E.GENERATOR) || isSelf } ?: owner
+                val scopeOwner = owner
+                    ?.parent
+                    .takeIf { owner.isA(E.GENERATOR) || isSelf }
+                    ?: owner
                 localUseScope(scopeOwner) ?: super.getUseScope()
             }
             else -> super.getUseScope()

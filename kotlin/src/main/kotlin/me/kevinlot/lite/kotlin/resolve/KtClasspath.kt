@@ -15,13 +15,13 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
-import me.kevinlot.lite.kotlin.gradle.GradleProjects
 import java.util.Optional
 import java.util.concurrent.ConcurrentHashMap
+import me.kevinlot.lite.kotlin.gradle.GradleProjects
 
 /**
- * All that comes from the classpath (JDK, Gradle jars), kept for the project and dropped when the roots or jars change.
- * Each answer, "not found" included, is computed once: each unresolved name tries the default imports.
+ * All that comes from the classpath (JDK, Gradle jars), kept for the project and dropped when the roots or jars change. Each answer, "not
+ * found" included, is computed once: each unresolved name tries the default imports.
  */
 class KtClasspath private constructor(
     private val project: Project,
@@ -30,13 +30,20 @@ class KtClasspath private constructor(
         private val KEY = Key.create<CachedValue<KtClasspath>>("lite.kt.classpath")
 
         fun of(project: Project): KtClasspath {
-            return CachedValuesManager.getManager(project).getCachedValue(project, KEY, {
-                CachedValueProvider.Result.create(
-                    KtClasspath(project),
-                    ProjectRootModificationTracker.getInstance(project),
-                    GradleProjects.getInstance(project).modificationTracker,
+            return CachedValuesManager
+                .getManager(project)
+                .getCachedValue(
+                    project,
+                    KEY,
+                    {
+                        CachedValueProvider.Result.create(
+                            KtClasspath(project),
+                            ProjectRootModificationTracker.getInstance(project),
+                            GradleProjects.getInstance(project).modificationTracker,
+                        )
+                    },
+                    false,
                 )
-            }, false)
         }
     }
 
@@ -46,8 +53,12 @@ class KtClasspath private constructor(
     /** Roots of the Gradle jars (the synthetic library is not on [JavaPsiFacade]'s classpath). */
     private val jarRoots: List<VirtualFile> by lazy {
         val jfs = JarFileSystem.getInstance()
-        GradleProjects.getInstance(project).jarUrls.mapNotNull { jfs.findFileByPath(it.removePrefix("jar://")) }
+        GradleProjects
+            .getInstance(project)
+            .jarUrls
+            .mapNotNull { jfs.findFileByPath(it.removePrefix("jar://")) }
     }
+
     private val classes = ConcurrentHashMap<String, Optional<PsiClass>>()
     private val packageDirs = ConcurrentHashMap<String, List<VirtualFile>>()
     private val jvm = ConcurrentHashMap<String, List<PsiClass>>()
@@ -76,37 +87,37 @@ class KtClasspath private constructor(
         fqName: String,
         scope: GlobalSearchScope,
     ): PsiClass? {
-        return classes.getOrPut("$scope|$fqName") { Optional.ofNullable(facade.findClass(fqName, scope) ?: jarClass(fqName)) }.orElse(null)
+        return classes
+            .getOrPut("$scope|$fqName") { Optional.ofNullable(facade.findClass(fqName, scope) ?: jarClass(fqName)) }
+            .orElse(null)
     }
 
     /** Directories of package [pkg] inside the Gradle jars. */
     fun jarDirectories(pkg: String): List<VirtualFile> {
-        return packageDirs.getOrPut(
-            pkg,
-        ) {
-            jarRoots.mapNotNull { root -> packageDirectory(root, pkg) }.filter { it.isDirectory }
-        }
+        return packageDirs.getOrPut(pkg) { jarRoots.mapNotNull { root -> packageDirectory(root, pkg) }.filter { it.isDirectory } }
     }
 
     /**
-     * JVM view of a class file. IntelliJ decompiles Kotlin-compiled classes into a Kotlin file exposing no
-     * Java classes; the Java class finder (by qualified name) always gives the JVM classes and methods.
+     * JVM view of a class file. IntelliJ decompiles Kotlin-compiled classes into a Kotlin file exposing no Java classes; the Java class
+     * finder (by qualified name) always gives the JVM classes and methods.
      */
     fun jvmClasses(vf: VirtualFile): List<PsiClass> {
         return jvm.getOrPut(
             vf.url,
         ) {
-            (psiManager.findFile(vf) as? PsiClassOwner)?.classes?.toList()?.takeIf { it.isNotEmpty() }
-            ?:
-            listOfNotNull(
-                vf
-                    .path
-                    .substringAfter("!/", "")
-                    .removeSuffix(".class")
-                    .replace('/', '.')
-                    .takeIf { it.isNotEmpty() }
-                    ?.let { facade.findClass(it, GlobalSearchScope.allScope(project)) },
-            )
+            (psiManager.findFile(vf) as? PsiClassOwner)
+                ?.classes
+                ?.toList()
+                ?.takeIf { it.isNotEmpty() }
+                ?: listOfNotNull(
+                    vf
+                        .path
+                        .substringAfter("!/", "")
+                        .removeSuffix(".class")
+                        .replace('/', '.')
+                        .takeIf { it.isNotEmpty() }
+                        ?.let { facade.findClass(it, GlobalSearchScope.allScope(project)) },
+                )
         }
     }
 
@@ -118,7 +129,9 @@ class KtClasspath private constructor(
             for (dir in jarDirectories(parts.take(split).joinToString("."))) {
                 val file = dir.findChild(names.joinToString("$") + ".class") ?: continue
                 val top = jvmClasses(file).firstOrNull() ?: continue
-                return names.drop(1).fold(top as PsiClass?) { c, n -> c?.findInnerClassByName(n, false) }
+                return names
+                    .drop(1)
+                    .fold(top as PsiClass?) { c, n -> c?.findInnerClassByName(n, false) }
             }
         }
         return null

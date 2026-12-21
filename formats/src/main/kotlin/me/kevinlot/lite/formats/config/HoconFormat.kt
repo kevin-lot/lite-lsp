@@ -18,10 +18,14 @@ import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.ranges
 
 /**
- * HOCON: `${a.b.c}` → the key, `include "x.conf"` → the file. Each segment is a name: `a.b = 1` declares `a` and `a.b`.
- * A quoted segment is one name, dots included: `a."b.c"` has two.
+ * HOCON: `${a.b.c}` → the key, `include "x.conf"` → the file. Each segment is a name: `a.b = 1` declares `a` and `a.b`. A quoted segment is
+ * one name, dots included: `a."b.c"` has two.
  */
-object Hocon : Format("Hocon", "HOCON", "conf") {
+object Hocon : Format(
+    "Hocon",
+    "HOCON",
+    "conf",
+) {
     // at most 64 parts: each part of `a.a.a.…` reads the rest of the path, and the whole path is quadratic
     private const val PATH_TAIL = """(?=(?:\.(?:[\w-]++|"[^"\n]*+")){0,63}+\s*(?:=|:|\+=|\{))"""
 
@@ -39,8 +43,8 @@ object Hocon : Format("Hocon", "HOCON", "conf") {
         Rule("""\$\{\??[^}\n]*}""", Cat.VARIABLE),
         Rule("""\binclude\b""", Cat.KEYWORD),
         Rule("""\b(?:file|url|classpath|required)(?=\()""", Cat.FUNCTION),
-        // one token per path segment, so that each one can be a name of its own
-        // start only at the start of a run: a run that fails at each of its offsets is quadratic
+        // one token per path segment, so that each one can be a name of its own start only at the start of a run: a run that fails at
+        // each of its offsets is quadratic
         Rule("""(?<![\w-])(?:[\w-]+|"[^"\n]*")$PATH_TAIL""", Cat.KEY),
         Rule(R.DQ, Cat.STRING),
         Rule("""\b(?:true|false|null|yes|no|on|off)\b""", Cat.CONSTANT),
@@ -65,13 +69,19 @@ object Hocon : Format("Hocon", "HOCON", "conf") {
                         continue
                     }
                     c == '"' && text.startsWith("\"\"\"", i) -> {
-                        i =
-                            text.indexOf("\"\"\"", i + 3).takeIf { it >= 0 }?.plus(3) ?: text.length
+                        i = text
+                            .indexOf("\"\"\"", i + 3)
+                            .takeIf { it >= 0 }
+                            ?.plus(3)
+                            ?: text.length
                         continue
                     }
                     c == '$' && i + 1 < text.length && text[i + 1] == '{' -> {
-                        i =
-                            text.indexOf('}', i).takeIf { it >= 0 }?.plus(1) ?: text.length
+                        i = text
+                            .indexOf('}', i)
+                            .takeIf { it >= 0 }
+                            ?.plus(1)
+                            ?: text.length
                         continue
                     }
                     c == '{' -> {
@@ -81,14 +91,17 @@ object Hocon : Format("Hocon", "HOCON", "conf") {
                     c == '}' -> stack.removeLastOrNull()
                     c == '"' || c.isLetterOrDigit() || c == '_' -> {
                         val path = keyPath(text, i)
-                        val m = path.lastOrNull()?.let { KEY_END.matchAt(text, it.end) }
+                        val m = path
+                            .lastOrNull()
+                            ?.let { KEY_END.matchAt(text, it.end) }
                         if (m != null) {
                             val names = stack.lastOrNull()?.takeIf { it.isNotEmpty() }?.let(::listOf).orEmpty() + path.map { it.name }
                             val parents = names.size - path.size
-                            path.indices.forEach { index ->
-                                decls +=
-                                    Decl(path[index].range, "key:" + names.take(parents + index + 1).joinToString("."))
-                            }
+                            path
+                                .indices
+                                .forEach { index ->
+                                    decls += Decl(path[index].range, "key:" + names.take(parents + index + 1).joinToString("."))
+                                }
                             val after = (m.range.first until text.length).firstOrNull { !text[it].isWhitespace() } ?: text.length
                             if (m.groupValues[1] == "{" || BLOCK_OPENERS.any { text.startsWith(it, after) }) {
                                 pendingBlock = names.joinToString(".")
@@ -97,7 +110,11 @@ object Hocon : Format("Hocon", "HOCON", "conf") {
                             continue
                         }
                         if (c == '"') {
-                            i = text.indexOf('"', i + 1).takeIf { it >= 0 }?.plus(1) ?: text.length
+                            i = text
+                                .indexOf('"', i + 1)
+                                .takeIf { it >= 0 }
+                                ?.plus(1)
+                                ?: text.length
                             continue
                         }
                     }
@@ -108,17 +125,26 @@ object Hocon : Format("Hocon", "HOCON", "conf") {
                 .findAll(text)
                 .mapNotNull { it.groups[1] }
                 .flatMap { g ->
-                    val path = SEGMENT.findAll(g.value).map { segment(it, shift = g.range.first) }.toList()
-                    path.indices.map { index ->
-                        Ref(path[index].range, listOf("key:" + path.take(index + 1).joinToString(".") { it.name }))
-                    }
+                    val path = SEGMENT
+                        .findAll(g.value)
+                        .map { segment(it, shift = g.range.first) }
+                        .toList()
+                    path
+                        .indices
+                        .map { index -> Ref(path[index].range, listOf("key:" + path.take(index + 1).joinToString(".") { it.name })) }
                 }
                 .toList()
-            val paths = INCLUDE.ranges(text).map { (r, p) -> PathLink(r, p) }.toList()
+            val paths = INCLUDE
+                .ranges(text)
+                .map { (r, p) -> PathLink(r, p) }
+                .toList()
             return Links(decls, refs, paths)
         }
 
-        /** A key is looked up where it is used, then in the included files, then in every HOCON file of the project (`reference.conf`, overrides). */
+        /**
+         * A key is looked up where it is used, then in the included files, then in every HOCON file of the project (`reference.conf`,
+         * overrides).
+         */
         override fun resolve(
             file: PsiFile,
             ref: Ref,
@@ -139,10 +165,17 @@ object Hocon : Format("Hocon", "HOCON", "conf") {
             path: String,
         ): PsiFileSystemItem? {
             val candidates = listOf(path, "$path.conf")
-            candidates.firstNotNullOfOrNull { super.resolvePath(file, it) }?.let { return it }
+            candidates
+                .firstNotNullOfOrNull { super.resolvePath(file, it) }
+                ?.let { return it }
             val suffixes = candidates.map { "/" + it.trimStart('/') }
-            val resource = Fmt.projectFiles(file.project, Hocon).firstOrNull { vf -> suffixes.any(vf.path::endsWith) } ?: return null
-            return PsiManager.getInstance(file.project).findFile(resource)
+            val resource = Fmt
+                .projectFiles(file.project, Hocon)
+                .firstOrNull { vf -> suffixes.any(vf.path::endsWith) }
+                ?: return null
+            return PsiManager
+                .getInstance(file.project)
+                .findFile(resource)
         }
     }
 
@@ -153,9 +186,7 @@ object Hocon : Format("Hocon", "HOCON", "conf") {
     ): List<Segment> {
         return generateSequence(
             SEGMENT.matchAt(text, at),
-        ) { previous ->
-            (previous.range.last + 1).takeIf { text.getOrNull(it) == '.' }?.let { SEGMENT.matchAt(text, it + 1) }
-        }
+        ) { previous -> (previous.range.last + 1).takeIf { text.getOrNull(it) == '.' }?.let { SEGMENT.matchAt(text, it + 1) } }
             .map { segment(it) }
             .toList()
     }

@@ -19,7 +19,9 @@ import me.kevinlot.lite.formats.ranges
 /** The role of a token comes from its place in the logical line, found again from the text at any offset. */
 class PropertiesLexer(
     format: Format,
-) : FmtLexer(format) {
+) : FmtLexer(
+    format,
+) {
     private var line: PropertyLine? = null
 
     override fun next(): IElementType {
@@ -52,7 +54,10 @@ class PropertiesLexer(
 
     private fun placeholderEnd(lineEnd: Int): Int? {
         if (!isPlaceholder(pos)) return null
-        return (pos + 2 until lineEnd).firstOrNull { buf[it] == '}' || buf[it] == '\n' }?.takeIf { buf[it] == '}' }?.plus(1)
+        return (pos + 2 until lineEnd)
+            .firstOrNull { buf[it] == '}' || buf[it] == '\n' }
+            ?.takeIf { buf[it] == '}' }
+            ?.plus(1)
     }
 
     private fun value(lineEnd: Int): IElementType {
@@ -65,7 +70,11 @@ class PropertiesLexer(
 }
 
 /** `.properties`, as `java.util.Properties` reads it: `${key}` → `key=` in the file or in a `.properties` file beside it. */
-object Properties : Format("Properties", "Properties", "properties") {
+object Properties : Format(
+    "Properties",
+    "Properties",
+    "properties",
+) {
     private val PLACEHOLDER = Regex("""\$\{([^}:\s]+)""")
     override val lineComment = "#"
     override val rules = emptyList<Rule>()
@@ -75,7 +84,10 @@ object Properties : Format("Properties", "Properties", "properties") {
             text: CharSequence,
             fileName: String,
         ): Links {
-            val entries = PropertyLine.all(text).filter { !it.isComment }.toList()
+            val entries = PropertyLine
+                .all(text)
+                .filter { !it.isComment }
+                .toList()
             val values = Offsets(entries.asSequence().filter { it.valueStart < it.end }.map { it.valueStart until it.end })
             return Links(
                 decls = entries
@@ -91,8 +103,10 @@ object Properties : Format("Properties", "Properties", "properties") {
 
         /** Spring profiles (`application-dev.properties`) share their keys with the files beside them. */
         override fun scope(file: PsiFile): List<PsiFile> {
-            return listOf(file) +
-                file.originalFile.containingDirectory?.files.orEmpty().filter { it != file && (it as? FmtFile)?.format == Properties }
+            return (
+                listOf(file)
+                + file.originalFile.containingDirectory?.files.orEmpty().filter { it != file && (it as? FmtFile)?.format == Properties }
+            )
         }
     }
 
@@ -114,9 +128,7 @@ internal class PropertyLine(
         fun all(text: CharSequence): Sequence<PropertyLine> {
             return generateSequence(
                 parse(text, 0, text.length),
-            ) { line ->
-                (line.end + 1).takeIf { it < text.length }?.let { parse(text, it, text.length) }
-            }
+            ) { line -> (line.end + 1).takeIf { it < text.length }?.let { parse(text, it, text.length) } }
         }
 
         /** The logical line holding [offset], which is not in a line break. */
@@ -135,7 +147,9 @@ internal class PropertyLine(
         ): Boolean {
             val breakAt = lineStart - 1
             if (breakAt < 1) return false
-            val backslashes = (breakAt - 1 downTo 0).takeWhile { text[it] == '\\' }.count()
+            val backslashes = (breakAt - 1 downTo 0)
+                .takeWhile { text[it] == '\\' }
+                .count()
             return backslashes % 2 == 1
         }
 

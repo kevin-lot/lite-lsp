@@ -8,12 +8,12 @@ import com.intellij.openapi.roots.AdditionalLibraryRootsListener
 import com.intellij.openapi.util.SimpleModificationTracker
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VirtualFile
-import org.jetbrains.annotations.TestOnly
 import java.util.concurrent.ConcurrentHashMap
+import org.jetbrains.annotations.TestOnly
 
 /**
- * The base of a [LiteEnvironment]: one state [E] for each key, which is a project root or a manifest path.
- * A key loads in the background, one load at a time, and the roots of the library [libraryId] follow each load.
+ * The base of a [LiteEnvironment]: one state [E] for each key, which is a project root or a manifest path. A key loads in the background,
+ * one load at a time, and the roots of the library [libraryId] follow each load.
  */
 abstract class LiteEnvironments<E : Any>(
     protected val project: Project,
@@ -33,6 +33,7 @@ abstract class LiteEnvironments<E : Any>(
 
     /** The keys that a load started for: a change of their manifest starts one more. */
     private val keys = ConcurrentHashMap.newKeySet<String>()
+
     protected val loaded = ConcurrentHashMap<String, E>()
     private val loads = start?.let { LiteLoads(::load, it) } ?: LiteLoads(::load)
     private var published: List<VirtualFile> = emptyList()
@@ -53,8 +54,8 @@ abstract class LiteEnvironments<E : Any>(
     ): Collection<String>
 
     /**
-     * Forgets every state, at the end of a test. The tests of a module share one project, so a state that a test set
-     * must not reach the next one.
+     * Forgets every state, at the end of a test. The tests of a module share one project, so a state that a test set must not reach the
+     * next one.
      */
     @TestOnly
     open fun clearForTests() {
@@ -126,7 +127,10 @@ abstract class LiteEnvironments<E : Any>(
             if (after !== before) publish { old, new -> LiteLibraryRoots.changed(project, libraryName, old, new, libraryId) }
             // a state that is gone covered other files (the members of a workspace): they find their own key
             if (before != null && after == null && !project.isDisposed) {
-                FileEditorManager.getInstance(project).openFiles.forEach(::ensureLoadedFor)
+                FileEditorManager
+                    .getInstance(project)
+                    .openFiles
+                    .forEach(::ensureLoadedFor)
             }
         } catch (e: Exception) {
             failed += key

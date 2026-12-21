@@ -21,15 +21,14 @@ import com.intellij.util.Alarm
 import java.beans.PropertyChangeListener
 
 /**
- * The preview of [document], in a tab called [name]. Shortly after each change, [read] makes the page again and [show]
- * displays it. The subclass calls [schedule] at the end of its `init` for the first page.
+ * The preview of [document], in a tab called [name]. Shortly after each change, [read] makes the page again and [show] displays it. The
+ * subclass calls [schedule] at the end of its `init` for the first page.
  */
 abstract class LitePreviewEditor<T>(
     private val document: Document,
     private val file: VirtualFile,
     private val name: String,
-) : UserDataHolderBase(),
-    FileEditor {
+) : UserDataHolderBase(), FileEditor {
     private companion object {
         const val CHANGE_DELAY = 300
     }
@@ -70,24 +69,28 @@ abstract class LitePreviewEditor<T>(
     /** Makes the page again after [delay] milliseconds, in place of the page that waits. A closed editor shows no page. */
     protected fun schedule(delay: Int = 0) {
         alarm.cancelAllRequests()
-        alarm.addRequest({
-            val page = read(document.immutableCharSequence)
-            ApplicationManager.getApplication().invokeLater({ show(page) }, ModalityState.any()) { alarm.isDisposed }
-        }, delay)
+        alarm.addRequest(
+            {
+                val page = read(document.immutableCharSequence)
+                ApplicationManager
+                    .getApplication()
+                    .invokeLater({ show(page) }, ModalityState.any()) { alarm.isDisposed }
+            },
+            delay,
+        )
     }
 }
 
 /**
- * The files of [fileType] open as editor + preview (the toolbar switches to one of the two). [editorTypeId] is the name
- * of this editor in the saved state of the project, [label] the one the user reads.
+ * The files of [fileType] open as editor + preview (the toolbar switches to one of the two). [editorTypeId] is the name of this editor in
+ * the saved state of the project, [label] the one the user reads.
  */
 abstract class LiteSplitEditorProvider(
     private val editorTypeId: String,
     private val fileType: FileType,
     private val label: String,
     private val preview: (Project, VirtualFile, Document) -> FileEditor,
-) : FileEditorProvider,
-    DumbAware {
+) : FileEditorProvider, DumbAware {
     override fun accept(
         project: Project,
         file: VirtualFile,

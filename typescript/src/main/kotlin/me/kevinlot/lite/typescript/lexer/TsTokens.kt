@@ -7,11 +7,14 @@ import me.kevinlot.lite.typescript.TsLanguage
 
 class TsTokenType(
     debugName: String,
-) : IElementType(debugName, TsLanguage)
+) : IElementType(
+    debugName,
+    TsLanguage,
+)
 
 /**
- * Tokens. Contextual words (`type`, `as`…) are [IDENTIFIER]; the parser makes them [SOFT_KEYWORD] where they are keywords.
- * `>` is always one token, so generics close with `>>`: the parser glues `>>`, `>=`… back.
+ * Tokens. Contextual words (`type`, `as`…) are [IDENTIFIER]; the parser makes them [SOFT_KEYWORD] where they are keywords. `>` is always
+ * one token, so generics close with `>>`: the parser glues `>>`, `>=`… back.
  */
 object TsTokens {
     val IDENTIFIER = TsTokenType("IDENTIFIER")

@@ -44,7 +44,10 @@ abstract class FmtTestCase : BasePlatformTestCase() {
         val refs = generateSequence(file.findElementAt(refOffset)) { it.parent }
             .takeWhile { it !is PsiFile }
             .flatMap { e ->
-                e.references.filter { it.rangeInElement.shiftRight(e.textRange.startOffset).containsOffset(refOffset) }.asSequence()
+                e
+                    .references
+                    .filter { it.rangeInElement.shiftRight(e.textRange.startOffset).containsOffset(refOffset) }
+                    .asSequence()
             }
             .toList()
         assertFalse("no reference at <ref>", refs.isEmpty())
@@ -71,8 +74,12 @@ abstract class FmtTestCase : BasePlatformTestCase() {
         name: String,
         text: String,
     ): Long {
-        val type = FileTypeManager.getInstance().getFileTypeByFileName(name)
-        val highlighter = EditorHighlighterFactory.getInstance().createEditorHighlighter(project, LightVirtualFile(name, type, text))
+        val type = FileTypeManager
+            .getInstance()
+            .getFileTypeByFileName(name)
+        val highlighter = EditorHighlighterFactory
+            .getInstance()
+            .createEditorHighlighter(project, LightVirtualFile(name, type, text))
         val threads = ManagementFactory.getThreadMXBean()
         val start = threads.currentThreadCpuTime
         highlighter.setText(text)

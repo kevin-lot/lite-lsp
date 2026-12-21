@@ -7,7 +7,12 @@ import me.kevinlot.lite.core.LiteFileType
 
 class RsFile(
     viewProvider: FileViewProvider,
-) : LiteFile(viewProvider, RsLanguage, RsFileType, "Rust file")
+) : LiteFile(
+    viewProvider,
+    RsLanguage,
+    RsFileType,
+    "Rust file",
+)
 
 object RsFileType : LiteFileType(
     RsLanguage,
@@ -18,7 +23,9 @@ object RsFileType : LiteFileType(
 )
 
 /** Distinct id from the official plugin ("Rust") so both can coexist on disk. */
-object RsLanguage : Language("LiteRust") {
+object RsLanguage : Language(
+    "LiteRust",
+) {
     override fun getDisplayName(): String = "Rust"
 
     override fun isCaseSensitive(): Boolean = true

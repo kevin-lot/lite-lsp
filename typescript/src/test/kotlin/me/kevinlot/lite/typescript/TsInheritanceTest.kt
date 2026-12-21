@@ -17,17 +17,16 @@ import org.junit.runners.JUnit4
 /** Supertypes and overrides: Go to Implementation, the reference of an overriding name, Find Usages and rename through the chain. */
 @RunWith(JUnit4::class)
 class TsInheritanceTest : TsTestCase() {
-    private val api =
-        """
+    private val api = """
         export interface Repo<T> {
             size: number;
             find(id: string): T;
         }
         export interface CachedRepo<T> extends Repo<T> { evict(): void; }
-        """.trimIndent()
-
-    private val impl =
         """
+        .trimIndent()
+
+    private val impl = """
         import { CachedRepo, Repo } from './api';
         export class User { id = ''; }
         export abstract class BaseRepo implements Repo<User> {
@@ -44,7 +43,8 @@ class TsInheritanceTest : TsTestCase() {
         }
         export class Holder { repos: Repo<User>[] = []; }
         export function first(repo: Repo<User>, db: DbRepo) { return repo.find('1') ?? db.find('2'); }
-        """.trimIndent()
+        """
+        .trimIndent()
 
     @Test
     fun `a name that overrides nothing has no reference`() {
@@ -70,7 +70,10 @@ class TsInheritanceTest : TsTestCase() {
     fun `click on an overriding name goes to the overridden member`() {
         setup()
         implFile()
-        myFixture.editor.caretModel.moveToOffset(myFixture.file.text.indexOf("evict") + 1)
+        myFixture
+            .editor
+            .caretModel
+            .moveToOffset(myFixture.file.text.indexOf("evict") + 1)
         val targets = GotoDeclarationAction.findAllTargetElements(project, myFixture.editor, myFixture.caretOffset)
         assertEquals(listOf("CachedRepo.evict"), targets.map(::label))
     }
@@ -113,7 +116,9 @@ class TsInheritanceTest : TsTestCase() {
         assertEquals(listOf("local"), implementations(file.type("Api")))
         assertEquals(listOf("local.run"), implementations(file.member("Api", "run")))
         assertEquals(listOf("local.name"), implementations(file.member("Api", "name")))
-        val run = PsiTreeUtil.findChildrenOfType(file, TsNamedDecl::class.java).last { it.name == "run" }
+        val run = PsiTreeUtil
+            .findChildrenOfType(file, TsNamedDecl::class.java)
+            .last { it.name == "run" }
         assertSame(file.member("Api", "run"), run.reference?.resolve())
     }
 
@@ -134,8 +139,8 @@ class TsInheritanceTest : TsTestCase() {
     fun `private members and constructors override nothing`() {
         val file = myFixture.configureByText(
             "a.ts",
-            "class A {\n  constructor() {}\n  private cache = 1;\n  #key = 1;\n}\n" +
-                "class B extends A {\n  constructor() { super(); }\n  cache = 2;\n  #key = 2;\n}\n",
+            "class A {\n  constructor() {}\n  private cache = 1;\n  #key = 1;\n}\n"
+            + "class B extends A {\n  constructor() { super(); }\n  cache = 2;\n  #key = 2;\n}\n",
         )
         assertEmpty(implementations(file.member("A", "constructor")))
         assertEmpty(implementations(file.member("A", "cache")))
@@ -148,7 +153,10 @@ class TsInheritanceTest : TsTestCase() {
     fun `rename from an override renames the whole chain`() {
         setup()
         implFile()
-        myFixture.editor.caretModel.moveToOffset(myFixture.file.text.indexOf("find(id: string): User {") + 1)
+        myFixture
+            .editor
+            .caretModel
+            .moveToOffset(myFixture.file.text.indexOf("find(id: string): User {") + 1)
         myFixture.renameElementAtCaret("get")
         assertEquals(api.replace("find", "get"), text("api.ts"))
         assertEquals(impl.replace("find", "get"), text("impl.ts"))
@@ -158,7 +166,10 @@ class TsInheritanceTest : TsTestCase() {
     fun `rename from the interface renames every override and call`() {
         setup()
         myFixture.configureFromTempProjectFile("api.ts")
-        myFixture.editor.caretModel.moveToOffset(myFixture.file.text.indexOf("find") + 1)
+        myFixture
+            .editor
+            .caretModel
+            .moveToOffset(myFixture.file.text.indexOf("find") + 1)
         myFixture.renameElementAtCaret("get")
         assertEquals(api.replace("find", "get"), text("api.ts"))
         assertEquals(impl.replace("find", "get"), text("impl.ts"))
@@ -182,7 +193,8 @@ class TsInheritanceTest : TsTestCase() {
     fun `static and instance members do not override each other`() {
         val file = myFixture.configureByText(
             "a.ts",
-            "class A {\n  static make() {}\n  make() {}\n}\nclass B extends A {\n  static make() {}\n}\nclass C extends A {\n  make() {}\n}\n",
+            "class A {\n  static make() {}\n  make() {}\n}\nclass B extends A {\n  static make() {}\n}\nclass C extends A {\n  make() "
+            + "{}\n}\n",
         )
         assertEquals(listOf("B.make"), implementations(file.member("A", "make", 0)))
         assertEquals(listOf("C.make"), implementations(file.member("A", "make", 1)))
@@ -193,10 +205,16 @@ class TsInheritanceTest : TsTestCase() {
     @Test
     fun `usages of a base member include its overrides`() {
         val file = setup()
-        val usages = ReferencesSearch.search(file.member("Repo", "find")).findAll().map { it.element }
+        val usages = ReferencesSearch
+            .search(file.member("Repo", "find"))
+            .findAll()
+            .map { it.element }
         assertEquals(listOf("BaseRepo.find", "MemoryRepo.find"), usages.filterIsInstance<TsNamedDecl>().map(::label).sorted())
         assertEquals(listOf("repo.find"), usages.filter { it !is TsNamedDecl }.map { it.text })
-        val overrides = ReferencesSearch.search(implFile().member("BaseRepo", "find")).findAll().map { it.element }
+        val overrides = ReferencesSearch
+            .search(implFile().member("BaseRepo", "find"))
+            .findAll()
+            .map { it.element }
         assertEquals(listOf("DbRepo.find"), overrides.filterIsInstance<TsNamedDecl>().map(::label))
     }
 
@@ -211,7 +229,11 @@ class TsInheritanceTest : TsTestCase() {
     }
 
     private fun overridden(member: PsiElement): List<String> {
-        return (member.reference as? PsiPolyVariantReference)?.multiResolve(false).orEmpty().mapNotNull { it.element }.map(::label)
+        return (member.reference as? PsiPolyVariantReference)
+            ?.multiResolve(false)
+            .orEmpty()
+            .mapNotNull { it.element }
+            .map(::label)
     }
 
     private fun setup(): PsiFile {

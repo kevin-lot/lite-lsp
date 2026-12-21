@@ -4,10 +4,12 @@ import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.CachedValue
+import java.util.concurrent.ConcurrentHashMap
 import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.rust.RsFile
 import me.kevinlot.lite.rust.psi.RS_PATS
+import me.kevinlot.lite.rust.psi.RsElementTypes as T
 import me.kevinlot.lite.rust.psi.RsFieldLookup
 import me.kevinlot.lite.rust.psi.RsMethodCall
 import me.kevinlot.lite.rust.psi.RsModDeclItem
@@ -23,8 +25,6 @@ import me.kevinlot.lite.rust.psi.elementType
 import me.kevinlot.lite.rust.psi.selfParameter
 import me.kevinlot.lite.rust.psi.traitPath
 import me.kevinlot.lite.rust.types.RsTypes
-import java.util.concurrent.ConcurrentHashMap
-import me.kevinlot.lite.rust.psi.RsElementTypes as T
 
 private val ALL = setOf(Ns.TYPES, Ns.VALUES, Ns.MACROS)
 
@@ -33,11 +33,15 @@ private val VALUES = setOf(Ns.VALUES)
 private val MACROS = setOf(Ns.MACROS)
 
 /** Rust namespaces: a name can denote a type/module, a value, or a macro. */
-enum class Ns { TYPES, VALUES, MACROS }
+enum class Ns {
+    TYPES,
+    VALUES,
+    MACROS,
+}
 
 /**
- * Name resolution: lexical scopes, modules, `use`, enum variants, `impl` items, extern crates and the std prelude.
- * No macro expansion, `cfg` or visibility, to stay light: when several candidates remain, all are returned.
+ * Name resolution: lexical scopes, modules, `use`, enum variants, `impl` items, extern crates and the std prelude. No macro expansion,
+ * `cfg` or visibility, to stay light: when several candidates remain, all are returned.
  */
 object NameResolver {
     private val INDEX_KEY = Key.create<CachedValue<ModIndex>>("lite.rs.index")
@@ -84,33 +88,43 @@ object NameResolver {
         return all.filter { it.name == name && resolvePatBinding(it).isEmpty() }
     }
 
-    fun fieldName(field: PsiElement): String? = when (field.elementType) {
-        T.NAMED_FIELD_DECL -> (field as RsNamedElement).name
-        T.TUPLE_FIELD_DECL -> field.parent?.takeIf { it.isA(T.TUPLE_FIELDS) }?.children(T.TUPLE_FIELD_DECL)?.indexOf(field)?.toString()
-        else -> null
+    fun fieldName(field: PsiElement): String? {
+        return when (field.elementType) {
+            T.NAMED_FIELD_DECL -> (field as RsNamedElement).name
+            T.TUPLE_FIELD_DECL -> field.parent?.takeIf { it.isA(T.TUPLE_FIELDS) }?.children(T.TUPLE_FIELD_DECL)?.indexOf(field)?.toString()
+            else -> null
+        }
     }
 
-    fun fieldsOf(e: PsiElement): List<PsiElement> = when (e.elementType) {
-        T.STRUCT_ITEM, T.ENUM_VARIANT -> {
-            e.child(T.BLOCK_FIELDS)?.children(T.NAMED_FIELD_DECL) ?: e.child(T.TUPLE_FIELDS)?.children(T.TUPLE_FIELD_DECL).orEmpty()
+    fun fieldsOf(e: PsiElement): List<PsiElement> {
+        return when (e.elementType) {
+            T.STRUCT_ITEM,
+            T.ENUM_VARIANT -> {
+                e
+                    .child(T.BLOCK_FIELDS)
+                    ?.children(T.NAMED_FIELD_DECL)
+                    ?: e.child(T.TUPLE_FIELDS)?.children(T.TUPLE_FIELD_DECL).orEmpty()
+            }
+            T.TYPE_ALIAS -> guarded { RsTypes.typeTargetsOfChild(e).flatMap { fieldsOf(it) } }
+            else -> emptyList()
         }
-        T.TYPE_ALIAS -> guarded { RsTypes.typeTargetsOfChild(e).flatMap { fieldsOf(it) } }
-        else -> emptyList()
     }
 
     /**
-     * All impl blocks whose self type resolves to [type]. The part found in libraries is memoized
-     * for the session; impls written in the project are memoized until the next edit.
+     * All impl blocks whose self type resolves to [type]. The part found in libraries is memoized for the session; impls written in the
+     * project are memoized until the next edit.
      */
     fun implsOf(
         type: PsiElement,
         typeName: String = (type as RsNamedElement).name.orEmpty(),
     ): List<PsiElement> {
         fun matching(library: Boolean?): List<PsiElement> {
-            return RsImplIndex.find(type.project, typeName, library).filter { impl ->
-                val targets = RsTypes.typeTargetsOfChild(impl)
-                targets.isEmpty() || type in targets
-            }
+            return RsImplIndex
+                .find(type.project, typeName, library)
+                .filter { impl ->
+                    val targets = RsTypes.typeTargetsOfChild(impl)
+                    targets.isEmpty() || type in targets
+                }
         }
         if (!ModuleTree.isLibrary(type)) return ModuleTree.cached(type, IMPLS_KEY) { matching(library = null) }
         val lib = ModuleTree.cached(type, LIB_IMPLS_KEY) { matching(library = true) }
@@ -118,8 +132,8 @@ object NameResolver {
     }
 
     /**
-     * Walks scopes outward from [place]: blocks (bindings, local items), closures, match arms,
-     * `for`/`if let`/`while let`, generic parameters, then the module, extern crates and prelude.
+     * Walks scopes outward from [place]: blocks (bindings, local items), closures, match arms, `for`/`if let`/`while let`, generic
+     * parameters, then the module, extern crates and prelude.
      */
     fun lexical(
         name: String,
@@ -136,26 +150,41 @@ object NameResolver {
             val local: List<PsiElement> = when (cur.elementType) {
                 T.BLOCK -> blockScope(cur, prev, name, ns, values)
                 T.FUNCTION -> {
-                    val params = cur.child(T.VALUE_PARAMETER_LIST).takeIf { values && prev.isA(T.BLOCK) }
+                    val params = cur
+                        .child(T.VALUE_PARAMETER_LIST)
+                        .takeIf { values && prev.isA(T.BLOCK) }
                     paramBindings(params, name) + typeParams(cur, name)
                 }
                 T.LAMBDA_EXPR -> {
-                    val params = cur.child(T.VALUE_PARAMETER_LIST).takeIf { values && prev != it }
+                    val params = cur
+                        .child(T.VALUE_PARAMETER_LIST)
+                        .takeIf { values && prev != it }
                     paramBindings(params, name)
                 }
                 T.MATCH_ARM -> {
-                    val pat = cur.child(RS_PATS).takeIf { values && prev != it }
+                    val pat = cur
+                        .child(RS_PATS)
+                        .takeIf { values && prev != it }
                     bindings(pat, name)
                 }
                 T.FOR_EXPR -> {
-                    val pat = cur.child(RS_PATS).takeIf { values && prev == cur.child(T.BLOCK) }
+                    val pat = cur
+                        .child(RS_PATS)
+                        .takeIf { values && prev == cur.child(T.BLOCK) }
                     bindings(pat, name)
                 }
-                T.IF_EXPR, T.WHILE_EXPR -> {
-                    val cond = cur.child(T.CONDITION).takeIf { values && prev == cur.child(T.BLOCK) }
+                T.IF_EXPR,
+                T.WHILE_EXPR -> {
+                    val cond = cur
+                        .child(T.CONDITION)
+                        .takeIf { values && prev == cur.child(T.BLOCK) }
                     condBindings(cond, name)
                 }
-                T.IMPL_ITEM, T.TRAIT_ITEM, T.STRUCT_ITEM, T.ENUM_ITEM, T.TYPE_ALIAS -> typeParams(cur, name)
+                T.IMPL_ITEM,
+                T.TRAIT_ITEM,
+                T.STRUCT_ITEM,
+                T.ENUM_ITEM,
+                T.TYPE_ALIAS -> typeParams(cur, name)
                 T.MOD_ITEM -> return moduleAndPrelude(cur, name, ns)
                 else -> emptyList()
             }
@@ -176,8 +205,10 @@ object NameResolver {
         return when (target.elementType) {
             T.MOD_ITEM -> moduleScope(target, name, ns)
             T.ENUM_ITEM -> {
-                target.child(T.ENUM_BODY)?.children(T.ENUM_VARIANT).orEmpty().filter { (it as RsNamedElement).name == name } +
-                    associated(target, name)
+                (
+                    target.child(T.ENUM_BODY)?.children(T.ENUM_VARIANT).orEmpty().filter { (it as RsNamedElement).name == name }
+                    + associated(target, name)
+                )
             }
             T.TRAIT_ITEM -> traitMembers(target, name)
             T.STRUCT_ITEM -> associated(target, name)
@@ -190,8 +221,8 @@ object NameResolver {
     }
 
     /**
-     * All that [name] means in module [mod] (items, imports, globs), memoized per module. During a glob prefix, globs are left out.
-     * That partial result is not memoized: else each prefix reads the next glob, deeper each time (web-sys has 1700 globs).
+     * All that [name] means in module [mod] (items, imports, globs), memoized per module. During a glob prefix, globs are left out. That
+     * partial result is not memoized: else each prefix reads the next glob, deeper each time (web-sys has 1700 globs).
      */
     fun moduleScope(
         mod: PsiElement,
@@ -217,36 +248,57 @@ object NameResolver {
         }
     }
 
-    fun nsOf(path: RsPath): Set<Ns> = when (path.parent.elementType) {
-        T.MACRO_CALL -> MACROS
-        T.PATH, T.PATH_TYPE, T.TRAIT_REF, T.TYPE_QUAL -> TYPES
-        T.PATH_EXPR, T.PAT_TUPLE_STRUCT -> VALUES
-        T.STRUCT_LITERAL, T.PAT_STRUCT -> TYPES
-        T.USE_SPECK -> nsOfUsePath(path.parent)
-        else -> ALL
+    fun nsOf(path: RsPath): Set<Ns> {
+        return when (path.parent.elementType) {
+            T.MACRO_CALL -> MACROS
+            T.PATH,
+            T.PATH_TYPE,
+            T.TRAIT_REF,
+            T.TYPE_QUAL -> TYPES
+            T.PATH_EXPR,
+            T.PAT_TUPLE_STRUCT -> VALUES
+            T.STRUCT_LITERAL,
+            T.PAT_STRUCT -> TYPES
+            T.USE_SPECK -> nsOfUsePath(path.parent)
+            else -> ALL
+        }
     }
 
     fun nsOfElement(e: PsiElement): Set<Ns> {
         if (e is RsFile) return TYPES
         return when (e.elementType) {
-            T.MACRO, T.MACRO_2 -> MACROS
+            T.MACRO,
+            T.MACRO_2 -> MACROS
             T.STRUCT_ITEM -> nsOfStruct(e)
             T.ENUM_VARIANT -> setOf(Ns.TYPES, Ns.VALUES)
-            T.ENUM_ITEM, T.TRAIT_ITEM, T.TYPE_ALIAS, T.MOD_ITEM, T.MOD_DECL_ITEM, T.TYPE_PARAMETER, T.TRAIT_ALIAS,
-            T.EXTERN_CRATE_ITEM,
-            -> TYPES
+            T.ENUM_ITEM,
+            T.TRAIT_ITEM,
+            T.TYPE_ALIAS,
+            T.MOD_ITEM,
+            T.MOD_DECL_ITEM,
+            T.TYPE_PARAMETER,
+            T.TRAIT_ALIAS,
+            T.EXTERN_CRATE_ITEM -> TYPES
             else -> VALUES
         }
     }
 
     /** Syntactic qualifier, or the enclosing `use a::{…}` prefix for the first segment inside a group. */
     fun qualifierOf(path: RsPath): RsPath? {
-        path.qualifier?.let { return it }
+        path
+            .qualifier
+            ?.let { return it }
         if (path.child(T.COLONCOLON) != null || path.child(T.TYPE_QUAL) != null) return null
         var top: PsiElement = path
         while (top.parent is RsPath) top = top.parent
-        val speck = top.parent?.takeIf { it.isA(T.USE_SPECK) } ?: return null
-        val group = speck.parent?.takeIf { it.isA(T.USE_GROUP) } ?: return null
+        val speck = top
+            .parent
+            ?.takeIf { it.isA(T.USE_SPECK) }
+            ?: return null
+        val group = speck
+            .parent
+            ?.takeIf { it.isA(T.USE_GROUP) }
+            ?: return null
         return group.parent?.takeIf { it.isA(T.USE_SPECK) }?.child(T.PATH) as RsPath?
     }
 
@@ -265,11 +317,7 @@ object NameResolver {
 
     fun resolvePath(path: RsPath): List<PsiElement> {
         return guarded {
-            ModuleTree.cachedNonRecursive(
-                path,
-                PATH_KEY,
-                emptyList(),
-            ) {
+            ModuleTree.cachedNonRecursive(path, PATH_KEY, emptyList()) {
                 val ns = nsOf(path)
                 resolvePathIn(path, ns)
             }
@@ -280,7 +328,9 @@ object NameResolver {
         return guarded {
             val name = field.nameElement?.text ?: return@guarded emptyList()
             val path = field.ancestor(T.STRUCT_LITERAL)?.child(T.PATH) as RsPath? ?: return@guarded emptyList()
-            resolvePath(path).flatMap { fieldsOf(it) }.filter { fieldName(it) == name }
+            resolvePath(path)
+                .flatMap { fieldsOf(it) }
+                .filter { fieldName(it) == name }
         }
     }
 
@@ -316,10 +366,15 @@ object NameResolver {
         val stmts = block.children
         if (values) {
             // Bindings of `let` statements *before* the current one, nearest first (shadowing).
-            val idx = stmts.indexOf(prev).takeIf { it >= 0 } ?: stmts.size
+            val idx = stmts
+                .indexOf(prev)
+                .takeIf { it >= 0 }
+                ?: stmts.size
             for (i in idx - 1 downTo 0) {
                 val s = stmts[i].takeIf { it.isA(T.LET_DECL) } ?: continue
-                patBindings(s, name).takeIf { it.isNotEmpty() }?.let { return it.take(1) }
+                patBindings(s, name)
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { return it.take(1) }
             }
         }
         val out = mutableListOf<PsiElement>()
@@ -332,7 +387,10 @@ object NameResolver {
         val path = speck.child(T.PATH) as RsPath? ?: return null
         val alias = speck.child(T.ALIAS)
         if (alias?.child(T.UNDERSCORE) != null) return null
-        return alias?.child(T.IDENTIFIER)?.text ?: unaliasedName(path, path.referenceName)
+        return alias
+            ?.child(T.IDENTIFIER)
+            ?.text
+            ?: unaliasedName(path, path.referenceName)
     }
 
     /** What [entry] of a [ModIndex], bound to [name], denotes, into [out]. */
@@ -362,7 +420,11 @@ object NameResolver {
                     out += root
                     return
                 }
-                child.child(T.IDENTIFIER)?.text?.let { ModuleTree.externPrelude(root)[it] }?.let { out += it }
+                child
+                    .child(T.IDENTIFIER)
+                    ?.text
+                    ?.let { ModuleTree.externPrelude(root)[it] }
+                    ?.let { out += it }
             }
             T.MOD_DECL_ITEM -> if ((child as RsModDeclItem).name == name) out += (ModuleTree.resolveModDecl(child) ?: child)
             T.FOREIGN_MOD_ITEM -> child.children.forEach { collectFromItem(it, name, ns, out, scope) }
@@ -380,7 +442,11 @@ object NameResolver {
 
     /** The name an `extern crate` binds. */
     private fun externCrateName(item: PsiElement): String? {
-        return item.child(T.ALIAS)?.child(T.IDENTIFIER)?.text ?: item.child(T.IDENTIFIER)?.text
+        return item
+            .child(T.ALIAS)
+            ?.child(T.IDENTIFIER)
+            ?.text
+            ?: item.child(T.IDENTIFIER)?.text
     }
 
     /** What [prefix], the prefix of a glob of [scope], denotes, [scope] giving its names without its globs meanwhile. */
@@ -400,7 +466,11 @@ object NameResolver {
     private inline fun guarded(block: () -> List<PsiElement>): List<PsiElement> = GUARD.run(emptyList(), block)
 
     private fun implementedTraits(impl: PsiElement): List<PsiElement> {
-        return impl.traitPath?.let { resolvePathIn(it, TYPES) }.orEmpty().filter { it.isA(T.TRAIT_ITEM) }
+        return impl
+            .traitPath
+            ?.let { resolvePathIn(it, TYPES) }
+            .orEmpty()
+            .filter { it.isA(T.TRAIT_ITEM) }
     }
 
     private fun indexOf(mod: PsiElement): ModIndex {
@@ -437,7 +507,9 @@ object NameResolver {
                 else -> add((item as? RsNamedElement)?.name, item)
             }
         }
-        mod.children.forEach(::addItem)
+        mod
+            .children
+            .forEach(::addItem)
         return ModIndex(byName, globs)
     }
 
@@ -457,7 +529,9 @@ object NameResolver {
         place: PsiElement,
     ): List<PsiElement> {
         macrosByName(place.containingFile)[name]?.let { return it }
-        val all = RsItemNameIndex.find(place, name).filter { it.isA(T.MACRO) || it.isA(T.MACRO_2) }
+        val all = RsItemNameIndex
+            .find(place, name)
+            .filter { it.isA(T.MACRO) || it.isA(T.MACRO_2) }
         val root = crateOf(place)?.originalFile?.virtualFile?.parent?.path ?: return all
         val prefix = "$root/"
         val sameCrate = all.filter { it.containingFile.originalFile.virtualFile?.path?.startsWith(prefix) == true }
@@ -468,9 +542,7 @@ object NameResolver {
         return ModuleTree.cached(
             file,
             MACROS_KEY,
-        ) {
-            file.descendants(T.MACRO).filterIsInstance<RsNamedElement>().groupBy { it.name.orEmpty() }
-        }
+        ) { file.descendants(T.MACRO).filterIsInstance<RsNamedElement>().groupBy { it.name.orEmpty() } }
     }
 
     private fun membersNamed(
@@ -483,9 +555,13 @@ object NameResolver {
         name: String,
         ns: Set<Ns>,
     ): List<PsiElement> {
-        moduleScope(mod, name, ns).takeIf { it.isNotEmpty() }?.let { return it }
+        moduleScope(mod, name, ns)
+            .takeIf { it.isNotEmpty() }
+            ?.let { return it }
         val root = crateOf(mod) ?: return emptyList()
-        ModuleTree.externPrelude(root)[name]?.let { return listOf(it) }
+        ModuleTree
+            .externPrelude(root)[name]
+            ?.let { return listOf(it) }
         return prelude(root, name, ns)
     }
 
@@ -539,10 +615,12 @@ object NameResolver {
         qualifier: RsPath,
         name: String,
         ns: Set<Ns>,
-    ): List<PsiElement> = when (name) {
-        "self" -> resolvePathIn(qualifier, TYPES)
-        "super" -> resolvePathIn(qualifier, TYPES).mapNotNull { ModuleTree.parentOfMod(it) }
-        else -> resolvePathIn(qualifier, TYPES).flatMap { member(it, name, ns) }
+    ): List<PsiElement> {
+        return when (name) {
+            "self" -> resolvePathIn(qualifier, TYPES)
+            "super" -> resolvePathIn(qualifier, TYPES).mapNotNull { ModuleTree.parentOfMod(it) }
+            else -> resolvePathIn(qualifier, TYPES).flatMap { member(it, name, ns) }
+        }
     }
 
     /** The type and const parameters named [name] of [owner]. */
@@ -571,7 +649,10 @@ object NameResolver {
         val typeQual = path.child(T.TYPE_QUAL)
         return when {
             typeQual != null -> {
-                val owner = typeQual.traitPath?.let { resolvePathIn(it, TYPES) } ?: RsTypes.typeTargetsOfChild(typeQual)
+                val owner = typeQual
+                    .traitPath
+                    ?.let { resolvePathIn(it, TYPES) }
+                    ?: RsTypes.typeTargetsOfChild(typeQual)
                 owner.flatMap { member(it, name, ns) }
             }
             path.child(T.COLONCOLON) != null -> {
@@ -592,7 +673,9 @@ object NameResolver {
                 listOf(mod)
             }
             name == "self" -> {
-                val self = path.ancestor(T.FUNCTION)?.selfParameter
+                val self = path
+                    .ancestor(T.FUNCTION)
+                    ?.selfParameter
                 listOfNotNull(self)
             }
             name == "Self" -> selfType(path)

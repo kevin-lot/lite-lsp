@@ -45,15 +45,23 @@ sealed interface LuaFieldAccess : PsiNameIdentifierOwner {
 val LuaFieldAccess.isGlobalAccess: Boolean
     get() = (base as? LuaNameRef)?.let { it.name in GLOBAL_TABLES && LuaResolve.local(it, it.name) == null } == true
 
-val LuaFieldAccess.isGlobalDefinition: Boolean get() = isDefinitionSite && fieldName != null && isGlobalAccess
+val LuaFieldAccess.isGlobalDefinition: Boolean
+    get() = isDefinitionSite && fieldName != null && isGlobalAccess
 
 abstract class LuaReference<T : PsiElement>(
     element: T,
     range: TextRange,
-) : PsiPolyVariantReferenceBase<T>(element, range) {
+) : PsiPolyVariantReferenceBase<T>(
+    element,
+    range,
+) {
     private companion object {
         val RESOLVER = ResolveCache.PolyVariantResolver<LuaReference<*>> { ref, _ ->
-            ref.targets().distinct().map { PsiElementResolveResult(it) }.toTypedArray()
+            ref
+                .targets()
+                .distinct()
+                .map { PsiElementResolveResult(it) }
+                .toTypedArray()
         }
     }
 
@@ -62,29 +70,44 @@ abstract class LuaReference<T : PsiElement>(
     override fun getVariants(): Array<Any> = emptyArray()
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        return ResolveCache.getInstance(element.project).resolveWithCaching(this, RESOLVER, true, incompleteCode)
+        return ResolveCache
+            .getInstance(element.project)
+            .resolveWithCaching(this, RESOLVER, true, incompleteCode)
     }
 }
 
 open class LuaElement(
     node: ASTNode,
-) : ASTWrapperPsiElement(node) {
-    val type get() = node.elementType
+) : ASTWrapperPsiElement(
+    node,
+) {
+    val type
+        get() = node.elementType
 }
 
 class LuaBlock(
     node: ASTNode,
-) : LuaElement(node)
+) : LuaElement(
+    node,
+)
 
 /** `a[b]`; with a string key that reads as a name, `a["b"]`, it is the field `a.b`. */
 class LuaBracketIndex(
     node: ASTNode,
-) : LuaElement(node),
-    LuaFieldAccess {
-    override val base: PsiElement? get() = firstChild
-    override val fieldName: String? get() = key?.identifier
-    override val isDefinitionSite: Boolean get() = parent.isA(T.VAR_LIST)
-    private val key: LuaLiteral? get() = (children.getOrNull(1) as? LuaLiteral)?.takeIf { it.identifier != null }
+) : LuaElement(
+    node,
+), LuaFieldAccess {
+    override val base: PsiElement?
+        get() = firstChild
+
+    override val fieldName: String?
+        get() = key?.identifier
+
+    override val isDefinitionSite: Boolean
+        get() = parent.isA(T.VAR_LIST)
+
+    private val key: LuaLiteral?
+        get() = (children.getOrNull(1) as? LuaLiteral)?.takeIf { it.identifier != null }
 
     override fun getName(): String? = fieldName
 
@@ -92,7 +115,9 @@ class LuaBracketIndex(
 
     override fun getReference(): PsiReference? {
         val literal = key ?: return null
-        val range = literal.contentRange.shiftRight(literal.startOffsetInParent)
+        val range = literal
+            .contentRange
+            .shiftRight(literal.startOffsetInParent)
         return LuaFieldReference(this, range)
     }
 
@@ -109,19 +134,27 @@ class LuaBracketIndex(
 /** A call: `f(x)`, `o:m{…}`, `require "a.b"`. */
 class LuaCall(
     node: ASTNode,
-) : LuaElement(node) {
+) : LuaElement(
+    node,
+) {
     /** `(a, b)`, or the table or string of `f{…}` / `f"…"`. */
-    val argList: PsiElement? get() = children.firstOrNull { it.isA(T.LIST_ARGS) || it.isA(T.SINGLE_ARG) }
+    val argList: PsiElement?
+        get() = children.firstOrNull { it.isA(T.LIST_ARGS) || it.isA(T.SINGLE_ARG) }
 
-    val args: List<PsiElement> get() = argList?.children?.filter { it is LuaElement }.orEmpty()
+    val args: List<PsiElement>
+        get() = argList?.children?.filter { it is LuaElement }.orEmpty()
 
-    val callee: PsiElement? get() = firstChild
+    val callee: PsiElement?
+        get() = firstChild
 }
 
 class LuaFieldReference(
     element: LuaFieldAccess,
     range: TextRange,
-) : LuaReference<LuaFieldAccess>(element, range) {
+) : LuaReference<LuaFieldAccess>(
+    element,
+    range,
+) {
     override fun handleElementRename(newElementName: String): PsiElement = element.setName(newElementName)
 
     override fun targets() = LuaResolve.resolveField(element).filter { it != element }
@@ -129,27 +162,40 @@ class LuaFieldReference(
 
 class LuaFuncBody(
     node: ASTNode,
-) : LuaElement(node) {
-    val block: LuaBlock? get() = findChildByClass(LuaBlock::class.java)
+) : LuaElement(
+    node,
+) {
+    val block: LuaBlock?
+        get() = findChildByClass(LuaBlock::class.java)
 
-    val params: List<LuaNameDecl> get() = children.filterIsInstance<LuaNameDecl>()
+    val params: List<LuaNameDecl>
+        get() = children.filterIsInstance<LuaNameDecl>()
 }
 
 /** `a.b` / `a:b`, and the name of `function a.b()` / `function a:b()`. */
 class LuaIndexExpr(
     node: ASTNode,
-) : LuaElement(node),
-    LuaFieldAccess {
-    override val base: PsiElement? get() = firstChild
-    val field: PsiElement? get() = node.getChildren(null).lastOrNull { it.elementType == T.ID }?.psi?.takeIf { it != firstChild }
-    override val fieldName: String? get() = this.field?.text
+) : LuaElement(
+    node,
+), LuaFieldAccess {
+    override val base: PsiElement?
+        get() = firstChild
 
-    override val isDefinitionSite: Boolean get() = isFunctionName || parent.isA(T.VAR_LIST)
+    val field: PsiElement?
+        get() = node.getChildren(null).lastOrNull { it.elementType == T.ID }?.psi?.takeIf { it != firstChild }
+
+    override val fieldName: String?
+        get() = this.field?.text
+
+    override val isDefinitionSite: Boolean
+        get() = isFunctionName || parent.isA(T.VAR_LIST)
 
     /** The name of `function a.b()`. */
-    val isFunctionName: Boolean get() = type == T.CLASS_METHOD_NAME
+    val isFunctionName: Boolean
+        get() = type == T.CLASS_METHOD_NAME
 
-    val isMethod: Boolean get() = node.findChildByType(T.COLON) != null
+    val isMethod: Boolean
+        get() = node.findChildByType(T.COLON) != null
 
     override fun getName(): String? = fieldName
 
@@ -170,7 +216,9 @@ class LuaIndexExpr(
 /** A string, number, `nil`, `true`, `false` or `...`; the argument of `require` refers to its module file. */
 class LuaLiteral(
     node: ASTNode,
-) : LuaElement(node) {
+) : LuaElement(
+    node,
+) {
     private companion object {
         val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
     }
@@ -183,7 +231,8 @@ class LuaLiteral(
         }
 
     /** The value when it reads as a name: `t["name"]` is `t.name`. */
-    val identifier: String? get() = stringValue?.takeIf(IDENTIFIER::matches)
+    val identifier: String?
+        get() = stringValue?.takeIf(IDENTIFIER::matches)
 
     /** Length of the opening delimiter: 1 for a quote, `level + 2` for `[==[`. */
     val quoteLength: Int
@@ -192,26 +241,29 @@ class LuaLiteral(
             return text.indexOf('[', 1) + 1
         }
 
-    val stringValue: String? get() {
-        if (node.firstChildNode?.elementType != T.STRING) return null
-        val t = text
-        return when {
-            t.startsWith("[") -> {
-                t
-                    .substringAfter('[')
-                    .dropWhile { it == '=' }
-                    .removePrefix("[")
-                    .let { s ->
-                        val closing = s.lastIndexOf(']')
-                        val end = s.lastIndexOf(']', closing - 1).coerceAtLeast(0)
-                        s.substring(0, end)
-                    }
-                    .removePrefix("\n")
+    val stringValue: String?
+        get() {
+            if (node.firstChildNode?.elementType != T.STRING) return null
+            val t = text
+            return when {
+                t.startsWith("[") -> {
+                    t
+                        .substringAfter('[')
+                        .dropWhile { it == '=' }
+                        .removePrefix("[")
+                        .let { s ->
+                            val closing = s.lastIndexOf(']')
+                            val end = s
+                                .lastIndexOf(']', closing - 1)
+                                .coerceAtLeast(0)
+                            s.substring(0, end)
+                        }
+                        .removePrefix("\n")
+                }
+                t.length >= 2 && t.last() == t.first() -> t.substring(1, t.length - 1)
+                else -> t.drop(1)
             }
-            t.length >= 2 && t.last() == t.first() -> t.substring(1, t.length - 1)
-            else -> t.drop(1)
         }
-    }
 
     override fun getReferences(): Array<PsiReference> = LuaRequire.referenceOf(this)?.let { arrayOf(it) } ?: PsiReference.EMPTY_ARRAY
 
@@ -225,13 +277,17 @@ class LuaLiteral(
 /** A local (`local x`, `local function f`), a parameter, a loop variable or a label: visible in its scope only. */
 class LuaNameDecl(
     node: ASTNode,
-) : LuaElement(node),
-    PsiNameIdentifierOwner {
-    val isLabel get() = type == T.LABEL_STAT
+) : LuaElement(
+    node,
+), PsiNameIdentifierOwner {
+    val isLabel
+        get() = type == T.LABEL_STAT
 
-    val isLocalFunction get() = type == T.LOCAL_FUNC_DEF
+    val isLocalFunction
+        get() = type == T.LOCAL_FUNC_DEF
 
-    val isParameter get() = type == T.PARAM_NAME_DEF && parent.isA(T.FUNC_BODY)
+    val isParameter
+        get() = type == T.PARAM_NAME_DEF && parent.isA(T.FUNC_BODY)
 
     override fun getName(): String = nameIdentifier?.text.orEmpty()
 
@@ -255,21 +311,29 @@ class LuaNameDecl(
 }
 
 /**
- * A name used: a local, else a global; `goto name`: a label. Global definitions (`x = …`, `function x()`) are named
- * elements, so that Find Usages and rename start from them.
+ * A name used: a local, else a global; `goto name`: a label. Global definitions (`x = …`, `function x()`) are named elements, so that Find
+ * Usages and rename start from them.
  */
 class LuaNameRef(
     node: ASTNode,
-) : LuaElement(node),
-    PsiNameIdentifierOwner {
-    val isDefinitionSite: Boolean get() = isFunctionName || (type == T.NAME_EXPR && parent.isA(T.VAR_LIST))
-    val isFunctionName: Boolean get() = type == T.FUNC_DEF
-    val isGlobalDefinition: Boolean get() = isDefinitionSite && LuaResolve.local(this, name) == null
+) : LuaElement(
+    node,
+), PsiNameIdentifierOwner {
+    val isDefinitionSite: Boolean
+        get() = isFunctionName || (type == T.NAME_EXPR && parent.isA(T.VAR_LIST))
 
-    val isGoto: Boolean get() = type == T.GOTO_STAT
+    val isFunctionName: Boolean
+        get() = type == T.FUNC_DEF
+
+    val isGlobalDefinition: Boolean
+        get() = isDefinitionSite && LuaResolve.local(this, name) == null
+
+    val isGoto: Boolean
+        get() = type == T.GOTO_STAT
 
     /** The name token: the whole node for `x`, the name after `function` or `goto`. */
-    val nameToken: PsiElement? get() = node.findChildByType(T.ID)?.psi
+    val nameToken: PsiElement?
+        get() = node.findChildByType(T.ID)?.psi
 
     override fun getName(): String = nameToken?.text.orEmpty()
 
@@ -290,7 +354,10 @@ class LuaNameRef(
 class LuaNameReference(
     element: LuaNameRef,
     range: TextRange,
-) : LuaReference<LuaNameRef>(element, range) {
+) : LuaReference<LuaNameRef>(
+    element,
+    range,
+) {
     override fun handleElementRename(newElementName: String): PsiElement = element.setName(newElementName)
 
     /** A definition is no use of itself (Ctrl+Click on it lists its usages). */
@@ -302,7 +369,10 @@ class LuaRequireReference(
     element: LuaLiteral,
     private val module: String,
     private val dotted: Boolean,
-) : LuaReference<LuaLiteral>(element, element.contentRange) {
+) : LuaReference<LuaLiteral>(
+    element,
+    element.contentRange,
+) {
     override fun handleElementRename(newElementName: String): PsiElement {
         val replaced = when {
             !dotted -> sibling('/', newElementName)
@@ -335,23 +405,29 @@ class LuaRequireReference(
 
 class LuaTable(
     node: ASTNode,
-) : LuaElement(node)
+) : LuaElement(
+    node,
+)
 
 /** `{ name = value }` / `{ ["name"] = value }`: a field definition. */
 class LuaTableField(
     node: ASTNode,
-) : LuaElement(node),
-    PsiNameIdentifierOwner {
-    val value: PsiElement? get() {
-        if (id != null || head?.elementType == T.LBRACK) return children.lastOrNull { it is LuaElement }
-        return children.firstOrNull { it is LuaElement }
-    }
+) : LuaElement(
+    node,
+), PsiNameIdentifierOwner {
+    val value: PsiElement?
+        get() {
+            if (id != null || head?.elementType == T.LBRACK) return children.lastOrNull { it is LuaElement }
+            return children.firstOrNull { it is LuaElement }
+        }
 
     /** The first token of the field: the parser binds the `---@type` line above it to the field. */
-    private val head: ASTNode? get() = generateSequence(node.firstChildNode) { it.treeNext }.firstOrNull {
-        it.psi !is PsiComment && it.psi !is PsiWhiteSpace
-    }
-    private val id: PsiElement? get() = head?.takeIf { it.elementType == T.ID && node.findChildByType(T.ASSIGN) != null }?.psi
+    private val head: ASTNode?
+        get() = generateSequence(node.firstChildNode) { it.treeNext }.firstOrNull { it.psi !is PsiComment && it.psi !is PsiWhiteSpace }
+
+    private val id: PsiElement?
+        get() = head?.takeIf { it.elementType == T.ID && node.findChildByType(T.ASSIGN) != null }?.psi
+
     private val stringKey: LuaLiteral?
         get() = (children.firstOrNull() as? LuaLiteral)?.takeIf { head?.elementType == T.LBRACK && it.identifier != null }
 
@@ -370,23 +446,30 @@ class LuaTableField(
 }
 
 /**
- * The Lua tree: the nodes are generic ([LuaElement]); declarations and references, and the nodes resolution reads
- * (blocks, function bodies, calls, tables, literals), get a class, chosen from the element type by [create].
+ * The Lua tree: the nodes are generic ([LuaElement]); declarations and references, and the nodes resolution reads (blocks, function bodies,
+ * calls, tables, literals), get a class, chosen from the element type by [create].
  */
 object LuaPsi {
-    fun create(node: ASTNode): PsiElement = when (node.elementType) {
-        T.BLOCK -> LuaBlock(node)
-        T.FUNC_BODY -> LuaFuncBody(node)
-        T.CALL_EXPR -> LuaCall(node)
-        T.TABLE_EXPR -> LuaTable(node)
-        T.TABLE_FIELD -> LuaTableField(node)
-        T.LITERAL_EXPR -> LuaLiteral(node)
-        T.NAME_DEF, T.PARAM_NAME_DEF, T.LOCAL_FUNC_DEF, T.LABEL_STAT -> LuaNameDecl(node)
-        T.NAME_EXPR, T.FUNC_DEF, T.GOTO_STAT -> LuaNameRef(node)
-        // `a.b` and `a[b]` are both an INDEX_EXPR
-        T.INDEX_EXPR -> if (node.findChildByType(T.LBRACK) != null) LuaBracketIndex(node) else LuaIndexExpr(node)
-        T.CLASS_METHOD_NAME -> LuaIndexExpr(node)
-        else -> LuaElement(node)
+    fun create(node: ASTNode): PsiElement {
+        return when (node.elementType) {
+            T.BLOCK -> LuaBlock(node)
+            T.FUNC_BODY -> LuaFuncBody(node)
+            T.CALL_EXPR -> LuaCall(node)
+            T.TABLE_EXPR -> LuaTable(node)
+            T.TABLE_FIELD -> LuaTableField(node)
+            T.LITERAL_EXPR -> LuaLiteral(node)
+            T.NAME_DEF,
+            T.PARAM_NAME_DEF,
+            T.LOCAL_FUNC_DEF,
+            T.LABEL_STAT -> LuaNameDecl(node)
+            T.NAME_EXPR,
+            T.FUNC_DEF,
+            T.GOTO_STAT -> LuaNameRef(node)
+            // `a.b` and `a[b]` are both an INDEX_EXPR
+            T.INDEX_EXPR -> if (node.findChildByType(T.LBRACK) != null) LuaBracketIndex(node) else LuaIndexExpr(node)
+            T.CLASS_METHOD_NAME -> LuaIndexExpr(node)
+            else -> LuaElement(node)
+        }
     }
 
     /** The element types of the grammar (its `elementTypeFactory`): a block is parsed when it is read. */
@@ -395,6 +478,9 @@ object LuaPsi {
 }
 
 /** `BLOCK`, collapsed by the parser (`lazyBlock`) and parsed by it when read. */
-private object LuaBlockType : ILazyParseableElementType("BLOCK", LuaLanguage) {
+private object LuaBlockType : ILazyParseableElementType(
+    "BLOCK",
+    LuaLanguage,
+) {
     override fun createNode(text: CharSequence?): ASTNode = LazyParseableElement(this, text)
 }

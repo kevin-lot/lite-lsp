@@ -18,38 +18,51 @@ import me.kevinlot.lite.lua.upstream.LuaTypes as T
 /** Builds its own leaves: the only way to give annotation lines a PSI class without an AST factory extension. */
 class LuaCommentType(
     debugName: String,
-) : IElementType(debugName, LuaLanguage),
-    ILeafElementType {
+) : IElementType(
+    debugName,
+    LuaLanguage,
+), ILeafElementType {
     override fun createLeafNode(leafText: CharSequence): ASTNode = LuaAnnotation.leaf(this, leafText)
 }
 
 class LuaElementType(
     debugName: String,
-) : IElementType(debugName, LuaLanguage)
+) : IElementType(
+    debugName,
+    LuaLanguage,
+)
 
 class LuaFile(
     viewProvider: FileViewProvider,
-) : LiteFile(viewProvider, LuaLanguage, LuaFileType, "Lua file")
+) : LiteFile(
+    viewProvider,
+    LuaLanguage,
+    LuaFileType,
+    "Lua file",
+)
 
 /** The lexer and parser imported from EmmyLua (`tools/import_lua.py`); the PSI is [LuaPsi]. */
-class LuaParserDefinition :
-    LiteParserDefinition(
-        comments = LuaTokens.COMMENTS,
-        element = LuaPsi::create,
-        file = ::LuaFile,
-        fileNode = FILE,
-        lexer = { LuaLexer(LuaLanguageLevel.LUA54) },
-        parser = ::LuaFileParser,
-        strings = LuaTokens.STRINGS,
-    ) {
+class LuaParserDefinition : LiteParserDefinition(
+    comments = LuaTokens.COMMENTS,
+    element = LuaPsi::create,
+    file = ::LuaFile,
+    fileNode = FILE,
+    lexer = { LuaLexer(LuaLanguageLevel.LUA54) },
+    parser = ::LuaFileParser,
+    strings = LuaTokens.STRINGS,
+) {
     companion object {
-        @JvmField val FILE = IFileElementType("LITE_LUA_FILE", LuaLanguage)
+        @JvmField
+        val FILE = IFileElementType("LITE_LUA_FILE", LuaLanguage)
     }
 }
 
 class LuaTokenType(
     debugName: String,
-) : IElementType(debugName, LuaLanguage)
+) : IElementType(
+    debugName,
+    LuaLanguage,
+)
 
 object LuaFileType : LiteFileType(
     LuaLanguage,
@@ -61,7 +74,9 @@ object LuaFileType : LiteFileType(
 )
 
 /** Lua 5.1–5.4 (and LuaJIT): one language. */
-object LuaLanguage : Language("LiteLua") {
+object LuaLanguage : Language(
+    "LiteLua",
+) {
     override fun getDisplayName(): String = "Lua"
 
     private fun readResolve(): Any = LuaLanguage

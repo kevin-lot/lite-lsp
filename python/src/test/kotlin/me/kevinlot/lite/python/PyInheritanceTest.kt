@@ -20,8 +20,7 @@ import org.junit.runners.JUnit4
 /** Inheritance: Go to Implementation, an override to what it overrides, usages and rename through the overrides. */
 @RunWith(JUnit4::class)
 class PyInheritanceTest : PyTestCase() {
-    private val shapes =
-        """
+    private val shapes = """
         from abc import ABC, abstractmethod
 
         class Shape(ABC):
@@ -42,10 +41,10 @@ class PyInheritanceTest : PyTestCase() {
             def make(cls): return cls()
 
             async def load(self): pass
-        """.trimIndent() + "\n"
-
-    private val impl =
         """
+        .trimIndent() + "\n"
+
+    private val impl = """
         import pkg.shapes
         import pkg.shapes as s
         from pkg.shapes import Shape
@@ -85,7 +84,8 @@ class PyInheritanceTest : PyTestCase() {
         class Holder(Generic[Shape]):
             shape: Shape = Shape()
             def area(self): return 0
-        """.trimIndent() + "\n"
+        """
+        .trimIndent() + "\n"
 
     @Test
     fun `click on an override goes to the base member`() {
@@ -121,8 +121,7 @@ class PyInheritanceTest : PyTestCase() {
 
     @Test
     fun `implementations of a generic base and a protocol`() {
-        val code =
-            """
+        val code = """
             from typing import Generic, Protocol, TypeVar
             T = TypeVar("T")
             class Sized(Protocol):
@@ -134,7 +133,8 @@ class PyInheritanceTest : PyTestCase() {
                 def measure(self) -> int: return 1
             class Other(Generic[Box]): pass
             class Meta(metaclass=Box): pass
-            """.trimIndent()
+            """
+            .trimIndent()
         val all = declarations(code)
         assertEquals(listOf("class IntBox(Box[int], Sized)"), implementations(all.first { it.name == "Box" }))
         assertEquals(listOf("class IntBox(Box[int], Sized)"), implementations(all.first { it.name == "Sized" }))
@@ -155,8 +155,7 @@ class PyInheritanceTest : PyTestCase() {
 
     @Test
     fun `multiple inheritance`() {
-        val code =
-            """
+        val code = """
             class A:
                 def run(self): pass
             class B:
@@ -165,10 +164,13 @@ class PyInheritanceTest : PyTestCase() {
             class C(A, B):
                 def run(self): pass
                 def stop(self): pass
-            """.trimIndent()
+            """
+            .trimIndent()
         val all = declarations(code)
         val run = all.last { it.name == "run" }
-        val targets = (run.reference as PsiPolyVariantReference).multiResolve(false).mapNotNull { it.element }
+        val targets = (run.reference as PsiPolyVariantReference)
+            .multiResolve(false)
+            .mapNotNull { it.element }
         assertEquals(listOf("A", "B"), owners(targets))
         assertEquals("B", owners(listOfNotNull(all.last { it.name == "stop" }.reference?.resolve())).single())
         assertEquals(listOf("class C(A, B)"), implementations(all.first { it.name == "B" }))
@@ -194,8 +196,7 @@ class PyInheritanceTest : PyTestCase() {
 
     @Test
     fun `rename from an override renames the chain`() {
-        val before =
-            """
+        val before = """
             class A:
                 def run(self): pass
             class B(A):
@@ -207,7 +208,8 @@ class PyInheritanceTest : PyTestCase() {
             def f(a: A, c: C):
                 a.run()
                 c.run()
-            """.trimIndent()
+            """
+            .trimIndent()
         myFixture.configureByText("a.py", before)
         myFixture.renameElementAtCaret("start")
         myFixture.checkResult(before.replace("<caret>", "").replace("run", "start"))
@@ -232,14 +234,19 @@ class PyInheritanceTest : PyTestCase() {
     /** A member that overrides a library member (a venv): the rename starts from the project's member and leaves the library alone. */
     @Test
     fun `rename of an override of a library member keeps the library`() {
-        PyEnvironments.getInstance(project).setForTests(PyProjectEnv("/src/app", listOf("/src/app/.venv/site-packages")))
+        PyEnvironments
+            .getInstance(project)
+            .setForTests(PyProjectEnv("/src/app", listOf("/src/app/.venv/site-packages")))
         myFixture.addFileToProject("app/pyproject.toml", "")
         val library = myFixture.addFileToProject("app/.venv/site-packages/base.py", "class Base:\n    def run(self): pass\n")
         val venv = PsiTestUtil.addProjectLibrary(module, "venv", listOf(library.virtualFile.parent), emptyList())
         try {
             myFixture.addFileToProject("app/main.py", "from base import Base\nclass Mine(Base):\n    def run(self): pass\n")
             myFixture.configureFromTempProjectFile("app/main.py")
-            myFixture.editor.caretModel.moveToOffset(myFixture.file.text.lastIndexOf("run"))
+            myFixture
+                .editor
+                .caretModel
+                .moveToOffset(myFixture.file.text.lastIndexOf("run"))
             myFixture.renameElementAtCaret("start")
             assertEquals("class Base:\n    def run(self): pass\n", library.text)
             assertTrue(myFixture.file.text, "def start(self)" in myFixture.file.text)
@@ -251,7 +258,10 @@ class PyInheritanceTest : PyTestCase() {
     @Test
     fun `usages of a base member include its overrides`() {
         val base = setup()
-        val usages = ReferencesSearch.search(base.named("area")).findAll().map { it.element }
+        val usages = ReferencesSearch
+            .search(base.named("area"))
+            .findAll()
+            .map { it.element }
         assertEquals(listOf("Circle", "Square"), owners(usages))
         assertEquals(1, ReferencesSearch.search(base.named("sides")).findAll().size)
         assertEmpty(ReferencesSearch.search(base.named("__init__")).findAll())
@@ -262,7 +272,9 @@ class PyInheritanceTest : PyTestCase() {
     private fun implementations(element: PsiElement): List<String> = implementations(element) { it.text.substringBefore(':').trim() }
 
     private fun owners(elements: Collection<PsiElement>): List<String> {
-        return elements.map { PsiTreeUtil.getParentOfType(it, PyClass::class.java)?.name.orEmpty() }.sorted()
+        return elements
+            .map { PsiTreeUtil.getParentOfType(it, PyClass::class.java)?.name.orEmpty() }
+            .sorted()
     }
 
     private fun setup(): PsiFile {

@@ -18,8 +18,6 @@ import com.intellij.terminal.frontend.view.TerminalKeyEventsListener
 import com.intellij.terminal.frontend.view.TerminalView
 import com.jediterm.terminal.ui.JediTermWidget
 import com.jediterm.terminal.ui.TerminalPanel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.awt.AWTEvent
 import java.awt.Component
 import java.awt.KeyboardFocusManager
@@ -28,12 +26,14 @@ import java.awt.event.KeyEvent
 import java.util.Collections
 import java.util.WeakHashMap
 import javax.swing.SwingUtilities
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val LOG = Logger.getInstance(TerminalKeys::class.java)
 
 /**
- * One line for each key sent to the program of [engine]'s terminal, at the debug level: a day of terminal use sends
- * hundreds of keys, which would push out of `idea.log` the lines that a bug report needs.
+ * One line for each key sent to the program of [engine]'s terminal, at the debug level: a day of terminal use sends hundreds of keys, which
+ * would push out of `idea.log` the lines that a bug report needs.
  */
 internal fun logSent(
     engine: String,
@@ -41,18 +41,19 @@ internal fun logSent(
 ) = LOG.debug("Lite terminal keys: $engine terminal, key $keyCode sent to the program")
 
 /**
- * Takes the key from the IDE event queue, before the keymap, while a terminal has the focus. [TerminalKeysInstaller] also listens.
- * JediTerm has no listener before its encoder, and the dispatcher of a reworked terminal runs its allowed actions first.
+ * Takes the key from the IDE event queue, before the keymap, while a terminal has the focus. [TerminalKeysInstaller] also listens. JediTerm
+ * has no listener before its encoder, and the dispatcher of a reworked terminal runs its allowed actions first.
  */
 @Service(Service.Level.APP)
 class TerminalKeysDispatcher : Disposable {
     init {
         // no lock: the dispatcher reads the focus and writes to the terminal only
-        val dispatcher =
-            object : IdeEventQueue.NonLockedEventDispatcher {
-                override fun dispatch(e: AWTEvent): Boolean = e is KeyEvent && handle(e)
-            }
-        IdeEventQueue.getInstance().addDispatcher(dispatcher, this)
+        val dispatcher = object : IdeEventQueue.NonLockedEventDispatcher {
+            override fun dispatch(e: AWTEvent): Boolean = e is KeyEvent && handle(e)
+        }
+        IdeEventQueue
+            .getInstance()
+            .addDispatcher(dispatcher, this)
         LOG.info("Lite terminal keys: watching the event queue for terminals")
     }
 
@@ -82,13 +83,17 @@ class TerminalKeysDispatcher : Disposable {
         sequence: String?,
     ): Boolean {
         // in the queue a key event targets the window: the terminal is the focus owner
-        val focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner ?: return false
-        val widget = (focused as? TerminalPanel)?.let {
-            SwingUtilities.getAncestorOfClass(JediTermWidget::class.java, it) as? JediTermWidget
-        }
+        val focused = KeyboardFocusManager
+            .getCurrentKeyboardFocusManager()
+            .focusOwner
+            ?: return false
+        val widget =
+            (focused as? TerminalPanel)?.let { SwingUtilities.getAncestorOfClass(JediTermWidget::class.java, it) as? JediTermWidget }
         if (widget != null) {
             sequence?.let {
-                widget.terminalStarter?.sendString(it, true)
+                widget
+                    .terminalStarter
+                    ?.sendString(it, true)
                 logSent("classic", event.keyCode)
             }
             return true
@@ -145,7 +150,10 @@ class TerminalKeysStartup : ProjectActivity {
             LOG.info("Lite terminal keys: starting for ${project.name}")
             service<TerminalKeysDispatcher>()
             val installer = project.service<TerminalKeysInstaller>()
-            TerminalToolWindowTabsManager.getInstance(project).tabs.forEach { installer.install(it.view) }
+            TerminalToolWindowTabsManager
+                .getInstance(project)
+                .tabs
+                .forEach { installer.install(it.view) }
         }
     }
 }
@@ -159,8 +167,8 @@ object TerminalKeys {
     private val CONTROL_LETTERS = setOf(KeyEvent.VK_A, KeyEvent.VK_B, KeyEvent.VK_R, KeyEvent.VK_W)
 
     /**
-     * Whether [focused] is where the reworked terminal of [view] takes keys for its program: the content of one of its editors.
-     * A text field of the view, such as the search bar, keeps its keys.
+     * Whether [focused] is where the reworked terminal of [view] takes keys for its program: the content of one of its editors. A text
+     * field of the view, such as the search bar, keeps its keys.
      */
     fun isInput(
         focused: Component,

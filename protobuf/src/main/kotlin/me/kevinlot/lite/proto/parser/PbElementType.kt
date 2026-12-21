@@ -6,4 +6,7 @@ import me.kevinlot.lite.proto.PbLanguage
 /** Element types of the imported grammar (generated holder: PbTypes). */
 class PbElementType(
     debugName: String,
-) : IElementType(debugName, PbLanguage)
+) : IElementType(
+    debugName,
+    PbLanguage,
+)

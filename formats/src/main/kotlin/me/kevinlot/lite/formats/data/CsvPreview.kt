@@ -8,20 +8,24 @@ import com.intellij.psi.TokenType
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.table.JBTable
 import com.intellij.util.ui.JBUI
+import javax.swing.JComponent
+import javax.swing.JTable
+import javax.swing.table.DefaultTableModel
 import me.kevinlot.lite.core.LitePreviewEditor
 import me.kevinlot.lite.core.LiteSplitEditorProvider
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.CsvFileType
 import me.kevinlot.lite.formats.FmtToken
-import javax.swing.JComponent
-import javax.swing.JTable
-import javax.swing.table.DefaultTableModel
 
 /** The table side: read again (off the UI thread) shortly after each change; the first line names the columns. */
 class CsvPreviewEditor(
     file: VirtualFile,
     document: Document,
-) : LitePreviewEditor<CsvSheet>(document, file, "Table") {
+) : LitePreviewEditor<CsvSheet>(
+    document,
+    file,
+    "Table",
+) {
     private companion object {
         /** A wide file keeps fewer lines: 2 million cells of a few bytes stay small in memory. */
         const val MAX_CELLS = 2_000_000
@@ -37,6 +41,7 @@ class CsvPreviewEditor(
         autoCreateRowSorter = true
         setShowGrid(true)
     }
+
     private val scroll = JBScrollPane(table).apply { border = JBUI.Borders.empty() }
 
     init {
@@ -45,8 +50,12 @@ class CsvPreviewEditor(
 
     /** For tests: the column names, then the lines shown. */
     internal val shown: List<List<String>>
-        get() = listOf((0 until table.columnCount).map(table::getColumnName)) +
-            (0 until table.rowCount).map { row -> (0 until table.columnCount).map { table.getValueAt(row, it).toString() } }
+        get() {
+            return (
+                listOf((0 until table.columnCount).map(table::getColumnName))
+                + (0 until table.rowCount).map { row -> (0 until table.columnCount).map { table.getValueAt(row, it).toString() } }
+            )
+        }
 
     override fun getComponent(): JComponent = scroll
 
@@ -60,11 +69,17 @@ class CsvPreviewEditor(
     override fun show(page: CsvSheet) {
         val rows = page.rows
         val kept = rows.maxOfOrNull { it.size } ?: 0
-        val header = rows.firstOrNull().orEmpty()
-        val names = (0 until kept).map { header.getOrNull(it)?.takeIf(String::isNotBlank) ?: "${it + 1}" } +
-            listOfNotNull("… ${page.columns - kept} more columns".takeIf { page.columns > kept })
+        val header = rows
+            .firstOrNull()
+            .orEmpty()
+        val names = (
+            (0 until kept).map { header.getOrNull(it)?.takeIf(String::isNotBlank) ?: "${it + 1}" }
+            + listOfNotNull("… ${page.columns - kept} more columns".takeIf { page.columns > kept })
+        )
         val columns = names.size
-        val body = rows.drop(1).map { row -> Array<Any>(columns) { row.getOrNull(it).orEmpty() } }
+        val body = rows
+            .drop(1)
+            .map { row -> Array<Any>(columns) { row.getOrNull(it).orEmpty() } }
         table.model = object : DefaultTableModel(body.toTypedArray(), names.toTypedArray()) {
             override fun isCellEditable(
                 row: Int,
@@ -94,14 +109,12 @@ class CsvSheet(
 )
 
 /** CSV / TSV files open as editor + table (the toolbar switches to editor only / table only). */
-class CsvSplitEditorProvider :
-    LiteSplitEditorProvider("lite-csv-preview", CsvFileType, "CSV", {
-        _,
-        file,
-        document,
-        ->
-        CsvPreviewEditor(file, document)
-    })
+class CsvSplitEditorProvider : LiteSplitEditorProvider(
+    "lite-csv-preview",
+    CsvFileType,
+    "CSV",
+    { _, file, document -> CsvPreviewEditor(file, document) },
+)
 
 object CsvTable {
     /** The cells of the first [limit] lines; a quoted cell loses its quotes, `""` in it is one quote. */
@@ -111,8 +124,8 @@ object CsvTable {
     ): List<List<String>> = sheet(text, rowLimit = limit).rows
 
     /**
-     * The cells of at most [rowLimit] lines and [columnLimit] columns. The lines stop after the one that brings the
-     * cells to [cellLimit]: so a wide file keeps fewer lines, and the memory stays small.
+     * The cells of at most [rowLimit] lines and [columnLimit] columns. The lines stop after the one that brings the cells to [cellLimit]:
+     * so a wide file keeps fewer lines, and the memory stays small.
      */
     fun sheet(
         text: CharSequence,
@@ -149,7 +162,9 @@ object CsvTable {
 
         fun full() = rows.size >= rowLimit || cells >= cellLimit
         while (lexer.tokenType != null && !full()) {
-            val token = text.subSequence(lexer.tokenStart, lexer.tokenEnd).toString()
+            val token = text
+                .subSequence(lexer.tokenStart, lexer.tokenEnd)
+                .toString()
             when ((lexer.tokenType as? FmtToken)?.cat) {
                 Cat.PUNCT -> {
                     add(cell.orEmpty())
@@ -167,6 +182,8 @@ object CsvTable {
     private fun unquoted(raw: String): String {
         val trimmed = raw.trim()
         if (trimmed.length < 2 || !trimmed.startsWith('"') || !trimmed.endsWith('"')) return raw
-        return trimmed.substring(1, trimmed.length - 1).replace("\"\"", "\"")
+        return trimmed
+            .substring(1, trimmed.length - 1)
+            .replace("\"\"", "\"")
     }
 }

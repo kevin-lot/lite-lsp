@@ -50,14 +50,20 @@ class LogTarget(
 }
 
 /**
- * Log files: each line is one token, colored by the first level it names (`ERROR`, `level=warn`, `[info]`, `error:`).
- * The lines of a stack trace keep the level of the line they follow. Stack frames and `path:line` lead to the source.
+ * Log files: each line is one token, colored by the first level it names (`ERROR`, `level=warn`, `[info]`, `error:`). The lines of a stack
+ * trace keep the level of the line they follow. Stack frames and `path:line` lead to the source.
  */
-object Log : Format("Log", "Log", "log") {
+object Log : Format(
+    "Log",
+    "Log",
+    "log",
+) {
     private val CONTINUATION = Regex("""^(?:at |Caused by|Suppressed:|\.\.\. \d+ (?:more|common frames))""")
     private val KEYED = """\b(?:level|levelname|loglevel|lvl|severity)"?\s*[=:]\s*"?"""
-    private val STARTERS = """^(?:Exception in thread|Traceback \(most recent call last\)|thread '[^']*' panicked|panic:|""" +
-        """[\w.$]*(?:Exception|Error):)"""
+    private val STARTERS = (
+        """^(?:Exception in thread|Traceback \(most recent call last\)|thread '[^']*' panicked|panic:|"""
+        + """[\w.$]*(?:Exception|Error):)"""
+    )
     private val WORDS = listOf(
         Cat.LOG_ERROR to "ERROR|FATAL|SEVERE|CRITICAL|PANIC|ERR|EMERG|ALERT",
         Cat.LOG_WARNING to "WARN|WARNING",
@@ -68,9 +74,11 @@ object Log : Format("Log", "Log", "log") {
         .joinToString(
             "|",
         ) { (cat, words) ->
-            val starters = "|$STARTERS".takeIf { cat == Cat.LOG_ERROR }.orEmpty()
-            "(?<${cat.name.replace("_", "")}>\\b(?:$words)\\b|(?i:$KEYED(?:$words)\\b)|\\[(?i:$words)]|^(?i:$words)(?:\\[\\w+])?:$starters)"
-        }
+                val starters = "|$STARTERS"
+                    .takeIf { cat == Cat.LOG_ERROR }
+                    .orEmpty()
+                "(?<${cat.name.replace("_", "")}>\\b(?:$words)\\b|(?i:$KEYED(?:$words)\\b)|\\[(?i:$words)]|^(?i:$words)(?:\\[\\w+])?:$starters)"
+            }
         .toPattern()
 
     override val linker: Linker = LogLinks
@@ -87,10 +95,14 @@ object Log : Format("Log", "Log", "log") {
     fun level(line: CharSequence): Cat? {
         val matcher = LEVEL.matcher(line)
         if (!matcher.find()) return null
-        return WORDS.map { it.first }.firstOrNull {
-            val group = it.name.replace("_", "")
-            matcher.group(group) != null
-        }
+        return WORDS
+            .map { it.first }
+            .firstOrNull {
+                val group = it
+                    .name
+                    .replace("_", "")
+                matcher.group(group) != null
+            }
     }
 
     override fun lexer(): FmtLexer {
@@ -115,10 +127,9 @@ object Log : Format("Log", "Log", "log") {
                 endOffset: Int,
                 initialState: Int,
             ) {
-                current =
-                    lines(buffer, startOffset).firstNotNullOfOrNull { (line, indented) ->
-                        level(line) ?: Cat.LOG_LINE.takeIf { !continues(line, indented) }
-                    }
+                current = lines(buffer, startOffset).firstNotNullOfOrNull { (line, indented) ->
+                    level(line) ?: Cat.LOG_LINE.takeIf { !continues(line, indented) }
+                }
                 super.start(buffer, startOffset, endOffset, initialState)
             }
         }
@@ -129,7 +140,10 @@ object Log : Format("Log", "Log", "log") {
         buffer: CharSequence,
         offset: Int,
     ): TextRange? {
-        val end = StringUtil.lastIndexOf(buffer, '\n', 0, offset).takeIf { it >= 0 } ?: return null
+        val end = StringUtil
+            .lastIndexOf(buffer, '\n', 0, offset)
+            .takeIf { it >= 0 }
+            ?: return null
         val start = StringUtil.lastIndexOf(buffer, '\n', 0, end) + 1
         return TextRange(start, end)
     }
@@ -139,11 +153,7 @@ object Log : Format("Log", "Log", "log") {
         buffer: CharSequence,
         offset: Int,
     ): Sequence<Pair<CharSequence, Boolean>> {
-        return generateSequence(
-            above(buffer, offset),
-        ) {
-            above(buffer, it.startOffset)
-        }
+        return generateSequence(above(buffer, offset)) { above(buffer, it.startOffset) }
             .map { buffer.subSequence(it.startOffset, it.endOffset) }
             .filter { it.isNotBlank() }
             .map { it.trimStart() to it[0].isWhitespace() }
@@ -157,8 +167,8 @@ internal object LogLinks : Linker() {
     // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack
     private val JVM = Regex("""\bat (?:[\w$.@-]*/+)*+([\w$.]+)\.[\w$<>]+\((\w[\w$.-]*\.\w+):(\d+)\)""")
 
-    // The folders are one class then `/`, not a repeated group: java.util.regex takes a stack frame for each turn of a
-    // group, and a path of 5 000 folders overflowed the stack.
+    // The folders are one class then `/`, not a repeated group: java.util.regex takes a stack frame for each turn of a group, and a path of
+    // 5 000 folders overflowed the stack.
     private val PATH =
         Regex("""(?<![\w/.\\-])((?:file://)?(?:[\w@.~+/-]*/)?[\w@+-][\w@.+-]*\.[A-Za-z]\w{0,9})(?::(\d+)(?::(\d+))?|\((\d+),(\d+)\))""")
     private val PYTHON = Regex("""File "([^"\n]+)", line (\d+)""")
@@ -167,33 +177,42 @@ internal object LogLinks : Linker() {
         text: CharSequence,
         fileName: String,
     ): Links {
-        val frames = JVM.findAll(text).map { m ->
-            val file = checkNotNull(m.groups[2])
-            ref(
-                file.range.first,
-                checkNotNull(m.groups[3]).range.last + 1,
-                file.value,
-                m.groupValues[3],
-                "",
-                m.groupValues[1].substringBeforeLast('.', ""),
-            )
-        }
-        val python = PYTHON.findAll(text).map { m ->
-            val file = checkNotNull(m.groups[1])
-            ref(file.range.first, file.range.last + 1, file.value, m.groupValues[2], "", "")
-        }
+        val frames = JVM
+            .findAll(text)
+            .map { m ->
+                val file = checkNotNull(m.groups[2])
+                ref(
+                    file.range.first,
+                    checkNotNull(m.groups[3]).range.last + 1,
+                    file.value,
+                    m.groupValues[3],
+                    "",
+                    m.groupValues[1].substringBeforeLast('.', ""),
+                )
+            }
+        val python = PYTHON
+            .findAll(text)
+            .map { m ->
+                val file = checkNotNull(m.groups[1])
+                ref(file.range.first, file.range.last + 1, file.value, m.groupValues[2], "", "")
+            }
         val known = (frames + python).toList()
-        val starts = known.map { it.range.startOffset }.toSet()
-        val paths = PATH.findAll(text).filter { it.range.first !in starts }.map { m ->
-            ref(
-                m.range.first,
-                m.range.last + 1,
-                m.groupValues[1],
-                m.groupValues[2] + m.groupValues[4],
-                m.groupValues[3] + m.groupValues[5],
-                "",
-            )
-        }
+        val starts = known
+            .map { it.range.startOffset }
+            .toSet()
+        val paths = PATH
+            .findAll(text)
+            .filter { it.range.first !in starts }
+            .map { m ->
+                ref(
+                    m.range.first,
+                    m.range.last + 1,
+                    m.groupValues[1],
+                    m.groupValues[2] + m.groupValues[4],
+                    m.groupValues[3] + m.groupValues[5],
+                    "",
+                )
+            }
         return Links(refs = (known + paths).sortedBy { it.range.startOffset })
     }
 
@@ -203,17 +222,17 @@ internal object LogLinks : Linker() {
     ): List<PsiElement> {
         val (path, line, column, pkg) = ref.keys.first().split(SEPARATOR).takeIf { it.size == 4 } ?: return emptyList()
         val manager = PsiManager.getInstance(file.project)
-        return files(file, path, pkg).mapNotNull(manager::findFile).map {
-            LogTarget(it, line.toIntOrNull() ?: 1, column.toIntOrNull() ?: 1)
-        }
+        return files(file, path, pkg)
+            .mapNotNull(manager::findFile)
+            .map { LogTarget(it, line.toIntOrNull() ?: 1, column.toIntOrNull() ?: 1) }
     }
 
     /** A log names no file of its own: nothing to list beside it. */
     override fun scope(file: PsiFile): List<PsiFile> = listOf(file)
 
     /**
-     * The files [path] names: as written, from a folder above the log, else the files of the project of that name whose path
-     * ends most like it (a log is often written on another machine). A stack frame of the JVM gives the package for a path.
+     * The files [path] names: as written, from a folder above the log, else the files of the project of that name whose path ends most like
+     * it (a log is often written on another machine). A stack frame of the JVM gives the package for a path.
      */
     private fun files(
         file: PsiFile,
@@ -221,19 +240,35 @@ internal object LogLinks : Linker() {
         pkg: String,
     ): List<VirtualFile> {
         val relative = path.removePrefix("./")
-        if (path.startsWith("/")) LocalFileSystem.getInstance().findFileByPath(path)?.let { return listOf(it) }
+        if (path.startsWith("/"))
+            LocalFileSystem.getInstance().findFileByPath(path)?.let { return listOf(it) }
         val above = generateSequence(file.originalFile.virtualFile?.parent) { it.parent }
         if (pkg.isEmpty() && !path.startsWith("/")) {
-            above.firstNotNullOfOrNull { it.findFileByRelativePath(relative) }?.let { return listOf(it) }
+            above
+                .firstNotNullOfOrNull { it.findFileByRelativePath(relative) }
+                ?.let { return listOf(it) }
         }
         if (DumbService.isDumb(file.project)) return emptyList()
-        val wanted = (pkg.split('.') + relative.split('/')).filter { it.isNotEmpty() }.reversed()
+        val wanted = (pkg.split('.') + relative.split('/'))
+            .filter { it.isNotEmpty() }
+            .reversed()
         val scope = GlobalSearchScope.projectScope(file.project)
-        val named = FilenameIndex.getVirtualFilesByName(wanted.first(), scope).sortedBy { it.path }
+        val named = FilenameIndex
+            .getVirtualFilesByName(wanted.first(), scope)
+            .sortedBy { it.path }
         val scored = named.groupBy { candidate ->
-            candidate.path.split('/').reversed().zip(wanted).takeWhile { it.first == it.second }.size
+            candidate
+                .path
+                .split('/')
+                .reversed()
+                .zip(wanted)
+                .takeWhile { it.first == it.second }
+                .size
         }
-        return scored.maxByOrNull { it.key }?.value.orEmpty()
+        return scored
+            .maxByOrNull { it.key }
+            ?.value
+            .orEmpty()
     }
 
     private fun ref(

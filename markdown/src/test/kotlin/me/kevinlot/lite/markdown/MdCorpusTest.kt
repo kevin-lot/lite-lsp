@@ -17,9 +17,7 @@ class MdCorpusTest : MdTestCase() {
             dirs,
             maxBytes = Long.MAX_VALUE,
             skipped = setOf("node_modules", ".git", "target", "build"),
-        ) {
-            it.extension == "md"
-        }
+        ) { it.extension == "md" }
         var local = 0
         var resolved = 0
         val misses = mutableListOf<String>()

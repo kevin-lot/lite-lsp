@@ -50,10 +50,9 @@ class ShResolveTest : ShTestCase() {
     fun `default value declares nothing`() = unresolved(": \"\${LEVEL:-info}\"\necho \$<ref>LEVEL")
 
     @Test
-    fun `dot source relative to script`() = check(
-        "lib/common.sh" to "<def>LOG_LEVEL=info",
-        "main.sh" to ". \"$(dirname \"$0\")/lib/common.sh\"\necho \$<ref>LOG_LEVEL",
-    )
+    fun `dot source relative to script`() {
+        check("lib/common.sh" to "<def>LOG_LEVEL=info", "main.sh" to ". \"$(dirname \"$0\")/lib/common.sh\"\necho \$<ref>LOG_LEVEL")
+    }
 
     @Test
     fun `environment variable is unresolved`() = unresolved("echo \$<ref>HOME")
@@ -129,10 +128,9 @@ class ShResolveTest : ShTestCase() {
     fun `reassignment points to the first assignment`() = one("<def>COUNT=0\nfor f in *; do <ref>COUNT=1; done")
 
     @Test
-    fun `scripts sourcing each other`() = check(
-        "lib.sh" to "source ./main.sh\n<def>helper() { :; }",
-        "main.sh" to "source ./lib.sh\nsource ./lib.sh\n<ref>helper\nmissing",
-    )
+    fun `scripts sourcing each other`() {
+        check("lib.sh" to "source ./main.sh\n<def>helper() { :; }", "main.sh" to "source ./lib.sh\nsource ./lib.sh\n<ref>helper\nmissing")
+    }
 
     @Test
     fun `source path navigates`() = resolve.toFile("lib.sh", "lib.sh" to "x=1", "main.sh" to "source <ref>lib.sh")

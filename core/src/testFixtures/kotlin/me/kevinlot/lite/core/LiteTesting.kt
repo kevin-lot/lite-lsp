@@ -19,8 +19,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 
 /**
- * The editor re-lexes from the nearest token whose state is 0: lexed again from each such token, [text] must give the
- * same tokens. Returns them, for the checks a language adds.
+ * The editor re-lexes from the nearest token whose state is 0: lexed again from each such token, [text] must give the same tokens. Returns
+ * them, for the checks a language adds.
  */
 fun assertRestartsAtState0(
     text: String,
@@ -50,8 +50,10 @@ fun lex(
 ): List<LexedToken> {
     lexer.start(text, from, text.length, 0)
     return generateSequence {
-        lexer.tokenType?.let { LexedToken(it, lexer.tokenText, lexer.tokenStart, lexer.state).also { lexer.advance() } }
-    }
+            lexer
+                .tokenType
+                ?.let { LexedToken(it, lexer.tokenText, lexer.tokenStart, lexer.state).also { lexer.advance() } }
+        }
         .toList()
 }
 
@@ -63,7 +65,10 @@ fun lexed(
 ): String {
     return lex(highlighter.highlightingLexer, code)
         .mapNotNull { token ->
-            highlighter.getTokenHighlights(token.type).firstOrNull()?.let { "${token.text}:${it.externalName.removePrefix(prefix)}" }
+            highlighter
+                .getTokenHighlights(token.type)
+                .firstOrNull()
+                ?.let { "${token.text}:${it.externalName.removePrefix(prefix)}" }
         }
         .joinToString(" ")
 }
@@ -73,7 +78,9 @@ fun named(
     file: PsiFile,
     name: String,
 ): PsiElement {
-    return PsiTreeUtil.findChildrenOfType(file, PsiNameIdentifierOwner::class.java).first { it.name == name && it.nameIdentifier != null }
+    return PsiTreeUtil
+        .findChildrenOfType(file, PsiNameIdentifierOwner::class.java)
+        .first { it.name == name && it.nameIdentifier != null }
 }
 
 /** The reference of [file] that covers [offset], in the innermost element that has one. */
@@ -89,8 +96,8 @@ fun referenceAt(
 }
 
 /**
- * Marks a load of [key] as running in [loads], as a load that read the files before a change does. The function it gives
- * ends that load: a change that came meanwhile then starts the next load.
+ * Marks a load of [key] as running in [loads], as a load that read the files before a change does. The function it gives ends that load: a
+ * change that came meanwhile then starts the next load.
  */
 fun runningLoad(
     loads: LiteLoads,
@@ -99,13 +106,16 @@ fun runningLoad(
     @Suppress("UNCHECKED_CAST")
     val running = LiteLoads::class.java.getDeclaredField("running").apply { isAccessible = true }.get(loads) as MutableSet<String>
     running += key
-    val ended = LiteLoads::class.java.getDeclaredMethod("ended", String::class.java).apply { isAccessible = true }
+    val ended = LiteLoads::class
+        .java
+        .getDeclaredMethod("ended", String::class.java)
+        .apply { isAccessible = true }
     return { ended.invoke(loads, key) }
 }
 
 /**
- * What Find Usages finds for [element] in [scope] (by default the project, without its libraries), each usage as its
- * [label] (by default the name of its file), sorted.
+ * What Find Usages finds for [element] in [scope] (by default the project, without its libraries), each usage as its [label] (by default
+ * the name of its file), sorted.
  */
 fun usages(
     element: PsiElement,
@@ -122,8 +132,8 @@ data class LexedToken(
 )
 
 /**
- * What the annotators color in [code] opened as [name], in order: `text:KEY` for the keys starting with [prefix] (left
- * out) and the [others] (kept whole, a key of an embedded language).
+ * What the annotators color in [code] opened as [name], in order: `text:KEY` for the keys starting with [prefix] (left out) and the
+ * [others] (kept whole, a key of an embedded language).
  */
 fun CodeInsightTestFixture.annotated(
     name: String,

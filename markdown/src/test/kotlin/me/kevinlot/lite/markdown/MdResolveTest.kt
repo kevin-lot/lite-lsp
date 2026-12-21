@@ -17,17 +17,16 @@ class MdResolveTest : MdTestCase() {
     }
 
     @Test
-    fun `a file named like the link wins over its markdown twin`() = toFile(
-        "docs/setup",
-        "docs/setup" to "x",
-        "docs/setup.md" to "# Setup",
-        "README.md" to "[x](<ref>docs/setup)",
-    )
+    fun `a file named like the link wins over its markdown twin`() {
+        toFile("docs/setup", "docs/setup" to "x", "docs/setup.md" to "# Setup", "README.md" to "[x](<ref>docs/setup)")
+    }
 
     @Test
     fun `a longer fence holds a shorter one`() {
         val file = myFixture.configureByText("a.md", "````md\n```sh\nls\n```\n````\n# After\n")
-        val block = PsiTreeUtil.findChildrenOfType(file, MdCodeBlock::class.java).single()
+        val block = PsiTreeUtil
+            .findChildrenOfType(file, MdCodeBlock::class.java)
+            .single()
         assertEquals("md", block.info)
         assertEquals("```sh\nls\n```\n", block.codeRanges.joinToString("") { it.substring(block.text) })
         assertEquals(listOf("After"), PsiTreeUtil.findChildrenOfType(file, MdHeader::class.java).map { it.name })
@@ -46,7 +45,9 @@ class MdResolveTest : MdTestCase() {
         myFixture.addFileToProject("src/Foo.txt", "a\nb\nc\nd\n")
         myFixture.configureByText("a.md", "[x](src/Foo.txt#L<caret>3-L4)")
         myFixture.performEditorAction("GotoDeclaration")
-        val editor = FileEditorManager.getInstance(project).selectedTextEditor
+        val editor = FileEditorManager
+            .getInstance(project)
+            .selectedTextEditor
         assertEquals("Foo.txt" to 4, editor?.virtualFile?.name to editor?.caretModel?.offset)
     }
 
@@ -54,22 +55,21 @@ class MdResolveTest : MdTestCase() {
     fun `code block is injected`() {
         val file = myFixture.configureByText("a.md", "Text\n```md\n# Inner\n```\n")
         val block = PsiTreeUtil.findChildOfType(file, MdCodeBlock::class.java)!!
-        val injected = InjectedLanguageManager.getInstance(project).getInjectedPsiFiles(block)
+        val injected = InjectedLanguageManager
+            .getInstance(project)
+            .getInjectedPsiFiles(block)
         assertEquals("LiteMarkdown", injected?.firstOrNull()?.first?.language?.id)
     }
 
     @Test
-    fun `code span naming a symbol has no reference`() = noReference(
-        "src/MdLexer.kt" to "x",
-        "README.md" to "See `<ref>MdLexer` and `a.b()`.",
-    )
+    fun `code span naming a symbol has no reference`() {
+        noReference("src/MdLexer.kt" to "x", "README.md" to "See `<ref>MdLexer` and `a.b()`.")
+    }
 
     @Test
-    fun `code span naming a unique project file`() = toFile(
-        "src/deep/MdLexer.kt",
-        "src/deep/MdLexer.kt" to "x",
-        "docs/a.md" to "See `<ref>MdLexer.kt`.",
-    )
+    fun `code span naming a unique project file`() {
+        toFile("src/deep/MdLexer.kt", "src/deep/MdLexer.kt" to "x", "docs/a.md" to "See `<ref>MdLexer.kt`.")
+    }
 
     @Test
     fun `code span naming an ambiguous or missing file resolves to nothing`() {
@@ -82,18 +82,14 @@ class MdResolveTest : MdTestCase() {
     }
 
     @Test
-    fun `code span with a path from the project root`() = toFile(
-        "tools/upstream.py",
-        "tools/upstream.py" to "x",
-        "docs/deep/a.md" to "Run ``<ref>tools/upstream.py``.",
-    )
+    fun `code span with a path from the project root`() {
+        toFile("tools/upstream.py", "tools/upstream.py" to "x", "docs/deep/a.md" to "Run ``<ref>tools/upstream.py``.")
+    }
 
     @Test
-    fun `code span with a path relative to the document`() = toFile(
-        "docs/setup.md",
-        "docs/setup.md" to "# Setup",
-        "README.md" to "See `<ref>docs/setup.md`.",
-    )
+    fun `code span with a path relative to the document`() {
+        toFile("docs/setup.md", "docs/setup.md" to "# Setup", "README.md" to "See `<ref>docs/setup.md`.")
+    }
 
     @Test
     fun `code span with code has no reference`() = noReference("README.md" to "See `<ref>val a = b / c`.")
@@ -113,7 +109,9 @@ class MdResolveTest : MdTestCase() {
     @Test
     fun `fenced code block inside a block quote`() {
         val file = myFixture.configureByText("a.md", "> Note\n> ```md\n> # Inner\n>\n> [x](y.md)\n> ```\n> # After\n\n# Last\n")
-        val block = PsiTreeUtil.findChildrenOfType(file, MdCodeBlock::class.java).single()
+        val block = PsiTreeUtil
+            .findChildrenOfType(file, MdCodeBlock::class.java)
+            .single()
         assertEquals("md", block.info)
         assertEquals("# Inner\n\n[x](y.md)\n", block.codeRanges.joinToString("") { it.substring(block.text) })
         assertEquals(
@@ -125,11 +123,9 @@ class MdResolveTest : MdTestCase() {
     }
 
     @Test
-    fun `html image inside a link`() = toFile(
-        "docs/a.png",
-        "docs/a.png" to "x",
-        "README.md" to "[<img src=\"<ref>docs/a.png\">](https://example.com)",
-    )
+    fun `html image inside a link`() {
+        toFile("docs/a.png", "docs/a.png" to "x", "README.md" to "[<img src=\"<ref>docs/a.png\">](https://example.com)")
+    }
 
     @Test
     fun `html image source`() = toFile("docs/a.png", "docs/a.png" to "x", "README.md" to "<img src=\"<ref>docs/a.png\" width=\"10\">")
@@ -144,11 +140,9 @@ class MdResolveTest : MdTestCase() {
     fun `image`() = toFile("img/logo.svg", "img/logo.svg" to "<svg/>", "README.md" to "![logo](<ref>img/logo.svg)")
 
     @Test
-    fun `image inside a link`() = toFile(
-        "docs/logo.png",
-        "docs/logo.png" to "x",
-        "README.md" to "[![logo](<ref>docs/logo.png)](https://example.com) text",
-    )
+    fun `image inside a link`() {
+        toFile("docs/logo.png", "docs/logo.png" to "x", "README.md" to "[![logo](<ref>docs/logo.png)](https://example.com) text")
+    }
 
     @Test
     fun `image inside a link keeps the outer destination`() {
@@ -163,7 +157,9 @@ class MdResolveTest : MdTestCase() {
     fun `link text does not wrap over a blank line or into a block`() {
         fun destinations(text: String): List<String> {
             val file = myFixture.configureByText("a.md", text)
-            return PsiTreeUtil.findChildrenOfType(file, MdLinkDestination::class.java).map { it.dest }
+            return PsiTreeUtil
+                .findChildrenOfType(file, MdLinkDestination::class.java)
+                .map { it.dest }
         }
         assertEmpty(destinations("see [the setup\n\nguide](docs/setup.md)"))
         assertEmpty(destinations("see [the setup\n- guide](docs/setup.md)"))
@@ -172,21 +168,17 @@ class MdResolveTest : MdTestCase() {
     }
 
     @Test
-    fun `link text wrapped over two lines`() = toFile(
-        "docs/setup.md",
-        "docs/setup.md" to "# Setup",
-        "README.md" to "see [the setup\nguide](<ref>docs/setup.md)",
-    )
+    fun `link text wrapped over two lines`() {
+        toFile("docs/setup.md", "docs/setup.md" to "# Setup", "README.md" to "see [the setup\nguide](<ref>docs/setup.md)")
+    }
 
     @Test
     fun `link to a line`() = check("src/Foo.txt" to "a\nb\n<def>c\nd\n", "README.md" to "[x](src/Foo.txt#<ref>L3)")
 
     @Test
-    fun `link to a line keeps its file reference`() = toFile(
-        "src/Foo.txt",
-        "src/Foo.txt" to "a\nb\n",
-        "README.md" to "[x](<ref>src/Foo.txt#L2)",
-    )
+    fun `link to a line keeps its file reference`() {
+        toFile("src/Foo.txt", "src/Foo.txt" to "a\nb\n", "README.md" to "[x](<ref>src/Foo.txt#L2)")
+    }
 
     @Test
     fun `link to a line range`() = check("src/Foo.txt" to "a\nb\n<def>c\nd\n", "README.md" to "[x](src/Foo.txt#<ref>L3-L4)")
@@ -198,42 +190,35 @@ class MdResolveTest : MdTestCase() {
     fun `link to a setext header`() = check("README.md" to "<def>Getting Started\n-----\ntext\n\nSee [x](#<ref>getting-started).")
 
     @Test
-    fun `link to a setext header of other file`() = check(
-        "docs/setup.md" to "Intro\n=====\n\n<def>Build & Run\n---\n",
-        "README.md" to "[go](docs/setup.md#<ref>build--run)",
-    )
+    fun `link to a setext header of other file`() {
+        check("docs/setup.md" to "Intro\n=====\n\n<def>Build & Run\n---\n", "README.md" to "[go](docs/setup.md#<ref>build--run)")
+    }
 
     @Test
     fun `link to file`() = toFile("docs/setup.md", "docs/setup.md" to "# Setup", "README.md" to "See [setup](<ref>docs/setup.md).")
 
     @Test
-    fun `link to header of other file`() = check(
-        "docs/setup.md" to "# Intro\n## <def>Getting Started",
-        "README.md" to "[go](docs/setup.md#<ref>getting-started)",
-    )
+    fun `link to header of other file`() {
+        check("docs/setup.md" to "# Intro\n## <def>Getting Started", "README.md" to "[go](docs/setup.md#<ref>getting-started)")
+    }
 
     @Test
     fun `link to header of same file`() = check("README.md" to "# Intro\n## <def>Build & Run\nSee [build](#<ref>build--run).")
 
     @Test
-    fun `link to parent folder file`() = toFile(
-        "src/main.rs",
-        "src/main.rs" to "fn main() {}",
-        "docs/guide.md" to "[main](../<ref>src/main.rs)",
-    )
+    fun `link to parent folder file`() {
+        toFile("src/main.rs", "src/main.rs" to "fn main() {}", "docs/guide.md" to "[main](../<ref>src/main.rs)")
+    }
 
     @Test
-    fun `link without the markdown extension`() = toFile(
-        "docs/setup.md",
-        "docs/setup.md" to "# Setup",
-        "README.md" to "[x](<ref>docs/setup)",
-    )
+    fun `link without the markdown extension`() {
+        toFile("docs/setup.md", "docs/setup.md" to "# Setup", "README.md" to "[x](<ref>docs/setup)")
+    }
 
     @Test
-    fun `link without the markdown extension to a header`() = check(
-        "docs/setup.md" to "# <def>Setup",
-        "README.md" to "[x](docs/setup#<ref>setup)",
-    )
+    fun `link without the markdown extension to a header`() {
+        check("docs/setup.md" to "# <def>Setup", "README.md" to "[x](docs/setup#<ref>setup)")
+    }
 
     @Test
     fun `quoted fence ends with its quote`() {
@@ -249,26 +234,27 @@ class MdResolveTest : MdTestCase() {
         val file = myFixture.configureByText(
             "a.md",
             """
-            Title
-            =====
-            text
+                Title
+                =====
+                text
 
-            ---
-            Sub title
-            ---
-            - item
-            ---
-            # Atx
-            ---
-            > quote
-            ---
-            ```
-            code
-            ```
-            ---
-            | a |
-            ===
-            """.trimIndent(),
+                ---
+                Sub title
+                ---
+                - item
+                ---
+                # Atx
+                ---
+                > quote
+                ---
+                ```
+                code
+                ```
+                ---
+                | a |
+                ===
+                """
+                .trimIndent(),
         )
         val headers = PsiTreeUtil.findChildrenOfType(file, MdHeader::class.java)
         assertEquals(listOf("Title" to 1, "Sub title" to 2, "Atx" to 1), headers.map { it.name to it.level })
@@ -283,29 +269,28 @@ class MdResolveTest : MdTestCase() {
         val file = myFixture.configureByText(
             "a.md",
             """
-            ---
-            title: x
-            ---
-            # Title
-            Some *emphasis*, **strong**, ~~gone~~, `code`, snake_case_name and 2*3*4.
-            - [ ] task with [link](other.md#part) and ![img](logo.png)
-            > quote with <https://example.com> and https://example.com/path.
-            ```kotlin
-            fun main() { println("# not a header") }
-            ```
-            | a | b |
-            |---|---|
-            [ref]: https://example.com "Title"
-            ## Second
-            """.trimIndent(),
+                ---
+                title: x
+                ---
+                # Title
+                Some *emphasis*, **strong**, ~~gone~~, `code`, snake_case_name and 2*3*4.
+                - [ ] task with [link](other.md#part) and ![img](logo.png)
+                > quote with <https://example.com> and https://example.com/path.
+                ```kotlin
+                fun main() { println("# not a header") }
+                ```
+                | a | b |
+                |---|---|
+                [ref]: https://example.com "Title"
+                ## Second
+                """
+                .trimIndent(),
         )
         assertEquals(listOf("Title", "Second"), PsiTreeUtil.findChildrenOfType(file, MdHeader::class.java).map { it.name })
         assertEquals(1, PsiTreeUtil.findChildrenOfType(file, MdCodeBlock::class.java).size)
         assertEquals(
             listOf("other.md#part", "logo.png", "https://example.com"),
-            PsiTreeUtil.findChildrenOfType(file, MdLinkDestination::class.java).map {
-                it.dest
-            },
+            PsiTreeUtil.findChildrenOfType(file, MdLinkDestination::class.java).map { it.dest },
         )
         assertEquals(listOf("ref"), PsiTreeUtil.findChildrenOfType(file, MdLinkDefinition::class.java).map { it.name })
     }
@@ -319,11 +304,9 @@ class MdResolveTest : MdTestCase() {
     }
 
     @Test
-    fun `wrapped link text in a quote`() = toFile(
-        "docs/setup.md",
-        "docs/setup.md" to "# Setup",
-        "README.md" to "> see [the setup\n> guide](<ref>docs/setup.md)",
-    )
+    fun `wrapped link text in a quote`() {
+        toFile("docs/setup.md", "docs/setup.md" to "# Setup", "README.md" to "> see [the setup\n> guide](<ref>docs/setup.md)")
+    }
 
     private fun check(vararg files: Pair<String, String>) = resolve.check(*files)
 

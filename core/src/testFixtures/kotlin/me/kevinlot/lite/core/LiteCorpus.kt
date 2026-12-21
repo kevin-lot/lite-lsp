@@ -21,14 +21,19 @@ object LiteCorpus {
     val SKIPPED = setOf(".git", "node_modules")
 
     /** `LITE_SHOW` is set: the test prints its misses. */
-    val show: Boolean get() = System.getenv("LITE_SHOW") != null
+    val show: Boolean
+        get() = System.getenv("LITE_SHOW") != null
 
     /** The directories of [variable], readable while [disposable] lives; null when it is unset (the test is skipped). */
     fun dirs(
         variable: String,
         disposable: Disposable,
     ): List<File>? {
-        val dirs = System.getenv(variable)?.split(File.pathSeparator)?.map(::File) ?: return null
+        val dirs = System
+            .getenv(variable)
+            ?.split(File.pathSeparator)
+            ?.map(::File)
+            ?: return null
         dirs.forEach { VfsRootAccess.allowRootAccess(disposable, it.path) }
         return dirs
     }

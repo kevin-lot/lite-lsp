@@ -13,7 +13,10 @@ private val E = MdElementTypes
 
 class MdElementType(
     debugName: String,
-) : IElementType(debugName, MdLanguage)
+) : IElementType(
+    debugName,
+    MdLanguage,
+)
 
 /** Only what navigation and coloring need: headers, fenced code, links, link definitions, code spans, HTML tags, emphasis spans. */
 class MdParser : PsiParser {
@@ -22,6 +25,7 @@ class MdParser : PsiParser {
     }
 
     private lateinit var b: PsiBuilder
+
     private var wrapping = true
 
     override fun parse(
@@ -85,7 +89,8 @@ class MdParser : PsiParser {
     private fun inline() {
         while (!lineEnded()) {
             when (b.tokenType) {
-                T.LBRACKET, T.IMAGE_START -> link()
+                T.LBRACKET,
+                T.IMAGE_START -> link()
                 T.STRONG -> span(T.STRONG, E.STRONG)
                 T.EMPH -> span(T.EMPH, E.EMPHASIS)
                 T.STRIKE -> span(T.STRIKE, E.STRIKE)
@@ -174,7 +179,8 @@ class MdParser : PsiParser {
         b.advanceLexer()
         while (!lineEnded() && !at(marker)) {
             when (b.tokenType) {
-                T.LBRACKET, T.IMAGE_START -> link()
+                T.LBRACKET,
+                T.IMAGE_START -> link()
                 else -> token()
             }
         }
@@ -210,16 +216,15 @@ class MdParser : PsiParser {
     }
 }
 
-class MdParserDefinition :
-    LiteParserDefinition(
-        comments = T.COMMENTS,
-        element = MdPsiFactoryImpl::create,
-        file = ::MdFile,
-        fileNode = E.FILE,
-        lexer = ::MdLexer,
-        parser = ::MdParser,
-        whitespaces = T.WHITESPACES,
-    )
+class MdParserDefinition : LiteParserDefinition(
+    comments = T.COMMENTS,
+    element = MdPsiFactoryImpl::create,
+    file = ::MdFile,
+    fileNode = E.FILE,
+    lexer = ::MdLexer,
+    parser = ::MdParser,
+    whitespaces = T.WHITESPACES,
+)
 
 object MdElementTypes {
     val FILE = IFileElementType("LITE_MARKDOWN_FILE", MdLanguage)

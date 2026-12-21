@@ -15,7 +15,10 @@ class LuaRenameTest : LuaTestCase() {
         )
         myFixture.renameElementAtCaret("label")
         myFixture.checkResult("---@class Foo\n---@field label string\n\n---@param p Foo\nlocal function f(p) return p.label end\n")
-        myFixture.editor.caretModel.moveToOffset(myFixture.file.text.indexOf("p Foo") + 3)
+        myFixture
+            .editor
+            .caretModel
+            .moveToOffset(myFixture.file.text.indexOf("p Foo") + 3)
         myFixture.renameElementAtCaret("Thing")
         myFixture.checkResult("---@class Thing\n---@field label string\n\n---@param p Thing\nlocal function f(p) return p.label end\n")
     }

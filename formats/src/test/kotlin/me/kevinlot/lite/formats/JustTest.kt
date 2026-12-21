@@ -7,16 +7,20 @@ import org.junit.runners.JUnit4
 @RunWith(JUnit4::class)
 class JustTest : FmtTestCase() {
     @Test
-    fun `default that is a function call`() = assertEquals(
-        listOf("recipe:deploy", "param:deploy:target", "param:deploy:args"),
-        declared("deploy target=env('TARGET', 'dev') *args:\n    echo\n"),
-    )
+    fun `default that is a function call`() {
+        assertEquals(
+            listOf("recipe:deploy", "param:deploy:target", "param:deploy:args"),
+            declared("deploy target=env('TARGET', 'dev') *args:\n    echo\n"),
+        )
+    }
 
     @Test
-    fun `default that is a nested function call`() = assertEquals(
-        listOf("recipe:deploy", "param:deploy:target", "param:deploy:args"),
-        declared("deploy target=env('TARGET', env('FALLBACK', 'dev')) *args:\n    echo\n"),
-    )
+    fun `default that is a nested function call`() {
+        assertEquals(
+            listOf("recipe:deploy", "param:deploy:target", "param:deploy:args"),
+            declared("deploy target=env('TARGET', env('FALLBACK', 'dev')) *args:\n    echo\n"),
+        )
+    }
 
     @Test
     fun `default that is a prefixed string`() {
@@ -37,14 +41,14 @@ class JustTest : FmtTestCase() {
     }
 
     @Test
-    fun `multi-line expression`() = check(
-        "justfile" to "<def>release_flags := \"-O\"\nflags := if mode == \"debug\" {\n  \"-g\"\n} else {\n  <ref>release_flags\n}\n",
-    )
+    fun `multi-line expression`() {
+        check("justfile" to "<def>release_flags := \"-O\"\nflags := if mode == \"debug\" {\n  \"-g\"\n} else {\n  <ref>release_flags\n}\n")
+    }
 
     @Test
-    fun `recipe after a multi-line expression`() = check(
-        "justfile" to "flags := if mode == \"debug\" {\n  \"-g\" # {\n} else { \"-O\" }\n<def>build:\n    cc\ntest: <ref>build\n",
-    )
+    fun `recipe after a multi-line expression`() {
+        check("justfile" to "flags := if mode == \"debug\" {\n  \"-g\" # {\n} else { \"-O\" }\n<def>build:\n    cc\ntest: <ref>build\n")
+    }
 
     @Test
     fun `variable in a function call default`() {

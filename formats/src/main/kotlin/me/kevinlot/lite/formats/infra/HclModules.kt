@@ -25,14 +25,19 @@ fun dependencyFile(
     file: VirtualFile,
     parsed: HclFile,
 ): VirtualFile? {
-    val target =
-        parsed.stringValue(block = block, name = "config_path")?.let { resolveHclPath(expression = it, fromFile = file) } ?: return null
+    val target = parsed
+        .stringValue(block = block, name = "config_path")
+        ?.let { resolveHclPath(expression = it, fromFile = file) }
+        ?: return null
     return target.takeUnless { it.isDirectory } ?: target.findChild(TERRAGRUNT_FILE)
 }
 
 // The path of an include is resolved without following the includes: it would ask for itself, without end.
 fun includedFiles(file: VirtualFile): List<VirtualFile> {
-    val parsed = file.text()?.let(::HclFile) ?: return emptyList()
+    val parsed = file
+        .text()
+        ?.let(::HclFile)
+        ?: return emptyList()
     return parsed
         .blocks
         .filter { it.type == "include" }
@@ -48,7 +53,10 @@ fun moduleDir(
     file: VirtualFile,
     parsed: HclFile,
 ): VirtualFile? {
-    val source = parsed.stringValue(block = block, name = "source")?.let { QUOTED.find(it)?.groupValues?.get(1) } ?: return null
+    val source = parsed
+        .stringValue(block = block, name = "source")
+        ?.let { QUOTED.find(it)?.groupValues?.get(1) }
+        ?: return null
     val local = resolveHclLiteralPath(fromFile = file, path = source)?.takeIf { it.isDirectory }
     return local ?: downloadedModuleDir(file = file, name = block.labels.lastOrNull()?.first ?: return null)
 }
@@ -68,7 +76,10 @@ fun resolveHclPath(
 // The module a Terragrunt file deploys: its `terraform { source }`, or the one of a file it includes.
 fun terragruntSourceDir(file: VirtualFile): VirtualFile? {
     return (listOf(file) + includedFiles(file)).firstNotNullOfOrNull { candidate ->
-        val parsed = candidate.text()?.let(::HclFile) ?: return@firstNotNullOfOrNull null
+        val parsed = candidate
+            .text()
+            ?.let(::HclFile)
+            ?: return@firstNotNullOfOrNull null
         parsed
             .blocks
             .filter { it.type == "terraform" }
@@ -82,17 +93,18 @@ private fun downloadedModuleDir(
     file: VirtualFile,
     name: String,
 ): VirtualFile? {
-    return generateSequence(file.parent) { it.parent }.firstNotNullOfOrNull { dir ->
-        val manifest = dir.findFileByRelativePath(".terraform/modules/modules.json") ?: return@firstNotNullOfOrNull null
-        val text = LiteFiles.loadText(manifest) ?: return@firstNotNullOfOrNull null
-        runCatching { JsonParser.parseString(text).asJsonObject.getAsJsonArray("Modules") }
-            .getOrNull()
-            ?.map { it.asJsonObject }
-            ?.firstOrNull { it.get("Key")?.asString == name }
-            ?.get("Dir")
-            ?.asString
-            ?.let(dir::findFileByRelativePath)
-    }
+    return generateSequence(file.parent) { it.parent }
+        .firstNotNullOfOrNull { dir ->
+            val manifest = dir.findFileByRelativePath(".terraform/modules/modules.json") ?: return@firstNotNullOfOrNull null
+            val text = LiteFiles.loadText(manifest) ?: return@firstNotNullOfOrNull null
+            runCatching { JsonParser.parseString(text).asJsonObject.getAsJsonArray("Modules") }
+                .getOrNull()
+                ?.map { it.asJsonObject }
+                ?.firstOrNull { it.get("Key")?.asString == name }
+                ?.get("Dir")
+                ?.asString
+                ?.let(dir::findFileByRelativePath)
+        }
 }
 
 private fun findHclLiteralPath(
@@ -102,13 +114,15 @@ private fun findHclLiteralPath(
 ): VirtualFile? {
     if (isRemoteHclSource(path)) return null
     val own = fromFile.parent ?: return null
-    val root = own.takeIf { REPO_ROOT in path }?.let {
-        generateSequence(it) { dir -> dir.parent }.firstOrNull { dir ->
-            dir.findChild(".git") != null
-        }
-    }
+    val root = own
+        .takeIf { REPO_ROOT in path }
+        ?.let { generateSequence(it) { dir -> dir.parent }.firstOrNull { dir -> dir.findChild(".git") != null } }
     val readsInclude = followIncludes && (PARENT_DIR in path || PATH_FROM_INCLUDE in path)
-    val parent = fromFile.takeIf { readsInclude }?.let(::includedFiles)?.firstOrNull()?.parent
+    val parent = fromFile
+        .takeIf { readsInclude }
+        ?.let(::includedFiles)
+        ?.firstOrNull()
+        ?.parent
     val expanded = path
         .substringBefore('?')
         .replace("\${get_terragrunt_dir()}", own.path)
@@ -130,14 +144,21 @@ private fun findHclPath(
 ): VirtualFile? {
     val search = FIND_IN_PARENT.find(expression)
     if (search != null) {
-        val name = search.groupValues[1].ifEmpty { TERRAGRUNT_FILE }
+        val name = search
+            .groupValues[1]
+            .ifEmpty { TERRAGRUNT_FILE }
         return generateSequence(fromFile.parent?.parent) { it.parent }.firstNotNullOfOrNull { it.findChild(name) }
     }
-    val path = QUOTED.find(expression)?.groupValues?.get(1) ?: return null
+    val path = QUOTED
+        .find(expression)
+        ?.groupValues
+        ?.get(1)
+        ?: return null
     return findHclLiteralPath(followIncludes = followIncludes, fromFile = fromFile, path = path)
 }
 
-val VirtualFile.isTerragrunt: Boolean get() = extension == TERRAGRUNT_EXTENSION
+val VirtualFile.isTerragrunt: Boolean
+    get() = extension == TERRAGRUNT_EXTENSION
 
 // The editor's unsaved text when the file is open, its saved content otherwise.
 private fun VirtualFile.text(): CharSequence? = FileDocumentManager.getInstance().getDocument(this)?.charsSequence

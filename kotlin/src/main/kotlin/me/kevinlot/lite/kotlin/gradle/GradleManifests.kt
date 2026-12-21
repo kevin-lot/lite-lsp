@@ -12,8 +12,8 @@ import me.kevinlot.lite.core.dirs
 private val JVM = setOf("java", "kotlin", "groovy", "scala")
 
 /**
- * The build output [name] of [dir]: excluded as a whole, or, when it holds generated code (the folders [generated], and
- * [generatedTests] for test code), all but those, whose package roots become generated sources (tests).
+ * The build output [name] of [dir]: excluded as a whole, or, when it holds generated code (the folders [generated], and [generatedTests]
+ * for test code), all but those, whose package roots become generated sources (tests).
  */
 internal fun outputs(
     dir: VirtualFile,
@@ -21,9 +21,14 @@ internal fun outputs(
     generated: Set<String>,
     generatedTests: Set<String> = emptySet(),
 ): ModuleRoots {
-    val out = dir.findChild(name)?.takeIf { it.isDirectory } ?: return ModuleRoots()
+    val out = dir
+        .findChild(name)
+        ?.takeIf { it.isDirectory }
+        ?: return ModuleRoots()
     val kept = generated + generatedTests
-    val code = out.children.filter { it.isDirectory && it.name in kept }
+    val code = out
+        .children
+        .filter { it.isDirectory && it.name in kept }
     if (code.isEmpty()) return ModuleRoots(excluded = listOf(out))
     return ModuleRoots(
         excluded = out.children.filter { it.isDirectory && it.name !in kept },
@@ -33,8 +38,8 @@ internal fun outputs(
 }
 
 /**
- * The roots of a Gradle project (`build.gradle(.kts)`), as the Gradle plugin's import: its source sets, the folders its
- * script names in `srcDir(…)` / `srcDirs(…)`, the code it generated (`build/generated`); out, the rest of `build/` and `.gradle/`.
+ * The roots of a Gradle project (`build.gradle(.kts)`), as the Gradle plugin's import: its source sets, the folders its script names in
+ * `srcDir(…)` / `srcDirs(…)`, the code it generated (`build/generated`); out, the rest of `build/` and `.gradle/`.
  */
 class GradleManifests : BuildManifests() {
     private companion object {
@@ -51,10 +56,12 @@ class GradleManifests : BuildManifests() {
 
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {
         val dir = manifest.parent
-        return LiteModuleRoots.sourceSets(dir, JVM) +
-            named(dir, LiteFiles.loadText(manifest).orEmpty()) +
-            outputs(dir, "build", setOf("generated")) +
-            ModuleRoots(excluded = dir.dirs(".gradle"))
+        return (
+            LiteModuleRoots.sourceSets(dir, JVM)
+            + named(dir, LiteFiles.loadText(manifest).orEmpty())
+            + outputs(dir, "build", setOf("generated"))
+            + ModuleRoots(excluded = dir.dirs(".gradle"))
+        )
     }
 
     /** The folders written in `srcDir("…")` / `srcDirs("…", "…")`: tests when the nearest source set before them is `test`. */
@@ -66,7 +73,9 @@ class GradleManifests : BuildManifests() {
             .findAll(script)
             .flatMap { call ->
                 val test = SOURCE_SET.findAll(script.substring(0, call.range.first)).lastOrNull()?.value == "test"
-                STRING.findAll(call.groupValues[1]).map { it.groupValues[1].ifEmpty { it.groupValues[2] } to test }
+                STRING
+                    .findAll(call.groupValues[1])
+                    .map { it.groupValues[1].ifEmpty { it.groupValues[2] } to test }
             }
             .toList()
         return ModuleRoots(
@@ -76,12 +85,17 @@ class GradleManifests : BuildManifests() {
     }
 }
 
-/** The roots of a Maven project (`pom.xml`): its source sets, the code it generated (`target/generated-sources`…), the rest of `target/` out. */
+/**
+ * The roots of a Maven project (`pom.xml`): its source sets, the code it generated (`target/generated-sources`…), the rest of `target/`
+ * out.
+ */
 class MavenManifests : BuildManifests() {
     override val manifests = setOf("pom.xml")
 
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {
-        return LiteModuleRoots.sourceSets(manifest.parent, JVM) +
-            outputs(manifest.parent, "target", setOf("generated-sources"), setOf("generated-test-sources"))
+        return (
+            LiteModuleRoots.sourceSets(manifest.parent, JVM)
+            + outputs(manifest.parent, "target", setOf("generated-sources"), setOf("generated-test-sources"))
+        )
     }
 }

@@ -35,24 +35,30 @@ class JinjaTest : FmtTestCase() {
     }
 
     @Test
-    fun `block of the extended template`() = check(
-        "base.html.j2" to "<title>{% block <def>title %}Home{% endblock %}</title>",
-        "page.html.j2" to "{% extends \"base.html.j2\" %}\n{% block <ref>title %}Page{% endblock title %}",
-    )
+    fun `block of the extended template`() {
+        check(
+            "base.html.j2" to "<title>{% block <def>title %}Home{% endblock %}</title>",
+            "page.html.j2" to "{% extends \"base.html.j2\" %}\n{% block <ref>title %}Page{% endblock title %}",
+        )
+    }
 
     @Test
-    fun `block of the grandparent template`() = check(
-        "base.html.j2" to "{% block <def>title %}Home{% endblock %}",
-        "section.html.j2" to "{% extends \"base.html.j2\" %}{% block nav %}{% endblock %}",
-        "page.html.j2" to "{% extends \"section.html.j2\" %}{% block <ref>title %}Page{% endblock %}",
-    )
+    fun `block of the grandparent template`() {
+        check(
+            "base.html.j2" to "{% block <def>title %}Home{% endblock %}",
+            "section.html.j2" to "{% extends \"base.html.j2\" %}{% block nav %}{% endblock %}",
+            "page.html.j2" to "{% extends \"section.html.j2\" %}{% block <ref>title %}Page{% endblock %}",
+        )
+    }
 
     @Test
-    fun `block of the nearest ancestor wins`() = check(
-        "base.html.j2" to "{% block title %}Home{% endblock %}{% block other %}{% endblock %}",
-        "layouts/base.html.j2" to "{% block <def>title %}Layout{% endblock %}",
-        "layouts/page.html.j2" to "{% extends \"base.html.j2\" %}{% block <ref>title %}Page{% endblock %}",
-    )
+    fun `block of the nearest ancestor wins`() {
+        check(
+            "base.html.j2" to "{% block title %}Home{% endblock %}{% block other %}{% endblock %}",
+            "layouts/base.html.j2" to "{% block <def>title %}Layout{% endblock %}",
+            "layouts/page.html.j2" to "{% extends \"base.html.j2\" %}{% block <ref>title %}Page{% endblock %}",
+        )
+    }
 
     @Test
     fun `braces inside an expression do not close it`() {
@@ -64,10 +70,15 @@ class JinjaTest : FmtTestCase() {
     }
 
     @Test
-    fun `call parameter`() = check(
-        "a.j2" to
-            "{% macro each(xs) %}{{ caller(xs) }}{% endmacro %}{% call(<def>item, last=none) each(items) %}{{ <ref>item }}{% endcall %}{{ item }}",
-    )
+    fun `call parameter`() {
+        check(
+            "a.j2" to
+                (
+                    "{% macro each(xs) %}{{ caller(xs) }}{% endmacro %}{% call(<def>item, last=none) each(items) %}{{ <ref>item }}{% "
+                    + "endcall %}{{ item }}"
+                ),
+        )
+    }
 
     @Test
     fun `call parameter ends at endcall`() {
@@ -92,10 +103,12 @@ class JinjaTest : FmtTestCase() {
     fun `endblock names its block`() = check("base.html.j2" to "{% block <def>title %}Home{% endblock <ref>title %}")
 
     @Test
-    fun `endblock of a child names the block of its parent`() = check(
-        "base.html.j2" to "{% block <def>body scoped %}{% endblock %}",
-        "page.html.j2" to "{%- extends 'base.html.j2' -%}\n{% block body %}Page{% endblock <ref>body %}",
-    )
+    fun `endblock of a child names the block of its parent`() {
+        check(
+            "base.html.j2" to "{% block <def>body scoped %}{% endblock %}",
+            "page.html.j2" to "{%- extends 'base.html.j2' -%}\n{% block body %}Page{% endblock <ref>body %}",
+        )
+    }
 
     @Test
     fun `keywords`() {
@@ -109,30 +122,32 @@ class JinjaTest : FmtTestCase() {
     }
 
     @Test
-    fun `member is looked up in its own template`() = check(
-        "forms.j2" to "{% macro render() %}{% endmacro %}",
-        "tables.j2" to "{% macro <def>render() %}{% endmacro %}",
-        "page.j2" to "{% import 'forms.j2' as f %}{% import 'tables.j2' as t %}{{ f.render() }}{{ t.<ref>render() }}",
-    )
-
-    @Test
-    fun `member of an imported template`() = check(
-        "m.j2" to "{% macro <def>render(x) %}{{ x }}{% endmacro %}",
-        "page.j2" to "{% import \"m.j2\" as m %}{{ m.<ref>render(1) }}",
-    )
-
-    @Test
-    fun `name imported under an alias`() = check(
-        "m.j2" to "{% macro <def>field() %}{% endmacro %}",
-        "page.j2" to "{% from 'm.j2' import <ref>field as f %}{{ f() }}",
-    )
-
-    @Test
-    fun `numbers`() = tokens("a.j2", "{{ 1e5 + 1_000 + 2.5e-3 + 0x1F + 42 + 4.2 }}").let {
-        assertEquals(
-            listOf("1e5", "1_000", "2.5e-3", "0x1F", "42", "4.2"),
-            it.filter { (cat, _) -> cat == Cat.NUMBER }.map { (_, text) -> text },
+    fun `member is looked up in its own template`() {
+        check(
+            "forms.j2" to "{% macro render() %}{% endmacro %}",
+            "tables.j2" to "{% macro <def>render() %}{% endmacro %}",
+            "page.j2" to "{% import 'forms.j2' as f %}{% import 'tables.j2' as t %}{{ f.render() }}{{ t.<ref>render() }}",
         )
+    }
+
+    @Test
+    fun `member of an imported template`() {
+        check("m.j2" to "{% macro <def>render(x) %}{{ x }}{% endmacro %}", "page.j2" to "{% import \"m.j2\" as m %}{{ m.<ref>render(1) }}")
+    }
+
+    @Test
+    fun `name imported under an alias`() {
+        check("m.j2" to "{% macro <def>field() %}{% endmacro %}", "page.j2" to "{% from 'm.j2' import <ref>field as f %}{{ f() }}")
+    }
+
+    @Test
+    fun `numbers`() {
+        tokens("a.j2", "{{ 1e5 + 1_000 + 2.5e-3 + 0x1F + 42 + 4.2 }}").let {
+            assertEquals(
+                listOf("1e5", "1_000", "2.5e-3", "0x1F", "42", "4.2"),
+                it.filter { (cat, _) -> cat == Cat.NUMBER }.map { (_, text) -> text },
+            )
+        }
     }
 
     @Test
@@ -166,10 +181,9 @@ class JinjaTest : FmtTestCase() {
     }
 
     @Test
-    fun `variable of an imported template`() = check(
-        "m.j2" to "{% set <def>version = '1' %}",
-        "page.j2" to "{% import \"m.j2\" as m %}{{ m.<ref>version }}",
-    )
+    fun `variable of an imported template`() {
+        check("m.j2" to "{% set <def>version = '1' %}", "page.j2" to "{% import \"m.j2\" as m %}{{ m.<ref>version }}")
+    }
 
     @Test
     fun `with variable`() = check("a.j2" to "{% with <def>a = 1, b = f(a, k=2) %}{{ <ref>a }}{{ b }}{% endwith %}")

@@ -10,10 +10,12 @@ import me.kevinlot.lite.core.restrictedScope
 import me.kevinlot.lite.kotlin.KtFileType
 
 /**
- * Kotlin reads Java accessors as properties (`p.name` for `getName()`), so the word search for "getName" misses them.
- * This searches the property name in Kotlin files, in the scope of the Find Usages dialog.
+ * Kotlin reads Java accessors as properties (`p.name` for `getName()`), so the word search for "getName" misses them. This searches the
+ * property name in Kotlin files, in the scope of the Find Usages dialog.
  */
-class KtJavaPropertySearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>(true) {
+class KtJavaPropertySearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>(
+    true,
+) {
     override fun processQuery(
         params: ReferencesSearch.SearchParameters,
         consumer: Processor<in PsiReference>,
@@ -22,7 +24,9 @@ class KtJavaPropertySearcher : QueryExecutorBase<PsiReference, ReferencesSearch.
         val target = params.elementToSearch as? PsiMethod ?: return
         val name = propertyName(target) ?: return
         val scope = restrictedScope(params.effectiveSearchScope, KtFileType)
-        params.optimizer.searchWord(name, scope, UsageSearchContext.IN_CODE, true, target)
+        params
+            .optimizer
+            .searchWord(name, scope, UsageSearchContext.IN_CODE, true, target)
     }
 
     /** `getName` -> `name`, `isActive` -> `isActive`, `setName` -> `name` (Kotlin synthetic property). */

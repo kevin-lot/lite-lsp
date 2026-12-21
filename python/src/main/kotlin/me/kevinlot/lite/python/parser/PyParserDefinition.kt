@@ -35,10 +35,16 @@ open class PyParserDefinition :
 /** A `.py` file, or a `.pyi` stub: its language is then the stub dialect, which the view provider requires. */
 class PyFile(
     viewProvider: FileViewProvider,
-) : PsiFileBase(viewProvider, languageOf(viewProvider)) {
+) : PsiFileBase(
+    viewProvider,
+    languageOf(viewProvider),
+) {
     private companion object {
         fun languageOf(viewProvider: FileViewProvider): Language {
-            return viewProvider.baseLanguage.takeIf { it.isKindOf(PythonLanguage.INSTANCE) } ?: PythonLanguage.INSTANCE
+            return viewProvider
+                .baseLanguage
+                .takeIf { it.isKindOf(PythonLanguage.INSTANCE) }
+                ?: PythonLanguage.INSTANCE
         }
     }
 

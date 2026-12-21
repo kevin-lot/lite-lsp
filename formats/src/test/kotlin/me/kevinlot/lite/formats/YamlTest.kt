@@ -23,8 +23,10 @@ class YamlTest : FmtTestCase() {
 
     @Test
     fun `anchors and aliases only at the start of a node`() {
-        val text = "url: http://x.io/p?a=1&b=2\nglob: src/*.ts\nrun: make && rm *.o\nbase: &b\n  k: 1\nuse: *b\n" +
-            "list: [*b, &c x]\ntagged: !!str &d \"v\"\n"
+        val text = (
+            "url: http://x.io/p?a=1&b=2\nglob: src/*.ts\nrun: make && rm *.o\nbase: &b\n  k: 1\nuse: *b\n"
+            + "list: [*b, &c x]\ntagged: !!str &d \"v\"\n"
+        )
         yaml(text).let {
             assertEquals(listOf("&b", "&c", "&d"), it.of(Cat.DECL))
             assertEquals(listOf("*b", "*b"), it.of(Cat.VARIABLE))
@@ -34,9 +36,7 @@ class YamlTest : FmtTestCase() {
             assertToken(it, Cat.STRING, "\"v\"")
         }
         assertEquals(
-            listOf("&b\n", "&c", "&d").map {
-                text.indexOf(it) + 1
-            } to listOf("*b\n", "*b,").map { text.indexOf(it) + 1 },
+            listOf("&b\n", "&c", "&d").map { text.indexOf(it) + 1 } to listOf("*b\n", "*b,").map { text.indexOf(it) + 1 },
             anchors(text),
         )
     }
@@ -50,22 +50,24 @@ class YamlTest : FmtTestCase() {
     }
 
     @Test
-    fun `block scalar body is plain text`() = assertEquals(
-        listOf(
-            Cat.KEY to "steps",
-            Cat.OPERATOR to ":",
-            Cat.OPERATOR to "-",
-            Cat.KEY to "run",
-            Cat.OPERATOR to ":",
-            Cat.OPERATOR to "|",
-            Cat.TEXT to "key: true # c\n      cmd 2>&1\n      rm *.log",
-            Cat.OPERATOR to "-",
-            Cat.KEY to "name",
-            Cat.OPERATOR to ":",
-            Cat.WORD to "next",
-        ),
-        yaml(script),
-    )
+    fun `block scalar body is plain text`() {
+        assertEquals(
+            listOf(
+                Cat.KEY to "steps",
+                Cat.OPERATOR to ":",
+                Cat.OPERATOR to "-",
+                Cat.KEY to "run",
+                Cat.OPERATOR to ":",
+                Cat.OPERATOR to "|",
+                Cat.TEXT to "key: true # c\n      cmd 2>&1\n      rm *.log",
+                Cat.OPERATOR to "-",
+                Cat.KEY to "name",
+                Cat.OPERATOR to ":",
+                Cat.WORD to "next",
+            ),
+            yaml(script),
+        )
+    }
 
     @Test
     fun `block scalar ends at the first line that is not deeper than its key`() {
@@ -77,11 +79,13 @@ class YamlTest : FmtTestCase() {
     }
 
     @Test
-    fun `block scalar indicators`() = yaml("a: |-\n  x: 1\nb: >+\n  y: 2\nc: |2\n    z: 3\nd: >2- # c\n  w: 4\ne: 1\n").let {
-        assertEquals(listOf("a", "b", "c", "d", "e"), it.of(Cat.KEY))
-        assertEquals(listOf("x: 1", "y: 2", "z: 3", "w: 4"), it.of(Cat.TEXT))
-        assertEquals(listOf("|-", ">+", "|2", ">2-"), it.of(Cat.OPERATOR).filter { op -> op != ":" })
-        assertToken(it, Cat.COMMENT, "# c")
+    fun `block scalar indicators`() {
+        yaml("a: |-\n  x: 1\nb: >+\n  y: 2\nc: |2\n    z: 3\nd: >2- # c\n  w: 4\ne: 1\n").let {
+            assertEquals(listOf("a", "b", "c", "d", "e"), it.of(Cat.KEY))
+            assertEquals(listOf("x: 1", "y: 2", "z: 3", "w: 4"), it.of(Cat.TEXT))
+            assertEquals(listOf("|-", ">+", "|2", ">2-"), it.of(Cat.OPERATOR).filter { op -> op != ":" })
+            assertToken(it, Cat.COMMENT, "# c")
+        }
     }
 
     @Test
@@ -90,9 +94,11 @@ class YamlTest : FmtTestCase() {
     }
 
     @Test
-    fun `json style flow mapping`() = yaml("{\"a\":\"b\", \"c\": 'd'}\n").let {
-        assertEquals(listOf("\"a\"", "\"b\"", "'d'"), it.of(Cat.STRING))
-        assertEquals(listOf("\"c\""), it.of(Cat.KEY))
+    fun `json style flow mapping`() {
+        yaml("{\"a\":\"b\", \"c\": 'd'}\n").let {
+            assertEquals(listOf("\"a\"", "\"b\"", "'d'"), it.of(Cat.STRING))
+            assertEquals(listOf("\"c\""), it.of(Cat.KEY))
+        }
     }
 
     @Test
@@ -114,8 +120,9 @@ class YamlTest : FmtTestCase() {
     @Test
     fun `number and constant only as a whole scalar`() {
         yaml(
-            "version: 1.2.3\ndate: 2024-01-15\nmsg: it is true or null\nn: 42 # c\nf: -1.5e3\nb: true\nl: [1, false, 2x]\nm: {k: null}\nz: ~\nt: 12:30\n",
-        )
+                "version: 1.2.3\ndate: 2024-01-15\nmsg: it is true or null\nn: 42 # c\nf: -1.5e3\nb: true\nl: [1, false, 2x]\nm: {k: "
+                + "null}\nz: ~\nt: 12:30\n",
+            )
             .let {
                 assertEquals(listOf("42", "-1.5e3", "1"), it.of(Cat.NUMBER))
                 assertEquals(listOf("true", "false", "null", "~"), it.of(Cat.CONSTANT))
@@ -124,10 +131,12 @@ class YamlTest : FmtTestCase() {
     }
 
     @Test
-    fun `plain scalar stops before a comment and a mapping colon`() = yaml("a: b c # d\ne: f#g:h\n").let {
-        assertEquals(listOf("b c", "f#g:h"), it.of(Cat.WORD))
-        assertEquals(listOf("a", "e"), it.of(Cat.KEY))
-        assertToken(it, Cat.COMMENT, "# d")
+    fun `plain scalar stops before a comment and a mapping colon`() {
+        yaml("a: b c # d\ne: f#g:h\n").let {
+            assertEquals(listOf("b c", "f#g:h"), it.of(Cat.WORD))
+            assertEquals(listOf("a", "e"), it.of(Cat.KEY))
+            assertToken(it, Cat.COMMENT, "# d")
+        }
     }
 
     @Test
@@ -146,7 +155,9 @@ class YamlTest : FmtTestCase() {
     /** Offsets of the anchor declarations and of the alias references the linker finds in [text]. */
     private fun anchors(text: String): Pair<List<Int>, List<Int>> {
         val links = Fmt.links(myFixture.configureByText("a.yml", text))
-        val aliases = links.refs.filter { ref -> ref.keys.any { it.startsWith("anchor:") } }
+        val aliases = links
+            .refs
+            .filter { ref -> ref.keys.any { it.startsWith("anchor:") } }
         return links.decls.filter { it.key.startsWith("anchor:") }.map { it.range.startOffset } to aliases.map { it.range.startOffset }
     }
 

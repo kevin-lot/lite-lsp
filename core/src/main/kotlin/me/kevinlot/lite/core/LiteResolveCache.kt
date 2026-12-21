@@ -12,8 +12,8 @@ import com.intellij.util.containers.ContainerUtil
 import java.util.concurrent.ConcurrentMap
 
 /**
- * Resolve results per reference, dropped on a PSI change, for languages whose resolution can need the name itself.
- * A reference met again in its own resolution gets no result. What depends on that cut is kept for the run only: it stays linear.
+ * Resolve results per reference, dropped on a PSI change, for languages whose resolution can need the name itself. A reference met again in
+ * its own resolution gets no result. What depends on that cut is kept for the run only: it stays linear.
  */
 object LiteResolveCache {
     private val CACHE = Key.create<CachedValue<ConcurrentMap<PsiReference, Array<ResolveResult>>>>("lite.resolve.cache")
@@ -27,9 +27,14 @@ object LiteResolveCache {
         val cache = cache(project)
         val running = RUNNING.get()
         (cache[reference] ?: running.partial[reference])?.let { return it }
-        val first = running.frames.indexOfFirst { it.reference === reference }
+        val first = running
+            .frames
+            .indexOfFirst { it.reference === reference }
         if (first >= 0) {
-            running.frames.drop(first + 1).forEach { it.cut = true }
+            running
+                .frames
+                .drop(first + 1)
+                .forEach { it.cut = true }
             return ResolveResult.EMPTY_ARRAY
         }
         val frame = Frame(reference)
@@ -42,16 +47,25 @@ object LiteResolveCache {
             }
             return result
         } finally {
-            running.frames.removeAt(running.frames.lastIndex)
+            running
+                .frames
+                .removeAt(running.frames.lastIndex)
             if (running.frames.isEmpty()) running.partial.clear()
         }
     }
 
     private fun cache(project: Project): ConcurrentMap<PsiReference, Array<ResolveResult>> {
-        return CachedValuesManager.getManager(project).getCachedValue(project, CACHE, {
-            val results = ContainerUtil.createConcurrentWeakKeySoftValueMap<PsiReference, Array<ResolveResult>>()
-            CachedValueProvider.Result.create(results, PsiModificationTracker.MODIFICATION_COUNT)
-        }, false)
+        return CachedValuesManager
+            .getManager(project)
+            .getCachedValue(
+                project,
+                CACHE,
+                {
+                    val results = ContainerUtil.createConcurrentWeakKeySoftValueMap<PsiReference, Array<ResolveResult>>()
+                    CachedValueProvider.Result.create(results, PsiModificationTracker.MODIFICATION_COUNT)
+                },
+                false,
+            )
     }
 
     private class Frame(

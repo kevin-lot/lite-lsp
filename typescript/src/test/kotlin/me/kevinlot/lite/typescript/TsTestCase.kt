@@ -8,8 +8,7 @@ import me.kevinlot.lite.typescript.resolve.TsEnvironments
 /** What the tests of the module share: how they read their files, resolve and parse. */
 abstract class TsTestCase : BasePlatformTestCase() {
     /** A tiny standard library: a script, so its declarations are global (like lib.es5.d.ts). */
-    protected val lib =
-        """
+    protected val lib = """
         interface Array<T> {
             length: number;
             map<U>(callbackfn: (value: T, index: number, array: T[]) => U): U[];
@@ -27,13 +26,17 @@ abstract class TsTestCase : BasePlatformTestCase() {
         interface MapConstructor { new <K, V>(): Map<K, V>; }
         declare var Map: MapConstructor;
         declare var console: { log(...data: any[]): void };
-        """.trimIndent()
+        """
+        .trimIndent()
 
-    protected val resolve get() = MarkedResolve(myFixture, parses = true)
+    protected val resolve
+        get() = MarkedResolve(myFixture, parses = true)
 
     override fun tearDown() {
         try {
-            TsEnvironments.getInstance(project).clearForTests()
+            TsEnvironments
+                .getInstance(project)
+                .clearForTests()
         } finally {
             super.tearDown()
         }

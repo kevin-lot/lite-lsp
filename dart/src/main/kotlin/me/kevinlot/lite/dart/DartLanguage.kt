@@ -12,26 +12,38 @@ import me.kevinlot.lite.dart.upstream.DartTokenTypesSets
 
 class DartFile(
     viewProvider: FileViewProvider,
-) : LiteFile(viewProvider, DartLanguage, DartFileType, "Dart file")
+) : LiteFile(
+    viewProvider,
+    DartLanguage,
+    DartFileType,
+    "Dart file",
+)
 
-class DartParserDefinition :
-    LiteParserDefinition(
-        comments = DartTokenTypesSets.COMMENTS,
-        element = DartPsi::create,
-        file = ::DartFile,
-        fileNode = FILE,
-        lexer = ::DartLexer,
-        parser = ::DartParser,
-        strings = DartTokenTypesSets.STRINGS,
-    ) {
+class DartParserDefinition : LiteParserDefinition(
+    comments = DartTokenTypesSets.COMMENTS,
+    element = DartPsi::create,
+    file = ::DartFile,
+    fileNode = FILE,
+    lexer = ::DartLexer,
+    parser = ::DartParser,
+    strings = DartTokenTypesSets.STRINGS,
+) {
     companion object {
         val FILE = IFileElementType("LITE_DART_FILE", DartLanguage)
     }
 }
 
-object DartFileType : LiteFileType(DartLanguage, description = "Dart", extension = "dart", icon = "/icons/dart.svg", name = "Dart (Lite)")
+object DartFileType : LiteFileType(
+    DartLanguage,
+    description = "Dart",
+    extension = "dart",
+    icon = "/icons/dart.svg",
+    name = "Dart (Lite)",
+)
 
-object DartLanguage : Language("LiteDart") {
+object DartLanguage : Language(
+    "LiteDart",
+) {
     override fun getDisplayName() = "Dart"
 
     private fun readResolve(): Any = DartLanguage

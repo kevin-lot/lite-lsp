@@ -4,8 +4,7 @@ private const val NAME = """[A-Za-z_][\w-]*"""
 
 private val ATTRIBUTE = Regex("""^[ \t]*($NAME)[ \t]*=(?![=>])""", RegexOption.MULTILINE)
 
-// The labels are possessive: a header of 5 000 labels overflowed the stack. A label given back
-// is not a `{`, so it changes no match.
+// The labels are possessive: a header of 5 000 labels overflowed the stack. A label given back is not a `{`, so it changes no match.
 private val BLOCK_HEADER = Regex("""^[ \t]*($NAME)((?:[ \t]+(?:"[^"\n]*"|$NAME))*+)[ \t]*\{""", RegexOption.MULTILINE)
 private val DYNAMIC = Regex("""^[ \t]*dynamic[ \t]+"($NAME)"[ \t]*\{""", RegexOption.MULTILINE)
 private val FOR = Regex("""[\[{]\s*for\s+($NAME)(?:\s*,\s*($NAME))?\s+in\b""")
@@ -42,7 +41,9 @@ class HclFile(
 ) {
     val mask: BooleanArray = hclCodeMask(text)
     private val depths: IntArray = IntArray(text.length + 1).also { depths ->
-        text.indices.forEach { at -> depths[at + 1] = depths[at] + (delta(text[at]).takeIf { mask[at] } ?: 0) }
+        text
+            .indices
+            .forEach { at -> depths[at + 1] = depths[at] + (delta(text[at]).takeIf { mask[at] } ?: 0) }
     }
     val blocks: List<HclBlock> = topLevelBlocks()
 
@@ -61,21 +62,36 @@ class HclFile(
 
     // The keys of the object an attribute holds, an `object({ … })` type included: `inputs = { a = 1 }` gives `a`.
     fun entries(attribute: HclAttribute): List<HclAttribute> {
-        return OBJECT_VALUE.matchAt(text, attribute.offset)?.let { keys(it.range.last) }.orEmpty()
+        return OBJECT_VALUE
+            .matchAt(text, attribute.offset)
+            ?.let { keys(it.range.last) }
+            .orEmpty()
     }
 
     fun iterators(): List<HclIterator> {
-        val loops = FOR.findAll(text).filter { mask[it.range.first] }.flatMap { match ->
-            val scope = match.range.first..closing(match.range.first)
-            match.groups.drop(1).filterNotNull().map { HclIterator(name = it.value, offset = it.range.first, scope = scope) }
-        }
-        val dynamics = DYNAMIC.findAll(text).filter { mask[it.range.last] }.mapNotNull { match ->
-            val body = match.range.last..closing(match.range.last)
-            val renamed = attributes(body.first + 1..body.last)
-                .firstOrNull { it.name == "iterator" }
-                ?.let { ITERATOR.matchAt(text, it.offset) }
-            (renamed ?: match).groups[1]?.let { HclIterator(name = it.value, offset = it.range.first, scope = body) }
-        }
+        val loops = FOR
+            .findAll(text)
+            .filter { mask[it.range.first] }
+            .flatMap { match ->
+                val scope = match.range.first..closing(match.range.first)
+                match
+                    .groups
+                    .drop(1)
+                    .filterNotNull()
+                    .map { HclIterator(name = it.value, offset = it.range.first, scope = scope) }
+            }
+        val dynamics = DYNAMIC
+            .findAll(text)
+            .filter { mask[it.range.last] }
+            .mapNotNull { match ->
+                val body = match.range.last..closing(match.range.last)
+                val renamed = attributes(body.first + 1..body.last)
+                    .firstOrNull { it.name == "iterator" }
+                    ?.let { ITERATOR.matchAt(text, it.offset) }
+                (renamed ?: match)
+                    .groups[1]
+                    ?.let { HclIterator(name = it.value, offset = it.range.first, scope = body) }
+            }
         return (loops + dynamics).toList()
     }
 
@@ -90,8 +106,12 @@ class HclFile(
             .mapNotNull { it.groups[1] }
             .filter { mask[it.range.first] && it.range.first !in declared }
             .mapNotNull { use ->
-                val around = byName[use.value].orEmpty().filter { use.range.first in it.scope }
-                around.minByOrNull { it.scope.last - it.scope.first }?.let { use.range.first to it }
+                val around = byName[use.value]
+                    .orEmpty()
+                    .filter { use.range.first in it.scope }
+                around
+                    .minByOrNull { it.scope.last - it.scope.first }
+                    ?.let { use.range.first to it }
             }
             .toList()
     }
@@ -114,7 +134,11 @@ class HclFile(
     ): String? {
         val attribute = attributes(block.body.first + 1..block.body.last).firstOrNull { it.name == name } ?: return null
         val end = lineEnd(attribute.offset, text)
-        return text.subSequence(attribute.offset, end).toString().substringAfter('=').trim()
+        return text
+            .subSequence(attribute.offset, end)
+            .toString()
+            .substringAfter('=')
+            .trim()
     }
 
     private fun closing(open: Int): Int {
@@ -125,13 +149,16 @@ class HclFile(
             .drop(1)
             .firstOrNull { it.second == 0 }
             ?.first
-        ?:
-        (text.length - 1)
+            ?: (text.length - 1)
     }
 
     private fun delta(char: Char): Int = when (char) {
-        '{', '[', '(' -> 1
-        '}', ']', ')' -> -1
+        '{',
+        '[',
+        '(' -> 1
+        '}',
+        ']',
+        ')' -> -1
         else -> 0
     }
 
@@ -139,28 +166,34 @@ class HclFile(
 
     private fun topLevelBlocks(): List<HclBlock> {
         return buildList {
-            BLOCK_HEADER.findAll(text).forEach { match ->
-                val type = match.groups[1]?.takeIf { mask[it.range.first] } ?: return@forEach
-                if (lastOrNull()?.let { type.range.first <= it.body.last } == true) return@forEach
-                val labels = match.groups[2]
-                    ?.let { group ->
-                        LABEL
-                            .findAll(group.value)
-                            .mapNotNull { label ->
-                                (label.groups[1] ?: label.groups[2])?.let { it.value to group.range.first + it.range.first }
-                            }
-                            .toList()
-                    }
-                    .orEmpty()
-                add(
-                    HclBlock(
-                        body = match.range.last..closing(match.range.last),
-                        labels = labels,
-                        type = type.value,
-                        typeOffset = type.range.first,
-                    ),
-                )
-            }
+            BLOCK_HEADER
+                .findAll(text)
+                .forEach { match ->
+                    val type = match
+                        .groups[1]
+                        ?.takeIf { mask[it.range.first] }
+                        ?: return@forEach
+                    if (lastOrNull()?.let { type.range.first <= it.body.last } == true) return@forEach
+                    val labels = match
+                        .groups[2]
+                        ?.let { group ->
+                            LABEL
+                                .findAll(group.value)
+                                .mapNotNull { label ->
+                                    (label.groups[1] ?: label.groups[2])?.let { it.value to group.range.first + it.range.first }
+                                }
+                                .toList()
+                        }
+                        .orEmpty()
+                    add(
+                        HclBlock(
+                            body = match.range.last..closing(match.range.last),
+                            labels = labels,
+                            type = type.value,
+                            typeOffset = type.range.first,
+                        ),
+                    )
+                }
         }
     }
 }

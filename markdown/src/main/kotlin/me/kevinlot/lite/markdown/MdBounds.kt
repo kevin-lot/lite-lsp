@@ -13,8 +13,8 @@ internal class MdBounded(
 )
 
 /**
- * The limits of the preview; the editor keeps the full text. Swing lays out a block in quadratic time, on the UI thread.
- * The parser also calls itself for each level of lists and quotes.
+ * The limits of the preview; the editor keeps the full text. Swing lays out a block in quadratic time, on the UI thread. The parser also
+ * calls itself for each level of lists and quotes.
  */
 internal object MdBounds {
     const val CUT = " …"
@@ -30,7 +30,9 @@ internal object MdBounds {
         text: String,
         flavour: MarkdownFlavourDescriptor,
     ): MdBounded {
-        val lines = text.split('\n').joinToString("\n") { line(it) }
+        val lines = text
+            .split('\n')
+            .joinToString("\n") { line(it) }
         val tree = tree(lines, flavour)
         val long = paragraphs(tree).filter { it.endOffset - it.startOffset > MAX_BLOCK }
         if (long.isEmpty()) return MdBounded(lines, tree)
@@ -39,7 +41,9 @@ internal object MdBounds {
         for (paragraph in long) {
             val paragraphText = lines.substring(paragraph.startOffset, paragraph.endOffset)
             val shortened = cut(paragraphText)
-            cut.append(lines, from, paragraph.startOffset).append(shortened)
+            cut
+                .append(lines, from, paragraph.startOffset)
+                .append(shortened)
             from = paragraph.endOffset
         }
         cut.append(lines, from, lines.length)

@@ -17,7 +17,10 @@ class FishShebangDetector : FileTypeRegistry.FileTypeDetector {
         firstBytes: ByteSequence,
         firstCharsIfText: CharSequence?,
     ): FileType? {
-        val firstLine = firstCharsIfText?.lineSequence()?.firstOrNull() ?: return null
+        val firstLine = firstCharsIfText
+            ?.lineSequence()
+            ?.firstOrNull()
+            ?: return null
         return FishFileType.takeIf { file.extension == null && SHEBANG.containsMatchIn(firstLine) }
     }
 

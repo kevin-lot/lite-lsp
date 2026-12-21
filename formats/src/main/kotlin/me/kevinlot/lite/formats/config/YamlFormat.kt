@@ -5,6 +5,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiManager
 import com.intellij.psi.tree.IElementType
+import java.util.regex.Pattern
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -25,15 +26,20 @@ import me.kevinlot.lite.formats.findItem
 import me.kevinlot.lite.formats.infra.GithubActions
 import me.kevinlot.lite.formats.infra.Serverless
 import me.kevinlot.lite.formats.infra.lineEnd
-import java.util.regex.Pattern
 
 /** YAML: `*alias` → `&anchor` (in the same document). */
-object Yaml : Format("Yaml", "YAML", "yaml") {
+object Yaml : Format(
+    "Yaml",
+    "YAML",
+    "yaml",
+) {
     private const val BLOCK_INDICATOR = """[|>](?:[-+]\d?|\d[-+]?)?"""
 
     // ends before `: `, ` #` and the flow indicators
-    private const val PLAIN = """(?:[^\s,\[\]{}#&*!|>'"%@`:?-]|[?-](?=[^\s,\[\]{}]))[^\s:#,\[\]{}]*+""" +
-        """(?:(?:[ \t]++(?![\s#]|\z|:(?:\s|\z))|:(?=[^\s,\[\]{}])|#)[^\s:#,\[\]{}]*+)*+"""
+    private const val PLAIN = (
+        """(?:[^\s,\[\]{}#&*!|>'"%@`:?-]|[?-](?=[^\s,\[\]{}]))[^\s:#,\[\]{}]*+"""
+        + """(?:(?:[ \t]++(?![\s#]|\z|:(?:\s|\z))|:(?=[^\s,\[\]{}])|#)[^\s:#,\[\]{}]*+)*+"""
+    )
     private const val SCALAR_END = """(?=[ \t]*+(?:[\n,\]}]|\z|(?<=[ \t])#))"""
 
     override val lineComment = "#"
@@ -43,9 +49,9 @@ object Yaml : Format("Yaml", "YAML", "yaml") {
 
     // a line that ends with the header of a block scalar: group 1 = its `- ` items, group 2 = its key
     private val BLOCK_HEADER: Pattern = Pattern.compile(
-        """[ \t]*+((?:-[ \t]++)*+)((?:"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"|'[^'\n]*+(?:''[^'\n]*+)*+'|[^\s#'"{\[\]},&*!|""" +
-            """>%@`-][^:#\n]*?)[ \t]*+:[ \t]++)?""" +
-            """(?:[&!]\S*+[ \t]++)*+$BLOCK_INDICATOR[ \t]*+(?:#[^\n]*+)?""",
+        """[ \t]*+((?:-[ \t]++)*+)((?:"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"|'[^'\n]*+(?:''[^'\n]*+)*+'|[^\s#'"{\[\]},&*!|"""
+        + """>%@`-][^:#\n]*?)[ \t]*+:[ \t]++)?"""
+        + """(?:[&!]\S*+[ \t]++)*+$BLOCK_INDICATOR[ \t]*+(?:#[^\n]*+)?""",
     )
 
     override val rules = listOf(
@@ -95,9 +101,18 @@ object Yaml : Format("Yaml", "YAML", "yaml") {
             text: CharSequence,
             bodyLine: Int,
         ): Int? {
-            val end = (bodyLine - 1 downTo 0).firstOrNull { !text[it].isWhitespace() }?.plus(1) ?: return null
+            val end = (bodyLine - 1 downTo 0)
+                .firstOrNull { !text[it].isWhitespace() }
+                ?.plus(1)
+                ?: return null
             val start = text.lastIndexOf('\n', end - 1) + 1
-            return runHeader.find(text.subSequence(start, end))?.groups?.get(1)?.range?.first?.plus(start)
+            return runHeader
+                .find(text.subSequence(start, end))
+                ?.groups
+                ?.get(1)
+                ?.range
+                ?.first
+                ?.plus(start)
         }
 
         private fun isShell(
@@ -106,16 +121,28 @@ object Yaml : Format("Yaml", "YAML", "yaml") {
             run: Int,
         ): Boolean {
             val links = Fmt.links(file)
-            val pointer = links.declsIn(TextRange.from(run, 3)).firstOrNull { it.key.startsWith("key:") }?.key ?: return true
-            val shell = links.declared(pointer.removeSuffix("/run") + "/shell").firstOrNull() ?: return true
-            val value = shellValue.matchAt(text, shell.range.endOffset)?.groupValues?.get(1)?.trim().orEmpty()
+            val pointer = links
+                .declsIn(TextRange.from(run, 3))
+                .firstOrNull { it.key.startsWith("key:") }
+                ?.key
+                ?: return true
+            val shell = links
+                .declared(pointer.removeSuffix("/run") + "/shell")
+                .firstOrNull()
+                ?: return true
+            val value = shellValue
+                .matchAt(text, shell.range.endOffset)
+                ?.groupValues
+                ?.get(1)
+                ?.trim()
+                .orEmpty()
             return value.isEmpty() || shells.matches(value)
         }
     }
 
     /**
-     * Anchors; for `$ref` (OpenAPI, AsyncAPI, JSON Schema), every key as a JSON pointer target; the names of GitHub
-     * Actions workflows ([GithubActions]); Serverless variables and CloudFormation references ([Serverless]).
+     * Anchors; for `$ref` (OpenAPI, AsyncAPI, JSON Schema), every key as a JSON pointer target; the names of GitHub Actions workflows
+     * ([GithubActions]); Serverless variables and CloudFormation references ([Serverless]).
      */
     override val linker = object : Linker() {
         override fun links(
@@ -129,14 +156,18 @@ object Yaml : Format("Yaml", "YAML", "yaml") {
             val service = if (actions != null) null else Serverless.links(text)
             val pubspec = Pubspec.links(text, fileName)
             return Links(
-                decls = anchors.map { (_, r) -> Decl(r, "anchor:${r.subSequence(text)}") } +
-                    keys.map { (r, p) -> Decl(r, "key:$p") } +
-                    actions?.decls.orEmpty(),
+                decls = (
+                    anchors.map { (_, r) -> Decl(r, "anchor:${r.subSequence(text)}") }
+                    + keys.map { (r, p) -> Decl(r, "key:$p") }
+                    + actions?.decls.orEmpty()
+                ),
                 paths = actions?.paths.orEmpty() + service?.paths.orEmpty() + pubspec?.paths.orEmpty(),
-                refs = aliases.map { (_, r) -> Ref(r, listOf("anchor:${r.subSequence(text)}")) } +
-                    Pointers.yamlRefs(text) +
-                    actions?.refs.orEmpty() +
-                    service?.refs.orEmpty(),
+                refs = (
+                    aliases.map { (_, r) -> Ref(r, listOf("anchor:${r.subSequence(text)}")) }
+                    + Pointers.yamlRefs(text)
+                    + actions?.refs.orEmpty()
+                    + service?.refs.orEmpty()
+                ),
             )
         }
 
@@ -151,18 +182,17 @@ object Yaml : Format("Yaml", "YAML", "yaml") {
             path: String,
         ): PsiFileSystemItem? {
             if (!path.startsWith("./.github/")) return super.resolvePath(file, path) ?: Serverless.resolvePath(file, path)
-            val root =
-                generateSequence(file.originalFile.virtualFile?.parent) { it.parent }.firstOrNull { it.name == ".github" }?.parent
-                ?:
-                return null
+            val root = generateSequence(file.originalFile.virtualFile?.parent) { it.parent }
+                .firstOrNull { it.name == ".github" }
+                ?.parent
+                ?: return null
             val target = root.findFileByRelativePath(path.removePrefix("./")) ?: return null
-            val item =
-                target.takeUnless { it.isDirectory }
-                ?:
-                listOf("action.yml", "action.yaml").firstNotNullOfOrNull(target::findChild)
-                ?:
-                target
-            return PsiManager.getInstance(file.project).findItem(item)
+            val item = target.takeUnless { it.isDirectory }
+                ?: listOf("action.yml", "action.yaml").firstNotNullOfOrNull(target::findChild)
+                ?: target
+            return PsiManager
+                .getInstance(file.project)
+                .findItem(item)
         }
 
         /** Keys are looked up in the file itself: another file is reached by a `$ref` or a `uses:`, never by name. */
@@ -193,7 +223,10 @@ object Yaml : Format("Yaml", "YAML", "yaml") {
             /** The end of the block scalar that starts at this line, when the line before has its header. */
             private fun blockBodyEnd(): Int? {
                 val line = lineStart()
-                val headerEnd = (line - 1 downTo 0).firstOrNull { !buf[it].isWhitespace() }?.plus(1) ?: return null
+                val headerEnd = (line - 1 downTo 0)
+                    .firstOrNull { !buf[it].isWhitespace() }
+                    ?.plus(1)
+                    ?: return null
                 val headerLine = buf.lastIndexOf('\n', headerEnd - 1) + 1
                 if (!header.region(headerLine, headerEnd).matches()) return null
                 val parent = (header.start(2).takeIf { it >= 0 } ?: (header.end(1) - 1)) - headerLine
@@ -229,10 +262,10 @@ object Yaml : Format("Yaml", "YAML", "yaml") {
         val lexer = lexer()
         lexer.start(text)
         return generateSequence {
-            lexer.tokenType?.let { type ->
-                ((type as? FmtToken)?.cat to TextRange(lexer.tokenStart + 1, lexer.tokenEnd)).also { lexer.advance() }
+                lexer
+                    .tokenType
+                    ?.let { type -> ((type as? FmtToken)?.cat to TextRange(lexer.tokenStart + 1, lexer.tokenEnd)).also { lexer.advance() } }
             }
-        }
             .filter { it.first == Cat.DECL || it.first == Cat.VARIABLE }
             .toList()
     }

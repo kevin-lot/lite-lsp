@@ -15,10 +15,9 @@ class LogTest : FmtTestCase() {
     fun `a host and a port name no file`() = assertEmpty(targets("INFO listening on <ref>example.com:8080\n"))
 
     @Test
-    fun `a line past the end is kept as written`() = assertEquals(
-        listOf("src/a.ts:99:1"),
-        targets("<ref>src/a.ts:99\n", "src/a.ts" to "let a\n"),
-    )
+    fun `a line past the end is kept as written`() {
+        assertEquals(listOf("src/a.ts:99:1"), targets("<ref>src/a.ts:99\n", "src/a.ts" to "let a\n"))
+    }
 
     /** A long path in a log line must not overflow the stack of the regex of the links. */
     @Test
@@ -28,12 +27,15 @@ class LogTest : FmtTestCase() {
     }
 
     @Test
-    fun `a stack trace keeps the level of its event`() = assertEquals(
-        listOf("ERROR", "ERROR", "ERROR", "ERROR", "INFO", "LINE"),
-        levels(
-            "ERROR failed\njava.lang.IllegalStateException: no\n\tat com.foo.Bar.run(Bar.kt:3)\nCaused by: java.io.IOException\nINFO next\nplain\n",
-        ),
-    )
+    fun `a stack trace keeps the level of its event`() {
+        assertEquals(
+            listOf("ERROR", "ERROR", "ERROR", "ERROR", "INFO", "LINE"),
+            levels(
+                "ERROR failed\njava.lang.IllegalStateException: no\n\tat com.foo.Bar.run(Bar.kt:3)\nCaused by: java.io.IOException\n"
+                + "INFO next\nplain\n",
+            ),
+        )
+    }
 
     @Test
     fun `a time is no path`() {
@@ -42,22 +44,27 @@ class LogTest : FmtTestCase() {
     }
 
     @Test
-    fun `absolute path of another machine`() = assertEquals(
-        listOf("web/src/app/list.ts:2:3"),
-        targets(
-            "    at load (<ref>/app/web/src/app/list.ts:2:3)\n",
-            "web/src/app/list.ts" to "function load() {\n  return 1\n}\n",
-            "other/list.ts" to "x\n",
-        ),
-    )
+    fun `absolute path of another machine`() {
+        assertEquals(
+            listOf("web/src/app/list.ts:2:3"),
+            targets(
+                "    at load (<ref>/app/web/src/app/list.ts:2:3)\n",
+                "web/src/app/list.ts" to "function load() {\n  return 1\n}\n",
+                "other/list.ts" to "x\n",
+            ),
+        )
+    }
 
     @Test
-    fun `an error without a level word`() = assertEquals(
-        listOf("ERROR", "ERROR", "ERROR", "LINE", "ERROR", "ERROR"),
-        levels(
-            "Traceback (most recent call last):\n  File \"app.py\", line 3, in <module>\nValueError: bad\nafter\nthread 'main' panicked at src/main.rs:2:5:\n  boom\n",
-        ),
-    )
+    fun `an error without a level word`() {
+        assertEquals(
+            listOf("ERROR", "ERROR", "ERROR", "LINE", "ERROR", "ERROR"),
+            levels(
+                "Traceback (most recent call last):\n  File \"app.py\", line 3, in <module>\nValueError: bad\nafter\nthread 'main' "
+                + "panicked at src/main.rs:2:5:\n  boom\n",
+            ),
+        )
+    }
 
     @Test
     fun `compiler position in parentheses`() {
@@ -65,14 +72,16 @@ class LogTest : FmtTestCase() {
     }
 
     @Test
-    fun `frame of an inner class and a module`() = assertEquals(
-        listOf("src/main/kotlin/com/foo/Bar.kt:4:1"),
-        targets(
-            "\tat app//com.foo.Bar\$run\$1.invoke(<ref>Bar.kt:4)\n",
-            "src/main/kotlin/com/foo/Bar.kt" to source,
-            "other/com/baz/Bar.kt" to source,
-        ),
-    )
+    fun `frame of an inner class and a module`() {
+        assertEquals(
+            listOf("src/main/kotlin/com/foo/Bar.kt:4:1"),
+            targets(
+                "\tat app//com.foo.Bar\$run\$1.invoke(<ref>Bar.kt:4)\n",
+                "src/main/kotlin/com/foo/Bar.kt" to source,
+                "other/com/baz/Bar.kt" to source,
+            ),
+        )
+    }
 
     @Test
     fun `frame of an unknown package lists every file of that name`() {
@@ -80,28 +89,35 @@ class LogTest : FmtTestCase() {
     }
 
     @Test
-    fun `frame of the jvm`() = assertEquals(
-        listOf("src/main/kotlin/com/foo/Bar.kt:5:1"),
-        targets(
-            "ERROR x\n\tat com.foo.Bar.run(<ref>Bar.kt:5)\n",
-            "src/main/kotlin/com/foo/Bar.kt" to source,
-            "other/com/baz/Bar.kt" to source,
-        ),
-    )
+    fun `frame of the jvm`() {
+        assertEquals(
+            listOf("src/main/kotlin/com/foo/Bar.kt:5:1"),
+            targets(
+                "ERROR x\n\tat com.foo.Bar.run(<ref>Bar.kt:5)\n",
+                "src/main/kotlin/com/foo/Bar.kt" to source,
+                "other/com/baz/Bar.kt" to source,
+            ),
+        )
+    }
 
     @Test
-    fun `keyed and bracketed levels`() = assertEquals(
-        listOf("ERROR", "WARNING", "INFO", "DEBUG", "WARNING", "ERROR"),
-        levels(
-            "{\"level\":\"error\",\"msg\":\"x\"}\nts=1 level=warn msg=y\n{\"severity\": \"INFO\"}\nlvl=debug\n[warning] z\nerror[E0308]: mismatched types\n",
-        ),
-    )
+    fun `keyed and bracketed levels`() {
+        assertEquals(
+            listOf("ERROR", "WARNING", "INFO", "DEBUG", "WARNING", "ERROR"),
+            levels(
+                "{\"level\":\"error\",\"msg\":\"x\"}\nts=1 level=warn msg=y\n{\"severity\": \"INFO\"}\nlvl=debug\n[warning] z\n"
+                + "error[E0308]: mismatched types\n",
+            ),
+        )
+    }
 
     @Test
-    fun `level words`() = assertEquals(
-        listOf("ERROR", "WARNING", "INFO", "DEBUG", "ERROR", "LINE"),
-        levels("2024-01-01 10:00:00 ERROR boom\n10:00 WARN slow\n[main] INFO ok\nTRACE x\nnpm ERR! code 1\nplain text\n"),
-    )
+    fun `level words`() {
+        assertEquals(
+            listOf("ERROR", "WARNING", "INFO", "DEBUG", "ERROR", "LINE"),
+            levels("2024-01-01 10:00:00 ERROR boom\n10:00 WARN slow\n[main] INFO ok\nTRACE x\nnpm ERR! code 1\nplain text\n"),
+        )
+    }
 
     @Test
     fun `lexing restarts inside a stack trace`() {
@@ -119,10 +135,12 @@ class LogTest : FmtTestCase() {
     }
 
     @Test
-    fun `python frame`() = assertEquals(
-        listOf("svc/app.py:2:1"),
-        targets("  File \"<ref>svc/app.py\", line 2, in run\n", "svc/app.py" to "def run():\n    raise ValueError()\n"),
-    )
+    fun `python frame`() {
+        assertEquals(
+            listOf("svc/app.py:2:1"),
+            targets("  File \"<ref>svc/app.py\", line 2, in run\n", "svc/app.py" to "def run():\n    raise ValueError()\n"),
+        )
+    }
 
     @Test
     fun `relative path with a line and a column`() {
@@ -148,15 +166,13 @@ class LogTest : FmtTestCase() {
         val file = myFixture.addFileToProject("logs/app.log", log.replace("<ref>", ""))
         myFixture.configureFromExistingVirtualFile(file.virtualFile)
         val at = log.indexOf("<ref>")
-        val word = generateSequence(
-            myFixture.file.findElementAt(at),
-        ) {
-            it.parent
-        }
+        val word = generateSequence(myFixture.file.findElementAt(at)) { it.parent }
             .takeWhile { it !is PsiFile }
             .filterIsInstance<FmtWord>()
             .first()
-        val refs = word.references.filter { it.rangeInElement.shiftRight(word.textRange.startOffset).containsOffset(at) }
+        val refs = word
+            .references
+            .filter { it.rangeInElement.shiftRight(word.textRange.startOffset).containsOffset(at) }
         return refs
             .flatMap { (it as FmtReference).multiResolve(false).mapNotNull { r -> r.element as? LogTarget } }
             .map { "${it.containingFile.virtualFile.path.removePrefix("/src/")}:${it.line}:${it.column}" }

@@ -21,8 +21,9 @@ class ShParserTest : ShTestCase() {
     fun `a word may hold any non-ASCII character`() = parses("icon=🚨\n(( n < 90 )) && icon=🔥\necho \"\$icon\" é\n")
 
     @Test
-    fun `parses shell`() = parses(
-        """
+    fun `parses shell`() {
+        parses(
+            """
         #!/usr/bin/env bash
         set -euo pipefail
         readonly DIR="$(cd "$(dirname "${'$'}{BASH_SOURCE[0]}")" && pwd)"
@@ -52,5 +53,6 @@ class ShParserTest : ShTestCase() {
         lines=("${'$'}{(f)output}")
         echo done fi then
     """,
-    )
+        )
+    }
 }

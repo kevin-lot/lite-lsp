@@ -6,8 +6,8 @@ import com.intellij.openapi.vfs.VirtualFile
 import javax.swing.Icon
 
 /**
- * A library that Lite attaches, shown as [title] under External Libraries: [sources] as code, [binaries] as classes.
- * [exclude] (a folder, a name) leaves files out of it, for example a nested `node_modules`.
+ * A library that Lite attaches, shown as [title] under External Libraries: [sources] as code, [binaries] as classes. [exclude] (a folder, a
+ * name) leaves files out of it, for example a nested `node_modules`.
  */
 class LiteLibrary(
     private val title: String,
@@ -15,12 +15,9 @@ class LiteLibrary(
     private val binaries: List<VirtualFile> = emptyList(),
     exclude: ((Boolean, String) -> Boolean)? = null,
 ) : SyntheticLibrary(
-        "lite-$title",
-        exclude?.let { e ->
-            ExcludeFileCondition { isDir, name, _, _, _ -> e(isDir, name) }
-        },
-    ),
-    ItemPresentation {
+    "lite-$title",
+    exclude?.let { e -> ExcludeFileCondition { isDir, name, _, _, _ -> e(isDir, name) } },
+), ItemPresentation {
     companion object {
         /** The library, none when it has no root (an `AdditionalLibraryRootsProvider` returns `listOfNotNull(…)`). */
         fun of(

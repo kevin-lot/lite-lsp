@@ -15,9 +15,6 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.testFramework.replaceService
 import com.intellij.util.ui.UIUtil
 import com.sun.net.httpserver.HttpServer
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
 import java.awt.Container
 import java.io.File
 import java.lang.management.ManagementFactory
@@ -25,6 +22,9 @@ import java.net.InetSocketAddress
 import java.util.Collections
 import javax.swing.JEditorPane
 import javax.swing.event.HyperlinkEvent
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** A hostile Markdown file must not freeze the IDE, send a request or reach a file out of the project. */
 @RunWith(JUnit4::class)
@@ -53,9 +53,7 @@ class MdSecurityTest : BasePlatformTestCase() {
         preview(
             "<frameset><frame src=\"a.html\"></frameset>\n\n# Done\n",
             "Done",
-        ) { pane ->
-            assertTrue(pane.document.getText(0, pane.document.length).contains("Done"))
-        }
+        ) { pane -> assertTrue(pane.document.getText(0, pane.document.length).contains("Done")) }
     }
 
     @Test
@@ -67,7 +65,10 @@ class MdSecurityTest : BasePlatformTestCase() {
         )
         val style = DiagramStyle(UIUtil.getLabelFont(), java.awt.Color.BLACK, java.awt.Color.WHITE)
         for ((name, code) in diagrams) {
-            val image = MdDiagram.paint(MdMermaid.parse(code)!!, style)?.image ?: continue
+            val image = MdDiagram
+                .paint(MdMermaid.parse(code)!!, style)
+                ?.image
+                ?: continue
             val pixels = image.width.toLong() * image.height
             assertTrue("$name: ${image.width} x ${image.height}", pixels <= MAX_DIAGRAM_PIXELS)
         }
@@ -85,14 +86,14 @@ class MdSecurityTest : BasePlatformTestCase() {
                 opened.add(url)
             }
         }
-        ApplicationManager.getApplication().replaceService(BrowserLauncher::class.java, launcher, testRootDisposable)
+        ApplicationManager
+            .getApplication()
+            .replaceService(BrowserLauncher::class.java, launcher, testRootDisposable)
         val links = listOf("https://example.org/", "mailto:a@example.org", "smb://host/share", "vscode://x/y", "javascript:alert(1)")
         preview(
             "# Done\n",
             "Done",
-        ) { pane ->
-            links.forEach { pane.fireHyperlinkUpdate(HyperlinkEvent(pane, HyperlinkEvent.EventType.ACTIVATED, null, it)) }
-        }
+        ) { pane -> links.forEach { pane.fireHyperlinkUpdate(HyperlinkEvent(pane, HyperlinkEvent.EventType.ACTIVATED, null, it)) } }
         assertEquals(links.take(2), opened.toList())
     }
 
@@ -125,8 +126,12 @@ class MdSecurityTest : BasePlatformTestCase() {
     fun `a long quote or autolink does not overflow the stack`() {
         val lines = listOf("> ".repeat(10_000) + "- [ ] x", "<a@" + "b.".repeat(10_000) + "b>")
         val errors = lines.mapNotNull { text ->
-            val highlighter = EditorHighlighterFactory.getInstance().createEditorHighlighter(project, LightVirtualFile("a.md", text))
-            runCatching { highlighter.setText(text) }.exceptionOrNull()?.let { "${text.take(4)}: ${it.javaClass.simpleName}" }
+            val highlighter = EditorHighlighterFactory
+                .getInstance()
+                .createEditorHighlighter(project, LightVirtualFile("a.md", text))
+            runCatching { highlighter.setText(text) }
+                .exceptionOrNull()
+                ?.let { "${text.take(4)}: ${it.javaClass.simpleName}" }
         }
         assertEquals(emptyList<String>(), errors)
     }
@@ -135,16 +140,26 @@ class MdSecurityTest : BasePlatformTestCase() {
     @Test
     fun `a rename never writes a file out of the project`() {
         val base = FileUtil.createTempDirectory("lite-l1", null)
-        val outside = File(base, "outside/target.md").apply { parentFile.mkdirs() }.apply { writeText("# T\n") }
-        File(base, "project/readme.md").apply { parentFile.mkdirs() }.writeText("[setup](../outside/target.md)\n")
+        val outside = File(base, "outside/target.md")
+            .apply { parentFile.mkdirs() }
+            .apply { writeText("# T\n") }
+        File(base, "project/readme.md")
+            .apply { parentFile.mkdirs() }
+            .writeText("[setup](../outside/target.md)\n")
         val fs = com.intellij.openapi.vfs.LocalFileSystem.getInstance()
         val dir = fs.refreshAndFindFileByIoFile(File(base, "project"))!!
         com.intellij.testFramework.PsiTestUtil.addContentRoot(module, dir)
         try {
             val readme = dir.findChild("readme.md")!!
             myFixture.configureFromExistingVirtualFile(readme)
-            val offset = myFixture.file.text.indexOf("target")
-            myFixture.editor.caretModel.moveToOffset(offset)
+            val offset = myFixture
+                .file
+                .text
+                .indexOf("target")
+            myFixture
+                .editor
+                .caretModel
+                .moveToOffset(offset)
             val target = myFixture.file.findReferenceAt(offset)?.resolve() as? com.intellij.psi.PsiFile
             assertEquals(fs.refreshAndFindFileByIoFile(outside), target?.virtualFile)
             assertFalse(com.intellij.psi.PsiManager.getInstance(project).isInProject(target!!))
@@ -176,9 +191,7 @@ class MdSecurityTest : BasePlatformTestCase() {
         preview(
             "<object classid=\"javax.swing.JLabel\"><param name=\"text\" value=\"made\"></object>\n\n# Done\n",
             "Done",
-        ) { pane ->
-            assertEmpty(components(pane))
-        }
+        ) { pane -> assertEmpty(components(pane)) }
     }
 
     /** The Markdown parser calls itself for each level: 2 000 nested quotes must not overflow the stack. */
@@ -186,7 +199,9 @@ class MdSecurityTest : BasePlatformTestCase() {
     fun `deep nesting does not overflow the preview`() {
         val markdown = listOf("> ".repeat(2_000) + "x\n", (0 until 1_000).joinToString("") { "  ".repeat(it) + "- x\n" })
         val errors = markdown.mapNotNull { text ->
-            runCatching { MdHtml.render(text, null) }.exceptionOrNull()?.let { "${text.take(4)}: ${it.javaClass.simpleName}" }
+            runCatching { MdHtml.render(text, null) }
+                .exceptionOrNull()
+                ?.let { "${text.take(4)}: ${it.javaClass.simpleName}" }
         }
         assertEquals(emptyList<String>(), errors)
     }
@@ -215,8 +230,7 @@ class MdSecurityTest : BasePlatformTestCase() {
         server.start()
         try {
             val url = "http://127.0.0.1:${server.address.port}"
-            val markdown =
-                """
+            val markdown = """
                 <img src='$url/single-quotes.png'>
                 <IMG SRC="$url/upper-case.png">
                 <div style="background-image: url($url/style.png)">x</div>
@@ -224,7 +238,8 @@ class MdSecurityTest : BasePlatformTestCase() {
                 <input type="image" src="$url/input.png">
 
                 # Done
-                """.trimIndent()
+                """
+                .trimIndent()
             preview(markdown, "Done") { pane -> pane.paint(UIUtil.createImage(pane, 800, 600, 1).graphics) }
             PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
             assertEmpty(requests)
@@ -235,9 +250,8 @@ class MdSecurityTest : BasePlatformTestCase() {
 
     @Test
     fun `the html filter takes linear time on hostile input`() {
-        val inputs = listOf("<!--", "<style>", "<a ", "<a b=\"", "<a b='c' ", "</", "<<", "<a\n", "<a \"").map {
-            it.repeat(50_000 / it.length)
-        }
+        val inputs = listOf("<!--", "<style>", "<a ", "<a b=\"", "<a b='c' ", "</", "<<", "<a\n", "<a \"")
+            .map { it.repeat(50_000 / it.length) }
         for (input in inputs) {
             val half = input.take(input.length / 2)
             assertLinearTime(half, input) { text -> cpuTime { MdHtmlFilter.clean(text, null) } }
@@ -257,8 +271,8 @@ class MdSecurityTest : BasePlatformTestCase() {
     }
 
     /**
-     * Fails when [time] grows faster than the length, from [small] to [large]. A ratio of two times, not a limit in ms: a
-     * busy machine makes both slower. The best of 3 runs, and 100 ms of margin for the short times.
+     * Fails when [time] grows faster than the length, from [small] to [large]. A ratio of two times, not a limit in ms: a busy machine
+     * makes both slower. The best of 3 runs, and 100 ms of margin for the short times.
      */
     private fun assertLinearTime(
         small: String,
@@ -272,7 +286,9 @@ class MdSecurityTest : BasePlatformTestCase() {
     }
 
     private fun components(container: Container): List<String> {
-        return container.components.flatMap { listOf(it.javaClass.name) + ((it as? Container)?.let(::components) ?: emptyList()) }
+        return container
+            .components
+            .flatMap { listOf(it.javaClass.name) + ((it as? Container)?.let(::components) ?: emptyList()) }
     }
 
     /** The CPU time of [action] on this thread, in ms. */
@@ -290,14 +306,16 @@ class MdSecurityTest : BasePlatformTestCase() {
     private fun layoutTime(markdown: String): Long {
         val html = MdHtml.render(markdown, null)
         var time = 0L
-        ApplicationManager.getApplication().invokeAndWait {
-            time = cpuTime {
-                val pane = JEditorPane().apply { editorKit = MdHtml.kit() }
-                pane.document = MdHtml.document(pane.editorKit, html, MdImages(emptyMap()))
-                pane.setSize(800, 100)
-                pane.preferredSize
+        ApplicationManager
+            .getApplication()
+            .invokeAndWait {
+                time = cpuTime {
+                    val pane = JEditorPane().apply { editorKit = MdHtml.kit() }
+                    pane.document = MdHtml.document(pane.editorKit, html, MdImages(emptyMap()))
+                    pane.setSize(800, 100)
+                    pane.preferredSize
+                }
             }
-        }
         return time
     }
 
@@ -306,27 +324,46 @@ class MdSecurityTest : BasePlatformTestCase() {
         width: Int,
         height: Int,
     ): ByteArray {
-        val out = java.io.ByteArrayOutputStream()
-        val data = java.io.DataOutputStream(out)
+        val out = java
+            .io
+            .ByteArrayOutputStream()
+        val data = java
+            .io
+            .DataOutputStream(out)
 
         fun chunk(
             type: String,
             body: ByteArray,
         ) {
-            val crc = java.util.zip.CRC32().apply { update(type.toByteArray()) }.apply { update(body) }
+            val crc = java
+                .util
+                .zip
+                .CRC32()
+                .apply { update(type.toByteArray()) }
+                .apply { update(body) }
             data.writeInt(body.size)
             data.write(type.toByteArray())
             data.write(body)
             data.writeInt(crc.value.toInt())
         }
         data.write(byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10))
-        val header = java.nio.ByteBuffer.allocate(13).putInt(width).putInt(height).put(byteArrayOf(1, 0, 0, 0, 0))
+        val header = java.nio.ByteBuffer
+            .allocate(13)
+            .putInt(width)
+            .putInt(height)
+            .put(byteArrayOf(1, 0, 0, 0, 0))
         chunk("IHDR", header.array())
-        val pixels = java.io.ByteArrayOutputStream()
-        java.util.zip.DeflaterOutputStream(pixels, java.util.zip.Deflater(9)).use { z ->
-            val row = ByteArray(1 + (width + 7) / 8)
-            repeat(height) { z.write(row) }
-        }
+        val pixels = java
+            .io
+            .ByteArrayOutputStream()
+        java
+            .util
+            .zip
+            .DeflaterOutputStream(pixels, java.util.zip.Deflater(9))
+            .use { z ->
+                val row = ByteArray(1 + (width + 7) / 8)
+                repeat(height) { z.write(row) }
+            }
         chunk("IDAT", pixels.toByteArray())
         chunk("IEND", ByteArray(0))
         return out.toByteArray()
@@ -338,7 +375,9 @@ class MdSecurityTest : BasePlatformTestCase() {
         shown: String,
         check: (JEditorPane) -> Unit,
     ) {
-        val file = myFixture.addFileToProject("readme.md", markdown).virtualFile
+        val file = myFixture
+            .addFileToProject("readme.md", markdown)
+            .virtualFile
         val editor = MdSplitEditorProvider().createEditor(project, file)
         try {
             val preview = (editor as TextEditorWithPreview).previewEditor as MdPreviewEditor
@@ -352,7 +391,9 @@ class MdSecurityTest : BasePlatformTestCase() {
 
 private class FailingReader(
     spi: javax.imageio.spi.ImageReaderSpi,
-) : javax.imageio.ImageReader(spi) {
+) : javax.imageio.ImageReader(
+    spi,
+) {
     override fun getHeight(imageIndex: Int): Int = throw IllegalStateException("a broken reader")
 
     override fun getImageMetadata(imageIndex: Int): javax.imageio.metadata.IIOMetadata? = null
@@ -374,27 +415,26 @@ private class FailingReader(
 }
 
 /** An image reader for a fake format that fails as a broken reader of a plugin does: with a runtime error. */
-private class FailingReaderSpi :
-    javax.imageio.spi.ImageReaderSpi(
-        "lite",
-        "1",
-        arrayOf("litefail"),
-        arrayOf("litefail"),
-        arrayOf("image/x-lite-fail"),
-        "FailingReader",
-        arrayOf(javax.imageio.stream.ImageInputStream::class.java),
-        null,
-        false,
-        null,
-        null,
-        null,
-        null,
-        false,
-        null,
-        null,
-        null,
-        null,
-    ) {
+private class FailingReaderSpi : javax.imageio.spi.ImageReaderSpi(
+    "lite",
+    "1",
+    arrayOf("litefail"),
+    arrayOf("litefail"),
+    arrayOf("image/x-lite-fail"),
+    "FailingReader",
+    arrayOf(javax.imageio.stream.ImageInputStream::class.java),
+    null,
+    false,
+    null,
+    null,
+    null,
+    null,
+    false,
+    null,
+    null,
+    null,
+    null,
+) {
     companion object {
         val MAGIC = "LITEFAIL".toByteArray()
     }

@@ -6,8 +6,8 @@ import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.typescript.lexer.TsTokens as T
 
 /**
- * TypeScript/JavaScript lexer: `/` starts a regex only where an expression can start; a frame stack nests templates and JSX.
- * State: 0 = top level, regex allowed; 1 = top level, no regex; 2 = in a template or JSX, not a restart point.
+ * TypeScript/JavaScript lexer: `/` starts a regex only where an expression can start; a frame stack nests templates and JSX. State: 0 = top
+ * level, regex allowed; 1 = top level, no regex; 2 = in a template or JSX, not a restart point.
  */
 class TsLexer(
     private val jsx: Boolean = true,
@@ -21,7 +21,9 @@ class TsLexer(
 
         val STATEMENT_HEADS = setOf(T.kw("if"), T.kw("while"), T.kw("for"), T.kw("with"))
         val VALUE_KEYWORDS = TokenSet.create(T.kw("this"), T.kw("super"), T.kw("true"), T.kw("false"), T.kw("null"))
-        val LONGEST_KEYWORD = T.KEYWORDS.keys.maxOf { it.length }
+        val LONGEST_KEYWORD = T.KEYWORDS
+            .keys
+            .maxOf { it.length }
     }
 
     private var buf: CharSequence = ""
@@ -37,6 +39,7 @@ class TsLexer(
 
     /** Per open `(`: does it follow `if`/`while`/`for`/`with` (then a regex may follow its `)`). */
     private val parens = ArrayList<Boolean>()
+
     private var lastSignificant: IElementType? = null
     private var closedStatementHead = false
 
@@ -55,7 +58,8 @@ class TsLexer(
             return
         }
         val t = when (stack.lastOrNull()?.get(0)) {
-            JSX_TAG, JSX_CLOSE -> jsxTag()
+            JSX_TAG,
+            JSX_CLOSE -> jsxTag()
             JSX_CHILDREN -> jsxChildren()
             else -> js()
         }
@@ -135,7 +139,8 @@ class TsLexer(
         if (Character.isJavaIdentifierStart(c) || c == '\\') return identifier()
         if (c.isDigit() || (c == '.' && ch(1).isDigit())) return number()
         when (c) {
-            '"', '\'' -> return string(c)
+            '"',
+            '\'' -> return string(c)
             '`' -> {
                 pos++
                 return template(head = true)
@@ -153,7 +158,9 @@ class TsLexer(
                 return T.BAD_CHARACTER
             }
             '{' -> {
-                stack.lastOrNull()?.let { if (it[0] == TEMPLATE || it[0] == JSX_EXPR) it[1]++ }
+                stack
+                    .lastOrNull()
+                    ?.let { if (it[0] == TEMPLATE || it[0] == JSX_EXPR) it[1]++ }
                 pos++
                 return T.LBRACE
             }
@@ -266,7 +273,8 @@ class TsLexer(
                     }
                 }
             }
-            '%', '^' -> return op(withOptionalEq(1))
+            '%',
+            '^' -> return op(withOptionalEq(1))
         }
         pos++
         when (c) {
@@ -351,7 +359,8 @@ class TsLexer(
                 regexOk = true
                 T.LBRACE
             }
-            '"', '\'' -> {
+            '"',
+            '\'' -> {
                 while (pos < end && ch() != c) pos++
                 if (pos < end) pos++
                 T.STRING
@@ -419,14 +428,25 @@ class TsLexer(
         return null
     }
 
-    private fun regexAfter(t: IElementType): Boolean = when (t) {
-        T.RPAR -> closedStatementHead
-        T.IDENTIFIER, T.PRIVATE_NAME, T.NUMBER, T.STRING, T.REGEX, T.TEMPLATE_FULL, T.TEMPLATE_TAIL,
-        T.RBRACKET, T.RBRACE, T.PLUSPLUS, T.MINUSMINUS, T.JSX_NAME,
-        -> false
-        in VALUE_KEYWORDS -> false
-        T.GT -> !jsxClosed
-        else -> true
+    private fun regexAfter(t: IElementType): Boolean {
+        return when (t) {
+            T.RPAR -> closedStatementHead
+            T.IDENTIFIER,
+            T.PRIVATE_NAME,
+            T.NUMBER,
+            T.STRING,
+            T.REGEX,
+            T.TEMPLATE_FULL,
+            T.TEMPLATE_TAIL,
+            T.RBRACKET,
+            T.RBRACE,
+            T.PLUSPLUS,
+            T.MINUSMINUS,
+            T.JSX_NAME -> false
+            in VALUE_KEYWORDS -> false
+            T.GT -> !jsxClosed
+            else -> true
+        }
     }
 
     private fun slash(): IElementType {
@@ -441,7 +461,8 @@ class TsLexer(
                 return T.BLOCK_COMMENT
             }
         }
-        if (regexOk) regex()?.let { return it }
+        if (regexOk)
+            regex()?.let { return it }
         if (ch(1) == '=') return op(2)
         pos++
         return T.DIV

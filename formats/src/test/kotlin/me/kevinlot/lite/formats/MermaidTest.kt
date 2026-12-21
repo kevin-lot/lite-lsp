@@ -6,8 +6,7 @@ import org.junit.runners.JUnit4
 
 @RunWith(JUnit4::class)
 class MermaidTest : FmtTestCase() {
-    private val sequence =
-        """
+    private val sequence = """
         sequenceDiagram
           participant WEB as Web portal
           participant MGC as campaign-config-service
@@ -20,13 +19,19 @@ class MermaidTest : FmtTestCase() {
             MGC--)Bus: mission_updated
           end
           Bus--)User: notification
-        """.trimIndent() + "\n"
+        """
+        .trimIndent() + "\n"
 
     @Test
-    fun `class diagram`() = check(
-        "a.mmd" to
-            "classDiagram\n  class <def>Animal {\n    +int age\n    +isMammal() bool\n  }\n  <ref>Animal <|-- Duck\n  Duck : +swim()\n",
-    )
+    fun `class diagram`() {
+        check(
+            "a.mmd" to
+                (
+                    "classDiagram\n  class <def>Animal {\n    +int age\n    +isMammal() bool\n  }\n  <ref>Animal <|-- Duck\n  Duck : "
+                    + "+swim()\n"
+                ),
+        )
+    }
 
     @Test
     fun `class members are not names`() {
@@ -40,16 +45,18 @@ class MermaidTest : FmtTestCase() {
     }
 
     @Test
-    fun `coloring`() = tokens("a.mermaid", sequence).let {
-        assertToken(it, Cat.KEYWORD, "sequenceDiagram")
-        assertToken(it, Cat.KEYWORD, "participant")
-        assertToken(it, Cat.KEYWORD, "as")
-        assertToken(it, Cat.KEYWORD, "loop")
-        assertToken(it, Cat.OPERATOR, "->>")
-        assertToken(it, Cat.OPERATOR, "-->>")
-        assertToken(it, Cat.OPERATOR, "--)")
-        assertToken(it, Cat.WORD, "MGC")
-        assertToken(it, Cat.KEYWORD, "end")
+    fun `coloring`() {
+        tokens("a.mermaid", sequence).let {
+            assertToken(it, Cat.KEYWORD, "sequenceDiagram")
+            assertToken(it, Cat.KEYWORD, "participant")
+            assertToken(it, Cat.KEYWORD, "as")
+            assertToken(it, Cat.KEYWORD, "loop")
+            assertToken(it, Cat.OPERATOR, "->>")
+            assertToken(it, Cat.OPERATOR, "-->>")
+            assertToken(it, Cat.OPERATOR, "--)")
+            assertToken(it, Cat.WORD, "MGC")
+            assertToken(it, Cat.KEYWORD, "end")
+        }
     }
 
     @Test
@@ -58,16 +65,23 @@ class MermaidTest : FmtTestCase() {
             listOf("node:Campaign", "node:Mission"),
             names(
                 "a.mermaid",
-                "erDiagram\n  Campaign {\n    identifier UUID\n  }\n  Campaign ||--o{ Mission: \"has 0..n\"\n  Mission }o--|| Campaign: belongs\n",
+                "erDiagram\n  Campaign {\n    identifier UUID\n  }\n  Campaign ||--o{ Mission: \"has 0..n\"\n  Mission }o--|| Campaign: "
+                + "belongs\n",
             ),
         )
     }
 
     @Test
-    fun `entity relation`() = check(
-        "a.mermaid" to
-            "erDiagram\n  <def>Campaign[\"Campaign (100)\"] {\n    identifier UUID\n    brand enum \"BETCLIC\"\n  }\n  Mission {\n    string name\n  }\n  <ref>Campaign ||--o{ Mission: \"has 0..n\"\n",
-    )
+    fun `entity relation`() {
+        check(
+            "a.mermaid" to
+                (
+                    "erDiagram\n  <def>Campaign[\"Campaign (100)\"] {\n    identifier UUID\n    brand enum \"BETCLIC\"\n  }\n  Mission "
+                    + "{\n  "
+                    + "  string name\n  }\n  <ref>Campaign ||--o{ Mission: \"has 0..n\"\n"
+                ),
+        )
+    }
 
     @Test
     fun `entity relation coloring`() {
@@ -86,13 +100,16 @@ class MermaidTest : FmtTestCase() {
     fun `flowchart class list`() = check("a.mmd" to "flowchart LR\n  A --> B\n  classDef <def>hot fill:#f96\n  class A,B <ref>hot\n")
 
     @Test
-    fun `flowchart labels and styles are not names`() = assertEquals(
-        listOf("node:A", "node:B", "node:C", "class:hot"),
-        names(
-            "a.mmd",
-            "flowchart LR\n  A[Start here] -->|go on| B((Round one))\n  B --> C[\"Quoted text\"]\n  style A fill:#f9f,stroke:#333\n  classDef hot fill:#f96\n  linkStyle 0 stroke:red\n  click A callback \"Tooltip text\"\n",
-        ),
-    )
+    fun `flowchart labels and styles are not names`() {
+        assertEquals(
+            listOf("node:A", "node:B", "node:C", "class:hot"),
+            names(
+                "a.mmd",
+                "flowchart LR\n  A[Start here] -->|go on| B((Round one))\n  B --> C[\"Quoted text\"]\n  style A fill:#f9f,stroke:#333\n "
+                + " classDef hot fill:#f96\n  linkStyle 0 stroke:red\n  click A callback \"Tooltip text\"\n",
+            ),
+        )
+    }
 
     @Test
     fun `flowchart node`() {
@@ -140,19 +157,29 @@ class MermaidTest : FmtTestCase() {
     }
 
     @Test
-    fun `state`() = check(
-        "a.mmd" to
-            "---\ntitle: Content page life cycle\n---\nstateDiagram-v2\n    IN_DESIGN --> [*] : DELETE /{id}\n    state <def>if_activation <<choice>>\n    [*] --> IN_DESIGN : POST /\n    IN_DESIGN --> <ref>if_activation : POST /{id}/publish\n",
-    )
+    fun `state`() {
+        check(
+            "a.mmd" to
+                (
+                    "---\ntitle: Content page life cycle\n---\nstateDiagram-v2\n    IN_DESIGN --> [*] : DELETE /{id}\n    state "
+                    + "<def>if_activation <<choice>>\n    [*] --> IN_DESIGN : POST /\n    IN_DESIGN --> <ref>if_activation : POST "
+                    + "/{id}/publish\n"
+                ),
+        )
+    }
 
     @Test
-    fun `state front matter and labels are not names`() = assertEquals(
-        listOf("node:IN_DESIGN", "node:ACTIVE", "node:Moving"),
-        names(
-            "a.mmd",
-            "---\ntitle: Life cycle\n---\nstateDiagram-v2\n    %% comment here\n    [*] --> IN_DESIGN : POST /pages\n    IN_DESIGN --> ACTIVE : publish page\n    state Moving {\n        ACTIVE --> IN_DESIGN\n    }\n    note right of ACTIVE\n        Visible to players\n    end note\n",
-        ),
-    )
+    fun `state front matter and labels are not names`() {
+        assertEquals(
+            listOf("node:IN_DESIGN", "node:ACTIVE", "node:Moving"),
+            names(
+                "a.mmd",
+                "---\ntitle: Life cycle\n---\nstateDiagram-v2\n    %% comment here\n    [*] --> IN_DESIGN : POST /pages\n    IN_DESIGN "
+                + "--> ACTIVE : publish page\n    state Moving {\n        ACTIVE --> IN_DESIGN\n    }\n    note right of ACTIVE\n        "
+                + "Visible to players\n    end note\n",
+            ),
+        )
+    }
 
     private fun names(
         name: String,

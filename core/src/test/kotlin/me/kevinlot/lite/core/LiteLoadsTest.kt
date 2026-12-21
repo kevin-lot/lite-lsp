@@ -1,11 +1,11 @@
 package me.kevinlot.lite.core
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class LiteLoadsTest {
     @Test
@@ -35,7 +35,9 @@ class LiteLoadsTest {
         repeat(11) { subject.again("root") }
         release.countDown()
         assertTrue(ended.await(5, TimeUnit.SECONDS))
-        threads.toList().forEach { it.join(5_000) }
+        threads
+            .toList()
+            .forEach { it.join(5_000) }
         assertEquals(listOf("root", "root"), loads)
     }
 }

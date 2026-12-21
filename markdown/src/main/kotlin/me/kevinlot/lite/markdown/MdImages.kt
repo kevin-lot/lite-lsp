@@ -22,8 +22,8 @@ import javax.swing.text.Position
 import javax.swing.text.View
 
 /**
- * The diagrams of one preview page, in memory: no file, so no other user can block or replace them.
- * A diagram of the [previous] page with the same key is not drawn again. A page holds at most [MAX_PAGE_PIXELS].
+ * The diagrams of one preview page, in memory: no file, so no other user can block or replace them. A diagram of the [previous] page with
+ * the same key is not drawn again. A page holds at most [MAX_PAGE_PIXELS].
  */
 class MdDiagrams(
     previous: MdDiagrams?,
@@ -37,7 +37,9 @@ class MdDiagrams(
     }
 
     private val drawn = ConcurrentHashMap<String, DiagramImage>()
-    private val previous = previous?.drawn.orEmpty()
+    private val previous = previous
+        ?.drawn
+        .orEmpty()
 
     /** The images of the page, by the address of their `<img>`. */
     fun images(): Map<String, Image> = drawn.mapKeys { url(it.key) }.mapValues { it.value.image }
@@ -49,7 +51,9 @@ class MdDiagrams(
     ): DiagramImage? {
         drawn[key]?.let { return it }
         val image = previous[key] ?: paint() ?: return null
-        val pixels = drawn.values.sumOf { it.image.width.toLong() * it.image.height }
+        val pixels = drawn
+            .values
+            .sumOf { it.image.width.toLong() * it.image.height }
         if (pixels + image.image.width.toLong() * image.image.height > MAX_PAGE_PIXELS) return null
         drawn[key] = image
         return image
@@ -57,8 +61,8 @@ class MdDiagrams(
 }
 
 /**
- * The `imageCache` of a preview: Swing takes each image here and loads none. Never a remote address: it tells the author.
- * A local file loads only when it is a regular file of at most [MAX_FILE_BYTES], within the pixels left to the page.
+ * The `imageCache` of a preview: Swing takes each image here and loads none. Never a remote address: it tells the author. A local file
+ * loads only when it is a regular file of at most [MAX_FILE_BYTES], within the pixels left to the page.
  */
 class MdImages(
     private val diagrams: Map<String, Image>,
@@ -84,7 +88,10 @@ class MdImages(
         /** The bytes of [path], or null when it holds more than [MAX_FILE_BYTES]. */
         fun read(path: Path): ByteArray? {
             return try {
-                Files.newInputStream(path).use { it.readNBytes(MAX_FILE_BYTES + 1) }.takeIf { it.size <= MAX_FILE_BYTES }
+                Files
+                    .newInputStream(path)
+                    .use { it.readNBytes(MAX_FILE_BYTES + 1) }
+                    .takeIf { it.size <= MAX_FILE_BYTES }
             } catch (_: IOException) {
                 null
             } catch (_: RuntimeException) {
@@ -93,14 +100,18 @@ class MdImages(
         }
 
         /**
-         * The pixels of the image in [bytes], read from its header only; null when no reader knows the format or a reader
-         * fails. A reader of the JDK or of a plugin can fail with a runtime error, on the UI thread of the preview.
+         * The pixels of the image in [bytes], read from its header only; null when no reader knows the format or a reader fails. A reader
+         * of the JDK or of a plugin can fail with a runtime error, on the UI thread of the preview.
          */
         fun size(bytes: ByteArray): Long? {
             return try {
                 // A cache in memory: the cache in a file that ImageIO uses by default writes to the temporary folder
                 MemoryCacheImageInputStream(ByteArrayInputStream(bytes)).use { input ->
-                    val reader = ImageIO.getImageReaders(input).asSequence().firstOrNull() ?: return null
+                    val reader = ImageIO
+                        .getImageReaders(input)
+                        .asSequence()
+                        .firstOrNull()
+                        ?: return null
                     try {
                         reader.input = input
                         maxOf(reader.getWidth(0).toLong() * reader.getHeight(0), screen(bytes))
@@ -129,13 +140,15 @@ class MdImages(
     }
 
     /**
-     * The local images, by normalized path: Swing asks again for an image at each layout, and a refused one stays null.
-     * One file under two addresses (`a.png`, `./a.png`) uses the budget once.
+     * The local images, by normalized path: Swing asks again for an image at each layout, and a refused one stays null. One file under two
+     * addresses (`a.png`, `./a.png`) uses the budget once.
      */
     private val files = HashMap<Path, Image?>()
 
     /** The pixels of the diagrams and of the local images of the page. */
-    private var pixels = diagrams.values.sumOf { it.getWidth(null).coerceAtLeast(0).toLong() * it.getHeight(null).coerceAtLeast(0) }
+    private var pixels = diagrams
+        .values
+        .sumOf { it.getWidth(null).coerceAtLeast(0).toLong() * it.getHeight(null).coerceAtLeast(0) }
 
     override fun elements(): Enumeration<Image> = Collections.enumeration(diagrams.values)
 
@@ -145,7 +158,10 @@ class MdImages(
         diagrams[url.toString()]?.let { return it }
         // `file://host/…` is a share of another machine
         if (url.protocol != "file" || !url.host.isNullOrEmpty()) return null
-        val path = path(url)?.toAbsolutePath()?.normalize() ?: return null
+        val path = path(url)
+            ?.toAbsolutePath()
+            ?.normalize()
+            ?: return null
         return files.getOrPut(path) { load(path) }
     }
 
@@ -170,14 +186,18 @@ class MdImages(
         val size = size(bytes) ?: return null
         if (pixels + size > MdDiagrams.MAX_PAGE_PIXELS) return null
         pixels += size
-        return Toolkit.getDefaultToolkit().createImage(bytes)
+        return Toolkit
+            .getDefaultToolkit()
+            .createImage(bytes)
     }
 }
 
 /** A view that takes no room and draws nothing: what the preview shows for a tag that would make a Java component. */
 internal class NoView(
     element: Element,
-) : View(element) {
+) : View(
+    element,
+) {
     override fun getPreferredSpan(axis: Int) = 0f
 
     override fun modelToView(

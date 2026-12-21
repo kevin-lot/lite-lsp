@@ -28,35 +28,53 @@ class HclTest : FmtTestCase() {
             "main.tf",
             "provider \"google\" {\n  alias = \"west\"\n}\nresource \"aws_s3_bucket\" \"b\" {\n  provider = aws.west\n}\n",
         )
-        val reference = Fmt.links(myFixture.file).refs.single { it.keys.first().startsWith("provider:") }
+        val reference = Fmt
+            .links(myFixture.file)
+            .refs
+            .single { it.keys.first().startsWith("provider:") }
         assertEmpty(Fmt.declarations(listOf(myFixture.file), Hcl, reference.keys.first()))
     }
 
     @Test
-    fun `an unclosed string ends with its line`() = tokens("main.tf", "locals {\n  a = \"abc\n  b = \"it's \\\"x\\\"\"\n}\n").let {
-        assertToken(it, Cat.STRING, "\"abc")
-        assertToken(it, Cat.KEY, "b")
-        assertToken(it, Cat.STRING, "\"it's \\\"x\\\"\"")
+    fun `an unclosed string ends with its line`() {
+        tokens("main.tf", "locals {\n  a = \"abc\n  b = \"it's \\\"x\\\"\"\n}\n").let {
+            assertToken(it, Cat.STRING, "\"abc")
+            assertToken(it, Cat.KEY, "b")
+            assertToken(it, Cat.STRING, "\"it's \\\"x\\\"\"")
+        }
     }
 
     @Test
-    fun `dynamic block iterator`() = check(
-        "main.tf" to
-            "resource \"aws_x\" \"y\" {\n  dynamic \"setting\" {\n    for_each = var.settings\n    iterator = <def>it\n    content {\n      value = <ref>it.value\n    }\n  }\n}",
-    )
+    fun `dynamic block iterator`() {
+        check(
+            "main.tf" to
+                (
+                    "resource \"aws_x\" \"y\" {\n  dynamic \"setting\" {\n    for_each = var.settings\n    iterator = <def>it\n    "
+                    + "content "
+                    + "{\n      value = <ref>it.value\n    }\n  }\n}"
+                ),
+        )
+    }
 
     @Test
-    fun `dynamic block label`() = check(
-        "main.tf" to
-            "resource \"aws_x\" \"y\" {\n  dynamic \"<def>setting\" {\n    for_each = var.settings\n    content {\n      value = <ref>setting.value\n    }\n  }\n}",
-    )
+    fun `dynamic block label`() {
+        check(
+            "main.tf" to
+                (
+                    "resource \"aws_x\" \"y\" {\n  dynamic \"<def>setting\" {\n    for_each = var.settings\n    content {\n      value "
+                    + "= "
+                    + "<ref>setting.value\n    }\n  }\n}"
+                ),
+        )
+    }
 
     @Test
     fun `dynamic block label is unused once an iterator is named`() {
         assertEquals(
             listOf("it"),
             iteratorUses(
-                "resource \"aws_x\" \"y\" {\n  dynamic \"setting\" {\n    for_each = var.settings\n    iterator = it\n    content {\n      value = it.value\n      other = setting.value\n    }\n  }\n}\n",
+                "resource \"aws_x\" \"y\" {\n  dynamic \"setting\" {\n    for_each = var.settings\n    iterator = it\n    content {\n   "
+                + "   value = it.value\n      other = setting.value\n    }\n  }\n}\n",
             ),
         )
     }
@@ -96,10 +114,12 @@ class HclTest : FmtTestCase() {
     }
 
     @Test
-    fun `inputs written on one line`() = check(
-        "stacks/api/variables.tf" to "variable \"<def>size\" {}",
-        "live/api/terragrunt.hcl" to "terraform {\n  source = \"../../stacks/api\"\n}\ninputs = { name = \"x\", <ref>size = 2 }\n",
-    )
+    fun `inputs written on one line`() {
+        check(
+            "stacks/api/variables.tf" to "variable \"<def>size\" {}",
+            "live/api/terragrunt.hcl" to "terraform {\n  source = \"../../stacks/api\"\n}\ninputs = { name = \"x\", <ref>size = 2 }\n",
+        )
+    }
 
     @Test
     fun `local holding an object is still followed`() {
@@ -107,10 +127,15 @@ class HclTest : FmtTestCase() {
     }
 
     @Test
-    fun `local nested object attribute`() = check(
-        "main.tf" to
-            "locals {\n  cfg = {\n    db = {\n      <def>port = 5432\n    }\n    port = 1\n  }\n}\noutput \"o\" { value = local.cfg.db.<ref>port }",
-    )
+    fun `local nested object attribute`() {
+        check(
+            "main.tf" to
+                (
+                    "locals {\n  cfg = {\n    db = {\n      <def>port = 5432\n    }\n    port = 1\n  }\n}\noutput \"o\" { value = "
+                    + "local.cfg.db.<ref>port }"
+                ),
+        )
+    }
 
     @Test
     fun `local object attribute`() {
@@ -123,10 +148,12 @@ class HclTest : FmtTestCase() {
     }
 
     @Test
-    fun `local object level`() = check(
-        "main.tf" to
-            "locals {\n  cfg = {\n    <def>db = {\n      port = 5432\n    }\n  }\n}\noutput \"o\" { value = local.cfg.<ref>db.port }",
-    )
+    fun `local object level`() {
+        check(
+            "main.tf" to
+                "locals {\n  cfg = {\n    <def>db = {\n      port = 5432\n    }\n  }\n}\noutput \"o\" { value = local.cfg.<ref>db.port }",
+        )
+    }
 
     @Test
     fun `object attribute inside a template`() {
@@ -134,16 +161,24 @@ class HclTest : FmtTestCase() {
     }
 
     @Test
-    fun `provider alias across files`() = check(
-        "providers.tf" to "provider \"aws\" {\n  alias  = \"<def>west\"\n  region = \"us-west-2\"\n}",
-        "main.tf" to "resource \"aws_s3_bucket\" \"b\" {\n  provider = aws.<ref>west\n}",
-    )
+    fun `provider alias across files`() {
+        check(
+            "providers.tf" to "provider \"aws\" {\n  alias  = \"<def>west\"\n  region = \"us-west-2\"\n}",
+            "main.tf" to "resource \"aws_s3_bucket\" \"b\" {\n  provider = aws.<ref>west\n}",
+        )
+    }
 
     @Test
-    fun `provider alias in the providers of a module`() = check(
-        "main.tf" to
-            "provider \"aws\" {\n  alias = \"east\"\n}\nprovider \"aws\" {\n  alias = \"<def>west\"\n}\nmodule \"m\" {\n  source = \"./m\"\n  providers = {\n    aws = aws.<ref>west\n  }\n}",
-    )
+    fun `provider alias in the providers of a module`() {
+        check(
+            "main.tf" to
+                (
+                    "provider \"aws\" {\n  alias = \"east\"\n}\nprovider \"aws\" {\n  alias = \"<def>west\"\n}\nmodule \"m\" {\n  "
+                    + "source = "
+                    + "\"./m\"\n  providers = {\n    aws = aws.<ref>west\n  }\n}"
+                ),
+        )
+    }
 
     @Test
     fun `reference inside a directive holding a quote`() {
@@ -164,10 +199,12 @@ class HclTest : FmtTestCase() {
     }
 
     @Test
-    fun `variable default attribute across files`() = check(
-        "vars.tf" to "variable \"settings\" {\n  default = {\n    <def>region = \"eu-west-1\"\n  }\n}",
-        "main.tf" to "output \"o\" { value = var.settings.<ref>region }",
-    )
+    fun `variable default attribute across files`() {
+        check(
+            "vars.tf" to "variable \"settings\" {\n  default = {\n    <def>region = \"eu-west-1\"\n  }\n}",
+            "main.tf" to "output \"o\" { value = var.settings.<ref>region }",
+        )
+    }
 
     @Test
     fun `variable default attribute on one line`() {
@@ -175,17 +212,25 @@ class HclTest : FmtTestCase() {
     }
 
     @Test
-    fun `variable object type attribute wins over the default`() = check(
-        "main.tf" to
-            "variable \"settings\" {\n  type = object({\n    <def>region = string\n  })\n  default = {\n    region = \"x\"\n  }\n}\noutput \"o\" { value = var.settings.<ref>region }",
-    )
+    fun `variable object type attribute wins over the default`() {
+        check(
+            "main.tf" to
+                (
+                    "variable \"settings\" {\n  type = object({\n    <def>region = string\n  })\n  default = {\n    region = \"x\"\n  "
+                    + "}\n}\n"
+                    + "output \"o\" { value = var.settings.<ref>region }"
+                ),
+        )
+    }
 
     @Test
     fun `whatever opens a block is a keyword`() {
-        val text =
-            "resource \"aws_instance\" \"x\" {\n  lifecycle {\n    precondition {\n      condition = true\n    }\n  }\n" +
-                "  provisioner \"local-exec\" {\n    command = \"x\"\n  }\n" +
-                "  dynamic \"s\" {\n    content {}\n  }\n  tags = {\n    a = 1\n  }\n}\nephemeral \"aws_secret\" \"s\" {}\nterraform {\n  required_providers {}\n}\n"
+        val text = (
+            "resource \"aws_instance\" \"x\" {\n  lifecycle {\n    precondition {\n      condition = true\n    }\n  }\n"
+            + "  provisioner \"local-exec\" {\n    command = \"x\"\n  }\n"
+            + "  dynamic \"s\" {\n    content {}\n  }\n  tags = {\n    a = 1\n  }\n}\nephemeral \"aws_secret\" \"s\" {}\nterraform {\n  "
+            + "required_providers {}\n}\n"
+        )
         val found = tokens("main.tf", text)
         listOf("lifecycle", "precondition", "provisioner", "content", "ephemeral", "required_providers").forEach {
             assertToken(found, Cat.KEYWORD, it)
@@ -195,6 +240,10 @@ class HclTest : FmtTestCase() {
 
     private fun iteratorUses(text: String): List<String> {
         myFixture.configureByText("main.tf", text)
-        return Fmt.links(myFixture.file).refs.filter { it.keys.first().startsWith("iter:") }.map { it.range.substring(text) }
+        return Fmt
+            .links(myFixture.file)
+            .refs
+            .filter { it.keys.first().startsWith("iter:") }
+            .map { it.range.substring(text) }
     }
 }

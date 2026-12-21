@@ -5,10 +5,10 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.util.ui.HTMLEditorKitBuilder
+import javax.swing.JEditorPane
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
-import javax.swing.JEditorPane
 
 @RunWith(JUnit4::class)
 class MdPreviewTest : BasePlatformTestCase() {
@@ -46,7 +46,9 @@ class MdPreviewTest : BasePlatformTestCase() {
 
     @Test
     fun `markdown files open with a preview`() {
-        val file = myFixture.addFileToProject("a.md", "# Hello\n").virtualFile
+        val file = myFixture
+            .addFileToProject("a.md", "# Hello\n")
+            .virtualFile
         val provider = MdSplitEditorProvider()
         assertTrue(provider.accept(project, file))
         val editor = provider.createEditor(project, file)
@@ -62,8 +64,8 @@ class MdPreviewTest : BasePlatformTestCase() {
     @Test
     fun `raw html drops what loads or runs`() {
         val h = html(
-            "<div style=\"background: url(http://a/b)\" onclick=\"x()\">kept</div>\n\n<script>alert(1)</script>\n\n" +
-                "<base href=\"http://a/\"><object classid=\"x\"></object><img src='//host/a.png'><a href=\"smb://h/s\">s</a> 1 < 2\n",
+            "<div style=\"background: url(http://a/b)\" onclick=\"x()\">kept</div>\n\n<script>alert(1)</script>\n\n"
+            + "<base href=\"http://a/\"><object classid=\"x\"></object><img src='//host/a.png'><a href=\"smb://h/s\">s</a> 1 < 2\n",
         )
         assertTrue(h, "<div>kept</div>" in h)
         listOf("style", "onclick", "script", "alert", "base", "object", "host", "smb").forEach {
@@ -74,10 +76,10 @@ class MdPreviewTest : BasePlatformTestCase() {
 
     @Test
     fun `raw html keeps what github shows`() {
-        val h =
-            html(
-                "<p align=\"center\">\n  <img src=\"img/logo.png\" width=\"120\" alt=\"Logo\">\n</p>\n\n<details><summary>More</summary>Text</details>\n",
-            )
+        val h = html(
+            "<p align=\"center\">\n  <img src=\"img/logo.png\" width=\"120\" alt=\"Logo\">\n</p>\n\n"
+            + "<details><summary>More</summary>Text</details>\n",
+        )
         assertTrue(h, Regex("""<p align="center">\s*<img src="file:[^"]*/docs/img/logo.png" width="120" alt="Logo">""").containsMatchIn(h))
         assertTrue(h, "<details><summary>More</summary>Text</details>" in h)
     }
@@ -107,7 +109,9 @@ class MdPreviewTest : BasePlatformTestCase() {
     fun `swing displays the page`() {
         val pane = JEditorPane().apply { editorKit = HTMLEditorKitBuilder().withWordWrapViewFactory().build() }
         pane.text = html("# T\n\n| a |\n|---|\n| 1 |\n\n```markdown\n# x\n```\n\n> quote\n\n- [x] ok\n")
-        val text = pane.document.getText(0, pane.document.length)
+        val text = pane
+            .document
+            .getText(0, pane.document.length)
         assertTrue(text, "T" in text && "quote" in text && "ok" in text)
     }
 
@@ -119,8 +123,13 @@ class MdPreviewTest : BasePlatformTestCase() {
 
     @Test
     fun `the page loads images only from memory and this machine`() {
-        val logo = java.io.File(com.intellij.openapi.util.io.FileUtil.createTempDirectory("lite-logo", null), "my logo+1.png")
-        val diagram = java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        val logo = java
+            .io
+            .File(com.intellij.openapi.util.io.FileUtil.createTempDirectory("lite-logo", null), "my logo+1.png")
+        val diagram = java
+            .awt
+            .image
+            .BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_RGB)
         javax.imageio.ImageIO.write(diagram, "png", logo)
         val images = MdImages(mapOf(MdDiagrams.url("k") to diagram))
         assertSame(diagram, images[java.net.URL(MdDiagrams.url("k"))])
@@ -132,7 +141,9 @@ class MdPreviewTest : BasePlatformTestCase() {
 
     @Test
     fun `the preview zooms within its limits and resets`() {
-        val file = myFixture.addFileToProject("docs/zoom.md", "Hello\n").virtualFile
+        val file = myFixture
+            .addFileToProject("docs/zoom.md", "Hello\n")
+            .virtualFile
         val editor = MdSplitEditorProvider().createEditor(project, file)
         try {
             val preview = (editor as TextEditorWithPreview).previewEditor as MdPreviewEditor

@@ -1,12 +1,12 @@
 package me.kevinlot.lite.groovy
 
 import com.intellij.psi.util.PsiTreeUtil
+import java.io.File
 import me.kevinlot.lite.core.parses
 import me.kevinlot.lite.core.referenceAt
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
-import java.io.File
 
 /** Ctrl/Cmd+Click: what each reference resolves to. */
 @RunWith(JUnit4::class)
@@ -24,11 +24,13 @@ class GroovyResolveTest : GroovyTestCase() {
     }
 
     @Test
-    fun `apply from`() = resolve.toFile(
-        "gradle/lint.gradle",
-        "gradle/lint.gradle" to "task lint { }",
-        "build.gradle" to "apply from: '<ref>gradle/lint.gradle'",
-    )
+    fun `apply from`() {
+        resolve.toFile(
+            "gradle/lint.gradle",
+            "gradle/lint.gradle" to "task lint { }",
+            "build.gradle" to "apply from: '<ref>gradle/lint.gradle'",
+        )
+    }
 
     @Test
     fun `apply plugin is no path`() {
@@ -88,10 +90,12 @@ class GroovyResolveTest : GroovyTestCase() {
     fun `for in variable`() = one("for (<def>item in [1, 2]) { println <ref>item }")
 
     @Test
-    fun `fully qualified class`() = check(
-        "src/com/acme/Deployer.groovy" to "package com.acme\nclass <def>Deployer { }",
-        "main.groovy" to "def d = new com.acme.<ref>Deployer()",
-    )
+    fun `fully qualified class`() {
+        check(
+            "src/com/acme/Deployer.groovy" to "package com.acme\nclass <def>Deployer { }",
+            "main.groovy" to "def d = new com.acme.<ref>Deployer()",
+        )
+    }
 
     @Test
     fun `implicit it`() = one("[1].each <def>{ println <ref>it }")
@@ -100,28 +104,36 @@ class GroovyResolveTest : GroovyTestCase() {
     fun `implicit it of the outer closure`() = one("[1].each <def>{ [2].each { x -> println <ref>it } }")
 
     @Test
-    fun `import alias`() = check(
-        "src/com/acme/Deployer.groovy" to "package com.acme\nclass <def>Deployer { }",
-        "main.groovy" to "import com.acme.Deployer as D\nnew <ref>D()",
-    )
+    fun `import alias`() {
+        check(
+            "src/com/acme/Deployer.groovy" to "package com.acme\nclass <def>Deployer { }",
+            "main.groovy" to "import com.acme.Deployer as D\nnew <ref>D()",
+        )
+    }
 
     @Test
-    fun `import statement`() = check(
-        "src/com/acme/Deployer.groovy" to "package com.acme\nclass <def>Deployer { }",
-        "main.groovy" to "import com.acme.<ref>Deployer",
-    )
+    fun `import statement`() {
+        check(
+            "src/com/acme/Deployer.groovy" to "package com.acme\nclass <def>Deployer { }",
+            "main.groovy" to "import com.acme.<ref>Deployer",
+        )
+    }
 
     @Test
-    fun `imported class`() = check(
-        "src/com/acme/Deployer.groovy" to "package com.acme\nclass <def>Deployer { }",
-        "main.groovy" to "import com.acme.Deployer\nnew <ref>Deployer()",
-    )
+    fun `imported class`() {
+        check(
+            "src/com/acme/Deployer.groovy" to "package com.acme\nclass <def>Deployer { }",
+            "main.groovy" to "import com.acme.Deployer\nnew <ref>Deployer()",
+        )
+    }
 
     @Test
-    fun `inherited member across files`() = check(
-        "src/com/acme/Base.groovy" to "package com.acme\nclass Base { def <def>log(m) { } }",
-        "src/com/acme/Job.groovy" to "package com.acme\nclass Job extends Base { def run() { <ref>log 'x' } }",
-    )
+    fun `inherited member across files`() {
+        check(
+            "src/com/acme/Base.groovy" to "package com.acme\nclass Base { def <def>log(m) { } }",
+            "src/com/acme/Job.groovy" to "package com.acme\nclass Job extends Base { def run() { <ref>log 'x' } }",
+        )
+    }
 
     @Test
     fun `inherited method`() = one("class Base { def <def>log(m) { } }\nclass A extends Base { def run() { <ref>log('x') } }")
@@ -136,18 +148,14 @@ class GroovyResolveTest : GroovyTestCase() {
     fun `later assignment refers to the first`() = one("<def>count = 0\n<ref>count = count + 1")
 
     @Test
-    fun `load`() = resolve.toFile(
-        "ci/deploy.groovy",
-        "ci/deploy.groovy" to "def run() { }",
-        "Jenkinsfile" to "def d = load '<ref>ci/deploy.groovy'",
-    )
+    fun `load`() {
+        resolve.toFile("ci/deploy.groovy", "ci/deploy.groovy" to "def run() { }", "Jenkinsfile" to "def d = load '<ref>ci/deploy.groovy'")
+    }
 
     @Test
-    fun `load relative to the file`() = resolve.toFile(
-        "ci/deploy.groovy",
-        "ci/deploy.groovy" to "def run() { }",
-        "ci/main.groovy" to "load('<ref>deploy.groovy')",
-    )
+    fun `load relative to the file`() {
+        resolve.toFile("ci/deploy.groovy", "ci/deploy.groovy" to "def run() { }", "ci/main.groovy" to "load('<ref>deploy.groovy')")
+    }
 
     @Test
     fun `local`() = one("def <def>x = 1\nprintln <ref>x")
@@ -162,10 +170,9 @@ class GroovyResolveTest : GroovyTestCase() {
     fun `local is not visible in its own initializer`() = one("def <def>x = 1\nif (x) { def x = <ref>x + 1 }")
 
     @Test
-    fun `local method wins over a step`() = check(
-        "vars/build.groovy" to "def call() { }",
-        "Jenkinsfile" to "def <def>build() { }\n<ref>build()",
-    )
+    fun `local method wins over a step`() {
+        check("vars/build.groovy" to "def call() { }", "Jenkinsfile" to "def <def>build() { }\n<ref>build()")
+    }
 
     @Test
     fun `member of a declared type`() = one("class P { def <def>move() { } }\nP p = make()\np.<ref>move()")
@@ -182,10 +189,12 @@ class GroovyResolveTest : GroovyTestCase() {
     fun `member of a typed parameter`() = one("class P { int <def>x }\ndef show(P p) { p?.<ref>x }")
 
     @Test
-    fun `member of an imported class`() = check(
-        "src/com/acme/Deployer.groovy" to "package com.acme\nclass Deployer { def <def>deploy(env) { } }",
-        "main.groovy" to "import com.acme.Deployer\ndef d = new Deployer()\nd.<ref>deploy('prod')",
-    )
+    fun `member of an imported class`() {
+        check(
+            "src/com/acme/Deployer.groovy" to "package com.acme\nclass Deployer { def <def>deploy(env) { } }",
+            "main.groovy" to "import com.acme.Deployer\ndef d = new Deployer()\nd.<ref>deploy('prod')",
+        )
+    }
 
     @Test
     fun `member of an untyped value is unresolved`() = unresolved("class P { int x }\ndef p = make()\np.<ref>x")
@@ -247,7 +256,10 @@ class GroovyResolveTest : GroovyTestCase() {
     @Test
     fun `playground sample`() {
         val root = File("../playground/pipeline")
-        root.walkTopDown().filter { it.isFile }.forEach { myFixture.addFileToProject(it.relativeTo(root).path, it.readText()) }
+        root
+            .walkTopDown()
+            .filter { it.isFile }
+            .forEach { myFixture.addFileToProject(it.relativeTo(root).path, it.readText()) }
 
         fun target(
             path: String,
@@ -255,7 +267,11 @@ class GroovyResolveTest : GroovyTestCase() {
         ): String? {
             val file = myFixture.configureFromTempProjectFile(path)
             assertNull(firstError(file))
-            val found = referenceAt(file, file.text.indexOf(snippet)).multiResolve(false).singleOrNull()?.element ?: return null
+            val found = referenceAt(file, file.text.indexOf(snippet))
+                .multiResolve(false)
+                .singleOrNull()
+                ?.element
+                ?: return null
             return "${found.containingFile.name}: ${found.text.lineSequence().first()}"
         }
         assertEquals("deployApp.groovy: def call(Map args) {", target("Jenkinsfile", "deployApp env"))
@@ -282,10 +298,12 @@ class GroovyResolveTest : GroovyTestCase() {
     fun `resource variable`() = one("try (def <def>r = open()) { <ref>r.read() }")
 
     @Test
-    fun `same package`() = check(
-        "src/com/acme/Deployer.groovy" to "package com.acme\nclass <def>Deployer { }",
-        "src/com/acme/Main.groovy" to "package com.acme\nclass Main { <ref>Deployer d }",
-    )
+    fun `same package`() {
+        check(
+            "src/com/acme/Deployer.groovy" to "package com.acme\nclass <def>Deployer { }",
+            "src/com/acme/Main.groovy" to "package com.acme\nclass Main { <ref>Deployer d }",
+        )
+    }
 
     @Test
     fun `script method`() = one("def <def>build(target) { }\n<ref>build('x')")
@@ -305,44 +323,49 @@ class GroovyResolveTest : GroovyTestCase() {
     fun `shadowing in a nested block`() = one("def x = 1\nif (true) {\n  def <def>x = 2\n  println <ref>x\n}")
 
     @Test
-    fun `star import`() = check(
-        "src/com/acme/Deployer.groovy" to "package com.acme\nclass <def>Deployer { }",
-        "main.groovy" to "import com.acme.*\n<ref>Deployer d = null",
-    )
+    fun `star import`() {
+        check(
+            "src/com/acme/Deployer.groovy" to "package com.acme\nclass <def>Deployer { }",
+            "main.groovy" to "import com.acme.*\n<ref>Deployer d = null",
+        )
+    }
 
     @Test
-    fun `static import`() = check(
-        "src/com/acme/Util.groovy" to "package com.acme\nclass Util { static def <def>slug(s) { s } }",
-        "main.groovy" to "import static com.acme.Util.slug\n<ref>slug('A b')",
-    )
+    fun `static import`() {
+        check(
+            "src/com/acme/Util.groovy" to "package com.acme\nclass Util { static def <def>slug(s) { s } }",
+            "main.groovy" to "import static com.acme.Util.slug\n<ref>slug('A b')",
+        )
+    }
 
     @Test
     fun `static member`() = one("class U { static def <def>trim(s) { s } }\nU.<ref>trim(' x ')")
 
     @Test
-    fun `static star import`() = check(
-        "src/com/acme/Util.groovy" to "package com.acme\nclass Util { static final int <def>LIMIT = 3 }",
-        "main.groovy" to "import static com.acme.Util.*\nprintln <ref>LIMIT",
-    )
+    fun `static star import`() {
+        check(
+            "src/com/acme/Util.groovy" to "package com.acme\nclass Util { static final int <def>LIMIT = 3 }",
+            "main.groovy" to "import static com.acme.Util.*\nprintln <ref>LIMIT",
+        )
+    }
 
     @Test
-    fun `step chooses the call method by argument count`() = check(
-        "vars/notify.groovy" to "def call() { }\ndef <def>call(String message) { }",
-        "Jenkinsfile" to "<ref>notify('done')",
-    )
+    fun `step chooses the call method by argument count`() {
+        check("vars/notify.groovy" to "def call() { }\ndef <def>call(String message) { }", "Jenkinsfile" to "<ref>notify('done')")
+    }
 
     @Test
-    fun `step with a call method`() = check(
-        "vars/deployApp.groovy" to "def <def>call(Map args) { echo args.env }",
-        "Jenkinsfile" to "node { <ref>deployApp env: 'prod' }",
-    )
+    fun `step with a call method`() {
+        check(
+            "vars/deployApp.groovy" to "def <def>call(Map args) { echo args.env }",
+            "Jenkinsfile" to "node { <ref>deployApp env: 'prod' }",
+        )
+    }
 
     @Test
-    fun `step without a call method`() = resolve.toFile(
-        "vars/settings.groovy",
-        "vars/settings.groovy" to "class X { }",
-        "Jenkinsfile" to "<ref>settings()",
-    )
+    fun `step without a call method`() {
+        resolve.toFile("vars/settings.groovy", "vars/settings.groovy" to "class X { }", "Jenkinsfile" to "<ref>settings()")
+    }
 
     @Test
     fun `super`() = one("class Base { def <def>run() { } }\nclass A extends Base { def run() { super.<ref>run() } }")

@@ -30,9 +30,12 @@ class PbFindUsagesTest : PbTestCase() {
     fun `find usages of a nested message`() {
         val file = myFixture.configureByText(
             "a.proto",
-            "message Outer {\n  message Inner {}\n  Inner own = 1;\n}\nmessage M {\n  Outer.Inner inner = 1;\n  map<string, Outer.Inner> named = 2;\n}\n",
+            "message Outer {\n  message Inner {}\n  Inner own = 1;\n}\nmessage M {\n  Outer.Inner inner = 1;\n  map<string, "
+            + "Outer.Inner> named = 2;\n}\n",
         )
-        val inner = PsiTreeUtil.findChildrenOfType(file, PbDefinition::class.java).single { it.name == "Inner" }
+        val inner = PsiTreeUtil
+            .findChildrenOfType(file, PbDefinition::class.java)
+            .single { it.name == "Inner" }
         assertEquals(3, ReferencesSearch.search(inner, GlobalSearchScope.projectScope(project)).findAll().size)
     }
 
@@ -40,13 +43,17 @@ class PbFindUsagesTest : PbTestCase() {
     fun `find usages of an extension include its option names`() {
         val opts = myFixture.addFileToProject(
             "opts.proto",
-            "package acme;\nimport \"google/protobuf/descriptor.proto\";\nextend google.protobuf.FieldOptions { optional bool secret = 50000; }\n",
+            "package acme;\nimport \"google/protobuf/descriptor.proto\";\nextend google.protobuf.FieldOptions { optional bool secret = "
+            + "50000; }\n",
         )
         myFixture.addFileToProject(
             "m.proto",
-            "package acme;\nimport \"opts.proto\";\nmessage M {\n  string pwd = 1 [(acme.secret) = true];\n  string pin = 2 [(secret) = true];\n}\n",
+            "package acme;\nimport \"opts.proto\";\nmessage M {\n  string pwd = 1 [(acme.secret) = true];\n  string pin = 2 [(secret) = "
+            + "true];\n}\n",
         )
-        val secret = PsiTreeUtil.findChildrenOfType(opts, PbDefinition::class.java).single()
+        val secret = PsiTreeUtil
+            .findChildrenOfType(opts, PbDefinition::class.java)
+            .single()
         assertEquals(2, ReferencesSearch.search(secret, GlobalSearchScope.projectScope(project)).findAll().size)
     }
 

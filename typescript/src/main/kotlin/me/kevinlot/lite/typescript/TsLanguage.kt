@@ -8,7 +8,10 @@ import me.kevinlot.lite.core.LiteFileType
 
 class TsFile(
     viewProvider: FileViewProvider,
-) : PsiFileBase(viewProvider, TsLanguage) {
+) : PsiFileBase(
+    viewProvider,
+    TsLanguage,
+) {
     companion object {
         private val JS = setOf("js", "jsx", "mjs", "cjs")
         private val NO_JSX = setOf("ts", "mts", "cts")
@@ -21,7 +24,8 @@ class TsFile(
         fun isJavaScript(name: String) = name.substringAfterLast('.') in JS
     }
 
-    val isDeclarationFile: Boolean get() = isDeclaration(name)
+    val isDeclarationFile: Boolean
+        get() = isDeclaration(name)
 
     override fun getFileType(): FileType = if (isJavaScript(name)) JsFileType else TsFileType
 
@@ -48,10 +52,12 @@ object TsFileType : LiteFileType(
 )
 
 /**
- * One language for TypeScript and JavaScript (TypeScript is a superset: one parser, one resolver).
- * Distinct id from the official plugin ("TypeScript", "JavaScript") so both can coexist on disk.
+ * One language for TypeScript and JavaScript (TypeScript is a superset: one parser, one resolver). Distinct id from the official plugin
+ * ("TypeScript", "JavaScript") so both can coexist on disk.
  */
-object TsLanguage : Language("LiteTypeScript") {
+object TsLanguage : Language(
+    "LiteTypeScript",
+) {
     override fun getDisplayName(): String = "TypeScript/JavaScript"
 
     private fun readResolve(): Any = TsLanguage

@@ -5,8 +5,8 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
 /**
- * The editor lexes a file on the UI thread when it opens. One line of 40 000 characters took seconds, and 4 times more at
- * each doubling. A lexer that reads the line again for each token has a smaller cost by character: it gets 160 000.
+ * The editor lexes a file on the UI thread when it opens. One line of 40 000 characters took seconds, and 4 times more at each doubling. A
+ * lexer that reads the line again for each token has a smaller cost by character: it gets 160 000.
  */
 @RunWith(Parameterized::class)
 class FmtLinearTimeTest(

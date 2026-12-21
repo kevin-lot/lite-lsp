@@ -11,21 +11,18 @@ import org.junit.runners.JUnit4
 class ScalaRenameTest : ScalaTestCase() {
     @Test
     fun `name offset is the name leaf`() {
-        val file =
-            parses(
-                """
+        val file = parses(
+            """
             @deprecated sealed abstract class Shape[A](private val limit: Int) { @inline final def label(size: Int): String = "x" }
             case object Empty
             object Tools { lazy val cache = 1; type Id = Int; val (left, right) = (1, 2) }
             enum E { case One }
         """,
-            )
+        )
         val declarations = PsiTreeUtil.findChildrenOfType(file, ScalaNamed::class.java)
         assertEquals(
             listOf("Shape", "A", "limit", "label", "size", "Empty", "Tools", "cache", "Id", "left", "right", "E", "One"),
-            declarations.map {
-                it.name
-            },
+            declarations.map { it.name },
         )
         declarations.forEach { assertEquals(it.name, file.text.indexOf(it.name.orEmpty(), it.textRange.startOffset), it.textOffset) }
     }
@@ -34,11 +31,13 @@ class ScalaRenameTest : ScalaTestCase() {
     fun `rename apply keeps the calls through the object`() {
         myFixture.configureByText(
             "Urls.scala",
-            "class Urls(env: String)\nobject Urls {\n  def app<caret>ly(env: String): Urls = new Urls(env)\n  val a = Urls(\"dev\")\n  val b = Urls.apply(\"dev\")\n}\n",
+            "class Urls(env: String)\nobject Urls {\n  def app<caret>ly(env: String): Urls = new Urls(env)\n  val a = Urls(\"dev\")\n  "
+            + "val b = Urls.apply(\"dev\")\n}\n",
         )
         myFixture.renameElementAtCaret("of")
         myFixture.checkResult(
-            "class Urls(env: String)\nobject Urls {\n  def of(env: String): Urls = new Urls(env)\n  val a = Urls(\"dev\")\n  val b = Urls.of(\"dev\")\n}\n",
+            "class Urls(env: String)\nobject Urls {\n  def of(env: String): Urls = new Urls(env)\n  val a = Urls(\"dev\")\n  val b = "
+            + "Urls.of(\"dev\")\n}\n",
         )
     }
 
@@ -50,14 +49,17 @@ class ScalaRenameTest : ScalaTestCase() {
         )
         myFixture.configureByText(
             "Urls.scala",
-            "package com.acme\nclass Ur<caret>ls(env: String)\nobject Urls {\n  val default = \"dev\"\n  def apply(env: String): Urls = new Urls(env)\n}\n",
+            "package com.acme\nclass Ur<caret>ls(env: String)\nobject Urls {\n  val default = \"dev\"\n  def apply(env: String): Urls = "
+            + "new Urls(env)\n}\n",
         )
         myFixture.renameElementAtCaret("Hosts")
         myFixture.checkResult(
-            "package com.acme\nclass Hosts(env: String)\nobject Hosts {\n  val default = \"dev\"\n  def apply(env: String): Hosts = new Hosts(env)\n}\n",
+            "package com.acme\nclass Hosts(env: String)\nobject Hosts {\n  val default = \"dev\"\n  def apply(env: String): Hosts = new "
+            + "Hosts(env)\n}\n",
         )
         assertEquals(
-            "import com.acme.Hosts\nobject Main {\n  val a = Hosts(\"dev\")\n  val b: Hosts = new Hosts(\"x\")\n  val c = Hosts.default\n}\n",
+            "import com.acme.Hosts\nobject Main {\n  val a = Hosts(\"dev\")\n  val b: Hosts = new Hosts(\"x\")\n  val c = "
+            + "Hosts.default\n}\n",
             main.text,
         )
     }
@@ -66,13 +68,15 @@ class ScalaRenameTest : ScalaTestCase() {
     fun `rename class updates imports and types`() {
         val main = myFixture.addFileToProject(
             "Main.scala",
-            "import com.acme.Deployer\nimport com.acme.{Deployer => D}\nobject Main {\n  val d: Deployer = new Deployer\n  val all: List[Deployer] = Nil\n}\n",
+            "import com.acme.Deployer\nimport com.acme.{Deployer => D}\nobject Main {\n  val d: Deployer = new Deployer\n  val all: "
+            + "List[Deployer] = Nil\n}\n",
         )
         myFixture.configureByText("Deployer.scala", "package com.acme\nclass Deplo<caret>yer { def self: Deployer = this }\n")
         myFixture.renameElementAtCaret("Releaser")
         myFixture.checkResult("package com.acme\nclass Releaser { def self: Releaser = this }\n")
         assertEquals(
-            "import com.acme.Releaser\nimport com.acme.{Releaser => D}\nobject Main {\n  val d: Releaser = new Releaser\n  val all: List[Releaser] = Nil\n}\n",
+            "import com.acme.Releaser\nimport com.acme.{Releaser => D}\nobject Main {\n  val d: Releaser = new Releaser\n  val all: "
+            + "List[Releaser] = Nil\n}\n",
             main.text,
         )
     }
@@ -92,11 +96,13 @@ class ScalaRenameTest : ScalaTestCase() {
         )
         myFixture.configureByText(
             "Deployer.scala",
-            "package com.acme\nclass Deployer {\n  def dep<caret>loy(env: String) = env\n  def all() = { deploy(\"dev\"); this.deploy(\"qa\") }\n}\n",
+            "package com.acme\nclass Deployer {\n  def dep<caret>loy(env: String) = env\n  def all() = { deploy(\"dev\"); "
+            + "this.deploy(\"qa\") }\n}\n",
         )
         myFixture.renameElementAtCaret("release")
         myFixture.checkResult(
-            "package com.acme\nclass Deployer {\n  def release(env: String) = env\n  def all() = { release(\"dev\"); this.release(\"qa\") }\n}\n",
+            "package com.acme\nclass Deployer {\n  def release(env: String) = env\n  def all() = { release(\"dev\"); "
+            + "this.release(\"qa\") }\n}\n",
         )
         assertEquals(
             "import com.acme.Deployer\nobject Main {\n  val d = new Deployer\n  d.release(\"prod\")\n  d release \"dev\"\n}\n",

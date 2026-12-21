@@ -5,8 +5,8 @@ import com.intellij.psi.tree.IElementType
 import me.kevinlot.lite.markdown.MdTokens as T
 
 /**
- * Line-oriented Markdown lexer: block markers after indentation only, inline tokens elsewhere. A fenced line is one CODE_TEXT.
- * State: 0 = outside a fence and a link destination (a restart point), 1 otherwise.
+ * Line-oriented Markdown lexer: block markers after indentation only, inline tokens elsewhere. A fenced line is one CODE_TEXT. State: 0 =
+ * outside a fence and a link destination (a restart point), 1 otherwise.
  */
 class MdLexer : LexerBase() {
     private companion object {
@@ -18,8 +18,8 @@ class MdLexer : LexerBase() {
         val DEFINITION = Regex("^\\[[^\\]]+\\]:[ \\t]*\\S")
 
         /**
-         * What precedes the box of a task: the marker of its list item, after indentation and quote markers. Possessive
-         * groups here and in [AUTOLINK]: a repeated group takes one stack frame per turn, so a long line overflowed.
+         * What precedes the box of a task: the marker of its list item, after indentation and quote markers. Possessive groups here and in
+         * [AUTOLINK]: a repeated group takes one stack frame per turn, so a long line overflowed.
          */
         val TASK_PREFIX = Regex("[ \\t]*(?:>[ \\t]*)*+(?:[-*+]|\\d{1,9}[.)])[ \\t]+")
         val AUTOLINK = Regex("^<([a-zA-Z][a-zA-Z0-9+.-]{1,31}:[^<>\\s]*|[\\w.+-]+@[\\w-]+(\\.[\\w-]+)++)>")
@@ -95,14 +95,18 @@ class MdLexer : LexerBase() {
             pos = if (close < 0) end else close + 3
             return T.HTML_COMMENT
         }
-        AUTOLINK.find(rest)?.let {
-            pos += it.value.length
-            return T.AUTOLINK
-        }
-        HTML_TAG.find(rest)?.let {
-            pos += it.value.length
-            return T.HTML
-        }
+        AUTOLINK
+            .find(rest)
+            ?.let {
+                pos += it.value.length
+                return T.AUTOLINK
+            }
+        HTML_TAG
+            .find(rest)
+            ?.let {
+                pos += it.value.length
+                return T.HTML
+            }
         return null
     }
 
@@ -112,19 +116,25 @@ class MdLexer : LexerBase() {
         val c = ch()
         val line = restOfLine().toString()
         if (c == '`' || c == '~') {
-            val run = line.takeWhile { it == c }.length
+            val run = line
+                .takeWhile { it == c }
+                .length
             // a backquote in the info string: an inline code span, not a fence
             if (run >= 3 && !(c == '`' && line.indexOf('`', run) >= 0)) {
                 fenceChar = c
                 fenceLen = run
                 fenceInfoNext = true
-                fenceQuoted = buf.subSequence(lineStart(pos), pos).contains('>')
+                fenceQuoted = buf
+                    .subSequence(lineStart(pos), pos)
+                    .contains('>')
                 pos += fenceLen
                 return T.FENCE_START
             }
         }
         if (c == '#') {
-            val n = line.takeWhile { it == '#' }.length
+            val n = line
+                .takeWhile { it == '#' }
+                .length
             if (n in 1..6 && (line.length == n || line[n] == ' ' || line[n] == '\t')) {
                 pos += n
                 return T.HEADER_MARKER
@@ -291,7 +301,10 @@ class MdLexer : LexerBase() {
         var i = lineEnd() + 1
         while (i < end) {
             val e = lineEnd(i)
-            val line = buf.subSequence(i, e).toString().trimEnd()
+            val line = buf
+                .subSequence(i, e)
+                .toString()
+                .trimEnd()
             if (line == "---" || line == "...") {
                 pos = e
                 return T.FRONT_MATTER
@@ -346,8 +359,12 @@ class MdLexer : LexerBase() {
                     return T.RPAREN
                 }
             }
-            '<' -> angle()?.let { return it }
-            '*', '_', '~' -> emphasis()?.let { return it }
+            '<' ->
+                angle()?.let { return it }
+            '*',
+            '_',
+            '~' ->
+                emphasis()?.let { return it }
             '|' -> {
                 pos++
                 return T.PIPE
@@ -367,7 +384,9 @@ class MdLexer : LexerBase() {
 
     /** `[ ]`, `[x]` right after the marker of a list item (inside quotes too): a task. */
     private fun isCheckbox(): Boolean {
-        val box = buf.subSequence(pos, minOf(pos + 3, end)).toString()
+        val box = buf
+            .subSequence(pos, minOf(pos + 3, end))
+            .toString()
         if (box != "[ ]" && box != "[x]" && box != "[X]") return false
         return TASK_PREFIX.matches(buf.subSequence(lineStart(pos), pos))
     }
@@ -392,7 +411,8 @@ class MdLexer : LexerBase() {
 
     private fun next(): IElementType {
         if (fenceLen > 0) return fenced()
-        if (atLineStart() && pos == 0 && restOfLine().toString() == "---") frontMatter()?.let { return it }
+        if (atLineStart() && pos == 0 && restOfLine().toString() == "---")
+            frontMatter()?.let { return it }
         val c = ch()
         if (c == '\n') {
             pos++
@@ -406,8 +426,10 @@ class MdLexer : LexerBase() {
             while (ch() == ' ' || ch() == '\t' || ch() == '\r') pos++
             return T.WHITE_SPACE
         }
-        if (defLine) definition()?.let { return it }
-        if (onlyIndentBefore()) block()?.let { return it }
+        if (defLine)
+            definition()?.let { return it }
+        if (onlyIndentBefore())
+            block()?.let { return it }
         if (c == '[' && isCheckbox()) {
             pos += 3
             return T.CHECKBOX
@@ -429,12 +451,15 @@ class MdLexer : LexerBase() {
     private fun paragraphAbove(): Boolean {
         val start = lineStart(pos)
         if (start == 0) return false
-        val above = buf.subSequence(lineStart(start - 1), start - 1).trim().toString()
-        return above.isNotEmpty() &&
-            !NOT_PARAGRAPH.containsMatchIn(above) &&
-            !above.endsWith("-->") &&
-            !above.all { it == '=' } &&
-            RULE_MARKERS.none { isRule(above, it) }
+        val above = buf
+            .subSequence(lineStart(start - 1), start - 1)
+            .trim()
+            .toString()
+        return above.isNotEmpty()
+            && !NOT_PARAGRAPH.containsMatchIn(above)
+            && !above.endsWith("-->")
+            && !above.all { it == '=' }
+            && RULE_MARKERS.none { isRule(above, it) }
     }
 
     /** The `>` of a line of a quoted fence; a line without it ends the quote, and the fence with it. */

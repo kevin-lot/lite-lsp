@@ -14,7 +14,9 @@ class BuildManifestsTest : BasePlatformTestCase() {
     fun `a folder that is deleted is told to the environment`() {
         val recorder = Recorder()
         TxtManifests(recorder).watch(project, testRootDisposable)
-        val manifest = myFixture.addFileToProject("p/build.txt", "").virtualFile
+        val manifest = myFixture
+            .addFileToProject("p/build.txt", "")
+            .virtualFile
         val folder = manifest.parent
         val path = folder.path
         WriteAction.runAndWait<RuntimeException> { folder.delete(this) }
@@ -23,9 +25,17 @@ class BuildManifestsTest : BasePlatformTestCase() {
 
     @Test
     fun `a library leaves out what its condition excludes`() {
-        val dir = myFixture.tempDirFixture.findOrCreateDir("pkg")
-        val nested = myFixture.addFileToProject("pkg/node_modules/x/a.js", "").virtualFile.parent.parent
-        val code = myFixture.addFileToProject("pkg/a.js", "").virtualFile
+        val dir = myFixture
+            .tempDirFixture
+            .findOrCreateDir("pkg")
+        val nested = myFixture
+            .addFileToProject("pkg/node_modules/x/a.js", "")
+            .virtualFile
+            .parent
+            .parent
+        val code = myFixture
+            .addFileToProject("pkg/a.js", "")
+            .virtualFile
         val library = LiteLibrary("node_modules", listOf(dir)) { isDir, name -> isDir && name == "node_modules" }
         val condition = library.unitedExcludeCondition!!
         assertTrue(condition.value(nested))
@@ -35,7 +45,9 @@ class BuildManifestsTest : BasePlatformTestCase() {
     @Test
     fun `a library without roots is none`() {
         assertNull(LiteLibrary.of("empty", emptyList()))
-        val dir = myFixture.tempDirFixture.findOrCreateDir("lib")
+        val dir = myFixture
+            .tempDirFixture
+            .findOrCreateDir("lib")
         assertEquals(LiteLibrary("deps", listOf(dir)), LiteLibrary.of("deps", listOf(dir)))
         assertFalse(LiteLibrary("deps", listOf(dir)) == LiteLibrary("other", listOf(dir)))
         assertFalse(LiteLibrary("deps", listOf(dir)) == LiteLibrary("deps", emptyList(), binaries = listOf(dir)))

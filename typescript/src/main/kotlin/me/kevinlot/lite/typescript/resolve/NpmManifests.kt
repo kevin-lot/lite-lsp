@@ -7,8 +7,8 @@ import me.kevinlot.lite.core.ModuleRoots
 import me.kevinlot.lite.core.dirs
 
 /**
- * The roots of a JavaScript/TypeScript package (`package.json`, `tsconfig.json`): `src/` (or the `rootDir` of its
- * tsconfig) its code, test folders; out, its build outputs (or the `outDir`). `node_modules` is TsExcludePolicy's.
+ * The roots of a JavaScript/TypeScript package (`package.json`, `tsconfig.json`): `src/` (or the `rootDir` of its tsconfig) its code, test
+ * folders; out, its build outputs (or the `outDir`). `node_modules` is TsExcludePolicy's.
  */
 class NpmManifests : BuildManifests() {
     override val manifests = setOf("package.json", "tsconfig.json")
@@ -19,8 +19,14 @@ class NpmManifests : BuildManifests() {
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {
         val dir = manifest.parent
         val options = TsJsonFiles.obj(TsJsonFiles.read(dir.findChild("tsconfig.json") ?: manifest), "compilerOptions")
-        val rootDir = TsJsonFiles.string(options, "rootDir")?.removePrefix("./")?.trimEnd('/')
-        val outDir = TsJsonFiles.string(options, "outDir")?.removePrefix("./")?.trimEnd('/')
+        val rootDir = TsJsonFiles
+            .string(options, "rootDir")
+            ?.removePrefix("./")
+            ?.trimEnd('/')
+        val outDir = TsJsonFiles
+            .string(options, "outDir")
+            ?.removePrefix("./")
+            ?.trimEnd('/')
         return ModuleRoots(
             excluded = dir.dirs(
                 listOfNotNull("dist", "build", "coverage", ".angular", ".next", ".nuxt", ".svelte-kit", ".turbo", outDir).filter {

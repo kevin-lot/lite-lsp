@@ -32,22 +32,30 @@ private fun pathOf(directive: KtElement): String? {
 
 /** `object : Runnable { … }` expression body. */
 private fun superTypes(e: KtElement): List<KtElement> {
-    return (e.child(N.SUPER_TYPE_LIST) as? KtElement)?.childrenOf<KtElement>().orEmpty().mapNotNull { entry ->
-        entry.child(N.TYPE_REFERENCE) as? KtElement
-        ?:
-        (entry.child(N.CONSTRUCTOR_CALLEE) as? KtElement)?.child(N.TYPE_REFERENCE) as? KtElement
-    }
+    return (e.child(N.SUPER_TYPE_LIST) as? KtElement)
+        ?.childrenOf<KtElement>()
+        .orEmpty()
+        .mapNotNull { entry ->
+            entry.child(N.TYPE_REFERENCE) as? KtElement
+                ?: (entry.child(N.CONSTRUCTOR_CALLEE) as? KtElement)?.child(N.TYPE_REFERENCE) as? KtElement
+        }
 }
 
 private fun typeRefAfter(
     decl: KtElement,
     anchor: IElementType,
 ): KtElement? {
-    var n = decl.node.findChildByType(anchor)?.treeNext
+    var n = decl
+        .node
+        .findChildByType(anchor)
+        ?.treeNext
     while (n != null) {
         when (n.elementType) {
             N.TYPE_REFERENCE -> return n.psi as? KtElement
-            KtTokens.EQ, N.BLOCK, N.PROPERTY_ACCESSOR, KtTokens.BY_KEYWORD -> return null
+            KtTokens.EQ,
+            N.BLOCK,
+            N.PROPERTY_ACCESSOR,
+            KtTokens.BY_KEYWORD -> return null
         }
         n = n.treeNext
     }
@@ -66,9 +74,11 @@ private fun typeRefBeforeName(decl: KtElement): KtElement? {
 /** Declaration with a name: Ctrl+Click target, rename subject. */
 abstract class KtNamedDeclaration(
     node: ASTNode,
-) : KtElement(node),
-    PsiNameIdentifierOwner {
-    val modifierList: PsiElement? get() = child(N.MODIFIER_LIST)
+) : KtElement(
+    node,
+), PsiNameIdentifierOwner {
+    val modifierList: PsiElement?
+        get() = child(N.MODIFIER_LIST)
 
     val typeParameters: List<KtTypeParameter>
         get() = (child(N.TYPE_PARAMETER_LIST) as? KtElement)?.childrenOf<KtTypeParameter>().orEmpty()
@@ -84,8 +94,8 @@ abstract class KtNamedDeclaration(
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
 
     /**
-     * Locals, parameters, type parameters and `private` declarations are only visible in their
-     * container: Find Usages / rename search there (intersected with the scope chosen by the user).
+     * Locals, parameters, type parameters and `private` declarations are only visible in their container: Find Usages / rename search there
+     * (intersected with the scope chosen by the user).
      */
     override fun getUseScope(): SearchScope {
         val container = visibilityContainer()
@@ -105,10 +115,8 @@ abstract class KtNamedDeclaration(
         val p = parent ?: return null
         return when {
             this is KtTypeParameter -> p.parent
-            this is KtParameter &&
-                !(
-                    isProperty && p.parent?.node?.elementType == N.PRIMARY_CONSTRUCTOR
-                ) -> p.parent // fun, lambda, catch, for
+            this is KtParameter && !(isProperty && p.parent?.node?.elementType == N.PRIMARY_CONSTRUCTOR) ->
+                p.parent // fun, lambda, catch, for
             this is KtDestructuringEntry -> p.parent
             p.node.elementType == N.BLOCK -> p // local val/fun/class
             p.node.elementType == N.FOR -> p
@@ -119,12 +127,14 @@ abstract class KtNamedDeclaration(
 }
 
 /**
- * Hand-written, minimal PSI over the compiler parser's tree: only what highlighting, navigation,
- * rename and imports need. Every other node is a plain [KtElement].
+ * Hand-written, minimal PSI over the compiler parser's tree: only what highlighting, navigation, rename and imports need. Every other node
+ * is a plain [KtElement].
  */
 open class KtElement(
     node: ASTNode,
-) : ASTWrapperPsiElement(node) {
+) : ASTWrapperPsiElement(
+    node,
+) {
     fun child(type: IElementType): PsiElement? = node.findChildByType(type)?.psi
 
     inline fun <reified T : PsiElement> childrenOf(): List<T> = children.filterIsInstance<T>()
@@ -134,44 +144,65 @@ open class KtElement(
 
 class KtClass(
     node: ASTNode,
-) : KtNamedDeclaration(node) {
-    val body: KtElement? get() = child(N.CLASS_BODY) as? KtElement
-    val isEnum: Boolean get() = hasModifier(KtTokens.ENUM_KEYWORD)
+) : KtNamedDeclaration(
+    node,
+) {
+    val body: KtElement?
+        get() = child(N.CLASS_BODY) as? KtElement
 
-    val isInterface: Boolean get() = node.findChildByType(KtTokens.INTERFACE_KEYWORD) != null
+    val isEnum: Boolean
+        get() = hasModifier(KtTokens.ENUM_KEYWORD)
+
+    val isInterface: Boolean
+        get() = node.findChildByType(KtTokens.INTERFACE_KEYWORD) != null
+
     val primaryConstructorParameters: List<KtParameter>
         get() {
             val constructor = child(N.PRIMARY_CONSTRUCTOR) as? KtElement
             val parameters = constructor?.child(N.VALUE_PARAMETER_LIST) as? KtElement
-            return parameters?.childrenOf<KtParameter>().orEmpty()
+            return parameters
+                ?.childrenOf<KtParameter>()
+                .orEmpty()
         }
-    val superTypeReferences: List<KtElement> get() = superTypes(this)
+
+    val superTypeReferences: List<KtElement>
+        get() = superTypes(this)
 }
 
 /** `val (a, b) = pair` */
 class KtDestructuringEntry(
     node: ASTNode,
-) : KtNamedDeclaration(node) {
-    val typeReference: KtElement? get() = child(N.TYPE_REFERENCE) as? KtElement
+) : KtNamedDeclaration(
+    node,
+) {
+    val typeReference: KtElement?
+        get() = child(N.TYPE_REFERENCE) as? KtElement
 }
 
 class KtEnumEntry(
     node: ASTNode,
-) : KtNamedDeclaration(node)
+) : KtNamedDeclaration(
+    node,
+)
 
 class KtFunction(
     node: ASTNode,
-) : KtNamedDeclaration(node) {
+) : KtNamedDeclaration(
+    node,
+) {
     val bodyExpression: PsiElement?
-        get() = child(N.BLOCK)
-        ?:
-        children.lastOrNull { it.node.elementType != N.TYPE_REFERENCE && it is KtElement && it.prevSiblingIs(KtTokens.EQ) }
+        get() {
+            return child(N.BLOCK)
+                ?: children.lastOrNull { it.node.elementType != N.TYPE_REFERENCE && it is KtElement && it.prevSiblingIs(KtTokens.EQ) }
+        }
 
     /** `fun Foo.bar()`: the type reference before the name. */
-    val receiverTypeReference: KtElement? get() = typeRefBeforeName(this)
+    val receiverTypeReference: KtElement?
+        get() = typeRefBeforeName(this)
 
     /** `fun bar(): Foo`: the type reference after the parameter list. */
-    val returnTypeReference: KtElement? get() = typeRefAfter(this, N.VALUE_PARAMETER_LIST)
+    val returnTypeReference: KtElement?
+        get() = typeRefAfter(this, N.VALUE_PARAMETER_LIST)
 
     val valueParameters: List<KtParameter>
         get() = (child(N.VALUE_PARAMETER_LIST) as? KtElement)?.childrenOf<KtParameter>().orEmpty()
@@ -179,37 +210,52 @@ class KtFunction(
 
 class KtImportDirective(
     node: ASTNode,
-) : KtElement(node) {
-    val aliasName: String? get() = (child(N.IMPORT_ALIAS) as? KtElement)?.child(KtTokens.IDENTIFIER)?.text
+) : KtElement(
+    node,
+) {
+    val aliasName: String?
+        get() = (child(N.IMPORT_ALIAS) as? KtElement)?.child(KtTokens.IDENTIFIER)?.text
 
     /** `a.b.C` (without `.*` and alias). */
-    val importedPath: String? get() = pathOf(this)
+    val importedPath: String?
+        get() = pathOf(this)
 
-    val isAllUnder: Boolean get() = node.findChildByType(KtTokens.MUL) != null
+    val isAllUnder: Boolean
+        get() = node.findChildByType(KtTokens.MUL) != null
 }
 
 /** A simple name in an expression, a type, an import or a package directive. */
 class KtNameReferenceExpression(
     node: ASTNode,
-) : KtElement(node) {
+) : KtElement(
+    node,
+) {
     private companion object {
         val NAME_TOKENS = TokenSet.create(KtTokens.IDENTIFIER, KtTokens.FIELD_IDENTIFIER)
     }
 
     val identifier: PsiElement?
         get() = node.findChildByType(NAME_TOKENS)?.psi
-    val referencedName: String? get() = identifier?.text?.removeSurrounding("`")
+
+    val referencedName: String?
+        get() = identifier?.text?.removeSurrounding("`")
 
     override fun getReference(): PsiReference? = identifier?.let { KtSimpleNameReference(this) }
 }
 
 class KtObjectDeclaration(
     node: ASTNode,
-) : KtNamedDeclaration(node) {
-    val body: KtElement? get() = child(N.CLASS_BODY) as? KtElement
+) : KtNamedDeclaration(
+    node,
+) {
+    val body: KtElement?
+        get() = child(N.CLASS_BODY) as? KtElement
 
-    val isCompanion: Boolean get() = hasModifier(KtTokens.COMPANION_KEYWORD)
-    val superTypeReferences: List<KtElement> get() = superTypes(this)
+    val isCompanion: Boolean
+        get() = hasModifier(KtTokens.COMPANION_KEYWORD)
+
+    val superTypeReferences: List<KtElement>
+        get() = superTypes(this)
 
     /** `companion object` without a name is called `Companion`. */
     override fun getName(): String? = super.getName() ?: "Companion".takeIf { isCompanion }
@@ -217,57 +263,84 @@ class KtObjectDeclaration(
 
 class KtPackageDirective(
     node: ASTNode,
-) : KtElement(node) {
-    val packageName: String get() = pathOf(this).orEmpty()
+) : KtElement(
+    node,
+) {
+    val packageName: String
+        get() = pathOf(this).orEmpty()
 }
 
 class KtParameter(
     node: ASTNode,
-) : KtNamedDeclaration(node) {
+) : KtNamedDeclaration(
+    node,
+) {
     /** `class A(val x: Int)` */
-    val isProperty: Boolean get() = node.findChildByType(KtTokens.VAL_VAR) != null
+    val isProperty: Boolean
+        get() = node.findChildByType(KtTokens.VAL_VAR) != null
 
-    val typeReference: KtElement? get() = child(N.TYPE_REFERENCE) as? KtElement
+    val typeReference: KtElement?
+        get() = child(N.TYPE_REFERENCE) as? KtElement
 }
 
 class KtProperty(
     node: ASTNode,
-) : KtNamedDeclaration(node) {
-    val delegateExpression: PsiElement? get() = (child(N.PROPERTY_DELEGATE) as? KtElement)?.children?.lastOrNull()
-    val initializer: PsiElement? get() = children.firstOrNull { it is KtElement && it.prevSiblingIs(KtTokens.EQ) }
-    val isLocal: Boolean get() = parent !is KtFile && parent?.node?.elementType != N.CLASS_BODY
-    val receiverTypeReference: KtElement? get() = typeRefBeforeName(this)
-    val typeReference: KtElement? get() = typeRefAfter(this, KtTokens.IDENTIFIER)
+) : KtNamedDeclaration(
+    node,
+) {
+    val delegateExpression: PsiElement?
+        get() = (child(N.PROPERTY_DELEGATE) as? KtElement)?.children?.lastOrNull()
+
+    val initializer: PsiElement?
+        get() = children.firstOrNull { it is KtElement && it.prevSiblingIs(KtTokens.EQ) }
+
+    val isLocal: Boolean
+        get() = parent !is KtFile && parent?.node?.elementType != N.CLASS_BODY
+
+    val receiverTypeReference: KtElement?
+        get() = typeRefBeforeName(this)
+
+    val typeReference: KtElement?
+        get() = typeRefAfter(this, KtTokens.IDENTIFIER)
 }
 
 class KtTypeAlias(
     node: ASTNode,
-) : KtNamedDeclaration(node) {
-    val typeReference: KtElement? get() = child(N.TYPE_REFERENCE) as? KtElement
+) : KtNamedDeclaration(
+    node,
+) {
+    val typeReference: KtElement?
+        get() = child(N.TYPE_REFERENCE) as? KtElement
 }
 
 class KtTypeParameter(
     node: ASTNode,
-) : KtNamedDeclaration(node) {
-    val boundTypeReference: KtElement? get() = child(N.TYPE_REFERENCE) as? KtElement
+) : KtNamedDeclaration(
+    node,
+) {
+    val boundTypeReference: KtElement?
+        get() = child(N.TYPE_REFERENCE) as? KtElement
 }
 
 /** Element type -> PSI class. */
 object KtPsiFactoryImpl {
-    fun create(node: ASTNode): PsiElement = when (node.elementType) {
-        N.CLASS -> KtClass(node)
-        N.OBJECT_DECLARATION -> KtObjectDeclaration(node)
-        N.FUN -> KtFunction(node)
-        N.PROPERTY -> KtProperty(node)
-        N.VALUE_PARAMETER -> KtParameter(node)
-        N.TYPE_PARAMETER -> KtTypeParameter(node)
-        N.TYPEALIAS -> KtTypeAlias(node)
-        N.ENUM_ENTRY -> KtEnumEntry(node)
-        N.DESTRUCTURING_DECLARATION_ENTRY -> KtDestructuringEntry(node)
-        N.REFERENCE_EXPRESSION, N.ENUM_ENTRY_SUPERCLASS_REFERENCE_EXPRESSION -> KtNameReferenceExpression(node)
-        N.IMPORT_DIRECTIVE -> KtImportDirective(node)
-        N.PACKAGE_DIRECTIVE -> KtPackageDirective(node)
-        else -> KtElement(node)
+    fun create(node: ASTNode): PsiElement {
+        return when (node.elementType) {
+            N.CLASS -> KtClass(node)
+            N.OBJECT_DECLARATION -> KtObjectDeclaration(node)
+            N.FUN -> KtFunction(node)
+            N.PROPERTY -> KtProperty(node)
+            N.VALUE_PARAMETER -> KtParameter(node)
+            N.TYPE_PARAMETER -> KtTypeParameter(node)
+            N.TYPEALIAS -> KtTypeAlias(node)
+            N.ENUM_ENTRY -> KtEnumEntry(node)
+            N.DESTRUCTURING_DECLARATION_ENTRY -> KtDestructuringEntry(node)
+            N.REFERENCE_EXPRESSION,
+            N.ENUM_ENTRY_SUPERCLASS_REFERENCE_EXPRESSION -> KtNameReferenceExpression(node)
+            N.IMPORT_DIRECTIVE -> KtImportDirective(node)
+            N.PACKAGE_DIRECTIVE -> KtPackageDirective(node)
+            else -> KtElement(node)
+        }
     }
 }
 

@@ -31,12 +31,18 @@ class ArbRenameProcessor : RenamePsiElementProcessor() {
         scope: SearchScope,
     ) {
         val key = (element as? FmtWord)?.decl?.key ?: return
-        Fmt.declarations(ArbLinks.siblings(element.containingFile), Arb, key).forEach { allRenames[it] = newName }
+        Fmt
+            .declarations(ArbLinks.siblings(element.containingFile), Arb, key)
+            .forEach { allRenames[it] = newName }
     }
 }
 
 /** Flutter's Application Resource Bundle: JSON whose top-level keys are the messages, `@key` holding the description of `key`. */
-object Arb : Format("Arb", "ARB", "arb") {
+object Arb : Format(
+    "Arb",
+    "ARB",
+    "arb",
+) {
     override val linker: Linker = ArbLinks
     override val rules = listOf(
         Rule(""""[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"(?=\s*:)""", Cat.KEY),
@@ -57,17 +63,24 @@ internal object ArbLinks : Linker() {
         text: CharSequence,
         fileName: String,
     ): Links {
-        val tokens = TOKEN.findAll(text).toList()
+        val tokens = TOKEN
+            .findAll(text)
+            .toList()
         val depths = tokens.runningFold(
             0,
         ) { depth, token ->
             when (token.value) {
-                "{", "[" -> depth + 1
-                "}", "]" -> depth - 1
+                "{",
+                "[" -> depth + 1
+                "}",
+                "]" -> depth - 1
                 else -> depth
             }
         }
-        val keys = tokens.zip(depths).filter { (token, depth) -> depth == 1 && token.groups[2] != null }.mapNotNull { it.first.groups[1] }
+        val keys = tokens
+            .zip(depths)
+            .filter { (token, depth) -> depth == 1 && token.groups[2] != null }
+            .mapNotNull { it.first.groups[1] }
         val (described, messages) = keys
             .filter { !it.value.startsWith("@@") && it.value.isNotEmpty() }
             .partition { it.value.startsWith("@") }
@@ -86,6 +99,11 @@ internal object ArbLinks : Linker() {
     override fun scope(file: PsiFile): List<PsiFile> = listOf(file) + siblings(file)
 
     fun siblings(file: PsiFile): List<PsiFile> {
-        return file.originalFile.containingDirectory?.files.orEmpty().filter { it != file.originalFile && (it as? FmtFile)?.format == Arb }
+        return file
+            .originalFile
+            .containingDirectory
+            ?.files
+            .orEmpty()
+            .filter { it != file.originalFile && (it as? FmtFile)?.format == Arb }
     }
 }

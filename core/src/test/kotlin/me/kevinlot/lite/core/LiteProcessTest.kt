@@ -6,15 +6,17 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.testFramework.replaceService
+import java.lang.reflect.Proxy
+import java.nio.file.Path
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
-import java.lang.reflect.Proxy
-import java.nio.file.Path
 
 @RunWith(JUnit4::class)
 class LiteProcessTest : BasePlatformTestCase() {
-    private val java = Path.of(System.getProperty("java.home"), "bin", "java").toString()
+    private val java = Path
+        .of(System.getProperty("java.home"), "bin", "java")
+        .toString()
 
     @Test
     fun `a tool gives its output without the PTY plugin`() {
@@ -25,9 +27,10 @@ class LiteProcessTest : BasePlatformTestCase() {
 
     @Test
     fun `a tool that is too slow stops without the PTY plugin`() {
-        val source = FileUtil.createTempDirectory("lite", null).resolve("Slow.java").apply {
-            writeText("void main() throws Exception { Thread.sleep(60_000); }")
-        }
+        val source = FileUtil
+            .createTempDirectory("lite", null)
+            .resolve("Slow.java")
+            .apply { writeText("void main() throws Exception { Thread.sleep(60_000); }") }
         val start = System.nanoTime()
         val output = runTool(GeneralCommandLine(java, source.path), 1_000)
         assertTrue(output.isTimeout)
@@ -39,6 +42,8 @@ class LiteProcessTest : BasePlatformTestCase() {
         // the PTY plugin is off: the platform has no such service, and each use of it fails
         val type = LocalProcessService::class.java
         val missing = Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, method, _ -> error("no service: ${method.name}") }
-        ApplicationManager.getApplication().replaceService(type, missing as LocalProcessService, testRootDisposable)
+        ApplicationManager
+            .getApplication()
+            .replaceService(type, missing as LocalProcessService, testRootDisposable)
     }
 }

@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats.config
 
 import com.intellij.openapi.util.TextRange
+import java.util.regex.Pattern
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.FmtFile
 import me.kevinlot.lite.formats.FmtToken
@@ -11,9 +12,12 @@ import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.ScriptRules
 import me.kevinlot.lite.formats.Scripts
-import java.util.regex.Pattern
 
-object Toml : Format("Toml", "TOML", "toml") {
+object Toml : Format(
+    "Toml",
+    "TOML",
+    "toml",
+) {
     // a table header is alone on its line: `["a", "b"],` is a row of an array
     private const val HEADER_END = """(?=[ \t]*(?:#|$))"""
 
@@ -62,8 +66,8 @@ object Toml : Format("Toml", "TOML", "toml") {
             if (!runKey.containsMatchIn(contents.subSequence((start - 400).coerceAtLeast(0), start))) return emptyList()
             if (!inTask(file.name, contents.subSequence(0, start))) return emptyList()
             val text = word.text
-            val quote =
-                quotes.firstOrNull { text.startsWith(it) && text.endsWith(it) && text.length >= 2 * it.length } ?: return emptyList()
+            val quote = quotes.firstOrNull { text.startsWith(it) && text.endsWith(it) && text.length >= 2 * it.length }
+                ?: return emptyList()
             // TOML drops a line break right after the opening quotes of a multi-line string
             val from = quote.length + (1.takeIf { quote.length == 3 && text.getOrNull(3) == '\n' } ?: 0)
             return Scripts.lines(text.substring(0, text.length - quote.length), from = from)
@@ -74,7 +78,11 @@ object Toml : Format("Toml", "TOML", "toml") {
             fileName: String,
             before: CharSequence,
         ): Boolean {
-            val table = taskTable.findAll(before).lastOrNull()?.value ?: return false
+            val table = taskTable
+                .findAll(before)
+                .lastOrNull()
+                ?.value
+                ?: return false
             return table.trimStart('[').startsWith("tasks") || fileName.endsWith("tasks.toml")
         }
     }

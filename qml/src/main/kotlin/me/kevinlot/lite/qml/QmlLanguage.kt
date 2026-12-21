@@ -15,15 +15,21 @@ import me.kevinlot.lite.typescript.resolve.TsTy
 /** A QML document: a component whose type name is the file name (`Button.qml` defines `Button`). */
 class QmlFile(
     viewProvider: FileViewProvider,
-) : PsiFileBase(viewProvider, QmlLanguage),
-    TsHostDecl {
-    val componentName: String get() = name.substringBefore('.')
+) : PsiFileBase(
+    viewProvider,
+    QmlLanguage,
+), TsHostDecl {
+    val componentName: String
+        get() = name.substringBefore('.')
 
-    val imports: List<QmlImport> get() = PsiTreeUtil.getChildrenOfTypeAsList(this, QmlImport::class.java)
+    val imports: List<QmlImport>
+        get() = PsiTreeUtil.getChildrenOfTypeAsList(this, QmlImport::class.java)
 
-    val isTypeInfo: Boolean get() = name.endsWith(".qmltypes")
+    val isTypeInfo: Boolean
+        get() = name.endsWith(".qmltypes")
 
-    val rootObject: QmlObject? get() = findChildByClass(QmlObject::class.java)
+    val rootObject: QmlObject?
+        get() = findChildByClass(QmlObject::class.java)
 
     override fun getFileType(): FileType = if (isTypeInfo) QmlTypesFileType else QmlFileType
 
@@ -42,7 +48,9 @@ object QmlFileType : LiteFileType(
     name = "QML (Lite)",
 )
 
-object QmlLanguage : Language("LiteQml") {
+object QmlLanguage : Language(
+    "LiteQml",
+) {
     override fun getDisplayName(): String = "QML"
 
     private fun readResolve(): Any = QmlLanguage

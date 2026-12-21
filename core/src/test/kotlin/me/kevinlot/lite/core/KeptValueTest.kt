@@ -1,10 +1,10 @@
 package me.kevinlot.lite.core
 
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.util.concurrent.atomic.AtomicInteger
-import kotlin.concurrent.thread
 
 class KeptValueTest {
     @Test
