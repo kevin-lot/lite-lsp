@@ -12,7 +12,9 @@ class ScalaCorpusTest : ScalaTestCase() {
     @Test
     fun `corpus`() {
         val dirs = LiteCorpus.dirs("LITE_SCALA_CORPUS", testRootDisposable) ?: return
-        val overRate = dirs.mapIndexed { i, dir -> corpus(dir, "corpus$i") }.count { it }
+        val overRate = dirs
+            .mapIndexed { i, dir -> corpus(dir, "corpus$i") }
+            .count { it }
         LiteCorpus.writeTargets("LITE_SCALA_TARGETS") { targets }
         assertEquals("directories over the tolerated error rate", 0, overRate)
     }

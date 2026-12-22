@@ -5,8 +5,8 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
 /**
- * A hostile line must not overflow the stack. A repeated group that is not possessive takes one stack frame per turn,
- * so one long line overflows the stack of the lexer or of the annotator.
+ * A hostile line must not overflow the stack. A repeated group that is not possessive takes one stack frame per turn, so one long line
+ * overflows the stack of the lexer or of the annotator.
  */
 @RunWith(Parameterized::class)
 class FmtLongLineTest(

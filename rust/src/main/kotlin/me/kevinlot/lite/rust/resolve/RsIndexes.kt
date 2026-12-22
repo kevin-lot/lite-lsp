@@ -14,14 +14,17 @@ import me.kevinlot.lite.rust.RsFile
 import me.kevinlot.lite.rust.RsFileType
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.psi.RS_TYPES
+import me.kevinlot.lite.rust.psi.RsElementTypes as T
 import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.RsPath
 import me.kevinlot.lite.rust.psi.child
 import me.kevinlot.lite.rust.psi.descendants
 import me.kevinlot.lite.rust.psi.elementType
-import me.kevinlot.lite.rust.psi.RsElementTypes as T
 
-abstract class RsKeysIndex : LiteKeysIndex<RsFile>(RsFileType, RsFile::class.java)
+abstract class RsKeysIndex : LiteKeysIndex<RsFile>(
+    RsFileType,
+    RsFile::class.java,
+)
 
 /** Last segment of the self type of every `impl` block: `impl<T> Foo<T>` -> "Foo". */
 class RsImplIndex : RsKeysIndex() {
@@ -38,11 +41,14 @@ class RsImplIndex : RsKeysIndex() {
         ): List<PsiElement> {
             val pm = PsiManager.getInstance(project)
             val scope = GlobalSearchScope.allScope(project)
-            return FileBasedIndex.getInstance().getContainingFiles(KEY, selfName, scope).flatMap { vf ->
-                val f = pm.findFile(vf) as? RsFile ?: return@flatMap emptyList()
-                if (library != null && ModuleTree.isLibrary(f) != library) return@flatMap emptyList()
-                implsByName(f)[selfName].orEmpty()
-            }
+            return FileBasedIndex
+                .getInstance()
+                .getContainingFiles(KEY, selfName, scope)
+                .flatMap { vf ->
+                    val f = pm.findFile(vf) as? RsFile ?: return@flatMap emptyList()
+                    if (library != null && ModuleTree.isLibrary(f) != library) return@flatMap emptyList()
+                    implsByName(f)[selfName].orEmpty()
+                }
         }
 
         fun implSelfName(impl: PsiElement): String? {
@@ -51,23 +57,21 @@ class RsImplIndex : RsKeysIndex() {
         }
 
         private fun implsByName(file: RsFile): Map<String, List<PsiElement>> {
-            return ModuleTree.cached(
-                file,
-                IMPLS_KEY,
-            ) {
-                file.descendants(T.IMPL_ITEM).groupBy { implSelfName(it).orEmpty() }
-            }
+            return ModuleTree.cached(file, IMPLS_KEY) { file.descendants(T.IMPL_ITEM).groupBy { implSelfName(it).orEmpty() } }
         }
 
-        private fun typeName(ty: PsiElement?): String? = when (ty?.elementType) {
-            T.PATH_TYPE -> (ty.child(T.PATH) as RsPath).let { it.identifier?.text ?: it.child(T.CSELF)?.text }
-            T.REF_LIKE_TYPE -> {
-                val inner = ty.child(RS_TYPES)
-                typeName(inner)
+        private fun typeName(ty: PsiElement?): String? {
+            return when (ty?.elementType) {
+                T.PATH_TYPE -> (ty.child(T.PATH) as RsPath).let { it.identifier?.text ?: it.child(T.CSELF)?.text }
+                T.REF_LIKE_TYPE -> {
+                    val inner = ty.child(RS_TYPES)
+                    typeName(inner)
+                }
+                T.ARRAY_TYPE -> "[]"
+                T.TUPLE_TYPE,
+                T.UNIT_TYPE -> "()"
+                else -> null
             }
-            T.ARRAY_TYPE -> "[]"
-            T.TUPLE_TYPE, T.UNIT_TYPE -> "()"
-            else -> null
         }
     }
 
@@ -110,9 +114,10 @@ class RsItemNameIndex : RsKeysIndex() {
             scope: GlobalSearchScope,
         ): List<RsNamedElement> {
             val pm = PsiManager.getInstance(project)
-            return FileBasedIndex.getInstance().getContainingFiles(KEY, name, scope).flatMap { vf ->
-                (pm.findFile(vf) as? RsFile)?.let { f -> itemsByName(f)[name] }.orEmpty()
-            }
+            return FileBasedIndex
+                .getInstance()
+                .getContainingFiles(KEY, name, scope)
+                .flatMap { vf -> (pm.findFile(vf) as? RsFile)?.let { f -> itemsByName(f)[name] }.orEmpty() }
         }
 
         fun indexedItems(file: RsFile): List<RsNamedElement> = file.descendants(INDEXED).filterIsInstance<RsNamedElement>()

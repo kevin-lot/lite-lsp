@@ -90,10 +90,12 @@ class TomlTest : FmtTestCase() {
     }
 
     @Test
-    fun `cargo path dependency`() = check(
-        "local/Cargo.toml" to "[package]\nname = \"local\"\n",
-        "api/Cargo.toml" to "[dependencies]\nlocal = { path = \"<ref>../local\" }\n",
-    )
+    fun `cargo path dependency`() {
+        check(
+            "local/Cargo.toml" to "[package]\nname = \"local\"\n",
+            "api/Cargo.toml" to "[dependencies]\nlocal = { path = \"<ref>../local\" }\n",
+        )
+    }
 
     @Test
     fun `cargo rename of a workspace dependency reaches the crates`() {
@@ -118,10 +120,12 @@ class TomlTest : FmtTestCase() {
     fun `cargo workspace dependency with a dotted key`() = cargo("|tokio = \"1\"", "^tokio.workspace")
 
     @Test
-    fun `cargo workspace member path`() = check(
-        "crates/api/Cargo.toml" to "[package]\nname = \"api\"\n",
-        "Cargo.toml" to "[workspace]\nmembers = [\"crates/*\", \"<ref>crates/api\"]\n",
-    )
+    fun `cargo workspace member path`() {
+        check(
+            "crates/api/Cargo.toml" to "[package]\nname = \"api\"\n",
+            "Cargo.toml" to "[workspace]\nmembers = [\"crates/*\", \"<ref>crates/api\"]\n",
+        )
+    }
 
     @Test
     fun `cargo workspace package key in an inline table`() = cargo("|edition = \"2021\"", "^edition = {")
@@ -162,16 +166,19 @@ class TomlTest : FmtTestCase() {
     }
 
     @Test
-    fun `single quoted key`() = tokens("a.toml", "'quoted' = 1\n\"dq\".'sq'.bare = 'v'\n").let {
-        assertEquals(listOf("'quoted'", "\"dq\".'sq'.bare"), it.of(Cat.KEY))
-        assertEquals(listOf("'v'"), it.of(Cat.STRING))
+    fun `single quoted key`() {
+        tokens("a.toml", "'quoted' = 1\n\"dq\".'sq'.bare = 'v'\n").let {
+            assertEquals(listOf("'quoted'", "\"dq\".'sq'.bare"), it.of(Cat.KEY))
+            assertEquals(listOf("'v'"), it.of(Cat.STRING))
+        }
     }
 
     @Test
     fun `toml reader`() {
         val entries = TomlReader(
-            "# c\n[a.\"b.c\"]\nx.y = { z = [1, \"two\", { w = 'three' }], q = true } # t\n[[bin]]\nname = \"\"\"\nmulti\"\"\"\nbroken line\nok = 1\n",
-        )
+                "# c\n[a.\"b.c\"]\nx.y = { z = [1, \"two\", { w = 'three' }], q = true } # t\n[[bin]]\nname = \"\"\"\nmulti\"\"\"\n"
+                + "broken line\nok = 1\n",
+            )
             .entries()
         assertEquals(listOf("a/b.c/x/y/z", "a/b.c/x/y/q", "bin/name", "bin/ok"), entries.map { it.names.joinToString("/") })
         val items = (entries.first().value as TomlValue.Array).items

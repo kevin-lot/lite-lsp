@@ -6,6 +6,7 @@ import com.intellij.psi.PsiManager
 import com.intellij.psi.search.FileTypeIndex
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.tree.IElementType
+import java.util.regex.Pattern
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -27,13 +28,16 @@ import me.kevinlot.lite.formats.group
 import me.kevinlot.lite.formats.infra.lineEnd
 import me.kevinlot.lite.formats.range
 import me.kevinlot.lite.formats.ranges
-import java.util.regex.Pattern
 
 /**
- * GNU Make: a variable use → its assignment or `define`; a prerequisite → its rule or source file; `include` → the file.
- * The included makefiles and the makefiles that include this one share their variables and targets.
+ * GNU Make: a variable use → its assignment or `define`; a prerequisite → its rule or source file; `include` → the file. The included
+ * makefiles and the makefiles that include this one share their variables and targets.
  */
-object Make : Format("Make", "Makefile", "mk") {
+object Make : Format(
+    "Make",
+    "Makefile",
+    "mk",
+) {
     private const val FILL = '\u0000'
 
     // at most 3 turns, not possessive: a variable can be named `export`; `*` overflowed the stack on a long line
@@ -118,17 +122,17 @@ object Make : Format("Make", "Makefile", "mk") {
         ),
         Rule("""(?<=include[ \t])[^\s#][^\n#]*""", Cat.STRING),
         Rule(
-            """\.(?:PHONY|DEFAULT|SUFFIXES|PRECIOUS|INTERMEDIATE|SECONDARY|DELETE_ON_ERROR|SILENT|ONESHELL|NOTPARALLEL|""" +
-                """EXPORT_ALL_VARIABLES""" +
-                """|DEFAULT_GOAL|POSIX|IGNORE|LOW_RESOLUTION_TIME|SECONDEXPANSION)\b""",
+            """\.(?:PHONY|DEFAULT|SUFFIXES|PRECIOUS|INTERMEDIATE|SECONDARY|DELETE_ON_ERROR|SILENT|ONESHELL|NOTPARALLEL|"""
+            + """EXPORT_ALL_VARIABLES"""
+            + """|DEFAULT_GOAL|POSIX|IGNORE|LOW_RESOLUTION_TIME|SECONDEXPANSION)\b""",
             Cat.META,
         ),
         Rule("""(?<![^\n])$NAME(?=\s*(?:::=|:::=|:=|\?=|\+=|!=|=))""", Cat.DECL),
         Rule("""(?<![^\n])[^\s:=#.][^:=#\n]*?(?=:(?!=))""", Cat.DECL),
         Rule("""(?<=\b(?:define|ifdef|ifndef|undefine|export|unexport)[ \t])$NAME(?=\s*$)""", Cat.VARIABLE, flags = Pattern.MULTILINE),
         Rule("""\$\$""", Cat.PUNCT),
-        // paths in rules and recipes (`src/main.c`, `main.o`): one token, so that they can be followed
-        // possessive groups: a path of 5 000 parts overflowed the stack
+        // paths in rules and recipes (`src/main.c`, `main.o`): one token, so that they can be followed possessive groups: a path of 5
+        // 000 parts overflowed the stack
         Rule("""(?<![\w$(.-])(?:[\w-]+|\.{1,2})?(?:/[\w.-]+)++/?|(?<![\w$(.-])[\w-]+(?:\.[\w-]+)++""", Cat.WORD),
         Rule("""\$[({](?:${FUNCTIONS.joinToString("|")})(?=\s)""", Cat.FUNCTION),
         Rule("""\$[({][^)}\s:,]*[)}]?|\$[A-Za-z@<^?*%+|]""", Cat.VARIABLE),
@@ -143,8 +147,8 @@ object Make : Format("Make", "Makefile", "mk") {
         override val substitutions = listOf(Regex("""\$\$""") to "$")
 
         /**
-         * Without the `@`, `-`, `+` in front of a command. A line continued from the one before loses its tab only,
-         * as make does: the blanks after it still part `then\` from the word that follows.
+         * Without the `@`, `-`, `+` in front of a command. A line continued from the one before loses its tab only, as make does: the
+         * blanks after it still part `then\` from the word that follows.
          */
         override fun lines(
             word: FmtWord,
@@ -159,7 +163,11 @@ object Make : Format("Make", "Makefile", "mk") {
                     val skipped = if (continued) {
                         1.takeIf { body[line.startOffset] == '\t' } ?: 0
                     } else {
-                        prefix.matchAt(body, line.startOffset)?.value?.length ?: 0
+                        prefix
+                            .matchAt(body, line.startOffset)
+                            ?.value
+                            ?.length
+                            ?: 0
                     }
                     val start = minOf(line.startOffset + skipped, line.endOffset)
                     TextRange(start, line.endOffset)
@@ -187,44 +195,73 @@ object Make : Format("Make", "Makefile", "mk") {
 
             /** The names of [words] (targets or prerequisites), each on its last literal part: `/app` of `$(DIR)/app`. */
             fun names(words: MatchGroup): Sequence<Pair<TextRange, String>> {
-                return RULE_WORD.findAll(words.value).mapNotNull { w ->
-                    val start = words.range.first + w.range.first
-                    val name = joined.substring(start, start + w.value.length)
-                    val literal = LITERAL.findAll(w.value).lastOrNull()?.range
-                    literal
-                        ?.takeUnless { name in NOT_A_NAME || '%' in name || name.any(Char::isWhitespace) }
-                        ?.let { range(start, it) to name }
-                }
+                return RULE_WORD
+                    .findAll(words.value)
+                    .mapNotNull { w ->
+                        val start = words.range.first + w.range.first
+                        val name = joined.substring(start, start + w.value.length)
+                        val literal = LITERAL
+                            .findAll(w.value)
+                            .lastOrNull()
+                            ?.range
+                        literal
+                            ?.takeUnless { name in NOT_A_NAME || '%' in name || name.any(Char::isWhitespace) }
+                            ?.let { range(start, it) to name }
+                    }
             }
-            ASSIGNMENT.ranges(joined).forEach { (r, n) -> decls += Decl(r, "var:$n") }
-            DEFINE.ranges(joined).forEach { (r, n) -> decls += Decl(r, "var:$n") }
+            ASSIGNMENT
+                .ranges(joined)
+                .forEach { (r, n) -> decls += Decl(r, "var:$n") }
+            DEFINE
+                .ranges(joined)
+                .forEach { (r, n) -> decls += Decl(r, "var:$n") }
             // rules: `a b: c d | e` (special targets such as .PHONY declare nothing; their names are references)
             val flat = flatten(joined)
-            RULE.findAll(flat).forEach { m ->
-                val targets = m.group(1)
-                val prereqs = m.group(2)
-                TARGET_VARIABLE.find(prereqs.value)?.group(1)?.let { v ->
-                    decls += Decl(range(prereqs.range.first, v.range), "var:${v.value}")
-                    return@forEach
+            RULE
+                .findAll(flat)
+                .forEach { m ->
+                    val targets = m.group(1)
+                    val prereqs = m.group(2)
+                    TARGET_VARIABLE
+                        .find(prereqs.value)
+                        ?.group(1)
+                        ?.let { v ->
+                            decls += Decl(range(prereqs.range.first, v.range), "var:${v.value}")
+                            return@forEach
+                        }
+                    if (!targets.value.startsWith(".")) names(targets).forEach { (r, n) -> decls += Decl(r, "target:$n") }
+                    names(prereqs).forEach { (r, n) ->
+                        refs += Ref(r, listOf("target:$n"))
+                        // a source file (`main.o: main.c util.h`)
+                        if (('.' in n || '/' in n) && '$' !in n) filePrereqs += PathLink(r, n)
+                    }
                 }
-                if (!targets.value.startsWith(".")) names(targets).forEach { (r, n) -> decls += Decl(r, "target:$n") }
-                names(prereqs).forEach { (r, n) ->
-                    refs += Ref(r, listOf("target:$n"))
-                    // a source file (`main.o: main.c util.h`)
-                    if (('.' in n || '/' in n) && '$' !in n) filePrereqs += PathLink(r, n)
+            VARIABLE
+                .ranges(text)
+                .forEach { (r, n) -> ref(r, n) }
+            NAME_CALL
+                .ranges(text)
+                .forEach { (r, n) -> ref(r, n) }
+            DIRECTIVE_NAME
+                .ranges(text)
+                .forEach { (r, n) -> ref(r, n) }
+            EXPORT
+                .findAll(joined)
+                .map { it.group(1) }
+                .forEach { g ->
+                    WORD
+                        .findAll(g.value)
+                        .filter { NAME_ONLY.matches(it.value) }
+                        .forEach { ref(range(g.range.first, it.range), it.value) }
                 }
-            }
-            VARIABLE.ranges(text).forEach { (r, n) -> ref(r, n) }
-            NAME_CALL.ranges(text).forEach { (r, n) -> ref(r, n) }
-            DIRECTIVE_NAME.ranges(text).forEach { (r, n) -> ref(r, n) }
-            EXPORT.findAll(joined).map { it.group(1) }.forEach { g ->
-                WORD.findAll(g.value).filter { NAME_ONLY.matches(it.value) }.forEach { ref(range(g.range.first, it.range), it.value) }
-            }
             val paths = INCLUDE
                 .findAll(joined)
                 .mapNotNull { it.groups[1] }
                 .flatMap { g ->
-                    WORD.findAll(g.value).filter { '$' !in it.value }.map { PathLink(range(g.range.first, it.range), it.value) }
+                    WORD
+                        .findAll(g.value)
+                        .filter { '$' !in it.value }
+                        .map { PathLink(range(g.range.first, it.range), it.value) }
                 }
                 .toList()
             // sources only: not another rule's target, nor a build product
@@ -237,16 +274,16 @@ object Make : Format("Make", "Makefile", "mk") {
         override fun scope(file: PsiFile): List<PsiFile> {
             val manager = PsiManager.getInstance(file.project)
             val scope = GlobalSearchScope.projectScope(file.project)
-            val all = FileTypeIndex.getFiles(MakeFileType, scope).mapNotNull(manager::findFile)
+            val all = FileTypeIndex
+                .getFiles(MakeFileType, scope)
+                .mapNotNull(manager::findFile)
             // asked for every makefile at each step of the walk: resolved once
             val included = HashMap<PsiFile, List<PsiFile>>()
 
             fun includes(f: PsiFile): List<PsiFile> {
                 return included.getOrPut(
                     f,
-                ) {
-                    Fmt.links(f).paths.mapNotNull { resolvePath(f, it.path) as? PsiFile }.filter { it.fileType == MakeFileType }
-                }
+                ) { Fmt.links(f).paths.mapNotNull { resolvePath(f, it.path) as? PsiFile }.filter { it.fileType == MakeFileType } }
             }
             val seen = linkedSetOf(file.originalFile)
             val queue = ArrayDeque(seen)
@@ -275,11 +312,11 @@ object Make : Format("Make", "Makefile", "mk") {
                 return generateSequence(
                     lineEnd(pos, buf),
                 ) { eol ->
-                    val next = (eol + 1).takeIf { it < end } ?: return@generateSequence null
-                    val continued = buf[eol - 1] == '\\'
-                    val command = buf[next] == '\t' && DIRECTIVE.matchAt(buf, next + 1) == null
-                    lineEnd(next, buf).takeIf { continued || command }
-                }
+                        val next = (eol + 1).takeIf { it < end } ?: return@generateSequence null
+                        val continued = buf[eol - 1] == '\\'
+                        val command = buf[next] == '\t' && DIRECTIVE.matchAt(buf, next + 1) == null
+                        lineEnd(next, buf).takeIf { continued || command }
+                    }
                     .last()
                     .coerceAtMost(end)
             }
@@ -289,17 +326,19 @@ object Make : Format("Make", "Makefile", "mk") {
     /** [joined] at the same offsets, as rules read it: `define` blocks blanked, `$(…)` filled (its `:` and spaces are not the rule's). */
     private fun flatten(joined: String): String {
         val plain = DEFINE_BLOCK.replace(joined) { " ".repeat(it.value.length) }
-        val depths = plain.indices.runningFold(
-            0,
-        ) { depth, i ->
-            val c = plain[i]
-            when {
-                c == '\n' -> 0
-                c in "({" && (depth > 0 || plain.getOrNull(i - 1) == '$') -> depth + 1
-                c in ")}" && depth > 0 -> depth - 1
-                else -> depth
+        val depths = plain
+            .indices
+            .runningFold(
+                0,
+            ) { depth, i ->
+                val c = plain[i]
+                when {
+                    c == '\n' -> 0
+                    c in "({" && (depth > 0 || plain.getOrNull(i - 1) == '$') -> depth + 1
+                    c in ")}" && depth > 0 -> depth - 1
+                    else -> depth
+                }
             }
-        }
         return String(CharArray(plain.length) { i -> plain[i].takeIf { it == '\n' || depths[i] + depths[i + 1] == 0 } ?: FILL })
     }
 }

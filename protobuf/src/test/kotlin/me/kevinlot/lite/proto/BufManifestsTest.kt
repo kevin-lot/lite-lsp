@@ -10,7 +10,9 @@ import org.junit.runners.JUnit4
 class BufManifestsTest : BasePlatformTestCase() {
     @Test
     fun `a v1 module is its own folder`() {
-        val manifest = myFixture.addFileToProject("b/buf.yaml", "version: v1\nlint:\n  use: [DEFAULT]\n").virtualFile
+        val manifest = myFixture
+            .addFileToProject("b/buf.yaml", "version: v1\nlint:\n  use: [DEFAULT]\n")
+            .virtualFile
         assertEquals(listOf("SOURCE ."), BufManifests().rootsBelow(manifest))
     }
 

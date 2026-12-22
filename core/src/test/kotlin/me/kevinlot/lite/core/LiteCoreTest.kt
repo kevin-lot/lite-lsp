@@ -29,15 +29,18 @@ import com.intellij.util.IdempotenceChecker
 import com.intellij.util.IncorrectOperationException
 import com.intellij.util.indexing.FileContentImpl
 import com.intellij.util.indexing.ID
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
-import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(JUnit4::class)
 class LiteCoreTest : BasePlatformTestCase() {
-    private val layout =
-        ProjectLayout(moduleManifests = listOf("module.toml"), outputDirs = setOf("dist", "out"), rootManifests = listOf("root.toml"))
+    private val layout = ProjectLayout(
+        moduleManifests = listOf("module.toml"),
+        outputDirs = setOf("dist", "out"),
+        rootManifests = listOf("root.toml"),
+    )
 
     @Test
     fun `a commenter gives the comment texts of its language`() {
@@ -69,9 +72,17 @@ class LiteCoreTest : BasePlatformTestCase() {
     @Test
     fun `a manifest over the size limit is not read`() {
         val dir = com.intellij.openapi.util.io.FileUtil.createTempDirectory("lite", null)
-        val small = java.io.File(dir, "small.json").apply { writeText("{}") }
-        val huge = java.io.File(dir, "huge.json")
-        java.io.RandomAccessFile(huge, "rw").use { it.setLength(LiteFiles.MAX_BYTES + 1) }
+        val small = java
+            .io
+            .File(dir, "small.json")
+            .apply { writeText("{}") }
+        val huge = java
+            .io
+            .File(dir, "huge.json")
+        java
+            .io
+            .RandomAccessFile(huge, "rw")
+            .use { it.setLength(LiteFiles.MAX_BYTES + 1) }
         assertEquals("{}", LiteFiles.readText(small))
         assertNull(LiteFiles.readText(huge))
         assertNull(LiteFiles.readText(dir))
@@ -87,7 +98,9 @@ class LiteCoreTest : BasePlatformTestCase() {
 
     @Test
     fun `a restricted scope keeps only the files of its type`() {
-        val file = myFixture.configureByText("notes.txt", "text").virtualFile
+        val file = myFixture
+            .configureByText("notes.txt", "text")
+            .virtualFile
         val all = GlobalSearchScope.projectScope(project)
         val text = restrictedScope(all, PlainTextFileType.INSTANCE) as GlobalSearchScope
         val other = restrictedScope(all, UnknownFileType.INSTANCE) as GlobalSearchScope
@@ -177,15 +190,14 @@ class LiteCoreTest : BasePlatformTestCase() {
                 b,
             ) {
                 runs += "b"
-                LiteResolveCache.resolve(project, a) { error("a is already resolving or known") }.ifEmpty { found }
+                LiteResolveCache
+                    .resolve(project, a) { error("a is already resolving or known") }
+                    .ifEmpty { found }
             }
         }
 
         fun resolveA(): Array<ResolveResult> {
-            return LiteResolveCache.resolve(
-                project,
-                a,
-            ) {
+            return LiteResolveCache.resolve(project, a) {
                 runs += "a"
                 resolveB()
             }
@@ -264,10 +276,13 @@ class LiteCoreTest : BasePlatformTestCase() {
     @Test
     fun `library roots change is published where the model may change`() {
         val seen = mutableListOf<String>()
-        project.messageBus.connect(testRootDisposable).subscribe(
-            com.intellij.openapi.roots.AdditionalLibraryRootsListener.TOPIC,
-            com.intellij.openapi.roots.AdditionalLibraryRootsListener { name, _, _, _ -> seen += name.orEmpty() },
-        )
+        project
+            .messageBus
+            .connect(testRootDisposable)
+            .subscribe(
+                com.intellij.openapi.roots.AdditionalLibraryRootsListener.TOPIC,
+                com.intellij.openapi.roots.AdditionalLibraryRootsListener { name, _, _, _ -> seen += name.orEmpty() },
+            )
         LiteLibraryRoots.changed(project, "Lite", emptyList(), listOf(myFixture.tempDirFixture.findOrCreateDir("lib")), "lite-test")
         com.intellij.testFramework.PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
         assertEquals(listOf("Lite"), seen)
@@ -337,11 +352,15 @@ class LiteCoreTest : BasePlatformTestCase() {
     @Test
     fun `project root without a root manifest is the module, then the highest marked folder, then the content root`() {
         file("mod/module.toml")
-        myFixture.tempDirFixture.findOrCreateDir("repo/.git")
+        myFixture
+            .tempDirFixture
+            .findOrCreateDir("repo/.git")
         assertEquals("/src/mod", layout.rootOf(project, file("mod/deep/a.txt")))
         assertEquals("/src/marked", layout.rootOf(project, file("marked/src/pkg/src/b.txt")))
         assertEquals("/src/repo", layout.rootOf(project, file("repo/lib/c.txt")))
-        myFixture.tempDirFixture.createFile("tree/.git")
+        myFixture
+            .tempDirFixture
+            .createFile("tree/.git")
         assertEquals("/src/tree", layout.rootOf(project, file("tree/lib/e.txt")))
         assertEquals("/src", layout.rootOf(project, file("plain/d.txt")))
     }

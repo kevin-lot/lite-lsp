@@ -6,13 +6,13 @@ import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LiteCache
 import me.kevinlot.lite.qml.QmlFile
+import me.kevinlot.lite.qml.parser.QmlElementTypes as Q
 import me.kevinlot.lite.qml.psi.QmlImport
 import me.kevinlot.lite.qml.psi.QmlNamed
 import me.kevinlot.lite.qml.psi.QmlObject
 import me.kevinlot.lite.typescript.resolve.TsHostType
 import me.kevinlot.lite.typescript.resolve.TsTy
 import me.kevinlot.lite.typescript.resolve.TsTypes
-import me.kevinlot.lite.qml.parser.QmlElementTypes as Q
 
 /** QML values seen from JavaScript: objects (and Qt types) whose members are QML members. */
 object QmlTypes {
@@ -67,8 +67,14 @@ object QmlTypes {
         ) {
             val out = HashMap<String, QmlObject>()
             for (c in components(file).values) {
-                val list = c.binding("exports")?.value?.text ?: continue
-                EXPORTED_NAME.findAll(list).forEach { out.putIfAbsent(it.groupValues[1], c) }
+                val list = c
+                    .binding("exports")
+                    ?.value
+                    ?.text
+                    ?: continue
+                EXPORTED_NAME
+                    .findAll(list)
+                    .forEach { out.putIfAbsent(it.groupValues[1], c) }
             }
             out
         }
@@ -84,19 +90,23 @@ object QmlTypes {
     fun namespace(import: QmlImport): TsTy = TsTy.Host(Namespace(import))
 
     /** The object behind a type target: a document's root, an inline component's object, a Qt `Component`. */
-    fun objectOf(target: PsiElement): QmlObject? = when {
-        target is QmlFile -> target.rootObject
-        target is QmlObject -> target
-        target.node?.elementType == Q.INLINE_COMPONENT -> PsiTreeUtil.getChildOfType(target, QmlObject::class.java)
-        else -> null
+    fun objectOf(target: PsiElement): QmlObject? {
+        return when {
+            target is QmlFile -> target.rootObject
+            target is QmlObject -> target
+            target.node?.elementType == Q.INLINE_COMPONENT -> PsiTreeUtil.getChildOfType(target, QmlObject::class.java)
+            else -> null
+        }
     }
 
     /** Type of a QML declaration used as a JavaScript value. */
-    fun ofDeclaration(d: QmlNamed): TsTy = when (d.type) {
-        Q.ID -> (d.parent?.parent as? QmlObject)?.let { instance(it) } ?: TsTy.Unknown
-        Q.PROPERTY -> propertyType(d)
-        Q.INLINE_COMPONENT -> objectOf(d)?.let { instance(it) } ?: TsTy.Unknown
-        else -> TsTy.Unknown
+    fun ofDeclaration(d: QmlNamed): TsTy {
+        return when (d.type) {
+            Q.ID -> (d.parent?.parent as? QmlObject)?.let { instance(it) } ?: TsTy.Unknown
+            Q.PROPERTY -> propertyType(d)
+            Q.INLINE_COMPONENT -> objectOf(d)?.let { instance(it) } ?: TsTy.Unknown
+            else -> TsTy.Unknown
+        }
     }
 
     /** A Qt description used as a value: a `Property` → its type, a `Component` → itself; a QML object → itself. */
@@ -112,15 +122,19 @@ object QmlTypes {
     }
 
     /** Type targets of a member (for `anchors.fill`, `font { … }`): a property's type, a Qt property's C++ type. */
-    fun typeTargets(member: PsiElement): List<PsiElement> = when {
-        member is QmlNamed && member.type == Q.PROPERTY -> {
-            (member.value as? QmlObject)?.let { listOf(it) } ?: member.typeRef?.let { QmlResolver.resolveType(it) }.orEmpty()
+    fun typeTargets(member: PsiElement): List<PsiElement> {
+        return when {
+            member is QmlNamed && member.type == Q.PROPERTY -> {
+                (member.value as? QmlObject)?.let { listOf(it) } ?: member.typeRef?.let { QmlResolver.resolveType(it) }.orEmpty()
+            }
+            isTypeInfo(member, "Property") -> {
+                val component = (member as QmlObject)
+                    .field("type")
+                    ?.let { typeComponent(it, member) }
+                listOfNotNull(component)
+            }
+            else -> emptyList()
         }
-        isTypeInfo(member, "Property") -> {
-            val component = (member as QmlObject).field("type")?.let { typeComponent(it, member) }
-            listOfNotNull(component)
-        }
-        else -> emptyList()
     }
 
     private fun builtin(
@@ -136,7 +150,11 @@ object QmlTypes {
         val typeName = typeRef.referencedName ?: return TsTy.Unknown
         BASIC[typeName]?.let { return builtin(it, p) }
         if (typeName == "var" || typeName == "variant") return TsTypes.exprTy(value)
-        return QmlResolver.resolveType(typeRef).firstNotNullOfOrNull { objectOf(it) }?.let { instance(it) } ?: TsTy.Unknown
+        return QmlResolver
+            .resolveType(typeRef)
+            .firstNotNullOfOrNull { objectOf(it) }
+            ?.let { instance(it) }
+            ?: TsTy.Unknown
     }
 
     /** The Qt description of the C++ type of a `Property` (`QQuickItem*` is `QQuickItem`). */

@@ -3,11 +3,11 @@ package me.kevinlot.lite.groovy
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.TokenType
 import com.intellij.psi.util.PsiTreeUtil
+import java.io.File
 import me.kevinlot.lite.core.LiteCorpus
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
-import java.io.File
 
 /** Real files (read-only, optional: the LITE_* variables). */
 @RunWith(JUnit4::class)
@@ -31,19 +31,23 @@ class GroovyCorpusTest : GroovyTestCase() {
                 .filter { !(it is GroovyNameRef && it.isBindingDefinition) }
                 .flatMap { it.references.toList() }
                 .filterIsInstance<PsiPolyVariantReference>()
-            val missed = references.filter { it.multiResolve(false).isEmpty() }.map { "${f.name}: ${it.element.text.take(40)}" }
+            val missed = references
+                .filter { it.multiResolve(false).isEmpty() }
+                .map { "${f.name}: ${it.element.text.take(40)}" }
             Report(error = LiteCorpus.firstError(psi) ?: unknown, missed = missed, total = references.size)
         }
         LiteCorpus.writeTargets("LITE_GROOVY_TARGETS", project, files)
         val broken = reports.mapNotNull { it.error }
         val total = reports.sumOf { it.total }
         val missed = reports.flatMap { it.missed }
-        val shown = (broken.take(60) + missed.shuffled(java.util.Random(1)).take(80)).takeIf { LiteCorpus.show }.orEmpty()
+        val shown = (broken.take(60) + missed.shuffled(java.util.Random(1)).take(80))
+            .takeIf { LiteCorpus.show }
+            .orEmpty()
         println(
-            "groovy corpus in ${(System.nanoTime() - started) / 1_000_000} ms: " +
-                "${reports.size - broken.size}/${reports.size} files without errors, " +
-                "references ${total - missed.size}/$total resolved (no JDK, no Gradle or Jenkins DSL)\n" +
-                shown.joinToString("\n"),
+            "groovy corpus in ${(System.nanoTime() - started) / 1_000_000} ms: "
+            + "${reports.size - broken.size}/${reports.size} files without errors, "
+            + "references ${total - missed.size}/$total resolved (no JDK, no Gradle or Jenkins DSL)\n"
+            + shown.joinToString("\n"),
         )
         assertTrue("${broken.size} of ${reports.size} files with errors", broken.size <= reports.size * TOLERATED_ERROR_RATE)
     }

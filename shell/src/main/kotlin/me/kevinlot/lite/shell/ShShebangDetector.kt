@@ -10,8 +10,8 @@ private const val PREFIX_LENGTH = 64
 private val SHEBANG = Regex("""^#![^\n]*\b(?:ash|bash|dash|ksh|sh|zsh)\b""")
 
 /**
- * A script without extension (`bin/deploy`) is recognised by its `#!` line. The `hashBangs` attribute of a file type
- * matches substrings, so `sh` would also claim `#!/usr/bin/env fish`: the interpreter is matched as a whole word here.
+ * A script without extension (`bin/deploy`) is recognised by its `#!` line. The `hashBangs` attribute of a file type matches substrings, so
+ * `sh` would also claim `#!/usr/bin/env fish`: the interpreter is matched as a whole word here.
  */
 class ShShebangDetector : FileTypeRegistry.FileTypeDetector {
     override fun detect(
@@ -19,7 +19,10 @@ class ShShebangDetector : FileTypeRegistry.FileTypeDetector {
         firstBytes: ByteSequence,
         firstCharsIfText: CharSequence?,
     ): FileType? {
-        val firstLine = firstCharsIfText?.lineSequence()?.firstOrNull() ?: return null
+        val firstLine = firstCharsIfText
+            ?.lineSequence()
+            ?.firstOrNull()
+            ?: return null
         return ShFileType.takeIf { file.extension == null && SHEBANG.containsMatchIn(firstLine) }
     }
 

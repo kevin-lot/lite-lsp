@@ -29,17 +29,19 @@ import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.TokenSet
+import javax.swing.Icon
 import me.kevinlot.lite.core.LiteFile
 import me.kevinlot.lite.core.LiteFileType
 import me.kevinlot.lite.core.LiteParserDefinition
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.formats.Cat
-import javax.swing.Icon
 
 /** One color per field, so that the position tells minute from hour; the lexer alone cannot know the position. */
 class CronAnnotator : Annotator {
-    private val colors = CronTokens.FIELDS.zip(listOf(Cat.COL0, Cat.COL1, Cat.COL2, Cat.COL3, Cat.COL4, Cat.COL5)).toMap() +
-        mapOf(CronTokens.FUNCTION to Cat.FUNCTION, CronTokens.UNIT to Cat.KEYWORD)
+    private val colors = (
+        CronTokens.FIELDS.zip(listOf(Cat.COL0, Cat.COL1, Cat.COL2, Cat.COL3, Cat.COL4, Cat.COL5)).toMap()
+        + mapOf(CronTokens.FUNCTION to Cat.FUNCTION, CronTokens.UNIT to Cat.KEYWORD)
+    )
 
     override fun annotate(
         element: PsiElement,
@@ -52,7 +54,12 @@ class CronAnnotator : Annotator {
 
 class CronFile(
     viewProvider: FileViewProvider,
-) : LiteFile(viewProvider, CronLanguage, CronFileType, "Cron file")
+) : LiteFile(
+    viewProvider,
+    CronLanguage,
+    CronFileType,
+    "Cron file",
+)
 
 class CronHighlighterFactory : SyntaxHighlighterFactory() {
     override fun getSyntaxHighlighter(
@@ -62,10 +69,12 @@ class CronHighlighterFactory : SyntaxHighlighterFactory() {
         return object : SyntaxHighlighterBase() {
             override fun getHighlightingLexer(): Lexer = CronLexer()
 
-            override fun getTokenHighlights(type: IElementType): Array<TextAttributesKey> = when (type) {
-                CronTokens.NUMBER -> pack(DefaultLanguageHighlighterColors.NUMBER)
-                TokenType.BAD_CHARACTER -> pack(HighlighterColors.BAD_CHARACTER)
-                else -> TextAttributesKey.EMPTY_ARRAY
+            override fun getTokenHighlights(type: IElementType): Array<TextAttributesKey> {
+                return when (type) {
+                    CronTokens.NUMBER -> pack(DefaultLanguageHighlighterColors.NUMBER)
+                    TokenType.BAD_CHARACTER -> pack(HighlighterColors.BAD_CHARACTER)
+                    else -> TextAttributesKey.EMPTY_ARRAY
+                }
             }
         }
     }
@@ -134,22 +143,28 @@ class CronParser : PsiParser {
     }
 }
 
-class CronParserDefinition :
-    LiteParserDefinition(
-        comments = TokenSet.EMPTY,
-        element = ::ASTWrapperPsiElement,
-        file = ::CronFile,
-        fileNode = CronTokens.FILE,
-        lexer = ::CronLexer,
-        parser = ::CronParser,
-        whitespaces = TokenSet.EMPTY,
-    )
+class CronParserDefinition : LiteParserDefinition(
+    comments = TokenSet.EMPTY,
+    element = ::ASTWrapperPsiElement,
+    file = ::CronFile,
+    fileNode = CronTokens.FILE,
+    lexer = ::CronLexer,
+    parser = ::CronParser,
+    whitespaces = TokenSet.EMPTY,
+)
 
-object CronFileType : LiteFileType(CronLanguage, description = "Cron expression", extension = "cron", name = "Cron (Lite)") {
+object CronFileType : LiteFileType(
+    CronLanguage,
+    description = "Cron expression",
+    extension = "cron",
+    name = "Cron (Lite)",
+) {
     override fun getIcon(): Icon = AllIcons.FileTypes.Config
 }
 
-object CronLanguage : Language("LiteCron") {
+object CronLanguage : Language(
+    "LiteCron",
+) {
     override fun getDisplayName() = "Cron"
 }
 
@@ -189,7 +204,10 @@ private class CronParsing(
         val BLANKS = Regex("""\s+""")
     }
 
-    private val aws = b.originalText.trimStart().startsWith("cron(")
+    private val aws = b
+        .originalText
+        .trimStart()
+        .startsWith("cron(")
 
     fun expression() {
         skipSpaces()
@@ -225,7 +243,13 @@ private class CronParsing(
     /** AWS refuses a value in both day fields: one of them must be `?`, the other must not. */
     private fun dayRuleProblem(): String? {
         if (!aws) return null
-        val raw = b.originalText.toString().substringAfter('(').substringBeforeLast(')').trim().split(BLANKS)
+        val raw = b
+            .originalText
+            .toString()
+            .substringAfter('(')
+            .substringBeforeLast(')')
+            .trim()
+            .split(BLANKS)
         if (raw.size < 5 || listOf(raw[2], raw[4]).count { it == "?" } == 1) return null
         return "AWS wants ? in exactly one of day-of-month and day-of-week"
     }
@@ -286,7 +310,8 @@ private class CronParsing(
             return null
         }
         if (aws && slot.nth && eat(CronTokens.HASH)) return number(1..5, "Expected 1 to 5 after #")
-        if (eat(CronTokens.DASH)) value(slot)?.let { return it }
+        if (eat(CronTokens.DASH))
+            value(slot)?.let { return it }
         return step()
     }
 
@@ -301,14 +326,19 @@ private class CronParsing(
         problem: String,
     ): String? {
         if (b.tokenType != CronTokens.NUMBER) return problem
-        val value = b.tokenText?.toIntOrNull()
+        val value = b
+            .tokenText
+            ?.toIntOrNull()
         b.advanceLexer()
         return problem.takeIf { value == null || value !in range }
     }
 
     /** `rate(5 minutes)`: EventBridge rules want `1 minute`, EventBridge Scheduler `1 minutes`; both are taken. */
     private fun rate() {
-        val value = b.tokenText?.toIntOrNull()?.takeIf { b.tokenType == CronTokens.NUMBER }
+        val value = b
+            .tokenText
+            ?.toIntOrNull()
+            ?.takeIf { b.tokenType == CronTokens.NUMBER }
         if (value == null || value < 1) return bad("Expected a positive number").also { skipToClose() }
         b.advanceLexer()
         skipSpaces()
@@ -348,7 +378,9 @@ private class CronParsing(
             return number(slot.range, "${slot.label} must be between ${slot.range.first} and ${slot.range.last}")
         }
         if (b.tokenType != CronTokens.WORD) return "Expected a value for ${slot.label}"
-        val name = b.tokenText.orEmpty()
+        val name = b
+            .tokenText
+            .orEmpty()
         b.advanceLexer()
         if (name.uppercase() in slot.names) return null
         return "'$name' is not a ${slot.label}"
@@ -364,7 +396,8 @@ private class CronSlot(
     val suffix: String? = null,
     val nth: Boolean = false,
 ) {
-    val day: Boolean get() = suffix != null
+    val day: Boolean
+        get() = suffix != null
 }
 
 private object CronSlots {

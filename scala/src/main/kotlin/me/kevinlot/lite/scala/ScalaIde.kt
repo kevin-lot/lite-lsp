@@ -3,6 +3,7 @@ package me.kevinlot.lite.scala
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lexer.Lexer
+import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
 import com.intellij.psi.PsiElement
@@ -20,16 +21,23 @@ import me.kevinlot.lite.core.LiteNamesValidator
 import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.core.isA
-import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import me.kevinlot.lite.scala.ScalaElementTypes as E
 import me.kevinlot.lite.scala.ScalaTokens as T
 
-class ScalaBraceMatcher :
-    LiteBraceMatcher(Triple(T.LBRACE, T.RBRACE, true), Triple(T.LPAREN, T.RPAREN, false), Triple(T.LBRACKET, T.RBRACKET, false))
+class ScalaBraceMatcher : LiteBraceMatcher(
+    Triple(T.LBRACE, T.RBRACE, true),
+    Triple(T.LPAREN, T.RPAREN, false),
+    Triple(T.LBRACKET, T.RBRACKET, false),
+)
 
 class ScalaCommenter : LiteCStyleCommenter()
 
-class ScalaFindUsagesProvider : LiteFindUsagesProvider(::ScalaLexer, TokenSet.create(T.IDENT), T.COMMENTS, T.STRINGS) {
+class ScalaFindUsagesProvider : LiteFindUsagesProvider(
+    ::ScalaLexer,
+    TokenSet.create(T.IDENT),
+    T.COMMENTS,
+    T.STRINGS,
+) {
     override fun isDeclaration(element: PsiElement) = element is ScalaNamed
 
     override fun kindOf(element: PsiElement) = when {
@@ -69,7 +77,8 @@ class ScalaHighlightingAnnotator : Annotator {
                 val color = if (element.parent.isA(E.ANNOTATION)) ScalaColors.ANNOTATION else ScalaColors.TYPE
                 holder.color(element.nameElement, color)
             }
-            is ScalaTypeAlias, is ScalaTypeParam -> holder.color(element.nameIdentifier, ScalaColors.TYPE)
+            is ScalaTypeAlias,
+            is ScalaTypeParam -> holder.color(element.nameIdentifier, ScalaColors.TYPE)
             is ScalaVariable -> colorVariable(element, holder)
             else -> colorToken(element, holder)
         }
@@ -105,17 +114,18 @@ class ScalaHighlightingAnnotator : Annotator {
     }
 }
 
-class ScalaNamesValidator : LiteNamesValidator(T.KEYWORDS.keys) {
+class ScalaNamesValidator : LiteNamesValidator(
+    T.KEYWORDS.keys,
+) {
     override fun isEscaped(name: String): Boolean = name.length > 2 && name.startsWith('`') && name.endsWith('`')
 
     override fun unescape(name: String): String = unquoted(name)
 }
 
-class ScalaRefactoringSupportProvider :
-    LiteRefactoringSupport(
-        local = { it is ScalaVariable && it.useScope is LocalSearchScope },
-        member = { it is ScalaNamed },
-    )
+class ScalaRefactoringSupportProvider : LiteRefactoringSupport(
+    local = { it is ScalaVariable && it.useScope is LocalSearchScope },
+    member = { it is ScalaNamed },
+)
 
 /** A class and its companion object share their name: renaming one renames the other. */
 class ScalaRenameProcessor : RenamePsiElementProcessor() {
@@ -127,7 +137,9 @@ class ScalaRenameProcessor : RenamePsiElementProcessor() {
         allRenames: MutableMap<PsiElement, String>,
         scope: SearchScope,
     ) {
-        (element as? ScalaClass)?.companion?.let { allRenames[it] = newName }
+        (element as? ScalaClass)
+            ?.companion
+            ?.let { allRenames[it] = newName }
     }
 }
 
@@ -137,25 +149,39 @@ class ScalaSyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
         val key = when (t) {
             in T.KEYWORD_SET -> ScalaColors.KEYWORD
-            T.LINE_COMMENT, T.SHEBANG -> ScalaColors.LINE_COMMENT
+            T.LINE_COMMENT,
+            T.SHEBANG -> ScalaColors.LINE_COMMENT
             T.BLOCK_COMMENT -> ScalaColors.BLOCK_COMMENT
             T.DOC_COMMENT -> ScalaColors.DOC_COMMENT
-            T.STRING, T.CHAR, T.SYMBOL, T.ISTRING_BEGIN, T.ISTRING_TEXT, T.ISTRING_END -> ScalaColors.STRING
-            T.DOLLAR, T.INTERPOLATOR -> ScalaColors.INTERPOLATION
+            T.STRING,
+            T.CHAR,
+            T.SYMBOL,
+            T.ISTRING_BEGIN,
+            T.ISTRING_TEXT,
+            T.ISTRING_END -> ScalaColors.STRING
+            T.DOLLAR,
+            T.INTERPOLATOR -> ScalaColors.INTERPOLATION
             T.NUMBER -> ScalaColors.NUMBER
             in T.OPERATORS -> ScalaColors.OPERATOR
-            T.LBRACE, T.RBRACE -> ScalaColors.BRACES
-            T.LPAREN, T.RPAREN -> ScalaColors.PARENS
-            T.LBRACKET, T.RBRACKET -> ScalaColors.BRACKETS
+            T.LBRACE,
+            T.RBRACE -> ScalaColors.BRACES
+            T.LPAREN,
+            T.RPAREN -> ScalaColors.PARENS
+            T.LBRACKET,
+            T.RBRACKET -> ScalaColors.BRACKETS
             else -> null
         }
         return pack(key)
     }
 }
 
-class ScalaSyntaxHighlighterFactory : LiteHighlighterFactory(::ScalaSyntaxHighlighter)
+class ScalaSyntaxHighlighterFactory : LiteHighlighterFactory(
+    ::ScalaSyntaxHighlighter,
+)
 
-object ScalaColors : LiteColors("SCALA") {
+object ScalaColors : LiteColors(
+    "SCALA",
+) {
     val KEYWORD = key("KEYWORD", C.KEYWORD)
     val LINE_COMMENT = key("LINE_COMMENT", C.LINE_COMMENT)
     val BLOCK_COMMENT = key("BLOCK_COMMENT", C.BLOCK_COMMENT)

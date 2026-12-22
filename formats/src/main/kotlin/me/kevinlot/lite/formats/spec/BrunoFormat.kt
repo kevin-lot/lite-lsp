@@ -23,7 +23,11 @@ import me.kevinlot.lite.formats.ranges
  * Bruno `.bru`: `{{name}}` → its `vars` entry or `bru.setVar`, in the request, `folder.bru`, `collection.bru`, environments.
  * `{{process.env.NAME}}` → `NAME=` in the `.env` file of the collection.
  */
-object Bruno : Format("Bruno", "Bruno", "bru") {
+object Bruno : Format(
+    "Bruno",
+    "Bruno",
+    "bru",
+) {
     private const val MAX_DEPTH = 8
 
     private const val PROCESS_ENV = "process.env."
@@ -57,18 +61,25 @@ object Bruno : Format("Bruno", "Bruno", "bru") {
             text: CharSequence,
             fileName: String,
         ): Links {
-            val blocks = VARIABLES.findAll(text).mapNotNull { it.groups[1] }.flatMap { block ->
-                val values = Offsets(MULTILINE_VALUE.findAll(block.value).map { it.range })
-                ENTRY
-                    .findAll(block.value)
-                    .filter { it.range.first !in values }
-                    .mapNotNull { it.groups[1] ?: it.groups[2] }
-                    .map { name(block.range.first, it) }
-            }
-            val secrets = SECRET_LIST.findAll(text).mapNotNull { it.groups[1] }.flatMap { list ->
-                SECRET_NAME.findAll(list.value).mapNotNull { it.groups[0] }.map { name(list.range.first, it) }
-            }
-            val scripted = SCRIPT_VARIABLE.findAll(text).mapNotNull { it.groups[1] }.map { name(0, it) }
+            val blocks = VARIABLES
+                .findAll(text)
+                .mapNotNull { it.groups[1] }
+                .flatMap { block ->
+                    val values = Offsets(MULTILINE_VALUE.findAll(block.value).map { it.range })
+                    ENTRY
+                        .findAll(block.value)
+                        .filter { it.range.first !in values }
+                        .mapNotNull { it.groups[1] ?: it.groups[2] }
+                        .map { name(block.range.first, it) }
+                }
+            val secrets = SECRET_LIST
+                .findAll(text)
+                .mapNotNull { it.groups[1] }
+                .flatMap { list -> SECRET_NAME.findAll(list.value).mapNotNull { it.groups[0] }.map { name(list.range.first, it) } }
+            val scripted = SCRIPT_VARIABLE
+                .findAll(text)
+                .mapNotNull { it.groups[1] }
+                .map { name(0, it) }
             return Links(
                 decls = (blocks + secrets + scripted).map { (range, name) -> Decl(range, "var:$name") }.toList(),
                 refs = USE.ranges(text).map { (range, name) -> use(range, name) }.toList(),
@@ -80,11 +91,16 @@ object Bruno : Format("Bruno", "Bruno", "bru") {
             file: PsiFile,
             ref: Ref,
         ): List<PsiElement>? {
-            val name = ref.keys.firstOrNull { it.startsWith("env:") }?.removePrefix("env:") ?: return null
-            val dotenv =
-                folders(file).lastOrNull()?.findChild(".env")?.let { PsiManager.getInstance(file.project).findFile(it) }
-                ?:
-                return emptyList()
+            val name = ref
+                .keys
+                .firstOrNull { it.startsWith("env:") }
+                ?.removePrefix("env:")
+                ?: return null
+            val dotenv = folders(file)
+                .lastOrNull()
+                ?.findChild(".env")
+                ?.let { PsiManager.getInstance(file.project).findFile(it) }
+                ?: return emptyList()
             return Fmt.declarations(listOf(dotenv), Env, "var:$name")
         }
 
@@ -93,7 +109,12 @@ object Bruno : Format("Bruno", "Bruno", "bru") {
             val folders = folders(file)
             val root = folders.lastOrNull() ?: return listOf(file)
             val shared = folders.flatMap { dir -> COLLECTION_FILES.mapNotNull { dir.findChild(it) } }
-            val environments = root.findChild("environments")?.children.orEmpty().filter { it.extension == extension }.sortedBy { it.name }
+            val environments = root
+                .findChild("environments")
+                ?.children
+                .orEmpty()
+                .filter { it.extension == extension }
+                .sortedBy { it.name }
             val manager = PsiManager.getInstance(file.project)
             return (listOf(file) + (shared + environments).mapNotNull { manager.findFile(it) }).distinct()
         }
@@ -102,7 +123,9 @@ object Bruno : Format("Bruno", "Bruno", "bru") {
     /** The folders from the file's up to the root of its collection. */
     private fun folders(file: PsiFile): List<VirtualFile> {
         val folder = file.originalFile.virtualFile?.parent ?: return emptyList()
-        val above = generateSequence(folder) { it.parent }.take(MAX_DEPTH).toList()
+        val above = generateSequence(folder) { it.parent }
+            .take(MAX_DEPTH)
+            .toList()
         val root = above.firstOrNull { dir -> COLLECTION_MARKERS.any { dir.findChild(it) != null } } ?: folder
         return above.take(above.indexOf(root) + 1)
     }

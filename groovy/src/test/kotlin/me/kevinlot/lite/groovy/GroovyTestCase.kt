@@ -18,20 +18,31 @@ abstract class GroovyTestCase : BasePlatformTestCase() {
         const val TOLERATED_ERROR_RATE = 0.02
     }
 
-    protected val resolve get() = MarkedResolve(myFixture, parses = true, single = true)
+    protected val resolve
+        get() = MarkedResolve(myFixture, parses = true, single = true)
 
-    protected fun category(type: IElementType): String? = when (type) {
-        G.IDENTIFIER -> "IDENT"
-        in GroovyTokens.NUMBERS -> "NUMBER"
-        in GroovyTokens.STRINGS, GroovyTokenTypes.mREGEX_LITERAL, GroovyTokenTypes.mDOLLAR_SLASH_REGEX_LITERAL -> "STRING"
-        G.GSTRING_BEGIN, G.SLASHY_BEGIN, G.DOLLAR_SLASHY_BEGIN -> "GSTRING_BEGIN"
-        G.GSTRING_CONTENT, G.SLASHY_CONTENT, G.DOLLAR_SLASHY_CONTENT -> "GSTRING_TEXT"
-        G.GSTRING_END, G.SLASHY_END, G.DOLLAR_SLASHY_END -> "GSTRING_END"
-        G.SL_COMMENT -> "LINE_COMMENT"
-        G.ML_COMMENT -> "BLOCK_COMMENT"
-        GroovyTokenTypes.mDOC_COMMENT -> "DOC_COMMENT"
-        G.SH_COMMENT -> "SHEBANG"
-        else -> null
+    protected fun category(type: IElementType): String? {
+        return when (type) {
+            G.IDENTIFIER -> "IDENT"
+            in GroovyTokens.NUMBERS -> "NUMBER"
+            in GroovyTokens.STRINGS,
+            GroovyTokenTypes.mREGEX_LITERAL,
+            GroovyTokenTypes.mDOLLAR_SLASH_REGEX_LITERAL -> "STRING"
+            G.GSTRING_BEGIN,
+            G.SLASHY_BEGIN,
+            G.DOLLAR_SLASHY_BEGIN -> "GSTRING_BEGIN"
+            G.GSTRING_CONTENT,
+            G.SLASHY_CONTENT,
+            G.DOLLAR_SLASHY_CONTENT -> "GSTRING_TEXT"
+            G.GSTRING_END,
+            G.SLASHY_END,
+            G.DOLLAR_SLASHY_END -> "GSTRING_END"
+            G.SL_COMMENT -> "LINE_COMMENT"
+            G.ML_COMMENT -> "BLOCK_COMMENT"
+            GroovyTokenTypes.mDOC_COMMENT -> "DOC_COMMENT"
+            G.SH_COMMENT -> "SHEBANG"
+            else -> null
+        }
     }
 
     protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)

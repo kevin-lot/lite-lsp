@@ -5,7 +5,11 @@ import me.kevinlot.lite.formats.Format
 import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Rule
 
-object Kdl : Format("Kdl", "KDL", "kdl") {
+object Kdl : Format(
+    "Kdl",
+    "KDL",
+    "kdl",
+) {
     private const val NAME = """[^\s{}()\[\]=;"#/\\]"""
 
     override val lineComment = "//"

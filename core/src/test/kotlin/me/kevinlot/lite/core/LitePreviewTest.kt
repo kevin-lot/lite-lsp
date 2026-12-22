@@ -10,19 +10,21 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import javax.swing.JComponent
 import javax.swing.JLabel
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 @RunWith(JUnit4::class)
 class LitePreviewTest : BasePlatformTestCase() {
     @Test
     fun `a closed preview shows no page`() {
-        val file = myFixture.addFileToProject("a.txt", "one").virtualFile
+        val file = myFixture
+            .addFileToProject("a.txt", "one")
+            .virtualFile
         val document = checkNotNull(FileDocumentManager.getInstance().getDocument(file))
         val preview = TextPreviewEditor(file, document)
         // the UI thread waits here, so the page cannot show before the editor closes
@@ -35,7 +37,9 @@ class LitePreviewTest : BasePlatformTestCase() {
 
     @Test
     fun `the page is made without a read action`() {
-        val file = myFixture.addFileToProject("a.txt", "one").virtualFile
+        val file = myFixture
+            .addFileToProject("a.txt", "one")
+            .virtualFile
         val editor = TextSplitEditorProvider().createEditor(project, file) as TextEditorWithPreview
         try {
             val preview = editor.previewEditor as TextPreviewEditor
@@ -48,7 +52,9 @@ class LitePreviewTest : BasePlatformTestCase() {
 
     @Test
     fun `the preview follows the changes of the text`() {
-        val file = myFixture.addFileToProject("a.txt", "one").virtualFile
+        val file = myFixture
+            .addFileToProject("a.txt", "one")
+            .virtualFile
         val provider = TextSplitEditorProvider()
         assertTrue(provider.accept(project, file))
         val editor = provider.createEditor(project, file) as TextEditorWithPreview
@@ -66,7 +72,11 @@ class LitePreviewTest : BasePlatformTestCase() {
     private class TextPreviewEditor(
         file: VirtualFile,
         document: Document,
-    ) : LitePreviewEditor<String>(document, file, "Text") {
+    ) : LitePreviewEditor<String>(
+        document,
+        file,
+        "Text",
+    ) {
         val label = JLabel("")
         val read = CountDownLatch(1)
 
@@ -93,12 +103,10 @@ class LitePreviewTest : BasePlatformTestCase() {
         }
     }
 
-    private class TextSplitEditorProvider :
-        LiteSplitEditorProvider("lite-text-preview", PlainTextFileType.INSTANCE, "Text", {
-            _,
-            file,
-            document,
-            ->
-            TextPreviewEditor(file, document)
-        })
+    private class TextSplitEditorProvider : LiteSplitEditorProvider(
+        "lite-text-preview",
+        PlainTextFileType.INSTANCE,
+        "Text",
+        { _, file, document -> TextPreviewEditor(file, document) },
+    )
 }

@@ -5,16 +5,16 @@ import com.intellij.openapi.vfs.VirtualFile
 import java.io.File
 
 /**
- * Reads of the manifests and configs that a project holds (`package.json`, `pyvenv.cfg`, Gradle scripts), with a size
- * limit: a huge file of a repository costs no memory.
+ * Reads of the manifests and configs that a project holds (`package.json`, `pyvenv.cfg`, Gradle scripts), with a size limit: a huge file of
+ * a repository costs no memory.
  */
 object LiteFiles {
     /** 8 MB: far over any real manifest. */
     const val MAX_BYTES = 8L * 1024 * 1024
 
     /**
-     * The text of [file] through the VFS, or null when it is a folder or holds more than [MAX_BYTES]. `VfsUtilCore.loadText`
-     * alone reads a file of any size: a manifest of 1 GB filled the memory of the IDE.
+     * The text of [file] through the VFS, or null when it is a folder or holds more than [MAX_BYTES]. `VfsUtilCore.loadText` alone reads a
+     * file of any size: a manifest of 1 GB filled the memory of the IDE.
      */
     fun loadText(file: VirtualFile): String? {
         if (file.isDirectory || file.length > MAX_BYTES) return null

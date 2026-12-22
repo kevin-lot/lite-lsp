@@ -2,10 +2,10 @@ package me.kevinlot.lite.groovy
 
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.parses
+import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
-import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
 
 /** The parser: the tree of valid and broken code. */
 @RunWith(JUnit4::class)
@@ -196,10 +196,9 @@ class GroovyParserTest : GroovyTestCase() {
 
     @Test
     fun `parses command chains`() {
-        val file =
-            parses(
-                "chains.groovy",
-                """
+        val file = parses(
+            "chains.groovy",
+            """
             println x
             println "a", b
             sh script: 'ls', returnStdout: true
@@ -214,8 +213,10 @@ class GroovyParserTest : GroovyTestCase() {
             list[0].foo bar
             take 2 pills of medicine
         """,
-            )
-        val calls = PsiTreeUtil.findChildrenOfType(file, GroovyCall::class.java).map { it.text }
+        )
+        val calls = PsiTreeUtil
+            .findChildrenOfType(file, GroovyCall::class.java)
+            .map { it.text }
         // `run [1, 2]` is an index (`run[1, 2]`), as for Groovy itself (`println [1, 2]` reads a property `println`)
         listOf(
             "println x",

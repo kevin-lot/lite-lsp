@@ -19,6 +19,8 @@ import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.util.indexing.DefaultFileTypeSpecificInputFilter
 import com.intellij.util.indexing.FileBasedIndex
 import com.intellij.util.indexing.ID
+import java.util.Optional
+import java.util.concurrent.ConcurrentHashMap
 import me.kevinlot.lite.core.LibraryOracle
 import me.kevinlot.lite.core.LiteCache
 import me.kevinlot.lite.core.LiteKeysIndex
@@ -27,6 +29,8 @@ import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.typescript.JsFileType
 import me.kevinlot.lite.typescript.TsFile
 import me.kevinlot.lite.typescript.TsFileType
+import me.kevinlot.lite.typescript.lexer.TsTokens as T
+import me.kevinlot.lite.typescript.parser.TsElementTypes as E
 import me.kevinlot.lite.typescript.psi.TsClass
 import me.kevinlot.lite.typescript.psi.TsElement
 import me.kevinlot.lite.typescript.psi.TsModuleSpecifier
@@ -36,15 +40,18 @@ import me.kevinlot.lite.typescript.psi.TsPsiFactory
 import me.kevinlot.lite.typescript.psi.TsReferenceExpr
 import me.kevinlot.lite.typescript.psi.TsShorthandProperty
 import me.kevinlot.lite.typescript.psi.TsSpecifier
-import java.util.Optional
-import java.util.concurrent.ConcurrentHashMap
-import me.kevinlot.lite.typescript.lexer.TsTokens as T
-import me.kevinlot.lite.typescript.parser.TsElementTypes as E
 
-enum class Space { VALUE, TYPE, ANY }
+enum class Space {
+    VALUE,
+    TYPE,
+    ANY,
+}
 
 /** Global names (script files, `declare global`, lib.d.ts) and ambient modules (`module:<name>`). */
-class TsGlobalIndex : LiteKeysIndex<TsFile>(TsFileType, TsFile::class.java) {
+class TsGlobalIndex : LiteKeysIndex<TsFile>(
+    TsFileType,
+    TsFile::class.java,
+) {
     companion object {
         val KEY = ID.create<String, Void>("lite.ts.globals")
     }
@@ -61,7 +68,10 @@ class TsGlobalIndex : LiteKeysIndex<TsFile>(TsFileType, TsFile::class.java) {
 /** `const { key: local } = value`: the member `key` of `value`. */
 class TsMemberKeyReference(
     element: TsPropertyKey,
-) : LiteReference<TsPropertyKey>(element, { element.firstChild }) {
+) : LiteReference<TsPropertyKey>(
+    element,
+    { element.firstChild },
+) {
     override fun renameIdentifier(
         nameToken: PsiElement,
         newName: String,
@@ -70,14 +80,20 @@ class TsMemberKeyReference(
     override fun resolveTargets(): List<PsiElement> {
         val pattern = element.parent?.parent ?: return emptyList()
         val patternTy = TsTypes.patternTy(pattern)
-        return TsTypes.members(patternTy, element.text).map { it.first }
+        return TsTypes
+            .members(patternTy, element.text)
+            .map { it.first }
     }
 }
 
 /** Module specifier → file (or `declare module` blocks). Not renamed with files. */
 class TsModuleReference(
     element: TsModuleSpecifier,
-) : PsiPolyVariantReferenceBase<TsModuleSpecifier>(element, TextRange(1, maxOf(1, element.textLength - 1)), true) {
+) : PsiPolyVariantReferenceBase<TsModuleSpecifier>(
+    element,
+    TextRange(1, maxOf(1, element.textLength - 1)),
+    true,
+) {
     override fun handleElementRename(newElementName: String): PsiElement = element
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
@@ -88,14 +104,19 @@ class TsModuleReference(
 
 class TsNameReference(
     element: TsReferenceExpr,
-) : LiteReference<TsReferenceExpr>(element, { element.nameElement }) {
+) : LiteReference<TsReferenceExpr>(
+    element,
+    { element.nameElement },
+) {
     /** A class used under another name (an Angular pipe, by the name its decorator gives) keeps it. */
     override fun renameIdentifier(
         nameToken: PsiElement,
         newName: String,
     ): PsiElement? {
         if (resolveTargets().any { it is TsClass && it.name != nameToken.text }) return null
-        return nameToken.takeIf { it.node.elementType == T.IDENTIFIER }?.let { TsPsiFactory(element.project).identifier(newName) }
+        return nameToken
+            .takeIf { it.node.elementType == T.IDENTIFIER }
+            ?.let { TsPsiFactory(element.project).identifier(newName) }
     }
 
     override fun resolveTargets(): List<PsiElement> = TsResolver.resolve(element)
@@ -104,7 +125,10 @@ class TsNameReference(
 /** `{ x }`: the variable `x`. */
 class TsShorthandReference(
     element: TsShorthandProperty,
-) : LiteReference<TsShorthandProperty>(element, { element.nameIdentifier }) {
+) : LiteReference<TsShorthandProperty>(
+    element,
+    { element.nameIdentifier },
+) {
     override fun renameIdentifier(
         nameToken: PsiElement,
         newName: String,
@@ -159,21 +183,26 @@ object TsGlobals {
     // index keys: computed without caches (indexing PSI is a throwaway copy)
     fun indexKeys(file: TsFile): Collection<String> {
         val keys = HashSet<String>()
-        val module = file.children.any { c ->
-            val t = c.node.elementType
-            t == E.IMPORT_DECLARATION ||
-                t == E.IMPORT_EQUALS ||
-                t == E.EXPORT_DECLARATION ||
-                t == E.EXPORT_STAR ||
-                t == E.EXPORT_ASSIGNMENT ||
-                (c as? TsElement)?.hasModifier("export") == true
-        }
+        val module = file
+            .children
+            .any { c ->
+                val t = c.node.elementType
+                t == E.IMPORT_DECLARATION
+                    || t == E.IMPORT_EQUALS
+                    || t == E.EXPORT_DECLARATION
+                    || t == E.EXPORT_STAR
+                    || t == E.EXPORT_ASSIGNMENT
+                    || (c as? TsElement)?.hasModifier("export") == true
+            }
         if (!module) file.children.forEach { s -> TsScopes.declaredBy(s).forEach { (it as? TsNamedDecl)?.name?.let(keys::add) } }
-        file.children.filter { it.node.elementType == E.AMBIENT_MODULE }.forEach { s ->
-            (s as TsNamedDecl).name?.let { keys += "module:$it" }
-        }
+        file
+            .children
+            .filter { it.node.elementType == E.AMBIENT_MODULE }
+            .forEach { s -> (s as TsNamedDecl).name?.let { keys += "module:$it" } }
         globalBlocks(file).forEach { b ->
-            b.children.forEach { st -> TsScopes.declaredBy(st).forEach { (it as? TsNamedDecl)?.name?.let(keys::add) } }
+            b
+                .children
+                .forEach { st -> TsScopes.declaredBy(st).forEach { (it as? TsNamedDecl)?.name?.let(keys::add) } }
         }
         return keys
     }
@@ -204,7 +233,9 @@ object TsGlobals {
             file,
             TYPES,
         ) {
-            val environments = TsEnvironments.getInstance(file.project).modificationTracker
+            val environments = TsEnvironments
+                .getInstance(file.project)
+                .modificationTracker
             CachedValueProvider.Result.create(ConcurrentHashMap(), PsiModificationTracker.MODIFICATION_COUNT, environments)
         }
         cache[name]?.let { return it.orElse(null) }
@@ -214,23 +245,25 @@ object TsGlobals {
     }
 
     private fun globalBlocks(file: PsiFile): List<PsiElement> {
-        return file.children.flatMap { s ->
-            when (s.node.elementType) {
-                E.GLOBAL_DECLARATION -> {
-                    val block = (s as TsElement).child(E.MODULE_BLOCK)
-                    listOfNotNull(block)
+        return file
+            .children
+            .flatMap { s ->
+                when (s.node.elementType) {
+                    E.GLOBAL_DECLARATION -> {
+                        val block = (s as TsElement).child(E.MODULE_BLOCK)
+                        listOfNotNull(block)
+                    }
+                    E.AMBIENT_MODULE -> {
+                        (s as TsElement)
+                            .child(E.MODULE_BLOCK)
+                            ?.children
+                            ?.filter { it.node.elementType == E.GLOBAL_DECLARATION }
+                            ?.mapNotNull { (it as TsElement).child(E.MODULE_BLOCK) }
+                            .orEmpty()
+                    }
+                    else -> emptyList()
                 }
-                E.AMBIENT_MODULE -> {
-                    (s as TsElement)
-                        .child(E.MODULE_BLOCK)
-                        ?.children
-                        ?.filter { it.node.elementType == E.GLOBAL_DECLARATION }
-                        ?.mapNotNull { (it as TsElement).child(E.MODULE_BLOCK) }
-                        .orEmpty()
-                }
-                else -> emptyList()
             }
-        }
     }
 }
 
@@ -238,7 +271,9 @@ object TsGlobals {
 object TsLibraryOracle : LibraryOracle {
     override fun isLibrary(e: PsiElement): Boolean {
         val vf = e.containingFile?.originalFile?.virtualFile ?: return false
-        return ProjectFileIndex.getInstance(e.project).isInLibrary(vf)
+        return ProjectFileIndex
+            .getInstance(e.project)
+            .isInLibrary(vf)
     }
 
     override fun tracker(e: PsiElement): ModificationTracker = TsEnvironments.getInstance(e.project).modificationTracker
@@ -256,11 +291,10 @@ object TsResolver {
             when (d.node?.elementType) {
                 E.IMPORT_SPECIFIER -> {
                     val s = d as TsSpecifier
-                    s.ref?.let {
-                        resolve(it)
-                    }
-                    ?:
-                    s.sourceName?.let { n -> moduleOf(d.parent)?.flatMap { TsModules.exports(it, n) } }.orEmpty()
+                    s
+                        .ref
+                        ?.let { resolve(it) }
+                        ?: s.sourceName?.let { n -> moduleOf(d.parent)?.flatMap { TsModules.exports(it, n) } }.orEmpty()
                 }
                 E.IMPORT_DEFAULT -> moduleOf(d.parent).orEmpty().flatMap { m -> TsModules.exports(m, "default").ifEmpty { listOf(m) } }
                 E.IMPORT_NAMESPACE -> moduleOf(d.parent).orEmpty()
@@ -277,9 +311,7 @@ object TsResolver {
     fun resolve(ref: TsReferenceExpr): List<PsiElement> {
         return GUARD.run(
             emptyList(),
-        ) {
-            LiteCache.cachedNonRecursive(ref, RESOLVE, TsLibraryOracle, emptyList()) { doResolve(ref).distinct() }
-        }
+        ) { LiteCache.cachedNonRecursive(ref, RESOLVE, TsLibraryOracle, emptyList()) { doResolve(ref).distinct() } }
     }
 
     /** Lexical scopes outwards, then globals; imports are followed to the declaration they bring in. */
@@ -323,7 +355,10 @@ object TsResolver {
         if (q != null) {
             val space = if (parent?.node?.elementType == E.TYPE_REFERENCE) Space.TYPE else Space.ANY
             val qualifierTy = TsTypes.qualifierTy(q)
-            return TsTypes.members(qualifierTy, name).map { it.first }.filter { TsScopes.matches(it, space) }
+            return TsTypes
+                .members(qualifierTy, name)
+                .map { it.first }
+                .filter { TsScopes.matches(it, space) }
         }
         val space = spaceOf(ref)
         return resolveName(name, ref, space)
@@ -333,8 +368,14 @@ object TsResolver {
         name: String,
         place: PsiElement,
     ): List<PsiElement>? {
-        val host = InjectedLanguageManager.getInstance(place.project).getInjectionHost(place) ?: return null
-        return TsInjectionScope.EP.extensionList.firstNotNullOfOrNull { it.lookup(name, place, host) }?.ifEmpty { null }
+        val host = InjectedLanguageManager
+            .getInstance(place.project)
+            .getInjectionHost(place)
+            ?: return null
+        return TsInjectionScope.EP
+            .extensionList
+            .firstNotNullOfOrNull { it.lookup(name, place, host) }
+            ?.ifEmpty { null }
     }
 
     private fun moduleOf(decl: PsiElement?): List<PsiElement>? {
@@ -345,16 +386,23 @@ object TsResolver {
     private fun required(variable: TsElement): PsiElement? {
         val call = variable.initializer?.takeIf { it.node.elementType == E.CALL_EXPRESSION } as? TsElement ?: return null
         val spec = (call.child(E.ARGUMENT_LIST) as? TsElement)?.child(E.MODULE_SPECIFIER) as? TsModuleSpecifier ?: return null
-        return TsModules.targets(spec).firstOrNull()
+        return TsModules
+            .targets(spec)
+            .firstOrNull()
     }
 
     /** `const { a } = require("x")`: the members of the module that [binding] takes. */
     private fun requiredMembers(binding: TsNamedDecl): List<PsiElement> {
-        val pattern = binding.parent?.takeIf { it.node.elementType == E.OBJECT_PATTERN } ?: return emptyList()
+        val pattern = binding
+            .parent
+            ?.takeIf { it.node.elementType == E.OBJECT_PATTERN }
+            ?: return emptyList()
         val variable = pattern.parent as? TsElement ?: return emptyList()
         if (variable.type != E.VARIABLE || required(variable) == null) return emptyList()
         val patternTy = TsTypes.patternTy(pattern)
-        return TsTypes.members(patternTy, binding.name ?: "").map { TsTypes.declarationOf(it.first) }
+        return TsTypes
+            .members(patternTy, binding.name ?: "")
+            .map { TsTypes.declarationOf(it.first) }
     }
 
     /** `T` in a type is a type; `A` in `A.B` is a namespace inside a type, a value inside an expression. */
@@ -407,7 +455,9 @@ object TsScopes {
         }
         for (c in e.children) {
             when (c.node.elementType) {
-                E.OBJECT_PATTERN, E.ARRAY_PATTERN, E.PATTERN_PROPERTY -> bindings(c, out)
+                E.OBJECT_PATTERN,
+                E.ARRAY_PATTERN,
+                E.PATTERN_PROPERTY -> bindings(c, out)
                 E.BINDING -> out += c
             }
         }
@@ -423,10 +473,12 @@ object TsScopes {
             val t = scope.node.elementType
             when {
                 scope is PsiFile || t in BLOCKS -> {
-                    scope.children.forEach { c ->
-                        out += declaredBy(c)
-                        hoistedVars(c, out)
-                    }
+                    scope
+                        .children
+                        .forEach { c ->
+                            out += declaredBy(c)
+                            hoistedVars(c, out)
+                        }
                 }
                 t == E.SWITCH_STATEMENT -> {
                     scope
@@ -438,13 +490,20 @@ object TsScopes {
                 t == E.CATCH_CLAUSE -> (scope as TsElement).child(E.PARAMETER)?.let { bindings(it, out) }
                 t == E.CONDITIONAL_TYPE -> inferred(scope, out)
                 else -> {
-                    (scope as? TsElement)?.typeParameters?.let { out += it }
-                    (scope as? TsElement)?.child(E.TYPE_PARAMETER)?.let { out += it } // mapped type
-                    (scope as? TsElement)?.child(E.PARAMETER_LIST)?.children?.forEach { p ->
-                        if (p.node.elementType == E.PARAMETER) {
-                            bindings(p, out)
+                    (scope as? TsElement)
+                        ?.typeParameters
+                        ?.let { out += it }
+                    (scope as? TsElement)
+                        ?.child(E.TYPE_PARAMETER)
+                        ?.let { out += it } // mapped type
+                    (scope as? TsElement)
+                        ?.child(E.PARAMETER_LIST)
+                        ?.children
+                        ?.forEach { p ->
+                            if (p.node.elementType == E.PARAMETER) {
+                                bindings(p, out)
+                            }
                         }
-                    }
                     // `function f() {}` / `class C {}` expressions see their own name
                     if ((t == E.FUNCTION_EXPRESSION || t == E.CLASS_EXPRESSION) && (scope as TsNamedDecl).name != null) out += scope
                 }
@@ -454,38 +513,49 @@ object TsScopes {
     }
 
     /** What a statement declares in its scope. */
-    fun declaredBy(statement: PsiElement): List<PsiElement> = when (statement.node?.elementType) {
-        E.VAR_STATEMENT -> {
-            statement.children.filter { it.node.elementType == E.VARIABLE }.flatMap { v ->
-                if ((v as TsNamedDecl).nameIdentifier != null) listOf(v) else mutableListOf<PsiElement>().also { bindings(v, it) }
+    fun declaredBy(statement: PsiElement): List<PsiElement> {
+        return when (statement.node?.elementType) {
+            E.VAR_STATEMENT -> {
+                statement
+                    .children
+                    .filter { it.node.elementType == E.VARIABLE }
+                    .flatMap { v ->
+                        if ((v as TsNamedDecl).nameIdentifier != null) listOf(v) else mutableListOf<PsiElement>().also { bindings(v, it) }
+                    }
             }
+            E.FUNCTION_DECLARATION,
+            E.CLASS_DECLARATION,
+            E.INTERFACE_DECLARATION,
+            E.TYPE_ALIAS,
+            E.ENUM_DECLARATION,
+            E.NAMESPACE_DECLARATION,
+            E.IMPORT_EQUALS -> listOf(statement).filter { (it as TsNamedDecl).name != null }
+            E.IMPORT_DECLARATION -> statement.children.filter { it is TsNamedDecl && it.name != null }
+            else -> emptyList()
         }
-        E.FUNCTION_DECLARATION, E.CLASS_DECLARATION, E.INTERFACE_DECLARATION, E.TYPE_ALIAS, E.ENUM_DECLARATION, E.NAMESPACE_DECLARATION,
-        E.IMPORT_EQUALS,
-        -> listOf(statement).filter { (it as TsNamedDecl).name != null }
-        E.IMPORT_DECLARATION -> statement.children.filter { it is TsNamedDecl && it.name != null }
-        else -> emptyList()
     }
 
     fun isScope(e: PsiElement): Boolean {
         val t = e.node?.elementType ?: return false
-        return e is PsiFile ||
-            t in BLOCKS ||
-            t in E.FUNCTIONS ||
-            t in TYPE_PARAM_OWNERS ||
-            t == E.FOR_STATEMENT ||
-            t == E.CATCH_CLAUSE ||
-            t == E.SWITCH_STATEMENT ||
-            t == E.CONDITIONAL_TYPE
+        return e is PsiFile
+            || t in BLOCKS
+            || t in E.FUNCTIONS
+            || t in TYPE_PARAM_OWNERS
+            || t == E.FOR_STATEMENT
+            || t == E.CATCH_CLAUSE
+            || t == E.SWITCH_STATEMENT
+            || t == E.CONDITIONAL_TYPE
     }
 
     fun matches(
         d: PsiElement,
         space: Space,
-    ): Boolean = when (space) {
-        Space.ANY -> true
-        Space.TYPE -> d.node?.elementType in TYPE_DECLS || d is PsiFile || d.node?.elementType == E.AMBIENT_MODULE
-        Space.VALUE -> d.node?.elementType !in TYPE_ONLY
+    ): Boolean {
+        return when (space) {
+            Space.ANY -> true
+            Space.TYPE -> d.node?.elementType in TYPE_DECLS || d is PsiFile || d.node?.elementType == E.AMBIENT_MODULE
+            Space.VALUE -> d.node?.elementType !in TYPE_ONLY
+        }
     }
 
     /** `var` declared in nested statements belongs to the enclosing function/file. */

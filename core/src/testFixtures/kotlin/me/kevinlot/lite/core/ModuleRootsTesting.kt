@@ -14,8 +14,14 @@ fun removeRootsBelow(
         module,
     ) { model ->
         for (entry in model.contentEntries) {
-            entry.sourceFolders.filter { it.url.startsWith(dir.url + "/") || it.url == dir.url }.forEach(entry::removeSourceFolder)
-            entry.excludeFolderUrls.filter { it.startsWith(dir.url + "/") || it == dir.url }.forEach(entry::removeExcludeFolder)
+            entry
+                .sourceFolders
+                .filter { it.url.startsWith(dir.url + "/") || it.url == dir.url }
+                .forEach(entry::removeSourceFolder)
+            entry
+                .excludeFolderUrls
+                .filter { it.startsWith(dir.url + "/") || it == dir.url }
+                .forEach(entry::removeExcludeFolder)
         }
     }
 }
@@ -28,7 +34,12 @@ private fun pathBelow(
     return VfsUtilCore.getRelativePath(dir, base) ?: dir.path
 }
 
-/** The roots [rule] gives [manifest]'s folder, `<KIND> <path below it>` (`.` the folder itself), sorted: what the tests of a rule compare. */
+/**
+ * The roots [rule] gives [manifest]'s folder, `<KIND> <path below it>` (`.` the folder itself), sorted: what the tests of a rule compare.
+ */
 fun BuildManifests.rootsBelow(manifest: VirtualFile): List<String> {
-    return rootsOf(manifest).all().map { (dir, kind) -> "$kind ${pathBelow(manifest.parent, dir)}" }.sorted()
+    return rootsOf(manifest)
+        .all()
+        .map { (dir, kind) -> "$kind ${pathBelow(manifest.parent, dir)}" }
+        .sorted()
 }

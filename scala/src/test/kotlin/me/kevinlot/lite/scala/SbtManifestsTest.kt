@@ -10,7 +10,9 @@ import org.junit.runners.JUnit4
 class SbtManifestsTest : BasePlatformTestCase() {
     @Test
     fun `an sbt project gives its source sets and targets`() {
-        val manifest = myFixture.addFileToProject("load/build.sbt", "name := \"load\"\n").virtualFile
+        val manifest = myFixture
+            .addFileToProject("load/build.sbt", "name := \"load\"\n")
+            .virtualFile
         listOf(
             "src/main/scala/A.scala",
             "src/test/scala/B.scala",

@@ -7,8 +7,14 @@ import me.kevinlot.lite.core.LiteFileType
 
 class KtFile(
     viewProvider: FileViewProvider,
-) : LiteFile(viewProvider, KtLanguage, KtFileType, "Kotlin file") {
-    val isScript: Boolean get() = name.endsWith(".kts")
+) : LiteFile(
+    viewProvider,
+    KtLanguage,
+    KtFileType,
+    "Kotlin file",
+) {
+    val isScript: Boolean
+        get() = name.endsWith(".kts")
 }
 
 object KtFileType : LiteFileType(
@@ -20,7 +26,9 @@ object KtFileType : LiteFileType(
 )
 
 /** Distinct id from the official plugin ("kotlin") so both can coexist on disk. */
-object KtLanguage : Language("LiteKotlin") {
+object KtLanguage : Language(
+    "LiteKotlin",
+) {
     override fun getDisplayName(): String = "Kotlin"
 
     private fun readResolve(): Any = KtLanguage

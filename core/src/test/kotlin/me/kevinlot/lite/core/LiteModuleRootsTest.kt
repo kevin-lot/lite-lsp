@@ -10,12 +10,15 @@ import org.junit.runners.JUnit4
 
 @RunWith(JUnit4::class)
 class LiteModuleRootsTest : BasePlatformTestCase() {
-    private val index get() = ProjectFileIndex.getInstance(project)
+    private val index
+        get() = ProjectFileIndex.getInstance(project)
 
     @Test
     fun `a folder of a build output without manifest is not excluded`() {
         // playground/build holds the Makefile's common.mk: `build/` is only out next to a manifest that says so
-        val mk = myFixture.addFileToProject("s/build/common.mk", "").virtualFile
+        val mk = myFixture
+            .addFileToProject("s/build/common.mk", "")
+            .virtualFile
         myFixture.addFileToProject("s/app/build.txt", "")
         myFixture.addFileToProject("s/app/out/a.txt", "")
         withRoots("s") { assertFalse(index.isExcluded(mk)) }
@@ -25,7 +28,9 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
     fun `a manifest inside a dependency or a build output gives no root`() {
         // a crate packaged by `cargo package` into target/, a dependency under node_modules (the platform excludes it already)
         myFixture.addFileToProject("t/target/package/dep/build.txt", "")
-        val dep = myFixture.addFileToProject("t/target/package/dep/out/a.txt", "").virtualFile
+        val dep = myFixture
+            .addFileToProject("t/target/package/dep/out/a.txt", "")
+            .virtualFile
         assertFalse(index.isExcluded(dep))
         withRoots("t") { assertFalse(index.isExcluded(dep)) }
     }
@@ -33,7 +38,9 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
     @Test
     fun `a root marked by hand is kept as it is`() {
         myFixture.addFileToProject("r/build.txt", "")
-        val code = myFixture.addFileToProject("r/src/a.txt", "").virtualFile
+        val code = myFixture
+            .addFileToProject("r/src/a.txt", "")
+            .virtualFile
         val dir = myFixture.findFileInTempDir("r")
         PsiTestUtil.addSourceRoot(module, code.parent, true)
         withRoots(
@@ -46,7 +53,9 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
 
     @Test
     fun `folders that do not exist give no root`() {
-        val manifest = myFixture.addFileToProject("q/build.txt", "").virtualFile
+        val manifest = myFixture
+            .addFileToProject("q/build.txt", "")
+            .virtualFile
         myFixture.addFileToProject("q/src/a.txt", "")
         assertEquals(listOf("SOURCE src"), TxtManifests().rootsBelow(manifest))
     }
@@ -66,10 +75,18 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
     @Test
     fun `roots of a manifest are added`() {
         myFixture.addFileToProject("p/build.txt", "")
-        val code = myFixture.addFileToProject("p/src/a.txt", "").virtualFile
-        val test = myFixture.addFileToProject("p/test/a.txt", "").virtualFile
-        val data = myFixture.addFileToProject("p/data/a.txt", "").virtualFile
-        val out = myFixture.addFileToProject("p/out/a.txt", "").virtualFile
+        val code = myFixture
+            .addFileToProject("p/src/a.txt", "")
+            .virtualFile
+        val test = myFixture
+            .addFileToProject("p/test/a.txt", "")
+            .virtualFile
+        val data = myFixture
+            .addFileToProject("p/data/a.txt", "")
+            .virtualFile
+        val out = myFixture
+            .addFileToProject("p/out/a.txt", "")
+            .virtualFile
         withRoots(
             "p",
         ) {
@@ -117,7 +134,9 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
         base: String,
         check: (VirtualFile) -> Unit,
     ) {
-        val dir = myFixture.tempDirFixture.findOrCreateDir(base)
+        val dir = myFixture
+            .tempDirFixture
+            .findOrCreateDir(base)
         try {
             LiteModuleRoots.update(project, TxtManifests())
             check(dir)

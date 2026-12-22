@@ -6,7 +6,11 @@ import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Rule
 
 /** INI and its relatives: `.editorconfig`, `.gitconfig`, systemd units, `.desktop`. */
-object Ini : Format("Ini", "INI", "ini") {
+object Ini : Format(
+    "Ini",
+    "INI",
+    "ini",
+) {
     override val lineComment = "#"
     override val rules = listOf(
         Rule("""[;#!][^\n]*""", Cat.COMMENT, lineStart = true),

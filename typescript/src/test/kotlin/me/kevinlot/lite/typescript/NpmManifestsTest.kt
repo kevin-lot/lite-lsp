@@ -11,7 +11,9 @@ import org.junit.runners.JUnit4
 class NpmManifestsTest : BasePlatformTestCase() {
     @Test
     fun `a package gives src, its tests and build outputs`() {
-        val manifest = myFixture.addFileToProject("web/package.json", "{\"name\": \"web\"}").virtualFile
+        val manifest = myFixture
+            .addFileToProject("web/package.json", "{\"name\": \"web\"}")
+            .virtualFile
         listOf("src/a.ts", "__tests__/a.test.ts", "dist/a.js", "coverage/x", "public/index.html").forEach {
             myFixture.addFileToProject("web/$it", "")
         }

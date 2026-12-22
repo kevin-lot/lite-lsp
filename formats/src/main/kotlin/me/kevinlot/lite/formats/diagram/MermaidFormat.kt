@@ -11,10 +11,14 @@ import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.range
 
 /**
- * Mermaid: in flowchart, sequence, state, class and ER diagrams, a name → its first line; `:::name` → its `classDef`.
- * The other diagram types get colors only: their lines are text, not names.
+ * Mermaid: in flowchart, sequence, state, class and ER diagrams, a name → its first line; `:::name` → its `classDef`. The other diagram
+ * types get colors only: their lines are text, not names.
  */
-object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
+object Mermaid : Format(
+    "Mermaid",
+    "Mermaid",
+    "mermaid",
+) {
     private const val ARROW = """(?:<\|?|[ox*](?=[-=.])|[|}][o|]?)?(?:[-=.~]{2,}|-(?=[>x)]))(?:\|?>{1,2}|[o|]?[|{]|[ox*](?!\w)|\))?"""
 
     // Possessive groups: a repeated group takes one stack frame per turn, and `a-a-a-…` overflowed the stack.
@@ -96,8 +100,16 @@ object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
     private val DIRECTIONS = setOf("BT", "LR", "RL", "TB", "TD")
 
     /** The diagram types whose identifiers name things; a `{ … }` block holds other names in a state diagram only. */
-    private val LINKED =
-        setOf("classDiagram", "classDiagram-v2", "erDiagram", "flowchart", "graph", "sequenceDiagram", "stateDiagram", "stateDiagram-v2")
+    private val LINKED = setOf(
+        "classDiagram",
+        "classDiagram-v2",
+        "erDiagram",
+        "flowchart",
+        "graph",
+        "sequenceDiagram",
+        "stateDiagram",
+        "stateDiagram-v2",
+    )
     private val COLON_STARTS_TEXT = LINKED - setOf("flowchart", "graph")
     private val BLOCK_HOLDS_TEXT = setOf("classDiagram", "classDiagram-v2", "erDiagram")
 
@@ -115,9 +127,9 @@ object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
 
     /** Lines that hold free text after their keyword, or a name followed by text. */
     private val FREE_TEXT = Regex(
-        """(?m)^[ \t]*(?:(?:accDescr|accTitle|alt|and|autonumber|box|break|critical|direction|else|linkStyle|loop|opt|option|par|rect""" +
-            """|section|title)\b[^\n]*""" +
-            """|(?:actor|participant)[ \t]+\S+[ \t]+as\b([^\n]*)|(?:click|style|subgraph)[ \t]+\S+([^\n]*))""",
+        """(?m)^[ \t]*(?:(?:accDescr|accTitle|alt|and|autonumber|box|break|critical|direction|else|linkStyle|loop|opt|option|par|rect"""
+        + """|section|title)\b[^\n]*"""
+        + """|(?:actor|participant)[ \t]+\S+[ \t]+as\b([^\n]*)|(?:click|style|subgraph)[ \t]+\S+([^\n]*))""",
     )
     private val LABEL = Regex(""""[^"\n]*"|\|[^|\n]*\||\[[^\]\n]*]|\([^)\n]*\)|\{[^{}\n]*}|~[^~\n]*~|<<[^>\n]*>>""")
     private val NOTE_BLOCK = Regex("""(?m)^[ \t]*note\b[^:\n]*\n[\s\S]*?^[ \t]*end note\b""")
@@ -142,9 +154,18 @@ object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
             text: CharSequence,
             fileName: String,
         ): Links {
-            val start = FRONT_MATTER.find(text)?.range?.last?.plus(1) ?: 0
+            val start = FRONT_MATTER
+                .find(text)
+                ?.range
+                ?.last
+                ?.plus(1)
+                ?: 0
             val body = text.substring(start)
-            val type = COMMENT.replace(body, "").lineSequence().firstNotNullOfOrNull { FIRST_WORD.find(it)?.value } ?: return Links()
+            val type = COMMENT
+                .replace(body, "")
+                .lineSequence()
+                .firstNotNullOfOrNull { FIRST_WORD.find(it)?.value }
+                ?: return Links()
             if (type !in LINKED) return Links()
 
             val classes = CLASS_DEF
@@ -152,23 +173,37 @@ object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
                 .mapNotNull { it.groups[1] }
                 .flatMap { names -> WORD.findAll(names.value).map { range(start + names.range.first, it.range) to it.value } }
             val styled = type in STYLED
-            val classUses = CLASS_SUFFIX.findAll(body).mapNotNull { it.groups[1] }.map { range(start, it.range) to it.value } +
-                CLASS_LIST.findAll(body).filter { styled }.mapNotNull { it.groups[1] }.map { range(start, it.range) to it.value }
-            val taken = (classes + classUses).map { it.first.startOffset }.toSet()
+            val classUses = (
+                CLASS_SUFFIX.findAll(body).mapNotNull { it.groups[1] }.map { range(start, it.range) to it.value }
+                + CLASS_LIST.findAll(body).filter { styled }.mapNotNull { it.groups[1] }.map { range(start, it.range) to it.value }
+            )
+            val taken = (classes + classUses)
+                .map { it.first.startOffset }
+                .toSet()
 
             val live = live(body, type)
-            val header = live.indexOf(type).takeIf { it >= 0 }?.let { it + type.length } ?: 0
+            val header = live
+                .indexOf(type)
+                .takeIf { it >= 0 }
+                ?.let { it + type.length }
+                ?: 0
             val names = WORD
                 .findAll(live, header)
                 .filter { it.value !in KEYWORDS && it.value !in DIRECTIONS && start + it.range.first !in taken }
                 .map { range(start, it.range) to it.value }
                 .toList()
-            val firsts = names.distinctBy { it.second }.toSet()
+            val firsts = names
+                .distinctBy { it.second }
+                .toSet()
             return Links(
-                decls = firsts.map { (range, name) -> Decl(range, "node:$name") } +
-                    classes.distinctBy { it.second }.map { (range, name) -> Decl(range, "class:$name") },
-                refs = names.filterNot { it in firsts }.map { (range, name) -> Ref(range, listOf("node:$name")) } +
-                    classUses.map { (range, name) -> Ref(range, listOf("class:$name")) },
+                decls = (
+                    firsts.map { (range, name) -> Decl(range, "node:$name") }
+                    + classes.distinctBy { it.second }.map { (range, name) -> Decl(range, "class:$name") }
+                ),
+                refs = (
+                    names.filterNot { it in firsts }.map { (range, name) -> Ref(range, listOf("node:$name")) }
+                    + classUses.map { (range, name) -> Ref(range, listOf("class:$name")) }
+                ),
             )
         }
     }
@@ -185,11 +220,17 @@ object Mermaid : Format("Mermaid", "Mermaid", "mermaid") {
         fun blankAll(pattern: Regex) = pattern.findAll(blanked).toList().forEach { blank(it.range) }
 
         fun blankGroups(pattern: Regex) {
-            pattern.findAll(blanked).toList().forEach { match ->
-                val groups = match.groups.drop(1).filterNotNull()
-                if (groups.isEmpty()) blank(match.range)
-                groups.forEach { blank(it.range) }
-            }
+            pattern
+                .findAll(blanked)
+                .toList()
+                .forEach { match ->
+                    val groups = match
+                        .groups
+                        .drop(1)
+                        .filterNotNull()
+                    if (groups.isEmpty()) blank(match.range)
+                    groups.forEach { blank(it.range) }
+                }
         }
         blankAll(COMMENT)
         blankAll(NOTE_BLOCK)

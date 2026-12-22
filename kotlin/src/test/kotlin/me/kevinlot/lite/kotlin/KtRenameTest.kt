@@ -16,9 +16,14 @@ class KtRenameTest : LightJavaCodeInsightFixtureTestCase() {
         myFixture.addFileToProject("lib/Thing.kt", "package lib\nclass Thing")
         myFixture.addFileToProject("app/Main.kt", "package app\nimport lib.Thing\nfun f(t: Thing) = Thing()")
         myFixture.configureFromTempProjectFile("lib/Thing.kt")
-        myFixture.editor.caretModel.moveToOffset(myFixture.file.text.indexOf("Thing") + 1)
+        myFixture
+            .editor
+            .caretModel
+            .moveToOffset(myFixture.file.text.indexOf("Thing") + 1)
         myFixture.renameElementAtCaret("Item")
-        val main = psiManager.findFile(myFixture.findFileInTempDir("app/Main.kt"))!!.text
+        val main = psiManager
+            .findFile(myFixture.findFileInTempDir("app/Main.kt"))!!
+            .text
         assertEquals("package app\nimport lib.Item\nfun f(t: Item) = Item()", main)
     }
 

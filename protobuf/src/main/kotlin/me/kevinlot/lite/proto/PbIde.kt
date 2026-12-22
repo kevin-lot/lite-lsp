@@ -5,6 +5,7 @@ import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.refactoring.NamesValidator
 import com.intellij.lexer.FlexAdapter
 import com.intellij.lexer.Lexer
+import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
 import com.intellij.openapi.project.Project
@@ -20,27 +21,24 @@ import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.proto.lexer.ProtoKeywordTokenType
 import me.kevinlot.lite.proto.lexer._ProtoLexer
-import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import me.kevinlot.lite.proto.parser.PbTypes as E
 import me.kevinlot.lite.proto.upstream.ProtoTokenTypes as T
 
-class PbBraceMatcher :
-    LiteBraceMatcher(
-        Triple(T.LBRACE, T.RBRACE, true),
-        Triple(T.LBRACK, T.RBRACK, false),
-        Triple(T.LPAREN, T.RPAREN, false),
-        Triple(T.LT, T.GT, false),
-    )
+class PbBraceMatcher : LiteBraceMatcher(
+    Triple(T.LBRACE, T.RBRACE, true),
+    Triple(T.LBRACK, T.RBRACK, false),
+    Triple(T.LPAREN, T.RPAREN, false),
+    Triple(T.LT, T.GT, false),
+)
 
 class PbCommenter : LiteCStyleCommenter()
 
-class PbFindUsagesProvider :
-    LiteFindUsagesProvider(
-        { FlexAdapter(_ProtoLexer(null)) },
-        TokenSet.orSet(TokenSet.create(T.IDENTIFIER_LITERAL), KEYWORDS),
-        PbParserDefinition.COMMENTS,
-        TokenSet.create(T.STRING_LITERAL),
-    ) {
+class PbFindUsagesProvider : LiteFindUsagesProvider(
+    { FlexAdapter(_ProtoLexer(null)) },
+    TokenSet.orSet(TokenSet.create(T.IDENTIFIER_LITERAL), KEYWORDS),
+    PbParserDefinition.COMMENTS,
+    TokenSet.create(T.STRING_LITERAL),
+) {
     private companion object {
         val KEYWORDS = TokenSet.create(
             T.MESSAGE,
@@ -67,7 +65,8 @@ class PbFindUsagesProvider :
         E.GROUP_DEFINITION -> "group"
         E.ONEOF_DEFINITION -> "oneof"
         E.ENUM_VALUE -> "enum value"
-        E.SERVICE_METHOD, E.SERVICE_STREAM -> "rpc"
+        E.SERVICE_METHOD,
+        E.SERVICE_STREAM -> "rpc"
         else -> "field"
     }
 }
@@ -80,13 +79,16 @@ class PbHighlightingAnnotator : Annotator {
     ) {
         when {
             element is PbDefinition -> {
-                val color =
-                    when (element.node.elementType) {
-                        E.MESSAGE_DEFINITION, E.ENUM_DEFINITION, E.SERVICE_DEFINITION, E.GROUP_DEFINITION -> PbColors.TYPE_DECL
-                        E.ENUM_VALUE -> PbColors.ENUM_VALUE
-                        E.SERVICE_METHOD, E.SERVICE_STREAM -> PbColors.METHOD
-                        else -> PbColors.FIELD
-                    }
+                val color = when (element.node.elementType) {
+                    E.MESSAGE_DEFINITION,
+                    E.ENUM_DEFINITION,
+                    E.SERVICE_DEFINITION,
+                    E.GROUP_DEFINITION -> PbColors.TYPE_DECL
+                    E.ENUM_VALUE -> PbColors.ENUM_VALUE
+                    E.SERVICE_METHOD,
+                    E.SERVICE_STREAM -> PbColors.METHOD
+                    else -> PbColors.FIELD
+                }
                 holder.color(element.nameIdentifier, color)
             }
             element.node.elementType == E.TYPE_NAME || element.node.elementType == E.MESSAGE_TYPE_NAME -> {
@@ -116,31 +118,33 @@ class PbNamesValidator : NamesValidator {
     ) = false // keywords are valid protobuf names
 }
 
-class PbRefactoringSupportProvider :
-    LiteRefactoringSupport(
-        member = { it is PbDefinition },
-    )
+class PbRefactoringSupportProvider : LiteRefactoringSupport(
+    member = { it is PbDefinition },
+)
 
 class PbSyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = FlexAdapter(_ProtoLexer(null))
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
-        val key =
-            when {
-                t is ProtoKeywordTokenType -> PbColors.KEYWORD
-                t == T.STRING_LITERAL -> PbColors.STRING
-                t == T.INTEGER_LITERAL || t == T.FLOAT_LITERAL -> PbColors.NUMBER
-                t == T.LINE_COMMENT -> PbColors.LINE_COMMENT
-                t == T.BLOCK_COMMENT -> PbColors.BLOCK_COMMENT
-                else -> null
-            }
+        val key = when {
+            t is ProtoKeywordTokenType -> PbColors.KEYWORD
+            t == T.STRING_LITERAL -> PbColors.STRING
+            t == T.INTEGER_LITERAL || t == T.FLOAT_LITERAL -> PbColors.NUMBER
+            t == T.LINE_COMMENT -> PbColors.LINE_COMMENT
+            t == T.BLOCK_COMMENT -> PbColors.BLOCK_COMMENT
+            else -> null
+        }
         return pack(key)
     }
 }
 
-class PbSyntaxHighlighterFactory : LiteHighlighterFactory(::PbSyntaxHighlighter)
+class PbSyntaxHighlighterFactory : LiteHighlighterFactory(
+    ::PbSyntaxHighlighter,
+)
 
-object PbColors : LiteColors("PB") {
+object PbColors : LiteColors(
+    "PB",
+) {
     val KEYWORD = key("KEYWORD", C.KEYWORD)
     val STRING = key("STRING", C.STRING)
     val NUMBER = key("NUMBER", C.NUMBER)

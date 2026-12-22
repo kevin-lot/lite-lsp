@@ -45,7 +45,10 @@ class MdRenameTest : MdTestCase() {
         myFixture.configureByText("setup.md", "")
         val setup = myFixture.addFileToProject("docs/setup.md", "# Intro\n## Getting Started\nSee [here](#getting-started).\n")
         myFixture.configureFromExistingVirtualFile(setup.virtualFile)
-        myFixture.editor.caretModel.moveToOffset(setup.text.indexOf("Getting"))
+        myFixture
+            .editor
+            .caretModel
+            .moveToOffset(setup.text.indexOf("Getting"))
         myFixture.renameElementAtCaret("First Steps")
         assertEquals("# Intro\n## First Steps\nSee [here](#first-steps).\n", setup.text)
         assertEquals("[go](docs/setup.md#first-steps)\n", readme.text)
@@ -55,7 +58,10 @@ class MdRenameTest : MdTestCase() {
     fun `rename setext header updates anchors and underline`() {
         val readme = myFixture.addFileToProject("README.md", "Getting Started\n===\n\nSee [here](#getting-started).\n")
         myFixture.configureFromExistingVirtualFile(readme.virtualFile)
-        myFixture.editor.caretModel.moveToOffset(readme.text.indexOf("Getting"))
+        myFixture
+            .editor
+            .caretModel
+            .moveToOffset(readme.text.indexOf("Getting"))
         myFixture.renameElementAtCaret("First Steps")
         assertEquals("First Steps\n===========\n\nSee [here](#first-steps).\n", readme.text)
     }

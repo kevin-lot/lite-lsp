@@ -58,10 +58,9 @@ class MakeTest : FmtTestCase() {
     fun `indented include`() = check("mac.mk" to "x = 1", "Makefile" to "ifeq (a,b)\n  include <ref>mac.mk\nendif\n")
 
     @Test
-    fun `indented include shares its variables`() = check(
-        "mac.mk" to "<def>CC := clang",
-        "Makefile" to "ifeq (a,b)\n  include mac.mk\nendif\nall:\n\t$(<ref>CC) main.c\n",
-    )
+    fun `indented include shares its variables`() {
+        check("mac.mk" to "<def>CC := clang", "Makefile" to "ifeq (a,b)\n  include mac.mk\nendif\nall:\n\t$(<ref>CC) main.c\n")
+    }
 
     @Test
     fun `indented rule`() = check("Makefile" to "ifdef X\n  <def>build:\n\techo\nendif\nall: <ref>build\n")

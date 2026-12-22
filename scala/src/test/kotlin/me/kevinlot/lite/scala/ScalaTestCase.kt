@@ -4,11 +4,11 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import java.io.File
 import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.core.lex
 import me.kevinlot.lite.core.parses
-import java.io.File
 
 /** What the tests of the module share: how they read their files, resolve and parse. */
 abstract class ScalaTestCase : BasePlatformTestCase() {
@@ -21,7 +21,8 @@ abstract class ScalaTestCase : BasePlatformTestCase() {
     /** The references of the corpus with their targets, for `LITE_SCALA_TARGETS`. */
     protected val targets = mutableListOf<String>()
 
-    protected val resolve get() = MarkedResolve(myFixture, parses = true, single = true)
+    protected val resolve
+        get() = MarkedResolve(myFixture, parses = true, single = true)
 
     protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
 
@@ -31,13 +32,19 @@ abstract class ScalaTestCase : BasePlatformTestCase() {
         folder: String,
     ): Boolean {
         val show = LiteCorpus.show
-        val sources = dir.walkTopDown().onEnter { it.name !in IGNORED_DIRS }.filter(::isSource).toList()
+        val sources = dir
+            .walkTopDown()
+            .onEnter { it.name !in IGNORED_DIRS }
+            .filter(::isSource)
+            .toList()
         val copies = sources
             .map { myFixture.addFileToProject("$folder/${it.relativeTo(dir).path}", it.readText()) }
             .filterIsInstance<ScalaFile>()
         val started = System.nanoTime()
         val reports = copies.map { psi ->
-            val unknown = tokens(psi.text).firstOrNull { it.type.toString() == "BAD_CHARACTER" }?.let { "unknown character '${it.text}'" }
+            val unknown = tokens(psi.text)
+                .firstOrNull { it.type.toString() == "BAD_CHARACTER" }
+                ?.let { "unknown character '${it.text}'" }
             val references = PsiTreeUtil
                 .findChildrenOfType(psi, ScalaElement::class.java)
                 .flatMap { it.references.toList() }
@@ -63,17 +70,20 @@ abstract class ScalaTestCase : BasePlatformTestCase() {
             .sortedByDescending { it.value }
             .take(40)
             .joinToString(" ") { "${it.key}×${it.value}" }
-        val sample = missed.shuffled(java.util.Random(1)).take(80).map {
-            "${it.element.containingFile.name}: ${nameOf(it)} in ${it.element.text.replace(Regex("\\s+"), " ").take(60)}"
-        }
-        val shown = (broken.take(60) + sample).takeIf { show }.orEmpty()
+        val sample = missed
+            .shuffled(java.util.Random(1))
+            .take(80)
+            .map { "${it.element.containingFile.name}: ${nameOf(it)} in ${it.element.text.replace(Regex("\\s+"), " ").take(60)}" }
+        val shown = (broken.take(60) + sample)
+            .takeIf { show }
+            .orEmpty()
         println(
-            "scala corpus $dir in ${(System.nanoTime() - started) / 1_000_000} ms: " +
-                "${reports.size - broken.size}/${reports.size} files without errors, " +
-                "names ${total - missed.size}/$total resolved (project sources only: no JDK, no Scala library, no jars), " +
-                "outside imports ${total - imported.size - missed.count { it !in imported }}/${total - imported.size}\n" +
-                "most missed: $frequent\n" +
-                shown.joinToString("\n"),
+            "scala corpus $dir in ${(System.nanoTime() - started) / 1_000_000} ms: "
+            + "${reports.size - broken.size}/${reports.size} files without errors, "
+            + "names ${total - missed.size}/$total resolved (project sources only: no JDK, no Scala library, no jars), "
+            + "outside imports ${total - imported.size - missed.count { it !in imported }}/${total - imported.size}\n"
+            + "most missed: $frequent\n"
+            + shown.joinToString("\n"),
         )
         return broken.size > reports.size * TOLERATED_ERROR_RATE
     }
@@ -96,28 +106,42 @@ abstract class ScalaTestCase : BasePlatformTestCase() {
     protected fun isSource(f: File) = f.isFile && f.length() < 1_000_000 && (isScala(f) || f.name in MANIFESTS)
 
     protected fun lex(text: String): String {
-        return tokens(text).filter { it.type.toString() != "WHITE_SPACE" }.joinToString(
-            " ",
-        ) { (type, token) ->
-            when (type.toString()) {
-                "IDENT", "OP", "NUMBER", "CHAR", "SYMBOL", "STRING", "INTERPOLATOR", "ISTRING_BEGIN", "ISTRING_TEXT", "ISTRING_END",
-                "LINE_COMMENT", "BLOCK_COMMENT", "DOC_COMMENT", "SHEBANG", "BAD_CHARACTER",
-                -> "$type<$token>"
-                else -> token
+        return tokens(text)
+            .filter { it.type.toString() != "WHITE_SPACE" }
+            .joinToString(
+                " ",
+            ) { (type, token) ->
+                when (type.toString()) {
+                    "IDENT",
+                    "OP",
+                    "NUMBER",
+                    "CHAR",
+                    "SYMBOL",
+                    "STRING",
+                    "INTERPOLATOR",
+                    "ISTRING_BEGIN",
+                    "ISTRING_TEXT",
+                    "ISTRING_END",
+                    "LINE_COMMENT",
+                    "BLOCK_COMMENT",
+                    "DOC_COMMENT",
+                    "SHEBANG",
+                    "BAD_CHARACTER" -> "$type<$token>"
+                    else -> token
+                }
             }
-        }
     }
 
     protected fun nameOf(reference: PsiPolyVariantReference): String = reference.rangeInElement.substring(reference.element.text)
 
     protected fun one(code: String) = check("Main.scala" to code)
 
+    protected fun parses(code: String): PsiFile = parses("Main.scala", code)
+
     protected fun parses(
         name: String,
         code: String,
     ) = myFixture.parses(name, code)
-
-    protected fun parses(code: String): PsiFile = parses("Main.scala", code)
 
     protected fun tokens(text: String) = lex(ScalaLexer(), text)
 

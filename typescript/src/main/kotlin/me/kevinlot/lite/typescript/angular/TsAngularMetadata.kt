@@ -28,7 +28,11 @@ class AngularListedReference(
     literal: TsStringLiteral,
     range: TextRange,
     private val member: TsNamedDecl,
-) : PsiReferenceBase<TsStringLiteral>(literal, range, true) {
+) : PsiReferenceBase<TsStringLiteral>(
+    literal,
+    range,
+    true,
+) {
     override fun handleElementRename(newElementName: String): PsiElement {
         val text = rangeInElement.replace(element.text, newElementName)
         return element.updateText(text)
@@ -37,7 +41,9 @@ class AngularListedReference(
     override fun resolve(): PsiElement = member
 }
 
-/** What the decorators of a class say: its inputs and outputs, those of its host directives, the name of a pipe. TypeScript only: no XML. */
+/**
+ * What the decorators of a class say: its inputs and outputs, those of its host directives, the name of a pipe. TypeScript only: no XML.
+ */
 object AngularMetadata {
     private val ALIAS = Regex("""(?:^\s*|\balias\s*:\s*)['"]([\w-]+)['"]""")
     private val BINDINGS = Key.create<CachedValue<List<AngularBinding>>>("lite.angular.bindings")
@@ -56,29 +62,41 @@ object AngularMetadata {
     ): List<AngularBinding> {
         val own = own(cls).filter { it.name == name }
         return own.ifEmpty {
-            TsTypes.members(TsTy.Inst(cls), name).mapNotNull { (it.first as? TsNamedDecl)?.let(::binding) }.filter {
-                it.name == name
-            }
+            TsTypes
+                .members(TsTy.Inst(cls), name)
+                .mapNotNull { (it.first as? TsNamedDecl)?.let(::binding) }
+                .filter { it.name == name }
         }
     }
 
     /**
-     * The member a string of `inputs: […]` / `outputs: […]` names, in the decorator of a class or in one of its `hostDirectives`,
-     * with the range of the name in the string (`shade` of `'shade: tint'`).
+     * The member a string of `inputs: […]` / `outputs: […]` names, in the decorator of a class or in one of its `hostDirectives`, with the
+     * range of the name in the string (`shade` of `'shade: tint'`).
      */
     fun listed(literal: TsStringLiteral): Pair<TsNamedDecl, TextRange>? {
         val cls = PsiTreeUtil.getParentOfType(literal, TsClass::class.java) ?: return null
         val at = literal.textRange.startOffset - cls.textRange.startOffset
         val metadata = metadata(cls).takeIf { at < it.length } ?: return null
-        val list = LISTED.findAll(metadata).firstOrNull { it.groups[2]?.range?.contains(at) == true } ?: return null
-        val name = ENTRY.find(literal.text)?.groups?.get(1) ?: return null
-        val host = HOST.findAll(metadata).firstOrNull { at in it.range }
+        val list = LISTED
+            .findAll(metadata)
+            .firstOrNull { it.groups[2]?.range?.contains(at) == true }
+            ?: return null
+        val name = ENTRY
+            .find(literal.text)
+            ?.groups
+            ?.get(1)
+            ?: return null
+        val host = HOST
+            .findAll(metadata)
+            .firstOrNull { at in it.range }
         val owner = host?.let { directive(cls, it) ?: return null } ?: cls
         val input = list.groupValues[1] == "inputs"
         val found = if (host == null) {
             member(owner, name.value)
         } else {
-            declared(owner).firstOrNull { it.name == name.value && it.input == input && it.member.name == name.value }?.member
+            declared(owner)
+                .firstOrNull { it.name == name.value && it.input == input && it.member.name == name.value }
+                ?.member
         }
         val member = found ?: return null
         return member to TextRange(name.range.first, name.range.last + 1)
@@ -93,16 +111,29 @@ object AngularMetadata {
         val name = member.name ?: return null
         val at = identifier.textRange.startOffset - member.textRange.startOffset
         val decorated = DECORATED.find(member.text.substring(0, at))
-        val tail = member.text.substring(at + identifier.textLength).take(300)
-        val signal = SIGNAL.find(tail)?.groupValues?.get(1)
-        val kind = decorated?.groupValues?.get(1)?.lowercase() ?: signal ?: return null
-        val alias = ALIAS.find(decorated?.groupValues?.get(2) ?: tail.substringBefore('\n'))?.groupValues?.get(1)
+        val tail = member
+            .text
+            .substring(at + identifier.textLength)
+            .take(300)
+        val signal = SIGNAL
+            .find(tail)
+            ?.groupValues
+            ?.get(1)
+        val kind = decorated
+            ?.groupValues
+            ?.get(1)
+            ?.lowercase()
+            ?: signal
+            ?: return null
+        val alias = ALIAS
+            .find(decorated?.groupValues?.get(2) ?: tail.substringBefore('\n'))
+            ?.groupValues
+            ?.get(1)
         return AngularBinding(
             member,
             alias ?: name,
             input = kind == "input" || kind == "model",
-            output =
-                kind.startsWith("output") || kind == "model",
+            output = kind.startsWith("output") || kind == "model",
         )
     }
 
@@ -118,7 +149,9 @@ object AngularMetadata {
         host: MatchResult,
     ): TsClass? {
         val leaf = cls.findElementAt(host.groups[1]?.range?.first ?: return null)
-        return generateSequence(leaf) { it.parent }.take(3).firstNotNullOfOrNull { it.reference?.resolve() as? TsClass }
+        return generateSequence(leaf) { it.parent }
+            .take(3)
+            .firstNotNullOfOrNull { it.reference?.resolve() as? TsClass }
     }
 
     /** `hostDirectives: [{ directive: Tip, inputs: ['tipDelay: delay'] }]`: the listed bindings of `Tip`, under the name given here. */
@@ -128,13 +161,15 @@ object AngularMetadata {
             .findAll(text)
             .flatMap { host ->
                 val directive = directive(cls, host)
-                listed(host.groupValues[2]).asSequence().flatMap { (member, name, input) ->
-                    directive
-                        ?.let(::declared)
-                        .orEmpty()
-                        .filter { it.name == member && it.input == input }
-                        .map { AngularBinding(it.member, name, input = input, output = !input) }
-                }
+                listed(host.groupValues[2])
+                    .asSequence()
+                    .flatMap { (member, name, input) ->
+                        directive
+                            ?.let(::declared)
+                            .orEmpty()
+                            .filter { it.name == member && it.input == input }
+                            .map { AngularBinding(it.member, name, input = input, output = !input) }
+                    }
             }
             .toList()
     }
@@ -144,9 +179,9 @@ object AngularMetadata {
         return LISTED
             .findAll(text)
             .flatMap { list ->
-                ENTRY.findAll(list.groupValues[2]).map {
-                    Triple(it.groupValues[1], it.groupValues[2].ifEmpty { it.groupValues[1] }, list.groupValues[1] == "inputs")
-                }
+                ENTRY
+                    .findAll(list.groupValues[2])
+                    .map { Triple(it.groupValues[1], it.groupValues[2].ifEmpty { it.groupValues[1] }, list.groupValues[1] == "inputs") }
             }
             .toList()
     }
@@ -159,15 +194,15 @@ object AngularMetadata {
     /** The decorators of [cls]: its text up to its name. */
     private fun metadata(cls: TsClass): String {
         val name = cls.nameIdentifier ?: return ""
-        return cls.text.substring(0, name.textRange.startOffset - cls.textRange.startOffset)
+        return cls
+            .text
+            .substring(0, name.textRange.startOffset - cls.textRange.startOffset)
     }
 
     private fun own(cls: TsClass): List<AngularBinding> {
         return CachedValuesManager.getCachedValue(
             cls,
             BINDINGS,
-        ) {
-            CachedValueProvider.Result.create(declared(cls) + hosted(cls), PsiModificationTracker.MODIFICATION_COUNT)
-        }
+        ) { CachedValueProvider.Result.create(declared(cls) + hosted(cls), PsiModificationTracker.MODIFICATION_COUNT) }
     }
 }

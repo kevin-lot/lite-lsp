@@ -21,8 +21,7 @@ import org.junit.runners.JUnit4
 /** Traits and impls: Go to Implementation, an implementing item to the trait item, usages and rename through both. */
 @RunWith(JUnit4::class)
 class RsInheritanceTest : BasePlatformTestCase() {
-    private val api =
-        """
+    private val api = """
         pub trait Shape {
             const SIDES: u32;
             type Unit;
@@ -33,10 +32,10 @@ class RsInheritanceTest : BasePlatformTestCase() {
         pub trait Cube: Solid {}
         pub trait Convert<T> { fn convert(&self) -> T; }
         pub fn total<S: Shape>(s: &S) -> f64 { s.area() }
-        """.trimIndent()
-
-    private val shapes =
         """
+        .trimIndent()
+
+    private val shapes = """
         use crate::api::{Convert, Shape, Solid};
         pub struct Square;
         impl Square {
@@ -64,10 +63,10 @@ class RsInheritanceTest : BasePlatformTestCase() {
         impl Kind { fn convert(&self) {} }
         impl Convert<Square> for Kind { fn convert(&self) -> Square { Square } }
         fn holder(_: &dyn Shape, _: Vec<Box<dyn Convert<Kind>>>) {}
-        """.trimIndent()
-
-    private val renamedImpl =
         """
+        .trimIndent()
+
+    private val renamedImpl = """
         use crate::api::Api;
         pub struct A;
         pub struct B<T>(T);
@@ -76,14 +75,16 @@ class RsInheritanceTest : BasePlatformTestCase() {
         impl<T> Api for B<T> { fn run(&self) {} }
         impl Other { fn run(&self) {} }
         fn f(a: A, b: B<u8>, o: Other, d: &dyn Api) { a.run(); b.run(); o.run(); d.run(); Api::run(&a); <A as Api>::run(&a); }
-        """.trimIndent()
+        """
+        .trimIndent()
 
     private val renamedImplAfter = renamedImpl
         .replace("run", "start")
         .replace("Other { fn start", "Other { fn run")
         .replace("o.start", "o.run")
 
-    private val resolve get() = MarkedResolve(myFixture)
+    private val resolve
+        get() = MarkedResolve(myFixture)
 
     @Test
     fun `an impl block is listed by its header and opens on impl`() {
@@ -103,9 +104,9 @@ class RsInheritanceTest : BasePlatformTestCase() {
     }
 
     @Test
-    fun `function missing from the trait resolves to nothing`() = resolve.none(
-        "src/lib.rs" to "trait Tr { fn run(&self); } struct S; impl Tr for S { fn <ref>walk(&self) {} }",
-    )
+    fun `function missing from the trait resolves to nothing`() {
+        resolve.none("src/lib.rs" to "trait Tr { fn run(&self); } struct S; impl Tr for S { fn <ref>walk(&self) {} }")
+    }
 
     @Test
     fun `implementations of a default function`() {
@@ -165,7 +166,11 @@ class RsInheritanceTest : BasePlatformTestCase() {
     fun `implementations of a trait honour the scope`() {
         val shape = setup().named("Shape")
         val onlyApi = GlobalSearchScope.fileScope(shape.containingFile)
-        val found = DefinitionsScopedSearch.search(shape, onlyApi).findAll().map(::header).sorted()
+        val found = DefinitionsScopedSearch
+            .search(shape, onlyApi)
+            .findAll()
+            .map(::header)
+            .sorted()
         assertEquals(listOf("pub trait Cube: Solid", "pub trait Solid: Shape"), found)
     }
 
@@ -187,38 +192,46 @@ class RsInheritanceTest : BasePlatformTestCase() {
     }
 
     @Test
-    fun `implementing const points to the trait const`() = resolve.check(
-        "src/lib.rs" to "trait Tr { const <def>N: u8; fn N() {} } struct S; impl Tr for S { const <ref>N: u8 = 1; }",
-    )
+    fun `implementing const points to the trait const`() {
+        resolve.check("src/lib.rs" to "trait Tr { const <def>N: u8; fn N() {} } struct S; impl Tr for S { const <ref>N: u8 = 1; }")
+    }
 
     @Test
-    fun `implementing function of a generic trait`() = resolve.check(
-        "src/lib.rs" to
-            "trait Tr<T> { fn <def>get(&self) -> T; } struct W<T>(T); impl<T> Tr<T> for W<T> { fn <ref>get(&self) -> T { todo!() } }",
-    )
+    fun `implementing function of a generic trait`() {
+        resolve.check(
+            "src/lib.rs" to
+                "trait Tr<T> { fn <def>get(&self) -> T; } struct W<T>(T); impl<T> Tr<T> for W<T> { fn <ref>get(&self) -> T { todo!() } }",
+        )
+    }
 
     @Test
-    fun `implementing function points to the trait function`() = resolve.check(
-        "src/lib.rs" to "mod api; mod imp;",
-        "src/api.rs" to "pub trait Shape { fn <def>area(&self); }",
-        "src/imp.rs" to "use crate::api::Shape; struct S; impl Shape for S { fn <ref>area(&self) {} }",
-    )
+    fun `implementing function points to the trait function`() {
+        resolve.check(
+            "src/lib.rs" to "mod api; mod imp;",
+            "src/api.rs" to "pub trait Shape { fn <def>area(&self); }",
+            "src/imp.rs" to "use crate::api::Shape; struct S; impl Shape for S { fn <ref>area(&self) {} }",
+        )
+    }
 
     @Test
-    fun `implementing function through an aliased trait`() = resolve.check(
-        "src/lib.rs" to
-            "mod m { pub trait Tr { fn <def>run(&self); } } use m::Tr as Other; struct S; impl Other for S { fn <ref>run(&self) {} }",
-    )
+    fun `implementing function through an aliased trait`() {
+        resolve.check(
+            "src/lib.rs" to
+                "mod m { pub trait Tr { fn <def>run(&self); } } use m::Tr as Other; struct S; impl Other for S { fn <ref>run(&self) {} }",
+        )
+    }
 
     @Test
-    fun `implementing type points to the trait type`() = resolve.check(
-        "src/lib.rs" to "trait Tr { type <def>Out; } struct S; impl Tr for S { type <ref>Out = u8; }",
-    )
+    fun `implementing type points to the trait type`() {
+        resolve.check("src/lib.rs" to "trait Tr { type <def>Out; } struct S; impl Tr for S { type <ref>Out = u8; }")
+    }
 
     @Test
-    fun `inherent function has no reference to the trait function`() = resolve.noReference(
-        "src/lib.rs" to "trait Tr { fn run(&self); } struct S; impl S { fn <ref>run(&self) {} } impl Tr for S { fn run(&self) {} }",
-    )
+    fun `inherent function has no reference to the trait function`() {
+        resolve.noReference(
+            "src/lib.rs" to "trait Tr { fn run(&self); } struct S; impl S { fn <ref>run(&self) {} } impl Tr for S { fn run(&self) {} }",
+        )
+    }
 
     @Test
     fun `inherent items and plain functions have no implementation`() {
@@ -234,7 +247,10 @@ class RsInheritanceTest : BasePlatformTestCase() {
         myFixture.addFileToProject("src/api.rs", "pub trait Api { fn run(&self); }\npub fn g<T: Api>(t: T) { t.run(); }")
         myFixture.addFileToProject("src/imp.rs", renamedImpl)
         myFixture.configureFromTempProjectFile("src/imp.rs")
-        myFixture.editor.caretModel.moveToOffset(myFixture.file.text.indexOf("fn run", myFixture.file.text.indexOf("impl<T>")) + 4)
+        myFixture
+            .editor
+            .caretModel
+            .moveToOffset(myFixture.file.text.indexOf("fn run", myFixture.file.text.indexOf("impl<T>")) + 4)
         myFixture.renameElementAtCaret("start")
         myFixture.checkResult(renamedImplAfter)
         assertEquals("pub trait Api { fn start(&self); }\npub fn g<T: Api>(t: T) { t.start(); }", text("src/api.rs"))
@@ -246,7 +262,10 @@ class RsInheritanceTest : BasePlatformTestCase() {
         myFixture.addFileToProject("src/imp.rs", renamedImpl)
         myFixture.addFileToProject("src/api.rs", "pub trait Api { fn run(&self); }\npub fn g<T: Api>(t: T) { t.run(); }")
         myFixture.configureFromTempProjectFile("src/api.rs")
-        myFixture.editor.caretModel.moveToOffset(myFixture.file.text.indexOf("run") + 1)
+        myFixture
+            .editor
+            .caretModel
+            .moveToOffset(myFixture.file.text.indexOf("run") + 1)
         myFixture.renameElementAtCaret("start")
         myFixture.checkResult("pub trait Api { fn start(&self); }\npub fn g<T: Api>(t: T) { t.start(); }")
         assertEquals(renamedImplAfter, text("src/imp.rs"))
@@ -264,9 +283,10 @@ class RsInheritanceTest : BasePlatformTestCase() {
 
     @Test
     fun `rename of an associated type renames its implementations`() {
-        val code =
-            "trait Tr { type Ou<caret>t; fn get(&self) -> Self::Out; }\nstruct S;\n" +
-                "impl Tr for S { type Out = u8; fn get(&self) -> u8 { 0 } }"
+        val code = (
+            "trait Tr { type Ou<caret>t; fn get(&self) -> Self::Out; }\nstruct S;\n"
+            + "impl Tr for S { type Out = u8; fn get(&self) -> u8 { 0 } }"
+        )
         myFixture.configureByText("lib.rs", code)
         myFixture.renameElementAtCaret("Res")
         myFixture.checkResult(code.replace("Ou<caret>t", "Out").replace("Out", "Res"))
@@ -274,24 +294,27 @@ class RsInheritanceTest : BasePlatformTestCase() {
 
     @Test
     fun `rename of an inherent function leaves the trait alone`() {
-        val code = "trait Tr { fn run(&self); }\nstruct S;\nstruct O;\nimpl Tr for S { fn run(&self) {} }\n" +
-            "impl O { fn ru<caret>n(&self) {} }\nfn f(o: O) { o.run(); }"
+        val code = (
+            "trait Tr { fn run(&self); }\nstruct S;\nstruct O;\nimpl Tr for S { fn run(&self) {} }\n"
+            + "impl O { fn ru<caret>n(&self) {} }\nfn f(o: O) { o.run(); }"
+        )
         myFixture.configureByText("lib.rs", code)
         myFixture.renameElementAtCaret("go")
         myFixture.checkResult(code.replace("ru<caret>n", "go").replace("o.run", "o.go"))
     }
 
     @Test
-    fun `trait function has no reference`() = resolve.noReference(
-        "src/lib.rs" to "trait A { fn run(&self); } trait B: A { fn <ref>run(&self); }",
-    )
+    fun `trait function has no reference`() {
+        resolve.noReference("src/lib.rs" to "trait A { fn run(&self); } trait B: A { fn <ref>run(&self); }")
+    }
 
     @Test
     fun `usages of a trait function include its implementations`() {
         val area = setup().named("area")
-        val usages = ReferencesSearch.search(area).findAll().map {
-            "${it.element.containingFile.name}:${it.element.text.substringBefore('{').trim()}"
-        }
+        val usages = ReferencesSearch
+            .search(area)
+            .findAll()
+            .map { "${it.element.containingFile.name}:${it.element.text.substringBefore('{').trim()}" }
         assertEquals(listOf("api.rs:area()", "shapes.rs:fn area(&self) -> f64", "shapes.rs:fn area(&self) -> f64"), usages.sorted())
     }
 

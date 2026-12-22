@@ -10,7 +10,9 @@ import org.junit.runners.JUnit4
 class PubManifestsTest : BasePlatformTestCase() {
     @Test
     fun `a package gives lib, bin, its tests and caches`() {
-        val manifest = myFixture.addFileToProject("app/pubspec.yaml", "name: app\n").virtualFile
+        val manifest = myFixture
+            .addFileToProject("app/pubspec.yaml", "name: app\n")
+            .virtualFile
         listOf(
             "lib/main.dart",
             "bin/cli.dart",

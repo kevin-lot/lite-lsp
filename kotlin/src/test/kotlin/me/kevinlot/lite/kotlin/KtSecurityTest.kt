@@ -3,12 +3,12 @@ package me.kevinlot.lite.kotlin
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import java.io.File
 import me.kevinlot.lite.kotlin.gradle.Coordinates
 import me.kevinlot.lite.kotlin.gradle.GradleProjects
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
-import java.io.File
 
 /** A hostile build file must not overflow the stack or read a file out of the Gradle cache. */
 @RunWith(JUnit4::class)

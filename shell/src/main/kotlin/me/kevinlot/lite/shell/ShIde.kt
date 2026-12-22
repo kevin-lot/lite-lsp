@@ -5,6 +5,7 @@ import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.refactoring.NamesValidator
 import com.intellij.lexer.Lexer
+import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
 import com.intellij.openapi.project.Project
@@ -23,22 +24,28 @@ import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.shell.upstream.ShLexer
 import me.kevinlot.lite.shell.upstream.ShTokenTypes
-import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import me.kevinlot.lite.shell.upstream.ShTypes as T
 
-class ShBraceMatcher :
-    LiteBraceMatcher(
-        Triple(T.LEFT_CURLY, T.RIGHT_CURLY, true),
-        Triple(T.LEFT_PAREN, T.RIGHT_PAREN, false),
-        Triple(T.LEFT_DOUBLE_BRACKET, T.RIGHT_DOUBLE_BRACKET, false),
-        Triple(T.LEFT_SQUARE, T.RIGHT_SQUARE, false),
-        Triple(T.ARITH_SQUARE_LEFT, T.ARITH_SQUARE_RIGHT, false),
-        Triple(T.OPEN_BACKQUOTE, T.CLOSE_BACKQUOTE, false),
-    )
+class ShBraceMatcher : LiteBraceMatcher(
+    Triple(T.LEFT_CURLY, T.RIGHT_CURLY, true),
+    Triple(T.LEFT_PAREN, T.RIGHT_PAREN, false),
+    Triple(T.LEFT_DOUBLE_BRACKET, T.RIGHT_DOUBLE_BRACKET, false),
+    Triple(T.LEFT_SQUARE, T.RIGHT_SQUARE, false),
+    Triple(T.ARITH_SQUARE_LEFT, T.ARITH_SQUARE_RIGHT, false),
+    Triple(T.OPEN_BACKQUOTE, T.CLOSE_BACKQUOTE, false),
+)
 
-class ShCommenter : LiteCommenter("#", null)
+class ShCommenter : LiteCommenter(
+    "#",
+    null,
+)
 
-class ShFindUsagesProvider : LiteFindUsagesProvider(::ShLexer, ShTokenSets.NAMES, ShTokenTypes.commentTokens, ShTokenSets.STRINGS) {
+class ShFindUsagesProvider : LiteFindUsagesProvider(
+    ::ShLexer,
+    ShTokenSets.NAMES,
+    ShTokenTypes.commentTokens,
+    ShTokenSets.STRINGS,
+) {
     override fun isDeclaration(element: PsiElement) = ShPsi.isDeclaration(element)
 
     override fun kindOf(element: PsiElement) = when (element) {
@@ -103,11 +110,10 @@ class ShNamesValidator : NamesValidator {
     ) = name in KEYWORDS
 }
 
-class ShRefactoringSupportProvider :
-    LiteRefactoringSupport(
-        local = { it is ShVarDecl && it.isDeclaration && it.useScope is LocalSearchScope },
-        member = { ShPsi.isDeclaration(it) },
-    )
+class ShRefactoringSupportProvider : LiteRefactoringSupport(
+    local = { it is ShVarDecl && it.isDeclaration && it.useScope is LocalSearchScope },
+    member = { ShPsi.isDeclaration(it) },
+)
 
 class ShSyntaxHighlighter : SyntaxHighlighterBase() {
     private companion object {
@@ -129,31 +135,51 @@ class ShSyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = ShLexer()
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
-        val key =
-            when (t) {
-                in ShTokenSets.KEYWORDS -> ShColors.KEYWORD
-                T.SHEBANG, ShTokenTypes.COMMENT -> ShColors.COMMENT
-                T.RAW_STRING, T.STRING_CONTENT, T.OPEN_QUOTE, T.CLOSE_QUOTE -> ShColors.STRING
-                T.HEREDOC_CONTENT -> ShColors.HEREDOC
-                T.HEREDOC_MARKER_TAG, T.HEREDOC_MARKER_START, T.HEREDOC_MARKER_END -> ShColors.HEREDOC_MARKER
-                T.INT, T.HEX, T.OCTAL -> ShColors.NUMBER
-                T.VAR -> ShColors.VARIABLE
-                T.DOLLAR, T.OPEN_BACKQUOTE, T.CLOSE_BACKQUOTE, T.ARITH_SQUARE_LEFT, T.ARITH_SQUARE_RIGHT, T.PARAM_SEPARATOR -> {
-                    ShColors.EXPANSION
-                }
-                in REDIRECTS -> ShColors.REDIRECT
-                T.PIPE, T.PIPE_AMP, T.AND_AND, T.OR_OR, T.SEMI, T.CASE_END, T.AMP -> ShColors.OPERATOR
-                else -> null
+        val key = when (t) {
+            in ShTokenSets.KEYWORDS -> ShColors.KEYWORD
+            T.SHEBANG,
+            ShTokenTypes.COMMENT -> ShColors.COMMENT
+            T.RAW_STRING,
+            T.STRING_CONTENT,
+            T.OPEN_QUOTE,
+            T.CLOSE_QUOTE -> ShColors.STRING
+            T.HEREDOC_CONTENT -> ShColors.HEREDOC
+            T.HEREDOC_MARKER_TAG,
+            T.HEREDOC_MARKER_START,
+            T.HEREDOC_MARKER_END -> ShColors.HEREDOC_MARKER
+            T.INT,
+            T.HEX,
+            T.OCTAL -> ShColors.NUMBER
+            T.VAR -> ShColors.VARIABLE
+            T.DOLLAR,
+            T.OPEN_BACKQUOTE,
+            T.CLOSE_BACKQUOTE,
+            T.ARITH_SQUARE_LEFT,
+            T.ARITH_SQUARE_RIGHT,
+            T.PARAM_SEPARATOR -> {
+                ShColors.EXPANSION
             }
+            in REDIRECTS -> ShColors.REDIRECT
+            T.PIPE,
+            T.PIPE_AMP,
+            T.AND_AND,
+            T.OR_OR,
+            T.SEMI,
+            T.CASE_END,
+            T.AMP -> ShColors.OPERATOR
+            else -> null
+        }
         return pack(key)
     }
 }
 
-class ShSyntaxHighlighterFactory : LiteHighlighterFactory(::ShSyntaxHighlighter)
+class ShSyntaxHighlighterFactory : LiteHighlighterFactory(
+    ::ShSyntaxHighlighter,
+)
 
 /**
- * The declaration under the caret, for rename and Find Usages: a word is a [ShLiteral] node, which declares only for
- * some commands (`local x`), so the nearest named element is not always the declaration (`x` of `x=1`).
+ * The declaration under the caret, for rename and Find Usages: a word is a [ShLiteral] node, which declares only for some commands (`local
+ * x`), so the nearest named element is not always the declaration (`x` of `x=1`).
  */
 class ShTargetElementEvaluator : TargetElementEvaluatorEx2() {
     override fun getNamedElement(element: PsiElement): PsiElement? {
@@ -161,15 +187,16 @@ class ShTargetElementEvaluator : TargetElementEvaluatorEx2() {
             .takeWhile { it !is PsiFile }
             .filterIsInstance<PsiNameIdentifierOwner>()
             .firstOrNull(ShPsi::isDeclaration)
-        ?:
-        return null
+            ?: return null
         return declaration.takeIf { it.nameIdentifier === element }
     }
 
     override fun isAcceptableNamedParent(parent: PsiElement): Boolean = parent !is ShVarDecl || parent.isDeclaration
 }
 
-object ShColors : LiteColors("SH") {
+object ShColors : LiteColors(
+    "SH",
+) {
     val KEYWORD = key("KEYWORD", C.KEYWORD)
     val COMMENT = key("COMMENT", C.LINE_COMMENT)
     val STRING = key("STRING", C.STRING)

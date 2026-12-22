@@ -17,7 +17,9 @@ class LuaFindUsagesTest : LuaTestCase() {
             "util.lua",
             "local M = {}\nfunction M.trim(s) return s end\nlocal function other() return M.trim('c') end\nreturn M\n",
         )
-        val def = PsiTreeUtil.findChildrenOfType(util, LuaIndexExpr::class.java).first { it.isDefinitionSite }
+        val def = PsiTreeUtil
+            .findChildrenOfType(util, LuaIndexExpr::class.java)
+            .first { it.isDefinitionSite }
         assertEquals(3, ReferencesSearch.search(def, GlobalSearchScope.projectScope(project)).findAll().size)
     }
 }

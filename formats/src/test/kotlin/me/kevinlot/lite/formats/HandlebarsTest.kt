@@ -21,8 +21,10 @@ class HandlebarsTest : FmtTestCase() {
     }
 
     @Test
-    fun `bracket segment is one name`() = tokens("a.hbs", "{{foo.[bar baz].qux}}").let {
-        assertEquals(listOf("foo", "[bar baz]", "qux"), it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text })
+    fun `bracket segment is one name`() {
+        tokens("a.hbs", "{{foo.[bar baz].qux}}").let {
+            assertEquals(listOf("foo", "[bar baz]", "qux"), it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text })
+        }
     }
 
     @Test
@@ -32,10 +34,12 @@ class HandlebarsTest : FmtTestCase() {
     }
 
     @Test
-    fun `escaped mustache is text`() = tokens("a.hbs", "<p>\\{{literal}} \\{{{html}}} {{name}}</p>").let {
-        assertToken(it, Cat.VARIABLE, "name")
-        assertFalse(it.toString(), it.any { (cat, text) -> cat == Cat.VARIABLE && text != "name" })
-        assertEquals(1, it.count { (cat, _) -> cat == Cat.LBRACE })
+    fun `escaped mustache is text`() {
+        tokens("a.hbs", "<p>\\{{literal}} \\{{{html}}} {{name}}</p>").let {
+            assertToken(it, Cat.VARIABLE, "name")
+            assertFalse(it.toString(), it.any { (cat, text) -> cat == Cat.VARIABLE && text != "name" })
+            assertEquals(1, it.count { (cat, _) -> cat == Cat.LBRACE })
+        }
     }
 
     @Test
@@ -53,20 +57,26 @@ class HandlebarsTest : FmtTestCase() {
     }
 
     @Test
-    fun `mustache after an escaped backslash is a tag`() = tokens("a.hbs", "\\\\{{name}}").let {
-        assertToken(it, Cat.LBRACE, "{{")
-        assertToken(it, Cat.VARIABLE, "name")
+    fun `mustache after an escaped backslash is a tag`() {
+        tokens("a.hbs", "\\\\{{name}}").let {
+            assertToken(it, Cat.LBRACE, "{{")
+            assertToken(it, Cat.VARIABLE, "name")
+        }
     }
 
     @Test
-    fun `mustache escaped tag is text`() = tokens("a.mustache", "\\{{literal}} {{name}}").let {
-        assertEquals(listOf("name"), it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text })
+    fun `mustache escaped tag is text`() {
+        tokens("a.mustache", "\\{{literal}} {{name}}").let {
+            assertEquals(listOf("name"), it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text })
+        }
     }
 
     @Test
-    fun `raw block is text`() = tokens("a.hbs", "{{{{raw}}}} {{inner}} {{{{/raw}}}}{{after}}").let {
-        assertEquals(listOf("raw", "raw", "after"), it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text })
-        assertEquals(listOf("{{{{", "{{{{", "{{"), it.filter { (cat, _) -> cat == Cat.LBRACE }.map { (_, text) -> text })
+    fun `raw block is text`() {
+        tokens("a.hbs", "{{{{raw}}}} {{inner}} {{{{/raw}}}}{{after}}").let {
+            assertEquals(listOf("raw", "raw", "after"), it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text })
+            assertEquals(listOf("{{{{", "{{{{", "{{"), it.filter { (cat, _) -> cat == Cat.LBRACE }.map { (_, text) -> text })
+        }
     }
 
     private fun referenceOffsets(

@@ -29,7 +29,11 @@ class DescriptorClassReference(
     range: TextRange,
     private val pkg: String,
     private val name: String,
-) : PsiPolyVariantReferenceBase<XmlAttributeValue>(value, range, true) {
+) : PsiPolyVariantReferenceBase<XmlAttributeValue>(
+    value,
+    range,
+    true,
+) {
     private companion object {
         val RESOLVER = ResolveCache.PolyVariantResolver<DescriptorClassReference> { ref, _ ->
             val classes = PluginDescriptors.classes(ref.element, ref.pkg, ref.name)
@@ -43,7 +47,9 @@ class DescriptorClassReference(
     }
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        return ResolveCache.getInstance(element.project).resolveWithCaching(this, RESOLVER, false, incompleteCode)
+        return ResolveCache
+            .getInstance(element.project)
+            .resolveWithCaching(this, RESOLVER, false, incompleteCode)
     }
 }
 
@@ -52,7 +58,11 @@ class DescriptorFileReference(
     value: XmlAttributeValue,
     range: TextRange,
     private val path: String,
-) : PsiPolyVariantReferenceBase<XmlAttributeValue>(value, range, true) {
+) : PsiPolyVariantReferenceBase<XmlAttributeValue>(
+    value,
+    range,
+    true,
+) {
     override fun handleElementRename(newElementName: String): PsiElement {
         val name = path.substringAfterLast('/')
         val last = TextRange(rangeInElement.endOffset - name.length, rangeInElement.endOffset)
@@ -101,8 +111,8 @@ class PluginDescriptorContributor : PsiReferenceContributor() {
  */
 object PluginDescriptors {
     /**
-     * `me.x.Foo`, `me.x.Outer$Inner`: a lower-case package, then classes. Possessive groups keep no stack frame per turn.
-     * A package of 5 000 parts overflowed the stack. A lower-case part never starts a class, so no match changes.
+     * `me.x.Foo`, `me.x.Outer$Inner`: a lower-case package, then classes. Possessive groups keep no stack frame per turn. A package of 5
+     * 000 parts overflowed the stack. A lower-case part never starts a class, so no match changes.
      */
     private val CLASS = Regex("""[a-z_]\w*(?:\.[a-z_]\w*)*+(?:\.[A-Z]\w*)(?:[.$][A-Z]\w*)*+""")
     private val PACKAGE = Regex("""^[ \t]*package\s+([\w.]+)""", RegexOption.MULTILINE)
@@ -117,16 +127,28 @@ object PluginDescriptors {
         val declaration = Regex("""\b(?:class|interface|object|enum|record)\s+(${Regex.escape(name)})\b""")
         val found = mutableListOf<PsiElement>()
         val scope = GlobalSearchScope.projectScope(project)
-        PsiSearchHelper.getInstance(project).processAllFilesWithWord(name, scope, { file ->
-            val text = file.text
-            if (PACKAGE.find(text)?.groupValues?.get(1) == pkg) {
-                declaration.findAll(text).forEach {
-                    val start = it.group(1).range.first
-                    found += named(file, start)
-                }
-            }
-            true
-        }, true)
+        PsiSearchHelper
+            .getInstance(project)
+            .processAllFilesWithWord(
+                name,
+                scope,
+                { file ->
+                    val text = file.text
+                    if (PACKAGE.find(text)?.groupValues?.get(1) == pkg) {
+                        declaration
+                            .findAll(text)
+                            .forEach {
+                                val start = it
+                                    .group(1)
+                                    .range
+                                    .first
+                                found += named(file, start)
+                            }
+                    }
+                    true
+                },
+                true,
+            )
         return found.distinct()
     }
 
@@ -143,16 +165,22 @@ object PluginDescriptors {
         anchor: PsiFile,
         path: String,
     ): List<PsiFile> {
-        val relative = path.takeIf { !it.startsWith("/") }?.let { anchor.originalFile.virtualFile?.parent?.findFileByRelativePath(it) }
+        val relative = path
+            .takeIf { !it.startsWith("/") }
+            ?.let { anchor.originalFile.virtualFile?.parent?.findFileByRelativePath(it) }
         if (relative != null) {
-            val file = anchor.manager.findFile(relative)
+            val file = anchor
+                .manager
+                .findFile(relative)
             return listOfNotNull(file)
         }
         val name = path.substringAfterLast('/')
         val suffix = if (path.startsWith("/")) path else "/META-INF/$path"
         val scope = GlobalSearchScope.projectScope(anchor.project)
         val files = FilenameIndex.getVirtualFilesByName(name, scope)
-        return files.filter { it.path.endsWith(suffix) }.mapNotNull { anchor.manager.findFile(it) }
+        return files
+            .filter { it.path.endsWith(suffix) }
+            .mapNotNull { anchor.manager.findFile(it) }
     }
 
     fun isDescriptor(file: PsiFile?): Boolean = (file as? XmlFile)?.rootTag?.name == "idea-plugin"

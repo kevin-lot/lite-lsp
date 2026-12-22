@@ -20,8 +20,7 @@ import org.junit.runners.JUnit4
 
 @RunWith(JUnit4::class)
 class TsAngularComponentsTest : BasePlatformTestCase() {
-    private val card =
-        """
+    private val card = """
         class Base { @Input() tone = 'plain'; }
         @Component({ selector: 'app-card, section[appCard]', template: '' })
         export class CardComponent extends Base {
@@ -36,30 +35,33 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
             picked = output<string>();
             hidden = false;
         }
-        """.trimIndent()
-
-    private val tip =
         """
+        .trimIndent()
+
+    private val tip = """
         @Directive({ selector: '[appTip], button[appHint]:not([disabled])' })
         export class TipDirective {
             @Input() appTip = '';
             @Input() tipDelay = 0;
             @Output() tipShown = new EventEmitter<void>();
         }
-        """.trimIndent()
-
-    private val host = "@Component({ selector: 'app-page', templateUrl: './page.component.html' })\n" +
-        "export class PageComponent { name = ''; done(): void {} }\n"
-
-    private val panel =
         """
+        .trimIndent()
+
+    private val host = (
+        "@Component({ selector: 'app-page', templateUrl: './page.component.html' })\n"
+        + "export class PageComponent { name = ''; done(): void {} }\n"
+    )
+
+    private val panel = """
         import { TipDirective } from './tip.directive';
         @Component({
             selector: 'app-panel', template: '', inputs: ['depth', 'shade: tint'], outputs: ['moved'],
             hostDirectives: [{ directive: TipDirective, inputs: ['tipDelay: delay'], outputs: ['tipShown'] }],
         })
         export class PanelComponent { depth = 0; shade = ''; moved = new EventEmitter<void>(); }
-        """.trimIndent()
+        """
+        .trimIndent()
 
     @Test
     fun `a plain member is no input`() = assertEmpty(targets("<app-card [<ref>hidden]=\"true\"></app-card>"))
@@ -74,8 +76,7 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
     fun `bare names`() {
         assertEquals(
             listOf("size", "saved", "value", "size", "saved", "value", "appIf", "size"),
-            listOf("[size]", "(saved)", "[(value)]", "bind-size", "on-saved", "bindon-value", "*appIf", "size")
-                .map(AngularComponents::bare),
+            listOf("[size]", "(saved)", "[(value)]", "bind-size", "on-saved", "bindon-value", "*appIf", "size").map(AngularComponents::bare),
         )
         assertEquals(listOf(null, null, null, null), listOf("#ref", "let-row", "[attr.role]", "@fade").map(AngularComponents::bare))
     }
@@ -113,12 +114,16 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
     @Test
     fun `inline template`() {
         sources()
-        val source = "@Component({ selector: 'app-box', template: `<app-card [title]=\"name\" (closed)=\"done()\"></app-card>` })\n" +
-            "export class BoxComponent { name = ''; done(): void {} }\n"
+        val source = (
+            "@Component({ selector: 'app-box', template: `<app-card [title]=\"name\" (closed)=\"done()\"></app-card>` })\n"
+            + "export class BoxComponent { name = ''; done(): void {} }\n"
+        )
         val file = myFixture.configureByText("box.component.ts", source)
         val names = { text: String ->
             references(file, source.indexOf(text) + 1).flatMap {
-                it.multiResolve(false).mapNotNull { r -> (r.element as? PsiNamedElement)?.name }
+                it
+                    .multiResolve(false)
+                    .mapNotNull { r -> (r.element as? PsiNamedElement)?.name }
             }
         }
         assertEquals(listOf("CardComponent"), names("<app-card").distinct())
@@ -136,16 +141,14 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
     fun `input listed in the decorator`() = assertEquals(listOf("depth"), targets("<app-panel [<ref>depth]=\"1\"></app-panel>"))
 
     @Test
-    fun `input of a host directive under its alias`() = assertEquals(
-        listOf("tipDelay"),
-        targets("<app-panel [<ref>delay]=\"3\"></app-panel>"),
-    )
+    fun `input of a host directive under its alias`() {
+        assertEquals(listOf("tipDelay"), targets("<app-panel [<ref>delay]=\"3\"></app-panel>"))
+    }
 
     @Test
-    fun `input of an element with the attribute its selector asks for`() = assertEquals(
-        listOf("title"),
-        targets("<section appCard [<ref>title]=\"name\"></section>"),
-    )
+    fun `input of an element with the attribute its selector asks for`() {
+        assertEquals(listOf("title"), targets("<section appCard [<ref>title]=\"name\"></section>"))
+    }
 
     @Test
     fun `listed input is not bound under its member name`() = assertEmpty(targets("<app-panel [<ref>shade]=\"name\"></app-panel>"))
@@ -163,9 +166,9 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
     fun `model as two way binding`() = assertEquals(listOf("value"), targets("<app-card [(<ref>value)]=\"name\"></app-card>"))
 
     @Test
-    fun `native attribute of a native element has no reference`() = assertEmpty(
-        targets("<p [<ref>hidden]=\"true\" (click)=\"done()\"></p>"),
-    )
+    fun `native attribute of a native element has no reference`() {
+        assertEmpty(targets("<p [<ref>hidden]=\"true\" (click)=\"done()\"></p>"))
+    }
 
     @Test
     fun `native element is no component`() = assertEmpty(targets("<<ref>section [title]=\"name\"></section>"))
@@ -229,7 +232,10 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
     @Test
     fun `selectors`() {
         sources()
-        val found = AngularComponents.selectors(project).map { "${it.element}${it.attributes}" }.sorted()
+        val found = AngularComponents
+            .selectors(project)
+            .map { "${it.element}${it.attributes}" }
+            .sorted()
         assertEquals(listOf("app-card[]", "app-page[]", "app-panel[]", "button[appHint]", "null[appTip]", "section[appCard]"), found)
     }
 
@@ -299,9 +305,9 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
     ): TsNamedDecl {
         val virtualFile = myFixture.findFileInTempDir(file)
         val psiFile = psiManager.findFile(virtualFile)!!
-        return PsiTreeUtil.findChildrenOfType(psiFile, TsNamedDecl::class.java).first {
-            it.name == name && PsiTreeUtil.getParentOfType(it, TsFunction::class.java) == null
-        }
+        return PsiTreeUtil
+            .findChildrenOfType(psiFile, TsNamedDecl::class.java)
+            .first { it.name == name && PsiTreeUtil.getParentOfType(it, TsFunction::class.java) == null }
     }
 
     private fun references(
@@ -312,19 +318,17 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
         val leaves = file.viewProvider.allFiles.mapNotNull { it.findElementAt(at) } + listOfNotNull(manager.findInjectedElementAt(file, at))
         return leaves
             .flatMap { leaf ->
-                val offset =
-                    at -
-                        (
-                            leaf.containingFile.takeIf { manager.isInjectedFragment(it) }?.let {
-                                manager.injectedToHost(leaf, leaf.textOffset) - leaf.textOffset
-                            }
-                            ?:
-                            0
-                        )
+                val offset = at -
+                    (leaf.containingFile
+                        .takeIf { manager.isInjectedFragment(it) }
+                        ?.let { manager.injectedToHost(leaf, leaf.textOffset) - leaf.textOffset } ?: 0)
                 generateSequence(leaf) { it.parent }
                     .takeWhile { it !is PsiFile }
                     .flatMap { e ->
-                        e.references.filter { it.rangeInElement.shiftRight(e.textRange.startOffset).containsOffset(offset) }.asSequence()
+                        e
+                            .references
+                            .filter { it.rangeInElement.shiftRight(e.textRange.startOffset).containsOffset(offset) }
+                            .asSequence()
                     }
             }
             .filter { it is AngularTagReference || it is AngularAttributeReference }
@@ -344,7 +348,9 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
         sources()
         val file = myFixture.configureByText("page.component.html", html.replace("<ref>", ""))
         return references(file, html.indexOf("<ref>")).flatMap {
-            it.multiResolve(false).mapNotNull { r -> (r.element as? PsiNamedElement)?.name }
+            it
+                .multiResolve(false)
+                .mapNotNull { r -> (r.element as? PsiNamedElement)?.name }
         }
     }
 

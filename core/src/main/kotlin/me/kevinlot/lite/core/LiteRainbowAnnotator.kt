@@ -10,8 +10,8 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.impl.source.tree.TreeUtil
 
 /**
- * Colors each bracket pair of a Lite language by nesting depth. Brackets are the tokens of the language's brace
- * matcher, so a bracket inside a string or a comment keeps its color. Colors: `colorSchemes/LiteRainbow*.xml`.
+ * Colors each bracket pair of a Lite language by nesting depth. Brackets are the tokens of the language's brace matcher, so a bracket
+ * inside a string or a comment keeps its color. Colors: `colorSchemes/LiteRainbow*.xml`.
  */
 class LiteRainbowAnnotator : Annotator {
     companion object {
@@ -26,9 +26,16 @@ class LiteRainbowAnnotator : Annotator {
         holder: AnnotationHolder,
     ) {
         if (element !is PsiFile || element.textLength > MAX_LENGTH || !isLite(element)) return
-        val pairs = LanguageBraceMatching.INSTANCE.forLanguage(element.language)?.pairs ?: return
-        val opening = pairs.map { it.leftBraceType }.toSet()
-        val closing = pairs.map { it.rightBraceType }.toSet()
+        val pairs = LanguageBraceMatching.INSTANCE
+            .forLanguage(element.language)
+            ?.pairs
+            ?: return
+        val opening = pairs
+            .map { it.leftBraceType }
+            .toSet()
+        val closing = pairs
+            .map { it.rightBraceType }
+            .toSet()
         leaves(element.node).fold(
             0,
         ) { depth, leaf ->

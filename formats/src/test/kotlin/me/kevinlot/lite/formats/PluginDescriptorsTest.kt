@@ -17,7 +17,8 @@ import org.junit.runners.JUnit4
 class PluginDescriptorsTest : FmtTestCase() {
     private val foo = "src/me/x/Foo.java" to "package me.x;\npublic class <def>Foo {}\nclass Second {}"
 
-    private val resolve get() = MarkedResolve(myFixture)
+    private val resolve
+        get() = MarkedResolve(myFixture)
 
     @Test
     fun `a class of another package has no target`() {
@@ -30,10 +31,12 @@ class PluginDescriptorsTest : FmtTestCase() {
     }
 
     @Test
-    fun `a click on its package leads to the class too`() = resolve.check(
-        foo,
-        descriptor("<applicationListeners><listener class=\"<ref>me.x.Foo\" topic=\"me.x.Foo\"/></applicationListeners>"),
-    )
+    fun `a click on its package leads to the class too`() {
+        resolve.check(
+            foo,
+            descriptor("<applicationListeners><listener class=\"<ref>me.x.Foo\" topic=\"me.x.Foo\"/></applicationListeners>"),
+        )
+    }
 
     /** A long package name must not overflow the stack of the regex of the class names. */
     @Test
@@ -43,10 +46,12 @@ class PluginDescriptorsTest : FmtTestCase() {
     }
 
     @Test
-    fun `a nested class`() = resolve.check(
-        "src/me/x/Outer.java" to "package me.x;\npublic class Outer { public static class <def>Inner {} }",
-        descriptor("<extensions><x implementationClass=\"me.x.Outer\$<ref>Inner\"/></extensions>"),
-    )
+    fun `a nested class`() {
+        resolve.check(
+            "src/me/x/Outer.java" to "package me.x;\npublic class Outer { public static class <def>Inner {} }",
+            descriptor("<extensions><x implementationClass=\"me.x.Outer\$<ref>Inner\"/></extensions>"),
+        )
+    }
 
     @Test
     fun `a platform class has no target and no error`() {
@@ -56,27 +61,33 @@ class PluginDescriptorsTest : FmtTestCase() {
     }
 
     @Test
-    fun `a second class of a file`() = resolve.check(
-        "src/me/x/Foo.java" to "package me.x;\npublic class Foo {}\nclass <def>Second {}",
-        descriptor("<extensions><x implementation=\"me.x.<ref>Second\"/></extensions>"),
-    )
+    fun `a second class of a file`() {
+        resolve.check(
+            "src/me/x/Foo.java" to "package me.x;\npublic class Foo {}\nclass <def>Second {}",
+            descriptor("<extensions><x implementation=\"me.x.<ref>Second\"/></extensions>"),
+        )
+    }
 
     @Test
-    fun `an include from the root of the resources`() = resolve.toFile(
-        "resources/META-INF/lite-rust.xml",
-        "resources/META-INF/lite-rust.xml" to "<idea-plugin/>",
-        descriptor(
-            "<xi:include xmlns:xi=\"http://www.w3.org/2001/XInclude\" href=\"/META-INF/<ref>lite-rust.xml\" " +
-                "xpointer=\"xpointer(/idea-plugin/*)\"/>",
-        ),
-    )
+    fun `an include from the root of the resources`() {
+        resolve.toFile(
+            "resources/META-INF/lite-rust.xml",
+            "resources/META-INF/lite-rust.xml" to "<idea-plugin/>",
+            descriptor(
+                "<xi:include xmlns:xi=\"http://www.w3.org/2001/XInclude\" href=\"/META-INF/<ref>lite-rust.xml\" "
+                + "xpointer=\"xpointer(/idea-plugin/*)\"/>",
+            ),
+        )
+    }
 
     @Test
-    fun `an optional dependency's config file`() = resolve.toFile(
-        "terminal/META-INF/lite-terminal.xml",
-        "terminal/META-INF/lite-terminal.xml" to "<idea-plugin/>",
-        descriptor("<depends optional=\"true\" config-file=\"<ref>lite-terminal.xml\">org.jetbrains.plugins.terminal</depends>"),
-    )
+    fun `an optional dependency's config file`() {
+        resolve.toFile(
+            "terminal/META-INF/lite-terminal.xml",
+            "terminal/META-INF/lite-terminal.xml" to "<idea-plugin/>",
+            descriptor("<depends optional=\"true\" config-file=\"<ref>lite-terminal.xml\">org.jetbrains.plugins.terminal</depends>"),
+        )
+    }
 
     /** The Java plugin links a full name to a Java class in any XML file itself: none of the links is Lite's here. */
     @Test

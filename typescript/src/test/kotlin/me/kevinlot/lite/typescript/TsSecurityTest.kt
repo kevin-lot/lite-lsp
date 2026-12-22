@@ -2,6 +2,7 @@ package me.kevinlot.lite.typescript
 
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import java.io.File
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteLoads
 import me.kevinlot.lite.core.runningLoad
@@ -10,14 +11,13 @@ import me.kevinlot.lite.typescript.resolve.TsProjectEnv
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
-import java.io.File
 
 /** A hostile project must not make a folder out of the project a library root. */
 @RunWith(JUnit4::class)
 class TsSecurityTest : BasePlatformTestCase() {
     /**
-     * A manifest that changes while its project loads is read again. The load may have read the files before the
-     * change (`npm install` writes for seconds): else its project keeps the old packages until the next change.
+     * A manifest that changes while its project loads is read again. The load may have read the files before the change (`npm install`
+     * writes for seconds): else its project keeps the old packages until the next change.
      */
     @Test
     fun `a change during a load is read after it`() {
@@ -78,7 +78,9 @@ class TsSecurityTest : BasePlatformTestCase() {
 
     override fun tearDown() {
         try {
-            TsEnvironments.getInstance(project).clearForTests()
+            TsEnvironments
+                .getInstance(project)
+                .clearForTests()
         } finally {
             super.tearDown()
         }

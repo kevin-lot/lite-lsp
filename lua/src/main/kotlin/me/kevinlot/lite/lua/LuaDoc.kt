@@ -15,16 +15,28 @@ open class LuaDocComment internal constructor(
     type: IElementType,
     text: CharSequence,
     private val annotation: LuaAnnotation,
-) : PsiCommentImpl(type, text) {
+) : PsiCommentImpl(
+    type,
+    text,
+) {
     /** The class or field declared, or the parameter annotated. */
-    val annotatedName: String? get() = annotation.name?.substring(text)
+    val annotatedName: String?
+        get() = annotation.name?.substring(text)
 
-    val tag: LuaTag get() = annotation.tag
-    val typeName: String? get() = annotation.type?.substring(text)
-    internal val nameRange: TextRange? get() = annotation.name
+    val tag: LuaTag
+        get() = annotation.tag
+
+    val typeName: String?
+        get() = annotation.type?.substring(text)
+
+    internal val nameRange: TextRange?
+        get() = annotation.name
 
     override fun getReferences(): Array<PsiReference> {
-        return annotation.type?.let { arrayOf(LuaClassReference(this, it)) } ?: PsiReference.EMPTY_ARRAY
+        return annotation
+            .type
+            ?.let { arrayOf(LuaClassReference(this, it)) }
+            ?: PsiReference.EMPTY_ARRAY
     }
 
     internal fun withText(
@@ -33,12 +45,21 @@ open class LuaDocComment internal constructor(
     ): PsiElement = replaceWithText(range.replace(text, replacement)).psi
 }
 
-enum class LuaTag { CLASS, FIELD, PARAM, TYPE, RETURN }
+enum class LuaTag {
+    CLASS,
+    FIELD,
+    PARAM,
+    TYPE,
+    RETURN,
+}
 
 class LuaClassReference(
     element: LuaDocComment,
     range: TextRange,
-) : LuaReference<LuaDocComment>(element, range) {
+) : LuaReference<LuaDocComment>(
+    element,
+    range,
+) {
     override fun handleElementRename(newElementName: String): PsiElement = element.withText(rangeInElement, newElementName)
 
     override fun targets(): List<PsiElement> = listOfNotNull(element.typeName?.let { LuaResolve.classOf(element.containingFile, it) })
@@ -49,8 +70,11 @@ class LuaDocDeclaration internal constructor(
     type: IElementType,
     text: CharSequence,
     annotation: LuaAnnotation,
-) : LuaDocComment(type, text, annotation),
-    PsiNamedElement {
+) : LuaDocComment(
+    type,
+    text,
+    annotation,
+), PsiNamedElement {
     override fun getName(): String? = annotatedName
 
     override fun getTextOffset(): Int = startOffset + (nameRange?.startOffset ?: 0)
@@ -61,8 +85,8 @@ class LuaDocDeclaration internal constructor(
 }
 
 /**
- * An EmmyLua / LuaLS annotation line: `---@class Name[: Parent]`, `---@field name Type`, `---@param name Type`,
- * `---@type Type`, `---@return Type`. Of a type, only the first class name is kept (`Foo|nil`, `Foo[]` → `Foo`).
+ * An EmmyLua / LuaLS annotation line: `---@class Name[: Parent]`, `---@field name Type`, `---@param name Type`, `---@type Type`,
+ * `---@return Type`. Of a type, only the first class name is kept (`Foo|nil`, `Foo[]` → `Foo`).
  */
 internal class LuaAnnotation(
     val tag: LuaTag,
@@ -82,19 +106,25 @@ internal class LuaAnnotation(
         ): LeafElement {
             val annotation = parse(text) ?: return PsiCommentImpl(type, text)
             return when (annotation.tag) {
-                LuaTag.CLASS, LuaTag.FIELD -> LuaDocDeclaration(type, text, annotation)
+                LuaTag.CLASS,
+                LuaTag.FIELD -> LuaDocDeclaration(type, text, annotation)
                 else -> LuaDocComment(type, text, annotation)
             }
         }
 
         fun parse(text: CharSequence): LuaAnnotation? {
-            val groups = LINE.find(text)?.groups ?: return null
+            val groups = LINE
+                .find(text)
+                ?.groups
+                ?: return null
             val tag = LuaTag.valueOf(groups[1]?.value.orEmpty().uppercase())
             val ranges = groups.map { g -> g?.range?.let { TextRange(it.first, it.last + 1) } }
             return when (tag) {
                 LuaTag.CLASS -> LuaAnnotation(tag, ranges[2], ranges[3])
-                LuaTag.FIELD, LuaTag.PARAM -> LuaAnnotation(tag, ranges[2], ranges[4])
-                LuaTag.TYPE, LuaTag.RETURN -> LuaAnnotation(tag, null, ranges[2])
+                LuaTag.FIELD,
+                LuaTag.PARAM -> LuaAnnotation(tag, ranges[2], ranges[4])
+                LuaTag.TYPE,
+                LuaTag.RETURN -> LuaAnnotation(tag, null, ranges[2])
             }
         }
     }

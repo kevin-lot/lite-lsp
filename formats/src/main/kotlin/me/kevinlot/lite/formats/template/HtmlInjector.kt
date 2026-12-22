@@ -12,8 +12,8 @@ import com.intellij.psi.xml.XmlTag
 import com.intellij.psi.xml.XmlText
 
 /**
- * HTML: `<script>` is Lite JavaScript, `<style>` Lite CSS, and so are `on…="…"` and `style="…"` attributes
- * (the official JavaScript and CSS plugins being disabled). Languages are found by id: nothing to compile against.
+ * HTML: `<script>` is Lite JavaScript, `<style>` Lite CSS, and so are `on…="…"` and `style="…"` attributes (the official JavaScript and CSS
+ * plugins being disabled). Languages are found by id: nothing to compile against.
  */
 class HtmlInjector : MultiHostInjector {
     override fun elementsToInjectIn(): List<Class<out PsiElement>> = listOf(XmlText::class.java, XmlAttributeValue::class.java)
@@ -29,7 +29,10 @@ class HtmlInjector : MultiHostInjector {
         if (range.isEmpty) return
         // a `style` attribute holds declarations: wrapped in a rule so they read as one
         val wrapped = context is XmlAttributeValue && id == "LiteCss"
-        registrar.startInjecting(language).addPlace("x{".takeIf { wrapped }, "}".takeIf { wrapped }, host, range).doneInjecting()
+        registrar
+            .startInjecting(language)
+            .addPlace("x{".takeIf { wrapped }, "}".takeIf { wrapped }, host, range)
+            .doneInjecting()
     }
 
     /** The Lite language of an HTML host: `<script>`/`<style>` text, `style=`/`on…=` values (null: none). */
@@ -37,22 +40,27 @@ class HtmlInjector : MultiHostInjector {
         if (context.containingFile?.language?.id?.let { it == "HTML" || it == "XHTML" || it.endsWith("HTML") } != true) return null
         return when (context) {
             is XmlText -> {
-                context.parentTag?.let { tag ->
-                    when (tag.name.lowercase()) {
-                        "script" -> scriptLanguage(tag)
-                        "style" -> "LiteCss"
-                        else -> null
+                context
+                    .parentTag
+                    ?.let { tag ->
+                        when (tag.name.lowercase()) {
+                            "script" -> scriptLanguage(tag)
+                            "style" -> "LiteCss"
+                            else -> null
+                        }
                     }
-                }
             }
             is XmlAttributeValue -> {
-                (context.parent as? XmlAttribute)?.name?.lowercase()?.let { name ->
-                    when {
-                        name == "style" -> "LiteCss"
-                        name.startsWith("on") && name.length > 2 -> "LiteTypeScript"
-                        else -> null
+                (context.parent as? XmlAttribute)
+                    ?.name
+                    ?.lowercase()
+                    ?.let { name ->
+                        when {
+                            name == "style" -> "LiteCss"
+                            name.startsWith("on") && name.length > 2 -> "LiteTypeScript"
+                            else -> null
+                        }
                     }
-                }
             }
             else -> null
         }
@@ -60,7 +68,10 @@ class HtmlInjector : MultiHostInjector {
 
     /** No `type`, a JavaScript type or `module`; not JSON, templates or other languages. */
     private fun scriptLanguage(tag: XmlTag): String? {
-        val type = tag.getAttributeValue("type")?.lowercase() ?: return "LiteTypeScript"
+        val type = tag
+            .getAttributeValue("type")
+            ?.lowercase()
+            ?: return "LiteTypeScript"
         return "LiteTypeScript".takeIf { type == "module" || type.contains("javascript") || type.contains("ecmascript") }
     }
 }

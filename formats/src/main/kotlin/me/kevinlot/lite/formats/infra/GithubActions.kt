@@ -72,21 +72,28 @@ object GithubActions {
         private val keys: List<Key>,
     ) {
         // a workflow of a few thousand keys asks these for each of its names: looked up, not scanned
-        private val firstIndex = keys.indices.reversed().associateBy { keys[it].path }
+        private val firstIndex = keys
+            .indices
+            .reversed()
+            .associateBy { keys[it].path }
         private val jobs = keys.filter { it.path.size == 2 && it.path[0] == "jobs" }
         private val jobStarts = jobs.map { it.range.startOffset }
         private val steps = steps()
         private val stepStarts = steps.map { keys[it.first].range.startOffset }
-        private val envByName = keys.map { it.path }.filter { it.size >= 2 && it[it.size - 2] == "env" }.groupBy { it.last() }
+        private val envByName = keys
+            .map { it.path }
+            .filter { it.size >= 2 && it[it.size - 2] == "env" }
+            .groupBy { it.last() }
         private val matrixIncludes = keys
             .map { it.path }
             .filter { it.size == 7 && it[0] == "jobs" && it[2] == "strategy" && it[3] == "matrix" && it[4] == "include" }
             .groupBy { it[1] to it.last() }
 
         fun links(): Links {
-            val uses = keys.indices.filter { keys[it].path.last() == "uses" }.mapNotNull { index ->
-                value(index)?.takeIf { it.second.startsWith("./") }
-            }
+            val uses = keys
+                .indices
+                .filter { keys[it].path.last() == "uses" }
+                .mapNotNull { index -> value(index)?.takeIf { it.second.startsWith("./") } }
             return Links(
                 decls = stepIds() + stepOutputs(),
                 paths = uses.map { (range, path) -> PathLink(range, path) },
@@ -116,7 +123,8 @@ object GithubActions {
             ) = Ref(TextRange.from(offset + group.range.first, group.value.length), keys)
             return when (kind) {
                 "env" -> listOf(ref(name, env(name.value, at)))
-                "inputs", "github.event.inputs" -> {
+                "inputs",
+                "github.event.inputs" -> {
                     listOf(
                         ref(
                             name,
@@ -126,7 +134,8 @@ object GithubActions {
                         ),
                     )
                 }
-                "jobs", "needs" -> {
+                "jobs",
+                "needs" -> {
                     listOfNotNull(
                         ref(name, listOf(pointer(listOf("jobs", name.value)))),
                         output?.let {
@@ -156,7 +165,9 @@ object GithubActions {
         ): List<String> {
             val job = jobAt(offset)
             val own = stepAt(offset)?.prefix
-            val declared = envByName[name].orEmpty().filter { it[0] != "jobs" || it.getOrNull(1) == job }
+            val declared = envByName[name]
+                .orEmpty()
+                .filter { it[0] != "jobs" || it.getOrNull(1) == job }
             return declared
                 .sortedBy { path ->
                     when {
@@ -169,23 +180,32 @@ object GithubActions {
         }
 
         private fun expressions(): List<Ref> {
-            val conditions = keys.indices.filter { keys[it].path.last() == "if" }.map { keys[it].range.endOffset until regionEnd(it) }
+            val conditions = keys
+                .indices
+                .filter { keys[it].path.last() == "if" }
+                .map { keys[it].range.endOffset until regionEnd(it) }
             return (EXPRESSION.findAll(text).map { it.range } + conditions)
                 .flatMap { region ->
-                    CONTEXT.findAll(text.subSequence(region.first, region.last + 1)).flatMap { context(it, region.first) }
+                    CONTEXT
+                        .findAll(text.subSequence(region.first, region.last + 1))
+                        .flatMap { context(it, region.first) }
                 }
                 .toList()
         }
 
         /** What a job or a step gives to a local workflow or action: each key leads to the input or secret it fills. */
         private fun given(): List<Ref> {
-            return keys.filter { it.path.size >= 2 && it.path[it.path.size - 2] in GIVEN }.mapNotNull { key ->
-                val owner = key.path.dropLast(2)
-                val target = local(owner) ?: return@mapNotNull null
-                // a job calls a workflow, a step calls an action
-                val place = "on/workflow_call/${GIVEN.getValue(key.path[key.path.size - 2])}".takeIf { owner.size == 2 } ?: "inputs"
-                Ref(key.range, listOf("ref:$target#/$place/${Pointers.escape(key.path.last())}"))
-            }
+            return keys
+                .filter { it.path.size >= 2 && it.path[it.path.size - 2] in GIVEN }
+                .mapNotNull { key ->
+                    val owner = key
+                        .path
+                        .dropLast(2)
+                    val target = local(owner) ?: return@mapNotNull null
+                    // a job calls a workflow, a step calls an action
+                    val place = "on/workflow_call/${GIVEN.getValue(key.path[key.path.size - 2])}".takeIf { owner.size == 2 } ?: "inputs"
+                    Ref(key.range, listOf("ref:$target#/$place/${Pointers.escape(key.path.last())}"))
+                }
         }
 
         private fun jobAt(offset: Int): String = jobs.getOrNull(lastAtOrBefore(jobStarts, offset))?.path?.get(1).orEmpty()
@@ -195,15 +215,17 @@ object GithubActions {
             starts: List<Int>,
             offset: Int,
         ): Int {
-            return starts.binarySearch(offset).let { found ->
-                found.takeIf { it >= 0 } ?: (-found - 2)
-            }
+            return starts
+                .binarySearch(offset)
+                .let { found -> found.takeIf { it >= 0 } ?: (-found - 2) }
         }
 
         /** The local file a job or a step `uses`, if it does. */
         private fun local(owner: List<String>): String? {
             val index = firstIndex[owner + "uses"] ?: return null
-            return value(index)?.second?.takeIf { it.startsWith("./") }
+            return value(index)
+                ?.second
+                ?.takeIf { it.startsWith("./") }
         }
 
         private fun matrix(
@@ -223,9 +245,9 @@ object GithubActions {
                 .flatMap { index ->
                     val start = keys[index].range.endOffset
                     val region = COMMENT.replace(text.subSequence(start, regionEnd(index))) { " ".repeat(it.value.length) }
-                    NAME.findAll(region).map {
-                        Ref(TextRange.from(start + it.range.first, it.value.length), listOf(pointer(listOf("jobs", it.value))))
-                    }
+                    NAME
+                        .findAll(region)
+                        .map { Ref(TextRange.from(start + it.range.first, it.value.length), listOf(pointer(listOf("jobs", it.value)))) }
                 }
         }
 
@@ -244,26 +266,30 @@ object GithubActions {
 
         /** `name=value >> $GITHUB_OUTPUT` in the script of a step that has an id. */
         private fun stepOutputs(): List<Decl> {
-            return steps.filter { it.id != null }.flatMap { step ->
-                val region = text.subSequence(keys[step.first].range.startOffset, regionEnd(step.last))
-                OUTPUT
-                    .findAll(region)
-                    .mapNotNull { it.groups[1] }
-                    .map { group ->
-                        val start = keys[step.first].range.startOffset + group.range.first
-                        Decl(TextRange.from(start, group.value.length), "gha:stepout:${step.job}:${step.id}:${group.value}")
-                    }
-                    .distinctBy { it.key }
-            }
+            return steps
+                .filter { it.id != null }
+                .flatMap { step ->
+                    val region = text.subSequence(keys[step.first].range.startOffset, regionEnd(step.last))
+                    OUTPUT
+                        .findAll(region)
+                        .mapNotNull { it.groups[1] }
+                        .map { group ->
+                            val start = keys[step.first].range.startOffset + group.range.first
+                            Decl(TextRange.from(start, group.value.length), "gha:stepout:${step.job}:${step.id}:${group.value}")
+                        }
+                        .distinctBy { it.key }
+                }
         }
 
         private fun steps(): List<Step> {
             return keys
                 .indices
                 .mapNotNull { index ->
-                    keys[index].path.indexOf("steps").takeIf { it >= 0 && keys[index].path.size > it + 2 }?.let {
-                        index to keys[index].path.take(it + 2)
-                    }
+                    keys[index]
+                        .path
+                        .indexOf("steps")
+                        .takeIf { it >= 0 && keys[index].path.size > it + 2 }
+                        ?.let { index to keys[index].path.take(it + 2) }
                 }
                 .groupBy({ it.second }, { it.first })
                 .map { (prefix, indices) ->
@@ -284,7 +310,11 @@ object GithubActions {
         /** The one-line value of the key at [index]: its range without quotes, and its text. */
         private fun value(index: Int): Pair<TextRange, String>? {
             val match = VALUE.matchAt(text, keys[index].range.endOffset) ?: return null
-            val group = match.groups.drop(1).firstOrNull { it != null } ?: return null
+            val group = match
+                .groups
+                .drop(1)
+                .firstOrNull { it != null }
+                ?: return null
             return range(0, group.range) to group.value
         }
     }

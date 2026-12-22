@@ -20,6 +20,8 @@ import me.kevinlot.lite.typescript.TsFile
 import me.kevinlot.lite.typescript.TsFileType
 import me.kevinlot.lite.typescript.angular.AngularListedReference
 import me.kevinlot.lite.typescript.angular.AngularMetadata
+import me.kevinlot.lite.typescript.lexer.TsTokens as T
+import me.kevinlot.lite.typescript.parser.TsElementTypes as E
 import me.kevinlot.lite.typescript.resolve.TsInheritance
 import me.kevinlot.lite.typescript.resolve.TsMemberKeyReference
 import me.kevinlot.lite.typescript.resolve.TsModuleReference
@@ -27,12 +29,12 @@ import me.kevinlot.lite.typescript.resolve.TsModules
 import me.kevinlot.lite.typescript.resolve.TsNameReference
 import me.kevinlot.lite.typescript.resolve.TsOverrideReference
 import me.kevinlot.lite.typescript.resolve.TsShorthandReference
-import me.kevinlot.lite.typescript.lexer.TsTokens as T
-import me.kevinlot.lite.typescript.parser.TsElementTypes as E
 
 open class TsElement(
     node: ASTNode,
-) : ASTWrapperPsiElement(node) {
+) : ASTWrapperPsiElement(
+    node,
+) {
     private companion object {
         val MODIFIER_TOKENS = TokenSet.orSet(TokenSet.create(T.SOFT_KEYWORD), T.KEYWORD_SET)
     }
@@ -41,13 +43,17 @@ open class TsElement(
     val initializer: PsiElement?
         get() = node.getChildren(null).dropWhile { it.elementType != T.EQ }.firstNotNullOfOrNull { it.psi as? TsElement }
 
-    val parameters: List<TsNamedDecl> get() = child(E.PARAMETER_LIST)?.children?.filterIsInstance<TsNamedDecl>().orEmpty()
+    val parameters: List<TsNamedDecl>
+        get() = child(E.PARAMETER_LIST)?.children?.filterIsInstance<TsNamedDecl>().orEmpty()
 
-    val type: IElementType get() = node.elementType
+    val type: IElementType
+        get() = node.elementType
 
-    val typeNode: PsiElement? get() = child(E.TYPE_ANNOTATION)?.let { a -> a.children.firstOrNull { it.node.elementType in E.TYPES } }
+    val typeNode: PsiElement?
+        get() = child(E.TYPE_ANNOTATION)?.let { a -> a.children.firstOrNull { it.node.elementType in E.TYPES } }
 
-    val typeParameters: List<TsNamedDecl> get() = child(E.TYPE_PARAMETER_LIST)?.children?.filterIsInstance<TsNamedDecl>().orEmpty()
+    val typeParameters: List<TsNamedDecl>
+        get() = child(E.TYPE_PARAMETER_LIST)?.children?.filterIsInstance<TsNamedDecl>().orEmpty()
 
     fun child(t: IElementType): PsiElement? = node.findChildByType(t)?.psi
 
@@ -60,8 +66,9 @@ open class TsElement(
 /** Every declaration with a name: its name is its first identifier-like direct token. */
 open class TsNamedDecl(
     node: ASTNode,
-) : TsElement(node),
-    PsiNameIdentifierOwner {
+) : TsElement(
+    node,
+), PsiNameIdentifierOwner {
     companion object {
         val NAME_TOKENS = TokenSet.create(T.IDENTIFIER, T.STRING, T.NUMBER, T.PRIVATE_NAME)
         val MEMBERS = TokenSet.create(E.PROPERTY, E.METHOD)
@@ -69,10 +76,14 @@ open class TsNamedDecl(
         fun unquote(s: String) = if (s.length >= 2 && (s[0] == '"' || s[0] == '\'')) s.substring(1, s.length - 1) else s
     }
 
-    val isDefault: Boolean get() = hasModifier("default")
+    val isDefault: Boolean
+        get() = hasModifier("default")
 
-    val isExported: Boolean get() = hasModifier("export")
-    val isStatic: Boolean get() = hasModifier("static")
+    val isExported: Boolean
+        get() = hasModifier("export")
+
+    val isStatic: Boolean
+        get() = hasModifier("static")
 
     override fun getName(): String? = nameIdentifier?.let { unquote(it.text) }
 
@@ -83,28 +94,26 @@ open class TsNamedDecl(
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
 
     /**
-     * Locals are searched in their function/block, private members in their class, type parameters in their
-     * owner, non-exported top-level declarations of a module in their file.
+     * Locals are searched in their function/block, private members in their class, type parameters in their owner, non-exported top-level
+     * declarations of a module in their file.
      */
     override fun getUseScope(): SearchScope {
         val local = when {
             type == E.TYPE_PARAMETER -> parent?.parent
             type == E.PARAMETER -> {
-                PsiTreeUtil.findFirstParent(
-                    this,
-                    true,
-                ) {
-                    it.node?.elementType in E.FUNCTIONS || it.node?.elementType == E.CATCH_CLAUSE
-                }
+                PsiTreeUtil.findFirstParent(this, true) { it.node?.elementType in E.FUNCTIONS || it.node?.elementType == E.CATCH_CLAUSE }
             }
             type in MEMBERS && (hasModifier("private") || nameIdentifier?.node?.elementType == T.PRIVATE_NAME) -> {
                 PsiTreeUtil.findFirstParent(this, true) { it.node?.elementType in E.CLASSES }
             }
             type in MEMBERS || type == E.ENUM_MEMBER -> null
             else -> {
-                PsiTreeUtil.findFirstParent(this, true) { it.node?.elementType in E.FUNCTIONS || it.node?.elementType == E.STATIC_BLOCK }
-                ?:
-                (containingFile as? TsFile)?.takeIf { isTopLevelPrivate(it) }
+                PsiTreeUtil.findFirstParent(
+                    this,
+                    true,
+                ) {
+                    it.node?.elementType in E.FUNCTIONS || it.node?.elementType == E.STATIC_BLOCK
+                } ?: (containingFile as? TsFile)?.takeIf { isTopLevelPrivate(it) }
             }
         }
         return localUseScope(local) ?: super.getUseScope()
@@ -135,17 +144,28 @@ open class TsNamedDecl(
 /** class, interface (members in CLASS_BODY / OBJECT_TYPE). */
 class TsClass(
     node: ASTNode,
-) : TsNamedDecl(node) {
-    val body: PsiElement? get() = child(E.CLASS_BODY) ?: child(E.OBJECT_TYPE)
-    val extendsClause: PsiElement? get() = child(E.EXTENDS_CLAUSE)
-    val isInterface: Boolean get() = type == E.INTERFACE_DECLARATION
-    val members: List<PsiElement> get() = body?.children?.filter { it is TsElement }.orEmpty()
+) : TsNamedDecl(
+    node,
+) {
+    val body: PsiElement?
+        get() = child(E.CLASS_BODY) ?: child(E.OBJECT_TYPE)
+
+    val extendsClause: PsiElement?
+        get() = child(E.EXTENDS_CLAUSE)
+
+    val isInterface: Boolean
+        get() = type == E.INTERFACE_DECLARATION
+
+    val members: List<PsiElement>
+        get() = body?.children?.filter { it is TsElement }.orEmpty()
 }
 
 /** function, method, arrow, function expression. */
 class TsFunction(
     node: ASTNode,
-) : TsNamedDecl(node) {
+) : TsNamedDecl(
+    node,
+) {
     /** Block body, or the expression of a concise arrow. */
     val body: PsiElement?
         get() {
@@ -156,17 +176,25 @@ class TsFunction(
                 ?.psi
                 ?.takeIf { it is TsElement && it.node.elementType != E.TYPE_ANNOTATION && it.node.elementType != E.PARAMETER_LIST }
         }
-    val isConstructor: Boolean get() = type == E.METHOD && name == "constructor"
-    val isGetter: Boolean get() = hasModifier("get")
 
-    val returnType: PsiElement? get() = typeNode
+    val isConstructor: Boolean
+        get() = type == E.METHOD && name == "constructor"
+
+    val isGetter: Boolean
+        get() = hasModifier("get")
+
+    val returnType: PsiElement?
+        get() = typeNode
 }
 
 /** `"./path"` after `from`, in `import("…")`, `require("…")`: navigates to the module file. */
 class TsModuleSpecifier(
     node: ASTNode,
-) : TsElement(node) {
-    val path: String get() = TsNamedDecl.unquote(text)
+) : TsElement(
+    node,
+) {
+    val path: String
+        get() = TsNamedDecl.unquote(text)
 
     override fun getReference(): PsiReference = TsModuleReference(this)
 }
@@ -174,9 +202,13 @@ class TsModuleSpecifier(
 /** `{ key: local }` in a destructuring pattern: `key` is a member of the destructured value. */
 class TsPropertyKey(
     node: ASTNode,
-) : TsElement(node) {
+) : TsElement(
+    node,
+) {
     override fun getReference(): PsiReference? {
-        return firstChild?.takeIf { it.node.elementType == T.IDENTIFIER }?.let { TsMemberKeyReference(this) }
+        return firstChild
+            ?.takeIf { it.node.elementType == T.IDENTIFIER }
+            ?.let { TsMemberKeyReference(this) }
     }
 }
 
@@ -190,7 +222,10 @@ class TsPsiFactory(
 
     fun identifier(name: String): PsiElement {
         val parsed = file("let $name;")
-        return PsiTreeUtil.findChildOfType(parsed, TsNamedDecl::class.java)?.nameIdentifier ?: throw IncorrectOperationException(name)
+        return PsiTreeUtil
+            .findChildOfType(parsed, TsNamedDecl::class.java)
+            ?.nameIdentifier
+            ?: throw IncorrectOperationException(name)
     }
 
     fun statement(text: String): PsiElement = file(text).firstChild
@@ -199,20 +234,36 @@ class TsPsiFactory(
 /** A name in an expression or a type, possibly qualified: `a.b.c` is REF(REF(REF(a).b).c). */
 class TsReferenceExpr(
     node: ASTNode,
-) : TsElement(node) {
+) : TsElement(
+    node,
+) {
     companion object {
         /** The names of the type language's own types: keywords where a type is named, never references. */
-        val BUILTIN_TYPES =
-            setOf("string", "number", "boolean", "bigint", "symbol", "object", "any", "unknown", "never", "undefined", "void")
+        val BUILTIN_TYPES = setOf(
+            "string",
+            "number",
+            "boolean",
+            "bigint",
+            "symbol",
+            "object",
+            "any",
+            "unknown",
+            "never",
+            "undefined",
+            "void",
+        )
 
         private val REF_NAMES = TokenSet.create(T.IDENTIFIER, T.PRIVATE_NAME)
     }
 
-    val nameElement: PsiElement? get() = node.getChildren(REF_NAMES).lastOrNull()?.psi
+    val nameElement: PsiElement?
+        get() = node.getChildren(REF_NAMES).lastOrNull()?.psi
 
-    val qualifier: PsiElement? get() = if (hasToken(T.DOT) || hasToken(T.QUEST_DOT)) firstChild?.takeIf { it is TsElement } else null
+    val qualifier: PsiElement?
+        get() = if (hasToken(T.DOT) || hasToken(T.QUEST_DOT)) firstChild?.takeIf { it is TsElement } else null
 
-    val referencedName: String? get() = nameElement?.text
+    val referencedName: String?
+        get() = nameElement?.text
 
     override fun getReference(): PsiReference? {
         val name = referencedName ?: return null
@@ -232,24 +283,35 @@ class TsReferenceExpr(
 /** `{ x }` in an object literal: declares property `x` and refers to the variable `x`. */
 class TsShorthandProperty(
     node: ASTNode,
-) : TsNamedDecl(node) {
+) : TsNamedDecl(
+    node,
+) {
     override fun getReference(): PsiReference? = nameIdentifier?.let { TsShorthandReference(this) }
 }
 
 /** `import { a as b }` / `export { a as b }`: the name bound (or exported) is the alias, else the name. */
 class TsSpecifier(
     node: ASTNode,
-) : TsNamedDecl(node) {
+) : TsNamedDecl(
+    node,
+) {
     private companion object {
         val SOFT_KEYWORDS = TokenSet.create(T.SOFT_KEYWORD)
     }
 
     /** The original name (in the other module for imports, in this one for local exports). */
-    val ref: TsReferenceExpr? get() = children.firstOrNull { it is TsReferenceExpr } as? TsReferenceExpr
-    val sourceName: String? get() = ref?.referencedName ?: node.findChildByType(T.STRING)?.text?.let(::unquote)
+    val ref: TsReferenceExpr?
+        get() = children.firstOrNull { it is TsReferenceExpr } as? TsReferenceExpr
+
+    val sourceName: String?
+        get() = ref?.referencedName ?: node.findChildByType(T.STRING)?.text?.let(::unquote)
+
     private val alias: PsiElement?
         get() {
-            val asToken = node.getChildren(SOFT_KEYWORDS).firstOrNull { it.text == "as" } ?: return null
+            val asToken = node
+                .getChildren(SOFT_KEYWORDS)
+                .firstOrNull { it.text == "as" }
+                ?: return null
             var n = asToken.treeNext
             while (n != null && (n.elementType == T.WHITE_SPACE || n.elementType in T.COMMENTS)) n = n.treeNext
             return n?.psi
@@ -261,8 +323,9 @@ class TsSpecifier(
 /** A literal; a string without `${…}` can hold another language (an Angular template). */
 class TsStringLiteral(
     node: ASTNode,
-) : TsElement(node),
-    PsiLanguageInjectionHost {
+) : TsElement(
+    node,
+), PsiLanguageInjectionHost {
     private companion object {
         val HOSTS = TokenSet.create(T.STRING, T.TEMPLATE_FULL)
     }
@@ -271,9 +334,9 @@ class TsStringLiteral(
 
     /** A string of `inputs: […]` in an Angular decorator names a member. */
     override fun getReference(): PsiReference? {
-        return AngularMetadata.listed(this)?.let { (member, range) ->
-            AngularListedReference(this, range, member)
-        }
+        return AngularMetadata
+            .listed(this)
+            ?.let { (member, range) -> AngularListedReference(this, range, member) }
     }
 
     override fun isValidHost(): Boolean = node.firstChildNode == node.lastChildNode && node.firstChildNode?.elementType in HOSTS
@@ -285,18 +348,39 @@ class TsStringLiteral(
 }
 
 object TsPsiFactoryImpl {
-    fun create(node: ASTNode): PsiElement = when (node.elementType) {
-        E.FUNCTION_DECLARATION, E.FUNCTION_EXPRESSION, E.ARROW_FUNCTION, E.METHOD -> TsFunction(node)
-        E.CLASS_DECLARATION, E.CLASS_EXPRESSION, E.INTERFACE_DECLARATION -> TsClass(node)
-        E.REFERENCE -> TsReferenceExpr(node)
-        E.SHORTHAND_PROPERTY -> TsShorthandProperty(node)
-        E.PROPERTY_KEY -> TsPropertyKey(node)
-        E.LITERAL, E.TEMPLATE_EXPRESSION -> TsStringLiteral(node)
-        E.MODULE_SPECIFIER -> TsModuleSpecifier(node)
-        E.IMPORT_SPECIFIER, E.EXPORT_SPECIFIER -> TsSpecifier(node)
-        E.VARIABLE, E.BINDING, E.PARAMETER, E.TYPE_PARAMETER, E.PROPERTY, E.PROPERTY_ASSIGNMENT, E.TYPE_ALIAS, E.ENUM_DECLARATION,
-        E.ENUM_MEMBER, E.NAMESPACE_DECLARATION, E.AMBIENT_MODULE, E.IMPORT_DEFAULT, E.IMPORT_NAMESPACE, E.IMPORT_EQUALS, E.EXPORT_STAR,
-        -> TsNamedDecl(node)
-        else -> TsElement(node)
+    fun create(node: ASTNode): PsiElement {
+        return when (node.elementType) {
+            E.FUNCTION_DECLARATION,
+            E.FUNCTION_EXPRESSION,
+            E.ARROW_FUNCTION,
+            E.METHOD -> TsFunction(node)
+            E.CLASS_DECLARATION,
+            E.CLASS_EXPRESSION,
+            E.INTERFACE_DECLARATION -> TsClass(node)
+            E.REFERENCE -> TsReferenceExpr(node)
+            E.SHORTHAND_PROPERTY -> TsShorthandProperty(node)
+            E.PROPERTY_KEY -> TsPropertyKey(node)
+            E.LITERAL,
+            E.TEMPLATE_EXPRESSION -> TsStringLiteral(node)
+            E.MODULE_SPECIFIER -> TsModuleSpecifier(node)
+            E.IMPORT_SPECIFIER,
+            E.EXPORT_SPECIFIER -> TsSpecifier(node)
+            E.VARIABLE,
+            E.BINDING,
+            E.PARAMETER,
+            E.TYPE_PARAMETER,
+            E.PROPERTY,
+            E.PROPERTY_ASSIGNMENT,
+            E.TYPE_ALIAS,
+            E.ENUM_DECLARATION,
+            E.ENUM_MEMBER,
+            E.NAMESPACE_DECLARATION,
+            E.AMBIENT_MODULE,
+            E.IMPORT_DEFAULT,
+            E.IMPORT_NAMESPACE,
+            E.IMPORT_EQUALS,
+            E.EXPORT_STAR -> TsNamedDecl(node)
+            else -> TsElement(node)
+        }
     }
 }

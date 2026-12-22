@@ -8,10 +8,10 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiManager
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import java.io.File
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
-import java.io.File
 
 /** The rename veto refuses only a file on disk out of the project content, or a library file. */
 @RunWith(JUnit4::class)
@@ -37,7 +37,9 @@ class LiteRenameVetoTest : BasePlatformTestCase() {
         val scratch = ScratchRootType.getInstance().createScratchFile(project, "lite-veto.txt", language, "s")!!
         try {
             val scratchFile = PsiManager.getInstance(project).findFile(scratch)!!
-            val light = PsiFileFactory.getInstance(project).createFileFromText("light.txt", PlainTextFileType.INSTANCE, "l")
+            val light = PsiFileFactory
+                .getInstance(project)
+                .createFileFromText("light.txt", PlainTextFileType.INSTANCE, "l")
             assertFalse("scratch", LiteRenameVeto().value(scratchFile))
             assertFalse("in memory", LiteRenameVeto().value(light))
         } finally {

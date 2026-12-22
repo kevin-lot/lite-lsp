@@ -8,17 +8,22 @@ import org.junit.runners.JUnit4
 @RunWith(JUnit4::class)
 class TsRenameTest : TsTestCase() {
     @Test
-    fun `commonjs renamed export`() = check(
-        "impl.js" to "function internal() {}\nmodule.exports = { <def>api: internal };",
-        "main.js" to "const { api } = require('./impl');\n<ref>api();",
-    )
+    fun `commonjs renamed export`() {
+        check(
+            "impl.js" to "function internal() {}\nmodule.exports = { <def>api: internal };",
+            "main.js" to "const { api } = require('./impl');\n<ref>api();",
+        )
+    }
 
     @Test
     fun `rename across import`() {
         myFixture.addFileToProject("util.ts", "export function helper() {}\n")
         val main = myFixture.addFileToProject("main.ts", "import { helper } from './util';\nhelper();\n")
         myFixture.configureFromTempProjectFile("util.ts")
-        myFixture.editor.caretModel.moveToOffset(myFixture.file.text.indexOf("helper") + 1)
+        myFixture
+            .editor
+            .caretModel
+            .moveToOffset(myFixture.file.text.indexOf("helper") + 1)
         myFixture.renameElementAtCaret("tool")
         assertEquals("import { tool } from './util';\ntool();\n", main.text)
     }

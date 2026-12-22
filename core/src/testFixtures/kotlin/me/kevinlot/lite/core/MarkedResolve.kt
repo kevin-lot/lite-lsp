@@ -12,8 +12,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 
 /**
- * Resolve tests with markers: `<ref>` marks the reference, `<def>` the name it resolves to. [fixture] opens the `<ref>` file.
- * [single]: the reference has one target, else `<def>` is one of them. [parses]: the `<ref>` file has no syntax error.
+ * Resolve tests with markers: `<ref>` marks the reference, `<def>` the name it resolves to. [fixture] opens the `<ref>` file. [single]: the
+ * reference has one target, else `<def>` is one of them. [parses]: the `<ref>` file has no syntax error.
  */
 class MarkedResolve(
     private val fixture: CodeInsightTestFixture,
@@ -26,9 +26,7 @@ class MarkedResolve(
         const val REF = "<ref>"
 
         fun describe(targets: List<PsiElement>): List<String> {
-            return targets.map {
-                "${(it as? PsiFile ?: it.containingFile)?.name}:${it.textOffset} ${it.text.take(40)}"
-            }
+            return targets.map { "${(it as? PsiFile ?: it.containingFile)?.name}:${it.textOffset} ${it.text.take(40)}" }
         }
 
         fun nameOffset(e: PsiElement) = (e as? PsiNameIdentifierOwner)?.nameIdentifier?.textOffset ?: e.textOffset
@@ -69,7 +67,10 @@ class MarkedResolve(
 
     /** The references of the innermost element whose reference covers `<ref>`. */
     private fun references(marked: Marked): List<PsiReference> {
-        val leaf = marked.file.findElementAt(marked.offset) ?: return emptyList()
+        val leaf = marked
+            .file
+            .findElementAt(marked.offset)
+            ?: return emptyList()
         return generateSequence(leaf) { it.parent }
             .takeWhile { it !is PsiFile }
             .map { e -> e.references.filter { it.rangeInElement.shiftRight(e.textRange.startOffset).containsOffset(marked.offset) } }
@@ -81,7 +82,10 @@ class MarkedResolve(
         val references = references(marked)
         if (references.isEmpty()) fail("no reference at <ref>")
         return references.flatMap { ref ->
-            (ref as? PsiPolyVariantReference)?.multiResolve(false)?.mapNotNull { it.element } ?: listOfNotNull(ref.resolve())
+            (ref as? PsiPolyVariantReference)
+                ?.multiResolve(false)
+                ?.mapNotNull { it.element }
+                ?: listOfNotNull(ref.resolve())
         }
     }
 
@@ -94,7 +98,11 @@ class MarkedResolve(
             other: String,
         ): Pair<String, Int>? {
             return sources.firstNotNullOfOrNull { (path, text) ->
-                text.replace(other, "").indexOf(marker).takeIf { it >= 0 }?.let { path to it }
+                text
+                    .replace(other, "")
+                    .indexOf(marker)
+                    .takeIf { it >= 0 }
+                    ?.let { path to it }
             }
         }
         val (path, offset) = marked(REF, DEF) ?: error("no <ref>")

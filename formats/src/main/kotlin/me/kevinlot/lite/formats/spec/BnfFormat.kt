@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats.spec
 
 import com.intellij.openapi.util.TextRange
+import java.util.regex.Pattern
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Format
@@ -11,16 +12,19 @@ import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.range
-import java.util.regex.Pattern
 
 /**
- * Grammar-Kit `.bnf`: a rule name → its `::=` line, also in `<<meta Name>>` and quoted attributes; a token → its `tokens` line.
- * A quoted token text (`'{'`) → the token that declares it. Names are local to the file.
+ * Grammar-Kit `.bnf`: a rule name → its `::=` line, also in `<<meta Name>>` and quoted attributes; a token → its `tokens` line. A quoted
+ * token text (`'{'`) → the token that declares it. Names are local to the file.
  */
-object Bnf : Format("Bnf", "Grammar-Kit BNF", "bnf") {
+object Bnf : Format(
+    "Bnf",
+    "Grammar-Kit BNF",
+    "bnf",
+) {
     /**
-     * `pin = 1`, `extends(".*Expr") = Expr`, `LBRACE = '{'`: the name before `=`, not `==` or `::=`. The `(…)` stops at the
-     * next `(`: else each name of `a(a(a(…` reads the line.
+     * `pin = 1`, `extends(".*Expr") = Expr`, `LBRACE = '{'`: the name before `=`, not `==` or `::=`. The `(…)` stops at the next `(`: else
+     * each name of `a(a(a(…` reads the line.
      */
     private const val KEY_AHEAD = """(?=[ \t]*(?:\([^()\n]*\))?[ \t]*=(?!=))"""
 
@@ -62,7 +66,9 @@ object Bnf : Format("Bnf", "Grammar-Kit BNF", "bnf") {
             text: CharSequence,
             fileName: String,
         ): Links {
-            val deadText = DEAD_TEXT.findAll(text).toList()
+            val deadText = DEAD_TEXT
+                .findAll(text)
+                .toList()
             val dead = Offsets(deadText.asSequence().map { it.range })
             val live = { offset: Int -> offset !in dead }
 
@@ -85,10 +91,18 @@ object Bnf : Format("Bnf", "Grammar-Kit BNF", "bnf") {
                         ?.let { (range, s) -> values += Decl(range, "value:$s") }
                 }
             }
-            val ruleNames = rules.map { it.key.removePrefix("rule:") }.toSet()
-            val tokenNames = tokens.map { it.key.removePrefix("token:") }.toSet()
-            val valueTexts = values.map { it.key.removePrefix("value:") }.toSet()
-            val declared = (rules + tokens + values).map { it.range.startOffset }.toSet()
+            val ruleNames = rules
+                .map { it.key.removePrefix("rule:") }
+                .toSet()
+            val tokenNames = tokens
+                .map { it.key.removePrefix("token:") }
+                .toSet()
+            val valueTexts = values
+                .map { it.key.removePrefix("value:") }
+                .toSet()
+            val declared = (rules + tokens + values)
+                .map { it.range.startOffset }
+                .toSet()
 
             // a bare name: a rule or a token, except attribute keys (`pin = 1`, `name = …`)
             val words = WORD
@@ -135,7 +149,10 @@ object Bnf : Format("Bnf", "Grammar-Kit BNF", "bnf") {
         deadText: List<MatchResult>,
         live: (Int) -> Boolean,
     ): IntRange? {
-        val open = TOKENS.findAll(text).firstOrNull { live(it.range.first) } ?: return null
+        val open = TOKENS
+            .findAll(text)
+            .firstOrNull { live(it.range.first) }
+            ?: return null
         var i = open.range.last + 1
         var dead = deadText.indexOfFirst { it.range.last >= i }
         while (i < text.length) {

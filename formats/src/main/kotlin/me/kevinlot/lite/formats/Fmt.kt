@@ -7,6 +7,7 @@ package me.kevinlot.lite.formats
 
 import com.intellij.execution.ui.ConsoleViewContentType
 import com.intellij.lang.Language
+import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
@@ -30,7 +31,6 @@ import com.intellij.psi.util.PsiTreeUtil
 import java.util.TreeMap
 import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.Pattern
-import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 
 internal fun range(
     base: Int,
@@ -48,8 +48,17 @@ abstract class Format(
     open val linker: Linker? = null
 
     /** Token kinds that may hold names (wrapped in PSI elements carrying references). */
-    open val nameCategories: Set<Cat> =
-        setOf(Cat.KEY, Cat.VARIABLE, Cat.TYPE, Cat.DECL, Cat.STRING, Cat.WORD, Cat.SECTION, Cat.FUNCTION, Cat.CONSTANT)
+    open val nameCategories: Set<Cat> = setOf(
+        Cat.KEY,
+        Cat.VARIABLE,
+        Cat.TYPE,
+        Cat.DECL,
+        Cat.STRING,
+        Cat.WORD,
+        Cat.SECTION,
+        Cat.FUNCTION,
+        Cat.CONSTANT,
+    )
 
     /** The shell scripts the format holds, as one [Cat.TEXT] token each (see Scripts.kt). */
     open val scripts: ScriptRules? = null
@@ -61,7 +70,9 @@ abstract class Format(
 
     /** The tokens of [nameCategories]. */
     val nameTokens: TokenSet by lazy {
-        val types = nameCategories.map(::token).toTypedArray()
+        val types = nameCategories
+            .map(::token)
+            .toTypedArray()
         TokenSet.create(*types)
     }
 
@@ -106,7 +117,9 @@ abstract class Linker {
         val dir = file.originalFile.virtualFile?.parent ?: return null
         val found = if (path.startsWith("/")) dir.fileSystem.findFileByPath(path) else dir.findFileByRelativePath(path)
         val vf = found ?: return null
-        return PsiManager.getInstance(file.project).findItem(vf)
+        return PsiManager
+            .getInstance(file.project)
+            .findItem(vf)
     }
 
     open fun scope(file: PsiFile): List<PsiFile> {
@@ -229,17 +242,26 @@ object Fmt {
         format: Format,
     ): List<VirtualFile> {
         val key = PROJECT_FILES.computeIfAbsent(format) { Key.create("lite.fmt.files.${it.id}") }
-        return CachedValuesManager.getManager(project).getCachedValue(project, key, {
-            val fileType = FMT_FILE_TYPES.getValue(format)
-            val scope = GlobalSearchScope.projectScope(project)
-            val files = FileTypeIndex.getFiles(fileType, scope)
-            val capped = files.sortedBy { it.path }.take(MAX_PROJECT_FILES)
-            CachedValueProvider.Result.create(
-                capped,
-                PsiModificationTracker.MODIFICATION_COUNT,
-                VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS,
+        return CachedValuesManager
+            .getManager(project)
+            .getCachedValue(
+                project,
+                key,
+                {
+                    val fileType = FMT_FILE_TYPES.getValue(format)
+                    val scope = GlobalSearchScope.projectScope(project)
+                    val files = FileTypeIndex.getFiles(fileType, scope)
+                    val capped = files
+                        .sortedBy { it.path }
+                        .take(MAX_PROJECT_FILES)
+                    CachedValueProvider.Result.create(
+                        capped,
+                        PsiModificationTracker.MODIFICATION_COUNT,
+                        VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS,
+                    )
+                },
+                false,
             )
-        }, false)
     }
 
     /** Declarations with the first key that has any, in the reference's file and its scope. */
@@ -248,7 +270,11 @@ object Fmt {
         ref: Ref,
     ): List<PsiElement> {
         val file = place.containingFile as? FmtFile ?: return emptyList()
-        file.format.linker?.resolve(file, ref)?.let { return it }
+        file
+            .format
+            .linker
+            ?.resolve(file, ref)
+            ?.let { return it }
         val scope = scope(file)
         for (key in ref.keys) {
             val found = declarations(scope, file.format, key)
@@ -308,15 +334,17 @@ internal class Offsets(
     operator fun contains(offset: Int): Boolean = ends.floorEntry(offset)?.let { offset <= it.value } == true
 }
 
-// Strings are matched run by run (`[^"\\]*+`), never character by character inside a repeated alternation: java.util.regex
-// recurses once per iteration of `(?:a|b)*`, and a 6000-character string then overflows the stack.
+// Strings are matched run by run (`[^"\\]*+`), never character by character inside a repeated alternation: java.util.regex recurses once
+// per iteration of `(?:a|b)*`, and a 6000-character string then overflows the stack.
 internal object R {
     const val BLOCK = """/\*[\s\S]*?(?:\*/|\z)"""
     const val DQ = """"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"?"""
 
     const val HASH = """#[^\n]*"""
-    const val NUMBER = """(?<![\w.])[-+]?(?:0[xX][0-9a-fA-F_]+|0[oO][0-7_]+|0[bB][01_]+|""" +
-        """(?:\d[\d_]*)?\.?\d[\d_]*(?:[eE][-+]?\d+)?)(?![\w])"""
+    const val NUMBER = (
+        """(?<![\w.])[-+]?(?:0[xX][0-9a-fA-F_]+|0[oO][0-7_]+|0[bB][01_]+|"""
+        + """(?:\d[\d_]*)?\.?\d[\d_]*(?:[eE][-+]?\d+)?)(?![\w])"""
+    )
     const val SLASH = """//[^\n]*"""
     const val SQ = """'[^'\\\n]*+(?:\\.[^'\\\n]*+)*+'?"""
 }
@@ -326,7 +354,9 @@ private class ByOffset<T>(
     items: List<T>,
     private val range: (T) -> TextRange,
 ) {
-    private val byStart = items.withIndex().groupByTo(TreeMap()) { range(it.value).startOffset }
+    private val byStart = items
+        .withIndex()
+        .groupByTo(TreeMap()) { range(it.value).startOffset }
 
     /** The items inside [outer], in the order of the list they come from. */
     fun within(outer: TextRange): List<T> {

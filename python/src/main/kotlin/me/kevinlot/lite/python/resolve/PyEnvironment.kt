@@ -16,6 +16,8 @@ import com.intellij.openapi.vfs.VirtualFileSystem
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.CachedValue
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import me.kevinlot.lite.core.KeptValue
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFiles
@@ -23,12 +25,10 @@ import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.ProjectLayout
 import me.kevinlot.lite.core.runTool
 import org.jetbrains.annotations.TestOnly
-import java.io.File
-import java.util.concurrent.ConcurrentHashMap
 
 /**
- * A Python project: its root ([LAYOUT]) and its interpreter libraries: the `site-packages` of the venv (`.venv`,
- * `venv`) and the standard library. Its source roots are not kept: a `src/` made after the load must count.
+ * A Python project: its root ([LAYOUT]) and its interpreter libraries: the `site-packages` of the venv (`.venv`, `venv`) and the standard
+ * library. Its source roots are not kept: a `src/` made after the load must count.
  */
 data class PyProjectEnv(
     val root: String,
@@ -38,7 +38,11 @@ data class PyProjectEnv(
 @Service(Service.Level.PROJECT)
 class PyEnvironments(
     project: Project,
-) : LiteEnvironments<PyProjectEnv>(project, "Python", "lite-python") {
+) : LiteEnvironments<PyProjectEnv>(
+    project,
+    "Python",
+    "lite-python",
+) {
     companion object {
         /** Python's project boundaries (same rule as every language, see [ProjectLayout]). */
         val LAYOUT = ProjectLayout(
@@ -57,8 +61,8 @@ class PyEnvironments(
         fun scopeOf(e: PsiElement) = LAYOUT.scopeOf(e, SCOPE, PyLibraryOracle)
 
         /**
-         * The standard library of the interpreter [venv] was made from, found from its `pyvenv.cfg` (`home`, `version_info`
-         * or `version`). The venv's own interpreter, a file of the project, never runs.
+         * The standard library of the interpreter [venv] was made from, found from its `pyvenv.cfg` (`home`, `version_info` or `version`).
+         * The venv's own interpreter, a file of the project, never runs.
          */
         internal fun venvStdlib(venv: File): String? {
             val config = (LiteFiles.readText(File(venv, "pyvenv.cfg")) ?: return null)
@@ -67,7 +71,11 @@ class PyEnvironments(
                 .filter { it.size == 2 }
                 .associate { it[0].trim() to it[1].trim() }
             val home = config["home"] ?: return null
-            val version = (config["version_info"] ?: config["version"])?.split('.')?.take(2)?.joinToString(".") ?: return null
+            val version = (config["version_info"] ?: config["version"])
+                ?.split('.')
+                ?.take(2)
+                ?.joinToString(".")
+                ?: return null
             val prefix = File(home).parentFile ?: return null
             return listOf(File(prefix, "lib/python$version"), File(prefix, "lib64/python$version"), File(home, "Lib"))
                 .firstOrNull { File(it, "os.py").isFile }
@@ -75,16 +83,22 @@ class PyEnvironments(
         }
 
         /**
-         * The standard library of the system's `python3`. It runs isolated (`-I`: the current folder and the `PYTHON*`
-         * variables are left out) in the temporary folder, so no file of a project can run.
+         * The standard library of the system's `python3`. It runs isolated (`-I`: the current folder and the `PYTHON*` variables are left
+         * out) in the temporary folder, so no file of a project can run.
          */
         private fun findSystemStdlib(): String? {
-            val python = PathEnvironmentVariableUtil.findFirst("python3")?.toString() ?: return null
+            val python = PathEnvironmentVariableUtil
+                .findFirst("python3")
+                ?.toString()
+                ?: return null
             val tempDir = System.getProperty("java.io.tmpdir")
             val command = GeneralCommandLine(python, "-I", "-c", "import sysconfig; print(sysconfig.get_paths()['stdlib'])")
                 .withWorkDirectory(tempDir)
             val out = runTool(command, 20_000)
-            return out.stdout.trim().takeIf { out.exitCode == 0 && File(it, "os.py").isFile }
+            return out
+                .stdout
+                .trim()
+                .takeIf { out.exitCode == 0 && File(it, "os.py").isFile }
         }
 
         /**
@@ -131,8 +145,12 @@ class PyEnvironments(
     /** Reads the project at [key]: its venv and the standard library. */
     override fun read(key: String): PyProjectEnv? {
         if (key in fixed) return null
-        val venv = listOf(".venv", "venv", "env").map { File(key, it) }.firstOrNull { File(it, "pyvenv.cfg").isFile }
-        val site = venv?.let(::sitePackages).orEmpty()
+        val venv = listOf(".venv", "venv", "env")
+            .map { File(key, it) }
+            .firstOrNull { File(it, "pyvenv.cfg").isFile }
+        val site = venv
+            ?.let(::sitePackages)
+            .orEmpty()
         val stdlib = venv?.let(::venvStdlib) ?: systemStdlib.get(::findSystemStdlib)
         LOG.info("lite: python project $key, venv=${venv?.name}, stdlib=$stdlib, ${site.size} site-packages")
         val libraries = site.map { it.path } + listOfNotNull(stdlib)
@@ -143,7 +161,9 @@ class PyEnvironments(
     fun rootsFor(file: VirtualFile?): List<String> {
         file ?: return emptyList()
         val root = projectRoot(file) ?: return emptyList()
-        val libraries = loaded[root]?.libraryRoots.orEmpty()
+        val libraries = loaded[root]
+            ?.libraryRoots
+            .orEmpty()
         return sourceRoots(root, file.fileSystem) + libraries
     }
 
@@ -170,7 +190,10 @@ class PyEnvironments(
 class PyLibraryRootsProvider : AdditionalLibraryRootsProvider() {
     override fun getAdditionalProjectLibraries(project: Project): Collection<SyntheticLibrary> {
         val fs = LocalFileSystem.getInstance()
-        val roots = PyEnvironments.getInstance(project).libraryPaths().mapNotNull { fs.findFileByPath(it) }
+        val roots = PyEnvironments
+            .getInstance(project)
+            .libraryPaths()
+            .mapNotNull { fs.findFileByPath(it) }
         val library = LiteLibrary.of("Python interpreter", roots)
         return listOfNotNull(library)
     }

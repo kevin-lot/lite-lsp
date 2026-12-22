@@ -5,7 +5,7 @@ How to build, test and release Lite.
 ## Commands
 
 ```
-./gradlew test                       # core and every language
+./gradlew test                       # core and every language, one test JVM at a time
 ./gradlew buildPlugin                # build/distributions/lite-<version>.zip
 ./gradlew runIde                     # sandbox IDE
 mise run local:check                 # the tests and the build: the same as the CI

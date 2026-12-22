@@ -4,17 +4,19 @@ import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import java.io.File
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
-import java.io.File
 
 @RunWith(JUnit4::class)
 class KtParserTest : BasePlatformTestCase() {
     @Test
-    fun `an empty file parses`() = listOf("Empty.kt", "empty.gradle.kts").forEach { name ->
-        val file = myFixture.configureByText(name, "")
-        assertNull(name, com.intellij.psi.util.PsiTreeUtil.findChildOfType(file, com.intellij.psi.PsiErrorElement::class.java))
+    fun `an empty file parses`() {
+        listOf("Empty.kt", "empty.gradle.kts").forEach { name ->
+            val file = myFixture.configureByText(name, "")
+            assertNull(name, com.intellij.psi.util.PsiTreeUtil.findChildOfType(file, com.intellij.psi.PsiErrorElement::class.java))
+        }
     }
 
     @Test
@@ -31,9 +33,11 @@ class KtParserTest : BasePlatformTestCase() {
     }
 
     private fun errors(file: PsiFile): List<String> {
-        return PsiTreeUtil.findChildrenOfType(file, PsiErrorElement::class.java).map { err ->
-            val line = file.text.substring(0, err.textOffset).count { it == '\n' } + 1
-            "${file.name}:$line ${err.errorDescription}"
-        }
+        return PsiTreeUtil
+            .findChildrenOfType(file, PsiErrorElement::class.java)
+            .map { err ->
+                val line = file.text.substring(0, err.textOffset).count { it == '\n' } + 1
+                "${file.name}:$line ${err.errorDescription}"
+            }
     }
 }

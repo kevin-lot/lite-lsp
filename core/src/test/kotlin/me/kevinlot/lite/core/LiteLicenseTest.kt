@@ -1,8 +1,8 @@
 package me.kevinlot.lite.core
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.io.File
 
 /** The licenses of the imported code: MIT and Apache 2.0 ask for them in every copy. */
 class LiteLicenseTest {

@@ -2,17 +2,17 @@ package me.kevinlot.lite.rust
 
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import me.kevinlot.lite.core.LiteEnvironments
-import me.kevinlot.lite.rust.cargo.CargoProjects
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
 import java.io.File
 import java.util.Collections
 import java.util.logging.Handler
 import java.util.logging.LogRecord
 import java.util.logging.Logger
 import kotlin.io.path.createTempDirectory
+import me.kevinlot.lite.core.LiteEnvironments
+import me.kevinlot.lite.rust.cargo.CargoProjects
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** Code of an opened project must not run: each test fails while its flaw is there. */
 @RunWith(JUnit4::class)
@@ -40,12 +40,17 @@ class RsSecurityTest : BasePlatformTestCase() {
         val log = Logger.getLogger("")
         log.addHandler(handler)
         try {
-            File(root, "Cargo.toml").writeText(
-                "[package]\nname = \"p\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n" +
-                    "[dependencies]\nx = { git = \"https://lite:$FAKE_TOKEN@127.0.0.1:9/x.git\" }\n",
-            )
-            File(root, "src/lib.rs").apply { parentFile.mkdirs() }.writeText("")
-            val run = CargoProjects::class.java.getDeclaredMethod("runCargoMetadata", String::class.java)
+            File(root, "Cargo.toml")
+                .writeText(
+                    "[package]\nname = \"p\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n"
+                    + "[dependencies]\nx = { git = \"https://lite:$FAKE_TOKEN@127.0.0.1:9/x.git\" }\n",
+                )
+            File(root, "src/lib.rs")
+                .apply { parentFile.mkdirs() }
+                .writeText("")
+            val run = CargoProjects::class
+                .java
+                .getDeclaredMethod("runCargoMetadata", String::class.java)
             run.isAccessible = true
             run.invoke(CargoProjects.getInstance(project), root.path)
             assertTrue("cargo failed without a log line", logged.any { "cargo metadata" in it })
@@ -79,9 +84,15 @@ class RsSecurityTest : BasePlatformTestCase() {
                 setExecutable(true)
             }
             File(root, "Cargo.toml").writeText("[package]\nname = \"p\"\nversion = \"0.1.0\"\nedition = \"2021\"\n")
-            File(root, "src/main.rs").apply { parentFile.mkdirs() }.writeText("fn main() {}\n")
-            File(root, ".cargo/config.toml").apply { parentFile.mkdirs() }.writeText("[build]\n$key = \"${tool.path}\"\n")
-            val load = LiteEnvironments::class.java.getDeclaredMethod("load", String::class.java)
+            File(root, "src/main.rs")
+                .apply { parentFile.mkdirs() }
+                .writeText("fn main() {}\n")
+            File(root, ".cargo/config.toml")
+                .apply { parentFile.mkdirs() }
+                .writeText("[build]\n$key = \"${tool.path}\"\n")
+            val load = LiteEnvironments::class
+                .java
+                .getDeclaredMethod("load", String::class.java)
             load.isAccessible = true
             load.invoke(CargoProjects.getInstance(project), File(root, "Cargo.toml").path)
             assertFalse("the project's $key ran", marker.isFile)

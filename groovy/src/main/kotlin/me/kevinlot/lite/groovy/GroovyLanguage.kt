@@ -11,25 +11,29 @@ import me.kevinlot.lite.core.LiteParserDefinition
 import me.kevinlot.lite.groovy.upstream.lexer.GroovyLexer
 import me.kevinlot.lite.groovy.upstream.lexer.GroovyTokenTypes
 import me.kevinlot.lite.groovy.upstream.parser.GroovyParser
-import me.kevinlot.lite.groovy.upstream.psi.GroovyTokenSets
 import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
+import me.kevinlot.lite.groovy.upstream.psi.GroovyTokenSets
 
 class GroovyFile(
     viewProvider: FileViewProvider,
-) : LiteFile(viewProvider, GroovyLanguage, GroovyFileType, "Groovy file")
+) : LiteFile(
+    viewProvider,
+    GroovyLanguage,
+    GroovyFileType,
+    "Groovy file",
+)
 
 /** The lexer and parser imported from intellij-community (`tools/import_groovy.py`); the PSI is [GroovyPsi]. */
-class GroovyParserDefinition :
-    LiteParserDefinition(
-        comments = COMMENTS,
-        element = GroovyPsi::create,
-        file = ::GroovyFile,
-        fileNode = FILE,
-        lexer = ::GroovyLexer,
-        parser = ::GroovyParser,
-        strings = GroovyTokenSets.STRING_LITERALS,
-        whitespaces = WHITESPACES,
-    ) {
+class GroovyParserDefinition : LiteParserDefinition(
+    comments = COMMENTS,
+    element = GroovyPsi::create,
+    file = ::GroovyFile,
+    fileNode = FILE,
+    lexer = ::GroovyLexer,
+    parser = ::GroovyParser,
+    strings = GroovyTokenSets.STRING_LITERALS,
+    whitespaces = WHITESPACES,
+) {
     companion object {
         val FILE = IFileElementType("LITE_GROOVY_FILE", GroovyLanguage)
         val COMMENTS: TokenSet = TokenSet.create(
@@ -52,7 +56,9 @@ object GroovyFileType : LiteFileType(
 )
 
 /** Groovy 2 to 5: scripts, classes, Gradle build scripts and Jenkins pipelines are one language. */
-object GroovyLanguage : Language("LiteGroovy") {
+object GroovyLanguage : Language(
+    "LiteGroovy",
+) {
     override fun getDisplayName(): String = "Groovy"
 
     private fun readResolve(): Any = GroovyLanguage
@@ -74,7 +80,9 @@ object GroovyTokens {
     )
     val NUMBERS: TokenSet = TokenSet.create(G.NUM_INT, G.NUM_LONG, G.NUM_BIG_INT, G.NUM_BIG_DECIMAL, G.NUM_FLOAT, G.NUM_DOUBLE)
 
-    /** The name of a declaration: an identifier, a contextual keyword (`def var`, `def record`) or a string (`def "spock style name"()`). */
+    /**
+     * The name of a declaration: an identifier, a contextual keyword (`def var`, `def record`) or a string (`def "spock style name"()`).
+     */
     val NAMES: TokenSet = TokenSet.orSet(TokenSet.create(G.IDENTIFIER), GroovyTokenSets.CONTEXTUAL_KEYWORDS, STRINGS)
 
     /** The name after `.`: also a keyword (`a.class`) or a string (`map.'b'`). */

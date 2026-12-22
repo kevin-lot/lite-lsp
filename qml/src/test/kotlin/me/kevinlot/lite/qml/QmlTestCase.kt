@@ -8,8 +8,7 @@ import me.kevinlot.lite.qml.resolve.QmlEnvironment
 
 /** What the tests of the module share: how they read their files, resolve and parse. */
 abstract class QmlTestCase : BasePlatformTestCase() {
-    protected val document =
-        """
+    protected val document = """
         import QtQuick
         Item {
           id: root
@@ -21,15 +20,20 @@ abstract class QmlTestCase : BasePlatformTestCase() {
           Layout.fillWidth: true
           width: 1
         }
-        """.trimIndent()
+        """
+        .trimIndent()
 
-    protected val hasQt get() = QmlEnvironment.importPaths.any { it.findChild("builtins.qmltypes") != null }
+    protected val hasQt
+        get() = QmlEnvironment.importPaths.any { it.findChild("builtins.qmltypes") != null }
 
-    protected val resolve get() = MarkedResolve(myFixture, parses = true)
+    protected val resolve
+        get() = MarkedResolve(myFixture, parses = true)
 
     override fun setUp() {
         super.setUp()
-        QmlEnvironment.importPaths.forEach { VfsRootAccess.allowRootAccess(testRootDisposable, it.path) }
+        QmlEnvironment
+            .importPaths
+            .forEach { VfsRootAccess.allowRootAccess(testRootDisposable, it.path) }
     }
 
     protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)

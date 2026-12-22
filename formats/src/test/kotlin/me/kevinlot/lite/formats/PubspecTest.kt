@@ -60,7 +60,10 @@ class PubspecTest : FmtTestCase() {
 
     @Test
     fun `what is no path`() {
-        val paths = Fmt.links(myFixture.configureByText("pubspec.yaml", pubspec.trimIndent())).paths.map { it.path }
+        val paths = Fmt
+            .links(myFixture.configureByText("pubspec.yaml", pubspec.trimIndent()))
+            .paths
+            .map { it.path }
         assertEquals(
             listOf(
                 "packages/shapes",

@@ -20,7 +20,8 @@ class DartDirective(
     private val show: Set<String>,
     private val hide: Set<String>,
 ) {
-    val isRestricted: Boolean get() = show.isNotEmpty() || hide.isNotEmpty()
+    val isRestricted: Boolean
+        get() = show.isNotEmpty() || hide.isNotEmpty()
 
     fun allows(name: String): Boolean = (show.isEmpty() || name in show) && name !in hide
 }
@@ -64,7 +65,9 @@ object DartLibraries {
                 .findAll(file.text)
                 .map { m ->
                     val tail = m.groupValues[4]
-                    val names = COMBINATOR.findAll(tail).groupBy({ it.groupValues[1] }, { it.groupValues[2].split(',').map(String::trim) })
+                    val names = COMBINATOR
+                        .findAll(tail)
+                        .groupBy({ it.groupValues[1] }, { it.groupValues[2].split(',').map(String::trim) })
                     DartDirective(
                         m.groupValues[1],
                         m.groupValues[3],
@@ -102,7 +105,10 @@ object DartLibraries {
             .filter { it.kind == "import" && it.prefix == prefix && it.allows(name) }
             .mapNotNull { resolveUri(owner, it.uri) }
         val core = listOfNotNull(resolveUri(owner, "dart:core").takeIf { prefix == null })
-        return (imports + core).distinct().flatMap { exported(it, name) }.distinct()
+        return (imports + core)
+            .distinct()
+            .flatMap { exported(it, name) }
+            .distinct()
     }
 
     /** The files of the library [file] is part of: the library file first, then its parts. */
@@ -111,13 +117,15 @@ object DartLibraries {
             file,
             LIBRARY,
         ) {
-            val uri = PART_OF.find(file.text)?.groupValues?.get(2)
-            val owner = uri?.let {
-                it.takeIf(String::isNotEmpty)?.let { written -> resolveUri(file, written) } ?: siblingOwner(file)
-            }
-            ?:
-            file
-            val parts = directives(owner).filter { it.kind == "part" }.mapNotNull { resolveUri(owner, it.uri) }
+            val uri = PART_OF
+                .find(file.text)
+                ?.groupValues
+                ?.get(2)
+            val owner = uri?.let { it.takeIf(String::isNotEmpty)?.let { written -> resolveUri(file, written) } ?: siblingOwner(file) }
+                ?: file
+            val parts = directives(owner)
+                .filter { it.kind == "part" }
+                .mapNotNull { resolveUri(owner, it.uri) }
             CachedValueProvider.Result.create((listOf(owner) + parts + file).distinct(), PsiModificationTracker.MODIFICATION_COUNT)
         }
     }
@@ -145,9 +153,7 @@ object DartLibraries {
             uri.startsWith("dart:") -> DartPackages.sdkLibrary(context, uri.removePrefix("dart:"))
             uri.startsWith("package:") -> DartPackages.packageFile(context, uri.removePrefix("package:"))
             else -> file.parent?.findFileByRelativePath(uri)
-        }
-        ?:
-        return null
+        } ?: return null
         return PsiManager.getInstance(context.project).findFile(target) as? DartFile
     }
 
@@ -157,21 +163,23 @@ object DartLibraries {
             file,
             TOP_LEVEL,
         ) {
-            val names = file.children.flatMap { declaration ->
-                when (declaration.elementType) {
-                    T.VAR_DECLARATION_LIST -> DartResolver.variables(declaration)
-                    in CONTAINERS -> listOfNotNull(declaration.child(T.COMPONENT_NAME) as? DartName)
-                    T.EXTENSION_DECLARATION -> listOfNotNull(declaration.child(T.ID) as? DartName)
-                    else -> emptyList()
+            val names = file
+                .children
+                .flatMap { declaration ->
+                    when (declaration.elementType) {
+                        T.VAR_DECLARATION_LIST -> DartResolver.variables(declaration)
+                        in CONTAINERS -> listOfNotNull(declaration.child(T.COMPONENT_NAME) as? DartName)
+                        T.EXTENSION_DECLARATION -> listOfNotNull(declaration.child(T.ID) as? DartName)
+                        else -> emptyList()
+                    }
                 }
-            }
             CachedValueProvider.Result.create(names.groupBy { it.name }, file)
         }
     }
 
     /**
-     * The libraries [file] gives to who imports it: itself and what it exports, each with the chains of exports leading to it.
-     * A library is often reached twice (`export 'a.dart' show A;` and, further, a plain `export 'a.dart';`): a name passes when one chain lets it.
+     * The libraries [file] gives to who imports it: itself and what it exports, each with the chains of exports leading to it. A library is
+     * often reached twice (`export 'a.dart' show A;` and, further, a plain `export 'a.dart';`): a name passes when one chain lets it.
      */
     private fun exports(file: DartFile): Map<DartFile, List<List<DartDirective>>> {
         return CachedValuesManager.getCachedValue(
@@ -188,11 +196,13 @@ object DartLibraries {
                 // an open chain makes the others useless; a few restricted ones are kept, which also ends a cycle of exports
                 if (chains.any { it.isEmpty() } || chains.size >= MAX_CHAINS) return
                 chains += chain
-                directives(library).filter { it.kind == "export" }.forEach { export ->
-                    resolveUri(library, export.uri)?.let { target ->
-                        visit(target, chain + listOfNotNull(export.takeIf { it.isRestricted }))
+                directives(library)
+                    .filter { it.kind == "export" }
+                    .forEach { export ->
+                        resolveUri(library, export.uri)?.let { target ->
+                            visit(target, chain + listOfNotNull(export.takeIf { it.isRestricted }))
+                        }
                     }
-                }
             }
             visit(file, emptyList())
             CachedValueProvider.Result.create(

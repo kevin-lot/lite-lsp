@@ -43,8 +43,8 @@ interface LiteHierarchy {
     ): List<PsiElement>
 
     /**
-     * The declaration at the top of the override chain of [member] in the project's own files, or [member] itself: a
-     * rename never starts from a library member (a `.d.ts` of `node_modules`, a venv), which is often writable.
+     * The declaration at the top of the override chain of [member] in the project's own files, or [member] itself: a rename never starts
+     * from a library member (a `.d.ts` of `node_modules`, a venv), which is often writable.
      */
     fun root(member: PsiElement): PsiElement {
         val seen = HashSet<PsiElement>()
@@ -55,7 +55,9 @@ interface LiteHierarchy {
 /** Go to Implementation: the subtypes of a type, the overrides of a member. */
 abstract class LiteImplementationSearcher(
     private val hierarchy: LiteHierarchy,
-) : QueryExecutorBase<PsiElement, DefinitionsScopedSearch.SearchParameters>(true) {
+) : QueryExecutorBase<PsiElement, DefinitionsScopedSearch.SearchParameters>(
+    true,
+) {
     override fun processQuery(
         parameters: DefinitionsScopedSearch.SearchParameters,
         consumer: Processor<in PsiElement>,
@@ -76,12 +78,15 @@ abstract class LiteOverrideRenameProcessor(
         newName: String,
         allRenames: MutableMap<PsiElement, String>,
     ) {
-        hierarchy.overriders(element, element.useScope).filter(LiteHierarchy::isOwn).forEach { allRenames[it] = newName }
+        hierarchy
+            .overriders(element, element.useScope)
+            .filter(LiteHierarchy::isOwn)
+            .forEach { allRenames[it] = newName }
     }
 
     /**
-     * The top of the chain, from [element] when it is the project's own. The top can be a library member (a venv).
-     * Then the rename starts from the project's member at the caret, or does not start: no library file changes.
+     * The top of the chain, from [element] when it is the project's own. The top can be a library member (a venv). Then the rename starts
+     * from the project's member at the caret, or does not start: no library file changes.
      */
     override fun substituteElementToRename(
         element: PsiElement,
@@ -95,7 +100,10 @@ abstract class LiteOverrideRenameProcessor(
     /** The project's own member whose name holds the caret of [editor]. */
     private fun memberAtCaret(editor: Editor): PsiElement? {
         val project = editor.project ?: return null
-        val file = PsiDocumentManager.getInstance(project).getPsiFile(editor.document) ?: return null
+        val file = PsiDocumentManager
+            .getInstance(project)
+            .getPsiFile(editor.document)
+            ?: return null
         val leaf = file.findElementAt(editor.caretModel.offset) ?: return null
         return generateSequence(leaf) { it.parent }
             .takeWhile { it !is PsiFile }

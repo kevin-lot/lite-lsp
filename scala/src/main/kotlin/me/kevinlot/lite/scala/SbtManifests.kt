@@ -12,7 +12,9 @@ class SbtManifests : BuildManifests() {
 
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {
         val dir = manifest.parent
-        return LiteModuleRoots.sourceSets(dir, setOf("scala", "java")) +
-            ModuleRoots(excluded = dir.dirs("target", "project/target", "project/project", ".bsp", ".bloop", ".metals"))
+        return (
+            LiteModuleRoots.sourceSets(dir, setOf("scala", "java"))
+            + ModuleRoots(excluded = dir.dirs("target", "project/target", "project/project", ".bsp", ".bloop", ".metals"))
+        )
     }
 }

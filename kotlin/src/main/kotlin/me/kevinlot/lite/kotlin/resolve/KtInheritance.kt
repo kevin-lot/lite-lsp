@@ -26,12 +26,17 @@ import me.kevinlot.lite.kotlin.types.KtTypes
 import me.kevinlot.lite.kotlin.upstream.lexer.KtTokens
 import me.kevinlot.lite.kotlin.upstream.parser.KtNodeTypes as N
 
-class KtImplementationSearcher : LiteImplementationSearcher(KtInheritance)
+class KtImplementationSearcher : LiteImplementationSearcher(
+    KtInheritance,
+)
 
 /** The name of an `override` member points to the member it overrides: usages and rename of the base reach it. */
 class KtOverrideReference(
     element: KtNamedDeclaration,
-) : LiteReference<KtNamedDeclaration>(element, { element.nameIdentifier }) {
+) : LiteReference<KtNamedDeclaration>(
+    element,
+    { element.nameIdentifier },
+) {
     override fun renameIdentifier(
         nameToken: PsiElement,
         newName: String,
@@ -40,7 +45,9 @@ class KtOverrideReference(
     override fun resolveTargets(): List<PsiElement> = KtInheritance.overridden(element)
 }
 
-class KtOverrideRenameProcessor : LiteOverrideRenameProcessor(KtInheritance)
+class KtOverrideRenameProcessor : LiteOverrideRenameProcessor(
+    KtInheritance,
+)
 
 /** Supertypes and overrides, both ways: an `override` to what it overrides, a type or member to its implementations. */
 object KtInheritance : LiteHierarchy {
@@ -70,9 +77,9 @@ object KtInheritance : LiteHierarchy {
         val name = (member as? PsiNamedElement)?.name ?: return emptyList()
         val owner = ownerOf(member) ?: return emptyList()
         val names = listOf(name) + accessorProperty(member)
-        return subtypes(owner, scope).flatMap(::members).filter {
-            it.name in names && it.hasModifier(KtTokens.OVERRIDE_KEYWORD) && sameKind(it, member) && arity(it) == arity(member)
-        }
+        return subtypes(owner, scope)
+            .flatMap(::members)
+            .filter { it.name in names && it.hasModifier(KtTokens.OVERRIDE_KEYWORD) && sameKind(it, member) && arity(it) == arity(member) }
     }
 
     /** Class or object whose body (or primary constructor) declares [member]. */
@@ -92,10 +99,12 @@ object KtInheritance : LiteHierarchy {
             .map { name.removePrefix(it).replaceFirstChar(Char::lowercaseChar) }
     }
 
-    private fun arity(member: PsiElement): Int = when (member) {
-        is KtFunction -> member.valueParameters.size
-        is PsiMethod -> member.parameterList.parametersCount
-        else -> 0
+    private fun arity(member: PsiElement): Int {
+        return when (member) {
+            is KtFunction -> member.valueParameters.size
+            is PsiMethod -> member.parameterList.parametersCount
+            else -> 0
+        }
     }
 
     private fun declared(
@@ -129,10 +138,13 @@ object KtInheritance : LiteHierarchy {
         return owner.takeIf { ref.parent?.parent in superTypeReferences(owner) }
     }
 
-    private fun members(owner: KtNamedDeclaration): List<KtNamedDeclaration> = when (owner) {
-        is KtClass -> owner.body?.childrenOf<KtNamedDeclaration>().orEmpty() + owner.primaryConstructorParameters.filter { it.isProperty }
-        is KtObjectDeclaration -> owner.body?.childrenOf<KtNamedDeclaration>().orEmpty()
-        else -> emptyList()
+    private fun members(owner: KtNamedDeclaration): List<KtNamedDeclaration> {
+        return when (owner) {
+            is KtClass ->
+                owner.body?.childrenOf<KtNamedDeclaration>().orEmpty() + owner.primaryConstructorParameters.filter { it.isProperty }
+            is KtObjectDeclaration -> owner.body?.childrenOf<KtNamedDeclaration>().orEmpty()
+            else -> emptyList()
+        }
     }
 
     private fun sameKind(
@@ -150,15 +162,20 @@ object KtInheritance : LiteHierarchy {
         val found = LinkedHashSet<KtNamedDeclaration>()
         val queue = ArrayDeque(listOf(type))
         while (queue.isNotEmpty()) {
-            val direct = ReferencesSearch.search(queue.removeFirst(), scope).findAll().mapNotNull { inheritorAt(it.element) }
+            val direct = ReferencesSearch
+                .search(queue.removeFirst(), scope)
+                .findAll()
+                .mapNotNull { inheritorAt(it.element) }
             queue += direct.filter(found::add)
         }
         return found.toList()
     }
 
-    private fun superTypeReferences(owner: PsiElement?): List<KtElement> = when (owner) {
-        is KtClass -> owner.superTypeReferences
-        is KtObjectDeclaration -> owner.superTypeReferences
-        else -> emptyList()
+    private fun superTypeReferences(owner: PsiElement?): List<KtElement> {
+        return when (owner) {
+            is KtClass -> owner.superTypeReferences
+            is KtObjectDeclaration -> owner.superTypeReferences
+            else -> emptyList()
+        }
     }
 }

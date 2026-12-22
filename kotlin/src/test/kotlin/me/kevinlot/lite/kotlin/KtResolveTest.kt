@@ -14,11 +14,13 @@ import org.junit.runners.JUnit4
 /** `<ref>` marks the reference, `<def>` the expected target name (Kotlin or Java file). */
 @RunWith(JUnit4::class)
 class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
-    private val shapes =
-        "sealed interface Shape\nclass Circle(val r: Int) : Shape { fun <def>area() = r }\n" +
-            "class Square(val s: Int) : Shape { fun area() = s }\n"
+    private val shapes = (
+        "sealed interface Shape\nclass Circle(val r: Int) : Shape { fun <def>area() = r }\n"
+        + "class Square(val s: Int) : Shape { fun area() = s }\n"
+    )
 
-    private val resolve get() = MarkedResolve(myFixture)
+    private val resolve
+        get() = MarkedResolve(myFixture)
 
     @Test
     fun `apply receiver`() = one("class A { var <def>p = 1 } fun f() = A().apply { <ref>p = 2 }")
@@ -27,9 +29,9 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     fun `catch parameter`() = one("fun f() { try {} catch (<def>e: Exception) { <ref>e } }")
 
     @Test
-    fun `chained call with inferred type`() = one(
-        "class B { fun <def>done() {} } class A { fun next() = B() } fun f() { A().next().<ref>done() }",
-    )
+    fun `chained call with inferred type`() {
+        one("class B { fun <def>done() {} } class A { fun next() = B() } fun f() { A().next().<ref>done() }")
+    }
 
     @Test
     fun `class constructor`() = one("class <def>A; fun f() = <ref>A()")
@@ -54,9 +56,9 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         val main = myFixture.addFileToProject("src/main.kt", "fun f() = shout()")
 
         fun targets(): List<com.intellij.psi.PsiElement> {
-            return (main.findReferenceAt(main.text.indexOf("shout")) as PsiPolyVariantReference).multiResolve(false).mapNotNull {
-                it.element
-            }
+            return (main.findReferenceAt(main.text.indexOf("shout")) as PsiPolyVariantReference)
+                .multiResolve(false)
+                .mapNotNull { it.element }
         }
         assertEmpty(targets())
         myFixture.addFileToProject("src/text.kt", "package kotlin.text\nfun shout() = 1")
@@ -64,9 +66,12 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
-    fun `destructured data class component type`() = one(
-        "class R { val <def>p = 1 } data class Out(val r: R, val msg: String) fun g() = Out(R(), \"\") fun f() { val (r, m) = g(); r.<ref>p }",
-    )
+    fun `destructured data class component type`() {
+        one(
+            "class R { val <def>p = 1 } data class Out(val r: R, val msg: String) fun g() = Out(R(), \"\") fun f() { val (r, m) = g(); "
+            + "r.<ref>p }",
+        )
+    }
 
     @Test
     fun `destructuring`() = one("fun f(p: Pair<Int, Int>) { val (<def>a, b) = p; <ref>a }")
@@ -75,16 +80,21 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     fun `enum entry`() = one("enum class C { <def>RED, GREEN } fun f() = C.<ref>RED")
 
     @Test
-    fun `explicit import`() = check(
-        "src/lib/Lib.kt" to "package lib\nclass <def>Thing",
-        "src/app/Main.kt" to "package app\nimport lib.Thing\nfun f(t: <ref>Thing) {}",
-    )
+    fun `explicit import`() {
+        check(
+            "src/lib/Lib.kt" to "package lib\nclass <def>Thing",
+            "src/app/Main.kt" to "package app\nimport lib.Thing\nfun f(t: <ref>Thing) {}",
+        )
+    }
 
     /** `import kotlin.collections.List` names the type, not the `List(size) {}` factory function. */
     @Test
-    fun `explicit import of builtin type keeps extension receiver`() = one(
-        "import kotlin.collections.List\nclass C { val <def>s = 1 }\nfun List<C>.top() = this\nfun f(xs: List<C>) { xs.top()[0].<ref>s }",
-    )
+    fun `explicit import of builtin type keeps extension receiver`() {
+        one(
+            "import kotlin.collections.List\nclass C { val <def>s = 1 }\nfun List<C>.top() = this\nfun f(xs: List<C>) { "
+            + "xs.top()[0].<ref>s }",
+        )
+    }
 
     @Test
     fun `extension function`() = one("class A fun A.<def>ext() {} fun f(a: A) = a.<ref>ext()")
@@ -118,10 +128,12 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     fun `for variable`() = one("fun f() { for (<def>i in 0..3) <ref>i }")
 
     @Test
-    fun `fully qualified call`() = check(
-        "src/lib/Lib.kt" to "package lib\nobject Tools { fun <def>run() {} }",
-        "src/app/Main.kt" to "package app\nfun f() = lib.Tools.<ref>run()",
-    )
+    fun `fully qualified call`() {
+        check(
+            "src/lib/Lib.kt" to "package lib\nobject Tools { fun <def>run() {} }",
+            "src/app/Main.kt" to "package app\nfun f() = lib.Tools.<ref>run()",
+        )
+    }
 
     @Test
     fun `generic member substitution`() = one("class Box<T>(val value: T) class In { val <def>z = 1 } fun f(b: Box<In>) = b.value.<ref>z")
@@ -140,34 +152,42 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         val main = myFixture.configureByText("Main.kt", "package app\n\nfun f(t: Thing) {}")
 
         fun targets(): List<com.intellij.psi.PsiElement> {
-            return (main.findReferenceAt(main.text.lastIndexOf("Thing")) as PsiPolyVariantReference).multiResolve(false).mapNotNull {
-                it.element
-            }
+            return (main.findReferenceAt(main.text.lastIndexOf("Thing")) as PsiPolyVariantReference)
+                .multiResolve(false)
+                .mapNotNull { it.element }
         }
         assertEmpty(targets())
-        myFixture.editor.caretModel.moveToOffset(main.text.indexOf("fun"))
+        myFixture
+            .editor
+            .caretModel
+            .moveToOffset(main.text.indexOf("fun"))
         myFixture.type("import lib.Thing\n")
-        com.intellij.psi.PsiDocumentManager.getInstance(project).commitAllDocuments()
+        com.intellij.psi.PsiDocumentManager
+            .getInstance(project)
+            .commitAllDocuments()
         assertEquals(listOf("Lib.kt"), targets().map { it.containingFile.name })
     }
 
     @Test
-    fun `import alias`() = check(
-        "src/lib/Lib.kt" to "package lib\nclass <def>Thing",
-        "src/app/Main.kt" to "package app\nimport lib.Thing as T\nfun f(t: <ref>T) {}",
-    )
+    fun `import alias`() {
+        check(
+            "src/lib/Lib.kt" to "package lib\nclass <def>Thing",
+            "src/app/Main.kt" to "package app\nimport lib.Thing as T\nfun f(t: <ref>T) {}",
+        )
+    }
 
     @Test
-    fun `import middle segment`() = check(
-        "src/j/Outer.java" to "package j; public class <def>Outer { public static class Inner {} }",
-        "src/app/Main.kt" to "package app\nimport j . <ref>Outer.Inner",
-    )
+    fun `import middle segment`() {
+        check(
+            "src/j/Outer.java" to "package j; public class <def>Outer { public static class Inner {} }",
+            "src/app/Main.kt" to "package app\nimport j . <ref>Outer.Inner",
+        )
+    }
 
     @Test
-    fun `import segment`() = check(
-        "src/lib/Lib.kt" to "package lib\nclass <def>Thing",
-        "src/app/Main.kt" to "package app\nimport lib.<ref>Thing",
-    )
+    fun `import segment`() {
+        check("src/lib/Lib.kt" to "package lib\nclass <def>Thing", "src/app/Main.kt" to "package app\nimport lib.<ref>Thing")
+    }
 
     @Test
     fun `inherited member`() = one("open class B { fun <def>m() {} } class A : B() fun f(a: A) = a.<ref>m()")
@@ -182,25 +202,31 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     fun `it`() = one("fun f() { listOf(1).forEach <def>{ println(<ref>it) } }")
 
     @Test
-    fun `java class from kotlin`() = check(
-        "src/j/Person.java" to "package j; public class <def>Person { public String getName() { return \"\"; } }",
-        "src/app/Main.kt" to "package app\nimport j.Person\nfun f(p: <ref>Person) {}",
-    )
+    fun `java class from kotlin`() {
+        check(
+            "src/j/Person.java" to "package j; public class <def>Person { public String getName() { return \"\"; } }",
+            "src/app/Main.kt" to "package app\nimport j.Person\nfun f(p: <ref>Person) {}",
+        )
+    }
 
     @Test
-    fun `java getter as property`() = check(
-        "src/j/Person.java" to "package j; public class Person { public String <def>getName() { return \"\"; } }",
-        "src/app/Main.kt" to "package app\nimport j.Person\nfun f(p: Person) = p.<ref>name",
-    )
+    fun `java getter as property`() {
+        check(
+            "src/j/Person.java" to "package j; public class Person { public String <def>getName() { return \"\"; } }",
+            "src/app/Main.kt" to "package app\nimport j.Person\nfun f(p: Person) = p.<ref>name",
+        )
+    }
 
     @Test
     fun `java lang default import`() = java("fun f() = <ref>System.currentTimeMillis()", "java.lang.System.System")
 
     @Test
-    fun `java static member`() = check(
-        "src/j/Util.java" to "package j; public class Util { public static int <def>twice(int x) { return 2 * x; } }",
-        "src/app/Main.kt" to "package app\nimport j.Util\nfun f() = Util.<ref>twice(2)",
-    )
+    fun `java static member`() {
+        check(
+            "src/j/Util.java" to "package j; public class Util { public static int <def>twice(int x) { return 2 * x; } }",
+            "src/app/Main.kt" to "package app\nimport j.Util\nfun f() = Util.<ref>twice(2)",
+        )
+    }
 
     @Test
     fun `kotlin String maps to java`() = java("fun f(s: String) = s.<ref>length", "java.lang.String.length")
@@ -285,9 +311,9 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     fun `object member`() = one("object O { val <def>x = 1 } fun f() = O.<ref>x")
 
     @Test
-    fun `overload accepts a subtype`() = only(
-        "open class A\nclass B : A()\nclass C\nfun <def>g(a: A) {}\nfun g(c: C) {}\nfun f(b: B) = <ref>g(b)",
-    )
+    fun `overload accepts a subtype`() {
+        only("open class A\nclass B : A()\nclass C\nfun <def>g(a: A) {}\nfun g(c: C) {}\nfun f(b: B) = <ref>g(b)")
+    }
 
     @Test
     fun `overload by argument type`() = only("fun g(a: String) {}\nfun <def>g(a: Int) {}\nfun f() = <ref>g(1)")
@@ -304,9 +330,9 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
-    fun `overload by smart cast argument`() = only(
-        "class A\nclass B\nfun g(a: A) {}\nfun <def>g(b: B) {}\nfun f(x: Any) { if (x is B) <ref>g(x) }",
-    )
+    fun `overload by smart cast argument`() {
+        only("class A\nclass B\nfun g(a: A) {}\nfun <def>g(b: B) {}\nfun f(x: Any) { if (x is B) <ref>g(x) }")
+    }
 
     @Test
     fun `overload by string argument`() = only("fun <def>g(a: String) {}\nfun g(a: Int) {}\nfun f() = <ref>g(\"x\")")
@@ -322,28 +348,27 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
-    fun `overload of a method by argument type`() = only(
-        "class P {\n  fun put(k: String) {}\n  fun <def>put(k: Long) {}\n}\nfun f(p: P) = p.<ref>put(2L)",
-    )
+    fun `overload of a method by argument type`() {
+        only("class P {\n  fun put(k: String) {}\n  fun <def>put(k: Long) {}\n}\nfun f(p: P) = p.<ref>put(2L)")
+    }
 
     @Test
-    fun `overload prefers the most specific parameter`() = only(
-        "open class A\nclass B : A()\nfun g(a: A) {}\nfun <def>g(b: B) {}\nfun f(b: B) = <ref>g(b)",
-    )
+    fun `overload prefers the most specific parameter`() {
+        only("open class A\nclass B : A()\nfun g(a: A) {}\nfun <def>g(b: B) {}\nfun f(b: B) = <ref>g(b)")
+    }
 
     @Test
     fun `parameter`() = one("fun f(<def>a: Int) = <ref>a")
 
     @Test
-    fun `return type follows the chosen overload`() = one(
-        "class R { fun <def>go() {} }\nclass S\nfun g(a: String): S = S()\nfun g(a: Int): R = R()\nfun f() = g(1).<ref>go()",
-    )
+    fun `return type follows the chosen overload`() {
+        one("class R { fun <def>go() {} }\nclass S\nfun g(a: String): S = S()\nfun g(a: Int): R = R()\nfun f() = g(1).<ref>go()")
+    }
 
     @Test
-    fun `same package other file`() = check(
-        "src/a/Util.kt" to "package a\nfun <def>helper() {}",
-        "src/a/Main.kt" to "package a\nfun f() = <ref>helper()",
-    )
+    fun `same package other file`() {
+        check("src/a/Util.kt" to "package a\nfun <def>helper() {}", "src/a/Main.kt" to "package a\nfun f() = <ref>helper()")
+    }
 
     @Test
     fun `shadowing nearest`() = one("fun f() { val x = 1; val <def>x = 2; <ref>x }")
@@ -371,9 +396,9 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     fun `smart cast by when without subject`() = one(shapes + "fun f(x: Shape) = when { x is Circle -> x.<ref>area()\n else -> 0 }")
 
     @Test
-    fun `smart cast gives the type of a chained call`() = one(
-        "class R { fun <def>go() {} }\ninterface A\nclass B : A { fun r() = R() }\nfun f(a: A) { if (a is B) a.r().<ref>go() }",
-    )
+    fun `smart cast gives the type of a chained call`() {
+        one("class R { fun <def>go() {} }\ninterface A\nclass B : A { fun r() = R() }\nfun f(a: A) { if (a is B) a.r().<ref>go() }")
+    }
 
     @Test
     fun `smart cast in the else of a negated check`() = one(shapes + "fun f(x: Shape) { if (x !is Circle) {} else x.<ref>area() }")
@@ -391,33 +416,42 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     fun `smart cast on the right of or`() = one(shapes + "fun f(x: Shape) = x !is Circle || x.<ref>area() > 0")
 
     @Test
-    fun `smart cast picks the checked class among two`() = only(
-        "class Circle { fun <def>area() = 1 }\nclass Square { fun area() = 2 }\nfun f(x: Any) { if (x is Square) return\n if (x is Circle) x.<ref>area() }",
-    )
+    fun `smart cast picks the checked class among two`() {
+        only(
+            "class Circle { fun <def>area() = 1 }\nclass Square { fun area() = 2 }\nfun f(x: Any) { if (x is Square) return\n if (x is "
+            + "Circle) x.<ref>area() }",
+        )
+    }
 
     @Test
     fun `smart cast with a negated parenthesized check`() = one(shapes + "fun f(x: Shape) { if (!(x !is Circle)) x.<ref>area() }")
 
     @Test
-    fun `star import`() = check(
-        "src/lib/Lib.kt" to "package lib\nfun <def>tool() {}",
-        "src/app/Main.kt" to "package app\nimport lib.*\nfun f() = <ref>tool()",
-    )
+    fun `star import`() {
+        check(
+            "src/lib/Lib.kt" to "package lib\nfun <def>tool() {}",
+            "src/app/Main.kt" to "package app\nimport lib.*\nfun f() = <ref>tool()",
+        )
+    }
 
     /**
-     * The plugin attaches Gradle jars as a *synthetic* library (not a module library): reproduce that and
-     * check that compiled stdlib members and extensions are found (`Result.getOrNull`, `filter`, `maxByOrNull`).
+     * The plugin attaches Gradle jars as a *synthetic* library (not a module library): reproduce that and check that compiled stdlib
+     * members and extensions are found (`Result.getOrNull`, `filter`, `maxByOrNull`).
      */
     @Test
     fun `stdlib through synthetic library like in the IDE`() {
         val jars = me.kevinlot.lite.kotlin.gradle.GradleProjects.jarsFor(null)
         if (jars.isEmpty()) return // no kotlin-stdlib in the Gradle cache of this machine
         com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess.allowRootAccess(testRootDisposable, jars.first().parentFile.path)
-        me.kevinlot.lite.kotlin.gradle.GradleProjects.getInstance(project).setJarsForTests(jars)
-        val code = "class Card(val s: Int)\n" +
-            "fun List<Card>.findHighCard(): Result<Card> { " +
-            "val c = this.maxByOrNull { it.s } ?: return Result.failure(Exception()); return Result.success(c) }\n" +
-            "fun f(cards: List<Card>) = cards.filter { it.s > 1 }.findHighCard().getOrNull()\n"
+        me.kevinlot.lite.kotlin.gradle.GradleProjects
+            .getInstance(project)
+            .setJarsForTests(jars)
+        val code = (
+            "class Card(val s: Int)\n"
+            + "fun List<Card>.findHighCard(): Result<Card> { "
+            + "val c = this.maxByOrNull { it.s } ?: return Result.failure(Exception()); return Result.success(c) }\n"
+            + "fun f(cards: List<Card>) = cards.filter { it.s > 1 }.findHighCard().getOrNull()\n"
+        )
         myFixture.configureByText("Solver.kt", code)
 
         fun targetOf(
@@ -427,7 +461,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
             var idx = -1
             repeat(nth + 1) { idx = code.indexOf(word, idx + 1) }
             val ref = myFixture.file.findReferenceAt(idx) as PsiPolyVariantReference
-            return ref.multiResolve(false).firstOrNull()?.element?.let { (it as? com.intellij.psi.PsiNamedElement)?.name }
+            return ref
+                .multiResolve(false)
+                .firstOrNull()
+                ?.element
+                ?.let { (it as? com.intellij.psi.PsiNamedElement)?.name }
         }
         assertEquals("findHighCard", targetOf("findHighCard", 1))
         assertTrue(targetOf("getOrNull")!!.startsWith("getOrNull"))
@@ -437,7 +475,9 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
 
     override fun tearDown() {
         try {
-            GradleProjects.getInstance(project).clearForTests()
+            GradleProjects
+                .getInstance(project)
+                .clearForTests()
         } finally {
             super.tearDown()
         }
@@ -471,12 +511,15 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         val offset = code.indexOf("<ref>")
         myFixture.configureByText("main.kt", code.replace("<ref>", ""))
         val ref = myFixture.file.findReferenceAt(offset) as PsiPolyVariantReference
-        val names = ref.multiResolve(false).mapNotNull { it.element }.map {
-            when (it) {
-                is PsiMember -> "${it.containingClass?.qualifiedName ?: (it as? PsiClass)?.qualifiedName}.${it.name}"
-                else -> it.toString()
+        val names = ref
+            .multiResolve(false)
+            .mapNotNull { it.element }
+            .map {
+                when (it) {
+                    is PsiMember -> "${it.containingClass?.qualifiedName ?: (it as? PsiClass)?.qualifiedName}.${it.name}"
+                    else -> it.toString()
+                }
             }
-        }
         assertTrue("got $names", names.any { it.endsWith(expected) })
     }
 

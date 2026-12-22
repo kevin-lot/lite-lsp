@@ -19,21 +19,30 @@ import me.kevinlot.lite.kotlin.KtFileType
 import me.kevinlot.lite.kotlin.psi.KtNameReferenceExpression
 
 /** A catalog entry is used under the last segment of its alias (`foo-bar` → `libs.foo.bar`), which a search for its name misses. */
-class KtCatalogSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>(true) {
+class KtCatalogSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>(
+    true,
+) {
     override fun processQuery(
         params: ReferencesSearch.SearchParameters,
         consumer: Processor<in PsiReference>,
     ) {
         val target = params.elementToSearch.takeIf(KtCatalog::isEntry) as? PsiNamedElement ?: return
-        val segment = target.name?.split(KtCatalog.SEPARATOR)?.lastOrNull()?.takeIf { it.isNotEmpty() } ?: return
+        val segment = target
+            .name
+            ?.split(KtCatalog.SEPARATOR)
+            ?.lastOrNull()
+            ?.takeIf { it.isNotEmpty() }
+            ?: return
         val scope = restrictedScope(params.effectiveSearchScope, KtFileType)
-        params.optimizer.searchWord(segment, scope, UsageSearchContext.IN_CODE, true, target)
+        params
+            .optimizer
+            .searchWord(segment, scope, UsageSearchContext.IN_CODE, true, target)
     }
 }
 
 /**
- * The accessors Gradle generates for `gradle/libs.versions.toml`, in a build script: `libs.foo.bar` is the library
- * `foo-bar` (also written `foo_bar` or `foo.bar`), `libs.versions.x`, `libs.plugins.x` and `libs.bundles.x` the others.
+ * The accessors Gradle generates for `gradle/libs.versions.toml`, in a build script: `libs.foo.bar` is the library `foo-bar` (also written
+ * `foo_bar` or `foo.bar`), `libs.versions.x`, `libs.plugins.x` and `libs.bundles.x` the others.
  */
 object KtCatalog {
     private const val FILE = "libs.versions.toml"
@@ -57,10 +66,14 @@ object KtCatalog {
         ref: KtNameReferenceExpression,
         newName: String,
     ): String? {
-        val name = ref.referencedName.orEmpty()
+        val name = ref
+            .referencedName
+            .orEmpty()
         val path = path(ref, name) ?: return null
         val alias = newName.split(SEPARATOR)
-        return alias.last().takeIf { path.takeLast(alias.size).dropLast(1) == alias.dropLast(1) }
+        return alias
+            .last()
+            .takeIf { path.takeLast(alias.size).dropLast(1) == alias.dropLast(1) }
     }
 
     /** The entries [ref] names, or null when it is no accessor: an inner segment (`libs.foo`) names every entry under it. */
@@ -72,13 +85,12 @@ object KtCatalog {
         val file = catalog(ref) ?: return null
         val entries = entries(file)
         val offsets = entries[path]
-        ?:
-        entries
-            .filterKeys { it.size > path.size && it.subList(0, path.size) == path }
-            .values
-            .flatten()
-            .takeIf { path !in SECTIONS.values }
-            .orEmpty()
+            ?: entries
+                .filterKeys { it.size > path.size && it.subList(0, path.size) == path }
+                .values
+                .flatten()
+                .takeIf { path !in SECTIONS.values }
+                .orEmpty()
         return offsets
             .mapNotNull { offset -> file.findElementAt(offset)?.let { leaf -> leaf.parent.takeIf { it !is PsiFile } ?: leaf } }
             .ifEmpty { null }
@@ -97,7 +109,10 @@ object KtCatalog {
                 if (table != null) section = SECTIONS[table.value]
                 val key = (line.groups[2] ?: line.groups[3].takeIf { table == null }) ?: continue
                 val quoted = if (key.value.startsWith('"')) 1 else 0
-                val alias = key.value.trim('"').split(SEPARATOR)
+                val alias = key
+                    .value
+                    .trim('"')
+                    .split(SEPARATOR)
                 section?.let { out.getOrPut(it + alias) { mutableListOf() } += key.range.first + quoted }
             }
             CachedValueProvider.Result.create(out, file)
@@ -106,9 +121,13 @@ object KtCatalog {
 
     private fun catalog(ref: PsiElement): PsiFile? {
         val dir = ref.containingFile?.originalFile?.virtualFile?.parent ?: return null
-        val file =
-            generateSequence(dir) { it.parent }.take(6).firstNotNullOfOrNull { it.findFileByRelativePath("gradle/$FILE") } ?: return null
-        return PsiManager.getInstance(ref.project).findFile(file)
+        val file = generateSequence(dir) { it.parent }
+            .take(6)
+            .firstNotNullOfOrNull { it.findFileByRelativePath("gradle/$FILE") }
+            ?: return null
+        return PsiManager
+            .getInstance(ref.project)
+            .findFile(file)
     }
 
     private fun path(
@@ -116,7 +135,11 @@ object KtCatalog {
         name: String,
     ): List<String>? {
         if ((ref.containingFile as? KtFile)?.isScript != true) return null
-        val receiver = KtResolver.receiverOf(ref)?.text?.filterNot(Char::isWhitespace) ?: return null
+        val receiver = KtResolver
+            .receiverOf(ref)
+            ?.text
+            ?.filterNot(Char::isWhitespace)
+            ?: return null
         return (receiver.split('.').drop(1) + name).takeIf { ACCESSOR.matches(receiver) }
     }
 }

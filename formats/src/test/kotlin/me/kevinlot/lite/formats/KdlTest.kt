@@ -14,9 +14,11 @@ class KdlTest : FmtTestCase() {
     }
 
     @Test
-    fun `property with spaces around the equals sign`() = tokens("a.kdl", "pane size = 1 name=\"x\" other\n").let {
-        assertEquals(listOf("size", "name"), it.of(Cat.ATTRIBUTE))
-        assertEquals(listOf("pane"), it.of(Cat.KEY))
+    fun `property with spaces around the equals sign`() {
+        tokens("a.kdl", "pane size = 1 name=\"x\" other\n").let {
+            assertEquals(listOf("size", "name"), it.of(Cat.ATTRIBUTE))
+            assertEquals(listOf("pane"), it.of(Cat.KEY))
+        }
     }
 
     private fun List<Pair<Cat?, String>>.of(cat: Cat) = filter { it.first == cat }.map { it.second }

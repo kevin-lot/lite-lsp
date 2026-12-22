@@ -4,8 +4,8 @@ import com.intellij.openapi.application.ApplicationManager
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * The loads of each key (a project root), one at a time. A change during a load starts one more load after it.
- * The running load may have read the files before the change. A burst of changes (`npm install`) starts one load only.
+ * The loads of each key (a project root), one at a time. A change during a load starts one more load after it. The running load may have
+ * read the files before the change. A burst of changes (`npm install`) starts one load only.
  */
 class LiteLoads(
     private val load: (String) -> Unit,

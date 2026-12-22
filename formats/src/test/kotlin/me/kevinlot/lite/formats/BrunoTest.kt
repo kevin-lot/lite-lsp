@@ -9,8 +9,7 @@ import org.junit.runners.JUnit4
 
 @RunWith(JUnit4::class)
 class BrunoTest : FmtTestCase() {
-    private val request =
-        """
+    private val request = """
         get {
           url: {{host}}/users?token={{token}}&key={{api.key}}&secret={{process.env.API_KEY}}
         }
@@ -26,7 +25,8 @@ class BrunoTest : FmtTestCase() {
         vars:post-response {
           @token: res.body.token
         }
-        """.trimIndent() + "\n"
+        """
+        .trimIndent() + "\n"
 
     @Test
     fun `a setter bruno does not have declares nothing`() = assertEmpty(targets(script("setGlobalVar"), "{{token}}"))
@@ -46,11 +46,13 @@ class BrunoTest : FmtTestCase() {
     fun `local variable`() = check("api/users.bru" to mark(request, "@|token: res", "token={{^token}}"))
 
     @Test
-    fun `process environment variable`() = check(
-        "api/.env" to "OTHER=1\n<def>API_KEY=secret\n",
-        "api/bruno.json" to "{}",
-        "api/users/list.bru" to request.replaceFirst("process.env.API_KEY", "process.env.<ref>API_KEY"),
-    )
+    fun `process environment variable`() {
+        check(
+            "api/.env" to "OTHER=1\n<def>API_KEY=secret\n",
+            "api/bruno.json" to "{}",
+            "api/users/list.bru" to request.replaceFirst("process.env.API_KEY", "process.env.<ref>API_KEY"),
+        )
+    }
 
     @Test
     fun `process environment variable without a dotenv file`() = assertEmpty(targets(request, "{{process.env.API_KEY}}"))

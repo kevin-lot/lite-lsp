@@ -39,7 +39,10 @@ class PackageScriptContributor : PsiReferenceContributor() {
                     context: ProcessingContext,
                 ): Array<PsiReference> {
                     val literal = (element as? JsonStringLiteral)?.takeIf(PackageScripts::isScript) ?: return PsiReference.EMPTY_ARRAY
-                    return PackageScripts.names(literal).map { PackageScriptReference(literal, it) }.toTypedArray()
+                    return PackageScripts
+                        .names(literal)
+                        .map { PackageScriptReference(literal, it) }
+                        .toTypedArray()
                 }
             },
         )
@@ -60,14 +63,12 @@ class PackageScriptInjector : MultiHostInjector {
         val literal = (context as? JsonStringLiteral)?.takeIf(PackageScripts::isScript) ?: return
         val host = literal as? PsiLanguageInjectionHost ?: return
         val shell = Language.findLanguageByID("LiteShell") ?: return
-        val escapes = ESCAPE.findAll(literal.text).map { range(0, it.range) to it.value.drop(1) }
+        val escapes = ESCAPE
+            .findAll(literal.text)
+            .map { range(0, it.range) to it.value.drop(1) }
         Scripts
             .without(TextRange(1, literal.textLength - 1), PackageScripts.names(literal).map { it to Scripts.PLACEHOLDER } + escapes)
-            .fold(
-                registrar.startInjecting(shell),
-            ) { places, piece ->
-                places.addPlace(piece.prefix, piece.suffix, host, piece.range)
-            }
+            .fold(registrar.startInjecting(shell)) { places, piece -> places.addPlace(piece.prefix, piece.suffix, host, piece.range) }
             .doneInjecting()
     }
 }
@@ -81,16 +82,19 @@ class PackageScriptNamesAnnotator : Annotator {
         val literal = (element as? JsonStringLiteral)?.takeIf(PackageScripts::isScript) ?: return
         val key = Cat.FUNCTION.key ?: return
         val start = literal.textRange.startOffset
-        PackageScripts.names(literal).forEach {
-            holder.newSilentAnnotation(HighlightSeverity.INFORMATION).range(it.shiftRight(start)).textAttributes(key).create()
-        }
+        PackageScripts
+            .names(literal)
+            .forEach { holder.newSilentAnnotation(HighlightSeverity.INFORMATION).range(it.shiftRight(start)).textAttributes(key).create() }
     }
 }
 
 class PackageScriptReference(
     literal: JsonStringLiteral,
     range: TextRange,
-) : PsiPolyVariantReferenceBase<JsonStringLiteral>(literal, range) {
+) : PsiPolyVariantReferenceBase<JsonStringLiteral>(
+    literal,
+    range,
+) {
     override fun handleElementRename(newElementName: String): PsiElement {
         return ElementManipulators.handleContentChange(element, rangeInElement, newElementName) ?: element
     }
@@ -117,29 +121,34 @@ object PackageScripts {
     /** [literal] is the command line of a script. */
     fun isScript(literal: JsonStringLiteral): Boolean {
         val property = literal.parent as? JsonProperty ?: return false
-        return property.value === literal &&
-            literal.textLength > 2 &&
-            literal.text.endsWith('"') &&
-            property.parent == scripts(literal.containingFile)
+        return property.value === literal
+            && literal.textLength > 2
+            && literal.text.endsWith('"')
+            && property.parent == scripts(literal.containingFile)
     }
 
     /** The scripts of the file that [literal] runs (ranges in its text). */
     fun names(literal: JsonStringLiteral): List<TextRange> {
-        val declared = scripts(literal.containingFile)?.propertyList.orEmpty().map { it.name }.toSet()
+        val declared = scripts(literal.containingFile)
+            ?.propertyList
+            .orEmpty()
+            .map { it.name }
+            .toSet()
         val text = literal.text
-        val listed = RUN_ALL.findAll(text).flatMap { all ->
-            NAME.findAll(text.substring(all.group(1).range)).map { range(all.group(1).range.first, it.range) }
-        }
+        val listed = RUN_ALL
+            .findAll(text)
+            .flatMap { all -> NAME.findAll(text.substring(all.group(1).range)).map { range(all.group(1).range.first, it.range) } }
         val single = (NPM_SHORT.findAll(text) + RUN.findAll(text)).map { range(0, it.group(1).range) }
-        return (listed + single).filter { it.substring(text) in declared }.distinct().sortedBy { it.startOffset }.toList()
+        return (listed + single)
+            .filter { it.substring(text) in declared }
+            .distinct()
+            .sortedBy { it.startOffset }
+            .toList()
     }
 
     /** The `scripts` object of [file], a `package.json`. */
     fun scripts(file: PsiFile?): JsonObject? {
-        return (
-            (file as? JsonFile)?.takeIf { it.name == "package.json" }?.topLevelValue as? JsonObject
-        )
-            ?.findProperty("scripts")
-            ?.value as? JsonObject
+        return ((file as? JsonFile)?.takeIf { it.name == "package.json" }?.topLevelValue as? JsonObject)?.findProperty("scripts")?.value
+            as? JsonObject
     }
 }

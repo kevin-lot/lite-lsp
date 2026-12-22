@@ -34,12 +34,13 @@ class ScalaSecurityTest : ScalaTestCase() {
         val found = texts.mapValues { (name, branches) ->
             val text = "object A {\n  def f(x: Int) =\n    if (x == 0) 0$branches\n    else -1\n}\n"
             val file = myFixture.configureByText("$name.scala", text)
-            val errors = PsiTreeUtil.findChildrenOfType(file, PsiErrorElement::class.java).map { it.errorDescription }.distinct()
+            val errors = PsiTreeUtil
+                .findChildrenOfType(file, PsiErrorElement::class.java)
+                .map { it.errorDescription }
+                .distinct()
             val ifs = generateSequence(
                 listOf<ASTNode>(file.node),
-            ) { nodes ->
-                nodes.flatMap { it.getChildren(null).toList() }.takeIf { it.isNotEmpty() }
-            }
+            ) { nodes -> nodes.flatMap { it.getChildren(null).toList() }.takeIf { it.isNotEmpty() } }
                 .flatten()
                 .count { it.elementType == ScalaElementTypes.IF }
             "$ifs ifs, errors $errors"
@@ -52,10 +53,10 @@ class ScalaSecurityTest : ScalaTestCase() {
     fun `deep nesting does not overflow the stack`() {
         val errors = DEEP.mapValues { (name, text) ->
             runCatching {
-                val file = myFixture.configureByText("$name.scala", text)
-                PsiTreeUtil.collectElements(file) { true }
-                myFixture.doHighlighting()
-            }
+                    val file = myFixture.configureByText("$name.scala", text)
+                    PsiTreeUtil.collectElements(file) { true }
+                    myFixture.doHighlighting()
+                }
                 .exceptionOrNull()
                 ?.javaClass
                 ?.simpleName
@@ -64,8 +65,8 @@ class ScalaSecurityTest : ScalaTestCase() {
     }
 
     /**
-     * The limit of levels keeps a margin. Before the JIT, each level of parentheses takes about 2 KB of stack.
-     * 500 levels took the 1 MB of the UI thread. A small stack makes each run the same.
+     * The limit of levels keeps a margin. Before the JIT, each level of parentheses takes about 2 KB of stack. 500 levels took the 1 MB of
+     * the UI thread. A small stack makes each run the same.
      */
     @Test
     fun `deep nesting parses on a small stack`() {
@@ -73,11 +74,13 @@ class ScalaSecurityTest : ScalaTestCase() {
             var error: Throwable? = null
             val parse = Runnable {
                 runCatching {
-                    ReadAction.run<Throwable> {
-                        val file = PsiFileFactory.getInstance(project).createFileFromText("$name.scala", ScalaLanguage, text)
-                        PsiTreeUtil.collectElements(file) { true }
+                        ReadAction.run<Throwable> {
+                            val file = PsiFileFactory
+                                .getInstance(project)
+                                .createFileFromText("$name.scala", ScalaLanguage, text)
+                            PsiTreeUtil.collectElements(file) { true }
+                        }
                     }
-                }
                     .onFailure { error = it }
             }
             val thread = Thread(null, parse, "parse", SMALL_STACK)

@@ -6,22 +6,27 @@ import org.junit.runners.JUnit4
 
 @RunWith(JUnit4::class)
 class JFlexTest : FmtTestCase() {
-    private val quotes = "%%\n%state STRING\nQUOTE = \\\"\n%%\n" +
-        "<YYINITIAL> . { char c = yycharat(0); if (c == '\"') yybegin(STRING); if (c == '\\'' || c == '\\\\') return T.BAD; }\n" +
-        "<STRING> {QUOTE} { yybegin(YYINITIAL); }\n"
+    private val quotes = (
+        "%%\n%state STRING\nQUOTE = \\\"\n%%\n"
+        + "<YYINITIAL> . { char c = yycharat(0); if (c == '\"') yybegin(STRING); if (c == '\\'' || c == '\\\\') return T.BAD; }\n"
+        + "<STRING> {QUOTE} { yybegin(YYINITIAL); }\n"
+    )
 
-    private val classes =
-        "%%\nLETTER = [a-z]\nID = [{LETTER}_] [{LETTER}\\{DIGIT}{OTHER}0-9]*\nSPACED = { LETTER }+\n" +
-            "JAVA = [[:jletter:]--[_$]] {LETTER}\n%%\n" +
-            "{ ID } { return T.ID; }\n"
+    private val classes = (
+        "%%\nLETTER = [a-z]\nID = [{LETTER}_] [{LETTER}\\{DIGIT}{OTHER}0-9]*\nSPACED = { LETTER }+\n"
+        + "JAVA = [[:jletter:]--[_$]] {LETTER}\n%%\n"
+        + "{ ID } { return T.ID; }\n"
+    )
 
     @Test
-    fun `char literals are strings`() = tokens("L.flex", quotes).let {
-        assertToken(it, Cat.STRING, "'\"'")
-        assertToken(it, Cat.STRING, "'\\''")
-        assertToken(it, Cat.STRING, "'\\\\'")
-        assertToken(it, Cat.KEYWORD, "return")
-        assertToken(it, Cat.VARIABLE, "{QUOTE}")
+    fun `char literals are strings`() {
+        tokens("L.flex", quotes).let {
+            assertToken(it, Cat.STRING, "'\"'")
+            assertToken(it, Cat.STRING, "'\\''")
+            assertToken(it, Cat.STRING, "'\\\\'")
+            assertToken(it, Cat.KEYWORD, "return")
+            assertToken(it, Cat.VARIABLE, "{QUOTE}")
+        }
     }
 
     @Test
@@ -37,10 +42,12 @@ class JFlexTest : FmtTestCase() {
     fun `macro use with spaces in a rule`() = check("L.flex" to mark(classes, "|ID =", "{ ^ID } {"))
 
     @Test
-    fun `macro use with spaces is colored`() = tokens("L.flex", classes).let {
-        assertToken(it, Cat.VARIABLE, "{ LETTER }")
-        assertToken(it, Cat.VARIABLE, "{ ID }")
-        assertToken(it, Cat.KEYWORD, "return")
+    fun `macro use with spaces is colored`() {
+        tokens("L.flex", classes).let {
+            assertToken(it, Cat.VARIABLE, "{ LETTER }")
+            assertToken(it, Cat.VARIABLE, "{ ID }")
+            assertToken(it, Cat.KEYWORD, "return")
+        }
     }
 
     @Test
@@ -51,9 +58,11 @@ class JFlexTest : FmtTestCase() {
     }
 
     @Test
-    fun `nested character class is one token`() = tokens("L.flex", classes).let {
-        assertToken(it, Cat.STRING, "[[:jletter:]--[_$]]")
-        assertToken(it, Cat.VARIABLE, "{LETTER}")
+    fun `nested character class is one token`() {
+        tokens("L.flex", classes).let {
+            assertToken(it, Cat.STRING, "[[:jletter:]--[_$]]")
+            assertToken(it, Cat.VARIABLE, "{LETTER}")
+        }
     }
 
     @Test

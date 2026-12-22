@@ -17,9 +17,14 @@ class RsCargoTest : BasePlatformTestCase() {
     @Test
     fun `a change at the workspace root reloads a workspace loaded from a member`() {
         val cargo = CargoProjects.getInstance(project)
-        val stale = CargoProjects::class.java.getDeclaredMethod("staleKeys", Collection::class.java, Set::class.java)
+        val stale = CargoProjects::class
+            .java
+            .getDeclaredMethod("staleKeys", Collection::class.java, Set::class.java)
         stale.isAccessible = true
-        val field = CargoProjects::class.java.getDeclaredField("workspaceRoots").apply { isAccessible = true }
+        val field = CargoProjects::class
+            .java
+            .getDeclaredField("workspaceRoots")
+            .apply { isAccessible = true }
 
         @Suppress("UNCHECKED_CAST")
         val roots = field.get(cargo) as MutableMap<String, String>
@@ -41,10 +46,18 @@ class RsCargoTest : BasePlatformTestCase() {
     @Test
     fun `a change or a delete of a member reloads the workspace that covers it`() {
         val cargo = CargoProjects.getInstance(project)
-        val stale = CargoProjects::class.java.getDeclaredMethod("staleKeys", Collection::class.java, Set::class.java)
+        val stale = CargoProjects::class
+            .java
+            .getDeclaredMethod("staleKeys", Collection::class.java, Set::class.java)
         stale.isAccessible = true
-        val covered = CargoProjects::class.java.getDeclaredField("members").apply { isAccessible = true }
-        val rooted = CargoProjects::class.java.getDeclaredField("workspaceRoots").apply { isAccessible = true }
+        val covered = CargoProjects::class
+            .java
+            .getDeclaredField("members")
+            .apply { isAccessible = true }
+        val rooted = CargoProjects::class
+            .java
+            .getDeclaredField("workspaceRoots")
+            .apply { isAccessible = true }
 
         @Suppress("UNCHECKED_CAST")
         val members = covered.get(cargo) as MutableMap<String, Set<String>>
@@ -68,14 +81,20 @@ class RsCargoTest : BasePlatformTestCase() {
     @Test
     fun `a manifest that is gone takes its workspace away`() {
         val cargo = CargoProjects.getInstance(project)
-        val fields = LiteEnvironments::class.java.declaredFields.associateBy { it.name }.onEach { it.value.isAccessible = true }
+        val fields = LiteEnvironments::class
+            .java
+            .declaredFields
+            .associateBy { it.name }
+            .onEach { it.value.isAccessible = true }
         val manifest = "/lite-gone/Cargo.toml"
         val crate = CrateInfo("gone", "file:///lite-gone/src/lib.rs", emptyMap(), "2021", true)
 
         @Suppress("UNCHECKED_CAST")
         val loaded = fields.getValue("loaded").get(cargo) as MutableMap<String, CargoWorkspace>
         loaded[manifest] = CargoWorkspace(listOf(crate), emptyList(), null)
-        val load = LiteEnvironments::class.java.getDeclaredMethod("load", String::class.java)
+        val load = LiteEnvironments::class
+            .java
+            .getDeclaredMethod("load", String::class.java)
         load.isAccessible = true
         load.invoke(cargo, manifest)
         assertEmpty(loaded.keys)
@@ -112,7 +131,9 @@ class RsCargoTest : BasePlatformTestCase() {
 
     override fun tearDown() {
         try {
-            CargoProjects.getInstance(project).setWorkspaceForTests(CargoWorkspace.EMPTY)
+            CargoProjects
+                .getInstance(project)
+                .setWorkspaceForTests(CargoWorkspace.EMPTY)
         } finally {
             super.tearDown()
         }
@@ -151,7 +172,8 @@ class RsCargoTest : BasePlatformTestCase() {
                {"id": "my-dep 1.0.0", "deps": [{"name": "other", "pkg": "other 1.0.0"}]},
                {"id": "other 1.0.0", "deps": []}
              ]}}
-            """.trimIndent()
+            """
+            .trimIndent()
     }
 
     private fun setup(main: String): Pair<Int, List<com.intellij.psi.PsiElement>> {
@@ -161,19 +183,22 @@ class RsCargoTest : BasePlatformTestCase() {
         val offset = main.indexOf("<ref>")
         myFixture.addFileToProject("app/src/main.rs", main.replace("<ref>", ""))
         // Real paths are file:// urls; the light test file system is temp://.
-        val root = myFixture.tempDirFixture.getFile("")!!.url
+        val root = myFixture
+            .tempDirFixture
+            .getFile("")!!
+            .url
         val ws = CargoProjects.parseMetadata(metadata("/ROOT"), null)
 
         fun fix(u: String) = u.replace("file:///ROOT", root)
-        CargoProjects.getInstance(project).setWorkspaceForTests(
-            CargoWorkspace(
-                ws.crates.map { c ->
-                    c.copy(dependencies = c.dependencies.mapValues { fix(it.value) }, rootUrl = fix(c.rootUrl))
-                },
-                ws.packageDirs.map(::fix),
-                null,
-            ),
-        )
+        CargoProjects
+            .getInstance(project)
+            .setWorkspaceForTests(
+                CargoWorkspace(
+                    ws.crates.map { c -> c.copy(dependencies = c.dependencies.mapValues { fix(it.value) }, rootUrl = fix(c.rootUrl)) },
+                    ws.packageDirs.map(::fix),
+                    null,
+                ),
+            )
         val file = myFixture.configureFromTempProjectFile("app/src/main.rs")
         if (offset < 0) return offset to emptyList()
         val ref = file.findReferenceAt(offset) as PsiPolyVariantReference

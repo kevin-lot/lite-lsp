@@ -97,23 +97,24 @@ object KtJava {
         fqName: String,
     ): PsiClass? {
         val scope = scope(e)
-        return KtClasspath.of(e.project).findClass(fqName, scope)
+        return KtClasspath
+            .of(e.project)
+            .findClass(fqName, scope)
     }
 
     fun findPackage(
         e: PsiElement,
         fqName: String,
     ): PsiElement? {
-        return JavaPsiFacade.getInstance(e.project).findPackage(fqName)
-        ?:
-        KtClasspath.of(e.project).jarDirectories(fqName).firstOrNull()?.let {
-            PsiManager.getInstance(e.project).findDirectory(it)
-        }
+        return JavaPsiFacade
+            .getInstance(e.project)
+            .findPackage(fqName)
+            ?: KtClasspath.of(e.project).jarDirectories(fqName).firstOrNull()?.let { PsiManager.getInstance(e.project).findDirectory(it) }
     }
 
     /**
-     * Members of a Java class as seen from Kotlin: methods for calls; fields, getters
-     * (`name` -> `getName()`/`isName()`) and no-arg methods (`length`, `size`) for property access.
+     * Members of a Java class as seen from Kotlin: methods for calls; fields, getters (`name` -> `getName()`/`isName()`) and no-arg methods
+     * (`length`, `size`) for property access.
      */
     fun members(
         cls: PsiClass,
@@ -129,8 +130,12 @@ object KtJava {
         cls: PsiClass,
         name: String,
     ): List<PsiMember> {
-        val methods = cls.findMethodsByName(name, true).filter { it.hasModifierProperty(PsiModifier.STATIC) }
-        val field = cls.findFieldByName(name, true)?.takeIf { it.hasModifierProperty(PsiModifier.STATIC) }
+        val methods = cls
+            .findMethodsByName(name, true)
+            .filter { it.hasModifierProperty(PsiModifier.STATIC) }
+        val field = cls
+            .findFieldByName(name, true)
+            ?.takeIf { it.hasModifierProperty(PsiModifier.STATIC) }
         val nested = cls.findInnerClassByName(name, true)
         // Kotlin companion objects compile to a nested `Companion` class: `Result.success(…)`
         val companion = cls
@@ -147,15 +152,17 @@ object KtJava {
         fun walk(c: PsiClass) {
             val q = c.qualifiedName ?: return
             if (!out.add(q)) return
-            c.supers.forEach { walk(it) }
+            c
+                .supers
+                .forEach { walk(it) }
         }
         walk(cls)
         return out
     }
 
     /**
-     * Members the JVM view cannot show (inline-only or mangled names of value classes such as
-     * `Result.getOrNull`): found by name in IntelliJ's decompiled Kotlin view of the same class file.
+     * Members the JVM view cannot show (inline-only or mangled names of value classes such as `Result.getOrNull`): found by name in
+     * IntelliJ's decompiled Kotlin view of the same class file.
      */
     private fun decompiledMembers(
         cls: PsiClass,
@@ -163,12 +170,13 @@ object KtJava {
     ): List<PsiElement> {
         val vf = cls.containingFile?.virtualFile ?: return emptyList()
         if (vf.extension != "class") return emptyList()
-        val decompiled = PsiManager.getInstance(cls.project).findFile(vf) ?: return emptyList()
+        val decompiled = PsiManager
+            .getInstance(cls.project)
+            .findFile(vf)
+            ?: return emptyList()
         if (decompiled is PsiJavaFile) return emptyList()
         val out = mutableListOf<PsiElement>()
-        PsiTreeUtil.processElements(
-            decompiled,
-        ) { e ->
+        PsiTreeUtil.processElements(decompiled) { e ->
             if (e !is PsiFile && e is PsiNamedElement && e.name == name) out += e
             out.size < 10
         }
@@ -183,11 +191,15 @@ object KtJava {
         if (call) return methodsNamed(cls, name).toList()
         val cap = name.replaceFirstChar { it.uppercase() }
         val out = mutableListOf<PsiMember>()
-        cls.findFieldByName(name, true)?.let { out += it }
+        cls
+            .findFieldByName(name, true)
+            ?.let { out += it }
         for (getter in listOf("get$cap", "is$cap", name)) {
             out += methodsNamed(cls, getter).filter { it.parameterList.parametersCount <= maxGetterParameters(it) }
         }
-        cls.findInnerClassByName(name, true)?.let { out += it }
+        cls
+            .findInnerClassByName(name, true)
+            ?.let { out += it }
         return out
     }
 
@@ -196,10 +208,7 @@ object KtJava {
         return 0
     }
 
-    /**
-     * Methods by Kotlin name: also the compiler-mangled forms of inline/value classes
-     * (`getOrNull-impl`, `copy-7Yh9...`).
-     */
+    /** Methods by Kotlin name: also the compiler-mangled forms of inline/value classes (`getOrNull-impl`, `copy-7Yh9...`). */
     private fun methodsNamed(
         cls: PsiClass,
         name: String,

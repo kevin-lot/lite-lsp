@@ -42,7 +42,13 @@ internal sealed class Step {
     ) : Step()
 }
 
-internal enum class Shape { BOX, ROUND, CIRCLE, DIAMOND, POINT }
+internal enum class Shape {
+    BOX,
+    ROUND,
+    CIRCLE,
+    DIAMOND,
+    POINT,
+}
 
 internal data class DEdge(
     val from: String,
@@ -100,14 +106,21 @@ internal object MdMermaid {
     private val PIE_SLICE = Regex("""^"([^"]*)"\s*:\s*([\d.]+)$""")
 
     fun parse(code: String): Diagram? {
-        val lines = code.replace(FRONT_MATTER, "").lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("%%") }
+        val lines = code
+            .replace(FRONT_MATTER, "")
+            .lines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("%%") }
         val header = lines.firstOrNull() ?: return null
         val body = lines.drop(1)
-        val type = header.substringBefore(' ').substringBefore('-')
+        val type = header
+            .substringBefore(' ')
+            .substringBefore('-')
         return when (type) {
             "classDiagram" -> blocks(body, ::classLine)
             "erDiagram" -> blocks(body, ::entityLine)
-            "flowchart", "graph" -> flow(header, body)
+            "flowchart",
+            "graph" -> flow(header, body)
             "pie" -> pie(header, body)
             "sequenceDiagram" -> sequence(body)
             "stateDiagram" -> state(body)
@@ -126,7 +139,9 @@ internal object MdMermaid {
         ) { open, line ->
             if (line == "}") return@fold null
             if (open != null) return@fold open.also { builder.line(it, line) }
-            val opened = BLOCK_OPEN.find(line)?.let { builder.node(it.groupValues[1]) }
+            val opened = BLOCK_OPEN
+                .find(line)
+                ?.let { builder.node(it.groupValues[1]) }
             if (opened == null) single(line, builder)
             opened
         }
@@ -143,16 +158,29 @@ internal object MdMermaid {
         generateSequence(
             first,
         ) { (from, at) ->
-            val edge = FLOW_EDGE.matchAt(statement, at)?.takeIf { it.value.isNotBlank() } ?: return@generateSequence null
-            val next = group(statement, edge.range.last + 1, builder) ?: return@generateSequence null
-            val written = edge.groupValues.slice(listOf(1, 2, 3, 5)).firstOrNull { it.isNotEmpty() }.orEmpty()
-            val label = clean(written)
-            val dashed = edge.value.trimStart().trimStart('<', 'o', 'x').startsWith("-.")
-            from.forEach { a ->
-                next.first.forEach { b -> builder.edges += DEdge(a, b, label, dashed, arrow = edge.groupValues[4] == ">") }
+                val edge = FLOW_EDGE
+                    .matchAt(statement, at)
+                    ?.takeIf { it.value.isNotBlank() }
+                    ?: return@generateSequence null
+                val next = group(statement, edge.range.last + 1, builder) ?: return@generateSequence null
+                val written = edge
+                    .groupValues
+                    .slice(listOf(1, 2, 3, 5))
+                    .firstOrNull { it.isNotEmpty() }
+                    .orEmpty()
+                val label = clean(written)
+                val dashed = edge
+                    .value
+                    .trimStart()
+                    .trimStart('<', 'o', 'x')
+                    .startsWith("-.")
+                from.forEach { a ->
+                    next
+                        .first
+                        .forEach { b -> builder.edges += DEdge(a, b, label, dashed, arrow = edge.groupValues[4] == ">") }
+                }
+                next
             }
-            next
-        }
             .count()
     }
 
@@ -171,11 +199,15 @@ internal object MdMermaid {
             builder.edges += DEdge(source, target, text, arrow = op != "--" && op != "..", dashed = ".." in op)
             return
         }
-        CLASS_MEMBER.find(line)?.let {
-            builder.line(it.groupValues[1], it.groupValues[2])
-            return
-        }
-        CLASS_NAMED.find(line)?.let { builder.node(it.groupValues[1]) }
+        CLASS_MEMBER
+            .find(line)
+            ?.let {
+                builder.line(it.groupValues[1], it.groupValues[2])
+                return
+            }
+        CLASS_NAMED
+            .find(line)
+            ?.let { builder.node(it.groupValues[1]) }
     }
 
     private fun clean(raw: String): String {
@@ -211,7 +243,9 @@ internal object MdMermaid {
             .map { it.trim() }
             .filter { it.isNotEmpty() && !FLOW_SKIPPED.matches(it) }
             .forEach { chain(it, builder) }
-        val direction = header.substringAfter(' ', "").trim()
+        val direction = header
+            .substringAfter(' ', "")
+            .trim()
         val horizontal = direction.startsWith("LR") || direction.startsWith("RL")
         return builder.build(horizontal = horizontal)
     }
@@ -223,10 +257,14 @@ internal object MdMermaid {
     ): Pair<String, Int>? {
         val match = FLOW_NODE.matchAt(statement, at) ?: return null
         val raw = match.groupValues[2]
-        val label = raw.takeIf { it.isNotEmpty() }?.let {
-            val inner = it.trimStart('(', '[', '{', '>').trimEnd(')', ']', '}')
-            clean(inner)
-        }
+        val label = raw
+            .takeIf { it.isNotEmpty() }
+            ?.let {
+                val inner = it
+                    .trimStart('(', '[', '{', '>')
+                    .trimEnd(')', ']', '}')
+                clean(inner)
+            }
         val shape = when {
             raw.startsWith("((") -> Shape.CIRCLE
             raw.startsWith("(") -> Shape.ROUND
@@ -245,11 +283,12 @@ internal object MdMermaid {
         val nodes = generateSequence(
             first,
         ) { (_, end) ->
-            val amp = (end until statement.length).firstOrNull { !statement[it].isWhitespace() }?.takeIf { statement[it] == '&' }
-            ?:
-            return@generateSequence null
-            flowNode(statement, amp + 1, builder)
-        }
+                val amp = (end until statement.length)
+                    .firstOrNull { !statement[it].isWhitespace() }
+                    ?.takeIf { statement[it] == '&' }
+                    ?: return@generateSequence null
+                flowNode(statement, amp + 1, builder)
+            }
             .toList()
         return nodes.map { it.first } to nodes.last().second
     }
@@ -258,14 +297,20 @@ internal object MdMermaid {
         header: String,
         body: List<String>,
     ): Diagram {
-        val inline = header.substringAfter("pie").trim().removePrefix("showData").trim()
+        val inline = header
+            .substringAfter("pie")
+            .trim()
+            .removePrefix("showData")
+            .trim()
         val titles = (listOf(inline) + body).filter { it.startsWith("title") }
-        val slices = body.mapNotNull { PIE_SLICE.find(it) }.mapNotNull { m ->
-            m.groupValues[2].toDoubleOrNull()?.let {
-                m.groupValues[1] to it
-            }
-        }
-        val title = titles.firstOrNull()?.removePrefix("title")?.trim().orEmpty()
+        val slices = body
+            .mapNotNull { PIE_SLICE.find(it) }
+            .mapNotNull { m -> m.groupValues[2].toDoubleOrNull()?.let { m.groupValues[1] to it } }
+        val title = titles
+            .firstOrNull()
+            ?.removePrefix("title")
+            ?.trim()
+            .orEmpty()
         return Diagram.Pie(title, slices)
     }
 
@@ -282,25 +327,41 @@ internal object MdMermaid {
             return id
         }
         val steps = body.mapNotNull { line ->
-            SEQ_PARTICIPANT.find(line)?.let {
-                val alias = it.groupValues[2].takeIf(String::isNotEmpty)
-                actor(it.groupValues[1], alias)
-                return@mapNotNull null
-            }
-            SEQ_NOTE.find(line)?.let { m ->
-                val over = m.groupValues[1].split(',').map { it.trim() }.map { actor(it) }
-                val text = clean(m.groupValues[2])
-                return@mapNotNull Step.Note(over, text)
-            }
-            SEQ_BLOCK.find(line)?.let {
-                val text = "${it.groupValues[1]} ${clean(it.groupValues[2])}".trim()
-                return@mapNotNull Step.Divider(text)
-            }
+            SEQ_PARTICIPANT
+                .find(line)
+                ?.let {
+                    val alias = it
+                        .groupValues[2]
+                        .takeIf(String::isNotEmpty)
+                    actor(it.groupValues[1], alias)
+                    return@mapNotNull null
+                }
+            SEQ_NOTE
+                .find(line)
+                ?.let { m ->
+                    val over = m
+                        .groupValues[1]
+                        .split(',')
+                        .map { it.trim() }
+                        .map { actor(it) }
+                    val text = clean(m.groupValues[2])
+                    return@mapNotNull Step.Note(over, text)
+                }
+            SEQ_BLOCK
+                .find(line)
+                ?.let {
+                    val text = "${it.groupValues[1]} ${clean(it.groupValues[2])}".trim()
+                    return@mapNotNull Step.Divider(text)
+                }
             val m = SEQ_MESSAGE.find(line) ?: return@mapNotNull null
             val arrow = m.groupValues[2]
-            val fromName = m.groupValues[1].trim()
+            val fromName = m
+                .groupValues[1]
+                .trim()
             val from = actor(fromName)
-            val toName = m.groupValues[3].trim()
+            val toName = m
+                .groupValues[3]
+                .trim()
             val to = actor(toName)
             val text = clean(m.groupValues[4])
             val dashed = arrow.startsWith("--")
@@ -321,26 +382,34 @@ internal object MdMermaid {
             return builder.node(id, "", Shape.POINT)
         }
         body.forEach { line ->
-            STATE_ALIAS.find(line)?.let {
-                val label = clean(it.groupValues[1])
-                builder.node(it.groupValues[2], label, Shape.ROUND)
-                return@forEach
-            }
-            STATE_NAMED.find(line)?.let {
-                builder.node(it.groupValues[1], shape = Shape.ROUND)
-                return@forEach
-            }
-            STATE_TRANSITION.find(line)?.let { m ->
-                val from = end(m.groupValues[1], "[start]")
-                val to = end(m.groupValues[2], "[end]")
-                val label = clean(m.groupValues[3])
-                builder.edges += DEdge(from, to, label)
-                return@forEach
-            }
-            STATE_DESCRIPTION.find(line)?.let {
-                val label = clean(it.groupValues[2])
-                builder.node(it.groupValues[1], label, Shape.ROUND)
-            }
+            STATE_ALIAS
+                .find(line)
+                ?.let {
+                    val label = clean(it.groupValues[1])
+                    builder.node(it.groupValues[2], label, Shape.ROUND)
+                    return@forEach
+                }
+            STATE_NAMED
+                .find(line)
+                ?.let {
+                    builder.node(it.groupValues[1], shape = Shape.ROUND)
+                    return@forEach
+                }
+            STATE_TRANSITION
+                .find(line)
+                ?.let { m ->
+                    val from = end(m.groupValues[1], "[start]")
+                    val to = end(m.groupValues[2], "[end]")
+                    val label = clean(m.groupValues[3])
+                    builder.edges += DEdge(from, to, label)
+                    return@forEach
+                }
+            STATE_DESCRIPTION
+                .find(line)
+                ?.let {
+                    val label = clean(it.groupValues[2])
+                    builder.node(it.groupValues[1], label, Shape.ROUND)
+                }
         }
         val horizontal = body.any { it.startsWith("direction LR") }
         return builder.build(horizontal = horizontal)

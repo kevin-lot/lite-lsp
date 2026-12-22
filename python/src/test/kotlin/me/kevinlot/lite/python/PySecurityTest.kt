@@ -4,6 +4,8 @@ import com.intellij.execution.configurations.PathEnvironmentVariableUtil
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFileSystem
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import java.io.File
+import kotlin.io.path.createTempDirectory
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteLoads
 import me.kevinlot.lite.core.runningLoad
@@ -12,8 +14,6 @@ import me.kevinlot.lite.python.resolve.PyProjectEnv
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
-import java.io.File
-import kotlin.io.path.createTempDirectory
 
 /** Code of an opened project must not run: each test fails while its flaw is there. */
 @RunWith(JUnit4::class)
@@ -24,16 +24,21 @@ class PySecurityTest : BasePlatformTestCase() {
         val root = createTempDirectory("lite").toFile()
         try {
             File(root, "pyproject.toml").writeText("[project]\nname = \"p\"\n")
-            File(root, ".venv/pyvenv.cfg").apply { parentFile.mkdirs() }.writeText("home = /usr/bin\n")
+            File(root, ".venv/pyvenv.cfg")
+                .apply { parentFile.mkdirs() }
+                .writeText("home = /usr/bin\n")
             val site = File(root, ".venv/lib/python3.12/site-packages").apply { mkdirs() }
             val envs = PyEnvironments.getInstance(project)
             // the state of a load that read the project before the venv was made and is still running
-            val fields = LiteEnvironments::class.java.declaredFields.associateBy { it.name }.onEach { it.value.isAccessible = true }
+            val fields = LiteEnvironments::class
+                .java
+                .declaredFields
+                .associateBy { it.name }
+                .onEach { it.value.isAccessible = true }
 
             @Suppress("UNCHECKED_CAST")
             val known = fields.getValue("loaded").get(envs) as MutableMap<String, PyProjectEnv>
-            @Suppress("UNCHECKED_CAST")
-            (fields.getValue("keys").get(envs) as MutableSet<String>).add(root.path)
+            @Suppress("UNCHECKED_CAST") (fields.getValue("keys").get(envs) as MutableSet<String>).add(root.path)
             known[root.path] = PyProjectEnv(root.path, emptyList())
             val running = runningLoad(fields.getValue("loads").get(envs) as LiteLoads, root.path)
             envs.reload(listOf("${root.path}/pyproject.toml"))
@@ -54,12 +59,18 @@ class PySecurityTest : BasePlatformTestCase() {
             val outside = File(base, "home").apply { mkdirs() }
             File(outside, "secret.txt").writeText("fake secret for a test\n")
             val root = File(base, "project")
-            File(root, "pyproject.toml").apply { parentFile.mkdirs() }.writeText("[project]\nname = \"p\"\n")
-            File(root, ".venv/pyvenv.cfg").apply { parentFile.mkdirs() }.writeText("home = /nowhere/bin\n")
+            File(root, "pyproject.toml")
+                .apply { parentFile.mkdirs() }
+                .writeText("[project]\nname = \"p\"\n")
+            File(root, ".venv/pyvenv.cfg")
+                .apply { parentFile.mkdirs() }
+                .writeText("home = /nowhere/bin\n")
             val lib = File(root, ".venv/lib/python3.15").apply { mkdirs() }
             java.nio.file.Files.createSymbolicLink(File(lib, "site-packages").toPath(), outside.toPath())
             load(root)
-            val roots = PyEnvironments.getInstance(project).libraryPaths()
+            val roots = PyEnvironments
+                .getInstance(project)
+                .libraryPaths()
             assertTrue("a library root leads out of the venv: $roots", roots.none { File(it).canonicalPath == outside.canonicalPath })
         } finally {
             base.deleteRecursively()
@@ -104,7 +115,9 @@ class PySecurityTest : BasePlatformTestCase() {
         try {
             val marker = File(root, "marker")
             File(root, "pyproject.toml").writeText("[project]\nname = \"p\"\n")
-            File(root, ".venv/pyvenv.cfg").apply { parentFile.mkdirs() }.writeText("home = /usr/bin\n")
+            File(root, ".venv/pyvenv.cfg")
+                .apply { parentFile.mkdirs() }
+                .writeText("home = /usr/bin\n")
             File(root, ".venv/bin/python").apply {
                 parentFile.mkdirs()
                 writeText("#!/bin/sh\necho ran > '${marker.path}'\n")
@@ -118,7 +131,9 @@ class PySecurityTest : BasePlatformTestCase() {
     }
 
     private fun load(root: File) {
-        val load = LiteEnvironments::class.java.getDeclaredMethod("load", String::class.java)
+        val load = LiteEnvironments::class
+            .java
+            .getDeclaredMethod("load", String::class.java)
         load.isAccessible = true
         load.invoke(PyEnvironments.getInstance(project), root.path)
     }

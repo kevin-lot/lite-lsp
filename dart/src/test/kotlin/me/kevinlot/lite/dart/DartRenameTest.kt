@@ -60,7 +60,8 @@ class DartRenameTest : DartTestCase() {
         val file = myFixture.configureByText("main.dart", fields)
         myFixture.renameElement(named(file, "n"), "node")
         assertEquals(
-            "class V {} typedef P = ({V node, int m}); void f(P p) { p.node; final P q = (node: p.node, m: 1); if (p case (node: final x, m: _)) {} }",
+            "class V {} typedef P = ({V node, int m}); void f(P p) { p.node; final P q = (node: p.node, m: 1); if (p case (node: final "
+            + "x, m: _)) {} }",
             file.text,
         )
     }

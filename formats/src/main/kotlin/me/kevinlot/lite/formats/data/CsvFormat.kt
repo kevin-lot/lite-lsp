@@ -9,7 +9,11 @@ import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.infra.lineEnd
 
 /** CSV / TSV: each column in its own color; the delimiter is guessed from the first line. */
-object Csv : Format("Csv", "CSV", "csv") {
+object Csv : Format(
+    "Csv",
+    "CSV",
+    "csv",
+) {
     override val rules = emptyList<Rule>()
 
     private val COLUMNS = listOf(Cat.COL0, Cat.COL1, Cat.COL2, Cat.COL3, Cat.COL4, Cat.COL5)
@@ -31,7 +35,9 @@ object Csv : Format("Csv", "CSV", "csv") {
                     column++
                     return token(Cat.PUNCT)
                 }
-                val quote = (pos until end).firstOrNull { !isBlank(buf[it]) }?.takeIf { buf[it] == '"' }
+                val quote = (pos until end)
+                    .firstOrNull { !isBlank(buf[it]) }
+                    ?.takeIf { buf[it] == '"' }
                 if (quote != null) {
                     pos = quote
                     skipQuoted()
@@ -47,9 +53,10 @@ object Csv : Format("Csv", "CSV", "csv") {
                 initialState: Int,
             ) {
                 val first = buffer.subSequence(0, lineEnd(0, buffer))
-                delimiter = listOf('\t', ';', ',', '|').maxByOrNull { d -> first.count { it == d } }?.takeIf { d -> first.contains(d) }
-                ?:
-                ','
+                delimiter = listOf('\t', ';', ',', '|')
+                    .maxByOrNull { d -> first.count { it == d } }
+                    ?.takeIf { d -> first.contains(d) }
+                    ?: ','
                 column = 0
                 var i = startOffset - 1
                 while (i >= 0 && buffer[i] != '\n') {

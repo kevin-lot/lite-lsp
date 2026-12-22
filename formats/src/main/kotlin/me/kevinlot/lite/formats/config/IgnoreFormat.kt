@@ -9,10 +9,14 @@ import me.kevinlot.lite.formats.PathLink
 import me.kevinlot.lite.formats.Rule
 
 /**
- * `.gitignore` and relatives (`.dockerignore`, `.npmignore`, `.gitattributes`…): a literal pattern (no `*`, `?`, `[`)
- * leads to the file or folder it names, from the folder of the ignore file.
+ * `.gitignore` and relatives (`.dockerignore`, `.npmignore`, `.gitattributes`…): a literal pattern (no `*`, `?`, `[`) leads to the file or
+ * folder it names, from the folder of the ignore file.
  */
-object Ignore : Format("Ignore", "Ignore", "gitignore") {
+object Ignore : Format(
+    "Ignore",
+    "Ignore",
+    "gitignore",
+) {
     override val lineComment = "#"
     override val nameCategories = setOf(Cat.KEY)
 
@@ -30,13 +34,14 @@ object Ignore : Format("Ignore", "Ignore", "gitignore") {
             fileName: String,
         ): Links {
             return Links(
-                paths = PATTERN
-                    .findAll(text)
+                paths = PATTERN.findAll(text)
                     .mapNotNull { m ->
                         val g = m.groups[1] ?: return@mapNotNull null
                         val pattern = g.value
                         if (pattern.any { it in "*?[" }) return@mapNotNull null
-                        val path = pattern.trim('/').replace("\\", "")
+                        val path = pattern
+                            .trim('/')
+                            .replace("\\", "")
                         if (path.isEmpty()) return@mapNotNull null
                         val start = g.range.first + (pattern.length - pattern.trimStart('/').length)
                         PathLink(TextRange(start, start + pattern.trim('/').length), path)

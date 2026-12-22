@@ -30,10 +30,9 @@ class LuaResolveTest : LuaTestCase() {
     }
 
     @Test
-    fun `class of another file`() = check(
-        "foo.lua" to "---@class <def>Foo\nlocal Foo = {}",
-        "main.lua" to "---@type <ref>Foo|nil\nlocal x = make()",
-    )
+    fun `class of another file`() {
+        check("foo.lua" to "---@class <def>Foo\nlocal Foo = {}", "main.lua" to "---@type <ref>Foo|nil\nlocal x = make()")
+    }
 
     @Test
     fun `class owns the fields of its table`() {
@@ -61,24 +60,28 @@ class LuaResolveTest : LuaTestCase() {
     fun `field of a local of unknown value`() = one("local obj = unknown()\nobj.<def>x = 1\nprint(obj.<ref>x)")
 
     @Test
-    fun `field of a module returning a table`() = check(
-        "conf.lua" to "return {\n  <def>port = 8080,\n}",
-        "main.lua" to "local conf = require('conf')\nprint(conf.<ref>port)",
-    )
+    fun `field of a module returning a table`() {
+        check("conf.lua" to "return {\n  <def>port = 8080,\n}", "main.lua" to "local conf = require('conf')\nprint(conf.<ref>port)")
+    }
 
     @Test
     fun `field of a parameter`() = one("local function f(opts)\n  opts.<def>x = 1\n  print(opts.<ref>x)\nend")
 
     @Test
-    fun `field of a parent class`() = one(
-        "---@class Base\n---@field <def>id number\n\n---@class Foo : Base\nlocal Foo = {}\n---@type Foo\nlocal x = make()\nprint(x.<ref>id)",
-    )
+    fun `field of a parent class`() {
+        one(
+            "---@class Base\n---@field <def>id number\n\n---@class Foo : Base\nlocal Foo = {}\n---@type Foo\nlocal x = make()\n"
+            + "print(x.<ref>id)",
+        )
+    }
 
     @Test
-    fun `field of a required module`() = check(
-        "lua/app/util.lua" to "local M = {}\nfunction M.<def>trim(s) return s end\nreturn M",
-        "init.lua" to "local util = require('app.util')\nutil.<ref>trim(' x ')",
-    )
+    fun `field of a required module`() {
+        check(
+            "lua/app/util.lua" to "local M = {}\nfunction M.<def>trim(s) return s end\nreturn M",
+            "init.lua" to "local util = require('app.util')\nutil.<ref>trim(' x ')",
+        )
+    }
 
     @Test
     fun `field of an annotated global`() = one(foo + "---@type Foo\ncurrent = make()\nprint(current.<ref>name)")
@@ -107,17 +110,23 @@ class LuaResolveTest : LuaTestCase() {
     }
 
     @Test
-    fun `field typed by a class`() = one(
-        "---@class Bar\n---@field <def>n number\n\n---@class Foo\n---@field bar Bar\n\n---@param p Foo\nlocal function f(p) return p.bar.<ref>n end",
-    )
+    fun `field typed by a class`() {
+        one(
+            "---@class Bar\n---@field <def>n number\n\n---@class Foo\n---@field bar Bar\n\n---@param p Foo\nlocal function f(p) return "
+            + "p.bar.<ref>n end",
+        )
+    }
 
     @Test
     fun `fields of two parameters are apart`() = one("local function f(a, b)\n  a.x = 1\n  b.<def>x = 2\n  print(b.<ref>x)\nend")
 
     @Test
-    fun `function alias keeps the return type`() = one(
-        "local M = {}\nfunction M.new() return { <def>field = 1 } end\nlocal new = M.new\nlocal create = new\nprint(create().<ref>field)",
-    )
+    fun `function alias keeps the return type`() {
+        one(
+            "local M = {}\nfunction M.new() return { <def>field = 1 } end\nlocal new = M.new\nlocal create = new\n"
+            + "print(create().<ref>field)",
+        )
+    }
 
     @Test
     fun `generic for`() = one("for k, <def>v in pairs({}) do print(<ref>v) end")
@@ -138,7 +147,9 @@ class LuaResolveTest : LuaTestCase() {
     fun `global of another file after that file changes`() {
         val util = myFixture.addFileToProject("util.lua", "function helper() end\n")
         val main = myFixture.configureByText("main.lua", "helper()\nrenamed()\n")
-        val refs = PsiTreeUtil.findChildrenOfType(main, LuaNameRef::class.java).associateBy { it.name }
+        val refs = PsiTreeUtil
+            .findChildrenOfType(main, LuaNameRef::class.java)
+            .associateBy { it.name }
         assertEquals(util, LuaResolve.resolveName(refs.getValue("helper")).single().containingFile)
         assertEmpty(LuaResolve.resolveName(refs.getValue("renamed")))
         val documents = PsiDocumentManager.getInstance(project)
@@ -185,9 +196,12 @@ class LuaResolveTest : LuaTestCase() {
     fun `numeric for`() = one("for <def>i = 1, 10 do print(<ref>i) end")
 
     @Test
-    fun `object through a constructor`() = one(
-        "local Dog = {}\nDog.__index = Dog\nfunction Dog.new()\n  return setmetatable({}, Dog)\nend\nfunction Dog:<def>bark() end\nlocal d = Dog.new()\nd:<ref>bark()",
-    )
+    fun `object through a constructor`() {
+        one(
+            "local Dog = {}\nDog.__index = Dog\nfunction Dog.new()\n  return setmetatable({}, Dog)\nend\nfunction Dog:<def>bark() end\n"
+            + "local d = Dog.new()\nd:<ref>bark()",
+        )
+    }
 
     @Test
     fun `or default table`() = one("local M = M or {}\nM.<def>x = 1\nprint(M.<ref>x)")
@@ -202,18 +216,14 @@ class LuaResolveTest : LuaTestCase() {
     fun `repeat until sees the block locals`() = one("repeat\n  local <def>done = true\nuntil <ref>done")
 
     @Test
-    fun `require`() = resolve.toFile(
-        "lua/app/util.lua",
-        "lua/app/util.lua" to "return {}",
-        "init.lua" to "local u = require('<ref>app.util')",
-    )
+    fun `require`() {
+        resolve.toFile("lua/app/util.lua", "lua/app/util.lua" to "return {}", "init.lua" to "local u = require('<ref>app.util')")
+    }
 
     @Test
-    fun `require init lua`() = resolve.toFile(
-        "app/init.lua",
-        "app/init.lua" to "return {}",
-        "main.lua" to "local app = require \"<ref>app\"",
-    )
+    fun `require init lua`() {
+        resolve.toFile("app/init.lua", "app/init.lua" to "return {}", "main.lua" to "local app = require \"<ref>app\"")
+    }
 
     @Test
     fun `shadowing in a nested block`() = one("local x = 1\ndo\n  local <def>x = 2\n  print(<ref>x)\nend")
@@ -231,7 +241,10 @@ class LuaResolveTest : LuaTestCase() {
     fun `string key read`() = one("local t = { <def>name = 1 }\nprint(t[\"<ref>name\"])")
 
     @Test
-    fun `table field under an annotation`() = one(
-        "local M = {\n  virt = { -- state\n    ---@type X\n    <def>last = { {} }, ---@type Y\n    idx = { mode = 1 },\n  },\n}\nprint(M.virt.<ref>last, M.virt.idx)",
-    )
+    fun `table field under an annotation`() {
+        one(
+            "local M = {\n  virt = { -- state\n    ---@type X\n    <def>last = { {} }, ---@type Y\n    idx = { mode = 1 },\n  },\n}\n"
+            + "print(M.virt.<ref>last, M.virt.idx)",
+        )
+    }
 }

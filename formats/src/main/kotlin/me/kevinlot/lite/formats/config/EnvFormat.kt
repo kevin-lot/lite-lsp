@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats.config
 
+import java.util.regex.Pattern
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Format
@@ -10,10 +11,13 @@ import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.ranges
-import java.util.regex.Pattern
 
 /** `.env`: `${VAR}` / `$VAR` → `VAR=` (in the same file). */
-object Env : Format("Env", "Dotenv", "env") {
+object Env : Format(
+    "Env",
+    "Dotenv",
+    "env",
+) {
     private const val NAME = """[A-Za-z_][\w.-]*(?=[ \t]*=)"""
 
     override val lineComment = "#"

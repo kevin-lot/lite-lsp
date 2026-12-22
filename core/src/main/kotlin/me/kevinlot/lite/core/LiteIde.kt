@@ -24,8 +24,8 @@ import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 
 /**
- * Use scope of a declaration that is only visible inside [container] (locals, parameters, private
- * members): Find Usages and rename then search that element only, intersected with the scope the user picked.
+ * Use scope of a declaration that is only visible inside [container] (locals, parameters, private members): Find Usages and rename then
+ * search that element only, intersected with the scope the user picked.
  */
 fun localUseScope(container: PsiElement?): SearchScope? = container?.let { LocalSearchScope(it) }
 
@@ -73,7 +73,9 @@ abstract class LiteFindUsagesProvider(
 open class LiteBraceMatcher(
     vararg pairs: Triple<IElementType, IElementType, Boolean>,
 ) : PairedBraceMatcher {
-    private val pairs = pairs.map { (l, r, structural) -> BracePair(l, r, structural) }.toTypedArray()
+    private val pairs = pairs
+        .map { (l, r, structural) -> BracePair(l, r, structural) }
+        .toTypedArray()
 
     override fun getCodeConstructStart(
         file: PsiFile?,
@@ -105,7 +107,10 @@ open class LiteCommenter(
 }
 
 /** `//` and `/* */` comments (shared by C-like languages). */
-open class LiteCStyleCommenter : LiteCommenter("//", "/*" to "*/")
+open class LiteCStyleCommenter : LiteCommenter(
+    "//",
+    "/*" to "*/",
+)
 
 /** Identifier = letter or `_` then letters/digits/`_`, not a keyword (unless escaped by the language). */
 open class LiteNamesValidator(
@@ -116,11 +121,11 @@ open class LiteNamesValidator(
         project: Project?,
     ): Boolean {
         val n = unescape(name)
-        return n.isNotEmpty() &&
-            n != "_" &&
-            (n[0].isLetter() || n[0] == '_') &&
-            n.all { it.isLetterOrDigit() || it == '_' } &&
-            (isEscaped(name) || n !in keywords)
+        return n.isNotEmpty()
+            && n != "_"
+            && (n[0].isLetter() || n[0] == '_')
+            && n.all { it.isLetterOrDigit() || it == '_' }
+            && (isEscaped(name) || n !in keywords)
     }
 
     override fun isKeyword(
@@ -139,7 +144,10 @@ fun AnnotationHolder.color(
     key: TextAttributesKey,
 ) {
     element ?: return
-    newSilentAnnotation(HighlightSeverity.INFORMATION).range(element).textAttributes(key).create()
+    newSilentAnnotation(HighlightSeverity.INFORMATION)
+        .range(element)
+        .textAttributes(key)
+        .create()
 }
 
 /** The same, on [range] of the element being annotated (a part of a token: `$NAME` inside a heredoc line). */

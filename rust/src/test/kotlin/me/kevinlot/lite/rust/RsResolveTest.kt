@@ -3,21 +3,22 @@ package me.kevinlot.lite.rust
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import java.lang.management.ManagementFactory
 import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.RsPath
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
-import java.lang.management.ManagementFactory
 
 /**
- * `<ref>` marks the reference (just before its name), `<def>` the expected target name.
- * Multi-file cases: `//- path` headers, the first file is the one containing `<ref>` or not.
+ * `<ref>` marks the reference (just before its name), `<def>` the expected target name. Multi-file cases: `//- path` headers, the first
+ * file is the one containing `<ref>` or not.
  */
 @RunWith(JUnit4::class)
 class RsResolveTest : BasePlatformTestCase() {
-    private val resolve get() = MarkedResolve(myFixture)
+    private val resolve
+        get() = MarkedResolve(myFixture)
 
     /** web-sys has 1700 `pub use gen_X::*` in one module: each prefix is found among the module's names, not through the other globs. */
     @Test
@@ -36,9 +37,9 @@ class RsResolveTest : BasePlatformTestCase() {
     fun `binding not visible before let`() = unresolved("""fn f() { <ref>x; let x = 1; }""")
 
     @Test
-    fun `chained method returning Self`() = one(
-        """struct B; impl B { fn new() -> Self { B } fn <def>with(self) -> Self { self } } fn f() { B::new().with().<ref>with(); }""",
-    )
+    fun `chained method returning Self`() {
+        one("""struct B; impl B { fn new() -> Self { B } fn <def>with(self) -> Self { self } } fn f() { B::new().with().<ref>with(); }""")
+    }
 
     @Test
     fun `closure parameter`() = one("""fn f() { let c = |<def>v| <ref>v; }""")
@@ -59,16 +60,18 @@ class RsResolveTest : BasePlatformTestCase() {
     fun `cyclic type alias in struct literal`() = unresolved("""type A = B; type B = A; fn f() { A { <ref>x: 1 }; }""")
 
     @Test
-    fun `deref to target`() = one(
-        """trait Deref { type Target; } struct Inner; impl Inner { fn <def>go(&self) {} }
+    fun `deref to target`() {
+        one(
+            """trait Deref { type Target; } struct Inner; impl Inner { fn <def>go(&self) {} }
            struct Wrap; impl Deref for Wrap { type Target = Inner; }
            fn f(w: Wrap) { w.<ref>go(); }""",
-    )
+        )
+    }
 
     @Test
-    fun `derive gives trait methods`() = one(
-        """trait Clone { fn <def>clone(&self) -> Self; } #[derive(Clone)] struct S; fn f(s: S) { s.<ref>clone(); }""",
-    )
+    fun `derive gives trait methods`() {
+        one("""trait Clone { fn <def>clone(&self) -> Self; } #[derive(Clone)] struct S; fn f(s: S) { s.<ref>clone(); }""")
+    }
 
     @Test
     fun `enum variant path`() = one("""enum E { <def>A, B } fn f() { E::<ref>A; }""")
@@ -98,17 +101,17 @@ class RsResolveTest : BasePlatformTestCase() {
     fun `if let binding`() = one("""enum O { S(i32), N } fn f(o: O) { if let O::S(<def>v) = o { <ref>v; } }""")
 
     @Test
-    fun `if let destructuring type`() = one(
-        """struct In { <def>v: i32 } enum O { S(In), N } fn f(o: O) { if let O::S(x) = o { x.<ref>v; } }""",
-    )
+    fun `if let destructuring type`() {
+        one("""struct In { <def>v: i32 } enum O { S(In), N } fn f(o: O) { if let O::S(x) = o { x.<ref>v; } }""")
+    }
 
     @Test
     fun `inline module path`() = one("""mod m { pub fn <def>g() {} } fn f() { m::<ref>g(); }""")
 
     @Test
-    fun `let with inferred type`() = one(
-        """struct S; impl S { fn new() -> S { S } fn <def>m(&self) {} } fn f() { let s = S::new(); s.<ref>m(); }""",
-    )
+    fun `let with inferred type`() {
+        one("""struct S; impl S { fn new() -> S { S } fn <def>m(&self) {} } fn f() { let s = S::new(); s.<ref>m(); }""")
+    }
 
     @Test
     fun `local binding`() = one("""fn f() { let <def>x = 1; let y = <ref>x; }""")
@@ -135,12 +138,16 @@ class RsResolveTest : BasePlatformTestCase() {
         val mods = (0 until 1700).joinToString("\n") { "mod gen_$it { pub struct S$it; } pub use gen_$it::*;" }
         val functions = (0 until 20).joinToString("\n") { "fn f$it(_: S${it * 50}) {}" }
         val file = myFixture.configureByText("lib.rs", "$mods\n$functions\n")
-        val paths = PsiTreeUtil.findChildrenOfType(file, RsPath::class.java).filter { it.text.startsWith("S") }
+        val paths = PsiTreeUtil
+            .findChildrenOfType(file, RsPath::class.java)
+            .filter { it.text.startsWith("S") }
         assertSize(20, paths)
         val threads = ManagementFactory.getThreadMXBean()
         val start = threads.currentThreadCpuTime
         for (path in paths) {
-            val targets = (path.reference as PsiPolyVariantReference).multiResolve(false).map { (it.element as RsNamedElement).name }
+            val targets = (path.reference as PsiPolyVariantReference)
+                .multiResolve(false)
+                .map { (it.element as RsNamedElement).name }
             assertEquals(listOf(path.text), targets)
         }
         val ms = (threads.currentThreadCpuTime - start) / 1_000_000
@@ -152,9 +159,9 @@ class RsResolveTest : BasePlatformTestCase() {
 
     /** The concrete implementation is the useful target, not the trait declaration. */
     @Test
-    fun `method from trait impl`() = one(
-        """trait T { fn hello(&self); } struct S; impl T for S { fn <def>hello(&self) {} } fn f(s: S) { s.<ref>hello(); }""",
-    )
+    fun `method from trait impl`() {
+        one("""trait T { fn hello(&self); } struct S; impl T for S { fn <def>hello(&self) {} } fn f(s: S) { s.<ref>hello(); }""")
+    }
 
     @Test
     fun `method on struct`() = one("""struct S; impl S { fn <def>m(&self) {} } fn f(s: S) { s.<ref>m(); }""")
@@ -169,20 +176,21 @@ class RsResolveTest : BasePlatformTestCase() {
     fun `mod declaration to file`() = check("src/lib.rs" to """mod <ref>util;""", "src/util.rs" to """<def>pub fn x() {}""")
 
     @Test
-    fun `mod rs and super from nested file`() = check(
-        "src/lib.rs" to """mod net; pub fn <def>root_fn() {}""",
-        "src/net/mod.rs" to """mod tcp;""",
-        "src/net/tcp.rs" to """fn f() { crate::<ref>root_fn(); }""",
-    )
+    fun `mod rs and super from nested file`() {
+        check(
+            "src/lib.rs" to """mod net; pub fn <def>root_fn() {}""",
+            "src/net/mod.rs" to """mod tcp;""",
+            "src/net/tcp.rs" to """fn f() { crate::<ref>root_fn(); }""",
+        )
+    }
 
     @Test
     fun `nested group self`() = one("""mod <def>m { pub fn g() {} } use m::{self as mm}; fn f() { <ref>mm::g(); }""")
 
     @Test
-    fun `path into other file`() = check(
-        "src/lib.rs" to """mod util; fn f() { util::<ref>helper(); }""",
-        "src/util.rs" to """pub fn <def>helper() {}""",
-    )
+    fun `path into other file`() {
+        check("src/lib.rs" to """mod util; fn f() { util::<ref>helper(); }""", "src/util.rs" to """pub fn <def>helper() {}""")
+    }
 
     @Test
     fun `pattern refers to unit variant`() {

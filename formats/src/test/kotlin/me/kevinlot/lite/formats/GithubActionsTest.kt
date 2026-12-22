@@ -8,8 +8,7 @@ import org.junit.runners.JUnit4
 class GithubActionsTest : FmtTestCase() {
     private val d = "$"
 
-    private val workflow =
-        """
+    private val workflow = """
         name: release
         on:
           workflow_call:
@@ -65,10 +64,10 @@ class GithubActionsTest : FmtTestCase() {
               - uses: ./.github/actions/say
                 with:
                   text: $d{{ needs.deploy.outputs.url }}
-        """.trimIndent()
-
-    private val deploy =
         """
+        .trimIndent()
+
+    private val deploy = """
         on:
           workflow_call:
             inputs:
@@ -87,10 +86,13 @@ class GithubActionsTest : FmtTestCase() {
               url: x
             steps:
               - run: echo
-        """.trimIndent()
+        """
+        .trimIndent()
 
-    private val action = "inputs:\n  text:\n    required: true\nruns:\n  using: composite\n  steps:\n    - id: one\n" +
-        "      run: echo \"$d{{ inputs.text }}\"\n      shell: bash\n"
+    private val action = (
+        "inputs:\n  text:\n    required: true\nruns:\n  using: composite\n  steps:\n    - id: one\n"
+        + "      run: echo \"$d{{ inputs.text }}\"\n      shell: bash\n"
+    )
 
     @Test
     fun `a yaml file that is not a workflow has no such links`() {
@@ -126,11 +128,13 @@ class GithubActionsTest : FmtTestCase() {
     fun `rename a job renames needs and expressions`() {
         myFixture.configureByText(
             "ci.yml",
-            "on: push\njobs:\n  bui<caret>ld:\n    runs-on: x\n  test:\n    needs: build\n    if: needs.build.result == 'success'\n    runs-on: $d{{ needs.build.outputs.os }}\n",
+            "on: push\njobs:\n  bui<caret>ld:\n    runs-on: x\n  test:\n    needs: build\n    if: needs.build.result == 'success'\n    "
+            + "runs-on: $d{{ needs.build.outputs.os }}\n",
         )
         myFixture.renameElementAtCaret("compile")
         myFixture.checkResult(
-            "on: push\njobs:\n  compile:\n    runs-on: x\n  test:\n    needs: compile\n    if: needs.compile.result == 'success'\n    runs-on: $d{{ needs.compile.outputs.os }}\n",
+            "on: push\njobs:\n  compile:\n    runs-on: x\n  test:\n    needs: compile\n    if: needs.compile.result == 'success'\n    "
+            + "runs-on: $d{{ needs.compile.outputs.os }}\n",
         )
     }
 
@@ -155,17 +159,21 @@ class GithubActionsTest : FmtTestCase() {
     fun `step output written by the script`() = link("echo \"|value=1.2.3\"", "steps.tag.outputs.^value }}")
 
     @Test
-    fun `uses leads to the action file`() = check(
-        ".github/actions/say/action.yml" to action,
-        ".github/workflows/release.yml" to workflow.replaceFirst("uses: ./.github/actions/say", "uses: ./.github/<ref>actions/say"),
-    )
+    fun `uses leads to the action file`() {
+        check(
+            ".github/actions/say/action.yml" to action,
+            ".github/workflows/release.yml" to workflow.replaceFirst("uses: ./.github/actions/say", "uses: ./.github/<ref>actions/say"),
+        )
+    }
 
     @Test
-    fun `uses leads to the workflow file`() = check(
-        ".github/workflows/_deploy.yml" to deploy,
-        ".github/workflows/release.yml" to
-            workflow.replaceFirst("uses: ./.github/workflows/_deploy.yml", "uses: ./.github/<ref>workflows/_deploy.yml"),
-    )
+    fun `uses leads to the workflow file`() {
+        check(
+            ".github/workflows/_deploy.yml" to deploy,
+            ".github/workflows/release.yml" to
+                workflow.replaceFirst("uses: ./.github/workflows/_deploy.yml", "uses: ./.github/<ref>workflows/_deploy.yml"),
+        )
+    }
 
     @Test
     fun `with key to the input of a local action`() {

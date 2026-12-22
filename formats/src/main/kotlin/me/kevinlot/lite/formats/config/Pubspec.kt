@@ -17,8 +17,8 @@ object Pubspec {
     private val VALUE = Regex("""^(['"]?)([^'"#]*?)\1\s*(?:#.*)?$""")
 
     /**
-     * `path:` of a dependency, the members of a `workspace:`, and under `flutter:` the items of `assets:` and the `asset:` of a font.
-     * Null for any other file.
+     * `path:` of a dependency, the members of a `workspace:`, and under `flutter:` the items of `assets:` and the `asset:` of a font. Null
+     * for any other file.
      */
     fun links(
         text: CharSequence,
@@ -30,20 +30,27 @@ object Pubspec {
         var list = ""
         var offset = 0
         for (line in text.lineSequence()) {
-            TOP.find(line)?.let {
-                section = it.groupValues[1]
-                list = ""
-            }
-            KEY.find(line)?.takeIf { it.groupValues[1].isNotEmpty() }?.let { list = it.groupValues[2] }
+            TOP
+                .find(line)
+                ?.let {
+                    section = it.groupValues[1]
+                    list = ""
+                }
+            KEY
+                .find(line)
+                ?.takeIf { it.groupValues[1].isNotEmpty() }
+                ?.let { list = it.groupValues[2] }
             val value = when {
-                section in DEPENDENCIES -> PATH.find(line)
-                section == "workspace" -> ITEM.find(line)
-                section == "flutter" -> ASSET.find(line) ?: ITEM.find(line)?.takeIf { list == "assets" }
-                else -> null
-            }
+                    section in DEPENDENCIES -> PATH.find(line)
+                    section == "workspace" -> ITEM.find(line)
+                    section == "flutter" -> ASSET.find(line) ?: ITEM.find(line)?.takeIf { list == "assets" }
+                    else -> null
+                }
                 ?.groups
                 ?.get(1)
-            value?.let { path(it, offset) }?.let(paths::add)
+            value
+                ?.let { path(it, offset) }
+                ?.let(paths::add)
             offset += line.length + 1
         }
         return Links(paths = paths)
@@ -53,8 +60,12 @@ object Pubspec {
         value: MatchGroup,
         lineStart: Int,
     ): PathLink? {
-        val written =
-            VALUE.find(value.value)?.groups?.get(2)?.takeIf { it.value.isNotBlank() && !GLOB.containsMatchIn(it.value) } ?: return null
+        val written = VALUE
+            .find(value.value)
+            ?.groups
+            ?.get(2)
+            ?.takeIf { it.value.isNotBlank() && !GLOB.containsMatchIn(it.value) }
+            ?: return null
         val start = lineStart + value.range.first + written.range.first
         return PathLink(TextRange(start, start + written.value.length), written.value.trimEnd('/'))
     }

@@ -11,7 +11,9 @@ class DartLexerTest : DartTestCase() {
     fun `lexer colors`() {
         myFixture.configureByText("a.dart", "/// doc\nclass A { final x = 'a \$b'; } // end")
         val highlighter = DartSyntaxHighlighter()
-        val lexer = highlighter.highlightingLexer.apply { start(myFixture.file.text) }
+        val lexer = highlighter
+            .highlightingLexer
+            .apply { start(myFixture.file.text) }
         val colors = generateSequence { lexer.tokenType?.also { lexer.advance() } }
             .flatMap { highlighter.getTokenHighlights(it).asSequence() }
             .toSet()

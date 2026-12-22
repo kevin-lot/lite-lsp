@@ -7,10 +7,11 @@ import org.junit.runners.JUnit4
 
 @RunWith(JUnit4::class)
 class D2Test : FmtTestCase() {
-    private val library = "classes: {\n  person: {\n    shape: person\n    style: {fill: \"#E10014\"; bold: true}\n  }\n" +
-        "  system: {shape: rectangle}\n  sync: {style.stroke-dash: 0}\n  inferred: {style.opacity: 0.6}\n}\n"
-    private val page =
-        """
+    private val library = (
+        "classes: {\n  person: {\n    shape: person\n    style: {fill: \"#E10014\"; bold: true}\n  }\n"
+        + "  system: {shape: rectangle}\n  sync: {style.stroke-dash: 0}\n  inferred: {style.opacity: 0.6}\n}\n"
+    )
+    private val page = """
         ...@common/c4
         direction: down
         vars: {
@@ -32,13 +33,16 @@ class D2Test : FmtTestCase() {
         platform.db.style.fill: ${'$'}{brand}
         (player -> platform.api)[0].style.stroke: red
         "Kong gateway" -> platform.api
-        """.trimIndent() + "\n"
+        """
+        .trimIndent() + "\n"
 
     @Test
-    fun `class of an imported file`() = check(
-        "diagrams/common/c4.d2" to library.replaceFirst("  person: {", "  <def>person: {"),
-        "diagrams/page.d2" to page.replaceFirst("{class: person}", "{class: <ref>person}"),
-    )
+    fun `class of an imported file`() {
+        check(
+            "diagrams/common/c4.d2" to library.replaceFirst("  person: {", "  <def>person: {"),
+            "diagrams/page.d2" to page.replaceFirst("{class: person}", "{class: <ref>person}"),
+        )
+    }
 
     @Test
     fun `class of the file`() = check("a.d2" to "classes: {\n  <def>hot: {style.fill: red}\n}\nx: X {class: <ref>hot}\n")
@@ -47,19 +51,21 @@ class D2Test : FmtTestCase() {
     fun `class written with dots`() = check("a.d2" to "classes.<def>hot.style.fill: red\nx.class: <ref>hot\n")
 
     @Test
-    fun `coloring`() = tokens("page.d2", page).let {
-        assertToken(it, Cat.META, "...@common/c4")
-        assertToken(it, Cat.KEYWORD, "direction")
-        assertToken(it, Cat.KEYWORD, "vars")
-        assertToken(it, Cat.KEY, "player")
-        assertToken(it, Cat.OPERATOR, "->")
-        assertToken(it, Cat.STRING, "\"places a bet\"")
-        assertToken(it, Cat.STRING, "reads")
-        assertToken(it, Cat.KEYWORD, "class")
-        assertToken(it, Cat.NUMBER, "300")
-        assertToken(it, Cat.CONSTANT, "true")
-        assertToken(it, Cat.KEY, "sync")
-        assertToken(it, Cat.STRING, "person")
+    fun `coloring`() {
+        tokens("page.d2", page).let {
+            assertToken(it, Cat.META, "...@common/c4")
+            assertToken(it, Cat.KEYWORD, "direction")
+            assertToken(it, Cat.KEYWORD, "vars")
+            assertToken(it, Cat.KEY, "player")
+            assertToken(it, Cat.OPERATOR, "->")
+            assertToken(it, Cat.STRING, "\"places a bet\"")
+            assertToken(it, Cat.STRING, "reads")
+            assertToken(it, Cat.KEYWORD, "class")
+            assertToken(it, Cat.NUMBER, "300")
+            assertToken(it, Cat.CONSTANT, "true")
+            assertToken(it, Cat.KEY, "sync")
+            assertToken(it, Cat.STRING, "person")
+        }
     }
 
     @Test
@@ -72,28 +78,35 @@ class D2Test : FmtTestCase() {
     }
 
     @Test
-    fun `import`() = check(
-        "diagrams/common/c4.d2" to library,
-        "diagrams/page.d2" to page.replaceFirst("...@common/c4", "...@<ref>common/c4"),
-    )
+    fun `import`() {
+        check("diagrams/common/c4.d2" to library, "diagrams/page.d2" to page.replaceFirst("...@common/c4", "...@<ref>common/c4"))
+    }
 
     @Test
-    fun `import through another import`() = check(
-        "common/base.d2" to "classes: {\n  <def>dim: {style.opacity: 0.4}\n}\n",
-        "common/c4.d2" to "...@base\n",
-        "page.d2" to "...@common/c4\nx: X {class: <ref>dim}\n",
-    )
+    fun `import through another import`() {
+        check(
+            "common/base.d2" to "classes: {\n  <def>dim: {style.opacity: 0.4}\n}\n",
+            "common/c4.d2" to "...@base\n",
+            "page.d2" to "...@common/c4\nx: X {class: <ref>dim}\n",
+        )
+    }
 
     @Test
     fun `keywords and labels are not shapes`() {
         val file = myFixture.addFileToProject("diagrams/page.d2", page)
         myFixture.addFileToProject("diagrams/common/c4.d2", library)
-        val shapes = Fmt.links(file).decls.map { it.key }.filter { it.startsWith("shape:") }.map { it.removePrefix("shape:") }
+        val shapes = Fmt
+            .links(file)
+            .decls
+            .map { it.key }
+            .filter { it.startsWith("shape:") }
+            .map { it.removePrefix("shape:") }
         assertEquals(listOf("header", "header.title", "player", "platform", "platform.api", "platform.db", "Kong gateway"), shapes)
         assertEquals(listOf("var:brand"), Fmt.links(file).decls.map { it.key }.filter { it.startsWith("var:") })
-        val unresolved = PsiTreeUtil.findChildrenOfType(file, FmtWord::class.java).flatMap { it.references.toList() }.filter {
-            it.resolve() == null
-        }
+        val unresolved = PsiTreeUtil
+            .findChildrenOfType(file, FmtWord::class.java)
+            .flatMap { it.references.toList() }
+            .filter { it.resolve() == null }
         assertEmpty(unresolved.map { it.canonicalText })
     }
 
@@ -117,10 +130,12 @@ class D2Test : FmtTestCase() {
     }
 
     @Test
-    fun `second class of a list`() = check(
-        "diagrams/common/c4.d2" to library.replaceFirst("  inferred: {", "  <def>inferred: {"),
-        "diagrams/page.d2" to page.replaceFirst("[sync; inferred]", "[sync; <ref>inferred]"),
-    )
+    fun `second class of a list`() {
+        check(
+            "diagrams/common/c4.d2" to library.replaceFirst("  inferred: {", "  <def>inferred: {"),
+            "diagrams/page.d2" to page.replaceFirst("[sync; inferred]", "[sync; <ref>inferred]"),
+        )
+    }
 
     @Test
     fun `shape`() = check(*d2("|player: \"Player", "^player -> platform.api: \"places"))

@@ -16,8 +16,7 @@ class FmtSecurityTest : FmtTestCase() {
         val annotated = runCatching {
             myFixture.configureByText("b.mmd", list)
             myFixture.doHighlighting()
-        }
-            .exceptionOrNull()
+        }.exceptionOrNull()
         assertNull("$annotated", annotated)
     }
 }

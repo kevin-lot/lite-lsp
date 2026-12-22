@@ -31,10 +31,12 @@ internal fun lineEnd(
 private fun commentEnd(
     at: Int,
     text: CharSequence,
-): Int? = when {
-    text[at] == '#' || text.startsWith("//", at) -> text.indexOf('\n', at).takeIf { it >= 0 } ?: text.length
-    text.startsWith("/*", at) -> text.indexOf("*/", at + 2).takeIf { it >= 0 }?.plus(2) ?: text.length
-    else -> null
+): Int? {
+    return when {
+        text[at] == '#' || text.startsWith("//", at) -> text.indexOf('\n', at).takeIf { it >= 0 } ?: text.length
+        text.startsWith("/*", at) -> text.indexOf("*/", at + 2).takeIf { it >= 0 }?.plus(2) ?: text.length
+        else -> null
+    }
 }
 
 // From `<<EOF` to the end of the line holding the terminator alone.
@@ -45,10 +47,12 @@ private fun heredocBody(
     if (text[at] != '<') return null
     val opening = HEREDOC.matchAt(text, at) ?: return null
     val delimiter = opening.groupValues[1]
-    val terminator = generateSequence(opening.range.last + 1) { lineEnd(it, text) + 1 }.takeWhile { it < text.length }.firstOrNull {
-        val eol = lineEnd(it, text)
-        text.subSequence(it, eol).trim() == delimiter
-    }
+    val terminator = generateSequence(opening.range.last + 1) { lineEnd(it, text) + 1 }
+        .takeWhile { it < text.length }
+        .firstOrNull {
+            val eol = lineEnd(it, text)
+            text.subSequence(it, eol).trim() == delimiter
+        }
     return at until (terminator?.let { lineEnd(it, text) } ?: text.length)
 }
 
@@ -115,7 +119,9 @@ private tailrec fun templateEnd(
 // A string is one token up to its own closing quote: a quote inside its `${…}` or `%{…}` does not end it.
 class HclLexer(
     format: Format,
-) : FmtLexer(format) {
+) : FmtLexer(
+    format,
+) {
     override fun next(): IElementType {
         if (buf[pos] != '"') return super.next()
         val stringEnd = hclStringEnd(at = pos, text = buf)

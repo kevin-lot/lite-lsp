@@ -46,10 +46,10 @@ import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.OuterLanguageElementType
 import com.intellij.psi.tree.TokenSet
+import javax.swing.Icon
 import me.kevinlot.lite.core.LiteFile
 import me.kevinlot.lite.core.LiteHighlighterFactory
 import me.kevinlot.lite.core.LiteParserDefinition
-import javax.swing.Icon
 
 /** The HTML between the template syntax keeps the colors of HTML. */
 class AngularEditorHighlighterProvider : EditorHighlighterProvider {
@@ -69,14 +69,21 @@ class AngularEditorHighlighterProvider : EditorHighlighterProvider {
 
 class AngularFile(
     viewProvider: FileViewProvider,
-) : LiteFile(viewProvider, AngularLanguage, AngularFileType, "Angular template")
+) : LiteFile(
+    viewProvider,
+    AngularLanguage,
+    AngularFileType,
+    "Angular template",
+)
 
 /** An expression of the template, read as TypeScript (see [AngularInjector]). */
 class AngularFragment(
     node: ASTNode,
-) : ASTWrapperPsiElement(node),
-    PsiLanguageInjectionHost {
-    val kind: IElementType get() = node.firstChildNode.elementType
+) : ASTWrapperPsiElement(
+    node,
+), PsiLanguageInjectionHost {
+    val kind: IElementType
+        get() = node.firstChildNode.elementType
 
     override fun createLiteralTextEscaper(): LiteralTextEscaper<AngularFragment> = LiteralTextEscaper.createSimple(this)
 
@@ -96,14 +103,19 @@ class AngularHighlighter : SyntaxHighlighterBase() {
 
     override fun getHighlightingLexer(): Lexer = AngularLexer()
 
-    override fun getTokenHighlights(tokenType: IElementType): Array<TextAttributesKey> = when (tokenType) {
-        AngularTokens.BRACES, AngularTokens.PUNCTUATION -> BRACES
-        AngularTokens.KEYWORD -> KEYWORD
-        else -> TextAttributesKey.EMPTY_ARRAY
+    override fun getTokenHighlights(tokenType: IElementType): Array<TextAttributesKey> {
+        return when (tokenType) {
+            AngularTokens.BRACES,
+            AngularTokens.PUNCTUATION -> BRACES
+            AngularTokens.KEYWORD -> KEYWORD
+            else -> TextAttributesKey.EMPTY_ARRAY
+        }
     }
 }
 
-class AngularHighlighterFactory : LiteHighlighterFactory(::AngularHighlighter)
+class AngularHighlighterFactory : LiteHighlighterFactory(
+    ::AngularHighlighter,
+)
 
 /** HTML until `{{` or a block keyword; the state says what the template syntax expects next. */
 class AngularLexer : LexerBase() {
@@ -195,7 +207,9 @@ class AngularLexer : LexerBase() {
 
     private fun keywordAt(at: Int): String? {
         if (text[at] != '@' || text.getOrNull(at - 1)?.let { it.isLetterOrDigit() || it == '@' } == true) return null
-        return AngularSyntax.KEYWORD.matchAt(text, at)?.value
+        return AngularSyntax.KEYWORD
+            .matchAt(text, at)
+            ?.value
     }
 
     private fun lex() {
@@ -205,26 +219,22 @@ class AngularLexer : LexerBase() {
                 when {
                     text.startsWith("}}", start) -> token(AngularTokens.BRACES, start + 2, TEXT)
                     else -> {
-                        token(
-                            AngularTokens.EXPRESSION,
-                            text.indexOf("}}", start).takeIf {
-                                it in start until end
-                            }
-                            ?:
-                            end,
-                            INTERPOLATION,
-                        )
+                        token(AngularTokens.EXPRESSION, text.indexOf("}}", start).takeIf { it in start until end } ?: end, INTERPOLATION)
                     }
                 }
             }
-            BLOCK, LOOP, DEFER -> {
+            BLOCK,
+            LOOP,
+            DEFER -> {
                 when {
                     c.isWhitespace() -> token(TokenType.WHITE_SPACE, blanks(), state)
                     c == '(' -> token(AngularTokens.PUNCTUATION, start + 1, state + HEADER_OF)
                     else -> content()
                 }
             }
-            HEADER, LOOP_HEADER, DEFER_HEADER -> {
+            HEADER,
+            LOOP_HEADER,
+            DEFER_HEADER -> {
                 when {
                     c == ')' -> token(AngularTokens.PUNCTUATION, start + 1, TEXT)
                     else -> token(HEADERS.getValue(state), AngularSyntax.closing(text, start, ')') ?: end, state)
@@ -259,7 +269,9 @@ class AngularParser : PsiParser {
     ): ASTNode {
         val file = builder.mark()
         while (!builder.eof()) {
-            val fragment = builder.takeIf { it.tokenType in AngularTokens.FRAGMENTS }?.mark()
+            val fragment = builder
+                .takeIf { it.tokenType in AngularTokens.FRAGMENTS }
+                ?.mark()
             builder.advanceLexer()
             fragment?.done(AngularTokens.FRAGMENT)
         }
@@ -268,26 +280,31 @@ class AngularParser : PsiParser {
     }
 }
 
-class AngularParserDefinition :
-    LiteParserDefinition(
-        comments = TokenSet.EMPTY,
-        element = ::AngularFragment,
-        file = ::AngularFile,
-        fileNode = AngularTokens.FILE,
-        lexer = ::AngularLexer,
-        parser = ::AngularParser,
-    )
+class AngularParserDefinition : LiteParserDefinition(
+    comments = TokenSet.EMPTY,
+    element = ::AngularFragment,
+    file = ::AngularFile,
+    fileNode = AngularTokens.FILE,
+    lexer = ::AngularLexer,
+    parser = ::AngularParser,
+)
 
 class AngularViewProvider(
     manager: PsiManager,
     file: VirtualFile,
     eventSystemEnabled: Boolean,
-) : MultiplePsiFilesPerDocumentFileViewProvider(manager, file, eventSystemEnabled),
-    TemplateLanguageFileViewProvider {
+) : MultiplePsiFilesPerDocumentFileViewProvider(
+    manager,
+    file,
+    eventSystemEnabled,
+), TemplateLanguageFileViewProvider {
     override fun cloneInner(copy: VirtualFile): MultiplePsiFilesPerDocumentFileViewProvider = AngularViewProvider(manager, copy, false)
 
     override fun createFile(language: Language): PsiFile? {
-        val file = LanguageParserDefinitions.INSTANCE.forLanguage(language)?.createFile(this) ?: return null
+        val file = LanguageParserDefinitions.INSTANCE
+            .forLanguage(language)
+            ?.createFile(this)
+            ?: return null
         if (language == HTMLLanguage.INSTANCE) (file as PsiFileImpl).contentElementType = AngularTokens.TEMPLATE_DATA
         return file
     }
@@ -308,7 +325,9 @@ class AngularViewProviderFactory : FileViewProviderFactory {
     ): FileViewProvider = AngularViewProvider(manager, file, eventSystemEnabled)
 }
 
-object AngularFileType : LanguageFileType(AngularLanguage), TemplateLanguageFileType {
+object AngularFileType : LanguageFileType(
+    AngularLanguage,
+), TemplateLanguageFileType {
     override fun getDefaultExtension() = "component.html"
 
     override fun getDescription() = "Angular template (Lite)"
@@ -318,7 +337,9 @@ object AngularFileType : LanguageFileType(AngularLanguage), TemplateLanguageFile
     override fun getName() = "Angular template (Lite)"
 }
 
-object AngularLanguage : Language("LiteAngular"), TemplateLanguage {
+object AngularLanguage : Language(
+    "LiteAngular",
+), TemplateLanguage {
     override fun getDisplayName() = "Angular template (Lite)"
 }
 

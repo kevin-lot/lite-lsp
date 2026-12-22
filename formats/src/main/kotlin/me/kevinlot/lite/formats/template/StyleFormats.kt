@@ -84,8 +84,8 @@ private val CSS_FUNCTIONS = setOf(
 )
 
 /**
- * CSS: `var(--x)` → `--x:`; `@import`/`url()` → the file. SCSS adds `$x`, `@mixin`/`@include`, `@function`, `@use`;
- * the indented Sass syntax ([indented]) also `=mixin` / `+mixin`, without braces and semicolons.
+ * CSS: `var(--x)` → `--x:`; `@import`/`url()` → the file. SCSS adds `$x`, `@mixin`/`@include`, `@function`, `@use`; the indented Sass
+ * syntax ([indented]) also `=mixin` / `+mixin`, without braces and semicolons.
  */
 open class StyleFormat(
     id: String,
@@ -93,7 +93,11 @@ open class StyleFormat(
     ext: String,
     private val scss: Boolean,
     private val indented: Boolean = false,
-) : Format(id, display, ext) {
+) : Format(
+    id,
+    display,
+    ext,
+) {
     private companion object {
         val CALL = Regex("""(?<![@\w$=+-])(?<!@mixin )(?<!@include )(?<!@function )([\w-]+)\(""")
         val FUNCTION = Regex("""@function\s+([\w-]+)""")
@@ -102,8 +106,8 @@ open class StyleFormat(
         val MIXIN = Regex("""@mixin\s+([\w-]+)""")
         val NOT_A_FILE = Regex("^(?:[a-z]+:|//|#)")
 
-        // Starts only where a name can start: inside a run of `-`, each position read the rest of the run again, so the
-        // time grew with the square of the run. `.block--mod:hover` is no longer a property.
+        // Starts only where a name can start: inside a run of `-`, each position read the rest of the run again, so the time grew with the
+        // square of the run. `.block--mod:hover` is no longer a property.
         val PROPERTY = Regex("""(?<![\w-])(--[\w-]++)\s*+:""")
         val PROPERTY_USE = Regex("""var\(\s*(--[\w-]+)""")
         val SASS_INCLUDE = Regex("""(?m)^[ \t]*\+\s*([\w-]+)""")
@@ -116,6 +120,7 @@ open class StyleFormat(
     override val blockComment = "/*" to "*/"
     override val lineComment: String? = "//".takeIf { scss }
     override val nameCategories = setOf(Cat.VARIABLE, Cat.WORD, Cat.STRING, Cat.DECL, Cat.FUNCTION)
+
     override val rules = listOfNotNull(
         Rule(R.BLOCK, Cat.COMMENT),
         Rule("""(?<!:)//[^\n]*""", Cat.COMMENT).takeIf { scss },
@@ -135,6 +140,7 @@ open class StyleFormat(
         Rule("""::?[\w-]+""", Cat.META),
         Rule("""-?(?:\d+\.?\d*|\.\d+)(?:%|[a-zA-Z]+)?""", Cat.NUMBER),
     )
+
     override val linker: Linker = object : Linker() {
         override fun links(
             text: CharSequence,
@@ -142,22 +148,44 @@ open class StyleFormat(
         ): Links {
             val decls = mutableListOf<Decl>()
             val refs = mutableListOf<Ref>()
-            PROPERTY.ranges(text).forEach { (r, n) -> decls += Decl(r, "prop:$n") }
-            PROPERTY_USE.ranges(text).forEach { (r, n) -> refs += Ref(r, listOf("prop:$n")) }
+            PROPERTY
+                .ranges(text)
+                .forEach { (r, n) -> decls += Decl(r, "prop:$n") }
+            PROPERTY_USE
+                .ranges(text)
+                .forEach { (r, n) -> refs += Ref(r, listOf("prop:$n")) }
             if (scss) {
-                val declared = VARIABLE.ranges(text).toList()
+                val declared = VARIABLE
+                    .ranges(text)
+                    .toList()
                 val declaredAt = declared.mapTo(HashSet()) { it.first }
                 declared.forEach { (r, n) -> decls += Decl(r, "var:$n") }
-                VARIABLE_USE.ranges(text).filter { (r, _) -> r !in declaredAt }.forEach { (r, n) -> refs += Ref(r, listOf("var:$n")) }
-                MIXIN.ranges(text).forEach { (r, n) -> decls += Decl(r, "mixin:$n") }
-                INCLUDE.ranges(text).forEach { (r, n) -> refs += Ref(r, listOf("mixin:$n")) }
+                VARIABLE_USE
+                    .ranges(text)
+                    .filter { (r, _) -> r !in declaredAt }
+                    .forEach { (r, n) -> refs += Ref(r, listOf("var:$n")) }
+                MIXIN
+                    .ranges(text)
+                    .forEach { (r, n) -> decls += Decl(r, "mixin:$n") }
+                INCLUDE
+                    .ranges(text)
+                    .forEach { (r, n) -> refs += Ref(r, listOf("mixin:$n")) }
                 if (indented) {
-                    SASS_MIXIN.ranges(text).forEach { (r, n) -> decls += Decl(r, "mixin:$n") }
-                    SASS_INCLUDE.ranges(text).forEach { (r, n) -> refs += Ref(r, listOf("mixin:$n")) }
+                    SASS_MIXIN
+                        .ranges(text)
+                        .forEach { (r, n) -> decls += Decl(r, "mixin:$n") }
+                    SASS_INCLUDE
+                        .ranges(text)
+                        .forEach { (r, n) -> refs += Ref(r, listOf("mixin:$n")) }
                 }
-                FUNCTION.ranges(text).forEach { (r, n) -> decls += Decl(r, "fn:$n") }
+                FUNCTION
+                    .ranges(text)
+                    .forEach { (r, n) -> decls += Decl(r, "fn:$n") }
                 // calls of @function: not mixin heads (`@mixin card(`, `=rounded(`, `+rounded(`) nor CSS functions
-                CALL.ranges(text).filter { (_, n) -> n !in CSS_FUNCTIONS }.forEach { (r, n) -> refs += Ref(r, listOf("fn:$n")) }
+                CALL
+                    .ranges(text)
+                    .filter { (_, n) -> n !in CSS_FUNCTIONS }
+                    .forEach { (r, n) -> refs += Ref(r, listOf("fn:$n")) }
             }
             val paths = (IMPORT.ranges(text) + URL.ranges(text))
                 .filter { (_, p) -> !NOT_A_FILE.containsMatchIn(p) }
@@ -202,8 +230,24 @@ open class StyleFormat(
     }
 }
 
-object Css : StyleFormat("Css", "CSS", "css", scss = false)
+object Css : StyleFormat(
+    "Css",
+    "CSS",
+    "css",
+    scss = false,
+)
 
-object Sass : StyleFormat("Sass", "Sass", "sass", indented = true, scss = true)
+object Sass : StyleFormat(
+    "Sass",
+    "Sass",
+    "sass",
+    indented = true,
+    scss = true,
+)
 
-object Scss : StyleFormat("Scss", "SCSS", "scss", scss = true)
+object Scss : StyleFormat(
+    "Scss",
+    "SCSS",
+    "scss",
+    scss = true,
+)

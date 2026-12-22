@@ -58,19 +58,19 @@ object Serverless {
 
     /** References and file paths of a Serverless or CloudFormation file; null when the text holds none of their forms. */
     fun links(text: CharSequence): Links? {
-        if (listOf("\${self:", "\${file(", "\${param:", "!Ref", "!GetAtt", "!Sub", "Fn::", "Ref:", "DependsOn:").none {
-                text.contains(it)
-            }
+        if (
+            listOf("\${self:", "\${file(", "\${param:", "!Ref", "!GetAtt", "!Sub", "Fn::", "Ref:", "DependsOn:").none { text.contains(it) }
         ) {
             return null
         }
-        val files = FILE.findAll(text).toList()
+        val files = FILE
+            .findAll(text)
+            .toList()
         return Links(
             // a path with a variable names no single file
             paths = files.mapNotNull { it.groups[1] }.filter { "\${" !in it.value }.map { PathLink(range(0, it.range), it.value) },
-            refs = (self(text) + files.flatMap(::fileKeys) + named(text, PARAM, "sls:param:") + cloudFormation(text)).distinctBy {
-                it.range
-            },
+            refs =
+                (self(text) + files.flatMap(::fileKeys) + named(text, PARAM, "sls:param:") + cloudFormation(text)).distinctBy { it.range },
         )
     }
 
@@ -79,28 +79,46 @@ object Serverless {
         ref: Ref,
         linker: Linker,
     ): List<PsiElement>? {
-        val key = ref.keys.singleOrNull() ?: return null
+        val key = ref
+            .keys
+            .singleOrNull()
+            ?: return null
         val service = serviceOf(file)
         return when {
             key.startsWith("cfn:") -> {
-                key.removePrefix("cfn:").split(':').let { (kind, name) ->
-                    val serviceProject = project(service, file, linker)
-                    declared(serviceProject, kind, name)
-                }
+                key
+                    .removePrefix("cfn:")
+                    .split(':')
+                    .let { (kind, name) ->
+                        val serviceProject = project(service, file, linker)
+                        declared(serviceProject, kind, name)
+                    }
             }
             key.startsWith("sls:file:") -> {
-                key.removePrefix("sls:file:").let { value ->
-                    val path = value.substringAfter('#').split('/').drop(1).map(Pointers::unescape)
-                    val includedPath = value.substringBefore('#')
-                    included(file, includedPath).flatMap { follow(it, path, depth = 0) }.distinct()
-                }
+                key
+                    .removePrefix("sls:file:")
+                    .let { value ->
+                        val path = value
+                            .substringAfter('#')
+                            .split('/')
+                            .drop(1)
+                            .map(Pointers::unescape)
+                        val includedPath = value.substringBefore('#')
+                        included(file, includedPath)
+                            .flatMap { follow(it, path, depth = 0) }
+                            .distinct()
+                    }
             }
             key.startsWith("sls:param:") -> {
                 val param = key.removePrefix("sls:param:")
                 params(service, param)
             }
             key.startsWith("sls:self:") -> {
-                val path = key.removePrefix("sls:self:").split('/').drop(1).map(Pointers::unescape)
+                val path = key
+                    .removePrefix("sls:self:")
+                    .split('/')
+                    .drop(1)
+                    .map(Pointers::unescape)
                 follow(service, path, depth = 0).distinct()
             }
             else -> null
@@ -115,36 +133,46 @@ object Serverless {
         val serviceFolder = serviceOf(file).originalFile.virtualFile?.parent
         val folders = listOfNotNull(file.originalFile.virtualFile?.parent, serviceFolder).distinct()
         val target = folders.firstNotNullOfOrNull { it.findFileByRelativePath(path) } ?: return null
-        return PsiManager.getInstance(file.project).findItem(target)
+        return PsiManager
+            .getInstance(file.project)
+            .findItem(target)
     }
 
     private fun cloudFormation(text: CharSequence): List<Ref> {
-        return named(text, REF, "cfn:value:") +
-            named(text, GET_ATT, "cfn:Resources:") +
-            named(text, CONDITION, "cfn:Conditions:") +
-            named(text, FIND_IN_MAP, "cfn:Mappings:") +
-            substituted(text) +
-            DEPENDS.findAll(text).mapNotNull { it.groups[1] }.flatMap { list ->
-                WORD.findAll(list.value).map {
-                    Ref(TextRange.from(list.range.first + it.range.first, it.value.length), listOf("cfn:Resources:${it.value}"))
+        return (
+            named(text, REF, "cfn:value:")
+            + named(text, GET_ATT, "cfn:Resources:")
+            + named(text, CONDITION, "cfn:Conditions:")
+            + named(text, FIND_IN_MAP, "cfn:Mappings:")
+            + substituted(text)
+            + DEPENDS.findAll(text)
+                .mapNotNull { it.groups[1] }
+                .flatMap { list ->
+                    WORD
+                        .findAll(list.value)
+                        .map {
+                            Ref(TextRange.from(list.range.first + it.range.first, it.value.length), listOf("cfn:Resources:${it.value}"))
+                        }
                 }
-            }
+        )
     }
 
     /**
-     * What a file declares for CloudFormation, by `Kind/Name`: `Resources` and the like, at the top or under `resources:`.
-     * Also what Serverless makes: `HelloLambdaFunction` and `HelloLogGroup` of the function `hello`, `XLambdaLayer` of `x`.
+     * What a file declares for CloudFormation, by `Kind/Name`: `Resources` and the like, at the top or under `resources:`. Also what
+     * Serverless makes: `HelloLambdaFunction` and `HelloLogGroup` of the function `hello`, `XLambdaLayer` of `x`.
      */
     private fun declarations(file: PsiFile): Map<String, List<Decl>> {
         return CachedValuesManager.getCachedValue(
             file,
             DECLARATIONS,
         ) {
-            val decls = Fmt.links(file).decls
+            val decls = Fmt
+                .links(file)
+                .decls
             val written = decls.mapNotNull { decl ->
-                DECLARED.matchEntire(decl.key)?.let {
-                    "${it.groupValues[1]}/${Pointers.unescape(it.groupValues[2])}" to decl
-                }
+                DECLARED
+                    .matchEntire(decl.key)
+                    ?.let { "${it.groupValues[1]}/${Pointers.unescape(it.groupValues[2])}" to decl }
             }
             val generated = decls.flatMap { decl ->
                 val match = GENERATED_FROM.matchEntire(decl.key) ?: return@flatMap emptyList()
@@ -158,9 +186,7 @@ object Serverless {
                     .map { (suffix, _) -> "generated/$id$suffix" to decl }
             }
             CachedValueProvider.Result.create(
-                (written + generated).groupBy({
-                    it.first
-                }, { it.second }),
+                (written + generated).groupBy({ it.first }, { it.second }),
                 PsiModificationTracker.MODIFICATION_COUNT,
             )
         }
@@ -174,28 +200,38 @@ object Serverless {
         val kinds = listOf("Resources", "Parameters").takeIf { kind == "value" } ?: listOf(kind)
 
         fun find(key: String) = files.flatMap { file -> declarations(file)[key].orEmpty().mapNotNull(file::elementOf) }
-        return kinds.flatMap { find("$it/$name") }.ifEmpty { find("generated/$name") }.distinct()
+        return kinds
+            .flatMap { find("$it/$name") }
+            .ifEmpty { find("generated/$name") }
+            .distinct()
     }
 
     private fun fileKeys(match: MatchResult): List<Ref> {
-        return match.groups[2]?.let { segments(it, "sls:file:${match.groupValues[1]}#") }.orEmpty()
+        return match
+            .groups[2]
+            ?.let { segments(it, "sls:file:${match.groupValues[1]}#") }
+            .orEmpty()
     }
 
     private fun findService(file: PsiFile): PsiFile {
         val own = file.originalFile.virtualFile ?: return file
         if (own.name in SERVICE_FILES) return file
-        val found = generateSequence(own.parent) { it.parent }.take(6).firstNotNullOfOrNull { dir ->
-            (listOf(dir) + dir.children.filter { it.isDirectory && !it.name.startsWith(".") && it.name != "node_modules" })
-                .firstNotNullOfOrNull { folder -> SERVICE_FILES.firstNotNullOfOrNull(folder::findChild) }
-        }
-        ?:
-        return file
-        return PsiManager.getInstance(file.project).findFile(found) ?: file
+        val found = generateSequence(own.parent) { it.parent }
+            .take(6)
+            .firstNotNullOfOrNull { dir ->
+                (listOf(dir) + dir.children.filter { it.isDirectory && !it.name.startsWith(".") && it.name != "node_modules" })
+                    .firstNotNullOfOrNull { folder -> SERVICE_FILES.firstNotNullOfOrNull(folder::findChild) }
+            }
+            ?: return file
+        return PsiManager
+            .getInstance(file.project)
+            .findFile(found)
+            ?: file
     }
 
     /**
-     * The key at [path] in [file]. Where a key on the way holds a `${file(…)}`, or a list of them indexed by the next
-     * segment (`functions.0.hello`), the rest of the path is read in that file, or in each file its name may stand for.
+     * The key at [path] in [file]. Where a key on the way holds a `${file(…)}`, or a list of them indexed by the next segment
+     * (`functions.0.hello`), the rest of the path is read in that file, or in each file its name may stand for.
      */
     private fun follow(
         file: PsiFile,
@@ -205,26 +241,35 @@ object Serverless {
         fun pointer(parts: List<String>) = "key:" + parts.joinToString("") { "/" + Pointers.escape(it) }
         val links = Fmt.links(file)
         val own = pointer(path)
-        links.declared(own).firstOrNull()?.let {
-            val element = file.elementOf(it)
-            return listOfNotNull(element)
-        }
+        links
+            .declared(own)
+            .firstOrNull()
+            ?.let {
+                val element = file.elementOf(it)
+                return listOfNotNull(element)
+            }
         if (depth > 4) return emptyList()
         val known = (path.size - 1 downTo 1).firstOrNull {
             val prefix = pointer(path.take(it))
-            links.declared(prefix).isNotEmpty()
-        }
-        ?:
-        return emptyList()
+            links
+                .declared(prefix)
+                .isNotEmpty()
+        } ?: return emptyList()
         val holderPointer = pointer(path.take(known))
-        val holder = links.declared(holderPointer).first()
+        val holder = links
+            .declared(holderPointer)
+            .first()
         val text = file.viewProvider.contents
         val direct = FILE_VALUE.matchAt(text, holder.range.endOffset)
-        val item = path[known].toIntOrNull()?.takeIf { direct == null }?.let { index ->
-            items(text, holder.range.endOffset).getOrNull(index)
-        }
+        val item = path[known]
+            .toIntOrNull()
+            ?.takeIf { direct == null }
+            ?.let { index -> items(text, holder.range.endOffset).getOrNull(index) }
         val include = direct ?: item ?: return emptyList()
-        val inside = include.groupValues[2].split('.').filter { it.isNotEmpty() }
+        val inside = include
+            .groupValues[2]
+            .split('.')
+            .filter { it.isNotEmpty() }
         val rest = path.drop(known + (1.takeIf { item != null } ?: 0))
         if (inside.isEmpty() && rest.isEmpty()) return emptyList()
         return included(file, include.groupValues[1]).flatMap { follow(it, inside + rest, depth + 1) }
@@ -239,14 +284,26 @@ object Serverless {
             val resolved = resolvePath(file, path) as? PsiFile
             return listOfNotNull(resolved)
         }
-        val folder = path.substringBeforeLast('/', "").takeIf { "\${" !in it } ?: return emptyList()
+        val folder = path
+            .substringBeforeLast('/', "")
+            .takeIf { "\${" !in it }
+            ?: return emptyList()
         val fileName = path.substringAfterLast('/')
-        val pattern = VARIABLE.split(fileName).joinToString(".*") { Regex.escape(it) }
+        val pattern = VARIABLE
+            .split(fileName)
+            .joinToString(".*") { Regex.escape(it) }
         val name = Regex(pattern)
         val relative = folder.ifEmpty { "." }
-        val directory = resolvePath(file, relative)?.virtualFile?.takeIf { it.isDirectory } ?: return emptyList()
+        val directory = resolvePath(file, relative)
+            ?.virtualFile
+            ?.takeIf { it.isDirectory }
+            ?: return emptyList()
         val manager = PsiManager.getInstance(file.project)
-        return directory.children.filter { name.matches(it.name) }.sortedBy { it.name }.mapNotNull(manager::findFile)
+        return directory
+            .children
+            .filter { name.matches(it.name) }
+            .sortedBy { it.name }
+            .mapNotNull(manager::findFile)
     }
 
     /** The `- ${file(…)}` items listed under the key that ends at [keyEnd]. */
@@ -255,13 +312,17 @@ object Serverless {
         keyEnd: Int,
     ): List<MatchResult> {
         val start = lineEnd(keyEnd, text) + 1
-        val lines = generateSequence(start) { lineEnd(it, text) + 1 }.takeWhile { it < text.length }.takeWhile {
-            val end = lineEnd(it, text)
-            text.subSequence(it, end).let { line ->
-                line.isBlank() || line.trimStart().startsWith("-") || line.trimStart().startsWith("#")
+        val lines = generateSequence(start) { lineEnd(it, text) + 1 }
+            .takeWhile { it < text.length }
+            .takeWhile {
+                val end = lineEnd(it, text)
+                text
+                    .subSequence(it, end)
+                    .let { line -> line.isBlank() || line.trimStart().startsWith("-") || line.trimStart().startsWith("#") }
             }
-        }
-        return lines.mapNotNull { FILE_ITEM.matchAt(text, it) }.toList()
+        return lines
+            .mapNotNull { FILE_ITEM.matchAt(text, it) }
+            .toList()
     }
 
     private fun named(
@@ -282,7 +343,11 @@ object Serverless {
         name: String,
     ): List<PsiElement> {
         val pointer = Regex("""key:(?:/params/[^/]+|/stages/[^/]+/params)/${Regex.escape(Pointers.escape(name))}""")
-        return Fmt.links(service).decls.filter { pointer.matches(it.key) }.mapNotNull(service::elementOf)
+        return Fmt
+            .links(service)
+            .decls
+            .filter { pointer.matches(it.key) }
+            .mapNotNull(service::elementOf)
     }
 
     /** The file, its service and the files the service includes: a resource may be declared in any of them. */
@@ -295,7 +360,10 @@ object Serverless {
             service,
             INCLUDES,
         ) {
-            val files = Fmt.links(service).paths.mapNotNull { linker.resolvePath(service, it.path) as? PsiFile }
+            val files = Fmt
+                .links(service)
+                .paths
+                .mapNotNull { linker.resolvePath(service, it.path) as? PsiFile }
             CachedValueProvider.Result.create(
                 files,
                 PsiModificationTracker.MODIFICATION_COUNT,
@@ -310,15 +378,26 @@ object Serverless {
         path: MatchGroup,
         prefix: String,
     ): List<Ref> {
-        val parts = SEGMENT.findAll(path.value).toList()
-        return parts.indices.filter { parts[it].value.toIntOrNull() == null }.map { index ->
-            val pointer = parts.take(index + 1).joinToString("") { "/" + Pointers.escape(it.value) }
-            Ref(TextRange.from(path.range.first + parts[index].range.first, parts[index].value.length), listOf(prefix + pointer))
-        }
+        val parts = SEGMENT
+            .findAll(path.value)
+            .toList()
+        return parts
+            .indices
+            .filter { parts[it].value.toIntOrNull() == null }
+            .map { index ->
+                val pointer = parts
+                    .take(index + 1)
+                    .joinToString("") { "/" + Pointers.escape(it.value) }
+                Ref(TextRange.from(path.range.first + parts[index].range.first, parts[index].value.length), listOf(prefix + pointer))
+            }
     }
 
     private fun self(text: CharSequence): List<Ref> {
-        return SELF.findAll(text).mapNotNull { it.groups[1] }.flatMap { segments(it, "sls:self:") }.toList()
+        return SELF
+            .findAll(text)
+            .mapNotNull { it.groups[1] }
+            .flatMap { segments(it, "sls:self:") }
+            .toList()
     }
 
     /**
@@ -341,14 +420,15 @@ object Serverless {
             .findAll(text)
             .flatMap { sub ->
                 val indent = sub.groupValues[1].length
-                val end = generateSequence(sub.range.last + 1) { lineEnd(it + 1, text) }.takeWhile { it < text.length }.firstOrNull { eol ->
-                    val nextEnd = lineEnd(eol + 1, text)
-                    text.subSequence(eol + 1, nextEnd).let {
-                        it.isNotBlank() && it.takeWhile { c -> c == ' ' }.length <= indent
+                val end = generateSequence(sub.range.last + 1) { lineEnd(it + 1, text) }
+                    .takeWhile { it < text.length }
+                    .firstOrNull { eol ->
+                        val nextEnd = lineEnd(eol + 1, text)
+                        text
+                            .subSequence(eol + 1, nextEnd)
+                            .let { it.isNotBlank() && it.takeWhile { c -> c == ' ' }.length <= indent }
                     }
-                }
-                ?:
-                text.length
+                    ?: text.length
                 val start = sub.groups[2]?.range?.first ?: return@flatMap emptySequence()
                 val body = text.subSequence(start, end)
                 SUB_NAME

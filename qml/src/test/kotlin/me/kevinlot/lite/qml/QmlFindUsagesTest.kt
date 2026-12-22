@@ -52,7 +52,9 @@ class QmlFindUsagesTest : QmlTestCase() {
     }
 
     private fun declarations(code: String): List<QmlNamed> {
-        return PsiTreeUtil.findChildrenOfType(myFixture.configureByText("Main.qml", code), QmlNamed::class.java).toList()
+        return PsiTreeUtil
+            .findChildrenOfType(myFixture.configureByText("Main.qml", code), QmlNamed::class.java)
+            .toList()
     }
 
     private fun usages(declaration: QmlNamed): List<String> = usages(declaration, GlobalSearchScope.allScope(project)) { it.element.text }

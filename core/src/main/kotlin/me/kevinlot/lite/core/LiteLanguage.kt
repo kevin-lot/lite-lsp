@@ -39,15 +39,18 @@ open class LiteFile(
     language: Language,
     private val fileType: FileType,
     private val label: String,
-) : PsiFileBase(viewProvider, language) {
+) : PsiFileBase(
+    viewProvider,
+    language,
+) {
     override fun getFileType(): FileType = fileType
 
     override fun toString(): String = label
 }
 
 /**
- * A file type of a language. [name] is unique in the IDE; [displayName] is null when the name of the language is correct.
- * [icon] is a resource of the module of the subclass. Without it, the text icon: else the name shifts in the tree.
+ * A file type of a language. [name] is unique in the IDE; [displayName] is null when the name of the language is correct. [icon] is a
+ * resource of the module of the subclass. Without it, the text icon: else the name shifts in the tree.
  */
 open class LiteFileType(
     language: Language,
@@ -57,7 +60,10 @@ open class LiteFileType(
     private val icon: String? = null,
     private val name: String,
     secondary: Boolean = false,
-) : LanguageFileType(language, secondary) {
+) : LanguageFileType(
+    language,
+    secondary,
+) {
     private val loadedIcon: Icon by lazy { icon?.let { IconLoader.getIcon(it, javaClass) } ?: AllIcons.FileTypes.Text }
 
     override fun getDefaultExtension(): String = extension

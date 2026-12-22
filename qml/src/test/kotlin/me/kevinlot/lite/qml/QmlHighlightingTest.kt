@@ -22,11 +22,14 @@ class QmlHighlightingTest : QmlTestCase() {
     }
 
     @Test
-    fun `document structure is colored by kind`() = assertEquals(
-        "QtQuick:MODULE Item:TYPE id:KEYWORD root:ID property:KEYWORD int:TYPE count:PROPERTY signal:KEYWORD moved:SIGNAL int:TYPE " +
-            "x:PROPERTY Mode:TYPE Off:PROPERTY On:PROPERTY component:KEYWORD Card:TYPE Item:TYPE onMoved:HANDLER Layout:TYPE fillWidth:PROPERTY width:PROPERTY",
-        annotated(document),
-    )
+    fun `document structure is colored by kind`() {
+        assertEquals(
+            "QtQuick:MODULE Item:TYPE id:KEYWORD root:ID property:KEYWORD int:TYPE count:PROPERTY signal:KEYWORD moved:SIGNAL int:TYPE "
+            + "x:PROPERTY Mode:TYPE Off:PROPERTY On:PROPERTY component:KEYWORD Card:TYPE Item:TYPE onMoved:HANDLER Layout:TYPE "
+            + "fillWidth:PROPERTY width:PROPERTY",
+            annotated(document),
+        )
+    }
 
     private fun annotated(code: String) = myFixture.annotated("Main.qml", code, "QML_", "TS_KEYWORD")
 }

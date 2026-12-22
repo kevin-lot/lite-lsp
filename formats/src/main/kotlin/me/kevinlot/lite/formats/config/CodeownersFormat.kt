@@ -12,10 +12,14 @@ import me.kevinlot.lite.formats.PathLink
 import me.kevinlot.lite.formats.Rule
 
 /**
- * `CODEOWNERS`: a literal pattern (no `*`, `?`, `[`) leads to the file or folder it names, from the root of the
- * repository (the file sits there, or in `.github/`, `.gitlab/` or `docs/`).
+ * `CODEOWNERS`: a literal pattern (no `*`, `?`, `[`) leads to the file or folder it names, from the root of the repository (the file sits
+ * there, or in `.github/`, `.gitlab/` or `docs/`).
  */
-object Codeowners : Format("Codeowners", "CODEOWNERS", "CODEOWNERS") {
+object Codeowners : Format(
+    "Codeowners",
+    "CODEOWNERS",
+    "CODEOWNERS",
+) {
     override val lineComment = "#"
     override val nameCategories = setOf(Cat.KEY)
 
@@ -37,12 +41,13 @@ object Codeowners : Format("Codeowners", "CODEOWNERS", "CODEOWNERS") {
             fileName: String,
         ): Links {
             return Links(
-                paths = PATTERN
-                    .findAll(text)
+                paths = PATTERN.findAll(text)
                     .mapNotNull { it.groups[1] }
                     .mapNotNull { pattern ->
                         if (pattern.value.any { it in "*?[" }) return@mapNotNull null
-                        val literal = pattern.value.trim('/')
+                        val literal = pattern
+                            .value
+                            .trim('/')
                         if (literal.isEmpty()) return@mapNotNull null
                         val start = pattern.range.first + (pattern.value.length - pattern.value.trimStart('/').length)
                         PathLink(TextRange(start, start + literal.length), literal.replace("\\", ""))
@@ -56,7 +61,10 @@ object Codeowners : Format("Codeowners", "CODEOWNERS", "CODEOWNERS") {
             path: String,
         ): PsiFileSystemItem? {
             val folder = file.originalFile.virtualFile?.parent ?: return null
-            val root = folder.parent?.takeIf { folder.name in HOLDERS } ?: folder
+            val root = folder
+                .parent
+                ?.takeIf { folder.name in HOLDERS }
+                ?: folder
             val target = root.findFileByRelativePath(path) ?: return null
             val manager = PsiManager.getInstance(file.project)
             if (target.isDirectory) return manager.findDirectory(target)

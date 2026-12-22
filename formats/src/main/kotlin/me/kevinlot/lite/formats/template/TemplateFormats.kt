@@ -7,6 +7,7 @@ import com.intellij.psi.PsiManager
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.tree.IElementType
+import java.util.regex.Pattern
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.FmtLexer
@@ -18,7 +19,6 @@ import me.kevinlot.lite.formats.PathLink
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.range
-import java.util.regex.Pattern
 
 private const val TEMPLATE_COMMENT = """\{\{~?!--[\s\S]*?(?:--~?\}\}|\z)|\{\{~?![\s\S]*?(?:\}\}|\z)"""
 private const val TEMPLATE_RAW_OPEN = "{{{{"
@@ -37,14 +37,18 @@ private fun escapedMustache(
 }
 
 /**
- * Handlebars and Mustache: `{{> name}}` → the inline partial of the file, else the partial file of the project;
- * a name inside `{{#each xs as |x i|}} … {{/each}}` → its block parameter. The text around the tags is colored as HTML.
+ * Handlebars and Mustache: `{{> name}}` → the inline partial of the file, else the partial file of the project; a name inside `{{#each xs
+ * as |x i|}} … {{/each}}` → its block parameter. The text around the tags is colored as HTML.
  */
 abstract class TemplateFormat(
     id: String,
     displayName: String,
     extension: String,
-) : Format(id, displayName, extension) {
+) : Format(
+    id,
+    displayName,
+    extension,
+) {
     override val linker: Linker = TemplateLinker
     override val nameCategories = setOf(Cat.FUNCTION, Cat.STRING, Cat.VARIABLE)
     override val rules = emptyList<Rule>()
@@ -53,12 +57,14 @@ abstract class TemplateFormat(
 }
 
 /**
- * Two modes, text and tag. The mode at a restart offset is read back from the last `{{` or `}}` before it;
- * an escaped `\{{` and what a `{{{{raw}}}}` block holds are text.
+ * Two modes, text and tag. The mode at a restart offset is read back from the last `{{` or `}}` before it; an escaped `\{{` and what a
+ * `{{{{raw}}}}` block holds are text.
  */
 class TemplateLexer(
     format: Format,
-) : FmtLexer(format) {
+) : FmtLexer(
+    format,
+) {
     private companion object {
         const val TEXT_STOPS = "\"'/<=>\\{"
 
@@ -130,7 +136,9 @@ class TemplateLexer(
     ): Boolean = text.getOrNull(rawOpen + TEMPLATE_RAW_OPEN.length) == '/'
 
     private fun open(): Cat {
-        val comment = COMMENT.matcher(buf).region(pos, end)
+        val comment = COMMENT
+            .matcher(buf)
+            .region(pos, end)
         if (comment.lookingAt()) {
             pos = comment.end()
             inside = false
@@ -163,7 +171,15 @@ class TemplateLexer(
             ')' -> Cat.RPAREN
             '[' -> Cat.LBRACKET
             ']' -> Cat.RBRACKET
-            '#', '&', '*', '/', '=', '>', '^', '|', '~' -> Cat.OPERATOR
+            '#',
+            '&',
+            '*',
+            '/',
+            '=',
+            '>',
+            '^',
+            '|',
+            '~' -> Cat.OPERATOR
             else -> Cat.PUNCT
         }
     }
@@ -176,11 +192,19 @@ class TemplateLexer(
     }
 }
 
-object Handlebars : TemplateFormat("Handlebars", "Handlebars", "hbs") {
+object Handlebars : TemplateFormat(
+    "Handlebars",
+    "Handlebars",
+    "hbs",
+) {
     override val blockComment = "{{!--" to "--}}"
 }
 
-object Mustache : TemplateFormat("Mustache", "Mustache", "mustache") {
+object Mustache : TemplateFormat(
+    "Mustache",
+    "Mustache",
+    "mustache",
+) {
     override val blockComment = "{{!" to "}}"
 }
 
@@ -192,8 +216,8 @@ object TemplateLinker : Linker() {
     private val OPENERS = setOf("#", "#*", "#>", "^")
     private val PARAMS = Regex("""\bas\s*\|([^|]*)\|""")
 
-    // Possessive (`*+`): java.util.regex then keeps no stack frame for each turn of the group, and a name of 5 000 dots
-    // overflowed the stack. Nothing follows the group, so giving back changes no match.
+    // Possessive (`*+`): java.util.regex then keeps no stack frame for each turn of the group, and a name of 5 000 dots overflowed the
+    // stack. Nothing follows the group, so giving back changes no match.
     private val PARTIAL = Regex("""^\s*(?:"([^"\n]+)"|'([^'\n]+)'|([\w$-]+(?:[./][\w$-]+)*+))""")
     private val QUOTED = Regex(""""[^"\n]*"|'[^'\n]*'|$TEMPLATE_SEGMENT""")
     private val RAW = Regex("""\{{4}(?!/)[^{}]*\}{4}([\s\S]*?)(?=\{{4}/|\z)""")
@@ -204,9 +228,13 @@ object TemplateLinker : Linker() {
         text: CharSequence,
         fileName: String,
     ): Links {
-        val commentRanges = COMMENT.findAll(text).map { it.range }
+        val commentRanges = COMMENT
+            .findAll(text)
+            .map { it.range }
         val comments = Offsets(commentRanges)
-        val rawRanges = RAW.findAll(text).mapNotNull { it.groups[1]?.range }
+        val rawRanges = RAW
+            .findAll(text)
+            .mapNotNull { it.groups[1]?.range }
         val raw = Offsets(rawRanges)
         val tags = TAG
             .findAll(text)
@@ -217,8 +245,12 @@ object TemplateLinker : Linker() {
             .filter { it.groupValues[1] == "#*" }
             .mapNotNull { named(INLINE, it) }
             .map { (range, name) -> Decl(range, "partial:$name") }
-        val inlineKeys = inline.map { it.key }.toSet()
-        val partials = tags.filter { it.groupValues[1] == ">" || it.groupValues[1] == "#>" }.mapNotNull { named(PARTIAL, it) }
+        val inlineKeys = inline
+            .map { it.key }
+            .toSet()
+        val partials = tags
+            .filter { it.groupValues[1] == ">" || it.groupValues[1] == "#>" }
+            .mapNotNull { named(PARTIAL, it) }
         val (local, files) = partials.partition { (_, name) -> "partial:$name" in inlineKeys }
 
         val scopes = scopes(tags, text.length)
@@ -228,23 +260,33 @@ object TemplateLinker : Linker() {
             }
             .filter { it.parameters.isNotEmpty() }
         val params = scopes.flatMap { scope ->
-            scope.parameters.map { (range, name) ->
-                val key = scope.keys.getValue(name)
-                Decl(range, key)
-            }
-        }
-        val uses = tags.filter { it.groupValues[1] != "/" }.flatMap { tag ->
-            val body = tag.groups[2] ?: return@flatMap emptyList()
-            val code = QUOTED.replace(body.value) { " ".repeat(it.value.length) }
-            HEAD
-                .findAll(code)
-                .mapNotNull { head ->
-                    val offset = body.range.first + head.range.first
-                    val key = scopes.filter { offset in it.range && head.value in it.keys }.maxByOrNull { it.start }?.keys?.get(head.value)
-                    key?.let { Ref(TextRange(offset, offset + head.value.length), listOf(it)) }
+            scope
+                .parameters
+                .map { (range, name) ->
+                    val key = scope
+                        .keys
+                        .getValue(name)
+                    Decl(range, key)
                 }
-                .toList()
         }
+        val uses = tags
+            .filter { it.groupValues[1] != "/" }
+            .flatMap { tag ->
+                val body = tag.groups[2] ?: return@flatMap emptyList()
+                val code = QUOTED.replace(body.value) { " ".repeat(it.value.length) }
+                HEAD
+                    .findAll(code)
+                    .mapNotNull { head ->
+                        val offset = body.range.first + head.range.first
+                        val key = scopes
+                            .filter { offset in it.range && head.value in it.keys }
+                            .maxByOrNull { it.start }
+                            ?.keys
+                            ?.get(head.value)
+                        key?.let { Ref(TextRange(offset, offset + head.value.length), listOf(it)) }
+                    }
+                    .toList()
+            }
         return Links(
             decls = inline + params,
             paths = files.map { (range, name) -> PathLink(range, name) },
@@ -286,7 +328,9 @@ object TemplateLinker : Linker() {
 
     private fun blockName(tag: MatchResult): String? {
         if (tag.groupValues[1] == "#*") return "inline"
-        return BLOCK_NAME.find(tag.groupValues[2])?.value
+        return BLOCK_NAME
+            .find(tag.groupValues[2])
+            ?.value
     }
 
     private fun named(
@@ -294,13 +338,22 @@ object TemplateLinker : Linker() {
         tag: MatchResult,
     ): Pair<TextRange, String>? {
         val body = tag.groups[2] ?: return null
-        val name = pattern.find(body.value)?.groups?.drop(1)?.firstNotNullOfOrNull { it } ?: return null
+        val name = pattern
+            .find(body.value)
+            ?.groups
+            ?.drop(1)
+            ?.firstNotNullOfOrNull { it }
+            ?: return null
         return range(body.range.first, name.range) to name.value
     }
 
     private fun parametersOf(tag: MatchResult): List<Pair<TextRange, String>> {
         val body = tag.groups[2] ?: return emptyList()
-        val list = PARAMS.find(body.value)?.groups?.get(1) ?: return emptyList()
+        val list = PARAMS
+            .find(body.value)
+            ?.groups
+            ?.get(1)
+            ?: return emptyList()
         return WORD
             .findAll(list.value)
             .map { word ->

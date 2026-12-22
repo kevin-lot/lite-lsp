@@ -21,7 +21,9 @@ class KtFindUsagesTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `local property has a local use scope`() {
         myFixture.configureByText("a.kt", "fun f() { val x = 1; x + x }\nfun g() { val x = 2; x }")
-        val x = PsiTreeUtil.findChildrenOfType(myFixture.file, KtProperty::class.java).first()
+        val x = PsiTreeUtil
+            .findChildrenOfType(myFixture.file, KtProperty::class.java)
+            .first()
         assertTrue(x.useScope is LocalSearchScope)
         assertEquals(2, ReferencesSearch.search(x).findAll().size)
     }
@@ -48,7 +50,10 @@ class KtFindUsagesTest : LightJavaCodeInsightFixtureTestCase() {
         )
         myFixture.addFileToProject("src/app/A.kt", "package app\nimport j.Person\nfun f(p: Person) = p.name")
         myFixture.addFileToProject("src/app/B.kt", "package app\nimport j.Person\nfun g(p: Person) = p.name + p.getName()")
-        val getter = PsiTreeUtil.findChildOfType(java, PsiClass::class.java)!!.findMethodsByName("getName", false).single()
+        val getter = PsiTreeUtil
+            .findChildOfType(java, PsiClass::class.java)!!
+            .findMethodsByName("getName", false)
+            .single()
         assertEquals(listOf("A.kt", "B.kt", "B.kt"), usages(getter, GlobalSearchScope.projectScope(project)))
         val onlyA = GlobalSearchScope.filesScope(project, listOf(myFixture.findFileInTempDir("src/app/A.kt")))
         assertEquals(listOf("A.kt"), usages(getter, onlyA))

@@ -17,14 +17,15 @@ import me.kevinlot.lite.kotlin.upstream.lexer.KtTokens
 import me.kevinlot.lite.kotlin.upstream.parser.KtNodeTypes as N
 
 /**
- * Overloads by argument types: of the candidates with the right count, those that accept each known type; then the most specific.
- * A Java primitive fits its box, an integer literal also fits `Long`, `Short` and `Byte`, and an unknown type fits all.
+ * Overloads by argument types: of the candidates with the right count, those that accept each known type; then the most specific. A Java
+ * primitive fits its box, an integer literal also fits `Long`, `Short` and `Byte`, and an unknown type fits all.
  */
 internal object KtOverloads {
     private const val ANY = 0
 
     private const val EXACT = 2
     private const val SUBTYPE = 1
+
     private val NARROWER_INTEGERS = setOf("java.lang.Long", "java.lang.Short", "java.lang.Byte")
 
     fun byArgumentTypes(
@@ -38,15 +39,21 @@ internal object KtOverloads {
             .orEmpty()
             .filter { it.node.elementType == N.VALUE_ARGUMENT }
             .map { arg ->
-                val name = (arg as KtElement).child(N.VALUE_ARGUMENT_NAME)?.text
-                val expression = arg.children.lastOrNull { it is KtElement && it.node.elementType != N.VALUE_ARGUMENT_NAME }
+                val name = (arg as KtElement)
+                    .child(N.VALUE_ARGUMENT_NAME)
+                    ?.text
+                val expression = arg
+                    .children
+                    .lastOrNull { it is KtElement && it.node.elementType != N.VALUE_ARGUMENT_NAME }
                 Argument(name, expression)
             }
         if (arguments.isEmpty()) return candidates
         val scored = candidates.mapNotNull { c -> score(c, arguments, call)?.let { c to it } }
         if (scored.isEmpty()) return candidates
         val best = scored.maxOf { it.second }
-        return scored.filter { it.second == best }.map { it.first }
+        return scored
+            .filter { it.second == best }
+            .map { it.first }
     }
 
     private fun fits(
@@ -77,7 +84,11 @@ internal object KtOverloads {
         place: PsiElement,
     ): KtTy {
         return if (type is PsiPrimitiveType) {
-            type.boxedTypeName?.let { KtJava.findClass(place, it) }?.let { KtTy.Cls(it) } ?: KtTy.Unknown
+            type
+                .boxedTypeName
+                ?.let { KtJava.findClass(place, it) }
+                ?.let { KtTy.Cls(it) }
+                ?: KtTy.Unknown
         } else {
             KtTypes.fromPsiType(type)
         }
@@ -88,47 +99,64 @@ internal object KtOverloads {
         candidate: PsiElement,
         arguments: List<Argument>,
         call: KtElement,
-    ): Int? = when (candidate) {
-        is KtFunction -> {
-            val params = candidate.valueParameters
-            val vararg = params.indexOfFirst { it.hasModifier(KtTokens.VARARG_KEYWORD) }
-            arguments.withIndex().sumOfOrNull { (i, arg) ->
-                val param = when {
-                    arg.name != null -> params.firstOrNull { it.name == arg.name } ?: return@sumOfOrNull null
-                    vararg in 0..i -> params[vararg]
-                    else -> params.getOrNull(i) ?: return@sumOfOrNull null
-                }
-                val paramType = KtTypes.typeOf(param.typeReference)
-                fits(arg, paramType)
-            }
-        }
-        is PsiMethod -> {
-            val params = candidate.parameterList.parameters
-            // a compiled extension (`StringsKt.padStart(String, Int)`) takes its receiver first
-            val offset = if (candidate.hasModifierProperty(PsiModifier.STATIC) &&
-                KtResolver.receiverOf(call) != null &&
-                params.size == arguments.size + 1 &&
-                !candidate.isVarArgs
-            ) {
-                1
-            } else {
-                0
-            }
-            arguments.withIndex().sumOfOrNull { (i, arg) ->
-                if (arg.name != null) return@sumOfOrNull ANY // Java parameter names are not part of the call
-                val param = params.getOrNull(i + offset) ?: params.lastOrNull()?.takeIf { candidate.isVarArgs } ?: return@sumOfOrNull null
-                val type = param.type.let {
-                    if (candidate.isVarArgs && param == params.last() && it is PsiArrayType) {
-                        it.componentType
-                    } else {
-                        it
+    ): Int? {
+        return when (candidate) {
+            is KtFunction -> {
+                val params = candidate.valueParameters
+                val vararg = params.indexOfFirst { it.hasModifier(KtTokens.VARARG_KEYWORD) }
+                arguments
+                    .withIndex()
+                    .sumOfOrNull { (i, arg) ->
+                        val param = when {
+                            arg.name != null -> params.firstOrNull { it.name == arg.name } ?: return@sumOfOrNull null
+                            vararg in 0..i -> params[vararg]
+                            else -> params.getOrNull(i) ?: return@sumOfOrNull null
+                        }
+                        val paramType = KtTypes.typeOf(param.typeReference)
+                        fits(arg, paramType)
                     }
-                }
-                val paramType = javaType(type, call)
-                fits(arg, paramType)
             }
+            is PsiMethod -> {
+                val params = candidate.parameterList.parameters
+                // a compiled extension (`StringsKt.padStart(String, Int)`) takes its receiver first
+                val offset = if (
+                    candidate.hasModifierProperty(PsiModifier.STATIC)
+                    && KtResolver.receiverOf(call) != null
+                    && params.size == arguments.size + 1
+                    && !candidate.isVarArgs
+                ) {
+                    1
+                } else {
+                    0
+                }
+                arguments
+                    .withIndex()
+                    .sumOfOrNull { (i, arg) ->
+                        if (arg.name != null) return@sumOfOrNull ANY // Java parameter names are not part of the call
+                        val param = params.getOrNull(i + offset)
+                            ?: params.lastOrNull()?.takeIf { candidate.isVarArgs }
+                            ?: return@sumOfOrNull null
+                        val type = param
+                            .type
+                            .let {
+                                if (candidate.isVarArgs && param == params.last() && it is PsiArrayType) {
+                                    it.componentType
+                                } else {
+                                    it
+                                }
+                            }
+                        val paramType = javaType(type, call)
+                        fits(arg, paramType)
+                    }
+            }
+            else -> ANY
         }
-        else -> ANY
+    }
+
+    private inline fun <T> Iterable<T>.sumOfOrNull(selector: (T) -> Int?): Int? {
+        var sum = 0
+        for (item in this) sum += selector(item) ?: return null
+        return sum
     }
 
     private class Argument(
@@ -136,12 +164,7 @@ internal object KtOverloads {
         val expression: PsiElement?,
     ) {
         val type: KtTy by lazy { KtTypes.inferType(expression) }
-        val isIntLiteral: Boolean get() = expression?.node?.elementType == N.INTEGER_CONSTANT && type != KtTy.Unknown
-    }
-
-    private inline fun <T> Iterable<T>.sumOfOrNull(selector: (T) -> Int?): Int? {
-        var sum = 0
-        for (item in this) sum += selector(item) ?: return null
-        return sum
+        val isIntLiteral: Boolean
+            get() = expression?.node?.elementType == N.INTEGER_CONSTANT && type != KtTy.Unknown
     }
 }

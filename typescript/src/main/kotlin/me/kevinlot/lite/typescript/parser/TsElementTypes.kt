@@ -6,7 +6,10 @@ import me.kevinlot.lite.typescript.TsLanguage
 
 class TsElementType(
     debugName: String,
-) : IElementType(debugName, TsLanguage)
+) : IElementType(
+    debugName,
+    TsLanguage,
+)
 
 /** Composite nodes. Only what navigation, typing and editing need gets its own node. */
 object TsElementTypes {

@@ -20,7 +20,10 @@ abstract class ScriptRules {
     /** Texts the format replaces itself, with what the shell reads in their place. */
     open val substitutions: List<Pair<Regex, String>> = emptyList()
 
-    /** The lines of the script in [word] (offsets in its text), without what is not shell (indentation, `@` prefixes); none when it is no shell script. */
+    /**
+     * The lines of the script in [word] (offsets in its text), without what is not shell (indentation, `@` prefixes); none when it is no
+     * shell script.
+     */
     abstract fun lines(
         word: FmtWord,
         file: FmtFile,
@@ -35,14 +38,12 @@ class ScriptInjector : MultiHostInjector {
         context: PsiElement,
     ) {
         val word = context as? FmtWord ?: return
-        val pieces = Scripts.pieces(word).ifEmpty { return }
+        val pieces = Scripts
+            .pieces(word)
+            .ifEmpty { return }
         val shell = Language.findLanguageByID("LiteShell") ?: return
         pieces
-            .fold(
-                registrar.startInjecting(shell),
-            ) { places, piece ->
-                places.addPlace(piece.prefix, piece.suffix, word, piece.range)
-            }
+            .fold(registrar.startInjecting(shell)) { places, piece -> places.addPlace(piece.prefix, piece.suffix, word, piece.range) }
             .doneInjecting()
     }
 }
@@ -56,9 +57,10 @@ class ScriptNamesAnnotator : Annotator {
         val word = element as? FmtWord ?: return
         if ((word.node.firstChildNode?.elementType as? FmtToken)?.cat != Cat.TEXT) return
         val key = Cat.VARIABLE.key ?: return
-        Fmt.links(word.containingFile).refsIn(word.textRange).forEach {
-            holder.newSilentAnnotation(HighlightSeverity.INFORMATION).range(it.range).textAttributes(key).create()
-        }
+        Fmt
+            .links(word.containingFile)
+            .refsIn(word.textRange)
+            .forEach { holder.newSilentAnnotation(HighlightSeverity.INFORMATION).range(it.range).textAttributes(key).create() }
     }
 }
 
@@ -66,7 +68,10 @@ object Scripts {
     /** A name the format resolves is given to the shell as a plain word. */
     const val PLACEHOLDER = "__name__"
 
-    /** Each line of [body] from [from] on, with its line break, after at most [indent] blanks (not for the first line when [first] is false). */
+    /**
+     * Each line of [body] from [from] on, with its line break, after at most [indent] blanks (not for the first line when [first] is
+     * false).
+     */
     fun lines(
         body: String,
         from: Int = 0,
@@ -77,15 +82,13 @@ object Scripts {
         return starts
             .mapIndexed { index, start ->
                 val end = starts.getOrNull(index + 1) ?: body.length
-                val blanks =
-                    body
-                        .substring(start, end)
-                        .takeWhile { it == ' ' || it == '\t' }
-                        .length
-                        .coerceAtMost(indent)
-                        .takeIf { index > 0 || first }
-                    ?:
-                    0
+                val blanks = body
+                    .substring(start, end)
+                    .takeWhile { it == ' ' || it == '\t' }
+                    .length
+                    .coerceAtMost(indent)
+                    .takeIf { index > 0 || first }
+                    ?: 0
                 TextRange(start + blanks, end)
             }
             .filter { !it.isEmpty }
@@ -94,7 +97,9 @@ object Scripts {
     fun pieces(word: FmtWord): List<Piece> {
         val file = word.containingFile as? FmtFile ?: return emptyList()
         val rules = file.format.scripts ?: return emptyList()
-        val lines = rules.lines(word, file).ifEmpty { return emptyList() }
+        val lines = rules
+            .lines(word, file)
+            .ifEmpty { return emptyList() }
         val cuts = cuts(word, file, rules)
         return lines.flatMap { line -> pieces(line, cuts.filter { line.contains(it.range) }) }
     }
@@ -117,21 +122,21 @@ object Scripts {
         val substituted = rules
             .substitutions
             .flatMap { (regex, replacement) -> regex.findAll(text).map { Cut(range(0, it.range), replacement) } }
-        val named = links.refsIn(word.textRange).filter { Fmt.resolve(word, it).isNotEmpty() }.map { it.range } +
-            links.pathsIn(word.textRange).filter { file.format.linker?.resolvePath(file, it.path) != null }.map { it.range }
+        val named = (
+            links.refsIn(word.textRange).filter { Fmt.resolve(word, it).isNotEmpty() }.map { it.range }
+            + links.pathsIn(word.textRange).filter { file.format.linker?.resolvePath(file, it.path) != null }.map { it.range }
+        )
         val all = (
-            substituted +
-                named.map {
-                    val shifted = it.shiftLeft(offset)
-                    Cut(shifted, PLACEHOLDER)
-                }
+            substituted
+            + named.map {
+                val shifted = it.shiftLeft(offset)
+                Cut(shifted, PLACEHOLDER)
+            }
         )
             .sortedWith(compareBy({ it.range.startOffset }, { -it.range.length }))
         return all.fold(
             emptyList(),
-        ) { kept, cut ->
-            kept.takeIf { it.isNotEmpty() && cut.range.startOffset < it.last().range.endOffset } ?: (kept + cut)
-        }
+        ) { kept, cut -> kept.takeIf { it.isNotEmpty() && cut.range.startOffset < it.last().range.endOffset } ?: (kept + cut) }
     }
 
     /** [line] without its [cuts]: what replaces a cut is the suffix of the text before it, or the prefix of the text after. */
@@ -142,16 +147,21 @@ object Scripts {
         if (cuts.isEmpty()) return listOf(Piece(line, null, null))
         val starts = listOf(line.startOffset) + cuts.map { it.range.endOffset }
         val ends = cuts.map { it.range.startOffset } + line.endOffset
-        val segments = starts.zip(ends).map { (from, to) -> TextRange(from, to) }
-        val kept = segments.indices.filter { !segments[it].isEmpty }
+        val segments = starts
+            .zip(ends)
+            .map { (from, to) -> TextRange(from, to) }
+        val kept = segments
+            .indices
+            .filter { !segments[it].isEmpty }
         return kept.mapIndexed { order, index ->
-            val leading = cuts.take(index).joinToString("") { it.replacement }.takeIf { order == 0 }
+            val leading = cuts
+                .take(index)
+                .joinToString("") { it.replacement }
+                .takeIf { order == 0 }
             val until = kept.getOrNull(order + 1) ?: cuts.size
             Piece(
                 segments[index],
-                leading?.ifEmpty {
-                    null
-                },
+                leading?.ifEmpty { null },
                 cuts.subList(index, until).joinToString("") { it.replacement }.ifEmpty { null },
             )
         }

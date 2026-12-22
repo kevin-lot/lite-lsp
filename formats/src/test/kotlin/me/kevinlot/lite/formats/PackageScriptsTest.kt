@@ -68,9 +68,14 @@ class PackageScriptsTest : FmtTestCase() {
             "package.json",
             pkg("\"test:unit\"" to "jest", "\"test\"" to "yarn test:unit && npm run test:unit"),
         )
-        val script = PsiTreeUtil.findChildrenOfType(file, JsonProperty::class.java).first { it.name == "test:unit" }
+        val script = PsiTreeUtil
+            .findChildrenOfType(file, JsonProperty::class.java)
+            .first { it.name == "test:unit" }
         val ci = PsiTreeUtil.findChildrenOfType(file, JsonProperty::class.java).first { it.name == "test" }.value!!
-        val own = ci.references.filterIsInstance<PackageScriptReference>().map { it.rangeInElement }
+        val own = ci
+            .references
+            .filterIsInstance<PackageScriptReference>()
+            .map { it.rangeInElement }
         assertEquals(2, own.size)
         // the JavaScript plugin of the test IDE links the same names: one reference per place is reported, its own first
         assertEquals(own, ReferencesSearch.search(script).findAll().map { it.rangeInElement }.sortedBy { it.startOffset })
@@ -90,12 +95,17 @@ class PackageScriptsTest : FmtTestCase() {
         name: String = "package.json",
     ): PsiFile? {
         val file = myFixture.configureByText(name, text)
-        return InjectedLanguageManager.getInstance(project).findInjectedElementAt(file, text.indexOf(at))?.containingFile
+        return InjectedLanguageManager
+            .getInstance(project)
+            .findInjectedElementAt(file, text.indexOf(at))
+            ?.containingFile
     }
 
     private fun pkg(vararg scripts: Pair<String, String>): String {
-        return "{\n  \"name\": \"svc\",\n  \"scripts\": {\n" +
-            scripts.joinToString(",\n") { (name, line) -> "    $name: \"$line\"" } +
-            "\n  }\n}\n"
+        return (
+            "{\n  \"name\": \"svc\",\n  \"scripts\": {\n"
+            + scripts.joinToString(",\n") { (name, line) -> "    $name: \"$line\"" }
+            + "\n  }\n}\n"
+        )
     }
 }

@@ -10,8 +10,7 @@ import org.junit.runners.JUnit4
 
 @RunWith(JUnit4::class)
 class KtCatalogTest : BasePlatformTestCase() {
-    private val catalog =
-        """
+    private val catalog = """
         [versions]
         kotlin = "2.1.0"
         junit-jupiter = "5.11.0"
@@ -27,7 +26,8 @@ class KtCatalogTest : BasePlatformTestCase() {
 
         [plugins]
         kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
-        """.trimIndent()
+        """
+        .trimIndent()
 
     @Test
     fun `a source file has no accessor`() = assertEquals(0, resolved("val x = libs.kotlin.<caret>stdlib", "src/Main.kt"))
@@ -75,10 +75,8 @@ class KtCatalogTest : BasePlatformTestCase() {
     fun `renamed segment`() {
         myFixture.addFileToProject("gradle/libs.versions.toml", catalog)
         val script = "val a = libs.kotlin.stdlib"
-        val ref = myFixture
-            .configureByText("build.gradle.kts", script)
-            .findReferenceAt(script.indexOf("stdlib"))
-            ?.element as KtNameReferenceExpression
+        val ref = myFixture.configureByText("build.gradle.kts", script).findReferenceAt(script.indexOf("stdlib"))?.element
+            as KtNameReferenceExpression
         assertEquals("core", KtCatalog.renamed(ref, "kotlin-core"))
         assertNull(KtCatalog.renamed(ref, "kt-core"))
         assertNull(KtCatalog.renamed(ref, "kotlin-std-lib"))
@@ -111,9 +109,7 @@ class KtCatalogTest : BasePlatformTestCase() {
     ): Int {
         myFixture.addFileToProject("gradle/libs.versions.toml", catalog)
         myFixture.configureFromExistingVirtualFile(myFixture.addFileToProject(path, script.replace("<caret>", "")).virtualFile)
-        val targets = (
-            myFixture.file.findReferenceAt(script.indexOf("<caret>")) as PsiPolyVariantReference
-        )
+        val targets = (myFixture.file.findReferenceAt(script.indexOf("<caret>")) as PsiPolyVariantReference)
             .multiResolve(false)
             .mapNotNull { it.element }
         return targets.count(KtCatalog::isEntry)

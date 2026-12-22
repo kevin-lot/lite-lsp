@@ -6,6 +6,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiManager
+import java.util.regex.Pattern
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -20,13 +21,16 @@ import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.findItem
 import me.kevinlot.lite.formats.range
 import me.kevinlot.lite.formats.ranges
-import java.util.regex.Pattern
 
 /**
- * fish: a command → its `function`, `$x` → its first `set`/`for`/`read`/`function -a`, `source file` → the file.
- * A local variable belongs to its function. Functions and globals are shared across the project: see doc/languages.md.
+ * fish: a command → its `function`, `$x` → its first `set`/`for`/`read`/`function -a`, `source file` → the file. A local variable belongs
+ * to its function. Functions and globals are shared across the project: see doc/languages.md.
  */
-object Fish : Format("Fish", "fish", "fish") {
+object Fish : Format(
+    "Fish",
+    "fish",
+    "fish",
+) {
     private const val COMMAND = """[A-Za-z_][\w:.-]*"""
     private const val FLAG = """-{1,2}[\w-]{1,24}"""
 
@@ -92,8 +96,8 @@ object Fish : Format("Fish", "fish", "fish") {
         ),
         Rule("""(?:${KEYWORDS.joinToString("|")})(?![\w:.-])""", Cat.KEYWORD),
         Rule("""--?[A-Za-z][\w-]*""", Cat.ATTRIBUTE),
-        // paths (`./lib.fish`, `~/x/y.fish`, `conf.d/a.fish`): one token, so that they can be followed
-        // possessive groups: a path of 5 000 parts overflowed the stack
+        // paths (`./lib.fish`, `~/x/y.fish`, `conf.d/a.fish`): one token, so that they can be followed possessive groups: a path of 5
+        // 000 parts overflowed the stack
         Rule("""(?<![\w$(.-])(?:~|[\w-]+|\.{1,2})?(?:/[\w.-]+)++/?|(?<![\w$(.-])[\w-]+(?:\.[\w-]+)++""", Cat.WORD),
         Rule(COMMAND, Cat.WORD),
         Rule(R.NUMBER, Cat.NUMBER),
@@ -104,67 +108,86 @@ object Fish : Format("Fish", "fish", "fish") {
             text: CharSequence,
             fileName: String,
         ): Links {
-            val deadRanges = DEAD_TEXT.findAll(text).filterNot { it.value.startsWith('"') }.map { it.range }
+            val deadRanges = DEAD_TEXT
+                .findAll(text)
+                .filterNot { it.value.startsWith('"') }
+                .map { it.range }
             val dead = Offsets(deadRanges)
             val live = { offset: Int -> offset !in dead }
             val functions = functionRanges(text, live)
             val scoped = { name: String, offset: Int -> functions.lastOrNull { offset in it }?.let { "var:$name@${it.first}" } }
 
             // every place a variable is written, with the function it is local to (null: global)
-            val writes = DECLARATIONS
-                .flatMap { pattern -> pattern.findAll(text).toList() }
-                .filter { live(it.range.first) && !QUERY_FLAG.containsMatchIn(it.groupValues[1]) }
-                .mapNotNull { m ->
-                    val name = m.groups[2] ?: return@mapNotNull null
-                    val local = m.value.startsWith("for") || LOCAL_FLAG.containsMatchIn(" " + m.groupValues[1])
-                    Triple(
-                        range(0, name.range),
-                        name.value,
-                        scoped(name.value, name.range.first).takeIf {
-                            local
-                        },
-                    )
-                } +
-                FUNCTION_HEAD.findAll(text).filter { live(it.range.first) }.flatMap { m ->
-                    val arguments = m.groups[1] ?: return@flatMap emptyList()
-                    val names = ARGUMENT_NAMES.find(arguments.value)?.groups?.get(1) ?: return@flatMap emptyList()
-                    WORD
-                        .findAll(names.value)
-                        .map { n ->
-                            val start = arguments.range.first + names.range.first + n.range.first
-                            Triple(TextRange(start, start + n.value.length), n.value, "var:${n.value}@${m.range.first}")
-                        }
-                        .toList()
-                }
+            val writes = (
+                DECLARATIONS
+                    .flatMap { pattern -> pattern.findAll(text).toList() }
+                    .filter { live(it.range.first) && !QUERY_FLAG.containsMatchIn(it.groupValues[1]) }
+                    .mapNotNull { m ->
+                        val name = m.groups[2] ?: return@mapNotNull null
+                        val local = m.value.startsWith("for") || LOCAL_FLAG.containsMatchIn(" " + m.groupValues[1])
+                        Triple(range(0, name.range), name.value, scoped(name.value, name.range.first).takeIf { local })
+                    }
+                + FUNCTION_HEAD.findAll(text)
+                    .filter { live(it.range.first) }
+                    .flatMap { m ->
+                        val arguments = m.groups[1] ?: return@flatMap emptyList()
+                        val names = ARGUMENT_NAMES
+                            .find(arguments.value)
+                            ?.groups
+                            ?.get(1)
+                            ?: return@flatMap emptyList()
+                        WORD
+                            .findAll(names.value)
+                            .map { n ->
+                                val start = arguments.range.first + names.range.first + n.range.first
+                                Triple(TextRange(start, start + n.value.length), n.value, "var:${n.value}@${m.range.first}")
+                            }
+                            .toList()
+                    }
+            )
             // the first write of a name in its scope declares it; the later ones refer to it
-            val ordered = writes.sortedBy { it.first.startOffset }.map { (range, name, local) -> range to (local ?: "var:$name") }
+            val ordered = writes
+                .sortedBy { it.first.startOffset }
+                .map { (range, name, local) -> range to (local ?: "var:$name") }
             val firsts = ordered.distinctBy { it.second }
             val declaring = firsts.toSet()
-            val decls = firsts.map { (range, key) -> Decl(range, key) } +
-                FUNCTION.ranges(text).filter { (r, _) -> live(r.startOffset) }.map { (r, n) -> Decl(r, "fn:$n") }
-            val declaredLocally = firsts.map { it.second }.filter { '@' in it }.toSet()
+            val decls = (
+                firsts.map { (range, key) -> Decl(range, key) }
+                + FUNCTION.ranges(text).filter { (r, _) -> live(r.startOffset) }.map { (r, n) -> Decl(r, "fn:$n") }
+            )
+            val declaredLocally = firsts
+                .map { it.second }
+                .filter { '@' in it }
+                .toSet()
             val keysOf = { name: String, offset: Int ->
                 val local = scoped(name, offset)?.takeIf { it in declaredLocally }
                 listOfNotNull(local, "var:$name")
             }
-            val refs = ordered.filterNot { it in declaring }.map { (range, key) -> Ref(range, listOf(key)) } +
-                VARIABLE.ranges(text).filter { (r, _) -> live(r.startOffset) }.map { (r, n) ->
-                    val keys = keysOf(n, r.startOffset)
-                    Ref(r, keys)
-                } +
-                ASSIGNMENT
+            val refs = (
+                ordered.filterNot { it in declaring }.map { (range, key) -> Ref(range, listOf(key)) }
+                + VARIABLE.ranges(text)
+                    .filter { (r, _) -> live(r.startOffset) }
+                    .map { (r, n) ->
+                        val keys = keysOf(n, r.startOffset)
+                        Ref(r, keys)
+                    }
+                + ASSIGNMENT
                     .findAll(text)
                     .filter { live(it.range.first) && QUERY_FLAG.containsMatchIn(it.groupValues[1]) }
                     .mapNotNull { it.groups[2] }
                     .map {
                         val keys = keysOf(it.value, it.range.first)
                         Ref(range(0, it.range), keys)
-                    } +
-                COMMAND_WORD
+                    }
+                + COMMAND_WORD
                     .ranges(text)
                     .filter { (r, n) -> live(r.startOffset) && n !in KEYWORDS }
                     .map { (r, n) -> Ref(r, listOf("fn:$n")) }
-            val paths = SOURCE.ranges(text).filter { (r, _) -> live(r.startOffset) }.map { (r, p) -> PathLink(r, p) }
+            )
+            val paths = SOURCE
+                .ranges(text)
+                .filter { (r, _) -> live(r.startOffset) }
+                .map { (r, p) -> PathLink(r, p) }
             return Links(decls.toList(), refs.toList(), paths.toList())
         }
 
@@ -175,7 +198,10 @@ object Fish : Format("Fish", "fish", "fish") {
         ): List<PsiElement>? {
             val manager = PsiManager.getInstance(file.project)
             val project by lazy { Fmt.projectFiles(file.project, Fish).mapNotNull(manager::findFile) }
-            val autoloaded = ref.keys.filter { it.startsWith("fn:") }.map { it.removePrefix("fn:") + ".fish" }
+            val autoloaded = ref
+                .keys
+                .filter { it.startsWith("fn:") }
+                .map { it.removePrefix("fn:") + ".fish" }
             // a tier is listed only when the ones before it declare nothing: most names are found in the file
             val tiers = sequenceOf({ listOf(file) }, { Fmt.scope(file) }, { project.filter { it.name in autoloaded } }, { project })
             return ref
@@ -198,8 +224,13 @@ object Fish : Format("Fish", "fish", "fish") {
         ): PsiFileSystemItem? {
             if (!path.startsWith("~/")) return super.resolvePath(file, path)
             val absolute = System.getProperty("user.home") + path.removePrefix("~")
-            val target = LocalFileSystem.getInstance().findFileByPath(absolute) ?: return null
-            return PsiManager.getInstance(file.project).findItem(target)
+            val target = LocalFileSystem
+                .getInstance()
+                .findFileByPath(absolute)
+                ?: return null
+            return PsiManager
+                .getInstance(file.project)
+                .findItem(target)
         }
     }
 
@@ -210,14 +241,24 @@ object Fish : Format("Fish", "fish", "fish") {
         text: CharSequence,
         live: (Int) -> Boolean,
     ): List<IntRange> {
-        val words = BLOCK_WORD.findAll(text).mapNotNull { it.groups[1] }.filter { live(it.range.first) }.toList()
-        return words.indices.filter { words[it].value == "function" }.mapNotNull { start ->
-            val close = (start until words.size)
-                .asSequence()
-                .runningFold(0) { depth, index -> depth + depthChange(words[index].value) }
-                .drop(1)
-                .indexOfFirst { it == 0 }
-            words.getOrNull(start + close)?.takeIf { close >= 0 }?.let { words[start].range.first..it.range.last }
-        }
+        val words = BLOCK_WORD
+            .findAll(text)
+            .mapNotNull { it.groups[1] }
+            .filter { live(it.range.first) }
+            .toList()
+        return words
+            .indices
+            .filter { words[it].value == "function" }
+            .mapNotNull { start ->
+                val close = (start until words.size)
+                    .asSequence()
+                    .runningFold(0) { depth, index -> depth + depthChange(words[index].value) }
+                    .drop(1)
+                    .indexOfFirst { it == 0 }
+                words
+                    .getOrNull(start + close)
+                    ?.takeIf { close >= 0 }
+                    ?.let { words[start].range.first..it.range.last }
+            }
     }
 }

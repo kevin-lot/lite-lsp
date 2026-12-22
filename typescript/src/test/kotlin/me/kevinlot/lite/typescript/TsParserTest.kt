@@ -9,14 +9,17 @@ import org.junit.runners.JUnit4
 @RunWith(JUnit4::class)
 class TsParserTest : TsTestCase() {
     @Test
-    fun `an empty file has no element`() = listOf("empty.ts", "empty.tsx", "empty.js", "empty.d.ts").forEach { name ->
-        assertEmpty(name, myFixture.configureByText(name, "").children.toList())
+    fun `an empty file has no element`() {
+        listOf("empty.ts", "empty.tsx", "empty.js", "empty.d.ts").forEach { name ->
+            assertEmpty(name, myFixture.configureByText(name, "").children.toList())
+        }
     }
 
     @Test
-    fun `parses javascript`() = parses(
-        "a.js",
-        """
+    fun `parses javascript`() {
+        parses(
+            "a.js",
+            """
         #!/usr/bin/env node
         'use strict';
         const fs = require('fs');
@@ -27,12 +30,14 @@ class TsParserTest : TsTestCase() {
         const t = tag`a${'$'}{b}c${'$'}{`nested ${'$'}{d}`}`;
         if (x) /re/.test(x);
     """,
-    )
+        )
+    }
 
     @Test
-    fun `parses jsx`() = parses(
-        "a.tsx",
-        """
+    fun `parses jsx`() {
+        parses(
+            "a.tsx",
+            """
         import React from "react";
         export const App = ({ items }: Props) => (
             <Layout title="t" {...rest} data-x='1' on:click={() => go(<b>x</b>)}>
@@ -43,12 +48,14 @@ class TsParserTest : TsTestCase() {
         );
         const cmp = a < b && c > d;
     """,
-    )
+        )
+    }
 
     @Test
-    fun `parses typescript`() = parses(
-        "a.ts",
-        """
+    fun `parses typescript`() {
+        parses(
+            "a.ts",
+            """
         import type { A } from "./a";
         import def, * as ns from "x";
         export * from "./b";
@@ -83,5 +90,6 @@ class TsParserTest : TsTestCase() {
         async function* g() { yield* other(); await using res = x; }
         export default class {}
     """,
-    )
+        )
+    }
 }

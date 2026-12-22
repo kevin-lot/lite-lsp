@@ -124,7 +124,10 @@ fun tokenSetOf(vararg tokens: IElementType): TokenSet = TokenSet.create(*tokens)
 
 open class RsTokenType(
     debugName: String,
-) : IElementType(debugName, RsLanguage)
+) : IElementType(
+    debugName,
+    RsLanguage,
+)
 
 /** Brace kinds of token trees. */
 enum class MacroBraces(
@@ -137,19 +140,28 @@ enum class MacroBraces(
     ;
 
     companion object {
-        fun fromToken(token: IElementType): MacroBraces? = when (token) {
-            T.LPAREN, T.RPAREN -> PARENS
-            T.LBRACK, T.RBRACK -> BRACKS
-            T.LBRACE, T.RBRACE -> BRACES
-            else -> null
+        fun fromToken(token: IElementType): MacroBraces? {
+            return when (token) {
+                T.LPAREN,
+                T.RPAREN -> PARENS
+                T.LBRACK,
+                T.RBRACK -> BRACKS
+                T.LBRACE,
+                T.RBRACE -> BRACES
+                else -> null
+            }
         }
 
         fun fromTokenOrFail(token: IElementType): MacroBraces = fromToken(token) ?: error("Not a brace: $token")
     }
 
-    val needsSemicolon: Boolean get() = this != BRACES
+    val needsSemicolon: Boolean
+        get() = this != BRACES
 }
 
 class RsElementType(
     debugName: String,
-) : IElementType(debugName, RsLanguage)
+) : IElementType(
+    debugName,
+    RsLanguage,
+)

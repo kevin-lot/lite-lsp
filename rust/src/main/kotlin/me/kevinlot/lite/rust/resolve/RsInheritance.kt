@@ -9,17 +9,21 @@ import me.kevinlot.lite.core.LiteHierarchy
 import me.kevinlot.lite.core.LiteImplementationSearcher
 import me.kevinlot.lite.core.LiteOverrideRenameProcessor
 import me.kevinlot.lite.core.isA
+import me.kevinlot.lite.rust.psi.RsElementTypes as T
 import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.child
 import me.kevinlot.lite.rust.psi.elementType
 import me.kevinlot.lite.rust.psi.isAny
 import me.kevinlot.lite.rust.psi.traitPath
 import me.kevinlot.lite.rust.types.RsTypes
-import me.kevinlot.lite.rust.psi.RsElementTypes as T
 
-class RsImplementationSearcher : LiteImplementationSearcher(RsInheritance)
+class RsImplementationSearcher : LiteImplementationSearcher(
+    RsInheritance,
+)
 
-class RsOverrideRenameProcessor : LiteOverrideRenameProcessor(RsInheritance)
+class RsOverrideRenameProcessor : LiteOverrideRenameProcessor(
+    RsInheritance,
+)
 
 /** Traits and their impls, both ways: an item of `impl Trait for X` to the trait item, a trait or type to its impls. */
 object RsInheritance : LiteHierarchy {
@@ -32,12 +36,17 @@ object RsInheritance : LiteHierarchy {
     override fun inheritors(
         type: PsiElement,
         scope: SearchScope,
-    ): List<PsiElement> = when (type.elementType) {
-        T.ENUM_ITEM, T.STRUCT_ITEM -> {
-            NameResolver.implsOf(type).filter { type in RsTypes.typeTargetsOfChild(it) && PsiSearchScopeUtil.isInScope(scope, it) }
+    ): List<PsiElement> {
+        return when (type.elementType) {
+            T.ENUM_ITEM,
+            T.STRUCT_ITEM -> {
+                NameResolver
+                    .implsOf(type)
+                    .filter { type in RsTypes.typeTargetsOfChild(it) && PsiSearchScopeUtil.isInScope(scope, it) }
+            }
+            T.TRAIT_ITEM -> traitInheritors(type, scope)
+            else -> emptyList()
         }
-        T.TRAIT_ITEM -> traitInheritors(type, scope)
-        else -> emptyList()
     }
 
     override fun isMember(element: PsiElement): Boolean = ownerOf(element)?.let { it.isA(T.TRAIT_ITEM) || implementsTrait(element) } == true
@@ -73,7 +82,11 @@ object RsInheritance : LiteHierarchy {
 
     /** The `impl Trait for X` or `trait B: Trait` whose trait position holds [ref] (not a type argument, not a bound of a parameter). */
     private fun inheritorAt(ref: PsiElement): PsiElement? {
-        val owner = ref.parent?.takeIf { it.isA(T.TRAIT_REF) }?.parent ?: return null
+        val owner = ref
+            .parent
+            ?.takeIf { it.isA(T.TRAIT_REF) }
+            ?.parent
+            ?: return null
         if (owner.isA(T.IMPL_ITEM)) return owner
         return owner
             .takeIf { it.isA(T.BOUND) }
@@ -87,7 +100,11 @@ object RsInheritance : LiteHierarchy {
     /** The trait or impl block whose body declares [member]. */
     private fun ownerOf(member: PsiElement): PsiElement? {
         if (member !is RsNamedElement || !member.isAny(MEMBERS)) return null
-        return member.parent?.takeIf { it.isA(T.MEMBERS) }?.parent?.takeIf { it.isA(T.TRAIT_ITEM) || it.isA(T.IMPL_ITEM) }
+        return member
+            .parent
+            ?.takeIf { it.isA(T.MEMBERS) }
+            ?.parent
+            ?.takeIf { it.isA(T.TRAIT_ITEM) || it.isA(T.IMPL_ITEM) }
     }
 
     private fun traitInheritors(

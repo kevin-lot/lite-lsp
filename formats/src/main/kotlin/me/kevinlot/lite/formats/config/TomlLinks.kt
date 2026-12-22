@@ -10,8 +10,8 @@ import me.kevinlot.lite.formats.PathLink
 import me.kevinlot.lite.formats.Ref
 
 /**
- * The names of the TOML files that have some: a `Cargo.toml` (workspace dependencies and package keys, features, paths)
- * and a Gradle version catalog (`*.versions.toml`: `version.ref`, the libraries of a bundle).
+ * The names of the TOML files that have some: a `Cargo.toml` (workspace dependencies and package keys, features, paths) and a Gradle
+ * version catalog (`*.versions.toml`: `version.ref`, the libraries of a bundle).
  */
 internal object TomlLinks : Linker() {
     private val DEPENDENCIES = setOf("dependencies", "dev-dependencies", "build-dependencies")
@@ -24,10 +24,12 @@ internal object TomlLinks : Linker() {
     override fun links(
         text: CharSequence,
         fileName: String,
-    ): Links = when {
-        fileName == "Cargo.toml" -> cargo(TomlReader(text).entries())
-        fileName.endsWith(".versions.toml") -> catalog(TomlReader(text).entries())
-        else -> Links()
+    ): Links {
+        return when {
+            fileName == "Cargo.toml" -> cargo(TomlReader(text).entries())
+            fileName.endsWith(".versions.toml") -> catalog(TomlReader(text).entries())
+            else -> Links()
+        }
     }
 
     /** A crate shares the names of its workspace: the nearest `Cargo.toml` above it with a `[workspace]` table. */
@@ -67,8 +69,9 @@ internal object TomlLinks : Linker() {
             val file = names.last() == "path" || (names.size == 2 && names[0] == "package" && names[1] in FILES)
             val member = names.size == 2 && names[0] == "workspace" && names[1] in MEMBERS
             if (!file && !member) continue
-            paths +=
-                texts(entry.value).filter { it.text.isNotEmpty() && !GLOB.containsMatchIn(it.text) }.map { PathLink(it.range, it.text) }
+            paths += texts(entry.value)
+                .filter { it.text.isNotEmpty() && !GLOB.containsMatchIn(it.text) }
+                .map { PathLink(it.range, it.text) }
         }
         return Links(decls.values.toList(), refs.values.toList(), paths)
     }
@@ -101,17 +104,25 @@ internal object TomlLinks : Linker() {
 
     /** `a` is a feature or an optional dependency, `dep:a` a dependency, `a/f` and `a?/f` the feature `f` of the dependency `a`. */
     private fun feature(item: TomlValue.Text): Ref {
-        val explicit = item.text.startsWith("dep:")
+        val explicit = item
+            .text
+            .startsWith("dep:")
         val start = item.range.startOffset + (4.takeIf { explicit } ?: 0)
-        val name = item.text.substring(start - item.range.startOffset).substringBefore('/').removeSuffix("?")
+        val name = item
+            .text
+            .substring(start - item.range.startOffset)
+            .substringBefore('/')
+            .removeSuffix("?")
         val keys = listOf("feature:$name", "dep:$name", "wsdep:$name").drop(1.takeIf { explicit || '/' in item.text } ?: 0)
         return Ref(TextRange(start, start + name.length), keys)
     }
 
-    private fun texts(value: TomlValue): List<TomlValue.Text> = when (value) {
-        is TomlValue.Array -> value.items.flatMap(::texts)
-        is TomlValue.Text -> listOf(value)
-        else -> emptyList()
+    private fun texts(value: TomlValue): List<TomlValue.Text> {
+        return when (value) {
+            is TomlValue.Array -> value.items.flatMap(::texts)
+            is TomlValue.Text -> listOf(value)
+            else -> emptyList()
+        }
     }
 
     private fun MutableMap<TextRange, Decl>.declare(

@@ -20,7 +20,10 @@ class CronInjector : MultiHostInjector {
     ) {
         val word = context as? FmtWord ?: return
         val range = CronPlaces.expression(word) ?: return
-        registrar.startInjecting(CronLanguage).addPlace(null, null, word, range).doneInjecting()
+        registrar
+            .startInjecting(CronLanguage)
+            .addPlace(null, null, word, range)
+            .doneInjecting()
     }
 }
 
@@ -34,8 +37,8 @@ object CronPlaces {
     private val HOSTS = setOf(Cat.STRING, Cat.WORD)
 
     /**
-     * The part of [word] (offsets inside it) that is a cron expression: a whole value written `cron(…)` / `rate(…)`,
-     * the value of a `cron` key, or the value of a `schedule…` key that reads as five to seven cron fields.
+     * The part of [word] (offsets inside it) that is a cron expression: a whole value written `cron(…)` / `rate(…)`, the value of a `cron`
+     * key, or the value of a `schedule…` key that reads as five to seven cron fields.
      */
     fun expression(word: FmtWord): TextRange? {
         val format = (word.containingFile as? FmtFile)?.format ?: return null
@@ -66,7 +69,10 @@ object CronPlaces {
         val text = word.containingFile.viewProvider.contents
         val start = word.textRange.startOffset
         val lineStart = text.lastIndexOf('\n', (start - 1).coerceAtLeast(0)) + 1
-        return KEY.find(text.subSequence(lineStart, start))?.groupValues?.get(1)
+        return KEY
+            .find(text.subSequence(lineStart, start))
+            ?.groupValues
+            ?.get(1)
     }
 
     private fun looksLikeFields(value: String): Boolean {

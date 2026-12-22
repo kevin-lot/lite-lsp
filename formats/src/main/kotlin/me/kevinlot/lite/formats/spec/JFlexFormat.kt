@@ -14,10 +14,14 @@ import me.kevinlot.lite.formats.range
 import me.kevinlot.lite.formats.ranges
 
 /**
- * JFlex lexer specifications: `{MACRO}` (also inside a character class) → `MACRO = …`; a state in `<A, B>`, `yybegin(A)` or any Java code → its
- * `%state` / `%xstate` line. Names are local to the file.
+ * JFlex lexer specifications: `{MACRO}` (also inside a character class) → `MACRO = …`; a state in `<A, B>`, `yybegin(A)` or any Java code →
+ * its `%state` / `%xstate` line. Names are local to the file.
  */
-object JFlex : Format("JFlex", "JFlex", "flex") {
+object JFlex : Format(
+    "JFlex",
+    "JFlex",
+    "flex",
+) {
     private const val CHAR = """'(?:\\.|[^'\\\n])'"""
     private const val CLASS_TEXT = """[^\[\]\\\n]*+(?:\\.[^\[\]\\\n]*+)*+"""
 
@@ -92,11 +96,21 @@ object JFlex : Format("JFlex", "JFlex", "flex") {
             text: CharSequence,
             fileName: String,
         ): Links {
-            val deadText = DEAD_TEXT.findAll(text).toList()
+            val deadText = DEAD_TEXT
+                .findAll(text)
+                .toList()
             val dead = Offsets(deadText.asSequence().map { it.range })
             val live = { offset: Int -> offset !in dead }
-            val declarations = SECTION.find(text)?.range?.last ?: return Links()
-            val rules = SECTION.find(text, declarations)?.range?.first ?: text.length
+            val declarations = SECTION
+                .find(text)
+                ?.range
+                ?.last
+                ?: return Links()
+            val rules = SECTION
+                .find(text, declarations)
+                ?.range
+                ?.first
+                ?: text.length
 
             val macros = MACRO
                 .ranges(text)
@@ -114,29 +128,45 @@ object JFlex : Format("JFlex", "JFlex", "flex") {
                         .map { Decl(range(names.range.first, it.range), "state:${it.value}") }
                 }
                 .toList()
-            val stateNames = states.map { it.key.removePrefix("state:") }.toSet()
-            val declared = (macros + states).map { it.range.startOffset }.toSet()
+            val stateNames = states
+                .map { it.key.removePrefix("state:") }
+                .toSet()
+            val declared = (macros + states)
+                .map { it.range.startOffset }
+                .toSet()
 
             // `{ x }` is also Java code and `{x}` three characters of a class: only a declared macro makes them a use
-            val macroNames = macros.map { it.key.removePrefix("macro:") }.toSet()
+            val macroNames = macros
+                .map { it.key.removePrefix("macro:") }
+                .toSet()
             val plainUses = MACRO_USE
                 .findAll(text)
                 .filter { it.range.first > declarations && live(it.range.first) }
                 .filter { it.groupValues[2] in macroNames || it.value.length == it.groupValues[2].length + 2 }
                 .mapNotNull { it.groups[2]?.range }
-            val classUses = deadText.asSequence().filter { it.value.startsWith('[') && it.range.first > declarations }.flatMap { inClass ->
-                CLASS_MACRO_USE
-                    .findAll(inClass.value)
-                    .mapNotNull { it.groups[1] }
-                    .filter { it.value in macroNames }
-                    .map { inClass.range.first + it.range.first..inClass.range.first + it.range.last }
-            }
-            val macroUses = (plainUses + classUses).map { Ref(range(0, it), listOf("macro:${text.substring(it)}")) }.toList()
-            val macroUseStarts = macroUses.map { it.range.startOffset }.toSet()
+            val classUses = deadText
+                .asSequence()
+                .filter { it.value.startsWith('[') && it.range.first > declarations }
+                .flatMap { inClass ->
+                    CLASS_MACRO_USE
+                        .findAll(inClass.value)
+                        .mapNotNull { it.groups[1] }
+                        .filter { it.value in macroNames }
+                        .map { inClass.range.first + it.range.first..inClass.range.first + it.range.last }
+                }
+            val macroUses = (plainUses + classUses)
+                .map { Ref(range(0, it), listOf("macro:${text.substring(it)}")) }
+                .toList()
+            val macroUseStarts = macroUses
+                .map { it.range.startOffset }
+                .toSet()
             val stateUses = WORD
                 .findAll(text)
                 .filter {
-                    it.value in stateNames && it.range.first !in declared && it.range.first !in macroUseStarts && live(it.range.first)
+                    it.value in stateNames
+                        && it.range.first !in declared
+                        && it.range.first !in macroUseStarts
+                        && live(it.range.first)
                 }
                 .filterNot { text.getOrNull(it.range.first - 1) == '{' && text.getOrNull(it.range.last + 1) == '}' }
                 .map { Ref(range(0, it.range), listOf("state:${it.value}")) }

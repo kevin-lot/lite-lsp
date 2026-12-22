@@ -8,38 +8,42 @@ import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.rust.parser.RsLexer
 import me.kevinlot.lite.rust.psi.RS_ALL_STRING_LITERALS
 import me.kevinlot.lite.rust.psi.RS_COMMENTS
+import me.kevinlot.lite.rust.psi.RsElementTypes as T
 import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.elementType
-import me.kevinlot.lite.rust.psi.RsElementTypes as T
 
 /** Needed by rename: finds candidate files through the identifier word index. */
-class RsFindUsagesProvider :
-    LiteFindUsagesProvider(
-        ::RsLexer,
-        TokenSet.create(T.IDENTIFIER),
-        RS_COMMENTS,
-        RS_ALL_STRING_LITERALS,
-    ) {
+class RsFindUsagesProvider : LiteFindUsagesProvider(
+    ::RsLexer,
+    TokenSet.create(T.IDENTIFIER),
+    RS_COMMENTS,
+    RS_ALL_STRING_LITERALS,
+) {
     override fun isDeclaration(element: PsiElement): Boolean = element is RsNamedElement
 
-    override fun kindOf(element: PsiElement): String = when (element.elementType) {
-        T.FUNCTION -> "function"
-        T.STRUCT_ITEM -> "struct"
-        T.ENUM_ITEM -> "enum"
-        T.ENUM_VARIANT -> "variant"
-        T.TRAIT_ITEM -> "trait"
-        T.TYPE_ALIAS -> "type alias"
-        T.CONSTANT -> "constant"
-        T.NAMED_FIELD_DECL -> "field"
-        T.MOD_ITEM, T.MOD_DECL_ITEM -> "module"
-        T.PAT_BINDING -> "binding"
-        T.TYPE_PARAMETER -> "type parameter"
-        T.MACRO -> "macro"
-        else -> "item"
+    override fun kindOf(element: PsiElement): String {
+        return when (element.elementType) {
+            T.FUNCTION -> "function"
+            T.STRUCT_ITEM -> "struct"
+            T.ENUM_ITEM -> "enum"
+            T.ENUM_VARIANT -> "variant"
+            T.TRAIT_ITEM -> "trait"
+            T.TYPE_ALIAS -> "type alias"
+            T.CONSTANT -> "constant"
+            T.NAMED_FIELD_DECL -> "field"
+            T.MOD_ITEM,
+            T.MOD_DECL_ITEM -> "module"
+            T.PAT_BINDING -> "binding"
+            T.TYPE_PARAMETER -> "type parameter"
+            T.MACRO -> "macro"
+            else -> "item"
+        }
     }
 }
 
-class RsNamesValidator : LiteNamesValidator(KEYWORDS) {
+class RsNamesValidator : LiteNamesValidator(
+    KEYWORDS,
+) {
     private companion object {
         val KEYWORDS = setOf(
             "as",
@@ -90,8 +94,7 @@ class RsNamesValidator : LiteNamesValidator(KEYWORDS) {
 }
 
 /** In-place rename (inline in the editor) for all the named elements. */
-class RsRefactoringSupportProvider :
-    LiteRefactoringSupport(
-        local = { it.elementType == T.PAT_BINDING || it.elementType == T.TYPE_PARAMETER },
-        member = { it is RsNamedElement },
-    )
+class RsRefactoringSupportProvider : LiteRefactoringSupport(
+    local = { it.elementType == T.PAT_BINDING || it.elementType == T.TYPE_PARAMETER },
+    member = { it is RsNamedElement },
+)

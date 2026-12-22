@@ -19,7 +19,11 @@ import me.kevinlot.lite.formats.Scripts
 import me.kevinlot.lite.formats.ranges
 
 /** Dockerfile: `$VAR` → `ARG`/`ENV`; `COPY --from=build` / `FROM build` → `FROM … AS build`. */
-object Dockerfile : Format("Dockerfile", "Dockerfile", "dockerfile") {
+object Dockerfile : Format(
+    "Dockerfile",
+    "Dockerfile",
+    "dockerfile",
+) {
     override val lineComment = "#"
     override val nameCategories = setOf(Cat.WORD, Cat.VARIABLE, Cat.ATTRIBUTE, Cat.STRING, Cat.TEXT)
     private val ARG = Regex("""(?mi)^[ \t]*ARG\s+([A-Za-z_]\w*)""")
@@ -54,15 +58,23 @@ object Dockerfile : Format("Dockerfile", "Dockerfile", "dockerfile") {
             text: CharSequence,
             fileName: String,
         ): Links {
-            val decls = ARG.ranges(text).map { (r, n) -> Decl(r, "var:$n") } +
-                ENV.findAll(text).mapNotNull { it.groups[1] }.flatMap { body ->
-                    val names = ENV_PAIR.takeIf { '=' in body.value } ?: ENV_NAME
-                    names.ranges(body.value).map { (r, n) -> Decl(r.shiftRight(body.range.first), "var:$n") }
-                } +
-                STAGE.ranges(text).map { (r, n) -> Decl(r, "stage:${n.lowercase()}") }
-            val refs = VARIABLE.ranges(text).map { (r, n) -> Ref(r, listOf("var:$n")) } +
-                FROM_FLAG.ranges(text).map { (r, n) -> Ref(r, listOf("stage:${n.lowercase()}")) } +
-                FROM.ranges(text).map { (r, n) -> Ref(r, listOf("stage:${n.lowercase()}")) }
+            val decls = (
+                ARG.ranges(text).map { (r, n) -> Decl(r, "var:$n") }
+                + ENV.findAll(text)
+                    .mapNotNull { it.groups[1] }
+                    .flatMap { body ->
+                        val names = ENV_PAIR.takeIf { '=' in body.value } ?: ENV_NAME
+                        names
+                            .ranges(body.value)
+                            .map { (r, n) -> Decl(r.shiftRight(body.range.first), "var:$n") }
+                    }
+                + STAGE.ranges(text).map { (r, n) -> Decl(r, "stage:${n.lowercase()}") }
+            )
+            val refs = (
+                VARIABLE.ranges(text).map { (r, n) -> Ref(r, listOf("var:$n")) }
+                + FROM_FLAG.ranges(text).map { (r, n) -> Ref(r, listOf("stage:${n.lowercase()}")) }
+                + FROM.ranges(text).map { (r, n) -> Ref(r, listOf("stage:${n.lowercase()}")) }
+            )
             return Links(decls.toList(), refs.toList())
         }
     }
@@ -87,7 +99,10 @@ object Dockerfile : Format("Dockerfile", "Dockerfile", "dockerfile") {
 
             private fun commandEnd(): Int? {
                 val line = lineStart()
-                val instruction = SHELL_FORM.matchAt(buf, line)?.takeIf { it.range.last + 1 == pos } ?: return null
+                val instruction = SHELL_FORM
+                    .matchAt(buf, line)
+                    ?.takeIf { it.range.last + 1 == pos }
+                    ?: return null
                 // `["a", "b"]` is the exec form: no shell reads it
                 if (pos >= end || buf[pos] == '[' || buf[pos] == '\n') return null
                 return minOf(hereDocumentEnd() ?: continuedEnd(instruction.range.first), end)
@@ -96,13 +111,19 @@ object Dockerfile : Format("Dockerfile", "Dockerfile", "dockerfile") {
             /** A line ending with a backslash goes on, and so does a comment line in the middle of such a command. */
             private tailrec fun continuedEnd(lineStart: Int): Int {
                 val eol = lineEnd(lineStart, buf)
-                val text = buf.subSequence(lineStart, eol).trim()
+                val text = buf
+                    .subSequence(lineStart, eol)
+                    .trim()
                 if (eol >= end || !(text.endsWith("\\") || text.startsWith("#"))) return eol
                 return continuedEnd(eol + 1)
             }
 
             private fun hereDocumentEnd(): Int? {
-                val marker = HERE_DOCUMENT.matchAt(buf, pos)?.groupValues?.get(1) ?: return null
+                val marker = HERE_DOCUMENT
+                    .matchAt(buf, pos)
+                    ?.groupValues
+                    ?.get(1)
+                    ?: return null
                 val close = generateSequence(lineEnd(pos, buf) + 1) { lineEnd(it, buf) + 1 }
                     .takeWhile { it < end }
                     .firstOrNull { buf.subSequence(it, lineEnd(it, buf)).trim() == marker }

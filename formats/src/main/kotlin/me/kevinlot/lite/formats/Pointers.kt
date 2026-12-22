@@ -4,8 +4,8 @@ import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
-import me.kevinlot.lite.formats.config.Yaml
 import java.net.URLDecoder
+import me.kevinlot.lite.formats.config.Yaml
 
 /*
  * JSON references (`$ref`) of OpenAPI, Swagger, AsyncAPI and JSON Schema: `#/a/b`, `x.yaml#/Error`, `./pet.yaml`, `Pet`.
@@ -29,8 +29,8 @@ object Pointers {
     private val BARE = listOf("/components/schemas/", "/definitions/", "/models/")
 
     private val REF = Regex(
-        """(?:^|[\s{,])['"]?(?:\${'$'}ref|operationRef)['"]?[ \t]*:[ \t]*""" +
-            """(?:'([^'\n]*)'|"([^"\n]*)"|((?:[^\s'"#,{}\[\]]|\{[^}\s]*})[^\s,{}\[\]]*+(?:\{[^}\s]*}[^\s,{}\[\]]*+)*+))""",
+        """(?:^|[\s{,])['"]?(?:\${'$'}ref|operationRef)['"]?[ \t]*:[ \t]*"""
+        + """(?:'([^'\n]*)'|"([^"\n]*)"|((?:[^\s'"#,{}\[\]]|\{[^}\s]*})[^\s,{}\[\]]*+(?:\{[^}\s]*}[^\s,{}\[\]]*+)*+))""",
         RegexOption.MULTILINE,
     )
 
@@ -41,10 +41,9 @@ object Pointers {
     // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack
     private val BLOCK_SCALAR = Regex("""^(?:&\S+\s+|!\S+\s+)*+[|>][-+0-9]*(?:\s+#.*)?$""")
 
-    private val KEY =
-        Regex(
-            """^("[^"\\]*+(?:\\.[^"\\]*+)*+"|'[^']*+(?:''[^']*+)*+'|[^\s#'"{\[\]},&*!|>%@`-][^:#\n]*?|-[^\s:#][^:#\n]*?)[ \t]*:(?=\s|$)""",
-        )
+    private val KEY = Regex(
+        """^("[^"\\]*+(?:\\.[^"\\]*+)*+"|'[^']*+(?:''[^']*+)*+'|[^\s#'"{\[\]},&*!|>%@`-][^:#\n]*?|-[^\s:#][^:#\n]*?)[ \t]*:(?=\s|$)""",
+    )
 
     private val NO_VALUE = Regex("""^(?:&\S+|!\S+)(?:\s+#.*)?$""")
 
@@ -55,10 +54,16 @@ object Pointers {
         pointer: String,
     ): PsiElement? {
         if (file is FmtFile && file.format == Yaml) {
-            val decl = Fmt.links(file).declared("key:$pointer").firstOrNull() ?: return null
+            val decl = Fmt
+                .links(file)
+                .declared("key:$pointer")
+                .firstOrNull()
+                ?: return null
             return file.elementOf(decl)
         }
-        return EP.extensionList.firstNotNullOfOrNull { it.find(file, pointer) }
+        return EP
+            .extensionList
+            .firstNotNullOfOrNull { it.find(file, pointer) }
     }
 
     /** What a rename of the target replaces in a reference [value]: its last pointer segment, else its file name. */
@@ -81,10 +86,16 @@ object Pointers {
     ): List<PsiElement> {
         val hash = value.indexOf('#')
         val path = value.substringBefore('#')
-        val pointer = value.takeIf { hash >= 0 }?.substring(hash + 1)?.let(::decode)
+        val pointer = value
+            .takeIf { hash >= 0 }
+            ?.substring(hash + 1)
+            ?.let(::decode)
         if (hash < 0 && '/' !in value && !FILE.containsMatchIn(value)) {
             val escaped = escape(value)
-            return BARE.firstNotNullOfOrNull { find(from, it + escaped) }?.let(::listOf).orEmpty()
+            return BARE
+                .firstNotNullOfOrNull { find(from, it + escaped) }
+                ?.let(::listOf)
+                .orEmpty()
         }
         val file = from.takeIf { path.isEmpty() } ?: linker.resolvePath(from, path) as? PsiFile ?: return emptyList()
         if (pointer.isNullOrEmpty() || pointer == "/") return listOf(file)
@@ -98,7 +109,11 @@ object Pointers {
         ref: Ref,
         linker: Linker,
     ): List<PsiElement>? {
-        val key = ref.keys.singleOrNull()?.takeIf { it.startsWith("ref:") } ?: return null
+        val key = ref
+            .keys
+            .singleOrNull()
+            ?.takeIf { it.startsWith("ref:") }
+            ?: return null
         val pointer = key.removePrefix("ref:")
         return resolve(file, pointer, linker)
     }
@@ -135,11 +150,19 @@ object Pointers {
                 while (stack.isNotEmpty() && (stack.last().indent > col || (stack.last().indent == col && stack.last().item))) {
                     stack.removeLast()
                 }
-                val parent = stack.lastOrNull()?.path ?: ""
+                val parent = stack
+                    .lastOrNull()
+                    ?.path
+                    ?: ""
                 val index = counters.getOrDefault(parent, 0)
                 counters[parent] = index + 1
                 stack.addLast(Frame(col, "$parent/$index", true))
-                val skip = rest.drop(1).indexOfFirst { it != ' ' }.takeIf { it >= 0 }?.plus(1) ?: rest.length
+                val skip = rest
+                    .drop(1)
+                    .indexOfFirst { it != ' ' }
+                    .takeIf { it >= 0 }
+                    ?.plus(1)
+                    ?: rest.length
                 col += skip
                 val skipped = minOf(skip, rest.length)
                 rest = rest.substring(skipped)
@@ -157,7 +180,9 @@ object Pointers {
             val nameStart = lineStart + col + raw.range.first + (1.takeIf { quoted } ?: 0)
             val path = (stack.lastOrNull()?.path ?: "") + "/" + escape(name)
             out += TextRange(nameStart, nameStart + name.length) to path
-            val value = rest.substring(m.range.last + 1).trim()
+            val value = rest
+                .substring(m.range.last + 1)
+                .trim()
             when {
                 value.isEmpty() || value.startsWith("#") || NO_VALUE.matches(value) -> stack.addLast(Frame(col, path, false))
                 BLOCK_SCALAR.matches(value) -> blockIndent = col
@@ -169,13 +194,19 @@ object Pointers {
     fun yamlRefs(text: CharSequence): List<Ref> {
         val out = linkedMapOf<Int, Ref>()
         for (m in REF.findAll(text) + POINTER_VALUE.findAll(text)) {
-            val g = m.groups.drop(1).firstOrNull { it != null } ?: continue
+            val g = m
+                .groups
+                .drop(1)
+                .firstOrNull { it != null }
+                ?: continue
             if (g.value.isEmpty()) continue
             val start = g.range.first
             val name = nameRange(g.value)
             out.putIfAbsent(start, Ref(TextRange(start, g.range.last + 1), listOf("ref:" + g.value), range(start, name)))
         }
-        return out.values.toList()
+        return out
+            .values
+            .toList()
     }
 
     private fun decode(s: String): String {

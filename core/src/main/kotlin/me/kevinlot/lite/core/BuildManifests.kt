@@ -14,8 +14,8 @@ import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 
 /**
- * The libraries a language reads from its manifests (Gradle's jars, Cargo's crates, a venv, `node_modules`): a project
- * service, loaded in the background for the files the editor opens, read again when a manifest changes.
+ * The libraries a language reads from its manifests (Gradle's jars, Cargo's crates, a venv, `node_modules`): a project service, loaded in
+ * the background for the files the editor opens, read again when a manifest changes.
  */
 interface LiteEnvironment {
     /** Loads, unless already done, the environment of the project holding [file]. */
@@ -29,8 +29,8 @@ interface LiteEnvironment {
 }
 
 /**
- * A build tool's manifests (`Cargo.toml`), and what they give in place of the official import: folder roots and libraries.
- * One listener of a `postStartupActivity` watches the manifests, for [LiteModuleRoots] and for [environment].
+ * A build tool's manifests (`Cargo.toml`), and what they give in place of the official import: folder roots and libraries. One listener of
+ * a `postStartupActivity` watches the manifests, for [LiteModuleRoots] and for [environment].
  */
 abstract class BuildManifests : ProjectActivity {
     /** Files that change the [environment] but give no roots (`Cargo.lock`). */
@@ -58,7 +58,9 @@ abstract class BuildManifests : ProjectActivity {
         val roots = !ApplicationManager.getApplication().isUnitTestMode
         val environment = environment(project)
         if (roots) LiteModuleRoots.schedule(project, this)
-        val connection = project.messageBus.connect(parent)
+        val connection = project
+            .messageBus
+            .connect(parent)
         connection.subscribe(
             VirtualFileManager.VFS_CHANGES,
             object : BulkFileListener {
@@ -75,7 +77,10 @@ abstract class BuildManifests : ProjectActivity {
                 ) = environment.ensureLoadedFor(file)
             },
         )
-        FileEditorManager.getInstance(project).openFiles.forEach { environment.ensureLoadedFor(it) }
+        FileEditorManager
+            .getInstance(project)
+            .openFiles
+            .forEach { environment.ensureLoadedFor(it) }
     }
 
     /** A manifest changed: the environment is read again; a manifest changed or a folder appeared (`target/`): the roots. */
@@ -94,7 +99,9 @@ abstract class BuildManifests : ProjectActivity {
         val changedFiles = manifests + locks
         if (changedFiles.isNotEmpty()) environment?.reload(changedFiles)
         // the delete of a folder is one event: its manifests have no event of their own
-        val folders = events.filter { it is VFileDeleteEvent && it.file.isDirectory }.map { it.path }
+        val folders = events
+            .filter { it is VFileDeleteEvent && it.file.isDirectory }
+            .map { it.path }
         if (folders.isNotEmpty()) environment?.removed(folders)
         if (roots && (manifests.isNotEmpty() || events.any { it is VFileCreateEvent && it.isDirectory })) {
             LiteModuleRoots.schedule(project, this)

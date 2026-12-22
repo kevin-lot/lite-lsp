@@ -9,7 +9,10 @@ import me.kevinlot.lite.kotlin.upstream.lexer.KtTokens
 /** Reference of any simple name: local, member, top-level, import segment, type, Java class. */
 class KtSimpleNameReference(
     element: KtNameReferenceExpression,
-) : LiteReference<KtNameReferenceExpression>(element, { element.identifier }) {
+) : LiteReference<KtNameReferenceExpression>(
+    element,
+    { element.identifier },
+) {
     override fun renameIdentifier(
         nameToken: PsiElement,
         newName: String,

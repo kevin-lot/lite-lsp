@@ -22,25 +22,32 @@ class PbHighlightingTest : PbTestCase() {
     }
 
     @Test
-    fun `declarations and type names are colored by kind`() = assertEquals(
-        "Corner:TYPE_DECL int32:KEYWORD x:FIELD form:FIELD string:KEYWORD name:FIELD string:KEYWORD int32:KEYWORD tags:FIELD " +
-            "Kind:TYPE_DECL KIND_A:ENUM_VALUE Shapes:TYPE_DECL Get:METHOD Shape:TYPE_REF Shape:TYPE_REF",
-        annotated(sample).removePrefix("Shape:TYPE_DECL "),
-    )
+    fun `declarations and type names are colored by kind`() {
+        assertEquals(
+            "Corner:TYPE_DECL int32:KEYWORD x:FIELD form:FIELD string:KEYWORD name:FIELD string:KEYWORD int32:KEYWORD tags:FIELD "
+            + "Kind:TYPE_DECL KIND_A:ENUM_VALUE Shapes:TYPE_DECL Get:METHOD Shape:TYPE_REF Shape:TYPE_REF",
+            annotated(sample).removePrefix("Shape:TYPE_DECL "),
+        )
+    }
 
     @Test
-    fun `option names are colored`() = assertEquals(
-        "java_package:OPTION M:TYPE_DECL (acme.audited):OPTION string:KEYWORD name:FIELD deprecated:OPTION",
-        annotated(
-            "option java_package = \"acme\";\nmessage M {\n  option (acme.audited) = true;\n  string name = 1 [deprecated = true];\n}",
-        ),
-    )
+    fun `option names are colored`() {
+        assertEquals(
+            "java_package:OPTION M:TYPE_DECL (acme.audited):OPTION string:KEYWORD name:FIELD deprecated:OPTION",
+            annotated(
+                "option java_package = \"acme\";\nmessage M {\n  option (acme.audited) = true;\n  string name = 1 [deprecated = true];\n"
+                + "}",
+            ),
+        )
+    }
 
     @Test
-    fun `tokens are colored`() = assertEquals(
-        "syntax:KEYWORD \"proto3\":STRING // shapes:LINE_COMMENT /* all of them */:BLOCK_COMMENT message:KEYWORD 1:NUMBER 2.5:NUMBER",
-        lexed("syntax = \"proto3\"; // shapes\n/* all of them */\nmessage M { Id id = 1 [weight = 2.5]; }"),
-    )
+    fun `tokens are colored`() {
+        assertEquals(
+            "syntax:KEYWORD \"proto3\":STRING // shapes:LINE_COMMENT /* all of them */:BLOCK_COMMENT message:KEYWORD 1:NUMBER 2.5:NUMBER",
+            lexed("syntax = \"proto3\"; // shapes\n/* all of them */\nmessage M { Id id = 1 [weight = 2.5]; }"),
+        )
+    }
 
     private fun annotated(code: String) = myFixture.annotated("a.proto", code, "PB_")
 

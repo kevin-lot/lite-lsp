@@ -5,6 +5,7 @@ import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.lang.refactoring.NamesValidator
 import com.intellij.lexer.Lexer
+import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.editor.markup.EffectType
 import com.intellij.openapi.editor.markup.TextAttributes
@@ -13,6 +14,8 @@ import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
+import java.awt.Color
+import java.awt.Font
 import me.kevinlot.lite.core.LiteBraceMatcher
 import me.kevinlot.lite.core.LiteColors
 import me.kevinlot.lite.core.LiteCommenter
@@ -20,23 +23,25 @@ import me.kevinlot.lite.core.LiteFindUsagesProvider
 import me.kevinlot.lite.core.LiteHighlighterFactory
 import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.core.color
-import java.awt.Color
-import java.awt.Font
-import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import me.kevinlot.lite.markdown.MdElementTypes as E
 import me.kevinlot.lite.markdown.MdTokens as T
 
-class MdBraceMatcher : LiteBraceMatcher(Triple(T.LBRACKET, T.RBRACKET, false), Triple(T.LPAREN, T.RPAREN, false))
+class MdBraceMatcher : LiteBraceMatcher(
+    Triple(T.LBRACKET, T.RBRACKET, false),
+    Triple(T.LPAREN, T.RPAREN, false),
+)
 
-class MdCommenter : LiteCommenter(null, "<!--" to "-->")
+class MdCommenter : LiteCommenter(
+    null,
+    "<!--" to "-->",
+)
 
-class MdFindUsagesProvider :
-    LiteFindUsagesProvider(
-        ::MdLexer,
-        TokenSet.create(T.TEXT, T.LINK_DEST, T.LINK_LABEL, T.CODE_SPAN, T.HTML),
-        T.COMMENTS,
-        TokenSet.EMPTY,
-    ) {
+class MdFindUsagesProvider : LiteFindUsagesProvider(
+    ::MdLexer,
+    TokenSet.create(T.TEXT, T.LINK_DEST, T.LINK_LABEL, T.CODE_SPAN, T.HTML),
+    T.COMMENTS,
+    TokenSet.EMPTY,
+) {
     override fun isDeclaration(element: PsiElement) = element is MdHeader || element is MdLinkDefinition
 
     override fun kindOf(element: PsiElement) = if (element is MdHeader) "header" else "link definition"
@@ -87,21 +92,33 @@ class MdNamesValidator : NamesValidator {
     ) = false
 }
 
-class MdRefactoringSupportProvider :
-    LiteRefactoringSupport(
-        member = { it is MdHeader || it is MdLinkDefinition },
-    )
+class MdRefactoringSupportProvider : LiteRefactoringSupport(
+    member = { it is MdHeader || it is MdLinkDefinition },
+)
 
 class MdSyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = MdLexer()
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
         val key = when (t) {
-            T.HEADER_MARKER, T.SETEXT_MARKER -> MdColors.HEADER
-            T.QUOTE_MARKER, T.LIST_MARKER, T.CHECKBOX, T.HR, T.EMPH, T.STRONG, T.STRIKE, T.PIPE -> MdColors.MARKER
-            T.CODE_SPAN, T.CODE_TEXT -> MdColors.CODE
-            T.FENCE_START, T.FENCE_END, T.FENCE_INFO -> MdColors.FENCE
-            T.LINK_DEST, T.AUTOLINK, T.URL -> MdColors.LINK_DEST
+            T.HEADER_MARKER,
+            T.SETEXT_MARKER -> MdColors.HEADER
+            T.QUOTE_MARKER,
+            T.LIST_MARKER,
+            T.CHECKBOX,
+            T.HR,
+            T.EMPH,
+            T.STRONG,
+            T.STRIKE,
+            T.PIPE -> MdColors.MARKER
+            T.CODE_SPAN,
+            T.CODE_TEXT -> MdColors.CODE
+            T.FENCE_START,
+            T.FENCE_END,
+            T.FENCE_INFO -> MdColors.FENCE
+            T.LINK_DEST,
+            T.AUTOLINK,
+            T.URL -> MdColors.LINK_DEST
             T.LINK_LABEL -> MdColors.LABEL
             T.HTML -> MdColors.HTML
             T.HTML_COMMENT -> MdColors.COMMENT
@@ -112,9 +129,13 @@ class MdSyntaxHighlighter : SyntaxHighlighterBase() {
     }
 }
 
-class MdSyntaxHighlighterFactory : LiteHighlighterFactory(::MdSyntaxHighlighter)
+class MdSyntaxHighlighterFactory : LiteHighlighterFactory(
+    ::MdSyntaxHighlighter,
+)
 
-object MdColors : LiteColors("MD") {
+object MdColors : LiteColors(
+    "MD",
+) {
     val HEADER = key("HEADER", C.KEYWORD)
     val MARKER = key("MARKER", C.OPERATION_SIGN)
     val CODE = key("CODE", C.STRING)

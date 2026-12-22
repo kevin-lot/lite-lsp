@@ -30,16 +30,6 @@ import com.intellij.util.io.DigestUtil
 import com.intellij.util.ui.HTMLEditorKitBuilder
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
-import me.kevinlot.lite.core.LitePreviewEditor
-import me.kevinlot.lite.core.LiteSplitEditorProvider
-import org.intellij.markdown.MarkdownElementTypes
-import org.intellij.markdown.MarkdownTokenTypes
-import org.intellij.markdown.ast.ASTNode
-import org.intellij.markdown.ast.getTextInNode
-import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
-import org.intellij.markdown.html.GeneratingProvider
-import org.intellij.markdown.html.HtmlGenerator
-import org.intellij.markdown.parser.LinkMap
 import java.awt.BorderLayout
 import java.awt.Color
 import java.awt.Font
@@ -54,13 +44,23 @@ import javax.swing.JPanel
 import javax.swing.KeyStroke
 import javax.swing.SwingUtilities
 import javax.swing.event.HyperlinkEvent
+import javax.swing.text.Document as SwingDocument
 import javax.swing.text.EditorKit
 import javax.swing.text.StyleConstants
 import javax.swing.text.html.HTML
 import javax.swing.text.html.HTMLEditorKit
 import kotlin.math.pow
 import kotlin.math.roundToInt
-import javax.swing.text.Document as SwingDocument
+import me.kevinlot.lite.core.LitePreviewEditor
+import me.kevinlot.lite.core.LiteSplitEditorProvider
+import org.intellij.markdown.MarkdownElementTypes
+import org.intellij.markdown.MarkdownTokenTypes
+import org.intellij.markdown.ast.ASTNode
+import org.intellij.markdown.ast.getTextInNode
+import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
+import org.intellij.markdown.html.GeneratingProvider
+import org.intellij.markdown.html.HtmlGenerator
+import org.intellij.markdown.parser.LinkMap
 
 /** A page to show: its [html], and the [diagrams] that it refers to. */
 class MdPage(
@@ -73,7 +73,11 @@ class MdPreviewEditor(
     private val project: Project,
     private val file: VirtualFile,
     document: Document,
-) : LitePreviewEditor<MdPage>(document, file, "Preview") {
+) : LitePreviewEditor<MdPage>(
+    document,
+    file,
+    "Preview",
+) {
     private companion object {
         const val MAX_ZOOM = 4.0
         const val MIN_ZOOM = 0.5
@@ -92,20 +96,23 @@ class MdPreviewEditor(
             }
         }
     }
+
     private val scroll = JBScrollPane(pane).apply { border = JBUI.Borders.empty() }
-    private var zoom = PropertiesComponent.getInstance().getFloat(ZOOM_KEY, 1f).toDouble()
+    private var zoom = PropertiesComponent
+        .getInstance()
+        .getFloat(ZOOM_KEY, 1f)
+        .toDouble()
 
     /** The diagrams of the page shown: the next page takes the ones it still has from here. */
     @Volatile
     private var diagrams = MdDiagrams(null)
 
     init {
-        ApplicationManager.getApplication().messageBus.connect(this).subscribe(
-            EditorColorsManager.TOPIC,
-            EditorColorsListener {
-                schedule()
-            },
-        )
+        ApplicationManager
+            .getApplication()
+            .messageBus
+            .connect(this)
+            .subscribe(EditorColorsManager.TOPIC, EditorColorsListener { schedule() })
         // a wheel listener on the pane takes the events the scroll pane would get: hand the plain ones back
         pane.addMouseWheelListener { e ->
             if (!e.isControlDown && !e.isMetaDown) {
@@ -115,7 +122,9 @@ class MdPreviewEditor(
             val zoomed = zoom * ZOOM_STEP.pow(-e.preciseWheelRotation)
             zoomTo(zoomed)
         }
-        val menu = Toolkit.getDefaultToolkit().menuShortcutKeyMaskEx
+        val menu = Toolkit
+            .getDefaultToolkit()
+            .menuShortcutKeyMaskEx
         listOf(KeyEvent.VK_ADD, KeyEvent.VK_EQUALS, KeyEvent.VK_PLUS).forEach { key(it, menu) { zoomTo(zoom * ZOOM_STEP) } }
         listOf(KeyEvent.VK_MINUS, KeyEvent.VK_SUBTRACT).forEach { key(it, menu) { zoomTo(zoom / ZOOM_STEP) } }
         listOf(KeyEvent.VK_0, KeyEvent.VK_NUMPAD0).forEach { key(it, menu) { zoomTo(1.0) } }
@@ -127,7 +136,9 @@ class MdPreviewEditor(
         val resetZoom = zoomAction("Reset Zoom", AllIcons.Graph.ActualZoom) { zoomTo(1.0) }
         val zoomIn = zoomAction("Zoom In", AllIcons.Graph.ZoomIn) { zoomTo(zoom * ZOOM_STEP) }
         val actions = DefaultActionGroup(zoomOut, resetZoom, zoomIn)
-        val toolbar = ActionManager.getInstance().createActionToolbar("LiteMarkdownPreview", actions, true)
+        val toolbar = ActionManager
+            .getInstance()
+            .createActionToolbar("LiteMarkdownPreview", actions, true)
         toolbar.targetComponent = pane
         val toolbarRow = JPanel(BorderLayout()).apply { add(toolbar.component, BorderLayout.EAST) }
         add(toolbarRow, BorderLayout.NORTH)
@@ -135,7 +146,8 @@ class MdPreviewEditor(
     }
 
     /** For tests: the HTML currently shown. */
-    internal val shownText: String get() = pane.text
+    internal val shownText: String
+        get() = pane.text
 
     override fun getComponent(): JComponent = panel
 
@@ -151,7 +163,9 @@ class MdPreviewEditor(
     override fun show(page: MdPage) {
         val position = scroll.viewport.viewPosition
         diagrams = page.diagrams
-        val images = page.diagrams.images()
+        val images = page
+            .diagrams
+            .images()
         pane.document = MdHtml.document(pane.editorKit, page.html, MdImages(images))
         SwingUtilities.invokeLater { scroll.viewport.viewPosition = position }
     }
@@ -159,7 +173,9 @@ class MdPreviewEditor(
     /** The zoom is kept for every preview and the next sessions. */
     internal fun zoomTo(value: Double) {
         zoom = value.coerceIn(MIN_ZOOM, MAX_ZOOM)
-        PropertiesComponent.getInstance().setValue(ZOOM_KEY, zoom.toFloat(), 1f)
+        PropertiesComponent
+            .getInstance()
+            .setValue(ZOOM_KEY, zoom.toFloat(), 1f)
         schedule()
     }
 
@@ -181,14 +197,20 @@ class MdPreviewEditor(
             return
         }
         val uri = runCatching { URI(href) }.getOrNull() ?: return
-        val scheme = uri.scheme?.lowercase()
+        val scheme = uri
+            .scheme
+            ?.lowercase()
         // only the web and mail: another scheme starts the program the system gives it
         if (scheme in WEB_SCHEMES) {
             BrowserUtil.browse(href)
             return
         }
         if (scheme != "file") return
-        val target = LocalFileSystem.getInstance().findFileByPath(uri.path) ?: file.fileSystem.findFileByPath(uri.path) ?: return
+        val target = LocalFileSystem
+            .getInstance()
+            .findFileByPath(uri.path)
+            ?: file.fileSystem.findFileByPath(uri.path)
+            ?: return
         if (target == file && uri.fragment != null) {
             pane.scrollToReference(uri.fragment)
             return
@@ -208,7 +230,12 @@ class MdPreviewEditor(
 }
 
 /** Markdown files open as editor + preview (the toolbar switches to editor only / preview only). */
-class MdSplitEditorProvider : LiteSplitEditorProvider("lite-markdown-preview", MdFileType, "Markdown", ::MdPreviewEditor)
+class MdSplitEditorProvider : LiteSplitEditorProvider(
+    "lite-markdown-preview",
+    MdFileType,
+    "Markdown",
+    ::MdPreviewEditor,
+)
 
 object MdHtml {
     /** Diagrams are shown larger than drawn: their image holds twice the pixels, and a wide one scrolls. */
@@ -246,15 +273,17 @@ object MdHtml {
         return HTMLEditorKitBuilder()
             .withWordWrapViewFactory()
             .withViewFactoryExtensions({ element, view ->
-                val tag = element.attributes.getAttribute(StyleConstants.NameAttribute)
+                val tag = element
+                    .attributes
+                    .getAttribute(StyleConstants.NameAttribute)
                 if (tag in COMPONENT_TAGS) NoView(element) else view
             })
             .build()
     }
 
     /**
-     * A full HTML page for [markdown]; relative links and images are resolved from [base]'s folder. [zoom] scales text
-     * and diagrams. The images of the diagrams go to [diagrams], which the page needs to show them.
+     * A full HTML page for [markdown]; relative links and images are resolved from [base]'s folder. [zoom] scales text and diagrams. The
+     * images of the diagrams go to [diagrams], which the page needs to show them.
      */
     fun render(
         markdown: String,
@@ -277,9 +306,11 @@ object MdHtml {
         val tree = bounded.tree
         val uri = folderUri(base)
         val links = LinkMap.buildLinkMap(tree, text)
-        val providers = flavour.createHtmlGeneratingProviders(links, uri) +
-            MdHtmlFilter.providers(uri) +
-            (MarkdownElementTypes.CODE_FENCE to FenceProvider(scheme, zoom, diagrams))
+        val providers = (
+            flavour.createHtmlGeneratingProviders(links, uri)
+            + MdHtmlFilter.providers(uri)
+            + (MarkdownElementTypes.CODE_FENCE to FenceProvider(scheme, zoom, diagrams))
+        )
         val body = HtmlGenerator(text, tree, providers, false).generateHtml()
         return "<html><head><style>${css(scheme, zoom)}</style></head>${polish(body)}</html>"
     }
@@ -317,7 +348,8 @@ object MdHtml {
             th, td { border: 1px solid ${hex(border)}; }
             hr { color: ${hex(border)}; }
             li { margin-top: 2px; }
-            """.trimIndent()
+            """
+            .trimIndent()
     }
 
     private fun fill(
@@ -343,24 +375,33 @@ object MdHtml {
             .replace(
                 HEADING,
             ) { m ->
-                val markup = m.groupValues[2].replace(TAG, "")
+                val markup = m
+                    .groupValues[2]
+                    .replace(TAG, "")
                 val title = StringUtil.unescapeXmlEntities(markup)
                 val slug = Md.slug(title)
                 val anchor = numbers.next(slug)
                 "<h${m.groupValues[1]}><a name=\"$anchor\"></a>${m.groupValues[2]}</h${m.groupValues[1]}>"
             }
-            .replace(
-                CHECKBOX,
-            ) {
-                if ("checked" in it.value) "&#9745; " else "&#9744; "
-            }
+            .replace(CHECKBOX) { if ("checked" in it.value) "&#9745; " else "&#9744; " }
             .replace(
                 IMAGE,
             ) { m ->
-                val src = IMAGE_SRC.find(m.groupValues[1])?.groupValues?.get(1).orEmpty()
-                val alt = IMAGE_ALT.find(m.groupValues[1])?.groupValues?.get(1).orEmpty()
+                val src = IMAGE_SRC
+                    .find(m.groupValues[1])
+                    ?.groupValues
+                    ?.get(1)
+                    .orEmpty()
+                val alt = IMAGE_ALT
+                    .find(m.groupValues[1])
+                    ?.groupValues
+                    ?.get(1)
+                    .orEmpty()
                 val remote = src.startsWith("http:") || src.startsWith("https:") || src.startsWith("//")
-                val svg = src.substringBefore('?').substringBefore('#').endsWith(".svg", ignoreCase = true)
+                val svg = src
+                    .substringBefore('?')
+                    .substringBefore('#')
+                    .endsWith(".svg", ignoreCase = true)
                 if (!remote && !svg) return@replace m.value
                 val altSuffix = if (alt.isNotEmpty()) ": $alt" else ""
                 // not fetched (no network from the editor) nor drawable (SVG): a link to it instead
@@ -381,10 +422,19 @@ object MdHtml {
             text: String,
             node: ASTNode,
         ) {
-            val info = node.children.firstOrNull { it.type == MarkdownTokenTypes.FENCE_LANG }?.getTextInNode(text)?.toString().orEmpty()
-            val content = node.children.filter { it.type == MarkdownTokenTypes.CODE_FENCE_CONTENT }
+            val info = node
+                .children
+                .firstOrNull { it.type == MarkdownTokenTypes.FENCE_LANG }
+                ?.getTextInNode(text)
+                ?.toString()
+                .orEmpty()
+            val content = node
+                .children
+                .filter { it.type == MarkdownTokenTypes.CODE_FENCE_CONTENT }
             val code = if (content.isEmpty()) "" else text.substring(content.first().startOffset, content.last().endOffset)
-            val drawn = code.takeIf { info.trim().substringBefore(' ').equals("mermaid", ignoreCase = true) }?.let(::diagram)
+            val drawn = code
+                .takeIf { info.trim().substringBefore(' ').equals("mermaid", ignoreCase = true) }
+                ?.let(::diagram)
             val html = drawn ?: "<pre><code>${highlight(code, info)}</code></pre>"
             visitor.consumeHtml(html)
         }
@@ -394,7 +444,9 @@ object MdHtml {
             piece: String,
             attributes: List<TextAttributes>,
         ) {
-            val color = attributes.lastOrNull { it.foregroundColor != null }?.foregroundColor
+            val color = attributes
+                .lastOrNull { it.foregroundColor != null }
+                ?.foregroundColor
             val style = attributes.fold(0) { acc, a -> acc or a.fontType }
             if (color == null && style == Font.PLAIN) {
                 out.append(piece)
@@ -404,7 +456,10 @@ object MdHtml {
             color?.let { out.append("color: ${hex(it)};") }
             if (style and Font.BOLD != 0) out.append(" font-weight: bold;")
             if (style and Font.ITALIC != 0) out.append(" font-style: italic;")
-            out.append("\">").append(piece).append("</span>")
+            out
+                .append("\">")
+                .append(piece)
+                .append("</span>")
         }
 
         /** A Mermaid block as an image drawn by [MdDiagram]: Swing's HTML shows a picture, not a script's output. */
@@ -431,7 +486,9 @@ object MdHtml {
                 val type = lexer.tokenType ?: break
                 val token = code.substring(lexer.tokenStart, lexer.tokenEnd)
                 val piece = StringUtil.escapeXmlEntities(token)
-                val attributes = highlighter.getTokenHighlights(type).mapNotNull { scheme.getAttributes(it) }
+                val attributes = highlighter
+                    .getTokenHighlights(type)
+                    .mapNotNull { scheme.getAttributes(it) }
                 appendStyled(out, piece, attributes)
                 lexer.advance()
             }

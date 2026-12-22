@@ -22,7 +22,10 @@ import me.kevinlot.lite.kotlin.psi.KtNamedDeclaration
 import me.kevinlot.lite.kotlin.psi.KtPackageDirective
 
 /** package name -> files declaring it (`""` for the default package). */
-class KtPackageIndex : LiteKeysIndex<KtFile>(KtFileType, KtFile::class.java) {
+class KtPackageIndex : LiteKeysIndex<KtFile>(
+    KtFileType,
+    KtFile::class.java,
+) {
     companion object {
         val KEY = ID.create<String, Void>("lite.kotlin.package")
     }
@@ -36,7 +39,10 @@ class KtPackageIndex : LiteKeysIndex<KtFile>(KtFileType, KtFile::class.java) {
 }
 
 /** short name -> files with a top-level declaration of that name (extension lookup). */
-class KtTopLevelNameIndex : LiteKeysIndex<KtFile>(KtFileType, KtFile::class.java) {
+class KtTopLevelNameIndex : LiteKeysIndex<KtFile>(
+    KtFileType,
+    KtFile::class.java,
+) {
     companion object {
         val KEY = ID.create<String, Void>("lite.kotlin.topLevelName")
     }
@@ -90,7 +96,9 @@ object KtFiles {
     ): List<KtFile> {
         val pm = PsiManager.getInstance(place.project)
         val scope = KtProjectScope.of(place)
-        return PACKAGE_INDEX.files(place.project, pkg, scope).mapNotNull { pm.findFile(it) as? KtFile }
+        return PACKAGE_INDEX
+            .files(place.project, pkg, scope)
+            .mapNotNull { pm.findFile(it) as? KtFile }
     }
 
     fun packageName(file: KtFile): String = file.children.firstNotNullOfOrNull { it as? KtPackageDirective }?.packageName.orEmpty()
@@ -102,9 +110,10 @@ object KtFiles {
         ) {
             file.children.filterIsInstance<KtNamedDeclaration>() +
                 // `.kts` scripts wrap declarations in a SCRIPT/BLOCK node
-                file.children.filter { it !is KtNamedDeclaration }.flatMap { c ->
-                    c.children.flatMap { it.children.filterIsInstance<KtNamedDeclaration>() }
-                }
+                file
+                    .children
+                    .filter { it !is KtNamedDeclaration }
+                    .flatMap { c -> c.children.flatMap { it.children.filterIsInstance<KtNamedDeclaration>() } }
         }
     }
 

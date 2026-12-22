@@ -12,22 +12,27 @@ import me.kevinlot.lite.qml.QmlFile
 import me.kevinlot.lite.qml.QmlLanguage
 import me.kevinlot.lite.qml.psi.QmlPsiFactoryImpl
 import me.kevinlot.lite.typescript.lexer.TsLexer
-import me.kevinlot.lite.typescript.parser.TsParser
-import me.kevinlot.lite.typescript.psi.TsPsiFactoryImpl
 import me.kevinlot.lite.typescript.lexer.TsTokens as T
 import me.kevinlot.lite.typescript.parser.TsElementTypes as JS
+import me.kevinlot.lite.typescript.parser.TsParser
+import me.kevinlot.lite.typescript.psi.TsPsiFactoryImpl
 
 private val Q = QmlElementTypes
 
 class QmlElementType(
     debugName: String,
-) : IElementType(debugName, QmlLanguage)
+) : IElementType(
+    debugName,
+    QmlLanguage,
+)
 
 /**
- * QML documents (and `.qmltypes`): imports, pragmas and object trees are parsed here; every JavaScript part
- * (binding values, handlers, functions) by the TypeScript/JavaScript parser this one extends.
+ * QML documents (and `.qmltypes`): imports, pragmas and object trees are parsed here; every JavaScript part (binding values, handlers,
+ * functions) by the TypeScript/JavaScript parser this one extends.
  */
-class QmlParser : TsParser(jsx = false) {
+class QmlParser : TsParser(
+    jsx = false,
+) {
     private companion object {
         val STATEMENT_KEYWORDS = TokenSet.create(
             T.kw("if"),
@@ -170,7 +175,9 @@ class QmlParser : TsParser(jsx = false) {
         var i = 0
         while (true) {
             val t = la(i) ?: return false
-            val text = t.takeIf { it == T.IDENTIFIER }?.let { laText(i) }
+            val text = t
+                .takeIf { it == T.IDENTIFIER }
+                ?.let { laText(i) }
             when {
                 t == T.kw("default") || text in PROPERTY_MODIFIERS -> i++
                 text == "property" -> {
@@ -190,7 +197,9 @@ class QmlParser : TsParser(jsx = false) {
         while (!at(T.RBRACE) && !b.eof()) {
             val before = b.currentOffset
             member()
-            while (eat(T.SEMICOLON)) { /* separators */ }
+            while (eat(T.SEMICOLON)) {
+                /* separators */
+            }
             if (b.currentOffset == before) {
                 b.error("member expected")
                 advance()
@@ -338,8 +347,8 @@ class QmlParser : TsParser(jsx = false) {
 
     private fun startsObject(i: Int): Boolean {
         val last = pathEnd(i)
-        return laText(last)?.firstOrNull()?.isUpperCase() == true &&
-            (la(last + 1) == T.LBRACE || (la(last + 1) == T.IDENTIFIER && laText(last + 1) == "on"))
+        return laText(last)?.firstOrNull()?.isUpperCase() == true
+            && (la(last + 1) == T.LBRACE || (la(last + 1) == T.IDENTIFIER && laText(last + 1) == "on"))
     }
 
     private fun typeRef() {
@@ -353,17 +362,16 @@ class QmlParser : TsParser(jsx = false) {
     }
 }
 
-class QmlParserDefinition :
-    LiteParserDefinition(
-        comments = T.COMMENTS,
-        element = ::createElement,
-        file = ::QmlFile,
-        fileNode = QmlFileElementType,
-        lexer = { TsLexer(jsx = false) },
-        parser = ::QmlParser,
-        strings = T.STRINGS,
-        whitespaces = T.WHITESPACES,
-    ) {
+class QmlParserDefinition : LiteParserDefinition(
+    comments = T.COMMENTS,
+    element = ::createElement,
+    file = ::QmlFile,
+    fileNode = QmlFileElementType,
+    lexer = { TsLexer(jsx = false) },
+    parser = ::QmlParser,
+    strings = T.STRINGS,
+    whitespaces = T.WHITESPACES,
+) {
     private companion object {
         /** QML nodes get QML PSI; the embedded JavaScript gets the TypeScript/JavaScript PSI. */
         private fun createElement(node: ASTNode): PsiElement {
@@ -399,14 +407,21 @@ object QmlElementTypes {
     private fun t(name: String) = QmlElementType(name)
 }
 
-object QmlFileElementType : IFileElementType("LITE_QML_FILE", QmlLanguage) {
+object QmlFileElementType : IFileElementType(
+    "LITE_QML_FILE",
+    QmlLanguage,
+) {
     // null for an empty file: its tree has no node
     override fun doParseContents(
         chameleon: ASTNode,
         psi: PsiElement,
     ): ASTNode? {
         val lexer = TsLexer(jsx = false)
-        val builder = PsiBuilderFactory.getInstance().createBuilder(psi.project, chameleon, lexer, language, chameleon.chars)
-        return QmlParser().parse(this, builder).firstChildNode
+        val builder = PsiBuilderFactory
+            .getInstance()
+            .createBuilder(psi.project, chameleon, lexer, language, chameleon.chars)
+        return QmlParser()
+            .parse(this, builder)
+            .firstChildNode
     }
 }

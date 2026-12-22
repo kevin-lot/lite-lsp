@@ -20,8 +20,7 @@ import org.junit.runners.JUnit4
 
 @RunWith(JUnit4::class)
 class TsAngularTest : BasePlatformTestCase() {
-    private val component =
-        """
+    private val component = """
         interface Item { id: number; name: string; }
         @Component({ selector: 'app-list', templateUrl: './list.component.html' })
         export class ListComponent {
@@ -31,36 +30,40 @@ class TsAngularTest : BasePlatformTestCase() {
             when = new Date();
             save(item?: Item): void {}
         }
-        """.trimIndent()
+        """
+        .trimIndent()
 
-    private val manager get() = InjectedLanguageManager.getInstance(project)
+    private val manager
+        get() = InjectedLanguageManager.getInstance(project)
 
     @Test
     fun `a handler named like a keyword`() = assertEquals(listOf("this.delete.emit()"), fragmentTexts("<a (click)=\"delete.emit()\"></a>"))
 
     @Test
-    fun `a member named like a keyword`() = assertEquals(
-        listOf("(this. class );", "(this.case().title);"),
-        fragmentTexts("<p [a]=\"case().title\">{{ class }}</p>").sorted(),
-    )
+    fun `a member named like a keyword`() {
+        assertEquals(listOf("(this. class );", "(this.case().title);"), fragmentTexts("<p [a]=\"case().title\">{{ class }}</p>").sorted())
+    }
 
     @Test
-    fun `a pipe in parentheses`() = assertEquals(
-        listOf("( busy ? (when | date( 'short')) : (title | as( Item)).name );"),
-        fragmentTexts("<p>{{ busy ? (when | date: 'short') : (title | as: Item).name }}</p>"),
-    )
+    fun `a pipe in parentheses`() {
+        assertEquals(
+            listOf("( busy ? (when | date( 'short')) : (title | as( Item)).name );"),
+            fragmentTexts("<p>{{ busy ? (when | date: 'short') : (title | as: Item).name }}</p>"),
+        )
+    }
 
     @Test
-    fun `a pipe is a call`() = assertEquals(
-        listOf("( when | date( 'short' , zone )| uppercase );"),
-        fragmentTexts("<p>{{ when | date: 'short' : zone | uppercase }}</p>"),
-    )
+    fun `a pipe is a call`() {
+        assertEquals(
+            listOf("( when | date( 'short' , zone )| uppercase );"),
+            fragmentTexts("<p>{{ when | date: 'short' : zone | uppercase }}</p>"),
+        )
+    }
 
     @Test
     fun `a realistic template has no syntax error`() {
-        val file =
-            template(
-                """
+        val file = template(
+            """
                 @if (items.length > 0 && !busy) {
                   <ul [class.busy]="busy" [style.width.px]="items.length * 10">
                     @for (item of items; track item.id; let i = ${'$'}index) {
@@ -74,8 +77,9 @@ class TsAngularTest : BasePlatformTestCase() {
                 }
                 @let label = busy ? 'Saving…' : title;
                 <footer>{{ label }} {{ items[0]!.name }} {{ `${'$'}{title}!` }}</footer>
-                """.trimIndent(),
-            )
+                """
+                .trimIndent(),
+        )
         val fragments = fragments(file)
         assertEquals(17, fragments.size)
         fragments.forEach { f ->
@@ -96,25 +100,25 @@ class TsAngularTest : BasePlatformTestCase() {
     }
 
     @Test
-    fun `a ternary in a pipe argument`() = assertEquals(
-        listOf("( when | date( busy ? 'a' : 'b' ));"),
-        fragmentTexts("<p>{{ when | date: busy ? 'a' : 'b' }}</p>"),
-    )
+    fun `a ternary in a pipe argument`() {
+        assertEquals(listOf("( when | date( busy ? 'a' : 'b' ));"), fragmentTexts("<p>{{ when | date: busy ? 'a' : 'b' }}</p>"))
+    }
 
     @Test
-    fun `a ternary keeps its colon`() = assertEquals(
-        listOf("( busy ? 'a:b' : title || 'x' );"),
-        fragmentTexts("<p>{{ busy ? 'a:b' : title || 'x' }}</p>"),
-    )
+    fun `a ternary keeps its colon`() {
+        assertEquals(listOf("( busy ? 'a:b' : title || 'x' );"), fragmentTexts("<p>{{ busy ? 'a:b' : title || 'x' }}</p>"))
+    }
 
     @Test
     fun `alias`() = variable("@if (items.length; as count) { {{ <ref>count }} }", "count)")
 
     @Test
-    fun `an alias`() = assertEquals(
-        listOf("(items.length);", "const count = 0;", "( count );"),
-        fragmentTexts("@if (items.length; as count) { {{ count }} }"),
-    )
+    fun `an alias`() {
+        assertEquals(
+            listOf("(items.length);", "const count = 0;", "( count );"),
+            fragmentTexts("@if (items.length; as count) { {{ count }} }"),
+        )
+    }
 
     @Test
     fun `an html file without a component is left alone`() {
@@ -135,32 +139,39 @@ class TsAngularTest : BasePlatformTestCase() {
     fun `binding to a property`() = member("<button [disabled]=\"<ref>busy\"></button>", "busy =")
 
     @Test
-    fun `bindings`() = assertEquals(
-        listOf("(busy || !items.length);", "save(); busy = true", "(title);", "({ on: busy, 'is-off': !busy });"),
-        fragmentTexts(
-            "<button [disabled]=\"busy || !items.length\" (click)=\"save(); busy = true\" [(value)]=\"title\" [ngClass]=\"{ on: busy, 'is-off': !busy }\" class=\"x\">ok</button>",
-        ),
-    )
+    fun `bindings`() {
+        assertEquals(
+            listOf("(busy || !items.length);", "save(); busy = true", "(title);", "({ on: busy, 'is-off': !busy });"),
+            fragmentTexts(
+                "<button [disabled]=\"busy || !items.length\" (click)=\"save(); busy = true\" [(value)]=\"title\" [ngClass]=\"{ on: "
+                + "busy, 'is-off': !busy }\" class=\"x\">ok</button>",
+            ),
+        )
+    }
 
     @Test
     fun `block header to a property`() = member("@if (<ref>items.length) { x }", "items:")
 
     @Test
-    fun `block headers`() = assertEquals(
-        listOf(
-            "(items.length > 0);",
-            "for (const item of (items | slice(0,3))) {}",
-            "(item.id);",
-            "let i = \$index, last = \$last;",
-            "( i );",
-            "(busy);",
-            "const total =( items.length + 1);",
-            "(title);",
-        ),
-        fragmentTexts(
-            "@if (items.length > 0) {\n@for (item of items | slice:0:3; track item.id; let i = \$index, last = \$last) {\n<b>{{ i }}</b>\n} @empty { none }\n} @else if (busy) { wait } @else { no }\n@let total = items.length + 1;\n@switch (title) { @default { x } }",
-        ),
-    )
+    fun `block headers`() {
+        assertEquals(
+            listOf(
+                "(items.length > 0);",
+                "for (const item of (items | slice(0,3))) {}",
+                "(item.id);",
+                "let i = \$index, last = \$last;",
+                "( i );",
+                "(busy);",
+                "const total =( items.length + 1);",
+                "(title);",
+            ),
+            fragmentTexts(
+                "@if (items.length > 0) {\n@for (item of items | slice:0:3; track item.id; let i = \$index, last = \$last) {\n<b>{{ i "
+                + "}}</b>\n} @empty { none }\n} @else if (busy) { wait } @else { no }\n@let total = items.length + 1;\n@switch (title) { "
+                + "@default { x } }",
+            ),
+        )
+    }
 
     /** LITE_NG_CORPUS=<dir>: fragments of every `*.component.html` without syntax error, and how many of their names resolve. */
     @Test
@@ -172,11 +183,11 @@ class TsAngularTest : BasePlatformTestCase() {
             maxBytes = Long.MAX_VALUE,
             skipped = setOf("node_modules", "dist"),
         ) {
-            it.name.endsWith(".component.html") ||
-                (
-                    it.name.endsWith(".ts") &&
-                        !it.name.endsWith(".spec.ts") &&
-                        it.readText().let { text -> "@Component" in text && inline.containsMatchIn(text) }
+            it.name.endsWith(".component.html")
+                || (
+                    it.name.endsWith(".ts")
+                    && !it.name.endsWith(".spec.ts")
+                    && it.readText().let { text -> "@Component" in text && inline.containsMatchIn(text) }
                 )
         }
         val started = System.nanoTime()
@@ -189,10 +200,9 @@ class TsAngularTest : BasePlatformTestCase() {
             val psi = LiteCorpus.psi(project, f) ?: continue
             for (fragment in fragments(psi).filter { it.language == TsLanguage }) {
                 total++
-                PsiTreeUtil.findChildOfType(fragment, PsiErrorElement::class.java)?.let {
-                    broken +=
-                        "${f.path}: ${it.errorDescription} in '${fragment.text.trim().take(110).replace('\n', ' ')}'"
-                }
+                PsiTreeUtil
+                    .findChildOfType(fragment, PsiErrorElement::class.java)
+                    ?.let { broken += "${f.path}: ${it.errorDescription} in '${fragment.text.trim().take(110).replace('\n', ' ')}'" }
                 PsiTreeUtil
                     .findChildrenOfType(fragment, TsReferenceExpr::class.java)
                     .filter { it.qualifier == null && it.reference != null }
@@ -206,24 +216,31 @@ class TsAngularTest : BasePlatformTestCase() {
                     }
             }
         }
-        val top = misses.entries.sortedByDescending { it.value }.take(40).joinToString(" ") { "${it.key}:${it.value}" }
+        val top = misses
+            .entries
+            .sortedByDescending { it.value }
+            .take(40)
+            .joinToString(" ") { "${it.key}:${it.value}" }
         val templates = files.count { it.extension == "html" }
         val inlineComponents = files.count { it.extension == "ts" }
         val ms = (System.nanoTime() - started) / 1_000_000
         println(
-            "ng corpus: $templates template files and $inlineComponents components with an inline template, " +
-                "${total - broken.size}/$total fragments without errors, names $resolved/$names in $ms ms\nunresolved: $top\n" +
-                broken.take(40).joinToString("\n"),
+            "ng corpus: $templates template files and $inlineComponents components with an inline template, "
+            + "${total - broken.size}/$total fragments without errors, names $resolved/$names in $ms ms\nunresolved: $top\n"
+            + broken.take(40).joinToString("\n"),
         )
     }
 
     @Test
-    fun `defer triggers`() = assertEquals(
-        listOf("(busy && title);"),
-        fragmentTexts(
-            "@defer (on viewport; when busy && title) { <a></a> } @placeholder (minimum 1s) { x } @loading (after 100ms; minimum 1s) { y }",
-        ),
-    )
+    fun `defer triggers`() {
+        assertEquals(
+            listOf("(busy && title);"),
+            fragmentTexts(
+                "@defer (on viewport; when busy && title) { <a></a> } @placeholder (minimum 1s) { x } @loading (after 100ms; minimum "
+                + "1s) { y }",
+            ),
+        )
+    }
 
     @Test
     fun `event to a method`() = member("<button (click)=\"<ref>save()\"></button>", "save(")
@@ -234,13 +251,11 @@ class TsAngularTest : BasePlatformTestCase() {
     }
 
     @Test
-    fun `inline interpolation to a property`() = "<h1>{{ <ref>title }}</h1>".let {
-        assertEquals(inlineAt(it, "title ="), inlineTarget(it))
-    }
+    fun `inline interpolation to a property`() = "<h1>{{ <ref>title }}</h1>".let { assertEquals(inlineAt(it, "title ="), inlineTarget(it)) }
 
     @Test
-    fun `inline loop item`() = "@for (item of items; track item.id) { {{ <ref>item.name }} }".let {
-        assertEquals(inlineAt(it, "item of"), inlineTarget(it))
+    fun `inline loop item`() {
+        "@for (item of items; track item.id) { {{ <ref>item.name }} }".let { assertEquals(inlineAt(it, "item of"), inlineTarget(it)) }
     }
 
     @Test
@@ -262,14 +277,13 @@ class TsAngularTest : BasePlatformTestCase() {
     }
 
     @Test
-    fun `inline template in a plain string`() = assertEquals(
-        inline("<b>{{ title }}</b>", "'").indexOf("title ="),
-        inlineTarget("<b>{{ <ref>title }}</b>", "'"),
-    )
+    fun `inline template in a plain string`() {
+        assertEquals(inline("<b>{{ title }}</b>", "'").indexOf("title ="), inlineTarget("<b>{{ <ref>title }}</b>", "'"))
+    }
 
     @Test
-    fun `inline template reference`() = "<input #box><a (click)=\"<ref>box.focus()\"></a>".let {
-        assertEquals(inlineAt(it, "#box"), inlineTarget(it))
+    fun `inline template reference`() {
+        "<input #box><a (click)=\"<ref>box.focus()\"></a>".let { assertEquals(inlineAt(it, "#box"), inlineTarget(it)) }
     }
 
     @Test
@@ -314,10 +328,12 @@ class TsAngularTest : BasePlatformTestCase() {
     fun `piped value to a property`() = member("<p>{{ <ref>when | date: 'short' }}</p>", "when =")
 
     @Test
-    fun `pipes in an array and an object`() = assertEquals(
-        listOf("([title | upper, when | date( 'short'), busy]);", "({ a: title | cut( 3), b: busy });"),
-        fragmentTexts("<a [x]=\"[title | upper, when | date: 'short', busy]\" [y]=\"{ a: title | cut: 3, b: busy }\"></a>"),
-    )
+    fun `pipes in an array and an object`() {
+        assertEquals(
+            listOf("([title | upper, when | date( 'short'), busy]);", "({ a: title | cut( 3), b: busy });"),
+            fragmentTexts("<a [x]=\"[title | upper, when | date: 'short', busy]\" [y]=\"{ a: title | cut: 3, b: busy }\"></a>"),
+        )
+    }
 
     @Test
     fun `structural directive variable`() = variable("<td *matCellDef=\"let row; let i = index\">{{ <ref>i }}</td>", "*matCellDef")
@@ -326,16 +342,22 @@ class TsAngularTest : BasePlatformTestCase() {
     fun `template reference`() = variable("<input #box><button (click)=\"<ref>box.focus()\"></button>", "#box")
 
     @Test
-    fun `the nearest loop item`() = variable(
-        "@for (item of items; track item) { a }\n@for (item of items; track item) { {{ <ref>item }} }",
-        "item of items; track item) { {{",
-    )
+    fun `the nearest loop item`() {
+        variable(
+            "@for (item of items; track item) { a }\n@for (item of items; track item) { {{ <ref>item }} }",
+            "item of items; track item) { {{",
+        )
+    }
 
     @Test
     fun `usages and rename of a property`() {
         val html = template("<h1>{{ title }}</h1>\n@if (title) { <p [title]=\"title\"></p> }\n")
-        val source = myFixture.findFileInTempDir("list.component.ts").let { psiManager.findFile(it)!! }
-        val title = PsiTreeUtil.findChildrenOfType(source, TsNamedDecl::class.java).first { it.name == "title" }
+        val source = myFixture
+            .findFileInTempDir("list.component.ts")
+            .let { psiManager.findFile(it)!! }
+        val title = PsiTreeUtil
+            .findChildrenOfType(source, TsNamedDecl::class.java)
+            .first { it.name == "title" }
         assertEquals(3, ReferencesSearch.search(title).findAll().size)
         myFixture.renameElement(title, "heading")
         assertEquals("<h1>{{ heading }}</h1>\n@if (heading) { <p [title]=\"heading\"></p> }\n", html.text)
@@ -344,7 +366,9 @@ class TsAngularTest : BasePlatformTestCase() {
     @Test
     fun `usages and rename reach an inline template`() {
         val file = myFixture.configureByText("list.component.ts", inline("<h1>{{ title }}</h1>\n@if (title) { x }"))
-        val title = PsiTreeUtil.findChildrenOfType(file, TsNamedDecl::class.java).first { it.name == "title" }
+        val title = PsiTreeUtil
+            .findChildrenOfType(file, TsNamedDecl::class.java)
+            .first { it.name == "title" }
         assertEquals(2, ReferencesSearch.search(title).findAll().size)
         myFixture.renameElement(title, "heading")
         assertTrue(
@@ -355,21 +379,19 @@ class TsAngularTest : BasePlatformTestCase() {
 
     private fun fragments(file: PsiFile): List<PsiFile> {
         val found = LinkedHashSet<PsiFile>()
-        file.viewProvider.allFiles.forEach { root ->
-            PsiTreeUtil.processElements(
-                root,
-            ) { e ->
-                if (e is PsiLanguageInjectionHost) {
-                    manager.enumerate(
-                        e,
-                    ) { injected, _ ->
-                        found +=
-                            injected
+        file
+            .viewProvider
+            .allFiles
+            .forEach { root ->
+                PsiTreeUtil.processElements(
+                    root,
+                ) { e ->
+                    if (e is PsiLanguageInjectionHost) {
+                        manager.enumerate(e) { injected, _ -> found += injected }
                     }
+                    true
                 }
-                true
             }
-        }
         return found.sortedBy { manager.injectedToHost(it, it.textLength / 2) }
     }
 
@@ -390,7 +412,8 @@ class TsAngularTest : BasePlatformTestCase() {
                 items: Item[] = [];
                 save(item?: Item): void {}
             }
-            """.trimIndent()
+            """
+            .trimIndent()
     }
 
     private fun inlineAt(
@@ -406,11 +429,13 @@ class TsAngularTest : BasePlatformTestCase() {
         val source = inline(template, quote)
         val file = myFixture.configureByText("list.component.ts", source.replace("<ref>", ""))
         val leaf = manager.findInjectedElementAt(file, source.indexOf("<ref>")) ?: error("nothing injected at <ref>")
-        val ref =
-            generateSequence(leaf) { it.parent }.firstNotNullOfOrNull { it.reference as? PsiPolyVariantReference }
-            ?:
-            error("no reference at <ref>")
-        val found = ref.multiResolve(false).firstNotNullOfOrNull { it.element } ?: return -1
+        val ref = generateSequence(leaf) { it.parent }
+            .firstNotNullOfOrNull { it.reference as? PsiPolyVariantReference }
+            ?: error("no reference at <ref>")
+        val found = ref
+            .multiResolve(false)
+            .firstNotNullOfOrNull { it.element }
+            ?: return -1
         val name: PsiElement = (found as? PsiNameIdentifierOwner)?.nameIdentifier ?: found
         return manager.injectedToHost(name, name.textOffset)
     }
@@ -431,13 +456,18 @@ class TsAngularTest : BasePlatformTestCase() {
     ): Triple<String, Int, String>? {
         val at = html.indexOf("<ref>")
         val file = template(html.replace("<ref>", ""), source)
-        val leaf =
-            file.viewProvider.allFiles.firstNotNullOfOrNull { manager.findInjectedElementAt(it, at) } ?: error("nothing injected at <ref>")
-        val ref =
-            generateSequence(leaf) { it.parent }.firstNotNullOfOrNull { it.reference as? PsiPolyVariantReference }
-            ?:
-            error("no reference at <ref>")
-        val found = ref.multiResolve(false).firstNotNullOfOrNull { it.element } ?: return null
+        val leaf = file
+            .viewProvider
+            .allFiles
+            .firstNotNullOfOrNull { manager.findInjectedElementAt(it, at) }
+            ?: error("nothing injected at <ref>")
+        val ref = generateSequence(leaf) { it.parent }
+            .firstNotNullOfOrNull { it.reference as? PsiPolyVariantReference }
+            ?: error("no reference at <ref>")
+        val found = ref
+            .multiResolve(false)
+            .firstNotNullOfOrNull { it.element }
+            ?: return null
         val name: PsiElement = (found as? PsiNameIdentifierOwner)?.nameIdentifier ?: found
         return Triple(manager.getTopLevelFile(found).name, manager.injectedToHost(name, name.textOffset), found.text)
     }

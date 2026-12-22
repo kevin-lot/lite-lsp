@@ -3,6 +3,7 @@ package me.kevinlot.lite.lua
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lexer.Lexer
+import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
 import com.intellij.psi.PsiElement
@@ -19,24 +20,31 @@ import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.lua.upstream.LuaLanguageLevel
 import me.kevinlot.lite.lua.upstream.LuaLexer
-import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import me.kevinlot.lite.lua.upstream.LuaTypes as T
 
-class LuaBraceMatcher :
-    LiteBraceMatcher(Triple(T.LCURLY, T.RCURLY, true), Triple(T.LPAREN, T.RPAREN, false), Triple(T.LBRACK, T.RBRACK, false))
+class LuaBraceMatcher : LiteBraceMatcher(
+    Triple(T.LCURLY, T.RCURLY, true),
+    Triple(T.LPAREN, T.RPAREN, false),
+    Triple(T.LBRACK, T.RBRACK, false),
+)
 
-class LuaCommenter : LiteCommenter("--", "--[[" to "]]")
+class LuaCommenter : LiteCommenter(
+    "--",
+    "--[[" to "]]",
+)
 
-class LuaFindUsagesProvider :
-    LiteFindUsagesProvider({
-        LuaLexer(LuaLanguageLevel.LUA54)
-    }, TokenSet.create(T.ID), LuaTokens.COMMENTS, LuaTokens.STRINGS) {
+class LuaFindUsagesProvider : LiteFindUsagesProvider(
+    { LuaLexer(LuaLanguageLevel.LUA54) },
+    TokenSet.create(T.ID),
+    LuaTokens.COMMENTS,
+    LuaTokens.STRINGS,
+) {
     override fun isDeclaration(element: PsiElement): Boolean {
-        return element is LuaNameDecl ||
-            element is LuaTableField ||
-            element is LuaDocDeclaration ||
-            (element is LuaNameRef && element.isGlobalDefinition) ||
-            (element is LuaFieldAccess && element.isDefinitionSite)
+        return element is LuaNameDecl
+            || element is LuaTableField
+            || element is LuaDocDeclaration
+            || (element is LuaNameRef && element.isGlobalDefinition)
+            || (element is LuaFieldAccess && element.isDefinitionSite)
     }
 
     override fun kindOf(element: PsiElement) = when {
@@ -88,13 +96,14 @@ class LuaHighlightingAnnotator : Annotator {
     private fun isCallee(element: PsiElement): Boolean = (element.parent as? LuaCall)?.callee == element
 }
 
-class LuaNamesValidator : LiteNamesValidator(LuaTokens.KEYWORDS.types.map { it.toString() }.toSet())
+class LuaNamesValidator : LiteNamesValidator(
+    LuaTokens.KEYWORDS.types.map { it.toString() }.toSet(),
+)
 
-class LuaRefactoringSupportProvider :
-    LiteRefactoringSupport(
-        local = { it is LuaNameDecl && it.useScope is LocalSearchScope },
-        member = { it is LuaNameDecl || it is LuaNameRef || it is LuaIndexExpr || it is LuaTableField },
-    )
+class LuaRefactoringSupportProvider : LiteRefactoringSupport(
+    local = { it is LuaNameDecl && it.useScope is LocalSearchScope },
+    member = { it is LuaNameDecl || it is LuaNameRef || it is LuaIndexExpr || it is LuaTableField },
+)
 
 class LuaSyntaxHighlighter : SyntaxHighlighterBase() {
     private companion object {
@@ -126,26 +135,32 @@ class LuaSyntaxHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = LuaLexer(LuaLanguageLevel.LUA54)
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
-        val key =
-            when (t) {
-                in LuaTokens.KEYWORDS -> LuaColors.KEYWORD
-                in LuaTokens.COMMENTS -> LuaColors.COMMENT
-                T.STRING -> LuaColors.STRING
-                T.NUMBER -> LuaColors.NUMBER
-                in OPERATORS -> LuaColors.OPERATOR
-                T.LCURLY, T.RCURLY -> LuaColors.BRACES
-                T.LPAREN, T.RPAREN -> LuaColors.PARENS
-                T.LBRACK, T.RBRACK -> LuaColors.BRACKETS
-                T.DOUBLE_COLON -> LuaColors.LABEL
-                else -> null
-            }
+        val key = when (t) {
+            in LuaTokens.KEYWORDS -> LuaColors.KEYWORD
+            in LuaTokens.COMMENTS -> LuaColors.COMMENT
+            T.STRING -> LuaColors.STRING
+            T.NUMBER -> LuaColors.NUMBER
+            in OPERATORS -> LuaColors.OPERATOR
+            T.LCURLY,
+            T.RCURLY -> LuaColors.BRACES
+            T.LPAREN,
+            T.RPAREN -> LuaColors.PARENS
+            T.LBRACK,
+            T.RBRACK -> LuaColors.BRACKETS
+            T.DOUBLE_COLON -> LuaColors.LABEL
+            else -> null
+        }
         return pack(key)
     }
 }
 
-class LuaSyntaxHighlighterFactory : LiteHighlighterFactory(::LuaSyntaxHighlighter)
+class LuaSyntaxHighlighterFactory : LiteHighlighterFactory(
+    ::LuaSyntaxHighlighter,
+)
 
-object LuaColors : LiteColors("LUA") {
+object LuaColors : LiteColors(
+    "LUA",
+) {
     val KEYWORD = key("KEYWORD", C.KEYWORD)
     val COMMENT = key("COMMENT", C.LINE_COMMENT)
     val STRING = key("STRING", C.STRING)

@@ -25,7 +25,10 @@ open class FmtFileType(
     val format: Format,
     private val icon: Icon = AllIcons.FileTypes.Text,
     secondary: Boolean = false,
-) : LanguageFileType(format.language, secondary) {
+) : LanguageFileType(
+    format.language,
+    secondary,
+) {
     override fun getDefaultExtension() = format.extension
 
     override fun getDescription() = "${format.displayName} file"
@@ -40,7 +43,9 @@ open class FmtFileType(
 open class FmtLanguage(
     id: String,
     private val display: String,
-) : Language("Lite$id") {
+) : Language(
+    "Lite$id",
+) {
     override fun getDisplayName() = display
 }
 
@@ -86,13 +91,15 @@ open class FmtLexer(
         pos = startOffset
         lineRead = startOffset
         lineFrom = buffer.lastIndexOf('\n', startOffset - 1) + 1
-        rules = format.rules.map { BoundRule(it, buffer) }
+        rules = format
+            .rules
+            .map { BoundRule(it, buffer) }
         advance()
     }
 
     /**
-     * The start of the line of [pos]. The lexer only moves forward, so all the calls together read the text once: a search
-     * back for each token was quadratic on a long line.
+     * The start of the line of [pos]. The lexer only moves forward, so all the calls together read the text once: a search back for each
+     * token was quadratic on a long line.
      */
     protected fun lineStart(): Int {
         if (pos < lineRead) {
@@ -115,7 +122,9 @@ open class FmtLexer(
         for (index in rules.indices) {
             val bound = rules[index]
             if (bound.rule.lineStart && !lineStart) continue
-            val m = bound.matcher.region(pos, limit)
+            val m = bound
+                .matcher
+                .region(pos, limit)
             if (m.lookingAt() && m.end() > pos) {
                 pos = m.end()
                 return bound.rule.cat
@@ -142,7 +151,21 @@ open class FmtLexer(
                 ']' -> Cat.RBRACKET
                 '(' -> Cat.LPAREN
                 ')' -> Cat.RPAREN
-                '=', ':', '+', '-', '*', '/', '<', '>', '!', '&', '|', '%', '?', '^', '~' -> Cat.OPERATOR
+                '=',
+                ':',
+                '+',
+                '-',
+                '*',
+                '/',
+                '<',
+                '>',
+                '!',
+                '&',
+                '|',
+                '%',
+                '?',
+                '^',
+                '~' -> Cat.OPERATOR
                 else -> Cat.PUNCT
             },
         )
@@ -171,7 +194,11 @@ open class FmtLexer(
         val rule: Rule,
         buffer: CharSequence,
     ) {
-        val matcher: Matcher = rule.pattern.matcher(buffer).useTransparentBounds(true).useAnchoringBounds(false)
+        val matcher: Matcher = rule
+            .pattern
+            .matcher(buffer)
+            .useTransparentBounds(true)
+            .useAnchoringBounds(false)
     }
 }
 
@@ -199,12 +226,18 @@ open class FmtParserDefinition(
 class FmtElementType(
     name: String,
     language: Language,
-) : IElementType(name, language)
+) : IElementType(
+    name,
+    language,
+)
 
 class FmtFile(
     viewProvider: FileViewProvider,
     val format: Format,
-) : PsiFileBase(viewProvider, format.language) {
+) : PsiFileBase(
+    viewProvider,
+    format.language,
+) {
     override fun getFileType() = viewProvider.fileType
 
     override fun toString() = "${format.displayName} file"
@@ -222,7 +255,9 @@ class FmtParser(
         val wrap = format.linker != null
         while (!builder.eof()) {
             val isName = wrap && builder.tokenType in format.nameTokens
-            val word = builder.takeIf { isName }?.mark()
+            val word = builder
+                .takeIf { isName }
+                ?.mark()
             builder.advanceLexer()
             word?.done(format.wordType)
         }
@@ -234,4 +269,7 @@ class FmtParser(
 class FmtToken(
     val cat: Cat,
     language: Language,
-) : IElementType(cat.name, language)
+) : IElementType(
+    cat.name,
+    language,
+)

@@ -3,6 +3,7 @@ package me.kevinlot.lite.typescript.ide
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lexer.Lexer
+import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.fileTypes.SyntaxHighlighter
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
@@ -27,15 +28,16 @@ import me.kevinlot.lite.core.color
 import me.kevinlot.lite.typescript.TsFile
 import me.kevinlot.lite.typescript.TsLanguage
 import me.kevinlot.lite.typescript.lexer.TsLexer
+import me.kevinlot.lite.typescript.lexer.TsTokens as T
+import me.kevinlot.lite.typescript.parser.TsElementTypes as E
 import me.kevinlot.lite.typescript.psi.TsElement
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
 import me.kevinlot.lite.typescript.psi.TsReferenceExpr
 import me.kevinlot.lite.typescript.psi.TsSpecifier
-import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
-import me.kevinlot.lite.typescript.lexer.TsTokens as T
-import me.kevinlot.lite.typescript.parser.TsElementTypes as E
 
-open class TsNamesValidator : LiteNamesValidator(T.KEYWORDS.keys) {
+open class TsNamesValidator : LiteNamesValidator(
+    T.KEYWORDS.keys,
+) {
     override fun isIdentifier(
         name: String,
         project: Project?,
@@ -45,31 +47,47 @@ open class TsNamesValidator : LiteNamesValidator(T.KEYWORDS.keys) {
     }
 }
 
-class TsBraceMatcher :
-    LiteBraceMatcher(Triple(T.LBRACE, T.RBRACE, true), Triple(T.LBRACKET, T.RBRACKET, false), Triple(T.LPAR, T.RPAR, false))
+class TsBraceMatcher : LiteBraceMatcher(
+    Triple(T.LBRACE, T.RBRACE, true),
+    Triple(T.LBRACKET, T.RBRACKET, false),
+    Triple(T.LPAR, T.RPAR, false),
+)
 
 class TsCommenter : LiteCStyleCommenter()
 
-class TsFindUsagesProvider : LiteFindUsagesProvider({ TsLexer() }, TokenSet.create(T.IDENTIFIER, T.PRIVATE_NAME), T.COMMENTS, T.STRINGS) {
+class TsFindUsagesProvider : LiteFindUsagesProvider(
+    { TsLexer() },
+    TokenSet.create(T.IDENTIFIER, T.PRIVATE_NAME),
+    T.COMMENTS,
+    T.STRINGS,
+) {
     override fun isDeclaration(element: PsiElement) = element is TsNamedDecl && element !is TsSpecifier
 
     override fun kindOf(element: PsiElement) = when (element.node.elementType) {
-        E.CLASS_DECLARATION, E.CLASS_EXPRESSION -> "class"
+        E.CLASS_DECLARATION,
+        E.CLASS_EXPRESSION -> "class"
         E.INTERFACE_DECLARATION -> "interface"
         E.TYPE_ALIAS -> "type"
         E.ENUM_DECLARATION -> "enum"
         E.ENUM_MEMBER -> "enum member"
-        E.NAMESPACE_DECLARATION, E.AMBIENT_MODULE -> "namespace"
-        E.FUNCTION_DECLARATION, E.FUNCTION_EXPRESSION -> "function"
+        E.NAMESPACE_DECLARATION,
+        E.AMBIENT_MODULE -> "namespace"
+        E.FUNCTION_DECLARATION,
+        E.FUNCTION_EXPRESSION -> "function"
         E.METHOD -> "method"
-        E.PROPERTY, E.PROPERTY_ASSIGNMENT, E.SHORTHAND_PROPERTY -> "property"
+        E.PROPERTY,
+        E.PROPERTY_ASSIGNMENT,
+        E.SHORTHAND_PROPERTY -> "property"
         E.PARAMETER -> "parameter"
         E.TYPE_PARAMETER -> "type parameter"
         else -> "variable"
     }
 }
 
-/** Structural coloring: contextual keywords, declarations, calls, JSX, types (type parameters and the file's interfaces told apart). No resolve, cheap. */
+/**
+ * Structural coloring: contextual keywords, declarations, calls, JSX, types (type parameters and the file's interfaces told apart). No
+ * resolve, cheap.
+ */
 class TsHighlightingAnnotator : Annotator {
     private companion object {
         val DECLARATION_COLORS = mapOf<IElementType, TextAttributesKey>(
@@ -113,7 +131,10 @@ class TsHighlightingAnnotator : Annotator {
             file,
         ) {
             val declared = PsiTreeUtil.findChildrenOfType(file, TsNamedDecl::class.java)
-            val classes = declared.filter { it.node.elementType == E.CLASS_DECLARATION }.mapNotNull { it.name }.toSet()
+            val classes = declared
+                .filter { it.node.elementType == E.CLASS_DECLARATION }
+                .mapNotNull { it.name }
+                .toSet()
             val interfaces = declared.filter { it.node.elementType == E.INTERFACE_DECLARATION }.mapNotNull { it.name }.toSet() - classes
             CachedValueProvider.Result.create(interfaces, file)
         }
@@ -124,9 +145,9 @@ class TsHighlightingAnnotator : Annotator {
         ref: PsiElement,
         name: String,
     ): Boolean {
-        return generateSequence(ref.parent) { it.parent }.takeWhile { it !is PsiFile }.any { scope ->
-            (scope as? TsElement)?.typeParameters?.any { it.name == name } == true
-        }
+        return generateSequence(ref.parent) { it.parent }
+            .takeWhile { it !is PsiFile }
+            .any { scope -> (scope as? TsElement)?.typeParameters?.any { it.name == name } == true }
     }
 
     private fun reference(
@@ -137,12 +158,10 @@ class TsHighlightingAnnotator : Annotator {
         val name = ref.referencedName ?: return
         when {
             parent == E.TYPE_REFERENCE && name in PRIMITIVE_TYPES -> holder.color(ref.nameElement, TsColors.KEYWORD)
-            parent == E.TYPE_REFERENCE &&
-                ref.qualifier == null &&
-                isTypeParameter(ref, name) -> holder.color(ref.nameElement, TsColors.TYPE_PARAMETER)
-            parent == E.TYPE_REFERENCE &&
-                ref.qualifier == null &&
-                name in interfaces(ref.containingFile) -> holder.color(ref.nameElement, TsColors.INTERFACE)
+            parent == E.TYPE_REFERENCE && ref.qualifier == null && isTypeParameter(ref, name) ->
+                holder.color(ref.nameElement, TsColors.TYPE_PARAMETER)
+            parent == E.TYPE_REFERENCE && ref.qualifier == null && name in interfaces(ref.containingFile) ->
+                holder.color(ref.nameElement, TsColors.INTERFACE)
             parent == E.TYPE_REFERENCE -> holder.color(ref.nameElement, TsColors.CLASS)
             parent == E.JSX_ELEMENT && (name.first().isUpperCase() || ref.qualifier != null) -> {
                 holder.color(ref.nameElement, TsColors.CLASS)
@@ -154,11 +173,10 @@ class TsHighlightingAnnotator : Annotator {
     }
 }
 
-class TsRefactoringSupportProvider :
-    LiteRefactoringSupport(
-        local = { it is TsNamedDecl && it.useScope is LocalSearchScope },
-        member = { it is TsNamedDecl },
-    )
+class TsRefactoringSupportProvider : LiteRefactoringSupport(
+    local = { it is TsNamedDecl && it.useScope is LocalSearchScope },
+    member = { it is TsNamedDecl },
+)
 
 class TsSyntaxHighlighter(
     private val jsx: Boolean,
@@ -174,9 +192,12 @@ class TsSyntaxHighlighter(
             T.LINE_COMMENT -> TsColors.LINE_COMMENT
             T.BLOCK_COMMENT -> TsColors.BLOCK_COMMENT
             T.DOC_COMMENT -> TsColors.DOC_COMMENT
-            T.LBRACE, T.RBRACE -> TsColors.BRACES
-            T.LBRACKET, T.RBRACKET -> TsColors.BRACKETS
-            T.LPAR, T.RPAR -> TsColors.PARENTHESES
+            T.LBRACE,
+            T.RBRACE -> TsColors.BRACES
+            T.LBRACKET,
+            T.RBRACKET -> TsColors.BRACKETS
+            T.LPAR,
+            T.RPAR -> TsColors.PARENTHESES
             T.COMMA -> TsColors.COMMA
             T.SEMICOLON -> TsColors.SEMICOLON
             T.DOT -> TsColors.DOT
@@ -197,7 +218,9 @@ class TsSyntaxHighlighterFactory : SyntaxHighlighterFactory() {
     }
 }
 
-object TsColors : LiteColors("TS") {
+object TsColors : LiteColors(
+    "TS",
+) {
     val KEYWORD = key("KEYWORD", C.KEYWORD)
     val NUMBER = key("NUMBER", C.NUMBER)
     val STRING = key("STRING", C.STRING)

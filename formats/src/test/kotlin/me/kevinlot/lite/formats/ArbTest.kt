@@ -33,9 +33,9 @@ class ArbTest : FmtTestCase() {
     fun `description resolves in its own file`() {
         myFixture.addFileToProject("app_fr.arb", fr.trimIndent())
         val file = myFixture.configureByText("app_en.arb", en.trimIndent())
-        val targets = (file.findElementAt(file.text.indexOf("@helloWorld") + 2)?.parent as FmtWord).references.flatMap { ref ->
-            (ref as FmtReference).multiResolve(false).mapNotNull { it.element?.containingFile?.name }
-        }
+        val targets = (file.findElementAt(file.text.indexOf("@helloWorld") + 2)?.parent as FmtWord)
+            .references
+            .flatMap { ref -> (ref as FmtReference).multiResolve(false).mapNotNull { it.element?.containingFile?.name } }
         assertEquals(listOf("app_en.arb"), targets)
     }
 
@@ -56,14 +56,16 @@ class ArbTest : FmtTestCase() {
     }
 
     @Test
-    fun `tokens`() = tokens("app_en.arb", "{ \"a\": \"b\", \"@a\": { \"n\": 1, \"t\": true } }\n").let {
-        assertEquals(
-            listOf("\"a\"", "\"@a\"", "\"n\"", "\"t\""),
-            it.filter { token -> token.first == Cat.KEY }.map { token -> token.second },
-        )
-        assertToken(it, Cat.STRING, "\"b\"")
-        assertToken(it, Cat.NUMBER, "1")
-        assertToken(it, Cat.CONSTANT, "true")
+    fun `tokens`() {
+        tokens("app_en.arb", "{ \"a\": \"b\", \"@a\": { \"n\": 1, \"t\": true } }\n").let {
+            assertEquals(
+                listOf("\"a\"", "\"@a\"", "\"n\"", "\"t\""),
+                it.filter { token -> token.first == Cat.KEY }.map { token -> token.second },
+            )
+            assertToken(it, Cat.STRING, "\"b\"")
+            assertToken(it, Cat.NUMBER, "1")
+            assertToken(it, Cat.CONSTANT, "true")
+        }
     }
 
     @Test

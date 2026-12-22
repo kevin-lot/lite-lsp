@@ -13,14 +13,15 @@ class RsRenameTest : BasePlatformTestCase() {
         myFixture.addFileToProject("src/util.rs", "pub fn helper() {}")
         myFixture.addFileToProject("src/lib.rs", "mod util; use util::helper; fn f() { helper(); }")
         myFixture.configureFromTempProjectFile("src/util.rs")
-        myFixture.editor.caretModel.moveToOffset(myFixture.file.text.indexOf("helper") + 1)
+        myFixture
+            .editor
+            .caretModel
+            .moveToOffset(myFixture.file.text.indexOf("helper") + 1)
         myFixture.renameElementAtCaret("assist")
         myFixture.checkResult("pub fn assist() {}")
         assertEquals(
             "mod util; use util::assist; fn f() { assist(); }",
-            myFixture.findFileInTempDir("src/lib.rs").let {
-                psiManager.findFile(it)!!.text
-            },
+            myFixture.findFileInTempDir("src/lib.rs").let { psiManager.findFile(it)!!.text },
         )
     }
 
