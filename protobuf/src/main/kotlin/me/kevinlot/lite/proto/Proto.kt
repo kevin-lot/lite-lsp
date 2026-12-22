@@ -316,9 +316,8 @@ object PbResolver {
             val candidate = if (absolute) {
                 target
             } else {
-                // innermost scope first; the first scope knowing the first component decides.
-                // protoc skips a scope whose symbol cannot be the one looked for: a field before a dot, a field where a type is
-                // expected
+                // The innermost scope that knows the first component decides. As protoc, skip a scope whose symbol has the wrong
+                // kind: a field before a dot, or a field where a type is expected.
                 val first = if (segments.size > 1) AGGREGATES else kinds
                 val head = segments.first()
                 val scope = scopeOf(path)
