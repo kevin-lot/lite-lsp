@@ -57,11 +57,16 @@ children.
 
 ## Class body
 
-- Secondary constructors: by the text of their parameters.
-- A member extension goes with the functions or with the properties of its
-  class, in their order.
-- Nested classes and objects come last, after the `companion object`, in
-  the order of [Classes](#classes).
+| Place | Declarations | Order in the place |
+|---|---|---|
+| 1 | `companion object` | Kotlin initializes it before the first object of the class: its place changes nothing. |
+| 2 | Properties, also the extensions | See [Properties](#properties). |
+| 3 | Secondary constructors | The text of their parameters. |
+| 4 | Functions | See [Functions](#functions). |
+| 5 | Extension functions | As the functions: visibility, then name. |
+| 6 | Nested classes and objects | See [Classes](#classes). |
+
+The entries of an `enum class` come before all: Kotlin needs this order.
 
 The parameters of the primary constructor keep their order.
 
@@ -132,7 +137,13 @@ private fun clean(text: String) = text.trim()
 
 sealed interface Shape
 
-open class Doc(val text: String) {
+open class Doc(
+    val text: String,
+) {
+    companion object {
+        fun empty() = Doc("")
+    }
+
     lateinit var cache: String
 
     val size = text.length
@@ -153,11 +164,9 @@ open class Doc(val text: String) {
 
     private fun String.wrap() = chunked(size)
 
-    companion object {
-        fun empty() = Doc("")
-    }
-
-    class Page(val number: Int)
+    class Page(
+        val number: Int,
+    )
 }
 
 val Doc.isEmpty get() = text.isEmpty()
