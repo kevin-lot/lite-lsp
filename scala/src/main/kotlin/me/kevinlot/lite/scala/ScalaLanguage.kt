@@ -1,13 +1,13 @@
 package me.kevinlot.lite.scala
 
 import com.intellij.lang.Language
-import com.intellij.lexer.LexerBase
 import com.intellij.psi.FileViewProvider
 import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteFile
 import me.kevinlot.lite.core.LiteFileType
+import me.kevinlot.lite.core.LiteLexer
 
 private typealias T = ScalaTokens
 
@@ -24,7 +24,7 @@ class ScalaFile(
  * Scala lexer, after the language specification. A frame stack follows interpolated strings: text, `$name`, `${ … }` code. State: 0 = code
  * outside any string (a restart point); 1 = inside an interpolated string.
  */
-class ScalaLexer : LexerBase() {
+class ScalaLexer : LiteLexer() {
     companion object {
         private const val MAX_CHAR_LENGTH = 12
         private const val OP_CHARS = "!#%&*+-/:<=>?@\\^|~"
@@ -44,50 +44,23 @@ class ScalaLexer : LexerBase() {
         }
     }
 
-    private var buf: CharSequence = ""
-    private var end = 0
-    private var start = 0
-    private var pos = 0
-    private var type: IElementType? = null
-    private var state = 0
     private val stack = ArrayList<Frame>()
 
-    override fun advance() {
-        start = pos
-        state = minOf(stack.size, 1)
-        if (pos >= end) {
-            type = null
-            return
+    override fun next(): IElementType {
+        while (true) {
+            val top = stack.lastOrNull()
+            val token = when (top?.mode) {
+                Mode.TEXT -> text(top)
+                Mode.NAME -> interpolatedName()
+                else -> code()
+            }
+            if (token != null) return token
         }
-        type = next()
     }
 
-    override fun getBufferEnd() = end
+    override fun reset(initialState: Int) = stack.clear()
 
-    override fun getBufferSequence() = buf
-
-    override fun getState() = state
-
-    override fun getTokenEnd() = pos
-
-    override fun getTokenStart() = start
-
-    override fun getTokenType() = type
-
-    override fun start(
-        buffer: CharSequence,
-        startOffset: Int,
-        endOffset: Int,
-        initialState: Int,
-    ) {
-        buf = buffer
-        end = endOffset
-        pos = startOffset
-        stack.clear()
-        advance()
-    }
-
-    private fun at(i: Int) = if (i < end) buf[i] else '\u0000'
+    override fun stateHere() = minOf(stack.size, 1)
 
     private fun backquoted(): IElementType {
         val close = (pos + 1 until end).firstOrNull { buf[it] == '`' || buf[it] == '\n' }
@@ -139,7 +112,7 @@ class ScalaLexer : LexerBase() {
         val c = buf[pos]
         return when {
             c.isWhitespace() -> {
-                while (pos < end && buf[pos].isWhitespace()) pos++
+                skipWhile(Char::isWhitespace)
                 T.WHITE_SPACE
             }
             pos == 0 && c == '#' && at(1) == '!' -> shebang()
@@ -163,11 +136,11 @@ class ScalaLexer : LexerBase() {
 
     /** `$name`: one name, never a keyword except `this`. */
     private fun interpolatedName(): IElementType {
-        while (pos < end && (buf[pos].isLetterOrDigit() || buf[pos] == '_')) pos++
+        skipWhile { it.isLetterOrDigit() || it == '_' }
         pop()
         return T
             .kw("this")
-            .takeIf { buf.subSequence(start, pos).toString() == "this" }
+            .takeIf { textSoFar() == "this" }
             ?: T.IDENT
     }
 
@@ -175,42 +148,25 @@ class ScalaLexer : LexerBase() {
 
     private fun isInterpolatedNameStart(c: Char) = c.isLetter() || c == '_'
 
-    private fun matches(
-        i: Int,
-        s: String,
-    ) = i + s.length <= end && s.indices.all { buf[i + it] == s[it] }
-
-    private fun next(): IElementType {
-        while (true) {
-            val top = stack.lastOrNull()
-            val token = when (top?.mode) {
-                Mode.TEXT -> text(top)
-                Mode.NAME -> interpolatedName()
-                else -> code()
-            }
-            if (token != null) return token
-        }
-    }
-
     private fun number() {
         val radix = at(pos + 1)
             .lowercaseChar()
             .takeIf { buf[pos] == '0' && (it == 'x' || it == 'b') }
         if (radix != null) pos += 2
         val digit: (Char) -> Boolean = { ch -> ch.isDigit() || ch == '_' || (radix == 'x' && ch.lowercaseChar() in 'a'..'f') }
-        while (pos < end && digit(buf[pos])) pos++
+        skipWhile(digit)
         if (radix != null) {
             suffix("lL")
             return
         }
         if (at(pos) == '.' && at(pos + 1).isDigit()) {
             pos++
-            while (pos < end && digit(buf[pos])) pos++
+            skipWhile(digit)
         }
         val exponent = at(pos).lowercaseChar() == 'e' && (at(pos + 1).isDigit() || (at(pos + 1) in "+-" && at(pos + 2).isDigit()))
         if (exponent) {
             pos += 2
-            while (pos < end && buf[pos].isDigit()) pos++
+            skipWhile(Char::isDigit)
         }
         suffix("lLdDfF")
     }
@@ -218,9 +174,7 @@ class ScalaLexer : LexerBase() {
     /** A run of operator characters; it stops before a comment. */
     private fun operator(): IElementType {
         skipOperator()
-        val text = buf
-            .subSequence(start, pos)
-            .toString()
+        val text = textSoFar()
         return T.operator(text)
     }
 
@@ -250,7 +204,7 @@ class ScalaLexer : LexerBase() {
         pos++
         val c = at(pos)
         if (isNameStart(c)) {
-            while (pos < end && isNamePart(buf[pos])) pos++
+            skipWhile(::isNamePart)
             return T.SYMBOL
         }
         if (isOpChar(c)) {
@@ -270,10 +224,6 @@ class ScalaLexer : LexerBase() {
         pos = close?.plus(3) ?: pos
         skipLine()
         return T.SHEBANG
-    }
-
-    private fun skipLine() {
-        while (pos < end && buf[pos] != '\n') pos++
     }
 
     private fun skipOperator() {
@@ -354,16 +304,14 @@ class ScalaLexer : LexerBase() {
     /** `name`, `name_+` (an operator may follow an underscore), a keyword, `_` alone, or the prefix of an interpolated string. */
     private fun word(): IElementType {
         pos++
-        while (pos < end && isNamePart(buf[pos])) pos++
+        skipWhile(::isNamePart)
         if (buf[pos - 1] == '_' && pos - start > 1) skipOperator()
         if (at(pos) == '"') {
             val triple = matches(pos, TRIPLE)
             stack += Frame(Mode.TEXT, triple)
             return T.INTERPOLATOR
         }
-        val text = buf
-            .subSequence(start, pos)
-            .toString()
+        val text = textSoFar()
         if (text == "_") return T.UNDERSCORE
         return T.KEYWORDS[text] ?: T.IDENT
     }

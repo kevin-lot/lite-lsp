@@ -46,24 +46,19 @@ object Csv : Format(
                 return token(COLUMNS[column % COLUMNS.size])
             }
 
-            override fun start(
-                buffer: CharSequence,
-                startOffset: Int,
-                endOffset: Int,
-                initialState: Int,
-            ) {
-                val first = buffer.subSequence(0, lineEnd(0, buffer))
+            override fun reset(initialState: Int) {
+                val first = buf.subSequence(0, lineEnd(0, buf))
                 delimiter = listOf('\t', ';', ',', '|')
                     .maxByOrNull { d -> first.count { it == d } }
                     ?.takeIf { d -> first.contains(d) }
                     ?: ','
                 column = 0
-                var i = startOffset - 1
-                while (i >= 0 && buffer[i] != '\n') {
-                    if (buffer[i] == delimiter) column++
+                var i = pos - 1
+                while (i >= 0 && buf[i] != '\n') {
+                    if (buf[i] == delimiter) column++
                     i--
                 }
-                super.start(buffer, startOffset, endOffset, initialState)
+                super.reset(initialState)
             }
 
             private fun isBlank(c: Char) = c != delimiter && (c == ' ' || c == '\t')

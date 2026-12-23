@@ -112,22 +112,17 @@ class TemplateLexer(
         return token(category)
     }
 
-    override fun start(
-        buffer: CharSequence,
-        startOffset: Int,
-        endOffset: Int,
-        initialState: Int,
-    ) {
-        val before = buffer.subSequence(0, startOffset)
+    override fun reset(initialState: Int) {
+        val before = buf.subSequence(0, pos)
         val open = before.lastIndexOf("{{")
         val rawOpen = before.lastIndexOf(TEMPLATE_RAW_OPEN)
-        val rawOpened = rawOpen >= 0 && !closesRaw(buffer, rawOpen)
+        val rawOpened = rawOpen >= 0 && !closesRaw(buf, rawOpen)
         inside = open > before.lastIndexOf("}}") && !escapedMustache(before, open)
         raw = rawOpened && before.indexOf("}}", rawOpen) >= 0
         opensRaw = rawOpened && !raw
-        tagRules = TAG_RULES.map { BoundRule(it, buffer) }
-        textRules = TEXT_RULES.map { BoundRule(it, buffer) }
-        super.start(buffer, startOffset, endOffset, initialState)
+        tagRules = TAG_RULES.map { BoundRule(it, buf) }
+        textRules = TEXT_RULES.map { BoundRule(it, buf) }
+        super.reset(initialState)
     }
 
     private fun closesRaw(

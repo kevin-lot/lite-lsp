@@ -33,14 +33,9 @@ class PropertiesLexer(
         return value(current.end)
     }
 
-    override fun start(
-        buffer: CharSequence,
-        startOffset: Int,
-        endOffset: Int,
-        initialState: Int,
-    ) {
+    override fun reset(initialState: Int) {
         line = null
-        super.start(buffer, startOffset, endOffset, initialState)
+        super.reset(initialState)
     }
 
     private fun escapeEnd(lineEnd: Int): Int {

@@ -7,14 +7,10 @@ package me.kevinlot.lite.formats.infra
 
 import com.intellij.extapi.psi.ASTWrapperPsiElement
 import com.intellij.icons.AllIcons
-import com.intellij.lang.ASTNode
 import com.intellij.lang.Language
-import com.intellij.lang.PsiBuilder
-import com.intellij.lang.PsiParser
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lexer.Lexer
-import com.intellij.lexer.LexerBase
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors
 import com.intellij.openapi.editor.HighlighterColors
 import com.intellij.openapi.editor.colors.TextAttributesKey
@@ -32,6 +28,8 @@ import com.intellij.psi.tree.TokenSet
 import javax.swing.Icon
 import me.kevinlot.lite.core.LiteFile
 import me.kevinlot.lite.core.LiteFileType
+import me.kevinlot.lite.core.LiteLexer
+import me.kevinlot.lite.core.LiteParser
 import me.kevinlot.lite.core.LiteParserDefinition
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.formats.Cat
@@ -80,66 +78,195 @@ class CronHighlighterFactory : SyntaxHighlighterFactory() {
     }
 }
 
-class CronLexer : LexerBase() {
-    private var buffer: CharSequence = ""
-    private var end = 0
-    private var start = 0
-    private var pos = 0
-    private var type: IElementType? = null
-
-    override fun advance() {
-        start = pos
-        type = null
-        if (pos < end) type = next()
-    }
-
-    override fun getBufferEnd() = end
-
-    override fun getBufferSequence() = buffer
-
-    override fun getState() = 0
-
-    override fun getTokenEnd() = pos
-
-    override fun getTokenStart() = start
-
-    override fun getTokenType() = type
-
-    override fun start(
-        buffer: CharSequence,
-        startOffset: Int,
-        endOffset: Int,
-        initialState: Int,
-    ) {
-        this.buffer = buffer
-        end = endOffset
-        pos = startOffset
-        advance()
-    }
-
-    private fun next(): IElementType {
-        if (take(Char::isWhitespace)) return CronTokens.SPACE
-        if (take(Char::isDigit)) return CronTokens.NUMBER
-        if (take(Char::isLetter)) return CronTokens.WORD
-        return CronTokens.SINGLE[buffer[pos++]] ?: TokenType.BAD_CHARACTER
-    }
-
-    private fun take(test: (Char) -> Boolean): Boolean {
-        val from = pos
-        while (pos < end && test(buffer[pos])) pos++
-        return pos > from
+class CronLexer : LiteLexer() {
+    override fun next(): IElementType {
+        if (skipWhile(Char::isWhitespace)) return CronTokens.SPACE
+        if (skipWhile(Char::isDigit)) return CronTokens.NUMBER
+        if (skipWhile(Char::isLetter)) return CronTokens.WORD
+        return CronTokens.SINGLE[buf[pos++]] ?: TokenType.BAD_CHARACTER
     }
 }
 
-class CronParser : PsiParser {
-    override fun parse(
-        root: IElementType,
-        builder: PsiBuilder,
-    ): ASTNode {
-        val file = builder.mark()
-        CronParsing(builder).expression()
-        file.done(root)
-        return builder.treeBuilt
+class CronParser : LiteParser(
+    name = CronTokens.WORD,
+) {
+    private companion object {
+        val BLANKS = Regex("""\s+""")
+    }
+
+    private var aws = false
+
+    override fun file() {
+        aws = b
+            .originalText
+            .trimStart()
+            .startsWith("cron(")
+        skipSpaces()
+        when {
+            isCall("cron") -> call { fields(CronSlots.AWS) }
+            isCall("rate") -> call(::rate)
+            else -> fields(CronSlots.POSIX)
+        }
+        skipSpaces()
+        if (!b.eof()) rest("Unexpected text after the expression")
+    }
+
+    private fun atField() = !b.eof() && !at(CronTokens.SPACE) && !at(CronTokens.RPAREN)
+
+    private fun bad(problem: String) {
+        if (!atField()) return b.error(problem)
+        val marker = mark()
+        skipField()
+        marker.error(problem)
+        skipSpaces()
+    }
+
+    private fun call(body: () -> Unit) {
+        soft(CronTokens.FUNCTION)
+        advance()
+        skipSpaces()
+        body()
+        skipSpaces()
+        if (!eat(CronTokens.RPAREN)) b.error("Expected )")
+    }
+
+    /** AWS refuses a value in both day fields: one of them must be `?`, the other must not. */
+    private fun dayRuleProblem(): String? {
+        if (!aws) return null
+        val raw = b
+            .originalText
+            .toString()
+            .substringAfter('(')
+            .substringBeforeLast(')')
+            .trim()
+            .split(BLANKS)
+        if (raw.size < 5 || listOf(raw[2], raw[4]).count { it == "?" } == 1) return null
+        return "AWS wants ? in exactly one of day-of-month and day-of-week"
+    }
+
+    private fun field(
+        slot: CronSlot,
+        type: IElementType,
+        known: String?,
+    ) {
+        val marker = mark()
+        val problem = known ?: fieldProblem(slot) ?: "Unexpected '${b.tokenText}' in ${slot.label}".takeIf { atField() }
+        skipField()
+        if (problem == null) marker.done(type)
+        if (problem != null) marker.error(problem)
+        skipSpaces()
+    }
+
+    /** Reads the field as far as it is valid: null when all of it is, else what is wrong where it stopped. */
+    private fun fieldProblem(slot: CronSlot): String? {
+        if (at(CronTokens.QUESTION)) {
+            advance()
+            if (!aws) return "? is only valid in AWS cron(…)"
+            return "? is only for day-of-month and day-of-week".takeIf { !slot.day }
+        }
+        if (aws && at(CronTokens.WORD) && b.tokenText?.uppercase() in slot.words) {
+            advance()
+            return null
+        }
+        return items(slot)
+    }
+
+    private fun fields(slots: List<CronSlot>) {
+        val dayRule = dayRuleProblem()
+        val found = slots
+            .indices
+            .takeWhile { index ->
+                atField().also { if (it) field(slots[index], CronTokens.FIELDS[index], dayRule.takeIf { slots[index].nth }) }
+            }
+            .size
+        if (found < slots.size) b.error("Expected ${slots.size} fields (${slots.joinToString(" ") { it.label }}), found $found")
+        while (atField()) bad("Unexpected field: ${slots.size} are expected")
+    }
+
+    private fun isCall(name: String) = atWord(name) && la(1) == CronTokens.LPAREN
+
+    /** `*`, `5`, `1-5`, `MON-FRI`, each with an optional `/step`; AWS also takes `15W`, `6L` and `6#3` in its day fields. */
+    private fun item(slot: CronSlot): String? {
+        if (eat(CronTokens.STAR)) return step()
+        value(slot)?.let { return it }
+        if (aws && at(CronTokens.WORD) && b.tokenText?.uppercase() == slot.suffix) {
+            advance()
+            return null
+        }
+        if (aws && slot.nth && eat(CronTokens.HASH)) return number(1..5, "Expected 1 to 5 after #")
+        if (eat(CronTokens.DASH))
+            value(slot)?.let { return it }
+        return step()
+    }
+
+    private tailrec fun items(slot: CronSlot): String? {
+        item(slot)?.let { return it }
+        if (!eat(CronTokens.COMMA)) return null
+        return items(slot)
+    }
+
+    private fun number(
+        range: IntRange,
+        problem: String,
+    ): String? {
+        if (!at(CronTokens.NUMBER)) return problem
+        val value = b
+            .tokenText
+            ?.toIntOrNull()
+        advance()
+        return problem.takeIf { value == null || value !in range }
+    }
+
+    /** `rate(5 minutes)`: EventBridge rules want `1 minute`, EventBridge Scheduler `1 minutes`; both are taken. */
+    private fun rate() {
+        val value = b
+            .tokenText
+            ?.toIntOrNull()
+            ?.takeIf { at(CronTokens.NUMBER) }
+        if (value == null || value < 1) return bad("Expected a positive number").also { skipToClose() }
+        advance()
+        skipSpaces()
+        if (!at(CronTokens.WORD) || b.tokenText !in CronSlots.UNITS) {
+            return bad("Expected minute(s), hour(s) or day(s)").also { skipToClose() }
+        }
+        soft(CronTokens.UNIT)
+    }
+
+    private fun rest(problem: String) {
+        val marker = mark()
+        while (!b.eof()) advance()
+        marker.error(problem)
+    }
+
+    private fun skipField() {
+        while (atField()) advance()
+    }
+
+    private fun skipSpaces() {
+        while (at(CronTokens.SPACE)) advance()
+    }
+
+    /** One problem per rate: what follows it up to the `)` is not read again. */
+    private fun skipToClose() {
+        while (!b.eof() && !at(CronTokens.RPAREN)) advance()
+    }
+
+    private fun step(): String? {
+        if (!eat(CronTokens.SLASH)) return null
+        return number(1..Int.MAX_VALUE, "Expected a step after /")
+    }
+
+    private fun value(slot: CronSlot): String? {
+        if (at(CronTokens.NUMBER)) {
+            return number(slot.range, "${slot.label} must be between ${slot.range.first} and ${slot.range.last}")
+        }
+        if (!at(CronTokens.WORD)) return "Expected a value for ${slot.label}"
+        val name = b
+            .tokenText
+            .orEmpty()
+        advance()
+        if (name.uppercase() in slot.names) return null
+        return "'$name' is not a ${slot.label}"
     }
 }
 
@@ -195,196 +322,6 @@ object CronTokens {
     val SINGLE = mapOf('*' to STAR, '?' to QUESTION, '/' to SLASH, ',' to COMMA, '-' to DASH, '#' to HASH, '(' to LPAREN, ')' to RPAREN)
 
     private fun token(name: String) = IElementType(name, CronLanguage)
-}
-
-private class CronParsing(
-    private val b: PsiBuilder,
-) {
-    private companion object {
-        val BLANKS = Regex("""\s+""")
-    }
-
-    private val aws = b
-        .originalText
-        .trimStart()
-        .startsWith("cron(")
-
-    fun expression() {
-        skipSpaces()
-        when {
-            isCall("cron") -> call { fields(CronSlots.AWS) }
-            isCall("rate") -> call(::rate)
-            else -> fields(CronSlots.POSIX)
-        }
-        skipSpaces()
-        if (!b.eof()) rest("Unexpected text after the expression")
-    }
-
-    private fun atField() = !b.eof() && b.tokenType != CronTokens.SPACE && b.tokenType != CronTokens.RPAREN
-
-    private fun bad(problem: String) {
-        if (!atField()) return b.error(problem)
-        val marker = b.mark()
-        skipField()
-        marker.error(problem)
-        skipSpaces()
-    }
-
-    private fun call(body: () -> Unit) {
-        b.remapCurrentToken(CronTokens.FUNCTION)
-        b.advanceLexer()
-        b.advanceLexer()
-        skipSpaces()
-        body()
-        skipSpaces()
-        if (!eat(CronTokens.RPAREN)) b.error("Expected )")
-    }
-
-    /** AWS refuses a value in both day fields: one of them must be `?`, the other must not. */
-    private fun dayRuleProblem(): String? {
-        if (!aws) return null
-        val raw = b
-            .originalText
-            .toString()
-            .substringAfter('(')
-            .substringBeforeLast(')')
-            .trim()
-            .split(BLANKS)
-        if (raw.size < 5 || listOf(raw[2], raw[4]).count { it == "?" } == 1) return null
-        return "AWS wants ? in exactly one of day-of-month and day-of-week"
-    }
-
-    private fun eat(type: IElementType): Boolean {
-        if (b.tokenType != type) return false
-        b.advanceLexer()
-        return true
-    }
-
-    private fun field(
-        slot: CronSlot,
-        type: IElementType,
-        known: String?,
-    ) {
-        val marker = b.mark()
-        val problem = known ?: fieldProblem(slot) ?: "Unexpected '${b.tokenText}' in ${slot.label}".takeIf { atField() }
-        skipField()
-        if (problem == null) marker.done(type)
-        if (problem != null) marker.error(problem)
-        skipSpaces()
-    }
-
-    /** Reads the field as far as it is valid: null when all of it is, else what is wrong where it stopped. */
-    private fun fieldProblem(slot: CronSlot): String? {
-        if (b.tokenType == CronTokens.QUESTION) {
-            b.advanceLexer()
-            if (!aws) return "? is only valid in AWS cron(…)"
-            return "? is only for day-of-month and day-of-week".takeIf { !slot.day }
-        }
-        if (aws && b.tokenType == CronTokens.WORD && b.tokenText?.uppercase() in slot.words) {
-            b.advanceLexer()
-            return null
-        }
-        return items(slot)
-    }
-
-    private fun fields(slots: List<CronSlot>) {
-        val dayRule = dayRuleProblem()
-        val found = slots
-            .indices
-            .takeWhile { index ->
-                atField().also { if (it) field(slots[index], CronTokens.FIELDS[index], dayRule.takeIf { slots[index].nth }) }
-            }
-            .size
-        if (found < slots.size) b.error("Expected ${slots.size} fields (${slots.joinToString(" ") { it.label }}), found $found")
-        while (atField()) bad("Unexpected field: ${slots.size} are expected")
-    }
-
-    private fun isCall(name: String) = b.tokenType == CronTokens.WORD && b.tokenText == name && b.lookAhead(1) == CronTokens.LPAREN
-
-    /** `*`, `5`, `1-5`, `MON-FRI`, each with an optional `/step`; AWS also takes `15W`, `6L` and `6#3` in its day fields. */
-    private fun item(slot: CronSlot): String? {
-        if (eat(CronTokens.STAR)) return step()
-        value(slot)?.let { return it }
-        if (aws && b.tokenType == CronTokens.WORD && b.tokenText?.uppercase() == slot.suffix) {
-            b.advanceLexer()
-            return null
-        }
-        if (aws && slot.nth && eat(CronTokens.HASH)) return number(1..5, "Expected 1 to 5 after #")
-        if (eat(CronTokens.DASH))
-            value(slot)?.let { return it }
-        return step()
-    }
-
-    private tailrec fun items(slot: CronSlot): String? {
-        item(slot)?.let { return it }
-        if (!eat(CronTokens.COMMA)) return null
-        return items(slot)
-    }
-
-    private fun number(
-        range: IntRange,
-        problem: String,
-    ): String? {
-        if (b.tokenType != CronTokens.NUMBER) return problem
-        val value = b
-            .tokenText
-            ?.toIntOrNull()
-        b.advanceLexer()
-        return problem.takeIf { value == null || value !in range }
-    }
-
-    /** `rate(5 minutes)`: EventBridge rules want `1 minute`, EventBridge Scheduler `1 minutes`; both are taken. */
-    private fun rate() {
-        val value = b
-            .tokenText
-            ?.toIntOrNull()
-            ?.takeIf { b.tokenType == CronTokens.NUMBER }
-        if (value == null || value < 1) return bad("Expected a positive number").also { skipToClose() }
-        b.advanceLexer()
-        skipSpaces()
-        if (b.tokenType != CronTokens.WORD || b.tokenText !in CronSlots.UNITS) {
-            return bad("Expected minute(s), hour(s) or day(s)").also { skipToClose() }
-        }
-        b.remapCurrentToken(CronTokens.UNIT)
-        b.advanceLexer()
-    }
-
-    private fun rest(problem: String) {
-        val marker = b.mark()
-        while (!b.eof()) b.advanceLexer()
-        marker.error(problem)
-    }
-
-    private fun skipField() {
-        while (atField()) b.advanceLexer()
-    }
-
-    private fun skipSpaces() {
-        while (b.tokenType == CronTokens.SPACE) b.advanceLexer()
-    }
-
-    /** One problem per rate: what follows it up to the `)` is not read again. */
-    private fun skipToClose() {
-        while (!b.eof() && b.tokenType != CronTokens.RPAREN) b.advanceLexer()
-    }
-
-    private fun step(): String? {
-        if (!eat(CronTokens.SLASH)) return null
-        return number(1..Int.MAX_VALUE, "Expected a step after /")
-    }
-
-    private fun value(slot: CronSlot): String? {
-        if (b.tokenType == CronTokens.NUMBER) {
-            return number(slot.range, "${slot.label} must be between ${slot.range.first} and ${slot.range.last}")
-        }
-        if (b.tokenType != CronTokens.WORD) return "Expected a value for ${slot.label}"
-        val name = b
-            .tokenText
-            .orEmpty()
-        b.advanceLexer()
-        if (name.uppercase() in slot.names) return null
-        return "'$name' is not a ${slot.label}"
-    }
 }
 
 /** What a field accepts: numbers of [range] and [names]; for the AWS day fields `?`, whole [words], a [suffix], `n#k`. */

@@ -1,14 +1,14 @@
 package me.kevinlot.lite.markdown
 
-import com.intellij.lexer.LexerBase
 import com.intellij.psi.tree.IElementType
+import me.kevinlot.lite.core.LiteLexer
 import me.kevinlot.lite.markdown.MdTokens as T
 
 /**
  * Line-oriented Markdown lexer: block markers after indentation only, inline tokens elsewhere. A fenced line is one CODE_TEXT. State: 0 =
  * outside a fence and a link destination (a restart point), 1 otherwise.
  */
-class MdLexer : LexerBase() {
+class MdLexer : LiteLexer() {
     private companion object {
         const val INDENT = " \t>"
         const val RULE_MARKERS = "-*_"
@@ -26,13 +26,6 @@ class MdLexer : LexerBase() {
         val HTML_TAG = Regex("^</?[a-zA-Z][a-zA-Z0-9-]*(\\s[^<>]*)?/?>")
     }
 
-    private var buf: CharSequence = ""
-    private var end = 0
-    private var start = 0
-    private var pos = 0
-    private var type: IElementType? = null
-    private var state = 0
-
     private var fenceChar = '\u0000'
     private var fenceLen = 0
     private var fenceInfoNext = false
@@ -45,37 +38,35 @@ class MdLexer : LexerBase() {
 
     private var pendingParen = false
 
-    override fun advance() {
-        start = pos
-        state = if (fenceLen == 0 && !destNext && !inLinkParens && !defLine && !pendingParen) 0 else 1
-        if (pos >= end) {
-            type = null
-            return
+    override fun next(): IElementType {
+        if (fenceLen > 0) return fenced()
+        if (atLineStart() && pos == 0 && restOfLine().toString() == "---")
+            frontMatter()?.let { return it }
+        val c = ch()
+        if (c == '\n') {
+            pos++
+            destNext = false
+            inLinkParens = false
+            defLine = false
+            pendingParen = false
+            return T.NEWLINE
         }
-        type = next()
+        if (c == ' ' || c == '\t' || c == '\r') {
+            while (ch() == ' ' || ch() == '\t' || ch() == '\r') pos++
+            return T.WHITE_SPACE
+        }
+        if (defLine)
+            definition()?.let { return it }
+        if (onlyIndentBefore())
+            block()?.let { return it }
+        if (c == '[' && isCheckbox()) {
+            pos += 3
+            return T.CHECKBOX
+        }
+        return inline()
     }
 
-    override fun getBufferEnd() = end
-
-    override fun getBufferSequence() = buf
-
-    override fun getState() = state
-
-    override fun getTokenEnd() = pos
-
-    override fun getTokenStart() = start
-
-    override fun getTokenType() = type
-
-    override fun start(
-        buffer: CharSequence,
-        startOffset: Int,
-        endOffset: Int,
-        initialState: Int,
-    ) {
-        buf = buffer
-        end = endOffset
-        pos = startOffset
+    override fun reset(initialState: Int) {
         fenceChar = '\u0000'
         fenceLen = 0
         fenceInfoNext = false
@@ -85,8 +76,9 @@ class MdLexer : LexerBase() {
         inLinkParens = false
         defLine = false
         pendingParen = false
-        advance()
     }
+
+    override fun stateHere() = if (fenceLen == 0 && !destNext && !inLinkParens && !defLine && !pendingParen) 0 else 1
 
     private fun angle(): IElementType? {
         val rest = restOfLine()
@@ -171,8 +163,6 @@ class MdLexer : LexerBase() {
         }
         return null
     }
-
-    private fun ch(i: Int = 0): Char = if (pos + i < end) buf[pos + i] else '\u0000'
 
     private fun codeSpan(): IElementType {
         val s = pos
@@ -407,34 +397,6 @@ class MdLexer : LexerBase() {
         var i = from
         while (i > 0 && buf[i - 1] != '\n') i--
         return i
-    }
-
-    private fun next(): IElementType {
-        if (fenceLen > 0) return fenced()
-        if (atLineStart() && pos == 0 && restOfLine().toString() == "---")
-            frontMatter()?.let { return it }
-        val c = ch()
-        if (c == '\n') {
-            pos++
-            destNext = false
-            inLinkParens = false
-            defLine = false
-            pendingParen = false
-            return T.NEWLINE
-        }
-        if (c == ' ' || c == '\t' || c == '\r') {
-            while (ch() == ' ' || ch() == '\t' || ch() == '\r') pos++
-            return T.WHITE_SPACE
-        }
-        if (defLine)
-            definition()?.let { return it }
-        if (onlyIndentBefore())
-            block()?.let { return it }
-        if (c == '[' && isCheckbox()) {
-            pos += 3
-            return T.CHECKBOX
-        }
-        return inline()
     }
 
     /** Only blanks and quote markers between the line start and here: a block marker may follow. */

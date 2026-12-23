@@ -1,0 +1,202 @@
+package me.kevinlot.lite.core
+
+import com.intellij.lang.ASTNode
+import com.intellij.lang.PsiBuilder
+import com.intellij.lang.PsiParser
+import com.intellij.psi.TokenType
+import com.intellij.psi.tree.IElementType
+import com.intellij.psi.tree.TokenSet
+
+/**
+ * What the hand-written parsers share: the cursor, the lookahead, the line breaks, the soft keywords and the bound of the recursion.
+ * A language only writes [file] and its constructs.
+ */
+abstract class LiteParser(
+    private val comments: TokenSet = TokenSet.EMPTY,
+    private val lineJoin: IElementType? = null,
+    private val maxDepth: Int = 200,
+    private val name: IElementType? = null,
+    private val softKeyword: IElementType? = null,
+) : PsiParser {
+    protected lateinit var b: PsiBuilder
+    protected var depth = 0
+
+    /** Reads all the tokens of the file. */
+    protected abstract fun file()
+
+    final override fun parse(
+        root: IElementType,
+        builder: PsiBuilder,
+    ): ASTNode {
+        b = builder
+        val m = b.mark()
+        file()
+        m.done(root)
+        return b.treeBuilt
+    }
+
+    protected fun advance() = b.advanceLexer()
+
+    /** The significant tokens from lookahead [from], [limit] at most. The scan is linear, a loop on [la] is quadratic. */
+    protected inline fun ahead(
+        from: Int,
+        limit: Int,
+        action: (index: Int, type: IElementType) -> Unit,
+    ) {
+        b.tokenType // skips the trivia: the raw step 0 is then the current token
+        var step = 0
+        var index = 0
+        while (index < from + limit) {
+            val type = b.rawLookup(step) ?: return
+            if (isTrivia(step++)) continue
+            if (index >= from) action(index, type)
+            index++
+        }
+    }
+
+    protected fun at(type: IElementType) = b.tokenType == type
+
+    /** At the name [word], a keyword only at some places: [soft] makes it one. */
+    protected fun atWord(word: String) = b.tokenType == name && b.tokenText == word
+
+    protected fun atWord(words: Set<String>) = b.tokenType == name && b.tokenText in words
+
+    /** Whether the raw token at [step] is trivia with a line break. The token `lineJoin` (`\` at the end of a line) hides its own. */
+    protected fun breaksLine(step: Int): Boolean {
+        if (!isTrivia(step) || b.rawLookup(step) == lineJoin) return false
+        val text = b.originalText
+        return (b.rawTokenTypeStart(step) until b.rawTokenTypeStart(step + 1)).any { text[it] == '\n' }
+    }
+
+    /** Items up to [close], with a [comma] between them. */
+    protected inline fun commaSeparated(
+        close: IElementType,
+        comma: IElementType,
+        item: () -> Unit,
+    ) {
+        while (!at(close) && !b.eof()) {
+            item()
+            if (!eat(comma)) break
+        }
+    }
+
+    protected fun eat(type: IElementType): Boolean {
+        if (b.tokenType != type) return false
+        advance()
+        return true
+    }
+
+    protected fun eatWord(word: String): Boolean {
+        if (!atWord(word)) return false
+        soft()
+        return true
+    }
+
+    protected fun expect(
+        type: IElementType,
+        what: String,
+    ): Boolean {
+        if (eat(type)) return true
+        b.error("$what expected")
+        return false
+    }
+
+    /** Whether the raw token at [step] is white space or a comment. */
+    protected fun isTrivia(step: Int): Boolean {
+        val type = b.rawLookup(step) ?: return false
+        return type == TokenType.WHITE_SPACE || type in comments
+    }
+
+    protected fun la(n: Int): IElementType? = b.lookAhead(n)
+
+    protected fun laText(n: Int): String? = stepOf(n)?.let(::rawText)
+
+    /** One token in a node of its own. */
+    protected fun leaf(type: IElementType) {
+        val m = b.mark()
+        advance()
+        m.done(type)
+    }
+
+    /** Whether the [n]th token after the current one is the last of its line. */
+    protected fun lineEndsAfter(n: Int): Boolean {
+        val step = stepOf(n) ?: return true
+        val next = generateSequence(step + 1) { it + 1 }.first { !isTrivia(it) || breaksLine(it) }
+        return b.rawLookup(next) == null || breaksLine(next)
+    }
+
+    protected fun mark(): PsiBuilder.Marker = b.mark()
+
+    /** Bounds the recursion: past the limit of nested constructs (`((((…`), the token is an error, not a stack overflow. */
+    protected inline fun nested(parse: () -> Unit) {
+        if (tooDeep()) return
+        depth++
+        try {
+            parse()
+        } finally {
+            depth--
+        }
+    }
+
+    /** A line break between the previous significant token and the current one. */
+    protected fun onNewLine(): Boolean {
+        b.tokenType
+        var step = -1
+        while (isTrivia(step)) {
+            if (breaksLine(step)) return true
+            step--
+        }
+        return false
+    }
+
+    protected fun rawText(step: Int): String {
+        val from = b.rawTokenTypeStart(step)
+        val to = b.rawTokenTypeStart(step + 1)
+        return b
+            .originalText
+            .subSequence(from, to)
+            .toString()
+    }
+
+    /** Runs [item] until [stop]. An item that reads nothing is an error on its token, so the loop always ends. */
+    protected inline fun repeated(
+        stop: () -> Boolean,
+        problem: String? = null,
+        item: () -> Unit,
+    ) {
+        while (!stop() && !b.eof()) {
+            val before = b.currentOffset
+            item()
+            if (b.currentOffset == before) {
+                b.error(problem ?: "Unexpected '${b.tokenText}'")
+                advance()
+            }
+        }
+    }
+
+    /** Reads the current name as the keyword it is at this place. */
+    protected fun soft(type: IElementType? = softKeyword) {
+        b.tokenType // skips the trivia: the remap must hit the token itself
+        type?.let(b::remapCurrentToken)
+        advance()
+    }
+
+    /** The raw step of the [n]th significant token after the current one. */
+    protected fun stepOf(n: Int): Int? {
+        b.tokenType
+        var step = 0
+        var left = n
+        while (b.rawLookup(step) != null) {
+            if (!isTrivia(step) && left-- == 0) return step
+            step++
+        }
+        return null
+    }
+
+    protected fun tooDeep(): Boolean {
+        if (depth < maxDepth) return false
+        b.error("too deeply nested")
+        advance()
+        return true
+    }
+}

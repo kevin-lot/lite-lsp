@@ -10,11 +10,8 @@ import com.intellij.icons.AllIcons
 import com.intellij.lang.ASTNode
 import com.intellij.lang.Language
 import com.intellij.lang.LanguageParserDefinitions
-import com.intellij.lang.PsiBuilder
-import com.intellij.lang.PsiParser
 import com.intellij.lang.html.HTMLLanguage
 import com.intellij.lexer.Lexer
-import com.intellij.lexer.LexerBase
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors
 import com.intellij.openapi.editor.colors.EditorColorsScheme
 import com.intellij.openapi.editor.colors.TextAttributesKey
@@ -49,6 +46,8 @@ import com.intellij.psi.tree.TokenSet
 import javax.swing.Icon
 import me.kevinlot.lite.core.LiteFile
 import me.kevinlot.lite.core.LiteHighlighterFactory
+import me.kevinlot.lite.core.LiteLexer
+import me.kevinlot.lite.core.LiteParser
 import me.kevinlot.lite.core.LiteParserDefinition
 
 /** The HTML between the template syntax keeps the colors of HTML. */
@@ -118,7 +117,7 @@ class AngularHighlighterFactory : LiteHighlighterFactory(
 )
 
 /** HTML until `{{` or a block keyword; the state says what the template syntax expects next. */
-class AngularLexer : LexerBase() {
+class AngularLexer : LiteLexer() {
     private companion object {
         const val BLOCK = 2
         const val DEFER = 4
@@ -135,86 +134,12 @@ class AngularLexer : LexerBase() {
         val HEADERS = mapOf(DEFER_HEADER to AngularTokens.TRIGGERS, HEADER to AngularTokens.HEADER, LOOP_HEADER to AngularTokens.LOOP)
     }
 
-    private var buffer: CharSequence = ""
     private var text = ""
-    private var end = 0
-    private var start = 0
-    private var stop = 0
     private var state = TEXT
-    private var next = TEXT
-    private var type: IElementType? = null
 
-    override fun advance() {
-        start = stop
-        state = next
-        type = null
-        if (start < end) lex()
-    }
-
-    override fun getBufferEnd(): Int = end
-
-    override fun getBufferSequence(): CharSequence = buffer
-
-    override fun getState(): Int = state
-
-    override fun getTokenEnd(): Int = stop
-
-    override fun getTokenStart(): Int = start
-
-    override fun getTokenType(): IElementType? = type
-
-    override fun start(
-        buffer: CharSequence,
-        startOffset: Int,
-        endOffset: Int,
-        initialState: Int,
-    ) {
-        this.buffer = buffer
-        text = buffer.toString()
-        end = endOffset
-        stop = startOffset
-        next = initialState
-        advance()
-    }
-
-    private fun blanks(): Int = (start until end).firstOrNull { !text[it].isWhitespace() } ?: end
-
-    private fun content() {
-        val keyword = keywordAt(start)
-        when {
-            text.startsWith("{{", start) -> token(AngularTokens.BRACES, start + 2, INTERPOLATION)
-            keyword != null -> {
-                token(
-                    AngularTokens.KEYWORD,
-                    start + keyword.length,
-                    when (keyword) {
-                        "@let" -> LET
-                        "@for" -> LOOP
-                        in DEFERRED -> DEFER
-                        else -> BLOCK
-                    },
-                )
-            }
-            else -> {
-                token(
-                    AngularTokens.CONTENT,
-                    (start + 1 until end).firstOrNull { text.startsWith("{{", it) || keywordAt(it) != null } ?: end,
-                    TEXT,
-                )
-            }
-        }
-    }
-
-    private fun keywordAt(at: Int): String? {
-        if (text[at] != '@' || text.getOrNull(at - 1)?.let { it.isLetterOrDigit() || it == '@' } == true) return null
-        return AngularSyntax.KEYWORD
-            .matchAt(text, at)
-            ?.value
-    }
-
-    private fun lex() {
+    override fun next(): IElementType {
         val c = text[start]
-        when (state) {
+        return when (state) {
             INTERPOLATION -> {
                 when {
                     text.startsWith("}}", start) -> token(AngularTokens.BRACES, start + 2, TEXT)
@@ -251,32 +176,67 @@ class AngularLexer : LexerBase() {
         }
     }
 
+    override fun reset(initialState: Int) {
+        text = buf.toString()
+        state = initialState
+    }
+
+    override fun stateHere() = state
+
+    private fun blanks(): Int = (start until end).firstOrNull { !text[it].isWhitespace() } ?: end
+
+    private fun content(): IElementType {
+        val keyword = keywordAt(start)
+        return when {
+            text.startsWith("{{", start) -> token(AngularTokens.BRACES, start + 2, INTERPOLATION)
+            keyword != null -> {
+                token(
+                    AngularTokens.KEYWORD,
+                    start + keyword.length,
+                    when (keyword) {
+                        "@let" -> LET
+                        "@for" -> LOOP
+                        in DEFERRED -> DEFER
+                        else -> BLOCK
+                    },
+                )
+            }
+            else -> {
+                token(
+                    AngularTokens.CONTENT,
+                    (start + 1 until end).firstOrNull { text.startsWith("{{", it) || keywordAt(it) != null } ?: end,
+                    TEXT,
+                )
+            }
+        }
+    }
+
+    private fun keywordAt(at: Int): String? {
+        if (text[at] != '@' || text.getOrNull(at - 1)?.let { it.isLetterOrDigit() || it == '@' } == true) return null
+        return AngularSyntax.KEYWORD
+            .matchAt(text, at)
+            ?.value
+    }
+
     private fun token(
         type: IElementType,
         stop: Int,
         next: Int,
-    ) {
-        this.type = type
-        this.stop = stop.coerceIn(start + 1, end)
-        this.next = next
+    ): IElementType {
+        pos = stop.coerceIn(start + 1, end)
+        state = next
+        return type
     }
 }
 
-class AngularParser : PsiParser {
-    override fun parse(
-        root: IElementType,
-        builder: PsiBuilder,
-    ): ASTNode {
-        val file = builder.mark()
-        while (!builder.eof()) {
-            val fragment = builder
-                .takeIf { it.tokenType in AngularTokens.FRAGMENTS }
-                ?.mark()
-            builder.advanceLexer()
-            fragment?.done(AngularTokens.FRAGMENT)
+class AngularParser : LiteParser() {
+    override fun file() {
+        while (!b.eof()) {
+            when (b.tokenType) {
+                in AngularTokens.FRAGMENTS -> leaf(AngularTokens.FRAGMENT)
+                else -> advance()
+            }
         }
-        file.done(root)
-        return builder.treeBuilt
     }
 }
 

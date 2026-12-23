@@ -210,14 +210,9 @@ object Yaml : Format(
                 return token(Cat.TEXT)
             }
 
-            override fun start(
-                buffer: CharSequence,
-                startOffset: Int,
-                endOffset: Int,
-                initialState: Int,
-            ) {
-                header.reset(buffer)
-                super.start(buffer, startOffset, endOffset, initialState)
+            override fun reset(initialState: Int) {
+                header.reset(buf)
+                super.reset(initialState)
             }
 
             /** The end of the block scalar that starts at this line, when the line before has its header. */

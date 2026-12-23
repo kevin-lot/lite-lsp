@@ -84,21 +84,16 @@ class JinjaLexer(
         return token(category)
     }
 
-    override fun start(
-        buffer: CharSequence,
-        startOffset: Int,
-        endOffset: Int,
-        initialState: Int,
-    ) {
+    override fun reset(initialState: Int) {
         hostRules = host
             ?.rules
             .orEmpty()
-            .map { BoundRule(it, buffer) }
-        tagRules = TAG_RULES.map { BoundRule(it, buffer) }
+            .map { BoundRule(it, buf) }
+        tagRules = TAG_RULES.map { BoundRule(it, buf) }
         tags = JinjaTags
-            .of(buffer)
+            .of(buf)
             .associateByTo(TreeMap()) { it.range.first }
-        super.start(buffer, startOffset, endOffset, initialState)
+        super.reset(initialState)
     }
 
     private fun tagToken(
