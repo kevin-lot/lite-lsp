@@ -31,10 +31,9 @@ class RsHighlightingTest : BasePlatformTestCase() {
             .listFiles { f -> f.extension == "rs" }!!
             .sortedBy { it.name }
         highlightAndResolve(files.first())
-        val slowest = files
-            .map { it.name to highlightAndResolve(it) }
-            .maxBy { it.second }
-        assertTrue("too slow: ${slowest.first} in ${slowest.second} ms", slowest.second < MAX_MS)
+        val times = files.associate { it.name to highlightAndResolve(it) }
+        val (name, millis) = times.maxBy { it.value }
+        assertTrue("too slow: $name in $millis ms", millis < MAX_MS)
     }
 
     /** Highlights [file] and resolves every reference in it; returns the CPU time of this thread, in milliseconds. */

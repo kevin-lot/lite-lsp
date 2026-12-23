@@ -57,7 +57,7 @@ object NameResolver {
 
     private val MACROS_KEY = Key.create<CachedValue<Map<String, List<RsNamedElement>>>>("lite.rs.macros")
 
-    private val VISITING = ThreadLocal.withInitial { HashSet<Pair<PsiElement, String>>() }
+    private val VISITING = ThreadLocal.withInitial { HashSet<Lookup>() }
 
     // the scopes whose glob prefixes are being resolved, on this thread
     private val GLOB_PREFIXES = ThreadLocal.withInitial { HashSet<PsiElement>() }
@@ -231,7 +231,7 @@ object NameResolver {
     ): List<PsiElement> {
         val memo = ModuleTree.cached(mod, SCOPE_KEY) { ConcurrentHashMap() }
         memo[name]?.let { return it }
-        val key = mod to name
+        val key = Lookup(mod, name)
         val visiting = VISITING.get()
         if (!visiting.add(key)) return emptyList()
         try {
@@ -703,6 +703,12 @@ object NameResolver {
             }
         }
     }
+
+    /** The search of [name] in the module [mod]. */
+    private data class Lookup(
+        val mod: PsiElement,
+        val name: String,
+    )
 
     /** The items and imports of a module by the name they bind, and its glob imports. */
     private class ModIndex(

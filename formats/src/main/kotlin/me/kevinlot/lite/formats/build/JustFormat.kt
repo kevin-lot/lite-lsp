@@ -22,6 +22,7 @@ import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.ScriptRules
 import me.kevinlot.lite.formats.Scripts
+import me.kevinlot.lite.formats.Substitution
 import me.kevinlot.lite.formats.group
 import me.kevinlot.lite.formats.infra.lineEnd
 import me.kevinlot.lite.formats.range
@@ -86,7 +87,10 @@ object Just : Format(
         private val prefix = Regex("""[@-]*""")
 
         /** just writes the value of an interpolation into the line before the shell reads it. */
-        override val substitutions = listOf(Regex("""\{\{\{\{""") to "{{", Regex("""\{\{.*?}}""") to Scripts.PLACEHOLDER)
+        override val substitutions = listOf(
+            Substitution(Regex("""\{\{\{\{"""), "{{"),
+            Substitution(Regex("""\{\{.*?}}"""), Scripts.PLACEHOLDER),
+        )
 
         /**
          * Without the indentation, the `@` / `-` in front of a line, and the `#!` line; none when that line names another interpreter.

@@ -9,6 +9,7 @@ import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.implementations
 import me.kevinlot.lite.rust.psi.RsElementTypes
 import me.kevinlot.lite.rust.psi.RsImplItem
@@ -105,7 +106,7 @@ class RsInheritanceTest : BasePlatformTestCase() {
 
     @Test
     fun `function missing from the trait resolves to nothing`() {
-        resolve.none("src/lib.rs" to "trait Tr { fn run(&self); } struct S; impl Tr for S { fn <ref>walk(&self) {} }")
+        resolve.none(TestFile("src/lib.rs", "trait Tr { fn run(&self); } struct S; impl Tr for S { fn <ref>walk(&self) {} }"))
     }
 
     @Test
@@ -193,43 +194,50 @@ class RsInheritanceTest : BasePlatformTestCase() {
 
     @Test
     fun `implementing const points to the trait const`() {
-        resolve.check("src/lib.rs" to "trait Tr { const <def>N: u8; fn N() {} } struct S; impl Tr for S { const <ref>N: u8 = 1; }")
+        resolve.check(TestFile("src/lib.rs", "trait Tr { const <def>N: u8; fn N() {} } struct S; impl Tr for S { const <ref>N: u8 = 1; }"))
     }
 
     @Test
     fun `implementing function of a generic trait`() {
         resolve.check(
-            "src/lib.rs" to
+            TestFile(
+                "src/lib.rs",
                 "trait Tr<T> { fn <def>get(&self) -> T; } struct W<T>(T); impl<T> Tr<T> for W<T> { fn <ref>get(&self) -> T { todo!() } }",
+            ),
         )
     }
 
     @Test
     fun `implementing function points to the trait function`() {
         resolve.check(
-            "src/lib.rs" to "mod api; mod imp;",
-            "src/api.rs" to "pub trait Shape { fn <def>area(&self); }",
-            "src/imp.rs" to "use crate::api::Shape; struct S; impl Shape for S { fn <ref>area(&self) {} }",
+            TestFile("src/lib.rs", "mod api; mod imp;"),
+            TestFile("src/api.rs", "pub trait Shape { fn <def>area(&self); }"),
+            TestFile("src/imp.rs", "use crate::api::Shape; struct S; impl Shape for S { fn <ref>area(&self) {} }"),
         )
     }
 
     @Test
     fun `implementing function through an aliased trait`() {
         resolve.check(
-            "src/lib.rs" to
+            TestFile(
+                "src/lib.rs",
                 "mod m { pub trait Tr { fn <def>run(&self); } } use m::Tr as Other; struct S; impl Other for S { fn <ref>run(&self) {} }",
+            ),
         )
     }
 
     @Test
     fun `implementing type points to the trait type`() {
-        resolve.check("src/lib.rs" to "trait Tr { type <def>Out; } struct S; impl Tr for S { type <ref>Out = u8; }")
+        resolve.check(TestFile("src/lib.rs", "trait Tr { type <def>Out; } struct S; impl Tr for S { type <ref>Out = u8; }"))
     }
 
     @Test
     fun `inherent function has no reference to the trait function`() {
         resolve.noReference(
-            "src/lib.rs" to "trait Tr { fn run(&self); } struct S; impl S { fn <ref>run(&self) {} } impl Tr for S { fn run(&self) {} }",
+            TestFile(
+                "src/lib.rs",
+                "trait Tr { fn run(&self); } struct S; impl S { fn <ref>run(&self) {} } impl Tr for S { fn run(&self) {} }",
+            ),
         )
     }
 
@@ -305,7 +313,7 @@ class RsInheritanceTest : BasePlatformTestCase() {
 
     @Test
     fun `trait function has no reference`() {
-        resolve.noReference("src/lib.rs" to "trait A { fn run(&self); } trait B: A { fn <ref>run(&self); }")
+        resolve.noReference(TestFile("src/lib.rs", "trait A { fn run(&self); } trait B: A { fn <ref>run(&self); }"))
     }
 
     @Test

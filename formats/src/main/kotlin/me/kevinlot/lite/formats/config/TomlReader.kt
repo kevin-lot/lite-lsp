@@ -12,7 +12,7 @@ internal sealed class TomlValue {
     ) : TomlValue()
 
     class Table(
-        val entries: List<Pair<List<TomlKey>, TomlValue>>,
+        val entries: List<TomlEntry>,
     ) : TomlValue()
 
     class Text(
@@ -27,7 +27,7 @@ internal data class TomlKey(
     val range: TextRange,
 )
 
-/** A value with its whole path: table header, dotted key and inline tables together. */
+/** A value with its path: the whole one (table header, dotted key and inline tables) out of the reader, that of the key in a table. */
 internal class TomlEntry(
     val path: List<TomlKey>,
     val value: TomlValue,
@@ -50,7 +50,7 @@ internal class TomlReader(
             val start = at
             when {
                 text[at] == '[' -> table = header()
-                else -> entry()?.let { (path, value) -> flatten(table + path, value, out) }
+                else -> entry()?.let { flatten(table + it.path, it.value, out) }
             }
             if (at == start) line()
         }
@@ -76,13 +76,13 @@ internal class TomlReader(
         skip(" \t\r\n")
     }
 
-    private fun entry(): Pair<List<TomlKey>, TomlValue>? {
+    private fun entry(): TomlEntry? {
         val keys = keys().ifEmpty { return null }
         spaces()
         if (text.getOrNull(at) != '=') return null
         at++
         spaces()
-        return keys to value()
+        return TomlEntry(keys, value())
     }
 
     private fun flatten(
@@ -97,7 +97,7 @@ internal class TomlReader(
         if (value.entries.isEmpty()) out += TomlEntry(path, value)
         value
             .entries
-            .forEach { (keys, inner) -> flatten(path + keys, inner, out) }
+            .forEach { flatten(path + it.path, it.value, out) }
     }
 
     private fun header(): List<TomlKey> {
@@ -192,7 +192,7 @@ internal class TomlReader(
 
     private fun table(): TomlValue {
         at++
-        val entries = mutableListOf<Pair<List<TomlKey>, TomlValue>>()
+        val entries = mutableListOf<TomlEntry>()
         while (true) {
             separators()
             if (at >= text.length) return TomlValue.Table(entries)

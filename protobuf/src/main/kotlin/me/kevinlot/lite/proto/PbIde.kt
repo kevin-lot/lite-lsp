@@ -1,5 +1,6 @@
 package me.kevinlot.lite.proto
 
+import com.intellij.lang.BracePair
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.refactoring.NamesValidator
@@ -25,10 +26,10 @@ import me.kevinlot.lite.proto.parser.PbTypes as E
 import me.kevinlot.lite.proto.upstream.ProtoTokenTypes as T
 
 class PbBraceMatcher : LiteBraceMatcher(
-    Triple(T.LBRACE, T.RBRACE, true),
-    Triple(T.LBRACK, T.RBRACK, false),
-    Triple(T.LPAREN, T.RPAREN, false),
-    Triple(T.LT, T.GT, false),
+    BracePair(T.LBRACE, T.RBRACE, true),
+    BracePair(T.LBRACK, T.RBRACK, false),
+    BracePair(T.LPAREN, T.RPAREN, false),
+    BracePair(T.LT, T.GT, false),
 )
 
 class PbCommenter : LiteCStyleCommenter()

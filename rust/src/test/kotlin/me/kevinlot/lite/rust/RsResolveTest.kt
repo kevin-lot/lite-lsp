@@ -5,6 +5,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.lang.management.ManagementFactory
 import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.RsPath
 import org.junit.Test
@@ -173,14 +174,14 @@ class RsResolveTest : BasePlatformTestCase() {
     fun `method through reference`() = one("""struct S; impl S { fn <def>m(&self) {} } fn f(s: &S) { s.<ref>m(); }""")
 
     @Test
-    fun `mod declaration to file`() = check("src/lib.rs" to """mod <ref>util;""", "src/util.rs" to """<def>pub fn x() {}""")
+    fun `mod declaration to file`() = check(TestFile("src/lib.rs", """mod <ref>util;"""), TestFile("src/util.rs", """<def>pub fn x() {}"""))
 
     @Test
     fun `mod rs and super from nested file`() {
         check(
-            "src/lib.rs" to """mod net; pub fn <def>root_fn() {}""",
-            "src/net/mod.rs" to """mod tcp;""",
-            "src/net/tcp.rs" to """fn f() { crate::<ref>root_fn(); }""",
+            TestFile("src/lib.rs", """mod net; pub fn <def>root_fn() {}"""),
+            TestFile("src/net/mod.rs", """mod tcp;"""),
+            TestFile("src/net/tcp.rs", """fn f() { crate::<ref>root_fn(); }"""),
         )
     }
 
@@ -189,7 +190,10 @@ class RsResolveTest : BasePlatformTestCase() {
 
     @Test
     fun `path into other file`() {
-        check("src/lib.rs" to """mod util; fn f() { util::<ref>helper(); }""", "src/util.rs" to """pub fn <def>helper() {}""")
+        check(
+            TestFile("src/lib.rs", """mod util; fn f() { util::<ref>helper(); }"""),
+            TestFile("src/util.rs", """pub fn <def>helper() {}"""),
+        )
     }
 
     @Test
@@ -236,9 +240,9 @@ class RsResolveTest : BasePlatformTestCase() {
     @Test
     fun `where clause bound`() = one("""trait Speak { fn <def>speak(&self); } fn f<T>(t: &T) where T: Speak { t.<ref>speak(); }""")
 
-    private fun check(vararg files: Pair<String, String>) = resolve.check(*files)
+    private fun check(vararg files: TestFile) = resolve.check(*files)
 
-    private fun one(code: String) = check("src/lib.rs" to code)
+    private fun one(code: String) = check(TestFile("src/lib.rs", code))
 
-    private fun unresolved(code: String) = resolve.none("src/lib.rs" to code)
+    private fun unresolved(code: String) = resolve.none(TestFile("src/lib.rs", code))
 }

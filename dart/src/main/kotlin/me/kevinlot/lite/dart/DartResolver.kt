@@ -11,6 +11,12 @@ import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
 
+/** What a name leads to: [element], and the type [owner] that it is a member of. */
+data class DartMember(
+    val element: PsiElement,
+    val owner: DartType?,
+)
+
 /**
  * Dart name resolution: locals and patterns, parameters, members (inherited ones included), top-level names of the library, of its imports
  * and of what they export. Members of `a.b` come from the type of `a`: written, or read from its initializer.
@@ -127,15 +133,15 @@ object DartResolver {
         type: DartType,
         name: String,
         seen: MutableSet<PsiElement> = HashSet(),
-    ): List<Pair<PsiElement, DartType?>> {
+    ): List<DartMember> {
         if (!seen.add(type.declaration)) return emptyList()
         if (type.isRecord)
-            DartPatterns.recordField(type, name)?.let { return listOf(it to type) }
+            DartPatterns.recordField(type, name)?.let { return listOf(DartMember(it, type)) }
         val own = declaredMembers(type.declaration).filter { it.text == name }
         // a class may declare the setter alone and inherit the getter (`List.first`)
-        if (own.any { !it.declaration.isA(T.SETTER_DECLARATION) }) return own.map { it to type }
+        if (own.any { !it.declaration.isA(T.SETTER_DECLARATION) }) return own.map { DartMember(it, type) }
         return (
-            own.map { it to type }
+            own.map { DartMember(it, type) }
             + DartTypes.supertypes(type).firstNotNullOfOrNull { parent -> members(parent, name, seen).ifEmpty { null } }.orEmpty()
         )
     }
@@ -153,7 +159,7 @@ object DartResolver {
                     RESOLVED,
                 ) {
                     val resolved = targets(ref)
-                        .map { it.first }
+                        .map { it.element }
                         .distinct()
                     val found = DartLocalizations.entries(ref, resolved)
                     CachedValueProvider.Result.create(found, PsiModificationTracker.MODIFICATION_COUNT)
@@ -168,22 +174,22 @@ object DartResolver {
     fun resolveFirst(expression: PsiElement?): PsiElement? = lastName(expression)?.let(::resolve)?.firstOrNull()
 
     /** What [ref] names, each with the type it is a member of (whose type arguments give its own type). */
-    fun targets(ref: DartRef): List<Pair<PsiElement, DartType?>> {
+    fun targets(ref: DartRef): List<DartMember> {
         val name = ref.referencedName
         val file = ref.containingFile as? DartFile ?: return emptyList()
         if (ref.isA(T.PARAMETER_NAME_REFERENCE_EXPRESSION)) {
             return namedParameters(ref)
                 .filter { it.text == name }
-                .map { parameterTarget(it) to null }
+                .map { DartMember(parameterTarget(it), null) }
         }
-        if (ref.isA(T.LIBRARY_COMPONENT_REFERENCE_EXPRESSION)) return shown(ref, file, name).map { it to null }
+        if (ref.isA(T.LIBRARY_COMPONENT_REFERENCE_EXPRESSION)) return shown(ref, file, name).map { DartMember(it, null) }
         if (ref.parent.isA(T.FIELD_FORMAL_PARAMETER)) return formalField(ref, name)
         if (ref.parent.isA(T.PATTERN_FIELD)) {
             val field = DartPatterns.target(ref.parent)
             return listOfNotNull(field)
         }
         constructorName(ref)?.let { type -> return members(type, name) }
-        val receiver = receiverOf(ref) ?: return lexical(ref, name, file).map { it to null }
+        val receiver = receiverOf(ref) ?: return lexical(ref, name, file).map { DartMember(it, null) }
         return memberOf(receiver, ref, name, file)
     }
 
@@ -226,7 +232,7 @@ object DartResolver {
         file: DartFile,
         name: String,
         type: DartType?,
-    ): List<Pair<PsiElement, DartType?>> {
+    ): List<DartMember> {
         val library = DartLibraries.library(file)
         val definingFile = library.first()
         val imports = DartLibraries
@@ -241,14 +247,16 @@ object DartResolver {
         val specific = applied.filter { (_, own) ->
             applied.none { (_, other) -> DartTypes.isMoreSpecific(other.declaration, own.declaration) }
         }
-        return specific.ifEmpty { found.map { it.first to null } }
+        return specific
+            .map { (member, own) -> DartMember(member, own) }
+            .ifEmpty { found.map { (member, _) -> DartMember(member, null) } }
     }
 
     /** `this.x` of a constructor: the field; `super.x`: the parameter of the constructor of the superclass, else its field. */
     private fun formalField(
         ref: DartRef,
         name: String,
-    ): List<Pair<PsiElement, DartType?>> {
+    ): List<DartMember> {
         val owner = enclosingType(ref) ?: return emptyList()
         if (ref.parent.child(T.THIS) != null) return members(owner, name)
         val parents = DartTypes.supertypes(owner)
@@ -258,7 +266,7 @@ object DartResolver {
             .filter { it.text == name }
             .map(::parameterTarget)
         return inherited
-            .map { it to null }
+            .map { DartMember(it, null) }
             .ifEmpty { parents.flatMap { members(it, name) } }
     }
 
@@ -297,7 +305,7 @@ object DartResolver {
                 T.EXTENSION_DECLARATION -> {
                     declaredMembers(scope).filter { it.text == name }.ifEmpty { onType(scope, name) } + typeParameters(scope, name)
                 }
-                in CLASSES -> typeParameters(scope, name).ifEmpty { members(DartType(scope), name).map { it.first } }
+                in CLASSES -> typeParameters(scope, name).ifEmpty { members(DartType(scope), name).map { it.element } }
                 T.FUNCTION_TYPE_ALIAS -> typeParameters(scope, name)
                 else -> emptyList()
             }.filter { it != ref }
@@ -327,12 +335,12 @@ object DartResolver {
         ref: DartRef,
         name: String,
         file: DartFile,
-    ): List<Pair<PsiElement, DartType?>> {
+    ): List<DartMember> {
         val prefix = (receiver as? DartRef)
             ?.takeIf { it.isName }
             ?.let(::resolve)
             ?.firstOrNull { it.parent.isA(T.IMPORT_STATEMENT) }
-        if (prefix != null) return DartLibraries.imported(file, name, prefix.text).map { it to null }
+        if (prefix != null) return DartLibraries.imported(file, name, prefix.text).map { DartMember(it, null) }
         val type = DartTypes.of(receiver)
         return type
             ?.let { members(it, name) }
@@ -359,7 +367,7 @@ object DartResolver {
         val onType = extension.child(T.TYPE)
         return DartTypes
             .resolve(onType, emptyMap())
-            ?.let { members(it, name).map { member -> member.first } }
+            ?.let { members(it, name).map { member -> member.element } }
             .orEmpty()
     }
 

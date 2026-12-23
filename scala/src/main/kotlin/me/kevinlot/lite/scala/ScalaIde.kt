@@ -1,5 +1,6 @@
 package me.kevinlot.lite.scala
 
+import com.intellij.lang.BracePair
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lexer.Lexer
@@ -25,9 +26,9 @@ import me.kevinlot.lite.scala.ScalaElementTypes as E
 import me.kevinlot.lite.scala.ScalaTokens as T
 
 class ScalaBraceMatcher : LiteBraceMatcher(
-    Triple(T.LBRACE, T.RBRACE, true),
-    Triple(T.LPAREN, T.RPAREN, false),
-    Triple(T.LBRACKET, T.RBRACKET, false),
+    BracePair(T.LBRACE, T.RBRACE, true),
+    BracePair(T.LPAREN, T.RPAREN, false),
+    BracePair(T.LBRACKET, T.RBRACKET, false),
 )
 
 class ScalaCommenter : LiteCStyleCommenter()

@@ -6,6 +6,7 @@ import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.kotlin.gradle.GradleProjects
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -82,8 +83,8 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `explicit import`() {
         check(
-            "src/lib/Lib.kt" to "package lib\nclass <def>Thing",
-            "src/app/Main.kt" to "package app\nimport lib.Thing\nfun f(t: <ref>Thing) {}",
+            TestFile("src/lib/Lib.kt", "package lib\nclass <def>Thing"),
+            TestFile("src/app/Main.kt", "package app\nimport lib.Thing\nfun f(t: <ref>Thing) {}"),
         )
     }
 
@@ -130,8 +131,8 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `fully qualified call`() {
         check(
-            "src/lib/Lib.kt" to "package lib\nobject Tools { fun <def>run() {} }",
-            "src/app/Main.kt" to "package app\nfun f() = lib.Tools.<ref>run()",
+            TestFile("src/lib/Lib.kt", "package lib\nobject Tools { fun <def>run() {} }"),
+            TestFile("src/app/Main.kt", "package app\nfun f() = lib.Tools.<ref>run()"),
         )
     }
 
@@ -171,22 +172,25 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `import alias`() {
         check(
-            "src/lib/Lib.kt" to "package lib\nclass <def>Thing",
-            "src/app/Main.kt" to "package app\nimport lib.Thing as T\nfun f(t: <ref>T) {}",
+            TestFile("src/lib/Lib.kt", "package lib\nclass <def>Thing"),
+            TestFile("src/app/Main.kt", "package app\nimport lib.Thing as T\nfun f(t: <ref>T) {}"),
         )
     }
 
     @Test
     fun `import middle segment`() {
         check(
-            "src/j/Outer.java" to "package j; public class <def>Outer { public static class Inner {} }",
-            "src/app/Main.kt" to "package app\nimport j . <ref>Outer.Inner",
+            TestFile("src/j/Outer.java", "package j; public class <def>Outer { public static class Inner {} }"),
+            TestFile("src/app/Main.kt", "package app\nimport j . <ref>Outer.Inner"),
         )
     }
 
     @Test
     fun `import segment`() {
-        check("src/lib/Lib.kt" to "package lib\nclass <def>Thing", "src/app/Main.kt" to "package app\nimport lib.<ref>Thing")
+        check(
+            TestFile("src/lib/Lib.kt", "package lib\nclass <def>Thing"),
+            TestFile("src/app/Main.kt", "package app\nimport lib.<ref>Thing"),
+        )
     }
 
     @Test
@@ -204,16 +208,16 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `java class from kotlin`() {
         check(
-            "src/j/Person.java" to "package j; public class <def>Person { public String getName() { return \"\"; } }",
-            "src/app/Main.kt" to "package app\nimport j.Person\nfun f(p: <ref>Person) {}",
+            TestFile("src/j/Person.java", "package j; public class <def>Person { public String getName() { return \"\"; } }"),
+            TestFile("src/app/Main.kt", "package app\nimport j.Person\nfun f(p: <ref>Person) {}"),
         )
     }
 
     @Test
     fun `java getter as property`() {
         check(
-            "src/j/Person.java" to "package j; public class Person { public String <def>getName() { return \"\"; } }",
-            "src/app/Main.kt" to "package app\nimport j.Person\nfun f(p: Person) = p.<ref>name",
+            TestFile("src/j/Person.java", "package j; public class Person { public String <def>getName() { return \"\"; } }"),
+            TestFile("src/app/Main.kt", "package app\nimport j.Person\nfun f(p: Person) = p.<ref>name"),
         )
     }
 
@@ -223,8 +227,8 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `java static member`() {
         check(
-            "src/j/Util.java" to "package j; public class Util { public static int <def>twice(int x) { return 2 * x; } }",
-            "src/app/Main.kt" to "package app\nimport j.Util\nfun f() = Util.<ref>twice(2)",
+            TestFile("src/j/Util.java", "package j; public class Util { public static int <def>twice(int x) { return 2 * x; } }"),
+            TestFile("src/app/Main.kt", "package app\nimport j.Util\nfun f() = Util.<ref>twice(2)"),
         )
     }
 
@@ -367,7 +371,7 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
 
     @Test
     fun `same package other file`() {
-        check("src/a/Util.kt" to "package a\nfun <def>helper() {}", "src/a/Main.kt" to "package a\nfun f() = <ref>helper()")
+        check(TestFile("src/a/Util.kt", "package a\nfun <def>helper() {}"), TestFile("src/a/Main.kt", "package a\nfun f() = <ref>helper()"))
     }
 
     @Test
@@ -429,8 +433,8 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `star import`() {
         check(
-            "src/lib/Lib.kt" to "package lib\nfun <def>tool() {}",
-            "src/app/Main.kt" to "package app\nimport lib.*\nfun f() = <ref>tool()",
+            TestFile("src/lib/Lib.kt", "package lib\nfun <def>tool() {}"),
+            TestFile("src/app/Main.kt", "package app\nimport lib.*\nfun f() = <ref>tool()"),
         )
     }
 
@@ -501,7 +505,7 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `unresolved`() = unresolved("fun f() = <ref>nope()")
 
-    private fun check(vararg files: Pair<String, String>) = resolve.check(*files)
+    private fun check(vararg files: TestFile) = resolve.check(*files)
 
     /** Java target identified by name (mock JDK has no meaningful offsets for us). */
     private fun java(
@@ -523,7 +527,7 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         assertTrue("got $names", names.any { it.endsWith(expected) })
     }
 
-    private fun one(code: String) = check("src/main.kt" to code)
+    private fun one(code: String) = check(TestFile("src/main.kt", code))
 
     /** Like [one], and the reference has no other target. */
     private fun only(code: String) {
@@ -543,5 +547,5 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
             .map { it.containingFile.virtualFile.path.substringAfter("/src/") }
     }
 
-    private fun unresolved(code: String) = resolve.none("src/main.kt" to code)
+    private fun unresolved(code: String) = resolve.none(TestFile("src/main.kt", code))
 }

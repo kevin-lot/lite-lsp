@@ -6,6 +6,8 @@ import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.xml.XmlAttributeValue
 import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.formats.config.ClassName
 import me.kevinlot.lite.formats.config.DescriptorClassReference
 import me.kevinlot.lite.formats.config.PluginDescriptors
 import org.junit.Test
@@ -15,7 +17,7 @@ import org.junit.runners.JUnit4
 /** IntelliJ plugin descriptors: Ctrl/Cmd+Click to the classes and descriptors they name. */
 @RunWith(JUnit4::class)
 class PluginDescriptorsTest : FmtTestCase() {
-    private val foo = "src/me/x/Foo.java" to "package me.x;\npublic class <def>Foo {}\nclass Second {}"
+    private val foo = TestFile("src/me/x/Foo.java", "package me.x;\npublic class <def>Foo {}\nclass Second {}")
 
     private val resolve
         get() = MarkedResolve(myFixture)
@@ -42,13 +44,13 @@ class PluginDescriptorsTest : FmtTestCase() {
     @Test
     fun `a long package name does not overflow the stack`() {
         val name = "a.".repeat(5_000) + "B"
-        assertEquals(List(5_000) { "a" }.joinToString(".") to listOf("B"), PluginDescriptors.className(name))
+        assertEquals(ClassName(List(5_000) { "a" }.joinToString("."), listOf("B")), PluginDescriptors.className(name))
     }
 
     @Test
     fun `a nested class`() {
         resolve.check(
-            "src/me/x/Outer.java" to "package me.x;\npublic class Outer { public static class <def>Inner {} }",
+            TestFile("src/me/x/Outer.java", "package me.x;\npublic class Outer { public static class <def>Inner {} }"),
             descriptor("<extensions><x implementationClass=\"me.x.Outer\$<ref>Inner\"/></extensions>"),
         )
     }
@@ -56,14 +58,14 @@ class PluginDescriptorsTest : FmtTestCase() {
     @Test
     fun `a platform class has no target and no error`() {
         val text = "<idea-plugin><projectListeners><listener topic=\"com.intellij.openapi.<ref>Unknown\"/></projectListeners></idea-plugin>"
-        resolve.none("META-INF/plugin.xml" to text)
+        resolve.none(TestFile("META-INF/plugin.xml", text))
         myFixture.checkHighlighting()
     }
 
     @Test
     fun `a second class of a file`() {
         resolve.check(
-            "src/me/x/Foo.java" to "package me.x;\npublic class Foo {}\nclass <def>Second {}",
+            TestFile("src/me/x/Foo.java", "package me.x;\npublic class Foo {}\nclass <def>Second {}"),
             descriptor("<extensions><x implementation=\"me.x.<ref>Second\"/></extensions>"),
         )
     }
@@ -72,7 +74,7 @@ class PluginDescriptorsTest : FmtTestCase() {
     fun `an include from the root of the resources`() {
         resolve.toFile(
             "resources/META-INF/lite-rust.xml",
-            "resources/META-INF/lite-rust.xml" to "<idea-plugin/>",
+            TestFile("resources/META-INF/lite-rust.xml", "<idea-plugin/>"),
             descriptor(
                 "<xi:include xmlns:xi=\"http://www.w3.org/2001/XInclude\" href=\"/META-INF/<ref>lite-rust.xml\" "
                 + "xpointer=\"xpointer(/idea-plugin/*)\"/>",
@@ -84,7 +86,7 @@ class PluginDescriptorsTest : FmtTestCase() {
     fun `an optional dependency's config file`() {
         resolve.toFile(
             "terminal/META-INF/lite-terminal.xml",
-            "terminal/META-INF/lite-terminal.xml" to "<idea-plugin/>",
+            TestFile("terminal/META-INF/lite-terminal.xml", "<idea-plugin/>"),
             descriptor("<depends optional=\"true\" config-file=\"<ref>lite-terminal.xml\">org.jetbrains.plugins.terminal</depends>"),
         )
     }
@@ -126,5 +128,5 @@ class PluginDescriptorsTest : FmtTestCase() {
         assertEquals("<idea-plugin><extensions><x implementationClass=\"me.x.Bar\"/></extensions></idea-plugin>", descriptor.text)
     }
 
-    private fun descriptor(body: String) = "META-INF/plugin.xml" to "<idea-plugin>\n$body\n</idea-plugin>"
+    private fun descriptor(body: String) = TestFile("META-INF/plugin.xml", "<idea-plugin>\n$body\n</idea-plugin>")
 }

@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats.data
 
+import me.kevinlot.lite.core.BlockComment
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Format
 import me.kevinlot.lite.formats.R
@@ -11,7 +12,7 @@ object Sql : Format(
     "sql",
 ) {
     override val lineComment = "--"
-    override val blockComment = "/*" to "*/"
+    override val blockComment = BlockComment("/*", "*/")
     override val rules = listOf(
         Rule("""--[^\n]*""", Cat.COMMENT),
         Rule(R.BLOCK, Cat.COMMENT),

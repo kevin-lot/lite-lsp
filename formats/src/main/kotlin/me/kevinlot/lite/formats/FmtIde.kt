@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats
 
+import com.intellij.lang.BracePair
 import com.intellij.lexer.Lexer
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.fileTypes.SyntaxHighlighter
@@ -17,9 +18,9 @@ import me.kevinlot.lite.core.LiteFindUsagesProvider
 open class FmtBraceMatcher(
     format: Format,
 ) : LiteBraceMatcher(
-    Triple(format.token(Cat.LBRACE), format.token(Cat.RBRACE), true),
-    Triple(format.token(Cat.LBRACKET), format.token(Cat.RBRACKET), false),
-    Triple(format.token(Cat.LPAREN), format.token(Cat.RPAREN), false),
+    BracePair(format.token(Cat.LBRACE), format.token(Cat.RBRACE), true),
+    BracePair(format.token(Cat.LBRACKET), format.token(Cat.RBRACKET), false),
+    BracePair(format.token(Cat.LPAREN), format.token(Cat.RPAREN), false),
 )
 
 open class FmtCommenter(

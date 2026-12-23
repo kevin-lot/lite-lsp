@@ -1,5 +1,6 @@
 package me.kevinlot.lite.kotlin.ide
 
+import com.intellij.lang.BracePair
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lexer.Lexer
@@ -31,9 +32,9 @@ import me.kevinlot.lite.kotlin.upstream.lexer.KtTokens
 import me.kevinlot.lite.kotlin.upstream.parser.KtNodeTypes as N
 
 class KtBraceMatcher : LiteBraceMatcher(
-    Triple(KtTokens.LBRACE, KtTokens.RBRACE, true),
-    Triple(KtTokens.LBRACKET, KtTokens.RBRACKET, false),
-    Triple(KtTokens.LPAR, KtTokens.RPAR, false),
+    BracePair(KtTokens.LBRACE, KtTokens.RBRACE, true),
+    BracePair(KtTokens.LBRACKET, KtTokens.RBRACKET, false),
+    BracePair(KtTokens.LPAR, KtTokens.RPAR, false),
 )
 
 class KtCommenter : LiteCStyleCommenter()

@@ -64,7 +64,7 @@ fun moduleDir(
         ?.let { QUOTED.find(it)?.groupValues?.get(1) }
         ?: return null
     val local = resolveHclLiteralPath(fromFile = file, path = source)?.takeIf { it.isDirectory }
-    return local ?: downloadedModuleDir(file = file, name = block.labels.lastOrNull()?.first ?: return null)
+    return local ?: downloadedModuleDir(file = file, name = block.labels.lastOrNull()?.text ?: return null)
 }
 
 // Terragrunt's directory functions are replaced by what they return; `//` only marks the module root inside a source.

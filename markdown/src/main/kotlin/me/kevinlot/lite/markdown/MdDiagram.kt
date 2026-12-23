@@ -129,13 +129,13 @@ internal object MdDiagram {
         box: Box,
         tx: Double,
         ty: Double,
-    ): Pair<Double, Double> {
+    ): Point {
         val dx = tx - box.x
         val dy = ty - box.y
-        if (dx == 0.0 && dy == 0.0) return box.x to box.y
+        if (dx == 0.0 && dy == 0.0) return Point(box.x, box.y)
         // a division by zero gives infinity, which min() then ignores
         val t = min(box.width / 2 / abs(dx), box.height / 2 / abs(dy))
-        return box.x + dx * t to box.y + dy * t
+        return Point(box.x + dx * t, box.y + dy * t)
     }
 
     private fun graph(
@@ -211,7 +211,7 @@ internal object MdDiagram {
                     .takeWhile { it !== edge }
                     .sumOf { labels.getValue(it).height }
                 val stacked = to.y - same.sumOf { labels.getValue(it).height } / 2 + above + label.height / 2
-                val beside = (to.x - to.width / 2 - 8 - label.width / 2 to stacked).takeIf { diagram.horizontal }
+                val beside = Point(to.x - to.width / 2 - 8 - label.width / 2, stacked).takeIf { diagram.horizontal }
                 val from = boxes.getValue(edge.from)
                 val labelAt = 0.75 - 0.3 * same.indexOf(edge) / same.size
                 paintEdge(g, style, edge, from, to, label, labelAt, beside)
@@ -243,7 +243,7 @@ internal object MdDiagram {
         ranks: Map<String, Int>,
         edges: List<DEdge>,
     ): List<List<String>> {
-        val neighbours = (edges.map { it.from to it.to } + edges.map { it.to to it.from }).groupBy({ it.first }, { it.second })
+        val neighbours = (edges.map { Link(it.from, it.to) } + edges.map { Link(it.to, it.from) }).groupBy({ it.from }, { it.to })
         val initial = ranks
             .entries
             .groupBy({ it.value }, { it.key })
@@ -321,7 +321,7 @@ internal object MdDiagram {
         to: Box,
         label: Label,
         along: Double,
-        beside: Pair<Double, Double>?,
+        beside: Point?,
     ) {
         g.color = style.line
         g.stroke = stroke(edge.dashed)
@@ -336,7 +336,7 @@ internal object MdDiagram {
         g.stroke = SOLID
         if (edge.arrow) arrowHead(g, x1, y1, x2, y2)
         if (edge.label.isEmpty()) return
-        val (cx, cy) = beside ?: (to.x to y1 + (y2 - y1) * along)
+        val (cx, cy) = beside ?: Point(to.x, y1 + (y2 - y1) * along)
         g.color = style.background
         g.fill(Rectangle2D.Double(cx - label.width / 2 - 3, cy - label.height / 2 - 1, label.width + 6, label.height + 2))
         g.color = style.foreground
@@ -425,7 +425,7 @@ internal object MdDiagram {
         if (diagram.slices.size > MAX_SLICES) return null
         val total = diagram
             .slices
-            .sumOf { it.second }
+            .sumOf { it.value }
         if (total <= 0.0) return null
         val title = Label(diagram.title, metrics)
         val legend = diagram
@@ -502,7 +502,7 @@ internal object MdDiagram {
         val rank = LinkedHashMap<String, Int>()
         val open = HashSet<String>()
         val done = LinkedHashSet<String>()
-        val forward = ArrayList<Pair<String, String>>()
+        val forward = ArrayList<Link>()
 
         fun visit(id: String) {
             open += id
@@ -510,14 +510,14 @@ internal object MdDiagram {
                 .orEmpty()
                 .filter { it !in open }
                 .forEach { to ->
-                    forward += id to to
+                    forward += Link(id, to)
                     if (to !in done) visit(to)
                 }
             open -= id
             done += id
         }
         ids.forEach { if (it !in done) visit(it) }
-        val incoming = forward.groupBy({ it.second }, { it.first })
+        val incoming = forward.groupBy({ it.to }, { it.from })
         done
             .reversed()
             .forEach { id -> rank[id] = incoming[id].orEmpty().maxOfOrNull { (rank[it] ?: 0) + 1 } ?: 0 }
@@ -551,7 +551,7 @@ internal object MdDiagram {
         fun widestBetween(left: Int): Double {
             return messages
                 .filter { (m, _) -> setOf(index[m.from], index[m.to]) == setOf(left, left + 1) }
-                .maxOfOrNull { it.second.width }
+                .maxOfOrNull { (_, label) -> label.width }
                 ?: 0.0
         }
         val firstCenter = MARGIN + heads.first().width / 2 + 14
@@ -573,7 +573,7 @@ internal object MdDiagram {
         val noteWidth = diagram
             .steps
             .zip(texts)
-            .filter { it.first is Step.Note }
+            .filter { (step, _) -> step is Step.Note }
             .maxOfOrNull { (step, label) -> noteCenter(step as Step.Note, index, centers) + label.width / 2 + 10 }
             ?: 0.0
         val lastEdge = centers.last() + heads.last().width / 2 + 14
@@ -613,6 +613,16 @@ internal object MdDiagram {
     }
 
     /** A node box: [main] runs along the ranks (down, or right when horizontal), [cross] across them. */
+    private data class Link(
+        val from: String,
+        val to: String,
+    )
+
+    private data class Point(
+        val x: Double,
+        val y: Double,
+    )
+
     private class Box(
         val node: DNode,
         val label: Label,

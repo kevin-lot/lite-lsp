@@ -46,11 +46,11 @@ class LiteParserTest : BasePlatformTestCase() {
 
     @Test
     fun `line breaks count in the white space and in the comments, not in a joined line`() {
-        assertEquals(false to false, breaks("a b"))
-        assertEquals(true to true, breaks("a\nb"))
-        assertEquals(true to true, breaks("a # c\n b"))
-        assertEquals(false to false, breaks("a \\\n b"))
-        assertEquals(true to false, breaks("a"))
+        assertEquals(Breaks(false, false), breaks("a b"))
+        assertEquals(Breaks(true, true), breaks("a\nb"))
+        assertEquals(Breaks(true, true), breaks("a # c\n b"))
+        assertEquals(Breaks(false, false), breaks("a \\\n b"))
+        assertEquals(Breaks(true, false), breaks("a"))
     }
 
     @Test
@@ -116,14 +116,13 @@ class LiteParserTest : BasePlatformTestCase() {
         assertEquals(listOf(SOFT, NAME), types)
     }
 
-    /** Whether the line ends after the first token, and whether the second one is on a new line. */
-    private fun breaks(code: String): Pair<Boolean, Boolean> {
-        var found = false to false
+    private fun breaks(code: String): Breaks {
+        var found = Breaks(false, false)
         val parser = object : ToyParser() {
             override fun file() {
                 val before = lineEndsAfter(0)
                 advance()
-                found = before to onNewLine()
+                found = Breaks(before, onNewLine())
                 if (!b.eof()) advance()
             }
         }
@@ -158,6 +157,12 @@ class LiteParserTest : BasePlatformTestCase() {
             return parse(ROOT, builder)
         }
     }
+
+    /** What the parser sees around the first token and the second one. */
+    private data class Breaks(
+        val lineEndsAfterFirst: Boolean,
+        val secondOnNewLine: Boolean,
+    )
 
     /** State 1 in brackets. */
     private class ToyLexer : LiteLexer() {

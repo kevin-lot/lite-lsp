@@ -179,14 +179,20 @@ class ShHeredoc(
     }
 
     /** Each `$NAME` / `${NAME}` of the body with the line holding it; none when the marker is quoted. */
-    private fun variables(): List<Pair<PsiElement, MatchResult>> {
+    private fun variables(): List<Expansion> {
         val marker = child(T.HEREDOC_MARKER_START)?.text ?: return emptyList()
         if (marker.any { it in QUOTES }) return emptyList()
         return generateSequence(firstChild) { it.nextSibling }
             .filter { it.isA(T.HEREDOC_CONTENT) }
-            .flatMap { line -> VAR.findAll(line.text).map { line to it } }
+            .flatMap { line -> VAR.findAll(line.text).map { Expansion(line, it) } }
             .toList()
     }
+
+    /** The [variable] that the [line] of the body expands. */
+    private data class Expansion(
+        val line: PsiElement,
+        val variable: MatchResult,
+    )
 }
 
 /** `source lib.sh`, `. "$(dirname "$0")/lib.sh"`. */

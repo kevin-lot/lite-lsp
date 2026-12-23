@@ -21,10 +21,10 @@ data class HclAttribute(
     val offset: Int,
 )
 
-// `labels` hold each label's text and where it starts; `body` runs from `{` to its `}`.
+// `body` runs from `{` to its `}`.
 data class HclBlock(
     val body: IntRange,
-    val labels: List<Pair<String, Int>>,
+    val labels: List<HclLabel>,
     val type: String,
     val typeOffset: Int,
 )
@@ -34,6 +34,16 @@ data class HclIterator(
     val name: String,
     val offset: Int,
     val scope: IntRange,
+)
+
+data class HclIteratorUse(
+    val offset: Int,
+    val iterator: HclIterator,
+)
+
+data class HclLabel(
+    val offset: Int,
+    val text: String,
 )
 
 class HclFile(
@@ -96,7 +106,7 @@ class HclFile(
     }
 
     // Where each iterator is read, with the innermost one of that name around the place.
-    fun iteratorUses(): List<Pair<Int, HclIterator>> {
+    fun iteratorUses(): List<HclIteratorUse> {
         val iterators = iterators()
         if (iterators.isEmpty()) return emptyList()
         val byName = iterators.groupBy { it.name }
@@ -111,7 +121,7 @@ class HclFile(
                     .filter { use.range.first in it.scope }
                 around
                     .minByOrNull { it.scope.last - it.scope.first }
-                    ?.let { use.range.first to it }
+                    ?.let { HclIteratorUse(use.range.first, it) }
             }
             .toList()
     }
@@ -145,10 +155,10 @@ class HclFile(
         return (open until text.length)
             .asSequence()
             .filter { mask[it] && text[it] in "{}[]()" }
-            .runningFold(-1 to 0) { (_, depth), at -> at to depth + delta(text[at]) }
+            .runningFold(Depth(-1, 0)) { (_, depth), at -> Depth(at, depth + delta(text[at])) }
             .drop(1)
-            .firstOrNull { it.second == 0 }
-            ?.first
+            .firstOrNull { it.depth == 0 }
+            ?.offset
             ?: (text.length - 1)
     }
 
@@ -180,7 +190,10 @@ class HclFile(
                             LABEL
                                 .findAll(group.value)
                                 .mapNotNull { label ->
-                                    (label.groups[1] ?: label.groups[2])?.let { it.value to group.range.first + it.range.first }
+                                    (label.groups[1] ?: label.groups[2])?.let { HclLabel(
+                                        offset = group.range.first + it.range.first,
+                                        text = it.value,
+                                    ) }
                                 }
                                 .toList()
                         }
@@ -196,4 +209,10 @@ class HclFile(
                 }
         }
     }
+
+    // How many brackets are open after the character at `offset`.
+    private data class Depth(
+        val offset: Int,
+        val depth: Int,
+    )
 }

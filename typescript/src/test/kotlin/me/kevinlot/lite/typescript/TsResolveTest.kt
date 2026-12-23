@@ -2,6 +2,7 @@ package me.kevinlot.lite.typescript
 
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
 import me.kevinlot.lite.typescript.psi.TsReferenceExpr
 import org.junit.Test
@@ -14,8 +15,8 @@ class TsResolveTest : TsTestCase() {
     @Test
     fun `ambient module`() {
         check(
-            "types.d.ts" to "declare module 'fsx' { export function <def>read(): string; }",
-            "main.ts" to "import { read } from 'fsx';\n<ref>read();",
+            TestFile("types.d.ts", "declare module 'fsx' { export function <def>read(): string; }"),
+            TestFile("main.ts", "import { read } from 'fsx';\n<ref>read();"),
         )
     }
 
@@ -37,9 +38,9 @@ class TsResolveTest : TsTestCase() {
     fun `bare specifier never above the project`() {
         checkNotIn(
             "outer/node_modules",
-            "outer/node_modules/lib/index.d.ts" to "export function run(): void;",
-            "outer/app/package.json" to "{}",
-            "outer/app/main.ts" to "import { run } from 'lib';\n<ref>run();",
+            TestFile("outer/node_modules/lib/index.d.ts", "export function run(): void;"),
+            TestFile("outer/app/package.json", "{}"),
+            TestFile("outer/app/main.ts", "import { run } from 'lib';\n<ref>run();"),
         )
     }
 
@@ -63,37 +64,43 @@ class TsResolveTest : TsTestCase() {
     @Test
     fun `commonjs exported object member`() {
         check(
-            "util.js" to "module.exports = {\n  <def>plain: function (a) { return a; },\n  value: 42,\n};",
-            "main.js" to "const u = require('./util');\nu.<ref>plain(1);",
+            TestFile("util.js", "module.exports = {\n  <def>plain: function (a) { return a; },\n  value: 42,\n};"),
+            TestFile("main.js", "const u = require('./util');\nu.<ref>plain(1);"),
         )
     }
 
     @Test
     fun `commonjs exported object value`() {
         check(
-            "util.js" to "module.exports = {\n  plain: function (a) { return a; },\n  <def>value: 42,\n};",
-            "main.js" to "const u = require('./util');\nu.<ref>value;",
+            TestFile("util.js", "module.exports = {\n  plain: function (a) { return a; },\n  <def>value: 42,\n};"),
+            TestFile("main.js", "const u = require('./util');\nu.<ref>value;"),
         )
     }
 
     @Test
     fun `commonjs module exports object`() {
         check(
-            "util.js" to "function <def>helper() {}\nmodule.exports = { helper };",
-            "main.js" to "const { helper } = require('./util');\n<ref>helper();",
+            TestFile("util.js", "function <def>helper() {}\nmodule.exports = { helper };"),
+            TestFile("main.js", "const { helper } = require('./util');\n<ref>helper();"),
         )
     }
 
     @Test
     fun `commonjs require`() {
-        check("util.js" to "exports.<def>helper = function () {};", "main.js" to "const u = require('./util');\nu.<ref>helper();")
+        check(
+            TestFile("util.js", "exports.<def>helper = function () {};"),
+            TestFile("main.js", "const u = require('./util');\nu.<ref>helper();"),
+        )
     }
 
     @Test
     fun `cyclic interfaces element`() {
         resolve.none(
-            "lib.d.ts" to lib,
-            "main.ts" to "interface A extends B {}\ninterface B extends A {}\ndeclare const xs: A;\nfor (const x of xs) x.<ref>nope;",
+            TestFile("lib.d.ts", lib),
+            TestFile(
+                "main.ts",
+                "interface A extends B {}\ninterface B extends A {}\ndeclare const xs: A;\nfor (const x of xs) x.<ref>nope;",
+            ),
         )
     }
 
@@ -105,7 +112,9 @@ class TsResolveTest : TsTestCase() {
     }
 
     @Test
-    fun `default import`() = check("util.ts" to "export default function <def>main() {}", "main.ts" to "import m from './util';\n<ref>m();")
+    fun `default import`() {
+        check(TestFile("util.ts", "export default function <def>main() {}"), TestFile("main.ts", "import m from './util';\n<ref>m();"))
+    }
 
     @Test
     fun `destructured member key`() = one("interface P { <def>name: string }\ndeclare const p: P;\nconst { <ref>name: n } = p;")
@@ -122,19 +131,22 @@ class TsResolveTest : TsTestCase() {
     @Test
     fun `es5 prototype method`() {
         check(
-            "queue.js" to "function Queue() {}\nQueue.prototype.<def>push = function (x) {};\nmodule.exports = Queue;",
-            "main.js" to "const Queue = require('./queue');\nconst q = new Queue();\nq.<ref>push(1);",
+            TestFile("queue.js", "function Queue() {}\nQueue.prototype.<def>push = function (x) {};\nmodule.exports = Queue;"),
+            TestFile("main.js", "const Queue = require('./queue');\nconst q = new Queue();\nq.<ref>push(1);"),
         )
     }
 
     @Test
-    fun `es5 this member`() = check("main.js" to "function Counter() {\n  this.<def>count = 0;\n}\nconst c = new Counter();\nc.<ref>count;")
+    fun `es5 this member`() {
+        check(TestFile("main.js", "function Counter() {\n  this.<def>count = 0;\n}\nconst c = new Counter();\nc.<ref>count;"))
+    }
 
     /** @types/node: `import assert from "node:assert/strict"`, `export =` a function merged with a namespace re-exporting aliases. */
     @Test
     fun `export assignment of merged function and namespace`() {
         check(
-            "node.d.ts" to
+            TestFile(
+                "node.d.ts",
                 """
             declare module "assert" {
                 function assert(value: unknown): void;
@@ -150,16 +162,17 @@ class TsResolveTest : TsTestCase() {
             }
             declare module "node:assert/strict" { import strict = require("assert/strict"); export = strict; }
         """,
-            "main.ts" to "import assert from 'node:assert/strict';\nassert.<ref>equal(1, 1);",
+            ),
+            TestFile("main.ts", "import assert from 'node:assert/strict';\nassert.<ref>equal(1, 1);"),
         )
     }
 
     @Test
     fun `export star`() {
         check(
-            "a.ts" to "export class <def>A {}",
-            "lib/index.ts" to "export * from '../a';",
-            "main.ts" to "import { A } from './lib';\n<ref>A;",
+            TestFile("a.ts", "export class <def>A {}"),
+            TestFile("lib/index.ts", "export * from '../a';"),
+            TestFile("main.ts", "import { A } from './lib';\n<ref>A;"),
         )
     }
 
@@ -182,8 +195,8 @@ class TsResolveTest : TsTestCase() {
     @Test
     fun `global variable`() {
         check(
-            "lib.d.ts" to lib.replace("declare var console: { log(", "declare var console: { <def>log("),
-            "main.ts" to "console.<ref>log(1);",
+            TestFile("lib.d.ts", lib.replace("declare var console: { log(", "declare var console: { <def>log(")),
+            TestFile("main.ts", "console.<ref>log(1);"),
         )
     }
 
@@ -191,19 +204,23 @@ class TsResolveTest : TsTestCase() {
     fun `hoisted var`() = one("function f() {\n  if (a) { var <def>v = 1; }\n  return <ref>v;\n}")
 
     @Test
-    fun `import alias`() = check("util.ts" to "export const <def>x = 1;", "main.ts" to "import { x as y } from './util';\n<ref>y;")
+    fun `import alias`() {
+        check(TestFile("util.ts", "export const <def>x = 1;"), TestFile("main.ts", "import { x as y } from './util';\n<ref>y;"))
+    }
 
     @Test
-    fun `import specifier itself`() = check("util.ts" to "export const <def>x = 1;", "main.ts" to "import { <ref>x } from './util';")
+    fun `import specifier itself`() {
+        check(TestFile("util.ts", "export const <def>x = 1;"), TestFile("main.ts", "import { <ref>x } from './util';"))
+    }
 
     @Test
     fun `imported class member`() {
-        check("a.ts" to "export class A { <def>m() {} }", "main.ts" to "import { A } from './a';\nnew A().<ref>m();")
+        check(TestFile("a.ts", "export class A { <def>m() {} }"), TestFile("main.ts", "import { A } from './a';\nnew A().<ref>m();"))
     }
 
     @Test
     fun `inferred return type`() {
-        check("main.js" to "class B { <def>done() {} }\nfunction make() { return new B(); }\nmake().<ref>done();")
+        check(TestFile("main.js", "class B { <def>done() {} }\nfunction make() { return new B(); }\nmake().<ref>done();"))
     }
 
     @Test
@@ -221,29 +238,33 @@ class TsResolveTest : TsTestCase() {
 
     @Test
     fun `javascript this assignment`() {
-        check("main.js" to "class A {\n  constructor() { this.<def>count = 0; }\n  inc() { this.<ref>count++; }\n}")
+        check(TestFile("main.js", "class A {\n  constructor() { this.<def>count = 0; }\n  inc() { this.<ref>count++; }\n}"))
     }
 
     @Test
-    fun `js extension maps to ts`() = check("a.ts" to "export class <def>A {}", "main.ts" to "import { A } from './a.js';\n<ref>A;")
+    fun `js extension maps to ts`() {
+        check(TestFile("a.ts", "export class <def>A {}"), TestFile("main.ts", "import { A } from './a.js';\n<ref>A;"))
+    }
 
     @Test
     fun `jsconfig alias`() {
         check(
-            "src/svc.js" to "export function <def>svc() {}",
-            "jsconfig.json" to "{ \"compilerOptions\": { \"baseUrl\": \".\", \"paths\": { \"@/*\": [\"src/*\"] } } }",
-            "main.js" to "import { svc } from '@/svc';\n<ref>svc();",
+            TestFile("src/svc.js", "export function <def>svc() {}"),
+            TestFile("jsconfig.json", "{ \"compilerOptions\": { \"baseUrl\": \".\", \"paths\": { \"@/*\": [\"src/*\"] } } }"),
+            TestFile("main.js", "import { svc } from '@/svc';\n<ref>svc();"),
         )
     }
 
     @Test
-    fun `jsx attribute expression`() = check("App.tsx" to "const <def>label = 'x';\nconst a = <div title={<ref>label}>{label}</div>;")
+    fun `jsx attribute expression`() {
+        check(TestFile("App.tsx", "const <def>label = 'x';\nconst a = <div title={<ref>label}>{label}</div>;"))
+    }
 
     @Test
     fun `jsx component`() {
         check(
-            "Badge.tsx" to "export function <def>Badge() { return <span/>; }",
-            "App.tsx" to "import { Badge } from './Badge';\nconst a = <<ref>Badge />;",
+            TestFile("Badge.tsx", "export function <def>Badge() { return <span/>; }"),
+            TestFile("App.tsx", "import { Badge } from './Badge';\nconst a = <<ref>Badge />;"),
         )
     }
 
@@ -264,21 +285,26 @@ class TsResolveTest : TsTestCase() {
 
     @Test
     fun `module exports class`() {
-        check("k.js" to "class <def>K {}\nmodule.exports = K;", "main.js" to "const K = require('./k');\nnew <ref>K();")
+        check(TestFile("k.js", "class <def>K {}\nmodule.exports = K;"), TestFile("main.js", "const K = require('./k');\nnew <ref>K();"))
     }
 
     @Test
     fun `module specifier navigates to file`() {
-        resolve.toFile("util.ts", "util.ts" to "export const x = 1;", "main.ts" to "import { x } from '<ref>./util';")
+        resolve.toFile("util.ts", TestFile("util.ts", "export const x = 1;"), TestFile("main.ts", "import { x } from '<ref>./util';"))
     }
 
     @Test
     fun `named import`() {
-        check("util.ts" to "export function <def>helper() {}", "main.ts" to "import { helper } from './util';\n<ref>helper();")
+        check(
+            TestFile("util.ts", "export function <def>helper() {}"),
+            TestFile("main.ts", "import { helper } from './util';\n<ref>helper();"),
+        )
     }
 
     @Test
-    fun `namespace import`() = check("util.ts" to "export class <def>K {}", "main.ts" to "import * as u from './util';\nnew u.<ref>K();")
+    fun `namespace import`() {
+        check(TestFile("util.ts", "export class <def>K {}"), TestFile("main.ts", "import * as u from './util';\nnew u.<ref>K();"))
+    }
 
     @Test
     fun `namespace member`() = one("namespace Geo { export function <def>area() {} }\nGeo.<ref>area();")
@@ -295,31 +321,33 @@ class TsResolveTest : TsTestCase() {
     @Test
     fun `package exports`() {
         check(
-            "package.json" to "{}",
-            "node_modules/@s/p/package.json" to
+            TestFile("package.json", "{}"),
+            TestFile(
+                "node_modules/@s/p/package.json",
                 """{ "exports": { ".": { "types": "./types/main.d.ts", "default": "./main.js" }, "./sub": "./sub.js" } }""",
-            "node_modules/@s/p/types/main.d.ts" to "export interface <def>Opts {}",
-            "main.ts" to "import type { Opts } from '@s/p';\nlet o: <ref>Opts;",
+            ),
+            TestFile("node_modules/@s/p/types/main.d.ts", "export interface <def>Opts {}"),
+            TestFile("main.ts", "import type { Opts } from '@s/p';\nlet o: <ref>Opts;"),
         )
     }
 
     @Test
     fun `package exports pattern longer than subpath`() {
         check(
-            "package.json" to "{}",
-            "node_modules/p/package.json" to """{ "exports": { "./a*a": "./x/*.js" } }""",
-            "node_modules/p/a.d.ts" to "export function <def>go(): void;",
-            "main.ts" to "import { go } from 'p/a';\n<ref>go();",
+            TestFile("package.json", "{}"),
+            TestFile("node_modules/p/package.json", """{ "exports": { "./a*a": "./x/*.js" } }"""),
+            TestFile("node_modules/p/a.d.ts", "export function <def>go(): void;"),
+            TestFile("main.ts", "import { go } from 'p/a';\n<ref>go();"),
         )
     }
 
     @Test
     fun `package types entry`() {
         check(
-            "package.json" to """{ "dependencies": { "lib": "1.0.0" } }""",
-            "node_modules/lib/package.json" to """{ "name": "lib", "types": "./dist/index.d.ts" }""",
-            "node_modules/lib/dist/index.d.ts" to "export declare function <def>run(): void;",
-            "main.ts" to "import { run } from 'lib';\n<ref>run();",
+            TestFile("package.json", """{ "dependencies": { "lib": "1.0.0" } }"""),
+            TestFile("node_modules/lib/package.json", """{ "name": "lib", "types": "./dist/index.d.ts" }"""),
+            TestFile("node_modules/lib/dist/index.d.ts", "export declare function <def>run(): void;"),
+            TestFile("main.ts", "import { run } from 'lib';\n<ref>run();"),
         )
     }
 
@@ -337,9 +365,9 @@ class TsResolveTest : TsTestCase() {
     @Test
     fun `re-export`() {
         check(
-            "a.ts" to "export class <def>A {}",
-            "index.ts" to "export { A } from './a';",
-            "main.ts" to "import { A } from './index';\n<ref>A;",
+            TestFile("a.ts", "export class <def>A {}"),
+            TestFile("index.ts", "export { A } from './a';"),
+            TestFile("main.ts", "import { A } from './index';\n<ref>A;"),
         )
     }
 
@@ -357,8 +385,8 @@ class TsResolveTest : TsTestCase() {
     @Test
     fun `static assignment`() {
         check(
-            "model.js" to "function Model() {}\nModel.<def>findAll = function () {};\nmodule.exports = Model;",
-            "main.js" to "const Model = require('./model');\nModel.<ref>findAll();",
+            TestFile("model.js", "function Model() {}\nModel.<def>findAll = function () {};\nmodule.exports = Model;"),
+            TestFile("main.js", "const Model = require('./model');\nModel.<ref>findAll();"),
         )
     }
 
@@ -368,8 +396,8 @@ class TsResolveTest : TsTestCase() {
     @Test
     fun `string method`() {
         check(
-            "lib.d.ts" to lib.replace("interface String { toUpperCase", "interface String { <def>toUpperCase"),
-            "main.ts" to "'a'.<ref>toUpperCase();",
+            TestFile("lib.d.ts", lib.replace("interface String { toUpperCase", "interface String { <def>toUpperCase")),
+            TestFile("main.ts", "'a'.<ref>toUpperCase();"),
         )
     }
 
@@ -384,9 +412,9 @@ class TsResolveTest : TsTestCase() {
     @Test
     fun `tsconfig paths`() {
         check(
-            "tsconfig.json" to """{ "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["src/*"] } } }""",
-            "src/models/user.ts" to "export class <def>User {}",
-            "src/main.ts" to "import { User } from '@/models/user';\n<ref>User;",
+            TestFile("tsconfig.json", """{ "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["src/*"] } } }"""),
+            TestFile("src/models/user.ts", "export class <def>User {}"),
+            TestFile("src/main.ts", "import { User } from '@/models/user';\n<ref>User;"),
         )
     }
 
@@ -402,10 +430,10 @@ class TsResolveTest : TsTestCase() {
     @Test
     fun `types package`() {
         check(
-            "package.json" to "{}",
-            "node_modules/@types/dep/index.d.ts" to "export function <def>go(): void;",
-            "node_modules/dep/index.js" to "exports.go = () => {};",
-            "main.ts" to "import { go } from 'dep';\n<ref>go();",
+            TestFile("package.json", "{}"),
+            TestFile("node_modules/@types/dep/index.d.ts", "export function <def>go(): void;"),
+            TestFile("node_modules/dep/index.js", "exports.go = () => {};"),
+            TestFile("main.ts", "import { go } from 'dep';\n<ref>go();"),
         )
     }
 
@@ -415,7 +443,7 @@ class TsResolveTest : TsTestCase() {
     /** Resolution of <ref> never reaches a file under [forbidden]. */
     private fun checkNotIn(
         forbidden: String,
-        vararg files: Pair<String, String>,
+        vararg files: TestFile,
     ) {
         var refFile: String? = null
         var refOffset = -1
@@ -437,5 +465,5 @@ class TsResolveTest : TsTestCase() {
         assertTrue(paths.toString(), paths.none { forbidden in it })
     }
 
-    private fun withLib(code: String) = check("lib.d.ts" to lib, "main.ts" to code)
+    private fun withLib(code: String) = check(TestFile("lib.d.ts", lib), TestFile("main.ts", code))
 }

@@ -6,6 +6,7 @@ import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -129,7 +130,7 @@ class ScriptsTest : FmtTestCase() {
 
     @Test
     fun `dockerfile argument is still the dockerfile's`() {
-        check("Containerfile" to "FROM node\nARG <def>VERSION=1\nRUN echo \"$d<ref>VERSION\"\n")
+        check(TestFile("Containerfile", "FROM node\nARG <def>VERSION=1\nRUN echo \"$d<ref>VERSION\"\n"))
     }
 
     @Test
@@ -150,18 +151,20 @@ class ScriptsTest : FmtTestCase() {
     @Test
     fun `expressions of a script still lead to the workflow`() {
         check(
-            "ci.yml" to
+            TestFile(
+                "ci.yml",
                 (
                     "on:\n  workflow_dispatch:\n    inputs:\n      <def>dry-run:\n        type: boolean\njobs:\n  a:\n    steps:\n      "
                     + "- "
                     + "run: |\n          echo \"$d{{ inputs.<ref>dry-run }}\"\n"
                 ),
+            ),
         )
     }
 
     @Test
     fun `just interpolation is still just's`() {
-        check("justfile" to "<def>version := '1'\nrelease:\n    git tag v{{ <ref>version }}\n")
+        check(TestFile("justfile", "<def>version := '1'\nrelease:\n    git tag v{{ <ref>version }}\n"))
     }
 
     @Test
@@ -189,7 +192,7 @@ class ScriptsTest : FmtTestCase() {
     }
 
     @Test
-    fun `makefile variable in a recipe is still make's`() = check("Makefile" to "<def>CC := gcc\nall:\n\t$d(<ref>CC) -o app\n")
+    fun `makefile variable in a recipe is still make's`() = check(TestFile("Makefile", "<def>CC := gcc\nall:\n\t$d(<ref>CC) -o app\n"))
 
     @Test
     fun `mise task scripts`() {

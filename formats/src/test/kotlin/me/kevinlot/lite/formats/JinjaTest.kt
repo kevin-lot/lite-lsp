@@ -2,6 +2,7 @@ package me.kevinlot.lite.formats
 
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -17,7 +18,7 @@ class JinjaTest : FmtTestCase() {
     }
 
     @Test
-    fun `alias of an imported name`() = check("page.j2" to "{% from 'm.j2' import field as <def>f, other %}{{ <ref>f() }}")
+    fun `alias of an imported name`() = check(TestFile("page.j2", "{% from 'm.j2' import field as <def>f, other %}{{ <ref>f() }}"))
 
     @Test
     fun `attribute of a plain variable is not a member`() {
@@ -31,32 +32,32 @@ class JinjaTest : FmtTestCase() {
         val text = "{% set title = 'x' %}{% block title %}{{ title }}{% endblock title %}"
         val file = myFixture.configureByText("base.html.j2", text)
         assertEquals(listOf("block:title", "var:title"), Fmt.links(file).decls.map { it.key }.sorted())
-        check("page.html.j2" to "{% set <def>title = 'x' %}{% block title %}{{ <ref>title }}{% endblock %}")
+        check(TestFile("page.html.j2", "{% set <def>title = 'x' %}{% block title %}{{ <ref>title }}{% endblock %}"))
     }
 
     @Test
     fun `block of the extended template`() {
         check(
-            "base.html.j2" to "<title>{% block <def>title %}Home{% endblock %}</title>",
-            "page.html.j2" to "{% extends \"base.html.j2\" %}\n{% block <ref>title %}Page{% endblock title %}",
+            TestFile("base.html.j2", "<title>{% block <def>title %}Home{% endblock %}</title>"),
+            TestFile("page.html.j2", "{% extends \"base.html.j2\" %}\n{% block <ref>title %}Page{% endblock title %}"),
         )
     }
 
     @Test
     fun `block of the grandparent template`() {
         check(
-            "base.html.j2" to "{% block <def>title %}Home{% endblock %}",
-            "section.html.j2" to "{% extends \"base.html.j2\" %}{% block nav %}{% endblock %}",
-            "page.html.j2" to "{% extends \"section.html.j2\" %}{% block <ref>title %}Page{% endblock %}",
+            TestFile("base.html.j2", "{% block <def>title %}Home{% endblock %}"),
+            TestFile("section.html.j2", "{% extends \"base.html.j2\" %}{% block nav %}{% endblock %}"),
+            TestFile("page.html.j2", "{% extends \"section.html.j2\" %}{% block <ref>title %}Page{% endblock %}"),
         )
     }
 
     @Test
     fun `block of the nearest ancestor wins`() {
         check(
-            "base.html.j2" to "{% block title %}Home{% endblock %}{% block other %}{% endblock %}",
-            "layouts/base.html.j2" to "{% block <def>title %}Layout{% endblock %}",
-            "layouts/page.html.j2" to "{% extends \"base.html.j2\" %}{% block <ref>title %}Page{% endblock %}",
+            TestFile("base.html.j2", "{% block title %}Home{% endblock %}{% block other %}{% endblock %}"),
+            TestFile("layouts/base.html.j2", "{% block <def>title %}Layout{% endblock %}"),
+            TestFile("layouts/page.html.j2", "{% extends \"base.html.j2\" %}{% block <ref>title %}Page{% endblock %}"),
         )
     }
 
@@ -65,18 +66,20 @@ class JinjaTest : FmtTestCase() {
         val text = "{% set x = 1 %}{{ {'a': {'b': 1}} | combine(x) }}"
         val seen = tokens("a.j2", text)
         assertToken(seen, Cat.FUNCTION, "combine")
-        assertEquals(1, seen.count { it == Cat.RBRACE to "}}" })
+        assertEquals(1, seen.count { it == FoundToken(Cat.RBRACE, "}}") })
         assertEquals(listOf(text.lastIndexOf("x")), resolvedOffsets(myFixture.file))
     }
 
     @Test
     fun `call parameter`() {
         check(
-            "a.j2" to
+            TestFile(
+                "a.j2",
                 (
                     "{% macro each(xs) %}{{ caller(xs) }}{% endmacro %}{% call(<def>item, last=none) each(items) %}{{ <ref>item }}{% "
                     + "endcall %}{{ item }}"
                 ),
+            ),
         )
     }
 
@@ -93,20 +96,20 @@ class JinjaTest : FmtTestCase() {
         val seen = tokens("a.j2", "{% set s = '%}' ~ \"}}\" %}{{ s }}")
         assertToken(seen, Cat.STRING, "'%}'")
         assertToken(seen, Cat.STRING, "\"}}\"")
-        assertEquals(1, seen.count { it == Cat.RBRACE to "%}" })
+        assertEquals(1, seen.count { it == FoundToken(Cat.RBRACE, "%}") })
         val custom = tokens("a.yml.j2", "key: << '>>' ~ x >>\n")
         assertToken(custom, Cat.STRING, "'>>'")
         assertToken(custom, Cat.VARIABLE, "x")
     }
 
     @Test
-    fun `endblock names its block`() = check("base.html.j2" to "{% block <def>title %}Home{% endblock <ref>title %}")
+    fun `endblock names its block`() = check(TestFile("base.html.j2", "{% block <def>title %}Home{% endblock <ref>title %}"))
 
     @Test
     fun `endblock of a child names the block of its parent`() {
         check(
-            "base.html.j2" to "{% block <def>body scoped %}{% endblock %}",
-            "page.html.j2" to "{%- extends 'base.html.j2' -%}\n{% block body %}Page{% endblock <ref>body %}",
+            TestFile("base.html.j2", "{% block <def>body scoped %}{% endblock %}"),
+            TestFile("page.html.j2", "{%- extends 'base.html.j2' -%}\n{% block body %}Page{% endblock <ref>body %}"),
         )
     }
 
@@ -124,20 +127,26 @@ class JinjaTest : FmtTestCase() {
     @Test
     fun `member is looked up in its own template`() {
         check(
-            "forms.j2" to "{% macro render() %}{% endmacro %}",
-            "tables.j2" to "{% macro <def>render() %}{% endmacro %}",
-            "page.j2" to "{% import 'forms.j2' as f %}{% import 'tables.j2' as t %}{{ f.render() }}{{ t.<ref>render() }}",
+            TestFile("forms.j2", "{% macro render() %}{% endmacro %}"),
+            TestFile("tables.j2", "{% macro <def>render() %}{% endmacro %}"),
+            TestFile("page.j2", "{% import 'forms.j2' as f %}{% import 'tables.j2' as t %}{{ f.render() }}{{ t.<ref>render() }}"),
         )
     }
 
     @Test
     fun `member of an imported template`() {
-        check("m.j2" to "{% macro <def>render(x) %}{{ x }}{% endmacro %}", "page.j2" to "{% import \"m.j2\" as m %}{{ m.<ref>render(1) }}")
+        check(
+            TestFile("m.j2", "{% macro <def>render(x) %}{{ x }}{% endmacro %}"),
+            TestFile("page.j2", "{% import \"m.j2\" as m %}{{ m.<ref>render(1) }}"),
+        )
     }
 
     @Test
     fun `name imported under an alias`() {
-        check("m.j2" to "{% macro <def>field() %}{% endmacro %}", "page.j2" to "{% from 'm.j2' import <ref>field as f %}{{ f() }}")
+        check(
+            TestFile("m.j2", "{% macro <def>field() %}{% endmacro %}"),
+            TestFile("page.j2", "{% from 'm.j2' import <ref>field as f %}{{ f() }}"),
+        )
     }
 
     @Test
@@ -154,8 +163,8 @@ class JinjaTest : FmtTestCase() {
     fun `raw block is text`() {
         val text = "{% set x = 1 %}{% raw %}{{ x }} {% if x %}{% endraw %}{{ x }}"
         val seen = tokens("a.html.j2", text)
-        assertEquals(2, seen.count { it == Cat.VARIABLE to "x" })
-        assertFalse(seen.toString(), seen.any { it == Cat.KEYWORD to "if" })
+        assertEquals(2, seen.count { it == FoundToken(Cat.VARIABLE, "x") })
+        assertFalse(seen.toString(), seen.any { it == FoundToken(Cat.KEYWORD, "if") })
         assertToken(seen, Cat.KEYWORD, "raw")
         assertToken(seen, Cat.KEYWORD, "endraw")
         assertEquals(listOf(text.lastIndexOf("x")), resolvedOffsets(myFixture.file))
@@ -165,28 +174,28 @@ class JinjaTest : FmtTestCase() {
     fun `raw block with custom delimiters is text`() {
         val text = "<% set x = 1 %>\n<%- raw -%>\n<< x >> <% if x %>\n<%- endraw -%>\n<< x >>\n"
         val seen = tokens("a.yml.j2", text)
-        assertEquals(2, seen.count { it == Cat.VARIABLE to "x" })
-        assertFalse(seen.toString(), seen.any { it == Cat.KEYWORD to "if" })
+        assertEquals(2, seen.count { it == FoundToken(Cat.VARIABLE, "x") })
+        assertFalse(seen.toString(), seen.any { it == FoundToken(Cat.KEYWORD, "if") })
         assertEquals(listOf(text.lastIndexOf("x")), resolvedOffsets(myFixture.file))
     }
 
     @Test
-    fun `second with variable`() = check("a.j2" to "{% with a = 1, <def>b = f(a, k=2) %}{{ a }}{{ <ref>b }}{% endwith %}")
+    fun `second with variable`() = check(TestFile("a.j2", "{% with a = 1, <def>b = f(a, k=2) %}{{ a }}{{ <ref>b }}{% endwith %}"))
 
     @Test
     fun `unbalanced tag still ends at its delimiter`() {
         val seen = tokens("a.j2", "{{ foo( }} it's {{ bar] }} {{ baz }}")
-        assertEquals(3, seen.count { it == Cat.RBRACE to "}}" })
+        assertEquals(3, seen.count { it == FoundToken(Cat.RBRACE, "}}") })
         assertToken(seen, Cat.VARIABLE, "baz")
     }
 
     @Test
     fun `variable of an imported template`() {
-        check("m.j2" to "{% set <def>version = '1' %}", "page.j2" to "{% import \"m.j2\" as m %}{{ m.<ref>version }}")
+        check(TestFile("m.j2", "{% set <def>version = '1' %}"), TestFile("page.j2", "{% import \"m.j2\" as m %}{{ m.<ref>version }}"))
     }
 
     @Test
-    fun `with variable`() = check("a.j2" to "{% with <def>a = 1, b = f(a, k=2) %}{{ <ref>a }}{{ b }}{% endwith %}")
+    fun `with variable`() = check(TestFile("a.j2", "{% with <def>a = 1, b = f(a, k=2) %}{{ <ref>a }}{{ b }}{% endwith %}"))
 
     @Test
     fun `with variable ends at endwith`() {

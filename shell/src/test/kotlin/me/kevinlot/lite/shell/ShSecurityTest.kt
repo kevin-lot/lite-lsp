@@ -12,8 +12,8 @@ class ShSecurityTest : ShTestCase() {
     /** The parser must not read a command again for each `{`: the time would double every few braces. */
     @Test
     fun `nested braces parse in linear time`() {
-        val times = listOf(12, 16).map { braces -> braces to parseMillis("echo " + "{".repeat(braces) + "\n") }
-        assertTrue("CPU ms per number of braces: $times", times.all { it.second < 500 })
+        val times = listOf(12, 16).associateWith { braces -> parseMillis("echo " + "{".repeat(braces) + "\n") }
+        assertTrue("CPU ms per number of braces: $times", times.values.all { it < 500 })
     }
 
     /** The CPU time of this thread to parse [code] as a shell script, in milliseconds. */

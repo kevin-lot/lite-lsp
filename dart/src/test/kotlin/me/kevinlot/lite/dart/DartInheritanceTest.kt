@@ -4,6 +4,7 @@ import com.intellij.codeInsight.navigation.actions.GotoDeclarationAction
 import com.intellij.psi.PsiFile
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.implementations
 import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
 import org.junit.Test
@@ -68,9 +69,11 @@ class DartInheritanceTest : DartTestCase() {
     @Test
     fun `an override of a member of a package`() {
         check(
-            "packages/shapes/lib/shapes.dart" to "abstract class State<T> { Object <def>build(Object context); }",
-            "lib/main.dart" to
+            TestFile("packages/shapes/lib/shapes.dart", "abstract class State<T> { Object <def>build(Object context); }"),
+            TestFile(
+                "lib/main.dart",
                 "import 'package:shapes/shapes.dart';\nclass _Home extends State<int> { Object <ref>build(Object context) => 0; }",
+            ),
             *sdk,
         )
     }
@@ -113,8 +116,11 @@ class DartInheritanceTest : DartTestCase() {
     @Test
     fun `click on an override goes to the member of another file`() {
         check(
-            "api.dart" to "abstract class Repo<T> { T <def>find(String id); }",
-            "main.dart" to "import 'api.dart';\nclass A {}\nclass Impl implements Repo<A> { @override A <ref>find(String id) => A(); }",
+            TestFile("api.dart", "abstract class Repo<T> { T <def>find(String id); }"),
+            TestFile(
+                "main.dart",
+                "import 'api.dart';\nclass A {}\nclass Impl implements Repo<A> { @override A <ref>find(String id) => A(); }",
+            ),
         )
     }
 

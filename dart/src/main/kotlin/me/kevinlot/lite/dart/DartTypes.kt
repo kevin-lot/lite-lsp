@@ -486,7 +486,7 @@ object DartTypes {
     ): DartType? {
         return DartResolver
             .members(type, sign)
-            .filter { DartCalls.parameters(it.first.parent).size == count }
+            .filter { DartCalls.parameters(it.element.parent).size == count }
             .firstNotNullOfOrNull { (member, owner) -> declared(member, owner) }
     }
 

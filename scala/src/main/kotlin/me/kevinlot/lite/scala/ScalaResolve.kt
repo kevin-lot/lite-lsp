@@ -48,22 +48,22 @@ object ScalaFiles {
         return container
             .children
             .fold(
-                packageName to emptyList<ScalaTopLevel>(),
+                Collected(packageName, emptyList()),
             ) { (current, found), child ->
                 when {
                     isClause(child) -> {
                         val name = nameOf(child)
-                        join(current, name) to found
+                        Collected(join(current, name), found)
                     }
                     child.isA(E.PACKAGE) -> {
                         val name = nameOf(child)
                         val inner = join(current, name)
-                        current to found + collect(child, inner)
+                        Collected(current, found + collect(child, inner))
                     }
-                    else -> current to found + ScalaScopes.declared(child).flatMap { withPackageObject(current, it) }
+                    else -> Collected(current, found + ScalaScopes.declared(child).flatMap { withPackageObject(current, it) })
                 }
             }
-            .second
+            .found
     }
 
     /** Qualified name of what holds [cls]: its outer class, else its package. */
@@ -134,6 +134,12 @@ object ScalaFiles {
         val objectPackage = join(packageName, declaration.name)
         return own + declaration.members.map { ScalaTopLevel(objectPackage, it) }
     }
+
+    /** The declarations [found] so far in a container, and the package that applies after them. */
+    private data class Collected(
+        val packageName: String,
+        val found: List<ScalaTopLevel>,
+    )
 }
 
 /** Scala's project boundaries ([ProjectLayout]): an sbt or Gradle build (multi-module), else a Maven or Gradle module. */

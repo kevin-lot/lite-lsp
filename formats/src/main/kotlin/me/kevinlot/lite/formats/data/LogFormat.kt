@@ -64,13 +64,14 @@ object Log : Format(
         """^(?:Exception in thread|Traceback \(most recent call last\)|thread '[^']*' panicked|panic:|"""
         + """[\w.$]*(?:Exception|Error):)"""
     )
-    private val WORDS = listOf(
+    private val WORDS = mapOf(
         Cat.LOG_ERROR to "ERROR|FATAL|SEVERE|CRITICAL|PANIC|ERR|EMERG|ALERT",
         Cat.LOG_WARNING to "WARN|WARNING",
         Cat.LOG_INFO to "INFO|NOTICE",
         Cat.LOG_DEBUG to "DEBUG|TRACE|VERBOSE|FINE|FINER|FINEST",
     )
     private val LEVEL = WORDS
+        .entries
         .joinToString(
             "|",
         ) { (cat, words) ->
@@ -96,7 +97,7 @@ object Log : Format(
         val matcher = LEVEL.matcher(line)
         if (!matcher.find()) return null
         return WORDS
-            .map { it.first }
+            .keys
             .firstOrNull {
                 val group = it
                     .name
@@ -143,16 +144,22 @@ object Log : Format(
         return TextRange(start, end)
     }
 
-    /** The lines above [offset] that are not blank, the nearest first, each with whether it is indented. */
+    /** The lines above [offset] that are not blank, the nearest first. */
     private fun lines(
         buffer: CharSequence,
         offset: Int,
-    ): Sequence<Pair<CharSequence, Boolean>> {
+    ): Sequence<Line> {
         return generateSequence(above(buffer, offset)) { above(buffer, it.startOffset) }
             .map { buffer.subSequence(it.startOffset, it.endOffset) }
             .filter { it.isNotBlank() }
-            .map { it.trimStart() to it[0].isWhitespace() }
+            .map { Line(it.trimStart(), it[0].isWhitespace()) }
     }
+
+    /** A line without its [indented] blanks. */
+    private data class Line(
+        val text: CharSequence,
+        val indented: Boolean,
+    )
 }
 
 /** Where a log points to: stack frames of the JVM and of Python, and any `path:line`, `path:line:col` or `path(line,col)`. */
@@ -257,7 +264,7 @@ internal object LogLinks : Linker() {
                 .split('/')
                 .reversed()
                 .zip(wanted)
-                .takeWhile { it.first == it.second }
+                .takeWhile { (part, expected) -> part == expected }
                 .size
         }
         return scored

@@ -21,5 +21,5 @@ class KdlTest : FmtTestCase() {
         }
     }
 
-    private fun List<Pair<Cat?, String>>.of(cat: Cat) = filter { it.first == cat }.map { it.second }
+    private fun List<FoundToken>.of(cat: Cat) = filter { it.cat == cat }.map { it.text }
 }

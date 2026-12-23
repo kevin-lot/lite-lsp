@@ -1,5 +1,6 @@
 package me.kevinlot.lite.lua
 
+import com.intellij.lang.BracePair
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lexer.Lexer
@@ -10,6 +11,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
+import me.kevinlot.lite.core.BlockComment
 import me.kevinlot.lite.core.LiteBraceMatcher
 import me.kevinlot.lite.core.LiteColors
 import me.kevinlot.lite.core.LiteCommenter
@@ -23,14 +25,14 @@ import me.kevinlot.lite.lua.upstream.LuaLexer
 import me.kevinlot.lite.lua.upstream.LuaTypes as T
 
 class LuaBraceMatcher : LiteBraceMatcher(
-    Triple(T.LCURLY, T.RCURLY, true),
-    Triple(T.LPAREN, T.RPAREN, false),
-    Triple(T.LBRACK, T.RBRACK, false),
+    BracePair(T.LCURLY, T.RCURLY, true),
+    BracePair(T.LPAREN, T.RPAREN, false),
+    BracePair(T.LBRACK, T.RBRACK, false),
 )
 
 class LuaCommenter : LiteCommenter(
     "--",
-    "--[[" to "]]",
+    BlockComment("--[[", "]]"),
 )
 
 class LuaFindUsagesProvider : LiteFindUsagesProvider(

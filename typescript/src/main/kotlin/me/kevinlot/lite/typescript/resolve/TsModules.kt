@@ -24,7 +24,13 @@ import me.kevinlot.lite.typescript.psi.TsSpecifier
 data class TsConfig(
     val baseUrl: VirtualFile?,
     val pathsBase: VirtualFile,
-    val paths: List<Pair<String, List<String>>>,
+    val paths: List<TsPath>,
+)
+
+/** An entry of `paths`: the files [targets] of the specifiers that match [pattern]. */
+data class TsPath(
+    val pattern: String,
+    val targets: List<String>,
 )
 
 object TsConfigs {
@@ -81,7 +87,7 @@ object TsConfigs {
                 } else {
                     emptyList()
                 }
-                k to targets
+                TsPath(k, targets)
             }
             .orEmpty()
         if (baseUrl == null && paths.isEmpty()) return null
@@ -109,6 +115,7 @@ object TsModules {
         ".cjs" to listOf(".cts", ".d.cts"),
         ".jsx" to listOf(".tsx"),
     )
+
     private val CONDITIONS = listOf("types", "typings", "import", "module", "node", "require", "default")
 
     /** The statements of a module: a file, an ambient module or a namespace (their block). */
@@ -251,7 +258,7 @@ object TsModules {
                 val rightTy = TsTypes.exprTy(right)
                 out += TsTypes
                     .members(rightTy, name)
-                    .map { TsTypes.declarationOf(it.first) }
+                    .map { TsTypes.declarationOf(it.element) }
             }
             path == "module.exports.$name" || path == "exports.$name" -> out += left
         }
@@ -318,7 +325,7 @@ object TsModules {
                 val exprTy = TsTypes.exprTy(expr)
                 out += TsTypes
                     .members(exprTy, name)
-                    .map { it.first }
+                    .map { it.element }
             }
         }
     }
@@ -327,14 +334,14 @@ object TsModules {
     private fun exportedBy(
         st: TsElement,
         implicit: Boolean,
-    ): List<Pair<String, PsiElement>> {
+    ): List<Export> {
         if (!implicit && !st.hasModifier("export")) return emptyList()
         val default = st.hasModifier("default")
         return TsScopes
             .declaredBy(st)
             .mapNotNull { d ->
                 val key = "default".takeIf { default } ?: (d as? TsNamedDecl)?.name?.takeIf { it != "default" }
-                key?.let { it to d }
+                key?.let { Export(it, d) }
             }
     }
 
@@ -351,10 +358,8 @@ object TsModules {
                 .withIndex()
                 .filter { it.value is TsElement }
             val (computed, declaring) = statements.partition { it.value.node.elementType in COMPUTED_EXPORTS }
-            val declared = declaring.flatMap { (i, st) ->
-                exportedBy(st as TsElement, implicit).map { (key, d) -> key to IndexedValue(i, d) }
-            }
-            val byName = declared.groupBy({ it.first }, { it.second })
+            val declared = declaring.flatMap { (i, st) -> exportedBy(st as TsElement, implicit).map { IndexedValue(i, it) } }
+            val byName = declared.groupBy({ it.value.name }, { IndexedValue(it.index, it.value.declaration) })
             ExportIndex(byName, computed)
         }
     }
@@ -497,6 +502,12 @@ object TsModules {
             ?.takeIf { it.isNotEmpty() }
             ?: listOf(expr)
     }
+
+    /** A [declaration], and the [name] that it is exported as. */
+    private data class Export(
+        val name: String,
+        val declaration: PsiElement,
+    )
 
     /**
      * The statements of a module with their position: exported declarations by name (`"default"` for the default one), and the statements

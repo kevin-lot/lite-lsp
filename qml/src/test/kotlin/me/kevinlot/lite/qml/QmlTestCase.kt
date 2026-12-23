@@ -3,6 +3,7 @@ package me.kevinlot.lite.qml
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.parses
 import me.kevinlot.lite.qml.resolve.QmlEnvironment
 
@@ -36,19 +37,19 @@ abstract class QmlTestCase : BasePlatformTestCase() {
             .forEach { VfsRootAccess.allowRootAccess(testRootDisposable, it.path) }
     }
 
-    protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
+    protected fun check(vararg files: TestFile) = resolve.check(*files)
 
     /** A module described by a type description, `<def>` put before [target] (once in it). */
     protected fun described(
         module: String,
         description: String,
         target: String,
-    ): Array<Pair<String, String>> {
+    ): Array<TestFile> {
         val text = description.trimIndent()
         require(text.split(target).size == 2) { "$target: not once in the description" }
         return arrayOf(
-            "$module/qmldir" to "module $module\ntypeinfo plugins.qmltypes",
-            "$module/plugins.qmltypes" to text.replace(target, "<def>$target"),
+            TestFile("$module/qmldir", "module $module\ntypeinfo plugins.qmltypes"),
+            TestFile("$module/plugins.qmltypes", text.replace(target, "<def>$target")),
         )
     }
 
@@ -59,5 +60,5 @@ abstract class QmlTestCase : BasePlatformTestCase() {
         myFixture.parses(name, code)
     }
 
-    protected fun unresolved(vararg files: Pair<String, String>) = resolve.none(*files)
+    protected fun unresolved(vararg files: TestFile) = resolve.none(*files)
 }

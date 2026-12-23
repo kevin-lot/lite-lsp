@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats.config
 
+import me.kevinlot.lite.core.BlockComment
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Format
 import me.kevinlot.lite.formats.R
@@ -13,7 +14,7 @@ object Kdl : Format(
     private const val NAME = """[^\s{}()\[\]=;"#/\\]"""
 
     override val lineComment = "//"
-    override val blockComment = "/*" to "*/"
+    override val blockComment = BlockComment("/*", "*/")
 
     override val rules = listOf(
         Rule(R.SLASH, Cat.COMMENT),

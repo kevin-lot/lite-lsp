@@ -20,6 +20,12 @@ interface PointerTargets {
     ): PsiElement?
 }
 
+/** A key of a YAML mapping, and the JSON [pointer] to it. */
+data class YamlKey(
+    val range: TextRange,
+    val pointer: String,
+)
+
 object Pointers {
     val EP: ExtensionPointName<PointerTargets> = ExtensionPointName.create("me.kevinlot.lite.pointerTargets")
 
@@ -121,13 +127,13 @@ object Pointers {
     fun unescape(segment: String) = segment.replace("~1", "/").replace("~0", "~")
 
     /** Block-mapping keys of a YAML text with their JSON pointer (`/paths/~1pets/get`, `/tags/0/name`). */
-    fun yamlKeys(text: CharSequence): List<Pair<TextRange, String>> {
+    fun yamlKeys(text: CharSequence): List<YamlKey> {
         class Frame(
             val indent: Int,
             val path: String,
             val item: Boolean,
         )
-        val out = mutableListOf<Pair<TextRange, String>>()
+        val out = mutableListOf<YamlKey>()
         val stack = ArrayDeque<Frame>()
         val counters = HashMap<String, Int>()
         var blockIndent = -1 // inside a `|` / `>` scalar: lines indented deeper than this
@@ -179,7 +185,7 @@ object Pointers {
             val quoted = raw.value.length != name.length && (raw.value.startsWith("\"") || raw.value.startsWith("'"))
             val nameStart = lineStart + col + raw.range.first + (1.takeIf { quoted } ?: 0)
             val path = (stack.lastOrNull()?.path ?: "") + "/" + escape(name)
-            out += TextRange(nameStart, nameStart + name.length) to path
+            out += YamlKey(TextRange(nameStart, nameStart + name.length), path)
             val value = rest
                 .substring(m.range.last + 1)
                 .trim()

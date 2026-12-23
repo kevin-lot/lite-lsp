@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats
 
+import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -27,7 +28,7 @@ class ArbTest : FmtTestCase() {
     """
 
     @Test
-    fun `description names its message`() = check("app_en.arb" to mark(en, "\"|helloWorld\": \"Hello", "\"@^helloWorld\""))
+    fun `description names its message`() = check(TestFile("app_en.arb", mark(en, "\"|helloWorld\": \"Hello", "\"@^helloWorld\"")))
 
     @Test
     fun `description resolves in its own file`() {
@@ -60,7 +61,7 @@ class ArbTest : FmtTestCase() {
         tokens("app_en.arb", "{ \"a\": \"b\", \"@a\": { \"n\": 1, \"t\": true } }\n").let {
             assertEquals(
                 listOf("\"a\"", "\"@a\"", "\"n\"", "\"t\""),
-                it.filter { token -> token.first == Cat.KEY }.map { token -> token.second },
+                it.filter { token -> token.cat == Cat.KEY }.map { token -> token.text },
             )
             assertToken(it, Cat.STRING, "\"b\"")
             assertToken(it, Cat.NUMBER, "1")

@@ -32,9 +32,6 @@ import me.kevinlot.lite.python.psi.PyPsiFactory
 import me.kevinlot.lite.python.psi.PyReferenceExpr
 import me.kevinlot.lite.python.psi.PyTarget
 
-/** A `(module, name)` lookup in progress: cyclic imports meet their own entry and stop there. */
-private typealias Visiting = MutableSet<Pair<PsiElement, String>>
-
 /** Types: instances of classes and collections of them (from annotations, constructors, `self`). */
 sealed class PyTy {
     data class Coll(
@@ -314,7 +311,7 @@ object PyResolver {
         module: PsiElement,
         name: String,
         place: PsiElement,
-        visiting: Visiting,
+        visiting: MutableSet<Lookup>,
     ): List<PsiElement> {
         val file = module as? PyFile ?: (module as? PsiDirectory)?.findFile("__init__.py") as? PyFile
         val bound = file
@@ -349,7 +346,7 @@ object PyResolver {
     /** An import binding navigates to what it imports. */
     private fun follow(
         e: PsiElement,
-        visiting: Visiting = HashSet(),
+        visiting: MutableSet<Lookup> = HashSet(),
     ): List<PsiElement> {
         if (e !is PyImportElement) return listOf(e)
         val stmt = e.parent ?: return listOf(e)
@@ -470,9 +467,9 @@ object PyResolver {
         module: PsiElement,
         name: String,
         place: PsiElement,
-        visiting: Visiting = HashSet(),
+        visiting: MutableSet<Lookup> = HashSet(),
     ): List<PsiElement> {
-        val entry = module to name
+        val entry = Lookup(module, name)
         if (!visiting.add(entry)) return emptyList()
         try {
             return exposed(module, name, place, visiting)
@@ -542,7 +539,7 @@ object PyResolver {
         file: PsiFile,
         name: String,
         place: PsiElement,
-        visiting: Visiting = HashSet(),
+        visiting: MutableSet<Lookup> = HashSet(),
     ): List<PsiElement> {
         return PyScopes
             .starImports(file)
@@ -642,3 +639,9 @@ object PyScopes {
         val stars: List<PsiElement>,
     )
 }
+
+/** The search of [name] in [module]: cyclic imports meet a search in progress, and stop there. */
+private data class Lookup(
+    val module: PsiElement,
+    val name: String,
+)

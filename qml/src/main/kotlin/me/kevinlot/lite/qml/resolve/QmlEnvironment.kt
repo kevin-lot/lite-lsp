@@ -23,7 +23,7 @@ data class QmlDir(
 )
 
 object QmlDirs {
-    private val cache = ConcurrentHashMap<String, Pair<Long, QmlDir>>()
+    private val cache = ConcurrentHashMap<String, Read>()
     private val SPACES = Regex("\\s+")
     private val TYPE_LINE = Regex("^(singleton\\s+|internal\\s+)?([A-Z]\\w*)\\s+(?:[\\d.]+\\s+)?(\\S+\\.(?:qml|js|mjs))$")
 
@@ -57,8 +57,14 @@ object QmlDirs {
                     }
                 }
             }
-        return QmlDir(types, singletons, imports, typeInfo).also { cache[file.path] = file.modificationStamp to it }
+        return QmlDir(types, singletons, imports, typeInfo).also { cache[file.path] = Read(file.modificationStamp, it) }
     }
+
+    /** The content of a `qmldir` when its modification stamp was [stamp]. */
+    private data class Read(
+        val stamp: Long,
+        val dir: QmlDir,
+    )
 }
 
 /**

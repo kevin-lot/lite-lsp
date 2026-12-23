@@ -8,6 +8,7 @@ import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
+import me.kevinlot.lite.formats.TextSpan
 import me.kevinlot.lite.formats.range
 
 /**
@@ -171,14 +172,14 @@ object Mermaid : Format(
             val classes = CLASS_DEF
                 .findAll(body)
                 .mapNotNull { it.groups[1] }
-                .flatMap { names -> WORD.findAll(names.value).map { range(start + names.range.first, it.range) to it.value } }
+                .flatMap { names -> WORD.findAll(names.value).map { TextSpan(range(start + names.range.first, it.range), it.value) } }
             val styled = type in STYLED
             val classUses = (
-                CLASS_SUFFIX.findAll(body).mapNotNull { it.groups[1] }.map { range(start, it.range) to it.value }
-                + CLASS_LIST.findAll(body).filter { styled }.mapNotNull { it.groups[1] }.map { range(start, it.range) to it.value }
+                CLASS_SUFFIX.findAll(body).mapNotNull { it.groups[1] }.map { TextSpan(range(start, it.range), it.value) }
+                + CLASS_LIST.findAll(body).filter { styled }.mapNotNull { it.groups[1] }.map { TextSpan(range(start, it.range), it.value) }
             )
             val taken = (classes + classUses)
-                .map { it.first.startOffset }
+                .map { it.range.startOffset }
                 .toSet()
 
             val live = live(body, type)
@@ -190,15 +191,15 @@ object Mermaid : Format(
             val names = WORD
                 .findAll(live, header)
                 .filter { it.value !in KEYWORDS && it.value !in DIRECTIONS && start + it.range.first !in taken }
-                .map { range(start, it.range) to it.value }
+                .map { TextSpan(range(start, it.range), it.value) }
                 .toList()
             val firsts = names
-                .distinctBy { it.second }
+                .distinctBy { it.text }
                 .toSet()
             return Links(
                 decls = (
                     firsts.map { (range, name) -> Decl(range, "node:$name") }
-                    + classes.distinctBy { it.second }.map { (range, name) -> Decl(range, "class:$name") }
+                    + classes.distinctBy { it.text }.map { (range, name) -> Decl(range, "class:$name") }
                 ),
                 refs = (
                     names.filterNot { it in firsts }.map { (range, name) -> Ref(range, listOf("node:$name")) }

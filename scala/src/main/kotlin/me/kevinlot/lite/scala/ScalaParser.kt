@@ -8,9 +8,8 @@ import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteParser
 import me.kevinlot.lite.core.LiteParserDefinition
+import me.kevinlot.lite.scala.ScalaElementTypes as E
 import me.kevinlot.lite.scala.ScalaTokens as T
-
-private typealias E = ScalaElementTypes
 
 class ScalaElementType(
     debugName: String,
@@ -1328,7 +1327,7 @@ class ScalaParser : LiteParser(
             .zip(depths)
             .takeWhile { (step, depth) -> depth >= 0 && !(depth == 0 && breaksLine(step)) }
             .filter { (step, depth) -> depth == 0 && !isTrivia(step) }
-            .map { it.first }
+            .map { (step, _) -> step }
     }
 
     private fun selector() {

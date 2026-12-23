@@ -5,6 +5,7 @@ import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
 import java.io.File
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -36,34 +37,42 @@ class QmlCorpusTest : QmlTestCase() {
 
     @Test
     fun `type description enum value`() {
-        check(*shapes("Enum {"), "Main.qml" to "import Shapes\nShape { property int mode: Shape.<ref>On }")
+        check(*shapes("Enum {"), TestFile("Main.qml", "import Shapes\nShape { property int mode: Shape.<ref>On }"))
     }
 
     @Test
     fun `type description member from javascript`() {
-        check(*gauges("Property {"), "Main.qml" to "import Gauges\nItem {\n  Gauge { id: gauge }\n  Item { width: gauge.<ref>level }\n}")
+        check(
+            *gauges("Property {"),
+            TestFile("Main.qml", "import Gauges\nItem {\n  Gauge { id: gauge }\n  Item { width: gauge.<ref>level }\n}"),
+        )
     }
 
     @Test
     fun `type description method from javascript`() {
-        check(*gauges("Method {"), "Main.qml" to "import Gauges\nItem {\n  Gauge { id: gauge }\n  Item { visible: gauge.<ref>reset() }\n}")
+        check(
+            *gauges("Method {"),
+            TestFile("Main.qml", "import Gauges\nItem {\n  Gauge { id: gauge }\n  Item { visible: gauge.<ref>reset() }\n}"),
+        )
     }
 
     @Test
-    fun `type description property`() = check(*shapes("Property { name: \"size\""), "Main.qml" to "import Shapes\nShape { <ref>size: 1 }")
+    fun `type description property`() {
+        check(*shapes("Property { name: \"size\""), TestFile("Main.qml", "import Shapes\nShape { <ref>size: 1 }"))
+    }
 
     @Test
     fun `type description property change handler`() {
-        check(*gauges("Property {"), "Main.qml" to "import Gauges\nGauge { <ref>onLevelChanged: {} }")
+        check(*gauges("Property {"), TestFile("Main.qml", "import Gauges\nGauge { <ref>onLevelChanged: {} }"))
     }
 
     @Test
     fun `type description signal handler`() {
-        check(*gauges("Signal {"), "Main.qml" to "import Gauges\nGauge { <ref>onOverflowed: {} }")
+        check(*gauges("Signal {"), TestFile("Main.qml", "import Gauges\nGauge { <ref>onOverflowed: {} }"))
     }
 
     @Test
-    fun `type description type`() = check(*gauges("Component {"), "Main.qml" to "import Gauges\nItem { <ref>Gauge {} }")
+    fun `type description type`() = check(*gauges("Component {"), TestFile("Main.qml", "import Gauges\nItem { <ref>Gauge {} }"))
 
     /** LITE_QML_PROJECT=<dir>: resolution rate of every QML name (types, bindings, JavaScript); LITE_SHOW=1 lists misses. */
     @Test
@@ -112,7 +121,7 @@ class QmlCorpusTest : QmlTestCase() {
         if (LiteCorpus.show) println(where.take(60).joinToString("\n"))
     }
 
-    private fun gauges(target: String): Array<Pair<String, String>> {
+    private fun gauges(target: String): Array<TestFile> {
         return described(
             "Gauges",
             """
@@ -130,7 +139,7 @@ class QmlCorpusTest : QmlTestCase() {
         )
     }
 
-    private fun shapes(target: String): Array<Pair<String, String>> {
+    private fun shapes(target: String): Array<TestFile> {
         return described(
             "Shapes",
             """

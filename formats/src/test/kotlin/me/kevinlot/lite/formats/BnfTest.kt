@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats
 
+import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -48,7 +49,7 @@ class BnfTest : FmtTestCase() {
     }
 
     @Test
-    fun `bare rule in an attribute value`() = check("G.bnf" to mark(grammar, "|Class ::=", "elementType = ^Class"))
+    fun `bare rule in an attribute value`() = check(TestFile("G.bnf", mark(grammar, "|Class ::=", "elementType = ^Class")))
 
     @Test
     fun `colors`() {
@@ -68,23 +69,23 @@ class BnfTest : FmtTestCase() {
     }
 
     @Test
-    fun `keyword text in double quotes`() = check("G.bnf" to mark(grammar, "CLASS = \"|class\"", "Class ::= '^class'"))
+    fun `keyword text in double quotes`() = check(TestFile("G.bnf", mark(grammar, "CLASS = \"|class\"", "Class ::= '^class'")))
 
     @Test
-    fun `meta rule argument`() = check("G.bnf" to mark(grammar, "|Expr ::= ID", "<<list ^Expr>>"))
+    fun `meta rule argument`() = check(TestFile("G.bnf", mark(grammar, "|Expr ::= ID", "<<list ^Expr>>")))
 
     @Test
-    fun `meta rule call`() = check("G.bnf" to mark(grammar, "meta |list ::=", "<<^list Expr>>"))
+    fun `meta rule call`() = check(TestFile("G.bnf", mark(grammar, "meta |list ::=", "<<^list Expr>>")))
 
     @Test
-    fun `private rule`() = check("G.bnf" to mark(grammar, "private |Item ::=", "File ::= ^Item*"))
+    fun `private rule`() = check(TestFile("G.bnf", mark(grammar, "private |Item ::=", "File ::= ^Item*")))
 
     @Test
-    fun `quoted rule in a pattern attribute`() = check("G.bnf" to mark(grammar, "|Expr ::= ID", "=\"^Expr\""))
+    fun `quoted rule in a pattern attribute`() = check(TestFile("G.bnf", mark(grammar, "|Expr ::= ID", "=\"^Expr\"")))
 
     @Test
     fun `quoted rule in an attribute`() {
-        check("G.bnf" to mark(grammar, "private |Item_recover ::=", "recoverWhile=\"^Item_recover\""))
+        check(TestFile("G.bnf", mark(grammar, "private |Item_recover ::=", "recoverWhile=\"^Item_recover\"")))
     }
 
     @Test
@@ -102,7 +103,7 @@ class BnfTest : FmtTestCase() {
     }
 
     @Test
-    fun `rule use goes to its definition`() = check("G.bnf" to mark(grammar, "|Class ::=", "Item ::= ^Class |"))
+    fun `rule use goes to its definition`() = check(TestFile("G.bnf", mark(grammar, "|Class ::=", "Item ::= ^Class |")))
 
     @Test
     fun `the imported grammars of this repository are read`() {
@@ -118,8 +119,8 @@ class BnfTest : FmtTestCase() {
     }
 
     @Test
-    fun `token name goes to the tokens block`() = check("G.bnf" to mark(grammar, "|RBRACE = '}'", "Expr? ^RBRACE"))
+    fun `token name goes to the tokens block`() = check(TestFile("G.bnf", mark(grammar, "|RBRACE = '}'", "Expr? ^RBRACE")))
 
     @Test
-    fun `token text goes to the token that spells it`() = check("G.bnf" to mark(grammar, "LBRACE = '|{'", "ID '^{' Expr?"))
+    fun `token text goes to the token that spells it`() = check(TestFile("G.bnf", mark(grammar, "LBRACE = '|{'", "ID '^{' Expr?")))
 }

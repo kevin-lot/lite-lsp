@@ -15,6 +15,12 @@ import me.kevinlot.lite.typescript.psi.TsStringLiteral
 import me.kevinlot.lite.typescript.resolve.TsTy
 import me.kevinlot.lite.typescript.resolve.TsTypes
 
+/** The [member] that a string names, and the [range] of the name in the string (`shade` of `'shade: tint'`). */
+data class AngularListed(
+    val member: TsNamedDecl,
+    val range: TextRange,
+)
+
 /** What a template can bind on a class: `name` as written in the template, which is the member's unless it has an alias. */
 class AngularBinding(
     val member: TsNamedDecl,
@@ -64,16 +70,16 @@ object AngularMetadata {
         return own.ifEmpty {
             TsTypes
                 .members(TsTy.Inst(cls), name)
-                .mapNotNull { (it.first as? TsNamedDecl)?.let(::binding) }
+                .mapNotNull { (it.element as? TsNamedDecl)?.let(::binding) }
                 .filter { it.name == name }
         }
     }
 
     /**
-     * The member a string of `inputs: […]` / `outputs: […]` names, in the decorator of a class or in one of its `hostDirectives`, with the
-     * range of the name in the string (`shade` of `'shade: tint'`).
+     * The member a string of `inputs: […]` / `outputs: […]` names, in the decorator of a class or in one of its
+     * `hostDirectives`.
      */
-    fun listed(literal: TsStringLiteral): Pair<TsNamedDecl, TextRange>? {
+    fun listed(literal: TsStringLiteral): AngularListed? {
         val cls = PsiTreeUtil.getParentOfType(literal, TsClass::class.java) ?: return null
         val at = literal.textRange.startOffset - cls.textRange.startOffset
         val metadata = metadata(cls).takeIf { at < it.length } ?: return null
@@ -99,7 +105,7 @@ object AngularMetadata {
                 ?.member
         }
         val member = found ?: return null
-        return member to TextRange(name.range.first, name.range.last + 1)
+        return AngularListed(member, TextRange(name.range.first, name.range.last + 1))
     }
 
     /** The name of the pipe [cls] is: `@Pipe({ name: 'money' })`. */
@@ -174,14 +180,14 @@ object AngularMetadata {
             .toList()
     }
 
-    /** The entries of `inputs: ['size', 'label: caption']` and `outputs: […]`: member, name in a template, input or not. */
-    private fun listed(text: String): List<Triple<String, String, Boolean>> {
+    /** The entries of `inputs: ['size', 'label: caption']` and `outputs: […]`. */
+    private fun listed(text: String): List<Entry> {
         return LISTED
             .findAll(text)
             .flatMap { list ->
                 ENTRY
                     .findAll(list.groupValues[2])
-                    .map { Triple(it.groupValues[1], it.groupValues[2].ifEmpty { it.groupValues[1] }, list.groupValues[1] == "inputs") }
+                    .map { Entry(it.groupValues[1], it.groupValues[2].ifEmpty { it.groupValues[1] }, list.groupValues[1] == "inputs") }
             }
             .toList()
     }
@@ -189,7 +195,7 @@ object AngularMetadata {
     private fun member(
         cls: TsClass,
         name: String,
-    ): TsNamedDecl? = TsTypes.members(TsTy.Inst(cls), name).firstNotNullOfOrNull { it.first as? TsNamedDecl }
+    ): TsNamedDecl? = TsTypes.members(TsTy.Inst(cls), name).firstNotNullOfOrNull { it.element as? TsNamedDecl }
 
     /** The decorators of [cls]: its text up to its name. */
     private fun metadata(cls: TsClass): String {
@@ -205,4 +211,11 @@ object AngularMetadata {
             BINDINGS,
         ) { CachedValueProvider.Result.create(declared(cls) + hosted(cls), PsiModificationTracker.MODIFICATION_COUNT) }
     }
+
+    /** `label: caption`: the [member] of the class, and its [name] in a template. */
+    private data class Entry(
+        val member: String,
+        val name: String,
+        val input: Boolean,
+    )
 }

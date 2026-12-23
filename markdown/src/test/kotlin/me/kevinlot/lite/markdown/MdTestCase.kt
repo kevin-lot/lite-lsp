@@ -9,5 +9,10 @@ abstract class MdTestCase : BasePlatformTestCase() {
     protected val resolve
         get() = MarkedResolve(myFixture)
 
-    protected fun tokens(text: String) = lex(MdLexer(), text).map { it.type.toString() to it.text }
+    protected fun tokens(text: String) = lex(MdLexer(), text).map { FoundToken(it.type.toString(), it.text) }
 }
+
+data class FoundToken(
+    val type: String,
+    val text: String,
+)

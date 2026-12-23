@@ -19,6 +19,7 @@ import com.intellij.psi.tree.IElementType
 import java.util.TreeMap
 import java.util.regex.Matcher
 import java.util.regex.Pattern
+import me.kevinlot.lite.core.BlockComment
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -31,6 +32,7 @@ import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.PathLink
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
+import me.kevinlot.lite.formats.TextSpan
 import me.kevinlot.lite.formats.range
 
 /** Colors the text around the tags as the format the template generates. */
@@ -169,7 +171,7 @@ object Jinja : Format(
     "Jinja2",
     "j2",
 ) {
-    override val blockComment = "{#" to "#}"
+    override val blockComment = BlockComment("{#", "#}")
     override val nameCategories = setOf(Cat.STRING, Cat.VARIABLE)
     override val rules = emptyList<Rule>()
 
@@ -269,7 +271,7 @@ object JinjaLinker : Linker() {
         val blocks = blocks(tags, text.length)
         val macros = tags
             .filter { it.statement == "macro" }
-            .mapNotNull { tag -> MACRO.find(tag.code)?.groups?.get(1)?.let { range(tag.tag.body.first, it.range) to it.value } }
+            .mapNotNull { tag -> MACRO.find(tag.code)?.groups?.get(1)?.let { TextSpan(range(tag.tag.body.first, it.range), it.value) } }
         val imports = tags
             .filter { it.statement == "from" }
             .flatMap { imported(it) }
@@ -291,8 +293,8 @@ object JinjaLinker : Linker() {
             .toSet()
         val taken = (
             (ordered + inherited).map { it.range.startOffset }
-            + macros.map { it.first.startOffset }
-            + imports.map { it.name.first.startOffset }
+            + macros.map { it.range.startOffset }
+            + imports.map { it.name.range.startOffset }
         )
             .toSet()
 
@@ -311,7 +313,7 @@ object JinjaLinker : Linker() {
             paths = tags.mapNotNull { tag -> tag.path?.let { PathLink(range(tag.tag.body.first, it.range), it.value) } },
             refs = (
                 (ordered.filterNot { it in firsts } + inherited).map { Ref(it.range, listOf(it.key)) }
-                + imports.map { Ref(it.name.first, listOf("macro:${it.name.second}", "var:${it.name.second}")) }
+                + imports.map { Ref(it.name.range, listOf("macro:${it.name.text}", "var:${it.name.text}")) }
                 + members(tags)
                 + uses
             ),
@@ -410,9 +412,9 @@ object JinjaLinker : Linker() {
                 val base = tag.tag.body.first + list.range.first
                 val alias = item
                     .groups[2]
-                    ?.let { range(base, it.range) to it.value }
+                    ?.let { TextSpan(range(base, it.range), it.value) }
                 val nameRange = range(base, name.range)
-                Imported(nameRange to name.value, alias)
+                Imported(TextSpan(nameRange, name.value), alias)
             }
             .toList()
     }
@@ -479,14 +481,14 @@ object JinjaLinker : Linker() {
     private fun parameters(
         tag: Tag,
         list: MatchGroup?,
-    ): List<Pair<TextRange, String>> {
+    ): List<TextSpan> {
         list ?: return emptyList()
         return PARAMETER
             .findAll(list.value)
             .mapNotNull { it.groups[1] }
             .map { name ->
                 val start = tag.tag.body.first + list.range.first + name.range.first
-                TextRange(start, start + name.value.length) to name.value
+                TextSpan(TextRange(start, start + name.value.length), name.value)
             }
             .toList()
     }
@@ -578,8 +580,8 @@ object JinjaLinker : Linker() {
     }
 
     private class Imported(
-        val name: Pair<TextRange, String>,
-        val alias: Pair<TextRange, String>?,
+        val name: TextSpan,
+        val alias: TextSpan?,
     )
 
     /** A statement or expression tag, its text and the same text with the strings blanked. */
@@ -617,12 +619,12 @@ object JinjaLinker : Linker() {
             return String(kept)
         }
 
-        fun words(group: MatchGroup): List<Pair<TextRange, String>> {
+        fun words(group: MatchGroup): List<TextSpan> {
             return WORD
                 .findAll(group.value)
                 .map { word ->
                     val start = tag.body.first + group.range.first + word.range.first
-                    TextRange(start, start + word.value.length) to word.value
+                    TextSpan(TextRange(start, start + word.value.length), word.value)
                 }
                 .toList()
         }

@@ -66,7 +66,7 @@ object DartPatterns {
     }
 
     /** What [field] of a record or object pattern reads: `n: var x` and `:n` read `n`, a bare `var x` the next positional field. */
-    fun target(field: PsiElement): Pair<PsiElement, DartType?>? {
+    fun target(field: PsiElement): DartMember? {
         val container = field.parent ?: return null
         val named = field.child(T.COLON) != null
         val bound = PsiTreeUtil
@@ -80,7 +80,7 @@ object DartPatterns {
         }
         val record = matched(container)?.takeIf { container.isA(T.RECORD_PATTERN) } ?: return null
         val key = name ?: "$${container.childrenOf(T.PATTERN_FIELD).filter { it.child(T.COLON) == null }.indexOf(field) + 1}"
-        return recordField(record, key)?.let { it to record }
+        return recordField(record, key)?.let { DartMember(it, record) }
     }
 
     /** `Circle(:radius)` matched against a `Shape`: a `Circle`, with the type arguments the value gives when it is one already. */

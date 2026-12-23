@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats
 
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.formats.infra.Hcl
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,24 +48,28 @@ class HclTest : FmtTestCase() {
     @Test
     fun `dynamic block iterator`() {
         check(
-            "main.tf" to
+            TestFile(
+                "main.tf",
                 (
                     "resource \"aws_x\" \"y\" {\n  dynamic \"setting\" {\n    for_each = var.settings\n    iterator = <def>it\n    "
                     + "content "
                     + "{\n      value = <ref>it.value\n    }\n  }\n}"
                 ),
+            ),
         )
     }
 
     @Test
     fun `dynamic block label`() {
         check(
-            "main.tf" to
+            TestFile(
+                "main.tf",
                 (
                     "resource \"aws_x\" \"y\" {\n  dynamic \"<def>setting\" {\n    for_each = var.settings\n    content {\n      value "
                     + "= "
                     + "<ref>setting.value\n    }\n  }\n}"
                 ),
+            ),
         )
     }
 
@@ -81,114 +86,123 @@ class HclTest : FmtTestCase() {
 
     @Test
     fun `ephemeral resource`() {
-        check("main.tf" to "ephemeral \"aws_secret\" \"<def>db\" {}\nlocals {\n  password = ephemeral.aws_secret.<ref>db.value\n}")
+        check(TestFile("main.tf", "ephemeral \"aws_secret\" \"<def>db\" {}\nlocals {\n  password = ephemeral.aws_secret.<ref>db.value\n}"))
     }
 
     @Test
-    fun `for key of a map`() = check("main.tf" to "locals {\n  m = { for <def>k, v in var.map : <ref>k => v }\n}")
+    fun `for key of a map`() = check(TestFile("main.tf", "locals {\n  m = { for <def>k, v in var.map : <ref>k => v }\n}"))
 
     @Test
-    fun `for value of a map`() = check("main.tf" to "locals {\n  m = { for k, <def>v in var.map : k => <ref>v }\n}")
+    fun `for value of a map`() = check(TestFile("main.tf", "locals {\n  m = { for k, <def>v in var.map : k => <ref>v }\n}"))
 
     @Test
     fun `for variable inside a template`() {
-        check("main.tf" to "locals {\n  names = [for <def>s in var.list : \"x-\${<ref>s.name}\"]\n}")
+        check(TestFile("main.tf", "locals {\n  names = [for <def>s in var.list : \"x-\${<ref>s.name}\"]\n}"))
     }
 
     @Test
-    fun `for variable of a list`() = check("main.tf" to "locals {\n  names = [for <def>s in var.list : <ref>s.name]\n}")
+    fun `for variable of a list`() = check(TestFile("main.tf", "locals {\n  names = [for <def>s in var.list : <ref>s.name]\n}"))
 
     @Test
     fun `for variable of the inner loop`() {
-        check("main.tf" to "locals {\n  x = [for s in var.a : [for <def>s in var.b : <ref>s.id]]\n}")
+        check(TestFile("main.tf", "locals {\n  x = [for s in var.a : [for <def>s in var.b : <ref>s.id]]\n}"))
     }
 
     @Test
     fun `for variable of the second loop`() {
-        check("main.tf" to "locals {\n  a = [for s in var.a : s]\n  b = [for <def>s in var.b : <ref>s]\n}")
+        check(TestFile("main.tf", "locals {\n  a = [for s in var.a : s]\n  b = [for <def>s in var.b : <ref>s]\n}"))
     }
 
     @Test
     fun `for variable on several lines`() {
-        check("main.tf" to "locals {\n  m = {\n    for <def>k, v in var.map :\n    <ref>k => v\n    if v != null\n  }\n}")
+        check(TestFile("main.tf", "locals {\n  m = {\n    for <def>k, v in var.map :\n    <ref>k => v\n    if v != null\n  }\n}"))
     }
 
     @Test
     fun `inputs written on one line`() {
         check(
-            "stacks/api/variables.tf" to "variable \"<def>size\" {}",
-            "live/api/terragrunt.hcl" to "terraform {\n  source = \"../../stacks/api\"\n}\ninputs = { name = \"x\", <ref>size = 2 }\n",
+            TestFile("stacks/api/variables.tf", "variable \"<def>size\" {}"),
+            TestFile(
+                "live/api/terragrunt.hcl",
+                "terraform {\n  source = \"../../stacks/api\"\n}\ninputs = { name = \"x\", <ref>size = 2 }\n",
+            ),
         )
     }
 
     @Test
     fun `local holding an object is still followed`() {
-        check("main.tf" to "locals {\n  <def>cfg = { name = \"x\" }\n}\noutput \"o\" { value = local.<ref>cfg.name }")
+        check(TestFile("main.tf", "locals {\n  <def>cfg = { name = \"x\" }\n}\noutput \"o\" { value = local.<ref>cfg.name }"))
     }
 
     @Test
     fun `local nested object attribute`() {
         check(
-            "main.tf" to
+            TestFile(
+                "main.tf",
                 (
                     "locals {\n  cfg = {\n    db = {\n      <def>port = 5432\n    }\n    port = 1\n  }\n}\noutput \"o\" { value = "
                     + "local.cfg.db.<ref>port }"
                 ),
+            ),
         )
     }
 
     @Test
     fun `local object attribute`() {
-        check("main.tf" to "locals {\n  cfg = { <def>name = \"x\", size = 1 }\n}\noutput \"o\" { value = local.cfg.<ref>name }")
+        check(TestFile("main.tf", "locals {\n  cfg = { <def>name = \"x\", size = 1 }\n}\noutput \"o\" { value = local.cfg.<ref>name }"))
     }
 
     @Test
     fun `local object attribute on a later place of the line`() {
-        check("main.tf" to "locals {\n  cfg = { name = \"x\", <def>size = 1 }\n}\noutput \"o\" { value = local.cfg.<ref>size }")
+        check(TestFile("main.tf", "locals {\n  cfg = { name = \"x\", <def>size = 1 }\n}\noutput \"o\" { value = local.cfg.<ref>size }"))
     }
 
     @Test
     fun `local object level`() {
         check(
-            "main.tf" to
+            TestFile(
+                "main.tf",
                 "locals {\n  cfg = {\n    <def>db = {\n      port = 5432\n    }\n  }\n}\noutput \"o\" { value = local.cfg.<ref>db.port }",
+            ),
         )
     }
 
     @Test
     fun `object attribute inside a template`() {
-        check("main.tf" to "locals {\n  cfg = { <def>name = \"x\" }\n  full = \"app-\${local.cfg.<ref>name}\"\n}")
+        check(TestFile("main.tf", "locals {\n  cfg = { <def>name = \"x\" }\n  full = \"app-\${local.cfg.<ref>name}\"\n}"))
     }
 
     @Test
     fun `provider alias across files`() {
         check(
-            "providers.tf" to "provider \"aws\" {\n  alias  = \"<def>west\"\n  region = \"us-west-2\"\n}",
-            "main.tf" to "resource \"aws_s3_bucket\" \"b\" {\n  provider = aws.<ref>west\n}",
+            TestFile("providers.tf", "provider \"aws\" {\n  alias  = \"<def>west\"\n  region = \"us-west-2\"\n}"),
+            TestFile("main.tf", "resource \"aws_s3_bucket\" \"b\" {\n  provider = aws.<ref>west\n}"),
         )
     }
 
     @Test
     fun `provider alias in the providers of a module`() {
         check(
-            "main.tf" to
+            TestFile(
+                "main.tf",
                 (
                     "provider \"aws\" {\n  alias = \"east\"\n}\nprovider \"aws\" {\n  alias = \"<def>west\"\n}\nmodule \"m\" {\n  "
                     + "source = "
                     + "\"./m\"\n  providers = {\n    aws = aws.<ref>west\n  }\n}"
                 ),
+            ),
         )
     }
 
     @Test
     fun `reference inside a directive holding a quote`() {
-        check("main.tf" to "variable \"<def>x\" {}\nlocals {\n  a = \"%{ if var.<ref>x == \"a\" }y%{ endif }\"\n}")
+        check(TestFile("main.tf", "variable \"<def>x\" {}\nlocals {\n  a = \"%{ if var.<ref>x == \"a\" }y%{ endif }\"\n}"))
     }
 
     @Test
     fun `the key of a for result is not an attribute`() {
         val found = tokens("main.tf", "locals {\n  m = { for k, v in var.m :\n    k => v\n  }\n}\n")
-        assertFalse(found.toString(), (Cat.KEY to "k") in found)
+        assertFalse(found.toString(), FoundToken(Cat.KEY, "k") in found)
         assertToken(found, Cat.KEY, "m")
     }
 
@@ -201,25 +215,30 @@ class HclTest : FmtTestCase() {
     @Test
     fun `variable default attribute across files`() {
         check(
-            "vars.tf" to "variable \"settings\" {\n  default = {\n    <def>region = \"eu-west-1\"\n  }\n}",
-            "main.tf" to "output \"o\" { value = var.settings.<ref>region }",
+            TestFile("vars.tf", "variable \"settings\" {\n  default = {\n    <def>region = \"eu-west-1\"\n  }\n}"),
+            TestFile("main.tf", "output \"o\" { value = var.settings.<ref>region }"),
         )
     }
 
     @Test
     fun `variable default attribute on one line`() {
-        check("main.tf" to "variable \"settings\" { default = { <def>region = \"x\" } }\noutput \"o\" { value = var.settings.<ref>region }")
+        check(TestFile(
+            "main.tf",
+            "variable \"settings\" { default = { <def>region = \"x\" } }\noutput \"o\" { value = var.settings.<ref>region }",
+        ))
     }
 
     @Test
     fun `variable object type attribute wins over the default`() {
         check(
-            "main.tf" to
+            TestFile(
+                "main.tf",
                 (
                     "variable \"settings\" {\n  type = object({\n    <def>region = string\n  })\n  default = {\n    region = \"x\"\n  "
                     + "}\n}\n"
                     + "output \"o\" { value = var.settings.<ref>region }"
                 ),
+            ),
         )
     }
 

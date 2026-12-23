@@ -61,7 +61,7 @@ class RecursionGuard(
 }
 
 object LiteCache {
-    private val IN_PROGRESS = ThreadLocal.withInitial { HashSet<Pair<PsiElement, Key<*>>>() }
+    private val IN_PROGRESS = ThreadLocal.withInitial { HashSet<Computation>() }
 
     /**
      * Memoizes [compute] on [e]. Results computed for library code survive edits of the project (that is what keeps resolution fast while
@@ -94,7 +94,7 @@ object LiteCache {
         onCycle: T,
         compute: () -> T,
     ): T {
-        val marker = e to key
+        val marker = Computation(e, key)
         val inProgress = IN_PROGRESS.get()
         if (marker in inProgress) return onCycle
         inProgress += marker
@@ -114,4 +114,9 @@ object LiteCache {
         if (oracle.isLibrary(e)) return arrayOf(roots, own)
         return arrayOf(PsiModificationTracker.MODIFICATION_COUNT, roots, own)
     }
+
+    private data class Computation(
+        val element: PsiElement,
+        val key: Key<*>,
+    )
 }

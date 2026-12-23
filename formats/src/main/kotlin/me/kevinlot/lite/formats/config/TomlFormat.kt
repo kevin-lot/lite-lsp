@@ -12,6 +12,7 @@ import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.ScriptRules
 import me.kevinlot.lite.formats.Scripts
+import me.kevinlot.lite.formats.Substitution
 
 object Toml : Format(
     "Toml",
@@ -53,7 +54,7 @@ object Toml : Format(
         private val quotes = listOf("\"\"\"", "'''", "\"", "'")
 
         /** mise renders its templates (`{{arg(name="x")}}`) before the shell reads the script. */
-        override val substitutions = listOf(Regex("""\{\{.*?}}""") to Scripts.PLACEHOLDER)
+        override val substitutions = listOf(Substitution(Regex("""\{\{.*?}}"""), Scripts.PLACEHOLDER))
 
         override fun lines(
             word: FmtWord,

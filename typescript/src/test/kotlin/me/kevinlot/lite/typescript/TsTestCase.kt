@@ -2,6 +2,7 @@ package me.kevinlot.lite.typescript
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.parses
 import me.kevinlot.lite.typescript.resolve.TsEnvironments
 
@@ -42,9 +43,9 @@ abstract class TsTestCase : BasePlatformTestCase() {
         }
     }
 
-    protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
+    protected fun check(vararg files: TestFile) = resolve.check(*files)
 
-    protected fun one(code: String) = check("main.ts" to code)
+    protected fun one(code: String) = check(TestFile("main.ts", code))
 
     protected fun parses(
         name: String,
@@ -53,5 +54,5 @@ abstract class TsTestCase : BasePlatformTestCase() {
         myFixture.parses(name, code)
     }
 
-    protected fun unresolved(code: String) = resolve.none("main.ts" to code)
+    protected fun unresolved(code: String) = resolve.none(TestFile("main.ts", code))
 }

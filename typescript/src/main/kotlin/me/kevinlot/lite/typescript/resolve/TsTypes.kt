@@ -21,15 +21,15 @@ import me.kevinlot.lite.typescript.psi.TsNamedDecl
 import me.kevinlot.lite.typescript.psi.TsReferenceExpr
 import me.kevinlot.lite.typescript.psi.TsShorthandProperty
 
-/** Type parameter (or owner class, for `this`) → type. */
-typealias Env = Map<PsiElement, TsTy>
-
 /** Just enough types to find members: declared, inferred from initializers, calls, `new`, `await`, callbacks. */
 sealed class TsTy {
-    /** Something callable: a function-like declaration, a function type, a call signature. */
+    /**
+     * Something callable: a function-like declaration, a function type, a call signature. [env]: the type of each type parameter, and of
+     * the owner class for `this`.
+     */
     data class Fn(
         val sig: PsiElement,
-        val env: Env,
+        val env: Map<PsiElement, TsTy>,
         val self: TsTy? = null,
     ) : TsTy()
 
@@ -47,7 +47,7 @@ sealed class TsTy {
     /** Object type literal or object literal. */
     data class Obj(
         val node: PsiElement,
-        val env: Env,
+        val env: Map<PsiElement, TsTy>,
     ) : TsTy()
 
     /** A class itself, an enum object, a namespace, a module (`import * as m`). */
@@ -62,13 +62,19 @@ sealed class TsTy {
     data object Unknown : TsTy()
 }
 
+/** A member found on a type: its declaration, and the [receiver] type to evaluate it in. */
+data class TsMember(
+    val element: PsiElement,
+    val receiver: TsTy,
+)
+
 object TsTypes {
     private const val MAX_SELF_EXPANSIONS = 3
 
     private val GUARD = RecursionGuard(40)
     private val EXPR = Key.create<CachedValue<TsTy>>("lite.ts.exprTy")
     private val DECL = Key.create<CachedValue<TsTy>>("lite.ts.declTy")
-    private val ES5_ASSIGNED = Key.create<CachedValue<Map<Pair<String?, String?>, List<TsReferenceExpr>>>>("lite.ts.es5Assigned")
+    private val ES5_ASSIGNED = Key.create<CachedValue<Map<Assigned, List<TsReferenceExpr>>>>("lite.ts.es5Assigned")
     private val MEMBERS = Key.create<CachedValue<Map<String, List<TsNamedDecl>>>>("lite.ts.members")
     private val MERGED = Key.create<CachedValue<List<TsClass>>>("lite.ts.merged")
     private val EXPANDING = ThreadLocal.withInitial { HashMap<PsiElement, Int>() }
@@ -162,7 +168,7 @@ object TsTypes {
     fun members(
         ty: TsTy,
         name: String,
-    ): List<Pair<PsiElement, TsTy>> {
+    ): List<TsMember> {
         return GUARD.run(
             emptyList(),
         ) {
@@ -183,11 +189,11 @@ object TsTypes {
                 is TsTy.Obj -> objectMembers(ty, name)
                 is TsTy.Fn -> {
                     es5Members(ty.sig, name, static = true)
-                        .map { it to ty as TsTy }
+                        .map { TsMember(it, ty) }
                         .ifEmpty { TsGlobals.type("Function", ty.sig)?.let { instanceMembers(TsTy.Inst(it), name) }.orEmpty() }
                 }
                 is TsTy.Union -> ty.parts.flatMap { members(it, name) }
-                is TsTy.Host -> ty.type.hostMembers(name).map { it to ty }
+                is TsTy.Host -> ty.type.hostMembers(name).map { TsMember(it, ty) }
                 TsTy.Unknown -> emptyList()
             }
         }
@@ -255,7 +261,7 @@ object TsTypes {
 
     fun tyOf(
         node: PsiElement?,
-        env: Env,
+        env: Map<PsiElement, TsTy>,
     ): TsTy {
         return GUARD.run(
             TsTy.Unknown,
@@ -323,7 +329,7 @@ object TsTypes {
     }
 
     /** Top-level `a.b = …` targets of a file, by qualifier text (without spaces) and name. */
-    private fun assignedMembers(file: PsiFile): Map<Pair<String?, String?>, List<TsReferenceExpr>> {
+    private fun assignedMembers(file: PsiFile): Map<Assigned, List<TsReferenceExpr>> {
         return LiteCache.cached(
             file,
             ES5_ASSIGNED,
@@ -333,7 +339,7 @@ object TsTypes {
                 .children
                 .filter { it.node.elementType == E.EXPRESSION_STATEMENT }
                 .mapNotNull { it.firstChild?.takeIf { a -> a.node.elementType == E.ASSIGNMENT_EXPRESSION }?.firstChild as? TsReferenceExpr }
-                .groupBy { it.qualifier?.text?.replace(" ", "") to it.referencedName }
+                .groupBy { Assigned(it.qualifier?.text?.replace(" ", ""), it.referencedName) }
         }
     }
 
@@ -341,8 +347,8 @@ object TsTypes {
     private fun bind(
         params: List<TsNamedDecl>,
         args: List<TsTy>,
-        env: Env,
-    ): Env {
+        env: Map<PsiElement, TsTy>,
+    ): Map<PsiElement, TsTy> {
         return params
             .withIndex()
             .associate { (i, p) ->
@@ -361,8 +367,8 @@ object TsTypes {
     private fun bindCall(
         sig: PsiElement,
         call: TsElement,
-        env: Env,
-    ): Env {
+        env: Map<PsiElement, TsTy>,
+    ): Map<PsiElement, TsTy> {
         val tps = (sig as? TsElement)
             ?.typeParameters
             .orEmpty()
@@ -435,7 +441,7 @@ object TsTypes {
         fn: TsTy.Fn,
         sig: PsiElement,
         call: TsElement,
-    ): Env {
+    ): Map<PsiElement, TsTy> {
         val receiver = fn
             .self
             ?.let { s -> owner(sig)?.let { it to s } }
@@ -603,7 +609,7 @@ object TsTypes {
             ?: TsTy.Unknown
     }
 
-    private fun envOf(t: TsTy): Env {
+    private fun envOf(t: TsTy): Map<PsiElement, TsTy> {
         return when (t) {
             is TsTy.Inst -> {
                 ((t.decl as? TsClass)
@@ -630,7 +636,7 @@ object TsTypes {
     ): List<PsiElement> {
         val fnName = (fn as? TsNamedDecl)?.name ?: return emptyList()
         val owner = fnName.takeIf { static } ?: "$fnName.prototype"
-        val assigned = assignedMembers(fn.containingFile)[owner to name].orEmpty()
+        val assigned = assignedMembers(fn.containingFile)[Assigned(owner, name)].orEmpty()
         if (static || assigned.isNotEmpty()) return assigned
         return thisAssignment(fn, name)
     }
@@ -700,7 +706,7 @@ object TsTypes {
     /** The type of the first type child of [node]. */
     private fun firstTypeTy(
         node: PsiElement,
-        env: Env,
+        env: Map<PsiElement, TsTy>,
     ): TsTy {
         val first = types(node).firstOrNull()
         return tyOf(first, env)
@@ -747,7 +753,7 @@ object TsTypes {
 
     private fun importType(
         node: TsElement,
-        env: Env,
+        env: Map<PsiElement, TsTy>,
     ): TsTy {
         val modules = (node.child(E.MODULE_SPECIFIER) as? TsModuleSpecifier)
             ?.let { TsModules.targets(it) }
@@ -773,7 +779,7 @@ object TsTypes {
 
     private fun indexedAccess(
         node: PsiElement,
-        env: Env,
+        env: Map<PsiElement, TsTy>,
     ): TsTy {
         val parts = types(node)
         val objNode = parts.getOrNull(0) ?: return TsTy.Unknown
@@ -789,9 +795,9 @@ object TsTypes {
     private fun instanceMembers(
         ty: TsTy.Inst,
         name: String,
-    ): List<Pair<PsiElement, TsTy>> {
-        val cls = ty.decl as? TsClass ?: return es5Members(ty.decl, name, static = false).map { it to ty }
-        val own = merged(cls).flatMap { d -> ownMembers(d, name, static = false).map { it to TsTy.Inst(d, ty.args) } }
+    ): List<TsMember> {
+        val cls = ty.decl as? TsClass ?: return es5Members(ty.decl, name, static = false).map { TsMember(it, ty) }
+        val own = merged(cls).flatMap { d -> ownMembers(d, name, static = false).map { TsMember(it, TsTy.Inst(d, ty.args)) } }
         if (own.isNotEmpty()) return own
         return expanding(cls, emptyList()) { supertypes(ty).flatMap { members(it, name) } }
     }
@@ -820,7 +826,7 @@ object TsTypes {
     /** `{ [K in keyof T]: … }` (Partial, Readonly, Required…): members of `T`. */
     private fun mapped(
         node: TsElement,
-        env: Env,
+        env: Map<PsiElement, TsTy>,
     ): TsTy {
         val constraint = node
             .child(E.TYPE_PARAMETER)
@@ -833,7 +839,7 @@ object TsTypes {
     private fun member(
         t: TsTy,
         name: String?,
-    ): TsTy = name?.let { members(t, it).firstOrNull() }?.let { memberTy(it.first, it.second) } ?: TsTy.Unknown
+    ): TsTy = name?.let { members(t, it).firstOrNull() }?.let { memberTy(it.element, it.receiver) } ?: TsTy.Unknown
 
     // a project file can merge into a library class (`declare global`): edits invalidate library classes too
     private fun merged(cls: TsClass): List<TsClass> {
@@ -860,8 +866,8 @@ object TsTypes {
                 .members
                 .filter { it.node.elementType in TsNamedDecl.MEMBERS }
                 .filterIsInstance<TsNamedDecl>()
-                .mapNotNull { m -> m.name?.let { it to m } }
-                .groupBy({ it.first }, { it.second })
+                .filter { it.name != null }
+                .groupBy { it.name.orEmpty() }
         }
     }
 
@@ -904,14 +910,14 @@ object TsTypes {
     private fun objectMembers(
         ty: TsTy.Obj,
         name: String,
-    ): List<Pair<PsiElement, TsTy>> {
-        val out = mutableListOf<Pair<PsiElement, TsTy>>()
+    ): List<TsMember> {
+        val out = mutableListOf<TsMember>()
         for (m in ty.node.children) {
             when (m.node.elementType) {
                 E.PROPERTY,
                 E.METHOD,
                 E.PROPERTY_ASSIGNMENT,
-                E.SHORTHAND_PROPERTY -> if ((m as TsNamedDecl).name == name) out += m to ty
+                E.SHORTHAND_PROPERTY -> if ((m as TsNamedDecl).name == name) out += TsMember(m, ty)
                 E.SPREAD -> {
                     val spreadTy = firstOperandTy(m)
                     out += members(spreadTy, name)
@@ -1066,30 +1072,30 @@ object TsTypes {
     private fun staticMembers(
         ty: TsTy.Static,
         name: String,
-    ): List<Pair<PsiElement, TsTy>> {
+    ): List<TsMember> {
         val d = ty.decl
         return when {
             d is TsClass -> {
-                val own = ownMembers(d, name, static = true).map { it to ty as TsTy }
+                val own = ownMembers(d, name, static = true).map { TsMember(it, ty) }
                 val inherited = expanding(
                     d,
                     emptyList(),
                 ) { supertypes(TsTy.Inst(d)).filterIsInstance<TsTy.Inst>().flatMap { staticMembers(TsTy.Static(it.decl), name) } }
-                val namespaced = namespacesNamed(d).flatMap { ns -> TsModules.exports(ns, name).map { it to TsTy.Static(ns) } }
+                val namespaced = namespacesNamed(d).flatMap { ns -> TsModules.exports(ns, name).map { TsMember(it, TsTy.Static(ns)) } }
                 own + inherited + namespaced
             }
             d.node.elementType == E.ENUM_DECLARATION -> {
                 d
                     .children
                     .filter { it.node.elementType == E.ENUM_MEMBER && (it as TsNamedDecl).name == name }
-                    .map { it to ty }
+                    .map { TsMember(it, ty) }
             }
             d.node.elementType == E.NAMESPACE_DECLARATION -> {
                 (listOf(d) + namespacesNamed(d))
                     .distinct()
-                    .flatMap { ns -> TsModules.exports(ns, name).map { it to TsTy.Static(ns) } }
+                    .flatMap { ns -> TsModules.exports(ns, name).map { TsMember(it, TsTy.Static(ns)) } }
             }
-            else -> TsModules.exports(d, name).map { it to ty }
+            else -> TsModules.exports(d, name).map { TsMember(it, ty) }
         }
     }
 
@@ -1129,7 +1135,7 @@ object TsTypes {
     private fun typeOfDecl(
         target: PsiElement,
         args: List<TsTy>,
-        env: Env,
+        env: Map<PsiElement, TsTy>,
     ): TsTy {
         return when (target.node.elementType) {
             E.TYPE_PARAMETER -> {
@@ -1185,7 +1191,7 @@ object TsTypes {
 
     private fun typeReference(
         node: TsElement,
-        env: Env,
+        env: Map<PsiElement, TsTy>,
     ): TsTy {
         val ref = node.child(E.REFERENCE) as? TsReferenceExpr ?: return TsTy.Unknown
         val args = node
@@ -1212,4 +1218,10 @@ object TsTypes {
             ?: v.initializer?.let { exprTy(it) }
             ?: TsTy.Unknown
     }
+
+    /** The target of an assignment: `a.b` of `a.b = …`. */
+    private data class Assigned(
+        val qualifier: String?,
+        val name: String?,
+    )
 }

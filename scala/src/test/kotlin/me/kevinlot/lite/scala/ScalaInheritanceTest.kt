@@ -6,6 +6,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.implementations
 import me.kevinlot.lite.core.named
 import org.junit.Test
@@ -188,9 +189,11 @@ class ScalaInheritanceTest : ScalaTestCase() {
     @Test
     fun `override across packages`() {
         check(
-            "src/api/Api.scala" to "package api\ntrait Api { def <def>run(n: Int): Unit; def run(): Unit }",
-            "src/impl/Impl.scala" to
+            TestFile("src/api/Api.scala", "package api\ntrait Api { def <def>run(n: Int): Unit; def run(): Unit }"),
+            TestFile(
+                "src/impl/Impl.scala",
                 "package impl\nimport api._\nclass Impl extends Api { def <ref>run(n: Int): Unit = (); def run(): Unit = () }",
+            ),
         )
     }
 
@@ -253,12 +256,14 @@ class ScalaInheritanceTest : ScalaTestCase() {
     @Test
     fun `the nearest supertype wins`() {
         check(
-            "Main.scala" to
+            TestFile(
+                "Main.scala",
                 """
             trait Base { def run(): Unit; def stop(): Unit }
             trait Middle extends Base { def <def>run(): Unit = () }
             class Leaf extends Middle { override def <ref>run(): Unit = (); def stop(): Unit = () }
         """,
+            ),
         )
     }
 

@@ -6,17 +6,18 @@ import com.intellij.psi.PsiFile
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.lang.management.ManagementFactory
+import me.kevinlot.lite.core.TestFile
 
 /** Helpers shared by the tests of the formats: `<ref>` / `<def>` markers and token lists. */
 abstract class FmtTestCase : BasePlatformTestCase() {
     protected fun assertToken(
-        tokens: List<Pair<Cat?, String>>,
+        tokens: List<FoundToken>,
         cat: Cat,
         text: String,
-    ) = assertTrue("no $cat '$text' in $tokens", tokens.any { it.first == cat && it.second == text })
+    ) = assertTrue("no $cat '$text' in $tokens", tokens.any { it.cat == cat && it.text == text })
 
     /** <ref> resolves to <def> (or to the first file when it has no <def>: a path). */
-    protected fun check(vararg files: Pair<String, String>) {
+    protected fun check(vararg files: TestFile) {
         var refFile: String? = null
         var refOffset = -1
         var defFile: String? = null
@@ -56,7 +57,7 @@ abstract class FmtTestCase : BasePlatformTestCase() {
             "resolved to ${targets.map { "${it.containingFile?.name}:${it.textOffset} ${it.text.take(30)}" }}",
             targets.any { t ->
                 if (t is com.intellij.psi.PsiFileSystemItem) {
-                    val expected = defFile ?: files.first().first
+                    val expected = defFile ?: files.first().path
                     // a folder: the one holding the expected file
                     return@any when (t) {
                         is com.intellij.psi.PsiDirectory -> "/src/$expected".startsWith(t.virtualFile.path + "/")
@@ -96,19 +97,25 @@ abstract class FmtTestCase : BasePlatformTestCase() {
     protected fun tokens(
         name: String,
         text: String,
-    ): List<Pair<Cat?, String>> {
+    ): List<FoundToken> {
         val format = (myFixture.configureByText(name, text) as FmtFile).format
         val lexer = format.lexer()
         lexer.start(text)
-        val out = mutableListOf<Pair<Cat?, String>>()
+        val out = mutableListOf<FoundToken>()
         var last = 0
         while (lexer.tokenType != null) {
             assertEquals("gap before ${lexer.tokenStart}", last, lexer.tokenStart)
-            out += (lexer.tokenType as? FmtToken)?.cat to text.substring(lexer.tokenStart, lexer.tokenEnd)
+            out += FoundToken((lexer.tokenType as? FmtToken)?.cat, text.substring(lexer.tokenStart, lexer.tokenEnd))
             last = lexer.tokenEnd
             lexer.advance()
         }
         assertEquals(text.length, last)
-        return out.filter { it.second.isNotBlank() }
+        return out.filter { it.text.isNotBlank() }
     }
 }
+
+/** A token that the lexer of a format gives: its [text], and its [cat], null for a token without one. */
+data class FoundToken(
+    val cat: Cat?,
+    val text: String,
+)

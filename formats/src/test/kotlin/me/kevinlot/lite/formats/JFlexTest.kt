@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats
 
+import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -30,16 +31,16 @@ class JFlexTest : FmtTestCase() {
     }
 
     @Test
-    fun `macro after char literals`() = check("L.flex" to mark(quotes, "|QUOTE =", "{^QUOTE}"))
+    fun `macro after char literals`() = check(TestFile("L.flex", mark(quotes, "|QUOTE =", "{^QUOTE}")))
 
     @Test
-    fun `macro inside a character class`() = check("L.flex" to mark(classes, "|LETTER =", "ID = [{^LETTER}_]"))
+    fun `macro inside a character class`() = check(TestFile("L.flex", mark(classes, "|LETTER =", "ID = [{^LETTER}_]")))
 
     @Test
-    fun `macro use with spaces`() = check("L.flex" to mark(classes, "|LETTER =", "SPACED = { ^LETTER }"))
+    fun `macro use with spaces`() = check(TestFile("L.flex", mark(classes, "|LETTER =", "SPACED = { ^LETTER }")))
 
     @Test
-    fun `macro use with spaces in a rule`() = check("L.flex" to mark(classes, "|ID =", "{ ^ID } {"))
+    fun `macro use with spaces in a rule`() = check(TestFile("L.flex", mark(classes, "|ID =", "{ ^ID } {")))
 
     @Test
     fun `macro use with spaces is colored`() {
@@ -80,8 +81,8 @@ class JFlexTest : FmtTestCase() {
     }
 
     @Test
-    fun `second macro inside a character class`() = check("L.flex" to mark(classes, "|LETTER =", "[{^LETTER}\\{"))
+    fun `second macro inside a character class`() = check(TestFile("L.flex", mark(classes, "|LETTER =", "[{^LETTER}\\{")))
 
     @Test
-    fun `state after a char literal holding a quote`() = check("L.flex" to mark(quotes, "%state |STRING", "yybegin(^STRING); if"))
+    fun `state after a char literal holding a quote`() = check(TestFile("L.flex", mark(quotes, "%state |STRING", "yybegin(^STRING); if")))
 }

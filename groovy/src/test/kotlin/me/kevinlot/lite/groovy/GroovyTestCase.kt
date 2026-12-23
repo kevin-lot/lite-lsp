@@ -6,6 +6,7 @@ import com.intellij.psi.tree.IElementType
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.lex
 import me.kevinlot.lite.core.parses
 import me.kevinlot.lite.groovy.upstream.lexer.GroovyLexer
@@ -45,7 +46,7 @@ abstract class GroovyTestCase : BasePlatformTestCase() {
         }
     }
 
-    protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
+    protected fun check(vararg files: TestFile) = resolve.check(*files)
 
     protected fun firstError(file: PsiFile) = LiteCorpus.firstError(file)
 
@@ -56,7 +57,7 @@ abstract class GroovyTestCase : BasePlatformTestCase() {
             .joinToString(" ") { (type, token) -> category(type)?.let { "$it<$token>" } ?: token }
     }
 
-    protected fun one(code: String) = check("main.groovy" to code)
+    protected fun one(code: String) = check(TestFile("main.groovy", code))
 
     protected fun parses(
         name: String,

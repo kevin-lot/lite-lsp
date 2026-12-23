@@ -138,7 +138,7 @@ object AngularTemplates {
         val variable = declared.lastOrNull { offset(it) <= at } ?: declared.firstOrNull()
         return variable?.let(::listOf)
             ?: component(template)
-                ?.let { c -> TsTypes.members(TsTy.Inst(c), name).map { it.first } }
+                ?.let { c -> TsTypes.members(TsTy.Inst(c), name).map { it.element } }
                 .orEmpty()
                 .ifEmpty { pipes(name, template) }
     }
@@ -242,7 +242,7 @@ object AngularTemplates {
             VARIABLES,
         ) {
             val manager = InjectedLanguageManager.getInstance(template.project)
-            val found = ArrayList<Pair<String, PsiElement>>()
+            val found = ArrayList<Variable>()
 
             fun collect(
                 tree: PsiElement,
@@ -251,8 +251,8 @@ object AngularTemplates {
                 PsiTreeUtil.processElements(
                     tree,
                 ) { element ->
-                    if (element is XmlAttribute) found += declared(element).map { it to element }
-                    if (injected && element is TsNamedDecl && element.type == E.VARIABLE) element.name?.let { found += it to element }
+                    if (element is XmlAttribute) found += declared(element).map { Variable(it, element) }
+                    if (injected && element is TsNamedDecl && element.type == E.VARIABLE) element.name?.let { found += Variable(it, element) }
                     if (!injected && element is PsiLanguageInjectionHost) {
                         manager.enumerate(element) { fragment, _ -> collect(fragment, true) }
                     }
@@ -261,9 +261,14 @@ object AngularTemplates {
             }
             ((template as? PsiFile)?.viewProvider?.allFiles ?: listOf(template)).forEach { collect(it, false) }
             CachedValueProvider.Result.create(
-                found.sortedBy { offset(it.second) }.groupBy({ it.first }, { it.second }),
+                found.sortedBy { offset(it.element) }.groupBy({ it.name }, { it.element }),
                 PsiModificationTracker.MODIFICATION_COUNT,
             )
         }
     }
+
+    private data class Variable(
+        val name: String,
+        val element: PsiElement,
+    )
 }

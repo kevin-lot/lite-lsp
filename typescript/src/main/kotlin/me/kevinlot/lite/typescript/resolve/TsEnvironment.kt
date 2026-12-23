@@ -88,21 +88,21 @@ class TsEnvironments(
         fun packagesOf(root: File): List<String> {
             val manifests = listOf(root) + workspaces(root)
             val found = LinkedHashMap<String, File>()
-            val queue = ArrayDeque<Pair<String, File>>()
+            val queue = ArrayDeque<Dependency>()
             for (dir in manifests) {
                 val json = readJson(File(dir, "package.json")) ?: continue
-                for (dep in deps(json, dev = true)) queue += dep to dir
+                for (dep in deps(json, dev = true)) queue += Dependency(dep, dir)
             }
             File(root, "node_modules/@types")
                 .listFiles()
                 ?.filter { it.isDirectory }
-                ?.forEach { queue += "@types/${it.name}" to root }
+                ?.forEach { queue += Dependency("@types/${it.name}", root) }
             while (queue.isNotEmpty() && found.size < MAX_PACKAGES) {
                 val (name, from) = queue.removeFirst()
                 if (name in found || !isPackageName(name)) continue
                 val dir = locate(name, from, root) ?: continue
                 found[name] = dir
-                readJson(File(dir, "package.json"))?.let { json -> deps(json, dev = false).forEach { queue += it to dir } }
+                readJson(File(dir, "package.json"))?.let { json -> deps(json, dev = false).forEach { queue += Dependency(it, dir) } }
             }
             return found
                 .values
@@ -319,6 +319,12 @@ class TsEnvironments(
         val dirs = changed.map { it.substringBeforeLast('/') }
         return keys.filter { root -> dirs.any { it == root || it.startsWith("$root/") } }
     }
+
+    /** The package [name], that the `package.json` of [dir] asks for. */
+    private data class Dependency(
+        val name: String,
+        val dir: File,
+    )
 }
 
 /** `node_modules` of every package under the content roots is excluded (only declared dependencies are indexed). */
@@ -367,7 +373,7 @@ class TsLibraryRootsProvider : AdditionalLibraryRootsProvider() {
 
 /** Parsed `package.json` / `tsconfig.json`, cached by modification stamp. */
 object TsJsonFiles {
-    private val cache = ConcurrentHashMap<String, Pair<Long, JsonObject?>>()
+    private val cache = ConcurrentHashMap<String, Read>()
 
     fun obj(
         json: JsonElement?,
@@ -384,7 +390,7 @@ object TsJsonFiles {
         } catch (_: Exception) {
             null
         }
-        cache[file.path] = stamp to json
+        cache[file.path] = Read(stamp, json)
         return json
     }
 
@@ -392,6 +398,12 @@ object TsJsonFiles {
         json: JsonObject?,
         key: String,
     ): String? = json?.get(key)?.takeIf { it.isJsonPrimitive }?.asString
+
+    /** The content of a file when its modification stamp was [stamp]; null when it is no JSON object. */
+    private data class Read(
+        val stamp: Long,
+        val json: JsonObject?,
+    )
 }
 
 /**

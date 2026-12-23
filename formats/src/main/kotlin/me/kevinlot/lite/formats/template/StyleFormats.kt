@@ -5,6 +5,7 @@ import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiManager
 import com.intellij.psi.search.FileTypeIndex
 import com.intellij.psi.search.GlobalSearchScope
+import me.kevinlot.lite.core.BlockComment
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.FMT_FILE_TYPES
@@ -117,7 +118,7 @@ open class StyleFormat(
         val VARIABLE_USE = Regex("""\$([\w-]+)""")
     }
 
-    override val blockComment = "/*" to "*/"
+    override val blockComment = BlockComment("/*", "*/")
     override val lineComment: String? = "//".takeIf { scss }
     override val nameCategories = setOf(Cat.VARIABLE, Cat.WORD, Cat.STRING, Cat.DECL, Cat.FUNCTION)
 
@@ -158,7 +159,7 @@ open class StyleFormat(
                 val declared = VARIABLE
                     .ranges(text)
                     .toList()
-                val declaredAt = declared.mapTo(HashSet()) { it.first }
+                val declaredAt = declared.mapTo(HashSet()) { it.range }
                 declared.forEach { (r, n) -> decls += Decl(r, "var:$n") }
                 VARIABLE_USE
                     .ranges(text)

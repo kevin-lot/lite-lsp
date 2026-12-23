@@ -583,7 +583,7 @@ object KtResolver {
                 .filterIsInstance<KtImportDirective>()
             val (star, named) = directives.partition { it.isAllUnder }
             val bound = named.mapNotNull { d -> d.importedPath?.let { path -> (d.aliasName ?: path.substringAfterLast('.')) to path } }
-            val byName = bound.groupBy({ it.first }, { it.second })
+            val byName = bound.groupBy({ (name, _) -> name }, { (_, path) -> path })
             val starPaths = star.mapNotNull { it.importedPath }
             Imports(byName, starPaths)
         }

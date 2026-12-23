@@ -144,8 +144,8 @@ class CargoProjects(
                 val id: String,
                 val dir: String,
                 val edition: String,
-                val lib: Pair<String, String>?,
-                val targets: List<Pair<String, String>>,
+                val lib: Target?,
+                val targets: List<Target>,
             )
             val pkgs = root
                 .getAsJsonArray("packages")
@@ -166,9 +166,9 @@ class CargoProjects(
                                 .get("src_path")
                                 .asString
                             val src = url(srcPath)
-                            Triple(kinds, name, src)
+                            Target(kinds, name, src)
                         }
-                    val lib = targets.firstOrNull { (k, _, _) -> k.any { it in LIB_KINDS } }
+                    val lib = targets.firstOrNull { target -> target.kinds.any { it in LIB_KINDS } }
                     val manifestPath = o
                         .get("manifest_path")
                         .asString
@@ -180,11 +180,8 @@ class CargoProjects(
                     val id = o
                         .get("id")
                         .asString
-                    val libTarget = lib?.let { it.second to it.third }
-                    val buildTargets = targets
-                        .filter { (k, _, _) -> k.none { it == "custom-build" } }
-                        .map { it.second to it.third }
-                    Pkg(dir = dir, edition = edition, id = id, lib = libTarget, targets = buildTargets)
+                    val built = targets.filter { "custom-build" !in it.kinds }
+                    Pkg(dir = dir, edition = edition, id = id, lib = lib, targets = built)
                 }
                 .associateBy { it.id }
 
@@ -201,7 +198,7 @@ class CargoProjects(
                             val pkg = dobj
                                 .get("pkg")
                                 .asString
-                            val target = pkgs[pkg]?.lib?.second ?: return@mapNotNull null
+                            val target = pkgs[pkg]?.lib?.src ?: return@mapNotNull null
                             dobj.get("name").asString to target
                         }
                         ?.toMap()
@@ -219,12 +216,12 @@ class CargoProjects(
                     // Binaries, tests, examples can use the package's own library by name.
                     val withOwnLib = p
                         .lib
-                        ?.let { deps + it }
+                        ?.let { deps + mapOf(it.name to it.src) }
                         ?: deps
                     p
                         .targets
-                        .map { (name, src) ->
-                            val crateDeps = if (src == p.lib?.second) deps else withOwnLib
+                        .map { (_, name, src) ->
+                            val crateDeps = if (src == p.lib?.src) deps else withOwnLib
                             CrateInfo(name, src, crateDeps, p.edition, p.id in members)
                         }
                 }
@@ -242,6 +239,13 @@ class CargoProjects(
          * `idea.log` goes with bug reports.
          */
         private fun withoutCredentials(text: String): String = text.replace(CREDENTIALS, "$1***@")
+
+        /** A target of a package: its [kinds] (`lib`, `bin`…), its [name] in the code, and the URL of its root file. */
+        private data class Target(
+            val kinds: List<String>,
+            val name: String,
+            val src: String,
+        )
     }
 
     /** The crates of all the loaded workspaces. */

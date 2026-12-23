@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats
 
+import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -86,5 +87,5 @@ class PubspecTest : FmtTestCase() {
     private fun target(
         file: String,
         marked: String,
-    ) = check(file to "x", "pubspec.yaml" to pubspec.replaceFirst(marked.replace("<ref>", ""), marked))
+    ) = check(TestFile(file, "x"), TestFile("pubspec.yaml", pubspec.replaceFirst(marked.replace("<ref>", ""), marked)))
 }

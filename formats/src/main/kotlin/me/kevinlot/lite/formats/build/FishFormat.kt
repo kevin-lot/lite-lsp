@@ -117,7 +117,7 @@ object Fish : Format(
             val functions = functionRanges(text, live)
             val scoped = { name: String, offset: Int -> functions.lastOrNull { offset in it }?.let { "var:$name@${it.first}" } }
 
-            // every place a variable is written, with the function it is local to (null: global)
+            // every place a variable is written, keyed by the function it is local to
             val writes = (
                 DECLARATIONS
                     .flatMap { pattern -> pattern.findAll(text).toList() }
@@ -125,7 +125,8 @@ object Fish : Format(
                     .mapNotNull { m ->
                         val name = m.groups[2] ?: return@mapNotNull null
                         val local = m.value.startsWith("for") || LOCAL_FLAG.containsMatchIn(" " + m.groupValues[1])
-                        Triple(range(0, name.range), name.value, scoped(name.value, name.range.first).takeIf { local })
+                        val key = scoped(name.value, name.range.first)?.takeIf { local } ?: "var:${name.value}"
+                        Decl(range(0, name.range), key)
                     }
                 + FUNCTION_HEAD.findAll(text)
                     .filter { live(it.range.first) }
@@ -140,23 +141,21 @@ object Fish : Format(
                             .findAll(names.value)
                             .map { n ->
                                 val start = arguments.range.first + names.range.first + n.range.first
-                                Triple(TextRange(start, start + n.value.length), n.value, "var:${n.value}@${m.range.first}")
+                                Decl(TextRange(start, start + n.value.length), "var:${n.value}@${m.range.first}")
                             }
                             .toList()
                     }
             )
             // the first write of a name in its scope declares it; the later ones refer to it
-            val ordered = writes
-                .sortedBy { it.first.startOffset }
-                .map { (range, name, local) -> range to (local ?: "var:$name") }
-            val firsts = ordered.distinctBy { it.second }
+            val ordered = writes.sortedBy { it.range.startOffset }
+            val firsts = ordered.distinctBy { it.key }
             val declaring = firsts.toSet()
             val decls = (
-                firsts.map { (range, key) -> Decl(range, key) }
+                firsts
                 + FUNCTION.ranges(text).filter { (r, _) -> live(r.startOffset) }.map { (r, n) -> Decl(r, "fn:$n") }
             )
             val declaredLocally = firsts
-                .map { it.second }
+                .map { it.key }
                 .filter { '@' in it }
                 .toSet()
             val keysOf = { name: String, offset: Int ->

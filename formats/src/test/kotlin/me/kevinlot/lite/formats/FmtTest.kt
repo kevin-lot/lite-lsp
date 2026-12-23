@@ -7,6 +7,7 @@ import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import java.io.File
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.formats.template.Handlebars
 import me.kevinlot.lite.formats.template.HtmlInjector
 import me.kevinlot.lite.formats.template.Jinja
@@ -204,7 +205,7 @@ class FmtTest : FmtTestCase() {
 
     @Test
     fun `any conf file is hocon`() {
-        check("config.conf" to "aws {\n  <def>region = \"eu-west-1\"\n}\nendpoint = \${aws.<ref>region}\n")
+        check(TestFile("config.conf", "aws {\n  <def>region = \"eu-west-1\"\n}\nendpoint = \${aws.<ref>region}\n"))
     }
 
     @Test
@@ -223,18 +224,18 @@ class FmtTest : FmtTestCase() {
     @Test
     fun `bruno secret variable`() {
         check(
-            "api/environments/prod.bru" to "vars {\n  url: https://example.com\n}\nvars:secret [\n  <def>user\n]\n",
-            "api/collection.bru" to "meta {\n  name: api\n}\n",
-            "api/missions.bru" to request.replaceFirst("{{user}}", "{{<ref>user}}"),
+            TestFile("api/environments/prod.bru", "vars {\n  url: https://example.com\n}\nvars:secret [\n  <def>user\n]\n"),
+            TestFile("api/collection.bru", "meta {\n  name: api\n}\n"),
+            TestFile("api/missions.bru", request.replaceFirst("{{user}}", "{{<ref>user}}")),
         )
     }
 
     @Test
     fun `bruno variable of an environment`() {
         check(
-            "api/environments/dev.bru" to "vars {\n  <def>url: https://dev.example.com\n  user: 12\n}\n",
-            "api/bruno.json" to "{}",
-            "api/offers/missions.bru" to request.replaceFirst("{{url}}", "{{<ref>url}}"),
+            TestFile("api/environments/dev.bru", "vars {\n  <def>url: https://dev.example.com\n  user: 12\n}\n"),
+            TestFile("api/bruno.json", "{}"),
+            TestFile("api/offers/missions.bru", request.replaceFirst("{{url}}", "{{<ref>url}}")),
         )
     }
 
@@ -253,17 +254,17 @@ class FmtTest : FmtTestCase() {
     @Test
     fun `bruno variable of the folder`() {
         check(
-            "api/offers/folder.bru" to "vars:pre-request {\n  <def>user: 42\n}\n",
-            "api/bruno.json" to "{}",
-            "api/offers/missions.bru" to request.replaceFirst("{{user}}", "{{<ref>user}}"),
+            TestFile("api/offers/folder.bru", "vars:pre-request {\n  <def>user: 42\n}\n"),
+            TestFile("api/bruno.json", "{}"),
+            TestFile("api/offers/missions.bru", request.replaceFirst("{{user}}", "{{<ref>user}}")),
         )
     }
 
     @Test
-    fun `bruno variable of the request`() = check("api/missions.bru" to mark(request, "  |page: 1", "page={{^page}}"))
+    fun `bruno variable of the request`() = check(TestFile("api/missions.bru", mark(request, "  |page: 1", "page={{^page}}")))
 
     @Test
-    fun `bruno variable set by a script`() = check("api/missions.bru" to mark(request, "setVar(\"|token\"", "X-Token: {{^token}}"))
+    fun `bruno variable set by a script`() = check(TestFile("api/missions.bru", mark(request, "setVar(\"|token\"", "X-Token: {{^token}}")))
 
     @Test
     fun `codeowners coloring`() {
@@ -279,10 +280,14 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
-    fun `codeowners file`() = check("src/main.rs" to "fn main() {}", "CODEOWNERS" to owners.replaceFirst("src/main.rs", "<ref>src/main.rs"))
+    fun `codeowners file`() {
+        check(TestFile("src/main.rs", "fn main() {}"), TestFile("CODEOWNERS", owners.replaceFirst("src/main.rs", "<ref>src/main.rs")))
+    }
 
     @Test
-    fun `codeowners folder`() = check("deploy/live/main.tf" to "", "CODEOWNERS" to owners.replaceFirst("/deploy/", "/<ref>deploy/"))
+    fun `codeowners folder`() {
+        check(TestFile("deploy/live/main.tf", ""), TestFile("CODEOWNERS", owners.replaceFirst("/deploy/", "/<ref>deploy/")))
+    }
 
     @Test
     fun `codeowners globs are not paths`() {
@@ -292,7 +297,10 @@ class FmtTest : FmtTestCase() {
 
     @Test
     fun `codeowners in the github folder`() {
-        check("docs/guide.md" to "# Guide", ".github/CODEOWNERS" to owners.replaceFirst("/docs/guide.md", "/<ref>docs/guide.md"))
+        check(
+            TestFile("docs/guide.md", "# Guide"),
+            TestFile(".github/CODEOWNERS", owners.replaceFirst("/docs/guide.md", "/<ref>docs/guide.md")),
+        )
     }
 
     /** LITE_FMT_CORPUS=<dir:dir>: every file of a format lexes (contiguous tokens) and links without error. */
@@ -365,11 +373,11 @@ class FmtTest : FmtTestCase() {
 
     @Test
     fun `css custom property across files`() {
-        check("vars.css" to ":root { <def>--brand: #333; }", "app.css" to "a { color: var(<ref>--brand); }")
+        check(TestFile("vars.css", ":root { <def>--brand: #333; }"), TestFile("app.css", "a { color: var(<ref>--brand); }"))
     }
 
     @Test
-    fun `css import`() = check("base.css" to "a{}", "app.css" to "@import \"<ref>base.css\";")
+    fun `css import`() = check(TestFile("base.css", "a{}"), TestFile("app.css", "@import \"<ref>base.css\";"))
 
     @Test
     fun `csv columns`() {
@@ -389,23 +397,23 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
-    fun `dockerfile arg`() = check("Containerfile" to "ARG <def>VERSION=1\nFROM node:\${<ref>VERSION}\n")
+    fun `dockerfile arg`() = check(TestFile("Containerfile", "ARG <def>VERSION=1\nFROM node:\${<ref>VERSION}\n"))
 
     @Test
-    fun `dockerfile env pairs`() = check("Containerfile" to "FROM node\nENV A=1 <def>B=2\nRUN echo \$<ref>B\n")
+    fun `dockerfile env pairs`() = check(TestFile("Containerfile", "FROM node\nENV A=1 <def>B=2\nRUN echo \$<ref>B\n"))
 
     @Test
     fun `dockerfile env without an equals sign`() {
-        check("Containerfile" to "FROM node\nENV <def>NAME some value\nRUN echo \$<ref>NAME\n")
+        check(TestFile("Containerfile", "FROM node\nENV <def>NAME some value\nRUN echo \$<ref>NAME\n"))
     }
 
     @Test
     fun `dockerfile stage`() {
-        check("Containerfile" to "FROM node AS <def>build\nRUN make\nFROM nginx\nCOPY --from=<ref>build /app /usr/share\n")
+        check(TestFile("Containerfile", "FROM node AS <def>build\nRUN make\nFROM nginx\nCOPY --from=<ref>build /app /usr/share\n"))
     }
 
     @Test
-    fun `dockerignore`() = check("node_modules/a.js" to "", ".dockerignore" to "<ref>node_modules\n")
+    fun `dockerignore`() = check(TestFile("node_modules/a.js", ""), TestFile(".dockerignore", "<ref>node_modules\n"))
 
     @Test
     fun `env single-quoted value is literal`() {
@@ -414,7 +422,7 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
-    fun `env variable`() = check(".env" to "<def>HOST=localhost\nURL=http://\${<ref>HOST}:8080\n")
+    fun `env variable`() = check(TestFile(".env", "<def>HOST=localhost\nURL=http://\${<ref>HOST}:8080\n"))
 
     @Test
     fun `find usages of a custom property`() {
@@ -462,44 +470,48 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
-    fun `fish function argument`() = check("main.fish" to "function greet -a <def>who greeting\n  echo \$greeting \$<ref>who\nend\n")
+    fun `fish function argument`() {
+        check(TestFile("main.fish", "function greet -a <def>who greeting\n  echo \$greeting \$<ref>who\nend\n"))
+    }
 
     @Test
     fun `fish function of a sourced file`() {
         check(
-            "lib/common.fish" to "function <def>log\n  echo \$argv\nend\n",
-            "elsewhere/log.fish" to "function log\nend\n",
-            "main.fish" to "source lib/common.fish\nif true; <ref>log start; end\n",
+            TestFile("lib/common.fish", "function <def>log\n  echo \$argv\nend\n"),
+            TestFile("elsewhere/log.fish", "function log\nend\n"),
+            TestFile("main.fish", "source lib/common.fish\nif true; <ref>log start; end\n"),
         )
     }
 
     @Test
     fun `fish function of an autoloaded file`() {
         check(
-            "functions/greet.fish" to "function <def>greet\n  echo hi\nend\n",
-            "other/greet_all.fish" to "function greet_all\n  echo all\nend\n",
-            "main.fish" to "set -l who world\n<ref>greet \$who\n",
+            TestFile("functions/greet.fish", "function <def>greet\n  echo hi\nend\n"),
+            TestFile("other/greet_all.fish", "function greet_all\n  echo all\nend\n"),
+            TestFile("main.fish", "set -l who world\n<ref>greet \$who\n"),
         )
     }
 
     @Test
     fun `fish global variable seen from a function`() {
-        check("main.fish" to "set -g <def>mode dev\nfunction show\n  echo \$<ref>mode\nend\n")
+        check(TestFile("main.fish", "set -g <def>mode dev\nfunction show\n  echo \$<ref>mode\nend\n"))
     }
 
     @Test
-    fun `fish later assignment refers to the first`() = check("main.fish" to "set <def>count 1\nset <ref>count 2\necho \$count\n")
+    fun `fish later assignment refers to the first`() = check(TestFile("main.fish", "set <def>count 1\nset <ref>count 2\necho \$count\n"))
 
     @Test
     fun `fish local variable of a function`() {
         check(
-            "main.fish" to
+            TestFile(
+                "main.fish",
                 "set name global\nfunction greet\n  set -l <def>name local\n  if true\n    echo \$<ref>name\n  end\nend\necho \$name\n",
+            ),
         )
     }
 
     @Test
-    fun `fish loop variable`() = check("main.fish" to "function all\n  for <def>f in *.txt\n    echo \$<ref>f\n  end\nend\n")
+    fun `fish loop variable`() = check(TestFile("main.fish", "function all\n  for <def>f in *.txt\n    echo \$<ref>f\n  end\nend\n"))
 
     @Test
     fun `fish quoted text is not code`() {
@@ -517,10 +529,10 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
-    fun `fish source`() = check("lib/common.fish" to "set x 1", "main.fish" to "source <ref>lib/common.fish\n")
+    fun `fish source`() = check(TestFile("lib/common.fish", "set x 1"), TestFile("main.fish", "source <ref>lib/common.fish\n"))
 
     @Test
-    fun `fish variable`() = check("main.fish" to "set -l <def>who world\necho \"hi \$<ref>who\"\n")
+    fun `fish variable`() = check(TestFile("main.fish", "set -l <def>who world\necho \"hi \$<ref>who\"\n"))
 
     @Test
     fun `gherkin coloring`() {
@@ -566,118 +578,134 @@ class FmtTest : FmtTestCase() {
 
     @Test
     fun `gherkin placeholder`() {
-        check("eat.feature" to feature.replaceFirst("I eat <eat>", "I eat <<ref>eat>").replaceFirst("| eat |", "| <def>eat |"))
+        check(TestFile("eat.feature", feature.replaceFirst("I eat <eat>", "I eat <<ref>eat>").replaceFirst("| eat |", "| <def>eat |")))
     }
 
     @Test
     fun `gherkin placeholder of the second outline`() {
         check(
-            "eat.feature" to
+            TestFile(
+                "eat.feature",
                 feature
-                    .replace(
-                        "Scenario Outline: Other\n    Given there are <start>",
-                        "Scenario Outline: Other\n    Given there are <<ref>start>",
-                    )
-                    .replace("| start |\n", "| <def>start |\n"),
+                        .replace(
+                            "Scenario Outline: Other\n    Given there are <start>",
+                            "Scenario Outline: Other\n    Given there are <<ref>start>",
+                        )
+                        .replace("| start |\n", "| <def>start |\n"),
+            ),
         )
     }
 
     @Test
     fun `gherkin step to a java definition`() {
         check(
-            "src/test/java/Steps.java" to
+            TestFile(
+                "src/test/java/Steps.java",
                 (
                     "import io.cucumber.java.en.When;\nclass Steps {\n  @When(\"<def>the offer tool has been called\")\n  public void "
                     + "called() {}\n}\n"
                 ),
-            "src/test/resources/offer.feature" to feature.replaceFirst("offer tool has", "offer <ref>tool has"),
+            ),
+            TestFile("src/test/resources/offer.feature", feature.replaceFirst("offer tool has", "offer <ref>tool has")),
         )
     }
 
     @Test
     fun `gherkin step to a javascript definition`() {
         check(
-            "features/steps.js" to
+            TestFile(
+                "features/steps.js",
                 (
                     "const { Given, When } = require('@cucumber/cucumber');\nWhen('<def>I eat {int} cucumber(s)', function (n) {});\n"
                     + "Given(/^there were (\\d+) cucumbers$/, function (n) {});\n"
                 ),
-            "features/eat.feature" to feature.replaceFirst("I eat <eat>", "I <ref>eat <eat>"),
+            ),
+            TestFile("features/eat.feature", feature.replaceFirst("I eat <eat>", "I <ref>eat <eat>")),
         )
     }
 
     @Test
     fun `gherkin step to a kotlin regex with escapes`() {
         check(
-            "src/test/kotlin/Steps.kt" to
+            TestFile(
+                "src/test/kotlin/Steps.kt",
                 (
                     "import io.cucumber.java8.En\nclass Steps : En {\n  init {\n    Then(\"<def>^I have (\\\\d+) cucumbers and (.+) "
                     + "apples$\") { a: Int, b: String -> }\n  }\n}\n"
                 ),
-            "src/test/resources/offer.feature" to feature.replaceFirst("3 cucumbers and", "3 <ref>cucumbers and"),
+            ),
+            TestFile("src/test/resources/offer.feature", feature.replaceFirst("3 cucumbers and", "3 <ref>cucumbers and")),
         )
     }
 
     @Test
     fun `gherkin step to a python definition`() {
         check(
-            "features/steps/eat.py" to
+            TestFile(
+                "features/steps/eat.py",
                 "from behave import given\n\n@given(u'<def>there are {start:d} cucumbers')\ndef step_impl(context, start):\n    pass\n",
-            "features/eat.feature" to feature.replaceFirst("there are <start>", "<ref>there are <start>"),
+            ),
+            TestFile("features/eat.feature", feature.replaceFirst("there are <start>", "<ref>there are <start>")),
         )
     }
 
     @Test
     fun `gherkin step to a rust definition`() {
         check(
-            "tests/steps/offer.rs" to
+            TestFile(
+                "tests/steps/offer.rs",
                 (
                     "use cucumber::{given, when};\n#[given(expr = \"<def>the server is running\")]\nasync fn running(w: &mut World) {}\n"
                     + "#[when(expr = \"the server is stopped\")]\nasync fn stopped(w: &mut World) {}\n"
                 ),
-            "tests/features/offer.feature" to feature.replaceFirst("the server is", "the <ref>server is"),
+            ),
+            TestFile("tests/features/offer.feature", feature.replaceFirst("the server is", "the <ref>server is")),
         )
     }
 
     @Test
     fun `gherkin step to a rust regex`() {
         check(
-            "tests/steps/offer.rs" to
+            TestFile(
+                "tests/steps/offer.rs",
                 (
                     "use cucumber::then;\n#[then(regex = r\"<def>^I have (\\d+) cucumbers and ([\\d.]+) apples$\")]\nasync fn f(w: &mut "
                     + "World) {}\n"
                 ),
-            "tests/features/offer.feature" to feature.replaceFirst("3 cucumbers and", "3 <ref>cucumbers and"),
+            ),
+            TestFile("tests/features/offer.feature", feature.replaceFirst("3 cucumbers and", "3 <ref>cucumbers and")),
         )
     }
 
     @Test
     fun `gherkin step with a string parameter`() {
         check(
-            "tests/steps/offer.rs" to
+            TestFile(
+                "tests/steps/offer.rs",
                 (
                     "use cucumber::given;\n#[given(expr = \"<def>API missions V{int} returns {string} fixture for user\")]\nasync fn "
                     + "f(w: "
                     + "&mut World, v: u8, name: String) {}\n"
                 ),
-            "tests/features/offer.feature" to feature.replaceFirst("returns \"filled\"", "<ref>returns \"filled\""),
+            ),
+            TestFile("tests/features/offer.feature", feature.replaceFirst("returns \"filled\"", "<ref>returns \"filled\"")),
         )
     }
 
     @Test
-    fun `gitignore folder`() = check("build/out.txt" to "x", ".gitignore" to "# c\n/<ref>build/\n*.log\n")
+    fun `gitignore folder`() = check(TestFile("build/out.txt", "x"), TestFile(".gitignore", "# c\n/<ref>build/\n*.log\n"))
 
     @Test
-    fun `gitignore negated file`() = check("config.local.json" to "{}", ".gitignore" to "*.json\n!<ref>config.local.json\n")
+    fun `gitignore negated file`() = check(TestFile("config.local.json", "{}"), TestFile(".gitignore", "*.json\n!<ref>config.local.json\n"))
 
     @Test
     fun `handlebars block parameter`() {
-        check("page.hbs" to "{{#each users as |<def>user index|}}<li>{{index}} {{<ref>user.name}}</li>{{/each}}")
+        check(TestFile("page.hbs", "{{#each users as |<def>user index|}}<li>{{index}} {{<ref>user.name}}</li>{{/each}}"))
     }
 
     @Test
     fun `handlebars block parameter as helper argument`() {
-        check("page.hbs" to "{{#with user as |<def>u|}}{{format name=<ref>u.name}}{{/with}}")
+        check(TestFile("page.hbs", "{{#with user as |<def>u|}}{{format name=<ref>u.name}}{{/with}}"))
     }
 
     @Test
@@ -710,19 +738,21 @@ class FmtTest : FmtTestCase() {
     @Test
     fun `handlebars inline partial`() {
         check(
-            "row.hbs" to "<p/>",
-            "page.hbs" to "{{#*inline \"<def>row\"}}<li>{{name}}</li>{{/inline}}\n{{#each items}}{{> <ref>row}}{{/each}}\n",
+            TestFile("row.hbs", "<p/>"),
+            TestFile("page.hbs", "{{#*inline \"<def>row\"}}<li>{{name}}</li>{{/inline}}\n{{#each items}}{{> <ref>row}}{{/each}}\n"),
         )
     }
 
     @Test
     fun `handlebars inner block parameter wins`() {
         check(
-            "page.hbs" to
+            TestFile(
+                "page.hbs",
                 (
                     "{{#each groups as |item|}}{{#each item.users as |<def>item|}}{{#if "
                     + "<ref>item.active}}x{{/if}}{{/each}}{{item.name}}{{/each}}"
                 ),
+            ),
         )
     }
 
@@ -741,69 +771,75 @@ class FmtTest : FmtTestCase() {
     @Test
     fun `handlebars nearest partial wins`() {
         check(
-            "emails/welcome/header.hbs" to "<h1/>",
-            "emails/reset/header.hbs" to "<h2/>",
-            "emails/welcome/body.hbs" to "{{> <ref>header}}",
+            TestFile("emails/welcome/header.hbs", "<h1/>"),
+            TestFile("emails/reset/header.hbs", "<h2/>"),
+            TestFile("emails/welcome/body.hbs", "{{> <ref>header}}"),
         )
     }
 
     @Test
     fun `handlebars partial block`() {
-        check("layout.hbs" to "<html>{{> @partial-block}}</html>", "page.hbs" to "{{#> <ref>layout}}body{{/layout}}")
+        check(TestFile("layout.hbs", "<html>{{> @partial-block}}</html>"), TestFile("page.hbs", "{{#> <ref>layout}}body{{/layout}}"))
     }
 
     @Test
     fun `handlebars partial file`() {
-        check("partials/footer.hbs" to "<footer/>", "views/page.hbs" to "<main>{{> <ref>footer year=2026}}</main>")
+        check(TestFile("partials/footer.hbs", "<footer/>"), TestFile("views/page.hbs", "<main>{{> <ref>footer year=2026}}</main>"))
     }
 
     @Test
     fun `handlebars partial with underscore and folder`() {
-        check("shared/_card.hbs" to "<div/>", "other/_card.hbs" to "<p/>", "views/page.hbs" to "{{> <ref>shared/card item}}")
+        check(
+            TestFile("shared/_card.hbs", "<div/>"),
+            TestFile("other/_card.hbs", "<p/>"),
+            TestFile("views/page.hbs", "{{> <ref>shared/card item}}"),
+        )
     }
 
     @Test
     fun `hocon block opened after an equals sign`() {
-        check("application.conf" to "db = {\n  <def>host = \"x\"\n}\nother : {\n  host = \"y\"\n}\nurl = \${db.<ref>host}\n")
+        check(TestFile("application.conf", "db = {\n  <def>host = \"x\"\n}\nother : {\n  host = \"y\"\n}\nurl = \${db.<ref>host}\n"))
     }
 
     @Test
     fun `hocon dotted key declares each level`() {
-        check("application.conf" to "<def>db.pool.size = 10\nworkers = \${<ref>db.pool.size}\n")
+        check(TestFile("application.conf", "<def>db.pool.size = 10\nworkers = \${<ref>db.pool.size}\n"))
     }
 
     @Test
-    fun `hocon include`() = check("base.conf" to "a = 1", "application.conf" to "include \"<ref>base.conf\"\n")
+    fun `hocon include`() = check(TestFile("base.conf", "a = 1"), TestFile("application.conf", "include \"<ref>base.conf\"\n"))
 
     @Test
-    fun `hocon include without extension`() = check("conf/base.conf" to "a = 1", "application.conf" to "include \"conf/<ref>base\"\n")
+    fun `hocon include without extension`() {
+        check(TestFile("conf/base.conf", "a = 1"), TestFile("application.conf", "include \"conf/<ref>base\"\n"))
+    }
 
     @Test
     fun `hocon key of an included conf file`() {
         check(
-            "defaults.conf" to "app {\n  http {\n    <def>host = \"localhost\"\n  }\n}\n",
-            "application.conf" to "include \"defaults.conf\"\nurl = \"http://\"\${app.http.<ref>host}\n",
+            TestFile("defaults.conf", "app {\n  http {\n    <def>host = \"localhost\"\n  }\n}\n"),
+            TestFile("application.conf", "include \"defaults.conf\"\nurl = \"http://\"\${app.http.<ref>host}\n"),
         )
     }
 
     @Test
     fun `hocon key of another file of the project`() {
-        check("conf/reference.conf" to "db.pool.<def>size = 1\n", "application.conf" to "workers = \${db.pool.<ref>size}\n")
+        check(TestFile("conf/reference.conf", "db.pool.<def>size = 1\n"), TestFile("application.conf", "workers = \${db.pool.<ref>size}\n"))
     }
 
     @Test
     fun `hocon key of the file wins over another file`() {
-        check("reference.conf" to "db.size = 1\n", "application.conf" to "db.<def>size = 2\nworkers = \${db.<ref>size}\n")
+        check(TestFile("reference.conf", "db.size = 1\n"), TestFile("application.conf", "db.<def>size = 2\nworkers = \${db.<ref>size}\n"))
     }
 
     @Test
     fun `hocon substitution`() {
-        check("application.conf" to "db {\n  <def>host = \"localhost\"\n}\nurl = \"jdbc://\"\${db.<ref>host}\n")
+        check(TestFile("application.conf", "db {\n  <def>host = \"localhost\"\n}\nurl = \"jdbc://\"\${db.<ref>host}\n"))
     }
 
     @Test
     fun `hocon substitution segment`() {
-        check("application.conf" to "db {\n  <def>pool { size = 10 }\n}\nworkers = \${db.<ref>pool.size}\n")
+        check(TestFile("application.conf", "db {\n  <def>pool { size = 10 }\n}\nworkers = \${db.<ref>pool.size}\n"))
     }
 
     /** The official CSS/JavaScript plugins are loaded in tests (they parse `<style>`/`<script>` themselves): the choice is tested. */
@@ -865,22 +901,22 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
-    fun `jflex macro`() = check("L.flex" to mark(flex, "|DIGIT =", "{^DIGIT}+ ("))
+    fun `jflex macro`() = check(TestFile("L.flex", mark(flex, "|DIGIT =", "{^DIGIT}+ (")))
 
     @Test
-    fun `jflex macro in a rule`() = check("L.flex" to mark(flex, "|NUMBER =", "<YYINITIAL> {^NUMBER}"))
+    fun `jflex macro in a rule`() = check(TestFile("L.flex", mark(flex, "|NUMBER =", "<YYINITIAL> {^NUMBER}")))
 
     @Test
-    fun `jflex macro named like a state`() = check("L.flex" to mark(flex, "|STRING = ", "RAW> {^STRING}"))
+    fun `jflex macro named like a state`() = check(TestFile("L.flex", mark(flex, "|STRING = ", "RAW> {^STRING}")))
 
     @Test
-    fun `jflex second state of a rule`() = check("L.flex" to mark(flex, "%xstate |RAW", "<STRING, ^RAW>"))
+    fun `jflex second state of a rule`() = check(TestFile("L.flex", mark(flex, "%xstate |RAW", "<STRING, ^RAW>")))
 
     @Test
-    fun `jflex state in a rule`() = check("L.flex" to mark(flex, "%state |STRING", "<^STRING, RAW>"))
+    fun `jflex state in a rule`() = check(TestFile("L.flex", mark(flex, "%state |STRING", "<^STRING, RAW>")))
 
     @Test
-    fun `jflex state in java code`() = check("L.flex" to mark(flex, "STRING, |COMMENT //", "yybegin(^COMMENT)"))
+    fun `jflex state in java code`() = check(TestFile("L.flex", mark(flex, "STRING, |COMMENT //", "yybegin(^COMMENT)")))
 
     @Test
     fun `jinja coloring`() {
@@ -901,7 +937,7 @@ class FmtTest : FmtTestCase() {
 
     @Test
     fun `jinja default delimiters`() {
-        check("page.html.j2" to "{% set <def>title = 'Home' %}\n<h1>{{ <ref>title|upper }}</h1>\n{# {{ title }} #}")
+        check(TestFile("page.html.j2", "{% set <def>title = 'Home' %}\n<h1>{{ <ref>title|upper }}</h1>\n{# {{ title }} #}"))
     }
 
     @Test
@@ -936,30 +972,30 @@ class FmtTest : FmtTestCase() {
     @Test
     fun `jinja imported macro`() {
         check(
-            "macros.j2" to "{% macro <def>field(name) %}<input name=\"{{ name }}\">{% endmacro %}",
-            "form.html.j2" to "{% from \"macros.j2\" import field %}\n<form>{{ <ref>field('email') }}</form>",
+            TestFile("macros.j2", "{% macro <def>field(name) %}<input name=\"{{ name }}\">{% endmacro %}"),
+            TestFile("form.html.j2", "{% from \"macros.j2\" import field %}\n<form>{{ <ref>field('email') }}</form>"),
         )
     }
 
     @Test
     fun `jinja include`() {
         check(
-            "templates/parts/_footer.yml.j2" to "# end",
-            "templates/release.yml.j2" to workflow.replaceFirst("include \"parts/", "include \"<ref>parts/"),
+            TestFile("templates/parts/_footer.yml.j2", "# end"),
+            TestFile("templates/release.yml.j2", workflow.replaceFirst("include \"parts/", "include \"<ref>parts/")),
         )
     }
 
     @Test
     fun `jinja include from the loader root`() {
         check(
-            "templates/parts/_footer.yml.j2" to "# end",
-            "templates/workflows/release.yml.j2" to "<% if x %><% include \"<ref>parts/_footer.yml.j2\" %><% endif %>",
+            TestFile("templates/parts/_footer.yml.j2", "# end"),
+            TestFile("templates/workflows/release.yml.j2", "<% if x %><% include \"<ref>parts/_footer.yml.j2\" %><% endif %>"),
         )
     }
 
     @Test
     fun `jinja later set refers to the first`() {
-        check("release.yml.j2" to mark(workflow, "set |runner = r.get", "set ^runner = 'xl'"))
+        check(TestFile("release.yml.j2", mark(workflow, "set |runner = r.get", "set ^runner = 'xl'")))
     }
 
     @Test
@@ -972,16 +1008,16 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
-    fun `jinja loop variable`() = check("release.yml.j2" to mark(workflow, "for |line in lines", "<< ^line >>"))
+    fun `jinja loop variable`() = check(TestFile("release.yml.j2", mark(workflow, "for |line in lines", "<< ^line >>")))
 
     @Test
-    fun `jinja loop variable attribute`() = check("release.yml.j2" to mark(workflow, "for |img in imgs", "<< ^img.input >>"))
+    fun `jinja loop variable attribute`() = check(TestFile("release.yml.j2", mark(workflow, "for |img in imgs", "<< ^img.input >>")))
 
     @Test
-    fun `jinja macro call`() = check("release.yml.j2" to mark(workflow, "macro |deploy_with(", "<< ^deploy_with('prod') >>"))
+    fun `jinja macro call`() = check(TestFile("release.yml.j2", mark(workflow, "macro |deploy_with(", "<< ^deploy_with('prod') >>")))
 
     @Test
-    fun `jinja macro parameter`() = check("release.yml.j2" to mark(workflow, "deploy_with(|envname, wait", "~ ^envname]"))
+    fun `jinja macro parameter`() = check(TestFile("release.yml.j2", mark(workflow, "deploy_with(|envname, wait", "~ ^envname]")))
 
     @Test
     fun `jinja template with custom variables only`() {
@@ -1001,7 +1037,7 @@ class FmtTest : FmtTestCase() {
             lexer
                 .tokenType
                 ?.let { type ->
-                    ((type as? FmtToken)?.cat to workflow.substring(lexer.tokenStart, lexer.tokenEnd)).also { lexer.advance() }
+                    FoundToken((type as? FmtToken)?.cat, workflow.substring(lexer.tokenStart, lexer.tokenEnd)).also { lexer.advance() }
                 }
         }.toList()
         assertEquals("YAML", Jinja.hostOf("release.yml.j2")?.displayName)
@@ -1010,29 +1046,31 @@ class FmtTest : FmtTestCase() {
         assertToken(seen, Cat.KEY, "runs-on")
         assertToken(seen, Cat.VARIABLE, "runner")
         assertToken(seen, Cat.KEYWORD, "set")
-        assertEquals(workflow, seen.joinToString("") { it.second })
+        assertEquals(workflow, seen.joinToString("") { it.text })
     }
 
     @Test
-    fun `jinja variable`() = check("release.yml.j2" to mark(workflow, "set |runner = r.get", "runs-on: << ^runner >>"))
+    fun `jinja variable`() = check(TestFile("release.yml.j2", mark(workflow, "set |runner = r.get", "runs-on: << ^runner >>")))
 
     @Test
-    fun `jinja variable set in a macro`() = check("release.yml.j2" to mark(workflow, "set |lines = [", "for line in ^lines|sort"))
+    fun `jinja variable set in a macro`() = check(TestFile("release.yml.j2", mark(workflow, "set |lines = [", "for line in ^lines|sort")))
 
     @Test
     fun `json openapi local ref`() {
         check(
-            "api.json" to
+            TestFile(
+                "api.json",
                 (
                     "{\"openapi\": \"3.0.0\", \"components\": {\"schemas\": {<def>\"Pet\": {}}},\n \"x\": {\"\$ref\": "
                     + "\"#/components/schemas/<ref>Pet\"}}"
                 ),
+            ),
         )
     }
 
     @Test
     fun `json ref to a yaml file`() {
-        check("pet.yaml" to "<def>Pet:\n  type: object\n", "api.json" to "{\"x\": {\"\$ref\": \"pet.yaml#/<ref>Pet\"}}")
+        check(TestFile("pet.yaml", "<def>Pet:\n  type: object\n"), TestFile("api.json", "{\"x\": {\"\$ref\": \"pet.yaml#/<ref>Pet\"}}"))
     }
 
     @Test
@@ -1045,7 +1083,7 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
-    fun `just alias`() = check("justfile" to "<def>build:\n    make\nalias b := <ref>build\n")
+    fun `just alias`() = check(TestFile("justfile", "<def>build:\n    make\nalias b := <ref>build\n"))
 
     @Test
     fun `just coloring`() {
@@ -1063,10 +1101,10 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
-    fun `just dependency`() = check("justfile" to "<def>build:\n    cargo build\ntest: <ref>build\n    cargo test\n")
+    fun `just dependency`() = check(TestFile("justfile", "<def>build:\n    cargo build\ntest: <ref>build\n    cargo test\n"))
 
     @Test
-    fun `just exported parameter`() = check("justfile" to "run \$<def>PORT=\"8080\":\n    ./serve --port \$<ref>PORT\n")
+    fun `just exported parameter`() = check(TestFile("justfile", "run \$<def>PORT=\"8080\":\n    ./serve --port \$<ref>PORT\n"))
 
     @Test
     fun `just function call is not a variable`() {
@@ -1075,36 +1113,36 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
-    fun `just import`() = check("common.just" to "x := '1'", "justfile" to "import '<ref>common.just'\n")
+    fun `just import`() = check(TestFile("common.just", "x := '1'"), TestFile("justfile", "import '<ref>common.just'\n"))
 
     @Test
-    fun `just module`() = check("docs/mod.just" to "x := '1'", "justfile" to "mod <ref>docs\n")
+    fun `just module`() = check(TestFile("docs/mod.just", "x := '1'"), TestFile("justfile", "mod <ref>docs\n"))
 
     @Test
     fun `just module with an explicit path`() {
-        check("documentation/x.just" to "x := '1'", "justfile" to "mod docs '<ref>documentation/x.just'\n")
+        check(TestFile("documentation/x.just", "x := '1'"), TestFile("justfile", "mod docs '<ref>documentation/x.just'\n"))
     }
 
     @Test
     fun `just parameter wins over variable`() {
-        check("justfile" to "target := \"x\"\nbuild <def>target=\"debug\":\n    echo {{<ref>target}}\n")
+        check(TestFile("justfile", "target := \"x\"\nbuild <def>target=\"debug\":\n    echo {{<ref>target}}\n"))
     }
 
     @Test
     fun `just quiet recipe and dependency with arguments`() {
-        check("justfile" to "@<def>greet who:\n    echo {{who}}\nall: (<ref>greet \"x\")\n")
+        check(TestFile("justfile", "@<def>greet who:\n    echo {{who}}\nall: (<ref>greet \"x\")\n"))
     }
 
     @Test
     fun `just recipe from an import`() {
-        check("common.just" to "<def>lint:\n    echo", "justfile" to "import 'common.just'\nci: <ref>lint\n")
+        check(TestFile("common.just", "<def>lint:\n    echo"), TestFile("justfile", "import 'common.just'\nci: <ref>lint\n"))
     }
 
     @Test
-    fun `just variable in body`() = check("justfile" to "<def>version := \"1.0\"\nrelease:\n    git tag v{{ <ref>version }}\n")
+    fun `just variable in body`() = check(TestFile("justfile", "<def>version := \"1.0\"\nrelease:\n    git tag v{{ <ref>version }}\n"))
 
     @Test
-    fun `just variable in expression`() = check("justfile" to "<def>root := justfile_directory()\nout := <ref>root / \"out\"\n")
+    fun `just variable in expression`() = check(TestFile("justfile", "<def>root := justfile_directory()\nout := <ref>root / \"out\"\n"))
 
     @Test
     fun `kdl`() {
@@ -1134,7 +1172,7 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
-    fun `make call`() = check("Makefile" to "define <def>greet\n\techo $(1)\nendef\nall:\n\t$(call <ref>greet,world)\n")
+    fun `make call`() = check(TestFile("Makefile", "define <def>greet\n\techo $(1)\nendef\nall:\n\t$(call <ref>greet,world)\n"))
 
     @Test
     fun `make coloring`() {
@@ -1147,16 +1185,18 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
-    fun `make ifdef`() = check("Makefile" to "<def>DEBUG ?= 1\nifdef <ref>DEBUG\nX = 1\nendif\n")
+    fun `make ifdef`() = check(TestFile("Makefile", "<def>DEBUG ?= 1\nifdef <ref>DEBUG\nX = 1\nendif\n"))
 
     @Test
-    fun `make include`() = check("rules.mk" to "x = 1", "Makefile" to "include <ref>rules.mk\n")
+    fun `make include`() = check(TestFile("rules.mk", "x = 1"), TestFile("Makefile", "include <ref>rules.mk\n"))
 
     @Test
-    fun `make phony`() = check("Makefile" to ".PHONY: <ref>test\n<def>test:\n\techo\n")
+    fun `make phony`() = check(TestFile("Makefile", ".PHONY: <ref>test\n<def>test:\n\techo\n"))
 
     @Test
-    fun `make prerequisite file`() = check("src/main.c" to "int main;", "Makefile" to "main.o: <ref>src/main.c\n\tcc -c $<\n")
+    fun `make prerequisite file`() {
+        check(TestFile("src/main.c", "int main;"), TestFile("Makefile", "main.o: <ref>src/main.c\n\tcc -c $<\n"))
+    }
 
     @Test
     fun `make shell variable is not make`() {
@@ -1168,17 +1208,20 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
-    fun `make substitution reference`() = check("Makefile" to "<def>SRCS := a.c\nOBJS := $(<ref>SRCS:.c=.o)\n")
+    fun `make substitution reference`() = check(TestFile("Makefile", "<def>SRCS := a.c\nOBJS := $(<ref>SRCS:.c=.o)\n"))
 
     @Test
-    fun `make target`() = check("Makefile" to "all: <ref>build\n<def>build:\n\techo\n")
+    fun `make target`() = check(TestFile("Makefile", "all: <ref>build\n<def>build:\n\techo\n"))
 
     @Test
-    fun `make variable`() = check("Makefile" to "<def>CC := gcc\nall:\n\t$(<ref>CC) main.c\n")
+    fun `make variable`() = check(TestFile("Makefile", "<def>CC := gcc\nall:\n\t$(<ref>CC) main.c\n"))
 
     @Test
     fun `make variable of the including makefile`() {
-        check("Makefile" to "<def>APP := lite\ninclude build/common.mk\n", "build/common.mk" to "show:\n\techo $(<ref>APP)\n")
+        check(
+            TestFile("Makefile", "<def>APP := lite\ninclude build/common.mk\n"),
+            TestFile("build/common.mk", "show:\n\techo $(<ref>APP)\n"),
+        )
     }
 
     /** Many blank lines must take a time that grows with the lines, not with their square. */
@@ -1202,7 +1245,7 @@ class FmtTest : FmtTestCase() {
                     .forEach { word -> word.references.forEach { (it as? PsiPolyVariantReference)?.multiResolve(false) } }
                 name to (System.nanoTime() - start) / 1_000_000
             }
-        assertTrue("ms per file: $times", times.all { it.second < 4_000 })
+        assertTrue("ms per file: $times", times.all { (_, millis) -> millis < 4_000 })
     }
 
     @Test
@@ -1212,54 +1255,63 @@ class FmtTest : FmtTestCase() {
             assertToken(it, Cat.COMMENT, "{{! greeting }}")
             assertToken(it, Cat.OPERATOR, "^")
             assertToken(it, Cat.VARIABLE, "items")
-            assertEquals(null, it.first { (_, text) -> text == "Hello" }.first?.key)
+            assertEquals(null, it.first { (_, text) -> text == "Hello" }.cat?.key)
         }
     }
 
     @Test
     fun `mustache partial file`() {
-        check("partials/item.mustache" to "<li/>", "list.mustache" to "<ul>{{#items}}{{> <ref>item}}{{/items}}</ul>")
+        check(TestFile("partials/item.mustache", "<li/>"), TestFile("list.mustache", "<ul>{{#items}}{{> <ref>item}}{{/items}}</ul>"))
     }
 
     @Test
-    fun `openapi 3 local ref`() = check("api.yaml" to oas3)
+    fun `openapi 3 local ref`() = check(TestFile("api.yaml", oas3))
 
     @Test
     fun `openapi discriminator mapping`() {
         check(
-            "api.yaml" to
+            TestFile(
+                "api.yaml",
                 (
                     "components:\n  schemas:\n    <def>Dog: {}\n    Pet:\n      discriminator:\n        mapping:\n          dog: "
                     + "'#/components/schemas/<ref>Dog'\n"
                 ),
+            ),
         )
     }
 
     @Test
     fun `openapi flow ref in a sequence`() {
         check(
-            "api.yaml" to
+            TestFile(
+                "api.yaml",
                 (
                     "components:\n  schemas:\n    <def>Cat: {}\n    Pet:\n      oneOf:\n        - { \$ref: "
                     + "'#/components/schemas/<ref>Cat' "
                     + "}\n"
                 ),
+            ),
         )
     }
 
     @Test
     fun `openapi ref to a path item`() {
-        check("api.yaml" to "openapi: 3.0.0\npaths:\n  /pets/{id}:\n    <def>get: {}\nx:\n  \$ref: '#/paths/~1pets~1{id}/<ref>get'\n")
+        check(TestFile(
+            "api.yaml",
+            "openapi: 3.0.0\npaths:\n  /pets/{id}:\n    <def>get: {}\nx:\n  \$ref: '#/paths/~1pets~1{id}/<ref>get'\n",
+        ))
     }
 
     @Test
-    fun `openapi ref to a whole file`() = check("pet.yaml" to "type: object", "api.yaml" to "schema:\n  \$ref: './<ref>pet.yaml'\n")
+    fun `openapi ref to a whole file`() {
+        check(TestFile("pet.yaml", "type: object"), TestFile("api.yaml", "schema:\n  \$ref: './<ref>pet.yaml'\n"))
+    }
 
     @Test
     fun `openapi unquoted ref to another file`() {
         check(
-            "schemas/common.yaml" to "<def>Error:\n  type: object\n",
-            "api.yaml" to "openapi: 3.0.0\ncomponents:\n  responses:\n    E:\n      \$ref: schemas/common.yaml#/<ref>Error\n",
+            TestFile("schemas/common.yaml", "<def>Error:\n  type: object\n"),
+            TestFile("api.yaml", "openapi: 3.0.0\ncomponents:\n  responses:\n    E:\n      \$ref: schemas/common.yaml#/<ref>Error\n"),
         )
     }
 
@@ -1322,7 +1374,7 @@ class FmtTest : FmtTestCase() {
     fun `rego function of the file`() = check(*rego("|minimum(kind)", "level >= ^minimum("))
 
     @Test
-    fun `rego head variable`() = check("a.rego" to "package a\n\nallowed contains <def>user if {\n\t<ref>user == input.user\n}\n")
+    fun `rego head variable`() = check(TestFile("a.rego", "package a\n\nallowed contains <def>user if {\n\t<ref>user == input.user\n}\n"))
 
     @Test
     fun `rego import alias`() = check(*rego("as |acl", "level := ^acl.levels"))
@@ -1341,17 +1393,17 @@ class FmtTest : FmtTestCase() {
     @Test
     fun `rego package segment`() {
         check(
-            "policies/care/access.rego" to access.replaceFirst("care.access", "care.<def>access"),
-            "policies/care/qualifiers.rego" to policy.replaceFirst("in data.care.access.levels", "in data.care.<ref>access.levels"),
+            TestFile("policies/care/access.rego", access.replaceFirst("care.access", "care.<def>access")),
+            TestFile("policies/care/qualifiers.rego", policy.replaceFirst("in data.care.access.levels", "in data.care.<ref>access.levels")),
         )
     }
 
     @Test
     fun `rego rule of another file of the package`() {
         check(
-            "policies/care/base.rego" to "package care.qualifiers\n\n<def>is_agent if input.user.agent\n",
-            "policies/other/base.rego" to "package other\n\nis_agent := true\n",
-            "policies/care/qualifiers.rego" to "package care.qualifiers\n\nallow if <ref>is_agent\n",
+            TestFile("policies/care/base.rego", "package care.qualifiers\n\n<def>is_agent if input.user.agent\n"),
+            TestFile("policies/other/base.rego", "package other\n\nis_agent := true\n"),
+            TestFile("policies/care/qualifiers.rego", "package care.qualifiers\n\nallow if <ref>is_agent\n"),
         )
     }
 
@@ -1361,40 +1413,40 @@ class FmtTest : FmtTestCase() {
     @Test
     fun `rego rule through an alias`() {
         check(
-            "policies/care/access.rego" to access.replaceFirst("levels :=", "<def>levels :="),
-            "policies/care/qualifiers.rego" to policy.replaceFirst("acl.levels", "acl.<ref>levels"),
+            TestFile("policies/care/access.rego", access.replaceFirst("levels :=", "<def>levels :=")),
+            TestFile("policies/care/qualifiers.rego", policy.replaceFirst("acl.levels", "acl.<ref>levels")),
         )
     }
 
     @Test
     fun `rego rule through an import`() {
         check(
-            "policies/common/helpers.rego" to helpers.replaceFirst("in_department(name)", "<def>in_department(name)"),
-            "policies/care/qualifiers.rego" to policy.replaceFirst("common.in_department", "common.<ref>in_department"),
+            TestFile("policies/common/helpers.rego", helpers.replaceFirst("in_department(name)", "<def>in_department(name)")),
+            TestFile("policies/care/qualifiers.rego", policy.replaceFirst("common.in_department", "common.<ref>in_department")),
         )
     }
 
     @Test
     fun `rego rule through data`() {
         check(
-            "policies/common/helpers.rego" to helpers.replaceFirst("has_role(role)", "<def>has_role(role)"),
-            "policies/care/qualifiers.rego" to policy.replaceFirst("data.common.has_role", "data.common.<ref>has_role"),
+            TestFile("policies/common/helpers.rego", helpers.replaceFirst("has_role(role)", "<def>has_role(role)")),
+            TestFile("policies/care/qualifiers.rego", policy.replaceFirst("data.common.has_role", "data.common.<ref>has_role")),
         )
     }
 
     @Test
     fun `rego some variable`() {
-        check("a.rego" to "package a\n\nallowed contains name if {\n\tsome <def>user in input.users\n\tname := <ref>user.name\n}\n")
+        check(TestFile("a.rego", "package a\n\nallowed contains name if {\n\tsome <def>user in input.users\n\tname := <ref>user.name\n}\n"))
     }
 
     @Test
     fun `rego unification with a rule compares`() {
-        check("a.rego" to "package a\n\n<def>limit := 3\n\nallow {\n\t<ref>limit = input.level\n}\n")
+        check(TestFile("a.rego", "package a\n\n<def>limit := 3\n\nallow {\n\t<ref>limit = input.level\n}\n"))
     }
 
     @Test
     fun `rego variable bound by unification`() {
-        check("a.rego" to "package a\n\nallow {\n\t<def>level = input.level\n\t<ref>level > 2\n}\n")
+        check(TestFile("a.rego", "package a\n\nallow {\n\t<def>level = input.level\n\t<ref>level > 2\n}\n"))
     }
 
     @Test
@@ -1650,14 +1702,17 @@ class FmtTest : FmtTestCase() {
 
     @Test
     fun `sass mixin from partial`() {
-        check("_mixins.sass" to "@mixin <def>card\n  padding: 1px", "app.sass" to "@use \"mixins\"\n.x\n  @include <ref>card\n")
+        check(
+            TestFile("_mixins.sass", "@mixin <def>card\n  padding: 1px"),
+            TestFile("app.sass", "@use \"mixins\"\n.x\n  @include <ref>card\n"),
+        )
     }
 
     @Test
-    fun `sass shorthand mixin`() = check("a.sass" to "=<def>rounded\n  border-radius: 4px\n.card\n  +<ref>rounded\n")
+    fun `sass shorthand mixin`() = check(TestFile("a.sass", "=<def>rounded\n  border-radius: 4px\n.card\n  +<ref>rounded\n"))
 
     @Test
-    fun `sass variable`() = check("a.sass" to "$<def>gap: 4px\n.card\n  margin: $<ref>gap\n")
+    fun `sass variable`() = check(TestFile("a.sass", "$<def>gap: 4px\n.card\n  margin: $<ref>gap\n"))
 
     @Test
     fun `scss declaration is not a use of the variable`() {
@@ -1667,11 +1722,14 @@ class FmtTest : FmtTestCase() {
 
     @Test
     fun `scss mixin from partial`() {
-        check("_mixins.scss" to "@mixin <def>card { padding: 1px; }", "app.scss" to "@use \"mixins\";\n.x { @include <ref>card; }")
+        check(
+            TestFile("_mixins.scss", "@mixin <def>card { padding: 1px; }"),
+            TestFile("app.scss", "@use \"mixins\";\n.x { @include <ref>card; }"),
+        )
     }
 
     @Test
-    fun `scss variable`() = check("a.scss" to "$<def>gap: 4px;\n.x { margin: $<ref>gap; }")
+    fun `scss variable`() = check(TestFile("a.scss", "$<def>gap: 4px;\n.x { margin: $<ref>gap; }"))
 
     @Test
     fun `sql`() {
@@ -1686,38 +1744,44 @@ class FmtTest : FmtTestCase() {
     @Test
     fun `swagger 1 models`() {
         check(
-            "pet.json" to
+            TestFile(
+                "pet.json",
                 (
                     "{\"swaggerVersion\": \"1.2\", \"models\": {<def>\"Tag\": {\"id\": \"Tag\"},\n \"Pet\": {\"properties\": {\"tags\": "
                     + "{\"type\": \"array\", \"items\": {\"\$ref\": \"<ref>Tag\"}}}}}}"
                 ),
+            ),
         )
     }
 
     @Test
     fun `swagger 1 type`() {
         check(
-            "pet.json" to
+            TestFile(
+                "pet.json",
                 (
                     "{\"swaggerVersion\": \"1.2\", \"models\": {<def>\"Category\": {},\n \"Pet\": {\"properties\": {\"category\": "
                     + "{\"type\": \"<ref>Category\"}}}}}"
                 ),
+            ),
         )
     }
 
     @Test
     fun `swagger 2 bare model name`() {
-        check("swagger.yaml" to "swagger: '2.0'\ndefinitions:\n  <def>Tag: {}\nx:\n  \$ref: <ref>Tag\n")
+        check(TestFile("swagger.yaml", "swagger: '2.0'\ndefinitions:\n  <def>Tag: {}\nx:\n  \$ref: <ref>Tag\n"))
     }
 
     @Test
     fun `swagger 2 definitions`() {
         check(
-            "swagger.yaml" to
+            TestFile(
+                "swagger.yaml",
                 (
                     "swagger: '2.0'\ndefinitions:\n  <def>Tag:\n    type: object\n  Pet:\n    properties:\n      tags:\n        type: "
                     + "array\n        items:\n          \$ref: '#/definitions/<ref>Tag'\n"
                 ),
+            ),
         )
     }
 
@@ -1734,34 +1798,45 @@ class FmtTest : FmtTestCase() {
     @Test
     fun `terraform downloaded module`() {
         check(
-            "stack/.terraform/modules/db/terraform/variables.tf" to "variable \"<def>size\" {}",
-            "stack/.terraform/modules/modules.json" to
+            TestFile("stack/.terraform/modules/db/terraform/variables.tf", "variable \"<def>size\" {}"),
+            TestFile(
+                "stack/.terraform/modules/modules.json",
                 "{\"Modules\":[{\"Key\":\"\",\"Dir\":\".\"},{\"Key\":\"db\",\"Dir\":\".terraform/modules/db/terraform\"}]}",
-            "stack/main.tf" to "module \"db\" {\n  source = \"git@github.com:acme/db.git//terraform?ref=1.0.0\"\n  <ref>size   = 1\n}\n",
+            ),
+            TestFile(
+                "stack/main.tf",
+                "module \"db\" {\n  source = \"git@github.com:acme/db.git//terraform?ref=1.0.0\"\n  <ref>size   = 1\n}\n",
+            ),
         )
     }
 
     @Test
-    fun `terraform interpolation`() = check("main.tf" to "variable \"<def>env\" {}\nlocals { n = \"app-\${var.<ref>env}\" }")
+    fun `terraform interpolation`() = check(TestFile("main.tf", "variable \"<def>env\" {}\nlocals { n = \"app-\${var.<ref>env}\" }"))
 
     @Test
     fun `terraform local`() {
-        check("main.tf" to "locals {\n  <def>name = \"x\"\n  tags = { a = 1 }\n}\noutput \"o\" { value = local.<ref>name }")
+        check(TestFile("main.tf", "locals {\n  <def>name = \"x\"\n  tags = { a = 1 }\n}\noutput \"o\" { value = local.<ref>name }"))
     }
 
     @Test
     fun `terraform module argument`() {
         check(
-            "modules/naming/variables.tf" to "variable \"<def>prefix\" {}",
-            "main.tf" to "variable \"prefix\" {}\nmodule \"naming\" {\n  source = \"./modules/naming\"\n  <ref>prefix = var.prefix\n}\n",
+            TestFile("modules/naming/variables.tf", "variable \"<def>prefix\" {}"),
+            TestFile(
+                "main.tf",
+                "variable \"prefix\" {}\nmodule \"naming\" {\n  source = \"./modules/naming\"\n  <ref>prefix = var.prefix\n}\n",
+            ),
         )
     }
 
     @Test
     fun `terraform module output`() {
         check(
-            "modules/naming/main.tf" to "output \"<def>bucket\" { value = \"b\" }",
-            "main.tf" to "module \"naming\" {\n  source = \"./modules/naming\"\n}\nlocals {\n  b = module.naming[0].<ref>bucket\n}\n",
+            TestFile("modules/naming/main.tf", "output \"<def>bucket\" { value = \"b\" }"),
+            TestFile(
+                "main.tf",
+                "module \"naming\" {\n  source = \"./modules/naming\"\n}\nlocals {\n  b = module.naming[0].<ref>bucket\n}\n",
+            ),
         )
     }
 
@@ -1788,93 +1863,107 @@ class FmtTest : FmtTestCase() {
 
     @Test
     fun `terraform resource`() {
-        check("main.tf" to "resource \"aws_s3_bucket\" \"<def>logs\" {}\noutput \"o\" { value = aws_s3_bucket.<ref>logs.arn }")
+        check(TestFile("main.tf", "resource \"aws_s3_bucket\" \"<def>logs\" {}\noutput \"o\" { value = aws_s3_bucket.<ref>logs.arn }"))
     }
 
     @Test
     fun `terraform two references in one string`() {
-        check("main.tf" to "variable \"a\" {}\nvariable \"<def>b\" {}\nlocals { n = \"\${var.a}-\${var.<ref>b}\" }")
+        check(TestFile("main.tf", "variable \"a\" {}\nvariable \"<def>b\" {}\nlocals { n = \"\${var.a}-\${var.<ref>b}\" }"))
     }
 
     @Test
     fun `terraform variable across files`() {
-        check("vars.tf" to "variable \"<def>region\" {}", "main.tf" to "provider \"aws\" { region = var.<ref>region }")
+        check(TestFile("vars.tf", "variable \"<def>region\" {}"), TestFile("main.tf", "provider \"aws\" { region = var.<ref>region }"))
     }
 
     @Test
     fun `terragrunt dependency`() {
-        check("terragrunt.hcl" to "dependency \"<def>vpc\" { config_path = \"../vpc\" }\ninputs = { id = dependency.<ref>vpc.outputs.id }")
+        check(TestFile(
+            "terragrunt.hcl",
+            "dependency \"<def>vpc\" { config_path = \"../vpc\" }\ninputs = { id = dependency.<ref>vpc.outputs.id }",
+        ))
     }
 
     @Test
     fun `terragrunt dependency output`() {
         check(
-            "deploy/stacks/base/outputs.tf" to "output \"<def>key\" { value = \"k\" }",
-            "deploy/live/base/terragrunt.hcl" to "terraform {\n  source = \"../../stacks/base\"\n}\n",
-            "deploy/live/api/terragrunt.hcl" to
+            TestFile("deploy/stacks/base/outputs.tf", "output \"<def>key\" { value = \"k\" }"),
+            TestFile("deploy/live/base/terragrunt.hcl", "terraform {\n  source = \"../../stacks/base\"\n}\n"),
+            TestFile(
+                "deploy/live/api/terragrunt.hcl",
                 "dependency \"base\" {\n  config_path = \"../base\"\n}\ninputs = {\n  key = dependency.base.outputs.<ref>key\n}\n",
+            ),
         )
     }
 
     @Test
     fun `terragrunt find in parent folders`() {
         check(
-            "deploy/live/root.hcl" to "locals {}",
-            "deploy/live/api/terragrunt.hcl" to "include \"root\" {\n  path = find_in_parent_folders(\"<ref>root.hcl\")\n}\n",
+            TestFile("deploy/live/root.hcl", "locals {}"),
+            TestFile("deploy/live/api/terragrunt.hcl", "include \"root\" {\n  path = find_in_parent_folders(\"<ref>root.hcl\")\n}\n"),
         )
     }
 
     @Test
     fun `terragrunt include block`() {
         check(
-            "live/root.hcl" to "locals {}",
-            "live/api/terragrunt.hcl" to
+            TestFile("live/root.hcl", "locals {}"),
+            TestFile(
+                "live/api/terragrunt.hcl",
                 (
                     "include \"<def>root\" {\n  path = find_in_parent_folders(\"root.hcl\")\n}\nlocals {\n  e = "
                     + "include.<ref>root.locals.e\n"
                     + "}\n"
                 ),
+            ),
         )
     }
 
     @Test
     fun `terragrunt include with a literal path`() {
-        check("live/root.hcl" to "locals {}", "live/api/terragrunt.hcl" to "include \"root\" {\n  path = \"../<ref>root.hcl\"\n}\n")
+        check(
+            TestFile("live/root.hcl", "locals {}"),
+            TestFile("live/api/terragrunt.hcl", "include \"root\" {\n  path = \"../<ref>root.hcl\"\n}\n"),
+        )
     }
 
     @Test
     fun `terragrunt included local`() {
         check(
-            "deploy/live/root.hcl" to "locals {\n  <def>environment = \"dev\"\n}\n",
-            "deploy/live/api/terragrunt.hcl" to terragruntUnit + "locals {\n  env = include.root.locals.<ref>environment\n}\n",
+            TestFile("deploy/live/root.hcl", "locals {\n  <def>environment = \"dev\"\n}\n"),
+            TestFile("deploy/live/api/terragrunt.hcl", terragruntUnit + "locals {\n  env = include.root.locals.<ref>environment\n}\n"),
         )
     }
 
     @Test
     fun `terragrunt input through the included root`() {
         check(
-            "deploy/stacks/api/variables.tf" to "variable \"<def>app_version\" {}",
-            "deploy/live/root.hcl" to "locals {\n  environment = \"dev\"\n}\n",
-            "deploy/live/api/terragrunt.hcl" to
+            TestFile("deploy/stacks/api/variables.tf", "variable \"<def>app_version\" {}"),
+            TestFile("deploy/live/root.hcl", "locals {\n  environment = \"dev\"\n}\n"),
+            TestFile(
+                "deploy/live/api/terragrunt.hcl",
                 terragruntUnit + "inputs = {\n  <ref>app_version = \"1\"\n  nested = { app_version = 2 }\n}\n",
+            ),
         )
     }
 
     @Test
     fun `terragrunt source with directory functions`() {
         check(
-            "deploy/stacks/api/main.tf" to "x = 1",
-            "deploy/live/root.hcl" to "locals {}",
-            "deploy/live/api/terragrunt.hcl" to
+            TestFile("deploy/stacks/api/main.tf", "x = 1"),
+            TestFile("deploy/live/root.hcl", "locals {}"),
+            TestFile(
+                "deploy/live/api/terragrunt.hcl",
                 (
                     "include \"root\" {\n  path = find_in_parent_folders(\"root.hcl\")\n}\nterraform {\n  source = "
                     + "\"\${get_parent_terragrunt_dir()}/../stacks//<ref>api\"\n}\n"
                 ),
+            ),
         )
     }
 
     @Test
-    fun `tfvars`() = check("variables.tf" to "variable \"<def>region\" {}", "prod.tfvars" to "<ref>region = \"eu-west-3\"")
+    fun `tfvars`() = check(TestFile("variables.tf", "variable \"<def>region\" {}"), TestFile("prod.tfvars", "<ref>region = \"eu-west-3\""))
 
     @Test
     fun `the lexers of this repository are read`() {
@@ -1927,29 +2016,31 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
-    fun `yaml anchor`() = check("a.yml" to "base: &<def>defaults\n  a: 1\nprod:\n  <<: *<ref>defaults\n")
+    fun `yaml anchor`() = check(TestFile("a.yml", "base: &<def>defaults\n  a: 1\nprod:\n  <<: *<ref>defaults\n"))
 
     @Test
     fun `yaml keys after a block scalar`() {
-        check("a.yaml" to "info:\n  description: |\n    text: not a key\n  <def>title: x\ny:\n  \$ref: '#/info/<ref>title'\n")
+        check(TestFile("a.yaml", "info:\n  description: |\n    text: not a key\n  <def>title: x\ny:\n  \$ref: '#/info/<ref>title'\n"))
     }
 
     @Test
     fun `yaml pointer into a sequence`() {
-        check("a.yaml" to "tags:\n  - name: a\n  - <def>name: b\nx:\n  \$ref: '#/tags/1/<ref>name'\n")
+        check(TestFile("a.yaml", "tags:\n  - name: a\n  - <def>name: b\nx:\n  \$ref: '#/tags/1/<ref>name'\n"))
     }
 
     @Test
-    fun `yaml ref to a json file`() = check("defs.json" to "{<def>\"Pet\": {}}", "api.yaml" to "x:\n  \$ref: 'defs.json#/<ref>Pet'\n")
+    fun `yaml ref to a json file`() {
+        check(TestFile("defs.json", "{<def>\"Pet\": {}}"), TestFile("api.yaml", "x:\n  \$ref: 'defs.json#/<ref>Pet'\n"))
+    }
 
     private fun rego(
         def: String,
         ref: String,
-    ): Array<Pair<String, String>> {
+    ): Array<TestFile> {
         return arrayOf(
-            "policies/common/helpers.rego" to helpers,
-            "policies/care/access.rego" to access,
-            "policies/care/qualifiers.rego" to mark(policy, def, ref),
+            TestFile("policies/common/helpers.rego", helpers),
+            TestFile("policies/care/access.rego", access),
+            TestFile("policies/care/qualifiers.rego", mark(policy, def, ref)),
         )
     }
 }

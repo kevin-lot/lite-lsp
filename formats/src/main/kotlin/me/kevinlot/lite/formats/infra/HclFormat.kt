@@ -11,6 +11,7 @@ import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
+import me.kevinlot.lite.core.BlockComment
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -39,7 +40,7 @@ object Hcl : Format(
     private const val HCL_NAME = """[A-Za-z_][\w-]*"""
 
     override val lineComment = "#"
-    override val blockComment = "/*" to "*/"
+    override val blockComment = BlockComment("/*", "*/")
     override val nameCategories = setOf(Cat.VARIABLE, Cat.STRING, Cat.KEY, Cat.WORD)
     private val RESERVED = setOf("var", "local", "module", "data", "dependency", "each", "count", "path", "terraform", "self", "include")
     private val META_ARGUMENTS = setOf("count", "depends_on", "for_each", "providers", "source", "version")
@@ -174,7 +175,7 @@ object Hcl : Format(
                     val variable = block
                         .labels
                         .lastOrNull()
-                        ?.first
+                        ?.text
                         ?: return@forEach
                     parsed
                         .keys(block.body.first)
@@ -190,7 +191,7 @@ object Hcl : Format(
                         ?.takeIf { it.type == "provider" }
                         ?.labels
                         ?.firstOrNull()
-                        ?.first
+                        ?.text
                         ?: return@forEach
                     decls += Decl(r, "provider:$provider.$alias")
                 }
@@ -249,7 +250,7 @@ object Hcl : Format(
                     val module = block
                         .labels
                         .lastOrNull()
-                        ?.first
+                        ?.text
                         ?: return@forEach
                     parsed
                         .attributes(block.body.first + 1..block.body.last)
@@ -352,7 +353,7 @@ object Hcl : Format(
             val from = file.originalFile.virtualFile ?: return emptyList()
             return parsed
                 .blocks
-                .filter { it.type == "dependency" && it.labels.lastOrNull()?.first == dependency }
+                .filter { it.type == "dependency" && it.labels.lastOrNull()?.text == dependency }
                 .mapNotNull { dependencyFile(block = it, file = from, parsed = parsed) }
         }
 
@@ -380,7 +381,7 @@ object Hcl : Format(
                     val from = member.originalFile.virtualFile ?: return@flatMap emptyList()
                     parsed
                         .blocks
-                        .filter { it.type == "module" && it.labels.lastOrNull()?.first == module }
+                        .filter { it.type == "module" && it.labels.lastOrNull()?.text == module }
                         .flatMap {
                             val dir = moduleDir(block = it, file = from, parsed = parsed)
                             folderFiles(file, dir)

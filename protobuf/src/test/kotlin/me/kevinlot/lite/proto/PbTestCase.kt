@@ -5,6 +5,7 @@ import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.TestFile
 
 /** What the tests of the module share: how they read their files, resolve and parse. */
 abstract class PbTestCase : BasePlatformTestCase() {
@@ -24,7 +25,7 @@ abstract class PbTestCase : BasePlatformTestCase() {
     protected val resolve
         get() = MarkedResolve(myFixture, parses = true, single = true)
 
-    protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
+    protected fun check(vararg files: TestFile) = resolve.check(*files)
 
     protected fun definitions(code: String): List<PbDefinition> {
         return PsiTreeUtil

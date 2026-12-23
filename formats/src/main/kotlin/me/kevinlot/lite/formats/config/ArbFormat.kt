@@ -80,7 +80,7 @@ internal object ArbLinks : Linker() {
         val keys = tokens
             .zip(depths)
             .filter { (token, depth) -> depth == 1 && token.groups[2] != null }
-            .mapNotNull { it.first.groups[1] }
+            .mapNotNull { (token, _) -> token.groups[1] }
         val (described, messages) = keys
             .filter { !it.value.startsWith("@@") && it.value.isNotEmpty() }
             .partition { it.value.startsWith("@") }

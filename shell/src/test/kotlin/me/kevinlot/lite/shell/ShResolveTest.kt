@@ -1,5 +1,6 @@
 package me.kevinlot.lite.shell
 
+import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -51,7 +52,10 @@ class ShResolveTest : ShTestCase() {
 
     @Test
     fun `dot source relative to script`() {
-        check("lib/common.sh" to "<def>LOG_LEVEL=info", "main.sh" to ". \"$(dirname \"$0\")/lib/common.sh\"\necho \$<ref>LOG_LEVEL")
+        check(
+            TestFile("lib/common.sh", "<def>LOG_LEVEL=info"),
+            TestFile("main.sh", ". \"$(dirname \"$0\")/lib/common.sh\"\necho \$<ref>LOG_LEVEL"),
+        )
     }
 
     @Test
@@ -129,17 +133,20 @@ class ShResolveTest : ShTestCase() {
 
     @Test
     fun `scripts sourcing each other`() {
-        check("lib.sh" to "source ./main.sh\n<def>helper() { :; }", "main.sh" to "source ./lib.sh\nsource ./lib.sh\n<ref>helper\nmissing")
+        check(
+            TestFile("lib.sh", "source ./main.sh\n<def>helper() { :; }"),
+            TestFile("main.sh", "source ./lib.sh\nsource ./lib.sh\n<ref>helper\nmissing"),
+        )
     }
 
     @Test
-    fun `source path navigates`() = resolve.toFile("lib.sh", "lib.sh" to "x=1", "main.sh" to "source <ref>lib.sh")
+    fun `source path navigates`() = resolve.toFile("lib.sh", TestFile("lib.sh", "x=1"), TestFile("main.sh", "source <ref>lib.sh"))
 
     @Test
-    fun `sourced function`() = check("lib.sh" to "<def>helper() { :; }", "main.sh" to "source ./lib.sh\n<ref>helper")
+    fun `sourced function`() = check(TestFile("lib.sh", "<def>helper() { :; }"), TestFile("main.sh", "source ./lib.sh\n<ref>helper"))
 
     @Test
     fun `variable`() = one("<def>NAME=world\necho \"hello \$<ref>NAME\"")
 
-    private fun unresolved(code: String) = resolve.none("main.sh" to code)
+    private fun unresolved(code: String) = resolve.none(TestFile("main.sh", code))
 }

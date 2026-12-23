@@ -3,6 +3,7 @@ package me.kevinlot.lite.formats.diagram
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
+import me.kevinlot.lite.core.BlockComment
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -31,7 +32,7 @@ object D2 : Format(
     private const val SEGMENT_CHAR = """(?:[^\s.:;{}\[\]|#"'<>)-]|-(?![->])|\)(?!\[))"""
     private const val VALUE_END = """(?=[ \t]*(?:[;}\n]|\z))"""
 
-    override val blockComment = "\"\"\"" to "\"\"\""
+    override val blockComment = BlockComment("\"\"\"", "\"\"\"")
     override val lineComment = "#"
     override val nameCategories = setOf(Cat.KEY, Cat.META, Cat.STRING, Cat.VARIABLE)
 
@@ -322,15 +323,15 @@ object D2 : Format(
 
     /** Names in the order they are written: the first one of a key declares it, the others refer to it. */
     private class Names {
-        val writes = mutableListOf<Pair<TextRange, String>>()
+        val writes = mutableListOf<Decl>()
         val refs = mutableListOf<Ref>()
 
         fun links(paths: List<PathLink>): Links {
             val firsts = writes
-                .distinctBy { it.second }
+                .distinctBy { it.key }
                 .toSet()
             return Links(
-                decls = firsts.map { (range, key) -> Decl(range, key) },
+                decls = firsts.toList(),
                 paths = paths,
                 refs = writes.filterNot { it in firsts }.map { (range, key) -> Ref(range, listOf(key)) } + refs,
             )
@@ -340,7 +341,7 @@ object D2 : Format(
             range: TextRange,
             key: String,
         ) {
-            writes += range to key
+            writes += Decl(range, key)
         }
     }
 

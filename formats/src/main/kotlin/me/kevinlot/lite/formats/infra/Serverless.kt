@@ -186,7 +186,7 @@ object Serverless {
                     .map { (suffix, _) -> "generated/$id$suffix" to decl }
             }
             CachedValueProvider.Result.create(
-                (written + generated).groupBy({ it.first }, { it.second }),
+                (written + generated).groupBy({ (key, _) -> key }, { (_, decl) -> decl }),
                 PsiModificationTracker.MODIFICATION_COUNT,
             )
         }

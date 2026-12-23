@@ -1,6 +1,7 @@
 package me.kevinlot.lite.qml
 
 import com.intellij.psi.PsiPolyVariantReference
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.qml.resolve.QmlEnvironment
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -13,8 +14,8 @@ class QmlResolveTest : QmlTestCase() {
     fun `aliased directory import`() {
         resolve.toFile(
             "widgets/Badge.qml",
-            "widgets/Badge.qml" to "Item {}",
-            "Main.qml" to "import \"widgets\" as W\nItem { W.<ref>Badge {} }",
+            TestFile("widgets/Badge.qml", "Item {}"),
+            TestFile("Main.qml", "import \"widgets\" as W\nItem { W.<ref>Badge {} }"),
         )
     }
 
@@ -29,20 +30,28 @@ class QmlResolveTest : QmlTestCase() {
 
     @Test
     fun `directory import`() {
-        resolve.toFile("widgets/Badge.qml", "widgets/Badge.qml" to "Item {}", "Main.qml" to "import \"widgets\"\nItem { <ref>Badge {} }")
+        resolve.toFile(
+            "widgets/Badge.qml",
+            TestFile("widgets/Badge.qml", "Item {}"),
+            TestFile("Main.qml", "import \"widgets\"\nItem { <ref>Badge {} }"),
+        )
     }
 
     @Test
     fun `dotted binding into a property object`() {
         check(
-            "MyFont.qml" to "Item { property bool <def>bold }",
-            "Main.qml" to "Item {\n  property MyFont font: MyFont {}\n  font.<ref>bold: true\n}",
+            TestFile("MyFont.qml", "Item { property bool <def>bold }"),
+            TestFile("Main.qml", "Item {\n  property MyFont font: MyFont {}\n  font.<ref>bold: true\n}"),
         )
     }
 
     @Test
     fun `dotted project module`() {
-        resolve.toFile("acme/Shapes/Tri.qml", "acme/Shapes/Tri.qml" to "Item {}", "Main.qml" to "import acme.Shapes\nItem { <ref>Tri {} }")
+        resolve.toFile(
+            "acme/Shapes/Tri.qml",
+            TestFile("acme/Shapes/Tri.qml", "Item {}"),
+            TestFile("Main.qml", "import acme.Shapes\nItem { <ref>Tri {} }"),
+        )
     }
 
     @Test
@@ -50,7 +59,7 @@ class QmlResolveTest : QmlTestCase() {
 
     @Test
     fun `enum value of another document`() {
-        check("Panel.qml" to "Item { enum Mode { Off, <def>On } }", "Main.qml" to "Item { property int m: Panel.<ref>On }")
+        check(TestFile("Panel.qml", "Item { enum Mode { Off, <def>On } }"), TestFile("Main.qml", "Item { property int m: Panel.<ref>On }"))
     }
 
     @Test
@@ -62,16 +71,16 @@ class QmlResolveTest : QmlTestCase() {
     @Test
     fun `function of another document through its id`() {
         check(
-            "MyButton.qml" to "Item { function <def>reset() {} }",
-            "Main.qml" to "Item {\n  MyButton { id: b }\n  Item { visible: b.<ref>reset() }\n}",
+            TestFile("MyButton.qml", "Item { function <def>reset() {} }"),
+            TestFile("Main.qml", "Item {\n  MyButton { id: b }\n  Item { visible: b.<ref>reset() }\n}"),
         )
     }
 
     @Test
     fun `group property`() {
         check(
-            "MyFont.qml" to "Item { property bool <def>bold }",
-            "Main.qml" to "Item {\n  property MyFont font: MyFont {}\n  font { <ref>bold: true }\n}",
+            TestFile("MyFont.qml", "Item { property bool <def>bold }"),
+            TestFile("Main.qml", "Item {\n  property MyFont font: MyFont {}\n  font { <ref>bold: true }\n}"),
         )
     }
 
@@ -84,9 +93,9 @@ class QmlResolveTest : QmlTestCase() {
     @Test
     fun `inherited member of sibling type`() {
         check(
-            "Base.qml" to "Item { property int <def>size }",
-            "MyButton.qml" to "Base {}",
-            "Main.qml" to "Item { MyButton { <ref>size: 2 } }",
+            TestFile("Base.qml", "Item { property int <def>size }"),
+            TestFile("MyButton.qml", "Base {}"),
+            TestFile("Main.qml", "Item { MyButton { <ref>size: 2 } }"),
         )
     }
 
@@ -95,7 +104,11 @@ class QmlResolveTest : QmlTestCase() {
 
     @Test
     fun `inline component base type`() {
-        resolve.toFile("MyButton.qml", "MyButton.qml" to "Item {}", "Main.qml" to "Item { component Card: <ref>MyButton {} }")
+        resolve.toFile(
+            "MyButton.qml",
+            TestFile("MyButton.qml", "Item {}"),
+            TestFile("Main.qml", "Item { component Card: <ref>MyButton {} }"),
+        )
     }
 
     @Test
@@ -103,7 +116,7 @@ class QmlResolveTest : QmlTestCase() {
 
     @Test
     fun `inline component of another document`() {
-        check("Cards.qml" to "Item { component <def>Card: Item {} }", "Main.qml" to "Item { Cards.<ref>Card {} }")
+        check(TestFile("Cards.qml", "Item { component <def>Card: Item {} }"), TestFile("Main.qml", "Item { Cards.<ref>Card {} }"))
     }
 
     @Test
@@ -117,16 +130,16 @@ class QmlResolveTest : QmlTestCase() {
     @Test
     fun `javascript member of sibling type`() {
         check(
-            "MyButton.qml" to "Item { property string <def>label }",
-            "Main.qml" to "Item {\n  MyButton { id: b }\n  Item { visible: b.<ref>label }\n}",
+            TestFile("MyButton.qml", "Item { property string <def>label }"),
+            TestFile("Main.qml", "Item {\n  MyButton { id: b }\n  Item { visible: b.<ref>label }\n}"),
         )
     }
 
     @Test
     fun `javascript member through a typed property`() {
         check(
-            "MyButton.qml" to "Item { property string <def>label }",
-            "Main.qml" to "Item {\n  property MyButton button\n  Item { visible: button.<ref>label }\n}",
+            TestFile("MyButton.qml", "Item { property string <def>label }"),
+            TestFile("Main.qml", "Item {\n  property MyButton button\n  Item { visible: button.<ref>label }\n}"),
         )
     }
 
@@ -141,14 +154,18 @@ class QmlResolveTest : QmlTestCase() {
     @Test
     fun `javascript resource`() {
         check(
-            "util.js" to "function <def>fmt(v) { return v }",
-            "Main.qml" to "import \"util.js\" as Util\nItem { width: Util.<ref>fmt(1) }",
+            TestFile("util.js", "function <def>fmt(v) { return v }"),
+            TestFile("Main.qml", "import \"util.js\" as Util\nItem { width: Util.<ref>fmt(1) }"),
         )
     }
 
     @Test
     fun `list property element type`() {
-        resolve.toFile("MyButton.qml", "MyButton.qml" to "Item {}", "Main.qml" to "Item { property list<<ref>MyButton> buttons }")
+        resolve.toFile(
+            "MyButton.qml",
+            TestFile("MyButton.qml", "Item {}"),
+            TestFile("Main.qml", "Item { property list<<ref>MyButton> buttons }"),
+        )
     }
 
     @Test
@@ -158,9 +175,9 @@ class QmlResolveTest : QmlTestCase() {
     fun `module qmldir import is followed`() {
         resolve.toFile(
             "KitBase/Knob.qml",
-            "Kit/qmldir" to "module Kit\nimport KitBase",
-            "KitBase/Knob.qml" to "Item {}",
-            "Main.qml" to "import Kit\nItem { <ref>Knob {} }",
+            TestFile("Kit/qmldir", "module Kit\nimport KitBase"),
+            TestFile("KitBase/Knob.qml", "Item {}"),
+            TestFile("Main.qml", "import Kit\nItem { <ref>Knob {} }"),
         )
     }
 
@@ -168,9 +185,9 @@ class QmlResolveTest : QmlTestCase() {
     fun `module qmldir names a document`() {
         resolve.toFile(
             "Forms/impl/SquareImpl.qml",
-            "Forms/qmldir" to "module Forms\nSquare 1.0 impl/SquareImpl.qml",
-            "Forms/impl/SquareImpl.qml" to "Item {}",
-            "Main.qml" to "import Forms\nItem { <ref>Square {} }",
+            TestFile("Forms/qmldir", "module Forms\nSquare 1.0 impl/SquareImpl.qml"),
+            TestFile("Forms/impl/SquareImpl.qml", "Item {}"),
+            TestFile("Main.qml", "import Forms\nItem { <ref>Square {} }"),
         )
     }
 
@@ -185,21 +202,24 @@ class QmlResolveTest : QmlTestCase() {
 
     @Test
     fun `property of sibling type`() {
-        check("MyButton.qml" to "Item { property string <def>label }", "Main.qml" to "Item { MyButton { <ref>label: \"x\" } }")
+        check(
+            TestFile("MyButton.qml", "Item { property string <def>label }"),
+            TestFile("Main.qml", "Item { MyButton { <ref>label: \"x\" } }"),
+        )
     }
 
     @Test
     fun `property type`() {
-        resolve.toFile("MyButton.qml", "MyButton.qml" to "Item {}", "Main.qml" to "Item { property <ref>MyButton button }")
+        resolve.toFile("MyButton.qml", TestFile("MyButton.qml", "Item {}"), TestFile("Main.qml", "Item { property <ref>MyButton button }"))
     }
 
     @Test
     fun `qmldir of the document folder`() {
         resolve.toFile(
             "impl/FancyImpl.qml",
-            "qmldir" to "Fancy 1.0 impl/FancyImpl.qml",
-            "impl/FancyImpl.qml" to "Item {}",
-            "Main.qml" to "Item { <ref>Fancy {} }",
+            TestFile("qmldir", "Fancy 1.0 impl/FancyImpl.qml"),
+            TestFile("impl/FancyImpl.qml", "Item {}"),
+            TestFile("Main.qml", "Item { <ref>Fancy {} }"),
         )
     }
 
@@ -219,16 +239,16 @@ class QmlResolveTest : QmlTestCase() {
 
     @Test
     fun `quickshell module needs the shell config`() {
-        unresolved("Widgets/NButton.qml" to "Item {}", "Modules/Bar.qml" to "import qs.Widgets\nItem { <ref>NButton {} }")
+        unresolved(TestFile("Widgets/NButton.qml", "Item {}"), TestFile("Modules/Bar.qml", "import qs.Widgets\nItem { <ref>NButton {} }"))
     }
 
     @Test
     fun `quickshell qs module`() {
         resolve.toFile(
             "shell/Widgets/NButton.qml",
-            "shell/shell.qml" to "Item {}",
-            "shell/Widgets/NButton.qml" to "Item {}",
-            "shell/Modules/Bar.qml" to "import qs.Widgets\nItem { <ref>NButton {} }",
+            TestFile("shell/shell.qml", "Item {}"),
+            TestFile("shell/Widgets/NButton.qml", "Item {}"),
+            TestFile("shell/Modules/Bar.qml", "import qs.Widgets\nItem { <ref>NButton {} }"),
         )
     }
 
@@ -249,45 +269,54 @@ class QmlResolveTest : QmlTestCase() {
     fun `quickshell root module`() {
         resolve.toFile(
             "conf/Bar.qml",
-            "conf/shell.qml" to "Item {}",
-            "conf/Bar.qml" to "Item {}",
-            "conf/Modules/Panel.qml" to "import qs\nItem { <ref>Bar {} }",
+            TestFile("conf/shell.qml", "Item {}"),
+            TestFile("conf/Bar.qml", "Item {}"),
+            TestFile("conf/Modules/Panel.qml", "import qs\nItem { <ref>Bar {} }"),
         )
     }
 
     @Test
     fun `required inherited property`() {
-        check("MyButton.qml" to "Item { property string <def>label }", "Main.qml" to "Item { MyButton { required <ref>label } }")
+        check(
+            TestFile("MyButton.qml", "Item { property string <def>label }"),
+            TestFile("Main.qml", "Item { MyButton { required <ref>label } }"),
+        )
     }
 
     @Test
-    fun `sibling document type`() = resolve.toFile("MyButton.qml", "MyButton.qml" to "Item {}", "Main.qml" to "Item { <ref>MyButton {} }")
+    fun `sibling document type`() {
+        resolve.toFile("MyButton.qml", TestFile("MyButton.qml", "Item {}"), TestFile("Main.qml", "Item { <ref>MyButton {} }"))
+    }
 
     @Test
     fun `signal handler`() = one("Item {\n  signal <def>moved(int x)\n  <ref>onMoved: x => x\n}")
 
     @Test
     fun `signal handler of sibling type`() {
-        check("MyButton.qml" to "Item { signal <def>pressed() }", "Main.qml" to "Item { MyButton { <ref>onPressed: {} } }")
+        check(TestFile("MyButton.qml", "Item { signal <def>pressed() }"), TestFile("Main.qml", "Item { MyButton { <ref>onPressed: {} } }"))
     }
 
     @Test
     fun `signal parameter type`() {
-        resolve.toFile("MyButton.qml", "MyButton.qml" to "Item {}", "Main.qml" to "Item { signal picked(button: <ref>MyButton) }")
+        resolve.toFile(
+            "MyButton.qml",
+            TestFile("MyButton.qml", "Item {}"),
+            TestFile("Main.qml", "Item { signal picked(button: <ref>MyButton) }"),
+        )
     }
 
     @Test
     fun `singleton from javascript`() {
         check(
-            "Style.qml" to "pragma Singleton\nimport QtQuick\nQtObject { property int <def>marginM: 4 }",
-            "Main.qml" to "Item { width: Style.<ref>marginM }",
+            TestFile("Style.qml", "pragma Singleton\nimport QtQuick\nQtObject { property int <def>marginM: 4 }"),
+            TestFile("Main.qml", "Item { width: Style.<ref>marginM }"),
         )
     }
 
     @Test
-    fun `var property is untyped`() = unresolved("Main.qml" to "Item {\n  property var data\n  Item { width: data.<ref>size }\n}")
+    fun `var property is untyped`() = unresolved(TestFile("Main.qml", "Item {\n  property var data\n  Item { width: data.<ref>size }\n}"))
 
-    private fun one(code: String) = check("Main.qml" to code)
+    private fun one(code: String) = check(TestFile("Main.qml", code))
 
     /** <ref> in [code] resolves into the Qt file [qtFile] (skipped without a Qt installation). */
     private fun qt(

@@ -3,6 +3,7 @@ package me.kevinlot.lite.formats
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -33,7 +34,7 @@ class BrunoTest : FmtTestCase() {
 
     @Test
     fun `global environment variable set by a script`() {
-        check("api/users.bru" to mark(script("setGlobalEnvVar"), "setGlobalEnvVar(\"|token\"", "{{^token}}"))
+        check(TestFile("api/users.bru", mark(script("setGlobalEnvVar"), "setGlobalEnvVar(\"|token\"", "{{^token}}")))
     }
 
     @Test
@@ -43,14 +44,14 @@ class BrunoTest : FmtTestCase() {
     }
 
     @Test
-    fun `local variable`() = check("api/users.bru" to mark(request, "@|token: res", "token={{^token}}"))
+    fun `local variable`() = check(TestFile("api/users.bru", mark(request, "@|token: res", "token={{^token}}")))
 
     @Test
     fun `process environment variable`() {
         check(
-            "api/.env" to "OTHER=1\n<def>API_KEY=secret\n",
-            "api/bruno.json" to "{}",
-            "api/users/list.bru" to request.replaceFirst("process.env.API_KEY", "process.env.<ref>API_KEY"),
+            TestFile("api/.env", "OTHER=1\n<def>API_KEY=secret\n"),
+            TestFile("api/bruno.json", "{}"),
+            TestFile("api/users/list.bru", request.replaceFirst("process.env.API_KEY", "process.env.<ref>API_KEY")),
         )
     }
 
@@ -58,14 +59,14 @@ class BrunoTest : FmtTestCase() {
     fun `process environment variable without a dotenv file`() = assertEmpty(targets(request, "{{process.env.API_KEY}}"))
 
     @Test
-    fun `quoted key`() = check("api/users.bru" to mark(request, "\"|api.key\": 12", "key={{^api.key}}"))
+    fun `quoted key`() = check(TestFile("api/users.bru", mark(request, "\"|api.key\": 12", "key={{^api.key}}")))
 
     @Test
     fun `quoted key is colored as a key`() = assertToken(tokens("users.bru", "headers {\n  \"my key\": 1\n}\n"), Cat.KEY, "\"my key\"")
 
     @Test
     fun `variable set for the collection by a script`() {
-        check("api/users.bru" to mark(script("setCollectionVar"), "setCollectionVar(\"|token\"", "{{^token}}"))
+        check(TestFile("api/users.bru", mark(script("setCollectionVar"), "setCollectionVar(\"|token\"", "{{^token}}")))
     }
 
     private fun script(setter: String): String {

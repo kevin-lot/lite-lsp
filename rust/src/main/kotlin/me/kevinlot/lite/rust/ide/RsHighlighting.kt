@@ -1,5 +1,6 @@
 package me.kevinlot.lite.rust.ide
 
+import com.intellij.lang.BracePair
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.annotation.HighlightSeverity
@@ -29,9 +30,9 @@ import me.kevinlot.lite.rust.psi.child
 import me.kevinlot.lite.rust.psi.elementType
 
 class RsBraceMatcher : LiteBraceMatcher(
-    Triple(T.LBRACE, T.RBRACE, true),
-    Triple(T.LBRACK, T.RBRACK, false),
-    Triple(T.LPAREN, T.RPAREN, false),
+    BracePair(T.LBRACE, T.RBRACE, true),
+    BracePair(T.LBRACK, T.RBRACK, false),
+    BracePair(T.LPAREN, T.RPAREN, false),
 )
 
 class RsCommenter : LiteCStyleCommenter()
@@ -47,23 +48,23 @@ class RsHighlightingAnnotator : Annotator {
     ) {
         val name = (element as? RsNamedElement)?.nameIdentifier
         val (target, color) = when (element.elementType) {
-            T.FUNCTION -> name to RsColors.FUNCTION_DECL
+            T.FUNCTION -> Colored(name, RsColors.FUNCTION_DECL)
             T.STRUCT_ITEM,
             T.ENUM_ITEM,
             T.TRAIT_ITEM,
-            T.TYPE_ALIAS -> name to RsColors.TYPE
-            T.TYPE_PARAMETER -> name to RsColors.TYPE_PARAMETER
-            T.ENUM_VARIANT -> name to RsColors.ENUM_VARIANT
-            T.CONSTANT -> name to RsColors.CONSTANT
-            T.NAMED_FIELD_DECL -> name to RsColors.FIELD
+            T.TYPE_ALIAS -> Colored(name, RsColors.TYPE)
+            T.TYPE_PARAMETER -> Colored(name, RsColors.TYPE_PARAMETER)
+            T.ENUM_VARIANT -> Colored(name, RsColors.ENUM_VARIANT)
+            T.CONSTANT -> Colored(name, RsColors.CONSTANT)
+            T.NAMED_FIELD_DECL -> Colored(name, RsColors.FIELD)
             T.FIELD_LOOKUP,
-            T.STRUCT_LITERAL_FIELD -> element.child(T.IDENTIFIER) to RsColors.FIELD
-            T.METHOD_CALL -> element.child(T.IDENTIFIER) to RsColors.METHOD_CALL
-            T.MACRO_CALL -> element.child(T.PATH) to RsColors.MACRO
-            T.MACRO -> name to RsColors.MACRO
+            T.STRUCT_LITERAL_FIELD -> Colored(element.child(T.IDENTIFIER), RsColors.FIELD)
+            T.METHOD_CALL -> Colored(element.child(T.IDENTIFIER), RsColors.METHOD_CALL)
+            T.MACRO_CALL -> Colored(element.child(T.PATH), RsColors.MACRO)
+            T.MACRO -> Colored(name, RsColors.MACRO)
             T.OUTER_ATTR,
-            T.INNER_ATTR -> element to RsColors.ATTRIBUTE
-            T.SELF_PARAMETER -> element.child(T.SELF) to RsColors.SELF
+            T.INNER_ATTR -> Colored(element, RsColors.ATTRIBUTE)
+            T.SELF_PARAMETER -> Colored(element.child(T.SELF), RsColors.SELF)
             T.PATH -> pathColor(element as RsPath)
             else -> return
         }
@@ -81,23 +82,32 @@ class RsHighlightingAnnotator : Annotator {
     }
 
     /** Type-like paths (`Vec<T>`, `Foo::new`) and calls (`foo()`), from syntax only. */
-    private fun pathColor(path: RsPath): Pair<PsiElement?, TextAttributesKey> {
-        val id = path.identifier ?: return null to RsColors.TYPE
+    private fun pathColor(path: RsPath): Colored {
+        val id = path.identifier ?: return Colored(null, RsColors.TYPE)
         val parent = path.parent
         val name = id.text
         val capitalized = name
             .first()
             .isUpperCase()
         return when {
-            parent.isA(T.PATH_TYPE) -> id to RsColors.TYPE
+            parent.isA(T.PATH_TYPE) -> Colored(id, RsColors.TYPE)
             parent.isA(T.PATH_EXPR) && parent.parent.isA(T.CALL_EXPR) && parent.parent.child(RS_EXPRS) == parent -> {
                 val color = calleeColor(capitalized)
-                id to color
+                Colored(id, color)
             }
-            parent is RsPath -> id.takeIf { capitalized } to RsColors.TYPE
-            else -> id.takeIf { name.length > 1 && name.all { it.isUpperCase() || it == '_' || it.isDigit() } } to RsColors.CONSTANT
+            parent is RsPath -> Colored(id.takeIf { capitalized }, RsColors.TYPE)
+            else -> {
+                val constant = name.length > 1 && name.all { it.isUpperCase() || it == '_' || it.isDigit() }
+                Colored(id.takeIf { constant }, RsColors.CONSTANT)
+            }
         }
     }
+
+    /** The [element] to color, null for none. */
+    private data class Colored(
+        val element: PsiElement?,
+        val color: TextAttributesKey,
+    )
 }
 
 class RsSyntaxHighlighter : SyntaxHighlighterBase() {

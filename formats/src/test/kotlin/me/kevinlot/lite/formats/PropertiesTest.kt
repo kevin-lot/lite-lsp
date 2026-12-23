@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats
 
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.formats.config.Ini
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,16 +66,16 @@ class PropertiesTest : FmtTestCase() {
     @Test
     fun `placeholder to a key of a file beside it`() {
         check(
-            "cfg/application.properties" to "<def>db.host=localhost\n",
-            "cfg/application-dev.properties" to "db.url=jdbc://\${<ref>db.host}/x\n",
+            TestFile("cfg/application.properties", "<def>db.host=localhost\n"),
+            TestFile("cfg/application-dev.properties", "db.url=jdbc://\${<ref>db.host}/x\n"),
         )
     }
 
     @Test
-    fun `placeholder to its key`() = check("a.properties" to "<def>app.name=x\ngreeting=Hello \${<ref>app.name}\n")
+    fun `placeholder to its key`() = check(TestFile("a.properties", "<def>app.name=x\ngreeting=Hello \${<ref>app.name}\n"))
 
     @Test
-    fun `placeholder with a default`() = check("a.properties" to "<def>port=1\nurl=h:\${<ref>port:8080}\n")
+    fun `placeholder with a default`() = check(TestFile("a.properties", "<def>port=1\nurl=h:\${<ref>port:8080}\n"))
 
     @Test
     fun `placeholders`() {
@@ -111,5 +112,5 @@ class PropertiesTest : FmtTestCase() {
         )
     }
 
-    private fun kinds(text: String) = tokens("a.properties", text).map { "${it.first}:${it.second}" }
+    private fun kinds(text: String) = tokens("a.properties", text).map { "${it.cat}:${it.text}" }
 }

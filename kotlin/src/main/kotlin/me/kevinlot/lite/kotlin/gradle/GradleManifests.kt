@@ -52,10 +52,8 @@ class GradleManifests : BuildManifests() {
                     .map { it.groupValues[1].ifEmpty { it.groupValues[2] } to test }
             }
             .toList()
-        return ModuleRoots(
-            sources = dir.dirs(found.filter { !it.second }.map { it.first }),
-            tests = dir.dirs(found.filter { it.second }.map { it.first }),
-        )
+        val (tests, sources) = found.partition { (_, test) -> test }
+        return ModuleRoots(sources = dir.dirs(sources.map { (path, _) -> path }), tests = dir.dirs(tests.map { (path, _) -> path }))
     }
 }
 

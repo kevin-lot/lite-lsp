@@ -48,12 +48,12 @@ internal object KtOverloads {
                 Argument(name, expression)
             }
         if (arguments.isEmpty()) return candidates
-        val scored = candidates.mapNotNull { c -> score(c, arguments, call)?.let { c to it } }
+        val scored = candidates.mapNotNull { c -> score(c, arguments, call)?.let { Scored(c, it) } }
         if (scored.isEmpty()) return candidates
-        val best = scored.maxOf { it.second }
+        val best = scored.maxOf { it.score }
         return scored
-            .filter { it.second == best }
-            .map { it.first }
+            .filter { it.score == best }
+            .map { it.candidate }
     }
 
     private fun fits(
@@ -158,6 +158,11 @@ internal object KtOverloads {
         for (item in this) sum += selector(item) ?: return null
         return sum
     }
+
+    private data class Scored(
+        val candidate: PsiElement,
+        val score: Int,
+    )
 
     private class Argument(
         val name: String?,
