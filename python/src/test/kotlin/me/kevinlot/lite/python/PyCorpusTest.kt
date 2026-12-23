@@ -4,7 +4,7 @@ import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.util.PsiTreeUtil
 import java.io.File
 import me.kevinlot.lite.core.LiteCorpus
-import me.kevinlot.lite.python.parser.PyFile
+import me.kevinlot.lite.python.PyFile
 import me.kevinlot.lite.python.psi.PyReferenceExpr
 import me.kevinlot.lite.python.resolve.PyEnvironments
 import me.kevinlot.lite.python.resolve.PyProjectEnv

@@ -8,6 +8,7 @@ import me.kevinlot.lite.core.LiteHierarchy
 import me.kevinlot.lite.core.LiteImplementationSearcher
 import me.kevinlot.lite.core.LiteOverrideRenameProcessor
 import me.kevinlot.lite.core.LiteReference
+import me.kevinlot.lite.python.parser.PyElementTypes as E
 import me.kevinlot.lite.python.psi.PyClass
 import me.kevinlot.lite.python.psi.PyFunction
 import me.kevinlot.lite.python.psi.PyImportElement
@@ -15,7 +16,6 @@ import me.kevinlot.lite.python.psi.PyNamedDecl
 import me.kevinlot.lite.python.psi.PyPsiFactory
 import me.kevinlot.lite.python.psi.PyReferenceExpr
 import me.kevinlot.lite.python.psi.PyTarget
-import me.kevinlot.lite.python.upstream.PyElementTypes as E
 
 class PyImplementationSearcher : LiteImplementationSearcher(
     PyInheritance,

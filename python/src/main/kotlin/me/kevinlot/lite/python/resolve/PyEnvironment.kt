@@ -9,13 +9,9 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
 import com.intellij.openapi.roots.SyntheticLibrary
-import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileSystem
-import com.intellij.psi.PsiElement
-import com.intellij.psi.search.GlobalSearchScope
-import com.intellij.psi.util.CachedValue
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import me.kevinlot.lite.core.KeptValue
@@ -52,13 +48,9 @@ class PyEnvironments(
 
         private val LOG = logger<PyEnvironments>()
 
-        private val SCOPE = Key.create<CachedValue<GlobalSearchScope>>("lite.py.scope")
-
         private val systemStdlib = KeptValue<String>()
 
         fun getInstance(project: Project): PyEnvironments = project.service()
-
-        fun scopeOf(e: PsiElement) = LAYOUT.scopeOf(e, SCOPE, PyLibraryOracle)
 
         /**
          * The standard library of the interpreter [venv] was made from, found from its `pyvenv.cfg` (`home`, `version_info` or `version`).

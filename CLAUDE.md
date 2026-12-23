@@ -80,8 +80,10 @@ The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (
     imported from).
 - Parsers, for every language (the formats are outside these rules: regex rules, no parser):
   - Where the tree comes from, in order of preference: (1) an imported Grammar-Kit grammar, the parser generated from
-    it (Rust, Dart, Protobuf, Shell, Groovy); (2) an imported hand-written parser (Kotlin, Python, Lua); (3) only when
-    neither is possible, a partial parser written for Lite (TypeScript/JavaScript, QML, Scala, Markdown).
+    it (Rust, Dart, Protobuf, Shell, Groovy); (2) an imported hand-written parser (Kotlin, Lua); (3) when neither
+    is possible, or when the import is much larger than what Lite reads of it (Python), a partial parser written for
+    Lite (Python, TypeScript/JavaScript, QML, Scala, Markdown). It extends `LiteParser` and its lexer extends
+    `LiteLexer`, both of `core`.
   - Import as soon as possible, that is when: the upstream is safe (official: the language's authors or JetBrains;
     any other source is an exception the user approves, listed here: EmmyLua for Lua, JetBrains' plugin being closed
     source); its license is compatible (Apache 2.0, MIT, BSD); the lexer and grammar or parser come without the
