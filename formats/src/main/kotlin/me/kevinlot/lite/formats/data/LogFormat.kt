@@ -113,7 +113,7 @@ object Log : Format(
                 whitespace()?.let { return it }
                 val indented = pos > 0 && buf[pos - 1] != '\n'
                 val from = pos
-                while (pos < end && buf[pos] != '\n') pos++
+                skipLine()
                 val line = buf.subSequence(from, pos)
                 val cat = level(line) ?: current.takeIf { continues(line, indented) } ?: Cat.LOG_LINE
                 current = cat
@@ -121,16 +121,11 @@ object Log : Format(
             }
 
             /** The level of the event the first line belongs to is the one of a line above. */
-            override fun start(
-                buffer: CharSequence,
-                startOffset: Int,
-                endOffset: Int,
-                initialState: Int,
-            ) {
-                current = lines(buffer, startOffset).firstNotNullOfOrNull { (line, indented) ->
+            override fun reset(initialState: Int) {
+                current = lines(buf, pos).firstNotNullOfOrNull { (line, indented) ->
                     level(line) ?: Cat.LOG_LINE.takeIf { !continues(line, indented) }
                 }
-                super.start(buffer, startOffset, endOffset, initialState)
+                super.reset(initialState)
             }
         }
     }

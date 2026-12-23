@@ -87,6 +87,8 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
   - The parts that each language plugs into the IDE (`LiteLanguage.kt`): file, file type, parser definition, highlighter
     factory, color keys, in-place rename.
   - The bases for braces, comments, references, rename, Find Usages and Go to Implementation (`LiteHierarchy`).
+  - The bases of the lexers and parsers written for Lite (`LiteLexer`, `LiteParser`): see
+    [0003](decision/0003-shared-base-of-the-hand-written-parsers.md).
   - The rainbow brackets. Their colors are in `core/src/main/resources/colorSchemes/`.
   - The project boundaries and the build manifests, described above.
   - The resolve cache, safe with cycles, the cache that knows the libraries, and the index of keys.
@@ -115,7 +117,8 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
 - `markdown`: line lexer, links, anchors and definitions. A code block is injected with the Lite language of its fence.
   The preview goes from intellij-markdown to HTML to Swing, and Java2D draws the Mermaid blocks.
 - `protobuf`: PSI over the imported grammar, resolve of packages and scopes as `protoc` does, imports.
-- `python`: PSI, environment (project root, venv, stdlib), resolve with the types of annotations.
+- `python`: hand-written lexer and parser (expressions, patterns, statements: each class extends the one before), PSI,
+  environment (project root, venv, stdlib), resolve with the types of annotations.
 - `qml`: QML and `.qmltypes`. The parser of objects and bindings extends the JavaScript one. Qt import paths, qmldir and
   qmltypes, resolve (types, bindings, attached properties, JavaScript names).
 - `rust`: PSI over the imported grammar, Cargo, module tree, resolve, types.
@@ -144,7 +147,7 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
 ## Upstream code
 
 - Checked against, without copied code: the grammars of the official or reference projects, each read under its
-  license — Rego ([opa-idea-plugin](https://github.com/open-policy-agent/opa-idea-plugin), MIT), YAML, TOML and
+  license — Rego ([opa-idea-plugin](https://github.com/open-policy-agent/opa-idea-plugin), MIT), YAML, TOML, Python and
   Markdown (intellij-community, Apache 2.0), Makefile (MIT), Handlebars, Gherkin and Terraform (Apache 2.0) in
   [intellij-plugins](https://github.com/JetBrains/intellij-plugins), Scala ([scala/scala](https://github.com/scala/scala) language specification and [intellij-scala](https://github.com/JetBrains/intellij-scala) `_ScalaCoreLexer.flex`, both Apache 2.0), HOCON (intellij-hocon,
   Apache 2.0), JFlex (Grammar-Kit, Apache 2.0), D2 (keyword list of d2, MPL-2.0), Mermaid (MIT), Bruno (MIT), Jinja (BSD-3), just (CC0), Dotenv (MIT), Properties (intellij-community, Apache 2.0), ignore files
@@ -169,9 +172,6 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
   (Apache 2.0) via [`tools/import_protobuf.py`](../tools/import_protobuf.py): their PSI dropped, aggregate option
   values `{ … }` skipped as a balanced block (see `protobuf/src/upstream/README.md`); Google's well-known types (BSD-3) copied as is. Licenses:
   `protobuf/THIRD_PARTY_LICENSE-protoeditor.txt`, `protobuf/THIRD_PARTY_LICENSE-protobuf.txt`.
-- Python lexer/parser: [intellij-community](https://github.com/JetBrains/intellij-community) (Apache 2.0) via
-  [`tools/import_python.py`](../tools/import_python.py): plain node types, no stubs (see `python/src/upstream/README.md`).
-  License: `python/THIRD_PARTY_LICENSE-intellij-community.txt`.
 - Rust lexer/grammar: [intellij-rust](https://github.com/intellij-rust/intellij-rust) (MIT, archived January 2024) via
   [`tools/import_rust.py`](../tools/import_rust.py): their PSI dropped; the script also adds the syntax used by today's std
   (`const trait`, `const impl`, `[const]` bounds, `impl(crate) trait`, `safe fn`, `final fn`, `use<..>`) (see `rust/src/main/grammars/README.md`).
@@ -179,4 +179,4 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
 - Shell lexer/grammar: [intellij-community](https://github.com/JetBrains/intellij-community) (`plugins/sh`, Apache
   2.0) via [`tools/import_shell.py`](../tools/import_shell.py): their PSI and lazy blocks dropped, four forms patched (see
   `shell/src/upstream/README.md`). License: `shell/THIRD_PARTY_LICENSE-intellij-community.txt`.
-- Everything else (TypeScript/JavaScript, QML, Scala, fish, Markdown, Rego, Handlebars/Mustache, Jinja2, D2, Mermaid, Bruno, Gherkin, JFlex, Grammar-Kit BNF, the formats) is written for this plugin.
+- Everything else (Python, TypeScript/JavaScript, QML, Scala, fish, Markdown, Rego, Handlebars/Mustache, Jinja2, D2, Mermaid, Bruno, Gherkin, JFlex, Grammar-Kit BNF, the formats) is written for this plugin.

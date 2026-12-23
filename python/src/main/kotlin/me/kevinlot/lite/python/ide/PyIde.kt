@@ -1,6 +1,5 @@
 package me.kevinlot.lite.python.ide
 
-import com.intellij.lang.Commenter
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lexer.Lexer
@@ -11,25 +10,22 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
-import java.util.concurrent.ConcurrentHashMap
 import me.kevinlot.lite.core.LiteBraceMatcher
 import me.kevinlot.lite.core.LiteColors
+import me.kevinlot.lite.core.LiteCommenter
 import me.kevinlot.lite.core.LiteFindUsagesProvider
 import me.kevinlot.lite.core.LiteHighlighterFactory
 import me.kevinlot.lite.core.LiteNamesValidator
 import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.core.color
-import me.kevinlot.lite.python.parser.PyParserDefinition
+import me.kevinlot.lite.python.lexer.PyLexer
+import me.kevinlot.lite.python.lexer.PyTokens as T
+import me.kevinlot.lite.python.parser.PyElementTypes as E
 import me.kevinlot.lite.python.psi.PyClass
 import me.kevinlot.lite.python.psi.PyFunction
 import me.kevinlot.lite.python.psi.PyNamedDecl
 import me.kevinlot.lite.python.psi.PyReferenceExpr
 import me.kevinlot.lite.python.psi.PyTarget
-import me.kevinlot.lite.python.upstream.PyElementTypes as E
-import me.kevinlot.lite.python.upstream.PyTokenTypes as T
-import me.kevinlot.lite.python.upstream.lexer.PythonHighlightingLexer
-import me.kevinlot.lite.python.upstream.lexer.PythonLexer
-import me.kevinlot.lite.python.upstream.psi.LanguageLevel
 
 class PyBraceMatcher : LiteBraceMatcher(
     Triple(T.LBRACE, T.RBRACE, false),
@@ -37,23 +33,16 @@ class PyBraceMatcher : LiteBraceMatcher(
     Triple(T.LPAR, T.RPAR, false),
 )
 
-class PyCommenter : Commenter {
-    override fun getBlockCommentPrefix(): String? = null
-
-    override fun getBlockCommentSuffix(): String? = null
-
-    override fun getCommentedBlockCommentPrefix(): String? = null
-
-    override fun getCommentedBlockCommentSuffix(): String? = null
-
-    override fun getLineCommentPrefix() = "#"
-}
+class PyCommenter : LiteCommenter(
+    "#",
+    null,
+)
 
 class PyFindUsagesProvider : LiteFindUsagesProvider(
-    ::PythonLexer,
+    ::PyLexer,
     TokenSet.create(T.IDENTIFIER),
-    PyParserDefinition.COMMENTS,
-    T.STRING_NODES,
+    T.COMMENTS,
+    T.STRINGS,
 ) {
     override fun isDeclaration(element: PsiElement) = element is PyNamedDecl
 
@@ -109,43 +98,7 @@ class PyHighlightingAnnotator : Annotator {
 }
 
 class PyNamesValidator : LiteNamesValidator(
-    setOf(
-        "False",
-        "None",
-        "True",
-        "and",
-        "as",
-        "assert",
-        "async",
-        "await",
-        "break",
-        "class",
-        "continue",
-        "def",
-        "del",
-        "elif",
-        "else",
-        "except",
-        "finally",
-        "for",
-        "from",
-        "global",
-        "if",
-        "import",
-        "in",
-        "is",
-        "lambda",
-        "nonlocal",
-        "not",
-        "or",
-        "pass",
-        "raise",
-        "return",
-        "try",
-        "while",
-        "with",
-        "yield",
-    ),
+    T.KEYWORDS.keys,
 )
 
 class PyRefactoringSupportProvider : LiteRefactoringSupport(
@@ -154,29 +107,19 @@ class PyRefactoringSupportProvider : LiteRefactoringSupport(
 )
 
 class PySyntaxHighlighter : SyntaxHighlighterBase() {
-    private companion object {
-        val KEYWORD_TOKENS = ConcurrentHashMap<IElementType, Boolean>()
-
-        // The token's toString() builds a new string: asked once per token type, not once per token.
-        fun isKeyword(t: IElementType): Boolean = KEYWORD_TOKENS.computeIfAbsent(t) { it.toString().endsWith("_KEYWORD") }
-    }
-
-    override fun getHighlightingLexer(): Lexer {
-        val level = LanguageLevel.getLatest()
-        return PythonHighlightingLexer(level)
-    }
+    override fun getHighlightingLexer(): Lexer = PyLexer()
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
         val key = when {
             t == T.DOCSTRING -> PyColors.DOCSTRING
-            t in T.STRING_NODES || t in T.FSTRING_TOKENS -> PyColors.STRING
-            t in T.NUMERIC_LITERALS -> PyColors.NUMBER
-            t == T.END_OF_LINE_COMMENT -> PyColors.COMMENT
+            t in T.STRINGS || t in T.FSTRINGS -> PyColors.STRING
+            t == T.NUMBER -> PyColors.NUMBER
+            t == T.COMMENT -> PyColors.COMMENT
             t == T.LBRACE || t == T.RBRACE -> PyColors.BRACES
             t == T.LBRACKET || t == T.RBRACKET -> PyColors.BRACKETS
             t == T.LPAR || t == T.RPAR -> PyColors.PARENTHESES
-            isKeyword(t) || t in T.BOOL_LITERALS || t == T.NONE_KEYWORD -> PyColors.KEYWORD
-            t in T.OPERATIONS -> PyColors.OPERATOR
+            t in T.KEYWORD_SET -> PyColors.KEYWORD
+            t in T.OPERATOR_SET -> PyColors.OPERATOR
             else -> null
         }
         return pack(key)

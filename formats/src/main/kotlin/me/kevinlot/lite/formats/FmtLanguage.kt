@@ -8,7 +8,6 @@ import com.intellij.lang.ParserDefinition
 import com.intellij.lang.PsiBuilder
 import com.intellij.lang.PsiParser
 import com.intellij.lexer.Lexer
-import com.intellij.lexer.LexerBase
 import com.intellij.openapi.fileTypes.LanguageFileType
 import com.intellij.openapi.project.Project
 import com.intellij.psi.FileViewProvider
@@ -19,6 +18,7 @@ import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import java.util.regex.Matcher
 import javax.swing.Icon
+import me.kevinlot.lite.core.LiteLexer
 
 /** [icon]: the platform icon of the kind of file, else a text file: a file type with no icon shifts its name in the tree. */
 open class FmtFileType(
@@ -52,49 +52,55 @@ open class FmtLanguage(
 /** Whitespace, then the first [Format.rules] that matches; else a word, else one character. */
 open class FmtLexer(
     protected val format: Format,
-) : LexerBase() {
-    protected var buf: CharSequence = ""
-    protected var end = 0
-    protected var start = 0
-    protected var pos = 0
+) : LiteLexer() {
     private var lineFrom = 0 // the start of the line that holds [lineRead]
     private var lineRead = 0 // [lineStart] has read the text up to here
-    private var type: IElementType? = null
     private var rules: List<BoundRule> = emptyList()
 
-    override fun advance() {
-        start = pos
-        type = null
-        if (pos < end) type = next()
+    override fun next(): IElementType {
+        whitespace()?.let { return it }
+        val c = buf[pos]
+        val indentOnly = onlyIndentBefore()
+        match(rules, indentOnly)?.let { return format.token(it) }
+        if (c.isLetterOrDigit() || c == '_') {
+            skipWhile { it.isLetterOrDigit() || it == '_' || it == '-' }
+            return format.token(Cat.WORD)
+        }
+        pos++
+        return format.token(
+            when (c) {
+                '{' -> Cat.LBRACE
+                '}' -> Cat.RBRACE
+                '[' -> Cat.LBRACKET
+                ']' -> Cat.RBRACKET
+                '(' -> Cat.LPAREN
+                ')' -> Cat.RPAREN
+                '=',
+                ':',
+                '+',
+                '-',
+                '*',
+                '/',
+                '<',
+                '>',
+                '!',
+                '&',
+                '|',
+                '%',
+                '?',
+                '^',
+                '~' -> Cat.OPERATOR
+                else -> Cat.PUNCT
+            },
+        )
     }
 
-    override fun getBufferEnd() = end
-
-    override fun getBufferSequence() = buf
-
-    override fun getState() = 0
-
-    override fun getTokenEnd() = pos
-
-    override fun getTokenStart() = start
-
-    override fun getTokenType() = type
-
-    override fun start(
-        buffer: CharSequence,
-        startOffset: Int,
-        endOffset: Int,
-        initialState: Int,
-    ) {
-        buf = buffer
-        end = endOffset
-        pos = startOffset
-        lineRead = startOffset
-        lineFrom = buffer.lastIndexOf('\n', startOffset - 1) + 1
+    override fun reset(initialState: Int) {
+        lineRead = pos
+        lineFrom = buf.lastIndexOf('\n', pos - 1) + 1
         rules = format
             .rules
-            .map { BoundRule(it, buffer) }
-        advance()
+            .map { BoundRule(it, buf) }
     }
 
     /**
@@ -133,44 +139,6 @@ open class FmtLexer(
         return null
     }
 
-    protected open fun next(): IElementType {
-        whitespace()?.let { return it }
-        val c = buf[pos]
-        val indentOnly = onlyIndentBefore()
-        match(rules, indentOnly)?.let { return format.token(it) }
-        if (c.isLetterOrDigit() || c == '_') {
-            while (pos < end && (buf[pos].isLetterOrDigit() || buf[pos] == '_' || buf[pos] == '-')) pos++
-            return format.token(Cat.WORD)
-        }
-        pos++
-        return format.token(
-            when (c) {
-                '{' -> Cat.LBRACE
-                '}' -> Cat.RBRACE
-                '[' -> Cat.LBRACKET
-                ']' -> Cat.RBRACKET
-                '(' -> Cat.LPAREN
-                ')' -> Cat.RPAREN
-                '=',
-                ':',
-                '+',
-                '-',
-                '*',
-                '/',
-                '<',
-                '>',
-                '!',
-                '&',
-                '|',
-                '%',
-                '?',
-                '^',
-                '~' -> Cat.OPERATOR
-                else -> Cat.PUNCT
-            },
-        )
-    }
-
     protected fun onlyIndentBefore(): Boolean {
         var i = pos - 1
         while (i >= 0 && buf[i] != '\n') {
@@ -184,9 +152,7 @@ open class FmtLexer(
 
     /** A whitespace token that moves past all the blanks at the current position, or null when there is none. */
     protected fun whitespace(): IElementType? {
-        if (!buf[pos].isWhitespace()) return null
-        while (pos < end && buf[pos].isWhitespace()) pos++
-        return TokenType.WHITE_SPACE
+        return TokenType.WHITE_SPACE.takeIf { skipWhile(Char::isWhitespace) }
     }
 
     /** A rule and the matcher every token of a buffer reuses: one matcher per attempt is the lexer's main allocation. */

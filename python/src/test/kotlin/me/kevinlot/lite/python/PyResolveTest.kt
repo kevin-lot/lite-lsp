@@ -334,6 +334,9 @@ class PyResolveTest : PyTestCase() {
     fun `tuple unpacking`() = one("<def>a, b = 1, 2\nprint(<ref>a)\n")
 
     @Test
+    fun `type alias`() = one("type <def>Shapes = list[int]\ndef f(x: <ref>Shapes): pass\n")
+
+    @Test
     fun `typing union`() = one("from typing import Union\nclass A:\n    <def>x = 1\ndef f(a: Union[A, None]):\n    return a.<ref>x\n")
 
     @Test

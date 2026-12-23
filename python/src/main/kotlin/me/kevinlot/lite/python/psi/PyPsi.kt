@@ -13,17 +13,17 @@ import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.IncorrectOperationException
 import me.kevinlot.lite.core.localUseScope
-import me.kevinlot.lite.python.parser.PyFile
+import me.kevinlot.lite.python.PyFile
+import me.kevinlot.lite.python.PySourceFileType
+import me.kevinlot.lite.python.lexer.PyTokens as T
+import me.kevinlot.lite.python.parser.PyElementTypes as E
 import me.kevinlot.lite.python.resolve.PyInheritance
 import me.kevinlot.lite.python.resolve.PyNameReference
 import me.kevinlot.lite.python.resolve.PyOverrideReference
-import me.kevinlot.lite.python.upstream.PyElementTypes as E
-import me.kevinlot.lite.python.upstream.PyTokenTypes as T
-import me.kevinlot.lite.python.upstream.PythonFileType
 
 private val IDENTIFIERS = TokenSet.create(T.IDENTIFIER)
 
-/** Minimal PSI over the upstream parser tree: declarations with names, references, imports. */
+/** Minimal PSI over the tree of the parser: declarations with names, references, imports. */
 open class PyElement(
     node: ASTNode,
 ) : ASTWrapperPsiElement(
@@ -163,7 +163,7 @@ class PyPsiFactory(
     private val project: Project,
 ) {
     fun file(text: String): PyFile {
-        return PsiFileFactory.getInstance(project).createFileFromText("dummy.py", PythonFileType.INSTANCE, text) as PyFile
+        return PsiFileFactory.getInstance(project).createFileFromText("dummy.py", PySourceFileType, text) as PyFile
     }
 
     fun identifier(name: String): PsiElement {
@@ -173,8 +173,6 @@ class PyPsiFactory(
             ?.nameIdentifier
             ?: throw IncorrectOperationException(name)
     }
-
-    fun statement(text: String): PsiElement = file(text).firstChild
 }
 
 /** A name in an expression, possibly qualified: `a.b.c` is REF(REF(REF(a).b).c). */

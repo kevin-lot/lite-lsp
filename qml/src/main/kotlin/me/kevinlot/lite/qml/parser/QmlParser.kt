@@ -47,16 +47,11 @@ class QmlParser : TsParser(
         val PROPERTY_MODIFIERS = setOf("readonly", "required", "final", "virtual", "override")
     }
 
-    override fun parse(
-        root: IElementType,
-        builder: PsiBuilder,
-    ): ASTNode {
-        b = builder
-        val m = mark()
+    override fun file() {
         while (!b.eof()) {
             val before = b.currentOffset
             when {
-                atSoft("pragma") -> pragma()
+                atWord("pragma") -> pragma()
                 atKw("import") -> import()
                 at(T.AT) -> annotation()
                 identLike() -> objectDefinition()
@@ -68,8 +63,6 @@ class QmlParser : TsParser(
             eat(T.SEMICOLON)
             if (b.currentOffset == before) advance()
         }
-        m.done(root)
-        return b.treeBuilt
     }
 
     /** `@Deprecated { reason: "…" }` before an object or a member. */
@@ -106,10 +99,7 @@ class QmlParser : TsParser(
             at(T.LBRACKET) && la(1) == T.IDENTIFIER && startsObject(1) -> {
                 val m = mark()
                 advance()
-                while (!at(T.RBRACKET) && !b.eof()) {
-                    objectDefinition()
-                    if (!eat(T.COMMA)) break
-                }
+                commaSeparated(T.RBRACKET, T.COMMA) { objectDefinition() }
                 expect(T.RBRACKET, "']'")
                 m.done(Q.OBJECT_LIST)
             }
@@ -164,8 +154,7 @@ class QmlParser : TsParser(
             }
         }
         if (at(T.NUMBER)) advance()
-        if (atSoft("as")) {
-            soft()
+        if (eatWord("as")) {
             expectIdent()
         }
         m.done(Q.IMPORT)
@@ -212,8 +201,7 @@ class QmlParser : TsParser(
     /** `Type { … }`, `Type on prop { … }`: [m] is a new marker unless the caller made it. */
     private fun objectDefinition(m: PsiBuilder.Marker = mark()) {
         typeRef()
-        if (atSoft("on")) {
-            soft()
+        if (eatWord("on")) {
             propertyRef()
         }
         objectBody()
@@ -223,7 +211,7 @@ class QmlParser : TsParser(
     private fun parseMember() {
         when {
             at(T.AT) -> annotation()
-            atSoft("id") && la(1) == T.COLON -> {
+            atWord("id") && la(1) == T.COLON -> {
                 val m = mark()
                 soft()
                 advance()
@@ -231,14 +219,14 @@ class QmlParser : TsParser(
                 m.done(Q.ID)
             }
             isPropertyDeclaration() -> property()
-            atSoft("signal") && la(1) == T.IDENTIFIER -> signal()
-            atKw("function") || (atSoft("async") && la(1) == T.kw("function")) -> {
+            atWord("signal") && la(1) == T.IDENTIFIER -> signal()
+            atKw("function") || (atWord("async") && la(1) == T.kw("function")) -> {
                 val m = mark()
-                if (atSoft("async")) soft()
+                eatWord("async")
                 functionRest(m, JS.FUNCTION_DECLARATION)
             }
             atKw("enum") && la(1) == T.IDENTIFIER -> enum()
-            atSoft("component") && la(1) == T.IDENTIFIER && la(2) == T.COLON -> {
+            atWord("component") && la(1) == T.IDENTIFIER && la(2) == T.COLON -> {
                 val m = mark()
                 soft()
                 advance()
@@ -246,7 +234,7 @@ class QmlParser : TsParser(
                 objectDefinition()
                 m.done(Q.INLINE_COMPONENT)
             }
-            atSoft("required") && la(1) == T.IDENTIFIER && la(2) != T.IDENTIFIER && laText(1) != "property" -> {
+            atWord("required") && la(1) == T.IDENTIFIER && la(2) != T.IDENTIFIER && laText(1) != "property" -> {
                 val m = mark()
                 soft()
                 propertyRef()
@@ -277,7 +265,7 @@ class QmlParser : TsParser(
 
     private fun property() {
         val m = mark()
-        while (!atSoft("property")) {
+        while (!atWord("property")) {
             when {
                 atKw("default") -> advance()
                 else -> soft()
@@ -285,7 +273,7 @@ class QmlParser : TsParser(
         }
         soft()
         when {
-            atSoft("alias") -> soft()
+            atWord("alias") -> soft()
             else -> {
                 typeRef()
                 if (eat(T.LT)) {

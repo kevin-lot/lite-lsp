@@ -86,7 +86,7 @@
 <p>With Lite, TextMate Bundles is not needed for these. Disable the plugins Lite replaces: Lite takes their file types.</p>
 
 <p>Rust grammar derived from intellij-rust (MIT); Kotlin lexer/parser derived from the Kotlin compiler (Apache 2.0);
-Python lexer/parser, Shell and Groovy lexers/grammars from intellij-community (Apache 2.0); Lua lexer/parser from EmmyLua (Apache 2.0); Protocol Buffers lexer/grammar from protoeditor (Apache 2.0)
+Shell and Groovy lexers/grammars from intellij-community (Apache 2.0); Lua lexer/parser from EmmyLua (Apache 2.0); Protocol Buffers lexer/grammar from protoeditor (Apache 2.0)
 and Google's well-known types (BSD-3). Everything else written for Lite.</p>
     ]]></description>
 

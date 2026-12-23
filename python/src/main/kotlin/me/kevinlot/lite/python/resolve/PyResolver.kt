@@ -20,7 +20,9 @@ import me.kevinlot.lite.core.LibraryOracle
 import me.kevinlot.lite.core.LiteCache
 import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.core.RecursionGuard
-import me.kevinlot.lite.python.parser.PyFile
+import me.kevinlot.lite.python.PyFile
+import me.kevinlot.lite.python.lexer.PyTokens as T
+import me.kevinlot.lite.python.parser.PyElementTypes as E
 import me.kevinlot.lite.python.psi.PyClass
 import me.kevinlot.lite.python.psi.PyElement
 import me.kevinlot.lite.python.psi.PyFunction
@@ -29,8 +31,6 @@ import me.kevinlot.lite.python.psi.PyNamedDecl
 import me.kevinlot.lite.python.psi.PyPsiFactory
 import me.kevinlot.lite.python.psi.PyReferenceExpr
 import me.kevinlot.lite.python.psi.PyTarget
-import me.kevinlot.lite.python.upstream.PyElementTypes as E
-import me.kevinlot.lite.python.upstream.PyTokenTypes as T
 
 /** A `(module, name)` lookup in progress: cyclic imports meet their own entry and stop there. */
 private typealias Visiting = MutableSet<Pair<PsiElement, String>>
@@ -81,12 +81,6 @@ object PyResolver {
     private val TYPE = Key.create<CachedValue<PyTy>>("lite.py.type")
     private val IMPORT_ROOTS = Key.create<CachedValue<List<VirtualFile>>>("lite.py.importRoots")
     private val SELF_ATTRIBUTES = Key.create<CachedValue<Map<String, PyTarget>>>("lite.py.selfAttributes")
-    private val COMPREHENSIONS = TokenSet.create(
-        E.LIST_COMP_EXPRESSION,
-        E.SET_COMP_EXPRESSION,
-        E.DICT_COMP_EXPRESSION,
-        E.GENERATOR_EXPRESSION,
-    )
     private val IMPORT_STATEMENTS = TokenSet.create(E.IMPORT_STATEMENT, E.FROM_IMPORT_STATEMENT)
     private val TYPING_ONE = setOf("Optional", "Final", "ClassVar", "Annotated", "Type", "type")
     private val TYPING_COLL = setOf(
@@ -218,7 +212,7 @@ object PyResolver {
                 cur is PyClass -> cur.takeIf { !insideFunction }
                 cur is PsiFile -> cur
                 cur.node?.elementType == E.LAMBDA_EXPRESSION -> cur
-                cur.node?.elementType in COMPREHENSIONS -> cur
+                cur.node?.elementType in E.COMPREHENSIONS -> cur
                 else -> null
             }
             if (scope != null) {
@@ -276,7 +270,7 @@ object PyResolver {
                 // `for target in iterable:` — the expression right after `in`
                 var n = p
                     .node
-                    .findChildByType(T.IN_KEYWORD)
+                    .findChildByType(T.kw("in"))
                     ?.treeNext
                 while (n != null && n.psi !is PyElement) n = n.treeNext
                 (inferType(n?.psi) as? PyTy.Coll)?.elem ?: PyTy.Unknown
@@ -507,7 +501,7 @@ object PyResolver {
             .firstOrNull { it is PyReferenceExpr }
         var dots = 0
         var n = stmt.node.firstChildNode
-        while (n != null && n.elementType != T.IMPORT_KEYWORD && n.psi != modRef) {
+        while (n != null && n.elementType != T.kw("import") && n.psi != modRef) {
             if (n.elementType == T.DOT) dots++
             n = n.treeNext
         }
@@ -585,13 +579,7 @@ object PyResolver {
 
 /** Names bound in a scope (module, class body, function), not descending into nested scopes. */
 object PyScopes {
-    private val NESTED = TokenSet.create(
-        E.LAMBDA_EXPRESSION,
-        E.LIST_COMP_EXPRESSION,
-        E.SET_COMP_EXPRESSION,
-        E.DICT_COMP_EXPRESSION,
-        E.GENERATOR_EXPRESSION,
-    )
+    private val NESTED = TokenSet.orSet(E.COMPREHENSIONS, TokenSet.create(E.LAMBDA_EXPRESSION))
     private val KEY = Key.create<CachedValue<List<PsiElement>>>("lite.py.bindings")
 
     private val INDEX = Key.create<CachedValue<Index>>("lite.py.bindingIndex")

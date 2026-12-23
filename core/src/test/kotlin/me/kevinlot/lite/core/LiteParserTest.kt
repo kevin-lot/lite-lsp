@@ -1,0 +1,194 @@
+package me.kevinlot.lite.core
+
+import com.intellij.lang.ASTNode
+import com.intellij.lang.PsiBuilderFactory
+import com.intellij.openapi.fileTypes.PlainTextLanguage
+import com.intellij.psi.PsiErrorElement
+import com.intellij.psi.TokenType
+import com.intellij.psi.tree.IElementType
+import com.intellij.psi.tree.IFileElementType
+import com.intellij.psi.tree.TokenSet
+import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
+
+/** What the hand-written lexers and parsers share, on a small language: names, `( )`, `,`, `#` comments and `\` line joins. */
+@RunWith(JUnit4::class)
+class LiteParserTest : BasePlatformTestCase() {
+    @Test
+    fun `a lexer restarts at state 0`() {
+        val tokens = assertRestartsAtState0("a (b, c) # d\ne") { ToyLexer() }
+        assertEquals(listOf("a", "(", "b", ",", "c", ")", "# d", "e"), tokens.map { it.text }.filter { it.isNotBlank() })
+        assertEquals(listOf(0, 0, 1, 1, 1, 1, 0, 0), tokens.filter { it.text.isNotBlank() }.map { it.state })
+    }
+
+    @Test
+    fun `an item that reads nothing is an error, not an endless loop`() {
+        val parser = object : ToyParser() {
+            override fun file() = repeated({ false }) { eat(NAME) }
+        }
+        assertEquals(listOf("Unexpected ')'", "Unexpected ','"), parser.read(") a ,").errors())
+    }
+
+    @Test
+    fun `line breaks count in the white space and in the comments, not in a joined line`() {
+        assertEquals(false to false, breaks("a b"))
+        assertEquals(true to true, breaks("a\nb"))
+        assertEquals(true to true, breaks("a # c\n b"))
+        assertEquals(false to false, breaks("a \\\n b"))
+        assertEquals(true to false, breaks("a"))
+    }
+
+    @Test
+    fun `lists stop at their end`() {
+        val parser = object : ToyParser() {
+            override fun file() {
+                expect(OPEN, "'('")
+                commaSeparated(CLOSE, COMMA) { leaf(ITEM) }
+                expect(CLOSE, "')'")
+            }
+        }
+        val tree = parser.read("(a, b")
+        assertEquals(listOf("a", "b"), tree.nodes().filter { it.elementType == ITEM }.map { it.text })
+        assertEquals(listOf("')' expected"), tree.errors())
+    }
+
+    @Test
+    fun `lookahead skips the trivia`() {
+        val seen = mutableListOf<Any?>()
+        val parser = object : ToyParser() {
+            override fun file() {
+                seen.addAll(listOf(laText(1), la(2), laText(3)))
+                ahead(1, 9) { index, type -> seen.add(index to type) }
+                repeat(3) { advance() }
+            }
+        }
+        parser.read("a # c\n b \\\n (")
+        assertEquals(listOf("b", OPEN, null, 1 to NAME, 2 to OPEN), seen)
+    }
+
+    @Test
+    fun `nesting has a limit`() {
+        val parser = object : ToyParser() {
+            override fun file() {
+                brackets()
+                while (!b.eof()) advance()
+            }
+
+            private fun brackets() {
+                nested {
+                    advance()
+                    if (at(OPEN)) brackets()
+                }
+            }
+        }
+        assertEquals(listOf("too deeply nested"), parser.read("(".repeat(50)).errors())
+    }
+
+    @Test
+    fun `soft keywords`() {
+        val parser = object : ToyParser() {
+            override fun file() {
+                eatWord("if")
+                eatWord("of")
+                advance()
+            }
+        }
+        val types = parser
+            .read("of of")
+            .nodes()
+            .filter { it.text == "of" }
+            .map { it.elementType }
+        assertEquals(listOf(SOFT, NAME), types)
+    }
+
+    /** Whether the line ends after the first token, and whether the second one is on a new line. */
+    private fun breaks(code: String): Pair<Boolean, Boolean> {
+        var found = false to false
+        val parser = object : ToyParser() {
+            override fun file() {
+                val before = lineEndsAfter(0)
+                advance()
+                found = before to onNewLine()
+                if (!b.eof()) advance()
+            }
+        }
+        parser.read(code)
+        return found
+    }
+
+    private fun ASTNode.errors() = nodes().mapNotNull { (it as? PsiErrorElement)?.errorDescription }
+
+    private fun ASTNode.nodes(): List<ASTNode> = getChildren(null).flatMap { listOf(it) + it.nodes() }
+
+    private companion object {
+        val CLOSE = IElementType("CLOSE", PlainTextLanguage.INSTANCE)
+        val COMMA = IElementType("COMMA", PlainTextLanguage.INSTANCE)
+        val COMMENT = IElementType("COMMENT", PlainTextLanguage.INSTANCE)
+        val FILE = IFileElementType("TOY_FILE", PlainTextLanguage.INSTANCE)
+        val ITEM = IElementType("ITEM", PlainTextLanguage.INSTANCE)
+        val JOIN = IElementType("JOIN", PlainTextLanguage.INSTANCE)
+        val NAME = IElementType("NAME", PlainTextLanguage.INSTANCE)
+        val OPEN = IElementType("OPEN", PlainTextLanguage.INSTANCE)
+        val ROOT = IElementType("ROOT", PlainTextLanguage.INSTANCE)
+        val SOFT = IElementType("SOFT", PlainTextLanguage.INSTANCE)
+    }
+
+    /** State 1 in brackets. */
+    private class ToyLexer : LiteLexer() {
+        private var depth = 0
+
+        override fun next(): IElementType {
+            if (skipWhile(Char::isWhitespace)) return TokenType.WHITE_SPACE
+            if (skipWhile(Char::isLetter)) return NAME
+            if (matches(pos, "\\\n")) {
+                pos += 2
+                return JOIN
+            }
+            if (ch() == '#') {
+                skipLine()
+                return COMMENT
+            }
+            val type = when (ch()) {
+                '(' -> OPEN
+                ')' -> CLOSE
+                else -> COMMA
+            }
+            if (type == OPEN) depth++
+            if (type == CLOSE && depth > 0) depth--
+            pos++
+            return type
+        }
+
+        override fun reset(initialState: Int) {
+            depth = 0
+        }
+
+        override fun stateHere(): Int = minOf(depth, 1)
+    }
+
+    private abstract class ToyParser : LiteParser(
+        comments = TokenSet.create(COMMENT, JOIN),
+        lineJoin = JOIN,
+        maxDepth = 10,
+        name = NAME,
+        softKeyword = SOFT,
+    ) {
+        fun read(code: String): ASTNode {
+            val definition = LiteParserDefinition(
+                comments = TokenSet.create(COMMENT),
+                element = { error("no element") },
+                file = { error("no file") },
+                fileNode = FILE,
+                lexer = ::ToyLexer,
+                parser = { this },
+                whitespaces = TokenSet.create(TokenType.WHITE_SPACE, JOIN),
+            )
+            val builder = PsiBuilderFactory
+                .getInstance()
+                .createBuilder(definition, ToyLexer(), code)
+            return parse(ROOT, builder)
+        }
+    }
+}

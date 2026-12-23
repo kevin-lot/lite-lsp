@@ -107,7 +107,7 @@ Try every entry in [`playground/`](../playground/README.md).
 
 ### Python
 
-- **Click**: LEGB scopes, `import` / `from` / relative / `*`; members from annotations, `self.x`, bases,
+- **Click**: LEGB scopes, `import` / `from` / relative / `*`, type aliases (`type A = …`); members from annotations, `self.x`, bases,
   `Optional` / `list[...]`.
 - **Dependencies**: the project (`.`, `src/`), the venv's `site-packages` and the stdlib, as sources. The stdlib of a
   venv comes from its `pyvenv.cfg` (`home`, `version`): the venv's interpreter, a file of the project, never runs.

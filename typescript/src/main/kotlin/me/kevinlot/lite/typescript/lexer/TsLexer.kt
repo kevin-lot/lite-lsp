@@ -1,8 +1,8 @@
 package me.kevinlot.lite.typescript.lexer
 
-import com.intellij.lexer.LexerBase
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
+import me.kevinlot.lite.core.LiteLexer
 import me.kevinlot.lite.typescript.lexer.TsTokens as T
 
 /**
@@ -11,7 +11,7 @@ import me.kevinlot.lite.typescript.lexer.TsTokens as T
  */
 class TsLexer(
     private val jsx: Boolean = true,
-) : LexerBase() {
+) : LiteLexer() {
     private companion object {
         const val JSX_CHILDREN = 2
         const val JSX_CLOSE = 4
@@ -26,12 +26,6 @@ class TsLexer(
             .maxOf { it.length }
     }
 
-    private var buf: CharSequence = ""
-    private var end = 0
-    private var start = 0
-    private var pos = 0
-    private var type: IElementType? = null
-    private var state = 0
     private var regexOk = true
 
     /** Frames: [kind, brace depth or self-closing flag]. */
@@ -46,59 +40,32 @@ class TsLexer(
     /** The last `>` closed an element (it is a value: a following `/` divides). */
     private var jsxClosed = false
 
-    override fun advance() {
-        start = pos
-        state = when {
-            stack.isNotEmpty() -> 2
-            regexOk -> 0
-            else -> 1
-        }
-        if (pos >= end) {
-            type = null
-            return
-        }
+    override fun next(): IElementType {
         val t = when (stack.lastOrNull()?.get(0)) {
             JSX_TAG,
             JSX_CLOSE -> jsxTag()
             JSX_CHILDREN -> jsxChildren()
             else -> js()
         }
-        type = t
         if (t != T.WHITE_SPACE && t !in T.COMMENTS && t != T.JSX_TEXT) {
             regexOk = regexAfter(t)
             lastSignificant = t
         }
+        return t
     }
 
-    override fun getBufferEnd() = end
-
-    override fun getBufferSequence() = buf
-
-    override fun getState() = state
-
-    override fun getTokenEnd() = pos
-
-    override fun getTokenStart() = start
-
-    override fun getTokenType() = type
-
-    override fun start(
-        buffer: CharSequence,
-        startOffset: Int,
-        endOffset: Int,
-        initialState: Int,
-    ) {
-        buf = buffer
-        end = endOffset
-        pos = startOffset
+    override fun reset(initialState: Int) {
         stack.clear()
         parens.clear()
         lastSignificant = null
         regexOk = initialState != 1
-        advance()
     }
 
-    private fun ch(i: Int = 0): Char = if (pos + i < end) buf[pos + i] else '\u0000'
+    override fun stateHere(): Int = when {
+        stack.isNotEmpty() -> 2
+        regexOk -> 0
+        else -> 1
+    }
 
     /** `&`, `&&`, `&=`, `&&=` (same for `|`). */
     private fun doubled(
@@ -133,7 +100,7 @@ class TsLexer(
         jsxClosed = false
         val c = ch()
         if (c.isWhitespace()) {
-            while (pos < end && ch().isWhitespace()) pos++
+            skipWhile(Char::isWhitespace)
             return T.WHITE_SPACE
         }
         if (Character.isJavaIdentifierStart(c) || c == '\\') return identifier()
@@ -150,9 +117,7 @@ class TsLexer(
                 if (pos == 0 && ch(1) == '!') return lineComment()
                 pos++
                 if (Character.isJavaIdentifierStart(ch())) {
-                    while (pos < end && Character.isJavaIdentifierPart(ch())) {
-                        pos++
-                    }
+                    skipWhile(Character::isJavaIdentifierPart)
                     return T.PRIVATE_NAME
                 }
                 return T.BAD_CHARACTER
@@ -313,7 +278,7 @@ class TsLexer(
                 return T.LT
             }
         }
-        while (pos < end && ch() != '{' && ch() != '<') pos++
+        skipWhile { it != '{' && it != '<' }
         return T.JSX_TEXT
     }
 
@@ -322,7 +287,7 @@ class TsLexer(
         val frame = stack.last()
         val c = ch()
         if (c.isWhitespace()) {
-            while (pos < end && ch().isWhitespace()) pos++
+            skipWhile(Char::isWhitespace)
             return T.WHITE_SPACE
         }
         if (Character.isJavaIdentifierStart(c)) {
@@ -361,7 +326,7 @@ class TsLexer(
             }
             '"',
             '\'' -> {
-                while (pos < end && ch() != c) pos++
+                skipWhile { it != c }
                 if (pos < end) pos++
                 T.STRING
             }
@@ -374,24 +339,24 @@ class TsLexer(
     }
 
     private fun lineComment(): IElementType {
-        while (pos < end && ch() != '\n') pos++
+        skipLine()
         return T.LINE_COMMENT
     }
 
     private fun number(): IElementType {
         if (ch() == '0' && ch(1).lowercaseChar() in "xbo") {
             pos += 2
-            while (pos < end && (ch().isLetterOrDigit() || ch() == '_')) pos++
+            skipWhile { it.isLetterOrDigit() || it == '_' }
             return T.NUMBER
         }
-        while (pos < end && (ch().isDigit() || ch() == '_')) pos++
+        skipWhile { it.isDigit() || it == '_' }
         if (ch() == '.') {
             pos++
-            while (pos < end && (ch().isDigit() || ch() == '_')) pos++
+            skipWhile { it.isDigit() || it == '_' }
         }
         if (ch().lowercaseChar() == 'e' && (ch(1).isDigit() || (ch(1) in "+-" && ch(2).isDigit()))) {
             pos += 2
-            while (pos < end && ch().isDigit()) pos++
+            skipWhile(Char::isDigit)
         }
         if (ch() == 'n') pos++
         return T.NUMBER
