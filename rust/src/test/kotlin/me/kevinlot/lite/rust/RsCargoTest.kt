@@ -1,9 +1,15 @@
 package me.kevinlot.lite.rust
 
+import com.intellij.openapi.vfs.VfsUtil
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiPolyVariantReference
+import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import java.io.File
+import kotlin.io.path.createTempDirectory
 import me.kevinlot.lite.core.LiteEnvironments
+import me.kevinlot.lite.core.LiteFailure
 import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.cargo.CargoWorkspace
@@ -103,6 +109,46 @@ class RsCargoTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `a member has the key of the workspace that covers it`() {
+        val cargo = CargoProjects.getInstance(project)
+        val root = createTempDirectory("lite").toFile()
+        val member = File(root, "Cargo.toml").apply { writeText("[package]\nname = \"m\"\n") }
+        val keyOf = CargoProjects::class
+            .java
+            .getDeclaredMethod("keyOf", VirtualFile::class.java)
+            .apply { isAccessible = true }
+        val covered = CargoProjects::class
+            .java
+            .getDeclaredField("members")
+            .apply { isAccessible = true }
+
+        @Suppress("UNCHECKED_CAST")
+        val members = covered.get(cargo) as MutableMap<String, Set<String>>
+        try {
+            PsiTestUtil.addContentRoot(module, VfsUtil.findFileByIoFile(root, true)!!)
+            val file = VfsUtil.findFileByIoFile(member, true)
+            assertEquals(member.path, keyOf.invoke(cargo, file))
+            members["/w/Cargo.toml"] = setOf(member.path)
+            assertEquals("/w/Cargo.toml", keyOf.invoke(cargo, file))
+        } finally {
+            members.clear()
+            VfsUtil
+                .findFileByIoFile(root, false)
+                ?.let { PsiTestUtil.removeContentEntry(module, it) }
+            root.deleteRecursively()
+        }
+    }
+
+    /** The load of the workspace then fails, and the next file starts it again. */
+    @Test
+    fun `a rustc that does not start is a failure`() {
+        val found = CargoProjects
+            .getInstance(project)
+            .sysrootLibrary("/lite-gone/rustc", "/")
+        assertTrue(found is Outcome.Err)
+    }
+
+    @Test
     fun `dependency is renamed with underscores`() {
         val t = setup("use my_dep::model::<ref>Thing; fn main() {}")
         assertTarget(t, "registry/my-dep/src/model.rs", "Thing")
@@ -111,6 +157,36 @@ class RsCargoTest : BasePlatformTestCase() {
     @Test
     fun `metadata that is not JSON is a failure`() {
         assertTrue(CargoProjects.parseMetadata("error: no manifest", null) is Outcome.Err)
+    }
+
+    @Test
+    fun `metadata without dependencies does not replace a workspace that has them`() {
+        val cargo = CargoProjects.getInstance(project)
+        val manifest = "/lite-partial/Cargo.toml"
+        val fields = CargoProjects::class
+            .java
+            .let { it.declaredFields + it.superclass.declaredFields }
+            .filter { it.name in setOf("loaded", "members", "workspaceRoots") }
+            .onEach { it.isAccessible = true }
+            .associateBy { it.name }
+
+        @Suppress("UNCHECKED_CAST")
+        val states = fields.mapValues { (_, field) -> field.get(cargo) as MutableMap<String, Any> }
+        val whole = metadata("/ROOT")
+        val partial = whole.substring(0, whole.indexOf("\"resolve\"")) + "\"resolve\": null}"
+        try {
+            val first = cargo.accept(manifest, partial, null)
+            assertFalse((first as Outcome.Ok).value.hasGraph)
+            states.getValue("loaded")[manifest] = first.value
+            val second = cargo.accept(manifest, whole, null)
+            assertTrue((second as Outcome.Ok).value.hasGraph)
+            states.getValue("loaded")[manifest] = second.value
+            assertEquals(Outcome.Err(LiteFailure.PartialState(manifest)), cargo.accept(manifest, partial, null))
+        } finally {
+            states
+                .values
+                .forEach { it -= manifest }
+        }
     }
 
     /** `cargo metadata --no-deps`, the last try, gives no graph. */

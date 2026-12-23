@@ -8,6 +8,7 @@ import java.io.File
 import kotlin.io.path.createTempDirectory
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteLoads
+import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.runningLoad
 import me.kevinlot.lite.python.resolve.PyEnvironments
 import me.kevinlot.lite.python.resolve.PyProjectEnv
@@ -49,6 +50,12 @@ class PySecurityTest : BasePlatformTestCase() {
         } finally {
             root.deleteRecursively()
         }
+    }
+
+    /** The load of the project then fails, and the next file starts it again. */
+    @Test
+    fun `a python that does not start is a failure`() {
+        assertTrue(PyEnvironments.stdlibOf("/lite-gone/python3") is Outcome.Err)
     }
 
     /** A `site-packages` that links out of its venv must not become a library root, which the IDE indexes. */

@@ -28,7 +28,7 @@ abstract class LiteEnvironments<E : Any>(
     /** Bumped at each change of the loaded states: it ends the caches that depend on the libraries. */
     val modificationTracker = SimpleModificationTracker()
 
-    /** The keys whose last load failed or left no state: the next file that needs one starts its load again. */
+    /** The keys whose last load failed, or left no state or a part of one: the next file that needs one starts its load again. */
     private val failed = ConcurrentHashMap.newKeySet<String>()
 
     /** The keys that a load started for: a change of their manifest starts one more. */
@@ -94,6 +94,9 @@ abstract class LiteEnvironments<E : Any>(
         keys -= key
     }
 
+    /** Whether [state] has all that its project gives. False: the next file that needs it starts its load again. */
+    protected open fun isWhole(state: E): Boolean = true
+
     /** Tells the platform the roots at once, where a test cannot wait for the event queue. */
     @TestOnly
     protected fun publishNow() {
@@ -126,7 +129,7 @@ abstract class LiteEnvironments<E : Any>(
         read?.let { loaded[key] = it }
         val after = loaded[key]
         failed -= key
-        if (after == null) failed += key
+        if (after == null || !isWhole(after)) failed += key
         if (after !== before) publish { old, new -> LiteLibraryRoots.changed(project, libraryName, old, new, libraryId) }
         // a state that is gone covered other files (the members of a workspace): they find their own key
         if (before != null && after == null && !project.isDisposed) {

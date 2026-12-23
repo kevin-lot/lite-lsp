@@ -9,6 +9,10 @@ import org.junit.runners.JUnit4
 
 @RunWith(JUnit4::class)
 class LiteEnvironmentsTest : BasePlatformTestCase() {
+    private companion object {
+        const val PARTIAL = "partial"
+    }
+
     @Test
     fun `a change loads only the keys that a load started for`() {
         val subject = Subject(project)
@@ -149,6 +153,22 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `a state that is not whole stays and starts its load again for the next file`() {
+        val subject = Subject(project)
+        val file = myFixture
+            .configureByText("a.txt", "")
+            .virtualFile
+        subject.answer = { Outcome.Ok(PARTIAL) }
+        subject.ensureLoadedFor(file)
+        assertEquals(mapOf(file.path to PARTIAL), subject.states)
+        subject.answer = { Outcome.Ok("whole") }
+        subject.ensureLoadedFor(file)
+        subject.ensureLoadedFor(file)
+        assertEquals(mapOf(file.path to "whole"), subject.states)
+        assertEquals(2, subject.reads.size)
+    }
+
+    @Test
     fun `the clear of a test forgets the states and loads the keys again`() {
         val subject = Subject(project)
         val file = myFixture
@@ -198,6 +218,8 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         }
 
         fun forgetForTest(key: String) = forget(key)
+
+        override fun isWhole(state: String): Boolean = state != PARTIAL
 
         override fun keyOf(file: VirtualFile): String? = file.path.takeIf { it.endsWith(".txt") }
 

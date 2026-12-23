@@ -35,6 +35,13 @@ sealed interface LiteFailure : Failure {
         override val message = "not an address: $text"
     }
 
+    /** The state that [key] has holds more than what can be read now. */
+    data class PartialState(
+        val key: String,
+    ) : LiteFailure {
+        override val message = "only a part of $key can be read"
+    }
+
     data class Read(
         val path: String,
         val cause: String,

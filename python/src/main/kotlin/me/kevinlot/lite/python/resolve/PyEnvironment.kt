@@ -55,6 +55,25 @@ class PyEnvironments(
         fun getInstance(project: Project): PyEnvironments = project.service()
 
         /**
+         * The standard library of [python], the system's `python3`. It runs isolated (`-I`: the current folder and the `PYTHON*` variables
+         * are left out) in the temporary folder, so no file of a project can run.
+         */
+        internal fun stdlibOf(python: String): Outcome<String?, LiteFailure> {
+            val tempDir = System.getProperty("java.io.tmpdir")
+            val command = GeneralCommandLine(python, "-I", "-c", "import sysconfig; print(sysconfig.get_paths()['stdlib'])")
+                .withWorkDirectory(tempDir)
+            val out = when (val run = runTool(command, 20_000)) {
+                is Outcome.Err -> return run
+                is Outcome.Ok -> run.value
+            }
+            val stdlib = out
+                .stdout
+                .trim()
+                .takeIf { out.exitCode == 0 && File(it, "os.py").isFile }
+            return Outcome.Ok(stdlib)
+        }
+
+        /**
          * The standard library of the interpreter [venv] was made from, found from its `pyvenv.cfg` (`home`, `version_info` or `version`).
          * The venv's own interpreter, a file of the project, never runs.
          */
@@ -80,29 +99,12 @@ class PyEnvironments(
                 ?.path
         }
 
-        /**
-         * The standard library of the system's `python3`. It runs isolated (`-I`: the current folder and the `PYTHON*` variables are left
-         * out) in the temporary folder, so no file of a project can run.
-         */
-        private fun findSystemStdlib(): String? {
+        private fun findSystemStdlib(): Outcome<String?, LiteFailure> {
             val python = PathEnvironmentVariableUtil
                 .findFirst("python3")
                 ?.toString()
-                ?: return null
-            val tempDir = System.getProperty("java.io.tmpdir")
-            val command = GeneralCommandLine(python, "-I", "-c", "import sysconfig; print(sysconfig.get_paths()['stdlib'])")
-                .withWorkDirectory(tempDir)
-            val out = when (val run = runTool(command, 20_000)) {
-                is Outcome.Err -> {
-                    LOG.warn("lite: no standard library: ${run.failure.message}")
-                    return null
-                }
-                is Outcome.Ok -> run.value
-            }
-            return out
-                .stdout
-                .trim()
-                .takeIf { out.exitCode == 0 && File(it, "os.py").isFile }
+                ?: return Outcome.Ok(null)
+            return stdlibOf(python)
         }
 
         /**
@@ -154,7 +156,10 @@ class PyEnvironments(
         val site = venv
             ?.let(::sitePackages)
             .orEmpty()
-        val stdlib = venv?.let(::venvStdlib) ?: systemStdlib.get(::findSystemStdlib)
+        val stdlib = venv?.let(::venvStdlib) ?: when (val found = systemStdlib.get(::findSystemStdlib)) {
+            is Outcome.Err -> return found
+            is Outcome.Ok -> found.value
+        }
         LOG.info("lite: python project $key, venv=${venv?.name}, stdlib=$stdlib, ${site.size} site-packages")
         val libraries = site.map { it.path } + listOfNotNull(stdlib)
         return Outcome.Ok(PyProjectEnv(key, libraries))
