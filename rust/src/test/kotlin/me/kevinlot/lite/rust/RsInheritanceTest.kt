@@ -351,6 +351,7 @@ class RsInheritanceTest : BasePlatformTestCase() {
             .sorted()
     }
 
+    @IgnorableReturnValue
     private fun setup(): PsiFile {
         myFixture.addFileToProject("src/lib.rs", "mod api; mod shapes;")
         myFixture.addFileToProject("src/shapes.rs", shapes)

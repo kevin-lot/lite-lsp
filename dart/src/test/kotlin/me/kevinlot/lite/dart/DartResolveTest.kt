@@ -13,6 +13,15 @@ class DartResolveTest : DartTestCase() {
 
     private val box = "$a class B { A get a => A(); } class Box<T> { Box<R> map<R>(R convert(T item)) => throw 0; T get value => throw 0; }"
 
+    /** The configuration is a file of the project: any JSON can be in it. */
+    @Test
+    fun `a package configuration with other values than texts names no package`() {
+        val packages = """[1, {"name": {}, "rootUri": "../"}, {"name": "a", "rootUri": "file:a"}, {"name": "b", "rootUri": "file:%zz"}]"""
+        val file = myFixture.addFileToProject("app/lib/main.dart", "")
+        myFixture.addFileToProject("app/.dart_tool/package_config.json", """{"packages": $packages, "flutterRoot": []}""")
+        assertEmpty(DartPackages.of(file).packages.keys)
+    }
+
     @Test
     fun `a record field is no variable of a pattern`() = unresolved("void f(Object o) { if (o case ({int n}) r) { <ref>n; } }")
 

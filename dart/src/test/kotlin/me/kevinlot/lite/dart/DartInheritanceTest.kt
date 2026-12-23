@@ -259,6 +259,7 @@ class DartInheritanceTest : DartTestCase() {
 
     private fun overridden(name: DartName): List<String> = DartInheritance.overridden(name).map(::label)
 
+    @IgnorableReturnValue
     private fun setup(): PsiFile {
         myFixture.addFileToProject("impl.dart", impl)
         return myFixture.addFileToProject("api.dart", api)

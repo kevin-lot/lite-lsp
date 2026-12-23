@@ -141,6 +141,7 @@ class LiteParserTest : BasePlatformTestCase() {
         name = NAME,
         softKeyword = SOFT,
     ) {
+        @IgnorableReturnValue
         fun read(code: String): ASTNode {
             val definition = LiteParserDefinition(
                 comments = TokenSet.create(COMMENT),

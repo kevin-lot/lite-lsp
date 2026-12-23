@@ -96,5 +96,6 @@ abstract class DartTestCase : BasePlatformTestCase() {
 
     protected fun one(text: String) = check(TestFile("main.dart", text))
 
+    @IgnorableReturnValue
     protected fun targets(vararg files: TestFile) = resolve.targets(*files)
 }

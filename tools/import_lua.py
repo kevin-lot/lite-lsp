@@ -57,7 +57,11 @@ def bnf(path):
 
 
 def source(path):
-    LUA.code(UP, path.name, patch(moved(path.read_text()), PATCHES.get(path.name, []), path.name))
+    text = patch(moved(path.read_text()), PATCHES.get(path.name, []), path.name)
+    # upstream reads the answer of its parser functions only where it needs it
+    if path.suffix == ".kt":
+        text = patch(text, [(f"package {UP}\n", f'@file:Suppress("RETURN_VALUE_NOT_USED")\n\npackage {UP}\n')], path.name)
+    LUA.code(UP, path.name, text)
 
 
 def main():

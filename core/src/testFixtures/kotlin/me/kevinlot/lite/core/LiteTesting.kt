@@ -44,6 +44,7 @@ fun CodeInsightTestFixture.annotated(
 }
 
 /** [code] opened as [name], which must have no syntax error. */
+@IgnorableReturnValue
 fun CodeInsightTestFixture.parses(
     name: String,
     code: String,
@@ -63,6 +64,7 @@ fun CodeInsightTestFixture.rainbow(
  * The editor re-lexes from the nearest token whose state is 0: lexed again from each such token, [text] must give the same tokens. Returns
  * them, for the checks a language adds.
  */
+@IgnorableReturnValue
 fun assertRestartsAtState0(
     text: String,
     lexer: () -> Lexer,

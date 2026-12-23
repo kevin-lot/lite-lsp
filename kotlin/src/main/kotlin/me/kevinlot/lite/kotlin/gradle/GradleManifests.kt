@@ -6,6 +6,7 @@ import me.kevinlot.lite.core.BuildManifests
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteModuleRoots
 import me.kevinlot.lite.core.ModuleRoots
+import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.dirs
 
 /** The languages of a JVM build's source sets. */
@@ -32,7 +33,7 @@ class GradleManifests : BuildManifests() {
         val dir = manifest.parent
         return (
             LiteModuleRoots.sourceSets(dir, JVM)
-            + named(dir, LiteFiles.loadText(manifest).orEmpty())
+            + named(dir, script(manifest))
             + outputs(dir, "build", setOf("generated"))
             + ModuleRoots(excluded = dir.dirs(".gradle"))
         )
@@ -54,6 +55,14 @@ class GradleManifests : BuildManifests() {
             .toList()
         val (tests, sources) = found.partition { (_, test) -> test }
         return ModuleRoots(sources = dir.dirs(sources.map { (path, _) -> path }), tests = dir.dirs(tests.map { (path, _) -> path }))
+    }
+
+    /** The text of [manifest]: empty when it cannot be read, so the folders of the convention stay. */
+    private fun script(manifest: VirtualFile): String {
+        return when (val text = LiteFiles.loadText(manifest)) {
+            is Outcome.Err -> ""
+            is Outcome.Ok -> text.value
+        }
     }
 }
 

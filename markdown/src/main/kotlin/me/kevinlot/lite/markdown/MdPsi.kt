@@ -40,9 +40,10 @@ import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.util.IncorrectOperationException
 import com.intellij.util.Processor
-import java.net.URLDecoder
+import me.kevinlot.lite.core.LiteText
+import me.kevinlot.lite.core.Outcome
+import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.core.restrictedScope
 import me.kevinlot.lite.markdown.MdElementTypes as E
 import me.kevinlot.lite.markdown.MdTokens as T
@@ -295,7 +296,7 @@ class MdFactory(
 ) {
     fun codeBlock(text: String): PsiElement {
         val dummy = file(text)
-        return PsiTreeUtil.findChildOfType(dummy, MdCodeBlock::class.java) ?: throw IncorrectOperationException(text)
+        return PsiTreeUtil.findChildOfType(dummy, MdCodeBlock::class.java) ?: incorrectOperation(text)
     }
 
     fun definitionLabel(label: String): PsiElement {
@@ -303,17 +304,17 @@ class MdFactory(
         return PsiTreeUtil
             .findChildOfType(dummy, MdLinkDefinition::class.java)
             ?.nameIdentifier
-            ?: throw IncorrectOperationException(label)
+            ?: incorrectOperation(label)
     }
 
     fun header(text: String): PsiElement {
         val dummy = file(text)
-        return PsiTreeUtil.findChildOfType(dummy, MdHeader::class.java) ?: throw IncorrectOperationException(text)
+        return PsiTreeUtil.findChildOfType(dummy, MdHeader::class.java) ?: incorrectOperation(text)
     }
 
     fun labelRef(label: String): PsiElement {
         val dummy = file("[x][$label]")
-        return PsiTreeUtil.findChildOfType(dummy, MdLinkLabelRef::class.java) ?: throw IncorrectOperationException(label)
+        return PsiTreeUtil.findChildOfType(dummy, MdLinkLabelRef::class.java) ?: incorrectOperation(label)
     }
 
     private fun file(text: String): PsiFile = PsiFileFactory.getInstance(project).createFileFromText("dummy.md", MdFileType, text)
@@ -465,7 +466,7 @@ class MdLinkDefinition(
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
 
     override fun setName(name: String): PsiElement {
-        val identifier = nameIdentifier ?: throw IncorrectOperationException("No label")
+        val identifier = nameIdentifier ?: incorrectOperation("No label")
         val label = MdFactory(project).definitionLabel(name)
         identifier.replace(label)
         return this
@@ -526,11 +527,9 @@ object Md {
     }
 
     fun decode(s: String): String {
-        val escaped = s.replace("+", "%2B")
-        return try {
-            URLDecoder.decode(escaped, Charsets.UTF_8)
-        } catch (_: IllegalArgumentException) {
-            s
+        return when (val decoded = LiteText.decode(s)) {
+            is Outcome.Err -> s
+            is Outcome.Ok -> decoded.value
         }
     }
 

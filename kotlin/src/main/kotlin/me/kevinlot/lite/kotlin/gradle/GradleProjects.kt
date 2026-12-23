@@ -14,8 +14,10 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import java.io.File
 import me.kevinlot.lite.core.LiteEnvironments
+import me.kevinlot.lite.core.LiteFailure
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
+import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.kotlin.resolve.KtProjectScope
 import org.jetbrains.annotations.TestOnly
 
@@ -71,9 +73,9 @@ class GradleProjects(
             gradleHome: File = GRADLE_HOME,
         ): List<File> {
             val text = script
-                ?.let(LiteFiles::readText)
+                ?.let(::textOf)
                 .orEmpty()
-            val catalog = script?.let { LiteFiles.readText(File(it.parentFile, "gradle/libs.versions.toml")) }
+            val catalog = script?.let { textOf(File(it.parentFile, "gradle/libs.versions.toml")) }
             val declared = declaredCoordinates(text, catalog)
             val coords = withTransitive(declared).toMutableList()
             if (declared.none { it.group == "org.jetbrains.kotlin" && it.artifact == "kotlin-stdlib" }) {
@@ -163,6 +165,14 @@ class GradleProjects(
             name: String,
         ) = POM_TAGS.getValue(name).find(xml)?.groupValues?.get(1)
 
+        /** The text of [file]. A build without a catalog, or a POM that cannot be read, declares nothing. */
+        private fun textOf(file: File): String? {
+            return when (val text = LiteFiles.readText(file)) {
+                is Outcome.Err -> null
+                is Outcome.Ok -> text.value
+            }
+        }
+
         /** Runtime/compile dependencies from the cached POMs (no download, depth-limited). */
         private fun withTransitive(
             roots: List<Coordinates>,
@@ -176,7 +186,7 @@ class GradleProjects(
                 val next = mutableListOf<Coordinates>()
                 for (c in frontier) {
                     if (!seen.add(c)) continue
-                    val pom = cachedFile(c, "pom")?.let(LiteFiles::readText) ?: continue
+                    val pom = cachedFile(c, "pom")?.let(::textOf) ?: continue
                     for (m in POM_DEP.findAll(pom)) {
                         val d = m.groupValues[1]
                         val scope = tag(d, "scope")
@@ -214,11 +224,11 @@ class GradleProjects(
         return jarUrls.mapNotNull { vfm.findFileByUrl(it) }
     }
 
-    override fun read(key: String): List<String> {
+    override fun read(key: String): Outcome<List<String>, LiteFailure> {
         val script = File(key).takeIf { it.isFile }
         val jars = jarsFor(script).map { "jar://${it.path}!/" }
         LOG.info("lite: ${script?.path ?: "$key (no build script)"}: ${jars.size} jars found in the Gradle cache")
-        return jars
+        return Outcome.Ok(jars)
     }
 
     /** Attaches jars exactly like a real load does (synthetic library), for tests. */

@@ -59,6 +59,7 @@ abstract class GroovyTestCase : BasePlatformTestCase() {
 
     protected fun one(code: String) = check(TestFile("main.groovy", code))
 
+    @IgnorableReturnValue
     protected fun parses(
         name: String,
         code: String,

@@ -125,6 +125,7 @@ open class TsParser(
         m.done(E.BLOCK)
     }
 
+    @IgnorableReturnValue
     protected fun eatKw(text: String) = eat(T.kw(text))
 
     protected fun expectIdent(what: String = "name") {

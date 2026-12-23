@@ -52,6 +52,7 @@ abstract class PyExpressionParser : LiteParser(
     private var statementStart = 0
 
     /** A token on the next line is not a part of this statement. */
+    @IgnorableReturnValue
     final override fun eat(type: IElementType): Boolean = (type == T.SEMICOLON || !ended()) && super.eat(type)
 
     /** `: T` or `-> T`. */
@@ -94,6 +95,7 @@ abstract class PyExpressionParser : LiteParser(
     }
 
     /** An opening bracket, items with commas, and [close]. */
+    @IgnorableReturnValue
     protected inline fun bracketed(
         close: IElementType,
         item: () -> Boolean,
@@ -107,6 +109,7 @@ abstract class PyExpressionParser : LiteParser(
         if (!eat(close)) b.error("'$close' expected")
     }
 
+    @IgnorableReturnValue
     protected fun dottedName(): Boolean {
         var m = mark()
         if (!eat(T.IDENTIFIER)) {
@@ -131,6 +134,7 @@ abstract class PyExpressionParser : LiteParser(
     }
 
     /** `a`, `*a`, `a, b` (a tuple without brackets), `yield a`. */
+    @IgnorableReturnValue
     protected fun expressionList(): Boolean = if (at(T.kw("yield"))) yieldExpression() else tuple { item() }
 
     protected fun identifier() {
@@ -138,6 +142,7 @@ abstract class PyExpressionParser : LiteParser(
     }
 
     /** Reads the opening bracket, [content], and [close]. False when something else is before [close]. */
+    @IgnorableReturnValue
     protected inline fun inBrackets(
         close: IElementType,
         content: () -> Unit,
@@ -235,6 +240,7 @@ abstract class PyExpressionParser : LiteParser(
     protected fun targets(): Boolean = tuple { target() }
 
     /** An expression without commas: `lambda`, `a := b`, `a if b else c`. */
+    @IgnorableReturnValue
     protected fun test(): Boolean {
         nested {
             val m = mark()
@@ -533,6 +539,7 @@ abstract class PyExpressionParser : LiteParser(
         return true
     }
 
+    @IgnorableReturnValue
     private fun primary(isTarget: Boolean): Boolean {
         when {
             at(T.IDENTIFIER) -> name(isTarget)

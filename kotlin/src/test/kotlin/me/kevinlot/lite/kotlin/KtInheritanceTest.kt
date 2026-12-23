@@ -137,6 +137,7 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
         return implementations(element) { it.text.substringBefore('{').substringBefore('=').trim() }
     }
 
+    @IgnorableReturnValue
     private fun setup(): PsiElement {
         myFixture.addFileToProject("src/impl/Impl.kt", impl)
         return myFixture.addFileToProject("src/api/Repo.kt", api)

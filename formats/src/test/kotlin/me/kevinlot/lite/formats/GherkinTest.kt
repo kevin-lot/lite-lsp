@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats
 
+import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.TestFile
 import org.junit.Test
@@ -126,6 +127,18 @@ class GherkinTest : FmtTestCase() {
             assertToken(it, Cat.KEYWORD, "Lorsqu'")
             assertToken(it, Cat.KEYWORD, "Donc")
         }
+    }
+
+    /** The regex compiler calls itself for each group: a pattern of a project must not overflow the stack. */
+    @Test
+    fun `pattern that is wrong or too long is no step`() {
+        val library = "const { Given } = require('@cucumber/cucumber');\n"
+        val patterns = listOf("(", "(".repeat(20_000) + ")".repeat(20_000))
+        patterns.forEachIndexed { i, pattern -> myFixture.addFileToProject("steps$i.js", "${library}Given(/^a cat$pattern/, () => {});\n") }
+        myFixture.addFileToProject("steps.js", "${library}Given(/^a cat$/, () => {});\n")
+        val file = myFixture.configureByText("a.feature", "Feature: f\n  Scenario: s\n    Given a cat\n")
+        val reference = file.findReferenceAt(file.text.indexOf("a cat")) as PsiPolyVariantReference
+        assertEquals(listOf("steps.js"), reference.multiResolve(false).mapNotNull { it.element?.containingFile?.name })
     }
 
     @Test

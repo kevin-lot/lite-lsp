@@ -1,5 +1,6 @@
 package me.kevinlot.lite.core
 
+import com.intellij.execution.ExecutionException
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.process.CapturingProcessHandler
 import com.intellij.execution.process.ProcessOutput
@@ -11,8 +12,12 @@ import com.intellij.execution.process.ProcessOutput
 fun runTool(
     command: GeneralCommandLine,
     timeout: Int,
-): ProcessOutput {
-    val handler = CapturingProcessHandler(command)
+): Outcome<ProcessOutput, LiteFailure> {
+    val handler = try {
+        CapturingProcessHandler(command)
+    } catch (e: ExecutionException) {
+        return Outcome.Err(LiteFailure.RunTool(command.exePath, e.toString()))
+    }
     handler.setHasPty(false)
-    return handler.runProcess(timeout)
+    return Outcome.Ok(handler.runProcess(timeout))
 }

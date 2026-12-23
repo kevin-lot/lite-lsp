@@ -297,6 +297,7 @@ class ScalaInheritanceTest : ScalaTestCase() {
             .map { it.text.substringBefore('=').trim() }
     }
 
+    @IgnorableReturnValue
     private fun setup(): PsiFile {
         myFixture.addFileToProject("src/impl/Impl.scala", impl)
         return myFixture.addFileToProject("src/api/Repo.scala", api)

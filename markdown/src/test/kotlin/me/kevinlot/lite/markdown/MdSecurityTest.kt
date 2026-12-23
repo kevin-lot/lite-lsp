@@ -41,8 +41,8 @@ class MdSecurityTest : BasePlatformTestCase() {
         FileUtil.delete(folder)
         folder.writeText("taken")
         try {
-            val html = runCatching { MdHtml.render("```mermaid\ngraph TD\n  A${System.nanoTime()} --> B\n```\n\n# Done\n", null) }
-            assertTrue(html.exceptionOrNull()?.toString().orEmpty(), html.getOrNull().orEmpty().contains("<img"))
+            val html = MdHtml.render("```mermaid\ngraph TD\n  A${System.nanoTime()} --> B\n```\n\n# Done\n", null)
+            assertTrue(html, html.contains("<img"))
         } finally {
             FileUtil.delete(folder)
         }
@@ -125,15 +125,12 @@ class MdSecurityTest : BasePlatformTestCase() {
     @Test
     fun `a long quote or autolink does not overflow the stack`() {
         val lines = listOf("> ".repeat(10_000) + "- [ ] x", "<a@" + "b.".repeat(10_000) + "b>")
-        val errors = lines.mapNotNull { text ->
+        lines.forEach { text ->
             val highlighter = EditorHighlighterFactory
                 .getInstance()
                 .createEditorHighlighter(project, LightVirtualFile("a.md", text))
-            runCatching { highlighter.setText(text) }
-                .exceptionOrNull()
-                ?.let { "${text.take(4)}: ${it.javaClass.simpleName}" }
+            highlighter.setText(text)
         }
-        assertEquals(emptyList<String>(), errors)
     }
 
     /** Shift+F6 on a link must not rename a file out of the project, for example one of the home folder. */
@@ -163,7 +160,11 @@ class MdSecurityTest : BasePlatformTestCase() {
             val target = myFixture.file.findReferenceAt(offset)?.resolve() as? com.intellij.psi.PsiFile
             assertEquals(fs.refreshAndFindFileByIoFile(outside), target?.virtualFile)
             assertFalse(com.intellij.psi.PsiManager.getInstance(project).isInProject(target!!))
-            runCatching { myFixture.renameElementAtCaretUsingHandler("renamed.md") }
+            // the platform finds no rename for this file
+            assertThrows(
+                AssertionError::class.java,
+                "No handler for this context",
+            ) { myFixture.renameElementAtCaretUsingHandler("renamed.md") }
             assertTrue("the file out of the project was renamed", outside.isFile)
         } finally {
             com.intellij.testFramework.PsiTestUtil.removeContentEntry(module, dir)
@@ -178,9 +179,7 @@ class MdSecurityTest : BasePlatformTestCase() {
         registry.registerServiceProvider(spi)
         try {
             val file = File(FileUtil.createTempDirectory("lite", null), "bad.img").apply { writeBytes(FailingReaderSpi.MAGIC) }
-            val image = runCatching { MdImages(emptyMap()).get(file.toURI().toURL()) }
-            assertNull("the error of the reader leaves the preview: ${image.exceptionOrNull()}", image.exceptionOrNull())
-            assertNull(image.getOrNull())
+            assertNull(MdImages(emptyMap()).get(file.toURI().toURL()))
         } finally {
             registry.deregisterServiceProvider(spi)
         }
@@ -198,12 +197,10 @@ class MdSecurityTest : BasePlatformTestCase() {
     @Test
     fun `deep nesting does not overflow the preview`() {
         val markdown = listOf("> ".repeat(2_000) + "x\n", (0 until 1_000).joinToString("") { "  ".repeat(it) + "- x\n" })
-        val errors = markdown.mapNotNull { text ->
-            runCatching { MdHtml.render(text, null) }
-                .exceptionOrNull()
-                ?.let { "${text.take(4)}: ${it.javaClass.simpleName}" }
-        }
-        assertEquals(emptyList<String>(), errors)
+        val failed = markdown
+            .map { MdHtml.render(it, null) }
+            .filter { "The preview failed" in it }
+        assertEquals(emptyList<String>(), failed)
     }
 
     /** One file under two addresses uses the budget of pixels once. */
@@ -254,7 +251,7 @@ class MdSecurityTest : BasePlatformTestCase() {
             .map { it.repeat(50_000 / it.length) }
         for (input in inputs) {
             val half = input.take(input.length / 2)
-            assertLinearTime(half, input) { text -> cpuTime { MdHtmlFilter.clean(text, null) } }
+            assertLinearTime(half, input) { text -> cpuTime { val _ = MdHtmlFilter.clean(text, null) } }
         }
     }
 

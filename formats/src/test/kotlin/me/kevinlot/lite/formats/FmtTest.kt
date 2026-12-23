@@ -304,6 +304,8 @@ class FmtTest : FmtTestCase() {
     }
 
     /** LITE_FMT_CORPUS=<dir:dir>: every file of a format lexes (contiguous tokens) and links without error. */
+    // A regex that overflows the stack names no file: the catch adds it
+    @Suppress("hardening:catch_only_exception")
     @Test
     fun `corpus`() {
         val dirs = LiteCorpus.dirs("LITE_FMT_CORPUS", testRootDisposable) ?: return
@@ -326,7 +328,6 @@ class FmtTest : FmtTestCase() {
                 val lexer = psi
                     .format
                     .lexer()
-                // a regex that recurses per character overflows the stack on a long token: name the file
                 val links = try {
                     lexer.start(psi.text)
                     var last = 0

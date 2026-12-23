@@ -4,6 +4,7 @@ import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.LiteEnvironments
+import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.cargo.CargoWorkspace
 import me.kevinlot.lite.rust.cargo.CrateInfo
@@ -108,6 +109,20 @@ class RsCargoTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `metadata that is not JSON is a failure`() {
+        assertTrue(CargoProjects.parseMetadata("error: no manifest", null) is Outcome.Err)
+    }
+
+    /** `cargo metadata --no-deps`, the last try, gives no graph. */
+    @Test
+    fun `metadata without dependencies keeps the crates`() {
+        val graph = metadata("/ROOT").indexOf("\"resolve\"")
+        val ws = workspace(metadata("/ROOT").substring(0, graph) + "\"resolve\": null}")
+        assertEquals(setOf("app", "my_dep", "other"), ws.crates.map { it.name }.toSet())
+        assertEmpty(ws.crates.flatMap { it.dependencies.values })
+    }
+
+    @Test
     fun `method of a dependency type`() {
         val t = setup("use my_dep::model::Thing; fn main() { let t = Thing; t.<ref>run(); }")
         assertTarget(t, "registry/my-dep/src/model.rs", "run")
@@ -176,6 +191,7 @@ class RsCargoTest : BasePlatformTestCase() {
             .trimIndent()
     }
 
+    @IgnorableReturnValue
     private fun setup(main: String): List<com.intellij.psi.PsiElement> {
         myFixture.addFileToProject("registry/my-dep/src/lib.rs", "pub mod model; pub use other::Shared;")
         myFixture.addFileToProject("registry/my-dep/src/model.rs", "pub struct Thing; impl Thing { pub fn run(&self) {} }")
@@ -187,7 +203,7 @@ class RsCargoTest : BasePlatformTestCase() {
             .tempDirFixture
             .getFile("")!!
             .url
-        val ws = CargoProjects.parseMetadata(metadata("/ROOT"), null)
+        val ws = workspace(metadata("/ROOT"))
 
         fun fix(u: String) = u.replace("file:///ROOT", root)
         CargoProjects
@@ -205,5 +221,12 @@ class RsCargoTest : BasePlatformTestCase() {
         return ref
             .multiResolve(false)
             .mapNotNull { it.element }
+    }
+
+    private fun workspace(metadata: String): CargoWorkspace {
+        return when (val parsed = CargoProjects.parseMetadata(metadata, null)) {
+            is Outcome.Err -> error(parsed.failure.message)
+            is Outcome.Ok -> parsed.value
+        }
     }
 }

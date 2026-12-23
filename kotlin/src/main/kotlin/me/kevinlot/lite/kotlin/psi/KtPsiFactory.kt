@@ -4,7 +4,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.util.IncorrectOperationException
+import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.kotlin.KtFile
 import me.kevinlot.lite.kotlin.KtFileType
 
@@ -18,7 +18,7 @@ class KtPsiFactory(
         val escaped = if (KtNames.isKeyword(name)) "`$name`" else name
         val file = createFile("fun $escaped() {}")
         val fn = PsiTreeUtil.findChildOfType(file, KtFunction::class.java)
-        return fn?.nameIdentifier ?: throw IncorrectOperationException("Invalid identifier: $name")
+        return fn?.nameIdentifier ?: incorrectOperation("Invalid identifier: $name")
     }
 }
 

@@ -1,10 +1,13 @@
 package me.kevinlot.lite.formats.infra
 
-import com.google.gson.JsonParser
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.JsonPrimitive
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import me.kevinlot.lite.core.LiteFiles
+import me.kevinlot.lite.core.Outcome
 
 private const val PARENT_DIR = "\${get_parent_terragrunt_dir()}"
 private const val PATH_FROM_INCLUDE = "\${path_relative_from_include()}"
@@ -102,14 +105,10 @@ private fun downloadedModuleDir(
     return generateSequence(file.parent) { it.parent }
         .firstNotNullOfOrNull { dir ->
             val manifest = dir.findFileByRelativePath(".terraform/modules/modules.json") ?: return@firstNotNullOfOrNull null
-            val text = LiteFiles.loadText(manifest) ?: return@firstNotNullOfOrNull null
-            runCatching { JsonParser.parseString(text).asJsonObject.getAsJsonArray("Modules") }
-                .getOrNull()
-                ?.map { it.asJsonObject }
-                ?.firstOrNull { it.get("Key")?.asString == name }
-                ?.get("Dir")
-                ?.asString
-                ?.let(dir::findFileByRelativePath)
+            when (val loaded = LiteFiles.loadJson(manifest)) {
+                is Outcome.Err -> null
+                is Outcome.Ok -> moduleDir(loaded.value, name)?.let(dir::findFileByRelativePath)
+            }
         }
 }
 
@@ -161,4 +160,16 @@ private fun findHclPath(
         ?.get(1)
         ?: return null
     return findHclLiteralPath(followIncludes = followIncludes, fromFile = fromFile, path = path)
+}
+
+// The folder of the module `name` in a `modules.json`, which Terraform writes.
+private fun moduleDir(
+    manifest: JsonObject,
+    name: String,
+): String? {
+    return (manifest.get("Modules") as? JsonArray)
+        ?.filterIsInstance<JsonObject>()
+        ?.firstOrNull { (it.get("Key") as? JsonPrimitive)?.asString == name }
+        ?.let { it.get("Dir") as? JsonPrimitive }
+        ?.asString
 }

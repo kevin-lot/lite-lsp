@@ -63,7 +63,7 @@ abstract class LiteImplementationSearcher(
         consumer: Processor<in PsiElement>,
     ) {
         val element = parameters.element
-        (hierarchy.inheritors(element, parameters.scope) + hierarchy.overriders(element, parameters.scope)).all(consumer::process)
+        val _ = (hierarchy.inheritors(element, parameters.scope) + hierarchy.overriders(element, parameters.scope)).all(consumer::process)
     }
 }
 

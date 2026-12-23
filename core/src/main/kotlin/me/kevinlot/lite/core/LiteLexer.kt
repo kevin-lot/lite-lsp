@@ -68,6 +68,7 @@ abstract class LiteLexer : LexerBase() {
     }
 
     /** Whether there was something to skip. */
+    @IgnorableReturnValue
     protected inline fun skipWhile(test: (Char) -> Boolean): Boolean {
         val from = pos
         while (pos < end && test(buf[pos])) pos++

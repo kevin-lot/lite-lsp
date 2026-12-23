@@ -37,6 +37,7 @@ class RsHighlightingTest : BasePlatformTestCase() {
     }
 
     /** Highlights [file] and resolves every reference in it; returns the CPU time of this thread, in milliseconds. */
+    @IgnorableReturnValue
     private fun highlightAndResolve(file: File): Long {
         val threads = ManagementFactory.getThreadMXBean()
         val start = threads.currentThreadCpuTime

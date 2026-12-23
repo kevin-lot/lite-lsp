@@ -137,8 +137,10 @@ abstract class ScalaTestCase : BasePlatformTestCase() {
 
     protected fun one(code: String) = check(TestFile("Main.scala", code))
 
+    @IgnorableReturnValue
     protected fun parses(code: String): PsiFile = parses("Main.scala", code)
 
+    @IgnorableReturnValue
     protected fun parses(
         name: String,
         code: String,

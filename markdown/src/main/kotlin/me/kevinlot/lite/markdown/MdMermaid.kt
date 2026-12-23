@@ -139,7 +139,7 @@ internal object MdMermaid {
         single: (String, GraphBuilder) -> Unit,
     ): Diagram {
         val builder = GraphBuilder()
-        body.fold(
+        val _ = body.fold(
             null as String?,
         ) { open, line ->
             if (line == "}") return@fold null
@@ -160,7 +160,7 @@ internal object MdMermaid {
         builder: GraphBuilder,
     ) {
         val first = group(statement, 0, builder) ?: return
-        generateSequence(
+        val _ = generateSequence(
             first,
         ) { (from, at) ->
                 val edge = FLOW_EDGE
@@ -323,6 +323,7 @@ internal object MdMermaid {
     private fun sequence(body: List<String>): Diagram {
         val actors = LinkedHashMap<String, DNode>()
 
+        @IgnorableReturnValue
         fun actor(
             id: String,
             label: String? = null,
@@ -444,6 +445,7 @@ private class GraphBuilder {
         nodes[id] = known.copy(label = "${known.label}\n$text")
     }
 
+    @IgnorableReturnValue
     fun node(
         id: String,
         label: String? = null,

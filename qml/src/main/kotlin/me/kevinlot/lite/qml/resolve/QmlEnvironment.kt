@@ -11,6 +11,8 @@ import com.intellij.psi.PsiManager
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import me.kevinlot.lite.core.LibraryOracle
+import me.kevinlot.lite.core.LiteFiles
+import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.qml.QmlFile
 import me.kevinlot.lite.qml.psi.QmlObject
 
@@ -30,13 +32,15 @@ object QmlDirs {
     fun read(dir: VirtualFile): QmlDir? {
         val file = dir.findChild("qmldir") ?: return null
         cache[file.path]?.let { (stamp, d) -> if (stamp == file.modificationStamp) return d }
+        val text = when (val loaded = LiteFiles.loadText(file)) {
+            is Outcome.Err -> return null
+            is Outcome.Ok -> loaded.value
+        }
         val types = LinkedHashMap<String, String>()
         val singletons = HashSet<String>()
         val imports = mutableListOf<String>()
         val typeInfo = mutableListOf<String>()
-        file
-            .contentsToByteArray()
-            .toString(Charsets.UTF_8)
+        text
             .lineSequence()
             .map { it.trim() }
             .forEach { line ->
@@ -181,7 +185,10 @@ object QmlTypeInfo {
                 .walkTopDown()
                 .filter { it.isFile && it.name.endsWith(".qmltypes") }
                 .forEach { f ->
-                    val text = f.readText()
+                    val text = when (val read = LiteFiles.readText(f)) {
+                        is Outcome.Err -> return@forEach
+                        is Outcome.Ok -> read.value
+                    }
                     COMPONENT_NAME
                         .findAll(text)
                         .forEach { out.putIfAbsent(it.groupValues[1], f.path) }

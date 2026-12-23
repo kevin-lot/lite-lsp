@@ -1,7 +1,8 @@
 package me.kevinlot.lite.dart
 
+import com.google.gson.JsonArray
 import com.google.gson.JsonObject
-import com.google.gson.JsonParser
+import com.google.gson.JsonPrimitive
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
@@ -12,8 +13,9 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import java.io.File
-import java.net.URI
 import me.kevinlot.lite.core.LiteFiles
+import me.kevinlot.lite.core.LiteText
+import me.kevinlot.lite.core.Outcome
 
 /** Where `package:` and `dart:` URIs lead: the `lib` folder of each package, the SDK and the Flutter engine. */
 class DartPackages(
@@ -44,8 +46,7 @@ class DartPackages(
                 val own = folders.mapNotNull { folder ->
                     val name = folder
                         .findChild("pubspec.yaml")
-                        ?.let(LiteFiles::loadText)
-                        ?.let { NAME_LINE.find(it)?.groupValues?.get(1) }
+                        ?.let(::nameIn)
                     folder
                         .findChild("lib")
                         ?.let { lib -> name?.let { it to lib } }
@@ -92,46 +93,54 @@ class DartPackages(
             return roots.firstNotNullOfOrNull { it.findFileByRelativePath("$name/$name.dart") }
         }
 
+        /** The name of the package that [pubspec] describes; none in a file that cannot be read. */
+        private fun nameIn(pubspec: VirtualFile): String? {
+            return when (val text = LiteFiles.loadText(pubspec)) {
+                is Outcome.Err -> null
+                is Outcome.Ok -> NAME_LINE.find(text.value)?.groupValues?.get(1)
+            }
+        }
+
         private fun read(config: VirtualFile): DartPackages {
-            val text = LiteFiles.loadText(config) ?: return NO_PACKAGES
-            val json = runCatching { JsonParser.parseString(text) as? JsonObject }.getOrNull() ?: return NO_PACKAGES
+            val json = when (val loaded = LiteFiles.loadJson(config)) {
+                is Outcome.Err -> return NO_PACKAGES
+                is Outcome.Ok -> loaded.value
+            }
             val base = config.parent
 
             fun folder(uri: String?): VirtualFile? {
                 return when {
                     uri == null -> null
                     uri.startsWith("file:") -> {
-                        URI(uri)
-                            .path
-                            .let { config.fileSystem.findFileByPath(it) ?: LocalFileSystem.getInstance().findFileByPath(it) }
+                        when (val address = LiteText.uri(uri)) {
+                            is Outcome.Err -> null
+                            // no path in `file:lib`
+                            is Outcome.Ok -> {
+                                address
+                                    .value
+                                    .path
+                                    ?.let { config.fileSystem.findFileByPath(it) ?: LocalFileSystem.getInstance().findFileByPath(it) }
+                            }
+                        }
                     }
                     else -> base.findFileByRelativePath(uri)
                 }
             }
-            val packages = json
-                .getAsJsonArray("packages")
+            val packages = (json.get("packages") as? JsonArray)
                 ?.mapNotNull { it as? JsonObject }
                 .orEmpty()
                 .mapNotNull { entry ->
-                    val rootUri = entry
-                        .get("rootUri")
-                        ?.asString
+                    val rootUri = textOf(entry, "rootUri")
                     val root = folder(rootUri) ?: return@mapNotNull null
-                    val packageUri = entry
-                        .get("packageUri")
-                        ?.asString
+                    val packageUri = textOf(entry, "packageUri")
                         ?.trimEnd('/')
                         ?: ""
                     val lib = root.findFileByRelativePath(packageUri) ?: return@mapNotNull null
-                    entry
-                        .get("name")
-                        ?.asString
+                    textOf(entry, "name")
                         ?.let { it to lib }
                 }
                 .toMap()
-            val flutterRoot = json
-                .get("flutterRoot")
-                ?.asString
+            val flutterRoot = textOf(json, "flutterRoot")
             val flutter = folder(flutterRoot)
             val sdk = flutter?.findFileByRelativePath("bin/cache/dart-sdk")
                 ?: packages["sky_engine"]?.parent?.parent?.parent?.findChild("dart-sdk")
@@ -148,13 +157,27 @@ class DartPackages(
                     .split(File.pathSeparator)
                     .map { File(it, "dart") }
                     .firstOrNull { it.isFile }
-                    ?.let { runCatching { it.canonicalFile.parentFile?.parentFile?.path }.getOrNull() }
+                    ?.let(::sdkOf)
                 ?: return null
             return config
                 .fileSystem
                 .findFileByPath(home)
                 ?.takeIf { it.findFileByRelativePath("lib/core/core.dart") != null }
         }
+
+        /** The SDK whose `bin/dart` the links of [dart] lead to. */
+        private fun sdkOf(dart: File): String? {
+            return when (val real = LiteFiles.canonical(dart)) {
+                is Outcome.Err -> null
+                is Outcome.Ok -> real.value.parentFile?.parentFile?.path
+            }
+        }
+
+        /** The text of [key] in [json]; null for another JSON value. */
+        private fun textOf(
+            json: JsonObject,
+            key: String,
+        ): String? = (json.get(key) as? JsonPrimitive)?.asString
     }
 
     val isValid: Boolean

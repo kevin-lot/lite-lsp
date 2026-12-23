@@ -261,7 +261,10 @@ object LiteModuleRoots {
         folder: VirtualFile,
         source: VirtualFile,
     ): VirtualFile? {
-        val head = VfsUtilCore.loadText(source, 4096)
+        val head = when (val text = LiteFiles.loadHead(source, 4096)) {
+            is Outcome.Err -> return folder
+            is Outcome.Ok -> text.value
+        }
         val pkg = PACKAGE
             .find(head)
             ?.groupValues

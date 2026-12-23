@@ -16,8 +16,10 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import me.kevinlot.lite.core.KeptValue
 import me.kevinlot.lite.core.LiteEnvironments
+import me.kevinlot.lite.core.LiteFailure
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
+import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.ProjectLayout
 import me.kevinlot.lite.core.runTool
 import org.jetbrains.annotations.TestOnly
@@ -57,7 +59,11 @@ class PyEnvironments(
          * The venv's own interpreter, a file of the project, never runs.
          */
         internal fun venvStdlib(venv: File): String? {
-            val config = (LiteFiles.readText(File(venv, "pyvenv.cfg")) ?: return null)
+            val text = when (val read = LiteFiles.readText(File(venv, "pyvenv.cfg"))) {
+                is Outcome.Err -> return null
+                is Outcome.Ok -> read.value
+            }
+            val config = text
                 .lines()
                 .map { it.split('=', limit = 2) }
                 .filter { it.size == 2 }
@@ -86,7 +92,13 @@ class PyEnvironments(
             val tempDir = System.getProperty("java.io.tmpdir")
             val command = GeneralCommandLine(python, "-I", "-c", "import sysconfig; print(sysconfig.get_paths()['stdlib'])")
                 .withWorkDirectory(tempDir)
-            val out = runTool(command, 20_000)
+            val out = when (val run = runTool(command, 20_000)) {
+                is Outcome.Err -> {
+                    LOG.warn("lite: no standard library: ${run.failure.message}")
+                    return null
+                }
+                is Outcome.Ok -> run.value
+            }
             return out
                 .stdout
                 .trim()
@@ -98,12 +110,11 @@ class PyEnvironments(
          * home folder, a library root that the IDE indexes.
          */
         private fun sitePackages(venv: File): List<File> {
-            val home = venv.canonicalFile
             return File(venv, "lib")
                 .listFiles()
                 .orEmpty()
                 .map { File(it, "site-packages") }
-                .filter { it.isDirectory && it.canonicalFile.startsWith(home) }
+                .filter { it.isDirectory && LiteFiles.isInside(it, venv) }
         }
     }
 
@@ -135,8 +146,8 @@ class PyEnvironments(
     }
 
     /** Reads the project at [key]: its venv and the standard library. */
-    override fun read(key: String): PyProjectEnv? {
-        if (key in fixed) return null
+    override fun read(key: String): Outcome<PyProjectEnv?, LiteFailure> {
+        if (key in fixed) return Outcome.Ok(null)
         val venv = listOf(".venv", "venv", "env")
             .map { File(key, it) }
             .firstOrNull { File(it, "pyvenv.cfg").isFile }
@@ -146,7 +157,7 @@ class PyEnvironments(
         val stdlib = venv?.let(::venvStdlib) ?: systemStdlib.get(::findSystemStdlib)
         LOG.info("lite: python project $key, venv=${venv?.name}, stdlib=$stdlib, ${site.size} site-packages")
         val libraries = site.map { it.path } + listOfNotNull(stdlib)
-        return PyProjectEnv(key, libraries)
+        return Outcome.Ok(PyProjectEnv(key, libraries))
     }
 
     /** Import roots for [file], in lookup order: project sources first, then venv, then stdlib. */

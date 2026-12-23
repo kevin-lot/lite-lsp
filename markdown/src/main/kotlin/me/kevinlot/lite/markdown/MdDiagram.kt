@@ -473,12 +473,12 @@ internal object MdDiagram {
 
         fun extent(layer: List<Box>) = layer.sumOf(::crossSize) + NODE_GAP * (layer.size - 1)
         val widest = layers.maxOf(::extent)
-        layers.fold(
+        val _ = layers.fold(
             MARGIN + lead,
         ) { offset, layer ->
             val thickness = layer.maxOf(::mainSize)
             val start = MARGIN + (widest - extent(layer)) / 2
-            layer.fold(
+            val _ = layer.fold(
                 start,
             ) { free, box ->
                 val cross = free + crossSize(box) / 2

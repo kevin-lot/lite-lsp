@@ -180,6 +180,7 @@ class PyParserTest : PyTestCase() {
         )
     }
 
+    @IgnorableReturnValue
     private fun broken(code: String): PsiFile {
         val file = myFixture.configureByText("a.py", code)
         assertNotNull(PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java))
@@ -193,5 +194,6 @@ class PyParserTest : PyTestCase() {
 
     private fun names(file: PsiFile) = PsiTreeUtil.findChildrenOfType(file, PyNamedDecl::class.java).map { it.name }.toString()
 
+    @IgnorableReturnValue
     private fun parses(code: String): PsiFile = myFixture.parses("a.py", code.trimIndent())
 }

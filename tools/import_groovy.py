@@ -54,6 +54,8 @@ PATCHES = {
     "parserUtils.kt": [
         (f"import {UP}.parser.GroovyElementTypes.IMPORT_ALIAS\n", ""),
         (f"import {THEIRS}.GroovyBundle\n", f"import {UP}.GroovyBundle\n"),
+        # upstream reads the answer of its parser functions only where it needs it
+        ('@file:Suppress("UNUSED_PARAMETER", ', '@file:Suppress("RETURN_VALUE_NOT_USED", "UNUSED_PARAMETER", '),
     ],
 }
 # The element type of `import a.B as C`'s alias, declared upstream among their stub types.

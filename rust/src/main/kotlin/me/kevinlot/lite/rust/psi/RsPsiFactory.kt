@@ -3,7 +3,7 @@ package me.kevinlot.lite.rust.psi
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFileFactory
-import com.intellij.util.IncorrectOperationException
+import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.rust.RsFile
 import me.kevinlot.lite.rust.RsFileType
 
@@ -15,6 +15,6 @@ class RsPsiFactory(
 
     fun createIdentifier(name: String): PsiElement {
         val fn = createFile("fn $name() {}").descendant(RsElementTypes.FUNCTION) as? RsNamedElement
-        return fn?.nameIdentifier ?: throw IncorrectOperationException("Invalid identifier: $name")
+        return fn?.nameIdentifier ?: incorrectOperation("Invalid identifier: $name")
     }
 }

@@ -8,7 +8,7 @@ import com.intellij.psi.PsiReference
 import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
-import com.intellij.util.IncorrectOperationException
+import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.core.localUseScope
 import me.kevinlot.lite.kotlin.KtFile
 import me.kevinlot.lite.kotlin.resolve.KtOverrideReference
@@ -52,7 +52,7 @@ abstract class KtNamedDeclaration(
     fun hasModifier(token: IElementType): Boolean = modifierList?.node?.findChildByType(token) != null
 
     override fun setName(name: String): PsiElement {
-        val id = nameIdentifier ?: throw IncorrectOperationException("No name")
+        val id = nameIdentifier ?: incorrectOperation("No name")
         val identifier = KtPsiFactory(project).createIdentifier(name)
         id.replace(identifier)
         return this

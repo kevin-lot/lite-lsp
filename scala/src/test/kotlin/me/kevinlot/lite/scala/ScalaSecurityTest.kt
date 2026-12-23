@@ -51,17 +51,11 @@ class ScalaSecurityTest : ScalaTestCase() {
     /** The parser recurses once per level: 2 000 nested parentheses or links of a chain must not overflow the stack. */
     @Test
     fun `deep nesting does not overflow the stack`() {
-        val errors = DEEP.mapValues { (name, text) ->
-            runCatching {
-                    val file = myFixture.configureByText("$name.scala", text)
-                    PsiTreeUtil.collectElements(file) { true }
-                    myFixture.doHighlighting()
-                }
-                .exceptionOrNull()
-                ?.javaClass
-                ?.simpleName
+        DEEP.forEach { (name, text) ->
+            val file = myFixture.configureByText("$name.scala", text)
+            PsiTreeUtil.collectElements(file) { true }
+            myFixture.doHighlighting()
         }
-        assertEquals(emptyMap<String, String>(), errors.filterValues { it != null })
     }
 
     /**
@@ -73,17 +67,15 @@ class ScalaSecurityTest : ScalaTestCase() {
         val errors = DEEP.mapValues { (name, text) ->
             var error: Throwable? = null
             val parse = Runnable {
-                runCatching {
-                        ReadAction.run<Throwable> {
-                            val file = PsiFileFactory
-                                .getInstance(project)
-                                .createFileFromText("$name.scala", ScalaLanguage, text)
-                            PsiTreeUtil.collectElements(file) { true }
-                        }
-                    }
-                    .onFailure { error = it }
+                ReadAction.run<Throwable> {
+                    val file = PsiFileFactory
+                        .getInstance(project)
+                        .createFileFromText("$name.scala", ScalaLanguage, text)
+                    PsiTreeUtil.collectElements(file) { true }
+                }
             }
             val thread = Thread(null, parse, "parse", SMALL_STACK)
+            thread.setUncaughtExceptionHandler { _, e -> error = e }
             thread.start()
             thread.join()
             error?.javaClass?.simpleName

@@ -71,6 +71,7 @@ abstract class FmtTestCase : BasePlatformTestCase() {
     }
 
     /** CPU time of the editor lexer on [text], in ms. */
+    @IgnorableReturnValue
     protected fun lex(
         name: String,
         text: String,

@@ -28,14 +28,10 @@ class ShCorpusTest : ShTestCase() {
         ) { f ->
             f.extension in setOf("sh", "bash", "zsh")
                 || f.name in setOf(".zshrc", ".bashrc")
-                || runCatching { f.bufferedReader().use { it.readLine() } }.getOrNull()?.let { shebang.containsMatchIn(it) } == true
+                || (f.canRead() && f.bufferedReader().use { it.readLine() }?.let { shebang.containsMatchIn(it) } == true)
         }
         // a script without extension is not a shell file to the VFS: read from its text
-        val scripts = files.mapNotNull { f ->
-            runCatching { f.readText() }
-                .getOrNull()
-                ?.let { f.path to PsiFileFactory.getInstance(project).createFileFromText("x.sh", ShFileType, it) }
-        }
+        val scripts = files.map { f -> f.path to PsiFileFactory.getInstance(project).createFileFromText("x.sh", ShFileType, f.readText()) }
         val broken = scripts.mapNotNull { (path, psi) -> LiteCorpus.firstError(psi, path) }
         val targets = scripts.flatMap { (path, psi) -> LiteCorpus.targets(path, psi) }
         LiteCorpus.writeTargets("LITE_SH_TARGETS") { targets }

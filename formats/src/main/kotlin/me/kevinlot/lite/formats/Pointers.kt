@@ -4,7 +4,8 @@ import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
-import java.net.URLDecoder
+import me.kevinlot.lite.core.LiteText
+import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.formats.config.Yaml
 
 /*
@@ -217,7 +218,9 @@ object Pointers {
 
     private fun decode(s: String): String {
         if ('%' !in s) return s
-        val plusKept = s.replace("+", "%2B")
-        return runCatching { URLDecoder.decode(plusKept, Charsets.UTF_8) }.getOrDefault(s)
+        return when (val decoded = LiteText.decode(s)) {
+            is Outcome.Err -> s
+            is Outcome.Ok -> decoded.value
+        }
     }
 }

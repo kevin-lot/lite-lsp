@@ -17,7 +17,7 @@ class KeptValueTest {
     @Test
     fun `a found value is kept`() {
         val kept = KeptValue<String>()
-        kept.get { "first" }
+        assertEquals("first", kept.get { "first" })
         assertEquals("first", kept.get { error("it must not search again") })
     }
 
@@ -27,7 +27,7 @@ class KeptValueTest {
         val searches = AtomicInteger()
         val threads = (1..2).map {
             thread {
-                kept.get {
+                val _ = kept.get {
                     searches.incrementAndGet()
                     Thread.sleep(200)
                     "found"

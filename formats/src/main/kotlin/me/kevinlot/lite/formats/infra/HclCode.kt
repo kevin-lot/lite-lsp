@@ -70,6 +70,7 @@ private fun heredocBody(
     return at until (terminator?.let { lineEnd(it, text) } ?: text.length)
 }
 
+@IgnorableReturnValue
 private tailrec fun scanCode(
     at: Int,
     depth: Int,
@@ -98,6 +99,7 @@ private tailrec fun scanCode(
 }
 
 // The text is non-code, each `${expr}` and `%{directive}` in it is code. A here-document ends at `limit`, a string at its quote.
+@IgnorableReturnValue
 private tailrec fun templateEnd(
     at: Int,
     chunkStart: Int,

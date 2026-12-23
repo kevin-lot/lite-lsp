@@ -404,7 +404,7 @@ class GroovyType(
         }
 
     override fun getReference(): PsiReference? {
-        nameElement ?: return null
+        if (nameElement == null) return null
         return when (role) {
             Role.TYPE -> GroovyTypeReference(this)
             Role.IMPORT -> GroovyImportReference(this)

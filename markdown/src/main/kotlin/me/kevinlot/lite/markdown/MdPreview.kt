@@ -35,6 +35,7 @@ import java.awt.Color
 import java.awt.Font
 import java.awt.Toolkit
 import java.awt.event.KeyEvent
+import java.io.IOException
 import java.io.StringReader
 import java.net.URI
 import javax.swing.Icon
@@ -44,6 +45,7 @@ import javax.swing.JPanel
 import javax.swing.KeyStroke
 import javax.swing.SwingUtilities
 import javax.swing.event.HyperlinkEvent
+import javax.swing.text.BadLocationException
 import javax.swing.text.Document as SwingDocument
 import javax.swing.text.EditorKit
 import javax.swing.text.StyleConstants
@@ -51,8 +53,11 @@ import javax.swing.text.html.HTML
 import javax.swing.text.html.HTMLEditorKit
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import me.kevinlot.lite.core.Failure
 import me.kevinlot.lite.core.LitePreviewEditor
 import me.kevinlot.lite.core.LiteSplitEditorProvider
+import me.kevinlot.lite.core.LiteText
+import me.kevinlot.lite.core.Outcome
 import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
@@ -61,6 +66,19 @@ import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.html.GeneratingProvider
 import org.intellij.markdown.html.HtmlGenerator
 import org.intellij.markdown.parser.LinkMap
+
+/** Why the preview cannot show a page. */
+sealed interface MdFailure : Failure {
+    data class FillPage(
+        val cause: String,
+    ) : MdFailure {
+        override val message = cause
+    }
+
+    data object NestedTooDeeply : MdFailure {
+        override val message = "the text is nested too deeply"
+    }
+}
 
 /** A page to show: its [html], and the [diagrams] that it refers to. */
 class MdPage(
@@ -196,7 +214,10 @@ class MdPreviewEditor(
             pane.scrollToReference(anchor)
             return
         }
-        val uri = runCatching { URI(href) }.getOrNull() ?: return
+        val uri = when (val parsed = LiteText.uri(href)) {
+            is Outcome.Err -> return
+            is Outcome.Ok -> parsed.value
+        }
         val scheme = uri
             .scheme
             ?.lowercase()
@@ -261,10 +282,12 @@ object MdHtml {
         html: String,
         images: MdImages,
     ): SwingDocument {
-        val read = runCatching { fill(kit, html, images) }
-        return read.getOrElse {
-            val message = StringUtil.escapeXmlEntities(it.toString())
-            fill(kit, "<html><body><p>The preview failed: $message</p></body></html>", images)
+        return when (val filled = tryFill(kit, html, images)) {
+            is Outcome.Err -> {
+                val message = StringUtil.escapeXmlEntities(filled.failure.message)
+                fill(kit, "<html><body><p>The preview failed: $message</p></body></html>", images)
+            }
+            is Outcome.Ok -> filled.value
         }
     }
 
@@ -296,11 +319,9 @@ object MdHtml {
         val front = FRONT_MATTER.find(markdown)
         val full = front?.let { "```yaml\n${it.groupValues[1]}\n```\n" + markdown.substring(it.range.last + 1) } ?: markdown
         val flavour = GFMFlavourDescriptor()
-        // the parser calls itself for each level: the bounds keep it far from the end of the stack
-        val bounded = try {
-            MdBounds.parse(full, flavour)
-        } catch (_: StackOverflowError) {
-            return "<html><body><p>The preview failed: the text is nested too deeply.</p></body></html>"
+        val bounded = when (val parsed = parse(full, flavour)) {
+            is Outcome.Err -> return "<html><body><p>The preview failed: the text is nested too deeply.</p></body></html>"
+            is Outcome.Ok -> parsed.value
         }
         val text = bounded.text
         val tree = bounded.tree
@@ -368,6 +389,19 @@ object MdHtml {
 
     private fun hex(c: Color) = "#" + ColorUtil.toHex(c)
 
+    // The parser calls itself for each level: the bounds keep it far from the end of the stack, and this catch is a second wall
+    @Suppress("hardening:catch_only_exception")
+    private fun parse(
+        markdown: String,
+        flavour: GFMFlavourDescriptor,
+    ): Outcome<MdBounded, MdFailure> {
+        return try {
+            Outcome.Ok(MdBounds.parse(markdown, flavour))
+        } catch (_: StackOverflowError) {
+            Outcome.Err(MdFailure.NestedTooDeeply)
+        }
+    }
+
     /** What Swing's HTML 3.2 cannot show as is: anchors on headers, task boxes, remote and SVG images, table borders. */
     private fun polish(html: String): String {
         val numbers = Md.AnchorNumbers()
@@ -409,6 +443,27 @@ object MdHtml {
             }
             .replace("<table>", "<table cellspacing=\"0\" cellpadding=\"5\">")
             .replace(STRUCK) { "<strike>${it.groupValues[1]}</strike>" }
+    }
+
+    /** [fill] for the [html] of a user. */
+    // Swing tells a page that it cannot read with any runtime error, and calls itself for each level
+    @Suppress("hardening:catch_only_exception")
+    private fun tryFill(
+        kit: EditorKit,
+        html: String,
+        images: MdImages,
+    ): Outcome<SwingDocument, MdFailure> {
+        return try {
+            Outcome.Ok(fill(kit, html, images))
+        } catch (e: BadLocationException) {
+            Outcome.Err(MdFailure.FillPage(e.toString()))
+        } catch (e: IOException) {
+            Outcome.Err(MdFailure.FillPage(e.toString()))
+        } catch (e: RuntimeException) {
+            Outcome.Err(MdFailure.FillPage(e.toString()))
+        } catch (e: StackOverflowError) {
+            Outcome.Err(MdFailure.FillPage(e.toString()))
+        }
     }
 
     /** ```lang blocks: tokens of the Lite (or platform) lexer of that language, in the editor's colors. */

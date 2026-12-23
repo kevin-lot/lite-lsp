@@ -36,7 +36,7 @@ class LiteRainbowAnnotator : Annotator {
         val closing = pairs
             .map { it.rightBraceType }
             .toSet()
-        leaves(element.node).fold(
+        val _ = leaves(element.node).fold(
             0,
         ) { depth, leaf ->
             val next = when (leaf.elementType) {

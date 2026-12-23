@@ -1,7 +1,6 @@
 package me.kevinlot.lite.rust.cargo
 
 import com.google.gson.JsonObject
-import com.google.gson.JsonParser
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.configurations.PathEnvironmentVariableUtil
 import com.intellij.ide.trustedProjects.TrustedProjects
@@ -29,7 +28,10 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import me.kevinlot.lite.core.KeptValue
 import me.kevinlot.lite.core.LiteEnvironments
+import me.kevinlot.lite.core.LiteFailure
 import me.kevinlot.lite.core.LiteLibrary
+import me.kevinlot.lite.core.LiteText
+import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.ProjectLayout
 import me.kevinlot.lite.core.runTool
 import me.kevinlot.lite.rust.resolve.RsLibraryOracle
@@ -112,11 +114,11 @@ class CargoProjects(
         fun parseMetadata(
             json: String,
             stdlibDir: String?,
-        ): CargoWorkspace {
-            val root = JsonParser
-                .parseString(json)
-                .asJsonObject
-            return parseMetadata(root, stdlibDir)
+        ): Outcome<CargoWorkspace, LiteFailure> {
+            return when (val root = LiteText.json(json)) {
+                is Outcome.Err -> root
+                is Outcome.Ok -> Outcome.Ok(parseMetadata(root.value, stdlibDir))
+            }
         }
 
         fun scopeOf(e: PsiElement) = LAYOUT.scopeOf(e, SCOPE, RsLibraryOracle)
@@ -186,8 +188,8 @@ class CargoProjects(
                 .associateBy { it.id }
 
             val depsByPkg = mutableMapOf<String, Map<String, String>>()
-            root
-                .getAsJsonObject("resolve")
+            // null after `--no-deps`
+            (root.get("resolve") as? JsonObject)
                 ?.getAsJsonArray("nodes")
                 ?.forEach { n ->
                     val no = n.asJsonObject
@@ -286,19 +288,26 @@ class CargoProjects(
     }
 
     /** Runs `cargo metadata` in the folder of the manifest [key]. */
-    override fun read(key: String): CargoWorkspace? {
+    override fun read(key: String): Outcome<CargoWorkspace?, LiteFailure> {
         if (!File(key).isFile) {
             members -= key
             workspaceRoots -= key
             drop(key)
-            return null
+            return Outcome.Ok(null)
         }
         if (!TrustedProjects.isProjectTrusted(project)) {
             waitForTrust(key)
-            return null
+            return Outcome.Ok(null)
         }
         val dir = File(key).parent
-        val json = runCargoMetadata(dir)?.let { JsonParser.parseString(it).asJsonObject } ?: return null
+        val metadata = when (val run = runCargoMetadata(dir)) {
+            is Outcome.Err -> return run
+            is Outcome.Ok -> run.value ?: return Outcome.Ok(null)
+        }
+        val json = when (val root = LiteText.json(metadata)) {
+            is Outcome.Err -> return root
+            is Outcome.Ok -> root.value
+        }
         // after cargo: its longer time limit lets rustup install the toolchain
         val stdlibDir = stdlib.get { sysrootLibrary(dir) }
         val ws = parseMetadata(json, stdlibDir)
@@ -312,7 +321,7 @@ class CargoProjects(
             .crates
             .count { it.isMember }
         LOG.info("lite: loaded $key: $crates crates, ${ws.packageDirs.size} dependencies, std=${stdlibDir != null}")
-        return ws
+        return Outcome.Ok(ws)
     }
 
     /** A member that is gone has no key of its own: the workspaces that cover it are read again. */
@@ -387,11 +396,12 @@ class CargoProjects(
             ?.takeIf { it.isFile }
     }
 
-    private fun runCargoMetadata(dir: String): String? {
+    /** The output of `cargo metadata`; null when no cargo is found, or when each form of the command fails. */
+    private fun runCargoMetadata(dir: String): Outcome<String?, LiteFailure> {
         val cargo = findTool("cargo")
         if (cargo == null) {
             if (cargoMissing.compareAndSet(false, true)) LOG.warn("lite: cargo not found (PATH, \$CARGO_HOME/bin, ~/.cargo/bin)")
-            return null
+            return Outcome.Ok(null)
         }
         // `--locked` first: never rewrite the user's Cargo.lock; without it only if the lock is stale.
         val attempts = listOf(
@@ -403,13 +413,16 @@ class CargoProjects(
             val cmd = GeneralCommandLine(listOf(cargo) + args)
                 .withWorkDirectory(dir)
                 .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
-            val out = runTool(cmd, 120_000)
-            if (out.exitCode == 0) return out.stdout
+            val out = when (val run = runTool(cmd, 120_000)) {
+                is Outcome.Err -> return run
+                is Outcome.Ok -> run.value
+            }
+            if (out.exitCode == 0) return Outcome.Ok(out.stdout)
             val command = args.joinToString(" ")
             val error = withoutCredentials(out.stderr).take(500)
             LOG.info("lite: cargo $command failed: $error")
         }
-        return null
+        return Outcome.Ok(null)
     }
 
     private fun sysrootLibrary(dir: String): String? {
@@ -417,7 +430,13 @@ class CargoProjects(
         val cmd = GeneralCommandLine(rustc, "--print", "sysroot")
             .withWorkDirectory(dir)
             .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
-        val out = runTool(cmd, 30_000)
+        val out = when (val run = runTool(cmd, 30_000)) {
+            is Outcome.Err -> {
+                LOG.warn("lite: no standard library: ${run.failure.message}")
+                return null
+            }
+            is Outcome.Ok -> run.value
+        }
         if (out.exitCode != 0) return null
         val sysroot = out
             .stdout

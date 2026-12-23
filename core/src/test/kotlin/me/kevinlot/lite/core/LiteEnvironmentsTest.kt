@@ -28,11 +28,11 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
             .virtualFile
         subject.ensureLoadedFor(file)
         val before = subject.modificationTracker.modificationCount
-        subject.answer = { subject.dropForTest(it) }
+        subject.answer = { Outcome.Ok(subject.dropForTest(it)) }
         subject.reload(listOf(file.path))
         assertEmpty(subject.states.keys)
         assertTrue(subject.modificationTracker.modificationCount > before)
-        subject.answer = { "back" }
+        subject.answer = { Outcome.Ok("back") }
         subject.reload(listOf(file.path))
         assertEquals(mapOf(file.path to "back"), subject.states)
     }
@@ -47,7 +47,7 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
             .configureByText("b.txt", "")
             .virtualFile
         subject.ensureLoadedFor(covered)
-        subject.answer = { subject.dropForTest(it) }
+        subject.answer = { Outcome.Ok(subject.dropForTest(it)) }
         subject.reload(listOf(covered.path))
         assertEquals(listOf(covered.path, covered.path, open.path), subject.reads)
     }
@@ -103,10 +103,10 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
             .virtualFile
         // the first load forgets its key, as a load that waits for the user does, and a file opens before it ends
         subject.answer = { key ->
-            subject.answer = { "second" }
+            subject.answer = { Outcome.Ok("second") }
             subject.forgetForTest(key)
             subject.ensureLoadedFor(file)
-            null
+            Outcome.Ok(null)
         }
         subject.ensureLoadedFor(file)
         assertEquals(mapOf(file.path to "second"), subject.states)
@@ -119,14 +119,14 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
             .configureByText("a.txt", "")
             .virtualFile
         subject.ensureLoadedFor(file)
-        subject.answer = { null }
+        subject.answer = { Outcome.Ok(null) }
         subject.reload(listOf(file.path))
         assertEquals(mapOf(file.path to "state of ${file.path}"), subject.states)
-        subject.answer = { error("a broken manifest") }
+        subject.answer = { Outcome.Err(LiteFailure.ParseJson("a broken manifest")) }
         subject.reload(listOf(file.path))
         subject.ensureLoadedFor(file)
         assertEquals(mapOf(file.path to "state of ${file.path}"), subject.states)
-        subject.answer = { "new" }
+        subject.answer = { Outcome.Ok("new") }
         subject.reload(listOf(file.path))
         assertEquals(mapOf(file.path to "new"), subject.states)
         subject.ensureLoadedFor(file)
@@ -139,9 +139,9 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         val file = myFixture
             .configureByText("a.txt", "")
             .virtualFile
-        subject.answer = { null }
+        subject.answer = { Outcome.Ok(null) }
         subject.ensureLoadedFor(file)
-        subject.answer = { "now" }
+        subject.answer = { Outcome.Ok("now") }
         subject.ensureLoadedFor(file)
         subject.ensureLoadedFor(file)
         assertEquals(mapOf(file.path to "now"), subject.states)
@@ -186,7 +186,7 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         { it.run() },
     ) {
         val reads = mutableListOf<String>()
-        var answer: (String) -> String? = { "state of $it" }
+        var answer: (String) -> Outcome<String?, LiteFailure> = { Outcome.Ok("state of $it") }
         var changes = true
 
         val states: Map<String, String>
@@ -203,7 +203,7 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
 
         override fun libraryRoots(): List<VirtualFile> = emptyList()
 
-        override fun read(key: String): String? {
+        override fun read(key: String): Outcome<String?, LiteFailure> {
             reads += key
             return answer(key)
         }

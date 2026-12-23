@@ -16,6 +16,7 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import java.util.TreeSet
+import java.util.regex.PatternSyntaxException
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Format
@@ -253,6 +254,9 @@ object Gherkin : Format(
 object StepDefinitions {
     private const val MAX_FILES = 2000
 
+    /** A longer pattern is no step: the regex compiler calls itself for each group, and a file of the project can hold thousands. */
+    private const val MAX_PATTERN = 1000
+
     private const val STRING = (
         """"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"|'[^'\\\n]*+(?:\\.[^'\\\n]*+)*+'|`[^`\n]*+`|"""
         + """/[^/\\\n]*+(?:\\.[^/\\\n]*+)*+/"""
@@ -338,20 +342,19 @@ object StepDefinitions {
             .value
             .substring(1, literal.value.length - 1)
         val content = written.takeIf { raw } ?: written.replace("\\\\", "\\").replace("\\\"", "\"")
+        if (content.length > MAX_PATTERN) return null
         val offset = literal.range.first + 1
         val regular = literal.value.startsWith("/")
             || introducer.startsWith("regex")
             || introducer.contains(".re")
             || content.startsWith("^")
             || content.endsWith("$")
-        if (regular) {
-            return runCatching { Regex(content) }
-                .getOrNull()
-                ?.let { pattern -> StepDefinition(file, offset, written.length) { pattern.containsMatchIn(it) } }
+        val pattern = try {
+            if (regular) Regex(content) else expression(content)
+        } catch (_: PatternSyntaxException) {
+            return null
         }
-        return runCatching { expression(content) }
-            .getOrNull()
-            ?.let { pattern -> StepDefinition(file, offset, written.length) { pattern.matches(it) } }
+        return StepDefinition(file, offset, written.length) { if (regular) pattern.containsMatchIn(it) else pattern.matches(it) }
     }
 
     /** A Cucumber expression (`{string}`, `{int}`, `cucumber(s)`, `cat/dog`) or a `parse` format (`{name:d}`) as a regular expression. */

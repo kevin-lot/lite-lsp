@@ -11,7 +11,7 @@ import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.util.IncorrectOperationException
+import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.qml.parser.QmlElementTypes as Q
 import me.kevinlot.lite.qml.resolve.QmlPropertyReference
 import me.kevinlot.lite.qml.resolve.QmlResolver
@@ -125,7 +125,7 @@ class QmlNamed(
     override fun hostType(): TsTy = QmlTypes.ofDeclaration(this)
 
     override fun setName(name: String): PsiElement {
-        val identifier = nameIdentifier ?: throw IncorrectOperationException("No name")
+        val identifier = nameIdentifier ?: incorrectOperation("No name")
         val renamed = TsPsiFactory(project).identifier(name)
         identifier.replace(renamed)
         return this

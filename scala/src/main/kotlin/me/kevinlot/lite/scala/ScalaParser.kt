@@ -167,6 +167,7 @@ class ScalaParser : LiteParser(
         }
     }
 
+    @IgnorableReturnValue
     private fun annotatedType(): Boolean {
         if (!simpleType()) return false
         if (eatOp(CAPTURES) && at(T.LBRACE) && !onNewLine()) skipGroup()
@@ -486,6 +487,7 @@ class ScalaParser : LiteParser(
         }
     }
 
+    @IgnorableReturnValue
     private fun compoundType(): Boolean {
         val m = mark()
         if (!annotatedType()) {
@@ -528,7 +530,7 @@ class ScalaParser : LiteParser(
         inCondition = true
         if (at in EXPR_STARTS) expr()
         inCondition = outer
-        close()
+        val _ = close()
     }
 
     private fun definition() {
@@ -570,6 +572,7 @@ class ScalaParser : LiteParser(
         m.done(E.DO_WHILE)
     }
 
+    @IgnorableReturnValue
     private fun eatFunctionArrow(): Boolean {
         if (eat(T.ARROW)) return true
         if (!atOp("?=>") && !atOp("=>>")) return false
@@ -1401,6 +1404,7 @@ class ScalaParser : LiteParser(
         }
     }
 
+    @IgnorableReturnValue
     private fun simpleType(): Boolean {
         val m = mark()
         when {
@@ -1550,6 +1554,7 @@ class ScalaParser : LiteParser(
     }
 
     /** Any type; false (nothing consumed) when no type is there. */
+    @IgnorableReturnValue
     private fun type(): Boolean {
         if (tooDeep()) return true
         depth++
@@ -1608,7 +1613,7 @@ class ScalaParser : LiteParser(
     }
 
     private fun typeList(close: IElementType) {
-        grouped {
+        val _ = grouped {
             typeGroups++
             commaSeparated(close) {
                 if (at(T.IDENT) && la(1) == T.COLON) {

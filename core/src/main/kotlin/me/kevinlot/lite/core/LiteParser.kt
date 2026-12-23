@@ -80,18 +80,21 @@ abstract class LiteParser(
         }
     }
 
+    @IgnorableReturnValue
     protected open fun eat(type: IElementType): Boolean {
         if (b.tokenType != type) return false
         advance()
         return true
     }
 
+    @IgnorableReturnValue
     protected fun eatWord(word: String): Boolean {
         if (!atWord(word)) return false
         soft()
         return true
     }
 
+    @IgnorableReturnValue
     protected fun expect(
         type: IElementType,
         what: String,
