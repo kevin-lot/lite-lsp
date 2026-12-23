@@ -351,7 +351,10 @@ class CargoProjects(
     }
 
     override fun updated(): Boolean {
-        val parts = loaded.values
+        // a crate can be in two states: the one that has its dependencies wins
+        val parts = loaded
+            .values
+            .sortedByDescending { it.hasGraph }
         val crates = parts
             .flatMap { it.crates }
             .distinctBy { it.rootUrl }

@@ -149,6 +149,36 @@ class RsCargoTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `a workspace without dependencies does not hide one that has them`() {
+        val cargo = CargoProjects.getInstance(project)
+        val field = LiteEnvironments::class
+            .java
+            .getDeclaredField("loaded")
+            .apply { isAccessible = true }
+
+        @Suppress("UNCHECKED_CAST")
+        val loaded = field.get(cargo) as MutableMap<String, CargoWorkspace>
+        val updated = CargoProjects::class
+            .java
+            .getDeclaredMethod("updated")
+            .apply { isAccessible = true }
+        val whole = CrateInfo("app", "file:///w/src/lib.rs", mapOf("dep" to "file:///dep/src/lib.rs"), "2021", true)
+        val graph = CargoWorkspace(listOf(whole), emptyList(), null)
+        val bare = CargoWorkspace(listOf(whole.copy(dependencies = emptyMap())), emptyList(), null, hasGraph = false)
+        try {
+            // the two orders of the map
+            for ((first, second) in mapOf(graph to bare, bare to graph)) {
+                loaded["/a"] = first
+                loaded["/b"] = second
+                updated.invoke(cargo)
+                assertEquals(listOf(whole), cargo.workspace.crates)
+            }
+        } finally {
+            loaded.clear()
+        }
+    }
+
+    @Test
     fun `dependency is renamed with underscores`() {
         val t = setup("use my_dep::model::<ref>Thing; fn main() {}")
         assertTarget(t, "registry/my-dep/src/model.rs", "Thing")
