@@ -8,6 +8,7 @@ import kotlin.system.measureTimeMillis
 import me.kevinlot.lite.core.parses
 import me.kevinlot.lite.python.psi.PyClass
 import me.kevinlot.lite.python.psi.PyFunction
+import me.kevinlot.lite.python.psi.PyImportElement
 import me.kevinlot.lite.python.psi.PyNamedDecl
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,6 +22,15 @@ class PyParserTest : PyTestCase() {
         val file = broken("def f(a, b:\n    x = (1,\n\nclass B:\n    def g(self): return )\n    y = 2\n\nz = [\nimport a\ndef h(): pass\n")
         assertEquals("[f, B, g, h]", functionsAndClasses(file))
         assertEquals("[f, a, b, B, g, self, y, z, a, h]", names(file))
+    }
+
+    @Test
+    fun `an unfinished line does not take the next one`() {
+        val file = broken("from a\nimport os\nfor x\nin_ = 1\n")
+        val imports = PsiTreeUtil.findChildrenOfType(file, PyImportElement::class.java)
+        assertEquals(listOf("IMPORT_STATEMENT"), imports.map { it.parent.node.elementType.toString() })
+        assertEquals("[os, x, in_]", names(file))
+        assertEquals("[x]", names(parses("type\nx = 1\nlazy\nimport_ == 1\n")))
     }
 
     @Test
@@ -51,6 +61,16 @@ class PyParserTest : PyTestCase() {
     }
 
     @Test
+    fun `an underscore is a wildcard only when it stands alone`() {
+        assertEquals("[a]", names(parses("match x:\n case _.RED | _(a): pass\n case [_, *_]: pass\n case _: pass\n")))
+    }
+
+    @Test
+    fun `deep nesting that Python accepts`() {
+        parses("x = " + "[".repeat(150) + "]".repeat(150) + "\n")
+    }
+
+    @Test
     fun `expressions`() {
         parses(
             """
@@ -58,7 +78,7 @@ class PyParserTest : PyTestCase() {
             b = [i for i in x if i if not j], {i for i, in x}, {k: v for k, v in x}, (i async for i in x)
             c = {}, {1}, {1, *a}, {1: 2, **a}, (), (1,), [*a, *b], [*a for a in b], {**a for a in b}
             d = x[1], x[1:2], x[::2], x[1:, ...], x[*a], x[a := 1]
-            e = f(a, *b, c=1, **d), f(i for i in x), f(a)(b).c[d]
+            e = f(a, *b, c=1, **d), f(i for i in x), f(a)(b).c[d], f(*a or b, *a if b else c, **d or {})
             g = lambda: 0, lambda a, *b, c=1, **d: (yield), lambda *, a: a, lambda a, /: a
             h = 'a' "b" f'{c!r:>{w}} {x = }' rb'd'
             i = a @ b // c % d << 2 >> 1 & 3 | 4 ^ ~5

@@ -80,7 +80,7 @@ abstract class LiteParser(
         }
     }
 
-    protected fun eat(type: IElementType): Boolean {
+    protected open fun eat(type: IElementType): Boolean {
         if (b.tokenType != type) return false
         advance()
         return true

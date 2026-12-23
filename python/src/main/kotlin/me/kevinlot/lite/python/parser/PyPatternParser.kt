@@ -61,9 +61,9 @@ abstract class PyPatternParser : PyExpressionParser() {
                 advance()
                 required { simple() }
             }
+            at(T.IDENTIFIER) && (la(1) == T.DOT || la(1) == T.LPAR) -> classOrValue()
             atWord("_") -> advance()
-            at(T.IDENTIFIER) && la(1) != T.DOT && la(1) != T.LPAR -> leaf(E.TARGET_EXPRESSION)
-            at(T.IDENTIFIER) -> classOrValue()
+            at(T.IDENTIFIER) -> leaf(E.TARGET_EXPRESSION)
             atAny(NUMBER_STARTS) -> return binary(SUM)
             at(T.LPAR) -> bracketed(T.RPAR) { pattern() }
             at(T.LBRACKET) -> bracketed(T.RBRACKET) { pattern() }

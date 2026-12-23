@@ -57,6 +57,7 @@ class PyLexerTest : UsefulTestCase() {
             assertEquals(it, "NUMBER", types(it))
         }
         assertEquals("NUMBER . IDENTIFIER", types("1..real"))
+        assertEquals("NUMBER OR_KEYWORD WHITE_SPACE IDENTIFIER", types("0or a"))
         assertEquals("NUMBER WHITE_SPACE IF_KEYWORD", types("1 if"))
     }
 

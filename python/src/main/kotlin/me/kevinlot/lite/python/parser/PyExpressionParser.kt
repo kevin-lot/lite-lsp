@@ -10,6 +10,7 @@ import me.kevinlot.lite.python.parser.PyElementTypes as E
 abstract class PyExpressionParser : LiteParser(
     comments = T.TRIVIA,
     lineJoin = T.LINE_JOIN,
+    maxDepth = 500, // two or three levels for each bracket, and Python accepts 200 brackets
     name = T.IDENTIFIER,
     softKeyword = T.SOFT_KEYWORD,
 ) {
@@ -48,6 +49,9 @@ abstract class PyExpressionParser : LiteParser(
 
     /** The first token of the statement is on a new line, and does not end it. */
     private var statementStart = 0
+
+    /** A token on the next line is not a part of this statement. */
+    final override fun eat(type: IElementType): Boolean = (type == T.SEMICOLON || !ended()) && super.eat(type)
 
     /** `: T` or `-> T`. */
     protected fun annotation() {
@@ -129,7 +133,7 @@ abstract class PyExpressionParser : LiteParser(
     protected fun expressionList(): Boolean = if (at(T.kw("yield"))) yieldExpression() else tuple { item() }
 
     protected fun identifier() {
-        if (ended() || !eat(T.IDENTIFIER)) b.error("Identifier expected")
+        if (!eat(T.IDENTIFIER)) b.error("Identifier expected")
     }
 
     /** Reads the opening bracket, [content], and [close]. False when something else is before [close]. */
@@ -244,7 +248,7 @@ abstract class PyExpressionParser : LiteParser(
             advance()
             required { disjunction() }
             when {
-                !ended() && eat(T.kw("else")) -> required { test() }
+                eat(T.kw("else")) -> required { test() }
                 else -> b.error("'else' expected")
             }
             m.done(E.CONDITIONAL_EXPRESSION)
@@ -263,7 +267,7 @@ abstract class PyExpressionParser : LiteParser(
             m.drop()
             return true
         }
-        while (!ended() && eat(T.COMMA)) {
+        while (eat(T.COMMA)) {
             if (ended() || !item()) break
         }
         m.done(E.TUPLE_EXPRESSION)
@@ -279,7 +283,7 @@ abstract class PyExpressionParser : LiteParser(
             m.done(E.KEYWORD_ARGUMENT)
             return true
         }
-        val found = item()
+        val found = if (atAny(STARS)) starredArgument() else item()
         if (!found || !atComprehension()) {
             m.drop()
             return found
@@ -331,7 +335,7 @@ abstract class PyExpressionParser : LiteParser(
             required { targets() }
             expect(T.kw("in"), "'in'")
             required { disjunction() }
-            while (!ended() && eat(T.kw("if"))) required { disjunction() }
+            while (eat(T.kw("if"))) required { disjunction() }
         }
     }
 
@@ -527,6 +531,12 @@ abstract class PyExpressionParser : LiteParser(
             }
             else -> return strings()
         }
+        return true
+    }
+
+    /** `*a or b`: in a call, the star applies to a full expression. */
+    private fun starredArgument(): Boolean {
+        starred { required { test() } }
         return true
     }
 

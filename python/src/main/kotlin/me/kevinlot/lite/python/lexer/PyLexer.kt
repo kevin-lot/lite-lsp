@@ -109,10 +109,12 @@ class PyLexer : LiteLexer() {
 
     private fun number(): IElementType {
         val radix = ch(1).lowercaseChar()
+        val isDigit = { c: Char -> c.isDigit() || (radix == 'x' && c.lowercaseChar() in 'a'..'f') }
         when {
-            ch() == '0' && radix in "box" -> {
+            // `0or a` is a number and a keyword
+            ch() == '0' && radix in "box" && isDigit(if (ch(2) == '_') ch(3) else ch(2)) -> {
                 pos += 2
-                digits { it.isDigit() || (radix == 'x' && it.lowercaseChar() in 'a'..'f') }
+                digits(isDigit)
             }
             else -> decimal()
         }

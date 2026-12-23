@@ -37,6 +37,8 @@ open class PyFileType(
                 ?.groupValues
                 ?.get(1)
                 ?: return null
+            // the usual name in Python, which Java does not know
+            if (name.equals("latin-1", ignoreCase = true)) return Charsets.ISO_8859_1
             return CharsetToolkit.forName(name)
         }
     }

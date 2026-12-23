@@ -49,7 +49,7 @@ class PyParser : PyPatternParser() {
         val isAnnotated = at(T.COLON) && !ended()
         if (isAnnotated) annotation()
         var isAssigned = false
-        while (!ended() && eat(T.EQ)) {
+        while (eat(T.EQ)) {
             isAssigned = true
             assignedValue()
         }
@@ -145,6 +145,7 @@ class PyParser : PyPatternParser() {
             skipTo()
         }
         list.done(E.DECORATOR_LIST)
+        startStatement()
         if (!declaration(m, column)) {
             b.error("'def' or 'class' expected")
             m.drop()
@@ -187,7 +188,7 @@ class PyParser : PyPatternParser() {
             m.drop()
             return false
         }
-        if (!ended() && eat(T.kw("as"))) required { target() }
+        if (eat(T.kw("as"))) required { target() }
         m.done(E.IMPORT_ELEMENT)
         return true
     }
@@ -209,11 +210,13 @@ class PyParser : PyPatternParser() {
             else -> {
                 do {
                     required { importElement() }
-                } while (!ended() && eat(T.COMMA))
+                } while (eat(T.COMMA))
             }
         }
         m.done(if (isFrom) E.FROM_IMPORT_STATEMENT else E.IMPORT_STATEMENT)
     }
+
+    private fun isLazyImport(): Boolean = atWord("lazy") && !lineEndsAfter(0) && la(1).let { it != null && it in IMPORTS }
 
     /** `match` is a name, unless a subject and a `:` follow it at the end of the line. */
     private fun isMatch(): Boolean {
@@ -226,7 +229,10 @@ class PyParser : PyPatternParser() {
     }
 
     /** `type A = …`, `type A[T] = …` */
-    private fun isTypeAlias(): Boolean = atWord("type") && la(1) == T.IDENTIFIER && la(2).let { it == T.EQ || it == T.LBRACKET }
+    private fun isTypeAlias(): Boolean {
+        if (!atWord("type") || lineEndsAfter(0)) return false
+        return la(1) == T.IDENTIFIER && la(2).let { it == T.EQ || it == T.LBRACKET }
+    }
 
     private fun keywordStatement(column: Int) {
         val m = mark()
@@ -287,13 +293,13 @@ class PyParser : PyPatternParser() {
             T.kw("assert"),
             T.kw("del") -> {
                 if (!ended()) expressionList()
-                if (!ended() && eat(T.kw("from"))) required { test() }
+                if (eat(T.kw("from"))) required { test() }
             }
             T.kw("global"),
             T.kw("nonlocal") -> {
                 do {
                     required { target() }
-                } while (!ended() && eat(T.COMMA))
+                } while (eat(T.COMMA))
             }
         }
         m.done(E.STATEMENT)
@@ -305,7 +311,7 @@ class PyParser : PyPatternParser() {
             val column = column()
             when {
                 at(T.AT) -> decorated(column)
-                atAny(IMPORTS) || (atWord("lazy") && la(1).let { it != null && it in IMPORTS }) -> importStatement()
+                atAny(IMPORTS) || isLazyImport() -> importStatement()
                 isMatch() -> compound { matchStatement(column) }
                 isTypeAlias() -> typeAlias()
                 else -> keywordStatement(column)
@@ -317,7 +323,7 @@ class PyParser : PyPatternParser() {
 
     /** `:` and the statements on the same line, or the lines that are more to the right than [column]. */
     private fun suite(column: Int) {
-        if (ended() || !eat(T.COLON)) {
+        if (!eat(T.COLON)) {
             skipTo(T.COLON)
             expect(T.COLON, "':'")
         }
@@ -362,7 +368,7 @@ class PyParser : PyPatternParser() {
             m.drop()
             return false
         }
-        if (!ended() && eat(T.kw("as"))) required { target() }
+        if (eat(T.kw("as"))) required { target() }
         m.done(E.WITH_ITEM)
         return true
     }
@@ -378,7 +384,7 @@ class PyParser : PyPatternParser() {
                 m.rollbackTo()
                 do {
                     required { withItem() }
-                } while (!ended() && eat(T.COMMA))
+                } while (eat(T.COMMA))
             }
         }
         suite(column)
