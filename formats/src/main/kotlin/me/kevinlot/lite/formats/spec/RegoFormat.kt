@@ -22,6 +22,7 @@ import me.kevinlot.lite.formats.Offsets
 import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
+import me.kevinlot.lite.formats.TextSpan
 import me.kevinlot.lite.formats.range
 
 /**
@@ -108,7 +109,7 @@ object Rego : Format(
                 .findAll(text)
                 .filter { it.range.first !in dead }
                 .toList()
-            val aliases = imports.associate { alias(it).second to it.groupValues[1] }
+            val aliases = imports.associate { alias(it).text to it.groupValues[1] }
 
             val firstColumn = FIRST_COLUMN
                 .findAll(text)
@@ -118,9 +119,9 @@ object Rego : Format(
             val statements = firstColumn.mapIndexedNotNull { index, name ->
                 Statement(name, firstColumn.getOrNull(index + 1)?.range?.first ?: text.length).takeIf { name.value !in KEYWORDS }
             }
-            val definitions = statements.map { range(0, it.name.range) to "rule:$pkg.${it.name.value}" }
+            val definitions = statements.map { Decl(range(0, it.name.range), "rule:$pkg.${it.name.value}") }
             val firstDefinitions = definitions
-                .distinctBy { it.second }
+                .distinctBy { it.key }
                 .toSet()
 
             val ruleNames = statements
@@ -128,19 +129,19 @@ object Rego : Format(
                 .toSet()
             val locals = statements.associateWith { locals(it, text, dead, ruleNames) }
             val writes = locals
-                .flatMap { (statement, names) -> names.map { (range, name) -> range to "local:$name@${statement.start}" } }
-                .sortedBy { it.first.startOffset }
+                .flatMap { (statement, names) -> names.map { (range, name) -> Decl(range, "local:$name@${statement.start}") } }
+                .sortedBy { it.range.startOffset }
             val firstWrites = writes
-                .distinctBy { it.second }
+                .distinctBy { it.key }
                 .toSet()
             val taken = (writes + definitions)
-                .map { it.first.startOffset }
+                .map { it.range.startOffset }
                 .toSet()
 
             val uses = statements.flatMap { statement ->
                 val declared = locals
                     .getValue(statement)
-                    .map { it.second }
+                    .map { it.text }
                     .toSet()
                 CHAIN
                     .findAll(text.subSequence(statement.start, statement.end))
@@ -149,9 +150,10 @@ object Rego : Format(
             }
             return Links(
                 decls = (
-                    packages.takeLast(1).map { (range, key) -> Decl(range, key) }
-                    + imports.map { Decl(alias(it).first, "import:${alias(it).second}") }
-                    + (firstDefinitions + firstWrites).map { (range, key) -> Decl(range, key) }
+                    packages.takeLast(1)
+                    + imports.map { Decl(alias(it).range, "import:${alias(it).text}") }
+                    + firstDefinitions
+                    + firstWrites
                 ),
                 refs = (
                     packages.dropLast(1).map { (range, key) -> Ref(range, listOf(key)) }
@@ -196,15 +198,15 @@ object Rego : Format(
     fun packageOf(text: CharSequence): String = PACKAGE.find(text)?.groupValues?.get(1).orEmpty()
 
     /** The name an import binds: its `as` name, else the last segment of its path. */
-    private fun alias(import: MatchResult): Pair<TextRange, String> {
+    private fun alias(import: MatchResult): TextSpan {
         import
             .groups[2]
-            ?.let { return range(0, it.range) to it.value }
-        val path = import.groups[1] ?: return TextRange.EMPTY_RANGE to ""
+            ?.let { return TextSpan(range(0, it.range), it.value) }
+        val path = import.groups[1] ?: return TextSpan(TextRange.EMPTY_RANGE, "")
         val last = path
             .value
             .substringAfterLast('.')
-        return TextRange(path.range.last + 1 - last.length, path.range.last + 1) to last
+        return TextSpan(TextRange(path.range.last + 1 - last.length, path.range.last + 1), last)
     }
 
     /** `a.b.rule`: the rule of package `a.b`, else the `package a.b.rule` lines. */
@@ -222,7 +224,7 @@ object Rego : Format(
         text: CharSequence,
         dead: Offsets,
         ruleNames: Set<String>,
-    ): List<Pair<TextRange, String>> {
+    ): List<TextSpan> {
         val body = text.subSequence(statement.bodyStart, statement.end)
         val head = HEAD_NAMES.mapNotNull { it.find(body)?.groups?.get(1) }
         val written = WRITES.flatMap { pattern -> pattern.findAll(body).mapNotNull { it.groups[1] }.toList() }
@@ -238,11 +240,11 @@ object Rego : Format(
                     .filter { it.value !in RESERVED && !it.value.first().isDigit() }
                     .map { name ->
                         val start = statement.bodyStart + group.range.first + name.range.first
-                        TextRange(start, start + name.value.length) to name.value
+                        TextSpan(TextRange(start, start + name.value.length), name.value)
                     }
             }
             .filter { (range, _) -> range.startOffset !in dead }
-            .distinctBy { it.first.startOffset }
+            .distinctBy { it.range.startOffset }
     }
 
     private fun packageLines(
@@ -266,7 +268,7 @@ object Rego : Format(
         prefix: String,
         base: Int = 0,
         parent: String = "",
-    ): List<Pair<TextRange, String>> {
+    ): List<Decl> {
         val names = SEGMENT
             .findAll(path.value)
             .toList()
@@ -275,7 +277,7 @@ object Rego : Format(
             .map { index ->
                 val start = base + path.range.first + names[index].range.first
                 val key = (listOf(parent).filter { it.isNotEmpty() } + names.take(index + 1).map { it.value }).joinToString(".")
-                TextRange(start, start + names[index].value.length) to prefix + key
+                Decl(TextRange(start, start + names[index].value.length), prefix + key)
             }
     }
 
@@ -343,7 +345,7 @@ object Rego : Format(
 object RegoPackages {
     private const val MAX_FILES = 5000
 
-    private val CACHE = Key.create<ConcurrentHashMap<VirtualFile, Pair<Long, String>>>("lite.rego.packages")
+    private val CACHE = Key.create<ConcurrentHashMap<VirtualFile, Read>>("lite.rego.packages")
 
     /** The files of [pkg] holding [word], in path order. */
     fun files(
@@ -375,12 +377,18 @@ object RegoPackages {
         file: VirtualFile,
     ): String {
         val known = project.getUserData(CACHE)
-            ?: ConcurrentHashMap<VirtualFile, Pair<Long, String>>().also { project.putUserData(CACHE, it) }
+            ?: ConcurrentHashMap<VirtualFile, Read>().also { project.putUserData(CACHE, it) }
         known[file]
-            ?.takeIf { it.first == file.modificationStamp }
-            ?.let { return it.second }
+            ?.takeIf { it.stamp == file.modificationStamp }
+            ?.let { return it.pkg }
         val pkg = Rego.packageOf(LoadTextUtil.loadText(file))
-        known[file] = file.modificationStamp to pkg
+        known[file] = Read(file.modificationStamp, pkg)
         return pkg
     }
+
+    /** The package of a file when its modification stamp was [stamp]. */
+    private data class Read(
+        val stamp: Long,
+        val pkg: String,
+    )
 }

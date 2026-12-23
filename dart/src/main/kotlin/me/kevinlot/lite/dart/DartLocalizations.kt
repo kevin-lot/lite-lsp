@@ -140,7 +140,8 @@ object DartLocalizations {
             val messages = tokens
                 .zip(depths)
                 .filter { (token, depth) -> depth == 1 && token.groups[2] != null && !token.groupValues[1].startsWith("@") }
-            CachedValueProvider.Result.create(messages.groupBy({ normalized(it.first.groupValues[1]) }, { it.first.range.first + 1 }), file)
+                .map { (token, _) -> token }
+            CachedValueProvider.Result.create(messages.groupBy({ normalized(it.groupValues[1]) }, { it.range.first + 1 }), file)
         }
     }
 

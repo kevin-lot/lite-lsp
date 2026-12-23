@@ -11,7 +11,7 @@ import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.util.IncorrectOperationException
+import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.core.localUseScope
 import me.kevinlot.lite.python.PyFile
 import me.kevinlot.lite.python.PySourceFileType
@@ -80,7 +80,7 @@ open class PyNamedDecl(
     }
 
     override fun setName(name: String): PsiElement {
-        val identifier = nameIdentifier ?: throw IncorrectOperationException("No name")
+        val identifier = nameIdentifier ?: incorrectOperation("No name")
         val renamed = PyPsiFactory(project).identifier(name)
         identifier.replace(renamed)
         return this
@@ -171,7 +171,7 @@ class PyPsiFactory(
         return PsiTreeUtil
             .findChildOfType(dummy, PyFunction::class.java)
             ?.nameIdentifier
-            ?: throw IncorrectOperationException(name)
+            ?: incorrectOperation(name)
     }
 }
 

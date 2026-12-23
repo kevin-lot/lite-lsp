@@ -310,7 +310,7 @@ object QmlResolver {
                         .distinct()
                         .map { it to m }
                 }
-                .groupBy({ it.first }, { it.second })
+                .groupBy({ (name, _) -> name }, { (_, member) -> member })
         }
     }
 
@@ -371,7 +371,7 @@ object QmlResolver {
                 .findChildrenOfType(file, QmlNamed::class.java)
                 .filter { it.type == Q.INLINE_COMPONENT }
                 .mapNotNull { c -> c.name?.let { it to c } }
-                .groupBy({ it.first }, { it.second })
+                .groupBy({ (name, _) -> name }, { (_, member) -> member })
         }
     }
 

@@ -2,6 +2,8 @@ package me.kevinlot.lite.markdown
 
 import com.intellij.openapi.util.text.StringUtil
 import java.net.URI
+import me.kevinlot.lite.core.LiteText
+import me.kevinlot.lite.core.Outcome
 import org.intellij.markdown.IElementType
 import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
@@ -116,7 +118,10 @@ internal object MdHtmlFilter {
     ): String? {
         val trimmed = value.trim()
         if (trimmed.startsWith("#")) return trimmed
-        val uri = runCatching { URI(trimmed) }.getOrNull() ?: return null
+        val uri = when (val parsed = LiteText.uri(trimmed)) {
+            is Outcome.Err -> return null
+            is Outcome.Ok -> parsed.value
+        }
         val scheme = uri
             .scheme
             ?.lowercase()

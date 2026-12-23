@@ -22,6 +22,7 @@ import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.ScriptRules
 import me.kevinlot.lite.formats.Scripts
+import me.kevinlot.lite.formats.Substitution
 import me.kevinlot.lite.formats.findItem
 import me.kevinlot.lite.formats.infra.GithubActions
 import me.kevinlot.lite.formats.infra.Serverless
@@ -80,7 +81,7 @@ object Yaml : Format(
         private val shellValue = Regex("""["']?[ \t]*:[ \t]*([^\n#]*)""")
 
         /** GitHub writes the value of an expression into the script before the shell reads it. */
-        override val substitutions = listOf(Regex("""\$\{\{.*?}}""") to Scripts.PLACEHOLDER)
+        override val substitutions = listOf(Substitution(Regex("""\$\{\{.*?}}"""), Scripts.PLACEHOLDER))
 
         /** Without the indentation of the block: a here-document must find its end marker at the start of a line. */
         override fun lines(
@@ -149,7 +150,7 @@ object Yaml : Format(
             text: CharSequence,
             fileName: String,
         ): Links {
-            val (anchors, aliases) = names(text).partition { it.first == Cat.DECL }
+            val (anchors, aliases) = names(text).partition { it.cat == Cat.DECL }
             val keys = Pointers.yamlKeys(text)
             val actions = GithubActions.links(text, keys)
             // a workflow is no service: its scripts are not scanned for Serverless and CloudFormation forms
@@ -252,16 +253,22 @@ object Yaml : Format(
     private fun atNodeStart(first: String) = """$first(?<=(?:(?m:^)|[\[{,]|[:?-][ \t]|["']:|[!&][\w./:-]{0,40}[ \t])[ \t]{0,40}$first)"""
 
     /** Anchors and aliases as the lexer finds them (none in a comment, a string or a block scalar), without their sigil. */
-    private fun names(text: CharSequence): List<Pair<Cat?, TextRange>> {
+    private fun names(text: CharSequence): List<Name> {
         if ('&' !in text) return emptyList()
         val lexer = lexer()
         lexer.start(text)
         return generateSequence {
                 lexer
                     .tokenType
-                    ?.let { type -> ((type as? FmtToken)?.cat to TextRange(lexer.tokenStart + 1, lexer.tokenEnd)).also { lexer.advance() } }
+                    ?.let { type -> Name((type as? FmtToken)?.cat, TextRange(lexer.tokenStart + 1, lexer.tokenEnd)).also { lexer.advance() } }
             }
-            .filter { it.first == Cat.DECL || it.first == Cat.VARIABLE }
+            .filter { it.cat == Cat.DECL || it.cat == Cat.VARIABLE }
             .toList()
     }
+
+    /** An anchor or an alias, without its sigil. */
+    private data class Name(
+        val cat: Cat?,
+        val range: TextRange,
+    )
 }

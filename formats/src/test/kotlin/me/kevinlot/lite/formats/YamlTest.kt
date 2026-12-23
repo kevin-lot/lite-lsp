@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats
 
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.formats.config.Yaml
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,8 +18,8 @@ class YamlTest : FmtTestCase() {
 
     @Test
     fun `alias after a tag and in a flow sequence`() {
-        check("a.yml" to "base: !!map &<def>d\n  a: 1\nuse: *<ref>d\n")
-        check("b.yml" to "a: &<def>x 1\nb: [1, *<ref>x]\n")
+        check(TestFile("a.yml", "base: !!map &<def>d\n  a: 1\nuse: *<ref>d\n"))
+        check(TestFile("b.yml", "a: &<def>x 1\nb: [1, *<ref>x]\n"))
     }
 
     @Test
@@ -35,10 +36,8 @@ class YamlTest : FmtTestCase() {
             assertToken(it, Cat.WORD, "make && rm *.o")
             assertToken(it, Cat.STRING, "\"v\"")
         }
-        assertEquals(
-            listOf("&b\n", "&c", "&d").map { text.indexOf(it) + 1 } to listOf("*b\n", "*b,").map { text.indexOf(it) + 1 },
-            anchors(text),
-        )
+        val expected = Anchors(listOf("&b\n", "&c", "&d").map { text.indexOf(it) + 1 }, listOf("*b\n", "*b,").map { text.indexOf(it) + 1 })
+        assertEquals(expected, anchors(text))
     }
 
     @Test
@@ -53,17 +52,17 @@ class YamlTest : FmtTestCase() {
     fun `block scalar body is plain text`() {
         assertEquals(
             listOf(
-                Cat.KEY to "steps",
-                Cat.OPERATOR to ":",
-                Cat.OPERATOR to "-",
-                Cat.KEY to "run",
-                Cat.OPERATOR to ":",
-                Cat.OPERATOR to "|",
-                Cat.TEXT to "key: true # c\n      cmd 2>&1\n      rm *.log",
-                Cat.OPERATOR to "-",
-                Cat.KEY to "name",
-                Cat.OPERATOR to ":",
-                Cat.WORD to "next",
+                FoundToken(Cat.KEY, "steps"),
+                FoundToken(Cat.OPERATOR, ":"),
+                FoundToken(Cat.OPERATOR, "-"),
+                FoundToken(Cat.KEY, "run"),
+                FoundToken(Cat.OPERATOR, ":"),
+                FoundToken(Cat.OPERATOR, "|"),
+                FoundToken(Cat.TEXT, "key: true # c\n      cmd 2>&1\n      rm *.log"),
+                FoundToken(Cat.OPERATOR, "-"),
+                FoundToken(Cat.KEY, "name"),
+                FoundToken(Cat.OPERATOR, ":"),
+                FoundToken(Cat.WORD, "next"),
             ),
             yaml(script),
         )
@@ -114,7 +113,7 @@ class YamlTest : FmtTestCase() {
     @Test
     fun `no anchor nor alias in a block scalar, a comment or a string`() {
         val text = "base: &real 1\nrun: |\n  cmd 2>&1 &bg\n  rm *.log *real\n# &c *real\ns: \"&d *real\"\nuse: *real\n"
-        assertEquals(listOf(text.indexOf("real")) to listOf(text.lastIndexOf("real")), anchors(text))
+        assertEquals(Anchors(listOf(text.indexOf("real")), listOf(text.lastIndexOf("real"))), anchors(text))
     }
 
     @Test
@@ -153,15 +152,23 @@ class YamlTest : FmtTestCase() {
     }
 
     /** Offsets of the anchor declarations and of the alias references the linker finds in [text]. */
-    private fun anchors(text: String): Pair<List<Int>, List<Int>> {
+    private fun anchors(text: String): Anchors {
         val links = Fmt.links(myFixture.configureByText("a.yml", text))
         val aliases = links
             .refs
             .filter { ref -> ref.keys.any { it.startsWith("anchor:") } }
-        return links.decls.filter { it.key.startsWith("anchor:") }.map { it.range.startOffset } to aliases.map { it.range.startOffset }
+        val declarations = links
+            .decls
+            .filter { it.key.startsWith("anchor:") }
+        return Anchors(declarations.map { it.range.startOffset }, aliases.map { it.range.startOffset })
     }
 
     private fun yaml(text: String) = tokens("a.yml", text)
 
-    private fun List<Pair<Cat?, String>>.of(cat: Cat) = filter { it.first == cat }.map { it.second }
+    private fun List<FoundToken>.of(cat: Cat) = filter { it.cat == cat }.map { it.text }
+
+    private data class Anchors(
+        val declarations: List<Int>,
+        val aliases: List<Int>,
+    )
 }

@@ -1,5 +1,6 @@
 package me.kevinlot.lite.dart
 
+import com.intellij.lang.BracePair
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lexer.Lexer
@@ -27,9 +28,9 @@ import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
 import me.kevinlot.lite.dart.upstream.DartTokenTypesSets as S
 
 class DartBraceMatcher : LiteBraceMatcher(
-    Triple(T.LBRACE, T.RBRACE, true),
-    Triple(T.LPAREN, T.RPAREN, false),
-    Triple(T.LBRACKET, T.RBRACKET, false),
+    BracePair(T.LBRACE, T.RBRACE, true),
+    BracePair(T.LPAREN, T.RPAREN, false),
+    BracePair(T.LBRACKET, T.RBRACKET, false),
 )
 
 class DartCommenter : LiteCStyleCommenter()

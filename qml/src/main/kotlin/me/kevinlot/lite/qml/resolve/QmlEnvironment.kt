@@ -11,6 +11,8 @@ import com.intellij.psi.PsiManager
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import me.kevinlot.lite.core.LibraryOracle
+import me.kevinlot.lite.core.LiteFiles
+import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.qml.QmlFile
 import me.kevinlot.lite.qml.psi.QmlObject
 
@@ -23,20 +25,22 @@ data class QmlDir(
 )
 
 object QmlDirs {
-    private val cache = ConcurrentHashMap<String, Pair<Long, QmlDir>>()
+    private val cache = ConcurrentHashMap<String, Read>()
     private val SPACES = Regex("\\s+")
     private val TYPE_LINE = Regex("^(singleton\\s+|internal\\s+)?([A-Z]\\w*)\\s+(?:[\\d.]+\\s+)?(\\S+\\.(?:qml|js|mjs))$")
 
     fun read(dir: VirtualFile): QmlDir? {
         val file = dir.findChild("qmldir") ?: return null
         cache[file.path]?.let { (stamp, d) -> if (stamp == file.modificationStamp) return d }
+        val text = when (val loaded = LiteFiles.loadText(file)) {
+            is Outcome.Err -> return null
+            is Outcome.Ok -> loaded.value
+        }
         val types = LinkedHashMap<String, String>()
         val singletons = HashSet<String>()
         val imports = mutableListOf<String>()
         val typeInfo = mutableListOf<String>()
-        file
-            .contentsToByteArray()
-            .toString(Charsets.UTF_8)
+        text
             .lineSequence()
             .map { it.trim() }
             .forEach { line ->
@@ -57,8 +61,14 @@ object QmlDirs {
                     }
                 }
             }
-        return QmlDir(types, singletons, imports, typeInfo).also { cache[file.path] = file.modificationStamp to it }
+        return QmlDir(types, singletons, imports, typeInfo).also { cache[file.path] = Read(file.modificationStamp, it) }
     }
+
+    /** The content of a `qmldir` when its modification stamp was [stamp]. */
+    private data class Read(
+        val stamp: Long,
+        val dir: QmlDir,
+    )
 }
 
 /**
@@ -175,7 +185,10 @@ object QmlTypeInfo {
                 .walkTopDown()
                 .filter { it.isFile && it.name.endsWith(".qmltypes") }
                 .forEach { f ->
-                    val text = f.readText()
+                    val text = when (val read = LiteFiles.readText(f)) {
+                        is Outcome.Err -> return@forEach
+                        is Outcome.Ok -> read.value
+                    }
                     COMPONENT_NAME
                         .findAll(text)
                         .forEach { out.putIfAbsent(it.groupValues[1], f.path) }

@@ -23,39 +23,6 @@ import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
 
 private val QUOTES = listOf("'''", "\"\"\"", "$/", "'", "\"", "/")
 
-/** The label of `name: value`, when it is a plain name. */
-internal fun entryLabel(entry: PsiElement): String? {
-    return entry
-        .children
-        .firstOrNull { it.isA(G.ARGUMENT_LABEL) }
-        ?.firstChild
-        ?.takeIf { it.isA(G.IDENTIFIER) }
-        ?.text
-}
-
-internal fun identifier(
-    project: Project,
-    name: String,
-): PsiElement? {
-    return PsiFileFactory
-        .getInstance(project)
-        .createFileFromText("name.groovy", GroovyFileType, name)
-        .let(PsiTreeUtil::getDeepestFirst)
-        .takeIf { it.node.elementType == G.IDENTIFIER && it.textLength == name.length }
-}
-
-/** The range of the content of a quoted token, without its delimiters. */
-private fun contentRangeOf(text: String): TextRange {
-    val quote = quoteLength(text)
-    val end = maxOf(quote, text.length - quote)
-    return TextRange(quote, end)
-}
-
-/** Length of the delimiter that opens a quoted token. */
-private fun quoteLength(text: String): Int = QUOTES.firstOrNull(text::startsWith)?.length ?: 0
-
-private fun unquote(text: String): String = contentRangeOf(text).substring(text)
-
 /** A declaration: its name is the first name token directly under it. */
 abstract class GroovyNamed(
     node: ASTNode,
@@ -437,7 +404,7 @@ class GroovyType(
         }
 
     override fun getReference(): PsiReference? {
-        nameElement ?: return null
+        if (nameElement == null) return null
         return when (role) {
             Role.TYPE -> GroovyTypeReference(this)
             Role.IMPORT -> GroovyImportReference(this)
@@ -585,3 +552,36 @@ object GroovyPsi {
         }
     }
 }
+
+/** The label of `name: value`, when it is a plain name. */
+internal fun entryLabel(entry: PsiElement): String? {
+    return entry
+        .children
+        .firstOrNull { it.isA(G.ARGUMENT_LABEL) }
+        ?.firstChild
+        ?.takeIf { it.isA(G.IDENTIFIER) }
+        ?.text
+}
+
+internal fun identifier(
+    project: Project,
+    name: String,
+): PsiElement? {
+    return PsiFileFactory
+        .getInstance(project)
+        .createFileFromText("name.groovy", GroovyFileType, name)
+        .let(PsiTreeUtil::getDeepestFirst)
+        .takeIf { it.node.elementType == G.IDENTIFIER && it.textLength == name.length }
+}
+
+/** The range of the content of a quoted token, without its delimiters. */
+private fun contentRangeOf(text: String): TextRange {
+    val quote = quoteLength(text)
+    val end = maxOf(quote, text.length - quote)
+    return TextRange(quote, end)
+}
+
+/** Length of the delimiter that opens a quoted token. */
+private fun quoteLength(text: String): Int = QUOTES.firstOrNull(text::startsWith)?.length ?: 0
+
+private fun unquote(text: String): String = contentRangeOf(text).substring(text)

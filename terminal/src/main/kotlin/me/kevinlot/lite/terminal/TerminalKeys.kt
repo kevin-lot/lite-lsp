@@ -32,15 +32,6 @@ import kotlinx.coroutines.withContext
 private val LOG = Logger.getInstance(TerminalKeys::class.java)
 
 /**
- * One line for each key sent to the program of [engine]'s terminal, at the debug level: a day of terminal use sends hundreds of keys, which
- * would push out of `idea.log` the lines that a bug report needs.
- */
-internal fun logSent(
-    engine: String,
-    keyCode: Int,
-) = LOG.debug("Lite terminal keys: $engine terminal, key $keyCode sent to the program")
-
-/**
  * Takes the key from the IDE event queue, before the keymap, while a terminal has the focus. [TerminalKeysInstaller] also listens. JediTerm
  * has no listener before its encoder, and the dispatcher of a reworked terminal runs its allowed actions first.
  */
@@ -195,3 +186,12 @@ object TerminalKeys {
     /** Ctrl+letter: the letter's place in the alphabet (Ctrl+A is 1). */
     private fun control(keyCode: Int): String = (keyCode - KeyEvent.VK_A + 1).toChar().toString()
 }
+
+/**
+ * One line for each key sent to the program of [engine]'s terminal, at the debug level: a day of terminal use sends hundreds of keys, which
+ * would push out of `idea.log` the lines that a bug report needs.
+ */
+internal fun logSent(
+    engine: String,
+    keyCode: Int,
+) = LOG.debug("Lite terminal keys: $engine terminal, key $keyCode sent to the program")

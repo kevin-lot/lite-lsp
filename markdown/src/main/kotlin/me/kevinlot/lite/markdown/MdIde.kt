@@ -1,5 +1,6 @@
 package me.kevinlot.lite.markdown
 
+import com.intellij.lang.BracePair
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.annotation.HighlightSeverity
@@ -16,6 +17,7 @@ import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import java.awt.Color
 import java.awt.Font
+import me.kevinlot.lite.core.BlockComment
 import me.kevinlot.lite.core.LiteBraceMatcher
 import me.kevinlot.lite.core.LiteColors
 import me.kevinlot.lite.core.LiteCommenter
@@ -27,13 +29,13 @@ import me.kevinlot.lite.markdown.MdElementTypes as E
 import me.kevinlot.lite.markdown.MdTokens as T
 
 class MdBraceMatcher : LiteBraceMatcher(
-    Triple(T.LBRACKET, T.RBRACKET, false),
-    Triple(T.LPAREN, T.RPAREN, false),
+    BracePair(T.LBRACKET, T.RBRACKET, false),
+    BracePair(T.LPAREN, T.RPAREN, false),
 )
 
 class MdCommenter : LiteCommenter(
     null,
-    "<!--" to "-->",
+    BlockComment("<!--", "-->"),
 )
 
 class MdFindUsagesProvider : LiteFindUsagesProvider(

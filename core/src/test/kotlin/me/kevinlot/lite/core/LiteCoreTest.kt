@@ -83,9 +83,9 @@ class LiteCoreTest : BasePlatformTestCase() {
             .io
             .RandomAccessFile(huge, "rw")
             .use { it.setLength(LiteFiles.MAX_BYTES + 1) }
-        assertEquals("{}", LiteFiles.readText(small))
-        assertNull(LiteFiles.readText(huge))
-        assertNull(LiteFiles.readText(dir))
+        assertEquals(Outcome.Ok("{}"), LiteFiles.readText(small))
+        assertEquals(Outcome.Err(LiteFailure.TooLarge(huge.path)), LiteFiles.readText(huge))
+        assertEquals(Outcome.Err(LiteFailure.NoRegularFile(dir.path)), LiteFiles.readText(dir))
     }
 
     @Test
@@ -403,7 +403,7 @@ class LiteCoreTest : BasePlatformTestCase() {
     @Test
     fun `recursion guard is released after a failure and refuses what is too deep`() {
         val guard = RecursionGuard(maxDepth = 1)
-        assertThrows(IllegalStateException::class.java) { guard.run(0) { error("failed") } }
+        assertThrows(IllegalStateException::class.java) { val _: Int = guard.run(0) { error("failed") } }
         assertEquals(1, guard.run(0) { 1 })
         assertEquals(-1, guard.run(0) { guard.run(-1) { 1 } })
         assertTrue(guard.enter())
@@ -468,6 +468,7 @@ class LiteCoreTest : BasePlatformTestCase() {
 
     private fun failsToRename(name: PsiElement?) = assertThrows(IncorrectOperationException::class.java) { renameLeaf(name, "square") }
 
+    @IgnorableReturnValue
     private fun file(path: String): VirtualFile = myFixture.addFileToProject(path, "").virtualFile
 
     private fun oracle(library: Boolean): LibraryOracle {

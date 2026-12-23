@@ -26,10 +26,10 @@ open class PyFileType(
     name = name,
 ) {
     private companion object {
+        const val HEADER_LENGTH = 256
+
         /** PEP 263: `# -*- coding: latin-1 -*-` in one of the first two lines. */
         val ENCODING = Regex("""\A(?:[ \t\f]*(?:#.*)?\R)?[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)""")
-
-        const val HEADER_LENGTH = 256
 
         fun declared(content: CharSequence): Charset? {
             val name = ENCODING
@@ -80,9 +80,9 @@ object PyLanguage : Language(
 object PySourceFileType : PyFileType(
     PyLanguage,
     description = "Python",
+    displayName = "Python (Lite)",
     extension = "py",
     name = "Python (Lite)",
-    displayName = "Python (Lite)",
 )
 
 object PyStubFileType : PyFileType(

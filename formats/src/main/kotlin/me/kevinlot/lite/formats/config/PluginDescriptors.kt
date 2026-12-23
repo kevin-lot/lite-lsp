@@ -23,6 +23,12 @@ import com.intellij.psi.xml.XmlFile
 import com.intellij.util.ProcessingContext
 import me.kevinlot.lite.formats.group
 
+/** A class in the package [pkg]: its [names] are the outer classes, then its own. */
+data class ClassName(
+    val pkg: String,
+    val names: List<String>,
+)
+
 /** A class written in full: resolved among the project's sources; renamed on its last name only. */
 class DescriptorClassReference(
     value: XmlAttributeValue,
@@ -152,12 +158,12 @@ object PluginDescriptors {
         return found.distinct()
     }
 
-    /** [value] names a class: the package and the class names, or null. */
-    fun className(value: String): Pair<String, List<String>>? {
+    /** The class that [value] names, or null. */
+    fun className(value: String): ClassName? {
         if (!CLASS.matches(value)) return null
         val parts = value.split('.', '$')
         val first = parts.indexOfFirst { it.first().isUpperCase() }
-        return parts.take(first).joinToString(".") to parts.drop(first)
+        return ClassName(parts.take(first).joinToString("."), parts.drop(first))
     }
 
     /** The descriptors a `href` or a `config-file` names: by path from the descriptor, else any `META-INF` file of the project. */

@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats
 
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.formats.config.TomlReader
 import me.kevinlot.lite.formats.config.TomlValue
 import org.junit.Test
@@ -66,7 +67,9 @@ class TomlTest : FmtTestCase() {
     """
 
     @Test
-    fun `cargo build script path`() = check("build.rs" to "fn main() {}\n", "Cargo.toml" to "[package]\nbuild = \"<ref>build.rs\"\n")
+    fun `cargo build script path`() {
+        check(TestFile("build.rs", "fn main() {}\n"), TestFile("Cargo.toml", "[package]\nbuild = \"<ref>build.rs\"\n"))
+    }
 
     @Test
     fun `cargo dep prefix`() = cargo("|log = { version", "\"dep:^log\"", inRoot = false)
@@ -92,8 +95,8 @@ class TomlTest : FmtTestCase() {
     @Test
     fun `cargo path dependency`() {
         check(
-            "local/Cargo.toml" to "[package]\nname = \"local\"\n",
-            "api/Cargo.toml" to "[dependencies]\nlocal = { path = \"<ref>../local\" }\n",
+            TestFile("local/Cargo.toml", "[package]\nname = \"local\"\n"),
+            TestFile("api/Cargo.toml", "[dependencies]\nlocal = { path = \"<ref>../local\" }\n"),
         )
     }
 
@@ -122,8 +125,8 @@ class TomlTest : FmtTestCase() {
     @Test
     fun `cargo workspace member path`() {
         check(
-            "crates/api/Cargo.toml" to "[package]\nname = \"api\"\n",
-            "Cargo.toml" to "[workspace]\nmembers = [\"crates/*\", \"<ref>crates/api\"]\n",
+            TestFile("crates/api/Cargo.toml", "[package]\nname = \"api\"\n"),
+            TestFile("Cargo.toml", "[workspace]\nmembers = [\"crates/*\", \"<ref>crates/api\"]\n"),
         )
     }
 
@@ -183,7 +186,7 @@ class TomlTest : FmtTestCase() {
         assertEquals(listOf("a/b.c/x/y/z", "a/b.c/x/y/q", "bin/name", "bin/ok"), entries.map { it.names.joinToString("/") })
         val items = (entries.first().value as TomlValue.Array).items
         assertEquals(listOf("two"), items.filterIsInstance<TomlValue.Text>().map { it.text })
-        assertEquals("three", ((items.last() as TomlValue.Table).entries.single().second as TomlValue.Text).text)
+        assertEquals("three", ((items.last() as TomlValue.Table).entries.single().value as TomlValue.Text).text)
         assertEquals("\nmulti", (entries[2].value as TomlValue.Text).text)
     }
 
@@ -194,17 +197,17 @@ class TomlTest : FmtTestCase() {
     ) = when {
         inRoot -> {
             check(
-                "Cargo.toml" to root.replaceFirst(def.replace("|", ""), def.replace("|", "<def>")),
-                "crates/api/Cargo.toml" to member.replaceFirst(ref.replace("^", ""), ref.replace("^", "<ref>")),
+                TestFile("Cargo.toml", root.replaceFirst(def.replace("|", ""), def.replace("|", "<def>"))),
+                TestFile("crates/api/Cargo.toml", member.replaceFirst(ref.replace("^", ""), ref.replace("^", "<ref>"))),
             )
         }
-        else -> check("crates/api/Cargo.toml" to mark(member, def, ref), "Cargo.toml" to root)
+        else -> check(TestFile("crates/api/Cargo.toml", mark(member, def, ref)), TestFile("Cargo.toml", root))
     }
 
     private fun catalog(
         def: String,
         ref: String,
-    ) = check("gradle/libs.versions.toml" to mark(catalog, def, ref))
+    ) = check(TestFile("gradle/libs.versions.toml", mark(catalog, def, ref)))
 
-    private fun List<Pair<Cat?, String>>.of(cat: Cat) = filter { it.first == cat }.map { it.second }
+    private fun List<FoundToken>.of(cat: Cat) = filter { it.cat == cat }.map { it.text }
 }

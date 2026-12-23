@@ -82,7 +82,7 @@ class TsMemberKeyReference(
         val patternTy = TsTypes.patternTy(pattern)
         return TsTypes
             .members(patternTy, element.text)
-            .map { it.first }
+            .map { it.element }
     }
 }
 
@@ -357,7 +357,7 @@ object TsResolver {
             val qualifierTy = TsTypes.qualifierTy(q)
             return TsTypes
                 .members(qualifierTy, name)
-                .map { it.first }
+                .map { it.element }
                 .filter { TsScopes.matches(it, space) }
         }
         val space = spaceOf(ref)
@@ -402,7 +402,7 @@ object TsResolver {
         val patternTy = TsTypes.patternTy(pattern)
         return TsTypes
             .members(patternTy, binding.name ?: "")
-            .map { TsTypes.declarationOf(it.first) }
+            .map { TsTypes.declarationOf(it.element) }
     }
 
     /** `T` in a type is a type; `A` in `A.B` is a namespace inside a type, a value inside an expression. */

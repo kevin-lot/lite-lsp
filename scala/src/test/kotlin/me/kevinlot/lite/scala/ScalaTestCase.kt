@@ -7,6 +7,7 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.lex
 import me.kevinlot.lite.core.parses
 
@@ -24,7 +25,7 @@ abstract class ScalaTestCase : BasePlatformTestCase() {
     protected val resolve
         get() = MarkedResolve(myFixture, parses = true, single = true)
 
-    protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
+    protected fun check(vararg files: TestFile) = resolve.check(*files)
 
     /** Copies [dir] into the test project (the index only knows project files), then tells whether it is over the tolerated error rate. */
     protected fun corpus(
@@ -134,10 +135,12 @@ abstract class ScalaTestCase : BasePlatformTestCase() {
 
     protected fun nameOf(reference: PsiPolyVariantReference): String = reference.rangeInElement.substring(reference.element.text)
 
-    protected fun one(code: String) = check("Main.scala" to code)
+    protected fun one(code: String) = check(TestFile("Main.scala", code))
 
+    @IgnorableReturnValue
     protected fun parses(code: String): PsiFile = parses("Main.scala", code)
 
+    @IgnorableReturnValue
     protected fun parses(
         name: String,
         code: String,

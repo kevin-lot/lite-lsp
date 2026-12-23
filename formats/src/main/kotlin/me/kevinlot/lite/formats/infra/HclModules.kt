@@ -1,10 +1,13 @@
 package me.kevinlot.lite.formats.infra
 
-import com.google.gson.JsonParser
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.JsonPrimitive
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import me.kevinlot.lite.core.LiteFiles
+import me.kevinlot.lite.core.Outcome
 
 private const val PARENT_DIR = "\${get_parent_terragrunt_dir()}"
 private const val PATH_FROM_INCLUDE = "\${path_relative_from_include()}"
@@ -18,6 +21,12 @@ private val REPEATED_SLASH = Regex("""(?<!:)/{2,}""")
 
 // A registry address (`hashicorp/consul/aws`) has no leading `.`, `/` or `$`; a local path always has one.
 private val REMOTE_SOURCE = Regex("""^(?:git::|git@|https?://|(?![./$])[\w.-]+/[\w.-]+(?:/[\w.-]+)?$)""")
+
+val VirtualFile.isTerragrunt: Boolean
+    get() = extension == TERRAGRUNT_EXTENSION
+
+// The editor's unsaved text when the file is open, its saved content otherwise.
+private fun VirtualFile.text(): CharSequence? = FileDocumentManager.getInstance().getDocument(this)?.charsSequence
 
 // The unit a `dependency "name"` block reads: the Terragrunt file under its `config_path`.
 fun dependencyFile(
@@ -58,7 +67,7 @@ fun moduleDir(
         ?.let { QUOTED.find(it)?.groupValues?.get(1) }
         ?: return null
     val local = resolveHclLiteralPath(fromFile = file, path = source)?.takeIf { it.isDirectory }
-    return local ?: downloadedModuleDir(file = file, name = block.labels.lastOrNull()?.first ?: return null)
+    return local ?: downloadedModuleDir(file = file, name = block.labels.lastOrNull()?.text ?: return null)
 }
 
 // Terragrunt's directory functions are replaced by what they return; `//` only marks the module root inside a source.
@@ -96,14 +105,10 @@ private fun downloadedModuleDir(
     return generateSequence(file.parent) { it.parent }
         .firstNotNullOfOrNull { dir ->
             val manifest = dir.findFileByRelativePath(".terraform/modules/modules.json") ?: return@firstNotNullOfOrNull null
-            val text = LiteFiles.loadText(manifest) ?: return@firstNotNullOfOrNull null
-            runCatching { JsonParser.parseString(text).asJsonObject.getAsJsonArray("Modules") }
-                .getOrNull()
-                ?.map { it.asJsonObject }
-                ?.firstOrNull { it.get("Key")?.asString == name }
-                ?.get("Dir")
-                ?.asString
-                ?.let(dir::findFileByRelativePath)
+            when (val loaded = LiteFiles.loadJson(manifest)) {
+                is Outcome.Err -> null
+                is Outcome.Ok -> moduleDir(loaded.value, name)?.let(dir::findFileByRelativePath)
+            }
         }
 }
 
@@ -157,8 +162,14 @@ private fun findHclPath(
     return findHclLiteralPath(followIncludes = followIncludes, fromFile = fromFile, path = path)
 }
 
-val VirtualFile.isTerragrunt: Boolean
-    get() = extension == TERRAGRUNT_EXTENSION
-
-// The editor's unsaved text when the file is open, its saved content otherwise.
-private fun VirtualFile.text(): CharSequence? = FileDocumentManager.getInstance().getDocument(this)?.charsSequence
+// The folder of the module `name` in a `modules.json`, which Terraform writes.
+private fun moduleDir(
+    manifest: JsonObject,
+    name: String,
+): String? {
+    return (manifest.get("Modules") as? JsonArray)
+        ?.filterIsInstance<JsonObject>()
+        ?.firstOrNull { (it.get("Key") as? JsonPrimitive)?.asString == name }
+        ?.let { it.get("Dir") as? JsonPrimitive }
+        ?.asString
+}

@@ -26,11 +26,12 @@ general rule is in [order.md](order.md).
 
 | Place | Declarations | Order in the place |
 |---|---|---|
-| 1 | Properties | See [Properties](#properties). |
-| 2 | `typealias` | Visibility, then name. |
-| 3 | Functions | See [Functions](#functions). |
+| 1 | `typealias` | Visibility, then name. |
+| 2 | `value class`, each one followed by its extensions | Visibility, then name. |
+| 3 | Properties | See [Properties](#properties). |
 | 4 | Classes, each one followed by its extensions | See [Classes](#classes) and [Extensions](#extensions). |
 | 5 | Extensions of the types that the file does not declare | See [Extensions](#extensions). |
+| 6 | Functions | See [Functions](#functions). |
 
 A file can have more than one class.
 
@@ -41,27 +42,26 @@ The visibility groups apply to all the classes of the file: public,
 this order:
 
 1. `sealed interface`
-2. `interface` and `fun interface`
-3. `sealed class`
+2. `sealed class`
+3. `interface` and `fun interface`
 4. `abstract class`
 5. `open class`
 6. `enum class`
 7. `annotation class`
 8. `data class`
-9. `value class`
-10. `class` and `inner class`
-11. `object` and `data object`
+9. `class` and `inner class`
+10. `object` and `data object`
 
 In each kind, the order is the name. A `sealed` parent comes before its
-children.
+children. A `value class` inside another class comes before all these kinds.
 
 ## Class body
 
 | Place | Declarations | Order in the place |
 |---|---|---|
 | 1 | `companion object` | Kotlin initializes it before the first object of the class: its place changes nothing. |
-| 2 | Properties, also the extensions | See [Properties](#properties). |
-| 3 | Secondary constructors | The text of their parameters. |
+| 2 | Secondary constructors | The text of their parameters. |
+| 3 | Properties, also the extensions | See [Properties](#properties). |
 | 4 | Functions | See [Functions](#functions). |
 | 5 | Extension functions | As the functions: visibility, then name. |
 | 6 | Nested classes and objects | See [Classes](#classes). |
@@ -101,7 +101,7 @@ also follow the name.
 | Case | Place |
 |---|---|
 | The type is a class of the file, `Doc` or `Doc?` | Just after the class. |
-| Another type, for example `List<Doc>` or `String` | At the end of the file, by the text of the type. |
+| Another type, for example `List<Doc>` or `String` | After all the classes of the file, by the text of the type. |
 
 In each place, the `val` come before the `fun`. Then the order is the name.
 For one name, `Doc` comes before `Doc?`.
@@ -123,17 +123,16 @@ not permitted. A description of the file goes above the `package` line.
 ## Example
 
 ```kotlin
+typealias Render = (Doc) -> String
+
+@JvmInline
+value class DocId(
+    val value: String,
+)
+
 const val MAX = 3
 
 private val names = mutableMapOf<String, Int>()
-
-typealias Id = String
-
-fun parse(text: String): Doc = Doc(text)
-
-internal fun load(id: Id) = parse(id)
-
-private fun clean(text: String) = text.trim()
 
 sealed interface Shape
 
@@ -144,13 +143,13 @@ open class Doc(
         fun empty() = Doc("")
     }
 
+    constructor() : this("")
+
     lateinit var cache: String
 
     val size = text.length
 
     open val title: String get() = text
-
-    constructor() : this("")
 
     open fun render() = text
 
@@ -180,6 +179,12 @@ private class Cache
 fun Int.pad() = toString().padStart(3)
 
 fun String.slug() = lowercase()
+
+fun parse(text: String): Doc = Doc(text)
+
+internal fun load(id: DocId) = parse(id.value)
+
+private fun clean(text: String) = text.trim()
 ```
 
 ## Reason

@@ -3,6 +3,7 @@ package me.kevinlot.lite.python
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.python.psi.PyNamedDecl
 import me.kevinlot.lite.python.resolve.PyEnvironments
 
@@ -21,7 +22,7 @@ abstract class PyTestCase : BasePlatformTestCase() {
         }
     }
 
-    protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
+    protected fun check(vararg files: TestFile) = resolve.check(*files)
 
     protected fun declarations(code: String): List<PyNamedDecl> {
         return PsiTreeUtil
@@ -29,7 +30,7 @@ abstract class PyTestCase : BasePlatformTestCase() {
             .toList()
     }
 
-    protected fun one(code: String) = check("main.py" to code)
+    protected fun one(code: String) = check(TestFile("main.py", code))
 
-    protected fun unresolved(code: String) = resolve.none("main.py" to code)
+    protected fun unresolved(code: String) = resolve.none(TestFile("main.py", code))
 }

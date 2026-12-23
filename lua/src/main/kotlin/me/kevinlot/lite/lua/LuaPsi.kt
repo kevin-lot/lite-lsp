@@ -20,19 +20,11 @@ import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.ILazyParseableElementType
-import com.intellij.util.IncorrectOperationException
+import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.lua.upstream.LuaTypes as T
 
 private val GLOBAL_TABLES = setOf("_G", "_ENV")
-
-/** Name tokens are renamed in place. */
-internal fun renameLeaf(
-    id: PsiElement?,
-    name: String,
-) {
-    (id?.node as? LeafElement)?.replaceWithText(name) ?: throw IncorrectOperationException("No name")
-}
 
 /** A field of a table by name, `a.b` or `a["b"]`: a read, or (assigned, `function a.b()`) a definition. */
 sealed interface LuaFieldAccess : PsiNameIdentifierOwner {
@@ -126,7 +118,7 @@ class LuaBracketIndex(
     override fun getUseScope(): SearchScope = GlobalSearchScope.projectScope(project)
 
     override fun setName(name: String): PsiElement {
-        key?.setStringValue(name) ?: throw IncorrectOperationException("No name")
+        key?.setStringValue(name) ?: incorrectOperation("No name")
         return this
     }
 }
@@ -483,4 +475,12 @@ private object LuaBlockType : ILazyParseableElementType(
     LuaLanguage,
 ) {
     override fun createNode(text: CharSequence?): ASTNode = LazyParseableElement(this, text)
+}
+
+/** Name tokens are renamed in place. */
+internal fun renameLeaf(
+    id: PsiElement?,
+    name: String,
+) {
+    (id?.node as? LeafElement)?.replaceWithText(name) ?: incorrectOperation("No name")
 }

@@ -31,11 +31,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import java.util.TreeMap
 import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.Pattern
-
-internal fun range(
-    base: Int,
-    r: IntRange,
-) = TextRange(base + r.first, base + r.last + 1)
+import me.kevinlot.lite.core.BlockComment
 
 abstract class Format(
     val id: String,
@@ -43,7 +39,7 @@ abstract class Format(
     val extension: String,
 ) {
     open val lineComment: String? = null
-    open val blockComment: Pair<String, String>? = null
+    open val blockComment: BlockComment? = null
     open val caseInsensitiveKeywords = false
     open val linker: Linker? = null
 
@@ -183,6 +179,12 @@ data class Ref(
     val range: TextRange,
     val keys: List<String>,
     val nameRange: TextRange = range,
+)
+
+/** A piece of a file: where it is, and its [text]. */
+data class TextSpan(
+    val range: TextRange,
+    val text: String,
 )
 
 class Links(
@@ -389,4 +391,9 @@ internal fun PsiManager.findItem(vf: VirtualFile): PsiFileSystemItem? = if (vf.i
 fun Regex.ranges(
     text: CharSequence,
     group: Int = 1,
-): Sequence<Pair<TextRange, String>> = findAll(text).mapNotNull { m -> m.groups[group]?.let { g -> range(0, g.range) to g.value } }
+): Sequence<TextSpan> = findAll(text).mapNotNull { m -> m.groups[group]?.let { g -> TextSpan(range(0, g.range), g.value) } }
+
+internal fun range(
+    base: Int,
+    r: IntRange,
+) = TextRange(base + r.first, base + r.last + 1)

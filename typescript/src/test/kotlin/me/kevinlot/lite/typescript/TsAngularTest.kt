@@ -311,7 +311,8 @@ class TsAngularTest : BasePlatformTestCase() {
     fun `member of a loop item`() {
         myFixture.addFileToProject("lib.d.ts", "interface Array<T> { length: number; }")
         val found = target("@for (item of items; track item.id) { {{ item.<ref>name }} }") ?: error("unresolved")
-        assertEquals("list.component.ts" to component.indexOf("name: string"), found.first to found.second)
+        assertEquals("list.component.ts", found.file)
+        assertEquals(component.indexOf("name: string"), found.offset)
     }
 
     @Test
@@ -321,7 +322,8 @@ class TsAngularTest : BasePlatformTestCase() {
             "@Pipe({ name: 'money', standalone: true })\nexport class MoneyPipe { transform(value: number): string { return '' } }",
         )
         val found = target("<p>{{ items.length | <ref>money: 'EUR' }}</p>") ?: error("unresolved")
-        assertEquals("money.pipe.ts" to "MoneyPipe", found.first to found.third.substringAfter("class ").substringBefore(" "))
+        assertEquals("money.pipe.ts", found.file)
+        assertEquals("MoneyPipe", found.text.substringAfter("class ").substringBefore(" "))
     }
 
     @Test
@@ -445,15 +447,15 @@ class TsAngularTest : BasePlatformTestCase() {
         name: String,
     ) {
         val found = target(html) ?: error("unresolved")
-        assertEquals("list.component.ts", found.first)
-        assertEquals(component.indexOf(name), found.second)
+        assertEquals("list.component.ts", found.file)
+        assertEquals(component.indexOf(name), found.offset)
     }
 
-    /** Where `<ref>` of [html] points: (file name, offset in that file or in its host, text of the target). */
+    /** Where `<ref>` of [html] points. */
     private fun target(
         html: String,
         source: String = component,
-    ): Triple<String, Int, String>? {
+    ): Target? {
         val at = html.indexOf("<ref>")
         val file = template(html.replace("<ref>", ""), source)
         val leaf = file
@@ -469,7 +471,7 @@ class TsAngularTest : BasePlatformTestCase() {
             .firstNotNullOfOrNull { it.element }
             ?: return null
         val name: PsiElement = (found as? PsiNameIdentifierOwner)?.nameIdentifier ?: found
-        return Triple(manager.getTopLevelFile(found).name, manager.injectedToHost(name, name.textOffset), found.text)
+        return Target(manager.getTopLevelFile(found).name, manager.injectedToHost(name, name.textOffset), found.text)
     }
 
     private fun template(
@@ -485,7 +487,14 @@ class TsAngularTest : BasePlatformTestCase() {
         declaration: String,
     ) {
         val found = target(html) ?: error("unresolved")
-        assertEquals("list.component.html", found.first)
-        assertEquals(html.replace("<ref>", "").indexOf(declaration), found.second)
+        assertEquals("list.component.html", found.file)
+        assertEquals(html.replace("<ref>", "").indexOf(declaration), found.offset)
     }
+
+    /** What a reference finds: the name of its [file], its [offset] in that file or in its host, and its [text]. */
+    private data class Target(
+        val file: String,
+        val offset: Int,
+        val text: String,
+    )
 }

@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats.spec
 
 import com.intellij.openapi.util.TextRange
+import me.kevinlot.lite.core.BlockComment
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Format
@@ -34,7 +35,7 @@ object JFlex : Format(
     // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack
     private const val STATE_LIST = """<[ \t]*$NAME(?:[ \t]*,[ \t]*$NAME)*+[ \t]*>"""
 
-    override val blockComment = "/*" to "*/"
+    override val blockComment = BlockComment("/*", "*/")
     override val lineComment = "//"
 
     override val nameCategories = setOf(Cat.DECL, Cat.STRING, Cat.TYPE, Cat.VARIABLE, Cat.WORD)

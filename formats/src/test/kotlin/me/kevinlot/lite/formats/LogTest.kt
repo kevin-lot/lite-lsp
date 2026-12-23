@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats
 
 import com.intellij.psi.PsiFile
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.formats.data.Log
 import me.kevinlot.lite.formats.data.LogTarget
 import org.junit.Test
@@ -16,7 +17,7 @@ class LogTest : FmtTestCase() {
 
     @Test
     fun `a line past the end is kept as written`() {
-        assertEquals(listOf("src/a.ts:99:1"), targets("<ref>src/a.ts:99\n", "src/a.ts" to "let a\n"))
+        assertEquals(listOf("src/a.ts:99:1"), targets("<ref>src/a.ts:99\n", TestFile("src/a.ts", "let a\n")))
     }
 
     /** A long path in a log line must not overflow the stack of the regex of the links. */
@@ -49,8 +50,8 @@ class LogTest : FmtTestCase() {
             listOf("web/src/app/list.ts:2:3"),
             targets(
                 "    at load (<ref>/app/web/src/app/list.ts:2:3)\n",
-                "web/src/app/list.ts" to "function load() {\n  return 1\n}\n",
-                "other/list.ts" to "x\n",
+                TestFile("web/src/app/list.ts", "function load() {\n  return 1\n}\n"),
+                TestFile("other/list.ts", "x\n"),
             ),
         )
     }
@@ -68,7 +69,10 @@ class LogTest : FmtTestCase() {
 
     @Test
     fun `compiler position in parentheses`() {
-        assertEquals(listOf("src/a.ts:2:1"), targets("<ref>src/a.ts(2,1): error TS2322: no\n", "src/a.ts" to "let a\nconst b = 1\n"))
+        assertEquals(
+            listOf("src/a.ts:2:1"),
+            targets("<ref>src/a.ts(2,1): error TS2322: no\n", TestFile("src/a.ts", "let a\nconst b = 1\n")),
+        )
     }
 
     @Test
@@ -77,15 +81,15 @@ class LogTest : FmtTestCase() {
             listOf("src/main/kotlin/com/foo/Bar.kt:4:1"),
             targets(
                 "\tat app//com.foo.Bar\$run\$1.invoke(<ref>Bar.kt:4)\n",
-                "src/main/kotlin/com/foo/Bar.kt" to source,
-                "other/com/baz/Bar.kt" to source,
+                TestFile("src/main/kotlin/com/foo/Bar.kt", source),
+                TestFile("other/com/baz/Bar.kt", source),
             ),
         )
     }
 
     @Test
     fun `frame of an unknown package lists every file of that name`() {
-        assertEquals(2, targets("\tat org.x.Bar.run(<ref>Bar.kt:3)\n", "a/Bar.kt" to source, "b/Bar.kt" to source).size)
+        assertEquals(2, targets("\tat org.x.Bar.run(<ref>Bar.kt:3)\n", TestFile("a/Bar.kt", source), TestFile("b/Bar.kt", source)).size)
     }
 
     @Test
@@ -94,8 +98,8 @@ class LogTest : FmtTestCase() {
             listOf("src/main/kotlin/com/foo/Bar.kt:5:1"),
             targets(
                 "ERROR x\n\tat com.foo.Bar.run(<ref>Bar.kt:5)\n",
-                "src/main/kotlin/com/foo/Bar.kt" to source,
-                "other/com/baz/Bar.kt" to source,
+                TestFile("src/main/kotlin/com/foo/Bar.kt", source),
+                TestFile("other/com/baz/Bar.kt", source),
             ),
         )
     }
@@ -138,7 +142,7 @@ class LogTest : FmtTestCase() {
     fun `python frame`() {
         assertEquals(
             listOf("svc/app.py:2:1"),
-            targets("  File \"<ref>svc/app.py\", line 2, in run\n", "svc/app.py" to "def run():\n    raise ValueError()\n"),
+            targets("  File \"<ref>svc/app.py\", line 2, in run\n", TestFile("svc/app.py", "def run():\n    raise ValueError()\n")),
         )
     }
 
@@ -146,7 +150,10 @@ class LogTest : FmtTestCase() {
     fun `relative path with a line and a column`() {
         assertEquals(
             listOf("src/main.rs:2:12"),
-            targets("thread 'main' panicked at <ref>src/main.rs:2:12:\n", "src/main.rs" to "fn main() {\n    panic!(\"boom\");\n}\n"),
+            targets(
+                "thread 'main' panicked at <ref>src/main.rs:2:12:\n",
+                TestFile("src/main.rs", "fn main() {\n    panic!(\"boom\");\n}\n"),
+            ),
         )
     }
 
@@ -155,14 +162,14 @@ class LogTest : FmtTestCase() {
         assertEquals(listOf("INFO", "LINE"), levels("INFO no ERROR here\nan error in lower case is no level\n"))
     }
 
-    private fun levels(text: String): List<String> = tokens("app.log", text).map { it.first?.name?.removePrefix("LOG_").orEmpty() }
+    private fun levels(text: String): List<String> = tokens("app.log", text).map { it.cat?.name?.removePrefix("LOG_").orEmpty() }
 
     /** The files and lines the reference at `<ref>` of [log] leads to. */
     private fun targets(
         log: String,
-        vararg files: Pair<String, String>,
+        vararg files: TestFile,
     ): List<String> {
-        files.forEach { myFixture.addFileToProject(it.first, it.second) }
+        files.forEach { myFixture.addFileToProject(it.path, it.text) }
         val file = myFixture.addFileToProject("logs/app.log", log.replace("<ref>", ""))
         myFixture.configureFromExistingVirtualFile(file.virtualFile)
         val at = log.indexOf("<ref>")

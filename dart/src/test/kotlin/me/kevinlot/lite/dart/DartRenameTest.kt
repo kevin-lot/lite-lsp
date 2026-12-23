@@ -1,6 +1,7 @@
 package me.kevinlot.lite.dart
 
 import com.intellij.psi.search.searches.ReferencesSearch
+import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -45,7 +46,7 @@ class DartRenameTest : DartTestCase() {
 
     @Test
     fun `rename of a message renames every locale and its getter`() {
-        targets("lib/main.dart" to "$use<ref>buttonCancel; }", *bundles)
+        targets(TestFile("lib/main.dart", "$use<ref>buttonCancel; }"), *bundles)
         val main = myFixture.file
         val arb = myFixture.configureFromTempProjectFile("lib/l10n/app_en.arb")
         myFixture.renameElement(checkNotNull(arb.findElementAt(arb.text.indexOf("Button_Cancel"))?.parent), "Button_Close")

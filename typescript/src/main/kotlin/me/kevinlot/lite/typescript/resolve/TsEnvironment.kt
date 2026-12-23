@@ -2,9 +2,7 @@ package me.kevinlot.lite.typescript.resolve
 
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
-import com.google.gson.JsonParser
-import com.google.gson.Strictness
-import com.google.gson.stream.JsonReader
+import com.google.gson.JsonPrimitive
 import com.intellij.execution.configurations.PathEnvironmentVariableUtil
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runReadActionBlocking
@@ -28,11 +26,13 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import java.io.File
-import java.io.StringReader
 import java.util.concurrent.ConcurrentHashMap
 import me.kevinlot.lite.core.LiteEnvironments
+import me.kevinlot.lite.core.LiteFailure
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
+import me.kevinlot.lite.core.LiteText
+import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.ProjectLayout
 import org.jetbrains.annotations.TestOnly
 
@@ -88,49 +88,43 @@ class TsEnvironments(
         fun packagesOf(root: File): List<String> {
             val manifests = listOf(root) + workspaces(root)
             val found = LinkedHashMap<String, File>()
-            val queue = ArrayDeque<Pair<String, File>>()
+            val queue = ArrayDeque<Dependency>()
             for (dir in manifests) {
                 val json = readJson(File(dir, "package.json")) ?: continue
-                for (dep in deps(json, dev = true)) queue += dep to dir
+                for (dep in deps(json, dev = true)) queue += Dependency(dep, dir)
             }
             File(root, "node_modules/@types")
                 .listFiles()
                 ?.filter { it.isDirectory }
-                ?.forEach { queue += "@types/${it.name}" to root }
+                ?.forEach { queue += Dependency("@types/${it.name}", root) }
             while (queue.isNotEmpty() && found.size < MAX_PACKAGES) {
                 val (name, from) = queue.removeFirst()
                 if (name in found || !isPackageName(name)) continue
                 val dir = locate(name, from, root) ?: continue
                 found[name] = dir
-                readJson(File(dir, "package.json"))?.let { json -> deps(json, dev = false).forEach { queue += it to dir } }
+                readJson(File(dir, "package.json"))?.let { json -> deps(json, dev = false).forEach { queue += Dependency(it, dir) } }
             }
             return found
                 .values
-                .map { it.canonicalPath }
+                .mapNotNull { realFile(it)?.path }
                 .distinct()
         }
 
         /** JSON with comments and trailing commas (tsconfig.json). */
-        fun parseJson(text: String): JsonObject? {
-            return try {
-                val clean = text.replace(TRAILING_COMMA, "$1")
-                val reader = JsonReader(StringReader(clean)).apply { strictness = Strictness.LENIENT }
-                JsonParser
-                    .parseReader(reader)
-                    .takeIf { it.isJsonObject }
-                    ?.asJsonObject
-            } catch (_: Exception) {
-                null
-            }
+        fun parseJson(text: String): Outcome<JsonObject, LiteFailure> {
+            val clean = text.replace(TRAILING_COMMA, "$1")
+            return LiteText.json(clean)
         }
 
+        /** The object of [file]. A `package.json` that is missing or broken asks for nothing. */
         fun readJson(file: File): JsonObject? {
-            return try {
-                LiteFiles
-                    .readText(file)
-                    ?.let(::parseJson)
-            } catch (_: Exception) {
-                null
+            val json = when (val text = LiteFiles.readText(file)) {
+                is Outcome.Err -> text
+                is Outcome.Ok -> parseJson(text.value)
+            }
+            return when (json) {
+                is Outcome.Err -> null
+                is Outcome.Ok -> json.value
             }
         }
 
@@ -177,15 +171,17 @@ class TsEnvironments(
         fun stdlibOf(root: File): String? {
             File(root, "node_modules/typescript/lib")
                 .takeIf { File(it, "lib.es5.d.ts").isFile }
-                ?.let { return it.canonicalPath }
+                ?.let(::realFile)
+                ?.let { return it.path }
             val node = PathEnvironmentVariableUtil
                 .findFirst("node")
                 ?.toFile()
                 ?: return null
-            val prefix = node.canonicalFile.parentFile?.parentFile ?: return null
+            val prefix = realFile(node)?.parentFile?.parentFile ?: return null
             return File(prefix, "lib/node_modules/typescript/lib")
                 .takeIf { File(it, "lib.es5.d.ts").isFile }
-                ?.canonicalPath
+                ?.let(::realFile)
+                ?.path
         }
 
         private fun deps(
@@ -194,8 +190,8 @@ class TsEnvironments(
         ): List<String> {
             val devDependencies = "devDependencies".takeIf { dev }
             return listOfNotNull("dependencies", "peerDependencies", "optionalDependencies", devDependencies).flatMap {
-                json
-                    .getAsJsonObject(it)
+                TsJsonFiles
+                    .obj(json, it)
                     ?.keySet()
                     .orEmpty()
             }
@@ -221,7 +217,7 @@ class TsEnvironments(
             name: String,
             root: File,
         ): Boolean {
-            if (dir.canonicalFile.startsWith(root.canonicalFile)) return true
+            if (LiteFiles.isInside(dir, root)) return true
             return readJson(File(dir, "package.json"))?.get("name")?.takeIf { it.isJsonPrimitive }?.asString == name
         }
 
@@ -247,6 +243,17 @@ class TsEnvironments(
             return null
         }
 
+        /** [file] after its links are followed; null when they lead nowhere: this folder is then no library. */
+        private fun realFile(file: File): File? {
+            return when (val real = LiteFiles.canonical(file)) {
+                is Outcome.Err -> {
+                    LOG.warn("lite: ${real.failure.message}")
+                    null
+                }
+                is Outcome.Ok -> real.value
+            }
+        }
+
         /**
          * `"workspaces"` patterns (or `{ "packages": [...] }`): one level of `*` is expanded. Only the folders inside [root]: a pattern
          * that starts with `../` would list the other projects of the user.
@@ -258,9 +265,8 @@ class TsEnvironments(
             val patterns = packages
                 ?.takeIf { it.isJsonArray }
                 ?.asJsonArray
-                ?.map { it.asString }
+                ?.mapNotNull { (it as? JsonPrimitive)?.asString }
                 .orEmpty()
-            val home = root.canonicalFile
             return patterns
                 .flatMap { p ->
                     if (p.endsWith("/*")) {
@@ -273,7 +279,7 @@ class TsEnvironments(
                         listOf(File(root, p))
                     }
                 }
-                .filter { File(it, "package.json").isFile && it.canonicalFile.startsWith(home) }
+                .filter { File(it, "package.json").isFile && LiteFiles.isInside(it, root) }
         }
     }
 
@@ -299,13 +305,13 @@ class TsEnvironments(
         return runReadActionBlocking { LAYOUT.rootOf(project, file) }
     }
 
-    override fun read(key: String): TsProjectEnv {
+    override fun read(key: String): Outcome<TsProjectEnv, LiteFailure> {
         val dir = File(key)
         val packages = packagesOf(dir)
         val stdlib = stdlibOf(dir)
         val env = TsProjectEnv(key, packages, stdlib)
         LOG.info("lite: js project $key, ${env.packages.size} packages, stdlib=${env.stdlib}")
-        return env
+        return Outcome.Ok(env)
     }
 
     @TestOnly
@@ -319,6 +325,12 @@ class TsEnvironments(
         val dirs = changed.map { it.substringBeforeLast('/') }
         return keys.filter { root -> dirs.any { it == root || it.startsWith("$root/") } }
     }
+
+    /** The package [name], that the `package.json` of [dir] asks for. */
+    private data class Dependency(
+        val name: String,
+        val dir: File,
+    )
 }
 
 /** `node_modules` of every package under the content roots is excluded (only declared dependencies are indexed). */
@@ -367,24 +379,26 @@ class TsLibraryRootsProvider : AdditionalLibraryRootsProvider() {
 
 /** Parsed `package.json` / `tsconfig.json`, cached by modification stamp. */
 object TsJsonFiles {
-    private val cache = ConcurrentHashMap<String, Pair<Long, JsonObject?>>()
+    private val cache = ConcurrentHashMap<String, Read>()
 
     fun obj(
         json: JsonElement?,
         key: String,
     ): JsonObject? = json?.takeIf { it.isJsonObject }?.asJsonObject?.get(key)?.takeIf { it.isJsonObject }?.asJsonObject
 
+    /** The object of [file]. A config that is broken is the same as none. */
     fun read(file: VirtualFile): JsonObject? {
         val stamp = file.modificationStamp
         cache[file.path]?.let { (s, json) -> if (s == stamp) return json }
-        val json = try {
-            val bytes = file.contentsToByteArray()
-            val text = String(bytes, Charsets.UTF_8)
-            TsEnvironments.parseJson(text)
-        } catch (_: Exception) {
-            null
+        val parsed = when (val text = LiteFiles.loadText(file)) {
+            is Outcome.Err -> text
+            is Outcome.Ok -> TsEnvironments.parseJson(text.value)
         }
-        cache[file.path] = stamp to json
+        val json = when (parsed) {
+            is Outcome.Err -> null
+            is Outcome.Ok -> parsed.value
+        }
+        cache[file.path] = Read(stamp, json)
         return json
     }
 
@@ -392,6 +406,12 @@ object TsJsonFiles {
         json: JsonObject?,
         key: String,
     ): String? = json?.get(key)?.takeIf { it.isJsonPrimitive }?.asString
+
+    /** The content of a file when its modification stamp was [stamp]; null when it is no JSON object. */
+    private data class Read(
+        val stamp: Long,
+        val json: JsonObject?,
+    )
 }
 
 /**

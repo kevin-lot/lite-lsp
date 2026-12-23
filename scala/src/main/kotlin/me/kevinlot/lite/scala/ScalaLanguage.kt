@@ -8,8 +8,7 @@ import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteFile
 import me.kevinlot.lite.core.LiteFileType
 import me.kevinlot.lite.core.LiteLexer
-
-private typealias T = ScalaTokens
+import me.kevinlot.lite.scala.ScalaTokens as T
 
 class ScalaFile(
     viewProvider: FileViewProvider,

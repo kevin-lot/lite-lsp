@@ -14,7 +14,7 @@ import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.util.IncorrectOperationException
+import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.core.localUseScope
 import me.kevinlot.lite.typescript.TsFile
 import me.kevinlot.lite.typescript.TsFileType
@@ -120,7 +120,7 @@ open class TsNamedDecl(
     }
 
     override fun setName(name: String): PsiElement {
-        val id = nameIdentifier ?: throw IncorrectOperationException("No name")
+        val id = nameIdentifier ?: incorrectOperation("No name")
         if (id.node.elementType == T.IDENTIFIER) {
             val identifier = TsPsiFactory(project).identifier(name)
             id.replace(identifier)
@@ -225,7 +225,7 @@ class TsPsiFactory(
         return PsiTreeUtil
             .findChildOfType(parsed, TsNamedDecl::class.java)
             ?.nameIdentifier
-            ?: throw IncorrectOperationException(name)
+            ?: incorrectOperation(name)
     }
 
     fun statement(text: String): PsiElement = file(text).firstChild

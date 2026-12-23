@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats
 
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.formats.config.Yaml
 import me.kevinlot.lite.formats.infra.Serverless
 import org.junit.Test
@@ -88,8 +89,8 @@ class ServerlessTest : FmtTestCase() {
     @Test
     fun `a list of included files is indexed`() {
         layout(
-            "deploy/functions/api.yml" to "api:\n  <def>name: x\n",
-            "deploy/functions/worker.yml" to "worker:\n  tag: $d{self:functions.1.api.<ref>name}\n",
+            TestFile("deploy/functions/api.yml", "api:\n  <def>name: x\n"),
+            TestFile("deploy/functions/worker.yml", "worker:\n  tag: $d{self:functions.1.api.<ref>name}\n"),
         )
     }
 
@@ -111,20 +112,22 @@ class ServerlessTest : FmtTestCase() {
     @Test
     fun `a plain cloudformation template`() {
         check(
-            "template.yaml" to
+            TestFile(
+                "template.yaml",
                 (
                     "Parameters:\n  <def>Env:\n    Type: String\nResources:\n  Bucket:\n    Type: AWS::S3::Bucket\n    Properties:\n    "
                     + "  "
                     + "BucketName: !Sub \"data-$d{<ref>Env}\"\n"
                 ),
+            ),
         )
     }
 
     @Test
     fun `an included file reads the service of a folder beside it`() {
         layout(
-            "middleware/serverless.yml" to split.getValue("middleware/serverless.yml").replace("  stage: dev", "  <def>stage: dev"),
-            "deploy/functions/worker.yml" to "worker:\n  name: w-$d{self:custom.<ref>stage}\n",
+            TestFile("middleware/serverless.yml", split.getValue("middleware/serverless.yml").replace("  stage: dev", "  <def>stage: dev")),
+            TestFile("deploy/functions/worker.yml", "worker:\n  name: w-$d{self:custom.<ref>stage}\n"),
         )
     }
 
@@ -164,7 +167,7 @@ class ServerlessTest : FmtTestCase() {
         val missed = refs.filter { (file, ref) -> Serverless.resolve(file, ref, linker).isNullOrEmpty() }
         println(
             "serverless corpus: ${files.size} YAML files, ${refs.size} references, ${refs.size - missed.size} resolved; "
-            + "by kind ${refs.groupingBy { it.second.keys.first().substringBeforeLast(':').take(12) }.eachCount()}",
+            + "by kind ${refs.groupingBy { (_, ref) -> ref.keys.first().substringBeforeLast(':').take(12) }.eachCount()}",
         )
         missed
             .groupingBy { (file, ref) -> "${ref.keys.first().take(70)} <- ${file.name}" }
@@ -187,8 +190,11 @@ class ServerlessTest : FmtTestCase() {
     @Test
     fun `file path`() {
         check(
-            "config/shared.yml" to shared,
-            "serverless.yml" to service.replaceFirst("shared: $d{file(./config/shared.yml)}", "shared: $d{file(./config/<ref>shared.yml)}"),
+            TestFile("config/shared.yml", shared),
+            TestFile(
+                "serverless.yml",
+                service.replaceFirst("shared: $d{file(./config/shared.yml)}", "shared: $d{file(./config/<ref>shared.yml)}"),
+            ),
         )
     }
 
@@ -277,12 +283,14 @@ class ServerlessTest : FmtTestCase() {
     @Test
     fun `the log group of a function in an included file`() {
         layout(
-            "deploy/functions/api.yml" to "<def>api:\n  name: x\n",
-            "deploy/functions/worker.yml" to "worker:\n  log: !Ref <ref>ApiLogGroup\n",
+            TestFile("deploy/functions/api.yml", "<def>api:\n  name: x\n"),
+            TestFile("deploy/functions/worker.yml", "worker:\n  log: !Ref <ref>ApiLogGroup\n"),
         )
     }
 
-    private fun layout(vararg changed: Pair<String, String>) = check(*(split + changed).map { it.key to it.value }.toTypedArray())
+    private fun layout(vararg changed: TestFile) = check(
+        *(split + changed.associate { it.path to it.text }).map { (path, text) -> TestFile(path, text) }.toTypedArray(),
+    )
 
     private fun link(
         def: String,
@@ -296,6 +304,6 @@ class ServerlessTest : FmtTestCase() {
             val withRef = text.takeIf { name != refIn } ?: text.replaceFirst(ref.replace("^", ""), ref.replace("^", "<ref>"))
             withRef.takeIf { name != defIn } ?: withRef.replaceFirst(def.replace("|", ""), def.replace("|", "<def>"))
         }
-        check(*paths.map { (name, path) -> path to marked.getValue(name) }.toTypedArray())
+        check(*paths.map { (name, path) -> TestFile(path, marked.getValue(name)) }.toTypedArray())
     }
 }

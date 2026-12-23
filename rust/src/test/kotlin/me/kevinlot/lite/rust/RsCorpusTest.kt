@@ -6,6 +6,7 @@ import com.intellij.psi.impl.DebugUtil
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
+import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.psi.RsElementTypes
 import me.kevinlot.lite.rust.psi.RsPath
@@ -33,9 +34,13 @@ class RsCorpusTest : BasePlatformTestCase() {
     fun `resolve imports of a real crate`() {
         val main = System.getenv("LITE_REAL_MAIN") ?: return
         val json = File(System.getenv("LITE_REAL_METADATA") ?: return).readText()
+        val workspace = when (val parsed = CargoProjects.parseMetadata(json, null)) {
+            is Outcome.Err -> error(parsed.failure.message)
+            is Outcome.Ok -> parsed.value
+        }
         CargoProjects
             .getInstance(project)
-            .setWorkspaceForTests(CargoProjects.parseMetadata(json, null))
+            .setWorkspaceForTests(workspace)
         val home = System.getProperty("user.home")
         com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess.allowRootAccess(
             testRootDisposable,

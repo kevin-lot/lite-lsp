@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats
 
+import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -161,17 +162,22 @@ class GithubActionsTest : FmtTestCase() {
     @Test
     fun `uses leads to the action file`() {
         check(
-            ".github/actions/say/action.yml" to action,
-            ".github/workflows/release.yml" to workflow.replaceFirst("uses: ./.github/actions/say", "uses: ./.github/<ref>actions/say"),
+            TestFile(".github/actions/say/action.yml", action),
+            TestFile(
+                ".github/workflows/release.yml",
+                workflow.replaceFirst("uses: ./.github/actions/say", "uses: ./.github/<ref>actions/say"),
+            ),
         )
     }
 
     @Test
     fun `uses leads to the workflow file`() {
         check(
-            ".github/workflows/_deploy.yml" to deploy,
-            ".github/workflows/release.yml" to
+            TestFile(".github/workflows/_deploy.yml", deploy),
+            TestFile(
+                ".github/workflows/release.yml",
                 workflow.replaceFirst("uses: ./.github/workflows/_deploy.yml", "uses: ./.github/<ref>workflows/_deploy.yml"),
+            ),
         )
     }
 
@@ -209,6 +215,6 @@ class GithubActionsTest : FmtTestCase() {
             val withRef = text.takeIf { name != "main" } ?: text.replaceFirst(ref.replace("^", ""), ref.replace("^", "<ref>"))
             withRef.takeIf { name != defIn } ?: withRef.replaceFirst(def.replace("|", ""), def.replace("|", "<def>"))
         }
-        check(*files.map { (name, path) -> path to marked.getValue(name) }.toTypedArray())
+        check(*files.map { (name, path) -> TestFile(path, marked.getValue(name)) }.toTypedArray())
     }
 }

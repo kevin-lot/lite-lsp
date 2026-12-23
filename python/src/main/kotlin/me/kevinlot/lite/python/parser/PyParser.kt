@@ -272,7 +272,9 @@ class PyParser : PyPatternParser() {
         soft()
         required { expressionList() }
         expect(T.COLON, "':'")
-        repeated({ column() <= column }) {
+        repeated(
+            { column() <= column },
+        ) {
             if (!atWord("case")) return@repeated statement()
             val m = mark()
             val caseColumn = column()
@@ -352,7 +354,9 @@ class PyParser : PyPatternParser() {
     private fun typeParameters() {
         if (!atOnLine(T.LBRACKET)) return
         val list = mark()
-        bracketed(T.RBRACKET) {
+        bracketed(
+            T.RBRACKET,
+        ) {
             val m = mark()
             if (atAny(STARS)) advance()
             identifier()

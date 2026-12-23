@@ -5,6 +5,11 @@ import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.python.PyLanguage
 
+data class PyOperator(
+    val token: IElementType,
+    val length: Int,
+)
+
 class PyTokenType(
     debugName: String,
 ) : IElementType(
@@ -147,12 +152,12 @@ object PyTokens {
 
     fun op(text: String): PyTokenType = OPERATORS.getValue(text)
 
-    /** The longest operator at the start of [text], with its length. */
-    fun operatorAt(text: CharSequence): Pair<IElementType, Int> {
+    /** The longest operator at the start of [text]. */
+    fun operatorAt(text: CharSequence): PyOperator {
         for (length in minOf(text.length, 3) downTo 1) {
-            OPERATORS[text.subSequence(0, length).toString()]?.let { return it to length }
+            OPERATORS[text.subSequence(0, length).toString()]?.let { return PyOperator(it, length) }
         }
-        return BAD_CHARACTER to 1
+        return PyOperator(BAD_CHARACTER, 1)
     }
 
     fun operators(vararg texts: String): TokenSet = TokenSet.create(*texts.map(::op).toTypedArray())

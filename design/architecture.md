@@ -66,6 +66,14 @@ them for two things:
 in the background, then it tells the IDE the new library roots. A load starts for an opened file, for a changed manifest
 or lock file, and for a deleted folder.
 
+## Files that a project writes
+
+`core` reads them, and each read gives an `Outcome`: the value, or a `LiteFailure`. The compiler refuses an `Outcome` that
+nobody reads.
+
+- `LiteFiles` reads a file, with a size limit, and follows its links.
+- `LiteText` reads a JSON object, an address or a `%` escape.
+
 ## Terminal keys
 
 `terminal` takes a key from the event queue of the IDE, before the actions of the keymap, while a terminal has the focus.

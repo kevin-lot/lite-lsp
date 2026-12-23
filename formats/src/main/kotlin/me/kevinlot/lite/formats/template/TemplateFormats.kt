@@ -8,6 +8,7 @@ import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.tree.IElementType
 import java.util.regex.Pattern
+import me.kevinlot.lite.core.BlockComment
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.FmtLexer
@@ -18,6 +19,7 @@ import me.kevinlot.lite.formats.Offsets
 import me.kevinlot.lite.formats.PathLink
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
+import me.kevinlot.lite.formats.TextSpan
 import me.kevinlot.lite.formats.range
 
 private const val TEMPLATE_COMMENT = """\{\{~?!--[\s\S]*?(?:--~?\}\}|\z)|\{\{~?![\s\S]*?(?:\}\}|\z)"""
@@ -25,16 +27,8 @@ private const val TEMPLATE_RAW_OPEN = "{{{{"
 
 private const val TEMPLATE_SEGMENT = """\[[^\]\n]*]"""
 private const val TEMPLATE_STRING = """"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"?|'[^'\\\n]*+(?:\\.[^'\\\n]*+)*+'?"""
-val TEMPLATE_EXTENSIONS = listOf("handlebars", "hbs", "mustache")
 
-/** Whether the mustache [brace] belongs to follows a lone backslash: it is then output as it is written. */
-private fun escapedMustache(
-    text: CharSequence,
-    brace: Int,
-): Boolean {
-    val first = (brace downTo 1).firstOrNull { text[it - 1] != '{' } ?: return false
-    return text[first - 1] == '\\' && text.getOrNull(first - 2) != '\\'
-}
+val TEMPLATE_EXTENSIONS = listOf("handlebars", "hbs", "mustache")
 
 /**
  * Handlebars and Mustache: `{{> name}}` → the inline partial of the file, else the partial file of the project; a name inside `{{#each xs
@@ -192,7 +186,7 @@ object Handlebars : TemplateFormat(
     "Handlebars",
     "hbs",
 ) {
-    override val blockComment = "{{!--" to "--}}"
+    override val blockComment = BlockComment("{{!--", "--}}")
 }
 
 object Mustache : TemplateFormat(
@@ -200,7 +194,7 @@ object Mustache : TemplateFormat(
     "Mustache",
     "mustache",
 ) {
-    override val blockComment = "{{!" to "}}"
+    override val blockComment = BlockComment("{{!", "}}")
 }
 
 object TemplateLinker : Linker() {
@@ -331,7 +325,7 @@ object TemplateLinker : Linker() {
     private fun named(
         pattern: Regex,
         tag: MatchResult,
-    ): Pair<TextRange, String>? {
+    ): TextSpan? {
         val body = tag.groups[2] ?: return null
         val name = pattern
             .find(body.value)
@@ -339,10 +333,10 @@ object TemplateLinker : Linker() {
             ?.drop(1)
             ?.firstNotNullOfOrNull { it }
             ?: return null
-        return range(body.range.first, name.range) to name.value
+        return TextSpan(range(body.range.first, name.range), name.value)
     }
 
-    private fun parametersOf(tag: MatchResult): List<Pair<TextRange, String>> {
+    private fun parametersOf(tag: MatchResult): List<TextSpan> {
         val body = tag.groups[2] ?: return emptyList()
         val list = PARAMS
             .find(body.value)
@@ -353,36 +347,51 @@ object TemplateLinker : Linker() {
             .findAll(list.value)
             .map { word ->
                 val start = body.range.first + list.range.first + word.range.first
-                TextRange(start, start + word.value.length) to word.value
+                TextSpan(TextRange(start, start + word.value.length), word.value)
             }
             .toList()
     }
 
-    /** Each block-opening tag with the offset its block ends at (the end of the text when it is never closed). */
+    /** The blocks: one that is never closed ends with the text. */
     private fun scopes(
         tags: List<MatchResult>,
         textEnd: Int,
-    ): List<Pair<MatchResult, Int>> {
+    ): List<Opened> {
         val open = ArrayDeque<MatchResult>()
-        val closed = mutableListOf<Pair<MatchResult, Int>>()
+        val closed = mutableListOf<Opened>()
         for (tag in tags) {
             val sigil = tag.groupValues[1]
             if (sigil == "/") {
                 val index = open.indexOfLast { blockName(it) == blockName(tag) }
-                if (index >= 0) while (open.size > index) closed += open.removeLast() to tag.range.first
+                if (index >= 0) while (open.size > index) closed += Opened(open.removeLast(), tag.range.first)
                 continue
             }
             if (sigil in OPENERS && tag.groupValues[2].isNotBlank()) open.addLast(tag)
         }
-        return closed + open.map { it to textEnd }
+        return closed + open.map { Opened(it, textEnd) }
     }
+
+    /** A block: the [tag] that opens it, and the offset of its [end]. */
+    private data class Opened(
+        val tag: MatchResult,
+        val end: Int,
+    )
 
     /** The tags a block's parameters are visible in, and the declaration key of each parameter. */
     private class Scope(
         val range: IntRange,
         val start: Int,
-        val parameters: List<Pair<TextRange, String>>,
+        val parameters: List<TextSpan>,
     ) {
         val keys = parameters.associate { (_, name) -> name to "param:$name@$start" }
     }
+}
+
+/** Whether the mustache [brace] belongs to follows a lone backslash: it is then output as it is written. */
+private fun escapedMustache(
+    text: CharSequence,
+    brace: Int,
+): Boolean {
+    val first = (brace downTo 1).firstOrNull { text[it - 1] != '{' } ?: return false
+    return text[first - 1] == '\\' && text.getOrNull(first - 2) != '\\'
 }

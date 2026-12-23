@@ -15,6 +15,8 @@
  * limitations under the License.
  */
 
+@file:Suppress("RETURN_VALUE_NOT_USED")
+
 package me.kevinlot.lite.lua.upstream
 
 enum class LuaLanguageLevel(val version: Int) {

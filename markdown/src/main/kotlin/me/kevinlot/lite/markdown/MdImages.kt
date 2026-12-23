@@ -7,7 +7,6 @@ import java.awt.Toolkit
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.net.URL
-import java.net.URLDecoder
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
 import java.nio.file.Path
@@ -20,6 +19,8 @@ import javax.imageio.stream.MemoryCacheImageInputStream
 import javax.swing.text.Element
 import javax.swing.text.Position
 import javax.swing.text.View
+import me.kevinlot.lite.core.LiteText
+import me.kevinlot.lite.core.Outcome
 
 /**
  * The diagrams of one preview page, in memory: no file, so no other user can block or replace them. A diagram of the [previous] page with
@@ -76,10 +77,12 @@ class MdImages(
 
         /** The path of [url]. Swing does not encode the address, so a space stays a space and `+` is not a space. */
         fun path(url: URL): Path? {
+            val path = when (val decoded = LiteText.decode(url.path)) {
+                is Outcome.Err -> return null
+                is Outcome.Ok -> decoded.value
+            }
             return try {
-                Path.of(URLDecoder.decode(url.path.replace("+", "%2B"), Charsets.UTF_8))
-            } catch (_: IllegalArgumentException) {
-                null
+                Path.of(path)
             } catch (_: InvalidPathException) {
                 null
             }
@@ -94,15 +97,14 @@ class MdImages(
                     .takeIf { it.size <= MAX_FILE_BYTES }
             } catch (_: IOException) {
                 null
-            } catch (_: RuntimeException) {
-                null
             }
         }
 
         /**
-         * The pixels of the image in [bytes], read from its header only; null when no reader knows the format or a reader fails. A reader
-         * of the JDK or of a plugin can fail with a runtime error, on the UI thread of the preview.
+         * The pixels of the image in [bytes], read from its header only; null when no reader knows the format or a reader fails.
          */
+        // A reader of the JDK or of a plugin can fail with any runtime error, on the UI thread of the preview
+        @Suppress("hardening:catch_only_exception")
         fun size(bytes: ByteArray): Long? {
             return try {
                 // A cache in memory: the cache in a file that ImageIO uses by default writes to the temporary folder

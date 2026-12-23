@@ -1,5 +1,6 @@
 package me.kevinlot.lite.typescript
 
+import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -10,8 +11,8 @@ class TsRenameTest : TsTestCase() {
     @Test
     fun `commonjs renamed export`() {
         check(
-            "impl.js" to "function internal() {}\nmodule.exports = { <def>api: internal };",
-            "main.js" to "const { api } = require('./impl');\n<ref>api();",
+            TestFile("impl.js", "function internal() {}\nmodule.exports = { <def>api: internal };"),
+            TestFile("main.js", "const { api } = require('./impl');\n<ref>api();"),
         )
     }
 

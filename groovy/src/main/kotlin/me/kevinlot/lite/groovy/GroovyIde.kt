@@ -1,5 +1,6 @@
 package me.kevinlot.lite.groovy
 
+import com.intellij.lang.BracePair
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lexer.Lexer
@@ -24,9 +25,9 @@ import me.kevinlot.lite.groovy.upstream.lexer.GroovyTokenTypes
 import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
 
 class GroovyBraceMatcher : LiteBraceMatcher(
-    Triple(G.T_LBRACE, G.T_RBRACE, true),
-    Triple(G.T_LPAREN, G.T_RPAREN, false),
-    Triple(G.T_LBRACK, G.T_RBRACK, false),
+    BracePair(G.T_LBRACE, G.T_RBRACE, true),
+    BracePair(G.T_LPAREN, G.T_RPAREN, false),
+    BracePair(G.T_LBRACK, G.T_RBRACK, false),
 )
 
 class GroovyCommenter : LiteCStyleCommenter()

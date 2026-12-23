@@ -27,7 +27,17 @@ dependencies {
     testImplementation("org.opentest4j:opentest4j:1.3.0")
 }
 
-kotlin { jvmToolchain(25) }
+kotlin {
+    jvmToolchain(25)
+    // An `Outcome` that nobody reads is a failure that nobody sees: the build stops
+    compilerOptions
+        .freeCompilerArgs
+        .addAll(
+            "-Xreturn-value-checker=full",
+            "-Xwarning-level=RETURN_VALUE_NOT_USED:error",
+            "-Xwarning-level=RETURN_VALUE_NOT_USED_COERCION:error",
+        )
+}
 
 intellijPlatform { instrumentCode = providers.gradleProperty("instrumentCode").map(String::toBoolean).orElse(true) }
 

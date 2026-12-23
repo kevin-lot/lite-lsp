@@ -2,6 +2,7 @@ package me.kevinlot.lite.formats.spec
 
 import com.intellij.openapi.util.TextRange
 import java.util.regex.Pattern
+import me.kevinlot.lite.core.BlockComment
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Format
@@ -11,6 +12,7 @@ import me.kevinlot.lite.formats.Offsets
 import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
+import me.kevinlot.lite.formats.TextSpan
 import me.kevinlot.lite.formats.range
 
 /**
@@ -32,7 +34,7 @@ object Bnf : Format(
 
     private const val NAME = """[A-Za-z_]\w*"""
 
-    override val blockComment = "/*" to "*/"
+    override val blockComment = BlockComment("/*", "*/")
     override val lineComment = "//"
 
     override val nameCategories = setOf(Cat.DECL, Cat.KEY, Cat.STRING, Cat.WORD)
@@ -138,9 +140,9 @@ object Bnf : Format(
     private fun inner(
         quoted: String,
         start: Int,
-    ): Pair<TextRange, String>? {
+    ): TextSpan? {
         if (quoted.length < 3 || quoted.last() != quoted[0]) return null
-        return TextRange(start + 1, start + quoted.length - 1) to quoted.substring(1, quoted.length - 1)
+        return TextSpan(TextRange(start + 1, start + quoted.length - 1), quoted.substring(1, quoted.length - 1))
     }
 
     /** The offsets inside `tokens=[…]`: up to its first `]` outside strings and comments. */

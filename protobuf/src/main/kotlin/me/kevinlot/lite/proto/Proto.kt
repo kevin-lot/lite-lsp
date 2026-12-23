@@ -26,12 +26,12 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.util.IncorrectOperationException
 import javax.swing.Icon
 import me.kevinlot.lite.core.LiteFile
 import me.kevinlot.lite.core.LiteFileType
 import me.kevinlot.lite.core.LiteParserDefinition
 import me.kevinlot.lite.core.RecursionGuard
+import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.proto.lexer._ProtoLexer
 import me.kevinlot.lite.proto.parser.PbParser
 import me.kevinlot.lite.proto.parser.PbTypes as E
@@ -74,7 +74,7 @@ class PbDefinition(
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
 
     override fun setName(name: String): PsiElement {
-        (nameIdentifier?.node as? LeafElement)?.replaceWithText(name) ?: throw IncorrectOperationException("No name")
+        (nameIdentifier?.node as? LeafElement)?.replaceWithText(name) ?: incorrectOperation("No name")
         return this
     }
 }

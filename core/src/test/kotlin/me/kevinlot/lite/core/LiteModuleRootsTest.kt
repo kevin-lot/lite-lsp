@@ -47,7 +47,7 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
             "r",
         ) {
             assertTrue("still a test root", index.isInTestSourceContent(code))
-            assertEmpty(LiteModuleRoots.plan(project, TxtManifests()).filter { it.second.first.path.startsWith(dir.path) })
+            assertEmpty(LiteModuleRoots.plan(project, TxtManifests()).filter { it.root.dir.path.startsWith(dir.path) })
         }
     }
 
@@ -114,7 +114,7 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
         val roots = LiteModuleRoots
             .sourceSets(dir, setOf("java", "kotlin"))
             .all()
-            .map { "${it.second} ${it.first.path.removePrefix(dir.path + "/")}" }
+            .map { "${it.kind} ${it.dir.path.removePrefix(dir.path + "/")}" }
             .sorted()
         assertEquals(
             listOf(

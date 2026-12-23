@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats
 
+import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -8,20 +9,27 @@ import org.junit.runners.JUnit4
 class HoconTest : FmtTestCase() {
     @Test
     fun `classpath include`() {
-        check("src/main/resources/defaults.conf" to "a = 1", "conf/application.conf" to "include classpath(\"<ref>defaults.conf\")\n")
+        check(
+            TestFile("src/main/resources/defaults.conf", "a = 1"),
+            TestFile("conf/application.conf", "include classpath(\"<ref>defaults.conf\")\n"),
+        )
     }
 
     @Test
     fun `classpath include next to the file`() {
-        check("app/db.conf" to "a = 1", "a/db.conf" to "a = 2", "app/application.conf" to "include classpath(\"<ref>db.conf\")\n")
+        check(
+            TestFile("app/db.conf", "a = 1"),
+            TestFile("a/db.conf", "a = 2"),
+            TestFile("app/application.conf", "include classpath(\"<ref>db.conf\")\n"),
+        )
     }
 
     @Test
     fun `classpath include with folders`() {
         check(
-            "src/main/resources/conf/db.conf" to "a = 1",
-            "other/db.conf" to "a = 2",
-            "app/application.conf" to "include classpath(\"<ref>conf/db.conf\")\n",
+            TestFile("src/main/resources/conf/db.conf", "a = 1"),
+            TestFile("other/db.conf", "a = 2"),
+            TestFile("app/application.conf", "include classpath(\"<ref>conf/db.conf\")\n"),
         )
     }
 
@@ -36,23 +44,27 @@ class HoconTest : FmtTestCase() {
 
     @Test
     fun `key of a block named by a mixed path`() {
-        check("application.conf" to "foo.\"a.b\" {\n  <def>c = 1\n}\nx = \${foo.\"a.b\".<ref>c}\n")
+        check(TestFile("application.conf", "foo.\"a.b\" {\n  <def>c = 1\n}\nx = \${foo.\"a.b\".<ref>c}\n"))
     }
 
     @Test
     fun `key of a classpath include wins over the project`() {
         check(
-            "a/other.conf" to "port = 1",
-            "src/main/resources/defaults.conf" to "<def>port = 2",
-            "conf/application.conf" to "include classpath(\"defaults.conf\")\nurl = \${<ref>port}\n",
+            TestFile("a/other.conf", "port = 1"),
+            TestFile("src/main/resources/defaults.conf", "<def>port = 2"),
+            TestFile("conf/application.conf", "include classpath(\"defaults.conf\")\nurl = \${<ref>port}\n"),
         )
     }
 
     @Test
-    fun `plain segment before a quoted one`() = check("application.conf" to "<def>foo.\"bar.baz\" = 1\nx = \${<ref>foo.\"bar.baz\"}\n")
+    fun `plain segment before a quoted one`() {
+        check(TestFile("application.conf", "<def>foo.\"bar.baz\" = 1\nx = \${<ref>foo.\"bar.baz\"}\n"))
+    }
 
     @Test
-    fun `quoted segment after a plain one`() = check("application.conf" to "foo.\"<def>bar.baz\" = 1\nx = \${foo.\"<ref>bar.baz\"}\n")
+    fun `quoted segment after a plain one`() {
+        check(TestFile("application.conf", "foo.\"<def>bar.baz\" = 1\nx = \${foo.\"<ref>bar.baz\"}\n"))
+    }
 
     @Test
     fun `quoted segment is not a top-level key`() {
@@ -62,6 +74,6 @@ class HoconTest : FmtTestCase() {
 
     @Test
     fun `required classpath include without extension`() {
-        check("lib/reference.conf" to "a = 1", "application.conf" to "include required(classpath(\"<ref>reference\"))\n")
+        check(TestFile("lib/reference.conf", "a = 1"), TestFile("application.conf", "include required(classpath(\"<ref>reference\"))\n"))
     }
 }

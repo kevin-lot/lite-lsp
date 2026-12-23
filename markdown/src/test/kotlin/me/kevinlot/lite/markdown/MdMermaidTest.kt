@@ -67,9 +67,9 @@ class MdMermaidTest : BasePlatformTestCase() {
         }
         println(
             "mermaid corpus: ${blocks.size} blocks, ${blocks.size - kept.size} drawn, kept as code: "
-            + "${kept.groupingBy { it.second.trim().substringBefore('\n').substringBefore(' ') }.eachCount()}",
+            + "${kept.groupingBy { (_, code) -> code.trim().substringBefore('\n').substringBefore(' ') }.eachCount()}",
         )
-        if (LiteCorpus.show) kept.forEach { println(it.first) }
+        if (LiteCorpus.show) kept.forEach { (name, _) -> println(name) }
     }
 
     @Test
@@ -113,7 +113,7 @@ class MdMermaidTest : BasePlatformTestCase() {
     fun `pie`() {
         val p = MdMermaid.parse("pie title Pets\n  \"Dogs\" : 30\n  \"Cats\" : 10.5\n") as Diagram.Pie
         assertEquals("Pets", p.title)
-        assertEquals(listOf("Dogs" to 30.0, "Cats" to 10.5), p.slices)
+        assertEquals(listOf(Slice("Dogs", 30.0), Slice("Cats", 10.5)), p.slices)
     }
 
     @Test

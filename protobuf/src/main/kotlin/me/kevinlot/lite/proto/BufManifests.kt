@@ -4,6 +4,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import me.kevinlot.lite.core.BuildManifests
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.ModuleRoots
+import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.dirs
 
 /** The roots of a Buf workspace (`buf.yaml`): the `path:` of each of its `modules:` (v2), else its own folder (v1). */
@@ -21,7 +22,10 @@ class BufManifests : BuildManifests() {
             .parent
             .dirs("")
         val own = ModuleRoots(sources = ownDir)
-        val text = LiteFiles.loadText(manifest) ?: return own
+        val text = when (val loaded = LiteFiles.loadText(manifest)) {
+            is Outcome.Err -> return own
+            is Outcome.Ok -> loaded.value
+        }
         val modules = MODULES
             .find(text)
             ?.groupValues

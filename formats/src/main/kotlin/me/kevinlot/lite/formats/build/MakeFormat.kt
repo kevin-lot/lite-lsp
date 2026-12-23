@@ -24,6 +24,8 @@ import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.ScriptRules
 import me.kevinlot.lite.formats.Scripts
+import me.kevinlot.lite.formats.Substitution
+import me.kevinlot.lite.formats.TextSpan
 import me.kevinlot.lite.formats.group
 import me.kevinlot.lite.formats.infra.lineEnd
 import me.kevinlot.lite.formats.range
@@ -144,7 +146,7 @@ object Make : Format(
         private val prefix = Regex("""[ \t]*[@+-]*[ \t]*""")
 
         /** `$$` is how a recipe writes the `$` of the shell. */
-        override val substitutions = listOf(Regex("""\$\$""") to "$")
+        override val substitutions = listOf(Substitution(Regex("""\$\$"""), "$"))
 
         /**
          * Without the `@`, `-`, `+` in front of a command. A line continued from the one before loses its tab only, as make does: the
@@ -194,7 +196,7 @@ object Make : Format(
             }
 
             /** The names of [words] (targets or prerequisites), each on its last literal part: `/app` of `$(DIR)/app`. */
-            fun names(words: MatchGroup): Sequence<Pair<TextRange, String>> {
+            fun names(words: MatchGroup): Sequence<TextSpan> {
                 return RULE_WORD
                     .findAll(words.value)
                     .mapNotNull { w ->
@@ -206,7 +208,7 @@ object Make : Format(
                             ?.range
                         literal
                             ?.takeUnless { name in NOT_A_NAME || '%' in name || name.any(Char::isWhitespace) }
-                            ?.let { range(start, it) to name }
+                            ?.let { TextSpan(range(start, it), name) }
                     }
             }
             ASSIGNMENT

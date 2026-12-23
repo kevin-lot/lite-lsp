@@ -1,6 +1,7 @@
 package me.kevinlot.lite.dart
 
 import com.intellij.psi.PsiFile
+import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -11,6 +12,15 @@ class DartResolveTest : DartTestCase() {
     private val two = "class V {} class W {} extension OnV on V { void go() {} } extension OnW on W { void go() {} }"
 
     private val box = "$a class B { A get a => A(); } class Box<T> { Box<R> map<R>(R convert(T item)) => throw 0; T get value => throw 0; }"
+
+    /** The configuration is a file of the project: any JSON can be in it. */
+    @Test
+    fun `a package configuration with other values than texts names no package`() {
+        val packages = """[1, {"name": {}, "rootUri": "../"}, {"name": "a", "rootUri": "file:a"}, {"name": "b", "rootUri": "file:%zz"}]"""
+        val file = myFixture.addFileToProject("app/lib/main.dart", "")
+        myFixture.addFileToProject("app/.dart_tool/package_config.json", """{"packages": $packages, "flutterRoot": []}""")
+        assertEmpty(DartPackages.of(file).packages.keys)
+    }
 
     @Test
     fun `a record field is no variable of a pattern`() = unresolved("void f(Object o) { if (o case ({int n}) r) { <ref>n; } }")
@@ -38,14 +48,19 @@ class DartResolveTest : DartTestCase() {
 
     @Test
     fun `await`() {
-        check("main.dart" to "class A { void <def>m() {} } Future<A> load() => throw 0; void f() async { (await load()).<ref>m(); }", *sdk)
+        check(
+            TestFile("main.dart", "class A { void <def>m() {} } Future<A> load() => throw 0; void f() async { (await load()).<ref>m(); }"),
+            *sdk,
+        )
     }
 
     @Test
     fun `awaited variable`() {
         check(
-            "main.dart" to
+            TestFile(
+                "main.dart",
                 "class A { void <def>m() {} } Future<A> load() => throw 0; void f() async { final a = await load(); a.<ref>m(); }",
+            ),
             *sdk,
         )
     }
@@ -63,12 +78,15 @@ class DartResolveTest : DartTestCase() {
         assertEquals(
             listOf("lib/l10n/arb/casino/casino_en.arb:\"title\""),
             messages(
-                "lib/main.dart" to "import 'l10n/casino/casino_localizations.dart';\nvoid f(CasinoLocalizations l) { l.<ref>title; }",
-                "pubspec.yaml" to "name: app\n",
-                "lib/l10n/casino/casino_localizations.dart" to "abstract class CasinoLocalizations { String get title; }",
-                "lib/l10n/arb/casino/casino_en.arb" to "{ \"title\": \"Casino\" }",
-                "lib/l10n/arb/sport/sport_en.arb" to "{ \"title\": \"Sport\" }",
-                "lib/l10n/arb/other/en.arb" to "{ \"title\": \"Other\" }",
+                TestFile(
+                    "lib/main.dart",
+                    "import 'l10n/casino/casino_localizations.dart';\nvoid f(CasinoLocalizations l) { l.<ref>title; }",
+                ),
+                TestFile("pubspec.yaml", "name: app\n"),
+                TestFile("lib/l10n/casino/casino_localizations.dart", "abstract class CasinoLocalizations { String get title; }"),
+                TestFile("lib/l10n/arb/casino/casino_en.arb", "{ \"title\": \"Casino\" }"),
+                TestFile("lib/l10n/arb/sport/sport_en.arb", "{ \"title\": \"Sport\" }"),
+                TestFile("lib/l10n/arb/other/en.arb", "{ \"title\": \"Other\" }"),
             ),
         )
     }
@@ -78,13 +96,18 @@ class DartResolveTest : DartTestCase() {
         assertEquals(
             listOf("app/lib/l10n/sport_en.arb:\"title\""),
             messages(
-                "app/lib/main.dart" to "import '../../l10n/lib/sport_localizations.dart';\nvoid f(SportLocalizations l) { l.<ref>title; }",
-                "app/pubspec.yaml" to "name: app\n",
-                "l10n/pubspec.yaml" to "name: l10n\n",
-                "l10n/lib/sport_localizations.dart" to
+                TestFile(
+                    "app/lib/main.dart",
+                    "import '../../l10n/lib/sport_localizations.dart';\nvoid f(SportLocalizations l) { l.<ref>title; }",
+                ),
+                TestFile("app/pubspec.yaml", "name: app\n"),
+                TestFile("l10n/pubspec.yaml", "name: l10n\n"),
+                TestFile(
+                    "l10n/lib/sport_localizations.dart",
                     "abstract class SportLocalizations { String get title; }\nclass SportLocalizationsEn extends SportLocalizations {}",
-                "app/lib/l10n/sport_en.arb" to "{ \"title\": \"Sport\" }",
-                "app/lib/l10n/casino_en.arb" to "{ \"title\": \"Casino\" }",
+                ),
+                TestFile("app/lib/l10n/sport_en.arb", "{ \"title\": \"Sport\" }"),
+                TestFile("app/lib/l10n/casino_en.arb", "{ \"title\": \"Casino\" }"),
             ),
         )
     }
@@ -94,10 +117,10 @@ class DartResolveTest : DartTestCase() {
         assertEquals(
             listOf("lib/l10n/app_en.arb:\"helloWorld\"", "lib/l10n/app_fr.arb:\"helloWorld\""),
             messages(
-                "lib/main.dart" to "$use<ref>helloWorld; }",
+                TestFile("lib/main.dart", "$use<ref>helloWorld; }"),
                 *bundles,
-                "other/pubspec.yaml" to "name: other\n",
-                "other/lib/l10n/app_en.arb" to english,
+                TestFile("other/pubspec.yaml", "name: other\n"),
+                TestFile("other/lib/l10n/app_en.arb", english),
             ),
         )
     }
@@ -236,16 +259,16 @@ class DartResolveTest : DartTestCase() {
     @Test
     fun `core class of a part`() {
         check(
-            "main.dart" to "<ref>String f() => '';",
-            *sdk.map { it.first to it.second.replace("class String {", "class <def>String {") }.toTypedArray(),
+            TestFile("main.dart", "<ref>String f() => '';"),
+            *sdk.map { TestFile(it.path, it.text.replace("class String {", "class <def>String {")) }.toTypedArray(),
         )
     }
 
     @Test
     fun `core function`() {
         check(
-            "main.dart" to "void f() { <ref>print(1); }",
-            *sdk.map { it.first to it.second.replace("void print(", "void <def>print(") }.toTypedArray(),
+            TestFile("main.dart", "void f() { <ref>print(1); }"),
+            *sdk.map { TestFile(it.path, it.text.replace("void print(", "void <def>print(")) }.toTypedArray(),
         )
     }
 
@@ -255,8 +278,8 @@ class DartResolveTest : DartTestCase() {
     @Test
     fun `dart import`() {
         check(
-            "main.dart" to "import 'dart:async';\nvoid f(<ref>Timer t) {}",
-            *sdk.map { it.first to it.second.replace("class Timer", "class <def>Timer") }.toTypedArray(),
+            TestFile("main.dart", "import 'dart:async';\nvoid f(<ref>Timer t) {}"),
+            *sdk.map { TestFile(it.path, it.text.replace("class Timer", "class <def>Timer")) }.toTypedArray(),
         )
     }
 
@@ -286,12 +309,12 @@ class DartResolveTest : DartTestCase() {
 
     @Test
     fun `element of a list literal`() {
-        check("main.dart" to "class A { void <def>m() {} } void f() { var xs = [A()]; for (final x in xs) { x.<ref>m(); } }", *sdk)
+        check(TestFile("main.dart", "class A { void <def>m() {} } void f() { var xs = [A()]; for (final x in xs) { x.<ref>m(); } }"), *sdk)
     }
 
     @Test
     fun `element of a typed list literal`() {
-        check("main.dart" to "class A { void <def>m() {} } void f() { var xs = <A>[]; xs.first.<ref>m(); }", *sdk)
+        check(TestFile("main.dart", "class A { void <def>m() {} } void f() { var xs = <A>[]; xs.first.<ref>m(); }"), *sdk)
     }
 
     @Test
@@ -314,8 +337,8 @@ class DartResolveTest : DartTestCase() {
     @Test
     fun `enum index`() {
         check(
-            "main.dart" to "enum Color { red } int f(Color c) => c.<ref>index;",
-            *sdk.map { it.first to it.second.replace("int get index;", "int get <def>index;") }.toTypedArray(),
+            TestFile("main.dart", "enum Color { red } int f(Color c) => c.<ref>index;"),
+            *sdk.map { TestFile(it.path, it.text.replace("int get index;", "int get <def>index;")) }.toTypedArray(),
         )
     }
 
@@ -333,19 +356,19 @@ class DartResolveTest : DartTestCase() {
     @Test
     fun `export`() {
         check(
-            "src/shape.dart" to "class <def>Shape {}",
-            "shapes.dart" to "export 'src/shape.dart';",
-            "main.dart" to "import 'shapes.dart';\nvoid f(<ref>Shape s) {}",
+            TestFile("src/shape.dart", "class <def>Shape {}"),
+            TestFile("shapes.dart", "export 'src/shape.dart';"),
+            TestFile("main.dart", "import 'shapes.dart';\nvoid f(<ref>Shape s) {}"),
         )
     }
 
     @Test
     fun `export chain`() {
         check(
-            "a.dart" to "class <def>Shape {}",
-            "b.dart" to "export 'a.dart';",
-            "c.dart" to "export 'b.dart';\nexport 'c.dart';",
-            "main.dart" to "import 'c.dart';\nvoid f(<ref>Shape s) {}",
+            TestFile("a.dart", "class <def>Shape {}"),
+            TestFile("b.dart", "export 'a.dart';"),
+            TestFile("c.dart", "export 'b.dart';\nexport 'c.dart';"),
+            TestFile("main.dart", "import 'c.dart';\nvoid f(<ref>Shape s) {}"),
         )
     }
 
@@ -353,9 +376,9 @@ class DartResolveTest : DartTestCase() {
     fun `export with show`() {
         assertEmpty(
             targets(
-                "src/shape.dart" to "class Shape {} class Hidden {}",
-                "shapes.dart" to "export 'src/shape.dart' show Shape;",
-                "main.dart" to "import 'shapes.dart';\nvoid f(<ref>Hidden s) {}",
+                TestFile("src/shape.dart", "class Shape {} class Hidden {}"),
+                TestFile("shapes.dart", "export 'src/shape.dart' show Shape;"),
+                TestFile("main.dart", "import 'shapes.dart';\nvoid f(<ref>Hidden s) {}"),
             ),
         )
     }
@@ -371,14 +394,17 @@ class DartResolveTest : DartTestCase() {
 
     @Test
     fun `extension name of an import`() {
-        check("ext.dart" to "extension <def>Ext on String {}", "main.dart" to "import 'ext.dart';\nvoid f(String s) { <ref>Ext(s); }")
+        check(
+            TestFile("ext.dart", "extension <def>Ext on String {}"),
+            TestFile("main.dart", "import 'ext.dart';\nvoid f(String s) { <ref>Ext(s); }"),
+        )
     }
 
     @Test
     fun `extension of an import`() {
         check(
-            "ext.dart" to "extension Ext on String { void <def>shout() {} }",
-            "main.dart" to "import 'ext.dart';\nvoid f(String s) { s.<ref>shout(); }",
+            TestFile("ext.dart", "extension Ext on String { void <def>shout() {} }"),
+            TestFile("main.dart", "import 'ext.dart';\nvoid f(String s) { s.<ref>shout(); }"),
         )
     }
 
@@ -442,13 +468,16 @@ class DartResolveTest : DartTestCase() {
 
     @Test
     fun `for in over a list`() {
-        check("main.dart" to "class A { void <def>m() {} } void f(List<A> xs) { for (var x in xs) { x.<ref>m(); } }", *sdk)
+        check(TestFile("main.dart", "class A { void <def>m() {} } void f(List<A> xs) { for (var x in xs) { x.<ref>m(); } }"), *sdk)
     }
 
     @Test
     fun `for in over a mapped list`() {
         check(
-            "main.dart" to "$a class B { A get a => A(); } void f(List<B> xs) { for (final x in xs.map((e) => e.a)) { x.<ref>m(); } }",
+            TestFile(
+                "main.dart",
+                "$a class B { A get a => A(); } void f(List<B> xs) { for (final x in xs.map((e) => e.a)) { x.<ref>m(); } }",
+            ),
             *sdk,
         )
     }
@@ -485,7 +514,10 @@ class DartResolveTest : DartTestCase() {
 
     @Test
     fun `hidden name`() {
-        assertEmpty(targets("shape.dart" to "class Shape {}", "main.dart" to "import 'shape.dart' hide Shape;\nvoid f(<ref>Shape s) {}"))
+        assertEmpty(targets(
+            TestFile("shape.dart", "class Shape {}"),
+            TestFile("main.dart", "import 'shape.dart' hide Shape;\nvoid f(<ref>Shape s) {}"),
+        ))
     }
 
     @Test
@@ -495,16 +527,21 @@ class DartResolveTest : DartTestCase() {
     fun `implicit this field`() = one("class A { int <def>n = 0; void m() { <ref>n++; } }")
 
     @Test
-    fun `import`() = check("lib/shape.dart" to "class <def>Shape {}", "lib/main.dart" to "import 'shape.dart';\nvoid f(<ref>Shape s) {}")
+    fun `import`() {
+        check(TestFile("lib/shape.dart", "class <def>Shape {}"), TestFile("lib/main.dart", "import 'shape.dart';\nvoid f(<ref>Shape s) {}"))
+    }
 
     @Test
     fun `import in another folder`() {
-        check("lib/src/shape.dart" to "class <def>Shape {}", "lib/main.dart" to "import 'src/shape.dart';\nvoid f(<ref>Shape s) {}")
+        check(
+            TestFile("lib/src/shape.dart", "class <def>Shape {}"),
+            TestFile("lib/main.dart", "import 'src/shape.dart';\nvoid f(<ref>Shape s) {}"),
+        )
     }
 
     @Test
     fun `import prefix`() {
-        check("shape.dart" to "class <def>Shape {}", "main.dart" to "import 'shape.dart' as s;\nvoid f(s.<ref>Shape x) {}")
+        check(TestFile("shape.dart", "class <def>Shape {}"), TestFile("main.dart", "import 'shape.dart' as s;\nvoid f(s.<ref>Shape x) {}"))
     }
 
     @Test
@@ -513,15 +550,15 @@ class DartResolveTest : DartTestCase() {
     @Test
     fun `import seen from a part`() {
         check(
-            "shape.dart" to "class <def>Shape {}",
-            "main.dart" to "import 'shape.dart';\npart 'part.dart';",
-            "part.dart" to "part of 'main.dart';\nvoid f(<ref>Shape s) {}",
+            TestFile("shape.dart", "class <def>Shape {}"),
+            TestFile("main.dart", "import 'shape.dart';\npart 'part.dart';"),
+            TestFile("part.dart", "part of 'main.dart';\nvoid f(<ref>Shape s) {}"),
         )
     }
 
     @Test
     fun `import uri`() {
-        val targets = targets("lib/shape.dart" to "class Shape {}", "lib/main.dart" to "import '<ref>shape.dart';")
+        val targets = targets(TestFile("lib/shape.dart", "class Shape {}"), TestFile("lib/main.dart", "import '<ref>shape.dart';"))
         assertEquals(listOf("shape.dart"), targets.map { (it as PsiFile).name })
     }
 
@@ -533,7 +570,7 @@ class DartResolveTest : DartTestCase() {
 
     @Test
     fun `inherited generic member`() {
-        check("main.dart" to "class A { void <def>m() {} } void f(List<A> xs) { xs.first.<ref>m(); }", *sdk)
+        check(TestFile("main.dart", "class A { void <def>m() {} } void f(List<A> xs) { xs.first.<ref>m(); }"), *sdk)
     }
 
     @Test
@@ -567,14 +604,14 @@ class DartResolveTest : DartTestCase() {
     fun `map literal`() = typed("$v void f(V a) { final m = {'k': a}; m['k'].<ref>m(); }")
 
     @Test
-    fun `map of a list`() = check("main.dart" to "$a void f(List<A> xs) { xs.map((e) => e.<ref>m()); }", *sdk)
+    fun `map of a list`() = check(TestFile("main.dart", "$a void f(List<A> xs) { xs.map((e) => e.<ref>m()); }"), *sdk)
 
     @Test
     fun `map pattern`() = typed("$v void f(Map<String, V> m) { if (m case {'k': final w}) { w.<ref>m(); } }")
 
     @Test
     fun `map then first`() {
-        check("main.dart" to "$a class B { A get a => A(); } void f(List<B> xs) { xs.map((e) => e.a).first.<ref>m(); }", *sdk)
+        check(TestFile("main.dart", "$a class B { A get a => A(); } void f(List<B> xs) { xs.map((e) => e.a).first.<ref>m(); }"), *sdk)
     }
 
     @Test
@@ -589,8 +626,8 @@ class DartResolveTest : DartTestCase() {
     @Test
     fun `member of a core type`() {
         check(
-            "main.dart" to "int f(String s) => s.<ref>length;",
-            *sdk.map { it.first to it.second.replace("int get length => 0", "int get <def>length => 0") }.toTypedArray(),
+            TestFile("main.dart", "int f(String s) => s.<ref>length;"),
+            *sdk.map { TestFile(it.path, it.text.replace("int get length => 0", "int get <def>length => 0")) }.toTypedArray(),
         )
     }
 
@@ -621,8 +658,8 @@ class DartResolveTest : DartTestCase() {
     @Test
     fun `member of a string literal`() {
         check(
-            "main.dart" to "void f() { 'a'.<ref>trim(); }",
-            *sdk.map { it.first to it.second.replace("String trim()", "String <def>trim()") }.toTypedArray(),
+            TestFile("main.dart", "void f() { 'a'.<ref>trim(); }"),
+            *sdk.map { TestFile(it.path, it.text.replace("String trim()", "String <def>trim()")) }.toTypedArray(),
         )
     }
 
@@ -640,7 +677,10 @@ class DartResolveTest : DartTestCase() {
     fun `member of another class is no message`() {
         assertEquals(
             listOf("lib/main.dart:helloWorld"),
-            messages("lib/main.dart" to "class Other { String get helloWorld => ''; } void f(Other o) { o.<ref>helloWorld; }", *bundles),
+            messages(
+                TestFile("lib/main.dart", "class Other { String get helloWorld => ''; } void f(Other o) { o.<ref>helloWorld; }"),
+                *bundles,
+            ),
         )
     }
 
@@ -649,7 +689,7 @@ class DartResolveTest : DartTestCase() {
 
     @Test
     fun `member that is no message`() {
-        assertEquals(listOf("lib/l10n/app_localizations.dart:locale"), messages("lib/main.dart" to "$use<ref>locale; }", *bundles))
+        assertEquals(listOf("lib/l10n/app_localizations.dart:locale"), messages(TestFile("lib/main.dart", "$use<ref>locale; }"), *bundles))
     }
 
     @Test
@@ -661,8 +701,8 @@ class DartResolveTest : DartTestCase() {
     @Test
     fun `member through a prefix`() {
         check(
-            "shape.dart" to "class Shape { static int <def>count = 0; }",
-            "main.dart" to "import 'shape.dart' as s;\nvoid f() { s.Shape.<ref>count; }",
+            TestFile("shape.dart", "class Shape { static int <def>count = 0; }"),
+            TestFile("main.dart", "import 'shape.dart' as s;\nvoid f() { s.Shape.<ref>count; }"),
         )
     }
 
@@ -678,7 +718,7 @@ class DartResolveTest : DartTestCase() {
     fun `message of every locale`() {
         assertEquals(
             listOf("lib/l10n/app_en.arb:\"helloWorld\"", "lib/l10n/app_fr.arb:\"helloWorld\""),
-            messages("lib/main.dart" to "$use<ref>helloWorld; }", *bundles),
+            messages(TestFile("lib/main.dart", "$use<ref>helloWorld; }"), *bundles),
         )
     }
 
@@ -686,20 +726,20 @@ class DartResolveTest : DartTestCase() {
     fun `message whose key is written another way`() {
         assertEquals(
             listOf("lib/l10n/app_en.arb:\"Button_Cancel\"", "lib/l10n/app_fr.arb:\"Button_Cancel\""),
-            messages("lib/main.dart" to "$use<ref>buttonCancel; }", *bundles),
+            messages(TestFile("lib/main.dart", "$use<ref>buttonCancel; }"), *bundles),
         )
     }
 
     @Test
     fun `message with placeholders`() {
-        assertEquals(listOf("lib/l10n/app_en.arb:\"greeting\""), messages("lib/main.dart" to "$use<ref>greeting('x'); }", *bundles))
+        assertEquals(listOf("lib/l10n/app_en.arb:\"greeting\""), messages(TestFile("lib/main.dart", "$use<ref>greeting('x'); }"), *bundles))
     }
 
     @Test
     fun `message without the generated class`() {
         assertEquals(
             listOf("lib/l10n/app_en.arb:\"helloWorld\"", "lib/l10n/app_fr.arb:\"helloWorld\""),
-            messages("lib/main.dart" to "void f(dynamic context) { context.l10n.<ref>helloWorld; }", *bundles),
+            messages(TestFile("lib/main.dart", "void f(dynamic context) { context.l10n.<ref>helloWorld; }"), *bundles),
         )
     }
 
@@ -724,18 +764,23 @@ class DartResolveTest : DartTestCase() {
     fun `name not shown`() {
         assertEmpty(
             targets(
-                "shape.dart" to "class Shape {} class Other {}",
-                "main.dart" to "import 'shape.dart' show Shape;\nvoid f(<ref>Other s) {}",
+                TestFile("shape.dart", "class Shape {} class Other {}"),
+                TestFile("main.dart", "import 'shape.dart' show Shape;\nvoid f(<ref>Other s) {}"),
             ),
         )
     }
 
     @Test
-    fun `name of a show list`() = check("shape.dart" to "class <def>Shape {}", "main.dart" to "import 'shape.dart' show <ref>Shape;")
+    fun `name of a show list`() {
+        check(TestFile("shape.dart", "class <def>Shape {}"), TestFile("main.dart", "import 'shape.dart' show <ref>Shape;"))
+    }
 
     @Test
     fun `name of the library from a part`() {
-        check("main.dart" to "part 'part.dart';\nclass <def>Shape {}", "part.dart" to "part of 'main.dart';\nvoid f(<ref>Shape s) {}")
+        check(
+            TestFile("main.dart", "part 'part.dart';\nclass <def>Shape {}"),
+            TestFile("part.dart", "part of 'main.dart';\nvoid f(<ref>Shape s) {}"),
+        )
     }
 
     @Test
@@ -812,8 +857,8 @@ class DartResolveTest : DartTestCase() {
     @Test
     fun `object member`() {
         check(
-            "main.dart" to "class A {} void f(A a) { a.<ref>toString(); }",
-            *sdk.map { it.first to it.second.replace("String toString()", "String <def>toString()") }.toTypedArray(),
+            TestFile("main.dart", "class A {} void f(A a) { a.<ref>toString(); }"),
+            *sdk.map { TestFile(it.path, it.text.replace("String toString()", "String <def>toString()")) }.toTypedArray(),
         )
     }
 
@@ -850,8 +895,8 @@ class DartResolveTest : DartTestCase() {
     @Test
     fun `package import of a dependency`() {
         check(
-            "packages/shapes/lib/shapes.dart" to "class <def>Shape {}",
-            "lib/main.dart" to "import 'package:shapes/shapes.dart';\nvoid f(<ref>Shape s) {}",
+            TestFile("packages/shapes/lib/shapes.dart", "class <def>Shape {}"),
+            TestFile("lib/main.dart", "import 'package:shapes/shapes.dart';\nvoid f(<ref>Shape s) {}"),
             *sdk,
         )
     }
@@ -859,17 +904,17 @@ class DartResolveTest : DartTestCase() {
     @Test
     fun `package import of the project`() {
         check(
-            "pubspec.yaml" to "name: app\n",
-            "lib/src/shape.dart" to "class <def>Shape {}",
-            "test/shape_test.dart" to "import 'package:app/src/shape.dart';\nvoid f(<ref>Shape s) {}",
+            TestFile("pubspec.yaml", "name: app\n"),
+            TestFile("lib/src/shape.dart", "class <def>Shape {}"),
+            TestFile("test/shape_test.dart", "import 'package:app/src/shape.dart';\nvoid f(<ref>Shape s) {}"),
         )
     }
 
     @Test
     fun `package uri`() {
         val targets = targets(
-            "packages/shapes/lib/shapes.dart" to "class Shape {}",
-            "lib/main.dart" to "import '<ref>package:shapes/shapes.dart';",
+            TestFile("packages/shapes/lib/shapes.dart", "class Shape {}"),
+            TestFile("lib/main.dart", "import '<ref>package:shapes/shapes.dart';"),
             *sdk,
         )
         assertEquals(listOf("shapes.dart"), targets.map { (it as PsiFile).name })
@@ -878,10 +923,10 @@ class DartResolveTest : DartTestCase() {
     @Test
     fun `package without an sdk of its own keeps the one of the project`() {
         check(
-            "packages/shapes/.dart_tool/package_config.json" to """{"configVersion": 2, "packages": []}""",
-            "packages/shapes/lib/shapes.dart" to "String label() => '';",
-            "lib/main.dart" to "import 'package:shapes/shapes.dart';\nint f() => label().<ref>length;",
-            *sdk.map { it.first to it.second.replace("int get length => 0", "int get <def>length => 0") }.toTypedArray(),
+            TestFile("packages/shapes/.dart_tool/package_config.json", """{"configVersion": 2, "packages": []}"""),
+            TestFile("packages/shapes/lib/shapes.dart", "String label() => '';"),
+            TestFile("lib/main.dart", "import 'package:shapes/shapes.dart';\nint f() => label().<ref>length;"),
+            *sdk.map { TestFile(it.path, it.text.replace("int get length => 0", "int get <def>length => 0")) }.toTypedArray(),
         )
     }
 
@@ -891,14 +936,17 @@ class DartResolveTest : DartTestCase() {
     @Test
     fun `part`() {
         check(
-            "src/part.dart" to "part of '../main.dart';\nclass <def>Shape {}",
-            "main.dart" to "part 'src/part.dart';\nvoid f(<ref>Shape s) {}",
+            TestFile("src/part.dart", "part of '../main.dart';\nclass <def>Shape {}"),
+            TestFile("main.dart", "part 'src/part.dart';\nvoid f(<ref>Shape s) {}"),
         )
     }
 
     @Test
     fun `part of a named library`() {
-        check("main.dart" to "library app;\npart 'part.dart';\nclass <def>Shape {}", "part.dart" to "part of app;\nvoid f(<ref>Shape s) {}")
+        check(
+            TestFile("main.dart", "library app;\npart 'part.dart';\nclass <def>Shape {}"),
+            TestFile("part.dart", "part of app;\nvoid f(<ref>Shape s) {}"),
+        )
     }
 
     @Test
@@ -909,17 +957,26 @@ class DartResolveTest : DartTestCase() {
 
     @Test
     fun `prefixed name needs its prefix`() {
-        assertEmpty(targets("shape.dart" to "class Shape {}", "main.dart" to "import 'shape.dart' as s;\nvoid f(<ref>Shape x) {}"))
+        assertEmpty(targets(
+            TestFile("shape.dart", "class Shape {}"),
+            TestFile("main.dart", "import 'shape.dart' as s;\nvoid f(<ref>Shape x) {}"),
+        ))
     }
 
     @Test
     fun `private name is not imported`() {
-        assertEmpty(targets("shape.dart" to "class _Shape {}", "main.dart" to "import 'shape.dart';\nvoid f(<ref>_Shape s) {}"))
+        assertEmpty(targets(
+            TestFile("shape.dart", "class _Shape {}"),
+            TestFile("main.dart", "import 'shape.dart';\nvoid f(<ref>_Shape s) {}"),
+        ))
     }
 
     @Test
     fun `private name of the library in a part`() {
-        check("main.dart" to "part 'part.dart';\nclass <def>_Shape {}", "part.dart" to "part of 'main.dart';\nvoid f(<ref>_Shape s) {}")
+        check(
+            TestFile("main.dart", "part 'part.dart';\nclass <def>_Shape {}"),
+            TestFile("part.dart", "part of 'main.dart';\nvoid f(<ref>_Shape s) {}"),
+        )
     }
 
     @Test
@@ -1004,7 +1061,7 @@ class DartResolveTest : DartTestCase() {
 
     @Test
     fun `setter and getter share a name`() {
-        assertEquals(2, targets("main.dart" to "class A { int get v => 1; set v(int x) {} } void f(A a) { a.<ref>v = 2; }").size)
+        assertEquals(2, targets(TestFile("main.dart", "class A { int get v => 1; set v(int x) {} } void f(A a) { a.<ref>v = 2; }")).size)
     }
 
     @Test
@@ -1024,8 +1081,8 @@ class DartResolveTest : DartTestCase() {
     @Test
     fun `show`() {
         check(
-            "shape.dart" to "class <def>Shape {} class Other {}",
-            "main.dart" to "import 'shape.dart' show Shape;\nvoid f(<ref>Shape s) {}",
+            TestFile("shape.dart", "class <def>Shape {} class Other {}"),
+            TestFile("main.dart", "import 'shape.dart' show Shape;\nvoid f(<ref>Shape s) {}"),
         )
     }
 
@@ -1066,7 +1123,7 @@ class DartResolveTest : DartTestCase() {
 
     @Test
     fun `then of a future`() {
-        check("main.dart" to "$a Future<A> load() => throw 0; void f() { load().then((v) => v.<ref>m()); }", *sdk)
+        check(TestFile("main.dart", "$a Future<A> load() => throw 0; void f() { load().then((v) => v.<ref>m()); }"), *sdk)
     }
 
     @Test
@@ -1124,7 +1181,7 @@ class DartResolveTest : DartTestCase() {
 
     @Test
     fun `type parameter through a supertype`() {
-        check("main.dart" to "$a T head<T>(Iterable<T> xs) => throw 0; void f(List<A> xs) { head(xs).<ref>m(); }", *sdk)
+        check(TestFile("main.dart", "$a T head<T>(Iterable<T> xs) => throw 0; void f(List<A> xs) { head(xs).<ref>m(); }"), *sdk)
     }
 
     @Test
@@ -1144,7 +1201,7 @@ class DartResolveTest : DartTestCase() {
 
     @Test
     fun `unknown member of something else is no message`() {
-        assertEmpty(messages("lib/main.dart" to "void f(dynamic context) { context.theme.<ref>helloWorld; }", *bundles))
+        assertEmpty(messages(TestFile("lib/main.dart", "void f(dynamic context) { context.theme.<ref>helloWorld; }"), *bundles))
     }
 
     @Test
@@ -1154,7 +1211,7 @@ class DartResolveTest : DartTestCase() {
     fun `unknown named argument`() = unresolved("void g({int size = 0}) {} void f() { g(<ref>other: 1); }")
 
     @Test
-    fun `unknown package`() = assertEmpty(targets("main.dart" to "import '<ref>package:nothing/x.dart';"))
+    fun `unknown package`() = assertEmpty(targets(TestFile("main.dart", "import '<ref>package:nothing/x.dart';")))
 
     @Test
     fun `untyped case variable`() = one("$v void f(V o) { if (o case final x) { x.<ref>m(); } }")
@@ -1171,7 +1228,7 @@ class DartResolveTest : DartTestCase() {
     fun `variable is not visible in its own initializer`() = one("var <def>x = 0; void f() { var x = <ref>x; }")
 
     @Test
-    fun `where then first`() = check("main.dart" to "$a void f(List<A> xs) { xs.where((e) => true).first.<ref>m(); }", *sdk)
+    fun `where then first`() = check(TestFile("main.dart", "$a void f(List<A> xs) { xs.where((e) => true).first.<ref>m(); }"), *sdk)
 
     @Test
     fun `written closure parameter type wins`() {
@@ -1192,17 +1249,17 @@ class DartResolveTest : DartTestCase() {
         assertEquals(text.replace("<ref>", "").indexOf("<def>"), target?.textOffset)
     }
 
-    private fun messages(vararg files: Pair<String, String>): List<String> {
+    private fun messages(vararg files: TestFile): List<String> {
         return targets(*files)
             .map { "${it.containingFile.virtualFile.path.removePrefix("/src/")}:${it.text.take(24)}" }
             .sorted()
     }
 
     private fun owners(text: String): List<String> {
-        return targets("main.dart" to text, *sdk).map { it.parent.parent.parent.parent.text.substringBefore(" {") }
+        return targets(TestFile("main.dart", text), *sdk).map { it.parent.parent.parent.parent.text.substringBefore(" {") }
     }
 
-    private fun typed(text: String) = check("main.dart" to text, *sdk)
+    private fun typed(text: String) = check(TestFile("main.dart", text), *sdk)
 
-    private fun unresolved(text: String) = resolve.none("main.dart" to text)
+    private fun unresolved(text: String) = resolve.none(TestFile("main.dart", text))
 }

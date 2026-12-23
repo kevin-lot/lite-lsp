@@ -23,21 +23,6 @@ import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 
-/**
- * Use scope of a declaration that is only visible inside [container] (locals, parameters, private members): Find Usages and rename then
- * search that element only, intersected with the scope the user picked.
- */
-fun localUseScope(container: PsiElement?): SearchScope? = container?.let { LocalSearchScope(it) }
-
-/** [scope] without the files of other types than [type]. A local scope names its elements, so it stays as it is. */
-fun restrictedScope(
-    scope: SearchScope,
-    type: FileType,
-): SearchScope {
-    if (scope !is GlobalSearchScope) return scope
-    return GlobalSearchScope.getScopeRestrictedByFileTypes(scope, type)
-}
-
 /** Find usages / rename candidates come from the identifier word index built with the language lexer. */
 abstract class LiteFindUsagesProvider(
     private val lexer: () -> Lexer,
@@ -69,20 +54,15 @@ abstract class LiteFindUsagesProvider(
     }
 }
 
-/** Brace matching from (open, close, structural) triples. */
 open class LiteBraceMatcher(
-    vararg pairs: Triple<IElementType, IElementType, Boolean>,
+    private vararg val pairs: BracePair,
 ) : PairedBraceMatcher {
-    private val pairs = pairs
-        .map { (l, r, structural) -> BracePair(l, r, structural) }
-        .toTypedArray()
-
     override fun getCodeConstructStart(
         file: PsiFile?,
         openingBraceOffset: Int,
     ) = openingBraceOffset
 
-    override fun getPairs(): Array<BracePair> = pairs
+    override fun getPairs(): Array<out BracePair> = pairs
 
     override fun isPairedBracesAllowedBeforeType(
         lbraceType: IElementType,
@@ -90,14 +70,14 @@ open class LiteBraceMatcher(
     ) = true
 }
 
-/** The comment of a line starts with [line]; a block comment sits between the two texts of [block]. Null when the language has none. */
+/** The comment of a line starts with [line]; a block comment has the form [block]. Null when the language has none. */
 open class LiteCommenter(
     private val line: String?,
-    private val block: Pair<String, String>?,
+    private val block: BlockComment?,
 ) : Commenter {
-    override fun getBlockCommentPrefix() = block?.first
+    override fun getBlockCommentPrefix() = block?.prefix
 
-    override fun getBlockCommentSuffix() = block?.second
+    override fun getBlockCommentSuffix() = block?.suffix
 
     override fun getCommentedBlockCommentPrefix(): String? = null
 
@@ -109,7 +89,7 @@ open class LiteCommenter(
 /** `//` and `/* */` comments (shared by C-like languages). */
 open class LiteCStyleCommenter : LiteCommenter(
     "//",
-    "/*" to "*/",
+    BlockComment("/*", "*/"),
 )
 
 /** Identifier = letter or `_` then letters/digits/`_`, not a keyword (unless escaped by the language). */
@@ -155,3 +135,18 @@ fun AnnotationHolder.color(
     range: TextRange,
     key: TextAttributesKey,
 ) = newSilentAnnotation(HighlightSeverity.INFORMATION).range(range).textAttributes(key).create()
+
+/**
+ * Use scope of a declaration that is only visible inside [container] (locals, parameters, private members): Find Usages and rename then
+ * search that element only, intersected with the scope the user picked.
+ */
+fun localUseScope(container: PsiElement?): SearchScope? = container?.let { LocalSearchScope(it) }
+
+/** [scope] without the files of other types than [type]. A local scope names its elements, so it stays as it is. */
+fun restrictedScope(
+    scope: SearchScope,
+    type: FileType,
+): SearchScope {
+    if (scope !is GlobalSearchScope) return scope
+    return GlobalSearchScope.getScopeRestrictedByFileTypes(scope, type)
+}

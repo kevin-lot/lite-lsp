@@ -1,6 +1,8 @@
 package me.kevinlot.lite.formats
 
+import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -53,8 +55,11 @@ class GherkinTest : FmtTestCase() {
     @Test
     fun `cucumber expression alternation`() {
         check(
-            "features/steps.js" to "const { Given } = require('@cucumber/cucumber');\nGiven('<def>I have a cat/dog', function () {});\n",
-            "features/pets.feature" to pets.replaceFirst("a dog", "a <ref>dog"),
+            TestFile(
+                "features/steps.js",
+                "const { Given } = require('@cucumber/cucumber');\nGiven('<def>I have a cat/dog', function () {});\n",
+            ),
+            TestFile("features/pets.feature", pets.replaceFirst("a dog", "a <ref>dog")),
         )
     }
 
@@ -78,32 +83,38 @@ class GherkinTest : FmtTestCase() {
     @Test
     fun `escaped slash is not an alternation`() {
         check(
-            "features/steps.js" to "const { Then } = require('@cucumber/cucumber');\nThen('<def>the ratio is 1\\\\/2', function () {});\n",
-            "features/pets.feature" to pets.replaceFirst("ratio is", "<ref>ratio is"),
+            TestFile(
+                "features/steps.js",
+                "const { Then } = require('@cucumber/cucumber');\nThen('<def>the ratio is 1\\\\/2', function () {});\n",
+            ),
+            TestFile("features/pets.feature", pets.replaceFirst("ratio is", "<ref>ratio is")),
         )
     }
 
     @Test
     fun `french and followed by que`() {
         check(
-            "features/steps.js" to "const { Given } = require('@cucumber/cucumber');\nGiven('<def>le panier est vide', function () {});\n",
-            "features/commande.feature" to commande.replaceFirst("panier est", "<ref>panier est"),
+            TestFile(
+                "features/steps.js",
+                "const { Given } = require('@cucumber/cucumber');\nGiven('<def>le panier est vide', function () {});\n",
+            ),
+            TestFile("features/commande.feature", commande.replaceFirst("panier est", "<ref>panier est")),
         )
     }
 
     @Test
     fun `french given in the feminine`() {
         check(
-            "features/steps.js" to "const { Given } = require('@cucumber/cucumber');\nGiven('<def>une commande', function () {});\n",
-            "features/commande.feature" to commande.replaceFirst("une commande", "une <ref>commande"),
+            TestFile("features/steps.js", "const { Given } = require('@cucumber/cucumber');\nGiven('<def>une commande', function () {});\n"),
+            TestFile("features/commande.feature", commande.replaceFirst("une commande", "une <ref>commande")),
         )
     }
 
     @Test
     fun `french keyword ending with an apostrophe`() {
         check(
-            "features/steps.js" to "const { Given } = require('@cucumber/cucumber');\nGiven('<def>il pleut', function () {});\n",
-            "features/commande.feature" to commande.replaceFirst("il pleut", "il <ref>pleut"),
+            TestFile("features/steps.js", "const { Given } = require('@cucumber/cucumber');\nGiven('<def>il pleut', function () {});\n"),
+            TestFile("features/commande.feature", commande.replaceFirst("il pleut", "il <ref>pleut")),
         )
     }
 
@@ -116,6 +127,18 @@ class GherkinTest : FmtTestCase() {
             assertToken(it, Cat.KEYWORD, "Lorsqu'")
             assertToken(it, Cat.KEYWORD, "Donc")
         }
+    }
+
+    /** The regex compiler calls itself for each group: a pattern of a project must not overflow the stack. */
+    @Test
+    fun `pattern that is wrong or too long is no step`() {
+        val library = "const { Given } = require('@cucumber/cucumber');\n"
+        val patterns = listOf("(", "(".repeat(20_000) + ")".repeat(20_000))
+        patterns.forEachIndexed { i, pattern -> myFixture.addFileToProject("steps$i.js", "${library}Given(/^a cat$pattern/, () => {});\n") }
+        myFixture.addFileToProject("steps.js", "${library}Given(/^a cat$/, () => {});\n")
+        val file = myFixture.configureByText("a.feature", "Feature: f\n  Scenario: s\n    Given a cat\n")
+        val reference = file.findReferenceAt(file.text.indexOf("a cat")) as PsiPolyVariantReference
+        assertEquals(listOf("steps.js"), reference.multiResolve(false).mapNotNull { it.element?.containingFile?.name })
     }
 
     @Test
@@ -131,49 +154,61 @@ class GherkinTest : FmtTestCase() {
 
     @Test
     fun `placeholder in a doc string`() {
-        check("orders.feature" to outline.replaceFirst("\"<name>\"", "\"<<ref>name>\"").replaceFirst("| name | sku", "| <def>name | sku"))
+        check(TestFile(
+            "orders.feature",
+            outline.replaceFirst("\"<name>\"", "\"<<ref>name>\"").replaceFirst("| name | sku", "| <def>name | sku"),
+        ))
     }
 
     @Test
     fun `placeholder in a step table`() {
-        check("orders.feature" to outline.replaceFirst("| <sku>", "| <<ref>sku>").replaceFirst("| name | sku", "| name | <def>sku"))
+        check(TestFile("orders.feature", outline.replaceFirst("| <sku>", "| <<ref>sku>").replaceFirst("| name | sku", "| name | <def>sku")))
     }
 
     @Test
     fun `slash of a parse format stays literal`() {
         check(
-            "features/steps/pets.py" to "from behave import given\n\n@given('<def>I visit home/page')\ndef step_impl(context):\n    pass\n",
-            "features/pets.feature" to pets.replaceFirst("I visit", "I <ref>visit"),
+            TestFile(
+                "features/steps/pets.py",
+                "from behave import given\n\n@given('<def>I visit home/page')\ndef step_impl(context):\n    pass\n",
+            ),
+            TestFile("features/pets.feature", pets.replaceFirst("I visit", "I <ref>visit")),
         )
     }
 
     @Test
     fun `step to a french java annotation`() {
         check(
-            "src/test/java/Steps.java" to
+            TestFile(
+                "src/test/java/Steps.java",
                 (
                     "import io.cucumber.java.fr.Etantdonnée;\nclass Steps {\n  @Etantdonnée(\"<def>une commande\")\n  public void "
                     + "commande() {}\n}\n"
                 ),
-            "src/test/resources/commande.feature" to commande.replaceFirst("une commande", "une <ref>commande"),
+            ),
+            TestFile("src/test/resources/commande.feature", commande.replaceFirst("une commande", "une <ref>commande")),
         )
     }
 
     @Test
     fun `step to a french java annotation without its apostrophe`() {
         check(
-            "src/test/java/Steps.java" to
+            TestFile(
+                "src/test/java/Steps.java",
                 "import io.cucumber.java.fr.Sachantqu;\nclass Steps {\n  @Sachantqu(\"<def>il pleut\")\n  public void pluie() {}\n}\n",
-            "src/test/resources/commande.feature" to commande.replaceFirst("il pleut", "il <ref>pleut"),
+            ),
+            TestFile("src/test/resources/commande.feature", commande.replaceFirst("il pleut", "il <ref>pleut")),
         )
     }
 
     @Test
     fun `step to a javascript defineStep`() {
         check(
-            "features/steps.js" to
+            TestFile(
+                "features/steps.js",
                 "const { defineStep } = require('@cucumber/cucumber');\ndefineStep('<def>le total est nul', function () {});\n",
-            "features/commande.feature" to commande.replaceFirst("total est", "<ref>total est"),
+            ),
+            TestFile("features/commande.feature", commande.replaceFirst("total est", "<ref>total est")),
         )
     }
 

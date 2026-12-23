@@ -12,7 +12,7 @@ import com.intellij.psi.PsiPolyVariantReferenceBase
 import com.intellij.psi.PsiReference
 import com.intellij.psi.ResolveResult
 import com.intellij.psi.impl.source.tree.LeafElement
-import com.intellij.util.IncorrectOperationException
+import me.kevinlot.lite.core.incorrectOperation
 
 class FmtPathReference(
     element: FmtWord,
@@ -99,7 +99,7 @@ class FmtWord(
     }
 
     override fun setName(name: String): PsiElement {
-        val d = decl ?: throw IncorrectOperationException("Not a declaration")
+        val d = decl ?: incorrectOperation("Not a declaration")
         replaceIn(d.range, name)
         return this
     }

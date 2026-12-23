@@ -7,6 +7,20 @@ import me.kevinlot.lite.formats.Format
 
 private val HEREDOC = Regex("""<<-?([A-Za-z_]\w*)[ \t]*\n""")
 
+// A string is one token up to its own closing quote: a quote inside its `${…}` or `%{…}` does not end it.
+class HclLexer(
+    format: Format,
+) : FmtLexer(
+    format,
+) {
+    override fun next(): IElementType {
+        if (buf[pos] != '"') return super.next()
+        val stringEnd = hclStringEnd(at = pos, text = buf)
+        pos = minOf(end, stringEnd)
+        return token(Cat.STRING)
+    }
+}
+
 fun hclCodeMask(text: CharSequence): BooleanArray {
     val mask = BooleanArray(text.length) { true }
     hclNonCodeRanges(text).forEach { range -> range.forEach { mask[it] = false } }
@@ -56,6 +70,7 @@ private fun heredocBody(
     return at until (terminator?.let { lineEnd(it, text) } ?: text.length)
 }
 
+@IgnorableReturnValue
 private tailrec fun scanCode(
     at: Int,
     depth: Int,
@@ -84,6 +99,7 @@ private tailrec fun scanCode(
 }
 
 // The text is non-code, each `${expr}` and `%{directive}` in it is code. A here-document ends at `limit`, a string at its quote.
+@IgnorableReturnValue
 private tailrec fun templateEnd(
     at: Int,
     chunkStart: Int,
@@ -114,18 +130,4 @@ private tailrec fun templateEnd(
     out.add(chunkStart until at + 2)
     val close = scanCode(at = at + 2, depth = 0, inTemplate = true, out = out, text = text)
     return templateEnd(at = close + 1, chunkStart = close, limit = limit, out = out, text = text)
-}
-
-// A string is one token up to its own closing quote: a quote inside its `${…}` or `%{…}` does not end it.
-class HclLexer(
-    format: Format,
-) : FmtLexer(
-    format,
-) {
-    override fun next(): IElementType {
-        if (buf[pos] != '"') return super.next()
-        val stringEnd = hclStringEnd(at = pos, text = buf)
-        pos = minOf(end, stringEnd)
-        return token(Cat.STRING)
-    }
 }

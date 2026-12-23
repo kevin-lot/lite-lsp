@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats
 
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -39,16 +40,16 @@ class D2Test : FmtTestCase() {
     @Test
     fun `class of an imported file`() {
         check(
-            "diagrams/common/c4.d2" to library.replaceFirst("  person: {", "  <def>person: {"),
-            "diagrams/page.d2" to page.replaceFirst("{class: person}", "{class: <ref>person}"),
+            TestFile("diagrams/common/c4.d2", library.replaceFirst("  person: {", "  <def>person: {")),
+            TestFile("diagrams/page.d2", page.replaceFirst("{class: person}", "{class: <ref>person}")),
         )
     }
 
     @Test
-    fun `class of the file`() = check("a.d2" to "classes: {\n  <def>hot: {style.fill: red}\n}\nx: X {class: <ref>hot}\n")
+    fun `class of the file`() = check(TestFile("a.d2", "classes: {\n  <def>hot: {style.fill: red}\n}\nx: X {class: <ref>hot}\n"))
 
     @Test
-    fun `class written with dots`() = check("a.d2" to "classes.<def>hot.style.fill: red\nx.class: <ref>hot\n")
+    fun `class written with dots`() = check(TestFile("a.d2", "classes.<def>hot.style.fill: red\nx.class: <ref>hot\n"))
 
     @Test
     fun `coloring`() {
@@ -79,15 +80,18 @@ class D2Test : FmtTestCase() {
 
     @Test
     fun `import`() {
-        check("diagrams/common/c4.d2" to library, "diagrams/page.d2" to page.replaceFirst("...@common/c4", "...@<ref>common/c4"))
+        check(
+            TestFile("diagrams/common/c4.d2", library),
+            TestFile("diagrams/page.d2", page.replaceFirst("...@common/c4", "...@<ref>common/c4")),
+        )
     }
 
     @Test
     fun `import through another import`() {
         check(
-            "common/base.d2" to "classes: {\n  <def>dim: {style.opacity: 0.4}\n}\n",
-            "common/c4.d2" to "...@base\n",
-            "page.d2" to "...@common/c4\nx: X {class: <ref>dim}\n",
+            TestFile("common/base.d2", "classes: {\n  <def>dim: {style.opacity: 0.4}\n}\n"),
+            TestFile("common/c4.d2", "...@base\n"),
+            TestFile("page.d2", "...@common/c4\nx: X {class: <ref>dim}\n"),
         )
     }
 
@@ -132,8 +136,8 @@ class D2Test : FmtTestCase() {
     @Test
     fun `second class of a list`() {
         check(
-            "diagrams/common/c4.d2" to library.replaceFirst("  inferred: {", "  <def>inferred: {"),
-            "diagrams/page.d2" to page.replaceFirst("[sync; inferred]", "[sync; <ref>inferred]"),
+            TestFile("diagrams/common/c4.d2", library.replaceFirst("  inferred: {", "  <def>inferred: {")),
+            TestFile("diagrams/page.d2", page.replaceFirst("[sync; inferred]", "[sync; <ref>inferred]")),
         )
     }
 
@@ -161,5 +165,5 @@ class D2Test : FmtTestCase() {
     private fun d2(
         def: String,
         ref: String,
-    ) = arrayOf("diagrams/common/c4.d2" to library, "diagrams/page.d2" to mark(page, def, ref))
+    ) = arrayOf(TestFile("diagrams/common/c4.d2", library), TestFile("diagrams/page.d2", mark(page, def, ref)))
 }

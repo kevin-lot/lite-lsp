@@ -1,6 +1,7 @@
 package me.kevinlot.lite.shell
 
 import com.intellij.codeInsight.TargetElementEvaluatorEx2
+import com.intellij.lang.BracePair
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.refactoring.NamesValidator
@@ -27,12 +28,12 @@ import me.kevinlot.lite.shell.upstream.ShTokenTypes
 import me.kevinlot.lite.shell.upstream.ShTypes as T
 
 class ShBraceMatcher : LiteBraceMatcher(
-    Triple(T.LEFT_CURLY, T.RIGHT_CURLY, true),
-    Triple(T.LEFT_PAREN, T.RIGHT_PAREN, false),
-    Triple(T.LEFT_DOUBLE_BRACKET, T.RIGHT_DOUBLE_BRACKET, false),
-    Triple(T.LEFT_SQUARE, T.RIGHT_SQUARE, false),
-    Triple(T.ARITH_SQUARE_LEFT, T.ARITH_SQUARE_RIGHT, false),
-    Triple(T.OPEN_BACKQUOTE, T.CLOSE_BACKQUOTE, false),
+    BracePair(T.LEFT_CURLY, T.RIGHT_CURLY, true),
+    BracePair(T.LEFT_PAREN, T.RIGHT_PAREN, false),
+    BracePair(T.LEFT_DOUBLE_BRACKET, T.RIGHT_DOUBLE_BRACKET, false),
+    BracePair(T.LEFT_SQUARE, T.RIGHT_SQUARE, false),
+    BracePair(T.ARITH_SQUARE_LEFT, T.ARITH_SQUARE_RIGHT, false),
+    BracePair(T.OPEN_BACKQUOTE, T.CLOSE_BACKQUOTE, false),
 )
 
 class ShCommenter : LiteCommenter(

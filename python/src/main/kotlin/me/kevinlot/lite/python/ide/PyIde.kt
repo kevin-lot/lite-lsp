@@ -1,5 +1,6 @@
 package me.kevinlot.lite.python.ide
 
+import com.intellij.lang.BracePair
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lexer.Lexer
@@ -28,9 +29,9 @@ import me.kevinlot.lite.python.psi.PyReferenceExpr
 import me.kevinlot.lite.python.psi.PyTarget
 
 class PyBraceMatcher : LiteBraceMatcher(
-    Triple(T.LBRACE, T.RBRACE, false),
-    Triple(T.LBRACKET, T.RBRACKET, false),
-    Triple(T.LPAR, T.RPAR, false),
+    BracePair(T.LBRACE, T.RBRACE, false),
+    BracePair(T.LBRACKET, T.RBRACKET, false),
+    BracePair(T.LPAR, T.RPAR, false),
 )
 
 class PyCommenter : LiteCommenter(

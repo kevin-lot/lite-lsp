@@ -14,7 +14,7 @@ internal sealed class Diagram {
 
     data class Pie(
         val title: String,
-        val slices: List<Pair<String, Double>>,
+        val slices: List<Slice>,
     ) : Diagram()
 
     data class Sequence(
@@ -62,6 +62,11 @@ internal data class DNode(
     val id: String,
     val label: String,
     val shape: Shape = Shape.BOX,
+)
+
+internal data class Slice(
+    val name: String,
+    val value: Double,
 )
 
 internal object MdMermaid {
@@ -134,7 +139,7 @@ internal object MdMermaid {
         single: (String, GraphBuilder) -> Unit,
     ): Diagram {
         val builder = GraphBuilder()
-        body.fold(
+        val _ = body.fold(
             null as String?,
         ) { open, line ->
             if (line == "}") return@fold null
@@ -155,7 +160,7 @@ internal object MdMermaid {
         builder: GraphBuilder,
     ) {
         val first = group(statement, 0, builder) ?: return
-        generateSequence(
+        val _ = generateSequence(
             first,
         ) { (from, at) ->
                 val edge = FLOW_EDGE
@@ -176,7 +181,7 @@ internal object MdMermaid {
                     .startsWith("-.")
                 from.forEach { a ->
                     next
-                        .first
+                        .nodes
                         .forEach { b -> builder.edges += DEdge(a, b, label, dashed, arrow = edge.groupValues[4] == ">") }
                 }
                 next
@@ -254,7 +259,7 @@ internal object MdMermaid {
         statement: String,
         at: Int,
         builder: GraphBuilder,
-    ): Pair<String, Int>? {
+    ): Group? {
         val match = FLOW_NODE.matchAt(statement, at) ?: return null
         val raw = match.groupValues[2]
         val label = raw
@@ -271,14 +276,15 @@ internal object MdMermaid {
             raw.startsWith("{") && !raw.startsWith("{{") -> Shape.DIAMOND
             else -> Shape.BOX
         }
-        return builder.node(match.groupValues[1], label, shape) to match.range.last + 1
+        val node = builder.node(match.groupValues[1], label, shape)
+        return Group(listOf(node), match.range.last + 1)
     }
 
     private fun group(
         statement: String,
         at: Int,
         builder: GraphBuilder,
-    ): Pair<List<String>, Int>? {
+    ): Group? {
         val first = flowNode(statement, at, builder) ?: return null
         val nodes = generateSequence(
             first,
@@ -290,7 +296,7 @@ internal object MdMermaid {
                 flowNode(statement, amp + 1, builder)
             }
             .toList()
-        return nodes.map { it.first } to nodes.last().second
+        return Group(nodes.flatMap { it.nodes }, nodes.last().end)
     }
 
     private fun pie(
@@ -305,7 +311,7 @@ internal object MdMermaid {
         val titles = (listOf(inline) + body).filter { it.startsWith("title") }
         val slices = body
             .mapNotNull { PIE_SLICE.find(it) }
-            .mapNotNull { m -> m.groupValues[2].toDoubleOrNull()?.let { m.groupValues[1] to it } }
+            .mapNotNull { m -> m.groupValues[2].toDoubleOrNull()?.let { Slice(m.groupValues[1], it) } }
         val title = titles
             .firstOrNull()
             ?.removePrefix("title")
@@ -317,6 +323,7 @@ internal object MdMermaid {
     private fun sequence(body: List<String>): Diagram {
         val actors = LinkedHashMap<String, DNode>()
 
+        @IgnorableReturnValue
         fun actor(
             id: String,
             label: String? = null,
@@ -416,6 +423,12 @@ internal object MdMermaid {
     }
 }
 
+/** The [nodes] of `A & B`, and the offset where their text ends. */
+private data class Group(
+    val nodes: List<String>,
+    val end: Int,
+)
+
 /** Nodes in the order they are first named; a later explicit label replaces the id shown until then. */
 private class GraphBuilder {
     val nodes = LinkedHashMap<String, DNode>()
@@ -432,6 +445,7 @@ private class GraphBuilder {
         nodes[id] = known.copy(label = "${known.label}\n$text")
     }
 
+    @IgnorableReturnValue
     fun node(
         id: String,
         label: String? = null,

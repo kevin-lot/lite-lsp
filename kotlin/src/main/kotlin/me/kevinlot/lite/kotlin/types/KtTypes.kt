@@ -32,9 +32,6 @@ import me.kevinlot.lite.kotlin.resolve.KtJava
 import me.kevinlot.lite.kotlin.resolve.KtResolver
 import me.kevinlot.lite.kotlin.upstream.parser.KtNodeTypes as N
 
-/** Type parameter (Kotlin or Java) -> type. */
-typealias Subst = Map<PsiElement, KtTy>
-
 /** Small type model: a class (Kotlin or Java) with arguments, a type parameter, or unknown. */
 sealed class KtTy {
     data class Cls(
@@ -146,7 +143,7 @@ object KtTypes {
 
     fun fromPsiType(
         type: PsiType?,
-        subst: Subst = emptyMap(),
+        subst: Map<PsiElement, KtTy> = emptyMap(),
     ): KtTy {
         val ct = type as? PsiClassType ?: return KtTy.Unknown
         return when (val cls = ct.resolve()) {
@@ -188,7 +185,7 @@ object KtTypes {
 
     fun returnType(
         fn: KtFunction,
-        subst: Subst = emptyMap(),
+        subst: Map<PsiElement, KtTy> = emptyMap(),
     ): KtTy {
         fn
             .returnTypeReference
@@ -199,7 +196,7 @@ object KtTypes {
     }
 
     /** Type parameters of the class of [ty] -> its arguments (`List<String>`: E -> String). */
-    fun substOf(ty: KtTy): Subst {
+    fun substOf(ty: KtTy): Map<PsiElement, KtTy> {
         val cls = ty as? KtTy.Cls ?: return emptyMap()
         val params: List<PsiElement> = when (val d = cls.decl) {
             is KtClass -> d.typeParameters
@@ -234,7 +231,7 @@ object KtTypes {
 
     fun typeOf(
         typeRef: PsiElement?,
-        subst: Subst = emptyMap(),
+        subst: Map<PsiElement, KtTy> = emptyMap(),
     ): KtTy {
         typeRef ?: return KtTy.Unknown
         val inner = (typeRef as? KtElement)
@@ -269,7 +266,7 @@ object KtTypes {
     /** Type of the value [target] denotes. */
     fun valueType(
         target: PsiElement?,
-        subst: Subst = emptyMap(),
+        subst: Map<PsiElement, KtTy> = emptyMap(),
     ): KtTy {
         return when (target) {
             is KtProperty -> {
@@ -304,7 +301,7 @@ object KtTypes {
     private fun argumentSubst(
         method: PsiMethod,
         call: KtElement,
-    ): Subst {
+    ): Map<PsiElement, KtTy> {
         if (method.typeParameters.isEmpty()) return emptyMap()
         val args = call
             .child(N.VALUE_ARGUMENT_LIST)
@@ -400,7 +397,7 @@ object KtTypes {
     private fun extensionSubst(
         method: PsiMethod,
         call: KtElement,
-    ): Subst {
+    ): Map<PsiElement, KtTy> {
         if (!method.hasModifierProperty(PsiModifier.STATIC) || method.typeParameters.isEmpty()) return emptyMap()
         val receiver = KtResolver.receiverOf(call) ?: return emptyMap()
         val receiverTy = inferType(receiver) as? KtTy.Cls ?: return emptyMap()
@@ -533,7 +530,7 @@ object KtTypes {
     private fun javaCallType(
         method: PsiMethod,
         call: KtElement,
-        subst: Subst,
+        subst: Map<PsiElement, KtTy>,
     ): KtTy {
         if (method.isConstructor) return method.containingClass?.let { KtTy.Cls(it) } ?: KtTy.Unknown
         val bound = subst + argumentSubst(method, call) + extensionSubst(method, call)
@@ -597,7 +594,7 @@ object KtTypes {
     }
 
     /** Generic arguments of the receiver when [ref] is `receiver.ref`. */
-    private fun receiverSubst(ref: PsiElement): Subst {
+    private fun receiverSubst(ref: PsiElement): Map<PsiElement, KtTy> {
         val receiver = KtResolver.receiverOf(ref) ?: return emptyMap()
         val receiverType = inferType(receiver)
         return substOf(receiverType)
@@ -619,7 +616,7 @@ object KtTypes {
     /** `Foo<A, B>`, `foo<A, B>()`: the types of the type arguments of [owner]. */
     private fun typeArguments(
         owner: KtElement,
-        subst: Subst,
+        subst: Map<PsiElement, KtTy>,
     ): List<KtTy> {
         return owner
             .child(N.TYPE_ARGUMENT_LIST)

@@ -4,14 +4,18 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.TestFile
 
 /** What the tests of the module share: how they read their files, resolve and parse. */
 abstract class DartTestCase : BasePlatformTestCase() {
     protected val sdk = arrayOf(
-        ".dart_tool/package_config.json" to
+        TestFile(
+            ".dart_tool/package_config.json",
             """{"configVersion": 2, "flutterRoot": "file:///src/flutter", "packages": [
             {"name": "shapes", "rootUri": "../packages/shapes", "packageUri": "lib/"}]}""",
-        "flutter/bin/cache/dart-sdk/lib/core/core.dart" to
+        ),
+        TestFile(
+            "flutter/bin/cache/dart-sdk/lib/core/core.dart",
             """
             library dart.core;
             part 'string.dart';
@@ -29,9 +33,12 @@ abstract class DartTestCase : BasePlatformTestCase() {
             abstract class Future<T> { Future<R> then<R>(R onValue(T value)); }
             void print(Object? object) {}
         """,
-        "flutter/bin/cache/dart-sdk/lib/core/string.dart" to
+        ),
+        TestFile(
+            "flutter/bin/cache/dart-sdk/lib/core/string.dart",
             "part of dart.core;\nclass String { int get length => 0; String trim() => this; String operator +(String other) => this; }\n",
-        "flutter/bin/cache/dart-sdk/lib/async/async.dart" to "class Timer { void cancel() {} }\n",
+        ),
+        TestFile("flutter/bin/cache/dart-sdk/lib/async/async.dart", "class Timer { void cancel() {} }\n"),
     )
 
     protected val v = (
@@ -56,10 +63,10 @@ abstract class DartTestCase : BasePlatformTestCase() {
     protected val french = """{ "helloWorld": "Bonjour", "Button_Cancel": "Annuler" }"""
 
     protected val bundles = arrayOf(
-        "pubspec.yaml" to "name: app\n",
-        "lib/l10n/app_localizations.dart" to generated,
-        "lib/l10n/app_en.arb" to english,
-        "lib/l10n/app_fr.arb" to french,
+        TestFile("pubspec.yaml", "name: app\n"),
+        TestFile("lib/l10n/app_localizations.dart", generated),
+        TestFile("lib/l10n/app_en.arb", english),
+        TestFile("lib/l10n/app_fr.arb", french),
     )
 
     protected val use = "import 'l10n/app_localizations.dart';\nvoid f(Object c) { AppLocalizations.of(c)."
@@ -69,13 +76,13 @@ abstract class DartTestCase : BasePlatformTestCase() {
     protected val resolve
         get() = MarkedResolve(myFixture)
 
-    protected fun check(vararg files: Pair<String, String>) = resolve.check(*files)
+    protected fun check(vararg files: TestFile) = resolve.check(*files)
 
     protected fun clean(text: String) = text.trimIndent()
 
     /** What `<ref>` names, as the head of its declaration: `int abs`. */
     protected fun found(text: String): List<String> {
-        return targets("main.dart" to text, *sdk).map { it.parent.text.substringBefore('(').substringBefore(" =>").trim() }
+        return targets(TestFile("main.dart", text), *sdk).map { it.parent.text.substringBefore('(').substringBefore(" =>").trim() }
     }
 
     protected fun named(
@@ -87,7 +94,8 @@ abstract class DartTestCase : BasePlatformTestCase() {
             .first { it.name == name }
     }
 
-    protected fun one(text: String) = check("main.dart" to text)
+    protected fun one(text: String) = check(TestFile("main.dart", text))
 
-    protected fun targets(vararg files: Pair<String, String>) = resolve.targets(*files)
+    @IgnorableReturnValue
+    protected fun targets(vararg files: TestFile) = resolve.targets(*files)
 }

@@ -130,7 +130,7 @@ object DartCalls {
         val base = DartTypes
             .bindings(callee.owner)
             .filterKeys { it !in open }
-        val (functions, values) = filled(call, callee.function).partition { it.second.isA(T.FUNCTION_EXPRESSION) }
+        val (functions, values) = filled(call, callee.function).partition { (_, argument) -> argument.isA(T.FUNCTION_EXPRESSION) }
         values.forEach { (parameter, argument) ->
             val parameterType = typeOf(parameter)
             val argumentType = DartTypes.of(argument)
@@ -248,14 +248,17 @@ object DartCalls {
     }
 
     /** The arguments of [call]: each expression, with its name when it has one. */
-    private fun arguments(call: PsiElement): List<Pair<String?, PsiElement>> {
+    private fun arguments(call: PsiElement): List<Argument> {
         return call
             .child(T.ARGUMENTS)
             ?.child(T.ARGUMENT_LIST)
             ?.children
             .orEmpty()
             .mapNotNull { argument ->
-                if (argument.isA(T.NAMED_ARGUMENT)) argument.lastChild?.let { argument.firstChild?.text to it } else null to argument
+                if (!argument.isA(T.NAMED_ARGUMENT)) return@mapNotNull Argument(null, argument)
+                argument
+                    .lastChild
+                    ?.let { Argument(argument.firstChild?.text, it) }
             }
     }
 
@@ -267,8 +270,8 @@ object DartCalls {
             ?: return null
         val callee = callee(call) ?: return null
         val parameter = filled(call, callee.function)
-            .firstOrNull { it.second == argument }
-            ?.first
+            .firstOrNull { it.argument == argument }
+            ?.parameter
             ?: return null
         return ArgumentSite(call, callee, parameter)
     }
@@ -360,16 +363,16 @@ object DartCalls {
     private fun filled(
         call: PsiElement,
         function: PsiElement,
-    ): List<Pair<PsiElement, PsiElement>> {
+    ): List<Filled> {
         val parameters = parameters(function)
         val arguments = arguments(call)
         val positional = arguments
-            .filter { it.first == null }
-            .map { it.second }
+            .filter { it.name == null }
+            .map { it.expression }
         return arguments.mapNotNull { (name, argument) ->
             val parameter = name?.let { parameters.firstOrNull { p -> p.text == it } }
                 ?: parameters.getOrNull(positional.indexOf(argument)).takeIf { name == null }
-            parameter?.let { it to argument }
+            parameter?.let { Filled(it, argument) }
         }
     }
 
@@ -418,10 +421,22 @@ object DartCalls {
             ?.child(T.TYPE)
     }
 
+    /** An argument of a call: its [expression], and its [name] when it has one. */
+    private data class Argument(
+        val name: String?,
+        val expression: PsiElement,
+    )
+
     /** Where an argument goes: the [call] it is in, the [callee] that call runs, and the [parameter] it fills. */
     private data class ArgumentSite(
         val call: PsiElement,
         val callee: DartCallee,
         val parameter: PsiElement,
+    )
+
+    /** A [parameter], and the [argument] that fills it. */
+    private data class Filled(
+        val parameter: PsiElement,
+        val argument: PsiElement,
     )
 }

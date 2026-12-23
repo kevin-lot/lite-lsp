@@ -16,8 +16,10 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import me.kevinlot.lite.core.KeptValue
 import me.kevinlot.lite.core.LiteEnvironments
+import me.kevinlot.lite.core.LiteFailure
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
+import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.ProjectLayout
 import me.kevinlot.lite.core.runTool
 import org.jetbrains.annotations.TestOnly
@@ -53,11 +55,34 @@ class PyEnvironments(
         fun getInstance(project: Project): PyEnvironments = project.service()
 
         /**
+         * The standard library of [python], the system's `python3`. It runs isolated (`-I`: the current folder and the `PYTHON*` variables
+         * are left out) in the temporary folder, so no file of a project can run.
+         */
+        internal fun stdlibOf(python: String): Outcome<String?, LiteFailure> {
+            val tempDir = System.getProperty("java.io.tmpdir")
+            val command = GeneralCommandLine(python, "-I", "-c", "import sysconfig; print(sysconfig.get_paths()['stdlib'])")
+                .withWorkDirectory(tempDir)
+            val out = when (val run = runTool(command, 20_000)) {
+                is Outcome.Err -> return run
+                is Outcome.Ok -> run.value
+            }
+            val stdlib = out
+                .stdout
+                .trim()
+                .takeIf { out.exitCode == 0 && File(it, "os.py").isFile }
+            return Outcome.Ok(stdlib)
+        }
+
+        /**
          * The standard library of the interpreter [venv] was made from, found from its `pyvenv.cfg` (`home`, `version_info` or `version`).
          * The venv's own interpreter, a file of the project, never runs.
          */
         internal fun venvStdlib(venv: File): String? {
-            val config = (LiteFiles.readText(File(venv, "pyvenv.cfg")) ?: return null)
+            val text = when (val read = LiteFiles.readText(File(venv, "pyvenv.cfg"))) {
+                is Outcome.Err -> return null
+                is Outcome.Ok -> read.value
+            }
+            val config = text
                 .lines()
                 .map { it.split('=', limit = 2) }
                 .filter { it.size == 2 }
@@ -74,23 +99,12 @@ class PyEnvironments(
                 ?.path
         }
 
-        /**
-         * The standard library of the system's `python3`. It runs isolated (`-I`: the current folder and the `PYTHON*` variables are left
-         * out) in the temporary folder, so no file of a project can run.
-         */
-        private fun findSystemStdlib(): String? {
+        private fun findSystemStdlib(): Outcome<String?, LiteFailure> {
             val python = PathEnvironmentVariableUtil
                 .findFirst("python3")
                 ?.toString()
-                ?: return null
-            val tempDir = System.getProperty("java.io.tmpdir")
-            val command = GeneralCommandLine(python, "-I", "-c", "import sysconfig; print(sysconfig.get_paths()['stdlib'])")
-                .withWorkDirectory(tempDir)
-            val out = runTool(command, 20_000)
-            return out
-                .stdout
-                .trim()
-                .takeIf { out.exitCode == 0 && File(it, "os.py").isFile }
+                ?: return Outcome.Ok(null)
+            return stdlibOf(python)
         }
 
         /**
@@ -98,12 +112,11 @@ class PyEnvironments(
          * home folder, a library root that the IDE indexes.
          */
         private fun sitePackages(venv: File): List<File> {
-            val home = venv.canonicalFile
             return File(venv, "lib")
                 .listFiles()
                 .orEmpty()
                 .map { File(it, "site-packages") }
-                .filter { it.isDirectory && it.canonicalFile.startsWith(home) }
+                .filter { it.isDirectory && LiteFiles.isInside(it, venv) }
         }
     }
 
@@ -135,18 +148,21 @@ class PyEnvironments(
     }
 
     /** Reads the project at [key]: its venv and the standard library. */
-    override fun read(key: String): PyProjectEnv? {
-        if (key in fixed) return null
+    override fun read(key: String): Outcome<PyProjectEnv?, LiteFailure> {
+        if (key in fixed) return Outcome.Ok(null)
         val venv = listOf(".venv", "venv", "env")
             .map { File(key, it) }
             .firstOrNull { File(it, "pyvenv.cfg").isFile }
         val site = venv
             ?.let(::sitePackages)
             .orEmpty()
-        val stdlib = venv?.let(::venvStdlib) ?: systemStdlib.get(::findSystemStdlib)
+        val stdlib = venv?.let(::venvStdlib) ?: when (val found = systemStdlib.get(::findSystemStdlib)) {
+            is Outcome.Err -> return found
+            is Outcome.Ok -> found.value
+        }
         LOG.info("lite: python project $key, venv=${venv?.name}, stdlib=$stdlib, ${site.size} site-packages")
         val libraries = site.map { it.path } + listOfNotNull(stdlib)
-        return PyProjectEnv(key, libraries)
+        return Outcome.Ok(PyProjectEnv(key, libraries))
     }
 
     /** Import roots for [file], in lookup order: project sources first, then venv, then stdlib. */

@@ -277,6 +277,7 @@ class PyInheritanceTest : PyTestCase() {
             .sorted()
     }
 
+    @IgnorableReturnValue
     private fun setup(): PsiFile {
         myFixture.addFileToProject("pkg/__init__.py", "")
         myFixture.addFileToProject("impl.py", impl)

@@ -2,6 +2,7 @@ package me.kevinlot.lite.python
 
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiPolyVariantReference
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.python.psi.PyFunction
 import me.kevinlot.lite.python.resolve.PyEnvironments
 import me.kevinlot.lite.python.resolve.PyProjectEnv
@@ -58,7 +59,7 @@ class PyResolveTest : PyTestCase() {
 
     @Test
     fun `cyclic from imports end`() {
-        check("a.py" to "from b import x", "b.py" to "from a import <def>x", "main.py" to "import a\na.<ref>x")
+        check(TestFile("a.py", "from b import x"), TestFile("b.py", "from a import <def>x"), TestFile("main.py", "import a\na.<ref>x"))
     }
 
     @Test
@@ -66,7 +67,7 @@ class PyResolveTest : PyTestCase() {
 
     @Test
     fun `cyclic star imports end`() {
-        resolve.none("a.py" to "from b import *", "b.py" to "from a import *", "main.py" to "import a\na.<ref>nope")
+        resolve.none(TestFile("a.py", "from b import *"), TestFile("b.py", "from a import *"), TestFile("main.py", "import a\na.<ref>nope"))
     }
 
     @Test
@@ -81,16 +82,21 @@ class PyResolveTest : PyTestCase() {
     fun `for target`() = one("for <def>i in range(3):\n    print(<ref>i)\n")
 
     @Test
-    fun `from import`() = check("pkg/util.py" to "def <def>helper(): pass", "main.py" to "from pkg.util import helper\n<ref>helper()")
+    fun `from import`() {
+        check(TestFile("pkg/util.py", "def <def>helper(): pass"), TestFile("main.py", "from pkg.util import helper\n<ref>helper()"))
+    }
 
     @Test
     fun `from package import module`() {
-        check("pkg/util.py" to "def <def>helper(): pass", "main.py" to "from pkg import util\nutil.<ref>helper()")
+        check(TestFile("pkg/util.py", "def <def>helper(): pass"), TestFile("main.py", "from pkg import util\nutil.<ref>helper()"))
     }
 
     @Test
     fun `function level import`() {
-        check("pkg/util.py" to "def <def>helper(): pass", "main.py" to "def f():\n    from pkg.util import helper\n    <ref>helper()")
+        check(
+            TestFile("pkg/util.py", "def <def>helper(): pass"),
+            TestFile("main.py", "def f():\n    from pkg.util import helper\n    <ref>helper()"),
+        )
     }
 
     @Test
@@ -103,20 +109,24 @@ class PyResolveTest : PyTestCase() {
     fun `global from function`() = one("<def>LIMIT = 3\ndef f():\n    return <ref>LIMIT\n")
 
     @Test
-    fun `import alias`() = check("pkg/util.py" to "def <def>helper(): pass", "main.py" to "from pkg.util import helper as h\n<ref>h()")
+    fun `import alias`() {
+        check(TestFile("pkg/util.py", "def <def>helper(): pass"), TestFile("main.py", "from pkg.util import helper as h\n<ref>h()"))
+    }
 
     @Test
     fun `import binds the top package`() {
         resolve.toFile(
             "pkg/__init__.py",
-            "pkg/__init__.py" to "",
-            "pkg/util.py" to "x = 1",
-            "main.py" to "import pkg.util\n<ref>pkg.util.x",
+            TestFile("pkg/__init__.py", ""),
+            TestFile("pkg/util.py", "x = 1"),
+            TestFile("main.py", "import pkg.util\n<ref>pkg.util.x"),
         )
     }
 
     @Test
-    fun `import module`() = check("pkg/util.py" to "def <def>helper(): pass", "main.py" to "import pkg.util\npkg.util.<ref>helper()")
+    fun `import module`() {
+        check(TestFile("pkg/util.py", "def <def>helper(): pass"), TestFile("main.py", "import pkg.util\npkg.util.<ref>helper()"))
+    }
 
     @Test
     fun `import roots are the project and its src folder`() {
@@ -132,7 +142,9 @@ class PyResolveTest : PyTestCase() {
     }
 
     @Test
-    fun `import segment`() = resolve.toFile("pkg/util.py", "pkg/util.py" to "x = 1", "main.py" to "from pkg.<ref>util import x")
+    fun `import segment`() {
+        resolve.toFile("pkg/util.py", TestFile("pkg/util.py", "x = 1"), TestFile("main.py", "from pkg.<ref>util import x"))
+    }
 
     @Test
     fun `inherited instance attribute`() {
@@ -145,8 +157,8 @@ class PyResolveTest : PyTestCase() {
     @Test
     fun `inherited through an import`() {
         check(
-            "base.py" to "class Base:\n    def <def>m(self): pass",
-            "main.py" to "from base import Base\nclass A(Base): pass\nA().<ref>m()",
+            TestFile("base.py", "class Base:\n    def <def>m(self): pass"),
+            TestFile("main.py", "from base import Base\nclass A(Base): pass\nA().<ref>m()"),
         )
     }
 
@@ -177,10 +189,12 @@ class PyResolveTest : PyTestCase() {
     fun `method via self`() = one("class A:\n    def <def>m(self): pass\n    def n(self):\n        self.<ref>m()\n")
 
     @Test
-    fun `module alias`() = check("pkg/util.py" to "def <def>helper(): pass", "main.py" to "import pkg.util as u\nu.<ref>helper()")
+    fun `module alias`() {
+        check(TestFile("pkg/util.py", "def <def>helper(): pass"), TestFile("main.py", "import pkg.util as u\nu.<ref>helper()"))
+    }
 
     @Test
-    fun `name inside a stub file`() = check("lib.pyi" to "class <def>Shape: ...\ndef largest() -> <ref>Shape: ...\n")
+    fun `name inside a stub file`() = check(TestFile("lib.pyi", "class <def>Shape: ...\ndef largest() -> <ref>Shape: ...\n"))
 
     @Test
     fun `nearest binding before the use`() = one("x = 1\n<def>x = 2\nprint(<ref>x)\nx = 3\n")
@@ -201,9 +215,9 @@ class PyResolveTest : PyTestCase() {
     @Test
     fun `package init reexport`() {
         check(
-            "pkg/__init__.py" to "from .impl import Thing",
-            "pkg/impl.py" to "class <def>Thing: pass",
-            "main.py" to "from pkg import Thing\n<ref>Thing()",
+            TestFile("pkg/__init__.py", "from .impl import Thing"),
+            TestFile("pkg/impl.py", "class <def>Thing: pass"),
+            TestFile("main.py", "from pkg import Thing\n<ref>Thing()"),
         )
     }
 
@@ -211,7 +225,9 @@ class PyResolveTest : PyTestCase() {
     fun `parameter`() = one("def f(<def>a):\n    return <ref>a\n")
 
     @Test
-    fun `parent relative import`() = check("pkg/a.py" to "class <def>A: pass", "pkg/sub/c.py" to "from ..a import A\n<ref>A()")
+    fun `parent relative import`() {
+        check(TestFile("pkg/a.py", "class <def>A: pass"), TestFile("pkg/sub/c.py", "from ..a import A\n<ref>A()"))
+    }
 
     @Test
     fun `parenthesized instance`() = one("class A:\n    def <def>m(self): pass\n(A()).<ref>m()\n")
@@ -225,18 +241,20 @@ class PyResolveTest : PyTestCase() {
             .getInstance(project)
             .setForTests(PyProjectEnv("/src/first", listOf("/src/first/.venv/site-packages")))
         check(
-            "first/pyproject.toml" to "",
-            "first/.venv/site-packages/shapes.py" to "def area(): pass",
-            "first/shapes.py" to "def <def>area(): pass",
-            "first/main.py" to "from shapes import area\n<ref>area()",
+            TestFile("first/pyproject.toml", ""),
+            TestFile("first/.venv/site-packages/shapes.py", "def area(): pass"),
+            TestFile("first/shapes.py", "def <def>area(): pass"),
+            TestFile("first/main.py", "from shapes import area\n<ref>area()"),
         )
     }
 
     @Test
-    fun `relative import`() = check("pkg/a.py" to "class <def>A: pass", "pkg/b.py" to "from .a import A\n<ref>A()")
+    fun `relative import`() = check(TestFile("pkg/a.py", "class <def>A: pass"), TestFile("pkg/b.py", "from .a import A\n<ref>A()"))
 
     @Test
-    fun `relative import of a sibling module`() = check("pkg/a.py" to "<def>x = 1", "pkg/b.py" to "from . import a\na.<ref>x")
+    fun `relative import of a sibling module`() {
+        check(TestFile("pkg/a.py", "<def>x = 1"), TestFile("pkg/b.py", "from . import a\na.<ref>x"))
+    }
 
     @Test
     fun `return annotation chain`() {
@@ -260,9 +278,9 @@ class PyResolveTest : PyTestCase() {
             .getInstance(project)
             .setForTests(PyProjectEnv("/src/app", listOf("/src/app/.venv/site-packages")))
         check(
-            "app/pyproject.toml" to "",
-            "app/.venv/site-packages/shapes/__init__.py" to "def <def>area(): pass",
-            "app/main.py" to "from shapes import area\n<ref>area()",
+            TestFile("app/pyproject.toml", ""),
+            TestFile("app/.venv/site-packages/shapes/__init__.py", "def <def>area(): pass"),
+            TestFile("app/main.py", "from shapes import area\n<ref>area()"),
         )
         assertTrue("/src/app/.venv/site-packages" in PyEnvironments.getInstance(project).libraryPaths())
     }
@@ -270,9 +288,9 @@ class PyResolveTest : PyTestCase() {
     @Test
     fun `src layout`() {
         check(
-            "proj/pyproject.toml" to "",
-            "proj/src/lib/core.py" to "def <def>run(): pass",
-            "proj/app.py" to "from lib.core import run\n<ref>run()",
+            TestFile("proj/pyproject.toml", ""),
+            TestFile("proj/src/lib/core.py", "def <def>run(): pass"),
+            TestFile("proj/app.py", "from lib.core import run\n<ref>run()"),
         )
     }
 
@@ -311,14 +329,16 @@ class PyResolveTest : PyTestCase() {
     }
 
     @Test
-    fun `star import`() = check("pkg/util.py" to "def <def>tool(): pass", "main.py" to "from pkg.util import *\n<ref>tool()")
+    fun `star import`() {
+        check(TestFile("pkg/util.py", "def <def>tool(): pass"), TestFile("main.py", "from pkg.util import *\n<ref>tool()"))
+    }
 
     @Test
     fun `star import through the package init`() {
         check(
-            "pkg/__init__.py" to "from .impl import *",
-            "pkg/impl.py" to "def <def>tool(): pass",
-            "main.py" to "from pkg import tool\n<ref>tool()",
+            TestFile("pkg/__init__.py", "from .impl import *"),
+            TestFile("pkg/impl.py", "def <def>tool(): pass"),
+            TestFile("main.py", "from pkg import tool\n<ref>tool()"),
         )
     }
 

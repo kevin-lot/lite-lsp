@@ -18,10 +18,53 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 
+/** A token: its type, its text, where it starts and the lexer's state there. */
+data class LexedToken(
+    val type: IElementType,
+    val text: String,
+    val start: Int,
+    val state: Int,
+)
+
+/**
+ * What the annotators color in [code] opened as [name], in order: `text:KEY` for the keys starting with [prefix] (left out) and the
+ * [others] (kept whole, a key of an embedded language).
+ */
+fun CodeInsightTestFixture.annotated(
+    name: String,
+    code: String,
+    prefix: String,
+    vararg others: String,
+): String {
+    configureByText(name, code)
+    return doHighlighting()
+        .filter { it.forcedTextAttributesKey?.externalName?.let { key -> key.startsWith(prefix) || key in others } == true }
+        .sortedBy { it.startOffset }
+        .joinToString(" ") { "${it.text}:${it.forcedTextAttributesKey.externalName.removePrefix(prefix)}" }
+}
+
+/** [code] opened as [name], which must have no syntax error. */
+@IgnorableReturnValue
+fun CodeInsightTestFixture.parses(
+    name: String,
+    code: String,
+): PsiFile {
+    val file = configureByText(name, code.trimIndent())
+    assertNull(LiteCorpus.firstError(file, name))
+    return file
+}
+
+/** The brackets of [code], opened as [name], that have a rainbow color, each with the number of its color: `(1 [2 ]2 )1`. */
+fun CodeInsightTestFixture.rainbow(
+    name: String,
+    code: String,
+): String = annotated(name, code, "LITE_RAINBOW_").replace(":", "")
+
 /**
  * The editor re-lexes from the nearest token whose state is 0: lexed again from each such token, [text] must give the same tokens. Returns
  * them, for the checks a language adds.
  */
+@IgnorableReturnValue
 fun assertRestartsAtState0(
     text: String,
     lexer: () -> Lexer,
@@ -122,44 +165,3 @@ fun usages(
     scope: SearchScope = GlobalSearchScope.projectScope(element.project),
     label: (PsiReference) -> String = { it.element.containingFile.name },
 ): List<String> = ReferencesSearch.search(element, scope).findAll().map(label).sorted()
-
-/** A token: its type, its text, where it starts and the lexer's state there. */
-data class LexedToken(
-    val type: IElementType,
-    val text: String,
-    val start: Int,
-    val state: Int,
-)
-
-/**
- * What the annotators color in [code] opened as [name], in order: `text:KEY` for the keys starting with [prefix] (left out) and the
- * [others] (kept whole, a key of an embedded language).
- */
-fun CodeInsightTestFixture.annotated(
-    name: String,
-    code: String,
-    prefix: String,
-    vararg others: String,
-): String {
-    configureByText(name, code)
-    return doHighlighting()
-        .filter { it.forcedTextAttributesKey?.externalName?.let { key -> key.startsWith(prefix) || key in others } == true }
-        .sortedBy { it.startOffset }
-        .joinToString(" ") { "${it.text}:${it.forcedTextAttributesKey.externalName.removePrefix(prefix)}" }
-}
-
-/** [code] opened as [name], which must have no syntax error. */
-fun CodeInsightTestFixture.parses(
-    name: String,
-    code: String,
-): PsiFile {
-    val file = configureByText(name, code.trimIndent())
-    assertNull(LiteCorpus.firstError(file, name))
-    return file
-}
-
-/** The brackets of [code], opened as [name], that have a rainbow color, each with the number of its color: `(1 [2 ]2 )1`. */
-fun CodeInsightTestFixture.rainbow(
-    name: String,
-    code: String,
-): String = annotated(name, code, "LITE_RAINBOW_").replace(":", "")

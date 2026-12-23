@@ -8,9 +8,8 @@ import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteParser
 import me.kevinlot.lite.core.LiteParserDefinition
+import me.kevinlot.lite.scala.ScalaElementTypes as E
 import me.kevinlot.lite.scala.ScalaTokens as T
-
-private typealias E = ScalaElementTypes
 
 class ScalaElementType(
     debugName: String,
@@ -150,23 +149,6 @@ class ScalaParser : LiteParser(
 
     override fun file() = statements { false }
 
-    private fun expr() = nested { anyExpr() }
-
-    private fun statements(
-        braced: Boolean = false,
-        enum: Boolean = false,
-        stop: () -> Boolean,
-    ) {
-        nested(
-            enum,
-        ) {
-            repeated(stop) {
-                if (braced) bracedStatement = b.currentOffset
-                statement()
-            }
-        }
-    }
-
     /** The token after the bracket group opened at lookahead [from], or null when it does not close nearby. */
     private fun afterGroup(from: Int): IElementType? = groupEnd(from)?.let { la(it + 1) }
 
@@ -185,6 +167,7 @@ class ScalaParser : LiteParser(
         }
     }
 
+    @IgnorableReturnValue
     private fun annotatedType(): Boolean {
         if (!simpleType()) return false
         if (eatOp(CAPTURES) && at(T.LBRACE) && !onNewLine()) skipGroup()
@@ -504,6 +487,7 @@ class ScalaParser : LiteParser(
         }
     }
 
+    @IgnorableReturnValue
     private fun compoundType(): Boolean {
         val m = mark()
         if (!annotatedType()) {
@@ -546,7 +530,7 @@ class ScalaParser : LiteParser(
         inCondition = true
         if (at in EXPR_STARTS) expr()
         inCondition = outer
-        close()
+        val _ = close()
     }
 
     private fun definition() {
@@ -588,6 +572,7 @@ class ScalaParser : LiteParser(
         m.done(E.DO_WHILE)
     }
 
+    @IgnorableReturnValue
     private fun eatFunctionArrow(): Boolean {
         if (eat(T.ARROW)) return true
         if (!atOp("?=>") && !atOp("=>>")) return false
@@ -638,6 +623,8 @@ class ScalaParser : LiteParser(
             while (eat(T.SEMI)) {}
         }
     }
+
+    private fun expr() = nested { anyExpr() }
 
     /** `extends A(x) with B with C`, `extends A, B`, `extends { early } with A`. */
     private fun extendsClause() {
@@ -1212,9 +1199,7 @@ class ScalaParser : LiteParser(
     private fun patternGroup() {
         advance()
         grouped {
-            commaSeparated(
-                T.RPAREN,
-            ) {
+            commaSeparated(T.RPAREN) {
                 if (at(T.IDENT) && la(1) == T.ASSIGN) {
                     advance()
                     advance()
@@ -1345,7 +1330,7 @@ class ScalaParser : LiteParser(
             .zip(depths)
             .takeWhile { (step, depth) -> depth >= 0 && !(depth == 0 && breaksLine(step)) }
             .filter { (step, depth) -> depth == 0 && !isTrivia(step) }
-            .map { it.first }
+            .map { (step, _) -> step }
     }
 
     private fun selector() {
@@ -1419,6 +1404,7 @@ class ScalaParser : LiteParser(
         }
     }
 
+    @IgnorableReturnValue
     private fun simpleType(): Boolean {
         val m = mark()
         when {
@@ -1517,6 +1503,19 @@ class ScalaParser : LiteParser(
         }
     }
 
+    private fun statements(
+        braced: Boolean = false,
+        enum: Boolean = false,
+        stop: () -> Boolean,
+    ) {
+        nested(enum) {
+            repeated(stop) {
+                if (braced) bracedStatement = b.currentOffset
+                statement()
+            }
+        }
+    }
+
     private fun templateBody(enum: Boolean = false) {
         val m = mark()
         advance()
@@ -1555,6 +1554,7 @@ class ScalaParser : LiteParser(
     }
 
     /** Any type; false (nothing consumed) when no type is there. */
+    @IgnorableReturnValue
     private fun type(): Boolean {
         if (tooDeep()) return true
         depth++
@@ -1613,11 +1613,9 @@ class ScalaParser : LiteParser(
     }
 
     private fun typeList(close: IElementType) {
-        grouped {
+        val _ = grouped {
             typeGroups++
-            commaSeparated(
-                close,
-            ) {
+            commaSeparated(close) {
                 if (at(T.IDENT) && la(1) == T.COLON) {
                     advance()
                     advance()

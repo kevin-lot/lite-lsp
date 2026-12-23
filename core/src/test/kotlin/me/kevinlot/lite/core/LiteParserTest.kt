@@ -16,6 +16,19 @@ import org.junit.runners.JUnit4
 /** What the hand-written lexers and parsers share, on a small language: names, `( )`, `,`, `#` comments and `\` line joins. */
 @RunWith(JUnit4::class)
 class LiteParserTest : BasePlatformTestCase() {
+    private companion object {
+        val CLOSE = IElementType("CLOSE", PlainTextLanguage.INSTANCE)
+        val COMMA = IElementType("COMMA", PlainTextLanguage.INSTANCE)
+        val COMMENT = IElementType("COMMENT", PlainTextLanguage.INSTANCE)
+        val FILE = IFileElementType("TOY_FILE", PlainTextLanguage.INSTANCE)
+        val ITEM = IElementType("ITEM", PlainTextLanguage.INSTANCE)
+        val JOIN = IElementType("JOIN", PlainTextLanguage.INSTANCE)
+        val NAME = IElementType("NAME", PlainTextLanguage.INSTANCE)
+        val OPEN = IElementType("OPEN", PlainTextLanguage.INSTANCE)
+        val ROOT = IElementType("ROOT", PlainTextLanguage.INSTANCE)
+        val SOFT = IElementType("SOFT", PlainTextLanguage.INSTANCE)
+    }
+
     @Test
     fun `a lexer restarts at state 0`() {
         val tokens = assertRestartsAtState0("a (b, c) # d\ne") { ToyLexer() }
@@ -33,11 +46,11 @@ class LiteParserTest : BasePlatformTestCase() {
 
     @Test
     fun `line breaks count in the white space and in the comments, not in a joined line`() {
-        assertEquals(false to false, breaks("a b"))
-        assertEquals(true to true, breaks("a\nb"))
-        assertEquals(true to true, breaks("a # c\n b"))
-        assertEquals(false to false, breaks("a \\\n b"))
-        assertEquals(true to false, breaks("a"))
+        assertEquals(Breaks(false, false), breaks("a b"))
+        assertEquals(Breaks(true, true), breaks("a\nb"))
+        assertEquals(Breaks(true, true), breaks("a # c\n b"))
+        assertEquals(Breaks(false, false), breaks("a \\\n b"))
+        assertEquals(Breaks(true, false), breaks("a"))
     }
 
     @Test
@@ -103,14 +116,13 @@ class LiteParserTest : BasePlatformTestCase() {
         assertEquals(listOf(SOFT, NAME), types)
     }
 
-    /** Whether the line ends after the first token, and whether the second one is on a new line. */
-    private fun breaks(code: String): Pair<Boolean, Boolean> {
-        var found = false to false
+    private fun breaks(code: String): Breaks {
+        var found = Breaks(false, false)
         val parser = object : ToyParser() {
             override fun file() {
                 val before = lineEndsAfter(0)
                 advance()
-                found = before to onNewLine()
+                found = Breaks(before, onNewLine())
                 if (!b.eof()) advance()
             }
         }
@@ -122,18 +134,36 @@ class LiteParserTest : BasePlatformTestCase() {
 
     private fun ASTNode.nodes(): List<ASTNode> = getChildren(null).flatMap { listOf(it) + it.nodes() }
 
-    private companion object {
-        val CLOSE = IElementType("CLOSE", PlainTextLanguage.INSTANCE)
-        val COMMA = IElementType("COMMA", PlainTextLanguage.INSTANCE)
-        val COMMENT = IElementType("COMMENT", PlainTextLanguage.INSTANCE)
-        val FILE = IFileElementType("TOY_FILE", PlainTextLanguage.INSTANCE)
-        val ITEM = IElementType("ITEM", PlainTextLanguage.INSTANCE)
-        val JOIN = IElementType("JOIN", PlainTextLanguage.INSTANCE)
-        val NAME = IElementType("NAME", PlainTextLanguage.INSTANCE)
-        val OPEN = IElementType("OPEN", PlainTextLanguage.INSTANCE)
-        val ROOT = IElementType("ROOT", PlainTextLanguage.INSTANCE)
-        val SOFT = IElementType("SOFT", PlainTextLanguage.INSTANCE)
+    private abstract class ToyParser : LiteParser(
+        comments = TokenSet.create(COMMENT, JOIN),
+        lineJoin = JOIN,
+        maxDepth = 10,
+        name = NAME,
+        softKeyword = SOFT,
+    ) {
+        @IgnorableReturnValue
+        fun read(code: String): ASTNode {
+            val definition = LiteParserDefinition(
+                comments = TokenSet.create(COMMENT),
+                element = { error("no element") },
+                file = { error("no file") },
+                fileNode = FILE,
+                lexer = ::ToyLexer,
+                parser = { this },
+                whitespaces = TokenSet.create(TokenType.WHITE_SPACE, JOIN),
+            )
+            val builder = PsiBuilderFactory
+                .getInstance()
+                .createBuilder(definition, ToyLexer(), code)
+            return parse(ROOT, builder)
+        }
     }
+
+    /** What the parser sees around the first token and the second one. */
+    private data class Breaks(
+        val lineEndsAfterFirst: Boolean,
+        val secondOnNewLine: Boolean,
+    )
 
     /** State 1 in brackets. */
     private class ToyLexer : LiteLexer() {
@@ -166,29 +196,5 @@ class LiteParserTest : BasePlatformTestCase() {
         }
 
         override fun stateHere(): Int = minOf(depth, 1)
-    }
-
-    private abstract class ToyParser : LiteParser(
-        comments = TokenSet.create(COMMENT, JOIN),
-        lineJoin = JOIN,
-        maxDepth = 10,
-        name = NAME,
-        softKeyword = SOFT,
-    ) {
-        fun read(code: String): ASTNode {
-            val definition = LiteParserDefinition(
-                comments = TokenSet.create(COMMENT),
-                element = { error("no element") },
-                file = { error("no file") },
-                fileNode = FILE,
-                lexer = ::ToyLexer,
-                parser = { this },
-                whitespaces = TokenSet.create(TokenType.WHITE_SPACE, JOIN),
-            )
-            val builder = PsiBuilderFactory
-                .getInstance()
-                .createBuilder(definition, ToyLexer(), code)
-            return parse(ROOT, builder)
-        }
     }
 }

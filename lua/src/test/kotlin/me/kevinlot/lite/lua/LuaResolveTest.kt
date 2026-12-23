@@ -3,6 +3,7 @@ package me.kevinlot.lite.lua
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -31,7 +32,7 @@ class LuaResolveTest : LuaTestCase() {
 
     @Test
     fun `class of another file`() {
-        check("foo.lua" to "---@class <def>Foo\nlocal Foo = {}", "main.lua" to "---@type <ref>Foo|nil\nlocal x = make()")
+        check(TestFile("foo.lua", "---@class <def>Foo\nlocal Foo = {}"), TestFile("main.lua", "---@type <ref>Foo|nil\nlocal x = make()"))
     }
 
     @Test
@@ -61,7 +62,10 @@ class LuaResolveTest : LuaTestCase() {
 
     @Test
     fun `field of a module returning a table`() {
-        check("conf.lua" to "return {\n  <def>port = 8080,\n}", "main.lua" to "local conf = require('conf')\nprint(conf.<ref>port)")
+        check(
+            TestFile("conf.lua", "return {\n  <def>port = 8080,\n}"),
+            TestFile("main.lua", "local conf = require('conf')\nprint(conf.<ref>port)"),
+        )
     }
 
     @Test
@@ -78,8 +82,8 @@ class LuaResolveTest : LuaTestCase() {
     @Test
     fun `field of a required module`() {
         check(
-            "lua/app/util.lua" to "local M = {}\nfunction M.<def>trim(s) return s end\nreturn M",
-            "init.lua" to "local util = require('app.util')\nutil.<ref>trim(' x ')",
+            TestFile("lua/app/util.lua", "local M = {}\nfunction M.<def>trim(s) return s end\nreturn M"),
+            TestFile("init.lua", "local util = require('app.util')\nutil.<ref>trim(' x ')"),
         )
     }
 
@@ -132,13 +136,15 @@ class LuaResolveTest : LuaTestCase() {
     fun `generic for`() = one("for k, <def>v in pairs({}) do print(<ref>v) end")
 
     @Test
-    fun `global across files`() = check("util.lua" to "function <def>helper() end", "main.lua" to "<ref>helper()")
+    fun `global across files`() = check(TestFile("util.lua", "function <def>helper() end"), TestFile("main.lua", "<ref>helper()"))
 
     @Test
     fun `global assignment`() = one("<def>DEBUG = false\nif <ref>DEBUG then end")
 
     @Test
-    fun `global defined through _G`() = check("util.lua" to "_G.<def>helper = function() end", "main.lua" to "<ref>helper()")
+    fun `global defined through _G`() {
+        check(TestFile("util.lua", "_G.<def>helper = function() end"), TestFile("main.lua", "<ref>helper()"))
+    }
 
     @Test
     fun `global function defined through _ENV`() = one("function _ENV.<def>setup() end\n<ref>setup()")
@@ -165,7 +171,7 @@ class LuaResolveTest : LuaTestCase() {
     }
 
     @Test
-    fun `global table`() = check("app.lua" to "App = {}\nfunction App.<def>start() end", "main.lua" to "App.<ref>start()")
+    fun `global table`() = check(TestFile("app.lua", "App = {}\nfunction App.<def>start() end"), TestFile("main.lua", "App.<ref>start()"))
 
     @Test
     fun `goto label`() = one("for i = 1, 3 do\n  if i == 2 then goto <ref>continue end\n  ::<def>continue::\nend")
@@ -217,12 +223,16 @@ class LuaResolveTest : LuaTestCase() {
 
     @Test
     fun `require`() {
-        resolve.toFile("lua/app/util.lua", "lua/app/util.lua" to "return {}", "init.lua" to "local u = require('<ref>app.util')")
+        resolve.toFile(
+            "lua/app/util.lua",
+            TestFile("lua/app/util.lua", "return {}"),
+            TestFile("init.lua", "local u = require('<ref>app.util')"),
+        )
     }
 
     @Test
     fun `require init lua`() {
-        resolve.toFile("app/init.lua", "app/init.lua" to "return {}", "main.lua" to "local app = require \"<ref>app\"")
+        resolve.toFile("app/init.lua", TestFile("app/init.lua", "return {}"), TestFile("main.lua", "local app = require \"<ref>app\""))
     }
 
     @Test

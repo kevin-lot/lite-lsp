@@ -26,6 +26,11 @@ enum class RootKind {
     EXCLUDED,
 }
 
+data class ModuleRoot(
+    val dir: VirtualFile,
+    val kind: RootKind,
+)
+
 /** The roots a build manifest gives its folder, in place of the import of the official plugins (Gradle, Cargo…). */
 data class ModuleRoots(
     val sources: List<VirtualFile> = emptyList(),
@@ -36,7 +41,7 @@ data class ModuleRoots(
     val excluded: List<VirtualFile> = emptyList(),
 ) {
     /** Every root once (a folder found by two rules of a build counts once). */
-    fun all(): List<Pair<VirtualFile, RootKind>> {
+    fun all(): List<ModuleRoot> {
         return listOf(
             sources to RootKind.SOURCE,
             tests to RootKind.TEST,
@@ -45,7 +50,7 @@ data class ModuleRoots(
             generated to RootKind.GENERATED,
             excluded to RootKind.EXCLUDED,
         )
-            .flatMap { (dirs, kind) -> dirs.map { it to kind } }
+            .flatMap { (dirs, kind) -> dirs.map { ModuleRoot(it, kind) } }
             .distinct()
     }
 
@@ -60,6 +65,12 @@ data class ModuleRoots(
         )
     }
 }
+
+/** A root that the project lacks, with the module whose content holds it. */
+data class PlannedRoot(
+    val module: Module,
+    val root: ModuleRoot,
+)
 
 /**
  * Adds to the modules of a project the roots its manifests give that they lack, as the import of a build tool does, without one. A root is
@@ -121,7 +132,7 @@ object LiteModuleRoots {
     fun plan(
         project: Project,
         rule: BuildManifests,
-    ): List<Pair<Module, Pair<VirtualFile, RootKind>>> {
+    ): List<PlannedRoot> {
         val index = ProjectFileIndex.getInstance(project)
         val scope = GlobalSearchScope.projectScope(project)
         return rule
@@ -132,7 +143,7 @@ object LiteModuleRoots {
             .flatMap { rule.rootsOf(it).all() }
             .distinct()
             .filter { (dir, kind) -> !index.isExcluded(dir) && (kind == RootKind.EXCLUDED || index.getSourceRootForFile(dir) != dir) }
-            .mapNotNull { root -> index.getModuleForFile(root.first)?.let { it to root } }
+            .mapNotNull { root -> index.getModuleForFile(root.dir)?.let { PlannedRoot(it, root) } }
     }
 
     /**
@@ -177,7 +188,7 @@ object LiteModuleRoots {
         val modality = LiteLibraryRoots.modality
         val executor = AppExecutorUtil.getAppExecutorService()
         ReadAction
-            .nonBlocking<List<Pair<Module, Pair<VirtualFile, RootKind>>>> { plan(project, rule) }
+            .nonBlocking<List<PlannedRoot>> { plan(project, rule) }
             .inSmartMode(project)
             .expireWith(project)
             .coalesceBy(project, rule)
@@ -205,8 +216,8 @@ object LiteModuleRoots {
         }
     }
 
-    private fun apply(plan: List<Pair<Module, Pair<VirtualFile, RootKind>>>) {
-        for ((module, roots) in plan.groupBy({ it.first }, { it.second })) {
+    private fun apply(plan: List<PlannedRoot>) {
+        for ((module, roots) in plan.groupBy({ it.module }, { it.root })) {
             if (module.isDisposed) continue
             ModuleRootModificationUtil.updateModel(
                 module,
@@ -250,7 +261,10 @@ object LiteModuleRoots {
         folder: VirtualFile,
         source: VirtualFile,
     ): VirtualFile? {
-        val head = VfsUtilCore.loadText(source, 4096)
+        val head = when (val text = LiteFiles.loadHead(source, 4096)) {
+            is Outcome.Err -> return folder
+            is Outcome.Ok -> text.value
+        }
         val pkg = PACKAGE
             .find(head)
             ?.groupValues

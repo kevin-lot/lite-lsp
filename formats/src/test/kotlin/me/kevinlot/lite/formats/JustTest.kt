@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats
 
+import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -30,7 +31,7 @@ class JustTest : FmtTestCase() {
     }
 
     @Test
-    fun `module path`() = check("justfile" to "mod <def>foo\ntest:\n    echo\nbuild: <ref>foo::test\n")
+    fun `module path`() = check(TestFile("justfile", "mod <def>foo\ntest:\n    echo\nbuild: <ref>foo::test\n"))
 
     @Test
     fun `module path is no local recipe`() {
@@ -42,17 +43,23 @@ class JustTest : FmtTestCase() {
 
     @Test
     fun `multi-line expression`() {
-        check("justfile" to "<def>release_flags := \"-O\"\nflags := if mode == \"debug\" {\n  \"-g\"\n} else {\n  <ref>release_flags\n}\n")
+        check(TestFile(
+            "justfile",
+            "<def>release_flags := \"-O\"\nflags := if mode == \"debug\" {\n  \"-g\"\n} else {\n  <ref>release_flags\n}\n",
+        ))
     }
 
     @Test
     fun `recipe after a multi-line expression`() {
-        check("justfile" to "flags := if mode == \"debug\" {\n  \"-g\" # {\n} else { \"-O\" }\n<def>build:\n    cc\ntest: <ref>build\n")
+        check(TestFile(
+            "justfile",
+            "flags := if mode == \"debug\" {\n  \"-g\" # {\n} else { \"-O\" }\n<def>build:\n    cc\ntest: <ref>build\n",
+        ))
     }
 
     @Test
     fun `variable in a function call default`() {
-        check("justfile" to "<def>fallback := 'dev'\ndeploy target=env('TARGET', <ref>fallback):\n    echo\n")
+        check(TestFile("justfile", "<def>fallback := 'dev'\ndeploy target=env('TARGET', <ref>fallback):\n    echo\n"))
     }
 
     private fun declared(text: String) = links(text).decls.map { it.key }

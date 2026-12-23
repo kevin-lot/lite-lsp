@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats
 
+import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -25,11 +26,13 @@ class MermaidTest : FmtTestCase() {
     @Test
     fun `class diagram`() {
         check(
-            "a.mmd" to
+            TestFile(
+                "a.mmd",
                 (
                     "classDiagram\n  class <def>Animal {\n    +int age\n    +isMammal() bool\n  }\n  <ref>Animal <|-- Duck\n  Duck : "
                     + "+swim()\n"
                 ),
+            ),
         )
     }
 
@@ -74,12 +77,14 @@ class MermaidTest : FmtTestCase() {
     @Test
     fun `entity relation`() {
         check(
-            "a.mermaid" to
+            TestFile(
+                "a.mermaid",
                 (
                     "erDiagram\n  <def>Campaign[\"Campaign (100)\"] {\n    identifier UUID\n    brand enum \"BETCLIC\"\n  }\n  Mission "
                     + "{\n  "
                     + "  string name\n  }\n  <ref>Campaign ||--o{ Mission: \"has 0..n\"\n"
                 ),
+            ),
         )
     }
 
@@ -94,10 +99,12 @@ class MermaidTest : FmtTestCase() {
     }
 
     @Test
-    fun `flowchart class`() = check("a.mmd" to "flowchart LR\n  A:::<ref>hot --> B\n  classDef <def>hot fill:#f96,stroke:#333\n")
+    fun `flowchart class`() = check(TestFile("a.mmd", "flowchart LR\n  A:::<ref>hot --> B\n  classDef <def>hot fill:#f96,stroke:#333\n"))
 
     @Test
-    fun `flowchart class list`() = check("a.mmd" to "flowchart LR\n  A --> B\n  classDef <def>hot fill:#f96\n  class A,B <ref>hot\n")
+    fun `flowchart class list`() {
+        check(TestFile("a.mmd", "flowchart LR\n  A --> B\n  classDef <def>hot fill:#f96\n  class A,B <ref>hot\n"))
+    }
 
     @Test
     fun `flowchart labels and styles are not names`() {
@@ -113,16 +120,18 @@ class MermaidTest : FmtTestCase() {
 
     @Test
     fun `flowchart node`() {
-        check("a.mmd" to "flowchart LR\n  A[Start] --> <def>B{Is it ok?}\n  <ref>B -->|yes| C(Done)\n  B -- no --> A\n")
+        check(TestFile("a.mmd", "flowchart LR\n  A[Start] --> <def>B{Is it ok?}\n  <ref>B -->|yes| C(Done)\n  B -- no --> A\n"))
     }
 
     @Test
     fun `flowchart node of a class list`() {
-        check("a.mmd" to "flowchart LR\n  <def>A --> B\n  classDef hot fill:#f96\n  class <ref>A,B hot\n")
+        check(TestFile("a.mmd", "flowchart LR\n  <def>A --> B\n  classDef hot fill:#f96\n  class <ref>A,B hot\n"))
     }
 
     @Test
-    fun `flowchart subgraph`() = check("a.mmd" to "graph TD\n  subgraph <def>one [First zone]\n    a --> b\n  end\n  c --> <ref>one\n")
+    fun `flowchart subgraph`() {
+        check(TestFile("a.mmd", "graph TD\n  subgraph <def>one [First zone]\n    a --> b\n  end\n  c --> <ref>one\n"))
+    }
 
     @Test
     fun `other diagrams are text`() {
@@ -143,13 +152,13 @@ class MermaidTest : FmtTestCase() {
     }
 
     @Test
-    fun `sequence note`() = check("a.mermaid" to mark(sequence, "participant |WEB as", "Note right of ^WEB"))
+    fun `sequence note`() = check(TestFile("a.mermaid", mark(sequence, "participant |WEB as", "Note right of ^WEB")))
 
     @Test
-    fun `sequence participant`() = check("a.mermaid" to mark(sequence, "participant |MGC as", "WEB ->> ^MGC: POST"))
+    fun `sequence participant`() = check(TestFile("a.mermaid", mark(sequence, "participant |MGC as", "WEB ->> ^MGC: POST")))
 
     @Test
-    fun `sequence participant first used in a message`() = check("a.mermaid" to mark(sequence, "MGC--)|Bus", "^Bus--)User"))
+    fun `sequence participant first used in a message`() = check(TestFile("a.mermaid", mark(sequence, "MGC--)|Bus", "^Bus--)User")))
 
     @Test
     fun `sequence text is not a name`() {
@@ -159,12 +168,14 @@ class MermaidTest : FmtTestCase() {
     @Test
     fun `state`() {
         check(
-            "a.mmd" to
+            TestFile(
+                "a.mmd",
                 (
                     "---\ntitle: Content page life cycle\n---\nstateDiagram-v2\n    IN_DESIGN --> [*] : DELETE /{id}\n    state "
                     + "<def>if_activation <<choice>>\n    [*] --> IN_DESIGN : POST /\n    IN_DESIGN --> <ref>if_activation : POST "
                     + "/{id}/publish\n"
                 ),
+            ),
         )
     }
 

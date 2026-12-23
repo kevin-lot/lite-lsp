@@ -1,7 +1,6 @@
 package me.kevinlot.lite.rust.cargo
 
 import com.google.gson.JsonObject
-import com.google.gson.JsonParser
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.configurations.PathEnvironmentVariableUtil
 import com.intellij.ide.trustedProjects.TrustedProjects
@@ -29,7 +28,10 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import me.kevinlot.lite.core.KeptValue
 import me.kevinlot.lite.core.LiteEnvironments
+import me.kevinlot.lite.core.LiteFailure
 import me.kevinlot.lite.core.LiteLibrary
+import me.kevinlot.lite.core.LiteText
+import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.ProjectLayout
 import me.kevinlot.lite.core.runTool
 import me.kevinlot.lite.rust.resolve.RsLibraryOracle
@@ -40,6 +42,8 @@ data class CargoWorkspace(
     val crates: List<CrateInfo>,
     val packageDirs: List<String>,
     val stdlibDir: String?,
+    /** False after `cargo metadata --no-deps`: no crate has its dependencies. */
+    val hasGraph: Boolean = true,
 ) {
     companion object {
         val EMPTY = CargoWorkspace(emptyList(), emptyList(), null)
@@ -112,11 +116,11 @@ class CargoProjects(
         fun parseMetadata(
             json: String,
             stdlibDir: String?,
-        ): CargoWorkspace {
-            val root = JsonParser
-                .parseString(json)
-                .asJsonObject
-            return parseMetadata(root, stdlibDir)
+        ): Outcome<CargoWorkspace, LiteFailure> {
+            return when (val root = LiteText.json(json)) {
+                is Outcome.Err -> root
+                is Outcome.Ok -> Outcome.Ok(parseMetadata(root.value, stdlibDir))
+            }
         }
 
         fun scopeOf(e: PsiElement) = LAYOUT.scopeOf(e, SCOPE, RsLibraryOracle)
@@ -144,8 +148,8 @@ class CargoProjects(
                 val id: String,
                 val dir: String,
                 val edition: String,
-                val lib: Pair<String, String>?,
-                val targets: List<Pair<String, String>>,
+                val lib: Target?,
+                val targets: List<Target>,
             )
             val pkgs = root
                 .getAsJsonArray("packages")
@@ -166,9 +170,9 @@ class CargoProjects(
                                 .get("src_path")
                                 .asString
                             val src = url(srcPath)
-                            Triple(kinds, name, src)
+                            Target(kinds, name, src)
                         }
-                    val lib = targets.firstOrNull { (k, _, _) -> k.any { it in LIB_KINDS } }
+                    val lib = targets.firstOrNull { target -> target.kinds.any { it in LIB_KINDS } }
                     val manifestPath = o
                         .get("manifest_path")
                         .asString
@@ -180,17 +184,14 @@ class CargoProjects(
                     val id = o
                         .get("id")
                         .asString
-                    val libTarget = lib?.let { it.second to it.third }
-                    val buildTargets = targets
-                        .filter { (k, _, _) -> k.none { it == "custom-build" } }
-                        .map { it.second to it.third }
-                    Pkg(dir = dir, edition = edition, id = id, lib = libTarget, targets = buildTargets)
+                    val built = targets.filter { "custom-build" !in it.kinds }
+                    Pkg(dir = dir, edition = edition, id = id, lib = lib, targets = built)
                 }
                 .associateBy { it.id }
 
             val depsByPkg = mutableMapOf<String, Map<String, String>>()
-            root
-                .getAsJsonObject("resolve")
+            // null after `--no-deps`
+            (root.get("resolve") as? JsonObject)
                 ?.getAsJsonArray("nodes")
                 ?.forEach { n ->
                     val no = n.asJsonObject
@@ -201,7 +202,7 @@ class CargoProjects(
                             val pkg = dobj
                                 .get("pkg")
                                 .asString
-                            val target = pkgs[pkg]?.lib?.second ?: return@mapNotNull null
+                            val target = pkgs[pkg]?.lib?.src ?: return@mapNotNull null
                             dobj.get("name").asString to target
                         }
                         ?.toMap()
@@ -219,12 +220,12 @@ class CargoProjects(
                     // Binaries, tests, examples can use the package's own library by name.
                     val withOwnLib = p
                         .lib
-                        ?.let { deps + it }
+                        ?.let { deps + mapOf(it.name to it.src) }
                         ?: deps
                     p
                         .targets
-                        .map { (name, src) ->
-                            val crateDeps = if (src == p.lib?.second) deps else withOwnLib
+                        .map { (_, name, src) ->
+                            val crateDeps = if (src == p.lib?.src) deps else withOwnLib
                             CrateInfo(name, src, crateDeps, p.edition, p.id in members)
                         }
                 }
@@ -232,7 +233,7 @@ class CargoProjects(
                 .values
                 .filter { it.id !in members }
                 .map { it.dir }
-            return CargoWorkspace(crates, external, stdlibDir)
+            return CargoWorkspace(crates, external, stdlibDir, hasGraph = root.get("resolve") is JsonObject)
         }
 
         private fun url(path: String): String = VfsUtilCore.pathToUrl(path)
@@ -242,6 +243,13 @@ class CargoProjects(
          * `idea.log` goes with bug reports.
          */
         private fun withoutCredentials(text: String): String = text.replace(CREDENTIALS, "$1***@")
+
+        /** A target of a package: its [kinds] (`lib`, `bin`…), its [name] in the code, and the URL of its root file. */
+        private data class Target(
+            val kinds: List<String>,
+            val name: String,
+            val src: String,
+        )
     }
 
     /** The crates of all the loaded workspaces. */
@@ -265,15 +273,17 @@ class CargoProjects(
 
     override fun dispose() = Unit
 
+    override fun isWhole(state: CargoWorkspace): Boolean = state.hasGraph
+
     /**
      * The crate of [file]: its nearest `Cargo.toml`, never above the opened folder, with the dependencies it declares. The sibling projects
-     * of the opened folder are not read.
+     * of the opened folder are not read. A member has the key of the loaded workspace that covers it.
      */
     override fun keyOf(file: VirtualFile): String? {
         if (file.extension != "rs" && file.name != "Cargo.toml") return null
         return owningManifest(file)
             ?.path
-            ?.takeIf { path -> members.values.none { path in it } }
+            ?.let { path -> members.entries.firstOrNull { (_, covered) -> path in covered }?.key ?: path }
     }
 
     override fun libraryRoots(): List<VirtualFile> {
@@ -282,33 +292,28 @@ class CargoProjects(
     }
 
     /** Runs `cargo metadata` in the folder of the manifest [key]. */
-    override fun read(key: String): CargoWorkspace? {
+    override fun read(key: String): Outcome<CargoWorkspace?, LiteFailure> {
         if (!File(key).isFile) {
             members -= key
             workspaceRoots -= key
             drop(key)
-            return null
+            return Outcome.Ok(null)
         }
         if (!TrustedProjects.isProjectTrusted(project)) {
             waitForTrust(key)
-            return null
+            return Outcome.Ok(null)
         }
         val dir = File(key).parent
-        val json = runCargoMetadata(dir)?.let { JsonParser.parseString(it).asJsonObject } ?: return null
+        val metadata = when (val run = runCargoMetadata(dir)) {
+            is Outcome.Err -> return run
+            is Outcome.Ok -> run.value ?: return Outcome.Ok(null)
+        }
         // after cargo: its longer time limit lets rustup install the toolchain
-        val stdlibDir = stdlib.get { sysrootLibrary(dir) }
-        val ws = parseMetadata(json, stdlibDir)
-        // a manifest that left the workspace loads by itself from now on
-        members[key] = memberManifests(json)
-        workspaceRoots[key] = json
-            .get("workspace_root")
-            ?.asString
-            ?: dir
-        val crates = ws
-            .crates
-            .count { it.isMember }
-        LOG.info("lite: loaded $key: $crates crates, ${ws.packageDirs.size} dependencies, std=${stdlibDir != null}")
-        return ws
+        val stdlibDir = when (val found = stdlib.get { findSysrootLibrary(dir) }) {
+            is Outcome.Err -> return found
+            is Outcome.Ok -> found.value
+        }
+        return accept(key, metadata, stdlibDir)
     }
 
     /** A member that is gone has no key of its own: the workspaces that cover it are read again. */
@@ -346,7 +351,10 @@ class CargoProjects(
     }
 
     override fun updated(): Boolean {
-        val parts = loaded.values
+        // a crate can be in two states: the one that has its dependencies wins
+        val parts = loaded
+            .values
+            .sortedByDescending { it.hasGraph }
         val crates = parts
             .flatMap { it.crates }
             .distinctBy { it.rootUrl }
@@ -357,6 +365,63 @@ class CargoProjects(
         if (new == workspace) return false
         workspace = new
         return true
+    }
+
+    /** The workspace that the [metadata] of the manifest [key] describes. Without a graph, it does not replace one that has it. */
+    internal fun accept(
+        key: String,
+        metadata: String,
+        stdlibDir: String?,
+    ): Outcome<CargoWorkspace, LiteFailure> {
+        val json = when (val root = LiteText.json(metadata)) {
+            is Outcome.Err -> return root
+            is Outcome.Ok -> root.value
+        }
+        val ws = parseMetadata(json, stdlibDir)
+        if (!ws.hasGraph && loaded[key]?.hasGraph == true) return Outcome.Err(LiteFailure.PartialState(key))
+        // a manifest that left the workspace loads by itself from now on
+        members[key] = memberManifests(json)
+        workspaceRoots[key] = json
+            .get("workspace_root")
+            ?.asString
+            ?: File(key).parent
+        val crates = ws
+            .crates
+            .count { it.isMember }
+        LOG.info("lite: loaded $key: $crates crates, ${ws.packageDirs.size} dependencies, std=${stdlibDir != null}")
+        return Outcome.Ok(ws)
+    }
+
+    internal fun sysrootLibrary(
+        rustc: String,
+        dir: String,
+    ): Outcome<String?, LiteFailure> {
+        val cmd = GeneralCommandLine(rustc, "--print", "sysroot")
+            .withWorkDirectory(dir)
+            .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
+        val out = when (val run = runTool(cmd, 30_000)) {
+            is Outcome.Err -> return run
+            is Outcome.Ok -> run.value
+        }
+        if (out.exitCode != 0) return Outcome.Ok(null)
+        val sysroot = out
+            .stdout
+            .trim()
+        val lib = File(sysroot, "lib/rustlib/src/rust/library")
+        val source = lib
+            .takeIf { File(it, "std/src/lib.rs").exists() }
+            ?.let { url(it.path) }
+        if (source == null) LOG.info("lite: rust-src missing (rustup component add rust-src)")
+        return Outcome.Ok(source)
+    }
+
+    private fun findSysrootLibrary(dir: String): Outcome<String?, LiteFailure> {
+        val rustc = findTool("rustc")
+        if (rustc == null) {
+            LOG.warn("lite: rustc not found (PATH, \$CARGO_HOME/bin, ~/.cargo/bin)")
+            return Outcome.Ok(null)
+        }
+        return sysrootLibrary(rustc, dir)
     }
 
     /** A file changed in one of [dirs]: beside the manifest [key], in its workspace root or under it, or beside a member. */
@@ -383,11 +448,12 @@ class CargoProjects(
             ?.takeIf { it.isFile }
     }
 
-    private fun runCargoMetadata(dir: String): String? {
+    /** The output of `cargo metadata`; null when no cargo is found, or when each form of the command fails. */
+    private fun runCargoMetadata(dir: String): Outcome<String?, LiteFailure> {
         val cargo = findTool("cargo")
         if (cargo == null) {
             if (cargoMissing.compareAndSet(false, true)) LOG.warn("lite: cargo not found (PATH, \$CARGO_HOME/bin, ~/.cargo/bin)")
-            return null
+            return Outcome.Ok(null)
         }
         // `--locked` first: never rewrite the user's Cargo.lock; without it only if the lock is stale.
         val attempts = listOf(
@@ -399,30 +465,16 @@ class CargoProjects(
             val cmd = GeneralCommandLine(listOf(cargo) + args)
                 .withWorkDirectory(dir)
                 .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
-            val out = runTool(cmd, 120_000)
-            if (out.exitCode == 0) return out.stdout
+            val out = when (val run = runTool(cmd, 120_000)) {
+                is Outcome.Err -> return run
+                is Outcome.Ok -> run.value
+            }
+            if (out.exitCode == 0) return Outcome.Ok(out.stdout)
             val command = args.joinToString(" ")
             val error = withoutCredentials(out.stderr).take(500)
             LOG.info("lite: cargo $command failed: $error")
         }
-        return null
-    }
-
-    private fun sysrootLibrary(dir: String): String? {
-        val rustc = findTool("rustc") ?: return null.also { LOG.warn("lite: rustc not found (PATH, \$CARGO_HOME/bin, ~/.cargo/bin)") }
-        val cmd = GeneralCommandLine(rustc, "--print", "sysroot")
-            .withWorkDirectory(dir)
-            .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
-        val out = runTool(cmd, 30_000)
-        if (out.exitCode != 0) return null
-        val sysroot = out
-            .stdout
-            .trim()
-        val lib = File(sysroot, "lib/rustlib/src/rust/library")
-        return lib
-            .takeIf { File(it, "std/src/lib.rs").exists() }
-            ?.let { url(it.path) }
-            .also { if (it == null) LOG.info("lite: rust-src missing (rustup component add rust-src)") }
+        return Outcome.Ok(null)
     }
 
     /** Forgets [manifest] until the user trusts the project, then loads the crates of the open files. */

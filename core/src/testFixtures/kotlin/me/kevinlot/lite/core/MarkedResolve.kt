@@ -35,7 +35,7 @@ class MarkedResolve(
     }
 
     /** `<ref>` resolves to `<def>`. */
-    fun check(vararg files: Pair<String, String>) {
+    fun check(vararg files: TestFile) {
         val marked = write(files)
         val (path, offset) = marked.def ?: error("no <def>: use none() for no target, toFile() for a file")
         val targets = targets(marked)
@@ -44,18 +44,18 @@ class MarkedResolve(
     }
 
     /** `<ref>` resolves to nothing. */
-    fun none(vararg files: Pair<String, String>) = assertEmpty(describe(targets(write(files))))
+    fun none(vararg files: TestFile) = assertEmpty(describe(targets(write(files))))
 
     /** There is no reference at `<ref>`. */
-    fun noReference(vararg files: Pair<String, String>) = assertEmpty(references(write(files)).map { it.canonicalText })
+    fun noReference(vararg files: TestFile) = assertEmpty(references(write(files)).map { it.canonicalText })
 
     /** What `<ref>` resolves to, for the checks a language makes itself. */
-    fun targets(vararg files: Pair<String, String>): List<PsiElement> = targets(write(files))
+    fun targets(vararg files: TestFile): List<PsiElement> = targets(write(files))
 
     /** `<ref>` resolves to the file at [path] (an import, a link). */
     fun toFile(
         path: String,
-        vararg files: Pair<String, String>,
+        vararg files: TestFile,
     ) {
         val targets = targets(write(files))
         val found = accepted(targets)
@@ -89,20 +89,20 @@ class MarkedResolve(
         }
     }
 
-    private fun write(files: Array<out Pair<String, String>>): Marked {
-        val sources = files.map { (path, raw) -> path to raw.trimIndent() }
+    private fun write(files: Array<out TestFile>): Marked {
+        val sources = files.map { (path, raw) -> TestFile(path, raw.trimIndent()) }
         sources.forEach { (path, text) -> fixture.addFileToProject(path, text.replace(DEF, "").replace(REF, "")) }
 
         fun marked(
             marker: String,
             other: String,
-        ): Pair<String, Int>? {
+        ): Position? {
             return sources.firstNotNullOfOrNull { (path, text) ->
                 text
                     .replace(other, "")
                     .indexOf(marker)
                     .takeIf { it >= 0 }
-                    ?.let { path to it }
+                    ?.let { Position(path, it) }
             }
         }
         val (path, offset) = marked(REF, DEF) ?: error("no <ref>")
@@ -111,9 +111,14 @@ class MarkedResolve(
         return Marked(file, offset, marked(DEF, REF))
     }
 
+    private data class Position(
+        val path: String,
+        val offset: Int,
+    )
+
     private class Marked(
         val file: PsiFile,
         val offset: Int,
-        val def: Pair<String, Int>?,
+        val def: Position?,
     )
 }

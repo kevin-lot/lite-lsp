@@ -1,5 +1,6 @@
 package me.kevinlot.lite.typescript.ide
 
+import com.intellij.lang.BracePair
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lexer.Lexer
@@ -48,9 +49,9 @@ open class TsNamesValidator : LiteNamesValidator(
 }
 
 class TsBraceMatcher : LiteBraceMatcher(
-    Triple(T.LBRACE, T.RBRACE, true),
-    Triple(T.LBRACKET, T.RBRACKET, false),
-    Triple(T.LPAR, T.RPAR, false),
+    BracePair(T.LBRACE, T.RBRACE, true),
+    BracePair(T.LBRACKET, T.RBRACKET, false),
+    BracePair(T.LPAR, T.RPAR, false),
 )
 
 class TsCommenter : LiteCStyleCommenter()

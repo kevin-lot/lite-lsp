@@ -1,6 +1,7 @@
 package me.kevinlot.lite.proto
 
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -17,18 +18,23 @@ class PbResolveTest : PbTestCase() {
     @Test
     fun `custom option`() {
         check(
-            "opts.proto" to
+            TestFile(
+                "opts.proto",
                 (
                     "package acme;\nimport \"google/protobuf/descriptor.proto\";\nextend google.protobuf.FieldOptions { optional bool "
                     + "<def>secret = 50000; }"
                 ),
-            "m.proto" to "package acme;\nimport \"opts.proto\";\nmessage M { optional string pwd = 1 [(acme.<ref>secret) = true]; }",
+            ),
+            TestFile("m.proto", "package acme;\nimport \"opts.proto\";\nmessage M { optional string pwd = 1 [(acme.<ref>secret) = true]; }"),
         )
     }
 
     @Test
     fun `cyclic imports end`() {
-        check("a.proto" to "import \"b.proto\";\nmessage <def>A {}", "b.proto" to "import \"a.proto\";\nmessage B { <ref>A a = 1; }")
+        check(
+            TestFile("a.proto", "import \"b.proto\";\nmessage <def>A {}"),
+            TestFile("b.proto", "import \"a.proto\";\nmessage B { <ref>A a = 1; }"),
+        )
     }
 
     @Test
@@ -43,20 +49,28 @@ class PbResolveTest : PbTestCase() {
     @Test
     fun `extension declared in a message`() {
         check(
-            "opts.proto" to
+            TestFile(
+                "opts.proto",
                 (
                     "package acme;\nimport \"google/protobuf/descriptor.proto\";\n"
                     + "message Opts { extend google.protobuf.FieldOptions { optional bool <def>secret = 50000; } }"
                 ),
-            "m.proto" to "package acme;\nimport \"opts.proto\";\nmessage M { optional string pwd = 1 [(acme.Opts.<ref>secret) = true]; }",
+            ),
+            TestFile(
+                "m.proto",
+                "package acme;\nimport \"opts.proto\";\nmessage M { optional string pwd = 1 [(acme.Opts.<ref>secret) = true]; }",
+            ),
         )
     }
 
     @Test
     fun `field named like a package does not hide it`() {
         check(
-            "common.proto" to "package acme.common;\nmessage <def>Id {}",
-            "api.proto" to "package acme.api;\nimport \"common.proto\";\nmessage M {\n  string common = 1;\n  common.<ref>Id id = 2;\n}",
+            TestFile("common.proto", "package acme.common;\nmessage <def>Id {}"),
+            TestFile(
+                "api.proto",
+                "package acme.api;\nimport \"common.proto\";\nmessage M {\n  string common = 1;\n  common.<ref>Id id = 2;\n}",
+            ),
         )
     }
 
@@ -105,25 +119,25 @@ class PbResolveTest : PbTestCase() {
     fun `import`() {
         resolve.toFile(
             "common/types.proto",
-            "common/types.proto" to "message Id {}",
-            "api/svc.proto" to "import \"<ref>common/types.proto\";",
+            TestFile("common/types.proto", "message Id {}"),
+            TestFile("api/svc.proto", "import \"<ref>common/types.proto\";"),
         )
     }
 
     @Test
     fun `import public is followed`() {
         check(
-            "types.proto" to "message <def>Id {}",
-            "all.proto" to "import public \"types.proto\";",
-            "api.proto" to "import \"all.proto\";\nmessage M { <ref>Id id = 1; }",
+            TestFile("types.proto", "message <def>Id {}"),
+            TestFile("all.proto", "import public \"types.proto\";"),
+            TestFile("api.proto", "import \"all.proto\";\nmessage M { <ref>Id id = 1; }"),
         )
     }
 
     @Test
     fun `imported package qualified`() {
         check(
-            "common/types.proto" to "package acme.common;\nmessage <def>Id {}",
-            "api/svc.proto" to "package acme.api;\nimport \"common/types.proto\";\nmessage User { acme.common.<ref>Id id = 1; }",
+            TestFile("common/types.proto", "package acme.common;\nmessage <def>Id {}"),
+            TestFile("api/svc.proto", "package acme.api;\nimport \"common/types.proto\";\nmessage User { acme.common.<ref>Id id = 1; }"),
         )
     }
 
@@ -157,8 +171,8 @@ class PbResolveTest : PbTestCase() {
     @Test
     fun `package segment`() {
         check(
-            "common.proto" to "package acme.<def>common;\nmessage Id {}",
-            "api.proto" to "package acme.api;\nimport \"common.proto\";\nmessage M { acme.<ref>common.Id id = 1; }",
+            TestFile("common.proto", "package acme.<def>common;\nmessage Id {}"),
+            TestFile("api.proto", "package acme.api;\nimport \"common.proto\";\nmessage M { acme.<ref>common.Id id = 1; }"),
         )
     }
 
@@ -178,9 +192,9 @@ class PbResolveTest : PbTestCase() {
     @Test
     fun `same name in two packages`() {
         check(
-            "a.proto" to "package a;\nmessage Id {}",
-            "b.proto" to "package b;\nmessage <def>Id {}",
-            "main.proto" to "package main;\nimport \"a.proto\";\nimport \"b.proto\";\nmessage M { b.<ref>Id id = 1; }",
+            TestFile("a.proto", "package a;\nmessage Id {}"),
+            TestFile("b.proto", "package b;\nmessage <def>Id {}"),
+            TestFile("main.proto", "package main;\nimport \"a.proto\";\nimport \"b.proto\";\nmessage M { b.<ref>Id id = 1; }"),
         )
     }
 
@@ -194,8 +208,8 @@ class PbResolveTest : PbTestCase() {
     @Test
     fun `sibling package by partial name`() {
         check(
-            "common.proto" to "package acme.common;\nmessage <def>Id {}",
-            "api.proto" to "package acme.api;\nimport \"common.proto\";\nmessage M { common.<ref>Id id = 1; }",
+            TestFile("common.proto", "package acme.common;\nmessage <def>Id {}"),
+            TestFile("api.proto", "package acme.api;\nimport \"common.proto\";\nmessage M { common.<ref>Id id = 1; }"),
         )
     }
 
@@ -223,5 +237,5 @@ class PbResolveTest : PbTestCase() {
         assertEquals("Timestamp", (PbResolver.resolve(path).single() as PbDefinition).name)
     }
 
-    private fun one(code: String) = check("a.proto" to code)
+    private fun one(code: String) = check(TestFile("a.proto", code))
 }

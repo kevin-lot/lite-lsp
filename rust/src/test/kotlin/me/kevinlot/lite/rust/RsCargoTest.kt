@@ -1,9 +1,16 @@
 package me.kevinlot.lite.rust
 
+import com.intellij.openapi.vfs.VfsUtil
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiPolyVariantReference
+import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import java.io.File
+import kotlin.io.path.createTempDirectory
 import me.kevinlot.lite.core.LiteEnvironments
+import me.kevinlot.lite.core.LiteFailure
+import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.cargo.CargoWorkspace
 import me.kevinlot.lite.rust.cargo.CrateInfo
@@ -102,14 +109,128 @@ class RsCargoTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `a member has the key of the workspace that covers it`() {
+        val cargo = CargoProjects.getInstance(project)
+        val root = createTempDirectory("lite").toFile()
+        val member = File(root, "Cargo.toml").apply { writeText("[package]\nname = \"m\"\n") }
+        val keyOf = CargoProjects::class
+            .java
+            .getDeclaredMethod("keyOf", VirtualFile::class.java)
+            .apply { isAccessible = true }
+        val covered = CargoProjects::class
+            .java
+            .getDeclaredField("members")
+            .apply { isAccessible = true }
+
+        @Suppress("UNCHECKED_CAST")
+        val members = covered.get(cargo) as MutableMap<String, Set<String>>
+        try {
+            PsiTestUtil.addContentRoot(module, VfsUtil.findFileByIoFile(root, true)!!)
+            val file = VfsUtil.findFileByIoFile(member, true)
+            assertEquals(member.path, keyOf.invoke(cargo, file))
+            members["/w/Cargo.toml"] = setOf(member.path)
+            assertEquals("/w/Cargo.toml", keyOf.invoke(cargo, file))
+        } finally {
+            members.clear()
+            VfsUtil
+                .findFileByIoFile(root, false)
+                ?.let { PsiTestUtil.removeContentEntry(module, it) }
+            root.deleteRecursively()
+        }
+    }
+
+    /** The load of the workspace then fails, and the next file starts it again. */
+    @Test
+    fun `a rustc that does not start is a failure`() {
+        val found = CargoProjects
+            .getInstance(project)
+            .sysrootLibrary("/lite-gone/rustc", "/")
+        assertTrue(found is Outcome.Err)
+    }
+
+    @Test
+    fun `a workspace without dependencies does not hide one that has them`() {
+        val cargo = CargoProjects.getInstance(project)
+        val field = LiteEnvironments::class
+            .java
+            .getDeclaredField("loaded")
+            .apply { isAccessible = true }
+
+        @Suppress("UNCHECKED_CAST")
+        val loaded = field.get(cargo) as MutableMap<String, CargoWorkspace>
+        val updated = CargoProjects::class
+            .java
+            .getDeclaredMethod("updated")
+            .apply { isAccessible = true }
+        val whole = CrateInfo("app", "file:///w/src/lib.rs", mapOf("dep" to "file:///dep/src/lib.rs"), "2021", true)
+        val graph = CargoWorkspace(listOf(whole), emptyList(), null)
+        val bare = CargoWorkspace(listOf(whole.copy(dependencies = emptyMap())), emptyList(), null, hasGraph = false)
+        try {
+            // the two orders of the map
+            for ((first, second) in mapOf(graph to bare, bare to graph)) {
+                loaded["/a"] = first
+                loaded["/b"] = second
+                updated.invoke(cargo)
+                assertEquals(listOf(whole), cargo.workspace.crates)
+            }
+        } finally {
+            loaded.clear()
+        }
+    }
+
+    @Test
     fun `dependency is renamed with underscores`() {
-        val (_, t) = setup("use my_dep::model::<ref>Thing; fn main() {}")
+        val t = setup("use my_dep::model::<ref>Thing; fn main() {}")
         assertTarget(t, "registry/my-dep/src/model.rs", "Thing")
     }
 
     @Test
+    fun `metadata that is not JSON is a failure`() {
+        assertTrue(CargoProjects.parseMetadata("error: no manifest", null) is Outcome.Err)
+    }
+
+    @Test
+    fun `metadata without dependencies does not replace a workspace that has them`() {
+        val cargo = CargoProjects.getInstance(project)
+        val manifest = "/lite-partial/Cargo.toml"
+        val fields = CargoProjects::class
+            .java
+            .let { it.declaredFields + it.superclass.declaredFields }
+            .filter { it.name in setOf("loaded", "members", "workspaceRoots") }
+            .onEach { it.isAccessible = true }
+            .associateBy { it.name }
+
+        @Suppress("UNCHECKED_CAST")
+        val states = fields.mapValues { (_, field) -> field.get(cargo) as MutableMap<String, Any> }
+        val whole = metadata("/ROOT")
+        val partial = whole.substring(0, whole.indexOf("\"resolve\"")) + "\"resolve\": null}"
+        try {
+            val first = cargo.accept(manifest, partial, null)
+            assertFalse((first as Outcome.Ok).value.hasGraph)
+            states.getValue("loaded")[manifest] = first.value
+            val second = cargo.accept(manifest, whole, null)
+            assertTrue((second as Outcome.Ok).value.hasGraph)
+            states.getValue("loaded")[manifest] = second.value
+            assertEquals(Outcome.Err(LiteFailure.PartialState(manifest)), cargo.accept(manifest, partial, null))
+        } finally {
+            states
+                .values
+                .forEach { it -= manifest }
+        }
+    }
+
+    /** `cargo metadata --no-deps`, the last try, gives no graph. */
+    @Test
+    fun `metadata without dependencies keeps the crates`() {
+        val graph = metadata("/ROOT").indexOf("\"resolve\"")
+        val ws = workspace(metadata("/ROOT").substring(0, graph) + "\"resolve\": null}")
+        assertEquals(setOf("app", "my_dep", "other"), ws.crates.map { it.name }.toSet())
+        assertEmpty(ws.crates.flatMap { it.dependencies.values })
+    }
+
+    @Test
     fun `method of a dependency type`() {
-        val (_, t) = setup("use my_dep::model::Thing; fn main() { let t = Thing; t.<ref>run(); }")
+        val t = setup("use my_dep::model::Thing; fn main() { let t = Thing; t.<ref>run(); }")
         assertTarget(t, "registry/my-dep/src/model.rs", "run")
     }
 
@@ -125,7 +246,7 @@ class RsCargoTest : BasePlatformTestCase() {
 
     @Test
     fun `reexport from a transitive dependency`() {
-        val (_, t) = setup("fn main() { let _: my_dep::<ref>Shared; }")
+        val t = setup("fn main() { let _: my_dep::<ref>Shared; }")
         assertTarget(t, "registry/other/src/lib.rs", "Shared")
     }
 
@@ -141,7 +262,7 @@ class RsCargoTest : BasePlatformTestCase() {
 
     @Test
     fun `transitive dependency is not nameable directly`() {
-        val (_, t) = setup("fn main() { let _: other::<ref>Shared; }")
+        val t = setup("fn main() { let _: other::<ref>Shared; }")
         assertEmpty(t)
     }
 
@@ -176,7 +297,8 @@ class RsCargoTest : BasePlatformTestCase() {
             .trimIndent()
     }
 
-    private fun setup(main: String): Pair<Int, List<com.intellij.psi.PsiElement>> {
+    @IgnorableReturnValue
+    private fun setup(main: String): List<com.intellij.psi.PsiElement> {
         myFixture.addFileToProject("registry/my-dep/src/lib.rs", "pub mod model; pub use other::Shared;")
         myFixture.addFileToProject("registry/my-dep/src/model.rs", "pub struct Thing; impl Thing { pub fn run(&self) {} }")
         myFixture.addFileToProject("registry/other/src/lib.rs", "pub struct Shared;")
@@ -187,7 +309,7 @@ class RsCargoTest : BasePlatformTestCase() {
             .tempDirFixture
             .getFile("")!!
             .url
-        val ws = CargoProjects.parseMetadata(metadata("/ROOT"), null)
+        val ws = workspace(metadata("/ROOT"))
 
         fun fix(u: String) = u.replace("file:///ROOT", root)
         CargoProjects
@@ -200,8 +322,17 @@ class RsCargoTest : BasePlatformTestCase() {
                 ),
             )
         val file = myFixture.configureFromTempProjectFile("app/src/main.rs")
-        if (offset < 0) return offset to emptyList()
+        if (offset < 0) return emptyList()
         val ref = file.findReferenceAt(offset) as PsiPolyVariantReference
-        return offset to ref.multiResolve(false).mapNotNull { it.element }
+        return ref
+            .multiResolve(false)
+            .mapNotNull { it.element }
+    }
+
+    private fun workspace(metadata: String): CargoWorkspace {
+        return when (val parsed = CargoProjects.parseMetadata(metadata, null)) {
+            is Outcome.Err -> error(parsed.failure.message)
+            is Outcome.Ok -> parsed.value
+        }
     }
 }

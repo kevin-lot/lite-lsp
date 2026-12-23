@@ -18,7 +18,7 @@ import me.kevinlot.lite.core.color
 /** Where a format holds shell text, and what it writes into it before the shell reads it. */
 abstract class ScriptRules {
     /** Texts the format replaces itself, with what the shell reads in their place. */
-    open val substitutions: List<Pair<Regex, String>> = emptyList()
+    open val substitutions: List<Substitution> = emptyList()
 
     /**
      * The lines of the script in [word] (offsets in its text), without what is not shell (indentation, `@` prefixes); none when it is no
@@ -29,6 +29,12 @@ abstract class ScriptRules {
         file: FmtFile,
     ): List<TextRange>
 }
+
+/** What the shell reads in place of each match of [pattern]. */
+data class Substitution(
+    val pattern: Regex,
+    val replacement: String,
+)
 
 class ScriptInjector : MultiHostInjector {
     override fun elementsToInjectIn(): List<Class<out PsiElement>> = listOf(FmtWord::class.java)
@@ -107,8 +113,8 @@ object Scripts {
     /** [line] where each of the [replaced] ranges reads as its text (they must not overlap). */
     fun without(
         line: TextRange,
-        replaced: List<Pair<TextRange, String>>,
-    ): List<Piece> = pieces(line, replaced.sortedBy { it.first.startOffset }.map { (range, text) -> Cut(range, text) })
+        replaced: List<TextSpan>,
+    ): List<Piece> = pieces(line, replaced.sortedBy { it.range.startOffset }.map { (range, text) -> Cut(range, text) })
 
     /** What the format replaces or links in the script, outermost first when two overlap. */
     private fun cuts(

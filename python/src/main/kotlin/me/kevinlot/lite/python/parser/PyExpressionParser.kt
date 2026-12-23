@@ -15,11 +15,11 @@ abstract class PyExpressionParser : LiteParser(
     softKeyword = T.SOFT_KEYWORD,
 ) {
     protected companion object {
+        const val COMPARISON = 4
         const val DISJUNCTION = 1
         const val NEGATION = 3
-        const val COMPARISON = 4
-        const val SUM = 9
         const val POWER = 12
+        const val SUM = 9
 
         /** Unary operators bind less than `**` on their right, and more than all the other operators. */
         const val UNARY = 11
@@ -37,6 +37,7 @@ abstract class PyExpressionParser : LiteParser(
             listOf("*", "/", "//", "%", "@").forEach { put(T.op(it), 10) }
             put(T.DOUBLE_STAR, POWER)
         }
+
         val CONSTANTS = TokenSet.create(T.NUMBER, T.kw("None"), T.kw("True"), T.kw("False"), T.kw("__debug__"))
         val SIGNS = T.operators("+", "-", "~")
         val STARS = TokenSet.create(T.STAR, T.DOUBLE_STAR)
@@ -51,6 +52,7 @@ abstract class PyExpressionParser : LiteParser(
     private var statementStart = 0
 
     /** A token on the next line is not a part of this statement. */
+    @IgnorableReturnValue
     final override fun eat(type: IElementType): Boolean = (type == T.SEMICOLON || !ended()) && super.eat(type)
 
     /** `: T` or `-> T`. */
@@ -93,6 +95,7 @@ abstract class PyExpressionParser : LiteParser(
     }
 
     /** An opening bracket, items with commas, and [close]. */
+    @IgnorableReturnValue
     protected inline fun bracketed(
         close: IElementType,
         item: () -> Boolean,
@@ -106,6 +109,7 @@ abstract class PyExpressionParser : LiteParser(
         if (!eat(close)) b.error("'$close' expected")
     }
 
+    @IgnorableReturnValue
     protected fun dottedName(): Boolean {
         var m = mark()
         if (!eat(T.IDENTIFIER)) {
@@ -130,6 +134,7 @@ abstract class PyExpressionParser : LiteParser(
     }
 
     /** `a`, `*a`, `a, b` (a tuple without brackets), `yield a`. */
+    @IgnorableReturnValue
     protected fun expressionList(): Boolean = if (at(T.kw("yield"))) yieldExpression() else tuple { item() }
 
     protected fun identifier() {
@@ -137,6 +142,7 @@ abstract class PyExpressionParser : LiteParser(
     }
 
     /** Reads the opening bracket, [content], and [close]. False when something else is before [close]. */
+    @IgnorableReturnValue
     protected inline fun inBrackets(
         close: IElementType,
         content: () -> Unit,
@@ -234,6 +240,7 @@ abstract class PyExpressionParser : LiteParser(
     protected fun targets(): Boolean = tuple { target() }
 
     /** An expression without commas: `lambda`, `a := b`, `a if b else c`. */
+    @IgnorableReturnValue
     protected fun test(): Boolean {
         nested {
             val m = mark()
@@ -300,7 +307,9 @@ abstract class PyExpressionParser : LiteParser(
         val m = mark()
         var isDict = la(1) == T.RBRACE || la(1) == T.DOUBLE_STAR
         var isComprehension = false
-        bracketed(T.RBRACE) {
+        bracketed(
+            T.RBRACE,
+        ) {
             val entry = mark()
             val found = item()
             when {
@@ -369,7 +378,9 @@ abstract class PyExpressionParser : LiteParser(
     private fun fstringFragment() {
         val m = mark()
         nested {
-            inBrackets(T.FSTRING_RBRACE) {
+            inBrackets(
+                T.FSTRING_RBRACE,
+            ) {
                 required { expressionList() }
                 eat(T.EQ)
                 eat(T.FSTRING_CONVERSION)
@@ -407,7 +418,9 @@ abstract class PyExpressionParser : LiteParser(
     private fun list(isTarget: Boolean) {
         val m = mark()
         var type = E.LIST_LITERAL_EXPRESSION
-        bracketed(T.RBRACKET) {
+        bracketed(
+            T.RBRACKET,
+        ) {
             val found = if (isTarget) target() else item()
             if (atComprehension()) {
                 comprehension()
@@ -462,7 +475,9 @@ abstract class PyExpressionParser : LiteParser(
     private fun parentheses(isTarget: Boolean) {
         val m = mark()
         var type = if (la(1) == T.RPAR) E.TUPLE_EXPRESSION else E.PARENTHESIZED_EXPRESSION
-        inBrackets(T.RPAR) {
+        inBrackets(
+            T.RPAR,
+        ) {
             if (type == E.PARENTHESIZED_EXPRESSION) {
                 required { if (isTarget) targets() else expressionList() }
                 if (atComprehension()) {
@@ -524,6 +539,7 @@ abstract class PyExpressionParser : LiteParser(
         return true
     }
 
+    @IgnorableReturnValue
     private fun primary(isTarget: Boolean): Boolean {
         when {
             at(T.IDENTIFIER) -> name(isTarget)

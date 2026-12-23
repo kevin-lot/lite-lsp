@@ -220,6 +220,7 @@ class TsInheritanceTest : TsTestCase() {
 
     private fun implementations(element: PsiElement): List<String> = implementations(element, ::label)
 
+    @IgnorableReturnValue
     private fun implFile(): PsiFile = myFixture.configureFromTempProjectFile("impl.ts")
 
     private fun label(element: PsiElement): String {
@@ -236,6 +237,7 @@ class TsInheritanceTest : TsTestCase() {
             .map(::label)
     }
 
+    @IgnorableReturnValue
     private fun setup(): PsiFile {
         myFixture.addFileToProject("impl.ts", impl)
         return myFixture.addFileToProject("api.ts", api)

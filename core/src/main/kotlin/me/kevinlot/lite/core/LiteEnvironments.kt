@@ -28,7 +28,7 @@ abstract class LiteEnvironments<E : Any>(
     /** Bumped at each change of the loaded states: it ends the caches that depend on the libraries. */
     val modificationTracker = SimpleModificationTracker()
 
-    /** The keys whose last load threw or left no state: the next file that needs one starts its load again. */
+    /** The keys whose last load failed, or left no state or a part of one: the next file that needs one starts its load again. */
     private val failed = ConcurrentHashMap.newKeySet<String>()
 
     /** The keys that a load started for: a change of their manifest starts one more. */
@@ -44,8 +44,8 @@ abstract class LiteEnvironments<E : Any>(
     /** The roots of the library, from all the [loaded] states. */
     protected abstract fun libraryRoots(): List<VirtualFile>
 
-    /** Reads the state of [key] from the disk. Null: there is nothing to keep, and the old state stays. */
-    protected abstract fun read(key: String): E?
+    /** Reads the state of [key] from the disk. Null or a failure: there is nothing to keep, and the old state stays. */
+    protected abstract fun read(key: String): Outcome<E?, LiteFailure>
 
     /** The [keys] that the manifests or lock files at [changed] belong to. */
     protected abstract fun staleKeys(
@@ -94,6 +94,9 @@ abstract class LiteEnvironments<E : Any>(
         keys -= key
     }
 
+    /** Whether [state] has all that its project gives. False: the next file that needs it starts its load again. */
+    protected open fun isWhole(state: E): Boolean = true
+
     /** Tells the platform the roots at once, where a test cannot wait for the event queue. */
     @TestOnly
     protected fun publishNow() {
@@ -117,24 +120,34 @@ abstract class LiteEnvironments<E : Any>(
     /** Builds what the language reads from all the [loaded] states. False: nothing changed, and the platform is not told. */
     protected open fun updated(): Boolean = true
 
+    /** Puts the state that a load of [key] gave, which may be none, in the place of [before]. */
+    private fun keep(
+        key: String,
+        before: E?,
+        read: E?,
+    ) {
+        read?.let { loaded[key] = it }
+        val after = loaded[key]
+        failed -= key
+        if (after == null || !isWhole(after)) failed += key
+        if (after !== before) publish { old, new -> LiteLibraryRoots.changed(project, libraryName, old, new, libraryId) }
+        // a state that is gone covered other files (the members of a workspace): they find their own key
+        if (before != null && after == null && !project.isDisposed) {
+            FileEditorManager
+                .getInstance(project)
+                .openFiles
+                .forEach(::ensureLoadedFor)
+        }
+    }
+
     private fun load(key: String) {
-        try {
-            val before = loaded[key]
-            read(key)?.let { loaded[key] = it }
-            val after = loaded[key]
-            failed -= key
-            if (after == null) failed += key
-            if (after !== before) publish { old, new -> LiteLibraryRoots.changed(project, libraryName, old, new, libraryId) }
-            // a state that is gone covered other files (the members of a workspace): they find their own key
-            if (before != null && after == null && !project.isDisposed) {
-                FileEditorManager
-                    .getInstance(project)
-                    .openFiles
-                    .forEach(::ensureLoadedFor)
+        val before = loaded[key]
+        when (val read = read(key)) {
+            is Outcome.Err -> {
+                failed += key
+                LOG.warn("lite: cannot load $key: ${read.failure.message}")
             }
-        } catch (e: Exception) {
-            failed += key
-            LOG.warn("lite: cannot load $key", e)
+            is Outcome.Ok -> keep(key, before, read.value)
         }
     }
 

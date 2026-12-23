@@ -10,6 +10,8 @@ import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.PathLink
 import me.kevinlot.lite.formats.Pointers
 import me.kevinlot.lite.formats.Ref
+import me.kevinlot.lite.formats.TextSpan
+import me.kevinlot.lite.formats.YamlKey
 import me.kevinlot.lite.formats.config.Yaml
 import me.kevinlot.lite.formats.range
 
@@ -34,7 +36,7 @@ object GithubActions {
     /** Declarations and references of a workflow or an action; null for any other YAML. [keys]: [Pointers.yamlKeys]. */
     fun links(
         text: CharSequence,
-        keys: List<Pair<TextRange, String>>,
+        keys: List<YamlKey>,
     ): Links? {
         val ordered = keys.map { (range, pointer) -> Key(range, pointer.split('/').drop(1).map(Pointers::unescape)) }
         if (ordered.none { it.path == listOf("jobs") || it.path == listOf("runs") }) return null
@@ -62,6 +64,12 @@ object GithubActions {
             .orEmpty()
     }
 
+    /** The name of a value that `strategy.matrix.include` gives a job. */
+    private data class MatrixName(
+        val job: String,
+        val name: String,
+    )
+
     private class Key(
         val range: TextRange,
         val path: List<String>,
@@ -87,13 +95,13 @@ object GithubActions {
         private val matrixIncludes = keys
             .map { it.path }
             .filter { it.size == 7 && it[0] == "jobs" && it[2] == "strategy" && it[3] == "matrix" && it[4] == "include" }
-            .groupBy { it[1] to it.last() }
+            .groupBy { MatrixName(it[1], it.last()) }
 
         fun links(): Links {
             val uses = keys
                 .indices
                 .filter { keys[it].path.last() == "uses" }
-                .mapNotNull { index -> value(index)?.takeIf { it.second.startsWith("./") } }
+                .mapNotNull { index -> value(index)?.takeIf { it.text.startsWith("./") } }
             return Links(
                 decls = stepIds() + stepOutputs(),
                 paths = uses.map { (range, path) -> PathLink(range, path) },
@@ -224,7 +232,7 @@ object GithubActions {
         private fun local(owner: List<String>): String? {
             val index = firstIndex[owner + "uses"] ?: return null
             return value(index)
-                ?.second
+                ?.text
                 ?.takeIf { it.startsWith("./") }
         }
 
@@ -233,7 +241,7 @@ object GithubActions {
             name: String,
         ): List<String> {
             val base = listOf("jobs", job, "strategy", "matrix")
-            val included = matrixIncludes[job to name].orEmpty()
+            val included = matrixIncludes[MatrixName(job, name)].orEmpty()
             return (listOf(base + name) + included).map(::pointer)
         }
 
@@ -289,14 +297,14 @@ object GithubActions {
                         .path
                         .indexOf("steps")
                         .takeIf { it >= 0 && keys[index].path.size > it + 2 }
-                        ?.let { index to keys[index].path.take(it + 2) }
+                        ?.let { IndexedValue(index, keys[index].path.take(it + 2)) }
                 }
-                .groupBy({ it.second }, { it.first })
+                .groupBy({ it.value }, { it.index })
                 .map { (prefix, indices) ->
                     val id = indices
                         .firstOrNull { keys[it].path.size == prefix.size + 1 && keys[it].path.last() == "id" }
                         ?.let(::value)
-                        ?.second
+                        ?.text
                     Step(
                         first = indices.first(),
                         id = id,
@@ -308,14 +316,14 @@ object GithubActions {
         }
 
         /** The one-line value of the key at [index]: its range without quotes, and its text. */
-        private fun value(index: Int): Pair<TextRange, String>? {
+        private fun value(index: Int): TextSpan? {
             val match = VALUE.matchAt(text, keys[index].range.endOffset) ?: return null
             val group = match
                 .groups
                 .drop(1)
                 .firstOrNull { it != null }
                 ?: return null
-            return range(0, group.range) to group.value
+            return TextSpan(range(0, group.range), group.value)
         }
     }
 

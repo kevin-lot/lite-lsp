@@ -24,7 +24,7 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.util.IncorrectOperationException
+import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.shell.upstream.ShTokenTypes
 import me.kevinlot.lite.shell.upstream.ShTypes as T
@@ -96,7 +96,7 @@ open class ShVarDecl(
     override fun getUseScope(): SearchScope = localFunction?.let { LocalSearchScope(it) } ?: super.getUseScope()
 
     override fun setName(name: String): PsiElement {
-        val t = nameToken ?: throw IncorrectOperationException("No name")
+        val t = nameToken ?: incorrectOperation("No name")
         val range = nameRange(t)
         ShPsi.rename(t, range, name)
         return this
@@ -124,7 +124,7 @@ class ShFunction(
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
 
     override fun setName(name: String): PsiElement {
-        val id = nameIdentifier ?: throw IncorrectOperationException("No name")
+        val id = nameIdentifier ?: incorrectOperation("No name")
         ShPsi.rename(id, TextRange(0, id.textLength), name)
         return this
     }
@@ -179,14 +179,20 @@ class ShHeredoc(
     }
 
     /** Each `$NAME` / `${NAME}` of the body with the line holding it; none when the marker is quoted. */
-    private fun variables(): List<Pair<PsiElement, MatchResult>> {
+    private fun variables(): List<Expansion> {
         val marker = child(T.HEREDOC_MARKER_START)?.text ?: return emptyList()
         if (marker.any { it in QUOTES }) return emptyList()
         return generateSequence(firstChild) { it.nextSibling }
             .filter { it.isA(T.HEREDOC_CONTENT) }
-            .flatMap { line -> VAR.findAll(line.text).map { line to it } }
+            .flatMap { line -> VAR.findAll(line.text).map { Expansion(line, it) } }
             .toList()
     }
+
+    /** The [variable] that the [line] of the body expands. */
+    private data class Expansion(
+        val line: PsiElement,
+        val variable: MatchResult,
+    )
 }
 
 /** `source lib.sh`, `. "$(dirname "$0")/lib.sh"`. */
@@ -482,7 +488,7 @@ object ShPsi {
         range: TextRange,
         name: String,
     ) {
-        val leaf = token.node as? LeafElement ?: throw IncorrectOperationException("not a token")
+        val leaf = token.node as? LeafElement ?: incorrectOperation("not a token")
         val newText = range.replace(token.text, name)
         leaf.replaceWithText(newText)
     }

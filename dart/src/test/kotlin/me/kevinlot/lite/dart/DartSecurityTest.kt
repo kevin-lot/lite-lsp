@@ -1,5 +1,6 @@
 package me.kevinlot.lite.dart
 
+import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -11,8 +12,8 @@ class DartSecurityTest : DartTestCase() {
     @Test
     fun `a long message does not overflow the stack`() {
         val found = targets(
-            "lib/main.dart" to "void f(dynamic context) { context.l10n.<ref>hello; }",
-            "lib/l10n/app_en.arb" to "{ \"hello\": \"" + "x".repeat(40_000) + "\" }",
+            TestFile("lib/main.dart", "void f(dynamic context) { context.l10n.<ref>hello; }"),
+            TestFile("lib/l10n/app_en.arb", "{ \"hello\": \"" + "x".repeat(40_000) + "\" }"),
         )
         assertEquals(1, found.size)
     }

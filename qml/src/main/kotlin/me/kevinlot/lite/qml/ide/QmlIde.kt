@@ -1,5 +1,6 @@
 package me.kevinlot.lite.qml.ide
 
+import com.intellij.lang.BracePair
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
@@ -25,9 +26,9 @@ import me.kevinlot.lite.typescript.lexer.TsLexer
 import me.kevinlot.lite.typescript.lexer.TsTokens as T
 
 class QmlBraceMatcher : LiteBraceMatcher(
-    Triple(T.LBRACE, T.RBRACE, true),
-    Triple(T.LBRACKET, T.RBRACKET, false),
-    Triple(T.LPAR, T.RPAR, false),
+    BracePair(T.LBRACE, T.RBRACE, true),
+    BracePair(T.LBRACKET, T.RBRACKET, false),
+    BracePair(T.LPAR, T.RPAR, false),
 )
 
 class QmlCommenter : LiteCStyleCommenter()

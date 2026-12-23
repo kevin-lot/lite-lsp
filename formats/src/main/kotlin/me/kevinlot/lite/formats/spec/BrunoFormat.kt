@@ -15,6 +15,7 @@ import me.kevinlot.lite.formats.Offsets
 import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
+import me.kevinlot.lite.formats.TextSpan
 import me.kevinlot.lite.formats.config.Env
 import me.kevinlot.lite.formats.range
 import me.kevinlot.lite.formats.ranges
@@ -133,7 +134,7 @@ object Bruno : Format(
     private fun name(
         base: Int,
         group: MatchGroup,
-    ): Pair<TextRange, String> = range(base, group.range) to group.value
+    ): TextSpan = TextSpan(range(base, group.range), group.value)
 
     private fun use(
         range: TextRange,

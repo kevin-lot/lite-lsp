@@ -26,6 +26,7 @@ import com.intellij.psi.ResolveResult
 import com.intellij.util.ProcessingContext
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Scripts
+import me.kevinlot.lite.formats.TextSpan
 import me.kevinlot.lite.formats.group
 import me.kevinlot.lite.formats.range
 
@@ -65,9 +66,12 @@ class PackageScriptInjector : MultiHostInjector {
         val shell = Language.findLanguageByID("LiteShell") ?: return
         val escapes = ESCAPE
             .findAll(literal.text)
-            .map { range(0, it.range) to it.value.drop(1) }
+            .map { TextSpan(range(0, it.range), it.value.drop(1)) }
         Scripts
-            .without(TextRange(1, literal.textLength - 1), PackageScripts.names(literal).map { it to Scripts.PLACEHOLDER } + escapes)
+            .without(
+                TextRange(1, literal.textLength - 1),
+                PackageScripts.names(literal).map { TextSpan(it, Scripts.PLACEHOLDER) } + escapes,
+            )
             .fold(registrar.startInjecting(shell)) { places, piece -> places.addPlace(piece.prefix, piece.suffix, host, piece.range) }
             .doneInjecting()
     }
