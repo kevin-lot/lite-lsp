@@ -19,6 +19,12 @@ private val REPEATED_SLASH = Regex("""(?<!:)/{2,}""")
 // A registry address (`hashicorp/consul/aws`) has no leading `.`, `/` or `$`; a local path always has one.
 private val REMOTE_SOURCE = Regex("""^(?:git::|git@|https?://|(?![./$])[\w.-]+/[\w.-]+(?:/[\w.-]+)?$)""")
 
+val VirtualFile.isTerragrunt: Boolean
+    get() = extension == TERRAGRUNT_EXTENSION
+
+// The editor's unsaved text when the file is open, its saved content otherwise.
+private fun VirtualFile.text(): CharSequence? = FileDocumentManager.getInstance().getDocument(this)?.charsSequence
+
 // The unit a `dependency "name"` block reads: the Terragrunt file under its `config_path`.
 fun dependencyFile(
     block: HclBlock,
@@ -156,9 +162,3 @@ private fun findHclPath(
         ?: return null
     return findHclLiteralPath(followIncludes = followIncludes, fromFile = fromFile, path = path)
 }
-
-val VirtualFile.isTerragrunt: Boolean
-    get() = extension == TERRAGRUNT_EXTENSION
-
-// The editor's unsaved text when the file is open, its saved content otherwise.
-private fun VirtualFile.text(): CharSequence? = FileDocumentManager.getInstance().getDocument(this)?.charsSequence

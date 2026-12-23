@@ -38,15 +38,9 @@ private const val MAX_STEPS = 500
 private const val NODE_GAP = 28.0
 
 private const val SCALE = 2
+
 private val DASH = BasicStroke(1.2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, floatArrayOf(5f, 4f), 0f)
 private val SOLID = BasicStroke(1.2f)
-
-/** The color at [t] of the way from [a] to [b]: the preview and the diagrams take their shades from the editor colors. */
-internal fun mix(
-    a: Color,
-    b: Color,
-    t: Double,
-) = Color((a.red + (b.red - a.red) * t).toInt(), (a.green + (b.green - a.green) * t).toInt(), (a.blue + (b.blue - a.blue) * t).toInt())
 
 /** [image] holds [SCALE] pixels per unit of [width] and [height], for sharp text on dense screens. */
 internal class DiagramImage(
@@ -673,3 +667,10 @@ private class Scene(
     val height: Double,
     val paint: (Graphics2D) -> Unit,
 )
+
+/** The color at [t] of the way from [a] to [b]: the preview and the diagrams take their shades from the editor colors. */
+internal fun mix(
+    a: Color,
+    b: Color,
+    t: Double,
+) = Color((a.red + (b.red - a.red) * t).toInt(), (a.green + (b.green - a.green) * t).toInt(), (a.blue + (b.blue - a.blue) * t).toInt())

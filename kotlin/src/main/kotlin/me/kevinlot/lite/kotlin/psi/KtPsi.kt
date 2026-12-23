@@ -18,59 +18,6 @@ import me.kevinlot.lite.kotlin.upstream.parser.KtNodeTypes as N
 
 private val SPACES_AND_BACKTICKS = Regex("[\\s`]")
 
-/** `a . b.`c`` -> `a.b.c` */
-internal fun compactPath(text: String): String = text.replace(SPACES_AND_BACKTICKS, "")
-
-/** `a.b.C` of an import or package directive, without spaces and backticks. */
-private fun pathOf(directive: KtElement): String? {
-    return directive
-        .children
-        .firstOrNull { it.node.elementType == N.DOT_QUALIFIED_EXPRESSION || it is KtNameReferenceExpression }
-        ?.text
-        ?.let(::compactPath)
-}
-
-/** `object : Runnable { … }` expression body. */
-private fun superTypes(e: KtElement): List<KtElement> {
-    return (e.child(N.SUPER_TYPE_LIST) as? KtElement)
-        ?.childrenOf<KtElement>()
-        .orEmpty()
-        .mapNotNull { entry ->
-            entry.child(N.TYPE_REFERENCE) as? KtElement
-                ?: (entry.child(N.CONSTRUCTOR_CALLEE) as? KtElement)?.child(N.TYPE_REFERENCE) as? KtElement
-        }
-}
-
-private fun typeRefAfter(
-    decl: KtElement,
-    anchor: IElementType,
-): KtElement? {
-    var n = decl
-        .node
-        .findChildByType(anchor)
-        ?.treeNext
-    while (n != null) {
-        when (n.elementType) {
-            N.TYPE_REFERENCE -> return n.psi as? KtElement
-            KtTokens.EQ,
-            N.BLOCK,
-            N.PROPERTY_ACCESSOR,
-            KtTokens.BY_KEYWORD -> return null
-        }
-        n = n.treeNext
-    }
-    return null
-}
-
-private fun typeRefBeforeName(decl: KtElement): KtElement? {
-    var n = decl.node.firstChildNode
-    while (n != null && n.elementType != KtTokens.IDENTIFIER) {
-        if (n.elementType == N.TYPE_REFERENCE) return n.psi as? KtElement
-        n = n.treeNext
-    }
-    return null
-}
-
 /** Declaration with a name: Ctrl+Click target, rename subject. */
 abstract class KtNamedDeclaration(
     node: ASTNode,
@@ -348,4 +295,57 @@ private fun PsiElement.prevSiblingIs(token: IElementType): Boolean {
     var p = prevSibling
     while (p != null && (p.node.elementType in KtTokens.WHITESPACES || p.node.elementType in KtTokens.COMMENTS)) p = p.prevSibling
     return p?.node?.elementType == token
+}
+
+/** `a . b.`c`` -> `a.b.c` */
+internal fun compactPath(text: String): String = text.replace(SPACES_AND_BACKTICKS, "")
+
+/** `a.b.C` of an import or package directive, without spaces and backticks. */
+private fun pathOf(directive: KtElement): String? {
+    return directive
+        .children
+        .firstOrNull { it.node.elementType == N.DOT_QUALIFIED_EXPRESSION || it is KtNameReferenceExpression }
+        ?.text
+        ?.let(::compactPath)
+}
+
+/** `object : Runnable { … }` expression body. */
+private fun superTypes(e: KtElement): List<KtElement> {
+    return (e.child(N.SUPER_TYPE_LIST) as? KtElement)
+        ?.childrenOf<KtElement>()
+        .orEmpty()
+        .mapNotNull { entry ->
+            entry.child(N.TYPE_REFERENCE) as? KtElement
+                ?: (entry.child(N.CONSTRUCTOR_CALLEE) as? KtElement)?.child(N.TYPE_REFERENCE) as? KtElement
+        }
+}
+
+private fun typeRefAfter(
+    decl: KtElement,
+    anchor: IElementType,
+): KtElement? {
+    var n = decl
+        .node
+        .findChildByType(anchor)
+        ?.treeNext
+    while (n != null) {
+        when (n.elementType) {
+            N.TYPE_REFERENCE -> return n.psi as? KtElement
+            KtTokens.EQ,
+            N.BLOCK,
+            N.PROPERTY_ACCESSOR,
+            KtTokens.BY_KEYWORD -> return null
+        }
+        n = n.treeNext
+    }
+    return null
+}
+
+private fun typeRefBeforeName(decl: KtElement): KtElement? {
+    var n = decl.node.firstChildNode
+    while (n != null && n.elementType != KtTokens.IDENTIFIER) {
+        if (n.elementType == N.TYPE_REFERENCE) return n.psi as? KtElement
+        n = n.treeNext
+    }
+    return null
 }

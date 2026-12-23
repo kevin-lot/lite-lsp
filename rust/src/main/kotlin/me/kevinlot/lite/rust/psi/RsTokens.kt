@@ -118,9 +118,8 @@ val RS_ALL_STRING_LITERALS = tokenSetOf(
     T.RAW_BYTE_STRING_LITERAL,
     T.RAW_CSTRING_LITERAL,
 )
-val RS_BLOCK_LIKE_EXPRESSIONS = tokenSetOf(T.WHILE_EXPR, T.IF_EXPR, T.FOR_EXPR, T.LOOP_EXPR, T.MATCH_EXPR, T.BLOCK_EXPR)
 
-fun tokenSetOf(vararg tokens: IElementType): TokenSet = TokenSet.create(*tokens)
+val RS_BLOCK_LIKE_EXPRESSIONS = tokenSetOf(T.WHILE_EXPR, T.IF_EXPR, T.FOR_EXPR, T.LOOP_EXPR, T.MATCH_EXPR, T.BLOCK_EXPR)
 
 open class RsTokenType(
     debugName: String,
@@ -165,3 +164,5 @@ class RsElementType(
     debugName,
     RsLanguage,
 )
+
+fun tokenSetOf(vararg tokens: IElementType): TokenSet = TokenSet.create(*tokens)

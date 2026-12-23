@@ -32,11 +32,6 @@ import java.util.TreeMap
 import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.Pattern
 
-internal fun range(
-    base: Int,
-    r: IntRange,
-) = TextRange(base + r.first, base + r.last + 1)
-
 abstract class Format(
     val id: String,
     val displayName: String,
@@ -390,3 +385,8 @@ fun Regex.ranges(
     text: CharSequence,
     group: Int = 1,
 ): Sequence<Pair<TextRange, String>> = findAll(text).mapNotNull { m -> m.groups[group]?.let { g -> range(0, g.range) to g.value } }
+
+internal fun range(
+    base: Int,
+    r: IntRange,
+) = TextRange(base + r.first, base + r.last + 1)

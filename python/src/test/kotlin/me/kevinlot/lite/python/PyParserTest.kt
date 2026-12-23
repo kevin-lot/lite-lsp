@@ -26,12 +26,8 @@ class PyParserTest : PyTestCase() {
     }
 
     @Test
-    fun `an unfinished line does not take the next one`() {
-        val file = broken("from a\nimport os\nfor x\nin_ = 1\n")
-        val imports = PsiTreeUtil.findChildrenOfType(file, PyImportElement::class.java)
-        assertEquals(listOf("IMPORT_STATEMENT"), imports.map { it.parent.node.elementType.toString() })
-        assertEquals("[os, x, in_]", names(file))
-        assertEquals("[x]", names(parses("type\nx = 1\nlazy\nimport_ == 1\n")))
+    fun `an underscore is a wildcard only when it stands alone`() {
+        assertEquals("[a]", names(parses("match x:\n case _.RED | _(a): pass\n case [_, *_]: pass\n case _: pass\n")))
     }
 
     @Test
@@ -42,6 +38,15 @@ class PyParserTest : PyTestCase() {
             assertEquals(it, 0, PsiTreeUtil.findChildrenOfType(file, PyImportElement::class.java).size)
         }
         assertEquals("[f]", names(parses("@a\nasync def f(): pass\n")))
+    }
+
+    @Test
+    fun `an unfinished line does not take the next one`() {
+        val file = broken("from a\nimport os\nfor x\nin_ = 1\n")
+        val imports = PsiTreeUtil.findChildrenOfType(file, PyImportElement::class.java)
+        assertEquals(listOf("IMPORT_STATEMENT"), imports.map { it.parent.node.elementType.toString() })
+        assertEquals("[os, x, in_]", names(file))
+        assertEquals("[x]", names(parses("type\nx = 1\nlazy\nimport_ == 1\n")))
     }
 
     @Test
@@ -56,9 +61,11 @@ class PyParserTest : PyTestCase() {
     fun `blocks follow the indentation`() {
         val file = parses(
             "class A:\n    def f(self):\n        if x:\n            pass\n        else: pass\n"
-                + "\n# comment\n    def g(self): pass\ndef h(): pass\n",
+            + "\n# comment\n    def g(self): pass\ndef h(): pass\n",
         )
-        val outer = PsiTreeUtil.findChildrenOfType(file, PyFunction::class.java).associate { it.name to it.containingClass?.name }
+        val outer = PsiTreeUtil
+            .findChildrenOfType(file, PyFunction::class.java)
+            .associate { it.name to it.containingClass?.name }
         assertEquals(mapOf("f" to "A", "g" to "A", "h" to null), outer)
     }
 
@@ -70,11 +77,6 @@ class PyParserTest : PyTestCase() {
         }
         broken((0 until 500).joinToString("") { " ".repeat(it) + "if x:\n" })
         broken("match x:\n case " + "(".repeat(5_000))
-    }
-
-    @Test
-    fun `an underscore is a wildcard only when it stands alone`() {
-        assertEquals("[a]", names(parses("match x:\n case _.RED | _(a): pass\n case [_, *_]: pass\n case _: pass\n")))
     }
 
     @Test

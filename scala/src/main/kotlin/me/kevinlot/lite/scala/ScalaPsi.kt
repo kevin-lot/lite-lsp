@@ -30,56 +30,6 @@ private val MEMBER_OWNERS = TokenSet.create(E.PACKAGE, E.TEMPLATE_BODY)
 
 private val FUNCTION_OWNERS = TokenSet.create(E.ENUM_CASE, E.EXTENSION, E.FUNCTION, E.GIVEN)
 
-/** The expression a call applies, under the type arguments: the `f` of `f[T](x)`. */
-internal fun applied(e: PsiElement?): PsiElement? = generateSequence(e) { it.firstChild.takeIf { _ -> it.isA(E.TYPE_APPLY) } }.lastOrNull()
-
-/** Number of arguments the name is called with, when it is called. */
-internal fun callArity(name: PsiElement): Int? {
-    val callee = generateSequence(name) { it.parent.takeIf { p -> p.isA(E.TYPE_APPLY) } }.last()
-    return (callee.parent as? ScalaCall)
-        ?.takeIf { it.callee == callee }
-        ?.argumentCount
-}
-
-internal fun identifier(
-    project: Project,
-    name: String,
-): PsiElement? {
-    return PsiFileFactory
-        .getInstance(project)
-        .createFileFromText("name.scala", ScalaFileType, name)
-        .let(PsiTreeUtil::getDeepestFirst)
-        .takeIf { it.node.elementType in T.NAMES && it.textLength == name.length }
-}
-
-/** A name as written in the language: `` `type` `` is the name `type`. */
-internal fun unquoted(name: String): String = name.removeSurrounding("`")
-
-private fun paramsOf(owner: PsiElement): List<ScalaVariable> {
-    return owner
-        .children
-        .filter { it.isA(E.PARAMS) }
-        .flatMap { it.children.filterIsInstance<ScalaVariable>() }
-}
-
-private fun superTypesOf(owner: PsiElement): List<ScalaType> {
-    return owner
-        .children
-        .firstOrNull { it.isA(E.EXTENDS) }
-        ?.children
-        ?.filterIsInstance<ScalaType>()
-        .orEmpty()
-}
-
-private fun valueAfterAssign(owner: PsiElement): PsiElement? {
-    val assign = owner
-        .node
-        .findChildByType(T.ASSIGN)
-        ?.psi
-        ?: return null
-    return PsiTreeUtil.getNextSiblingOfType(assign, ScalaElement::class.java)
-}
-
 /** A declaration: its name is the first name token directly under it. */
 abstract class ScalaNamed(
     node: ASTNode,
@@ -633,3 +583,53 @@ internal fun PsiElement.hasToken(type: IElementType): Boolean = node.findChildBy
 
 /** Whether the element sits where members are declared: a template body, a package or the file. */
 internal fun PsiElement?.declaresMembers(): Boolean = this is PsiFile || (this != null && node.elementType in MEMBER_OWNERS)
+
+/** The expression a call applies, under the type arguments: the `f` of `f[T](x)`. */
+internal fun applied(e: PsiElement?): PsiElement? = generateSequence(e) { it.firstChild.takeIf { _ -> it.isA(E.TYPE_APPLY) } }.lastOrNull()
+
+/** Number of arguments the name is called with, when it is called. */
+internal fun callArity(name: PsiElement): Int? {
+    val callee = generateSequence(name) { it.parent.takeIf { p -> p.isA(E.TYPE_APPLY) } }.last()
+    return (callee.parent as? ScalaCall)
+        ?.takeIf { it.callee == callee }
+        ?.argumentCount
+}
+
+internal fun identifier(
+    project: Project,
+    name: String,
+): PsiElement? {
+    return PsiFileFactory
+        .getInstance(project)
+        .createFileFromText("name.scala", ScalaFileType, name)
+        .let(PsiTreeUtil::getDeepestFirst)
+        .takeIf { it.node.elementType in T.NAMES && it.textLength == name.length }
+}
+
+/** A name as written in the language: `` `type` `` is the name `type`. */
+internal fun unquoted(name: String): String = name.removeSurrounding("`")
+
+private fun paramsOf(owner: PsiElement): List<ScalaVariable> {
+    return owner
+        .children
+        .filter { it.isA(E.PARAMS) }
+        .flatMap { it.children.filterIsInstance<ScalaVariable>() }
+}
+
+private fun superTypesOf(owner: PsiElement): List<ScalaType> {
+    return owner
+        .children
+        .firstOrNull { it.isA(E.EXTENDS) }
+        ?.children
+        ?.filterIsInstance<ScalaType>()
+        .orEmpty()
+}
+
+private fun valueAfterAssign(owner: PsiElement): PsiElement? {
+    val assign = owner
+        .node
+        .findChildByType(T.ASSIGN)
+        ?.psi
+        ?: return null
+    return PsiTreeUtil.getNextSiblingOfType(assign, ScalaElement::class.java)
+}

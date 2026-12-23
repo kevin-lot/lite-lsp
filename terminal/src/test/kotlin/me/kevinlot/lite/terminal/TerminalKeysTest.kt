@@ -22,13 +22,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
-private inline fun <reified T : Any> fake(crossinline call: (proxy: Any, name: String, args: Array<out Any?>) -> Any?): T {
-    val type = T::class.java
-    return type.cast(
-        Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { proxy, method, args -> call(proxy, method.name, args.orEmpty()) },
-    )
-}
-
 class TerminalKeysTest {
     private val cmd = InputEvent.META_DOWN_MASK
     private val ctrl = InputEvent.CTRL_DOWN_MASK
@@ -200,4 +193,11 @@ private class FakeTerminal {
         keyCode: Int,
         modifiers: Int,
     ): Boolean = key(KeyEvent.KEY_PRESSED, keyCode, modifiers)
+}
+
+private inline fun <reified T : Any> fake(crossinline call: (proxy: Any, name: String, args: Array<out Any?>) -> Any?): T {
+    val type = T::class.java
+    return type.cast(
+        Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { proxy, method, args -> call(proxy, method.name, args.orEmpty()) },
+    )
 }

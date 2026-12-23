@@ -150,23 +150,6 @@ class ScalaParser : LiteParser(
 
     override fun file() = statements { false }
 
-    private fun expr() = nested { anyExpr() }
-
-    private fun statements(
-        braced: Boolean = false,
-        enum: Boolean = false,
-        stop: () -> Boolean,
-    ) {
-        nested(
-            enum,
-        ) {
-            repeated(stop) {
-                if (braced) bracedStatement = b.currentOffset
-                statement()
-            }
-        }
-    }
-
     /** The token after the bracket group opened at lookahead [from], or null when it does not close nearby. */
     private fun afterGroup(from: Int): IElementType? = groupEnd(from)?.let { la(it + 1) }
 
@@ -638,6 +621,8 @@ class ScalaParser : LiteParser(
             while (eat(T.SEMI)) {}
         }
     }
+
+    private fun expr() = nested { anyExpr() }
 
     /** `extends A(x) with B with C`, `extends A, B`, `extends { early } with A`. */
     private fun extendsClause() {
@@ -1212,9 +1197,7 @@ class ScalaParser : LiteParser(
     private fun patternGroup() {
         advance()
         grouped {
-            commaSeparated(
-                T.RPAREN,
-            ) {
+            commaSeparated(T.RPAREN) {
                 if (at(T.IDENT) && la(1) == T.ASSIGN) {
                     advance()
                     advance()
@@ -1517,6 +1500,19 @@ class ScalaParser : LiteParser(
         }
     }
 
+    private fun statements(
+        braced: Boolean = false,
+        enum: Boolean = false,
+        stop: () -> Boolean,
+    ) {
+        nested(enum) {
+            repeated(stop) {
+                if (braced) bracedStatement = b.currentOffset
+                statement()
+            }
+        }
+    }
+
     private fun templateBody(enum: Boolean = false) {
         val m = mark()
         advance()
@@ -1615,9 +1611,7 @@ class ScalaParser : LiteParser(
     private fun typeList(close: IElementType) {
         grouped {
             typeGroups++
-            commaSeparated(
-                close,
-            ) {
+            commaSeparated(close) {
                 if (at(T.IDENT) && la(1) == T.COLON) {
                     advance()
                     advance()

@@ -170,9 +170,7 @@ open class TsParser(
     protected fun parameterList() {
         val m = mark()
         expect(T.LPAR, "'('")
-        withNoIn(false) {
-            commaSeparated(T.RPAR, T.COMMA) { parameter() }
-        }
+        withNoIn(false) { commaSeparated(T.RPAR, T.COMMA) { parameter() } }
         expect(T.RPAR, "')'")
         m.done(E.PARAMETER_LIST)
     }
@@ -195,9 +193,7 @@ open class TsParser(
     private fun arguments() {
         val m = mark()
         advance()
-        withNoIn(false) {
-            commaSeparated(T.RPAR, T.COMMA) { spreadOrAssignment() }
-        }
+        withNoIn(false) { commaSeparated(T.RPAR, T.COMMA) { spreadOrAssignment() } }
         expect(T.RPAR, "')'")
         m.done(E.ARGUMENT_LIST)
     }

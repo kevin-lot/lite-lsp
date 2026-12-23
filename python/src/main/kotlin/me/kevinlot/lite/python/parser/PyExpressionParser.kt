@@ -15,11 +15,11 @@ abstract class PyExpressionParser : LiteParser(
     softKeyword = T.SOFT_KEYWORD,
 ) {
     protected companion object {
+        const val COMPARISON = 4
         const val DISJUNCTION = 1
         const val NEGATION = 3
-        const val COMPARISON = 4
-        const val SUM = 9
         const val POWER = 12
+        const val SUM = 9
 
         /** Unary operators bind less than `**` on their right, and more than all the other operators. */
         const val UNARY = 11
@@ -37,6 +37,7 @@ abstract class PyExpressionParser : LiteParser(
             listOf("*", "/", "//", "%", "@").forEach { put(T.op(it), 10) }
             put(T.DOUBLE_STAR, POWER)
         }
+
         val CONSTANTS = TokenSet.create(T.NUMBER, T.kw("None"), T.kw("True"), T.kw("False"), T.kw("__debug__"))
         val SIGNS = T.operators("+", "-", "~")
         val STARS = TokenSet.create(T.STAR, T.DOUBLE_STAR)
@@ -300,7 +301,9 @@ abstract class PyExpressionParser : LiteParser(
         val m = mark()
         var isDict = la(1) == T.RBRACE || la(1) == T.DOUBLE_STAR
         var isComprehension = false
-        bracketed(T.RBRACE) {
+        bracketed(
+            T.RBRACE,
+        ) {
             val entry = mark()
             val found = item()
             when {
@@ -369,7 +372,9 @@ abstract class PyExpressionParser : LiteParser(
     private fun fstringFragment() {
         val m = mark()
         nested {
-            inBrackets(T.FSTRING_RBRACE) {
+            inBrackets(
+                T.FSTRING_RBRACE,
+            ) {
                 required { expressionList() }
                 eat(T.EQ)
                 eat(T.FSTRING_CONVERSION)
@@ -407,7 +412,9 @@ abstract class PyExpressionParser : LiteParser(
     private fun list(isTarget: Boolean) {
         val m = mark()
         var type = E.LIST_LITERAL_EXPRESSION
-        bracketed(T.RBRACKET) {
+        bracketed(
+            T.RBRACKET,
+        ) {
             val found = if (isTarget) target() else item()
             if (atComprehension()) {
                 comprehension()
@@ -462,7 +469,9 @@ abstract class PyExpressionParser : LiteParser(
     private fun parentheses(isTarget: Boolean) {
         val m = mark()
         var type = if (la(1) == T.RPAR) E.TUPLE_EXPRESSION else E.PARENTHESIZED_EXPRESSION
-        inBrackets(T.RPAR) {
+        inBrackets(
+            T.RPAR,
+        ) {
             if (type == E.PARENTHESIZED_EXPRESSION) {
                 required { if (isTarget) targets() else expressionList() }
                 if (atComprehension()) {

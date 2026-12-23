@@ -5,6 +5,8 @@ import com.intellij.psi.impl.source.tree.LeafElement
 import com.intellij.psi.tree.IElementType
 import com.intellij.util.IncorrectOperationException
 
+fun PsiElement?.isA(type: IElementType): Boolean = this?.node?.elementType == type
+
 /** The result of the first lookup that finds something: lookups are ordered from the nearest scope to the farthest. */
 fun firstFound(vararg lookups: () -> List<PsiElement>): List<PsiElement> {
     return lookups
@@ -21,5 +23,3 @@ fun renameLeaf(
 ) {
     (id?.node as? LeafElement)?.replaceWithText(name) ?: throw IncorrectOperationException("No name")
 }
-
-fun PsiElement?.isA(type: IElementType): Boolean = this?.node?.elementType == type

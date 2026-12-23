@@ -16,6 +16,19 @@ import org.junit.runners.JUnit4
 /** What the hand-written lexers and parsers share, on a small language: names, `( )`, `,`, `#` comments and `\` line joins. */
 @RunWith(JUnit4::class)
 class LiteParserTest : BasePlatformTestCase() {
+    private companion object {
+        val CLOSE = IElementType("CLOSE", PlainTextLanguage.INSTANCE)
+        val COMMA = IElementType("COMMA", PlainTextLanguage.INSTANCE)
+        val COMMENT = IElementType("COMMENT", PlainTextLanguage.INSTANCE)
+        val FILE = IFileElementType("TOY_FILE", PlainTextLanguage.INSTANCE)
+        val ITEM = IElementType("ITEM", PlainTextLanguage.INSTANCE)
+        val JOIN = IElementType("JOIN", PlainTextLanguage.INSTANCE)
+        val NAME = IElementType("NAME", PlainTextLanguage.INSTANCE)
+        val OPEN = IElementType("OPEN", PlainTextLanguage.INSTANCE)
+        val ROOT = IElementType("ROOT", PlainTextLanguage.INSTANCE)
+        val SOFT = IElementType("SOFT", PlainTextLanguage.INSTANCE)
+    }
+
     @Test
     fun `a lexer restarts at state 0`() {
         val tokens = assertRestartsAtState0("a (b, c) # d\ne") { ToyLexer() }
@@ -122,17 +135,28 @@ class LiteParserTest : BasePlatformTestCase() {
 
     private fun ASTNode.nodes(): List<ASTNode> = getChildren(null).flatMap { listOf(it) + it.nodes() }
 
-    private companion object {
-        val CLOSE = IElementType("CLOSE", PlainTextLanguage.INSTANCE)
-        val COMMA = IElementType("COMMA", PlainTextLanguage.INSTANCE)
-        val COMMENT = IElementType("COMMENT", PlainTextLanguage.INSTANCE)
-        val FILE = IFileElementType("TOY_FILE", PlainTextLanguage.INSTANCE)
-        val ITEM = IElementType("ITEM", PlainTextLanguage.INSTANCE)
-        val JOIN = IElementType("JOIN", PlainTextLanguage.INSTANCE)
-        val NAME = IElementType("NAME", PlainTextLanguage.INSTANCE)
-        val OPEN = IElementType("OPEN", PlainTextLanguage.INSTANCE)
-        val ROOT = IElementType("ROOT", PlainTextLanguage.INSTANCE)
-        val SOFT = IElementType("SOFT", PlainTextLanguage.INSTANCE)
+    private abstract class ToyParser : LiteParser(
+        comments = TokenSet.create(COMMENT, JOIN),
+        lineJoin = JOIN,
+        maxDepth = 10,
+        name = NAME,
+        softKeyword = SOFT,
+    ) {
+        fun read(code: String): ASTNode {
+            val definition = LiteParserDefinition(
+                comments = TokenSet.create(COMMENT),
+                element = { error("no element") },
+                file = { error("no file") },
+                fileNode = FILE,
+                lexer = ::ToyLexer,
+                parser = { this },
+                whitespaces = TokenSet.create(TokenType.WHITE_SPACE, JOIN),
+            )
+            val builder = PsiBuilderFactory
+                .getInstance()
+                .createBuilder(definition, ToyLexer(), code)
+            return parse(ROOT, builder)
+        }
     }
 
     /** State 1 in brackets. */
@@ -166,29 +190,5 @@ class LiteParserTest : BasePlatformTestCase() {
         }
 
         override fun stateHere(): Int = minOf(depth, 1)
-    }
-
-    private abstract class ToyParser : LiteParser(
-        comments = TokenSet.create(COMMENT, JOIN),
-        lineJoin = JOIN,
-        maxDepth = 10,
-        name = NAME,
-        softKeyword = SOFT,
-    ) {
-        fun read(code: String): ASTNode {
-            val definition = LiteParserDefinition(
-                comments = TokenSet.create(COMMENT),
-                element = { error("no element") },
-                file = { error("no file") },
-                fileNode = FILE,
-                lexer = ::ToyLexer,
-                parser = { this },
-                whitespaces = TokenSet.create(TokenType.WHITE_SPACE, JOIN),
-            )
-            val builder = PsiBuilderFactory
-                .getInstance()
-                .createBuilder(definition, ToyLexer(), code)
-            return parse(ROOT, builder)
-        }
     }
 }

@@ -23,21 +23,6 @@ import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 
-/**
- * Use scope of a declaration that is only visible inside [container] (locals, parameters, private members): Find Usages and rename then
- * search that element only, intersected with the scope the user picked.
- */
-fun localUseScope(container: PsiElement?): SearchScope? = container?.let { LocalSearchScope(it) }
-
-/** [scope] without the files of other types than [type]. A local scope names its elements, so it stays as it is. */
-fun restrictedScope(
-    scope: SearchScope,
-    type: FileType,
-): SearchScope {
-    if (scope !is GlobalSearchScope) return scope
-    return GlobalSearchScope.getScopeRestrictedByFileTypes(scope, type)
-}
-
 /** Find usages / rename candidates come from the identifier word index built with the language lexer. */
 abstract class LiteFindUsagesProvider(
     private val lexer: () -> Lexer,
@@ -155,3 +140,18 @@ fun AnnotationHolder.color(
     range: TextRange,
     key: TextAttributesKey,
 ) = newSilentAnnotation(HighlightSeverity.INFORMATION).range(range).textAttributes(key).create()
+
+/**
+ * Use scope of a declaration that is only visible inside [container] (locals, parameters, private members): Find Usages and rename then
+ * search that element only, intersected with the scope the user picked.
+ */
+fun localUseScope(container: PsiElement?): SearchScope? = container?.let { LocalSearchScope(it) }
+
+/** [scope] without the files of other types than [type]. A local scope names its elements, so it stays as it is. */
+fun restrictedScope(
+    scope: SearchScope,
+    type: FileType,
+): SearchScope {
+    if (scope !is GlobalSearchScope) return scope
+    return GlobalSearchScope.getScopeRestrictedByFileTypes(scope, type)
+}

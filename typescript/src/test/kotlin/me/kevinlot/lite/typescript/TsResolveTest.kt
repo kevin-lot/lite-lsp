@@ -209,15 +209,15 @@ class TsResolveTest : TsTestCase() {
     @Test
     fun `inherited method`() = one("class B { <def>m() {} }\nclass A extends B {}\nnew A().<ref>m();")
 
-    /** `is` on a new line is a member, not the rest of the type before it. */
-    @Test
-    fun `interface member called is`() = one("class V {}\ninterface A {\n  v: V\n  <def>is: V\n}\ndeclare const a: A;\na.<ref>is;")
-
     @Test
     fun `interface extends`() = one("interface B { <def>b: number }\ninterface A extends B {}\ndeclare const a: A;\na.<ref>b;")
 
     @Test
     fun `interface member`() = one("interface P { <def>name: string }\nconst p: P = load();\np.<ref>name;")
+
+    /** `is` on a new line is a member, not the rest of the type before it. */
+    @Test
+    fun `interface member called is`() = one("class V {}\ninterface A {\n  v: V\n  <def>is: V\n}\ndeclare const a: A;\na.<ref>is;")
 
     @Test
     fun `javascript this assignment`() {

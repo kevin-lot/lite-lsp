@@ -12,32 +12,6 @@ import me.kevinlot.lite.core.dirs
 private val JVM = setOf("java", "kotlin", "groovy", "scala")
 
 /**
- * The build output [name] of [dir]: excluded as a whole, or, when it holds generated code (the folders [generated], and [generatedTests]
- * for test code), all but those, whose package roots become generated sources (tests).
- */
-internal fun outputs(
-    dir: VirtualFile,
-    name: String,
-    generated: Set<String>,
-    generatedTests: Set<String> = emptySet(),
-): ModuleRoots {
-    val out = dir
-        .findChild(name)
-        ?.takeIf { it.isDirectory }
-        ?: return ModuleRoots()
-    val kept = generated + generatedTests
-    val code = out
-        .children
-        .filter { it.isDirectory && it.name in kept }
-    if (code.isEmpty()) return ModuleRoots(excluded = listOf(out))
-    return ModuleRoots(
-        excluded = out.children.filter { it.isDirectory && it.name !in kept },
-        generated = code.filter { it.name in generated }.flatMap { LiteModuleRoots.packageRoots(it) },
-        tests = code.filter { it.name in generatedTests }.flatMap { LiteModuleRoots.packageRoots(it) },
-    )
-}
-
-/**
  * The roots of a Gradle project (`build.gradle(.kts)`), as the Gradle plugin's import: its source sets, the folders its script names in
  * `srcDir(…)` / `srcDirs(…)`, the code it generated (`build/generated`); out, the rest of `build/` and `.gradle/`.
  */
@@ -98,4 +72,30 @@ class MavenManifests : BuildManifests() {
             + outputs(manifest.parent, "target", setOf("generated-sources"), setOf("generated-test-sources"))
         )
     }
+}
+
+/**
+ * The build output [name] of [dir]: excluded as a whole, or, when it holds generated code (the folders [generated], and [generatedTests]
+ * for test code), all but those, whose package roots become generated sources (tests).
+ */
+internal fun outputs(
+    dir: VirtualFile,
+    name: String,
+    generated: Set<String>,
+    generatedTests: Set<String> = emptySet(),
+): ModuleRoots {
+    val out = dir
+        .findChild(name)
+        ?.takeIf { it.isDirectory }
+        ?: return ModuleRoots()
+    val kept = generated + generatedTests
+    val code = out
+        .children
+        .filter { it.isDirectory && it.name in kept }
+    if (code.isEmpty()) return ModuleRoots(excluded = listOf(out))
+    return ModuleRoots(
+        excluded = out.children.filter { it.isDirectory && it.name !in kept },
+        generated = code.filter { it.name in generated }.flatMap { LiteModuleRoots.packageRoots(it) },
+        tests = code.filter { it.name in generatedTests }.flatMap { LiteModuleRoots.packageRoots(it) },
+    )
 }

@@ -10,16 +10,15 @@ import me.kevinlot.lite.python.lexer.PyTokens as T
  */
 class PyLexer : LiteLexer() {
     private companion object {
-        const val PLAIN = 0
+        const val BEFORE_DOCSTRING = 3
         const val IN_FSTRING = 1
         const val IN_HEADER = 2
-        const val BEFORE_DOCSTRING = 3
+        const val LONGEST_PREFIX = 7
+        const val NUMBER_SUFFIXES = "jJlLuU"
+        const val PLAIN = 0
 
         val FSTRING_PREFIX = Regex("[bcru]{0,3}[ft][bcru]{0,3}", RegexOption.IGNORE_CASE)
         val STRING_PREFIX = Regex("[bcru]{0,3}", RegexOption.IGNORE_CASE)
-
-        const val LONGEST_PREFIX = 7
-        const val NUMBER_SUFFIXES = "jJlLuU"
 
         fun isNamePart(c: Char) = isNameStart(c) || c.isDigit() || (c.code > 127 && Character.isUnicodeIdentifierPart(c))
 
@@ -34,7 +33,10 @@ class PyLexer : LiteLexer() {
 
     override fun next(): IElementType {
         val frame = frames.lastOrNull()
-        val token = frame?.takeIf { it.mode != Mode.CODE }?.let(::text) ?: code()
+        val token = frame
+            ?.takeIf { it.mode != Mode.CODE }
+            ?.let(::text)
+            ?: code()
         if (token !in T.TRIVIA) place = placeAfter(token)
         return token
     }
@@ -226,11 +228,13 @@ class PyLexer : LiteLexer() {
     private fun textEnds(
         frame: Frame,
         quotes: String,
-    ): Boolean = when (ch()) {
-        '\n' -> quotes.length == 1
-        '{' -> !isEscapedBrace(frame)
-        '}' -> frame.mode == Mode.FORMAT
-        else -> matches(pos, quotes)
+    ): Boolean {
+        return when (ch()) {
+            '\n' -> quotes.length == 1
+            '{' -> !isEscapedBrace(frame)
+            '}' -> frame.mode == Mode.FORMAT
+            else -> matches(pos, quotes)
+        }
     }
 
     /** `{{`, an escape such as `\"`, `\N{BULLET}`, or one character. */

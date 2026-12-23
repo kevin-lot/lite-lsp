@@ -25,16 +25,8 @@ private const val TEMPLATE_RAW_OPEN = "{{{{"
 
 private const val TEMPLATE_SEGMENT = """\[[^\]\n]*]"""
 private const val TEMPLATE_STRING = """"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"?|'[^'\\\n]*+(?:\\.[^'\\\n]*+)*+'?"""
-val TEMPLATE_EXTENSIONS = listOf("handlebars", "hbs", "mustache")
 
-/** Whether the mustache [brace] belongs to follows a lone backslash: it is then output as it is written. */
-private fun escapedMustache(
-    text: CharSequence,
-    brace: Int,
-): Boolean {
-    val first = (brace downTo 1).firstOrNull { text[it - 1] != '{' } ?: return false
-    return text[first - 1] == '\\' && text.getOrNull(first - 2) != '\\'
-}
+val TEMPLATE_EXTENSIONS = listOf("handlebars", "hbs", "mustache")
 
 /**
  * Handlebars and Mustache: `{{> name}}` → the inline partial of the file, else the partial file of the project; a name inside `{{#each xs
@@ -385,4 +377,13 @@ object TemplateLinker : Linker() {
     ) {
         val keys = parameters.associate { (_, name) -> name to "param:$name@$start" }
     }
+}
+
+/** Whether the mustache [brace] belongs to follows a lone backslash: it is then output as it is written. */
+private fun escapedMustache(
+    text: CharSequence,
+    brace: Int,
+): Boolean {
+    val first = (brace downTo 1).firstOrNull { text[it - 1] != '{' } ?: return false
+    return text[first - 1] == '\\' && text.getOrNull(first - 2) != '\\'
 }

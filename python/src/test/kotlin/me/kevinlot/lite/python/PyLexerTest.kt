@@ -36,17 +36,16 @@ class PyLexerTest : UsefulTestCase() {
     @Test
     fun `f-strings nest`() {
         assertEquals(
-            "FSTRING_BEGIN FSTRING_TEXT FSTRING_LBRACE IDENTIFIER FSTRING_CONVERSION FSTRING_FORMAT FSTRING_TEXT FSTRING_LBRACE IDENTIFIER "
-                + "FSTRING_RBRACE FSTRING_RBRACE FSTRING_END",
+            "FSTRING_BEGIN FSTRING_TEXT FSTRING_LBRACE IDENTIFIER FSTRING_CONVERSION FSTRING_FORMAT FSTRING_TEXT FSTRING_LBRACE "
+            + "IDENTIFIER "
+            + "FSTRING_RBRACE FSTRING_RBRACE FSTRING_END",
             types("f'a{b!r:>{w}}'"),
         )
+        assertEquals("FSTRING_BEGIN FSTRING_LBRACE IDENTIFIER [ STRING ] FSTRING_RBRACE FSTRING_END", types("f'{a['b']}'"))
         assertEquals(
-            "FSTRING_BEGIN FSTRING_LBRACE IDENTIFIER [ STRING ] FSTRING_RBRACE FSTRING_END",
-            types("f'{a['b']}'"),
-        )
-        assertEquals(
-            "FSTRING_BEGIN FSTRING_LBRACE WHITE_SPACE { IDENTIFIER : FSTRING_BEGIN FSTRING_LBRACE IDENTIFIER FSTRING_RBRACE FSTRING_END } "
-                + "FSTRING_RBRACE FSTRING_END",
+            "FSTRING_BEGIN FSTRING_LBRACE WHITE_SPACE { IDENTIFIER : FSTRING_BEGIN FSTRING_LBRACE IDENTIFIER FSTRING_RBRACE FSTRING_END "
+            + "} "
+            + "FSTRING_RBRACE FSTRING_END",
             types("t'''{ {a:f'{b}'}}'''"),
         )
     }
@@ -73,7 +72,7 @@ class PyLexerTest : UsefulTestCase() {
     fun `the editor restarts at state 0`() {
         assertRestartsAtState0(
             "'''Doc.'''\nimport a\nclass A:\n  'doc'\n  x = f'a{b:>{c}}' + 'd'\n"
-                + "  def f(self, *a, k={1: 2}):\n    '''doc'''\n    return a \\\n      + 1.5\n",
+            + "  def f(self, *a, k={1: 2}):\n    '''doc'''\n    return a \\\n      + 1.5\n",
         ) { PyLexer() }
     }
 
