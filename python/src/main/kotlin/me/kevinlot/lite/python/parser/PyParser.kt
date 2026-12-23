@@ -46,7 +46,7 @@ class PyParser : PyPatternParser() {
         m.rollbackTo()
         m = mark()
         required { targets() }
-        val isAnnotated = at(T.COLON) && !ended()
+        val isAnnotated = atOnLine(T.COLON)
         if (isAnnotated) annotation()
         var isAssigned = false
         while (eat(T.EQ)) {
@@ -56,6 +56,9 @@ class PyParser : PyPatternParser() {
         m.done(if (isAnnotated && !isAssigned) E.TYPE_DECLARATION_STATEMENT else E.ASSIGNMENT_STATEMENT)
     }
 
+    /** At [type], in the same statement: an unfinished line does not go on with the bracket of the next one. */
+    private fun atOnLine(type: IElementType): Boolean = at(type) && !ended()
+
     private fun classDeclaration(
         m: PsiBuilder.Marker,
         column: Int,
@@ -64,7 +67,7 @@ class PyParser : PyPatternParser() {
         identifier()
         typeParameters()
         when {
-            at(T.LPAR) -> argumentList()
+            atOnLine(T.LPAR) -> argumentList()
             else -> mark().done(E.ARGUMENT_LIST)
         }
         suite(column)
@@ -145,7 +148,6 @@ class PyParser : PyPatternParser() {
             skipTo()
         }
         list.done(E.DECORATOR_LIST)
-        startStatement()
         if (!declaration(m, column)) {
             b.error("'def' or 'class' expected")
             m.drop()
@@ -167,17 +169,17 @@ class PyParser : PyPatternParser() {
         m: PsiBuilder.Marker,
         column: Int,
     ) {
-        eat(T.kw("async"))
+        if (at(T.kw("async"))) advance()
         advance()
         identifier()
         typeParameters()
         val list = mark()
         when {
-            at(T.LPAR) -> inBrackets(T.RPAR) { parameterList(T.RPAR, annotated = true) }
+            atOnLine(T.LPAR) -> inBrackets(T.RPAR) { parameterList(T.RPAR, annotated = true) }
             else -> b.error("'(' expected")
         }
         list.done(E.PARAMETER_LIST)
-        if (at(T.op("->"))) annotation()
+        if (atOnLine(T.op("->"))) annotation()
         suite(column)
         m.done(E.FUNCTION_DECLARATION)
     }
@@ -205,8 +207,8 @@ class PyParser : PyPatternParser() {
             expect(T.kw("import"), "'import'")
         }
         when {
-            isFrom && at(T.STAR) -> leaf(E.STAR_IMPORT_ELEMENT)
-            isFrom && at(T.LPAR) -> bracketed(T.RPAR) { importElement() }
+            isFrom && atOnLine(T.STAR) -> leaf(E.STAR_IMPORT_ELEMENT)
+            isFrom && atOnLine(T.LPAR) -> bracketed(T.RPAR) { importElement() }
             else -> {
                 do {
                     required { importElement() }
@@ -348,7 +350,7 @@ class PyParser : PyPatternParser() {
 
     /** `[T: int = str, *Ts, **P]` */
     private fun typeParameters() {
-        if (!at(T.LBRACKET)) return
+        if (!atOnLine(T.LBRACKET)) return
         val list = mark()
         bracketed(T.RBRACKET) {
             val m = mark()

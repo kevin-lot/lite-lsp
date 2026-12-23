@@ -10,7 +10,7 @@ import me.kevinlot.lite.python.parser.PyElementTypes as E
 abstract class PyExpressionParser : LiteParser(
     comments = T.TRIVIA,
     lineJoin = T.LINE_JOIN,
-    maxDepth = 500, // two or three levels for each bracket, and Python accepts 200 brackets
+    maxDepth = 400, // two levels for each bracket, and Python accepts 200 brackets: more can overflow the stack
     name = T.IDENTIFIER,
     softKeyword = T.SOFT_KEYWORD,
 ) {
@@ -476,10 +476,17 @@ abstract class PyExpressionParser : LiteParser(
 
     /** A value and what follows it: `a.b(c)[d]`. */
     private fun postfix(isTarget: Boolean): Boolean {
+        val hasBracket = atAny(T.OPENERS)
         var m = mark()
         if (!primary(isTarget)) {
             m.drop()
             return false
+        }
+        if (isTarget && hasBracket && !ended() && atAny(TRAILERS)) {
+            // `(a or b).c = 1` declares only `c`: read the brackets again as a value
+            m.rollbackTo()
+            m = mark()
+            primary(false)
         }
         var declares = isTarget
         while (!ended() && atAny(TRAILERS)) {
@@ -490,11 +497,11 @@ abstract class PyExpressionParser : LiteParser(
                     m.done(nameType(declares))
                 }
                 T.LPAR -> {
-                    argumentList()
+                    nested { argumentList() }
                     m.done(E.CALL_EXPRESSION)
                 }
                 else -> {
-                    subscript()
+                    nested { subscript() }
                     m.done(E.SUBSCRIPTION_EXPRESSION)
                     declares = false // `a[0].b = 1` changes an element, whose class is not known
                 }

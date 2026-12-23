@@ -10,6 +10,7 @@ import me.kevinlot.lite.python.psi.PyClass
 import me.kevinlot.lite.python.psi.PyFunction
 import me.kevinlot.lite.python.psi.PyImportElement
 import me.kevinlot.lite.python.psi.PyNamedDecl
+import me.kevinlot.lite.python.psi.PyTarget
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -34,9 +35,20 @@ class PyParserTest : PyTestCase() {
     }
 
     @Test
+    fun `an unfinished header does not take the next line`() {
+        listOf("class A", "def f", "from a import", "@a").forEach {
+            val file = broken("$it\n(b).c = 1\nd = 1\n")
+            assertEquals(it, 2, PsiTreeUtil.findChildrenOfType(file, PyTarget::class.java).size)
+            assertEquals(it, 0, PsiTreeUtil.findChildrenOfType(file, PyImportElement::class.java).size)
+        }
+        assertEquals("[f]", names(parses("@a\nasync def f(): pass\n")))
+    }
+
+    @Test
     fun `assignment targets are declarations`() {
         assertEquals("[a, b, c, d, e]", names(parses("a = b = 1\nc, (d, *e) = f\n")))
         assertEquals("[y]", names(parses("x.y = 1\nx[0] = 2\nx[0].z = 3\nx += 4\n")))
+        assertEquals("[c, d]", names(parses("(a or b).c = 1\n[a][0] = 2\n(d) = 3\n")))
         assertEquals("[a, b, c]", names(parses("a: int\nb: list[int] = []\nif c := f(): pass\n")))
     }
 
@@ -52,7 +64,7 @@ class PyParserTest : PyTestCase() {
 
     @Test
     fun `deep nesting is an error, not a stack overflow`() {
-        for (open in listOf("(", "[", "{", "-", "not ", "lambda: ", "f(", "await ", "x if y else ", "f'{", "a ** ")) {
+        for (open in listOf("(", "[", "{", "-", "not ", "lambda: ", "f(", "f[", "await ", "x if y else ", "f'{", "a ** ")) {
             val file = broken("x = " + open.repeat(5_000) + "\ndef after(): pass\n")
             assertTrue(open, "after" in functionsAndClasses(file))
         }
@@ -68,6 +80,7 @@ class PyParserTest : PyTestCase() {
     @Test
     fun `deep nesting that Python accepts`() {
         parses("x = " + "[".repeat(150) + "]".repeat(150) + "\n")
+        parses("x = " + "f(".repeat(150) + ")".repeat(150) + "\n")
     }
 
     @Test
