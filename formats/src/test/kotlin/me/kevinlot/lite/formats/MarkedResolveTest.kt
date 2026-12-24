@@ -1,7 +1,6 @@
 package me.kevinlot.lite.formats
 
 import me.kevinlot.lite.core.TestFile
-import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -24,7 +23,11 @@ class MarkedResolveTest : FmtTestCase() {
     fun `a folder above the target fails`() = fails { resolve.toFolder("modules", main, module) }
 
     @Test
-    fun `a second target fails`() = fails { resolve.check(variables("variable \"<def>zone\" {}\nvariable \"zone\" {}\n")) }
+    fun `a second target fails`() {
+        fails("[main.tf:9 \"zone\", main.tf:28 \"zone\"]") {
+            resolve.check(variables("variable \"<def>zone\" {}\nvariable \"zone\" {}\n"))
+        }
+    }
 
     @Test
     fun `a target where none is expected fails`() = fails { resolve.none(variables("variable \"zone\" {}\n")) }
@@ -38,9 +41,11 @@ class MarkedResolveTest : FmtTestCase() {
     @Test
     fun `the folder of the target passes`() = resolve.toFolder("modules/net", main, module)
 
-    private fun fails(check: () -> Unit) {
-        assertThrows(AssertionError::class.java) { check() }
-    }
+    /** [check] fails, with [message] in its error. */
+    private fun fails(
+        message: String = "",
+        check: () -> Unit,
+    ) = assertThrows(AssertionError::class.java, message) { check() }
 
     private fun variables(declarations: String) = TestFile("main.tf", "${declarations}output \"x\" {\n  value = var.<ref>zone\n}\n")
 }

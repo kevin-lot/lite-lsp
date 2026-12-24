@@ -11,7 +11,7 @@ import me.kevinlot.lite.core.TestFile
 /** Helpers shared by the tests of the formats: `<ref>` / `<def>` markers and token lists. */
 abstract class FmtTestCase : BasePlatformTestCase() {
     protected val resolve
-        get() = MarkedResolve(myFixture, single = true, nameStart = { (it as? FmtWord)?.decl?.range?.startOffset })
+        get() = MarkedResolve(myFixture, nameStart = { (it as? FmtWord)?.decl?.range?.startOffset }, single = true)
 
     protected fun assertToken(
         tokens: List<FoundToken>,
