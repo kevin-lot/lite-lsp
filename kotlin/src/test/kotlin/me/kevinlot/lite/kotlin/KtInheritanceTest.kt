@@ -9,6 +9,8 @@ import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import me.kevinlot.lite.core.implementations
 import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtFunction
@@ -105,26 +107,27 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
 
     @Test
     fun `rename from an override renames the interface`() {
-        myFixture.configureByText(
-            "a.kt",
-            "interface Api { fun run() }\nclass Impl : Api { override fun ru<caret>n() {} }\nfun f(a: Api) = a.run()",
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.kt",
+                "interface Api { fun <ref>run() }\nclass Impl : Api { override fun <caret>run() {} }\nfun f(a: Api) = a.<ref>run()",
+            ),
         )
-        myFixture.renameElementAtCaret("start")
-        myFixture.checkResult("interface Api { fun start() }\nclass Impl : Api { override fun start() {} }\nfun f(a: Api) = a.start()")
     }
 
     @Test
     fun `rename from the interface renames the overrides`() {
-        myFixture.addFileToProject(
-            "src/impl/Impl.kt",
-            "package impl\nimport api.Api\nclass Impl : Api { override fun run() {} }\nfun f(i: Impl) = i.run()",
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile("Api.kt", "package api\ninterface Api { fun <caret>run() }"),
+            TestFile(
+                "src/impl/Impl.kt",
+                "package impl\nimport api.Api\nclass Impl : Api { override fun <ref>run() {} }\nfun f(i: Impl) = i.<ref>run()",
+            ),
         )
-        myFixture.configureByText("Api.kt", "package api\ninterface Api { fun ru<caret>n() }")
-        myFixture.renameElementAtCaret("start")
-        val impl = psiManager
-            .findFile(myFixture.findFileInTempDir("src/impl/Impl.kt"))!!
-            .text
-        assertEquals("package impl\nimport api.Api\nclass Impl : Api { override fun start() {} }\nfun f(i: Impl) = i.start()", impl)
     }
 
     @Test

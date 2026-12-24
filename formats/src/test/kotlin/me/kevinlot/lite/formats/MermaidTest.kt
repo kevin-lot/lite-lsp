@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats
 
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -141,13 +142,13 @@ class MermaidTest : FmtTestCase() {
 
     @Test
     fun `rename participant`() {
-        myFixture.configureByText(
-            "a.mermaid",
-            "sequenceDiagram\n  participant MGC as config service\n  WEB ->> M<caret>GC: POST MGC\n  MGC -->> WEB: ok\n",
-        )
-        myFixture.renameElementAtCaret("Config")
-        myFixture.checkResult(
-            "sequenceDiagram\n  participant Config as config service\n  WEB ->> Config: POST MGC\n  Config -->> WEB: ok\n",
+        myFixture.checkRename(
+            "MGC",
+            "Config",
+            TestFile(
+                "a.mermaid",
+                "sequenceDiagram\n  participant <ref>MGC as config service\n  WEB ->> <caret>MGC: POST MGC\n  <ref>MGC -->> WEB: ok\n",
+            ),
         )
     }
 

@@ -8,6 +8,8 @@ import com.intellij.psi.search.searches.DefinitionsScopedSearch
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.PsiTestUtil
+import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import me.kevinlot.lite.core.implementations
 import me.kevinlot.lite.python.psi.PyClass
 import me.kevinlot.lite.python.psi.PyNamedDecl
@@ -98,12 +100,11 @@ class PyInheritanceTest : PyTestCase() {
     fun `dunder methods do not override`() {
         setup()
         assertNull(file("impl.py").named("__init__").reference)
-        myFixture.configureByText(
-            "a.py",
-            "class A:\n    def __repr__(self): return ''\nclass B(A):\n    def __re<caret>pr__(self): return 'b'\n",
+        myFixture.checkRename(
+            "__repr__",
+            "__str__",
+            TestFile("a.py", "class A:\n    def __repr__(self): return ''\nclass B(A):\n    def <caret>__repr__(self): return 'b'\n"),
         )
-        myFixture.renameElementAtCaret("__str__")
-        myFixture.checkResult("class A:\n    def __repr__(self): return ''\nclass B(A):\n    def __str__(self): return 'b'\n")
     }
 
     @Test
@@ -196,23 +197,21 @@ class PyInheritanceTest : PyTestCase() {
 
     @Test
     fun `rename from an override renames the chain`() {
-        val before = """
+        val code = """
             class A:
-                def run(self): pass
+                def <ref>run(self): pass
             class B(A):
-                def run(self): pass
+                def <ref>run(self): pass
             class C(B):
-                def ru<caret>n(self): pass
+                def <caret>run(self): pass
             class D(A):
-                def run(self): pass
+                def <ref>run(self): pass
             def f(a: A, c: C):
-                a.run()
-                c.run()
+                a.<ref>run()
+                c.<ref>run()
             """
             .trimIndent()
-        myFixture.configureByText("a.py", before)
-        myFixture.renameElementAtCaret("start")
-        myFixture.checkResult(before.replace("<caret>", "").replace("run", "start"))
+        myFixture.checkRename("run", "start", TestFile("a.py", code))
     }
 
     @Test

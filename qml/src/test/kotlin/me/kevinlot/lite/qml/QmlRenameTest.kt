@@ -1,5 +1,7 @@
 package me.kevinlot.lite.qml
 
+import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -16,23 +18,25 @@ class QmlRenameTest : QmlTestCase() {
 
     @Test
     fun `rename enum value follows javascript`() {
-        myFixture.configureByText("Main.qml", "Item {\n  enum Mode { Off, O<caret>n }\n  property int m: Main.On\n}\n")
-        myFixture.renameElementAtCaret("Lit")
-        myFixture.checkResult("Item {\n  enum Mode { Off, Lit }\n  property int m: Main.Lit\n}\n")
+        myFixture.checkRename(
+            "On",
+            "Lit",
+            TestFile("Main.qml", "Item {\n  enum Mode { Off, <caret>On }\n  property int m: Main.<ref>On\n}\n"),
+        )
     }
 
     @Test
     fun `rename id`() {
-        myFixture.configureByText("Main.qml", "Item {\n  id: ro<caret>ot\n  Item { width: root.width }\n}\n")
-        myFixture.renameElementAtCaret("main")
-        myFixture.checkResult("Item {\n  id: main\n  Item { width: main.width }\n}\n")
+        myFixture.checkRename("root", "main", TestFile("Main.qml", "Item {\n  id: <caret>root\n  Item { width: <ref>root.width }\n}\n"))
     }
 
     @Test
     fun `rename inline component follows its uses`() {
-        myFixture.configureByText("Main.qml", "Item {\n  component Ca<caret>rd: Item {}\n  Card {}\n  property Card first\n}\n")
-        myFixture.renameElementAtCaret("Tile")
-        myFixture.checkResult("Item {\n  component Tile: Item {}\n  Tile {}\n  property Tile first\n}\n")
+        myFixture.checkRename(
+            "Card",
+            "Tile",
+            TestFile("Main.qml", "Item {\n  component <caret>Card: Item {}\n  <ref>Card {}\n  property <ref>Card first\n}\n"),
+        )
     }
 
     @Test

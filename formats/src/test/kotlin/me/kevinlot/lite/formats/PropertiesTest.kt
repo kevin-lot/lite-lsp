@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats
 
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import me.kevinlot.lite.formats.config.Ini
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -87,9 +88,11 @@ class PropertiesTest : FmtTestCase() {
 
     @Test
     fun `rename a key renames its placeholders`() {
-        myFixture.configureByText("a.properties", "app.na<caret>me=x\ngreeting=Hello \${app.name} \${app.name:none}\n")
-        myFixture.renameElementAtCaret("app.title")
-        myFixture.checkResult("app.title=x\ngreeting=Hello \${app.title} \${app.title:none}\n")
+        myFixture.checkRename(
+            "app.name",
+            "app.title",
+            TestFile("a.properties", "<caret>app.name=x\ngreeting=Hello \${<ref>app.name} \${<ref>app.name:none}\n"),
+        )
     }
 
     @Test

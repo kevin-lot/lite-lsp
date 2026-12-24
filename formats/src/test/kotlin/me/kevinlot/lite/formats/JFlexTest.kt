@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats
 
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -75,9 +76,11 @@ class JFlexTest : FmtTestCase() {
 
     @Test
     fun `rename macro used inside a character class`() {
-        myFixture.configureByText("L.flex", "%%\nLET<caret>TER = [a-z]\nID = [{LETTER}_]+ { LETTER }\n%%\n")
-        myFixture.renameElementAtCaret("ALPHA")
-        myFixture.checkResult("%%\nALPHA = [a-z]\nID = [{ALPHA}_]+ { ALPHA }\n%%\n")
+        myFixture.checkRename(
+            "LETTER",
+            "ALPHA",
+            TestFile("L.flex", "%%\n<caret>LETTER = [a-z]\nID = [{<ref>LETTER}_]+ { <ref>LETTER }\n%%\n"),
+        )
     }
 
     @Test

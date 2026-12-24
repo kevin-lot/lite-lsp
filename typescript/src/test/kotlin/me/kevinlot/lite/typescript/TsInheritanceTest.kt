@@ -7,6 +7,8 @@ import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import me.kevinlot.lite.core.implementations
 import me.kevinlot.lite.typescript.psi.TsClass
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
@@ -151,42 +153,41 @@ class TsInheritanceTest : TsTestCase() {
 
     @Test
     fun `rename from an override renames the whole chain`() {
-        setup()
-        implFile()
-        myFixture
-            .editor
-            .caretModel
-            .moveToOffset(myFixture.file.text.indexOf("find(id: string): User {") + 1)
-        myFixture.renameElementAtCaret("get")
-        assertEquals(api.replace("find", "get"), text("api.ts"))
-        assertEquals(impl.replace("find", "get"), text("impl.ts"))
+        val marked = impl.replace("find", "<ref>find")
+        myFixture.checkRename(
+            "find",
+            "get",
+            TestFile("api.ts", api.replace("find", "<ref>find")),
+            TestFile("impl.ts", marked.replace("<ref>find(id: string): User {", "<caret>find(id: string): User {")),
+        )
     }
 
     @Test
     fun `rename from the interface renames every override and call`() {
-        setup()
-        myFixture.configureFromTempProjectFile("api.ts")
-        myFixture
-            .editor
-            .caretModel
-            .moveToOffset(myFixture.file.text.indexOf("find") + 1)
-        myFixture.renameElementAtCaret("get")
-        assertEquals(api.replace("find", "get"), text("api.ts"))
-        assertEquals(impl.replace("find", "get"), text("impl.ts"))
+        myFixture.checkRename(
+            "find",
+            "get",
+            TestFile("api.ts", api.replace("find", "<caret>find")),
+            TestFile("impl.ts", impl.replace("find", "<ref>find")),
+        )
     }
 
     @Test
     fun `rename from the interface renames the object literal`() {
-        myFixture.configureByText("a.ts", "interface Api { ru<caret>n(): void; }\nconst local: Api = { run() {} };\nlocal.run();\n")
-        myFixture.renameElementAtCaret("start")
-        myFixture.checkResult("interface Api { start(): void; }\nconst local: Api = { start() {} };\nlocal.start();\n")
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile("a.ts", "interface Api { <caret>run(): void; }\nconst local: Api = { <ref>run() {} };\nlocal.<ref>run();\n"),
+        )
     }
 
     @Test
     fun `rename of a member that overrides nothing keeps the same name elsewhere`() {
-        myFixture.configureByText("a.ts", "class A {\n  ru<caret>n() {}\n}\nclass B {\n  run() {}\n}\nnew A().run();\nnew B().run();\n")
-        myFixture.renameElementAtCaret("start")
-        myFixture.checkResult("class A {\n  start() {}\n}\nclass B {\n  run() {}\n}\nnew A().start();\nnew B().run();\n")
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile("a.ts", "class A {\n  <caret>run() {}\n}\nclass B {\n  run() {}\n}\nnew A().<ref>run();\nnew B().run();\n"),
+        )
     }
 
     @Test
@@ -242,8 +243,6 @@ class TsInheritanceTest : TsTestCase() {
         myFixture.addFileToProject("impl.ts", impl)
         return myFixture.addFileToProject("api.ts", api)
     }
-
-    private fun text(path: String): String = psiManager.findFile(myFixture.findFileInTempDir(path))?.text.orEmpty()
 
     private fun PsiElement.member(
         type: String,

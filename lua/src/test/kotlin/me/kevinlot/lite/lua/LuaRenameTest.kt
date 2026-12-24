@@ -1,5 +1,7 @@
 package me.kevinlot.lite.lua
 
+import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -33,18 +35,21 @@ class LuaRenameTest : LuaTestCase() {
 
     @Test
     fun `rename local`() {
-        myFixture.configureByText("a.lua", "local co<caret>unt = 0\ncount = count + 1\nprint(count)\n")
-        myFixture.renameElementAtCaret("total")
-        myFixture.checkResult("local total = 0\ntotal = total + 1\nprint(total)\n")
+        myFixture.checkRename(
+            "count",
+            "total",
+            TestFile("a.lua", "local <caret>count = 0\n<ref>count = <ref>count + 1\nprint(<ref>count)\n"),
+        )
     }
 
     @Test
     fun `rename module function across files`() {
-        val main = myFixture.addFileToProject("main.lua", "local u = require('util')\nu.trim('x')\n")
-        myFixture.configureByText("util.lua", "local M = {}\nfunction M.tr<caret>im(s) return s end\nreturn M\n")
-        myFixture.renameElementAtCaret("strip")
-        myFixture.checkResult("local M = {}\nfunction M.strip(s) return s end\nreturn M\n")
-        assertEquals("local u = require('util')\nu.strip('x')\n", main.text)
+        myFixture.checkRename(
+            "trim",
+            "strip",
+            TestFile("main.lua", "local u = require('util')\nu.<ref>trim('x')\n"),
+            TestFile("util.lua", "local M = {}\nfunction M.<caret>trim(s) return s end\nreturn M\n"),
+        )
     }
 
     @Test
@@ -57,8 +62,10 @@ class LuaRenameTest : LuaTestCase() {
 
     @Test
     fun `rename string key`() {
-        myFixture.configureByText("a.lua", "local t = { [\"name\"] = 1 }\nt['name'] = 2\nprint(t.na<caret>me, t[\"name\"])\n")
-        myFixture.renameElementAtCaret("label")
-        myFixture.checkResult("local t = { [\"label\"] = 1 }\nt['label'] = 2\nprint(t.label, t[\"label\"])\n")
+        myFixture.checkRename(
+            "name",
+            "label",
+            TestFile("a.lua", "local t = { [\"<ref>name\"] = 1 }\nt['<ref>name'] = 2\nprint(t.<caret>name, t[\"<ref>name\"])\n"),
+        )
     }
 }

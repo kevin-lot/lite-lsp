@@ -2,6 +2,8 @@ package me.kevinlot.lite.kotlin
 
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -13,41 +15,34 @@ class KtRenameTest : LightJavaCodeInsightFixtureTestCase() {
 
     @Test
     fun `rename class across files and imports`() {
-        myFixture.addFileToProject("lib/Thing.kt", "package lib\nclass Thing")
-        myFixture.addFileToProject("app/Main.kt", "package app\nimport lib.Thing\nfun f(t: Thing) = Thing()")
-        myFixture.configureFromTempProjectFile("lib/Thing.kt")
-        myFixture
-            .editor
-            .caretModel
-            .moveToOffset(myFixture.file.text.indexOf("Thing") + 1)
-        myFixture.renameElementAtCaret("Item")
-        val main = psiManager
-            .findFile(myFixture.findFileInTempDir("app/Main.kt"))!!
-            .text
-        assertEquals("package app\nimport lib.Item\nfun f(t: Item) = Item()", main)
+        myFixture.checkRename(
+            "Thing",
+            "Item",
+            TestFile("app/Main.kt", "package app\nimport lib.<ref>Thing\nfun f(t: <ref>Thing) = <ref>Thing()"),
+            TestFile("lib/Thing.kt", "package lib\nclass <caret>Thing"),
+        )
     }
 
     @Test
     fun `rename function`() {
-        myFixture.configureByText("a.kt", "fun gre<caret>et() {}\nfun f() { greet(); ::greet }")
-        myFixture.renameElementAtCaret("hello")
-        myFixture.checkResult("fun hello() {}\nfun f() { hello(); ::hello }")
+        myFixture.checkRename("greet", "hello", TestFile("a.kt", "fun <caret>greet() {}\nfun f() { <ref>greet(); ::<ref>greet }"))
     }
 
     @Test
     fun `rename local keeps shadowed`() {
-        myFixture.configureByText("a.kt", "fun f() { val x<caret> = 1; println(x); run { val x = 2; x } }")
-        myFixture.renameElementAtCaret("y")
-        myFixture.checkResult("fun f() { val y = 1; println(y); run { val x = 2; x } }")
+        myFixture.checkRename("x", "y", TestFile("a.kt", "fun f() { val <caret>x = 1; println(<ref>x); run { val x = 2; x } }"))
     }
 
     @Test
     fun `rename property used through receiver and named argument`() {
-        myFixture.configureByText(
-            "a.kt",
-            "class A(val coun<caret>t: Int) { fun twice() = count * 2 }\nfun f(a: A) = a.count + A(count = 1).count",
+        myFixture.checkRename(
+            "count",
+            "size",
+            TestFile(
+                "a.kt",
+                "class A(val <caret>count: Int) { fun twice() = <ref>count * 2 }\n"
+                + "fun f(a: A) = a.<ref>count + A(<ref>count = 1).<ref>count",
+            ),
         )
-        myFixture.renameElementAtCaret("size")
-        myFixture.checkResult("class A(val size: Int) { fun twice() = size * 2 }\nfun f(a: A) = a.size + A(size = 1).size")
     }
 }

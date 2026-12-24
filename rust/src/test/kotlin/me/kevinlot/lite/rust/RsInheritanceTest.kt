@@ -10,6 +10,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import me.kevinlot.lite.core.implementations
 import me.kevinlot.lite.rust.psi.RsElementTypes
 import me.kevinlot.lite.rust.psi.RsImplItem
@@ -72,17 +73,15 @@ class RsInheritanceTest : BasePlatformTestCase() {
         pub struct A;
         pub struct B<T>(T);
         pub struct Other;
-        impl Api for A { fn run(&self) {} }
-        impl<T> Api for B<T> { fn run(&self) {} }
+        impl Api for A { fn <ref>run(&self) {} }
+        impl<T> Api for B<T> { fn <ref>run(&self) {} }
         impl Other { fn run(&self) {} }
-        fn f(a: A, b: B<u8>, o: Other, d: &dyn Api) { a.run(); b.run(); o.run(); d.run(); Api::run(&a); <A as Api>::run(&a); }
+        fn f(a: A, b: B<u8>, o: Other, d: &dyn Api) {
+            a.<ref>run(); b.<ref>run(); o.run(); d.<ref>run();
+            Api::<ref>run(&a); <A as Api>::<ref>run(&a);
+        }
         """
         .trimIndent()
-
-    private val renamedImplAfter = renamedImpl
-        .replace("run", "start")
-        .replace("Other { fn start", "Other { fn run")
-        .replace("o.start", "o.run")
 
     private val resolve
         get() = MarkedResolve(myFixture)
@@ -251,64 +250,62 @@ class RsInheritanceTest : BasePlatformTestCase() {
 
     @Test
     fun `rename from an implementation renames the trait and the other implementations`() {
-        myFixture.addFileToProject("src/lib.rs", "mod api; mod imp;")
-        myFixture.addFileToProject("src/api.rs", "pub trait Api { fn run(&self); }\npub fn g<T: Api>(t: T) { t.run(); }")
-        myFixture.addFileToProject("src/imp.rs", renamedImpl)
-        myFixture.configureFromTempProjectFile("src/imp.rs")
-        myFixture
-            .editor
-            .caretModel
-            .moveToOffset(myFixture.file.text.indexOf("fn run", myFixture.file.text.indexOf("impl<T>")) + 4)
-        myFixture.renameElementAtCaret("start")
-        myFixture.checkResult(renamedImplAfter)
-        assertEquals("pub trait Api { fn start(&self); }\npub fn g<T: Api>(t: T) { t.start(); }", text("src/api.rs"))
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile("src/api.rs", "pub trait Api { fn <ref>run(&self); }\npub fn g<T: Api>(t: T) { t.<ref>run(); }"),
+            TestFile("src/imp.rs", renamedImpl.replace("B<T> { fn <ref>", "B<T> { fn <caret>")),
+            TestFile("src/lib.rs", "mod api; mod imp;"),
+        )
     }
 
     @Test
     fun `rename from the trait renames the implementations and the calls`() {
-        myFixture.addFileToProject("src/lib.rs", "mod api; mod imp;")
-        myFixture.addFileToProject("src/imp.rs", renamedImpl)
-        myFixture.addFileToProject("src/api.rs", "pub trait Api { fn run(&self); }\npub fn g<T: Api>(t: T) { t.run(); }")
-        myFixture.configureFromTempProjectFile("src/api.rs")
-        myFixture
-            .editor
-            .caretModel
-            .moveToOffset(myFixture.file.text.indexOf("run") + 1)
-        myFixture.renameElementAtCaret("start")
-        myFixture.checkResult("pub trait Api { fn start(&self); }\npub fn g<T: Api>(t: T) { t.start(); }")
-        assertEquals(renamedImplAfter, text("src/imp.rs"))
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile("src/api.rs", "pub trait Api { fn <caret>run(&self); }\npub fn g<T: Api>(t: T) { t.<ref>run(); }"),
+            TestFile("src/imp.rs", renamedImpl),
+            TestFile("src/lib.rs", "mod api; mod imp;"),
+        )
     }
 
     @Test
     fun `rename of an associated const from its implementation`() {
-        myFixture.configureByText(
-            "lib.rs",
-            "trait Tr { const N: u8; }\nstruct S;\nimpl Tr for S { const <caret>N: u8 = 1; }\nfn f() { S::N; }",
+        myFixture.checkRename(
+            "N",
+            "M",
+            TestFile(
+                "lib.rs",
+                "trait Tr { const <ref>N: u8; }\nstruct S;\nimpl Tr for S { const <caret>N: u8 = 1; }\nfn f() { S::<ref>N; }",
+            ),
         )
-        myFixture.renameElementAtCaret("M")
-        myFixture.checkResult("trait Tr { const M: u8; }\nstruct S;\nimpl Tr for S { const M: u8 = 1; }\nfn f() { S::M; }")
     }
 
     @Test
     fun `rename of an associated type renames its implementations`() {
-        val code = (
-            "trait Tr { type Ou<caret>t; fn get(&self) -> Self::Out; }\nstruct S;\n"
-            + "impl Tr for S { type Out = u8; fn get(&self) -> u8 { 0 } }"
+        myFixture.checkRename(
+            "Out",
+            "Res",
+            TestFile(
+                "lib.rs",
+                "trait Tr { type <caret>Out; fn get(&self) -> Self::<ref>Out; }\nstruct S;\n"
+                + "impl Tr for S { type <ref>Out = u8; fn get(&self) -> u8 { 0 } }",
+            ),
         )
-        myFixture.configureByText("lib.rs", code)
-        myFixture.renameElementAtCaret("Res")
-        myFixture.checkResult(code.replace("Ou<caret>t", "Out").replace("Out", "Res"))
     }
 
     @Test
     fun `rename of an inherent function leaves the trait alone`() {
-        val code = (
-            "trait Tr { fn run(&self); }\nstruct S;\nstruct O;\nimpl Tr for S { fn run(&self) {} }\n"
-            + "impl O { fn ru<caret>n(&self) {} }\nfn f(o: O) { o.run(); }"
+        myFixture.checkRename(
+            "run",
+            "go",
+            TestFile(
+                "lib.rs",
+                "trait Tr { fn run(&self); }\nstruct S;\nstruct O;\nimpl Tr for S { fn run(&self) {} }\n"
+                + "impl O { fn <caret>run(&self) {} }\nfn f(o: O) { o.<ref>run(); }",
+            ),
         )
-        myFixture.configureByText("lib.rs", code)
-        myFixture.renameElementAtCaret("go")
-        myFixture.checkResult(code.replace("ru<caret>n", "go").replace("o.run", "o.go"))
     }
 
     @Test
@@ -359,8 +356,6 @@ class RsInheritanceTest : BasePlatformTestCase() {
     }
 
     private fun shapesFile(): PsiFile = psiManager.findFile(myFixture.findFileInTempDir("src/shapes.rs"))!!
-
-    private fun text(path: String): String = psiManager.findFile(myFixture.findFileInTempDir(path))!!.text
 
     private fun PsiElement.named(
         name: String,

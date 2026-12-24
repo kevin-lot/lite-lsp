@@ -4,6 +4,7 @@ import com.intellij.lexer.Lexer
 import com.intellij.openapi.fileTypes.SyntaxHighlighter
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.PsiReference
@@ -42,6 +43,29 @@ fun CodeInsightTestFixture.annotated(
         .filter { it.forcedTextAttributesKey?.externalName?.let { key -> key.startsWith(prefix) || key in others } == true }
         .sortedBy { it.startOffset }
         .joinToString(" ") { "${it.text}:${it.forcedTextAttributesKey.externalName.removePrefix(prefix)}" }
+}
+
+/**
+ * Renames the [old] name at `<caret>` of one of the [files] to [new]. A `<ref>` marks each other [old] that the rename changes: the rest of
+ * all the files must stay as it is.
+ */
+fun CodeInsightTestFixture.checkRename(
+    old: String,
+    new: String,
+    vararg files: TestFile,
+) {
+    val caret = files.singleOrNull { "<caret>" in it.text } ?: error("one file must have the <caret>")
+    val marks = Regex("<(?:caret|ref)>")
+    files.forEach { addFileToProject(it.path, it.text.replace(marks, "")) }
+    configureFromTempProjectFile(caret.path)
+    editor
+        .caretModel
+        .moveToOffset(caret.text.replace("<ref>", "").indexOf("<caret>"))
+    renameElementAtCaret(new)
+    // One comparison for all the files, so that a failure shows all their differences. A mark that is not before [old] stays, and fails.
+    val expected = files.map { TestFile(it.path, it.text.replace("<caret>$old", new).replace("<ref>$old", new)) }
+    val found = files.map { TestFile(it.path, PsiManager.getInstance(project).findFile(findFileInTempDir(it.path))!!.text) }
+    assertEquals(expected.joinToString("\n"), found.joinToString("\n"))
 }
 
 /** [code] opened as [name], which must have no syntax error. */

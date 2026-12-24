@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats
 
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import me.kevinlot.lite.formats.config.TomlReader
 import me.kevinlot.lite.formats.config.TomlValue
 import org.junit.Test
@@ -103,12 +104,12 @@ class TomlTest : FmtTestCase() {
 
     @Test
     fun `cargo rename of a workspace dependency reaches the crates`() {
-        val api = myFixture.addFileToProject("crates/api/Cargo.toml", member.trimIndent())
-        val file = myFixture.addFileToProject("Cargo.toml", root.trimIndent())
-        myFixture.configureFromExistingVirtualFile(file.virtualFile)
-        myFixture.renameElement(checkNotNull(file.findElementAt(file.text.indexOf("serde = { version"))?.parent), "serde2")
-        assertTrue(api.text, "serde2 = { workspace = true }" in api.text && "\"serde2/derive\"" in api.text)
-        assertTrue(file.text, "serde2 = { version = \"1\"" in file.text)
+        myFixture.checkRename(
+            "serde",
+            "serde2",
+            TestFile("Cargo.toml", root.replace("serde", "<caret>serde").trimIndent()),
+            TestFile("crates/api/Cargo.toml", member.replace("serde", "<ref>serde").trimIndent()),
+        )
     }
 
     @Test
@@ -146,10 +147,10 @@ class TomlTest : FmtTestCase() {
 
     @Test
     fun `catalog rename of a version`() {
-        val file = myFixture.configureByText("libs.versions.toml", catalog.trimIndent())
-        myFixture.renameElement(checkNotNull(file.findElementAt(file.text.indexOf("kotlin = \"2.1.0\""))?.parent), "kotlin-lang")
-        assertEquals(2, Regex("""version\.ref = "kotlin-lang"""").findAll(file.text).count())
-        assertTrue(file.text, "kotlin-lang = \"2.1.0\"" in file.text)
+        val marked = catalog
+            .replace("ref = \"kotlin\"", "ref = \"<ref>kotlin\"")
+            .replace("kotlin = \"2", "<caret>kotlin = \"2")
+        myFixture.checkRename("kotlin", "kotlin-lang", TestFile("libs.versions.toml", marked.trimIndent()))
     }
 
     @Test

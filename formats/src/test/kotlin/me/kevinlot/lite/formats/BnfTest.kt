@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats
 
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -90,16 +91,16 @@ class BnfTest : FmtTestCase() {
 
     @Test
     fun `rename a rule`() {
-        myFixture.configureByText("G.bnf", "Fi<caret>le ::= Item\nItem ::= x { recoverWhile = \"File\" }\nOther ::= File\n")
-        myFixture.renameElementAtCaret("Root")
-        myFixture.checkResult("Root ::= Item\nItem ::= x { recoverWhile = \"Root\" }\nOther ::= Root\n")
+        myFixture.checkRename(
+            "File",
+            "Root",
+            TestFile("G.bnf", "<caret>File ::= Item\nItem ::= x { recoverWhile = \"<ref>File\" }\nOther ::= <ref>File\n"),
+        )
     }
 
     @Test
     fun `rename a token`() {
-        myFixture.configureByText("G.bnf", "{ tokens = [ SE<caret>MI = ';' ] }\nA ::= x SEMI ';'\n")
-        myFixture.renameElementAtCaret("SEMICOLON")
-        myFixture.checkResult("{ tokens = [ SEMICOLON = ';' ] }\nA ::= x SEMICOLON ';'\n")
+        myFixture.checkRename("SEMI", "SEMICOLON", TestFile("G.bnf", "{ tokens = [ <caret>SEMI = ';' ] }\nA ::= x <ref>SEMI ';'\n"))
     }
 
     @Test

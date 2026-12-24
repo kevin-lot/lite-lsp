@@ -7,6 +7,7 @@ import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import me.kevinlot.lite.core.implementations
 import me.kevinlot.lite.core.named
 import org.junit.Test
@@ -199,58 +200,57 @@ class ScalaInheritanceTest : ScalaTestCase() {
 
     @Test
     fun `rename class with parents still renames its companion`() {
-        val code = (
-            "trait Api { def run(): Unit }\nclass Im<caret>pl extends Api { def run(): Unit = () }\n"
-            + "object Impl extends Api { def run(): Unit = () }"
+        myFixture.checkRename(
+            "Impl",
+            "Real",
+            TestFile(
+                "a.scala",
+                "trait Api { def run(): Unit }\nclass <caret>Impl extends Api { def run(): Unit = () }\n"
+                + "object <ref>Impl extends Api { def run(): Unit = () }",
+            ),
         )
-        myFixture.configureByText("a.scala", code)
-        myFixture.renameElementAtCaret("Real")
-        myFixture.checkResult(code.replace("Im<caret>pl", "Real").replace("Impl", "Real"))
     }
 
     @Test
     fun `rename from a val renames the def it implements`() {
-        val api = myFixture.addFileToProject(
-            "src/api/Api.scala",
-            "package api\ntrait Api { def size: Int }\nobject Use { def f(a: Api) = a.size }",
+        myFixture.checkRename(
+            "size",
+            "count",
+            TestFile(
+                "Impl.scala",
+                "package impl\nimport api.Api\nclass Impl(val <caret>size: Int) extends Api\n"
+                + "object Other extends Api { val <ref>size = 0 }\nobject Main { new Impl(<ref>size = 1).<ref>size }",
+            ),
+            TestFile("src/api/Api.scala", "package api\ntrait Api { def <ref>size: Int }\nobject Use { def f(a: Api) = a.<ref>size }"),
         )
-        val impl = "package impl\nimport api.Api\nclass Impl(val si<caret>ze: Int) extends Api\nobject Other extends Api { val size = 0 }\n"
-        myFixture.configureByText("Impl.scala", impl + "object Main { new Impl(size = 1).size }")
-        myFixture.renameElementAtCaret("count")
-        myFixture.checkResult(
-            "package impl\nimport api.Api\nclass Impl(val count: Int) extends Api\nobject Other extends Api { val count = 0 }\n"
-            + "object Main { new Impl(count = 1).count }",
-        )
-        assertEquals("package api\ntrait Api { def count: Int }\nobject Use { def f(a: Api) = a.count }", api.text)
     }
 
     @Test
     fun `rename from an override renames the whole chain`() {
-        myFixture.configureByText(
-            "a.scala",
-            "abstract class Base { def run(): Unit }\nclass Middle extends Base { def run(): Unit = () }\n"
-            + "class Leaf extends Middle { override def ru<caret>n(): Unit = super.run() }\nobject Main { def f(b: Base, l: Leaf) = { "
-            + "b.run(); l.run() } }",
-        )
-        myFixture.renameElementAtCaret("start")
-        myFixture.checkResult(
-            "abstract class Base { def start(): Unit }\nclass Middle extends Base { def start(): Unit = () }\n"
-            + "class Leaf extends Middle { override def start(): Unit = super.start() }\nobject Main { def f(b: Base, l: Leaf) = { "
-            + "b.start(); l.start() } }",
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.scala",
+                "abstract class Base { def <ref>run(): Unit }\nclass Middle extends Base { def <ref>run(): Unit = () }\n"
+                + "class Leaf extends Middle { override def <caret>run(): Unit = super.<ref>run() }\n"
+                + "object Main { def f(b: Base, l: Leaf) = { b.<ref>run(); l.<ref>run() } }",
+            ),
         )
     }
 
     @Test
     fun `rename from the trait renames the implementations`() {
-        val code = (
-            "package impl\nimport api.Api\nclass Impl(val size: Int) extends Api { def run(n: Int) = n; def run() = 0 }\n"
-            + "object Main { val i = new Impl(size = 1); i.run(1); i.run(); i.size }"
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile("Api.scala", "package api\ntrait Api { def <caret>run(n: Int): Int; def run(): Int; def size: Int }"),
+            TestFile(
+                "src/impl/Impl.scala",
+                "package impl\nimport api.Api\nclass Impl(val size: Int) extends Api { def <ref>run(n: Int) = n; def run() = 0 }\n"
+                + "object Main { val i = new Impl(size = 1); i.<ref>run(1); i.run(); i.size }",
+            ),
         )
-        val impl = myFixture.addFileToProject("src/impl/Impl.scala", code)
-        myFixture.configureByText("Api.scala", "package api\ntrait Api { def ru<caret>n(n: Int): Int; def run(): Int; def size: Int }")
-        myFixture.renameElementAtCaret("start")
-        myFixture.checkResult("package api\ntrait Api { def start(n: Int): Int; def run(): Int; def size: Int }")
-        assertEquals(code.replace("run(n", "start(n").replace("run(1)", "start(1)"), impl.text)
     }
 
     @Test

@@ -2,6 +2,7 @@ package me.kevinlot.lite.dart
 
 import com.intellij.psi.search.searches.ReferencesSearch
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -11,29 +12,33 @@ import org.junit.runners.JUnit4
 class DartRenameTest : DartTestCase() {
     @Test
     fun `rename from the label of a literal renames the field of its type`() {
-        myFixture.configureByText("main.dart", "$shape void f(P p) { p.n; final P q = (<caret>n: p.n, m: 1); }")
-        myFixture.renameElementAtCaret("node")
-        assertEquals(
-            "class V {} typedef P = ({V node, int m}); void f(P p) { p.node; final P q = (node: p.node, m: 1); }",
-            myFixture.file.text,
+        myFixture.checkRename(
+            "n",
+            "node",
+            TestFile(
+                "main.dart",
+                "class V {} typedef P = ({V <ref>n, int m}); void f(P p) { p.<ref>n; final P q = (<caret>n: p.<ref>n, m: 1); }",
+            ),
         )
     }
 
     @Test
     fun `rename of a class reaches its constructors and the other files`() {
-        val shape = myFixture.addFileToProject("shape.dart", "class Shape { Shape(); Shape.unit(); factory Shape.of() => Shape(); }")
-        val main = myFixture.addFileToProject("main.dart", "import 'shape.dart';\nShape f() => Shape.unit();")
-        myFixture.configureFromExistingVirtualFile(shape.virtualFile)
-        myFixture.renameElement(named(shape, "Shape"), "Form")
-        assertEquals("class Form { Form(); Form.unit(); factory Form.of() => Form(); }", shape.text)
-        assertEquals("import 'shape.dart';\nForm f() => Form.unit();", main.text)
+        myFixture.checkRename(
+            "Shape",
+            "Form",
+            TestFile("main.dart", "import 'shape.dart';\n<ref>Shape f() => <ref>Shape.unit();"),
+            TestFile("shape.dart", "class <caret>Shape { <ref>Shape(); <ref>Shape.unit(); factory <ref>Shape.of() => <ref>Shape(); }"),
+        )
     }
 
     @Test
     fun `rename of a field reaches named arguments and field parameters`() {
-        val file = myFixture.configureByText("a.dart", "class A { final int size; A({required this.size}); }\nint f() => A(size: 1).size;")
-        myFixture.renameElement(named(file, "size"), "width")
-        assertEquals("class A { final int width; A({required this.width}); }\nint f() => A(width: 1).width;", file.text)
+        myFixture.checkRename(
+            "size",
+            "width",
+            TestFile("a.dart", "class A { final int <caret>size; A({required this.<ref>size}); }\nint f() => A(<ref>size: 1).<ref>size;"),
+        )
     }
 
     @Test
@@ -58,27 +63,29 @@ class DartRenameTest : DartTestCase() {
 
     @Test
     fun `rename of a record field`() {
-        val file = myFixture.configureByText("main.dart", fields)
-        myFixture.renameElement(named(file, "n"), "node")
-        assertEquals(
-            "class V {} typedef P = ({V node, int m}); void f(P p) { p.node; final P q = (node: p.node, m: 1); if (p case (node: final "
-            + "x, m: _)) {} }",
-            file.text,
+        myFixture.checkRename(
+            "n",
+            "node",
+            TestFile(
+                "main.dart",
+                "class V {} typedef P = ({V <caret>n, int m}); void f(P p) { p.<ref>n; final P q = (<ref>n: p.<ref>n, m: 1); if (p case "
+                + "(<ref>n: final x, m: _)) {} }",
+            ),
         )
     }
 
     @Test
     fun `rename of an extension`() {
-        val file = myFixture.configureByText("main.dart", "class V {} extension Ext on V { void go() {} } void f(V a) { Ext(a).go(); }")
-        myFixture.renameElement(named(file, "Ext"), "Moves")
-        assertEquals("class V {} extension Moves on V { void go() {} } void f(V a) { Moves(a).go(); }", file.text)
+        myFixture.checkRename(
+            "Ext",
+            "Moves",
+            TestFile("main.dart", "class V {} extension <caret>Ext on V { void go() {} } void f(V a) { <ref>Ext(a).go(); }"),
+        )
     }
 
     @Test
     fun `rename of the field of a record literal`() {
-        myFixture.configureByText("main.dart", "void f() { final r = (<caret>n: 1, 2); print(r.n); }")
-        myFixture.renameElementAtCaret("node")
-        assertEquals("void f() { final r = (node: 1, 2); print(r.node); }", myFixture.file.text)
+        myFixture.checkRename("n", "node", TestFile("main.dart", "void f() { final r = (<caret>n: 1, 2); print(r.<ref>n); }"))
     }
 
     @Test
