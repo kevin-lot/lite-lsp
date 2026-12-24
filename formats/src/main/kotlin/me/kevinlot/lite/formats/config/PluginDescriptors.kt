@@ -21,11 +21,12 @@ import com.intellij.psi.xml.XmlAttribute
 import com.intellij.psi.xml.XmlAttributeValue
 import com.intellij.psi.xml.XmlFile
 import com.intellij.util.ProcessingContext
+import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.formats.group
 
 /** A class in the package [pkg]: its [names] are the outer classes, then its own. */
 data class ClassName(
-    val pkg: String,
+    val pkg: PackageName,
     val names: List<String>,
 )
 
@@ -33,7 +34,7 @@ data class ClassName(
 class DescriptorClassReference(
     value: XmlAttributeValue,
     range: TextRange,
-    private val pkg: String,
+    private val pkg: PackageName,
     private val name: String,
 ) : PsiPolyVariantReferenceBase<XmlAttributeValue>(
     value,
@@ -126,7 +127,7 @@ object PluginDescriptors {
     /** The declarations of class [name] in package [pkg] among the project's sources (Kotlin, Java…). */
     fun classes(
         anchor: PsiElement,
-        pkg: String,
+        pkg: PackageName,
         name: String,
     ): List<PsiElement> {
         val project = anchor.project
@@ -140,7 +141,7 @@ object PluginDescriptors {
                 scope,
                 { file ->
                     val text = file.text
-                    if (PACKAGE.find(text)?.groupValues?.get(1) == pkg) {
+                    if (PACKAGE.find(text)?.groupValues?.get(1) == pkg.value) {
                         declaration
                             .findAll(text)
                             .forEach {
@@ -163,7 +164,7 @@ object PluginDescriptors {
         if (!CLASS.matches(value)) return null
         val parts = value.split('.', '$')
         val first = parts.indexOfFirst { it.first().isUpperCase() }
-        return ClassName(parts.take(first).joinToString("."), parts.drop(first))
+        return ClassName(PackageName(parts.take(first).joinToString(".")), parts.drop(first))
     }
 
     /** The descriptors a `href` or a `config-file` names: by path from the descriptor, else any `META-INF` file of the project. */

@@ -6,6 +6,7 @@ import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.xml.XmlAttributeValue
 import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.formats.config.ClassName
 import me.kevinlot.lite.formats.config.DescriptorClassReference
@@ -44,7 +45,8 @@ class PluginDescriptorsTest : FmtTestCase() {
     @Test
     fun `a long package name does not overflow the stack`() {
         val name = "a.".repeat(5_000) + "B"
-        assertEquals(ClassName(List(5_000) { "a" }.joinToString("."), listOf("B")), PluginDescriptors.className(name))
+        val pkg = PackageName(List(5_000) { "a" }.joinToString("."))
+        assertEquals(ClassName(pkg, listOf("B")), PluginDescriptors.className(name))
     }
 
     @Test

@@ -12,6 +12,8 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.PsiSearchHelper
 import com.intellij.psi.search.UsageSearchContext
 import java.util.concurrent.ConcurrentHashMap
+import me.kevinlot.lite.core.PackageName
+import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -185,7 +187,7 @@ object Rego : Format(
                 .firstNotNullOfOrNull { key ->
                     val found = when (key.kind) {
                         "data" -> dataPath(file, key.name)
-                        "pkg" -> packageLines(file, key.name)
+                        "pkg" -> packageLines(file, PackageName(key.name))
                         "rule" -> rule(file, key)
                         else -> Fmt.declarations(listOf(file), Rego, key)
                     }
@@ -197,7 +199,7 @@ object Rego : Format(
         override fun scope(file: PsiFile): List<PsiFile> = listOf(file)
     }
 
-    fun packageOf(text: CharSequence): String = PACKAGE.find(text)?.groupValues?.get(1).orEmpty()
+    fun packageOf(text: CharSequence): PackageName = PackageName(PACKAGE.find(text)?.groupValues?.get(1).orEmpty())
 
     /** The name an import binds: its `as` name, else the last segment of its path. */
     private fun alias(import: MatchResult): TextSpan {
@@ -217,7 +219,7 @@ object Rego : Format(
         path: String,
     ): List<PsiElement> {
         val pkg = path.substringBeforeLast('.', "")
-        return rule(file, LinkKey("rule:$pkg.${path.substringAfterLast('.')}")).ifEmpty { packageLines(file, path) }
+        return rule(file, LinkKey("rule:$pkg.${path.substringAfterLast('.')}")).ifEmpty { packageLines(file, PackageName(path)) }
     }
 
     /** The variables of a statement: its arguments and keys, then every `x :=`, `some x` and `every x`. */
@@ -251,17 +253,17 @@ object Rego : Format(
 
     private fun packageLines(
         file: PsiFile,
-        pkg: String,
-    ): List<PsiElement> = Fmt.declarations(RegoPackages.files(file.project, pkg, pkg.substringAfterLast('.')), Rego, LinkKey("pkg:$pkg"))
+        pkg: PackageName,
+    ): List<PsiElement> = Fmt.declarations(RegoPackages.files(file.project, pkg, pkg.asQualifiedName().name), Rego, LinkKey("pkg:$pkg"))
 
     private fun rule(
         file: PsiFile,
         key: LinkKey,
     ): List<PsiElement> {
-        val qualified = key.name
-        val pkg = qualified.substringBeforeLast('.', "")
+        val qualified = QualifiedName(key.name)
+        val pkg = qualified.owner
         val own = Fmt.declarations(listOf(file).filter { packageOf(it.text) == pkg }, Rego, key)
-        return own.ifEmpty { Fmt.declarations(RegoPackages.files(file.project, pkg, qualified.substringAfterLast('.')), Rego, key) }
+        return own.ifEmpty { Fmt.declarations(RegoPackages.files(file.project, pkg, qualified.name), Rego, key) }
     }
 
     /** Each segment of a dotted path, with the key of the path up to it. */
@@ -286,7 +288,7 @@ object Rego : Format(
     private fun uses(
         chain: MatchResult,
         statement: Statement,
-        pkg: String,
+        pkg: PackageName,
         aliases: Map<String, String>,
         declared: Set<String>,
         taken: Set<Int>,
@@ -352,7 +354,7 @@ object RegoPackages {
     /** The files of [pkg] holding [word], in path order. */
     fun files(
         project: Project,
-        pkg: String,
+        pkg: PackageName,
         word: String,
     ): List<PsiFile> {
         val candidates = linkedSetOf<VirtualFile>()
@@ -377,7 +379,7 @@ object RegoPackages {
     private fun packageOf(
         project: Project,
         file: VirtualFile,
-    ): String {
+    ): PackageName {
         val known = project.getUserData(CACHE)
             ?: ConcurrentHashMap<VirtualFile, Read>().also { project.putUserData(CACHE, it) }
         known[file]
@@ -391,6 +393,6 @@ object RegoPackages {
     /** The package of a file when its modification stamp was [stamp]. */
     private data class Read(
         val stamp: Long,
-        val pkg: String,
+        val pkg: PackageName,
     )
 }
