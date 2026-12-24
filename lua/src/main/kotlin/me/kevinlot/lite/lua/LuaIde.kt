@@ -20,9 +20,7 @@ import me.kevinlot.lite.core.LiteHighlighterFactory
 import me.kevinlot.lite.core.LiteNamesValidator
 import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.core.color
-import me.kevinlot.lite.lua.upstream.LuaLanguageLevel
-import me.kevinlot.lite.lua.upstream.LuaLexer
-import me.kevinlot.lite.lua.upstream.LuaTypes as T
+import me.kevinlot.lite.lua.LuaTokens as T
 
 class LuaBraceMatcher : LiteBraceMatcher(
     BracePair(T.LCURLY, T.RCURLY, true),
@@ -36,10 +34,10 @@ class LuaCommenter : LiteCommenter(
 )
 
 class LuaFindUsagesProvider : LiteFindUsagesProvider(
-    { LuaLexer(LuaLanguageLevel.LUA54) },
+    ::LuaLexer,
     TokenSet.create(T.ID),
-    LuaTokens.COMMENTS,
-    LuaTokens.STRINGS,
+    T.COMMENTS,
+    T.STRINGS,
 ) {
     override fun isDeclaration(element: PsiElement): Boolean {
         return element is LuaNameDecl
@@ -99,7 +97,7 @@ class LuaHighlightingAnnotator : Annotator {
 }
 
 class LuaNamesValidator : LiteNamesValidator(
-    LuaTokens.KEYWORDS.types.map { it.toString() }.toSet(),
+    T.KEYWORDS.keys,
 )
 
 class LuaRefactoringSupportProvider : LiteRefactoringSupport(
@@ -108,41 +106,15 @@ class LuaRefactoringSupportProvider : LiteRefactoringSupport(
 )
 
 class LuaSyntaxHighlighter : SyntaxHighlighterBase() {
-    private companion object {
-        val OPERATORS = TokenSet.create(
-            T.PLUS,
-            T.MINUS,
-            T.MULT,
-            T.DIV,
-            T.DOUBLE_DIV,
-            T.MOD,
-            T.EXP,
-            T.GETN,
-            T.BIT_AND,
-            T.BIT_TILDE,
-            T.BIT_OR,
-            T.BIT_LTLT,
-            T.BIT_RTRT,
-            T.EQ,
-            T.NE,
-            T.LT,
-            T.LE,
-            T.GT,
-            T.GE,
-            T.CONCAT,
-            T.ASSIGN,
-        )
-    }
-
-    override fun getHighlightingLexer(): Lexer = LuaLexer(LuaLanguageLevel.LUA54)
+    override fun getHighlightingLexer(): Lexer = LuaLexer()
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
         val key = when (t) {
-            in LuaTokens.KEYWORDS -> LuaColors.KEYWORD
-            in LuaTokens.COMMENTS -> LuaColors.COMMENT
+            in T.KEYWORD_SET -> LuaColors.KEYWORD
+            in T.COMMENTS -> LuaColors.COMMENT
             T.STRING -> LuaColors.STRING
             T.NUMBER -> LuaColors.NUMBER
-            in OPERATORS -> LuaColors.OPERATOR
+            in T.OPERATOR_SET -> LuaColors.OPERATOR
             T.LCURLY,
             T.RCURLY -> LuaColors.BRACES
             T.LPAREN,

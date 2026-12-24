@@ -297,7 +297,7 @@ Lua 5.1 to 5.4 and LuaJIT (`.lua`, `.rockspec`, `.luacheckrc`).
 - **Rename**: renamed module files update their `require` strings.
 - **Limits**: the runtime library (`string`, `table`, `vim.*`…) has no source in the project and is left unresolved;
   fields added by other files and dynamic `__index` functions are not followed; rename and Find Usages start from a
-  use, not from a `---@class` / `---@field` line. The syntax is that of the EmmyLua parser: Lua 5.5 (`global`, `...t`) is not read.
+  use, not from a `---@class` / `---@field` line. Lua 5.5 (`global`, `...t`) is not read.
 
 ### Shell
 
