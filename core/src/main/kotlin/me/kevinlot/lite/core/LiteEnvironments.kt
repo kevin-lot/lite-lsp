@@ -49,7 +49,7 @@ abstract class LiteEnvironments<E : Any>(
 
     /** The [keys] that the manifests or lock files at [changed] belong to. */
     protected abstract fun staleKeys(
-        changed: Collection<String>,
+        changed: Collection<FilePath>,
         keys: Set<EnvironmentKey>,
     ): Collection<EnvironmentKey>
 
@@ -72,14 +72,14 @@ abstract class LiteEnvironments<E : Any>(
     }
 
     /** A load after the one that runs: the running load may have read the files before the change. */
-    override fun reload(changed: Collection<String>) = staleKeys(changed, keys).forEach(loads::again)
+    override fun reload(changed: Collection<FilePath>) = staleKeys(changed, keys).forEach(loads::again)
 
     /** The loads of the keys in [folders] start again: each `read` sees what is left of its project. */
-    override fun removed(folders: Collection<String>) {
+    override fun removed(folders: Collection<FilePath>) {
         keys
             .filter { key ->
-                val path = FileUtil.toSystemIndependentName(key.value)
-                folders.any { path == it || path.startsWith("$it/") }
+                val path = FilePath(FileUtil.toSystemIndependentName(key.value))
+                folders.any { path == it || path.isBelow(it) }
             }
             .forEach(loads::again)
     }

@@ -6,6 +6,7 @@ import com.intellij.psi.PsiManager
 import com.intellij.psi.search.FileTypeIndex
 import com.intellij.psi.search.GlobalSearchScope
 import me.kevinlot.lite.core.BlockComment
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.FMT_FILE_TYPES
@@ -192,7 +193,7 @@ open class StyleFormat(
             }
             val paths = (IMPORT.ranges(text) + URL.ranges(text))
                 .filter { (_, p) -> !NOT_A_FILE.containsMatchIn(p) }
-                .map { (r, p) -> PathLink(r, p) }
+                .map { (r, p) -> PathLink(r, LinkPath(p)) }
                 .toList()
             return Links(decls, refs, paths)
         }
@@ -200,12 +201,14 @@ open class StyleFormat(
         /** SCSS partials: `@use "base"` is `_base.scss`. */
         override fun resolvePath(
             file: PsiFile,
-            path: String,
+            path: LinkPath,
         ): PsiFileSystemItem? {
             super.resolvePath(file, path)?.let { return it }
             if (!scss) return null
-            val name = path.substringAfterLast('/')
-            val dir = path.removeSuffix(name)
+            val name = path.name
+            val dir = path
+                .value
+                .removeSuffix(name)
             return listOf(
                 "$dir$name.scss",
                 "${dir}_$name.scss",
@@ -216,7 +219,7 @@ open class StyleFormat(
                 "$dir$name/_index.sass",
                 "$dir$name.css",
             )
-                .firstNotNullOfOrNull { super.resolvePath(file, it) }
+                .firstNotNullOfOrNull { super.resolvePath(file, LinkPath(it)) }
         }
 
         /** Custom properties are global: every stylesheet of the project, after the file and its imports. */

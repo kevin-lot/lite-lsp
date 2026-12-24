@@ -4,6 +4,7 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiManager
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Format
 import me.kevinlot.lite.formats.FormatId
@@ -51,7 +52,7 @@ object Codeowners : Format(
                             .trim('/')
                         if (literal.isEmpty()) return@mapNotNull null
                         val start = pattern.range.first + (pattern.value.length - pattern.value.trimStart('/').length)
-                        PathLink(TextRange(start, start + literal.length), literal.replace("\\", ""))
+                        PathLink(TextRange(start, start + literal.length), LinkPath(literal.replace("\\", "")))
                     }
                     .toList(),
             )
@@ -59,14 +60,14 @@ object Codeowners : Format(
 
         override fun resolvePath(
             file: PsiFile,
-            path: String,
+            path: LinkPath,
         ): PsiFileSystemItem? {
             val folder = file.originalFile.virtualFile?.parent ?: return null
             val root = folder
                 .parent
                 ?.takeIf { folder.name in HOLDERS }
                 ?: folder
-            val target = root.findFileByRelativePath(path) ?: return null
+            val target = root.findFileByRelativePath(path.value) ?: return null
             val manager = PsiManager.getInstance(file.project)
             if (target.isDirectory) return manager.findDirectory(target)
             return manager.findFile(target)

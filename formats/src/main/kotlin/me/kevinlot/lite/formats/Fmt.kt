@@ -32,6 +32,7 @@ import java.util.TreeMap
 import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.Pattern
 import me.kevinlot.lite.core.BlockComment
+import me.kevinlot.lite.core.LinkPath
 
 abstract class Format(
     val id: FormatId,
@@ -92,12 +93,9 @@ abstract class Linker {
 
     /** What a path becomes when the file it names is renamed to [newName]. */
     open fun renamedPath(
-        old: String,
+        old: LinkPath,
         newName: String,
-    ): String {
-        val folder = old.substringBeforeLast('/', "")
-        return newName.takeIf { folder.isEmpty() } ?: "$folder/$newName"
-    }
+    ): LinkPath = old.renamed(newName)
 
     /** Own resolution of [ref] (e.g. a JSON pointer), or null for the generic one: declarations by key in [scope]. */
     open fun resolve(
@@ -108,10 +106,10 @@ abstract class Linker {
     /** Relative to the file's folder by default. */
     open fun resolvePath(
         file: PsiFile,
-        path: String,
+        path: LinkPath,
     ): PsiFileSystemItem? {
         val dir = file.originalFile.virtualFile?.parent ?: return null
-        val found = if (path.startsWith("/")) dir.fileSystem.findFileByPath(path) else dir.findFileByRelativePath(path)
+        val found = if (path.value.startsWith("/")) dir.fileSystem.findFileByPath(path.value) else dir.findFileByRelativePath(path.value)
         val vf = found ?: return null
         return PsiManager
             .getInstance(file.project)
@@ -171,7 +169,7 @@ data class Decl(
 
 data class PathLink(
     val range: TextRange,
-    val path: String,
+    val path: LinkPath,
 )
 
 /** A use of a name: [keys] tried in order; [nameRange] is what a rename replaces (default: all of [range]). */

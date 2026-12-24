@@ -19,6 +19,7 @@ import me.kevinlot.lite.rust.RsFile
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.cargo.CrateInfo
 import me.kevinlot.lite.rust.cargo.CrateName
+import me.kevinlot.lite.rust.cargo.RustEdition
 import me.kevinlot.lite.rust.psi.RsElementTypes as T
 import me.kevinlot.lite.rust.psi.RsModDeclItem
 import me.kevinlot.lite.rust.psi.RsNamedElement
@@ -65,7 +66,7 @@ object ModuleTree {
         val std = ws.stdlibDir ?: return null
         return STD_CRATES
             .firstOrNull { url == std.child("$it/src/lib.rs") }
-            ?.let { CrateInfo(it, url, emptyMap(), "2021", false) }
+            ?.let { CrateInfo(it, url, emptyMap(), RustEdition.DEFAULT, false) }
     }
 
     fun crateRoot(e: PsiElement): RsFile? {
@@ -104,7 +105,7 @@ object ModuleTree {
         }
     }
 
-    fun edition(root: RsFile): String = effectiveCrateInfo(root)?.edition ?: "2021"
+    fun edition(root: RsFile): RustEdition = effectiveCrateInfo(root)?.edition ?: RustEdition.DEFAULT
 
     /**
      * Crate settings for [root]. A file outside every module tree (e.g. its `mod x;` is commented out) borrows the dependencies of the

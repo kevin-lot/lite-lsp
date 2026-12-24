@@ -7,9 +7,12 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import me.kevinlot.lite.core.EnvironmentKey
+import me.kevinlot.lite.core.FilePath
+import me.kevinlot.lite.core.LibraryRoot
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteLoads
 import me.kevinlot.lite.core.Outcome
+import me.kevinlot.lite.core.ProjectRoot
 import me.kevinlot.lite.core.loadNow
 import me.kevinlot.lite.core.runningLoad
 import me.kevinlot.lite.python.resolve.PyEnvironments
@@ -31,6 +34,7 @@ class PySecurityTest : BasePlatformTestCase() {
                 .apply { parentFile.mkdirs() }
                 .writeText("home = /usr/bin\n")
             val site = File(root, ".venv/lib/python3.12/site-packages").apply { mkdirs() }
+            val library = LibraryRoot(site.path)
             val envs = PyEnvironments.getInstance(project)
             val key = EnvironmentKey(root.path)
             // the state of a load that read the project before the venv was made and is still running
@@ -43,13 +47,13 @@ class PySecurityTest : BasePlatformTestCase() {
             @Suppress("UNCHECKED_CAST")
             val known = fields.getValue("loaded").get(envs) as MutableMap<EnvironmentKey, PyProjectEnv>
             @Suppress("UNCHECKED_CAST") (fields.getValue("keys").get(envs) as MutableSet<EnvironmentKey>).add(key)
-            known[key] = PyProjectEnv(root.path, emptyList())
+            known[key] = PyProjectEnv(ProjectRoot(root.path), emptyList())
             val running = runningLoad(fields.getValue("loads").get(envs) as LiteLoads, key)
-            envs.reload(listOf("${root.path}/pyproject.toml"))
+            envs.reload(listOf(FilePath("${root.path}/pyproject.toml")))
             running()
             val deadline = System.currentTimeMillis() + 5_000
-            while (site.path !in known.getValue(key).libraryRoots && System.currentTimeMillis() < deadline) Thread.sleep(50)
-            assertTrue(known.getValue(key).libraryRoots.toString(), site.path in known.getValue(key).libraryRoots)
+            while (library !in known.getValue(key).libraryRoots && System.currentTimeMillis() < deadline) Thread.sleep(50)
+            assertTrue(known.getValue(key).libraryRoots.toString(), library in known.getValue(key).libraryRoots)
         } finally {
             root.deleteRecursively()
         }
@@ -58,7 +62,7 @@ class PySecurityTest : BasePlatformTestCase() {
     /** The load of the project then fails, and the next file starts it again. */
     @Test
     fun `a python that does not start is a failure`() {
-        assertTrue(PyEnvironments.stdlibOf("/lite-gone/python3") is Outcome.Err)
+        assertTrue(PyEnvironments.stdlibOf(FilePath("/lite-gone/python3")) is Outcome.Err)
     }
 
     /** A `site-packages` that links out of its venv must not become a library root, which the IDE indexes. */
@@ -81,7 +85,7 @@ class PySecurityTest : BasePlatformTestCase() {
             val roots = PyEnvironments
                 .getInstance(project)
                 .libraryPaths()
-            assertTrue("a library root leads out of the venv: $roots", roots.none { File(it).canonicalPath == outside.canonicalPath })
+            assertTrue("a library root leads out of the venv: $roots", roots.none { File(it.value).canonicalPath == outside.canonicalPath })
         } finally {
             base.deleteRecursively()
         }
@@ -112,7 +116,7 @@ class PySecurityTest : BasePlatformTestCase() {
             File(stdlib, "os.py").writeText("")
             val venv = File(root, ".venv").apply { mkdirs() }
             File(venv, "pyvenv.cfg").writeText("home = ${root.path}/python/bin\ninclude-system-site-packages = false\nversion = 3.15.2\n")
-            assertEquals(stdlib.path, PyEnvironments.venvStdlib(venv))
+            assertEquals(LibraryRoot(stdlib.path), PyEnvironments.venvStdlib(venv))
         } finally {
             root.deleteRecursively()
         }

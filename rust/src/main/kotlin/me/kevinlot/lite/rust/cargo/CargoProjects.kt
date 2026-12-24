@@ -27,6 +27,7 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import me.kevinlot.lite.core.EnvironmentKey
+import me.kevinlot.lite.core.FilePath
 import me.kevinlot.lite.core.KeptValue
 import me.kevinlot.lite.core.LibraryId
 import me.kevinlot.lite.core.LiteEnvironments
@@ -35,6 +36,7 @@ import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.LiteText
 import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.ProjectLayout
+import me.kevinlot.lite.core.ProjectRoot
 import me.kevinlot.lite.core.VfsUrl
 import me.kevinlot.lite.core.runTool
 import me.kevinlot.lite.rust.resolve.RsLibraryOracle
@@ -92,7 +94,7 @@ data class CrateInfo(
     val rootUrl: VfsUrl,
     /** The root file of each crate that this one can name. */
     val dependencies: Map<CrateName, VfsUrl>,
-    val edition: String,
+    val edition: RustEdition,
     val isMember: Boolean,
 )
 
@@ -125,10 +127,10 @@ class CargoProjects(
          * IDEs started from the desktop often miss the shell PATH (rustup puts tools in ~/.cargo/bin): look there too, like the official
          * plugin does.
          */
-        fun findTool(name: String): String? {
+        fun findTool(name: String): FilePath? {
             PathEnvironmentVariableUtil
                 .findFirst(name)
-                ?.let { return it.toString() }
+                ?.let { return FilePath(it.toString()) }
             val cargoHome = System
                 .getenv("CARGO_HOME")
                 ?.let { "$it/bin" }
@@ -137,7 +139,7 @@ class CargoProjects(
             return dirs
                 .map { File(it, name) }
                 .firstOrNull { it.canExecute() }
-                ?.path
+                ?.let { FilePath(it.path) }
         }
 
         fun getInstance(project: Project): CargoProjects = project.service()
@@ -163,13 +165,13 @@ class CargoProjects(
         }
 
         /** Manifests of the workspace members described by a `cargo metadata` output. */
-        private fun memberManifests(root: JsonObject): Set<String> {
+        private fun memberManifests(root: JsonObject): Set<FilePath> {
             val members = memberIds(root)
             return root
                 .getAsJsonArray("packages")
                 .map { it.asJsonObject }
                 .filter { CargoPackageId(it.get("id").asString) in members }
-                .map { it.get("manifest_path").asString }
+                .map { FilePath(it.get("manifest_path").asString) }
                 .toSet()
         }
 
@@ -182,7 +184,7 @@ class CargoProjects(
             data class Pkg(
                 val id: CargoPackageId,
                 val dir: VfsUrl,
-                val edition: String,
+                val edition: RustEdition,
                 val lib: Target?,
                 val targets: List<Target>,
             )
@@ -203,18 +205,19 @@ class CargoProjects(
                             val srcPath = to
                                 .get("src_path")
                                 .asString
-                            val src = url(srcPath)
+                            val src = url(FilePath(srcPath))
                             Target(kinds, CrateName.ofPackage(name), src)
                         }
                     val lib = targets.firstOrNull { target -> target.kinds.any { it in LIB_KINDS } }
                     val manifestPath = o
                         .get("manifest_path")
                         .asString
-                    val dir = url(File(manifestPath).parent)
+                    val dir = url(FilePath(File(manifestPath).parent))
                     val edition = o
                         .get("edition")
                         ?.asString
-                        ?: "2021"
+                        ?.let(RustEdition::parseOrNull)
+                        ?: RustEdition.DEFAULT
                     val id = o
                         .get("id")
                         .asString
@@ -272,7 +275,7 @@ class CargoProjects(
             return CargoWorkspace(crates, external, stdlibDir, hasGraph = root.get("resolve") is JsonObject)
         }
 
-        private fun url(path: String) = VfsUrl(VfsUtilCore.pathToUrl(path))
+        private fun url(path: FilePath) = VfsUrl(VfsUtilCore.pathToUrl(path.value))
 
         /**
          * [text] with `***` for the user and password of each address: cargo quotes a dependency address as written, token included, and
@@ -297,7 +300,7 @@ class CargoProjects(
     private val cargoMissing = AtomicBoolean()
 
     /** The manifests of the members of each workspace: its load covers them. */
-    private val members = ConcurrentHashMap<EnvironmentKey, Set<String>>()
+    private val members = ConcurrentHashMap<EnvironmentKey, Set<FilePath>>()
 
     private val stdlib = KeptValue<VfsUrl>()
 
@@ -305,7 +308,7 @@ class CargoProjects(
     private val waitsForTrust = AtomicBoolean()
 
     /** The root folder of the workspace of each manifest: a change there (`Cargo.lock`) is a change of this manifest. */
-    private val workspaceRoots = ConcurrentHashMap<EnvironmentKey, String>()
+    private val workspaceRoots = ConcurrentHashMap<EnvironmentKey, ProjectRoot>()
 
     override fun dispose() = Unit
 
@@ -318,8 +321,8 @@ class CargoProjects(
     override fun keyOf(file: VirtualFile): EnvironmentKey? {
         if (file.extension != "rs" && file.name != "Cargo.toml") return null
         return owningManifest(file)
-            ?.path
-            ?.let { path -> members.entries.firstOrNull { (_, covered) -> path in covered }?.key ?: EnvironmentKey(path) }
+            ?.let { FilePath(it.path) }
+            ?.let { path -> members.entries.firstOrNull { (_, covered) -> path in covered }?.key ?: EnvironmentKey(path.value) }
     }
 
     override fun libraryRoots(): List<VirtualFile> {
@@ -341,7 +344,7 @@ class CargoProjects(
             waitForTrust(key)
             return Outcome.Ok(null)
         }
-        val dir = File(key.value).parent
+        val dir = FilePath(File(key.value).parent)
         val metadata = when (val run = runCargoMetadata(dir)) {
             is Outcome.Err -> return run
             is Outcome.Ok -> run.value ?: return Outcome.Ok(null)
@@ -355,14 +358,14 @@ class CargoProjects(
     }
 
     /** A member that is gone has no key of its own: the workspaces that cover it are read again. */
-    override fun removed(folders: Collection<String>) {
+    override fun removed(folders: Collection<FilePath>) {
         super.removed(folders)
         val gone = members
             .values
             .flatten()
             .filter { manifest ->
-                val path = FileUtil.toSystemIndependentName(manifest)
-                folders.any { path.startsWith("$it/") }
+                val path = FilePath(FileUtil.toSystemIndependentName(manifest.value))
+                folders.any { path.isBelow(it) }
             }
         reload(gone)
     }
@@ -379,11 +382,11 @@ class CargoProjects(
 
     /** The manifests beside a changed file, and those whose workspace root holds it: the first file opened can be in a member. */
     override fun staleKeys(
-        changed: Collection<String>,
+        changed: Collection<FilePath>,
         keys: Set<EnvironmentKey>,
     ): Collection<EnvironmentKey> {
         val dirs = changed
-            .map { File(it).parentFile }
+            .map { File(it.value).parentFile }
             .toSet()
         return keys.filter { isStale(it, dirs) }
     }
@@ -419,10 +422,11 @@ class CargoProjects(
         if (!ws.hasGraph && loaded[key]?.hasGraph == true) return Outcome.Err(LiteFailure.PartialState(key))
         // a manifest that left the workspace loads by itself from now on
         members[key] = memberManifests(json)
-        workspaceRoots[key] = json
+        val root = json
             .get("workspace_root")
             ?.asString
             ?: File(key.value).parent
+        workspaceRoots[key] = ProjectRoot(root)
         val crates = ws
             .crates
             .count { it.isMember }
@@ -431,11 +435,11 @@ class CargoProjects(
     }
 
     internal fun sysrootLibrary(
-        rustc: String,
-        dir: String,
+        rustc: FilePath,
+        dir: FilePath,
     ): Outcome<VfsUrl?, LiteFailure> {
-        val cmd = GeneralCommandLine(rustc, "--print", "sysroot")
-            .withWorkDirectory(dir)
+        val cmd = GeneralCommandLine(rustc.value, "--print", "sysroot")
+            .withWorkDirectory(dir.value)
             .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
         val out = when (val run = runTool(cmd, 30_000)) {
             is Outcome.Err -> return run
@@ -448,12 +452,12 @@ class CargoProjects(
         val lib = File(sysroot, "lib/rustlib/src/rust/library")
         val source = lib
             .takeIf { File(it, "std/src/lib.rs").exists() }
-            ?.let { url(it.path) }
+            ?.let { url(FilePath(it.path)) }
         if (source == null) LOG.info("lite: rust-src missing (rustup component add rust-src)")
         return Outcome.Ok(source)
     }
 
-    private fun findSysrootLibrary(dir: String): Outcome<VfsUrl?, LiteFailure> {
+    private fun findSysrootLibrary(dir: FilePath): Outcome<VfsUrl?, LiteFailure> {
         val rustc = findTool("rustc")
         if (rustc == null) {
             LOG.warn("lite: rustc not found (PATH, \$CARGO_HOME/bin, ~/.cargo/bin)")
@@ -472,22 +476,22 @@ class CargoProjects(
         val root = workspaceRoots[key] ?: return dirs.any { FileUtil.isAncestor(it, dir, false) }
         if (dir in dirs) return true
         // under the root too: a glob of the workspace (`crates/*`) takes a new crate without a change of the root manifest
-        val folder = File(root)
+        val folder = File(root.value)
         if (dirs.any { FileUtil.isAncestor(folder, it, false) }) return true
         return members[key]
             .orEmpty()
-            .any { File(it).parentFile in dirs }
+            .any { File(it.value).parentFile in dirs }
     }
 
     /** Nearest `Cargo.toml` above [file] (same project rule as every language, see [LAYOUT]). */
     private fun owningManifest(file: VirtualFile): File? {
         return runReadActionBlocking { LAYOUT.rootOf(project, file) }
-            ?.let { File(it, "Cargo.toml") }
+            ?.let { File(it.value, "Cargo.toml") }
             ?.takeIf { it.isFile }
     }
 
     /** The output of `cargo metadata`; null when no cargo is found, or when each form of the command fails. */
-    private fun runCargoMetadata(dir: String): Outcome<String?, LiteFailure> {
+    private fun runCargoMetadata(dir: FilePath): Outcome<String?, LiteFailure> {
         val cargo = findTool("cargo")
         if (cargo == null) {
             if (cargoMissing.compareAndSet(false, true)) LOG.warn("lite: cargo not found (PATH, \$CARGO_HOME/bin, ~/.cargo/bin)")
@@ -500,8 +504,8 @@ class CargoProjects(
             listOf("metadata", "--format-version", "1", "--no-deps"),
         )
         for (args in attempts) {
-            val cmd = GeneralCommandLine(listOf(cargo) + args)
-                .withWorkDirectory(dir)
+            val cmd = GeneralCommandLine(listOf(cargo.value) + args)
+                .withWorkDirectory(dir.value)
                 .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
             val out = when (val run = runTool(cmd, 120_000)) {
                 is Outcome.Err -> return run

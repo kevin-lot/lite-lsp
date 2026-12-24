@@ -29,7 +29,7 @@ class LiteTextTest {
     @Test
     fun `a folder is no text`() {
         val folder = temporary.newFolder("folder")
-        assertEquals(Outcome.Err(LiteFailure.NoRegularFile(folder.path)), LiteFiles.readText(folder))
+        assertEquals(Outcome.Err(LiteFailure.NoRegularFile(FilePath(folder.path))), LiteFiles.readText(folder))
     }
 
     @Test

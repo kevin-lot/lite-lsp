@@ -6,6 +6,7 @@ import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiManager
 import com.intellij.psi.tree.IElementType
 import java.util.regex.Pattern
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -182,14 +183,14 @@ object Yaml : Format(
         /** `./.github/…` (a local workflow or action) starts at the repository root; a folder is its `action.yml`. */
         override fun resolvePath(
             file: PsiFile,
-            path: String,
+            path: LinkPath,
         ): PsiFileSystemItem? {
-            if (!path.startsWith("./.github/")) return super.resolvePath(file, path) ?: Serverless.resolvePath(file, path)
+            if (!path.value.startsWith("./.github/")) return super.resolvePath(file, path) ?: Serverless.resolvePath(file, path)
             val root = generateSequence(file.originalFile.virtualFile?.parent) { it.parent }
                 .firstOrNull { it.name == ".github" }
                 ?.parent
                 ?: return null
-            val target = root.findFileByRelativePath(path.removePrefix("./")) ?: return null
+            val target = root.findFileByRelativePath(path.value.removePrefix("./")) ?: return null
             val item = target.takeUnless { it.isDirectory }
                 ?: listOf("action.yml", "action.yaml").firstNotNullOfOrNull(target::findChild)
                 ?: target

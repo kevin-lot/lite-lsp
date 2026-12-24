@@ -10,6 +10,7 @@ import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
 
 /** `import`, `export` or `part`, as written: read from the text, so that following a chain of exports parses nothing. */
@@ -152,7 +153,7 @@ object DartLibraries {
         val written = uri.value
         val target = when {
             written.startsWith("dart:") -> DartPackages.sdkLibrary(context, written.removePrefix("dart:"))
-            written.startsWith("package:") -> DartPackages.packageFile(context, written.removePrefix("package:"))
+            written.startsWith("package:") -> DartPackages.packageFile(context, LinkPath(written.removePrefix("package:")))
             else -> file.parent?.findFileByRelativePath(written)
         } ?: return null
         return PsiManager.getInstance(context.project).findFile(target) as? DartFile

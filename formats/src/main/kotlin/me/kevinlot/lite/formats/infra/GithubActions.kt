@@ -3,6 +3,7 @@ package me.kevinlot.lite.formats.infra
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
 import me.kevinlot.lite.formats.JsonPointer
@@ -124,7 +125,7 @@ object GithubActions {
                 .mapNotNull { index -> value(index)?.takeIf { it.text.startsWith("./") } }
             return Links(
                 decls = stepIds() + stepOutputs(),
-                paths = uses.map { (range, path) -> PathLink(range, path) },
+                paths = uses.map { (range, path) -> PathLink(range, LinkPath(path)) },
                 refs = (expressions() + needs() + given()).distinctBy { it.range },
             )
         }

@@ -10,8 +10,11 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiManager
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import me.kevinlot.lite.core.FilePath
 import me.kevinlot.lite.core.LibraryOracle
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.LiteFiles
+import me.kevinlot.lite.core.ModificationStamp
 import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.qml.QmlFile
 import me.kevinlot.lite.qml.psi.QmlModuleUri
@@ -19,35 +22,36 @@ import me.kevinlot.lite.qml.psi.QmlObject
 
 /** A module's `qmldir`: its QML types, singletons, implied imports and type-info files. */
 data class QmlDir(
-    val types: Map<String, String>,
+    val types: Map<String, LinkPath>,
     val singletons: Set<String>,
     val imports: List<QmlModuleUri>,
-    val typeInfo: List<String>,
+    val typeInfo: List<LinkPath>,
 )
 
 object QmlDirs {
-    private val cache = ConcurrentHashMap<String, Read>()
+    private val cache = ConcurrentHashMap<FilePath, Read>()
     private val SPACES = Regex("\\s+")
     private val TYPE_LINE = Regex("^(singleton\\s+|internal\\s+)?([A-Z]\\w*)\\s+(?:[\\d.]+\\s+)?(\\S+\\.(?:qml|js|mjs))$")
 
     fun read(dir: VirtualFile): QmlDir? {
         val file = dir.findChild("qmldir") ?: return null
-        cache[file.path]?.let { (stamp, d) -> if (stamp == file.modificationStamp) return d }
+        val path = FilePath(file.path)
+        cache[path]?.let { (stamp, d) -> if (stamp == ModificationStamp.of(file)) return d }
         val text = when (val loaded = LiteFiles.loadText(file)) {
             is Outcome.Err -> return null
             is Outcome.Ok -> loaded.value
         }
-        val types = LinkedHashMap<String, String>()
+        val types = LinkedHashMap<String, LinkPath>()
         val singletons = HashSet<String>()
         val imports = mutableListOf<QmlModuleUri>()
-        val typeInfo = mutableListOf<String>()
+        val typeInfo = mutableListOf<LinkPath>()
         text
             .lineSequence()
             .map { it.trim() }
             .forEach { line ->
                 val words = line.split(SPACES)
                 when (words.firstOrNull()) {
-                    "typeinfo" -> words.getOrNull(1)?.let { typeInfo += it }
+                    "typeinfo" -> words.getOrNull(1)?.let { typeInfo += LinkPath(it) }
                     "import" -> words.getOrNull(1)?.let { imports += QmlModuleUri(it) }
                     // QtQuick.Controls: `default import QtQuick.Controls.Basic` (the `optional` styles are alternatives)
                     "default" -> if (words.getOrNull(1) == "import") words.getOrNull(2)?.let { imports += QmlModuleUri(it) }
@@ -56,18 +60,18 @@ object QmlDirs {
                             .find(line)
                             ?.let { m ->
                                 val name = m.groupValues[2]
-                                if (name !in types) types[name] = m.groupValues[3]
+                                if (name !in types) types[name] = LinkPath(m.groupValues[3])
                                 if (m.groupValues[1].startsWith("singleton")) singletons += name
                             }
                     }
                 }
             }
-        return QmlDir(types, singletons, imports, typeInfo).also { cache[file.path] = Read(file.modificationStamp, it) }
+        return QmlDir(types, singletons, imports, typeInfo).also { cache[path] = Read(ModificationStamp.of(file), it) }
     }
 
     /** The content of a `qmldir` when its modification stamp was [stamp]. */
     private data class Read(
-        val stamp: Long,
+        val stamp: ModificationStamp,
         val dir: QmlDir,
     )
 }
@@ -165,23 +169,23 @@ object QmlTypeInfo {
     private val COMPONENT_NAME = Regex("^ {8}name: \"([^\"]+)\"", RegexOption.MULTILINE)
 
     @Volatile
-    private var byName: Map<String, String>? = null
+    private var byName: Map<CppTypeName, FilePath>? = null
 
     /** The `Component { name: "[cppName]" }` of the Qt type descriptions. */
     fun component(
-        cppName: String,
+        cppName: CppTypeName,
         project: Project,
     ): QmlObject? {
         val path = registry()[cppName] ?: return null
-        val file = LocalFileSystem.getInstance().findFileByPath(path)?.let { PsiManager.getInstance(project).findFile(it) } as? QmlFile
+        val file = LocalFileSystem.getInstance().findFileByPath(path.value)?.let { PsiManager.getInstance(project).findFile(it) } as? QmlFile
             ?: return null
         return QmlTypes.components(file)[cppName]
     }
 
     @Synchronized
-    private fun load(): Map<String, String> {
+    private fun load(): Map<CppTypeName, FilePath> {
         byName?.let { return it }
-        val out = HashMap<String, String>()
+        val out = HashMap<CppTypeName, FilePath>()
         // plain files: the import paths hold thousands of files the VFS does not need to know
         for (root in QmlEnvironment.importPaths) {
             File(root.path)
@@ -194,12 +198,12 @@ object QmlTypeInfo {
                     }
                     COMPONENT_NAME
                         .findAll(text)
-                        .forEach { out.putIfAbsent(it.groupValues[1], f.path) }
+                        .forEach { out.putIfAbsent(CppTypeName(it.groupValues[1]), FilePath(f.path)) }
                 }
         }
         byName = out
         return out
     }
 
-    private fun registry(): Map<String, String> = byName ?: load()
+    private fun registry(): Map<CppTypeName, FilePath> = byName ?: load()
 }

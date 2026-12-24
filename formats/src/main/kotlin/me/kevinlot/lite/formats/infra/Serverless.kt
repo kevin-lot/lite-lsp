@@ -11,6 +11,7 @@ import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
 import me.kevinlot.lite.formats.JsonPointer
@@ -70,7 +71,7 @@ object Serverless {
             .toList()
         return Links(
             // a path with a variable names no single file
-            paths = files.mapNotNull { it.groups[1] }.filter { "\${" !in it.value }.map { PathLink(range(0, it.range), it.value) },
+            paths = files.mapNotNull { it.groups[1] }.filter { "\${" !in it.value }.map { PathLink(range(0, it.range), LinkPath(it.value)) },
             refs =
                 (self(text) + files.flatMap(::fileKeys) + named(text, PARAM, "sls:param:") + cloudFormation(text)).distinctBy { it.range },
         )
@@ -106,7 +107,7 @@ object Serverless {
                             .split('/')
                             .drop(1)
                             .map(Pointers::unescape)
-                        val includedPath = value.substringBefore('#')
+                        val includedPath = LinkPath(value.substringBefore('#'))
                         included(file, includedPath)
                             .flatMap { follow(it, path, depth = 0) }
                             .distinct()
@@ -131,11 +132,11 @@ object Serverless {
     /** A `${file(…)}` path starts at the folder of the file, else at the folder of the service. */
     fun resolvePath(
         file: PsiFile,
-        path: String,
+        path: LinkPath,
     ): PsiFileSystemItem? {
         val serviceFolder = serviceOf(file).originalFile.virtualFile?.parent
         val folders = listOfNotNull(file.originalFile.virtualFile?.parent, serviceFolder).distinct()
-        val target = folders.firstNotNullOfOrNull { it.findFileByRelativePath(path) } ?: return null
+        val target = folders.firstNotNullOfOrNull { it.findFileByRelativePath(path.value) } ?: return null
         return PsiManager
             .getInstance(file.project)
             .findItem(target)
@@ -278,28 +279,27 @@ object Serverless {
             .filter { it.isNotEmpty() }
         val rest = path.drop(known + (1.takeIf { item != null } ?: 0))
         if (inside.isEmpty() && rest.isEmpty()) return emptyList()
-        return included(file, include.groupValues[1]).flatMap { follow(it, inside + rest, depth + 1) }
+        return included(file, LinkPath(include.groupValues[1])).flatMap { follow(it, inside + rest, depth + 1) }
     }
 
     /** The files a `${file(…)}` path names: one, or every file its variable part may stand for (`env.${self:custom.stage}.yml`). */
     private fun included(
         file: PsiFile,
-        path: String,
+        path: LinkPath,
     ): List<PsiFile> {
-        if ("\${" !in path) {
+        if ("\${" !in path.value) {
             val resolved = resolvePath(file, path) as? PsiFile
             return listOfNotNull(resolved)
         }
         val folder = path
-            .substringBeforeLast('/', "")
+            .folder
             .takeIf { "\${" !in it }
             ?: return emptyList()
-        val fileName = path.substringAfterLast('/')
         val pattern = VARIABLE
-            .split(fileName)
+            .split(path.name)
             .joinToString(".*") { Regex.escape(it) }
         val name = Regex(pattern)
-        val relative = folder.ifEmpty { "." }
+        val relative = LinkPath(folder.ifEmpty { "." })
         val directory = resolvePath(file, relative)
             ?.virtualFile
             ?.takeIf { it.isDirectory }

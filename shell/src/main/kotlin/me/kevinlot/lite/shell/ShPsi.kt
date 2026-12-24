@@ -24,6 +24,7 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.shell.upstream.ShTokenTypes
@@ -209,7 +210,7 @@ class ShInclude(
         }
 
     /** The literal tail of the path: what follows the last expansion (`$DIR/lib.sh` → `lib.sh` next to the script). */
-    val relativePath: String?
+    val relativePath: LinkPath?
         get() {
             val p = path ?: return null
             val sb = StringBuilder()
@@ -239,7 +240,7 @@ class ShInclude(
             visit(p)
             val text = sb.toString()
             if (text.isEmpty()) return null
-            return if (dynamic) text.removePrefix("/") else text
+            return LinkPath(if (dynamic) text.removePrefix("/") else text)
         }
 
     override fun getReference(): PsiReference? = path?.let { ShSourceReference(this, it.textRangeInParent) }
@@ -516,7 +517,7 @@ object ShResolver {
 
     /** The script a `source` designates: relative to the script's folder, or absolute, or under `~`. */
     fun sourced(include: ShInclude): PsiFile? {
-        val rel = include.relativePath ?: return null
+        val rel = include.relativePath?.value ?: return null
         val vf = include.containingFile.originalFile.virtualFile ?: return null
         val target = when {
             rel.startsWith("~/") -> {

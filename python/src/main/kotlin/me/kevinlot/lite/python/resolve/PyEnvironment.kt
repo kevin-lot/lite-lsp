@@ -15,14 +15,17 @@ import com.intellij.openapi.vfs.VirtualFileSystem
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import me.kevinlot.lite.core.EnvironmentKey
+import me.kevinlot.lite.core.FilePath
 import me.kevinlot.lite.core.KeptValue
 import me.kevinlot.lite.core.LibraryId
+import me.kevinlot.lite.core.LibraryRoot
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFailure
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.ProjectLayout
+import me.kevinlot.lite.core.ProjectRoot
 import me.kevinlot.lite.core.runTool
 import org.jetbrains.annotations.TestOnly
 
@@ -31,8 +34,8 @@ import org.jetbrains.annotations.TestOnly
  * library. Its source roots are not kept: a `src/` made after the load must count.
  */
 data class PyProjectEnv(
-    val root: String,
-    val libraryRoots: List<String>,
+    val root: ProjectRoot,
+    val libraryRoots: List<LibraryRoot>,
 )
 
 @Service(Service.Level.PROJECT)
@@ -52,7 +55,7 @@ class PyEnvironments(
 
         private val LOG = logger<PyEnvironments>()
 
-        private val systemStdlib = KeptValue<String>()
+        private val systemStdlib = KeptValue<LibraryRoot>()
 
         fun getInstance(project: Project): PyEnvironments = project.service()
 
@@ -60,9 +63,9 @@ class PyEnvironments(
          * The standard library of [python], the system's `python3`. It runs isolated (`-I`: the current folder and the `PYTHON*` variables
          * are left out) in the temporary folder, so no file of a project can run.
          */
-        internal fun stdlibOf(python: String): Outcome<String?, LiteFailure> {
+        internal fun stdlibOf(python: FilePath): Outcome<LibraryRoot?, LiteFailure> {
             val tempDir = System.getProperty("java.io.tmpdir")
-            val command = GeneralCommandLine(python, "-I", "-c", "import sysconfig; print(sysconfig.get_paths()['stdlib'])")
+            val command = GeneralCommandLine(python.value, "-I", "-c", "import sysconfig; print(sysconfig.get_paths()['stdlib'])")
                 .withWorkDirectory(tempDir)
             val out = when (val run = runTool(command, 20_000)) {
                 is Outcome.Err -> return run
@@ -72,6 +75,7 @@ class PyEnvironments(
                 .stdout
                 .trim()
                 .takeIf { out.exitCode == 0 && File(it, "os.py").isFile }
+                ?.let(::LibraryRoot)
             return Outcome.Ok(stdlib)
         }
 
@@ -79,7 +83,7 @@ class PyEnvironments(
          * The standard library of the interpreter [venv] was made from, found from its `pyvenv.cfg` (`home`, `version_info` or `version`).
          * The venv's own interpreter, a file of the project, never runs.
          */
-        internal fun venvStdlib(venv: File): String? {
+        internal fun venvStdlib(venv: File): LibraryRoot? {
             val text = when (val read = LiteFiles.readText(File(venv, "pyvenv.cfg"))) {
                 is Outcome.Err -> return null
                 is Outcome.Ok -> read.value
@@ -98,15 +102,15 @@ class PyEnvironments(
             val prefix = File(home).parentFile ?: return null
             return listOf(File(prefix, "lib/python$version"), File(prefix, "lib64/python$version"), File(home, "Lib"))
                 .firstOrNull { File(it, "os.py").isFile }
-                ?.path
+                ?.let { LibraryRoot(it.path) }
         }
 
-        private fun findSystemStdlib(): Outcome<String?, LiteFailure> {
+        private fun findSystemStdlib(): Outcome<LibraryRoot?, LiteFailure> {
             val python = PathEnvironmentVariableUtil
                 .findFirst("python3")
                 ?.toString()
                 ?: return Outcome.Ok(null)
-            return stdlibOf(python)
+            return stdlibOf(FilePath(python))
         }
 
         /**
@@ -134,17 +138,17 @@ class PyEnvironments(
     /** The root of the project of [file]. */
     override fun keyOf(file: VirtualFile): EnvironmentKey? {
         if (file.extension != "py") return null
-        return projectRoot(file)?.let(::EnvironmentKey)
+        return projectRoot(file)?.asKey()
     }
 
-    fun libraryPaths(): List<String> = loaded.values.flatMap { it.libraryRoots }.distinct()
+    fun libraryPaths(): List<LibraryRoot> = loaded.values.flatMap { it.libraryRoots }.distinct()
 
     override fun libraryRoots(): List<VirtualFile> {
         val fs = LocalFileSystem.getInstance()
-        return libraryPaths().mapNotNull { fs.refreshAndFindFileByPath(it) }
+        return libraryPaths().mapNotNull { fs.refreshAndFindFileByPath(it.value) }
     }
 
-    fun projectRoot(file: VirtualFile): String? {
+    fun projectRoot(file: VirtualFile): ProjectRoot? {
         if (file.fileSystem != LocalFileSystem.getInstance() && file.fileSystem.protocol != "temp") return null
         return runReadActionBlocking { LAYOUT.rootOf(project, file) }
     }
@@ -163,38 +167,44 @@ class PyEnvironments(
             is Outcome.Ok -> found.value
         }
         LOG.info("lite: python project $key, venv=${venv?.name}, stdlib=$stdlib, ${site.size} site-packages")
-        val libraries = site.map { it.path } + listOfNotNull(stdlib)
-        return Outcome.Ok(PyProjectEnv(key.value, libraries))
+        val libraries = site.map { LibraryRoot(it.path) } + listOfNotNull(stdlib)
+        return Outcome.Ok(PyProjectEnv(ProjectRoot(key.value), libraries))
     }
 
     /** Import roots for [file], in lookup order: project sources first, then venv, then stdlib. */
-    fun rootsFor(file: VirtualFile?): List<String> {
+    fun rootsFor(file: VirtualFile?): List<FilePath> {
         file ?: return emptyList()
         val root = projectRoot(file) ?: return emptyList()
-        val libraries = loaded[EnvironmentKey(root)]
+        val libraries = loaded[root.asKey()]
             ?.libraryRoots
             .orEmpty()
+            .map { FilePath(it.value) }
         return sourceRoots(root, file.fileSystem) + libraries
     }
 
     @TestOnly
     fun setForTests(env: PyProjectEnv) {
-        val key = EnvironmentKey(env.root)
+        val key = env
+            .root
+            .asKey()
         fixed.add(key)
         put(key, env)
     }
 
     /** A manifest changed: the project in its folder (its `src/`, its venv). */
     override fun staleKeys(
-        changed: Collection<String>,
+        changed: Collection<FilePath>,
         keys: Set<EnvironmentKey>,
-    ): Collection<EnvironmentKey> = changed.map { EnvironmentKey(it.substringBeforeLast('/')) }.filter { it in keys }
+    ): Collection<EnvironmentKey> = changed.map { EnvironmentKey(it.parent.value) }.filter { it in keys }
 
     /** [root] and its `src/`, when it exists. */
     private fun sourceRoots(
-        root: String,
+        root: ProjectRoot,
         fs: VirtualFileSystem,
-    ): List<String> = listOf(root) + listOf("$root/src").filter { fs.findFileByPath(it)?.isDirectory == true }
+    ): List<FilePath> {
+        val sources = FilePath("$root/src").takeIf { fs.findFileByPath(it.value)?.isDirectory == true }
+        return listOfNotNull(FilePath(root.value), sources)
+    }
 }
 
 /** Standard library and venv packages are indexed as a library (sources: navigation shows real code). */
@@ -204,7 +214,7 @@ class PyLibraryRootsProvider : AdditionalLibraryRootsProvider() {
         val roots = PyEnvironments
             .getInstance(project)
             .libraryPaths()
-            .mapNotNull { fs.findFileByPath(it) }
+            .mapNotNull { fs.findFileByPath(it.value) }
         val library = LiteLibrary.of("Python interpreter", roots)
         return listOfNotNull(library)
     }

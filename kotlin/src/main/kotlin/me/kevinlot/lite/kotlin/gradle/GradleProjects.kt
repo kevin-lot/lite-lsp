@@ -14,6 +14,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import java.io.File
 import me.kevinlot.lite.core.EnvironmentKey
+import me.kevinlot.lite.core.FilePath
 import me.kevinlot.lite.core.LibraryId
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFailure
@@ -301,7 +302,7 @@ class GradleProjects(
         owningBuildScript(file)?.let { return EnvironmentKey(it.path) }
         return KtProjectScope
             .rootOf(project, file)
-            ?.let(::EnvironmentKey)
+            ?.asKey()
     }
 
     override fun libraryRoots(): List<VirtualFile> {
@@ -324,9 +325,9 @@ class GradleProjects(
     }
 
     override fun staleKeys(
-        changed: Collection<String>,
+        changed: Collection<FilePath>,
         keys: Set<EnvironmentKey>,
-    ): Collection<EnvironmentKey> = changed.map(::EnvironmentKey).filter { it in keys }
+    ): Collection<EnvironmentKey> = changed.map { EnvironmentKey(it.value) }.filter { it in keys }
 
     override fun updated(): Boolean {
         val new = loaded

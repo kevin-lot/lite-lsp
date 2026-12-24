@@ -7,6 +7,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiManager
 import java.util.regex.Pattern
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -188,7 +189,7 @@ object Fish : Format(
             val paths = SOURCE
                 .ranges(text)
                 .filter { (r, _) -> live(r.startOffset) }
-                .map { (r, p) -> PathLink(r, p) }
+                .map { (r, p) -> PathLink(r, LinkPath(p)) }
             return Links(decls.toList(), refs.toList(), paths.toList())
         }
 
@@ -221,10 +222,10 @@ object Fish : Format(
         /** `~/…` is the home folder. */
         override fun resolvePath(
             file: PsiFile,
-            path: String,
+            path: LinkPath,
         ): PsiFileSystemItem? {
-            if (!path.startsWith("~/")) return super.resolvePath(file, path)
-            val absolute = System.getProperty("user.home") + path.removePrefix("~")
+            if (!path.value.startsWith("~/")) return super.resolvePath(file, path)
+            val absolute = System.getProperty("user.home") + path.value.removePrefix("~")
             val target = LocalFileSystem
                 .getInstance()
                 .findFileByPath(absolute)

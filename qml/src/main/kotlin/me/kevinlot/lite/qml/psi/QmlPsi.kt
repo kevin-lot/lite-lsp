@@ -11,6 +11,7 @@ import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.qml.parser.QmlElementTypes as Q
 import me.kevinlot.lite.qml.resolve.QmlPropertyReference
@@ -79,8 +80,8 @@ class QmlImport(
             return n?.text
         }
 
-    val path: String?
-        get() = node.findChildByType(T.STRING)?.text?.let { TsNamedDecl.unquote(it) }
+    val path: LinkPath?
+        get() = node.findChildByType(T.STRING)?.text?.let { LinkPath(TsNamedDecl.unquote(it)) }
 
     val uri: QmlModuleUri?
         get() = child(Q.MODULE_URI)?.text?.let { QmlModuleUri(it.replace(" ", "")) }

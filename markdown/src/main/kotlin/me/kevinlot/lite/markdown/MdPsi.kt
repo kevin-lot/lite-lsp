@@ -41,6 +41,7 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.Processor
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.LiteText
 import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.incorrectOperation
@@ -67,7 +68,7 @@ private fun MdElement.rewritten(
 open class MdFileReference(
     element: MdElement,
     range: TextRange,
-    protected val path: String,
+    protected val path: LinkPath,
 ) : PsiPolyVariantReferenceBase<MdElement>(
     element,
     range,
@@ -75,11 +76,9 @@ open class MdFileReference(
 ) {
     /** A renamed file keeps its links: the last path segment changes, and stays without `.md` when it had no extension. */
     override fun handleElementRename(newElementName: String): PsiElement {
-        val old = rangeInElement.substring(element.text)
-        val folder = old.substringBeforeLast('/', "")
-        val name = if ('.' in old.substringAfterLast('/')) newElementName else newElementName.removeSuffix(".md")
-        val renamed = if (folder.isEmpty()) name else "$folder/$name"
-        return element.rewritten(rangeInElement, renamed)
+        val old = LinkPath(rangeInElement.substring(element.text))
+        val name = if ('.' in old.name) newElementName else newElementName.removeSuffix(".md")
+        return element.rewritten(rangeInElement, old.renamed(name).value)
     }
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
@@ -93,7 +92,7 @@ open class MdFileReference(
 class MdAnchorReference(
     element: MdElement,
     range: TextRange,
-    private val path: String,
+    private val path: LinkPath,
     private val anchor: String,
 ) : PsiPolyVariantReferenceBase<MdElement>(
     element,
@@ -107,7 +106,7 @@ class MdAnchorReference(
     }
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        val file = if (path.isEmpty()) element.containingFile else Md.target(element, path) as? MdFile
+        val file = if (path.value.isEmpty()) element.containingFile else Md.target(element, path) as? MdFile
         val wanted = HeaderAnchor(Md.decode(anchor).lowercase())
         val anchors = file
             ?.let { Md.anchors(it) }
@@ -273,14 +272,14 @@ class MdCodeSpan(
             .trim()
         if (!Md.looksLikePath(path)) return PsiReference.EMPTY_ARRAY
         val start = text.indexOf(path, ticks)
-        return arrayOf(MdCodeSpanReference(this, TextRange.from(start, path.length), path))
+        return arrayOf(MdCodeSpanReference(this, TextRange.from(start, path.length), LinkPath(path)))
     }
 }
 
 class MdCodeSpanReference(
     element: MdCodeSpan,
     range: TextRange,
-    path: String,
+    path: LinkPath,
 ) : MdFileReference(
     element,
     range,
@@ -437,7 +436,7 @@ class MdLine(
 class MdLineReference(
     element: MdElement,
     range: TextRange,
-    private val path: String,
+    private val path: LinkPath,
     private val line: Int,
 ) : PsiReferenceBase<MdElement>(
     element,
@@ -557,11 +556,11 @@ object Md {
     /** The file a code span names: as a link would, else from the content root, else the only project file of that name. */
     fun named(
         from: PsiElement,
-        path: String,
+        path: LinkPath,
     ): PsiFileSystemItem? {
         return target(from, path)
-            ?: path.takeIf { '/' in it && !it.startsWith("/") && !it.startsWith("~") }?.let { target(from, "/$it") }
-            ?: path.takeIf { '/' !in it }?.let { unique(from.project, it) }
+            ?: path.value.takeIf { '/' in it && !it.startsWith("/") && !it.startsWith("~") }?.let { target(from, LinkPath("/$it")) }
+            ?: path.value.takeIf { '/' !in it }?.let { unique(from.project, it) }
     }
 
     /** The references of the link target written at [start] in [element]: the file, then `#header` or `#L10`. */
@@ -572,10 +571,10 @@ object Md {
     ): List<PsiReference> {
         if (EXTERNAL.containsMatchIn(dest)) return emptyList()
         val hash = dest.indexOf('#')
-        val path = if (hash >= 0) dest.substring(0, hash) else dest.substringBefore('?')
+        val path = LinkPath(if (hash >= 0) dest.substring(0, hash) else dest.substringBefore('?'))
         val file = path
-            .takeIf { it.isNotEmpty() }
-            ?.let { MdFileReference(element, TextRange.from(start, it.length), it) }
+            .takeIf { it.value.isNotEmpty() }
+            ?.let { MdFileReference(element, TextRange.from(start, it.value.length), it) }
         val fragment = dest
             .substring(hash + 1)
             .takeIf { hash >= 0 && it.isNotEmpty() }
@@ -586,7 +585,7 @@ object Md {
             ?.groupValues
             ?.get(1)
             ?.toInt()
-            ?.takeIf { path.isNotEmpty() }
+            ?.takeIf { path.value.isNotEmpty() }
         val place = line?.let { MdLineReference(element, range, path, it) } ?: MdAnchorReference(element, range, path, fragment)
         return listOfNotNull(file, place)
     }
@@ -604,11 +603,11 @@ object Md {
     /** A link path: relative to the document, `/…` from its content root, `~/…` from home; `%20` decoded, `.md` optional. */
     fun target(
         from: PsiElement,
-        path: String,
+        path: LinkPath,
     ): PsiFileSystemItem? {
         val vf = from.containingFile.originalFile.virtualFile ?: return null
-        val decoded = decode(path)
-        val target = find(from.project, vf, decoded) ?: find(from.project, vf, "$decoded.md") ?: return null
+        val decoded = LinkPath(decode(path.value))
+        val target = find(from.project, vf, decoded) ?: find(from.project, vf, LinkPath("$decoded.md")) ?: return null
         val manager = PsiManager.getInstance(from.project)
         if (target.isDirectory) return manager.findDirectory(target)
         return manager.findFile(target)
@@ -617,20 +616,21 @@ object Md {
     private fun find(
         project: Project,
         from: VirtualFile,
-        path: String,
+        path: LinkPath,
     ): VirtualFile? {
-        val relative = path
+        val written = path.value
+        val relative = written
             .removePrefix("/")
             .ifEmpty { "." }
         return when {
             // `~/bin/CLAUDE.md`: the home folder (personal notes link across projects)
-            path.startsWith("~/") -> {
+            written.startsWith("~/") -> {
                 val home = System.getProperty("user.home")
                 from
                     .fileSystem
-                    .findFileByPath(home + path.substring(1))
+                    .findFileByPath(home + written.substring(1))
             }
-            path.startsWith("/") -> ProjectFileIndex.getInstance(project).getContentRootForFile(from)?.findFileByRelativePath(relative)
+            written.startsWith("/") -> ProjectFileIndex.getInstance(project).getContentRootForFile(from)?.findFileByRelativePath(relative)
             else -> from.parent?.findFileByRelativePath(relative)
         }
     }

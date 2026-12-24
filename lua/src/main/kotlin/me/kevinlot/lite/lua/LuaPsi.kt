@@ -355,40 +355,27 @@ class LuaNameReference(
 /** `require("a.b")`, `dofile("x.lua")` → the file; a rename of the file changes the module name. */
 class LuaRequireReference(
     element: LuaLiteral,
-    private val module: String,
-    private val dotted: Boolean,
+    private val required: LuaRequired,
 ) : LuaReference<LuaLiteral>(
     element,
     element.contentRange,
 ) {
     override fun handleElementRename(newElementName: String): PsiElement {
-        val replaced = when {
-            !dotted -> sibling('/', newElementName)
-            isInitFile() -> module // the folder names the module
-            else -> {
-                val fileModule = newElementName.removeSuffix(".lua")
-                sibling('.', fileModule)
-            }
+        val replaced = when (required) {
+            is LuaRequired.File -> required.path.renamed(newElementName).value
+            // the folder of an `init.lua` names the module
+            is LuaRequired.Module -> if (isInitFile()) required.name.value else required.name.renamed(newElementName).value
         }
         element.setStringValue(replaced)
         return element
     }
 
     override fun targets(): List<PsiElement> {
-        val file = LuaRequire.target(element.containingFile, module, dotted)
+        val file = LuaRequire.target(element.containingFile, required)
         return listOfNotNull(file)
     }
 
     private fun isInitFile(): Boolean = (multiResolve(false).firstOrNull()?.element as? PsiFileSystemItem)?.name == "init.lua"
-
-    private fun sibling(
-        separator: Char,
-        name: String,
-    ): String {
-        val parent = module.substringBeforeLast(separator, "")
-        if (parent.isEmpty()) return name
-        return "$parent$separator$name"
-    }
 }
 
 class LuaTable(

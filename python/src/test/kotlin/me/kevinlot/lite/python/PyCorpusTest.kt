@@ -3,7 +3,9 @@ package me.kevinlot.lite.python
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.util.PsiTreeUtil
 import java.io.File
+import me.kevinlot.lite.core.LibraryRoot
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.ProjectRoot
 import me.kevinlot.lite.python.PyFile
 import me.kevinlot.lite.python.psi.PyReferenceExpr
 import me.kevinlot.lite.python.resolve.PyEnvironments
@@ -46,7 +48,7 @@ class PyCorpusTest : PyTestCase() {
         val added = files.map { myFixture.addFileToProject("proj/" + it.relativeTo(dir).path, it.readText()) }
         PyEnvironments
             .getInstance(project)
-            .setForTests(PyProjectEnv("/src/proj", listOfNotNull(stdlib)))
+            .setForTests(PyProjectEnv(ProjectRoot("/src/proj"), listOfNotNull(stdlib?.let(::LibraryRoot))))
         var total = 0
         val unresolved = mutableMapOf<String, Int>()
         added

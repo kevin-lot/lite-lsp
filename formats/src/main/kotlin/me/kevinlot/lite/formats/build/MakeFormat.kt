@@ -7,6 +7,7 @@ import com.intellij.psi.search.FileTypeIndex
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.tree.IElementType
 import java.util.regex.Pattern
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -237,7 +238,7 @@ object Make : Format(
                     names(prereqs).forEach { (r, n) ->
                         refs += Ref(r, listOf(LinkKey("target:$n")))
                         // a source file (`main.o: main.c util.h`)
-                        if (('.' in n || '/' in n) && '$' !in n) filePrereqs += PathLink(r, n)
+                        if (('.' in n || '/' in n) && '$' !in n) filePrereqs += PathLink(r, LinkPath(n))
                     }
                 }
             VARIABLE
@@ -265,12 +266,12 @@ object Make : Format(
                     WORD
                         .findAll(g.value)
                         .filter { '$' !in it.value }
-                        .map { PathLink(range(g.range.first, it.range), it.value) }
+                        .map { PathLink(range(g.range.first, it.range), LinkPath(it.value)) }
                 }
                 .toList()
             // sources only: not another rule's target, nor a build product
             val targets = decls.mapTo(HashSet()) { it.key }
-            val sources = filePrereqs.filter { LinkKey("target:${it.path}") !in targets && !BUILD_PRODUCT.containsMatchIn(it.path) }
+            val sources = filePrereqs.filter { LinkKey("target:${it.path}") !in targets && !BUILD_PRODUCT.containsMatchIn(it.path.value) }
             return Links(decls, refs, paths + sources)
         }
 

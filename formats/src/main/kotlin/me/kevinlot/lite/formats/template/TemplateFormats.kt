@@ -9,6 +9,7 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.tree.IElementType
 import java.util.regex.Pattern
 import me.kevinlot.lite.core.BlockComment
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.FmtLexer
@@ -280,35 +281,32 @@ object TemplateLinker : Linker() {
             }
         return Links(
             decls = inline + params,
-            paths = files.map { (range, name) -> PathLink(range, name) },
+            paths = files.map { (range, name) -> PathLink(range, LinkPath(name)) },
             refs = local.map { (range, name) -> Ref(range, listOf(LinkKey("partial:$name"))) } + uses,
         )
     }
 
     /** `{{> footer}}` names `footer.hbs` or `_footer.hbs`: the extension and the underscore stay out of the tag. */
     override fun renamedPath(
-        old: String,
+        old: LinkPath,
         newName: String,
-    ): String {
-        val last = old.substringAfterLast('/')
-        val bare = newName.takeIf { '.' in last } ?: newName.substringBeforeLast('.')
-        val partial = bare.takeIf { last.startsWith("_") } ?: bare.removePrefix("_")
+    ): LinkPath {
+        val bare = newName.takeIf { '.' in old.name } ?: newName.substringBeforeLast('.')
+        val partial = bare.takeIf { old.name.startsWith("_") } ?: bare.removePrefix("_")
         return super.renamedPath(old, partial)
     }
 
     /** A partial is registered by name, whatever its folder: the nearest file named like it, `_name` included. */
     override fun resolvePath(
         file: PsiFile,
-        path: String,
+        path: LinkPath,
     ): PsiFileSystemItem? {
         val origin = file.originalFile.virtualFile?.path ?: return null
-        val folder = path.substringBeforeLast('/', "")
-        val name = path.substringAfterLast('/')
-        val names = listOf(name) + TEMPLATE_EXTENSIONS.flatMap { listOf("$name.$it", "_$name.$it") }
+        val names = listOf(path.name) + TEMPLATE_EXTENSIONS.flatMap { listOf("${path.name}.$it", "_${path.name}.$it") }
         val scope = GlobalSearchScope.projectScope(file.project)
         return names
             .flatMap { FilenameIndex.getVirtualFilesByName(it, scope) }
-            .filter { !it.isDirectory && (folder.isEmpty() || it.parent?.path.orEmpty().endsWith("/$folder")) }
+            .filter { !it.isDirectory && (path.folder.isEmpty() || it.parent?.path.orEmpty().endsWith("/${path.folder}")) }
             .sortedBy { it.path }
             .maxByOrNull { it.path.commonPrefixWith(origin).length }
             ?.let { PsiManager.getInstance(file.project).findFile(it) }

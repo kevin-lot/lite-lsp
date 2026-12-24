@@ -7,9 +7,11 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import me.kevinlot.lite.core.EnvironmentKey
+import me.kevinlot.lite.core.FilePath
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFailure
 import me.kevinlot.lite.core.Outcome
+import me.kevinlot.lite.core.ProjectRoot
 import me.kevinlot.lite.core.VfsUrl
 import me.kevinlot.lite.core.loadNow
 import me.kevinlot.lite.core.methodOf
@@ -18,6 +20,7 @@ import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.cargo.CargoWorkspace
 import me.kevinlot.lite.rust.cargo.CrateInfo
 import me.kevinlot.lite.rust.cargo.CrateName
+import me.kevinlot.lite.rust.cargo.RustEdition
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -35,18 +38,18 @@ class RsCargoTest : BasePlatformTestCase() {
             .apply { isAccessible = true }
 
         @Suppress("UNCHECKED_CAST")
-        val roots = field.get(cargo) as MutableMap<EnvironmentKey, String>
-        roots[EnvironmentKey("/w/a/Cargo.toml")] = "/w"
-        roots[EnvironmentKey("/w/alone/Cargo.toml")] = "/w/alone"
-        roots[EnvironmentKey("/w/Cargo.toml")] = "/w"
-        roots[EnvironmentKey("/other/Cargo.toml")] = "/other"
+        val roots = field.get(cargo) as MutableMap<EnvironmentKey, ProjectRoot>
+        roots[EnvironmentKey("/w/a/Cargo.toml")] = ProjectRoot("/w")
+        roots[EnvironmentKey("/w/alone/Cargo.toml")] = ProjectRoot("/w/alone")
+        roots[EnvironmentKey("/w/Cargo.toml")] = ProjectRoot("/w")
+        roots[EnvironmentKey("/other/Cargo.toml")] = ProjectRoot("/other")
         try {
             // `/w/alone` is a crate of its own in a subfolder: the root's lock file is not its lock file
             // `/w/failed` has no root: its load never worked, and the manifest above can be the cause
             val keys = setOf("/w/a/Cargo.toml", "/w/Cargo.toml", "/w/alone/Cargo.toml", "/other/Cargo.toml", "/w/failed/Cargo.toml")
                 .map(::EnvironmentKey)
                 .toSet()
-            val found = stale.invoke(cargo, listOf("/w/Cargo.lock"), keys)
+            val found = stale.invoke(cargo, listOf(FilePath("/w/Cargo.lock")), keys)
             val expected = listOf("/w/a/Cargo.toml", "/w/Cargo.toml", "/w/failed/Cargo.toml").map(::EnvironmentKey)
             assertEquals(expected, found)
         } finally {
@@ -68,19 +71,19 @@ class RsCargoTest : BasePlatformTestCase() {
             .apply { isAccessible = true }
 
         @Suppress("UNCHECKED_CAST")
-        val members = covered.get(cargo) as MutableMap<EnvironmentKey, Set<String>>
+        val members = covered.get(cargo) as MutableMap<EnvironmentKey, Set<FilePath>>
 
         @Suppress("UNCHECKED_CAST")
-        val roots = rooted.get(cargo) as MutableMap<EnvironmentKey, String>
-        members[EnvironmentKey("/w/Cargo.toml")] = setOf("/w/Cargo.toml", "/w/m/Cargo.toml")
-        roots[EnvironmentKey("/w/Cargo.toml")] = "/w"
-        roots[EnvironmentKey("/other/Cargo.toml")] = "/other"
+        val roots = rooted.get(cargo) as MutableMap<EnvironmentKey, ProjectRoot>
+        members[EnvironmentKey("/w/Cargo.toml")] = setOf(FilePath("/w/Cargo.toml"), FilePath("/w/m/Cargo.toml"))
+        roots[EnvironmentKey("/w/Cargo.toml")] = ProjectRoot("/w")
+        roots[EnvironmentKey("/other/Cargo.toml")] = ProjectRoot("/other")
         try {
             val workspace = EnvironmentKey("/w/Cargo.toml")
             val keys = setOf(workspace, EnvironmentKey("/other/Cargo.toml"))
-            assertEquals(listOf(workspace), stale.invoke(cargo, listOf("/w/m/Cargo.toml"), keys))
+            assertEquals(listOf(workspace), stale.invoke(cargo, listOf(FilePath("/w/m/Cargo.toml")), keys))
             // a crate that a glob of the workspace takes: no member has it yet
-            assertEquals(listOf(workspace), stale.invoke(cargo, listOf("/w/crates/new/Cargo.toml"), keys))
+            assertEquals(listOf(workspace), stale.invoke(cargo, listOf(FilePath("/w/crates/new/Cargo.toml")), keys))
         } finally {
             members.clear()
             roots.clear()
@@ -96,7 +99,7 @@ class RsCargoTest : BasePlatformTestCase() {
             .associateBy { it.name }
             .onEach { it.value.isAccessible = true }
         val manifest = EnvironmentKey("/lite-gone/Cargo.toml")
-        val crate = CrateInfo(CrateName("gone"), VfsUrl("file:///lite-gone/src/lib.rs"), emptyMap(), "2021", true)
+        val crate = CrateInfo(CrateName("gone"), VfsUrl("file:///lite-gone/src/lib.rs"), emptyMap(), RustEdition("2021"), true)
 
         @Suppress("UNCHECKED_CAST")
         val loaded = fields.getValue("loaded").get(cargo) as MutableMap<EnvironmentKey, CargoWorkspace>
@@ -118,12 +121,12 @@ class RsCargoTest : BasePlatformTestCase() {
             .apply { isAccessible = true }
 
         @Suppress("UNCHECKED_CAST")
-        val members = covered.get(cargo) as MutableMap<EnvironmentKey, Set<String>>
+        val members = covered.get(cargo) as MutableMap<EnvironmentKey, Set<FilePath>>
         try {
             PsiTestUtil.addContentRoot(module, VfsUtil.findFileByIoFile(root, true)!!)
             val file = VfsUtil.findFileByIoFile(member, true)
             assertEquals(member.path, keyOf.invoke(cargo, file))
-            members[EnvironmentKey("/w/Cargo.toml")] = setOf(member.path)
+            members[EnvironmentKey("/w/Cargo.toml")] = setOf(FilePath(member.path))
             assertEquals("/w/Cargo.toml", keyOf.invoke(cargo, file))
         } finally {
             members.clear()
@@ -146,7 +149,7 @@ class RsCargoTest : BasePlatformTestCase() {
     fun `a rustc that does not start is a failure`() {
         val found = CargoProjects
             .getInstance(project)
-            .sysrootLibrary("/lite-gone/rustc", "/")
+            .sysrootLibrary(FilePath("/lite-gone/rustc"), FilePath("/"))
         assertTrue(found is Outcome.Err)
     }
 
@@ -168,7 +171,7 @@ class RsCargoTest : BasePlatformTestCase() {
             CrateName("app"),
             VfsUrl("file:///w/src/lib.rs"),
             mapOf(CrateName("dep") to VfsUrl("file:///dep/src/lib.rs")),
-            "2021",
+            RustEdition("2021"),
             true,
         )
         val graph = CargoWorkspace(listOf(whole), emptyList(), null)

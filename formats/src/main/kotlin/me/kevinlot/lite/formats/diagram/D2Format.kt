@@ -4,6 +4,7 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
 import me.kevinlot.lite.core.BlockComment
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -134,7 +135,7 @@ object D2 : Format(
                     val path = token
                         .text
                         .substringAfter('@')
-                    PathLink(TextRange(token.range.endOffset - path.length, token.range.endOffset), path)
+                    PathLink(TextRange(token.range.endOffset - path.length, token.range.endOffset), LinkPath(path))
                 }
             val substitutions = tokens
                 .filter { it.cat != Cat.COMMENT }
@@ -149,15 +150,17 @@ object D2 : Format(
         }
 
         override fun renamedPath(
-            old: String,
+            old: LinkPath,
             newName: String,
-        ): String = super.renamedPath(old, newName.takeIf { old.endsWith(".$extension") } ?: newName.removeSuffix(".$extension"))
+        ): LinkPath = super.renamedPath(old, newName.takeIf { old.value.endsWith(".$extension") } ?: newName.removeSuffix(".$extension"))
 
         /** An import names its file without the extension. */
         override fun resolvePath(
             file: PsiFile,
-            path: String,
-        ): PsiFileSystemItem? = super.resolvePath(file, path)?.takeIf { it is PsiFile } ?: super.resolvePath(file, "$path.$extension")
+            path: LinkPath,
+        ): PsiFileSystemItem? {
+            return super.resolvePath(file, path)?.takeIf { it is PsiFile } ?: super.resolvePath(file, LinkPath("$path.$extension"))
+        }
 
         /** The file and what it imports, followed through the imports of the imports. */
         override fun scope(file: PsiFile): List<PsiFile> {

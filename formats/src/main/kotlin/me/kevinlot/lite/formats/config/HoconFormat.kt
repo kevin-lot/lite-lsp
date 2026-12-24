@@ -5,6 +5,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiManager
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -138,7 +139,7 @@ object Hocon : Format(
                 .toList()
             val paths = INCLUDE
                 .ranges(text)
-                .map { (r, p) -> PathLink(r, p) }
+                .map { (r, p) -> PathLink(r, LinkPath(p)) }
                 .toList()
             return Links(decls, refs, paths)
         }
@@ -164,13 +165,13 @@ object Hocon : Format(
         /** `include "base"` may leave the extension out; a classpath resource is any file of the project ending with that path. */
         override fun resolvePath(
             file: PsiFile,
-            path: String,
+            path: LinkPath,
         ): PsiFileSystemItem? {
-            val candidates = listOf(path, "$path.conf")
+            val candidates = listOf(path, LinkPath("$path.conf"))
             candidates
                 .firstNotNullOfOrNull { super.resolvePath(file, it) }
                 ?.let { return it }
-            val suffixes = candidates.map { "/" + it.trimStart('/') }
+            val suffixes = candidates.map { "/" + it.value.trimStart('/') }
             val resource = Fmt
                 .projectFiles(file.project, Hocon)
                 .firstOrNull { vf -> suffixes.any(vf.path::endsWith) }

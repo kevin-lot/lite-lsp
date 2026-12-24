@@ -6,6 +6,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.tree.IElementType
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -221,14 +222,14 @@ object Just : Format(
                     .find(line)
                     ?.group(2)
                     ?.let { g ->
-                        paths += PathLink(range(start, g.range), g.value)
+                        paths += PathLink(range(start, g.range), LinkPath(g.value))
                         continue
                     }
                 MODULE
                     .find(line)
                     ?.let { m ->
                         val target = m.groups[3] ?: m.group(1)
-                        paths += PathLink(range(start, target.range), "mod:" + target.value)
+                        paths += PathLink(range(start, target.range), LinkPath("mod:" + target.value))
                         continue
                     }
                 // recipe header: `@name a b='x' +rest $env: dep (dep2 a) && after`
@@ -296,11 +297,11 @@ object Just : Format(
         /** `mod name` → `name.just`, `name/mod.just`, `name/justfile`… (an explicit path may be a folder too). */
         override fun resolvePath(
             file: PsiFile,
-            path: String,
+            path: LinkPath,
         ): PsiFileSystemItem? {
-            if (!path.startsWith("mod:")) return super.resolvePath(file, path)
-            val p = path.removePrefix("mod:")
-            val found = super.resolvePath(file, p) ?: super.resolvePath(file, "$p.just")
+            if (!path.value.startsWith("mod:")) return super.resolvePath(file, path)
+            val p = LinkPath(path.value.removePrefix("mod:"))
+            val found = super.resolvePath(file, p) ?: super.resolvePath(file, LinkPath("$p.just"))
             val dir = (found as? PsiDirectory) ?: return found ?: super.resolvePath(file, p)
             return listOf("mod.just", "justfile", "Justfile", ".justfile").firstNotNullOfOrNull { dir.findFile(it) } ?: dir
         }
@@ -309,7 +310,7 @@ object Just : Format(
         override fun scope(file: PsiFile): List<PsiFile> {
             return (
                 listOf(file)
-                + Fmt.links(file).paths.filter { !it.path.startsWith("mod:") }.mapNotNull { resolvePath(file, it.path) as? PsiFile }
+                + Fmt.links(file).paths.filter { !it.path.value.startsWith("mod:") }.mapNotNull { resolvePath(file, it.path) as? PsiFile }
             )
         }
     }

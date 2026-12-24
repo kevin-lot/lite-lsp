@@ -12,6 +12,7 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import me.kevinlot.lite.core.BlockComment
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -291,9 +292,9 @@ object Hcl : Format(
                 }
             if (fileName.endsWith(".tfvars")) TFVARS_KEY.ranges(text).forEach { (r, n) -> refs += Ref(r, listOf(LinkKey("var:$n"))) }
             val paths = (
-                PATH_ATTRIBUTE.ranges(text).filterNot { (_, p) -> isRemoteHclSource(p) }.map { (r, p) -> PathLink(r, p) }
-                + FIND_IN_PARENT_CALL.ranges(text).map { (r, p) -> PathLink(r, FIND_IN_PARENT + p) }
-                + FILE_CALL.ranges(text).map { (r, p) -> PathLink(r, p) }
+                PATH_ATTRIBUTE.ranges(text).map { (r, p) -> PathLink(r, LinkPath(p)) }.filterNot { isRemoteHclSource(it.path) }
+                + FIND_IN_PARENT_CALL.ranges(text).map { (r, p) -> PathLink(r, LinkPath(FIND_IN_PARENT + p)) }
+                + FILE_CALL.ranges(text).map { (r, p) -> PathLink(r, LinkPath(p)) }
             )
             return Links(decls, refs, paths.toList())
         }
@@ -335,11 +336,11 @@ object Hcl : Format(
         /** Terragrunt's directory functions and `//` are understood; a remote source (git, registry) leads nowhere. */
         override fun resolvePath(
             file: PsiFile,
-            path: String,
+            path: LinkPath,
         ): PsiFileSystemItem? {
             val from = file.originalFile.virtualFile ?: return null
-            val found = if (path.startsWith(FIND_IN_PARENT)) {
-                val call = "find_in_parent_folders(\"${path.removePrefix(FIND_IN_PARENT)}\")"
+            val found = if (path.value.startsWith(FIND_IN_PARENT)) {
+                val call = "find_in_parent_folders(\"${path.value.removePrefix(FIND_IN_PARENT)}\")"
                 resolveHclPath(call, from)
             } else {
                 resolveHclLiteralPath(from, path)

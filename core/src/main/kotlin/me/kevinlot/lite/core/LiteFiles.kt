@@ -19,7 +19,7 @@ object LiteFiles {
         return try {
             Outcome.Ok(file.canonicalFile)
         } catch (e: IOException) {
-            Outcome.Err(LiteFailure.FollowLinks(file.path, e.toString()))
+            Outcome.Err(LiteFailure.FollowLinks(FilePath(file.path), e.toString()))
         }
     }
 
@@ -46,7 +46,7 @@ object LiteFiles {
         return try {
             Outcome.Ok(VfsUtilCore.loadText(file, characters))
         } catch (e: IOException) {
-            Outcome.Err(LiteFailure.Read(file.path, e.toString()))
+            Outcome.Err(LiteFailure.Read(FilePath(file.path), e.toString()))
         }
     }
 
@@ -62,22 +62,22 @@ object LiteFiles {
      * IDE.
      */
     fun loadText(file: VirtualFile): Outcome<String, LiteFailure> {
-        if (file.isDirectory) return Outcome.Err(LiteFailure.NoRegularFile(file.path))
-        if (file.length > MAX_BYTES) return Outcome.Err(LiteFailure.TooLarge(file.path))
+        if (file.isDirectory) return Outcome.Err(LiteFailure.NoRegularFile(FilePath(file.path)))
+        if (file.length > MAX_BYTES) return Outcome.Err(LiteFailure.TooLarge(FilePath(file.path)))
         return try {
             Outcome.Ok(VfsUtilCore.loadText(file))
         } catch (e: IOException) {
-            Outcome.Err(LiteFailure.Read(file.path, e.toString()))
+            Outcome.Err(LiteFailure.Read(FilePath(file.path), e.toString()))
         }
     }
 
     fun readText(file: File): Outcome<String, LiteFailure> {
-        if (!file.isFile) return Outcome.Err(LiteFailure.NoRegularFile(file.path))
-        if (file.length() > MAX_BYTES) return Outcome.Err(LiteFailure.TooLarge(file.path))
+        if (!file.isFile) return Outcome.Err(LiteFailure.NoRegularFile(FilePath(file.path)))
+        if (file.length() > MAX_BYTES) return Outcome.Err(LiteFailure.TooLarge(FilePath(file.path)))
         return try {
             Outcome.Ok(file.readText())
         } catch (e: IOException) {
-            Outcome.Err(LiteFailure.Read(file.path, e.toString()))
+            Outcome.Err(LiteFailure.Read(FilePath(file.path), e.toString()))
         }
     }
 }

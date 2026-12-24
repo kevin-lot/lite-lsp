@@ -16,7 +16,7 @@ import me.kevinlot.lite.typescript.resolve.TsTypes
 
 /** QML values seen from JavaScript: objects (and Qt types) whose members are QML members. */
 object QmlTypes {
-    private val COMPONENTS = Key.create<CachedValue<Map<String, QmlObject>>>("lite.qml.components")
+    private val COMPONENTS = Key.create<CachedValue<Map<CppTypeName, QmlObject>>>("lite.qml.components")
     private val EXPORTS = Key.create<CachedValue<Map<String, QmlObject>>>("lite.qml.exports")
     private val EXPORTED_NAME = Regex("\"([^\" ]+)[^\"]*\"")
 
@@ -41,7 +41,7 @@ object QmlTypes {
     )
 
     /** `Component`s of a `.qmltypes` file by C++ name. */
-    fun components(file: QmlFile): Map<String, QmlObject> {
+    fun components(file: QmlFile): Map<CppTypeName, QmlObject> {
         return LiteCache.cached(
             file,
             COMPONENTS,
@@ -53,7 +53,7 @@ object QmlTypes {
                 .orEmpty()
                 .filterIsInstance<QmlObject>()
                 .filter { it.typeName == "Component" }
-                .mapNotNull { c -> c.field("name")?.let { it to c } }
+                .mapNotNull { c -> c.field("name")?.let { CppTypeName(it) to c } }
                 .toMap()
         }
     }
@@ -140,7 +140,7 @@ object QmlTypes {
     private fun builtin(
         name: String,
         place: PsiElement,
-    ): TsTy = QmlEnvironment.jsRoot(place.project)?.let { components(it)[name] }?.let { instance(it) } ?: TsTy.Unknown
+    ): TsTy = QmlEnvironment.jsRoot(place.project)?.let { components(it)[CppTypeName(name)] }?.let { instance(it) } ?: TsTy.Unknown
 
     private fun propertyType(p: QmlNamed): TsTy {
         val value = p.value
@@ -162,7 +162,7 @@ object QmlTypes {
         type: String,
         place: PsiElement,
     ): QmlObject? {
-        val cppName = type.removeSuffix("*")
+        val cppName = CppTypeName.ofProperty(type)
         return QmlTypeInfo.component(cppName, place.project)
     }
 

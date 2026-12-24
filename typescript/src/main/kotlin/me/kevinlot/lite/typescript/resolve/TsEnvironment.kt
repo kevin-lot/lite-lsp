@@ -28,14 +28,18 @@ import com.intellij.psi.util.PsiModificationTracker
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import me.kevinlot.lite.core.EnvironmentKey
+import me.kevinlot.lite.core.FilePath
 import me.kevinlot.lite.core.LibraryId
+import me.kevinlot.lite.core.LibraryRoot
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFailure
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.LiteText
+import me.kevinlot.lite.core.ModificationStamp
 import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.ProjectLayout
+import me.kevinlot.lite.core.ProjectRoot
 import org.jetbrains.annotations.TestOnly
 
 /**
@@ -43,11 +47,11 @@ import org.jetbrains.annotations.TestOnly
  * `@types` package and the TypeScript standard library (`typescript/lib`, else the global Node installation).
  */
 data class TsProjectEnv(
-    val root: String,
-    val packages: List<String>,
-    val stdlib: String?,
+    val root: ProjectRoot,
+    val packages: List<LibraryRoot>,
+    val stdlib: LibraryRoot?,
 ) {
-    fun roots(): List<String> = packages + listOfNotNull(stdlib)
+    fun roots(): List<LibraryRoot> = packages + listOfNotNull(stdlib)
 }
 
 @Service(Service.Level.PROJECT)
@@ -87,7 +91,7 @@ class TsEnvironments(
         fun getInstance(project: Project): TsEnvironments = project.service()
 
         /** Declared dependencies (root + workspace packages), their own dependencies, and every `@types` package. */
-        fun packagesOf(root: File): List<String> {
+        fun packagesOf(root: File): List<LibraryRoot> {
             val manifests = listOf(root) + workspaces(root)
             val found = LinkedHashMap<NpmPackageName, File>()
             val queue = ArrayDeque<Dependency>()
@@ -109,7 +113,8 @@ class TsEnvironments(
             }
             return found
                 .values
-                .mapNotNull { realFile(it)?.path }
+                .mapNotNull(::realFile)
+                .map { LibraryRoot(it.path) }
                 .distinct()
         }
 
@@ -145,7 +150,7 @@ class TsEnvironments(
                 val envs = getInstance(project)
                 // a library file sees the libraries (and sources) of the projects that use it
                 val users = vf
-                    ?.let { f -> envs.all().filter { e -> e.roots().any { f.path.startsWith("$it/") } } }
+                    ?.let { f -> envs.all().filter { e -> e.roots().any { it.contains(FilePath(f.path)) } } }
                     .orEmpty()
                 val scope = if (users.isNotEmpty()) {
                     val all = GlobalSearchScope.allScope(project)
@@ -171,11 +176,11 @@ class TsEnvironments(
         }
 
         /** The project's `typescript/lib`, else the one installed globally next to `node`. */
-        fun stdlibOf(root: File): String? {
+        fun stdlibOf(root: File): LibraryRoot? {
             File(root, "node_modules/typescript/lib")
                 .takeIf { File(it, "lib.es5.d.ts").isFile }
                 ?.let(::realFile)
-                ?.let { return it.path }
+                ?.let { return LibraryRoot(it.path) }
             val node = PathEnvironmentVariableUtil
                 .findFirst("node")
                 ?.toFile()
@@ -184,7 +189,7 @@ class TsEnvironments(
             return File(prefix, "lib/node_modules/typescript/lib")
                 .takeIf { File(it, "lib.es5.d.ts").isFile }
                 ?.let(::realFile)
-                ?.path
+                ?.let { LibraryRoot(it.path) }
         }
 
         private fun deps(
@@ -279,11 +284,11 @@ class TsEnvironments(
 
     fun all(): Collection<TsProjectEnv> = loaded.values
 
-    fun envFor(file: VirtualFile?): TsProjectEnv? = file?.let { projectRoot(it) }?.let { loaded[EnvironmentKey(it)] }
+    fun envFor(file: VirtualFile?): TsProjectEnv? = file?.let { projectRoot(it) }?.let { loaded[it.asKey()] }
 
     override fun keyOf(file: VirtualFile): EnvironmentKey? {
         if (file.extension !in EXTENSIONS) return null
-        return projectRoot(file)?.let(::EnvironmentKey)
+        return projectRoot(file)?.asKey()
     }
 
     override fun libraryRoots(): List<VirtualFile> {
@@ -291,10 +296,10 @@ class TsEnvironments(
         return loaded
             .values
             .flatMap { it.roots() }
-            .mapNotNull { fs.refreshAndFindFileByPath(it) }
+            .mapNotNull { fs.refreshAndFindFileByPath(it.value) }
     }
 
-    fun projectRoot(file: VirtualFile): String? {
+    fun projectRoot(file: VirtualFile): ProjectRoot? {
         if (file.fileSystem != LocalFileSystem.getInstance() && file.fileSystem.protocol != "temp") return null
         return runReadActionBlocking { LAYOUT.rootOf(project, file) }
     }
@@ -303,21 +308,24 @@ class TsEnvironments(
         val dir = File(key.value)
         val packages = packagesOf(dir)
         val stdlib = stdlibOf(dir)
-        val env = TsProjectEnv(key.value, packages, stdlib)
+        val env = TsProjectEnv(ProjectRoot(key.value), packages, stdlib)
         LOG.info("lite: js project $key, ${env.packages.size} packages, stdlib=${env.stdlib}")
         return Outcome.Ok(env)
     }
 
     @TestOnly
-    fun setForTests(env: TsProjectEnv) = put(EnvironmentKey(env.root), env)
+    fun setForTests(env: TsProjectEnv) = put(env.root.asKey(), env)
 
     /** A manifest or lock file changed (`npm install`): the projects that hold it. */
     override fun staleKeys(
-        changed: Collection<String>,
+        changed: Collection<FilePath>,
         keys: Set<EnvironmentKey>,
     ): Collection<EnvironmentKey> {
-        val dirs = changed.map { it.substringBeforeLast('/') }
-        return keys.filter { root -> dirs.any { it == root.value || it.startsWith("${root.value}/") } }
+        val dirs = changed.map { it.parent }
+        return keys.filter { key ->
+            val root = FilePath(key.value)
+            dirs.any { it == root || it.isBelow(root) }
+        }
     }
 
     /** The package [name], that the `package.json` of [dir] asks for. */
@@ -360,11 +368,11 @@ class TsLibraryRootsProvider : AdditionalLibraryRootsProvider() {
         val packages = envs
             .flatMap { it.packages }
             .distinct()
-            .mapNotNull { fs.findFileByPath(it) }
+            .mapNotNull { fs.findFileByPath(it.value) }
         val stdlib = envs
             .mapNotNull { it.stdlib }
             .distinct()
-            .mapNotNull { fs.findFileByPath(it) }
+            .mapNotNull { fs.findFileByPath(it.value) }
         val dependencies = LiteLibrary.of("node_modules", packages) { dir, name -> dir && name == "node_modules" }
         val typescript = LiteLibrary.of("TypeScript library", stdlib) { dir, name -> !dir && !name.endsWith(".d.ts") }
         return listOfNotNull(dependencies, typescript)
@@ -373,7 +381,7 @@ class TsLibraryRootsProvider : AdditionalLibraryRootsProvider() {
 
 /** Parsed `package.json` / `tsconfig.json`, cached by modification stamp. */
 object TsJsonFiles {
-    private val cache = ConcurrentHashMap<String, Read>()
+    private val cache = ConcurrentHashMap<FilePath, Read>()
 
     fun obj(
         json: JsonElement?,
@@ -382,8 +390,9 @@ object TsJsonFiles {
 
     /** The object of [file]. A config that is broken is the same as none. */
     fun read(file: VirtualFile): JsonObject? {
-        val stamp = file.modificationStamp
-        cache[file.path]?.let { (s, json) -> if (s == stamp) return json }
+        val path = FilePath(file.path)
+        val stamp = ModificationStamp.of(file)
+        cache[path]?.let { (s, json) -> if (s == stamp) return json }
         val parsed = when (val text = LiteFiles.loadText(file)) {
             is Outcome.Err -> text
             is Outcome.Ok -> TsEnvironments.parseJson(text.value)
@@ -392,7 +401,7 @@ object TsJsonFiles {
             is Outcome.Err -> null
             is Outcome.Ok -> parsed.value
         }
-        cache[file.path] = Read(stamp, json)
+        cache[path] = Read(stamp, json)
         return json
     }
 
@@ -403,7 +412,7 @@ object TsJsonFiles {
 
     /** The content of a file when its modification stamp was [stamp]; null when it is no JSON object. */
     private data class Read(
-        val stamp: Long,
+        val stamp: ModificationStamp,
         val json: JsonObject?,
     )
 }
@@ -415,20 +424,18 @@ object TsJsonFiles {
 private class TsLookupScope(
     project: Project,
     private val base: GlobalSearchScope,
-    private val libraries: List<String>,
-    private val projects: List<String>?,
+    private val libraries: List<LibraryRoot>,
+    private val projects: List<ProjectRoot>?,
 ) : GlobalSearchScope(
     project,
 ) {
     private val index = ProjectFileIndex.getInstance(project)
-    private val libraryPrefixes = libraries.map { "$it/" }
-    private val projectPrefixes = projects?.map { "$it/" }
 
     override fun contains(file: VirtualFile): Boolean {
-        val path = file.path
-        if (libraryPrefixes.any { path.startsWith(it) }) return true
+        val path = FilePath(file.path)
+        if (libraries.any { it.contains(path) }) return true
         if (!index.isInContent(file) || index.isInLibrary(file)) return false
-        return projectPrefixes?.any { path.startsWith(it) } ?: base.contains(file)
+        return projects?.any { it.contains(path) } ?: base.contains(file)
     }
 
     override fun equals(other: Any?): Boolean {

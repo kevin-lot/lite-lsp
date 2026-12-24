@@ -20,7 +20,7 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
             .configureByText("a.txt", "")
             .virtualFile
         subject.ensureLoadedFor(file)
-        subject.reload(listOf(file.path, "/p/other.txt"))
+        subject.reload(listOf(FilePath(file.path), FilePath("/p/other.txt")))
         assertEquals(listOf(keyOf(file), keyOf(file)), subject.reads)
     }
 
@@ -33,11 +33,11 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         subject.ensureLoadedFor(file)
         val before = subject.modificationTracker.modificationCount
         subject.answer = { Outcome.Ok(subject.dropForTest(it)) }
-        subject.reload(listOf(file.path))
+        subject.reload(listOf(FilePath(file.path)))
         assertEmpty(subject.states.keys)
         assertTrue(subject.modificationTracker.modificationCount > before)
         subject.answer = { Outcome.Ok("back") }
-        subject.reload(listOf(file.path))
+        subject.reload(listOf(FilePath(file.path)))
         assertEquals(mapOf(keyOf(file) to "back"), subject.states)
     }
 
@@ -52,7 +52,7 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
             .virtualFile
         subject.ensureLoadedFor(covered)
         subject.answer = { Outcome.Ok(subject.dropForTest(it)) }
-        subject.reload(listOf(covered.path))
+        subject.reload(listOf(FilePath(covered.path)))
         assertEquals(listOf(keyOf(covered), keyOf(covered), keyOf(open)), subject.reads)
     }
 
@@ -83,7 +83,7 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
             .virtualFile
         subject.ensureLoadedFor(file)
         subject.ensureLoadedFor(beside)
-        subject.removed(listOf(file.parent.path))
+        subject.removed(listOf(FilePath(file.parent.path)))
         assertEquals(listOf(keyOf(file), keyOf(beside), keyOf(file)), subject.reads)
     }
 
@@ -124,14 +124,14 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
             .virtualFile
         subject.ensureLoadedFor(file)
         subject.answer = { Outcome.Ok(null) }
-        subject.reload(listOf(file.path))
+        subject.reload(listOf(FilePath(file.path)))
         assertEquals(mapOf(keyOf(file) to "state of ${file.path}"), subject.states)
         subject.answer = { Outcome.Err(LiteFailure.ParseJson("a broken manifest")) }
-        subject.reload(listOf(file.path))
+        subject.reload(listOf(FilePath(file.path)))
         subject.ensureLoadedFor(file)
         assertEquals(mapOf(keyOf(file) to "state of ${file.path}"), subject.states)
         subject.answer = { Outcome.Ok("new") }
-        subject.reload(listOf(file.path))
+        subject.reload(listOf(FilePath(file.path)))
         assertEquals(mapOf(keyOf(file) to "new"), subject.states)
         subject.ensureLoadedFor(file)
         assertEquals(5, subject.reads.size)
@@ -192,7 +192,7 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         val after = subject.modificationTracker.modificationCount
         assertTrue(after > before)
         subject.changes = false
-        subject.reload(listOf(file.path))
+        subject.reload(listOf(FilePath(file.path)))
         assertEquals(after, subject.modificationTracker.modificationCount)
     }
 
@@ -233,9 +233,9 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         }
 
         override fun staleKeys(
-            changed: Collection<String>,
+            changed: Collection<FilePath>,
             keys: Set<EnvironmentKey>,
-        ): Collection<EnvironmentKey> = changed.map(::EnvironmentKey).filter { it in keys }
+        ): Collection<EnvironmentKey> = changed.map { EnvironmentKey(it.value) }.filter { it in keys }
 
         override fun updated(): Boolean = changes
     }

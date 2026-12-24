@@ -21,11 +21,11 @@ interface LiteEnvironment {
     /** Loads, unless already done, the environment of the project holding [file]. */
     fun ensureLoadedFor(file: VirtualFile)
 
-    /** The manifests or lock files at [changed] (paths) changed: the environments they belong to are read again. */
-    fun reload(changed: Collection<String>)
+    /** The manifests or lock files at [changed] changed: the environments they belong to are read again. */
+    fun reload(changed: Collection<FilePath>)
 
-    /** The [folders] (paths) are gone: the environments in them are read again, to see what is left. */
-    fun removed(folders: Collection<String>) = Unit
+    /** The [folders] are gone: the environments in them are read again, to see what is left. */
+    fun removed(folders: Collection<FilePath>) = Unit
 }
 
 /**
@@ -90,18 +90,15 @@ abstract class BuildManifests : ProjectActivity {
         roots: Boolean,
         environment: LiteEnvironment?,
     ) {
-        val paths = events.map { it.path }
-        val manifests = paths.filter { path ->
-            val name = path.substringAfterLast('/')
-            isManifest(name)
-        }
-        val locks = paths.filter { it.substringAfterLast('/') in lockFiles }
+        val paths = events.map { FilePath(it.path) }
+        val manifests = paths.filter { isManifest(it.name) }
+        val locks = paths.filter { it.name in lockFiles }
         val changedFiles = manifests + locks
         if (changedFiles.isNotEmpty()) environment?.reload(changedFiles)
         // the delete of a folder is one event: its manifests have no event of their own
         val folders = events
             .filter { it is VFileDeleteEvent && it.file.isDirectory }
-            .map { it.path }
+            .map { FilePath(it.path) }
         if (folders.isNotEmpty()) environment?.removed(folders)
         if (roots && (manifests.isNotEmpty() || events.any { it is VFileCreateEvent && it.isDirectory })) {
             LiteModuleRoots.schedule(project, this)
