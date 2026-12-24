@@ -5,7 +5,6 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.xml.XmlAttributeValue
-import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.formats.config.ClassName
@@ -19,9 +18,6 @@ import org.junit.runners.JUnit4
 @RunWith(JUnit4::class)
 class PluginDescriptorsTest : FmtTestCase() {
     private val foo = TestFile("src/me/x/Foo.java", "package me.x;\npublic class <def>Foo {}\nclass Second {}")
-
-    private val resolve
-        get() = MarkedResolve(myFixture)
 
     @Test
     fun `a class of another package has no target`() {

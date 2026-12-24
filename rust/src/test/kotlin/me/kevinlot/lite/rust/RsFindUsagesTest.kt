@@ -5,6 +5,7 @@ import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import me.kevinlot.lite.core.targetsAt
 import me.kevinlot.lite.core.usages
 import me.kevinlot.lite.rust.psi.RsElementTypes
 import me.kevinlot.lite.rust.psi.RsNamedElement
@@ -36,8 +37,7 @@ class RsFindUsagesTest : BasePlatformTestCase() {
         myFixture.addFileToProject("other/Cargo.toml", "[package]\nname = \"other\"")
         myFixture.addFileToProject("other/src/lib.rs", "#[macro_export] macro_rules! shout { () => {} }")
         val file = myFixture.configureFromTempProjectFile("app/src/lib.rs")
-        val ref = file.findReferenceAt(file.text.indexOf("shout")) as com.intellij.psi.PsiPolyVariantReference
-        assertEquals(listOf("util.rs"), ref.multiResolve(false).mapNotNull { it.element?.containingFile?.name })
+        assertEquals(listOf("util.rs"), targetsAt(file, file.text.indexOf("shout")).map { it.containingFile.name })
     }
 
     @Test

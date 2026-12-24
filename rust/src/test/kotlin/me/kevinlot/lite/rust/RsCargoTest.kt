@@ -2,7 +2,6 @@ package me.kevinlot.lite.rust
 
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.psi.PsiNameIdentifierOwner
-import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
@@ -14,6 +13,7 @@ import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.VfsUrl
 import me.kevinlot.lite.core.loadNow
 import me.kevinlot.lite.core.methodOf
+import me.kevinlot.lite.core.targetsAt
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.cargo.CargoWorkspace
 import me.kevinlot.lite.rust.cargo.CrateInfo
@@ -248,8 +248,7 @@ class RsCargoTest : BasePlatformTestCase() {
         myFixture.addFileToProject("app/src/handler.rs", "use my_dep::model::Thing;")
         setup("fn main() {}")
         val file = myFixture.configureFromTempProjectFile("app/src/handler.rs")
-        val ref = file.findReferenceAt(file.text.indexOf("Thing")) as PsiPolyVariantReference
-        assertTarget(ref.multiResolve(false).mapNotNull { it.element }, "registry/my-dep/src/model.rs", "Thing")
+        assertTarget(targetsAt(file, file.text.indexOf("Thing")), "registry/my-dep/src/model.rs", "Thing")
     }
 
     @Test
@@ -331,10 +330,7 @@ class RsCargoTest : BasePlatformTestCase() {
             )
         val file = myFixture.configureFromTempProjectFile("app/src/main.rs")
         if (offset < 0) return emptyList()
-        val ref = file.findReferenceAt(offset) as PsiPolyVariantReference
-        return ref
-            .multiResolve(false)
-            .mapNotNull { it.element }
+        return targetsAt(file, offset)
     }
 
     private fun workspace(metadata: String): CargoWorkspace {

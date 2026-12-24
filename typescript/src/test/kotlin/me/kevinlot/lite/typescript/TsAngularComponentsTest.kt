@@ -1,13 +1,10 @@
 package me.kevinlot.lite.typescript
 
-import com.intellij.lang.injection.InjectedLanguageManager
-import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiFile
-import com.intellij.psi.PsiNamedElement
-import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.typescript.angular.AngularAttributeReference
 import me.kevinlot.lite.typescript.angular.AngularComponents
 import me.kevinlot.lite.typescript.angular.AngularTagReference
@@ -20,6 +17,9 @@ import org.junit.runners.JUnit4
 
 @RunWith(JUnit4::class)
 class TsAngularComponentsTest : BasePlatformTestCase() {
+    private val resolve
+        get() = MarkedResolve(myFixture)
+
     private val card = """
         class Base { @Input() tone = 'plain'; }
         @Component({ selector: 'app-card, section[appCard]', template: '' })
@@ -118,13 +118,10 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
             "@Component({ selector: 'app-box', template: `<app-card [title]=\"name\" (closed)=\"done()\"></app-card>` })\n"
             + "export class BoxComponent { name = ''; done(): void {} }\n"
         )
-        val file = myFixture.configureByText("box.component.ts", source)
-        val names = { text: String ->
-            references(file, source.indexOf(text) + 1).flatMap {
-                it
-                    .multiResolve(false)
-                    .mapNotNull { r -> (r.element as? PsiNamedElement)?.name }
-            }
+
+        fun names(text: String): List<String> {
+            val marked = source.replaceFirst(text, "${text.first()}<ref>${text.drop(1)}")
+            return namesOf(TestFile("${text.filter(Char::isLetter)}.component.ts", marked))
         }
         assertEquals(listOf("CardComponent"), names("<app-card").distinct())
         assertEquals(listOf("title"), names("[title]").distinct())
@@ -310,31 +307,8 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
             .first { it.name == name && PsiTreeUtil.getParentOfType(it, TsFunction::class.java) == null }
     }
 
-    private fun references(
-        file: PsiFile,
-        at: Int,
-    ): List<PsiPolyVariantReference> {
-        val manager = InjectedLanguageManager.getInstance(project)
-        val leaves = file.viewProvider.allFiles.mapNotNull { it.findElementAt(at) } + listOfNotNull(manager.findInjectedElementAt(file, at))
-        return leaves
-            .flatMap { leaf ->
-                val offset = at -
-                    (leaf.containingFile
-                        .takeIf { manager.isInjectedFragment(it) }
-                        ?.let { manager.injectedToHost(leaf, leaf.textOffset) - leaf.textOffset } ?: 0)
-                generateSequence(leaf) { it.parent }
-                    .takeWhile { it !is PsiFile }
-                    .flatMap { e ->
-                        e
-                            .references
-                            .filter { it.rangeInElement.shiftRight(e.textRange.startOffset).containsOffset(offset) }
-                            .asSequence()
-                    }
-            }
-            .filter { it is AngularTagReference || it is AngularAttributeReference }
-            .filterIsInstance<PsiPolyVariantReference>()
-            .distinct()
-    }
+    /** The names of what `<ref>` of [file] points to in TypeScript: the platform also links a tag to itself. */
+    private fun namesOf(file: TestFile): List<String> = resolve.targets(file).filterIsInstance<TsNamedDecl>().mapNotNull { it.name }
 
     private fun sources() {
         myFixture.addFileToProject("panel.component.ts", panel)
@@ -346,12 +320,7 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
     /** The names of what `<ref>` of [html] points to, in the template of the page. */
     private fun targets(html: String): List<String> {
         sources()
-        val file = myFixture.configureByText("page.component.html", html.replace("<ref>", ""))
-        return references(file, html.indexOf("<ref>")).flatMap {
-            it
-                .multiResolve(false)
-                .mapNotNull { r -> (r.element as? PsiNamedElement)?.name }
-        }
+        return namesOf(TestFile("page.component.html", html))
     }
 
     private fun text(path: String): String = checkNotNull(psiManager.findFile(myFixture.findFileInTempDir(path))).text

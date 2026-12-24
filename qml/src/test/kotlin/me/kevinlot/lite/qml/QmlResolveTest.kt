@@ -1,6 +1,5 @@
 package me.kevinlot.lite.qml
 
-import com.intellij.psi.PsiPolyVariantReference
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.qml.psi.QmlModuleUri
 import me.kevinlot.lite.qml.resolve.QmlEnvironment
@@ -325,14 +324,7 @@ class QmlResolveTest : QmlTestCase() {
         qtFile: String,
     ) {
         if (!hasQt) return
-        var text = code.trimIndent()
-        val r = text.indexOf("<ref>")
-        text = text.removeRange(r, r + 5)
-        val file = myFixture.configureByText("Main.qml", text)
-        val ref = file.findReferenceAt(r) as? PsiPolyVariantReference ?: error("no reference at <ref>")
-        val targets = ref
-            .multiResolve(false)
-            .mapNotNull { it.element }
+        val targets = resolve.targets(TestFile("Main.qml", code))
         assertTrue(
             "resolved to ${targets.map { "${it.containingFile?.name}: ${it.text.take(60)}" }}",
             targets.any { it.containingFile?.name == qtFile },

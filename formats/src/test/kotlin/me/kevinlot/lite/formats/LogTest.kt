@@ -1,6 +1,5 @@
 package me.kevinlot.lite.formats
 
-import com.intellij.psi.PsiFile
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.formats.data.Log
 import me.kevinlot.lite.formats.data.LogTarget
@@ -169,19 +168,9 @@ class LogTest : FmtTestCase() {
         log: String,
         vararg files: TestFile,
     ): List<String> {
-        files.forEach { myFixture.addFileToProject(it.path, it.text) }
-        val file = myFixture.addFileToProject("logs/app.log", log.replace("<ref>", ""))
-        myFixture.configureFromExistingVirtualFile(file.virtualFile)
-        val at = log.indexOf("<ref>")
-        val word = generateSequence(myFixture.file.findElementAt(at)) { it.parent }
-            .takeWhile { it !is PsiFile }
-            .filterIsInstance<FmtWord>()
-            .first()
-        val refs = word
-            .references
-            .filter { it.rangeInElement.shiftRight(word.textRange.startOffset).containsOffset(at) }
-        return refs
-            .flatMap { (it as FmtReference).multiResolve(false).mapNotNull { r -> r.element as? LogTarget } }
+        return resolve
+            .targets(*files, TestFile("logs/app.log", log))
+            .filterIsInstance<LogTarget>()
             .map { "${it.containingFile.virtualFile.path.removePrefix("/src/")}:${it.line}:${it.column}" }
     }
 }

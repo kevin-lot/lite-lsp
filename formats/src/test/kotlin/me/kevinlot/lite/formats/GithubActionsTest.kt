@@ -212,8 +212,8 @@ class GithubActionsTest : FmtTestCase() {
         )
         val texts = mapOf("main" to workflow, "deploy" to deploy, "action" to action)
         val marked = texts.mapValues { (name, text) ->
-            val withRef = text.takeIf { name != "main" } ?: text.replaceFirst(ref.replace("^", ""), ref.replace("^", "<ref>"))
-            withRef.takeIf { name != defIn } ?: withRef.replaceFirst(def.replace("|", ""), def.replace("|", "<def>"))
+            val withRef = text.takeIf { name != "main" } ?: markRef(text, ref)
+            withRef.takeIf { name != defIn } ?: markDef(withRef, def)
         }
         check(*files.map { (name, path) -> TestFile(path, marked.getValue(name)) }.toTypedArray())
     }

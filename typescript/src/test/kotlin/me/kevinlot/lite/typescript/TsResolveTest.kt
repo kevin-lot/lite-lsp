@@ -1,6 +1,5 @@
 package me.kevinlot.lite.typescript
 
-import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
@@ -445,23 +444,9 @@ class TsResolveTest : TsTestCase() {
         forbidden: String,
         vararg files: TestFile,
     ) {
-        var refFile: String? = null
-        var refOffset = -1
-        for ((path, raw) in files) {
-            var text = raw.trimIndent()
-            val r = text.indexOf("<ref>")
-            if (r >= 0) {
-                refFile = path
-                refOffset = r
-                text = text.removeRange(r, r + 5)
-            }
-            myFixture.addFileToProject(path, text)
-        }
-        val file = myFixture.configureFromTempProjectFile(refFile!!)
-        val ref = file.findReferenceAt(refOffset) as? PsiPolyVariantReference ?: error("no reference at <ref>")
-        val paths = ref
-            .multiResolve(false)
-            .mapNotNull { it.element?.containingFile?.virtualFile?.path }
+        val paths = resolve
+            .targets(*files)
+            .mapNotNull { it.containingFile?.virtualFile?.path }
         assertTrue(paths.toString(), paths.none { forbidden in it })
     }
 

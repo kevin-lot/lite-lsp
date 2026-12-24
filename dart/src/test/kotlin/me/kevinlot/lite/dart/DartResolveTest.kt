@@ -1002,33 +1002,33 @@ class DartResolveTest : DartTestCase() {
 
     @Test
     fun `record literal label behind a typedef`() {
-        leads("class V {} typedef P = ({V <def>n, int m}); P make(V a) => (<ref>n: a, m: 1);")
+        one("class V {} typedef P = ({V <def>n, int m}); P make(V a) => (<ref>n: a, m: 1);")
     }
 
     @Test
     fun `record literal label of a named argument`() {
-        leads("class V {} void take({({V <def>n})? r}) {} void f(V a) { take(r: (<ref>n: a)); }")
+        one("class V {} void take({({V <def>n})? r}) {} void f(V a) { take(r: (<ref>n: a)); }")
     }
 
     @Test
-    fun `record literal label of a result`() = leads("class V {} ({V <def>n}) make(V a) => (<ref>n: a);")
+    fun `record literal label of a result`() = one("class V {} ({V <def>n}) make(V a) => (<ref>n: a);")
 
     @Test
-    fun `record literal label of a returned value`() = leads("class V {} ({V <def>n}) make(V a) { return (<ref>n: a); }")
+    fun `record literal label of a returned value`() = one("class V {} ({V <def>n}) make(V a) { return (<ref>n: a); }")
 
     @Test
-    fun `record literal label of a typed variable`() = leads("$shape void f(V a) { final ({V <def>n}) r = (<ref>n: a); }")
+    fun `record literal label of a typed variable`() = one("$shape void f(V a) { final ({V <def>n}) r = (<ref>n: a); }")
 
     @Test
     fun `record literal label of an argument`() {
-        leads("class V {} void take(int i, ({V <def>n}) r) {} void f(V a) { take(1, (<ref>n: a)); }")
+        one("class V {} void take(int i, ({V <def>n}) r) {} void f(V a) { take(1, (<ref>n: a)); }")
     }
 
     @Test
-    fun `record literal label of an assignment`() = leads("class V {} void f(V a, ({V <def>n}) r) { r = (<ref>n: a); }")
+    fun `record literal label of an assignment`() = one("class V {} void f(V a, ({V <def>n}) r) { r = (<ref>n: a); }")
 
     @Test
-    fun `record literal label of an async result`() = leads("class V {} Future<({V <def>n})> make(V a) async => (<ref>n: a);")
+    fun `record literal label of an async result`() = one("class V {} Future<({V <def>n})> make(V a) async => (<ref>n: a);")
 
     @Test
     fun `record pattern label`() = one("class V {} void f((V, {V <def>n}) r) { if (r case (_, <ref>n: final y)) {} }")
@@ -1237,17 +1237,6 @@ class DartResolveTest : DartTestCase() {
 
     @Test
     fun `written type arguments of a call`() = one("$a T make<T>() => throw 0; void f() { make<A>().<ref>m(); }")
-
-    /** The reference at `<ref>` (any kind) leads to `<def>`. */
-    private fun leads(text: String) {
-        val marked = text.replace("<def>", "")
-        myFixture.configureByText("main.dart", marked.replace("<ref>", ""))
-        val target = myFixture
-            .file
-            .findReferenceAt(marked.indexOf("<ref>"))
-            ?.resolve()
-        assertEquals(text.replace("<ref>", "").indexOf("<def>"), target?.textOffset)
-    }
 
     private fun messages(vararg files: TestFile): List<String> {
         return targets(*files)

@@ -42,7 +42,7 @@ class PubspecTest : FmtTestCase() {
     fun `asset file`() = target("assets/logo.png", "- <ref>assets/logo.png")
 
     @Test
-    fun `asset folder`() = target("assets/icons/add.svg", "- <ref>assets/icons/")
+    fun `asset folder`() = folder("assets/icons", "add.svg", "- <ref>assets/icons/")
 
     @Test
     fun `asset with flavors`() = target("assets/dev.json", "- path: <ref>assets/dev.json")
@@ -51,13 +51,13 @@ class PubspecTest : FmtTestCase() {
     fun `font asset`() = target("fonts/mono.ttf", "- asset: <ref>fonts/mono.ttf")
 
     @Test
-    fun `path dependency`() = target("packages/shapes/pubspec.yaml", "path: <ref>packages/shapes")
+    fun `path dependency`() = folder("packages/shapes", "pubspec.yaml", "path: <ref>packages/shapes")
 
     @Test
-    fun `quoted path with a comment`() = target("tools/pubspec.yaml", "path: '<ref>./tools'")
+    fun `quoted path with a comment`() = folder("tools", "pubspec.yaml", "path: '<ref>./tools'")
 
     @Test
-    fun `quoted workspace member`() = target("packages/colors/pubspec.yaml", "- \"<ref>packages/colors\"")
+    fun `quoted workspace member`() = folder("packages/colors", "pubspec.yaml", "- \"<ref>packages/colors\"")
 
     @Test
     fun `what is no path`() {
@@ -82,10 +82,20 @@ class PubspecTest : FmtTestCase() {
     }
 
     @Test
-    fun `workspace member`() = target("packages/shapes/pubspec.yaml", "- <ref>packages/shapes")
+    fun `workspace member`() = folder("packages/shapes", "pubspec.yaml", "- <ref>packages/shapes")
+
+    /** `<ref>` of [marked] points to the folder [path], which holds [file]. */
+    private fun folder(
+        path: String,
+        file: String,
+        marked: String,
+    ) = resolve.toFolder(path, TestFile("$path/$file", "x"), pubspec(marked))
+
+    /** The pubspec with [marked] in place of the same line. */
+    private fun pubspec(marked: String) = TestFile("pubspec.yaml", pubspec.replaceFirst(marked.replace("<ref>", ""), marked))
 
     private fun target(
         file: String,
         marked: String,
-    ) = check(TestFile(file, "x"), TestFile("pubspec.yaml", pubspec.replaceFirst(marked.replace("<ref>", ""), marked)))
+    ) = check(TestFile(file, "x"), pubspec(marked))
 }

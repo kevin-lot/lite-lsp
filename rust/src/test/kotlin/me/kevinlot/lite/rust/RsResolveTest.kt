@@ -6,6 +6,7 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.lang.management.ManagementFactory
 import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.targetsAt
 import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.RsPath
 import org.junit.Test
@@ -126,8 +127,7 @@ class RsResolveTest : BasePlatformTestCase() {
         myFixture.addFileToProject("src2/b.rs", "macro_rules! shout { () => {} }")
         myFixture.addFileToProject("src/lib.rs", "fn f() { shout!(); }")
         val file = myFixture.configureFromTempProjectFile("src/lib.rs")
-        val ref = file.findReferenceAt(file.text.indexOf("shout")) as PsiPolyVariantReference
-        assertEquals(listOf("a.rs"), ref.multiResolve(false).mapNotNull { it.element?.containingFile?.name })
+        assertEquals(listOf("a.rs"), targetsAt(file, file.text.indexOf("shout")).map { it.containingFile.name })
     }
 
     @Test

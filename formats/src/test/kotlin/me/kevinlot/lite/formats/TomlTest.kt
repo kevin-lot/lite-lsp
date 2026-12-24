@@ -94,7 +94,8 @@ class TomlTest : FmtTestCase() {
 
     @Test
     fun `cargo path dependency`() {
-        check(
+        resolve.toFolder(
+            "local",
             TestFile("local/Cargo.toml", "[package]\nname = \"local\"\n"),
             TestFile("api/Cargo.toml", "[dependencies]\nlocal = { path = \"<ref>../local\" }\n"),
         )
@@ -124,7 +125,8 @@ class TomlTest : FmtTestCase() {
 
     @Test
     fun `cargo workspace member path`() {
-        check(
+        resolve.toFolder(
+            "crates/api",
             TestFile("crates/api/Cargo.toml", "[package]\nname = \"api\"\n"),
             TestFile("Cargo.toml", "[workspace]\nmembers = [\"crates/*\", \"<ref>crates/api\"]\n"),
         )
@@ -197,8 +199,8 @@ class TomlTest : FmtTestCase() {
     ) = when {
         inRoot -> {
             check(
-                TestFile("Cargo.toml", root.replaceFirst(def.replace("|", ""), def.replace("|", "<def>"))),
-                TestFile("crates/api/Cargo.toml", member.replaceFirst(ref.replace("^", ""), ref.replace("^", "<ref>"))),
+                TestFile("Cargo.toml", markDef(root, def)),
+                TestFile("crates/api/Cargo.toml", markRef(member, ref)),
             )
         }
         else -> check(TestFile("crates/api/Cargo.toml", mark(member, def, ref)), TestFile("Cargo.toml", root))

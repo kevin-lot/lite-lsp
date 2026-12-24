@@ -1,8 +1,7 @@
 package me.kevinlot.lite.python
 
-import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiPolyVariantReference
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.targetsAt
 import me.kevinlot.lite.python.psi.PyFunction
 import me.kevinlot.lite.python.resolve.PyEnvironments
 import me.kevinlot.lite.python.resolve.PyProjectEnv
@@ -303,11 +302,7 @@ class PyResolveTest : PyTestCase() {
             .getInstance(project)
             .setForTests(PyProjectEnv("/src/later", emptyList()))
 
-        fun target(): List<PsiElement> {
-            return (app.findReferenceAt(app.text.lastIndexOf("run")) as PsiPolyVariantReference)
-                .multiResolve(false)
-                .mapNotNull { it.element }
-        }
+        fun target() = targetsAt(app, app.text.lastIndexOf("run"))
         assertFalse(target().any { it is PyFunction })
         myFixture.addFileToProject("later/src/lib/core.py", "def run(): pass")
         assertTrue(target().any { it is PyFunction })
@@ -318,11 +313,7 @@ class PyResolveTest : PyTestCase() {
         myFixture.addFileToProject("proj/pyproject.toml", "")
         val app = myFixture.addFileToProject("proj/app.py", "from lib.core import run\nrun()")
 
-        fun target(): List<PsiElement> {
-            return (app.findReferenceAt(app.text.lastIndexOf("run")) as PsiPolyVariantReference)
-                .multiResolve(false)
-                .mapNotNull { it.element }
-        }
+        fun target() = targetsAt(app, app.text.lastIndexOf("run"))
         assertFalse(target().any { it is PyFunction })
         myFixture.addFileToProject("proj/src/lib/core.py", "def run(): pass")
         assertTrue(target().any { it is PyFunction })

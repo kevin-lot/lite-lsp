@@ -7,6 +7,7 @@ import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.targetsAt
 import me.kevinlot.lite.kotlin.gradle.GradleProjects
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,11 +57,7 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     fun `default package source added later`() {
         val main = myFixture.addFileToProject("src/main.kt", "fun f() = shout()")
 
-        fun targets(): List<com.intellij.psi.PsiElement> {
-            return (main.findReferenceAt(main.text.indexOf("shout")) as PsiPolyVariantReference)
-                .multiResolve(false)
-                .mapNotNull { it.element }
-        }
+        fun targets() = targetsAt(main, main.text.indexOf("shout"))
         assertEmpty(targets())
         myFixture.addFileToProject("src/text.kt", "package kotlin.text\nfun shout() = 1")
         assertEquals(listOf("text.kt"), targets().map { it.containingFile.name })
@@ -109,7 +106,7 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         myFixture.addFileToProject("app/bin/main/A.kt", "class Helper")
         val code = "fun f(h: Helper) {}"
         myFixture.addFileToProject("app/bin/main/B.kt", code)
-        assertEquals(listOf("app/bin/main/A.kt"), targetsAt("app/bin/main/B.kt", code.indexOf("Helper")))
+        assertEquals(listOf("app/bin/main/A.kt"), filesAt("app/bin/main/B.kt", code.indexOf("Helper")))
     }
 
     /** No build script at all: the project is the top-level folder of the workspace holding the file. */
@@ -119,7 +116,7 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         myFixture.addFileToProject("other/src/Cards.kt", "enum class CardStrength { ACE }")
         val code = "fun f(s: CardStrength) {}"
         myFixture.addFileToProject("loose/test/Fixture.kt", code)
-        assertEquals(listOf("loose/src/Cards.kt"), targetsAt("loose/test/Fixture.kt", code.indexOf("CardStrength")))
+        assertEquals(listOf("loose/src/Cards.kt"), filesAt("loose/test/Fixture.kt", code.indexOf("CardStrength")))
     }
 
     @Test
@@ -152,11 +149,7 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         myFixture.addFileToProject("src/lib/Lib.kt", "package lib\nclass Thing")
         val main = myFixture.configureByText("Main.kt", "package app\n\nfun f(t: Thing) {}")
 
-        fun targets(): List<com.intellij.psi.PsiElement> {
-            return (main.findReferenceAt(main.text.lastIndexOf("Thing")) as PsiPolyVariantReference)
-                .multiResolve(false)
-                .mapNotNull { it.element }
-        }
+        fun targets() = targetsAt(main, main.text.lastIndexOf("Thing"))
         assertEmpty(targets())
         myFixture
             .editor
@@ -257,7 +250,7 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         myFixture.addFileToProject("kata/poker/src/main/kotlin/Cards.kt", "enum class CardStrength { ACE }")
         val code = "fun f(s: CardStrength) {}"
         myFixture.addFileToProject("poker/src/test/kotlin/Fixture.kt", code)
-        assertEquals(listOf("poker/src/main/kotlin/Cards.kt"), targetsAt("poker/src/test/kotlin/Fixture.kt", code.indexOf("CardStrength")))
+        assertEquals(listOf("poker/src/main/kotlin/Cards.kt"), filesAt("poker/src/test/kotlin/Fixture.kt", code.indexOf("CardStrength")))
     }
 
     @Test
@@ -276,7 +269,7 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         myFixture.addFileToProject("shop/web/src/main/kotlin/shop/Page.kt", code)
         assertEquals(
             listOf("shop/core/src/main/kotlin/shop/Order.kt"),
-            targetsAt("shop/web/src/main/kotlin/shop/Page.kt", code.indexOf("Order")),
+            filesAt("shop/web/src/main/kotlin/shop/Page.kt", code.indexOf("Order")),
         )
     }
 
@@ -464,12 +457,7 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         ): String? {
             var idx = -1
             repeat(nth + 1) { idx = code.indexOf(word, idx + 1) }
-            val ref = myFixture.file.findReferenceAt(idx) as PsiPolyVariantReference
-            return ref
-                .multiResolve(false)
-                .firstOrNull()
-                ?.element
-                ?.let { (it as? com.intellij.psi.PsiNamedElement)?.name }
+            return (targetsAt(myFixture.file, idx).firstOrNull() as? com.intellij.psi.PsiNamedElement)?.name
         }
         assertEquals("findHighCard", targetOf("findHighCard", 1))
         assertTrue(targetOf("getOrNull")!!.startsWith("getOrNull"))
@@ -499,7 +487,7 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `unknown argument types keep every overload`() {
         myFixture.configureByText("main.kt", "fun g(a: String) {}\nfun g(a: Int) {}\nfun f() = <caret>g(unknown())")
-        assertEquals(2, (myFixture.file.findReferenceAt(myFixture.caretOffset) as PsiPolyVariantReference).multiResolve(false).size)
+        assertEquals(2, targetsAt(myFixture.file, myFixture.caretOffset).size)
     }
 
     @Test
@@ -512,12 +500,8 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         code: String,
         expected: String,
     ) {
-        val offset = code.indexOf("<ref>")
-        myFixture.configureByText("main.kt", code.replace("<ref>", ""))
-        val ref = myFixture.file.findReferenceAt(offset) as PsiPolyVariantReference
-        val names = ref
-            .multiResolve(false)
-            .mapNotNull { it.element }
+        val names = resolve
+            .targets(TestFile("main.kt", code))
             .map {
                 when (it) {
                     is PsiMember -> "${it.containingClass?.qualifiedName ?: (it as? PsiClass)?.qualifiedName}.${it.name}"
@@ -530,21 +514,15 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     private fun one(code: String) = check(TestFile("src/main.kt", code))
 
     /** Like [one], and the reference has no other target. */
-    private fun only(code: String) {
-        one(code)
-        val ref = myFixture.file.findReferenceAt(code.trimIndent().replace("<def>", "").indexOf("<ref>")) as PsiPolyVariantReference
-        assertEquals(ref.multiResolve(false).map { it.element?.text?.take(40) }.toString(), 1, ref.multiResolve(false).size)
-    }
+    private fun only(code: String) = MarkedResolve(myFixture, single = true).check(TestFile("src/main.kt", code))
 
-    /** Targets of the reference at `<ref>` in [path] (files must already be added). */
-    private fun targetsAt(
+    /** The files that the reference at [offset] of the file at [path] leads to (the files are already added). */
+    private fun filesAt(
         path: String,
         offset: Int,
     ): List<String> {
-        return (myFixture.configureFromTempProjectFile(path).findReferenceAt(offset) as PsiPolyVariantReference)
-            .multiResolve(false)
-            .mapNotNull { it.element }
-            .map { it.containingFile.virtualFile.path.substringAfter("/src/") }
+        val file = myFixture.configureFromTempProjectFile(path)
+        return targetsAt(file, offset).map { it.containingFile.virtualFile.path.substringAfter("/src/") }
     }
 
     private fun unresolved(code: String) = resolve.none(TestFile("src/main.kt", code))
