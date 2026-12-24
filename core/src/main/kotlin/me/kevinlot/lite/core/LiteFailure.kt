@@ -11,14 +11,14 @@ sealed interface LiteFailure : Failure {
 
     /** The links of [path] lead nowhere, or in a circle. */
     data class FollowLinks(
-        val path: String,
+        val path: FilePath,
         val cause: String,
     ) : LiteFailure {
         override val message = "cannot follow the links of $path: $cause"
     }
 
     data class NoRegularFile(
-        val path: String,
+        val path: FilePath,
     ) : LiteFailure {
         override val message = "$path is not a regular file"
     }
@@ -43,7 +43,7 @@ sealed interface LiteFailure : Failure {
     }
 
     data class Read(
-        val path: String,
+        val path: FilePath,
         val cause: String,
     ) : LiteFailure {
         override val message = "cannot read $path: $cause"
@@ -57,7 +57,7 @@ sealed interface LiteFailure : Failure {
     }
 
     data class TooLarge(
-        val path: String,
+        val path: FilePath,
     ) : LiteFailure {
         override val message = "$path holds more than ${LiteFiles.MAX_BYTES} bytes"
     }

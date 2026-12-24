@@ -4,6 +4,7 @@ import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.LiteText
 import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.formats.config.Yaml
@@ -103,7 +104,7 @@ object Pointers {
                 ?.let(::listOf)
                 .orEmpty()
         }
-        val file = from.takeIf { path.isEmpty() } ?: linker.resolvePath(from, path) as? PsiFile ?: return emptyList()
+        val file = from.takeIf { path.isEmpty() } ?: linker.resolvePath(from, LinkPath(path)) as? PsiFile ?: return emptyList()
         if (pointer.isNullOrEmpty() || pointer == "/") return listOf(file)
         val found = find(file, JsonPointer("/" + pointer.removePrefix("/")))
         return listOfNotNull(found)

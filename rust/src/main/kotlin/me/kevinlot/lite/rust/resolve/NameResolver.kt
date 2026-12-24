@@ -606,7 +606,9 @@ object NameResolver {
     ): List<PsiElement> {
         val std = ModuleTree.externCrate(root, "std") ?: return emptyList()
         if (std == root) return emptyList()
-        val edition = "rust_" + ModuleTree.edition(root)
+        val edition = ModuleTree
+            .edition(root)
+            .preludeModule
         val module = moduleScope(std, "prelude", TYPES).flatMap { moduleScope(it, edition, TYPES) }
         return module.flatMap { moduleScope(it, name, ns) }
     }

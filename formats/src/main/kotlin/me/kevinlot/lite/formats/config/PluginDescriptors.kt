@@ -21,6 +21,7 @@ import com.intellij.psi.xml.XmlAttribute
 import com.intellij.psi.xml.XmlAttributeValue
 import com.intellij.psi.xml.XmlFile
 import com.intellij.util.ProcessingContext
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.formats.group
 
@@ -64,15 +65,14 @@ class DescriptorClassReference(
 class DescriptorFileReference(
     value: XmlAttributeValue,
     range: TextRange,
-    private val path: String,
+    private val path: LinkPath,
 ) : PsiPolyVariantReferenceBase<XmlAttributeValue>(
     value,
     range,
     true,
 ) {
     override fun handleElementRename(newElementName: String): PsiElement {
-        val name = path.substringAfterLast('/')
-        val last = TextRange(rangeInElement.endOffset - name.length, rangeInElement.endOffset)
+        val last = TextRange(rangeInElement.endOffset - path.name.length, rangeInElement.endOffset)
         return ElementManipulators.handleContentChange(element, last, newElementName)
     }
 
@@ -96,7 +96,7 @@ class PluginDescriptorContributor : PsiReferenceContributor() {
                     val attribute = value.parent as? XmlAttribute ?: return PsiReference.EMPTY_ARRAY
                     val text = value.value
                     val range = TextRange.from(value.valueTextRange.startOffset - value.textRange.startOffset, text.length)
-                    if (isFileAttribute(attribute)) return arrayOf(DescriptorFileReference(value, range, text))
+                    if (isFileAttribute(attribute)) return arrayOf(DescriptorFileReference(value, range, LinkPath(text)))
                     val (pkg, names) = PluginDescriptors.className(text) ?: return PsiReference.EMPTY_ARRAY
                     val reference = DescriptorClassReference(value, range, pkg, names.last())
                     return arrayOf(reference)
@@ -170,9 +170,10 @@ object PluginDescriptors {
     /** The descriptors a `href` or a `config-file` names: by path from the descriptor, else any `META-INF` file of the project. */
     fun descriptors(
         anchor: PsiFile,
-        path: String,
+        path: LinkPath,
     ): List<PsiFile> {
         val relative = path
+            .value
             .takeIf { !it.startsWith("/") }
             ?.let { anchor.originalFile.virtualFile?.parent?.findFileByRelativePath(it) }
         if (relative != null) {
@@ -181,10 +182,9 @@ object PluginDescriptors {
                 .findFile(relative)
             return listOfNotNull(file)
         }
-        val name = path.substringAfterLast('/')
-        val suffix = if (path.startsWith("/")) path else "/META-INF/$path"
+        val suffix = if (path.value.startsWith("/")) path.value else "/META-INF/$path"
         val scope = GlobalSearchScope.projectScope(anchor.project)
-        val files = FilenameIndex.getVirtualFilesByName(name, scope)
+        val files = FilenameIndex.getVirtualFilesByName(path.name, scope)
         return files
             .filter { it.path.endsWith(suffix) }
             .mapNotNull { anchor.manager.findFile(it) }

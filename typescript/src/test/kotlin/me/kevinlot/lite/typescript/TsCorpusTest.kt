@@ -8,7 +8,9 @@ import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.IndexingTestUtil
 import java.io.File
+import me.kevinlot.lite.core.LibraryRoot
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.ProjectRoot
 import me.kevinlot.lite.typescript.psi.TsReferenceExpr
 import me.kevinlot.lite.typescript.resolve.TsEnvironments
 import me.kevinlot.lite.typescript.resolve.TsProjectEnv
@@ -48,7 +50,7 @@ class TsCorpusTest : TsTestCase() {
             .refreshAndFindFileByPath(dir)
         TsEnvironments
             .getInstance(project)
-            .setForTests(TsProjectEnv("/src", emptyList(), dir))
+            .setForTests(TsProjectEnv(ProjectRoot("/src"), emptyList(), LibraryRoot(dir)))
         WriteAction.runAndWait<RuntimeException> {
             AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(
                 project,
@@ -102,11 +104,11 @@ class TsCorpusTest : TsTestCase() {
         val added = files.map { myFixture.addFileToProject("proj/" + it.relativeTo(dir).path, it.readText()) }
         val root = TsEnvironments.getInstance(project).projectRoot(added.first().virtualFile)!!
         val packages = TsEnvironments.packagesOf(dir)
-        VfsRootAccess.allowRootAccess(testRootDisposable, *packages.toTypedArray())
+        VfsRootAccess.allowRootAccess(testRootDisposable, *packages.map { it.value }.toTypedArray())
         TsEnvironments
             .getInstance(project)
-            .setForTests(TsProjectEnv(root, packages, lib))
-        val roots = (packages + listOfNotNull(lib)).mapNotNull { LocalFileSystem.getInstance().refreshAndFindFileByPath(it) }
+            .setForTests(TsProjectEnv(root, packages, lib?.let(::LibraryRoot)))
+        val roots = (packages.map { it.value } + listOfNotNull(lib)).mapNotNull { LocalFileSystem.getInstance().refreshAndFindFileByPath(it) }
         if (roots.isNotEmpty()) {
             WriteAction.runAndWait<RuntimeException> {
                 AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(project, "test", emptyList(), roots, "test")

@@ -11,6 +11,7 @@ import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.cargo.CargoWorkspace
 import me.kevinlot.lite.rust.cargo.CrateInfo
 import me.kevinlot.lite.rust.cargo.CrateName
+import me.kevinlot.lite.rust.cargo.RustEdition
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -89,7 +90,7 @@ class RsStdlibTest : BasePlatformTestCase() {
             .getFile("")!!
             .let { VfsUrl(it.url) }
         myFixture.addFileToProject("demo/src/main.rs", "")
-        val demo = CrateInfo(CrateName("demo"), root.child("demo/src/main.rs"), emptyMap(), "2021", true)
+        val demo = CrateInfo(CrateName("demo"), root.child("demo/src/main.rs"), emptyMap(), RustEdition("2021"), true)
         CargoProjects
             .getInstance(project)
             .setWorkspaceForTests(CargoWorkspace(listOf(demo), emptyList(), root.child("stdlib")))

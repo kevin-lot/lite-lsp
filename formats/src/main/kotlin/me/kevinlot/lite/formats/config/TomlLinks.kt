@@ -3,6 +3,7 @@ package me.kevinlot.lite.formats.config
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
@@ -72,7 +73,7 @@ internal object TomlLinks : Linker() {
             if (!file && !member) continue
             paths += texts(entry.value)
                 .filter { it.text.isNotEmpty() && !GLOB.containsMatchIn(it.text) }
-                .map { PathLink(it.range, it.text) }
+                .map { PathLink(it.range, LinkPath(it.text)) }
         }
         return Links(decls.values.toList(), refs.values.toList(), paths)
     }

@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats.config
 
 import com.intellij.openapi.util.TextRange
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Format
 import me.kevinlot.lite.formats.FormatId
@@ -45,7 +46,7 @@ object Ignore : Format(
                             .replace("\\", "")
                         if (path.isEmpty()) return@mapNotNull null
                         val start = g.range.first + (pattern.length - pattern.trimStart('/').length)
-                        PathLink(TextRange(start, start + pattern.trim('/').length), path)
+                        PathLink(TextRange(start, start + pattern.trim('/').length), LinkPath(path))
                     }
                     .toList(),
             )

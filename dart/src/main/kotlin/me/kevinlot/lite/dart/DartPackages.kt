@@ -13,6 +13,8 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import java.io.File
+import me.kevinlot.lite.core.FilePath
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteText
 import me.kevinlot.lite.core.Outcome
@@ -71,10 +73,14 @@ class DartPackages(
 
         fun packageFile(
             context: PsiFile,
-            path: String,
+            path: LinkPath,
         ): VirtualFile? {
-            val name = path.substringBefore('/')
-            val inside = path.substringAfter('/', "")
+            val name = path
+                .value
+                .substringBefore('/')
+            val inside = path
+                .value
+                .substringAfter('/', "")
             return of(context)
                 .packages[name]
                 ?.findFileByRelativePath(inside)
@@ -151,7 +157,9 @@ class DartPackages(
 
         /** Without Flutter: the SDK of `DART_SDK`, else the one the `dart` of the `PATH` belongs to. */
         private fun sdkFromPath(config: VirtualFile): VirtualFile? {
-            val home = System.getenv("DART_SDK")
+            val home = System
+                .getenv("DART_SDK")
+                ?.let(::FilePath)
                 ?: System.getenv("PATH")
                     .orEmpty()
                     .split(File.pathSeparator)
@@ -161,15 +169,15 @@ class DartPackages(
                 ?: return null
             return config
                 .fileSystem
-                .findFileByPath(home)
+                .findFileByPath(home.value)
                 ?.takeIf { it.findFileByRelativePath("lib/core/core.dart") != null }
         }
 
         /** The SDK whose `bin/dart` the links of [dart] lead to. */
-        private fun sdkOf(dart: File): String? {
+        private fun sdkOf(dart: File): FilePath? {
             return when (val real = LiteFiles.canonical(dart)) {
                 is Outcome.Err -> null
-                is Outcome.Ok -> real.value.parentFile?.parentFile?.path
+                is Outcome.Ok -> real.value.parentFile?.parentFile?.let { FilePath(it.path) }
             }
         }
 

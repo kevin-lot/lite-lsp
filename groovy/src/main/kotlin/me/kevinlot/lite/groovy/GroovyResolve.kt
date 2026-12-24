@@ -142,7 +142,7 @@ object GroovyProject {
         val vf = file.originalFile.virtualFile ?: return null
         return LAYOUT
             .rootOf(file.project, vf)
-            ?.let(vf.fileSystem::findFileByPath)
+            ?.let { vf.fileSystem.findFileByPath(it.value) }
     }
 
     fun scopeOf(e: PsiElement): GlobalSearchScope = LAYOUT.scopeOf(e, SCOPE)

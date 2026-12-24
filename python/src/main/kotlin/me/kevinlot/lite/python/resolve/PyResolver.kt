@@ -16,6 +16,7 @@ import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.FilePath
 import me.kevinlot.lite.core.LibraryOracle
 import me.kevinlot.lite.core.LiteCache
 import me.kevinlot.lite.core.LiteReference
@@ -296,9 +297,9 @@ object PyResolver {
     }
 
     private fun dirOf(
-        path: String,
+        path: FilePath,
         hint: VirtualFile?,
-    ): VirtualFile? = hint?.fileSystem?.findFileByPath(path) ?: LocalFileSystem.getInstance().findFileByPath(path)
+    ): VirtualFile? = hint?.fileSystem?.findFileByPath(path.value) ?: LocalFileSystem.getInstance().findFileByPath(path.value)
 
     private fun doResolve(ref: PyReferenceExpr): List<PsiElement> {
         val name = ref.referencedName ?: return emptyList()

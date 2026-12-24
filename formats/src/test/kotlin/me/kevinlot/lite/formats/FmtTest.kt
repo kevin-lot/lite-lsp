@@ -297,7 +297,7 @@ class FmtTest : FmtTestCase() {
     @Test
     fun `codeowners globs are not paths`() {
         val file = myFixture.configureByText("CODEOWNERS", owners)
-        assertEquals(listOf("deploy", "src/main.rs", "docs/guide.md"), Fmt.links(file).paths.map { it.path })
+        assertEquals(listOf("deploy", "src/main.rs", "docs/guide.md"), Fmt.links(file).paths.map { it.path.value })
     }
 
     @Test

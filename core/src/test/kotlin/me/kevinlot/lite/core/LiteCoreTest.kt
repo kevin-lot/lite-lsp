@@ -84,8 +84,8 @@ class LiteCoreTest : BasePlatformTestCase() {
             .RandomAccessFile(huge, "rw")
             .use { it.setLength(LiteFiles.MAX_BYTES + 1) }
         assertEquals(Outcome.Ok("{}"), LiteFiles.readText(small))
-        assertEquals(Outcome.Err(LiteFailure.TooLarge(huge.path)), LiteFiles.readText(huge))
-        assertEquals(Outcome.Err(LiteFailure.NoRegularFile(dir.path)), LiteFiles.readText(dir))
+        assertEquals(Outcome.Err(LiteFailure.TooLarge(FilePath(huge.path))), LiteFiles.readText(huge))
+        assertEquals(Outcome.Err(LiteFailure.NoRegularFile(FilePath(dir.path))), LiteFiles.readText(dir))
     }
 
     @Test
@@ -349,9 +349,9 @@ class LiteCoreTest : BasePlatformTestCase() {
         file("ws/sub/module.toml")
         file("ws/inner/root.toml")
         val inner = file("ws/inner/b.txt")
-        assertEquals("/src/ws", layout.rootOf(project, file("ws/sub/deep/a.txt")))
-        assertEquals("/src/ws/inner", layout.rootOf(project, inner))
-        assertEquals("/src/ws/inner", layout.rootOf(project, inner.parent))
+        assertEquals(ProjectRoot("/src/ws"), layout.rootOf(project, file("ws/sub/deep/a.txt")))
+        assertEquals(ProjectRoot("/src/ws/inner"), layout.rootOf(project, inner))
+        assertEquals(ProjectRoot("/src/ws/inner"), layout.rootOf(project, inner.parent))
         assertNull(layout.rootOf(project, null))
     }
 
@@ -361,14 +361,14 @@ class LiteCoreTest : BasePlatformTestCase() {
         myFixture
             .tempDirFixture
             .findOrCreateDir("repo/.git")
-        assertEquals("/src/mod", layout.rootOf(project, file("mod/deep/a.txt")))
-        assertEquals("/src/marked", layout.rootOf(project, file("marked/src/pkg/src/b.txt")))
-        assertEquals("/src/repo", layout.rootOf(project, file("repo/lib/c.txt")))
+        assertEquals(ProjectRoot("/src/mod"), layout.rootOf(project, file("mod/deep/a.txt")))
+        assertEquals(ProjectRoot("/src/marked"), layout.rootOf(project, file("marked/src/pkg/src/b.txt")))
+        assertEquals(ProjectRoot("/src/repo"), layout.rootOf(project, file("repo/lib/c.txt")))
         myFixture
             .tempDirFixture
             .createFile("tree/.git")
-        assertEquals("/src/tree", layout.rootOf(project, file("tree/lib/e.txt")))
-        assertEquals("/src", layout.rootOf(project, file("plain/d.txt")))
+        assertEquals(ProjectRoot("/src/tree"), layout.rootOf(project, file("tree/lib/e.txt")))
+        assertEquals(ProjectRoot("/src"), layout.rootOf(project, file("plain/d.txt")))
     }
 
     @Test

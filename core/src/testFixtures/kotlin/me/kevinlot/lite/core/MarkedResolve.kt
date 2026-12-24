@@ -15,14 +15,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 
 /**
- * Resolve tests with markers: `<ref>` marks the reference, `<def>` the name it resolves to. [fixture] opens the `<ref>` file. [single]: the
- * reference has one target, else `<def>` is one of them. [parses]: the `<ref>` file has no syntax error. [nameStart]: where the name of a
- * declaration starts, when its element holds more than the name (quotes); null for the start of its name identifier.
+ * Resolve tests with markers: `<ref>` marks the reference, `<def>` the name it resolves to.
+ * [fixture] opens the `<ref>` file.
  */
 class MarkedResolve(
     private val fixture: CodeInsightTestFixture,
+    /** The reference has one target, else `<def>` is one of them. */
     private val single: Boolean = false,
+    /** The `<ref>` file has no syntax error. */
     private val parses: Boolean = false,
+    /** Where the name starts in a declaration that holds more than it (quotes); null for the start of its name identifier. */
     private val nameStart: (PsiElement) -> Int? = { null },
 ) {
     private companion object {
@@ -100,7 +102,9 @@ class MarkedResolve(
         val start = nameStart(declaration)
             ?: (declaration as? PsiNameIdentifierOwner)?.nameIdentifier?.textOffset
             ?: declaration.textOffset
-        return InjectedLanguageManager.getInstance(fixture.project).injectedToHost(declaration, start)
+        return InjectedLanguageManager
+            .getInstance(fixture.project)
+            .injectedToHost(declaration, start)
     }
 
     /** The references that cover `<ref>` in its file, else in the code injected there. */

@@ -64,7 +64,7 @@ class PubspecTest : FmtTestCase() {
         val paths = Fmt
             .links(myFixture.configureByText("pubspec.yaml", pubspec.trimIndent()))
             .paths
-            .map { it.path }
+            .map { it.path.value }
         assertEquals(
             listOf(
                 "packages/shapes",

@@ -7,6 +7,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.CachedValue
 import me.kevinlot.lite.core.ProjectLayout
+import me.kevinlot.lite.core.ProjectRoot
 
 /** Kotlin's project boundaries ([ProjectLayout]): Gradle settings (multi-module), else build script. */
 object KtProjectScope {
@@ -22,5 +23,5 @@ object KtProjectScope {
     fun rootOf(
         project: Project,
         file: VirtualFile?,
-    ): String? = LAYOUT.rootOf(project, file)
+    ): ProjectRoot? = LAYOUT.rootOf(project, file)
 }

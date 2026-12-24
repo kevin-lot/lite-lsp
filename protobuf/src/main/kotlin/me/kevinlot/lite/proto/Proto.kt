@@ -27,6 +27,7 @@ import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
 import javax.swing.Icon
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.LiteFile
 import me.kevinlot.lite.core.LiteFileType
 import me.kevinlot.lite.core.LiteParserDefinition
@@ -96,8 +97,8 @@ class PbImportName(
 ) : ASTWrapperPsiElement(
     node,
 ) {
-    val path: String
-        get() = text.trim().trim('"', '\'')
+    val path: LinkPath
+        get() = LinkPath(text.trim().trim('"', '\''))
 
     override fun getReference(): PsiReference = PbImportReference(this)
 }
@@ -247,7 +248,7 @@ object PbResolver {
     /** Imports are relative to a proto root: the file's folder or one of its parents, up to the content root. */
     fun importedFile(
         from: PsiFile,
-        path: String,
+        path: LinkPath,
     ): PsiFile? {
         val vf = from.originalFile.virtualFile ?: return null
         val psiManager = PsiManager.getInstance(from.project)
@@ -257,7 +258,7 @@ object PbResolver {
         var dir = vf.parent
         while (dir != null) {
             dir
-                .findFileByRelativePath(path)
+                .findFileByRelativePath(path.value)
                 ?.let { return psiManager.findFile(it) }
             if (dir == root) break
             dir = dir.parent

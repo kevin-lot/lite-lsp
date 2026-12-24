@@ -1,5 +1,6 @@
 package me.kevinlot.lite.qml
 
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.parses
 import me.kevinlot.lite.qml.resolve.QmlDirs
 import org.junit.Test
@@ -96,10 +97,13 @@ class QmlParserTest : QmlTestCase() {
             """
             .trimIndent()
         val qmldir = QmlDirs.read(myFixture.tempDirFixture.createFile("Listed/qmldir", text).parent) ?: error("no qmldir")
-        assertEquals(mapOf("Theme" to "Theme.qml", "Helper" to "Helper.qml", "Square" to "Square2.qml", "Util" to "util.js"), qmldir.types)
+        assertEquals(
+            mapOf("Theme" to "Theme.qml", "Helper" to "Helper.qml", "Square" to "Square2.qml", "Util" to "util.js"),
+            qmldir.types.mapValues { it.value.value },
+        )
         assertEquals(setOf("Theme"), qmldir.singletons)
         assertEquals(listOf("Base", "Listed.Basic"), qmldir.imports.map { it.value })
-        assertEquals(listOf("plugins.qmltypes"), qmldir.typeInfo)
+        assertEquals(listOf(LinkPath("plugins.qmltypes")), qmldir.typeInfo)
         assertNull(QmlDirs.read(myFixture.tempDirFixture.findOrCreateDir("Unlisted")))
     }
 }

@@ -1,5 +1,8 @@
 package me.kevinlot.lite.python
 
+import me.kevinlot.lite.core.FilePath
+import me.kevinlot.lite.core.LibraryRoot
+import me.kevinlot.lite.core.ProjectRoot
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.targetsAt
 import me.kevinlot.lite.python.psi.PyFunction
@@ -135,8 +138,8 @@ class PyResolveTest : PyTestCase() {
             .addFileToProject("lib/tests/test_shapes.py", "")
             .virtualFile
         val envs = PyEnvironments.getInstance(project)
-        assertEquals("/src/lib", envs.projectRoot(file))
-        assertEquals(listOf("/src/lib", "/src/lib/src"), envs.rootsFor(file))
+        assertEquals(ProjectRoot("/src/lib"), envs.projectRoot(file))
+        assertEquals(listOf(FilePath("/src/lib"), FilePath("/src/lib/src")), envs.rootsFor(file))
         assertEmpty(envs.rootsFor(null))
     }
 
@@ -238,7 +241,7 @@ class PyResolveTest : PyTestCase() {
     fun `project sources win over site packages`() {
         PyEnvironments
             .getInstance(project)
-            .setForTests(PyProjectEnv("/src/first", listOf("/src/first/.venv/site-packages")))
+            .setForTests(PyProjectEnv(ProjectRoot("/src/first"), listOf(LibraryRoot("/src/first/.venv/site-packages"))))
         check(
             TestFile("first/pyproject.toml", ""),
             TestFile("first/.venv/site-packages/shapes.py", "def area(): pass"),
@@ -275,13 +278,13 @@ class PyResolveTest : PyTestCase() {
     fun `site packages of the environment`() {
         PyEnvironments
             .getInstance(project)
-            .setForTests(PyProjectEnv("/src/app", listOf("/src/app/.venv/site-packages")))
+            .setForTests(PyProjectEnv(ProjectRoot("/src/app"), listOf(LibraryRoot("/src/app/.venv/site-packages"))))
         check(
             TestFile("app/pyproject.toml", ""),
             TestFile("app/.venv/site-packages/shapes/__init__.py", "def <def>area(): pass"),
             TestFile("app/main.py", "from shapes import area\n<ref>area()"),
         )
-        assertTrue("/src/app/.venv/site-packages" in PyEnvironments.getInstance(project).libraryPaths())
+        assertTrue(LibraryRoot("/src/app/.venv/site-packages") in PyEnvironments.getInstance(project).libraryPaths())
     }
 
     @Test
@@ -300,7 +303,7 @@ class PyResolveTest : PyTestCase() {
         val app = myFixture.addFileToProject("later/app.py", "from lib.core import run\nrun()")
         PyEnvironments
             .getInstance(project)
-            .setForTests(PyProjectEnv("/src/later", emptyList()))
+            .setForTests(PyProjectEnv(ProjectRoot("/src/later"), emptyList()))
 
         fun target() = targetsAt(app, app.text.lastIndexOf("run"))
         assertFalse(target().any { it is PyFunction })

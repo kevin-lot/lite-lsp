@@ -199,10 +199,7 @@ class TomlTest : FmtTestCase() {
         inRoot: Boolean = true,
     ) = when {
         inRoot -> {
-            check(
-                TestFile("Cargo.toml", markDef(root, def)),
-                TestFile("crates/api/Cargo.toml", markRef(member, ref)),
-            )
+            check(TestFile("Cargo.toml", markDef(root, def)), TestFile("crates/api/Cargo.toml", markRef(member, ref)))
         }
         else -> check(TestFile("crates/api/Cargo.toml", mark(member, def, ref)), TestFile("Cargo.toml", root))
     }

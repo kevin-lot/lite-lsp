@@ -18,7 +18,7 @@ class BuildManifestsTest : BasePlatformTestCase() {
             .addFileToProject("p/build.txt", "")
             .virtualFile
         val folder = manifest.parent
-        val path = folder.path
+        val path = FilePath(folder.path)
         WriteAction.runAndWait<RuntimeException> { folder.delete(this) }
         assertEquals(listOf(path), recorder.removed)
     }
@@ -85,17 +85,17 @@ class BuildManifestsTest : BasePlatformTestCase() {
     private class Recorder : LiteEnvironment {
         val opened = mutableListOf<String>()
         val reloaded = mutableListOf<String>()
-        val removed = mutableListOf<String>()
+        val removed = mutableListOf<FilePath>()
 
         override fun ensureLoadedFor(file: VirtualFile) {
             opened += file.name
         }
 
-        override fun reload(changed: Collection<String>) {
-            reloaded += changed.map { it.substringAfterLast('/') }
+        override fun reload(changed: Collection<FilePath>) {
+            reloaded += changed.map { it.name }
         }
 
-        override fun removed(folders: Collection<String>) {
+        override fun removed(folders: Collection<FilePath>) {
             removed += folders
         }
     }

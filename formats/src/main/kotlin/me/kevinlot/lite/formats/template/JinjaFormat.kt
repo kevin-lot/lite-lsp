@@ -20,6 +20,7 @@ import java.util.TreeMap
 import java.util.regex.Matcher
 import java.util.regex.Pattern
 import me.kevinlot.lite.core.BlockComment
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -310,7 +311,7 @@ object JinjaLinker : Linker() {
         }
         return Links(
             decls = firsts.map { Decl(it.range, it.key) } + macros.map { (range, name) -> Decl(range, LinkKey("macro:$name")) },
-            paths = tags.mapNotNull { tag -> tag.path?.let { PathLink(range(tag.tag.body.first, it.range), it.value) } },
+            paths = tags.mapNotNull { tag -> tag.path?.let { PathLink(range(tag.tag.body.first, it.range), LinkPath(it.value)) } },
             refs = (
                 (ordered.filterNot { it in firsts } + inherited).map { Ref(it.range, listOf(it.key)) }
                 + imports.map { Ref(it.name.range, listOf(LinkKey("macro:${it.name.text}"), LinkKey("var:${it.name.text}"))) }
@@ -328,16 +329,14 @@ object JinjaLinker : Linker() {
     /** Beside the template, else the nearest project file whose path ends like the name (the loader's root is not known). */
     override fun resolvePath(
         file: PsiFile,
-        path: String,
+        path: LinkPath,
     ): PsiFileSystemItem? {
         super.resolvePath(file, path)?.let { return it }
         val origin = file.originalFile.virtualFile?.path ?: return null
-        val folder = path.substringBeforeLast('/', "")
-        val fileName = path.substringAfterLast('/')
         val scope = GlobalSearchScope.projectScope(file.project)
         return FilenameIndex
-            .getVirtualFilesByName(fileName, scope)
-            .filter { !it.isDirectory && (folder.isEmpty() || it.parent?.path.orEmpty().endsWith("/$folder")) }
+            .getVirtualFilesByName(path.name, scope)
+            .filter { !it.isDirectory && (path.folder.isEmpty() || it.parent?.path.orEmpty().endsWith("/${path.folder}")) }
             .sortedBy { it.path }
             .maxByOrNull { it.path.commonPrefixWith(origin).length }
             ?.let { PsiManager.getInstance(file.project).findFile(it) }
@@ -392,7 +391,7 @@ object JinjaLinker : Linker() {
             .firstOrNull { it.statement == "extends" }
             ?.path
             ?: return null
-        return resolvePath(file, path.value) as? PsiFile
+        return resolvePath(file, LinkPath(path.value)) as? PsiFile
     }
 
     private fun imported(tag: Tag): List<Imported> {
@@ -439,7 +438,7 @@ object JinjaLinker : Linker() {
         file: PsiFile,
         member: String,
     ): List<PsiElement>? {
-        val templatePath = member.substringAfter('@')
+        val templatePath = LinkPath(member.substringAfter('@'))
         val template = resolvePath(file, templatePath) as? PsiFile ?: return null
         val name = member.substringBefore('@')
         return listOf(LinkKey("macro:$name"), LinkKey("var:$name")).firstNotNullOfOrNull { declarationsIn(listOf(template), it) }

@@ -45,7 +45,7 @@ object TsConfigs {
         var dir = file.parent
         while (dir != null) {
             (dir.findChild("tsconfig.json") ?: dir.findChild("jsconfig.json"))?.let { return parse(it) }
-            if (root == null || dir.path == root) return null
+            if (root == null || dir.path == root.value) return null
             dir = dir.parent
         }
         return null
@@ -232,7 +232,7 @@ object TsModules {
                 ?.takeIf { it.isDirectory }
                 ?.let { pkg -> packageFile(pkg, sub)?.let { return it } }
             if (js != null) return js
-            if (root == null || d.path == root) break
+            if (root == null || d.path == root.value) break
             d = d.parent
         }
         return null

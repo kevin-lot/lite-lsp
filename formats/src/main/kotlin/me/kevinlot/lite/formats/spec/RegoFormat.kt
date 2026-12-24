@@ -12,6 +12,7 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.PsiSearchHelper
 import com.intellij.psi.search.UsageSearchContext
 import java.util.concurrent.ConcurrentHashMap
+import me.kevinlot.lite.core.ModificationStamp
 import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.formats.Cat
@@ -383,16 +384,16 @@ object RegoPackages {
         val known = project.getUserData(CACHE)
             ?: ConcurrentHashMap<VirtualFile, Read>().also { project.putUserData(CACHE, it) }
         known[file]
-            ?.takeIf { it.stamp == file.modificationStamp }
+            ?.takeIf { it.stamp == ModificationStamp.of(file) }
             ?.let { return it.pkg }
         val pkg = Rego.packageOf(LoadTextUtil.loadText(file))
-        known[file] = Read(file.modificationStamp, pkg)
+        known[file] = Read(ModificationStamp.of(file), pkg)
         return pkg
     }
 
     /** The package of a file when its modification stamp was [stamp]. */
     private data class Read(
-        val stamp: Long,
+        val stamp: ModificationStamp,
         val pkg: PackageName,
     )
 }

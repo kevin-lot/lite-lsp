@@ -18,13 +18,13 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.lua.LuaElementTypes as E
 import me.kevinlot.lite.lua.LuaTokens as T
 
 /** `require("a.b")` → `a/b.lua` or `a/b/init.lua` under the project's Lua roots; `dofile`/`loadfile` → a path. */
 object LuaRequire {
-    private val CALLS = mapOf("require" to true, "dofile" to false, "loadfile" to false)
     private val ROOT_FOLDERS = listOf("lua", "src", "lib")
 
     private val REQUIRED = Key.create<CachedValue<List<PsiFile>>>("lite.lua.required")
@@ -33,12 +33,17 @@ object LuaRequire {
         val call = literal.parent?.parent as? LuaCall ?: return null
         if (call.argList != literal.parent || call.args.firstOrNull() != literal) return null
         val callee = call.callee as? LuaNameRef ?: return null
-        val dotted = CALLS[callee.name] ?: return null
         val value = literal
             .stringValue
             ?.takeIf { it.isNotEmpty() }
             ?: return null
-        return LuaRequireReference(literal, value, dotted)
+        val required = when (callee.name) {
+            "dofile",
+            "loadfile" -> LuaRequired.File(LinkPath(value))
+            "require" -> LuaRequired.Module(LuaModuleName(value))
+            else -> return null
+        }
+        return LuaRequireReference(literal, required)
     }
 
     fun requiredFiles(file: PsiFile): List<PsiFile> {
@@ -57,14 +62,12 @@ object LuaRequire {
 
     fun target(
         from: PsiFile,
-        module: String,
-        dotted: Boolean,
+        required: LuaRequired,
     ): PsiFile? {
         val manager = PsiManager.getInstance(from.project)
-        val candidates = candidates(module, dotted)
         for (root in roots(from)) {
-            for (candidate in candidates) {
-                val file = root.findFileByRelativePath(candidate) ?: continue
+            for (path in required.files) {
+                val file = root.findFileByRelativePath(path.value) ?: continue
                 if (file.isDirectory) continue
                 manager
                     .findFile(file)
@@ -72,15 +75,6 @@ object LuaRequire {
             }
         }
         return null
-    }
-
-    private fun candidates(
-        module: String,
-        dotted: Boolean,
-    ): List<String> {
-        if (!dotted) return listOf(module)
-        val path = module.replace('.', '/')
-        return listOf("$path.lua", "$path/init.lua")
     }
 
     /** Folders a module name is searched from: the content root (and its `lua/`, `src/`), then the file's folders. */
@@ -342,8 +336,9 @@ object LuaResolve {
             when (callee.name) {
                 "require" -> {
                     val module = (call.args.firstOrNull() as? LuaLiteral)?.stringValue ?: return emptyList()
+                    val required = LuaRequired.Module(LuaModuleName(module))
                     return LuaRequire
-                        .target(call.containingFile, module, true)
+                        .target(call.containingFile, required)
                         ?.let(::moduleType)
                         .orEmpty()
                 }

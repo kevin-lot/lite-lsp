@@ -48,6 +48,13 @@ class LuaParserTest : LuaTestCase() {
     }
 
     @Test
+    fun `an unfinished closure does not take the next line`() {
+        val file = broken("local a = function\nprint(1)\nlocal b = 2")
+        assertEquals("[a, b]", names(file))
+        assertEquals(3, file.children.filterIsInstance<LuaElement>().size)
+    }
+
+    @Test
     fun `deep nesting is an error, not a stack overflow`() {
         val openers = listOf(
             "(",
@@ -70,13 +77,6 @@ class LuaParserTest : LuaTestCase() {
         for (open in listOf("do ", "while a do ", "if a then ", "repeat ", "function f() ", "for i = 1, 2 do ")) {
             assertTrue(open, "after" in names(broken(open.repeat(5_000) + "\nlocal after")))
         }
-    }
-
-    @Test
-    fun `an unfinished closure does not take the next line`() {
-        val file = broken("local a = function\nprint(1)\nlocal b = 2")
-        assertEquals("[a, b]", names(file))
-        assertEquals(3, file.children.filterIsInstance<LuaElement>().size)
     }
 
     @Test

@@ -36,7 +36,8 @@ class ScalaRenameTest : ScalaTestCase() {
             "of",
             TestFile(
                 "Urls.scala",
-                "class Urls(env: String)\nobject Urls {\n  def <caret>apply(env: String): Urls = new Urls(env)\n  val a = Urls(\"dev\")\n"
+                "class Urls(env: String)\nobject Urls {\n  def <caret>apply(env: String): Urls = new Urls(env)\n  val a = "
+                + "Urls(\"dev\")\n"
                 + "  val b = Urls.<ref>apply(\"dev\")\n}\n",
             ),
         )
@@ -93,7 +94,8 @@ class ScalaRenameTest : ScalaTestCase() {
             "release",
             TestFile(
                 "Main.scala",
-                "import com.acme.Deployer\nobject Main {\n  val d = new Deployer\n  d.<ref>deploy(\"prod\")\n  d <ref>deploy \"dev\"\n}\n",
+                "import com.acme.Deployer\nobject Main {\n  val d = new Deployer\n  d.<ref>deploy(\"prod\")\n  d <ref>deploy \"dev\"\n"
+                + "}\n",
             ),
             TestFile(
                 "Deployer.scala",

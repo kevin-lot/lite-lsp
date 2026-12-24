@@ -26,23 +26,24 @@ data class ProjectLayout(
     fun rootOf(
         project: Project,
         file: VirtualFile?,
-    ): String? {
+    ): ProjectRoot? {
         file ?: return null
         if (file.fileSystem is JarFileSystem) return null
         val bound = ProjectFileIndex
             .getInstance(project)
             .getContentRootForFile(file)
-            ?.path
+            ?.let { FilePath(it.path) }
         val start = file.takeIf { it.isDirectory } ?: file.parent
         val dirs = generateSequence(start) { it.parent }
-            .takeWhile { bound == null || it.path == bound || it.path.startsWith("$bound/") }
+            .takeWhile { bound == null || FilePath(it.path) == bound || FilePath(it.path).isBelow(bound) }
             .toList()
         val root = dirs.firstOrNull { dir -> rootManifests.any { dir.findChild(it) != null } }
         val module = dirs.firstOrNull { dir -> moduleManifests.any { dir.findChild(it) != null } }
         val marked = dirs.lastOrNull { dir ->
-            dir.path != bound && (dir.findChild("src")?.isDirectory == true || dir.findChild(".git") != null)
+            FilePath(dir.path) != bound && (dir.findChild("src")?.isDirectory == true || dir.findChild(".git") != null)
         }
-        return (root ?: module ?: marked)?.path ?: bound
+        val path = (root ?: module ?: marked)?.path ?: bound?.value
+        return path?.let(::ProjectRoot)
     }
 
     /**
@@ -73,8 +74,8 @@ data class ProjectLayout(
 class LiteProjectScope
 private constructor(
     project: Project,
-    private val root: String?,
-    private val ownOutput: String?,
+    private val root: ProjectRoot?,
+    private val ownOutput: FilePath?,
     private val outputs: Set<String>,
     private val extraLibrary: (VirtualFile) -> Boolean,
 ) : GlobalSearchScope(
@@ -88,23 +89,27 @@ private constructor(
             extraLibrary: (VirtualFile) -> Boolean = { false },
         ): LiteProjectScope {
             val root = layout.rootOf(project, file)
-            val ownOutput = ownOutput(root, file?.path, layout.outputDirs)
+            val ownOutput = ownOutput(root, file?.let { FilePath(it.path) }, layout.outputDirs)
             return LiteProjectScope(project, root, ownOutput, layout.outputDirs, extraLibrary)
         }
 
         /** The output dir of [root] that [path] is in, when it is below one. */
         private fun ownOutput(
-            root: String?,
-            path: String?,
+            root: ProjectRoot?,
+            path: FilePath?,
             outputDirs: Set<String>,
-        ): String? {
-            if (root == null || path == null || !path.startsWith("$root/")) return null
+        ): FilePath? {
+            if (root == null || path == null || !root.contains(path)) return null
             val segments = path
-                .substring(root.length + 1)
+                .value
+                .substring(root.value.length + 1)
                 .split('/')
             val i = segments.indexOfFirst { it in outputDirs }
             if (i < 0 || i >= segments.size - 1) return null
-            return root + "/" + segments.take(i + 1).joinToString("/")
+            val folder = segments
+                .take(i + 1)
+                .joinToString("/")
+            return FilePath("$root/$folder")
         }
     }
 
@@ -113,12 +118,13 @@ private constructor(
     override fun contains(file: VirtualFile): Boolean {
         if (file.fileSystem is JarFileSystem || index.isInLibrary(file) || extraLibrary(file)) return true
         val base = root ?: return true
-        val path = file.path
-        if (path != base && !path.startsWith("$base/")) return false
+        val path = FilePath(file.path)
+        if (path.value != base.value && !base.contains(path)) return false
         // A file opened inside an output dir still sees its siblings there.
-        if (ownOutput != null && path.startsWith("$ownOutput/")) return true
+        if (ownOutput != null && path.isBelow(ownOutput)) return true
         return path
-            .substring(base.length)
+            .value
+            .substring(base.value.length)
             .split('/')
             .none { it in outputs }
     }

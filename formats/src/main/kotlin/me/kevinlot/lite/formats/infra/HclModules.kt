@@ -6,6 +6,7 @@ import com.google.gson.JsonPrimitive
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.Outcome
 
@@ -54,7 +55,7 @@ fun includedFiles(file: VirtualFile): List<VirtualFile> {
         .mapNotNull { findHclPath(expression = it, followIncludes = false, fromFile = file) }
 }
 
-fun isRemoteHclSource(path: String): Boolean = REMOTE_SOURCE.containsMatchIn(path)
+fun isRemoteHclSource(path: LinkPath): Boolean = REMOTE_SOURCE.containsMatchIn(path.value)
 
 // The directory a `module "name"` block points to: a local path, else what `terraform init` downloaded.
 fun moduleDir(
@@ -66,14 +67,14 @@ fun moduleDir(
         .stringValue(block = block, name = "source")
         ?.let { QUOTED.find(it)?.groupValues?.get(1) }
         ?: return null
-    val local = resolveHclLiteralPath(fromFile = file, path = source)?.takeIf { it.isDirectory }
+    val local = resolveHclLiteralPath(fromFile = file, path = LinkPath(source))?.takeIf { it.isDirectory }
     return local ?: downloadedModuleDir(file = file, name = block.labels.lastOrNull()?.text ?: return null)
 }
 
 // Terragrunt's directory functions are replaced by what they return; `//` only marks the module root inside a source.
 fun resolveHclLiteralPath(
     fromFile: VirtualFile,
-    path: String,
+    path: LinkPath,
 ): VirtualFile? = findHclLiteralPath(followIncludes = true, fromFile = fromFile, path = path)
 
 // `find_in_parent_folders("root.hcl")` walks up from the parent directory; anything else is a path next to the file.
@@ -94,7 +95,7 @@ fun terragruntSourceDir(file: VirtualFile): VirtualFile? {
             .filter { it.type == "terraform" }
             .mapNotNull { parsed.stringValue(block = it, name = "source") }
             .mapNotNull { QUOTED.find(it)?.groupValues?.get(1) }
-            .firstNotNullOfOrNull { resolveHclLiteralPath(fromFile = file, path = it)?.takeIf { dir -> dir.isDirectory } }
+            .firstNotNullOfOrNull { resolveHclLiteralPath(fromFile = file, path = LinkPath(it))?.takeIf { dir -> dir.isDirectory } }
     }
 }
 
@@ -107,7 +108,7 @@ private fun downloadedModuleDir(
             val manifest = dir.findFileByRelativePath(".terraform/modules/modules.json") ?: return@firstNotNullOfOrNull null
             when (val loaded = LiteFiles.loadJson(manifest)) {
                 is Outcome.Err -> null
-                is Outcome.Ok -> moduleDir(loaded.value, name)?.let(dir::findFileByRelativePath)
+                is Outcome.Ok -> moduleDir(loaded.value, name)?.let { dir.findFileByRelativePath(it.value) }
             }
         }
 }
@@ -115,20 +116,21 @@ private fun downloadedModuleDir(
 private fun findHclLiteralPath(
     followIncludes: Boolean,
     fromFile: VirtualFile,
-    path: String,
+    path: LinkPath,
 ): VirtualFile? {
     if (isRemoteHclSource(path)) return null
     val own = fromFile.parent ?: return null
     val root = own
-        .takeIf { REPO_ROOT in path }
+        .takeIf { REPO_ROOT in path.value }
         ?.let { generateSequence(it) { dir -> dir.parent }.firstOrNull { dir -> dir.findChild(".git") != null } }
-    val readsInclude = followIncludes && (PARENT_DIR in path || PATH_FROM_INCLUDE in path)
+    val readsInclude = followIncludes && (PARENT_DIR in path.value || PATH_FROM_INCLUDE in path.value)
     val parent = fromFile
         .takeIf { readsInclude }
         ?.let(::includedFiles)
         ?.firstOrNull()
         ?.parent
     val expanded = path
+        .value
         .substringBefore('?')
         .replace("\${get_terragrunt_dir()}", own.path)
         .replace("\${get_original_terragrunt_dir()}", own.path)
@@ -159,17 +161,17 @@ private fun findHclPath(
         ?.groupValues
         ?.get(1)
         ?: return null
-    return findHclLiteralPath(followIncludes = followIncludes, fromFile = fromFile, path = path)
+    return findHclLiteralPath(followIncludes = followIncludes, fromFile = fromFile, path = LinkPath(path))
 }
 
 // The folder of the module `name` in a `modules.json`, which Terraform writes.
 private fun moduleDir(
     manifest: JsonObject,
     name: String,
-): String? {
+): LinkPath? {
     return (manifest.get("Modules") as? JsonArray)
         ?.filterIsInstance<JsonObject>()
         ?.firstOrNull { (it.get("Key") as? JsonPrimitive)?.asString == name }
         ?.let { it.get("Dir") as? JsonPrimitive }
-        ?.asString
+        ?.let { LinkPath(it.asString) }
 }

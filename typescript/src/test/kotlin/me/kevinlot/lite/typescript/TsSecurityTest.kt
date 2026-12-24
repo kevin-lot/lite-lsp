@@ -4,8 +4,11 @@ import com.intellij.openapi.util.io.FileUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import me.kevinlot.lite.core.EnvironmentKey
+import me.kevinlot.lite.core.FilePath
+import me.kevinlot.lite.core.LibraryRoot
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteLoads
+import me.kevinlot.lite.core.ProjectRoot
 import me.kevinlot.lite.core.runningLoad
 import me.kevinlot.lite.typescript.psi.ModuleSpecifier
 import me.kevinlot.lite.typescript.resolve.TsEnvironments
@@ -29,14 +32,17 @@ class TsSecurityTest : BasePlatformTestCase() {
         File(root, "node_modules/lib").mkdirs()
         val envs = TsEnvironments.getInstance(project)
         // the state of a load that read the project before `npm install` and is still running
-        envs.setForTests(TsProjectEnv(root.path, emptyList(), null))
+        envs.setForTests(TsProjectEnv(ProjectRoot(root.path), emptyList(), null))
         val loads = LiteEnvironments::class.java.getDeclaredField("loads").apply { isAccessible = true }.get(envs) as LiteLoads
         val running = runningLoad(loads, EnvironmentKey(root.path))
-        envs.reload(listOf("${root.path}/package.json"))
+        envs.reload(listOf(FilePath("${root.path}/package.json")))
         running()
         val deadline = System.currentTimeMillis() + 5_000
         while (envs.all().none { it.packages.isNotEmpty() } && System.currentTimeMillis() < deadline) Thread.sleep(50)
-        assertEquals(listOf(File(root, "node_modules/lib").canonicalPath), envs.all().single { it.root == root.path }.packages)
+        assertEquals(
+            listOf(LibraryRoot(File(root, "node_modules/lib").canonicalPath)),
+            envs.all().single { it.root == ProjectRoot(root.path) }.packages,
+        )
     }
 
     @Test
@@ -47,16 +53,7 @@ class TsSecurityTest : BasePlatformTestCase() {
         File(project, "node_modules/lib").mkdirs()
         val names = listOf("..", "../..", "../../../outside", "@scope/../../..", "lib/../..", "lib")
         File(project, "package.json").writeText(names.joinToString(", ", "{ \"dependencies\": { ", " } }") { "\"$it\": \"1\"" })
-        assertEquals(listOf(File(project, "node_modules/lib").canonicalPath), TsEnvironments.packagesOf(project))
-    }
-
-    /** No package has these names: the import stays unresolved, without an exception. */
-    @Test
-    fun `an import that is not a package name resolves to nothing`() {
-        val file = myFixture.addFileToProject("app/main.ts", "export {}")
-        for (written in listOf("@", "@.", "@..", "@@", "@/", "node:@@")) {
-            assertEmpty(written, TsModules.resolve(file, ModuleSpecifier(written)))
-        }
+        assertEquals(listOf(LibraryRoot(File(project, "node_modules/lib").canonicalPath)), TsEnvironments.packagesOf(project))
     }
 
     /** A link in `node_modules` must not make a folder outside the project a library root, which the IDE indexes. */
@@ -72,7 +69,7 @@ class TsSecurityTest : BasePlatformTestCase() {
         File(project, "package.json").writeText("{ \"dependencies\": { \"home\": \"1\", \"linked\": \"1\" } }")
         java.nio.file.Files.createSymbolicLink(File(project, "node_modules/home").toPath(), home.toPath())
         java.nio.file.Files.createSymbolicLink(File(project, "node_modules/linked").toPath(), linked.toPath())
-        assertEquals(listOf(linked.canonicalPath), TsEnvironments.packagesOf(project))
+        assertEquals(listOf(LibraryRoot(linked.canonicalPath)), TsEnvironments.packagesOf(project))
     }
 
     /** A `workspaces` pattern must not make the packages of another project library roots. */
@@ -85,7 +82,16 @@ class TsSecurityTest : BasePlatformTestCase() {
         File(other, "package.json").writeText("{ \"dependencies\": { \"lib\": \"1\" } }")
         val project = File(base, "project").apply { mkdirs() }
         File(project, "package.json").writeText("{ \"workspaces\": [\"../other/*\", \"../other/app\"] }")
-        assertEquals(emptyList<String>(), TsEnvironments.packagesOf(project))
+        assertEquals(emptyList<LibraryRoot>(), TsEnvironments.packagesOf(project))
+    }
+
+    /** No package has these names: the import stays unresolved, without an exception. */
+    @Test
+    fun `an import that is not a package name resolves to nothing`() {
+        val file = myFixture.addFileToProject("app/main.ts", "export {}")
+        for (written in listOf("@", "@.", "@..", "@@", "@/", "node:@@")) {
+            assertEmpty(written, TsModules.resolve(file, ModuleSpecifier(written)))
+        }
     }
 
     override fun tearDown() {

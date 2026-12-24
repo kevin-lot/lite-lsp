@@ -24,9 +24,7 @@ class MarkedResolveTest : FmtTestCase() {
 
     @Test
     fun `a second target fails`() {
-        fails("[main.tf:9 \"zone\", main.tf:28 \"zone\"]") {
-            resolve.check(variables("variable \"<def>zone\" {}\nvariable \"zone\" {}\n"))
-        }
+        fails("[main.tf:9 \"zone\", main.tf:28 \"zone\"]") { resolve.check(variables("variable \"<def>zone\" {}\nvariable \"zone\" {}\n")) }
     }
 
     @Test

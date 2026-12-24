@@ -12,6 +12,7 @@ import com.intellij.psi.PsiPolyVariantReferenceBase
 import com.intellij.psi.PsiReference
 import com.intellij.psi.ResolveResult
 import com.intellij.psi.impl.source.tree.LeafElement
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.incorrectOperation
 
 class FmtPathReference(
@@ -24,7 +25,8 @@ class FmtPathReference(
 ) {
     override fun handleElementRename(newElementName: String): PsiElement {
         val linker = (element.containingFile as? FmtFile)?.format?.linker ?: return element
-        element.replaceLocal(rangeInElement, linker.renamedPath(rangeInElement.substring(element.text), newElementName))
+        val old = LinkPath(rangeInElement.substring(element.text))
+        element.replaceLocal(rangeInElement, linker.renamedPath(old, newElementName).value)
         return element
     }
 

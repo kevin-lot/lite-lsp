@@ -93,6 +93,11 @@ class LuaLexer : LiteLexer() {
         return operator.token
     }
 
+    private fun skipSpaces() {
+        pos++
+        skipWhile(Char::isWhitespace)
+    }
+
     /** Stops at the end of the line when it is not closed. `\` before a line break and `\z` go on. */
     private fun string(quote: Char): IElementType {
         pos++
@@ -102,13 +107,12 @@ class LuaLexer : LiteLexer() {
             pos++
             if (c == quote) break
             if (c != '\\') continue
-            if (ch() == 'z') skipSpaces() else pos = minOf(pos + 1, end)
+            if (ch() == 'z') {
+                skipSpaces()
+                continue
+            }
+            pos = minOf(pos + 1, end)
         }
         return T.STRING
-    }
-
-    private fun skipSpaces() {
-        pos++
-        skipWhile(Char::isWhitespace)
     }
 }

@@ -53,7 +53,7 @@ object DartLocalizations {
     private const val EXTENSION = "arb"
     private const val SUFFIX = "Localizations"
     private val FILES = Key.create<CachedValue<List<VirtualFile>>>("lite.dart.arb.files")
-    private val KEYS = Key.create<CachedValue<Map<String, List<Int>>>>("lite.dart.arb.keys")
+    private val KEYS = Key.create<CachedValue<Map<ArbKey, List<Int>>>>("lite.dart.arb.keys")
     private val RECEIVER = Regex("""(?i)l10n|localizations|\bS\.(?:of|current)\b""")
 
     // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack
@@ -84,7 +84,7 @@ object DartLocalizations {
         val localized = bundle != null || "S" in names || (found.isEmpty() && RECEIVER.containsMatchIn(qualifier.text))
         if (!localized || DumbService.isDumb(ref.project)) return found
         val anchor = (owner ?: ref).containingFile?.originalFile?.virtualFile ?: return found
-        return messages(ref.project, anchor, ref.referencedName, bundle?.takeIf { it.isNotEmpty() }).ifEmpty { found }
+        return messages(ref.project, anchor, ArbKey.of(ref.referencedName), bundle?.takeIf { it.isNotEmpty() }).ifEmpty { found }
     }
 
     /** The name of the getter generated for [key]. */
@@ -117,8 +117,8 @@ object DartLocalizations {
         bundle: String,
     ): Boolean = file.name.startsWith("${bundle}_") || bundle in file.path.split('/')
 
-    /** Normalized key -> where the top-level keys of that name start; `@key` and `@@locale` are no messages. */
-    private fun keys(file: PsiFile): Map<String, List<Int>> {
+    /** Where the top-level keys of each name start; `@key` and `@@locale` are no messages. */
+    private fun keys(file: PsiFile): Map<ArbKey, List<Int>> {
         return CachedValuesManager.getCachedValue(
             file,
             KEYS,
@@ -141,18 +141,18 @@ object DartLocalizations {
                 .zip(depths)
                 .filter { (token, depth) -> depth == 1 && token.groups[2] != null && !token.groupValues[1].startsWith("@") }
                 .map { (token, _) -> token }
-            CachedValueProvider.Result.create(messages.groupBy({ normalized(it.groupValues[1]) }, { it.range.first + 1 }), file)
+            CachedValueProvider.Result.create(messages.groupBy({ ArbKey.of(it.groupValues[1]) }, { it.range.first + 1 }), file)
         }
     }
 
     /**
-     * The entries named [name] in the `.arb` files of the package of [anchor], else of the project. Several bundles may hold the key: the
+     * The entries of [key] in the `.arb` files of the package of [anchor], else of the project. Several bundles may hold it: the
      * ones named like the class win (`app_en.arb` or a folder `app` for `AppLocalizations`).
      */
     private fun messages(
         project: Project,
         anchor: VirtualFile,
-        name: String,
+        key: ArbKey,
         bundle: String?,
     ): List<PsiElement> {
         val root = packageOf(anchor)
@@ -163,7 +163,7 @@ object DartLocalizations {
             .ifEmpty { all }
             .mapNotNull(manager::findFile)
             .flatMap { file ->
-                keys(file)[normalized(name)]
+                keys(file)[key]
                     .orEmpty()
                     .mapNotNull { file.findElementAt(it) }
                     .map { leaf -> leaf.parent.takeIf { it !is PsiFile } ?: leaf }
@@ -172,8 +172,6 @@ object DartLocalizations {
             .filter { bundle != null && isNamed(it.containingFile.virtualFile, bundle) }
             .ifEmpty { hits }
     }
-
-    private fun normalized(name: String): String = name.replace("_", "").lowercase()
 
     private fun packageOf(file: VirtualFile): VirtualFile? {
         return generateSequence(file.parent) { it.parent }.firstOrNull { it.findChild("pubspec.yaml") != null }

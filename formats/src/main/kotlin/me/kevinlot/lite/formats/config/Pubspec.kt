@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats.config
 
 import com.intellij.openapi.util.TextRange
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.PathLink
 
@@ -67,6 +68,6 @@ object Pubspec {
             ?.takeIf { it.value.isNotBlank() && !GLOB.containsMatchIn(it.value) }
             ?: return null
         val start = lineStart + value.range.first + written.range.first
-        return PathLink(TextRange(start, start + written.value.length), written.value.trimEnd('/'))
+        return PathLink(TextRange(start, start + written.value.length), LinkPath(written.value.trimEnd('/')))
     }
 }

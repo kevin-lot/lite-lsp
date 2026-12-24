@@ -10,6 +10,7 @@ import java.util.logging.Logger
 import kotlin.io.path.createTempDirectory
 import me.kevinlot.lite.core.EnvironmentKey
 import me.kevinlot.lite.core.loadNow
+import me.kevinlot.lite.core.methodOf
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,10 +50,7 @@ class RsSecurityTest : BasePlatformTestCase() {
             File(root, "src/lib.rs")
                 .apply { parentFile.mkdirs() }
                 .writeText("")
-            val run = CargoProjects::class
-                .java
-                .getDeclaredMethod("runCargoMetadata", String::class.java)
-            run.isAccessible = true
+            val run = methodOf(CargoProjects::class.java, "runCargoMetadata")
             run.invoke(CargoProjects.getInstance(project), root.path)
             assertTrue("cargo failed without a log line", logged.any { "cargo metadata" in it })
             assertEmpty(logged.filter { FAKE_TOKEN in it })

@@ -13,6 +13,7 @@ import com.intellij.psi.impl.FakePsiElement
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.tree.IElementType
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.formats.Cat
@@ -190,7 +191,7 @@ internal object LogLinks : Linker() {
                 ref(
                     file.range.first,
                     checkNotNull(m.groups[3]).range.last + 1,
-                    file.value,
+                    LinkPath(file.value),
                     m.groupValues[3],
                     "",
                     QualifiedName(m.groupValues[1]).owner,
@@ -200,7 +201,7 @@ internal object LogLinks : Linker() {
             .findAll(text)
             .map { m ->
                 val file = checkNotNull(m.groups[1])
-                ref(file.range.first, file.range.last + 1, file.value, m.groupValues[2], "", PackageName.ROOT)
+                ref(file.range.first, file.range.last + 1, LinkPath(file.value), m.groupValues[2], "", PackageName.ROOT)
             }
         val known = (frames + python).toList()
         val starts = known
@@ -213,7 +214,7 @@ internal object LogLinks : Linker() {
                 ref(
                     m.range.first,
                     m.range.last + 1,
-                    m.groupValues[1],
+                    LinkPath(m.groupValues[1]),
                     m.groupValues[2] + m.groupValues[4],
                     m.groupValues[3] + m.groupValues[5],
                     PackageName.ROOT,
@@ -228,7 +229,7 @@ internal object LogLinks : Linker() {
     ): List<PsiElement> {
         val (path, line, column, pkg) = ref.keys.first().value.split(SEPARATOR).takeIf { it.size == 4 } ?: return emptyList()
         val manager = PsiManager.getInstance(file.project)
-        return files(file, path, PackageName(pkg))
+        return files(file, LinkPath(path), PackageName(pkg))
             .mapNotNull(manager::findFile)
             .map { LogTarget(it, line.toIntOrNull() ?: 1, column.toIntOrNull() ?: 1) }
     }
@@ -242,14 +243,15 @@ internal object LogLinks : Linker() {
      */
     private fun files(
         file: PsiFile,
-        path: String,
+        path: LinkPath,
         pkg: PackageName,
     ): List<VirtualFile> {
-        val relative = path.removePrefix("./")
-        if (path.startsWith("/"))
-            LocalFileSystem.getInstance().findFileByPath(path)?.let { return listOf(it) }
+        val written = path.value
+        val relative = written.removePrefix("./")
+        if (written.startsWith("/"))
+            LocalFileSystem.getInstance().findFileByPath(written)?.let { return listOf(it) }
         val above = generateSequence(file.originalFile.virtualFile?.parent) { it.parent }
-        if (pkg.isRoot && !path.startsWith("/")) {
+        if (pkg.isRoot && !written.startsWith("/")) {
             above
                 .firstNotNullOfOrNull { it.findFileByRelativePath(relative) }
                 ?.let { return listOf(it) }
@@ -280,12 +282,12 @@ internal object LogLinks : Linker() {
     private fun ref(
         from: Int,
         to: Int,
-        path: String,
+        path: LinkPath,
         line: String,
         column: String,
         pkg: PackageName,
     ): Ref {
-        val key = listOf(path.removePrefix("file://"), line, column, pkg).joinToString(SEPARATOR)
+        val key = listOf(path.value.removePrefix("file://"), line, column, pkg).joinToString(SEPARATOR)
         return Ref(TextRange(from, to), listOf(LinkKey(key)))
     }
 }

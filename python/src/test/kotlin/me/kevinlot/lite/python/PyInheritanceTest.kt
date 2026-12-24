@@ -8,6 +8,8 @@ import com.intellij.psi.search.searches.DefinitionsScopedSearch
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.PsiTestUtil
+import me.kevinlot.lite.core.LibraryRoot
+import me.kevinlot.lite.core.ProjectRoot
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.checkRename
 import me.kevinlot.lite.core.implementations
@@ -235,7 +237,7 @@ class PyInheritanceTest : PyTestCase() {
     fun `rename of an override of a library member keeps the library`() {
         PyEnvironments
             .getInstance(project)
-            .setForTests(PyProjectEnv("/src/app", listOf("/src/app/.venv/site-packages")))
+            .setForTests(PyProjectEnv(ProjectRoot("/src/app"), listOf(LibraryRoot("/src/app/.venv/site-packages"))))
         myFixture.addFileToProject("app/pyproject.toml", "")
         val library = myFixture.addFileToProject("app/.venv/site-packages/base.py", "class Base:\n    def run(self): pass\n")
         val venv = PsiTestUtil.addProjectLibrary(module, "venv", listOf(library.virtualFile.parent), emptyList())
