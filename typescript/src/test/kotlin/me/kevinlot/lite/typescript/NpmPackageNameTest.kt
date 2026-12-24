@@ -14,7 +14,7 @@ class NpmPackageNameTest {
 
     @Test
     fun `a path is not a name`() {
-        for (path in listOf("", ".", "..", "@", "@/lib", "@scope/..", "a/b", "@scope/a/b", "a\\b")) {
+        for (path in listOf("", ".", "..", "@", "@.", "@..", "@@", "@scope", "@/lib", "@scope/..", "a/b", "@scope/a/b", "a\\b")) {
             assertNull(path, NpmPackageName.parseOrNull(path))
         }
         assertThrows(IllegalArgumentException::class.java) { val _ = NpmPackageName("../lib") }

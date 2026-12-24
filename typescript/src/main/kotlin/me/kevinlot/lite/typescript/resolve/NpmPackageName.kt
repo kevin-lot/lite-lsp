@@ -16,8 +16,8 @@ value class NpmPackageName(
 
         private fun isValid(value: String): Boolean {
             val parts = value.split('/')
-            val scoped = parts.size == 2 && parts[0].startsWith("@")
-            if (parts.size != 1 && !scoped) return false
+            val expected = if (value.startsWith("@")) 2 else 1
+            if (parts.size != expected) return false
             return parts.none { it.isEmpty() || it == "." || it == ".." || it == "@" || '\\' in it }
         }
     }
