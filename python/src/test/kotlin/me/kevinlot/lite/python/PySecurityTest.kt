@@ -1,8 +1,6 @@
 package me.kevinlot.lite.python
 
 import com.intellij.execution.configurations.PathEnvironmentVariableUtil
-import com.intellij.openapi.vfs.LocalFileSystem
-import com.intellij.openapi.vfs.VirtualFileSystem
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import kotlin.io.path.createTempDirectory

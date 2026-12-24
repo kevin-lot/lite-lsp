@@ -156,7 +156,10 @@ class LuaParser : LiteParser(
             la(1).let { it != null && it in NAME_LINKS } -> E.METHOD
             else -> E.FUNCTION
         }
-        if (type == E.METHOD) methodName() else expect(T.ID, "Name")
+        when (type) {
+            E.METHOD -> methodName()
+            else -> expect(T.ID, "Name")
+        }
         functionBody()
         return type
     }
@@ -211,7 +214,11 @@ class LuaParser : LiteParser(
     }
 
     private fun name(type: IElementType) {
-        if (at(T.ID)) leaf(type) else b.error("Name expected")
+        if (at(T.ID)) {
+            leaf(type)
+            return
+        }
+        b.error("Name expected")
     }
 
     private fun operand(): Boolean {
@@ -248,7 +255,10 @@ class LuaParser : LiteParser(
             targets.drop()
             return null
         }
-        val isAssignable = b.latestDoneMarker?.tokenType.let { it != null && it in ASSIGNABLE }
+        val isAssignable = b
+            .latestDoneMarker
+            ?.tokenType
+            .let { it != null && it in ASSIGNABLE }
         if (!isAssignable || !(at(T.COMMA) || at(T.ASSIGN))) {
             targets.drop()
             return E.STATEMENT
@@ -259,8 +269,35 @@ class LuaParser : LiteParser(
         return E.ASSIGNMENT
     }
 
+    /** A statement that navigation does not read, or an expression. */
+    private fun plainStatement(): IElementType? {
+        when {
+            eat(T.kw("if")) -> ifStatement()
+            eat(T.kw("while")) -> {
+                required(expression())
+                expect(T.kw("do"), "'do'")
+                blockAndEnd()
+            }
+            eat(T.kw("do")) -> blockAndEnd()
+            eat(T.kw("break")) || at(T.SEMI) -> {}
+            else -> return otherStatement()
+        }
+        return E.STATEMENT
+    }
+
     private fun required(found: Boolean) {
         if (!found) b.error("Expression expected")
+    }
+
+    /** The values of a `return`, if any. */
+    private fun returned() {
+        val m = mark()
+        if (!expression()) {
+            m.drop()
+            return
+        }
+        while (eat(T.COMMA)) required(expression())
+        m.done(E.EXPRESSION_LIST)
     }
 
     private fun statement() {
@@ -296,33 +333,6 @@ class LuaParser : LiteParser(
         }
         eat(T.SEMI)
         m.done(type)
-    }
-
-    /** A statement that navigation does not read, or an expression. */
-    private fun plainStatement(): IElementType? {
-        when {
-            eat(T.kw("if")) -> ifStatement()
-            eat(T.kw("while")) -> {
-                required(expression())
-                expect(T.kw("do"), "'do'")
-                blockAndEnd()
-            }
-            eat(T.kw("do")) -> blockAndEnd()
-            eat(T.kw("break")) || at(T.SEMI) -> {}
-            else -> return otherStatement()
-        }
-        return E.STATEMENT
-    }
-
-    /** The values of a `return`, if any. */
-    private fun returned() {
-        val m = mark()
-        if (!expression()) {
-            m.drop()
-            return
-        }
-        while (eat(T.COMMA)) required(expression())
-        m.done(E.EXPRESSION_LIST)
     }
 
     /** A name or `(…)`, then its fields and calls: `a.b[c]:d(e)`. */

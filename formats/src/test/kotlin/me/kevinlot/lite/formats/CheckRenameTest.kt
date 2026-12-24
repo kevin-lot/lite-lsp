@@ -25,7 +25,9 @@ class CheckRenameTest : FmtTestCase() {
 
     @Test
     fun `a mark on a name that does not change fails`() {
-        fails("# [region]") { myFixture.checkRename("region", "zone", variable, TestFile("main.tf", "x = var.<ref>region\n# <ref>region\n")) }
+        fails(
+            "# [region]",
+        ) { myFixture.checkRename("region", "zone", variable, TestFile("main.tf", "x = var.<ref>region\n# <ref>region\n")) }
     }
 
     @Test

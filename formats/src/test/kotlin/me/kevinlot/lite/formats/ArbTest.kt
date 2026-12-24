@@ -50,7 +50,9 @@ class ArbTest : FmtTestCase() {
 
     @Test
     fun `rename reaches the description and the other locales`() {
-        val marked = en.replace("helloWorld", "<ref>helloWorld").replaceFirst("<ref>", "<caret>")
+        val marked = en
+            .replace("helloWorld", "<ref>helloWorld")
+            .replaceFirst("<ref>", "<caret>")
         myFixture.checkRename(
             "helloWorld",
             "greeting",
