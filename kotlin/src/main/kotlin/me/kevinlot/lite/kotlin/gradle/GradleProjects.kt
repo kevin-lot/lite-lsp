@@ -211,7 +211,9 @@ class GradleProjects(
                     .findAll(catalog)
                     .forEach { m ->
                         val v = m.groupValues[3]
-                        Coordinates.parseOrNull(m.groupValues[1], m.groupValues[2], versions[v] ?: v)?.let { out += it }
+                        Coordinates
+                            .parseOrNull(m.groupValues[1], m.groupValues[2], versions[v] ?: v)
+                            ?.let { out += it }
                     }
             }
             return out.distinct()
@@ -276,7 +278,9 @@ class GradleProjects(
                         val version = v
                             .trim('[', ']', '(', ')')
                             .substringBefore(',')
-                        Coordinates.parseOrNull(g, a, version)?.let { next += it }
+                        Coordinates
+                            .parseOrNull(g, a, version)
+                            ?.let { next += it }
                     }
                 }
                 frontier = next
@@ -358,7 +362,9 @@ class KtLibraryRootsProvider : AdditionalLibraryRootsProvider() {
             .getInstance(project)
             .jarUrls
             .mapNotNull { url ->
-                val path = url.value.removePrefix("jar://")
+                val path = url
+                    .value
+                    .removePrefix("jar://")
                 jfs.findFileByPath(path)
             }
         val library = LiteLibrary.of("Gradle dependencies", binaries = roots, sources = emptyList())

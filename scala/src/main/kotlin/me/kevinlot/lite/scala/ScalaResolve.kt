@@ -37,7 +37,12 @@ class ScalaNameIndex : LiteKeysIndex<ScalaFile>(
 
     override fun getName(): ID<String, Void> = KEY
 
-    override fun keys(file: ScalaFile): Collection<String> = ScalaFiles.collect(file, PackageName.ROOT).mapNotNull { it.declaration.name }.toSet()
+    override fun keys(file: ScalaFile): Collection<String> {
+        return ScalaFiles
+            .collect(file, PackageName.ROOT)
+            .mapNotNull { it.declaration.name }
+            .toSet()
+    }
 }
 
 object ScalaFiles {
@@ -103,7 +108,9 @@ object ScalaFiles {
         name: String?,
     ): PackageName {
         if (name.isNullOrEmpty()) return outer
-        return outer.child(name).asPackage()
+        return outer
+            .child(name)
+            .asPackage()
     }
 
     /** `package a.b` without a body: it holds the rest of its container. */

@@ -127,30 +127,6 @@ object ModuleTree {
         name: String,
     ): RsFile? = CrateName.parseOrNull(name)?.let { externPrelude(root)[it] }
 
-    /** Crates nameable from [root] without `extern crate`: dependencies + std, core, alloc. */
-    private fun externPrelude(root: RsFile): Map<CrateName, RsFile> {
-        return cached(
-            root,
-            EXTERN_PRELUDE_KEY,
-        ) {
-            val ws = CargoProjects
-                .getInstance(root.project)
-                .workspace
-            val deps = effectiveCrateInfo(root)
-                ?.dependencies
-                .orEmpty()
-            val std = ws
-                .stdlibDir
-                ?.let { dir -> STD_CRATES.take(3).associateWith { dir.child("$it/src/lib.rs") } }
-                .orEmpty()
-            val vfm = VirtualFileManager.getInstance()
-            val pm = PsiManager.getInstance(root.project)
-            (std + deps)
-                .mapNotNull { (name, url) -> vfm.findFileByUrl(url.value)?.let { pm.findFile(it) as? RsFile }?.let { name to it } }
-                .toMap()
-        }
-    }
-
     /** Standard library or a Cargo dependency (read-only for the session). */
     fun isLibrary(e: PsiElement): Boolean {
         val vf = e.containingFile?.originalFile?.virtualFile ?: return false
@@ -232,6 +208,30 @@ object ModuleTree {
             val deps = arrayOf<Any>(PsiModificationTracker.MODIFICATION_COUNT, *libraryDeps)
             val value = compute()
             CachedValueProvider.Result.create(value, *deps)
+        }
+    }
+
+    /** Crates nameable from [root] without `extern crate`: dependencies + std, core, alloc. */
+    private fun externPrelude(root: RsFile): Map<CrateName, RsFile> {
+        return cached(
+            root,
+            EXTERN_PRELUDE_KEY,
+        ) {
+            val ws = CargoProjects
+                .getInstance(root.project)
+                .workspace
+            val deps = effectiveCrateInfo(root)
+                ?.dependencies
+                .orEmpty()
+            val std = ws
+                .stdlibDir
+                ?.let { dir -> STD_CRATES.take(3).associateWith { dir.child("$it/src/lib.rs") } }
+                .orEmpty()
+            val vfm = VirtualFileManager.getInstance()
+            val pm = PsiManager.getInstance(root.project)
+            (std + deps)
+                .mapNotNull { (name, url) -> vfm.findFileByUrl(url.value)?.let { pm.findFile(it) as? RsFile }?.let { name to it } }
+                .toMap()
         }
     }
 

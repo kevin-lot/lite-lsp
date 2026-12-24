@@ -5,6 +5,14 @@
 
 package me.kevinlot.lite.markdown
 
+/** The name that the links of a diagram use for a node: `A` of `A[Start]`. */
+@JvmInline
+internal value class DiagramNodeId(
+    val value: String,
+) {
+    override fun toString() = value
+}
+
 internal sealed class Diagram {
     data class Graph(
         val nodes: List<DNode>,
@@ -63,14 +71,6 @@ internal data class DNode(
     val label: String,
     val shape: Shape = Shape.BOX,
 )
-
-/** The name that the links of a diagram use for a node: `A` of `A[Start]`. */
-@JvmInline
-internal value class DiagramNodeId(
-    val value: String,
-) {
-    override fun toString() = value
-}
 
 internal data class Slice(
     val name: String,

@@ -40,14 +40,6 @@ import me.kevinlot.lite.core.runTool
 import me.kevinlot.lite.rust.resolve.RsLibraryOracle
 import org.jetbrains.annotations.TestOnly
 
-/** The `id` of a package in the output of `cargo metadata`. */
-@JvmInline
-private value class CargoPackageId(
-    val value: String,
-) {
-    override fun toString() = value
-}
-
 /** The name that Rust code gives a crate: `serde_json`, not the `serde-json` of its package. */
 @JvmInline
 value class CrateName(
@@ -66,6 +58,14 @@ value class CrateName(
         require('-' !in value) { "Rust code cannot name a crate with a dash: $value" }
     }
 
+    override fun toString() = value
+}
+
+/** The `id` of a package in the output of `cargo metadata`. */
+@JvmInline
+private value class CargoPackageId(
+    val value: String,
+) {
     override fun toString() = value
 }
 
@@ -237,7 +237,9 @@ class CargoProjects(
                                 .get("pkg")
                                 .asString
                             val target = pkgs[CargoPackageId(pkg)]?.lib?.src ?: return@mapNotNull null
-                            CrateName.parseOrNull(dobj.get("name").asString)?.let { it to target }
+                            CrateName
+                                .parseOrNull(dobj.get("name").asString)
+                                ?.let { it to target }
                         }
                         ?.toMap()
                         .orEmpty()
@@ -322,7 +324,9 @@ class CargoProjects(
 
     override fun libraryRoots(): List<VirtualFile> {
         val vfm = VirtualFileManager.getInstance()
-        return workspace.libraryDirs.mapNotNull { vfm.refreshAndFindFileByUrl(it.value) }
+        return workspace
+            .libraryDirs
+            .mapNotNull { vfm.refreshAndFindFileByUrl(it.value) }
     }
 
     /** Runs `cargo metadata` in the folder of the manifest [key]. */

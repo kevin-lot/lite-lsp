@@ -1459,7 +1459,10 @@ class FmtTest : FmtTestCase() {
             "a.rego",
             "package a\n\nallow if {\n\tsome _, user in input.users\n\tuser.admin or user.owner and not user.banned\n}\n",
         )
-        assertEquals(listOf("local:user", "pkg:a", "rule:a.allow"), Fmt.links(file).decls.map { it.key.value.substringBefore('@') }.sorted())
+        assertEquals(
+            listOf("local:user", "pkg:a", "rule:a.allow"),
+            Fmt.links(file).decls.map { it.key.value.substringBefore('@') }.sorted(),
+        )
         assertToken(tokens("b.rego", file.text), Cat.KEYWORD, "or")
         assertToken(tokens("c.rego", file.text), Cat.KEYWORD, "and")
     }

@@ -92,9 +92,7 @@ class RsStdlibTest : BasePlatformTestCase() {
         val demo = CrateInfo(CrateName("demo"), root.child("demo/src/main.rs"), emptyMap(), "2021", true)
         CargoProjects
             .getInstance(project)
-            .setWorkspaceForTests(
-                CargoWorkspace(listOf(demo), emptyList(), root.child("stdlib")),
-            )
+            .setWorkspaceForTests(CargoWorkspace(listOf(demo), emptyList(), root.child("stdlib")))
     }
 
     @Test

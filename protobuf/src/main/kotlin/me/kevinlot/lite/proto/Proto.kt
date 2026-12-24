@@ -413,7 +413,9 @@ object PbResolver {
                         ?.getChildren(METHODS)
                         ?.forEach { m ->
                             val methodName = (m.psi as PbDefinition).name ?: return@forEach
-                            val method = full.asPackage().child(methodName)
+                            val method = full
+                                .asPackage()
+                                .child(methodName)
                             out += Sym(method, m.psi, Kind.METHOD)
                         }
                 }
@@ -467,6 +469,9 @@ object PbResolver {
         val enclosing = generateSequence(e.parent) { it.parent }
             .takeWhile { it !is PsiFile }
             .firstOrNull { it.node.elementType == E.MESSAGE_DEFINITION || it.node.elementType == E.GROUP_DEFINITION } as? PbDefinition
-        return enclosing?.fullName?.asPackage() ?: packageOf(e.containingFile)
+        return enclosing
+            ?.fullName
+            ?.asPackage()
+            ?: packageOf(e.containingFile)
     }
 }

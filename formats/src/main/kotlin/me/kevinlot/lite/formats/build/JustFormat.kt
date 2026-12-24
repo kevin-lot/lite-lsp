@@ -175,7 +175,10 @@ object Just : Format(
                     EXPORTED
                         .findAll(line)
                         .map { it.group(1) }
-                        .forEach { g -> refs += Ref(range(start, g.range), listOf(LinkKey("param:$recipe:${g.value}"), LinkKey("var:${g.value}"))) }
+                        .forEach { g -> refs += Ref(
+                            range(start, g.range),
+                            listOf(LinkKey("param:$recipe:${g.value}"), LinkKey("var:${g.value}")),
+                        ) }
                     continue
                 }
                 recipe = null

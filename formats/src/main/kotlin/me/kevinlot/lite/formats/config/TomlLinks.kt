@@ -114,7 +114,8 @@ internal object TomlLinks : Linker() {
             .substring(start - item.range.startOffset)
             .substringBefore('/')
             .removeSuffix("?")
-        val keys = listOf(LinkKey("feature:$name"), LinkKey("dep:$name"), LinkKey("wsdep:$name")).drop(1.takeIf { explicit || '/' in item.text } ?: 0)
+        val keys = listOf(LinkKey("feature:$name"), LinkKey("dep:$name"), LinkKey("wsdep:$name"))
+            .drop(1.takeIf { explicit || '/' in item.text } ?: 0)
         return Ref(TextRange(start, start + name.length), keys)
     }
 

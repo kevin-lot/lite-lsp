@@ -27,6 +27,16 @@ class KtSecurityTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `a part of the coordinates is one folder name`() {
+        for (path in listOf("..", "a/b", "a\\b")) {
+            assertNull(path, MavenGroup.parseOrNull(path))
+            assertNull(path, MavenArtifact.parseOrNull(path))
+            assertNull(path, MavenVersion.parseOrNull(path))
+        }
+        assertEquals(MavenGroup("org.x"), MavenGroup.parseOrNull("org.x"))
+    }
+
+    @Test
     fun `coordinates never leave the gradle cache`() {
         val base = FileUtil.createTempDirectory("lite", null)
         val home = File(base, "gradle").apply { mkdirs() }
@@ -40,15 +50,5 @@ class KtSecurityTest : BasePlatformTestCase() {
         val script = File(base, "build.gradle.kts")
         script.writeText("dependencies { implementation(\"../../../../outside:a:1\") }\n")
         assertEmpty(GradleProjects.jarsFor(script, home))
-    }
-
-    @Test
-    fun `a part of the coordinates is one folder name`() {
-        for (path in listOf("..", "a/b", "a\\b")) {
-            assertNull(path, MavenGroup.parseOrNull(path))
-            assertNull(path, MavenArtifact.parseOrNull(path))
-            assertNull(path, MavenVersion.parseOrNull(path))
-        }
-        assertEquals(MavenGroup("org.x"), MavenGroup.parseOrNull("org.x"))
     }
 }

@@ -76,6 +76,14 @@ object GithubActions {
         override fun toString() = value
     }
 
+    /** What `id:` calls a step. */
+    @JvmInline
+    private value class StepId(
+        val value: String,
+    ) {
+        override fun toString() = value
+    }
+
     /** The name of a value that `strategy.matrix.include` gives a job. */
     private data class MatrixName(
         val job: JobId,
@@ -125,7 +133,9 @@ object GithubActions {
             job: JobId,
             section: String,
             name: String,
-        ): List<LinkKey> = listOfNotNull(local(listOf("jobs", job.value))?.let { LinkKey("ref:$it#/on/workflow_call/$section/${Pointers.escape(name)}") })
+        ): List<LinkKey> {
+            return listOfNotNull(local(listOf("jobs", job.value))?.let { LinkKey("ref:$it#/on/workflow_call/$section/${Pointers.escape(name)}") })
+        }
 
         private fun context(
             match: MatchResult,
@@ -161,7 +171,8 @@ object GithubActions {
                         output?.let {
                             ref(
                                 it,
-                                listOf(pointer(listOf("jobs", name.value, "outputs", it.value))) + called(JobId(name.value), "outputs", it.value),
+                                listOf(pointer(listOf("jobs", name.value, "outputs", it.value)))
+                                + called(JobId(name.value), "outputs", it.value),
                             )
                         },
                     )
@@ -346,12 +357,4 @@ object GithubActions {
         val last: Int,
         val id: StepId?,
     )
-
-    /** What `id:` calls a step. */
-    @JvmInline
-    private value class StepId(
-        val value: String,
-    ) {
-        override fun toString() = value
-    }
 }

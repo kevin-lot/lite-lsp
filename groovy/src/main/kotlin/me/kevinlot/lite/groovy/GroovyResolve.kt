@@ -375,7 +375,9 @@ object GroovyResolve {
         place: PsiElement,
         name: QualifiedName,
     ): List<PsiElement> {
-        val segments = name.value.split('.')
+        val segments = name
+            .value
+            .split('.')
         val outer = resolveClass(place, segments.first()).filterIsInstance<GroovyClass>()
         return segments
             .drop(1)

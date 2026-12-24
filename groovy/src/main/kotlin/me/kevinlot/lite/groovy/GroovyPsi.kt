@@ -127,7 +127,10 @@ class GroovyClass(
     val qualifiedName: QualifiedName?
         get() {
             val name = name ?: return null
-            val owner = outerClass?.qualifiedName?.asPackage() ?: (containingFile as? GroovyFile)?.let(GroovyFiles::packageName)
+            val owner = outerClass
+                ?.qualifiedName
+                ?.asPackage()
+                ?: (containingFile as? GroovyFile)?.let(GroovyFiles::packageName)
             return (owner ?: PackageName.ROOT).child(name)
         }
 

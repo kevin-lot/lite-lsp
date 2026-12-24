@@ -100,7 +100,9 @@ object KtResolver {
     ): List<PsiElement> {
         return when (ns) {
             is Namespace.Pkg -> {
-                val fq = ns.name.child(name)
+                val fq = ns
+                    .name
+                    .child(name)
                 val cls = KtJava.findClass(place, fq)
                 val pkg = KtJava.findPackage(place, fq.asPackage())
                 (

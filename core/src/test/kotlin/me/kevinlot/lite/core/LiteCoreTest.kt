@@ -283,7 +283,13 @@ class LiteCoreTest : BasePlatformTestCase() {
                 com.intellij.openapi.roots.AdditionalLibraryRootsListener.TOPIC,
                 com.intellij.openapi.roots.AdditionalLibraryRootsListener { name, _, _, _ -> seen += name.orEmpty() },
             )
-        LiteLibraryRoots.changed(project, "Lite", emptyList(), listOf(myFixture.tempDirFixture.findOrCreateDir("lib")), LibraryId("lite-test"))
+        LiteLibraryRoots.changed(
+            project,
+            "Lite",
+            emptyList(),
+            listOf(myFixture.tempDirFixture.findOrCreateDir("lib")),
+            LibraryId("lite-test"),
+        )
         com.intellij.testFramework.PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
         assertEquals(listOf("Lite"), seen)
         val guard = com.intellij.openapi.application.TransactionGuard.getInstance()

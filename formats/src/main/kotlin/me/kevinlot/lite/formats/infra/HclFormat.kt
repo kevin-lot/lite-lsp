@@ -182,7 +182,11 @@ object Hcl : Format(
                     parsed
                         .keys(block.body.first)
                         .forEach { attribute ->
-                            VARIABLE_OBJECTS[attribute.name]?.let { kind -> decls += nestedKeys(parsed, attribute, LinkKey("$kind:$variable")) }
+                            VARIABLE_OBJECTS[attribute.name]?.let { kind -> decls += nestedKeys(
+                                parsed,
+                                attribute,
+                                LinkKey("$kind:$variable"),
+                            ) }
                         }
                 }
             PROVIDER_ALIAS
@@ -243,7 +247,10 @@ object Hcl : Format(
             REMOTE_USES.forEach { (pattern, kind) ->
                 pattern
                     .findAll(text)
-                    .forEach { m -> m.groups[2]?.let { refs += Ref(range(0, it.range), listOf(LinkKey("$kind:${m.groupValues[1]}.${it.value}"))) } }
+                    .forEach { m -> m.groups[2]?.let { refs += Ref(
+                        range(0, it.range),
+                        listOf(LinkKey("$kind:${m.groupValues[1]}.${it.value}")),
+                    ) } }
             }
             parsed
                 .blocks
@@ -257,7 +264,10 @@ object Hcl : Format(
                     parsed
                         .attributes(block.body.first + 1..block.body.last)
                         .filterNot { it.name in META_ARGUMENTS }
-                        .forEach { refs += Ref(TextRange(it.offset, it.offset + it.name.length), listOf(LinkKey("modarg:$module.${it.name}"))) }
+                        .forEach { refs += Ref(
+                            TextRange(it.offset, it.offset + it.name.length),
+                            listOf(LinkKey("modarg:$module.${it.name}")),
+                        ) }
                 }
             if (fileName.endsWith(".hcl")) {
                 parsed

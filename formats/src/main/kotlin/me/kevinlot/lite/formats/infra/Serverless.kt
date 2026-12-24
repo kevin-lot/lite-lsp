@@ -154,7 +154,10 @@ object Serverless {
                     WORD
                         .findAll(list.value)
                         .map {
-                            Ref(TextRange.from(list.range.first + it.range.first, it.value.length), listOf(LinkKey("cfn:Resources:${it.value}")))
+                            Ref(
+                                TextRange.from(list.range.first + it.range.first, it.value.length),
+                                listOf(LinkKey("cfn:Resources:${it.value}")),
+                            )
                         }
                 }
         )
@@ -389,7 +392,10 @@ object Serverless {
             .filter { parts[it].value.toIntOrNull() == null }
             .map { index ->
                 val pointer = JsonPointer.of(parts.take(index + 1).map { it.value })
-                Ref(TextRange.from(path.range.first + parts[index].range.first, parts[index].value.length), listOf(LinkKey("$prefix$pointer")))
+                Ref(
+                    TextRange.from(path.range.first + parts[index].range.first, parts[index].value.length),
+                    listOf(LinkKey("$prefix$pointer")),
+                )
             }
     }
 

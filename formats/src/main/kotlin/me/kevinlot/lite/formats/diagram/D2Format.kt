@@ -198,7 +198,10 @@ object D2 : Format(
                 .forEach { names.refs += Ref(it.nameRange, listOf(LinkKey("class:${it.name.trim()}"))) }
         }
         if (keyword == "classes") nested.firstOrNull()?.let { names.write(it.nameRange, LinkKey("class:${it.name}")) }
-        if (keyword == "vars" && nested.isNotEmpty()) names.write(nested.last().nameRange, LinkKey("var:${nested.joinToString(".") { it.name }}"))
+        if (keyword == "vars" && nested.isNotEmpty()) names.write(
+            nested.last().nameRange,
+            LinkKey("var:${nested.joinToString(".") { it.name }}"),
+        )
 
         val absolute = shape.fold(frame.path) { parent, token -> if (token.name == "_") parent.dropLast(1) else parent + token.name }
         if (shape.none { it.name.contains('*') || it.name.startsWith("&") || it.name.startsWith("!") }) {

@@ -125,7 +125,9 @@ class KtClasspath private constructor(
 
     /** `a/b/C.class`, then nested `a/b/C$D.class`, in the Gradle jars. */
     private fun jarClass(name: QualifiedName): PsiClass? {
-        val parts = name.value.split('.')
+        val parts = name
+            .value
+            .split('.')
         for (split in parts.size - 1 downTo 1) {
             val names = parts.drop(split)
             val pkg = PackageName(parts.take(split).joinToString("."))

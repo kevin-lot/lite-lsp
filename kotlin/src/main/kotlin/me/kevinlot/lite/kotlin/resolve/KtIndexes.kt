@@ -103,7 +103,11 @@ object KtFiles {
     }
 
     fun packageName(file: KtFile): PackageName {
-        return file.children.firstNotNullOfOrNull { it as? KtPackageDirective }?.packageName ?: PackageName.ROOT
+        return file
+            .children
+            .firstNotNullOfOrNull { it as? KtPackageDirective }
+            ?.packageName
+            ?: PackageName.ROOT
     }
 
     fun topLevel(file: KtFile): List<KtNamedDeclaration> {
