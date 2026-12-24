@@ -89,7 +89,7 @@ class TsEnvironments(
         /** Declared dependencies (root + workspace packages), their own dependencies, and every `@types` package. */
         fun packagesOf(root: File): List<String> {
             val manifests = listOf(root) + workspaces(root)
-            val found = LinkedHashMap<String, File>()
+            val found = LinkedHashMap<NpmPackageName, File>()
             val queue = ArrayDeque<Dependency>()
             for (dir in manifests) {
                 val json = readJson(File(dir, "package.json")) ?: continue
@@ -98,10 +98,11 @@ class TsEnvironments(
             File(root, "node_modules/@types")
                 .listFiles()
                 ?.filter { it.isDirectory }
-                ?.forEach { queue += Dependency("@types/${it.name}", root) }
+                ?.mapNotNull { NpmPackageName.parseOrNull("@types/${it.name}") }
+                ?.forEach { queue += Dependency(it, root) }
             while (queue.isNotEmpty() && found.size < MAX_PACKAGES) {
                 val (name, from) = queue.removeFirst()
-                if (name in found || !isPackageName(name)) continue
+                if (name in found) continue
                 val dir = locate(name, from, root) ?: continue
                 found[name] = dir
                 readJson(File(dir, "package.json"))?.let { json -> deps(json, dev = false).forEach { queue += Dependency(it, dir) } }
@@ -189,25 +190,16 @@ class TsEnvironments(
         private fun deps(
             json: JsonObject,
             dev: Boolean,
-        ): List<String> {
+        ): List<NpmPackageName> {
             val devDependencies = "devDependencies".takeIf { dev }
-            return listOfNotNull("dependencies", "peerDependencies", "optionalDependencies", devDependencies).flatMap {
-                TsJsonFiles
-                    .obj(json, it)
-                    ?.keySet()
-                    .orEmpty()
-            }
-        }
-
-        /**
-         * Whether [name] is a package name: one part, or `@scope/` and one part; never `.` or `..`, which would lead out of `node_modules`
-         * and make any folder a library root.
-         */
-        private fun isPackageName(name: String): Boolean {
-            val parts = name.split('/')
-            val scoped = parts.size == 2 && parts[0].startsWith("@")
-            if (parts.size != 1 && !scoped) return false
-            return parts.none { it.isEmpty() || it == "." || it == ".." || it == "@" || '\\' in it }
+            return listOfNotNull("dependencies", "peerDependencies", "optionalDependencies", devDependencies)
+                .flatMap {
+                    TsJsonFiles
+                        .obj(json, it)
+                        ?.keySet()
+                        .orEmpty()
+                }
+                .mapNotNull(NpmPackageName::parseOrNull)
         }
 
         /**
@@ -216,11 +208,11 @@ class TsEnvironments(
          */
         private fun isPackageOf(
             dir: File,
-            name: String,
+            name: NpmPackageName,
             root: File,
         ): Boolean {
             if (LiteFiles.isInside(dir, root)) return true
-            return readJson(File(dir, "package.json"))?.get("name")?.takeIf { it.isJsonPrimitive }?.asString == name
+            return readJson(File(dir, "package.json"))?.get("name")?.takeIf { it.isJsonPrimitive }?.asString == name.value
         }
 
         /**
@@ -228,7 +220,7 @@ class TsEnvironments(
          * packages of another project would become library roots.
          */
         private fun locate(
-            name: String,
+            name: NpmPackageName,
             from: File,
             root: File,
         ): File? {
@@ -330,7 +322,7 @@ class TsEnvironments(
 
     /** The package [name], that the `package.json` of [dir] asks for. */
     private data class Dependency(
-        val name: String,
+        val name: NpmPackageName,
         val dir: File,
     )
 }

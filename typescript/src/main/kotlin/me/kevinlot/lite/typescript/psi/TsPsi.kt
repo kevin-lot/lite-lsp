@@ -193,8 +193,8 @@ class TsModuleSpecifier(
 ) : TsElement(
     node,
 ) {
-    val path: String
-        get() = TsNamedDecl.unquote(text)
+    val path: ModuleSpecifier
+        get() = ModuleSpecifier(TsNamedDecl.unquote(text))
 
     override fun getReference(): PsiReference = TsModuleReference(this)
 }

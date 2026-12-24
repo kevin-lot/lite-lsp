@@ -407,7 +407,7 @@ object DartResolver {
         name: String,
     ): List<PsiElement> {
         val directive = PsiTreeUtil.findFirstParent(ref) { it.isA(T.IMPORT_STATEMENT) || it.isA(T.EXPORT_STATEMENT) } ?: return emptyList()
-        val uri = directive.child(T.URI_ELEMENT) as? DartUri ?: return emptyList()
+        val uri = directive.child(T.URI_ELEMENT) as? DartUriLiteral ?: return emptyList()
         return DartLibraries
             .resolveUri(file, uri.uri)
             ?.let { DartLibraries.exported(it, name) }

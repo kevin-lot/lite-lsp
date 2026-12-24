@@ -2,6 +2,7 @@ package me.kevinlot.lite.qml
 
 import com.intellij.psi.PsiPolyVariantReference
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.qml.psi.QmlModuleUri
 import me.kevinlot.lite.qml.resolve.QmlEnvironment
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -258,11 +259,11 @@ class QmlResolveTest : QmlTestCase() {
             .addFileToProject("conf/Modules/Panel.qml", "Item {}")
             .virtualFile
         assertNull(QmlEnvironment.quickshellRoot(panel, project))
-        assertEmpty(QmlEnvironment.moduleDirs("qs.Modules", panel, project))
+        assertEmpty(QmlEnvironment.moduleDirs(QmlModuleUri("qs.Modules"), panel, project))
         myFixture.addFileToProject("conf/shell.qml", "Item {}")
         assertEquals("/src/conf", QmlEnvironment.quickshellRoot(panel, project)?.path)
-        assertEquals(listOf("/src/conf"), QmlEnvironment.moduleDirs("qs", panel, project).map { it.path })
-        assertEquals(listOf("/src/conf/Modules"), QmlEnvironment.moduleDirs("qs.Modules", panel, project).map { it.path })
+        assertEquals(listOf("/src/conf"), QmlEnvironment.moduleDirs(QmlModuleUri("qs"), panel, project).map { it.path })
+        assertEquals(listOf("/src/conf/Modules"), QmlEnvironment.moduleDirs(QmlModuleUri("qs.Modules"), panel, project).map { it.path })
     }
 
     @Test

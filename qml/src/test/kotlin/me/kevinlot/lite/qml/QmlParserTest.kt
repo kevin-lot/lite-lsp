@@ -98,7 +98,7 @@ class QmlParserTest : QmlTestCase() {
         val qmldir = QmlDirs.read(myFixture.tempDirFixture.createFile("Listed/qmldir", text).parent) ?: error("no qmldir")
         assertEquals(mapOf("Theme" to "Theme.qml", "Helper" to "Helper.qml", "Square" to "Square2.qml", "Util" to "util.js"), qmldir.types)
         assertEquals(setOf("Theme"), qmldir.singletons)
-        assertEquals(listOf("Base", "Listed.Basic"), qmldir.imports)
+        assertEquals(listOf("Base", "Listed.Basic"), qmldir.imports.map { it.value })
         assertEquals(listOf("plugins.qmltypes"), qmldir.typeInfo)
         assertNull(QmlDirs.read(myFixture.tempDirFixture.findOrCreateDir("Unlisted")))
     }
