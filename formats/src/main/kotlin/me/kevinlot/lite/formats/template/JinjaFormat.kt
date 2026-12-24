@@ -27,6 +27,8 @@ import me.kevinlot.lite.formats.FmtFileType
 import me.kevinlot.lite.formats.FmtLexer
 import me.kevinlot.lite.formats.FmtToken
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.PathLink
@@ -167,7 +169,7 @@ class JinjaTag(
  * `{{ }}`, `{# #}`, or `<% %>`, `<< >>`, `<# #>` when `{{ }}` belongs to the output (GitHub workflows).
  */
 object Jinja : Format(
-    "Jinja",
+    FormatId("Jinja"),
     "Jinja2",
     "j2",
 ) {
@@ -237,10 +239,8 @@ object Jinja : Format(
 }
 
 object JinjaLinker : Linker() {
-    private const val BLOCK_KEY = "block:"
     private const val CLOSERS = ")]}"
     private const val MAX_LINEAGE = 16
-    private const val MEMBER_KEY = "member:"
     private const val OPENERS = "([{"
 
     private val BLOCK = Regex("""^\s*(?:block|endblock)\s+([A-Za-z_]\w*)""")
@@ -281,7 +281,7 @@ object JinjaLinker : Linker() {
 
         val writes = (
             tags.flatMap { writes(it, blocks) }
-            + imports.mapNotNull { it.alias }.map { (range, name) -> Write(range, "var:$name") }
+            + imports.mapNotNull { it.alias }.map { (range, name) -> Write(range, LinkKey("var:$name")) }
             + own
         )
         val ordered = writes.sortedBy { it.range.startOffset }
@@ -309,11 +309,11 @@ object JinjaLinker : Linker() {
                 }
         }
         return Links(
-            decls = firsts.map { Decl(it.range, it.key) } + macros.map { (range, name) -> Decl(range, "macro:$name") },
+            decls = firsts.map { Decl(it.range, it.key) } + macros.map { (range, name) -> Decl(range, LinkKey("macro:$name")) },
             paths = tags.mapNotNull { tag -> tag.path?.let { PathLink(range(tag.tag.body.first, it.range), it.value) } },
             refs = (
                 (ordered.filterNot { it in firsts } + inherited).map { Ref(it.range, listOf(it.key)) }
-                + imports.map { Ref(it.name.range, listOf("macro:${it.name.text}", "var:${it.name.text}")) }
+                + imports.map { Ref(it.name.range, listOf(LinkKey("macro:${it.name.text}"), LinkKey("var:${it.name.text}"))) }
                 + members(tags)
                 + uses
             ),
@@ -369,15 +369,12 @@ object JinjaLinker : Linker() {
     /** A scoped key means nothing in another file; the other names are shared with the imported and included templates. */
     private fun declarations(
         file: PsiFile,
-        key: String,
+        key: LinkKey,
     ): List<PsiElement>? {
         return when {
-            key.startsWith(MEMBER_KEY) -> {
-                val member = key.removePrefix(MEMBER_KEY)
-                memberDeclarations(file, member)
-            }
-            key.startsWith(BLOCK_KEY) -> lineage(file).firstNotNullOfOrNull { declarationsIn(listOf(it), key) }
-            '@' in key -> declarationsIn(listOf(file), key)
+            key.kind == "member" -> memberDeclarations(file, key.name)
+            key.kind == "block" -> lineage(file).firstNotNullOfOrNull { declarationsIn(listOf(it), key) }
+            '@' in key.value -> declarationsIn(listOf(file), key)
             else -> {
                 val scope = Fmt.scope(file)
                 declarationsIn(scope, key)
@@ -387,7 +384,7 @@ object JinjaLinker : Linker() {
 
     private fun declarationsIn(
         files: List<PsiFile>,
-        key: String,
+        key: LinkKey,
     ): List<PsiElement>? = Fmt.declarations(files, Jinja, key).takeIf { it.isNotEmpty() }
 
     private fun extended(file: PsiFile): PsiFile? {
@@ -424,14 +421,14 @@ object JinjaLinker : Linker() {
         name: String,
         offset: Int,
         blocks: List<Block>,
-        declared: Set<String>,
-    ): List<String> {
+        declared: Set<LinkKey>,
+    ): List<LinkKey> {
         val scoped = blocks
             .filter { offset in it }
             .sortedByDescending { it.open.start }
-            .map { "var:$name@${it.open.start}" }
+            .map { LinkKey("var:$name@${it.open.start}") }
             .filter { it in declared }
-        return scoped + listOf("var:$name", "macro:$name")
+        return scoped + listOf(LinkKey("var:$name"), LinkKey("macro:$name"))
     }
 
     /** The template and the ones it extends, nearest first. */
@@ -445,7 +442,7 @@ object JinjaLinker : Linker() {
         val templatePath = member.substringAfter('@')
         val template = resolvePath(file, templatePath) as? PsiFile ?: return null
         val name = member.substringBefore('@')
-        return listOf("macro:$name", "var:$name").firstNotNullOfOrNull { declarationsIn(listOf(template), it) }
+        return listOf(LinkKey("macro:$name"), LinkKey("var:$name")).firstNotNullOfOrNull { declarationsIn(listOf(template), it) }
     }
 
     /** `m.name` after `import "m.j2" as m`: a name of that template. */
@@ -473,7 +470,7 @@ object JinjaLinker : Linker() {
                         val path = templates[use.groupValues[1]] ?: return@mapNotNull null
                         use
                             .groups[2]
-                            ?.let { Ref(range(tag.tag.body.first, it.range), listOf("$MEMBER_KEY${it.value}@$path")) }
+                            ?.let { Ref(range(tag.tag.body.first, it.range), listOf(LinkKey("member:${it.value}@$path"))) }
                     }
             }
     }
@@ -501,7 +498,7 @@ object JinjaLinker : Linker() {
             .find(tag.code)
             ?.groups
             ?.get(1)
-            ?.let { Write(range(tag.tag.body.first, it.range), "$BLOCK_KEY${it.value}") }
+            ?.let { Write(range(tag.tag.body.first, it.range), LinkKey("block:${it.value}")) }
     }
 
     /** `set` writes into the enclosing macro (or the template); the other names belong to the block their tag opens. */
@@ -521,7 +518,7 @@ object JinjaLinker : Linker() {
                     .find(tag.shallow(1))
                     ?.groups
                     ?.get(1)
-                parameters(tag, list).map { (range, name) -> Write(range, "var:$name@${tag.start}") }
+                parameters(tag, list).map { (range, name) -> Write(range, LinkKey("var:$name@${tag.start}")) }
             }
             "for" -> {
                 FOR
@@ -530,14 +527,14 @@ object JinjaLinker : Linker() {
                     ?.get(1)
                     ?.let { tag.words(it) }
                     .orEmpty()
-                    .map { (range, name) -> Write(range, "var:$name@${tag.start}") }
+                    .map { (range, name) -> Write(range, LinkKey("var:$name@${tag.start}")) }
             }
             "import" -> {
                 IMPORT_AS
                     .find(tag.code)
                     ?.groups
                     ?.get(1)
-                    ?.let { listOf(Write(range(tag.tag.body.first, it.range), "var:${it.value}$outer")) }
+                    ?.let { listOf(Write(range(tag.tag.body.first, it.range), LinkKey("var:${it.value}$outer"))) }
                     .orEmpty()
             }
             "macro" -> {
@@ -545,7 +542,7 @@ object JinjaLinker : Linker() {
                     .find(tag.shallow(1))
                     ?.groups
                     ?.get(2)
-                parameters(tag, list).map { (range, name) -> Write(range, "var:$name@${tag.start}") }
+                parameters(tag, list).map { (range, name) -> Write(range, LinkKey("var:$name@${tag.start}")) }
             }
             "set" -> {
                 SET
@@ -554,14 +551,14 @@ object JinjaLinker : Linker() {
                     ?.get(1)
                     ?.let { tag.words(it) }
                     .orEmpty()
-                    .map { (range, name) -> Write(range, "var:$name$outer") }
+                    .map { (range, name) -> Write(range, LinkKey("var:$name$outer")) }
             }
             "with" -> {
                 val items = tag.shallow(0)
                 WITH
                     .findAll(items)
                     .mapNotNull { it.groups[1] }
-                    .map { Write(range(tag.tag.body.first, it.range), "var:${it.value}@${tag.start}") }
+                    .map { Write(range(tag.tag.body.first, it.range), LinkKey("var:${it.value}@${tag.start}")) }
                     .toList()
             }
             else -> emptyList()
@@ -633,7 +630,7 @@ object JinjaLinker : Linker() {
     /** A place a name is written, and the key of the scope it belongs to. */
     private class Write(
         val range: TextRange,
-        val key: String,
+        val key: LinkKey,
     )
 }
 

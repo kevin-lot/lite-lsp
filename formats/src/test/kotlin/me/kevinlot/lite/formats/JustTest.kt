@@ -62,9 +62,9 @@ class JustTest : FmtTestCase() {
         check(TestFile("justfile", "<def>fallback := 'dev'\ndeploy target=env('TARGET', <ref>fallback):\n    echo\n"))
     }
 
-    private fun declared(text: String) = links(text).decls.map { it.key }
+    private fun declared(text: String) = links(text).decls.map { it.key.value }
 
     private fun links(text: String) = Fmt.links(myFixture.configureByText("justfile", text))
 
-    private fun referenced(text: String) = links(text).refs.flatMap { it.keys }
+    private fun referenced(text: String) = links(text).refs.flatMap { it.keys }.map { it.value }
 }

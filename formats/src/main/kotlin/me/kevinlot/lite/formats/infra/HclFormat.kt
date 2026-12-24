@@ -17,6 +17,8 @@ import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
 import me.kevinlot.lite.formats.FmtLexer
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.PathLink
@@ -32,7 +34,7 @@ import me.kevinlot.lite.formats.ranges
  * lists all the links. HclModules.kt has the Terragrunt path functions.
  */
 object Hcl : Format(
-    "Hcl",
+    FormatId("Hcl"),
     "HCL",
     "tf",
 ) {
@@ -113,13 +115,13 @@ object Hcl : Format(
         ): Links {
             val decls = mutableListOf<Decl>()
             val refs = mutableListOf<Ref>()
-            LABELLED_BLOCKS.forEach { (kind, block) -> block.ranges(text).forEach { (r, n) -> decls += Decl(r, "$kind:$n") } }
+            LABELLED_BLOCKS.forEach { (kind, block) -> block.ranges(text).forEach { (r, n) -> decls += Decl(r, LinkKey("$kind:$n")) } }
             TYPED_BLOCKS.forEach { (kind, block) ->
                 block
                     .findAll(text)
                     .forEach { m ->
                         val g = m.groups[2] ?: return@forEach
-                        decls += Decl(range(0, g.range), "$kind:${m.groupValues[1]}.${g.value}")
+                        decls += Decl(range(0, g.range), LinkKey("$kind:${m.groupValues[1]}.${g.value}"))
                     }
             }
             // keys of `locals { … }` blocks (depth 1 only)
@@ -145,7 +147,7 @@ object Hcl : Format(
                                 .matchAt(body, j)
                                 ?.groups
                                 ?.get(1)
-                                ?.let { g -> decls += Decl(range(start, g.range), "local:${g.value}") }
+                                ?.let { g -> decls += Decl(range(start, g.range), LinkKey("local:${g.value}")) }
                         }
                         when (body[j]) {
                             '{',
@@ -160,11 +162,11 @@ object Hcl : Format(
                 }
             val parsed = HclFile(text)
             decls += decls
-                .filter { it.key.startsWith("local:") }
+                .filter { it.key.kind == "local" }
                 .flatMap { local ->
                     val name = local
                         .key
-                        .substringAfter(':')
+                        .name
                     val attribute = HclAttribute(name = name, offset = local.range.startOffset)
                     nestedKeys(parsed, attribute, local.key)
                 }
@@ -180,7 +182,7 @@ object Hcl : Format(
                     parsed
                         .keys(block.body.first)
                         .forEach { attribute ->
-                            VARIABLE_OBJECTS[attribute.name]?.let { kind -> decls += nestedKeys(parsed, attribute, "$kind:$variable") }
+                            VARIABLE_OBJECTS[attribute.name]?.let { kind -> decls += nestedKeys(parsed, attribute, LinkKey("$kind:$variable")) }
                         }
                 }
             PROVIDER_ALIAS
@@ -193,7 +195,7 @@ object Hcl : Format(
                         ?.firstOrNull()
                         ?.text
                         ?: return@forEach
-                    decls += Decl(r, "provider:$provider.$alias")
+                    decls += Decl(r, LinkKey("provider:$provider.$alias"))
                 }
             parsed
                 .iterators()
@@ -212,7 +214,7 @@ object Hcl : Format(
                 .forEach { m ->
                     val g = m.groups[2] ?: return@forEach
                     val kind = if (m.groupValues[1] == "dependency") "dep" else m.groupValues[1]
-                    refs += Ref(range(0, g.range), listOf("$kind:${g.value}"))
+                    refs += Ref(range(0, g.range), listOf(LinkKey("$kind:${g.value}")))
                 }
             OBJECT_PATH
                 .findAll(text)
@@ -228,7 +230,7 @@ object Hcl : Format(
                         .forEach { index ->
                             val start = tail.range.first + 1 + names.take(index).sumOf { it.length + 1 }
                             val path = (listOf(m.groupValues[2]) + names.take(index + 1)).joinToString(".")
-                            refs += Ref(TextRange.from(start, names[index].length), kinds.map { "$it:$path" })
+                            refs += Ref(TextRange.from(start, names[index].length), kinds.map { LinkKey("$it:$path") })
                         }
                 }
             val passedProviders = PROVIDERS
@@ -236,12 +238,12 @@ object Hcl : Format(
                 .flatMap { map -> PROVIDER_VALUE.findAll(text, map.range.first).takeWhile { it.range.last <= map.range.last } }
             (PROVIDER_USE.findAll(text) + passedProviders).forEach { m ->
                 val g = m.groups[2] ?: return@forEach
-                refs += Ref(range(0, g.range), listOf("provider:${m.groupValues[1]}.${g.value}"))
+                refs += Ref(range(0, g.range), listOf(LinkKey("provider:${m.groupValues[1]}.${g.value}")))
             }
             REMOTE_USES.forEach { (pattern, kind) ->
                 pattern
                     .findAll(text)
-                    .forEach { m -> m.groups[2]?.let { refs += Ref(range(0, it.range), listOf("$kind:${m.groupValues[1]}.${it.value}")) } }
+                    .forEach { m -> m.groups[2]?.let { refs += Ref(range(0, it.range), listOf(LinkKey("$kind:${m.groupValues[1]}.${it.value}"))) } }
             }
             parsed
                 .blocks
@@ -255,29 +257,29 @@ object Hcl : Format(
                     parsed
                         .attributes(block.body.first + 1..block.body.last)
                         .filterNot { it.name in META_ARGUMENTS }
-                        .forEach { refs += Ref(TextRange(it.offset, it.offset + it.name.length), listOf("modarg:$module.${it.name}")) }
+                        .forEach { refs += Ref(TextRange(it.offset, it.offset + it.name.length), listOf(LinkKey("modarg:$module.${it.name}"))) }
                 }
             if (fileName.endsWith(".hcl")) {
                 parsed
                     .attributes(0 until text.length)
                     .filter { it.name == "inputs" }
                     .flatMap(parsed::entries)
-                    .forEach { refs += Ref(TextRange(it.offset, it.offset + it.name.length), listOf("input:${it.name}")) }
+                    .forEach { refs += Ref(TextRange(it.offset, it.offset + it.name.length), listOf(LinkKey("input:${it.name}"))) }
             }
             TYPED_USE
                 .findAll(text)
                 .forEach { m ->
                     val g = m.groups[3] ?: return@forEach
-                    refs += Ref(range(0, g.range), listOf("${m.groupValues[1]}:${m.groupValues[2]}.${g.value}"))
+                    refs += Ref(range(0, g.range), listOf(LinkKey("${m.groupValues[1]}:${m.groupValues[2]}.${g.value}")))
                 }
             RESOURCE_USE
                 .findAll(text)
                 .forEach { m ->
                     if (m.groupValues[1] in RESERVED) return@forEach
                     val g = m.groups[2] ?: return@forEach
-                    refs += Ref(range(0, g.range), listOf("res:${m.groupValues[1]}.${g.value}"))
+                    refs += Ref(range(0, g.range), listOf(LinkKey("res:${m.groupValues[1]}.${g.value}")))
                 }
-            if (fileName.endsWith(".tfvars")) TFVARS_KEY.ranges(text).forEach { (r, n) -> refs += Ref(r, listOf("var:$n")) }
+            if (fileName.endsWith(".tfvars")) TFVARS_KEY.ranges(text).forEach { (r, n) -> refs += Ref(r, listOf(LinkKey("var:$n"))) }
             val paths = (
                 PATH_ATTRIBUTE.ranges(text).filterNot { (_, p) -> isRemoteHclSource(p) }.map { (r, p) -> PathLink(r, p) }
                 + FIND_IN_PARENT_CALL.ranges(text).map { (r, p) -> PathLink(r, FIND_IN_PARENT + p) }
@@ -296,24 +298,24 @@ object Hcl : Format(
                 .firstOrNull()
                 ?: return null
             val name = key
-                .substringAfter(':')
+                .name
                 .substringAfter('.')
             val owner = key
-                .substringAfter(':')
+                .name
                 .substringBefore('.')
             val from = file.originalFile.virtualFile ?: return null
-            val (files, target) = when (key.substringBefore(':')) {
-                "modout" -> moduleFiles(file, owner) to "output:$name"
-                "modarg" -> moduleFiles(file, owner) to "var:$name"
+            val (files, target) = when (key.kind) {
+                "modout" -> moduleFiles(file, owner) to LinkKey("output:$name")
+                "modarg" -> moduleFiles(file, owner) to LinkKey("var:$name")
                 "input" -> {
                     val source = terragruntSourceDir(from)
-                    folderFiles(file, source) to "var:$name"
+                    folderFiles(file, source) to LinkKey("var:$name")
                 }
                 "depout" -> {
                     val source = dependencyUnits(file, owner).firstNotNullOfOrNull(::terragruntSourceDir)
-                    folderFiles(file, source) to "output:$name"
+                    folderFiles(file, source) to LinkKey("output:$name")
                 }
-                "inclocal" -> includedFiles(from).mapNotNull { PsiManager.getInstance(file.project).findFile(it) } to "local:$name"
+                "inclocal" -> includedFiles(from).mapNotNull { PsiManager.getInstance(file.project).findFile(it) } to LinkKey("local:$name")
                 "iter" -> listOf(file) to key
                 else -> return null
             }
@@ -393,18 +395,19 @@ object Hcl : Format(
     override fun lexer(): FmtLexer = HclLexer(this)
 
     // An iterator is known by where it is declared: the name alone would join the `s` of two loops.
-    private fun iteratorKey(iterator: HclIterator) = "iter:${iterator.offset}.${iterator.name}"
+    private fun iteratorKey(iterator: HclIterator) = LinkKey("iter:${iterator.offset}.${iterator.name}")
 
     /** The keys of the object [owner] holds, at every depth: `cfg = { db = { port = 1 } }` declares `cfg.db` and `cfg.db.port`. */
     private fun nestedKeys(
         parsed: HclFile,
         owner: HclAttribute,
-        path: String,
+        path: LinkKey,
     ): List<Decl> {
         return parsed
             .entries(owner)
             .flatMap {
-                listOf(Decl(TextRange.from(it.offset, it.name.length), "$path.${it.name}")) + nestedKeys(parsed, it, "$path.${it.name}")
+                val key = LinkKey("$path.${it.name}")
+                listOf(Decl(TextRange.from(it.offset, it.name.length), key)) + nestedKeys(parsed, it, key)
             }
     }
 

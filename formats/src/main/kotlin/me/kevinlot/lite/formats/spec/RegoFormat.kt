@@ -16,6 +16,8 @@ import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.Offsets
@@ -30,7 +32,7 @@ import me.kevinlot.lite.formats.range
  * told apart by their first column, as `opa fmt` writes them.
  */
 object Rego : Format(
-    "Rego",
+    FormatId("Rego"),
     "Rego",
     "rego",
 ) {
@@ -119,7 +121,7 @@ object Rego : Format(
             val statements = firstColumn.mapIndexedNotNull { index, name ->
                 Statement(name, firstColumn.getOrNull(index + 1)?.range?.first ?: text.length).takeIf { name.value !in KEYWORDS }
             }
-            val definitions = statements.map { Decl(range(0, it.name.range), "rule:$pkg.${it.name.value}") }
+            val definitions = statements.map { Decl(range(0, it.name.range), LinkKey("rule:$pkg.${it.name.value}")) }
             val firstDefinitions = definitions
                 .distinctBy { it.key }
                 .toSet()
@@ -129,7 +131,7 @@ object Rego : Format(
                 .toSet()
             val locals = statements.associateWith { locals(it, text, dead, ruleNames) }
             val writes = locals
-                .flatMap { (statement, names) -> names.map { (range, name) -> Decl(range, "local:$name@${statement.start}") } }
+                .flatMap { (statement, names) -> names.map { (range, name) -> Decl(range, LinkKey("local:$name@${statement.start}")) } }
                 .sortedBy { it.range.startOffset }
             val firstWrites = writes
                 .distinctBy { it.key }
@@ -151,7 +153,7 @@ object Rego : Format(
             return Links(
                 decls = (
                     packages.takeLast(1)
-                    + imports.map { Decl(alias(it).range, "import:${alias(it).text}") }
+                    + imports.map { Decl(alias(it).range, LinkKey("import:${alias(it).text}")) }
                     + firstDefinitions
                     + firstWrites
                 ),
@@ -181,9 +183,9 @@ object Rego : Format(
             return ref
                 .keys
                 .firstNotNullOfOrNull { key ->
-                    val found = when (key.substringBefore(':')) {
-                        "data" -> dataPath(file, key.removePrefix("data:"))
-                        "pkg" -> packageLines(file, key.removePrefix("pkg:"))
+                    val found = when (key.kind) {
+                        "data" -> dataPath(file, key.name)
+                        "pkg" -> packageLines(file, key.name)
                         "rule" -> rule(file, key)
                         else -> Fmt.declarations(listOf(file), Rego, key)
                     }
@@ -215,7 +217,7 @@ object Rego : Format(
         path: String,
     ): List<PsiElement> {
         val pkg = path.substringBeforeLast('.', "")
-        return rule(file, "rule:$pkg.${path.substringAfterLast('.')}").ifEmpty { packageLines(file, path) }
+        return rule(file, LinkKey("rule:$pkg.${path.substringAfterLast('.')}")).ifEmpty { packageLines(file, path) }
     }
 
     /** The variables of a statement: its arguments and keys, then every `x :=`, `some x` and `every x`. */
@@ -250,13 +252,13 @@ object Rego : Format(
     private fun packageLines(
         file: PsiFile,
         pkg: String,
-    ): List<PsiElement> = Fmt.declarations(RegoPackages.files(file.project, pkg, pkg.substringAfterLast('.')), Rego, "pkg:$pkg")
+    ): List<PsiElement> = Fmt.declarations(RegoPackages.files(file.project, pkg, pkg.substringAfterLast('.')), Rego, LinkKey("pkg:$pkg"))
 
     private fun rule(
         file: PsiFile,
-        key: String,
+        key: LinkKey,
     ): List<PsiElement> {
-        val qualified = key.removePrefix("rule:")
+        val qualified = key.name
         val pkg = qualified.substringBeforeLast('.', "")
         val own = Fmt.declarations(listOf(file).filter { packageOf(it.text) == pkg }, Rego, key)
         return own.ifEmpty { Fmt.declarations(RegoPackages.files(file.project, pkg, qualified.substringAfterLast('.')), Rego, key) }
@@ -277,7 +279,7 @@ object Rego : Format(
             .map { index ->
                 val start = base + path.range.first + names[index].range.first
                 val key = (listOf(parent).filter { it.isNotEmpty() } + names.take(index + 1).map { it.value }).joinToString(".")
-                Decl(TextRange(start, start + names[index].value.length), prefix + key)
+                Decl(TextRange(start, start + names[index].value.length), LinkKey(prefix + key))
             }
     }
 
@@ -302,10 +304,10 @@ object Rego : Format(
         return when {
             head == "data" -> rest?.segments("").orEmpty()
             head in RESERVED -> emptyList()
-            head in declared -> listOf(Ref(headRange, listOf("local:$head@${statement.start}"))).filter { offset !in taken }
-            imported != null -> listOf(Ref(headRange, listOf("import:$head"))) + rest?.segments(imported).orEmpty()
+            head in declared -> listOf(Ref(headRange, listOf(LinkKey("local:$head@${statement.start}")))).filter { offset !in taken }
+            imported != null -> listOf(Ref(headRange, listOf(LinkKey("import:$head")))) + rest?.segments(imported).orEmpty()
             offset in taken -> emptyList()
-            else -> listOf(Ref(headRange, listOf("rule:$pkg.$head")))
+            else -> listOf(Ref(headRange, listOf(LinkKey("rule:$pkg.$head"))))
         }
     }
 
@@ -323,7 +325,7 @@ object Rego : Format(
                 .map { index ->
                     val start = base + names[index].range.first
                     val key = (listOf(parent).filter { it.isNotEmpty() } + names.take(index + 1).map { it.value }).joinToString(".")
-                    Ref(TextRange(start, start + names[index].value.length), listOf("data:$key"))
+                    Ref(TextRange(start, start + names[index].value.length), listOf(LinkKey("data:$key")))
                 }
         }
     }

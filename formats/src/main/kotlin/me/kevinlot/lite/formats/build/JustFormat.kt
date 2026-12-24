@@ -14,6 +14,8 @@ import me.kevinlot.lite.formats.FmtLexer
 import me.kevinlot.lite.formats.FmtToken
 import me.kevinlot.lite.formats.FmtWord
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.PathLink
@@ -32,7 +34,7 @@ import me.kevinlot.lite.formats.range
  * `mod foo`; `import` and `mod` → the file. doc/languages.md has the full list.
  */
 object Just : Format(
-    "Just",
+    FormatId("Just"),
     "Just",
     "just",
 ) {
@@ -136,7 +138,7 @@ object Just : Format(
                     .findAll(bare)
                     .filter { it.value !in KEYWORDS }
                     .forEach { m ->
-                        val keys = listOfNotNull(inRecipe?.let { "param:$it:${m.value}" }, "var:${m.value}")
+                        val keys = listOfNotNull(inRecipe?.let { LinkKey("param:$it:${m.value}") }, LinkKey("var:${m.value}"))
                         refs += Ref(range(base, m.range), keys)
                     }
             }
@@ -149,8 +151,8 @@ object Just : Format(
                 val module = path
                     .value
                     .substringBefore("::")
-                if (module == path.value) return Ref(range(base, path.range), listOf("recipe:$module"))
-                return Ref(TextRange.from(base + path.range.first, module.length), listOf("mod:$module"))
+                if (module == path.value) return Ref(range(base, path.range), listOf(LinkKey("recipe:$module")))
+                return Ref(TextRange.from(base + path.range.first, module.length), listOf(LinkKey("mod:$module")))
             }
             var offset = 0
             var open = 0
@@ -173,7 +175,7 @@ object Just : Format(
                     EXPORTED
                         .findAll(line)
                         .map { it.group(1) }
-                        .forEach { g -> refs += Ref(range(start, g.range), listOf("param:$recipe:${g.value}", "var:${g.value}")) }
+                        .forEach { g -> refs += Ref(range(start, g.range), listOf(LinkKey("param:$recipe:${g.value}"), LinkKey("var:${g.value}"))) }
                     continue
                 }
                 recipe = null
@@ -183,7 +185,7 @@ object Just : Format(
                     ?.let { m ->
                         val alias = m.group(1)
                         val target = m.group(2)
-                        decls += Decl(range(start, alias.range), "recipe:${alias.value}")
+                        decls += Decl(range(start, alias.range), LinkKey("recipe:${alias.value}"))
                         refs += dependency(start, target)
                         continue
                     }
@@ -192,7 +194,7 @@ object Just : Format(
                     ?.let { m ->
                         val variable = m.group(1)
                         val value = m.group(2)
-                        decls += Decl(range(start, variable.range), "var:${variable.value}")
+                        decls += Decl(range(start, variable.range), LinkKey("var:${variable.value}"))
                         expr(start + value.range.first, value.value, null)
                         open = unclosed(value.value)
                         continue
@@ -209,7 +211,7 @@ object Just : Format(
                     .find(line)
                     ?.group(1)
                     ?.let { g ->
-                        refs += Ref(range(start, g.range), listOf("var:${g.value}"))
+                        refs += Ref(range(start, g.range), listOf(LinkKey("var:${g.value}")))
                         continue
                     }
                 IMPORT
@@ -232,7 +234,7 @@ object Just : Format(
                 val rest = header.group(2)
                 val colon = colonOf(rest.value) ?: continue
                 recipe = name.value
-                decls += Decl(range(start, name.range), "recipe:${name.value}")
+                decls += Decl(range(start, name.range), LinkKey("recipe:${name.value}"))
                 val base = start + rest.range.first
                 // parameters and their defaults
                 val parameters = rest
@@ -242,7 +244,7 @@ object Just : Format(
                     .findAll(parameters)
                     .forEach { p ->
                         val n = p.group(2)
-                        decls += Decl(range(base, n.range), "param:${name.value}:${n.value}")
+                        decls += Decl(range(base, n.range), LinkKey("param:${name.value}:${n.value}"))
                         p
                             .groups[3]
                             ?.let { d -> expr(base + d.range.first, d.value, name.value) }
@@ -274,8 +276,8 @@ object Just : Format(
             val module = ref
                 .keys
                 .firstOrNull()
-                ?.takeIf { it.startsWith("mod:") }
-                ?.removePrefix("mod:")
+                ?.takeIf { it.kind == "mod" }
+                ?.name
                 ?: return null
             return Fmt
                 .scope(file)

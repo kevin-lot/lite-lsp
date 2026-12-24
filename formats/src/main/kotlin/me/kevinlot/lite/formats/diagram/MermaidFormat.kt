@@ -3,6 +3,8 @@ package me.kevinlot.lite.formats.diagram
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.R
@@ -16,7 +18,7 @@ import me.kevinlot.lite.formats.range
  * types get colors only: their lines are text, not names.
  */
 object Mermaid : Format(
-    "Mermaid",
+    FormatId("Mermaid"),
     "Mermaid",
     "mermaid",
 ) {
@@ -198,12 +200,12 @@ object Mermaid : Format(
                 .toSet()
             return Links(
                 decls = (
-                    firsts.map { (range, name) -> Decl(range, "node:$name") }
-                    + classes.distinctBy { it.text }.map { (range, name) -> Decl(range, "class:$name") }
+                    firsts.map { (range, name) -> Decl(range, LinkKey("node:$name")) }
+                    + classes.distinctBy { it.text }.map { (range, name) -> Decl(range, LinkKey("class:$name")) }
                 ),
                 refs = (
-                    names.filterNot { it in firsts }.map { (range, name) -> Ref(range, listOf("node:$name")) }
-                    + classUses.map { (range, name) -> Ref(range, listOf("class:$name")) }
+                    names.filterNot { it in firsts }.map { (range, name) -> Ref(range, listOf(LinkKey("node:$name"))) }
+                    + classUses.map { (range, name) -> Ref(range, listOf(LinkKey("class:$name"))) }
                 ),
             )
         }

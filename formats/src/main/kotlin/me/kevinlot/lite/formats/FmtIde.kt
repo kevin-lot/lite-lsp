@@ -40,7 +40,7 @@ open class FmtFindUsagesProvider(
 ) {
     override fun isDeclaration(element: PsiElement) = element is FmtWord && element.decl != null
 
-    override fun kindOf(element: PsiElement) = (element as? FmtWord)?.decl?.key?.substringBefore(':') ?: "name"
+    override fun kindOf(element: PsiElement) = (element as? FmtWord)?.decl?.key?.kind ?: "name"
 }
 
 open class FmtHighlighterFactory(

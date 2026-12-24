@@ -156,10 +156,10 @@ class YamlTest : FmtTestCase() {
         val links = Fmt.links(myFixture.configureByText("a.yml", text))
         val aliases = links
             .refs
-            .filter { ref -> ref.keys.any { it.startsWith("anchor:") } }
+            .filter { ref -> ref.keys.any { it.kind == "anchor" } }
         val declarations = links
             .decls
-            .filter { it.key.startsWith("anchor:") }
+            .filter { it.key.kind == "anchor" }
         return Anchors(declarations.map { it.range.startOffset }, aliases.map { it.range.startOffset })
     }
 

@@ -20,6 +20,8 @@ import java.util.regex.PatternSyntaxException
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.Offsets
@@ -64,7 +66,7 @@ class StepPattern(
  * scenario outline → its column in `Examples`.
  */
 object Gherkin : Format(
-    "Gherkin",
+    FormatId("Gherkin"),
     "Gherkin",
     "feature",
 ) {
@@ -181,7 +183,7 @@ object Gherkin : Format(
                         .findAll(header.value)
                         .map { cell ->
                             val start = header.range.first + cell.range.first
-                            Decl(TextRange(start, start + cell.value.length), "column:${cell.value}@${scenarioOf(start)}")
+                            Decl(TextRange(start, start + cell.value.length), LinkKey("column:${cell.value}@${scenarioOf(start)}"))
                         }
                         .toList()
                 }
@@ -210,7 +212,7 @@ object Gherkin : Format(
             val placeholders = PLACEHOLDER
                 .ranges(text)
                 .filter { (range, _) -> range.startOffset !in comments }
-                .map { (range, name) -> Ref(range, listOf("column:$name@${scenarioOf(range.startOffset)}")) }
+                .map { (range, name) -> Ref(range, listOf(LinkKey("column:$name@${scenarioOf(range.startOffset)}"))) }
                 .toList()
             val definitions = steps.flatMap { step ->
                 val scenario = scenarioOf(step.range.first)
@@ -219,7 +221,7 @@ object Gherkin : Format(
                     .findAll(PLACEHOLDER.replace(step.value) { " ".repeat(it.value.length) })
                     .map { word ->
                         val start = step.range.first + word.range.first
-                        Ref(TextRange(start, start + word.value.length), listOf("step:$concrete"))
+                        Ref(TextRange(start, start + word.value.length), listOf(LinkKey("step:$concrete")))
                     }
             }
             return Links(decls = columns, refs = placeholders + definitions)
@@ -232,8 +234,8 @@ object Gherkin : Format(
         ): List<PsiElement>? {
             val step = ref
                 .keys
-                .firstOrNull { it.startsWith("step:") }
-                ?.removePrefix("step:")
+                .firstOrNull { it.kind == "step" }
+                ?.name
                 ?: return null
             val manager = PsiManager.getInstance(file.project)
             return StepDefinitions

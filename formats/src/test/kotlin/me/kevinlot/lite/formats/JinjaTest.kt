@@ -31,7 +31,7 @@ class JinjaTest : FmtTestCase() {
     fun `block name is not a variable`() {
         val text = "{% set title = 'x' %}{% block title %}{{ title }}{% endblock title %}"
         val file = myFixture.configureByText("base.html.j2", text)
-        assertEquals(listOf("block:title", "var:title"), Fmt.links(file).decls.map { it.key }.sorted())
+        assertEquals(listOf("block:title", "var:title"), Fmt.links(file).decls.map { it.key.value }.sorted())
         check(TestFile("page.html.j2", "{% set <def>title = 'x' %}{% block title %}{{ <ref>title }}{% endblock %}"))
     }
 
@@ -87,7 +87,7 @@ class JinjaTest : FmtTestCase() {
     fun `call parameter ends at endcall`() {
         val text = "{% call(item) each(items) %}{% endcall %}{{ item }}"
         val file = myFixture.configureByText("a.j2", text)
-        assertEquals(listOf("var:item@0"), Fmt.links(file).decls.map { it.key })
+        assertEquals(listOf("var:item@0"), Fmt.links(file).decls.map { it.key.value })
         assertTrue(resolvedOffsets(file).isEmpty())
     }
 
@@ -201,7 +201,7 @@ class JinjaTest : FmtTestCase() {
     fun `with variable ends at endwith`() {
         val text = "{% with a = 1, b = f(x, k=[2, 3]) %}{{ a }}{% endwith %}{{ a }}{{ k }}"
         val file = myFixture.configureByText("a.j2", text)
-        assertEquals(listOf("var:a@0", "var:b@0"), Fmt.links(file).decls.map { it.key }.sorted())
+        assertEquals(listOf("var:a@0", "var:b@0"), Fmt.links(file).decls.map { it.key.value }.sorted())
         assertEquals(listOf(text.indexOf("{{ a") + 3), resolvedOffsets(file))
     }
 

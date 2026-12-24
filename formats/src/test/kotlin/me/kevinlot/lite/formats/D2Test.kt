@@ -75,7 +75,7 @@ class D2Test : FmtTestCase() {
     @Test
     fun `glob and comment declare nothing`() {
         val file = myFixture.configureByText("a.d2", "# note: a -> b\n*.style.fill: red\n\"\"\" block: c \"\"\"\nx -> y\n")
-        assertEquals(listOf("shape:x", "shape:y"), Fmt.links(file).decls.map { it.key })
+        assertEquals(listOf("shape:x", "shape:y"), Fmt.links(file).decls.map { it.key.value })
     }
 
     @Test
@@ -102,11 +102,11 @@ class D2Test : FmtTestCase() {
         val shapes = Fmt
             .links(file)
             .decls
-            .map { it.key }
+            .map { it.key.value }
             .filter { it.startsWith("shape:") }
             .map { it.removePrefix("shape:") }
         assertEquals(listOf("header", "header.title", "player", "platform", "platform.api", "platform.db", "Kong gateway"), shapes)
-        assertEquals(listOf("var:brand"), Fmt.links(file).decls.map { it.key }.filter { it.startsWith("var:") })
+        assertEquals(listOf("var:brand"), Fmt.links(file).decls.map { it.key.value }.filter { it.startsWith("var:") })
         val unresolved = PsiTreeUtil
             .findChildrenOfType(file, FmtWord::class.java)
             .flatMap { it.references.toList() }

@@ -13,6 +13,8 @@ import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
+import me.kevinlot.lite.formats.JsonPointer
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.PathLink
@@ -82,6 +84,7 @@ object Serverless {
         val key = ref
             .keys
             .singleOrNull()
+            ?.value
             ?: return null
         val service = serviceOf(file)
         return when {
@@ -151,7 +154,7 @@ object Serverless {
                     WORD
                         .findAll(list.value)
                         .map {
-                            Ref(TextRange.from(list.range.first + it.range.first, it.value.length), listOf("cfn:Resources:${it.value}"))
+                            Ref(TextRange.from(list.range.first + it.range.first, it.value.length), listOf(LinkKey("cfn:Resources:${it.value}")))
                         }
                 }
         )
@@ -171,11 +174,11 @@ object Serverless {
                 .decls
             val written = decls.mapNotNull { decl ->
                 DECLARED
-                    .matchEntire(decl.key)
+                    .matchEntire(decl.key.value)
                     ?.let { "${it.groupValues[1]}/${Pointers.unescape(it.groupValues[2])}" to decl }
             }
             val generated = decls.flatMap { decl ->
-                val match = GENERATED_FROM.matchEntire(decl.key) ?: return@flatMap emptyList()
+                val match = GENERATED_FROM.matchEntire(decl.key.value) ?: return@flatMap emptyList()
                 val id = Pointers
                     .unescape(match.groupValues[2])
                     .replace("-", "Dash")
@@ -238,7 +241,7 @@ object Serverless {
         path: List<String>,
         depth: Int,
     ): List<PsiElement> {
-        fun pointer(parts: List<String>) = "key:" + parts.joinToString("") { "/" + Pointers.escape(it) }
+        fun pointer(parts: List<String>) = LinkKey.of(JsonPointer.of(parts))
         val links = Fmt.links(file)
         val own = pointer(path)
         links
@@ -334,7 +337,7 @@ object Serverless {
             .findAll(text)
             .flatMap { it.groups.drop(1).filterNotNull() }
             .filter { it.value !in PSEUDO }
-            .map { Ref(range(0, it.range), listOf(prefix + it.value)) }
+            .map { Ref(range(0, it.range), listOf(LinkKey(prefix + it.value))) }
             .toList()
     }
 
@@ -346,7 +349,7 @@ object Serverless {
         return Fmt
             .links(service)
             .decls
-            .filter { pointer.matches(it.key) }
+            .filter { pointer.matches(it.key.value) }
             .mapNotNull(service::elementOf)
     }
 
@@ -385,10 +388,8 @@ object Serverless {
             .indices
             .filter { parts[it].value.toIntOrNull() == null }
             .map { index ->
-                val pointer = parts
-                    .take(index + 1)
-                    .joinToString("") { "/" + Pointers.escape(it.value) }
-                Ref(TextRange.from(path.range.first + parts[index].range.first, parts[index].value.length), listOf(prefix + pointer))
+                val pointer = JsonPointer.of(parts.take(index + 1).map { it.value })
+                Ref(TextRange.from(path.range.first + parts[index].range.first, parts[index].value.length), listOf(LinkKey("$prefix$pointer")))
             }
     }
 
@@ -435,7 +436,7 @@ object Serverless {
                     .findAll(body)
                     .mapNotNull { it.groups[1] }
                     .filter { it.value !in PSEUDO }
-                    .map { Ref(range(start, it.range), listOf("cfn:value:${it.value}")) }
+                    .map { Ref(range(start, it.range), listOf(LinkKey("cfn:value:${it.value}"))) }
             }
             .toList()
     }

@@ -91,9 +91,9 @@ class MakeTest : FmtTestCase() {
     @Test
     fun `variable inside a target`() = check(TestFile("Makefile", "<def>BUILD_DIR := out\n$(<ref>BUILD_DIR)/app: main.o\n\tcc\n"))
 
-    private fun declared(text: String) = links(text).decls.map { it.key }.sorted()
+    private fun declared(text: String) = links(text).decls.map { it.key.value }.sorted()
 
     private fun links(text: String) = Fmt.links(myFixture.configureByText("Makefile", text))
 
-    private fun referenced(text: String) = links(text).refs.flatMap { it.keys }.sorted()
+    private fun referenced(text: String) = links(text).refs.flatMap { it.keys }.map { it.value }.sorted()
 }

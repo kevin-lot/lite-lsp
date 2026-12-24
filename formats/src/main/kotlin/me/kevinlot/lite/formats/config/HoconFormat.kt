@@ -9,6 +9,8 @@ import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.PathLink
@@ -22,7 +24,7 @@ import me.kevinlot.lite.formats.ranges
  * one name, dots included: `a."b.c"` has two.
  */
 object Hocon : Format(
-    "Hocon",
+    FormatId("Hocon"),
     "HOCON",
     "conf",
 ) {
@@ -100,7 +102,7 @@ object Hocon : Format(
                             path
                                 .indices
                                 .forEach { index ->
-                                    decls += Decl(path[index].range, "key:" + names.take(parents + index + 1).joinToString("."))
+                                    decls += Decl(path[index].range, LinkKey("key:" + names.take(parents + index + 1).joinToString(".")))
                                 }
                             val after = (m.range.first until text.length).firstOrNull { !text[it].isWhitespace() } ?: text.length
                             if (m.groupValues[1] == "{" || BLOCK_OPENERS.any { text.startsWith(it, after) }) {
@@ -131,7 +133,7 @@ object Hocon : Format(
                         .toList()
                     path
                         .indices
-                        .map { index -> Ref(path[index].range, listOf("key:" + path.take(index + 1).joinToString(".") { it.name })) }
+                        .map { index -> Ref(path[index].range, listOf(LinkKey("key:" + path.take(index + 1).joinToString(".") { it.name }))) }
                 }
                 .toList()
             val paths = INCLUDE

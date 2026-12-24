@@ -16,6 +16,8 @@ import com.intellij.psi.tree.IElementType
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.FmtLexer
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.Ref
@@ -54,7 +56,7 @@ class LogTarget(
  * trace keep the level of the line they follow. Stack frames and `path:line` lead to the source.
  */
 object Log : Format(
-    "Log",
+    FormatId("Log"),
     "Log",
     "log",
 ) {
@@ -222,7 +224,7 @@ internal object LogLinks : Linker() {
         file: PsiFile,
         ref: Ref,
     ): List<PsiElement> {
-        val (path, line, column, pkg) = ref.keys.first().split(SEPARATOR).takeIf { it.size == 4 } ?: return emptyList()
+        val (path, line, column, pkg) = ref.keys.first().value.split(SEPARATOR).takeIf { it.size == 4 } ?: return emptyList()
         val manager = PsiManager.getInstance(file.project)
         return files(file, path, pkg)
             .mapNotNull(manager::findFile)
@@ -282,6 +284,6 @@ internal object LogLinks : Linker() {
         pkg: String,
     ): Ref {
         val key = listOf(path.removePrefix("file://"), line, column, pkg).joinToString(SEPARATOR)
-        return Ref(TextRange(from, to), listOf(key))
+        return Ref(TextRange(from, to), listOf(LinkKey(key)))
     }
 }

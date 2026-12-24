@@ -24,6 +24,7 @@ import com.intellij.psi.PsiReferenceProvider
 import com.intellij.psi.PsiReferenceRegistrar
 import com.intellij.psi.ResolveResult
 import com.intellij.util.ProcessingContext
+import me.kevinlot.lite.formats.JsonPointer
 import me.kevinlot.lite.formats.PointerTargets
 import me.kevinlot.lite.formats.Pointers
 
@@ -52,12 +53,11 @@ class JsonPointerReference(
 class JsonPointerTargets : PointerTargets {
     override fun find(
         file: PsiFile,
-        pointer: String,
+        pointer: JsonPointer,
     ): PsiElement? {
         var value: JsonValue? = (file as? JsonFile)?.topLevelValue ?: return null
         var found: PsiElement? = null
-        for (raw in pointer.removePrefix("/").split('/')) {
-            val segment = Pointers.unescape(raw)
+        for (segment in pointer.segments) {
             when (val v = value) {
                 is JsonObject -> {
                     val p = v.findProperty(segment) ?: return null

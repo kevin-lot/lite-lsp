@@ -9,6 +9,8 @@ import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
 import me.kevinlot.lite.formats.FmtToken
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.PathLink
@@ -22,7 +24,7 @@ import me.kevinlot.lite.formats.range
  * imported file, which shares its classes, variables and shapes.
  */
 object D2 : Format(
-    "D2",
+    FormatId("D2"),
     "D2",
     "d2",
 ) {
@@ -140,7 +142,7 @@ object D2 : Format(
                     SUBSTITUTION
                         .findAll(token.text)
                         .mapNotNull { it.groups[1] }
-                        .map { name -> Ref(range(token.range.startOffset, name.range), listOf("var:${name.value}")) }
+                        .map { name -> Ref(range(token.range.startOffset, name.range), listOf(LinkKey("var:${name.value}"))) }
                 }
             names.refs += substitutions
             return names.links(imports)
@@ -193,10 +195,10 @@ object D2 : Format(
         if (keyword == "class" && path.size > 1) {
             value
                 .filter { it.isName }
-                .forEach { names.refs += Ref(it.nameRange, listOf("class:${it.name.trim()}")) }
+                .forEach { names.refs += Ref(it.nameRange, listOf(LinkKey("class:${it.name.trim()}"))) }
         }
-        if (keyword == "classes") nested.firstOrNull()?.let { names.write(it.nameRange, "class:${it.name}") }
-        if (keyword == "vars" && nested.isNotEmpty()) names.write(nested.last().nameRange, "var:${nested.joinToString(".") { it.name }}")
+        if (keyword == "classes") nested.firstOrNull()?.let { names.write(it.nameRange, LinkKey("class:${it.name}")) }
+        if (keyword == "vars" && nested.isNotEmpty()) names.write(nested.last().nameRange, LinkKey("var:${nested.joinToString(".") { it.name }}"))
 
         val absolute = shape.fold(frame.path) { parent, token -> if (token.name == "_") parent.dropLast(1) else parent + token.name }
         if (shape.none { it.name.contains('*') || it.name.startsWith("&") || it.name.startsWith("!") }) {
@@ -204,7 +206,7 @@ object D2 : Format(
             shape
                 .filter { it.name != "_" }
                 .forEachIndexed { index, token ->
-                    names.write(token.nameRange, "shape:${absolute.take(base + index + 1).joinToString(".")}")
+                    names.write(token.nameRange, LinkKey("shape:${absolute.take(base + index + 1).joinToString(".")}"))
                 }
         }
         return when {
@@ -243,14 +245,14 @@ object D2 : Format(
         if (first.singleOrNull()?.name == "class") {
             value
                 .filter { it.isName }
-                .forEach { names.refs += Ref(it.nameRange, listOf("class:${it.name.trim()}")) }
+                .forEach { names.refs += Ref(it.nameRange, listOf(LinkKey("class:${it.name.trim()}"))) }
         }
         return when (frame.kind) {
             Kind.IGNORED -> Frame(Kind.IGNORED, frame.path)
             Kind.CLASSES -> {
                 first
                     .firstOrNull()
-                    ?.let { names.write(it.nameRange, "class:${it.name}") }
+                    ?.let { names.write(it.nameRange, LinkKey("class:${it.name}")) }
                 Frame(Kind.IGNORED, frame.path)
             }
             Kind.VARIABLES -> {
@@ -258,7 +260,7 @@ object D2 : Format(
                 first
                     .lastOrNull()
                     ?.takeIf { "d2-config" !in path }
-                    ?.let { names.write(it.nameRange, "var:${path.joinToString(".")}") }
+                    ?.let { names.write(it.nameRange, LinkKey("var:${path.joinToString(".")}")) }
                 Frame(Kind.VARIABLES.takeUnless { "d2-config" in path } ?: Kind.IGNORED, path)
             }
             Kind.SHAPES -> {
@@ -339,7 +341,7 @@ object D2 : Format(
 
         fun write(
             range: TextRange,
-            key: String,
+            key: LinkKey,
         ) {
             writes += Decl(range, key)
         }

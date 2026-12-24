@@ -43,8 +43,8 @@ class ArbTest : FmtTestCase() {
     @Test
     fun `only top level keys are messages`() {
         val links = Fmt.links(myFixture.configureByText("app_en.arb", en.trimIndent()))
-        assertEquals(listOf("message:helloWorld", "message:title", "message:count"), links.decls.map { it.key })
-        assertEquals(listOf("message:helloWorld"), links.refs.flatMap { it.keys })
+        assertEquals(listOf("message:helloWorld", "message:title", "message:count"), links.decls.map { it.key.value })
+        assertEquals(listOf("message:helloWorld"), links.refs.flatMap { it.keys }.map { it.value })
     }
 
     @Test

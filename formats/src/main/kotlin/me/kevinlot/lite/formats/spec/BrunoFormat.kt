@@ -9,6 +9,8 @@ import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.Offsets
@@ -25,7 +27,7 @@ import me.kevinlot.lite.formats.ranges
  * `{{process.env.NAME}}` → `NAME=` in the `.env` file of the collection.
  */
 object Bruno : Format(
-    "Bruno",
+    FormatId("Bruno"),
     "Bruno",
     "bru",
 ) {
@@ -82,7 +84,7 @@ object Bruno : Format(
                 .mapNotNull { it.groups[1] }
                 .map { name(0, it) }
             return Links(
-                decls = (blocks + secrets + scripted).map { (range, name) -> Decl(range, "var:$name") }.toList(),
+                decls = (blocks + secrets + scripted).map { (range, name) -> Decl(range, LinkKey("var:$name")) }.toList(),
                 refs = USE.ranges(text).map { (range, name) -> use(range, name) }.toList(),
             )
         }
@@ -94,15 +96,15 @@ object Bruno : Format(
         ): List<PsiElement>? {
             val name = ref
                 .keys
-                .firstOrNull { it.startsWith("env:") }
-                ?.removePrefix("env:")
+                .firstOrNull { it.kind == "env" }
+                ?.name
                 ?: return null
             val dotenv = folders(file)
                 .lastOrNull()
                 ?.findChild(".env")
                 ?.let { PsiManager.getInstance(file.project).findFile(it) }
                 ?: return emptyList()
-            return Fmt.declarations(listOf(dotenv), Env, "var:$name")
+            return Fmt.declarations(listOf(dotenv), Env, LinkKey("var:$name"))
         }
 
         /** The request, the folders above it up to the collection, and the collection's environments. */
@@ -140,10 +142,10 @@ object Bruno : Format(
         range: TextRange,
         name: String,
     ): Ref {
-        if (!name.startsWith(PROCESS_ENV)) return Ref(range, listOf("var:$name"))
+        if (!name.startsWith(PROCESS_ENV)) return Ref(range, listOf(LinkKey("var:$name")))
         return Ref(
             range,
-            listOf("env:${name.removePrefix(PROCESS_ENV)}"),
+            listOf(LinkKey("env:${name.removePrefix(PROCESS_ENV)}")),
             TextRange(range.startOffset + PROCESS_ENV.length, range.endOffset),
         )
     }

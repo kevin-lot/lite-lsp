@@ -32,7 +32,7 @@ class BnfTest : FmtTestCase() {
     @Test
     fun `a closing bracket inside a token value does not end the block`() {
         val file = myFixture.configureByText("G.bnf", "{ tokens = [ RBRACK = ']' COMMA = ',' ] }\nA ::= COMMA\n")
-        assertEquals(1, Fmt.links(file).declared("token:COMMA").size)
+        assertEquals(1, Fmt.links(file).declared(LinkKey("token:COMMA")).size)
     }
 
     @Test
@@ -43,9 +43,9 @@ class BnfTest : FmtTestCase() {
             .refs
             .map { grammar.substring(it.range.startOffset, it.range.endOffset) }
         assertFalse(refs.toString(), "pin" in refs || "nothing" in refs || "p" in refs)
-        assertEquals(1, links.declared("rule:Expr").size)
-        assertTrue(links.declared("token:NOTE").isEmpty())
-        assertTrue(links.declared("value:regexp:\\w+").isEmpty())
+        assertEquals(1, links.declared(LinkKey("rule:Expr")).size)
+        assertTrue(links.declared(LinkKey("token:NOTE")).isEmpty())
+        assertTrue(links.declared(LinkKey("value:regexp:\\w+")).isEmpty())
     }
 
     @Test
@@ -113,8 +113,8 @@ class BnfTest : FmtTestCase() {
             .readText()
         val file = myFixture.configureByText("Proto.bnf", text)
         val links = Fmt.links(file)
-        assertTrue(links.decls.count { it.key.startsWith("rule:") } > 50)
-        assertTrue(links.decls.count { it.key.startsWith("token:") } > 10)
+        assertTrue(links.decls.count { it.key.kind == "rule" } > 50)
+        assertTrue(links.decls.count { it.key.kind == "token" } > 10)
         assertTrue(links.refs.size > 200)
     }
 

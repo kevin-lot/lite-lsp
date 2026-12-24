@@ -13,6 +13,8 @@ import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.FmtLexer
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.Offsets
@@ -35,7 +37,7 @@ val TEMPLATE_EXTENSIONS = listOf("handlebars", "hbs", "mustache")
  * as |x i|}} … {{/each}}` → its block parameter. The text around the tags is colored as HTML.
  */
 abstract class TemplateFormat(
-    id: String,
+    id: FormatId,
     displayName: String,
     extension: String,
 ) : Format(
@@ -182,7 +184,7 @@ class TemplateLexer(
 }
 
 object Handlebars : TemplateFormat(
-    "Handlebars",
+    FormatId("Handlebars"),
     "Handlebars",
     "hbs",
 ) {
@@ -190,7 +192,7 @@ object Handlebars : TemplateFormat(
 }
 
 object Mustache : TemplateFormat(
-    "Mustache",
+    FormatId("Mustache"),
     "Mustache",
     "mustache",
 ) {
@@ -233,14 +235,14 @@ object TemplateLinker : Linker() {
         val inline = tags
             .filter { it.groupValues[1] == "#*" }
             .mapNotNull { named(INLINE, it) }
-            .map { (range, name) -> Decl(range, "partial:$name") }
+            .map { (range, name) -> Decl(range, LinkKey("partial:$name")) }
         val inlineKeys = inline
             .map { it.key }
             .toSet()
         val partials = tags
             .filter { it.groupValues[1] == ">" || it.groupValues[1] == "#>" }
             .mapNotNull { named(PARTIAL, it) }
-        val (local, files) = partials.partition { (_, name) -> "partial:$name" in inlineKeys }
+        val (local, files) = partials.partition { (_, name) -> LinkKey("partial:$name") in inlineKeys }
 
         val scopes = scopes(tags, text.length)
             .map { (tag, end) ->
@@ -279,7 +281,7 @@ object TemplateLinker : Linker() {
         return Links(
             decls = inline + params,
             paths = files.map { (range, name) -> PathLink(range, name) },
-            refs = local.map { (range, name) -> Ref(range, listOf("partial:$name")) } + uses,
+            refs = local.map { (range, name) -> Ref(range, listOf(LinkKey("partial:$name"))) } + uses,
         )
     }
 
@@ -383,7 +385,7 @@ object TemplateLinker : Linker() {
         val start: Int,
         val parameters: List<TextSpan>,
     ) {
-        val keys = parameters.associate { (_, name) -> name to "param:$name@$start" }
+        val keys = parameters.associate { (_, name) -> name to LinkKey("param:$name@$start") }
     }
 }
 
