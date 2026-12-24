@@ -73,6 +73,13 @@ class LuaParserTest : LuaTestCase() {
     }
 
     @Test
+    fun `an unfinished closure does not take the next line`() {
+        val file = broken("local a = function\nprint(1)\nlocal b = 2")
+        assertEquals("[a, b]", names(file))
+        assertEquals(3, file.children.filterIsInstance<LuaElement>().size)
+    }
+
+    @Test
     fun `only names and fields are assignment targets`() {
         val file = parses("a, b.c, d[1], e().f = 1, 2, 3, 4\ng(h)\ni.j()")
         val targets = PsiTreeUtil

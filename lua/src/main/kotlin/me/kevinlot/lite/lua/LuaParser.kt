@@ -222,8 +222,8 @@ class LuaParser : LiteParser(
                 required(expression(UNARY))
                 m.done(E.UNARY_EXPRESSION)
             }
-            // with a name, it is the next statement
-            at(T.kw("function")) && la(1) != T.ID -> {
+            // with a name on its line, it is the next statement
+            at(T.kw("function")) && (la(1) != T.ID || lineEndsAfter(0)) -> {
                 advance()
                 functionBody()
                 m.done(E.CLOSURE_EXPRESSION)

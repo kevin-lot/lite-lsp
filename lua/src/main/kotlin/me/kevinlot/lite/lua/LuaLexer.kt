@@ -18,8 +18,8 @@ class LuaLexer : LiteLexer() {
 
         fun isNamePart(c: Char) = isNameStart(c) || isDigit(c)
 
-        /** LuaJIT also accepts the letters that are not ASCII. */
-        fun isNameStart(c: Char) = c == '_' || c.isLetter() || c.isSurrogate()
+        /** LuaJIT accepts all that is not ASCII. */
+        fun isNameStart(c: Char) = c == '_' || c in 'a'..'z' || c in 'A'..'Z' || (c.code > 127 && !c.isWhitespace())
     }
 
     override fun next(): IElementType {

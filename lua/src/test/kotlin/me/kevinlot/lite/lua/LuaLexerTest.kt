@@ -45,6 +45,8 @@ class LuaLexerTest : UsefulTestCase() {
     @Test
     fun `names`() {
         assertEquals("ID ID END_KEYWORD ID", types("_a1 été end ending"))
+        assertEquals("ID ID ID", types("☃ e\u0301 a😀b"))
+        assertEquals("ID ID", types("a\u00A0b"))
     }
 
     @Test
