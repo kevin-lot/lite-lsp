@@ -8,6 +8,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import java.io.File
 import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import me.kevinlot.lite.formats.template.Handlebars
 import me.kevinlot.lite.formats.template.HtmlInjector
 import me.kevinlot.lite.formats.template.Jinja
@@ -1477,62 +1478,59 @@ class FmtTest : FmtTestCase() {
 
     @Test
     fun `rename bruno variable across the collection`() {
-        myFixture.addFileToProject("api/bruno.json", "{}")
-        val request = myFixture.addFileToProject("api/get.bru", "get {\n  url: {{host}}/x\n}\n")
-        myFixture.configureFromExistingVirtualFile(
-            myFixture.addFileToProject("api/environments/dev.bru", "vars {\n  host: https://dev\n}\n").virtualFile,
+        myFixture.checkRename(
+            "host",
+            "base",
+            TestFile("api/bruno.json", "{}"),
+            TestFile("api/environments/dev.bru", "vars {\n  <caret>host: https://dev\n}\n"),
+            TestFile("api/get.bru", "get {\n  url: {{<ref>host}}/x\n}\n"),
         )
-        myFixture
-            .editor
-            .caretModel
-            .moveToOffset(myFixture.file.text.indexOf("host"))
-        myFixture.renameElementAtCaret("base")
-        myFixture.checkResult("vars {\n  base: https://dev\n}\n")
-        assertEquals("get {\n  url: {{base}}/x\n}\n", request.text)
     }
 
     @Test
     fun `rename fish function across files`() {
-        val caller = myFixture.addFileToProject("main.fish", "greet world\n")
-        myFixture.configureByText("greet.fish", "function gr<caret>eet\n  echo hi\nend\n")
-        myFixture.renameElementAtCaret("hello")
-        myFixture.checkResult("function hello\n  echo hi\nend\n")
-        assertEquals("hello world\n", caller.text)
+        myFixture.checkRename(
+            "greet",
+            "hello",
+            TestFile("main.fish", "<ref>greet world\n"),
+            TestFile("greet.fish", "function <caret>greet\n  echo hi\nend\n"),
+        )
     }
 
     @Test
     fun `rename fish local variable`() {
-        myFixture.configureByText("main.fish", "set who global\nfunction greet\n  set -l who world\n  echo \$w<caret>ho\nend\necho \$who\n")
-        myFixture.renameElementAtCaret("name")
-        myFixture.checkResult("set who global\nfunction greet\n  set -l name world\n  echo \$name\nend\necho \$who\n")
+        myFixture.checkRename(
+            "who",
+            "name",
+            TestFile("main.fish", "set who global\nfunction greet\n  set -l <ref>who world\n  echo \$<caret>who\nend\necho \$who\n"),
+        )
     }
 
     @Test
     fun `rename gherkin column`() {
-        myFixture.configureByText(
-            "eat.feature",
-            "Feature: F\n  Scenario Outline: A\n    Given <n> and <n<caret>>\n    Examples:\n      | n |\n      | 1 |\n  Scenario "
-            + "Outline: B\n    Given <n>\n    Examples:\n      | n |\n      | 2 |\n",
-        )
-        myFixture.renameElementAtCaret("count")
-        myFixture.checkResult(
-            "Feature: F\n  Scenario Outline: A\n    Given <count> and <count>\n    Examples:\n      | count |\n      | 1 |\n  Scenario "
-            + "Outline: B\n    Given <n>\n    Examples:\n      | n |\n      | 2 |\n",
+        myFixture.checkRename(
+            "n",
+            "count",
+            TestFile(
+                "eat.feature",
+                "Feature: F\n  Scenario Outline: A\n    Given <<ref>n> and <<caret>n>\n    Examples:\n      | <ref>n |\n      | 1 |\n"
+                + "  Scenario Outline: B\n    Given <n>\n    Examples:\n      | n |\n      | 2 |\n",
+            ),
         )
     }
 
     @Test
     fun `rename handlebars block parameter`() {
-        myFixture.configureByText("page.hbs", "{{#each users as |user|}}{{us<caret>er.name}}{{/each}}{{user}}")
-        myFixture.renameElementAtCaret("member")
-        myFixture.checkResult("{{#each users as |member|}}{{member.name}}{{/each}}{{user}}")
+        myFixture.checkRename("user", "member", TestFile("page.hbs", "{{#each users as |<ref>user|}}{{<caret>user.name}}{{/each}}{{user}}"))
     }
 
     @Test
     fun `rename handlebars inline partial`() {
-        myFixture.configureByText("page.hbs", "{{#*inline \"ro<caret>w\"}}x{{/inline}}{{> row}}{{> row a=1}}")
-        myFixture.renameElementAtCaret("line")
-        myFixture.checkResult("{{#*inline \"line\"}}x{{/inline}}{{> line}}{{> line a=1}}")
+        myFixture.checkRename(
+            "row",
+            "line",
+            TestFile("page.hbs", "{{#*inline \"<caret>row\"}}x{{/inline}}{{> <ref>row}}{{> <ref>row a=1}}"),
+        )
     }
 
     @Test
@@ -1545,161 +1543,145 @@ class FmtTest : FmtTestCase() {
 
     @Test
     fun `rename hocon key`() {
-        myFixture.configureByText("application.conf", "db {\n  ho<caret>st = \"x\"\n}\nurl = \${db.host}\n")
-        myFixture.renameElementAtCaret("server")
-        myFixture.checkResult("db {\n  server = \"x\"\n}\nurl = \${db.server}\n")
+        myFixture.checkRename("host", "server", TestFile("application.conf", "db {\n  <caret>host = \"x\"\n}\nurl = \${db.<ref>host}\n"))
     }
 
     @Test
     fun `rename hocon path level`() {
-        myFixture.configureByText("application.conf", "db {\n  po<caret>ol { size = 10 }\n}\nworkers = \${db.pool.size}\nother.pool = 1\n")
-        myFixture.renameElementAtCaret("connections")
-        myFixture.checkResult("db {\n  connections { size = 10 }\n}\nworkers = \${db.connections.size}\nother.pool = 1\n")
+        myFixture.checkRename(
+            "pool",
+            "connections",
+            TestFile("application.conf", "db {\n  <caret>pool { size = 10 }\n}\nworkers = \${db.<ref>pool.size}\nother.pool = 1\n"),
+        )
     }
 
     @Test
     fun `rename jflex macro`() {
-        myFixture.configureByText("L.flex", "%%\nDIGIT = [0-9]\nINT = {DIG<caret>IT}+\n%%\n{DIGIT} { return DIGIT; }\n")
-        myFixture.renameElementAtCaret("NUM")
-        myFixture.checkResult("%%\nNUM = [0-9]\nINT = {NUM}+\n%%\n{NUM} { return DIGIT; }\n")
+        myFixture.checkRename(
+            "DIGIT",
+            "NUM",
+            TestFile("L.flex", "%%\n<ref>DIGIT = [0-9]\nINT = {<caret>DIGIT}+\n%%\n{<ref>DIGIT} { return DIGIT; }\n"),
+        )
     }
 
     @Test
     fun `rename jflex state`() {
-        myFixture.configureByText(
-            "L.flex",
-            "%%\n%state IN_STRING\n%%\n<IN_ST<caret>RING> \\\" { yybegin(YYINITIAL); }\n. { yybegin(IN_STRING); return T.IN_STRING; }\n",
+        myFixture.checkRename(
+            "IN_STRING",
+            "TEXT",
+            TestFile(
+                "L.flex",
+                "%%\n%state <ref>IN_STRING\n%%\n<<caret>IN_STRING> \\\" { yybegin(YYINITIAL); }\n"
+                + ". { yybegin(<ref>IN_STRING); return T.IN_STRING; }\n",
+            ),
         )
-        myFixture.renameElementAtCaret("TEXT")
-        myFixture.checkResult("%%\n%state TEXT\n%%\n<TEXT> \\\" { yybegin(YYINITIAL); }\n. { yybegin(TEXT); return T.IN_STRING; }\n")
     }
 
     @Test
     fun `rename jinja macro`() {
-        myFixture.configureByText("a.html.j2", "{% macro fi<caret>eld(n) %}{{ n }}{% endmacro %}\n{{ field('a') }} {{ field('b') }}\n")
-        myFixture.renameElementAtCaret("input")
-        myFixture.checkResult("{% macro input(n) %}{{ n }}{% endmacro %}\n{{ input('a') }} {{ input('b') }}\n")
+        myFixture.checkRename(
+            "field",
+            "input",
+            TestFile("a.html.j2", "{% macro <caret>field(n) %}{{ n }}{% endmacro %}\n{{ <ref>field('a') }} {{ <ref>field('b') }}\n"),
+        )
     }
 
     @Test
     fun `rename jinja macro parameter`() {
-        myFixture.configureByText("a.yml.j2", "<% macro job(name) %>\n<< na<caret>me >>: << name|upper >>\n<% endmacro %>\n<< name >>\n")
-        myFixture.renameElementAtCaret("label")
-        myFixture.checkResult("<% macro job(label) %>\n<< label >>: << label|upper >>\n<% endmacro %>\n<< name >>\n")
+        myFixture.checkRename(
+            "name",
+            "label",
+            TestFile("a.yml.j2", "<% macro job(<ref>name) %>\n<< <caret>name >>: << <ref>name|upper >>\n<% endmacro %>\n<< name >>\n"),
+        )
     }
 
     @Test
     fun `rename just recipe`() {
-        myFixture.configureByText("justfile", "bu<caret>ild:\n    make\ntest: build\nalias b := build\n")
-        myFixture.renameElementAtCaret("compile")
-        myFixture.checkResult("compile:\n    make\ntest: compile\nalias b := compile\n")
+        myFixture.checkRename(
+            "build",
+            "compile",
+            TestFile("justfile", "<caret>build:\n    make\ntest: <ref>build\nalias b := <ref>build\n"),
+        )
     }
 
     @Test
     fun `rename make variable`() {
-        myFixture.configureByText("Makefile", "C<caret>C := gcc\nall:\n\t$(CC) main.c\n")
-        myFixture.renameElementAtCaret("COMPILER")
-        myFixture.checkResult("COMPILER := gcc\nall:\n\t$(COMPILER) main.c\n")
+        myFixture.checkRename("CC", "COMPILER", TestFile("Makefile", "<caret>CC := gcc\nall:\n\t$(<ref>CC) main.c\n"))
     }
 
     @Test
     fun `rename openapi schema`() {
-        val other = myFixture.addFileToProject("other.json", "{\"\$ref\": \"api.yaml#/components/schemas/Pet\"}")
-        myFixture.configureByText(
-            "api.yaml",
-            "components:\n  schemas:\n    P<caret>et: {}\n    List:\n      items:\n        \$ref: '#/components/schemas/Pet'\n",
+        myFixture.checkRename(
+            "Pet",
+            "Animal",
+            TestFile("other.json", "{\"\$ref\": \"api.yaml#/components/schemas/<ref>Pet\"}"),
+            TestFile(
+                "api.yaml",
+                "components:\n  schemas:\n    <caret>Pet: {}\n    List:\n      items:\n        \$ref: '#/components/schemas/<ref>Pet'\n",
+            ),
         )
-        myFixture.renameElementAtCaret("Animal")
-        myFixture.checkResult(
-            "components:\n  schemas:\n    Animal: {}\n    List:\n      items:\n        \$ref: '#/components/schemas/Animal'\n",
-        )
-        assertEquals("{\"\$ref\": \"api.yaml#/components/schemas/Animal\"}", other.text)
     }
 
     @Test
     fun `rename rego rule across files`() {
-        val user = myFixture.addFileToProject(
-            "policies/b.rego",
-            "package b\n\nimport data.a\n\nallow if a.is_admin\nallow if data.a.is_admin\n",
+        myFixture.checkRename(
+            "is_admin",
+            "is_root",
+            TestFile("policies/b.rego", "package b\n\nimport data.a\n\nallow if a.<ref>is_admin\nallow if data.a.<ref>is_admin\n"),
+            TestFile("a.rego", "package a\n\ndefault <caret>is_admin := false\n\n<ref>is_admin if input.admin\n\nroot if <ref>is_admin\n"),
         )
-        myFixture.configureByText(
-            "a.rego",
-            "package a\n\ndefault is_ad<caret>min := false\n\nis_admin if input.admin\n\nroot if is_admin\n",
-        )
-        myFixture.renameElementAtCaret("is_root")
-        myFixture.checkResult("package a\n\ndefault is_root := false\n\nis_root if input.admin\n\nroot if is_root\n")
-        assertEquals("package b\n\nimport data.a\n\nallow if a.is_root\nallow if data.a.is_root\n", user.text)
     }
 
     @Test
     fun `rename rego variable`() {
-        myFixture.configureByText(
-            "a.rego",
-            "package a\n\nallow if {\n\tlevel := input.level\n\tle<caret>vel > 2\n}\n\ndeny if {\n\tlevel := 0\n}\n",
+        myFixture.checkRename(
+            "level",
+            "rank",
+            TestFile(
+                "a.rego",
+                "package a\n\nallow if {\n\t<ref>level := input.level\n\t<caret>level > 2\n}\n\ndeny if {\n\tlevel := 0\n}\n",
+            ),
         )
-        myFixture.renameElementAtCaret("rank")
-        myFixture.checkResult("package a\n\nallow if {\n\trank := input.level\n\trank > 2\n}\n\ndeny if {\n\tlevel := 0\n}\n")
     }
 
     @Test
     fun `rename terraform output in what reads it`() {
-        val caller = myFixture.addFileToProject(
-            "root/main.tf",
-            "module \"api\" {\n  source = \"../stacks/api\"\n}\nlocals {\n  x = module.api.arn\n}\n",
-        )
-        myFixture.addFileToProject("live/api/terragrunt.hcl", "terraform {\n  source = \"../../stacks/api\"\n}\n")
-        val reader = myFixture.addFileToProject(
-            "live/web/terragrunt.hcl",
-            "dependency \"api\" {\n  config_path = \"../api\"\n}\ninputs = {\n  arn = dependency.api.outputs.arn\n}\n",
-        )
-        val module = myFixture.addFileToProject("stacks/api/main.tf", "output \"arn\" { value = \"a\" }\n")
-        myFixture.configureFromExistingVirtualFile(module.virtualFile)
-        myFixture
-            .editor
-            .caretModel
-            .moveToOffset(module.text.indexOf("arn"))
-        myFixture.renameElementAtCaret("bucket_arn")
-        assertEquals("module \"api\" {\n  source = \"../stacks/api\"\n}\nlocals {\n  x = module.api.bucket_arn\n}\n", caller.text)
-        assertEquals(
-            "dependency \"api\" {\n  config_path = \"../api\"\n}\ninputs = {\n  arn = dependency.api.outputs.bucket_arn\n}\n",
-            reader.text,
+        myFixture.checkRename(
+            "arn",
+            "bucket_arn",
+            TestFile("root/main.tf", "module \"api\" {\n  source = \"../stacks/api\"\n}\nlocals {\n  x = module.api.<ref>arn\n}\n"),
+            TestFile("live/api/terragrunt.hcl", "terraform {\n  source = \"../../stacks/api\"\n}\n"),
+            TestFile(
+                "live/web/terragrunt.hcl",
+                "dependency \"api\" {\n  config_path = \"../api\"\n}\ninputs = {\n  arn = dependency.api.outputs.<ref>arn\n}\n",
+            ),
+            TestFile("stacks/api/main.tf", "output \"<caret>arn\" { value = \"a\" }\n"),
         )
     }
 
     @Test
     fun `rename terraform variable across files`() {
-        val main = myFixture.addFileToProject("main.tf", "provider \"aws\" { region = var.region }\n")
-        myFixture.configureByText("vars.tf", "variable \"reg<caret>ion\" {}\n")
-        myFixture.renameElementAtCaret("aws_region")
-        myFixture.checkResult("variable \"aws_region\" {}\n")
-        assertEquals("provider \"aws\" { region = var.aws_region }\n", main.text)
+        myFixture.checkRename(
+            "region",
+            "aws_region",
+            TestFile("main.tf", "provider \"aws\" { region = var.<ref>region }\n"),
+            TestFile("vars.tf", "variable \"<caret>region\" {}\n"),
+        )
     }
 
     @Test
     fun `rename terraform variable in what calls the module`() {
-        val caller = myFixture.addFileToProject(
-            "root/main.tf",
-            "variable \"size\" {}\nmodule \"api\" {\n  source = \"../stacks/api\"\n  size   = var.size\n}\n",
+        myFixture.checkRename(
+            "size",
+            "capacity",
+            TestFile("root/main.tf", "variable \"size\" {}\nmodule \"api\" {\n  source = \"../stacks/api\"\n  <ref>size   = var.size\n}\n"),
+            TestFile(
+                "live/api/terragrunt.hcl",
+                "terraform {\n  source = \"../../stacks//api\"\n}\ninputs = {\n  <ref>size = 2\n  other = { size = 3 }\n}\n",
+            ),
+            TestFile("stacks/api/dev.tfvars", "<ref>size = 1\n"),
+            TestFile("stacks/api/main.tf", "variable \"<caret>size\" {}\nlocals {\n  twice = var.<ref>size * 2 # var.size\n}\n"),
         )
-        val unit = myFixture.addFileToProject(
-            "live/api/terragrunt.hcl",
-            "terraform {\n  source = \"../../stacks//api\"\n}\ninputs = {\n  size = 2\n  other = { size = 3 }\n}\n",
-        )
-        val varFile = myFixture.addFileToProject("stacks/api/dev.tfvars", "size = 1\n")
-        val module = myFixture.addFileToProject(
-            "stacks/api/main.tf",
-            "variable \"size\" {}\nlocals {\n  twice = var.size * 2 # var.size\n}\n",
-        )
-        myFixture.configureFromExistingVirtualFile(module.virtualFile)
-        myFixture
-            .editor
-            .caretModel
-            .moveToOffset(module.text.indexOf("size"))
-        myFixture.renameElementAtCaret("capacity")
-        myFixture.checkResult("variable \"capacity\" {}\nlocals {\n  twice = var.capacity * 2 # var.size\n}\n")
-        assertEquals("capacity = 1\n", varFile.text)
-        assertEquals("variable \"size\" {}\nmodule \"api\" {\n  source = \"../stacks/api\"\n  capacity   = var.size\n}\n", caller.text)
-        assertEquals("terraform {\n  source = \"../../stacks//api\"\n}\ninputs = {\n  capacity = 2\n  other = { size = 3 }\n}\n", unit.text)
     }
 
     @Test

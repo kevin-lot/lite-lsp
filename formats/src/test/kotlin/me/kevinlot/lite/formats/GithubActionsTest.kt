@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats
 
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -127,15 +128,14 @@ class GithubActionsTest : FmtTestCase() {
 
     @Test
     fun `rename a job renames needs and expressions`() {
-        myFixture.configureByText(
-            "ci.yml",
-            "on: push\njobs:\n  bui<caret>ld:\n    runs-on: x\n  test:\n    needs: build\n    if: needs.build.result == 'success'\n    "
-            + "runs-on: $d{{ needs.build.outputs.os }}\n",
-        )
-        myFixture.renameElementAtCaret("compile")
-        myFixture.checkResult(
-            "on: push\njobs:\n  compile:\n    runs-on: x\n  test:\n    needs: compile\n    if: needs.compile.result == 'success'\n    "
-            + "runs-on: $d{{ needs.compile.outputs.os }}\n",
+        myFixture.checkRename(
+            "build",
+            "compile",
+            TestFile(
+                "ci.yml",
+                "on: push\njobs:\n  <caret>build:\n    runs-on: x\n  test:\n    needs: <ref>build\n"
+                + "    if: needs.<ref>build.result == 'success'\n    runs-on: $d{{ needs.<ref>build.outputs.os }}\n",
+            ),
         )
     }
 

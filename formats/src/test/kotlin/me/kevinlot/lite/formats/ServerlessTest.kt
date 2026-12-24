@@ -2,6 +2,7 @@ package me.kevinlot.lite.formats
 
 import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import me.kevinlot.lite.formats.config.Yaml
 import me.kevinlot.lite.formats.infra.Serverless
 import org.junit.Test
@@ -246,15 +247,14 @@ class ServerlessTest : FmtTestCase() {
 
     @Test
     fun `rename a custom key renames its uses`() {
-        myFixture.configureByText(
-            "serverless.yml",
-            "service: x\ncustom:\n  tab<caret>le: t\nprovider:\n  environment:\n    A: $d{self:custom.table}\n    B: "
-            + "\"$d{self:custom.table}-b\"\n",
-        )
-        myFixture.renameElementAtCaret("tableName")
-        myFixture.checkResult(
-            "service: x\ncustom:\n  tableName: t\nprovider:\n  environment:\n    A: $d{self:custom.tableName}\n    B: "
-            + "\"$d{self:custom.tableName}-b\"\n",
+        myFixture.checkRename(
+            "table",
+            "tableName",
+            TestFile(
+                "serverless.yml",
+                "service: x\ncustom:\n  <caret>table: t\nprovider:\n  environment:\n    A: $d{self:custom.<ref>table}\n"
+                + "    B: \"$d{self:custom.<ref>table}-b\"\n",
+            ),
         )
     }
 

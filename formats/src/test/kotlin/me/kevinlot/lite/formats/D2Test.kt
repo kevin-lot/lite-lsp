@@ -2,6 +2,7 @@ package me.kevinlot.lite.formats
 
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -119,18 +120,21 @@ class D2Test : FmtTestCase() {
 
     @Test
     fun `rename class across the import`() {
-        val user = myFixture.addFileToProject("page.d2", "...@lib\nx: X {class: hot}\ny: Y {class: [hot; cold]}\n")
-        myFixture.configureByText("lib.d2", "classes: {\n  h<caret>ot: {style.fill: red}\n  cold: {style.fill: blue}\n}\n")
-        myFixture.renameElementAtCaret("warm")
-        myFixture.checkResult("classes: {\n  warm: {style.fill: red}\n  cold: {style.fill: blue}\n}\n")
-        assertEquals("...@lib\nx: X {class: warm}\ny: Y {class: [warm; cold]}\n", user.text)
+        myFixture.checkRename(
+            "hot",
+            "warm",
+            TestFile("page.d2", "...@lib\nx: X {class: <ref>hot}\ny: Y {class: [<ref>hot; cold]}\n"),
+            TestFile("lib.d2", "classes: {\n  <caret>hot: {style.fill: red}\n  cold: {style.fill: blue}\n}\n"),
+        )
     }
 
     @Test
     fun `rename shape`() {
-        myFixture.configureByText("a.d2", "db: Database\napi: {\n  cache\n}\napi.cache -> d<caret>b\ndb.style.fill: red\n")
-        myFixture.renameElementAtCaret("store")
-        myFixture.checkResult("store: Database\napi: {\n  cache\n}\napi.cache -> store\nstore.style.fill: red\n")
+        myFixture.checkRename(
+            "db",
+            "store",
+            TestFile("a.d2", "<ref>db: Database\napi: {\n  cache\n}\napi.cache -> <caret>db\n<ref>db.style.fill: red\n"),
+        )
     }
 
     @Test

@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats
 
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -49,11 +50,13 @@ class ArbTest : FmtTestCase() {
 
     @Test
     fun `rename reaches the description and the other locales`() {
-        val other = myFixture.addFileToProject("app_fr.arb", fr.trimIndent())
-        val file = myFixture.configureByText("app_en.arb", en.trimIndent())
-        myFixture.renameElement(checkNotNull(file.findElementAt(file.text.indexOf("helloWorld"))?.parent), "greeting")
-        assertTrue(file.text, "\"greeting\": \"Hello" in file.text && "\"@greeting\": {" in file.text)
-        assertTrue(other.text, "\"greeting\": \"Bonjour" in other.text && "\"title\": \"Accueil\"" in other.text)
+        val marked = en.replace("helloWorld", "<ref>helloWorld").replaceFirst("<ref>", "<caret>")
+        myFixture.checkRename(
+            "helloWorld",
+            "greeting",
+            TestFile("app_en.arb", marked.trimIndent()),
+            TestFile("app_fr.arb", fr.replace("helloWorld", "<ref>helloWorld").trimIndent()),
+        )
     }
 
     @Test

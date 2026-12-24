@@ -1,6 +1,8 @@
 package me.kevinlot.lite.groovy
 
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import me.kevinlot.lite.core.parses
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,21 +25,17 @@ class GroovyRenameTest : GroovyTestCase() {
 
     @Test
     fun `rename binding`() {
-        myFixture.configureByText("Jenkinsfile", "TAG = 'a'\nnode { echo T<caret>AG }\nTAG = 'b'\n")
-        myFixture.renameElementAtCaret("VERSION")
-        myFixture.checkResult("VERSION = 'a'\nnode { echo VERSION }\nVERSION = 'b'\n")
+        myFixture.checkRename("TAG", "VERSION", TestFile("Jenkinsfile", "<ref>TAG = 'a'\nnode { echo <caret>TAG }\n<ref>TAG = 'b'\n"))
     }
 
     @Test
     fun `rename class updates imports and types`() {
-        val main = myFixture.addFileToProject(
-            "main.groovy",
-            "import com.acme.Deployer\nDeployer d = new Deployer()\nList<Deployer> all = []\n",
+        myFixture.checkRename(
+            "Deployer",
+            "Releaser",
+            TestFile("main.groovy", "import com.acme.<ref>Deployer\n<ref>Deployer d = new <ref>Deployer()\nList<<ref>Deployer> all = []\n"),
+            TestFile("Deployer.groovy", "package com.acme\nclass <caret>Deployer { <ref>Deployer self() { this } }\n"),
         )
-        myFixture.configureByText("Deployer.groovy", "package com.acme\nclass Deplo<caret>yer { Deployer self() { this } }\n")
-        myFixture.renameElementAtCaret("Releaser")
-        myFixture.checkResult("package com.acme\nclass Releaser { Releaser self() { this } }\n")
-        assertEquals("import com.acme.Releaser\nReleaser d = new Releaser()\nList<Releaser> all = []\n", main.text)
     }
 
     @Test
@@ -50,30 +48,30 @@ class GroovyRenameTest : GroovyTestCase() {
 
     @Test
     fun `rename local`() {
-        myFixture.configureByText("a.groovy", "def co<caret>unt = 0\ncount = count + 1\nprintln \"\$count \${count * 2}\"\n")
-        myFixture.renameElementAtCaret("total")
-        myFixture.checkResult("def total = 0\ntotal = total + 1\nprintln \"\$total \${total * 2}\"\n")
+        myFixture.checkRename(
+            "count",
+            "total",
+            TestFile("a.groovy", "def <caret>count = 0\n<ref>count = <ref>count + 1\nprintln \"\$<ref>count \${<ref>count * 2}\"\n"),
+        )
     }
 
     @Test
     fun `rename method across files`() {
-        val main = myFixture.addFileToProject("main.groovy", "import com.acme.Deployer\nDeployer d = new Deployer()\nd.deploy('prod')\n")
-        myFixture.configureByText(
-            "Deployer.groovy",
-            "package com.acme\nclass Deployer {\n  def dep<caret>loy(env) { }\n  def all() { deploy('dev'); this.deploy('qa') }\n}\n",
+        myFixture.checkRename(
+            "deploy",
+            "release",
+            TestFile("main.groovy", "import com.acme.Deployer\nDeployer d = new Deployer()\nd.<ref>deploy('prod')\n"),
+            TestFile(
+                "Deployer.groovy",
+                "package com.acme\nclass Deployer {\n  def <caret>deploy(env) { }\n"
+                + "  def all() { <ref>deploy('dev'); this.<ref>deploy('qa') }\n}\n",
+            ),
         )
-        myFixture.renameElementAtCaret("release")
-        myFixture.checkResult(
-            "package com.acme\nclass Deployer {\n  def release(env) { }\n  def all() { release('dev'); this.release('qa') }\n}\n",
-        )
-        assertEquals("import com.acme.Deployer\nDeployer d = new Deployer()\nd.release('prod')\n", main.text)
     }
 
     @Test
     fun `rename parameter from a use`() {
-        myFixture.configureByText("a.groovy", "def greet(who) { println wh<caret>o }\ndef who = 1\n")
-        myFixture.renameElementAtCaret("name")
-        myFixture.checkResult("def greet(name) { println name }\ndef who = 1\n")
+        myFixture.checkRename("who", "name", TestFile("a.groovy", "def greet(<ref>who) { println <caret>who }\ndef who = 1\n"))
     }
 
     @Test

@@ -5,6 +5,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import me.kevinlot.lite.core.implementations
 import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
 import org.junit.Test
@@ -145,90 +146,81 @@ class DartInheritanceTest : DartTestCase() {
 
     @Test
     fun `rename from an override renames the base and the other overrides`() {
-        myFixture.addFileToProject(
-            "api.dart",
-            "abstract class Api { void run(); }\nclass Other implements Api { void run() {} }\nvoid g(Api a) => a.run();",
-        )
-        myFixture.configureByText(
-            "impl.dart",
-            "import 'api.dart';\nclass Impl implements Api { @override void ru<caret>n() {} }\nvoid f(Impl i) => i.run();",
-        )
-        myFixture.renameElementAtCaret("start")
-        myFixture.checkResult("import 'api.dart';\nclass Impl implements Api { @override void start() {} }\nvoid f(Impl i) => i.start();")
-        assertEquals(
-            "abstract class Api { void start(); }\nclass Other implements Api { void start() {} }\nvoid g(Api a) => a.start();",
-            psiManager.findFile(myFixture.findFileInTempDir("api.dart"))?.text,
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "api.dart",
+                "abstract class Api { void <ref>run(); }\nclass Other implements Api { void <ref>run() {} }\n"
+                + "void g(Api a) => a.<ref>run();",
+            ),
+            TestFile(
+                "impl.dart",
+                "import 'api.dart';\nclass Impl implements Api { @override void <caret>run() {} }\nvoid f(Impl i) => i.<ref>run();",
+            ),
         )
     }
 
     @Test
     fun `rename from the base renames the overrides and their calls`() {
-        myFixture.addFileToProject(
-            "impl.dart",
-            "import 'api.dart';\nclass Impl implements Api { void run() {} }\nclass Sub extends Impl { void run() {} }\n"
-            + "void f(Sub s, Impl i) { s.run(); i.run(); }",
-        )
-        myFixture.configureByText("api.dart", "abstract class Api { void ru<caret>n(); }\nvoid g(Api a) => a.run();")
-        myFixture.renameElementAtCaret("start")
-        myFixture.checkResult("abstract class Api { void start(); }\nvoid g(Api a) => a.start();")
-        assertEquals(
-            "import 'api.dart';\nclass Impl implements Api { void start() {} }\nclass Sub extends Impl { void start() {} }\n"
-            + "void f(Sub s, Impl i) { s.start(); i.start(); }",
-            psiManager.findFile(myFixture.findFileInTempDir("impl.dart"))?.text,
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "impl.dart",
+                "import 'api.dart';\nclass Impl implements Api { void <ref>run() {} }\nclass Sub extends Impl { void <ref>run() {} }\n"
+                + "void f(Sub s, Impl i) { s.<ref>run(); i.<ref>run(); }",
+            ),
+            TestFile("api.dart", "abstract class Api { void <caret>run(); }\nvoid g(Api a) => a.<ref>run();"),
         )
     }
 
     @Test
     fun `rename of a field renames the accessors overriding it`() {
-        myFixture.configureByText(
-            "a.dart",
-            "class Base { int size = 0; }\nclass Impl extends Base { int get size => 1; set si<caret>ze(int v) {} }\n"
-            + "void f(Impl i, Base b) { i.size = b.size; }",
-        )
-        myFixture.renameElementAtCaret("width")
-        myFixture.checkResult(
-            "class Base { int width = 0; }\nclass Impl extends Base { int get width => 1; set width(int v) {} }\n"
-            + "void f(Impl i, Base b) { i.width = b.width; }",
+        myFixture.checkRename(
+            "size",
+            "width",
+            TestFile(
+                "a.dart",
+                "class Base { int <ref>size = 0; }\nclass Impl extends Base { int get <ref>size => 1; set <caret>size(int v) {} }\n"
+                + "void f(Impl i, Base b) { i.<ref>size = b.<ref>size; }",
+            ),
         )
     }
 
     @Test
     fun `rename of a getter renames its setter and the overrides of both`() {
-        myFixture.configureByText(
-            "a.dart",
-            "abstract class Api { int get si<caret>ze; set size(int v); }\nclass Impl extends Api { set size(int v) {} }\n"
-            + "void f(Impl i) { i.size = 1; }",
-        )
-        myFixture.renameElementAtCaret("width")
-        myFixture.checkResult(
-            "abstract class Api { int get width; set width(int v); }\nclass Impl extends Api { set width(int v) {} }\n"
-            + "void f(Impl i) { i.width = 1; }",
+        myFixture.checkRename(
+            "size",
+            "width",
+            TestFile(
+                "a.dart",
+                "abstract class Api { int get <caret>size; set <ref>size(int v); }\nclass Impl extends Api { set <ref>size(int v) {} }\n"
+                + "void f(Impl i) { i.<ref>size = 1; }",
+            ),
         )
     }
 
     @Test
     fun `rename of a getter renames the fields implementing it, their parameters and named arguments`() {
-        myFixture.configureByText(
-            "a.dart",
-            "abstract class Api { int get si<caret>ze; }\n"
-            + "class Impl implements Api { final int size; Impl({required this.size}); }\nint f(Api a) => a.size + Impl(size: 1).size;",
-        )
-        myFixture.renameElementAtCaret("width")
-        myFixture.checkResult(
-            "abstract class Api { int get width; }\nclass Impl implements Api { final int width; Impl({required this.width}); }\n"
-            + "int f(Api a) => a.width + Impl(width: 1).width;",
+        myFixture.checkRename(
+            "size",
+            "width",
+            TestFile(
+                "a.dart",
+                "abstract class Api { int get <caret>size; }\nclass Impl implements Api { final int <ref>size; Impl({required "
+                + "this.<ref>size}); }\nint f(Api a) => a.<ref>size + Impl(<ref>size: 1).<ref>size;",
+            ),
         )
     }
 
     @Test
     fun `rename of a private member leaves the same name of another library`() {
-        myFixture.addFileToProject("impl.dart", "import 'api.dart';\nclass Impl extends Api { void _run() {} }")
-        myFixture.configureByText("api.dart", "class Api { void _ru<caret>n() {} }\nclass Local extends Api { void _run() {} }")
-        myFixture.renameElementAtCaret("_start")
-        myFixture.checkResult("class Api { void _start() {} }\nclass Local extends Api { void _start() {} }")
-        assertEquals(
-            "import 'api.dart';\nclass Impl extends Api { void _run() {} }",
-            psiManager.findFile(myFixture.findFileInTempDir("impl.dart"))?.text,
+        myFixture.checkRename(
+            "_run",
+            "_start",
+            TestFile("impl.dart", "import 'api.dart';\nclass Impl extends Api { void _run() {} }"),
+            TestFile("api.dart", "class Api { void <caret>_run() {} }\nclass Local extends Api { void <ref>_run() {} }"),
         )
     }
 

@@ -1,6 +1,8 @@
 package me.kevinlot.lite.rust
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -10,44 +12,34 @@ import org.junit.runners.JUnit4
 class RsRenameTest : BasePlatformTestCase() {
     @Test
     fun `rename across files`() {
-        myFixture.addFileToProject("src/util.rs", "pub fn helper() {}")
-        myFixture.addFileToProject("src/lib.rs", "mod util; use util::helper; fn f() { helper(); }")
-        myFixture.configureFromTempProjectFile("src/util.rs")
-        myFixture
-            .editor
-            .caretModel
-            .moveToOffset(myFixture.file.text.indexOf("helper") + 1)
-        myFixture.renameElementAtCaret("assist")
-        myFixture.checkResult("pub fn assist() {}")
-        assertEquals(
-            "mod util; use util::assist; fn f() { assist(); }",
-            myFixture.findFileInTempDir("src/lib.rs").let { psiManager.findFile(it)!!.text },
+        myFixture.checkRename(
+            "helper",
+            "assist",
+            TestFile("src/util.rs", "pub fn <caret>helper() {}"),
+            TestFile("src/lib.rs", "mod util; use util::<ref>helper; fn f() { <ref>helper(); }"),
         )
     }
 
     @Test
     fun `rename field through method access`() {
-        myFixture.configureByText(
-            "lib.rs",
-            "struct S { va<caret>l: i32 } impl S { fn get(&self) -> i32 { self.val } } fn f(s: S) { S { val: 1 }; s.val; }",
-        )
-        myFixture.renameElementAtCaret("value")
-        myFixture.checkResult(
-            "struct S { value: i32 } impl S { fn get(&self) -> i32 { self.value } } fn f(s: S) { S { value: 1 }; s.value; }",
+        myFixture.checkRename(
+            "val",
+            "value",
+            TestFile(
+                "lib.rs",
+                "struct S { <caret>val: i32 } impl S { fn get(&self) -> i32 { self.<ref>val } } fn f(s: S) { S { <ref>val: 1 }; "
+                + "s.<ref>val; }",
+            ),
         )
     }
 
     @Test
     fun `rename function updates calls`() {
-        myFixture.configureByText("lib.rs", "fn fo<caret>o() {} fn main() { foo(); self::foo(); }")
-        myFixture.renameElementAtCaret("bar")
-        myFixture.checkResult("fn bar() {} fn main() { bar(); self::bar(); }")
+        myFixture.checkRename("foo", "bar", TestFile("lib.rs", "fn <caret>foo() {} fn main() { <ref>foo(); self::<ref>foo(); }"))
     }
 
     @Test
     fun `rename local keeps other bindings`() {
-        myFixture.configureByText("lib.rs", "fn f() { let x<caret> = 1; let y = x + 1; { let x = 2; x; } }")
-        myFixture.renameElementAtCaret("z")
-        myFixture.checkResult("fn f() { let z = 1; let y = z + 1; { let x = 2; x; } }")
+        myFixture.checkRename("x", "z", TestFile("lib.rs", "fn f() { let <caret>x = 1; let y = <ref>x + 1; { let x = 2; x; } }"))
     }
 }

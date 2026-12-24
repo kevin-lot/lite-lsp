@@ -28,6 +28,12 @@ abstract class FmtTestCase : BasePlatformTestCase() {
         resolve.toFile(files.first().path, *files)
     }
 
+    /** [check] fails, with [message] in its error. */
+    protected fun fails(
+        message: String = "",
+        check: () -> Unit,
+    ) = assertThrows(AssertionError::class.java, message) { check() }
+
     /** CPU time of the editor lexer on [text], in ms. */
     @IgnorableReturnValue
     protected fun lex(

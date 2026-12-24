@@ -41,11 +41,5 @@ class MarkedResolveTest : FmtTestCase() {
     @Test
     fun `the folder of the target passes`() = resolve.toFolder("modules/net", main, module)
 
-    /** [check] fails, with [message] in its error. */
-    private fun fails(
-        message: String = "",
-        check: () -> Unit,
-    ) = assertThrows(AssertionError::class.java, message) { check() }
-
     private fun variables(declarations: String) = TestFile("main.tf", "${declarations}output \"x\" {\n  value = var.<ref>zone\n}\n")
 }

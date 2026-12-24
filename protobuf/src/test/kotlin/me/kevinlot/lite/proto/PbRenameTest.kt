@@ -1,5 +1,7 @@
 package me.kevinlot.lite.proto
 
+import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.checkRename
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -18,35 +20,37 @@ class PbRenameTest : PbTestCase() {
 
     @Test
     fun `rename extension follows option names`() {
-        val use = myFixture.addFileToProject(
-            "m.proto",
-            "package acme;\nimport \"opts.proto\";\nmessage M { string pwd = 1 [(acme.secret) = true]; }\n",
+        myFixture.checkRename(
+            "secret",
+            "hidden",
+            TestFile("m.proto", "package acme;\nimport \"opts.proto\";\nmessage M { string pwd = 1 [(acme.<ref>secret) = true]; }\n"),
+            TestFile(
+                "opts.proto",
+                "package acme;\nimport \"google/protobuf/descriptor.proto\";\n"
+                + "extend google.protobuf.FieldOptions { optional bool <caret>secret = 50000; }\n",
+            ),
         )
-        myFixture.configureByText(
-            "opts.proto",
-            "package acme;\nimport \"google/protobuf/descriptor.proto\";\nextend google.protobuf.FieldOptions { optional bool "
-            + "sec<caret>ret = 50000; }\n",
-        )
-        myFixture.renameElementAtCaret("hidden")
-        assertEquals("package acme;\nimport \"opts.proto\";\nmessage M { string pwd = 1 [(acme.hidden) = true]; }\n", use.text)
     }
 
     @Test
     fun `rename message across files`() {
-        val api = myFixture.addFileToProject("api.proto", "package p;\nimport \"types.proto\";\nmessage M { p.Id id = 1; Id other = 2; }\n")
-        myFixture.configureByText("types.proto", "package p;\nmessage I<caret>d {}\n")
-        myFixture.renameElementAtCaret("Identifier")
-        myFixture.checkResult("package p;\nmessage Identifier {}\n")
-        assertEquals("package p;\nimport \"types.proto\";\nmessage M { p.Identifier id = 1; Identifier other = 2; }\n", api.text)
+        myFixture.checkRename(
+            "Id",
+            "Identifier",
+            TestFile("api.proto", "package p;\nimport \"types.proto\";\nmessage M { p.<ref>Id id = 1; <ref>Id other = 2; }\n"),
+            TestFile("types.proto", "package p;\nmessage <caret>Id {}\n"),
+        )
     }
 
     @Test
     fun `rename nested message from a qualified use`() {
-        myFixture.configureByText(
-            "a.proto",
-            "message Outer {\n  message Inner {}\n  Inner own = 1;\n}\nmessage M { Outer.In<caret>ner inner = 1; }\n",
+        myFixture.checkRename(
+            "Inner",
+            "Part",
+            TestFile(
+                "a.proto",
+                "message Outer {\n  message <ref>Inner {}\n  <ref>Inner own = 1;\n}\nmessage M { Outer.<caret>Inner inner = 1; }\n",
+            ),
         )
-        myFixture.renameElementAtCaret("Part")
-        myFixture.checkResult("message Outer {\n  message Part {}\n  Part own = 1;\n}\nmessage M { Outer.Part inner = 1; }\n")
     }
 }
