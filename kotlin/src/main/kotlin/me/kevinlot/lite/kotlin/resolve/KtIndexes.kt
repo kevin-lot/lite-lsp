@@ -15,6 +15,7 @@ import com.intellij.util.indexing.ID
 import me.kevinlot.lite.core.LibraryOracle
 import me.kevinlot.lite.core.LiteCache
 import me.kevinlot.lite.core.LiteKeysIndex
+import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.kotlin.KtFile
 import me.kevinlot.lite.kotlin.KtFileType
 import me.kevinlot.lite.kotlin.gradle.GradleProjects
@@ -34,7 +35,7 @@ class KtPackageIndex : LiteKeysIndex<KtFile>(
 
     override fun keys(file: KtFile): Collection<String> {
         val name = KtFiles.packageName(file)
-        return listOf(name)
+        return listOf(name.value)
     }
 }
 
@@ -55,7 +56,7 @@ class KtTopLevelNameIndex : LiteKeysIndex<KtFile>(
 object KtFiles {
     private val TOP_LEVEL = Key.create<CachedValue<List<KtNamedDeclaration>>>("lite.kt.topLevel")
 
-    private val DEFAULT_PACKAGES_WITH_SOURCES = Key.create<CachedValue<List<String>>>("lite.kt.defaultPackagesWithSources")
+    private val DEFAULT_PACKAGES_WITH_SOURCES = Key.create<CachedValue<List<PackageName>>>("lite.kt.defaultPackagesWithSources")
 
     private val PACKAGE_INDEX = KtPackageIndex()
 
@@ -75,14 +76,14 @@ object KtFiles {
     ): T = LiteCache.cachedNonRecursive(e, key, KtLibraryOracle, onCycle, compute)
 
     /** Default-import packages with Kotlin sources visible from [place]: usually none, which spares an index query per package and name. */
-    fun defaultPackagesWithSources(place: PsiElement): List<String> {
+    fun defaultPackagesWithSources(place: PsiElement): List<PackageName> {
         val file = place.containingFile?.originalFile ?: return KtJava.DEFAULT_PACKAGES
         return CachedValuesManager.getCachedValue(
             file,
             DEFAULT_PACKAGES_WITH_SOURCES,
         ) {
             val scope = KtProjectScope.of(file)
-            val packages = KtJava.DEFAULT_PACKAGES.filter { PACKAGE_INDEX.files(file.project, it, scope).isNotEmpty() }
+            val packages = KtJava.DEFAULT_PACKAGES.filter { PACKAGE_INDEX.files(file.project, it.value, scope).isNotEmpty() }
             val roots = ProjectRootModificationTracker.getInstance(file.project)
             val libraries = KtLibraryOracle.tracker(file)
             CachedValueProvider.Result.create(packages, PsiModificationTracker.MODIFICATION_COUNT, roots, libraries)
@@ -92,16 +93,18 @@ object KtFiles {
     /** Kotlin files of [pkg] visible from [place] (its Gradle project and libraries, see [KtProjectScope]). */
     fun filesInPackage(
         place: PsiElement,
-        pkg: String,
+        pkg: PackageName,
     ): List<KtFile> {
         val pm = PsiManager.getInstance(place.project)
         val scope = KtProjectScope.of(place)
         return PACKAGE_INDEX
-            .files(place.project, pkg, scope)
+            .files(place.project, pkg.value, scope)
             .mapNotNull { pm.findFile(it) as? KtFile }
     }
 
-    fun packageName(file: KtFile): String = file.children.firstNotNullOfOrNull { it as? KtPackageDirective }?.packageName.orEmpty()
+    fun packageName(file: KtFile): PackageName {
+        return file.children.firstNotNullOfOrNull { it as? KtPackageDirective }?.packageName ?: PackageName.ROOT
+    }
 
     fun topLevel(file: KtFile): List<KtNamedDeclaration> {
         return cached(
@@ -119,7 +122,7 @@ object KtFiles {
 
     fun topLevelInPackage(
         place: PsiElement,
-        pkg: String,
+        pkg: PackageName,
         name: String,
     ): List<KtNamedDeclaration> = filesInPackage(place, pkg).flatMap { f -> topLevel(f).filter { it.name == name } }
 

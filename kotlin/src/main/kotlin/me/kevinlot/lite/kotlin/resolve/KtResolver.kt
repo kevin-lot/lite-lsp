@@ -11,6 +11,8 @@ import com.intellij.psi.PsiPrimitiveType
 import com.intellij.psi.PsiTypeParameter
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.PackageName
+import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.kotlin.KtFile
 import me.kevinlot.lite.kotlin.psi.KtClass
@@ -40,7 +42,7 @@ sealed class Namespace {
     ) : Namespace()
 
     data class Pkg(
-        val fqName: String,
+        val name: PackageName,
     ) : Namespace()
 }
 
@@ -98,13 +100,13 @@ object KtResolver {
     ): List<PsiElement> {
         return when (ns) {
             is Namespace.Pkg -> {
-                val fq = qualified(ns.fqName, name)
+                val fq = ns.name.child(name)
                 val cls = KtJava.findClass(place, fq)
-                val pkg = KtJava.findPackage(place, fq)
+                val pkg = KtJava.findPackage(place, fq.asPackage())
                 (
-                    KtFiles.topLevelInPackage(place, ns.fqName, name)
+                    KtFiles.topLevelInPackage(place, ns.name, name)
                     + listOfNotNull(cls)
-                    + KtJava.facadeFunctions(place, listOf(ns.fqName), name)
+                    + KtJava.facadeFunctions(place, listOf(ns.name), name)
                     + listOfNotNull(pkg)
                 )
             }
@@ -140,7 +142,7 @@ object KtResolver {
                 when {
                     decls.isNotEmpty() -> decls
                     targets.isNotEmpty() -> emptyList() // a value
-                    KtJava.findPackage(ref, name) != null || KtFiles.filesInPackage(ref, name).isNotEmpty() -> listOf(Namespace.Pkg(name))
+                    isPackage(ref, PackageName(name)) -> listOf(Namespace.Pkg(PackageName(name)))
                     else -> emptyList()
                 }
             }
@@ -173,10 +175,10 @@ object KtResolver {
     /** Declarations an import path names: top-level Kotlin, Java class, nested/companion member, facade function. */
     fun resolveImportPath(
         place: PsiElement,
-        fq: String,
+        fq: QualifiedName,
     ): List<PsiElement> {
-        val pkg = fq.substringBeforeLast('.', "")
-        val last = fq.substringAfterLast('.')
+        val pkg = fq.owner
+        val last = fq.name
         val out = mutableListOf<PsiElement>()
         out += KtFiles.topLevelInPackage(place, pkg, last)
         KtJava
@@ -184,10 +186,10 @@ object KtResolver {
             ?.let { out += it }
         if (out.isEmpty()) {
             KtJava
-                .findClass(place, pkg)
+                .findClass(place, pkg.asQualifiedName())
                 ?.let { out += namespaceMember(Namespace.Decl(it), last, place, call = false) }
             out += KtJava.facadeFunctions(place, listOf(pkg), last)
-            out += kotlinClassNamespace(place, pkg).flatMap { namespaceMember(it, last, place, call = false) }
+            out += kotlinClassNamespace(place, pkg.asQualifiedName()).flatMap { namespaceMember(it, last, place, call = false) }
         }
         return out
     }
@@ -209,7 +211,7 @@ object KtResolver {
     internal fun supertypes(
         ty: KtTy,
         kotlin: MutableSet<PsiElement>,
-        java: MutableSet<String>,
+        java: MutableSet<QualifiedName>,
     ) {
         val cls = ty as? KtTy.Cls ?: return
         when (val d = cls.decl) {
@@ -221,7 +223,7 @@ object KtResolver {
                             val superType = KtTypes.typeOf(it)
                             supertypes(superType, kotlin, java)
                         }
-                    java += "java.lang.Object"
+                    java += QualifiedName("java.lang.Object")
                 }
             }
             is KtObjectDeclaration -> {
@@ -343,7 +345,7 @@ object KtResolver {
                         // Implicit supertypes: enums extend java.lang.Enum (`ordinal`, `name`), everything extends Any.
                         val implicit = if (d.isEnum) "java.lang.Enum" else "java.lang.Object"
                         KtJava
-                            .findClass(place, implicit)
+                            .findClass(place, QualifiedName(implicit))
                             ?.let { out += KtJava.members(it, name, call) }
                     }
                     is KtObjectDeclaration -> {
@@ -402,7 +404,7 @@ object KtResolver {
             .builtin(place, name)
             ?.let { return listOf(it) }
         KtJava.DEFAULT_PACKAGES
-            .firstNotNullOfOrNull { KtJava.findClass(place, "$it.$name") }
+            .firstNotNullOfOrNull { KtJava.findClass(place, it.child(name)) }
             ?.let { return listOf(it) }
         if (typeOnly) return emptyList()
         return KtJava.facadeFunctions(place, KtJava.DEFAULT_PACKAGES, name)
@@ -413,13 +415,13 @@ object KtResolver {
         if (ref.parent.node.elementType == N.IMPORT_ALIAS) return null
         val prefix = pathPrefix(directive, ref)
         if (directive is KtPackageDirective) {
-            val pkg = KtJava.findPackage(ref, prefix)
+            val pkg = KtJava.findPackage(ref, prefix.asPackage())
             return listOfNotNull(pkg)
         }
         val import = directive as KtImportDirective
         val isLast = prefix == import.importedPath && !import.isAllUnder
         if (isLast) return resolveImportPath(ref, prefix)
-        val target = KtJava.findClass(ref, prefix) ?: KtJava.findPackage(ref, prefix)
+        val target = KtJava.findClass(ref, prefix) ?: KtJava.findPackage(ref, prefix.asPackage())
         return listOfNotNull(target)
     }
 
@@ -459,7 +461,7 @@ object KtResolver {
         place: PsiElement,
     ): List<PsiElement> {
         val kotlinSupers = HashSet<PsiElement>()
-        val javaSupers = HashSet<String>()
+        val javaSupers = HashSet<QualifiedName>()
         supertypes(ty, kotlinSupers, javaSupers)
         if (kotlinSupers.isEmpty() && javaSupers.isEmpty()) return emptyList()
         val source = KtFiles
@@ -470,7 +472,7 @@ object KtResolver {
                     ?: return@filter false
                 if (!accepts(decl, call)) return@filter false
                 when (val r = KtTypes.typeOf(receiverRef)) {
-                    is KtTy.Cls -> r.decl in kotlinSupers || (r.decl as? PsiClass)?.qualifiedName in javaSupers
+                    is KtTy.Cls -> r.decl in kotlinSupers || KtJava.qualifiedName(r.decl as? PsiClass) in javaSupers
                     is KtTy.Param -> true // `fun <T> T.also()`
                     KtTy.Unknown -> false
                 }
@@ -483,8 +485,8 @@ object KtResolver {
             .facadeFunctions(place, packages, name)
             .filter { m ->
                 when (val first = (m as? PsiMethod)?.parameterList?.parameters?.firstOrNull()?.type) {
-                    is PsiClassType -> first.resolve().let { it is PsiTypeParameter || it?.qualifiedName in javaSupers }
-                    is PsiPrimitiveType -> first.boxedTypeName in javaSupers // `fun Int.coerceAtLeast()`
+                    is PsiClassType -> first.resolve().let { it is PsiTypeParameter || KtJava.qualifiedName(it) in javaSupers }
+                    is PsiPrimitiveType -> first.boxedTypeName?.let(::QualifiedName) in javaSupers // `fun Int.coerceAtLeast()`
                     else -> false
                 }
             }
@@ -521,7 +523,7 @@ object KtResolver {
             .filter { ok(it) }
             .takeIf { it.isNotEmpty() }
             ?.let { return it }
-        val fq = qualified(pkg, name)
+        val fq = pkg.child(name)
         KtJava
             .findClass(place, fq)
             ?.let { return listOf(it) }
@@ -531,7 +533,7 @@ object KtResolver {
                 KtJava
                     .findClass(place, fq)
                     ?.let { namespaceMember(Namespace.Decl(it), name, place, call) }
-                    ?: namespaceMember(Namespace.Pkg(fq), name, place, call)
+                    ?: namespaceMember(Namespace.Pkg(fq.asPackage()), name, place, call)
             }
             .filter { ok(it) || it is PsiMethod }
             .takeIf { it.isNotEmpty() }
@@ -582,12 +584,17 @@ object KtResolver {
                 .orEmpty()
                 .filterIsInstance<KtImportDirective>()
             val (star, named) = directives.partition { it.isAllUnder }
-            val bound = named.mapNotNull { d -> d.importedPath?.let { path -> (d.aliasName ?: path.substringAfterLast('.')) to path } }
+            val bound = named.mapNotNull { d -> d.importedPath?.let { path -> (d.aliasName ?: path.name) to path } }
             val byName = bound.groupBy({ (name, _) -> name }, { (_, path) -> path })
             val starPaths = star.mapNotNull { it.importedPath }
             Imports(byName, starPaths)
         }
     }
+
+    private fun isPackage(
+        place: PsiElement,
+        name: PackageName,
+    ): Boolean = KtJava.findPackage(place, name) != null || KtFiles.filesInPackage(place, name).isNotEmpty()
 
     private fun isTypeLike(e: PsiElement): Boolean {
         return e is KtClass || e is KtObjectDeclaration || e is KtTypeAlias || e is KtTypeParameter || e is PsiClass
@@ -596,12 +603,10 @@ object KtResolver {
     /** `com.foo.Outer` written in Kotlin sources, for `import com.foo.Outer.Inner`. */
     private fun kotlinClassNamespace(
         place: PsiElement,
-        fq: String,
+        fq: QualifiedName,
     ): List<Namespace> {
-        val pkg = fq.substringBeforeLast('.', "")
-        val name = fq.substringAfterLast('.')
         return KtFiles
-            .topLevelInPackage(place, pkg, name)
+            .topLevelInPackage(place, fq.owner, fq.name)
             .filter { isTypeLike(it) }
             .map { Namespace.Decl(it) }
     }
@@ -675,7 +680,7 @@ object KtResolver {
     }
 
     private fun namespaceFor(target: PsiElement): Namespace {
-        return if (target is PsiPackage) Namespace.Pkg(target.qualifiedName) else Namespace.Decl(target)
+        return if (target is PsiPackage) Namespace.Pkg(PackageName(target.qualifiedName)) else Namespace.Decl(target)
     }
 
     private fun nested(
@@ -705,23 +710,15 @@ object KtResolver {
     private fun pathPrefix(
         directive: KtElement,
         ref: PsiElement,
-    ): String {
+    ): QualifiedName {
         val path = directive
             .children
             .firstOrNull { it.node.elementType == N.DOT_QUALIFIED_EXPRESSION || it is KtNameReferenceExpression }
-            ?: return ref.text
+            ?: return QualifiedName(ref.text)
         val text = path
             .text
             .substring(0, ref.textRange.endOffset - path.textRange.startOffset)
-        return compactPath(text)
-    }
-
-    private fun qualified(
-        pkg: String,
-        name: String,
-    ): String {
-        if (pkg.isEmpty()) return name
-        return "$pkg.$name"
+        return QualifiedName(compactPath(text))
     }
 
     /** A loop over the parts, not a call for each: `a.b.c.…` of 3 000 parts overflowed the stack. */
@@ -744,7 +741,11 @@ object KtResolver {
         return namespaces
     }
 
-    private fun starImports(place: PsiElement): List<String> = (place.containingFile as? KtFile)?.let { imports(it).star }.orEmpty()
+    private fun starImports(place: PsiElement): List<PackageName> {
+        return (place.containingFile as? KtFile)
+            ?.let { file -> imports(file).star.map { it.asPackage() } }
+            .orEmpty()
+    }
 
     private fun supertypeNested(
         cls: KtClass,
@@ -774,7 +775,7 @@ object KtResolver {
             .orEmpty()
         return namespaceMember(ns, name, tail, call = false).mapNotNull { t ->
             when {
-                t is PsiPackage -> Namespace.Pkg(t.qualifiedName)
+                t is PsiPackage -> Namespace.Pkg(PackageName(t.qualifiedName))
                 isTypeLike(t) -> Namespace.Decl(t)
                 else -> null
             }
@@ -815,12 +816,8 @@ object KtResolver {
                 val written = userType
                     .text
                     .replace(TYPE_ARGUMENTS, "")
-                val fq = compactPath(written)
-                if (KtJava.findPackage(ref, fq) != null || KtFiles.filesInPackage(ref, fq).isNotEmpty()) {
-                    listOf(Namespace.Pkg(fq))
-                } else {
-                    emptyList()
-                }
+                val pkg = PackageName(compactPath(written))
+                if (isPackage(ref, pkg)) listOf(Namespace.Pkg(pkg)) else emptyList()
             }
     }
 
@@ -865,7 +862,7 @@ object KtResolver {
 
     /** Import table of a file: bound name -> imported paths, and the paths of the `.*` imports. */
     private class Imports(
-        val named: Map<String, List<String>>,
-        val star: List<String>,
+        val named: Map<String, List<QualifiedName>>,
+        val star: List<QualifiedName>,
     )
 }

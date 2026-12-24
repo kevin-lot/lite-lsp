@@ -7,6 +7,7 @@ import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiModifier
 import com.intellij.psi.PsiPrimitiveType
 import com.intellij.psi.PsiType
+import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtElement
 import me.kevinlot.lite.kotlin.psi.KtFunction
@@ -26,7 +27,7 @@ internal object KtOverloads {
     private const val EXACT = 2
     private const val SUBTYPE = 1
 
-    private val NARROWER_INTEGERS = setOf("java.lang.Long", "java.lang.Short", "java.lang.Byte")
+    private val NARROWER_INTEGERS = setOf("java.lang.Long", "java.lang.Short", "java.lang.Byte").map(::QualifiedName)
 
     fun byArgumentTypes(
         candidates: List<PsiElement>,
@@ -64,9 +65,9 @@ internal object KtOverloads {
         val actual = arg.type as? KtTy.Cls ?: return ANY
         if (actual.decl == expected.decl) return EXACT
         val kotlin = HashSet<PsiElement>()
-        val java = HashSet<String>()
+        val java = HashSet<QualifiedName>()
         KtResolver.supertypes(actual, kotlin, java)
-        val expectedName = (expected.decl as? PsiClass)?.qualifiedName
+        val expectedName = KtJava.qualifiedName(expected.decl as? PsiClass)
         if (expected.decl in kotlin || expectedName in java) return SUBTYPE
         if (arg.isIntLiteral && expectedName in NARROWER_INTEGERS) return ANY
         // what the model cannot see (a Kotlin class extending a library one it cannot read) is not a mismatch
@@ -86,7 +87,7 @@ internal object KtOverloads {
         return if (type is PsiPrimitiveType) {
             type
                 .boxedTypeName
-                ?.let { KtJava.findClass(place, it) }
+                ?.let { KtJava.findClass(place, QualifiedName(it)) }
                 ?.let { KtTy.Cls(it) }
                 ?: KtTy.Unknown
         } else {

@@ -103,7 +103,7 @@ class PbResolveTest : PbTestCase() {
                 "shapes.Shapes",
                 "shapes.Shapes.Get",
             ),
-            definitions(sample).map { it.fullName },
+            definitions(sample).map { it.fullName?.value },
         )
     }
 
@@ -224,7 +224,7 @@ class PbResolveTest : PbTestCase() {
         assertEquals("duration.proto", target.name)
         assertEquals(
             listOf("Duration"),
-            PbResolver.ownSymbols(target).filter { it.kind == Kind.TYPE }.map { it.fullName.substringAfterLast('.') },
+            PbResolver.ownSymbols(target).filter { it.kind == Kind.TYPE }.map { it.fullName.name },
         )
     }
 

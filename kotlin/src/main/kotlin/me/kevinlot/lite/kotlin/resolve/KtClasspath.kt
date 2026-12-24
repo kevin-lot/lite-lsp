@@ -17,6 +17,8 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import java.util.Optional
 import java.util.concurrent.ConcurrentHashMap
+import me.kevinlot.lite.core.PackageName
+import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.kotlin.gradle.GradleProjects
 
 /**
@@ -60,19 +62,19 @@ class KtClasspath private constructor(
     }
 
     private val classes = ConcurrentHashMap<String, Optional<PsiClass>>()
-    private val packageDirs = ConcurrentHashMap<String, List<VirtualFile>>()
+    private val packageDirs = ConcurrentHashMap<PackageName, List<VirtualFile>>()
     private val jvm = ConcurrentHashMap<String, List<PsiClass>>()
     private val facades = ConcurrentHashMap<String, Map<String, List<PsiMember>>>()
 
     /** Static functions of the compiled Kotlin facades (`CollectionsKt`, `StandardKt__StandardKt`…) of [pkg], by name. */
     fun facadeFunctions(
-        pkg: String,
+        pkg: PackageName,
         scope: GlobalSearchScope,
     ): Map<String, List<PsiMember>> {
         return facades.getOrPut(
             "$scope|$pkg",
         ) {
-            val dirs = facade.findPackage(pkg)?.getDirectories(scope).orEmpty().map { it.virtualFile } + jarDirectories(pkg)
+            val dirs = facade.findPackage(pkg.value)?.getDirectories(scope).orEmpty().map { it.virtualFile } + jarDirectories(pkg)
             dirs
                 .distinct()
                 .flatMap { dir -> dir.children.filter { it.extension == "class" && it.nameWithoutExtension.contains("Kt") } }
@@ -84,16 +86,16 @@ class KtClasspath private constructor(
 
     /** `a.b.C` (or nested `a.b.C.D`) in [scope], then in the Gradle jars. */
     fun findClass(
-        fqName: String,
+        name: QualifiedName,
         scope: GlobalSearchScope,
     ): PsiClass? {
         return classes
-            .getOrPut("$scope|$fqName") { Optional.ofNullable(facade.findClass(fqName, scope) ?: jarClass(fqName)) }
+            .getOrPut("$scope|$name") { Optional.ofNullable(facade.findClass(name.value, scope) ?: jarClass(name)) }
             .orElse(null)
     }
 
     /** Directories of package [pkg] inside the Gradle jars. */
-    fun jarDirectories(pkg: String): List<VirtualFile> {
+    fun jarDirectories(pkg: PackageName): List<VirtualFile> {
         return packageDirs.getOrPut(pkg) { jarRoots.mapNotNull { root -> packageDirectory(root, pkg) }.filter { it.isDirectory } }
     }
 
@@ -122,11 +124,12 @@ class KtClasspath private constructor(
     }
 
     /** `a/b/C.class`, then nested `a/b/C$D.class`, in the Gradle jars. */
-    private fun jarClass(fqName: String): PsiClass? {
-        val parts = fqName.split('.')
+    private fun jarClass(name: QualifiedName): PsiClass? {
+        val parts = name.value.split('.')
         for (split in parts.size - 1 downTo 1) {
             val names = parts.drop(split)
-            for (dir in jarDirectories(parts.take(split).joinToString("."))) {
+            val pkg = PackageName(parts.take(split).joinToString("."))
+            for (dir in jarDirectories(pkg)) {
                 val file = dir.findChild(names.joinToString("$") + ".class") ?: continue
                 val top = jvmClasses(file).firstOrNull() ?: continue
                 return names
@@ -139,9 +142,9 @@ class KtClasspath private constructor(
 
     private fun packageDirectory(
         root: VirtualFile,
-        pkg: String,
+        pkg: PackageName,
     ): VirtualFile? {
-        if (pkg.isEmpty()) return root
-        return root.findFileByRelativePath(pkg.replace('.', '/'))
+        if (pkg.isRoot) return root
+        return root.findFileByRelativePath(pkg.value.replace('.', '/'))
     }
 }

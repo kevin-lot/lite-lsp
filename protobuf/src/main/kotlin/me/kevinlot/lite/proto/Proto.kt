@@ -30,6 +30,8 @@ import javax.swing.Icon
 import me.kevinlot.lite.core.LiteFile
 import me.kevinlot.lite.core.LiteFileType
 import me.kevinlot.lite.core.LiteParserDefinition
+import me.kevinlot.lite.core.PackageName
+import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.proto.lexer._ProtoLexer
@@ -52,7 +54,7 @@ enum class Kind {
 }
 
 data class Sym(
-    val fullName: String,
+    val fullName: QualifiedName,
     val element: PsiElement,
     val kind: Kind,
 )
@@ -64,7 +66,7 @@ class PbDefinition(
     node,
 ), PsiNameIdentifierOwner {
     /** Full name: `package.Outer.Inner` (enum values are siblings of their enum, as in protoc). */
-    val fullName: String?
+    val fullName: QualifiedName?
         get() = PbResolver.fullNameOf(this)
 
     override fun getName(): String? = nameIdentifier?.text
@@ -212,8 +214,8 @@ object PbLanguage : Language(
 object PbResolver {
     private val GUARD = RecursionGuard(16)
     private val OWN = Key.create<CachedValue<List<Sym>>>("lite.proto.own")
-    private val TABLE = Key.create<CachedValue<Map<String, List<Sym>>>>("lite.proto.table")
-    private val FULL_NAMES = Key.create<CachedValue<Map<PsiElement, String>>>("lite.proto.fullNames")
+    private val TABLE = Key.create<CachedValue<Map<QualifiedName, List<Sym>>>>("lite.proto.table")
+    private val FULL_NAMES = Key.create<CachedValue<Map<PsiElement, QualifiedName>>>("lite.proto.fullNames")
     private val TYPES = setOf(Kind.TYPE)
     private val AGGREGATES = setOf(Kind.PACKAGE, Kind.TYPE, Kind.SERVICE)
     private val ALL_KINDS = Kind
@@ -240,7 +242,7 @@ object PbResolver {
         "bytes",
     )
 
-    fun fullNameOf(def: PbDefinition): String? = fullNames(def.containingFile)[def]
+    fun fullNameOf(def: PbDefinition): QualifiedName? = fullNames(def.containingFile)[def]
 
     /** Imports are relative to a proto root: the file's folder or one of its parents, up to the content root. */
     fun importedFile(
@@ -285,7 +287,7 @@ object PbResolver {
                         .text
                         .replace(BLANK, "")
                     val lastSegment = PsiTreeUtil.getDeepestLast(it.psi)
-                    out += Sym(name, lastSegment, Kind.PACKAGE)
+                    out += Sym(QualifiedName(name), lastSegment, Kind.PACKAGE)
                 }
             val pkg = packageOf(file)
             collectSymbols(file.node, pkg, out)
@@ -314,7 +316,7 @@ object PbResolver {
             val absolute = generateSequence(top.prevSibling) { it.prevSibling }.firstOrNull { it.text.isNotBlank() }?.text == "."
             val target = segments.joinToString(".")
             val candidate = if (absolute) {
-                target
+                QualifiedName(target)
             } else {
                 // The innermost scope that knows the first component decides. As protoc, skip a scope whose symbol has the wrong
                 // kind: a field before a dot, or a field where a type is expected.
@@ -323,10 +325,10 @@ object PbResolver {
                 val scope = scopeOf(path)
                 enclosingScopes(scope)
                     .firstOrNull { s ->
-                        val headName = join(s, head)
+                        val headName = s.child(head)
                         table[headName]?.any { it.kind in first } == true
                     }
-                    ?.let { join(it, target) }
+                    ?.let { it.child(target) }
             }
             candidate
                 ?.let { table[it] }
@@ -337,7 +339,7 @@ object PbResolver {
         }
     }
 
-    fun table(file: PsiFile): Map<String, List<Sym>> {
+    fun table(file: PsiFile): Map<QualifiedName, List<Sym>> {
         return CachedValuesManager.getCachedValue(
             file,
             TABLE,
@@ -368,7 +370,7 @@ object PbResolver {
 
     private fun collectSymbols(
         node: ASTNode,
-        scope: String,
+        scope: PackageName,
         out: MutableList<Sym>,
     ) {
         for (c in node.getChildren(null)) {
@@ -378,52 +380,52 @@ object PbResolver {
                 E.MESSAGE_DEFINITION,
                 E.GROUP_DEFINITION -> {
                     if (name == null) continue
-                    val full = join(scope, name)
+                    val full = scope.child(name)
                     out += Sym(full, def, Kind.TYPE)
                     if (c.elementType == E.GROUP_DEFINITION) {
                         val fieldName = name.lowercase()
-                        val field = join(scope, fieldName)
+                        val field = scope.child(fieldName)
                         out += Sym(field, def, Kind.FIELD)
                     }
                     c
                         .findChildByType(E.MESSAGE_BODY)
-                        ?.let { collectSymbols(it, full, out) }
+                        ?.let { collectSymbols(it, full.asPackage(), out) }
                 }
                 E.ENUM_DEFINITION -> {
                     if (name == null) continue
-                    val full = join(scope, name)
+                    val full = scope.child(name)
                     out += Sym(full, def, Kind.TYPE)
                     c
                         .findChildByType(E.ENUM_BODY)
                         ?.getChildren(ENUM_VALUES)
                         ?.forEach { v ->
                             val valueName = (v.psi as PbDefinition).name ?: return@forEach
-                            val value = join(scope, valueName)
+                            val value = scope.child(valueName)
                             out += Sym(value, v.psi, Kind.ENUM_VALUE)
                         }
                 }
                 E.SERVICE_DEFINITION -> {
                     if (name == null) continue
-                    val full = join(scope, name)
+                    val full = scope.child(name)
                     out += Sym(full, def, Kind.SERVICE)
                     c
                         .findChildByType(E.SERVICE_BODY)
                         ?.getChildren(METHODS)
                         ?.forEach { m ->
                             val methodName = (m.psi as PbDefinition).name ?: return@forEach
-                            val method = join(full, methodName)
+                            val method = full.asPackage().child(methodName)
                             out += Sym(method, m.psi, Kind.METHOD)
                         }
                 }
                 E.SIMPLE_FIELD,
                 E.MAP_FIELD -> {
                     if (name == null) continue
-                    val full = join(scope, name)
+                    val full = scope.child(name)
                     out += Sym(full, def, Kind.FIELD)
                 }
                 E.ONEOF_DEFINITION -> {
                     if (name != null) {
-                        val full = join(scope, name)
+                        val full = scope.child(name)
                         out += Sym(full, def, Kind.ONEOF)
                     }
                     c
@@ -439,12 +441,12 @@ object PbResolver {
     }
 
     /** `a.b.c`, `a.b`, `a`, then the root scope. */
-    private fun enclosingScopes(scope: String): Sequence<String> {
-        return generateSequence(scope) { s -> s.takeIf { it.isNotEmpty() }?.substringBeforeLast('.', "") }
+    private fun enclosingScopes(scope: PackageName): Sequence<PackageName> {
+        return generateSequence(scope) { inner -> inner.takeIf { !it.isRoot }?.asQualifiedName()?.owner }
     }
 
     /** The first full name of each symbol of [file] (a group is a type, then a field). */
-    private fun fullNames(file: PsiFile): Map<PsiElement, String> {
+    private fun fullNames(file: PsiFile): Map<PsiElement, QualifiedName> {
         return CachedValuesManager.getCachedValue(
             file,
             FULL_NAMES,
@@ -456,23 +458,15 @@ object PbResolver {
         }
     }
 
-    private fun join(
-        a: String,
-        b: String,
-    ): String {
-        if (a.isEmpty()) return b
-        return "$a.$b"
-    }
-
     private fun packageNameOf(file: PsiFile): ASTNode? = file.node.findChildByType(E.PACKAGE_STATEMENT)?.findChildByType(E.PACKAGE_NAME)
 
-    private fun packageOf(file: PsiFile): String = packageNameOf(file)?.text?.replace(BLANK, "").orEmpty()
+    private fun packageOf(file: PsiFile) = PackageName(packageNameOf(file)?.text?.replace(BLANK, "").orEmpty())
 
     /** `pkg.Outer.Inner` for an element inside `message Inner` inside `message Outer`. */
-    private fun scopeOf(e: PsiElement): String {
+    private fun scopeOf(e: PsiElement): PackageName {
         val enclosing = generateSequence(e.parent) { it.parent }
             .takeWhile { it !is PsiFile }
             .firstOrNull { it.node.elementType == E.MESSAGE_DEFINITION || it.node.elementType == E.GROUP_DEFINITION } as? PbDefinition
-        return enclosing?.fullName ?: packageOf(e.containingFile)
+        return enclosing?.fullName?.asPackage() ?: packageOf(e.containingFile)
     }
 }
