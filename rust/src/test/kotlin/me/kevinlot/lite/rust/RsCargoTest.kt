@@ -1,19 +1,23 @@
 package me.kevinlot.lite.rust
 
 import com.intellij.openapi.vfs.VfsUtil
-import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import kotlin.io.path.createTempDirectory
+import me.kevinlot.lite.core.EnvironmentKey
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFailure
 import me.kevinlot.lite.core.Outcome
+import me.kevinlot.lite.core.VfsUrl
+import me.kevinlot.lite.core.loadNow
+import me.kevinlot.lite.core.methodOf
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.cargo.CargoWorkspace
 import me.kevinlot.lite.rust.cargo.CrateInfo
+import me.kevinlot.lite.rust.cargo.CrateName
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -24,27 +28,27 @@ class RsCargoTest : BasePlatformTestCase() {
     @Test
     fun `a change at the workspace root reloads a workspace loaded from a member`() {
         val cargo = CargoProjects.getInstance(project)
-        val stale = CargoProjects::class
-            .java
-            .getDeclaredMethod("staleKeys", Collection::class.java, Set::class.java)
-        stale.isAccessible = true
+        val stale = methodOf(CargoProjects::class.java, "staleKeys")
         val field = CargoProjects::class
             .java
             .getDeclaredField("workspaceRoots")
             .apply { isAccessible = true }
 
         @Suppress("UNCHECKED_CAST")
-        val roots = field.get(cargo) as MutableMap<String, String>
-        roots["/w/a/Cargo.toml"] = "/w"
-        roots["/w/alone/Cargo.toml"] = "/w/alone"
-        roots["/w/Cargo.toml"] = "/w"
-        roots["/other/Cargo.toml"] = "/other"
+        val roots = field.get(cargo) as MutableMap<EnvironmentKey, String>
+        roots[EnvironmentKey("/w/a/Cargo.toml")] = "/w"
+        roots[EnvironmentKey("/w/alone/Cargo.toml")] = "/w/alone"
+        roots[EnvironmentKey("/w/Cargo.toml")] = "/w"
+        roots[EnvironmentKey("/other/Cargo.toml")] = "/other"
         try {
             // `/w/alone` is a crate of its own in a subfolder: the root's lock file is not its lock file
             // `/w/failed` has no root: its load never worked, and the manifest above can be the cause
             val keys = setOf("/w/a/Cargo.toml", "/w/Cargo.toml", "/w/alone/Cargo.toml", "/other/Cargo.toml", "/w/failed/Cargo.toml")
+                .map(::EnvironmentKey)
+                .toSet()
             val found = stale.invoke(cargo, listOf("/w/Cargo.lock"), keys)
-            assertEquals(listOf("/w/a/Cargo.toml", "/w/Cargo.toml", "/w/failed/Cargo.toml"), found)
+            val expected = listOf("/w/a/Cargo.toml", "/w/Cargo.toml", "/w/failed/Cargo.toml").map(::EnvironmentKey)
+            assertEquals(expected, found)
         } finally {
             roots.clear()
         }
@@ -53,10 +57,7 @@ class RsCargoTest : BasePlatformTestCase() {
     @Test
     fun `a change or a delete of a member reloads the workspace that covers it`() {
         val cargo = CargoProjects.getInstance(project)
-        val stale = CargoProjects::class
-            .java
-            .getDeclaredMethod("staleKeys", Collection::class.java, Set::class.java)
-        stale.isAccessible = true
+        val stale = methodOf(CargoProjects::class.java, "staleKeys")
         val covered = CargoProjects::class
             .java
             .getDeclaredField("members")
@@ -67,18 +68,19 @@ class RsCargoTest : BasePlatformTestCase() {
             .apply { isAccessible = true }
 
         @Suppress("UNCHECKED_CAST")
-        val members = covered.get(cargo) as MutableMap<String, Set<String>>
+        val members = covered.get(cargo) as MutableMap<EnvironmentKey, Set<String>>
 
         @Suppress("UNCHECKED_CAST")
-        val roots = rooted.get(cargo) as MutableMap<String, String>
-        members["/w/Cargo.toml"] = setOf("/w/Cargo.toml", "/w/m/Cargo.toml")
-        roots["/w/Cargo.toml"] = "/w"
-        roots["/other/Cargo.toml"] = "/other"
+        val roots = rooted.get(cargo) as MutableMap<EnvironmentKey, String>
+        members[EnvironmentKey("/w/Cargo.toml")] = setOf("/w/Cargo.toml", "/w/m/Cargo.toml")
+        roots[EnvironmentKey("/w/Cargo.toml")] = "/w"
+        roots[EnvironmentKey("/other/Cargo.toml")] = "/other"
         try {
-            val keys = setOf("/w/Cargo.toml", "/other/Cargo.toml")
-            assertEquals(listOf("/w/Cargo.toml"), stale.invoke(cargo, listOf("/w/m/Cargo.toml"), keys))
+            val workspace = EnvironmentKey("/w/Cargo.toml")
+            val keys = setOf(workspace, EnvironmentKey("/other/Cargo.toml"))
+            assertEquals(listOf(workspace), stale.invoke(cargo, listOf("/w/m/Cargo.toml"), keys))
             // a crate that a glob of the workspace takes: no member has it yet
-            assertEquals(listOf("/w/Cargo.toml"), stale.invoke(cargo, listOf("/w/crates/new/Cargo.toml"), keys))
+            assertEquals(listOf(workspace), stale.invoke(cargo, listOf("/w/crates/new/Cargo.toml"), keys))
         } finally {
             members.clear()
             roots.clear()
@@ -93,17 +95,13 @@ class RsCargoTest : BasePlatformTestCase() {
             .declaredFields
             .associateBy { it.name }
             .onEach { it.value.isAccessible = true }
-        val manifest = "/lite-gone/Cargo.toml"
-        val crate = CrateInfo("gone", "file:///lite-gone/src/lib.rs", emptyMap(), "2021", true)
+        val manifest = EnvironmentKey("/lite-gone/Cargo.toml")
+        val crate = CrateInfo(CrateName("gone"), VfsUrl("file:///lite-gone/src/lib.rs"), emptyMap(), "2021", true)
 
         @Suppress("UNCHECKED_CAST")
-        val loaded = fields.getValue("loaded").get(cargo) as MutableMap<String, CargoWorkspace>
+        val loaded = fields.getValue("loaded").get(cargo) as MutableMap<EnvironmentKey, CargoWorkspace>
         loaded[manifest] = CargoWorkspace(listOf(crate), emptyList(), null)
-        val load = LiteEnvironments::class
-            .java
-            .getDeclaredMethod("load", String::class.java)
-        load.isAccessible = true
-        load.invoke(cargo, manifest)
+        loadNow(cargo, manifest)
         assertEmpty(loaded.keys)
         assertEmpty(cargo.workspace.crates)
     }
@@ -113,22 +111,19 @@ class RsCargoTest : BasePlatformTestCase() {
         val cargo = CargoProjects.getInstance(project)
         val root = createTempDirectory("lite").toFile()
         val member = File(root, "Cargo.toml").apply { writeText("[package]\nname = \"m\"\n") }
-        val keyOf = CargoProjects::class
-            .java
-            .getDeclaredMethod("keyOf", VirtualFile::class.java)
-            .apply { isAccessible = true }
+        val keyOf = methodOf(CargoProjects::class.java, "keyOf")
         val covered = CargoProjects::class
             .java
             .getDeclaredField("members")
             .apply { isAccessible = true }
 
         @Suppress("UNCHECKED_CAST")
-        val members = covered.get(cargo) as MutableMap<String, Set<String>>
+        val members = covered.get(cargo) as MutableMap<EnvironmentKey, Set<String>>
         try {
             PsiTestUtil.addContentRoot(module, VfsUtil.findFileByIoFile(root, true)!!)
             val file = VfsUtil.findFileByIoFile(member, true)
             assertEquals(member.path, keyOf.invoke(cargo, file))
-            members["/w/Cargo.toml"] = setOf(member.path)
+            members[EnvironmentKey("/w/Cargo.toml")] = setOf(member.path)
             assertEquals("/w/Cargo.toml", keyOf.invoke(cargo, file))
         } finally {
             members.clear()
@@ -137,6 +132,13 @@ class RsCargoTest : BasePlatformTestCase() {
                 ?.let { PsiTestUtil.removeContentEntry(module, it) }
             root.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `a name with a dash is not the name of a crate`() {
+        assertNull(CrateName.parseOrNull("my-dep"))
+        assertThrows(IllegalArgumentException::class.java) { val _ = CrateName("my-dep") }
+        assertEquals("my_dep", CrateName.ofPackage("my-dep").value)
     }
 
     /** The load of the workspace then fails, and the next file starts it again. */
@@ -157,19 +159,25 @@ class RsCargoTest : BasePlatformTestCase() {
             .apply { isAccessible = true }
 
         @Suppress("UNCHECKED_CAST")
-        val loaded = field.get(cargo) as MutableMap<String, CargoWorkspace>
+        val loaded = field.get(cargo) as MutableMap<EnvironmentKey, CargoWorkspace>
         val updated = CargoProjects::class
             .java
             .getDeclaredMethod("updated")
             .apply { isAccessible = true }
-        val whole = CrateInfo("app", "file:///w/src/lib.rs", mapOf("dep" to "file:///dep/src/lib.rs"), "2021", true)
+        val whole = CrateInfo(
+            CrateName("app"),
+            VfsUrl("file:///w/src/lib.rs"),
+            mapOf(CrateName("dep") to VfsUrl("file:///dep/src/lib.rs")),
+            "2021",
+            true,
+        )
         val graph = CargoWorkspace(listOf(whole), emptyList(), null)
         val bare = CargoWorkspace(listOf(whole.copy(dependencies = emptyMap())), emptyList(), null, hasGraph = false)
         try {
             // the two orders of the map
             for ((first, second) in mapOf(graph to bare, bare to graph)) {
-                loaded["/a"] = first
-                loaded["/b"] = second
+                loaded[EnvironmentKey("/a")] = first
+                loaded[EnvironmentKey("/b")] = second
                 updated.invoke(cargo)
                 assertEquals(listOf(whole), cargo.workspace.crates)
             }
@@ -192,7 +200,7 @@ class RsCargoTest : BasePlatformTestCase() {
     @Test
     fun `metadata without dependencies does not replace a workspace that has them`() {
         val cargo = CargoProjects.getInstance(project)
-        val manifest = "/lite-partial/Cargo.toml"
+        val manifest = EnvironmentKey("/lite-partial/Cargo.toml")
         val fields = CargoProjects::class
             .java
             .let { it.declaredFields + it.superclass.declaredFields }
@@ -201,7 +209,7 @@ class RsCargoTest : BasePlatformTestCase() {
             .associateBy { it.name }
 
         @Suppress("UNCHECKED_CAST")
-        val states = fields.mapValues { (_, field) -> field.get(cargo) as MutableMap<String, Any> }
+        val states = fields.mapValues { (_, field) -> field.get(cargo) as MutableMap<EnvironmentKey, Any> }
         val whole = metadata("/ROOT")
         val partial = whole.substring(0, whole.indexOf("\"resolve\"")) + "\"resolve\": null}"
         try {
@@ -224,7 +232,7 @@ class RsCargoTest : BasePlatformTestCase() {
     fun `metadata without dependencies keeps the crates`() {
         val graph = metadata("/ROOT").indexOf("\"resolve\"")
         val ws = workspace(metadata("/ROOT").substring(0, graph) + "\"resolve\": null}")
-        assertEquals(setOf("app", "my_dep", "other"), ws.crates.map { it.name }.toSet())
+        assertEquals(setOf("app", "my_dep", "other"), ws.crates.map { it.name.value }.toSet())
         assertEmpty(ws.crates.flatMap { it.dependencies.values })
     }
 
@@ -311,7 +319,7 @@ class RsCargoTest : BasePlatformTestCase() {
             .url
         val ws = workspace(metadata("/ROOT"))
 
-        fun fix(u: String) = u.replace("file:///ROOT", root)
+        fun fix(u: VfsUrl) = VfsUrl(u.value.replace("file:///ROOT", root))
         CargoProjects
             .getInstance(project)
             .setWorkspaceForTests(

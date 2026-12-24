@@ -18,7 +18,7 @@ import org.jetbrains.annotations.TestOnly
 abstract class LiteEnvironments<E : Any>(
     protected val project: Project,
     private val libraryName: String,
-    private val libraryId: String,
+    private val libraryId: LibraryId,
     start: ((Runnable) -> Unit)? = null,
 ) : LiteEnvironment {
     companion object {
@@ -29,29 +29,29 @@ abstract class LiteEnvironments<E : Any>(
     val modificationTracker = SimpleModificationTracker()
 
     /** The keys whose last load failed, or left no state or a part of one: the next file that needs one starts its load again. */
-    private val failed = ConcurrentHashMap.newKeySet<String>()
+    private val failed = ConcurrentHashMap.newKeySet<EnvironmentKey>()
 
     /** The keys that a load started for: a change of their manifest starts one more. */
-    private val keys = ConcurrentHashMap.newKeySet<String>()
+    private val keys = ConcurrentHashMap.newKeySet<EnvironmentKey>()
 
-    protected val loaded = ConcurrentHashMap<String, E>()
+    protected val loaded = ConcurrentHashMap<EnvironmentKey, E>()
     private val loads = start?.let { LiteLoads(::load, it) } ?: LiteLoads(::load)
     private var published: List<VirtualFile> = emptyList()
 
     /** The key of the state that [file] needs, or null when [file] is not for this environment. */
-    protected abstract fun keyOf(file: VirtualFile): String?
+    protected abstract fun keyOf(file: VirtualFile): EnvironmentKey?
 
     /** The roots of the library, from all the [loaded] states. */
     protected abstract fun libraryRoots(): List<VirtualFile>
 
     /** Reads the state of [key] from the disk. Null or a failure: there is nothing to keep, and the old state stays. */
-    protected abstract fun read(key: String): Outcome<E?, LiteFailure>
+    protected abstract fun read(key: EnvironmentKey): Outcome<E?, LiteFailure>
 
     /** The [keys] that the manifests or lock files at [changed] belong to. */
     protected abstract fun staleKeys(
         changed: Collection<String>,
-        keys: Set<String>,
-    ): Collection<String>
+        keys: Set<EnvironmentKey>,
+    ): Collection<EnvironmentKey>
 
     /**
      * Forgets every state, at the end of a test. The tests of a module share one project, so a state that a test set must not reach the
@@ -78,19 +78,19 @@ abstract class LiteEnvironments<E : Any>(
     override fun removed(folders: Collection<String>) {
         keys
             .filter { key ->
-                val path = FileUtil.toSystemIndependentName(key)
+                val path = FileUtil.toSystemIndependentName(key.value)
                 folders.any { path == it || path.startsWith("$it/") }
             }
             .forEach(loads::again)
     }
 
     /** Removes the state of [key], whose manifest is gone. The key stays: a manifest that comes back loads it again. */
-    protected fun drop(key: String) {
+    protected fun drop(key: EnvironmentKey) {
         loaded -= key
     }
 
     /** Forgets [key]: the next file that needs it starts its load again. */
-    protected fun forget(key: String) {
+    protected fun forget(key: EnvironmentKey) {
         keys -= key
     }
 
@@ -102,14 +102,14 @@ abstract class LiteEnvironments<E : Any>(
     protected fun publishNow() {
         publish { old, new ->
             WriteAction.run<RuntimeException> {
-                AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(project, libraryName, old, new, libraryId)
+                AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(project, libraryName, old, new, libraryId.value)
             }
         }
     }
 
     /** Sets the state of [key] without a load: no file starts one after that, and a change of its manifest does. */
     protected fun put(
-        key: String,
+        key: EnvironmentKey,
         state: E,
     ) {
         keys += key
@@ -122,7 +122,7 @@ abstract class LiteEnvironments<E : Any>(
 
     /** Puts the state that a load of [key] gave, which may be none, in the place of [before]. */
     private fun keep(
-        key: String,
+        key: EnvironmentKey,
         before: E?,
         read: E?,
     ) {
@@ -140,7 +140,7 @@ abstract class LiteEnvironments<E : Any>(
         }
     }
 
-    private fun load(key: String) {
+    private fun load(key: EnvironmentKey) {
         val before = loaded[key]
         when (val read = read(key)) {
             is Outcome.Err -> {

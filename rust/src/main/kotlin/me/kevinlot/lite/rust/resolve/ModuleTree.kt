@@ -13,10 +13,12 @@ import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import me.kevinlot.lite.core.LibraryOracle
 import me.kevinlot.lite.core.LiteCache
+import me.kevinlot.lite.core.VfsUrl
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.rust.RsFile
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.cargo.CrateInfo
+import me.kevinlot.lite.rust.cargo.CrateName
 import me.kevinlot.lite.rust.psi.RsElementTypes as T
 import me.kevinlot.lite.rust.psi.RsModDeclItem
 import me.kevinlot.lite.rust.psi.RsNamedElement
@@ -31,7 +33,7 @@ import me.kevinlot.lite.rust.psi.descendants
  */
 object ModuleTree {
     private val MOD_RS_NAMES = setOf("mod.rs", "lib.rs", "main.rs")
-    private val STD_CRATES = listOf("std", "core", "alloc", "proc_macro", "test")
+    private val STD_CRATES = listOf("std", "core", "alloc", "proc_macro", "test").map(::CrateName)
 
     private val MOD_DECL_KEY = Key.create<CachedValue<RsFile?>>("lite.rs.modDecl")
 
@@ -39,7 +41,7 @@ object ModuleTree {
 
     private val MOD_DECLS_KEY = Key.create<CachedValue<List<RsModDeclItem>>>("lite.rs.modDecls")
 
-    private val EXTERN_PRELUDE_KEY = Key.create<CachedValue<Map<String, RsFile>>>("lite.rs.externPrelude")
+    private val EXTERN_PRELUDE_KEY = Key.create<CachedValue<Map<CrateName, RsFile>>>("lite.rs.externPrelude")
 
     /** Nearest enclosing module (the element itself if it is one). */
     fun containingMod(e: PsiElement): PsiElement {
@@ -49,17 +51,21 @@ object ModuleTree {
 
     /** Cargo crate whose root is [root], or a standard library crate. */
     fun crateInfo(root: RsFile): CrateInfo? {
-        val path = root.originalFile.virtualFile?.url ?: return null
+        val url = root
+            .originalFile
+            .virtualFile
+            ?.let { VfsUrl(it.url) }
+            ?: return null
         val ws = CargoProjects
             .getInstance(root.project)
             .workspace
         ws
-            .byRoot[path]
+            .byRoot[url]
             ?.let { return it }
         val std = ws.stdlibDir ?: return null
         return STD_CRATES
-            .firstOrNull { path == "$std/$it/src/lib.rs" }
-            ?.let { CrateInfo(it, path, emptyMap(), "2021", false) }
+            .firstOrNull { url == std.child("$it/src/lib.rs") }
+            ?.let { CrateInfo(it, url, emptyMap(), "2021", false) }
     }
 
     fun crateRoot(e: PsiElement): RsFile? {
@@ -111,12 +117,18 @@ object ModuleTree {
             .getInstance(root.project)
             .workspace
             .crates
-            .filter { it.isMember && url.startsWith(it.rootUrl.substringBeforeLast('/') + "/") }
-            .maxByOrNull { it.rootUrl.substringBeforeLast('/').length }
+            .filter { it.isMember && url.startsWith(it.rootUrl.value.substringBeforeLast('/') + "/") }
+            .maxByOrNull { it.rootUrl.value.substringBeforeLast('/').length }
     }
 
+    /** The crate that [root] can name [name] without `extern crate`. */
+    fun externCrate(
+        root: RsFile,
+        name: String,
+    ): RsFile? = CrateName.parseOrNull(name)?.let { externPrelude(root)[it] }
+
     /** Crates nameable from [root] without `extern crate`: dependencies + std, core, alloc. */
-    fun externPrelude(root: RsFile): Map<String, RsFile> {
+    private fun externPrelude(root: RsFile): Map<CrateName, RsFile> {
         return cached(
             root,
             EXTERN_PRELUDE_KEY,
@@ -129,12 +141,12 @@ object ModuleTree {
                 .orEmpty()
             val std = ws
                 .stdlibDir
-                ?.let { dir -> STD_CRATES.take(3).associateWith { "$dir/$it/src/lib.rs" } }
+                ?.let { dir -> STD_CRATES.take(3).associateWith { dir.child("$it/src/lib.rs") } }
                 .orEmpty()
             val vfm = VirtualFileManager.getInstance()
             val pm = PsiManager.getInstance(root.project)
             (std + deps)
-                .mapNotNull { (name, url) -> vfm.findFileByUrl(url)?.let { pm.findFile(it) as? RsFile }?.let { name to it } }
+                .mapNotNull { (name, url) -> vfm.findFileByUrl(url.value)?.let { pm.findFile(it) as? RsFile }?.let { name to it } }
                 .toMap()
         }
     }
@@ -142,13 +154,13 @@ object ModuleTree {
     /** Standard library or a Cargo dependency (read-only for the session). */
     fun isLibrary(e: PsiElement): Boolean {
         val vf = e.containingFile?.originalFile?.virtualFile ?: return false
-        return isLibraryUrl(e.project, vf.url)
+        return isLibraryUrl(e.project, VfsUrl(vf.url))
     }
 
     fun isLibraryUrl(
         project: Project,
-        url: String,
-    ): Boolean = CargoProjects.getInstance(project).workspace.libraryPrefixes.any { url.startsWith(it) }
+        url: VfsUrl,
+    ): Boolean = CargoProjects.getInstance(project).workspace.libraryDirs.any { it.contains(url) }
 
     fun isModule(e: PsiElement): Boolean = e is RsFile || e.isA(T.MOD_ITEM)
 
@@ -248,7 +260,7 @@ object RsLibraryOracle : LibraryOracle {
     override fun isLibraryFile(
         project: Project,
         file: VirtualFile,
-    ): Boolean = ModuleTree.isLibraryUrl(project, file.url)
+    ): Boolean = ModuleTree.isLibraryUrl(project, VfsUrl(file.url))
 
     override fun tracker(e: PsiElement): ModificationTracker = CargoProjects.getInstance(e.project).modificationTracker
 }

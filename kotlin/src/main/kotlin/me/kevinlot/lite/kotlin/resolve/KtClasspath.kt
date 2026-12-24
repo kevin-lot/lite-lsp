@@ -56,7 +56,7 @@ class KtClasspath private constructor(
         GradleProjects
             .getInstance(project)
             .jarUrls
-            .mapNotNull { jfs.findFileByPath(it.removePrefix("jar://")) }
+            .mapNotNull { jfs.findFileByPath(it.value.removePrefix("jar://")) }
     }
 
     private val classes = ConcurrentHashMap<String, Optional<PsiClass>>()

@@ -14,6 +14,7 @@ import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
+import java.lang.reflect.Method
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -116,6 +117,20 @@ fun lexed(
         .joinToString(" ")
 }
 
+/** Loads the state of [key] in [environments] at once, on this thread. */
+fun loadNow(
+    environments: LiteEnvironments<*>,
+    key: EnvironmentKey,
+) {
+    methodOf(LiteEnvironments::class.java, "load").invoke(environments, key.value)
+}
+
+/** The method [name] of [type], also a private one. The compiler adds `-` and a hash to a name when the method takes a value class. */
+fun methodOf(
+    type: Class<*>,
+    name: String,
+): Method = type.declaredMethods.first { it.name.substringBefore('-') == name && !it.isBridge }.apply { isAccessible = true }
+
 /** The first declaration called [name] in [file]. */
 fun named(
     file: PsiFile,
@@ -144,16 +159,13 @@ fun referenceAt(
  */
 fun runningLoad(
     loads: LiteLoads,
-    key: String,
+    key: EnvironmentKey,
 ): () -> Unit {
     @Suppress("UNCHECKED_CAST")
-    val running = LiteLoads::class.java.getDeclaredField("running").apply { isAccessible = true }.get(loads) as MutableSet<String>
+    val running = LiteLoads::class.java.getDeclaredField("running").apply { isAccessible = true }.get(loads) as MutableSet<EnvironmentKey>
     running += key
-    val ended = LiteLoads::class
-        .java
-        .getDeclaredMethod("ended", String::class.java)
-        .apply { isAccessible = true }
-    return { ended.invoke(loads, key) }
+    val ended = methodOf(LiteLoads::class.java, "ended")
+    return { ended.invoke(loads, key.value) }
 }
 
 /**

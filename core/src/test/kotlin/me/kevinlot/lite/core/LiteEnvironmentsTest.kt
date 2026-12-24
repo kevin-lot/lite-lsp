@@ -21,7 +21,7 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
             .virtualFile
         subject.ensureLoadedFor(file)
         subject.reload(listOf(file.path, "/p/other.txt"))
-        assertEquals(listOf(file.path, file.path), subject.reads)
+        assertEquals(listOf(keyOf(file), keyOf(file)), subject.reads)
     }
 
     @Test
@@ -38,7 +38,7 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         assertTrue(subject.modificationTracker.modificationCount > before)
         subject.answer = { Outcome.Ok("back") }
         subject.reload(listOf(file.path))
-        assertEquals(mapOf(file.path to "back"), subject.states)
+        assertEquals(mapOf(keyOf(file) to "back"), subject.states)
     }
 
     @Test
@@ -53,7 +53,7 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         subject.ensureLoadedFor(covered)
         subject.answer = { Outcome.Ok(subject.dropForTest(it)) }
         subject.reload(listOf(covered.path))
-        assertEquals(listOf(covered.path, covered.path, open.path), subject.reads)
+        assertEquals(listOf(keyOf(covered), keyOf(covered), keyOf(open)), subject.reads)
     }
 
     @Test
@@ -68,8 +68,8 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         subject.ensureLoadedFor(file)
         subject.ensureLoadedFor(file)
         subject.ensureLoadedFor(other)
-        assertEquals(listOf(file.path), subject.reads)
-        assertEquals(mapOf(file.path to "state of ${file.path}"), subject.states)
+        assertEquals(listOf(keyOf(file)), subject.reads)
+        assertEquals(mapOf(keyOf(file) to "state of ${file.path}"), subject.states)
     }
 
     @Test
@@ -84,7 +84,7 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         subject.ensureLoadedFor(file)
         subject.ensureLoadedFor(beside)
         subject.removed(listOf(file.parent.path))
-        assertEquals(listOf(file.path, beside.path, file.path), subject.reads)
+        assertEquals(listOf(keyOf(file), keyOf(beside), keyOf(file)), subject.reads)
     }
 
     @Test
@@ -94,9 +94,9 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
             .configureByText("a.txt", "")
             .virtualFile
         subject.ensureLoadedFor(file)
-        subject.forgetForTest(file.path)
+        subject.forgetForTest(keyOf(file))
         subject.ensureLoadedFor(file)
-        assertEquals(listOf(file.path, file.path), subject.reads)
+        assertEquals(listOf(keyOf(file), keyOf(file)), subject.reads)
     }
 
     @Test
@@ -113,7 +113,7 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
             Outcome.Ok(null)
         }
         subject.ensureLoadedFor(file)
-        assertEquals(mapOf(file.path to "second"), subject.states)
+        assertEquals(mapOf(keyOf(file) to "second"), subject.states)
     }
 
     @Test
@@ -125,14 +125,14 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         subject.ensureLoadedFor(file)
         subject.answer = { Outcome.Ok(null) }
         subject.reload(listOf(file.path))
-        assertEquals(mapOf(file.path to "state of ${file.path}"), subject.states)
+        assertEquals(mapOf(keyOf(file) to "state of ${file.path}"), subject.states)
         subject.answer = { Outcome.Err(LiteFailure.ParseJson("a broken manifest")) }
         subject.reload(listOf(file.path))
         subject.ensureLoadedFor(file)
-        assertEquals(mapOf(file.path to "state of ${file.path}"), subject.states)
+        assertEquals(mapOf(keyOf(file) to "state of ${file.path}"), subject.states)
         subject.answer = { Outcome.Ok("new") }
         subject.reload(listOf(file.path))
-        assertEquals(mapOf(file.path to "new"), subject.states)
+        assertEquals(mapOf(keyOf(file) to "new"), subject.states)
         subject.ensureLoadedFor(file)
         assertEquals(5, subject.reads.size)
     }
@@ -148,7 +148,7 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         subject.answer = { Outcome.Ok("now") }
         subject.ensureLoadedFor(file)
         subject.ensureLoadedFor(file)
-        assertEquals(mapOf(file.path to "now"), subject.states)
+        assertEquals(mapOf(keyOf(file) to "now"), subject.states)
         assertEquals(2, subject.reads.size)
     }
 
@@ -160,11 +160,11 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
             .virtualFile
         subject.answer = { Outcome.Ok(PARTIAL) }
         subject.ensureLoadedFor(file)
-        assertEquals(mapOf(file.path to PARTIAL), subject.states)
+        assertEquals(mapOf(keyOf(file) to PARTIAL), subject.states)
         subject.answer = { Outcome.Ok("whole") }
         subject.ensureLoadedFor(file)
         subject.ensureLoadedFor(file)
-        assertEquals(mapOf(file.path to "whole"), subject.states)
+        assertEquals(mapOf(keyOf(file) to "whole"), subject.states)
         assertEquals(2, subject.reads.size)
     }
 
@@ -178,7 +178,7 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         subject.clearForTests()
         assertEmpty(subject.states.keys)
         subject.ensureLoadedFor(file)
-        assertEquals(listOf(file.path, file.path), subject.reads)
+        assertEquals(listOf(keyOf(file), keyOf(file)), subject.reads)
     }
 
     @Test
@@ -196,44 +196,46 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         assertEquals(after, subject.modificationTracker.modificationCount)
     }
 
+    private fun keyOf(file: VirtualFile) = EnvironmentKey(file.path)
+
     /** An environment whose keys are the paths of `.txt` files, loaded on the calling thread. */
     private class Subject(
         project: Project,
     ) : LiteEnvironments<String>(
         project,
         "Test",
-        "lite-test",
+        LibraryId("lite-test"),
         { it.run() },
     ) {
-        val reads = mutableListOf<String>()
-        var answer: (String) -> Outcome<String?, LiteFailure> = { Outcome.Ok("state of $it") }
+        val reads = mutableListOf<EnvironmentKey>()
+        var answer: (EnvironmentKey) -> Outcome<String?, LiteFailure> = { Outcome.Ok("state of $it") }
         var changes = true
 
-        val states: Map<String, String>
+        val states: Map<EnvironmentKey, String>
             get() = loaded
 
-        fun dropForTest(key: String): String? {
+        fun dropForTest(key: EnvironmentKey): String? {
             drop(key)
             return null
         }
 
-        fun forgetForTest(key: String) = forget(key)
+        fun forgetForTest(key: EnvironmentKey) = forget(key)
 
         override fun isWhole(state: String): Boolean = state != PARTIAL
 
-        override fun keyOf(file: VirtualFile): String? = file.path.takeIf { it.endsWith(".txt") }
+        override fun keyOf(file: VirtualFile): EnvironmentKey? = file.path.takeIf { it.endsWith(".txt") }?.let(::EnvironmentKey)
 
         override fun libraryRoots(): List<VirtualFile> = emptyList()
 
-        override fun read(key: String): Outcome<String?, LiteFailure> {
+        override fun read(key: EnvironmentKey): Outcome<String?, LiteFailure> {
             reads += key
             return answer(key)
         }
 
         override fun staleKeys(
             changed: Collection<String>,
-            keys: Set<String>,
-        ): Collection<String> = changed.filter { it in keys }
+            keys: Set<EnvironmentKey>,
+        ): Collection<EnvironmentKey> = changed.map(::EnvironmentKey).filter { it in keys }
 
         override fun updated(): Boolean = changes
     }

@@ -37,7 +37,7 @@ sealed interface LiteFailure : Failure {
 
     /** The state that [key] has holds more than what can be read now. */
     data class PartialState(
-        val key: String,
+        val key: EnvironmentKey,
     ) : LiteFailure {
         override val message = "only a part of $key can be read"
     }

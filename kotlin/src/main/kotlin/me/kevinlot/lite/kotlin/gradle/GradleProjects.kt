@@ -13,11 +13,14 @@ import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import java.io.File
+import me.kevinlot.lite.core.EnvironmentKey
+import me.kevinlot.lite.core.LibraryId
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFailure
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.Outcome
+import me.kevinlot.lite.core.VfsUrl
 import me.kevinlot.lite.kotlin.resolve.KtProjectScope
 import org.jetbrains.annotations.TestOnly
 
@@ -35,10 +38,10 @@ data class Coordinates(
 @Service(Service.Level.PROJECT)
 class GradleProjects(
     project: Project,
-) : LiteEnvironments<List<String>>(
+) : LiteEnvironments<List<VfsUrl>>(
     project,
     "Kotlin",
-    "lite-kotlin",
+    LibraryId("lite-kotlin"),
 ) {
     companion object {
         private val LOG = logger<GradleProjects>()
@@ -142,6 +145,8 @@ class GradleProjects(
             return out.distinct()
         }
 
+        private fun jarUrl(jar: File) = VfsUrl("jar://${jar.path}!/")
+
         private fun newestStdlib(gradleHome: File): Coordinates? {
             val dir = File(gradleHome, "caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib")
             val numbers = dir
@@ -209,24 +214,26 @@ class GradleProjects(
 
     /** The jars of all the loaded builds, as urls. */
     @Volatile
-    var jarUrls: List<String> = emptyList()
+    var jarUrls: List<VfsUrl> = emptyList()
         private set
 
     /** The build script of [file]. Without one (loose sources), the root of its project: it still gets a Kotlin stdlib. */
-    override fun keyOf(file: VirtualFile): String? {
+    override fun keyOf(file: VirtualFile): EnvironmentKey? {
         if (file.extension != "kt" && file.extension != "kts") return null
-        owningBuildScript(file)?.let { return it.path }
-        return KtProjectScope.rootOf(project, file)
+        owningBuildScript(file)?.let { return EnvironmentKey(it.path) }
+        return KtProjectScope
+            .rootOf(project, file)
+            ?.let(::EnvironmentKey)
     }
 
     override fun libraryRoots(): List<VirtualFile> {
         val vfm = VirtualFileManager.getInstance()
-        return jarUrls.mapNotNull { vfm.findFileByUrl(it) }
+        return jarUrls.mapNotNull { vfm.findFileByUrl(it.value) }
     }
 
-    override fun read(key: String): Outcome<List<String>, LiteFailure> {
-        val script = File(key).takeIf { it.isFile }
-        val jars = jarsFor(script).map { "jar://${it.path}!/" }
+    override fun read(key: EnvironmentKey): Outcome<List<VfsUrl>, LiteFailure> {
+        val script = File(key.value).takeIf { it.isFile }
+        val jars = jarsFor(script).map(::jarUrl)
         LOG.info("lite: ${script?.path ?: "$key (no build script)"}: ${jars.size} jars found in the Gradle cache")
         return Outcome.Ok(jars)
     }
@@ -234,14 +241,14 @@ class GradleProjects(
     /** Attaches jars exactly like a real load does (synthetic library), for tests. */
     @TestOnly
     fun setJarsForTests(jars: List<File>) {
-        loaded["test"] = jars.map { "jar://${it.path}!/" }
+        loaded[EnvironmentKey("test")] = jars.map(::jarUrl)
         publishNow()
     }
 
     override fun staleKeys(
         changed: Collection<String>,
-        keys: Set<String>,
-    ): Collection<String> = changed.filter { it in keys }
+        keys: Set<EnvironmentKey>,
+    ): Collection<EnvironmentKey> = changed.map(::EnvironmentKey).filter { it in keys }
 
     override fun updated(): Boolean {
         val new = loaded
@@ -277,7 +284,7 @@ class KtLibraryRootsProvider : AdditionalLibraryRootsProvider() {
             .getInstance(project)
             .jarUrls
             .mapNotNull { url ->
-                val path = url.removePrefix("jar://")
+                val path = url.value.removePrefix("jar://")
                 jfs.findFileByPath(path)
             }
         val library = LiteLibrary.of("Gradle dependencies", binaries = roots, sources = emptyList())

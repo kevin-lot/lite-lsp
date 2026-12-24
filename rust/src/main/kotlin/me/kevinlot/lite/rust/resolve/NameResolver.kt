@@ -423,7 +423,7 @@ object NameResolver {
                 child
                     .child(T.IDENTIFIER)
                     ?.text
-                    ?.let { ModuleTree.externPrelude(root)[it] }
+                    ?.let { ModuleTree.externCrate(root, it) }
                     ?.let { out += it }
             }
             T.MOD_DECL_ITEM -> if ((child as RsModDeclItem).name == name) out += (ModuleTree.resolveModDecl(child) ?: child)
@@ -560,7 +560,7 @@ object NameResolver {
             ?.let { return it }
         val root = crateOf(mod) ?: return emptyList()
         ModuleTree
-            .externPrelude(root)[name]
+            .externCrate(root, name)
             ?.let { return listOf(it) }
         return prelude(root, name, ns)
     }
@@ -604,7 +604,7 @@ object NameResolver {
         name: String,
         ns: Set<Ns>,
     ): List<PsiElement> {
-        val std = ModuleTree.externPrelude(root)["std"] ?: return emptyList()
+        val std = ModuleTree.externCrate(root, "std") ?: return emptyList()
         if (std == root) return emptyList()
         val edition = "rust_" + ModuleTree.edition(root)
         val module = moduleScope(std, "prelude", TYPES).flatMap { moduleScope(it, edition, TYPES) }
@@ -656,7 +656,7 @@ object NameResolver {
                 owner.flatMap { member(it, name, ns) }
             }
             path.child(T.COLONCOLON) != null -> {
-                val crate = crateOf(path)?.let { ModuleTree.externPrelude(it)[name] }
+                val crate = crateOf(path)?.let { ModuleTree.externCrate(it, name) }
                 listOfNotNull(crate)
             }
             name == "crate" -> {
