@@ -522,7 +522,8 @@ object MdHtml {
             val parsed = MdMermaid.parse(code) ?: return null
             val font = UIUtil.getLabelFont()
             val style = DiagramStyle(font, scheme.defaultForeground, scheme.defaultBackground)
-            val key = DigestUtil.sha1Hex("$code|${font.family}|${font.size}|${style.foreground.rgb}|${style.background.rgb}")
+            val drawnFrom = "$code|${font.family}|${font.size}|${style.foreground.rgb}|${style.background.rgb}"
+            val key = DiagramKey(DigestUtil.sha1Hex(drawnFrom))
             val drawn = diagrams.image(key) { MdDiagram.paint(parsed, style) } ?: return null
             val shown = (drawn.width * DIAGRAM_ZOOM * zoom).roundToInt()
             return "<p><img src=\"${MdDiagrams.url(key)}\" width=\"$shown\" height=\"${drawn.height * shown / drawn.width}\"></p>"

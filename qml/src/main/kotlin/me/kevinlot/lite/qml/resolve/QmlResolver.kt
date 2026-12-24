@@ -18,6 +18,7 @@ import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.qml.QmlFile
 import me.kevinlot.lite.qml.parser.QmlElementTypes as Q
 import me.kevinlot.lite.qml.psi.QmlImport
+import me.kevinlot.lite.qml.psi.QmlModuleUri
 import me.kevinlot.lite.qml.psi.QmlNamed
 import me.kevinlot.lite.qml.psi.QmlObject
 import me.kevinlot.lite.qml.psi.QmlPropertyRef
@@ -430,10 +431,10 @@ object QmlResolver {
 
     /** Types of module [uri]: its `qmldir` documents, its `.qmltypes` exports, and the modules it imports. */
     private fun moduleTypes(
-        uri: String,
+        uri: QmlModuleUri,
         name: String,
         file: QmlFile,
-        seen: MutableSet<String>,
+        seen: MutableSet<QmlModuleUri>,
     ): List<PsiElement> {
         if (!seen.add(uri)) return emptyList()
         val from = file.originalFile.virtualFile ?: return emptyList()

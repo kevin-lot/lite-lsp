@@ -103,7 +103,7 @@ class PbResolveTest : PbTestCase() {
                 "shapes.Shapes",
                 "shapes.Shapes.Get",
             ),
-            definitions(sample).map { it.fullName },
+            definitions(sample).map { it.fullName?.value },
         )
     }
 
@@ -222,10 +222,7 @@ class PbResolveTest : PbTestCase() {
     fun `well-known import`() {
         val target = referenceAt("import \"<ref>google/protobuf/duration.proto\";").multiResolve(false).single().element as PbFile
         assertEquals("duration.proto", target.name)
-        assertEquals(
-            listOf("Duration"),
-            PbResolver.ownSymbols(target).filter { it.kind == Kind.TYPE }.map { it.fullName.substringAfterLast('.') },
-        )
+        assertEquals(listOf("Duration"), PbResolver.ownSymbols(target).filter { it.kind == Kind.TYPE }.map { it.fullName.name })
     }
 
     @Test

@@ -5,6 +5,8 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
+import me.kevinlot.lite.formats.JsonPointer
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.PathLink
@@ -31,6 +33,9 @@ object GithubActions {
     private val VALUE = Regex("""["']?[ \t]*:[ \t]*(?:"([^"\n]*)"|'([^'\n]*)'|([^\s#'"][^\n#]*?))[ \t]*(?:#.*)?$""", RegexOption.MULTILINE)
     private val COMMENT = Regex("""#[^\n]*""")
 
+    /** The steps of an action are in no job. */
+    private val NO_JOB = JobId("")
+
     private val GIVEN = mapOf("secrets" to "secrets", "with" to "inputs")
 
     /** Declarations and references of a workflow or an action; null for any other YAML. [keys]: [Pointers.yamlKeys]. */
@@ -38,7 +43,7 @@ object GithubActions {
         text: CharSequence,
         keys: List<YamlKey>,
     ): Links? {
-        val ordered = keys.map { (range, pointer) -> Key(range, pointer.split('/').drop(1).map(Pointers::unescape)) }
+        val ordered = keys.map { (range, pointer) -> Key(range, pointer.segments) }
         if (ordered.none { it.path == listOf("jobs") || it.path == listOf("runs") }) return null
         return Reader(text, ordered).links()
     }
@@ -49,13 +54,12 @@ object GithubActions {
         ref: Ref,
         linker: Linker,
     ): List<PsiElement>? {
-        if (ref.keys.none { it.startsWith("ref:") }) return null
+        if (ref.keys.none { it.kind == "ref" }) return null
         return ref
             .keys
             .firstNotNullOfOrNull { key ->
-                val found = if (key.startsWith("ref:")) {
-                    val pointer = key.removePrefix("ref:")
-                    Pointers.resolve(file, pointer, linker)
+                val found = if (key.kind == "ref") {
+                    Pointers.resolve(file, key.name, linker)
                 } else {
                     Fmt.declarations(listOf(file), Yaml, key)
                 }
@@ -64,9 +68,25 @@ object GithubActions {
             .orEmpty()
     }
 
+    /** The name of a job: `build` of `jobs.build`. */
+    @JvmInline
+    private value class JobId(
+        val value: String,
+    ) {
+        override fun toString() = value
+    }
+
+    /** What `id:` calls a step. */
+    @JvmInline
+    private value class StepId(
+        val value: String,
+    ) {
+        override fun toString() = value
+    }
+
     /** The name of a value that `strategy.matrix.include` gives a job. */
     private data class MatrixName(
-        val job: String,
+        val job: JobId,
         val name: String,
     )
 
@@ -95,7 +115,7 @@ object GithubActions {
         private val matrixIncludes = keys
             .map { it.path }
             .filter { it.size == 7 && it[0] == "jobs" && it[2] == "strategy" && it[3] == "matrix" && it[4] == "include" }
-            .groupBy { MatrixName(it[1], it.last()) }
+            .groupBy { MatrixName(JobId(it[1]), it.last()) }
 
         fun links(): Links {
             val uses = keys
@@ -110,10 +130,12 @@ object GithubActions {
         }
 
         private fun called(
-            job: String,
+            job: JobId,
             section: String,
             name: String,
-        ): List<String> = listOfNotNull(local(listOf("jobs", job))?.let { "ref:$it#/on/workflow_call/$section/${Pointers.escape(name)}" })
+        ): List<LinkKey> {
+            return listOfNotNull(local(listOf("jobs", job.value))?.let { LinkKey("ref:$it#/on/workflow_call/$section/${Pointers.escape(name)}") })
+        }
 
         private fun context(
             match: MatchResult,
@@ -127,7 +149,7 @@ object GithubActions {
 
             fun ref(
                 group: MatchGroup,
-                keys: List<String>,
+                keys: List<LinkKey>,
             ) = Ref(TextRange.from(offset + group.range.first, group.value.length), keys)
             return when (kind) {
                 "env" -> listOf(ref(name, env(name.value, at)))
@@ -137,7 +159,7 @@ object GithubActions {
                         ref(
                             name,
                             listOf("on/workflow_call/inputs", "on/workflow_dispatch/inputs", "inputs").map {
-                                "key:/$it/${Pointers.escape(name.value)}"
+                                LinkKey("key:/$it/${Pointers.escape(name.value)}")
                             },
                         ),
                     )
@@ -149,7 +171,8 @@ object GithubActions {
                         output?.let {
                             ref(
                                 it,
-                                listOf(pointer(listOf("jobs", name.value, "outputs", it.value))) + called(name.value, "outputs", it.value),
+                                listOf(pointer(listOf("jobs", name.value, "outputs", it.value)))
+                                + called(JobId(name.value), "outputs", it.value),
                             )
                         },
                     )
@@ -158,8 +181,8 @@ object GithubActions {
                 "secrets" -> listOf(ref(name, listOf(pointer(listOf("on", "workflow_call", "secrets", name.value)))))
                 "steps" -> {
                     listOfNotNull(
-                        ref(name, listOf("gha:step:$job:${name.value}")),
-                        output?.let { ref(it, listOf("gha:stepout:$job:${name.value}:${it.value}")) },
+                        ref(name, listOf(LinkKey("gha:step:$job:${name.value}"))),
+                        output?.let { ref(it, listOf(LinkKey("gha:stepout:$job:${name.value}:${it.value}"))) },
                     )
                 }
                 else -> emptyList()
@@ -170,12 +193,12 @@ object GithubActions {
         private fun env(
             name: String,
             offset: Int,
-        ): List<String> {
+        ): List<LinkKey> {
             val job = jobAt(offset)
             val own = stepAt(offset)?.prefix
             val declared = envByName[name]
                 .orEmpty()
-                .filter { it[0] != "jobs" || it.getOrNull(1) == job }
+                .filter { it[0] != "jobs" || it.getOrNull(1) == job.value }
             return declared
                 .sortedBy { path ->
                     when {
@@ -212,11 +235,11 @@ object GithubActions {
                     val target = local(owner) ?: return@mapNotNull null
                     // a job calls a workflow, a step calls an action
                     val place = "on/workflow_call/${GIVEN.getValue(key.path[key.path.size - 2])}".takeIf { owner.size == 2 } ?: "inputs"
-                    Ref(key.range, listOf("ref:$target#/$place/${Pointers.escape(key.path.last())}"))
+                    Ref(key.range, listOf(LinkKey("ref:$target#/$place/${Pointers.escape(key.path.last())}")))
                 }
         }
 
-        private fun jobAt(offset: Int): String = jobs.getOrNull(lastAtOrBefore(jobStarts, offset))?.path?.get(1).orEmpty()
+        private fun jobAt(offset: Int): JobId = jobs.getOrNull(lastAtOrBefore(jobStarts, offset))?.path?.get(1)?.let(::JobId) ?: NO_JOB
 
         /** The index of the last of the sorted [starts] that is not after [offset], or -1. */
         private fun lastAtOrBefore(
@@ -237,10 +260,10 @@ object GithubActions {
         }
 
         private fun matrix(
-            job: String,
+            job: JobId,
             name: String,
-        ): List<String> {
-            val base = listOf("jobs", job, "strategy", "matrix")
+        ): List<LinkKey> {
+            val base = listOf("jobs", job.value, "strategy", "matrix")
             val included = matrixIncludes[MatrixName(job, name)].orEmpty()
             return (listOf(base + name) + included).map(::pointer)
         }
@@ -259,7 +282,7 @@ object GithubActions {
                 }
         }
 
-        private fun pointer(path: List<String>) = "key:/" + path.joinToString("/", transform = Pointers::escape)
+        private fun pointer(path: List<String>) = LinkKey.of(JsonPointer.of(path))
 
         private fun regionEnd(index: Int) = keys.getOrNull(index + 1)?.range?.startOffset ?: text.length
 
@@ -268,7 +291,7 @@ object GithubActions {
         private fun stepIds(): List<Decl> {
             return steps.mapNotNull { step ->
                 val index = firstIndex[step.prefix + "id"] ?: return@mapNotNull null
-                value(index)?.let { (range, id) -> Decl(range, "gha:step:${step.job}:$id") }
+                value(index)?.let { (range, id) -> Decl(range, LinkKey("gha:step:${step.job}:$id")) }
             }
         }
 
@@ -283,7 +306,7 @@ object GithubActions {
                         .mapNotNull { it.groups[1] }
                         .map { group ->
                             val start = keys[step.first].range.startOffset + group.range.first
-                            Decl(TextRange.from(start, group.value.length), "gha:stepout:${step.job}:${step.id}:${group.value}")
+                            Decl(TextRange.from(start, group.value.length), LinkKey("gha:stepout:${step.job}:${step.id}:${group.value}"))
                         }
                         .distinctBy { it.key }
                 }
@@ -307,8 +330,8 @@ object GithubActions {
                         ?.text
                     Step(
                         first = indices.first(),
-                        id = id,
-                        job = prefix.getOrNull(1).takeIf { prefix[0] == "jobs" }.orEmpty(),
+                        id = id?.let(::StepId),
+                        job = prefix.getOrNull(1)?.takeIf { prefix[0] == "jobs" }?.let(::JobId) ?: NO_JOB,
                         last = indices.last(),
                         prefix = prefix,
                     )
@@ -328,10 +351,10 @@ object GithubActions {
     }
 
     private class Step(
-        val job: String,
+        val job: JobId,
         val prefix: List<String>,
         val first: Int,
         val last: Int,
-        val id: String?,
+        val id: StepId?,
     )
 }

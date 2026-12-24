@@ -16,6 +16,7 @@ import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.core.LiteResolveCache
+import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.core.localUseScope
 import me.kevinlot.lite.core.renameLeaf
@@ -170,13 +171,8 @@ class ScalaClass(
     val params: List<ScalaVariable>
         get() = paramsOf(this)
 
-    val qualifiedName: String?
-        get() = name?.let {
-            val owner = ScalaFiles.ownerName(this)
-            listOf(owner, it)
-                .filter(String::isNotEmpty)
-                .joinToString(".")
-        }
+    val qualifiedName: QualifiedName?
+        get() = name?.let { ScalaFiles.ownerName(this).child(it) }
 
     val superTypes: List<ScalaType>
         get() = superTypesOf(this)

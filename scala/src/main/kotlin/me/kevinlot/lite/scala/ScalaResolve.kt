@@ -13,14 +13,16 @@ import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.indexing.FileBasedIndex
 import com.intellij.util.indexing.ID
 import me.kevinlot.lite.core.LiteKeysIndex
+import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.core.ProjectLayout
+import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.scala.ScalaElementTypes as E
 
 /** A declaration at the top of [packageName], or in its package object. */
 data class ScalaTopLevel(
-    val packageName: String,
+    val packageName: PackageName,
     val declaration: ScalaNamed,
 )
 
@@ -35,7 +37,12 @@ class ScalaNameIndex : LiteKeysIndex<ScalaFile>(
 
     override fun getName(): ID<String, Void> = KEY
 
-    override fun keys(file: ScalaFile): Collection<String> = ScalaFiles.collect(file, "").mapNotNull { it.declaration.name }.toSet()
+    override fun keys(file: ScalaFile): Collection<String> {
+        return ScalaFiles
+            .collect(file, PackageName.ROOT)
+            .mapNotNull { it.declaration.name }
+            .toSet()
+    }
 }
 
 object ScalaFiles {
@@ -43,7 +50,7 @@ object ScalaFiles {
 
     fun collect(
         container: PsiElement,
-        packageName: String,
+        packageName: PackageName,
     ): List<ScalaTopLevel> {
         return container
             .children
@@ -53,12 +60,11 @@ object ScalaFiles {
                 when {
                     isClause(child) -> {
                         val name = nameOf(child)
-                        Collected(join(current, name), found)
+                        Collected(inner(current, name), found)
                     }
                     child.isA(E.PACKAGE) -> {
-                        val name = nameOf(child)
-                        val inner = join(current, name)
-                        Collected(current, found + collect(child, inner))
+                        val packageOfChild = inner(current, nameOf(child))
+                        Collected(current, found + collect(child, packageOfChild))
                     }
                     else -> Collected(current, found + ScalaScopes.declared(child).flatMap { withPackageObject(current, it) })
                 }
@@ -67,25 +73,22 @@ object ScalaFiles {
     }
 
     /** Qualified name of what holds [cls]: its outer class, else its package. */
-    fun ownerName(cls: ScalaClass): String = cls.containingClass?.qualifiedName ?: packageOf(cls)
+    fun ownerName(cls: ScalaClass): PackageName = cls.containingClass?.qualifiedName?.asPackage() ?: packageOf(cls)
 
-    fun packageOf(e: PsiElement): String {
-        val chain = packageChain(e)
-        return join(*chain.toTypedArray())
-    }
+    fun packageOf(e: PsiElement): PackageName = packageChain(e).fold(PackageName.ROOT, ::inner)
 
     fun topLevel(file: PsiFile): List<ScalaTopLevel> {
         return CachedValuesManager.getCachedValue(
             file,
             TOP_LEVEL,
         ) {
-            val found = collect(file, "")
+            val found = collect(file, PackageName.ROOT)
             CachedValueProvider.Result.create(found, file)
         }
     }
 
     /** The packages whose members are visible at [e], innermost first, the root package last. */
-    fun visiblePackages(e: PsiElement): List<String> = packageChain(e).runningFold("") { outer, name -> join(outer, name) }.asReversed()
+    fun visiblePackages(e: PsiElement): List<PackageName> = packageChain(e).runningFold(PackageName.ROOT, ::inner).asReversed()
 
     private fun clausesBefore(level: PsiElement): List<String> {
         val container = level
@@ -99,10 +102,19 @@ object ScalaFiles {
             .map(::nameOf)
     }
 
+    /** The package [name] in [outer]; [outer] when the name is not written yet. */
+    private fun inner(
+        outer: PackageName,
+        name: String?,
+    ): PackageName {
+        if (name.isNullOrEmpty()) return outer
+        return outer
+            .child(name)
+            .asPackage()
+    }
+
     /** `package a.b` without a body: it holds the rest of its container. */
     private fun isClause(e: PsiElement): Boolean = e.isA(E.PACKAGE) && e.lastChild.isA(E.PACKAGE_NAME)
-
-    private fun join(vararg parts: String?): String = parts.filterNot { it.isNullOrEmpty() }.joinToString(".")
 
     private fun nameOf(pkg: PsiElement): String {
         return pkg
@@ -126,18 +138,18 @@ object ScalaFiles {
     }
 
     private fun withPackageObject(
-        packageName: String,
+        packageName: PackageName,
         declaration: ScalaNamed,
     ): List<ScalaTopLevel> {
         val own = listOf(ScalaTopLevel(packageName, declaration))
         if (declaration !is ScalaClass || !declaration.isPackageObject) return own
-        val objectPackage = join(packageName, declaration.name)
+        val objectPackage = inner(packageName, declaration.name)
         return own + declaration.members.map { ScalaTopLevel(objectPackage, it) }
     }
 
     /** The declarations [found] so far in a container, and the package that applies after them. */
     private data class Collected(
-        val packageName: String,
+        val packageName: PackageName,
         val found: List<ScalaTopLevel>,
     )
 }
@@ -230,7 +242,7 @@ object ScalaResolve {
             .filter(::isType)
             .ifEmpty { nested }
             .ifEmpty {
-                val qualifiedName = path.joinToString(".")
+                val qualifiedName = QualifiedName(path.joinToString("."))
                 qualified(type, qualifiedName)
             }
     }
@@ -444,7 +456,7 @@ object ScalaResolve {
     /** Declarations called [name] at the top of [packageName] in the project of [place], in path order. */
     private fun inPackage(
         place: PsiElement,
-        packageName: String,
+        packageName: PackageName,
         name: String,
     ): List<ScalaNamed> {
         val manager = PsiManager.getInstance(place.project)
@@ -497,7 +509,7 @@ object ScalaResolve {
         val ofValue = typeOf(path)
             ?.let { members(it, name) }
             .orEmpty()
-        return ofValue.ifEmpty { pathText(path)?.let { qualified(path, "$it.$name") }.orEmpty() }
+        return ofValue.ifEmpty { pathText(path)?.let { qualified(path, PackageName(it).child(name)) }.orEmpty() }
     }
 
     private fun named(
@@ -534,14 +546,15 @@ object ScalaResolve {
     /** Declarations of that qualified name; the first package may be relative to an enclosing one. */
     private fun qualified(
         place: PsiElement,
-        qualifiedName: String,
+        qualifiedName: QualifiedName,
     ): List<ScalaNamed> {
-        val last = qualifiedName.substringAfterLast('.')
-        val name = unquoted(last)
-        val owner = qualifiedName
-            .substringBeforeLast('.', "")
-            .replace("`", "")
-        val owners = listOf(owner) + ScalaFiles.visiblePackages(place).filter { it.isNotEmpty() }.map { "$it.$owner" }
+        val name = unquoted(qualifiedName.name)
+        val owner = PackageName(qualifiedName.owner.value.replace("`", ""))
+        val relative = ScalaFiles
+            .visiblePackages(place)
+            .filterNot { it.isRoot }
+            .map { it.child(owner.value).asPackage() }
+        val owners = listOf(owner) + relative
         return owners
             .firstNotNullOfOrNull { inPackage(place, it, name).ifEmpty { null } }
             .orEmpty()

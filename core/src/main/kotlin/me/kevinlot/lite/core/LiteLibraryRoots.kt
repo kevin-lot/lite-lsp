@@ -20,14 +20,14 @@ object LiteLibraryRoots {
         name: String,
         old: Collection<VirtualFile>,
         new: Collection<VirtualFile>,
-        libraryId: String,
+        libraryId: LibraryId,
     ) {
         ApplicationManager
             .getApplication()
             .invokeLater(
                 {
                     WriteAction.run<RuntimeException> {
-                        AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(project, name, old, new, libraryId)
+                        AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(project, name, old, new, libraryId.value)
                     }
                     PsiManager
                         .getInstance(project)

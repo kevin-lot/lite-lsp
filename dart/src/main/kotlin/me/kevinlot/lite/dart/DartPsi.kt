@@ -161,20 +161,20 @@ class DartReference(
 }
 
 /** The string of `import`, `export`, `part` and `part of`: the file it names. */
-class DartUri(
+class DartUriLiteral(
     node: ASTNode,
 ) : DartElement(
     node,
 ) {
-    val uri: String
-        get() = text.trim('\'', '"')
+    val uri: DartUri
+        get() = DartUri(text.trim('\'', '"'))
 
     override fun getReference(): PsiReference? = takeIf { textLength > 2 }?.let(::DartUriReference)
 }
 
 class DartUriReference(
-    element: DartUri,
-) : PsiPolyVariantReferenceBase<DartUri>(
+    element: DartUriLiteral,
+) : PsiPolyVariantReferenceBase<DartUriLiteral>(
     element,
     TextRange(1, element.textLength - 1),
     true,
@@ -183,6 +183,7 @@ class DartUriReference(
     override fun handleElementRename(newElementName: String): PsiElement {
         val folder = element
             .uri
+            .value
             .substringBeforeLast('/', "")
         val uri = if (folder.isEmpty()) newElementName else "$folder/$newElementName"
         val leaf = PsiTreeUtil
@@ -208,7 +209,7 @@ object DartPsi {
         return when {
             node.elementType == T.COMPONENT_NAME || binds(node) || labels(node) -> DartName(node)
             node.elementType in REFERENCES -> DartRef(node)
-            node.elementType == T.URI_ELEMENT -> DartUri(node)
+            node.elementType == T.URI_ELEMENT -> DartUriLiteral(node)
             else -> DartElement(node)
         }
     }

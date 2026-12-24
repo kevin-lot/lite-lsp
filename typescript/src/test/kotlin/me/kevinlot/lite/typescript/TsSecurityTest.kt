@@ -3,10 +3,13 @@ package me.kevinlot.lite.typescript
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
+import me.kevinlot.lite.core.EnvironmentKey
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteLoads
 import me.kevinlot.lite.core.runningLoad
+import me.kevinlot.lite.typescript.psi.ModuleSpecifier
 import me.kevinlot.lite.typescript.resolve.TsEnvironments
+import me.kevinlot.lite.typescript.resolve.TsModules
 import me.kevinlot.lite.typescript.resolve.TsProjectEnv
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,7 +31,7 @@ class TsSecurityTest : BasePlatformTestCase() {
         // the state of a load that read the project before `npm install` and is still running
         envs.setForTests(TsProjectEnv(root.path, emptyList(), null))
         val loads = LiteEnvironments::class.java.getDeclaredField("loads").apply { isAccessible = true }.get(envs) as LiteLoads
-        val running = runningLoad(loads, root.path)
+        val running = runningLoad(loads, EnvironmentKey(root.path))
         envs.reload(listOf("${root.path}/package.json"))
         running()
         val deadline = System.currentTimeMillis() + 5_000
@@ -45,6 +48,15 @@ class TsSecurityTest : BasePlatformTestCase() {
         val names = listOf("..", "../..", "../../../outside", "@scope/../../..", "lib/../..", "lib")
         File(project, "package.json").writeText(names.joinToString(", ", "{ \"dependencies\": { ", " } }") { "\"$it\": \"1\"" })
         assertEquals(listOf(File(project, "node_modules/lib").canonicalPath), TsEnvironments.packagesOf(project))
+    }
+
+    /** No package has these names: the import stays unresolved, without an exception. */
+    @Test
+    fun `an import that is not a package name resolves to nothing`() {
+        val file = myFixture.addFileToProject("app/main.ts", "export {}")
+        for (written in listOf("@", "@.", "@..", "@@", "@/", "node:@@")) {
+            assertEmpty(written, TsModules.resolve(file, ModuleSpecifier(written)))
+        }
     }
 
     /** A link in `node_modules` must not make a folder outside the project a library root, which the IDE indexes. */

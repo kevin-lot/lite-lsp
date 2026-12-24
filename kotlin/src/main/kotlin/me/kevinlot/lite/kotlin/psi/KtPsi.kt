@@ -8,6 +8,8 @@ import com.intellij.psi.PsiReference
 import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
+import me.kevinlot.lite.core.PackageName
+import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.core.localUseScope
 import me.kevinlot.lite.kotlin.KtFile
@@ -164,8 +166,8 @@ class KtImportDirective(
         get() = (child(N.IMPORT_ALIAS) as? KtElement)?.child(KtTokens.IDENTIFIER)?.text
 
     /** `a.b.C` (without `.*` and alias). */
-    val importedPath: String?
-        get() = pathOf(this)
+    val importedPath: QualifiedName?
+        get() = pathOf(this)?.let(::QualifiedName)
 
     val isAllUnder: Boolean
         get() = node.findChildByType(KtTokens.MUL) != null
@@ -213,8 +215,8 @@ class KtPackageDirective(
 ) : KtElement(
     node,
 ) {
-    val packageName: String
-        get() = pathOf(this).orEmpty()
+    val packageName: PackageName
+        get() = PackageName(pathOf(this).orEmpty())
 }
 
 class KtParameter(

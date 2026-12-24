@@ -6,6 +6,7 @@ import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiManager
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.PathLink
@@ -16,7 +17,7 @@ import me.kevinlot.lite.formats.Rule
  * there, or in `.github/`, `.gitlab/` or `docs/`).
  */
 object Codeowners : Format(
-    "Codeowners",
+    FormatId("Codeowners"),
     "CODEOWNERS",
     "CODEOWNERS",
 ) {

@@ -3,11 +3,12 @@ package me.kevinlot.lite.formats.config
 import me.kevinlot.lite.core.BlockComment
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
 import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Rule
 
 object Kdl : Format(
-    "Kdl",
+    FormatId("Kdl"),
     "KDL",
     "kdl",
 ) {

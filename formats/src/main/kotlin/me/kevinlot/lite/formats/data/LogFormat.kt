@@ -13,9 +13,13 @@ import com.intellij.psi.impl.FakePsiElement
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.tree.IElementType
+import me.kevinlot.lite.core.PackageName
+import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.FmtLexer
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.Ref
@@ -54,7 +58,7 @@ class LogTarget(
  * trace keep the level of the line they follow. Stack frames and `path:line` lead to the source.
  */
 object Log : Format(
-    "Log",
+    FormatId("Log"),
     "Log",
     "log",
 ) {
@@ -189,14 +193,14 @@ internal object LogLinks : Linker() {
                     file.value,
                     m.groupValues[3],
                     "",
-                    m.groupValues[1].substringBeforeLast('.', ""),
+                    QualifiedName(m.groupValues[1]).owner,
                 )
             }
         val python = PYTHON
             .findAll(text)
             .map { m ->
                 val file = checkNotNull(m.groups[1])
-                ref(file.range.first, file.range.last + 1, file.value, m.groupValues[2], "", "")
+                ref(file.range.first, file.range.last + 1, file.value, m.groupValues[2], "", PackageName.ROOT)
             }
         val known = (frames + python).toList()
         val starts = known
@@ -212,7 +216,7 @@ internal object LogLinks : Linker() {
                     m.groupValues[1],
                     m.groupValues[2] + m.groupValues[4],
                     m.groupValues[3] + m.groupValues[5],
-                    "",
+                    PackageName.ROOT,
                 )
             }
         return Links(refs = (known + paths).sortedBy { it.range.startOffset })
@@ -222,9 +226,9 @@ internal object LogLinks : Linker() {
         file: PsiFile,
         ref: Ref,
     ): List<PsiElement> {
-        val (path, line, column, pkg) = ref.keys.first().split(SEPARATOR).takeIf { it.size == 4 } ?: return emptyList()
+        val (path, line, column, pkg) = ref.keys.first().value.split(SEPARATOR).takeIf { it.size == 4 } ?: return emptyList()
         val manager = PsiManager.getInstance(file.project)
-        return files(file, path, pkg)
+        return files(file, path, PackageName(pkg))
             .mapNotNull(manager::findFile)
             .map { LogTarget(it, line.toIntOrNull() ?: 1, column.toIntOrNull() ?: 1) }
     }
@@ -239,19 +243,19 @@ internal object LogLinks : Linker() {
     private fun files(
         file: PsiFile,
         path: String,
-        pkg: String,
+        pkg: PackageName,
     ): List<VirtualFile> {
         val relative = path.removePrefix("./")
         if (path.startsWith("/"))
             LocalFileSystem.getInstance().findFileByPath(path)?.let { return listOf(it) }
         val above = generateSequence(file.originalFile.virtualFile?.parent) { it.parent }
-        if (pkg.isEmpty() && !path.startsWith("/")) {
+        if (pkg.isRoot && !path.startsWith("/")) {
             above
                 .firstNotNullOfOrNull { it.findFileByRelativePath(relative) }
                 ?.let { return listOf(it) }
         }
         if (DumbService.isDumb(file.project)) return emptyList()
-        val wanted = (pkg.split('.') + relative.split('/'))
+        val wanted = (pkg.value.split('.') + relative.split('/'))
             .filter { it.isNotEmpty() }
             .reversed()
         val scope = GlobalSearchScope.projectScope(file.project)
@@ -279,9 +283,9 @@ internal object LogLinks : Linker() {
         path: String,
         line: String,
         column: String,
-        pkg: String,
+        pkg: PackageName,
     ): Ref {
         val key = listOf(path.removePrefix("file://"), line, column, pkg).joinToString(SEPARATOR)
-        return Ref(TextRange(from, to), listOf(key))
+        return Ref(TextRange(from, to), listOf(LinkKey(key)))
     }
 }

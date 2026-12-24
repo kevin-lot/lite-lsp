@@ -12,10 +12,14 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.PsiSearchHelper
 import com.intellij.psi.search.UsageSearchContext
 import java.util.concurrent.ConcurrentHashMap
+import me.kevinlot.lite.core.PackageName
+import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.Offsets
@@ -30,7 +34,7 @@ import me.kevinlot.lite.formats.range
  * told apart by their first column, as `opa fmt` writes them.
  */
 object Rego : Format(
-    "Rego",
+    FormatId("Rego"),
     "Rego",
     "rego",
 ) {
@@ -119,7 +123,7 @@ object Rego : Format(
             val statements = firstColumn.mapIndexedNotNull { index, name ->
                 Statement(name, firstColumn.getOrNull(index + 1)?.range?.first ?: text.length).takeIf { name.value !in KEYWORDS }
             }
-            val definitions = statements.map { Decl(range(0, it.name.range), "rule:$pkg.${it.name.value}") }
+            val definitions = statements.map { Decl(range(0, it.name.range), LinkKey("rule:$pkg.${it.name.value}")) }
             val firstDefinitions = definitions
                 .distinctBy { it.key }
                 .toSet()
@@ -129,7 +133,7 @@ object Rego : Format(
                 .toSet()
             val locals = statements.associateWith { locals(it, text, dead, ruleNames) }
             val writes = locals
-                .flatMap { (statement, names) -> names.map { (range, name) -> Decl(range, "local:$name@${statement.start}") } }
+                .flatMap { (statement, names) -> names.map { (range, name) -> Decl(range, LinkKey("local:$name@${statement.start}")) } }
                 .sortedBy { it.range.startOffset }
             val firstWrites = writes
                 .distinctBy { it.key }
@@ -151,7 +155,7 @@ object Rego : Format(
             return Links(
                 decls = (
                     packages.takeLast(1)
-                    + imports.map { Decl(alias(it).range, "import:${alias(it).text}") }
+                    + imports.map { Decl(alias(it).range, LinkKey("import:${alias(it).text}")) }
                     + firstDefinitions
                     + firstWrites
                 ),
@@ -181,9 +185,9 @@ object Rego : Format(
             return ref
                 .keys
                 .firstNotNullOfOrNull { key ->
-                    val found = when (key.substringBefore(':')) {
-                        "data" -> dataPath(file, key.removePrefix("data:"))
-                        "pkg" -> packageLines(file, key.removePrefix("pkg:"))
+                    val found = when (key.kind) {
+                        "data" -> dataPath(file, key.name)
+                        "pkg" -> packageLines(file, PackageName(key.name))
                         "rule" -> rule(file, key)
                         else -> Fmt.declarations(listOf(file), Rego, key)
                     }
@@ -195,7 +199,7 @@ object Rego : Format(
         override fun scope(file: PsiFile): List<PsiFile> = listOf(file)
     }
 
-    fun packageOf(text: CharSequence): String = PACKAGE.find(text)?.groupValues?.get(1).orEmpty()
+    fun packageOf(text: CharSequence): PackageName = PackageName(PACKAGE.find(text)?.groupValues?.get(1).orEmpty())
 
     /** The name an import binds: its `as` name, else the last segment of its path. */
     private fun alias(import: MatchResult): TextSpan {
@@ -215,7 +219,7 @@ object Rego : Format(
         path: String,
     ): List<PsiElement> {
         val pkg = path.substringBeforeLast('.', "")
-        return rule(file, "rule:$pkg.${path.substringAfterLast('.')}").ifEmpty { packageLines(file, path) }
+        return rule(file, LinkKey("rule:$pkg.${path.substringAfterLast('.')}")).ifEmpty { packageLines(file, PackageName(path)) }
     }
 
     /** The variables of a statement: its arguments and keys, then every `x :=`, `some x` and `every x`. */
@@ -249,17 +253,17 @@ object Rego : Format(
 
     private fun packageLines(
         file: PsiFile,
-        pkg: String,
-    ): List<PsiElement> = Fmt.declarations(RegoPackages.files(file.project, pkg, pkg.substringAfterLast('.')), Rego, "pkg:$pkg")
+        pkg: PackageName,
+    ): List<PsiElement> = Fmt.declarations(RegoPackages.files(file.project, pkg, pkg.asQualifiedName().name), Rego, LinkKey("pkg:$pkg"))
 
     private fun rule(
         file: PsiFile,
-        key: String,
+        key: LinkKey,
     ): List<PsiElement> {
-        val qualified = key.removePrefix("rule:")
-        val pkg = qualified.substringBeforeLast('.', "")
+        val qualified = QualifiedName(key.name)
+        val pkg = qualified.owner
         val own = Fmt.declarations(listOf(file).filter { packageOf(it.text) == pkg }, Rego, key)
-        return own.ifEmpty { Fmt.declarations(RegoPackages.files(file.project, pkg, qualified.substringAfterLast('.')), Rego, key) }
+        return own.ifEmpty { Fmt.declarations(RegoPackages.files(file.project, pkg, qualified.name), Rego, key) }
     }
 
     /** Each segment of a dotted path, with the key of the path up to it. */
@@ -277,14 +281,14 @@ object Rego : Format(
             .map { index ->
                 val start = base + path.range.first + names[index].range.first
                 val key = (listOf(parent).filter { it.isNotEmpty() } + names.take(index + 1).map { it.value }).joinToString(".")
-                Decl(TextRange(start, start + names[index].value.length), prefix + key)
+                Decl(TextRange(start, start + names[index].value.length), LinkKey(prefix + key))
             }
     }
 
     private fun uses(
         chain: MatchResult,
         statement: Statement,
-        pkg: String,
+        pkg: PackageName,
         aliases: Map<String, String>,
         declared: Set<String>,
         taken: Set<Int>,
@@ -302,10 +306,10 @@ object Rego : Format(
         return when {
             head == "data" -> rest?.segments("").orEmpty()
             head in RESERVED -> emptyList()
-            head in declared -> listOf(Ref(headRange, listOf("local:$head@${statement.start}"))).filter { offset !in taken }
-            imported != null -> listOf(Ref(headRange, listOf("import:$head"))) + rest?.segments(imported).orEmpty()
+            head in declared -> listOf(Ref(headRange, listOf(LinkKey("local:$head@${statement.start}")))).filter { offset !in taken }
+            imported != null -> listOf(Ref(headRange, listOf(LinkKey("import:$head")))) + rest?.segments(imported).orEmpty()
             offset in taken -> emptyList()
-            else -> listOf(Ref(headRange, listOf("rule:$pkg.$head")))
+            else -> listOf(Ref(headRange, listOf(LinkKey("rule:$pkg.$head"))))
         }
     }
 
@@ -323,7 +327,7 @@ object Rego : Format(
                 .map { index ->
                     val start = base + names[index].range.first
                     val key = (listOf(parent).filter { it.isNotEmpty() } + names.take(index + 1).map { it.value }).joinToString(".")
-                    Ref(TextRange(start, start + names[index].value.length), listOf("data:$key"))
+                    Ref(TextRange(start, start + names[index].value.length), listOf(LinkKey("data:$key")))
                 }
         }
     }
@@ -350,7 +354,7 @@ object RegoPackages {
     /** The files of [pkg] holding [word], in path order. */
     fun files(
         project: Project,
-        pkg: String,
+        pkg: PackageName,
         word: String,
     ): List<PsiFile> {
         val candidates = linkedSetOf<VirtualFile>()
@@ -375,7 +379,7 @@ object RegoPackages {
     private fun packageOf(
         project: Project,
         file: VirtualFile,
-    ): String {
+    ): PackageName {
         val known = project.getUserData(CACHE)
             ?: ConcurrentHashMap<VirtualFile, Read>().also { project.putUserData(CACHE, it) }
         known[file]
@@ -389,6 +393,6 @@ object RegoPackages {
     /** The package of a file when its modification stamp was [stamp]. */
     private data class Read(
         val stamp: Long,
-        val pkg: String,
+        val pkg: PackageName,
     )
 }

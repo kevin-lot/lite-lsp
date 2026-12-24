@@ -7,6 +7,7 @@ import me.kevinlot.lite.formats.FmtFile
 import me.kevinlot.lite.formats.FmtToken
 import me.kevinlot.lite.formats.FmtWord
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Rule
@@ -15,7 +16,7 @@ import me.kevinlot.lite.formats.Scripts
 import me.kevinlot.lite.formats.Substitution
 
 object Toml : Format(
-    "Toml",
+    FormatId("Toml"),
     "TOML",
     "toml",
 ) {

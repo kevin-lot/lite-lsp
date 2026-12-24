@@ -6,9 +6,11 @@ import com.intellij.openapi.vfs.VirtualFileSystem
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import kotlin.io.path.createTempDirectory
+import me.kevinlot.lite.core.EnvironmentKey
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteLoads
 import me.kevinlot.lite.core.Outcome
+import me.kevinlot.lite.core.loadNow
 import me.kevinlot.lite.core.runningLoad
 import me.kevinlot.lite.python.resolve.PyEnvironments
 import me.kevinlot.lite.python.resolve.PyProjectEnv
@@ -30,6 +32,7 @@ class PySecurityTest : BasePlatformTestCase() {
                 .writeText("home = /usr/bin\n")
             val site = File(root, ".venv/lib/python3.12/site-packages").apply { mkdirs() }
             val envs = PyEnvironments.getInstance(project)
+            val key = EnvironmentKey(root.path)
             // the state of a load that read the project before the venv was made and is still running
             val fields = LiteEnvironments::class
                 .java
@@ -38,15 +41,15 @@ class PySecurityTest : BasePlatformTestCase() {
                 .onEach { it.value.isAccessible = true }
 
             @Suppress("UNCHECKED_CAST")
-            val known = fields.getValue("loaded").get(envs) as MutableMap<String, PyProjectEnv>
-            @Suppress("UNCHECKED_CAST") (fields.getValue("keys").get(envs) as MutableSet<String>).add(root.path)
-            known[root.path] = PyProjectEnv(root.path, emptyList())
-            val running = runningLoad(fields.getValue("loads").get(envs) as LiteLoads, root.path)
+            val known = fields.getValue("loaded").get(envs) as MutableMap<EnvironmentKey, PyProjectEnv>
+            @Suppress("UNCHECKED_CAST") (fields.getValue("keys").get(envs) as MutableSet<EnvironmentKey>).add(key)
+            known[key] = PyProjectEnv(root.path, emptyList())
+            val running = runningLoad(fields.getValue("loads").get(envs) as LiteLoads, key)
             envs.reload(listOf("${root.path}/pyproject.toml"))
             running()
             val deadline = System.currentTimeMillis() + 5_000
-            while (site.path !in known.getValue(root.path).libraryRoots && System.currentTimeMillis() < deadline) Thread.sleep(50)
-            assertTrue(known.getValue(root.path).libraryRoots.toString(), site.path in known.getValue(root.path).libraryRoots)
+            while (site.path !in known.getValue(key).libraryRoots && System.currentTimeMillis() < deadline) Thread.sleep(50)
+            assertTrue(known.getValue(key).libraryRoots.toString(), site.path in known.getValue(key).libraryRoots)
         } finally {
             root.deleteRecursively()
         }
@@ -138,10 +141,7 @@ class PySecurityTest : BasePlatformTestCase() {
     }
 
     private fun load(root: File) {
-        val load = LiteEnvironments::class
-            .java
-            .getDeclaredMethod("load", String::class.java)
-        load.isAccessible = true
-        load.invoke(PyEnvironments.getInstance(project), root.path)
+        val environments = PyEnvironments.getInstance(project)
+        loadNow(environments, EnvironmentKey(root.path))
     }
 }

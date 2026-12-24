@@ -11,6 +11,8 @@ import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.Offsets
@@ -27,7 +29,7 @@ import me.kevinlot.lite.formats.ranges
  * to its function. Functions and globals are shared across the project: see doc/languages.md.
  */
 object Fish : Format(
-    "Fish",
+    FormatId("Fish"),
     "fish",
     "fish",
 ) {
@@ -115,7 +117,7 @@ object Fish : Format(
             val dead = Offsets(deadRanges)
             val live = { offset: Int -> offset !in dead }
             val functions = functionRanges(text, live)
-            val scoped = { name: String, offset: Int -> functions.lastOrNull { offset in it }?.let { "var:$name@${it.first}" } }
+            val scoped = { name: String, offset: Int -> functions.lastOrNull { offset in it }?.let { LinkKey("var:$name@${it.first}") } }
 
             // every place a variable is written, keyed by the function it is local to
             val writes = (
@@ -125,7 +127,7 @@ object Fish : Format(
                     .mapNotNull { m ->
                         val name = m.groups[2] ?: return@mapNotNull null
                         val local = m.value.startsWith("for") || LOCAL_FLAG.containsMatchIn(" " + m.groupValues[1])
-                        val key = scoped(name.value, name.range.first)?.takeIf { local } ?: "var:${name.value}"
+                        val key = scoped(name.value, name.range.first)?.takeIf { local } ?: LinkKey("var:${name.value}")
                         Decl(range(0, name.range), key)
                     }
                 + FUNCTION_HEAD.findAll(text)
@@ -141,7 +143,7 @@ object Fish : Format(
                             .findAll(names.value)
                             .map { n ->
                                 val start = arguments.range.first + names.range.first + n.range.first
-                                Decl(TextRange(start, start + n.value.length), "var:${n.value}@${m.range.first}")
+                                Decl(TextRange(start, start + n.value.length), LinkKey("var:${n.value}@${m.range.first}"))
                             }
                             .toList()
                     }
@@ -152,15 +154,15 @@ object Fish : Format(
             val declaring = firsts.toSet()
             val decls = (
                 firsts
-                + FUNCTION.ranges(text).filter { (r, _) -> live(r.startOffset) }.map { (r, n) -> Decl(r, "fn:$n") }
+                + FUNCTION.ranges(text).filter { (r, _) -> live(r.startOffset) }.map { (r, n) -> Decl(r, LinkKey("fn:$n")) }
             )
             val declaredLocally = firsts
                 .map { it.key }
-                .filter { '@' in it }
+                .filter { '@' in it.value }
                 .toSet()
             val keysOf = { name: String, offset: Int ->
                 val local = scoped(name, offset)?.takeIf { it in declaredLocally }
-                listOfNotNull(local, "var:$name")
+                listOfNotNull(local, LinkKey("var:$name"))
             }
             val refs = (
                 ordered.filterNot { it in declaring }.map { (range, key) -> Ref(range, listOf(key)) }
@@ -181,7 +183,7 @@ object Fish : Format(
                 + COMMAND_WORD
                     .ranges(text)
                     .filter { (r, n) -> live(r.startOffset) && n !in KEYWORDS }
-                    .map { (r, n) -> Ref(r, listOf("fn:$n")) }
+                    .map { (r, n) -> Ref(r, listOf(LinkKey("fn:$n"))) }
             )
             val paths = SOURCE
                 .ranges(text)
@@ -199,8 +201,8 @@ object Fish : Format(
             val project by lazy { Fmt.projectFiles(file.project, Fish).mapNotNull(manager::findFile) }
             val autoloaded = ref
                 .keys
-                .filter { it.startsWith("fn:") }
-                .map { it.removePrefix("fn:") + ".fish" }
+                .filter { it.kind == "fn" }
+                .map { "${it.name}.fish" }
             // a tier is listed only when the ones before it declare nothing: most names are found in the file
             val tiers = sequenceOf({ listOf(file) }, { Fmt.scope(file) }, { project.filter { it.name in autoloaded } }, { project })
             return ref

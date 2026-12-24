@@ -73,7 +73,7 @@ val ALL_FILE_TYPES: List<FmtFileType> by lazy {
     )
 }
 
-val FMT_LANGUAGES: Map<String, FmtLanguage> by lazy {
+val FMT_LANGUAGES: Map<FormatId, FmtLanguage> by lazy {
     listOf(
         TomlLanguage,
         YamlLanguage,
@@ -108,7 +108,7 @@ val FMT_LANGUAGES: Map<String, FmtLanguage> by lazy {
         LogLanguage,
         BnfLanguage,
     )
-        .associateBy { it.id.removePrefix("Lite") }
+        .associateBy { FormatId(it.id.removePrefix("Lite")) }
 }
 
 /** The file type of each format (by format), for lookups by type. */
@@ -720,7 +720,7 @@ object ArbFileType : FmtFileType(
 )
 
 object ArbLanguage : FmtLanguage(
-    "Arb",
+    FormatId("Arb"),
     "ARB",
 )
 
@@ -729,7 +729,7 @@ object BnfFileType : FmtFileType(
 )
 
 object BnfLanguage : FmtLanguage(
-    "Bnf",
+    FormatId("Bnf"),
     "Grammar-Kit BNF",
 )
 
@@ -739,7 +739,7 @@ object BrunoFileType : FmtFileType(
 )
 
 object BrunoLanguage : FmtLanguage(
-    "Bruno",
+    FormatId("Bruno"),
     "Bruno",
 )
 
@@ -749,7 +749,7 @@ object CodeownersFileType : FmtFileType(
 )
 
 object CodeownersLanguage : FmtLanguage(
-    "Codeowners",
+    FormatId("Codeowners"),
     "CODEOWNERS",
 )
 
@@ -759,7 +759,7 @@ object CssFileType : FmtFileType(
 )
 
 object CssLanguage : FmtLanguage(
-    "Css",
+    FormatId("Css"),
     "CSS",
 )
 
@@ -769,7 +769,7 @@ object CsvFileType : FmtFileType(
 )
 
 object CsvLanguage : FmtLanguage(
-    "Csv",
+    FormatId("Csv"),
     "CSV",
 )
 
@@ -779,7 +779,7 @@ object D2FileType : FmtFileType(
 )
 
 object D2Language : FmtLanguage(
-    "D2",
+    FormatId("D2"),
     "D2",
 )
 
@@ -789,7 +789,7 @@ object DockerfileFileType : FmtFileType(
 )
 
 object DockerfileLanguage : FmtLanguage(
-    "Dockerfile",
+    FormatId("Dockerfile"),
     "Dockerfile",
 )
 
@@ -799,7 +799,7 @@ object EnvFileType : FmtFileType(
 )
 
 object EnvLanguage : FmtLanguage(
-    "Env",
+    FormatId("Env"),
     "Dotenv",
 )
 
@@ -808,7 +808,7 @@ object FishFileType : FmtFileType(
 )
 
 object FishLanguage : FmtLanguage(
-    "Fish",
+    FormatId("Fish"),
     "fish",
 )
 
@@ -817,7 +817,7 @@ object GherkinFileType : FmtFileType(
 )
 
 object GherkinLanguage : FmtLanguage(
-    "Gherkin",
+    FormatId("Gherkin"),
     "Gherkin",
 )
 
@@ -827,7 +827,7 @@ object HandlebarsFileType : FmtFileType(
 )
 
 object HandlebarsLanguage : FmtLanguage(
-    "Handlebars",
+    FormatId("Handlebars"),
     "Handlebars",
 )
 
@@ -837,7 +837,7 @@ object HclFileType : FmtFileType(
 )
 
 object HclLanguage : FmtLanguage(
-    "Hcl",
+    FormatId("Hcl"),
     "HCL",
 )
 
@@ -847,7 +847,7 @@ object HoconFileType : FmtFileType(
 )
 
 object HoconLanguage : FmtLanguage(
-    "Hocon",
+    FormatId("Hocon"),
     "HOCON",
 )
 
@@ -857,7 +857,7 @@ object IgnoreFileType : FmtFileType(
 )
 
 object IgnoreLanguage : FmtLanguage(
-    "Ignore",
+    FormatId("Ignore"),
     "Ignore",
 )
 
@@ -867,7 +867,7 @@ object IniFileType : FmtFileType(
 )
 
 object IniLanguage : FmtLanguage(
-    "Ini",
+    FormatId("Ini"),
     "INI",
 )
 
@@ -876,7 +876,7 @@ object JFlexFileType : FmtFileType(
 )
 
 object JFlexLanguage : FmtLanguage(
-    "JFlex",
+    FormatId("JFlex"),
     "JFlex",
 )
 
@@ -885,7 +885,7 @@ object JinjaFileType : FmtFileType(
 )
 
 object JinjaLanguage : FmtLanguage(
-    "Jinja",
+    FormatId("Jinja"),
     "Jinja2",
 )
 
@@ -895,7 +895,7 @@ object Json5FileType : FmtFileType(
 )
 
 object Json5Language : FmtLanguage(
-    "Json5",
+    FormatId("Json5"),
     "JSON5",
 )
 
@@ -904,7 +904,7 @@ object JustFileType : FmtFileType(
 )
 
 object JustLanguage : FmtLanguage(
-    "Just",
+    FormatId("Just"),
     "Just",
 )
 
@@ -914,7 +914,7 @@ object KdlFileType : FmtFileType(
 )
 
 object KdlLanguage : FmtLanguage(
-    "Kdl",
+    FormatId("Kdl"),
     "KDL",
 )
 
@@ -923,7 +923,7 @@ object LogFileType : FmtFileType(
 )
 
 object LogLanguage : FmtLanguage(
-    "Log",
+    FormatId("Log"),
     "Log",
 )
 
@@ -932,7 +932,7 @@ object MakeFileType : FmtFileType(
 )
 
 object MakeLanguage : FmtLanguage(
-    "Make",
+    FormatId("Make"),
     "Makefile",
 )
 
@@ -942,7 +942,7 @@ object MermaidFileType : FmtFileType(
 )
 
 object MermaidLanguage : FmtLanguage(
-    "Mermaid",
+    FormatId("Mermaid"),
     "Mermaid",
 )
 
@@ -952,7 +952,7 @@ object MustacheFileType : FmtFileType(
 )
 
 object MustacheLanguage : FmtLanguage(
-    "Mustache",
+    FormatId("Mustache"),
     "Mustache",
 )
 
@@ -962,7 +962,7 @@ object PropertiesFileType : FmtFileType(
 )
 
 object PropertiesLanguage : FmtLanguage(
-    "Properties",
+    FormatId("Properties"),
     "Properties",
 )
 
@@ -971,7 +971,7 @@ object RegoFileType : FmtFileType(
 )
 
 object RegoLanguage : FmtLanguage(
-    "Rego",
+    FormatId("Rego"),
     "Rego",
 )
 
@@ -981,7 +981,7 @@ object SassFileType : FmtFileType(
 )
 
 object SassLanguage : FmtLanguage(
-    "Sass",
+    FormatId("Sass"),
     "Sass",
 )
 
@@ -991,7 +991,7 @@ object ScssFileType : FmtFileType(
 )
 
 object ScssLanguage : FmtLanguage(
-    "Scss",
+    FormatId("Scss"),
     "SCSS",
 )
 
@@ -1001,7 +1001,7 @@ object SqlFileType : FmtFileType(
 )
 
 object SqlLanguage : FmtLanguage(
-    "Sql",
+    FormatId("Sql"),
     "SQL",
 )
 
@@ -1011,7 +1011,7 @@ object TomlFileType : FmtFileType(
 )
 
 object TomlLanguage : FmtLanguage(
-    "Toml",
+    FormatId("Toml"),
     "TOML",
 )
 
@@ -1021,6 +1021,6 @@ object YamlFileType : FmtFileType(
 )
 
 object YamlLanguage : FmtLanguage(
-    "Yaml",
+    FormatId("Yaml"),
     "YAML",
 )

@@ -87,7 +87,7 @@ object DartTypes {
     ): DartType? {
         val file = place.containingFile as? DartFile ?: return null
         return DartLibraries
-            .resolveUri(file, "dart:core")
+            .resolveUri(file, DartUri.CORE)
             ?.let { DartLibraries.exported(it, name) }
             ?.firstOrNull()
             ?.parent

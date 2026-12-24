@@ -9,6 +9,8 @@ import me.kevinlot.lite.formats.FmtLexer
 import me.kevinlot.lite.formats.FmtToken
 import me.kevinlot.lite.formats.FmtWord
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.R
@@ -20,7 +22,7 @@ import me.kevinlot.lite.formats.ranges
 
 /** Dockerfile: `$VAR` → `ARG`/`ENV`; `COPY --from=build` / `FROM build` → `FROM … AS build`. */
 object Dockerfile : Format(
-    "Dockerfile",
+    FormatId("Dockerfile"),
     "Dockerfile",
     "dockerfile",
 ) {
@@ -59,21 +61,21 @@ object Dockerfile : Format(
             fileName: String,
         ): Links {
             val decls = (
-                ARG.ranges(text).map { (r, n) -> Decl(r, "var:$n") }
+                ARG.ranges(text).map { (r, n) -> Decl(r, LinkKey("var:$n")) }
                 + ENV.findAll(text)
                     .mapNotNull { it.groups[1] }
                     .flatMap { body ->
                         val names = ENV_PAIR.takeIf { '=' in body.value } ?: ENV_NAME
                         names
                             .ranges(body.value)
-                            .map { (r, n) -> Decl(r.shiftRight(body.range.first), "var:$n") }
+                            .map { (r, n) -> Decl(r.shiftRight(body.range.first), LinkKey("var:$n")) }
                     }
-                + STAGE.ranges(text).map { (r, n) -> Decl(r, "stage:${n.lowercase()}") }
+                + STAGE.ranges(text).map { (r, n) -> Decl(r, LinkKey("stage:${n.lowercase()}")) }
             )
             val refs = (
-                VARIABLE.ranges(text).map { (r, n) -> Ref(r, listOf("var:$n")) }
-                + FROM_FLAG.ranges(text).map { (r, n) -> Ref(r, listOf("stage:${n.lowercase()}")) }
-                + FROM.ranges(text).map { (r, n) -> Ref(r, listOf("stage:${n.lowercase()}")) }
+                VARIABLE.ranges(text).map { (r, n) -> Ref(r, listOf(LinkKey("var:$n"))) }
+                + FROM_FLAG.ranges(text).map { (r, n) -> Ref(r, listOf(LinkKey("stage:${n.lowercase()}"))) }
+                + FROM.ranges(text).map { (r, n) -> Ref(r, listOf(LinkKey("stage:${n.lowercase()}"))) }
             )
             return Links(decls.toList(), refs.toList())
         }

@@ -41,7 +41,7 @@ open class FmtFileType(
 }
 
 open class FmtLanguage(
-    id: String,
+    id: FormatId,
     private val display: String,
 ) : Language(
     "Lite$id",

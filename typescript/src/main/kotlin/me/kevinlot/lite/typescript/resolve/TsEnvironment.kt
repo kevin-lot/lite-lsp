@@ -27,6 +27,8 @@ import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import me.kevinlot.lite.core.EnvironmentKey
+import me.kevinlot.lite.core.LibraryId
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFailure
 import me.kevinlot.lite.core.LiteFiles
@@ -54,7 +56,7 @@ class TsEnvironments(
 ) : LiteEnvironments<TsProjectEnv>(
     project,
     "JavaScript",
-    "lite-js",
+    LibraryId("lite-js"),
 ) {
     companion object {
         private const val MAX_PACKAGES = 500
@@ -87,7 +89,7 @@ class TsEnvironments(
         /** Declared dependencies (root + workspace packages), their own dependencies, and every `@types` package. */
         fun packagesOf(root: File): List<String> {
             val manifests = listOf(root) + workspaces(root)
-            val found = LinkedHashMap<String, File>()
+            val found = LinkedHashMap<NpmPackageName, File>()
             val queue = ArrayDeque<Dependency>()
             for (dir in manifests) {
                 val json = readJson(File(dir, "package.json")) ?: continue
@@ -96,10 +98,11 @@ class TsEnvironments(
             File(root, "node_modules/@types")
                 .listFiles()
                 ?.filter { it.isDirectory }
-                ?.forEach { queue += Dependency("@types/${it.name}", root) }
+                ?.mapNotNull { NpmPackageName.parseOrNull("@types/${it.name}") }
+                ?.forEach { queue += Dependency(it, root) }
             while (queue.isNotEmpty() && found.size < MAX_PACKAGES) {
                 val (name, from) = queue.removeFirst()
-                if (name in found || !isPackageName(name)) continue
+                if (name in found) continue
                 val dir = locate(name, from, root) ?: continue
                 found[name] = dir
                 readJson(File(dir, "package.json"))?.let { json -> deps(json, dev = false).forEach { queue += Dependency(it, dir) } }
@@ -187,25 +190,16 @@ class TsEnvironments(
         private fun deps(
             json: JsonObject,
             dev: Boolean,
-        ): List<String> {
+        ): List<NpmPackageName> {
             val devDependencies = "devDependencies".takeIf { dev }
-            return listOfNotNull("dependencies", "peerDependencies", "optionalDependencies", devDependencies).flatMap {
-                TsJsonFiles
-                    .obj(json, it)
-                    ?.keySet()
-                    .orEmpty()
-            }
-        }
-
-        /**
-         * Whether [name] is a package name: one part, or `@scope/` and one part; never `.` or `..`, which would lead out of `node_modules`
-         * and make any folder a library root.
-         */
-        private fun isPackageName(name: String): Boolean {
-            val parts = name.split('/')
-            val scoped = parts.size == 2 && parts[0].startsWith("@")
-            if (parts.size != 1 && !scoped) return false
-            return parts.none { it.isEmpty() || it == "." || it == ".." || it == "@" || '\\' in it }
+            return listOfNotNull("dependencies", "peerDependencies", "optionalDependencies", devDependencies)
+                .flatMap {
+                    TsJsonFiles
+                        .obj(json, it)
+                        ?.keySet()
+                        .orEmpty()
+                }
+                .mapNotNull(NpmPackageName::parseOrNull)
         }
 
         /**
@@ -214,11 +208,11 @@ class TsEnvironments(
          */
         private fun isPackageOf(
             dir: File,
-            name: String,
+            name: NpmPackageName,
             root: File,
         ): Boolean {
             if (LiteFiles.isInside(dir, root)) return true
-            return readJson(File(dir, "package.json"))?.get("name")?.takeIf { it.isJsonPrimitive }?.asString == name
+            return readJson(File(dir, "package.json"))?.get("name")?.takeIf { it.isJsonPrimitive }?.asString == name.value
         }
 
         /**
@@ -226,7 +220,7 @@ class TsEnvironments(
          * packages of another project would become library roots.
          */
         private fun locate(
-            name: String,
+            name: NpmPackageName,
             from: File,
             root: File,
         ): File? {
@@ -285,11 +279,11 @@ class TsEnvironments(
 
     fun all(): Collection<TsProjectEnv> = loaded.values
 
-    fun envFor(file: VirtualFile?): TsProjectEnv? = file?.let { projectRoot(it) }?.let { loaded[it] }
+    fun envFor(file: VirtualFile?): TsProjectEnv? = file?.let { projectRoot(it) }?.let { loaded[EnvironmentKey(it)] }
 
-    override fun keyOf(file: VirtualFile): String? {
+    override fun keyOf(file: VirtualFile): EnvironmentKey? {
         if (file.extension !in EXTENSIONS) return null
-        return projectRoot(file)
+        return projectRoot(file)?.let(::EnvironmentKey)
     }
 
     override fun libraryRoots(): List<VirtualFile> {
@@ -305,30 +299,30 @@ class TsEnvironments(
         return runReadActionBlocking { LAYOUT.rootOf(project, file) }
     }
 
-    override fun read(key: String): Outcome<TsProjectEnv, LiteFailure> {
-        val dir = File(key)
+    override fun read(key: EnvironmentKey): Outcome<TsProjectEnv, LiteFailure> {
+        val dir = File(key.value)
         val packages = packagesOf(dir)
         val stdlib = stdlibOf(dir)
-        val env = TsProjectEnv(key, packages, stdlib)
+        val env = TsProjectEnv(key.value, packages, stdlib)
         LOG.info("lite: js project $key, ${env.packages.size} packages, stdlib=${env.stdlib}")
         return Outcome.Ok(env)
     }
 
     @TestOnly
-    fun setForTests(env: TsProjectEnv) = put(env.root, env)
+    fun setForTests(env: TsProjectEnv) = put(EnvironmentKey(env.root), env)
 
     /** A manifest or lock file changed (`npm install`): the projects that hold it. */
     override fun staleKeys(
         changed: Collection<String>,
-        keys: Set<String>,
-    ): Collection<String> {
+        keys: Set<EnvironmentKey>,
+    ): Collection<EnvironmentKey> {
         val dirs = changed.map { it.substringBeforeLast('/') }
-        return keys.filter { root -> dirs.any { it == root || it.startsWith("$root/") } }
+        return keys.filter { root -> dirs.any { it == root.value || it.startsWith("${root.value}/") } }
     }
 
     /** The package [name], that the `package.json` of [dir] asks for. */
     private data class Dependency(
-        val name: String,
+        val name: NpmPackageName,
         val dir: File,
     )
 }

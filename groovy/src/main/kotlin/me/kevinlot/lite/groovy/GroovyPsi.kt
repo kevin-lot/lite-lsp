@@ -15,6 +15,8 @@ import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LiteReference
+import me.kevinlot.lite.core.PackageName
+import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.core.localUseScope
 import me.kevinlot.lite.core.renameLeaf
@@ -122,12 +124,14 @@ class GroovyClass(
     val outerClass: GroovyClass?
         get() = PsiTreeUtil.getParentOfType(this, GroovyClass::class.java)
 
-    val qualifiedName: String?
+    val qualifiedName: QualifiedName?
         get() {
             val name = name ?: return null
-            val owner = outerClass?.qualifiedName ?: (containingFile as? GroovyFile)?.let(GroovyFiles::packageName)
-            val prefix = owner?.takeIf { it.isNotEmpty() }
-            return listOfNotNull(prefix, name).joinToString(".")
+            val owner = outerClass
+                ?.qualifiedName
+                ?.asPackage()
+                ?: (containingFile as? GroovyFile)?.let(GroovyFiles::packageName)
+            return (owner ?: PackageName.ROOT).child(name)
         }
 
     /** The types after `extends` and `implements`. */
@@ -180,7 +184,7 @@ class GroovyImport(
 ) {
     /** The name the import brings into the file; none for a star import. */
     val importedName: String?
-        get() = (alias ?: qualifiedName.substringAfterLast('.')).takeIf { !isStar }
+        get() = (alias ?: qualifiedName.name).takeIf { !isStar }
 
     val isStar: Boolean
         get() = node.findChildByType(G.T_STAR) != null
@@ -188,8 +192,8 @@ class GroovyImport(
     val isStatic: Boolean
         get() = node.findChildByType(G.KW_STATIC) != null
 
-    val qualifiedName: String
-        get() = children.firstNotNullOfOrNull { it as? GroovyType }?.qualifiedName.orEmpty()
+    val qualifiedName: QualifiedName
+        get() = children.firstNotNullOfOrNull { it as? GroovyType }?.qualifiedName ?: QualifiedName("")
 
     private val alias: String?
         get() = node.findChildByType(IMPORT_ALIAS)?.findChildByType(G.IDENTIFIER)?.text
@@ -381,13 +385,14 @@ class GroovyType(
     val nameElement: PsiElement?
         get() = node.findChildByType(G.IDENTIFIER)?.psi
 
-    val qualifiedName: String?
+    val qualifiedName: QualifiedName?
         get() {
             val name = nameElement?.text ?: return null
             return qualifier
                 ?.qualifiedName
-                ?.let { "$it.$name" }
-                ?: name
+                ?.asPackage()
+                ?.child(name)
+                ?: QualifiedName(name)
         }
 
     val qualifier: GroovyType?

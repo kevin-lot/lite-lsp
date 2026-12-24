@@ -82,8 +82,8 @@ class QmlImport(
     val path: String?
         get() = node.findChildByType(T.STRING)?.text?.let { TsNamedDecl.unquote(it) }
 
-    val uri: String?
-        get() = child(Q.MODULE_URI)?.text?.replace(" ", "")
+    val uri: QmlModuleUri?
+        get() = child(Q.MODULE_URI)?.text?.let { QmlModuleUri(it.replace(" ", "")) }
 
     override fun hostType(): TsTy = QmlTypes.namespace(this)
 }

@@ -237,11 +237,11 @@ class ScalaParserTest : ScalaTestCase() {
         val inner = PsiTreeUtil
             .findChildrenOfType(file, ScalaClass::class.java)
             .first { it.name == "Inner" }
-        assertEquals("a.b.c.d.Inner", inner.qualifiedName)
-        assertEquals(listOf("a.b.c.d", "a.b.c", "a.b", ""), ScalaFiles.visiblePackages(inner))
+        assertEquals("a.b.c.d.Inner", inner.qualifiedName?.value)
+        assertEquals(listOf("a.b.c.d", "a.b.c", "a.b", ""), ScalaFiles.visiblePackages(inner).map { it.value })
         assertEquals(
             listOf("a.b.c.d" to "Inner", "a.b.c" to "tools", "a.b.c.tools" to "limit"),
-            ScalaFiles.topLevel(file).map { it.packageName to it.declaration.name },
+            ScalaFiles.topLevel(file).map { it.packageName.value to it.declaration.name },
         )
     }
 

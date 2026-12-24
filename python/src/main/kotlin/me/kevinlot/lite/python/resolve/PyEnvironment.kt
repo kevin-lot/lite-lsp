@@ -14,7 +14,9 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileSystem
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import me.kevinlot.lite.core.EnvironmentKey
 import me.kevinlot.lite.core.KeptValue
+import me.kevinlot.lite.core.LibraryId
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFailure
 import me.kevinlot.lite.core.LiteFiles
@@ -39,7 +41,7 @@ class PyEnvironments(
 ) : LiteEnvironments<PyProjectEnv>(
     project,
     "Python",
-    "lite-python",
+    LibraryId("lite-python"),
 ) {
     companion object {
         /** Python's project boundaries (same rule as every language, see [ProjectLayout]). */
@@ -121,7 +123,7 @@ class PyEnvironments(
     }
 
     /** Roots whose environment a test set: a load never replaces it. */
-    private val fixed = ConcurrentHashMap.newKeySet<String>()
+    private val fixed = ConcurrentHashMap.newKeySet<EnvironmentKey>()
 
     @TestOnly
     override fun clearForTests() {
@@ -130,9 +132,9 @@ class PyEnvironments(
     }
 
     /** The root of the project of [file]. */
-    override fun keyOf(file: VirtualFile): String? {
+    override fun keyOf(file: VirtualFile): EnvironmentKey? {
         if (file.extension != "py") return null
-        return projectRoot(file)
+        return projectRoot(file)?.let(::EnvironmentKey)
     }
 
     fun libraryPaths(): List<String> = loaded.values.flatMap { it.libraryRoots }.distinct()
@@ -148,10 +150,10 @@ class PyEnvironments(
     }
 
     /** Reads the project at [key]: its venv and the standard library. */
-    override fun read(key: String): Outcome<PyProjectEnv?, LiteFailure> {
+    override fun read(key: EnvironmentKey): Outcome<PyProjectEnv?, LiteFailure> {
         if (key in fixed) return Outcome.Ok(null)
         val venv = listOf(".venv", "venv", "env")
-            .map { File(key, it) }
+            .map { File(key.value, it) }
             .firstOrNull { File(it, "pyvenv.cfg").isFile }
         val site = venv
             ?.let(::sitePackages)
@@ -162,14 +164,14 @@ class PyEnvironments(
         }
         LOG.info("lite: python project $key, venv=${venv?.name}, stdlib=$stdlib, ${site.size} site-packages")
         val libraries = site.map { it.path } + listOfNotNull(stdlib)
-        return Outcome.Ok(PyProjectEnv(key, libraries))
+        return Outcome.Ok(PyProjectEnv(key.value, libraries))
     }
 
     /** Import roots for [file], in lookup order: project sources first, then venv, then stdlib. */
     fun rootsFor(file: VirtualFile?): List<String> {
         file ?: return emptyList()
         val root = projectRoot(file) ?: return emptyList()
-        val libraries = loaded[root]
+        val libraries = loaded[EnvironmentKey(root)]
             ?.libraryRoots
             .orEmpty()
         return sourceRoots(root, file.fileSystem) + libraries
@@ -177,15 +179,16 @@ class PyEnvironments(
 
     @TestOnly
     fun setForTests(env: PyProjectEnv) {
-        fixed.add(env.root)
-        put(env.root, env)
+        val key = EnvironmentKey(env.root)
+        fixed.add(key)
+        put(key, env)
     }
 
     /** A manifest changed: the project in its folder (its `src/`, its venv). */
     override fun staleKeys(
         changed: Collection<String>,
-        keys: Set<String>,
-    ): Collection<String> = changed.map { it.substringBeforeLast('/') }.filter { it in keys }
+        keys: Set<EnvironmentKey>,
+    ): Collection<EnvironmentKey> = changed.map { EnvironmentKey(it.substringBeforeLast('/')) }.filter { it in keys }
 
     /** [root] and its `src/`, when it exists. */
     private fun sourceRoots(

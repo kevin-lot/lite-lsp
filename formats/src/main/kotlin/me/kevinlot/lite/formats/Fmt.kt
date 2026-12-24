@@ -34,7 +34,7 @@ import java.util.regex.Pattern
 import me.kevinlot.lite.core.BlockComment
 
 abstract class Format(
-    val id: String,
+    val id: FormatId,
     val displayName: String,
     val extension: String,
 ) {
@@ -72,7 +72,7 @@ abstract class Format(
         TokenSet.create(*types)
     }
 
-    val fileElementType: IFileElementType by lazy { IFileElementType("LITE_${id.uppercase()}_FILE", language) }
+    val fileElementType: IFileElementType by lazy { IFileElementType("LITE_${id.value.uppercase()}_FILE", language) }
     val wordType: IElementType by lazy { FmtElementType("NAME", language) }
 
     abstract val rules: List<Rule>
@@ -166,7 +166,7 @@ enum class Cat(
 
 data class Decl(
     val range: TextRange,
-    val key: String,
+    val key: LinkKey,
 )
 
 data class PathLink(
@@ -177,7 +177,7 @@ data class PathLink(
 /** A use of a name: [keys] tried in order; [nameRange] is what a rename replaces (default: all of [range]). */
 data class Ref(
     val range: TextRange,
-    val keys: List<String>,
+    val keys: List<LinkKey>,
     val nameRange: TextRange = range,
 )
 
@@ -197,7 +197,7 @@ class Links(
     private val pathsByOffset by lazy { ByOffset(paths) { it.range } }
     private val refsByOffset by lazy { ByOffset(refs) { it.range } }
 
-    fun declared(key: String): List<Decl> = declsByKey[key].orEmpty()
+    fun declared(key: LinkKey): List<Decl> = declsByKey[key].orEmpty()
 
     fun declsIn(range: TextRange): List<Decl> = declsByOffset.within(range)
 
@@ -229,7 +229,7 @@ object Fmt {
     fun declarations(
         files: List<PsiFile>,
         format: Format,
-        key: String,
+        key: LinkKey,
     ): List<PsiElement> = files.flatMap { f -> linksAs(f, format).declared(key).mapNotNull(f::elementOf) }.distinct()
 
     fun links(file: PsiFile?): Links {

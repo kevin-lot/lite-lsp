@@ -31,6 +31,7 @@ import me.kevinlot.lite.typescript.TsFile
 import me.kevinlot.lite.typescript.TsFileType
 import me.kevinlot.lite.typescript.lexer.TsTokens as T
 import me.kevinlot.lite.typescript.parser.TsElementTypes as E
+import me.kevinlot.lite.typescript.psi.ModuleSpecifier
 import me.kevinlot.lite.typescript.psi.TsClass
 import me.kevinlot.lite.typescript.psi.TsElement
 import me.kevinlot.lite.typescript.psi.TsModuleSpecifier
@@ -147,7 +148,7 @@ object TsGlobals {
 
     fun ambientModules(
         from: PsiFile,
-        spec: String,
+        spec: ModuleSpecifier,
     ): List<PsiElement> {
         val manager = PsiManager.getInstance(from.project)
         val scope = TsEnvironments.scopeOf(from)
@@ -155,7 +156,7 @@ object TsGlobals {
             .getInstance()
             .getContainingFiles(TsGlobalIndex.KEY, "module:$spec", scope)
             .mapNotNull { manager.findFile(it) }
-            .flatMap { f -> f.children.filter { it.node.elementType == E.AMBIENT_MODULE && (it as TsNamedDecl).name == spec } }
+            .flatMap { f -> f.children.filter { it.node.elementType == E.AMBIENT_MODULE && (it as TsNamedDecl).name == spec.value } }
     }
 
     /** Declarations visible everywhere from [file]: all of a script, and `declare global` blocks of a module. */

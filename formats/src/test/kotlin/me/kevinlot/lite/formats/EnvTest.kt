@@ -26,7 +26,7 @@ class EnvTest : FmtTestCase() {
     @Test
     fun `key with a dash`() {
         assertToken(tokens(".env", "MY-KEY=1\n"), Cat.DECL, "MY-KEY")
-        assertEquals(listOf("var:MY-KEY"), Fmt.links(myFixture.file).decls.map { it.key })
+        assertEquals(listOf("var:MY-KEY"), Fmt.links(myFixture.file).decls.map { it.key.value })
     }
 
     @Test

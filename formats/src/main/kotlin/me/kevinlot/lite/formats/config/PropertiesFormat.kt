@@ -8,6 +8,8 @@ import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.FmtFile
 import me.kevinlot.lite.formats.FmtLexer
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.Offsets
@@ -66,7 +68,7 @@ class PropertiesLexer(
 
 /** `.properties`, as `java.util.Properties` reads it: `${key}` → `key=` in the file or in a `.properties` file beside it. */
 object Properties : Format(
-    "Properties",
+    FormatId("Properties"),
     "Properties",
     "properties",
 ) {
@@ -87,11 +89,11 @@ object Properties : Format(
             return Links(
                 decls = entries
                     .filter { it.start < it.keyEnd }
-                    .map { Decl(TextRange(it.start, it.keyEnd), "prop:${text.subSequence(it.start, it.keyEnd)}") },
+                    .map { Decl(TextRange(it.start, it.keyEnd), LinkKey("prop:${text.subSequence(it.start, it.keyEnd)}")) },
                 refs = PLACEHOLDER
                     .ranges(text)
                     .filter { (r, _) -> r.startOffset in values }
-                    .map { (r, n) -> Ref(r, listOf("prop:$n")) }
+                    .map { (r, n) -> Ref(r, listOf(LinkKey("prop:$n"))) }
                     .toList(),
             )
         }

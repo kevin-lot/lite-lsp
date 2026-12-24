@@ -15,6 +15,8 @@ import me.kevinlot.lite.formats.FmtLexer
 import me.kevinlot.lite.formats.FmtToken
 import me.kevinlot.lite.formats.FmtWord
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.MakeFileType
@@ -36,7 +38,7 @@ import me.kevinlot.lite.formats.ranges
  * makefiles and the makefiles that include this one share their variables and targets.
  */
 object Make : Format(
-    "Make",
+    FormatId("Make"),
     "Makefile",
     "mk",
 ) {
@@ -192,7 +194,7 @@ object Make : Format(
                 r: TextRange,
                 n: String,
             ) {
-                refs += Ref(r, listOf("var:$n"))
+                refs += Ref(r, listOf(LinkKey("var:$n")))
             }
 
             /** The names of [words] (targets or prerequisites), each on its last literal part: `/app` of `$(DIR)/app`. */
@@ -213,10 +215,10 @@ object Make : Format(
             }
             ASSIGNMENT
                 .ranges(joined)
-                .forEach { (r, n) -> decls += Decl(r, "var:$n") }
+                .forEach { (r, n) -> decls += Decl(r, LinkKey("var:$n")) }
             DEFINE
                 .ranges(joined)
-                .forEach { (r, n) -> decls += Decl(r, "var:$n") }
+                .forEach { (r, n) -> decls += Decl(r, LinkKey("var:$n")) }
             // rules: `a b: c d | e` (special targets such as .PHONY declare nothing; their names are references)
             val flat = flatten(joined)
             RULE
@@ -228,12 +230,12 @@ object Make : Format(
                         .find(prereqs.value)
                         ?.group(1)
                         ?.let { v ->
-                            decls += Decl(range(prereqs.range.first, v.range), "var:${v.value}")
+                            decls += Decl(range(prereqs.range.first, v.range), LinkKey("var:${v.value}"))
                             return@forEach
                         }
-                    if (!targets.value.startsWith(".")) names(targets).forEach { (r, n) -> decls += Decl(r, "target:$n") }
+                    if (!targets.value.startsWith(".")) names(targets).forEach { (r, n) -> decls += Decl(r, LinkKey("target:$n")) }
                     names(prereqs).forEach { (r, n) ->
-                        refs += Ref(r, listOf("target:$n"))
+                        refs += Ref(r, listOf(LinkKey("target:$n")))
                         // a source file (`main.o: main.c util.h`)
                         if (('.' in n || '/' in n) && '$' !in n) filePrereqs += PathLink(r, n)
                     }
@@ -268,7 +270,7 @@ object Make : Format(
                 .toList()
             // sources only: not another rule's target, nor a build product
             val targets = decls.mapTo(HashSet()) { it.key }
-            val sources = filePrereqs.filter { "target:${it.path}" !in targets && !BUILD_PRODUCT.containsMatchIn(it.path) }
+            val sources = filePrereqs.filter { LinkKey("target:${it.path}") !in targets && !BUILD_PRODUCT.containsMatchIn(it.path) }
             return Links(decls, refs, paths + sources)
         }
 

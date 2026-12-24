@@ -15,7 +15,7 @@ import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
 /** `import`, `export` or `part`, as written: read from the text, so that following a chain of exports parses nothing. */
 class DartDirective(
     val kind: String,
-    val uri: String,
+    val uri: DartUri,
     val prefix: String?,
     private val show: Set<String>,
     private val hide: Set<String>,
@@ -70,7 +70,7 @@ object DartLibraries {
                         .groupBy({ it.groupValues[1] }, { it.groupValues[2].split(',').map(String::trim) })
                     DartDirective(
                         m.groupValues[1],
-                        m.groupValues[3],
+                        DartUri(m.groupValues[3]),
                         PREFIX.find(tail.substringBefore("show").substringBefore("hide"))?.groupValues?.get(1),
                         names["show"].orEmpty().flatten().toSet(),
                         names["hide"].orEmpty().flatten().toSet(),
@@ -104,7 +104,7 @@ object DartLibraries {
         val imports = directives(owner)
             .filter { it.kind == "import" && it.prefix == prefix && it.allows(name) }
             .mapNotNull { resolveUri(owner, it.uri) }
-        val core = listOfNotNull(resolveUri(owner, "dart:core").takeIf { prefix == null })
+        val core = listOfNotNull(resolveUri(owner, DartUri.CORE).takeIf { prefix == null })
         return (imports + core)
             .distinct()
             .flatMap { exported(it, name) }
@@ -121,7 +121,7 @@ object DartLibraries {
                 .find(file.text)
                 ?.groupValues
                 ?.get(2)
-            val owner = uri?.let { it.takeIf(String::isNotEmpty)?.let { written -> resolveUri(file, written) } ?: siblingOwner(file) }
+            val owner = uri?.let { it.takeIf(String::isNotEmpty)?.let { written -> resolveUri(file, DartUri(written)) } ?: siblingOwner(file) }
                 ?: file
             val parts = directives(owner)
                 .filter { it.kind == "part" }
@@ -146,13 +146,14 @@ object DartLibraries {
     /** The file a URI of [context] names: relative, `package:` or `dart:`. */
     fun resolveUri(
         context: PsiFile,
-        uri: String,
+        uri: DartUri,
     ): DartFile? {
         val file = context.originalFile.virtualFile ?: return null
+        val written = uri.value
         val target = when {
-            uri.startsWith("dart:") -> DartPackages.sdkLibrary(context, uri.removePrefix("dart:"))
-            uri.startsWith("package:") -> DartPackages.packageFile(context, uri.removePrefix("package:"))
-            else -> file.parent?.findFileByRelativePath(uri)
+            written.startsWith("dart:") -> DartPackages.sdkLibrary(context, written.removePrefix("dart:"))
+            written.startsWith("package:") -> DartPackages.packageFile(context, written.removePrefix("package:"))
+            else -> file.parent?.findFileByRelativePath(written)
         } ?: return null
         return PsiManager.getInstance(context.project).findFile(target) as? DartFile
     }

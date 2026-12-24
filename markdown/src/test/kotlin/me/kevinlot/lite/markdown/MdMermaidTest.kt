@@ -28,8 +28,8 @@ class MdMermaidTest : BasePlatformTestCase() {
             + "Bone\n",
         )
         assertEquals(listOf("Dog>Animal:is", "Dog>Bone:"), g.links())
-        assertEquals("Animal\n+String name\n+eat()", g.nodes.single { it.id == "Animal" }.label)
-        assertEquals("Dog\n+bark()", g.nodes.single { it.id == "Dog" }.label)
+        assertEquals("Animal\n+String name\n+eat()", g.nodes.single { it.id.value == "Animal" }.label)
+        assertEquals("Dog\n+bark()", g.nodes.single { it.id.value == "Dog" }.label)
     }
 
     /**
@@ -76,7 +76,7 @@ class MdMermaidTest : BasePlatformTestCase() {
     fun `entity relationship diagram`() {
         val g = graph("erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  ORDER {\n    int id PK\n  }\n")
         assertEquals(listOf("CUSTOMER>ORDER:places"), g.links())
-        assertEquals("ORDER\nint id PK", g.nodes.single { it.id == "ORDER" }.label)
+        assertEquals("ORDER\nint id PK", g.nodes.single { it.id.value == "ORDER" }.label)
     }
 
     @Test
@@ -130,13 +130,15 @@ class MdMermaidTest : BasePlatformTestCase() {
             + "  Bob->>Bob: think\n",
         ) as Diagram.Sequence
         assertEquals(listOf("A:Alice", "Bob:Bob"), d.actors.map { "${it.id}:${it.label}" })
+        val alice = DiagramNodeId("A")
+        val bob = DiagramNodeId("Bob")
         assertEquals(
             listOf(
-                Step.Message("A", "Bob", "Hello", arrow = true, dashed = false),
+                Step.Message(alice, bob, "Hello", arrow = true, dashed = false),
                 Step.Divider("loop retry"),
-                Step.Message("Bob", "A", "Hi", arrow = true, dashed = true),
-                Step.Note(listOf("A", "Bob"), "done"),
-                Step.Message("Bob", "Bob", "think", arrow = true, dashed = false),
+                Step.Message(bob, alice, "Hi", arrow = true, dashed = true),
+                Step.Note(listOf(alice, bob), "done"),
+                Step.Message(bob, bob, "think", arrow = true, dashed = false),
             ),
             d.steps,
         )
@@ -149,8 +151,8 @@ class MdMermaidTest : BasePlatformTestCase() {
             + "[*]\n",
         )
         assertEquals(listOf("[start]>Idle:", "Idle>Running:start", "Running>Off:", "Off>[end]:"), g.links())
-        assertEquals("Shut down", g.nodes.single { it.id == "Off" }.label)
-        assertEquals(Shape.POINT, g.nodes.single { it.id == "[start]" }.shape)
+        assertEquals("Shut down", g.nodes.single { it.id.value == "Off" }.label)
+        assertEquals(Shape.POINT, g.nodes.single { it.id.value == "[start]" }.shape)
     }
 
     @Test

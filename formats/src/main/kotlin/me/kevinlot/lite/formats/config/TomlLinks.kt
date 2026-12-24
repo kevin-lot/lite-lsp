@@ -4,6 +4,7 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import me.kevinlot.lite.formats.Decl
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.PathLink
@@ -85,9 +86,9 @@ internal object TomlLinks : Linker() {
             if (names.size < 2) continue
             decls.declare(entry.path[1], kind)
             if (names.takeLast(2) == listOf("version", "ref")) {
-                refs += texts(entry.value).map { Ref(it.range, listOf("version:${it.text}")) }
+                refs += texts(entry.value).map { Ref(it.range, listOf(LinkKey("version:${it.text}"))) }
             }
-            if (kind == "bundle") refs += texts(entry.value).map { Ref(it.range, listOf("library:${it.text}")) }
+            if (kind == "bundle") refs += texts(entry.value).map { Ref(it.range, listOf(LinkKey("library:${it.text}"))) }
         }
         return Links(decls.values.toList(), refs)
     }
@@ -113,7 +114,8 @@ internal object TomlLinks : Linker() {
             .substring(start - item.range.startOffset)
             .substringBefore('/')
             .removeSuffix("?")
-        val keys = listOf("feature:$name", "dep:$name", "wsdep:$name").drop(1.takeIf { explicit || '/' in item.text } ?: 0)
+        val keys = listOf(LinkKey("feature:$name"), LinkKey("dep:$name"), LinkKey("wsdep:$name"))
+            .drop(1.takeIf { explicit || '/' in item.text } ?: 0)
         return Ref(TextRange(start, start + name.length), keys)
     }
 
@@ -129,13 +131,13 @@ internal object TomlLinks : Linker() {
         key: TomlKey,
         kind: String,
     ) {
-        putIfAbsent(key.range, Decl(key.range, "$kind:${key.name}"))
+        putIfAbsent(key.range, Decl(key.range, LinkKey("$kind:${key.name}")))
     }
 
     private fun MutableMap<TextRange, Ref>.refer(
         key: TomlKey,
         kind: String,
     ) {
-        putIfAbsent(key.range, Ref(key.range, listOf("$kind:${key.name}")))
+        putIfAbsent(key.range, Ref(key.range, listOf(LinkKey("$kind:${key.name}"))))
     }
 }

@@ -182,11 +182,11 @@ class FmtTest : FmtTestCase() {
     fun `a very long name does not overflow the regex stack of a linker`() {
         val long = "x".repeat(40_000)
         val keys = Fmt.links(myFixture.configureByText("a.yml", "\"$long\": 1\n'q$long': 2\nx:\n  \$ref: $long\n"))
-        assertEquals(listOf("key:/$long", "key:/q$long", "key:/x", "key:/x/\$ref"), keys.decls.map { it.key })
-        assertEquals(listOf("ref:$long"), keys.refs.flatMap { it.keys })
+        assertEquals(listOf("key:/$long", "key:/q$long", "key:/x", "key:/x/\$ref"), keys.decls.map { it.key.value })
+        assertEquals(listOf("ref:$long"), keys.refs.flatMap { it.keys }.map { it.value })
         val recipes =
             Fmt.links(myFixture.configureByText("justfile", "v := \"$long\"\nbuild target=\"$long\": (lint \"$long\")\n    echo\n"))
-        assertEquals(listOf("var:v", "recipe:build", "param:build:target"), recipes.decls.map { it.key })
+        assertEquals(listOf("var:v", "recipe:build", "param:build:target"), recipes.decls.map { it.key.value })
         assertEquals(1, Fmt.links(myFixture.configureByText(".gitignore", "$long\n")).paths.size)
     }
 
@@ -897,7 +897,7 @@ class FmtTest : FmtTestCase() {
         assertFalse(flex.indexOf("lexing") in refs)
         assertEquals(
             listOf("macro:DIGIT", "macro:NUMBER", "macro:STRING", "state:STRING", "state:COMMENT", "state:RAW"),
-            Fmt.links(file).decls.map { it.key },
+            Fmt.links(file).decls.map { it.key.value },
         )
     }
 
@@ -967,7 +967,7 @@ class FmtTest : FmtTestCase() {
             "var:runner",
             "var:wait@$macro",
         )
-        assertEquals(expected, Fmt.links(file).decls.map { it.key }.sorted())
+        assertEquals(expected, Fmt.links(file).decls.map { it.key.value }.sorted())
     }
 
     @Test
@@ -1110,7 +1110,7 @@ class FmtTest : FmtTestCase() {
     @Test
     fun `just function call is not a variable`() {
         myFixture.configureByText("justfile", "os := os()\nx := env_var('HOME')\n")
-        assertTrue(Fmt.links(myFixture.file).refs.none { it.keys.any { k -> k == "var:os" || k == "var:env_var" } })
+        assertTrue(Fmt.links(myFixture.file).refs.none { it.keys.any { k -> k.name == "os" || k.name == "env_var" } })
     }
 
     @Test
@@ -1205,7 +1205,7 @@ class FmtTest : FmtTestCase() {
         val refs = Fmt
             .links(myFixture.file)
             .refs
-        assertTrue(refs.toString(), refs.none { "var:HOME" in it.keys })
+        assertTrue(refs.toString(), refs.none { LinkKey("var:HOME") in it.keys })
     }
 
     @Test
@@ -1349,7 +1349,7 @@ class FmtTest : FmtTestCase() {
         val keys = Fmt
             .links(file)
             .decls
-            .map { it.key.substringBefore('@') }
+            .map { it.key.value.substringBefore('@') }
             .sorted()
         assertEquals(
             listOf(
@@ -1459,7 +1459,10 @@ class FmtTest : FmtTestCase() {
             "a.rego",
             "package a\n\nallow if {\n\tsome _, user in input.users\n\tuser.admin or user.owner and not user.banned\n}\n",
         )
-        assertEquals(listOf("local:user", "pkg:a", "rule:a.allow"), Fmt.links(file).decls.map { it.key.substringBefore('@') }.sorted())
+        assertEquals(
+            listOf("local:user", "pkg:a", "rule:a.allow"),
+            Fmt.links(file).decls.map { it.key.value.substringBefore('@') }.sorted(),
+        )
         assertToken(tokens("b.rego", file.text), Cat.KEYWORD, "or")
         assertToken(tokens("c.rego", file.text), Cat.KEYWORD, "and")
     }

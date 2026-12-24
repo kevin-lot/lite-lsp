@@ -14,13 +14,14 @@ import me.kevinlot.lite.core.LibraryOracle
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.qml.QmlFile
+import me.kevinlot.lite.qml.psi.QmlModuleUri
 import me.kevinlot.lite.qml.psi.QmlObject
 
 /** A module's `qmldir`: its QML types, singletons, implied imports and type-info files. */
 data class QmlDir(
     val types: Map<String, String>,
     val singletons: Set<String>,
-    val imports: List<String>,
+    val imports: List<QmlModuleUri>,
     val typeInfo: List<String>,
 )
 
@@ -38,7 +39,7 @@ object QmlDirs {
         }
         val types = LinkedHashMap<String, String>()
         val singletons = HashSet<String>()
-        val imports = mutableListOf<String>()
+        val imports = mutableListOf<QmlModuleUri>()
         val typeInfo = mutableListOf<String>()
         text
             .lineSequence()
@@ -47,9 +48,9 @@ object QmlDirs {
                 val words = line.split(SPACES)
                 when (words.firstOrNull()) {
                     "typeinfo" -> words.getOrNull(1)?.let { typeInfo += it }
-                    "import" -> words.getOrNull(1)?.let { imports += it }
+                    "import" -> words.getOrNull(1)?.let { imports += QmlModuleUri(it) }
                     // QtQuick.Controls: `default import QtQuick.Controls.Basic` (the `optional` styles are alternatives)
-                    "default" -> if (words.getOrNull(1) == "import") words.getOrNull(2)?.let { imports += it }
+                    "default" -> if (words.getOrNull(1) == "import") words.getOrNull(2)?.let { imports += QmlModuleUri(it) }
                     else -> {
                         TYPE_LINE
                             .find(line)
@@ -104,14 +105,16 @@ object QmlEnvironment {
 
     /** `QtQuick.Layouts` → `<qt>/qml/QtQuick/Layouts`; `qs.Widgets` → `<shell root>/Widgets`; `MyModule` → `<project>/MyModule`. */
     fun moduleDirs(
-        uri: String,
+        uri: QmlModuleUri,
         from: VirtualFile,
         project: Project,
     ): List<VirtualFile> {
-        val rel = uri.replace('.', '/')
-        if (uri == "qs" || uri.startsWith("qs.")) {
+        val rel = uri
+            .value
+            .replace('.', '/')
+        if (rel == "qs" || rel.startsWith("qs/")) {
             val root = quickshellRoot(from, project) ?: return emptyList()
-            if (uri == "qs") return listOf(root)
+            if (rel == "qs") return listOf(root)
             val path = rel.removePrefix("qs/")
             val dir = root.findFileByRelativePath(path)
             return listOfNotNull(dir)

@@ -17,14 +17,14 @@ import me.kevinlot.lite.formats.config.Yaml
 interface PointerTargets {
     fun find(
         file: PsiFile,
-        pointer: String,
+        pointer: JsonPointer,
     ): PsiElement?
 }
 
 /** A key of a YAML mapping, and the JSON [pointer] to it. */
 data class YamlKey(
     val range: TextRange,
-    val pointer: String,
+    val pointer: JsonPointer,
 )
 
 object Pointers {
@@ -33,7 +33,7 @@ object Pointers {
     private val FILE = Regex("""\.(?:ya?ml|json)$""", RegexOption.IGNORE_CASE)
 
     /** Where Swagger 1.2 models, Swagger 2.0 definitions and OpenAPI 3 schemas live (for a bare `Pet`). */
-    private val BARE = listOf("/components/schemas/", "/definitions/", "/models/")
+    private val BARE = listOf("/components/schemas", "/definitions", "/models").map(::JsonPointer)
 
     private val REF = Regex(
         """(?:^|[\s{,])['"]?(?:\${'$'}ref|operationRef)['"]?[ \t]*:[ \t]*"""
@@ -58,12 +58,12 @@ object Pointers {
 
     fun find(
         file: PsiFile,
-        pointer: String,
+        pointer: JsonPointer,
     ): PsiElement? {
         if (file is FmtFile && file.format == Yaml) {
             val decl = Fmt
                 .links(file)
-                .declared("key:$pointer")
+                .declared(LinkKey.of(pointer))
                 .firstOrNull()
                 ?: return null
             return file.elementOf(decl)
@@ -98,15 +98,14 @@ object Pointers {
             ?.substring(hash + 1)
             ?.let(::decode)
         if (hash < 0 && '/' !in value && !FILE.containsMatchIn(value)) {
-            val escaped = escape(value)
             return BARE
-                .firstNotNullOfOrNull { find(from, it + escaped) }
+                .firstNotNullOfOrNull { find(from, it.child(value)) }
                 ?.let(::listOf)
                 .orEmpty()
         }
         val file = from.takeIf { path.isEmpty() } ?: linker.resolvePath(from, path) as? PsiFile ?: return emptyList()
         if (pointer.isNullOrEmpty() || pointer == "/") return listOf(file)
-        val found = find(file, "/" + pointer.removePrefix("/"))
+        val found = find(file, JsonPointer("/" + pointer.removePrefix("/")))
         return listOfNotNull(found)
     }
 
@@ -119,10 +118,9 @@ object Pointers {
         val key = ref
             .keys
             .singleOrNull()
-            ?.takeIf { it.startsWith("ref:") }
+            ?.takeIf { it.kind == "ref" }
             ?: return null
-        val pointer = key.removePrefix("ref:")
-        return resolve(file, pointer, linker)
+        return resolve(file, key.name, linker)
     }
 
     fun unescape(segment: String) = segment.replace("~1", "/").replace("~0", "~")
@@ -131,12 +129,12 @@ object Pointers {
     fun yamlKeys(text: CharSequence): List<YamlKey> {
         class Frame(
             val indent: Int,
-            val path: String,
+            val path: JsonPointer,
             val item: Boolean,
         )
         val out = mutableListOf<YamlKey>()
         val stack = ArrayDeque<Frame>()
-        val counters = HashMap<String, Int>()
+        val counters = HashMap<JsonPointer, Int>()
         var blockIndent = -1 // inside a `|` / `>` scalar: lines indented deeper than this
         var offset = 0
         for (line in text.split('\n')) {
@@ -160,10 +158,10 @@ object Pointers {
                 val parent = stack
                     .lastOrNull()
                     ?.path
-                    ?: ""
+                    ?: JsonPointer.ROOT
                 val index = counters.getOrDefault(parent, 0)
                 counters[parent] = index + 1
-                stack.addLast(Frame(col, "$parent/$index", true))
+                stack.addLast(Frame(col, parent.child(index.toString()), true))
                 val skip = rest
                     .drop(1)
                     .indexOfFirst { it != ' ' }
@@ -185,7 +183,7 @@ object Pointers {
             }
             val quoted = raw.value.length != name.length && (raw.value.startsWith("\"") || raw.value.startsWith("'"))
             val nameStart = lineStart + col + raw.range.first + (1.takeIf { quoted } ?: 0)
-            val path = (stack.lastOrNull()?.path ?: "") + "/" + escape(name)
+            val path = (stack.lastOrNull()?.path ?: JsonPointer.ROOT).child(name)
             out += YamlKey(TextRange(nameStart, nameStart + name.length), path)
             val value = rest
                 .substring(m.range.last + 1)
@@ -209,7 +207,7 @@ object Pointers {
             if (g.value.isEmpty()) continue
             val start = g.range.first
             val name = nameRange(g.value)
-            out.putIfAbsent(start, Ref(TextRange(start, g.range.last + 1), listOf("ref:" + g.value), range(start, name)))
+            out.putIfAbsent(start, Ref(TextRange(start, g.range.last + 1), listOf(LinkKey("ref:${g.value}")), range(start, name)))
         }
         return out
             .values

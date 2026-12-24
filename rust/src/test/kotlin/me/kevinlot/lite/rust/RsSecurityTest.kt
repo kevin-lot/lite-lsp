@@ -8,7 +8,8 @@ import java.util.logging.Handler
 import java.util.logging.LogRecord
 import java.util.logging.Logger
 import kotlin.io.path.createTempDirectory
-import me.kevinlot.lite.core.LiteEnvironments
+import me.kevinlot.lite.core.EnvironmentKey
+import me.kevinlot.lite.core.loadNow
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -90,11 +91,8 @@ class RsSecurityTest : BasePlatformTestCase() {
             File(root, ".cargo/config.toml")
                 .apply { parentFile.mkdirs() }
                 .writeText("[build]\n$key = \"${tool.path}\"\n")
-            val load = LiteEnvironments::class
-                .java
-                .getDeclaredMethod("load", String::class.java)
-            load.isAccessible = true
-            load.invoke(CargoProjects.getInstance(project), File(root, "Cargo.toml").path)
+            val cargo = CargoProjects.getInstance(project)
+            loadNow(cargo, EnvironmentKey(File(root, "Cargo.toml").path))
             assertFalse("the project's $key ran", marker.isFile)
         } finally {
             TrustedProjects.setProjectTrusted(project, true)

@@ -32,7 +32,7 @@ class HclTest : FmtTestCase() {
         val reference = Fmt
             .links(myFixture.file)
             .refs
-            .single { it.keys.first().startsWith("provider:") }
+            .single { it.keys.first().kind == "provider" }
         assertEmpty(Fmt.declarations(listOf(myFixture.file), Hcl, reference.keys.first()))
     }
 
@@ -209,7 +209,7 @@ class HclTest : FmtTestCase() {
     @Test
     fun `the key of a for result is not an input`() {
         myFixture.configureByText("terragrunt.hcl", "inputs = {\n  for k, v in local.m :\n  k => v\n}\n")
-        assertEmpty(Fmt.links(myFixture.file).refs.filter { it.keys.first().startsWith("input:") })
+        assertEmpty(Fmt.links(myFixture.file).refs.filter { it.keys.first().kind == "input" })
     }
 
     @Test
@@ -262,7 +262,7 @@ class HclTest : FmtTestCase() {
         return Fmt
             .links(myFixture.file)
             .refs
-            .filter { it.keys.first().startsWith("iter:") }
+            .filter { it.keys.first().kind == "iter" }
             .map { it.range.substring(text) }
     }
 }

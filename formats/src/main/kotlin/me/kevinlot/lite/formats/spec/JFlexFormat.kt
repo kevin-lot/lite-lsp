@@ -5,6 +5,8 @@ import me.kevinlot.lite.core.BlockComment
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.Offsets
@@ -19,7 +21,7 @@ import me.kevinlot.lite.formats.ranges
  * its `%state` / `%xstate` line. Names are local to the file.
  */
 object JFlex : Format(
-    "JFlex",
+    FormatId("JFlex"),
     "JFlex",
     "flex",
 ) {
@@ -116,7 +118,7 @@ object JFlex : Format(
             val macros = MACRO
                 .ranges(text)
                 .filter { (range, _) -> range.startOffset in declarations..rules && live(range.startOffset) }
-                .map { (range, name) -> Decl(range, "macro:$name") }
+                .map { (range, name) -> Decl(range, LinkKey("macro:$name")) }
                 .toList()
             val states = STATE_LINE
                 .findAll(text)
@@ -126,11 +128,11 @@ object JFlex : Format(
                     STATE_NAME
                         .findAll(names.value)
                         .filter { live(names.range.first + it.range.first) }
-                        .map { Decl(range(names.range.first, it.range), "state:${it.value}") }
+                        .map { Decl(range(names.range.first, it.range), LinkKey("state:${it.value}")) }
                 }
                 .toList()
             val stateNames = states
-                .map { it.key.removePrefix("state:") }
+                .map { it.key.name }
                 .toSet()
             val declared = (macros + states)
                 .map { it.range.startOffset }
@@ -138,7 +140,7 @@ object JFlex : Format(
 
             // `{ x }` is also Java code and `{x}` three characters of a class: only a declared macro makes them a use
             val macroNames = macros
-                .map { it.key.removePrefix("macro:") }
+                .map { it.key.name }
                 .toSet()
             val plainUses = MACRO_USE
                 .findAll(text)
@@ -156,7 +158,7 @@ object JFlex : Format(
                         .map { inClass.range.first + it.range.first..inClass.range.first + it.range.last }
                 }
             val macroUses = (plainUses + classUses)
-                .map { Ref(range(0, it), listOf("macro:${text.substring(it)}")) }
+                .map { Ref(range(0, it), listOf(LinkKey("macro:${text.substring(it)}"))) }
                 .toList()
             val macroUseStarts = macroUses
                 .map { it.range.startOffset }
@@ -170,7 +172,7 @@ object JFlex : Format(
                         && live(it.range.first)
                 }
                 .filterNot { text.getOrNull(it.range.first - 1) == '{' && text.getOrNull(it.range.last + 1) == '}' }
-                .map { Ref(range(0, it.range), listOf("state:${it.value}")) }
+                .map { Ref(range(0, it.range), listOf(LinkKey("state:${it.value}"))) }
             return Links(decls = macros + states, refs = macroUses + stateUses)
         }
     }

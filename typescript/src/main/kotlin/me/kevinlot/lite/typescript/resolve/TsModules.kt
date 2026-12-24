@@ -14,6 +14,7 @@ import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.typescript.TsFile
 import me.kevinlot.lite.typescript.lexer.TsTokens as T
 import me.kevinlot.lite.typescript.parser.TsElementTypes as E
+import me.kevinlot.lite.typescript.psi.ModuleSpecifier
 import me.kevinlot.lite.typescript.psi.TsElement
 import me.kevinlot.lite.typescript.psi.TsModuleSpecifier
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
@@ -169,19 +170,19 @@ object TsModules {
 
     fun resolve(
         from: PsiFile,
-        spec: String,
+        spec: ModuleSpecifier,
     ): List<PsiElement> {
         val vf = from.originalFile.virtualFile ?: return emptyList()
         val dir = vf.parent ?: return emptyList()
         val manager = PsiManager.getInstance(from.project)
         val file = when {
-            spec.startsWith("./") || spec.startsWith("../") || spec == "." || spec == ".." -> resolvePath(dir, spec)
-            spec.startsWith("/") -> {
+            spec.isRelative -> resolvePath(dir, spec.value)
+            spec.value.startsWith("/") -> {
                 vf
                     .fileSystem
-                    .findFileByPath(spec)
+                    .findFileByPath(spec.value)
                     ?.let { if (it.isDirectory) directory(it) else it }
-                    ?: resolvePath(dir, spec)
+                    ?: resolvePath(dir, spec.value)
             }
             else -> configured(from, vf, spec) ?: bare(from, dir, spec)
         }
@@ -199,22 +200,25 @@ object TsModules {
     private fun bare(
         from: PsiFile,
         dir: VirtualFile,
-        spec: String,
+        spec: ModuleSpecifier,
     ): VirtualFile? {
-        val parts = spec
+        val written = spec
+            .value
             .removePrefix("node:")
-            .split('/')
-        val name = if (spec.startsWith("@") && parts.size > 1) parts[0] + "/" + parts[1] else parts[0]
-        val sub = spec
-            .removePrefix("node:")
-            .removePrefix(name)
+        val parts = written.split('/')
+        val name = NpmPackageName.parseOrNull(parts.take(if (written.startsWith("@")) 2 else 1).joinToString("/")) ?: return null
+        val sub = written
+            .removePrefix(name.value)
             .removePrefix("/")
         val file = from.originalFile.virtualFile ?: return null
         val root = TsEnvironments
             .getInstance(from.project)
             .projectRoot(file)
-        val typesPackage = if (name.startsWith("@")) name.substring(1).replace("/", "__") else name
-        val typesName = "@types/$typesPackage"
+        val typesPackage = name
+            .value
+            .removePrefix("@")
+            .replace("/", "__")
+        val typesName = NpmPackageName("@types/$typesPackage")
         var d: VirtualFile? = dir
         while (d != null) {
             // typings first: the package's own, else its @types package, else its JavaScript
@@ -284,12 +288,12 @@ object TsModules {
     private fun configured(
         from: PsiFile,
         vf: VirtualFile,
-        spec: String,
+        spec: ModuleSpecifier,
     ): VirtualFile? {
         val config = TsConfigs.of(from.project, vf) ?: return null
         for ((pattern, targets) in config.paths) {
-            val exact = '*' !in pattern && spec == pattern
-            val captured = if (exact) "" else starMatch(pattern, spec) ?: continue
+            val exact = '*' !in pattern && spec.value == pattern
+            val captured = if (exact) "" else starMatch(pattern, spec.value) ?: continue
             for (t in targets) {
                 val target = t.replace("*", captured)
                 resolvePath(config.pathsBase, target)?.let { return it }
@@ -297,7 +301,7 @@ object TsModules {
         }
         return config
             .baseUrl
-            ?.let { resolvePath(it, spec) }
+            ?.let { resolvePath(it, spec.value) }
     }
 
     private fun directory(dir: VirtualFile): VirtualFile? {

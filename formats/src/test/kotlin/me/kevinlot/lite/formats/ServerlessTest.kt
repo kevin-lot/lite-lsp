@@ -161,16 +161,16 @@ class ServerlessTest : FmtTestCase() {
             Fmt
                 .links(file)
                 .refs
-                .filter { ref -> ref.keys.any { it.startsWith("sls:") || it.startsWith("cfn:") } }
+                .filter { ref -> ref.keys.any { it.kind == "sls" || it.kind == "cfn" } }
                 .map { file to it }
         }
         val missed = refs.filter { (file, ref) -> Serverless.resolve(file, ref, linker).isNullOrEmpty() }
         println(
             "serverless corpus: ${files.size} YAML files, ${refs.size} references, ${refs.size - missed.size} resolved; "
-            + "by kind ${refs.groupingBy { (_, ref) -> ref.keys.first().substringBeforeLast(':').take(12) }.eachCount()}",
+            + "by kind ${refs.groupingBy { (_, ref) -> ref.keys.first().value.substringBeforeLast(':').take(12) }.eachCount()}",
         )
         missed
-            .groupingBy { (file, ref) -> "${ref.keys.first().take(70)} <- ${file.name}" }
+            .groupingBy { (file, ref) -> "${ref.keys.first().value.take(70)} <- ${file.name}" }
             .eachCount()
             .entries
             .sortedByDescending { it.value }

@@ -20,7 +20,9 @@ import com.intellij.util.Processor
 import com.intellij.util.indexing.FileBasedIndex
 import com.intellij.util.indexing.ID
 import me.kevinlot.lite.core.LiteKeysIndex
+import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.core.ProjectLayout
+import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.core.firstFound
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
@@ -76,14 +78,15 @@ object GroovyFiles {
 
     fun methods(file: PsiFile): List<GroovyMethod> = file.children.filterIsInstance<GroovyMethod>()
 
-    fun packageName(file: PsiFile): String {
+    fun packageName(file: PsiFile): PackageName {
         return file
             .children
             .firstOrNull { it.isA(G.PACKAGE_DEFINITION) }
             ?.children
             ?.firstNotNullOfOrNull { it as? GroovyType }
             ?.qualifiedName
-            .orEmpty()
+            ?.asPackage()
+            ?: PackageName.ROOT
     }
 
     /** Variables declared at the top of the script. */
@@ -229,14 +232,14 @@ object GroovyResolve {
             { GroovyFiles.classes(file).filter { it.name == name }.take(1) },
             { imports.filter { it.importedName == name }.flatMap { qualified(place, it.qualifiedName) } },
             { named(place, name).filter { it.outerClass == null && GroovyFiles.packageName(it.containingFile) == packageName } },
-            { imports.filter { it.isStar }.flatMap { qualified(place, "${it.qualifiedName}.$name") } },
+            { imports.filter { it.isStar }.flatMap { qualified(place, it.qualifiedName.asPackage().child(name)) } },
         )
     }
 
     fun resolveImport(import: GroovyImport): List<PsiElement> {
         val name = import.qualifiedName
         if (!import.isStatic || import.isStar) return qualified(import, name)
-        return qualified(import, name.substringBeforeLast('.')).flatMap { members(it, name.substringAfterLast('.'), null) }
+        return qualified(import, name.owner.asQualifiedName()).flatMap { members(it, name.name, null) }
     }
 
     fun resolveMember(member: GroovyMember): List<PsiElement> {
@@ -273,8 +276,8 @@ object GroovyResolve {
 
     fun resolveType(type: GroovyType): List<PsiElement> {
         val name = type.qualifiedName ?: return emptyList()
-        if ('.' in name) return qualified(type, name).ifEmpty { nested(type, name) }
-        return resolveClass(type, name)
+        if (!name.owner.isRoot) return qualified(type, name).ifEmpty { nested(type, name) }
+        return resolveClass(type, name.name)
     }
 
     /** The class of an expression whose type is written down; null for anything that would need inference. */
@@ -370,9 +373,11 @@ object GroovyResolve {
     /** `Outer.Inner` where `Outer` is visible by its simple name. */
     private fun nested(
         place: PsiElement,
-        name: String,
+        name: QualifiedName,
     ): List<PsiElement> {
-        val segments = name.split('.')
+        val segments = name
+            .value
+            .split('.')
         val outer = resolveClass(place, segments.first()).filterIsInstance<GroovyClass>()
         return segments
             .drop(1)
@@ -381,8 +386,8 @@ object GroovyResolve {
 
     private fun qualified(
         place: PsiElement,
-        qualifiedName: String,
-    ): List<GroovyClass> = named(place, qualifiedName.substringAfterLast('.')).filter { it.qualifiedName == qualifiedName }
+        name: QualifiedName,
+    ): List<GroovyClass> = named(place, name.name).filter { it.qualifiedName == name }
 
     /** `a.b.C` written in full in an expression. */
     private fun qualifiedClass(member: GroovyMember): List<PsiElement> {
@@ -390,7 +395,7 @@ object GroovyResolve {
             .text
             .filterNot(Char::isWhitespace)
         if (!text.all { it.isLetterOrDigit() || it == '_' || it == '.' }) return emptyList()
-        return qualified(member, text)
+        return qualified(member, QualifiedName(text))
     }
 
     /** Methods of the script, its top-level variables wherever they are declared, then its bindings. */

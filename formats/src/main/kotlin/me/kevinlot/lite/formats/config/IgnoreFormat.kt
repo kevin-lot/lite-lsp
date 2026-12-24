@@ -3,6 +3,7 @@ package me.kevinlot.lite.formats.config
 import com.intellij.openapi.util.TextRange
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.PathLink
@@ -13,7 +14,7 @@ import me.kevinlot.lite.formats.Rule
  * folder it names, from the folder of the ignore file.
  */
 object Ignore : Format(
-    "Ignore",
+    FormatId("Ignore"),
     "Ignore",
     "gitignore",
 ) {

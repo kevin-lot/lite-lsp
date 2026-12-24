@@ -69,7 +69,7 @@ class HoconTest : FmtTestCase() {
     @Test
     fun `quoted segment is not a top-level key`() {
         myFixture.configureByText("application.conf", "foo.\"bar.baz\" = 1\n")
-        assertEquals(listOf("key:foo", "key:foo.bar.baz"), Fmt.links(myFixture.file).decls.map { it.key })
+        assertEquals(listOf("key:foo", "key:foo.bar.baz"), Fmt.links(myFixture.file).decls.map { it.key.value })
     }
 
     @Test

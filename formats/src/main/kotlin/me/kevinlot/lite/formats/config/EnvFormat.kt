@@ -4,6 +4,8 @@ import java.util.regex.Pattern
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.Offsets
@@ -14,7 +16,7 @@ import me.kevinlot.lite.formats.ranges
 
 /** `.env`: `${VAR}` / `$VAR` → `VAR=` (in the same file). */
 object Env : Format(
-    "Env",
+    FormatId("Env"),
     "Dotenv",
     "env",
 ) {
@@ -43,11 +45,11 @@ object Env : Format(
             // a name holds no quote: it is inside a single-quoted value when its first character is
             val single = Offsets(SINGLE_QUOTED.findAll(text).map { it.range })
             return Links(
-                decls = ASSIGNMENT.ranges(text).map { (r, n) -> Decl(r, "var:$n") }.toList(),
+                decls = ASSIGNMENT.ranges(text).map { (r, n) -> Decl(r, LinkKey("var:$n")) }.toList(),
                 refs = VARIABLE
                     .ranges(text)
                     .filter { (r, _) -> r.startOffset !in single }
-                    .map { (r, n) -> Ref(r, listOf("var:$n")) }
+                    .map { (r, n) -> Ref(r, listOf(LinkKey("var:$n"))) }
                     .toList(),
             )
         }

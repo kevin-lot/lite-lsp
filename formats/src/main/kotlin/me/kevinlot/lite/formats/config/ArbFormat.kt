@@ -11,6 +11,8 @@ import me.kevinlot.lite.formats.Fmt
 import me.kevinlot.lite.formats.FmtFile
 import me.kevinlot.lite.formats.FmtWord
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.R
@@ -39,7 +41,7 @@ class ArbRenameProcessor : RenamePsiElementProcessor() {
 
 /** Flutter's Application Resource Bundle: JSON whose top-level keys are the messages, `@key` holding the description of `key`. */
 object Arb : Format(
-    "Arb",
+    FormatId("Arb"),
     "ARB",
     "arb",
 ) {
@@ -85,8 +87,8 @@ internal object ArbLinks : Linker() {
             .filter { !it.value.startsWith("@@") && it.value.isNotEmpty() }
             .partition { it.value.startsWith("@") }
         return Links(
-            decls = messages.map { Decl(range(0, it.range), KIND + it.value) },
-            refs = described.map { Ref(TextRange(it.range.first + 1, it.range.last + 1), listOf(KIND + it.value.drop(1))) },
+            decls = messages.map { Decl(range(0, it.range), LinkKey(KIND + it.value)) },
+            refs = described.map { Ref(TextRange(it.range.first + 1, it.range.last + 1), listOf(LinkKey(KIND + it.value.drop(1)))) },
         )
     }
 

@@ -12,6 +12,8 @@ import com.intellij.psi.PsiModifier
 import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.PackageName
+import me.kevinlot.lite.core.QualifiedName
 
 /** Bridge to Java PSI: JDK, project Java sources and library jars. */
 object KtJava {
@@ -60,6 +62,7 @@ object KtJava {
         "NumberFormatException" to "java.lang.NumberFormatException",
         "StringBuilder" to "java.lang.StringBuilder",
     )
+        .mapValues { (_, name) -> QualifiedName(name) }
 
     /** Packages imported by default in every Kotlin/JVM file. */
     val DEFAULT_PACKAGES = listOf(
@@ -74,6 +77,7 @@ object KtJava {
         "kotlin.jvm",
         "java.lang",
     )
+        .map(::PackageName)
 
     /** `String`, `List`… resolved to their Java class (no Kotlin stdlib sources needed). */
     fun builtin(
@@ -84,7 +88,7 @@ object KtJava {
     /** Static functions named [name] compiled from Kotlin top-level declarations of [packages]. */
     fun facadeFunctions(
         e: PsiElement,
-        packages: Collection<String>,
+        packages: Collection<PackageName>,
         name: String,
     ): List<PsiMember> {
         val classpath = KtClasspath.of(e.project)
@@ -94,22 +98,22 @@ object KtJava {
 
     fun findClass(
         e: PsiElement,
-        fqName: String,
+        name: QualifiedName,
     ): PsiClass? {
         val scope = scope(e)
         return KtClasspath
             .of(e.project)
-            .findClass(fqName, scope)
+            .findClass(name, scope)
     }
 
     fun findPackage(
         e: PsiElement,
-        fqName: String,
+        name: PackageName,
     ): PsiElement? {
         return JavaPsiFacade
             .getInstance(e.project)
-            .findPackage(fqName)
-            ?: KtClasspath.of(e.project).jarDirectories(fqName).firstOrNull()?.let { PsiManager.getInstance(e.project).findDirectory(it) }
+            .findPackage(name.value)
+            ?: KtClasspath.of(e.project).jarDirectories(name).firstOrNull()?.let { PsiManager.getInstance(e.project).findDirectory(it) }
     }
 
     /**
@@ -121,6 +125,8 @@ object KtJava {
         name: String,
         call: Boolean,
     ): List<PsiElement> = javaMembers(cls, name, call).ifEmpty { decompiledMembers(cls, name) }
+
+    fun qualifiedName(cls: PsiClass?): QualifiedName? = cls?.qualifiedName?.let(::QualifiedName)
 
     /** Same boundaries as Kotlin lookups: the file's Gradle project + libraries (JDK, jars). */
     fun scope(e: PsiElement): GlobalSearchScope = KtProjectScope.of(e)
@@ -146,11 +152,11 @@ object KtJava {
     }
 
     /** Qualified names of [cls] and all its supertypes (for extension receiver matching). */
-    fun supertypeNames(cls: PsiClass): Set<String> {
-        val out = LinkedHashSet<String>()
+    fun supertypeNames(cls: PsiClass): Set<QualifiedName> {
+        val out = LinkedHashSet<QualifiedName>()
 
         fun walk(c: PsiClass) {
-            val q = c.qualifiedName ?: return
+            val q = qualifiedName(c) ?: return
             if (!out.add(q)) return
             c
                 .supers

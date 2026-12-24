@@ -10,6 +10,8 @@ import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.FMT_FILE_TYPES
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.PathLink
@@ -89,7 +91,7 @@ private val CSS_FUNCTIONS = setOf(
  * syntax ([indented]) also `=mixin` / `+mixin`, without braces and semicolons.
  */
 open class StyleFormat(
-    id: String,
+    id: FormatId,
     display: String,
     ext: String,
     private val scss: Boolean,
@@ -151,42 +153,42 @@ open class StyleFormat(
             val refs = mutableListOf<Ref>()
             PROPERTY
                 .ranges(text)
-                .forEach { (r, n) -> decls += Decl(r, "prop:$n") }
+                .forEach { (r, n) -> decls += Decl(r, LinkKey("prop:$n")) }
             PROPERTY_USE
                 .ranges(text)
-                .forEach { (r, n) -> refs += Ref(r, listOf("prop:$n")) }
+                .forEach { (r, n) -> refs += Ref(r, listOf(LinkKey("prop:$n"))) }
             if (scss) {
                 val declared = VARIABLE
                     .ranges(text)
                     .toList()
                 val declaredAt = declared.mapTo(HashSet()) { it.range }
-                declared.forEach { (r, n) -> decls += Decl(r, "var:$n") }
+                declared.forEach { (r, n) -> decls += Decl(r, LinkKey("var:$n")) }
                 VARIABLE_USE
                     .ranges(text)
                     .filter { (r, _) -> r !in declaredAt }
-                    .forEach { (r, n) -> refs += Ref(r, listOf("var:$n")) }
+                    .forEach { (r, n) -> refs += Ref(r, listOf(LinkKey("var:$n"))) }
                 MIXIN
                     .ranges(text)
-                    .forEach { (r, n) -> decls += Decl(r, "mixin:$n") }
+                    .forEach { (r, n) -> decls += Decl(r, LinkKey("mixin:$n")) }
                 INCLUDE
                     .ranges(text)
-                    .forEach { (r, n) -> refs += Ref(r, listOf("mixin:$n")) }
+                    .forEach { (r, n) -> refs += Ref(r, listOf(LinkKey("mixin:$n"))) }
                 if (indented) {
                     SASS_MIXIN
                         .ranges(text)
-                        .forEach { (r, n) -> decls += Decl(r, "mixin:$n") }
+                        .forEach { (r, n) -> decls += Decl(r, LinkKey("mixin:$n")) }
                     SASS_INCLUDE
                         .ranges(text)
-                        .forEach { (r, n) -> refs += Ref(r, listOf("mixin:$n")) }
+                        .forEach { (r, n) -> refs += Ref(r, listOf(LinkKey("mixin:$n"))) }
                 }
                 FUNCTION
                     .ranges(text)
-                    .forEach { (r, n) -> decls += Decl(r, "fn:$n") }
+                    .forEach { (r, n) -> decls += Decl(r, LinkKey("fn:$n")) }
                 // calls of @function: not mixin heads (`@mixin card(`, `=rounded(`, `+rounded(`) nor CSS functions
                 CALL
                     .ranges(text)
                     .filter { (_, n) -> n !in CSS_FUNCTIONS }
-                    .forEach { (r, n) -> refs += Ref(r, listOf("fn:$n")) }
+                    .forEach { (r, n) -> refs += Ref(r, listOf(LinkKey("fn:$n"))) }
             }
             val paths = (IMPORT.ranges(text) + URL.ranges(text))
                 .filter { (_, p) -> !NOT_A_FILE.containsMatchIn(p) }
@@ -232,14 +234,14 @@ open class StyleFormat(
 }
 
 object Css : StyleFormat(
-    "Css",
+    FormatId("Css"),
     "CSS",
     "css",
     scss = false,
 )
 
 object Sass : StyleFormat(
-    "Sass",
+    FormatId("Sass"),
     "Sass",
     "sass",
     indented = true,
@@ -247,7 +249,7 @@ object Sass : StyleFormat(
 )
 
 object Scss : StyleFormat(
-    "Scss",
+    FormatId("Scss"),
     "SCSS",
     "scss",
     scss = true,

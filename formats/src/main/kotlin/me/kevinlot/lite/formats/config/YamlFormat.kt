@@ -14,6 +14,8 @@ import me.kevinlot.lite.formats.FmtLexer
 import me.kevinlot.lite.formats.FmtToken
 import me.kevinlot.lite.formats.FmtWord
 import me.kevinlot.lite.formats.Format
+import me.kevinlot.lite.formats.FormatId
+import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.Pointers
@@ -30,7 +32,7 @@ import me.kevinlot.lite.formats.infra.lineEnd
 
 /** YAML: `*alias` → `&anchor` (in the same document). */
 object Yaml : Format(
-    "Yaml",
+    FormatId("Yaml"),
     "YAML",
     "yaml",
 ) {
@@ -124,11 +126,11 @@ object Yaml : Format(
             val links = Fmt.links(file)
             val pointer = links
                 .declsIn(TextRange.from(run, 3))
-                .firstOrNull { it.key.startsWith("key:") }
+                .firstOrNull { it.key.kind == "key" }
                 ?.key
                 ?: return true
             val shell = links
-                .declared(pointer.removeSuffix("/run") + "/shell")
+                .declared(LinkKey(pointer.value.removeSuffix("/run") + "/shell"))
                 .firstOrNull()
                 ?: return true
             val value = shellValue
@@ -158,13 +160,13 @@ object Yaml : Format(
             val pubspec = Pubspec.links(text, fileName)
             return Links(
                 decls = (
-                    anchors.map { (_, r) -> Decl(r, "anchor:${r.subSequence(text)}") }
-                    + keys.map { (r, p) -> Decl(r, "key:$p") }
+                    anchors.map { (_, r) -> Decl(r, LinkKey("anchor:${r.subSequence(text)}")) }
+                    + keys.map { (r, p) -> Decl(r, LinkKey.of(p)) }
                     + actions?.decls.orEmpty()
                 ),
                 paths = actions?.paths.orEmpty() + service?.paths.orEmpty() + pubspec?.paths.orEmpty(),
                 refs = (
-                    aliases.map { (_, r) -> Ref(r, listOf("anchor:${r.subSequence(text)}")) }
+                    aliases.map { (_, r) -> Ref(r, listOf(LinkKey("anchor:${r.subSequence(text)}"))) }
                     + Pointers.yamlRefs(text)
                     + actions?.refs.orEmpty()
                     + service?.refs.orEmpty()
