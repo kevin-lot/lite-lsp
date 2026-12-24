@@ -24,6 +24,9 @@ class MarkedResolveTest : FmtTestCase() {
     fun `a folder above the target fails`() = fails { resolve.toFolder("modules", main, module) }
 
     @Test
+    fun `a second target fails`() = fails { resolve.check(variables("variable \"<def>zone\" {}\nvariable \"zone\" {}\n")) }
+
+    @Test
     fun `a target where none is expected fails`() = fails { resolve.none(variables("variable \"zone\" {}\n")) }
 
     @Test

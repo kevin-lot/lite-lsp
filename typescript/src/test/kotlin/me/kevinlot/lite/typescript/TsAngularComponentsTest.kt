@@ -17,9 +17,6 @@ import org.junit.runners.JUnit4
 
 @RunWith(JUnit4::class)
 class TsAngularComponentsTest : BasePlatformTestCase() {
-    private val resolve
-        get() = MarkedResolve(myFixture)
-
     private val card = """
         class Base { @Input() tone = 'plain'; }
         @Component({ selector: 'app-card, section[appCard]', template: '' })
@@ -62,6 +59,9 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
         export class PanelComponent { depth = 0; shade = ''; moved = new EventEmitter<void>(); }
         """
         .trimIndent()
+
+    private val resolve
+        get() = MarkedResolve(myFixture)
 
     @Test
     fun `a plain member is no input`() = assertEmpty(targets("<app-card [<ref>hidden]=\"true\"></app-card>"))

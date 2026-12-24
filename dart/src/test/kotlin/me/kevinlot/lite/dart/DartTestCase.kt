@@ -74,7 +74,7 @@ abstract class DartTestCase : BasePlatformTestCase() {
     protected val a = "class A { void <def>m() {} }"
 
     protected val resolve
-        get() = MarkedResolve(myFixture)
+        get() = MarkedResolve(myFixture, single = true)
 
     protected fun check(vararg files: TestFile) = resolve.check(*files)
 

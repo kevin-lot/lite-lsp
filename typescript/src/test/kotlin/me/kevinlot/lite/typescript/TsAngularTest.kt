@@ -32,11 +32,11 @@ class TsAngularTest : BasePlatformTestCase() {
         """
         .trimIndent()
 
-    private val resolve
-        get() = MarkedResolve(myFixture)
-
     private val manager
         get() = InjectedLanguageManager.getInstance(project)
+
+    private val resolve
+        get() = MarkedResolve(myFixture, single = true)
 
     @Test
     fun `a handler named like a keyword`() = assertEquals(listOf("this.delete.emit()"), fragmentTexts("<a (click)=\"delete.emit()\"></a>"))

@@ -127,12 +127,16 @@ class MarkedResolve(
     private fun targets(marked: Marked): List<PsiElement> {
         val references = references(marked)
         if (references.isEmpty()) fail("no reference at <ref>")
-        return references.flatMap { ref ->
-            (ref as? PsiPolyVariantReference)
-                ?.multiResolve(false)
-                ?.mapNotNull { it.element }
-                ?: listOfNotNull(ref.resolve())
-        }
+        // Two references with the same targets count once: a bundled plugin can add its own reference beside the one of Lite.
+        return references
+            .map { ref ->
+                (ref as? PsiPolyVariantReference)
+                    ?.multiResolve(false)
+                    ?.mapNotNull { it.element }
+                    ?: listOfNotNull(ref.resolve())
+            }
+            .distinct()
+            .flatten()
     }
 
     private fun write(files: Array<out TestFile>): Marked {

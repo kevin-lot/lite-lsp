@@ -495,6 +495,15 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
 
     private fun check(vararg files: TestFile) = resolve.check(*files)
 
+    /** The files that the reference at [offset] of the file at [path] leads to (the files are already added). */
+    private fun filesAt(
+        path: String,
+        offset: Int,
+    ): List<String> {
+        val file = myFixture.configureFromTempProjectFile(path)
+        return targetsAt(file, offset).map { it.containingFile.virtualFile.path.substringAfter("/src/") }
+    }
+
     /** Java target identified by name (mock JDK has no meaningful offsets for us). */
     private fun java(
         code: String,
@@ -515,15 +524,6 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
 
     /** Like [one], and the reference has no other target. */
     private fun only(code: String) = MarkedResolve(myFixture, single = true).check(TestFile("src/main.kt", code))
-
-    /** The files that the reference at [offset] of the file at [path] leads to (the files are already added). */
-    private fun filesAt(
-        path: String,
-        offset: Int,
-    ): List<String> {
-        val file = myFixture.configureFromTempProjectFile(path)
-        return targetsAt(file, offset).map { it.containingFile.virtualFile.path.substringAfter("/src/") }
-    }
 
     private fun unresolved(code: String) = resolve.none(TestFile("src/main.kt", code))
 }
