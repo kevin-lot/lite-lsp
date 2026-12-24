@@ -301,8 +301,8 @@ class ServerlessTest : FmtTestCase() {
         val paths = mapOf("service" to "serverless.yml", "shared" to "config/shared.yml", "dynamodb" to "resources/dynamodb.yml")
         val texts = mapOf("service" to service, "shared" to shared, "dynamodb" to dynamodb)
         val marked = texts.mapValues { (name, text) ->
-            val withRef = text.takeIf { name != refIn } ?: text.replaceFirst(ref.replace("^", ""), ref.replace("^", "<ref>"))
-            withRef.takeIf { name != defIn } ?: withRef.replaceFirst(def.replace("|", ""), def.replace("|", "<def>"))
+            val withRef = text.takeIf { name != refIn } ?: markRef(text, ref)
+            withRef.takeIf { name != defIn } ?: markDef(withRef, def)
         }
         check(*paths.map { (name, path) -> TestFile(path, marked.getValue(name)) }.toTypedArray())
     }

@@ -1,16 +1,15 @@
 package me.kevinlot.lite.typescript
 
 import com.intellij.lang.injection.InjectedLanguageManager
-import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiLanguageInjectionHost
-import com.intellij.psi.PsiNameIdentifierOwner
-import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.MarkedResolve
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
 import me.kevinlot.lite.typescript.psi.TsReferenceExpr
 import me.kevinlot.lite.typescript.resolve.TsResolver
@@ -35,6 +34,9 @@ class TsAngularTest : BasePlatformTestCase() {
 
     private val manager
         get() = InjectedLanguageManager.getInstance(project)
+
+    private val resolve
+        get() = MarkedResolve(myFixture, single = true)
 
     @Test
     fun `a handler named like a keyword`() = assertEquals(listOf("this.delete.emit()"), fragmentTexts("<a (click)=\"delete.emit()\"></a>"))
@@ -133,7 +135,9 @@ class TsAngularTest : BasePlatformTestCase() {
     fun `an interpolation is an expression`() = assertEquals(listOf("( title );"), fragmentTexts("<h1>{{ title }}</h1>"))
 
     @Test
-    fun `an unknown name is not resolved`() = assertNull(target("<p>{{ <ref>missing }}</p>"))
+    fun `an unknown name is not resolved`() {
+        resolve.none(TestFile("list.component.ts", component), TestFile("list.component.html", "<p>{{ <ref>missing }}</p>"))
+    }
 
     @Test
     fun `binding to a property`() = member("<button [disabled]=\"<ref>busy\"></button>", "busy =")
@@ -247,15 +251,15 @@ class TsAngularTest : BasePlatformTestCase() {
 
     @Test
     fun `inline event to a method`() {
-        "<a (click)=\"<ref>save()\"></a>".let { assertEquals(inlineAt(it, "save(item"), inlineTarget(it)) }
+        inlineLink("<a (click)=\"<ref>save()\"></a>", "save(item")
     }
 
     @Test
-    fun `inline interpolation to a property`() = "<h1>{{ <ref>title }}</h1>".let { assertEquals(inlineAt(it, "title ="), inlineTarget(it)) }
+    fun `inline interpolation to a property`() = inlineLink("<h1>{{ <ref>title }}</h1>", "title =")
 
     @Test
     fun `inline loop item`() {
-        "@for (item of items; track item.id) { {{ <ref>item.name }} }".let { assertEquals(inlineAt(it, "item of"), inlineTarget(it)) }
+        inlineLink("@for (item of items; track item.id) { {{ <ref>item.name }} }", "item of")
     }
 
     @Test
@@ -278,12 +282,12 @@ class TsAngularTest : BasePlatformTestCase() {
 
     @Test
     fun `inline template in a plain string`() {
-        assertEquals(inline("<b>{{ title }}</b>", "'").indexOf("title ="), inlineTarget("<b>{{ <ref>title }}</b>", "'"))
+        inlineLink("<b>{{ <ref>title }}</b>", "title =", "'")
     }
 
     @Test
     fun `inline template reference`() {
-        "<input #box><a (click)=\"<ref>box.focus()\"></a>".let { assertEquals(inlineAt(it, "#box"), inlineTarget(it)) }
+        inlineLink("<input #box><a (click)=\"<ref>box.focus()\"></a>", "#box")
     }
 
     @Test
@@ -310,20 +314,20 @@ class TsAngularTest : BasePlatformTestCase() {
     @Test
     fun `member of a loop item`() {
         myFixture.addFileToProject("lib.d.ts", "interface Array<T> { length: number; }")
-        val found = target("@for (item of items; track item.id) { {{ item.<ref>name }} }") ?: error("unresolved")
-        assertEquals("list.component.ts", found.file)
-        assertEquals(component.indexOf("name: string"), found.offset)
+        member("@for (item of items; track item.id) { {{ item.<ref>name }} }", "name: string")
     }
 
     @Test
     fun `pipe`() {
-        myFixture.addFileToProject(
-            "money.pipe.ts",
-            "@Pipe({ name: 'money', standalone: true })\nexport class MoneyPipe { transform(value: number): string { return '' } }",
+        resolve.check(
+            TestFile("list.component.ts", component),
+            TestFile(
+                "money.pipe.ts",
+                "@Pipe({ name: 'money', standalone: true })\n"
+                + "export class <def>MoneyPipe { transform(value: number): string { return '' } }",
+            ),
+            TestFile("list.component.html", "<p>{{ items.length | <ref>money: 'EUR' }}</p>"),
         )
-        val found = target("<p>{{ items.length | <ref>money: 'EUR' }}</p>") ?: error("unresolved")
-        assertEquals("money.pipe.ts", found.file)
-        assertEquals("MoneyPipe", found.text.substringAfter("class ").substringBefore(" "))
     }
 
     @Test
@@ -418,61 +422,24 @@ class TsAngularTest : BasePlatformTestCase() {
             .trimIndent()
     }
 
-    private fun inlineAt(
+    /** `<ref>` of the inline [template] points to [declaration]. */
+    private fun inlineLink(
         template: String,
-        text: String,
-    ) = inline(template).replace("<ref>", "").indexOf(text)
-
-    /** Where `<ref>` of the inline [template] points: its offset in the file, or -1. */
-    private fun inlineTarget(
-        template: String,
+        declaration: String,
         quote: String = "`",
-    ): Int {
-        val source = inline(template, quote)
-        val file = myFixture.configureByText("list.component.ts", source.replace("<ref>", ""))
-        val leaf = manager.findInjectedElementAt(file, source.indexOf("<ref>")) ?: error("nothing injected at <ref>")
-        val ref = generateSequence(leaf) { it.parent }
-            .firstNotNullOfOrNull { it.reference as? PsiPolyVariantReference }
-            ?: error("no reference at <ref>")
-        val found = ref
-            .multiResolve(false)
-            .firstNotNullOfOrNull { it.element }
-            ?: return -1
-        val name: PsiElement = (found as? PsiNameIdentifierOwner)?.nameIdentifier ?: found
-        return manager.injectedToHost(name, name.textOffset)
-    }
+    ) = resolve.check(TestFile("list.component.ts", markDef(inline(template, quote), declaration)))
 
+    /** [text] with `<def>` before [declaration]. */
+    private fun markDef(
+        text: String,
+        declaration: String,
+    ) = text.replaceFirst(declaration, "<def>$declaration")
+
+    /** `<ref>` of the template [html] points to [name] of its component. */
     private fun member(
         html: String,
         name: String,
-    ) {
-        val found = target(html) ?: error("unresolved")
-        assertEquals("list.component.ts", found.file)
-        assertEquals(component.indexOf(name), found.offset)
-    }
-
-    /** Where `<ref>` of [html] points. */
-    private fun target(
-        html: String,
-        source: String = component,
-    ): Target? {
-        val at = html.indexOf("<ref>")
-        val file = template(html.replace("<ref>", ""), source)
-        val leaf = file
-            .viewProvider
-            .allFiles
-            .firstNotNullOfOrNull { manager.findInjectedElementAt(it, at) }
-            ?: error("nothing injected at <ref>")
-        val ref = generateSequence(leaf) { it.parent }
-            .firstNotNullOfOrNull { it.reference as? PsiPolyVariantReference }
-            ?: error("no reference at <ref>")
-        val found = ref
-            .multiResolve(false)
-            .firstNotNullOfOrNull { it.element }
-            ?: return null
-        val name: PsiElement = (found as? PsiNameIdentifierOwner)?.nameIdentifier ?: found
-        return Target(manager.getTopLevelFile(found).name, manager.injectedToHost(name, name.textOffset), found.text)
-    }
+    ) = resolve.check(TestFile("list.component.ts", markDef(component, name)), TestFile("list.component.html", html))
 
     private fun template(
         html: String,
@@ -482,19 +449,9 @@ class TsAngularTest : BasePlatformTestCase() {
         return myFixture.configureByText("list.component.html", html)
     }
 
+    /** `<ref>` of the template [html] points to [declaration] of the same template. */
     private fun variable(
         html: String,
         declaration: String,
-    ) {
-        val found = target(html) ?: error("unresolved")
-        assertEquals("list.component.html", found.file)
-        assertEquals(html.replace("<ref>", "").indexOf(declaration), found.offset)
-    }
-
-    /** What a reference finds: the name of its [file], its [offset] in that file or in its host, and its [text]. */
-    private data class Target(
-        val file: String,
-        val offset: Int,
-        val text: String,
-    )
+    ) = resolve.check(TestFile("list.component.ts", component), TestFile("list.component.html", markDef(html, declaration)))
 }

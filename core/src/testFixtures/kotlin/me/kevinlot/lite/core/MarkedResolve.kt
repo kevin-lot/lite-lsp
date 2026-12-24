@@ -1,7 +1,10 @@
 package me.kevinlot.lite.core
 
+import com.intellij.lang.injection.InjectedLanguageManager
+import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.PsiReference
@@ -13,12 +16,14 @@ import org.junit.Assert.fail
 
 /**
  * Resolve tests with markers: `<ref>` marks the reference, `<def>` the name it resolves to. [fixture] opens the `<ref>` file. [single]: the
- * reference has one target, else `<def>` is one of them. [parses]: the `<ref>` file has no syntax error.
+ * reference has one target, else `<def>` is one of them. [parses]: the `<ref>` file has no syntax error. [nameStart]: where the name of a
+ * declaration starts, when its element holds more than the name (quotes); null for the start of its name identifier.
  */
 class MarkedResolve(
     private val fixture: CodeInsightTestFixture,
     private val single: Boolean = false,
     private val parses: Boolean = false,
+    private val nameStart: (PsiElement) -> Int? = { null },
 ) {
     private companion object {
         const val DEF = "<def>"
@@ -26,12 +31,14 @@ class MarkedResolve(
         const val REF = "<ref>"
 
         fun describe(targets: List<PsiElement>): List<String> {
-            return targets.map { "${(it as? PsiFile ?: it.containingFile)?.name}:${it.textOffset} ${it.text.take(40)}" }
+            return targets.map { "${(it as? PsiFileSystemItem ?: it.containingFile)?.name}:${it.textOffset} ${it.text?.take(40)}" }
         }
 
-        fun nameOffset(e: PsiElement) = (e as? PsiNameIdentifierOwner)?.nameIdentifier?.textOffset ?: e.textOffset
-
-        fun PsiElement.isIn(path: String) = (this as? PsiFile ?: containingFile)?.virtualFile?.path?.endsWith(path) == true
+        /** The last names of the path of this element's file, or of the file that holds the code injected there, are [path]. */
+        fun PsiElement.isIn(path: String): Boolean {
+            val file = this as? PsiFileSystemItem ?: InjectedLanguageManager.getInstance(project).getTopLevelFile(this)
+            return file?.virtualFile?.path?.endsWith("/$path") == true
+        }
     }
 
     /** `<ref>` resolves to `<def>`. */
@@ -62,18 +69,57 @@ class MarkedResolve(
         assertTrue("resolved to ${describe(targets)}", found.any { it is PsiFile && it.isIn(path) })
     }
 
+    /** `<ref>` resolves to the folder at [path] (a module). */
+    fun toFolder(
+        path: String,
+        vararg files: TestFile,
+    ) {
+        val targets = targets(write(files))
+        val found = accepted(targets)
+        assertTrue("resolved to ${describe(targets)}", found.any { it is PsiDirectory && it.isIn(path) })
+    }
+
     /** The [targets] a check looks at: with [single], only a target that is alone. */
     private fun accepted(targets: List<PsiElement>): List<PsiElement> = if (single) listOfNotNull(targets.singleOrNull()) else targets
 
-    /** The references of the innermost element whose reference covers `<ref>`. */
+    /** The references that cover `<ref>` in the code injected there: each fragment has its own offsets. */
+    private fun injectedReferences(marked: Marked): List<PsiReference> {
+        val manager = InjectedLanguageManager.getInstance(fixture.project)
+        val leaf = marked
+            .file
+            .viewProvider
+            .allFiles
+            .firstNotNullOfOrNull { manager.findInjectedElementAt(it, marked.offset) }
+            ?: return emptyList()
+        val shift = manager.injectedToHost(leaf, leaf.textOffset) - leaf.textOffset
+        return referencesFrom(leaf, marked.offset - shift)
+    }
+
+    /** Where the name of [declaration] starts, in the file that holds it on the disk. */
+    private fun nameOffset(declaration: PsiElement): Int {
+        val start = nameStart(declaration)
+            ?: (declaration as? PsiNameIdentifierOwner)?.nameIdentifier?.textOffset
+            ?: declaration.textOffset
+        return InjectedLanguageManager.getInstance(fixture.project).injectedToHost(declaration, start)
+    }
+
+    /** The references that cover `<ref>` in its file, else in the code injected there. */
     private fun references(marked: Marked): List<PsiReference> {
         val leaf = marked
             .file
             .findElementAt(marked.offset)
             ?: return emptyList()
+        return referencesFrom(leaf, marked.offset).ifEmpty { injectedReferences(marked) }
+    }
+
+    /** The references of the innermost element, from [leaf] up, whose reference covers [offset]. */
+    private fun referencesFrom(
+        leaf: PsiElement,
+        offset: Int,
+    ): List<PsiReference> {
         return generateSequence(leaf) { it.parent }
             .takeWhile { it !is PsiFile }
-            .map { e -> e.references.filter { it.rangeInElement.shiftRight(e.textRange.startOffset).containsOffset(marked.offset) } }
+            .map { e -> e.references.filter { it.rangeInElement.shiftRight(e.textRange.startOffset).containsOffset(offset) } }
             .firstOrNull { it.isNotEmpty() }
             .orEmpty()
     }
@@ -81,12 +127,16 @@ class MarkedResolve(
     private fun targets(marked: Marked): List<PsiElement> {
         val references = references(marked)
         if (references.isEmpty()) fail("no reference at <ref>")
-        return references.flatMap { ref ->
-            (ref as? PsiPolyVariantReference)
-                ?.multiResolve(false)
-                ?.mapNotNull { it.element }
-                ?: listOfNotNull(ref.resolve())
-        }
+        // Two references with the same targets count once: a bundled plugin can add its own reference beside the one of Lite.
+        return references
+            .map { ref ->
+                (ref as? PsiPolyVariantReference)
+                    ?.multiResolve(false)
+                    ?.mapNotNull { it.element }
+                    ?: listOfNotNull(ref.resolve())
+            }
+            .distinct()
+            .flatten()
     }
 
     private fun write(files: Array<out TestFile>): Marked {

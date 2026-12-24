@@ -1,11 +1,11 @@
 package me.kevinlot.lite.proto
 
-import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.referenceAt
 
 /** What the tests of the module share: how they read their files, resolve and parse. */
 abstract class PbTestCase : BasePlatformTestCase() {
@@ -35,8 +35,6 @@ abstract class PbTestCase : BasePlatformTestCase() {
 
     protected fun referenceAt(code: String): PsiPolyVariantReference {
         val file = myFixture.configureByText("a.proto", code.replace("<ref>", ""))
-        return generateSequence(file.findElementAt(code.indexOf("<ref>"))) { it.parent }
-            .takeWhile { it !is PsiFile }
-            .firstNotNullOf { it.reference } as PsiPolyVariantReference
+        return referenceAt(file, code.indexOf("<ref>"))
     }
 }

@@ -286,7 +286,11 @@ class FmtTest : FmtTestCase() {
 
     @Test
     fun `codeowners folder`() {
-        check(TestFile("deploy/live/main.tf", ""), TestFile("CODEOWNERS", owners.replaceFirst("/deploy/", "/<ref>deploy/")))
+        resolve.toFolder(
+            "deploy",
+            TestFile("deploy/live/main.tf", ""),
+            TestFile("CODEOWNERS", owners.replaceFirst("/deploy/", "/<ref>deploy/")),
+        )
     }
 
     @Test
@@ -414,7 +418,9 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
-    fun `dockerignore`() = check(TestFile("node_modules/a.js", ""), TestFile(".dockerignore", "<ref>node_modules\n"))
+    fun `dockerignore`() {
+        resolve.toFolder("node_modules", TestFile("node_modules/a.js", ""), TestFile(".dockerignore", "<ref>node_modules\n"))
+    }
 
     @Test
     fun `env single-quoted value is literal`() {
@@ -694,7 +700,9 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
-    fun `gitignore folder`() = check(TestFile("build/out.txt", "x"), TestFile(".gitignore", "# c\n/<ref>build/\n*.log\n"))
+    fun `gitignore folder`() {
+        resolve.toFolder("build", TestFile("build/out.txt", "x"), TestFile(".gitignore", "# c\n/<ref>build/\n*.log\n"))
+    }
 
     @Test
     fun `gitignore negated file`() = check(TestFile("config.local.json", "{}"), TestFile(".gitignore", "*.json\n!<ref>config.local.json\n"))
@@ -1953,7 +1961,8 @@ class FmtTest : FmtTestCase() {
 
     @Test
     fun `terragrunt source with directory functions`() {
-        check(
+        resolve.toFolder(
+            "deploy/stacks/api",
             TestFile("deploy/stacks/api/main.tf", "x = 1"),
             TestFile("deploy/live/root.hcl", "locals {}"),
             TestFile(

@@ -1,7 +1,7 @@
 package me.kevinlot.lite.kotlin
 
-import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import me.kevinlot.lite.core.targetsAt
 import me.kevinlot.lite.kotlin.psi.KtNameReferenceExpression
 import me.kevinlot.lite.kotlin.resolve.KtCatalog
 import org.junit.Test
@@ -109,9 +109,6 @@ class KtCatalogTest : BasePlatformTestCase() {
     ): Int {
         myFixture.addFileToProject("gradle/libs.versions.toml", catalog)
         myFixture.configureFromExistingVirtualFile(myFixture.addFileToProject(path, script.replace("<caret>", "")).virtualFile)
-        val targets = (myFixture.file.findReferenceAt(script.indexOf("<caret>")) as PsiPolyVariantReference)
-            .multiResolve(false)
-            .mapNotNull { it.element }
-        return targets.count(KtCatalog::isEntry)
+        return targetsAt(myFixture.file, script.indexOf("<caret>")).count(KtCatalog::isEntry)
     }
 }

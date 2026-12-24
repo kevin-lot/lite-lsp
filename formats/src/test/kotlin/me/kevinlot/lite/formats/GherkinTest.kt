@@ -1,8 +1,8 @@
 package me.kevinlot.lite.formats
 
-import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.targetsAt
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -137,8 +137,7 @@ class GherkinTest : FmtTestCase() {
         patterns.forEachIndexed { i, pattern -> myFixture.addFileToProject("steps$i.js", "${library}Given(/^a cat$pattern/, () => {});\n") }
         myFixture.addFileToProject("steps.js", "${library}Given(/^a cat$/, () => {});\n")
         val file = myFixture.configureByText("a.feature", "Feature: f\n  Scenario: s\n    Given a cat\n")
-        val reference = file.findReferenceAt(file.text.indexOf("a cat")) as PsiPolyVariantReference
-        assertEquals(listOf("steps.js"), reference.multiResolve(false).mapNotNull { it.element?.containingFile?.name })
+        assertEquals(listOf("steps.js"), targetsAt(file, file.text.indexOf("a cat")).map { it.containingFile.name })
     }
 
     @Test

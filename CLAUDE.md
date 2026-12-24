@@ -64,8 +64,8 @@ The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (
   of `META-INF/lite-<module>.xml` in `plugin.xml`, and a test descriptor in `src/test/resources/META-INF/plugin.xml`.
 - Commit only when the user asks.
 - Every change comes with tests (`<module>/src/test/kotlin`, `BasePlatformTestCase`; `<ref>`/`<def>` markers in
-  resolve tests, checked by `MarkedResolve`: `check`, `none`, `toFile`). What the tests of several modules share goes in
-  `core/src/testFixtures` (`MarkedResolve`, `LiteTesting`, `LiteCorpus`), not in a copy per module.
+  resolve tests, checked by `MarkedResolve`: `check`, `none`, `toFile`, `toFolder`). What the tests of several modules
+  share goes in `core/src/testFixtures` (`MarkedResolve`, `LiteTesting`, `LiteCorpus`), not in a copy per module.
 - `formats`: the engine at the root of the package (`Fmt.kt` the model, `FmtLanguage.kt`, `FmtPsi.kt`, `FmtIde.kt`,
   `Registrations.kt`, `Scripts.kt`, `Pointers.kt`), one file per format (`<Name>Format.kt`) in the sub-package of its
   family: `config` (TOML, YAML, INI, HOCON…), `infra` (HCL, Dockerfile, GitHub Actions, Serverless, cron), `build`
