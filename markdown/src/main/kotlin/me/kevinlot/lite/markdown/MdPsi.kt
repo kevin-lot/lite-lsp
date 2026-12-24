@@ -103,14 +103,12 @@ class MdAnchorReference(
     /** Renaming the header `Getting started` → `Setup` turns `#getting-started` into `#setup`. */
     override fun handleElementRename(newElementName: String): PsiElement {
         val slug = Md.slug(newElementName)
-        return element.rewritten(rangeInElement, slug)
+        return element.rewritten(rangeInElement, slug.value)
     }
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
         val file = if (path.isEmpty()) element.containingFile else Md.target(element, path) as? MdFile
-        val wanted = Md
-            .decode(anchor)
-            .lowercase()
+        val wanted = HeaderAnchor(Md.decode(anchor).lowercase())
         val anchors = file
             ?.let { Md.anchors(it) }
             .orEmpty()
@@ -130,7 +128,7 @@ class MdAnchorSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.Search
         consumer: Processor<in PsiReference>,
     ) {
         val header = params.elementToSearch as? MdHeader ?: return
-        val slug = ReadAction.computeBlocking<String, RuntimeException> { header.anchor }
+        val slug = ReadAction.computeBlocking<String, RuntimeException> { header.anchor.value }
         if (slug.isEmpty()) return
         val scope = restrictedScope(params.effectiveSearchScope, MdFileType)
         slug
@@ -326,7 +324,7 @@ class MdHeader(
 ) : MdElement(
     node,
 ), PsiNameIdentifierOwner {
-    val anchor: String
+    val anchor: HeaderAnchor
         get() = Md.anchors(containingFile)[this] ?: Md.slug(name)
 
     val level: Int
@@ -507,10 +505,10 @@ object Md {
     private val LINE = Regex("^L(\\d{1,9})(C\\d+)?(-L?\\d+(C\\d+)?)?$")
     private val PATH = Regex("^[\\w./@~+-]+$")
     private val SLUG_DROPPED = Regex("`|\\[|]\\([^)]*\\)|]")
-    private val ANCHORS = Key.create<CachedValue<Map<MdHeader, String>>>("lite.md.anchors")
+    private val ANCHORS = Key.create<CachedValue<Map<MdHeader, HeaderAnchor>>>("lite.md.anchors")
 
     /** The anchor of every header of [file]; GitHub numbers repeated titles: `#macos`, then `#macos-1`. */
-    fun anchors(file: PsiFile): Map<MdHeader, String> {
+    fun anchors(file: PsiFile): Map<MdHeader, HeaderAnchor> {
         return CachedValuesManager.getCachedValue(
             file,
             ANCHORS,
@@ -594,12 +592,13 @@ object Md {
     }
 
     /** GitHub anchors: lower case, punctuation dropped (but `-` and `_`), spaces → `-`. */
-    fun slug(title: String): String {
-        return title
+    fun slug(title: String): HeaderAnchor {
+        val text = title
             .lowercase()
             .replace(SLUG_DROPPED, "")
             .filter { it.isLetterOrDigit() || it == ' ' || it == '-' || it == '_' }
             .replace(' ', '-')
+        return HeaderAnchor(text)
     }
 
     /** A link path: relative to the document, `/…` from its content root, `~/…` from home; `%20` decoded, `.md` optional. */
@@ -653,13 +652,13 @@ object Md {
 
     /** GitHub numbers repeated anchors: the first `#macos`, then `#macos-1`, `#macos-2`. */
     class AnchorNumbers {
-        private val seen = HashMap<String, Int>()
+        private val seen = HashMap<HeaderAnchor, Int>()
 
-        fun next(slug: String): String {
+        fun next(slug: HeaderAnchor): HeaderAnchor {
             val before = seen.getOrDefault(slug, 0)
             seen[slug] = before + 1
             if (before == 0) return slug
-            return "$slug-$before"
+            return HeaderAnchor("$slug-$before")
         }
     }
 }

@@ -34,10 +34,10 @@ class MdDiagrams(
         internal const val MAX_PAGE_PIXELS = 64_000_000L
 
         /** The address of the diagram [key] in the page: a `file:` URL that [MdImages] answers from memory. */
-        fun url(key: String) = "file:/lite-mermaid/$key.png"
+        fun url(key: DiagramKey) = "file:/lite-mermaid/$key.png"
     }
 
-    private val drawn = ConcurrentHashMap<String, DiagramImage>()
+    private val drawn = ConcurrentHashMap<DiagramKey, DiagramImage>()
     private val previous = previous
         ?.drawn
         .orEmpty()
@@ -47,7 +47,7 @@ class MdDiagrams(
 
     /** The diagram of [key], from the previous page or [paint]; null when it cannot be drawn or the page is full. */
     internal fun image(
-        key: String,
+        key: DiagramKey,
         paint: () -> DiagramImage?,
     ): DiagramImage? {
         drawn[key]?.let { return it }

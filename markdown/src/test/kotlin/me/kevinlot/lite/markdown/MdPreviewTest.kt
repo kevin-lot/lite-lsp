@@ -131,8 +131,9 @@ class MdPreviewTest : BasePlatformTestCase() {
             .image
             .BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_RGB)
         javax.imageio.ImageIO.write(diagram, "png", logo)
-        val images = MdImages(mapOf(MdDiagrams.url("k") to diagram))
-        assertSame(diagram, images[java.net.URL(MdDiagrams.url("k"))])
+        val key = DiagramKey("0".repeat(40))
+        val images = MdImages(mapOf(MdDiagrams.url(key) to diagram))
+        assertSame(diagram, images[java.net.URL(MdDiagrams.url(key))])
         // Swing makes the address of an image with `URL(base, src)`, which does not encode the space
         assertNotNull(images[java.net.URL("file:" + logo.path)])
         assertNull(images[java.net.URI("http://127.0.0.1/a.png").toURL()])

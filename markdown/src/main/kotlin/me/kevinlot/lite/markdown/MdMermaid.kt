@@ -29,15 +29,15 @@ internal sealed class Step {
     ) : Step()
 
     data class Message(
-        val from: String,
-        val to: String,
+        val from: DiagramNodeId,
+        val to: DiagramNodeId,
         val text: String,
         val dashed: Boolean,
         val arrow: Boolean,
     ) : Step()
 
     data class Note(
-        val over: List<String>,
+        val over: List<DiagramNodeId>,
         val text: String,
     ) : Step()
 }
@@ -51,18 +51,26 @@ internal enum class Shape {
 }
 
 internal data class DEdge(
-    val from: String,
-    val to: String,
+    val from: DiagramNodeId,
+    val to: DiagramNodeId,
     val label: String = "",
     val dashed: Boolean = false,
     val arrow: Boolean = true,
 )
 
 internal data class DNode(
-    val id: String,
+    val id: DiagramNodeId,
     val label: String,
     val shape: Shape = Shape.BOX,
 )
+
+/** The name that the links of a diagram use for a node: `A` of `A[Start]`. */
+@JvmInline
+internal value class DiagramNodeId(
+    val value: String,
+) {
+    override fun toString() = value
+}
 
 internal data class Slice(
     val name: String,
@@ -140,13 +148,13 @@ internal object MdMermaid {
     ): Diagram {
         val builder = GraphBuilder()
         val _ = body.fold(
-            null as String?,
+            null as DiagramNodeId?,
         ) { open, line ->
             if (line == "}") return@fold null
             if (open != null) return@fold open.also { builder.line(it, line) }
             val opened = BLOCK_OPEN
                 .find(line)
-                ?.let { builder.node(it.groupValues[1]) }
+                ?.let { builder.node(DiagramNodeId(it.groupValues[1])) }
             if (opened == null) single(line, builder)
             opened
         }
@@ -198,8 +206,8 @@ internal object MdMermaid {
             val (left, op, right, label) = relation.destructured
             val reversed = op.startsWith("<") || op.startsWith("*") || op.startsWith("o")
             val (from, to) = (right to left).takeIf { reversed } ?: (left to right)
-            val source = builder.node(from)
-            val target = builder.node(to)
+            val source = builder.node(DiagramNodeId(from))
+            val target = builder.node(DiagramNodeId(to))
             val text = clean(label)
             builder.edges += DEdge(source, target, text, arrow = op != "--" && op != "..", dashed = ".." in op)
             return
@@ -207,12 +215,12 @@ internal object MdMermaid {
         CLASS_MEMBER
             .find(line)
             ?.let {
-                builder.line(it.groupValues[1], it.groupValues[2])
+                builder.line(DiagramNodeId(it.groupValues[1]), it.groupValues[2])
                 return
             }
         CLASS_NAMED
             .find(line)
-            ?.let { builder.node(it.groupValues[1]) }
+            ?.let { builder.node(DiagramNodeId(it.groupValues[1])) }
     }
 
     private fun clean(raw: String): String {
@@ -232,8 +240,8 @@ internal object MdMermaid {
     ) {
         val relation = ENTITY_RELATION.find(line) ?: return
         val (left, op, right, label) = relation.destructured
-        val source = builder.node(left)
-        val target = builder.node(right)
+        val source = builder.node(DiagramNodeId(left))
+        val target = builder.node(DiagramNodeId(right))
         val text = clean(label)
         builder.edges += DEdge(source, target, text, arrow = false, dashed = op == "..")
     }
@@ -276,7 +284,7 @@ internal object MdMermaid {
             raw.startsWith("{") && !raw.startsWith("{{") -> Shape.DIAMOND
             else -> Shape.BOX
         }
-        val node = builder.node(match.groupValues[1], label, shape)
+        val node = builder.node(DiagramNodeId(match.groupValues[1]), label, shape)
         return Group(listOf(node), match.range.last + 1)
     }
 
@@ -321,15 +329,16 @@ internal object MdMermaid {
     }
 
     private fun sequence(body: List<String>): Diagram {
-        val actors = LinkedHashMap<String, DNode>()
+        val actors = LinkedHashMap<DiagramNodeId, DNode>()
 
         @IgnorableReturnValue
         fun actor(
-            id: String,
+            name: String,
             label: String? = null,
-        ): String {
+        ): DiagramNodeId {
+            val id = DiagramNodeId(name)
             if (label == null && id in actors) return id
-            val shown = clean(label ?: id)
+            val shown = clean(label ?: name)
             actors[id] = DNode(id, shown)
             return id
         }
@@ -383,9 +392,9 @@ internal object MdMermaid {
 
         fun end(
             name: String,
-            id: String,
-        ): String {
-            if (name != "[*]") return builder.node(name, shape = Shape.ROUND)
+            id: DiagramNodeId,
+        ): DiagramNodeId {
+            if (name != "[*]") return builder.node(DiagramNodeId(name), shape = Shape.ROUND)
             return builder.node(id, "", Shape.POINT)
         }
         body.forEach { line ->
@@ -393,20 +402,20 @@ internal object MdMermaid {
                 .find(line)
                 ?.let {
                     val label = clean(it.groupValues[1])
-                    builder.node(it.groupValues[2], label, Shape.ROUND)
+                    builder.node(DiagramNodeId(it.groupValues[2]), label, Shape.ROUND)
                     return@forEach
                 }
             STATE_NAMED
                 .find(line)
                 ?.let {
-                    builder.node(it.groupValues[1], shape = Shape.ROUND)
+                    builder.node(DiagramNodeId(it.groupValues[1]), shape = Shape.ROUND)
                     return@forEach
                 }
             STATE_TRANSITION
                 .find(line)
                 ?.let { m ->
-                    val from = end(m.groupValues[1], "[start]")
-                    val to = end(m.groupValues[2], "[end]")
+                    val from = end(m.groupValues[1], DiagramNodeId("[start]"))
+                    val to = end(m.groupValues[2], DiagramNodeId("[end]"))
                     val label = clean(m.groupValues[3])
                     builder.edges += DEdge(from, to, label)
                     return@forEach
@@ -415,7 +424,7 @@ internal object MdMermaid {
                 .find(line)
                 ?.let {
                     val label = clean(it.groupValues[2])
-                    builder.node(it.groupValues[1], label, Shape.ROUND)
+                    builder.node(DiagramNodeId(it.groupValues[1]), label, Shape.ROUND)
                 }
         }
         val horizontal = body.any { it.startsWith("direction LR") }
@@ -425,19 +434,19 @@ internal object MdMermaid {
 
 /** The [nodes] of `A & B`, and the offset where their text ends. */
 private data class Group(
-    val nodes: List<String>,
+    val nodes: List<DiagramNodeId>,
     val end: Int,
 )
 
 /** Nodes in the order they are first named; a later explicit label replaces the id shown until then. */
 private class GraphBuilder {
-    val nodes = LinkedHashMap<String, DNode>()
+    val nodes = LinkedHashMap<DiagramNodeId, DNode>()
     val edges = ArrayList<DEdge>()
 
     fun build(horizontal: Boolean) = Diagram.Graph(nodes.values.toList(), edges.toList(), horizontal)
 
     fun line(
-        id: String,
+        id: DiagramNodeId,
         text: String,
     ) {
         val key = node(id)
@@ -447,12 +456,12 @@ private class GraphBuilder {
 
     @IgnorableReturnValue
     fun node(
-        id: String,
+        id: DiagramNodeId,
         label: String? = null,
         shape: Shape = Shape.BOX,
-    ): String {
+    ): DiagramNodeId {
         if (label == null && id in nodes) return id
-        nodes[id] = DNode(id, label ?: id, shape)
+        nodes[id] = DNode(id, label ?: id.value, shape)
         return id
     }
 }

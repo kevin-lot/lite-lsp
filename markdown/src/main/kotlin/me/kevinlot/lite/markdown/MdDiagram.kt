@@ -224,7 +224,7 @@ internal object MdDiagram {
 
     private fun noteCenter(
         note: Step.Note,
-        index: Map<String, Int>,
+        index: Map<DiagramNodeId, Int>,
         centers: List<Double>,
     ): Double {
         return note
@@ -240,9 +240,9 @@ internal object MdDiagram {
 
     /** Layers by rank; inside a layer, nodes follow the average position of their neighbours in the layer before. */
     private fun ordered(
-        ranks: Map<String, Int>,
+        ranks: Map<DiagramNodeId, Int>,
         edges: List<DEdge>,
-    ): List<List<String>> {
+    ): List<List<DiagramNodeId>> {
         val neighbours = (edges.map { Link(it.from, it.to) } + edges.map { Link(it.to, it.from) }).groupBy({ it.from }, { it.to })
         val initial = ranks
             .entries
@@ -384,7 +384,7 @@ internal object MdDiagram {
         step: Step,
         label: Label,
         top: Double,
-        index: Map<String, Int>,
+        index: Map<DiagramNodeId, Int>,
         centers: List<Double>,
         width: Double,
     ) {
@@ -493,18 +493,18 @@ internal object MdDiagram {
 
     /** The rank of a node is one more than its deepest predecessor; an edge closing a cycle does not count. */
     private fun ranks(
-        ids: List<String>,
+        ids: List<DiagramNodeId>,
         edges: List<DEdge>,
-    ): Map<String, Int> {
+    ): Map<DiagramNodeId, Int> {
         val next = edges
             .filter { it.from != it.to }
             .groupBy({ it.from }, { it.to })
-        val rank = LinkedHashMap<String, Int>()
-        val open = HashSet<String>()
-        val done = LinkedHashSet<String>()
+        val rank = LinkedHashMap<DiagramNodeId, Int>()
+        val open = HashSet<DiagramNodeId>()
+        val done = LinkedHashSet<DiagramNodeId>()
         val forward = ArrayList<Link>()
 
-        fun visit(id: String) {
+        fun visit(id: DiagramNodeId) {
             open += id
             next[id]
                 .orEmpty()
@@ -614,8 +614,8 @@ internal object MdDiagram {
 
     /** A node box: [main] runs along the ranks (down, or right when horizontal), [cross] across them. */
     private data class Link(
-        val from: String,
-        val to: String,
+        val from: DiagramNodeId,
+        val to: DiagramNodeId,
     )
 
     private data class Point(
