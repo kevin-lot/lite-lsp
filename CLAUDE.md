@@ -79,16 +79,13 @@ The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (
     *parser* (hand-written parsing code), *PSI* (the classes of the tree's nodes), *upstream* (the project code is
     imported from).
 - Parsers, for every language (the formats are outside these rules: regex rules, no parser):
-  - Where the tree comes from, in order of preference: (1) an imported Grammar-Kit grammar, the parser generated from
-    it (Rust, Dart, Protobuf, Shell, Groovy); (2) an imported hand-written parser (Kotlin, Lua); (3) when neither
-    is possible, or when the import is much larger than what Lite reads of it (Python), a partial parser written for
-    Lite (Python, TypeScript/JavaScript, QML, Scala, Markdown). It extends `LiteParser` and its lexer extends
-    `LiteLexer`, both of `core`.
-  - Import as soon as possible, that is when: the upstream is safe (official: the language's authors or JetBrains;
-    any other source is an exception the user approves, listed here: EmmyLua for Lua, JetBrains' plugin being closed
-    source); its license is compatible (Apache 2.0, MIT, BSD); the lexer and grammar or parser come without the
-    upstream's PSI, stubs or services; and it is Java, Kotlin or a `.bnf`. The import is pinned to a commit in
-    `tools/upstream.py`.
+  - Each language has a lexer and a partial parser written for Lite, on `LiteLexer` and `LiteParser` of `core` (Lua,
+    Markdown, Python, QML, Scala, TypeScript/JavaScript). See
+    [0004](design/decision/0004-parsers-written-for-lite.md).
+  - The imports that stay until their turn: a Grammar-Kit grammar (Dart, Groovy, Protobuf, Rust, Shell), and the parser of
+    the Kotlin compiler. Each one is pinned to a commit in `tools/upstream.py`. Add no other import.
+  - Before the change of a parser, record what the old one gives on real files (`LITE_<X>_CORPUS`, `LITE_<X>_TARGETS`),
+    then compare.
   - PSI: no generated or imported PSI classes. The tree's nodes are generic; only declarations (named elements, for
     rename and Find Usages) and references (for Ctrl/Cmd+Click) get a hand-written class, chosen from the node's type.
     For a Grammar-Kit grammar, this is `generate=[psi="no"]`.

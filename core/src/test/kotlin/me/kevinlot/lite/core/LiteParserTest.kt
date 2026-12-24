@@ -100,6 +100,23 @@ class LiteParserTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `nesting past the limit can keep the token for the next statement`() {
+        val parser = object : ToyParser() {
+            override fun file() {
+                brackets()
+                leaf(ITEM)
+            }
+
+            private fun brackets() {
+                nestedContent { if (eat(OPEN)) brackets() }
+            }
+        }
+        val tree = parser.read("(".repeat(10) + "a")
+        assertEquals(listOf("too deeply nested"), tree.errors())
+        assertEquals(listOf("a"), tree.nodes().filter { it.elementType == ITEM }.map { it.text })
+    }
+
+    @Test
     fun `soft keywords`() {
         val parser = object : ToyParser() {
             override fun file() {

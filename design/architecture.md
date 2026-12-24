@@ -121,7 +121,8 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
 - `groovy`: Groovy scripts, classes, Gradle build scripts and Jenkinsfiles. Declarations and references chosen by node
   type, lexical resolve, class index, Jenkins steps.
 - `kotlin`: PSI, Gradle classpath, resolve (with a bridge to Java), types.
-- `lua`: declarations and references chosen by node type, scopes, resolve of `require` and of table fields.
+- `lua`: hand-written lexer and parser. Declarations and references chosen by node type, scopes, resolve of `require` and of
+  table fields.
 - `markdown`: line lexer, links, anchors and definitions. A code block is injected with the Lite language of its fence.
   The preview goes from intellij-markdown to HTML to Swing, and Java2D draws the Mermaid blocks.
 - `protobuf`: PSI over the imported grammar, resolve of packages and scopes as `protoc` does, imports.
@@ -156,7 +157,7 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
 
 - Checked against, without copied code: the grammars of the official or reference projects, each read under its
   license — Rego ([opa-idea-plugin](https://github.com/open-policy-agent/opa-idea-plugin), MIT), YAML, TOML, Python and
-  Markdown (intellij-community, Apache 2.0), Makefile (MIT), Handlebars, Gherkin and Terraform (Apache 2.0) in
+  Markdown (intellij-community, Apache 2.0), Lua ([EmmyLua](https://github.com/EmmyLua/IntelliJ-EmmyLua), Apache 2.0), Makefile (MIT), Handlebars, Gherkin and Terraform (Apache 2.0) in
   [intellij-plugins](https://github.com/JetBrains/intellij-plugins), Scala ([scala/scala](https://github.com/scala/scala) language specification and [intellij-scala](https://github.com/JetBrains/intellij-scala) `_ScalaCoreLexer.flex`, both Apache 2.0), HOCON (intellij-hocon,
   Apache 2.0), JFlex (Grammar-Kit, Apache 2.0), D2 (keyword list of d2, MPL-2.0), Mermaid (MIT), Bruno (MIT), Jinja (BSD-3), just (CC0), Dotenv (MIT), Properties (intellij-community, Apache 2.0), ignore files
   (Apache 2.0), KDL (intellij-kdl, MIT), CSV (intellij-csv-validator, Apache 2.0), QML (intellij-qml, MIT). The French
@@ -171,11 +172,6 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
 - Kotlin lexer/parser: the [Kotlin compiler](https://github.com/JetBrains/kotlin) (Apache 2.0) via
   [`tools/import_kotlin.py`](../tools/import_kotlin.py): stubs and KDoc parsing removed, eager parsing; the token ids come from its `core/language.syntax`
   (see `kotlin/src/upstream/README.md`). License: `kotlin/THIRD_PARTY_LICENSE-kotlin.txt`.
-- Lua lexer/parser: [EmmyLua](https://github.com/EmmyLua/IntelliJ-EmmyLua) (Apache 2.0), an exception approved by the
-  user, JetBrains' Lua plugin being closed source, via [`tools/import_lua.py`](../tools/import_lua.py): its hand-written
-  statement and expression parsers over the element types of `lua.bnf`; their PSI and stubs dropped, a `---` line one
-  token, and the parser goes on after a statement it cannot read (see `lua/src/upstream/README.md`). License:
-  `lua/THIRD_PARTY_LICENSE-emmylua.txt`.
 - Protocol Buffers lexer/grammar: [protoeditor](https://github.com/JetBrains/intellij-plugins/tree/master/protobuf)
   (Apache 2.0) via [`tools/import_protobuf.py`](../tools/import_protobuf.py): their PSI dropped, aggregate option
   values `{ … }` skipped as a balanced block (see `protobuf/src/upstream/README.md`); Google's well-known types (BSD-3) copied as is. Licenses:
@@ -187,4 +183,4 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
 - Shell lexer/grammar: [intellij-community](https://github.com/JetBrains/intellij-community) (`plugins/sh`, Apache
   2.0) via [`tools/import_shell.py`](../tools/import_shell.py): their PSI and lazy blocks dropped, four forms patched (see
   `shell/src/upstream/README.md`). License: `shell/THIRD_PARTY_LICENSE-intellij-community.txt`.
-- Everything else (Python, TypeScript/JavaScript, QML, Scala, fish, Markdown, Rego, Handlebars/Mustache, Jinja2, D2, Mermaid, Bruno, Gherkin, JFlex, Grammar-Kit BNF, the formats) is written for this plugin.
+- Everything else (Lua, Python, TypeScript/JavaScript, QML, Scala, fish, Markdown, Rego, Handlebars/Mustache, Jinja2, D2, Mermaid, Bruno, Gherkin, JFlex, Grammar-Kit BNF, the formats) is written for this plugin.

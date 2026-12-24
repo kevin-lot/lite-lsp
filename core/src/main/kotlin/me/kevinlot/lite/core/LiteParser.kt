@@ -80,6 +80,16 @@ abstract class LiteParser(
         }
     }
 
+    /** Runs [parse] one level deeper. */
+    protected inline fun deeper(parse: () -> Unit) {
+        depth++
+        try {
+            parse()
+        } finally {
+            depth--
+        }
+    }
+
     @IgnorableReturnValue
     protected open fun eat(type: IElementType): Boolean {
         if (b.tokenType != type) return false
@@ -132,13 +142,12 @@ abstract class LiteParser(
 
     /** Bounds the recursion: past the limit of nested constructs (`((((…`), the token is an error, not a stack overflow. */
     protected inline fun nested(parse: () -> Unit) {
-        if (tooDeep()) return
-        depth++
-        try {
-            parse()
-        } finally {
-            depth--
-        }
+        if (!tooDeep()) deeper(parse)
+    }
+
+    /** As [nested], but past the limit the token stays for the next statement: the construct must have read a token before. */
+    protected inline fun nestedContent(parse: () -> Unit) {
+        if (!tooDeep(skips = false)) deeper(parse)
     }
 
     /** A line break between the previous significant token and the current one. */
@@ -196,10 +205,10 @@ abstract class LiteParser(
         return null
     }
 
-    protected fun tooDeep(): Boolean {
+    protected fun tooDeep(skips: Boolean = true): Boolean {
         if (depth < maxDepth) return false
         b.error("too deeply nested")
-        advance()
+        if (skips) advance()
         return true
     }
 }
