@@ -4,6 +4,7 @@ import com.intellij.lang.injection.InjectedLanguageManager
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.firstOf
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -61,7 +62,7 @@ class MdResolveTest : MdTestCase() {
     @Test
     fun `code block is injected`() {
         val file = myFixture.configureByText("a.md", "Text\n```md\n# Inner\n```\n")
-        val block = PsiTreeUtil.findChildOfType(file, MdCodeBlock::class.java)!!
+        val block = file.firstOf<MdCodeBlock>()
         val injected = InjectedLanguageManager
             .getInstance(project)
             .getInjectedPsiFiles(block)
@@ -326,9 +327,7 @@ class MdResolveTest : MdTestCase() {
     @Test
     fun `unknown code block language is plain`() {
         val file = myFixture.configureByText("a.md", "```nope\nx\n```\n")
-        assertNull(
-            InjectedLanguageManager.getInstance(project).getInjectedPsiFiles(PsiTreeUtil.findChildOfType(file, MdCodeBlock::class.java)!!),
-        )
+        assertNull(InjectedLanguageManager.getInstance(project).getInjectedPsiFiles(file.firstOf<MdCodeBlock>()))
     }
 
     @Test

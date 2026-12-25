@@ -1,12 +1,12 @@
 package me.kevinlot.lite.kotlin
 
-import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiReference
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import java.io.File
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.psiOf
 import me.kevinlot.lite.kotlin.gradle.GradleProjects
 import me.kevinlot.lite.kotlin.psi.KtNameReferenceExpression
 import org.junit.Test
@@ -57,7 +57,7 @@ class KtCorpusTest : LightJavaCodeInsightFixtureTestCase() {
             maxBytes = Long.MAX_VALUE,
             skipped = setOf("build", ".gradle", "node_modules", ".git"),
         ) { it.extension == "kt" || it.extension == "kts" }
-        val broken = files.mapNotNull { f -> LiteCorpus.firstError(LiteCorpus.psi(project, f)!!, f.path) }
+        val broken = files.mapNotNull { f -> LiteCorpus.firstError(LiteCorpus.psi(project, f) ?: error("no code for $f"), f.path) }
         LiteCorpus.writeTargets("LITE_KOTLIN_TARGETS", project, files)
         println("kotlin corpus: ${files.size - broken.size}/${files.size} files without errors\n" + broken.joinToString("\n"))
         assertEmpty(broken)
@@ -87,7 +87,7 @@ class KtCorpusTest : LightJavaCodeInsightFixtureTestCase() {
         var total = 0
         val unresolved = mutableMapOf<String, Int>()
         for (f in added) {
-            val psi = PsiManager.getInstance(project).findFile(f.virtualFile)!!
+            val psi = project.psiOf(f.virtualFile)
             PsiTreeUtil
                 .findChildrenOfType(psi, KtNameReferenceExpression::class.java)
                 .filter { it.reference != null }

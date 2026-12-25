@@ -3,10 +3,10 @@ package me.kevinlot.lite.formats
 import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
-import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.xml.XmlAttributeValue
 import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.firstOf
 import me.kevinlot.lite.formats.config.ClassName
 import me.kevinlot.lite.formats.config.DescriptorClassReference
 import me.kevinlot.lite.formats.config.PluginDescriptors
@@ -94,7 +94,7 @@ class PluginDescriptorsTest : FmtTestCase() {
     fun `an xml file that is no descriptor has no links of Lite`() {
         myFixture.addFileToProject("src/me/x/Foo.java", "package me.x;\npublic class Foo {}")
         val file = myFixture.addFileToProject("conf/beans.xml", "<beans><bean implementation=\"me.x.Foo\"/></beans>")
-        val value = PsiTreeUtil.findChildOfType(file, XmlAttributeValue::class.java)!!
+        val value = file.firstOf<XmlAttributeValue>()
         assertEmpty(value.references.filterIsInstance<DescriptorClassReference>())
     }
 
@@ -105,7 +105,10 @@ class PluginDescriptorsTest : FmtTestCase() {
             "META-INF/plugin.xml",
             "<idea-plugin><extensions><x implementationClass=\"me.x.Foo\"/></extensions></idea-plugin>",
         )
-        val cls = JavaPsiFacade.getInstance(project).findClass("me.x.Foo", GlobalSearchScope.projectScope(project))!!
+        val cls = JavaPsiFacade
+            .getInstance(project)
+            .findClass("me.x.Foo", GlobalSearchScope.projectScope(project))
+            ?: error("no class me.x.Foo")
         assertEquals(listOf("plugin.xml"), ReferencesSearch.search(cls).findAll().map { it.element.containingFile.name })
     }
 
@@ -121,7 +124,10 @@ class PluginDescriptorsTest : FmtTestCase() {
             "META-INF/plugin.xml",
             "<idea-plugin><extensions><x implementationClass=\"me.x.Foo\"/></extensions></idea-plugin>",
         )
-        val cls = JavaPsiFacade.getInstance(project).findClass("me.x.Foo", GlobalSearchScope.projectScope(project))!!
+        val cls = JavaPsiFacade
+            .getInstance(project)
+            .findClass("me.x.Foo", GlobalSearchScope.projectScope(project))
+            ?: error("no class me.x.Foo")
         myFixture.renameElement(cls, "Bar")
         assertEquals("<idea-plugin><extensions><x implementationClass=\"me.x.Bar\"/></extensions></idea-plugin>", descriptor.text)
     }

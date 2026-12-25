@@ -374,7 +374,7 @@ private class ByOffset<T>(
 }
 
 /** A group its pattern always fills when it matches. */
-internal fun MatchResult.group(index: Int): MatchGroup = checkNotNull(groups[index])
+internal fun MatchResult.group(index: Int): MatchGroup = groups[index] ?: error("the pattern does not fill the group $index")
 
 /** The name token that holds [decl], else the leaf where it starts. */
 internal fun PsiFile.elementOf(decl: Decl): PsiElement? {

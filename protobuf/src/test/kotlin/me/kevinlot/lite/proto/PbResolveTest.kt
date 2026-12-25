@@ -2,6 +2,7 @@ package me.kevinlot.lite.proto
 
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.firstOf
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -201,7 +202,9 @@ class PbResolveTest : PbTestCase() {
     @Test
     fun `scalar is not resolved`() {
         myFixture.configureByText("a.proto", "message M { int32 n = 1; }")
-        val path = PsiTreeUtil.findChildOfType(myFixture.file, PbSymbolPath::class.java)!!
+        val path = myFixture
+            .file
+            .firstOf<PbSymbolPath>()
         assertEmpty(PbResolver.resolve(path))
     }
 

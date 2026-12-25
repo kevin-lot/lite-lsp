@@ -272,7 +272,8 @@ open class TsParser(
                     var end = b.currentOffset + 1
                     advance()
                     while ((at(T.GT) || at(T.EQ) || (at(T.OPERATOR) && b.tokenText == "==")) && b.currentOffset == end) {
-                        end = b.currentOffset + b.tokenText!!.length
+                        val glued = b.tokenText ?: break
+                        end = b.currentOffset + glued.length
                         advance()
                     }
                     unary()

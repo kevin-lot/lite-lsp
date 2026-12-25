@@ -17,7 +17,7 @@ class MdMermaidTest : BasePlatformTestCase() {
 
     @Test
     fun `a horizontal graph is wider than tall`() {
-        val image = MdDiagram.paint(graph("graph LR\n A --> B --> C --> D\n"), style)!!
+        val image = MdDiagram.paint(graph("graph LR\n A --> B --> C --> D\n"), style) ?: error("nothing to paint")
         assertTrue("${image.width}x${image.height}", image.width > image.height * 2)
     }
 
@@ -86,7 +86,7 @@ class MdMermaidTest : BasePlatformTestCase() {
             "pie\n \"a\" : 1\n \"b\" : 3\n",
             "stateDiagram\n [*] --> S\n S --> [*]\n",
         )
-            .forEach { assertNotNull(it, MdDiagram.paint(MdMermaid.parse(it)!!, style)) }
+            .forEach { assertNotNull(it, MdMermaid.parse(it)?.let { diagram -> MdDiagram.paint(diagram, style) }) }
     }
 
     @Test
@@ -118,7 +118,7 @@ class MdMermaidTest : BasePlatformTestCase() {
 
     @Test
     fun `ranks follow the links and a cycle does not loop`() {
-        val image = MdDiagram.paint(graph("graph TD\n A --> B --> C --> A\n B --> D\n D --> D\n"), style)!!
+        val image = MdDiagram.paint(graph("graph TD\n A --> B --> C --> A\n B --> D\n D --> D\n"), style) ?: error("nothing to paint")
         assertTrue("${image.width}x${image.height}", image.height > image.width / 2 && image.width > 60)
         assertEquals(image.width * 2, image.image.width)
     }

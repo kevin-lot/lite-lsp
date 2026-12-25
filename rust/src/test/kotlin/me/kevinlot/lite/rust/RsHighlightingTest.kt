@@ -28,7 +28,8 @@ class RsHighlightingTest : BasePlatformTestCase() {
     @Test
     fun `highlighting and resolve on upstream fixtures`() {
         val files = File("src/test/testData/parser")
-            .listFiles { f -> f.extension == "rs" }!!
+            .listFiles { f -> f.extension == "rs" }
+            .orEmpty()
             .sortedBy { it.name }
         highlightAndResolve(files.first())
         val times = files.associate { it.name to highlightAndResolve(it) }

@@ -59,7 +59,7 @@ class ScriptsTest : FmtTestCase() {
 
     @Test
     fun `a run block is shell, without its indentation nor its expressions`() {
-        val script = injected(workflow, "git describe")!!
+        val script = injected(workflow, "git describe") ?: error("no shell in the run block")
         assertEquals("LiteShell", script.language.id)
         assertEquals(
             "version=$(git describe)\nif [ \"__name__\" == 'true' ]; then\n  echo \"dry $d{version}\"\nfi\ncat <<EOF >> "

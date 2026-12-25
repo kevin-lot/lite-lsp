@@ -6,6 +6,7 @@ import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.util.ui.HTMLEditorKitBuilder
 import javax.swing.JEditorPane
+import me.kevinlot.lite.core.firstIn
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -173,10 +174,10 @@ class MdPreviewTest : BasePlatformTestCase() {
         val plain = MdHtml.render(markdown, null)
         val zoomed = MdHtml.render(markdown, null, zoom = 2.0)
         assertEquals(bodySize(plain) * 2, bodySize(zoomed))
-        assertEquals(width.find(plain)!!.groupValues[1].toDouble() * 2, width.find(zoomed)!!.groupValues[1].toDouble(), 1.0)
+        assertEquals(width.firstIn(plain).groupValues[1].toDouble() * 2, width.firstIn(zoomed).groupValues[1].toDouble(), 1.0)
     }
 
-    private fun bodySize(html: String) = Regex("""body \{[^}]*font-size: (\d+)pt""").find(html)!!.groupValues[1].toInt()
+    private fun bodySize(html: String) = Regex("""body \{[^}]*font-size: (\d+)pt""").firstIn(html).groupValues[1].toInt()
 
     private fun html(
         markdown: String,

@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats
 
 import com.intellij.json.psi.JsonProperty
+import com.intellij.json.psi.JsonValue
 import com.intellij.lang.injection.InjectedLanguageManager
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFile
@@ -20,13 +21,13 @@ class PackageScriptsTest : FmtTestCase() {
             "package.json",
             pkg(Script("\"build\"", "tsc"), Script("\"ci\"", "yarn tsc && npm build && npm install")),
         )
-        val literal = PsiTreeUtil.findChildrenOfType(file, JsonProperty::class.java).first { it.name == "ci" }.value!!
+        val literal = valueOf(file, "ci")
         assertEmpty(literal.references.filterIsInstance<PackageScriptReference>())
     }
 
     @Test
     fun `a script is shell`() {
-        val script = injected(pkg(Script("\"build\"", "tsc -p . && echo \\\"done\\\" > out.txt")), "tsc")!!
+        val script = injected(pkg(Script("\"build\"", "tsc -p . && echo \\\"done\\\" > out.txt")), "tsc") ?: error("no shell in the script")
         assertEquals("LiteShell", script.language.id)
         assertEquals("tsc -p . && echo \"done\" > out.txt", script.text)
         assertNull(PsiTreeUtil.findChildOfType(script, PsiErrorElement::class.java))
@@ -66,7 +67,7 @@ class PackageScriptsTest : FmtTestCase() {
     fun `the script run is a plain word for the shell`() {
         assertEquals(
             "yarn ${Scripts.PLACEHOLDER} && jest",
-            injected(pkg(Script("\"lint\"", "eslint ."), Script("\"test\"", "yarn lint && jest")), "yarn")!!.text,
+            injected(pkg(Script("\"lint\"", "eslint ."), Script("\"test\"", "yarn lint && jest")), "yarn")?.text,
         )
     }
 
@@ -79,7 +80,7 @@ class PackageScriptsTest : FmtTestCase() {
         val script = PsiTreeUtil
             .findChildrenOfType(file, JsonProperty::class.java)
             .first { it.name == "test:unit" }
-        val ci = PsiTreeUtil.findChildrenOfType(file, JsonProperty::class.java).first { it.name == "test" }.value!!
+        val ci = valueOf(file, "test")
         val own = ci
             .references
             .filterIsInstance<PackageScriptReference>()
@@ -117,6 +118,16 @@ class PackageScriptsTest : FmtTestCase() {
             + scripts.joinToString(",\n") { (name, line) -> "    $name: \"$line\"" }
             + "\n  }\n}\n"
         )
+    }
+
+    private fun valueOf(
+        file: PsiFile,
+        name: String,
+    ): JsonValue {
+        val property = PsiTreeUtil
+            .findChildrenOfType(file, JsonProperty::class.java)
+            .first { it.name == name }
+        return property.value ?: error("$name has no value")
     }
 
     /** An entry of `scripts`: its [name] with the quotes and the marker, and the command [line]. */

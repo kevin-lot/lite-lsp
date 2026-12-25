@@ -123,7 +123,7 @@ class RsCargoTest : BasePlatformTestCase() {
         @Suppress("UNCHECKED_CAST")
         val members = covered.get(cargo) as MutableMap<EnvironmentKey, Set<FilePath>>
         try {
-            PsiTestUtil.addContentRoot(module, VfsUtil.findFileByIoFile(root, true)!!)
+            PsiTestUtil.addContentRoot(module, VfsUtil.findFileByIoFile(root, true) ?: error("no folder at $root"))
             val file = VfsUtil.findFileByIoFile(member, true)
             assertEquals(member.path, keyOf.invoke(cargo, file))
             members[EnvironmentKey("/w/Cargo.toml")] = setOf(FilePath(member.path))
@@ -317,7 +317,7 @@ class RsCargoTest : BasePlatformTestCase() {
         // Real paths are file:// urls; the light test file system is temp://.
         val root = myFixture
             .tempDirFixture
-            .getFile("")!!
+            .let { it.getFile("") ?: error("no temporary folder") }
             .url
         val ws = workspace(metadata("/ROOT"))
 

@@ -56,7 +56,7 @@ class TsCorpusTest : TsTestCase() {
                 project,
                 "test",
                 emptyList(),
-                listOf(LocalFileSystem.getInstance().findFileByPath(dir)!!),
+                listOf(LocalFileSystem.getInstance().findFileByPath(dir) ?: error("no folder at $dir")),
                 "test",
             )
         }
@@ -102,7 +102,10 @@ class TsCorpusTest : TsTestCase() {
             .filter { it.isFile && it.extension in sources }
             .toList()
         val added = files.map { myFixture.addFileToProject("proj/" + it.relativeTo(dir).path, it.readText()) }
-        val root = TsEnvironments.getInstance(project).projectRoot(added.first().virtualFile)!!
+        val root = TsEnvironments
+            .getInstance(project)
+            .projectRoot(added.first().virtualFile)
+            ?: error("no project root")
         val packages = TsEnvironments.packagesOf(dir)
         VfsRootAccess.allowRootAccess(testRootDisposable, *packages.map { it.value }.toTypedArray())
         TsEnvironments

@@ -3,6 +3,8 @@ package me.kevinlot.lite.dart
 import com.intellij.psi.search.searches.ReferencesSearch
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.checkRename
+import me.kevinlot.lite.core.leafAt
+import me.kevinlot.lite.core.tempPsi
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -54,10 +56,10 @@ class DartRenameTest : DartTestCase() {
         targets(TestFile("lib/main.dart", "$use<ref>buttonCancel; }"), *bundles)
         val main = myFixture.file
         val arb = myFixture.configureFromTempProjectFile("lib/l10n/app_en.arb")
-        myFixture.renameElement(checkNotNull(arb.findElementAt(arb.text.indexOf("Button_Cancel"))?.parent), "Button_Close")
+        myFixture.renameElement(arb.leafAt("Button_Cancel").parent, "Button_Close")
         assertTrue(main.text, "AppLocalizations.of(c).buttonClose;" in main.text)
         assertTrue(arb.text, "\"Button_Close\": \"Cancel\"" in arb.text)
-        val other = checkNotNull(psiManager.findFile(myFixture.findFileInTempDir("lib/l10n/app_fr.arb")))
+        val other = myFixture.tempPsi("lib/l10n/app_fr.arb")
         assertTrue(other.text, "\"Button_Close\": \"Annuler\"" in other.text)
     }
 

@@ -23,7 +23,8 @@ class RsParserTest : BasePlatformTestCase() {
         // Upstream expects a parse error in these two (invalid on purpose).
         val expectedErrors = setOf("block_cast_expr.rs", "trait_aliases.rs")
         val files = dir
-            .listFiles { f -> f.extension == "rs" && f.name !in expectedErrors }!!
+            .listFiles { f -> f.extension == "rs" && f.name !in expectedErrors }
+            .orEmpty()
             .sortedBy { it.name }
         assertTrue(files.size > 50)
 

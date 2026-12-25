@@ -460,7 +460,7 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
             return (targetsAt(myFixture.file, idx).firstOrNull() as? com.intellij.psi.PsiNamedElement)?.name
         }
         assertEquals("findHighCard", targetOf("findHighCard", 1))
-        assertTrue(targetOf("getOrNull")!!.startsWith("getOrNull"))
+        assertTrue(targetOf("getOrNull").orEmpty().startsWith("getOrNull"))
         assertEquals("filter", targetOf("filter"))
         assertEquals("maxByOrNull", targetOf("maxByOrNull"))
     }

@@ -5,6 +5,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.tempPsi
 import me.kevinlot.lite.typescript.angular.AngularAttributeReference
 import me.kevinlot.lite.typescript.angular.AngularComponents
 import me.kevinlot.lite.typescript.angular.AngularTagReference
@@ -300,8 +301,7 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
         file: String,
         name: String,
     ): TsNamedDecl {
-        val virtualFile = myFixture.findFileInTempDir(file)
-        val psiFile = psiManager.findFile(virtualFile)!!
+        val psiFile = myFixture.tempPsi(file)
         return PsiTreeUtil
             .findChildrenOfType(psiFile, TsNamedDecl::class.java)
             .first { it.name == name && PsiTreeUtil.getParentOfType(it, TsFunction::class.java) == null }
@@ -323,5 +323,5 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
         return namesOf(TestFile("page.component.html", html))
     }
 
-    private fun text(path: String): String = checkNotNull(psiManager.findFile(myFixture.findFileInTempDir(path))).text
+    private fun text(path: String): String = myFixture.tempPsi(path).text
 }

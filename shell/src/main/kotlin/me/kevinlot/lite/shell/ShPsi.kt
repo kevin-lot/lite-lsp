@@ -173,8 +173,8 @@ class ShHeredoc(
     override fun getReferences(): Array<PsiReference> {
         return variables()
             .map { (line, m) ->
-                val name = (m.groups[1] ?: m.groups[2])!!.range
-                ShVarReference(this, line, TextRange(name.first, name.last + 1))
+                val name = m.groups[1] ?: m.groups[2] ?: error("the name is in no group of ${m.value}")
+                ShVarReference(this, line, TextRange(name.range.first, name.range.last + 1))
             }
             .toTypedArray()
     }
@@ -297,7 +297,7 @@ class ShParamExpansion(
     val word: PsiElement?
         get() {
             var c = firstChild?.nextSibling
-            if (c.isA(T.PARAM_SEPARATOR) && c!!.text in PREFIXES) c = c.nextSibling
+            if (c != null && c.isA(T.PARAM_SEPARATOR) && c.text in PREFIXES) c = c.nextSibling
             return c?.takeIf { it.isA(T.WORD) && ShPsi.startsName(it.text) }
         }
 

@@ -6,7 +6,6 @@ import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.psi.PsiFileFactory
-import com.intellij.psi.PsiManager
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import org.junit.Test
@@ -25,18 +24,24 @@ class LiteRenameVetoTest : BasePlatformTestCase() {
     @Test
     fun `a file on disk out of the project cannot be renamed`() {
         val outside = File(FileUtil.createTempDirectory("lite-veto", null), "target.txt").apply { writeText("t") }
-        val virtual = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(outside)!!
-        val file = PsiManager.getInstance(project).findFile(virtual)!!
+        val virtual = LocalFileSystem
+            .getInstance()
+            .refreshAndFindFileByIoFile(outside)
+            ?: error("no file at $outside")
+        val file = project.psiOf(virtual)
         assertTrue(LiteRenameVeto().value(file))
     }
 
     /** The veto applies to every language of the IDE: a file that is in no project, such as a scratch, keeps its renames. */
     @Test
     fun `a scratch or a file in memory can be renamed`() {
-        val language = Language.findLanguageByID("TEXT")!!
-        val scratch = ScratchRootType.getInstance().createScratchFile(project, "lite-veto.txt", language, "s")!!
+        val language = Language.findLanguageByID("TEXT") ?: error("no plain text language")
+        val scratch = ScratchRootType
+            .getInstance()
+            .createScratchFile(project, "lite-veto.txt", language, "s")
+            ?: error("no scratch file")
         try {
-            val scratchFile = PsiManager.getInstance(project).findFile(scratch)!!
+            val scratchFile = project.psiOf(scratch)
             val light = PsiFileFactory
                 .getInstance(project)
                 .createFileFromText("light.txt", PlainTextFileType.INSTANCE, "l")

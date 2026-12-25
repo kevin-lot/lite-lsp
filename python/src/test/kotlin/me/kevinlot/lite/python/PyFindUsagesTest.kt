@@ -3,7 +3,7 @@ package me.kevinlot.lite.python
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
-import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.firstOf
 import me.kevinlot.lite.core.usages
 import me.kevinlot.lite.python.ide.PyFindUsagesProvider
 import me.kevinlot.lite.python.ide.PyRefactoringSupportProvider
@@ -21,7 +21,7 @@ class PyFindUsagesTest : PyTestCase() {
         val util = myFixture.addFileToProject("pkg/util.py", "def helper(): pass\n")
         myFixture.addFileToProject("a.py", "from pkg.util import helper\nhelper()\n")
         myFixture.addFileToProject("b.py", "from pkg.util import helper\nhelper()\nhelper()\n")
-        val fn = PsiTreeUtil.findChildOfType(util, PyFunction::class.java)!!
+        val fn = util.firstOf<PyFunction>()
         assertEquals(5, ReferencesSearch.search(fn, GlobalSearchScope.projectScope(project)).findAll().size)
         val onlyA = GlobalSearchScope.filesScope(project, listOf(myFixture.findFileInTempDir("a.py")))
         assertEquals(2, ReferencesSearch.search(fn, onlyA).findAll().size)

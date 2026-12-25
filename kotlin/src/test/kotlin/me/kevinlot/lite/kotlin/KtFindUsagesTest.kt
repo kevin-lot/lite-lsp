@@ -7,6 +7,7 @@ import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import me.kevinlot.lite.core.firstOf
 import me.kevinlot.lite.core.usages
 import me.kevinlot.lite.kotlin.psi.KtFunction
 import me.kevinlot.lite.kotlin.psi.KtProperty
@@ -50,8 +51,8 @@ class KtFindUsagesTest : LightJavaCodeInsightFixtureTestCase() {
         )
         myFixture.addFileToProject("src/app/A.kt", "package app\nimport j.Person\nfun f(p: Person) = p.name")
         myFixture.addFileToProject("src/app/B.kt", "package app\nimport j.Person\nfun g(p: Person) = p.name + p.getName()")
-        val getter = PsiTreeUtil
-            .findChildOfType(java, PsiClass::class.java)!!
+        val getter = java
+            .firstOf<PsiClass>()
             .findMethodsByName("getName", false)
             .single()
         assertEquals(listOf("A.kt", "B.kt", "B.kt"), usages(getter, GlobalSearchScope.projectScope(project)))
@@ -63,6 +64,6 @@ class KtFindUsagesTest : LightJavaCodeInsightFixtureTestCase() {
         val util = myFixture.addFileToProject("src/lib/Util.kt", "package lib\nfun helper() {}")
         myFixture.addFileToProject("src/app/A.kt", "package app\nimport lib.helper\nfun f() { helper(); helper() }")
         myFixture.addFileToProject("src/app/B.kt", "package app\nfun g() = lib.helper()")
-        return PsiTreeUtil.findChildOfType(util, KtFunction::class.java)!!
+        return util.firstOf<KtFunction>()
     }
 }
