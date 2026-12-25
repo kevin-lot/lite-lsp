@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats
 
+import me.kevinlot.lite.core.LinearTime
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
@@ -11,7 +12,8 @@ import org.junit.runners.Parameterized
 @RunWith(Parameterized::class)
 class FmtLinearTimeTest(
     private val name: String,
-    private val text: String,
+    private val size: Int,
+    private val text: (Int) -> String,
 ) : FmtTestCase() {
     companion object {
         private const val N = 40_000
@@ -20,35 +22,38 @@ class FmtLinearTimeTest(
         @Parameterized.Parameters(name = "{index} {0}")
         fun cases(): List<Array<Any>> {
             return listOf(
-                arrayOf("a.bnf", "a(".repeat(N / 2)),
-                arrayOf("a.dockerfile", "- " + "$".repeat(4 * N)),
-                arrayOf("a.fish", "- " + "$".repeat(N)),
-                arrayOf("a.flex", "[".repeat(N)),
-                arrayOf("a.hocon", "a " + "-".repeat(N)),
-                arrayOf("a.hocon", "a.".repeat(N / 2)),
-                arrayOf("a.j2", "{".repeat(N)),
-                arrayOf("a.j2", "<<(>>".repeat(2 * N / 5)),
-                arrayOf("a.json5", "a " + "$".repeat(N)),
-                arrayOf("a.kdl", "- " + "%".repeat(N)),
-                arrayOf("a.kdl", "#".repeat(N)),
-                arrayOf("a.kdl", "(".repeat(N)),
-                arrayOf("a.mmd", "<".repeat(N)),
-                arrayOf("a.sql", "a " + "[".repeat(N)),
-                arrayOf("a.tf", "[a".repeat(N / 2)),
-                arrayOf("a.toml", "a = " + "-".repeat(N)),
-                arrayOf("a.toml", "a.".repeat(N / 2)),
-                arrayOf("CODEOWNERS", "a: " + "+".repeat(N)),
-                arrayOf("justfile", "a".repeat(N)),
-                arrayOf("justfile", ",".repeat(4 * N)),
-                arrayOf("Makefile", "a = " + "&".repeat(4 * N)),
-                arrayOf("Pipfile", "a: " + "-".repeat(N)),
+                case("a.bnf", N / 2) { "a(".repeat(it) },
+                case("a.dockerfile", 4 * N) { "- " + "$".repeat(it) },
+                case("a.fish", N) { "- " + "$".repeat(it) },
+                case("a.flex", N) { "[".repeat(it) },
+                case("a.hocon", N) { "a " + "-".repeat(it) },
+                case("a.hocon", N / 2) { "a.".repeat(it) },
+                case("a.j2", N) { "{".repeat(it) },
+                case("a.j2", 2 * N / 5) { "<<(>>".repeat(it) },
+                case("a.json5", N) { "a " + "$".repeat(it) },
+                case("a.kdl", N) { "- " + "%".repeat(it) },
+                case("a.kdl", N) { "#".repeat(it) },
+                case("a.kdl", N) { "(".repeat(it) },
+                case("a.mmd", N) { "<".repeat(it) },
+                case("a.sql", N) { "a " + "[".repeat(it) },
+                case("a.tf", N / 2) { "[a".repeat(it) },
+                case("a.toml", N) { "a = " + "-".repeat(it) },
+                case("a.toml", N / 2) { "a.".repeat(it) },
+                case("CODEOWNERS", N) { "a: " + "+".repeat(it) },
+                case("justfile", N) { "a".repeat(it) },
+                case("justfile", 4 * N) { ",".repeat(it) },
+                case("Makefile", 4 * N) { "a = " + "&".repeat(it) },
+                case("Pipfile", N) { "a: " + "-".repeat(it) },
             )
         }
+
+        private fun case(
+            name: String,
+            size: Int,
+            text: (Int) -> String,
+        ): Array<Any> = arrayOf(name, size, text)
     }
 
     @Test
-    fun `one long line is lexed in linear time`() {
-        val time = lex(name, text + "\n")
-        assertTrue("$time ms of CPU for ${text.length} characters", time < 1_500)
-    }
+    fun `one long line is lexed in linear time`() = LinearTime(size, text = text).check { lex(name, it + "\n") }
 }

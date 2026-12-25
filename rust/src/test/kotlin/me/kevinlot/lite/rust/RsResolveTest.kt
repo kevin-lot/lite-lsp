@@ -3,9 +3,9 @@ package me.kevinlot.lite.rust
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import java.lang.management.ManagementFactory
 import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.cpuTime
 import me.kevinlot.lite.core.targetsAt
 import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.RsPath
@@ -143,15 +143,14 @@ class RsResolveTest : BasePlatformTestCase() {
             .findChildrenOfType(file, RsPath::class.java)
             .filter { it.text.startsWith("S") }
         assertSize(20, paths)
-        val threads = ManagementFactory.getThreadMXBean()
-        val start = threads.currentThreadCpuTime
-        for (path in paths) {
-            val targets = (path.reference as PsiPolyVariantReference)
-                .multiResolve(false)
-                .map { (it.element as RsNamedElement).name }
-            assertEquals(listOf(path.text), targets)
+        val ms = cpuTime {
+            for (path in paths) {
+                val targets = (path.reference as PsiPolyVariantReference)
+                    .multiResolve(false)
+                    .map { (it.element as RsNamedElement).name }
+                assertEquals(listOf(path.text), targets)
+            }
         }
-        val ms = (threads.currentThreadCpuTime - start) / 1_000_000
         assertTrue("too slow: $ms ms", ms < 5000)
     }
 

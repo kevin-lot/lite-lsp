@@ -1,7 +1,8 @@
 package me.kevinlot.lite.shell
 
 import com.intellij.psi.PsiFileFactory
-import java.lang.management.ManagementFactory
+import me.kevinlot.lite.core.LinearTime
+import me.kevinlot.lite.core.cpuTime
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -12,18 +13,17 @@ class ShSecurityTest : ShTestCase() {
     /** The parser must not read a command again for each `{`: the time would double every few braces. */
     @Test
     fun `nested braces parse in linear time`() {
-        val times = listOf(12, 16).associateWith { braces -> parseMillis("echo " + "{".repeat(braces) + "\n") }
-        assertTrue("CPU ms per number of braces: $times", times.values.all { it < 500 })
+        // Few braces: with the flaw, 24 of them would take minutes.
+        LinearTime(16, from = 12) { "echo " + "{".repeat(it) + "\n" }.check(::parseTime)
     }
 
     /** The CPU time of this thread to parse [code] as a shell script, in milliseconds. */
-    private fun parseMillis(code: String): Long {
-        val threads = ManagementFactory.getThreadMXBean()
-        val start = threads.currentThreadCpuTime
-        val file = PsiFileFactory
-            .getInstance(project)
-            .createFileFromText("a.sh", ShLanguage, code)
-        file.node.lastChildNode
-        return (threads.currentThreadCpuTime - start) / 1_000_000
+    private fun parseTime(code: String): Long {
+        return cpuTime {
+            val file = PsiFileFactory
+                .getInstance(project)
+                .createFileFromText("a.sh", ShLanguage, code)
+            file.node.lastChildNode
+        }
     }
 }

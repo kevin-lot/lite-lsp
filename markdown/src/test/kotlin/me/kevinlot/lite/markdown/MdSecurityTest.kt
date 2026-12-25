@@ -17,11 +17,12 @@ import com.intellij.util.ui.UIUtil
 import com.sun.net.httpserver.HttpServer
 import java.awt.Container
 import java.io.File
-import java.lang.management.ManagementFactory
 import java.net.InetSocketAddress
 import java.util.Collections
 import javax.swing.JEditorPane
 import javax.swing.event.HyperlinkEvent
+import me.kevinlot.lite.core.LinearTime
+import me.kevinlot.lite.core.cpuTime
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -113,12 +114,8 @@ class MdSecurityTest : BasePlatformTestCase() {
     /** Swing lays out a paragraph, or a nested list, in a time that grows with its square, on the UI thread. */
     @Test
     fun `a long paragraph or a deep list lays out in linear time`() {
-        val paragraph = "[a](b) ".repeat(10_000)
-        val longParagraph = "[a](b) ".repeat(20_000)
-        assertLinearTime(paragraph, longParagraph, ::layoutTime)
-        val list = deepList(300)
-        val deeperList = deepList(600)
-        assertLinearTime(list, deeperList, ::layoutTime)
+        LinearTime(20_000) { "[a](b) ".repeat(it) }.check(::layoutTime)
+        LinearTime(600, text = ::deepList).check(::layoutTime)
     }
 
     /** A long line of `>` or of domain parts must not overflow the stack of the task and autolink regexes. */
@@ -248,10 +245,8 @@ class MdSecurityTest : BasePlatformTestCase() {
     @Test
     fun `the html filter takes linear time on hostile input`() {
         val inputs = listOf("<!--", "<style>", "<a ", "<a b=\"", "<a b='c' ", "</", "<<", "<a\n", "<a \"")
-            .map { it.repeat(50_000 / it.length) }
         for (input in inputs) {
-            val half = input.take(input.length / 2)
-            assertLinearTime(half, input) { text -> cpuTime { val _ = MdHtmlFilter.clean(text, null) } }
+            LinearTime(50_000) { input.repeat(it / input.length) }.check { cpuTime { val _ = MdHtmlFilter.clean(it, null) } }
         }
     }
 
@@ -267,33 +262,10 @@ class MdSecurityTest : BasePlatformTestCase() {
         assertNull("80 million pixels are loaded in one page", images.get(second.toURI().toURL()))
     }
 
-    /**
-     * Fails when [time] grows faster than the length, from [small] to [large]. A ratio of two times, not a limit in ms: a busy machine
-     * makes both slower. The best of 3 runs, and 100 ms of margin for the short times.
-     */
-    private fun assertLinearTime(
-        small: String,
-        large: String,
-        time: (String) -> Long,
-    ) {
-        val smallTime = (1..3).minOf { time(small) }
-        val largeTime = (1..3).minOf { time(large) }
-        val limit = 1.5 * large.length / small.length * smallTime + 100
-        assertTrue("${large.take(8)}: $smallTime ms, then $largeTime ms for ${large.length} characters", largeTime < limit)
-    }
-
     private fun components(container: Container): List<String> {
         return container
             .components
             .flatMap { listOf(it.javaClass.name) + ((it as? Container)?.let(::components) ?: emptyList()) }
-    }
-
-    /** The CPU time of [action] on this thread, in ms. */
-    private fun cpuTime(action: () -> Unit): Long {
-        val threads = ManagementFactory.getThreadMXBean()
-        val start = threads.currentThreadCpuTime
-        action()
-        return (threads.currentThreadCpuTime - start) / 1_000_000
     }
 
     /** A list of [depth] levels, each one level deeper than the one before. */
