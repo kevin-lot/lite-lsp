@@ -22,13 +22,13 @@ import me.kevinlot.lite.core.LiteLexer
 
 /** [icon]: the platform icon of the kind of file, else a text file: a file type with no icon shifts its name in the tree. */
 open class FmtFileType(
-    val format: Format,
+    language: FmtLanguage,
     private val icon: Icon = AllIcons.FileTypes.Text,
-    secondary: Boolean = false,
 ) : LanguageFileType(
-    format.language,
-    secondary,
+    language,
 ) {
+    val format: Format = language.format
+
     override fun getDefaultExtension() = format.extension
 
     override fun getDescription() = "${format.displayName} file"
@@ -41,12 +41,11 @@ open class FmtFileType(
 }
 
 open class FmtLanguage(
-    id: FormatId,
-    private val display: String,
+    val format: Format,
 ) : Language(
-    "Lite$id",
+    "Lite${format.id}",
 ) {
-    override fun getDisplayName() = display
+    override fun getDisplayName() = format.displayName
 }
 
 /** Whitespace, then the first [Format.rules] that matches; else a word, else one character. */
@@ -168,7 +167,7 @@ open class FmtLexer(
     }
 }
 
-open class FmtParserDefinition(
+class FmtParserDefinition(
     private val format: Format,
 ) : ParserDefinition {
     override fun createElement(node: ASTNode): PsiElement = FmtWord(node)
@@ -185,8 +184,6 @@ open class FmtParserDefinition(
 
     /** None: names live in strings (`variable "region"`), and literal tokens are not offered for rename. */
     override fun getStringLiteralElements(): TokenSet = TokenSet.EMPTY
-
-    override fun getWhitespaceTokens(): TokenSet = TokenSet.WHITE_SPACE
 }
 
 class FmtElementType(

@@ -114,6 +114,8 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
   - The engine is at the root of the package: a rule-based lexer, and a generic linker of declarations and references.
   - Each format is one short declaration, in the sub-package of its family: `config`, `infra`, `build`, `template`,
     `diagram`, `spec`, `data`.
+    `Registrations.kt` gives the IDE three classes for each one: its extensions (`FmtExtensions`), its file type and
+    its language. IntelliJ ignores `factoryClass` on the extensions of a language: it needs a class by format.
   - `$ref` JSON pointers, in YAML, and in JSON with the JSON plugin.
   - With the XML/HTML plugin: the injection of HTML `<script>` and `<style>`, and the links of the IntelliJ plugin
     descriptors (classes, includes).

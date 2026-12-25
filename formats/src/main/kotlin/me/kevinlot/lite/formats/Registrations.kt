@@ -1,4 +1,4 @@
-// One line per extension point and format (the platform instantiates them by class name).
+// What the platform makes or finds by class name, for each format: its extensions, its file type and its language.
 
 package me.kevinlot.lite.formats
 
@@ -36,7 +36,8 @@ import me.kevinlot.lite.formats.template.Mustache
 import me.kevinlot.lite.formats.template.Sass
 import me.kevinlot.lite.formats.template.Scss
 
-val ALL_FILE_TYPES: List<FmtFileType> by lazy {
+/** The file type of each format, by the id of the format. Lazy: a file type needs its language, which needs its format. */
+val FMT_FILE_TYPES: Map<FormatId, FmtFileType> by lazy {
     listOf(
         TomlFileType,
         YamlFileType,
@@ -71,956 +72,412 @@ val ALL_FILE_TYPES: List<FmtFileType> by lazy {
         LogFileType,
         BnfFileType,
     )
+        .associateBy { it.format.id }
 }
 
-val FMT_LANGUAGES: Map<FormatId, FmtLanguage> by lazy {
-    listOf(
-        TomlLanguage,
-        YamlLanguage,
-        KdlLanguage,
-        IniLanguage,
-        EnvLanguage,
-        Json5Language,
-        CsvLanguage,
-        SqlLanguage,
-        HoconLanguage,
-        DockerfileLanguage,
-        CssLanguage,
-        ScssLanguage,
-        SassLanguage,
-        IgnoreLanguage,
-        MakeLanguage,
-        JustLanguage,
-        HclLanguage,
-        FishLanguage,
-        BrunoLanguage,
-        CodeownersLanguage,
-        D2Language,
-        GherkinLanguage,
-        HandlebarsLanguage,
-        JFlexLanguage,
-        JinjaLanguage,
-        MermaidLanguage,
-        MustacheLanguage,
-        PropertiesLanguage,
-        RegoLanguage,
-        ArbLanguage,
-        LogLanguage,
-        BnfLanguage,
-    )
-        .associateBy { FormatId(it.id.removePrefix("Lite")) }
-}
-
-/** The file type of each format (by format), for lookups by type. */
-val FMT_FILE_TYPES: Map<Format, FmtFileType> by lazy { ALL_FILE_TYPES.associateBy { it.format } }
-
-class ArbBraceMatcher : FmtBraceMatcher(
+class ArbExtensions : FmtExtensions(
     Arb,
 )
 
-class ArbFindUsagesProvider : FmtFindUsagesProvider(
-    Arb,
-)
-
-class ArbHighlighterFactory : FmtHighlighterFactory(
-    Arb,
-)
-
-class ArbParserDefinition : FmtParserDefinition(
-    Arb,
-)
-
-class BnfBraceMatcher : FmtBraceMatcher(
+class BnfExtensions : FmtExtensions(
     Bnf,
 )
 
-class BnfCommenter : FmtCommenter(
-    Bnf,
-)
-
-class BnfFindUsagesProvider : FmtFindUsagesProvider(
-    Bnf,
-)
-
-class BnfHighlighterFactory : FmtHighlighterFactory(
-    Bnf,
-)
-
-class BnfParserDefinition : FmtParserDefinition(
-    Bnf,
-)
-
-class BrunoBraceMatcher : FmtBraceMatcher(
+class BrunoExtensions : FmtExtensions(
     Bruno,
 )
 
-class BrunoCommenter : FmtCommenter(
-    Bruno,
-)
-
-class BrunoFindUsagesProvider : FmtFindUsagesProvider(
-    Bruno,
-)
-
-class BrunoHighlighterFactory : FmtHighlighterFactory(
-    Bruno,
-)
-
-class BrunoParserDefinition : FmtParserDefinition(
-    Bruno,
-)
-
-class CodeownersBraceMatcher : FmtBraceMatcher(
+class CodeownersExtensions : FmtExtensions(
     Codeowners,
 )
 
-class CodeownersCommenter : FmtCommenter(
-    Codeowners,
-)
-
-class CodeownersFindUsagesProvider : FmtFindUsagesProvider(
-    Codeowners,
-)
-
-class CodeownersHighlighterFactory : FmtHighlighterFactory(
-    Codeowners,
-)
-
-class CodeownersParserDefinition : FmtParserDefinition(
-    Codeowners,
-)
-
-class CssBraceMatcher : FmtBraceMatcher(
+class CssExtensions : FmtExtensions(
     Css,
 )
 
-class CssCommenter : FmtCommenter(
-    Css,
-)
-
-class CssFindUsagesProvider : FmtFindUsagesProvider(
-    Css,
-)
-
-class CssHighlighterFactory : FmtHighlighterFactory(
-    Css,
-)
-
-class CssParserDefinition : FmtParserDefinition(
-    Css,
-)
-
-class CsvBraceMatcher : FmtBraceMatcher(
+class CsvExtensions : FmtExtensions(
     Csv,
 )
 
-class CsvCommenter : FmtCommenter(
-    Csv,
-)
-
-class CsvHighlighterFactory : FmtHighlighterFactory(
-    Csv,
-)
-
-class CsvParserDefinition : FmtParserDefinition(
-    Csv,
-)
-
-class D2BraceMatcher : FmtBraceMatcher(
+class D2Extensions : FmtExtensions(
     D2,
 )
 
-class D2Commenter : FmtCommenter(
-    D2,
-)
-
-class D2FindUsagesProvider : FmtFindUsagesProvider(
-    D2,
-)
-
-class D2HighlighterFactory : FmtHighlighterFactory(
-    D2,
-)
-
-class D2ParserDefinition : FmtParserDefinition(
-    D2,
-)
-
-class DockerfileBraceMatcher : FmtBraceMatcher(
+class DockerfileExtensions : FmtExtensions(
     Dockerfile,
 )
 
-class DockerfileCommenter : FmtCommenter(
-    Dockerfile,
-)
-
-class DockerfileFindUsagesProvider : FmtFindUsagesProvider(
-    Dockerfile,
-)
-
-class DockerfileHighlighterFactory : FmtHighlighterFactory(
-    Dockerfile,
-)
-
-class DockerfileParserDefinition : FmtParserDefinition(
-    Dockerfile,
-)
-
-class EnvBraceMatcher : FmtBraceMatcher(
+class EnvExtensions : FmtExtensions(
     Env,
 )
 
-class EnvCommenter : FmtCommenter(
-    Env,
-)
-
-class EnvFindUsagesProvider : FmtFindUsagesProvider(
-    Env,
-)
-
-class EnvHighlighterFactory : FmtHighlighterFactory(
-    Env,
-)
-
-class EnvParserDefinition : FmtParserDefinition(
-    Env,
-)
-
-class FishBraceMatcher : FmtBraceMatcher(
+class FishExtensions : FmtExtensions(
     Fish,
 )
 
-class FishCommenter : FmtCommenter(
-    Fish,
-)
-
-class FishFindUsagesProvider : FmtFindUsagesProvider(
-    Fish,
-)
-
-class FishHighlighterFactory : FmtHighlighterFactory(
-    Fish,
-)
-
-class FishParserDefinition : FmtParserDefinition(
-    Fish,
-)
-
-class GherkinBraceMatcher : FmtBraceMatcher(
+class GherkinExtensions : FmtExtensions(
     Gherkin,
 )
 
-class GherkinCommenter : FmtCommenter(
-    Gherkin,
-)
-
-class GherkinFindUsagesProvider : FmtFindUsagesProvider(
-    Gherkin,
-)
-
-class GherkinHighlighterFactory : FmtHighlighterFactory(
-    Gherkin,
-)
-
-class GherkinParserDefinition : FmtParserDefinition(
-    Gherkin,
-)
-
-class HandlebarsBraceMatcher : FmtBraceMatcher(
+class HandlebarsExtensions : FmtExtensions(
     Handlebars,
 )
 
-class HandlebarsCommenter : FmtCommenter(
-    Handlebars,
-)
-
-class HandlebarsFindUsagesProvider : FmtFindUsagesProvider(
-    Handlebars,
-)
-
-class HandlebarsHighlighterFactory : FmtHighlighterFactory(
-    Handlebars,
-)
-
-class HandlebarsParserDefinition : FmtParserDefinition(
-    Handlebars,
-)
-
-class HclBraceMatcher : FmtBraceMatcher(
+class HclExtensions : FmtExtensions(
     Hcl,
 )
 
-class HclCommenter : FmtCommenter(
-    Hcl,
-)
-
-class HclFindUsagesProvider : FmtFindUsagesProvider(
-    Hcl,
-)
-
-class HclHighlighterFactory : FmtHighlighterFactory(
-    Hcl,
-)
-
-class HclParserDefinition : FmtParserDefinition(
-    Hcl,
-)
-
-class HoconBraceMatcher : FmtBraceMatcher(
+class HoconExtensions : FmtExtensions(
     Hocon,
 )
 
-class HoconCommenter : FmtCommenter(
-    Hocon,
-)
-
-class HoconFindUsagesProvider : FmtFindUsagesProvider(
-    Hocon,
-)
-
-class HoconHighlighterFactory : FmtHighlighterFactory(
-    Hocon,
-)
-
-class HoconParserDefinition : FmtParserDefinition(
-    Hocon,
-)
-
-class IgnoreBraceMatcher : FmtBraceMatcher(
+class IgnoreExtensions : FmtExtensions(
     Ignore,
 )
 
-class IgnoreCommenter : FmtCommenter(
-    Ignore,
-)
-
-class IgnoreFindUsagesProvider : FmtFindUsagesProvider(
-    Ignore,
-)
-
-class IgnoreHighlighterFactory : FmtHighlighterFactory(
-    Ignore,
-)
-
-class IgnoreParserDefinition : FmtParserDefinition(
-    Ignore,
-)
-
-class IniBraceMatcher : FmtBraceMatcher(
+class IniExtensions : FmtExtensions(
     Ini,
 )
 
-class IniCommenter : FmtCommenter(
-    Ini,
-)
-
-class IniHighlighterFactory : FmtHighlighterFactory(
-    Ini,
-)
-
-class IniParserDefinition : FmtParserDefinition(
-    Ini,
-)
-
-class JFlexBraceMatcher : FmtBraceMatcher(
+class JFlexExtensions : FmtExtensions(
     JFlex,
 )
 
-class JFlexCommenter : FmtCommenter(
-    JFlex,
-)
-
-class JFlexFindUsagesProvider : FmtFindUsagesProvider(
-    JFlex,
-)
-
-class JFlexHighlighterFactory : FmtHighlighterFactory(
-    JFlex,
-)
-
-class JFlexParserDefinition : FmtParserDefinition(
-    JFlex,
-)
-
-class JinjaBraceMatcher : FmtBraceMatcher(
+class JinjaExtensions : FmtExtensions(
     Jinja,
 )
 
-class JinjaCommenter : FmtCommenter(
-    Jinja,
-)
-
-class JinjaFindUsagesProvider : FmtFindUsagesProvider(
-    Jinja,
-)
-
-class JinjaParserDefinition : FmtParserDefinition(
-    Jinja,
-)
-
-class Json5BraceMatcher : FmtBraceMatcher(
+class Json5Extensions : FmtExtensions(
     Json5,
 )
 
-class Json5Commenter : FmtCommenter(
-    Json5,
-)
-
-class Json5HighlighterFactory : FmtHighlighterFactory(
-    Json5,
-)
-
-class Json5ParserDefinition : FmtParserDefinition(
-    Json5,
-)
-
-class JustBraceMatcher : FmtBraceMatcher(
+class JustExtensions : FmtExtensions(
     Just,
 )
 
-class JustCommenter : FmtCommenter(
-    Just,
-)
-
-class JustFindUsagesProvider : FmtFindUsagesProvider(
-    Just,
-)
-
-class JustHighlighterFactory : FmtHighlighterFactory(
-    Just,
-)
-
-class JustParserDefinition : FmtParserDefinition(
-    Just,
-)
-
-class KdlBraceMatcher : FmtBraceMatcher(
+class KdlExtensions : FmtExtensions(
     Kdl,
 )
 
-class KdlCommenter : FmtCommenter(
-    Kdl,
-)
-
-class KdlHighlighterFactory : FmtHighlighterFactory(
-    Kdl,
-)
-
-class KdlParserDefinition : FmtParserDefinition(
-    Kdl,
-)
-
-class LogHighlighterFactory : FmtHighlighterFactory(
+class LogExtensions : FmtExtensions(
     Log,
 )
 
-class LogParserDefinition : FmtParserDefinition(
-    Log,
-)
-
-class MakeBraceMatcher : FmtBraceMatcher(
+class MakeExtensions : FmtExtensions(
     Make,
 )
 
-class MakeCommenter : FmtCommenter(
-    Make,
-)
-
-class MakeFindUsagesProvider : FmtFindUsagesProvider(
-    Make,
-)
-
-class MakeHighlighterFactory : FmtHighlighterFactory(
-    Make,
-)
-
-class MakeParserDefinition : FmtParserDefinition(
-    Make,
-)
-
-class MermaidBraceMatcher : FmtBraceMatcher(
+class MermaidExtensions : FmtExtensions(
     Mermaid,
 )
 
-class MermaidCommenter : FmtCommenter(
-    Mermaid,
-)
-
-class MermaidFindUsagesProvider : FmtFindUsagesProvider(
-    Mermaid,
-)
-
-class MermaidHighlighterFactory : FmtHighlighterFactory(
-    Mermaid,
-)
-
-class MermaidParserDefinition : FmtParserDefinition(
-    Mermaid,
-)
-
-class MustacheBraceMatcher : FmtBraceMatcher(
+class MustacheExtensions : FmtExtensions(
     Mustache,
 )
 
-class MustacheCommenter : FmtCommenter(
-    Mustache,
-)
-
-class MustacheFindUsagesProvider : FmtFindUsagesProvider(
-    Mustache,
-)
-
-class MustacheHighlighterFactory : FmtHighlighterFactory(
-    Mustache,
-)
-
-class MustacheParserDefinition : FmtParserDefinition(
-    Mustache,
-)
-
-class PropertiesBraceMatcher : FmtBraceMatcher(
+class PropertiesExtensions : FmtExtensions(
     Properties,
 )
 
-class PropertiesCommenter : FmtCommenter(
-    Properties,
-)
-
-class PropertiesFindUsagesProvider : FmtFindUsagesProvider(
-    Properties,
-)
-
-class PropertiesHighlighterFactory : FmtHighlighterFactory(
-    Properties,
-)
-
-class PropertiesParserDefinition : FmtParserDefinition(
-    Properties,
-)
-
-class RegoBraceMatcher : FmtBraceMatcher(
+class RegoExtensions : FmtExtensions(
     Rego,
 )
 
-class RegoCommenter : FmtCommenter(
-    Rego,
-)
-
-class RegoFindUsagesProvider : FmtFindUsagesProvider(
-    Rego,
-)
-
-class RegoHighlighterFactory : FmtHighlighterFactory(
-    Rego,
-)
-
-class RegoParserDefinition : FmtParserDefinition(
-    Rego,
-)
-
-class SassBraceMatcher : FmtBraceMatcher(
+class SassExtensions : FmtExtensions(
     Sass,
 )
 
-class SassCommenter : FmtCommenter(
-    Sass,
-)
-
-class SassFindUsagesProvider : FmtFindUsagesProvider(
-    Sass,
-)
-
-class SassHighlighterFactory : FmtHighlighterFactory(
-    Sass,
-)
-
-class SassParserDefinition : FmtParserDefinition(
-    Sass,
-)
-
-class ScssBraceMatcher : FmtBraceMatcher(
+class ScssExtensions : FmtExtensions(
     Scss,
 )
 
-class ScssCommenter : FmtCommenter(
-    Scss,
-)
-
-class ScssFindUsagesProvider : FmtFindUsagesProvider(
-    Scss,
-)
-
-class ScssHighlighterFactory : FmtHighlighterFactory(
-    Scss,
-)
-
-class ScssParserDefinition : FmtParserDefinition(
-    Scss,
-)
-
-class SqlBraceMatcher : FmtBraceMatcher(
+class SqlExtensions : FmtExtensions(
     Sql,
 )
 
-class SqlCommenter : FmtCommenter(
-    Sql,
-)
-
-class SqlHighlighterFactory : FmtHighlighterFactory(
-    Sql,
-)
-
-class SqlParserDefinition : FmtParserDefinition(
-    Sql,
-)
-
-class TomlBraceMatcher : FmtBraceMatcher(
+class TomlExtensions : FmtExtensions(
     Toml,
 )
 
-class TomlCommenter : FmtCommenter(
-    Toml,
-)
-
-class TomlFindUsagesProvider : FmtFindUsagesProvider(
-    Toml,
-)
-
-class TomlHighlighterFactory : FmtHighlighterFactory(
-    Toml,
-)
-
-class TomlParserDefinition : FmtParserDefinition(
-    Toml,
-)
-
-class YamlBraceMatcher : FmtBraceMatcher(
-    Yaml,
-)
-
-class YamlCommenter : FmtCommenter(
-    Yaml,
-)
-
-class YamlFindUsagesProvider : FmtFindUsagesProvider(
-    Yaml,
-)
-
-class YamlHighlighterFactory : FmtHighlighterFactory(
-    Yaml,
-)
-
-class YamlParserDefinition : FmtParserDefinition(
+class YamlExtensions : FmtExtensions(
     Yaml,
 )
 
 object ArbFileType : FmtFileType(
-    Arb,
+    ArbLanguage,
     AllIcons.FileTypes.Json,
 )
 
 object ArbLanguage : FmtLanguage(
-    FormatId("Arb"),
-    "ARB",
+    Arb,
 )
 
 object BnfFileType : FmtFileType(
-    Bnf,
+    BnfLanguage,
 )
 
 object BnfLanguage : FmtLanguage(
-    FormatId("Bnf"),
-    "Grammar-Kit BNF",
+    Bnf,
 )
 
 object BrunoFileType : FmtFileType(
-    Bruno,
+    BrunoLanguage,
     AllIcons.FileTypes.Http,
 )
 
 object BrunoLanguage : FmtLanguage(
-    FormatId("Bruno"),
-    "Bruno",
+    Bruno,
 )
 
 object CodeownersFileType : FmtFileType(
-    Codeowners,
+    CodeownersLanguage,
     AllIcons.FileTypes.Config,
 )
 
 object CodeownersLanguage : FmtLanguage(
-    FormatId("Codeowners"),
-    "CODEOWNERS",
+    Codeowners,
 )
 
 object CssFileType : FmtFileType(
-    Css,
+    CssLanguage,
     AllIcons.FileTypes.Css,
 )
 
 object CssLanguage : FmtLanguage(
-    FormatId("Css"),
-    "CSS",
+    Css,
 )
 
 object CsvFileType : FmtFileType(
-    Csv,
+    CsvLanguage,
     AllIcons.FileTypes.Csv,
 )
 
 object CsvLanguage : FmtLanguage(
-    FormatId("Csv"),
-    "CSV",
+    Csv,
 )
 
 object D2FileType : FmtFileType(
-    D2,
+    D2Language,
     AllIcons.FileTypes.Diagram,
 )
 
 object D2Language : FmtLanguage(
-    FormatId("D2"),
-    "D2",
+    D2,
 )
 
 object DockerfileFileType : FmtFileType(
-    Dockerfile,
+    DockerfileLanguage,
     AllIcons.FileTypes.Docker,
 )
 
 object DockerfileLanguage : FmtLanguage(
-    FormatId("Dockerfile"),
-    "Dockerfile",
+    Dockerfile,
 )
 
 object EnvFileType : FmtFileType(
-    Env,
+    EnvLanguage,
     AllIcons.FileTypes.Config,
 )
 
 object EnvLanguage : FmtLanguage(
-    FormatId("Env"),
-    "Dotenv",
+    Env,
 )
 
 object FishFileType : FmtFileType(
-    Fish,
+    FishLanguage,
 )
 
 object FishLanguage : FmtLanguage(
-    FormatId("Fish"),
-    "fish",
+    Fish,
 )
 
 object GherkinFileType : FmtFileType(
-    Gherkin,
+    GherkinLanguage,
 )
 
 object GherkinLanguage : FmtLanguage(
-    FormatId("Gherkin"),
-    "Gherkin",
+    Gherkin,
 )
 
 object HandlebarsFileType : FmtFileType(
-    Handlebars,
+    HandlebarsLanguage,
     AllIcons.FileTypes.Html,
 )
 
 object HandlebarsLanguage : FmtLanguage(
-    FormatId("Handlebars"),
-    "Handlebars",
+    Handlebars,
 )
 
 object HclFileType : FmtFileType(
-    Hcl,
+    HclLanguage,
     AllIcons.FileTypes.Terraform,
 )
 
 object HclLanguage : FmtLanguage(
-    FormatId("Hcl"),
-    "HCL",
+    Hcl,
 )
 
 object HoconFileType : FmtFileType(
-    Hocon,
+    HoconLanguage,
     AllIcons.FileTypes.Config,
 )
 
 object HoconLanguage : FmtLanguage(
-    FormatId("Hocon"),
-    "HOCON",
+    Hocon,
 )
 
 object IgnoreFileType : FmtFileType(
-    Ignore,
+    IgnoreLanguage,
     AllIcons.FileTypes.Gitignore,
 )
 
 object IgnoreLanguage : FmtLanguage(
-    FormatId("Ignore"),
-    "Ignore",
+    Ignore,
 )
 
 object IniFileType : FmtFileType(
-    Ini,
+    IniLanguage,
     AllIcons.FileTypes.Config,
 )
 
 object IniLanguage : FmtLanguage(
-    FormatId("Ini"),
-    "INI",
+    Ini,
 )
 
 object JFlexFileType : FmtFileType(
-    JFlex,
+    JFlexLanguage,
 )
 
 object JFlexLanguage : FmtLanguage(
-    FormatId("JFlex"),
-    "JFlex",
+    JFlex,
 )
 
 object JinjaFileType : FmtFileType(
-    Jinja,
+    JinjaLanguage,
 )
 
 object JinjaLanguage : FmtLanguage(
-    FormatId("Jinja"),
-    "Jinja2",
+    Jinja,
 )
 
 object Json5FileType : FmtFileType(
-    Json5,
+    Json5Language,
     AllIcons.FileTypes.Json,
 )
 
 object Json5Language : FmtLanguage(
-    FormatId("Json5"),
-    "JSON5",
+    Json5,
 )
 
 object JustFileType : FmtFileType(
-    Just,
+    JustLanguage,
 )
 
 object JustLanguage : FmtLanguage(
-    FormatId("Just"),
-    "Just",
+    Just,
 )
 
 object KdlFileType : FmtFileType(
-    Kdl,
+    KdlLanguage,
     AllIcons.FileTypes.Config,
 )
 
 object KdlLanguage : FmtLanguage(
-    FormatId("Kdl"),
-    "KDL",
+    Kdl,
 )
 
 object LogFileType : FmtFileType(
-    Log,
+    LogLanguage,
 )
 
 object LogLanguage : FmtLanguage(
-    FormatId("Log"),
-    "Log",
+    Log,
 )
 
 object MakeFileType : FmtFileType(
-    Make,
+    MakeLanguage,
 )
 
 object MakeLanguage : FmtLanguage(
-    FormatId("Make"),
-    "Makefile",
+    Make,
 )
 
 object MermaidFileType : FmtFileType(
-    Mermaid,
+    MermaidLanguage,
     AllIcons.FileTypes.Diagram,
 )
 
 object MermaidLanguage : FmtLanguage(
-    FormatId("Mermaid"),
-    "Mermaid",
+    Mermaid,
 )
 
 object MustacheFileType : FmtFileType(
-    Mustache,
+    MustacheLanguage,
     AllIcons.FileTypes.Html,
 )
 
 object MustacheLanguage : FmtLanguage(
-    FormatId("Mustache"),
-    "Mustache",
+    Mustache,
 )
 
 object PropertiesFileType : FmtFileType(
-    Properties,
+    PropertiesLanguage,
     AllIcons.FileTypes.Properties,
 )
 
 object PropertiesLanguage : FmtLanguage(
-    FormatId("Properties"),
-    "Properties",
+    Properties,
 )
 
 object RegoFileType : FmtFileType(
-    Rego,
+    RegoLanguage,
 )
 
 object RegoLanguage : FmtLanguage(
-    FormatId("Rego"),
-    "Rego",
+    Rego,
 )
 
 object SassFileType : FmtFileType(
-    Sass,
+    SassLanguage,
     AllIcons.FileTypes.Css,
 )
 
 object SassLanguage : FmtLanguage(
-    FormatId("Sass"),
-    "Sass",
+    Sass,
 )
 
 object ScssFileType : FmtFileType(
-    Scss,
+    ScssLanguage,
     AllIcons.FileTypes.Css,
 )
 
 object ScssLanguage : FmtLanguage(
-    FormatId("Scss"),
-    "SCSS",
+    Scss,
 )
 
 object SqlFileType : FmtFileType(
-    Sql,
+    SqlLanguage,
     AllIcons.FileTypes.Sql,
 )
 
 object SqlLanguage : FmtLanguage(
-    FormatId("Sql"),
-    "SQL",
+    Sql,
 )
 
 object TomlFileType : FmtFileType(
-    Toml,
+    TomlLanguage,
     AllIcons.FileTypes.Toml,
 )
 
 object TomlLanguage : FmtLanguage(
-    FormatId("Toml"),
-    "TOML",
+    Toml,
 )
 
 object YamlFileType : FmtFileType(
-    Yaml,
+    YamlLanguage,
     AllIcons.FileTypes.Yaml,
 )
 
 object YamlLanguage : FmtLanguage(
-    FormatId("Yaml"),
-    "YAML",
+    Yaml,
 )

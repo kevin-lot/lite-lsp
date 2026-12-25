@@ -61,7 +61,9 @@ abstract class Format(
     open val scripts: ScriptRules? = null
 
     /** The platform keys languages by class: each format has its own (see Registrations.kt). */
-    val language: Language by lazy { FMT_LANGUAGES.getValue(id) }
+    val language: Language by lazy { fileType.language }
+
+    val fileType: FmtFileType by lazy { FMT_FILE_TYPES.getValue(id) }
 
     val tokens: Map<Cat, IElementType> by lazy { Cat.entries.associateWith { FmtToken(it, language) } }
 
@@ -248,9 +250,8 @@ object Fmt {
                 project,
                 key,
                 {
-                    val fileType = FMT_FILE_TYPES.getValue(format)
                     val scope = GlobalSearchScope.projectScope(project)
-                    val files = FileTypeIndex.getFiles(fileType, scope)
+                    val files = FileTypeIndex.getFiles(format.fileType, scope)
                     val capped = files
                         .sortedBy { it.path }
                         .take(MAX_PROJECT_FILES)
