@@ -110,6 +110,12 @@ class RsInheritanceTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `implementations in a cycle of types`() {
+        val file = myFixture.configureByText("a.rs", "trait A: B {}\ntrait B: A {}")
+        assertEquals(listOf("trait B: A"), implementations(file.named("A")))
+    }
+
+    @Test
     fun `implementations of a default function`() {
         val name = setup().named("name")
         assertEquals(listOf("impl<T> crate::api::Shape for Wrap<T> where T: Shape, :: fn name(&self) -> u8"), memberImplementations(name))

@@ -49,6 +49,12 @@ class TsInheritanceTest : TsTestCase() {
         .trimIndent()
 
     @Test
+    fun `a member in a cycle of types does not override itself`() {
+        val file = myFixture.configureByText("a.ts", "class A extends B {\n  run() {}\n}\nclass B extends A {}\n")
+        assertNull(file.member("A", "run").reference?.resolve())
+    }
+
+    @Test
     fun `a name that overrides nothing has no reference`() {
         setup()
         val file = implFile()
@@ -78,6 +84,12 @@ class TsInheritanceTest : TsTestCase() {
             .moveToOffset(myFixture.file.text.indexOf("evict") + 1)
         val targets = GotoDeclarationAction.findAllTargetElements(project, myFixture.editor, myFixture.caretOffset)
         assertEquals(listOf("CachedRepo.evict"), targets.map(::label))
+    }
+
+    @Test
+    fun `implementations in a cycle of types`() {
+        val file = myFixture.configureByText("a.ts", "class A extends B {\n  run() {}\n}\nclass B extends A {}\n")
+        assertEquals(listOf("A", "B"), implementations(file.type("A")))
     }
 
     @Test

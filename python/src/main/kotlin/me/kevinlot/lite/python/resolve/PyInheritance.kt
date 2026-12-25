@@ -2,7 +2,6 @@ package me.kevinlot.lite.python.resolve
 
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.SearchScope
-import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LiteHierarchy
 import me.kevinlot.lite.core.LiteImplementationSearcher
@@ -47,18 +46,9 @@ object PyInheritance : LiteHierarchy {
         scope: SearchScope,
     ): List<PyClass> {
         if (type !is PyClass) return emptyList()
-        val found = LinkedHashSet<PyClass>()
-        val queue = ArrayDeque(listOf(type))
-        while (queue.isNotEmpty()) {
-            val base = queue.removeFirst()
-            val direct = ReferencesSearch
-                .search(base, scope)
-                .findAll()
-                .map { it.element }
-                .flatMap { listOfNotNull(inheritorAt(it)) + aliased(it, base) }
-            queue += direct.filter(found::add)
-        }
-        return found.toList()
+        return LiteHierarchy
+            .reachable(type) { base -> LiteHierarchy.users(base, scope).flatMap { listOfNotNull(inheritorAt(it)) + aliased(it, base) } }
+            .toList()
     }
 
     override fun isMember(element: PsiElement): Boolean = ownerOf(element) != null && !isDunder((element as PyNamedDecl).name)
@@ -66,7 +56,8 @@ object PyInheritance : LiteHierarchy {
     override fun overridden(member: PsiElement): List<PsiElement> {
         if (!isMember(member)) return emptyList()
         val name = (member as PyNamedDecl).name ?: return emptyList()
-        return inherited(ownerOf(member), name, HashSet()).distinct()
+        val owner = ownerOf(member) ?: return emptyList()
+        return LiteHierarchy.nearest(owner, ::bases) { declared(it, name) }
     }
 
     override fun overriders(
@@ -100,10 +91,9 @@ object PyInheritance : LiteHierarchy {
 
     private fun baseReference(base: PsiElement): PyReferenceExpr? = base as? PyReferenceExpr ?: base.firstChild as? PyReferenceExpr
 
-    private fun bases(cls: PyClass?): List<PyClass> {
+    private fun bases(cls: PyClass): List<PyClass> {
         return cls
-            ?.superClassExpressions
-            .orEmpty()
+            .superClassExpressions
             .mapNotNull(::baseReference)
             .flatMap { PyResolver.resolve(it) }
             .filterIsInstance<PyClass>()
@@ -113,12 +103,6 @@ object PyInheritance : LiteHierarchy {
         cls: PyClass,
         name: String,
     ): List<PyNamedDecl> = PyScopes.named(cls, name).filter { it is PyFunction || it is PyTarget }.filterIsInstance<PyNamedDecl>()
-
-    private fun inherited(
-        owner: PyClass?,
-        name: String,
-        seen: MutableSet<PyClass>,
-    ): List<PsiElement> = bases(owner).filter(seen::add).flatMap { base -> declared(base, name).ifEmpty { inherited(base, name, seen) } }
 
     /** The class naming [ref] among its bases (`A`, `pkg.A`, `A[int]`), not as a type argument or a keyword argument. */
     private fun inheritorAt(ref: PsiElement): PyClass? {

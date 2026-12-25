@@ -3,7 +3,6 @@ package me.kevinlot.lite.typescript.resolve
 import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.SearchScope
-import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.CachedValue
 import me.kevinlot.lite.core.LiteCache
@@ -52,18 +51,9 @@ object TsInheritance : LiteHierarchy {
         scope: SearchScope,
     ): List<TsNamedDecl> {
         if (type !is TsClass) return emptyList()
-        val found = LinkedHashSet<TsNamedDecl>()
-        val queue = ArrayDeque(listOf(type))
-        while (queue.isNotEmpty()) {
-            val direct = ReferencesSearch
-                .search(queue.removeFirst(), scope)
-                .findAll()
-                .mapNotNull { inheritorAt(it.element) }
-            queue += direct
-                .filter(found::add)
-                .filterIsInstance<TsClass>()
-        }
-        return found.toList()
+        return LiteHierarchy
+            .reachable<TsNamedDecl>(type) { next -> if (next is TsClass) direct(next, scope) else emptyList() }
+            .toList()
     }
 
     override fun isMember(element: PsiElement): Boolean {
@@ -74,7 +64,11 @@ object TsInheritance : LiteHierarchy {
 
     override fun overridden(member: PsiElement): List<PsiElement> {
         if (member !is TsNamedDecl || !isMember(member)) return emptyList()
-        return LiteCache.cached(member, OVERRIDDEN, TsLibraryOracle) { inherited(ownerOf(member), member, HashSet()).distinct() }
+        return LiteCache.cached(member, OVERRIDDEN, TsLibraryOracle) {
+            ownerOf(member)
+                ?.let { owner -> LiteHierarchy.nearest(owner, ::supertypes) { type -> members(type).filter { matches(it, member) } } }
+                .orEmpty()
+        }
     }
 
     override fun overriders(
@@ -88,15 +82,10 @@ object TsInheritance : LiteHierarchy {
             .filter { matches(it, member) }
     }
 
-    private fun inherited(
-        owner: TsNamedDecl?,
-        member: TsNamedDecl,
-        seen: MutableSet<PsiElement>,
-    ): List<PsiElement> {
-        return supertypes(owner)
-            .filter(seen::add)
-            .flatMap { type -> members(type).filter { matches(it, member) }.ifEmpty { inherited(type, member, seen) } }
-    }
+    private fun direct(
+        type: TsClass,
+        scope: SearchScope,
+    ): List<TsNamedDecl> = LiteHierarchy.users(type, scope).mapNotNull(::inheritorAt)
 
     /** The class or variable whose supertype clause or annotation is the type named by [ref] (not a type argument of it). */
     private fun inheritorAt(ref: PsiElement): TsNamedDecl? {
@@ -136,7 +125,7 @@ object TsInheritance : LiteHierarchy {
         return (holder.parent as? TsNamedDecl)?.takeIf { it.type == E.VARIABLE && it.typeNode != null && literalOf(it) == holder }
     }
 
-    private fun supertypes(owner: TsNamedDecl?): List<TsClass> {
+    private fun supertypes(owner: TsNamedDecl): List<TsClass> {
         val types = when (owner) {
             is TsClass -> {
                 (
@@ -144,7 +133,7 @@ object TsInheritance : LiteHierarchy {
                     + owner.child(E.IMPLEMENTS_CLAUSE)?.children.orEmpty().map { TsTypes.tyOf(it, emptyMap()) }
                 )
             }
-            else -> listOfNotNull(owner?.typeNode?.let { TsTypes.tyOf(it, emptyMap()) })
+            else -> listOfNotNull(owner.typeNode?.let { TsTypes.tyOf(it, emptyMap()) })
         }
         return types.mapNotNull { (it as? TsTy.Inst)?.decl as? TsClass }
     }

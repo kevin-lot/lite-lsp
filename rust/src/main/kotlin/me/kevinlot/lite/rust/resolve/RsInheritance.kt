@@ -3,7 +3,6 @@ package me.kevinlot.lite.rust.resolve
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.PsiSearchScopeUtil
 import com.intellij.psi.search.SearchScope
-import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteHierarchy
 import me.kevinlot.lite.core.LiteImplementationSearcher
@@ -78,7 +77,7 @@ object RsInheritance : LiteHierarchy {
     private fun direct(
         trait: PsiElement,
         scope: SearchScope,
-    ): List<PsiElement> = ReferencesSearch.search(trait, scope).findAll().mapNotNull { inheritorAt(it.element) }.distinct()
+    ): List<PsiElement> = LiteHierarchy.users(trait, scope).mapNotNull(::inheritorAt).distinct()
 
     /** The `impl Trait for X` or `trait B: Trait` whose trait position holds [ref] (not a type argument, not a bound of a parameter). */
     private fun inheritorAt(ref: PsiElement): PsiElement? {
@@ -107,18 +106,17 @@ object RsInheritance : LiteHierarchy {
             ?.takeIf { it.isA(T.TRAIT_ITEM) || it.isA(T.IMPL_ITEM) }
     }
 
+    private fun subTraits(
+        item: PsiElement,
+        scope: SearchScope,
+    ): List<PsiElement> = if (item.isA(T.TRAIT_ITEM)) direct(item, scope).filter { it.isA(T.TRAIT_ITEM) } else emptyList()
+
     private fun traitInheritors(
         trait: PsiElement,
         scope: SearchScope,
     ): List<PsiElement> {
-        val inheritors = direct(trait, scope)
-        val found = LinkedHashSet(inheritors)
-        val subTraits = found.filter { it.isA(T.TRAIT_ITEM) }
-        val queue = ArrayDeque(subTraits)
-        while (queue.isNotEmpty()) {
-            val next = queue.removeFirst()
-            queue += direct(next, scope).filter { it.isA(T.TRAIT_ITEM) && found.add(it) }
-        }
-        return found.filter { it != trait }
+        return LiteHierarchy
+            .reachable(trait) { next -> if (next == trait) direct(trait, scope) else subTraits(next, scope) }
+            .filter { it != trait }
     }
 }

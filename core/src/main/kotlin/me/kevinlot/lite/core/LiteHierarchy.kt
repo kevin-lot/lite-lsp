@@ -9,6 +9,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.search.SearchScope
 import com.intellij.psi.search.searches.DefinitionsScopedSearch
+import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.refactoring.rename.RenamePsiElementProcessor
 import com.intellij.util.Processor
 
@@ -22,6 +23,39 @@ interface LiteHierarchy {
             val index = ProjectFileIndex.getInstance(element.project)
             return index.isInContent(file) && !index.isInLibrary(file)
         }
+
+        /** The members that [declared] gives in the nearest [supertypes] of [type]: a branch stops at the first type that has one. */
+        fun <T : PsiElement, M : PsiElement> nearest(
+            type: T,
+            supertypes: (T) -> List<T>,
+            declared: (T) -> List<M>,
+        ): List<M> {
+            val seen = hashSetOf(type)
+
+            fun above(current: T): List<M> {
+                return supertypes(current)
+                    .filter(seen::add)
+                    .flatMap { parent -> declared(parent).ifEmpty { above(parent) } }
+            }
+            return above(type).distinct()
+        }
+
+        /** All that [step] reaches from [start], the nearest first, each one once. */
+        fun <T : PsiElement> reachable(
+            start: T,
+            step: (T) -> List<T>,
+        ): Set<T> {
+            val found = LinkedHashSet<T>()
+            val queue = ArrayDeque(listOf(start))
+            while (queue.isNotEmpty()) queue += step(queue.removeFirst()).filter(found::add)
+            return found
+        }
+
+        /** The elements of [scope] that refer to [element]. */
+        fun users(
+            element: PsiElement,
+            scope: SearchScope,
+        ): List<PsiElement> = ReferencesSearch.search(element, scope).findAll().map { it.element }
     }
 
     /** Types that extend or implement [type], directly or not. */

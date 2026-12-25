@@ -93,6 +93,12 @@ class PyInheritanceTest : PyTestCase() {
         .trimIndent() + "\n"
 
     @Test
+    fun `a member in a cycle of types does not override itself`() {
+        val file = myFixture.configureByText("a.py", "class A(B):\n    def run(self): pass\nclass B(A): pass\n")
+        assertNull(file.named("run").reference?.resolve())
+    }
+
+    @Test
     fun `click on an override goes to the base member`() {
         myFixture.configureByText("a.py", "class A:\n    def run(self): pass\nclass B(A):\n    def ru<caret>n(self): pass\n")
         val targets = GotoDeclarationAction.findAllTargetElements(project, myFixture.editor, myFixture.caretOffset)
@@ -108,6 +114,12 @@ class PyInheritanceTest : PyTestCase() {
             "__str__",
             TestFile("a.py", "class A:\n    def __repr__(self): return ''\nclass B(A):\n    def <caret>__repr__(self): return 'b'\n"),
         )
+    }
+
+    @Test
+    fun `implementations in a cycle of types`() {
+        val file = myFixture.configureByText("a.py", "class A(B):\n    def run(self): pass\nclass B(A): pass\n")
+        assertEquals(listOf("class A(B)", "class B(A)"), implementations(file.named("A")))
     }
 
     @Test
