@@ -1,4 +1,3 @@
-# The style of the Kotlin code, for the editors. Hardening writes the layout: ktfmt, 140 columns.
 root = true
 
 [*.{kt,kts}]
