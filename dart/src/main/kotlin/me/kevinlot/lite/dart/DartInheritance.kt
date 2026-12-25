@@ -3,7 +3,6 @@ package me.kevinlot.lite.dart
 import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.SearchScope
-import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
@@ -66,16 +65,7 @@ object DartInheritance : LiteHierarchy {
     private val OVERRIDDEN = Key.create<CachedValue<List<DartName>>>("lite.dart.overridden")
 
     /** Every member [member] overrides, up to the top of its chain. */
-    fun ancestors(member: DartName): Set<PsiElement> {
-        val seen = LinkedHashSet<PsiElement>()
-        val direct = overridden(member)
-        val queue = ArrayDeque<PsiElement>(direct)
-        while (queue.isNotEmpty()) {
-            val next = queue.removeFirst()
-            if (seen.add(next)) queue += overridden(next)
-        }
-        return seen
-    }
+    fun ancestors(member: DartName): Set<PsiElement> = LiteHierarchy.reachable(member, ::overridden)
 
     override fun inheritors(
         type: PsiElement,
@@ -94,9 +84,8 @@ object DartInheritance : LiteHierarchy {
             OVERRIDDEN,
         ) {
             val found = ownerOf(member)
-                ?.let { inherited(DartType(it), member, hashSetOf(it)) }
+                ?.let { owner -> LiteHierarchy.nearest(owner, ::supertypes) { declared(it, member) } }
                 .orEmpty()
-                .distinct()
             CachedValueProvider.Result.create(found, PsiModificationTracker.MODIFICATION_COUNT)
         }
     }
@@ -155,17 +144,6 @@ object DartInheritance : LiteHierarchy {
             ?: declaration
     }
 
-    private fun inherited(
-        type: DartType,
-        member: DartName,
-        seen: MutableSet<PsiElement>,
-    ): List<DartName> {
-        return DartTypes
-            .supertypes(type)
-            .filter { seen.add(it.declaration) }
-            .flatMap { parent -> declared(parent.declaration, member).ifEmpty { inherited(parent, member, seen) } }
-    }
-
     /** The type whose `extends`, `with`, `implements` or `on` names [ref] as a supertype (not as a type argument of one). */
     private fun inheritorAt(ref: PsiElement): DartName? {
         val type = PsiTreeUtil.findFirstParent(ref) { it.isA(T.TYPE) } ?: return null
@@ -206,19 +184,9 @@ object DartInheritance : LiteHierarchy {
     private fun subtypes(
         type: DartName,
         scope: SearchScope,
-    ): List<DartName> {
-        val found = LinkedHashSet<DartName>()
-        val queue = ArrayDeque(listOf(type))
-        while (queue.isNotEmpty()) {
-            val next = queue.removeFirst()
-            val direct = ReferencesSearch
-                .search(next, scope)
-                .findAll()
-                .mapNotNull { inheritorAt(it.element) }
-            queue += direct.filter(found::add)
-        }
-        return found.toList()
-    }
+    ): List<DartName> = LiteHierarchy.reachable(type) { next -> LiteHierarchy.users(next, scope).mapNotNull(::inheritorAt) }.toList()
+
+    private fun supertypes(owner: PsiElement): List<PsiElement> = DartTypes.supertypes(DartType(owner)).map { it.declaration }
 
     private fun writes(member: DartName): Boolean {
         if (member.declaration.isA(T.SETTER_DECLARATION)) return true

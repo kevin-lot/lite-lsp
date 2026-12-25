@@ -7,7 +7,6 @@ import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.search.SearchScope
-import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LiteHierarchy
 import me.kevinlot.lite.core.LiteImplementationSearcher
@@ -66,7 +65,8 @@ object KtInheritance : LiteHierarchy {
 
     override fun overridden(member: PsiElement): List<PsiElement> {
         if (member !is KtNamedDeclaration || !member.hasModifier(KtTokens.OVERRIDE_KEYWORD)) return emptyList()
-        return inherited(ownerOf(member), member, HashSet()).distinct()
+        val owner = ownerOf(member) ?: return emptyList()
+        return LiteHierarchy.nearest(owner, ::supertypes) { declared(it, member) }
     }
 
     override fun overriders(
@@ -120,17 +120,6 @@ object KtInheritance : LiteHierarchy {
         return candidates.filter { sameKind(member, it) && arity(it) == arity(member) }
     }
 
-    private fun inherited(
-        owner: PsiElement?,
-        member: KtNamedDeclaration,
-        seen: MutableSet<PsiElement>,
-    ): List<PsiElement> {
-        return superTypeReferences(owner)
-            .mapNotNull { (KtTypes.typeOf(it) as? KtTy.Cls)?.decl }
-            .filter(seen::add)
-            .flatMap { type -> declared(type, member).ifEmpty { inherited(type, member, seen) } }
-    }
-
     /** The class whose supertype list names [ref] as a supertype (not as a type argument of one). */
     private fun inheritorAt(ref: PsiElement): KtNamedDeclaration? {
         val list = PsiTreeUtil.findFirstParent(ref) { it.node?.elementType == N.SUPER_TYPE_LIST } ?: return null
@@ -159,16 +148,9 @@ object KtInheritance : LiteHierarchy {
         type: PsiElement,
         scope: SearchScope,
     ): List<KtNamedDeclaration> {
-        val found = LinkedHashSet<KtNamedDeclaration>()
-        val queue = ArrayDeque(listOf(type))
-        while (queue.isNotEmpty()) {
-            val direct = ReferencesSearch
-                .search(queue.removeFirst(), scope)
-                .findAll()
-                .mapNotNull { inheritorAt(it.element) }
-            queue += direct.filter(found::add)
-        }
-        return found.toList()
+        return LiteHierarchy
+            .reachable(type) { next -> LiteHierarchy.users(next, scope).mapNotNull(::inheritorAt) }
+            .filterIsInstance<KtNamedDeclaration>()
     }
 
     private fun superTypeReferences(owner: PsiElement?): List<KtElement> {
@@ -177,5 +159,9 @@ object KtInheritance : LiteHierarchy {
             is KtObjectDeclaration -> owner.superTypeReferences
             else -> emptyList()
         }
+    }
+
+    private fun supertypes(type: PsiElement): List<PsiElement> {
+        return superTypeReferences(type).mapNotNull { (KtTypes.typeOf(it) as? KtTy.Cls)?.decl }
     }
 }

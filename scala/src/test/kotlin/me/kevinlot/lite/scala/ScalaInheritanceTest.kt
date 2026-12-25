@@ -65,10 +65,22 @@ class ScalaInheritanceTest : ScalaTestCase() {
         .trimIndent()
 
     @Test
+    fun `a member in a cycle of types does not override itself`() {
+        val file = myFixture.configureByText("a.scala", "class A extends B { def run(): Unit = () }\nclass B extends A")
+        assertNull(named(file, "run").reference?.resolve())
+    }
+
+    @Test
     fun `click on an implementation goes to the trait member`() {
         myFixture.configureByText("a.scala", "trait Api { def run(): Unit }\nclass Impl extends Api { def ru<caret>n(): Unit = () }")
         val targets = GotoDeclarationAction.findAllTargetElements(project, myFixture.editor, myFixture.caretOffset)
         assertEquals(listOf("def run(): Unit"), targets.map { it.text })
+    }
+
+    @Test
+    fun `implementations in a cycle of types`() {
+        val file = myFixture.configureByText("a.scala", "class A extends B { def run(): Unit = () }\nclass B extends A")
+        assertEquals(listOf("class A extends B", "class B extends A"), implementations(named(file, "A")))
     }
 
     @Test

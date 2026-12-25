@@ -94,7 +94,10 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
 - `core`: what does not depend on a language.
   - The parts that each language plugs into the IDE (`LiteLanguage.kt`): file, file type, parser definition, highlighter
     factory, color keys, in-place rename.
-  - The bases for braces, comments, references, rename, Find Usages and Go to Implementation (`LiteHierarchy`).
+  - The bases for braces, comments, references, rename, Find Usages and Go to Implementation.
+  - `LiteHierarchy`: the types and the overrides of a language, both ways. It has the walks: `nearest` finds the
+    overridden members, `reachable` finds all the subtypes, and `users` finds what refers to an element. Each language
+    says what a supertype is, and which member overrides another one.
   - The bases of the lexers and parsers written for Lite (`LiteLexer`, `LiteParser`): see
     [0003](decision/0003-shared-base-of-the-hand-written-parsers.md).
   - The rainbow brackets. Their colors are in `core/src/main/resources/colorSchemes/`.

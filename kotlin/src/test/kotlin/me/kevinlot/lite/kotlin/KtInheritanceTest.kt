@@ -49,6 +49,12 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
         .trimIndent()
 
     @Test
+    fun `a member in a cycle of types does not override itself`() {
+        val file = myFixture.configureByText("a.kt", "open class A : B() { override fun run() {} }\nopen class B : A()")
+        assertNull(file.named<KtFunction>("run").reference?.resolve())
+    }
+
+    @Test
     fun `click on an override goes to the interface member`() {
         myFixture.configureByText("a.kt", "interface Api { fun run() }\nclass Impl : Api { override fun ru<caret>n() {} }")
         val targets = GotoDeclarationAction.findAllTargetElements(project, myFixture.editor, myFixture.caretOffset)
@@ -56,6 +62,12 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     override fun getProjectDescriptor(): LightProjectDescriptor = JAVA_21
+
+    @Test
+    fun `implementations in a cycle of types`() {
+        val file = myFixture.configureByText("a.kt", "open class A : B() { override fun run() {} }\nopen class B : A()")
+        assertEquals(listOf("open class A : B()", "open class B : A()"), implementations(file.named<KtClass>("A")))
+    }
 
     @Test
     fun `implementations of an interface`() {

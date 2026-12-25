@@ -2,7 +2,6 @@ package me.kevinlot.lite.scala
 
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.SearchScope
-import com.intellij.psi.search.searches.ReferencesSearch
 import me.kevinlot.lite.core.LiteHierarchy
 import me.kevinlot.lite.core.LiteImplementationSearcher
 import me.kevinlot.lite.core.LiteOverrideRenameProcessor
@@ -34,18 +33,9 @@ object ScalaInheritance : LiteHierarchy {
         type: PsiElement,
         scope: SearchScope,
     ): List<PsiElement> {
-        val found = LinkedHashSet<PsiElement>()
-        val queue = ArrayDeque(listOfNotNull(extensible(type)))
-        while (queue.isNotEmpty()) {
-            val direct = ReferencesSearch
-                .search(queue.removeFirst(), scope)
-                .findAll()
-                .mapNotNull { inheritorAt(it.element) }
-            queue += direct
-                .filter(found::add)
-                .mapNotNull(::extensible)
-        }
-        return found.toList()
+        return LiteHierarchy
+            .reachable(type) { next -> extensible(next)?.let { LiteHierarchy.users(it, scope).mapNotNull(::inheritorAt) }.orEmpty() }
+            .toList()
     }
 
     override fun isMember(element: PsiElement): Boolean = element is ScalaNamed && element.name != null && ownerOf(element) != null
@@ -56,7 +46,7 @@ object ScalaInheritance : LiteHierarchy {
     override fun overridden(member: PsiElement): List<PsiElement> {
         if (member !is ScalaNamed) return emptyList()
         val owner = ownerOf(member) ?: return emptyList()
-        return inherited(owner, member, HashSet()).distinct()
+        return LiteHierarchy.nearest(owner, ::parents) { type -> members(type).filter { overrides(member, it) } }
     }
 
     override fun overriders(
@@ -87,18 +77,6 @@ object ScalaInheritance : LiteHierarchy {
     }
 
     private fun extensible(type: PsiElement): ScalaClass? = (type as? ScalaClass)?.takeIf { !it.isObject }
-
-    private fun inherited(
-        owner: PsiElement,
-        member: ScalaNamed,
-        seen: MutableSet<ScalaClass>,
-    ): List<ScalaNamed> {
-        return superTypes(owner)
-            .asReversed()
-            .mapNotNull(ScalaResolve::classOfType)
-            .filter(seen::add)
-            .flatMap { type -> members(type).filter { overrides(member, it) }.ifEmpty { inherited(type, member, seen) } }
-    }
 
     /** The type whose parents name [ref] (not as a type argument of one). */
     private fun inheritorAt(ref: PsiElement): PsiElement? {
@@ -138,6 +116,9 @@ object ScalaInheritance : LiteHierarchy {
             ?.takeIf { it.isA(E.VAL_DECL) }
             ?.let { templateOf(it.parent) }
     }
+
+    /** The last parent is the nearest one. */
+    private fun parents(owner: PsiElement): List<PsiElement> = superTypes(owner).asReversed().mapNotNull(ScalaResolve::classOfType)
 
     private fun superTypes(owner: PsiElement): List<ScalaType> {
         return when {

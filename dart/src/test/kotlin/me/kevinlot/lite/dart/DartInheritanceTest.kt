@@ -47,6 +47,12 @@ class DartInheritanceTest : DartTestCase() {
     }
 
     @Test
+    fun `a member in a cycle of types does not override itself`() {
+        val file = myFixture.configureByText("a.dart", "class A extends B { void run() {} }\nclass B extends A {}")
+        assertEmpty(overridden(nth(file, "run")))
+    }
+
+    @Test
     fun `a name that overrides nothing has no reference`() {
         setup()
         val file = myFixture.configureFromTempProjectFile("impl.dart")
@@ -123,6 +129,12 @@ class DartInheritanceTest : DartTestCase() {
                 "import 'api.dart';\nclass A {}\nclass Impl implements Repo<A> { @override A <ref>find(String id) => A(); }",
             ),
         )
+    }
+
+    @Test
+    fun `implementations in a cycle of types`() {
+        val file = myFixture.configureByText("a.dart", "class A extends B { void run() {} }\nclass B extends A {}")
+        assertEquals(listOf("A", "B"), implementations(nth(file, "A")))
     }
 
     @Test
