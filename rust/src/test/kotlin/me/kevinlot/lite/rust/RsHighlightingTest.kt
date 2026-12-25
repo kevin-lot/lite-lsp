@@ -4,7 +4,7 @@ import com.intellij.psi.PsiReference
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
-import java.lang.management.ManagementFactory
+import me.kevinlot.lite.core.cpuTime
 import me.kevinlot.lite.rust.ide.RsColors
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,16 +40,15 @@ class RsHighlightingTest : BasePlatformTestCase() {
     /** Highlights [file] and resolves every reference in it; returns the CPU time of this thread, in milliseconds. */
     @IgnorableReturnValue
     private fun highlightAndResolve(file: File): Long {
-        val threads = ManagementFactory.getThreadMXBean()
-        val start = threads.currentThreadCpuTime
-        myFixture.configureByText(file.name, file.readText())
-        myFixture.doHighlighting()
-        PsiTreeUtil.processElements(myFixture.file) { e ->
-            e
-                .references
-                .forEach(PsiReference::resolve)
-            true
+        return cpuTime {
+            myFixture.configureByText(file.name, file.readText())
+            myFixture.doHighlighting()
+            PsiTreeUtil.processElements(myFixture.file) { e ->
+                e
+                    .references
+                    .forEach(PsiReference::resolve)
+                true
+            }
         }
-        return (threads.currentThreadCpuTime - start) / 1_000_000
     }
 }

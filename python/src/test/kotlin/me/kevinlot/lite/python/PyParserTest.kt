@@ -4,7 +4,8 @@ import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.util.PsiTreeUtil
-import kotlin.system.measureTimeMillis
+import me.kevinlot.lite.core.LinearTime
+import me.kevinlot.lite.core.cpuTime
 import me.kevinlot.lite.core.parses
 import me.kevinlot.lite.python.psi.PyClass
 import me.kevinlot.lite.python.psi.PyFunction
@@ -109,14 +110,11 @@ class PyParserTest : PyTestCase() {
 
     @Test
     fun `long lines take linear time`() {
-        val millis = measureTimeMillis {
-            broken("x = " + "a + ".repeat(20_000) + "\n")
-            parses("x = [" + "a, ".repeat(20_000) + "]\n")
-            parses("a = ".repeat(1_000) + "1\n")
-            parses("a;".repeat(50_000) + "\n")
-            broken("(".repeat(20_000) + "\n" + "match ".repeat(5_000))
-        }
-        assertTrue("$millis ms", millis < 10_000)
+        LinearTime(20_000) { "x = " + "a + ".repeat(it) + "\n" }.check { cpuTime { broken(it) } }
+        LinearTime(20_000) { "x = [" + "a, ".repeat(it) + "]\n" }.check { cpuTime { parses(it) } }
+        LinearTime(1_000) { "a = ".repeat(it) + "1\n" }.check { cpuTime { parses(it) } }
+        LinearTime(50_000) { "a;".repeat(it) + "\n" }.check { cpuTime { parses(it) } }
+        LinearTime(20_000) { "(".repeat(it) + "\n" + "match ".repeat(it / 4) }.check { cpuTime { broken(it) } }
     }
 
     @Test

@@ -4,9 +4,9 @@ import com.intellij.openapi.editor.highlighter.EditorHighlighterFactory
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import java.lang.management.ManagementFactory
 import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.cpuTime
 
 /** Helpers shared by the tests of the formats: `<ref>` / `<def>` markers and token lists. */
 abstract class FmtTestCase : BasePlatformTestCase() {
@@ -46,10 +46,7 @@ abstract class FmtTestCase : BasePlatformTestCase() {
         val highlighter = EditorHighlighterFactory
             .getInstance()
             .createEditorHighlighter(project, LightVirtualFile(name, type, text))
-        val threads = ManagementFactory.getThreadMXBean()
-        val start = threads.currentThreadCpuTime
-        highlighter.setText(text)
-        return (threads.currentThreadCpuTime - start) / 1_000_000
+        return cpuTime { highlighter.setText(text) }
     }
 
     /** [text] with `<def>` at the `|` of [def] and `<ref>` at the `^` of [ref]. */

@@ -66,7 +66,7 @@ The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (
 - Every change comes with tests (`<module>/src/test/kotlin`, `BasePlatformTestCase`; `<ref>`/`<def>` markers in
   resolve tests, checked by `MarkedResolve`: `check`, `none`, `toFile`, `toFolder`; `<caret>`/`<ref>` markers in rename
   tests, checked by `checkRename`). What the tests of several modules share goes in `core/src/testFixtures`
-  (`MarkedResolve`, `LiteTesting`, `LiteCorpus`, `CorpusReport`), not in a copy per module.
+  (`MarkedResolve`, `LiteTesting`, `LinearTime`, `LiteCorpus`, `CorpusReport`), not in a copy per module.
 - `formats`: the engine at the root of the package (`Fmt.kt` the model, `FmtLanguage.kt`, `FmtPsi.kt`, `FmtIde.kt`,
   `Registrations.kt`, `Scripts.kt`, `Pointers.kt`), one file per format (`<Name>Format.kt`) in the sub-package of its
   family: `config` (TOML, YAML, INI, HOCON…), `infra` (HCL, Dockerfile, GitHub Actions, Serverless, cron), `build`
