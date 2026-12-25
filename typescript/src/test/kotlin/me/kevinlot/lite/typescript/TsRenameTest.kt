@@ -28,6 +28,15 @@ class TsRenameTest : TsTestCase() {
     }
 
     @Test
+    fun `rename file keeps the name of its namespace`() {
+        val shape = myFixture.addFileToProject("shape.ts", "export const a = 1;\n")
+        val code = "import * as shape from './shape';\nshape.a;\nlet b: typeof shape;\n"
+        val use = myFixture.addFileToProject("use.ts", code)
+        myFixture.renameElement(shape, "form.ts")
+        assertEquals(code, use.text)
+    }
+
+    @Test
     fun `rename local keeps other scopes`() {
         myFixture.checkRename(
             "x",

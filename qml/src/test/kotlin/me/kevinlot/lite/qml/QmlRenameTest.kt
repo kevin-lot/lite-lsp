@@ -17,6 +17,13 @@ class QmlRenameTest : QmlTestCase() {
     }
 
     @Test
+    fun `rename document renames its uses in javascript`() {
+        val use = myFixture.addFileToProject("Main.qml", "Item {\n  property int m: Mode.On\n}\n")
+        myFixture.renameElement(myFixture.addFileToProject("Mode.qml", "Item {\n  enum Kind { Off, On }\n}\n"), "State.qml")
+        assertEquals("Item {\n  property int m: State.On\n}\n", use.text)
+    }
+
+    @Test
     fun `rename enum value follows javascript`() {
         myFixture.checkRename(
             "On",
@@ -37,6 +44,14 @@ class QmlRenameTest : QmlTestCase() {
             "Tile",
             TestFile("Main.qml", "Item {\n  component <caret>Card: Item {}\n  <ref>Card {}\n  property <ref>Card first\n}\n"),
         )
+    }
+
+    @Test
+    fun `rename javascript file keeps the name of its import`() {
+        val code = "import \"util.js\" as Util\nItem {\n  width: Util.size()\n}\n"
+        val use = myFixture.addFileToProject("Main.qml", code)
+        myFixture.renameElement(myFixture.addFileToProject("util.js", "function size() { return 1; }\n"), "tools.js")
+        assertEquals(code, use.text)
     }
 
     @Test
