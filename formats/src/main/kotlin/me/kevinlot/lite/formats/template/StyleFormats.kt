@@ -9,7 +9,6 @@ import me.kevinlot.lite.core.BlockComment
 import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
-import me.kevinlot.lite.formats.FMT_FILE_TYPES
 import me.kevinlot.lite.formats.Format
 import me.kevinlot.lite.formats.FormatId
 import me.kevinlot.lite.formats.LinkKey
@@ -228,7 +227,7 @@ open class StyleFormat(
             val manager = PsiManager.getInstance(project)
             val own = super.scope(file)
             val all = listOf(Css, Scss, Sass)
-                .flatMap { f -> FileTypeIndex.getFiles(FMT_FILE_TYPES.getValue(f), GlobalSearchScope.projectScope(project)) }
+                .flatMap { f -> FileTypeIndex.getFiles(f.fileType, GlobalSearchScope.projectScope(project)) }
                 .take(500)
                 .mapNotNull { manager.findFile(it) }
             return own + all

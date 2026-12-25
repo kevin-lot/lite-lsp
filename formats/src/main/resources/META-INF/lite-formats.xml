@@ -9,142 +9,142 @@
         <postStartupActivity implementation="me.kevinlot.lite.formats.infra.TerraformManifests"/>
         <fileType name="TOML (Lite)" implementationClass="me.kevinlot.lite.formats.TomlFileType" fieldName="INSTANCE" language="LiteToml"
                   extensions="toml" fileNames="Cargo.lock;uv.lock;poetry.lock;Pipfile"/>
-        <lang.parserDefinition language="LiteToml" implementationClass="me.kevinlot.lite.formats.TomlParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteToml" implementationClass="me.kevinlot.lite.formats.TomlHighlighterFactory"/>
-        <lang.commenter language="LiteToml" implementationClass="me.kevinlot.lite.formats.TomlCommenter"/>
+        <lang.parserDefinition language="LiteToml" implementationClass="me.kevinlot.lite.formats.TomlExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteToml" implementationClass="me.kevinlot.lite.formats.TomlExtensions"/>
+        <lang.commenter language="LiteToml" implementationClass="me.kevinlot.lite.formats.TomlExtensions"/>
         <annotator language="LiteToml" implementationClass="me.kevinlot.lite.formats.ScriptNamesAnnotator"/>
-        <lang.braceMatcher language="LiteToml" implementationClass="me.kevinlot.lite.formats.TomlBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteToml" implementationClass="me.kevinlot.lite.formats.TomlFindUsagesProvider"/>
+        <lang.braceMatcher language="LiteToml" implementationClass="me.kevinlot.lite.formats.TomlExtensions"/>
+        <lang.findUsagesProvider language="LiteToml" implementationClass="me.kevinlot.lite.formats.TomlExtensions"/>
         <fileType name="YAML (Lite)" implementationClass="me.kevinlot.lite.formats.YamlFileType" fieldName="INSTANCE" language="LiteYaml"
                   extensions="yaml;yml"/>
-        <lang.parserDefinition language="LiteYaml" implementationClass="me.kevinlot.lite.formats.YamlParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteYaml" implementationClass="me.kevinlot.lite.formats.YamlHighlighterFactory"/>
-        <lang.commenter language="LiteYaml" implementationClass="me.kevinlot.lite.formats.YamlCommenter"/>
+        <lang.parserDefinition language="LiteYaml" implementationClass="me.kevinlot.lite.formats.YamlExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteYaml" implementationClass="me.kevinlot.lite.formats.YamlExtensions"/>
+        <lang.commenter language="LiteYaml" implementationClass="me.kevinlot.lite.formats.YamlExtensions"/>
         <annotator language="LiteYaml" implementationClass="me.kevinlot.lite.formats.ScriptNamesAnnotator"/>
-        <lang.braceMatcher language="LiteYaml" implementationClass="me.kevinlot.lite.formats.YamlBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteYaml" implementationClass="me.kevinlot.lite.formats.YamlFindUsagesProvider"/>
+        <lang.braceMatcher language="LiteYaml" implementationClass="me.kevinlot.lite.formats.YamlExtensions"/>
+        <lang.findUsagesProvider language="LiteYaml" implementationClass="me.kevinlot.lite.formats.YamlExtensions"/>
         <fileType name="KDL (Lite)" implementationClass="me.kevinlot.lite.formats.KdlFileType" fieldName="INSTANCE" language="LiteKdl"
                   extensions="kdl"/>
-        <lang.parserDefinition language="LiteKdl" implementationClass="me.kevinlot.lite.formats.KdlParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteKdl" implementationClass="me.kevinlot.lite.formats.KdlHighlighterFactory"/>
-        <lang.commenter language="LiteKdl" implementationClass="me.kevinlot.lite.formats.KdlCommenter"/>
-        <lang.braceMatcher language="LiteKdl" implementationClass="me.kevinlot.lite.formats.KdlBraceMatcher"/>
+        <lang.parserDefinition language="LiteKdl" implementationClass="me.kevinlot.lite.formats.KdlExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteKdl" implementationClass="me.kevinlot.lite.formats.KdlExtensions"/>
+        <lang.commenter language="LiteKdl" implementationClass="me.kevinlot.lite.formats.KdlExtensions"/>
+        <lang.braceMatcher language="LiteKdl" implementationClass="me.kevinlot.lite.formats.KdlExtensions"/>
         <fileType name="INI (Lite)" implementationClass="me.kevinlot.lite.formats.IniFileType" fieldName="INSTANCE" language="LiteIni"
                   extensions="ini;cfg;service;socket;timer;mount;target;desktop" fileNames=".editorconfig;.gitconfig;.gitmodules;.npmrc;.flake8;.coveragerc"/>
-        <lang.parserDefinition language="LiteIni" implementationClass="me.kevinlot.lite.formats.IniParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteIni" implementationClass="me.kevinlot.lite.formats.IniHighlighterFactory"/>
-        <lang.commenter language="LiteIni" implementationClass="me.kevinlot.lite.formats.IniCommenter"/>
-        <lang.braceMatcher language="LiteIni" implementationClass="me.kevinlot.lite.formats.IniBraceMatcher"/>
+        <lang.parserDefinition language="LiteIni" implementationClass="me.kevinlot.lite.formats.IniExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteIni" implementationClass="me.kevinlot.lite.formats.IniExtensions"/>
+        <lang.commenter language="LiteIni" implementationClass="me.kevinlot.lite.formats.IniExtensions"/>
+        <lang.braceMatcher language="LiteIni" implementationClass="me.kevinlot.lite.formats.IniExtensions"/>
         <fileType name="Dotenv (Lite)" implementationClass="me.kevinlot.lite.formats.EnvFileType" fieldName="INSTANCE" language="LiteEnv"
                   extensions="env" fileNames=".env" patterns=".env.*"/>
-        <lang.parserDefinition language="LiteEnv" implementationClass="me.kevinlot.lite.formats.EnvParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteEnv" implementationClass="me.kevinlot.lite.formats.EnvHighlighterFactory"/>
-        <lang.commenter language="LiteEnv" implementationClass="me.kevinlot.lite.formats.EnvCommenter"/>
-        <lang.braceMatcher language="LiteEnv" implementationClass="me.kevinlot.lite.formats.EnvBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteEnv" implementationClass="me.kevinlot.lite.formats.EnvFindUsagesProvider"/>
+        <lang.parserDefinition language="LiteEnv" implementationClass="me.kevinlot.lite.formats.EnvExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteEnv" implementationClass="me.kevinlot.lite.formats.EnvExtensions"/>
+        <lang.commenter language="LiteEnv" implementationClass="me.kevinlot.lite.formats.EnvExtensions"/>
+        <lang.braceMatcher language="LiteEnv" implementationClass="me.kevinlot.lite.formats.EnvExtensions"/>
+        <lang.findUsagesProvider language="LiteEnv" implementationClass="me.kevinlot.lite.formats.EnvExtensions"/>
         <fileType name="ARB (Lite)" implementationClass="me.kevinlot.lite.formats.ArbFileType" fieldName="INSTANCE" language="LiteArb" extensions="arb"/>
-        <lang.parserDefinition language="LiteArb" implementationClass="me.kevinlot.lite.formats.ArbParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteArb" implementationClass="me.kevinlot.lite.formats.ArbHighlighterFactory"/>
-        <lang.braceMatcher language="LiteArb" implementationClass="me.kevinlot.lite.formats.ArbBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteArb" implementationClass="me.kevinlot.lite.formats.ArbFindUsagesProvider"/>
+        <lang.parserDefinition language="LiteArb" implementationClass="me.kevinlot.lite.formats.ArbExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteArb" implementationClass="me.kevinlot.lite.formats.ArbExtensions"/>
+        <lang.braceMatcher language="LiteArb" implementationClass="me.kevinlot.lite.formats.ArbExtensions"/>
+        <lang.findUsagesProvider language="LiteArb" implementationClass="me.kevinlot.lite.formats.ArbExtensions"/>
         <renamePsiElementProcessor implementation="me.kevinlot.lite.formats.config.ArbRenameProcessor"/>
         <fileType name="JSON5 (Lite)" implementationClass="me.kevinlot.lite.formats.Json5FileType" fieldName="INSTANCE" language="LiteJson5"
                   extensions="json5"/>
-        <lang.parserDefinition language="LiteJson5" implementationClass="me.kevinlot.lite.formats.Json5ParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteJson5" implementationClass="me.kevinlot.lite.formats.Json5HighlighterFactory"/>
-        <lang.commenter language="LiteJson5" implementationClass="me.kevinlot.lite.formats.Json5Commenter"/>
-        <lang.braceMatcher language="LiteJson5" implementationClass="me.kevinlot.lite.formats.Json5BraceMatcher"/>
+        <lang.parserDefinition language="LiteJson5" implementationClass="me.kevinlot.lite.formats.Json5Extensions"/>
+        <lang.syntaxHighlighterFactory language="LiteJson5" implementationClass="me.kevinlot.lite.formats.Json5Extensions"/>
+        <lang.commenter language="LiteJson5" implementationClass="me.kevinlot.lite.formats.Json5Extensions"/>
+        <lang.braceMatcher language="LiteJson5" implementationClass="me.kevinlot.lite.formats.Json5Extensions"/>
         <fileType name="Log (Lite)" implementationClass="me.kevinlot.lite.formats.LogFileType" fieldName="INSTANCE" language="LiteLog" extensions="log"
                   patterns="*.log.*"/>
-        <lang.parserDefinition language="LiteLog" implementationClass="me.kevinlot.lite.formats.LogParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteLog" implementationClass="me.kevinlot.lite.formats.LogHighlighterFactory"/>
+        <lang.parserDefinition language="LiteLog" implementationClass="me.kevinlot.lite.formats.LogExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteLog" implementationClass="me.kevinlot.lite.formats.LogExtensions"/>
         <fileType name="CSV (Lite)" implementationClass="me.kevinlot.lite.formats.CsvFileType" fieldName="INSTANCE" language="LiteCsv"
                   extensions="csv;tsv"/>
-        <lang.parserDefinition language="LiteCsv" implementationClass="me.kevinlot.lite.formats.CsvParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteCsv" implementationClass="me.kevinlot.lite.formats.CsvHighlighterFactory"/>
-        <lang.commenter language="LiteCsv" implementationClass="me.kevinlot.lite.formats.CsvCommenter"/>
+        <lang.parserDefinition language="LiteCsv" implementationClass="me.kevinlot.lite.formats.CsvExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteCsv" implementationClass="me.kevinlot.lite.formats.CsvExtensions"/>
+        <lang.commenter language="LiteCsv" implementationClass="me.kevinlot.lite.formats.CsvExtensions"/>
         <fileEditorProvider implementation="me.kevinlot.lite.formats.data.CsvSplitEditorProvider"/>
-        <lang.braceMatcher language="LiteCsv" implementationClass="me.kevinlot.lite.formats.CsvBraceMatcher"/>
+        <lang.braceMatcher language="LiteCsv" implementationClass="me.kevinlot.lite.formats.CsvExtensions"/>
         <fileType name="SQL (Lite)" implementationClass="me.kevinlot.lite.formats.SqlFileType" fieldName="INSTANCE" language="LiteSql"
                   extensions="sql"/>
-        <lang.parserDefinition language="LiteSql" implementationClass="me.kevinlot.lite.formats.SqlParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteSql" implementationClass="me.kevinlot.lite.formats.SqlHighlighterFactory"/>
-        <lang.commenter language="LiteSql" implementationClass="me.kevinlot.lite.formats.SqlCommenter"/>
-        <lang.braceMatcher language="LiteSql" implementationClass="me.kevinlot.lite.formats.SqlBraceMatcher"/>
+        <lang.parserDefinition language="LiteSql" implementationClass="me.kevinlot.lite.formats.SqlExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteSql" implementationClass="me.kevinlot.lite.formats.SqlExtensions"/>
+        <lang.commenter language="LiteSql" implementationClass="me.kevinlot.lite.formats.SqlExtensions"/>
+        <lang.braceMatcher language="LiteSql" implementationClass="me.kevinlot.lite.formats.SqlExtensions"/>
         <fileType name="HOCON (Lite)" implementationClass="me.kevinlot.lite.formats.HoconFileType" fieldName="INSTANCE" language="LiteHocon"
                   extensions="hocon;conf"/>
-        <lang.parserDefinition language="LiteHocon" implementationClass="me.kevinlot.lite.formats.HoconParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteHocon" implementationClass="me.kevinlot.lite.formats.HoconHighlighterFactory"/>
-        <lang.commenter language="LiteHocon" implementationClass="me.kevinlot.lite.formats.HoconCommenter"/>
-        <lang.braceMatcher language="LiteHocon" implementationClass="me.kevinlot.lite.formats.HoconBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteHocon" implementationClass="me.kevinlot.lite.formats.HoconFindUsagesProvider"/>
+        <lang.parserDefinition language="LiteHocon" implementationClass="me.kevinlot.lite.formats.HoconExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteHocon" implementationClass="me.kevinlot.lite.formats.HoconExtensions"/>
+        <lang.commenter language="LiteHocon" implementationClass="me.kevinlot.lite.formats.HoconExtensions"/>
+        <lang.braceMatcher language="LiteHocon" implementationClass="me.kevinlot.lite.formats.HoconExtensions"/>
+        <lang.findUsagesProvider language="LiteHocon" implementationClass="me.kevinlot.lite.formats.HoconExtensions"/>
         <fileType name="Dockerfile (Lite)" implementationClass="me.kevinlot.lite.formats.DockerfileFileType" fieldName="INSTANCE" language="LiteDockerfile"
                   extensions="dockerfile;containerfile" fileNames="Dockerfile;Containerfile" patterns="Dockerfile.*;*.Dockerfile"/>
-        <lang.parserDefinition language="LiteDockerfile" implementationClass="me.kevinlot.lite.formats.DockerfileParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteDockerfile" implementationClass="me.kevinlot.lite.formats.DockerfileHighlighterFactory"/>
-        <lang.commenter language="LiteDockerfile" implementationClass="me.kevinlot.lite.formats.DockerfileCommenter"/>
+        <lang.parserDefinition language="LiteDockerfile" implementationClass="me.kevinlot.lite.formats.DockerfileExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteDockerfile" implementationClass="me.kevinlot.lite.formats.DockerfileExtensions"/>
+        <lang.commenter language="LiteDockerfile" implementationClass="me.kevinlot.lite.formats.DockerfileExtensions"/>
         <annotator language="LiteDockerfile" implementationClass="me.kevinlot.lite.formats.ScriptNamesAnnotator"/>
-        <lang.braceMatcher language="LiteDockerfile" implementationClass="me.kevinlot.lite.formats.DockerfileBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteDockerfile" implementationClass="me.kevinlot.lite.formats.DockerfileFindUsagesProvider"/>
+        <lang.braceMatcher language="LiteDockerfile" implementationClass="me.kevinlot.lite.formats.DockerfileExtensions"/>
+        <lang.findUsagesProvider language="LiteDockerfile" implementationClass="me.kevinlot.lite.formats.DockerfileExtensions"/>
         <fileType name="CSS (Lite)" implementationClass="me.kevinlot.lite.formats.CssFileType" fieldName="INSTANCE" language="LiteCss"
                   extensions="css"/>
-        <lang.parserDefinition language="LiteCss" implementationClass="me.kevinlot.lite.formats.CssParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteCss" implementationClass="me.kevinlot.lite.formats.CssHighlighterFactory"/>
-        <lang.commenter language="LiteCss" implementationClass="me.kevinlot.lite.formats.CssCommenter"/>
-        <lang.braceMatcher language="LiteCss" implementationClass="me.kevinlot.lite.formats.CssBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteCss" implementationClass="me.kevinlot.lite.formats.CssFindUsagesProvider"/>
+        <lang.parserDefinition language="LiteCss" implementationClass="me.kevinlot.lite.formats.CssExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteCss" implementationClass="me.kevinlot.lite.formats.CssExtensions"/>
+        <lang.commenter language="LiteCss" implementationClass="me.kevinlot.lite.formats.CssExtensions"/>
+        <lang.braceMatcher language="LiteCss" implementationClass="me.kevinlot.lite.formats.CssExtensions"/>
+        <lang.findUsagesProvider language="LiteCss" implementationClass="me.kevinlot.lite.formats.CssExtensions"/>
         <fileType name="SCSS (Lite)" implementationClass="me.kevinlot.lite.formats.ScssFileType" fieldName="INSTANCE" language="LiteScss"
                   extensions="scss"/>
-        <lang.parserDefinition language="LiteScss" implementationClass="me.kevinlot.lite.formats.ScssParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteScss" implementationClass="me.kevinlot.lite.formats.ScssHighlighterFactory"/>
-        <lang.commenter language="LiteScss" implementationClass="me.kevinlot.lite.formats.ScssCommenter"/>
-        <lang.braceMatcher language="LiteScss" implementationClass="me.kevinlot.lite.formats.ScssBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteScss" implementationClass="me.kevinlot.lite.formats.ScssFindUsagesProvider"/>
+        <lang.parserDefinition language="LiteScss" implementationClass="me.kevinlot.lite.formats.ScssExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteScss" implementationClass="me.kevinlot.lite.formats.ScssExtensions"/>
+        <lang.commenter language="LiteScss" implementationClass="me.kevinlot.lite.formats.ScssExtensions"/>
+        <lang.braceMatcher language="LiteScss" implementationClass="me.kevinlot.lite.formats.ScssExtensions"/>
+        <lang.findUsagesProvider language="LiteScss" implementationClass="me.kevinlot.lite.formats.ScssExtensions"/>
         <fileType name="Sass (Lite)" implementationClass="me.kevinlot.lite.formats.SassFileType" fieldName="INSTANCE" language="LiteSass"
                   extensions="sass"/>
-        <lang.parserDefinition language="LiteSass" implementationClass="me.kevinlot.lite.formats.SassParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteSass" implementationClass="me.kevinlot.lite.formats.SassHighlighterFactory"/>
-        <lang.commenter language="LiteSass" implementationClass="me.kevinlot.lite.formats.SassCommenter"/>
-        <lang.braceMatcher language="LiteSass" implementationClass="me.kevinlot.lite.formats.SassBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteSass" implementationClass="me.kevinlot.lite.formats.SassFindUsagesProvider"/>
+        <lang.parserDefinition language="LiteSass" implementationClass="me.kevinlot.lite.formats.SassExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteSass" implementationClass="me.kevinlot.lite.formats.SassExtensions"/>
+        <lang.commenter language="LiteSass" implementationClass="me.kevinlot.lite.formats.SassExtensions"/>
+        <lang.braceMatcher language="LiteSass" implementationClass="me.kevinlot.lite.formats.SassExtensions"/>
+        <lang.findUsagesProvider language="LiteSass" implementationClass="me.kevinlot.lite.formats.SassExtensions"/>
         <fileType name="Just (Lite)" implementationClass="me.kevinlot.lite.formats.JustFileType" fieldName="INSTANCE" language="LiteJust"
                   extensions="just" fileNames="justfile;Justfile;.justfile;JUSTFILE"/>
-        <lang.parserDefinition language="LiteJust" implementationClass="me.kevinlot.lite.formats.JustParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteJust" implementationClass="me.kevinlot.lite.formats.JustHighlighterFactory"/>
-        <lang.commenter language="LiteJust" implementationClass="me.kevinlot.lite.formats.JustCommenter"/>
+        <lang.parserDefinition language="LiteJust" implementationClass="me.kevinlot.lite.formats.JustExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteJust" implementationClass="me.kevinlot.lite.formats.JustExtensions"/>
+        <lang.commenter language="LiteJust" implementationClass="me.kevinlot.lite.formats.JustExtensions"/>
         <annotator language="LiteJust" implementationClass="me.kevinlot.lite.formats.ScriptNamesAnnotator"/>
-        <lang.braceMatcher language="LiteJust" implementationClass="me.kevinlot.lite.formats.JustBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteJust" implementationClass="me.kevinlot.lite.formats.JustFindUsagesProvider"/>
+        <lang.braceMatcher language="LiteJust" implementationClass="me.kevinlot.lite.formats.JustExtensions"/>
+        <lang.findUsagesProvider language="LiteJust" implementationClass="me.kevinlot.lite.formats.JustExtensions"/>
         <fileType name="Makefile (Lite)" implementationClass="me.kevinlot.lite.formats.MakeFileType" fieldName="INSTANCE" language="LiteMake"
                   extensions="mk;mak" fileNames="Makefile;makefile;GNUmakefile"/>
-        <lang.parserDefinition language="LiteMake" implementationClass="me.kevinlot.lite.formats.MakeParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteMake" implementationClass="me.kevinlot.lite.formats.MakeHighlighterFactory"/>
-        <lang.commenter language="LiteMake" implementationClass="me.kevinlot.lite.formats.MakeCommenter"/>
+        <lang.parserDefinition language="LiteMake" implementationClass="me.kevinlot.lite.formats.MakeExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteMake" implementationClass="me.kevinlot.lite.formats.MakeExtensions"/>
+        <lang.commenter language="LiteMake" implementationClass="me.kevinlot.lite.formats.MakeExtensions"/>
         <annotator language="LiteMake" implementationClass="me.kevinlot.lite.formats.ScriptNamesAnnotator"/>
-        <lang.braceMatcher language="LiteMake" implementationClass="me.kevinlot.lite.formats.MakeBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteMake" implementationClass="me.kevinlot.lite.formats.MakeFindUsagesProvider"/>
+        <lang.braceMatcher language="LiteMake" implementationClass="me.kevinlot.lite.formats.MakeExtensions"/>
+        <lang.findUsagesProvider language="LiteMake" implementationClass="me.kevinlot.lite.formats.MakeExtensions"/>
         <fileType name="fish (Lite)" implementationClass="me.kevinlot.lite.formats.FishFileType" fieldName="INSTANCE" language="LiteFish"
                   extensions="fish"/>
         <fileTypeDetector implementation="me.kevinlot.lite.formats.build.FishShebangDetector"/>
-        <lang.parserDefinition language="LiteFish" implementationClass="me.kevinlot.lite.formats.FishParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteFish" implementationClass="me.kevinlot.lite.formats.FishHighlighterFactory"/>
-        <lang.commenter language="LiteFish" implementationClass="me.kevinlot.lite.formats.FishCommenter"/>
-        <lang.braceMatcher language="LiteFish" implementationClass="me.kevinlot.lite.formats.FishBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteFish" implementationClass="me.kevinlot.lite.formats.FishFindUsagesProvider"/>
+        <lang.parserDefinition language="LiteFish" implementationClass="me.kevinlot.lite.formats.FishExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteFish" implementationClass="me.kevinlot.lite.formats.FishExtensions"/>
+        <lang.commenter language="LiteFish" implementationClass="me.kevinlot.lite.formats.FishExtensions"/>
+        <lang.braceMatcher language="LiteFish" implementationClass="me.kevinlot.lite.formats.FishExtensions"/>
+        <lang.findUsagesProvider language="LiteFish" implementationClass="me.kevinlot.lite.formats.FishExtensions"/>
         <fileType name="Bruno (Lite)" implementationClass="me.kevinlot.lite.formats.BrunoFileType" fieldName="INSTANCE" language="LiteBruno"
                   extensions="bru"/>
-        <lang.parserDefinition language="LiteBruno" implementationClass="me.kevinlot.lite.formats.BrunoParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteBruno" implementationClass="me.kevinlot.lite.formats.BrunoHighlighterFactory"/>
-        <lang.commenter language="LiteBruno" implementationClass="me.kevinlot.lite.formats.BrunoCommenter"/>
-        <lang.braceMatcher language="LiteBruno" implementationClass="me.kevinlot.lite.formats.BrunoBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteBruno" implementationClass="me.kevinlot.lite.formats.BrunoFindUsagesProvider"/>
+        <lang.parserDefinition language="LiteBruno" implementationClass="me.kevinlot.lite.formats.BrunoExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteBruno" implementationClass="me.kevinlot.lite.formats.BrunoExtensions"/>
+        <lang.commenter language="LiteBruno" implementationClass="me.kevinlot.lite.formats.BrunoExtensions"/>
+        <lang.braceMatcher language="LiteBruno" implementationClass="me.kevinlot.lite.formats.BrunoExtensions"/>
+        <lang.findUsagesProvider language="LiteBruno" implementationClass="me.kevinlot.lite.formats.BrunoExtensions"/>
         <fileType name="CODEOWNERS (Lite)" implementationClass="me.kevinlot.lite.formats.CodeownersFileType" fieldName="INSTANCE" language="LiteCodeowners"
                   fileNames="CODEOWNERS"/>
-        <lang.parserDefinition language="LiteCodeowners" implementationClass="me.kevinlot.lite.formats.CodeownersParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteCodeowners" implementationClass="me.kevinlot.lite.formats.CodeownersHighlighterFactory"/>
-        <lang.commenter language="LiteCodeowners" implementationClass="me.kevinlot.lite.formats.CodeownersCommenter"/>
-        <lang.braceMatcher language="LiteCodeowners" implementationClass="me.kevinlot.lite.formats.CodeownersBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteCodeowners" implementationClass="me.kevinlot.lite.formats.CodeownersFindUsagesProvider"/>
+        <lang.parserDefinition language="LiteCodeowners" implementationClass="me.kevinlot.lite.formats.CodeownersExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteCodeowners" implementationClass="me.kevinlot.lite.formats.CodeownersExtensions"/>
+        <lang.commenter language="LiteCodeowners" implementationClass="me.kevinlot.lite.formats.CodeownersExtensions"/>
+        <lang.braceMatcher language="LiteCodeowners" implementationClass="me.kevinlot.lite.formats.CodeownersExtensions"/>
+        <lang.findUsagesProvider language="LiteCodeowners" implementationClass="me.kevinlot.lite.formats.CodeownersExtensions"/>
         <fileType name="Cron (Lite)" implementationClass="me.kevinlot.lite.formats.infra.CronFileType" fieldName="INSTANCE" language="LiteCron"/>
         <lang.parserDefinition language="LiteCron" implementationClass="me.kevinlot.lite.formats.infra.CronParserDefinition"/>
         <lang.syntaxHighlighterFactory language="LiteCron" implementationClass="me.kevinlot.lite.formats.infra.CronHighlighterFactory"/>
@@ -153,88 +153,88 @@
         <multiHostInjector implementation="me.kevinlot.lite.formats.ScriptInjector"/>
         <fileType name="D2 (Lite)" implementationClass="me.kevinlot.lite.formats.D2FileType" fieldName="INSTANCE" language="LiteD2"
                   extensions="d2"/>
-        <lang.parserDefinition language="LiteD2" implementationClass="me.kevinlot.lite.formats.D2ParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteD2" implementationClass="me.kevinlot.lite.formats.D2HighlighterFactory"/>
-        <lang.commenter language="LiteD2" implementationClass="me.kevinlot.lite.formats.D2Commenter"/>
-        <lang.braceMatcher language="LiteD2" implementationClass="me.kevinlot.lite.formats.D2BraceMatcher"/>
-        <lang.findUsagesProvider language="LiteD2" implementationClass="me.kevinlot.lite.formats.D2FindUsagesProvider"/>
+        <lang.parserDefinition language="LiteD2" implementationClass="me.kevinlot.lite.formats.D2Extensions"/>
+        <lang.syntaxHighlighterFactory language="LiteD2" implementationClass="me.kevinlot.lite.formats.D2Extensions"/>
+        <lang.commenter language="LiteD2" implementationClass="me.kevinlot.lite.formats.D2Extensions"/>
+        <lang.braceMatcher language="LiteD2" implementationClass="me.kevinlot.lite.formats.D2Extensions"/>
+        <lang.findUsagesProvider language="LiteD2" implementationClass="me.kevinlot.lite.formats.D2Extensions"/>
         <fileType name="Gherkin (Lite)" implementationClass="me.kevinlot.lite.formats.GherkinFileType" fieldName="INSTANCE" language="LiteGherkin"
                   extensions="feature"/>
-        <lang.parserDefinition language="LiteGherkin" implementationClass="me.kevinlot.lite.formats.GherkinParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteGherkin" implementationClass="me.kevinlot.lite.formats.GherkinHighlighterFactory"/>
-        <lang.commenter language="LiteGherkin" implementationClass="me.kevinlot.lite.formats.GherkinCommenter"/>
-        <lang.braceMatcher language="LiteGherkin" implementationClass="me.kevinlot.lite.formats.GherkinBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteGherkin" implementationClass="me.kevinlot.lite.formats.GherkinFindUsagesProvider"/>
+        <lang.parserDefinition language="LiteGherkin" implementationClass="me.kevinlot.lite.formats.GherkinExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteGherkin" implementationClass="me.kevinlot.lite.formats.GherkinExtensions"/>
+        <lang.commenter language="LiteGherkin" implementationClass="me.kevinlot.lite.formats.GherkinExtensions"/>
+        <lang.braceMatcher language="LiteGherkin" implementationClass="me.kevinlot.lite.formats.GherkinExtensions"/>
+        <lang.findUsagesProvider language="LiteGherkin" implementationClass="me.kevinlot.lite.formats.GherkinExtensions"/>
         <fileType name="Handlebars (Lite)" implementationClass="me.kevinlot.lite.formats.HandlebarsFileType" fieldName="INSTANCE" language="LiteHandlebars"
                   extensions="hbs;handlebars"/>
-        <lang.parserDefinition language="LiteHandlebars" implementationClass="me.kevinlot.lite.formats.HandlebarsParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteHandlebars" implementationClass="me.kevinlot.lite.formats.HandlebarsHighlighterFactory"/>
-        <lang.commenter language="LiteHandlebars" implementationClass="me.kevinlot.lite.formats.HandlebarsCommenter"/>
-        <lang.braceMatcher language="LiteHandlebars" implementationClass="me.kevinlot.lite.formats.HandlebarsBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteHandlebars" implementationClass="me.kevinlot.lite.formats.HandlebarsFindUsagesProvider"/>
+        <lang.parserDefinition language="LiteHandlebars" implementationClass="me.kevinlot.lite.formats.HandlebarsExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteHandlebars" implementationClass="me.kevinlot.lite.formats.HandlebarsExtensions"/>
+        <lang.commenter language="LiteHandlebars" implementationClass="me.kevinlot.lite.formats.HandlebarsExtensions"/>
+        <lang.braceMatcher language="LiteHandlebars" implementationClass="me.kevinlot.lite.formats.HandlebarsExtensions"/>
+        <lang.findUsagesProvider language="LiteHandlebars" implementationClass="me.kevinlot.lite.formats.HandlebarsExtensions"/>
         <fileType name="Grammar-Kit BNF (Lite)" implementationClass="me.kevinlot.lite.formats.BnfFileType" fieldName="INSTANCE" language="LiteBnf"
                   extensions="bnf"/>
-        <lang.parserDefinition language="LiteBnf" implementationClass="me.kevinlot.lite.formats.BnfParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteBnf" implementationClass="me.kevinlot.lite.formats.BnfHighlighterFactory"/>
-        <lang.commenter language="LiteBnf" implementationClass="me.kevinlot.lite.formats.BnfCommenter"/>
-        <lang.braceMatcher language="LiteBnf" implementationClass="me.kevinlot.lite.formats.BnfBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteBnf" implementationClass="me.kevinlot.lite.formats.BnfFindUsagesProvider"/>
+        <lang.parserDefinition language="LiteBnf" implementationClass="me.kevinlot.lite.formats.BnfExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteBnf" implementationClass="me.kevinlot.lite.formats.BnfExtensions"/>
+        <lang.commenter language="LiteBnf" implementationClass="me.kevinlot.lite.formats.BnfExtensions"/>
+        <lang.braceMatcher language="LiteBnf" implementationClass="me.kevinlot.lite.formats.BnfExtensions"/>
+        <lang.findUsagesProvider language="LiteBnf" implementationClass="me.kevinlot.lite.formats.BnfExtensions"/>
         <fileType name="JFlex (Lite)" implementationClass="me.kevinlot.lite.formats.JFlexFileType" fieldName="INSTANCE" language="LiteJFlex"
                   extensions="flex;jflex"/>
-        <lang.parserDefinition language="LiteJFlex" implementationClass="me.kevinlot.lite.formats.JFlexParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteJFlex" implementationClass="me.kevinlot.lite.formats.JFlexHighlighterFactory"/>
-        <lang.commenter language="LiteJFlex" implementationClass="me.kevinlot.lite.formats.JFlexCommenter"/>
-        <lang.braceMatcher language="LiteJFlex" implementationClass="me.kevinlot.lite.formats.JFlexBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteJFlex" implementationClass="me.kevinlot.lite.formats.JFlexFindUsagesProvider"/>
+        <lang.parserDefinition language="LiteJFlex" implementationClass="me.kevinlot.lite.formats.JFlexExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteJFlex" implementationClass="me.kevinlot.lite.formats.JFlexExtensions"/>
+        <lang.commenter language="LiteJFlex" implementationClass="me.kevinlot.lite.formats.JFlexExtensions"/>
+        <lang.braceMatcher language="LiteJFlex" implementationClass="me.kevinlot.lite.formats.JFlexExtensions"/>
+        <lang.findUsagesProvider language="LiteJFlex" implementationClass="me.kevinlot.lite.formats.JFlexExtensions"/>
         <fileType name="Jinja2 (Lite)" implementationClass="me.kevinlot.lite.formats.JinjaFileType" fieldName="INSTANCE" language="LiteJinja"
                   extensions="j2;jinja;jinja2"/>
-        <lang.parserDefinition language="LiteJinja" implementationClass="me.kevinlot.lite.formats.JinjaParserDefinition"/>
+        <lang.parserDefinition language="LiteJinja" implementationClass="me.kevinlot.lite.formats.JinjaExtensions"/>
         <lang.syntaxHighlighterFactory language="LiteJinja" implementationClass="me.kevinlot.lite.formats.template.JinjaHighlighterFactory"/>
-        <lang.commenter language="LiteJinja" implementationClass="me.kevinlot.lite.formats.JinjaCommenter"/>
-        <lang.braceMatcher language="LiteJinja" implementationClass="me.kevinlot.lite.formats.JinjaBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteJinja" implementationClass="me.kevinlot.lite.formats.JinjaFindUsagesProvider"/>
+        <lang.commenter language="LiteJinja" implementationClass="me.kevinlot.lite.formats.JinjaExtensions"/>
+        <lang.braceMatcher language="LiteJinja" implementationClass="me.kevinlot.lite.formats.JinjaExtensions"/>
+        <lang.findUsagesProvider language="LiteJinja" implementationClass="me.kevinlot.lite.formats.JinjaExtensions"/>
         <fileType name="Mermaid (Lite)" implementationClass="me.kevinlot.lite.formats.MermaidFileType" fieldName="INSTANCE" language="LiteMermaid"
                   extensions="mermaid;mmd"/>
-        <lang.parserDefinition language="LiteMermaid" implementationClass="me.kevinlot.lite.formats.MermaidParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteMermaid" implementationClass="me.kevinlot.lite.formats.MermaidHighlighterFactory"/>
-        <lang.commenter language="LiteMermaid" implementationClass="me.kevinlot.lite.formats.MermaidCommenter"/>
-        <lang.braceMatcher language="LiteMermaid" implementationClass="me.kevinlot.lite.formats.MermaidBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteMermaid" implementationClass="me.kevinlot.lite.formats.MermaidFindUsagesProvider"/>
+        <lang.parserDefinition language="LiteMermaid" implementationClass="me.kevinlot.lite.formats.MermaidExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteMermaid" implementationClass="me.kevinlot.lite.formats.MermaidExtensions"/>
+        <lang.commenter language="LiteMermaid" implementationClass="me.kevinlot.lite.formats.MermaidExtensions"/>
+        <lang.braceMatcher language="LiteMermaid" implementationClass="me.kevinlot.lite.formats.MermaidExtensions"/>
+        <lang.findUsagesProvider language="LiteMermaid" implementationClass="me.kevinlot.lite.formats.MermaidExtensions"/>
         <fileType name="Mustache (Lite)" implementationClass="me.kevinlot.lite.formats.MustacheFileType" fieldName="INSTANCE" language="LiteMustache"
                   extensions="mustache"/>
-        <lang.parserDefinition language="LiteMustache" implementationClass="me.kevinlot.lite.formats.MustacheParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteMustache" implementationClass="me.kevinlot.lite.formats.MustacheHighlighterFactory"/>
-        <lang.commenter language="LiteMustache" implementationClass="me.kevinlot.lite.formats.MustacheCommenter"/>
-        <lang.braceMatcher language="LiteMustache" implementationClass="me.kevinlot.lite.formats.MustacheBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteMustache" implementationClass="me.kevinlot.lite.formats.MustacheFindUsagesProvider"/>
+        <lang.parserDefinition language="LiteMustache" implementationClass="me.kevinlot.lite.formats.MustacheExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteMustache" implementationClass="me.kevinlot.lite.formats.MustacheExtensions"/>
+        <lang.commenter language="LiteMustache" implementationClass="me.kevinlot.lite.formats.MustacheExtensions"/>
+        <lang.braceMatcher language="LiteMustache" implementationClass="me.kevinlot.lite.formats.MustacheExtensions"/>
+        <lang.findUsagesProvider language="LiteMustache" implementationClass="me.kevinlot.lite.formats.MustacheExtensions"/>
         <fileType name="Properties (Lite)" implementationClass="me.kevinlot.lite.formats.PropertiesFileType" fieldName="INSTANCE" language="LiteProperties"
                   extensions="properties"/>
-        <lang.parserDefinition language="LiteProperties" implementationClass="me.kevinlot.lite.formats.PropertiesParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteProperties" implementationClass="me.kevinlot.lite.formats.PropertiesHighlighterFactory"/>
-        <lang.commenter language="LiteProperties" implementationClass="me.kevinlot.lite.formats.PropertiesCommenter"/>
-        <lang.braceMatcher language="LiteProperties" implementationClass="me.kevinlot.lite.formats.PropertiesBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteProperties" implementationClass="me.kevinlot.lite.formats.PropertiesFindUsagesProvider"/>
+        <lang.parserDefinition language="LiteProperties" implementationClass="me.kevinlot.lite.formats.PropertiesExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteProperties" implementationClass="me.kevinlot.lite.formats.PropertiesExtensions"/>
+        <lang.commenter language="LiteProperties" implementationClass="me.kevinlot.lite.formats.PropertiesExtensions"/>
+        <lang.braceMatcher language="LiteProperties" implementationClass="me.kevinlot.lite.formats.PropertiesExtensions"/>
+        <lang.findUsagesProvider language="LiteProperties" implementationClass="me.kevinlot.lite.formats.PropertiesExtensions"/>
         <fileType name="Rego (Lite)" implementationClass="me.kevinlot.lite.formats.RegoFileType" fieldName="INSTANCE" language="LiteRego"
                   extensions="rego"/>
-        <lang.parserDefinition language="LiteRego" implementationClass="me.kevinlot.lite.formats.RegoParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteRego" implementationClass="me.kevinlot.lite.formats.RegoHighlighterFactory"/>
-        <lang.commenter language="LiteRego" implementationClass="me.kevinlot.lite.formats.RegoCommenter"/>
-        <lang.braceMatcher language="LiteRego" implementationClass="me.kevinlot.lite.formats.RegoBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteRego" implementationClass="me.kevinlot.lite.formats.RegoFindUsagesProvider"/>
+        <lang.parserDefinition language="LiteRego" implementationClass="me.kevinlot.lite.formats.RegoExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteRego" implementationClass="me.kevinlot.lite.formats.RegoExtensions"/>
+        <lang.commenter language="LiteRego" implementationClass="me.kevinlot.lite.formats.RegoExtensions"/>
+        <lang.braceMatcher language="LiteRego" implementationClass="me.kevinlot.lite.formats.RegoExtensions"/>
+        <lang.findUsagesProvider language="LiteRego" implementationClass="me.kevinlot.lite.formats.RegoExtensions"/>
         <fileType name="HCL (Lite)" implementationClass="me.kevinlot.lite.formats.HclFileType" fieldName="INSTANCE" language="LiteHcl"
                   extensions="tf;tfvars;hcl"/>
-        <lang.parserDefinition language="LiteHcl" implementationClass="me.kevinlot.lite.formats.HclParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteHcl" implementationClass="me.kevinlot.lite.formats.HclHighlighterFactory"/>
-        <lang.commenter language="LiteHcl" implementationClass="me.kevinlot.lite.formats.HclCommenter"/>
-        <lang.braceMatcher language="LiteHcl" implementationClass="me.kevinlot.lite.formats.HclBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteHcl" implementationClass="me.kevinlot.lite.formats.HclFindUsagesProvider"/>
+        <lang.parserDefinition language="LiteHcl" implementationClass="me.kevinlot.lite.formats.HclExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteHcl" implementationClass="me.kevinlot.lite.formats.HclExtensions"/>
+        <lang.commenter language="LiteHcl" implementationClass="me.kevinlot.lite.formats.HclExtensions"/>
+        <lang.braceMatcher language="LiteHcl" implementationClass="me.kevinlot.lite.formats.HclExtensions"/>
+        <lang.findUsagesProvider language="LiteHcl" implementationClass="me.kevinlot.lite.formats.HclExtensions"/>
         <fileType name="Ignore (Lite)" implementationClass="me.kevinlot.lite.formats.IgnoreFileType" fieldName="INSTANCE" language="LiteIgnore"
                   extensions="gitignore"
                   fileNames=".gitignore;.dockerignore;.npmignore;.helmignore;.prettierignore;.eslintignore;.stylelintignore;.ignore;.rgignore;.fdignore;.gcloudignore;.vscodeignore;.slugignore;.gitattributes;.containerignore"/>
-        <lang.parserDefinition language="LiteIgnore" implementationClass="me.kevinlot.lite.formats.IgnoreParserDefinition"/>
-        <lang.syntaxHighlighterFactory language="LiteIgnore" implementationClass="me.kevinlot.lite.formats.IgnoreHighlighterFactory"/>
-        <lang.commenter language="LiteIgnore" implementationClass="me.kevinlot.lite.formats.IgnoreCommenter"/>
-        <lang.braceMatcher language="LiteIgnore" implementationClass="me.kevinlot.lite.formats.IgnoreBraceMatcher"/>
-        <lang.findUsagesProvider language="LiteIgnore" implementationClass="me.kevinlot.lite.formats.IgnoreFindUsagesProvider"/>
+        <lang.parserDefinition language="LiteIgnore" implementationClass="me.kevinlot.lite.formats.IgnoreExtensions"/>
+        <lang.syntaxHighlighterFactory language="LiteIgnore" implementationClass="me.kevinlot.lite.formats.IgnoreExtensions"/>
+        <lang.commenter language="LiteIgnore" implementationClass="me.kevinlot.lite.formats.IgnoreExtensions"/>
+        <lang.braceMatcher language="LiteIgnore" implementationClass="me.kevinlot.lite.formats.IgnoreExtensions"/>
+        <lang.findUsagesProvider language="LiteIgnore" implementationClass="me.kevinlot.lite.formats.IgnoreExtensions"/>
     </extensions>
 </idea-plugin>

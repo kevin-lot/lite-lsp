@@ -125,7 +125,7 @@ secret. Keep `make check` (bash -o noexec, tsc, cargo check) passing when editin
 - Kotlin: `/*` inside KDoc opens a nested comment. Escape `$` in test strings that contain templates.
 - `LeafElement.replaceWithText` is the simplest way to rename a token.
 - One `Language` instance per class: give each format its own `Language` subclass. Keep registries such as
-  `FMT_LANGUAGES` lazy to avoid null fields during class init.
+  `FMT_FILE_TYPES` lazy to avoid null fields during class init.
 - `PsiPolyVariantReferenceBase.resolve()` returns null when there are several results, so deduplicate targets.
 - Run an external tool with `runTool` (core), never with `ExecUtil`: since 2026.3, `ExecUtil` fails when the bundled PTY
   plugin (`com.intellij.modules.pty4j`) is disabled.

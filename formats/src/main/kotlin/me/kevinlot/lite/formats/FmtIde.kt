@@ -15,7 +15,7 @@ import me.kevinlot.lite.core.LiteBraceMatcher
 import me.kevinlot.lite.core.LiteCommenter
 import me.kevinlot.lite.core.LiteFindUsagesProvider
 
-open class FmtBraceMatcher(
+class FmtBraceMatcher(
     format: Format,
 ) : LiteBraceMatcher(
     BracePair(format.token(Cat.LBRACE), format.token(Cat.RBRACE), true),
@@ -23,14 +23,14 @@ open class FmtBraceMatcher(
     BracePair(format.token(Cat.LPAREN), format.token(Cat.RPAREN), false),
 )
 
-open class FmtCommenter(
+class FmtCommenter(
     format: Format,
 ) : LiteCommenter(
     format.lineComment,
     format.blockComment,
 )
 
-open class FmtFindUsagesProvider(
+class FmtFindUsagesProvider(
     format: Format,
 ) : LiteFindUsagesProvider(
     format::lexer,
@@ -43,7 +43,7 @@ open class FmtFindUsagesProvider(
     override fun kindOf(element: PsiElement) = (element as? FmtWord)?.decl?.key?.kind ?: "name"
 }
 
-open class FmtHighlighterFactory(
+class FmtHighlighterFactory(
     private val format: Format,
 ) : SyntaxHighlighterFactory() {
     override fun getSyntaxHighlighter(
