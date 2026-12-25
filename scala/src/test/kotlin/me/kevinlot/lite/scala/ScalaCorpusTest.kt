@@ -27,10 +27,11 @@ class ScalaCorpusTest : ScalaTestCase() {
             val files = copy(dir, "corpus$i")
             // Before the copy of the next directory: its names must not resolve these ones.
             if (System.getenv("LITE_SCALA_TARGETS") != null) targets += files.flatMap { LiteCorpus.targets(it.virtualFile.path, it) }
-            report(dir, files)
+            // All the directories print their report, also when one is over the limit.
+            report(dir, files).also { it.print() }
         }
         LiteCorpus.writeTargets("LITE_SCALA_TARGETS") { targets }
-        reports.forEach { it.check(maxBroken = Percent(2)) }
+        reports.forEach { it.verify(maxBroken = Percent(2)) }
     }
 
     /** Copies [dir] into the test project: the index knows only the files of the project. */

@@ -43,7 +43,7 @@ class ShCorpusTest : ShTestCase() {
                 .collectElements(psi) { true }
                 .flatMap { it.references.toList() }
                 .filterIsInstance<PsiPolyVariantReference>()
-                .forEach { report.reference(it) }
+                .forEach { report.reference(it, path = path) }
         }
         LiteCorpus.writeTargets("LITE_SH_TARGETS") { scripts.flatMap { (path, psi) -> LiteCorpus.targets(path, psi) } }
         report.check(maxBroken = Percent(2))

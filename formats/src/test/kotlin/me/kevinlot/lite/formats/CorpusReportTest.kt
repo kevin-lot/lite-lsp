@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats
 
+import com.intellij.lang.injection.InjectedLanguageManager
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
@@ -35,6 +36,19 @@ class CorpusReportTest : FmtTestCase() {
     }
 
     @Test
+    fun `an embedded code gives the file and the line of its host`() {
+        val text = "jobs:\n  build:\n    steps:\n      - run: |\n          echo\n          if\n"
+        val host = myFixture.addFileToProject(".github/workflows/ci.yml", text)
+        val manager = InjectedLanguageManager.getInstance(project)
+        val leaf = manager.findInjectedElementAt(host, text.indexOf("echo")) ?: error("no shell in the run block")
+        report.file(leaf.containingFile)
+        report.name(leaf, false)
+        val places = lines(CorpusShow.ALL).drop(2)
+        assertEquals("/src/.github/workflows/ci.yml:5: echo", places.last())
+        assertTrue(places.first(), places.first().matches(Regex("/src/.github/workflows/ci.yml:[67]: .*")))
+    }
+
+    @Test
     fun `the check fails over the rate of errors`() {
         report.file(script("if\n"))
         report.file(script("echo\n"))
@@ -57,7 +71,14 @@ class CorpusReportTest : FmtTestCase() {
         val places = lines(CorpusShow.ALL)
             .drop(2)
             .sorted()
-        assertEquals(listOf("main.tf:3: var.zone", "main.tf:4: var.zone"), places)
+        assertEquals(listOf("/src/main.tf:3: var.zone", "/src/main.tf:4: var.zone"), places)
+    }
+
+    @Test
+    fun `the print gives the report and does not fail`() {
+        report.file(script("if\n"))
+        report.print()
+        fails("1 of 1 files with errors") { report.verify(maxBroken = Percent(0)) }
     }
 
     private fun countLinks() {

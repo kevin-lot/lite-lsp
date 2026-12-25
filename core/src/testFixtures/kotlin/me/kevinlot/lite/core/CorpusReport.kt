@@ -1,6 +1,5 @@
 package me.kevinlot.lite.core
 
-import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiPolyVariantReference
@@ -48,47 +47,43 @@ class CorpusReport(
         maxBroken: Percent = Percent(100),
         minResolved: Percent = Percent(0),
     ) {
-        println(text(LiteCorpus.show))
-        val total = names.values.sum()
-        assertTrue(
-            "${errors.size} of $files files with errors:\n" + errors.take(30).joinToString("\n"),
-            errors.size * 100L <= files.toLong() * maxBroken.value,
-        )
-        assertTrue(
-            "${misses.size} of $total names with no target",
-            (total - misses.size) * 100L >= total.toLong() * minResolved.value,
-        )
+        print()
+        verify(maxBroken, minResolved)
     }
 
     /** Counts [psi], with its first syntax error, else [unknown]: a character that the lexer does not know. */
     fun file(
         psi: PsiFile,
-        path: String = psi.virtualFile?.path ?: psi.name,
+        path: String = LiteCorpus.path(psi),
         unknown: LexedToken? = null,
     ) {
         files++
         errors += LiteCorpus.firstError(psi, path) ?: unknown?.let { "$path: unknown character '${it.text}'" } ?: return
     }
 
-    /** Counts [element], a name that has a target if [resolved]. The report gives one count for each [kind]. */
+    /** Counts [element] of the file [path], a name that has a target if [resolved]. The report gives one count for each [kind]. */
     fun name(
         element: PsiElement,
         resolved: Boolean,
         kind: String = "names",
+        path: String = LiteCorpus.path(element),
         text: String = element.text,
     ) {
         names.merge(kind, 1, Int::plus)
         if (resolved) return
-        val file = element.containingFile
-        val line = StringUtil.offsetToLineNumber(file.viewProvider.contents, element.textRange.startOffset) + 1
-        misses += Miss(kind, oneLine(text), "${file.name}:$line: ${oneLine(element.text)}")
+        val line = LiteCorpus.line(element, element.textRange.startOffset)
+        misses += Miss(kind, oneLine(text), "$path:$line: ${oneLine(element.text)}")
     }
+
+    /** Prints the report, with the lists that `LITE_SHOW` asks for. */
+    fun print() = println(text(LiteCorpus.show))
 
     /** Counts [reference], with the name that it covers. */
     fun reference(
         reference: PsiPolyVariantReference,
         kind: String = "references",
-    ) = name(reference.element, reference.multiResolve(false).isNotEmpty(), kind, reference.canonicalText)
+        path: String = LiteCorpus.path(reference.element),
+    ) = name(reference.element, reference.multiResolve(false).isNotEmpty(), kind, path, reference.canonicalText)
 
     /** The counts, then the lists that [show] asks for. */
     fun text(show: CorpusShow): String {
@@ -103,6 +98,22 @@ class CorpusReport(
             .map { it.place }
         val counts = "$title: ${files - errors.size}/$files files without errors${resolved.joinToString("")}, $ms ms"
         return (listOf(counts) + mostMissed() + errors.take(show.errors) + places).joinToString("\n  ")
+    }
+
+    /** The limits of [check], for a run that prints several reports before it fails. */
+    fun verify(
+        maxBroken: Percent = Percent(100),
+        minResolved: Percent = Percent(0),
+    ) {
+        val total = names.values.sum()
+        assertTrue(
+            "$title: ${errors.size} of $files files with errors:\n" + errors.take(30).joinToString("\n"),
+            errors.size * 100L <= files.toLong() * maxBroken.value,
+        )
+        assertTrue(
+            "$title: ${misses.size} of $total names with no target",
+            (total - misses.size) * 100L >= total.toLong() * minResolved.value,
+        )
     }
 
     private fun mostMissed(): List<String> {
