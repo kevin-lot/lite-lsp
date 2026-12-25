@@ -41,7 +41,8 @@ commit of `main` through the release workflow, runs these jobs:
   tower of Hardening checks the coding rules and the workflows later, with its own tools: for example
   [zizmor](https://docs.zizmor.sh), with the exceptions and their reason in [`.github/zizmor.yml`](../.github/zizmor.yml).
 - `package`: `mise run local:package`, the files of the release. It uses no cache: these files come only from the
-  commit.
+  commit. So it downloads all the dependencies, and Maven Central can answer 429 (Too Many Requests). `gradle.properties`
+  gives Gradle more tries. This setting is internal to Gradle: after an update of Gradle, check that it still exists.
 - `check-all-jobs` passes only when every job passed: the ruleset of `main` asks only for it.
 
 ## Release
