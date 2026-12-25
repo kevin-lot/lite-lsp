@@ -29,6 +29,13 @@ class KtRenameTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `rename function to a keyword adds backticks`() {
+        myFixture.configureByText("a.kt", "fun ru<caret>n() {}\nfun g() = run()")
+        myFixture.renameElementAtCaret("in")
+        myFixture.checkResult("fun `in`() {}\nfun g() = `in`()")
+    }
+
+    @Test
     fun `rename local keeps shadowed`() {
         myFixture.checkRename("x", "y", TestFile("a.kt", "fun f() { val <caret>x = 1; println(<ref>x); run { val x = 2; x } }"))
     }

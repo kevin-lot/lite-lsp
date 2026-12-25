@@ -34,8 +34,21 @@ class RsRenameTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `rename file updates its module`() {
+        val shape = myFixture.addFileToProject("src/shape.rs", "pub fn a() {}")
+        val use = myFixture.addFileToProject("src/lib.rs", "mod shape;\nfn g() { shape::a(); }")
+        myFixture.renameElement(shape, "form.rs")
+        assertEquals("mod form;\nfn g() { form::a(); }", use.text)
+    }
+
+    @Test
     fun `rename function updates calls`() {
         myFixture.checkRename("foo", "bar", TestFile("lib.rs", "fn <caret>foo() {} fn main() { <ref>foo(); self::<ref>foo(); }"))
+    }
+
+    @Test
+    fun `rename function to a raw name`() {
+        myFixture.checkRename("run", "r#type", TestFile("lib.rs", "fn <caret>run() {}\nfn g() { <ref>run(); }"))
     }
 
     @Test

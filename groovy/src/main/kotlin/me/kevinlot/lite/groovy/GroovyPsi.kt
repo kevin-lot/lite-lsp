@@ -2,11 +2,9 @@ package me.kevinlot.lite.groovy
 
 import com.intellij.extapi.psi.ASTWrapperPsiElement
 import com.intellij.lang.ASTNode
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
-import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiReference
 import com.intellij.psi.impl.source.tree.CompositeElement
@@ -47,19 +45,6 @@ abstract class GroovyNamed(
         renameLeaf(nameIdentifier, name)
         return this
     }
-}
-
-abstract class GroovyReference<P : PsiElement>(
-    element: P,
-    nameElement: () -> PsiElement?,
-) : LiteReference<P>(
-    element,
-    nameElement,
-) {
-    override fun renameIdentifier(
-        nameToken: PsiElement,
-        newName: String,
-    ): PsiElement? = identifier(nameToken.project, newName)
 }
 
 open class GroovyElement(
@@ -201,7 +186,7 @@ class GroovyImport(
 
 class GroovyImportReference(
     element: GroovyType,
-) : GroovyReference<GroovyType>(
+) : LiteReference<GroovyType>(
     element,
     { element.nameElement },
 ) {
@@ -258,7 +243,7 @@ class GroovyMember(
 
 class GroovyMemberReference(
     element: GroovyMember,
-) : GroovyReference<GroovyMember>(
+) : LiteReference<GroovyMember>(
     element,
     { element.nameElement },
 ) {
@@ -325,7 +310,7 @@ class GroovyNameRef(
 
 class GroovyNameReference(
     element: GroovyNameRef,
-) : GroovyReference<GroovyNameRef>(
+) : LiteReference<GroovyNameRef>(
     element,
     { element.firstChild },
 ) {
@@ -349,7 +334,7 @@ class GroovyNameReference(
 /** `load 'ci/deploy.groovy'`, `apply from: 'gradle/lint.gradle'` → the file; a rename of the file changes the path. */
 class GroovyPathReference(
     element: GroovyLiteral,
-) : GroovyReference<GroovyLiteral>(
+) : LiteReference<GroovyLiteral>(
     element,
     { element.firstChild },
 ) {
@@ -428,7 +413,7 @@ class GroovyType(
 
 class GroovyTypeReference(
     element: GroovyType,
-) : GroovyReference<GroovyType>(
+) : LiteReference<GroovyType>(
     element,
     { element.nameElement },
 ) {
@@ -566,17 +551,6 @@ internal fun entryLabel(entry: PsiElement): String? {
         ?.firstChild
         ?.takeIf { it.isA(G.IDENTIFIER) }
         ?.text
-}
-
-internal fun identifier(
-    project: Project,
-    name: String,
-): PsiElement? {
-    return PsiFileFactory
-        .getInstance(project)
-        .createFileFromText("name.groovy", GroovyFileType, name)
-        .let(PsiTreeUtil::getDeepestFirst)
-        .takeIf { it.node.elementType == G.IDENTIFIER && it.textLength == name.length }
 }
 
 /** The range of the content of a quoted token, without its delimiters. */

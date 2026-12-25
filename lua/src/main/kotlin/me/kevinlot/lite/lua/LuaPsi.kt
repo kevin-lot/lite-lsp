@@ -4,19 +4,16 @@ import com.intellij.extapi.psi.ASTWrapperPsiElement
 import com.intellij.lang.ASTNode
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiElementResolveResult
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiNameIdentifierOwner
-import com.intellij.psi.PsiPolyVariantReferenceBase
 import com.intellij.psi.PsiReference
-import com.intellij.psi.ResolveResult
-import com.intellij.psi.impl.source.resolve.ResolveCache
-import com.intellij.psi.impl.source.tree.LeafElement
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.SearchScope
+import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.core.isA
+import me.kevinlot.lite.core.renameLeaf
 import me.kevinlot.lite.lua.LuaElementTypes as E
 import me.kevinlot.lite.lua.LuaTokens as T
 
@@ -38,30 +35,12 @@ val LuaFieldAccess.isGlobalDefinition: Boolean
 
 abstract class LuaReference<T : PsiElement>(
     element: T,
-    range: TextRange,
-) : PsiPolyVariantReferenceBase<T>(
+    private val range: TextRange,
+) : LiteReference<T>(
     element,
-    range,
+    { element },
 ) {
-    private companion object {
-        val RESOLVER = ResolveCache.PolyVariantResolver<LuaReference<*>> { ref, _ ->
-            ref
-                .targets()
-                .distinct()
-                .map { PsiElementResolveResult(it) }
-                .toTypedArray()
-        }
-    }
-
-    abstract fun targets(): List<PsiElement>
-
-    override fun getVariants(): Array<Any> = emptyArray()
-
-    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        return ResolveCache
-            .getInstance(element.project)
-            .resolveWithCaching(this, RESOLVER, true, incompleteCode)
-    }
+    override fun getRangeInElement(): TextRange = range
 }
 
 open class LuaElement(
@@ -145,7 +124,7 @@ class LuaFieldReference(
 ) {
     override fun handleElementRename(newElementName: String): PsiElement = element.setName(newElementName)
 
-    override fun targets() = LuaResolve.resolveField(element).filter { it != element }
+    override fun resolveTargets() = LuaResolve.resolveField(element).filter { it != element }
 }
 
 class LuaFuncBody(
@@ -349,7 +328,7 @@ class LuaNameReference(
     override fun handleElementRename(newElementName: String): PsiElement = element.setName(newElementName)
 
     /** A definition is no use of itself (Ctrl+Click on it lists its usages). */
-    override fun targets() = LuaResolve.resolveName(element).filter { it != element }
+    override fun resolveTargets() = LuaResolve.resolveName(element).filter { it != element }
 }
 
 /** `require("a.b")`, `dofile("x.lua")` → the file; a rename of the file changes the module name. */
@@ -370,7 +349,7 @@ class LuaRequireReference(
         return element
     }
 
-    override fun targets(): List<PsiElement> {
+    override fun resolveTargets(): List<PsiElement> {
         val file = LuaRequire.target(element.containingFile, required)
         return listOfNotNull(file)
     }
@@ -445,12 +424,4 @@ object LuaPsi {
             else -> LuaElement(node)
         }
     }
-}
-
-/** Name tokens are renamed in place. */
-internal fun renameLeaf(
-    id: PsiElement?,
-    name: String,
-) {
-    (id?.node as? LeafElement)?.replaceWithText(name) ?: incorrectOperation("No name")
 }

@@ -12,7 +12,7 @@ import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LinkPath
-import me.kevinlot.lite.core.incorrectOperation
+import me.kevinlot.lite.core.renameLeaf
 import me.kevinlot.lite.qml.parser.QmlElementTypes as Q
 import me.kevinlot.lite.qml.resolve.QmlPropertyReference
 import me.kevinlot.lite.qml.resolve.QmlResolver
@@ -21,7 +21,6 @@ import me.kevinlot.lite.qml.resolve.QmlTypes
 import me.kevinlot.lite.typescript.lexer.TsTokens as T
 import me.kevinlot.lite.typescript.parser.TsElementTypes
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
-import me.kevinlot.lite.typescript.psi.TsPsiFactory
 import me.kevinlot.lite.typescript.resolve.TsHostDecl
 import me.kevinlot.lite.typescript.resolve.TsHostScope
 import me.kevinlot.lite.typescript.resolve.TsTy
@@ -126,9 +125,7 @@ class QmlNamed(
     override fun hostType(): TsTy = QmlTypes.ofDeclaration(this)
 
     override fun setName(name: String): PsiElement {
-        val identifier = nameIdentifier ?: incorrectOperation("No name")
-        val renamed = TsPsiFactory(project).identifier(name)
-        identifier.replace(renamed)
+        renameLeaf(nameIdentifier, name)
         return this
     }
 }

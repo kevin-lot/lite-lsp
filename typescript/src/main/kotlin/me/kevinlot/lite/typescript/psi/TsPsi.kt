@@ -2,10 +2,8 @@ package me.kevinlot.lite.typescript.psi
 
 import com.intellij.extapi.psi.ASTWrapperPsiElement
 import com.intellij.lang.ASTNode
-import com.intellij.openapi.project.Project
 import com.intellij.psi.LiteralTextEscaper
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiLanguageInjectionHost
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiReference
@@ -16,8 +14,8 @@ import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.core.localUseScope
+import me.kevinlot.lite.core.renameLeaf
 import me.kevinlot.lite.typescript.TsFile
-import me.kevinlot.lite.typescript.TsFileType
 import me.kevinlot.lite.typescript.angular.AngularListedReference
 import me.kevinlot.lite.typescript.angular.AngularMetadata
 import me.kevinlot.lite.typescript.lexer.TsTokens as T
@@ -121,10 +119,7 @@ open class TsNamedDecl(
 
     override fun setName(name: String): PsiElement {
         val id = nameIdentifier ?: incorrectOperation("No name")
-        if (id.node.elementType == T.IDENTIFIER) {
-            val identifier = TsPsiFactory(project).identifier(name)
-            id.replace(identifier)
-        }
+        if (id.node.elementType == T.IDENTIFIER) renameLeaf(id, name)
         return this
     }
 
@@ -210,25 +205,6 @@ class TsPropertyKey(
             ?.takeIf { it.node.elementType == T.IDENTIFIER }
             ?.let { TsMemberKeyReference(this) }
     }
-}
-
-class TsPsiFactory(
-    private val project: Project,
-) {
-    fun file(
-        text: String,
-        name: String = "dummy.ts",
-    ): TsFile = PsiFileFactory.getInstance(project).createFileFromText(name, TsFileType, text) as TsFile
-
-    fun identifier(name: String): PsiElement {
-        val parsed = file("let $name;")
-        return PsiTreeUtil
-            .findChildOfType(parsed, TsNamedDecl::class.java)
-            ?.nameIdentifier
-            ?: incorrectOperation(name)
-    }
-
-    fun statement(text: String): PsiElement = file(text).firstChild
 }
 
 /** A name in an expression or a type, possibly qualified: `a.b.c` is REF(REF(REF(a).b).c). */

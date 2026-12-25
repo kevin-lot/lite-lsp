@@ -10,7 +10,6 @@ import me.kevinlot.lite.rust.psi.RsModDeclItem
 import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.RsPatBinding
 import me.kevinlot.lite.rust.psi.RsPath
-import me.kevinlot.lite.rust.psi.RsPsiFactory
 import me.kevinlot.lite.rust.psi.RsStructLiteralField
 
 /** Rust flavour of the shared reference: renames through a Rust identifier token. */
@@ -21,10 +20,11 @@ abstract class RsReferenceBase<T : PsiElement>(
     element,
     nameElement,
 ) {
-    override fun renameIdentifier(
+    /** A module has the name of its file. */
+    override fun written(
         nameToken: PsiElement,
         newName: String,
-    ): PsiElement? = nameToken.takeIf { it.isA(RsElementTypes.IDENTIFIER) }?.let { RsPsiFactory(element.project).createIdentifier(newName) }
+    ): String? = newName.substringBefore('.').takeIf { nameToken.isA(RsElementTypes.IDENTIFIER) }
 }
 
 class RsFieldReference(

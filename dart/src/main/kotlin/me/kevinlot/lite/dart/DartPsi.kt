@@ -6,7 +6,6 @@ import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiElementResolveResult
-import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiPolyVariantReferenceBase
 import com.intellij.psi.PsiReference
@@ -144,14 +143,13 @@ class DartReference(
     }
 
     /** A message is read through its getter, whose name may differ from the key. */
-    override fun renameIdentifier(
+    override fun written(
         nameToken: PsiElement,
         newName: String,
-    ): PsiElement? {
+    ): String {
         val message = element.getUserData(MESSAGE) == true || resolveTargets().any(DartLocalizations::isEntry)
         element.putUserData(MESSAGE, null)
-        val written = if (message) DartLocalizations.getter(newName) else newName
-        return DartPsi.identifier(element, written)
+        return if (message) DartLocalizations.getter(newName) else newName
     }
 
     override fun resolveTargets(): List<PsiElement> {
@@ -212,18 +210,6 @@ object DartPsi {
             node.elementType == T.URI_ELEMENT -> DartUriLiteral(node)
             else -> DartElement(node)
         }
-    }
-
-    fun identifier(
-        context: PsiElement,
-        name: String,
-    ): PsiElement? {
-        val file = PsiFileFactory
-            .getInstance(context.project)
-            .createFileFromText("a.dart", DartLanguage, "var $name;")
-        return PsiTreeUtil
-            .findChildOfType(file, DartName::class.java)
-            ?.nameIdentifier
     }
 
     /** A reference a pattern declares: the variable of `var x` / `int x`, and the names of a destructuring declaration. */

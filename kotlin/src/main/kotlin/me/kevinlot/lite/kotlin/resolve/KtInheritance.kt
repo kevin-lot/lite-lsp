@@ -16,10 +16,10 @@ import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtElement
 import me.kevinlot.lite.kotlin.psi.KtFunction
 import me.kevinlot.lite.kotlin.psi.KtNamedDeclaration
+import me.kevinlot.lite.kotlin.psi.KtNames
 import me.kevinlot.lite.kotlin.psi.KtObjectDeclaration
 import me.kevinlot.lite.kotlin.psi.KtParameter
 import me.kevinlot.lite.kotlin.psi.KtProperty
-import me.kevinlot.lite.kotlin.psi.KtPsiFactory
 import me.kevinlot.lite.kotlin.types.KtTy
 import me.kevinlot.lite.kotlin.types.KtTypes
 import me.kevinlot.lite.kotlin.upstream.lexer.KtTokens
@@ -36,10 +36,10 @@ class KtOverrideReference(
     element,
     { element.nameIdentifier },
 ) {
-    override fun renameIdentifier(
+    override fun written(
         nameToken: PsiElement,
         newName: String,
-    ): PsiElement = KtPsiFactory(element.project).createIdentifier(newName)
+    ): String = KtNames.written(newName)
 
     override fun resolveTargets(): List<PsiElement> = KtInheritance.overridden(element)
 }

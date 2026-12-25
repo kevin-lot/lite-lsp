@@ -95,6 +95,9 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
   - The parts that each language plugs into the IDE (`LiteLanguage.kt`): file, file type, parser definition, highlighter
     factory, color keys, in-place rename.
   - The bases for braces, comments, references, rename, Find Usages and Go to Implementation.
+  - `LiteReference`: the reference of a name token. A rename writes the new name in the token with `renameLeaf`. A
+    language overrides `written` only when it writes another text: the backticks of Kotlin, the `on…Changed` of QML, a
+    module that has the name of its file.
   - `LiteHierarchy`: the types and the overrides of a language, both ways. It has the walks: `nearest` finds the
     overridden members, `reachable` finds all the subtypes, and `users` finds what refers to an element. Each language
     says what a supertype is, and which member overrides another one.

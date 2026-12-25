@@ -18,7 +18,6 @@ import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiPolyVariantReferenceBase
 import com.intellij.psi.PsiReference
 import com.intellij.psi.ResolveResult
-import com.intellij.psi.impl.source.tree.LeafElement
 import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.CachedValue
@@ -31,10 +30,11 @@ import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.LiteFile
 import me.kevinlot.lite.core.LiteFileType
 import me.kevinlot.lite.core.LiteParserDefinition
+import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.core.RecursionGuard
-import me.kevinlot.lite.core.incorrectOperation
+import me.kevinlot.lite.core.renameLeaf
 import me.kevinlot.lite.proto.lexer._ProtoLexer
 import me.kevinlot.lite.proto.parser.PbParser
 import me.kevinlot.lite.proto.parser.PbTypes as E
@@ -77,7 +77,7 @@ class PbDefinition(
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
 
     override fun setName(name: String): PsiElement {
-        (nameIdentifier?.node as? LeafElement)?.replaceWithText(name) ?: incorrectOperation("No name")
+        renameLeaf(nameIdentifier, name)
         return this
     }
 }
@@ -175,19 +175,11 @@ class PbSymbolPath(
 
 class PbSymbolReference(
     element: PbSymbolPath,
-) : PsiPolyVariantReferenceBase<PbSymbolPath>(
+) : LiteReference<PbSymbolPath>(
     element,
-    element.nameElement?.let { TextRange.from(it.startOffsetInParent, it.textLength) } ?: TextRange.EMPTY_RANGE,
+    { element.nameElement },
 ) {
-    override fun handleElementRename(newElementName: String): PsiElement {
-        (element.nameElement?.node as? LeafElement)?.replaceWithText(newElementName)
-        return element
-    }
-
-    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        val targets = PbResolver.resolve(element)
-        return PsiElementResolveResult.createResults(targets)
-    }
+    override fun resolveTargets(): List<PsiElement> = PbResolver.resolve(element)
 }
 
 object PbFileType : LiteFileType(
