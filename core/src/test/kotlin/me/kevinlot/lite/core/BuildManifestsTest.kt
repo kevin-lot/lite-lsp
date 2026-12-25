@@ -37,7 +37,7 @@ class BuildManifestsTest : BasePlatformTestCase() {
             .addFileToProject("pkg/a.js", "")
             .virtualFile
         val library = LiteLibrary("node_modules", listOf(dir)) { isDir, name -> isDir && name == "node_modules" }
-        val condition = library.unitedExcludeCondition!!
+        val condition = library.unitedExcludeCondition ?: error("the library excludes nothing")
         assertTrue(condition.value(nested))
         assertFalse(condition.value(code))
     }

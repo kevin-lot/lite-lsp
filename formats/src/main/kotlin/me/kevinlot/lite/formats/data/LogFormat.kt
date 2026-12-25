@@ -25,6 +25,7 @@ import me.kevinlot.lite.formats.Linker
 import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
+import me.kevinlot.lite.formats.group
 
 /** A line of a file, whatever its type: the file is not parsed to point at it. */
 class LogTarget(
@@ -187,10 +188,10 @@ internal object LogLinks : Linker() {
         val frames = JVM
             .findAll(text)
             .map { m ->
-                val file = checkNotNull(m.groups[2])
+                val file = m.group(2)
                 ref(
                     file.range.first,
-                    checkNotNull(m.groups[3]).range.last + 1,
+                    m.group(3).range.last + 1,
                     LinkPath(file.value),
                     m.groupValues[3],
                     "",
@@ -200,7 +201,7 @@ internal object LogLinks : Linker() {
         val python = PYTHON
             .findAll(text)
             .map { m ->
-                val file = checkNotNull(m.groups[1])
+                val file = m.group(1)
                 ref(file.range.first, file.range.last + 1, LinkPath(file.value), m.groupValues[2], "", PackageName.ROOT)
             }
         val known = (frames + python).toList()

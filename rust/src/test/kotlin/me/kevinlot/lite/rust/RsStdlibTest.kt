@@ -7,6 +7,8 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.VfsUrl
+import me.kevinlot.lite.core.psiOf
+import me.kevinlot.lite.core.tempFile
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.cargo.CargoWorkspace
 import me.kevinlot.lite.rust.cargo.CrateInfo
@@ -33,7 +35,7 @@ class RsStdlibTest : BasePlatformTestCase() {
     @Test
     fun `alloc resolution rate`() {
         if (library == null) return
-        val root = myFixture.findFileInTempDir("stdlib/alloc/src")!!
+        val root = myFixture.tempFile("stdlib/alloc/src")
         val files = mutableListOf<com.intellij.openapi.vfs.VirtualFile>()
         com.intellij.openapi.vfs.VfsUtilCore.iterateChildrenRecursively(root, null) {
             if (it.extension == "rs") files += it
@@ -41,7 +43,7 @@ class RsStdlibTest : BasePlatformTestCase() {
         }
         files.sortBy { it.path }
         val start = System.nanoTime()
-        val lines = files.flatMap { LiteCorpus.targets(it.path.substringAfter("stdlib/"), psiManager.findFile(it)!!) }
+        val lines = files.flatMap { LiteCorpus.targets(it.path.substringAfter("stdlib/"), project.psiOf(it)) }
         val ms = (System.nanoTime() - start) / 1_000_000
         val misses = lines.filter { it.endsWith(" -> ") }
         val total = lines.size
@@ -87,7 +89,7 @@ class RsStdlibTest : BasePlatformTestCase() {
         }
         val root = myFixture
             .tempDirFixture
-            .getFile("")!!
+            .let { it.getFile("") ?: error("no temporary folder") }
             .let { VfsUrl(it.url) }
         myFixture.addFileToProject("demo/src/main.rs", "")
         val demo = CrateInfo(CrateName("demo"), root.child("demo/src/main.rs"), emptyMap(), RustEdition("2021"), true)
@@ -103,14 +105,14 @@ class RsStdlibTest : BasePlatformTestCase() {
     @Test
     fun `stdlib parses`() {
         if (library == null) return
-        val root = myFixture.findFileInTempDir("stdlib")!!
+        val root = myFixture.tempFile("stdlib")
         val files = mutableListOf<com.intellij.openapi.vfs.VirtualFile>()
         com.intellij.openapi.vfs.VfsUtilCore.iterateChildrenRecursively(root, null) {
             if (it.extension == "rs") files += it
             true
         }
         val broken = files.mapNotNull { vf ->
-            val psi = psiManager.findFile(vf)!!
+            val psi = project.psiOf(vf)
             val err = PsiTreeUtil.findChildOfType(psi, com.intellij.psi.PsiErrorElement::class.java) ?: return@mapNotNull null
             val line = psi.text.substring(0, err.textOffset).count { it == '\n' } + 1
             "${vf.path.substringAfter("stdlib/")}:$line ${err.errorDescription}"
@@ -146,7 +148,7 @@ class RsStdlibTest : BasePlatformTestCase() {
             + "    let m: HashMap<String, i32> = HashMap::new();\n    v.iter().map(|s| s.len());\n    m.get(\"a\").unwrap_or(&0);\n"
             + "    let s = String::from(\"x\");\n    s.trim().to_uppercase();\n}\n"
         )
-        val vf = myFixture.findFileInTempDir("demo/src/main.rs")!!
+        val vf = myFixture.tempFile("demo/src/main.rs")
         com.intellij.openapi.application.WriteAction.run<Throwable> { com.intellij.openapi.vfs.VfsUtil.saveText(vf, code) }
         myFixture.configureFromTempProjectFile("demo/src/main.rs")
 
@@ -184,7 +186,7 @@ class RsStdlibTest : BasePlatformTestCase() {
         if (library == null) return
         val offset = code.indexOf("<ref>")
         val text = code.replace("<ref>", "")
-        val vf = myFixture.findFileInTempDir("demo/src/main.rs")!!
+        val vf = myFixture.tempFile("demo/src/main.rs")
         com.intellij.openapi.application.WriteAction.run<Throwable> { com.intellij.openapi.vfs.VfsUtil.saveText(vf, text) }
         val file = myFixture.configureFromTempProjectFile("demo/src/main.rs")
         val ref = file.findReferenceAt(offset) ?: error("no reference")

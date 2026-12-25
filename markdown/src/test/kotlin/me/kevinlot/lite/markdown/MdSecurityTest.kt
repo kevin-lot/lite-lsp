@@ -66,7 +66,7 @@ class MdSecurityTest : BasePlatformTestCase() {
         val style = DiagramStyle(UIUtil.getLabelFont(), java.awt.Color.BLACK, java.awt.Color.WHITE)
         for ((name, code) in diagrams) {
             val image = MdDiagram
-                .paint(MdMermaid.parse(code)!!, style)
+                .paint(MdMermaid.parse(code) ?: error("$name: no diagram"), style)
                 ?.image
                 ?: continue
             val pixels = image.width.toLong() * image.height
@@ -144,10 +144,10 @@ class MdSecurityTest : BasePlatformTestCase() {
             .apply { parentFile.mkdirs() }
             .writeText("[setup](../outside/target.md)\n")
         val fs = com.intellij.openapi.vfs.LocalFileSystem.getInstance()
-        val dir = fs.refreshAndFindFileByIoFile(File(base, "project"))!!
+        val dir = fs.refreshAndFindFileByIoFile(File(base, "project")) ?: error("no folder at $base/project")
         com.intellij.testFramework.PsiTestUtil.addContentRoot(module, dir)
         try {
-            val readme = dir.findChild("readme.md")!!
+            val readme = dir.findChild("readme.md") ?: error("no readme.md in $dir")
             myFixture.configureFromExistingVirtualFile(readme)
             val offset = myFixture
                 .file
@@ -157,9 +157,9 @@ class MdSecurityTest : BasePlatformTestCase() {
                 .editor
                 .caretModel
                 .moveToOffset(offset)
-            val target = myFixture.file.findReferenceAt(offset)?.resolve() as? com.intellij.psi.PsiFile
-            assertEquals(fs.refreshAndFindFileByIoFile(outside), target?.virtualFile)
-            assertFalse(com.intellij.psi.PsiManager.getInstance(project).isInProject(target!!))
+            val target = myFixture.file.findReferenceAt(offset)?.resolve() as? com.intellij.psi.PsiFile ?: error("the link has no target")
+            assertEquals(fs.refreshAndFindFileByIoFile(outside), target.virtualFile)
+            assertFalse(com.intellij.psi.PsiManager.getInstance(project).isInProject(target))
             // the platform finds no rename for this file
             assertThrows(
                 AssertionError::class.java,
@@ -379,7 +379,7 @@ class MdSecurityTest : BasePlatformTestCase() {
         try {
             val preview = (editor as TextEditorWithPreview).previewEditor as MdPreviewEditor
             PlatformTestUtil.waitWithEventsDispatching("preview not rendered", { shown in preview.shownText }, 10)
-            check(UIUtil.findComponentOfType(preview.component, JEditorPane::class.java)!!)
+            check(UIUtil.findComponentOfType(preview.component, JEditorPane::class.java) ?: error("no preview pane"))
         } finally {
             Disposer.dispose(editor)
         }

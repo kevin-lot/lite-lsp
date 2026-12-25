@@ -25,7 +25,10 @@ class LitePreviewTest : BasePlatformTestCase() {
         val file = myFixture
             .addFileToProject("a.txt", "one")
             .virtualFile
-        val document = checkNotNull(FileDocumentManager.getInstance().getDocument(file))
+        val document = FileDocumentManager
+            .getInstance()
+            .getDocument(file)
+            ?: error("no document for $file")
         val preview = TextPreviewEditor(file, document)
         // the UI thread waits here, so the page cannot show before the editor closes
         assertTrue(preview.read.await(10, TimeUnit.SECONDS))

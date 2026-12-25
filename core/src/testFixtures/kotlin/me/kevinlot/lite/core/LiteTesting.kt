@@ -2,6 +2,8 @@ package me.kevinlot.lite.core
 
 import com.intellij.lexer.Lexer
 import com.intellij.openapi.fileTypes.SyntaxHighlighter
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
@@ -64,7 +66,7 @@ fun CodeInsightTestFixture.checkRename(
     renameElementAtCaret(new)
     // One comparison for all the files, so that a failure shows all their differences. A mark that is not before [old] stays, and fails.
     val expected = files.map { TestFile(it.path, it.text.replace("<caret>$old", new).replace("<ref>$old", new)) }
-    val found = files.map { TestFile(it.path, PsiManager.getInstance(project).findFile(findFileInTempDir(it.path))!!.text) }
+    val found = files.map { TestFile(it.path, tempPsi(it.path).text) }
     assertEquals(expected.joinToString("\n"), found.joinToString("\n"))
 }
 
@@ -84,6 +86,26 @@ fun CodeInsightTestFixture.rainbow(
     name: String,
     code: String,
 ): String = annotated(name, code, "LITE_RAINBOW_").replace(":", "")
+
+/** The file at [path] in the project of the test. */
+fun CodeInsightTestFixture.tempFile(path: String): VirtualFile = findFileInTempDir(path) ?: error("no file at $path")
+
+/** The code of the file at [path] in the project of the test. */
+fun CodeInsightTestFixture.tempPsi(path: String): PsiFile = project.psiOf(tempFile(path))
+
+/** The code of [file]. */
+fun Project.psiOf(file: VirtualFile): PsiFile = PsiManager.getInstance(this).findFile(file) ?: error("no code for ${file.path}")
+
+/** The first [T] in the element. */
+inline fun <reified T : PsiElement> PsiElement.firstOf(): T {
+    return PsiTreeUtil.findChildOfType(this, T::class.java) ?: error("no ${T::class.java.simpleName} in $text")
+}
+
+/** The leaf where [word] starts in the file. */
+fun PsiFile.leafAt(word: String): PsiElement = findElementAt(text.indexOf(word)) ?: error("no $word in $text")
+
+/** The first match in [text]. */
+fun Regex.firstIn(text: String): MatchResult = find(text) ?: error("no match of $pattern in $text")
 
 /**
  * The editor re-lexes from the nearest token whose state is 0: lexed again from each such token, [text] must give the same tokens. Returns

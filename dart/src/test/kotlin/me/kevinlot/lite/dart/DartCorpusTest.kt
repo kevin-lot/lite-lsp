@@ -5,6 +5,7 @@ import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
 import java.io.File
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.firstIn
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -129,7 +130,7 @@ class DartCorpusTest : DartTestCase() {
         )
         val found = names.associateWith { name ->
             val at = Regex("""\b$name\b""")
-                .find(source)!!
+                .firstIn(source)
                 .range
                 .first
             (file.findReferenceAt(at) as? PsiPolyVariantReference)

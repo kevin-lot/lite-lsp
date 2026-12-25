@@ -13,6 +13,7 @@ import me.kevinlot.lite.core.ProjectRoot
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.checkRename
 import me.kevinlot.lite.core.implementations
+import me.kevinlot.lite.core.tempPsi
 import me.kevinlot.lite.python.psi.PyClass
 import me.kevinlot.lite.python.psi.PyNamedDecl
 import me.kevinlot.lite.python.resolve.PyEnvironments
@@ -268,7 +269,7 @@ class PyInheritanceTest : PyTestCase() {
         assertEmpty(ReferencesSearch.search(base.named("__init__")).findAll())
     }
 
-    private fun file(path: String): PsiFile = requireNotNull(psiManager.findFile(myFixture.findFileInTempDir(path)))
+    private fun file(path: String): PsiFile = myFixture.tempPsi(path)
 
     private fun implementations(element: PsiElement): List<String> = implementations(element) { it.text.substringBefore(':').trim() }
 

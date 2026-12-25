@@ -12,6 +12,7 @@ import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.checkRename
 import me.kevinlot.lite.core.implementations
+import me.kevinlot.lite.core.tempPsi
 import me.kevinlot.lite.rust.psi.RsElementTypes
 import me.kevinlot.lite.rust.psi.RsImplItem
 import me.kevinlot.lite.rust.psi.RsNamedElement
@@ -344,7 +345,7 @@ class RsInheritanceTest : BasePlatformTestCase() {
         return DefinitionsScopedSearch
             .search(element)
             .findAll()
-            .map { "${header(it.ancestor(RsElementTypes.IMPL_ITEM)!!)} :: ${it.text.substringBefore('{').substringBefore('=').trim()}" }
+            .map { "${it.ancestor(RsElementTypes.IMPL_ITEM)?.let(::header)} :: ${it.text.substringBefore('{').substringBefore('=').trim()}" }
             .sorted()
     }
 
@@ -355,7 +356,7 @@ class RsInheritanceTest : BasePlatformTestCase() {
         return myFixture.addFileToProject("src/api.rs", api)
     }
 
-    private fun shapesFile(): PsiFile = psiManager.findFile(myFixture.findFileInTempDir("src/shapes.rs"))!!
+    private fun shapesFile(): PsiFile = myFixture.tempPsi("src/shapes.rs")
 
     private fun PsiElement.named(
         name: String,

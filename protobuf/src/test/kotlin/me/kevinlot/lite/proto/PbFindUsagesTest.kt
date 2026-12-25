@@ -3,6 +3,7 @@ package me.kevinlot.lite.proto
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.firstOf
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -15,7 +16,7 @@ class PbFindUsagesTest : PbTestCase() {
         val types = myFixture.addFileToProject("types.proto", "message Id {}\n")
         myFixture.addFileToProject("a.proto", "import \"types.proto\";\nmessage A { Id id = 1; }\n")
         myFixture.addFileToProject("b.proto", "import \"types.proto\";\nmessage B { Id id = 1; repeated Id ids = 2; }\n")
-        val id = PsiTreeUtil.findChildOfType(types, PbDefinition::class.java)!!
+        val id = types.firstOf<PbDefinition>()
         assertEquals(3, ReferencesSearch.search(id, GlobalSearchScope.projectScope(project)).findAll().size)
         assertEquals(
             1,

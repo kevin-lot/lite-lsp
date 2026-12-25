@@ -100,7 +100,8 @@ class ServerlessTest : FmtTestCase() {
         split.forEach { (path, text) -> myFixture.addFileToProject(path, text) }
         val text = "worker:\n  limit: $d{self:provider.environment.LIMIT}\n"
         val file = myFixture.addFileToProject("deploy/functions/worker.yml", text)
-        val word = com.intellij.psi.util.PsiTreeUtil.getParentOfType(file.findElementAt(text.indexOf("LIMIT")), FmtWord::class.java)!!
+        val word = com.intellij.psi.util.PsiTreeUtil.getParentOfType(file.findElementAt(text.indexOf("LIMIT")), FmtWord::class.java)
+            ?: error("no word at LIMIT")
         val targets = word
             .references
             .filterIsInstance<com.intellij.psi.PsiPolyVariantReference>()
@@ -221,7 +222,7 @@ class ServerlessTest : FmtTestCase() {
         val word = com.intellij.psi.util.PsiTreeUtil.getParentOfType(
             file.findElementAt(service.indexOf("param:domain") + 7),
             FmtWord::class.java,
-        )!!
+        ) ?: error("no word at param:domain")
         val targets = word
             .references
             .filterIsInstance<com.intellij.psi.PsiPolyVariantReference>()

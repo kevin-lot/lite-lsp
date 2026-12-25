@@ -2,6 +2,7 @@ package me.kevinlot.lite.formats
 
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.checkRename
+import me.kevinlot.lite.core.leafAt
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -77,6 +78,6 @@ class ArbTest : FmtTestCase() {
     @Test
     fun `usages of a message`() {
         val file = myFixture.configureByText("app_en.arb", en.trimIndent())
-        assertEquals(1, myFixture.findUsages(checkNotNull(file.findElementAt(file.text.indexOf("helloWorld"))?.parent)).size)
+        assertEquals(1, myFixture.findUsages(file.leafAt("helloWorld").parent).size)
     }
 }

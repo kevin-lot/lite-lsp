@@ -11,7 +11,9 @@ import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.checkRename
+import me.kevinlot.lite.core.firstOf
 import me.kevinlot.lite.core.implementations
+import me.kevinlot.lite.core.tempPsi
 import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtFunction
 import me.kevinlot.lite.kotlin.psi.KtParameter
@@ -83,11 +85,11 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
             "src/app/Square.kt",
             "package app\nimport j.Shape\nclass Square : Shape {\n    override fun area() = 1.0\n    override val name = \"\"\n}",
         )
-        val shape = PsiTreeUtil.findChildOfType(java, PsiClass::class.java)!!
+        val shape = java.firstOf<PsiClass>()
         assertEquals(listOf("class Square : Shape"), implementations(shape))
         assertEquals(listOf("override fun area()"), implementations(shape.findMethodsByName("area", false).single()))
         assertEquals(listOf("override val name"), implementations(shape.findMethodsByName("getName", false).single()))
-        val square = psiManager.findFile(myFixture.findFileInTempDir("src/app/Square.kt"))!!
+        val square = myFixture.tempPsi("src/app/Square.kt")
         assertEquals("area", (square.named<KtFunction>("area").reference?.resolve() as? PsiNamedElement)?.name)
         assertEquals("getName", (square.named<KtProperty>("name").reference?.resolve() as? PsiNamedElement)?.name)
     }

@@ -10,6 +10,7 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.tempPsi
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
 import me.kevinlot.lite.typescript.psi.TsReferenceExpr
 import me.kevinlot.lite.typescript.resolve.TsResolver
@@ -358,9 +359,7 @@ class TsAngularTest : BasePlatformTestCase() {
     @Test
     fun `usages and rename of a property`() {
         val html = template("<h1>{{ title }}</h1>\n@if (title) { <p [title]=\"title\"></p> }\n")
-        val source = myFixture
-            .findFileInTempDir("list.component.ts")
-            .let { psiManager.findFile(it)!! }
+        val source = myFixture.tempPsi("list.component.ts")
         val title = PsiTreeUtil
             .findChildrenOfType(source, TsNamedDecl::class.java)
             .first { it.name == "title" }
