@@ -57,7 +57,7 @@ class QmlTypeReference(
     override fun written(
         nameToken: PsiElement,
         newName: String,
-    ): String = newName.removeSuffix(".qml")
+    ): String = newName.substringBefore('.')
 }
 
 /**

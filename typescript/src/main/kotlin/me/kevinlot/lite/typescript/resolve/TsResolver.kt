@@ -107,13 +107,13 @@ class TsNameReference(
     override fun resolveTargets(): List<PsiElement> = TsResolver.resolve(element)
 
     // A namespace (`import * as x`) and an Angular pipe have a name of their own: a rename of the file or of the class keeps it.
-    // A QML document names a type without its extension.
+    // A QML document names a type without its extensions (`Form.ui.qml`).
     override fun written(
         nameToken: PsiElement,
         newName: String,
     ): String? {
         if (resolveTargets().any { it is TsFile || (it is TsClass && it.name != nameToken.text) }) return null
-        return newName.removeSuffix(".qml").takeIf { nameToken.isA(T.IDENTIFIER) }
+        return newName.substringBefore('.').takeIf { nameToken.isA(T.IDENTIFIER) }
     }
 }
 

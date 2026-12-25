@@ -24,6 +24,14 @@ class QmlRenameTest : QmlTestCase() {
     }
 
     @Test
+    fun `rename document to a name with two extensions writes only the name of its type`() {
+        val use = myFixture.addFileToProject("Main.qml", "Item {\n  Form {}\n  property int m: Form.On\n}\n")
+        val form = myFixture.addFileToProject("Form.qml", "Item {\n  enum Kind { Off, On }\n}\n")
+        myFixture.renameElement(form, "Panel.ui.qml")
+        assertEquals("Item {\n  Panel {}\n  property int m: Panel.On\n}\n", use.text)
+    }
+
+    @Test
     fun `rename enum value follows javascript`() {
         myFixture.checkRename(
             "On",
