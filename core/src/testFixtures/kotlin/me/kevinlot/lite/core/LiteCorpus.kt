@@ -71,8 +71,12 @@ object LiteCorpus {
         path: String = path(psi),
     ): String? {
         val error = PsiTreeUtil.findChildOfType(psi, PsiErrorElement::class.java) ?: return null
-        val text = psi.text
-        return "$path:${line(error, error.textOffset)}: ${error.errorDescription} '${text.substring(error.textOffset).take(40).replace('\n', ' ')}'"
+        val next = psi
+            .text
+            .substring(error.textOffset)
+            .take(40)
+            .replace('\n', ' ')
+        return "$path:${line(error, error.textOffset)}: ${error.errorDescription} '$next'"
     }
 
     /** The line of [offset] in the file on the disk: [element] can be in code that this file embeds. */

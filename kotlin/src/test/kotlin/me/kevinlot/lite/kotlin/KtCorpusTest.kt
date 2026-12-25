@@ -28,13 +28,14 @@ class KtCorpusTest : LightJavaCodeInsightFixtureTestCase() {
         ) { it.extension == "kt" || it.extension == "kts" }
         val report = CorpusReport("kotlin corpus (isolated files, no classpath)")
         for (f in files) {
+            // The fixture gives the same folder to all the files: the report has the real path.
             myFixture.configureByText(f.name, f.readText())
             myFixture.doHighlighting()
             report.file(myFixture.file, f.path)
             PsiTreeUtil
                 .collectElements(myFixture.file) { true }
                 .flatMap { it.references.toList() }
-                .forEach { report.name(it.element, it.resolve() != null, "references", it.canonicalText) }
+                .forEach { report.name(it.element, it.resolve() != null, "references", f.path, it.canonicalText) }
         }
         report.check()
         assertTrue(report.ms < 120_000)
@@ -82,7 +83,7 @@ class KtCorpusTest : LightJavaCodeInsightFixtureTestCase() {
             PsiTreeUtil
                 .findChildrenOfType(psi, KtNameReferenceExpression::class.java)
                 .mapNotNull { it.reference }
-                .forEach { report.name(it.element, it.resolve() != null, "references", it.canonicalText) }
+                .forEach { report.name(it.element, it.resolve() != null, "references", text = it.canonicalText) }
         }
         report.check()
     }

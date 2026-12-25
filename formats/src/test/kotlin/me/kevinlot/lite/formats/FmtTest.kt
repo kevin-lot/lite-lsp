@@ -349,7 +349,7 @@ class FmtTest : FmtTestCase() {
                         .references
                         .filter { it.rangeInElement.shiftRight(word.textRange.startOffset) == r }
                     val resolved = refs.any { (it as PsiPolyVariantReference).multiResolve(false).isNotEmpty() }
-                    report.name(word, resolved, psi.format.displayName, r.substring(psi.text))
+                    report.name(word, resolved, psi.format.displayName, text = r.substring(psi.text))
                 }
                 report.file(psi)
             }
