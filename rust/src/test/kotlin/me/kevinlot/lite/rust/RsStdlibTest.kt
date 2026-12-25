@@ -5,7 +5,9 @@ import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
+import me.kevinlot.lite.core.CorpusReport
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.Percent
 import me.kevinlot.lite.core.VfsUrl
 import me.kevinlot.lite.core.psiOf
 import me.kevinlot.lite.core.tempFile
@@ -42,16 +44,20 @@ class RsStdlibTest : BasePlatformTestCase() {
             true
         }
         files.sortBy { it.path }
-        val start = System.nanoTime()
-        val lines = files.flatMap { LiteCorpus.targets(it.path.substringAfter("stdlib/"), project.psiOf(it)) }
-        val ms = (System.nanoTime() - start) / 1_000_000
-        val misses = lines.filter { it.endsWith(" -> ") }
-        val total = lines.size
-        val resolved = total - misses.size
-        LiteCorpus.writeTargets("LITE_RUST_TARGETS") { lines }
-        if (LiteCorpus.show) println(misses.joinToString("\n"))
-        println("alloc: $resolved/$total references resolved (${resolved * 100 / maxOf(total, 1)}%) in ${files.size} files, $ms ms")
-        assertTrue("$resolved/$total resolved", resolved * 100 >= total * 50)
+        val report = CorpusReport("alloc")
+        for (f in files) {
+            val psi = project.psiOf(f)
+            report.file(psi)
+            PsiTreeUtil
+                .collectElements(psi) { true }
+                .flatMap { it.references.toList() }
+                .filterIsInstance<PsiPolyVariantReference>()
+                .forEach { report.reference(it) }
+        }
+        LiteCorpus.writeTargets("LITE_RUST_TARGETS") {
+            files.flatMap { LiteCorpus.targets(it.path.substringAfter("stdlib/"), project.psiOf(it)) }
+        }
+        report.check(minResolved = Percent(50))
     }
 
     @Test
@@ -111,14 +117,9 @@ class RsStdlibTest : BasePlatformTestCase() {
             if (it.extension == "rs") files += it
             true
         }
-        val broken = files.mapNotNull { vf ->
-            val psi = project.psiOf(vf)
-            val err = PsiTreeUtil.findChildOfType(psi, com.intellij.psi.PsiErrorElement::class.java) ?: return@mapNotNull null
-            val line = psi.text.substring(0, err.textOffset).count { it == '\n' } + 1
-            "${vf.path.substringAfter("stdlib/")}:$line ${err.errorDescription}"
-        }
-        println("std parse: ${files.size - broken.size}/${files.size} files without errors\n" + broken.joinToString("\n"))
-        assertTrue("${broken.size} files with errors:\n" + broken.take(30).joinToString("\n"), broken.size * 100 < files.size * 2)
+        val report = CorpusReport("std")
+        files.forEach { report.file(project.psiOf(it)) }
+        report.check(maxBroken = Percent(2))
     }
 
     @Test

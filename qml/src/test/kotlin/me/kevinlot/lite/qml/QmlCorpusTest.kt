@@ -4,8 +4,11 @@ import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
 import java.io.File
+import me.kevinlot.lite.core.CorpusReport
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.Percent
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.typescript.psi.TsReferenceExpr
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -22,10 +25,10 @@ class QmlCorpusTest : QmlTestCase() {
             maxBytes = Long.MAX_VALUE,
             skipped = emptySet(),
         ) { it.extension == "qml" || it.extension == "qmltypes" }
-        val broken = LiteCorpus.firstErrors(project, files)
+        val report = CorpusReport("qml corpus")
+        files.forEach { report.file(LiteCorpus.psi(project, it) ?: return@forEach) }
         LiteCorpus.writeTargets("LITE_QML_TARGETS", project, files)
-        println("qml corpus: ${files.size - broken.size}/${files.size} files without errors\n" + broken.take(25).joinToString("\n"))
-        assertTrue(broken.size * 100 <= files.size)
+        report.check(maxBroken = Percent(1))
     }
 
     @Test
@@ -87,38 +90,14 @@ class QmlCorpusTest : QmlTestCase() {
             .filter { (it.isFile && it.extension in setOf("qml", "js")) || it.name == "qmldir" }
             .toList()
         val added = files.map { myFixture.addFileToProject("proj/" + it.relativeTo(dir).path, it.readText()) }
-        var total = 0
-        val unresolved = mutableMapOf<String, Int>()
-        val where = mutableListOf<String>()
-        val started = System.nanoTime()
-        added
-            .filterIsInstance<QmlFile>()
-            .forEach { f ->
-                PsiTreeUtil
-                    .collectElements(f) { true }
-                    .forEach { e ->
-                        if (e.firstChild == null) return@forEach
-                        val ref = e.reference as? PsiPolyVariantReference ?: return@forEach
-                        if (
-                            e is me.kevinlot.lite.typescript.psi.TsReferenceExpr
-                            && e.qualifier != null
-                            && e.qualifier !is me.kevinlot.lite.typescript.psi.TsReferenceExpr
-                        ) {
-                            return@forEach
-                        }
-                        total++
-                        if (ref.multiResolve(false).isEmpty()) {
-                            unresolved.merge(ref.canonicalText, 1, Int::plus)
-                            where += "${f.name}:${f.text.substring(0, e.textOffset).count { it == '\n' } + 1} ${e.text.take(50)}"
-                        }
-                    }
-            }
-        val ms = (System.nanoTime() - started) / 1_000_000
-        println(
-            "QMLPROJECT ${total - unresolved.values.sum()}/$total resolved in $ms ms; unresolved: "
-            + unresolved.entries.sortedByDescending { it.value }.take(40).joinToString { "${it.key}×${it.value}" },
-        )
-        if (LiteCorpus.show) println(where.take(60).joinToString("\n"))
+        val report = CorpusReport("qml project")
+        val sources = added.filterIsInstance<QmlFile>()
+        sources.forEach { report.file(it) }
+        sources
+            .flatMap { f -> PsiTreeUtil.collectElements(f) { it.firstChild != null }.toList() }
+            .filter { it !is TsReferenceExpr || it.qualifier == null || it.qualifier is TsReferenceExpr }
+            .forEach { e -> (e.reference as? PsiPolyVariantReference)?.let { report.reference(it) } }
+        report.check()
     }
 
     private fun gauges(target: String): Array<TestFile> {

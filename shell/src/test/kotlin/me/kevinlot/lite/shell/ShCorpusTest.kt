@@ -1,7 +1,11 @@
 package me.kevinlot.lite.shell
 
 import com.intellij.psi.PsiFileFactory
+import com.intellij.psi.PsiPolyVariantReference
+import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.CorpusReport
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.Percent
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -32,14 +36,16 @@ class ShCorpusTest : ShTestCase() {
         }
         // a script without extension is not a shell file to the VFS: read from its text
         val scripts = files.map { f -> f.path to PsiFileFactory.getInstance(project).createFileFromText("x.sh", ShFileType, f.readText()) }
-        val broken = scripts.mapNotNull { (path, psi) -> LiteCorpus.firstError(psi, path) }
-        val targets = scripts.flatMap { (path, psi) -> LiteCorpus.targets(path, psi) }
-        LiteCorpus.writeTargets("LITE_SH_TARGETS") { targets }
-        println(
-            "shell corpus: ${files.size - broken.size}/${files.size} files without errors, "
-            + "${targets.count { !it.endsWith(" -> ") }}/${targets.size} references resolved\n"
-            + broken.take(30).joinToString("\n"),
-        )
-        assertTrue(broken.size * 100 <= files.size * 2)
+        val report = CorpusReport("shell corpus")
+        for ((path, psi) in scripts) {
+            report.file(psi, path = path)
+            PsiTreeUtil
+                .collectElements(psi) { true }
+                .flatMap { it.references.toList() }
+                .filterIsInstance<PsiPolyVariantReference>()
+                .forEach { report.reference(it, path = path) }
+        }
+        LiteCorpus.writeTargets("LITE_SH_TARGETS") { scripts.flatMap { (path, psi) -> LiteCorpus.targets(path, psi) } }
+        report.check(maxBroken = Percent(2))
     }
 }

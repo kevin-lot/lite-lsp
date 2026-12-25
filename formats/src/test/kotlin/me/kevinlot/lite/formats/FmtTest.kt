@@ -6,6 +6,7 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import java.io.File
+import me.kevinlot.lite.core.CorpusReport
 import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.checkRename
@@ -314,11 +315,7 @@ class FmtTest : FmtTestCase() {
     @Test
     fun `corpus`() {
         val dirs = LiteCorpus.dirs("LITE_FMT_CORPUS", testRootDisposable) ?: return
-        val counts = sortedMapOf<String, Int>()
-        var total = 0
-        var resolved = 0
-        val misses = mutableListOf<String>()
-        val started = System.nanoTime()
+        val report = CorpusReport("fmt corpus")
         for (d in dirs) {
             for (f in
                 d
@@ -351,30 +348,13 @@ class FmtTest : FmtTestCase() {
                     val refs = word
                         .references
                         .filter { it.rangeInElement.shiftRight(word.textRange.startOffset) == r }
-                    total++
-                    when {
-                        refs.any { (it as com.intellij.psi.PsiPolyVariantReference).multiResolve(false).isNotEmpty() } -> resolved++
-                        else -> misses += "${f.path}: ${r.substring(psi.text)}"
-                    }
+                    val resolved = refs.any { (it as PsiPolyVariantReference).multiResolve(false).isNotEmpty() }
+                    report.name(word, resolved, psi.format.displayName, text = r.substring(psi.text))
                 }
-                counts.merge(psi.format.displayName, 1, Int::plus)
+                report.file(psi)
             }
         }
-        val missesByType = misses
-            .groupingBy { it.substringBefore(": ").substringAfterLast('.') }
-            .eachCount()
-            .toSortedMap()
-        val shown = misses.take(
-            when (System.getenv("LITE_SHOW")) {
-                "all" -> misses.size
-                else -> 40
-            },
-        )
-        println(
-            "fmt corpus in ${(System.nanoTime() - started) / 1_000_000} ms: $counts; links $resolved/$total resolved; "
-            + "misses by extension $missesByType\n"
-            + shown.joinToString("\n"),
-        )
+        report.check()
     }
 
     @Test

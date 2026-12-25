@@ -4,7 +4,9 @@ import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
 import java.io.File
+import me.kevinlot.lite.core.CorpusReport
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.Percent
 import me.kevinlot.lite.core.firstIn
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,41 +34,18 @@ class DartCorpusTest : DartTestCase() {
                     }
                 .take(4000)
             corpus += files
-            val started = System.nanoTime()
-            var broken = 0
-            var names = 0
-            var resolved = 0
-            val errors = ArrayList<String>()
-            val misses = HashMap<String, Int>()
+            val report = CorpusReport("dart corpus ${root.name}")
             for ((index, f) in files.withIndex()) {
                 val psi = LiteCorpus.psi(project, f) ?: continue
-                LiteCorpus
-                    .firstError(psi, f.path.removePrefix(root.path))
-                    ?.let {
-                        broken++
-                        errors += it
-                    }
+                report.file(psi)
+                // One file in 20: the resolution of all of them is slow.
                 if (index % 20 != 0) continue
-                for (ref in PsiTreeUtil.findChildrenOfType(psi, DartRef::class.java).filter { it.isName }) {
-                    names++
-                    if (DartResolver.resolve(ref).isNotEmpty()) {
-                        resolved++
-                        continue
-                    }
-                    misses.merge(ref.text, 1, Int::plus)
-                }
+                PsiTreeUtil
+                    .findChildrenOfType(psi, DartRef::class.java)
+                    .filter { it.isName }
+                    .forEach { report.name(it, DartResolver.resolve(it).isNotEmpty()) }
             }
-            println(
-                "DART CORPUS ${root.name}: ${files.size} files, $broken with errors, names $resolved/$names (one file in 20), "
-                + "${(System.nanoTime() - started) / 1_000_000} ms",
-            )
-            if (LiteCorpus.show) {
-                errors
-                    .take(25)
-                    .forEach { println("  error $it") }
-                println("  misses " + misses.entries.sortedByDescending { it.value }.take(40).joinToString { "${it.key}:${it.value}" })
-            }
-            assertTrue("$broken of ${files.size} files with errors", broken * 50 <= files.size)
+            report.check(maxBroken = Percent(2))
         }
         LiteCorpus.writeTargets("LITE_DART_TARGETS", project, corpus)
     }

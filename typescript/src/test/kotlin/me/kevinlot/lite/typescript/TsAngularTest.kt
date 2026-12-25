@@ -7,6 +7,7 @@ import com.intellij.psi.PsiLanguageInjectionHost
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import me.kevinlot.lite.core.CorpusReport
 import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.core.TestFile
@@ -195,45 +196,18 @@ class TsAngularTest : BasePlatformTestCase() {
                     && it.readText().let { text -> "@Component" in text && inline.containsMatchIn(text) }
                 )
         }
-        val started = System.nanoTime()
-        var total = 0
-        var names = 0
-        var resolved = 0
-        val broken = ArrayList<String>()
-        val misses = HashMap<String, Int>()
+        val report = CorpusReport("ng corpus")
         for (f in files) {
             val psi = LiteCorpus.psi(project, f) ?: continue
             for (fragment in fragments(psi).filter { it.language == TsLanguage }) {
-                total++
-                PsiTreeUtil
-                    .findChildOfType(fragment, PsiErrorElement::class.java)
-                    ?.let { broken += "${f.path}: ${it.errorDescription} in '${fragment.text.trim().take(110).replace('\n', ' ')}'" }
+                report.file(fragment, path = f.path)
                 PsiTreeUtil
                     .findChildrenOfType(fragment, TsReferenceExpr::class.java)
                     .filter { it.qualifier == null && it.reference != null }
-                    .forEach { ref ->
-                        names++
-                        if (TsResolver.resolve(ref).isNotEmpty()) {
-                            resolved++
-                            return@forEach
-                        }
-                        misses.merge(ref.referencedName ?: "", 1, Int::plus)
-                    }
+                    .forEach { report.name(it, TsResolver.resolve(it).isNotEmpty()) }
             }
         }
-        val top = misses
-            .entries
-            .sortedByDescending { it.value }
-            .take(40)
-            .joinToString(" ") { "${it.key}:${it.value}" }
-        val templates = files.count { it.extension == "html" }
-        val inlineComponents = files.count { it.extension == "ts" }
-        val ms = (System.nanoTime() - started) / 1_000_000
-        println(
-            "ng corpus: $templates template files and $inlineComponents components with an inline template, "
-            + "${total - broken.size}/$total fragments without errors, names $resolved/$names in $ms ms\nunresolved: $top\n"
-            + broken.take(40).joinToString("\n"),
-        )
+        report.check()
     }
 
     @Test

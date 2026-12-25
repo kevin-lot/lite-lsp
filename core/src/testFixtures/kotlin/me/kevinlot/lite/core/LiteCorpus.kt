@@ -1,9 +1,12 @@
 package me.kevinlot.lite.core
 
+import com.intellij.lang.injection.InjectedLanguageManager
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
@@ -20,9 +23,15 @@ object LiteCorpus {
     /** Directories no corpus test enters. */
     val SKIPPED = setOf(".git", "node_modules")
 
-    /** `LITE_SHOW` is set: the test prints its misses. */
-    val show: Boolean
-        get() = System.getenv("LITE_SHOW") != null
+    /** What `LITE_SHOW` asks for: a sample with `1`, the full lists with `all`. */
+    val show: CorpusShow
+        get() {
+            return when (System.getenv("LITE_SHOW")) {
+                null -> CorpusShow.NONE
+                "all" -> CorpusShow.ALL
+                else -> CorpusShow.SAMPLE
+            }
+        }
 
     /** The directories of [variable], readable while [disposable] lives; null when it is unset (the test is skipped). */
     fun dirs(
@@ -59,19 +68,37 @@ object LiteCorpus {
     /** The first syntax error of [psi]: `<path>:<line>: <description> '<text that follows>'`, or null. */
     fun firstError(
         psi: PsiFile,
-        path: String = psi.virtualFile?.path ?: psi.name,
+        path: String = path(psi),
     ): String? {
         val error = PsiTreeUtil.findChildOfType(psi, PsiErrorElement::class.java) ?: return null
-        val text = psi.text
-        val line = text.substring(0, error.textOffset).count { it == '\n' } + 1
-        return "$path:$line: ${error.errorDescription} '${text.substring(error.textOffset).take(40).replace('\n', ' ')}'"
+        val next = psi
+            .text
+            .substring(error.textOffset)
+            .take(40)
+            .replace('\n', ' ')
+        return "$path:${line(error, error.textOffset)}: ${error.errorDescription} '$next'"
     }
 
-    /** The first syntax error of each of [files] that has one. */
-    fun firstErrors(
-        project: Project,
-        files: List<File>,
-    ): List<String> = files.mapNotNull { file -> psi(project, file)?.let { firstError(it) } }
+    /** The line of [offset] in the file on the disk: [element] can be in code that this file embeds. */
+    fun line(
+        element: PsiElement,
+        offset: Int,
+    ): Int {
+        val manager = InjectedLanguageManager.getInstance(element.project)
+        val contents = manager
+            .getTopLevelFile(element)
+            .viewProvider
+            .contents
+        return StringUtil.offsetToLineNumber(contents, manager.injectedToHost(element, offset)) + 1
+    }
+
+    /** The path of the file on the disk that has [element], also when it is in code that this file embeds. */
+    fun path(element: PsiElement): String {
+        val file = InjectedLanguageManager
+            .getInstance(element.project)
+            .getTopLevelFile(element)
+        return file.virtualFile?.path ?: file.name
+    }
 
     /** [file] read through the VFS, so that what it refers to in other files of the corpus resolves. */
     fun psi(

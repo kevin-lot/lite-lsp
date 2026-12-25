@@ -3,8 +3,10 @@ package me.kevinlot.lite.python
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.util.PsiTreeUtil
 import java.io.File
+import me.kevinlot.lite.core.CorpusReport
 import me.kevinlot.lite.core.LibraryRoot
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.Percent
 import me.kevinlot.lite.core.ProjectRoot
 import me.kevinlot.lite.python.PyFile
 import me.kevinlot.lite.python.psi.PyReferenceExpr
@@ -26,10 +28,10 @@ class PyCorpusTest : PyTestCase() {
             maxBytes = Long.MAX_VALUE,
             skipped = setOf("test", "tests", "__pycache__", "site-packages", "lib2to3"),
         ) { it.extension == "py" }
-        val broken = LiteCorpus.firstErrors(project, files)
+        val report = CorpusReport("python corpus")
+        files.forEach { report.file(LiteCorpus.psi(project, it) ?: return@forEach) }
         LiteCorpus.writeTargets("LITE_PYTHON_TARGETS", project, files)
-        println("python corpus: ${files.size - broken.size}/${files.size} files without errors\n" + broken.take(15).joinToString("\n"))
-        assertTrue(broken.size * 100 <= files.size)
+        report.check(maxBroken = Percent(1))
     }
 
     /** LITE_PYTHON_PROJECT=<dir> (+ LITE_PYTHON_STDLIB): resolution rate of a whole project. */
@@ -49,21 +51,12 @@ class PyCorpusTest : PyTestCase() {
         PyEnvironments
             .getInstance(project)
             .setForTests(PyProjectEnv(ProjectRoot("/src/proj"), listOfNotNull(stdlib?.let(::LibraryRoot))))
-        var total = 0
-        val unresolved = mutableMapOf<String, Int>()
-        added
-            .filter { it is PyFile }
-            .forEach { f ->
-                PsiTreeUtil
-                    .findChildrenOfType(f, PyReferenceExpr::class.java)
-                    .forEach { r ->
-                        total++
-                        if (r.reference?.resolve() == null) unresolved.merge(r.referencedName.orEmpty(), 1, Int::plus)
-                    }
-            }
-        println(
-            "PYPROJECT ${total - unresolved.values.sum()}/$total resolved; unresolved: "
-            + unresolved.entries.sortedByDescending { it.value }.joinToString { "${it.key}×${it.value}" },
-        )
+        val report = CorpusReport("python project")
+        val sources = added.filterIsInstance<PyFile>()
+        sources.forEach { report.file(it) }
+        sources
+            .flatMap { PsiTreeUtil.findChildrenOfType(it, PyReferenceExpr::class.java) }
+            .forEach { report.name(it, it.reference?.resolve() != null, text = it.referencedName.orEmpty()) }
+        report.check()
     }
 }

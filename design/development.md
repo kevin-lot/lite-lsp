@@ -78,9 +78,11 @@ Java code).
 ## Corpus runs
 
 Optional real-world inputs (read-only; run `./gradlew --no-configuration-cache :<module>:test --rerun`: `--rerun` is an
-option of the test task and comes after it; `LITE_SHOW=1` lists the misses. Two tests read other values: `LITE_SHOW=all`
-lists more than 40 misses in `formats`, and `LITE_SHOW=<name,name>` is a list of names in `LITE_KOTLIN_PROJECT`). Every
-`LITE_<X>_CORPUS` test, except the ones of Angular and of `formats`, also takes `LITE_<X>_TARGETS=<file>`: every
+option of the test task and comes after it). Each run prints the files without errors, the names resolved and the most
+missed names (`CorpusReport`). `LITE_SHOW=1` also lists a sample of the errors and of the misses, and `LITE_SHOW=all`
+lists all of them.
+
+Every `LITE_<X>_CORPUS` test, except the ones of Angular and of `formats`, also takes `LITE_<X>_TARGETS=<file>`: every
 reference of the corpus written there with its targets, to `diff` the resolution of two versions. `LITE_JFR=<file.jfr>`
 profiles the JVM of the tests with Java Flight Recorder.
 
