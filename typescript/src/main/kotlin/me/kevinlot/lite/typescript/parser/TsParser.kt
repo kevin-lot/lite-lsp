@@ -272,7 +272,7 @@ open class TsParser(
                     var end = b.currentOffset + 1
                     advance()
                     while ((at(T.GT) || at(T.EQ) || (at(T.OPERATOR) && b.tokenText == "==")) && b.currentOffset == end) {
-                        end = b.currentOffset + b.tokenText!!.length
+                        end = b.currentOffset + (b.tokenText ?: error("The loop condition matched a token")).length
                         advance()
                     }
                     unary()

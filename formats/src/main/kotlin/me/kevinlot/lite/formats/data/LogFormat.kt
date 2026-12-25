@@ -187,10 +187,10 @@ internal object LogLinks : Linker() {
         val frames = JVM
             .findAll(text)
             .map { m ->
-                val file = checkNotNull(m.groups[2])
+                val file = m.groups[2] ?: error("The JVM pattern always fills group 2")
                 ref(
                     file.range.first,
-                    checkNotNull(m.groups[3]).range.last + 1,
+                    (m.groups[3] ?: error("The JVM pattern always fills group 3")).range.last + 1,
                     LinkPath(file.value),
                     m.groupValues[3],
                     "",
@@ -200,7 +200,7 @@ internal object LogLinks : Linker() {
         val python = PYTHON
             .findAll(text)
             .map { m ->
-                val file = checkNotNull(m.groups[1])
+                val file = m.groups[1] ?: error("The Python pattern always fills group 1")
                 ref(file.range.first, file.range.last + 1, LinkPath(file.value), m.groupValues[2], "", PackageName.ROOT)
             }
         val known = (frames + python).toList()
