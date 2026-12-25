@@ -6,6 +6,7 @@ import java.awt.Font
 import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
+import me.kevinlot.lite.core.CorpusShow
 import me.kevinlot.lite.core.LiteCorpus
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -69,7 +70,7 @@ class MdMermaidTest : BasePlatformTestCase() {
             "mermaid corpus: ${blocks.size} blocks, ${blocks.size - kept.size} drawn, kept as code: "
             + "${kept.groupingBy { (_, code) -> code.trim().substringBefore('\n').substringBefore(' ') }.eachCount()}",
         )
-        if (LiteCorpus.show) kept.forEach { (name, _) -> println(name) }
+        if (LiteCorpus.show != CorpusShow.NONE) kept.forEach { (name, _) -> println(name) }
     }
 
     @Test

@@ -35,9 +35,9 @@ users. Read them before changing a module.
 LITE_X_CORPUS=<dir> ./gradlew --no-configuration-cache --quiet :<module>:test --rerun   # real-world corpus run
 ```
 
-The corpus variables are listed in `design/development.md`, and `LITE_SHOW=1` prints the misses. Pass `--rerun`, because
-environment variables are not task inputs and the run would otherwise be up to date. Reports are in
-`<module>/build/test-results/test/*.xml`.
+The corpus variables are listed in `design/development.md`, and `LITE_SHOW=1` prints a sample of the misses
+(`all`: all of them). Pass `--rerun`, because environment variables are not task inputs and the run would otherwise be
+up to date. Reports are in `<module>/build/test-results/test/*.xml`.
 
 ## New machine
 
@@ -66,7 +66,7 @@ The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (
 - Every change comes with tests (`<module>/src/test/kotlin`, `BasePlatformTestCase`; `<ref>`/`<def>` markers in
   resolve tests, checked by `MarkedResolve`: `check`, `none`, `toFile`, `toFolder`; `<caret>`/`<ref>` markers in rename
   tests, checked by `checkRename`). What the tests of several modules share goes in `core/src/testFixtures`
-  (`MarkedResolve`, `LiteTesting`, `LiteCorpus`), not in a copy per module.
+  (`MarkedResolve`, `LiteTesting`, `LiteCorpus`, `CorpusReport`), not in a copy per module.
 - `formats`: the engine at the root of the package (`Fmt.kt` the model, `FmtLanguage.kt`, `FmtPsi.kt`, `FmtIde.kt`,
   `Registrations.kt`, `Scripts.kt`, `Pointers.kt`), one file per format (`<Name>Format.kt`) in the sub-package of its
   family: `config` (TOML, YAML, INI, HOCON…), `infra` (HCL, Dockerfile, GitHub Actions, Serverless, cron), `build`

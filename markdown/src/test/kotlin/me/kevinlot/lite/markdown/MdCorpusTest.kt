@@ -1,6 +1,7 @@
 package me.kevinlot.lite.markdown
 
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.CorpusReport
 import me.kevinlot.lite.core.LiteCorpus
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,22 +19,16 @@ class MdCorpusTest : MdTestCase() {
             maxBytes = Long.MAX_VALUE,
             skipped = setOf("node_modules", ".git", "target", "build"),
         ) { it.extension == "md" }
-        var local = 0
-        var resolved = 0
-        val misses = mutableListOf<String>()
+        val report = CorpusReport("md corpus")
         for (f in files) {
             val psi = LiteCorpus.psi(project, f) ?: continue
-            for (d in PsiTreeUtil.findChildrenOfType(psi, MdLinkDestination::class.java)) {
-                val refs = d.references
-                if (refs.isEmpty()) continue
-                local++
-                when {
-                    refs.all { it.resolve() != null } -> resolved++
-                    else -> misses += "${f.path}: ${d.dest}"
-                }
-            }
+            report.file(psi)
+            PsiTreeUtil
+                .findChildrenOfType(psi, MdLinkDestination::class.java)
+                .filter { it.references.isNotEmpty() }
+                .forEach { d -> report.name(d, d.references.all { it.resolve() != null }, "local links") }
         }
         LiteCorpus.writeTargets("LITE_MD_TARGETS", project, files)
-        println("md corpus: ${files.size} files, $resolved/$local local links resolved\n" + misses.take(20).joinToString("\n"))
+        report.check()
     }
 }

@@ -20,9 +20,15 @@ object LiteCorpus {
     /** Directories no corpus test enters. */
     val SKIPPED = setOf(".git", "node_modules")
 
-    /** `LITE_SHOW` is set: the test prints its misses. */
-    val show: Boolean
-        get() = System.getenv("LITE_SHOW") != null
+    /** What `LITE_SHOW` asks for: a sample with `1`, the full lists with `all`. */
+    val show: CorpusShow
+        get() {
+            return when (System.getenv("LITE_SHOW")) {
+                null -> CorpusShow.NONE
+                "all" -> CorpusShow.ALL
+                else -> CorpusShow.SAMPLE
+            }
+        }
 
     /** The directories of [variable], readable while [disposable] lives; null when it is unset (the test is skipped). */
     fun dirs(
@@ -66,12 +72,6 @@ object LiteCorpus {
         val line = text.substring(0, error.textOffset).count { it == '\n' } + 1
         return "$path:$line: ${error.errorDescription} '${text.substring(error.textOffset).take(40).replace('\n', ' ')}'"
     }
-
-    /** The first syntax error of each of [files] that has one. */
-    fun firstErrors(
-        project: Project,
-        files: List<File>,
-    ): List<String> = files.mapNotNull { file -> psi(project, file)?.let { firstError(it) } }
 
     /** [file] read through the VFS, so that what it refers to in other files of the corpus resolves. */
     fun psi(

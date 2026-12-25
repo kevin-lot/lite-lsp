@@ -1,0 +1,126 @@
+package me.kevinlot.lite.core
+
+import com.intellij.openapi.util.text.StringUtil
+import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiPolyVariantReference
+import java.util.Random
+import org.junit.Assert.assertTrue
+
+@JvmInline
+value class Percent(
+    val value: Int,
+) {
+    init {
+        require(value in 0..100) { "A percentage is from 0 to 100: $value" }
+    }
+}
+
+/** How much a report lists (`LITE_SHOW`): at most [errors] files with an error, and at most [misses] names with no target. */
+enum class CorpusShow(
+    val errors: Int,
+    val misses: Int,
+) {
+    ALL(Int.MAX_VALUE, Int.MAX_VALUE),
+    NONE(0, 0),
+    SAMPLE(60, 80),
+}
+
+/** What a corpus run finds: the files with an error, and the names with no target. [title] starts what it prints. */
+class CorpusReport(
+    private val title: String,
+) {
+    private val errors = mutableListOf<String>()
+
+    private val misses = mutableListOf<Miss>()
+
+    private val names = sortedMapOf<String, Int>()
+
+    private val started = System.nanoTime()
+
+    private var files = 0
+
+    val ms: Long
+        get() = (System.nanoTime() - started) / 1_000_000
+
+    /** Prints the report. Fails over [maxBroken] of the files with an error, or under [minResolved] of the names resolved. */
+    fun check(
+        maxBroken: Percent = Percent(100),
+        minResolved: Percent = Percent(0),
+    ) {
+        println(text(LiteCorpus.show))
+        val total = names.values.sum()
+        assertTrue(
+            "${errors.size} of $files files with errors:\n" + errors.take(30).joinToString("\n"),
+            errors.size * 100L <= files.toLong() * maxBroken.value,
+        )
+        assertTrue(
+            "${misses.size} of $total names with no target",
+            (total - misses.size) * 100L >= total.toLong() * minResolved.value,
+        )
+    }
+
+    /** Counts [psi], with its first syntax error, else [unknown]: a character that the lexer does not know. */
+    fun file(
+        psi: PsiFile,
+        path: String = psi.virtualFile?.path ?: psi.name,
+        unknown: LexedToken? = null,
+    ) {
+        files++
+        errors += LiteCorpus.firstError(psi, path) ?: unknown?.let { "$path: unknown character '${it.text}'" } ?: return
+    }
+
+    /** Counts [element], a name that has a target if [resolved]. The report gives one count for each [kind]. */
+    fun name(
+        element: PsiElement,
+        resolved: Boolean,
+        kind: String = "names",
+        text: String = element.text,
+    ) {
+        names.merge(kind, 1, Int::plus)
+        if (resolved) return
+        val file = element.containingFile
+        val line = StringUtil.offsetToLineNumber(file.viewProvider.contents, element.textRange.startOffset) + 1
+        misses += Miss(kind, oneLine(text), "${file.name}:$line: ${oneLine(element.text)}")
+    }
+
+    /** Counts [reference], with the name that it covers. */
+    fun reference(
+        reference: PsiPolyVariantReference,
+        kind: String = "references",
+    ) = name(reference.element, reference.multiResolve(false).isNotEmpty(), kind, reference.canonicalText)
+
+    /** The counts, then the lists that [show] asks for. */
+    fun text(show: CorpusShow): String {
+        val missed = misses
+            .groupingBy { it.kind }
+            .eachCount()
+        val resolved = names.map { (kind, count) -> ", $kind ${count - (missed[kind] ?: 0)}/$count resolved" }
+        // The same seed at each run: two runs give the same sample.
+        val places = misses
+            .shuffled(Random(1))
+            .take(show.misses)
+            .map { it.place }
+        val counts = "$title: ${files - errors.size}/$files files without errors${resolved.joinToString("")}, $ms ms"
+        return (listOf(counts) + mostMissed() + errors.take(show.errors) + places).joinToString("\n  ")
+    }
+
+    private fun mostMissed(): List<String> {
+        if (misses.isEmpty()) return emptyList()
+        val counts = misses
+            .groupingBy { it.name }
+            .eachCount()
+            .entries
+            .sortedByDescending { it.value }
+            .take(40)
+        return listOf("most missed: " + counts.joinToString { "${it.key}×${it.value}" })
+    }
+
+    private fun oneLine(text: String): String = text.replace(Regex("\\s+"), " ").take(60)
+
+    private data class Miss(
+        val kind: String,
+        val name: String,
+        val place: String,
+    )
+}

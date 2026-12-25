@@ -103,8 +103,9 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
   - `runTool`, which runs an external tool. It works when the PTY plugin of the IDE is disabled.
   - The editor with a preview beside it (`LitePreview.kt`), for Markdown and CSV.
   - `testFixtures`: what the tests share. `MarkedResolve` checks the `<ref>`/`<def>` markers. `LiteTesting.kt` checks
-    lexing, the restart at state 0, parsing, coloring and rename. `LiteCorpus` and `ModuleRootsTesting.kt` help with the
-    corpus and the module roots.
+    lexing, the restart at state 0, parsing, coloring and rename. `LiteCorpus` finds the files of a
+    corpus, and `CorpusReport` counts their errors and their names with no target. `ModuleRootsTesting.kt` helps with
+    the module roots.
 - `dart`: PSI over the imported grammar, lexical and member resolve, types (written, read from values, inferred for
   closures and generic calls), libraries (imports, exports, parts), packages and SDK from
   `.dart_tool/package_config.json`.

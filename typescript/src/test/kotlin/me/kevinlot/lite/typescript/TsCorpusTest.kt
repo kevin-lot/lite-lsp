@@ -8,8 +8,10 @@ import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.IndexingTestUtil
 import java.io.File
+import me.kevinlot.lite.core.CorpusReport
 import me.kevinlot.lite.core.LibraryRoot
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.Percent
 import me.kevinlot.lite.core.ProjectRoot
 import me.kevinlot.lite.typescript.psi.TsReferenceExpr
 import me.kevinlot.lite.typescript.resolve.TsEnvironments
@@ -30,14 +32,10 @@ class TsCorpusTest : TsTestCase() {
             maxBytes = 3_000_000,
             skipped = emptySet(),
         ) { it.extension in setOf("ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts") }
-        val started = System.nanoTime()
-        val broken = LiteCorpus.firstErrors(project, files)
-        val ms = (System.nanoTime() - started) / 1_000_000
-        println(
-            "ts corpus: ${files.size - broken.size}/${files.size} files without errors in $ms ms\n" + broken.take(25).joinToString("\n"),
-        )
+        val report = CorpusReport("ts corpus")
+        files.forEach { report.file(LiteCorpus.psi(project, it) ?: return@forEach) }
         LiteCorpus.writeTargets("LITE_TS_TARGETS", project, files)
-        assertTrue(broken.size * 100 <= files.size)
+        report.check(maxBroken = Percent(1))
     }
 
     /** LITE_TS_LIB=<typescript/lib>: navigation into the real standard library. */
@@ -118,29 +116,12 @@ class TsCorpusTest : TsTestCase() {
             }
             IndexingTestUtil.waitUntilIndexesAreReady(project)
         }
-        var total = 0
-        val unresolved = mutableMapOf<String, Int>()
-        val where = mutableListOf<String>()
-        val started = System.nanoTime()
-        added
-            .filterIsInstance<TsFile>()
-            .forEach { f ->
-                PsiTreeUtil
-                    .findChildrenOfType(f, TsReferenceExpr::class.java)
-                    .forEach { r ->
-                        val ref = r.reference ?: return@forEach
-                        total++
-                        if ((ref as PsiPolyVariantReference).multiResolve(false).isEmpty()) {
-                            unresolved.merge(r.referencedName.orEmpty(), 1, Int::plus)
-                            where += "${f.name}:${f.text.substring(0, r.textOffset).count { it == '\n' } + 1} ${r.text.take(50)}"
-                        }
-                    }
-            }
-        val ms = (System.nanoTime() - started) / 1_000_000
-        println(
-            "TSPROJECT ${total - unresolved.values.sum()}/$total resolved in $ms ms; unresolved: "
-            + unresolved.entries.sortedByDescending { it.value }.joinToString { "${it.key}×${it.value}" },
-        )
-        if (LiteCorpus.show) println(where.joinToString("\n"))
+        val report = CorpusReport("ts project")
+        val scripts = added.filterIsInstance<TsFile>()
+        scripts.forEach { report.file(it) }
+        scripts
+            .flatMap { PsiTreeUtil.findChildrenOfType(it, TsReferenceExpr::class.java) }
+            .forEach { r -> (r.reference as? PsiPolyVariantReference)?.let { report.reference(it) } }
+        report.check()
     }
 }

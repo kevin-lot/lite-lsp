@@ -1,11 +1,12 @@
 package me.kevinlot.lite.kotlin
 
-import com.intellij.psi.PsiReference
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import java.io.File
+import me.kevinlot.lite.core.CorpusReport
 import me.kevinlot.lite.core.LiteCorpus
+import me.kevinlot.lite.core.Percent
 import me.kevinlot.lite.core.psiOf
 import me.kevinlot.lite.kotlin.gradle.GradleProjects
 import me.kevinlot.lite.kotlin.psi.KtNameReferenceExpression
@@ -25,27 +26,18 @@ class KtCorpusTest : LightJavaCodeInsightFixtureTestCase() {
             maxBytes = Long.MAX_VALUE,
             skipped = setOf("build", ".gradle", ".git"),
         ) { it.extension == "kt" || it.extension == "kts" }
-        var refs = 0
-        var resolved = 0
-        val start = System.nanoTime()
+        val report = CorpusReport("kotlin corpus (isolated files, no classpath)")
         for (f in files) {
             myFixture.configureByText(f.name, f.readText())
             myFixture.doHighlighting()
-            PsiTreeUtil.processElements(
-                myFixture.file,
-            ) { e ->
-                e
-                    .references
-                    .forEach { r: PsiReference ->
-                        refs++
-                        if (r.resolve() != null) resolved++
-                    }
-                true
-            }
+            report.file(myFixture.file, f.path)
+            PsiTreeUtil
+                .collectElements(myFixture.file) { true }
+                .flatMap { it.references.toList() }
+                .forEach { report.name(it.element, it.resolve() != null, "references", it.canonicalText) }
         }
-        val ms = (System.nanoTime() - start) / 1_000_000
-        println("kotlin corpus: ${files.size} files, $resolved/$refs references resolved (isolated files, no classpath), $ms ms")
-        assertTrue(ms < 120_000)
+        report.check()
+        assertTrue(report.ms < 120_000)
     }
 
     /** LITE_KOTLIN_CORPUS=<dir>: every .kt/.kts below it must parse (read-only). */
@@ -57,10 +49,10 @@ class KtCorpusTest : LightJavaCodeInsightFixtureTestCase() {
             maxBytes = Long.MAX_VALUE,
             skipped = setOf("build", ".gradle", "node_modules", ".git"),
         ) { it.extension == "kt" || it.extension == "kts" }
-        val broken = files.mapNotNull { f -> LiteCorpus.firstError(LiteCorpus.psi(project, f) ?: error("no code for $f"), f.path) }
+        val report = CorpusReport("kotlin corpus")
+        files.forEach { report.file(LiteCorpus.psi(project, it) ?: error("no code for $it")) }
         LiteCorpus.writeTargets("LITE_KOTLIN_TARGETS", project, files)
-        println("kotlin corpus: ${files.size - broken.size}/${files.size} files without errors\n" + broken.joinToString("\n"))
-        assertEmpty(broken)
+        report.check(maxBroken = Percent(0))
     }
 
     override fun getProjectDescriptor(): LightProjectDescriptor = JAVA_21
@@ -80,43 +72,18 @@ class KtCorpusTest : LightJavaCodeInsightFixtureTestCase() {
         // Same classpath as the plugin: jars declared by the build script, found in the Gradle cache.
         val gradleHome = File(System.getProperty("user.home"), ".gradle")
         com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess.allowRootAccess(testRootDisposable, gradleHome.path)
-        val jars = me.kevinlot.lite.kotlin.gradle.GradleProjects.jarsFor(File(dir, "build.gradle.kts").takeIf { it.isFile })
+        val jars = GradleProjects.jarsFor(File(dir, "build.gradle.kts").takeIf { it.isFile })
         jars.forEach { com.intellij.testFramework.PsiTestUtil.addLibrary(module, it.nameWithoutExtension, it.parent, it.name) }
         val added = files.map { myFixture.addFileToProject(it.relativeTo(dir).path, it.readText()) }
-        val samples = StringBuilder()
-        var total = 0
-        val unresolved = mutableMapOf<String, Int>()
+        val report = CorpusReport("kotlin project ${dir.name}, ${jars.size} jars")
         for (f in added) {
             val psi = project.psiOf(f.virtualFile)
+            report.file(psi)
             PsiTreeUtil
                 .findChildrenOfType(psi, KtNameReferenceExpression::class.java)
-                .filter { it.reference != null }
-                .forEach { r ->
-                    total++
-                    if (r.reference?.resolve() == null) {
-                        val n = r
-                            .referencedName
-                            .orEmpty()
-                        if (unresolved.merge(n, 1, Int::plus) == 1 && n in (System.getenv("LITE_SHOW") ?: "").split(',')) {
-                            val line = psi
-                                .text
-                                .substring(0, r.textOffset)
-                                .count { it == '\n' }
-                            samples.append(
-                                "  [$n] ${f.name}:${line + 1}: ${psi.text.lines()[line].trim()}  (parent=${r.parent.node.elementType})\n",
-                            )
-                        }
-                    }
-                }
+                .mapNotNull { it.reference }
+                .forEach { report.name(it.element, it.resolve() != null, "references", it.canonicalText) }
         }
-        val missing = unresolved
-            .values
-            .sum()
-        println(
-            "PROJECT ${dir.name}: ${jars.size} jars, ${files.size} files, ${total - missing}/$total resolved; unresolved: "
-            + unresolved.entries.sortedByDescending { it.value }.take(40).joinToString { "${it.key}×${it.value}" }
-            + "\nSAMPLES\n"
-            + samples,
-        )
+        report.check()
     }
 }
