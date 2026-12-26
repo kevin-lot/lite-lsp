@@ -476,6 +476,14 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `targets in several files are in path order`() {
+        val names = listOf("e", "c", "a", "d", "b").map { "$it.kt" }
+        val files = names.map { TestFile(it, "fun go() {}") }
+        val targets = resolve.targets(*files.toTypedArray(), TestFile("main.kt", "fun f() = <ref>go()"))
+        assertEquals(names.sorted(), targets.map { it.containingFile.name })
+    }
+
+    @Test
     fun `this in extension`() = one("class A { val <def>p = 1 } fun A.ext() = <ref>p")
 
     @Test

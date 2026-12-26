@@ -8,7 +8,6 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiElementResolveResult
 import com.intellij.psi.PsiFile
-import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiPolyVariantReferenceBase
 import com.intellij.psi.ResolveResult
 import com.intellij.psi.tree.TokenSet
@@ -17,7 +16,6 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.util.indexing.DefaultFileTypeSpecificInputFilter
-import com.intellij.util.indexing.FileBasedIndex
 import com.intellij.util.indexing.ID
 import java.util.Optional
 import java.util.concurrent.ConcurrentHashMap
@@ -133,18 +131,16 @@ class TsShorthandReference(
 object TsGlobals {
     private val GLOBALS = Key.create<CachedValue<Map<String, List<PsiElement>>>>("lite.ts.globals")
 
+    private val INDEX = TsGlobalIndex()
+
     private val TYPES = Key.create<CachedValue<ConcurrentHashMap<String, Optional<PsiElement>>>>("lite.ts.globalTypes")
 
     fun ambientModules(
         from: PsiFile,
         spec: ModuleSpecifier,
     ): List<PsiElement> {
-        val manager = PsiManager.getInstance(from.project)
-        val scope = TsEnvironments.scopeOf(from)
-        return FileBasedIndex
-            .getInstance()
-            .getContainingFiles(TsGlobalIndex.KEY, "module:$spec", scope)
-            .mapNotNull { manager.findFile(it) }
+        return INDEX
+            .psiFiles(from.project, "module:$spec", TsEnvironments.scopeOf(from))
             .flatMap { f -> f.children.filter { it.node.elementType == E.AMBIENT_MODULE && (it as TsNamedDecl).name == spec.value } }
     }
 
@@ -202,13 +198,8 @@ object TsGlobals {
         place: PsiElement,
         space: Space,
     ): List<PsiElement> {
-        val project = place.project
-        val scope = TsEnvironments.scopeOf(place)
-        val manager = PsiManager.getInstance(project)
-        return FileBasedIndex
-            .getInstance()
-            .getContainingFiles(TsGlobalIndex.KEY, name, scope)
-            .mapNotNull { manager.findFile(it) }
+        return INDEX
+            .psiFiles(place.project, name, TsEnvironments.scopeOf(place))
             .flatMap { f -> globalDecls(f)[name].orEmpty() }
             .filter { TsScopes.matches(it, space) }
     }
