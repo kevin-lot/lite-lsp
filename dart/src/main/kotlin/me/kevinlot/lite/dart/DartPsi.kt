@@ -100,7 +100,7 @@ class DartName(
         return localUseScope(body) ?: super.getUseScope()
     }
 
-    override fun setName(name: String): PsiElement = apply { renameLeaf(nameIdentifier, name) }
+    override fun setName(name: String): PsiElement = apply { nameIdentifier.renameLeaf(name) }
 }
 
 /** A name that is used: `x`, the `b` of `a.b`, a named argument, a name of `show` / `hide`. */
@@ -185,7 +185,7 @@ class DartUriReference(
             .collectElements(element) { it.isA(T.REGULAR_STRING_PART) }
             .singleOrNull()
             ?: return element
-        renameLeaf(leaf, old.renamed(newElementName).value)
+        leaf.renameLeaf(old.renamed(newElementName).value)
         return element
     }
 

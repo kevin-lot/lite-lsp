@@ -268,7 +268,7 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertTrue(file.firstChild.isA(PlainTextTokenTypes.PLAIN_TEXT))
         assertFalse(file.isA(PlainTextTokenTypes.PLAIN_TEXT))
         assertFalse(null.isA(PlainTextTokenTypes.PLAIN_TEXT))
-        WriteCommandAction.runWriteCommandAction(project) { renameLeaf(file.firstChild, "square") }
+        WriteCommandAction.runWriteCommandAction(project) { file.firstChild.renameLeaf("square") }
         assertEquals("square", file.text)
         failsToRename(null)
         failsToRename(file)
@@ -439,7 +439,7 @@ class LiteCoreTest : BasePlatformTestCase() {
     @Test
     fun `rename in a part of a token keeps the rest`() {
         val file = myFixture.configureByText("a.txt", "\$circle!")
-        WriteCommandAction.runWriteCommandAction(project) { renameLeaf(file.firstChild, "square", TextRange(1, 7)) }
+        WriteCommandAction.runWriteCommandAction(project) { file.firstChild.renameLeaf("square", TextRange(1, 7)) }
         assertEquals("\$square!", file.text)
     }
 
@@ -490,7 +490,7 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertEquals(2, runs.get())
     }
 
-    private fun failsToRename(name: PsiElement?) = assertThrows(IncorrectOperationException::class.java) { renameLeaf(name, "square") }
+    private fun failsToRename(name: PsiElement?) = assertThrows(IncorrectOperationException::class.java) { name.renameLeaf("square") }
 
     @IgnorableReturnValue
     private fun file(path: String): VirtualFile = myFixture.addFileToProject(path, "").virtualFile

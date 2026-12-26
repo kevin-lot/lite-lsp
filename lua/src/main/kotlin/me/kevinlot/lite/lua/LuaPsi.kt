@@ -175,7 +175,7 @@ class LuaIndexExpr(
     override fun getUseScope(): SearchScope = GlobalSearchScope.projectScope(project)
 
     override fun setName(name: String): PsiElement {
-        renameLeaf(field, name)
+        field.renameLeaf(name)
         return this
     }
 }
@@ -237,7 +237,7 @@ class LuaLiteral(
     fun setStringValue(value: String) {
         val open = text.take(quoteLength)
         val close = open.replace('[', ']')
-        renameLeaf(firstChild, open + value + close)
+        firstChild.renameLeaf(open + value + close)
     }
 }
 
@@ -272,7 +272,7 @@ class LuaNameDecl(
     }
 
     override fun setName(name: String): PsiElement {
-        renameLeaf(nameIdentifier, name)
+        nameIdentifier.renameLeaf(name)
         return this
     }
 }
@@ -313,7 +313,7 @@ class LuaNameRef(
     override fun getUseScope(): SearchScope = GlobalSearchScope.projectScope(project)
 
     override fun setName(name: String): PsiElement {
-        renameLeaf(nameToken, name)
+        nameToken.renameLeaf(name)
         return this
     }
 }
@@ -393,7 +393,7 @@ class LuaTableField(
     override fun getUseScope(): SearchScope = GlobalSearchScope.projectScope(project)
 
     override fun setName(name: String): PsiElement {
-        stringKey?.setStringValue(name) ?: renameLeaf(id, name)
+        stringKey?.setStringValue(name) ?: id.renameLeaf(name)
         return this
     }
 }

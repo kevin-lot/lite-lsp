@@ -119,7 +119,7 @@ open class TsNamedDecl(
 
     override fun setName(name: String): PsiElement {
         val id = nameIdentifier ?: incorrectOperation("No name")
-        if (id.node.elementType == T.IDENTIFIER) renameLeaf(id, name)
+        if (id.node.elementType == T.IDENTIFIER) id.renameLeaf(name)
         return this
     }
 

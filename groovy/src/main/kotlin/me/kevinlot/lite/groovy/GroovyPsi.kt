@@ -43,7 +43,7 @@ abstract class GroovyNamed(
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
 
     override fun setName(name: String): PsiElement {
-        renameLeaf(nameIdentifier, name)
+        nameIdentifier.renameLeaf(name)
         return this
     }
 }
@@ -216,7 +216,7 @@ class GroovyLiteral(
 
     fun setStringValue(value: String) {
         val open = text.take(quote)
-        renameLeaf(firstChild, open + value + open)
+        firstChild.renameLeaf(open + value + open)
     }
 }
 
@@ -304,7 +304,7 @@ class GroovyNameRef(
     override fun getUseScope(): SearchScope = localUseScope(containingFile) ?: super.getUseScope()
 
     override fun setName(name: String): PsiElement {
-        renameLeaf(firstChild, name)
+        firstChild.renameLeaf(name)
         return this
     }
 }

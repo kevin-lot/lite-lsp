@@ -99,7 +99,7 @@ open class ShVarDecl(
     override fun setName(name: String): PsiElement {
         val t = nameToken ?: incorrectOperation("No name")
         val range = nameRange(t)
-        renameLeaf(t, name, range)
+        t.renameLeaf(name, range)
         return this
     }
 
@@ -125,7 +125,7 @@ class ShFunction(
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
 
     override fun setName(name: String): PsiElement {
-        renameLeaf(nameIdentifier, name)
+        nameIdentifier.renameLeaf(name)
         return this
     }
 }
@@ -139,7 +139,7 @@ class ShFunctionReference(
     override fun handleElementRename(newElementName: String): PsiElement {
         element
             .commandToken
-            ?.let { renameLeaf(it, newElementName) }
+            ?.renameLeaf(newElementName)
         return element
     }
 
@@ -383,7 +383,7 @@ class ShVarReference(
     private val inToken: TextRange = range
 
     override fun handleElementRename(newElementName: String): PsiElement {
-        renameLeaf(token, newElementName, inToken)
+        token.renameLeaf(newElementName, inToken)
         return element
     }
 

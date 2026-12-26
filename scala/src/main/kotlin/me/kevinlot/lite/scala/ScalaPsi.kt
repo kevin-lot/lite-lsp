@@ -69,7 +69,7 @@ abstract class ScalaNamed(
     }
 
     override fun setName(name: String): PsiElement {
-        renameLeaf(nameIdentifier, name)
+        nameIdentifier.renameLeaf(name)
         return this
     }
 }

@@ -54,7 +54,7 @@ abstract class KtNamedDeclaration(
     fun hasModifier(token: IElementType): Boolean = modifierList?.node?.findChildByType(token) != null
 
     override fun setName(name: String): PsiElement {
-        renameLeaf(nameIdentifier, KtNames.written(name))
+        nameIdentifier.renameLeaf(KtNames.written(name))
         return this
     }
 

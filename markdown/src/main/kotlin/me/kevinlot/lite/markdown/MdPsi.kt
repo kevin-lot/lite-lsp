@@ -60,7 +60,7 @@ private fun MdElement.rewritten(
     range: TextRange,
     replacement: String,
 ): PsiElement {
-    renameLeaf(firstChild, replacement, range)
+    firstChild.renameLeaf(replacement, range)
     return this
 }
 
