@@ -8,6 +8,7 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.tree.IElementType
 import java.util.regex.Pattern
 import me.kevinlot.lite.core.LinkPath
+import me.kevinlot.lite.core.TextSpan
 import me.kevinlot.lite.core.withIncluded
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
@@ -29,7 +30,6 @@ import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.ScriptRules
 import me.kevinlot.lite.formats.Scripts
 import me.kevinlot.lite.formats.Substitution
-import me.kevinlot.lite.formats.TextSpan
 import me.kevinlot.lite.formats.group
 import me.kevinlot.lite.formats.infra.lineEnd
 import me.kevinlot.lite.formats.range

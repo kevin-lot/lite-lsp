@@ -5,6 +5,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
+import me.kevinlot.lite.core.TextSpan
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -17,7 +18,6 @@ import me.kevinlot.lite.formats.Offsets
 import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
-import me.kevinlot.lite.formats.TextSpan
 import me.kevinlot.lite.formats.config.Env
 import me.kevinlot.lite.formats.range
 import me.kevinlot.lite.formats.ranges

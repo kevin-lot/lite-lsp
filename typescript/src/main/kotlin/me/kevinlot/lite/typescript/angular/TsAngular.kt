@@ -25,6 +25,7 @@ import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.xml.XmlAttribute
 import com.intellij.psi.xml.XmlAttributeValue
+import me.kevinlot.lite.core.EmbeddedCode
 import me.kevinlot.lite.typescript.TsFile
 import me.kevinlot.lite.typescript.TsLanguage
 import me.kevinlot.lite.typescript.parser.TsElementTypes as E
@@ -55,11 +56,7 @@ class AngularInjector : MultiHostInjector {
             }
             else -> emptyList()
         }
-        fragments.forEach { places ->
-            places
-                .fold(registrar.startInjecting(TsLanguage)) { all, place -> all.addPlace(place.prefix, place.suffix, host, place.range) }
-                .doneInjecting()
-        }
+        fragments.forEach { it.inject(registrar, TsLanguage, host) }
     }
 }
 
@@ -75,7 +72,7 @@ class AngularInlineInjector : MultiHostInjector {
         val content = TextRange(1, literal.textLength - 1).takeIf { !it.isEmpty } ?: return
         val fragments = AngularSyntax.inline(literal.text, content)
         val taken = fragments
-            .map { TextRange(it.first().range.startOffset, it.last().range.endOffset) }
+            .map { TextRange(it.pieces.first().range.startOffset, it.pieces.last().range.endOffset) }
             .sortedBy { it.startOffset }
         val markup = (listOf(content.startOffset) + taken.map { it.endOffset }).zip(taken.map { it.startOffset } + content.endOffset)
         val text = markup.joinToString("") { (from, to) -> literal.text.substring(from, to) }
@@ -90,17 +87,12 @@ class AngularInlineInjector : MultiHostInjector {
                     val last = if (to == content.endOffset) to else to - 1
                     val piece = TextRange(first, last).takeIf { first < last } ?: return@forEachIndexed
                     val start = offsets[index] + first - from
-                    registrar
-                        .startInjecting(html)
-                        .addPlace(text.substring(0, start), text.substring(start + piece.length), literal, piece)
-                        .doneInjecting()
+                    EmbeddedCode
+                        .of(piece, prefix = text.substring(0, start), suffix = text.substring(start + piece.length))
+                        .inject(registrar, html, literal)
                 }
             }
-        fragments.forEach { fragment ->
-            fragment
-                .fold(registrar.startInjecting(TsLanguage)) { all, place -> all.addPlace(place.prefix, place.suffix, literal, place.range) }
-                .doneInjecting()
-        }
+        fragments.forEach { it.inject(registrar, TsLanguage, literal) }
     }
 }
 

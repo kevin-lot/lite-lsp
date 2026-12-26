@@ -2,13 +2,8 @@ package me.kevinlot.lite.typescript.angular
 
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.tree.IElementType
-
-/** A stretch of the host read by TypeScript, with the text standing before and after it. */
-class AngularPlace(
-    val range: TextRange,
-    val prefix: String,
-    val suffix: String,
-)
+import me.kevinlot.lite.core.EmbeddedCode
+import me.kevinlot.lite.core.TextSpan
 
 object AngularSyntax {
     private val ALIAS = Regex("""^\s*as\s+([A-Za-z_$][\w$]*)\s*$""")
@@ -32,14 +27,13 @@ object AngularSyntax {
         name: String,
         text: String,
         value: TextRange,
-    ): List<List<AngularPlace>> {
+    ): List<EmbeddedCode> {
         return when {
             value.isEmpty -> emptyList()
             name.startsWith("[") -> listOfNotNull(expression(text, value))
             name.startsWith("(") -> {
-                listOf(
-                    listOf(AngularPlace(value, "this.".takeIf { KEYWORD_MEMBER.containsMatchIn(value.substring(text)) }.orEmpty(), "\n")),
-                )
+                val self = "this.".takeIf { KEYWORD_MEMBER.containsMatchIn(value.substring(text)) }.orEmpty()
+                listOf(EmbeddedCode.of(value, prefix = self, suffix = "\n"))
             }
             else -> emptyList()
         }
@@ -56,22 +50,24 @@ object AngularSyntax {
         return found
     }
 
-    /** [range] as one expression in parentheses, its pipes written as calls; null when it is blank. */
+    /** [range] as one expression in parentheses, its pipes written as calls, then [suffix]; null when it is blank. */
     fun expression(
         text: String,
         range: TextRange,
-    ): List<AngularPlace>? {
+        suffix: String = ");\n",
+    ): EmbeddedCode? {
         val source = range
             .substring(text)
             .ifBlank { return null }
-        return places(range, pipes(text, range), "(" + "this.".takeIf { KEYWORD_MEMBER.containsMatchIn(source) }.orEmpty(), ");\n")
+        val self = "this.".takeIf { KEYWORD_MEMBER.containsMatchIn(source) }.orEmpty()
+        return EmbeddedCode.of(range, pipes(text, range), prefix = "($self", suffix = suffix)
     }
 
     /** The fragments of a piece of template syntax of [kind]. */
     fun fragments(
         kind: IElementType,
         text: String,
-    ): List<List<AngularPlace>> {
+    ): List<EmbeddedCode> {
         val all = TextRange(0, text.length)
         return when (kind) {
             AngularTokens.DECLARATION -> listOfNotNull(declaration(text, all))
@@ -92,10 +88,10 @@ object AngularSyntax {
     fun inline(
         text: String,
         range: TextRange,
-    ): List<List<AngularPlace>> {
+    ): List<EmbeddedCode> {
         val lexer = AngularLexer()
         lexer.start(text, range.startOffset, range.endOffset, 0)
-        val found = ArrayList<List<AngularPlace>>()
+        val found = ArrayList<EmbeddedCode>()
         while (lexer.tokenType != null) {
             val start = lexer.tokenStart
             val token = text.substring(start, lexer.tokenEnd)
@@ -111,7 +107,7 @@ object AngularSyntax {
             } else {
                 fragments(kind ?: AngularTokens.CONTENT, token)
             }
-            found += fragments.map { places -> places.map { AngularPlace(it.range.shiftRight(start), it.prefix, it.suffix) } }
+            found += fragments.map { it.shiftRight(start) }
             lexer.advance()
         }
         return found
@@ -121,10 +117,10 @@ object AngularSyntax {
     private fun declaration(
         text: String,
         range: TextRange,
-    ): List<AngularPlace>? {
+    ): EmbeddedCode? {
         val equals = (range.startOffset until range.endOffset).firstOrNull { text[it] == '=' } ?: return null
         val value = expression(text, TextRange(equals + 1, range.endOffset)) ?: return null
-        return listOf(AngularPlace(TextRange(range.startOffset, equals + 1), "const ", "")) + value
+        return EmbeddedCode.of(TextRange(range.startOffset, equals + 1), prefix = "const ") + value
     }
 
     /** `item of items; track item.id; let i = $index`, `cond; as alias`, or one expression. */
@@ -132,7 +128,7 @@ object AngularSyntax {
         text: String,
         range: TextRange,
         loop: Boolean,
-    ): List<List<AngularPlace>> {
+    ): List<EmbeddedCode> {
         return parts(text, range).mapIndexedNotNull { index, part ->
             val source = part.substring(text)
             val item = FOR_ITEM
@@ -146,9 +142,9 @@ object AngularSyntax {
                 ?.takeIf { loop }
             when {
                 item != null -> iteration(text, part, item)
-                alias != null -> listOf(AngularPlace(range(part.startOffset, alias.groups[1]), "const ", " = 0;\n"))
+                alias != null -> EmbeddedCode.of(range(part.startOffset, alias.groups[1]), prefix = "const ", suffix = " = 0;\n")
                 track != null -> expression(text, TextRange(part.startOffset + track.value.length, part.endOffset))
-                loop && VARIABLES.containsMatchIn(source) -> listOf(AngularPlace(part, "", ";\n"))
+                loop && VARIABLES.containsMatchIn(source) -> EmbeddedCode.of(part, suffix = ";\n")
                 loop || index > 0 -> null
                 else -> expression(text, part)
             }
@@ -159,15 +155,10 @@ object AngularSyntax {
         text: String,
         part: TextRange,
         item: MatchResult,
-    ): List<AngularPlace>? {
+    ): EmbeddedCode? {
         val name = range(part.startOffset, item.groups[2])
-        val items = expression(text, TextRange(part.startOffset + item.value.length, part.endOffset)) ?: return null
-        val last = items.last()
-        return (
-            listOf(AngularPlace(name, "for (const ", " of "))
-            + items.dropLast(1)
-            + AngularPlace(last.range, last.prefix, last.suffix.replace(");\n", ")) {}\n"))
-        )
+        val items = expression(text, TextRange(part.startOffset + item.value.length, part.endOffset), suffix = ")) {}\n") ?: return null
+        return EmbeddedCode.of(name, prefix = "for (const ", suffix = " of ") + items
     }
 
     /** [range] cut at its top-level `;`. */
@@ -186,12 +177,12 @@ object AngularSyntax {
     private fun pipes(
         text: String,
         range: TextRange,
-    ): List<Edit> {
-        val edits = ArrayList<Edit>()
+    ): List<TextSpan> {
+        val edits = ArrayList<TextSpan>()
         val open = ArrayDeque(listOf(Group()))
 
         fun close(at: Int) {
-            if (open.last().arguments) edits += Edit(TextRange(at, at), ")")
+            if (open.last().arguments) edits += TextSpan(TextRange(at, at), ")")
             open.last().arguments = false
             open.last().ternaries = 0
         }
@@ -223,7 +214,7 @@ object AngularSyntax {
                 c == ':' && group.piped && group.ternaries > 0 -> group.ternaries--
                 c == ':' && group.piped -> {
                     val separator = if (group.arguments) "," else "("
-                    edits += Edit(TextRange(at, at + 1), separator)
+                    edits += TextSpan(TextRange(at, at + 1), separator)
                     group.arguments = true
                 }
             }
@@ -231,30 +222,6 @@ object AngularSyntax {
         }
         close(range.endOffset)
         return edits
-    }
-
-    /** [range] without its [edits]: the text of an edit ends the place before it, or starts the first one. */
-    private fun places(
-        range: TextRange,
-        edits: List<Edit>,
-        prefix: String,
-        suffix: String,
-    ): List<AngularPlace>? {
-        val starts = listOf(range.startOffset) + edits.map { it.range.endOffset }
-        val ends = edits.map { it.range.startOffset } + range.endOffset
-        val kept = starts
-            .indices
-            .filter { starts[it] < ends[it] }
-            .ifEmpty { return null }
-        return kept.mapIndexed { order, index ->
-            val leading = (
-                prefix.takeIf { order == 0 }.orEmpty()
-                + edits.take(index).joinToString("") { it.text }.takeIf { order == 0 }.orEmpty()
-            )
-            val until = kept.getOrNull(order + 1) ?: edits.size
-            val trailing = edits.subList(index, until).joinToString("") { it.text } + suffix.takeIf { order == kept.lastIndex }.orEmpty()
-            AngularPlace(TextRange(starts[index], ends[index]), leading, trailing)
-        }
     }
 
     private fun range(
@@ -288,11 +255,6 @@ object AngularSyntax {
             at++
         }
     }
-
-    private class Edit(
-        val range: TextRange,
-        val text: String,
-    )
 
     /** The brackets open at a point of an expression (or the expression itself): each has its own pipes. */
     private class Group {

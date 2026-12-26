@@ -36,6 +36,7 @@ import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.EmbeddedCode
 import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.LiteText
 import me.kevinlot.lite.core.LiteWordSearcher
@@ -233,14 +234,8 @@ class MdCodeInjector : MultiHostInjector {
         context: PsiElement,
     ) {
         val block = context as? MdCodeBlock ?: return
-        val ranges = block
-            .codeRanges
-            .ifEmpty { return }
         val language = languageOf(block.info) ?: return
-        val injecting = registrar.startInjecting(language)
-        ranges
-            .fold(injecting) { places, range -> places.addPlace(null, null, block, range) }
-            .doneInjecting()
+        EmbeddedCode(block.codeRanges.map { EmbeddedCode.Piece(it) }).inject(registrar, language, block)
     }
 }
 

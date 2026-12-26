@@ -10,6 +10,7 @@ import com.intellij.psi.tree.IElementType
 import java.util.regex.Pattern
 import me.kevinlot.lite.core.BlockComment
 import me.kevinlot.lite.core.LinkPath
+import me.kevinlot.lite.core.TextSpan
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.FmtLexer
@@ -22,7 +23,6 @@ import me.kevinlot.lite.formats.Offsets
 import me.kevinlot.lite.formats.PathLink
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
-import me.kevinlot.lite.formats.TextSpan
 import me.kevinlot.lite.formats.range
 
 private const val TEMPLATE_COMMENT = """\{\{~?!--[\s\S]*?(?:--~?\}\}|\z)|\{\{~?![\s\S]*?(?:\}\}|\z)"""

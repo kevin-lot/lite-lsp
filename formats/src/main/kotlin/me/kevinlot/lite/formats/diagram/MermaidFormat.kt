@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats.diagram
 
+import me.kevinlot.lite.core.TextSpan
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Format
@@ -10,7 +11,6 @@ import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
-import me.kevinlot.lite.formats.TextSpan
 import me.kevinlot.lite.formats.range
 
 /**

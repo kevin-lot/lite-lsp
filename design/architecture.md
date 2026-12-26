@@ -101,6 +101,9 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
     segment.
   - `LiteWordSearcher`: Find Usages and rename of a declaration that the code uses under another word (`getName` read as
     `name`). A language gives only the words.
+  - `EmbeddedCode`: the code of another language in a host (a `run:` of YAML, an expression of Angular). It has the pieces
+    that this language reads, with the text that replaces the rest, and it injects them. A language gives only the
+    ranges and the replacements.
   - `withIncluded`: a file and the files that it includes, directly or not, the nearest first and each one once.
   - `LiteHierarchy`: the types and the overrides of a language, both ways. It has the walks: `nearest` finds the
     overridden members, `reachable` finds all the subtypes, and `users` finds what refers to an element. Each language

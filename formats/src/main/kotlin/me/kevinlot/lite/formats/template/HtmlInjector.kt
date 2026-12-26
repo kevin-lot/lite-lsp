@@ -10,6 +10,7 @@ import com.intellij.psi.xml.XmlAttribute
 import com.intellij.psi.xml.XmlAttributeValue
 import com.intellij.psi.xml.XmlTag
 import com.intellij.psi.xml.XmlText
+import me.kevinlot.lite.core.EmbeddedCode
 
 /**
  * HTML: `<script>` is Lite JavaScript, `<style>` Lite CSS, and so are `on…="…"` and `style="…"` attributes (the official JavaScript and CSS
@@ -26,13 +27,10 @@ class HtmlInjector : MultiHostInjector {
         val id = languageFor(context) ?: return
         val language = Language.findLanguageByID(id) ?: return
         val range = ElementManipulators.getValueTextRange(host)
-        if (range.isEmpty) return
         // a `style` attribute holds declarations: wrapped in a rule so they read as one
         val wrapped = context is XmlAttributeValue && id == "LiteCss"
-        registrar
-            .startInjecting(language)
-            .addPlace("x{".takeIf { wrapped }, "}".takeIf { wrapped }, host, range)
-            .doneInjecting()
+        val code = if (wrapped) EmbeddedCode.of(range, prefix = "x{", suffix = "}") else EmbeddedCode.of(range)
+        code.inject(registrar, language, host)
     }
 
     /** The Lite language of an HTML host: `<script>`/`<style>` text, `style=`/`on…=` values (null: none). */
