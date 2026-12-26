@@ -62,7 +62,10 @@ class PyLexerTest : UsefulTestCase() {
 
     @Test
     fun `operators, the longest first`() {
-        val all = "!= % %= & &= ( ) * ** **= *= + += , - -= -> . / // //= /= : := ; < << <<= <= <> = == > >= >> >>= @ @= [ ] ^ ^= ` { | |= } ~"
+        val all = (
+            "!= % %= & &= ( ) * ** **= *= + += , - -= -> . / // //= /= : := ; "
+            + "< << <<= <= <> = == > >= >> >>= @ @= [ ] ^ ^= ` { | |= } ~"
+        )
         assertEquals(all.replace(" ", " WHITE_SPACE "), types(all))
         assertEquals("IDENTIFIER **= = IDENTIFIER", types("a**==b"))
         assertEquals("IDENTIFIER . . .", types("a..."))
