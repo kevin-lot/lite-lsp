@@ -113,7 +113,7 @@ abstract class Linker {
     }
 
     open fun scope(file: PsiFile): List<PsiFile> {
-        return listOf(file) + Fmt.links(file).paths.mapNotNull { resolvePath(file, it.path) as? PsiFile }
+        return listOf(file) + included(file)
     }
 
     /** How the path [old] gives the name of its file, renamed to [newName]. */
@@ -121,6 +121,9 @@ abstract class Linker {
         old: LinkPath,
         newName: String,
     ): String = newName
+
+    /** The files that the paths of [file] name. */
+    protected fun included(file: PsiFile): List<PsiFile> = Fmt.links(file).paths.mapNotNull { resolvePath(file, it.path) as? PsiFile }
 }
 
 /** What a token is, for coloring (and whether it may hold a name). */

@@ -97,6 +97,15 @@ class D2Test : FmtTestCase() {
     }
 
     @Test
+    fun `imports in a cycle`() {
+        check(
+            TestFile("base.d2", "...@c4\nclasses: {\n  <def>dim: {style.opacity: 0.4}\n}\n"),
+            TestFile("c4.d2", "...@base\n"),
+            TestFile("page.d2", "...@c4\nx: X {class: <ref>dim}\n"),
+        )
+    }
+
+    @Test
     fun `keywords and labels are not shapes`() {
         val file = myFixture.addFileToProject("diagrams/page.d2", page)
         myFixture.addFileToProject("diagrams/common/c4.d2", library)

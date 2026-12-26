@@ -20,6 +20,7 @@ import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.isA
+import me.kevinlot.lite.core.withIncluded
 import me.kevinlot.lite.lua.LuaElementTypes as E
 import me.kevinlot.lite.lua.LuaTokens as T
 
@@ -162,17 +163,12 @@ object LuaResolve {
         from: PsiFile,
         name: String,
     ): PsiNameIdentifierOwner? {
-        val seen = LinkedHashSet<PsiFile>()
-        val queue = ArrayDeque(listOf(from.originalFile))
-        while (queue.isNotEmpty() && seen.size < 200) {
-            val f = queue.removeFirst()
-            if (!seen.add(f)) continue
-            globals(f)[name]
-                ?.firstOrNull()
-                ?.let { return it }
-            queue += LuaRequire.requiredFiles(f)
-        }
-        return projectGlobals(from.project)[name]
+        return from
+            .originalFile
+            .withIncluded(LuaRequire::requiredFiles)
+            .take(200)
+            .firstNotNullOfOrNull { globals(it)[name]?.firstOrNull() }
+            ?: projectGlobals(from.project)[name]
     }
 
     /** Global definitions of a file (`x = …`, `function x()`, `_G.x = …`), in source order. */

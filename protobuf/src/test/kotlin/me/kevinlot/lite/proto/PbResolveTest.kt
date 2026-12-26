@@ -126,6 +126,14 @@ class PbResolveTest : PbTestCase() {
     }
 
     @Test
+    fun `import after a long chain`() {
+        val chain = (1..14).map { TestFile("f$it.proto", "import public \"f${it + 1}.proto\";\n") }
+        val last = TestFile("f15.proto", "message <def>Far {}")
+        val user = TestFile("user.proto", "import \"f1.proto\";\nmessage M { <ref>Far far = 1; }")
+        check(last, *chain.toTypedArray(), user)
+    }
+
+    @Test
     fun `import public is followed`() {
         check(
             TestFile("types.proto", "message <def>Id {}"),

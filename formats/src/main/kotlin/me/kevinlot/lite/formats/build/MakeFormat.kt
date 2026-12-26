@@ -8,6 +8,7 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.tree.IElementType
 import java.util.regex.Pattern
 import me.kevinlot.lite.core.LinkPath
+import me.kevinlot.lite.core.withIncluded
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -283,20 +284,15 @@ object Make : Format(
                 .getFiles(MakeFileType, scope)
                 .mapNotNull(manager::findFile)
             // asked for every makefile at each step of the walk: resolved once
-            val included = HashMap<PsiFile, List<PsiFile>>()
+            val includes = HashMap<PsiFile, List<PsiFile>>()
 
-            fun includes(f: PsiFile): List<PsiFile> {
-                return included.getOrPut(
-                    f,
-                ) { Fmt.links(f).paths.mapNotNull { resolvePath(f, it.path) as? PsiFile }.filter { it.fileType == MakeFileType } }
-            }
-            val seen = linkedSetOf(file.originalFile)
-            val queue = ArrayDeque(seen)
-            while (queue.isNotEmpty() && seen.size < 50) {
-                val f = queue.removeFirst()
-                (includes(f) + all.filter { o -> includes(o).any { it == f } }).forEach { if (seen.add(it)) queue += it }
-            }
-            return listOf(file) + seen.drop(1)
+            fun includes(f: PsiFile): List<PsiFile> = includes.getOrPut(f) { included(f).filter { it.fileType == MakeFileType } }
+            val others = file
+                .originalFile
+                .withIncluded { f -> includes(f) + all.filter { f in includes(it) } }
+                .take(50)
+                .drop(1)
+            return listOf(file) + others
         }
     }
 

@@ -5,9 +5,9 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
 import me.kevinlot.lite.core.BlockComment
 import me.kevinlot.lite.core.LinkPath
+import me.kevinlot.lite.core.withIncluded
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
-import me.kevinlot.lite.formats.Fmt
 import me.kevinlot.lite.formats.FmtToken
 import me.kevinlot.lite.formats.Format
 import me.kevinlot.lite.formats.FormatId
@@ -159,18 +159,10 @@ object D2 : Format(
 
         /** The file and what it imports, followed through the imports of the imports. */
         override fun scope(file: PsiFile): List<PsiFile> {
-            val seen = linkedSetOf(file)
-            val pending = ArrayDeque(listOf(file))
-            while (pending.isNotEmpty() && seen.size < MAX_IMPORTS) {
-                val current = pending.removeFirst()
-                Fmt
-                    .links(current)
-                    .paths
-                    .mapNotNull { resolvePath(current, it.path) as? PsiFile }
-                    .filter { seen.add(it) }
-                    .forEach { pending.addLast(it) }
-            }
-            return seen.toList()
+            return file
+                .withIncluded(::included)
+                .take(MAX_IMPORTS)
+                .toList()
         }
     }
 
