@@ -59,27 +59,6 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         assertEquals(listOf(keyOf(covered), keyOf(covered), keyOf(open)), subject.reads)
     }
 
-    /** The platform asks for the libraries where it refuses a refresh: only the load can find a folder made outside the IDE. */
-    @Test
-    fun `a library made outside the IDE is found by the load`() {
-        val subject = Subject(project)
-        val provider = object : LiteLibraryRootsProvider({ subject }) {}
-        val base = FileUtil.createTempDirectory("lite", null)
-        val files = LocalFileSystem.getInstance()
-        files
-            .refreshAndFindFileByIoFile(base)
-            ?.children
-        val made = File(base, "made").apply { mkdirs() }
-        subject.libraryPaths = listOf(LibraryRoot(made.path))
-        assertEmpty(provider.getAdditionalProjectLibraries(project))
-        val file = myFixture
-            .configureByText("a.txt", "")
-            .virtualFile
-        subject.ensureLoadedFor(file)
-        val root = files.findFileByIoFile(made) ?: error("no folder at $made")
-        assertEquals(listOf(LiteLibrary("Test", listOf(root))), provider.getAdditionalProjectLibraries(project))
-    }
-
     @Test
     fun `a file loads its key one time`() {
         val subject = Subject(project)
@@ -138,6 +117,27 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         }
         subject.ensureLoadedFor(file)
         assertEquals(mapOf(keyOf(file) to "second"), subject.states)
+    }
+
+    /** The platform asks for the libraries where it refuses a refresh: only the load can find a folder made outside the IDE. */
+    @Test
+    fun `a library made outside the IDE is found by the load`() {
+        val subject = Subject(project)
+        val provider = object : LiteLibraryRootsProvider({ subject }) {}
+        val base = FileUtil.createTempDirectory("lite", null)
+        val files = LocalFileSystem.getInstance()
+        files
+            .refreshAndFindFileByIoFile(base)
+            ?.children
+        val made = File(base, "made").apply { mkdirs() }
+        subject.libraryPaths = listOf(LibraryRoot(made.path))
+        assertEmpty(provider.getAdditionalProjectLibraries(project))
+        val file = myFixture
+            .configureByText("a.txt", "")
+            .virtualFile
+        subject.ensureLoadedFor(file)
+        val root = files.findFileByIoFile(made) ?: error("no folder at $made")
+        assertEquals(listOf(LiteLibrary("Test", listOf(root))), provider.getAdditionalProjectLibraries(project))
     }
 
     @Test
@@ -250,7 +250,7 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
 
         override fun keyOf(file: VirtualFile): EnvironmentKey? = file.path.takeIf { it.endsWith(".txt") }?.let(::EnvironmentKey)
 
-    override fun libraries(find: (VfsUrl) -> VirtualFile?): List<LiteLibrary> {
+        override fun libraries(find: (VfsUrl) -> VirtualFile?): List<LiteLibrary> {
             return listOfNotNull(LiteLibrary.of("Test", libraryPaths.mapNotNull { find(it.url) }))
         }
 

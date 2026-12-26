@@ -192,12 +192,6 @@ class RsCargoTest : BasePlatformTestCase() {
     }
 
     @Test
-    fun `dependency is renamed with underscores`() {
-        val t = setup("use my_dep::model::<ref>Thing; fn main() {}")
-        assertTarget(t, "registry/my-dep/src/model.rs", "Thing")
-    }
-
-    @Test
     fun `dependencies and the standard library are attached`() {
         val dependency = myFixture
             .tempDirFixture
@@ -214,6 +208,12 @@ class RsCargoTest : BasePlatformTestCase() {
             cargo.setWorkspaceForTests(CargoWorkspace.EMPTY)
         }
         assertEmpty(attachedLibraries(project))
+    }
+
+    @Test
+    fun `dependency is renamed with underscores`() {
+        val t = setup("use my_dep::model::<ref>Thing; fn main() {}")
+        assertTarget(t, "registry/my-dep/src/model.rs", "Thing")
     }
 
     @Test

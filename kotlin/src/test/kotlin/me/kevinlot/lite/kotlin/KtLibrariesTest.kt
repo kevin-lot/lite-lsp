@@ -27,7 +27,10 @@ class KtLibrariesTest : BasePlatformTestCase() {
         GradleProjects
             .getInstance(project)
             .setJarsForTests(listOf(jar, File(base, "gone-1.0.jar")))
-        val root = JarFileSystem.getInstance().refreshAndFindFileByPath("${jar.path}!/") ?: error("no jar at $jar")
+        val root = JarFileSystem
+            .getInstance()
+            .refreshAndFindFileByPath("${jar.path}!/")
+            ?: error("no jar at $jar")
         assertEquals(listOf(LiteLibrary("Gradle dependencies", emptyList(), listOf(root))), attachedLibraries(project))
     }
 
