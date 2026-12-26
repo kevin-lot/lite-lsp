@@ -1,7 +1,6 @@
 package me.kevinlot.lite.typescript.angular
 
 import com.intellij.lang.injection.InjectedLanguageManager
-import com.intellij.openapi.application.QueryExecutorBase
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.TextRange
@@ -20,7 +19,6 @@ import com.intellij.psi.ResolveResult
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.PsiSearchHelper
 import com.intellij.psi.search.UsageSearchContext
-import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
@@ -29,7 +27,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.xml.XmlAttribute
 import com.intellij.psi.xml.XmlTag
 import com.intellij.util.ProcessingContext
-import com.intellij.util.Processor
+import me.kevinlot.lite.core.LiteWordSearcher
 import me.kevinlot.lite.typescript.TsFile
 import me.kevinlot.lite.typescript.TsLanguage
 import me.kevinlot.lite.typescript.psi.TsClass
@@ -146,33 +144,26 @@ class AngularSelector(
     val offset: Int,
 )
 
-/**
- * A component is used under its selector (`app-shape-list`, `[appTip]`) and a pipe under its name, which a search for the name of the class
- * misses; an input or output may be named in a string of the decorator, which a search in code misses.
- */
-class AngularSelectorSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>(
-    true,
+/** An input or output may be named in a string of the decorator, which a search in code misses. */
+class AngularMemberSearcher : LiteWordSearcher(
+    context = UsageSearchContext.IN_STRINGS,
 ) {
-    override fun processQuery(
-        params: ReferencesSearch.SearchParameters,
-        consumer: Processor<in PsiReference>,
-    ) {
-        val target = params.elementToSearch
-        if (target is TsClass) {
-            val selectors = AngularComponents
-                .selectorsOf(target)
-                .flatMap { listOfNotNull(it.element) + it.attributes }
-            val words = (selectors + listOfNotNull(AngularMetadata.pipeName(target))).distinct()
-            words.forEach { params.optimizer.searchWord(it, params.effectiveSearchScope, UsageSearchContext.ANY, true, target) }
-            return
-        }
-        val name = (target as? TsNamedDecl)
-            ?.takeIf { it.parent is TsClass || it.parent?.parent is TsClass }
-            ?.name
-            ?: return
-        params
-            .optimizer
-            .searchWord(name, params.effectiveSearchScope, UsageSearchContext.IN_STRINGS, true, target)
+    override fun words(target: PsiElement): List<String> {
+        val member = (target as? TsNamedDecl)?.takeIf { it !is TsClass && (it.parent is TsClass || it.parent?.parent is TsClass) }
+        return listOfNotNull(member?.name)
+    }
+}
+
+/** A component is used under its selector (`app-shape-list`, `[appTip]`) and a pipe under its name, not under the name of the class. */
+class AngularSelectorSearcher : LiteWordSearcher(
+    context = UsageSearchContext.ANY,
+) {
+    override fun words(target: PsiElement): List<String> {
+        if (target !is TsClass) return emptyList()
+        val selectors = AngularComponents
+            .selectorsOf(target)
+            .flatMap { listOfNotNull(it.element) + it.attributes }
+        return (selectors + listOfNotNull(AngularMetadata.pipeName(target))).distinct()
     }
 }
 

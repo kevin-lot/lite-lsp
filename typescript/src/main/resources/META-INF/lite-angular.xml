@@ -10,6 +10,7 @@
         <multiHostInjector implementation="me.kevinlot.lite.typescript.angular.AngularInjector"/>
         <multiHostInjector implementation="me.kevinlot.lite.typescript.angular.AngularInlineInjector"/>
         <psi.referenceContributor language="HTML" implementation="me.kevinlot.lite.typescript.angular.AngularReferenceContributor"/>
+        <referencesSearch implementation="me.kevinlot.lite.typescript.angular.AngularMemberSearcher"/>
         <referencesSearch implementation="me.kevinlot.lite.typescript.angular.AngularSelectorSearcher"/>
     </extensions>
     <extensions defaultExtensionNs="me.kevinlot.lite">

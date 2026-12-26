@@ -1,12 +1,7 @@
 package me.kevinlot.lite.qml.resolve
 
-import com.intellij.openapi.application.QueryExecutorBase
-import com.intellij.openapi.application.ReadAction
-import com.intellij.psi.PsiReference
-import com.intellij.psi.search.UsageSearchContext
-import com.intellij.psi.search.searches.ReferencesSearch
-import com.intellij.util.Processor
-import me.kevinlot.lite.core.restrictedScope
+import com.intellij.psi.PsiElement
+import me.kevinlot.lite.core.LiteWordSearcher
 import me.kevinlot.lite.qml.QmlFileType
 import me.kevinlot.lite.qml.parser.QmlElementTypes as Q
 import me.kevinlot.lite.qml.psi.QmlNamed
@@ -15,26 +10,16 @@ import me.kevinlot.lite.qml.psi.QmlNamed
  * A property `count` is also used as `onCountChanged:` and a signal `moved` as `onMoved:`: words the default search ("count", "moved") does
  * not see. Searched in QML files of the requested scope.
  */
-class QmlHandlerSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>(
-    true,
+class QmlHandlerSearcher : LiteWordSearcher(
+    fileType = QmlFileType,
 ) {
-    override fun processQuery(
-        params: ReferencesSearch.SearchParameters,
-        consumer: Processor<in PsiReference>,
-    ) {
-        val target = params.elementToSearch as? QmlNamed ?: return
-        val words = ReadAction.computeBlocking<List<String>, RuntimeException> {
-            val cap = target
-                .name
-                ?.replaceFirstChar { it.uppercase() }
-                ?: return@computeBlocking emptyList()
-            when (target.type) {
-                Q.PROPERTY -> listOf("on${cap}Changed")
-                Q.SIGNAL -> listOf("on$cap")
-                else -> emptyList()
-            }
+    override fun words(target: PsiElement): List<String> {
+        val name = (target as? QmlNamed)?.name ?: return emptyList()
+        val capitalized = name.replaceFirstChar { it.uppercase() }
+        return when (target.type) {
+            Q.PROPERTY -> listOf("on${capitalized}Changed")
+            Q.SIGNAL -> listOf("on$capitalized")
+            else -> emptyList()
         }
-        val scope = restrictedScope(params.effectiveSearchScope, QmlFileType)
-        words.forEach { params.optimizer.searchWord(it, scope, UsageSearchContext.IN_CODE, true, target) }
     }
 }

@@ -5,8 +5,6 @@ import com.intellij.lang.ASTNode
 import com.intellij.lang.Language
 import com.intellij.lang.injection.MultiHostInjector
 import com.intellij.lang.injection.MultiHostRegistrar
-import com.intellij.openapi.application.QueryExecutorBase
-import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.fileTypes.LanguageFileType
 import com.intellij.openapi.fileTypes.UnknownFileType
@@ -33,20 +31,18 @@ import com.intellij.psi.impl.FakePsiElement
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.UsageSearchContext
-import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.util.Processor
 import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.LiteText
+import me.kevinlot.lite.core.LiteWordSearcher
 import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.core.renameLeaf
 import me.kevinlot.lite.core.renamePath
-import me.kevinlot.lite.core.restrictedScope
 import me.kevinlot.lite.markdown.MdElementTypes as E
 import me.kevinlot.lite.markdown.MdTokens as T
 
@@ -120,22 +116,14 @@ class MdAnchorReference(
 }
 
 /** Anchors are slugs (`#getting-started`), not the header text: searched as such in Markdown files. */
-class MdAnchorSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>(
-    true,
+class MdAnchorSearcher : LiteWordSearcher(
+    caseSensitive = false,
+    context = UsageSearchContext.ANY,
+    fileType = MdFileType,
 ) {
-    override fun processQuery(
-        params: ReferencesSearch.SearchParameters,
-        consumer: Processor<in PsiReference>,
-    ) {
-        val header = params.elementToSearch as? MdHeader ?: return
-        val slug = ReadAction.computeBlocking<String, RuntimeException> { header.anchor.value }
-        if (slug.isEmpty()) return
-        val scope = restrictedScope(params.effectiveSearchScope, MdFileType)
-        slug
-            .split('-', '_')
-            .filter { it.isNotEmpty() }
-            .maxByOrNull { it.length }
-            ?.let { params.optimizer.searchWord(it, scope, UsageSearchContext.ANY, false, header) }
+    override fun words(target: PsiElement): List<String> {
+        val slug = (target as? MdHeader)?.anchor?.value.orEmpty()
+        return listOfNotNull(slug.split('-', '_').filter { it.isNotEmpty() }.maxByOrNull { it.length })
     }
 }
 

@@ -1,6 +1,5 @@
 package me.kevinlot.lite.dart
 
-import com.intellij.openapi.application.QueryExecutorBase
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
@@ -10,38 +9,23 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiNamedElement
-import com.intellij.psi.PsiReference
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
-import com.intellij.psi.search.UsageSearchContext
-import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.util.Processor
+import me.kevinlot.lite.core.LiteWordSearcher
 import me.kevinlot.lite.core.isA
-import me.kevinlot.lite.core.restrictedScope
 import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
 
 /** A message is read through its getter (`Button_Cancel` → `buttonCancel`), which a search for its key misses. */
-class DartLocalizationSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>(
-    true,
+class DartLocalizationSearcher : LiteWordSearcher(
+    fileType = DartFileType,
 ) {
-    override fun processQuery(
-        params: ReferencesSearch.SearchParameters,
-        consumer: Processor<in PsiReference>,
-    ) {
-        val target = params.elementToSearch.takeIf(DartLocalizations::isEntry) as? PsiNamedElement ?: return
-        val getter = target
-            .name
-            ?.let(DartLocalizations::getter)
-            ?.takeIf { it != target.name }
-            ?: return
-        val scope = restrictedScope(params.effectiveSearchScope, DartFileType)
-        params
-            .optimizer
-            .searchWord(getter, scope, UsageSearchContext.IN_CODE, true, target)
+    override fun words(target: PsiElement): List<String> {
+        val key = (target.takeIf(DartLocalizations::isEntry) as? PsiNamedElement)?.name ?: return emptyList()
+        return listOf(DartLocalizations.getter(key)) - key
     }
 }
 

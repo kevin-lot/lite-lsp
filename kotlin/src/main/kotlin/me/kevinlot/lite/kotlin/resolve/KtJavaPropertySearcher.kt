@@ -1,33 +1,19 @@
 package me.kevinlot.lite.kotlin.resolve
 
-import com.intellij.openapi.application.QueryExecutorBase
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMethod
-import com.intellij.psi.PsiReference
-import com.intellij.psi.search.UsageSearchContext
-import com.intellij.psi.search.searches.ReferencesSearch
-import com.intellij.util.Processor
-import me.kevinlot.lite.core.restrictedScope
+import me.kevinlot.lite.core.LiteWordSearcher
 import me.kevinlot.lite.kotlin.KtFileType
 
 /**
  * Kotlin reads Java accessors as properties (`p.name` for `getName()`), so the word search for "getName" misses them. This searches the
  * property name in Kotlin files, in the scope of the Find Usages dialog.
  */
-class KtJavaPropertySearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>(
-    true,
+class KtJavaPropertySearcher : LiteWordSearcher(
+    fileType = KtFileType,
 ) {
-    override fun processQuery(
-        params: ReferencesSearch.SearchParameters,
-        consumer: Processor<in PsiReference>,
-    ) {
-        // A field has the name of its property: the default search already finds it.
-        val target = params.elementToSearch as? PsiMethod ?: return
-        val name = propertyName(target) ?: return
-        val scope = restrictedScope(params.effectiveSearchScope, KtFileType)
-        params
-            .optimizer
-            .searchWord(name, scope, UsageSearchContext.IN_CODE, true, target)
-    }
+    /** A field has the name of its property: the default search already finds it. */
+    override fun words(target: PsiElement): List<String> = listOfNotNull((target as? PsiMethod)?.let(::propertyName))
 
     /** `getName` -> `name`, `isActive` -> `isActive`, `setName` -> `name` (Kotlin synthetic property). */
     private fun propertyName(m: PsiMethod): String? {

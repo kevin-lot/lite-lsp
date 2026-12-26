@@ -1,42 +1,25 @@
 package me.kevinlot.lite.kotlin.resolve
 
-import com.intellij.openapi.application.QueryExecutorBase
 import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiNamedElement
-import com.intellij.psi.PsiReference
-import com.intellij.psi.search.UsageSearchContext
-import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
-import com.intellij.util.Processor
-import me.kevinlot.lite.core.restrictedScope
+import me.kevinlot.lite.core.LiteWordSearcher
 import me.kevinlot.lite.kotlin.KtFile
 import me.kevinlot.lite.kotlin.KtFileType
 import me.kevinlot.lite.kotlin.psi.KtNameReferenceExpression
 
 /** A catalog entry is used under the last segment of its alias (`foo-bar` → `libs.foo.bar`), which a search for its name misses. */
-class KtCatalogSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>(
-    true,
+class KtCatalogSearcher : LiteWordSearcher(
+    fileType = KtFileType,
 ) {
-    override fun processQuery(
-        params: ReferencesSearch.SearchParameters,
-        consumer: Processor<in PsiReference>,
-    ) {
-        val target = params.elementToSearch.takeIf(KtCatalog::isEntry) as? PsiNamedElement ?: return
-        val segment = target
-            .name
-            ?.split(KtCatalog.SEPARATOR)
-            ?.lastOrNull()
-            ?.takeIf { it.isNotEmpty() }
-            ?: return
-        val scope = restrictedScope(params.effectiveSearchScope, KtFileType)
-        params
-            .optimizer
-            .searchWord(segment, scope, UsageSearchContext.IN_CODE, true, target)
+    override fun words(target: PsiElement): List<String> {
+        val alias = (target.takeIf(KtCatalog::isEntry) as? PsiNamedElement)?.name.orEmpty()
+        return listOf(alias.split(KtCatalog.SEPARATOR).last()).filter { it.isNotEmpty() }
     }
 }
 

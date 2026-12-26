@@ -1,24 +1,20 @@
 package me.kevinlot.lite.groovy
 
-import com.intellij.openapi.application.QueryExecutorBase
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
-import com.intellij.psi.PsiReference
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
-import com.intellij.psi.search.UsageSearchContext
-import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.util.Processor
 import com.intellij.util.indexing.ID
 import me.kevinlot.lite.core.LiteKeysIndex
+import me.kevinlot.lite.core.LiteWordSearcher
 import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.core.ProjectLayout
 import me.kevinlot.lite.core.QualifiedName
@@ -46,19 +42,10 @@ class GroovyClassIndex : LiteKeysIndex<GroovyFile>(
 }
 
 /** Usages of a step's `call` method are the calls of the step, which are spelled like its file. */
-class GroovyStepUsageSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>(
-    true,
-) {
-    override fun processQuery(
-        parameters: ReferencesSearch.SearchParameters,
-        consumer: Processor<in PsiReference>,
-    ) {
-        val method = parameters.elementToSearch as? GroovyMethod ?: return
-        if (!GroovySteps.isStep(method)) return
-        val step = method.containingFile.virtualFile?.nameWithoutExtension ?: return
-        parameters
-            .optimizer
-            .searchWord(step, parameters.effectiveSearchScope, UsageSearchContext.IN_CODE, true, method)
+class GroovyStepUsageSearcher : LiteWordSearcher() {
+    override fun words(target: PsiElement): List<String> {
+        val method = (target as? GroovyMethod)?.takeIf(GroovySteps::isStep)
+        return listOfNotNull(method?.containingFile?.virtualFile?.nameWithoutExtension)
     }
 }
 
