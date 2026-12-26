@@ -1641,6 +1641,14 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
+    fun `rename css file in a scss file`() {
+        val reset = myFixture.addFileToProject("reset.css", "a {}\n")
+        val page = myFixture.addFileToProject("page.scss", "@import \"reset.css\";\n@import url(\"reset.css\");\n")
+        myFixture.renameElement(reset, "_base.css")
+        assertEquals("@import \"_base.css\";\n@import url(\"_base.css\");\n", page.text)
+    }
+
+    @Test
     fun `rename scss file in a url`() {
         val image = myFixture.addFileToProject("logo.svg", "<svg/>")
         val page = myFixture.addFileToProject("page.scss", "a { background: url(\"logo.svg\"); }\n")

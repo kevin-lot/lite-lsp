@@ -235,13 +235,16 @@ open class StyleFormat(
             return own + all
         }
 
-        /** `@use "base"` names `_base.scss`: the underscore and the extension stay out, unless the path has them. */
+        /**
+         * `@use "base"` names `_base.scss`: the underscore and the extension stay out, unless the path has them.
+         * A path with `.css` is plain CSS: the browser reads it as it is.
+         */
         override fun writtenName(
             old: LinkPath,
             newName: String,
         ): String {
             val extension = STYLE_EXTENSIONS.firstOrNull(newName::endsWith)
-            if (!scss || extension == null) return newName
+            if (!scss || extension == null || old.name.endsWith(".css")) return newName
             val name = if (STYLE_EXTENSIONS.any(old.name::endsWith)) newName else newName.removeSuffix(extension)
             return if (old.name.startsWith("_")) name else name.removePrefix("_")
         }
