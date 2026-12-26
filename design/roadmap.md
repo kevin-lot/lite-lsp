@@ -10,28 +10,23 @@ estimates. `core` holds the type when no other place is given.
 
 ### Code of the plugin
 
-1. **Word of a use**: a declaration that the code uses under another word (`getName` and `name`, a header and its
-   anchor); search for this word. About 60 lines less.
-   - Type: `DerivedNameSearcher`.
-   - Copies: `DartLocalizationSearcher`, `GroovyStepUsageSearcher`, `KtCatalogSearcher`, `KtJavaPropertySearcher`,
-     `MdAnchorSearcher`, `QmlHandlerSearcher`, `AngularSelectorSearcher`.
-2. **Embedded code**: a range of a host text and the parts to replace; give the pieces and inject them. About 45
+1. **Embedded code**: a range of a host text and the parts to replace; give the pieces and inject them. About 45
    lines less.
    - Type: `EmbeddedCode`.
    - Copies: `Scripts.kt` with `PackageScripts.kt`, and `TsAngularSyntax.kt` with `TsAngular.kt`.
-3. **Words of a language**: the keywords and the operators with their tokens; find the longest operator. About 45
+2. **Words of a language**: the keywords and the operators with their tokens; find the longest operator. About 45
    lines less, and less code in each next parser.
    - Type: `TokenTable`. TypeScript and Scala use only its keywords.
    - Copies: `LuaTokens`, `PyTokens`, `TsTokens`, `ScalaLanguage.kt`.
-4. **Libraries of an environment**: the roots that the loaded projects give; attach them to the IDE. About 60 lines
+3. **Libraries of an environment**: the roots that the loaded projects give; attach them to the IDE. About 60 lines
    less.
    - Type: a base of the providers, beside `LiteEnvironments`.
    - Copies: `PyLibraryRootsProvider`, `TsLibraryRootsProvider`, `RsLibraryRootsProvider`, `KtLibraryRootsProvider`.
-5. **Gradle version catalog**: the text of `libs.versions.toml`; give its versions and its libraries. As many lines,
+4. **Gradle version catalog**: the text of `libs.versions.toml`; give its versions and its libraries. As many lines,
    but one reader.
    - Type: `VersionCatalog`, on the `TomlReader` of `formats`, which moves to `core`.
    - Copies: `TomlLinks.kt`, and two readers with regular expressions in `KtCatalog` and `GradleProjects`.
-6. **Keys of an ARB file**: the text; give its top-level keys with their ranges. About 35 lines less.
+5. **Keys of an ARB file**: the text; give its top-level keys with their ranges. About 35 lines less.
    - Type: `ArbKeys`.
    - Copies: `ArbFormat.kt` and `DartLocalizations.kt`, with the same regular expression and the same walk.
 

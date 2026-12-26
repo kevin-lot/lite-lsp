@@ -2,6 +2,7 @@ package me.kevinlot.lite.kotlin
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.targetsAt
+import me.kevinlot.lite.core.usages
 import me.kevinlot.lite.kotlin.psi.KtNameReferenceExpression
 import me.kevinlot.lite.kotlin.resolve.KtCatalog
 import org.junit.Test
@@ -92,6 +93,15 @@ class KtCatalogTest : BasePlatformTestCase() {
 
     @Test
     fun `unknown entry`() = assertEquals(0, resolved("val x = libs.kotlin.<caret>reflect"))
+
+    @Test
+    fun `usages of an entry are its accessors`() {
+        val script = "val a = libs.kotlin.stdlib\nval b = libs.kotlin.stdlib\nval c = libs.okio\n"
+        myFixture.addFileToProject("gradle/libs.versions.toml", catalog)
+        val file = myFixture.addFileToProject("build.gradle.kts", script)
+        val entry = targetsAt(file, script.indexOf("stdlib")).single()
+        assertEquals(listOf("build.gradle.kts", "build.gradle.kts"), usages(entry))
+    }
 
     @Test
     fun `version`() = assertEquals(1, resolved("val v = libs.versions.junit.<caret>jupiter.get()"))
