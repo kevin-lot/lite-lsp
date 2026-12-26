@@ -49,7 +49,7 @@ class PerfTest : FmtTestCase() {
             val link = best { val _ = format.linker?.links(text, file.name) }
             val keys = best { val _ = Pointers.yamlKeys(text) }
             val cron = best { words.forEach { val _ = CronPlaces.expression(it) } }
-            val scripts = best { words.forEach { val _ = Scripts.pieces(it) } }
+            val scripts = best { words.forEach { val _ = Scripts.code(it) } }
             println("perf   parts: lexer $lex ms, links $link ms (yaml keys $keys ms), cron places $cron ms, script pieces $scripts ms")
             println(
                 "perf ${source.name} (${source.length() / 1024} KB, ${words.size} words): highlight ${highlight.min()} ms (first "

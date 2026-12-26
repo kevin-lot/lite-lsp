@@ -4,6 +4,7 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import me.kevinlot.lite.core.LinkPath
+import me.kevinlot.lite.core.TextSpan
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
 import me.kevinlot.lite.formats.JsonPointer
@@ -13,7 +14,6 @@ import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.PathLink
 import me.kevinlot.lite.formats.Pointers
 import me.kevinlot.lite.formats.Ref
-import me.kevinlot.lite.formats.TextSpan
 import me.kevinlot.lite.formats.YamlKey
 import me.kevinlot.lite.formats.config.Yaml
 import me.kevinlot.lite.formats.range

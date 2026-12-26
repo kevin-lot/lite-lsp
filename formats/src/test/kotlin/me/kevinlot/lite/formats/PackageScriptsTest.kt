@@ -34,6 +34,15 @@ class PackageScriptsTest : FmtTestCase() {
     }
 
     @Test
+    fun `a script made only of a quote is no shell`() {
+        val literal = valueOf(myFixture.configureByText("package.json", pkg(Script("\"build\"", "\\\""))), "build")
+        val injected = InjectedLanguageManager
+            .getInstance(project)
+            .getInjectedPsiFiles(literal)
+        assertEmpty(injected.orEmpty())
+    }
+
+    @Test
     fun `npm run`() {
         check(TestFile("package.json", pkg(Script("<def>\"test:unit\"", "jest"), Script("\"test\"", "npm run <ref>test:unit -- --ci"))))
     }

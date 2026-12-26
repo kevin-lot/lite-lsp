@@ -4,6 +4,7 @@ import com.intellij.lang.injection.MultiHostInjector
 import com.intellij.lang.injection.MultiHostRegistrar
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
+import me.kevinlot.lite.core.EmbeddedCode
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.FmtFile
 import me.kevinlot.lite.formats.FmtToken
@@ -20,10 +21,7 @@ class CronInjector : MultiHostInjector {
     ) {
         val word = context as? FmtWord ?: return
         val range = CronPlaces.expression(word) ?: return
-        registrar
-            .startInjecting(CronLanguage)
-            .addPlace(null, null, word, range)
-            .doneInjecting()
+        EmbeddedCode.of(range).inject(registrar, CronLanguage, word)
     }
 }
 

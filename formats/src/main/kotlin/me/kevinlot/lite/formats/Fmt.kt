@@ -33,6 +33,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.Pattern
 import me.kevinlot.lite.core.BlockComment
 import me.kevinlot.lite.core.LinkPath
+import me.kevinlot.lite.core.TextSpan
 
 abstract class Format(
     val id: FormatId,
@@ -184,12 +185,6 @@ data class Ref(
     val range: TextRange,
     val keys: List<LinkKey>,
     val nameRange: TextRange = range,
-)
-
-/** A piece of a file: where it is, and its [text]. */
-data class TextSpan(
-    val range: TextRange,
-    val text: String,
 )
 
 class Links(

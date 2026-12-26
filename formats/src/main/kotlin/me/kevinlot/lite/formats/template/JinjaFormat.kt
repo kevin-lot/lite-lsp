@@ -21,6 +21,7 @@ import java.util.regex.Matcher
 import java.util.regex.Pattern
 import me.kevinlot.lite.core.BlockComment
 import me.kevinlot.lite.core.LinkPath
+import me.kevinlot.lite.core.TextSpan
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -35,7 +36,6 @@ import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.PathLink
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
-import me.kevinlot.lite.formats.TextSpan
 import me.kevinlot.lite.formats.range
 
 /** Colors the text around the tags as the format the template generates. */

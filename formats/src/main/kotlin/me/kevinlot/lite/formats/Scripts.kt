@@ -13,6 +13,8 @@ import com.intellij.lang.injection.MultiHostInjector
 import com.intellij.lang.injection.MultiHostRegistrar
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
+import me.kevinlot.lite.core.EmbeddedCode
+import me.kevinlot.lite.core.TextSpan
 import me.kevinlot.lite.core.color
 
 /** Where a format holds shell text, and what it writes into it before the shell reads it. */
@@ -44,13 +46,8 @@ class ScriptInjector : MultiHostInjector {
         context: PsiElement,
     ) {
         val word = context as? FmtWord ?: return
-        val pieces = Scripts
-            .pieces(word)
-            .ifEmpty { return }
         val shell = Language.findLanguageByID("LiteShell") ?: return
-        pieces
-            .fold(registrar.startInjecting(shell)) { places, piece -> places.addPlace(piece.prefix, piece.suffix, word, piece.range) }
-            .doneInjecting()
+        Scripts.code(word).inject(registrar, shell, word)
     }
 }
 
@@ -100,34 +97,29 @@ object Scripts {
             .filter { !it.isEmpty }
     }
 
-    fun pieces(word: FmtWord): List<Piece> {
-        val file = word.containingFile as? FmtFile ?: return emptyList()
-        val rules = file.format.scripts ?: return emptyList()
+    /** The script that [word] holds, with no piece when it is no script. */
+    fun code(word: FmtWord): EmbeddedCode {
+        val file = word.containingFile as? FmtFile ?: return EmbeddedCode(emptyList())
+        val rules = file.format.scripts ?: return EmbeddedCode(emptyList())
         val lines = rules
             .lines(word, file)
-            .ifEmpty { return emptyList() }
-        val cuts = cuts(word, file, rules)
-        return lines.flatMap { line -> pieces(line, cuts.filter { line.contains(it.range) }) }
+            .ifEmpty { return EmbeddedCode(emptyList()) }
+        val replaced = replaced(word, file, rules)
+        return EmbeddedCode(lines.flatMap { line -> EmbeddedCode.of(line, replaced.filter { line.contains(it.range) }).pieces })
     }
 
-    /** [line] where each of the [replaced] ranges reads as its text (they must not overlap). */
-    fun without(
-        line: TextRange,
-        replaced: List<TextSpan>,
-    ): List<Piece> = pieces(line, replaced.sortedBy { it.range.startOffset }.map { (range, text) -> Cut(range, text) })
-
     /** What the format replaces or links in the script, outermost first when two overlap. */
-    private fun cuts(
+    private fun replaced(
         word: FmtWord,
         file: FmtFile,
         rules: ScriptRules,
-    ): List<Cut> {
+    ): List<TextSpan> {
         val text = word.text
         val offset = word.textRange.startOffset
         val links = Fmt.links(file)
         val substituted = rules
             .substitutions
-            .flatMap { (regex, replacement) -> regex.findAll(text).map { Cut(range(0, it.range), replacement) } }
+            .flatMap { (regex, replacement) -> regex.findAll(text).map { TextSpan(range(0, it.range), replacement) } }
         val named = (
             links.refsIn(word.textRange).filter { Fmt.resolve(word, it).isNotEmpty() }.map { it.range }
             + links.pathsIn(word.textRange).filter { file.format.linker?.resolvePath(file, it.path) != null }.map { it.range }
@@ -136,7 +128,7 @@ object Scripts {
             substituted
             + named.map {
                 val shifted = it.shiftLeft(offset)
-                Cut(shifted, PLACEHOLDER)
+                TextSpan(shifted, PLACEHOLDER)
             }
         )
             .sortedWith(compareBy({ it.range.startOffset }, { -it.range.length }))
@@ -144,44 +136,4 @@ object Scripts {
             emptyList(),
         ) { kept, cut -> kept.takeIf { it.isNotEmpty() && cut.range.startOffset < it.last().range.endOffset } ?: (kept + cut) }
     }
-
-    /** [line] without its [cuts]: what replaces a cut is the suffix of the text before it, or the prefix of the text after. */
-    private fun pieces(
-        line: TextRange,
-        cuts: List<Cut>,
-    ): List<Piece> {
-        if (cuts.isEmpty()) return listOf(Piece(line, null, null))
-        val starts = listOf(line.startOffset) + cuts.map { it.range.endOffset }
-        val ends = cuts.map { it.range.startOffset } + line.endOffset
-        val segments = starts
-            .zip(ends)
-            .map { (from, to) -> TextRange(from, to) }
-        val kept = segments
-            .indices
-            .filter { !segments[it].isEmpty }
-        return kept.mapIndexed { order, index ->
-            val leading = cuts
-                .take(index)
-                .joinToString("") { it.replacement }
-                .takeIf { order == 0 }
-            val until = kept.getOrNull(order + 1) ?: cuts.size
-            Piece(
-                segments[index],
-                leading?.ifEmpty { null },
-                cuts.subList(index, until).joinToString("") { it.replacement }.ifEmpty { null },
-            )
-        }
-    }
-
-    /** A stretch of the script (offsets in its token), with what stands for the texts cut out around it. */
-    class Piece(
-        val range: TextRange,
-        val prefix: String?,
-        val suffix: String?,
-    )
-
-    private class Cut(
-        val range: TextRange,
-        val replacement: String,
-    )
 }

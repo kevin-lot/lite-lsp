@@ -24,9 +24,10 @@ import com.intellij.psi.PsiReferenceProvider
 import com.intellij.psi.PsiReferenceRegistrar
 import com.intellij.psi.ResolveResult
 import com.intellij.util.ProcessingContext
+import me.kevinlot.lite.core.EmbeddedCode
+import me.kevinlot.lite.core.TextSpan
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Scripts
-import me.kevinlot.lite.formats.TextSpan
 import me.kevinlot.lite.formats.group
 import me.kevinlot.lite.formats.range
 
@@ -67,13 +68,12 @@ class PackageScriptInjector : MultiHostInjector {
         val escapes = ESCAPE
             .findAll(literal.text)
             .map { TextSpan(range(0, it.range), it.value.drop(1)) }
-        Scripts
-            .without(
-                TextRange(1, literal.textLength - 1),
-                PackageScripts.names(literal).map { TextSpan(it, Scripts.PLACEHOLDER) } + escapes,
-            )
-            .fold(registrar.startInjecting(shell)) { places, piece -> places.addPlace(piece.prefix, piece.suffix, host, piece.range) }
-            .doneInjecting()
+        val names = PackageScripts
+            .names(literal)
+            .map { TextSpan(it, Scripts.PLACEHOLDER) }
+        EmbeddedCode
+            .of(TextRange(1, literal.textLength - 1), (names + escapes).sortedBy { it.range.startOffset })
+            .inject(registrar, shell, host)
     }
 }
 

@@ -70,6 +70,22 @@ class ScriptsTest : FmtTestCase() {
     }
 
     @Test
+    fun `a script made only of an expression is no shell`() {
+        val text = "on: push\njobs:\n  a:\n    steps:\n      - run: $d{{ inputs.command }}\n"
+        val file = myFixture.configureByText("ci.yml", text)
+        val injected = PsiTreeUtil
+            .findChildrenOfType(file, FmtWord::class.java)
+            .flatMap { InjectedLanguageManager.getInstance(project).getInjectedPsiFiles(it).orEmpty() }
+        assertEmpty(injected)
+    }
+
+    @Test
+    fun `a script with expressions side by side, and alone on a line`() {
+        val text = "jobs:\n  a:\n    steps:\n      - run: |\n          $d{{ a }}$d{{ b }} x\n          $d{{ c }}\n          echo end\n"
+        assertEquals("__name____name__ x\n__name__\necho end", injected(text, "echo end")?.text)
+    }
+
+    @Test
     fun `a step with another shell is left as text`() = assertNull(injected(workflow, "print("))
 
     @Test
@@ -107,7 +123,7 @@ class ScriptsTest : FmtTestCase() {
                 val name = "Containerfile".takeIf { file.name.startsWith("Dockerfile") } ?: file.name
                 myFixture.addFileToProject("corpus/$index/$name", file.readText()) as? FmtFile
             }
-            .flatMap { file -> PsiTreeUtil.findChildrenOfType(file, FmtWord::class.java).filter { Scripts.pieces(it).isNotEmpty() } }
+            .flatMap { file -> PsiTreeUtil.findChildrenOfType(file, FmtWord::class.java).filter { Scripts.code(it).pieces.isNotEmpty() } }
             .mapNotNull { word -> manager.getInjectedPsiFiles(word)?.firstOrNull()?.first as? PsiFile }
         val broken = scripts.mapNotNull { script -> PsiTreeUtil.findChildOfType(script, PsiErrorElement::class.java)?.let { script to it } }
         println(
