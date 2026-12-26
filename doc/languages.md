@@ -427,7 +427,7 @@ An inline `template: \`…\`` of a `@Component` is read the same way, the rest o
 - **Click**: `{{> name}}` and `{{#> name}}` → the `{{#*inline "name"}}` of the file, else the nearest project file named
   `name` or `_name` with a template extension (`shared/card` → `…/shared/card.hbs`); a name inside
   `{{#each xs as |x i|}} … {{/each}}` → its block parameter, the innermost block first.
-- **Rename**: block parameters, inline partials, and a partial file with the tags naming it.
+- **Rename**: block parameters, inline partials, and a partial file (`name` or `_name`) with the tags naming it.
 - `\{{x}}` and the content of `{{{{raw}}}} … {{{{/raw}}}}` are text; `[bar baz]` is one path segment.
 - **Limits**: partials registered under another name than their file, dynamic partials (`{{> (lookup …)}}`), helpers
   (they are JavaScript) and data paths (`user.name`) are not followed; Mustache's `{{=<% %>=}}` delimiter change is not
@@ -666,7 +666,7 @@ Click, rename and Find Usages only where names point to each other.
 | Properties | `.properties` | `${key}`, `${key:default}` → `key=` in the file or a `.properties` file beside it; `=`, `:` or blank separators, `#`/`!` comments, values continued by a trailing `\` |
 | Dockerfile | `Dockerfile`, `Dockerfile.*`, `*.dockerfile`, `Containerfile`, `*.containerfile` | `$VAR` → `ARG`/`ENV`, `COPY --from=build` / `FROM build` → `FROM … AS build` |
 | HCL: Terraform, Terragrunt | `.tf`, `.tfvars`, `.hcl` | see [Terraform and Terragrunt](#terraform-and-terragrunt) |
-| CSS, SCSS, Sass | `.css`, `.scss`, `.sass` (indented syntax) | `var(--x)` → `--x:` (any stylesheet of the project), `$x`, `@include`/`+mixin` → `@mixin`/`=mixin`, `@import`/`@use`/`url()` → file (partials `_x.scss`/`_x.sass`) |
+| CSS, SCSS, Sass | `.css`, `.scss`, `.sass` (indented syntax) | `var(--x)` → `--x:` (any stylesheet of the project), `$x`, `@include`/`+mixin` → `@mixin`/`=mixin`, `@import`/`@use`/`url()` → file (partials `_x.scss`/`_x.sass`; a renamed file keeps the form of its paths: `@use "x"` has no `_` and no extension) |
 | CODEOWNERS | `CODEOWNERS` | literal patterns (`/deploy/`, `src/main.rs`) → the file or folder, from the repository root (the file may sit in `.github/`, `.gitlab/` or `docs/`) |
 | Ignore files | `.gitignore`, `.dockerignore`, `.npmignore`, `.helmignore`, `.prettierignore`, `.gitattributes`… | literal patterns (`/build/`, `config.local.json`) → the file or folder |
 | TOML | `.toml`, `Cargo.lock`, `uv.lock`, `poetry.lock`, `Pipfile` | see [Cargo.toml and version catalogs](#cargotoml-and-version-catalogs); the `run` of a mise task is [Shell](#shell); any other TOML file: — |

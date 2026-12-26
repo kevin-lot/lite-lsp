@@ -86,6 +86,8 @@ private val CSS_FUNCTIONS = setOf(
     "abs",
 )
 
+private val STYLE_EXTENSIONS = listOf(".css", ".sass", ".scss")
+
 /**
  * CSS: `var(--x)` → `--x:`; `@import`/`url()` → the file. SCSS adds `$x`, `@mixin`/`@include`, `@function`, `@use`; the indented Sass
  * syntax ([indented]) also `=mixin` / `+mixin`, without braces and semicolons.
@@ -231,6 +233,20 @@ open class StyleFormat(
                 .take(500)
                 .mapNotNull { manager.findFile(it) }
             return own + all
+        }
+
+        /**
+         * `@use "base"` names `_base.scss`: the underscore and the extension stay out, unless the path has them.
+         * A path with `.css` is plain CSS: the browser reads it as it is.
+         */
+        override fun writtenName(
+            old: LinkPath,
+            newName: String,
+        ): String {
+            val extension = STYLE_EXTENSIONS.firstOrNull(newName::endsWith)
+            if (!scss || extension == null || old.name.endsWith(".css")) return newName
+            val name = if (STYLE_EXTENSIONS.any(old.name::endsWith)) newName else newName.removeSuffix(extension)
+            return if (old.name.startsWith("_")) name else name.removePrefix("_")
         }
     }
 }
