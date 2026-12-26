@@ -3,14 +3,12 @@ package me.kevinlot.lite.scala
 import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
-import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.util.indexing.FileBasedIndex
 import com.intellij.util.indexing.ID
 import me.kevinlot.lite.core.LiteKeysIndex
 import me.kevinlot.lite.core.PackageName
@@ -173,6 +171,7 @@ object ScalaProject {
 object ScalaResolve {
     private const val COPY = "copy"
     private val GUARD = RecursionGuard()
+    private val INDEX = ScalaNameIndex()
     private val STATEMENT_LISTS = setOf(E.BLOCK, E.INJECTION, E.PACKAGE, E.TEMPLATE_BODY)
     private val PARAMETER_OWNERS = setOf(E.CLASS, E.ENUM_CASE, E.EXTENSION, E.FUNCTION, E.GIVEN, E.LAMBDA, E.TYPE_ALIAS)
 
@@ -459,13 +458,8 @@ object ScalaResolve {
         packageName: PackageName,
         name: String,
     ): List<ScalaNamed> {
-        val manager = PsiManager.getInstance(place.project)
-        val scope = ScalaProject.scopeOf(place)
-        return FileBasedIndex
-            .getInstance()
-            .getContainingFiles(ScalaNameIndex.KEY, name, scope)
-            .sortedBy { it.path }
-            .mapNotNull(manager::findFile)
+        return INDEX
+            .psiFiles(place.project, name, ScalaProject.scopeOf(place))
             .flatMap(ScalaFiles::topLevel)
             .filter { it.packageName == packageName && it.declaration.name == name }
             .map { it.declaration }

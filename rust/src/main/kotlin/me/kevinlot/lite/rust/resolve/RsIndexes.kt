@@ -3,11 +3,9 @@ package me.kevinlot.lite.rust.resolve
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiManager
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.CachedValue
-import com.intellij.util.indexing.FileBasedIndex
 import com.intellij.util.indexing.ID
 import me.kevinlot.lite.core.LiteKeysIndex
 import me.kevinlot.lite.rust.RsFile
@@ -31,6 +29,8 @@ class RsImplIndex : RsKeysIndex() {
     companion object {
         val KEY = ID.create<String, Void>("lite.rust.impl")
 
+        private val INDEX = RsImplIndex()
+
         private val IMPLS_KEY = Key.create<CachedValue<Map<String, List<PsiElement>>>>("lite.rs.impls")
 
         /** Impl blocks for [selfName]; [library] selects dependency/std files or project files. */
@@ -39,16 +39,10 @@ class RsImplIndex : RsKeysIndex() {
             selfName: String,
             library: Boolean? = null,
         ): List<PsiElement> {
-            val pm = PsiManager.getInstance(project)
-            val scope = GlobalSearchScope.allScope(project)
-            return FileBasedIndex
-                .getInstance()
-                .getContainingFiles(KEY, selfName, scope)
-                .flatMap { vf ->
-                    val f = pm.findFile(vf) as? RsFile ?: return@flatMap emptyList()
-                    if (library != null && ModuleTree.isLibrary(f) != library) return@flatMap emptyList()
-                    implsByName(f)[selfName].orEmpty()
-                }
+            return INDEX
+                .psiFiles(project, selfName, GlobalSearchScope.allScope(project))
+                .filter { library == null || ModuleTree.isLibrary(it) == library }
+                .flatMap { implsByName(it)[selfName].orEmpty() }
         }
 
         fun implSelfName(impl: PsiElement): String? {
@@ -97,6 +91,8 @@ class RsItemNameIndex : RsKeysIndex() {
             T.MOD_ITEM,
         )
 
+        private val INDEX = RsItemNameIndex()
+
         private val ITEMS_KEY = Key.create<CachedValue<Map<String, List<RsNamedElement>>>>("lite.rs.items")
 
         /** Items named [name] visible from [place]'s project (its files + libraries), see [me.kevinlot.lite.core.ProjectLayout]. */
@@ -113,11 +109,9 @@ class RsItemNameIndex : RsKeysIndex() {
             name: String,
             scope: GlobalSearchScope,
         ): List<RsNamedElement> {
-            val pm = PsiManager.getInstance(project)
-            return FileBasedIndex
-                .getInstance()
-                .getContainingFiles(KEY, name, scope)
-                .flatMap { vf -> (pm.findFile(vf) as? RsFile)?.let { f -> itemsByName(f)[name] }.orEmpty() }
+            return INDEX
+                .psiFiles(project, name, scope)
+                .flatMap { itemsByName(it)[name].orEmpty() }
         }
 
         fun indexedItems(file: RsFile): List<RsNamedElement> = file.descendants(INDEXED).filterIsInstance<RsNamedElement>()

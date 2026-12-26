@@ -6,7 +6,6 @@ import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiManager
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
@@ -94,13 +93,7 @@ object KtFiles {
     fun filesInPackage(
         place: PsiElement,
         pkg: PackageName,
-    ): List<KtFile> {
-        val pm = PsiManager.getInstance(place.project)
-        val scope = KtProjectScope.of(place)
-        return PACKAGE_INDEX
-            .files(place.project, pkg.value, scope)
-            .mapNotNull { pm.findFile(it) as? KtFile }
-    }
+    ): List<KtFile> = PACKAGE_INDEX.psiFiles(place.project, pkg.value, KtProjectScope.of(place))
 
     fun packageName(file: KtFile): PackageName {
         return file
@@ -134,11 +127,8 @@ object KtFiles {
         place: PsiElement,
         name: String,
     ): List<KtNamedDeclaration> {
-        val pm = PsiManager.getInstance(place.project)
-        val scope = KtProjectScope.of(place)
         return TOP_LEVEL_NAME_INDEX
-            .files(place.project, name, scope)
-            .mapNotNull { pm.findFile(it) as? KtFile }
+            .psiFiles(place.project, name, KtProjectScope.of(place))
             .flatMap { f -> topLevel(f).filter { it.name == name } }
     }
 }

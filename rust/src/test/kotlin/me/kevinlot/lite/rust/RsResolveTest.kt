@@ -216,6 +216,14 @@ class RsResolveTest : BasePlatformTestCase() {
     fun `struct type`() = one("""struct <def>S; fn f(_: <ref>S) {}""")
 
     @Test
+    fun `targets in several files are in path order`() {
+        val names = listOf("e", "c", "a", "d", "b").map { "src/$it.rs" }
+        val files = names.map { TestFile(it, "struct S; impl S { fn go(&self) {} }") }
+        val targets = resolve.targets(*files.toTypedArray(), TestFile("src/main.rs", "fn f(x: Unknown) { x.<ref>go(); }"))
+        assertEquals(names.sorted(), targets.map { "src/" + it.containingFile.name })
+    }
+
+    @Test
     fun `trait default method`() = one("""trait T { fn <def>dflt(&self) {} } struct S; impl T for S {} fn f(s: S) { s.<ref>dflt(); }""")
 
     @Test

@@ -105,7 +105,9 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
     [0003](decision/0003-shared-base-of-the-hand-written-parsers.md).
   - The rainbow brackets. Their colors are in `core/src/main/resources/colorSchemes/`.
   - The project boundaries and the build manifests, described above.
-  - The resolve cache, safe with cycles, the cache that knows the libraries, and the index of keys.
+  - The resolve cache, safe with cycles, and the cache that knows the libraries.
+  - `LiteKeysIndex`: the index of the files by key (a name, a package). Read the files with `psiFiles`: it sorts them by
+    path, because the index gives them in no stable order, and the targets would change from one run to the next.
   - `runTool`, which runs an external tool. It works when the PTY plugin of the IDE is disabled.
   - The editor with a preview beside it (`LitePreview.kt`), for Markdown and CSV.
   - `testFixtures`: what the tests share. `MarkedResolve` checks the `<ref>`/`<def>` markers. `LiteTesting.kt` checks

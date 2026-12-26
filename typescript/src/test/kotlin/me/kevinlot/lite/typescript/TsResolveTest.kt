@@ -401,6 +401,14 @@ class TsResolveTest : TsTestCase() {
     }
 
     @Test
+    fun `targets in several files are in path order`() {
+        val names = listOf("e", "c", "a", "d", "b").map { "$it.d.ts" }
+        val files = names.map { TestFile(it, "declare function go(): void;") }
+        val targets = resolve.targets(*files.toTypedArray(), TestFile("main.ts", "<ref>go();"))
+        assertEquals(names.sorted(), targets.map { it.containingFile.name })
+    }
+
+    @Test
     fun `then callback`() = withLib("class Item { <def>id = 1 }\ndeclare function load(): Promise<Item>;\nload().then(i => i.<ref>id);")
 
     @Test

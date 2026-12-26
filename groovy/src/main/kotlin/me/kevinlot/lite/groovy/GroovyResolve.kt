@@ -17,7 +17,6 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.Processor
-import com.intellij.util.indexing.FileBasedIndex
 import com.intellij.util.indexing.ID
 import me.kevinlot.lite.core.LiteKeysIndex
 import me.kevinlot.lite.core.PackageName
@@ -154,6 +153,7 @@ object GroovyProject {
  */
 object GroovyResolve {
     private val BINDINGS = Key.create<CachedValue<Map<String, GroovyNameRef>>>("lite.groovy.bindings")
+    private val INDEX = GroovyClassIndex()
     private val SCOPES = TokenSet.create(
         G.OPEN_BLOCK,
         G.CONSTRUCTOR_BLOCK,
@@ -360,12 +360,8 @@ object GroovyResolve {
         place: PsiElement,
         name: String,
     ): List<GroovyClass> {
-        val manager = PsiManager.getInstance(place.project)
-        return FileBasedIndex
-            .getInstance()
-            .getContainingFiles(GroovyClassIndex.KEY, name, GroovyProject.scopeOf(place))
-            .sortedBy { it.path }
-            .mapNotNull(manager::findFile)
+        return INDEX
+            .psiFiles(place.project, name, GroovyProject.scopeOf(place))
             .flatMap(GroovyFiles::classes)
             .filter { it.name == name }
     }

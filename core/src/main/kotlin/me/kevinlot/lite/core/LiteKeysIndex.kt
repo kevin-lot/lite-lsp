@@ -4,6 +4,7 @@ import com.intellij.openapi.fileTypes.LanguageFileType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiManager
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.util.ObjectUtils
 import com.intellij.util.indexing.DataIndexer
@@ -32,6 +33,18 @@ abstract class LiteKeysIndex<F : PsiFile>(
         key: String,
         scope: GlobalSearchScope = GlobalSearchScope.allScope(project),
     ): Collection<VirtualFile> = FileBasedIndex.getInstance().getContainingFiles(name, key, scope)
+
+    /** The files that have [key], read as PSI, in path order: the index gives them in no stable order. */
+    fun psiFiles(
+        project: Project,
+        key: String,
+        scope: GlobalSearchScope,
+    ): List<F> {
+        val manager = PsiManager.getInstance(project)
+        return files(project, key, scope)
+            .sortedBy { it.path }
+            .mapNotNull { ObjectUtils.tryCast(manager.findFile(it), fileClass) }
+    }
 
     override fun getIndexer(): DataIndexer<String, Void, FileContent> {
         return DataIndexer { input -> ObjectUtils.tryCast(input.psiFile, fileClass)?.let(::keys).orEmpty().associateWith { null } }
