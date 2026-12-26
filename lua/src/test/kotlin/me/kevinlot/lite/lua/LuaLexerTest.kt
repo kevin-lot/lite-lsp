@@ -60,6 +60,16 @@ class LuaLexerTest : UsefulTestCase() {
     }
 
     @Test
+    fun `operators, the longest first`() {
+        val all = "# % & ( ) * + , - . .. ... / // : :: ; < << <= = == > >= >> [ ] ^ { | } ~ ~="
+        assertEquals(all, types(all))
+        assertEquals("ID ... .. ID", types("a.....b"))
+        assertEquals("ID << = ID", types("a<<=b"))
+        assertEquals("ID ..", types("a.."))
+        assertEquals("ID BAD_CHARACTER = ID", types("a!=b"))
+    }
+
+    @Test
     fun `the editor restarts at each token`() {
         assertRestartsAtState0(
             "#!/usr/bin/lua\n--- doc\nlocal a <const> = [=[ b\n]] ]=] .. 'c\\\nd' -- e\n--[[ f\n]] g::h(1..2, 0x1p4 // 3)\n",

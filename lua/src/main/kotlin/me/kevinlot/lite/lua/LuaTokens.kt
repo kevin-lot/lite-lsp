@@ -6,11 +6,6 @@ import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.ILeafElementType
 import com.intellij.psi.tree.TokenSet
 
-data class LuaOperator(
-    val token: IElementType,
-    val length: Int,
-)
-
 /** Builds its own leaves: the only way to give annotation lines a PSI class without an AST factory extension. */
 class LuaDocCommentType(
     debugName: String,
@@ -29,7 +24,6 @@ class LuaTokenType(
 )
 
 object LuaTokens {
-    val BAD_CHARACTER: IElementType = TokenType.BAD_CHARACTER
     val COMMENT = LuaTokenType("COMMENT")
 
     /** One line that starts with `---`. */
@@ -67,7 +61,7 @@ object LuaTokens {
     )
         .associateWith { LuaTokenType(it.uppercase() + "_KEYWORD") }
 
-    private val OPERATORS: Map<String, LuaTokenType> = (
+    val OPERATORS: Map<String, LuaTokenType> = (
         "# % & ( ) * + , - . .. ... / // : :: ; < << <= = == > >= >> [ ] ^ { | } ~ ~="
     )
         .split(' ')
@@ -101,12 +95,4 @@ object LuaTokens {
     fun kw(word: String): LuaTokenType = KEYWORDS.getValue(word)
 
     fun op(text: String): LuaTokenType = OPERATORS.getValue(text)
-
-    /** The longest operator at the start of [text]. */
-    fun operatorAt(text: CharSequence): LuaOperator {
-        for (length in minOf(text.length, 3) downTo 1) {
-            OPERATORS[text.subSequence(0, length).toString()]?.let { return LuaOperator(it, length) }
-        }
-        return LuaOperator(BAD_CHARACTER, 1)
-    }
 }

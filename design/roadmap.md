@@ -10,19 +10,15 @@ estimates. `core` holds the type when no other place is given.
 
 ### Code of the plugin
 
-1. **Words of a language**: the keywords and the operators with their tokens; find the longest operator. About 45
-   lines less, and less code in each next parser.
-   - Type: `TokenTable`. TypeScript and Scala use only its keywords.
-   - Copies: `LuaTokens`, `PyTokens`, `TsTokens`, `ScalaLanguage.kt`.
-2. **Libraries of an environment**: the roots that the loaded projects give; attach them to the IDE. About 60 lines
+1. **Libraries of an environment**: the roots that the loaded projects give; attach them to the IDE. About 60 lines
    less.
    - Type: a base of the providers, beside `LiteEnvironments`.
    - Copies: `PyLibraryRootsProvider`, `TsLibraryRootsProvider`, `RsLibraryRootsProvider`, `KtLibraryRootsProvider`.
-3. **Gradle version catalog**: the text of `libs.versions.toml`; give its versions and its libraries. As many lines,
+2. **Gradle version catalog**: the text of `libs.versions.toml`; give its versions and its libraries. As many lines,
    but one reader.
    - Type: `VersionCatalog`, on the `TomlReader` of `formats`, which moves to `core`.
    - Copies: `TomlLinks.kt`, and two readers with regular expressions in `KtCatalog` and `GradleProjects`.
-4. **Keys of an ARB file**: the text; give its top-level keys with their ranges. About 35 lines less.
+3. **Keys of an ARB file**: the text; give its top-level keys with their ranges. About 35 lines less.
    - Type: `ArbKeys`.
    - Copies: `ArbFormat.kt` and `DartLocalizations.kt`, with the same regular expression and the same walk.
 
@@ -31,6 +27,8 @@ estimates. `core` holds the type when no other place is given.
 - The type engines, the scopes and the imports of each language: only `parent.parent` is common, the rules are the
   language.
 - The numbers, the comments and the interpolated strings of the lexers: the grammars are different.
+- The keywords and the operators of each language: a map is enough. The lexers share only the search of the longest
+  operator, `LiteLexer.operator`. TypeScript and Scala have another rule for it.
 - The search of a module (`TsModules`, `LuaResolve`, `PyResolver`, `ModuleTree`): each language has its own order.
 - The number of arguments of a call: each language has its own rule for the default and the variable parameters.
 - The color keys: the settings of the user save their names.

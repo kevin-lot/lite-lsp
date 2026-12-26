@@ -61,6 +61,16 @@ class PyLexerTest : UsefulTestCase() {
     }
 
     @Test
+    fun `operators, the longest first`() {
+        val all = "!= % %= & &= ( ) * ** **= *= + += , - -= -> . / // //= /= : := ; < << <<= <= <> = == > >= >> >>= @ @= [ ] ^ ^= ` { | |= } ~"
+        assertEquals(all.replace(" ", " WHITE_SPACE "), types(all))
+        assertEquals("IDENTIFIER **= = IDENTIFIER", types("a**==b"))
+        assertEquals("IDENTIFIER . . .", types("a..."))
+        assertEquals("IDENTIFIER <<", types("a<<"))
+        assertEquals("IDENTIFIER BAD_CHARACTER IDENTIFIER", types("a?b"))
+    }
+
+    @Test
     fun `text of an f-string`() {
         assertEquals("FSTRING_BEGIN FSTRING_TEXT FSTRING_END", types("f'{{a}} \\N{BULLET} \\' b'"))
         assertEquals("FSTRING_BEGIN FSTRING_TEXT FSTRING_LBRACE IDENTIFIER FSTRING_RBRACE FSTRING_END", types("rf'\\N{a}'"))
