@@ -48,6 +48,15 @@ class MakeTest : FmtTestCase() {
     fun `grouped targets`() = assertEquals(listOf("target:a", "target:b"), declared("a b &: c\n\techo\n"))
 
     @Test
+    fun `included file sees the makefiles above it`() {
+        check(
+            TestFile("Makefile", "<def>CC := clang\ninclude mid.mk\n"),
+            TestFile("mid.mk", "include low.mk\n"),
+            TestFile("low.mk", "include Makefile\nall:\n\t$(<ref>CC) main.c\n"),
+        )
+    }
+
+    @Test
     fun `indented assignment`() = check(TestFile("Makefile", "ifeq ($(OS),Darwin)\n  <def>CC := clang\nendif\nall:\n\t$(<ref>CC) main.c\n"))
 
     @Test

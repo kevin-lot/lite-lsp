@@ -35,6 +35,7 @@ import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.core.renameLeaf
+import me.kevinlot.lite.core.withIncluded
 import me.kevinlot.lite.proto.lexer._ProtoLexer
 import me.kevinlot.lite.proto.parser.PbParser
 import me.kevinlot.lite.proto.parser.PbTypes as E
@@ -346,19 +347,9 @@ object PbResolver {
 
     /** The file and every file it imports, transitively. */
     fun visibleFiles(file: PsiFile): List<PsiFile> {
-        val seen = LinkedHashSet<PsiFile>()
-
-        fun visit(
-            f: PsiFile,
-            depth: Int,
-        ) {
-            if (!seen.add(f) || depth > 12) return
-            PsiTreeUtil
-                .findChildrenOfType(f, PbImportName::class.java)
-                .forEach { i -> importedFile(f, i.path)?.let { visit(it, depth + 1) } }
-        }
-        visit(file, 0)
-        return seen.toList()
+        return file
+            .withIncluded { f -> PsiTreeUtil.findChildrenOfType(f, PbImportName::class.java).mapNotNull { importedFile(f, it.path) } }
+            .toList()
     }
 
     private fun collectSymbols(

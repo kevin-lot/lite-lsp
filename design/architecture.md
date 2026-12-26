@@ -99,6 +99,7 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
     language overrides `written` only when it writes another text: the backticks of Kotlin, the `on…Changed` of QML, a
     module that has the name of its file. When a token names a file by its path, `renamePath` changes only the last
     segment.
+  - `withIncluded`: a file and the files that it includes, directly or not, the nearest first and each one once.
   - `LiteHierarchy`: the types and the overrides of a language, both ways. It has the walks: `nearest` finds the
     overridden members, `reachable` finds all the subtypes, and `users` finds what refers to an element. Each language
     says what a supertype is, and which member overrides another one.

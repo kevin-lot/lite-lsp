@@ -236,6 +236,17 @@ class LiteCoreTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `included files come once, the nearest first, and only when asked for`() {
+        val (start, near, other, far) = listOf("start", "near", "other", "far").map { myFixture.addFileToProject("$it.txt", "") }
+        val includes = mapOf(start to listOf(near, other), near to listOf(far, start), other to listOf(near), far to listOf(far))
+        val asked = mutableListOf<PsiFile>()
+        val files = start.withIncluded { file -> includes.getValue(file).also { asked += file } }
+        assertEquals(listOf(start, near), files.take(2).toList())
+        assertEquals(listOf(start), asked)
+        assertEquals(listOf(start, near, other, far), files.toList())
+    }
+
+    @Test
     fun `in-place rename of a local element is off unless the language allows it`() {
         val element = myFixture.configureByText("a.txt", "x")
         val support = LiteRefactoringSupport(member = { it is PsiFile })

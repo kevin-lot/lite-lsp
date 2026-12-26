@@ -2,6 +2,7 @@ package me.kevinlot.lite.core
 
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
 import com.intellij.psi.impl.source.tree.LeafElement
 import com.intellij.psi.tree.IElementType
 import com.intellij.util.IncorrectOperationException
@@ -35,6 +36,19 @@ fun PsiElement?.renamePath(
         ?.let { fileName.removeSuffix(it) }
         ?: fileName
     renameLeaf(newName, TextRange(path.endOffset - oldName.length, path.endOffset))
+}
+
+/** This file, then what [included] gives for it and for each file found, the nearest first. Each file comes once. */
+fun PsiFile.withIncluded(included: (PsiFile) -> List<PsiFile>): Sequence<PsiFile> {
+    return sequence {
+        val seen = hashSetOf(this@withIncluded)
+        val pending = ArrayDeque(seen)
+        while (pending.isNotEmpty()) {
+            val file = pending.removeFirst()
+            yield(file)
+            pending += included(file).filter(seen::add)
+        }
+    }
 }
 
 /** The result of the first lookup that finds something: lookups are ordered from the nearest scope to the farthest. */
