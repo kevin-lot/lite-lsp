@@ -7,8 +7,6 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
-import com.intellij.openapi.roots.SyntheticLibrary
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileSystem
@@ -23,9 +21,11 @@ import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFailure
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
+import me.kevinlot.lite.core.LiteLibraryRootsProvider
 import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.ProjectLayout
 import me.kevinlot.lite.core.ProjectRoot
+import me.kevinlot.lite.core.VfsUrl
 import me.kevinlot.lite.core.runTool
 import org.jetbrains.annotations.TestOnly
 
@@ -141,12 +141,12 @@ class PyEnvironments(
         return projectRoot(file)?.asKey()
     }
 
-    fun libraryPaths(): List<LibraryRoot> = loaded.values.flatMap { it.libraryRoots }.distinct()
-
-    override fun libraryRoots(): List<VirtualFile> {
-        val fs = LocalFileSystem.getInstance()
-        return libraryPaths().mapNotNull { fs.refreshAndFindFileByPath(it.value) }
+    override fun libraries(find: (VfsUrl) -> VirtualFile?): List<LiteLibrary> {
+        val roots = libraryPaths().mapNotNull { find(it.url) }
+        return listOfNotNull(LiteLibrary.of("Python interpreter", roots))
     }
+
+    fun libraryPaths(): List<LibraryRoot> = loaded.values.flatMap { it.libraryRoots }.distinct()
 
     fun projectRoot(file: VirtualFile): ProjectRoot? {
         if (file.fileSystem != LocalFileSystem.getInstance() && file.fileSystem.protocol != "temp") return null
@@ -208,14 +208,6 @@ class PyEnvironments(
 }
 
 /** Standard library and venv packages are indexed as a library (sources: navigation shows real code). */
-class PyLibraryRootsProvider : AdditionalLibraryRootsProvider() {
-    override fun getAdditionalProjectLibraries(project: Project): Collection<SyntheticLibrary> {
-        val fs = LocalFileSystem.getInstance()
-        val roots = PyEnvironments
-            .getInstance(project)
-            .libraryPaths()
-            .mapNotNull { fs.findFileByPath(it.value) }
-        val library = LiteLibrary.of("Python interpreter", roots)
-        return listOfNotNull(library)
-    }
-}
+class PyLibraryRootsProvider : LiteLibraryRootsProvider(
+    { PyEnvironments.getInstance(it) },
+)

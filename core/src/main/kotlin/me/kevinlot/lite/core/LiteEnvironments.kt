@@ -8,6 +8,7 @@ import com.intellij.openapi.roots.AdditionalLibraryRootsListener
 import com.intellij.openapi.util.SimpleModificationTracker
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileManager
 import java.util.concurrent.ConcurrentHashMap
 import org.jetbrains.annotations.TestOnly
 
@@ -41,8 +42,8 @@ abstract class LiteEnvironments<E : Any>(
     /** The key of the state that [file] needs, or null when [file] is not for this environment. */
     protected abstract fun keyOf(file: VirtualFile): EnvironmentKey?
 
-    /** The roots of the library, from all the [loaded] states. */
-    protected abstract fun libraryRoots(): List<VirtualFile>
+    /** The libraries of all the [loaded] states. [find] gives the file at an address, or null when there is none. */
+    abstract fun libraries(find: (VfsUrl) -> VirtualFile?): List<LiteLibrary>
 
     /** Reads the state of [key] from the disk. Null or a failure: there is nothing to keep, and the old state stays. */
     protected abstract fun read(key: EnvironmentKey): Outcome<E?, LiteFailure>
@@ -157,7 +158,8 @@ abstract class LiteEnvironments<E : Any>(
         if (!updated()) return
         modificationTracker.incModificationCount()
         val old = published
-        published = libraryRoots()
+        val files = VirtualFileManager.getInstance()
+        published = libraries { files.refreshAndFindFileByUrl(it.value) }.flatMap { it.sourceRoots + it.binaryRoots }
         tell(old, published)
     }
 }

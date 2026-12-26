@@ -66,6 +66,9 @@ them for two things:
 in the background, then it tells the IDE the new library roots. A load starts for an opened file, for a changed manifest
 or lock file, and for a deleted folder.
 
+A language gives its libraries one time, in `libraries(find)`. `LiteEnvironments` announces their roots to the IDE, with
+a refresh of the disk. `LiteLibraryRootsProvider` gives them when the IDE asks, where a refresh is refused.
+
 ## Files that a project writes
 
 `core` reads them, and each read gives an `Outcome`: the value, or a `LiteFailure`. The compiler refuses an `Outcome` that

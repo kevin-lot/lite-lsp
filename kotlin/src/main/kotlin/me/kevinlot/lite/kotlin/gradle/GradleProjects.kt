@@ -6,12 +6,8 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
-import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
 import com.intellij.openapi.roots.ProjectFileIndex
-import com.intellij.openapi.roots.SyntheticLibrary
-import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.openapi.vfs.VirtualFileManager
 import java.io.File
 import me.kevinlot.lite.core.EnvironmentKey
 import me.kevinlot.lite.core.FilePath
@@ -20,6 +16,7 @@ import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFailure
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
+import me.kevinlot.lite.core.LiteLibraryRootsProvider
 import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.VfsUrl
 import me.kevinlot.lite.kotlin.resolve.KtProjectScope
@@ -305,9 +302,9 @@ class GradleProjects(
             ?.asKey()
     }
 
-    override fun libraryRoots(): List<VirtualFile> {
-        val vfm = VirtualFileManager.getInstance()
-        return jarUrls.mapNotNull { vfm.findFileByUrl(it.value) }
+    override fun libraries(find: (VfsUrl) -> VirtualFile?): List<LiteLibrary> {
+        val library = LiteLibrary.of("Gradle dependencies", binaries = jarUrls.mapNotNull(find), sources = emptyList())
+        return listOfNotNull(library)
     }
 
     override fun read(key: EnvironmentKey): Outcome<List<VfsUrl>, LiteFailure> {
@@ -356,22 +353,9 @@ class GradleProjects(
 }
 
 /** Declared Gradle dependencies become a library: Java PSI can then open their (compiled) classes. */
-class KtLibraryRootsProvider : AdditionalLibraryRootsProvider() {
-    override fun getAdditionalProjectLibraries(project: Project): Collection<SyntheticLibrary> {
-        val jfs = JarFileSystem.getInstance()
-        val roots = GradleProjects
-            .getInstance(project)
-            .jarUrls
-            .mapNotNull { url ->
-                val path = url
-                    .value
-                    .removePrefix("jar://")
-                jfs.findFileByPath(path)
-            }
-        val library = LiteLibrary.of("Gradle dependencies", binaries = roots, sources = emptyList())
-        return listOfNotNull(library)
-    }
-}
+class KtLibraryRootsProvider : LiteLibraryRootsProvider(
+    { GradleProjects.getInstance(it) },
+)
 
 /** Whether [text] names one folder: not its parent, and not a path. */
 private fun isFolderName(text: String): Boolean = ".." !in text && '/' !in text && '\\' !in text

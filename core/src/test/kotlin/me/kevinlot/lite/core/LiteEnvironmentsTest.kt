@@ -1,8 +1,11 @@
 package me.kevinlot.lite.core
 
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import java.io.File
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -54,6 +57,27 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         subject.answer = { Outcome.Ok(subject.dropForTest(it)) }
         subject.reload(listOf(FilePath(covered.path)))
         assertEquals(listOf(keyOf(covered), keyOf(covered), keyOf(open)), subject.reads)
+    }
+
+    /** The platform asks for the libraries where it refuses a refresh: only the load can find a folder made outside the IDE. */
+    @Test
+    fun `a library made outside the IDE is found by the load`() {
+        val subject = Subject(project)
+        val provider = object : LiteLibraryRootsProvider({ subject }) {}
+        val base = FileUtil.createTempDirectory("lite", null)
+        val files = LocalFileSystem.getInstance()
+        files
+            .refreshAndFindFileByIoFile(base)
+            ?.children
+        val made = File(base, "made").apply { mkdirs() }
+        subject.libraryPaths = listOf(LibraryRoot(made.path))
+        assertEmpty(provider.getAdditionalProjectLibraries(project))
+        val file = myFixture
+            .configureByText("a.txt", "")
+            .virtualFile
+        subject.ensureLoadedFor(file)
+        val root = files.findFileByIoFile(made) ?: error("no folder at $made")
+        assertEquals(listOf(LiteLibrary("Test", listOf(root))), provider.getAdditionalProjectLibraries(project))
     }
 
     @Test
@@ -210,6 +234,7 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         val reads = mutableListOf<EnvironmentKey>()
         var answer: (EnvironmentKey) -> Outcome<String?, LiteFailure> = { Outcome.Ok("state of $it") }
         var changes = true
+        var libraryPaths: List<LibraryRoot> = emptyList()
 
         val states: Map<EnvironmentKey, String>
             get() = loaded
@@ -225,7 +250,9 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
 
         override fun keyOf(file: VirtualFile): EnvironmentKey? = file.path.takeIf { it.endsWith(".txt") }?.let(::EnvironmentKey)
 
-        override fun libraryRoots(): List<VirtualFile> = emptyList()
+    override fun libraries(find: (VfsUrl) -> VirtualFile?): List<LiteLibrary> {
+            return listOfNotNull(LiteLibrary.of("Test", libraryPaths.mapNotNull { find(it.url) }))
+        }
 
         override fun read(key: EnvironmentKey): Outcome<String?, LiteFailure> {
             reads += key

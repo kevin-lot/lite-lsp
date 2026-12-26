@@ -12,13 +12,10 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
-import com.intellij.openapi.roots.SyntheticLibrary
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiManager
 import com.intellij.psi.search.GlobalSearchScope
@@ -33,6 +30,7 @@ import me.kevinlot.lite.core.LibraryId
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFailure
 import me.kevinlot.lite.core.LiteLibrary
+import me.kevinlot.lite.core.LiteLibraryRootsProvider
 import me.kevinlot.lite.core.LiteText
 import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.ProjectLayout
@@ -325,11 +323,11 @@ class CargoProjects(
             ?.let { path -> members.entries.firstOrNull { (_, covered) -> path in covered }?.key ?: EnvironmentKey(path.value) }
     }
 
-    override fun libraryRoots(): List<VirtualFile> {
-        val vfm = VirtualFileManager.getInstance()
-        return workspace
+    override fun libraries(find: (VfsUrl) -> VirtualFile?): List<LiteLibrary> {
+        val roots = workspace
             .libraryDirs
-            .mapNotNull { vfm.refreshAndFindFileByUrl(it.value) }
+            .mapNotNull(find)
+        return listOfNotNull(LiteLibrary.of("Rust dependencies", roots))
     }
 
     /** Runs `cargo metadata` in the folder of the manifest [key]. */
@@ -536,18 +534,6 @@ class CargoProjects(
 }
 
 /** Indexes dependency sources and the standard library so they can be searched and navigated. */
-class RsLibraryRootsProvider : AdditionalLibraryRootsProvider() {
-    override fun getAdditionalProjectLibraries(project: Project): Collection<SyntheticLibrary> {
-        val vfm = VirtualFileManager.getInstance()
-        val workspace = CargoProjects
-            .getInstance(project)
-            .workspace
-        val roots = workspace
-            .libraryDirs
-            .mapNotNull { vfm.findFileByUrl(it.value) }
-        val library = LiteLibrary.of("Rust dependencies", roots)
-        return listOfNotNull(library)
-    }
-
-    override fun getRootsToWatch(project: Project): Collection<VirtualFile> = emptyList()
-}
+class RsLibraryRootsProvider : LiteLibraryRootsProvider(
+    { CargoProjects.getInstance(it) },
+)
