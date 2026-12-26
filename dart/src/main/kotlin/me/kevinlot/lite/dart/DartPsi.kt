@@ -19,6 +19,7 @@ import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.core.localUseScope
 import me.kevinlot.lite.core.renameLeaf
+import me.kevinlot.lite.core.renamePath
 import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
 
 open class DartElement(
@@ -99,7 +100,7 @@ class DartName(
         return localUseScope(body) ?: super.getUseScope()
     }
 
-    override fun setName(name: String): PsiElement = apply { renameLeaf(nameIdentifier, name) }
+    override fun setName(name: String): PsiElement = apply { nameIdentifier.renameLeaf(name) }
 }
 
 /** A name that is used: `x`, the `b` of `a.b`, a named argument, a name of `show` / `hide`. */
@@ -179,16 +180,11 @@ class DartUriReference(
 ) {
     /** A renamed file keeps its folder: only the last segment of the URI changes. */
     override fun handleElementRename(newElementName: String): PsiElement {
-        val folder = element
-            .uri
-            .value
-            .substringBeforeLast('/', "")
-        val uri = if (folder.isEmpty()) newElementName else "$folder/$newElementName"
         val leaf = PsiTreeUtil
             .collectElements(element) { it.isA(T.REGULAR_STRING_PART) }
             .singleOrNull()
             ?: return element
-        renameLeaf(leaf, uri)
+        leaf.renamePath(newElementName)
         return element
     }
 

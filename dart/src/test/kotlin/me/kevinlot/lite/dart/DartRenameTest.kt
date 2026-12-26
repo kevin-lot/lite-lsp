@@ -52,6 +52,14 @@ class DartRenameTest : DartTestCase() {
     }
 
     @Test
+    fun `rename of a file with no folder updates its imports`() {
+        val shape = myFixture.addFileToProject("shape.dart", "class Shape {}")
+        val main = myFixture.addFileToProject("main.dart", "import 'shape.dart';\nShape? s;")
+        myFixture.renameElement(shape, "form.dart")
+        assertEquals("import 'form.dart';\nShape? s;", main.text)
+    }
+
+    @Test
     fun `rename of a message renames every locale and its getter`() {
         targets(TestFile("lib/main.dart", "$use<ref>buttonCancel; }"), *bundles)
         val main = myFixture.file

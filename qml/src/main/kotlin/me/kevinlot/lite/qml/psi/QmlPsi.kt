@@ -125,7 +125,7 @@ class QmlNamed(
     override fun hostType(): TsTy = QmlTypes.ofDeclaration(this)
 
     override fun setName(name: String): PsiElement {
-        renameLeaf(nameIdentifier, name)
+        nameIdentifier.renameLeaf(name)
         return this
     }
 }

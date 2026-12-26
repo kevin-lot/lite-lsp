@@ -77,7 +77,7 @@ class PbDefinition(
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
 
     override fun setName(name: String): PsiElement {
-        renameLeaf(nameIdentifier, name)
+        nameIdentifier.renameLeaf(name)
         return this
     }
 }

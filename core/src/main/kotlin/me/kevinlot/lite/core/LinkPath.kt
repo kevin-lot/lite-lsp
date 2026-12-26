@@ -13,11 +13,5 @@ value class LinkPath(
     val name: String
         get() = value.substringAfterLast('/')
 
-    /** The path after the file it names is renamed to [newName]: the folder stays. */
-    fun renamed(newName: String): LinkPath {
-        if (folder.isEmpty()) return LinkPath(newName)
-        return LinkPath("$folder/$newName")
-    }
-
     override fun toString() = value
 }

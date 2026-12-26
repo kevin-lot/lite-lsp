@@ -228,8 +228,10 @@ object Just : Format(
                 MODULE
                     .find(line)
                     ?.let { m ->
-                        val target = m.groups[3] ?: m.group(1)
-                        paths += PathLink(range(start, target.range), LinkPath("mod:" + target.value))
+                        val written = m.groups[3]
+                        val target = written ?: m.group(1)
+                        val omitted = ".just".takeIf { written == null }
+                        paths += PathLink(range(start, target.range), LinkPath("mod:" + target.value), omitted)
                         continue
                     }
                 // recipe header: `@name a b='x' +rest $env: dep (dep2 a) && after`

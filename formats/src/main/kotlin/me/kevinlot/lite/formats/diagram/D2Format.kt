@@ -135,7 +135,7 @@ object D2 : Format(
                     val path = token
                         .text
                         .substringAfter('@')
-                    PathLink(TextRange(token.range.endOffset - path.length, token.range.endOffset), LinkPath(path))
+                    PathLink(TextRange(token.range.endOffset - path.length, token.range.endOffset), LinkPath(path), ".$extension")
                 }
             val substitutions = tokens
                 .filter { it.cat != Cat.COMMENT }
@@ -148,11 +148,6 @@ object D2 : Format(
             names.refs += substitutions
             return names.links(imports)
         }
-
-        override fun renamedPath(
-            old: LinkPath,
-            newName: String,
-        ): LinkPath = super.renamedPath(old, newName.takeIf { old.value.endsWith(".$extension") } ?: newName.removeSuffix(".$extension"))
 
         /** An import names its file without the extension. */
         override fun resolvePath(

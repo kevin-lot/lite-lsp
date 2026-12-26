@@ -45,6 +45,7 @@ import me.kevinlot.lite.core.LiteText
 import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.core.renameLeaf
+import me.kevinlot.lite.core.renamePath
 import me.kevinlot.lite.core.restrictedScope
 import me.kevinlot.lite.markdown.MdElementTypes as E
 import me.kevinlot.lite.markdown.MdTokens as T
@@ -60,7 +61,7 @@ private fun MdElement.rewritten(
     range: TextRange,
     replacement: String,
 ): PsiElement {
-    renameLeaf(firstChild, replacement, range)
+    firstChild.renameLeaf(replacement, range)
     return this
 }
 
@@ -77,7 +78,8 @@ open class MdFileReference(
     override fun handleElementRename(newElementName: String): PsiElement {
         val old = LinkPath(rangeInElement.substring(element.text))
         val name = if ('.' in old.name) newElementName else newElementName.removeSuffix(".md")
-        return element.rewritten(rangeInElement, old.renamed(name).value)
+        element.firstChild.renamePath(name, rangeInElement)
+        return element
     }
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {

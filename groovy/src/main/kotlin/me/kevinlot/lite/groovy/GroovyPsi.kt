@@ -18,6 +18,7 @@ import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.core.localUseScope
 import me.kevinlot.lite.core.renameLeaf
+import me.kevinlot.lite.core.renamePath
 import me.kevinlot.lite.groovy.upstream.parser.IMPORT_ALIAS
 import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
 
@@ -42,7 +43,7 @@ abstract class GroovyNamed(
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
 
     override fun setName(name: String): PsiElement {
-        renameLeaf(nameIdentifier, name)
+        nameIdentifier.renameLeaf(name)
         return this
     }
 }
@@ -208,15 +209,7 @@ class GroovyLiteral(
     private val isString: Boolean
         get() = node.firstChildNode?.elementType in GroovyTokens.STRINGS
 
-    private val quote: Int
-        get() = quoteLength(text)
-
     override fun getReferences(): Array<PsiReference> = GroovyPaths.referenceOf(this)?.let { arrayOf(it) } ?: PsiReference.EMPTY_ARRAY
-
-    fun setStringValue(value: String) {
-        val open = text.take(quote)
-        renameLeaf(firstChild, open + value + open)
-    }
 }
 
 /** `a.b`, `a?.b`, `a*.b`, `a.&b`, `a::b`, `a.'b'`, and the `c` of the command chain `a b c`. */
@@ -303,7 +296,7 @@ class GroovyNameRef(
     override fun getUseScope(): SearchScope = localUseScope(containingFile) ?: super.getUseScope()
 
     override fun setName(name: String): PsiElement {
-        renameLeaf(firstChild, name)
+        firstChild.renameLeaf(name)
         return this
     }
 }
@@ -341,14 +334,7 @@ class GroovyPathReference(
     override fun getRangeInElement(): TextRange = element.contentRange
 
     override fun handleElementRename(newElementName: String): PsiElement {
-        val folder = element
-            .stringValue
-            .orEmpty()
-            .substringBeforeLast('/', "")
-        val path = listOf(folder, newElementName)
-            .filter { it.isNotEmpty() }
-            .joinToString("/")
-        element.setStringValue(path)
+        element.firstChild.renamePath(newElementName, element.contentRange)
         return element
     }
 

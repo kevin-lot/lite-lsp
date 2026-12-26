@@ -8,6 +8,35 @@ import com.intellij.util.IncorrectOperationException
 
 fun PsiElement?.isA(type: IElementType): Boolean = this?.node?.elementType == type
 
+/** Renames a name token in place: [name] replaces its [range], or all of it. */
+fun PsiElement?.renameLeaf(
+    name: String,
+    range: TextRange? = null,
+) {
+    val leaf = this?.node as? LeafElement ?: incorrectOperation("No name")
+    val text = range?.replace(leaf.text, name) ?: name
+    leaf.replaceWithText(text)
+}
+
+/**
+ * Renames the file that a token names by its path: only the last segment changes. [range] is the path in the token, or all of it.
+ * An [omittedExtension] that the path does not have stays out.
+ */
+fun PsiElement?.renamePath(
+    fileName: String,
+    range: TextRange? = null,
+    omittedExtension: String? = null,
+) {
+    val text = this?.text.orEmpty()
+    val path = range ?: TextRange(0, text.length)
+    val oldName = LinkPath(path.substring(text)).name
+    val newName = omittedExtension
+        ?.takeUnless { oldName.endsWith(it) }
+        ?.let { fileName.removeSuffix(it) }
+        ?: fileName
+    renameLeaf(newName, TextRange(path.endOffset - oldName.length, path.endOffset))
+}
+
 /** The result of the first lookup that finds something: lookups are ordered from the nearest scope to the farthest. */
 fun firstFound(vararg lookups: () -> List<PsiElement>): List<PsiElement> {
     return lookups
@@ -21,14 +50,3 @@ fun firstFound(vararg lookups: () -> List<PsiElement>): List<PsiElement> {
 // The platform asks for this exception, and shows its message to the user
 @Suppress("hardening:no_throw")
 fun incorrectOperation(message: String): Nothing = throw IncorrectOperationException(message)
-
-/** Name tokens are renamed in place: [name] replaces the [range] of the token that holds the old one. */
-fun renameLeaf(
-    id: PsiElement?,
-    name: String,
-    range: TextRange? = null,
-) {
-    val leaf = id?.node as? LeafElement ?: incorrectOperation("No name")
-    val text = range?.replace(leaf.text, name) ?: name
-    leaf.replaceWithText(text)
-}

@@ -47,6 +47,14 @@ class GroovyRenameTest : GroovyTestCase() {
     }
 
     @Test
+    fun `rename loaded file with no folder`() {
+        val pipeline = myFixture.addFileToProject("Jenkinsfile", "def d = load 'deploy.groovy'\n")
+        val script = myFixture.addFileToProject("deploy.groovy", "def run() { }\n")
+        myFixture.renameElement(script, "release.groovy")
+        assertEquals("def d = load 'release.groovy'\n", pipeline.text)
+    }
+
+    @Test
     fun `rename local`() {
         myFixture.checkRename(
             "count",

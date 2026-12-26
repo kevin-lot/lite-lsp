@@ -129,6 +129,14 @@ class D2Test : FmtTestCase() {
     }
 
     @Test
+    fun `rename imported file`() {
+        val library = myFixture.addFileToProject("common/lib.d2", "x: X\n")
+        val page = myFixture.addFileToProject("page.d2", "...@common/lib\ny: @common/lib.d2\n")
+        myFixture.renameElement(library, "kit.d2")
+        assertEquals("...@common/kit\ny: @common/kit.d2\n", page.text)
+    }
+
+    @Test
     fun `rename shape`() {
         myFixture.checkRename(
             "db",

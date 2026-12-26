@@ -38,7 +38,7 @@ abstract class LiteReference<T : PsiElement>(
 
     override fun handleElementRename(newElementName: String): PsiElement {
         val id = nameElement() ?: return element
-        written(id, newElementName)?.let { renameLeaf(id, it) }
+        written(id, newElementName)?.let { id.renameLeaf(it) }
         return element
     }
 

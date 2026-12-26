@@ -652,6 +652,7 @@ An XML file whose root is `<idea-plugin>` (`plugin.xml` and the files it include
   defaults and dependency arguments → the recipe's parameter, else the variable; `import 'x.just'` → file (its names are
   shared); `mod name` → `name.just` / `name/mod.just`; `foo` of `foo::recipe` → the `mod foo` line (the recipe part is
   not followed into the module). Expressions may run over several lines while a bracket is open.
+- **Rename**: a renamed file updates the `import` and the `mod name` that name it, not the `foo` of `foo::recipe`.
 
 ## Configuration and data formats
 

@@ -16,6 +16,14 @@ class MdRenameTest : MdTestCase() {
     }
 
     @Test
+    fun `rename file keeps the slash of a link from the root`() {
+        val guide = myFixture.addFileToProject("docs/guide.md", "[setup](/setup.md)\n")
+        val setup = myFixture.addFileToProject("setup.md", "# Intro\n")
+        myFixture.renameElement(setup, "install.md")
+        assertEquals("[setup](/install.md)\n", guide.text)
+    }
+
+    @Test
     fun `rename file updates code spans`() {
         val readme = myFixture.addFileToProject("README.md", "See `docs/setup.md` and `setup.md`.\n")
         val setup = myFixture.addFileToProject("docs/setup.md", "# Intro\n")

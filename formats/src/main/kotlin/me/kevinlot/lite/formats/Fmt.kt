@@ -93,12 +93,6 @@ abstract class Linker {
         fileName: String,
     ): Links
 
-    /** What a path becomes when the file it names is renamed to [newName]. */
-    open fun renamedPath(
-        old: LinkPath,
-        newName: String,
-    ): LinkPath = old.renamed(newName)
-
     /** Own resolution of [ref] (e.g. a JSON pointer), or null for the generic one: declarations by key in [scope]. */
     open fun resolve(
         file: PsiFile,
@@ -121,6 +115,12 @@ abstract class Linker {
     open fun scope(file: PsiFile): List<PsiFile> {
         return listOf(file) + Fmt.links(file).paths.mapNotNull { resolvePath(file, it.path) as? PsiFile }
     }
+
+    /** How the path [old] gives the name of its file, renamed to [newName]. */
+    open fun writtenName(
+        old: LinkPath,
+        newName: String,
+    ): String = newName
 }
 
 /** What a token is, for coloring (and whether it may hold a name). */
@@ -172,6 +172,8 @@ data class Decl(
 data class PathLink(
     val range: TextRange,
     val path: LinkPath,
+    /** The extension that this path can leave out; null when the path is the exact name of the file. */
+    val omittedExtension: String? = null,
 )
 
 /** A use of a name: [keys] tried in order; [nameRange] is what a rename replaces (default: all of [range]). */

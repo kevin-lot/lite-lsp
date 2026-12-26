@@ -14,6 +14,7 @@ import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.core.renameLeaf
+import me.kevinlot.lite.core.renamePath
 import me.kevinlot.lite.lua.LuaElementTypes as E
 import me.kevinlot.lite.lua.LuaTokens as T
 
@@ -175,7 +176,7 @@ class LuaIndexExpr(
     override fun getUseScope(): SearchScope = GlobalSearchScope.projectScope(project)
 
     override fun setName(name: String): PsiElement {
-        renameLeaf(field, name)
+        field.renameLeaf(name)
         return this
     }
 }
@@ -237,7 +238,7 @@ class LuaLiteral(
     fun setStringValue(value: String) {
         val open = text.take(quoteLength)
         val close = open.replace('[', ']')
-        renameLeaf(firstChild, open + value + close)
+        firstChild.renameLeaf(open + value + close)
     }
 }
 
@@ -272,7 +273,7 @@ class LuaNameDecl(
     }
 
     override fun setName(name: String): PsiElement {
-        renameLeaf(nameIdentifier, name)
+        nameIdentifier.renameLeaf(name)
         return this
     }
 }
@@ -313,7 +314,7 @@ class LuaNameRef(
     override fun getUseScope(): SearchScope = GlobalSearchScope.projectScope(project)
 
     override fun setName(name: String): PsiElement {
-        renameLeaf(nameToken, name)
+        nameToken.renameLeaf(name)
         return this
     }
 }
@@ -340,12 +341,11 @@ class LuaRequireReference(
     element.contentRange,
 ) {
     override fun handleElementRename(newElementName: String): PsiElement {
-        val replaced = when (required) {
-            is LuaRequired.File -> required.path.renamed(newElementName).value
+        when (required) {
+            is LuaRequired.File -> element.firstChild.renamePath(newElementName, element.contentRange)
             // the folder of an `init.lua` names the module
-            is LuaRequired.Module -> if (isInitFile()) required.name.value else required.name.renamed(newElementName).value
+            is LuaRequired.Module -> if (!isInitFile()) element.setStringValue(required.name.renamed(newElementName).value)
         }
-        element.setStringValue(replaced)
         return element
     }
 
@@ -393,7 +393,7 @@ class LuaTableField(
     override fun getUseScope(): SearchScope = GlobalSearchScope.projectScope(project)
 
     override fun setName(name: String): PsiElement {
-        stringKey?.setStringValue(name) ?: renameLeaf(id, name)
+        stringKey?.setStringValue(name) ?: id.renameLeaf(name)
         return this
     }
 }
