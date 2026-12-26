@@ -272,6 +272,12 @@ object Just : Format(
             return Links(decls, refs, paths)
         }
 
+        /** `mod name` leaves the extension out. */
+        override fun renamedPath(
+            old: LinkPath,
+            newName: String,
+        ): LinkPath = old.renamed(newName, ".just")
+
         /** `foo` of `foo::recipe` → the name in `mod foo`, which is no declaration: Ctrl+Click on it opens the module. */
         override fun resolve(
             file: PsiFile,

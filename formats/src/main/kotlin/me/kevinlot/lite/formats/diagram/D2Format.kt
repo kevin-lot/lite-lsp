@@ -152,7 +152,7 @@ object D2 : Format(
         override fun renamedPath(
             old: LinkPath,
             newName: String,
-        ): LinkPath = super.renamedPath(old, newName.takeIf { old.value.endsWith(".$extension") } ?: newName.removeSuffix(".$extension"))
+        ): LinkPath = old.renamed(newName, ".$extension")
 
         /** An import names its file without the extension. */
         override fun resolvePath(

@@ -58,6 +58,14 @@ class JustTest : FmtTestCase() {
     }
 
     @Test
+    fun `rename module file`() {
+        val module = myFixture.addFileToProject("foo.just", "test:\n    echo\n")
+        val main = myFixture.addFileToProject("justfile", "mod foo\nmod? foo\nmod other 'foo.just'\nimport 'foo.just'\n")
+        myFixture.renameElement(module, "bar.just")
+        assertEquals("mod bar\nmod? bar\nmod other 'bar.just'\nimport 'bar.just'\n", main.text)
+    }
+
+    @Test
     fun `variable in a function call default`() {
         check(TestFile("justfile", "<def>fallback := 'dev'\ndeploy target=env('TARGET', <ref>fallback):\n    echo\n"))
     }

@@ -15,6 +15,7 @@ import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.core.localUseScope
@@ -179,16 +180,12 @@ class DartUriReference(
 ) {
     /** A renamed file keeps its folder: only the last segment of the URI changes. */
     override fun handleElementRename(newElementName: String): PsiElement {
-        val folder = element
-            .uri
-            .value
-            .substringBeforeLast('/', "")
-        val uri = if (folder.isEmpty()) newElementName else "$folder/$newElementName"
+        val old = LinkPath(element.uri.value)
         val leaf = PsiTreeUtil
             .collectElements(element) { it.isA(T.REGULAR_STRING_PART) }
             .singleOrNull()
             ?: return element
-        renameLeaf(leaf, uri)
+        renameLeaf(leaf, old.renamed(newElementName).value)
         return element
     }
 

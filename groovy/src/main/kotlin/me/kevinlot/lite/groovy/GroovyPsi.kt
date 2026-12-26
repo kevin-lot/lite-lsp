@@ -12,6 +12,7 @@ import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.core.QualifiedName
@@ -341,14 +342,8 @@ class GroovyPathReference(
     override fun getRangeInElement(): TextRange = element.contentRange
 
     override fun handleElementRename(newElementName: String): PsiElement {
-        val folder = element
-            .stringValue
-            .orEmpty()
-            .substringBeforeLast('/', "")
-        val path = listOf(folder, newElementName)
-            .filter { it.isNotEmpty() }
-            .joinToString("/")
-        element.setStringValue(path)
+        val old = LinkPath(element.stringValue.orEmpty())
+        element.setStringValue(old.renamed(newElementName).value)
         return element
     }
 

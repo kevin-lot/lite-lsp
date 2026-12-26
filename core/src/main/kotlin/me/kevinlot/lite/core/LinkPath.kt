@@ -19,5 +19,11 @@ value class LinkPath(
         return LinkPath("$folder/$newName")
     }
 
+    /** [renamed] for a path that can leave [extension] out (`.just`): it stays out when it was. */
+    fun renamed(
+        newName: String,
+        extension: String,
+    ): LinkPath = renamed(if (name.endsWith(extension)) newName else newName.removeSuffix(extension))
+
     override fun toString() = value
 }
