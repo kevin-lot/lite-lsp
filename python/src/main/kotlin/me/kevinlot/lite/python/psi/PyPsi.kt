@@ -2,19 +2,15 @@ package me.kevinlot.lite.python.psi
 
 import com.intellij.extapi.psi.ASTWrapperPsiElement
 import com.intellij.lang.ASTNode
-import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiReference
 import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.PsiTreeUtil
-import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.core.localUseScope
-import me.kevinlot.lite.python.PyFile
-import me.kevinlot.lite.python.PySourceFileType
+import me.kevinlot.lite.core.renameLeaf
 import me.kevinlot.lite.python.lexer.PyTokens as T
 import me.kevinlot.lite.python.parser.PyElementTypes as E
 import me.kevinlot.lite.python.resolve.PyInheritance
@@ -80,9 +76,7 @@ open class PyNamedDecl(
     }
 
     override fun setName(name: String): PsiElement {
-        val identifier = nameIdentifier ?: incorrectOperation("No name")
-        val renamed = PyPsiFactory(project).identifier(name)
-        identifier.replace(renamed)
+        renameLeaf(nameIdentifier, name)
         return this
     }
 }
@@ -156,22 +150,6 @@ class PyImportElement(
     private fun boundSegment(path: String): String {
         if (parent?.node?.elementType == E.FROM_IMPORT_STATEMENT) return path.substringAfterLast('.')
         return path.substringBefore('.')
-    }
-}
-
-class PyPsiFactory(
-    private val project: Project,
-) {
-    fun file(text: String): PyFile {
-        return PsiFileFactory.getInstance(project).createFileFromText("dummy.py", PySourceFileType, text) as PyFile
-    }
-
-    fun identifier(name: String): PsiElement {
-        val dummy = file("def $name(): pass")
-        return PsiTreeUtil
-            .findChildOfType(dummy, PyFunction::class.java)
-            ?.nameIdentifier
-            ?: incorrectOperation(name)
     }
 }
 

@@ -9,7 +9,7 @@ import com.intellij.psi.impl.source.resolve.ResolveCache
 
 /**
  * Reference on a name token of [element]: poly-variant (several targets give a chooser), cached per PSI modification, renamed through
- * [renameIdentifier].
+ * [written].
  */
 abstract class LiteReference<T : PsiElement>(
     element: T,
@@ -27,12 +27,6 @@ abstract class LiteReference<T : PsiElement>(
         }
     }
 
-    /** Builds the identifier token that replaces the old name, or null if the name token is not renamable. */
-    protected abstract fun renameIdentifier(
-        nameToken: PsiElement,
-        newName: String,
-    ): PsiElement?
-
     abstract fun resolveTargets(): List<PsiElement>
 
     override fun getRangeInElement(): TextRange {
@@ -44,7 +38,7 @@ abstract class LiteReference<T : PsiElement>(
 
     override fun handleElementRename(newElementName: String): PsiElement {
         val id = nameElement() ?: return element
-        renameIdentifier(id, newElementName)?.let { id.replace(it) }
+        written(id, newElementName)?.let { renameLeaf(id, it) }
         return element
     }
 
@@ -55,4 +49,10 @@ abstract class LiteReference<T : PsiElement>(
     }
 
     override fun resolve(): PsiElement? = multiResolve(false).firstOrNull()?.element
+
+    /** What a rename to [newName] writes in place of [nameToken], or null when the token keeps its text. */
+    protected open fun written(
+        nameToken: PsiElement,
+        newName: String,
+    ): String? = newName
 }

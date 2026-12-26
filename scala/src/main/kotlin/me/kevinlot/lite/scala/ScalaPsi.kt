@@ -2,11 +2,9 @@ package me.kevinlot.lite.scala
 
 import com.intellij.extapi.psi.ASTWrapperPsiElement
 import com.intellij.lang.ASTNode
-import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiElementResolveResult
 import com.intellij.psi.PsiFile
-import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiReference
 import com.intellij.psi.ResolveResult
@@ -104,11 +102,6 @@ abstract class ScalaReference<P : PsiElement>(
             this,
         ) { resolveTargets().distinct().map<PsiElement, ResolveResult>(::PsiElementResolveResult).toTypedArray() }
     }
-
-    override fun renameIdentifier(
-        nameToken: PsiElement,
-        newName: String,
-    ): PsiElement? = identifier(nameToken.project, newName)
 }
 
 open class ScalaElement(
@@ -589,17 +582,6 @@ internal fun callArity(name: PsiElement): Int? {
     return (callee.parent as? ScalaCall)
         ?.takeIf { it.callee == callee }
         ?.argumentCount
-}
-
-internal fun identifier(
-    project: Project,
-    name: String,
-): PsiElement? {
-    return PsiFileFactory
-        .getInstance(project)
-        .createFileFromText("name.scala", ScalaFileType, name)
-        .let(PsiTreeUtil::getDeepestFirst)
-        .takeIf { it.node.elementType in T.NAMES && it.textLength == name.length }
 }
 
 /** A name as written in the language: `` `type` `` is the name `type`. */

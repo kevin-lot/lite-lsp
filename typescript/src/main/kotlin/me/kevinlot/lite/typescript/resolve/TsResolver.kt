@@ -26,6 +26,7 @@ import me.kevinlot.lite.core.LiteCache
 import me.kevinlot.lite.core.LiteKeysIndex
 import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.core.RecursionGuard
+import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.typescript.JsFileType
 import me.kevinlot.lite.typescript.TsFile
 import me.kevinlot.lite.typescript.TsFileType
@@ -37,7 +38,6 @@ import me.kevinlot.lite.typescript.psi.TsElement
 import me.kevinlot.lite.typescript.psi.TsModuleSpecifier
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
 import me.kevinlot.lite.typescript.psi.TsPropertyKey
-import me.kevinlot.lite.typescript.psi.TsPsiFactory
 import me.kevinlot.lite.typescript.psi.TsReferenceExpr
 import me.kevinlot.lite.typescript.psi.TsShorthandProperty
 import me.kevinlot.lite.typescript.psi.TsSpecifier
@@ -73,11 +73,6 @@ class TsMemberKeyReference(
     element,
     { element.firstChild },
 ) {
-    override fun renameIdentifier(
-        nameToken: PsiElement,
-        newName: String,
-    ): PsiElement = TsPsiFactory(element.project).identifier(newName)
-
     override fun resolveTargets(): List<PsiElement> {
         val pattern = element.parent?.parent ?: return emptyList()
         val patternTy = TsTypes.patternTy(pattern)
@@ -109,18 +104,17 @@ class TsNameReference(
     element,
     { element.nameElement },
 ) {
-    /** The name of a namespace import (`import * as x`) is not the name of its file, and an Angular pipe has a name of its own. */
-    override fun renameIdentifier(
+    override fun resolveTargets(): List<PsiElement> = TsResolver.resolve(element)
+
+    // A namespace (`import * as x`) and an Angular pipe have a name of their own: a rename of the file or of the class keeps it.
+    // A QML document names a type without its extensions (`Form.ui.qml`).
+    override fun written(
         nameToken: PsiElement,
         newName: String,
-    ): PsiElement? {
+    ): String? {
         if (resolveTargets().any { it is TsFile || (it is TsClass && it.name != nameToken.text) }) return null
-        return nameToken
-            .takeIf { it.node.elementType == T.IDENTIFIER }
-            ?.let { TsPsiFactory(element.project).identifier(newName) }
+        return newName.substringBefore('.').takeIf { nameToken.isA(T.IDENTIFIER) }
     }
-
-    override fun resolveTargets(): List<PsiElement> = TsResolver.resolve(element)
 }
 
 /** `{ x }`: the variable `x`. */
@@ -130,11 +124,6 @@ class TsShorthandReference(
     element,
     { element.nameIdentifier },
 ) {
-    override fun renameIdentifier(
-        nameToken: PsiElement,
-        newName: String,
-    ): PsiElement = TsPsiFactory(element.project).identifier(newName)
-
     override fun resolveTargets(): List<PsiElement> {
         val name = element.name ?: return emptyList()
         return TsResolver.resolveName(name, element.parent ?: element, Space.VALUE)

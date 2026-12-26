@@ -10,6 +10,7 @@ import com.intellij.openapi.fileTypes.UnknownFileType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.ModificationTracker
+import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PlainTextTokenTypes
 import com.intellij.psi.PsiBinaryFile
@@ -426,6 +427,23 @@ class LiteCoreTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `rename through a reference writes the new name`() {
+        val file = myFixture.configureByText("a.txt", "circle")
+        val reference = object : LiteReference<PsiFile>(file, { file.firstChild }) {
+            override fun resolveTargets() = emptyList<PsiElement>()
+        }
+        WriteCommandAction.runWriteCommandAction(project) { reference.handleElementRename("square") }
+        assertEquals("square", file.text)
+    }
+
+    @Test
+    fun `rename in a part of a token keeps the rest`() {
+        val file = myFixture.configureByText("a.txt", "\$circle!")
+        WriteCommandAction.runWriteCommandAction(project) { renameLeaf(file.firstChild, "square", TextRange(1, 7)) }
+        assertEquals("\$square!", file.text)
+    }
+
+    @Test
     fun `reference has the range of its name, distinct targets and the first of them as result`() {
         val file = myFixture.configureByText("a.txt", "circle")
 
@@ -434,12 +452,12 @@ class LiteCoreTest : BasePlatformTestCase() {
             vararg targets: PsiElement,
         ): LiteReference<PsiFile> {
             return object : LiteReference<PsiFile>(file, { name }) {
-                override fun renameIdentifier(
+                override fun resolveTargets() = targets.toList()
+
+                override fun written(
                     nameToken: PsiElement,
                     newName: String,
-                ): PsiElement? = null
-
-                override fun resolveTargets() = targets.toList()
+                ): String? = null
             }
         }
         val several = reference(file.firstChild, file, file.firstChild, file)

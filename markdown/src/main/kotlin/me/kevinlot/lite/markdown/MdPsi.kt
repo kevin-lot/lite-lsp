@@ -30,7 +30,6 @@ import com.intellij.psi.PsiReference
 import com.intellij.psi.PsiReferenceBase
 import com.intellij.psi.ResolveResult
 import com.intellij.psi.impl.FakePsiElement
-import com.intellij.psi.impl.source.tree.LeafElement
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.UsageSearchContext
@@ -45,6 +44,7 @@ import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.LiteText
 import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.incorrectOperation
+import me.kevinlot.lite.core.renameLeaf
 import me.kevinlot.lite.core.restrictedScope
 import me.kevinlot.lite.markdown.MdElementTypes as E
 import me.kevinlot.lite.markdown.MdTokens as T
@@ -60,8 +60,7 @@ private fun MdElement.rewritten(
     range: TextRange,
     replacement: String,
 ): PsiElement {
-    val replaced = range.replace(text, replacement)
-    (node.firstChildNode as? LeafElement)?.replaceWithText(replaced)
+    renameLeaf(firstChild, replacement, range)
     return this
 }
 

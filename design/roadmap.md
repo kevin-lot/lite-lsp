@@ -10,54 +10,46 @@ estimates. `core` holds the type when no other place is given.
 
 ### Code of the plugin
 
-1. **Written name**: the token, the range of the name in it, and its delimiters (quotes, backticks, `r#`); read the
-   name, and write another one. About 200 lines less.
-   - Type: `WrittenName`. `LiteReference` accepts it, so a reference can cover a part of a token.
-   - Copies of the replacement: `renameLeaf` (`core` and `LuaPsi.kt`), `FmtPsi.kt`, `ShPsi.kt`, `Proto.kt`,
-     `MdPsi.kt`, `LuaDoc.kt`, and a false file for each new name in Dart, Groovy, Kotlin, Python, Rust, Scala and
-     TypeScript.
-   - Copies of `LiteReference`: `LuaReference`, `QmlTypeReference`, and the references of Shell, Protocol Buffers,
-     Markdown and `formats`.
-2. **Folders above a file**: a file and where the climb stops; the first folder that holds a given file. About 50
+1. **Folders above a file**: a file and where the climb stops; the first folder that holds a given file. About 50
    lines less.
    - Type: `FoldersAbove`. Each caller keeps its limit of today: the content root, the project, or a number of levels.
    - Copies: 17, in `LiteProjectScope`, `LuaResolve`, `Proto.kt`, `QmlEnvironment`, `GradleProjects`, `KtCatalog`,
      `TsEnvironment`, `TsModules`, `DartPackages`, `DartLocalizations`, `TomlLinks`, `LogFormat`, `YamlFormat`,
      `HclModules`, `Serverless`, `BrunoFormat`.
-3. **Declarations of the project by name**: an index and the declarations of a file; find a name in a scope. About 60
+2. **Declarations of the project by name**: an index and the declarations of a file; find a name in a scope. About 60
    lines less.
    - Type: `LiteKeysIndex`, which exists, answers with the declarations and not only with the files.
    - Copies: `GroovyResolve`, `ScalaResolve`, `KtIndexes`, `RsIndexes`, `TsResolver`.
-4. **Written path**: a path in a source, and what the source omits (an extension, `_`); change its last segment when
+3. **Written path**: a path in a source, and what the source omits (an extension, `_`); change its last segment when
    the file gets another name. About 50 lines less.
    - Type: `WrittenPath`. How a path finds its file stays in each language.
    - Copies: `Fmt.kt`, `D2Format`, `TemplateFormats`, `JsonRefs`, `PluginDescriptors`, `MdPsi.kt`, `GroovyPsi.kt`,
      `DartPsi.kt`, `LuaPsi.kt`.
-5. **Reachable files**: a file, the files that it includes, and a maximum; give each one once. About 45 lines less.
+4. **Reachable files**: a file, the files that it includes, and a maximum; give each one once. About 45 lines less.
    - Type: `ReachableFiles`.
    - Copies: `LuaResolve`, `Proto.kt`, `ShPsi.kt`, `D2Format`, `MakeFormat`, `JinjaFormat`.
-6. **Word of a use**: a declaration that the code uses under another word (`getName` and `name`, a header and its
+5. **Word of a use**: a declaration that the code uses under another word (`getName` and `name`, a header and its
    anchor); search for this word. About 60 lines less.
    - Type: `DerivedNameSearcher`.
    - Copies: `DartLocalizationSearcher`, `GroovyStepUsageSearcher`, `KtCatalogSearcher`, `KtJavaPropertySearcher`,
      `MdAnchorSearcher`, `QmlHandlerSearcher`, `AngularSelectorSearcher`.
-7. **Embedded code**: a range of a host text and the parts to replace; give the pieces and inject them. About 45
+6. **Embedded code**: a range of a host text and the parts to replace; give the pieces and inject them. About 45
    lines less.
    - Type: `EmbeddedCode`.
    - Copies: `Scripts.kt` with `PackageScripts.kt`, and `TsAngularSyntax.kt` with `TsAngular.kt`.
-8. **Words of a language**: the keywords and the operators with their tokens; find the longest operator. About 45
+7. **Words of a language**: the keywords and the operators with their tokens; find the longest operator. About 45
    lines less, and less code in each next parser.
    - Type: `TokenTable`. TypeScript and Scala use only its keywords.
    - Copies: `LuaTokens`, `PyTokens`, `TsTokens`, `ScalaLanguage.kt`.
-9. **Libraries of an environment**: the roots that the loaded projects give; attach them to the IDE. About 60 lines
+8. **Libraries of an environment**: the roots that the loaded projects give; attach them to the IDE. About 60 lines
    less.
    - Type: a base of the providers, beside `LiteEnvironments`.
    - Copies: `PyLibraryRootsProvider`, `TsLibraryRootsProvider`, `RsLibraryRootsProvider`, `KtLibraryRootsProvider`.
-10. **Gradle version catalog**: the text of `libs.versions.toml`; give its versions and its libraries. As many lines,
-    but one reader.
-    - Type: `VersionCatalog`, on the `TomlReader` of `formats`, which moves to `core`.
-    - Copies: `TomlLinks.kt`, and two readers with regular expressions in `KtCatalog` and `GradleProjects`.
-11. **Keys of an ARB file**: the text; give its top-level keys with their ranges. About 35 lines less.
+9. **Gradle version catalog**: the text of `libs.versions.toml`; give its versions and its libraries. As many lines,
+   but one reader.
+   - Type: `VersionCatalog`, on the `TomlReader` of `formats`, which moves to `core`.
+   - Copies: `TomlLinks.kt`, and two readers with regular expressions in `KtCatalog` and `GradleProjects`.
+10. **Keys of an ARB file**: the text; give its top-level keys with their ranges. About 35 lines less.
     - Type: `ArbKeys`.
     - Copies: `ArbFormat.kt` and `DartLocalizations.kt`, with the same regular expression and the same walk.
 
@@ -71,6 +63,7 @@ estimates. `core` holds the type when no other place is given.
 - The color keys: the settings of the user save their names.
 - `getName`, `setName` and `getTextOffset` of the declarations: repeated, but only the glue that the platform asks
   for.
+- The references of Shell, Markdown and `formats`: they resolve without the cache of `LiteReference`, and some are soft.
 - The guards against cycles: another form can change the results.
 - The reference of an override: each language has its own rule for the new name in a rename.
 

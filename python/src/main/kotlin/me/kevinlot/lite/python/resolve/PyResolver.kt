@@ -29,7 +29,6 @@ import me.kevinlot.lite.python.psi.PyElement
 import me.kevinlot.lite.python.psi.PyFunction
 import me.kevinlot.lite.python.psi.PyImportElement
 import me.kevinlot.lite.python.psi.PyNamedDecl
-import me.kevinlot.lite.python.psi.PyPsiFactory
 import me.kevinlot.lite.python.psi.PyReferenceExpr
 import me.kevinlot.lite.python.psi.PyTarget
 
@@ -52,12 +51,13 @@ class PyNameReference(
     element,
     { element.nameElement },
 ) {
-    override fun renameIdentifier(
+    override fun resolveTargets(): List<PsiElement> = PyResolver.resolve(element)
+
+    /** A module has the name of its file. */
+    override fun written(
         nameToken: PsiElement,
         newName: String,
-    ): PsiElement = PyPsiFactory(element.project).identifier(newName)
-
-    override fun resolveTargets(): List<PsiElement> = PyResolver.resolve(element)
+    ): String = newName.substringBefore('.')
 }
 
 /** Interpreter libraries are read-only for the session; the environment tracker invalidates them. */

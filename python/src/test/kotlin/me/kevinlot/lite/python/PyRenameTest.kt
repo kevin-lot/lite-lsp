@@ -20,6 +20,14 @@ class PyRenameTest : PyTestCase() {
     }
 
     @Test
+    fun `rename file updates its imports`() {
+        val shape = myFixture.addFileToProject("shape.py", "class A: pass\n")
+        val use = myFixture.addFileToProject("use.py", "import shape\nfrom shape import A\nshape.A()\n")
+        myFixture.renameElement(shape, "form.py")
+        assertEquals("import form\nfrom form import A\nform.A()\n", use.text)
+    }
+
+    @Test
     fun `rename from a call`() = myFixture.checkRename("helper", "tool", TestFile("a.py", "def <ref>helper(): pass\n\n<caret>helper()\n"))
 
     @Test

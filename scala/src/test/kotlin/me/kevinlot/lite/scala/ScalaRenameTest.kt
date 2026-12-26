@@ -88,6 +88,11 @@ class ScalaRenameTest : ScalaTestCase() {
     }
 
     @Test
+    fun `rename member to a name in backticks`() {
+        myFixture.checkRename("size", "`type`", TestFile("a.scala", "object O { def <caret>size = 1; val twice = <ref>size * 2 }"))
+    }
+
+    @Test
     fun `rename method across files`() {
         myFixture.checkRename(
             "deploy",

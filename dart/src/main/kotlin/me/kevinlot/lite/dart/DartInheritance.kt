@@ -29,11 +29,6 @@ class DartOverrideReference(
     /** The override of an override is a use of the member at the top of the chain too. */
     override fun isReferenceTo(element: PsiElement): Boolean = element in DartInheritance.ancestors(this.element)
 
-    override fun renameIdentifier(
-        nameToken: PsiElement,
-        newName: String,
-    ): PsiElement? = DartPsi.identifier(element, newName)
-
     override fun resolveTargets(): List<PsiElement> = DartInheritance.overridden(element)
 }
 

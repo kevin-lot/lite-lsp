@@ -1,15 +1,10 @@
 package me.kevinlot.lite.qml.resolve
 
 import com.intellij.openapi.util.Key
-import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiElementResolveResult
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
-import com.intellij.psi.PsiPolyVariantReferenceBase
-import com.intellij.psi.ResolveResult
-import com.intellij.psi.impl.source.resolve.ResolveCache
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LinkPath
@@ -26,7 +21,6 @@ import me.kevinlot.lite.qml.psi.QmlPropertyRef
 import me.kevinlot.lite.qml.psi.QmlTypeRef
 import me.kevinlot.lite.typescript.TsFile
 import me.kevinlot.lite.typescript.psi.TsFunction
-import me.kevinlot.lite.typescript.psi.TsPsiFactory
 
 /** A property in a binding: renaming `foo` turns `onFooChanged:` into `onBarChanged:`. */
 class QmlPropertyReference(
@@ -35,18 +29,16 @@ class QmlPropertyReference(
     element,
     { element.nameElement },
 ) {
-    override fun renameIdentifier(
+    override fun written(
         nameToken: PsiElement,
         newName: String,
-    ): PsiElement {
+    ): String {
         val old = nameToken.text
-        val factory = TsPsiFactory(element.project)
-        if (!QmlResolver.isHandler(old)) return factory.identifier(newName)
+        if (!QmlResolver.isHandler(old)) return newName
         val ofProperty = old.endsWith("Changed")
             && resolveTargets().any { it.node.elementType == Q.PROPERTY || QmlTypes.isTypeInfo(it, "Property") }
         val suffix = if (ofProperty) "Changed" else ""
-        val handlerName = "on" + newName.replaceFirstChar { it.uppercase() } + suffix
-        return factory.identifier(handlerName)
+        return "on" + newName.replaceFirstChar { it.uppercase() } + suffix
     }
 
     override fun resolveTargets(): List<PsiElement> = QmlResolver.resolveProperty(element)
@@ -55,33 +47,17 @@ class QmlPropertyReference(
 /** A type name → its document (`Button.qml`), inline component or Qt type description. */
 class QmlTypeReference(
     element: QmlTypeRef,
-) : PsiPolyVariantReferenceBase<QmlTypeRef>(
+) : LiteReference<QmlTypeRef>(
     element,
-    element.nameElement?.textRangeInParent ?: TextRange.EMPTY_RANGE,
+    { element.nameElement },
 ) {
-    private companion object {
-        val RESOLVER = ResolveCache.PolyVariantResolver<QmlTypeReference> { ref, _ ->
-            QmlResolver
-                .resolveType(ref.element)
-                .map { PsiElementResolveResult(it) }
-                .toTypedArray()
-        }
-    }
+    override fun resolveTargets(): List<PsiElement> = QmlResolver.resolveType(element)
 
     /** Renaming `Button.qml` renames its uses. */
-    override fun handleElementRename(newElementName: String): PsiElement {
-        val name = element.nameElement ?: return element
-        val typeName = newElementName.removeSuffix(".qml")
-        val renamed = TsPsiFactory(element.project).identifier(typeName)
-        name.replace(renamed)
-        return element
-    }
-
-    override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        return ResolveCache
-            .getInstance(element.project)
-            .resolveWithCaching(this, RESOLVER, true, incompleteCode)
-    }
+    override fun written(
+        nameToken: PsiElement,
+        newName: String,
+    ): String = newName.substringBefore('.')
 }
 
 /**

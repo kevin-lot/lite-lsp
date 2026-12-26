@@ -14,7 +14,6 @@ import com.intellij.psi.PsiPolyVariantReferenceBase
 import com.intellij.psi.PsiReference
 import com.intellij.psi.PsiWhiteSpace
 import com.intellij.psi.ResolveResult
-import com.intellij.psi.impl.source.tree.LeafElement
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
@@ -27,6 +26,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.core.isA
+import me.kevinlot.lite.core.renameLeaf
 import me.kevinlot.lite.shell.upstream.ShTokenTypes
 import me.kevinlot.lite.shell.upstream.ShTypes as T
 
@@ -99,7 +99,7 @@ open class ShVarDecl(
     override fun setName(name: String): PsiElement {
         val t = nameToken ?: incorrectOperation("No name")
         val range = nameRange(t)
-        ShPsi.rename(t, range, name)
+        renameLeaf(t, name, range)
         return this
     }
 
@@ -125,8 +125,7 @@ class ShFunction(
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
 
     override fun setName(name: String): PsiElement {
-        val id = nameIdentifier ?: incorrectOperation("No name")
-        ShPsi.rename(id, TextRange(0, id.textLength), name)
+        renameLeaf(nameIdentifier, name)
         return this
     }
 }
@@ -140,7 +139,7 @@ class ShFunctionReference(
     override fun handleElementRename(newElementName: String): PsiElement {
         element
             .commandToken
-            ?.let { ShPsi.rename(it, TextRange(0, it.textLength), newElementName) }
+            ?.let { renameLeaf(it, newElementName) }
         return element
     }
 
@@ -384,7 +383,7 @@ class ShVarReference(
     private val inToken: TextRange = range
 
     override fun handleElementRename(newElementName: String): PsiElement {
-        ShPsi.rename(token, inToken, newElementName)
+        renameLeaf(token, newElementName, inToken)
         return element
     }
 
@@ -481,17 +480,6 @@ object ShPsi {
             T.HEREDOC -> ShHeredoc(node)
             else -> ShElement(node)
         }
-    }
-
-    /** Replaces the [range] of leaf [token] with [name]: a rename inside one token (`$x`, `arr[@]`, a heredoc line). */
-    fun rename(
-        token: PsiElement,
-        range: TextRange,
-        name: String,
-    ) {
-        val leaf = token.node as? LeafElement ?: incorrectOperation("not a token")
-        val newText = range.replace(token.text, name)
-        leaf.replaceWithText(newText)
     }
 
     fun startsName(text: String) = text.firstOrNull()?.let { it.isLetter() || it == '_' } == true

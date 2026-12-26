@@ -12,7 +12,6 @@ import me.kevinlot.lite.python.psi.PyClass
 import me.kevinlot.lite.python.psi.PyFunction
 import me.kevinlot.lite.python.psi.PyImportElement
 import me.kevinlot.lite.python.psi.PyNamedDecl
-import me.kevinlot.lite.python.psi.PyPsiFactory
 import me.kevinlot.lite.python.psi.PyReferenceExpr
 import me.kevinlot.lite.python.psi.PyTarget
 
@@ -27,11 +26,6 @@ class PyOverrideReference(
     element,
     { element.nameIdentifier },
 ) {
-    override fun renameIdentifier(
-        nameToken: PsiElement,
-        newName: String,
-    ): PsiElement = PyPsiFactory(element.project).identifier(newName)
-
     override fun resolveTargets(): List<PsiElement> = PyInheritance.overridden(element)
 }
 

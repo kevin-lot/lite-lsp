@@ -11,9 +11,9 @@ import com.intellij.psi.PsiReference
 import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
-import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.core.localUseScope
+import me.kevinlot.lite.core.renameLeaf
 import me.kevinlot.lite.rust.psi.RsElementTypes as T
 import me.kevinlot.lite.rust.resolve.RsFieldReference
 import me.kevinlot.lite.rust.resolve.RsInheritance
@@ -133,9 +133,7 @@ open class RsNamedElementImpl(
     }
 
     override fun setName(name: String): PsiElement {
-        val id = nameIdentifier ?: incorrectOperation("No name identifier")
-        val identifier = RsPsiFactory(project).createIdentifier(name)
-        id.replace(identifier)
+        renameLeaf(nameIdentifier, name)
         return this
     }
 }

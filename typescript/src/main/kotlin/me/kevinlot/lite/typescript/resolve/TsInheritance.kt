@@ -10,13 +10,13 @@ import me.kevinlot.lite.core.LiteHierarchy
 import me.kevinlot.lite.core.LiteImplementationSearcher
 import me.kevinlot.lite.core.LiteOverrideRenameProcessor
 import me.kevinlot.lite.core.LiteReference
+import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.typescript.lexer.TsTokens as T
 import me.kevinlot.lite.typescript.parser.TsElementTypes as E
 import me.kevinlot.lite.typescript.psi.TsClass
 import me.kevinlot.lite.typescript.psi.TsElement
 import me.kevinlot.lite.typescript.psi.TsFunction
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
-import me.kevinlot.lite.typescript.psi.TsPsiFactory
 
 class TsImplementationSearcher : LiteImplementationSearcher(
     TsInheritance,
@@ -29,10 +29,10 @@ class TsOverrideReference(
     element,
     { element.nameIdentifier },
 ) {
-    override fun renameIdentifier(
+    override fun written(
         nameToken: PsiElement,
         newName: String,
-    ): PsiElement? = nameToken.takeIf { it.node.elementType == T.IDENTIFIER }?.let { TsPsiFactory(element.project).identifier(newName) }
+    ): String? = newName.takeIf { nameToken.isA(T.IDENTIFIER) }
 
     override fun resolveTargets(): List<PsiElement> = TsInheritance.overridden(element)
 }

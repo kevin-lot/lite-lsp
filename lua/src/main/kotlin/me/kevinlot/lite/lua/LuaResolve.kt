@@ -54,7 +54,7 @@ object LuaRequire {
             val files = PsiTreeUtil
                 .findChildrenOfType(file, LuaLiteral::class.java)
                 .mapNotNull { referenceOf(it) }
-                .mapNotNull { it.targets().firstOrNull() as? PsiFile }
+                .mapNotNull { it.resolveTargets().firstOrNull() as? PsiFile }
                 .distinct()
             CachedValueProvider.Result.create(files, PsiModificationTracker.MODIFICATION_COUNT)
         }
