@@ -109,12 +109,12 @@ class TsNameReference(
     element,
     { element.nameElement },
 ) {
-    /** A class used under another name (an Angular pipe, by the name its decorator gives) keeps it. */
+    /** The name of a namespace import (`import * as x`) is not the name of its file, and an Angular pipe has a name of its own. */
     override fun renameIdentifier(
         nameToken: PsiElement,
         newName: String,
     ): PsiElement? {
-        if (resolveTargets().any { it is TsClass && it.name != nameToken.text }) return null
+        if (resolveTargets().any { it is TsFile || (it is TsClass && it.name != nameToken.text) }) return null
         return nameToken
             .takeIf { it.node.elementType == T.IDENTIFIER }
             ?.let { TsPsiFactory(element.project).identifier(newName) }
