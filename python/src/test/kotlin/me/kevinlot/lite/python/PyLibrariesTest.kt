@@ -5,7 +5,6 @@ import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import me.kevinlot.lite.core.LibraryRoot
-import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.ProjectRoot
 import me.kevinlot.lite.core.attachedLibraries
 import me.kevinlot.lite.python.resolve.PyEnvironments
