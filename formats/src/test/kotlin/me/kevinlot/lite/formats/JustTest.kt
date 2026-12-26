@@ -58,6 +58,14 @@ class JustTest : FmtTestCase() {
     }
 
     @Test
+    fun `rename file of an explicit path`() {
+        val shared = myFixture.addFileToProject("common", "test:\n    echo\n")
+        val main = myFixture.addFileToProject("justfile", "mod other 'common'\nimport 'common'\n")
+        myFixture.renameElement(shared, "common.just")
+        assertEquals("mod other 'common.just'\nimport 'common.just'\n", main.text)
+    }
+
+    @Test
     fun `rename module file`() {
         val module = myFixture.addFileToProject("foo.just", "test:\n    echo\n")
         val main = myFixture.addFileToProject("justfile", "mod foo\nmod? foo\nmod other 'foo.just'\nimport 'foo.just'\n")

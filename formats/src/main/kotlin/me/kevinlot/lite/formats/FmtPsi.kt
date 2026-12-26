@@ -26,7 +26,8 @@ class FmtPathReference(
     override fun handleElementRename(newElementName: String): PsiElement {
         val linker = (element.containingFile as? FmtFile)?.format?.linker ?: return element
         val old = LinkPath(rangeInElement.substring(element.text))
-        element.replaceLocal(rangeInElement, linker.renamedPath(old, newElementName).value)
+        val renamed = link.omittedExtension?.let { old.renamed(newElementName, it) } ?: linker.renamedPath(old, newElementName)
+        element.replaceLocal(rangeInElement, renamed.value)
         return element
     }
 

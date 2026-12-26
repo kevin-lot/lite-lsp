@@ -172,6 +172,8 @@ data class Decl(
 data class PathLink(
     val range: TextRange,
     val path: LinkPath,
+    /** The extension that this path can leave out; null when the path is the exact name of the file. */
+    val omittedExtension: String? = null,
 )
 
 /** A use of a name: [keys] tried in order; [nameRange] is what a rename replaces (default: all of [range]). */
