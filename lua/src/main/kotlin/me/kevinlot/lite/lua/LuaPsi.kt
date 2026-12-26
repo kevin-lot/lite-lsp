@@ -14,6 +14,7 @@ import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.core.renameLeaf
+import me.kevinlot.lite.core.renamePath
 import me.kevinlot.lite.lua.LuaElementTypes as E
 import me.kevinlot.lite.lua.LuaTokens as T
 
@@ -340,12 +341,11 @@ class LuaRequireReference(
     element.contentRange,
 ) {
     override fun handleElementRename(newElementName: String): PsiElement {
-        val replaced = when (required) {
-            is LuaRequired.File -> required.path.renamed(newElementName).value
+        when (required) {
+            is LuaRequired.File -> element.firstChild.renamePath(newElementName, element.contentRange)
             // the folder of an `init.lua` names the module
-            is LuaRequired.Module -> if (isInitFile()) required.name.value else required.name.renamed(newElementName).value
+            is LuaRequired.Module -> if (!isInitFile()) element.setStringValue(required.name.renamed(newElementName).value)
         }
-        element.setStringValue(replaced)
         return element
     }
 

@@ -12,13 +12,13 @@ import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.PsiTreeUtil
-import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.core.localUseScope
 import me.kevinlot.lite.core.renameLeaf
+import me.kevinlot.lite.core.renamePath
 import me.kevinlot.lite.groovy.upstream.parser.IMPORT_ALIAS
 import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
 
@@ -209,15 +209,7 @@ class GroovyLiteral(
     private val isString: Boolean
         get() = node.firstChildNode?.elementType in GroovyTokens.STRINGS
 
-    private val quote: Int
-        get() = quoteLength(text)
-
     override fun getReferences(): Array<PsiReference> = GroovyPaths.referenceOf(this)?.let { arrayOf(it) } ?: PsiReference.EMPTY_ARRAY
-
-    fun setStringValue(value: String) {
-        val open = text.take(quote)
-        firstChild.renameLeaf(open + value + open)
-    }
 }
 
 /** `a.b`, `a?.b`, `a*.b`, `a.&b`, `a::b`, `a.'b'`, and the `c` of the command chain `a b c`. */
@@ -342,8 +334,7 @@ class GroovyPathReference(
     override fun getRangeInElement(): TextRange = element.contentRange
 
     override fun handleElementRename(newElementName: String): PsiElement {
-        val old = LinkPath(element.stringValue.orEmpty())
-        element.setStringValue(old.renamed(newElementName).value)
+        element.firstChild.renamePath(newElementName, element.contentRange)
         return element
     }
 

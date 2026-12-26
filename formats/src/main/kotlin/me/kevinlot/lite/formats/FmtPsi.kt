@@ -14,6 +14,7 @@ import com.intellij.psi.ResolveResult
 import com.intellij.psi.impl.source.tree.LeafElement
 import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.incorrectOperation
+import me.kevinlot.lite.core.renamePath
 
 class FmtPathReference(
     element: FmtWord,
@@ -26,8 +27,7 @@ class FmtPathReference(
     override fun handleElementRename(newElementName: String): PsiElement {
         val linker = (element.containingFile as? FmtFile)?.format?.linker ?: return element
         val old = LinkPath(rangeInElement.substring(element.text))
-        val renamed = link.omittedExtension?.let { old.renamed(newElementName, it) } ?: linker.renamedPath(old, newElementName)
-        element.replaceLocal(rangeInElement, renamed.value)
+        element.firstChild.renamePath(linker.writtenName(old, newElementName), rangeInElement, link.omittedExtension)
         return element
     }
 

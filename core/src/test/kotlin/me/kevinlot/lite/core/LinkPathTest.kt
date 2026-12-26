@@ -11,16 +11,4 @@ class LinkPathTest {
         assertEquals("setup.md", LinkPath("setup.md").name)
         assertEquals("", LinkPath("setup.md").folder)
     }
-
-    @Test
-    fun `a renamed file keeps its extension out`() {
-        assertEquals(LinkPath("ci/bar"), LinkPath("ci/foo").renamed("bar.just", ".just"))
-        assertEquals(LinkPath("ci/bar.just"), LinkPath("ci/foo.just").renamed("bar.just", ".just"))
-    }
-
-    @Test
-    fun `a renamed file keeps its folder`() {
-        assertEquals(LinkPath("../docs/install.md"), LinkPath("../docs/setup.md").renamed("install.md"))
-        assertEquals(LinkPath("install.md"), LinkPath("setup.md").renamed("install.md"))
-    }
 }

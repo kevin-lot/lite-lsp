@@ -34,6 +34,14 @@ class LuaRenameTest : LuaTestCase() {
     }
 
     @Test
+    fun `rename loaded file`() {
+        val main = myFixture.addFileToProject("main.lua", "dofile('lib/util.lua')\ndofile([[lib/util.lua]])\n")
+        val util = myFixture.addFileToProject("lib/util.lua", "return {}")
+        myFixture.renameElement(util, "helpers.lua")
+        assertEquals("dofile('lib/helpers.lua')\ndofile([[lib/helpers.lua]])\n", main.text)
+    }
+
+    @Test
     fun `rename local`() {
         myFixture.checkRename(
             "count",

@@ -18,6 +18,25 @@ fun PsiElement?.renameLeaf(
     leaf.replaceWithText(text)
 }
 
+/**
+ * Renames the file that a token names by its path: only the last segment changes. [range] is the path in the token, or all of it.
+ * An [omittedExtension] that the path does not have stays out.
+ */
+fun PsiElement?.renamePath(
+    fileName: String,
+    range: TextRange? = null,
+    omittedExtension: String? = null,
+) {
+    val text = this?.text.orEmpty()
+    val path = range ?: TextRange(0, text.length)
+    val oldName = LinkPath(path.substring(text)).name
+    val newName = omittedExtension
+        ?.takeUnless { oldName.endsWith(it) }
+        ?.let { fileName.removeSuffix(it) }
+        ?: fileName
+    renameLeaf(newName, TextRange(path.endOffset - oldName.length, path.endOffset))
+}
+
 /** The result of the first lookup that finds something: lookups are ordered from the nearest scope to the farthest. */
 fun firstFound(vararg lookups: () -> List<PsiElement>): List<PsiElement> {
     return lookups

@@ -286,16 +286,6 @@ object TemplateLinker : Linker() {
         )
     }
 
-    /** `{{> footer}}` names `footer.hbs` or `_footer.hbs`: the extension and the underscore stay out of the tag. */
-    override fun renamedPath(
-        old: LinkPath,
-        newName: String,
-    ): LinkPath {
-        val bare = newName.takeIf { '.' in old.name } ?: newName.substringBeforeLast('.')
-        val partial = bare.takeIf { old.name.startsWith("_") } ?: bare.removePrefix("_")
-        return super.renamedPath(old, partial)
-    }
-
     /** A partial is registered by name, whatever its folder: the nearest file named like it, `_name` included. */
     override fun resolvePath(
         file: PsiFile,
@@ -314,6 +304,15 @@ object TemplateLinker : Linker() {
 
     /** Block parameters are keyed by offset: they mean nothing in another file. */
     override fun scope(file: PsiFile): List<PsiFile> = listOf(file)
+
+    /** `{{> footer}}` names `footer.hbs` or `_footer.hbs`: the extension and the underscore stay out of the tag. */
+    override fun writtenName(
+        old: LinkPath,
+        newName: String,
+    ): String {
+        val bare = newName.takeIf { '.' in old.name } ?: newName.substringBeforeLast('.')
+        return bare.takeIf { old.name.startsWith("_") } ?: bare.removePrefix("_")
+    }
 
     private fun blockName(tag: MatchResult): String? {
         if (tag.groupValues[1] == "#*") return "inline"

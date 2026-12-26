@@ -437,6 +437,20 @@ class LiteCoreTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `rename a path changes its last segment`() {
+        assertEquals("../docs/install.md", renamedPath("../docs/setup.md"))
+        assertEquals("/install.md", renamedPath("/setup.md"))
+        assertEquals("install.md", renamedPath("setup.md"))
+        assertEquals("'docs/install.md'", renamedPath("'docs/setup.md'", range = TextRange(1, 14)))
+    }
+
+    @Test
+    fun `rename a path keeps its extension out`() {
+        assertEquals("docs/install", renamedPath("docs/setup", omittedExtension = ".md"))
+        assertEquals("docs/install.md", renamedPath("docs/setup.md", omittedExtension = ".md"))
+    }
+
+    @Test
     fun `rename in a part of a token keeps the rest`() {
         val file = myFixture.configureByText("a.txt", "\$circle!")
         WriteCommandAction.runWriteCommandAction(project) { file.firstChild.renameLeaf("square", TextRange(1, 7)) }
@@ -490,7 +504,10 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertEquals(2, runs.get())
     }
 
-    private fun failsToRename(name: PsiElement?) = assertThrows(IncorrectOperationException::class.java) { name.renameLeaf("square") }
+    private fun failsToRename(name: PsiElement?) {
+        assertThrows(IncorrectOperationException::class.java) { name.renameLeaf("square") }
+        assertThrows(IncorrectOperationException::class.java) { name.renamePath("square") }
+    }
 
     @IgnorableReturnValue
     private fun file(path: String): VirtualFile = myFixture.addFileToProject(path, "").virtualFile
@@ -506,6 +523,17 @@ class LiteCoreTest : BasePlatformTestCase() {
 
             override fun tracker(e: PsiElement) = ModificationTracker.NEVER_CHANGED
         }
+    }
+
+    /** A file whose text is [path], after a rename to `install.md`. */
+    private fun renamedPath(
+        path: String,
+        omittedExtension: String? = null,
+        range: TextRange? = null,
+    ): String {
+        val file = myFixture.configureByText("a.txt", path)
+        WriteCommandAction.runWriteCommandAction(project) { file.firstChild.renamePath("install.md", range, omittedExtension) }
+        return file.text
     }
 
     private object IconsFileType : LiteFileType(

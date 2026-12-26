@@ -15,11 +15,11 @@ import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.PsiTreeUtil
-import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.core.localUseScope
 import me.kevinlot.lite.core.renameLeaf
+import me.kevinlot.lite.core.renamePath
 import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
 
 open class DartElement(
@@ -180,12 +180,11 @@ class DartUriReference(
 ) {
     /** A renamed file keeps its folder: only the last segment of the URI changes. */
     override fun handleElementRename(newElementName: String): PsiElement {
-        val old = LinkPath(element.uri.value)
         val leaf = PsiTreeUtil
             .collectElements(element) { it.isA(T.REGULAR_STRING_PART) }
             .singleOrNull()
             ?: return element
-        leaf.renameLeaf(old.renamed(newElementName).value)
+        leaf.renamePath(newElementName)
         return element
     }
 

@@ -50,7 +50,7 @@ estimates. `core` holds the type when no other place is given.
   for.
 - The folders above a file: `generateSequence(file.parent) { it.parent }` is one line. The limit, what the climb looks
   for and what it gives are different in each place.
-- The path that a source writes: `LinkPath.renamed` has the common part. The names that Lua, the JSON pointers and
+- The path that a source writes: `renamePath` has the common part. The names that Lua, the JSON pointers and
   Handlebars write have their own rules.
 - The declarations that a file gives for a name: each language has its own cache. They share the files,
   `LiteKeysIndex.psiFiles`.
