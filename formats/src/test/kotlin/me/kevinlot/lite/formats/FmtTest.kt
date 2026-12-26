@@ -1522,6 +1522,14 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
+    fun `rename handlebars partial file with an underscore`() {
+        val partial = myFixture.addFileToProject("partials/_footer.hbs", "<footer/>")
+        val page = myFixture.addFileToProject("page.hbs", "{{> footer}} {{> partials/footer year=1}}")
+        myFixture.renameElement(partial, "_bottom.hbs")
+        assertEquals("{{> bottom}} {{> partials/bottom year=1}}", page.text)
+    }
+
+    @Test
     fun `rename hocon key`() {
         myFixture.checkRename("host", "server", TestFile("application.conf", "db {\n  <caret>host = \"x\"\n}\nurl = \${db.<ref>host}\n"))
     }
@@ -1622,6 +1630,46 @@ class FmtTest : FmtTestCase() {
                 "package a\n\nallow if {\n\t<ref>level := input.level\n\t<caret>level > 2\n}\n\ndeny if {\n\tlevel := 0\n}\n",
             ),
         )
+    }
+
+    @Test
+    fun `rename sass partial file`() {
+        val partial = myFixture.addFileToProject("lib/_base.sass", "\$x: 1\n")
+        val page = myFixture.addFileToProject("page.sass", "@use \"lib/base\"\n")
+        myFixture.renameElement(partial, "_theme.sass")
+        assertEquals("@use \"lib/theme\"\n", page.text)
+    }
+
+    @Test
+    fun `rename scss file in a url`() {
+        val image = myFixture.addFileToProject("logo.svg", "<svg/>")
+        val page = myFixture.addFileToProject("page.scss", "a { background: url(\"logo.svg\"); }\n")
+        myFixture.renameElement(image, "_mark.svg")
+        assertEquals("a { background: url(\"_mark.svg\"); }\n", page.text)
+    }
+
+    @Test
+    fun `rename scss file keeps the form of its path`() {
+        val base = myFixture.addFileToProject("_base.scss", "\$x: 1;\n")
+        val page = myFixture.addFileToProject(
+            "page.scss",
+            "@use \"base\";\n@use \"_base\";\n@use \"base.scss\";\n@use \"_base.scss\";\n",
+        )
+        myFixture.renameElement(base, "_dark.theme.scss")
+        assertEquals(
+            "@use \"dark.theme\";\n@use \"_dark.theme\";\n@use \"dark.theme.scss\";\n@use \"_dark.theme.scss\";\n",
+            page.text,
+        )
+        myFixture.renameElement(base, "_base.scss")
+        assertEquals("@use \"base\";\n@use \"_base\";\n@use \"base.scss\";\n@use \"_base.scss\";\n", page.text)
+    }
+
+    @Test
+    fun `rename scss file without an underscore`() {
+        val base = myFixture.addFileToProject("base.scss", "\$x: 1;\n")
+        val page = myFixture.addFileToProject("page.scss", "@use \"base\";\n")
+        myFixture.renameElement(base, "theme.scss")
+        assertEquals("@use \"theme\";\n", page.text)
     }
 
     @Test
