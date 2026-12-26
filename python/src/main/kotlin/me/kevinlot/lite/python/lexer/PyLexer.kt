@@ -144,8 +144,7 @@ class PyLexer : LiteLexer() {
             skipWhile(::isNamePart)
             return T.FSTRING_CONVERSION
         }
-        val (token, length) = T.operatorAt(buf.subSequence(pos, minOf(pos + 3, end)))
-        pos += length
+        val token = operator(T.OPERATORS)
         if (token in T.OPENERS) frame?.let { it.brackets++ }
         if (token in T.CLOSERS) frame?.let { it.brackets = maxOf(0, it.brackets - 1) }
         return token

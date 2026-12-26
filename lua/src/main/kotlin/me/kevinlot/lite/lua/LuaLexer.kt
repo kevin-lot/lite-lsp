@@ -7,8 +7,6 @@ import me.kevinlot.lite.lua.LuaTokens as T
 /** Lua lexer, after the reference manual. Each token is complete, so the editor can restart at each one. */
 class LuaLexer : LiteLexer() {
     private companion object {
-        const val LONGEST_OPERATOR = 3
-
         /** The integers and the imaginary numbers of LuaJIT: `1ULL`, `2i`. */
         const val NUMBER_SUFFIXES = "iILlUu"
 
@@ -41,7 +39,7 @@ class LuaLexer : LiteLexer() {
                 skipWhile(::isNamePart)
                 T.KEYWORDS[textSoFar()] ?: T.ID
             }
-            else -> operator()
+            else -> operator(T.OPERATORS)
         }
     }
 
@@ -85,12 +83,6 @@ class LuaLexer : LiteLexer() {
         }
         skipWhile { it in NUMBER_SUFFIXES }
         return T.NUMBER
-    }
-
-    private fun operator(): IElementType {
-        val operator = T.operatorAt(buf.subSequence(pos, minOf(pos + LONGEST_OPERATOR, end)))
-        pos += operator.length
-        return operator.token
     }
 
     private fun skipSpaces() {

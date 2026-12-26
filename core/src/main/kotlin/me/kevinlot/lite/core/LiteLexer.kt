@@ -1,7 +1,11 @@
 package me.kevinlot.lite.core
 
 import com.intellij.lexer.LexerBase
+import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
+
+/** No language of Lite has a longer one than `>>>=`. */
+private const val LONGEST_OPERATOR = 4
 
 /**
  * The buffer and the position of a hand-written lexer: a language only writes [next].
@@ -59,6 +63,17 @@ abstract class LiteLexer : LexerBase() {
         i: Int,
         text: String,
     ): Boolean = i + text.length <= end && buf.startsWith(text, i)
+
+    /** Reads the longest of the [operators] at the position, or one bad character. */
+    protected fun operator(operators: Map<String, IElementType>): IElementType {
+        for (length in minOf(end - pos, LONGEST_OPERATOR) downTo 1) {
+            val token = operators[buf.subSequence(pos, pos + length).toString()] ?: continue
+            pos += length
+            return token
+        }
+        pos++
+        return TokenType.BAD_CHARACTER
+    }
 
     /** Clears what a lexer keeps between two tokens: the editor restarts it anywhere in the file, in state 0. */
     protected open fun reset(initialState: Int) = Unit
