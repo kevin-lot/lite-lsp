@@ -5,14 +5,8 @@ Only what is not started. Remove an item when its work starts.
 ## Concepts
 
 A gesture or an object that more than one place codes. Each one gets one type, with its data and its behaviour, and
-the copies go away. One pull request for each concept, in this order, with no change of behaviour. The line counts are
-estimates. `core` holds the type when no other place is given.
-
-### Code of the plugin
-
-1. **Keys of an ARB file**: the text; give its top-level keys with their ranges. About 35 lines less.
-   - Type: `ArbKeys`.
-   - Copies: `ArbFormat.kt` and `DartLocalizations.kt`, with the same regular expression and the same walk.
+the copies go away. One pull request for each concept, with no change of behaviour. `core` holds the type when no other
+place is given. No concept is left in the list.
 
 ### What stays apart
 
