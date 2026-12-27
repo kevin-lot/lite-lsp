@@ -12,6 +12,8 @@ import me.kevinlot.lite.core.LiteHierarchy
 import me.kevinlot.lite.core.LiteImplementationSearcher
 import me.kevinlot.lite.core.LiteOverrideRenameProcessor
 import me.kevinlot.lite.core.LiteReference
+import me.kevinlot.lite.kotlin.lexer.KtTokens as T
+import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
 import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtElement
 import me.kevinlot.lite.kotlin.psi.KtFunction
@@ -22,8 +24,6 @@ import me.kevinlot.lite.kotlin.psi.KtParameter
 import me.kevinlot.lite.kotlin.psi.KtProperty
 import me.kevinlot.lite.kotlin.types.KtTy
 import me.kevinlot.lite.kotlin.types.KtTypes
-import me.kevinlot.lite.kotlin.upstream.lexer.KtTokens
-import me.kevinlot.lite.kotlin.upstream.parser.KtNodeTypes as N
 
 class KtImplementationSearcher : LiteImplementationSearcher(
     KtInheritance,
@@ -64,7 +64,7 @@ object KtInheritance : LiteHierarchy {
     }
 
     override fun overridden(member: PsiElement): List<PsiElement> {
-        if (member !is KtNamedDeclaration || !member.hasModifier(KtTokens.OVERRIDE_KEYWORD)) return emptyList()
+        if (member !is KtNamedDeclaration || !member.hasModifier(T.kw("override"))) return emptyList()
         val owner = ownerOf(member) ?: return emptyList()
         return LiteHierarchy.nearest(owner, ::supertypes) { declared(it, member) }
     }
@@ -79,14 +79,14 @@ object KtInheritance : LiteHierarchy {
         val names = listOf(name) + accessorProperty(member)
         return subtypes(owner, scope)
             .flatMap(::members)
-            .filter { it.name in names && it.hasModifier(KtTokens.OVERRIDE_KEYWORD) && sameKind(it, member) && arity(it) == arity(member) }
+            .filter { it.name in names && it.hasModifier(T.kw("override")) && sameKind(it, member) && arity(it) == arity(member) }
     }
 
     /** Class or object whose body (or primary constructor) declares [member]. */
     fun ownerOf(member: PsiElement): PsiElement? {
         if (member is PsiMember) return member.containingClass
         val parent = member.parent ?: return null
-        if (parent.node.elementType == N.CLASS_BODY) return parent.parent.takeIf { it is KtClass || it is KtObjectDeclaration }
+        if (parent.node.elementType == E.CLASS_BODY) return parent.parent.takeIf { it is KtClass || it is KtObjectDeclaration }
         if (member is KtParameter && member.isProperty) return parent.parent?.parent as? KtClass
         return null
     }
@@ -122,7 +122,7 @@ object KtInheritance : LiteHierarchy {
 
     /** The class whose supertype list names [ref] as a supertype (not as a type argument of one). */
     private fun inheritorAt(ref: PsiElement): KtNamedDeclaration? {
-        val list = PsiTreeUtil.findFirstParent(ref) { it.node?.elementType == N.SUPER_TYPE_LIST } ?: return null
+        val list = PsiTreeUtil.findFirstParent(ref) { it.node?.elementType == E.SUPER_TYPE_LIST } ?: return null
         val owner = list.parent as? KtNamedDeclaration ?: return null
         return owner.takeIf { ref.parent?.parent in superTypeReferences(owner) }
     }

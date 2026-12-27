@@ -37,9 +37,8 @@ place is given. No concept is left in the list.
 Write the lexer and the parser of the languages that still have an import
 ([0004](decision/0004-parsers-written-for-lite.md)):
 
-1. Kotlin: the largest import.
-2. Dart.
-3. Rust.
+1. Dart.
+2. Rust.
 
 ## Upstream imports
 

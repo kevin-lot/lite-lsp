@@ -8,14 +8,14 @@ import com.intellij.psi.PsiModifier
 import com.intellij.psi.PsiPrimitiveType
 import com.intellij.psi.PsiType
 import me.kevinlot.lite.core.QualifiedName
+import me.kevinlot.lite.kotlin.lexer.KtTokens as T
+import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
 import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtElement
 import me.kevinlot.lite.kotlin.psi.KtFunction
 import me.kevinlot.lite.kotlin.psi.KtObjectDeclaration
 import me.kevinlot.lite.kotlin.types.KtTy
 import me.kevinlot.lite.kotlin.types.KtTypes
-import me.kevinlot.lite.kotlin.upstream.lexer.KtTokens
-import me.kevinlot.lite.kotlin.upstream.parser.KtNodeTypes as N
 
 /**
  * Overloads by argument types: of the candidates with the right count, those that accept each known type; then the most specific. A Java
@@ -35,17 +35,17 @@ internal object KtOverloads {
     ): List<PsiElement> {
         if (candidates.size < 2) return candidates
         val arguments = call
-            .child(N.VALUE_ARGUMENT_LIST)
+            .child(E.VALUE_ARGUMENT_LIST)
             ?.children
             .orEmpty()
-            .filter { it.node.elementType == N.VALUE_ARGUMENT }
+            .filter { it.node.elementType == E.VALUE_ARGUMENT }
             .map { arg ->
                 val name = (arg as KtElement)
-                    .child(N.VALUE_ARGUMENT_NAME)
+                    .child(E.VALUE_ARGUMENT_NAME)
                     ?.text
                 val expression = arg
                     .children
-                    .lastOrNull { it is KtElement && it.node.elementType != N.VALUE_ARGUMENT_NAME }
+                    .lastOrNull { it is KtElement && it.node.elementType != E.VALUE_ARGUMENT_NAME }
                 Argument(name, expression)
             }
         if (arguments.isEmpty()) return candidates
@@ -104,7 +104,7 @@ internal object KtOverloads {
         return when (candidate) {
             is KtFunction -> {
                 val params = candidate.valueParameters
-                val vararg = params.indexOfFirst { it.hasModifier(KtTokens.VARARG_KEYWORD) }
+                val vararg = params.indexOfFirst { it.hasModifier(T.kw("vararg")) }
                 arguments
                     .withIndex()
                     .sumOfOrNull { (i, arg) ->
@@ -171,6 +171,6 @@ internal object KtOverloads {
     ) {
         val type: KtTy by lazy { KtTypes.inferType(expression) }
         val isIntLiteral: Boolean
-            get() = expression?.node?.elementType == N.INTEGER_CONSTANT && type != KtTy.Unknown
+            get() = expression?.node?.elementType == E.INTEGER_CONSTANT && type != KtTy.Unknown
     }
 }

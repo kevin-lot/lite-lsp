@@ -117,7 +117,7 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
     says what a supertype is, and which member overrides another one.
   - The bases of the lexers and parsers written for Lite (`LiteLexer`, `LiteParser`): see
     [0003](decision/0003-shared-base-of-the-hand-written-parsers.md). `LiteInterpolationLexer` reads the strings that
-    have code (`"$name ${expr}"`), for Groovy and Scala.
+    have code (`"$name ${expr}"`), for Groovy, Kotlin and Scala.
   - The rainbow brackets. Their colors are in `core/src/main/resources/colorSchemes/`.
   - The project boundaries and the build manifests, described above.
   - The resolve cache, safe with cycles, and the cache that knows the libraries.
@@ -148,7 +148,8 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
 - `groovy`: Groovy scripts, classes, Gradle build scripts and Jenkinsfiles. Hand-written lexer and parser: the operators
   are flat, and a line break ends a statement. Declarations and references chosen by node type, lexical resolve, class
   index, Jenkins steps.
-- `kotlin`: PSI, Gradle classpath, resolve (with a bridge to Java), types.
+- `kotlin`: hand-written lexer and parser (types, expressions, declarations: each class extends the one before), PSI,
+  Gradle classpath, resolve (with a bridge to Java), types.
 - `lua`: hand-written lexer and parser. Declarations and references chosen by node type, scopes, resolve of `require` and of
   table fields.
 - `markdown`: line lexer, links, anchors and definitions. A code block is injected with the Lite language of its fence.
@@ -194,13 +195,10 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
 - Dart lexer/grammar: the [official Dart plugin](https://github.com/flutter/dart-intellij-third-party) (`third_party`,
   Apache 2.0) via [`tools/import_dart.py`](../tools/import_dart.py): their PSI dropped, a documentation comment kept as one
   token, four rules patched for forms the grammar rejects (see `dart/src/upstream/README.md`). License: `dart/THIRD_PARTY_LICENSE-dart-intellij.txt`.
-- Kotlin lexer/parser: the [Kotlin compiler](https://github.com/JetBrains/kotlin) (Apache 2.0) via
-  [`tools/import_kotlin.py`](../tools/import_kotlin.py): stubs and KDoc parsing removed, eager parsing; the token ids come from its `core/language.syntax`
-  (see `kotlin/src/upstream/README.md`). License: `kotlin/THIRD_PARTY_LICENSE-kotlin.txt`.
 - Protocol Buffers: only the well-known types of Google (BSD-3) are copied, as they are. License:
   `protobuf/THIRD_PARTY_LICENSE-protobuf.txt`.
 - Rust lexer/grammar: [intellij-rust](https://github.com/intellij-rust/intellij-rust) (MIT, archived January 2024) via
   [`tools/import_rust.py`](../tools/import_rust.py): their PSI dropped; the script also adds the syntax used by today's std
   (`const trait`, `const impl`, `[const]` bounds, `impl(crate) trait`, `safe fn`, `final fn`, `use<..>`) (see `rust/src/main/grammars/README.md`).
   License: `rust/THIRD_PARTY_LICENSE-intellij-rust.txt`.
-- Everything else (Groovy, Lua, Protocol Buffers, Python, Shell, TypeScript/JavaScript, QML, Scala, fish, Markdown, Rego, Handlebars/Mustache, Jinja2, D2, Mermaid, Bruno, Gherkin, JFlex, Grammar-Kit BNF, the formats) is written for this plugin.
+- Everything else (Groovy, Kotlin, Lua, Protocol Buffers, Python, Shell, TypeScript/JavaScript, QML, Scala, fish, Markdown, Rego, Handlebars/Mustache, Jinja2, D2, Mermaid, Bruno, Gherkin, JFlex, Grammar-Kit BNF, the formats) is written for this plugin.

@@ -5,7 +5,8 @@ import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteFindUsagesProvider
 import me.kevinlot.lite.core.LiteNamesValidator
 import me.kevinlot.lite.core.LiteRefactoringSupport
-import me.kevinlot.lite.kotlin.parser.KtParserDefinition
+import me.kevinlot.lite.kotlin.lexer.KtLexer
+import me.kevinlot.lite.kotlin.lexer.KtTokens as T
 import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtDestructuringEntry
 import me.kevinlot.lite.kotlin.psi.KtEnumEntry
@@ -17,14 +18,12 @@ import me.kevinlot.lite.kotlin.psi.KtParameter
 import me.kevinlot.lite.kotlin.psi.KtProperty
 import me.kevinlot.lite.kotlin.psi.KtTypeAlias
 import me.kevinlot.lite.kotlin.psi.KtTypeParameter
-import me.kevinlot.lite.kotlin.upstream.lexer.KotlinLexer
-import me.kevinlot.lite.kotlin.upstream.lexer.KtTokens
 
 class KtFindUsagesProvider : LiteFindUsagesProvider(
-    ::KotlinLexer,
-    TokenSet.create(KtTokens.IDENTIFIER),
-    KtParserDefinition.COMMENTS,
-    KtTokens.STRINGS,
+    ::KtLexer,
+    TokenSet.create(T.IDENT),
+    T.COMMENTS,
+    T.STRINGS,
 ) {
     override fun isDeclaration(element: PsiElement): Boolean = element is KtNamedDeclaration
 

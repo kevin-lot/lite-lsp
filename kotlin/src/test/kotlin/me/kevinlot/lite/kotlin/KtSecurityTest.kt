@@ -1,21 +1,58 @@
 package me.kevinlot.lite.kotlin
 
 import com.intellij.openapi.util.io.FileUtil
+import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import me.kevinlot.lite.core.Coordinates
+import me.kevinlot.lite.core.LinearTime
 import me.kevinlot.lite.core.MavenArtifact
 import me.kevinlot.lite.core.MavenGroup
 import me.kevinlot.lite.core.MavenVersion
+import me.kevinlot.lite.core.cpuTime
 import me.kevinlot.lite.kotlin.gradle.GradleProjects
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 
-/** A hostile build file must not overflow the stack or read a file out of the Gradle cache. */
+/** A hostile file must not freeze the IDE, overflow the stack or read a file out of the Gradle cache. */
 @RunWith(JUnit4::class)
 class KtSecurityTest : BasePlatformTestCase() {
+    private companion object {
+        val OPENINGS = listOf(
+            "!",
+            "\"\${",
+            "(",
+            "@A(",
+            "@A\n",
+            "[",
+            "a(",
+            "a + ",
+            "a < ",
+            "a = ",
+            "a@ ",
+            "a@{ ",
+            "class A { ",
+            "class A : B by ",
+            "do ",
+            "for (a in ",
+            "fun a(b: (",
+            "fun a() { ",
+            "if (a) ",
+            "if (a) b else ",
+            "object : A { ",
+            "try { ",
+            "val a: A<",
+            "val a: A.(",
+            "val a: @A ",
+            "when (a) { b -> ",
+            "{ ",
+            "{ a, ",
+            "{ a: (",
+        )
+    }
+
     /** `libs.a.a.…` must not overflow the stack of the resolver or of the catalog accessor regex. */
     @Test
     fun `a long catalog accessor does not overflow the stack`() {
@@ -37,6 +74,11 @@ class KtSecurityTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `brackets that are not closed parse in linear time`() {
+        OPENINGS.forEach { open -> LinearTime(8_000, from = 2_000) { open.repeat(it) }.check(::parseTime) }
+    }
+
+    @Test
     fun `coordinates never leave the gradle cache`() {
         val base = FileUtil.createTempDirectory("lite", null)
         val home = File(base, "gradle").apply { mkdirs() }
@@ -50,5 +92,37 @@ class KtSecurityTest : BasePlatformTestCase() {
         val script = File(base, "build.gradle.kts")
         script.writeText("dependencies { implementation(\"../../../../outside:a:1\") }\n")
         assertEmpty(GradleProjects.jarsFor(script, home))
+    }
+
+    @Test
+    fun `deep code does not overflow the stack`() {
+        OPENINGS.forEach { open ->
+            val file = myFixture.configureByText("a.kt", open.repeat(5_000))
+            assertEquals(open, 5_000 * open.length, file.textLength)
+        }
+    }
+
+    /** Not the chains such as `a.b.c` or `a(b)(c)`: the builder of the platform is slow for them, in all the parsers. */
+    @Test
+    fun `long lists parse in linear time`() {
+        listOf("a, ", "a\n", "@A ", "$", "\"$", "/*", "`", "data ", "val a = 1\n", "\n").forEach { item ->
+            LinearTime(8_000, from = 2_000) { "fun f() { g(" + item.repeat(it) }.check(::parseTime)
+            LinearTime(8_000, from = 2_000) { item.repeat(it) }.check(::parseTime)
+        }
+    }
+
+    @Test
+    fun `many dollars before a string parse in linear time`() {
+        LinearTime(32_000) { "$".repeat(it) + "\"" + "$".repeat(it - 1) + "a".repeat(it) }.check(::parseTime)
+    }
+
+    /** The CPU time of this thread to parse [code], in milliseconds. */
+    private fun parseTime(code: String): Long {
+        return cpuTime {
+            val file = PsiFileFactory
+                .getInstance(project)
+                .createFileFromText("a.kt", KtLanguage, code)
+            file.node.lastChildNode
+        }
     }
 }
