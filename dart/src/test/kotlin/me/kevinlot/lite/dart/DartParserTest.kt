@@ -95,6 +95,7 @@ class DartParserTest : DartTestCase() {
             "import 'a.dart' if (dart.library.io == 'true') 'b.dart' deferred as c show d, e hide f;",
             "void f() => g(a < b, c > (d));",
             "void f() { final A(:b, c: var d?) = e; (a, b) = (b, a); [a, ...final r] = l; }",
+            "void f() { switch (a) { x: y: case 1: break; z: default: } }",
             "void f() { switch (a) {} switch (b) { case 1: case 2 when c: d(); default: } }",
             "void f(bool a) { a ? [b] : c; a ? b = c : d = e; a ? (b) : (c); var x = a ? {1} : <int>{}; }",
             "void f<T extends Object?>() { f<T>(); f<List<List<int>>>; g = h<int>; }",
@@ -148,6 +149,8 @@ class DartParserTest : DartTestCase() {
             .findChildrenOfType(file, DartName::class.java)
             .map { it.text }
         assertTrue("$names", names.containsAll(listOf("A", "a", "b", "C", "x", "d", "e")))
+        val string = myFixture.configureByText("a.dart", "class A { void f() { g('${'$'}{a b }'); } int d = 1; } class E {}")
+        assertEquals(listOf("A", "E"), DartLibraries.topLevel(string as DartFile).keys.toList())
         val unclosed = myFixture.configureByText("a.dart", "class A { int a = 1; final class B { }")
         assertEquals(listOf("A", "B"), DartLibraries.topLevel(unclosed as DartFile).keys.toList())
     }

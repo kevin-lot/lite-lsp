@@ -68,10 +68,11 @@ class DartParser : DartExpressionParser() {
     /** At `get a` or `set a`. */
     private fun atAccessor(step: Int): Boolean = (isWord(step, "get") || isWord(step, "set")) && b.rawLookup(after(step)) == T.IDENT
 
-    /** At `case`, `default`, or a label before one of them. */
+    /** At `case`, `default`, or the labels before one of them. */
     private fun atCase(): Boolean {
-        val next = after(here())
-        return atAny(CASE_WORDS) || (at(T.IDENT) && b.rawLookup(next) == T.COLON && isIn(after(next), CASE_WORDS))
+        var step = here()
+        while (b.rawLookup(step) == T.IDENT && b.rawLookup(after(step)) == T.COLON) step = after(after(step))
+        return isIn(step, CASE_WORDS)
     }
 
     /** At a function with a body: `foo(a);` is a call. */

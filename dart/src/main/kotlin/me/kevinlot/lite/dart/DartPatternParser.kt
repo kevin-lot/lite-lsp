@@ -47,16 +47,10 @@ abstract class DartPatternParser : DartTypeParser() {
 
     /** After the pattern at [from] that has other ones: a list, a map, a record or an object. */
     private fun afterDestructuring(from: Int): Int? {
-        val path = if (b.rawLookup(from) == T.IDENT) afterName(from) else from
+        val path = if (b.rawLookup(from) == T.IDENT) afterPath(from) else from
         val open = afterAngles(path) ?: path
         if (path != from && b.rawLookup(open) != T.LPAREN) return null
         return closing(open)?.let(::after)
-    }
-
-    private fun afterName(from: Int): Int {
-        var step = after(from)
-        while (b.rawLookup(step) == T.DOT && b.rawLookup(after(step)) == T.IDENT) step = after(after(step))
-        return step
     }
 
     /** `a && b` */

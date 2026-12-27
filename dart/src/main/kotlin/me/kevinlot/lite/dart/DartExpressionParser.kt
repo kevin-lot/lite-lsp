@@ -174,7 +174,6 @@ abstract class DartExpressionParser : DartPatternParser() {
         m.done(E.NAMED_ARGUMENT)
     }
 
-    /** Reads `=`, `+=`, `>>=`… */
     /** The number of tokens of the assignment sign here: `=`, `+=`, `>>=`; 0 when there is none. */
     private fun assignmentLength(): Int {
         if (atAny(ASSIGNMENTS)) return 1
@@ -367,8 +366,11 @@ abstract class DartExpressionParser : DartPatternParser() {
         when {
             at(T.IDENT) -> name()
             at(T.kw("this")) -> leaf(E.THIS_EXPRESSION)
-            eat(T.LBRACE) -> {
+            at(T.LBRACE) -> {
+                val close = closing(here())?.plus(b.rawTokenIndex())
+                advance()
                 inBrackets { expression() }
+                if (close != null) skipTo(close)
                 expect(T.RBRACE, "'}'")
             }
         }
@@ -483,6 +485,7 @@ abstract class DartExpressionParser : DartPatternParser() {
             at(T.op("#")) -> symbol()
             else -> {
                 b.error("Expression expected")
+                // all at once: one error for each `@A` of a long run is slow
                 metadata()
             }
         }
@@ -493,6 +496,13 @@ abstract class DartExpressionParser : DartPatternParser() {
         advance()
         member()
         if (at(T.LPAREN)) arguments()
+    }
+
+    /** The code left before the token [index] is an error: its `}` must not close the block around the string. */
+    private fun skipTo(index: Int) {
+        if (here() + b.rawTokenIndex() >= index) return
+        b.error("'}' expected")
+        while (here() + b.rawTokenIndex() < index) advance()
     }
 
     /** Reads one suffix, and gives its node. `!` and type arguments go in the node of the next suffix. */

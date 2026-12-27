@@ -85,6 +85,13 @@ abstract class DartTypeParser : LiteParser(
         return step
     }
 
+    /** After the name `a.b.c` at [from]. */
+    protected fun afterPath(from: Int): Int {
+        var step = after(from)
+        while (b.rawLookup(step) == T.DOT && b.rawLookup(after(step)) == T.IDENT) step = after(after(step))
+        return step
+    }
+
     /** After the type at [from], or null when there is no type. */
     protected fun afterType(
         from: Int,
@@ -261,12 +268,6 @@ abstract class DartTypeParser : LiteParser(
         return parameters
             ?.let(::closing)
             ?.let(::after)
-    }
-
-    private fun afterPath(from: Int): Int {
-        var step = after(from)
-        while (b.rawLookup(step) == T.DOT && b.rawLookup(after(step)) == T.IDENT) step = after(after(step))
-        return step
     }
 
     /** After the record type `(A, B b, {C c})` at [from]. `(A)` is not one. */
