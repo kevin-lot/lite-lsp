@@ -3,7 +3,13 @@ package me.kevinlot.lite.formats.config
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
+import me.kevinlot.lite.core.CatalogName
 import me.kevinlot.lite.core.LinkPath
+import me.kevinlot.lite.core.TomlEntry
+import me.kevinlot.lite.core.TomlKey
+import me.kevinlot.lite.core.TomlReader
+import me.kevinlot.lite.core.TomlValue
+import me.kevinlot.lite.core.VersionCatalog
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.LinkKey
 import me.kevinlot.lite.formats.Linker
@@ -20,7 +26,6 @@ internal object TomlLinks : Linker() {
     private val FILES = setOf("build", "license-file", "readme")
     private val GLOB = Regex("""[*?\[{]""")
     private val MEMBERS = setOf("default-members", "exclude", "members")
-    private val SECTIONS = mapOf("bundles" to "bundle", "libraries" to "library", "plugins" to "plugin", "versions" to "version")
     private val WORKSPACE = Regex("""(?m)^[ \t]*\[workspace[.\]]""")
 
     override fun links(
@@ -29,7 +34,7 @@ internal object TomlLinks : Linker() {
     ): Links {
         return when {
             fileName == "Cargo.toml" -> cargo(TomlReader(text).entries())
-            fileName.endsWith(".versions.toml") -> catalog(TomlReader(text).entries())
+            fileName.endsWith(".versions.toml") -> catalog(VersionCatalog(text))
             else -> Links()
         }
     }
@@ -66,32 +71,25 @@ internal object TomlLinks : Linker() {
             if (names.size == 3 && names[0] == "package" && entry.path[1].range in inherited) refs.refer(entry.path[1], "wspkg")
             if (names.size == 2 && names[0] == "features") {
                 decls.declare(entry.path[1], "feature")
-                texts(entry.value).forEach { item -> feature(item).let { refs.putIfAbsent(it.range, it) } }
+                entry
+                    .value
+                    .texts()
+                    .forEach { item -> feature(item).let { refs.putIfAbsent(it.range, it) } }
             }
             val file = names.last() == "path" || (names.size == 2 && names[0] == "package" && names[1] in FILES)
             val member = names.size == 2 && names[0] == "workspace" && names[1] in MEMBERS
             if (!file && !member) continue
-            paths += texts(entry.value)
+            paths += entry
+                .value
+                .texts()
                 .filter { it.text.isNotEmpty() && !GLOB.containsMatchIn(it.text) }
                 .map { PathLink(it.range, LinkPath(it.text)) }
         }
         return Links(decls.values.toList(), refs.values.toList(), paths)
     }
 
-    private fun catalog(entries: List<TomlEntry>): Links {
-        val decls = LinkedHashMap<TextRange, Decl>()
-        val refs = mutableListOf<Ref>()
-        for (entry in entries) {
-            val names = entry.names
-            val kind = SECTIONS[names.first()] ?: continue
-            if (names.size < 2) continue
-            decls.declare(entry.path[1], kind)
-            if (names.takeLast(2) == listOf("version", "ref")) {
-                refs += texts(entry.value).map { Ref(it.range, listOf(LinkKey("version:${it.text}"))) }
-            }
-            if (kind == "bundle") refs += texts(entry.value).map { Ref(it.range, listOf(LinkKey("library:${it.text}"))) }
-        }
-        return Links(decls.values.toList(), refs)
+    private fun catalog(catalog: VersionCatalog): Links {
+        return Links(catalog.declared.map { Decl(it.range, keyOf(it)) }, catalog.used.map { Ref(it.range, listOf(keyOf(it))) })
     }
 
     /** The index of the dependency's name in a path: `dependencies.x`, `target.'cfg(unix)'.dependencies.x`, `workspace.dependencies.x`. */
@@ -120,13 +118,7 @@ internal object TomlLinks : Linker() {
         return Ref(TextRange(start, start + name.length), keys)
     }
 
-    private fun texts(value: TomlValue): List<TomlValue.Text> {
-        return when (value) {
-            is TomlValue.Array -> value.items.flatMap(::texts)
-            is TomlValue.Text -> listOf(value)
-            else -> emptyList()
-        }
-    }
+    private fun keyOf(name: CatalogName) = LinkKey("${name.section.table}:${name.name}")
 
     private fun MutableMap<TextRange, Decl>.declare(
         key: TomlKey,

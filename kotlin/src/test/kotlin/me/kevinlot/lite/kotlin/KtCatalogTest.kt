@@ -52,6 +52,13 @@ class KtCatalogTest : BasePlatformTestCase() {
     fun `entry of a plugin`() = assertEquals(at("kotlin-jvm"), entry("plugins", "kotlin", "jvm"))
 
     @Test
+    fun `entry of a table`() {
+        val text = "[libraries.junit-api]\nmodule = \"org.junit.jupiter:junit-jupiter-api\"\n"
+        val entries = KtCatalog.entries(myFixture.addFileToProject("gradle/libs.versions.toml", text))
+        assertEquals(mapOf(listOf("junit", "api") to listOf(text.indexOf("junit-api"))), entries)
+    }
+
+    @Test
     fun `entry of a version`() = assertEquals(at("junit-jupiter"), entry("versions", "junit", "jupiter"))
 
     @Test

@@ -1,8 +1,17 @@
-package me.kevinlot.lite.formats.config
+package me.kevinlot.lite.core
 
 import com.intellij.openapi.util.TextRange
 
-internal sealed class TomlValue {
+sealed class TomlValue {
+    /** The text of the value, or the texts of an array, also those of its arrays. */
+    fun texts(): List<Text> {
+        return when (this) {
+            is Array -> items.flatMap { it.texts() }
+            is Text -> listOf(this)
+            else -> emptyList()
+        }
+    }
+
     class Array(
         val items: List<TomlValue>,
     ) : TomlValue()
@@ -22,13 +31,13 @@ internal sealed class TomlValue {
 }
 
 /** A key of a path (`a."b.c"` has two), without its quotes. */
-internal data class TomlKey(
+data class TomlKey(
     val name: String,
     val range: TextRange,
 )
 
 /** A value with its path: the whole one (table header, dotted key and inline tables) out of the reader, that of the key in a table. */
-internal class TomlEntry(
+class TomlEntry(
     val path: List<TomlKey>,
     val value: TomlValue,
 ) {
@@ -36,10 +45,16 @@ internal class TomlEntry(
 }
 
 /** Reads the tables and keys of a TOML text; what it cannot read is skipped up to the end of the line. */
-internal class TomlReader(
+class TomlReader(
     private val text: CharSequence,
 ) {
+    private companion object {
+        /** The arrays and inline tables that can hold each other: with no limit, a hostile file overflows the stack. */
+        const val MAX_DEPTH = 200
+    }
+
     private var at = 0
+    private var depth = 0
 
     fun entries(): List<TomlEntry> {
         val out = mutableListOf<TomlEntry>()
@@ -72,8 +87,9 @@ internal class TomlReader(
         }
     }
 
+    /** Skips the blanks, and the byte order mark that can start a file. */
     private fun blank() {
-        skip(" \t\r\n")
+        skip(" \t\r\n\uFEFF")
     }
 
     private fun entry(): TomlEntry? {
@@ -208,11 +224,15 @@ internal class TomlReader(
 
     private fun value(): TomlValue {
         val c = text.getOrNull(at) ?: return TomlValue.Scalar("")
-        return when {
+        if (depth == MAX_DEPTH) return TomlValue.Scalar("")
+        depth++
+        val value = when {
             c == '"' || c == '\'' -> string(c)
             c == '[' -> array()
             c == '{' -> table()
             else -> scalar()
         }
+        depth--
+        return value
     }
 }

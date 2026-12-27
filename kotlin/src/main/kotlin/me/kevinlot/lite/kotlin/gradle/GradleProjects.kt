@@ -9,6 +9,7 @@ import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.VirtualFile
 import java.io.File
+import me.kevinlot.lite.core.Coordinates
 import me.kevinlot.lite.core.EnvironmentKey
 import me.kevinlot.lite.core.FilePath
 import me.kevinlot.lite.core.LibraryId
@@ -17,93 +18,18 @@ import me.kevinlot.lite.core.LiteFailure
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.LiteLibraryRootsProvider
+import me.kevinlot.lite.core.MavenArtifact
+import me.kevinlot.lite.core.MavenGroup
+import me.kevinlot.lite.core.MavenVersion
 import me.kevinlot.lite.core.Outcome
+import me.kevinlot.lite.core.VersionCatalog
 import me.kevinlot.lite.core.VfsUrl
 import me.kevinlot.lite.kotlin.resolve.KtProjectScope
 import org.jetbrains.annotations.TestOnly
 
-/** The artifact of a Maven module: `kotlin-stdlib`. It is one folder of the Gradle cache: a path in it would leave the cache. */
-@JvmInline
-value class MavenArtifact(
-    val value: String,
-) {
-    companion object {
-        fun parseOrNull(value: String): MavenArtifact? {
-            if (!isFolderName(value)) return null
-            return MavenArtifact(value)
-        }
-    }
-
-    init {
-        require(isFolderName(value)) { "This cannot be a folder of the Gradle cache: $value" }
-    }
-
-    override fun toString() = value
-}
-
-/** The group of a Maven module: `org.jetbrains.kotlin`. It is one folder of the Gradle cache: a path in it would leave the cache. */
-@JvmInline
-value class MavenGroup(
-    val value: String,
-) {
-    companion object {
-        fun parseOrNull(value: String): MavenGroup? {
-            if (!isFolderName(value)) return null
-            return MavenGroup(value)
-        }
-    }
-
-    init {
-        require(isFolderName(value)) { "This cannot be a folder of the Gradle cache: $value" }
-    }
-
-    override fun toString() = value
-}
-
-/** The version of a Maven module: `2.1.0`. It is one folder of the Gradle cache: a path in it would leave the cache. */
-@JvmInline
-value class MavenVersion(
-    val value: String,
-) {
-    companion object {
-        fun parseOrNull(value: String): MavenVersion? {
-            if (!isFolderName(value)) return null
-            return MavenVersion(value)
-        }
-    }
-
-    init {
-        require(isFolderName(value)) { "This cannot be a folder of the Gradle cache: $value" }
-    }
-
-    override fun toString() = value
-}
-
-/** A dependency declared as `"group:artifact:version"` (or the Kotlin stdlib of the Kotlin plugin version). */
-data class Coordinates(
-    val group: MavenGroup,
-    val artifact: MavenArtifact,
-    val version: MavenVersion,
-) {
-    companion object {
-        /** Null when a part cannot be a folder of the Gradle cache. */
-        fun parseOrNull(
-            group: String,
-            artifact: String,
-            version: String,
-        ): Coordinates? {
-            return Coordinates(
-                MavenGroup.parseOrNull(group) ?: return null,
-                MavenArtifact.parseOrNull(artifact) ?: return null,
-                MavenVersion.parseOrNull(version) ?: return null,
-            )
-        }
-    }
-}
-
 /**
- * The libraries of a Gradle build without the Gradle plugin: the coordinates of the build script, as jars of the Gradle cache. Nothing is
- * downloaded, and no sibling project is read.
+ * The libraries of a Gradle build without the Gradle plugin: the coordinates of the build script and of its version catalog, as jars of
+ * the Gradle cache. Nothing is downloaded, and no sibling project is read.
  */
 @Service(Service.Level.PROJECT)
 class GradleProjects(
@@ -121,9 +47,6 @@ class GradleProjects(
         private val KOTLIN_STDLIB = MavenArtifact("kotlin-stdlib")
         private val KOTLIN_MODULE = Regex("""kotlin\(\s*"([\w-]+)"\s*\)""")
         private val KOTLIN_PLUGIN = Regex("""(?:kotlin\(\s*"jvm"\s*\)|id\(\s*"org\.jetbrains\.kotlin\.jvm"\s*\))\s*version\s*"([^"]+)"""")
-        private val CATALOG_LIB =
-            Regex("""(?m)^[ \t]*[\w.\-]+\s*=\s*\{[^}]*module\s*=\s*"([\w.\-]+):([\w.\-]+)"[^}]*version(?:\.ref)?\s*=\s*"([^"]+)"""")
-        private val CATALOG_VERSION = Regex("""(?m)^[ \t]*([\w.\-]+)\s*=\s*"([^"]+)"""")
 
         private val GRADLE_HOME = File(System.getenv("GRADLE_USER_HOME") ?: (System.getProperty("user.home") + "/.gradle"))
 
@@ -150,8 +73,11 @@ class GradleProjects(
             val text = script
                 ?.let(::textOf)
                 .orEmpty()
-            val catalog = script?.let { textOf(File(it.parentFile, "gradle/libs.versions.toml")) }
-            val declared = declaredCoordinates(text, catalog)
+            val catalog = script
+                ?.let(::catalogOf)
+                ?.let(::textOf)
+                .orEmpty()
+            val declared = (declaredCoordinates(text) + VersionCatalog(catalog).libraries).distinct()
             val coords = withTransitive(declared).toMutableList()
             if (declared.none { it.group == KOTLIN_GROUP && it.artifact == KOTLIN_STDLIB }) {
                 newestStdlib(gradleHome)?.let { coords += it }
@@ -178,10 +104,15 @@ class GradleProjects(
             return null
         }
 
-        private fun declaredCoordinates(
-            script: String,
-            catalog: String? = null,
-        ): List<Coordinates> {
+        /** The version catalog of the build of [script]. */
+        private fun catalogOf(script: File): File? {
+            return generateSequence(script.parentFile) { it.parentFile }
+                .take(VersionCatalog.MAX_LEVELS)
+                .map { File(it, VersionCatalog.PATH) }
+                .firstOrNull { it.isFile }
+        }
+
+        private fun declaredCoordinates(script: String): List<Coordinates> {
             val out = COORDINATE
                 .findAll(script)
                 .mapNotNull { Coordinates.parseOrNull(it.groupValues[1], it.groupValues[2], it.groupValues[3]) }
@@ -198,23 +129,7 @@ class GradleProjects(
                         .filter { it != "jvm" }
                         .forEach { out += Coordinates(KOTLIN_GROUP, MavenArtifact("kotlin-$it"), v) }
                 }
-            if (catalog != null) {
-                val versionsTable = catalog
-                    .substringAfter("[versions]", "")
-                    .substringBefore("\n[")
-                val versions = CATALOG_VERSION
-                    .findAll(versionsTable)
-                    .associate { it.groupValues[1] to it.groupValues[2] }
-                CATALOG_LIB
-                    .findAll(catalog)
-                    .forEach { m ->
-                        val v = m.groupValues[3]
-                        Coordinates
-                            .parseOrNull(m.groupValues[1], m.groupValues[2], versions[v] ?: v)
-                            ?.let { out += it }
-                    }
-            }
-            return out.distinct()
+            return out
         }
 
         private fun jarUrl(jar: File) = VfsUrl("jar://${jar.path}!/")
@@ -356,6 +271,3 @@ class GradleProjects(
 class KtLibraryRootsProvider : LiteLibraryRootsProvider(
     { GradleProjects.getInstance(it) },
 )
-
-/** Whether [text] names one folder: not its parent, and not a path. */
-private fun isFolderName(text: String): Boolean = ".." !in text && '/' !in text && '\\' !in text

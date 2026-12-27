@@ -8,7 +8,9 @@ import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
+import me.kevinlot.lite.core.CatalogSection
 import me.kevinlot.lite.core.LiteWordSearcher
+import me.kevinlot.lite.core.VersionCatalog
 import me.kevinlot.lite.kotlin.KtFile
 import me.kevinlot.lite.kotlin.KtFileType
 import me.kevinlot.lite.kotlin.psi.KtNameReferenceExpression
@@ -28,21 +30,12 @@ class KtCatalogSearcher : LiteWordSearcher(
  * `foo_bar` or `foo.bar`), `libs.versions.x`, `libs.plugins.x` and `libs.bundles.x` the others.
  */
 object KtCatalog {
-    private const val FILE = "libs.versions.toml"
-
     // possessive: a repeated group takes one stack frame per turn, and a long accessor overflowed the stack
     private val ACCESSOR = Regex("""libs(?:\.\w+)*+""")
     private val ENTRIES = Key.create<CachedValue<Map<List<String>, List<Int>>>>("lite.kt.catalog")
-    private val LINE = Regex("""(?m)^[ \t]*(?:\[(\w+)(?:\.("[^"\n]+"|[\w-]+))?[.\]]|("[^"\n]+"|[\w-]+)[ \t]*[.=])""")
-    private val SECTIONS = mapOf(
-        "bundles" to listOf("bundles"),
-        "libraries" to emptyList(),
-        "plugins" to listOf("plugins"),
-        "versions" to listOf("versions"),
-    )
     internal val SEPARATOR = Regex("[-_.]")
 
-    fun isEntry(element: PsiElement?): Boolean = element?.containingFile?.name == FILE
+    fun isEntry(element: PsiElement?): Boolean = element?.containingFile?.name == VersionCatalog.FILE_NAME
 
     /** The last segment of the accessor once its entry is named [newName], or null when the rename moves it elsewhere. */
     fun renamed(
@@ -72,7 +65,7 @@ object KtCatalog {
                 .filterKeys { it.size > path.size && it.subList(0, path.size) == path }
                 .values
                 .flatten()
-                .takeIf { path !in SECTIONS.values }
+                .takeIf { path !in CatalogSection.entries.map(::accessor) }
                 .orEmpty()
         return offsets
             .mapNotNull { offset -> file.findElementAt(offset)?.let { leaf -> leaf.parent.takeIf { it !is PsiFile } ?: leaf } }
@@ -86,27 +79,25 @@ object KtCatalog {
             ENTRIES,
         ) {
             val out = LinkedHashMap<List<String>, MutableList<Int>>()
-            var section: List<String>? = null
-            for (line in LINE.findAll(file.text)) {
-                val table = line.groups[1]
-                if (table != null) section = SECTIONS[table.value]
-                val key = (line.groups[2] ?: line.groups[3].takeIf { table == null }) ?: continue
-                val quoted = if (key.value.startsWith('"')) 1 else 0
-                val alias = key
-                    .value
-                    .trim('"')
-                    .split(SEPARATOR)
-                section?.let { out.getOrPut(it + alias) { mutableListOf() } += key.range.first + quoted }
+            for (entry in VersionCatalog(file.text).declared) {
+                val path = accessor(entry.section) + entry.name.split(SEPARATOR)
+                out.getOrPut(path) { mutableListOf() } += entry.range.startOffset
             }
             CachedValueProvider.Result.create(out, file)
         }
     }
 
+    /** The first segments of the accessors of [section], after `libs`. */
+    private fun accessor(section: CatalogSection): List<String> {
+        if (section == CatalogSection.LIBRARIES) return emptyList()
+        return listOf(section.table)
+    }
+
     private fun catalog(ref: PsiElement): PsiFile? {
         val dir = ref.containingFile?.originalFile?.virtualFile?.parent ?: return null
         val file = generateSequence(dir) { it.parent }
-            .take(6)
-            .firstNotNullOfOrNull { it.findFileByRelativePath("gradle/$FILE") }
+            .take(VersionCatalog.MAX_LEVELS)
+            .firstNotNullOfOrNull { it.findFileByRelativePath(VersionCatalog.PATH) }
             ?: return null
         return PsiManager
             .getInstance(ref.project)

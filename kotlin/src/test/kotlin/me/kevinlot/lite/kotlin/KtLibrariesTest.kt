@@ -6,7 +6,6 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.attachedLibraries
 import me.kevinlot.lite.kotlin.gradle.GradleProjects
 import org.junit.Test
@@ -31,7 +30,11 @@ class KtLibrariesTest : BasePlatformTestCase() {
             .getInstance()
             .refreshAndFindFileByPath("${jar.path}!/")
             ?: error("no jar at $jar")
-        assertEquals(listOf(LiteLibrary("Gradle dependencies", emptyList(), listOf(root))), attachedLibraries(project))
+        val library = attachedLibraries(project).single()
+        assertEquals("Gradle dependencies", library.presentableText)
+        assertEmpty(library.sourceRoots)
+        // a file that another test opened can load the standard library of the machine at any time
+        assertEquals(listOf(root), library.binaryRoots.filter { it.path.startsWith(base.path) })
     }
 
     override fun tearDown() {

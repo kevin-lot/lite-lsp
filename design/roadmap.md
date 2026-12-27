@@ -10,11 +10,7 @@ estimates. `core` holds the type when no other place is given.
 
 ### Code of the plugin
 
-1. **Gradle version catalog**: the text of `libs.versions.toml`; give its versions and its libraries. As many lines,
-   but one reader.
-   - Type: `VersionCatalog`, on the `TomlReader` of `formats`, which moves to `core`.
-   - Copies: `TomlLinks.kt`, and two readers with regular expressions in `KtCatalog` and `GradleProjects`.
-2. **Keys of an ARB file**: the text; give its top-level keys with their ranges. About 35 lines less.
+1. **Keys of an ARB file**: the text; give its top-level keys with their ranges. About 35 lines less.
    - Type: `ArbKeys`.
    - Copies: `ArbFormat.kt` and `DartLocalizations.kt`, with the same regular expression and the same walk.
 
