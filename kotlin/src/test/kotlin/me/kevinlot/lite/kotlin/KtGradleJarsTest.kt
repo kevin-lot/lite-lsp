@@ -3,6 +3,10 @@ package me.kevinlot.lite.kotlin
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
+import me.kevinlot.lite.core.EnvironmentKey
+import me.kevinlot.lite.core.FilePath
+import me.kevinlot.lite.core.methodOf
+import me.kevinlot.lite.kotlin.gradle.GradleManifests
 import me.kevinlot.lite.kotlin.gradle.GradleProjects
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,6 +53,20 @@ class KtGradleJarsTest : BasePlatformTestCase() {
 
     @Test
     fun `a catalog library written with quotes`() = library("\"a\" = { module = 'org.x:a', version.ref = 'one' }")
+
+    @Test
+    fun `a change of a catalog loads the scripts beside it and below it again`() {
+        val stale = methodOf(GradleProjects::class.java, "staleKeys")
+        val keys = listOf("/w/build.gradle.kts", "/w/app/build.gradle", "/web/build.gradle.kts", "/build.gradle.kts")
+            .map(::EnvironmentKey)
+            .toSet()
+
+        fun reloaded(path: String) = stale.invoke(GradleProjects.getInstance(project), listOf(FilePath(path)), keys)
+        assertTrue("libs.versions.toml" in GradleManifests().lockFiles)
+        assertEquals(listOf("/w/build.gradle.kts", "/w/app/build.gradle").map(::EnvironmentKey), reloaded("/w/gradle/libs.versions.toml"))
+        assertEquals(listOf(EnvironmentKey("/w/app/build.gradle")), reloaded("/w/app/build.gradle"))
+        assertEquals(emptyList<EnvironmentKey>(), reloaded("/w/libs.versions.toml"))
+    }
 
     @Test
     fun `a dependency of the script`() {

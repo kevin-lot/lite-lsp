@@ -33,7 +33,7 @@ interface LiteEnvironment {
  * a `postStartupActivity` watches the manifests, for [LiteModuleRoots] and for [environment].
  */
 abstract class BuildManifests : ProjectActivity {
-    /** Files that change the [environment] but give no roots (`Cargo.lock`). */
+    /** Files that change the [environment] but give no roots (`Cargo.lock`, a version catalog). */
     open val lockFiles: Set<String> = emptySet()
 
     /** File names of the manifests (`Cargo.toml`); `*.tf` stands for every file of that extension. */
