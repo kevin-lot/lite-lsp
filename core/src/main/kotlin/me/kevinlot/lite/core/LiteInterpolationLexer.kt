@@ -58,7 +58,9 @@ abstract class LiteInterpolationLexer(
     ): Boolean {
         if (at(i) != '$') return false
         val code = i + dollars
-        return (at(code) == '{' || interpolatedNameEnd(code) > code) && (i until code).all { at(it) == '$' }
+        // from the end, so that a long run of `$` is not read again for each of its characters
+        val hasDollars = (code - 1 downTo i).all { at(it) == '$' }
+        return hasDollars && (at(code) == '{' || interpolatedNameEnd(code) > code)
     }
 
     protected fun isInterpolatedNameStart(c: Char): Boolean = c.isLetter() || c == '_'

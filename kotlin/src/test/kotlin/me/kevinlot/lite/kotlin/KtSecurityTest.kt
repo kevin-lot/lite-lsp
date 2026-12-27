@@ -111,6 +111,11 @@ class KtSecurityTest : BasePlatformTestCase() {
         }
     }
 
+    @Test
+    fun `many dollars before a string parse in linear time`() {
+        LinearTime(32_000) { "$".repeat(it) + "\"" + "$".repeat(it - 1) + "a".repeat(it) }.check(::parseTime)
+    }
+
     /** The CPU time of this thread to parse [code], in milliseconds. */
     private fun parseTime(code: String): Long {
         return cpuTime {

@@ -5,6 +5,8 @@ import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteFindUsagesProvider
 import me.kevinlot.lite.core.LiteNamesValidator
 import me.kevinlot.lite.core.LiteRefactoringSupport
+import me.kevinlot.lite.kotlin.lexer.KtLexer
+import me.kevinlot.lite.kotlin.lexer.KtTokens as T
 import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtDestructuringEntry
 import me.kevinlot.lite.kotlin.psi.KtEnumEntry
@@ -16,8 +18,6 @@ import me.kevinlot.lite.kotlin.psi.KtParameter
 import me.kevinlot.lite.kotlin.psi.KtProperty
 import me.kevinlot.lite.kotlin.psi.KtTypeAlias
 import me.kevinlot.lite.kotlin.psi.KtTypeParameter
-import me.kevinlot.lite.kotlin.lexer.KtLexer
-import me.kevinlot.lite.kotlin.lexer.KtTokens as T
 
 class KtFindUsagesProvider : LiteFindUsagesProvider(
     ::KtLexer,

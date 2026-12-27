@@ -66,6 +66,9 @@ abstract class KtExpressionParser : KtTypeParser() {
             ),
         )
 
+        /** What starts an operand, so that `a < b, c > 1` has no type arguments. `f<A>(b)` and `f<A> { }` have some. */
+        val OPERANDS = TokenSet.andNot(STARTS, TokenSet.create(T.AT, T.COLON_COLON, T.IDENT, T.LBRACE, T.LBRACK, T.LPAREN))
+
         val STRING_PARTS = TokenSet.create(T.ESCAPE, T.STRING_TEXT)
         val VARIABLE_ENDS = TokenSet.create(T.ARROW, T.COLON, T.COMMA, T.RPAREN, T.kw("in"))
     }
@@ -206,6 +209,13 @@ abstract class KtExpressionParser : KtTypeParser() {
         m.done(E.EXPRESSION)
     }
 
+    /** At `context(a: A) fun() {}`, not at a call of `context` with a declaration on the next line. */
+    private fun atContextFunction(): Boolean {
+        if (!isContext(here())) return false
+        val step = afterModifiers()
+        return b.rawLookup(step) == T.kw("fun") && (!breaksBefore(step) || b.rawLookup(after(step)) == T.LPAREN)
+    }
+
     /** At the lambda of a call, with its annotations and its label. */
     private fun atLambda(): Boolean {
         if (!context.lambdas) return false
@@ -318,7 +328,7 @@ abstract class KtExpressionParser : KtTypeParser() {
         when {
             atLambda() -> Unit
             at(T.LPAREN) -> argumentList()
-            afterTypeArguments(here()) != null -> {
+            afterTypeArguments(here())?.let { isIn(it, OPERANDS) } == false -> {
                 typeArguments()
                 if (at(T.LPAREN) && !endsLine()) argumentList()
             }
@@ -504,7 +514,7 @@ abstract class KtExpressionParser : KtTypeParser() {
     /** An expression without binary operator. */
     private fun operand() {
         when {
-            at(T.AT) && atLocalDeclaration() -> localDeclaration()
+            (at(T.AT) && atLocalDeclaration()) || atContextFunction() -> localDeclaration()
             at(T.AT) || atLabel -> nested { labeled(::operand) }
             atAny(PREFIX) -> nested {
                 val m = mark()

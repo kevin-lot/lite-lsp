@@ -11,6 +11,7 @@ import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
 import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtEnumEntry
 import me.kevinlot.lite.kotlin.psi.KtFunction
+import me.kevinlot.lite.kotlin.psi.KtImportDirective
 import me.kevinlot.lite.kotlin.psi.KtNamedDeclaration
 import me.kevinlot.lite.kotlin.psi.KtParameter
 import me.kevinlot.lite.kotlin.psi.KtProperty
@@ -50,9 +51,24 @@ class KtParserTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `an argument of an annotation is no modifier`() {
+        assertEmpty(find<KtEnumEntry>("a.kt", "@A(enum = B::class) class C { val d = 1 }"))
+        assertEquals(1, find<KtEnumEntry>("a.kt", "@A(b) enum class C { D }").size)
+    }
+
+    @Test
     fun `an empty file parses`() {
         myFixture.parses("Empty.kt", "")
         myFixture.parses("empty.gradle.kts", "")
+    }
+
+    @Test
+    fun `an import that is not complete does not take the next one`() {
+        val file = myFixture.configureByText("a.kt", "import\nimport a.\nimport b.C\n")
+        assertEquals(
+            listOf("import", "import a.", "import b.C"),
+            PsiTreeUtil.findChildrenOfType(file, KtImportDirective::class.java).map { it.text },
+        )
     }
 
     @Test
@@ -66,7 +82,15 @@ class KtParserTest : BasePlatformTestCase() {
     @Test
     fun `comparisons are not type arguments`() {
         assertEmpty(texts("a.kt", "val a = when { b < c -> d\n e > f -> g }\nval h = i < j", E.TYPE_ARGUMENT_LIST))
+        assertEmpty(texts("a.kt", "val a = f(b < c, d > 1, e < g, h > -i, j < k, l > \"\")", E.TYPE_ARGUMENT_LIST))
         assertEquals(listOf("<B, (C) -> D>"), texts("a.kt", "val a = b<B, (C) -> D>(c)", E.TYPE_ARGUMENT_LIST))
+        assertEquals(listOf("<B>", "<C>"), texts("a.kt", "val a = b<B> { }\nval c = A<C>::class", E.TYPE_ARGUMENT_LIST))
+    }
+
+    @Test
+    fun `context parameters of a function without a name`() {
+        assertEquals(listOf("context(a: A) fun() {}"), texts("a.kt", "val b = context(a: A) fun() {}", E.FUN))
+        assertEquals(listOf("context(b)"), texts("a.kts", "val a = context(b)\nfun c() {}", E.CALL_EXPRESSION))
     }
 
     @Test

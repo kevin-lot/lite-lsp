@@ -8,14 +8,14 @@ import com.intellij.psi.PsiModifier
 import com.intellij.psi.PsiPrimitiveType
 import com.intellij.psi.PsiType
 import me.kevinlot.lite.core.QualifiedName
+import me.kevinlot.lite.kotlin.lexer.KtTokens as T
+import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
 import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtElement
 import me.kevinlot.lite.kotlin.psi.KtFunction
 import me.kevinlot.lite.kotlin.psi.KtObjectDeclaration
 import me.kevinlot.lite.kotlin.types.KtTy
 import me.kevinlot.lite.kotlin.types.KtTypes
-import me.kevinlot.lite.kotlin.lexer.KtTokens as T
-import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
 
 /**
  * Overloads by argument types: of the candidates with the right count, those that accept each known type; then the most specific. A Java

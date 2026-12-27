@@ -16,6 +16,9 @@ import me.kevinlot.lite.core.LiteCStyleCommenter
 import me.kevinlot.lite.core.LiteColors
 import me.kevinlot.lite.core.LiteHighlighterFactory
 import me.kevinlot.lite.core.color
+import me.kevinlot.lite.kotlin.lexer.KtLexer
+import me.kevinlot.lite.kotlin.lexer.KtTokens as T
+import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
 import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtEnumEntry
 import me.kevinlot.lite.kotlin.psi.KtFunction
@@ -26,9 +29,6 @@ import me.kevinlot.lite.kotlin.psi.KtParameter
 import me.kevinlot.lite.kotlin.psi.KtProperty
 import me.kevinlot.lite.kotlin.psi.KtTypeAlias
 import me.kevinlot.lite.kotlin.psi.KtTypeParameter
-import me.kevinlot.lite.kotlin.lexer.KtLexer
-import me.kevinlot.lite.kotlin.lexer.KtTokens as T
-import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
 
 class KtBraceMatcher : LiteBraceMatcher(
     BracePair(T.LBRACE, T.RBRACE, true),

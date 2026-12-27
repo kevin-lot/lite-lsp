@@ -16,6 +16,7 @@ import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.RecursionGuard
+import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
 import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtDestructuringEntry
 import me.kevinlot.lite.kotlin.psi.KtElement
@@ -31,7 +32,6 @@ import me.kevinlot.lite.kotlin.psi.KtTypeParameter
 import me.kevinlot.lite.kotlin.resolve.KtFiles
 import me.kevinlot.lite.kotlin.resolve.KtJava
 import me.kevinlot.lite.kotlin.resolve.KtResolver
-import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
 
 /** Small type model: a class (Kotlin or Java) with arguments, a type parameter, or unknown. */
 sealed class KtTy {

@@ -15,6 +15,8 @@ import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.kotlin.KtFile
+import me.kevinlot.lite.kotlin.lexer.KtTokens as T
+import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
 import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtDestructuringEntry
 import me.kevinlot.lite.kotlin.psi.KtElement
@@ -32,8 +34,6 @@ import me.kevinlot.lite.kotlin.psi.KtTypeParameter
 import me.kevinlot.lite.kotlin.psi.compactPath
 import me.kevinlot.lite.kotlin.types.KtTy
 import me.kevinlot.lite.kotlin.types.KtTypes
-import me.kevinlot.lite.kotlin.lexer.KtTokens as T
-import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
 
 /** What a qualifier denotes: a package or a declaration whose nested/static members can be named. */
 sealed class Namespace {

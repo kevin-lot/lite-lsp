@@ -13,10 +13,10 @@ import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.core.localUseScope
 import me.kevinlot.lite.core.renameLeaf
 import me.kevinlot.lite.kotlin.KtFile
-import me.kevinlot.lite.kotlin.resolve.KtOverrideReference
-import me.kevinlot.lite.kotlin.resolve.KtSimpleNameReference
 import me.kevinlot.lite.kotlin.lexer.KtTokens as T
 import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
+import me.kevinlot.lite.kotlin.resolve.KtOverrideReference
+import me.kevinlot.lite.kotlin.resolve.KtSimpleNameReference
 
 private val SPACES_AND_BACKTICKS = Regex("[\\s`]")
 

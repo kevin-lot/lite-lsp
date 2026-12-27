@@ -2,6 +2,8 @@ package me.kevinlot.lite.kotlin.types
 
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import me.kevinlot.lite.kotlin.lexer.KtTokens as T
+import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
 import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtDestructuringEntry
 import me.kevinlot.lite.kotlin.psi.KtElement
@@ -12,8 +14,6 @@ import me.kevinlot.lite.kotlin.psi.KtObjectDeclaration
 import me.kevinlot.lite.kotlin.psi.KtParameter
 import me.kevinlot.lite.kotlin.psi.KtProperty
 import me.kevinlot.lite.kotlin.resolve.KtResolver
-import me.kevinlot.lite.kotlin.lexer.KtTokens as T
-import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
 
 /**
  * Smart casts: the type that an `is` check gives a stable value where it holds (`if`, `&&`, `||`, `when`, `require`, return). Not modelled:

@@ -175,10 +175,10 @@ class KtParser(
         return if (isGetter) b.rawLookup(after(next)) == T.RPAREN else isIn(after(next), SETTER_PARAMETER_STARTS)
     }
 
-    /** Whether the modifiers at the current token have `enum`. */
+    /** Whether the modifiers at the current token have `enum`, which can also be a name in an annotation. */
     private fun isEnum(): Boolean {
         val end = afterModifiers()
-        return generateSequence(here(), ::after)
+        return generateSequence(here()) { if (b.rawLookup(it) == T.AT) afterAnnotation(it) else after(it) }
             .takeWhile { it < end }
             .any { isWord(it, "enum") }
     }
@@ -198,16 +198,24 @@ class KtParser(
         m.done(E.PACKAGE_DIRECTIVE)
     }
 
-    /** `a.b.c` of an import or a package. */
+    /** `a.b.c` of an import or a package. A path that is not complete does not take the next line. */
     private fun path() {
         var m = mark()
-        name()
+        pathName()
         while (at(T.DOT) && la(1) != T.STAR) {
             advance()
-            name()
+            pathName()
             m = finish(m, E.DOT_QUALIFIED_EXPRESSION)
         }
         m.drop()
+    }
+
+    private fun pathName() {
+        if (onNewLine()) {
+            b.error("Name expected")
+            return
+        }
+        name()
     }
 
     /** `(val a: A)` or `private constructor(a: A)` */

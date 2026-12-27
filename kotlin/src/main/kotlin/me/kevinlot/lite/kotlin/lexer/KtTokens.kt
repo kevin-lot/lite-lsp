@@ -29,23 +29,21 @@ object KtTokens {
     val WHITE_SPACE: IElementType = TokenType.WHITE_SPACE
 
     private val HARD = (
-        "as as? break class continue do else false for fun if in !in interface is !is null object package return super this throw true "
-        + "try "
-        + "typealias typeof val var when while"
+        "as as? break class continue do else false for fun if in !in interface is !is null object package "
+        + "return super this throw true try typealias typeof val var when while"
     )
         .split(' ')
 
     private val MODIFIERS = (
-        "abstract actual annotation companion const crossinline data enum expect external final infix inline inner internal lateinit "
-        + "noinline "
-        + "open operator out override private protected public reified sealed suspend tailrec value vararg"
+        "abstract actual annotation companion const crossinline data enum expect external final infix inline "
+        + "inner internal lateinit noinline open operator out override private protected public reified sealed "
+        + "suspend tailrec value vararg"
     )
         .split(' ')
 
     private val SOFT = (
-        "all by catch constructor context contract delegate dynamic field file finally get import init param property receiver set "
-        + "setparam "
-        + "where"
+        "all by catch constructor context contract delegate dynamic field file finally get import init param "
+        + "property receiver set setparam where"
     )
         .split(' ')
 

@@ -180,6 +180,9 @@ abstract class KtTypeParser : LiteParser(
         return 0
     }
 
+    /** At the parameters `context(a: A)`. */
+    protected fun isContext(step: Int): Boolean = isWord(step, "context") && b.rawLookup(after(step)) == T.LPAREN
+
     protected fun isIn(
         step: Int,
         types: TokenSet,
@@ -341,9 +344,6 @@ abstract class KtTypeParser : LiteParser(
         val close = closing(step) ?: return false
         return !isTrivia(step - 1) || b.rawLookup(after(close)) != T.ARROW
     }
-
-    /** At the parameters `context(a: A)`. */
-    private fun isContext(step: Int): Boolean = isWord(step, "context") && b.rawLookup(after(step)) == T.LPAREN
 
     private fun isModifier(
         step: Int,
