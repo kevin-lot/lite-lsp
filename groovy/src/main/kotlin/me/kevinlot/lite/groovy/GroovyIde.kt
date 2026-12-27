@@ -20,23 +20,22 @@ import me.kevinlot.lite.core.LiteNamesValidator
 import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.core.color
 import me.kevinlot.lite.core.isA
-import me.kevinlot.lite.groovy.upstream.lexer.GroovyLexer
-import me.kevinlot.lite.groovy.upstream.lexer.GroovyTokenTypes
-import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
+import me.kevinlot.lite.groovy.GroovyElementTypes as E
+import me.kevinlot.lite.groovy.GroovyTokens as T
 
 class GroovyBraceMatcher : LiteBraceMatcher(
-    BracePair(G.T_LBRACE, G.T_RBRACE, true),
-    BracePair(G.T_LPAREN, G.T_RPAREN, false),
-    BracePair(G.T_LBRACK, G.T_RBRACK, false),
+    BracePair(T.LBRACE, T.RBRACE, true),
+    BracePair(T.LPAREN, T.RPAREN, false),
+    BracePair(T.LBRACK, T.RBRACK, false),
 )
 
 class GroovyCommenter : LiteCStyleCommenter()
 
 class GroovyFindUsagesProvider : LiteFindUsagesProvider(
     ::GroovyLexer,
-    TokenSet.create(G.IDENTIFIER),
-    GroovyParserDefinition.COMMENTS,
-    TokenSet.orSet(GroovyTokens.STRINGS, TokenSet.create(G.GSTRING_CONTENT)),
+    TokenSet.create(T.IDENT),
+    T.COMMENTS,
+    T.STRINGS,
 ) {
     override fun isDeclaration(element: PsiElement) = element is GroovyNamed || (element is GroovyNameRef && element.isBindingDefinition)
 
@@ -68,7 +67,10 @@ class GroovyHighlightingAnnotator : Annotator {
                 }
             }
             is GroovyType -> if (element.reference != null) holder.color(element.nameElement, GroovyColors.TYPE)
-            is GroovyNameRef -> if (element.isCallee) holder.color(element, GroovyColors.FUNCTION_CALL)
+            is GroovyNameRef -> if (element.isCallee && !element.isThis && !element.isSuper) holder.color(
+                element,
+                GroovyColors.FUNCTION_CALL,
+            )
             is GroovyMember -> {
                 val color = if (element.isCallee) GroovyColors.FUNCTION_CALL else GroovyColors.FIELD
                 holder.color(element.nameElement, color)
@@ -82,20 +84,20 @@ class GroovyHighlightingAnnotator : Annotator {
         holder: AnnotationHolder,
     ) {
         when (element.node.elementType) {
-            G.ANNOTATION -> holder.color(element, GroovyColors.ANNOTATION)
-            G.ARGUMENT_LABEL -> {
+            E.ANNOTATION -> holder.color(element, GroovyColors.ANNOTATION)
+            E.ARGUMENT_LABEL -> {
                 val label = element
                     .firstChild
-                    ?.takeIf { it.isA(G.IDENTIFIER) }
+                    ?.takeIf { it.isA(T.IDENT) }
                 holder.color(label, GroovyColors.LABEL)
             }
-            G.LABELED_STATEMENT -> holder.color(element.firstChild, GroovyColors.LABEL)
+            E.LABELED_STATEMENT -> holder.color(element.firstChild, GroovyColors.LABEL)
         }
     }
 }
 
 class GroovyNamesValidator : LiteNamesValidator(
-    GroovyTokens.KEYWORDS.types.map { it.toString() }.toSet(),
+    T.KEYWORDS.keys,
 )
 
 class GroovyRefactoringSupportProvider : LiteRefactoringSupport(
@@ -108,24 +110,21 @@ class GroovySyntaxHighlighter : SyntaxHighlighterBase() {
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
         val key = when (t) {
-            in GroovyTokens.KEYWORDS -> GroovyColors.KEYWORD
-            G.SL_COMMENT,
-            G.SH_COMMENT -> GroovyColors.LINE_COMMENT
-            G.ML_COMMENT -> GroovyColors.BLOCK_COMMENT
-            GroovyTokenTypes.mDOC_COMMENT -> GroovyColors.DOC_COMMENT
-            in GroovyTokens.STRINGS,
-            in GroovyTokens.GSTRING_PARTS,
-            GroovyTokenTypes.mREGEX_LITERAL,
-            GroovyTokenTypes.mDOLLAR_SLASH_REGEX_LITERAL -> GroovyColors.STRING
-            G.T_DOLLAR -> GroovyColors.INTERPOLATION
-            in GroovyTokens.NUMBERS -> GroovyColors.NUMBER
-            in GroovyTokens.OPERATORS -> GroovyColors.OPERATOR
-            G.T_LBRACE,
-            G.T_RBRACE -> GroovyColors.BRACES
-            G.T_LPAREN,
-            G.T_RPAREN -> GroovyColors.PARENS
-            G.T_LBRACK,
-            G.T_RBRACK -> GroovyColors.BRACKETS
+            T.BLOCK_COMMENT -> GroovyColors.BLOCK_COMMENT
+            T.DOC_COMMENT -> GroovyColors.DOC_COMMENT
+            T.DOLLAR -> GroovyColors.INTERPOLATION
+            T.LBRACE,
+            T.RBRACE -> GroovyColors.BRACES
+            T.LBRACK,
+            T.RBRACK -> GroovyColors.BRACKETS
+            T.LINE_COMMENT,
+            T.SHEBANG -> GroovyColors.LINE_COMMENT
+            T.LPAREN,
+            T.RPAREN -> GroovyColors.PARENS
+            T.NUMBER -> GroovyColors.NUMBER
+            in T.KEYWORD_SET -> GroovyColors.KEYWORD
+            in T.OPERATOR_SET -> GroovyColors.OPERATOR
+            in T.STRINGS -> GroovyColors.STRING
             else -> null
         }
         return pack(key)

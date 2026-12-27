@@ -304,6 +304,9 @@ class GroovyResolveTest : GroovyTestCase() {
     fun `qualified nested class`() = one("class A { static class <def>Builder { } }\ndef b = new A.<ref>Builder()")
 
     @Test
+    fun `resource used by the next one`() = one("try (def <def>r = open(); def s = <ref>r.next()) { s.read() }")
+
+    @Test
     fun `resource variable`() = one("try (def <def>r = open()) { <ref>r.read() }")
 
     @Test

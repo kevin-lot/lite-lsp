@@ -2,7 +2,6 @@ package me.kevinlot.lite.groovy
 
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.parses
-import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -293,6 +292,110 @@ class GroovyParserTest : GroovyTestCase() {
                 Hello ${'$'}{names.join(', ')}
             ""${'"'}
             return
+        """,
+        )
+    }
+
+    @Test
+    fun `reads calls without parentheses`() {
+        val calls = mapOf(
+            "a[0] b" to "a[0] b",
+            "a b\n{ c }" to "a b",
+            "a\n{ c }" to "a\n{ c }",
+            "a (b) -> b" to "a (b) -> b",
+            "a b -> b" to "a b -> b",
+            "return a 1" to "a 1",
+            "a b: 1, 'c': 2" to "a b: 1, 'c': 2",
+        )
+        calls.forEach { (code, call) ->
+            assertEquals(code, call, PsiTreeUtil.findChildOfType(parses("a.groovy", code), GroovyCall::class.java)?.text)
+        }
+        listOf("a [1]", "a\nb", "a - b", "a as B", "a\n[1]", "a in b").forEach {
+            assertNull(it, PsiTreeUtil.findChildOfType(parses("a.groovy", it), GroovyCall::class.java))
+        }
+    }
+
+    @Test
+    fun `reads casts and parentheses`() {
+        fun types(code: String) = PsiTreeUtil.findChildrenOfType(parses("a.groovy", code), GroovyType::class.java).map { it.text }
+        listOf("(A) b", "(A) [1]", "(A) { b }", "(A)(b)", "(a.b.A) b", "(A[]) b").forEach { assertTrue(it, types(it).isNotEmpty()) }
+        listOf("(a) + b", "(a) - b", "(a)(b)", "(a)\nb", "(a) in b", "(a)[0]", "(A).b").forEach { assertEmpty(it, types(it)) }
+    }
+
+    @Test
+    fun `reads contextual keywords as names`() {
+        parses(
+            "names.groovy",
+            """
+            def as = 1, in = 2, record = 3, trait = 4, var = 5, yield = 6
+            var x = 1
+            val y = 2
+            var (a, b) = [1, 2]
+            record = var + yield
+            var(1)
+            yield 1
+            record R<T>(int a, T b) implements I { R { a = 1 } }
+            sealed interface S permits A, B { }
+            non-sealed class A implements S { }
+            def k = switch (x) { case 1: yield 2; case 2, 3 -> { yield 3 }; default -> 4 }
+        """,
+        )
+    }
+
+    @Test
+    fun `reads declarations and expressions that look the same`() {
+        fun variables(code: String) = PsiTreeUtil.findChildrenOfType(parses("a.groovy", code), GroovyVariable::class.java).map { it.name }
+        mapOf(
+            "Foo bar" to listOf("bar"),
+            "Map<String, List<A>> bar" to listOf("bar"),
+            "a.b.Foo[] bar" to listOf("bar"),
+            "foo bar = 1" to listOf("bar"),
+            "foo bar" to emptyList(),
+            "a < b" to emptyList(),
+            "{ a, B b = c(1) -> b }" to listOf("a", "b"),
+            "x = { a\n b -> c }" to listOf("b"),
+            "x = { a.b }" to emptyList(),
+            "for (a in b) { }" to listOf("a"),
+            "for (int i = 0, j = 1; i < 1; i++) { }" to listOf("i", "j"),
+            "for (;;) { }" to emptyList(),
+            "try { } catch (A | B e) { }" to listOf("e"),
+        )
+            .forEach { (code, names) -> assertEquals(code, names, variables(code)) }
+    }
+
+    @Test
+    fun `reads question marks`() {
+        parses("a.groovy", "a ? [b] : c\na ?[b] : c\na ? [b].size() : c\na?[0]\na ?: b\na ? b : c ? d : e\na\n  ? b\n  : c\n")
+    }
+
+    @Test
+    fun `reads statements on more than one line`() {
+        parses(
+            "lines.groovy",
+            """
+            if (a)
+                b
+            else
+                c
+            if (a) b; else c
+            try { a }
+            catch (e) { b }
+            finally { c }
+            a = b
+                && c
+            a
+                .b()
+                ?.c { d }
+            a = (b
+                + c)
+            a = b \
+                + c
+            def m(
+                int a,
+                int b,
+            ) { }
+            assert a :
+                b
         """,
         )
     }
