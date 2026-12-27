@@ -4,7 +4,6 @@ import com.intellij.extapi.psi.ASTWrapperPsiElement
 import com.intellij.icons.AllIcons
 import com.intellij.lang.ASTNode
 import com.intellij.lang.Language
-import com.intellij.lexer.FlexAdapter
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.TextRange
@@ -36,14 +35,14 @@ import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.core.renameLeaf
 import me.kevinlot.lite.core.withIncluded
-import me.kevinlot.lite.proto.lexer._ProtoLexer
+import me.kevinlot.lite.proto.lexer.PbLexer
+import me.kevinlot.lite.proto.lexer.PbTokens as T
+import me.kevinlot.lite.proto.parser.PbElementTypes as E
 import me.kevinlot.lite.proto.parser.PbParser
-import me.kevinlot.lite.proto.parser.PbTypes as E
-import me.kevinlot.lite.proto.upstream.ProtoTokenTypes as T
 
 private val BLANK = Regex("\\s")
 
-private val IDENTIFIERS = TokenSet.create(T.IDENTIFIER_LITERAL)
+private val IDENTIFIERS = TokenSet.create(T.ID)
 
 enum class Kind {
     PACKAGE,
@@ -73,7 +72,7 @@ class PbDefinition(
 
     override fun getName(): String? = nameIdentifier?.text
 
-    override fun getNameIdentifier(): PsiElement? = node.findChildByType(T.IDENTIFIER_LITERAL)?.psi
+    override fun getNameIdentifier(): PsiElement? = node.findChildByType(T.ID)?.psi
 
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
 
@@ -120,18 +119,16 @@ class PbImportReference(
 }
 
 class PbParserDefinition : LiteParserDefinition(
-    comments = COMMENTS,
+    comments = T.COMMENTS,
     element = ::createElement,
     file = ::PbFile,
     fileNode = FILE,
-    lexer = { FlexAdapter(_ProtoLexer(null)) },
+    lexer = ::PbLexer,
     parser = ::PbParser,
-    strings = STRINGS,
+    strings = T.STRINGS,
 ) {
     companion object {
         val FILE = IFileElementType("LITE_PROTO_FILE", PbLanguage)
-        val COMMENTS: TokenSet = TokenSet.create(T.LINE_COMMENT, T.BLOCK_COMMENT)
-        val STRINGS: TokenSet = TokenSet.create(T.STRING_LITERAL)
         val DEFINITIONS = TokenSet.create(
             E.MESSAGE_DEFINITION,
             E.ENUM_DEFINITION,
@@ -142,7 +139,6 @@ class PbParserDefinition : LiteParserDefinition(
             E.MAP_FIELD,
             E.ENUM_VALUE,
             E.SERVICE_METHOD,
-            E.SERVICE_STREAM,
         )
 
         private fun createElement(node: ASTNode): PsiElement {
@@ -217,7 +213,7 @@ object PbResolver {
         .toSet()
     private val FIELDS = setOf(Kind.FIELD)
     private val ENUM_VALUES = TokenSet.create(E.ENUM_VALUE)
-    private val METHODS = TokenSet.create(E.SERVICE_METHOD, E.SERVICE_STREAM)
+    private val METHODS = TokenSet.create(E.SERVICE_METHOD)
     val SCALARS = setOf(
         "double",
         "float",

@@ -1,5 +1,6 @@
 package me.kevinlot.lite.shell
 
+import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.parses
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,7 +19,38 @@ class ShParserTest : ShTestCase() {
     }
 
     @Test
+    fun `a pattern is one word`() {
+        parses("[[ \$x = [nN0]* && \$y =~ ^([a-z]+)[(]$ ]]\nfor f in [0-9]* {a,b}; do rm a[1]; done\nshopt -s x; ls !(*.o) +([0-9])\n")
+    }
+
+    @Test
     fun `a word may hold any non-ASCII character`() = parses("icon=🚨\n(( n < 90 )) && icon=🔥\necho \"\$icon\" é\n")
+
+    /** Each line is an error, and hides nothing of the next command. */
+    @Test
+    fun `an error stays in its command`() {
+        listOf("if a; b; fi", "for ; do a; done", "f() ;", "a | ;", "a >", "[ a", "case x a) b;; esac", "a)", "fi", "}").forEach { code ->
+            val file = myFixture.configureByText("a.sh", "$code\nlast() { :; }\n")
+            assertTrue(code, PsiTreeUtil.hasErrorElements(file))
+            assertEquals(code, "last", PsiTreeUtil.findChildrenOfType(file, ShFunction::class.java).lastOrNull()?.name)
+        }
+    }
+
+    @Test
+    fun `deep brackets do not overflow the stack`() {
+        listOf("$(", "\"$(", "{ ", "( ", "((", "[[ ", "\${a:-", "if ", "a() ", "case a in b) ", "x=(", "$[", "<(", "time ").forEach { open ->
+            val file = myFixture.configureByText("a.sh", open.repeat(5_000))
+            assertEquals(open, 5_000 * open.length, file.textLength)
+        }
+    }
+
+    @Test
+    fun `glob qualifiers of zsh`() {
+        parses("for f in *.zsh(N) ~/x(.Om[1]); do a; done\nx=(*.zsh(N) ((a) b) c)\nls a(N)\nf( ) { :; }\n")
+    }
+
+    @Test
+    fun `keywords on their own lines`() = parses("case x\n  in\n  a) b;;\nesac\nfor f\nin a b\ndo c\ndone\nfor f do g; done\n")
 
     @Test
     fun `parses shell`() {
@@ -52,6 +84,17 @@ class ShParserTest : ShTestCase() {
         { echo a; echo b; } | sort
         lines=("${'$'}{(f)output}")
         echo done fi then
+        coproc NAME { cat; }
+        time { sleep 1; } 2>/dev/null
+        time -p { sleep 1; }
+        time -p sleep 1
+        (cat <<'EOF' && echo) | sort
+        it's "raw
+        EOF
+        A=1 B=2 [ -n x ] && ! grep ^ID= ~/x || exit
+        select f in a b; do break; done
+        while read -r x; do :; done < <(ls) > out
+        until false; do let i+=1 "j = 2"; done &
     """,
         )
     }

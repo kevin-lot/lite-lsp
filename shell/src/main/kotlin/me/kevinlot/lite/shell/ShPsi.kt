@@ -27,8 +27,8 @@ import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.core.renameLeaf
-import me.kevinlot.lite.shell.upstream.ShTokenTypes
-import me.kevinlot.lite.shell.upstream.ShTypes as T
+import me.kevinlot.lite.shell.ShElementTypes as E
+import me.kevinlot.lite.shell.ShTokens as T
 
 open class ShElement(
     node: ASTNode,
@@ -60,10 +60,10 @@ open class ShVarDecl(
     open val nameToken: PsiElement?
         get() {
             return when (node.elementType) {
-                T.ASSIGNMENT_COMMAND -> firstChild?.takeIf { it.isA(T.LITERAL) && ShCommands.assigns(this) }?.soleToken(T.WORD)
-                T.ASSIGNMENT_EXPRESSION -> firstChild?.takeIf { it.isA(T.LITERAL_EXPRESSION) }?.soleToken(T.WORD)
-                T.FOR_CLAUSE,
-                T.SELECT_COMMAND -> child(T.WORD)
+                E.ASSIGNMENT_COMMAND -> firstChild?.takeIf { it.isA(E.LITERAL) && ShCommands.assigns(this) }?.soleToken(T.WORD)
+                E.ASSIGNMENT_EXPRESSION -> firstChild?.takeIf { it.isA(E.LITERAL_EXPRESSION) }?.soleToken(T.WORD)
+                E.FOR_CLAUSE,
+                E.SELECT_COMMAND -> child(T.WORD)
                 else -> null
             }?.takeIf { ShPsi.startsName(it.text) }
         }
@@ -74,7 +74,7 @@ open class ShVarDecl(
             val command = ShCommands.enclosingCommand(this) ?: return null
             val commandName = ShCommands.name(command)
             if (commandName !in LOCAL_BUILTINS) return null
-            if (command.children.any { it.isA(T.LITERAL) && it.text == "-g" }) return null
+            if (command.children.any { it.isA(E.LITERAL) && it.text == "-g" }) return null
             return PsiTreeUtil.getParentOfType(this, ShFunction::class.java)
         }
 
@@ -149,50 +149,35 @@ class ShFunctionReference(
     }
 }
 
-/** `<<EOF … EOF`: the `$NAME` and `${NAME}` of its body, unless the marker is quoted (`<<'EOF'`, `<<\EOF`). */
+/** The body of a heredoc, with its `$NAME` and `${NAME}`, unless the marker is quoted (`<<'EOF'`, `<<\EOF`). */
 class ShHeredoc(
     node: ASTNode,
 ) : ShElement(
     node,
 ) {
     private companion object {
-        /** A marker quoted in any way (`'EOF'`, `"EOF"`, `\EOF`) keeps the body literal. */
-        const val QUOTES = "'\"\\"
-
         val VAR = Regex("""(?<!\\)\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}?|([A-Za-z_][A-Za-z0-9_]*))""")
     }
 
     /** Where the body expands a variable (`$NAME`, `${NAME}`, from the `$` to the brace that closes it), for its colors. */
     fun expansions(): List<TextRange> {
-        return variables().map { (line, m) -> TextRange(m.range.first, m.range.last + 1).shiftRight(line.textRange.startOffset) }
+        val body = child(T.HEREDOC_CONTENT) ?: return emptyList()
+        return variables(body).map { TextRange(it.range.first, it.range.last + 1).shiftRight(body.textRange.startOffset) }
     }
 
     override fun getReference(): PsiReference? = references.firstOrNull()
 
     override fun getReferences(): Array<PsiReference> {
-        return variables()
-            .map { (line, m) ->
+        val body = child(T.HEREDOC_CONTENT) ?: return emptyArray()
+        return variables(body)
+            .map { m ->
                 val name = m.groups[1] ?: m.groups[2] ?: error("the name is in no group of ${m.value}")
-                ShVarReference(this, line, TextRange(name.range.first, name.range.last + 1))
+                ShVarReference(this, body, TextRange(name.range.first, name.range.last + 1))
             }
             .toTypedArray()
     }
 
-    /** Each `$NAME` / `${NAME}` of the body with the line holding it; none when the marker is quoted. */
-    private fun variables(): List<Expansion> {
-        val marker = child(T.HEREDOC_MARKER_START)?.text ?: return emptyList()
-        if (marker.any { it in QUOTES }) return emptyList()
-        return generateSequence(firstChild) { it.nextSibling }
-            .filter { it.isA(T.HEREDOC_CONTENT) }
-            .flatMap { line -> VAR.findAll(line.text).map { Expansion(line, it) } }
-            .toList()
-    }
-
-    /** The [variable] that the [line] of the body expands. */
-    private data class Expansion(
-        val line: PsiElement,
-        val variable: MatchResult,
-    )
+    private fun variables(body: PsiElement): List<MatchResult> = VAR.findAll(body.text).toList()
 }
 
 /** `source lib.sh`, `. "$(dirname "$0")/lib.sh"`. */
@@ -203,10 +188,7 @@ class ShInclude(
 ) {
     /** The path argument. */
     val path: PsiElement?
-        get() {
-            val directive = child(T.INCLUDE_DIRECTIVE)
-            return PsiTreeUtil.skipWhitespacesForward(directive)
-        }
+        get() = child(E.INCLUDE_PATH)
 
     /** The literal tail of the path: what follows the last expansion (`$DIR/lib.sh` → `lib.sh` next to the script). */
     val relativePath: LinkPath?
@@ -219,17 +201,16 @@ class ShInclude(
                 when (e.node.elementType) {
                     T.WORD,
                     T.STRING_CONTENT,
-                    T.INT -> sb.append(e.text)
+                    T.NUMBER -> sb.append(e.text)
                     T.RAW_STRING -> {
                         val unquoted = e
                             .text
                             .trim('\'')
                         sb.append(unquoted)
                     }
-                    T.VARIABLE,
-                    T.SHELL_PARAMETER_EXPANSION,
-                    T.SUBSHELL_COMMAND,
-                    T.COMMAND_SUBSTITUTION_COMMAND -> {
+                    E.VARIABLE,
+                    E.PARAMETER_EXPANSION,
+                    E.SUBSTITUTION -> {
                         dynamic = true
                         sb.clear()
                     }
@@ -257,9 +238,8 @@ class ShLiteral(
     /** The word naming a command: `greet` in `greet a b` and `LANG=C greet`. */
     val commandToken: PsiElement?
         get() {
-            val named = parent.isA(T.GENERIC_COMMAND_DIRECTIVE) || (parent.isA(T.SIMPLE_COMMAND) && ShCommands.nameElement(parent) === this)
-            // `-S` in `[[ ! -S f ]]` is read as a command: an option is never a function
-            return if (named) soleToken(T.WORD)?.takeUnless { it.text.startsWith("-") } else null
+            val named = parent.isA(E.SIMPLE_COMMAND) && ShCommands.nameElement(parent) === this
+            return if (named) soleToken(T.WORD) else null
         }
 
     override val nameToken: PsiElement?
@@ -354,7 +334,7 @@ class ShVarRef(
     override fun getReference(): PsiReference? {
         val t = token ?: return null
         // the variable set by `(( x = … ))` is that declaration's own name
-        if (parent.isA(T.ASSIGNMENT_EXPRESSION) && parent.firstChild === this) return null
+        if (parent.isA(E.ASSIGNMENT_EXPRESSION) && parent.firstChild === this) return null
         val start = if (t.isA(T.VAR)) 1 else 0
         val varName = t
             .text
@@ -416,14 +396,13 @@ object ShCommands {
         val name = nameElement.text
         if (name != "getopts" && name != "printf" && name !in NAME_BUILTINS) return false
         if (adjacent(literal.nextSibling)) return false // `x$y`: one word, not a name
-        val commandWord = if (nameElement.parent === command) nameElement else nameElement.parent
         val before = generateSequence(literal.prevSibling) { it.prevSibling }
-            .takeWhile { it !== commandWord }
+            .takeWhile { it !== nameElement }
             .filter { it !is PsiWhiteSpace }
             .toList()
         val option = before
             .firstOrNull()
-            ?.takeIf { it.isA(T.LITERAL) && it.text.startsWith("-") }
+            ?.takeIf { it.isA(E.LITERAL) && it.text.startsWith("-") }
             ?.text
         return when (name) {
             "getopts" -> before.isNotEmpty()
@@ -432,20 +411,15 @@ object ShCommands {
         }
     }
 
-    /** The simple command [e] is an argument of (directly, or as `NAME=…` of `local NAME=…`). */
-    fun enclosingCommand(e: PsiElement): PsiElement? {
-        var p = e.parent
-        if (p.isA(T.SIMPLE_COMMAND_ELEMENT)) p = p.parent
-        return p?.takeIf { it.isA(T.SIMPLE_COMMAND) }
-    }
+    /** The simple command that has [e] as an argument, or as an assignment (`NAME=…` of `local NAME=…`). */
+    fun enclosingCommand(e: PsiElement): PsiElement? = e.parent?.takeIf { it.isA(E.SIMPLE_COMMAND) }
 
     fun name(command: PsiElement): String? = nameElement(command)?.text
 
     /** The word naming [command], after its assignments: `local` in `local x=1`, `read` in `IFS=, read a`. */
     fun nameElement(command: PsiElement): PsiElement? {
-        val first = command.firstChild ?: return null
-        if (first.isA(T.GENERIC_COMMAND_DIRECTIVE)) return first.firstChild
-        return generateSequence(first) { it.nextSibling }.firstOrNull { it.isA(T.LITERAL) }
+        return generateSequence(command.firstChild) { it.nextSibling }
+            .firstOrNull { it !is PsiWhiteSpace && !it.isA(E.ASSIGNMENT_COMMAND) && !it.isA(E.REDIRECTION) }
     }
 
     /** [next] continues the previous word (no blank between them). */
@@ -467,17 +441,17 @@ object ShPsi {
 
     fun create(node: ASTNode): PsiElement {
         return when (node.elementType) {
-            T.FUNCTION_DEFINITION -> ShFunction(node)
-            T.ASSIGNMENT_COMMAND,
-            T.ASSIGNMENT_EXPRESSION,
-            T.FOR_CLAUSE,
-            T.SELECT_COMMAND -> ShVarDecl(node)
-            T.LITERAL -> ShLiteral(node)
-            T.SHELL_PARAMETER_EXPANSION -> ShParamExpansion(node)
-            T.VARIABLE,
-            T.LITERAL_EXPRESSION -> ShVarRef(node)
-            T.INCLUDE_COMMAND -> ShInclude(node)
-            T.HEREDOC -> ShHeredoc(node)
+            E.FUNCTION_DEFINITION -> ShFunction(node)
+            E.ASSIGNMENT_COMMAND,
+            E.ASSIGNMENT_EXPRESSION,
+            E.FOR_CLAUSE,
+            E.SELECT_COMMAND -> ShVarDecl(node)
+            E.LITERAL -> ShLiteral(node)
+            E.PARAMETER_EXPANSION -> ShParamExpansion(node)
+            E.VARIABLE,
+            E.LITERAL_EXPRESSION -> ShVarRef(node)
+            E.INCLUDE_COMMAND -> ShInclude(node)
+            E.HEREDOC -> ShHeredoc(node)
             else -> ShElement(node)
         }
     }
@@ -610,13 +584,6 @@ object ShResolver {
             }
         }
     }
-}
-
-/** Token sets of the imported lexer, as Lite reads them. */
-object ShTokenSets {
-    val KEYWORDS: TokenSet = TokenSet.orSet(ShTokenTypes.HUMAN_READABLE_KEYWORDS, TokenSet.create(T.LET, T.EVAL))
-    val STRINGS: TokenSet = TokenSet.create(T.STRING_CONTENT, T.RAW_STRING, T.HEREDOC_CONTENT)
-    val NAMES: TokenSet = TokenSet.create(T.WORD, T.VAR)
 }
 
 private fun PsiElement.child(type: IElementType): PsiElement? = node.findChildByType(type)?.psi

@@ -10,6 +10,18 @@ import org.junit.runners.JUnit4
 /** A hostile script must not freeze the IDE: each test fails while its flaw is there. */
 @RunWith(JUnit4::class)
 class ShSecurityTest : ShTestCase() {
+    /** The lexer looks ahead for the end of these brackets: not to the end of the file each time. */
+    @Test
+    fun `brackets that are not closed parse in linear time`() {
+        listOf("((", "a[", "\${a/'", "[[ a =~ [", "$((", "case a in b) ", "a) ", "<<a ").forEach { open ->
+            LinearTime(20_000, from = 5_000) { open.repeat(it) }.check(::parseTime)
+        }
+        listOf("[", "[:").forEach { open ->
+            LinearTime(20_000, from = 5_000) { "[[ a =~ " + open.repeat(it) + "'" }.check(::parseTime)
+        }
+        LinearTime(20_000, from = 5_000) { "case a in b) ".repeat(it) + ")".repeat(it) }.check(::parseTime)
+    }
+
     /** The parser must not read a command again for each `{`: the time would double every few braces. */
     @Test
     fun `nested braces parse in linear time`() {
