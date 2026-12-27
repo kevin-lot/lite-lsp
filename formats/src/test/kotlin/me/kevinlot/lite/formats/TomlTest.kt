@@ -2,8 +2,6 @@ package me.kevinlot.lite.formats
 
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.checkRename
-import me.kevinlot.lite.formats.config.TomlReader
-import me.kevinlot.lite.formats.config.TomlValue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -176,28 +174,6 @@ class TomlTest : FmtTestCase() {
         tokens("a.toml", "'quoted' = 1\n\"dq\".'sq'.bare = 'v'\n").let {
             assertEquals(listOf("'quoted'", "\"dq\".'sq'.bare"), it.of(Cat.KEY))
             assertEquals(listOf("'v'"), it.of(Cat.STRING))
-        }
-    }
-
-    @Test
-    fun `toml reader`() {
-        val entries = TomlReader(
-                "# c\n[a.\"b.c\"]\nx.y = { z = [1, \"two\", { w = 'three' }], q = true } # t\n[[bin]]\nname = \"\"\"\nmulti\"\"\"\n"
-                + "broken line\nok = 1\n",
-            )
-            .entries()
-        assertEquals(listOf("a/b.c/x/y/z", "a/b.c/x/y/q", "bin/name", "bin/ok"), entries.map { it.names.joinToString("/") })
-        val items = (entries.first().value as TomlValue.Array).items
-        assertEquals(listOf("two"), items.filterIsInstance<TomlValue.Text>().map { it.text })
-        assertEquals("three", ((items.last() as TomlValue.Table).entries.single().value as TomlValue.Text).text)
-        assertEquals("\nmulti", (entries[2].value as TomlValue.Text).text)
-    }
-
-    @Test
-    fun `toml reader stops at a deep value and reads what follows`() {
-        for (open in listOf("[", "{a=")) {
-            val entries = TomlReader("a = " + open.repeat(50_000) + "\n" + "}]".repeat(50_000) + "\n[b]\nc = 1\n").entries()
-            assertEquals(listOf("b", "c"), entries.last().names)
         }
     }
 

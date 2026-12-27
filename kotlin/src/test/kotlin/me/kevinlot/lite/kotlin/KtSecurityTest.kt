@@ -4,11 +4,11 @@ import com.intellij.openapi.util.io.FileUtil
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
-import me.kevinlot.lite.kotlin.gradle.Coordinates
+import me.kevinlot.lite.core.Coordinates
+import me.kevinlot.lite.core.MavenArtifact
+import me.kevinlot.lite.core.MavenGroup
+import me.kevinlot.lite.core.MavenVersion
 import me.kevinlot.lite.kotlin.gradle.GradleProjects
-import me.kevinlot.lite.kotlin.gradle.MavenArtifact
-import me.kevinlot.lite.kotlin.gradle.MavenGroup
-import me.kevinlot.lite.kotlin.gradle.MavenVersion
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4

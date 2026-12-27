@@ -1,8 +1,17 @@
-package me.kevinlot.lite.formats.config
+package me.kevinlot.lite.core
 
 import com.intellij.openapi.util.TextRange
 
-internal sealed class TomlValue {
+sealed class TomlValue {
+    /** The text of the value, or the texts of an array, also those of its arrays. */
+    fun texts(): List<Text> {
+        return when (this) {
+            is Array -> items.flatMap { it.texts() }
+            is Text -> listOf(this)
+            else -> emptyList()
+        }
+    }
+
     class Array(
         val items: List<TomlValue>,
     ) : TomlValue()
@@ -22,13 +31,13 @@ internal sealed class TomlValue {
 }
 
 /** A key of a path (`a."b.c"` has two), without its quotes. */
-internal data class TomlKey(
+data class TomlKey(
     val name: String,
     val range: TextRange,
 )
 
 /** A value with its path: the whole one (table header, dotted key and inline tables) out of the reader, that of the key in a table. */
-internal class TomlEntry(
+class TomlEntry(
     val path: List<TomlKey>,
     val value: TomlValue,
 ) {
@@ -36,7 +45,7 @@ internal class TomlEntry(
 }
 
 /** Reads the tables and keys of a TOML text; what it cannot read is skipped up to the end of the line. */
-internal class TomlReader(
+class TomlReader(
     private val text: CharSequence,
 ) {
     private companion object {

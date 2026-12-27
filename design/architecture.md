@@ -77,6 +77,9 @@ nobody reads.
 - `LiteFiles` reads a file, with a size limit, and follows its links.
 - `LiteText` reads a JSON object, an address or a `%` escape.
 
+`TomlReader` reads a TOML text, and skips what it cannot read. `VersionCatalog`, on this reader, is the only code that
+knows a Gradle version catalog: `formats` takes the links from it, and `kotlin` the accessors and the jars.
+
 ## Terminal keys
 
 `terminal` takes a key from the event queue of the IDE, before the actions of the keymap, while a terminal has the focus.

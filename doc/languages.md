@@ -690,7 +690,8 @@ Click, rename and Find Usages only where names point to each other.
   items of a `[bundles]` list → the library. From a build script, see [Kotlin](#kotlin).
 - **Rename / Usages**: a renamed workspace dependency, feature or version renames its uses, in the crates of the workspace too.
 - **Limits**: features of another crate (`features = ["derive"]`, the `f` of `"a/f"`), glob members (`crates/*`),
-  `[patch]` and `[lints]` tables, a catalog declared in `settings.gradle(.kts)` under another name or path.
+  `[patch]` and `[lints]` tables, a catalog declared in `settings.gradle(.kts)` under another name or path, the jar of a
+  library with a rich version (`strictly`, `prefer`).
 
 ### Terraform and Terragrunt
 
