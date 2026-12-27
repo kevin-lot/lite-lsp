@@ -27,8 +27,8 @@ object LiteCorpus {
     val show: CorpusShow
         get() {
             return when (System.getenv("LITE_SHOW")) {
-                null -> CorpusShow.NONE
                 "all" -> CorpusShow.ALL
+                null -> CorpusShow.NONE
                 else -> CorpusShow.SAMPLE
             }
         }

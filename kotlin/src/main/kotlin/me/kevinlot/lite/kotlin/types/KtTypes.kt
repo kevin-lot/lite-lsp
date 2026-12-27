@@ -428,13 +428,26 @@ object KtTypes {
 
     private fun infer(e: PsiElement): KtTy {
         return when (e.node.elementType) {
-            N.REFERENCE_EXPRESSION -> {
-                val target = KtResolver
-                    .resolve(e as KtNameReferenceExpression)
-                    .firstOrNull()
-                KtSmartCasts.castOf(e, target) ?: valueType(target, receiverSubst(e))
+            N.ARRAY_ACCESS_EXPRESSION -> {
+                val container = e
+                    .children
+                    .firstOrNull { it is KtElement }
+                val containerType = inferType(container)
+                indexedType(containerType)
             }
+            N.BINARY_WITH_TYPE -> {
+                val type = (e as KtElement).child(N.TYPE_REFERENCE)
+                typeOf(type)
+            }
+            N.BLOCK -> {
+                val last = e
+                    .children
+                    .lastOrNull { it is KtElement && it !is KtNamedDeclaration }
+                inferType(last)
+            }
+            N.BOOLEAN_CONSTANT -> builtin(e, "Boolean")
             N.CALL_EXPRESSION -> callType(e as KtElement)
+            N.CHARACTER_CONSTANT -> builtin(e, "Char")
             N.DOT_QUALIFIED_EXPRESSION,
             N.SAFE_ACCESS_EXPRESSION -> {
                 val selector = e
@@ -442,6 +455,18 @@ object KtTypes {
                     .lastOrNull()
                 inferType(selector)
             }
+            N.FLOAT_CONSTANT -> {
+                val name = if (e.text.endsWith('f') || e.text.endsWith('F')) "Float" else "Double"
+                builtin(e, name)
+            }
+            N.IF -> {
+                val then = (e as KtElement)
+                    .child(N.THEN)
+                    ?.children
+                    ?.firstOrNull()
+                inferType(then)
+            }
+            N.INTEGER_CONSTANT -> integerType(e)
             N.PARENTHESIZED,
             N.ANNOTATED_EXPRESSION,
             N.LABELED_EXPRESSION -> {
@@ -456,25 +481,17 @@ object KtTypes {
                     .firstOrNull { it is KtElement }
                 inferType(operand)
             }
-            N.BINARY_WITH_TYPE -> {
-                val type = (e as KtElement).child(N.TYPE_REFERENCE)
-                typeOf(type)
+            N.REFERENCE_EXPRESSION -> {
+                val target = KtResolver
+                    .resolve(e as KtNameReferenceExpression)
+                    .firstOrNull()
+                KtSmartCasts.castOf(e, target) ?: valueType(target, receiverSubst(e))
             }
-            N.THIS_EXPRESSION -> thisType(e)
             N.STRING_TEMPLATE -> builtin(e, "String")
-            N.INTEGER_CONSTANT -> integerType(e)
-            N.FLOAT_CONSTANT -> {
-                val name = if (e.text.endsWith('f') || e.text.endsWith('F')) "Float" else "Double"
-                builtin(e, name)
-            }
-            N.BOOLEAN_CONSTANT -> builtin(e, "Boolean")
-            N.CHARACTER_CONSTANT -> builtin(e, "Char")
-            N.IF -> {
-                val then = (e as KtElement)
-                    .child(N.THEN)
-                    ?.children
-                    ?.firstOrNull()
-                inferType(then)
+            N.THIS_EXPRESSION -> thisType(e)
+            N.TRY -> {
+                val block = (e as KtElement).child(N.BLOCK)
+                inferType(block)
             }
             N.WHEN -> {
                 val branch = (e as KtElement)
@@ -482,23 +499,6 @@ object KtTypes {
                     ?.children
                     ?.lastOrNull { it is KtElement }
                 inferType(branch)
-            }
-            N.TRY -> {
-                val block = (e as KtElement).child(N.BLOCK)
-                inferType(block)
-            }
-            N.BLOCK -> {
-                val last = e
-                    .children
-                    .lastOrNull { it is KtElement && it !is KtNamedDeclaration }
-                inferType(last)
-            }
-            N.ARRAY_ACCESS_EXPRESSION -> {
-                val container = e
-                    .children
-                    .firstOrNull { it is KtElement }
-                val containerType = inferType(container)
-                indexedType(containerType)
             }
             else -> KtTy.Unknown
         }

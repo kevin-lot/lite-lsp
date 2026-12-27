@@ -202,17 +202,17 @@ object LiteModuleRoots {
         kind: RootKind,
     ) {
         when (kind) {
-            RootKind.SOURCE -> entry.addSourceFolder(dir, false)
-            RootKind.TEST -> entry.addSourceFolder(dir, true)
-            RootKind.RESOURCE -> entry.addSourceFolder(dir, JavaResourceRootType.RESOURCE)
-            RootKind.TEST_RESOURCE -> entry.addSourceFolder(dir, JavaResourceRootType.TEST_RESOURCE)
+            RootKind.EXCLUDED -> entry.addExcludeFolder(dir)
             RootKind.GENERATED -> {
                 val generated = JpsJavaExtensionService
                     .getInstance()
                     .createSourceRootProperties("", true)
                 entry.addSourceFolder(dir, JavaSourceRootType.SOURCE, generated)
             }
-            RootKind.EXCLUDED -> entry.addExcludeFolder(dir)
+            RootKind.RESOURCE -> entry.addSourceFolder(dir, JavaResourceRootType.RESOURCE)
+            RootKind.SOURCE -> entry.addSourceFolder(dir, false)
+            RootKind.TEST -> entry.addSourceFolder(dir, true)
+            RootKind.TEST_RESOURCE -> entry.addSourceFolder(dir, JavaResourceRootType.TEST_RESOURCE)
         }
     }
 

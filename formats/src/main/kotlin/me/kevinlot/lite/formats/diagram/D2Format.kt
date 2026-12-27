@@ -241,12 +241,19 @@ object D2 : Format(
                 .forEach { names.refs += Ref(it.nameRange, listOf(LinkKey("class:${it.name.trim()}"))) }
         }
         return when (frame.kind) {
-            Kind.IGNORED -> Frame(Kind.IGNORED, frame.path)
             Kind.CLASSES -> {
                 first
                     .firstOrNull()
                     ?.let { names.write(it.nameRange, LinkKey("class:${it.name}")) }
                 Frame(Kind.IGNORED, frame.path)
+            }
+            Kind.IGNORED -> Frame(Kind.IGNORED, frame.path)
+            Kind.SHAPES -> {
+                val opened = paths.map { shapes(it, value, frame, names) }
+                opened
+                    .singleOrNull()
+                    ?.takeUnless { edge }
+                    ?: Frame(Kind.IGNORED, frame.path)
             }
             Kind.VARIABLES -> {
                 val path = frame.path + first.map { it.name }
@@ -255,13 +262,6 @@ object D2 : Format(
                     ?.takeIf { "d2-config" !in path }
                     ?.let { names.write(it.nameRange, LinkKey("var:${path.joinToString(".")}")) }
                 Frame(Kind.VARIABLES.takeUnless { "d2-config" in path } ?: Kind.IGNORED, path)
-            }
-            Kind.SHAPES -> {
-                val opened = paths.map { shapes(it, value, frame, names) }
-                opened
-                    .singleOrNull()
-                    ?.takeUnless { edge }
-                    ?: Frame(Kind.IGNORED, frame.path)
             }
         }
     }

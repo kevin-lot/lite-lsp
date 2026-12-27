@@ -63,14 +63,14 @@ class MdHighlightingAnnotator : Annotator {
         holder: AnnotationHolder,
     ) {
         when (element.node.elementType) {
+            E.EMPHASIS -> style(holder, element, ITALIC)
             E.HEADER -> {
                 holder.color(element, MdColors.HEADER)
                 style(holder, element, BOLD)
             }
-            E.STRONG -> style(holder, element, BOLD)
-            E.EMPHASIS -> style(holder, element, ITALIC)
-            E.STRIKE -> style(holder, element, STRUCK)
             E.LINK -> element.node.getChildren(LINK_TEXTS).forEach { holder.color(it.psi, MdColors.LINK_TEXT) }
+            E.STRIKE -> style(holder, element, STRUCK)
+            E.STRONG -> style(holder, element, BOLD)
         }
     }
 
@@ -103,8 +103,20 @@ class MdSyntaxHighlighter : SyntaxHighlighterBase() {
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
         val key = when (t) {
+            T.CODE_SPAN,
+            T.CODE_TEXT -> MdColors.CODE
+            T.FENCE_START,
+            T.FENCE_END,
+            T.FENCE_INFO -> MdColors.FENCE
+            T.FRONT_MATTER -> MdColors.FRONT_MATTER
             T.HEADER_MARKER,
             T.SETEXT_MARKER -> MdColors.HEADER
+            T.HTML -> MdColors.HTML
+            T.HTML_COMMENT -> MdColors.COMMENT
+            T.LINK_DEST,
+            T.AUTOLINK,
+            T.URL -> MdColors.LINK_DEST
+            T.LINK_LABEL -> MdColors.LABEL
             T.QUOTE_MARKER,
             T.LIST_MARKER,
             T.CHECKBOX,
@@ -113,18 +125,6 @@ class MdSyntaxHighlighter : SyntaxHighlighterBase() {
             T.STRONG,
             T.STRIKE,
             T.PIPE -> MdColors.MARKER
-            T.CODE_SPAN,
-            T.CODE_TEXT -> MdColors.CODE
-            T.FENCE_START,
-            T.FENCE_END,
-            T.FENCE_INFO -> MdColors.FENCE
-            T.LINK_DEST,
-            T.AUTOLINK,
-            T.URL -> MdColors.LINK_DEST
-            T.LINK_LABEL -> MdColors.LABEL
-            T.HTML -> MdColors.HTML
-            T.HTML_COMMENT -> MdColors.COMMENT
-            T.FRONT_MATTER -> MdColors.FRONT_MATTER
             else -> null
         }
         return pack(key)

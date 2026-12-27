@@ -10,15 +10,21 @@ import org.junit.runners.JUnit4
 @RunWith(JUnit4::class)
 class ShLexerTest : ShTestCase() {
     @Test
-    fun `a keyword is one only where a command starts`() {
-        assertEquals("IF_KEYWORD WORD WORD WORD SEPARATOR THEN_KEYWORD WORD WORD SEPARATOR FI_KEYWORD", types("if a if then; then b done; fi"))
-        assertEquals("FOR_KEYWORD WORD IN_KEYWORD WORD WORD SEPARATOR DO_KEYWORD WORD WORD SEPARATOR DONE_KEYWORD", types("for in in in do; do a in; done"))
-    }
-
-    @Test
     fun `a comment ends where its command ends`() {
         assertEquals("LET_KEYWORD WORD ARITHMETIC_OPERATOR COMMENT WORD", types("let i++ # don't\nb").replace(" LINEFEED", ""))
         assertEquals("WORD ASSIGN OPEN_BACKQUOTE WORD COMMENT closing ` SEPARATOR WORD", types("x=`a # b\\`c`; d"))
+    }
+
+    @Test
+    fun `a keyword is one only where a command starts`() {
+        assertEquals(
+            "IF_KEYWORD WORD WORD WORD SEPARATOR THEN_KEYWORD WORD WORD SEPARATOR FI_KEYWORD",
+            types("if a if then; then b done; fi"),
+        )
+        assertEquals(
+            "FOR_KEYWORD WORD IN_KEYWORD WORD WORD SEPARATOR DO_KEYWORD WORD WORD SEPARATOR DONE_KEYWORD",
+            types("for in in in do; do a in; done"),
+        )
     }
 
     @Test

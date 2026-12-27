@@ -23,19 +23,19 @@ class RsFindUsagesProvider : LiteFindUsagesProvider(
 
     override fun kindOf(element: PsiElement): String {
         return when (element.elementType) {
-            T.FUNCTION -> "function"
-            T.STRUCT_ITEM -> "struct"
+            T.CONSTANT -> "constant"
             T.ENUM_ITEM -> "enum"
             T.ENUM_VARIANT -> "variant"
-            T.TRAIT_ITEM -> "trait"
-            T.TYPE_ALIAS -> "type alias"
-            T.CONSTANT -> "constant"
-            T.NAMED_FIELD_DECL -> "field"
+            T.FUNCTION -> "function"
+            T.MACRO -> "macro"
             T.MOD_ITEM,
             T.MOD_DECL_ITEM -> "module"
+            T.NAMED_FIELD_DECL -> "field"
             T.PAT_BINDING -> "binding"
+            T.STRUCT_ITEM -> "struct"
+            T.TRAIT_ITEM -> "trait"
+            T.TYPE_ALIAS -> "type alias"
             T.TYPE_PARAMETER -> "type parameter"
-            T.MACRO -> "macro"
             else -> "item"
         }
     }

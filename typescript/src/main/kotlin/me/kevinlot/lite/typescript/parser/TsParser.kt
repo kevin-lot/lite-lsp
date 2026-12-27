@@ -764,14 +764,14 @@ open class TsParser(
         if (t != T.IDENTIFIER) return false
         val next = la(1)
         return when (b.tokenText) {
+            "abstract" -> next == T.kw("class")
             "async" -> next == T.kw("function") && !lineEndsAfter(0)
+            "declare" -> !lineEndsAfter(0) && (next in DECLARE_KEYWORDS || (next == T.IDENTIFIER && laText(1) in DECLARE_SOFT))
+            "global" -> next == T.LBRACE
             "interface",
             "type" -> next == T.IDENTIFIER && !lineEndsAfter(0)
             "namespace",
             "module" -> (next == T.IDENTIFIER || next == T.STRING) && !lineEndsAfter(0)
-            "abstract" -> next == T.kw("class")
-            "global" -> next == T.LBRACE
-            "declare" -> !lineEndsAfter(0) && (next in DECLARE_KEYWORDS || (next == T.IDENTIFIER && laText(1) in DECLARE_SOFT))
             else -> false
         }
     }
@@ -1900,7 +1900,6 @@ open class TsParser(
             200,
         ) { i, t ->
             when (t) {
-                T.LT -> angles++
                 T.GT -> {
                     angles--
                     if (angles == 0 && nest == 0) return i
@@ -1908,6 +1907,7 @@ open class TsParser(
                 T.LPAR,
                 T.LBRACKET,
                 T.LBRACE -> nest++
+                T.LT -> angles++
                 T.RPAR,
                 T.RBRACKET,
                 T.RBRACE -> {

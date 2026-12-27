@@ -105,6 +105,14 @@ object PyResolver {
     ): PyTy {
         a ?: return PyTy.Unknown
         return when (a.node.elementType) {
+            E.BINARY_EXPRESSION -> {
+                a
+                    .children
+                    .filter { it is PyElement && it.text != "None" }
+                    .map { annotationType(it, ctx) }
+                    .firstOrNull { it != PyTy.Unknown }
+                    ?: PyTy.Unknown
+            }
             E.REFERENCE_EXPRESSION -> {
                 when (val r = resolve(a as PyReferenceExpr).firstOrNull()) {
                     is PyClass -> PyTy.Inst(r)
@@ -136,14 +144,6 @@ object PyResolver {
                     }
                     else -> annotationType(a.firstChild, ctx)
                 }
-            }
-            E.BINARY_EXPRESSION -> {
-                a
-                    .children
-                    .filter { it is PyElement && it.text != "None" }
-                    .map { annotationType(it, ctx) }
-                    .firstOrNull { it != PyTy.Unknown }
-                    ?: PyTy.Unknown
             }
             else -> PyTy.Unknown
         }
@@ -420,22 +420,12 @@ object PyResolver {
 
     private fun infer(e: PsiElement): PyTy {
         return when (e.node.elementType) {
-            E.REFERENCE_EXPRESSION -> {
-                val target = resolve(e as PyReferenceExpr).firstOrNull()
-                valueType(target, e)
-            }
             E.CALL_EXPRESSION -> {
                 when (val callee = (e.firstChild as? PyReferenceExpr)?.let { resolve(it).firstOrNull() }) {
                     is PyClass -> PyTy.Inst(callee)
                     is PyFunction -> annotationType(callee.returnAnnotation, callee)
                     else -> PyTy.Unknown
                 }
-            }
-            E.PARENTHESIZED_EXPRESSION -> {
-                val inner = e
-                    .children
-                    .firstOrNull { it is PyElement }
-                inferType(inner)
             }
             E.LIST_COMP_EXPRESSION,
             E.LIST_LITERAL_EXPRESSION,
@@ -446,6 +436,16 @@ object PyResolver {
                     .firstOrNull { it is PyElement }
                 val elem = inferType(first)
                 PyTy.Coll(elem)
+            }
+            E.PARENTHESIZED_EXPRESSION -> {
+                val inner = e
+                    .children
+                    .firstOrNull { it is PyElement }
+                inferType(inner)
+            }
+            E.REFERENCE_EXPRESSION -> {
+                val target = resolve(e as PyReferenceExpr).firstOrNull()
+                valueType(target, e)
             }
             E.SUBSCRIPTION_EXPRESSION -> {
                 val collection = e

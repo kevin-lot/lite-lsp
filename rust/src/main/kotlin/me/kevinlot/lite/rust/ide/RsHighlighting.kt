@@ -48,24 +48,24 @@ class RsHighlightingAnnotator : Annotator {
     ) {
         val name = (element as? RsNamedElement)?.nameIdentifier
         val (target, color) = when (element.elementType) {
+            T.CONSTANT -> Colored(name, RsColors.CONSTANT)
+            T.ENUM_VARIANT -> Colored(name, RsColors.ENUM_VARIANT)
+            T.FIELD_LOOKUP,
+            T.STRUCT_LITERAL_FIELD -> Colored(element.child(T.IDENTIFIER), RsColors.FIELD)
             T.FUNCTION -> Colored(name, RsColors.FUNCTION_DECL)
+            T.MACRO -> Colored(name, RsColors.MACRO)
+            T.MACRO_CALL -> Colored(element.child(T.PATH), RsColors.MACRO)
+            T.METHOD_CALL -> Colored(element.child(T.IDENTIFIER), RsColors.METHOD_CALL)
+            T.NAMED_FIELD_DECL -> Colored(name, RsColors.FIELD)
+            T.OUTER_ATTR,
+            T.INNER_ATTR -> Colored(element, RsColors.ATTRIBUTE)
+            T.PATH -> pathColor(element as RsPath)
+            T.SELF_PARAMETER -> Colored(element.child(T.SELF), RsColors.SELF)
             T.STRUCT_ITEM,
             T.ENUM_ITEM,
             T.TRAIT_ITEM,
             T.TYPE_ALIAS -> Colored(name, RsColors.TYPE)
             T.TYPE_PARAMETER -> Colored(name, RsColors.TYPE_PARAMETER)
-            T.ENUM_VARIANT -> Colored(name, RsColors.ENUM_VARIANT)
-            T.CONSTANT -> Colored(name, RsColors.CONSTANT)
-            T.NAMED_FIELD_DECL -> Colored(name, RsColors.FIELD)
-            T.FIELD_LOOKUP,
-            T.STRUCT_LITERAL_FIELD -> Colored(element.child(T.IDENTIFIER), RsColors.FIELD)
-            T.METHOD_CALL -> Colored(element.child(T.IDENTIFIER), RsColors.METHOD_CALL)
-            T.MACRO_CALL -> Colored(element.child(T.PATH), RsColors.MACRO)
-            T.MACRO -> Colored(name, RsColors.MACRO)
-            T.OUTER_ATTR,
-            T.INNER_ATTR -> Colored(element, RsColors.ATTRIBUTE)
-            T.SELF_PARAMETER -> Colored(element.child(T.SELF), RsColors.SELF)
-            T.PATH -> pathColor(element as RsPath)
             else -> return
         }
         target ?: return

@@ -70,11 +70,11 @@ class MdParser : LiteParser() {
     private fun inline() {
         while (!lineEnded()) {
             when (b.tokenType) {
+                T.EMPH -> span(T.EMPH, E.EMPHASIS)
                 T.LBRACKET,
                 T.IMAGE_START -> link()
-                T.STRONG -> span(T.STRONG, E.STRONG)
-                T.EMPH -> span(T.EMPH, E.EMPHASIS)
                 T.STRIKE -> span(T.STRIKE, E.STRIKE)
+                T.STRONG -> span(T.STRONG, E.STRONG)
                 else -> token()
             }
         }

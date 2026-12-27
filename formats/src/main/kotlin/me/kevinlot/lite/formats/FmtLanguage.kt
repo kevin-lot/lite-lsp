@@ -68,10 +68,6 @@ open class FmtLexer(
         pos++
         return format.token(
             when (c) {
-                '{' -> Cat.LBRACE
-                '}' -> Cat.RBRACE
-                '[' -> Cat.LBRACKET
-                ']' -> Cat.RBRACKET
                 '(' -> Cat.LPAREN
                 ')' -> Cat.RPAREN
                 '=',
@@ -89,6 +85,10 @@ open class FmtLexer(
                 '?',
                 '^',
                 '~' -> Cat.OPERATOR
+                '[' -> Cat.LBRACKET
+                ']' -> Cat.RBRACKET
+                '{' -> Cat.LBRACE
+                '}' -> Cat.RBRACE
                 else -> Cat.PUNCT
             },
         )

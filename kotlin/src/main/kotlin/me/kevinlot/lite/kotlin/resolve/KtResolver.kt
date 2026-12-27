@@ -132,6 +132,7 @@ object KtResolver {
     /** A receiver that names a package, a class or an object (`kotlin.math.max`, `Color.RED`, `Foo.create()`). */
     fun namespaceOf(receiver: PsiElement): List<Namespace> {
         return when (receiver.node.elementType) {
+            N.DOT_QUALIFIED_EXPRESSION -> qualifiedNamespace(receiver)
             N.REFERENCE_EXPRESSION -> {
                 val ref = receiver as KtNameReferenceExpression
                 val name = ref
@@ -148,7 +149,6 @@ object KtResolver {
                     else -> emptyList()
                 }
             }
-            N.DOT_QUALIFIED_EXPRESSION -> qualifiedNamespace(receiver)
             else -> emptyList()
         }
     }

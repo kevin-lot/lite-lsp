@@ -58,12 +58,6 @@ class ShLexer : LiteLexer() {
             step == Step.OPEN -> open()
             step == Step.MARKER && !atBlank() && ch() != '\n' -> marker()
             else -> when (mode) {
-                null,
-                Mode.ARRAY,
-                Mode.BACKQUOTE,
-                Mode.CASE,
-                Mode.CONDITION,
-                Mode.PARENS -> code()
                 Mode.ARITHMETIC,
                 Mode.INDEX,
                 Mode.LET,
@@ -73,6 +67,12 @@ class ShLexer : LiteLexer() {
                 Mode.KEY -> key()
                 Mode.PARAMETER -> parameter(frames.last())
                 Mode.STRING -> string()
+                null,
+                Mode.ARRAY,
+                Mode.BACKQUOTE,
+                Mode.CASE,
+                Mode.CONDITION,
+                Mode.PARENS -> code()
             }
         }
     }
@@ -609,11 +609,11 @@ class ShLexer : LiteLexer() {
         val operator = frame.operator
         val isPattern = operator.isNotEmpty() && operator[0] in "/#%^,"
         val divider = when (operator) {
-            ":" -> ':'
             "/",
             "/#",
             "/%",
             "//" -> '/'
+            ":" -> ':'
             else -> null
         }
         val c = ch()
@@ -816,7 +816,9 @@ class ShLexer : LiteLexer() {
     }
 
     private fun word(): IElementType {
-        val phase = frames.lastOrNull()?.phase
+        val phase = frames
+            .lastOrNull()
+            ?.phase
         val inPattern = phase == Phase.PATTERN
         val assign = if (ch() == '+') "+=" else "="
         if (!inPattern && matches(pos, assign)) {
@@ -832,7 +834,9 @@ class ShLexer : LiteLexer() {
         if (glued) return wordPart(inPattern)
         val stop = wordEnd(inPattern)
         if (stop == end || isBlank(buf[stop]) || buf[stop] in "\n;&|<>()\\" || (buf[stop] == '`' && inBackquotes)) {
-            val text = buf.subSequence(pos, stop).toString()
+            val text = buf
+                .subSequence(pos, stop)
+                .toString()
             wholeWord(text, phase)?.let { return it }
         }
         var nameEnd = pos

@@ -49,8 +49,8 @@ class ScalaLexer : LiteLexer() {
         while (true) {
             val top = stack.lastOrNull()
             val token = when (top?.mode) {
-                Mode.TEXT -> text(top)
                 Mode.NAME -> interpolatedName()
+                Mode.TEXT -> text(top)
                 else -> code()
             }
             if (token != null) return token

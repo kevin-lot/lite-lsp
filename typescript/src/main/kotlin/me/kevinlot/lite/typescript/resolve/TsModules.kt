@@ -134,9 +134,9 @@ object TsModules {
             val out = mutableListOf<PsiElement>()
             for ((_, e) in (index.declared[name].orEmpty() + index.computed).sortedBy { it.index }) {
                 when (e.node.elementType) {
+                    E.EXPORT_ASSIGNMENT -> exportAssignment(e as TsElement, name, out)
                     E.EXPORT_DECLARATION -> exportSpecifiers(e as TsElement, name, module, out)
                     E.EXPORT_STAR -> exportStar(e as TsElement, name, out)
-                    E.EXPORT_ASSIGNMENT -> exportAssignment(e as TsElement, name, out)
                     E.EXPRESSION_STATEMENT -> commonJs(e as TsElement, name, out)
                     else -> out += e
                 }

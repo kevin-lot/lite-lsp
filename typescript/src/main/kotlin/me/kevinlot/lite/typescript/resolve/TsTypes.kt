@@ -206,12 +206,12 @@ object TsTypes {
     ): TsTy {
         val env = envOf(receiver)
         return when (m.node.elementType) {
+            E.ENUM_MEMBER -> TsTy.Inst(m.parent)
+            E.METHOD -> if ((m as TsFunction).isGetter) m.returnType?.let { tyOf(it, env) } ?: TsTy.Unknown else TsTy.Fn(m, env, receiver)
             E.PROPERTY,
             E.PARAMETER -> (m as TsElement).typeNode?.let { tyOf(it, env) } ?: m.initializer?.let { exprTy(it) } ?: TsTy.Unknown
-            E.METHOD -> if ((m as TsFunction).isGetter) m.returnType?.let { tyOf(it, env) } ?: TsTy.Unknown else TsTy.Fn(m, env, receiver)
             E.PROPERTY_ASSIGNMENT -> lastOperandTy(m)
             E.SHORTHAND_PROPERTY -> (m as TsShorthandProperty).reference?.resolve()?.let { declTy(it) } ?: TsTy.Unknown
-            E.ENUM_MEMBER -> TsTy.Inst(m.parent)
             else -> declTy(m)
         }
     }
@@ -220,7 +220,10 @@ object TsTypes {
     fun patternTy(pattern: PsiElement): TsTy {
         val parent = pattern.parent ?: return TsTy.Unknown
         return when (parent.node.elementType) {
-            E.VARIABLE -> variableTy(parent as TsElement)
+            E.ARRAY_PATTERN -> {
+                val arrayTy = patternTy(parent)
+                elementOf(arrayTy)
+            }
             E.PARAMETER -> parameterTy(parent as TsNamedDecl)
             E.PATTERN_PROPERTY -> {
                 val objectTy = patternTy(parent.parent)
@@ -229,10 +232,7 @@ object TsTypes {
                     ?.text
                 member(objectTy, key)
             }
-            E.ARRAY_PATTERN -> {
-                val arrayTy = patternTy(parent)
-                elementOf(arrayTy)
-            }
+            E.VARIABLE -> variableTy(parent as TsElement)
             else -> TsTy.Unknown
         }
     }
@@ -268,29 +268,10 @@ object TsTypes {
         ) {
             node ?: return@run TsTy.Unknown
             when (node.node.elementType) {
-                E.TYPE_REFERENCE -> typeReference(node as TsElement, env)
                 E.ARRAY_TYPE -> {
                     val elementTy = firstTypeTy(node, env)
                     global("Array", node, listOf(elementTy))
                 }
-                E.TUPLE_TYPE -> {
-                    val items = types(node).map { tyOf(it, env) }
-                    val itemTy = union(items)
-                    global("Array", node, listOf(itemTy))
-                }
-                E.UNION_TYPE,
-                E.INTERSECTION_TYPE -> {
-                    val parts = types(node).map { tyOf(it, env) }
-                    union(parts)
-                }
-                E.PAREN_TYPE -> firstTypeTy(node, env)
-                E.OBJECT_TYPE -> TsTy.Obj(node, env)
-                E.MAPPED_TYPE -> mapped(node as TsElement, env)
-                E.FUNCTION_TYPE,
-                E.CONSTRUCTOR_TYPE -> TsTy.Fn(node, env)
-                E.TYPEOF_TYPE -> (node as TsElement).child(E.REFERENCE)?.let { exprTy(it) } ?: TsTy.Unknown
-                E.TYPE_OPERATOR -> if (node.firstChild?.text == "keyof") global("String", node) else firstTypeTy(node, env)
-                E.INDEXED_ACCESS_TYPE -> indexedAccess(node, env)
                 E.CONDITIONAL_TYPE -> {
                     val parts = types(node)
                     val trueType = parts.getOrNull(2)
@@ -298,11 +279,30 @@ object TsTypes {
                     val branches = listOfNotNull(trueType, falseType).map { tyOf(it, env) }
                     union(branches)
                 }
-                E.THIS_TYPE -> owner(node)?.let { env[it] ?: TsTy.Inst(it) } ?: TsTy.Unknown
-                E.LITERAL_TYPE -> literal(node.firstChild, node)
-                E.TEMPLATE_TYPE -> global("String", node)
-                E.TYPE_PREDICATE -> global("Boolean", node)
+                E.FUNCTION_TYPE,
+                E.CONSTRUCTOR_TYPE -> TsTy.Fn(node, env)
                 E.IMPORT_TYPE -> importType(node as TsElement, env)
+                E.INDEXED_ACCESS_TYPE -> indexedAccess(node, env)
+                E.LITERAL_TYPE -> literal(node.firstChild, node)
+                E.MAPPED_TYPE -> mapped(node as TsElement, env)
+                E.OBJECT_TYPE -> TsTy.Obj(node, env)
+                E.PAREN_TYPE -> firstTypeTy(node, env)
+                E.TEMPLATE_TYPE -> global("String", node)
+                E.THIS_TYPE -> owner(node)?.let { env[it] ?: TsTy.Inst(it) } ?: TsTy.Unknown
+                E.TUPLE_TYPE -> {
+                    val items = types(node).map { tyOf(it, env) }
+                    val itemTy = union(items)
+                    global("Array", node, listOf(itemTy))
+                }
+                E.TYPE_OPERATOR -> if (node.firstChild?.text == "keyof") global("String", node) else firstTypeTy(node, env)
+                E.TYPE_PREDICATE -> global("Boolean", node)
+                E.TYPE_REFERENCE -> typeReference(node as TsElement, env)
+                E.TYPEOF_TYPE -> (node as TsElement).child(E.REFERENCE)?.let { exprTy(it) } ?: TsTy.Unknown
+                E.UNION_TYPE,
+                E.INTERSECTION_TYPE -> {
+                    val parts = types(node).map { tyOf(it, env) }
+                    union(parts)
+                }
                 else -> TsTy.Unknown
             }
         }
@@ -399,8 +399,8 @@ object TsTypes {
                     return@forEachIndexed
                 }
                 val (refNode, element) = when (ann.node.elementType) {
-                    E.TYPE_REFERENCE -> ann to false
                     E.ARRAY_TYPE -> (types(ann).firstOrNull() ?: return@forEachIndexed) to true
+                    E.TYPE_REFERENCE -> ann to false
                     else -> return@forEachIndexed
                 }
                 val tp = typeParameterIn(refNode, tps)?.takeIf { refNode.node.elementType == E.TYPE_REFERENCE } ?: return@forEachIndexed
@@ -463,26 +463,16 @@ object TsTypes {
     private fun computeDecl(d: PsiElement): TsTy {
         if (d is TsHostDecl) return d.hostType()
         return when (d.node.elementType) {
-            E.VARIABLE -> variableTy(d as TsElement)
             E.BINDING -> bindingTy(d)
-            E.PARAMETER -> parameterTy(d as TsNamedDecl)
-            E.FUNCTION_DECLARATION,
-            E.METHOD,
-            E.FUNCTION_EXPRESSION,
-            E.ARROW_FUNCTION -> TsTy.Fn(d, emptyMap())
             E.CLASS_DECLARATION,
             E.CLASS_EXPRESSION,
             E.ENUM_DECLARATION,
             E.NAMESPACE_DECLARATION,
             E.AMBIENT_MODULE -> TsTy.Static(d)
-
-            // `module.exports = { … }`: the module required elsewhere is that object
-            E.OBJECT_LITERAL -> TsTy.Obj(d, emptyMap())
-            E.PROPERTY,
-            E.PROPERTY_ASSIGNMENT,
-            E.SHORTHAND_PROPERTY,
-            E.ENUM_MEMBER -> memberTy(d, TsTy.Unknown)
-            E.REFERENCE -> d.parent?.takeIf { it.node.elementType == E.ASSIGNMENT_EXPRESSION }?.let { lastOperandTy(it) } ?: TsTy.Unknown
+            E.FUNCTION_DECLARATION,
+            E.METHOD,
+            E.FUNCTION_EXPRESSION,
+            E.ARROW_FUNCTION -> TsTy.Fn(d, emptyMap())
             E.IMPORT_SPECIFIER,
             E.IMPORT_DEFAULT,
             E.IMPORT_NAMESPACE,
@@ -492,27 +482,22 @@ object TsTypes {
                     .firstOrNull()
                 declTy(imported)
             }
+            // `module.exports = { … }`: the module required elsewhere is that object
+            E.OBJECT_LITERAL -> TsTy.Obj(d, emptyMap())
+
+            E.PARAMETER -> parameterTy(d as TsNamedDecl)
+            E.PROPERTY,
+            E.PROPERTY_ASSIGNMENT,
+            E.SHORTHAND_PROPERTY,
+            E.ENUM_MEMBER -> memberTy(d, TsTy.Unknown)
+            E.REFERENCE -> d.parent?.takeIf { it.node.elementType == E.ASSIGNMENT_EXPRESSION }?.let { lastOperandTy(it) } ?: TsTy.Unknown
+            E.VARIABLE -> variableTy(d as TsElement)
             else -> if (d is PsiFile) TsTy.Static(d) else TsTy.Unknown
         }
     }
 
     private fun computeExpr(e: PsiElement): TsTy {
         return when (e.node.elementType) {
-            E.REFERENCE -> referenceTy(e as TsReferenceExpr)
-            E.THIS_EXPRESSION -> thisTy(e)
-            E.SUPER_EXPRESSION -> (owner(e) as? TsClass)?.let { supertypes(TsTy.Inst(it)).firstOrNull() } ?: TsTy.Unknown
-            E.CALL_EXPRESSION -> callTy(e as TsElement)
-            E.NEW_EXPRESSION -> newTy(e as TsElement)
-            E.PAREN_EXPRESSION,
-            E.NON_NULL_EXPRESSION -> firstOperandTy(e)
-            E.AS_EXPRESSION,
-            E.TYPE_ASSERTION -> types(e).firstOrNull()?.let { tyOf(it, emptyMap()) } ?: firstOperandTy(e)
-            E.AWAIT_EXPRESSION -> {
-                val promise = firstOperandTy(e)
-                awaited(promise)
-            }
-            E.LITERAL -> literal(e.firstChild, e)
-            E.TEMPLATE_EXPRESSION -> global("String", e)
             E.ARRAY_LITERAL -> {
                 val items = operands(e)
                     .take(8)
@@ -520,15 +505,14 @@ object TsTypes {
                 val itemTy = union(items)
                 global("Array", e, listOf(itemTy))
             }
-            E.OBJECT_LITERAL -> TsTy.Obj(e, emptyMap())
             E.ARROW_FUNCTION,
             E.FUNCTION_EXPRESSION -> TsTy.Fn(e, emptyMap())
-            E.CLASS_EXPRESSION -> TsTy.Static(e)
-            E.CONDITIONAL_EXPRESSION -> {
-                val branches = operands(e)
-                    .drop(1)
-                    .map { exprTy(it) }
-                union(branches)
+            E.AS_EXPRESSION,
+            E.TYPE_ASSERTION -> types(e).firstOrNull()?.let { tyOf(it, emptyMap()) } ?: firstOperandTy(e)
+            E.ASSIGNMENT_EXPRESSION -> lastOperandTy(e)
+            E.AWAIT_EXPRESSION -> {
+                val promise = firstOperandTy(e)
+                awaited(promise)
             }
             E.BINARY_EXPRESSION -> {
                 val op = e
@@ -537,16 +521,29 @@ object TsTypes {
                     .firstOrNull { it.elementType == T.OPERATOR }
                     ?.text
                 when (op) {
+                    "&&" -> lastOperandTy(e)
                     "??",
                     "||" -> {
                         val sides = operands(e).map { exprTy(it) }
                         union(sides)
                     }
-                    "&&" -> lastOperandTy(e)
                     else -> TsTy.Unknown
                 }
             }
-            E.ASSIGNMENT_EXPRESSION -> lastOperandTy(e)
+            E.CALL_EXPRESSION -> callTy(e as TsElement)
+            E.CLASS_EXPRESSION -> TsTy.Static(e)
+            E.CONDITIONAL_EXPRESSION -> {
+                val branches = operands(e)
+                    .drop(1)
+                    .map { exprTy(it) }
+                union(branches)
+            }
+            E.IMPORT_CALL -> {
+                ((e as TsElement).child(E.MODULE_SPECIFIER) as? TsModuleSpecifier)
+                    ?.let { TsModules.targets(it).firstOrNull() }
+                    ?.let { global("Promise", e, listOf(TsTy.Static(it))) }
+                    ?: TsTy.Unknown
+            }
             E.INDEX_EXPRESSION -> {
                 val parts = operands(e)
                 val obj = parts.getOrNull(0)
@@ -557,12 +554,15 @@ object TsTypes {
                 val objTy = exprTy(obj)
                 key?.let { member(objTy, it) } ?: elementOf(objTy)
             }
-            E.IMPORT_CALL -> {
-                ((e as TsElement).child(E.MODULE_SPECIFIER) as? TsModuleSpecifier)
-                    ?.let { TsModules.targets(it).firstOrNull() }
-                    ?.let { global("Promise", e, listOf(TsTy.Static(it))) }
-                    ?: TsTy.Unknown
-            }
+            E.LITERAL -> literal(e.firstChild, e)
+            E.NEW_EXPRESSION -> newTy(e as TsElement)
+            E.OBJECT_LITERAL -> TsTy.Obj(e, emptyMap())
+            E.PAREN_EXPRESSION,
+            E.NON_NULL_EXPRESSION -> firstOperandTy(e)
+            E.REFERENCE -> referenceTy(e as TsReferenceExpr)
+            E.SUPER_EXPRESSION -> (owner(e) as? TsClass)?.let { supertypes(TsTy.Inst(it)).firstOrNull() } ?: TsTy.Unknown
+            E.TEMPLATE_EXPRESSION -> global("String", e)
+            E.THIS_EXPRESSION -> thisTy(e)
             else -> TsTy.Unknown
         }
     }
@@ -679,12 +679,12 @@ object TsTypes {
                 val env = callEnv(fn, sig, call)
                 tyOf(annotation, env)
             }
-            E.VARIABLE -> (parent as TsElement).typeNode?.let { tyOf(it, emptyMap()) }
+            E.PAREN_EXPRESSION -> expectedTy(parent)
             E.PROPERTY_ASSIGNMENT -> {
                 val objectTy = expectedTy(parent.parent) ?: return null
                 member(objectTy, (parent as TsNamedDecl).name)
             }
-            E.PAREN_EXPRESSION -> expectedTy(parent)
+            E.VARIABLE -> (parent as TsElement).typeNode?.let { tyOf(it, emptyMap()) }
             else -> null
         }
     }
@@ -1138,6 +1138,24 @@ object TsTypes {
         env: Map<PsiElement, TsTy>,
     ): TsTy {
         return when (target.node.elementType) {
+            E.CLASS_DECLARATION,
+            E.CLASS_EXPRESSION,
+            E.INTERFACE_DECLARATION,
+            E.ENUM_DECLARATION -> TsTy.Inst(target, args)
+            E.ENUM_MEMBER -> TsTy.Inst(target.parent)
+            E.NAMESPACE_DECLARATION,
+            E.AMBIENT_MODULE -> TsTy.Static(target)
+            E.TYPE_ALIAS -> {
+                expanding(
+                    target,
+                    TsTy.Unknown,
+                ) {
+                    val alias = target as TsElement
+                    val aliased = types(alias).lastOrNull()
+                    val bound = env + bind(alias.typeParameters, args, env)
+                    tyOf(aliased, bound)
+                }
+            }
             E.TYPE_PARAMETER -> {
                 env[target]
                     ?: expanding(
@@ -1150,24 +1168,6 @@ object TsTypes {
                             ?: TsTy.Unknown
                     }
             }
-            E.CLASS_DECLARATION,
-            E.CLASS_EXPRESSION,
-            E.INTERFACE_DECLARATION,
-            E.ENUM_DECLARATION -> TsTy.Inst(target, args)
-            E.TYPE_ALIAS -> {
-                expanding(
-                    target,
-                    TsTy.Unknown,
-                ) {
-                    val alias = target as TsElement
-                    val aliased = types(alias).lastOrNull()
-                    val bound = env + bind(alias.typeParameters, args, env)
-                    tyOf(aliased, bound)
-                }
-            }
-            E.ENUM_MEMBER -> TsTy.Inst(target.parent)
-            E.NAMESPACE_DECLARATION,
-            E.AMBIENT_MODULE -> TsTy.Static(target)
             else -> if (target is PsiFile) TsTy.Static(target) else TsTy.Unknown
         }
     }

@@ -140,14 +140,6 @@ class AngularLexer : LiteLexer() {
     override fun next(): IElementType {
         val c = text[start]
         return when (state) {
-            INTERPOLATION -> {
-                when {
-                    text.startsWith("}}", start) -> token(AngularTokens.BRACES, start + 2, TEXT)
-                    else -> {
-                        token(AngularTokens.EXPRESSION, text.indexOf("}}", start).takeIf { it in start until end } ?: end, INTERPOLATION)
-                    }
-                }
-            }
             BLOCK,
             LOOP,
             DEFER -> {
@@ -163,6 +155,14 @@ class AngularLexer : LiteLexer() {
                 when {
                     c == ')' -> token(AngularTokens.PUNCTUATION, start + 1, TEXT)
                     else -> token(HEADERS.getValue(state), AngularSyntax.closing(text, start, ')') ?: end, state)
+                }
+            }
+            INTERPOLATION -> {
+                when {
+                    text.startsWith("}}", start) -> token(AngularTokens.BRACES, start + 2, TEXT)
+                    else -> {
+                        token(AngularTokens.EXPRESSION, text.indexOf("}}", start).takeIf { it in start until end } ?: end, INTERPOLATION)
+                    }
                 }
             }
             LET -> {

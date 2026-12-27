@@ -313,25 +313,11 @@ class MdLexer : LiteLexer() {
             if (pos > s) return T.LINK_DEST
         }
         when (c) {
-            '\\' -> {
-                pos += if (ch(1) == '\n' || ch(1) == '\u0000') 1 else 2
-                return T.TEXT
-            }
-            '`' -> return codeSpan()
             '!' -> {
                 if (ch(1) == '[') {
                     pos += 2
                     return T.IMAGE_START
                 }
-            }
-            '[' -> {
-                pos++
-                return T.LBRACKET
-            }
-            ']' -> {
-                pos++
-                pendingParen = ch() == '('
-                return T.RBRACKET
             }
             '(' -> {
                 if (pendingParen) {
@@ -349,22 +335,36 @@ class MdLexer : LiteLexer() {
                     return T.RPAREN
                 }
             }
-            '<' ->
-                angle()?.let { return it }
             '*',
             '_',
             '~' ->
                 emphasis()?.let { return it }
-            '|' -> {
+            '<' ->
+                angle()?.let { return it }
+            '[' -> {
                 pos++
-                return T.PIPE
+                return T.LBRACKET
             }
+            '\\' -> {
+                pos += if (ch(1) == '\n' || ch(1) == '\u0000') 1 else 2
+                return T.TEXT
+            }
+            ']' -> {
+                pos++
+                pendingParen = ch() == '('
+                return T.RBRACKET
+            }
+            '`' -> return codeSpan()
             'h' -> {
                 if (startsUrl()) {
                     while (pos < end && !ch().isWhitespace() && ch() !in "<>)]\"'") pos++
                     trimUrl()
                     return T.URL
                 }
+            }
+            '|' -> {
+                pos++
+                return T.PIPE
             }
         }
         pos++

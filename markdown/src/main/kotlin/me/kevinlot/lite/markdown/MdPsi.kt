@@ -655,13 +655,13 @@ object Md {
 object MdPsiFactoryImpl {
     fun create(node: ASTNode): PsiElement {
         return when (node.elementType) {
-            E.HEADER -> MdHeader(node)
-            E.LINK_DEFINITION -> MdLinkDefinition(node)
-            E.LINK_LABEL_REF -> MdLinkLabelRef(node)
-            E.LINK_DESTINATION -> MdLinkDestination(node)
             E.CODE_BLOCK -> MdCodeBlock(node)
             E.CODE_SPAN -> MdCodeSpan(node)
+            E.HEADER -> MdHeader(node)
             E.HTML_TAG -> MdHtmlTag(node)
+            E.LINK_DEFINITION -> MdLinkDefinition(node)
+            E.LINK_DESTINATION -> MdLinkDestination(node)
+            E.LINK_LABEL_REF -> MdLinkLabelRef(node)
             else -> MdElement(node)
         }
     }

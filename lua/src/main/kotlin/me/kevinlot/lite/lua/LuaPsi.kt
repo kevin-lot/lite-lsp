@@ -406,21 +406,21 @@ object LuaPsi {
     fun create(node: ASTNode): PsiElement {
         return when (node.elementType) {
             E.BLOCK -> LuaBlock(node)
-            E.FUNCTION_BODY -> LuaFuncBody(node)
             E.CALL_EXPRESSION -> LuaCall(node)
-            E.TABLE -> LuaTable(node)
-            E.TABLE_FIELD -> LuaTableField(node)
-            E.LITERAL -> LuaLiteral(node)
+            E.FUNCTION,
+            E.GOTO_STATEMENT,
+            E.NAME_EXPRESSION -> LuaNameRef(node)
+            E.FUNCTION_BODY -> LuaFuncBody(node)
+            // `a.b` and `a[b]` are both an INDEX_EXPRESSION
+            E.INDEX_EXPRESSION -> if (node.findChildByType(T.LBRACK) != null) LuaBracketIndex(node) else LuaIndexExpr(node)
             E.LABEL_STATEMENT,
             E.LOCAL_FUNCTION,
             E.LOCAL_NAME,
             E.PARAMETER -> LuaNameDecl(node)
-            E.FUNCTION,
-            E.GOTO_STATEMENT,
-            E.NAME_EXPRESSION -> LuaNameRef(node)
-            // `a.b` and `a[b]` are both an INDEX_EXPRESSION
-            E.INDEX_EXPRESSION -> if (node.findChildByType(T.LBRACK) != null) LuaBracketIndex(node) else LuaIndexExpr(node)
+            E.LITERAL -> LuaLiteral(node)
             E.METHOD_NAME -> LuaIndexExpr(node)
+            E.TABLE -> LuaTable(node)
+            E.TABLE_FIELD -> LuaTableField(node)
             else -> LuaElement(node)
         }
     }

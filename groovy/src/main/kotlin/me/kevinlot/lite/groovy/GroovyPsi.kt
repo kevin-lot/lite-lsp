@@ -384,9 +384,9 @@ class GroovyType(
     override fun getReference(): PsiReference? {
         if (nameElement == null) return null
         return when (role) {
-            Role.TYPE -> GroovyTypeReference(this)
             Role.IMPORT -> GroovyImportReference(this)
             Role.QUALIFIER -> null
+            Role.TYPE -> GroovyTypeReference(this)
         }
     }
 
@@ -518,7 +518,6 @@ object GroovyPsi {
 
     private fun referenceOf(typeElement: PsiElement): GroovyType? {
         return when (typeElement.node.elementType) {
-            G.CLASS_TYPE_ELEMENT -> typeElement.children.firstNotNullOfOrNull { it as? GroovyType }
             G.ARRAY_TYPE_ELEMENT,
             G.DISJUNCTION_TYPE_ELEMENT -> {
                 typeElement
@@ -526,6 +525,7 @@ object GroovyPsi {
                     .firstOrNull { it.node.elementType in TYPE_ELEMENTS }
                     ?.let(::referenceOf)
             }
+            G.CLASS_TYPE_ELEMENT -> typeElement.children.firstNotNullOfOrNull { it as? GroovyType }
             else -> null
         }
     }
