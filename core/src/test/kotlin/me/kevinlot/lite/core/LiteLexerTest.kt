@@ -16,7 +16,9 @@ class LiteLexerTest : BasePlatformTestCase() {
         val COMMENT = IElementType("COMMENT", PlainTextLanguage.INSTANCE)
         val DOLLAR = IElementType("DOLLAR", PlainTextLanguage.INSTANCE)
         val END = IElementType("END", PlainTextLanguage.INSTANCE)
+        val ESCAPE = IElementType("ESCAPE", PlainTextLanguage.INSTANCE)
         val NAME = IElementType("NAME", PlainTextLanguage.INSTANCE)
+        val NESTED = IElementType("NESTED", PlainTextLanguage.INSTANCE)
         val NUMBER = IElementType("NUMBER", PlainTextLanguage.INSTANCE)
         val STRING = IElementType("STRING", PlainTextLanguage.INSTANCE)
         val SYMBOL = IElementType("SYMBOL", PlainTextLanguage.INSTANCE)
@@ -38,6 +40,21 @@ class LiteLexerTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `escapes with their own token`() {
+        val escapes = ToyLexer(ESCAPE)
+        assertEquals(
+            "BEGIN<\"> ESCAPE<\\n> ESCAPE<\\\"> TEXT<a> ESCAPE<\\$> TEXT<b> DOLLAR<$> NAME<c> END<\">",
+            read("\"\\n\\\"a\\\$b\$c\"", escapes),
+        )
+        assertEquals("BEGIN<\"> TEXT<a> ESCAPE<\\>", read("\"a\\", escapes))
+    }
+
+    @Test
+    fun `nested comments`() {
+        assertEquals("NESTED</* a /* b */ c */> NAME<d> NESTED</* /* e */>", read("/* a /* b */ c */ d /* /* e */", ToyLexer(nests = true)))
+    }
+
+    @Test
     fun `numbers`() {
         assertEquals(
             "NUMBER<1_000> NUMBER<0xFf> NUMBER<1.5> NUMBER<.5> NUMBER<1e-3> NUMBER<7L> NUMBER<1> SYMBOL<.> NAME<a> NUMBER<1> NAME<e>",
@@ -56,14 +73,28 @@ class LiteLexerTest : BasePlatformTestCase() {
         assertEquals("BEGIN<\"> TEXT<a> NAME<b>", read("\"a\nb"))
     }
 
-    private fun read(code: String): String {
-        return lex(ToyLexer(), code)
+    @Test
+    fun `strings with code after two dollars`() {
+        assertEquals(
+            "BEGIN<%\"> TEXT<\$a > DOLLAR<$$> NAME<b> TEXT< $> DOLLAR<$$> SYMBOL<{> NAME<c> SYMBOL<}> END<\">",
+            read("%\"\$a $\$b $$\${c}\""),
+        )
+    }
+
+    private fun read(
+        code: String,
+        lexer: ToyLexer = ToyLexer(),
+    ): String {
+        return lex(lexer, code)
             .filter { it.type != TokenType.WHITE_SPACE }
             .joinToString(" ") { "${it.type}<${it.text}>" }
     }
 
-    private class ToyLexer : LiteInterpolationLexer(
-        InterpolationTokens(BEGIN, DOLLAR, END, TEXT),
+    private class ToyLexer(
+        escape: IElementType? = null,
+        private val nests: Boolean = false,
+    ) : LiteInterpolationLexer(
+        InterpolationTokens(BEGIN, DOLLAR, END, TEXT, escape),
     ) {
         override fun code(): IElementType? {
             val c = ch()
@@ -78,6 +109,10 @@ class LiteLexerTest : BasePlatformTestCase() {
                     skipString('\'')
                     return STRING
                 }
+                nests && matches(pos, "/*") -> {
+                    skipNestedComment()
+                    return NESTED
+                }
                 matches(pos, "/*") -> {
                     pos += 2
                     skipPast("*/")
@@ -85,6 +120,10 @@ class LiteLexerTest : BasePlatformTestCase() {
                 }
                 c == '"' -> {
                     openString(StringDelimiter("\"", multiline = false))
+                    return null
+                }
+                matches(pos, "%\"") -> {
+                    openString(StringDelimiter("%\"", close = "\"", dollars = 2))
                     return null
                 }
                 c == '{' -> openBrace()

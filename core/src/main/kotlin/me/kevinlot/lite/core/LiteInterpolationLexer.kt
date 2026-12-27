@@ -43,7 +43,23 @@ abstract class LiteInterpolationLexer(
         i: Int,
     ): Boolean = matches(i, delimiter.close)
 
-    protected fun interpolates(i: Int): Boolean = at(i) == '$' && (at(i + 1) == '{' || isInterpolatedNameStart(at(i + 1)))
+    /** The end of the name that starts at [i], or [i] without a name. */
+    protected open fun interpolatedNameEnd(i: Int): Int {
+        if (!isInterpolatedNameStart(at(i))) return i
+        var last = i
+        while (at(last).let { it.isLetterOrDigit() || it == '_' }) last++
+        return last
+    }
+
+    /** At the [dollars] and then a name or `{`. */
+    protected fun interpolates(
+        i: Int,
+        dollars: Int = 1,
+    ): Boolean {
+        if (at(i) != '$') return false
+        val code = i + dollars
+        return (at(code) == '{' || interpolatedNameEnd(code) > code) && (i until code).all { at(it) == '$' }
+    }
 
     protected fun isInterpolatedNameStart(c: Char): Boolean = c.isLetter() || c == '_'
 
@@ -73,9 +89,24 @@ abstract class LiteInterpolationLexer(
             frame.isRead = false
             return link
         }
-        skipWhile { it.isLetterOrDigit() || it == '_' }
+        pos = interpolatedNameEnd(pos)
         frame.isRead = true
         return interpolatedName()
+    }
+
+    /** Some text, or one escape when it has its own token. Null at the end of a line that ends the string. */
+    private fun piece(delimiter: StringDelimiter): IElementType? {
+        val from = pos
+        while (pos < end && !textEnds(delimiter)) {
+            val step = textStep(delimiter, pos)
+            val isEscape = tokens.escape != null && step > 1
+            if (isEscape && pos > from) break
+            pos = minOf(pos + step, end)
+            if (isEscape) return tokens.escape
+        }
+        if (pos > from) return tokens.text
+        pop()
+        return null
     }
 
     private fun pop() {
@@ -94,21 +125,16 @@ abstract class LiteInterpolationLexer(
             pop()
             return tokens.end
         }
-        if (interpolates(pos)) {
-            pos++
+        if (interpolates(pos, delimiter.dollars)) {
+            pos += delimiter.dollars
             frames += if (ch() == '{') Frame.Code() else Frame.Name()
             return tokens.dollar
         }
-        val from = pos
-        while (pos < end && !textEnds(delimiter)) pos += textStep(delimiter, pos)
-        pos = minOf(pos, end)
-        if (pos > from) return tokens.text
-        pop()
-        return null
+        return piece(delimiter)
     }
 
     private fun textEnds(delimiter: StringDelimiter): Boolean {
-        return closes(delimiter, pos) || interpolates(pos) || (!delimiter.multiline && ch() == '\n')
+        return closes(delimiter, pos) || interpolates(pos, delimiter.dollars) || (!delimiter.multiline && ch() == '\n')
     }
 
     private sealed class Frame {
@@ -128,17 +154,19 @@ abstract class LiteInterpolationLexer(
     }
 }
 
-/** The tokens of a string that has code: `"a $b ${c}"`. */
+/** The tokens of a string that has code: `"a $b ${c}"`. Without [escape], an escape is a part of the text. */
 data class InterpolationTokens(
     val begin: IElementType,
     val dollar: IElementType,
     val end: IElementType,
     val text: IElementType,
+    val escape: IElementType? = null,
 )
 
-/** How a string starts and ends. Without [multiline], it also ends with its line. */
+/** How a string starts and ends. Without [multiline], it also ends with its line. Its code comes after [dollars] `$`. */
 data class StringDelimiter(
     val open: String,
     val close: String = open,
     val multiline: Boolean = true,
+    val dollars: Int = 1,
 )

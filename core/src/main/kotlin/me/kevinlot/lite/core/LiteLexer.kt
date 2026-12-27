@@ -109,6 +109,24 @@ abstract class LiteLexer : LexerBase() {
         skipWhile { it != '\n' }
     }
 
+    /** Moves after the block comment at the position. It can contain other ones. */
+    protected fun skipNestedComment() {
+        var depth = 0
+        do {
+            when {
+                matches(pos, "/*") -> {
+                    depth++
+                    pos += 2
+                }
+                matches(pos, "*/") -> {
+                    depth--
+                    pos += 2
+                }
+                else -> pos++
+            }
+        } while (pos < end && depth > 0)
+    }
+
     /** Moves after the next [close], or to the end of the file. */
     protected fun skipPast(close: String) {
         while (pos < end && !matches(pos, close)) pos++

@@ -105,24 +105,9 @@ class ScalaLexer : LiteInterpolationLexer(
         return T.IDENT
     }
 
-    /** Block comments nest. */
     private fun blockComment(): IElementType {
         val doc = at(pos + 2) == '*' && at(pos + 3) != '/'
-        pos += 2
-        var depth = 1
-        while (pos < end && depth > 0) {
-            when {
-                matches(pos, "/*") -> {
-                    depth++
-                    pos += 2
-                }
-                matches(pos, "*/") -> {
-                    depth--
-                    pos += 2
-                }
-                else -> pos++
-            }
-        }
+        skipNestedComment()
         return if (doc) T.DOC_COMMENT else T.BLOCK_COMMENT
     }
 
