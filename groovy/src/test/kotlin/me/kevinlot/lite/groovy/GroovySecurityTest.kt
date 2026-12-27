@@ -50,10 +50,10 @@ class GroovySecurityTest : GroovyTestCase() {
         }
     }
 
-    /** Not the chains such as `a.b.c`: the builder of the platform is slow for them, in all the parsers. */
+    /** Not the chains such as `a.b.c` or `a(b)(c)`: the builder of the platform is slow for them, in all the parsers. */
     @Test
     fun `long lists parse in linear time`() {
-        listOf("a, ", "a + ", "a\n", "@A ", "(a) ", "{ -> }\n", "\n").forEach { item ->
+        listOf("a, ", "a + ", "a\n", "@A ", "(a), ", "{ -> }, ", "\n").forEach { item ->
             LinearTime(8_000, from = 2_000) { "f(" + item.repeat(it) }.check(::parseTime)
             LinearTime(8_000, from = 2_000) { item.repeat(it) }.check(::parseTime)
         }

@@ -155,7 +155,7 @@ class GroovyParser : LiteParser(
     private fun annotation() {
         val m = mark()
         advance()
-        typeName()
+        typeName(hasArguments = false)
         if (at(T.LPAREN) && !onNewLine()) {
             advance()
             within(Context()) {
@@ -369,8 +369,8 @@ class GroovyParser : LiteParser(
         if (b.rawLookup(type.end) != T.RPAREN || breaksBefore(value) || isIn(value, WORD_OPERATORS)) return null
         val isCast = when {
             isIn(value, GROUP_STARTS) -> type.isCapital && (b.rawLookup(after(value)) != T.RPAREN || isLambdaAt(value))
-            isIn(value, PREFIX) -> isIn(after(here()), T.PRIMITIVE_SET)
-            else -> isIn(value, ARGUMENT_STARTS)
+            isIn(value, ARGUMENT_STARTS) -> true
+            else -> isIn(value, PREFIX) && isIn(after(here()), T.PRIMITIVE_SET)
         }
         return value.takeIf { isCast }
     }
@@ -514,7 +514,7 @@ class GroovyParser : LiteParser(
             }
             atClass() -> classDeclaration(m)
             hasModifiers && at(T.LPAREN) -> tuple(m)
-            else -> typedDeclaration(m, variable)
+            else -> typedDeclaration(m, variable, hasModifiers)
         }
     }
 
@@ -1130,11 +1130,14 @@ class GroovyParser : LiteParser(
     private fun typedDeclaration(
         m: PsiBuilder.Marker,
         variable: IElementType,
+        hasModifiers: Boolean,
     ) {
         if (at(T.LT)) typeParameters()
-        if (afterType()?.let { isNameAt(it.end) && !breaksBefore(it.end) } == true) type()
-        // the constructor of a record: on a new line, the brace is an initializer
-        val isShort = variable == E.FIELD && la(1) == T.LBRACE && !lineEndsAfter(0)
+        val hasType = afterType()?.let { isNameAt(it.end) && !breaksBefore(it.end) } == true
+        if (hasType) type()
+        // the constructor of a record: after a field, the brace on a new line is an initializer
+        val isAlone = !hasModifiers && !hasType
+        val isShort = variable == E.FIELD && la(1) == T.LBRACE && (isAlone || !lineEndsAfter(0))
         val isMethod = atAny(T.NAMES) && (la(1) == T.LPAREN || isShort)
         if (isMethod) {
             advance()
@@ -1150,8 +1153,8 @@ class GroovyParser : LiteParser(
         m.done(E.VARIABLE_DECLARATION)
     }
 
-    /** `a.b.C<D>`: each part has the parts before it. */
-    private fun typeName() {
+    /** `a.b.C<D>`: each part has the parts before it. The `<` after an annotation is not for its name: [hasArguments]. */
+    private fun typeName(hasArguments: Boolean = true) {
         if (!atAny(T.PLAIN_NAMES)) {
             b.error("Type expected")
             return
@@ -1159,7 +1162,7 @@ class GroovyParser : LiteParser(
         var m = mark()
         while (true) {
             advance()
-            if (at(T.LT) && afterTypeArguments(here()) != null) typeArguments()
+            if (hasArguments && at(T.LT) && afterTypeArguments(here()) != null) typeArguments()
             m.done(E.TYPE)
             if (!at(T.DOT) || !isIn(after(here()), T.PLAIN_NAMES)) return
             m = m.precede()
