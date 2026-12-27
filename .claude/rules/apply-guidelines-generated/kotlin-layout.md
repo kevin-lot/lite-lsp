@@ -21,8 +21,8 @@ Level HARD_STYLE: obey this rule. Only the native configuration of the project c
   line. The callback after the parentheses counts as an argument, in the number and in the length.
 - A call that fits on one line, at 140 characters, is on one line.
 - A statement, a value after a `=` or a `return` whose chain has 2 links or more has one link on each
-  line. The name of a class is not a link: `Files.list(path)` has one. A chain in the arguments of a
-  call or in a condition stays on its line.
+  line. The name of a class is not a link: `Files.list(path)` has one, and `java.util.Properties()`
+  has none. A chain in the arguments of a call or in a condition stays on its line.
 - Before a `?:` that starts a line, a chain of 2 calls has one link on each line too.
 - A chain of `?:` that is over 140 characters has one `?:` on each line.
 - An expression with `+`, `&&` or `||` that is on more lines, or over 140 characters, has each
