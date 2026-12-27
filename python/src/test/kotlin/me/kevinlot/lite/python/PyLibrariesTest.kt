@@ -16,6 +16,16 @@ import org.junit.runners.JUnit4
 /** The libraries that the IDE gets for the loaded projects. */
 @RunWith(JUnit4::class)
 class PyLibrariesTest : BasePlatformTestCase() {
+    override fun tearDown() {
+        try {
+            PyEnvironments
+                .getInstance(project)
+                .clearForTests()
+        } finally {
+            super.tearDown()
+        }
+    }
+
     @Test
     fun `two projects share one standard library`() {
         val base = FileUtil.createTempDirectory("lite", null)
@@ -29,15 +39,5 @@ class PyLibrariesTest : BasePlatformTestCase() {
         assertEquals("Python interpreter", library.presentableText)
         assertSameElements(library.sourceRoots, files)
         assertEmpty(library.binaryRoots)
-    }
-
-    override fun tearDown() {
-        try {
-            PyEnvironments
-                .getInstance(project)
-                .clearForTests()
-        } finally {
-            super.tearDown()
-        }
     }
 }

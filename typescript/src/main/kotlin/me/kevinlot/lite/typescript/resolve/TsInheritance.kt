@@ -29,12 +29,12 @@ class TsOverrideReference(
     element,
     { element.nameIdentifier },
 ) {
+    override fun resolveTargets(): List<PsiElement> = TsInheritance.overridden(element)
+
     override fun written(
         nameToken: PsiElement,
         newName: String,
     ): String? = newName.takeIf { nameToken.isA(T.IDENTIFIER) }
-
-    override fun resolveTargets(): List<PsiElement> = TsInheritance.overridden(element)
 }
 
 class TsOverrideRenameProcessor : LiteOverrideRenameProcessor(
@@ -64,7 +64,11 @@ object TsInheritance : LiteHierarchy {
 
     override fun overridden(member: PsiElement): List<PsiElement> {
         if (member !is TsNamedDecl || !isMember(member)) return emptyList()
-        return LiteCache.cached(member, OVERRIDDEN, TsLibraryOracle) {
+        return LiteCache.cached(
+            member,
+            OVERRIDDEN,
+            TsLibraryOracle,
+        ) {
             ownerOf(member)
                 ?.let { owner -> LiteHierarchy.nearest(owner, ::supertypes) { type -> members(type).filter { matches(it, member) } } }
                 .orEmpty()

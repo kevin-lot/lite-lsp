@@ -34,18 +34,6 @@ abstract class LiteKeysIndex<F : PsiFile>(
         scope: GlobalSearchScope = GlobalSearchScope.allScope(project),
     ): Collection<VirtualFile> = FileBasedIndex.getInstance().getContainingFiles(name, key, scope)
 
-    /** The files that have [key], read as PSI, in path order: the index gives them in no stable order. */
-    fun psiFiles(
-        project: Project,
-        key: String,
-        scope: GlobalSearchScope,
-    ): List<F> {
-        val manager = PsiManager.getInstance(project)
-        return files(project, key, scope)
-            .sortedBy { it.path }
-            .mapNotNull { ObjectUtils.tryCast(manager.findFile(it), fileClass) }
-    }
-
     override fun getIndexer(): DataIndexer<String, Void, FileContent> {
         return DataIndexer { input -> ObjectUtils.tryCast(input.psiFile, fileClass)?.let(::keys).orEmpty().associateWith { null } }
     }
@@ -57,4 +45,16 @@ abstract class LiteKeysIndex<F : PsiFile>(
     override fun getValueExternalizer() = VoidDataExternalizer.INSTANCE
 
     override fun getVersion() = 1
+
+    /** The files that have [key], read as PSI, in path order: the index gives them in no stable order. */
+    fun psiFiles(
+        project: Project,
+        key: String,
+        scope: GlobalSearchScope,
+    ): List<F> {
+        val manager = PsiManager.getInstance(project)
+        return files(project, key, scope)
+            .sortedBy { it.path }
+            .mapNotNull { ObjectUtils.tryCast(manager.findFile(it), fileClass) }
+    }
 }

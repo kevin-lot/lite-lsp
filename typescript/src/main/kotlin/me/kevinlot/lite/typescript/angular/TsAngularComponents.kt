@@ -97,6 +97,16 @@ class AngularAttributeReference(
     private fun isDirect(): Boolean = bindings().any { it.member.name == name }
 }
 
+/** An input or output may be named in a string of the decorator, which a search in code misses. */
+class AngularMemberSearcher : LiteWordSearcher(
+    context = UsageSearchContext.IN_STRINGS,
+) {
+    override fun words(target: PsiElement): List<String> {
+        val member = (target as? TsNamedDecl)?.takeIf { it !is TsClass && (it.parent is TsClass || it.parent?.parent is TsClass) }
+        return listOfNotNull(member?.name)
+    }
+}
+
 class AngularReferenceContributor : PsiReferenceContributor() {
     override fun registerReferenceProviders(registrar: PsiReferenceRegistrar) {
         registrar.registerReferenceProvider(
@@ -143,16 +153,6 @@ class AngularSelector(
     val file: VirtualFile,
     val offset: Int,
 )
-
-/** An input or output may be named in a string of the decorator, which a search in code misses. */
-class AngularMemberSearcher : LiteWordSearcher(
-    context = UsageSearchContext.IN_STRINGS,
-) {
-    override fun words(target: PsiElement): List<String> {
-        val member = (target as? TsNamedDecl)?.takeIf { it !is TsClass && (it.parent is TsClass || it.parent?.parent is TsClass) }
-        return listOfNotNull(member?.name)
-    }
-}
 
 /** A component is used under its selector (`app-shape-list`, `[appTip]`) and a pipe under its name, not under the name of the class. */
 class AngularSelectorSearcher : LiteWordSearcher(

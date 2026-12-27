@@ -13,6 +13,8 @@ class KtSimpleNameReference(
     element,
     { element.identifier },
 ) {
+    override fun resolveTargets(): List<PsiElement> = KtResolver.resolve(element)
+
     override fun written(
         nameToken: PsiElement,
         newName: String,
@@ -21,6 +23,4 @@ class KtSimpleNameReference(
         val name = if (KtCatalog.isEntry(resolve())) KtCatalog.renamed(element, newName) ?: return null else newName
         return KtNames.written(name)
     }
-
-    override fun resolveTargets(): List<PsiElement> = KtResolver.resolve(element)
 }

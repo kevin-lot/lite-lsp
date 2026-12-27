@@ -19,7 +19,9 @@ class EmbeddedCode(
         ): EmbeddedCode {
             val starts = listOf(range.startOffset) + replaced.map { it.range.endOffset }
             val ends = replaced.map { it.range.startOffset } + range.endOffset
-            val kept = starts.indices.filter { starts[it] < ends[it] }
+            val kept = starts
+                .indices
+                .filter { starts[it] < ends[it] }
             val pieces = kept.mapIndexed { order, index ->
                 val before = if (order == 0) prefix + text(replaced.take(index)) else ""
                 val until = kept.getOrNull(order + 1) ?: replaced.size

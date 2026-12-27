@@ -111,7 +111,9 @@ class TsNameReference(
         newName: String,
     ): String? {
         if (resolveTargets().any { it is TsFile || (it is TsClass && it.name != nameToken.text) }) return null
-        return newName.substringBefore('.').takeIf { nameToken.isA(T.IDENTIFIER) }
+        return newName
+            .substringBefore('.')
+            .takeIf { nameToken.isA(T.IDENTIFIER) }
     }
 }
 

@@ -236,6 +236,14 @@ class LiteCoreTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `in-place rename of a local element is off unless the language allows it`() {
+        val element = myFixture.configureByText("a.txt", "x")
+        val support = LiteRefactoringSupport(member = { it is PsiFile })
+        assertFalse(support.isInplaceRenameAvailable(element, null))
+        assertTrue(support.isMemberInplaceRenameAvailable(element, null))
+    }
+
+    @Test
     fun `included files come once, the nearest first, and only when asked for`() {
         val (start, near, other, far) = listOf("start", "near", "other", "far").map { myFixture.addFileToProject("$it.txt", "") }
         val includes = mapOf(start to listOf(near, other), near to listOf(far, start), other to listOf(near), far to listOf(far))
@@ -244,14 +252,6 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertEquals(listOf(start, near), files.take(2).toList())
         assertEquals(listOf(start), asked)
         assertEquals(listOf(start, near, other, far), files.toList())
-    }
-
-    @Test
-    fun `in-place rename of a local element is off unless the language allows it`() {
-        val element = myFixture.configureByText("a.txt", "x")
-        val support = LiteRefactoringSupport(member = { it is PsiFile })
-        assertFalse(support.isInplaceRenameAvailable(element, null))
-        assertTrue(support.isMemberInplaceRenameAvailable(element, null))
     }
 
     @Test
@@ -438,37 +438,6 @@ class LiteCoreTest : BasePlatformTestCase() {
     }
 
     @Test
-    fun `rename through a reference writes the new name`() {
-        val file = myFixture.configureByText("a.txt", "circle")
-        val reference = object : LiteReference<PsiFile>(file, { file.firstChild }) {
-            override fun resolveTargets() = emptyList<PsiElement>()
-        }
-        WriteCommandAction.runWriteCommandAction(project) { reference.handleElementRename("square") }
-        assertEquals("square", file.text)
-    }
-
-    @Test
-    fun `rename a path changes its last segment`() {
-        assertEquals("../docs/install.md", renamedPath("../docs/setup.md"))
-        assertEquals("/install.md", renamedPath("/setup.md"))
-        assertEquals("install.md", renamedPath("setup.md"))
-        assertEquals("'docs/install.md'", renamedPath("'docs/setup.md'", range = TextRange(1, 14)))
-    }
-
-    @Test
-    fun `rename a path keeps its extension out`() {
-        assertEquals("docs/install", renamedPath("docs/setup", omittedExtension = ".md"))
-        assertEquals("docs/install.md", renamedPath("docs/setup.md", omittedExtension = ".md"))
-    }
-
-    @Test
-    fun `rename in a part of a token keeps the rest`() {
-        val file = myFixture.configureByText("a.txt", "\$circle!")
-        WriteCommandAction.runWriteCommandAction(project) { file.firstChild.renameLeaf("square", TextRange(1, 7)) }
-        assertEquals("\$square!", file.text)
-    }
-
-    @Test
     fun `reference has the range of its name, distinct targets and the first of them as result`() {
         val file = myFixture.configureByText("a.txt", "circle")
 
@@ -496,6 +465,37 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertNull(nameless.resolve())
         assertSame(file, nameless.handleElementRename("square"))
         assertEmpty(nameless.variants)
+    }
+
+    @Test
+    fun `rename a path changes its last segment`() {
+        assertEquals("../docs/install.md", renamedPath("../docs/setup.md"))
+        assertEquals("/install.md", renamedPath("/setup.md"))
+        assertEquals("install.md", renamedPath("setup.md"))
+        assertEquals("'docs/install.md'", renamedPath("'docs/setup.md'", range = TextRange(1, 14)))
+    }
+
+    @Test
+    fun `rename a path keeps its extension out`() {
+        assertEquals("docs/install", renamedPath("docs/setup", omittedExtension = ".md"))
+        assertEquals("docs/install.md", renamedPath("docs/setup.md", omittedExtension = ".md"))
+    }
+
+    @Test
+    fun `rename in a part of a token keeps the rest`() {
+        val file = myFixture.configureByText("a.txt", "\$circle!")
+        WriteCommandAction.runWriteCommandAction(project) { file.firstChild.renameLeaf("square", TextRange(1, 7)) }
+        assertEquals("\$square!", file.text)
+    }
+
+    @Test
+    fun `rename through a reference writes the new name`() {
+        val file = myFixture.configureByText("a.txt", "circle")
+        val reference = object : LiteReference<PsiFile>(file, { file.firstChild }) {
+            override fun resolveTargets() = emptyList<PsiElement>()
+        }
+        WriteCommandAction.runWriteCommandAction(project) { reference.handleElementRename("square") }
+        assertEquals("square", file.text)
     }
 
     @Test

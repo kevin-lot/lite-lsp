@@ -29,6 +29,8 @@ class QmlPropertyReference(
     element,
     { element.nameElement },
 ) {
+    override fun resolveTargets(): List<PsiElement> = QmlResolver.resolveProperty(element)
+
     override fun written(
         nameToken: PsiElement,
         newName: String,
@@ -40,8 +42,6 @@ class QmlPropertyReference(
         val suffix = if (ofProperty) "Changed" else ""
         return "on" + newName.replaceFirstChar { it.uppercase() } + suffix
     }
-
-    override fun resolveTargets(): List<PsiElement> = QmlResolver.resolveProperty(element)
 }
 
 /** A type name → its document (`Button.qml`), inline component or Qt type description. */

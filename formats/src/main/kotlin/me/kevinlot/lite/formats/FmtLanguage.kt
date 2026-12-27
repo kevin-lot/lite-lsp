@@ -167,25 +167,6 @@ open class FmtLexer(
     }
 }
 
-class FmtParserDefinition(
-    private val format: Format,
-) : ParserDefinition {
-    override fun createElement(node: ASTNode): PsiElement = FmtWord(node)
-
-    override fun createFile(viewProvider: FileViewProvider): PsiFile = FmtFile(viewProvider, format)
-
-    override fun createLexer(project: Project?): Lexer = format.lexer()
-
-    override fun createParser(project: Project?): PsiParser = FmtParser(format)
-
-    override fun getCommentTokens(): TokenSet = TokenSet.create(format.token(Cat.COMMENT))
-
-    override fun getFileNodeType() = format.fileElementType
-
-    /** None: names live in strings (`variable "region"`), and literal tokens are not offered for rename. */
-    override fun getStringLiteralElements(): TokenSet = TokenSet.EMPTY
-}
-
 class FmtElementType(
     name: String,
     language: Language,
@@ -227,6 +208,25 @@ class FmtParser(
         m.done(root)
         return builder.treeBuilt
     }
+}
+
+class FmtParserDefinition(
+    private val format: Format,
+) : ParserDefinition {
+    override fun createElement(node: ASTNode): PsiElement = FmtWord(node)
+
+    override fun createFile(viewProvider: FileViewProvider): PsiFile = FmtFile(viewProvider, format)
+
+    override fun createLexer(project: Project?): Lexer = format.lexer()
+
+    override fun createParser(project: Project?): PsiParser = FmtParser(format)
+
+    override fun getCommentTokens(): TokenSet = TokenSet.create(format.token(Cat.COMMENT))
+
+    override fun getFileNodeType() = format.fileElementType
+
+    /** None: names live in strings (`variable "region"`), and literal tokens are not offered for rename. */
+    override fun getStringLiteralElements(): TokenSet = TokenSet.EMPTY
 }
 
 class FmtToken(

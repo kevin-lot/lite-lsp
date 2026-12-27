@@ -36,12 +36,12 @@ class KtOverrideReference(
     element,
     { element.nameIdentifier },
 ) {
+    override fun resolveTargets(): List<PsiElement> = KtInheritance.overridden(element)
+
     override fun written(
         nameToken: PsiElement,
         newName: String,
     ): String = KtNames.written(newName)
-
-    override fun resolveTargets(): List<PsiElement> = KtInheritance.overridden(element)
 }
 
 class KtOverrideRenameProcessor : LiteOverrideRenameProcessor(

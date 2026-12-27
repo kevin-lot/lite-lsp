@@ -1468,6 +1468,14 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
+    fun `rename css file in a scss file`() {
+        val reset = myFixture.addFileToProject("reset.css", "a {}\n")
+        val page = myFixture.addFileToProject("page.scss", "@import \"reset.css\";\n@import url(\"reset.css\");\n")
+        myFixture.renameElement(reset, "_base.css")
+        assertEquals("@import \"_base.css\";\n@import url(\"_base.css\");\n", page.text)
+    }
+
+    @Test
     fun `rename fish function across files`() {
         myFixture.checkRename(
             "greet",
@@ -1641,14 +1649,6 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
-    fun `rename css file in a scss file`() {
-        val reset = myFixture.addFileToProject("reset.css", "a {}\n")
-        val page = myFixture.addFileToProject("page.scss", "@import \"reset.css\";\n@import url(\"reset.css\");\n")
-        myFixture.renameElement(reset, "_base.css")
-        assertEquals("@import \"_base.css\";\n@import url(\"_base.css\");\n", page.text)
-    }
-
-    @Test
     fun `rename scss file in a url`() {
         val image = myFixture.addFileToProject("logo.svg", "<svg/>")
         val page = myFixture.addFileToProject("page.scss", "a { background: url(\"logo.svg\"); }\n")
@@ -1659,15 +1659,9 @@ class FmtTest : FmtTestCase() {
     @Test
     fun `rename scss file keeps the form of its path`() {
         val base = myFixture.addFileToProject("_base.scss", "\$x: 1;\n")
-        val page = myFixture.addFileToProject(
-            "page.scss",
-            "@use \"base\";\n@use \"_base\";\n@use \"base.scss\";\n@use \"_base.scss\";\n",
-        )
+        val page = myFixture.addFileToProject("page.scss", "@use \"base\";\n@use \"_base\";\n@use \"base.scss\";\n@use \"_base.scss\";\n")
         myFixture.renameElement(base, "_dark.theme.scss")
-        assertEquals(
-            "@use \"dark.theme\";\n@use \"_dark.theme\";\n@use \"dark.theme.scss\";\n@use \"_dark.theme.scss\";\n",
-            page.text,
-        )
+        assertEquals("@use \"dark.theme\";\n@use \"_dark.theme\";\n@use \"dark.theme.scss\";\n@use \"_dark.theme.scss\";\n", page.text)
         myFixture.renameElement(base, "_base.scss")
         assertEquals("@use \"base\";\n@use \"_base\";\n@use \"base.scss\";\n@use \"_base.scss\";\n", page.text)
     }

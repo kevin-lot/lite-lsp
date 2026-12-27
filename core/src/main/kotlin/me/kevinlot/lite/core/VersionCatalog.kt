@@ -100,10 +100,12 @@ class VersionCatalog(
 
         /** The section of the names that the value holds. */
         val uses: CatalogSection?
-            get() = when {
-                section == CatalogSection.BUNDLES -> CatalogSection.LIBRARIES
-                attribute == "version.ref" -> CatalogSection.VERSIONS
-                else -> null
+            get() {
+                return when {
+                    section == CatalogSection.BUNDLES -> CatalogSection.LIBRARIES
+                    attribute == "version.ref" -> CatalogSection.VERSIONS
+                    else -> null
+                }
             }
     }
 }

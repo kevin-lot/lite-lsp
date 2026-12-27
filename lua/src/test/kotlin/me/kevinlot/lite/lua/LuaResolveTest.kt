@@ -171,6 +171,16 @@ class LuaResolveTest : LuaTestCase() {
     }
 
     @Test
+    fun `global of files that require each other`() {
+        check(
+            TestFile("a.lua", "function helper() end"),
+            TestFile("far.lua", "require('near')\nfunction <def>helper() end"),
+            TestFile("near.lua", "require('far')"),
+            TestFile("main.lua", "require('near')\n<ref>helper()"),
+        )
+    }
+
+    @Test
     fun `global of the nearest required file`() {
         check(
             TestFile("a.lua", "function helper() end"),
@@ -178,16 +188,6 @@ class LuaResolveTest : LuaTestCase() {
             TestFile("first.lua", "require('far')"),
             TestFile("second.lua", "function <def>helper() end"),
             TestFile("main.lua", "require('first')\nrequire('second')\n<ref>helper()"),
-        )
-    }
-
-    @Test
-    fun `global of files that require each other`() {
-        check(
-            TestFile("a.lua", "function helper() end"),
-            TestFile("far.lua", "require('near')\nfunction <def>helper() end"),
-            TestFile("near.lua", "require('far')"),
-            TestFile("main.lua", "require('near')\n<ref>helper()"),
         )
     }
 

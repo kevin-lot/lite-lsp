@@ -20,7 +20,9 @@ class KtCatalogSearcher : LiteWordSearcher(
     fileType = KtFileType,
 ) {
     override fun words(target: PsiElement): List<String> {
-        val alias = (target.takeIf(KtCatalog::isEntry) as? PsiNamedElement)?.name.orEmpty()
+        val alias = (target.takeIf(KtCatalog::isEntry) as? PsiNamedElement)
+            ?.name
+            .orEmpty()
         return listOf(alias.split(KtCatalog.SEPARATOR).last()).filter { it.isNotEmpty() }
     }
 }

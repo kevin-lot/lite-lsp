@@ -28,7 +28,9 @@ fun PsiElement?.renamePath(
     range: TextRange? = null,
     omittedExtension: String? = null,
 ) {
-    val text = this?.text.orEmpty()
+    val text = this
+        ?.text
+        .orEmpty()
     val path = range ?: TextRange(0, text.length)
     val oldName = LinkPath(path.substring(text)).name
     val newName = omittedExtension

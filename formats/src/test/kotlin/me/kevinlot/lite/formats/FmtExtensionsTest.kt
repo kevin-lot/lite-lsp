@@ -25,6 +25,29 @@ class FmtExtensionsTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `each format but the logs has its braces`() {
+        for (format in formats) {
+            val left = LanguageBraceMatching.INSTANCE
+                .forLanguage(format.language)
+                ?.pairs
+                ?.map { it.leftBraceType }
+            val expected = listOf(Cat.LBRACE, Cat.LBRACKET, Cat.LPAREN).map(format::token)
+            assertEquals(format.displayName, expected.takeIf { format != Log }, left)
+        }
+    }
+
+    @Test
+    fun `each format has its colors`() {
+        for (format in formats) {
+            val lexer = SyntaxHighlighterFactory
+                .getSyntaxHighlighter(format.language, project, null)
+                .highlightingLexer
+            lexer.start("a")
+            assertSame(format.language, lexer.tokenType?.language)
+        }
+    }
+
+    @Test
     fun `each format has its language and its file type`() {
         assertSize(32, formats)
         for (format in formats) {
@@ -46,35 +69,12 @@ class FmtExtensionsTest : BasePlatformTestCase() {
     }
 
     @Test
-    fun `each format has its colors`() {
-        for (format in formats) {
-            val lexer = SyntaxHighlighterFactory
-                .getSyntaxHighlighter(format.language, project, null)
-                .highlightingLexer
-            lexer.start("a")
-            assertSame(format.language, lexer.tokenType?.language)
-        }
-    }
-
-    @Test
     fun `each format with comments has its commenter`() {
         for (format in formats) {
             val commenter = LanguageCommenters.INSTANCE.forLanguage(format.language)
             assertEquals(format.lineComment, commenter?.lineCommentPrefix)
             assertEquals(format.blockComment?.prefix, commenter?.blockCommentPrefix)
             assertEquals(format.blockComment?.suffix, commenter?.blockCommentSuffix)
-        }
-    }
-
-    @Test
-    fun `each format but the logs has its braces`() {
-        for (format in formats) {
-            val left = LanguageBraceMatching.INSTANCE
-                .forLanguage(format.language)
-                ?.pairs
-                ?.map { it.leftBraceType }
-            val expected = listOf(Cat.LBRACE, Cat.LBRACKET, Cat.LPAREN).map(format::token)
-            assertEquals(format.displayName, expected.takeIf { format != Log }, left)
         }
     }
 
