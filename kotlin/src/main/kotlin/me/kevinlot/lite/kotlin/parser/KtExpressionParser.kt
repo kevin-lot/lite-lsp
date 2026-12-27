@@ -98,6 +98,7 @@ abstract class KtExpressionParser : KtTypeParser() {
 
     /** At a declaration of a block, not at an expression: `data class A`, `val a`, but not `data = 1` or `object : A {}`. */
     protected fun atLocalDeclaration(): Boolean {
+        if (isContext(here()) && !atContextParameters()) return false
         val step = afterModifiers()
         val next = after(step)
         return when (b.rawLookup(step)) {
@@ -209,11 +210,10 @@ abstract class KtExpressionParser : KtTypeParser() {
         m.done(E.EXPRESSION)
     }
 
-    /** At `context(a: A) fun() {}`, not at a call of `context` with a declaration on the next line. */
-    private fun atContextFunction(): Boolean {
-        if (!isContext(here())) return false
-        val step = afterModifiers()
-        return b.rawLookup(step) == T.kw("fun") && (!breaksBefore(step) || b.rawLookup(after(step)) == T.LPAREN)
+    /** At `context(a: A)`. Without a type, as in `context(a)`, it is a call. */
+    private fun atContextParameters(): Boolean {
+        val name = after(after(here()))
+        return isContext(here()) && b.rawLookup(name) == T.IDENT && b.rawLookup(after(name)) == T.COLON
     }
 
     /** At the lambda of a call, with its annotations and its label. */
@@ -514,7 +514,7 @@ abstract class KtExpressionParser : KtTypeParser() {
     /** An expression without binary operator. */
     private fun operand() {
         when {
-            (at(T.AT) && atLocalDeclaration()) || atContextFunction() -> localDeclaration()
+            (at(T.AT) || atContextParameters()) && atLocalDeclaration() -> localDeclaration()
             at(T.AT) || atLabel -> nested { labeled(::operand) }
             atAny(PREFIX) -> nested {
                 val m = mark()

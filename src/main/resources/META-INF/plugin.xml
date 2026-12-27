@@ -85,7 +85,8 @@
 <p>Terminal: Cmd+Left / Cmd+Right move by word on macOS (ESC b / ESC f) instead of sending Ctrl+A / Ctrl+E; Ctrl+A, Ctrl+B, Ctrl+R, Ctrl+W reach the program (Claude Code's session picker, the shell) instead of the keymap's actions.</p>
 <p>With Lite, TextMate Bundles is not needed for these. Disable the plugins Lite replaces: Lite takes their file types.</p>
 
-<p>Rust grammar derived from intellij-rust (MIT) and Google's well-known types (BSD-3). Everything else written for Lite.</p>
+<p>Dart lexer/grammar derived from the official Dart plugin (Apache 2.0), Rust grammar derived from intellij-rust (MIT),
+and Google's well-known types (BSD-3). Everything else written for Lite.</p>
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>

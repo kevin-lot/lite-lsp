@@ -22,6 +22,16 @@ import org.junit.runners.JUnit4
 /** The parser: the tree of valid and broken code. */
 @RunWith(JUnit4::class)
 class KtParserTest : BasePlatformTestCase() {
+    /** The next line has a declaration, but `context(a)` has no type: it is a call. */
+    @Test
+    fun `a call of context is not a list of parameters`() {
+        assertEquals(
+            listOf("context(a)", "context(1)"),
+            texts("a.kt", "fun f() { context(a)\n val b = 1\n context(1)\n fun c() {} }", E.CALL_EXPRESSION),
+        )
+        assertEquals(listOf("context(a: A) fun b() {}"), texts("a.kts", "context(a: A) fun b() {}", E.FUN))
+    }
+
     @Test
     fun `a function after a class without a body is not in the class`() {
         val names = find<KtNamedDeclaration>("a.kt", "class A\n@B private fun c() {}\nclass D private constructor(val e: Int)")
