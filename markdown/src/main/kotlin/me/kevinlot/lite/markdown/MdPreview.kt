@@ -53,6 +53,7 @@ import javax.swing.text.html.HTML
 import javax.swing.text.html.HTMLEditorKit
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import me.kevinlot.lite.core.EditorTypeId
 import me.kevinlot.lite.core.Failure
 import me.kevinlot.lite.core.LitePreviewEditor
 import me.kevinlot.lite.core.LiteSplitEditorProvider
@@ -252,7 +253,7 @@ class MdPreviewEditor(
 
 /** Markdown files open as editor + preview (the toolbar switches to editor only / preview only). */
 class MdSplitEditorProvider : LiteSplitEditorProvider(
-    "lite-markdown-preview",
+    EditorTypeId("lite-markdown-preview"),
     MdFileType,
     "Markdown",
     ::MdPreviewEditor,

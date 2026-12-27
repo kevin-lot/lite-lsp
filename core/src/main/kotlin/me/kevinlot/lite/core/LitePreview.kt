@@ -20,6 +20,12 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.util.Alarm
 import java.beans.PropertyChangeListener
 
+/** The name of an editor in the saved state of a project: with another name, the IDE does not find the editor again. */
+@JvmInline
+value class EditorTypeId(
+    val value: String,
+)
+
 /**
  * The preview of [document], in a tab called [name]. Shortly after each change, [read] makes the page again and [show] displays it. The
  * subclass calls [schedule] at the end of its `init` for the first page.
@@ -81,12 +87,9 @@ abstract class LitePreviewEditor<T>(
     }
 }
 
-/**
- * The files of [fileType] open as editor + preview (the toolbar switches to one of the two). [editorTypeId] is the name of this editor in
- * the saved state of the project, [label] the one the user reads.
- */
+/** The files of [fileType] open as editor + preview (the toolbar switches to one of the two). The user reads [label]. */
 abstract class LiteSplitEditorProvider(
-    private val editorTypeId: String,
+    private val editorTypeId: EditorTypeId,
     private val fileType: FileType,
     private val label: String,
     private val preview: (Project, VirtualFile, Document) -> FileEditor,
@@ -105,7 +108,7 @@ abstract class LiteSplitEditorProvider(
         return TextEditorWithPreview(text, side, label, TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW)
     }
 
-    override fun getEditorTypeId(): String = editorTypeId
+    override fun getEditorTypeId(): String = editorTypeId.value
 
     override fun getPolicy(): FileEditorPolicy = FileEditorPolicy.HIDE_DEFAULT_EDITOR
 }

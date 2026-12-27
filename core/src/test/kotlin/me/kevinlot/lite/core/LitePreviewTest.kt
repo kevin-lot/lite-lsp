@@ -107,7 +107,7 @@ class LitePreviewTest : BasePlatformTestCase() {
     }
 
     private class TextSplitEditorProvider : LiteSplitEditorProvider(
-        "lite-text-preview",
+        EditorTypeId("lite-text-preview"),
         PlainTextFileType.INSTANCE,
         "Text",
         { _, file, document -> TextPreviewEditor(file, document) },
