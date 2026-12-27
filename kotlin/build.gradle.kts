@@ -1,6 +1,6 @@
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 
-plugins { id("lite.grammar") }
+plugins { id("lite.module") }
 
 dependencies {
     implementation(project(":core"))
@@ -10,6 +10,3 @@ dependencies {
         testFramework(TestFrameworkType.Plugin.Java) // mock JDK for tests
     }
 }
-
-// Lexer from the Kotlin compiler's Kotlin.flex; src/upstream/java: its hand-written parser (see src/upstream/README.md).
-liteGrammar { lexer("Kotlin.flex", "me.kevinlot.lite.kotlin.upstream.lexer") }

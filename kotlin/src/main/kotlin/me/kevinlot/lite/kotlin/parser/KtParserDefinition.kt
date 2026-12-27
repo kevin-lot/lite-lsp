@@ -4,30 +4,23 @@ import com.intellij.lang.ASTNode
 import com.intellij.lang.PsiBuilderFactory
 import com.intellij.psi.PsiElement
 import com.intellij.psi.tree.IFileElementType
-import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteParserDefinition
 import me.kevinlot.lite.kotlin.KtFile
 import me.kevinlot.lite.kotlin.KtLanguage
+import me.kevinlot.lite.kotlin.lexer.KtLexer
+import me.kevinlot.lite.kotlin.lexer.KtTokens
 import me.kevinlot.lite.kotlin.psi.KtPsiFactoryImpl
-import me.kevinlot.lite.kotlin.upstream.lexer.KotlinLexer
-import me.kevinlot.lite.kotlin.upstream.lexer.KtTokens
-import me.kevinlot.lite.kotlin.upstream.parser.KtParser
 
 class KtParserDefinition : LiteParserDefinition(
-    comments = COMMENTS,
+    comments = KtTokens.COMMENTS,
     element = KtPsiFactoryImpl::create,
     file = ::KtFile,
     fileNode = KtFileElementType,
-    lexer = ::KotlinLexer,
-    parser = { KtParser(false) },
+    lexer = ::KtLexer,
+    parser = { KtParser(isScript = false) },
     strings = KtTokens.STRINGS,
     whitespaces = KtTokens.WHITESPACES,
-) {
-    companion object {
-        /** KDoc included: it is a plain comment token here. */
-        val COMMENTS: TokenSet = TokenSet.orSet(KtTokens.COMMENTS, TokenSet.create(KtTokens.DOC_COMMENT))
-    }
-}
+)
 
 /** File root: `.kts` files are parsed as scripts (top-level statements), `.kt` as regular files. */
 object KtFileElementType : IFileElementType(
@@ -41,9 +34,9 @@ object KtFileElementType : IFileElementType(
     ): ASTNode? {
         val builder = PsiBuilderFactory
             .getInstance()
-            .createBuilder(psi.project, chameleon, KotlinLexer(), language, chameleon.chars)
-        val script = psi.containingFile?.name?.endsWith(".kts") == true
-        return KtParser(script)
+            .createBuilder(psi.project, chameleon, KtLexer(), language, chameleon.chars)
+        val isScript = psi.containingFile?.name?.endsWith(".kts") == true
+        return KtParser(isScript)
             .parse(this, builder)
             .firstChildNode
     }

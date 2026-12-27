@@ -11,7 +11,6 @@ import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
 import com.intellij.psi.PsiElement
 import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
-import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteBraceMatcher
 import me.kevinlot.lite.core.LiteCStyleCommenter
 import me.kevinlot.lite.core.LiteColors
@@ -27,24 +26,20 @@ import me.kevinlot.lite.kotlin.psi.KtParameter
 import me.kevinlot.lite.kotlin.psi.KtProperty
 import me.kevinlot.lite.kotlin.psi.KtTypeAlias
 import me.kevinlot.lite.kotlin.psi.KtTypeParameter
-import me.kevinlot.lite.kotlin.upstream.lexer.KotlinLexer
-import me.kevinlot.lite.kotlin.upstream.lexer.KtTokens
-import me.kevinlot.lite.kotlin.upstream.parser.KtNodeTypes as N
+import me.kevinlot.lite.kotlin.lexer.KtLexer
+import me.kevinlot.lite.kotlin.lexer.KtTokens as T
+import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
 
 class KtBraceMatcher : LiteBraceMatcher(
-    BracePair(KtTokens.LBRACE, KtTokens.RBRACE, true),
-    BracePair(KtTokens.LBRACKET, KtTokens.RBRACKET, false),
-    BracePair(KtTokens.LPAR, KtTokens.RPAR, false),
+    BracePair(T.LBRACE, T.RBRACE, true),
+    BracePair(T.LBRACK, T.RBRACK, false),
+    BracePair(T.LPAREN, T.RPAREN, false),
 )
 
 class KtCommenter : LiteCStyleCommenter()
 
 /** Structural coloring (declarations, calls, types, annotations, soft keywords): no resolve, stays cheap. */
 class KtHighlightingAnnotator : Annotator {
-    private companion object {
-        val SOFT_KEYWORDS = TokenSet.orSet(KtTokens.SOFT_KEYWORDS, KtTokens.MODIFIER_KEYWORDS)
-    }
-
     override fun annotate(
         element: PsiElement,
         holder: AnnotationHolder,
@@ -52,20 +47,20 @@ class KtHighlightingAnnotator : Annotator {
         val type = element.node.elementType
         when {
             // Soft and modifier keywords are identifiers for the lexer (`data`, `override`, `get`, `by`…).
-            type in SOFT_KEYWORDS && element.parent?.node?.elementType != N.REFERENCE_EXPRESSION -> holder.color(element, KtColors.KEYWORD)
+            type in T.SOFT_KEYWORD_SET -> holder.color(element, KtColors.KEYWORD)
             element is KtClass || element is KtObjectDeclaration || element is KtTypeAlias -> {
                 holder.color((element as KtNamedDeclaration).nameIdentifier, KtColors.CLASS)
             }
             element is KtTypeParameter -> holder.color(element.nameIdentifier, KtColors.TYPE_PARAMETER)
             element is KtFunction -> holder.color(element.nameIdentifier, KtColors.FUNCTION_DECL)
-            element is KtProperty && !element.isLocal && element.hasModifier(KtTokens.CONST_KEYWORD) -> {
+            element is KtProperty && !element.isLocal && element.hasModifier(T.kw("const")) -> {
                 holder.color(element.nameIdentifier, KtColors.CONSTANT)
             }
             element is KtProperty && !element.isLocal -> holder.color(element.nameIdentifier, KtColors.PROPERTY)
             element is KtParameter && element.isProperty -> holder.color(element.nameIdentifier, KtColors.PROPERTY)
             element is KtEnumEntry -> holder.color(element.nameIdentifier, KtColors.CONSTANT)
-            type == N.ANNOTATION_ENTRY -> holder.color(element, KtColors.ANNOTATION)
-            type == N.LABEL -> holder.color(element, KtColors.LABEL)
+            type == E.ANNOTATION_ENTRY -> holder.color(element, KtColors.ANNOTATION)
+            type == E.LABEL -> holder.color(element, KtColors.LABEL)
             element is KtNameReferenceExpression -> reference(element, holder)
         }
     }
@@ -77,49 +72,46 @@ class KtHighlightingAnnotator : Annotator {
         val parent = ref.parent ?: return
         val name = ref.referencedName ?: return
         when {
-            parent.node.elementType == N.USER_TYPE -> holder.color(ref.identifier, KtColors.CLASS)
-            parent.node.elementType == N.CALL_EXPRESSION && parent.firstChild == ref && name.first().isUpperCase() -> {
+            parent.node.elementType == E.USER_TYPE -> holder.color(ref.identifier, KtColors.CLASS)
+            parent.node.elementType == E.CALL_EXPRESSION && parent.firstChild == ref && name.first().isUpperCase() -> {
                 holder.color(ref.identifier, KtColors.CLASS)
             }
-            parent.node.elementType == N.CALL_EXPRESSION && parent.firstChild == ref -> holder.color(ref.identifier, KtColors.FUNCTION_CALL)
+            parent.node.elementType == E.CALL_EXPRESSION && parent.firstChild == ref -> holder.color(ref.identifier, KtColors.FUNCTION_CALL)
         }
     }
 }
 
 class KtSyntaxHighlighter : SyntaxHighlighterBase() {
-    override fun getHighlightingLexer(): Lexer = KotlinLexer()
+    override fun getHighlightingLexer(): Lexer = KtLexer()
 
     override fun getTokenHighlights(tokenType: IElementType): Array<TextAttributesKey> = pack(colorFor(tokenType))
 
     private fun colorFor(t: IElementType): TextAttributesKey? {
         return when (t) {
-            in KtTokens.KEYWORDS -> KtColors.KEYWORD
-            KtTokens.INTEGER_LITERAL,
-            KtTokens.FLOAT_LITERAL -> KtColors.NUMBER
-            KtTokens.CHARACTER_LITERAL,
-            KtTokens.OPEN_QUOTE,
-            KtTokens.CLOSING_QUOTE,
-            KtTokens.REGULAR_STRING_PART -> KtColors.STRING
-            KtTokens.ESCAPE_SEQUENCE -> KtColors.ESCAPE
-            KtTokens.SHORT_TEMPLATE_ENTRY_START,
-            KtTokens.LONG_TEMPLATE_ENTRY_START,
-            KtTokens.LONG_TEMPLATE_ENTRY_END -> KtColors.TEMPLATE
-            KtTokens.EOL_COMMENT,
-            KtTokens.SHEBANG_COMMENT -> KtColors.LINE_COMMENT
-            KtTokens.BLOCK_COMMENT -> KtColors.BLOCK_COMMENT
-            KtTokens.DOC_COMMENT -> KtColors.DOC_COMMENT
-            KtTokens.LBRACE,
-            KtTokens.RBRACE -> KtColors.BRACES
-            KtTokens.LBRACKET,
-            KtTokens.RBRACKET -> KtColors.BRACKETS
-            KtTokens.LPAR,
-            KtTokens.RPAR -> KtColors.PARENTHESES
-            KtTokens.COMMA -> KtColors.COMMA
-            KtTokens.DOT,
-            KtTokens.SAFE_ACCESS -> KtColors.DOT
-            KtTokens.SEMICOLON -> KtColors.SEMICOLON
+            in T.KEYWORD_SET -> KtColors.KEYWORD
+            T.INTEGER,
+            T.FLOAT -> KtColors.NUMBER
+            T.CHARACTER,
+            T.STRING_BEGIN,
+            T.STRING_END,
+            T.STRING_TEXT -> KtColors.STRING
+            T.ESCAPE -> KtColors.ESCAPE
+            T.DOLLAR -> KtColors.TEMPLATE
+            T.LINE_COMMENT,
+            T.SHEBANG -> KtColors.LINE_COMMENT
+            T.BLOCK_COMMENT -> KtColors.BLOCK_COMMENT
+            T.DOC_COMMENT -> KtColors.DOC_COMMENT
+            T.LBRACE,
+            T.RBRACE -> KtColors.BRACES
+            T.LBRACK,
+            T.RBRACK -> KtColors.BRACKETS
+            T.LPAREN,
+            T.RPAREN -> KtColors.PARENTHESES
+            T.COMMA -> KtColors.COMMA
+            T.DOT -> KtColors.DOT
+            T.SEMI -> KtColors.SEMICOLON
             TokenType.BAD_CHARACTER -> KtColors.BAD_CHAR
-            in KtTokens.OPERATIONS -> KtColors.OPERATOR
+            in T.OPERATOR_SET -> KtColors.OPERATOR
             else -> null
         }
     }

@@ -1992,11 +1992,7 @@ class FmtTest : FmtTestCase() {
 
     @Test
     fun `the lexers of this repository are read`() {
-        val grammars = listOf(
-            "dart/src/main/grammars/Dart.flex",
-            "kotlin/src/main/grammars/Kotlin.flex",
-            "rust/src/main/grammars/RustLexer.flex",
-        )
+        val grammars = listOf("dart/src/main/grammars/Dart.flex", "rust/src/main/grammars/RustLexer.flex")
         val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "settings.gradle.kts").exists() }
         grammars.forEach { path ->
             val file = myFixture.configureByText(File(path).name, File(root, path).readText())

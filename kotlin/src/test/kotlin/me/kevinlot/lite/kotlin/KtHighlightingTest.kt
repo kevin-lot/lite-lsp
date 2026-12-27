@@ -12,6 +12,10 @@ class KtHighlightingTest : BasePlatformTestCase() {
     @Test
     fun `brackets are colored by depth`() = assertEquals("(1 )1 {1 (2 [3 ]3 )2 }1", myFixture.rainbow("a.kt", "fun f() { g(a[0]) }"))
 
+    /** In `"${a}"`, the braces have the color of the braces, as in Groovy and Scala. */
+    @Test
+    fun `brackets around the code of a string`() = assertEquals("{1 (2 )2 }1", myFixture.rainbow("a.kt", "val a = \"\${b()}\""))
+
     @Test
     fun `brackets in strings and comments keep their color`() {
         assertEquals("(1 )1", myFixture.rainbow("a.kt", "fun f() = \"([{\" // ([{"))
