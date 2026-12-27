@@ -402,10 +402,10 @@ object DartCalls {
     ): DartSignature? {
         val form = parameter.parent ?: return null
         return when (form.elementType) {
+            T.FIELD_FORMAL_PARAMETER -> (parameter as? DartRef)?.let(DartResolver::resolve)?.firstOrNull()?.let { signature(it, bindings) }
             T.FUNCTION_FORMAL_PARAMETER -> declared(form, bindings)
             T.SIMPLE_FORMAL_PARAMETER,
             T.VAR_ACCESS_DECLARATION -> signatureOf(form.child(T.TYPE), bindings)
-            T.FIELD_FORMAL_PARAMETER -> (parameter as? DartRef)?.let(DartResolver::resolve)?.firstOrNull()?.let { signature(it, bindings) }
             else -> null
         }
     }

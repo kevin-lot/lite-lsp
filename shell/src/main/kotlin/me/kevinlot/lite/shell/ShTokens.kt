@@ -119,6 +119,8 @@ object ShTokens {
     fun kw(word: String): ShTokenType = KEYWORDS.getValue(word)
 
     private fun Map<ShTokenType, String>.byText(): Map<String, ShTokenType> {
-        return entries.flatMap { (type, texts) -> texts.split(' ').map { it to type } }.toMap()
+        return entries
+            .flatMap { (type, texts) -> texts.split(' ').map { it to type } }
+            .toMap()
     }
 }

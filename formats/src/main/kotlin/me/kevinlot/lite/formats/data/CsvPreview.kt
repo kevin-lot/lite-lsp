@@ -11,6 +11,7 @@ import com.intellij.util.ui.JBUI
 import javax.swing.JComponent
 import javax.swing.JTable
 import javax.swing.table.DefaultTableModel
+import me.kevinlot.lite.core.EditorTypeId
 import me.kevinlot.lite.core.LitePreviewEditor
 import me.kevinlot.lite.core.LiteSplitEditorProvider
 import me.kevinlot.lite.formats.Cat
@@ -110,7 +111,7 @@ class CsvSheet(
 
 /** CSV / TSV files open as editor + table (the toolbar switches to editor only / table only). */
 class CsvSplitEditorProvider : LiteSplitEditorProvider(
-    "lite-csv-preview",
+    EditorTypeId("lite-csv-preview"),
     CsvFileType,
     "CSV",
     { _, file, document -> CsvPreviewEditor(file, document) },

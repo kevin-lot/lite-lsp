@@ -42,12 +42,12 @@ class QmlFindUsagesProvider : LiteFindUsagesProvider(
     override fun isDeclaration(element: PsiElement) = element is QmlNamed
 
     override fun kindOf(element: PsiElement) = when ((element as? QmlNamed)?.type) {
-        Q.ID -> "id"
-        Q.SIGNAL -> "signal"
-        Q.SIGNAL_PARAMETER -> "parameter"
         Q.ENUM -> "enum"
         Q.ENUM_MEMBER -> "enum value"
+        Q.ID -> "id"
         Q.INLINE_COMPONENT -> "component"
+        Q.SIGNAL -> "signal"
+        Q.SIGNAL_PARAMETER -> "parameter"
         else -> "property"
     }
 }
@@ -69,9 +69,9 @@ class QmlHighlightingAnnotator : Annotator {
             element is QmlNamed -> {
                 val color = when (element.type) {
                     Q.ID -> QmlColors.ID
-                    Q.SIGNAL -> QmlColors.SIGNAL
                     Q.INLINE_COMPONENT,
                     Q.ENUM -> QmlColors.TYPE
+                    Q.SIGNAL -> QmlColors.SIGNAL
                     else -> QmlColors.PROPERTY
                 }
                 holder.color(element.nameIdentifier, color)

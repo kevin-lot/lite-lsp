@@ -121,7 +121,9 @@ class ShParser : LiteParser(
         newlines()
         expect(T.kw("in"), "'in'")
         newlines()
-        repeated({ at(T.kw("esac")) || (atAny(CLOSERS) && !at(T.CASE_END)) }) {
+        repeated(
+            { at(T.kw("esac")) || (atAny(CLOSERS) && !at(T.CASE_END)) },
+        ) {
             eat(T.LEFT_PAREN)
             while (!at(T.RIGHT_PAREN) && !at(T.kw("esac")) && !b.eof()) token()
             expect(T.RIGHT_PAREN, "')'")
@@ -178,9 +180,7 @@ class ShParser : LiteParser(
         item: () -> Unit,
     ) {
         advance()
-        nestedContent {
-            while (!at(close) && !at(T.CLOSE_BACKQUOTE) && !b.eof()) item()
-        }
+        nestedContent { while (!at(close) && !at(T.CLOSE_BACKQUOTE) && !b.eof()) item() }
         expect(close, close.toString())
     }
 
@@ -283,7 +283,9 @@ class ShParser : LiteParser(
     }
 
     /** Whether the name of the command has no argument. */
-    private fun lineEndsHere(): Boolean = la(1).let { it == null || it == T.LINEFEED || it == T.SEPARATOR || it == T.CONNECTOR || it in CLOSERS }
+    private fun lineEndsHere(): Boolean {
+        return la(1).let { it == null || it == T.LINEFEED || it == T.SEPARATOR || it == T.CONNECTOR || it in CLOSERS }
+    }
 
     /** Commands, up to a token that closes a construct. */
     private fun list() {
@@ -351,12 +353,12 @@ class ShParser : LiteParser(
     @IgnorableReturnValue
     private fun part(): Boolean {
         when (b.tokenType) {
+            T.ARITH_SQUARE_LEFT -> delimited(T.ARITH_SQUARE_RIGHT, ::arithmeticPart)
             T.ASSIGN,
             T.NUMBER,
             T.RAW_STRING,
             T.RIGHT_SQUARE,
             T.WORD -> advance()
-            T.ARITH_SQUARE_LEFT -> delimited(T.ARITH_SQUARE_RIGHT, ::arithmeticPart)
             T.DOLLAR -> expansion()
             T.LEFT_PAREN -> {
                 if (!glued() || b.rawLookup(-1) != T.ASSIGN) return false

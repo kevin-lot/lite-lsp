@@ -186,13 +186,13 @@ class PyTarget(
 object PyPsiFactoryImpl {
     fun create(node: ASTNode): PsiElement {
         return when (node.elementType) {
-            E.FUNCTION_DECLARATION -> PyFunction(node)
             E.CLASS_DECLARATION -> PyClass(node)
+            E.FUNCTION_DECLARATION -> PyFunction(node)
+            E.IMPORT_ELEMENT -> PyImportElement(node)
             E.NAMED_PARAMETER,
             E.TYPE_PARAMETER -> PyNamedDecl(node)
-            E.TARGET_EXPRESSION -> PyTarget(node)
-            E.IMPORT_ELEMENT -> PyImportElement(node)
             E.REFERENCE_EXPRESSION -> PyReferenceExpr(node)
+            E.TARGET_EXPRESSION -> PyTarget(node)
             else -> PyElement(node)
         }
     }

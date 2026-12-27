@@ -151,13 +151,13 @@ object Hcl : Format(
                                 ?.let { g -> decls += Decl(range(start, g.range), LinkKey("local:${g.value}")) }
                         }
                         when (body[j]) {
+                            '\n' -> lineStart = j + 1
                             '{',
                             '[',
                             '(' -> d++
                             '}',
                             ']',
                             ')' -> d--
-                            '\n' -> lineStart = j + 1
                         }
                     }
                 }
@@ -316,18 +316,18 @@ object Hcl : Format(
                 .substringBefore('.')
             val from = file.originalFile.virtualFile ?: return null
             val (files, target) = when (key.kind) {
-                "modout" -> moduleFiles(file, owner) to LinkKey("output:$name")
-                "modarg" -> moduleFiles(file, owner) to LinkKey("var:$name")
-                "input" -> {
-                    val source = terragruntSourceDir(from)
-                    folderFiles(file, source) to LinkKey("var:$name")
-                }
                 "depout" -> {
                     val source = dependencyUnits(file, owner).firstNotNullOfOrNull(::terragruntSourceDir)
                     folderFiles(file, source) to LinkKey("output:$name")
                 }
                 "inclocal" -> includedFiles(from).mapNotNull { PsiManager.getInstance(file.project).findFile(it) } to LinkKey("local:$name")
+                "input" -> {
+                    val source = terragruntSourceDir(from)
+                    folderFiles(file, source) to LinkKey("var:$name")
+                }
                 "iter" -> listOf(file) to key
+                "modarg" -> moduleFiles(file, owner) to LinkKey("var:$name")
+                "modout" -> moduleFiles(file, owner) to LinkKey("output:$name")
                 else -> return null
             }
             return Fmt.declarations(files, Hcl, target)

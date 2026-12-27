@@ -45,25 +45,25 @@ class DartFindUsagesProvider : LiteFindUsagesProvider(
 
     override fun kindOf(element: PsiElement) = when ((element as? DartName)?.declaration?.elementType) {
         T.CLASS_DEFINITION -> "class"
-        T.ENUM_DEFINITION -> "enum"
         T.ENUM_CONSTANT_DECLARATION -> "enum value"
+        T.ENUM_DEFINITION -> "enum"
         T.EXTENSION_DECLARATION -> "extension"
         T.EXTENSION_TYPE_DECLARATION -> "extension type"
-        T.MIXIN_DECLARATION -> "mixin"
-        T.RECORD_FIELD,
-        T.RECORD_TYPE_NAMED_FIELD -> "record field"
-        T.FUNCTION_TYPE_ALIAS -> "typedef"
-        T.TYPE_PARAMETER -> "type parameter"
-        T.IMPORT_STATEMENT -> "import prefix"
-        T.GETTER_DECLARATION -> "getter"
-        T.SETTER_DECLARATION -> "setter"
-        T.METHOD_DECLARATION -> "method"
         T.FACTORY_CONSTRUCTOR_DECLARATION,
         T.NAMED_CONSTRUCTOR_DECLARATION -> "constructor"
         T.FUNCTION_DECLARATION_WITH_BODY,
         T.FUNCTION_DECLARATION_WITH_BODY_OR_NATIVE -> "function"
+        T.FUNCTION_TYPE_ALIAS -> "typedef"
+        T.GETTER_DECLARATION -> "getter"
+        T.IMPORT_STATEMENT -> "import prefix"
+        T.METHOD_DECLARATION -> "method"
+        T.MIXIN_DECLARATION -> "mixin"
+        T.RECORD_FIELD,
+        T.RECORD_TYPE_NAMED_FIELD -> "record field"
+        T.SETTER_DECLARATION -> "setter"
         T.SIMPLE_FORMAL_PARAMETER,
         T.FUNCTION_FORMAL_PARAMETER -> "parameter"
+        T.TYPE_PARAMETER -> "type parameter"
         else -> "variable"
     }
 }

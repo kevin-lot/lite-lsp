@@ -56,12 +56,12 @@ class RsImplIndex : RsKeysIndex() {
 
         private fun typeName(ty: PsiElement?): String? {
             return when (ty?.elementType) {
+                T.ARRAY_TYPE -> "[]"
                 T.PATH_TYPE -> (ty.child(T.PATH) as RsPath).let { it.identifier?.text ?: it.child(T.CSELF)?.text }
                 T.REF_LIKE_TYPE -> {
                     val inner = ty.child(RS_TYPES)
                     typeName(inner)
                 }
-                T.ARRAY_TYPE -> "[]"
                 T.TUPLE_TYPE,
                 T.UNIT_TYPE -> "()"
                 else -> null

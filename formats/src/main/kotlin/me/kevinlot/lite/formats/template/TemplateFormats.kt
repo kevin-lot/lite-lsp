@@ -159,10 +159,6 @@ class TemplateLexer(
         match(tagRules)?.let { return it }
         pos++
         return when (c) {
-            '(' -> Cat.LPAREN
-            ')' -> Cat.RPAREN
-            '[' -> Cat.LBRACKET
-            ']' -> Cat.RBRACKET
             '#',
             '&',
             '*',
@@ -172,6 +168,10 @@ class TemplateLexer(
             '^',
             '|',
             '~' -> Cat.OPERATOR
+            '(' -> Cat.LPAREN
+            ')' -> Cat.RPAREN
+            '[' -> Cat.LBRACKET
+            ']' -> Cat.RBRACKET
             else -> Cat.PUNCT
         }
     }

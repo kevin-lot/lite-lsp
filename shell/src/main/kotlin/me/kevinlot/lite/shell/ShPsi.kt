@@ -199,21 +199,21 @@ class ShInclude(
 
             fun visit(e: PsiElement) {
                 when (e.node.elementType) {
-                    T.WORD,
-                    T.STRING_CONTENT,
-                    T.NUMBER -> sb.append(e.text)
-                    T.RAW_STRING -> {
-                        val unquoted = e
-                            .text
-                            .trim('\'')
-                        sb.append(unquoted)
-                    }
                     E.VARIABLE,
                     E.PARAMETER_EXPANSION,
                     E.SUBSTITUTION -> {
                         dynamic = true
                         sb.clear()
                     }
+                    T.RAW_STRING -> {
+                        val unquoted = e
+                            .text
+                            .trim('\'')
+                        sb.append(unquoted)
+                    }
+                    T.WORD,
+                    T.STRING_CONTENT,
+                    T.NUMBER -> sb.append(e.text)
                     else -> generateSequence(e.firstChild) { it.nextSibling }.forEach(::visit)
                 }
             }
@@ -441,17 +441,17 @@ object ShPsi {
 
     fun create(node: ASTNode): PsiElement {
         return when (node.elementType) {
-            E.FUNCTION_DEFINITION -> ShFunction(node)
             E.ASSIGNMENT_COMMAND,
             E.ASSIGNMENT_EXPRESSION,
             E.FOR_CLAUSE,
             E.SELECT_COMMAND -> ShVarDecl(node)
+            E.FUNCTION_DEFINITION -> ShFunction(node)
+            E.HEREDOC -> ShHeredoc(node)
+            E.INCLUDE_COMMAND -> ShInclude(node)
             E.LITERAL -> ShLiteral(node)
             E.PARAMETER_EXPANSION -> ShParamExpansion(node)
             E.VARIABLE,
             E.LITERAL_EXPRESSION -> ShVarRef(node)
-            E.INCLUDE_COMMAND -> ShInclude(node)
-            E.HEREDOC -> ShHeredoc(node)
             else -> ShElement(node)
         }
     }

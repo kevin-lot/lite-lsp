@@ -279,13 +279,6 @@ object LuaResolve {
                 is LuaCall -> callType(e)
                 else -> {
                     when (e.node.elementType) {
-                        E.PARENTHESIZED_EXPRESSION,
-                        E.EXPRESSION_LIST -> {
-                            val inner = e
-                                .children
-                                .firstOrNull { it is LuaElement }
-                            typeOf(inner)
-                        }
                         E.BINARY_EXPRESSION -> {
                             if (e.node.findChildByType(CHOICE_OPERATORS) == null) return emptyList()
                             e
@@ -293,6 +286,13 @@ object LuaResolve {
                                 .filter { it is LuaElement }
                                 .flatMap { typeOf(it) }
                                 .distinct()
+                        }
+                        E.PARENTHESIZED_EXPRESSION,
+                        E.EXPRESSION_LIST -> {
+                            val inner = e
+                                .children
+                                .firstOrNull { it is LuaElement }
+                            typeOf(inner)
                         }
                         else -> emptyList()
                     }
@@ -418,8 +418,8 @@ object LuaResolve {
 
     private fun declsOf(stmt: PsiElement): List<LuaNameDecl> {
         return when (stmt.node?.elementType) {
-            E.LOCAL_STATEMENT -> stmt.children.firstOrNull { it.isA(E.NAME_LIST) }?.children?.filterIsInstance<LuaNameDecl>().orEmpty()
             E.LOCAL_FUNCTION -> listOf(stmt as LuaNameDecl)
+            E.LOCAL_STATEMENT -> stmt.children.firstOrNull { it.isA(E.NAME_LIST) }?.children?.filterIsInstance<LuaNameDecl>().orEmpty()
             else -> emptyList()
         }
     }
@@ -452,8 +452,8 @@ object LuaResolve {
             ?.let(::statementOf)
             ?: return null
         return when (stmt.node.elementType) {
-            E.LOCAL_STATEMENT -> declsOf(stmt).firstOrNull()
             E.ASSIGNMENT -> stmt.children.firstOrNull { it.isA(E.TARGET_LIST) }?.children?.firstOrNull { it is LuaElement }
+            E.LOCAL_STATEMENT -> declsOf(stmt).firstOrNull()
             else -> null
         }
     }

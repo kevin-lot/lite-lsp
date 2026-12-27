@@ -149,29 +149,17 @@ object NameResolver {
             if (cur is RsFile) return moduleAndPrelude(cur, name, ns)
             val local: List<PsiElement> = when (cur.elementType) {
                 T.BLOCK -> blockScope(cur, prev, name, ns, values)
-                T.FUNCTION -> {
-                    val params = cur
-                        .child(T.VALUE_PARAMETER_LIST)
-                        .takeIf { values && prev.isA(T.BLOCK) }
-                    paramBindings(params, name) + typeParams(cur, name)
-                }
-                T.LAMBDA_EXPR -> {
-                    val params = cur
-                        .child(T.VALUE_PARAMETER_LIST)
-                        .takeIf { values && prev != it }
-                    paramBindings(params, name)
-                }
-                T.MATCH_ARM -> {
-                    val pat = cur
-                        .child(RS_PATS)
-                        .takeIf { values && prev != it }
-                    bindings(pat, name)
-                }
                 T.FOR_EXPR -> {
                     val pat = cur
                         .child(RS_PATS)
                         .takeIf { values && prev == cur.child(T.BLOCK) }
                     bindings(pat, name)
+                }
+                T.FUNCTION -> {
+                    val params = cur
+                        .child(T.VALUE_PARAMETER_LIST)
+                        .takeIf { values && prev.isA(T.BLOCK) }
+                    paramBindings(params, name) + typeParams(cur, name)
                 }
                 T.IF_EXPR,
                 T.WHILE_EXPR -> {
@@ -185,6 +173,18 @@ object NameResolver {
                 T.STRUCT_ITEM,
                 T.ENUM_ITEM,
                 T.TYPE_ALIAS -> typeParams(cur, name)
+                T.LAMBDA_EXPR -> {
+                    val params = cur
+                        .child(T.VALUE_PARAMETER_LIST)
+                        .takeIf { values && prev != it }
+                    paramBindings(params, name)
+                }
+                T.MATCH_ARM -> {
+                    val pat = cur
+                        .child(RS_PATS)
+                        .takeIf { values && prev != it }
+                    bindings(pat, name)
+                }
                 T.MOD_ITEM -> return moduleAndPrelude(cur, name, ns)
                 else -> emptyList()
             }
@@ -203,15 +203,15 @@ object NameResolver {
     ): List<PsiElement> {
         if (target is RsFile) return moduleScope(target, name, ns)
         return when (target.elementType) {
-            T.MOD_ITEM -> moduleScope(target, name, ns)
             T.ENUM_ITEM -> {
                 (
                     target.child(T.ENUM_BODY)?.children(T.ENUM_VARIANT).orEmpty().filter { (it as RsNamedElement).name == name }
                     + associated(target, name)
                 )
             }
-            T.TRAIT_ITEM -> traitMembers(target, name)
+            T.MOD_ITEM -> moduleScope(target, name, ns)
             T.STRUCT_ITEM -> associated(target, name)
+            T.TRAIT_ITEM -> traitMembers(target, name)
             T.TYPE_ALIAS -> {
                 guarded { RsTypes.typeTargetsOfChild(target).flatMap { member(it, name, ns) } }.ifEmpty { associated(target, name) }
             }
@@ -267,10 +267,6 @@ object NameResolver {
     fun nsOfElement(e: PsiElement): Set<Ns> {
         if (e is RsFile) return TYPES
         return when (e.elementType) {
-            T.MACRO,
-            T.MACRO_2 -> MACROS
-            T.STRUCT_ITEM -> nsOfStruct(e)
-            T.ENUM_VARIANT -> setOf(Ns.TYPES, Ns.VALUES)
             T.ENUM_ITEM,
             T.TRAIT_ITEM,
             T.TYPE_ALIAS,
@@ -279,6 +275,10 @@ object NameResolver {
             T.TYPE_PARAMETER,
             T.TRAIT_ALIAS,
             T.EXTERN_CRATE_ITEM -> TYPES
+            T.ENUM_VARIANT -> setOf(Ns.TYPES, Ns.VALUES)
+            T.MACRO,
+            T.MACRO_2 -> MACROS
+            T.STRUCT_ITEM -> nsOfStruct(e)
             else -> VALUES
         }
     }
@@ -412,7 +412,6 @@ object NameResolver {
         scope: PsiElement?,
     ) {
         when (child.elementType) {
-            T.USE_ITEM -> child.child(T.USE_SPECK)?.let { useLookup(it, name, out, scope) }
             T.EXTERN_CRATE_ITEM -> {
                 if (externCrateName(child) != name) return
                 val root = crateOf(child) ?: return
@@ -426,9 +425,10 @@ object NameResolver {
                     ?.let { ModuleTree.externCrate(root, it) }
                     ?.let { out += it }
             }
-            T.MOD_DECL_ITEM -> if ((child as RsModDeclItem).name == name) out += (ModuleTree.resolveModDecl(child) ?: child)
             T.FOREIGN_MOD_ITEM -> child.children.forEach { collectFromItem(it, name, ns, out, scope) }
+            T.MOD_DECL_ITEM -> if ((child as RsModDeclItem).name == name) out += (ModuleTree.resolveModDecl(child) ?: child)
             T.PAT_BINDING -> {}
+            T.USE_ITEM -> child.child(T.USE_SPECK)?.let { useLookup(it, name, out, scope) }
             else -> if ((child as? RsNamedElement)?.name == name) out += child
         }
     }
@@ -498,12 +498,12 @@ object NameResolver {
 
         fun addItem(item: PsiElement) {
             when (item.elementType) {
-                T.USE_ITEM -> item.child(T.USE_SPECK)?.let(::addUse)
                 T.EXTERN_CRATE_ITEM -> {
                     val name = externCrateName(item)
                     add(name, item)
                 }
                 T.FOREIGN_MOD_ITEM -> item.children.forEach(::addItem)
+                T.USE_ITEM -> item.child(T.USE_SPECK)?.let(::addUse)
                 else -> add((item as? RsNamedElement)?.name, item)
             }
         }

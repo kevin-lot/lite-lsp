@@ -75,7 +75,10 @@ class PbParser : LiteParser(
     }
 
     private fun enumDefinition() {
-        definition(E.ENUM_DEFINITION, E.ENUM_BODY) {
+        definition(
+            E.ENUM_DEFINITION,
+            E.ENUM_BODY,
+        ) {
             when (b.tokenType) {
                 T.kw("option") -> option()
                 T.kw("reserved") -> statement()

@@ -141,12 +141,12 @@ enum class MacroBraces(
     companion object {
         fun fromToken(token: IElementType): MacroBraces? {
             return when (token) {
-                T.LPAREN,
-                T.RPAREN -> PARENS
-                T.LBRACK,
-                T.RBRACK -> BRACKS
                 T.LBRACE,
                 T.RBRACE -> BRACES
+                T.LBRACK,
+                T.RBRACK -> BRACKS
+                T.LPAREN,
+                T.RPAREN -> PARENS
                 else -> null
             }
         }

@@ -33,22 +33,22 @@ object KtSmartCasts {
         var cur: PsiElement? = ref.parent
         while (cur != null && cur !is PsiFile) {
             when (cur.node.elementType) {
-                N.THEN ->
-                    ifOf(cur)
-                        ?.let(::condition)
-                        ?.let { positive(it, target) }
-                        ?.let { return it }
+                N.BINARY_EXPRESSION ->
+                    binaryCast(cur, prev, target)?.let { return it }
+                N.BLOCK ->
+                    earlierChecks(cur, prev, target)?.let { return it }
                 N.ELSE ->
                     ifOf(cur)
                         ?.let(::condition)
                         ?.let { negative(it, target) }
                         ?.let { return it }
-                N.BINARY_EXPRESSION ->
-                    binaryCast(cur, prev, target)?.let { return it }
+                N.THEN ->
+                    ifOf(cur)
+                        ?.let(::condition)
+                        ?.let { positive(it, target) }
+                        ?.let { return it }
                 N.WHEN_ENTRY ->
                     entryCast(cur, prev, target)?.let { return it }
-                N.BLOCK ->
-                    earlierChecks(cur, prev, target)?.let { return it }
             }
             // a cast outlives neither the function nor the class the value is used in
             if (cur is KtFunction || cur is KtClass || cur is KtObjectDeclaration) return null
@@ -95,15 +95,6 @@ object KtSmartCasts {
         for (i in index - 1 downTo 0) {
             val s = statements[i] as KtElement
             when (s.node.elementType) {
-                N.IF -> {
-                    val then = s.child(N.THEN)
-                    val otherwise = s.child(N.ELSE)
-                    val checked = condition(s)
-                    if (jumps(then) && !jumps(otherwise))
-                        negative(checked, target)?.let { return it }
-                    if (otherwise != null && jumps(otherwise) && !jumps(then))
-                        positive(checked, target)?.let { return it }
-                }
                 N.CALL_EXPRESSION -> {
                     val name = (s.firstChild as? KtNameReferenceExpression)?.referencedName
                     if (name in CONTRACTS) {
@@ -116,6 +107,15 @@ object KtSmartCasts {
                             ?.lastOrNull { it is KtElement }
                         positive(checked, target)?.let { return it }
                     }
+                }
+                N.IF -> {
+                    val then = s.child(N.THEN)
+                    val otherwise = s.child(N.ELSE)
+                    val checked = condition(s)
+                    if (jumps(then) && !jumps(otherwise))
+                        negative(checked, target)?.let { return it }
+                    if (otherwise != null && jumps(otherwise) && !jumps(then))
+                        positive(checked, target)?.let { return it }
                 }
             }
         }
@@ -201,12 +201,12 @@ object KtSmartCasts {
     ): KtTy? {
         condition ?: return null
         return when (condition.node.elementType) {
-            N.IS_EXPRESSION -> isCheck(condition, target, negated = true)
             N.BINARY_EXPRESSION -> {
                 operands(condition)
                     .takeIf { operator(condition) == "||" && it.size == 3 }
                     ?.let { negative(it[0], target) ?: negative(it[2], target) }
             }
+            N.IS_EXPRESSION -> isCheck(condition, target, negated = true)
             N.PARENTHESIZED -> {
                 val inner = operands(condition).firstOrNull()
                 negative(inner, target)
@@ -227,12 +227,12 @@ object KtSmartCasts {
     ): KtTy? {
         condition ?: return null
         return when (condition.node.elementType) {
-            N.IS_EXPRESSION -> isCheck(condition, target, negated = false)
             N.BINARY_EXPRESSION -> {
                 operands(condition)
                     .takeIf { operator(condition) == "&&" && it.size == 3 }
                     ?.let { positive(it[0], target) ?: positive(it[2], target) }
             }
+            N.IS_EXPRESSION -> isCheck(condition, target, negated = false)
             N.PARENTHESIZED -> {
                 val inner = operands(condition).firstOrNull()
                 positive(inner, target)

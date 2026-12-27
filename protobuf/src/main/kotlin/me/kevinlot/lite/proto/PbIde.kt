@@ -40,12 +40,12 @@ class PbFindUsagesProvider : LiteFindUsagesProvider(
     override fun isDeclaration(element: PsiElement) = element is PbDefinition
 
     override fun kindOf(element: PsiElement) = when (element.node.elementType) {
-        E.MESSAGE_DEFINITION -> "message"
         E.ENUM_DEFINITION -> "enum"
-        E.SERVICE_DEFINITION -> "service"
-        E.GROUP_DEFINITION -> "group"
-        E.ONEOF_DEFINITION -> "oneof"
         E.ENUM_VALUE -> "enum value"
+        E.GROUP_DEFINITION -> "group"
+        E.MESSAGE_DEFINITION -> "message"
+        E.ONEOF_DEFINITION -> "oneof"
+        E.SERVICE_DEFINITION -> "service"
         E.SERVICE_METHOD -> "rpc"
         else -> "field"
     }
@@ -60,11 +60,11 @@ class PbHighlightingAnnotator : Annotator {
         when {
             element is PbDefinition -> {
                 val color = when (element.node.elementType) {
+                    E.ENUM_VALUE -> PbColors.ENUM_VALUE
                     E.MESSAGE_DEFINITION,
                     E.ENUM_DEFINITION,
                     E.SERVICE_DEFINITION,
                     E.GROUP_DEFINITION -> PbColors.TYPE_DECL
-                    E.ENUM_VALUE -> PbColors.ENUM_VALUE
                     E.SERVICE_METHOD -> PbColors.METHOD
                     else -> PbColors.FIELD
                 }

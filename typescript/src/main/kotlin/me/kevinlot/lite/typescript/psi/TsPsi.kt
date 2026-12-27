@@ -326,21 +326,21 @@ class TsStringLiteral(
 object TsPsiFactoryImpl {
     fun create(node: ASTNode): PsiElement {
         return when (node.elementType) {
+            E.CLASS_DECLARATION,
+            E.CLASS_EXPRESSION,
+            E.INTERFACE_DECLARATION -> TsClass(node)
             E.FUNCTION_DECLARATION,
             E.FUNCTION_EXPRESSION,
             E.ARROW_FUNCTION,
             E.METHOD -> TsFunction(node)
-            E.CLASS_DECLARATION,
-            E.CLASS_EXPRESSION,
-            E.INTERFACE_DECLARATION -> TsClass(node)
-            E.REFERENCE -> TsReferenceExpr(node)
-            E.SHORTHAND_PROPERTY -> TsShorthandProperty(node)
-            E.PROPERTY_KEY -> TsPropertyKey(node)
+            E.IMPORT_SPECIFIER,
+            E.EXPORT_SPECIFIER -> TsSpecifier(node)
             E.LITERAL,
             E.TEMPLATE_EXPRESSION -> TsStringLiteral(node)
             E.MODULE_SPECIFIER -> TsModuleSpecifier(node)
-            E.IMPORT_SPECIFIER,
-            E.EXPORT_SPECIFIER -> TsSpecifier(node)
+            E.PROPERTY_KEY -> TsPropertyKey(node)
+            E.REFERENCE -> TsReferenceExpr(node)
+            E.SHORTHAND_PROPERTY -> TsShorthandProperty(node)
             E.VARIABLE,
             E.BINDING,
             E.PARAMETER,

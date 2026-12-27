@@ -16,9 +16,7 @@ class ShSecurityTest : ShTestCase() {
         listOf("((", "a[", "\${a/'", "[[ a =~ [", "$((", "case a in b) ", "a) ", "<<a ").forEach { open ->
             LinearTime(20_000, from = 5_000) { open.repeat(it) }.check(::parseTime)
         }
-        listOf("[", "[:").forEach { open ->
-            LinearTime(20_000, from = 5_000) { "[[ a =~ " + open.repeat(it) + "'" }.check(::parseTime)
-        }
+        listOf("[", "[:").forEach { open -> LinearTime(20_000, from = 5_000) { "[[ a =~ " + open.repeat(it) + "'" }.check(::parseTime) }
         LinearTime(20_000, from = 5_000) { "case a in b) ".repeat(it) + ")".repeat(it) }.check(::parseTime)
     }
 

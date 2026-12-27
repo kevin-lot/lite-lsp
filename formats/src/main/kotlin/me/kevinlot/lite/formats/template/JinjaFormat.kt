@@ -122,10 +122,6 @@ class JinjaLexer(
         match(tagRules, limit = bodyEnd, lineStart = false)?.let { return it }
         pos++
         return when (c) {
-            '(' -> Cat.LPAREN
-            ')' -> Cat.RPAREN
-            '[' -> Cat.LBRACKET
-            ']' -> Cat.RBRACKET
             '!',
             '%',
             '*',
@@ -137,6 +133,10 @@ class JinjaLexer(
             '>',
             '|',
             '~' -> Cat.OPERATOR
+            '(' -> Cat.LPAREN
+            ')' -> Cat.RPAREN
+            '[' -> Cat.LBRACKET
+            ']' -> Cat.RBRACKET
             else -> Cat.PUNCT
         }
     }

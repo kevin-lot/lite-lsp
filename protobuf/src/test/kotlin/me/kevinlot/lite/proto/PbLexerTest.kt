@@ -15,7 +15,10 @@ class PbLexerTest : PbTestCase() {
 
     @Test
     fun `numbers and names`() {
-        assertEquals("NUMBER:0xFF NUMBER:017 NUMBER:1.5e-3 NUMBER:.5 NUMBER:2. ID:e NUMBER:1 ID:f ID:_a1", tokens("0xFF 017 1.5e-3 .5 2.e 1f _a1"))
+        assertEquals(
+            "NUMBER:0xFF NUMBER:017 NUMBER:1.5e-3 NUMBER:.5 NUMBER:2. ID:e NUMBER:1 ID:f ID:_a1",
+            tokens("0xFF 017 1.5e-3 .5 2.e 1f _a1"),
+        )
     }
 
     @Test

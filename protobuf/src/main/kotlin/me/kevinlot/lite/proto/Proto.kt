@@ -357,6 +357,23 @@ object PbResolver {
             val def = c.psi as? PbDefinition
             val name = def?.name
             when (c.elementType) {
+                E.ENUM_DEFINITION -> {
+                    if (name == null) continue
+                    val full = scope.child(name)
+                    out += Sym(full, def, Kind.TYPE)
+                    c
+                        .findChildByType(E.ENUM_BODY)
+                        ?.getChildren(ENUM_VALUES)
+                        ?.forEach { v ->
+                            val valueName = (v.psi as PbDefinition).name ?: return@forEach
+                            val value = scope.child(valueName)
+                            out += Sym(value, v.psi, Kind.ENUM_VALUE)
+                        }
+                }
+                // fields of `extend Foo { … }` are declared in the enclosing scope
+                E.EXTEND_DEFINITION -> c.findChildByType(E.EXTEND_BODY)?.let { collectSymbols(it, scope, out) }
+                E.MESSAGE_BODY,
+                E.ONEOF_BODY -> collectSymbols(c, scope, out)
                 E.MESSAGE_DEFINITION,
                 E.GROUP_DEFINITION -> {
                     if (name == null) continue
@@ -371,18 +388,14 @@ object PbResolver {
                         .findChildByType(E.MESSAGE_BODY)
                         ?.let { collectSymbols(it, full.asPackage(), out) }
                 }
-                E.ENUM_DEFINITION -> {
-                    if (name == null) continue
-                    val full = scope.child(name)
-                    out += Sym(full, def, Kind.TYPE)
+                E.ONEOF_DEFINITION -> {
+                    if (name != null) {
+                        val full = scope.child(name)
+                        out += Sym(full, def, Kind.ONEOF)
+                    }
                     c
-                        .findChildByType(E.ENUM_BODY)
-                        ?.getChildren(ENUM_VALUES)
-                        ?.forEach { v ->
-                            val valueName = (v.psi as PbDefinition).name ?: return@forEach
-                            val value = scope.child(valueName)
-                            out += Sym(value, v.psi, Kind.ENUM_VALUE)
-                        }
+                        .findChildByType(E.ONEOF_BODY)
+                        ?.let { collectSymbols(it, scope, out) }
                 }
                 E.SERVICE_DEFINITION -> {
                     if (name == null) continue
@@ -405,19 +418,6 @@ object PbResolver {
                     val full = scope.child(name)
                     out += Sym(full, def, Kind.FIELD)
                 }
-                E.ONEOF_DEFINITION -> {
-                    if (name != null) {
-                        val full = scope.child(name)
-                        out += Sym(full, def, Kind.ONEOF)
-                    }
-                    c
-                        .findChildByType(E.ONEOF_BODY)
-                        ?.let { collectSymbols(it, scope, out) }
-                }
-                // fields of `extend Foo { … }` are declared in the enclosing scope
-                E.EXTEND_DEFINITION -> c.findChildByType(E.EXTEND_BODY)?.let { collectSymbols(it, scope, out) }
-                E.MESSAGE_BODY,
-                E.ONEOF_BODY -> collectSymbols(c, scope, out)
             }
         }
     }

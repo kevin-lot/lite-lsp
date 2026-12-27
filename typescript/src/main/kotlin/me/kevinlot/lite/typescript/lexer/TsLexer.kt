@@ -42,9 +42,9 @@ class TsLexer(
 
     override fun next(): IElementType {
         val t = when (stack.lastOrNull()?.get(0)) {
+            JSX_CHILDREN -> jsxChildren()
             JSX_TAG,
             JSX_CLOSE -> jsxTag()
-            JSX_CHILDREN -> jsxChildren()
             else -> js()
         }
         if (t != T.WHITE_SPACE && t !in T.COMMENTS && t != T.JSX_TEXT) {
@@ -106,69 +106,6 @@ class TsLexer(
         if (Character.isJavaIdentifierStart(c) || c == '\\') return identifier()
         if (c.isDigit() || (c == '.' && ch(1).isDigit())) return number()
         when (c) {
-            '"',
-            '\'' -> return string(c)
-            '`' -> {
-                pos++
-                return template(head = true)
-            }
-            '/' -> return slash()
-            '#' -> {
-                if (pos == 0 && ch(1) == '!') return lineComment()
-                pos++
-                if (Character.isJavaIdentifierStart(ch())) {
-                    skipWhile(Character::isJavaIdentifierPart)
-                    return T.PRIVATE_NAME
-                }
-                return T.BAD_CHARACTER
-            }
-            '{' -> {
-                stack
-                    .lastOrNull()
-                    ?.let { if (it[0] == TEMPLATE || it[0] == JSX_EXPR) it[1]++ }
-                pos++
-                return T.LBRACE
-            }
-            '}' -> {
-                val top = stack.lastOrNull()
-                if (top != null && (top[0] == TEMPLATE || top[0] == JSX_EXPR)) {
-                    if (top[1] == 0) {
-                        stack.removeAt(stack.size - 1)
-                        pos++
-                        if (top[0] == TEMPLATE) return template(head = false)
-                        return T.RBRACE
-                    }
-                    top[1]--
-                }
-                pos++
-                return T.RBRACE
-            }
-            '<' -> {
-                if (jsx && regexOk && (Character.isJavaIdentifierStart(ch(1)) || ch(1) == '>')) {
-                    stack += intArrayOf(JSX_TAG, 0)
-                    pos++
-                    return T.LT
-                }
-                if (ch(1) == '<') return op(withOptionalEq(2), T.LT)
-                return op(withOptionalEq(1), T.LT)
-            }
-            '>' -> {
-                pos++
-                return T.GT
-            }
-            '=' -> {
-                return when {
-                    ch(1) == '>' -> {
-                        pos += 2
-                        T.ARROW
-                    }
-                    ch(1) == '=' -> op(withOptionalEq(2))
-                    else -> {
-                        pos++
-                        T.EQ
-                    }
-                }
-            }
             '!' -> {
                 return if (ch(1) == '=') {
                     val length = withOptionalEq(2)
@@ -178,28 +115,20 @@ class TsLexer(
                     T.EXCL
                 }
             }
-            '?' -> {
-                return when {
-                    ch(1) == '.' && !ch(2).isDigit() -> {
-                        pos += 2
-                        T.QUEST_DOT
-                    }
-                    ch(1) == '?' -> op(withOptionalEq(2))
-                    else -> {
-                        pos++
-                        T.QUEST
-                    }
+            '"',
+            '\'' -> return string(c)
+            '#' -> {
+                if (pos == 0 && ch(1) == '!') return lineComment()
+                pos++
+                if (Character.isJavaIdentifierStart(ch())) {
+                    skipWhile(Character::isJavaIdentifierPart)
+                    return T.PRIVATE_NAME
                 }
+                return T.BAD_CHARACTER
             }
-            '.' -> {
-                return if (ch(1) == '.' && ch(2) == '.') {
-                    pos += 3
-                    T.ELLIPSIS
-                } else {
-                    pos++
-                    T.DOT
-                }
-            }
+            '%',
+            '^' -> return op(withOptionalEq(1))
+            '&' -> return doubled('&', T.AND)
             '*' -> {
                 return when {
                     ch(1) == '*' -> op(withOptionalEq(2))
@@ -210,8 +139,6 @@ class TsLexer(
                     }
                 }
             }
-            '&' -> return doubled('&', T.AND)
-            '|' -> return doubled('|', T.OR)
             '+' -> {
                 return when {
                     ch(1) == '+' -> {
@@ -238,8 +165,81 @@ class TsLexer(
                     }
                 }
             }
-            '%',
-            '^' -> return op(withOptionalEq(1))
+            '.' -> {
+                return if (ch(1) == '.' && ch(2) == '.') {
+                    pos += 3
+                    T.ELLIPSIS
+                } else {
+                    pos++
+                    T.DOT
+                }
+            }
+            '/' -> return slash()
+            '<' -> {
+                if (jsx && regexOk && (Character.isJavaIdentifierStart(ch(1)) || ch(1) == '>')) {
+                    stack += intArrayOf(JSX_TAG, 0)
+                    pos++
+                    return T.LT
+                }
+                if (ch(1) == '<') return op(withOptionalEq(2), T.LT)
+                return op(withOptionalEq(1), T.LT)
+            }
+            '=' -> {
+                return when {
+                    ch(1) == '>' -> {
+                        pos += 2
+                        T.ARROW
+                    }
+                    ch(1) == '=' -> op(withOptionalEq(2))
+                    else -> {
+                        pos++
+                        T.EQ
+                    }
+                }
+            }
+            '>' -> {
+                pos++
+                return T.GT
+            }
+            '?' -> {
+                return when {
+                    ch(1) == '.' && !ch(2).isDigit() -> {
+                        pos += 2
+                        T.QUEST_DOT
+                    }
+                    ch(1) == '?' -> op(withOptionalEq(2))
+                    else -> {
+                        pos++
+                        T.QUEST
+                    }
+                }
+            }
+            '`' -> {
+                pos++
+                return template(head = true)
+            }
+            '{' -> {
+                stack
+                    .lastOrNull()
+                    ?.let { if (it[0] == TEMPLATE || it[0] == JSX_EXPR) it[1]++ }
+                pos++
+                return T.LBRACE
+            }
+            '|' -> return doubled('|', T.OR)
+            '}' -> {
+                val top = stack.lastOrNull()
+                if (top != null && (top[0] == TEMPLATE || top[0] == JSX_EXPR)) {
+                    if (top[1] == 0) {
+                        stack.removeAt(stack.size - 1)
+                        pos++
+                        if (top[0] == TEMPLATE) return template(head = false)
+                        return T.RBRACE
+                    }
+                    top[1]--
+                }
+                pos++
+                return T.RBRACE
+            }
         }
         pos++
         when (c) {
@@ -253,29 +253,29 @@ class TsLexer(
             }
         }
         return when (c) {
-            '[' -> T.LBRACKET
-            ']' -> T.RBRACKET
-            ';' -> T.SEMICOLON
             ',' -> T.COMMA
             ':' -> T.COLON
-            '~' -> T.TILDE
+            ';' -> T.SEMICOLON
             '@' -> T.AT
+            '[' -> T.LBRACKET
+            ']' -> T.RBRACKET
+            '~' -> T.TILDE
             else -> T.BAD_CHARACTER
         }
     }
 
     private fun jsxChildren(): IElementType {
         when (ch()) {
-            '{' -> {
-                stack += intArrayOf(JSX_EXPR, 0)
-                pos++
-                return T.LBRACE
-            }
             '<' -> {
                 val kind = if (ch(1) == '/') JSX_CLOSE else JSX_TAG
                 stack += intArrayOf(kind, 0)
                 pos++
                 return T.LT
+            }
+            '{' -> {
+                stack += intArrayOf(JSX_EXPR, 0)
+                pos++
+                return T.LBRACE
             }
         }
         skipWhile { it != '{' && it != '<' }
@@ -301,10 +301,20 @@ class TsLexer(
         }
         pos++
         return when (c) {
+            '"',
+            '\'' -> {
+                skipWhile { it != c }
+                if (pos < end) pos++
+                T.STRING
+            }
+            '.' -> T.DOT
             '/' -> {
                 if (frame[0] == JSX_TAG) frame[1] = 1
                 T.DIV
             }
+            ':' -> T.COLON
+            '<' -> T.LT
+            '=' -> T.EQ
             '>' -> {
                 stack.removeAt(stack.size - 1)
                 when {
@@ -324,16 +334,6 @@ class TsLexer(
                 regexOk = true
                 T.LBRACE
             }
-            '"',
-            '\'' -> {
-                skipWhile { it != c }
-                if (pos < end) pos++
-                T.STRING
-            }
-            '=' -> T.EQ
-            '.' -> T.DOT
-            ':' -> T.COLON
-            '<' -> T.LT
             else -> T.BAD_CHARACTER
         }
     }
@@ -416,7 +416,6 @@ class TsLexer(
 
     private fun slash(): IElementType {
         when (ch(1)) {
-            '/' -> return lineComment()
             '*' -> {
                 val doc = ch(2) == '*' && ch(3) != '/'
                 pos += 2
@@ -425,6 +424,7 @@ class TsLexer(
                 if (doc) return T.DOC_COMMENT
                 return T.BLOCK_COMMENT
             }
+            '/' -> return lineComment()
         }
         if (regexOk)
             regex()?.let { return it }

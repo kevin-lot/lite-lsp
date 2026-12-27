@@ -232,10 +232,6 @@ object TsGlobals {
             .children
             .flatMap { s ->
                 when (s.node.elementType) {
-                    E.GLOBAL_DECLARATION -> {
-                        val block = (s as TsElement).child(E.MODULE_BLOCK)
-                        listOfNotNull(block)
-                    }
                     E.AMBIENT_MODULE -> {
                         (s as TsElement)
                             .child(E.MODULE_BLOCK)
@@ -243,6 +239,10 @@ object TsGlobals {
                             ?.filter { it.node.elementType == E.GLOBAL_DECLARATION }
                             ?.mapNotNull { (it as TsElement).child(E.MODULE_BLOCK) }
                             .orEmpty()
+                    }
+                    E.GLOBAL_DECLARATION -> {
+                        val block = (s as TsElement).child(E.MODULE_BLOCK)
+                        listOfNotNull(block)
                     }
                     else -> emptyList()
                 }
@@ -272,6 +272,11 @@ object TsResolver {
             emptyList(),
         ) {
             when (d.node?.elementType) {
+                E.BINDING -> requiredMembers(d as TsNamedDecl)
+                E.IMPORT_DEFAULT -> moduleOf(d.parent).orEmpty().flatMap { m -> TsModules.exports(m, "default").ifEmpty { listOf(m) } }
+                E.IMPORT_EQUALS -> moduleOf(d) ?: (d as TsElement).child(E.REFERENCE)?.let { resolve(it as TsReferenceExpr) }.orEmpty()
+                E.IMPORT_NAMESPACE -> moduleOf(d.parent).orEmpty()
+
                 E.IMPORT_SPECIFIER -> {
                     val s = d as TsSpecifier
                     s
@@ -279,13 +284,8 @@ object TsResolver {
                         ?.let { resolve(it) }
                         ?: s.sourceName?.let { n -> moduleOf(d.parent)?.flatMap { TsModules.exports(it, n) } }.orEmpty()
                 }
-                E.IMPORT_DEFAULT -> moduleOf(d.parent).orEmpty().flatMap { m -> TsModules.exports(m, "default").ifEmpty { listOf(m) } }
-                E.IMPORT_NAMESPACE -> moduleOf(d.parent).orEmpty()
-                E.IMPORT_EQUALS -> moduleOf(d) ?: (d as TsElement).child(E.REFERENCE)?.let { resolve(it as TsReferenceExpr) }.orEmpty()
-
                 // CommonJS imports: `const m = require("x")`, `const { a } = require("x")`
                 E.VARIABLE -> required(d as TsElement)?.let { m -> TsModules.exports(m, "default").ifEmpty { listOf(m) } }.orEmpty()
-                E.BINDING -> requiredMembers(d as TsNamedDecl)
                 else -> emptyList()
             }
         }
@@ -393,8 +393,8 @@ object TsResolver {
         var top: PsiElement = ref
         while (top.parent is TsReferenceExpr) top = top.parent
         return when (top.parent?.node?.elementType) {
-            E.TYPE_REFERENCE -> if (top == ref) Space.TYPE else Space.ANY
             E.IMPORT_EQUALS -> Space.ANY
+            E.TYPE_REFERENCE -> if (top == ref) Space.TYPE else Space.ANY
             else -> Space.VALUE
         }
     }
@@ -438,10 +438,10 @@ object TsScopes {
         }
         for (c in e.children) {
             when (c.node.elementType) {
+                E.BINDING -> out += c
                 E.OBJECT_PATTERN,
                 E.ARRAY_PATTERN,
                 E.PATTERN_PROPERTY -> bindings(c, out)
-                E.BINDING -> out += c
             }
         }
     }
@@ -498,14 +498,6 @@ object TsScopes {
     /** What a statement declares in its scope. */
     fun declaredBy(statement: PsiElement): List<PsiElement> {
         return when (statement.node?.elementType) {
-            E.VAR_STATEMENT -> {
-                statement
-                    .children
-                    .filter { it.node.elementType == E.VARIABLE }
-                    .flatMap { v ->
-                        if ((v as TsNamedDecl).nameIdentifier != null) listOf(v) else mutableListOf<PsiElement>().also { bindings(v, it) }
-                    }
-            }
             E.FUNCTION_DECLARATION,
             E.CLASS_DECLARATION,
             E.INTERFACE_DECLARATION,
@@ -514,6 +506,14 @@ object TsScopes {
             E.NAMESPACE_DECLARATION,
             E.IMPORT_EQUALS -> listOf(statement).filter { (it as TsNamedDecl).name != null }
             E.IMPORT_DECLARATION -> statement.children.filter { it is TsNamedDecl && it.name != null }
+            E.VAR_STATEMENT -> {
+                statement
+                    .children
+                    .filter { it.node.elementType == E.VARIABLE }
+                    .flatMap { v ->
+                        if ((v as TsNamedDecl).nameIdentifier != null) listOf(v) else mutableListOf<PsiElement>().also { bindings(v, it) }
+                    }
+            }
             else -> emptyList()
         }
     }
@@ -562,8 +562,8 @@ object TsScopes {
     ) {
         for (c in e.children) {
             when (c.node.elementType) {
-                E.INFER_TYPE -> (c as TsElement).child(E.TYPE_PARAMETER)?.let { out += it }
                 E.CONDITIONAL_TYPE -> {}
+                E.INFER_TYPE -> (c as TsElement).child(E.TYPE_PARAMETER)?.let { out += it }
                 else -> inferred(c, out)
             }
         }

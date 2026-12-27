@@ -178,11 +178,11 @@ private class FakeTerminal {
     }
 
     fun key(
-        id: Int,
+        eventType: Int,
         keyCode: Int,
         modifiers: Int,
     ): Boolean {
-        val awt = KeyEvent(JPanel(), id, 0, modifiers, keyCode, KeyEvent.CHAR_UNDEFINED)
+        val awt = KeyEvent(JPanel(), eventType, 0, modifiers, keyCode, KeyEvent.CHAR_UNDEFINED)
         val output: TerminalOutputModel = fake { _, name, _ -> error("unexpected call: $name") }
         return listeners
             .single()

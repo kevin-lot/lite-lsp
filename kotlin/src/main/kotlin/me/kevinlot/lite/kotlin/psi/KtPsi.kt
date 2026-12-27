@@ -274,18 +274,18 @@ object KtPsiFactoryImpl {
     fun create(node: ASTNode): PsiElement {
         return when (node.elementType) {
             N.CLASS -> KtClass(node)
-            N.OBJECT_DECLARATION -> KtObjectDeclaration(node)
-            N.FUN -> KtFunction(node)
-            N.PROPERTY -> KtProperty(node)
-            N.VALUE_PARAMETER -> KtParameter(node)
-            N.TYPE_PARAMETER -> KtTypeParameter(node)
-            N.TYPEALIAS -> KtTypeAlias(node)
-            N.ENUM_ENTRY -> KtEnumEntry(node)
             N.DESTRUCTURING_DECLARATION_ENTRY -> KtDestructuringEntry(node)
+            N.ENUM_ENTRY -> KtEnumEntry(node)
+            N.FUN -> KtFunction(node)
+            N.IMPORT_DIRECTIVE -> KtImportDirective(node)
+            N.OBJECT_DECLARATION -> KtObjectDeclaration(node)
+            N.PACKAGE_DIRECTIVE -> KtPackageDirective(node)
+            N.PROPERTY -> KtProperty(node)
             N.REFERENCE_EXPRESSION,
             N.ENUM_ENTRY_SUPERCLASS_REFERENCE_EXPRESSION -> KtNameReferenceExpression(node)
-            N.IMPORT_DIRECTIVE -> KtImportDirective(node)
-            N.PACKAGE_DIRECTIVE -> KtPackageDirective(node)
+            N.TYPE_PARAMETER -> KtTypeParameter(node)
+            N.TYPEALIAS -> KtTypeAlias(node)
+            N.VALUE_PARAMETER -> KtParameter(node)
             else -> KtElement(node)
         }
     }
@@ -330,11 +330,11 @@ private fun typeRefAfter(
         ?.treeNext
     while (n != null) {
         when (n.elementType) {
-            N.TYPE_REFERENCE -> return n.psi as? KtElement
             KtTokens.EQ,
             N.BLOCK,
             N.PROPERTY_ACCESSOR,
             KtTokens.BY_KEYWORD -> return null
+            N.TYPE_REFERENCE -> return n.psi as? KtElement
         }
         n = n.treeNext
     }

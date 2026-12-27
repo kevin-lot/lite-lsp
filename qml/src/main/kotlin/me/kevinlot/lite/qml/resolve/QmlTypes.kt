@@ -103,8 +103,8 @@ object QmlTypes {
     fun ofDeclaration(d: QmlNamed): TsTy {
         return when (d.type) {
             Q.ID -> (d.parent?.parent as? QmlObject)?.let { instance(it) } ?: TsTy.Unknown
-            Q.PROPERTY -> propertyType(d)
             Q.INLINE_COMPONENT -> objectOf(d)?.let { instance(it) } ?: TsTy.Unknown
+            Q.PROPERTY -> propertyType(d)
             else -> TsTy.Unknown
         }
     }
