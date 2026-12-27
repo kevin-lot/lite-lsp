@@ -39,7 +39,13 @@ internal class TomlEntry(
 internal class TomlReader(
     private val text: CharSequence,
 ) {
+    private companion object {
+        /** The arrays and inline tables that can hold each other: with no limit, a hostile file overflows the stack. */
+        const val MAX_DEPTH = 200
+    }
+
     private var at = 0
+    private var depth = 0
 
     fun entries(): List<TomlEntry> {
         val out = mutableListOf<TomlEntry>()
@@ -208,11 +214,15 @@ internal class TomlReader(
 
     private fun value(): TomlValue {
         val c = text.getOrNull(at) ?: return TomlValue.Scalar("")
-        return when {
+        if (depth == MAX_DEPTH) return TomlValue.Scalar("")
+        depth++
+        val value = when {
             c == '"' || c == '\'' -> string(c)
             c == '[' -> array()
             c == '{' -> table()
             else -> scalar()
         }
+        depth--
+        return value
     }
 }

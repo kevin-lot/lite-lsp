@@ -193,6 +193,14 @@ class TomlTest : FmtTestCase() {
         assertEquals("\nmulti", (entries[2].value as TomlValue.Text).text)
     }
 
+    @Test
+    fun `toml reader stops at a deep value and reads what follows`() {
+        for (open in listOf("[", "{a=")) {
+            val entries = TomlReader("a = " + open.repeat(50_000) + "\n" + "}]".repeat(50_000) + "\n[b]\nc = 1\n").entries()
+            assertEquals(listOf("b", "c"), entries.last().names)
+        }
+    }
+
     private fun cargo(
         def: String,
         ref: String,
