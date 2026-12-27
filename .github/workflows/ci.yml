@@ -67,14 +67,18 @@ jobs:
       # Java 25 from mise.toml, as on a developer computer (JAVA_HOME runs Gradle and is the
       # toolchain).
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
-      # The IntelliJ IDEA of `platformVersion` (a 1.6 GB archive) is downloaded once, then restored
-      # from the cache (the Gradle home: 3.7 GB). `basic`: the open source (MIT) cache over
-      # actions/cache. The default, `enhanced`, is a proprietary component under the terms of
-      # Gradle.
+      # IntelliJ IDEA and the dependencies. With no exact key, the last cache comes back, and
+      # Gradle downloads only what it lacks.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle.properties', '**/gradle.lockfile', 'buildSrc/build.gradle.kts') }}
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          restore-keys: gradle-${{ runner.os }}-
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
-          cache-provider: basic
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          cache-provider: external
       # A virtual display (xvfb) for the tests that open Swing components (the Markdown preview).
       - name: Check
         run: xvfb-run --auto-servernum mise run local:check
