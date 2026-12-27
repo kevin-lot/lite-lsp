@@ -710,6 +710,17 @@ class DartResolveTest : DartTestCase() {
     fun `member used in an extension`() = one("class A { int <def>n = 0; } extension Ext on A { int twice() => <ref>n * 2; }")
 
     @Test
+    fun `message beside an array and a brace in a text`() {
+        assertEquals(
+            listOf("app_en.arb:\"title\""),
+            messages(
+                TestFile("main.dart", "void f(dynamic context) { context.l10n.<ref>title; }"),
+                TestFile("app_en.arb", "{ \"list\": [{ \"title\": 1 }], \"quote\": \"a \\\" { b\", \"title\": \"Home\", \"@title\": {} }"),
+            ),
+        )
+    }
+
+    @Test
     fun `message keeps the type of its getter`() {
         assertEquals(listOf("String trim"), found("$generated void f(Object c) { AppLocalizations.of(c).helloWorld.<ref>trim(); }"))
     }

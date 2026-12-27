@@ -1,10 +1,11 @@
 package me.kevinlot.lite.formats.config
 
-import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.search.SearchScope
 import com.intellij.refactoring.rename.RenamePsiElementProcessor
+import me.kevinlot.lite.core.ArbMessages
+import me.kevinlot.lite.core.TextSpan
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -18,7 +19,6 @@ import me.kevinlot.lite.formats.Links
 import me.kevinlot.lite.formats.R
 import me.kevinlot.lite.formats.Ref
 import me.kevinlot.lite.formats.Rule
-import me.kevinlot.lite.formats.range
 
 /** Renaming a message renames it in every locale. */
 class ArbRenameProcessor : RenamePsiElementProcessor() {
@@ -58,38 +58,12 @@ object Arb : Format(
 internal object ArbLinks : Linker() {
     private const val KIND = "message:"
 
-    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack
-    private val TOKEN = Regex(""""([^"\\\n]*+(?:\\.[^"\\\n]*+)*+)"(\s*:)?|[{}\[\]]""")
-
     override fun links(
         text: CharSequence,
         fileName: String,
     ): Links {
-        val tokens = TOKEN
-            .findAll(text)
-            .toList()
-        val depths = tokens.runningFold(
-            0,
-        ) { depth, token ->
-            when (token.value) {
-                "{",
-                "[" -> depth + 1
-                "}",
-                "]" -> depth - 1
-                else -> depth
-            }
-        }
-        val keys = tokens
-            .zip(depths)
-            .filter { (token, depth) -> depth == 1 && token.groups[2] != null }
-            .mapNotNull { (token, _) -> token.groups[1] }
-        val (described, messages) = keys
-            .filter { !it.value.startsWith("@@") && it.value.isNotEmpty() }
-            .partition { it.value.startsWith("@") }
-        return Links(
-            decls = messages.map { Decl(range(0, it.range), LinkKey(KIND + it.value)) },
-            refs = described.map { Ref(TextRange(it.range.first + 1, it.range.last + 1), listOf(LinkKey(KIND + it.value.drop(1)))) },
-        )
+        val arb = ArbMessages(text)
+        return Links(arb.messages.map { Decl(it.range, keyOf(it)) }, arb.described.map { Ref(it.range, listOf(keyOf(it))) })
     }
 
     /** `@key` describes the `key` of its own file. */
@@ -108,4 +82,6 @@ internal object ArbLinks : Linker() {
             .orEmpty()
             .filter { it != file.originalFile && (it as? FmtFile)?.format == Arb }
     }
+
+    private fun keyOf(name: TextSpan) = LinkKey(KIND + name.text)
 }

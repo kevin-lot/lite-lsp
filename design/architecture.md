@@ -79,6 +79,7 @@ nobody reads.
 
 `TomlReader` reads a TOML text, and skips what it cannot read. `VersionCatalog`, on this reader, is the only code that
 knows a Gradle version catalog: `formats` takes the links from it, and `kotlin` the accessors and the jars.
+In the same way, `ArbMessages` knows the messages of an `.arb` file, for `formats` and `dart`.
 
 ## Terminal keys
 

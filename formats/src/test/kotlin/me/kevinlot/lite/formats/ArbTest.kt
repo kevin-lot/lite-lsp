@@ -30,6 +30,14 @@ class ArbTest : FmtTestCase() {
     """
 
     @Test
+    fun `a key in an array and a brace in a text are no message`() {
+        val text = "{ \"list\": [{ \"in\": 1 }], \"quote\": \"a \\\" { b\", \"@\": {}, \"\": 1, \"title\": \"Home\", \"@title\": {} }"
+        val links = Fmt.links(myFixture.configureByText("app_en.arb", text))
+        assertEquals(listOf("message:list", "message:quote", "message:title"), links.decls.map { it.key.value })
+        assertEquals(listOf("title"), links.refs.map { it.range.substring(text) })
+    }
+
+    @Test
     fun `description names its message`() = check(TestFile("app_en.arb", mark(en, "\"|helloWorld\": \"Hello", "\"@^helloWorld\"")))
 
     @Test

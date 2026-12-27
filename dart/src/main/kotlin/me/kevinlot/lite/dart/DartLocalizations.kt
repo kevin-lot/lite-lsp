@@ -15,6 +15,7 @@ import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.ArbMessages
 import me.kevinlot.lite.core.LiteWordSearcher
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
@@ -39,9 +40,6 @@ object DartLocalizations {
     private val FILES = Key.create<CachedValue<List<VirtualFile>>>("lite.dart.arb.files")
     private val KEYS = Key.create<CachedValue<Map<ArbKey, List<Int>>>>("lite.dart.arb.keys")
     private val RECEIVER = Regex("""(?i)l10n|localizations|\bS\.(?:of|current)\b""")
-
-    // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack
-    private val TOKEN = Regex(""""([^"\\\n]*+(?:\\.[^"\\\n]*+)*+)"(\s*:)?|[{}\[\]]""")
 
     /**
      * The messages [ref] names, instead of [found]: when it is a member of a localizations class (`AppLocalizations`, `S`), or, the
@@ -101,31 +99,14 @@ object DartLocalizations {
         bundle: String,
     ): Boolean = file.name.startsWith("${bundle}_") || bundle in file.path.split('/')
 
-    /** Where the top-level keys of each name start; `@key` and `@@locale` are no messages. */
+    /** Where the messages of each key start. */
     private fun keys(file: PsiFile): Map<ArbKey, List<Int>> {
         return CachedValuesManager.getCachedValue(
             file,
             KEYS,
         ) {
-            val tokens = TOKEN
-                .findAll(file.text)
-                .toList()
-            val depths = tokens.runningFold(
-                0,
-            ) { depth, token ->
-                when (token.value) {
-                    "{",
-                    "[" -> depth + 1
-                    "}",
-                    "]" -> depth - 1
-                    else -> depth
-                }
-            }
-            val messages = tokens
-                .zip(depths)
-                .filter { (token, depth) -> depth == 1 && token.groups[2] != null && !token.groupValues[1].startsWith("@") }
-                .map { (token, _) -> token }
-            CachedValueProvider.Result.create(messages.groupBy({ ArbKey.of(it.groupValues[1]) }, { it.range.first + 1 }), file)
+            val messages = ArbMessages(file.text).messages
+            CachedValueProvider.Result.create(messages.groupBy({ ArbKey.of(it.text) }, { it.range.startOffset }), file)
         }
     }
 
