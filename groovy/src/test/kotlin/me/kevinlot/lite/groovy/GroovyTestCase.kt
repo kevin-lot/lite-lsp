@@ -9,9 +9,6 @@ import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.lex
 import me.kevinlot.lite.core.parses
-import me.kevinlot.lite.groovy.upstream.lexer.GroovyLexer
-import me.kevinlot.lite.groovy.upstream.lexer.GroovyTokenTypes
-import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
 
 /** What the tests of the module share: how they read their files, resolve and parse. */
 abstract class GroovyTestCase : BasePlatformTestCase() {
@@ -23,27 +20,10 @@ abstract class GroovyTestCase : BasePlatformTestCase() {
         get() = MarkedResolve(myFixture, parses = true, single = true)
 
     protected fun category(type: IElementType): String? {
-        return when (type) {
-            G.IDENTIFIER -> "IDENT"
-            in GroovyTokens.NUMBERS -> "NUMBER"
-            in GroovyTokens.STRINGS,
-            GroovyTokenTypes.mREGEX_LITERAL,
-            GroovyTokenTypes.mDOLLAR_SLASH_REGEX_LITERAL -> "STRING"
-            G.GSTRING_BEGIN,
-            G.SLASHY_BEGIN,
-            G.DOLLAR_SLASHY_BEGIN -> "GSTRING_BEGIN"
-            G.GSTRING_CONTENT,
-            G.SLASHY_CONTENT,
-            G.DOLLAR_SLASHY_CONTENT -> "GSTRING_TEXT"
-            G.GSTRING_END,
-            G.SLASHY_END,
-            G.DOLLAR_SLASHY_END -> "GSTRING_END"
-            G.SL_COMMENT -> "LINE_COMMENT"
-            G.ML_COMMENT -> "BLOCK_COMMENT"
-            GroovyTokenTypes.mDOC_COMMENT -> "DOC_COMMENT"
-            G.SH_COMMENT -> "SHEBANG"
-            else -> null
-        }
+        val hasCategory = type in GroovyTokens.COMMENTS || type in GroovyTokens.STRINGS || type == GroovyTokens.IDENT
+        return type
+            .toString()
+            .takeIf { hasCategory || type == GroovyTokens.NUMBER }
     }
 
     protected fun check(vararg files: TestFile) = resolve.check(*files)
@@ -53,7 +33,7 @@ abstract class GroovyTestCase : BasePlatformTestCase() {
     /** The tokens of [text] without blanks, a name, a literal or a comment shown with its category: `IDENT<x>`. */
     protected fun lex(text: String): String {
         return tokens(text)
-            .filter { it.type != TokenType.WHITE_SPACE && it.type != G.NL }
+            .filter { it.type != TokenType.WHITE_SPACE }
             .joinToString(" ") { (type, token) -> category(type)?.let { "$it<$token>" } ?: token }
     }
 

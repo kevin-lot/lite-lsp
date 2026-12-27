@@ -5,8 +5,6 @@ import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.assertRestartsAtState0
 import me.kevinlot.lite.core.lex
 import me.kevinlot.lite.core.parses
-import me.kevinlot.lite.groovy.upstream.lexer.GroovyLexer
-import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -14,7 +12,7 @@ import org.junit.runners.JUnit4
 /** File types and the lexer. */
 @RunWith(JUnit4::class)
 class GroovyLexerTest : GroovyTestCase() {
-    /** `/**/` is a doc comment for the imported lexer, as in the official plugin. */
+    /** `/**/` is a doc comment, as in the official plugin. */
     @Test
     fun `comments and shebang`() {
         assertEquals(
@@ -100,8 +98,16 @@ class GroovyLexerTest : GroovyTestCase() {
             + "\"\"\"m\n\$a.b\n\"\"\"\nq = \$/x \$y/\$\n"
         )
         val all = assertRestartsAtState0(text) { GroovyLexer() }
-        assertTrue(all.any { it.type == G.GSTRING_CONTENT })
+        assertTrue(all.any { it.type == GroovyTokens.GSTRING_TEXT })
         assertTrue(all.count { it.state == 0 } > 10)
+    }
+
+    @Test
+    fun `negated words`() {
+        assertEquals(
+            "IDENT<a> !in IDENT<b> ! IDENT<inClosure> IDENT<c> !instanceof IDENT<D> ! IDENT<e> != IDENT<f> !== IDENT<g>",
+            lex("a !in b !inClosure c !instanceof D !e != f !== g"),
+        )
     }
 
     @Test

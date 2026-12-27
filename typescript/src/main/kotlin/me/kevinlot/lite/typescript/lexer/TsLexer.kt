@@ -104,7 +104,10 @@ class TsLexer(
             return T.WHITE_SPACE
         }
         if (Character.isJavaIdentifierStart(c) || c == '\\') return identifier()
-        if (c.isDigit() || (c == '.' && ch(1).isDigit())) return number()
+        if (c.isDigit() || (c == '.' && ch(1).isDigit())) {
+            number("box", "n", endsWithDot = true)
+            return T.NUMBER
+        }
         when (c) {
             '!' -> {
                 return if (ch(1) == '=') {
@@ -116,7 +119,10 @@ class TsLexer(
                 }
             }
             '"',
-            '\'' -> return string(c)
+            '\'' -> {
+                skipString(c)
+                return T.STRING
+            }
             '#' -> {
                 if (pos == 0 && ch(1) == '!') return lineComment()
                 pos++
@@ -343,25 +349,6 @@ class TsLexer(
         return T.LINE_COMMENT
     }
 
-    private fun number(): IElementType {
-        if (ch() == '0' && ch(1).lowercaseChar() in "xbo") {
-            pos += 2
-            skipWhile { it.isLetterOrDigit() || it == '_' }
-            return T.NUMBER
-        }
-        skipWhile { it.isDigit() || it == '_' }
-        if (ch() == '.') {
-            pos++
-            skipWhile { it.isDigit() || it == '_' }
-        }
-        if (ch().lowercaseChar() == 'e' && (ch(1).isDigit() || (ch(1) in "+-" && ch(2).isDigit()))) {
-            pos += 2
-            skipWhile(Char::isDigit)
-        }
-        if (ch() == 'n') pos++
-        return T.NUMBER
-    }
-
     private fun op(
         length: Int,
         single: IElementType = T.OPERATOR,
@@ -419,8 +406,7 @@ class TsLexer(
             '*' -> {
                 val doc = ch(2) == '*' && ch(3) != '/'
                 pos += 2
-                while (pos < end && !(ch() == '*' && ch(1) == '/')) pos++
-                pos = minOf(pos + 2, end)
+                skipPast("*/")
                 if (doc) return T.DOC_COMMENT
                 return T.BLOCK_COMMENT
             }
@@ -431,24 +417,6 @@ class TsLexer(
         if (ch(1) == '=') return op(2)
         pos++
         return T.DIV
-    }
-
-    private fun string(quote: Char): IElementType {
-        pos++
-        while (pos < end) {
-            val c = ch()
-            when {
-                c == '\\' -> pos += 2
-                c == quote -> {
-                    pos++
-                    break
-                }
-                c == '\n' -> break
-                else -> pos++
-            }
-        }
-        if (pos > end) pos = end
-        return T.STRING
     }
 
     /** After `` ` `` ([head]) or after the `}` closing a substitution. */

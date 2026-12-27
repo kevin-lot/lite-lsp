@@ -56,6 +56,8 @@ abstract class LiteParser(
 
     protected fun at(type: IElementType) = b.tokenType == type
 
+    protected fun atAny(types: TokenSet): Boolean = b.tokenType.let { it != null && it in types }
+
     /** At the name [word], a keyword only at some places: [soft] makes it one. */
     protected fun atWord(word: String) = b.tokenType == name && b.tokenText == word
 

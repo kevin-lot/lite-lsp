@@ -20,7 +20,7 @@ import me.kevinlot.lite.core.ProjectLayout
 import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.core.firstFound
 import me.kevinlot.lite.core.isA
-import me.kevinlot.lite.groovy.upstream.psi.GroovyElementTypes as G
+import me.kevinlot.lite.groovy.GroovyElementTypes as E
 
 /** class name -> files declaring a class of that name (nested ones included). */
 class GroovyClassIndex : LiteKeysIndex<GroovyFile>(
@@ -67,7 +67,7 @@ object GroovyFiles {
     fun packageName(file: PsiFile): PackageName {
         return file
             .children
-            .firstOrNull { it.isA(G.PACKAGE_DEFINITION) }
+            .firstOrNull { it.isA(E.PACKAGE) }
             ?.children
             ?.firstNotNullOfOrNull { it as? GroovyType }
             ?.qualifiedName
@@ -101,7 +101,7 @@ object GroovyPaths {
     private fun isApplyFrom(literal: GroovyLiteral): Boolean {
         val entry = literal
             .parent
-            ?.takeIf { it.isA(G.NAMED_ARGUMENT) }
+            ?.takeIf { it.isA(E.NAMED_ARGUMENT) }
             ?: return false
         return entryLabel(entry) == "from" && isArgumentOf(entry, "apply")
     }
@@ -110,7 +110,7 @@ object GroovyPaths {
         arg: PsiElement,
         function: String,
     ): Boolean {
-        val call = arg.parent?.takeIf { it.node.elementType in GroovyPsi.ARGUMENT_LISTS }?.parent as? GroovyCall ?: return false
+        val call = arg.parent?.takeIf { it.isA(E.ARGUMENT_LIST) }?.parent as? GroovyCall ?: return false
         return (call.callee as? GroovyNameRef)?.name == function
     }
 }
@@ -141,18 +141,11 @@ object GroovyProject {
 object GroovyResolve {
     private val BINDINGS = Key.create<CachedValue<Map<String, GroovyNameRef>>>("lite.groovy.bindings")
     private val INDEX = GroovyClassIndex()
-    private val SCOPES = TokenSet.create(
-        G.OPEN_BLOCK,
-        G.CONSTRUCTOR_BLOCK,
-        G.BLOCK_LAMBDA_BODY,
-        G.STRING_INJECTION,
-        G.CASE_SECTION,
-        G.VARIABLE_DECLARATION,
-    )
-    private val HEADERS = TokenSet.create(G.CATCH_CLAUSE, G.FOR_STATEMENT, G.TRY_STATEMENT)
+    private val SCOPES = TokenSet.create(E.BLOCK, E.CASE, E.INJECTION, E.VARIABLE_DECLARATION)
+    private val HEADERS = TokenSet.create(E.CATCH, E.FOR, E.TRY)
 
-    /** Nodes whose children declare variables for what follows them: the header of a loop, `try (…)` resources. */
-    private val DECLARING = TokenSet.create(G.FOR_IN_CLAUSE, G.TRADITIONAL_FOR_CLAUSE, G.TRY_RESOURCE_LIST, G.LABELED_STATEMENT)
+    /** Nodes whose children declare variables for what follows them. */
+    private val DECLARING = TokenSet.create(E.HEADER, E.LABELED_STATEMENT)
 
     /** First `x = …` of every name the script assigns without declaring it, in source order. */
     fun bindings(file: PsiFile): Map<String, GroovyNameRef> {
@@ -276,8 +269,8 @@ object GroovyResolve {
             e is GroovyCall -> {
                 calleeTargets(e.callee).firstNotNullOfOrNull { method -> (method as? GroovyMethod)?.returnType?.let(::classOfType) }
             }
-            e.isA(G.NEW_EXPRESSION) -> e?.children?.firstNotNullOfOrNull { it as? GroovyType }?.let(::classOfType)
-            e.isA(G.PARENTHESIZED_EXPRESSION) -> typeOf(e?.children?.firstOrNull())
+            e.isA(E.NEW) -> e?.children?.firstNotNullOfOrNull { it as? GroovyType }?.let(::classOfType)
+            e.isA(E.PARENTHESES) -> typeOf(e?.children?.firstOrNull())
             else -> null
         }
     }
@@ -286,7 +279,7 @@ object GroovyResolve {
     fun variablesOf(statement: PsiElement): List<GroovyVariable> {
         return when {
             statement is GroovyVariable -> listOf(statement)
-            statement.isA(G.VARIABLE_DECLARATION) -> statement.children.filterIsInstance<GroovyVariable>()
+            statement.isA(E.VARIABLE_DECLARATION) -> statement.children.filterIsInstance<GroovyVariable>()
             statement.node.elementType in DECLARING -> statement.children.flatMap(::variablesOf)
             else -> emptyList()
         }
@@ -430,7 +423,7 @@ object GroovyResolve {
                 target
                     .declaredType
                     ?.let(::classOfType)
-                    ?: target.initializer?.takeIf { it.isA(G.NEW_EXPRESSION) }?.let(::typeOf)
+                    ?: target.initializer?.takeIf { it.isA(E.NEW) }?.let(::typeOf)
             }
             else -> null
         }

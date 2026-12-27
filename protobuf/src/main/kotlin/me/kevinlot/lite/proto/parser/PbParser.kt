@@ -22,8 +22,6 @@ class PbParser : LiteParser(
         repeated({ false }) { topLevel() }
     }
 
-    private fun atAny(types: TokenSet): Boolean = b.tokenType.let { it != null && it in types }
-
     /** `{ … }`, with an [entry] in each turn. */
     private fun body(
         type: IElementType,

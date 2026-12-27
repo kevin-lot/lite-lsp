@@ -5,9 +5,11 @@ import com.intellij.psi.FileViewProvider
 import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
+import me.kevinlot.lite.core.InterpolationTokens
 import me.kevinlot.lite.core.LiteFile
 import me.kevinlot.lite.core.LiteFileType
-import me.kevinlot.lite.core.LiteLexer
+import me.kevinlot.lite.core.LiteInterpolationLexer
+import me.kevinlot.lite.core.StringDelimiter
 import me.kevinlot.lite.scala.ScalaTokens as T
 
 class ScalaFile(
@@ -19,16 +21,18 @@ class ScalaFile(
     "Scala file",
 )
 
-/**
- * Scala lexer, after the language specification. A frame stack follows interpolated strings: text, `$name`, `${ … }` code. State: 0 = code
- * outside any string (a restart point); 1 = inside an interpolated string.
- */
-class ScalaLexer : LiteLexer() {
+/** Scala lexer, after the language specification. */
+class ScalaLexer : LiteInterpolationLexer(
+    InterpolationTokens(T.ISTRING_BEGIN, T.DOLLAR, T.ISTRING_END, T.ISTRING_TEXT),
+) {
     companion object {
         private const val MAX_CHAR_LENGTH = 12
         private const val OP_CHARS = "!#%&*+-/:<=>?@\\^|~"
 
         private const val TRIPLE = "\"\"\""
+
+        private val LINE_STRING = StringDelimiter("\"", multiline = false)
+        private val BLOCK_STRING = StringDelimiter(TRIPLE)
 
         fun isNamePart(c: Char) = c.isLetterOrDigit() || c == '_' || c == '$'
 
@@ -43,23 +47,53 @@ class ScalaLexer : LiteLexer() {
         }
     }
 
-    private val stack = ArrayList<Frame>()
+    /** A `"""` followed by more quotes is still text. */
+    override fun closes(
+        delimiter: StringDelimiter,
+        i: Int,
+    ): Boolean = super.closes(delimiter, i) && (delimiter == LINE_STRING || at(i + 3) != '"')
 
-    override fun next(): IElementType {
-        while (true) {
-            val top = stack.lastOrNull()
-            val token = when (top?.mode) {
-                Mode.NAME -> interpolatedName()
-                Mode.TEXT -> text(top)
-                else -> code()
+    override fun code(): IElementType {
+        val c = buf[pos]
+        return when {
+            c.isWhitespace() -> {
+                skipWhile(Char::isWhitespace)
+                T.WHITE_SPACE
             }
-            if (token != null) return token
+            pos == 0 && c == '#' && at(1) == '!' -> shebang()
+            c == '/' && at(pos + 1) == '/' -> {
+                skipLine()
+                T.LINE_COMMENT
+            }
+            c == '/' && at(pos + 1) == '*' -> blockComment()
+            c == '"' -> string()
+            c == '\'' -> quote()
+            c == '`' -> backquoted()
+            c.isDigit() || (c == '.' && at(pos + 1).isDigit()) -> {
+                number("bx", "lLdDfF")
+                T.NUMBER
+            }
+            isNameStart(c) -> word()
+            isOpChar(c) -> operator()
+            else -> punctuation(c)
         }
     }
 
-    override fun reset(initialState: Int) = stack.clear()
+    /** Never a keyword except `this`. */
+    override fun interpolatedName(): IElementType {
+        return T
+            .kw("this")
+            .takeIf { textSoFar() == "this" }
+            ?: T.IDENT
+    }
 
-    override fun stateHere() = minOf(stack.size, 1)
+    override fun textStep(
+        delimiter: StringDelimiter,
+        i: Int,
+    ): Int {
+        val isEscape = matches(i, "$$") || (delimiter == LINE_STRING && at(i) == '\\')
+        return if (isEscape) 2 else 1
+    }
 
     private fun backquoted(): IElementType {
         val close = (pos + 1 until end).firstOrNull { buf[it] == '`' || buf[it] == '\n' }
@@ -98,78 +132,6 @@ class ScalaLexer : LiteLexer() {
         if (at(pos) == '\'') pos++
     }
 
-    /** Whether the string of [frame] closes at [i]: a `"""` followed by more quotes is still text. */
-    private fun closes(
-        frame: Frame,
-        i: Int,
-    ): Boolean {
-        if (!frame.triple) return buf[i] == '"'
-        return matches(i, TRIPLE) && at(i + 3) != '"'
-    }
-
-    private fun code(): IElementType {
-        val c = buf[pos]
-        return when {
-            c.isWhitespace() -> {
-                skipWhile(Char::isWhitespace)
-                T.WHITE_SPACE
-            }
-            pos == 0 && c == '#' && at(1) == '!' -> shebang()
-            c == '/' && at(pos + 1) == '/' -> {
-                skipLine()
-                T.LINE_COMMENT
-            }
-            c == '/' && at(pos + 1) == '*' -> blockComment()
-            c == '"' -> string()
-            c == '\'' -> quote()
-            c == '`' -> backquoted()
-            c.isDigit() || (c == '.' && at(pos + 1).isDigit()) -> {
-                number()
-                T.NUMBER
-            }
-            isNameStart(c) -> word()
-            isOpChar(c) -> operator()
-            else -> punctuation(c)
-        }
-    }
-
-    /** `$name`: one name, never a keyword except `this`. */
-    private fun interpolatedName(): IElementType {
-        skipWhile { it.isLetterOrDigit() || it == '_' }
-        pop()
-        return T
-            .kw("this")
-            .takeIf { textSoFar() == "this" }
-            ?: T.IDENT
-    }
-
-    private fun interpolates(i: Int) = buf[i] == '$' && (at(i + 1) == '{' || isInterpolatedNameStart(at(i + 1)))
-
-    private fun isInterpolatedNameStart(c: Char) = c.isLetter() || c == '_'
-
-    private fun number() {
-        val radix = at(pos + 1)
-            .lowercaseChar()
-            .takeIf { buf[pos] == '0' && (it == 'x' || it == 'b') }
-        if (radix != null) pos += 2
-        val digit: (Char) -> Boolean = { ch -> ch.isDigit() || ch == '_' || (radix == 'x' && ch.lowercaseChar() in 'a'..'f') }
-        skipWhile(digit)
-        if (radix != null) {
-            suffix("lL")
-            return
-        }
-        if (at(pos) == '.' && at(pos + 1).isDigit()) {
-            pos++
-            skipWhile(digit)
-        }
-        val exponent = at(pos).lowercaseChar() == 'e' && (at(pos + 1).isDigit() || (at(pos + 1) in "+-" && at(pos + 2).isDigit()))
-        if (exponent) {
-            pos += 2
-            skipWhile(Char::isDigit)
-        }
-        suffix("lLdDfF")
-    }
-
     /** A run of operator characters; it stops before a comment. */
     private fun operator(): IElementType {
         skipOperator()
@@ -177,16 +139,11 @@ class ScalaLexer : LiteLexer() {
         return T.operator(text)
     }
 
-    private fun pop() {
-        stack.removeAt(stack.size - 1)
-    }
-
     private fun punctuation(c: Char): IElementType {
         pos++
         val token = T.punctuation(c) ?: return T.BAD_CHARACTER
-        val braces = stack.lastOrNull() ?: return token
-        if (token == T.LBRACE) braces.depth++
-        if (token == T.RBRACE && --braces.depth <= 0) pop()
+        if (token == T.LBRACE) openBrace()
+        if (token == T.RBRACE) closeBrace()
         return token
     }
 
@@ -213,8 +170,6 @@ class ScalaLexer : LiteLexer() {
         return T.QUOTE
     }
 
-    private fun quoteLength(frame: Frame) = if (frame.triple) 3 else 1
-
     /** A script header runs to `!#` when there is one, else to the end of its line. */
     private fun shebang(): IElementType {
         val close = buf
@@ -237,59 +192,8 @@ class ScalaLexer : LiteLexer() {
             pos = tripleEnd(pos + 3)
             return T.STRING
         }
-        pos++
-        while (pos < end && buf[pos] != '"' && buf[pos] != '\n') {
-            pos += if (buf[pos] == '\\') 2 else 1
-        }
-        pos = minOf(pos, end)
-        if (at(pos) == '"') pos++
+        skipString('"')
         return T.STRING
-    }
-
-    private fun suffix(letters: String) {
-        if (at(pos) in letters && !isNamePart(at(pos + 1))) pos++
-    }
-
-    private fun text(frame: Frame): IElementType? {
-        if (!frame.opened) {
-            frame.opened = true
-            pos += quoteLength(frame)
-            return T.ISTRING_BEGIN
-        }
-        if (closes(frame, pos)) {
-            pos += quoteLength(frame)
-            pop()
-            return T.ISTRING_END
-        }
-        if (interpolates(pos)) {
-            pos++
-            val mode = if (buf[pos] == '{') Mode.CODE else Mode.NAME
-            stack += Frame(mode)
-            return T.DOLLAR
-        }
-        if (!frame.triple && buf[pos] == '\n') {
-            pop()
-            return null
-        }
-        val stop = textEnd(frame, pos)
-        pos = minOf(stop, end)
-        return T.ISTRING_TEXT
-    }
-
-    private fun textEnd(
-        frame: Frame,
-        from: Int,
-    ): Int {
-        var i = from
-        while (i < end) {
-            if (closes(frame, i) || interpolates(i) || (!frame.triple && buf[i] == '\n')) return i
-            i += when {
-                buf[i] == '$' && at(i + 1) == '$' -> 2
-                buf[i] == '\\' && !frame.triple -> 2
-                else -> 1
-            }
-        }
-        return end
     }
 
     private fun tripleEnd(from: Int): Int {
@@ -306,28 +210,14 @@ class ScalaLexer : LiteLexer() {
         skipWhile(::isNamePart)
         if (buf[pos - 1] == '_' && pos - start > 1) skipOperator()
         if (at(pos) == '"') {
-            val triple = matches(pos, TRIPLE)
-            stack += Frame(Mode.TEXT, triple)
+            val delimiter = if (matches(pos, TRIPLE)) BLOCK_STRING else LINE_STRING
+            openString(delimiter)
             return T.INTERPOLATOR
         }
         val text = textSoFar()
         if (text == "_") return T.UNDERSCORE
         return T.KEYWORDS[text] ?: T.IDENT
     }
-
-    private enum class Mode {
-        TEXT,
-        NAME,
-        CODE,
-    }
-
-    /** [triple]: the string closes on `"""`; [opened]: its opening quote is read; [depth]: open braces of a `${ }` block. */
-    private class Frame(
-        val mode: Mode,
-        val triple: Boolean = false,
-        var opened: Boolean = false,
-        var depth: Int = 0,
-    )
 }
 
 class ScalaTokenType(

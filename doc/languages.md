@@ -178,9 +178,8 @@ Groovy 2 to 5: `.groovy`, `.gvy`, `.gradle` (not `.gradle.kts`), `Jenkinsfile`, 
 - **Limits**: no JDK/GDK, Gradle DSL or Jenkins DSL model (`println`, `sh`, `stage`, `dependencies { … }` stay
   unresolved); no type inference (`def x = make(); x.m()` needs a declared return type; closure delegates are not
   followed); classes of another package need an import; paths in interpolated strings are not followed;
-  `Jenkinsfile.<suffix>` names are not taken (`Jenkinsfile.yaml` is YAML); `<% %>` templates are not Groovy. The syntax
-  is that of the grammar of IntelliJ's own Groovy plugin: `run [1, 2]` is an index, as for
-  Groovy itself, and a keyword ends the path of `"$a.b"` (`"$this.class"` reads `this`).
+  `Jenkinsfile.<suffix>` names are not taken (`Jenkinsfile.yaml` is YAML); `<% %>` templates are not Groovy. As for
+  Groovy itself, `run [1, 2]` is an index. A keyword ends the path of `"$a.b"` (`"$this.class"` reads `this`).
 
 ### Scala
 
