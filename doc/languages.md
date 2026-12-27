@@ -491,8 +491,7 @@ a Markdown file are drawn in the [Markdown preview](#markdown).
 
 ### Protocol Buffers
 
-`.proto` (proto2, proto3, editions), parsed with the grammar of JetBrains' protoeditor (structural highlighting:
-messages, enums, fields, services, options).
+`.proto` (proto2, proto3, editions), with structural highlighting: messages, enums, fields, services, options.
 
 - **Click**: protoc's rules: names are package-qualified (`acme.common.Id`, `common.Id` from a sibling package, absolute
   `.acme.common.Id`), searched from the innermost scope outwards (nested `Outer.Inner`), across the files reached through

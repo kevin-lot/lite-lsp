@@ -110,9 +110,9 @@ class BnfTest : FmtTestCase() {
     fun `the imported grammars of this repository are read`() {
         val text = java
             .io
-            .File("../protobuf/src/main/grammars/Proto.bnf")
+            .File("../dart/src/main/grammars/Dart.bnf")
             .readText()
-        val file = myFixture.configureByText("Proto.bnf", text)
+        val file = myFixture.configureByText("Dart.bnf", text)
         val links = Fmt.links(file)
         assertTrue(links.decls.count { it.key.kind == "rule" } > 50)
         assertTrue(links.decls.count { it.key.kind == "token" } > 10)

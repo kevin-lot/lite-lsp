@@ -4,7 +4,6 @@ import com.intellij.lang.BracePair
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.refactoring.NamesValidator
-import com.intellij.lexer.FlexAdapter
 import com.intellij.lexer.Lexer
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import com.intellij.openapi.editor.colors.TextAttributesKey
@@ -12,7 +11,6 @@ import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import com.intellij.psi.tree.IElementType
-import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteBraceMatcher
 import me.kevinlot.lite.core.LiteCStyleCommenter
 import me.kevinlot.lite.core.LiteColors
@@ -20,10 +18,9 @@ import me.kevinlot.lite.core.LiteFindUsagesProvider
 import me.kevinlot.lite.core.LiteHighlighterFactory
 import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.core.color
-import me.kevinlot.lite.proto.lexer.ProtoKeywordTokenType
-import me.kevinlot.lite.proto.lexer._ProtoLexer
-import me.kevinlot.lite.proto.parser.PbTypes as E
-import me.kevinlot.lite.proto.upstream.ProtoTokenTypes as T
+import me.kevinlot.lite.proto.lexer.PbLexer
+import me.kevinlot.lite.proto.lexer.PbTokens as T
+import me.kevinlot.lite.proto.parser.PbElementTypes as E
 
 class PbBraceMatcher : LiteBraceMatcher(
     BracePair(T.LBRACE, T.RBRACE, true),
@@ -35,28 +32,11 @@ class PbBraceMatcher : LiteBraceMatcher(
 class PbCommenter : LiteCStyleCommenter()
 
 class PbFindUsagesProvider : LiteFindUsagesProvider(
-    { FlexAdapter(_ProtoLexer(null)) },
-    TokenSet.orSet(TokenSet.create(T.IDENTIFIER_LITERAL), KEYWORDS),
-    PbParserDefinition.COMMENTS,
-    TokenSet.create(T.STRING_LITERAL),
+    ::PbLexer,
+    T.NAMES,
+    T.COMMENTS,
+    T.STRINGS,
 ) {
-    private companion object {
-        val KEYWORDS = TokenSet.create(
-            T.MESSAGE,
-            T.ENUM,
-            T.SERVICE,
-            T.GROUP,
-            T.ONEOF,
-            T.MAP,
-            T.PACKAGE,
-            T.IMPORT,
-            T.OPTION,
-            T.STREAM,
-            T.RPC,
-            T.RETURNS,
-        )
-    }
-
     override fun isDeclaration(element: PsiElement) = element is PbDefinition
 
     override fun kindOf(element: PsiElement) = when (element.node.elementType) {
@@ -66,8 +46,7 @@ class PbFindUsagesProvider : LiteFindUsagesProvider(
         E.GROUP_DEFINITION -> "group"
         E.ONEOF_DEFINITION -> "oneof"
         E.ENUM_VALUE -> "enum value"
-        E.SERVICE_METHOD,
-        E.SERVICE_STREAM -> "rpc"
+        E.SERVICE_METHOD -> "rpc"
         else -> "field"
     }
 }
@@ -86,8 +65,7 @@ class PbHighlightingAnnotator : Annotator {
                     E.SERVICE_DEFINITION,
                     E.GROUP_DEFINITION -> PbColors.TYPE_DECL
                     E.ENUM_VALUE -> PbColors.ENUM_VALUE
-                    E.SERVICE_METHOD,
-                    E.SERVICE_STREAM -> PbColors.METHOD
+                    E.SERVICE_METHOD -> PbColors.METHOD
                     else -> PbColors.FIELD
                 }
                 holder.color(element.nameIdentifier, color)
@@ -124,13 +102,13 @@ class PbRefactoringSupportProvider : LiteRefactoringSupport(
 )
 
 class PbSyntaxHighlighter : SyntaxHighlighterBase() {
-    override fun getHighlightingLexer(): Lexer = FlexAdapter(_ProtoLexer(null))
+    override fun getHighlightingLexer(): Lexer = PbLexer()
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
         val key = when {
-            t is ProtoKeywordTokenType -> PbColors.KEYWORD
-            t == T.STRING_LITERAL -> PbColors.STRING
-            t == T.INTEGER_LITERAL || t == T.FLOAT_LITERAL -> PbColors.NUMBER
+            t in T.KEYWORD_SET -> PbColors.KEYWORD
+            t == T.STRING -> PbColors.STRING
+            t == T.NUMBER -> PbColors.NUMBER
             t == T.LINE_COMMENT -> PbColors.LINE_COMMENT
             t == T.BLOCK_COMMENT -> PbColors.BLOCK_COMMENT
             else -> null

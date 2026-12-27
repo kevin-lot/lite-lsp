@@ -1,4 +1,4 @@
-<!-- Protocol Buffers support (grammar from JetBrains' protoeditor): included by the plugin descriptor. -->
+<!-- Protocol Buffers support: included by the plugin descriptor. -->
 <idea-plugin>
     <extensions defaultExtensionNs="com.intellij">
         <!-- the module roots its build manifests give (core LiteModuleRoots) -->
