@@ -49,8 +49,9 @@ Only folders that exist and are written as they are: no build is run, a path com
 Manifests inside dependencies and outputs (`node_modules`, `target`, `build`…) are not read.
 
 For Gradle, Cargo, Python and npm, a change of a manifest also loads the libraries of the project again. A change of a
-lock file (`Cargo.lock`, `package-lock.json`…) loads only the libraries. When a folder is deleted, the libraries of the
-projects in it load again. A load that gave nothing starts again for the next file that opens.
+lock file (`Cargo.lock`, `package-lock.json`…) or of a Gradle version catalog (`gradle/libs.versions.toml`) loads only
+the libraries. When a folder is deleted, the libraries of the projects in it load again. A load that gave nothing starts
+again for the next file that opens.
 
 ## Terminal keys
 

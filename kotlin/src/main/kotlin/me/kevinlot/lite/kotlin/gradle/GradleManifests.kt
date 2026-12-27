@@ -7,6 +7,7 @@ import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteModuleRoots
 import me.kevinlot.lite.core.ModuleRoots
 import me.kevinlot.lite.core.Outcome
+import me.kevinlot.lite.core.VersionCatalog
 import me.kevinlot.lite.core.dirs
 
 /** The languages of a JVM build's source sets. */
@@ -25,6 +26,7 @@ class GradleManifests : BuildManifests() {
         val STRING = Regex(""""([^"$]+)"|'([^'$]+)'""")
     }
 
+    override val lockFiles = setOf(VersionCatalog.FILE_NAME)
     override val manifests = setOf("build.gradle", "build.gradle.kts")
 
     override fun environment(project: Project) = GradleProjects.getInstance(project)

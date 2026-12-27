@@ -236,10 +236,20 @@ class GradleProjects(
         publishNow()
     }
 
+    /** A script is stale after its own change, and after the change of a catalog beside it or above it. */
     override fun staleKeys(
         changed: Collection<FilePath>,
         keys: Set<EnvironmentKey>,
-    ): Collection<EnvironmentKey> = changed.map { EnvironmentKey(it.value) }.filter { it in keys }
+    ): Collection<EnvironmentKey> {
+        val catalog = "/${VersionCatalog.PATH}"
+        val roots = changed
+            .filter { it.value.endsWith(catalog) }
+            .map { FilePath(it.value.removeSuffix(catalog)) }
+        return keys.filter { key ->
+            val script = FilePath(key.value)
+            script in changed || roots.any { script.isBelow(it) }
+        }
+    }
 
     override fun updated(): Boolean {
         val new = loaded
