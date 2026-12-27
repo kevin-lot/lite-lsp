@@ -5,6 +5,7 @@ import com.intellij.psi.PsiArrayType
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiClassType
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiField
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiModifier
@@ -211,7 +212,7 @@ object KtTypes {
     /** Implicit receiver inside `x.apply { }`, `with(x) { }`, `fun T.ext()` or a class body. */
     fun thisType(place: PsiElement): KtTy {
         var e: PsiElement? = place.parent
-        while (e != null) {
+        while (e != null && e !is PsiFile) {
             when {
                 e.node.elementType == N.FUNCTION_LITERAL ->
                     lambdaThis(e as KtElement)?.let { return it }

@@ -487,6 +487,9 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     fun `this in extension`() = one("class A { val <def>p = 1 } fun A.ext() = <ref>p")
 
     @Test
+    fun `this outside a class`() = unresolved("val x = this.<ref>y")
+
+    @Test
     fun `top level function`() = one("fun <def>g() {} fun f() { <ref>g() }")
 
     @Test
