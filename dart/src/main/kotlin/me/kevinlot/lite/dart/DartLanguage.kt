@@ -6,9 +6,6 @@ import com.intellij.psi.tree.IFileElementType
 import me.kevinlot.lite.core.LiteFile
 import me.kevinlot.lite.core.LiteFileType
 import me.kevinlot.lite.core.LiteParserDefinition
-import me.kevinlot.lite.dart.upstream.DartLexer
-import me.kevinlot.lite.dart.upstream.DartParser
-import me.kevinlot.lite.dart.upstream.DartTokenTypesSets
 
 class DartFile(
     viewProvider: FileViewProvider,
@@ -20,13 +17,13 @@ class DartFile(
 )
 
 class DartParserDefinition : LiteParserDefinition(
-    comments = DartTokenTypesSets.COMMENTS,
+    comments = DartTokens.COMMENTS,
     element = DartPsi::create,
     file = ::DartFile,
     fileNode = FILE,
     lexer = ::DartLexer,
     parser = ::DartParser,
-    strings = DartTokenTypesSets.STRINGS,
+    strings = DartTokens.STRINGS,
 ) {
     companion object {
         val FILE = IFileElementType("LITE_DART_FILE", DartLanguage)

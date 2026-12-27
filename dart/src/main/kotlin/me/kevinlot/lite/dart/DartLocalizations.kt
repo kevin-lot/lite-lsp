@@ -18,7 +18,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.ArbMessages
 import me.kevinlot.lite.core.LiteWordSearcher
 import me.kevinlot.lite.core.isA
-import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
+import me.kevinlot.lite.dart.DartElementTypes as E
 
 /** A message is read through its getter (`Button_Cancel` → `buttonCancel`), which a search for its key misses. */
 class DartLocalizationSearcher : LiteWordSearcher(
@@ -51,7 +51,7 @@ object DartLocalizations {
     ): List<PsiElement> {
         val qualifier = ref
             .parent
-            .takeIf { it.isA(T.REFERENCE_EXPRESSION) && it.firstChild != ref }
+            .takeIf { it.isA(E.REFERENCE_EXPRESSION) && it.firstChild != ref }
             ?.firstChild
             ?: return found
         val owner = found.firstNotNullOfOrNull { target -> PsiTreeUtil.findFirstParent(target) { it.elementType in DartResolver.CLASSES } }

@@ -130,9 +130,9 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
     hostile text grows as the size of the text, and not faster. `LiteCorpus` finds the files of a corpus, and
     `CorpusReport` counts their errors and their names with no target. `ModuleRootsTesting.kt` helps with the module
     roots.
-- `dart`: PSI over the imported grammar, lexical and member resolve, types (written, read from values, inferred for
-  closures and generic calls), libraries (imports, exports, parts), packages and SDK from
-  `.dart_tool/package_config.json`.
+- `dart`: the lexer, a partial parser in four classes (types, patterns, expressions, declarations), lexical and member
+  resolve, types (written, read from values, inferred for closures and generic calls), libraries (imports, exports,
+  parts), packages and SDK from `.dart_tool/package_config.json`.
 - `formats`: the configuration and data formats.
   - The engine is at the root of the package: a rule-based lexer, and a generic linker of declarations and references.
   - Each format is one short declaration, in the sub-package of its family: `config`, `infra`, `build`, `template`,
@@ -192,13 +192,10 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
   Apache 2.0), JFlex (Grammar-Kit, Apache 2.0), D2 (keyword list of d2, MPL-2.0), Mermaid (MIT), Bruno (MIT), Jinja (BSD-3), just (CC0), Dotenv (MIT), Properties (intellij-community, Apache 2.0), ignore files
   (Apache 2.0), KDL (intellij-kdl, MIT), CSV (intellij-csv-validator, Apache 2.0), QML (intellij-qml, MIT). The French
   and English Gherkin keywords come from Cucumber's `gherkin-languages.json` (MIT).
-- Dart lexer/grammar: the [official Dart plugin](https://github.com/flutter/dart-intellij-third-party) (`third_party`,
-  Apache 2.0) via [`tools/import_dart.py`](../tools/import_dart.py): their PSI dropped, a documentation comment kept as one
-  token, four rules patched for forms the grammar rejects (see `dart/src/upstream/README.md`). License: `dart/THIRD_PARTY_LICENSE-dart-intellij.txt`.
 - Protocol Buffers: only the well-known types of Google (BSD-3) are copied, as they are. License:
   `protobuf/THIRD_PARTY_LICENSE-protobuf.txt`.
 - Rust lexer/grammar: [intellij-rust](https://github.com/intellij-rust/intellij-rust) (MIT, archived January 2024) via
   [`tools/import_rust.py`](../tools/import_rust.py): their PSI dropped; the script also adds the syntax used by today's std
   (`const trait`, `const impl`, `[const]` bounds, `impl(crate) trait`, `safe fn`, `final fn`, `use<..>`) (see `rust/src/main/grammars/README.md`).
   License: `rust/THIRD_PARTY_LICENSE-intellij-rust.txt`.
-- Everything else (Groovy, Kotlin, Lua, Protocol Buffers, Python, Shell, TypeScript/JavaScript, QML, Scala, fish, Markdown, Rego, Handlebars/Mustache, Jinja2, D2, Mermaid, Bruno, Gherkin, JFlex, Grammar-Kit BNF, the formats) is written for this plugin.
+- Everything else (Dart, Groovy, Kotlin, Lua, Protocol Buffers, Python, Shell, TypeScript/JavaScript, QML, Scala, fish, Markdown, Rego, Handlebars/Mustache, Jinja2, D2, Mermaid, Bruno, Gherkin, JFlex, Grammar-Kit BNF, the formats) is written for this plugin.

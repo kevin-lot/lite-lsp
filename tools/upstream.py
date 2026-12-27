@@ -29,9 +29,6 @@ class Source:
 
 # One entry per module, named after it, as its script is (`tools/import_<module>.py`).
 SOURCES = {
-    "dart": Source("https://github.com/flutter/dart-intellij-third-party", "47a358afd6a270bc0ceec68884c76815ba9b907d",
-                   ("/third_party/LICENSE.TXT", "/third_party/src/main/java/com/jetbrains/lang/dart/"),
-                   "Apache 2.0", "THIRD_PARTY_LICENSE-dart-intellij.txt"),
     # archived in January 2024: this is its last commit
     "rust": Source("https://github.com/intellij-rust/intellij-rust", "c6657c02bb62075bf7b7ceb84d000f93dda34dc1",
                    ("/src/main/grammars/", "/src/main/kotlin/org/rust/lang/core/parser/RustParserUtil.kt"),

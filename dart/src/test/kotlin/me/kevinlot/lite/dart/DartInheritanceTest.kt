@@ -7,7 +7,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.checkRename
 import me.kevinlot.lite.core.implementations
-import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
+import me.kevinlot.lite.dart.DartElementTypes as E
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -250,7 +250,7 @@ class DartInheritanceTest : DartTestCase() {
         val declaration = name.declaration
         if (declaration.elementType in DartResolver.CLASSES) return name.text
         val setter = "="
-            .takeIf { declaration.elementType == T.SETTER_DECLARATION }
+            .takeIf { declaration.elementType == E.SETTER_DECLARATION }
             .orEmpty()
         return "${DartInheritance.ownerOf(name)?.let { DartType(it).name }}.${name.text}$setter"
     }

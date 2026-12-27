@@ -107,12 +107,12 @@ class BnfTest : FmtTestCase() {
     fun `rule use goes to its definition`() = check(TestFile("G.bnf", mark(grammar, "|Class ::=", "Item ::= ^Class |")))
 
     @Test
-    fun `the imported grammars of this repository are read`() {
+    fun `the imported grammar of this repository is read`() {
         val text = java
             .io
-            .File("../dart/src/main/grammars/Dart.bnf")
+            .File("../rust/src/main/grammars/RustParser.bnf")
             .readText()
-        val file = myFixture.configureByText("Dart.bnf", text)
+        val file = myFixture.configureByText("RustParser.bnf", text)
         val links = Fmt.links(file)
         assertTrue(links.decls.count { it.key.kind == "rule" } > 50)
         assertTrue(links.decls.count { it.key.kind == "token" } > 10)

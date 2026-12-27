@@ -10,7 +10,7 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import me.kevinlot.lite.core.LinkPath
-import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
+import me.kevinlot.lite.dart.DartElementTypes as E
 
 /** `import`, `export` or `part`, as written: read from the text, so that following a chain of exports parses nothing. */
 class DartDirective(
@@ -40,14 +40,14 @@ object DartLibraries {
     private val TOP_LEVEL = Key.create<CachedValue<Map<String, List<DartName>>>>("lite.dart.top")
 
     private val CONTAINERS = setOf(
-        T.CLASS_DEFINITION,
-        T.ENUM_DEFINITION,
-        T.EXTENSION_TYPE_DECLARATION,
-        T.FUNCTION_DECLARATION_WITH_BODY_OR_NATIVE,
-        T.FUNCTION_TYPE_ALIAS,
-        T.GETTER_DECLARATION,
-        T.MIXIN_DECLARATION,
-        T.SETTER_DECLARATION,
+        E.CLASS_DEFINITION,
+        E.ENUM_DEFINITION,
+        E.EXTENSION_TYPE_DECLARATION,
+        E.FUNCTION_DECLARATION,
+        E.FUNCTION_TYPE_ALIAS,
+        E.GETTER_DECLARATION,
+        E.MIXIN_DECLARATION,
+        E.SETTER_DECLARATION,
     )
 
     /** What the library of [file] declares as [name]. A file whose text lacks the name is not parsed. */
@@ -121,7 +121,8 @@ object DartLibraries {
                 .find(file.text)
                 ?.groupValues
                 ?.get(2)
-            val owner = uri?.let { it.takeIf(String::isNotEmpty)?.let { written -> resolveUri(file, DartUri(written)) } ?: siblingOwner(file) }
+            val owner = uri
+                ?.let { it.takeIf(String::isNotEmpty)?.let { written -> resolveUri(file, DartUri(written)) } ?: siblingOwner(file) }
                 ?: file
             val parts = directives(owner)
                 .filter { it.kind == "part" }
@@ -138,8 +139,8 @@ object DartLibraries {
         return library(file)
             .first()
             .children
-            .filter { it.elementType == T.IMPORT_STATEMENT }
-            .mapNotNull { it.child(T.COMPONENT_NAME) }
+            .filter { it.elementType == E.IMPORT_STATEMENT }
+            .mapNotNull { it.child(E.COMPONENT_NAME) }
             .filter { it.text == name }
     }
 
@@ -168,9 +169,9 @@ object DartLibraries {
                 .children
                 .flatMap { declaration ->
                     when (declaration.elementType) {
-                        T.VAR_DECLARATION_LIST -> DartResolver.variables(declaration)
-                        in CONTAINERS -> listOfNotNull(declaration.child(T.COMPONENT_NAME) as? DartName)
-                        T.EXTENSION_DECLARATION -> listOfNotNull(declaration.child(T.ID) as? DartName)
+                        E.VAR_DECLARATION_LIST -> DartResolver.variables(declaration)
+                        in CONTAINERS -> listOfNotNull(declaration.child(E.COMPONENT_NAME) as? DartName)
+                        E.EXTENSION_DECLARATION -> listOfNotNull(declaration.child(E.LABEL) as? DartName)
                         else -> emptyList()
                     }
                 }

@@ -212,7 +212,7 @@ Scala 2 and the common Scala 3 syntax: `.scala`, `.sc`, `.sbt`.
 
 ### Dart
 
-`.dart`, parsed with the grammar of the official Dart plugin (Dart 3: records, patterns, class modifiers, extension types).
+`.dart` (Dart 3: records, patterns, class modifiers, extension types).
 
 - **Highlighting**, without resolve: a name written like a type (`Text`, `_BadgeState`, `T`) is one, so constructor
   calls and static accesses (`Colors.blue`) are colored as types and a named constructor (`EdgeInsets.all`) as a call;
