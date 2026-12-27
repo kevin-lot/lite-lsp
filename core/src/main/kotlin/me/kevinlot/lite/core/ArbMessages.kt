@@ -2,7 +2,7 @@ package me.kevinlot.lite.core
 
 import com.intellij.openapi.util.TextRange
 
-/** The messages of an `.arb` file of Flutter: JSON whose top-level keys are the messages, `@key` holding the description of `key`. */
+/** The messages of an `.arb` file of Flutter: the top-level keys of its JSON. `@key` holds the description of `key`. */
 class ArbMessages(
     text: CharSequence,
 ) {
@@ -19,6 +19,7 @@ class ArbMessages(
         get() = keys
             .filter { it.text.startsWith("@") }
             .map { TextSpan(TextRange(it.range.startOffset + 1, it.range.endOffset), it.text.drop(1)) }
+            .filter { it.text.isNotEmpty() }
 
     val messages: List<TextSpan>
         get() = keys.filter { !it.text.startsWith("@") }

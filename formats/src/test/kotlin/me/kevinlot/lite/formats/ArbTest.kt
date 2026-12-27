@@ -34,7 +34,7 @@ class ArbTest : FmtTestCase() {
         val text = "{ \"list\": [{ \"in\": 1 }], \"quote\": \"a \\\" { b\", \"@\": {}, \"\": 1, \"title\": \"Home\", \"@title\": {} }"
         val links = Fmt.links(myFixture.configureByText("app_en.arb", text))
         assertEquals(listOf("message:list", "message:quote", "message:title"), links.decls.map { it.key.value })
-        assertEquals(listOf("title"), links.refs.map { it.range.substring(text) }.filter { it.isNotEmpty() })
+        assertEquals(listOf("title"), links.refs.map { it.range.substring(text) })
     }
 
     @Test

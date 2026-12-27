@@ -12,6 +12,7 @@ class ArbMessagesTest {
           "list": [{ "in": 1 }],
           "quote": "a \" { b",
           "": "empty",
+          "@": {},
           "last" : "a value"
         }
         """
