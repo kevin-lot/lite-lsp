@@ -28,8 +28,8 @@ import me.kevinlot.lite.kotlin.resolve.KtProjectScope
 import org.jetbrains.annotations.TestOnly
 
 /**
- * The libraries of a Gradle build without the Gradle plugin: the coordinates of the build script, as jars of the Gradle cache. Nothing is
- * downloaded, and no sibling project is read.
+ * The libraries of a Gradle build without the Gradle plugin: the coordinates of the build script and of its version catalog, as jars of
+ * the Gradle cache. Nothing is downloaded, and no sibling project is read.
  */
 @Service(Service.Level.PROJECT)
 class GradleProjects(

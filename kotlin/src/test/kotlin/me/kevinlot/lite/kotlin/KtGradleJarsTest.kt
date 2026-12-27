@@ -45,10 +45,10 @@ class KtGradleJarsTest : BasePlatformTestCase() {
     fun `a catalog library written with dotted keys`() = library("a.module = \"org.x:a\"\na.version.ref = \"one\"")
 
     @Test
-    fun `a catalog library written with quotes`() = library("\"a\" = { module = 'org.x:a', version.ref = 'one' }")
+    fun `a catalog library written with one text`() = library("a = \"org.x:a:1\"")
 
     @Test
-    fun `a catalog library written with one text`() = library("a = \"org.x:a:1\"")
+    fun `a catalog library written with quotes`() = library("\"a\" = { module = 'org.x:a', version.ref = 'one' }")
 
     @Test
     fun `a dependency of the script`() {
@@ -78,7 +78,9 @@ class KtGradleJarsTest : BasePlatformTestCase() {
         folder: String = ".",
     ) {
         val file = File(base, "$folder/gradle/libs.versions.toml")
-        file.parentFile.mkdirs()
+        file
+            .parentFile
+            .mkdirs()
         file.writeText("[versions]\none = \"1\"\n\n[libraries]\n$library\n")
     }
 
@@ -88,7 +90,9 @@ class KtGradleJarsTest : BasePlatformTestCase() {
         text: String = "",
     ): List<String> {
         val script = File(base, path)
-        script.parentFile.mkdirs()
+        script
+            .parentFile
+            .mkdirs()
         script.writeText(text)
         return GradleProjects
             .jarsFor(script, File(base, "home"))

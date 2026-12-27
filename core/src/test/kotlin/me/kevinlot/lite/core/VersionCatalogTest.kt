@@ -36,19 +36,13 @@ class VersionCatalogTest {
 
     @Test
     fun `libraries have the version of the catalog or their own`() {
-        assertEquals(
-            listOf("org.x:a:1", "org.x:b:2"),
-            VersionCatalog(text).libraries.map { "${it.group}:${it.artifact}:${it.version}" },
-        )
+        assertEquals(listOf("org.x:a:1", "org.x:b:2"), VersionCatalog(text).libraries.map { "${it.group}:${it.artifact}:${it.version}" })
     }
 
     @Test
     fun `used names are the versions of the entries and the libraries of a bundle`() {
         val names = VersionCatalog(text).used
-        assertEquals(
-            listOf("versions one", "libraries a", "libraries b", "versions one"),
-            names.map { "${it.section.table} ${it.name}" },
-        )
+        assertEquals(listOf("versions one", "libraries a", "libraries b", "versions one"), names.map { "${it.section.table} ${it.name}" })
         assertEquals(names.map { it.name }, names.map { it.range.substring(text) })
     }
 }

@@ -5,6 +5,12 @@ import org.junit.Test
 
 class TomlReaderTest {
     @Test
+    fun `a byte order mark is skipped`() {
+        val entries = TomlReader("\uFEFF[a]\nb = 1\n").entries()
+        assertEquals(listOf("a", "b"), entries.single().names)
+    }
+
+    @Test
     fun `a deep value stops, and what follows is read`() {
         for (open in listOf("[", "{a=")) {
             val entries = TomlReader("a = " + open.repeat(50_000) + "\n" + "}]".repeat(50_000) + "\n[b]\nc = 1\n").entries()

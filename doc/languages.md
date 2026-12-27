@@ -94,6 +94,7 @@ Try every entry in [`playground/`](../playground/README.md).
   file's `build.gradle(.kts)` (+ `gradle/libs.versions.toml`, beside it or above it) → declared coordinates,
   `kotlin("x")` and their POM dependencies. Without a build script (or a declared Kotlin version) the newest cached
   `kotlin-stdlib` is used, read from its compiled facade classes (`CollectionsKt`, `StandardKt__StandardKt`…).
+  A library of the catalog with a rich version (`strictly`, `prefer`) has no jar.
 - **Overloads**: chosen by argument count, then by argument types (positional and named, `vararg`, Java primitives as their
   boxes, an integer literal also fits `Long`): the most specific parameter wins, and unknown types keep every candidate.
 - **Smart casts**: an `is` check narrows a parameter, a `val`, a local `var`, `it` or a destructured entry where it holds:
@@ -690,8 +691,7 @@ Click, rename and Find Usages only where names point to each other.
   items of a `[bundles]` list → the library. From a build script, see [Kotlin](#kotlin).
 - **Rename / Usages**: a renamed workspace dependency, feature or version renames its uses, in the crates of the workspace too.
 - **Limits**: features of another crate (`features = ["derive"]`, the `f` of `"a/f"`), glob members (`crates/*`),
-  `[patch]` and `[lints]` tables, a catalog declared in `settings.gradle(.kts)` under another name or path, the jar of a
-  library with a rich version (`strictly`, `prefer`).
+  `[patch]` and `[lints]` tables, a catalog declared in `settings.gradle(.kts)` under another name or path.
 
 ### Terraform and Terragrunt
 

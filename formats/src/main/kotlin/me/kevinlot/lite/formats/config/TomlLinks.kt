@@ -89,10 +89,7 @@ internal object TomlLinks : Linker() {
     }
 
     private fun catalog(catalog: VersionCatalog): Links {
-        return Links(
-            catalog.declared.map { Decl(it.range, keyOf(it)) },
-            catalog.used.map { Ref(it.range, listOf(keyOf(it))) },
-        )
+        return Links(catalog.declared.map { Decl(it.range, keyOf(it)) }, catalog.used.map { Ref(it.range, listOf(keyOf(it))) })
     }
 
     /** The index of the dependency's name in a path: `dependencies.x`, `target.'cfg(unix)'.dependencies.x`, `workspace.dependencies.x`. */

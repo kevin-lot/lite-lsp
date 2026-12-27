@@ -39,7 +39,9 @@ class VersionCatalog(
         .mapNotNull(::lineOf)
 
     val declared: List<CatalogName>
-        get() = lines.map { CatalogName(it.key.name, it.key.range, it.section) }.distinct()
+        get() = lines
+            .map { CatalogName(it.key.name, it.key.range, it.section) }
+            .distinct()
 
     /** The libraries whose version is known, in the order of the catalog. */
     val libraries: List<Coordinates>

@@ -87,8 +87,9 @@ class TomlReader(
         }
     }
 
+    /** Skips the blanks, and the byte order mark that can start a file. */
     private fun blank() {
-        skip(" \t\r\n")
+        skip(" \t\r\n\uFEFF")
     }
 
     private fun entry(): TomlEntry? {
