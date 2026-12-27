@@ -10,9 +10,11 @@ import me.kevinlot.lite.core.EnvironmentKey
 import me.kevinlot.lite.core.FilePath
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFailure
+import me.kevinlot.lite.core.LiteLibrary
 import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.ProjectRoot
 import me.kevinlot.lite.core.VfsUrl
+import me.kevinlot.lite.core.attachedLibraries
 import me.kevinlot.lite.core.loadNow
 import me.kevinlot.lite.core.methodOf
 import me.kevinlot.lite.core.targetsAt
@@ -187,6 +189,25 @@ class RsCargoTest : BasePlatformTestCase() {
         } finally {
             loaded.clear()
         }
+    }
+
+    @Test
+    fun `dependencies and the standard library are attached`() {
+        val dependency = myFixture
+            .tempDirFixture
+            .findOrCreateDir("dep")
+        val stdlib = myFixture
+            .tempDirFixture
+            .findOrCreateDir("std")
+        val cargo = CargoProjects.getInstance(project)
+        val packages = listOf(VfsUrl(dependency.url), VfsUrl("file:///lite-gone"))
+        cargo.setWorkspaceForTests(CargoWorkspace(emptyList(), packages, VfsUrl(stdlib.url)))
+        try {
+            assertEquals(listOf(LiteLibrary("Rust dependencies", listOf(dependency, stdlib))), attachedLibraries(project))
+        } finally {
+            cargo.setWorkspaceForTests(CargoWorkspace.EMPTY)
+        }
+        assertEmpty(attachedLibraries(project))
     }
 
     @Test

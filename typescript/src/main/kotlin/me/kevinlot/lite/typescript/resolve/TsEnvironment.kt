@@ -10,10 +10,8 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.roots.ProjectRootManager
-import com.intellij.openapi.roots.SyntheticLibrary
 import com.intellij.openapi.roots.impl.DirectoryIndexExcludePolicy
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.LocalFileSystem
@@ -34,11 +32,13 @@ import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteFailure
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteLibrary
+import me.kevinlot.lite.core.LiteLibraryRootsProvider
 import me.kevinlot.lite.core.LiteText
 import me.kevinlot.lite.core.ModificationStamp
 import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.ProjectLayout
 import me.kevinlot.lite.core.ProjectRoot
+import me.kevinlot.lite.core.VfsUrl
 import org.jetbrains.annotations.TestOnly
 
 /**
@@ -290,12 +290,18 @@ class TsEnvironments(
         return projectRoot(file)?.asKey()
     }
 
-    override fun libraryRoots(): List<VirtualFile> {
-        val fs = LocalFileSystem.getInstance()
-        return loaded
-            .values
-            .flatMap { it.roots() }
-            .mapNotNull { fs.refreshAndFindFileByPath(it.value) }
+    override fun libraries(find: (VfsUrl) -> VirtualFile?): List<LiteLibrary> {
+        val packages = all()
+            .flatMap { it.packages }
+            .distinct()
+            .mapNotNull { find(it.url) }
+        val stdlib = all()
+            .mapNotNull { it.stdlib }
+            .distinct()
+            .mapNotNull { find(it.url) }
+        val dependencies = LiteLibrary.of("node_modules", packages) { dir, name -> dir && name == "node_modules" }
+        val typescript = LiteLibrary.of("TypeScript library", stdlib) { dir, name -> !dir && !name.endsWith(".d.ts") }
+        return listOfNotNull(dependencies, typescript)
     }
 
     fun projectRoot(file: VirtualFile): ProjectRoot? {
@@ -358,25 +364,9 @@ class TsExcludePolicy(
 }
 
 /** Packages are indexed as libraries (sources), without their nested `node_modules`; TypeScript's lib: `.d.ts` only. */
-class TsLibraryRootsProvider : AdditionalLibraryRootsProvider() {
-    override fun getAdditionalProjectLibraries(project: Project): Collection<SyntheticLibrary> {
-        val fs = LocalFileSystem.getInstance()
-        val envs = TsEnvironments
-            .getInstance(project)
-            .all()
-        val packages = envs
-            .flatMap { it.packages }
-            .distinct()
-            .mapNotNull { fs.findFileByPath(it.value) }
-        val stdlib = envs
-            .mapNotNull { it.stdlib }
-            .distinct()
-            .mapNotNull { fs.findFileByPath(it.value) }
-        val dependencies = LiteLibrary.of("node_modules", packages) { dir, name -> dir && name == "node_modules" }
-        val typescript = LiteLibrary.of("TypeScript library", stdlib) { dir, name -> !dir && !name.endsWith(".d.ts") }
-        return listOfNotNull(dependencies, typescript)
-    }
-}
+class TsLibraryRootsProvider : LiteLibraryRootsProvider(
+    { TsEnvironments.getInstance(it) },
+)
 
 /** Parsed `package.json` / `tsconfig.json`, cached by modification stamp. */
 object TsJsonFiles {

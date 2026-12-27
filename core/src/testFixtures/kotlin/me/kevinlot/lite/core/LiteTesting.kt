@@ -3,6 +3,7 @@ package me.kevinlot.lite.core
 import com.intellij.lexer.Lexer
 import com.intellij.openapi.fileTypes.SyntaxHighlighter
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
@@ -124,6 +125,15 @@ fun assertRestartsAtState0(
         }
     }
     return all
+}
+
+/** The libraries that Lite gives to the IDE for [project]. */
+fun attachedLibraries(project: Project): List<LiteLibrary> {
+    return AdditionalLibraryRootsProvider
+        .EP_NAME
+        .extensionList
+        .flatMap { it.getAdditionalProjectLibraries(project) }
+        .filterIsInstance<LiteLibrary>()
 }
 
 /** What Go to Implementation finds for [element], each result as its [label], sorted. */

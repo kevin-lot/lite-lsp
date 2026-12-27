@@ -19,7 +19,7 @@ class LiteLibrary(
     exclude?.let { e -> ExcludeFileCondition { isDir, name, _, _, _ -> e(isDir, name) } },
 ), ItemPresentation {
     companion object {
-        /** The library, none when it has no root (an `AdditionalLibraryRootsProvider` returns `listOfNotNull(…)`). */
+        /** The library, none when it has no root (a [LiteEnvironments] returns `listOfNotNull(…)`). */
         fun of(
             title: String,
             sources: List<VirtualFile>,
