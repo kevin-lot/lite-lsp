@@ -45,6 +45,11 @@ class ShParserTest : ShTestCase() {
     }
 
     @Test
+    fun `glob qualifiers of zsh`() {
+        parses("for f in *.zsh(N) ~/x(.Om[1]); do a; done\nx=(*.zsh(N) ((a) b) c)\nls a(N)\nf( ) { :; }\n")
+    }
+
+    @Test
     fun `keywords on their own lines`() = parses("case x\n  in\n  a) b;;\nesac\nfor f\nin a b\ndo c\ndone\nfor f do g; done\n")
 
     @Test
@@ -81,6 +86,8 @@ class ShParserTest : ShTestCase() {
         echo done fi then
         coproc NAME { cat; }
         time { sleep 1; } 2>/dev/null
+        time -p { sleep 1; }
+        time -p sleep 1
         (cat <<'EOF' && echo) | sort
         it's "raw
         EOF

@@ -159,9 +159,9 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
 - `rust`: PSI over the imported grammar, Cargo, module tree, resolve, types.
 - `scala`: Scala 2 and 3 (sources, scripts, sbt files). The lexer knows strings (interpolation) and nested comments. The
   parser is a tolerant recursive descent (line breaks, Scala 3 indentation regions). Lexical resolve, name index.
-- `shell`: sh, bash and zsh. The lexer keeps the open brackets, quotes and heredocs. The parser reads functions, commands,
-  variables, sourced scripts and heredocs; the rest is a list of words. Declarations and references chosen by node type (a word declares by its command: `local x`,
-  `read x`), resolve, sourced scripts.
+- `shell`: sh, bash and zsh. The lexer keeps the open brackets, quotes and heredocs. The parser reads functions,
+  commands, variables, sourced scripts and heredocs; the rest is a list of words. Declarations and references chosen by
+  node type (a word declares by its command: `local x`, `read x`), resolve, sourced scripts.
 - `terminal`: the keys that the terminal of the IDE keeps from its program.
 - `typescript`: TypeScript and JavaScript, one language. Hand-written lexer and parser (JSX), PSI, environment
   (`node_modules`, `tsconfig.json`), module resolution, resolve and types, hooks for the languages that embed JavaScript.

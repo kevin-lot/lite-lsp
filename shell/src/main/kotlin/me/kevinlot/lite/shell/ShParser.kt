@@ -77,6 +77,14 @@ class ShParser : LiteParser(
         assignment.done(E.ASSIGNMENT_EXPRESSION)
     }
 
+    /** A token of `NAME=( … )`, or all of a `( … )` in it. */
+    private fun arrayPart() {
+        when {
+            at(T.LEFT_PAREN) -> delimited(T.RIGHT_PAREN, ::arrayPart)
+            else -> token()
+        }
+    }
+
     /** `NAME=value`, `NAME[index]+=value` or `NAME=(…)`. */
     private fun assignment() {
         val m = mark()
@@ -352,7 +360,7 @@ class ShParser : LiteParser(
             T.DOLLAR -> expansion()
             T.LEFT_PAREN -> {
                 if (!glued() || b.rawLookup(-1) != T.ASSIGN) return false
-                delimited(T.RIGHT_PAREN, ::token)
+                delimited(T.RIGHT_PAREN, ::arrayPart)
             }
             T.LEFT_SQUARE -> {
                 if (!glued()) return false
@@ -448,6 +456,10 @@ class ShParser : LiteParser(
             name in PREFIXES -> {
                 leaf(E.LITERAL)
                 partEnd = b.rawTokenTypeStart(0)
+                if (at(T.WORD) && b.tokenText == "-p") {
+                    leaf(E.LITERAL)
+                    partEnd = b.rawTokenTypeStart(0)
+                }
                 // `coproc NAME { … }`
                 if (at(T.WORD) && la(1) == T.LEFT_CURLY) advance()
                 if (atAny(COMPOUNDS)) {

@@ -15,12 +15,13 @@ class ShLexer : LiteLexer() {
         const val LOOKAHEAD = 2_000
 
         const val SPECIAL_PARAMETERS = "!#$*-?@"
+        const val TIME = "time"
 
         val COMMANDS = setOf(Mode.BACKQUOTE, Mode.PARENS)
         val NUMBER = Regex("0[xX][0-9a-fA-F]+|0[0-7]*|[1-9][0-9]*(#[A-Za-z0-9]*)?")
 
         /** Another command follows them: `time { … }`. */
-        val PREFIX_COMMANDS = setOf("coproc", "time")
+        val PREFIX_COMMANDS = setOf("coproc", TIME)
         val STARTS_COMMAND = TokenSet.create(T.CASE_END, T.CONNECTOR, T.SEPARATOR)
 
         fun isBlank(c: Char) = c == ' ' || c == '\t' || c == '\r' || c == '\u000C'
@@ -88,6 +89,13 @@ class ShLexer : LiteLexer() {
 
     override fun stateHere(): Int = if (frames.isEmpty() && heredocs.isEmpty() && command && !glued && step == Step.NONE) 0 else 1
 
+    /** Whether the word before the position is `time`. */
+    private fun afterTime(): Boolean {
+        var i = pos
+        while (i > 0 && isBlank(buf[i - 1])) i--
+        return i >= TIME.length && matches(i - TIME.length, TIME)
+    }
+
     /** `'…'` of `$'…'`, where `\'` does not close. */
     private fun ansiString(): IElementType {
         pos += 2
@@ -99,8 +107,10 @@ class ShLexer : LiteLexer() {
     private fun arithmetic(frame: Frame): IElementType {
         val c = ch()
         val unquotedLet = frame.mode == Mode.LET && !frame.quoted
-        if (unquotedLet && c in "\n;&|<>)" || frame.mode == Mode.INDEX && c == '}') {
+        val comment = c == '#' && isBlank(at(pos - 1))
+        if (unquotedLet && (c in "\n;&|<>)" || comment) || frame.mode == Mode.INDEX && c == '}') {
             pop()
+            glued = !unquotedLet
             return next()
         }
         if (c == '\n' || atBlank()) {
@@ -218,15 +228,14 @@ class ShLexer : LiteLexer() {
     /** The length of the character at [i], with the `\` before it. */
     private fun charLength(i: Int): Int = if (buf[i] == '\\' && i + 1 < end) 2 else 1
 
-    /** The offset after the `[…]` at [i] of a pattern, or after its `[` when it is not closed. */
+    /** The offset after the `[…]` at [i] of a pattern, or of the character that shows that it is not closed. */
     private fun classEnd(i: Int): Int {
         var j = i + 1
         if (at(j) == '^' || at(j) == '!') j++
         if (at(j) == ']') j++
         while (j < end && buf[j] != ']') {
-            if (isBlank(buf[j]) || buf[j] in "\n\"'`$") return i + 1
-            val named = if (matches(j, "[:")) buf.indexOf(":]", j) else -1
-            j = if (named in j until end) named + 2 else j + charLength(j)
+            if (isBlank(buf[j]) || buf[j] in "\n\"'`$") return j
+            j = if (matches(j, "[:")) namedClassEnd(j) else j + charLength(j)
         }
         return minOf(j + 1, end)
     }
@@ -235,6 +244,10 @@ class ShLexer : LiteLexer() {
         pos++
         val frame = frames.lastOrNull()
         when {
+            frame?.mode == Mode.ARRAY && frame.parens > 0 -> {
+                frame.parens--
+                glued = true
+            }
             mode == Mode.ARRAY || mode == Mode.PARENS -> pop()
             mode == Mode.CONDITION -> glued = false
             frame?.phase == Phase.PATTERN -> {
@@ -244,7 +257,7 @@ class ShLexer : LiteLexer() {
             else -> {
                 startCommand()
                 // a `case` without its `esac` does not hide the end of the parentheses around it
-                val open = frames.indexOfLast { it.mode != Mode.CASE }
+                val open = frame?.outsideCase ?: -1
                 if (open >= 0 && frames[open].mode == Mode.PARENS) repeat(frames.size - open) { pop() }
             }
         }
@@ -262,7 +275,7 @@ class ShLexer : LiteLexer() {
             }
             c == '#' && !glued -> {
                 val type = if (pos == 0 && ch(1) == '!') T.SHEBANG else T.COMMENT
-                skipLine()
+                skipComment()
                 type
             }
             c == '`' && inBackquotes -> backquote()
@@ -462,6 +475,13 @@ class ShLexer : LiteLexer() {
         return T.HEREDOC_MARKER_START
     }
 
+    /** The offset after the `[:name:]` at [i], or after its `[:name` when it is not one. */
+    private fun namedClassEnd(i: Int): Int {
+        var j = i + 2
+        while (j < end && isNameStart(buf[j])) j++
+        return if (matches(j, ":]")) j + 2 else j
+    }
+
     /** Whether ` name {` follows. */
     private fun namedGroup(): Boolean {
         var i = pos
@@ -499,7 +519,9 @@ class ShLexer : LiteLexer() {
     }
 
     private fun openParen(): IElementType {
-        val inCase = frames.lastOrNull()?.phase == Phase.PATTERN
+        val frame = frames.lastOrNull()
+        val inCase = frame?.phase == Phase.PATTERN
+        val inBrackets = mode == Mode.CONDITION || mode == Mode.ARRAY || inCase
         val loop = step == Step.LOOP_NAME
         when {
             glued && at(pos - 1) in "?*+@!" -> {
@@ -507,7 +529,15 @@ class ShLexer : LiteLexer() {
                 return pattern(frames.last())
             }
             glued && at(pos - 1) == '=' -> push(Mode.ARRAY)
-            mode == Mode.CONDITION || mode == Mode.ARRAY || inCase -> glued = false
+            inBrackets -> {
+                if (frame?.mode == Mode.ARRAY) frame.parens++
+                glued = false
+            }
+            glued && !command && !parenCloses() -> {
+                // `*.log(N)` of zsh
+                push(Mode.GLOB)
+                return pattern(frames.last())
+            }
             ch(1) == '(' && (loop || (command && !glued && arithmeticEnds(pos))) -> {
                 pos += 2
                 push(Mode.ARITHMETIC, inWord = false)
@@ -593,8 +623,7 @@ class ShLexer : LiteLexer() {
             return T.PARAM_SEPARATOR
         }
         // in `"${x:-it's}"`, the quote is text
-        val inString = frames.getOrNull(frames.size - 2)?.mode == Mode.STRING
-        val quotes = isPattern || !inString
+        val quotes = isPattern || !frame.inString
         if (c == '"' || c == '`' || expands(pos)) return quoteOrExpansion()
         if (quotes && c == '\'' && rawStringCloses()) return rawString()
         if (quotes && c == '$' && ch(1) == '\'') return ansiString()
@@ -605,6 +634,13 @@ class ShLexer : LiteLexer() {
         }
         val text = textSoFar()
         return if (isPattern) T.WORD else wordType(text)
+    }
+
+    /** Whether the `(` at the position has nothing in it: `name()`. */
+    private fun parenCloses(): Boolean {
+        var i = pos + 1
+        while (i < end && isBlank(buf[i])) i++
+        return at(i) == ')'
     }
 
     /** The rest of `@(a|b)`, or a regular expression after `=~`: words, with their quotes and expansions. */
@@ -649,7 +685,10 @@ class ShLexer : LiteLexer() {
         mode: Mode,
         inWord: Boolean = true,
     ) {
-        frames += Frame(command, inWord, mode)
+        val parent = frames.lastOrNull()
+        val inString = parent?.mode == Mode.STRING || (parent?.mode == Mode.PARAMETER && parent.inString)
+        val outsideCase = if (mode == Mode.CASE) parent?.outsideCase ?: -1 else frames.size
+        frames += Frame(command, inString, inWord, mode, outsideCase)
         step = Step.NONE
         command = mode in COMMANDS
         glued = false
@@ -684,6 +723,11 @@ class ShLexer : LiteLexer() {
             i++
         }
         return false
+    }
+
+    /** To the end of the line, or to the backquote that closes the command. */
+    private fun skipComment() {
+        while (pos < end && ch() != '\n' && !(inBackquotes && ch() == '`')) pos += if (matches(pos, "\\`")) 2 else 1
     }
 
     private fun startCommand() {
@@ -755,6 +799,11 @@ class ShLexer : LiteLexer() {
                 pos += 2
                 push(Mode.CONDITION, inWord = false)
                 T.LEFT_DOUBLE_BRACKET
+            }
+            text == "-p" && afterTime() -> {
+                pos += text.length
+                glued = true
+                T.WORD
             }
             text in PREFIX_COMMANDS -> {
                 pos += text.length
@@ -900,11 +949,16 @@ class ShLexer : LiteLexer() {
         val stripsTabs: Boolean,
     )
 
-    /** An open bracket, and what [command] is after it when it is a part of a word. */
+    /**
+     * An open bracket, and what [command] is after it when it is a part of a word.
+     * [outsideCase] is the index of the nearest frame that is not a `case`, this one included, or -1.
+     */
     private class Frame(
         val command: Boolean,
+        val inString: Boolean,
         val inWord: Boolean,
         val mode: Mode,
+        val outsideCase: Int,
     ) {
         var operator = ""
         var parens = 0

@@ -16,6 +16,12 @@ class ShLexerTest : ShTestCase() {
     }
 
     @Test
+    fun `a comment ends where its command ends`() {
+        assertEquals("LET_KEYWORD WORD ARITHMETIC_OPERATOR COMMENT WORD", types("let i++ # don't\nb").replace(" LINEFEED", ""))
+        assertEquals("WORD ASSIGN OPEN_BACKQUOTE WORD COMMENT closing ` SEPARATOR WORD", types("x=`a # b\\`c`; d"))
+    }
+
+    @Test
     fun `a parenthesis of a case pattern does not close the substitution`() {
         val all = types("$(case x in a) b;; (c) d;; esac) e")
         assertEquals("$ ( CASE_KEYWORD WORD IN_KEYWORD WORD ) WORD CASE_END ( WORD ) WORD CASE_END ESAC_KEYWORD ) WORD", all)
@@ -55,6 +61,10 @@ class ShLexerTest : ShTestCase() {
         assertEquals("$ { PARAM_SEPARATOR WORD [ WORD ] }", types("\${#a[@]}"))
         assertEquals("$ { WORD PARAM_SEPARATOR NUMBER PARAM_SEPARATOR NUMBER }", types("\${a:0:3}"))
         assertEquals("OPEN_QUOTE $ { WORD PARAM_SEPARATOR WORD } closing \"", types("\"\${a:-it's}\""))
+        assertEquals(
+            "OPEN_QUOTE $ { WORD PARAM_SEPARATOR $ { WORD PARAM_SEPARATOR WORD } } closing \" RAW_STRING",
+            types("\"\${a:-\${b:-it's}}\" 'x'"),
+        )
         assertEquals("VAR WORD VAR $", types("\$a/b \$1 $"))
     }
 
