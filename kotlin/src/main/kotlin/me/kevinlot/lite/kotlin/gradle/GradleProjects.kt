@@ -74,7 +74,8 @@ class GradleProjects(
                 ?.let(::textOf)
                 .orEmpty()
             val catalog = script
-                ?.let { textOf(File(it.parentFile, VersionCatalog.PATH)) }
+                ?.let(::catalogOf)
+                ?.let(::textOf)
                 .orEmpty()
             val declared = (declaredCoordinates(text) + VersionCatalog(catalog).libraries).distinct()
             val coords = withTransitive(declared).toMutableList()
@@ -101,6 +102,14 @@ class GradleProjects(
                     ?.let { return it }
             }
             return null
+        }
+
+        /** The version catalog of the build of [script]. */
+        private fun catalogOf(script: File): File? {
+            return generateSequence(script.parentFile) { it.parentFile }
+                .take(VersionCatalog.MAX_LEVELS)
+                .map { File(it, VersionCatalog.PATH) }
+                .firstOrNull { it.isFile }
         }
 
         private fun declaredCoordinates(script: String): List<Coordinates> {

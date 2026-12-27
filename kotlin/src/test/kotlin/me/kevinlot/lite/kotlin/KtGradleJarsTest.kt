@@ -56,6 +56,16 @@ class KtGradleJarsTest : BasePlatformTestCase() {
         assertEquals(listOf("a-1.jar"), jars("build.gradle.kts", "dependencies { implementation(\"org.x:a:1\") }\n"))
     }
 
+    @Test
+    fun `a subproject has the libraries of the nearest catalog above it`() {
+        cache("a")
+        cache("b")
+        catalog("a = { module = \"org.x:a\", version.ref = \"one\" }")
+        assertEquals(listOf("a-1.jar"), jars("libs/app/build.gradle.kts"))
+        catalog("b = { module = \"org.x:b\", version.ref = \"one\" }", "libs")
+        assertEquals(listOf("b-1.jar"), jars("libs/app/build.gradle.kts"))
+    }
+
     /** Puts version 1 of the module `org.x:`[artifact] in the Gradle cache. */
     private fun cache(artifact: String) {
         val folder = File(base, "home/caches/modules-2/files-2.1/org.x/$artifact/1/hash")
@@ -63,8 +73,11 @@ class KtGradleJarsTest : BasePlatformTestCase() {
         File(folder, "$artifact-1.jar").writeText("")
     }
 
-    private fun catalog(library: String) {
-        val file = File(base, "gradle/libs.versions.toml")
+    private fun catalog(
+        library: String,
+        folder: String = ".",
+    ) {
+        val file = File(base, "$folder/gradle/libs.versions.toml")
         file.parentFile.mkdirs()
         file.writeText("[versions]\none = \"1\"\n\n[libraries]\n$library\n")
     }
