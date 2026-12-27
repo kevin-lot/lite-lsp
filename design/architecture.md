@@ -151,7 +151,7 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
   table fields.
 - `markdown`: line lexer, links, anchors and definitions. A code block is injected with the Lite language of its fence.
   The preview goes from intellij-markdown to HTML to Swing, and Java2D draws the Mermaid blocks.
-- `protobuf`: PSI over the imported grammar, resolve of packages and scopes as `protoc` does, imports.
+- `protobuf`: hand-written lexer and parser, resolve of packages and scopes as `protoc` does, imports.
 - `python`: hand-written lexer and parser (expressions, patterns, statements: each class extends the one before), PSI,
   environment (project root, venv, stdlib), resolve with the types of annotations.
 - `qml`: QML and `.qmltypes`. The parser of objects and bindings extends the JavaScript one. Qt import paths, qmldir and
@@ -159,8 +159,9 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
 - `rust`: PSI over the imported grammar, Cargo, module tree, resolve, types.
 - `scala`: Scala 2 and 3 (sources, scripts, sbt files). The lexer knows strings (interpolation) and nested comments. The
   parser is a tolerant recursive descent (line breaks, Scala 3 indentation regions). Lexical resolve, name index.
-- `shell`: sh, bash and zsh. Declarations and references chosen by node type (a word declares by its command: `local x`,
-  `read x`), resolve, sourced scripts.
+- `shell`: sh, bash and zsh. The lexer keeps the open brackets, quotes and heredocs. The parser reads functions,
+  commands, variables, sourced scripts and heredocs; the rest is a list of words. Declarations and references chosen by
+  node type (a word declares by its command: `local x`, `read x`), resolve, sourced scripts.
 - `terminal`: the keys that the terminal of the IDE keeps from its program.
 - `typescript`: TypeScript and JavaScript, one language. Hand-written lexer and parser (JSX), PSI, environment
   (`node_modules`, `tsconfig.json`), module resolution, resolve and types, hooks for the languages that embed JavaScript.
@@ -198,15 +199,10 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
 - Kotlin lexer/parser: the [Kotlin compiler](https://github.com/JetBrains/kotlin) (Apache 2.0) via
   [`tools/import_kotlin.py`](../tools/import_kotlin.py): stubs and KDoc parsing removed, eager parsing; the token ids come from its `core/language.syntax`
   (see `kotlin/src/upstream/README.md`). License: `kotlin/THIRD_PARTY_LICENSE-kotlin.txt`.
-- Protocol Buffers lexer/grammar: [protoeditor](https://github.com/JetBrains/intellij-plugins/tree/master/protobuf)
-  (Apache 2.0) via [`tools/import_protobuf.py`](../tools/import_protobuf.py): their PSI dropped, aggregate option
-  values `{ … }` skipped as a balanced block (see `protobuf/src/upstream/README.md`); Google's well-known types (BSD-3) copied as is. Licenses:
-  `protobuf/THIRD_PARTY_LICENSE-protoeditor.txt`, `protobuf/THIRD_PARTY_LICENSE-protobuf.txt`.
+- Protocol Buffers: only the well-known types of Google (BSD-3) are copied, as they are. License:
+  `protobuf/THIRD_PARTY_LICENSE-protobuf.txt`.
 - Rust lexer/grammar: [intellij-rust](https://github.com/intellij-rust/intellij-rust) (MIT, archived January 2024) via
   [`tools/import_rust.py`](../tools/import_rust.py): their PSI dropped; the script also adds the syntax used by today's std
   (`const trait`, `const impl`, `[const]` bounds, `impl(crate) trait`, `safe fn`, `final fn`, `use<..>`) (see `rust/src/main/grammars/README.md`).
   License: `rust/THIRD_PARTY_LICENSE-intellij-rust.txt`.
-- Shell lexer/grammar: [intellij-community](https://github.com/JetBrains/intellij-community) (`plugins/sh`, Apache
-  2.0) via [`tools/import_shell.py`](../tools/import_shell.py): their PSI and lazy blocks dropped, four forms patched (see
-  `shell/src/upstream/README.md`). License: `shell/THIRD_PARTY_LICENSE-intellij-community.txt`.
-- Everything else (Lua, Python, TypeScript/JavaScript, QML, Scala, fish, Markdown, Rego, Handlebars/Mustache, Jinja2, D2, Mermaid, Bruno, Gherkin, JFlex, Grammar-Kit BNF, the formats) is written for this plugin.
+- Everything else (Lua, Protocol Buffers, Python, Shell, TypeScript/JavaScript, QML, Scala, fish, Markdown, Rego, Handlebars/Mustache, Jinja2, D2, Mermaid, Bruno, Gherkin, JFlex, Grammar-Kit BNF, the formats) is written for this plugin.

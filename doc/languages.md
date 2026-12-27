@@ -321,8 +321,8 @@ sh, bash and zsh. A script without extension is recognised by its `#!` line (int
   later assignments → the first; `source` / `.` files and what they define (relative, `$(dirname "$0")/…`, `~/…`).
 - **Highlighting**: heredocs (the `$NAME` / `${NAME}` of an unquoted one colored as variables), `$( )`, `${ }`, `$(( ))`.
 - **Limits**: variables are resolved statically (first assignment of the script, `local` of the enclosing function,
-  sourced scripts); environment variables and external commands are left unresolved. The syntax is that of the grammar
-  of IntelliJ's own Shell Script plugin, with four forms it misread fixed.
+  sourced scripts); environment variables and external commands are left unresolved. Most syntax errors inside `[[ … ]]`
+  and `(( … ))` are not reported.
 
 ### fish
 
@@ -491,8 +491,7 @@ a Markdown file are drawn in the [Markdown preview](#markdown).
 
 ### Protocol Buffers
 
-`.proto` (proto2, proto3, editions), parsed with the grammar of JetBrains' protoeditor (structural highlighting:
-messages, enums, fields, services, options).
+`.proto` (proto2, proto3, editions), with structural highlighting: messages, enums, fields, services, options.
 
 - **Click**: protoc's rules: names are package-qualified (`acme.common.Id`, `common.Id` from a sibling package, absolute
   `.acme.common.Id`), searched from the innermost scope outwards (nested `Outer.Inner`), across the files reached through

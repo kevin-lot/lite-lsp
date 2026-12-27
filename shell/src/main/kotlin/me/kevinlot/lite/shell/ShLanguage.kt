@@ -6,9 +6,6 @@ import com.intellij.psi.tree.IFileElementType
 import me.kevinlot.lite.core.LiteFile
 import me.kevinlot.lite.core.LiteFileType
 import me.kevinlot.lite.core.LiteParserDefinition
-import me.kevinlot.lite.shell.upstream.ShLexer
-import me.kevinlot.lite.shell.upstream.ShParser
-import me.kevinlot.lite.shell.upstream.ShTokenTypes
 
 class ShFile(
     viewProvider: FileViewProvider,
@@ -19,16 +16,14 @@ class ShFile(
     "Shell file",
 )
 
-/** The lexer and parser imported from intellij-community (`tools/import_shell.py`); the PSI is [ShPsi]. */
 class ShParserDefinition : LiteParserDefinition(
-    comments = ShTokenTypes.commentTokens,
+    comments = ShTokens.COMMENTS,
     element = ShPsi::create,
     file = ::ShFile,
     fileNode = FILE,
     lexer = ::ShLexer,
     parser = ::ShParser,
-    strings = ShTokenTypes.stringLiterals,
-    whitespaces = ShTokenTypes.whitespaceTokens,
+    strings = ShTokens.STRINGS,
 ) {
     companion object {
         val FILE = IFileElementType("LITE_SHELL_FILE", ShLanguage)

@@ -81,9 +81,9 @@ The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (
     imported from).
 - Parsers, for every language (the formats are outside these rules: regex rules, no parser):
   - Each language has a lexer and a partial parser written for Lite, on `LiteLexer` and `LiteParser` of `core` (Lua,
-    Markdown, Python, QML, Scala, TypeScript/JavaScript). See
+    Markdown, Protobuf, Python, QML, Scala, Shell, TypeScript/JavaScript). See
     [0004](design/decision/0004-parsers-written-for-lite.md).
-  - The imports that stay until their turn: a Grammar-Kit grammar (Dart, Groovy, Protobuf, Rust, Shell), and the parser of
+  - The imports that stay until their turn: a Grammar-Kit grammar (Dart, Groovy, Rust), and the parser of
     the Kotlin compiler. Each one is pinned to a commit in `tools/upstream.py`. Add no other import.
   - Before the change of a parser, record what the old one gives on real files (`LITE_<X>_CORPUS`, `LITE_<X>_TARGETS`),
     then compare.
