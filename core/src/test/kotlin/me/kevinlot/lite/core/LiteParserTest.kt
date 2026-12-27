@@ -117,6 +117,22 @@ class LiteParserTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `raw lookahead`() {
+        val seen = mutableListOf<Any?>()
+        val parser = object : ToyParser() {
+            override fun file() {
+                val open = after(here())
+                val close = closing(open)
+                seen.addAll(listOf(open, close, closing(here()), breaksBefore(open), close?.let { breaksBefore(after(it)) }))
+                seen.addAll(listOf(isWord(here(), "a"), isWord(open, "("), isIn(open, TokenSet.create(OPEN))))
+                while (!b.eof()) advance()
+            }
+        }
+        parser.read("a # c\n ((b)) \n d")
+        assertEquals(listOf<Any?>(4, 8, null, true, true, true, false, true), seen)
+    }
+
+    @Test
     fun `soft keywords`() {
         val parser = object : ToyParser() {
             override fun file() {
@@ -152,6 +168,7 @@ class LiteParserTest : BasePlatformTestCase() {
     private fun ASTNode.nodes(): List<ASTNode> = getChildren(null).flatMap { listOf(it) + it.nodes() }
 
     private abstract class ToyParser : LiteParser(
+        brackets = mapOf(CLOSE to OPEN),
         comments = TokenSet.create(COMMENT, JOIN),
         lineJoin = JOIN,
         maxDepth = 10,

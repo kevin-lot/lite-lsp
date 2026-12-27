@@ -9,6 +9,7 @@ import me.kevinlot.lite.groovy.GroovyTokens as T
 
 /** Groovy parser, after the language documentation. The operators are flat: navigation does not read their order. */
 class GroovyParser : LiteParser(
+    brackets = mapOf(T.RBRACE to T.LBRACE, T.RBRACK to T.LBRACK, T.RPAREN to T.LPAREN),
     comments = TokenSet.orSet(T.COMMENTS, TokenSet.create(T.LINE_JOIN)),
     lineJoin = T.LINE_JOIN,
 ) {
@@ -20,7 +21,6 @@ class GroovyParser : LiteParser(
             T.ASSIGN,
             *listOf("%=", "&=", "**=", "*=", "+=", "-=", "/=", "<<=", ">>=", ">>>=", "?=", "^=", "|=").map(T::op).toTypedArray(),
         )
-        val CLOSERS: Map<IElementType, IElementType> = mapOf(T.RBRACE to T.LBRACE, T.RBRACK to T.LBRACK, T.RPAREN to T.LPAREN)
         val DOTS = TokenSet.create(T.DOT, T.op("*."), T.op(".&"), T.op("::"), T.op("?."), T.op("??."))
         val LITERALS = TokenSet.create(T.NUMBER, T.STRING, T.kw("false"), T.kw("null"), T.kw("true"))
 
@@ -84,23 +84,21 @@ class GroovyParser : LiteParser(
         val LINE_CONTINUES = TokenSet.create(T.ARROW, T.ASSIGN, T.COMMA)
     }
 
-    /** For each open bracket that closes, the index of its end. One pass, so that a lookahead can skip a group at no cost. */
-    private var closings: Map<Int, Int> = emptyMap()
-
     private var context = Context()
 
     /** The type of the last expression read. */
     private var last: IElementType? = null
 
     override fun file() {
-        closings = matchBrackets()
         statements { false }
     }
 
-    private fun after(step: Int): Int {
-        var next = step + 1
-        while (isTrivia(next)) next++
-        return next
+    override fun finish(
+        m: PsiBuilder.Marker,
+        type: IElementType,
+    ): PsiBuilder.Marker {
+        last = type
+        return super.finish(m, type)
     }
 
     /** After the annotation at [step] and its arguments. */
@@ -348,9 +346,6 @@ class GroovyParser : LiteParser(
         if (!eat(T.SEMI)) statement()
     }
 
-    /** Whether a line break comes just before the token at [step]. */
-    private fun breaksBefore(step: Int): Boolean = generateSequence(step - 1) { it - 1 }.takeWhile(::isTrivia).any(::breaksLine)
-
     private fun case() {
         val m = mark()
         val hasValues = at(T.kw("case"))
@@ -417,11 +412,6 @@ class GroovyParser : LiteParser(
         }
         classBody(isEnum)
         m.done(E.CLASS)
-    }
-
-    private fun closing(step: Int): Int? {
-        val current = b.rawTokenIndex()
-        return closings[current + step]?.minus(current)
     }
 
     private fun closure() {
@@ -555,16 +545,6 @@ class GroovyParser : LiteParser(
 
     private fun expression() = nested { within(context) { parseExpression() } }
 
-    /** Ends the node at [m], and gives the start of a node around it. */
-    private fun finish(
-        m: PsiBuilder.Marker,
-        type: IElementType,
-    ): PsiBuilder.Marker {
-        m.done(type)
-        last = type
-        return m.precede()
-    }
-
     private fun forHeader() {
         if (!at(T.LPAREN)) {
             b.error("'(' expected")
@@ -605,12 +585,6 @@ class GroovyParser : LiteParser(
         if (!at(T.SEMI)) command()
         expect(T.SEMI, "';'")
         commaSeparated(T.RPAREN, T.COMMA) { command() }
-    }
-
-    /** The step of the current token. */
-    private fun here(): Int {
-        b.tokenType // skips the trivia
-        return 0
     }
 
     private fun ifStatement() {
@@ -674,7 +648,7 @@ class GroovyParser : LiteParser(
             if (type !in LINE_CONTINUES && previous !in LINE_CONTINUES && breaksBefore(step)) return false
             when {
                 type == T.AT -> step = afterAnnotation(step)
-                type == T.SEMI || (type in CLOSERS && (type != T.RBRACK || isDefault)) -> return false
+                type == T.SEMI || (type in brackets && (type != T.RBRACK || isDefault)) -> return false
                 isDefault && type in GROUP_STARTS -> step = after(closing(step) ?: return false)
                 isDefault || type == T.ASSIGN || type in CLOSURE_HEADER -> step = after(step)
                 else -> return false
@@ -683,11 +657,6 @@ class GroovyParser : LiteParser(
             previous = type
         }
     }
-
-    private fun isIn(
-        step: Int,
-        types: TokenSet,
-    ): Boolean = b.rawLookup(step).let { it != null && it in types }
 
     /** `(a, b) ->` at [step] */
     private fun isLambdaAt(step: Int): Boolean {
@@ -748,29 +717,6 @@ class GroovyParser : LiteParser(
         items(T.RBRACK)
         m.done(E.EXPRESSION)
         last = E.EXPRESSION
-    }
-
-    private fun matchBrackets(): Map<Int, Int> {
-        val found = HashMap<Int, Int>()
-        val open = CLOSERS
-            .values
-            .associateWith { ArrayDeque<Int>() }
-        var index = 0
-        while (true) {
-            val type = b.rawLookup(index) ?: return found
-            open[type]?.addLast(index)
-            val start = CLOSERS[type]
-                ?.let(open::get)
-                ?.removeLastOrNull()
-            if (start != null) {
-                found[start] = index
-                // a bracket opened after the start does not close
-                open
-                    .values
-                    .forEach { starts -> while (starts.isNotEmpty() && starts.last() > start) starts.removeLast() }
-            }
-            index++
-        }
     }
 
     private fun member() {
