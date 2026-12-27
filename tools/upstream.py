@@ -40,10 +40,6 @@ SOURCES = {
     "kotlin": Source("https://github.com/JetBrains/kotlin", "a0a36214272d1ec4119271ccc8993f5d98e8b156",
                      ("/compiler/psi/parser/", "/compiler/psi/psi-api/", "/core/language.syntax/", "/license/"),
                      "Apache 2.0", "THIRD_PARTY_LICENSE-kotlin.txt"),
-    "shell": Source("https://github.com/JetBrains/intellij-community", "07e76a69869dba525d4788394e0717cce89c3824",
-                    ("/plugins/sh/core/grammar/", "/plugins/sh/core/src/com/intellij/sh/lexer/",
-                     "/plugins/sh/core/src/com/intellij/sh/parser/ShParserUtil.java", "/plugins/sh/core/src/com/intellij/sh/psi/",
-                     "/LICENSE.txt"), "Apache 2.0", "THIRD_PARTY_LICENSE-intellij-community.txt"),
     # archived in January 2024: this is its last commit
     "rust": Source("https://github.com/intellij-rust/intellij-rust", "c6657c02bb62075bf7b7ceb84d000f93dda34dc1",
                    ("/src/main/grammars/", "/src/main/kotlin/org/rust/lang/core/parser/RustParserUtil.kt"),

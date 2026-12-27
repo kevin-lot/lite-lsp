@@ -159,7 +159,8 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
 - `rust`: PSI over the imported grammar, Cargo, module tree, resolve, types.
 - `scala`: Scala 2 and 3 (sources, scripts, sbt files). The lexer knows strings (interpolation) and nested comments. The
   parser is a tolerant recursive descent (line breaks, Scala 3 indentation regions). Lexical resolve, name index.
-- `shell`: sh, bash and zsh. Declarations and references chosen by node type (a word declares by its command: `local x`,
+- `shell`: sh, bash and zsh. The lexer keeps the open brackets, quotes and heredocs. The parser reads functions, commands,
+  variables, sourced scripts and heredocs; the rest is a list of words. Declarations and references chosen by node type (a word declares by its command: `local x`,
   `read x`), resolve, sourced scripts.
 - `terminal`: the keys that the terminal of the IDE keeps from its program.
 - `typescript`: TypeScript and JavaScript, one language. Hand-written lexer and parser (JSX), PSI, environment
@@ -204,7 +205,4 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
   [`tools/import_rust.py`](../tools/import_rust.py): their PSI dropped; the script also adds the syntax used by today's std
   (`const trait`, `const impl`, `[const]` bounds, `impl(crate) trait`, `safe fn`, `final fn`, `use<..>`) (see `rust/src/main/grammars/README.md`).
   License: `rust/THIRD_PARTY_LICENSE-intellij-rust.txt`.
-- Shell lexer/grammar: [intellij-community](https://github.com/JetBrains/intellij-community) (`plugins/sh`, Apache
-  2.0) via [`tools/import_shell.py`](../tools/import_shell.py): their PSI and lazy blocks dropped, four forms patched (see
-  `shell/src/upstream/README.md`). License: `shell/THIRD_PARTY_LICENSE-intellij-community.txt`.
-- Everything else (Lua, Protocol Buffers, Python, TypeScript/JavaScript, QML, Scala, fish, Markdown, Rego, Handlebars/Mustache, Jinja2, D2, Mermaid, Bruno, Gherkin, JFlex, Grammar-Kit BNF, the formats) is written for this plugin.
+- Everything else (Lua, Protocol Buffers, Python, Shell, TypeScript/JavaScript, QML, Scala, fish, Markdown, Rego, Handlebars/Mustache, Jinja2, D2, Mermaid, Bruno, Gherkin, JFlex, Grammar-Kit BNF, the formats) is written for this plugin.

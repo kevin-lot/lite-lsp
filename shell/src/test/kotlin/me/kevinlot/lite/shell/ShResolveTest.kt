@@ -15,6 +15,9 @@ class ShResolveTest : ShTestCase() {
     }
 
     @Test
+    fun `a word of a test declares nothing`() = unresolved("test yes = \"x\"\necho \$<ref>yes")
+
+    @Test
     fun `an assignment argument of echo declares nothing`() = unresolved("echo ID=\"\$ID\"\necho \$<ref>ID")
 
     @Test
@@ -31,6 +34,9 @@ class ShResolveTest : ShTestCase() {
 
     @Test
     fun `arithmetic for declares its counter`() = one("for ((<def>i=0; i<3; i++)); do echo \"\$<ref>i\"; done")
+
+    @Test
+    fun `arithmetic index`() = one("<def>i=0\narr[<ref>i+1]=2\necho \"\${arr[i-1]}\"")
 
     @Test
     fun `arithmetic variable`() = one("<def>n=1\necho $(( <ref>n + 1 ))")
@@ -86,6 +92,12 @@ class ShResolveTest : ShTestCase() {
     fun `function with dash`() = one("<def>my-tool() { :; }\nx=$(<ref>my-tool)")
 
     @Test
+    fun `heredoc in parentheses`() = one("<def>who=me\n(cat <<EOF &&\nhello \$<ref>who\nEOF\n  echo) | sort")
+
+    @Test
+    fun `heredoc of a line with two`() = one("<def>who=me\ndiff <<A - <<B\na\nA\nhello \$<ref>who\nB")
+
+    @Test
     fun `heredoc variable`() = one("<def>who=me\ncat <<EOF\nhello \$<ref>who\nEOF")
 
     @Test
@@ -137,6 +149,11 @@ class ShResolveTest : ShTestCase() {
             TestFile("lib.sh", "source ./main.sh\n<def>helper() { :; }"),
             TestFile("main.sh", "source ./lib.sh\nsource ./lib.sh\n<ref>helper\nmissing"),
         )
+    }
+
+    @Test
+    fun `source after an expansion without quotes`() {
+        check(TestFile("lib.sh", "<def>LEVEL=info"), TestFile("main.sh", "source \$DIR/lib.sh\necho \$<ref>LEVEL"))
     }
 
     @Test

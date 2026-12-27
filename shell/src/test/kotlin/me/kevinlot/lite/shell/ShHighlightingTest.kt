@@ -38,7 +38,7 @@ class ShHighlightingTest : ShTestCase() {
         )
     }
 
-    /** The body is one token, its expansions included: the upstream lexer's. */
+    /** The body is one token, its expansions included. */
     @Test
     fun `heredoc is colored`() {
         assertEquals(

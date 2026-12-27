@@ -39,7 +39,7 @@ Write the lexer and the parser of the languages that still have an import
 
 1. Groovy: 2.7 times more imported code than code of Lite.
 2. Kotlin: the largest import.
-3. Dart, Rust, Shell: a grammar is short. Decide for each one.
+3. Dart, Rust: a grammar is short. Decide for each one.
 
 ## Upstream imports
 

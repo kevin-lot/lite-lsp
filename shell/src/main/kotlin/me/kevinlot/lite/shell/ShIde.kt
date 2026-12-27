@@ -15,7 +15,6 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.tree.IElementType
-import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteBraceMatcher
 import me.kevinlot.lite.core.LiteColors
 import me.kevinlot.lite.core.LiteCommenter
@@ -23,11 +22,10 @@ import me.kevinlot.lite.core.LiteFindUsagesProvider
 import me.kevinlot.lite.core.LiteHighlighterFactory
 import me.kevinlot.lite.core.LiteRefactoringSupport
 import me.kevinlot.lite.core.color
-import me.kevinlot.lite.shell.upstream.ShLexer
-import me.kevinlot.lite.shell.upstream.ShTokenTypes
-import me.kevinlot.lite.shell.upstream.ShTypes as T
+import me.kevinlot.lite.shell.ShTokens as T
 
 class ShBraceMatcher : LiteBraceMatcher(
+    BracePair(T.ARITHMETIC_OPEN, T.ARITHMETIC_CLOSE, false),
     BracePair(T.LEFT_CURLY, T.RIGHT_CURLY, true),
     BracePair(T.LEFT_PAREN, T.RIGHT_PAREN, false),
     BracePair(T.LEFT_DOUBLE_BRACKET, T.RIGHT_DOUBLE_BRACKET, false),
@@ -43,9 +41,9 @@ class ShCommenter : LiteCommenter(
 
 class ShFindUsagesProvider : LiteFindUsagesProvider(
     ::ShLexer,
-    ShTokenSets.NAMES,
-    ShTokenTypes.commentTokens,
-    ShTokenSets.STRINGS,
+    T.NAMES,
+    T.COMMENTS,
+    T.STRINGS,
 ) {
     override fun isDeclaration(element: PsiElement) = ShPsi.isDeclaration(element)
 
@@ -117,57 +115,33 @@ class ShRefactoringSupportProvider : LiteRefactoringSupport(
 )
 
 class ShSyntaxHighlighter : SyntaxHighlighterBase() {
-    private companion object {
-        val REDIRECTS = TokenSet.create(
-            T.GT,
-            T.LT,
-            T.SHIFT_RIGHT,
-            T.REDIRECT_HERE_STRING,
-            T.REDIRECT_LESS_AMP,
-            T.REDIRECT_GREATER_AMP,
-            T.REDIRECT_AMP_GREATER,
-            T.REDIRECT_AMP_GREATER_GREATER,
-            T.REDIRECT_LESS_GREATER,
-            T.REDIRECT_GREATER_BAR,
-            T.FILEDESCRIPTOR,
-        )
-    }
-
     override fun getHighlightingLexer(): Lexer = ShLexer()
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
         val key = when (t) {
-            in ShTokenSets.KEYWORDS -> ShColors.KEYWORD
-            T.SHEBANG,
-            ShTokenTypes.COMMENT -> ShColors.COMMENT
-            T.RAW_STRING,
-            T.STRING_CONTENT,
+            in T.KEYWORD_SET -> ShColors.KEYWORD
+            in T.COMMENTS -> ShColors.COMMENT
+            T.CLOSE_QUOTE,
             T.OPEN_QUOTE,
-            T.CLOSE_QUOTE -> ShColors.STRING
-            T.HEREDOC_CONTENT -> ShColors.HEREDOC
-            T.HEREDOC_MARKER_TAG,
+            T.RAW_STRING,
+            T.STRING_CONTENT -> ShColors.STRING
+            T.HEREDOC_CONTENT,
+            T.HEREDOC_RAW -> ShColors.HEREDOC
+            T.HEREDOC_MARKER_END,
             T.HEREDOC_MARKER_START,
-            T.HEREDOC_MARKER_END -> ShColors.HEREDOC_MARKER
-            T.INT,
-            T.HEX,
-            T.OCTAL -> ShColors.NUMBER
+            T.HEREDOC_MARKER_TAG -> ShColors.HEREDOC_MARKER
+            T.NUMBER -> ShColors.NUMBER
             T.VAR -> ShColors.VARIABLE
-            T.DOLLAR,
-            T.OPEN_BACKQUOTE,
-            T.CLOSE_BACKQUOTE,
             T.ARITH_SQUARE_LEFT,
             T.ARITH_SQUARE_RIGHT,
-            T.PARAM_SEPARATOR -> {
-                ShColors.EXPANSION
-            }
-            in REDIRECTS -> ShColors.REDIRECT
-            T.PIPE,
-            T.PIPE_AMP,
-            T.AND_AND,
-            T.OR_OR,
-            T.SEMI,
+            T.CLOSE_BACKQUOTE,
+            T.DOLLAR,
+            T.OPEN_BACKQUOTE,
+            T.PARAM_SEPARATOR -> ShColors.EXPANSION
+            T.REDIRECT -> ShColors.REDIRECT
             T.CASE_END,
-            T.AMP -> ShColors.OPERATOR
+            T.CONNECTOR,
+            T.SEPARATOR -> ShColors.OPERATOR
             else -> null
         }
         return pack(key)

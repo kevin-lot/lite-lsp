@@ -321,8 +321,8 @@ sh, bash and zsh. A script without extension is recognised by its `#!` line (int
   later assignments → the first; `source` / `.` files and what they define (relative, `$(dirname "$0")/…`, `~/…`).
 - **Highlighting**: heredocs (the `$NAME` / `${NAME}` of an unquoted one colored as variables), `$( )`, `${ }`, `$(( ))`.
 - **Limits**: variables are resolved statically (first assignment of the script, `local` of the enclosing function,
-  sourced scripts); environment variables and external commands are left unresolved. The syntax is that of the grammar
-  of IntelliJ's own Shell Script plugin, with four forms it misread fixed.
+  sourced scripts); environment variables and external commands are left unresolved. Most syntax errors inside `[[ … ]]` and
+  `(( … ))` are not reported.
 
 ### fish
 
