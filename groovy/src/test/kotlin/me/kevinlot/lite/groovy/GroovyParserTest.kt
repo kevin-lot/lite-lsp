@@ -318,7 +318,8 @@ class GroovyParserTest : GroovyTestCase() {
     @Test
     fun `reads casts and parentheses`() {
         fun types(code: String) = PsiTreeUtil.findChildrenOfType(parses("a.groovy", code), GroovyType::class.java).map { it.text }
-        listOf("(A) b", "(A) [1]", "(A) { b }", "(A)(b)", "(a.b.A) b", "(A[]) b").forEach { assertTrue(it, types(it).isNotEmpty()) }
+        listOf("(A) b", "(A) [1]", "(A) { b }", "(A)(b)", "(a.b.A) b", "(A[]) b", "(A) () -> b", "(A) (b) -> b").forEach { assertTrue(it, types(it).isNotEmpty()) }
+        assertEmpty(PsiTreeUtil.findChildrenOfType(parses("a.groovy", "x = (int) ++i"), GroovyCall::class.java))
         listOf("(a) + b", "(a) - b", "(a)(b)", "(a)\nb", "(a) in b", "(a)[0]", "(A).b").forEach { assertEmpty(it, types(it)) }
     }
 
@@ -361,6 +362,14 @@ class GroovyParserTest : GroovyTestCase() {
             "try { } catch (A | B e) { }" to listOf("e"),
         )
             .forEach { (code, names) -> assertEquals(code, names, variables(code)) }
+    }
+
+    @Test
+    fun `reads members on the line after a field`() {
+        val file = parses("A.groovy", "class A {\n  String name\n  {\n    name = 'x'\n  }\n  int a = 5\n  <T> T foo(T t) { t }\n}")
+        val cls = PsiTreeUtil.findChildOfType(file, GroovyClass::class.java)
+        assertEquals(listOf("name", "a"), cls?.fields?.map { it.name })
+        assertEquals(listOf("foo"), cls?.methods?.map { it.name })
     }
 
     @Test

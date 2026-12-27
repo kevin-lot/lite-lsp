@@ -266,7 +266,7 @@ class GroovyParser : LiteParser(
     private fun atLambda(): Boolean {
         if (!context.lambdas) return false
         if (atAny(T.PLAIN_NAMES)) return la(1) == T.ARROW
-        return at(T.LPAREN) && closing(here())?.let { b.rawLookup(after(it)) } == T.ARROW
+        return isLambdaAt(here())
     }
 
     private fun atMember(): Boolean {
@@ -312,7 +312,9 @@ class GroovyParser : LiteParser(
     private fun atOperator(): Boolean {
         if (!atAny(BINARY)) return false
         if (atAny(WORD_OPERATORS) && la(1) == T.COLON) return false
-        return context.parentheses || !atAny(SIGNS) || !onNewLine()
+        if (context.parentheses || !onNewLine()) return true
+        // `<T> T foo()` on a new line is a method
+        return !atAny(SIGNS) && afterTypeArguments(here()) == null
     }
 
     /** At `?[`, not at the `?` of `a ?[b] : c`. */
@@ -366,7 +368,8 @@ class GroovyParser : LiteParser(
         val value = after(type.end)
         if (b.rawLookup(type.end) != T.RPAREN || breaksBefore(value) || isIn(value, WORD_OPERATORS)) return null
         val isCast = when {
-            isIn(value, GROUP_STARTS) -> type.isCapital && b.rawLookup(after(value)) != T.RPAREN
+            isIn(value, GROUP_STARTS) -> type.isCapital && (b.rawLookup(after(value)) != T.RPAREN || isLambdaAt(value))
+            isIn(value, PREFIX) -> isIn(after(here()), T.PRIMITIVE_SET)
             else -> isIn(value, ARGUMENT_STARTS)
         }
         return value.takeIf { isCast }
@@ -685,6 +688,11 @@ class GroovyParser : LiteParser(
         step: Int,
         types: TokenSet,
     ): Boolean = b.rawLookup(step).let { it != null && it in types }
+
+    /** `(a, b) ->` at [step] */
+    private fun isLambdaAt(step: Int): Boolean {
+        return b.rawLookup(step) == T.LPAREN && closing(step)?.let { b.rawLookup(after(it)) } == T.ARROW
+    }
 
     /** Whether the name of a declaration is at [step], after its type. */
     private fun isNameAt(step: Int): Boolean {
@@ -1125,7 +1133,9 @@ class GroovyParser : LiteParser(
     ) {
         if (at(T.LT)) typeParameters()
         if (afterType()?.let { isNameAt(it.end) && !breaksBefore(it.end) } == true) type()
-        val isMethod = atAny(T.NAMES) && la(1).let { it == T.LPAREN || (it == T.LBRACE && variable == E.FIELD) }
+        // the constructor of a record: on a new line, the brace is an initializer
+        val isShort = variable == E.FIELD && la(1) == T.LBRACE && !lineEndsAfter(0)
+        val isMethod = atAny(T.NAMES) && (la(1) == T.LPAREN || isShort)
         if (isMethod) {
             advance()
             method(m)

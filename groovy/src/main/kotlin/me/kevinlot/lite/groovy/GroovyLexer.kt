@@ -55,8 +55,9 @@ class GroovyLexer : LiteInterpolationLexer(
     /** `this` and the other keywords end the path: the `.class` of `$this.class` is text. */
     override fun interpolatedName(): IElementType {
         val isFirst = last != T.DOT
-        last = T.KEYWORDS[textSoFar()]?.takeIf { isFirst } ?: T.IDENT
-        return last ?: T.IDENT
+        val token = T.KEYWORDS[textSoFar()]?.takeIf { isFirst } ?: T.IDENT
+        last = token
+        return token
     }
 
     override fun pathLink(): IElementType? {
