@@ -64,6 +64,33 @@ abstract class LiteLexer : LexerBase() {
         text: String,
     ): Boolean = i + text.length <= end && buf.startsWith(text, i)
 
+    /**
+     * Reads `1`, `1_000`, `.5`, `1e-3` or `0xFF`, then one of the [suffixes]. [radixes] are the letters after `0`.
+     * With [endsWithDot], `1.` is a number too.
+     */
+    protected fun number(
+        radixes: String,
+        suffixes: String = "",
+        endsWithDot: Boolean = false,
+    ) {
+        if (ch() == '0' && ch(1).lowercaseChar() in radixes) {
+            pos += 2
+            skipWhile { it.isLetterOrDigit() || it == '_' }
+            return
+        }
+        skipDigits()
+        if (ch() == '.' && (endsWithDot || ch(1).isDigit())) {
+            pos++
+            skipDigits()
+        }
+        val sign = if (ch(1) == '+' || ch(1) == '-') 1 else 0
+        if (ch().lowercaseChar() == 'e' && ch(1 + sign).isDigit()) {
+            pos += 1 + sign
+            skipDigits()
+        }
+        if (ch() in suffixes && !ch(1).isLetterOrDigit()) pos++
+    }
+
     /** Reads the longest of the [operators] at the position, or one bad character. */
     protected fun operator(operators: Map<String, IElementType>): IElementType {
         for (length in minOf(end - pos, LONGEST_OPERATOR) downTo 1) {
@@ -82,6 +109,20 @@ abstract class LiteLexer : LexerBase() {
         skipWhile { it != '\n' }
     }
 
+    /** Moves after the next [close], or to the end of the file. */
+    protected fun skipPast(close: String) {
+        while (pos < end && !matches(pos, close)) pos++
+        pos = minOf(pos + close.length, end)
+    }
+
+    /** Moves after a string between two [quote]s on one line. `\\` hides the next character, also a line break. */
+    protected fun skipString(quote: Char) {
+        pos++
+        while (pos < end && ch() != quote && ch() != '\n') pos += if (ch() == '\\') 2 else 1
+        if (ch() == quote) pos++
+        pos = minOf(pos, end)
+    }
+
     /** Whether there was something to skip. */
     @IgnorableReturnValue
     protected inline fun skipWhile(test: (Char) -> Boolean): Boolean {
@@ -95,4 +136,8 @@ abstract class LiteLexer : LexerBase() {
 
     /** What the current token has so far. */
     protected fun textSoFar(): String = buf.subSequence(start, pos).toString()
+
+    private fun skipDigits() {
+        skipWhile { it.isDigit() || it == '_' }
+    }
 }

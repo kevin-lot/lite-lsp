@@ -59,8 +59,7 @@ class LuaLexer : LiteLexer() {
         if (ch(level + 1) != '[') return false
         pos += level + 2
         val close = "]" + "=".repeat(level) + "]"
-        while (pos < end && !matches(pos, close)) pos++
-        pos = minOf(pos + close.length, end)
+        skipPast(close)
         return true
     }
 

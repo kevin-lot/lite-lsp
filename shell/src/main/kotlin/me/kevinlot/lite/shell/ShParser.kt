@@ -96,8 +96,6 @@ class ShParser : LiteParser(
         m.done(E.ASSIGNMENT_COMMAND)
     }
 
-    private fun atAny(types: TokenSet): Boolean = b.tokenType.let { it != null && it in types }
-
     private fun atAssignment(): Boolean {
         if (!at(T.WORD) || glued()) return false
         val next = b.rawLookup(1)

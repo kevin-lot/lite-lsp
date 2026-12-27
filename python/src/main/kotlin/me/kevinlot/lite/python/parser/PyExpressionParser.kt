@@ -70,8 +70,6 @@ abstract class PyExpressionParser : LiteParser(
         m.done(E.ARGUMENT_LIST)
     }
 
-    protected fun atAny(types: TokenSet): Boolean = b.tokenType.let { it != null && it in types }
-
     /** Operators of [precedence] or more, left to right. */
     protected fun binary(precedence: Int): Boolean {
         var m = mark()

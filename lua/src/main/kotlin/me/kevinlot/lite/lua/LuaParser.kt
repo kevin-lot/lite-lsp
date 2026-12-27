@@ -54,8 +54,6 @@ class LuaParser : LiteParser(
         m.done(E.ARGUMENTS)
     }
 
-    private fun atAny(types: TokenSet): Boolean = b.tokenType.let { it != null && it in types }
-
     /**
      * Operators of [precedence] or more. All go left to right, also `..` and `^`: navigation does not read their order, and a long
      * chain of `..` needs no recursion.
