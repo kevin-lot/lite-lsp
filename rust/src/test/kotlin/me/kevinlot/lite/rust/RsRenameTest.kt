@@ -42,13 +42,13 @@ class RsRenameTest : BasePlatformTestCase() {
     }
 
     @Test
-    fun `rename function updates calls`() {
-        myFixture.checkRename("foo", "bar", TestFile("lib.rs", "fn <caret>foo() {} fn main() { <ref>foo(); self::<ref>foo(); }"))
+    fun `rename function to a raw name`() {
+        myFixture.checkRename("run", "r#type", TestFile("lib.rs", "fn <caret>run() {}\nfn g() { <ref>run(); }"))
     }
 
     @Test
-    fun `rename function to a raw name`() {
-        myFixture.checkRename("run", "r#type", TestFile("lib.rs", "fn <caret>run() {}\nfn g() { <ref>run(); }"))
+    fun `rename function updates calls`() {
+        myFixture.checkRename("foo", "bar", TestFile("lib.rs", "fn <caret>foo() {} fn main() { <ref>foo(); self::<ref>foo(); }"))
     }
 
     @Test

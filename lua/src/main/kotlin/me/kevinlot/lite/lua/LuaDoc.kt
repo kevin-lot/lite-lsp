@@ -63,7 +63,9 @@ class LuaClassReference(
     override fun handleElementRename(newElementName: String): PsiElement = element.withText(rangeInElement, newElementName)
 
     override fun resolveTargets(): List<PsiElement> {
-        val declaration = element.typeName?.let { LuaResolve.classOf(element.containingFile, it) }
+        val declaration = element
+            .typeName
+            ?.let { LuaResolve.classOf(element.containingFile, it) }
         return listOfNotNull(declaration)
     }
 }

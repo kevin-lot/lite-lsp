@@ -143,6 +143,11 @@ class DartReference(
         return found
     }
 
+    override fun resolveTargets(): List<PsiElement> {
+        val found = DartResolver.resolve(element)
+        return DartResolver.constructed(element, found)
+    }
+
     /** A message is read through its getter, whose name may differ from the key. */
     override fun written(
         nameToken: PsiElement,
@@ -151,11 +156,6 @@ class DartReference(
         val message = element.getUserData(MESSAGE) == true || resolveTargets().any(DartLocalizations::isEntry)
         element.putUserData(MESSAGE, null)
         return if (message) DartLocalizations.getter(newName) else newName
-    }
-
-    override fun resolveTargets(): List<PsiElement> {
-        val found = DartResolver.resolve(element)
-        return DartResolver.constructed(element, found)
     }
 }
 

@@ -105,7 +105,9 @@ class CorpusReport(
         maxBroken: Percent = Percent(100),
         minResolved: Percent = Percent(0),
     ) {
-        val total = names.values.sum()
+        val total = names
+            .values
+            .sum()
         assertTrue(
             "$title: ${errors.size} of $files files with errors:\n" + errors.take(30).joinToString("\n"),
             errors.size * 100L <= files.toLong() * maxBroken.value,

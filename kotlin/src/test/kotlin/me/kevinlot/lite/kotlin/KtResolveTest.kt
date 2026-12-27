@@ -465,6 +465,14 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals("maxByOrNull", targetOf("maxByOrNull"))
     }
 
+    @Test
+    fun `targets in several files are in path order`() {
+        val names = listOf("e", "c", "a", "d", "b").map { "$it.kt" }
+        val files = names.map { TestFile(it, "fun go() {}") }
+        val targets = resolve.targets(*files.toTypedArray(), TestFile("main.kt", "fun f() = <ref>go()"))
+        assertEquals(names.sorted(), targets.map { it.containingFile.name })
+    }
+
     override fun tearDown() {
         try {
             GradleProjects
@@ -473,14 +481,6 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         } finally {
             super.tearDown()
         }
-    }
-
-    @Test
-    fun `targets in several files are in path order`() {
-        val names = listOf("e", "c", "a", "d", "b").map { "$it.kt" }
-        val files = names.map { TestFile(it, "fun go() {}") }
-        val targets = resolve.targets(*files.toTypedArray(), TestFile("main.kt", "fun f() = <ref>go()"))
-        assertEquals(names.sorted(), targets.map { it.containingFile.name })
     }
 
     @Test

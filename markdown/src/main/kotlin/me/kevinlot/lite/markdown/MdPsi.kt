@@ -75,7 +75,9 @@ open class MdFileReference(
     override fun handleElementRename(newElementName: String): PsiElement {
         val old = LinkPath(rangeInElement.substring(element.text))
         val name = if ('.' in old.name) newElementName else newElementName.removeSuffix(".md")
-        element.firstChild.renamePath(name, rangeInElement)
+        element
+            .firstChild
+            .renamePath(name, rangeInElement)
         return element
     }
 
@@ -123,7 +125,10 @@ class MdAnchorSearcher : LiteWordSearcher(
     fileType = MdFileType,
 ) {
     override fun words(target: PsiElement): List<String> {
-        val slug = (target as? MdHeader)?.anchor?.value.orEmpty()
+        val slug = (target as? MdHeader)
+            ?.anchor
+            ?.value
+            .orEmpty()
         return listOfNotNull(slug.split('-', '_').filter { it.isNotEmpty() }.maxByOrNull { it.length })
     }
 }

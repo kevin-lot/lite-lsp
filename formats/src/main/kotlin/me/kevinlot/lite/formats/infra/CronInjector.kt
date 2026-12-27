@@ -21,7 +21,9 @@ class CronInjector : MultiHostInjector {
     ) {
         val word = context as? FmtWord ?: return
         val range = CronPlaces.expression(word) ?: return
-        EmbeddedCode.of(range).inject(registrar, CronLanguage, word)
+        EmbeddedCode
+            .of(range)
+            .inject(registrar, CronLanguage, word)
     }
 }
 

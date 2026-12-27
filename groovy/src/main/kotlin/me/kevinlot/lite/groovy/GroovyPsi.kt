@@ -334,7 +334,9 @@ class GroovyPathReference(
     override fun getRangeInElement(): TextRange = element.contentRange
 
     override fun handleElementRename(newElementName: String): PsiElement {
-        element.firstChild.renamePath(newElementName, element.contentRange)
+        element
+            .firstChild
+            .renamePath(newElementName, element.contentRange)
         return element
     }
 

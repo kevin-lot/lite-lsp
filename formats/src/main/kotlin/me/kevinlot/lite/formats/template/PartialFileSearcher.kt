@@ -10,7 +10,10 @@ class PartialFileSearcher : LiteWordSearcher(
     context = UsageSearchContext.ANY,
 ) {
     override fun words(target: PsiElement): List<String> {
-        val name = (target as? FmtFile)?.virtualFile?.nameWithoutExtension.orEmpty()
+        val name = (target as? FmtFile)
+            ?.virtualFile
+            ?.nameWithoutExtension
+            .orEmpty()
         return listOf(name.removePrefix("_")).filter { it.isNotEmpty() && it != name }
     }
 }

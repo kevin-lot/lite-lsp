@@ -10,9 +10,8 @@ class LinearTime(
     private val text: (Int) -> String,
 ) {
     /**
-     * Fails when [time], in ms, grows faster than the size. A ratio of two times, not a limit in ms: a slow machine makes both slower. The
-     * best of 3 runs, and 100 ms of margin for the short times. From a quarter of the size, a square takes 16 times more: far from the
-     * limit of 6.
+     * Fails when [time], in ms, grows faster than the size. A ratio, not a limit in ms: a slow machine slows both times.
+     * A square from a quarter of the size takes 16 times more, far from the limit of 6.
      */
     fun check(time: (String) -> Long) {
         val small = text(from)

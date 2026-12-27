@@ -32,7 +32,9 @@ object AngularSyntax {
             value.isEmpty -> emptyList()
             name.startsWith("[") -> listOfNotNull(expression(text, value))
             name.startsWith("(") -> {
-                val self = "this.".takeIf { KEYWORD_MEMBER.containsMatchIn(value.substring(text)) }.orEmpty()
+                val self = "this."
+                    .takeIf { KEYWORD_MEMBER.containsMatchIn(value.substring(text)) }
+                    .orEmpty()
                 listOf(EmbeddedCode.of(value, prefix = self, suffix = "\n"))
             }
             else -> emptyList()
@@ -59,7 +61,9 @@ object AngularSyntax {
         val source = range
             .substring(text)
             .ifBlank { return null }
-        val self = "this.".takeIf { KEYWORD_MEMBER.containsMatchIn(source) }.orEmpty()
+        val self = "this."
+            .takeIf { KEYWORD_MEMBER.containsMatchIn(source) }
+            .orEmpty()
         return EmbeddedCode.of(range, pipes(text, range), prefix = "($self", suffix = suffix)
     }
 

@@ -54,9 +54,9 @@ class RsStdlibTest : BasePlatformTestCase() {
                 .filterIsInstance<PsiPolyVariantReference>()
                 .forEach { report.reference(it) }
         }
-        LiteCorpus.writeTargets("LITE_RUST_TARGETS") {
-            files.flatMap { LiteCorpus.targets(it.path.substringAfter("stdlib/"), project.psiOf(it)) }
-        }
+        LiteCorpus.writeTargets(
+            "LITE_RUST_TARGETS",
+        ) { files.flatMap { LiteCorpus.targets(it.path.substringAfter("stdlib/"), project.psiOf(it)) } }
         report.check(minResolved = Percent(50))
     }
 

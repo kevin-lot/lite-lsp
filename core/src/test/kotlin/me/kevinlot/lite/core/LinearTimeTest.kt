@@ -25,15 +25,15 @@ class LinearTimeTest {
         assertEquals("'${"[".repeat(20)}': 250 ms for 500 characters, then 4000 ms for 2000", error.message)
     }
 
+    @Test
+    fun `the CPU time does not count a wait`() = assertTrue(cpuTime { Thread.sleep(300) } < 200)
+
     /** A list of nested levels: its indentation makes the text grow as the square of the levels. */
     @Test
     fun `the limit follows the size, not the length of the text`() {
         val levels = LinearTime(80) { "[".repeat(it * it) }
         assertThrows(AssertionError::class.java) { levels.check { it.length.toLong() } }
     }
-
-    @Test
-    fun `the CPU time does not count a wait`() = assertTrue(cpuTime { Thread.sleep(300) } < 200)
 
     @Test
     fun `the margin accepts the noise of short times`() = line.check { if (it.length == 500) 1 else 90 }

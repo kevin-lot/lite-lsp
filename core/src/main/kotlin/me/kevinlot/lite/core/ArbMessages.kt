@@ -16,10 +16,12 @@ class ArbMessages(
 
     /** The names of the messages that an `@key` describes, without the `@`. */
     val described: List<TextSpan>
-        get() = keys
-            .filter { it.text.startsWith("@") }
-            .map { TextSpan(TextRange(it.range.startOffset + 1, it.range.endOffset), it.text.drop(1)) }
-            .filter { it.text.isNotEmpty() }
+        get() {
+            return keys
+                .filter { it.text.startsWith("@") }
+                .map { TextSpan(TextRange(it.range.startOffset + 1, it.range.endOffset), it.text.drop(1)) }
+                .filter { it.text.isNotEmpty() }
+        }
 
     val messages: List<TextSpan>
         get() = keys.filter { !it.text.startsWith("@") }
@@ -28,7 +30,9 @@ class ArbMessages(
         val tokens = TOKEN
             .findAll(text)
             .toList()
-        val depths = tokens.runningFold(0) { depth, token ->
+        val depths = tokens.runningFold(
+            0,
+        ) { depth, token ->
             when (token.value) {
                 "{",
                 "[" -> depth + 1

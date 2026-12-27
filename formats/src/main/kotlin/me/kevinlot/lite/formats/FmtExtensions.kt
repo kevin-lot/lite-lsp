@@ -18,7 +18,9 @@ open class FmtExtensions private constructor(
     FindUsagesProvider by usages,
     PairedBraceMatcher by FmtBraceMatcher(format),
     ParserDefinition by FmtParserDefinition(format) {
-    constructor(format: Format) : this(FmtHighlighterFactory(format), FmtFindUsagesProvider(format), format)
+    constructor(
+        format: Format,
+    ) : this(FmtHighlighterFactory(format), FmtFindUsagesProvider(format), format)
 
     override fun getSyntaxHighlighter(
         project: Project?,

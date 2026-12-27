@@ -47,7 +47,9 @@ class ScriptInjector : MultiHostInjector {
     ) {
         val word = context as? FmtWord ?: return
         val shell = Language.findLanguageByID("LiteShell") ?: return
-        Scripts.code(word).inject(registrar, shell, word)
+        Scripts
+            .code(word)
+            .inject(registrar, shell, word)
     }
 }
 
@@ -70,6 +72,17 @@ class ScriptNamesAnnotator : Annotator {
 object Scripts {
     /** A name the format resolves is given to the shell as a plain word. */
     const val PLACEHOLDER = "__name__"
+
+    /** The script that [word] holds, with no piece when it is no script. */
+    fun code(word: FmtWord): EmbeddedCode {
+        val file = word.containingFile as? FmtFile ?: return EmbeddedCode(emptyList())
+        val rules = file.format.scripts ?: return EmbeddedCode(emptyList())
+        val lines = rules
+            .lines(word, file)
+            .ifEmpty { return EmbeddedCode(emptyList()) }
+        val replaced = replaced(word, file, rules)
+        return EmbeddedCode(lines.flatMap { line -> EmbeddedCode.of(line, replaced.filter { line.contains(it.range) }).pieces })
+    }
 
     /**
      * Each line of [body] from [from] on, with its line break, after at most [indent] blanks (not for the first line when [first] is
@@ -95,17 +108,6 @@ object Scripts {
                 TextRange(start + blanks, end)
             }
             .filter { !it.isEmpty }
-    }
-
-    /** The script that [word] holds, with no piece when it is no script. */
-    fun code(word: FmtWord): EmbeddedCode {
-        val file = word.containingFile as? FmtFile ?: return EmbeddedCode(emptyList())
-        val rules = file.format.scripts ?: return EmbeddedCode(emptyList())
-        val lines = rules
-            .lines(word, file)
-            .ifEmpty { return EmbeddedCode(emptyList()) }
-        val replaced = replaced(word, file, rules)
-        return EmbeddedCode(lines.flatMap { line -> EmbeddedCode.of(line, replaced.filter { line.contains(it.range) }).pieces })
     }
 
     /** What the format replaces or links in the script, outermost first when two overlap. */
