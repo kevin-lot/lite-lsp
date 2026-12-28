@@ -321,7 +321,7 @@ shebang.
 ### Shell
 
 sh, bash and zsh: `.sh`, `.bash`, `.zsh`, `.ksh`, `.command`, and dotfiles such as `.bashrc`, `.zshrc` and `.envrc`. A
-script without extension is recognised by its `#!` line (interpreter matched as a whole word).
+script without extension is recognised by its `#!` line: `ash`, `bash`, `dash`, `ksh`, `sh` or `zsh`, as a whole word.
 
 **Scripts inside other files** are read as Shell too (colored, variables and functions navigable, syntax errors
 reported): the `run: |` of a workflow, the shell form of `RUN` / `CMD` / `ENTRYPOINT` in a Dockerfile, the recipes of

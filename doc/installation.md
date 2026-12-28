@@ -25,6 +25,7 @@ The IDE offers each new release as an update. The update restarts the IDE.
 Lite runs two external tools, in the background:
 
 - `cargo metadata` and `rustc --print sysroot`, for Rust, only in a project that you trust;
-- the `python3` of the system, isolated (`-I`), for Python, only when the project has no venv.
+- the `python3` of the system, isolated (`-I`), for Python, only when the project has no venv or when its venv
+  leads to no standard library.
 
 For the other languages, Lite reads the build files itself.
