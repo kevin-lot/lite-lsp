@@ -76,7 +76,7 @@ intellijPlatform {
         .orElse(true)
     pluginConfiguration {
         ideaVersion {
-            sinceBuild = "262"
+            sinceBuild = "263"
             untilBuild = provider { null }
         }
     }
