@@ -161,12 +161,14 @@ abstract class KtExpressionParser : KtTypeParser() {
         b.error("Name expected")
     }
 
-    protected fun statement() = nested {
-        if (atLocalDeclaration()) {
-            localDeclaration()
-            return
+    protected fun statement() {
+        nested {
+            if (atLocalDeclaration()) {
+                localDeclaration()
+                return
+            }
+            lineExpression()
         }
-        lineExpression()
     }
 
     protected inline fun statements(
