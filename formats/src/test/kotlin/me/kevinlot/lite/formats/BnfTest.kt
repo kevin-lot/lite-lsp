@@ -37,6 +37,29 @@ class BnfTest : FmtTestCase() {
     }
 
     @Test
+    fun `a full grammar is read`() {
+        val text = """
+            {
+              parserClass = "a.CalcParser"
+              tokens = [ PLUS = '+' NUMBER = 'regexp:\\d+' LP = '(' RP = ')' ]
+              extends(".*_expr") = expr
+            }
+            file ::= statement*
+            private statement ::= expr ';' { pin = 1 recoverWhile = not_end }
+            private not_end ::= !';'
+            expr ::= add_expr | paren_expr | literal_expr
+            add_expr ::= expr PLUS expr
+            paren_expr ::= LP <<list expr>> RP
+            meta list ::= <<item>> (',' <<item>>)*
+            literal_expr ::= NUMBER
+        """.trimIndent()
+        val links = Fmt.links(myFixture.configureByText("Calc.bnf", text))
+        assertEquals(8, links.decls.count { it.key.kind == "rule" })
+        assertEquals(4, links.decls.count { it.key.kind == "token" })
+        assertTrue("${links.refs.size}", links.refs.size > 12)
+    }
+
+    @Test
     fun `attribute keys, comments and regexps name nothing`() {
         val file = myFixture.configureByText("G.bnf", grammar)
         val links = Fmt.links(file)
@@ -105,19 +128,6 @@ class BnfTest : FmtTestCase() {
 
     @Test
     fun `rule use goes to its definition`() = check(TestFile("G.bnf", mark(grammar, "|Class ::=", "Item ::= ^Class |")))
-
-    @Test
-    fun `the imported grammar of this repository is read`() {
-        val text = java
-            .io
-            .File("../rust/src/main/grammars/RustParser.bnf")
-            .readText()
-        val file = myFixture.configureByText("RustParser.bnf", text)
-        val links = Fmt.links(file)
-        assertTrue(links.decls.count { it.key.kind == "rule" } > 50)
-        assertTrue(links.decls.count { it.key.kind == "token" } > 10)
-        assertTrue(links.refs.size > 200)
-    }
 
     @Test
     fun `token name goes to the tokens block`() = check(TestFile("G.bnf", mark(grammar, "|RBRACE = '}'", "Expr? ^RBRACE")))

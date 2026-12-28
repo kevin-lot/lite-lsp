@@ -5,37 +5,36 @@ import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteFindUsagesProvider
 import me.kevinlot.lite.core.LiteNamesValidator
 import me.kevinlot.lite.core.LiteRefactoringSupport
-import me.kevinlot.lite.rust.parser.RsLexer
-import me.kevinlot.lite.rust.psi.RS_ALL_STRING_LITERALS
-import me.kevinlot.lite.rust.psi.RS_COMMENTS
-import me.kevinlot.lite.rust.psi.RsElementTypes as T
+import me.kevinlot.lite.rust.lexer.RsLexer
+import me.kevinlot.lite.rust.lexer.RsTokens as T
+import me.kevinlot.lite.rust.parser.RsElementTypes as E
 import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.elementType
 
 /** Needed by rename: finds candidate files through the identifier word index. */
 class RsFindUsagesProvider : LiteFindUsagesProvider(
     ::RsLexer,
-    TokenSet.create(T.IDENTIFIER),
-    RS_COMMENTS,
-    RS_ALL_STRING_LITERALS,
+    TokenSet.create(T.IDENT),
+    T.COMMENTS,
+    T.STRINGS,
 ) {
     override fun isDeclaration(element: PsiElement): Boolean = element is RsNamedElement
 
     override fun kindOf(element: PsiElement): String {
         return when (element.elementType) {
-            T.CONSTANT -> "constant"
-            T.ENUM_ITEM -> "enum"
-            T.ENUM_VARIANT -> "variant"
-            T.FUNCTION -> "function"
-            T.MACRO -> "macro"
-            T.MOD_ITEM,
-            T.MOD_DECL_ITEM -> "module"
-            T.NAMED_FIELD_DECL -> "field"
-            T.PAT_BINDING -> "binding"
-            T.STRUCT_ITEM -> "struct"
-            T.TRAIT_ITEM -> "trait"
-            T.TYPE_ALIAS -> "type alias"
-            T.TYPE_PARAMETER -> "type parameter"
+            E.CONSTANT -> "constant"
+            E.ENUM_ITEM -> "enum"
+            E.ENUM_VARIANT -> "variant"
+            E.FUNCTION -> "function"
+            E.MACRO -> "macro"
+            E.MOD_ITEM,
+            E.MOD_DECL_ITEM -> "module"
+            E.NAMED_FIELD_DECL -> "field"
+            E.PAT_BINDING -> "binding"
+            E.STRUCT_ITEM -> "struct"
+            E.TRAIT_ITEM -> "trait"
+            E.TYPE_ALIAS -> "type alias"
+            E.TYPE_PARAMETER -> "type parameter"
             else -> "item"
         }
     }
@@ -95,6 +94,6 @@ class RsNamesValidator : LiteNamesValidator(
 
 /** In-place rename (inline in the editor) for all the named elements. */
 class RsRefactoringSupportProvider : LiteRefactoringSupport(
-    local = { it.elementType == T.PAT_BINDING || it.elementType == T.TYPE_PARAMETER },
+    local = { it.elementType == E.PAT_BINDING || it.elementType == E.TYPE_PARAMETER },
     member = { it is RsNamedElement },
 )

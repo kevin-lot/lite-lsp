@@ -9,7 +9,7 @@ import java.io.File
 import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.psiOf
 import me.kevinlot.lite.rust.cargo.CargoProjects
-import me.kevinlot.lite.rust.psi.RsElementTypes
+import me.kevinlot.lite.rust.parser.RsElementTypes
 import me.kevinlot.lite.rust.psi.RsPath
 import me.kevinlot.lite.rust.psi.descendants
 import org.junit.Test

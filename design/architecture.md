@@ -93,9 +93,6 @@ The larger modules (`kotlin`, `protobuf`, `python`, `qml`, `rust`, `typescript`)
 `lexer`, `parser`, `psi`, `resolve`, `types`…), and `formats` by family of formats. The others are one flat package
 (`me.kevinlot.lite.<module>`).
 
-Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`. A script writes it: do not edit it. See
-[Upstream code](#upstream-code).
-
 ### The modules
 
 - `core`: what does not depend on a language.
@@ -159,7 +156,9 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
   environment (project root, venv, stdlib), resolve with the types of annotations.
 - `qml`: QML and `.qmltypes`. The parser of objects and bindings extends the JavaScript one. Qt import paths, qmldir and
   qmltypes, resolve (types, bindings, attached properties, JavaScript names).
-- `rust`: PSI over the imported grammar, Cargo, module tree, resolve, types.
+- `rust`: hand-written lexer and parser (types, patterns, expressions, items: each class extends the one before), PSI,
+  Cargo, module tree, resolve, types. The parser reads the arguments of the macros of std as expressions. The arguments
+  of the other macros are tokens.
 - `scala`: Scala 2 and 3 (sources, scripts, sbt files). The lexer knows strings (interpolation) and nested comments. The
   parser is a tolerant recursive descent (line breaks, Scala 3 indentation regions). Lexical resolve, name index.
 - `shell`: sh, bash and zsh. The lexer keeps the open brackets, quotes and heredocs. The parser reads functions,
@@ -174,14 +173,11 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
 ### The other folders
 
 - `buildSrc/`: the conventions of the Gradle modules. `lite.module` gives the IDE, the toolchain and the test framework
-  of the platform. `lite.grammar` is for a module with a generated lexer or parser
-  (`liteGrammar { lexer(…); parser(…) }`, `LiteGrammar.kt`).
+  of the platform.
 - `mise-tasks/`: the checks and the package that a developer and the CI run. See [Development](development.md).
 - `playground/`: the manual test project, one small project for each language and format (see
   [its README](../playground/README.md)).
 - `src/`: the plugin descriptor only. It includes `META-INF/lite-<module>.xml` of each module.
-- `tools/`: the import scripts of the upstream code. `upstream.py` has the pinned commits and the shared helpers
-  (`Target`: the module that an import writes into).
 
 ## Upstream code
 
@@ -189,13 +185,9 @@ Imported code is in `<module>/src/upstream` and in `<module>/src/main/grammars`.
   license — Rego ([opa-idea-plugin](https://github.com/open-policy-agent/opa-idea-plugin), MIT), YAML, TOML, Groovy, Python and
   Markdown (intellij-community, Apache 2.0), Lua ([EmmyLua](https://github.com/EmmyLua/IntelliJ-EmmyLua), Apache 2.0), Makefile (MIT), Handlebars, Gherkin and Terraform (Apache 2.0) in
   [intellij-plugins](https://github.com/JetBrains/intellij-plugins), Scala ([scala/scala](https://github.com/scala/scala) language specification and [intellij-scala](https://github.com/JetBrains/intellij-scala) `_ScalaCoreLexer.flex`, both Apache 2.0), HOCON (intellij-hocon,
-  Apache 2.0), JFlex (Grammar-Kit, Apache 2.0), D2 (keyword list of d2, MPL-2.0), Mermaid (MIT), Bruno (MIT), Jinja (BSD-3), just (CC0), Dotenv (MIT), Properties (intellij-community, Apache 2.0), ignore files
+  Apache 2.0), JFlex (Grammar-Kit, Apache 2.0), D2 (keyword list of d2, MPL-2.0), Mermaid (MIT), Bruno (MIT), Jinja (BSD-3), just (CC0), Dotenv (MIT), Properties (intellij-community, Apache 2.0), Rust ([intellij-rust](https://github.com/intellij-rust/intellij-rust), MIT), ignore files
   (Apache 2.0), KDL (intellij-kdl, MIT), CSV (intellij-csv-validator, Apache 2.0), QML (intellij-qml, MIT). The French
   and English Gherkin keywords come from Cucumber's `gherkin-languages.json` (MIT).
 - Protocol Buffers: only the well-known types of Google (BSD-3) are copied, as they are. License:
   `protobuf/THIRD_PARTY_LICENSE-protobuf.txt`.
-- Rust lexer/grammar: [intellij-rust](https://github.com/intellij-rust/intellij-rust) (MIT, archived January 2024) via
-  [`tools/import_rust.py`](../tools/import_rust.py): their PSI dropped; the script also adds the syntax used by today's std
-  (`const trait`, `const impl`, `[const]` bounds, `impl(crate) trait`, `safe fn`, `final fn`, `use<..>`) (see `rust/src/main/grammars/README.md`).
-  License: `rust/THIRD_PARTY_LICENSE-intellij-rust.txt`.
-- Everything else (Dart, Groovy, Kotlin, Lua, Protocol Buffers, Python, Shell, TypeScript/JavaScript, QML, Scala, fish, Markdown, Rego, Handlebars/Mustache, Jinja2, D2, Mermaid, Bruno, Gherkin, JFlex, Grammar-Kit BNF, the formats) is written for this plugin.
+- Everything else (Dart, Groovy, Kotlin, Lua, Protocol Buffers, Python, Rust, Shell, TypeScript/JavaScript, QML, Scala, fish, Markdown, Rego, Handlebars/Mustache, Jinja2, D2, Mermaid, Bruno, Gherkin, JFlex, Grammar-Kit BNF, the formats) is written for this plugin.

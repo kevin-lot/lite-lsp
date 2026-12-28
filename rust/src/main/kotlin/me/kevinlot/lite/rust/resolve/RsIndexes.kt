@@ -11,8 +11,9 @@ import me.kevinlot.lite.core.LiteKeysIndex
 import me.kevinlot.lite.rust.RsFile
 import me.kevinlot.lite.rust.RsFileType
 import me.kevinlot.lite.rust.cargo.CargoProjects
+import me.kevinlot.lite.rust.lexer.RsTokens as T
+import me.kevinlot.lite.rust.parser.RsElementTypes as E
 import me.kevinlot.lite.rust.psi.RS_TYPES
-import me.kevinlot.lite.rust.psi.RsElementTypes as T
 import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.RsPath
 import me.kevinlot.lite.rust.psi.child
@@ -51,19 +52,19 @@ class RsImplIndex : RsKeysIndex() {
         }
 
         private fun implsByName(file: RsFile): Map<String, List<PsiElement>> {
-            return ModuleTree.cached(file, IMPLS_KEY) { file.descendants(T.IMPL_ITEM).groupBy { implSelfName(it).orEmpty() } }
+            return ModuleTree.cached(file, IMPLS_KEY) { file.descendants(E.IMPL_ITEM).groupBy { implSelfName(it).orEmpty() } }
         }
 
         private fun typeName(ty: PsiElement?): String? {
             return when (ty?.elementType) {
-                T.ARRAY_TYPE -> "[]"
-                T.PATH_TYPE -> (ty.child(T.PATH) as RsPath).let { it.identifier?.text ?: it.child(T.CSELF)?.text }
-                T.REF_LIKE_TYPE -> {
+                E.ARRAY_TYPE -> "[]"
+                E.PATH_TYPE -> (ty.child(E.PATH) as RsPath).let { it.identifier?.text ?: it.child(T.kw("Self"))?.text }
+                E.REF_LIKE_TYPE -> {
                     val inner = ty.child(RS_TYPES)
                     typeName(inner)
                 }
-                T.TUPLE_TYPE,
-                T.UNIT_TYPE -> "()"
+                E.TUPLE_TYPE,
+                E.UNIT_TYPE -> "()"
                 else -> null
             }
         }
@@ -71,7 +72,7 @@ class RsImplIndex : RsKeysIndex() {
 
     override fun getName(): ID<String, Void> = KEY
 
-    override fun keys(file: RsFile): Collection<String> = file.descendants(T.IMPL_ITEM).mapNotNull { implSelfName(it) }.toSet()
+    override fun keys(file: RsFile): Collection<String> = file.descendants(E.IMPL_ITEM).mapNotNull { implSelfName(it) }.toSet()
 }
 
 /** Names of items declared anywhere in a file (for imports and name-based fallbacks). */
@@ -80,15 +81,15 @@ class RsItemNameIndex : RsKeysIndex() {
         val KEY = ID.create<String, Void>("lite.rust.itemName")
 
         private val INDEXED = TokenSet.create(
-            T.FUNCTION,
-            T.STRUCT_ITEM,
-            T.ENUM_ITEM,
-            T.TRAIT_ITEM,
-            T.TYPE_ALIAS,
-            T.CONSTANT,
-            T.MACRO,
-            T.ENUM_VARIANT,
-            T.MOD_ITEM,
+            E.FUNCTION,
+            E.STRUCT_ITEM,
+            E.ENUM_ITEM,
+            E.TRAIT_ITEM,
+            E.TYPE_ALIAS,
+            E.CONSTANT,
+            E.MACRO,
+            E.ENUM_VARIANT,
+            E.MOD_ITEM,
         )
 
         private val INDEX = RsItemNameIndex()

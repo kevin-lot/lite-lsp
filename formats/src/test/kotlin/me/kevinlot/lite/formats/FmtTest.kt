@@ -5,7 +5,6 @@ import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
-import java.io.File
 import me.kevinlot.lite.core.CorpusReport
 import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.TestFile
@@ -1991,17 +1990,39 @@ class FmtTest : FmtTestCase() {
     fun `tfvars`() = check(TestFile("variables.tf", "variable \"<def>region\" {}"), TestFile("prod.tfvars", "<ref>region = \"eu-west-3\""))
 
     @Test
-    fun `the lexer of this repository is read`() {
-        val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "settings.gradle.kts").exists() }
-        val grammar = File(root, "rust/src/main/grammars/RustLexer.flex")
-        val file = myFixture.configureByText(grammar.name, grammar.readText())
-        val links = Fmt.links(file)
-        assertTrue(links.decls.size > 10)
+    fun `the states and the macros of a lexer are found`() {
+        val text = """
+            package a;
+            import com.intellij.psi.tree.IElementType;
+            %%
+            %{
+              private int depth = 0;
+              private void open() { depth++; yybegin(COMMENT); }
+            %}
+            %public
+            %class CalcLexer
+            %function advance
+            %type IElementType
+            %state COMMENT
+            %xstate TEXT, ESCAPE
+            DIGIT = [0-9]
+            NUMBER = {DIGIT}+ ("." {DIGIT}*)?
+            %%
+            <YYINITIAL> {
+              {NUMBER} { return NUMBER; }
+              "/*" { open(); }
+              \" { yybegin(TEXT); }
+            }
+            <COMMENT> "*/" { yybegin(YYINITIAL); }
+            <TEXT, ESCAPE> [^] { return yystate() == TEXT ? STRING : BAD; }
+        """.trimIndent()
+        val file = myFixture.configureByText("Calc.flex", text)
+        assertEquals(5, Fmt.links(file).decls.size)
         val unresolved = PsiTreeUtil
             .findChildrenOfType(file, FmtWord::class.java)
             .flatMap { it.references.toList() }
             .filter { it.resolve() == null }
-        assertTrue("${unresolved.map { it.canonicalText }}", unresolved.size <= 2)
+        assertEquals(emptyList<String>(), unresolved.map { it.canonicalText })
     }
 
     @Test

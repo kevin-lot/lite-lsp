@@ -32,11 +32,7 @@ place is given. No concept is left in the list.
 - The guards against cycles: another form can change the results.
 - The reference of an override: each language has its own rule for the new name in a rename.
 
-## Parsers
+## Rust macros
 
-Write the lexer and the parser of Rust, the last language that has an import
-([0004](decision/0004-parsers-written-for-lite.md)).
-
-## Upstream imports
-
-- Freeze the upstream imports of `tools/upstream.py`.
+Read the arguments of more macros as expressions (`info!`, `bail!`…), so that Ctrl/Cmd+Click works in them. Today only
+the macros of std have this.

@@ -14,7 +14,8 @@ import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.core.localUseScope
 import me.kevinlot.lite.core.renameLeaf
-import me.kevinlot.lite.rust.psi.RsElementTypes as T
+import me.kevinlot.lite.rust.lexer.RsTokens as T
+import me.kevinlot.lite.rust.parser.RsElementTypes as E
 import me.kevinlot.lite.rust.resolve.RsFieldReference
 import me.kevinlot.lite.rust.resolve.RsInheritance
 import me.kevinlot.lite.rust.resolve.RsMethodReference
@@ -24,78 +25,46 @@ import me.kevinlot.lite.rust.resolve.RsPatBindingReference
 import me.kevinlot.lite.rust.resolve.RsPathReference
 import me.kevinlot.lite.rust.resolve.RsStructLiteralFieldReference
 
-// The families the grammar groups with `extends(…)`: a child of one of these types is "the" expression, pattern, type or statement of its
-// parent, as the generated accessors (`findChildByClass(RsExpr.class)`) read it.
+// The families of nodes: the first child of one of these types is "the" expression, pattern, type or statement of its parent.
 val RS_EXPRS: TokenSet = TokenSet.create(
-    T.EXPR,
-    T.ARRAY_EXPR,
-    T.BINARY_EXPR,
-    T.BLOCK_EXPR,
-    T.BREAK_EXPR,
-    T.CALL_EXPR,
-    T.CAST_EXPR,
-    T.CONT_EXPR,
-    T.DOT_EXPR,
-    T.FOR_EXPR,
-    T.IF_EXPR,
-    T.INDEX_EXPR,
-    T.LAMBDA_EXPR,
-    T.LET_EXPR,
-    T.LIT_EXPR,
-    T.LOOP_EXPR,
-    T.MACRO_EXPR,
-    T.MATCH_EXPR,
-    T.PAREN_EXPR,
-    T.PATH_EXPR,
-    T.POSTFIX_DEC_EXPR,
-    T.POSTFIX_INC_EXPR,
-    T.PREFIX_INC_EXPR,
-    T.RANGE_EXPR,
-    T.RET_EXPR,
-    T.STRUCT_LITERAL,
-    T.TRY_EXPR,
-    T.TUPLE_EXPR,
-    T.UNARY_EXPR,
-    T.UNDERSCORE_EXPR,
-    T.UNIT_EXPR,
-    T.WHILE_EXPR,
-    T.YIELD_EXPR,
+    E.ARRAY_EXPR,
+    E.BLOCK_EXPR,
+    E.CALL_EXPR,
+    E.CAST_EXPR,
+    E.DOT_EXPR,
+    E.EXPR,
+    E.FOR_EXPR,
+    E.IF_EXPR,
+    E.INDEX_EXPR,
+    E.LAMBDA_EXPR,
+    E.LET_EXPR,
+    E.LIT_EXPR,
+    E.MACRO_EXPR,
+    E.MATCH_EXPR,
+    E.PAREN_EXPR,
+    E.PATH_EXPR,
+    E.STRUCT_LITERAL,
+    E.TRY_EXPR,
+    E.TUPLE_EXPR,
+    E.UNARY_EXPR,
+    E.UNIT_EXPR,
+    E.WHILE_EXPR,
 )
 
-val RS_PATS: TokenSet = TokenSet.create(
-    T.PAT,
-    T.OR_PAT,
-    T.PAT_BOX,
-    T.PAT_CONST,
-    T.PAT_IDENT,
-    T.PAT_MACRO,
-    T.PAT_RANGE,
-    T.PAT_REF,
-    T.PAT_REST,
-    T.PAT_SLICE,
-    T.PAT_STRUCT,
-    T.PAT_TUP,
-    T.PAT_TUPLE_STRUCT,
-    T.PAT_WILD,
-)
+val RS_PATS: TokenSet = TokenSet.create(E.PAT, E.PAT_IDENT, E.PAT_STRUCT, E.PAT_TUPLE_STRUCT)
 
 val RS_TYPES: TokenSet = TokenSet.create(
-    T.TYPE_REFERENCE,
-    T.ARRAY_TYPE,
-    T.FN_POINTER_TYPE,
-    T.FOR_IN_TYPE,
-    T.INFER_TYPE,
-    T.MACRO_TYPE,
-    T.NEVER_TYPE,
-    T.PAREN_TYPE,
-    T.PATH_TYPE,
-    T.REF_LIKE_TYPE,
-    T.TRAIT_TYPE,
-    T.TUPLE_TYPE,
-    T.UNIT_TYPE,
+    E.ARRAY_TYPE,
+    E.PAREN_TYPE,
+    E.PATH_TYPE,
+    E.REF_LIKE_TYPE,
+    E.TRAIT_TYPE,
+    E.TUPLE_TYPE,
+    E.TYPE,
+    E.UNIT_TYPE,
 )
 
-val RS_STMTS: TokenSet = TokenSet.create(T.STMT, T.EXPR_STMT, T.LET_DECL, T.EMPTY_STMT)
+val RS_STMTS: TokenSet = TokenSet.create(E.EMPTY_STMT, E.EXPR_STMT, E.LET_DECL)
 
 /** An item, binding, field… that can be the target of Ctrl+Click and can be renamed. */
 interface RsNamedElement : PsiNameIdentifierOwner
@@ -113,8 +82,7 @@ open class RsNamedElementImpl(
 ), RsNamedElement {
     override fun getName(): String? = nameIdentifier?.text?.removePrefix("r#")
 
-    // `macro_rules! name`: "macro_rules" is itself lexed as an identifier.
-    override fun getNameIdentifier(): PsiElement? = if (elementType == T.MACRO) children(T.IDENTIFIER).lastOrNull() else child(T.IDENTIFIER)
+    override fun getNameIdentifier(): PsiElement? = child(T.IDENT)
 
     override fun getReference(): PsiReference? = RsOverrideReference(this).takeIf { RsInheritance.implementsTrait(this) }
 
@@ -123,10 +91,10 @@ open class RsNamedElementImpl(
     /** Bindings and items declared inside a function body are only visible there. */
     override fun getUseScope(): SearchScope {
         val local = when {
-            isA(T.PAT_BINDING) || isA(T.TYPE_PARAMETER) -> {
-                ancestor(T.LAMBDA_EXPR, T.FUNCTION, T.IMPL_ITEM, T.TRAIT_ITEM, T.STRUCT_ITEM, T.ENUM_ITEM)
+            isA(E.PAT_BINDING) || isA(E.TYPE_PARAMETER) -> {
+                ancestor(E.LAMBDA_EXPR, E.FUNCTION, E.IMPL_ITEM, E.TRAIT_ITEM, E.STRUCT_ITEM, E.ENUM_ITEM)
             }
-            parent.isA(T.BLOCK) -> parent
+            parent.isA(E.BLOCK) -> parent
             else -> null
         }
         return localUseScope(local) ?: super.getUseScope()
@@ -145,7 +113,7 @@ class RsFieldLookup(
     node,
 ) {
     val nameElement: PsiElement?
-        get() = child(T.IDENTIFIER) ?: child(T.INTEGER_LITERAL)
+        get() = child(T.IDENT) ?: child(T.INTEGER)
 
     override fun getReference(): PsiReference? = nameElement?.let { RsFieldReference(this) }
 }
@@ -162,8 +130,8 @@ class RsImplItem(
 
     val header: String
         get() {
-            val start = offsetOf(T.IMPL)
-            val end = offsetOf(T.MEMBERS)
+            val start = offsetOf(T.kw("impl"))
+            val end = offsetOf(E.MEMBERS)
             return text
                 .substring(start, end)
                 .trim()
@@ -172,7 +140,7 @@ class RsImplItem(
 
     override fun getPresentation(): ItemPresentation = PresentationData(header, containingFile.name, null, null)
 
-    override fun getTextOffset(): Int = child(T.IMPL)?.textOffset ?: super.getTextOffset()
+    override fun getTextOffset(): Int = child(T.kw("impl"))?.textOffset ?: super.getTextOffset()
 
     /** The offset in this impl of its child of [type], or its end when it has none. */
     private fun offsetOf(type: IElementType): Int = child(type)?.startOffsetInParent ?: textLength
@@ -185,7 +153,7 @@ class RsMethodCall(
     node,
 ) {
     val nameElement: PsiElement?
-        get() = child(T.IDENTIFIER)
+        get() = child(T.IDENT)
 
     override fun getReference(): PsiReference? = nameElement?.let { RsMethodReference(this) }
 }
@@ -210,7 +178,7 @@ class RsPatBinding(
 ) {
     /** `ref x`, `mut x`: such a binding is never a path. */
     val bindingMode: PsiElement?
-        get() = child(T.BINDING_MODE)
+        get() = child(E.BINDING_MODE)
 
     override fun getReference(): PsiReference? = RsPatBindingReference(this)
 }
@@ -222,15 +190,15 @@ class RsPath(
     node,
 ) {
     private companion object {
-        val SEGMENTS = TokenSet.create(T.IDENTIFIER, T.SELF, T.SUPER, T.CRATE, T.CSELF)
+        val SEGMENTS = TokenSet.create(T.IDENT, T.kw("self"), T.kw("super"), T.kw("crate"), T.kw("Self"))
     }
 
     val identifier: PsiElement?
-        get() = child(T.IDENTIFIER)
+        get() = child(T.IDENT)
 
     /** The qualifier, `a::b` in `a::b::c`. */
     val qualifier: RsPath?
-        get() = child(T.PATH) as RsPath?
+        get() = child(E.PATH) as RsPath?
 
     val referenceName: String?
         get() = referenceNameElement?.text?.removePrefix("r#")
@@ -249,7 +217,7 @@ class RsStructLiteralField(
     node,
 ) {
     val nameElement: PsiElement?
-        get() = child(T.IDENTIFIER) ?: child(T.INTEGER_LITERAL)
+        get() = child(T.IDENT) ?: child(T.INTEGER)
 
     override fun getReference(): PsiReference? = nameElement?.let { RsStructLiteralFieldReference(this) }
 }
@@ -261,35 +229,35 @@ class RsStructLiteralField(
 object RsPsi {
     /** Declarations: the target of Ctrl+Click, renamed and searched by Find Usages. */
     val NAMED: TokenSet = TokenSet.create(
-        T.FUNCTION,
-        T.CONSTANT,
-        T.STRUCT_ITEM,
-        T.ENUM_ITEM,
-        T.ENUM_VARIANT,
-        T.NAMED_FIELD_DECL,
-        T.TRAIT_ITEM,
-        T.TYPE_ALIAS,
-        T.MOD_ITEM,
-        T.MOD_DECL_ITEM,
-        T.TYPE_PARAMETER,
-        T.CONST_PARAMETER,
-        T.PAT_BINDING,
-        T.ALIAS,
-        T.EXTERN_CRATE_ITEM,
-        T.TRAIT_ALIAS,
-        T.MACRO,
-        T.MACRO_2,
+        E.FUNCTION,
+        E.CONSTANT,
+        E.STRUCT_ITEM,
+        E.ENUM_ITEM,
+        E.ENUM_VARIANT,
+        E.NAMED_FIELD_DECL,
+        E.TRAIT_ITEM,
+        E.TYPE_ALIAS,
+        E.MOD_ITEM,
+        E.MOD_DECL_ITEM,
+        E.TYPE_PARAMETER,
+        E.CONST_PARAMETER,
+        E.PAT_BINDING,
+        E.ALIAS,
+        E.EXTERN_CRATE_ITEM,
+        E.TRAIT_ALIAS,
+        E.MACRO,
+        E.MACRO_2,
     )
 
     fun create(node: ASTNode): PsiElement {
         return when (node.elementType) {
-            T.PATH -> RsPath(node)
-            T.METHOD_CALL -> RsMethodCall(node)
-            T.FIELD_LOOKUP -> RsFieldLookup(node)
-            T.IMPL_ITEM -> RsImplItem(node)
-            T.STRUCT_LITERAL_FIELD -> RsStructLiteralField(node)
-            T.PAT_BINDING -> RsPatBinding(node)
-            T.MOD_DECL_ITEM -> RsModDeclItem(node)
+            E.PATH -> RsPath(node)
+            E.METHOD_CALL -> RsMethodCall(node)
+            E.FIELD_LOOKUP -> RsFieldLookup(node)
+            E.IMPL_ITEM -> RsImplItem(node)
+            E.STRUCT_LITERAL_FIELD -> RsStructLiteralField(node)
+            E.PAT_BINDING -> RsPatBinding(node)
+            E.MOD_DECL_ITEM -> RsModDeclItem(node)
             in NAMED -> RsNamedElementImpl(node)
             else -> RsElement(node)
         }
@@ -301,11 +269,11 @@ val PsiElement.elementType: IElementType?
 
 /** The `self` parameter of a function. */
 val PsiElement.selfParameter: PsiElement?
-    get() = child(T.VALUE_PARAMETER_LIST)?.child(T.SELF_PARAMETER)
+    get() = child(E.VALUE_PARAMETER_LIST)?.child(E.SELF_PARAMETER)
 
 /** The trait path of an `impl Trait for X`, of a `<X as Trait>` or of a bound: the path of its `TRAIT_REF` child. */
 val PsiElement.traitPath: RsPath?
-    get() = child(T.TRAIT_REF)?.child(T.PATH) as RsPath?
+    get() = child(E.TRAIT_REF)?.child(E.PATH) as RsPath?
 
 /** The nearest ancestor of one of [types], not crossing the file (`PsiTreeUtil.getParentOfType`). */
 fun PsiElement.ancestor(vararg types: IElementType): PsiElement? {

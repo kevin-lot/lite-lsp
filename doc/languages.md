@@ -602,7 +602,7 @@ An XML file whose root is `<idea-plugin>` (`plugin.xml` and the files it include
 
 ### JFlex
 
-`.flex`, `.jflex`: the lexer specifications of Grammar-Kit and JFlex (the `*.flex` files of this repository).
+`.flex`, `.jflex`: the lexer specifications of Grammar-Kit and JFlex.
 
 - **Colors**: directives (`%state`, `%%`), macro definitions and uses, state lists, strings, character classes, the
   Java keywords of the actions, comments.
@@ -616,7 +616,7 @@ An XML file whose root is `<idea-plugin>` (`plugin.xml` and the files it include
 
 ### Grammar-Kit BNF
 
-`.bnf`: the parser grammars of Grammar-Kit (the `*/src/main/grammars/*.bnf` files of this repository).
+`.bnf`: the parser grammars of Grammar-Kit.
 
 - **Colors**: rule names where they are defined, modifiers (`private`, `external`, `meta`, `left`, `inner`, `upper`,
   `fake`), `::=`, attribute keys and token names (`pin`, `recoverWhile`, `LBRACE`), `<<` `>>`, strings, numbers, comments.

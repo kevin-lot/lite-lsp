@@ -370,7 +370,7 @@ abstract class DartExpressionParser : DartPatternParser() {
                 val close = closing(here())?.plus(b.rawTokenIndex())
                 advance()
                 inBrackets { expression() }
-                if (close != null) skipTo(close)
+                if (close != null) skipToIndex(close, "'}' expected")
                 expect(T.RBRACE, "'}'")
             }
         }
@@ -496,13 +496,6 @@ abstract class DartExpressionParser : DartPatternParser() {
         advance()
         member()
         if (at(T.LPAREN)) arguments()
-    }
-
-    /** The code left before the token [index] is an error: its `}` must not close the block around the string. */
-    private fun skipTo(index: Int) {
-        if (here() + b.rawTokenIndex() >= index) return
-        b.error("'}' expected")
-        while (here() + b.rawTokenIndex() < index) advance()
     }
 
     /** Reads one suffix, and gives its node. `!` and type arguments go in the node of the next suffix. */

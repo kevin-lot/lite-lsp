@@ -22,11 +22,11 @@ class RsHighlightingTest : BasePlatformTestCase() {
     fun `color keys keep their saved name`() = assertEquals("RS_KEYWORD", RsColors.KEYWORD.externalName)
 
     /**
-     * Highlighting and every reference on 72 real files: no throw, no slow file. CPU time of the thread, after a warm-up file. Wall time
+     * Highlighting and every reference on the examples: no throw, no slow file. CPU time of the thread, after a warm-up file. Wall time
      * grows with the load of the machine; a loop or an exponential stays far above [MAX_MS] anywhere.
      */
     @Test
-    fun `highlighting and resolve on upstream fixtures`() {
+    fun `highlighting and resolve on the examples`() {
         val files = File("src/test/testData/parser")
             .listFiles { f -> f.extension == "rs" }
             .orEmpty()
