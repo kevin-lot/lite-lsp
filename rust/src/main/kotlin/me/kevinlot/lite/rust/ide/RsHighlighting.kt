@@ -17,13 +17,10 @@ import me.kevinlot.lite.core.LiteCStyleCommenter
 import me.kevinlot.lite.core.LiteColors
 import me.kevinlot.lite.core.LiteHighlighterFactory
 import me.kevinlot.lite.core.isA
-import me.kevinlot.lite.rust.parser.RsLexer
-import me.kevinlot.lite.rust.parser.RustParserDefinition
-import me.kevinlot.lite.rust.psi.RS_DOC_COMMENTS
+import me.kevinlot.lite.rust.lexer.RsLexer
 import me.kevinlot.lite.rust.psi.RS_EXPRS
-import me.kevinlot.lite.rust.psi.RS_KEYWORDS
-import me.kevinlot.lite.rust.psi.RS_OPERATORS
-import me.kevinlot.lite.rust.psi.RsElementTypes as T
+import me.kevinlot.lite.rust.lexer.RsTokens as T
+import me.kevinlot.lite.rust.parser.RsElementTypes as E
 import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.RsPath
 import me.kevinlot.lite.rust.psi.child
@@ -48,24 +45,24 @@ class RsHighlightingAnnotator : Annotator {
     ) {
         val name = (element as? RsNamedElement)?.nameIdentifier
         val (target, color) = when (element.elementType) {
-            T.CONSTANT -> Colored(name, RsColors.CONSTANT)
-            T.ENUM_VARIANT -> Colored(name, RsColors.ENUM_VARIANT)
-            T.FIELD_LOOKUP,
-            T.STRUCT_LITERAL_FIELD -> Colored(element.child(T.IDENTIFIER), RsColors.FIELD)
-            T.FUNCTION -> Colored(name, RsColors.FUNCTION_DECL)
-            T.MACRO -> Colored(name, RsColors.MACRO)
-            T.MACRO_CALL -> Colored(element.child(T.PATH), RsColors.MACRO)
-            T.METHOD_CALL -> Colored(element.child(T.IDENTIFIER), RsColors.METHOD_CALL)
-            T.NAMED_FIELD_DECL -> Colored(name, RsColors.FIELD)
-            T.OUTER_ATTR,
-            T.INNER_ATTR -> Colored(element, RsColors.ATTRIBUTE)
-            T.PATH -> pathColor(element as RsPath)
-            T.SELF_PARAMETER -> Colored(element.child(T.SELF), RsColors.SELF)
-            T.STRUCT_ITEM,
-            T.ENUM_ITEM,
-            T.TRAIT_ITEM,
-            T.TYPE_ALIAS -> Colored(name, RsColors.TYPE)
-            T.TYPE_PARAMETER -> Colored(name, RsColors.TYPE_PARAMETER)
+            E.CONSTANT -> Colored(name, RsColors.CONSTANT)
+            E.ENUM_VARIANT -> Colored(name, RsColors.ENUM_VARIANT)
+            E.FIELD_LOOKUP,
+            E.STRUCT_LITERAL_FIELD -> Colored(element.child(T.IDENT), RsColors.FIELD)
+            E.FUNCTION -> Colored(name, RsColors.FUNCTION_DECL)
+            E.MACRO -> Colored(name, RsColors.MACRO)
+            E.MACRO_CALL -> Colored(element.child(E.PATH), RsColors.MACRO)
+            E.METHOD_CALL -> Colored(element.child(T.IDENT), RsColors.METHOD_CALL)
+            E.NAMED_FIELD_DECL -> Colored(name, RsColors.FIELD)
+            E.OUTER_ATTR,
+            E.INNER_ATTR -> Colored(element, RsColors.ATTRIBUTE)
+            E.PATH -> pathColor(element as RsPath)
+            E.SELF_PARAMETER -> Colored(element.child(T.kw("self")), RsColors.SELF)
+            E.STRUCT_ITEM,
+            E.ENUM_ITEM,
+            E.TRAIT_ITEM,
+            E.TYPE_ALIAS -> Colored(name, RsColors.TYPE)
+            E.TYPE_PARAMETER -> Colored(name, RsColors.TYPE_PARAMETER)
             else -> return
         }
         target ?: return
@@ -90,8 +87,8 @@ class RsHighlightingAnnotator : Annotator {
             .first()
             .isUpperCase()
         return when {
-            parent.isA(T.PATH_TYPE) -> Colored(id, RsColors.TYPE)
-            parent.isA(T.PATH_EXPR) && parent.parent.isA(T.CALL_EXPR) && parent.parent.child(RS_EXPRS) == parent -> {
+            parent.isA(E.PATH_TYPE) -> Colored(id, RsColors.TYPE)
+            parent.isA(E.PATH_EXPR) && parent.parent.isA(E.CALL_EXPR) && parent.parent.child(RS_EXPRS) == parent -> {
                 val color = calleeColor(capitalized)
                 Colored(id, color)
             }
@@ -120,33 +117,28 @@ class RsSyntaxHighlighter : SyntaxHighlighterBase() {
 
     private fun colorFor(t: IElementType): TextAttributesKey? {
         return when (t) {
-            T.IDENTIFIER -> RsColors.IDENTIFIER
-            T.QUOTE_IDENTIFIER -> RsColors.LIFETIME
-            T.INTEGER_LITERAL,
-            T.FLOAT_LITERAL -> RsColors.NUMBER
-            T.CHAR_LITERAL,
-            T.BYTE_LITERAL -> RsColors.CHAR
-            T.STRING_LITERAL,
-            T.BYTE_STRING_LITERAL,
-            T.CSTRING_LITERAL,
-            T.RAW_STRING_LITERAL,
-            T.RAW_BYTE_STRING_LITERAL,
-            T.RAW_CSTRING_LITERAL -> RsColors.STRING
-            T.BOOL_LITERAL -> RsColors.KEYWORD
-            RustParserDefinition.EOL_COMMENT -> RsColors.LINE_COMMENT
-            RustParserDefinition.BLOCK_COMMENT -> RsColors.BLOCK_COMMENT
-            in RS_DOC_COMMENTS -> RsColors.DOC_COMMENT
+            T.BLOCK_COMMENT -> RsColors.BLOCK_COMMENT
+            T.BOOLEAN,
+            in T.KEYWORD_SET -> RsColors.KEYWORD
+            T.BYTE,
+            T.CHARACTER -> RsColors.CHAR
+            T.COMMA -> RsColors.COMMA
+            T.DOC_COMMENT -> RsColors.DOC_COMMENT
+            T.DOT -> RsColors.DOT
+            T.FLOAT,
+            T.INTEGER -> RsColors.NUMBER
+            T.IDENT -> RsColors.IDENTIFIER
             T.LBRACE,
             T.RBRACE -> RsColors.BRACES
             T.LBRACK,
             T.RBRACK -> RsColors.BRACKETS
             T.LPAREN,
             T.RPAREN -> RsColors.PARENTHESES
-            T.SEMICOLON -> RsColors.SEMICOLON
-            T.COMMA -> RsColors.COMMA
-            T.DOT -> RsColors.DOT
-            in RS_KEYWORDS -> RsColors.KEYWORD
-            in RS_OPERATORS -> RsColors.OPERATOR
+            T.LIFETIME -> RsColors.LIFETIME
+            T.LINE_COMMENT -> RsColors.LINE_COMMENT
+            T.SEMI -> RsColors.SEMICOLON
+            in T.OPERATOR_SET -> RsColors.OPERATOR
+            in T.STRINGS -> RsColors.STRING
             TokenType.BAD_CHARACTER -> RsColors.BAD_CHAR
             else -> null
         }

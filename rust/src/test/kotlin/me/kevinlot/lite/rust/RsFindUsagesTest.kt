@@ -7,7 +7,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.targetsAt
 import me.kevinlot.lite.core.usages
-import me.kevinlot.lite.rust.psi.RsElementTypes
+import me.kevinlot.lite.rust.parser.RsElementTypes
 import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.RsPatBinding
 import me.kevinlot.lite.rust.psi.descendant

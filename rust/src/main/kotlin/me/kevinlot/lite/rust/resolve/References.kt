@@ -3,7 +3,7 @@ package me.kevinlot.lite.rust.resolve
 import com.intellij.psi.PsiElement
 import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.core.isA
-import me.kevinlot.lite.rust.psi.RsElementTypes
+import me.kevinlot.lite.rust.lexer.RsTokens
 import me.kevinlot.lite.rust.psi.RsFieldLookup
 import me.kevinlot.lite.rust.psi.RsMethodCall
 import me.kevinlot.lite.rust.psi.RsModDeclItem
@@ -24,7 +24,7 @@ abstract class RsReferenceBase<T : PsiElement>(
     override fun written(
         nameToken: PsiElement,
         newName: String,
-    ): String? = newName.substringBefore('.').takeIf { nameToken.isA(RsElementTypes.IDENTIFIER) }
+    ): String? = newName.substringBefore('.').takeIf { nameToken.isA(RsTokens.IDENT) }
 }
 
 class RsFieldReference(

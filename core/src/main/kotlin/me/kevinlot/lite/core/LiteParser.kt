@@ -235,6 +235,16 @@ abstract class LiteParser(
         }
     }
 
+    /** Reads the tokens before the one of raw [index], with the error [problem] when there are some. */
+    protected fun skipToIndex(
+        index: Int,
+        problem: String? = null,
+    ) {
+        if (here() + b.rawTokenIndex() >= index) return
+        problem?.let(b::error)
+        while (here() + b.rawTokenIndex() < index) advance()
+    }
+
     /** Reads the current name as the keyword it is at this place. */
     protected fun soft(type: IElementType? = softKeyword) {
         b.tokenType // skips the trivia: the remap must hit the token itself

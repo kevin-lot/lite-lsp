@@ -5,7 +5,7 @@
         <postStartupActivity implementation="me.kevinlot.lite.rust.cargo.CargoManifests"/>
         <fileType name="Rust (Lite)" implementationClass="me.kevinlot.lite.rust.RsFileType" fieldName="INSTANCE"
                   language="LiteRust" extensions="rs"/>
-        <lang.parserDefinition language="LiteRust" implementationClass="me.kevinlot.lite.rust.parser.RustParserDefinition"/>
+        <lang.parserDefinition language="LiteRust" implementationClass="me.kevinlot.lite.rust.parser.RsParserDefinition"/>
         <lang.syntaxHighlighterFactory language="LiteRust" implementationClass="me.kevinlot.lite.rust.ide.RsSyntaxHighlighterFactory"/>
         <annotator language="LiteRust" implementationClass="me.kevinlot.lite.rust.ide.RsHighlightingAnnotator"/>
         <lang.braceMatcher language="LiteRust" implementationClass="me.kevinlot.lite.rust.ide.RsBraceMatcher"/>

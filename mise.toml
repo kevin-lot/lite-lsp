@@ -4,9 +4,8 @@
 [env]
 # The lock files of playground/ are test files of the plugin: nothing of them is in the plugin.
 HARDENING_AUDIT_EXCLUDE = "playground"
-# The code of upstream/ and of RustParserUtil.kt comes from other projects (tools/import_<module>.py),
-# and the files of testData/ are the input of the parser tests: their layout stays as it is.
-HARDENING_KOTLIN_EXCLUDE = "*/upstream/* */testData/* */RustParserUtil.kt"
+# The files of testData/ are the input of the parser tests: their layout stays as it is.
+HARDENING_KOTLIN_EXCLUDE = "*/testData/*"
 # The shell scripts of playground/ are test files of the plugin: their faults are on purpose.
 HARDENING_SHELL_EXCLUDE = "playground"
 

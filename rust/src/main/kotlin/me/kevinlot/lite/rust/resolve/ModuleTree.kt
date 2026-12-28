@@ -20,7 +20,7 @@ import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.cargo.CrateInfo
 import me.kevinlot.lite.rust.cargo.CrateName
 import me.kevinlot.lite.rust.cargo.RustEdition
-import me.kevinlot.lite.rust.psi.RsElementTypes as T
+import me.kevinlot.lite.rust.parser.RsElementTypes as E
 import me.kevinlot.lite.rust.psi.RsModDeclItem
 import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.ancestor
@@ -46,8 +46,8 @@ object ModuleTree {
 
     /** Nearest enclosing module (the element itself if it is one). */
     fun containingMod(e: PsiElement): PsiElement {
-        if (e.isA(T.MOD_ITEM)) return e
-        return e.ancestor(T.MOD_ITEM) ?: e.containingFile
+        if (e.isA(E.MOD_ITEM)) return e
+        return e.ancestor(E.MOD_ITEM) ?: e.containingFile
     }
 
     /** Cargo crate whose root is [root], or a standard library crate. */
@@ -139,12 +139,12 @@ object ModuleTree {
         url: VfsUrl,
     ): Boolean = CargoProjects.getInstance(project).workspace.libraryDirs.any { it.contains(url) }
 
-    fun isModule(e: PsiElement): Boolean = e is RsFile || e.isA(T.MOD_ITEM)
+    fun isModule(e: PsiElement): Boolean = e is RsFile || e.isA(E.MOD_ITEM)
 
     /** Directory holding the files of [mod]'s child modules. */
     fun modDir(mod: PsiElement): VirtualFile? {
         return when {
-            mod.isA(T.MOD_ITEM) -> {
+            mod.isA(E.MOD_ITEM) -> {
                 val parent = containingMod(mod.parent)
                 modDir(parent)?.findChild((mod as RsNamedElement).name ?: return null)
             }
@@ -162,7 +162,7 @@ object ModuleTree {
 
     fun parentOfMod(mod: PsiElement): PsiElement? {
         return when {
-            mod.isA(T.MOD_ITEM) -> containingMod(mod.parent)
+            mod.isA(E.MOD_ITEM) -> containingMod(mod.parent)
             mod is RsFile -> declOf(mod)?.let { containingMod(it) }
             else -> null
         }
@@ -237,17 +237,17 @@ object ModuleTree {
     }
 
     private fun modDecls(file: RsFile): List<RsModDeclItem> {
-        return cached(file, MOD_DECLS_KEY) { file.descendants(T.MOD_DECL_ITEM).filterIsInstance<RsModDeclItem>() }
+        return cached(file, MOD_DECLS_KEY) { file.descendants(E.MOD_DECL_ITEM).filterIsInstance<RsModDeclItem>() }
     }
 
     private fun pathAttr(decl: RsModDeclItem): String? {
         return decl
-            .children(T.OUTER_ATTR)
+            .children(E.OUTER_ATTR)
             .firstNotNullOfOrNull { attr ->
-                val meta = attr.descendant(T.META_ITEM) ?: return@firstNotNullOfOrNull null
+                val meta = attr.descendant(E.META_ITEM) ?: return@firstNotNullOfOrNull null
                 if (meta.firstChild?.text != "path") return@firstNotNullOfOrNull null
                 meta
-                    .descendant(T.LIT_EXPR)
+                    .descendant(E.LIT_EXPR)
                     ?.text
                     ?.trim('"')
             }

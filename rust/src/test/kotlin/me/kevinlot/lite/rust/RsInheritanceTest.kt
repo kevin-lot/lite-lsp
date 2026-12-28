@@ -13,7 +13,7 @@ import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.checkRename
 import me.kevinlot.lite.core.implementations
 import me.kevinlot.lite.core.tempPsi
-import me.kevinlot.lite.rust.psi.RsElementTypes
+import me.kevinlot.lite.rust.parser.RsElementTypes
 import me.kevinlot.lite.rust.psi.RsImplItem
 import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.ancestor

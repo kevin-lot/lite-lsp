@@ -72,8 +72,8 @@ the [offline pins](#offline), the locks are only checked loosely.
 
 Offline (`--offline`), when the Gradle cache lacks what the IDE build asks for:
 `ORG_GRADLE_PROJECT_testFrameworkVersion = "<cached version>"` pins the platform test framework, and
-`ORG_GRADLE_PROJECT_instrumentCode = "false"` skips the bytecode instrumentation (not-null assertions of the imported
-Java code).
+`ORG_GRADLE_PROJECT_instrumentCode = "false"` skips the bytecode instrumentation (the not-null
+assertions of Java code).
 
 ## Corpus runs
 

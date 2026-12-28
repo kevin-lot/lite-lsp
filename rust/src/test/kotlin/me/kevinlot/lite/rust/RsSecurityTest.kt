@@ -1,6 +1,7 @@
 package me.kevinlot.lite.rust
 
 import com.intellij.ide.trustedProjects.TrustedProjects
+import com.intellij.psi.PsiFileFactory
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import java.util.Collections
@@ -9,6 +10,8 @@ import java.util.logging.LogRecord
 import java.util.logging.Logger
 import kotlin.io.path.createTempDirectory
 import me.kevinlot.lite.core.EnvironmentKey
+import me.kevinlot.lite.core.LinearTime
+import me.kevinlot.lite.core.cpuTime
 import me.kevinlot.lite.core.loadNow
 import me.kevinlot.lite.core.methodOf
 import me.kevinlot.lite.rust.cargo.CargoProjects
@@ -16,12 +19,86 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 
-/** Code of an opened project must not run: each test fails while its flaw is there. */
+/** Code of an opened project must not run, and a hostile file must not freeze the IDE or overflow the stack. */
 @RunWith(JUnit4::class)
 class RsSecurityTest : BasePlatformTestCase() {
     private companion object {
         const val FAKE_TOKEN = "FAKE-TOKEN-1234"
         const val TRUST_HEADLESS_DISABLED = "idea.trust.headless.disabled"
+
+        val LISTS = listOf(
+            "#",
+            "#![a]",
+            "#[a] ",
+            "'a ",
+            "/*",
+            ";",
+            "> ",
+            "A::<B>; ",
+            "a ",
+            "a!() ",
+            "a!{} ",
+            "a, ",
+            "a: ",
+            "async ",
+            "const ",
+            "let a = 1;\n",
+            "pub ",
+            "r#",
+            "unsafe ",
+            "| ",
+        )
+
+        val OPENINGS = listOf(
+            "!",
+            "#[a(",
+            "#[a] ",
+            "&",
+            "&&",
+            "(",
+            "(a, ",
+            "*",
+            "-",
+            "<",
+            "<A as ",
+            "A { a: ",
+            "A::<",
+            "Box<dyn ",
+            "[",
+            "a && ",
+            "a + ",
+            "a = ",
+            "a!(",
+            "a![",
+            "a(",
+            "async move ",
+            "const A: ",
+            "const { ",
+            "dyn for<'a> ",
+            "fn a() { ",
+            "fn a(b: ",
+            "for a in ",
+            "for<'a> ",
+            "if a { } else ",
+            "if let ",
+            "impl A { ",
+            "let ",
+            "let (",
+            "let A { a: ",
+            "loop { ",
+            "match a { ",
+            "match a { b => ",
+            "mod a { ",
+            "return ",
+            "type A = ",
+            "unsafe { ",
+            "use a::{",
+            "vec![",
+            "while ",
+            "{ ",
+            "|a| ",
+            "|| ",
+        )
     }
 
     /** An error of `cargo metadata` quotes the address of a git dependency: its token must not reach `idea.log`. */
@@ -61,6 +138,39 @@ class RsSecurityTest : BasePlatformTestCase() {
         }
     }
 
+    @Test
+    fun `brackets that are not closed parse in linear time`() {
+        OPENINGS.forEach { open ->
+            LinearTime(8_000, from = 2_000) { open.repeat(it) }.check(::parseTime)
+            LinearTime(8_000, from = 2_000) { "fn f() { " + open.repeat(it) }.check(::parseTime)
+        }
+    }
+
+    @Test
+    fun `deep code does not overflow the stack`() {
+        OPENINGS.forEach { open ->
+            val code = "fn f() { " + open.repeat(5_000)
+            assertEquals(open, code.length, myFixture.configureByText("a.rs", code).textLength)
+        }
+    }
+
+    /** Not the chains such as `a.b.c` or `a(b)(c)`: the builder of the platform is slow for them, in all the parsers. */
+    @Test
+    fun `long lists parse in linear time`() {
+        LISTS.forEach { item ->
+            LinearTime(8_000, from = 2_000) { "fn f() { g(" + item.repeat(it) }.check(::parseTime)
+            LinearTime(8_000, from = 2_000) { "fn f() { " + item.repeat(it) }.check(::parseTime)
+            LinearTime(8_000, from = 2_000) { item.repeat(it) }.check(::parseTime)
+        }
+    }
+
+    @Test
+    fun `nested macros and brackets that are closed parse in linear time`() {
+        listOf("(" to ")", "[" to "]", "{ " to " }", "vec![" to "]", "a!(" to ")", "#[a(" to ")] b").forEach { (open, close) ->
+            LinearTime(8_000, from = 2_000) { "fn f() { " + open.repeat(it) + close.repeat(it) + " }" }.check(::parseTime)
+        }
+    }
+
     /** In an untrusted project, the `rustc` that `.cargo/config.toml` names must not run. */
     @Test
     fun `the rustc of the project's cargo config does not run`() = checkConfigDoesNotRun("rustc")
@@ -96,6 +206,16 @@ class RsSecurityTest : BasePlatformTestCase() {
             TrustedProjects.setProjectTrusted(project, true)
             restore(TRUST_HEADLESS_DISABLED, headless)
             root.deleteRecursively()
+        }
+    }
+
+    /** The CPU time of this thread to parse [code], in milliseconds. */
+    private fun parseTime(code: String): Long {
+        return cpuTime {
+            val file = PsiFileFactory
+                .getInstance(project)
+                .createFileFromText("a.rs", RsLanguage, code)
+            file.node.lastChildNode
         }
     }
 
