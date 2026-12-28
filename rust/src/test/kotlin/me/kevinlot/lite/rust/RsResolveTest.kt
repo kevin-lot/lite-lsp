@@ -239,6 +239,12 @@ class RsResolveTest : BasePlatformTestCase() {
     fun `use glob`() = one("""mod m { pub fn <def>g() {} } use m::*; fn f() { <ref>g(); }""")
 
     @Test
+    fun `use glob of a local enum in a block`() = one("""fn f() { enum E { <def>A } use E::*; <ref>A; }""")
+
+    @Test
+    fun `use glob of an unknown name in a block`() = unresolved("""fn f() { use nope::*; <ref>A; }""")
+
+    @Test
     fun `use group`() = one("""mod m { pub fn a() {} pub fn <def>b() {} } use m::{a, b}; fn f() { <ref>b(); }""")
 
     @Test

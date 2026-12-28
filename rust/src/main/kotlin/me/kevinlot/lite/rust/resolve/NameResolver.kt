@@ -377,8 +377,10 @@ object NameResolver {
                     ?.let { return it.take(1) }
             }
         }
+        // While the prefix of a glob is searched, the globs of the block would search it again.
+        val globs = block.takeIf { it !in GLOB_PREFIXES.get() }
         val out = mutableListOf<PsiElement>()
-        for (child in stmts) if (!child.isA(T.LET_DECL)) collectFromItem(child, name, ns, out, block)
+        for (child in stmts) if (!child.isA(T.LET_DECL)) collectFromItem(child, name, ns, out, globs)
         return out
     }
 
