@@ -30,7 +30,7 @@ abstract class RsExpressionParser : RsPatternParser() {
             }
             .toMap() + listOf("%=", "&=", "*=", "+=", "-=", "/=", "=", "^=", "|=").associate { T.op(it) to ASSIGNMENT }
 
-        /** The macros of std whose arguments are expressions. The arguments of the other ones are tokens. */
+        /** The macros of std whose arguments are always expressions: an error in them shows. */
         val EXPRESSION_MACROS = setOf(
             "assert",
             "assert_eq",
@@ -61,6 +61,10 @@ abstract class RsExpressionParser : RsPatternParser() {
         val JUMPS = TokenSet.create(T.kw("break"), T.kw("continue"), T.kw("return"), T.kw("yield"))
         val LAMBDA_KEYWORDS = TokenSet.create(T.kw("const"), T.kw("move"), T.kw("static"))
         val LOOPS = TokenSet.create(T.LIFETIME, T.kw("for"), T.kw("loop"), T.kw("while"))
+
+        /** The macros whose second argument is a pattern. */
+        val PATTERN_MACROS = setOf("assert_matches", "debug_assert_matches", "matches")
+
         val POINTERS = TokenSet.create(T.kw("const"), T.kw("mut"))
         val PREFIXES = TokenSet.create(T.AND, T.EXCLAMATION, T.STAR, T.kw("box"), T.op("-"))
 
@@ -98,7 +102,8 @@ abstract class RsExpressionParser : RsPatternParser() {
                 bracketed { arrayElements() }
                 arguments.done(E.VEC_MACRO_ARGUMENT)
             }
-            else -> group()
+            in PATTERN_MACROS -> otherMacroArguments { matchesArguments() }
+            else -> otherMacroArguments { macroArgumentList { macroArgument() } }
         }
         return finish(m, E.MACRO_CALL)
     }
@@ -292,7 +297,9 @@ abstract class RsExpressionParser : RsPatternParser() {
     /** `|a, b: B| -> C { … }` */
     private fun lambda(m: PsiBuilder.Marker) {
         forLifetimes()
-        while (atAny(LAMBDA_KEYWORDS) || atWord("async")) advance()
+        while (atAny(LAMBDA_KEYWORDS) || atWord("async")) {
+            if (!eatWord("async")) advance()
+        }
         val parameters = mark()
         if (!expect(T.OR, "'|'")) {
             parameters.drop()
@@ -337,7 +344,9 @@ abstract class RsExpressionParser : RsPatternParser() {
                 m.done(E.EXPR)
             }
             else -> {
-                blockStart()?.let { skipToIndex(it + b.rawTokenIndex()) }
+                val start = blockStart()?.plus(b.rawTokenIndex())
+                if (atWord("async") || atWord("try")) soft()
+                start?.let(::skipToIndex)
                 block()
                 m.done(E.BLOCK_EXPR)
             }
@@ -353,29 +362,36 @@ abstract class RsExpressionParser : RsPatternParser() {
         expression()
     }
 
-    private inline fun macroArguments(argument: () -> Unit) {
-        bracketed {
-            while (!atClose()) {
-                argument()
-                if (!eat(T.COMMA)) break
-            }
+    private inline fun macroArgumentList(argument: () -> Unit) {
+        while (!atClose()) {
+            argument()
+            if (!eat(T.COMMA)) break
         }
+    }
+
+    private inline fun macroArguments(argument: () -> Unit) {
+        bracketed { macroArgumentList(argument) }
     }
 
     private fun matchArm() {
         val m = mark()
         attributes()
-        alternatives()
-        if (eat(T.kw("if"))) {
-            val guard = mark()
-            expression()
-            guard.done(E.MATCH_ARM_GUARD)
-        }
+        matchPattern()
         if (expect(T.op("=>"), "'=>'")) {
             val isBlock = statementExpression()
             if (!eat(T.COMMA) && !isBlock && !at(T.RBRACE)) b.error("',' expected")
         }
         m.done(E.MATCH_ARM)
+    }
+
+    /** `a, B(c) if c, "{}", d`: the pattern and its guard are an arm, for their names. */
+    private fun matchesArguments() {
+        expression()
+        expect(T.COMMA, "','")
+        val m = mark()
+        matchPattern()
+        m.done(E.MATCH_ARM)
+        if (eat(T.COMMA)) macroArgumentList { macroArgument() }
     }
 
     /** `match a { … }` */
@@ -392,6 +408,16 @@ abstract class RsExpressionParser : RsPatternParser() {
         }
         body.done(E.MATCH_BODY)
         m.done(E.MATCH_EXPR)
+    }
+
+    /** `A(b) | C(b) if b` */
+    private fun matchPattern() {
+        alternatives()
+        if (eat(T.kw("if"))) {
+            val guard = mark()
+            expression()
+            guard.done(E.MATCH_ARM_GUARD)
+        }
     }
 
     /** `.a`, `.0` or `.a::<B>(c)`, after the dot */
@@ -496,6 +522,20 @@ abstract class RsExpressionParser : RsPatternParser() {
         }
     }
 
+    /** The macro can have a syntax of its own: what is not [content] stays tokens. In braces, it is most often a syntax. */
+    private fun otherMacroArguments(content: () -> Unit) {
+        if (at(T.LBRACE)) {
+            group()
+            return
+        }
+        bracketed {
+            attempt {
+                content()
+                if (!atClose()) b.error("Expression expected")
+            }
+        }
+    }
+
     /** `()`, `(a)` or `(a, b)` */
     private fun parentheses(m: PsiBuilder.Marker) {
         advance()
@@ -568,7 +608,7 @@ abstract class RsExpressionParser : RsPatternParser() {
             atPath() -> return pathExpression(m)
             atAny(PREFIXES) -> {
                 advance()
-                if (atWord("raw") && isIn(after(here()), POINTERS)) advance()
+                if (atWord("raw") && isIn(after(here()), POINTERS)) soft()
                 if (atAny(POINTERS)) advance()
                 prefix()
                 m.done(E.UNARY_EXPR)

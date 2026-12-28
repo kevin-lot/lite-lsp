@@ -3,6 +3,7 @@ package me.kevinlot.lite.core
 import com.intellij.lang.ASTNode
 import com.intellij.lang.PsiBuilder
 import com.intellij.lang.PsiParser
+import com.intellij.lang.impl.PsiBuilderImpl
 import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
@@ -79,6 +80,19 @@ abstract class LiteParser(
     protected fun at(type: IElementType) = b.tokenType == type
 
     protected fun atAny(types: TokenSet): Boolean = b.tokenType.let { it != null && it in types }
+
+    /** Runs [parse], and takes back all that it read when it gave an error. Returns whether it read the code. */
+    @IgnorableReturnValue
+    protected fun attempt(parse: () -> Unit): Boolean {
+        val m = b.mark()
+        parse()
+        if ((b as PsiBuilderImpl).hasErrorsAfter(m)) {
+            m.rollbackTo()
+            return false
+        }
+        m.drop()
+        return true
+    }
 
     /** At the name [word], a keyword only at some places: [soft] makes it one. */
     protected fun atWord(word: String) = b.tokenType == name && b.tokenText == word
@@ -260,7 +274,7 @@ abstract class LiteParser(
     /** Reads the current name as the keyword it is at this place. */
     protected fun soft(type: IElementType? = softKeyword) {
         b.tokenType // skips the trivia: the remap must hit the token itself
-        type?.let(b::remapCurrentToken)
+        type?.let(b::remapCurrentTokenAndRestoreOnRollback)
         advance()
     }
 

@@ -33,6 +33,16 @@ class RsResolveTest : BasePlatformTestCase() {
     fun `array element type in for`() = one("""struct S { <def>a: i32 } fn f(xs: [S; 2]) { for s in xs { s.<ref>a; } }""")
 
     @Test
+    fun `assert matches binding and message`() {
+        one("""enum E { A(i32) } fn f(e: E, <def>n: i32) { assert_matches!(e, E::A(n) if n > 0, "{}", <ref>n); }""")
+    }
+
+    @Test
+    fun `assert matches does not bind the names around it`() {
+        unresolved("""enum E { A(i32) } fn f(e: E, n: i32) { assert_matches!(e, E::A(<ref>n)); }""")
+    }
+
+    @Test
     fun `associated fn`() = one("""struct S; impl S { fn <def>new() -> S { S } } fn f() { S::<ref>new(); }""")
 
     @Test
@@ -122,6 +132,18 @@ class RsResolveTest : BasePlatformTestCase() {
     fun `local item in block`() = one("""fn f() { fn <def>inner() {} <ref>inner(); }""")
 
     @Test
+    fun `macro arguments after a macro with a syntax of its own`() = one("""fn f(<def>a: u8) { outer!(inner!(x => y), <ref>a); }""")
+
+    @Test
+    fun `macro arguments in square brackets`() = one("""fn f(<def>a: u8) { list![1, <ref>a]; }""")
+
+    @Test
+    fun `macro arguments with a field`() = one("""struct S { <def>a: u8 } fn f(s: S) { info!("{}", s.<ref>a); }""")
+
+    @Test
+    fun `macro arguments with a name`() = one("""fn f(<def>a: u8) { log::check!(b = 1, <ref>a,); }""")
+
+    @Test
     fun `macro of a directory sharing the crate prefix is not preferred`() {
         myFixture.addFileToProject("src/a.rs", "macro_rules! shout { () => {} }")
         myFixture.addFileToProject("src2/b.rs", "macro_rules! shout { () => {} }")
@@ -156,6 +178,23 @@ class RsResolveTest : BasePlatformTestCase() {
 
     @Test
     fun `match arm binding`() = one("""enum E { A(i32) } fn f(e: E) { match e { E::A(<def>n) => <ref>n } }""")
+
+    /** The second argument of `matches!` is a pattern: its names are new. */
+    @Test
+    fun `matches binding`() = one("""enum E { A(i32) } fn f(e: E, n: i32) { matches!(e, E::A(<def>n) if <ref>n > 0); }""")
+
+    @Test
+    fun `matches destructuring type`() {
+        one("""struct In { <def>v: i32 } enum O { S(In), N } fn f(o: O) { matches!(o, O::S(x) if x.<ref>v > 0,); }""")
+    }
+
+    @Test
+    fun `matches does not bind the names around it`() {
+        unresolved("""enum E { A(i32) } fn f(e: E, n: i32) { matches!(e, E::A(<ref>n)); }""")
+    }
+
+    @Test
+    fun `matches variant`() = one("""enum E { <def>A, B } fn f(e: E) { matches!(e, E::B | E::<ref>A); }""")
 
     /** The concrete implementation is the useful target, not the trait declaration. */
     @Test

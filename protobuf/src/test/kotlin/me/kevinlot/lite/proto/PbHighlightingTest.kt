@@ -15,6 +15,9 @@ class PbHighlightingTest : PbTestCase() {
     fun `a proto file has the idl icon`() = assertSame(AllIcons.FileTypes.Idl, PbFileType.icon)
 
     @Test
+    fun `booleans are colored`() = assertEquals("true:KEYWORD false:KEYWORD", lexed("true false"))
+
+    @Test
     fun `comment line`() {
         myFixture.configureByText("a.proto", "message <caret>M {}\n")
         myFixture.performEditorAction(IdeActions.ACTION_COMMENT_LINE)

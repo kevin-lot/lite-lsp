@@ -63,6 +63,7 @@ class RsHighlightingAnnotator : Annotator {
             E.TRAIT_ITEM,
             E.TYPE_ALIAS -> Colored(name, RsColors.TYPE)
             E.TYPE_PARAMETER -> Colored(name, RsColors.TYPE_PARAMETER)
+            T.SOFT_KEYWORD -> Colored(element, RsColors.KEYWORD)
             else -> return
         }
         target ?: return
