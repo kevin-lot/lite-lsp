@@ -169,6 +169,23 @@ class RsResolveTest : BasePlatformTestCase() {
     @Test
     fun `match arm binding`() = one("""enum E { A(i32) } fn f(e: E) { match e { E::A(<def>n) => <ref>n } }""")
 
+    /** The second argument of `matches!` is a pattern: its names are new. */
+    @Test
+    fun `matches binding`() = one("""enum E { A(i32) } fn f(e: E, n: i32) { matches!(e, E::A(<def>n) if <ref>n > 0); }""")
+
+    @Test
+    fun `matches destructuring type`() {
+        one("""struct In { <def>v: i32 } enum O { S(In), N } fn f(o: O) { matches!(o, O::S(x) if x.<ref>v > 0,); }""")
+    }
+
+    @Test
+    fun `matches does not bind the names around it`() {
+        unresolved("""enum E { A(i32) } fn f(e: E, n: i32) { matches!(e, E::A(<ref>n)); }""")
+    }
+
+    @Test
+    fun `matches variant`() = one("""enum E { <def>A, B } fn f(e: E) { matches!(e, E::B | E::<ref>A); }""")
+
     /** The concrete implementation is the useful target, not the trait declaration. */
     @Test
     fun `method from trait impl`() {

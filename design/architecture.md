@@ -157,8 +157,8 @@ The larger modules (`kotlin`, `protobuf`, `python`, `qml`, `rust`, `typescript`)
 - `qml`: QML and `.qmltypes`. The parser of objects and bindings extends the JavaScript one. Qt import paths, qmldir and
   qmltypes, resolve (types, bindings, attached properties, JavaScript names).
 - `rust`: hand-written lexer and parser (types, patterns, expressions, items: each class extends the one before), PSI,
-  Cargo, module tree, resolve, types. The parser reads the arguments of the macros of std as expressions. The arguments
-  of the other macros are tokens.
+  Cargo, module tree, resolve, types. The parser reads the arguments of a macro as expressions. When a macro out of
+  std has a syntax of its own, they are tokens.
 - `scala`: Scala 2 and 3 (sources, scripts, sbt files). The lexer knows strings (interpolation) and nested comments. The
   parser is a tolerant recursive descent (line breaks, Scala 3 indentation regions). Lexical resolve, name index.
 - `shell`: sh, bash and zsh. The lexer keeps the open brackets, quotes and heredocs. The parser reads functions,

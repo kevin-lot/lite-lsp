@@ -98,7 +98,8 @@ abstract class RsExpressionParser : RsPatternParser() {
                 bracketed { arrayElements() }
                 arguments.done(E.VEC_MACRO_ARGUMENT)
             }
-            else -> otherMacroArguments()
+            "matches" -> otherMacroArguments { matchesArguments() }
+            else -> otherMacroArguments { macroArgumentList { macroArgument() } }
         }
         return finish(m, E.MACRO_CALL)
     }
@@ -371,17 +372,22 @@ abstract class RsExpressionParser : RsPatternParser() {
     private fun matchArm() {
         val m = mark()
         attributes()
-        alternatives()
-        if (eat(T.kw("if"))) {
-            val guard = mark()
-            expression()
-            guard.done(E.MATCH_ARM_GUARD)
-        }
+        matchPattern()
         if (expect(T.op("=>"), "'=>'")) {
             val isBlock = statementExpression()
             if (!eat(T.COMMA) && !isBlock && !at(T.RBRACE)) b.error("',' expected")
         }
         m.done(E.MATCH_ARM)
+    }
+
+    /** `a, B(c) if c`: the pattern and its guard are an arm, for their names. */
+    private fun matchesArguments() {
+        expression()
+        expect(T.COMMA, "','")
+        val m = mark()
+        matchPattern()
+        m.done(E.MATCH_ARM)
+        eat(T.COMMA)
     }
 
     /** `match a { … }` */
@@ -398,6 +404,16 @@ abstract class RsExpressionParser : RsPatternParser() {
         }
         body.done(E.MATCH_BODY)
         m.done(E.MATCH_EXPR)
+    }
+
+    /** `A(b) | C(b) if b` */
+    private fun matchPattern() {
+        alternatives()
+        if (eat(T.kw("if"))) {
+            val guard = mark()
+            expression()
+            guard.done(E.MATCH_ARM_GUARD)
+        }
     }
 
     /** `.a`, `.0` or `.a::<B>(c)`, after the dot */
@@ -503,14 +519,14 @@ abstract class RsExpressionParser : RsPatternParser() {
     }
 
     /** The macro can have a syntax of its own: only a list of expressions is read. In braces, it is most often a syntax. */
-    private fun otherMacroArguments() {
+    private fun otherMacroArguments(content: () -> Unit) {
         if (at(T.LBRACE)) {
             group()
             return
         }
         bracketed {
             attempt {
-                macroArgumentList { macroArgument() }
+                content()
                 if (!atClose()) b.error("Expression expected")
             }
         }

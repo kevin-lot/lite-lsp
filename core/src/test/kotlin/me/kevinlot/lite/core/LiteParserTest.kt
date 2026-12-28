@@ -58,6 +58,21 @@ class LiteParserTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `an attempt with an error gives back the soft keywords`() {
+        val parser = object : ToyParser() {
+            override fun file() {
+                attempt {
+                    soft()
+                    expect(COMMA, "','")
+                }
+                assertTrue(atWord("of"))
+                advance()
+            }
+        }
+        assertEquals(listOf(NAME), parser.read("of").nodes().map { it.elementType })
+    }
+
+    @Test
     fun `an attempt with an error leaves no node`() {
         val read = mutableListOf<Boolean>()
         val parser = object : ToyParser() {

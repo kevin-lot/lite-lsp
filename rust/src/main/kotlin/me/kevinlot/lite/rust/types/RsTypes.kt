@@ -685,8 +685,11 @@ object RsTypes {
             E.MATCH_ARM -> {
                 val match = p
                     .parent
-                    ?.parent
-                    ?.takeIf { it.isA(E.MATCH_EXPR) }
+                    ?.takeIf { it.isA(E.MACRO_CALL) }
+                    ?: p
+                        .parent
+                        ?.parent
+                        ?.takeIf { it.isA(E.MATCH_EXPR) }
                 inferTypeOfChild(match)
             }
             else -> null

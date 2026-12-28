@@ -43,11 +43,11 @@ class RsHighlightingTest : BasePlatformTestCase() {
     fun `words that are keywords only at some places are colored`() {
         val code = """
             union U { a: u8 }
-            async fn f(a: &dyn T) { async move {}; async { }; async |b| b; &raw const c; }
+            async fn f(a: &dyn T) { async move {}; async { }; async |b| b; &raw const c; try { }; }
             fn g(union: u8, dyn: u8) { union; raw; }
         """.trimIndent()
         assertEquals(
-            listOf("union", "async", "dyn", "async", "async", "async", "raw"),
+            listOf("union", "async", "dyn", "async", "async", "async", "raw", "try"),
             myFixture.annotated("a.rs", code, "RS_").split(" ").filter { it.endsWith(":KEYWORD") }.map { it.substringBefore(":") },
         )
     }
