@@ -19,12 +19,20 @@ abstract class LiteParser(
     private val name: IElementType? = null,
     private val softKeyword: IElementType? = null,
 ) : PsiParser {
+    private companion object {
+        /** The most links of a chain such as `a.b.c`: the builder reads all of them again for each new one. */
+        const val MAX_LINKS = 1_000
+    }
+
     protected lateinit var b: PsiBuilder
 
     /** For each open bracket that closes, the index of its end. One pass, so that a lookahead can skip a group at no cost. */
     private var closings: Map<Int, Int> = emptyMap()
 
     protected var depth = 0
+
+    /** The nodes that [finish] ended, for each token where they start. */
+    private val links = HashMap<Int, Int>()
 
     /** Reads all the tokens of the file. */
     protected abstract fun file()
@@ -34,6 +42,7 @@ abstract class LiteParser(
         builder: PsiBuilder,
     ): ASTNode {
         b = builder
+        links.clear()
         closings = if (brackets.isEmpty()) emptyMap() else matchBrackets()
         val m = b.mark()
         file()
@@ -138,11 +147,14 @@ abstract class LiteParser(
         return false
     }
 
-    /** Ends the node at [m], and gives the start of a node around it. */
+    /** Ends the node at [m], and gives the start of a node around it. Past the limit of links, the node goes on. */
     protected open fun finish(
         m: PsiBuilder.Marker,
         type: IElementType,
     ): PsiBuilder.Marker {
+        val count = links.getOrDefault(m.startIndex, 0)
+        if (count == MAX_LINKS) return m
+        links[m.startIndex] = count + 1
         m.done(type)
         return m.precede()
     }
