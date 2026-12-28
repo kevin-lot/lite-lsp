@@ -35,6 +35,6 @@ Lua is the first one after Python. Its import was the only one that was not offi
 
 - On 893 Lua files (269 000 lines: nmap, WirePlumber, MAME, LuaJIT), the new parser gives no error, the same tokens with
   the same colors, and the same target for each of the 251 440 references. The import also gave no error.
-- The Lua parser reads what the import did not: `0x1p4`, a comment that starts with `--region`. An open string ends with its
-  line, and does not take the next ones.
+- The Lua parser reads what the import did not: `0x1p4`, a comment that starts with `--region`. An open string ends with
+  its line, and does not take the next ones.
 - Lite must follow the new syntax of each language by itself.

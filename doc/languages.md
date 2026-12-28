@@ -1,8 +1,13 @@
 # Languages and formats
 
-Every entry is highlighted. **Click** = Ctrl/Cmd+Click; **Rename / Usages** = rename and Find Usages (which honours the
-scope picked in the dialog; locals are searched in their container only). Completion, import management, inspections,
-formatting, run/debug and build tool windows: none, by design.
+Every entry is highlighted. The other words of this page:
+
+- **Click**: Ctrl/Cmd+Click goes to the definition.
+- **Rename / Usages**: rename and Find Usages. Find Usages honours the scope picked in the dialog, and searches a local
+  in its container only.
+- **Inheritance**: Go to Implementation, with Ctrl/Cmd+Alt+B or Ctrl/Cmd+Alt+Click.
+
+Lite has no completion, import management, inspections, formatting, run/debug or build tool windows, by design.
 
 | | Language or format | Click | Rename / Usages | Replaces |
 |---|---|---|---|---|
@@ -35,28 +40,28 @@ formatting, run/debug and build tool windows: none, by design.
 | **Build and tasks** | [Makefile](#makefile) | yes | yes | Makefile Language |
 | | [just](#just) | yes | yes | Just (third-party) |
 | | [Dockerfile](#configuration-and-data-formats) | yes | yes | Docker (language part) |
-| | [Terraform, Terragrunt (HCL)](#configuration-and-data-formats) | yes | yes | Terraform and HCL |
-| **Configuration** | [YAML](#configuration-and-data-formats) | anchors, `$ref`, [GitHub Actions](#github-actions), [Serverless and CloudFormation](#serverless-and-cloudformation) | yes | YAML, GitHub Actions, Serverless Framework, AWS CloudFormation |
+| | [Terraform, Terragrunt (HCL)](#terraform-and-terragrunt) | yes | yes | Terraform and HCL |
+| **Configuration** | [YAML](#configuration-and-data-formats) | anchors, `$ref`, [GitHub Actions](#github-actions), [Serverless and CloudFormation](#serverless-and-cloudformation) | yes | YAML, GitHub Actions Manager (third-party), Serverless Framework, AWS CloudFormation |
 | | [HOCON](#configuration-and-data-formats) | yes | yes | HOCON |
 | | [Dotenv](#configuration-and-data-formats) | yes | yes | .env files support |
 | | [INI](#configuration-and-data-formats) | — | — | Ini |
 | | [JSON5](#configuration-and-data-formats) | — | — | — |
 | | [ARB](#dart) (Flutter messages) | `@key`, Dart getters | yes | Flutter Intl (third-party) |
-| | [KDL](#configuration-and-data-formats) | — | — | KDL |
+| | [KDL](#configuration-and-data-formats) | — | — | KDL Document Language |
 | | [Properties](#configuration-and-data-formats) | yes | yes | Properties |
-| | [TOML](#configuration-and-data-formats) | `Cargo.toml`, Gradle version catalogs | yes | Toml |
-| | [CODEOWNERS](#configuration-and-data-formats) | paths | — | — |
+| | [TOML](#cargotoml-and-version-catalogs) | `Cargo.toml`, Gradle version catalogs | yes | Toml |
+| | [CODEOWNERS](#configuration-and-data-formats) | paths | rename of a file | — |
 | | [IntelliJ plugin descriptors](#intellij-plugin-descriptors) | classes, `xi:include`, `config-file` | usages of a class; rename follows | Plugin DevKit (its XML part) |
-| | [Ignore files](#configuration-and-data-formats) | paths | — | .ignore |
+| | [Ignore files](#configuration-and-data-formats) | paths | rename of a file | .ignore |
 | **Styles** | [CSS](#configuration-and-data-formats) | yes | yes | CSS |
 | | [Sass (indented syntax)](#configuration-and-data-formats) | yes | yes | Sass |
 | | [SCSS](#configuration-and-data-formats) | yes | yes | Sass |
-| **Data** | [CSV, TSV](#configuration-and-data-formats), with a table preview | — | — | — |
-| | [Log files](#configuration-and-data-formats) | stack frames, `path:line` | — | Ideolog (reading and click; not its filters) |
+| **Data** | [CSV, TSV](#csv-and-tsv), with a table preview | — | — | — |
+| | [Log files](#log-files) | stack frames, `path:line` | — | Ideolog (reading and click; not its filters) |
 | | [SQL](#configuration-and-data-formats) | — | — | Database Tools and SQL (language part) |
 
-Plugin size: ~3.7 MB zipped, every language included (official Rust plugin ~150 MB, official Kotlin plugin ~500 MB, official Python plugins ~325 MB,
-official JavaScript/TypeScript plugin ~220 MB).
+Plugin size: ~3.5 MB zipped, every language included (official Rust plugin ~150 MB, official Kotlin plugin ~500 MB,
+official Python plugins ~325 MB, official JavaScript/TypeScript plugin ~220 MB).
 
 Try every entry in [`playground/`](../playground/README.md).
 
@@ -67,16 +72,18 @@ Try every entry in [`playground/`](../playground/README.md).
 - **Click**: locals, parameters, items, modules, `use` (groups, aliases, globs); members with type inference
   (generics, traits, `Deref`, `#[derive]` through the trait).
 - **Dependencies**: std (`rustup component add rust-src`) and Cargo crates, as sources. The opened file's own
-  `Cargo.toml` (nearest one, never above the attached project) → `cargo metadata --locked` (without `--locked` when
-  that fails, for example on a stale `Cargo.lock`) → only the crates that crate declares. Files outside the module tree
-  borrow the crate of their directory. Cargo and rustc run only when the user trusts the project, because the project's `.cargo/config.toml` chooses the `rustc` that cargo runs; until then,
-  crates are inferred from the file layout.
-- **Inheritance**: Go to Implementation (Cmd/Ctrl+Alt+B, Cmd/Ctrl+Alt+Click) lists the `impl Trait for X` blocks and the sub-traits of a trait, the
+  `Cargo.toml` (nearest one, never above the attached project) → `cargo metadata --locked` (without `--locked` when that
+  fails, for example on a stale `Cargo.lock`, then with `--no-deps`: the crates of the project only) → only the crates
+  that crate declares. Files outside the module tree borrow the crate of their directory. Cargo and rustc run only when
+  the user trusts the project, because the project's `.cargo/config.toml` chooses the `rustc` that cargo runs; until
+  then, crates are inferred from the file layout.
+- **Inheritance**: Go to Implementation lists the `impl Trait for X` blocks and the sub-traits of a trait, the
   items implementing a trait `fn`, constant or associated type, and the `impl` blocks of a struct, enum or union.
-  Cmd/Ctrl+Click on the name of an item of a trait `impl` goes to the trait's item. Usages of a trait item include its
+  Ctrl/Cmd+Click on the name of an item of a trait `impl` goes to the trait's item. Usages of a trait item include its
   implementations, and renaming either side renames the trait item, every implementation and their calls.
-- **Macros**: Cmd/Ctrl+Click works in the arguments of a macro that are a list of expressions, such as `info!("{}", a.b)`,
-  and in the pattern of `matches!` and `assert_matches!`. With a syntax of its own (`json!({"a": b})`) or in braces, the arguments are only tokens.
+- **Macros**: Ctrl/Cmd+Click works in the arguments of a macro that are a list of expressions, such as
+  `info!("{}", a.b)`, and in the pattern of `matches!` and `assert_matches!`. A macro out of std with a syntax of its
+  own (`json!({"a": b})`) or in braces has only tokens as arguments.
 - **Limits**: no macro expansion, `#[cfg]` not evaluated (a chooser shows every candidate), closures have unknown types.
   The prefix of a glob import (`use x::*`) is found among the names of its module, not through its other globs.
   Implementations are found by the trait's name: not the ones written through a `use Trait as Other` alias, made by a
@@ -86,22 +93,25 @@ Try every entry in [`playground/`](../playground/README.md).
 
 - **Click**: locals, parameters, declarations, packages, imports (aliases, star); members with type inference
   (generics, supertypes, extensions, scope functions `it`/`this`); Kotlin `p.name` finds Java `getName()`.
-- **Inheritance**: Go to Implementation (Cmd/Ctrl+Alt+B, Cmd/Ctrl+Alt+Click) lists the Kotlin subclasses of a class or
-  interface (Kotlin or Java) and the overrides of a member; Cmd/Ctrl+Click on an `override` name goes to the member it
+- **Inheritance**: Go to Implementation lists the Kotlin subclasses of a class or
+  interface (Kotlin or Java) and the overrides of a member; Ctrl/Cmd+Click on an `override` name goes to the member it
   overrides. Usages of a member include its overrides, and renaming a member renames its whole override chain.
-- **Version catalog**: in a `*.gradle.kts` script, `libs.foo.bar` → the entry `foo-bar` (or `foo_bar`, `foo.bar`) of
+- **Version catalog**: in a `*.kts` script, `libs.foo.bar` → the entry `foo-bar` (or `foo_bar`, `foo.bar`) of
   `gradle/libs.versions.toml`, beside the script or above it; `libs.versions.x`, `libs.plugins.x`, `libs.bundles.x` the
-  same. Find Usages of an entry lists the scripts; renaming it updates an accessor only when its last segment alone changes.
+  same. Find Usages of an entry lists the scripts; renaming it updates an accessor only when its last segment alone
+  changes.
 - **Dependencies**: the JDK, Java sources, and the jars **already in** `~/.gradle/caches` (nothing is downloaded): the
   file's `build.gradle(.kts)` (+ `gradle/libs.versions.toml`, beside it or above it) → declared coordinates,
   `kotlin("x")` and their POM dependencies. Without a build script (or a declared Kotlin version) the newest cached
   `kotlin-stdlib` is used, read from its compiled facade classes (`CollectionsKt`, `StandardKt__StandardKt`…).
   A library of the catalog with a rich version (`strictly`, `prefer`) has no jar.
-- **Overloads**: chosen by argument count, then by argument types (positional and named, `vararg`, Java primitives as their
-  boxes, an integer literal also fits `Long`): the most specific parameter wins, and unknown types keep every candidate.
-- **Smart casts**: an `is` check narrows a parameter, a `val`, a local `var`, `it` or a destructured entry where it holds:
-  `if (x is T)`, the guard `if (x !is T) return` (or `throw`, `break`, `continue`), `x is T && …`, `x !is T || …`,
-  `when (x) { is T -> … }`, `when (val s = …)`, `when { x is T -> … }`, `require(x is T)` / `check(x is T)`.
+- **Overloads**: chosen by argument count, then by argument types (positional and named, `vararg`, Java primitives as
+  their boxes, an integer literal also fits `Long`): the most specific parameter wins, and unknown types keep every
+  candidate.
+- **Smart casts**: an `is` check narrows a parameter, a `val`, a local `var`, `it` or a destructured entry where it
+  holds: `if (x is T)`, the guard `if (x !is T) return` (or `throw`, `break`, `continue`), `x is T && …`,
+  `x !is T || …`, `when (x) { is T -> … }`, `when (val s = …)`, `when { x is T -> … }`, `require(x is T)` /
+  `check(x is T)`.
 - **Limits**: no implicit conversions, no lambda types in overload choice; smart casts do not see assignments after the
   check, several `is` conditions of one `when` entry or null checks; generic inference only for
   declared types, compiled extensions (`toList`, `map`…) and common collection/scope functions. Libraries open as
@@ -110,13 +120,14 @@ Try every entry in [`playground/`](../playground/README.md).
 
 ### Python
 
-- **Click**: LEGB scopes, `import` / `from` / relative / `*`, type aliases (`type A = …`); members from annotations, `self.x`, bases,
-  `Optional` / `list[...]`.
+- **Click**: LEGB scopes, `import` / `from` / relative / `*`, type aliases (`type A = …`); members from annotations,
+  `self.x`, bases, `Optional` / `list[...]`.
 - **Dependencies**: the project (`.`, `src/`), the venv's `site-packages` and the stdlib, as sources. The stdlib of a
   venv comes from its `pyvenv.cfg` (`home`, `version`): the venv's interpreter, a file of the project, never runs.
-  Without a venv, the system's `python3` runs isolated (`-I`) in the temporary folder.
-- **Inheritance**: Go to Implementation (Cmd/Ctrl+Alt+B, Cmd/Ctrl+Alt+Click) lists the subclasses of a class (`class B(A)`, `pkg.A`, `A[int]`,
-  an import alias), and the methods and class attributes of the same name in them. Cmd/Ctrl+Click on the name of an
+  Without a venv, or when its `pyvenv.cfg` leads to no stdlib, the system's `python3` runs isolated (`-I`) in the
+  temporary folder.
+- **Inheritance**: Go to Implementation lists the subclasses of a class (`class B(A)`, `pkg.A`, `A[int]`,
+  an import alias), and the methods and class attributes of the same name in them. Ctrl/Cmd+Click on the name of an
   overriding method or attribute goes to the one of the nearest base class. Usages of a method include its overrides,
   and renaming either side renames the whole chain.
 - **Limits**: built-ins written in C (`str`, `float`, `math`…) have no source to navigate to; types come from
@@ -135,14 +146,15 @@ One language, JSX/TSX included.
 - **Dependencies**: the file's `package.json` (and its workspaces) → the declared packages found in **its own**
   `node_modules` (never a parent folder's), their dependencies, every `@types` package, and `typescript/lib` (else the
   global Node installation's). Nothing is installed: run `npm install` once. `node_modules` itself is excluded from
-  indexing; only those packages are indexed. A dependency name that is not a package name (`..`, `a/b/c`) is
-  ignored, and so is a workspace out of the project (`../*`), so a `package.json` cannot make another folder a library. Imports follow Node/TypeScript resolution: `exports`/`types`/`main`,
-  `@types/x`, `tsconfig.json` `paths`/`baseUrl`, `./a.js` → `a.ts`, `index.*`, `declare module "x"`.
-- **Inheritance**: Go to Implementation (Cmd/Ctrl+Alt+B, Cmd/Ctrl+Alt+Click) lists the classes implementing an interface, the interfaces
-  extending it, the subclasses of a class and an object literal annotated with the type (`const x: Api = { … }`); for
-  a member, the members of the same name in them (`override` is optional; static and instance apart). Cmd/Ctrl+Click on the name
-  of such a member goes to the one of the nearest supertype. Usages of a member include its overrides, and renaming
-  either side renames the whole chain.
+  indexing; only those packages are indexed. A dependency name that is not a package name (`..`, `a/b/c`) is ignored,
+  and so is a workspace out of the project (`../*`), so a `package.json` cannot make another folder a library. Imports
+  follow Node/TypeScript resolution: `exports`/`types`/`main`, `@types/x`, `tsconfig.json` `paths`/`baseUrl`, `./a.js` →
+  `a.ts`, `index.*`, `declare module "x"`.
+- **Inheritance**: Go to Implementation lists the classes implementing an interface, the interfaces extending it, the
+  subclasses of a class and an object literal annotated with the type (`const x: Api = { … }`); for a member, the
+  members of the same name in them (`override` is optional; static and instance apart). Ctrl/Cmd+Click on the name of
+  such a member goes to the one of the nearest supertype. Usages of a member include its overrides, and renaming either
+  side renames the whole chain.
 - **Limits**: no full type checker (no overload resolution beyond argument count, no narrowing, no conditional-type
   evaluation: both branches are tried); untyped JavaScript is typed from initializers, `new`, returns and `this.x = …`
   only. ES5 constructor functions are followed: `X.prototype.m = …`, `this.m = …` inside `X` and static `X.m = …`.
@@ -178,10 +190,11 @@ Groovy 2 to 5: `.groovy`, `.gvy`, `.gradle` (not `.gradle.kts`), `Jenkinsfile`, 
 - **Rename**: a renamed class updates imports and types; a renamed `vars/` step file updates its calls; a renamed
   `load` / `apply from:` target updates the path.
 - **Limits**: no JDK/GDK, Gradle DSL or Jenkins DSL model (`println`, `sh`, `stage`, `dependencies { … }` stay
-  unresolved); no type inference (`def x = make(); x.m()` needs a declared return type; closure delegates are not
-  followed); classes of another package need an import; paths in interpolated strings are not followed;
-  `Jenkinsfile.<suffix>` names are not taken (`Jenkinsfile.yaml` is YAML); `<% %>` templates are not Groovy. As for
-  Groovy itself, `run [1, 2]` is an index. A keyword ends the path of `"$a.b"` (`"$this.class"` reads `this`).
+  unresolved); no type inference (`def x = make(); x.m()` is not followed, but `P x = make()`, `def x = new P()` and
+  `make().m()` with a declared return type are); closure delegates are not followed; classes of another package need an
+  import; paths in interpolated strings are not followed; `Jenkinsfile.<suffix>` names are not taken (`Jenkinsfile.yaml`
+  is YAML); `<% %>` templates are not Groovy. As for Groovy itself, `run [1, 2]` is an index. A keyword ends the path of
+  `"$a.b"` (`"$this.class"` reads `this`).
 
 ### Scala
 
@@ -199,18 +212,18 @@ Scala 2 and the common Scala 3 syntax: `.scala`, `.sc`, `.sbt`.
   `a.b.C`, `a.b._` / `a.b.*`, `a.b.{C, D => E, _}`, `C as D`, relative and local imports, `import obj._`; fully
   qualified names. A type is the class, a value is the object; `C(…)` → the `apply` of the companion, else the class.
 - **Rename**: a class and its companion are renamed together; imports, types, `new`, calls and named arguments follow.
-- **Inheritance**: Go to Implementation (Cmd/Ctrl+Alt+B, Cmd/Ctrl+Alt+Click) lists the classes, objects, traits, enums, enum cases and
+- **Inheritance**: Go to Implementation lists the classes, objects, traits, enums, enum cases and
   `new T { … }` naming a type after `extends` / `with`, and for a member the ones overriding or implementing it there
   (`override` is optional; a `def` by its number of parameters, a `val` also for a parameterless `def`).
-  Cmd/Ctrl+Click on the name of such a member goes to the one of the nearest supertype. Usages of a member include its
+  Ctrl/Cmd+Click on the name of such a member goes to the one of the nearest supertype. Usages of a member include its
   overrides, and renaming either side renames the whole chain.
 - **Scala 3**: `enum`, named `given`s, `extension`, `using`, `if … then`, braceless templates and bodies with `end`
   markers; its keywords are contextual, so Scala 2 code using `end` or `given` as names is unaffected.
 - **Limits**: no jars, so the JDK, the Scala library (`String`, `List`, `Option`…) and the Gatling DSL (`exec`, `http`,
   `scenario`, `check`…) stay unresolved; no type inference (untyped lambda parameters, generics, `xs.map(_.x)`), no
-  implicits or givens; no inheritance through a type alias, a self type or `given … with`; a class of another package needs an import; in a Maven multi-module build lookups stop at the
-  nearest `pom.xml`; symbolic names (`+`, `::`) are not renamed or listed; XML literals and a few rare Scala 3
-  layouts are reported as errors.
+  implicits or givens; no inheritance through a type alias, a self type or `given … with`; a class of another package
+  needs an import; in a Maven multi-module build lookups stop at the nearest `pom.xml`; symbolic names (`+`, `::`) are
+  not renamed or listed; XML literals and a few rare Scala 3 layouts are reported as errors.
 
 ### Dart
 
@@ -239,7 +252,8 @@ Scala 2 and the common Scala 3 syntax: `.scala`, `.sc`, `.sbt`.
   → the field of the record type the literal is given to: a typed variable, the result of its function, a parameter.
 - **Extensions**: a member no class declares comes from the extensions the file sees, the ones whose `on` type the
   receiver is (a supertype, `on List<T>` with `T` read from the receiver, `on T`), the most specific first (`on Sub`
-  before `on Base`, a class before `on T`); all of them when the type is unknown or none fits. `Ext(x).m()` and `Ext.staticMember` name the extension.
+  before `on Base`, a class before `on T`); all of them when the type is unknown or none fits. `Ext(x).m()` and
+  `Ext.staticMember` name the extension.
 - **Closures and generic calls**: the parameters of a closure take the types of the function type it is given to
   (`xs.map((e) => e.name)`, `then((value) => …)`, `itemBuilder: (context, index) => …`), written on the parameter,
   behind a `typedef` or on the field of `this.x`. The type parameters of a method or a constructor are read from its
@@ -248,9 +262,9 @@ Scala 2 and the common Scala 3 syntax: `.scala`, `.sc`, `.sbt`.
   to, the result of the function returning it, and the type arguments of the collection it is in.
 - **Constructors**: `A()`, `new A()`, `const A()` → the unnamed constructor when the class writes one, else the class;
   Find Usages and Rename of the class still reach those calls.
-- **Inheritance**: Go to Implementation (Cmd/Ctrl+Alt+B, Cmd/Ctrl+Alt+Click) lists the classes, mixins, enums and extension types naming a
+- **Inheritance**: Go to Implementation lists the classes, mixins, enums and extension types naming a
   type in `extends` / `with` / `implements` / `on`, and for a member the ones overriding it there (`@override` is
-  optional; a getter or a field for what is read, a setter or a non-final field for what is written). Cmd/Ctrl+Click
+  optional; a getter or a field for what is read, a setter or a non-final field for what is written). Ctrl/Cmd+Click
   on the name of an overriding member goes to the one of the nearest supertype, in the SDK and packages too
   (`build`, `toString`). Usages of a member include its overrides, and renaming either side renames the whole chain,
   a getter with its setter.
@@ -276,19 +290,22 @@ Scala 2 and the common Scala 3 syntax: `.scala`, `.sc`, `.sbt`.
   it.
 - **`pubspec.yaml`** (and `pubspec_overrides.yaml`): `path:` of a dependency, the members of a `workspace:`, and under
   `flutter:` the `assets:` and the `asset:` of a font → the folder or file.
-- **Limits**: no types for the parameters of a closure nothing gives a function type to (`final f = (x) => …`, a
-  closure returned by a closure); record types are structural, so a field is followed from one written type (a
-  `typedef` reaches every use), not across two types written alike, and `:n` in a pattern does not follow a rename;
-  the placeholders of a message are not linked; Go to Implementation starts from a type's name, not from a constructor call; conditional imports take the default URI; the first resolve through a large library (Flutter's `material.dart`)
-  takes a few seconds.
+- **Limits**: no types for the parameters of a closure nothing gives a function type to (`final f = (x) => …`, a closure
+  returned by a closure); record types are structural, so a field is followed from one written type (a `typedef` reaches
+  every use), not across two types written alike, and `:n` in a pattern does not follow a rename; the placeholders of a
+  message are not linked; Go to Implementation starts from a type's name, not from a constructor call; conditional
+  imports take the default URI; the first resolve through a large library (Flutter's `material.dart`) takes a few
+  seconds.
 
 ### Lua
 
-Lua 5.1 to 5.4 and LuaJIT (`.lua`, `.rockspec`, `.luacheckrc`).
+Lua 5.1 to 5.4 and LuaJIT: `.lua`, `.rockspec`, `.luacheckrc`, `.luarc.lua`, and scripts with a `lua` or `luajit`
+shebang.
 
 - **Click**: lexical scopes (locals declared before the use, `local x = x`, `repeat … until`), parameters, loop
   variables, `local function` in its own body, `goto` labels, globals across files; `require("a.b")` → `a/b.lua` or
-  `a/b/init.lua` under the project root, `lua/`, `src/`; `dofile` / `loadfile` → the file.
+  `a/b/init.lua` under the project root, its `lua/`, `src/` and `lib/`, or a folder between the file and the root, with
+  its `lua/`; `dofile` / `loadfile` → the file.
 - **Table fields**: followed through locals, `require` + `return M`, `M.f = …` / `function M.f()` /
   `function M:f()`, `self` in methods, `setmetatable(t, M)` with `__index`, and function returns (`Dog.new()` →
   `d:bark()`). The first definition is the target. A local or a parameter of unknown value owns the fields assigned
@@ -303,6 +320,9 @@ Lua 5.1 to 5.4 and LuaJIT (`.lua`, `.rockspec`, `.luacheckrc`).
 
 ### Shell
 
+sh, bash and zsh: `.sh`, `.bash`, `.zsh`, `.ksh`, `.command`, and dotfiles such as `.bashrc`, `.zshrc` and `.envrc`. A
+script without extension is recognised by its `#!` line (interpreter matched as a whole word).
+
 **Scripts inside other files** are read as Shell too (colored, variables and functions navigable, syntax errors
 reported): the `run: |` of a workflow, the shell form of `RUN` / `CMD` / `ENTRYPOINT` in a Dockerfile, the recipes of
 a Makefile and of a justfile, the `run` of a mise task (`[tasks.x]` in `mise.toml`, any table of a `tasks.toml`),
@@ -315,12 +335,11 @@ without what is not shell: the indentation of a YAML block, the tab and the `@` 
 text: a step with another `shell:`, a just recipe with another `#!` interpreter, the exec form `["a", "b"]`, a
 one-line `run:` of YAML.
 
-sh, bash and zsh. A script without extension is recognised by its `#!` line (interpreter matched as a whole word).
-
 - **Click**: functions, `$VAR` / `${VAR}` / `$(( VAR ))` / `$[ VAR ]` → assignment, `local`, `read`, `for`,
   `(( x = … ))`, `for ((i=0; …))`, `let x=…`, `mapfile` / `readarray NAME`, `printf -v NAME`, `${NAME:=default}`,
   later assignments → the first; `source` / `.` files and what they define (relative, `$(dirname "$0")/…`, `~/…`).
-- **Highlighting**: heredocs (the `$NAME` / `${NAME}` of an unquoted one colored as variables), `$( )`, `${ }`, `$(( ))`.
+- **Highlighting**: heredocs (the `$NAME` / `${NAME}` of an unquoted one colored as variables), `$( )`, `${ }`,
+  `$(( ))`.
 - **Limits**: variables are resolved statically (first assignment of the script, `local` of the enclosing function,
   sourced scripts); environment variables and external commands are left unresolved. Most syntax errors inside `[[ … ]]`
   and `(( … ))` are not reported.
@@ -331,11 +350,12 @@ sh, bash and zsh. A script without extension is recognised by its `#!` line (int
 
 - **Click**: a command word → `function name`; `$x` → its first `set x` / `for x in` / `read x` / `function -a x`
   (later writes refer to the first); `source file` → the file (`~/…` included).
-- **Scopes**: a variable written with `set -l`, a function argument or a `for` variable inside a function belongs to that
-  function. Functions and global variables are looked up in the file, the files it sources, `functions/name.fish`
+- **Scopes**: a variable written with `set -l`, a function argument or a `for` variable inside a function belongs to
+  that function. Functions and global variables are looked up in the file, the files it sources, a file `name.fish`
   anywhere in the project (autoloading), then every fish file of the project.
-- **Limits**: no command substitution or block structure beyond `function … end`; `source` paths built from variables
-  are not followed; universal variables and the functions of `~/.config/fish` outside the project are unresolved.
+- **Limits**: the blocks inside a function (`if`, `for`…) have no scope of their own; `source` paths built from
+  variables are not followed; universal variables and the functions of `~/.config/fish` outside the project are
+  unresolved.
 
 ### Rego
 
@@ -361,8 +381,8 @@ sh, bash and zsh. A script without extension is recognised by its `#!` line (int
   a code span naming a file (`` `docs/setup.md` ``, `` `MdLexer.kt` `` when only one project file bears that name);
   `<img src>` and `<a href>` of inline HTML. A link text may wrap over the lines of a paragraph. Headers are `#` ones
   and setext ones (`Title` over `===` or `---`); a fence inside a block quote is a code block.
-- **Rename**: headers (their anchors follow), linked files (links follow), link labels. Find Usages of a header finds the
-  links to its anchor.
+- **Rename**: headers (their anchors follow), linked files (links follow), link labels. Find Usages of a header finds
+  the links to its anchor.
 - **Preview**: Markdown files open as editor + preview (the editor toolbar switches to editor only or preview only),
   updated as you type. GitHub-flavoured Markdown (tables, task lists, strikethrough, autolinks) through JetBrains'
   intellij-markdown, which ships with the IDE; YAML front matter shown as a block; code blocks colored like the editor;
@@ -376,11 +396,11 @@ sh, bash and zsh. A script without extension is recognised by its `#!` line (int
   Ctrl/Cmd `+` / `-` / `0` (reset); from 50% to 400%, text and diagrams together, kept for every preview and the next
   sessions.
 - **Mermaid in the preview**: a ` ```mermaid ` block is drawn as a picture by the plugin itself (Java2D, no JavaScript
-  engine): flowcharts (`graph` / `flowchart`), sequence, state, class and entity-relationship diagrams, pies. The
-  layout is plain: nodes in ranks, straight links, labels next to the node they reach; subgraphs, styles and
-  activations are ignored; diagrams are shown at 140% of the text scale, and a wide one scrolls sideways. Any other type (gantt, C4, mindmap…) stays a
-  code block, as does a diagram too large to draw (more than 300 nodes or actors, 500 sequence steps or 100 slices, or
-  an image over 16 million pixels). Diagrams stay in memory; no file is written.
+  engine): flowcharts (`graph` / `flowchart`), sequence, state, class and entity-relationship diagrams, pies. The layout
+  is plain: nodes in ranks, straight links, labels next to the node they reach; subgraphs, styles and activations are
+  ignored; diagrams are shown at 140% of the text scale, and a wide one scrolls sideways. Any other type (gantt, C4,
+  mindmap…) stays a code block, as does a diagram too large to draw (more than 300 nodes or actors, 500 sequence steps
+  or 100 slices, or an image over 16 million pixels). Diagrams stay in memory; no file is written.
 - **Limits**: in the editor, indented code blocks are plain text, and a `---` line right under a paragraph line is a
   level-2 header, as on GitHub. In the
   preview: remote images are not downloaded and SVG images are not drawn (both become links), a local image shows as
@@ -444,18 +464,18 @@ An inline `template: \`…\`` of a `@Component` is read the same way, the rest o
   as Jinja.
 - **Colors**: tags, statements, strings, numbers, filters; the text around the tags is colored as the format the
   template generates, from the name under the template extension (`release.yml.j2` is YAML).
-- **Click**: a block name (`block x`, `endblock x`) → the same block of the nearest template it `extends`;
-  `m.name` after `import "m.j2" as m` → the macro or `set` of that file; `with a = 1` variables and `call(item)`
-  parameters, up to `endwith` / `endcall`. The content of `raw … endraw` is text. A tag ends outside its strings and
-  balanced brackets.
 - **Click**: a name → its first `set`, its loop variable (`for x in`), its macro parameter or its `macro`; a name
   brought by `from "x" import name` → the macro in that file; `include`, `import`, `from`, `extends` → the template,
   beside the file or the nearest one whose path ends like the name. Loop variables and parameters belong to their block,
   a `set` inside a macro to that macro.
+- **Click, in other places**: a block name (`block x`, `endblock x`) → the same block of the nearest template it
+  `extends`; `m.name` after `import "m.j2" as m` → the macro or `set` of that file; `with a = 1` variables and
+  `call(item)` parameters, up to `endwith` / `endcall`. The content of `raw … endraw` is text. A tag ends outside its
+  strings and balanced brackets.
 - **Rename**: variables, parameters, macros (with their imports).
-- **Limits**: names given by the rendering code (the context, globals, custom filters) have no target; attributes
-  (`img.input`), `block` names and `namespace` fields are not followed; a string holding a tag delimiter ends the tag
-  early.
+- **Limits**: names given by the rendering code (the context, globals, custom filters) have no target; the attributes of
+  a variable (`img.input`) and `namespace` fields are not followed; a string of more than 4 096 characters that holds a
+  tag delimiter ends the tag early.
 
 ## Diagrams
 
@@ -472,7 +492,7 @@ a Markdown file are drawn in the [Markdown preview](#markdown).
   `class: x` and `class: [x; y]` → the class of that name in a `classes` block; `${x}` → the variable of a `vars`
   block; `...@common/c4` and `@file` → the file (`.d2` optional). Classes, variables and shapes are shared with the
   imported files, followed through their own imports.
-- **Rename**: shapes, classes and variables, with their uses in the importing files.
+- **Rename**: shapes, classes and variables, with their uses in the importing files; an imported file, with its imports.
 - **Limits**: globs (`*`, `**`) and filters (`&`) name nothing; a shape first named in two files has two targets;
   `layers`, `scenarios` and `steps` are read as containers.
 
@@ -495,8 +515,8 @@ a Markdown file are drawn in the [Markdown preview](#markdown).
 `.proto` (proto2, proto3, editions), with structural highlighting: messages, enums, fields, services, options.
 
 - **Click**: protoc's rules: names are package-qualified (`acme.common.Id`, `common.Id` from a sibling package, absolute
-  `.acme.common.Id`), searched from the innermost scope outwards (nested `Outer.Inner`), across the files reached through
-  `import` / `import public`. Covers fields, `map<K, V>`, `rpc` request/response, `extend` and custom option
+  `.acme.common.Id`), searched from the innermost scope outwards (nested `Outer.Inner`), across the files reached
+  through `import` / `import public`. Covers fields, `map<K, V>`, `rpc` request/response, `extend` and custom option
   `(acme.secret)` names, package segments; `import "x.proto"` → file (folders up to the content root).
 - **Dependencies**: Google's well-known types (`google/protobuf/*.proto`) are bundled.
 
@@ -516,48 +536,6 @@ a Markdown file are drawn in the [Markdown preview](#markdown).
 - **Limits**: variables kept by the application (global, secrets typed in the UI) have no target;
   the scripts and the JSON bodies are colored lightly, not resolved.
 
-### GitHub Actions
-
-Workflows and composite actions: any YAML file with a top-level `jobs:` or `runs:`.
-
-- **Click**, inside `${{ … }}` and in `if:` conditions (with or without the braces):
-  `needs.job` and `jobs.job` → the job, `….outputs.name` → the output of that job; `steps.id` → the step with that
-  `id:`, `….outputs.name` → the `name=… >> $GITHUB_OUTPUT` of its script; `inputs.name` and
-  `github.event.inputs.name` → the `workflow_call` / `workflow_dispatch` input (or the input of an action);
-  `env.NAME` → the `env:` of the step, then of the job, then of the workflow; `matrix.key` → the matrix of the job;
-  `secrets.name` → the `workflow_call` secret.
-- `needs: a`, `needs: [a, b]` and its list form → the jobs.
-- **Local workflows and actions**: `uses: ./.github/workflows/_x.yml` → the file, `uses: ./.github/actions/x` → its
-  `action.yml`. The keys under `with:` and `secrets:` of such a job or step lead to the inputs and secrets that file
-  declares, and `needs.job.outputs.name` to the outputs of the workflow the job calls.
-- **Scripts**: the body of a `run: |` is [Shell](#shell); a `${{ … }}` in it counts as a plain word, as GitHub
-  replaces it before the shell runs.
-- **Rename / Usages**: a renamed job, step id, input, output or `env` key renames its uses; a renamed workflow file
-  renames its `uses:`.
-- **Limits**: what the repository does not hold stays unresolved: repository secrets and variables (`secrets.X`,
-  `vars.X`), outputs and inputs of remote actions and workflows (`owner/repo/…@v1`), `github.*` and `runner.*`.
-  `needs['job']` and `fromJSON(…)` paths are not read. Expressions are not colored.
-
-### Serverless and CloudFormation
-
-In any YAML file that uses their forms.
-
-- **Serverless variables**: each segment of `${self:a.b.c}` → the key of that level in the service file. The path is
-  followed through a value written `${file(…)}`, through a list of included files (`functions.0.hello`), and through a
-  path holding a variable (`env.${self:custom.stage}.yml` stands for every `env.*.yml`, one target per file).
-  `${file(./x.yml)}` → the file, `${file(./x.yml):a.b}` → its keys; `${param:x}` → the parameter of each stage.
-- **The service file** of an included file is the `serverless.yml` above it, or in a folder beside one of its parents
-  (`middleware/serverless.yml` including `deploy/serverless/…`): `self:` is read there.
-- **CloudFormation**: `!Ref X` and `Ref: X` → the resource or the parameter; `!GetAtt X.Arn`, `Fn::GetAtt`,
-  `DependsOn` → the resource; `${X}` and `${X.Attr}` in a `!Sub` → the resource or the parameter; `Condition: X` and
-  `!If [X, …]` → the condition; `!FindInMap [X, …]` → the mapping. Looked up in the file, in the service and in the
-  files the service includes, under `Resources:` at the top or under `resources:`.
-- **Resources Serverless makes itself**: `HelloLambdaFunction` and `HelloLogGroup` → the function `hello`,
-  `XLambdaLayer` → the layer `x`.
-- **Rename / Usages**: a renamed key, resource or condition renames its references.
-- **Limits**: what the files do not hold stays unresolved: `${opt:…}`, `${env:…}`, `${ssm:…}`, `${cf:…}`, a
-  `${param:…}` given on the command line, resources made by plugins, `AWS::` pseudo parameters. JSON templates are not read.
-
 ### OpenAPI, AsyncAPI, JSON Schema
 
 OpenAPI v1 (Swagger 1.2), v2 (Swagger 2.0) and v3.x, in YAML and JSON files: everything that uses `$ref`.
@@ -568,19 +546,6 @@ OpenAPI v1 (Swagger 1.2), v2 (Swagger 2.0) and v3.x, in YAML and JSON files: eve
   `models.Pet`.
 - **Rename / Usages**: renaming a key updates the `$ref`s of every file, YAML and JSON.
 - JSON files stay with IntelliJ's JSON plugin; Lite adds the `$ref` navigation to them.
-
-### IntelliJ plugin descriptors
-
-An XML file whose root is `<idea-plugin>` (`plugin.xml` and the files it includes), with the XML and HTML plugin.
-
-- **Click**: a class written in full (`implementationClass="me.x.Foo"`, `serviceImplementation`, `class`, `topic`…)
-  → its declaration among the project's sources, in any language: the files holding the name (word index) whose
-  `package` matches and which declare it (`class`, `object`, `interface`…), several classes per file included;
-  `me.x.Outer$Inner` → the nested class. `xi:include href="/META-INF/lite-rust.xml"` and `depends config-file="…"`
-  → the descriptor, by path from the file or among the project's `META-INF` folders.
-- **Rename / Usages**: Find Usages of a class lists the descriptors naming it; renaming it rewrites the last name only.
-- **Limits**: platform and library classes have no target (only the project's sources are read); no link outside a
-  descriptor. The Java plugin links a full name to a Java class in any XML file itself; Lite adds Kotlin and the rest.
 
 ## Specifications
 
@@ -621,7 +586,8 @@ An XML file whose root is `<idea-plugin>` (`plugin.xml` and the files it include
 `.bnf`: the parser grammars of Grammar-Kit.
 
 - **Colors**: rule names where they are defined, modifiers (`private`, `external`, `meta`, `left`, `inner`, `upper`,
-  `fake`), `::=`, attribute keys and token names (`pin`, `recoverWhile`, `LBRACE`), `<<` `>>`, strings, numbers, comments.
+  `fake`), `::=`, attribute keys and token names (`pin`, `recoverWhile`, `LBRACE`), `<<` `>>`, strings, numbers,
+  comments.
 - **Click**: a rule → its `Name ::=` line, also inside `<<meta_rule Arg>>` and in a quoted attribute value
   (`recoverWhile="Item_recover"`, `extends(".*Expr")="Expr"`); a token name → its line in `tokens=[…]`; a quoted token
   text (`'{'`, `'class'`) → the token that spells it.
@@ -661,13 +627,13 @@ Click, rename and Find Usages only where names point to each other.
 
 | Format | Files | Click |
 |---|---|---|
-| YAML | `.yaml`, `.yml` | `*alias` → `&anchor`; `pubspec.yaml` paths (see [Dart](#dart)); [`$ref`](#openapi-asyncapi-json-schema); [GitHub Actions](#github-actions) names; [Serverless and CloudFormation](#serverless-and-cloudformation) references. The body of a block scalar (`run: \|`) is plain text; anchors, aliases, quotes, numbers and constants only count at the start of a value |
+| YAML | `.yaml`, `.yml` | `*alias` → `&anchor`; `pubspec.yaml` paths (see [Dart](#dart)); [`$ref`](#openapi-asyncapi-json-schema); [GitHub Actions](#github-actions) names; [Serverless and CloudFormation](#serverless-and-cloudformation) references. The body of a block scalar is plain text, except the one of `run: \|`, which is [Shell](#shell); anchors, aliases, quotes, numbers and constants only count at the start of a value |
 | HOCON | `.hocon`, `.conf` | each segment of `${a.b.c}` → the key of that level (nested blocks, dotted keys): the file, its includes, then every HOCON file of the project; `include "x"`, `include classpath("x")` → file (`.conf` optional); `a."b.c"` is a two-level path |
 | Dotenv | `.env`, `.env.*` | `${VAR}` / `$VAR` → `VAR=` (keys may hold `-`; ` # comment` after a value) |
 | Properties | `.properties` | `${key}`, `${key:default}` → `key=` in the file or a `.properties` file beside it; `=`, `:` or blank separators, `#`/`!` comments, values continued by a trailing `\` |
 | Dockerfile | `Dockerfile`, `Dockerfile.*`, `*.dockerfile`, `Containerfile`, `*.containerfile` | `$VAR` → `ARG`/`ENV`, `COPY --from=build` / `FROM build` → `FROM … AS build` |
 | HCL: Terraform, Terragrunt | `.tf`, `.tfvars`, `.hcl` | see [Terraform and Terragrunt](#terraform-and-terragrunt) |
-| CSS, SCSS, Sass | `.css`, `.scss`, `.sass` (indented syntax) | `var(--x)` → `--x:` (any stylesheet of the project), `$x`, `@include`/`+mixin` → `@mixin`/`=mixin`, `@import`/`@use`/`url()` → file (partials `_x.scss`/`_x.sass`; a renamed file keeps the form of its paths: `@use "x"` has no `_` and no extension) |
+| CSS, SCSS, Sass | `.css`, `.scss`, `.sass` (indented syntax) | `var(--x)` → `--x:` (any stylesheet of the project), `$x`, `@include`/`+mixin` → `@mixin`/`=mixin`, a call → its `@function`, `@import`/`@use`/`url()` → file (partials `_x.scss`/`_x.sass`; a renamed file keeps the form of its paths: `@use "x"` has no `_` and no extension) |
 | CODEOWNERS | `CODEOWNERS` | literal patterns (`/deploy/`, `src/main.rs`) → the file or folder, from the repository root (the file may sit in `.github/`, `.gitlab/` or `docs/`) |
 | Ignore files | `.gitignore`, `.dockerignore`, `.npmignore`, `.helmignore`, `.prettierignore`, `.gitattributes`… | literal patterns (`/build/`, `config.local.json`) → the file or folder |
 | TOML | `.toml`, `Cargo.lock`, `uv.lock`, `poetry.lock`, `Pipfile` | see [Cargo.toml and version catalogs](#cargotoml-and-version-catalogs); the `run` of a mise task is [Shell](#shell); any other TOML file: — |
@@ -676,32 +642,110 @@ Click, rename and Find Usages only where names point to each other.
 | JSON5 | `.json5` | — |
 | ARB (Flutter messages) | `.arb` | `@key` → its message; rename in every locale; see [Dart](#dart) |
 | SQL | `.sql` | — (would need the database schema) |
-| CSV, TSV | `.csv`, `.tsv` | — (one color per column, delimiter guessed). Opens as editor + table: the first line names the columns, a click on a header sorts, quoted cells are unquoted, updated as you type; read-only, the first 20 000 lines and 1 000 columns (fewer lines past 2 million cells) |
-| Log | `.log`, `*.log.*` | Each line takes the color of the first level it names (`ERROR`, `level=warn`, `"level":"info"`, `[debug]`, `error:`; the console colors of the IDE); the lines of a stack trace keep the level of their event. Click: JVM frames (`at com.foo.Bar.run(Bar.kt:42)`, the package choosing among files of that name), Python frames (`File "app.py", line 3`), and any `path:line`, `path:line:col` or `path(line,col)` (Rust, Node, compilers) → that line. A path is tried as written, from the folders above the log, then against the files of the project of that name (a log written on another machine still leads home). No filters, no folding of events, no custom formats; disable Ideolog for `.log` to be read by Lite |
+| CSV, TSV | `.csv`, `.tsv` | see [CSV and TSV](#csv-and-tsv) |
+| Log | `.log`, `*.log.*` | see [Log files](#log-files) |
 
 ### Cargo.toml and version catalogs
 
 - **`Cargo.toml`**: a dependency written `x = { workspace = true }`, `x.workspace = true` or `[dependencies.x]` with
   `workspace = true` → `x` under `[workspace.dependencies]` of the workspace root (the nearest `Cargo.toml` above with a
-  `[workspace]` table); `version.workspace = true` under `[package]` → the key of `[workspace.package]`. In `[features]`,
-  `"a"` → the feature, else the optional dependency; `"dep:a"`, `"a/f"` and `"a?/f"` → the dependency `a`.
+  `[workspace]` table); `version.workspace = true` under `[package]` → the key of `[workspace.package]`. In
+  `[features]`, `"a"` → the feature, else the optional dependency; `"dep:a"`, `"a/f"` and `"a?/f"` → the dependency `a`.
   `path = "…"` (dependencies, `[lib]`, `[[bin]]`), `build`, `readme`, `license-file` and the literal `members` of a
   workspace → the file or folder.
-- **Version catalog** (`*.versions.toml`): `version.ref = "x"` and `version = { ref = "x" }` → `x` under `[versions]`; the
-  items of a `[bundles]` list → the library. From a build script, see [Kotlin](#kotlin).
-- **Rename / Usages**: a renamed workspace dependency, feature or version renames its uses, in the crates of the workspace too.
+- **Version catalog** (`*.versions.toml`): `version.ref = "x"` and `version = { ref = "x" }` → `x` under `[versions]`;
+  the items of a `[bundles]` list → the library. From a build script, see [Kotlin](#kotlin).
+- **Rename / Usages**: a renamed workspace dependency, feature or version renames its uses, in the crates of the
+  workspace too.
 - **Limits**: features of another crate (`features = ["derive"]`, the `f` of `"a/f"`), glob members (`crates/*`),
   `[patch]` and `[lints]` tables, a catalog declared in `settings.gradle(.kts)` under another name or path.
+
+### CSV and TSV
+
+`.csv`, `.tsv`. The delimiter is guessed.
+
+- **Colors**: one color for each column.
+- **Table preview**: the file opens as editor + table, updated as you type. The first line names the columns, and a
+  click on a header sorts. Quoted cells are unquoted.
+- **Limits**: the table is read-only. It shows the first 20 000 lines and 1 000 columns, and fewer lines past 2 million
+  cells.
+
+### GitHub Actions
+
+Workflows and composite actions: any YAML file with a top-level `jobs:` or `runs:`.
+
+- **Click**, inside `${{ … }}` and in `if:` conditions (with or without the braces):
+  `needs.job` and `jobs.job` → the job, `….outputs.name` → the output of that job; `steps.id` → the step with that
+  `id:`, `….outputs.name` → the `name=… >> $GITHUB_OUTPUT` of its script; `inputs.name` and
+  `github.event.inputs.name` → the `workflow_call` / `workflow_dispatch` input (or the input of an action);
+  `env.NAME` → the `env:` of the step, then of the job, then of the workflow; `matrix.key` → the matrix of the job;
+  `secrets.name` → the `workflow_call` secret.
+- `needs: a`, `needs: [a, b]` and its list form → the jobs.
+- **Local workflows and actions**: `uses: ./.github/workflows/_x.yml` → the file, `uses: ./.github/actions/x` → its
+  `action.yml`. The keys under `with:` and `secrets:` of such a job or step lead to the inputs and secrets that file
+  declares, and `needs.job.outputs.name` to the outputs of the workflow the job calls.
+- **Scripts**: the body of a `run: |` is [Shell](#shell), unless its step has another `shell:`; a `${{ … }}` in it
+  counts as a plain word, as GitHub replaces it before the shell runs.
+- **Rename / Usages**: a renamed job, step id, input, output or `env` key renames its uses; a renamed workflow file
+  renames its `uses:`.
+- **Limits**: what the repository does not hold stays unresolved: repository secrets and variables (`secrets.X`,
+  `vars.X`), outputs and inputs of remote actions and workflows (`owner/repo/…@v1`), `github.*` and `runner.*`.
+  `needs['job']` and `fromJSON(…)` paths are not read. Expressions are not colored, except the names in a `run:` script.
+
+### IntelliJ plugin descriptors
+
+An XML file whose root is `<idea-plugin>` (`plugin.xml` and the files it includes), with the XML and HTML plugin.
+
+- **Click**: a class written in full (`implementationClass="me.x.Foo"`, `serviceImplementation`, `class`, `topic`…)
+  → its declaration among the project's sources, in any language: the files holding the name (word index) whose
+  `package` matches and which declare it (`class`, `object`, `interface`…), several classes per file included;
+  `me.x.Outer$Inner` → the nested class. `xi:include href="/META-INF/lite-rust.xml"` and `depends config-file="…"`
+  → the descriptor, by path from the file or among the project's `META-INF` folders.
+- **Rename / Usages**: Find Usages of a class lists the descriptors naming it; renaming it rewrites the last name only.
+- **Limits**: platform and library classes have no target (only the project's sources are read); no link outside a
+  descriptor. The Java plugin links a full name to a Java class in any XML file itself; Lite adds Kotlin and the rest.
+
+### Log files
+
+`.log`, `*.log.*`. Disable Ideolog, so that Lite reads `.log`.
+
+- **Colors**: each line takes the color of the first level it names (`ERROR`, `level=warn`, `"level":"info"`, `[debug]`,
+  `error:`), from the console colors of the IDE. The lines of a stack trace keep the level of their event.
+- **Click**: JVM frames (`at com.foo.Bar.run(Bar.kt:42)`, the package choosing among files of that name), Python frames
+  (`File "app.py", line 3`), and any `path:line`, `path:line:col` or `path(line,col)` (Rust, Node, compilers) → that
+  line. A path is tried as written, from the folders above the log, then against the files of the project of that name:
+  a log written on another machine still leads home.
+- **Limits**: no filters, no folding of events, no custom formats.
+
+### Serverless and CloudFormation
+
+In any YAML file that uses their forms.
+
+- **Serverless variables**: each segment of `${self:a.b.c}` → the key of that level in the service file. The path is
+  followed through a value written `${file(…)}`, through a list of included files (`functions.0.hello`), and through a
+  path holding a variable (`env.${self:custom.stage}.yml` stands for every `env.*.yml`, one target per file).
+  `${file(./x.yml)}` → the file, `${file(./x.yml):a.b}` → its keys; `${param:x}` → the parameter of each stage.
+- **The service file** of an included file is the `serverless.yml` above it, or in a folder beside one of its parents
+  (`middleware/serverless.yml` including `deploy/serverless/…`): `self:` is read there.
+- **CloudFormation**: `!Ref X` and `Ref: X` → the resource or the parameter; `!GetAtt X.Arn`, `Fn::GetAtt`,
+  `DependsOn` → the resource; `${X}` and `${X.Attr}` in a `!Sub` → the resource or the parameter; `Condition: X` and
+  `!If [X, …]` → the condition; `!FindInMap [X, …]` → the mapping. Looked up in the file, in the service and in the
+  files the service includes, under `Resources:` at the top or under `resources:`.
+- **Resources Serverless makes itself**: `HelloLambdaFunction` and `HelloLogGroup` → the function `hello`,
+  `XLambdaLayer` → the layer `x`.
+- **Rename / Usages**: a renamed key, resource or condition renames its references.
+- **Limits**: what the files do not hold stays unresolved: `${opt:…}`, `${env:…}`, `${ssm:…}`, `${cf:…}`, a `${param:…}`
+  given on the command line, resources made by plugins, `AWS::` pseudo parameters. JSON templates are not read.
 
 ### Terraform and Terragrunt
 
 A Terraform module is a folder: its `.tf`/`.tfvars` files share their names. A Terragrunt `.hcl` file stands alone.
 
-- **Click, inside a module**: `var.`, `local.`, `module.`, `data.t.n`, `t.n` (resources), `dependency.`, `include.` → their
-  block or `locals` key; `.tfvars` keys → `variable`; `local.x.a.b` → the key of the object the local holds,
-  `var.x.a` → the key in the variable's `type = object({…})`, else in its `default`; the variables of
-  `[for s in …]` / `{for k, v in …}` and the iterator of a `dynamic` block; `provider = aws.west` → `alias = "west"`
-  of `provider "aws"`; `ephemeral.t.n`.
+- **Click, inside a module**: `var.`, `local.`, `module.`, `data.t.n`, `t.n` (resources), `dependency.`, `include.` →
+  their block or `locals` key; `.tfvars` keys → `variable`; `local.x.a.b` → the key of the object the local holds,
+  `var.x.a` → the key in the variable's `type = object({…})`, else in its `default`; the variables of `[for s in …]` /
+  `{for k, v in …}` and the iterator of a `dynamic` block; `provider = aws.west` and `providers = { aws = aws.west }` →
+  `alias = "west"` of `provider "aws"`; `ephemeral.t.n`.
 - **Click, across modules**: `module.x.out` → the `output` of the module's folder; the arguments of a `module` block →
   the `variable` they set; the keys of Terragrunt `inputs = { … }` → the variables of the stack named by
   `terraform { source }` (of the file, or of a file it includes); `dependency.x.outputs.out` → the output of the stack

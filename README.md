@@ -1,40 +1,21 @@
 # Lite
 
-Minimal native language support for IntelliJ IDEA 2026.3+ (build 262+). No LSP: everything runs inside
-the IDE, with only `cargo metadata` / `rustc --print sysroot` (Rust, in a trusted project) and the system's
-`python3 -I -c sysconfig` (Python) run once per project. Kotlin and TypeScript/JavaScript read their build files
-directly.
+Light support of about 50 languages and formats for IntelliJ IDEA 2026.3 and later: Rust, Kotlin, Python, TypeScript and
+JavaScript, Dart, Scala, Groovy, Markdown, YAML and more.
 
-## Why
+An agent writes the code, and the IDE is where you read it. So Lite does only what reading needs:
 
-Code is written by an agent (Claude Code); the IDE is where it is **read and checked**. So the plugin only does what
-reading needs: highlighting, Ctrl/Cmd+Click (with enough type inference to follow `a.b().c`), Find Usages and rename.
-Everything that helps *typing* code (completion, auto-import, optimize imports, inspections, formatting) is left out on
-purpose: an agent writes imports itself, and the compiler/linter reports the rest. Less code runs while the editor is
-open, and there is less to maintain.
+- colors, with rainbow brackets;
+- Ctrl/Cmd+Click, with the types that `a.b().c` needs;
+- Find Usages, rename and Go to Implementation.
 
-## Languages
-
-Lite supports about 50 languages and formats: Rust, Kotlin, Python,
-TypeScript and JavaScript, Dart, Scala, Groovy, Markdown, YAML and more. Each
-one has highlighting, and most have Ctrl/Cmd+Click, Find Usages and rename.
-The table and the limits of each language are in `doc/languages.md`.
-
-## Install
-
-1. Settings → Plugins → ⚙ → *Manage Plugin Repositories…* → add
-   `https://github.com/kevin-lot/lite-lsp/releases/latest/download/updatePlugins.xml`, then install *Lite* from the
-   *Marketplace* tab. The IDE then offers each new release as an update; installing one restarts the IDE (Lite is not
-   reloaded in place: the element types of an unloaded plugin are never freed, and a few reloads fill their registry). Without it: `./gradlew buildPlugin` →
-   *Install Plugin from Disk…* → `build/distributions/lite-<version>.zip`.
-2. Disable the plugins in the *Replaces* column of the table of languages (`doc/languages.md`): they register
-   the same file extensions.
-3. Rust std navigation: `rustup component add rust-src`.
+There is no completion, no inspection and no formatting. There is no language server: Lite runs inside the IDE, and
+one plugin replaces the official plugins of these languages.
 
 ## Docs
 
-The docs are listed in [doc/DOC.md](doc/DOC.md).
+How to install Lite, and what it does for each language: [doc/DOC.md](doc/DOC.md).
 
 ## License
 
-[Apache License 2.0](LICENSE). Imported code keeps its own license: see [NOTICE](NOTICE) and "Upstream code" in `design/architecture.md`.
+[Apache License 2.0](LICENSE). The [NOTICE](NOTICE) lists the code that comes from other projects.

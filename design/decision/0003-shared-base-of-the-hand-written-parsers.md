@@ -4,12 +4,13 @@
 
 ## Context
 
-TypeScript, QML, Scala, Markdown, the formats and cron had a lexer or a parser written for Lite. Each one had its own copy
-of the same code: the buffer and the position, the lookahead, the line breaks, the soft keywords, the limit of the recursion.
+TypeScript, QML, Scala, Markdown, the formats and cron had a lexer or a parser written for Lite. Each one had its own
+copy of the same code: the buffer and the position, the lookahead, the line breaks, the soft keywords, the limit of the
+recursion.
 
-Python had the lexer and the parser of intellij-community: 10 900 lines of Java, for a module with 1 600 lines of its own.
-Lite reads declarations, scopes, imports and expressions. It does not use the inspections, the language levels or the
-error messages that this parser is made for.
+Python had the lexer and the parser of intellij-community: 10 900 lines of Java, for a module with 1 600 lines of its
+own. Lite reads declarations, scopes, imports and expressions. It does not use the inspections, the language levels or
+the error messages that this parser is made for.
 
 ## Decision
 
@@ -17,7 +18,8 @@ error messages that this parser is made for.
 
 `core` has two abstract classes:
 
-- `LiteLexer`: a language writes `next()`. A lexer with more state than its position also writes `stateHere()` and `reset()`.
+- `LiteLexer`: a language writes `next()`. A lexer with more state than its position also writes `stateHere()` and
+  `reset()`.
 - `LiteParser`: a language writes `file()`. The base gives the cursor, the linear lookahead, the line breaks, the soft
   keywords, the lists, the loops that always end, and the limit of the recursion.
 

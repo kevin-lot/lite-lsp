@@ -8,18 +8,20 @@ Replaces the Rainbow Brackets plugin for these files. There is no settings page 
 
 ## File icons
 
-Each file type of Lite has an icon in the Project view, so that the names stay aligned. A format takes the icon of
-IntelliJ for its kind of file when there is one (YAML, TOML, JSON, CSS, SQL, Docker, Terraform, `.gitignore`), else the
-icon of a text file.
+Each file type of Lite has an icon in the Project view, so that the names stay aligned. The languages have their own
+icon: Dart, Groovy, Kotlin, Lua, Markdown, Python, QML, Rust, Scala, Shell, TypeScript and JavaScript. A format takes
+the icon of IntelliJ for its kind of file when there is one (YAML, TOML, JSON, CSS, SQL, Docker, Terraform,
+`.gitignore`), else the icon of a text file.
 
 ## Project files and libraries
 
 Lite reads the manifests and configs of a project (`package.json`, `pyvenv.cfg`, Gradle scripts and catalogs,
-`buf.yaml`, `pubspec.yaml`, `package_config.json`, `.terraform/modules/modules.json`) up to 8 MB each, and runs no file of an untrusted project. A symbolic link of a project never makes a folder outside it a
-library root: a venv's `site-packages` stays inside the venv, and a package of `node_modules` that links out of the
-project must have the dependency's name in its `package.json` (`npm link`). A rename never changes a library member (a venv, `node_modules`, a jar):
-renaming an override of a library method renames the project's own chain only, and a rename that starts on a library
-member does not start. No rename changes a file out of the project either: a link to `~/.bashrc` or
+`buf.yaml`, `pubspec.yaml`, `package_config.json`, `.terraform/modules/modules.json`) up to 8 MB each, and runs no file
+of an untrusted project. A symbolic link of a project never makes a folder outside it a library root: a venv's
+`site-packages` stays inside the venv, and a package of `node_modules` that links out of the project must have the
+dependency's name in its `package.json` (`npm link`). A rename never changes a library member (a venv, `node_modules`, a
+jar): renaming an override of a library method renames the project's own chain only, and a rename that starts on a
+library member does not start. No rename changes a file out of the project either: a link to `~/.bashrc` or
 `../other/x.md` leads to the file, but Shift+F6 on it is refused.
 
 When `cargo metadata` fails, Lite writes its error to `idea.log` without the user and password of the addresses it
@@ -37,7 +39,7 @@ after a build).
 |---|---|---|---|
 | `build.gradle(.kts)` | `src/<set>/{java,kotlin,groovy,scala}`, `resources`, folders named in `srcDir(…)`, the package roots of `build/generated` | sets `test…` / `…Test` | `build/` (but `generated`), `.gradle/` |
 | `pom.xml` | the same source sets, the package roots of `target/generated-sources` | `target/generated-test-sources` | `target/` (but those) |
-| `build.sbt` | `src/<set>/{scala,java}`, `resources` | sets `test…` | `target/`, `project/target/`, `project/project/`, `.bsp/`, `.bloop/`, `.metals/` |
+| `build.sbt` | `src/<set>/{scala,java}`, `resources` | sets `test…` / `…Test` | `target/`, `project/target/`, `project/project/`, `.bsp/`, `.bloop/`, `.metals/` |
 | `Cargo.toml` | `src/` | `tests/`, `benches/`, `examples/` | `target/` |
 | `pubspec.yaml` | `lib/`, `bin/` | `test/`, `integration_test/` | `.dart_tool/`, `build/` |
 | `pyproject.toml`, `setup.cfg`, `setup.py` | `src/` | `tests/`, `test/` | the venv (`.venv/`, `venv/` or `env/` with a `pyvenv.cfg`), `.tox/`, `.nox/`, caches, `build/`, `dist/` |

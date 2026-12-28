@@ -163,6 +163,16 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
+    fun `a renamed file renames the patterns that name it`() {
+        val main = myFixture.addFileToProject("src/main.rs", "fn main() {}\n")
+        val ignored = myFixture.addFileToProject(".gitignore", "/src/main.rs\n")
+        val owners = myFixture.addFileToProject("CODEOWNERS", "/src/main.rs @acme/core\n")
+        myFixture.renameElement(main, "app.rs")
+        assertEquals("/src/app.rs\n", ignored.text)
+        assertEquals("/src/app.rs @acme/core\n", owners.text)
+    }
+
+    @Test
     fun `a string of very many escapes does not overflow the regex stack`() {
         val escapes = "\\n".repeat(20_000)
         assertToken(tokens("a.json5", "{ k: \"$escapes\" }\n"), Cat.STRING, "\"$escapes\"")
