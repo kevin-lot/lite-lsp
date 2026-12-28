@@ -6,12 +6,12 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.util.CachedValue
 import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.core.isA
+import me.kevinlot.lite.rust.lexer.RsTokens as T
+import me.kevinlot.lite.rust.parser.RsElementTypes as E
 import me.kevinlot.lite.rust.psi.RS_EXPRS
 import me.kevinlot.lite.rust.psi.RS_PATS
 import me.kevinlot.lite.rust.psi.RS_STMTS
 import me.kevinlot.lite.rust.psi.RS_TYPES
-import me.kevinlot.lite.rust.lexer.RsTokens as T
-import me.kevinlot.lite.rust.parser.RsElementTypes as E
 import me.kevinlot.lite.rust.psi.RsFieldLookup
 import me.kevinlot.lite.rust.psi.RsMethodCall
 import me.kevinlot.lite.rust.psi.RsNamedElement

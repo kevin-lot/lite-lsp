@@ -179,7 +179,7 @@ abstract class RsExpressionParser : RsPatternParser() {
             b.rawLookup(next) == T.ASSIGN -> {
                 advance()
                 advance()
-                asmArgument()
+                nested { asmArgument() }
             }
             else -> {
                 if (!eatWord("sym")) eat(T.kw("const"))
@@ -292,24 +292,28 @@ abstract class RsExpressionParser : RsPatternParser() {
     /** `|a, b: B| -> C { … }` */
     private fun lambda(m: PsiBuilder.Marker) {
         forLifetimes()
-        while (!at(T.OR) && !b.eof()) advance()
+        while (atAny(LAMBDA_KEYWORDS) || atWord("async")) advance()
         val parameters = mark()
-        advance()
-        commaSeparated(
-            T.OR,
-            T.COMMA,
-        ) {
-            val parameter = mark()
-            attributes()
-            pattern()
-            if (eat(T.COLON)) type()
-            parameter.done(E.VALUE_PARAMETER)
+        if (!expect(T.OR, "'|'")) {
+            parameters.drop()
+            m.done(E.EXPR)
+            return
         }
+        commaSeparated(T.OR, T.COMMA) { lambdaParameter() }
         expect(T.OR, "'|'")
         parameters.done(E.VALUE_PARAMETER_LIST)
         returnType()
         expression()
         m.done(E.LAMBDA_EXPR)
+    }
+
+    /** `a` or `a: A` */
+    private fun lambdaParameter() {
+        val m = mark()
+        attributes()
+        pattern()
+        if (eat(T.COLON)) type()
+        m.done(E.VALUE_PARAMETER)
     }
 
     /** `'a: while b { … }`, or another loop or block, in the node at [m]. */

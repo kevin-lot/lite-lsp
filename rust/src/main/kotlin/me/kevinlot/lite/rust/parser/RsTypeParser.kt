@@ -95,7 +95,7 @@ abstract class RsTypeParser : LiteParser(
         if (!at(T.LT)) return
         val m = mark()
         advance()
-        commaSeparated(T.GT, T.COMMA) { genericParameter() }
+        commaSeparated(T.GT, T.COMMA) { nested { genericParameter() } }
         expect(T.GT, "'>'")
         m.done(E.TYPE_PARAMETER_LIST)
     }

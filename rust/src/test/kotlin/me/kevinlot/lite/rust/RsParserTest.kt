@@ -18,6 +18,7 @@ class RsParserTest : BasePlatformTestCase() {
             "fn a( { }",
             "fn a() { let x = ; }",
             "fn a() { x. }",
+            "fn a() { for<'a> x }",
             "fn a() { match x { 1 = 2 } }",
             "struct a { x: , }",
             "enum a { 1 }",

@@ -18,9 +18,9 @@ import me.kevinlot.lite.core.LiteColors
 import me.kevinlot.lite.core.LiteHighlighterFactory
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.rust.lexer.RsLexer
-import me.kevinlot.lite.rust.psi.RS_EXPRS
 import me.kevinlot.lite.rust.lexer.RsTokens as T
 import me.kevinlot.lite.rust.parser.RsElementTypes as E
+import me.kevinlot.lite.rust.psi.RS_EXPRS
 import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.RsPath
 import me.kevinlot.lite.rust.psi.child

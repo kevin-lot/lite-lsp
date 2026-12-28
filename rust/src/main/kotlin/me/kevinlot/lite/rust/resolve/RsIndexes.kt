@@ -11,9 +11,9 @@ import me.kevinlot.lite.core.LiteKeysIndex
 import me.kevinlot.lite.rust.RsFile
 import me.kevinlot.lite.rust.RsFileType
 import me.kevinlot.lite.rust.cargo.CargoProjects
-import me.kevinlot.lite.rust.psi.RS_TYPES
 import me.kevinlot.lite.rust.lexer.RsTokens as T
 import me.kevinlot.lite.rust.parser.RsElementTypes as E
+import me.kevinlot.lite.rust.psi.RS_TYPES
 import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.RsPath
 import me.kevinlot.lite.rust.psi.child

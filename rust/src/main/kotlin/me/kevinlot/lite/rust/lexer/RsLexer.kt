@@ -33,6 +33,13 @@ class RsLexer : LiteLexer() {
 
     override fun stateHere(): Int = if (isAfterDot) AFTER_DOT else 0
 
+    /** `#! [a]` is an attribute. */
+    private fun atShebang(): Boolean {
+        if (pos != 0 || !matches(0, "#!")) return false
+        val next = (2 until end).firstOrNull { !at(it).isWhitespace() } ?: end
+        return at(next) != '['
+    }
+
     private fun blockComment(): IElementType {
         val isInner = matches(pos, "/*!")
         val isOuter = matches(pos, "/**") && ch(3) != '*' && ch(3) != '/'
@@ -133,7 +140,7 @@ class RsLexer : LiteLexer() {
             }
             matches(pos, "//") -> lineComment()
             matches(pos, "/*") -> blockComment()
-            pos == 0 && matches(pos, "#!") && ch(2) != '[' -> lineComment()
+            atShebang() -> lineComment()
             c == '"' -> {
                 string()
                 T.STRING

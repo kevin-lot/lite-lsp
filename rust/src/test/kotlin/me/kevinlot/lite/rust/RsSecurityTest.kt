@@ -78,7 +78,9 @@ class RsSecurityTest : BasePlatformTestCase() {
             "fn a() { ",
             "fn a(b: ",
             "for a in ",
+            "for<'a: ",
             "for<'a> ",
+            "for<T: ",
             "if a { } else ",
             "if let ",
             "impl A { ",
@@ -152,6 +154,12 @@ class RsSecurityTest : BasePlatformTestCase() {
             val code = "fn f() { " + open.repeat(5_000)
             assertEquals(open, code.length, myFixture.configureByText("a.rs", code).textLength)
         }
+    }
+
+    @Test
+    fun `deep names of assembly arguments do not overflow the stack`() {
+        val code = "fn f() { asm!(" + "a = ".repeat(50_000) + "1) }"
+        assertEquals(code.length, myFixture.configureByText("a.rs", code).textLength)
     }
 
     /** Not the chains such as `a.b.c` or `a(b)(c)`: the builder of the platform is slow for them, in all the parsers. */

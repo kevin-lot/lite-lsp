@@ -47,6 +47,13 @@ class RsLexerTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `only the first line can be a shebang`() {
+        assertEquals("LINE_COMMENT<#! /bin/x>", read("#! /bin/x"))
+        assertEquals("# ! [ IDENT<a> ]", read("#! [a]"))
+        assertEquals("IDENT<a> # ! / IDENT<b>", read("a\n#!/b"))
+    }
+
+    @Test
     fun `strings`() {
         assertEquals(
             "STRING<\"a\\\"b\"> STRING<r#\"c\"d\"#> BYTE_STRING<b\"e\"> BYTE_STRING<br#\"f\"#> BYTE_STRING<c\"g\"> IDENT<r#type> "
