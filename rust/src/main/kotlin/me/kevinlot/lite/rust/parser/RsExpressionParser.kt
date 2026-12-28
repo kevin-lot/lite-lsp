@@ -292,7 +292,9 @@ abstract class RsExpressionParser : RsPatternParser() {
     /** `|a, b: B| -> C { … }` */
     private fun lambda(m: PsiBuilder.Marker) {
         forLifetimes()
-        while (atAny(LAMBDA_KEYWORDS) || atWord("async")) advance()
+        while (atAny(LAMBDA_KEYWORDS) || atWord("async")) {
+            if (!eatWord("async")) advance()
+        }
         val parameters = mark()
         if (!expect(T.OR, "'|'")) {
             parameters.drop()
@@ -337,7 +339,9 @@ abstract class RsExpressionParser : RsPatternParser() {
                 m.done(E.EXPR)
             }
             else -> {
-                blockStart()?.let { skipToIndex(it + b.rawTokenIndex()) }
+                val start = blockStart()?.plus(b.rawTokenIndex())
+                if (atWord("async") || atWord("try")) soft()
+                start?.let(::skipToIndex)
                 block()
                 m.done(E.BLOCK_EXPR)
             }
@@ -568,7 +572,7 @@ abstract class RsExpressionParser : RsPatternParser() {
             atPath() -> return pathExpression(m)
             atAny(PREFIXES) -> {
                 advance()
-                if (atWord("raw") && isIn(after(here()), POINTERS)) advance()
+                if (atWord("raw") && isIn(after(here()), POINTERS)) soft()
                 if (atAny(POINTERS)) advance()
                 prefix()
                 m.done(E.UNARY_EXPR)
