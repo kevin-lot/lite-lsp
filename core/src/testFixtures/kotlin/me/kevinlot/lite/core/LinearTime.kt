@@ -1,5 +1,8 @@
 package me.kevinlot.lite.core
 
+import com.intellij.lang.Language
+import com.intellij.openapi.project.Project
+import com.intellij.psi.PsiFileFactory
 import java.lang.management.ManagementFactory
 import org.junit.Assert.assertTrue
 
@@ -32,4 +35,19 @@ fun cpuTime(work: () -> Unit): Long {
     val start = threads.currentThreadCpuTime
     work()
     return (threads.currentThreadCpuTime - start) / 1_000_000
+}
+
+/** The CPU time of this thread to parse [code] as the file [name], in ms. */
+fun parseTime(
+    project: Project,
+    language: Language,
+    name: String,
+    code: String,
+): Long {
+    return cpuTime {
+        val file = PsiFileFactory
+            .getInstance(project)
+            .createFileFromText(name, language, code)
+        file.node.lastChildNode
+    }
 }

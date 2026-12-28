@@ -1,7 +1,6 @@
 package me.kevinlot.lite.rust
 
 import com.intellij.ide.trustedProjects.TrustedProjects
-import com.intellij.psi.PsiFileFactory
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import java.util.Collections
@@ -11,9 +10,9 @@ import java.util.logging.Logger
 import kotlin.io.path.createTempDirectory
 import me.kevinlot.lite.core.EnvironmentKey
 import me.kevinlot.lite.core.LinearTime
-import me.kevinlot.lite.core.cpuTime
 import me.kevinlot.lite.core.loadNow
 import me.kevinlot.lite.core.methodOf
+import me.kevinlot.lite.core.parseTime
 import me.kevinlot.lite.rust.cargo.CargoProjects
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -230,15 +229,7 @@ class RsSecurityTest : BasePlatformTestCase() {
         }
     }
 
-    /** The CPU time of this thread to parse [code], in milliseconds. */
-    private fun parseTime(code: String): Long {
-        return cpuTime {
-            val file = PsiFileFactory
-                .getInstance(project)
-                .createFileFromText("a.rs", RsLanguage, code)
-            file.node.lastChildNode
-        }
-    }
+    private fun parseTime(code: String): Long = parseTime(project, RsLanguage, "a.rs", code)
 
     /** Gives back the [value] that the system property [key] had before the test (null: none). */
     private fun restore(

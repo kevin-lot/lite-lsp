@@ -85,8 +85,7 @@ abstract class PyExpressionParser : LiteParser(
             if (negated) advance()
             // `2 ** -1 ** 2` is `2 ** (-(1 ** 2))`
             required { nestedBinary(if (found == POWER) UNARY else found + 1) }
-            m.done(E.BINARY_EXPRESSION)
-            m = m.precede()
+            m = finish(m, E.BINARY_EXPRESSION)
         }
         m.drop()
         return true
@@ -114,13 +113,13 @@ abstract class PyExpressionParser : LiteParser(
             m.drop()
             return false
         }
-        m.done(E.REFERENCE_EXPRESSION)
+        m = finish(m, E.REFERENCE_EXPRESSION)
         while (at(T.DOT) && !ended()) {
-            m = m.precede()
             advance()
             identifier()
-            m.done(E.REFERENCE_EXPRESSION)
+            m = finish(m, E.REFERENCE_EXPRESSION)
         }
+        m.drop()
         return true
     }
 
@@ -497,7 +496,7 @@ abstract class PyExpressionParser : LiteParser(
         }
         if (isTarget && hasBracket && !ended() && atAny(TRAILERS)) {
             // `(a or b).c = 1` declares only `c`: read the brackets again as a value
-            m.rollbackTo()
+            rollback(m)
             m = mark()
             primary(false)
         }
@@ -507,19 +506,18 @@ abstract class PyExpressionParser : LiteParser(
                 T.DOT -> {
                     advance()
                     identifier()
-                    m.done(nameType(declares))
+                    m = finish(m, nameType(declares))
                 }
                 T.LPAR -> {
                     nested { argumentList() }
-                    m.done(E.CALL_EXPRESSION)
+                    m = finish(m, E.CALL_EXPRESSION)
                 }
                 else -> {
                     nested { subscript() }
-                    m.done(E.SUBSCRIPTION_EXPRESSION)
+                    m = finish(m, E.SUBSCRIPTION_EXPRESSION)
                     declares = false // `a[0].b = 1` changes an element, whose class is not known
                 }
             }
-            m = m.precede()
         }
         m.drop()
         return true

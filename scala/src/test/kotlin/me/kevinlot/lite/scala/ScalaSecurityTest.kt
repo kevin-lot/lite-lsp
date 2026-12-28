@@ -5,11 +5,13 @@ import com.intellij.openapi.application.ReadAction
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.LinearTime
+import me.kevinlot.lite.core.parseTime
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 
-/** Deep code must not overflow the stack of the parser, and long valid code has no error. */
+/** Deep code must not overflow the stack, long code must not freeze the IDE, and long valid code has no error. */
 @RunWith(JUnit4::class)
 class ScalaSecurityTest : ScalaTestCase() {
     private companion object {
@@ -82,4 +84,24 @@ class ScalaSecurityTest : ScalaTestCase() {
         }
         assertEquals(emptyMap<String, String>(), errors.filterValues { it != null })
     }
+
+    @Test
+    fun `long chains parse in linear time`() {
+        listOf(" + b", ".b", "(b)", "[b]", " match { }").forEach { link ->
+            LinearTime(32_000, from = 2_000) { "val a = b" + link.repeat(it) }.check(::parseTime)
+        }
+        LinearTime(32_000, from = 2_000) { "import a" + ".a".repeat(it) }.check(::parseTime)
+        listOf(" :: c", ".c").forEach { link ->
+            LinearTime(32_000, from = 2_000) { "val a = b match { case c" + link.repeat(it) }.check(::parseTime)
+        }
+    }
+
+    @Test
+    fun `long lists parse in linear time`() {
+        listOf("a; ", "if (a) b; ", "for (a <- b) c; ", "a, ", "a\n", "{ ", "(a) => ").forEach { item ->
+            LinearTime(8_000, from = 2_000) { item.repeat(it) }.check(::parseTime)
+        }
+    }
+
+    private fun parseTime(code: String): Long = parseTime(project, ScalaLanguage, "a.scala", code)
 }

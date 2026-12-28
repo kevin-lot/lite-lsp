@@ -288,14 +288,12 @@ open class TsParser(
                         atKw("const") -> advance()
                         else -> type()
                     }
-                    m.done(E.AS_EXPRESSION)
-                    m = m.precede()
+                    m = finish(m, E.AS_EXPRESSION)
                     continue
                 }
                 else -> break
             }
-            m.done(E.BINARY_EXPRESSION)
-            m = m.precede()
+            m = finish(m, E.BINARY_EXPRESSION)
         }
         m.drop()
     }
@@ -462,13 +460,13 @@ open class TsParser(
     private fun entityName() {
         var r = mark()
         expectIdent()
-        r.done(E.REFERENCE)
+        r = finish(r, E.REFERENCE)
         while (at(T.DOT)) {
-            r = r.precede()
             advance()
             expectIdent()
-            r.done(E.REFERENCE)
+            r = finish(r, E.REFERENCE)
         }
+        r.drop()
     }
 
     private fun enumRest(m: PsiBuilder.Marker) {
@@ -806,13 +804,13 @@ open class TsParser(
             at(T.IDENTIFIER) -> {
                 var r = mark()
                 advance()
-                r.done(E.REFERENCE)
+                r = finish(r, E.REFERENCE)
                 while (at(T.DOT)) {
-                    r = r.precede()
                     advance()
                     if (!eat(T.IDENTIFIER)) b.error("name expected")
-                    r.done(E.REFERENCE)
+                    r = finish(r, E.REFERENCE)
                 }
+                r.drop()
                 if (eat(T.COLON)) {
                     if (at(T.IDENTIFIER) || at(T.JSX_NAME)) advance()
                 }
@@ -833,13 +831,13 @@ open class TsParser(
                     when {
                         optional && at(T.LPAR) -> {
                             arguments()
-                            m.done(E.CALL_EXPRESSION)
+                            m = finish(m, E.CALL_EXPRESSION)
                         }
                         optional && at(T.LBRACKET) -> {
                             advance()
                             withNoIn(false) { expression() }
                             expect(T.RBRACKET, "']'")
-                            m.done(E.INDEX_EXPRESSION)
+                            m = finish(m, E.INDEX_EXPRESSION)
                         }
                         else -> {
                             when {
@@ -847,7 +845,7 @@ open class TsParser(
                                 nameLike() -> advanceAsIdent()
                                 else -> b.error("name expected")
                             }
-                            m.done(E.REFERENCE)
+                            m = finish(m, E.REFERENCE)
                         }
                     }
                 }
@@ -855,11 +853,11 @@ open class TsParser(
                     advance()
                     withNoIn(false) { expression() }
                     expect(T.RBRACKET, "']'")
-                    m.done(E.INDEX_EXPRESSION)
+                    m = finish(m, E.INDEX_EXPRESSION)
                 }
                 at(T.LPAR) -> {
                     arguments()
-                    m.done(E.CALL_EXPRESSION)
+                    m = finish(m, E.CALL_EXPRESSION)
                 }
                 at(T.LT) && typeArgumentsCallAhead() -> {
                     typeArguments()
@@ -867,19 +865,18 @@ open class TsParser(
                         at(T.LPAR) -> arguments()
                         else -> template()
                     }
-                    m.done(E.CALL_EXPRESSION)
+                    m = finish(m, E.CALL_EXPRESSION)
                 }
                 at(T.TEMPLATE_FULL) || at(T.TEMPLATE_HEAD) -> {
                     template()
-                    m.done(E.CALL_EXPRESSION)
+                    m = finish(m, E.CALL_EXPRESSION)
                 }
                 at(T.EXCL) && !onNewLine() -> {
                     advance()
-                    m.done(E.NON_NULL_EXPRESSION)
+                    m = finish(m, E.NON_NULL_EXPRESSION)
                 }
                 else -> break
             }
-            m = m.precede()
         }
         m.drop()
     }
@@ -1291,16 +1288,15 @@ open class TsParser(
             when {
                 eat(T.DOT) -> {
                     if (!eat(T.PRIVATE_NAME)) expectIdent()
-                    c.done(E.REFERENCE)
+                    c = finish(c, E.REFERENCE)
                 }
                 else -> {
                     advance()
                     expression()
                     expect(T.RBRACKET, "']'")
-                    c.done(E.INDEX_EXPRESSION)
+                    c = finish(c, E.INDEX_EXPRESSION)
                 }
             }
-            c = c.precede()
         }
         c.drop()
         if (at(T.LT) && typeArgumentsEnd(0) != null) typeArguments()
@@ -1504,16 +1500,15 @@ open class TsParser(
                 la(1) == T.RBRACKET -> {
                     advance()
                     advance()
-                    m.done(E.ARRAY_TYPE)
+                    m = finish(m, E.ARRAY_TYPE)
                 }
                 else -> {
                     advance()
                     type()
                     expect(T.RBRACKET, "']'")
-                    m.done(E.INDEXED_ACCESS_TYPE)
+                    m = finish(m, E.INDEXED_ACCESS_TYPE)
                 }
             }
-            m = m.precede()
         }
         m.drop()
     }

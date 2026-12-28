@@ -1109,11 +1109,11 @@ class GroovyParser : LiteParser(
         while (true) {
             advance()
             if (hasArguments && at(T.LT) && afterTypeArguments(here()) != null) typeArguments()
-            m.done(E.TYPE)
-            if (!at(T.DOT) || !isIn(after(here()), T.PLAIN_NAMES)) return
-            m = m.precede()
+            m = finish(m, E.TYPE)
+            if (!at(T.DOT) || !isIn(after(here()), T.PLAIN_NAMES)) break
             advance()
         }
+        m.drop()
     }
 
     private fun typeOperator() {

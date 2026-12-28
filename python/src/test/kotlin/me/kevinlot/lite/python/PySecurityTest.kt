@@ -7,11 +7,13 @@ import kotlin.io.path.createTempDirectory
 import me.kevinlot.lite.core.EnvironmentKey
 import me.kevinlot.lite.core.FilePath
 import me.kevinlot.lite.core.LibraryRoot
+import me.kevinlot.lite.core.LinearTime
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteLoads
 import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.ProjectRoot
 import me.kevinlot.lite.core.loadNow
+import me.kevinlot.lite.core.parseTime
 import me.kevinlot.lite.core.runningLoad
 import me.kevinlot.lite.python.resolve.PyEnvironments
 import me.kevinlot.lite.python.resolve.PyProjectEnv
@@ -19,7 +21,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 
-/** Code of an opened project must not run: each test fails while its flaw is there. */
+/** Code of an opened project must not run, and must not freeze the IDE: each test fails while its flaw is there. */
 @RunWith(JUnit4::class)
 class PySecurityTest : BasePlatformTestCase() {
     /** A manifest that changes while its project loads is read again: else the project keeps the old venv. */
@@ -105,6 +107,14 @@ class PySecurityTest : BasePlatformTestCase() {
         }
     }
 
+    @Test
+    fun `long chains parse in linear time`() {
+        listOf(" + b", ".b", "(b)", "[b]").forEach { link ->
+            LinearTime(32_000, from = 2_000) { "a = b" + link.repeat(it) }.check(::parseTime)
+        }
+        LinearTime(32_000, from = 2_000) { "import a" + ".a".repeat(it) }.check(::parseTime)
+    }
+
     /** The standard library of a venv comes from its `pyvenv.cfg`, as `python -m venv` and uv write it. */
     @Test
     fun `the stdlib of a venv comes from its config`() {
@@ -146,4 +156,6 @@ class PySecurityTest : BasePlatformTestCase() {
         val environments = PyEnvironments.getInstance(project)
         loadNow(environments, EnvironmentKey(root.path))
     }
+
+    private fun parseTime(code: String): Long = parseTime(project, PyLanguage, "a.py", code)
 }

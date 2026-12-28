@@ -1,7 +1,6 @@
 package me.kevinlot.lite.kotlin
 
 import com.intellij.openapi.util.io.FileUtil
-import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
@@ -10,7 +9,7 @@ import me.kevinlot.lite.core.LinearTime
 import me.kevinlot.lite.core.MavenArtifact
 import me.kevinlot.lite.core.MavenGroup
 import me.kevinlot.lite.core.MavenVersion
-import me.kevinlot.lite.core.cpuTime
+import me.kevinlot.lite.core.parseTime
 import me.kevinlot.lite.kotlin.gradle.GradleProjects
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -122,13 +121,5 @@ class KtSecurityTest : BasePlatformTestCase() {
         LinearTime(32_000) { "$".repeat(it) + "\"" + "$".repeat(it - 1) + "a".repeat(it) }.check(::parseTime)
     }
 
-    /** The CPU time of this thread to parse [code], in milliseconds. */
-    private fun parseTime(code: String): Long {
-        return cpuTime {
-            val file = PsiFileFactory
-                .getInstance(project)
-                .createFileFromText("a.kt", KtLanguage, code)
-            file.node.lastChildNode
-        }
-    }
+    private fun parseTime(code: String): Long = parseTime(project, KtLanguage, "a.kt", code)
 }

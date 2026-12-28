@@ -141,13 +141,23 @@ class ScalaParser : LiteParser(
     private var statementIndent = 0 // indentation of the line where the current statement starts
     private var regionColumn = -1 // column of the indentation region around the cursor; -1 inside braces
 
+    /** The indentation of each line that the parser asked for, by the offset where the line starts. */
+    private val indents = HashMap<Int, Int>()
+
+    /** The offsets where the lines start: a search in the text for each operator of a long line is quadratic. */
+    private var lineStarts = IntArray(0)
+
     private val at
         get() = b.tokenType
 
     private val text: CharSequence
         get() = b.originalText
 
-    override fun file() = statements { false }
+    override fun file() {
+        indents.clear()
+        lineStarts = (listOf(0) + text.indices.filter { text[it] == '\n' }.map { it + 1 }).toIntArray()
+        statements { false }
+    }
 
     /** The token after the bracket group opened at lookahead [from], or null when it does not close nearby. */
     private fun afterGroup(from: Int): IElementType? = groupEnd(from)?.let { la(it + 1) }
@@ -785,8 +795,7 @@ class ScalaParser : LiteParser(
         while (at(T.DOT) && isPathName(la(1)) && wordAhead(1) != "given") {
             advance()
             advance()
-            path.done(E.MEMBER)
-            path = path.precede()
+            path = finish(path, E.MEMBER)
         }
         path.drop()
         if (eat(T.DOT)) importTail()
@@ -850,9 +859,11 @@ class ScalaParser : LiteParser(
 
     private fun indentOfLine(offset: Int): Int {
         val start = lineStart(offset)
-        return (start until text.length)
-            .takeWhile { text[it] == ' ' || text[it] == '\t' }
-            .count()
+        return indents.getOrPut(start) {
+            (start until text.length)
+                .takeWhile { text[it] == ' ' || text[it] == '\t' }
+                .count()
+        }
     }
 
     /** `a op b` and `a op`, left to right: precedence does not matter to scopes. */
@@ -867,8 +878,7 @@ class ScalaParser : LiteParser(
             val operand = startsOperand(alphanumeric, line)
             if (operand) prefix()
             val elementType = if (operand) E.INFIX else E.POSTFIX
-            m.done(elementType)
-            m = m.precede()
+            m = finish(m, elementType)
         }
         m.drop()
     }
@@ -879,8 +889,7 @@ class ScalaParser : LiteParser(
         while (at(T.OP) && !atOp("|") && !newlineBefore()) {
             leaf(E.OP_REF)
             simplePattern()
-            m.done(E.INFIX)
-            m = m.precede()
+            m = finish(m, E.INFIX)
         }
         m.drop()
     }
@@ -946,7 +955,7 @@ class ScalaParser : LiteParser(
         if (header && at(T.LPAREN)) params()
         if (header && !at(T.ARROW)) lambdaParam()
         if (!header || !(eat(T.ARROW) || eatOp(CONTEXT_ARROW))) {
-            m.rollbackTo()
+            rollback(m)
             return false
         }
         lambdaBody(braced)
@@ -981,8 +990,9 @@ class ScalaParser : LiteParser(
     private fun lineHas(word: (Int) -> Boolean): Boolean = restOfLine().any(word)
 
     private fun lineStart(offset: Int): Int {
-        if (offset <= 0) return 0
-        return text.lastIndexOf('\n', offset - 1) + 1
+        val found = lineStarts.binarySearch(offset)
+        if (found >= 0) return offset
+        return lineStarts[-found - 2]
     }
 
     private fun literal(): Boolean {
@@ -1105,21 +1115,20 @@ class ScalaParser : LiteParser(
                 at(T.ASSIGN) -> {
                     advance()
                     body()
-                    m.done(E.ASSIGN)
+                    m = finish(m, E.ASSIGN)
                 }
                 at(T.COLON) -> {
                     advance()
                     ascription()
-                    m.done(E.ASCRIPTION)
+                    m = finish(m, E.ASCRIPTION)
                 }
                 at(kw("match")) -> {
                     advance()
                     matchBody()
-                    m.done(E.MATCH)
+                    m = finish(m, E.MATCH)
                 }
                 else -> break
             }
-            m = m.precede()
         }
         m.drop()
     }
@@ -1233,37 +1242,36 @@ class ScalaParser : LiteParser(
                     advance()
                     advance()
                     matchBody()
-                    m.done(E.MATCH)
+                    m = finish(m, E.MATCH)
                 }
                 at(T.DOT) && leavesRegion() -> break
                 at(T.DOT) -> {
                     advance()
                     memberName()
-                    m.done(E.MEMBER)
+                    m = finish(m, E.MEMBER)
                 }
                 at(T.LBRACKET) && !onNewLine() -> {
                     typeArgs()
-                    m.done(E.TYPE_APPLY)
+                    m = finish(m, E.TYPE_APPLY)
                 }
                 at(T.LPAREN) && !newlineBefore() -> {
                     args()
-                    m.done(E.CALL)
+                    m = finish(m, E.CALL)
                 }
                 at(T.LBRACE) && !newlineBefore() -> {
                     blockExpr()
-                    m.done(E.CALL)
+                    m = finish(m, E.CALL)
                 }
                 at(T.COLON) && opensIndentedArgument() -> {
                     indentedArgument()
-                    m.done(E.CALL)
+                    m = finish(m, E.CALL)
                 }
                 at(T.UNDERSCORE) && !newlineBefore() && la(1) != T.ARROW -> {
                     advance()
-                    m.done(E.POSTFIX)
+                    m = finish(m, E.POSTFIX)
                 }
                 else -> break
             }
-            m = m.precede()
         }
         m.drop()
     }
@@ -1370,7 +1378,7 @@ class ScalaParser : LiteParser(
         if (eat(T.COLON)) type()
         noFunctionType = false
         if (!eat(T.ARROW)) {
-            m.rollbackTo()
+            rollback(m)
             return
         }
         m.done(E.SELF_TYPE)
@@ -1459,8 +1467,7 @@ class ScalaParser : LiteParser(
         while (at(T.DOT) && (la(1) == T.IDENT || la(1) == T.OP)) {
             advance()
             advance()
-            m.done(E.MEMBER)
-            m = m.precede()
+            m = finish(m, E.MEMBER)
         }
         m.drop()
         if (at(T.LBRACKET)) typeArgs()

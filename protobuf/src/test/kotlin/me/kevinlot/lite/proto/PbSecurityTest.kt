@@ -1,13 +1,15 @@
 package me.kevinlot.lite.proto
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import me.kevinlot.lite.core.LinearTime
 import me.kevinlot.lite.core.LiteFiles
+import me.kevinlot.lite.core.parseTime
 import me.kevinlot.lite.core.rootsBelow
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 
-/** A hostile Buf manifest must not fill the memory or overflow the stack. */
+/** A hostile file must not freeze the IDE, and a hostile Buf manifest must not fill the memory or overflow the stack. */
 @RunWith(JUnit4::class)
 class PbSecurityTest : BasePlatformTestCase() {
     /** A manifest of 1 GB must not fill the memory of the IDE. */
@@ -31,4 +33,11 @@ class PbSecurityTest : BasePlatformTestCase() {
         myFixture.addFileToProject("a/proto/x.proto", "")
         assertEquals(listOf("SOURCE proto"), BufManifests().rootsBelow(manifest))
     }
+
+    @Test
+    fun `long chains parse in linear time`() {
+        LinearTime(32_000, from = 2_000) { "package a" + ".a".repeat(it) }.check(::parseTime)
+    }
+
+    private fun parseTime(code: String): Long = parseTime(project, PbLanguage, "a.proto", code)
 }

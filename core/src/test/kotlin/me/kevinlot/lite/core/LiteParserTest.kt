@@ -50,6 +50,30 @@ class LiteParserTest : BasePlatformTestCase() {
         assertEquals(long, tree.text)
     }
 
+    /** The second read has all its links, up to the limit. */
+    @Test
+    fun `a chain read again after a rollback keeps its links`() {
+        val parser = object : ToyParser() {
+            override fun file() {
+                val start = mark()
+                chain()
+                rollback(start)
+                chain()
+            }
+
+            private fun chain() {
+                var m = mark()
+                advance()
+                while (eat(COMMA)) {
+                    advance()
+                    m = finish(m, ITEM)
+                }
+                m.drop()
+            }
+        }
+        assertEquals(800, parser.read("a" + ", a".repeat(800)).nodes().count { it.elementType == ITEM })
+    }
+
     @Test
     fun `a lexer restarts at state 0`() {
         val tokens = assertRestartsAtState0("a (b, c) # d\ne") { ToyLexer() }

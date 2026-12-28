@@ -7,6 +7,7 @@ import com.intellij.lang.impl.PsiBuilderImpl
 import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
+import java.util.TreeMap
 
 /**
  * What the hand-written parsers share, so that a language only writes [file] and its constructs. A `step` is a raw token after the
@@ -33,7 +34,7 @@ abstract class LiteParser(
     protected var depth = 0
 
     /** The nodes that [finish] ended, for each token where they start. */
-    private val links = HashMap<Int, Int>()
+    private val links = TreeMap<Int, Int>()
 
     /** Reads all the tokens of the file. */
     protected abstract fun file()
@@ -87,7 +88,7 @@ abstract class LiteParser(
         val m = b.mark()
         parse()
         if ((b as PsiBuilderImpl).hasErrorsAfter(m)) {
-            m.rollbackTo()
+            rollback(m)
             return false
         }
         m.drop()
@@ -259,6 +260,15 @@ abstract class LiteParser(
                 advance()
             }
         }
+    }
+
+    /** Goes back to [m], and forgets the links after it: the parser reads them again. */
+    protected fun rollback(m: PsiBuilder.Marker) {
+        val start = m.startIndex
+        m.rollbackTo()
+        links
+            .tailMap(start)
+            .clear()
     }
 
     /** Reads the tokens before the one of raw [index], with the error [problem] when there are some. */
