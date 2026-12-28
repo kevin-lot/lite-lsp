@@ -75,8 +75,8 @@ Try every entry in [`playground/`](../playground/README.md).
   items implementing a trait `fn`, constant or associated type, and the `impl` blocks of a struct, enum or union.
   Cmd/Ctrl+Click on the name of an item of a trait `impl` goes to the trait's item. Usages of a trait item include its
   implementations, and renaming either side renames the trait item, every implementation and their calls.
-- **Macros**: Cmd/Ctrl+Click works in the arguments of a macro that are a list of expressions, such as `info!("{}", a.b)`.
-  With a syntax of its own (`json!({"a": b})`) or in braces, the arguments are only tokens.
+- **Macros**: Cmd/Ctrl+Click works in the arguments of a macro that are a list of expressions, such as `info!("{}", a.b)`,
+  and in the pattern of `matches!` and `assert_matches!`. With a syntax of its own (`json!({"a": b})`) or in braces, the arguments are only tokens.
 - **Limits**: no macro expansion, `#[cfg]` not evaluated (a chooser shows every candidate), closures have unknown types.
   The prefix of a glob import (`use x::*`) is found among the names of its module, not through its other globs.
   Implementations are found by the trait's name: not the ones written through a `use Trait as Other` alias, made by a

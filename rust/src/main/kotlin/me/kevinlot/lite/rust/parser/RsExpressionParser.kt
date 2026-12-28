@@ -61,6 +61,10 @@ abstract class RsExpressionParser : RsPatternParser() {
         val JUMPS = TokenSet.create(T.kw("break"), T.kw("continue"), T.kw("return"), T.kw("yield"))
         val LAMBDA_KEYWORDS = TokenSet.create(T.kw("const"), T.kw("move"), T.kw("static"))
         val LOOPS = TokenSet.create(T.LIFETIME, T.kw("for"), T.kw("loop"), T.kw("while"))
+
+        /** The macros whose second argument is a pattern. */
+        val PATTERN_MACROS = setOf("assert_matches", "debug_assert_matches", "matches")
+
         val POINTERS = TokenSet.create(T.kw("const"), T.kw("mut"))
         val PREFIXES = TokenSet.create(T.AND, T.EXCLAMATION, T.STAR, T.kw("box"), T.op("-"))
 
@@ -98,7 +102,7 @@ abstract class RsExpressionParser : RsPatternParser() {
                 bracketed { arrayElements() }
                 arguments.done(E.VEC_MACRO_ARGUMENT)
             }
-            "matches" -> otherMacroArguments { matchesArguments() }
+            in PATTERN_MACROS -> otherMacroArguments { matchesArguments() }
             else -> otherMacroArguments { macroArgumentList { macroArgument() } }
         }
         return finish(m, E.MACRO_CALL)
@@ -380,14 +384,14 @@ abstract class RsExpressionParser : RsPatternParser() {
         m.done(E.MATCH_ARM)
     }
 
-    /** `a, B(c) if c`: the pattern and its guard are an arm, for their names. */
+    /** `a, B(c) if c, "{}", d`: the pattern and its guard are an arm, for their names. */
     private fun matchesArguments() {
         expression()
         expect(T.COMMA, "','")
         val m = mark()
         matchPattern()
         m.done(E.MATCH_ARM)
-        eat(T.COMMA)
+        if (eat(T.COMMA)) macroArgumentList { macroArgument() }
     }
 
     /** `match a { … }` */
@@ -518,7 +522,7 @@ abstract class RsExpressionParser : RsPatternParser() {
         }
     }
 
-    /** The macro can have a syntax of its own: only a list of expressions is read. In braces, it is most often a syntax. */
+    /** The macro can have a syntax of its own: what is not [content] stays tokens. In braces, it is most often a syntax. */
     private fun otherMacroArguments(content: () -> Unit) {
         if (at(T.LBRACE)) {
             group()

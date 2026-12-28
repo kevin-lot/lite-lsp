@@ -33,6 +33,16 @@ class RsResolveTest : BasePlatformTestCase() {
     fun `array element type in for`() = one("""struct S { <def>a: i32 } fn f(xs: [S; 2]) { for s in xs { s.<ref>a; } }""")
 
     @Test
+    fun `assert matches binding and message`() {
+        one("""enum E { A(i32) } fn f(e: E, <def>n: i32) { assert_matches!(e, E::A(n) if n > 0, "{}", <ref>n); }""")
+    }
+
+    @Test
+    fun `assert matches does not bind the names around it`() {
+        unresolved("""enum E { A(i32) } fn f(e: E, n: i32) { assert_matches!(e, E::A(<ref>n)); }""")
+    }
+
+    @Test
     fun `associated fn`() = one("""struct S; impl S { fn <def>new() -> S { S } } fn f() { S::<ref>new(); }""")
 
     @Test
