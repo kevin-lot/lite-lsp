@@ -58,6 +58,26 @@ class LiteParserTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `an attempt with an error leaves no node`() {
+        val read = mutableListOf<Boolean>()
+        val parser = object : ToyParser() {
+            override fun file() {
+                repeat(2) { read.add(attempt { pair() }) }
+                while (!b.eof()) advance()
+            }
+
+            private fun pair() {
+                leaf(ITEM)
+                expect(COMMA, "','")
+            }
+        }
+        val tree = parser.read("a, b c")
+        assertEquals(listOf(true, false), read)
+        assertEquals(listOf("a"), tree.nodes().filter { it.elementType == ITEM }.map { it.text })
+        assertEquals(emptyList<String>(), tree.errors())
+    }
+
+    @Test
     fun `an item that reads nothing is an error, not an endless loop`() {
         val parser = object : ToyParser() {
             override fun file() = repeated({ false }) { eat(NAME) }

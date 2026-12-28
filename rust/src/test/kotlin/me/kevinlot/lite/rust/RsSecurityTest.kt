@@ -185,6 +185,13 @@ class RsSecurityTest : BasePlatformTestCase() {
         }
     }
 
+    /** Each macro is read as expressions, then again as tokens. */
+    @Test
+    fun `nested macros with a syntax of their own parse in linear time`() {
+        LinearTime(8_000, from = 2_000) { "fn f() { " + "a!(".repeat(it) + " => )".repeat(it) + " }" }.check(::parseTime)
+        LinearTime(8_000, from = 2_000) { "fn f() { " + "a!(b, => c); ".repeat(it) + " }" }.check(::parseTime)
+    }
+
     /** In an untrusted project, the `rustc` that `.cargo/config.toml` names must not run. */
     @Test
     fun `the rustc of the project's cargo config does not run`() = checkConfigDoesNotRun("rustc")

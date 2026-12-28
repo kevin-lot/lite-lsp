@@ -122,6 +122,18 @@ class RsResolveTest : BasePlatformTestCase() {
     fun `local item in block`() = one("""fn f() { fn <def>inner() {} <ref>inner(); }""")
 
     @Test
+    fun `macro arguments after a macro with a syntax of its own`() = one("""fn f(<def>a: u8) { outer!(inner!(x => y), <ref>a); }""")
+
+    @Test
+    fun `macro arguments in square brackets`() = one("""fn f(<def>a: u8) { list![1, <ref>a]; }""")
+
+    @Test
+    fun `macro arguments with a field`() = one("""struct S { <def>a: u8 } fn f(s: S) { info!("{}", s.<ref>a); }""")
+
+    @Test
+    fun `macro arguments with a name`() = one("""fn f(<def>a: u8) { log::check!(b = 1, <ref>a,); }""")
+
+    @Test
     fun `macro of a directory sharing the crate prefix is not preferred`() {
         myFixture.addFileToProject("src/a.rs", "macro_rules! shout { () => {} }")
         myFixture.addFileToProject("src2/b.rs", "macro_rules! shout { () => {} }")

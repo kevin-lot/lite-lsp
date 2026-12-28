@@ -31,8 +31,3 @@ place is given. No concept is left in the list.
 - The references of Shell, Markdown and `formats`: they resolve without the cache of `LiteReference`, and some are soft.
 - The guards against cycles: another form can change the results.
 - The reference of an override: each language has its own rule for the new name in a rename.
-
-## Rust macros
-
-Read the arguments of more macros as expressions (`info!`, `bail!`…), so that Ctrl/Cmd+Click works in them. Today only
-the macros of std have this.

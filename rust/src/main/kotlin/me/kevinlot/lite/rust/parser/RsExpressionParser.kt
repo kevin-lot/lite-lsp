@@ -30,7 +30,7 @@ abstract class RsExpressionParser : RsPatternParser() {
             }
             .toMap() + listOf("%=", "&=", "*=", "+=", "-=", "/=", "=", "^=", "|=").associate { T.op(it) to ASSIGNMENT }
 
-        /** The macros of std whose arguments are expressions. The arguments of the other ones are tokens. */
+        /** The macros of std whose arguments are always expressions: an error in them shows. */
         val EXPRESSION_MACROS = setOf(
             "assert",
             "assert_eq",
@@ -98,7 +98,7 @@ abstract class RsExpressionParser : RsPatternParser() {
                 bracketed { arrayElements() }
                 arguments.done(E.VEC_MACRO_ARGUMENT)
             }
-            else -> group()
+            else -> otherMacroArguments()
         }
         return finish(m, E.MACRO_CALL)
     }
@@ -357,13 +357,15 @@ abstract class RsExpressionParser : RsPatternParser() {
         expression()
     }
 
-    private inline fun macroArguments(argument: () -> Unit) {
-        bracketed {
-            while (!atClose()) {
-                argument()
-                if (!eat(T.COMMA)) break
-            }
+    private inline fun macroArgumentList(argument: () -> Unit) {
+        while (!atClose()) {
+            argument()
+            if (!eat(T.COMMA)) break
         }
+    }
+
+    private inline fun macroArguments(argument: () -> Unit) {
+        bracketed { macroArgumentList(argument) }
     }
 
     private fun matchArm() {
@@ -496,6 +498,20 @@ abstract class RsExpressionParser : RsPatternParser() {
             else -> {
                 b.error("Expression expected")
                 m.drop()
+            }
+        }
+    }
+
+    /** The macro can have a syntax of its own: only a list of expressions is read. In braces, it is most often a syntax. */
+    private fun otherMacroArguments() {
+        if (at(T.LBRACE)) {
+            group()
+            return
+        }
+        bracketed {
+            attempt {
+                macroArgumentList { macroArgument() }
+                if (!atClose()) b.error("Expression expected")
             }
         }
     }

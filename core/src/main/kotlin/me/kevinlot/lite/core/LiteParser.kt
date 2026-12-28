@@ -3,6 +3,7 @@ package me.kevinlot.lite.core
 import com.intellij.lang.ASTNode
 import com.intellij.lang.PsiBuilder
 import com.intellij.lang.PsiParser
+import com.intellij.lang.impl.PsiBuilderAdapter
 import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
@@ -31,6 +32,8 @@ abstract class LiteParser(
 
     protected var depth = 0
 
+    private var errors = 0
+
     /** The nodes that [finish] ended, for each token where they start. */
     private val links = HashMap<Int, Int>()
 
@@ -41,7 +44,8 @@ abstract class LiteParser(
         root: IElementType,
         builder: PsiBuilder,
     ): ASTNode {
-        b = builder
+        b = ErrorCounter(builder)
+        errors = 0
         links.clear()
         closings = if (brackets.isEmpty()) emptyMap() else matchBrackets()
         val m = b.mark()
@@ -81,6 +85,21 @@ abstract class LiteParser(
     protected fun atAny(types: TokenSet): Boolean = b.tokenType.let { it != null && it in types }
 
     /** At the name [word], a keyword only at some places: [soft] makes it one. */
+    /** Runs [parse], and takes back all that it read when it gave an error. Returns whether it read the code. */
+    @IgnorableReturnValue
+    protected fun attempt(parse: () -> Unit): Boolean {
+        val before = errors
+        val m = b.mark()
+        parse()
+        if (errors == before) {
+            m.drop()
+            return true
+        }
+        m.rollbackTo()
+        errors = before
+        return false
+    }
+
     protected fun atWord(word: String) = b.tokenType == name && b.tokenText == word
 
     protected fun atWord(words: Set<String>) = b.tokenType == name && b.tokenText in words
@@ -303,6 +322,17 @@ abstract class LiteParser(
                     .forEach { starts -> while (starts.isNotEmpty() && starts.last() > start) starts.removeLast() }
             }
             index++
+        }
+    }
+
+    private inner class ErrorCounter(
+        builder: PsiBuilder,
+    ) : PsiBuilderAdapter(
+        builder,
+    ) {
+        override fun error(messageText: String) {
+            errors++
+            super.error(messageText)
         }
     }
 }

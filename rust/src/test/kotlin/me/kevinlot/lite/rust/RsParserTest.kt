@@ -5,6 +5,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import me.kevinlot.lite.rust.psi.RsNamedElement
+import me.kevinlot.lite.rust.psi.RsPath
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -12,6 +13,16 @@ import org.junit.runners.JUnit4
 /** The parser: the tree of valid and broken code. */
 @RunWith(JUnit4::class)
 class RsParserTest : BasePlatformTestCase() {
+    /** The code of the macro can be all sorts of tokens: what is not a list of expressions is no error, and has no node. */
+    @Test
+    fun `a macro with a syntax of its own has no error`() {
+        listOf("a!(b => c)", "a!(b c)", "a!(b, => c)", "a![b; c]", "a!(fn)", "a! { b }", "a!(,)", "a!({ \"b\": c })").forEach { code ->
+            val file = myFixture.configureByText("a.rs", "fn f() { $code; }")
+            assertFalse(code, PsiTreeUtil.hasErrorElements(file))
+            assertEquals(code, listOf("a"), PsiTreeUtil.findChildrenOfType(file, RsPath::class.java).map { it.text })
+        }
+    }
+
     @Test
     fun `broken code does not hide the next items`() {
         listOf(
