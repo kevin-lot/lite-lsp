@@ -12,14 +12,13 @@ import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
  * A choice reads the raw tokens ahead, and never parses the same code two times. A `step` is a raw token after the current one.
  */
 abstract class KtTypeParser : LiteParser(
+    brackets = mapOf(T.RBRACE to T.LBRACE, T.RBRACK to T.LBRACK, T.RPAREN to T.LPAREN),
     comments = T.COMMENTS,
     name = T.IDENT,
 ) {
     protected companion object {
         /** Bounds the search of the end of `<A, B>`. */
         const val MAX_TYPE_TOKENS = 200
-
-        val CLOSERS: Map<IElementType, IElementType> = mapOf(T.RBRACE to T.LBRACE, T.RBRACK to T.LBRACK, T.RPAREN to T.LPAREN)
 
         /** `in` is a keyword, and `out` a name. */
         val PROJECTION_WORDS = setOf("out")
@@ -31,9 +30,6 @@ abstract class KtTypeParser : LiteParser(
         val PATH_STARTS = TokenSet.create(T.IDENT, T.LBRACK)
     }
 
-    /** For each open bracket that closes, the index of its end. One pass, so that a lookahead can skip a group at no cost. */
-    private var closings: Map<Int, Int> = emptyMap()
-
     protected var context = Context()
 
     /** The index of the last `.` of the receiver in `A.B.name`: it does not continue the type. */
@@ -42,12 +38,6 @@ abstract class KtTypeParser : LiteParser(
     protected abstract fun argumentList()
 
     protected abstract fun expression()
-
-    protected fun after(step: Int): Int {
-        var next = step + 1
-        while (isTrivia(next)) next++
-        return next
-    }
 
     /** After the annotation at [step]: `@A`, `@get:a.B<C>(d)` or `@[A B]`. */
     protected fun afterAnnotation(step: Int): Int {
@@ -153,69 +143,12 @@ abstract class KtTypeParser : LiteParser(
         while (at(T.AT)) annotation()
     }
 
-    /** Whether a line break comes just before the token at [step]. */
-    protected fun breaksBefore(step: Int): Boolean = generateSequence(step - 1) { it - 1 }.takeWhile(::isTrivia).any(::breaksLine)
-
-    protected fun closing(step: Int): Int? {
-        val current = b.rawTokenIndex()
-        return closings[current + step]?.minus(current)
-    }
-
     protected fun expectName() {
         expect(T.IDENT, "Name")
     }
 
-    /** Ends the node at [m], and gives the start of a node around it. */
-    protected fun finish(
-        m: PsiBuilder.Marker,
-        type: IElementType,
-    ): PsiBuilder.Marker {
-        m.done(type)
-        return m.precede()
-    }
-
-    /** The step of the current token. */
-    protected fun here(): Int {
-        b.tokenType // skips the trivia
-        return 0
-    }
-
     /** At the parameters `context(a: A)`. */
     protected fun isContext(step: Int): Boolean = isWord(step, "context") && b.rawLookup(after(step)) == T.LPAREN
-
-    protected fun isIn(
-        step: Int,
-        types: TokenSet,
-    ): Boolean = b.rawLookup(step).let { it != null && it in types }
-
-    protected fun isWord(
-        step: Int,
-        word: String,
-    ): Boolean = b.rawLookup(step) == T.IDENT && rawText(step) == word
-
-    protected fun matchBrackets() {
-        val found = HashMap<Int, Int>()
-        val open = CLOSERS
-            .values
-            .associateWith { ArrayDeque<Int>() }
-        var index = 0
-        while (true) {
-            val type = b.rawLookup(index) ?: break
-            open[type]?.addLast(index)
-            val start = CLOSERS[type]
-                ?.let(open::get)
-                ?.removeLastOrNull()
-            if (start != null) {
-                found[start] = index
-                // a bracket opened after the start does not close
-                open
-                    .values
-                    .forEach { starts -> while (starts.isNotEmpty() && starts.last() > start) starts.removeLast() }
-            }
-            index++
-        }
-        closings = found
-    }
 
     /** Reads the annotations and the modifiers. A word before one of [notBefore] is a name. */
     protected fun modifiers(

@@ -81,6 +81,28 @@ class DartParserTest : DartTestCase() {
         )
     }
 
+    /** Code that the grammar of the official plugin refused. */
+    @Test
+    fun `recent forms parse without error`() {
+        listOf(
+            "@A.b<int>.new(1) void f() {}",
+            "@A<B, c.D>.named() class E {}",
+            "class A { const factory A.b() = A.new; }",
+            "class const A(final int x, {var String? y}) extends B with C { this : assert(x > 0); }",
+            "enum E<T> { a<int>(1), b.named(2); const E(this.x); const E.named(this.x); final int x; }",
+            "extension type A._(({int x}) _value,) { int get x => _value.x; }",
+            "extension type const A<T extends Object>.of(T value) implements Object {}",
+            "import 'a.dart' if (dart.library.io == 'true') 'b.dart' deferred as c show d, e hide f;",
+            "void f() => g(a < b, c > (d));",
+            "void f() { final A(:b, c: var d?) = e; (a, b) = (b, a); [a, ...final r] = l; }",
+            "void f() { switch (a) { x: y: case 1: break; z: default: } }",
+            "void f() { switch (a) {} switch (b) { case 1: case 2 when c: d(); default: } }",
+            "void f(bool a) { a ? [b] : c; a ? b = c : d = e; a ? (b) : (c); var x = a ? {1} : <int>{}; }",
+            "void f<T extends Object?>() { f<T>(); f<List<List<int>>>; g = h<int>; }",
+            "void operator() { operator = 1; get = set; late(); var type = async; type.show; }",
+        ).forEach { assertEmpty(it, errors(it)) }
+    }
+
     @Test
     fun `record type of a required parameter`() {
         assertEmpty(errors("void f({required (A, B) pair, required (A, void Function(B) on)? cb, required({int x}) named}) {}"))
@@ -118,6 +140,19 @@ class DartParserTest : DartTestCase() {
                 .trimIndent(),
         )
         assertEmpty(PsiTreeUtil.findChildrenOfType(file, PsiErrorElement::class.java).map { it.errorDescription })
+    }
+
+    @Test
+    fun `the code after an error keeps its declarations`() {
+        val file = myFixture.configureByText("a.dart", "class A { int a => ; void b( { } } class C { final x = ; int d; } void e() {}")
+        val names = PsiTreeUtil
+            .findChildrenOfType(file, DartName::class.java)
+            .map { it.text }
+        assertTrue("$names", names.containsAll(listOf("A", "a", "b", "C", "x", "d", "e")))
+        val string = myFixture.configureByText("a.dart", "class A { void f() { g('${'$'}{a b }'); } int d = 1; } class E {}")
+        assertEquals(listOf("A", "E"), DartLibraries.topLevel(string as DartFile).keys.toList())
+        val unclosed = myFixture.configureByText("a.dart", "class A { int a = 1; final class B { }")
+        assertEquals(listOf("A", "B"), DartLibraries.topLevel(unclosed as DartFile).keys.toList())
     }
 
     private fun errors(code: String): List<String> {

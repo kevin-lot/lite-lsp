@@ -34,11 +34,8 @@ place is given. No concept is left in the list.
 
 ## Parsers
 
-Write the lexer and the parser of the languages that still have an import
-([0004](decision/0004-parsers-written-for-lite.md)):
-
-1. Dart.
-2. Rust.
+Write the lexer and the parser of Rust, the last language that has an import
+([0004](decision/0004-parsers-written-for-lite.md)).
 
 ## Upstream imports
 

@@ -1,6 +1,7 @@
 package me.kevinlot.lite.dart
 
 import com.intellij.psi.PsiFile
+import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -435,7 +436,17 @@ class DartResolveTest : DartTestCase() {
     }
 
     @Test
+    fun `extension type called by its private constructor`() {
+        one("extension type A.<def>_(int _value) { A() : this.<ref>_(1); }")
+    }
+
+    @Test
     fun `extension type member`() = one("extension type Id(int value) { int get <def>next => 1; } int f(Id id) => id.<ref>next;")
+
+    @Test
+    fun `extension type read by its private field`() {
+        one("extension type A._(({int x}) <def>_value) { int get x => <ref>_value.x; }")
+    }
 
     @Test
     fun `extensions of an unknown receiver are all kept`() = assertEquals(2, owners("$two void f(dynamic d) { d.<ref>go(); }").size)
@@ -465,6 +476,9 @@ class DartResolveTest : DartTestCase() {
 
     @Test
     fun `field formal parameter used in an initializer`() = one("class A { final int <def>n; final int m; A(this.n) : m = <ref>n; }")
+
+    @Test
+    fun `field in an annotation of its class`() = one("@Index({#<ref>feed}) class A { int <def>feed = 0; }")
 
     @Test
     fun `for in over a list`() {
@@ -966,6 +980,18 @@ class DartResolveTest : DartTestCase() {
     @Test
     fun `positional record field`() = one("$v void f((V, {V n}) r) { r.${'$'}1.<ref>m(); }")
 
+    /** The search of the prefix must not need the supertype that it is in: its empty result stayed in the cache. */
+    @Test
+    fun `prefix in a supertype`() {
+        myFixture.addFileToProject("lib.dart", "class B { void m() {} }")
+        val file = myFixture.configureByText("main.dart", "import 'lib.dart' as p;\nclass A extends p.B { void f() { m(); } }")
+        val names = PsiTreeUtil
+            .findChildrenOfType(file, DartRef::class.java)
+            .filter { it.isName && DartResolver.resolve(it).isNotEmpty() }
+            .map { it.text }
+        assertEquals(listOf("p", "B", "m"), names)
+    }
+
     @Test
     fun `prefixed name needs its prefix`() {
         assertEmpty(targets(
@@ -1153,6 +1179,12 @@ class DartResolveTest : DartTestCase() {
     fun `type of a variable leads to the class`() = one("class <def>A { A(); } void f(<ref>A a) {}")
 
     @Test
+    fun `type of the second value of a condition`() = typed("$v void f(bool b) { (b ? null : V()).<ref>m(); }")
+
+    @Test
+    fun `type of the value in place of null`() = typed("$v void f() { (null ?? V()).<ref>m(); }")
+
+    @Test
     fun `type parameter from a named argument`() = one("$a T same<T>({required T v}) => v; void f() { same(v: A()).<ref>m(); }")
 
     @Test
@@ -1256,7 +1288,7 @@ class DartResolveTest : DartTestCase() {
     }
 
     private fun owners(text: String): List<String> {
-        return targets(TestFile("main.dart", text), *sdk).map { it.parent.parent.parent.parent.text.substringBefore(" {") }
+        return targets(TestFile("main.dart", text), *sdk).map { it.parent.parent.parent.text.substringBefore(" {") }
     }
 
     private fun typed(text: String) = check(TestFile("main.dart", text), *sdk)

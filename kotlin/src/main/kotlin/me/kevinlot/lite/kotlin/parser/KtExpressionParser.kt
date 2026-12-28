@@ -127,9 +127,9 @@ abstract class KtExpressionParser : KtTypeParser() {
 
     /** `(a, b: B)`, `[a, b]` or `(val a = b)` */
     protected fun destructuringEntries() {
-        val close = CLOSERS
+        val close = brackets
             .keys
-            .first { CLOSERS[it] == b.tokenType }
+            .first { brackets[it] == b.tokenType }
         advance()
         within(
             Context(newLines = false),

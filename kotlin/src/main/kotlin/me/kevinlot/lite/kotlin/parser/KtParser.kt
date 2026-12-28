@@ -17,7 +17,6 @@ class KtParser(
     }
 
     override fun file() {
-        matchBrackets()
         while (at(T.AT) && la(1) == T.IDENT && laText(1) == "file" && la(2) == T.COLON) annotation()
         packageName()
         imports()

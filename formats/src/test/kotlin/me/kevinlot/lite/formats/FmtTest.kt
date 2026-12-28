@@ -1991,19 +1991,17 @@ class FmtTest : FmtTestCase() {
     fun `tfvars`() = check(TestFile("variables.tf", "variable \"<def>region\" {}"), TestFile("prod.tfvars", "<ref>region = \"eu-west-3\""))
 
     @Test
-    fun `the lexers of this repository are read`() {
-        val grammars = listOf("dart/src/main/grammars/Dart.flex", "rust/src/main/grammars/RustLexer.flex")
+    fun `the lexer of this repository is read`() {
         val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "settings.gradle.kts").exists() }
-        grammars.forEach { path ->
-            val file = myFixture.configureByText(File(path).name, File(root, path).readText())
-            val links = Fmt.links(file)
-            assertTrue(path, links.decls.size > 10)
-            val unresolved = PsiTreeUtil
-                .findChildrenOfType(file, FmtWord::class.java)
-                .flatMap { it.references.toList() }
-                .filter { it.resolve() == null }
-            assertTrue("$path: ${unresolved.map { it.canonicalText }}", unresolved.size <= 2)
-        }
+        val grammar = File(root, "rust/src/main/grammars/RustLexer.flex")
+        val file = myFixture.configureByText(grammar.name, grammar.readText())
+        val links = Fmt.links(file)
+        assertTrue(links.decls.size > 10)
+        val unresolved = PsiTreeUtil
+            .findChildrenOfType(file, FmtWord::class.java)
+            .flatMap { it.references.toList() }
+            .filter { it.resolve() == null }
+        assertTrue("${unresolved.map { it.canonicalText }}", unresolved.size <= 2)
     }
 
     @Test

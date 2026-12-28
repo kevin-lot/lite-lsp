@@ -8,10 +8,11 @@ import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 
 /**
- * What the hand-written parsers share: the cursor, the lookahead, the line breaks, the soft keywords and the bound of the recursion.
- * A language only writes [file] and its constructs.
+ * What the hand-written parsers share, so that a language only writes [file] and its constructs. A `step` is a raw token after the
+ * current one. The [brackets] give the opening bracket of each closing one.
  */
 abstract class LiteParser(
+    protected val brackets: Map<IElementType, IElementType> = emptyMap(),
     private val comments: TokenSet = TokenSet.EMPTY,
     private val lineJoin: IElementType? = null,
     private val maxDepth: Int = 200,
@@ -19,6 +20,10 @@ abstract class LiteParser(
     private val softKeyword: IElementType? = null,
 ) : PsiParser {
     protected lateinit var b: PsiBuilder
+
+    /** For each open bracket that closes, the index of its end. One pass, so that a lookahead can skip a group at no cost. */
+    private var closings: Map<Int, Int> = emptyMap()
+
     protected var depth = 0
 
     /** Reads all the tokens of the file. */
@@ -29,6 +34,7 @@ abstract class LiteParser(
         builder: PsiBuilder,
     ): ASTNode {
         b = builder
+        closings = if (brackets.isEmpty()) emptyMap() else matchBrackets()
         val m = b.mark()
         file()
         m.done(root)
@@ -36,6 +42,13 @@ abstract class LiteParser(
     }
 
     protected fun advance() = b.advanceLexer()
+
+    /** The step of the significant token after [step]. */
+    protected fun after(step: Int): Int {
+        var next = step + 1
+        while (isTrivia(next)) next++
+        return next
+    }
 
     /** The significant tokens from lookahead [from], [limit] at most. The scan is linear, a loop on [la] is quadratic. */
     protected inline fun ahead(
@@ -63,11 +76,20 @@ abstract class LiteParser(
 
     protected fun atWord(words: Set<String>) = b.tokenType == name && b.tokenText in words
 
+    /** Whether a line break comes just before the token at [step]. */
+    protected fun breaksBefore(step: Int): Boolean = generateSequence(step - 1) { it - 1 }.takeWhile(::isTrivia).any(::breaksLine)
+
     /** Whether the raw token at [step] is trivia with a line break. The token `lineJoin` (`\` at the end of a line) hides its own. */
     protected fun breaksLine(step: Int): Boolean {
         if (!isTrivia(step) || b.rawLookup(step) == lineJoin) return false
         val text = b.originalText
         return (b.rawTokenTypeStart(step) until b.rawTokenTypeStart(step + 1)).any { text[it] == '\n' }
+    }
+
+    /** The step of the bracket that closes the one at [step], or null when nothing closes it. */
+    protected fun closing(step: Int): Int? {
+        val current = b.rawTokenIndex()
+        return closings[current + step]?.minus(current)
     }
 
     /** Items up to [close], with a [comma] between them. */
@@ -116,11 +138,36 @@ abstract class LiteParser(
         return false
     }
 
+    /** Ends the node at [m], and gives the start of a node around it. */
+    protected open fun finish(
+        m: PsiBuilder.Marker,
+        type: IElementType,
+    ): PsiBuilder.Marker {
+        m.done(type)
+        return m.precede()
+    }
+
+    /** The step of the current token. */
+    protected fun here(): Int {
+        b.tokenType // skips the trivia
+        return 0
+    }
+
+    protected fun isIn(
+        step: Int,
+        types: TokenSet,
+    ): Boolean = b.rawLookup(step).let { it != null && it in types }
+
     /** Whether the raw token at [step] is white space or a comment. */
     protected fun isTrivia(step: Int): Boolean {
         val type = b.rawLookup(step) ?: return false
         return type == TokenType.WHITE_SPACE || type in comments
     }
+
+    protected fun isWord(
+        step: Int,
+        word: String,
+    ): Boolean = b.rawLookup(step) == name && rawText(step) == word
 
     protected fun la(n: Int): IElementType? = b.lookAhead(n)
 
@@ -212,5 +259,28 @@ abstract class LiteParser(
         b.error("too deeply nested")
         if (skips) advance()
         return true
+    }
+
+    private fun matchBrackets(): Map<Int, Int> {
+        val found = HashMap<Int, Int>()
+        val open = brackets
+            .values
+            .associateWith { ArrayDeque<Int>() }
+        var index = 0
+        while (true) {
+            val type = b.rawLookup(index) ?: return found
+            open[type]?.addLast(index)
+            val start = brackets[type]
+                ?.let(open::get)
+                ?.removeLastOrNull()
+            if (start != null) {
+                found[start] = index
+                // a bracket opened after the start does not close
+                open
+                    .values
+                    .forEach { starts -> while (starts.isNotEmpty() && starts.last() > start) starts.removeLast() }
+            }
+            index++
+        }
     }
 }

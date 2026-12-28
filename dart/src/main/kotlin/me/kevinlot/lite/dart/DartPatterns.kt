@@ -3,37 +3,36 @@ package me.kevinlot.lite.dart
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.isA
-import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
+import me.kevinlot.lite.dart.DartElementTypes as E
+import me.kevinlot.lite.dart.DartTokens as T
 
 /** Records and patterns: the fields of a record, and the type of the value a pattern is matched against. */
 object DartPatterns {
-    private val WRAPPING = setOf(T.LOGICAL_AND_PATTERN, T.LOGICAL_OR_PATTERN, T.PARENTHESIZED_PATTERN, T.UNARY_PATTERN)
-
     /** The type of the value [pattern] is matched against: the value of the declaration, loop, `switch` or `case` it is in. */
     fun matched(pattern: PsiElement): DartType? {
         val holder = pattern.parent ?: return null
         return when (holder.elementType) {
-            T.FOR_IN_PART -> DartTypes.of(holder.lastChild)?.arguments?.firstOrNull()
-            T.IF_ELEMENT,
-            T.IF_STATEMENT -> {
+            E.FOR_IN_PART -> DartTypes.of(holder.lastChild)?.arguments?.firstOrNull()
+            E.IF_ELEMENT,
+            E.IF_STATEMENT -> {
                 val condition = holder
                     .children
                     .firstOrNull()
                 DartTypes.of(condition)
             }
-            T.LIST_PATTERN_ELEMENT -> matched(holder.parent ?: return null)?.arguments?.firstOrNull()
-            T.MAP_PATTERN_ENTRY -> matched(holder.parent ?: return null)?.arguments?.getOrNull(1)
-            T.PATTERN_FIELD -> target(holder)?.let { (member, owner) -> DartTypes.declared(member, owner) }
-            T.PATTERN_VARIABLE_DECLARATION -> DartTypes.of(holder.lastChild)
-            T.SWITCH_CASE,
-            T.SWITCH_EXPRESSION_CASE -> {
+            E.LIST_PATTERN_ELEMENT -> matched(holder.parent ?: return null)?.arguments?.firstOrNull()
+            E.MAP_PATTERN_ENTRY -> matched(holder.parent ?: return null)?.arguments?.getOrNull(1)
+            E.PATTERN -> matched(holder)
+            E.PATTERN_FIELD -> target(holder)?.let { (member, owner) -> DartTypes.declared(member, owner) }
+            E.PATTERN_VARIABLE_DECLARATION -> DartTypes.of(holder.lastChild)
+            E.SWITCH_CASE,
+            E.SWITCH_EXPRESSION_CASE -> {
                 val subject = holder
                     .parent
                     ?.children
                     ?.firstOrNull()
                 DartTypes.of(subject)
             }
-            in WRAPPING -> matched(holder)
             else -> null
         }
     }
@@ -48,17 +47,15 @@ object DartPatterns {
             .removePrefix("$")
             .toIntOrNull()
             ?.takeIf { name.startsWith("$") }
-        if (node.isA(T.RECORD_TYPE)) {
-            if (index != null) return node.childrenOf(T.RECORD_TYPE_FIELD).getOrNull(index - 1)?.child(T.TYPE)
+        if (node.isA(E.RECORD_TYPE)) {
+            if (index != null) return node.childrenOf(E.RECORD_TYPE_FIELD).getOrNull(index - 1)?.child(E.TYPE)
             return node
-                .child(T.RECORD_TYPE_NAMED_FIELDS)
-                ?.childrenOf(T.RECORD_TYPE_NAMED_FIELD)
-                .orEmpty()
+                .childrenOf(E.RECORD_TYPE_NAMED_FIELD)
                 .map { it.lastChild }
                 .firstOrNull { it?.text == name }
         }
-        if (!node.isA(T.RECORD)) return null
-        val (named, positional) = node.childrenOf(T.RECORD_FIELD).partition { it.child(T.COLON) != null }
+        if (!node.isA(E.RECORD)) return null
+        val (named, positional) = node.childrenOf(E.RECORD_FIELD).partition { it.child(T.COLON) != null }
         if (index != null) return positional.getOrNull(index - 1)?.lastChild
         return named
             .map { it.firstChild }
@@ -75,11 +72,11 @@ object DartPatterns {
         val name = ((field.firstChild as? DartRef) ?: bound)
             ?.text
             .takeIf { named }
-        if (container.isA(T.OBJECT_PATTERN)) {
+        if (container.isA(E.OBJECT_PATTERN)) {
             return objectType(container)?.let { type -> DartResolver.members(type, name ?: return null).firstOrNull() }
         }
-        val record = matched(container)?.takeIf { container.isA(T.RECORD_PATTERN) } ?: return null
-        val key = name ?: "$${container.childrenOf(T.PATTERN_FIELD).filter { it.child(T.COLON) == null }.indexOf(field) + 1}"
+        val record = matched(container)?.takeIf { container.isA(E.RECORD_PATTERN) } ?: return null
+        val key = name ?: "$${container.childrenOf(E.PATTERN_FIELD).filter { it.child(T.COLON) == null }.indexOf(field) + 1}"
         return recordField(record, key)?.let { DartMember(it, record) }
     }
 
@@ -91,6 +88,6 @@ object DartPatterns {
         val declaration = named?.takeIf { it.elementType in DartResolver.CLASSES } ?: return null
         return matched(pattern)
             ?.let { DartTypes.asInstanceOf(it, declaration) }
-            ?: DartType(declaration, DartTypes.arguments(pattern.child(T.TYPE_ARGUMENTS), emptyMap()))
+            ?: DartType(declaration, DartTypes.arguments(pattern.child(E.TYPE_ARGUMENTS), emptyMap()))
     }
 }

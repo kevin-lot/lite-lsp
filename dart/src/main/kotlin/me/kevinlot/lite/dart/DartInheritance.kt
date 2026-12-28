@@ -13,7 +13,8 @@ import me.kevinlot.lite.core.LiteImplementationSearcher
 import me.kevinlot.lite.core.LiteOverrideRenameProcessor
 import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.core.isA
-import me.kevinlot.lite.dart.upstream.DartTokenTypes as T
+import me.kevinlot.lite.dart.DartElementTypes as E
+import me.kevinlot.lite.dart.DartTokens as T
 
 class DartImplementationSearcher : LiteImplementationSearcher(
     DartInheritance,
@@ -55,8 +56,8 @@ class DartOverrideRenameProcessor : LiteOverrideRenameProcessor(
 
 /** Supertypes and overrides, both ways: an overriding member to what it overrides, a type or a member to its implementations. */
 object DartInheritance : LiteHierarchy {
-    private val CLAUSES = setOf(T.INTERFACES, T.MIXINS, T.ON_MIXINS)
-    private val FIELDS = setOf(T.VAR_ACCESS_DECLARATION, T.VAR_DECLARATION_LIST_PART)
+    val CLAUSES = setOf(E.INTERFACES, E.MIXINS, E.MIXIN_APPLICATION, E.ON_MIXINS, E.SUPERCLASS)
+    private val FIELDS = setOf(E.VAR_ACCESS_DECLARATION, E.VAR_DECLARATION_LIST_PART)
     private val OVERRIDDEN = Key.create<CachedValue<List<DartName>>>("lite.dart.overridden")
 
     /** Every member [member] overrides, up to the top of its chain. */
@@ -90,7 +91,7 @@ object DartInheritance : LiteHierarchy {
         scope: SearchScope,
     ): List<DartName> {
         if (member !is DartName) return emptyList()
-        val owner = ownerOf(member)?.child(T.COMPONENT_NAME) as? DartName ?: return emptyList()
+        val owner = ownerOf(member)?.child(E.COMPONENT_NAME) as? DartName ?: return emptyList()
         return subtypes(owner, scope).flatMap { declared(it.declaration, member) }
     }
 
@@ -98,18 +99,17 @@ object DartInheritance : LiteHierarchy {
     fun ownerOf(member: DartName): PsiElement? {
         val declaration = member.declaration
         val holder = when (declaration.elementType) {
-            T.GETTER_DECLARATION,
-            T.METHOD_DECLARATION,
-            T.SETTER_DECLARATION -> declaration.parent
+            E.GETTER_DECLARATION,
+            E.METHOD_DECLARATION,
+            E.SETTER_DECLARATION -> declaration.parent
             in FIELDS -> declaration.parent?.parent
             else -> null
         }
         val owner = holder
-            ?.takeIf { it.isA(T.CLASS_MEMBERS) }
+            ?.takeIf { it.isA(E.CLASS_BODY) }
             ?.parent
-            ?.let { body -> body.parent.takeIf { body.isA(T.CLASS_BODY) } ?: body }
-        if (owner?.elementType !in DartResolver.CLASSES || head(member).child(T.STATIC) != null) return null
-        return owner?.takeIf { it.child(T.COMPONENT_NAME)?.text != member.text }
+        if (owner?.elementType !in DartResolver.CLASSES || head(member).child(T.kw("static")) != null) return null
+        return owner?.takeIf { it.child(E.COMPONENT_NAME)?.text != member.text }
     }
 
     /** The accessor declared beside [member] under its name: the setter of a getter, the getter of a setter. */
@@ -134,24 +134,23 @@ object DartInheritance : LiteHierarchy {
         val declaration = member.declaration
         return declaration
             .parent
-            ?.child(T.VAR_ACCESS_DECLARATION)
-            ?.takeIf { declaration.isA(T.VAR_DECLARATION_LIST_PART) }
+            ?.child(E.VAR_ACCESS_DECLARATION)
+            ?.takeIf { declaration.isA(E.VAR_DECLARATION_LIST_PART) }
             ?: declaration
     }
 
     /** The type whose `extends`, `with`, `implements` or `on` names [ref] as a supertype (not as a type argument of one). */
     private fun inheritorAt(ref: PsiElement): DartName? {
-        val type = PsiTreeUtil.findFirstParent(ref) { it.isA(T.TYPE) } ?: return null
+        val type = PsiTreeUtil.findFirstParent(ref) { it.isA(E.TYPE) } ?: return null
         val clause = type
             .parent
-            ?.takeIf { it.isA(T.MIXIN_APPLICATION) || it.isA(T.SUPERCLASS) }
-            ?: type.parent?.parent?.takeIf { it.elementType in CLAUSES }
-        return PsiTreeUtil.findFirstParent(clause) { it.elementType in DartResolver.CLASSES }?.child(T.COMPONENT_NAME) as? DartName
+            ?.takeIf { it.elementType in CLAUSES }
+        return PsiTreeUtil.findFirstParent(clause) { it.elementType in DartResolver.CLASSES }?.child(E.COMPONENT_NAME) as? DartName
     }
 
-    private fun isMethod(member: DartName): Boolean = member.declaration.isA(T.METHOD_DECLARATION)
+    private fun isMethod(member: DartName): Boolean = member.declaration.isA(E.METHOD_DECLARATION)
 
-    private fun reads(member: DartName): Boolean = member.declaration.isA(T.GETTER_DECLARATION) || member.declaration.elementType in FIELDS
+    private fun reads(member: DartName): Boolean = member.declaration.isA(E.GETTER_DECLARATION) || member.declaration.elementType in FIELDS
 
     /**
      * A method overrides a method (`-a` and `a - b` share a name); a getter or a field what is read, a setter or a non-final field what is
@@ -184,8 +183,8 @@ object DartInheritance : LiteHierarchy {
     private fun supertypes(owner: PsiElement): List<PsiElement> = DartTypes.supertypes(DartType(owner)).map { it.declaration }
 
     private fun writes(member: DartName): Boolean {
-        if (member.declaration.isA(T.SETTER_DECLARATION)) return true
+        if (member.declaration.isA(E.SETTER_DECLARATION)) return true
         val head = head(member)
-        return member.declaration.elementType in FIELDS && head.child(T.CONST) == null && head.child(T.FINAL) == null
+        return member.declaration.elementType in FIELDS && head.child(T.kw("const")) == null && head.child(T.kw("final")) == null
     }
 }

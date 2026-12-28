@@ -46,7 +46,7 @@ abstract class PyExpressionParser : LiteParser(
     }
 
     /** The open brackets around the current token: a line break ends the statement only outside them. */
-    private var brackets = 0
+    private var openBrackets = 0
 
     /** The first token of the statement is on a new line, and does not end it. */
     private var statementStart = 0
@@ -100,7 +100,7 @@ abstract class PyExpressionParser : LiteParser(
     ): Boolean = inBrackets(close) { items(close, item) }
 
     protected fun closeBracket(outside: Int) {
-        brackets = outside
+        openBrackets = outside
     }
 
     protected fun closed(close: IElementType) {
@@ -127,8 +127,8 @@ abstract class PyExpressionParser : LiteParser(
     /** The end of the statement. A keyword that starts a statement on a new line also ends an open bracket. */
     protected fun ended(): Boolean {
         if (b.eof()) return true
-        if (brackets == 0 && at(T.SEMICOLON)) return true
-        return (brackets == 0 || atAny(T.STATEMENT_KEYWORDS)) && b.currentOffset != statementStart && onNewLine()
+        if (openBrackets == 0 && at(T.SEMICOLON)) return true
+        return (openBrackets == 0 || atAny(T.STATEMENT_KEYWORDS)) && b.currentOffset != statementStart && onNewLine()
     }
 
     /** `a`, `*a`, `a, b` (a tuple without brackets), `yield a`. */
@@ -173,7 +173,7 @@ abstract class PyExpressionParser : LiteParser(
         }
     }
 
-    protected fun openBracket(): Int = brackets++
+    protected fun openBracket(): Int = openBrackets++
 
     protected fun parameterList(
         close: IElementType,
@@ -193,13 +193,13 @@ abstract class PyExpressionParser : LiteParser(
     protected fun skipTo(close: IElementType? = null) {
         if (ended()) return
         val m = mark()
-        val outside = brackets
-        while (!ended() && (brackets > outside || b.tokenType != close)) {
-            if (atAny(T.OPENERS)) brackets++
-            if (atAny(T.CLOSERS) && brackets > outside) brackets--
+        val outside = openBrackets
+        while (!ended() && (openBrackets > outside || b.tokenType != close)) {
+            if (atAny(T.OPENERS)) openBrackets++
+            if (atAny(T.CLOSERS) && openBrackets > outside) openBrackets--
             advance()
         }
-        brackets = outside
+        openBrackets = outside
         m.error("Unexpected text")
     }
 
