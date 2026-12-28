@@ -68,8 +68,7 @@ class LuaParser : LiteParser(
             val found = PRECEDENCE[b.tokenType]?.takeIf { it >= precedence } ?: break
             advance()
             required(binary(found + 1))
-            m.done(E.BINARY_EXPRESSION)
-            m = m.precede()
+            m = finish(m, E.BINARY_EXPRESSION)
         }
         m.drop()
         return true
@@ -202,13 +201,13 @@ class LuaParser : LiteParser(
     private fun methodName() {
         var m = mark()
         advance()
-        m.done(E.NAME_EXPRESSION)
+        m = finish(m, E.NAME_EXPRESSION)
         while (atAny(NAME_LINKS)) {
-            m = m.precede()
             advance()
             expect(T.ID, "Name")
-            m.done(if (atAny(NAME_LINKS)) E.INDEX_EXPRESSION else E.METHOD_NAME)
+            m = finish(m, if (atAny(NAME_LINKS)) E.INDEX_EXPRESSION else E.METHOD_NAME)
         }
+        m.drop()
     }
 
     private fun name(type: IElementType) {
@@ -337,11 +336,11 @@ class LuaParser : LiteParser(
     private fun suffixed(): Boolean {
         var m = mark()
         when {
-            eat(T.ID) -> m.done(E.NAME_EXPRESSION)
+            eat(T.ID) -> m = finish(m, E.NAME_EXPRESSION)
             eat(T.LPAREN) -> {
                 required(expression())
                 expect(T.RPAREN, "')'")
-                m.done(E.PARENTHESIZED_EXPRESSION)
+                m = finish(m, E.PARENTHESIZED_EXPRESSION)
             }
             else -> {
                 m.drop()
@@ -349,20 +348,19 @@ class LuaParser : LiteParser(
             }
         }
         while (true) {
-            m = m.precede()
             when {
                 atAny(NAME_LINKS) -> {
                     advance()
                     expect(T.ID, "Name")
-                    m.done(E.INDEX_EXPRESSION)
+                    m = finish(m, E.INDEX_EXPRESSION)
                 }
                 at(T.LBRACK) -> {
                     index()
-                    m.done(E.INDEX_EXPRESSION)
+                    m = finish(m, E.INDEX_EXPRESSION)
                 }
                 at(T.LPAREN) || at(T.LCURLY) || at(T.STRING) -> {
                     arguments()
-                    m.done(E.CALL_EXPRESSION)
+                    m = finish(m, E.CALL_EXPRESSION)
                 }
                 else -> {
                     m.drop()

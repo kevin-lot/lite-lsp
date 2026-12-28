@@ -1,7 +1,9 @@
 package me.kevinlot.lite.proto
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import me.kevinlot.lite.core.LinearTime
 import me.kevinlot.lite.core.LiteFiles
+import me.kevinlot.lite.core.parseTime
 import me.kevinlot.lite.core.rootsBelow
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,4 +33,11 @@ class PbSecurityTest : BasePlatformTestCase() {
         myFixture.addFileToProject("a/proto/x.proto", "")
         assertEquals(listOf("SOURCE proto"), BufManifests().rootsBelow(manifest))
     }
+
+    @Test
+    fun `long chains parse in linear time`() {
+        LinearTime(32_000, from = 2_000) { "package a" + ".a".repeat(it) }.check(::parseTime)
+    }
+
+    private fun parseTime(code: String): Long = parseTime(project, PbLanguage, "a.proto", code)
 }

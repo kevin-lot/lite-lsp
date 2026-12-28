@@ -1,9 +1,8 @@
 package me.kevinlot.lite.dart
 
-import com.intellij.psi.PsiFileFactory
 import me.kevinlot.lite.core.LinearTime
 import me.kevinlot.lite.core.TestFile
-import me.kevinlot.lite.core.cpuTime
+import me.kevinlot.lite.core.parseTime
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -97,13 +96,5 @@ class DartSecurityTest : DartTestCase() {
         }
     }
 
-    /** The CPU time of this thread to parse [code], in milliseconds. */
-    private fun parseTime(code: String): Long {
-        return cpuTime {
-            val file = PsiFileFactory
-                .getInstance(project)
-                .createFileFromText("a.dart", DartLanguage, code)
-            file.node.lastChildNode
-        }
-    }
+    private fun parseTime(code: String): Long = parseTime(project, DartLanguage, "a.dart", code)
 }

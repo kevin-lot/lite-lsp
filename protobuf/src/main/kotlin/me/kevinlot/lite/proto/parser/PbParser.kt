@@ -269,14 +269,14 @@ class PbParser : LiteParser(
             m.drop()
             return
         }
-        m.done(type)
+        m = finish(m, type)
         var found = true
         while (found && at(T.DOT)) {
-            m = m.precede()
             advance()
             found = part()
-            m.done(type)
+            m = finish(m, type)
         }
+        m.drop()
     }
 
     private fun service() {

@@ -6,9 +6,11 @@ import java.io.File
 import me.kevinlot.lite.core.EnvironmentKey
 import me.kevinlot.lite.core.FilePath
 import me.kevinlot.lite.core.LibraryRoot
+import me.kevinlot.lite.core.LinearTime
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteLoads
 import me.kevinlot.lite.core.ProjectRoot
+import me.kevinlot.lite.core.parseTime
 import me.kevinlot.lite.core.runningLoad
 import me.kevinlot.lite.typescript.psi.ModuleSpecifier
 import me.kevinlot.lite.typescript.resolve.TsEnvironments
@@ -94,6 +96,15 @@ class TsSecurityTest : BasePlatformTestCase() {
         }
     }
 
+    @Test
+    fun `long chains parse in linear time`() {
+        listOf(" + a", " as a", "!", ".a", "(a)", "[a]").forEach { link ->
+            LinearTime(32_000, from = 2_000) { "a" + link.repeat(it) }.check(::parseTime)
+        }
+        LinearTime(32_000, from = 2_000) { "new a" + ".a".repeat(it) }.check(::parseTime)
+        listOf(".a", "[]").forEach { link -> LinearTime(32_000, from = 2_000) { "let a: a" + link.repeat(it) }.check(::parseTime) }
+    }
+
     override fun tearDown() {
         try {
             TsEnvironments
@@ -103,4 +114,6 @@ class TsSecurityTest : BasePlatformTestCase() {
             super.tearDown()
         }
     }
+
+    private fun parseTime(code: String): Long = parseTime(project, TsLanguage, "a.ts", code)
 }

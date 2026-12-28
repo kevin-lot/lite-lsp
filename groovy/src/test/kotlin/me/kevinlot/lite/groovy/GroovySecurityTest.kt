@@ -1,8 +1,7 @@
 package me.kevinlot.lite.groovy
 
-import com.intellij.psi.PsiFileFactory
 import me.kevinlot.lite.core.LinearTime
-import me.kevinlot.lite.core.cpuTime
+import me.kevinlot.lite.core.parseTime
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -53,6 +52,7 @@ class GroovySecurityTest : GroovyTestCase() {
     @Test
     fun `long chains parse in linear time`() {
         listOf(" + a", ".a", "(b)", "[c]").forEach { link -> LinearTime(32_000, from = 2_000) { "a" + link.repeat(it) }.check(::parseTime) }
+        LinearTime(32_000, from = 2_000) { "class A extends a" + ".a".repeat(it) }.check(::parseTime)
     }
 
     @Test
@@ -70,13 +70,5 @@ class GroovySecurityTest : GroovyTestCase() {
         }
     }
 
-    /** The CPU time of this thread to parse [code], in milliseconds. */
-    private fun parseTime(code: String): Long {
-        return cpuTime {
-            val file = PsiFileFactory
-                .getInstance(project)
-                .createFileFromText("a.groovy", GroovyLanguage, code)
-            file.node.lastChildNode
-        }
-    }
+    private fun parseTime(code: String): Long = parseTime(project, GroovyLanguage, "a.groovy", code)
 }

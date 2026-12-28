@@ -78,8 +78,8 @@ class QmlParser : TsParser(
     private fun bindingOrObject() {
         val m = mark()
         when {
-            startsObject(0) -> objectDefinition(m)
-            la(pathEnd(0) + 1) == T.LBRACE -> {
+            startsObject(here()) -> objectDefinition(m)
+            b.rawLookup(after(pathEnd(here()))) == T.LBRACE -> {
                 propertyRef()
                 objectBody()
                 m.done(Q.GROUP)
@@ -95,8 +95,8 @@ class QmlParser : TsParser(
     /** An object, a list of objects, a JavaScript block (handlers) or a JavaScript expression. */
     private fun bindingValue() {
         when {
-            identLike() && startsObject(0) -> objectDefinition()
-            at(T.LBRACKET) && la(1) == T.IDENTIFIER && startsObject(1) -> {
+            identLike() && startsObject(here()) -> objectDefinition()
+            at(T.LBRACKET) && la(1) == T.IDENTIFIER && startsObject(after(here())) -> {
                 val m = mark()
                 advance()
                 commaSeparated(T.RBRACKET, T.COMMA) { objectDefinition() }
@@ -160,22 +160,12 @@ class QmlParser : TsParser(
         m.done(Q.IMPORT)
     }
 
+    /** Valid code has each modifier once: the limit keeps a long line of modifiers linear. */
     private fun isPropertyDeclaration(): Boolean {
-        var i = 0
-        while (true) {
-            val t = la(i) ?: return false
-            val text = t
-                .takeIf { it == T.IDENTIFIER }
-                ?.let { laText(i) }
-            when {
-                t == T.kw("default") || text in PROPERTY_MODIFIERS -> i++
-                text == "property" -> {
-                    val next = la(i + 1)
-                    return next == T.IDENTIFIER || next == T.kw("var")
-                }
-                else -> return false
-            }
-        }
+        val keywords = PROPERTY_MODIFIERS + "default"
+        val index = (0..keywords.size).first { it == keywords.size || laText(it) !in keywords }
+        val next = la(index + 1)
+        return la(index) == T.IDENTIFIER && laText(index) == "property" && (next == T.IDENTIFIER || next == T.kw("var"))
     }
 
     private fun member() = nested { parseMember() }
@@ -248,11 +238,15 @@ class QmlParser : TsParser(
         }
     }
 
-    /** Lookahead index of the last name of a dotted path starting at [i]. */
-    private fun pathEnd(i: Int): Int {
-        var j = i
-        while (la(j + 1) == T.DOT && la(j + 2).let { it == T.IDENTIFIER || it in T.NAME_LIKE }) j += 2
-        return j
+    /** The step of the last name of the dotted path that starts at [step]. */
+    private fun pathEnd(step: Int): Int {
+        var last = step
+        while (true) {
+            val dot = after(last)
+            val name = after(dot)
+            if (b.rawLookup(dot) != T.DOT || (b.rawLookup(name) != T.IDENTIFIER && !isIn(name, T.NAME_LIKE))) return last
+            last = name
+        }
     }
 
     private fun pragma() {
@@ -297,13 +291,13 @@ class QmlParser : TsParser(
     private fun propertyRef() {
         var r = mark()
         propertyName()
-        r.done(Q.PROPERTY_REF)
+        r = finish(r, Q.PROPERTY_REF)
         while (at(T.DOT)) {
-            r = r.precede()
             advance()
             propertyName()
-            r.done(Q.PROPERTY_REF)
+            r = finish(r, Q.PROPERTY_REF)
         }
+        r.drop()
     }
 
     /** `signal moved(int x, real y)` or `signal moved(x: int, y: real)`. */
@@ -333,10 +327,10 @@ class QmlParser : TsParser(
         m.done(Q.SIGNAL)
     }
 
-    private fun startsObject(i: Int): Boolean {
-        val last = pathEnd(i)
-        return laText(last)?.firstOrNull()?.isUpperCase() == true
-            && (la(last + 1) == T.LBRACE || (la(last + 1) == T.IDENTIFIER && laText(last + 1) == "on"))
+    private fun startsObject(step: Int): Boolean {
+        val last = pathEnd(step)
+        val next = after(last)
+        return rawText(last).first().isUpperCase() && (b.rawLookup(next) == T.LBRACE || isWord(next, "on"))
     }
 
     private fun typeRef() {
