@@ -29,6 +29,27 @@ class LiteParserTest : BasePlatformTestCase() {
         val SOFT = IElementType("SOFT", PlainTextLanguage.INSTANCE)
     }
 
+    /** The other links stay in the last node: the tree is not deeper, and no text is lost. */
+    @Test
+    fun `a chain has a limit`() {
+        val parser = object : ToyParser() {
+            override fun file() {
+                var m = mark()
+                advance()
+                while (eat(COMMA)) {
+                    advance()
+                    m = finish(m, ITEM)
+                }
+                m.drop()
+            }
+        }
+        assertEquals(3, parser.read("a, a, a, a").nodes().count { it.elementType == ITEM })
+        val long = "a" + ", a".repeat(3_000)
+        val tree = parser.read(long)
+        assertEquals(1_000, tree.nodes().count { it.elementType == ITEM })
+        assertEquals(long, tree.text)
+    }
+
     @Test
     fun `a lexer restarts at state 0`() {
         val tokens = assertRestartsAtState0("a (b, c) # d\ne") { ToyLexer() }

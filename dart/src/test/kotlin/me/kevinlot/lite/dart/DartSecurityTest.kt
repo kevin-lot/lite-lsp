@@ -81,7 +81,13 @@ class DartSecurityTest : DartTestCase() {
         }
     }
 
-    /** Not the chains such as `a.b.c` or `a(b)(c)`: the builder of the platform is slow for them, in all the parsers. */
+    @Test
+    fun `long chains parse in linear time`() {
+        listOf(" + a", ".a", "(b)", "[c]").forEach { link ->
+            LinearTime(32_000, from = 2_000) { "void f() { a" + link.repeat(it) }.check(::parseTime)
+        }
+    }
+
     @Test
     fun `long lists parse in linear time`() {
         listOf("a, ", "a ", "a\n", "@A ", "$", "\"$", "/*", "late ", "> ", "int a = 1;\n", "\n", "get ", "a: ").forEach { item ->

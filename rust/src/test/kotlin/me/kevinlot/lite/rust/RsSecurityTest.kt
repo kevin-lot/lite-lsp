@@ -162,7 +162,13 @@ class RsSecurityTest : BasePlatformTestCase() {
         assertEquals(code.length, myFixture.configureByText("a.rs", code).textLength)
     }
 
-    /** Not the chains such as `a.b.c` or `a(b)(c)`: the builder of the platform is slow for them, in all the parsers. */
+    @Test
+    fun `long chains parse in linear time`() {
+        listOf(" + a", ".a", "(b)", "[c]", "?").forEach { link ->
+            LinearTime(32_000, from = 2_000) { "fn f() { a" + link.repeat(it) }.check(::parseTime)
+        }
+    }
+
     @Test
     fun `long lists parse in linear time`() {
         LISTS.forEach { item ->
