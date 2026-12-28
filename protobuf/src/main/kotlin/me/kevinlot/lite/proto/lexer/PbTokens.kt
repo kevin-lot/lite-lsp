@@ -28,6 +28,7 @@ object PbTokens {
         "export",
         "extend",
         "extensions",
+        "false",
         "group",
         "import",
         "json_name",
