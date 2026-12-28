@@ -115,7 +115,7 @@ class ShParser : LiteParser(
 
     private fun case() {
         advance()
-        while (!at(T.kw("in")) && word()) Unit
+        while (!at(T.kw("in")) && word()) {}
         newlines()
         expect(T.kw("in"), "'in'")
         newlines()
@@ -135,7 +135,7 @@ class ShParser : LiteParser(
     /** Whether there is a command. */
     @IgnorableReturnValue
     private fun command(): Boolean {
-        while (eat(T.BANG)) Unit
+        while (eat(T.BANG)) {}
         if (!atAny(COMPOUNDS)) return simpleCommand()
         nestedContent { compound() }
         while (atRedirection()) redirection()
@@ -310,7 +310,7 @@ class ShParser : LiteParser(
     /** `name in a b c`. */
     private fun loopNames() {
         if (!at(T.WORD)) b.error("name expected")
-        while (eat(T.WORD)) Unit
+        while (eat(T.WORD)) {}
         val beforeLines = mark()
         newlines()
         if (!eat(T.kw("in"))) {
@@ -335,7 +335,7 @@ class ShParser : LiteParser(
     }
 
     private fun newlines() {
-        while (newline()) Unit
+        while (newline()) {}
     }
 
     private fun parentheses() {
@@ -416,7 +416,7 @@ class ShParser : LiteParser(
 
     /** The other parts of the current word. */
     private fun rest() {
-        while (glued() && part()) Unit
+        while (glued() && part()) {}
     }
 
     /** Assignments, a name and its arguments. */

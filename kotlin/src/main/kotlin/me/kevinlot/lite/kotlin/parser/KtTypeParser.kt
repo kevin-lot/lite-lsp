@@ -398,18 +398,20 @@ abstract class KtTypeParser : LiteParser(
     }
 
     /** A type, or an intersection `A & B`. */
-    private fun typeLinks() = nested {
-        modifiers(words = setOf("suspend"))
-        val m = mark()
-        typeElement()
-        if (!at(T.AND)) {
-            m.drop()
-            return
+    private fun typeLinks() {
+        nested {
+            modifiers(words = setOf("suspend"))
+            val m = mark()
+            typeElement()
+            if (!at(T.AND)) {
+                m.drop()
+                return
+            }
+            m.done(E.TYPE_REFERENCE)
+            val intersection = m.precede()
+            while (eat(T.AND)) type()
+            intersection.done(E.TYPE)
         }
-        m.done(E.TYPE_REFERENCE)
-        val intersection = m.precede()
-        while (eat(T.AND)) type()
-        intersection.done(E.TYPE)
     }
 
     private fun typeParameter() {

@@ -182,10 +182,12 @@ class KtParser(
             .any { isWord(it, "enum") }
     }
 
-    private fun member() = nested {
-        if (eat(T.SEMI)) return
-        declaration(hasAccessors = true)
-        if (!b.eof() && !at(T.SEMI) && !at(T.RBRACE) && !onNewLine()) b.error("';' or new line expected")
+    private fun member() {
+        nested {
+            if (eat(T.SEMI)) return
+            declaration(hasAccessors = true)
+            if (!b.eof() && !at(T.SEMI) && !at(T.RBRACE) && !onNewLine()) b.error("';' or new line expected")
+        }
     }
 
     private fun packageName() {
