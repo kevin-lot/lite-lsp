@@ -9,7 +9,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 
-/** A hostile Buf manifest must not fill the memory or overflow the stack. */
+/** A hostile file must not freeze the IDE, and a hostile Buf manifest must not fill the memory or overflow the stack. */
 @RunWith(JUnit4::class)
 class PbSecurityTest : BasePlatformTestCase() {
     /** A manifest of 1 GB must not fill the memory of the IDE. */

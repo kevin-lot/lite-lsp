@@ -26,7 +26,7 @@ class PyParser : PyPatternParser() {
         val value = mark()
         required { expressionList() }
         if (ended() || !at(T.EQ)) return value.drop()
-        value.rollbackTo()
+        rollback(value)
         required { targets() }
     }
 
@@ -43,7 +43,7 @@ class PyParser : PyPatternParser() {
             return m.done(E.STATEMENT)
         }
         // the names of this side are declarations: read it again as targets
-        m.rollbackTo()
+        rollback(m)
         m = mark()
         required { targets() }
         val isAnnotated = atOnLine(T.COLON)
@@ -226,7 +226,7 @@ class PyParser : PyPatternParser() {
         val m = mark()
         advance()
         val found = !ended() && expressionList() && !ended() && at(T.COLON) && lineEndsAfter(0)
-        m.rollbackTo()
+        rollback(m)
         return found
     }
 
@@ -387,7 +387,7 @@ class PyParser : PyPatternParser() {
         when {
             hasBrackets -> m.drop()
             else -> {
-                m.rollbackTo()
+                rollback(m)
                 do {
                     required { withItem() }
                 } while (eat(T.COMMA))

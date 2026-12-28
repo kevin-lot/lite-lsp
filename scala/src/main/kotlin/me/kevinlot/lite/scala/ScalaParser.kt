@@ -955,7 +955,7 @@ class ScalaParser : LiteParser(
         if (header && at(T.LPAREN)) params()
         if (header && !at(T.ARROW)) lambdaParam()
         if (!header || !(eat(T.ARROW) || eatOp(CONTEXT_ARROW))) {
-            m.rollbackTo()
+            rollback(m)
             return false
         }
         lambdaBody(braced)
@@ -1378,7 +1378,7 @@ class ScalaParser : LiteParser(
         if (eat(T.COLON)) type()
         noFunctionType = false
         if (!eat(T.ARROW)) {
-            m.rollbackTo()
+            rollback(m)
             return
         }
         m.done(E.SELF_TYPE)

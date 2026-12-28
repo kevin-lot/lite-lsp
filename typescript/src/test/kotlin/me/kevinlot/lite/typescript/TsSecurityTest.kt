@@ -20,7 +20,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 
-/** A hostile project must not make a folder out of the project a library root. */
+/** A hostile project must not make a folder out of the project a library root, and a hostile file must not freeze the IDE. */
 @RunWith(JUnit4::class)
 class TsSecurityTest : BasePlatformTestCase() {
     /**
@@ -101,6 +101,7 @@ class TsSecurityTest : BasePlatformTestCase() {
         listOf(" + a", " as a", "!", ".a", "(a)", "[a]").forEach { link ->
             LinearTime(32_000, from = 2_000) { "a" + link.repeat(it) }.check(::parseTime)
         }
+        LinearTime(32_000, from = 2_000) { "<a" + ".a".repeat(it) }.check { parseTime(project, TsLanguage, "a.tsx", it) }
         LinearTime(32_000, from = 2_000) { "new a" + ".a".repeat(it) }.check(::parseTime)
         listOf(".a", "[]").forEach { link -> LinearTime(32_000, from = 2_000) { "let a: a" + link.repeat(it) }.check(::parseTime) }
     }

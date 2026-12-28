@@ -496,7 +496,7 @@ abstract class PyExpressionParser : LiteParser(
         }
         if (isTarget && hasBracket && !ended() && atAny(TRAILERS)) {
             // `(a or b).c = 1` declares only `c`: read the brackets again as a value
-            m.rollbackTo()
+            rollback(m)
             m = mark()
             primary(false)
         }

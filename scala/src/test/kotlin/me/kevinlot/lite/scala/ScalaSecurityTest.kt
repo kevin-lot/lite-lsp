@@ -11,7 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 
-/** Deep code must not overflow the stack of the parser, and long valid code has no error. */
+/** Deep code must not overflow the stack, long code must not freeze the IDE, and long valid code has no error. */
 @RunWith(JUnit4::class)
 class ScalaSecurityTest : ScalaTestCase() {
     private companion object {
