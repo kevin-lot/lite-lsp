@@ -191,7 +191,7 @@ abstract class RsTypeParser : LiteParser(
                         m.done(E.TRAIT_TYPE)
                     }
                 }
-                atAny(FUNCTION_TYPE_STARTS) -> functionType(m)
+                atFunctionType() -> functionType(m)
                 at(T.kw("impl")) || atDyn() -> {
                     if (!eat(T.kw("impl"))) soft()
                     bounds()
@@ -261,6 +261,13 @@ abstract class RsTypeParser : LiteParser(
         var step = after(after(here()))
         while (isIn(step, TokenSet.create(T.COMMA, T.LIFETIME))) step = after(step)
         return after(step)
+    }
+
+    /** At `fn(`, after `unsafe extern "C"`. A `fn` before a name starts the next item: the type is not written yet. */
+    private fun atFunctionType(): Boolean {
+        var step = here()
+        for (type in listOf(T.kw("unsafe"), T.kw("extern"), T.STRING)) if (b.rawLookup(step) == type) step = after(step)
+        return b.rawLookup(step) == T.kw("fn") && b.rawLookup(after(step)) == T.LPAREN
     }
 
     /** `unsafe extern "C" fn(a: A) -> B`, in the node at [m]. */

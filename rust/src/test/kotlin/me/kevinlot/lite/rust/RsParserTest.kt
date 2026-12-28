@@ -22,6 +22,11 @@ class RsParserTest : BasePlatformTestCase() {
             "fn a() { match x { 1 = 2 } }",
             "struct a { x: , }",
             "enum a { 1 }",
+            "enum a { B(, }",
+            "struct a(",
+            "fn a() ->",
+            "const A:",
+            "type A = unsafe",
             "impl a { fn }",
             "use a::;",
             "@ a",
@@ -30,7 +35,7 @@ class RsParserTest : BasePlatformTestCase() {
         ).forEach { broken ->
             val file = myFixture.configureByText("a.rs", "$broken\nfn after() {}")
             assertTrue(broken, PsiTreeUtil.hasErrorElements(file))
-            assertTrue(broken, PsiTreeUtil.findChildrenOfType(file, RsNamedElement::class.java).any { it.name == "after" })
+            assertTrue(broken, PsiTreeUtil.getChildrenOfTypeAsList(file, RsNamedElement::class.java).any { it.name == "after" })
         }
     }
 

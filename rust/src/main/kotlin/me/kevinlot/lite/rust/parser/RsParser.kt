@@ -415,8 +415,9 @@ class RsParser : RsExpressionParser() {
     private fun tupleFields() {
         val m = mark()
         advance()
-        repeated(
-            { at(T.RPAREN) },
+        commaSeparated(
+            T.RPAREN,
+            T.COMMA,
         ) {
             val field = mark()
             attributes()
@@ -424,7 +425,6 @@ class RsParser : RsExpressionParser() {
             type()
             if (eat(T.ASSIGN)) expression()
             field.done(E.TUPLE_FIELD_DECL)
-            separator(T.RPAREN)
         }
         expect(T.RPAREN, "')'")
         m.done(E.TUPLE_FIELDS)
