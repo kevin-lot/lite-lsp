@@ -2,32 +2,4 @@
 
 Only what is not started. Remove an item when its work starts.
 
-## Concepts
-
-A gesture or an object that more than one place codes. Each one gets one type, with its data and its behaviour, and
-the copies go away. One pull request for each concept, with no change of behaviour. `core` holds the type when no other
-place is given. No concept is left in the list.
-
-### What stays apart
-
-- The type engines, the scopes and the imports of each language: only `parent.parent` is common, the rules are the
-  language.
-- The numbers, the comments and the interpolated strings of the lexers: the grammars are different.
-- The keywords and the operators of each language: a map is enough. The lexers share only the search of the longest
-  operator, `LiteLexer.operator`. TypeScript and Scala have another rule for it.
-- The search of a module (`TsModules`, `LuaResolve`, `PyResolver`, `ModuleTree`): each language has its own order.
-- The number of arguments of a call: each language has its own rule for the default and the variable parameters.
-- The color keys: the settings of the user save their names.
-- `getName`, `setName` and `getTextOffset` of the declarations: repeated, but only the glue that the platform asks
-  for.
-- The folders above a file: `generateSequence(file.parent) { it.parent }` is one line. The limit, what the climb looks
-  for and what it gives are different in each place.
-- The path that a source writes: `renamePath` has the common part. The names that Lua, the JSON pointers and
-  Handlebars write have their own rules.
-- The files that a file includes: `withIncluded` walks them for Lua, Protocol Buffers, D2 and Make. Shell follows each
-  script to its end before the next one, as the shell runs them. The parents of a Jinja template are one chain.
-- The declarations that a file gives for a name: each language has its own cache. They share the files,
-  `LiteKeysIndex.psiFiles`.
-- The references of Shell, Markdown and `formats`: they resolve without the cache of `LiteReference`, and some are soft.
-- The guards against cycles: another form can change the results.
-- The reference of an override: each language has its own rule for the new name in a rename.
+No item is in the list.

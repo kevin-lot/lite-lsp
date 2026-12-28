@@ -15,65 +15,39 @@ mise run generated:hardening:audit   # known vulnerabilities of the locked depen
 
 ## Tools and IDE
 
-Gradle runs on Java 25, which is also the toolchain: the committed [`mise.toml`](../mise.toml) pins it (a full
-Temurin 25 version; `mise install` once), and [`mise.lock`](../mise.lock) holds the checksum of each tool. After a change
-of `mise.toml`: `mise lock --platform linux-x64`. With mise active in the shell, `./gradlew …` works as is; otherwise run
-`mise exec -- ./gradlew …`. Without mise: `JAVA_HOME` = any JDK 25.
+- **Java 25** runs Gradle and is the toolchain. [`mise.toml`](../mise.toml) pins it, and [`mise.lock`](../mise.lock) has
+  its checksum. Run `mise install` one time. After a change of `mise.toml`, run `mise lock --platform linux-x64`.
+- **Gradle**: with mise active in the shell, `./gradlew …` works. Else run `mise exec -- ./gradlew …`. Without mise, set
+  `JAVA_HOME` to a JDK 25.
+- **IntelliJ IDEA**: the plugin compiles and is tested against `platformVersion` (`gradle.properties`). Gradle downloads
+  it on the first build (1.6 GB, then 4.6 GB on the disk), and keeps it in `~/.gradle/caches`.
 
-The plugin compiles and is tested against IntelliJ IDEA `platformVersion` (`gradle.properties`): Gradle downloads it on
-the first build (a 1.6 GB archive, 4.6 GB once extracted) and caches it in `~/.gradle/caches`: nothing depends on the
-machine, and CI runs the same build.
+## CI and release
 
-## Version
+The CI ([`ci.yml`](../.github/workflows/ci.yml)) runs `local:check`, `local:package` and `generated:hardening:audit` on
+each pull request. The coding rules are not in the CI: Hardening checks them later, with its own tools.
 
-Only `generated:hardening:create-tag` chooses the version of a release. `release.yml` gives it to `ci.yml` (the input
-`version`), and the job `package` gives it to Gradle in `RELEASE_VERSION` (`build.gradle.kts`). In a pull request or on a
-computer, the version is `0.0.0`. No file holds it, and no task looks for a git tag: two searches could give two
-versions. `mise run local:test-version` tests it, in `local:check`.
+Each commit of `main` is a release ([`release.yml`](../.github/workflows/release.yml)). Nobody pushes a tag. The
+Conventional Commits since the last tag give the version: `feat` a minor version, `!` or `BREAKING CHANGE` a major one,
+the others a patch. The title of the squash commit counts, and the commits that its body lists too.
 
-## CI
-
-The CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)): each pull request, and each
-commit of `main` through the release workflow, runs these jobs:
-
-- `audit`: `mise run generated:hardening:audit`.
-- `check`: `mise run local:check`, that is the tests and the build of the plugin. The CI runs only them. The control
-  tower of Hardening checks the coding rules and the workflows later, with its own tools: for example
-  [zizmor](https://docs.zizmor.sh), with the exceptions and their reason in [`.github/zizmor.yml`](../.github/zizmor.yml).
-- `package`: `mise run local:package`, the files of the release. It uses no cache: these files come only from the
-  commit. So it downloads all the dependencies, and Maven Central can answer 429 (Too Many Requests). `gradle.properties`
-  gives Gradle more tries. This setting is internal to Gradle: after an update of Gradle, check that it still exists.
-- `check-all-jobs` passes only when every job passed: the ruleset of `main` asks only for it.
-
-## Release
-
-Release ([`.github/workflows/release.yml`](../.github/workflows/release.yml)): each commit of `main` is a
-release. Nobody pushes a tag by hand. The workflow:
-
-1. creates the tag `v<version>` (`generated:hardening:create-tag`). The version comes from the Conventional Commits since
-   the last tag: `feat` gives a minor version, `!` or `BREAKING CHANGE` a major one, the rest a patch. It reads the
-   title of the squash commit and the commits that its body lists;
-2. runs the full CI on this commit, with the version of this tag;
-3. creates the GitHub release of this tag (`generated:hardening:create-release`) with the plugin zip and the
-   `updatePlugins.xml` that IDEs read to update it (the `pluginRepository` task of `build.gradle.kts`).
-
-Two close merges give two releases, in their order. When a release fails, run its failed jobs again: the tag stays the
-same.
+The CI gives this version to Gradle in `RELEASE_VERSION` (`build.gradle.kts`). In a pull request or on a computer, the
+version is `0.0.0`. No file holds it, and no task looks for a git tag: two searches could give two versions.
 
 ## Dependencies
 
-Each Gradle project pins its resolved dependencies, the transitive ones too, in its `gradle.lockfile`. After a change of
-a version (a dependency, a Gradle plugin, `platformVersion`), `./gradlew lockDependencies --write-locks` writes them
-again. The CI scans them for known vulnerabilities ([osv-scanner](https://google.github.io/osv-scanner/)):
-[`osv-scanner.toml`](../osv-scanner.toml) lists the accepted ones, each with its reason and the date it comes back. With
-the [offline pins](#offline), the locks are only checked loosely.
+Each Gradle project pins its dependencies, the transitive ones too, in its `gradle.lockfile`. After a change of a
+version (a dependency, a Gradle plugin, `platformVersion`), run `./gradlew lockDependencies --write-locks`.
+
+[`osv-scanner.toml`](../osv-scanner.toml) lists the accepted vulnerabilities, each with its reason and its end date.
 
 ## Offline
 
-Offline (`--offline`), when the Gradle cache lacks what the IDE build asks for:
-`ORG_GRADLE_PROJECT_testFrameworkVersion = "<cached version>"` pins the platform test framework, and
-`ORG_GRADLE_PROJECT_instrumentCode = "false"` skips the bytecode instrumentation (the not-null
-assertions of Java code).
+When the Gradle cache does not have all that the build asks for, set these variables before `./gradlew --offline …`. The
+locks are then checked only loosely.
+
+- `ORG_GRADLE_PROJECT_testFrameworkVersion=<cached version>` pins the test framework of the platform.
+- `ORG_GRADLE_PROJECT_instrumentCode=false` turns off the bytecode instrumentation (the not-null checks of Java code).
 
 ## Corpus runs
 

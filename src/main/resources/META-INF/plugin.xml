@@ -57,7 +57,7 @@
   <tr><td>.properties</td><td>${key} &rarr; key= (the file and the .properties files beside it)</td><td>Properties</td></tr>
   <tr><td>.env</td><td>${VAR} &rarr; VAR=</td><td>.env files support</td></tr>
   <tr><td>JSON5</td><td>&ndash;</td><td>&ndash;</td></tr>
-  <tr><td>ARB (.arb, Flutter messages)</td><td>@key &rarr; its message; a message is renamed in every locale and in the Dart code reading it</td><td>Flutter Intl</td></tr>
+  <tr><td>ARB (.arb, Flutter messages)</td><td>@key &rarr; its message; a message is renamed in every locale and in the Dart code reading it</td><td>Flutter Intl (third-party)</td></tr>
   <tr><td>HOCON (.hocon, .conf)</td><td>each segment of ${a.b.c} &rarr; its key, across the project; include &rarr; file</td><td>HOCON</td></tr>
   <tr><td>Dockerfile</td><td>$VAR &rarr; ARG/ENV, --from &rarr; stage</td><td>Docker (language part)</td></tr>
   <tr><td>SQL</td><td>&ndash;</td><td>Database Tools and SQL (language part)</td></tr>
@@ -67,18 +67,18 @@
   <tr><td>Makefile</td><td>$(VAR), $(call f), ifdef, prerequisites (rules, source files), .PHONY, include (both ways)</td><td>Makefile Language</td></tr>
   <tr><td>just</td><td>recipes, dependencies, alias, {{variables}}, parameters, import, mod</td><td>Just (third-party)</td></tr>
   <tr><td>Bruno (.bru)</td><td>{{variable}} &rarr; vars block, vars:secret, bru.setVar of the request, its folders and the collection environments</td><td>&ndash;</td></tr>
-  <tr><td>CODEOWNERS</td><td>literal patterns &rarr; file or folder</td><td>&ndash;</td></tr>
+  <tr><td>CODEOWNERS</td><td>literal patterns &rarr; file or folder; a renamed file renames its patterns</td><td>&ndash;</td></tr>
   <tr><td>D2 (.d2), C4 models written in D2</td><td>shapes (each level of a.b.c), class: x &rarr; classes block, ${x} &rarr; vars, ...@file imports; no rendered preview</td><td>&ndash;</td></tr>
   <tr><td>Gherkin (.feature)</td><td>step &rarr; its definition (Cucumber for Rust, JVM, JavaScript, Go, .NET; behave, pytest-bdd); &lt;placeholder&gt; &rarr; Examples column</td><td>Gherkin, Cucumber plugins</td></tr>
   <tr><td>Handlebars (.hbs, .handlebars)</td><td>{{&gt; partial}} &rarr; inline partial or partial file, block parameters (as |x i|)</td><td>Handlebars/Mustache</td></tr>
   <tr><td>HCL: Terraform, Terragrunt</td><td>var., local., module., data., resources, dependency., include.; module outputs and arguments, Terragrunt inputs, dependency outputs and included locals across modules; .tfvars; source paths, find_in_parent_folders, modules downloaded by terraform init</td><td>Terraform and HCL</td></tr>
   <tr><td>Log files (.log)</td><td>lines colored by level; JVM and Python stack frames, path:line, path:line:col &rarr; the line of the source</td><td>Ideolog (reading and click)</td></tr>
   <tr><td>CSV, TSV</td><td>&ndash; (a color per column; table preview beside the editor)</td><td>&ndash;</td></tr>
-  <tr><td>.gitignore, .dockerignore, .gitattributes&hellip;</td><td>literal patterns &rarr; file or folder</td><td>.ignore</td></tr>
+  <tr><td>.gitignore, .dockerignore, .gitattributes&hellip;</td><td>literal patterns &rarr; file or folder; a renamed file renames its patterns</td><td>.ignore</td></tr>
   <tr><td>HTML &lt;script&gt; / &lt;style&gt;, style= / on…=</td><td>as Lite JavaScript / CSS</td><td>JavaScript and CSS inside HTML (HTML itself stays with XML and HTML)</td></tr>
 </table>
 <p>Rainbow brackets: (), [] and {} are colored by nesting depth in every language and format above (replaces Rainbow Brackets for these files).</p>
-<p>File icons: each file type above has an icon in the Project view, the IntelliJ icon of its kind of file or else a text icon, so that the names stay aligned.</p>
+<p>File icons: each file type above has an icon in the Project view: its own for a language, else the IntelliJ icon of its kind of file or else a text icon, so that the names stay aligned.</p>
 <p>Shell scripts inside other files are read as Shell: run: of workflows, RUN of Dockerfiles, recipes of Makefiles and justfiles, mise tasks, scripts of package.json (yarn build → its script).</p>
 <p>Cron expressions inside YAML and HCL, parsed as a language: one color per field and syntax errors, for the five-field form and for AWS cron(…) / rate(…).</p>
 <p>Module roots without the build imports (Gradle, Maven, sbt, Cargo, pub, npm, Python, Buf, Terraform): sources, tests and build outputs marked from the manifests, only added (replaces the source roots of the Gradle and Maven imports).</p>

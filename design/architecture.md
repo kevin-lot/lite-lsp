@@ -44,8 +44,8 @@ formats search all the project.
 ## Build manifests
 
 Without the official plugins, nothing imports a build into the IDE. Each build tool has a rule, `<Tool>Manifests`, a
-subclass of `BuildManifests` (`core`). The rule declares the names of the manifests once. One listener for each rule uses
-them for two things:
+subclass of `BuildManifests` (`core`). The rule declares the names of the manifests once. One listener for each rule
+uses them for two things:
 
 - **The module roots** (`LiteModuleRoots`): sources, tests and excluded outputs. A root is only added, never removed.
 - **The libraries** (`LiteEnvironment`), when the language reads them from the manifests: Gradle, Cargo, Python and npm.
@@ -62,17 +62,17 @@ them for two things:
 | `scala` | `SbtManifests` |
 | `typescript` | `NpmManifests` |
 
-`LiteEnvironments` is the base of the four loaders of libraries. It runs one load at a time for each project or manifest,
-in the background, then it tells the IDE the new library roots. A load starts for an opened file, for a changed manifest
-or lock file, and for a deleted folder.
+`LiteEnvironments` is the base of the four loaders of libraries. It runs one load at a time for each project or
+manifest, in the background, then it tells the IDE the new library roots. A load starts for an opened file, for a
+changed manifest or lock file, and for a deleted folder.
 
 A language gives its libraries one time, in `libraries(find)`. `LiteEnvironments` announces their roots to the IDE, with
 a refresh of the disk. `LiteLibraryRootsProvider` gives them when the IDE asks, where a refresh is refused.
 
 ## Files that a project writes
 
-`core` reads them, and each read gives an `Outcome`: the value, or a `LiteFailure`. The compiler refuses an `Outcome` that
-nobody reads.
+`core` reads them, and each read gives an `Outcome`: the value, or a `LiteFailure`. The compiler refuses an `Outcome`
+that nobody reads.
 
 - `LiteFiles` reads a file, with a size limit, and follows its links.
 - `LiteText` reads a JSON object, an address or a `%` escape.
@@ -83,9 +83,9 @@ In the same way, `ArbMessages` knows the messages of an `.arb` file, for `format
 
 ## Terminal keys
 
-`terminal` takes a key from the event queue of the IDE, before the actions of the keymap, while a terminal has the focus.
-The classic engine has no listener before its encoder, and the reworked engine runs its allowed actions first. In the
-reworked engine, Lite also uses the key listener of the terminal view, an experimental API of 2026.3.
+`terminal` takes a key from the event queue of the IDE, before the actions of the keymap, while a terminal has the
+focus. The classic engine has no listener before its encoder, and the reworked engine runs its allowed actions first. In
+the reworked engine, Lite also uses the key listener of the terminal view, an experimental API of 2026.3.
 
 ## Code layout
 
@@ -105,9 +105,9 @@ The larger modules (`kotlin`, `protobuf`, `python`, `qml`, `rust`, `typescript`)
     segment.
   - `LiteWordSearcher`: Find Usages and rename of a declaration that the code uses under another word (`getName` read as
     `name`). A language gives only the words.
-  - `EmbeddedCode`: the code of another language in a host (a `run:` of YAML, an expression of Angular). It has the pieces
-    that this language reads, with the text that replaces the rest, and it injects them. A language gives only the
-    ranges and the replacements.
+  - `EmbeddedCode`: the code of another language in a host (a `run:` of YAML, an expression of Angular). It has the
+    pieces that this language reads, with the text that replaces the rest, and it injects them. A language gives only
+    the ranges and the replacements.
   - `withIncluded`: a file and the files that it includes, directly or not, the nearest first and each one once.
   - `LiteHierarchy`: the types and the overrides of a language, both ways. It has the walks: `nearest` finds the
     overridden members, `reachable` finds all the subtypes, and `users` finds what refers to an element. Each language
@@ -127,48 +127,29 @@ The larger modules (`kotlin`, `protobuf`, `python`, `qml`, `rust`, `typescript`)
     hostile text grows as the size of the text, and not faster. `LiteCorpus` finds the files of a corpus, and
     `CorpusReport` counts their errors and their names with no target. `ModuleRootsTesting.kt` helps with the module
     roots.
-- `dart`: the lexer, a partial parser in four classes (types, patterns, expressions, declarations), lexical and member
-  resolve, types (written, read from values, inferred for closures and generic calls), libraries (imports, exports,
-  parts), packages and SDK from `.dart_tool/package_config.json`.
-- `formats`: the configuration and data formats.
+- `dart`: Dart. The libraries come from `.dart_tool/package_config.json`.
+- `formats`: the configuration and data formats, cron, and the scripts that other files hold.
   - The engine is at the root of the package: a rule-based lexer, and a generic linker of declarations and references.
-  - Each format is one short declaration, in the sub-package of its family: `config`, `infra`, `build`, `template`,
-    `diagram`, `spec`, `data`.
-    `Registrations.kt` gives the IDE three classes for each one: its extensions (`FmtExtensions`), its file type and
-    its language. IntelliJ ignores `factoryClass` on the extensions of a language: it needs a class by format.
-  - `$ref` JSON pointers, in YAML, and in JSON with the JSON plugin.
-  - With the XML/HTML plugin: the injection of HTML `<script>` and `<style>`, and the links of the IntelliJ plugin
-    descriptors (classes, includes).
-  - The table preview of CSV and TSV, in Swing.
-  - Cron expressions: a small language (lexer, parser) injected into YAML and HCL values.
-  - The scripts that YAML, Dockerfile, Makefile, justfile, mise tasks and `package.json` hold, read as Lite Shell.
-- `groovy`: Groovy scripts, classes, Gradle build scripts and Jenkinsfiles. Hand-written lexer and parser: the operators
-  are flat, and a line break ends a statement. Declarations and references chosen by node type, lexical resolve, class
-  index, Jenkins steps.
-- `kotlin`: hand-written lexer and parser (types, expressions, declarations: each class extends the one before), PSI,
-  Gradle classpath, resolve (with a bridge to Java), types.
-- `lua`: hand-written lexer and parser. Declarations and references chosen by node type, scopes, resolve of `require` and of
-  table fields.
-- `markdown`: line lexer, links, anchors and definitions. A code block is injected with the Lite language of its fence.
-  The preview goes from intellij-markdown to HTML to Swing, and Java2D draws the Mermaid blocks.
-- `protobuf`: hand-written lexer and parser, resolve of packages and scopes as `protoc` does, imports.
-- `python`: hand-written lexer and parser (expressions, patterns, statements: each class extends the one before), PSI,
-  environment (project root, venv, stdlib), resolve with the types of annotations.
-- `qml`: QML and `.qmltypes`. The parser of objects and bindings extends the JavaScript one. Qt import paths, qmldir and
-  qmltypes, resolve (types, bindings, attached properties, JavaScript names).
-- `rust`: hand-written lexer and parser (types, patterns, expressions, items: each class extends the one before), PSI,
-  Cargo, module tree, resolve, types. The parser reads the arguments of a macro as expressions. When a macro out of
+  - Each format is one short declaration, in the sub-package of its family: `build`, `config`, `data`, `diagram`,
+    `infra`, `spec`, `template`.
+  - `Registrations.kt` gives the IDE three classes for each format: its extensions (`FmtExtensions`), its file type and
+    its language. IntelliJ ignores `factoryClass` on the extensions of a language, so it needs one class for each
+    format.
+- `groovy`: Groovy, Gradle scripts and Jenkinsfiles. The operators are flat, and a line break ends a statement.
+- `kotlin`: Kotlin, the Gradle classpath, and a bridge to the Java classes.
+- `lua`: Lua, with `require` and the fields of the tables.
+- `markdown`: Markdown and its preview: intellij-markdown gives HTML to Swing, and Java2D draws the Mermaid blocks.
+- `protobuf`: Protocol Buffers, with the name rules of `protoc`.
+- `python`: Python, with the types of the annotations. The lexer gives no token for the indentation.
+- `qml`: QML and `.qmltypes`. The parser of the objects extends the one of JavaScript.
+- `rust`: Rust, Cargo and the module tree. The parser reads the arguments of a macro as expressions. When a macro out of
   std has a syntax of its own, they are tokens.
-- `scala`: Scala 2 and 3 (sources, scripts, sbt files). The lexer knows strings (interpolation) and nested comments. The
-  parser is a tolerant recursive descent (line breaks, Scala 3 indentation regions). Lexical resolve, name index.
-- `shell`: sh, bash and zsh. The lexer keeps the open brackets, quotes and heredocs. The parser reads functions,
-  commands, variables, sourced scripts and heredocs; the rest is a list of words. Declarations and references chosen by
-  node type (a word declares by its command: `local x`, `read x`), resolve, sourced scripts.
+- `scala`: Scala 2 and 3, with the indentation regions of Scala 3.
+- `shell`: sh, bash and zsh. The parser reads functions, commands, variables, sourced scripts and heredocs. The rest is
+  a list of words, and the command of a word tells if it declares a name (`local x`, `read x`).
 - `terminal`: the keys that the terminal of the IDE keeps from its program.
-- `typescript`: TypeScript and JavaScript, one language. Hand-written lexer and parser (JSX), PSI, environment
-  (`node_modules`, `tsconfig.json`), module resolution, resolve and types, hooks for the languages that embed JavaScript.
-  The Angular templates are a template language over HTML, with expressions injected as TypeScript (with the XML/HTML
-  plugin).
+- `typescript`: TypeScript and JavaScript, one language. The Angular templates are a template language over HTML, with
+  expressions injected as TypeScript.
 
 ### The other folders
 
@@ -179,15 +160,59 @@ The larger modules (`kotlin`, `protobuf`, `python`, `qml`, `rust`, `typescript`)
   [its README](../playground/README.md)).
 - `src/`: the plugin descriptor only. It includes `META-INF/lite-<module>.xml` of each module.
 
+## What stays apart
+
+These parts look the same in more than one language. They stay apart, for the reason given:
+
+- The type engines, the scopes and the imports of each language: only `parent.parent` is common, the rules are the
+  language.
+- The numbers, the comments and the interpolated strings of the lexers: the grammars are different.
+- The keywords and the operators of each language: a map is enough. The lexers share only the search of the longest
+  operator, `LiteLexer.operator`. TypeScript and Scala have another rule for it.
+- The search of a module (`TsModules`, `LuaResolve`, `PyResolver`, `ModuleTree`): each language has its own order.
+- The number of arguments of a call: each language has its own rule for the default and the variable parameters.
+- The color keys: the settings of the user save their names.
+- `getName`, `setName` and `getTextOffset` of the declarations: repeated, but only the glue that the platform asks
+  for.
+- The folders above a file: `generateSequence(file.parent) { it.parent }` is one line. The limit, what the climb looks
+  for and what it gives are different in each place.
+- The path that a source writes: `renamePath` has the common part. The names that Lua, the JSON pointers and
+  Handlebars write have their own rules.
+- The files that a file includes: `withIncluded` walks them for Lua, Protocol Buffers, D2 and Make. Shell follows each
+  script to its end before the next one, as the shell runs them. The parents of a Jinja template are one chain.
+- The declarations that a file gives for a name: each language has its own cache. They share the files,
+  `LiteKeysIndex.psiFiles`.
+- The references of Shell, Markdown and `formats`: they resolve without the cache of `LiteReference`, and some are soft.
+- The guards against cycles: another form can change the results.
+- The reference of an override: each language has its own rule for the new name in a rename.
+
 ## Upstream code
 
-- Checked against, without copied code: the grammars of the official or reference projects, each read under its
-  license — Rego ([opa-idea-plugin](https://github.com/open-policy-agent/opa-idea-plugin), MIT), YAML, TOML, Groovy, Python and
-  Markdown (intellij-community, Apache 2.0), Lua ([EmmyLua](https://github.com/EmmyLua/IntelliJ-EmmyLua), Apache 2.0), Makefile (MIT), Handlebars, Gherkin and Terraform (Apache 2.0) in
-  [intellij-plugins](https://github.com/JetBrains/intellij-plugins), Scala ([scala/scala](https://github.com/scala/scala) language specification and [intellij-scala](https://github.com/JetBrains/intellij-scala) `_ScalaCoreLexer.flex`, both Apache 2.0), HOCON (intellij-hocon,
-  Apache 2.0), JFlex (Grammar-Kit, Apache 2.0), D2 (keyword list of d2, MPL-2.0), Mermaid (MIT), Bruno (MIT), Jinja (BSD-3), just (CC0), Dotenv (MIT), Properties (intellij-community, Apache 2.0), Rust ([intellij-rust](https://github.com/intellij-rust/intellij-rust), MIT), ignore files
-  (Apache 2.0), KDL (intellij-kdl, MIT), CSV (intellij-csv-validator, Apache 2.0), QML (intellij-qml, MIT). The French
-  and English Gherkin keywords come from Cucumber's `gherkin-languages.json` (MIT).
-- Protocol Buffers: only the well-known types of Google (BSD-3) are copied, as they are. License:
-  `protobuf/THIRD_PARTY_LICENSE-protobuf.txt`.
-- Everything else (Dart, Groovy, Kotlin, Lua, Protocol Buffers, Python, Rust, Shell, TypeScript/JavaScript, QML, Scala, fish, Markdown, Rego, Handlebars/Mustache, Jinja2, D2, Mermaid, Bruno, Gherkin, JFlex, Grammar-Kit BNF, the formats) is written for this plugin.
+Only the well-known types of Protocol Buffers are copied, as they are, from Google (BSD-3-Clause):
+`protobuf/THIRD_PARTY_LICENSE-protobuf.txt`. All the other code is written for Lite.
+
+The grammars of these projects were read to check Lite. No code comes from them, only the keywords of Gherkin and of D2:
+
+| Project | License | Checked |
+|---|---|---|
+| Bruno | MIT | Bruno |
+| [Cucumber](https://github.com/cucumber/gherkin) | MIT | the English and French keywords of Gherkin |
+| D2 | MPL-2.0 | the list of keywords |
+| dotenv | MIT | Dotenv |
+| [EmmyLua](https://github.com/EmmyLua/IntelliJ-EmmyLua) | Apache-2.0 | Lua |
+| Grammar-Kit | Apache-2.0 | JFlex |
+| intellij-community | Apache-2.0 | Groovy, Markdown, Properties, Python, TOML, YAML |
+| intellij-csv-validator | Apache-2.0 | CSV |
+| intellij-hocon | Apache-2.0 | HOCON |
+| intellij-kdl | MIT | KDL |
+| [intellij-plugins](https://github.com/JetBrains/intellij-plugins) | Apache-2.0 | Gherkin, Handlebars, Terraform |
+| intellij-qml | MIT | QML |
+| [intellij-rust](https://github.com/intellij-rust/intellij-rust) | MIT | Rust |
+| [intellij-scala](https://github.com/JetBrains/intellij-scala) | Apache-2.0 | Scala |
+| Jinja | BSD-3-Clause | Jinja |
+| just | CC0-1.0 | just |
+| Mermaid | MIT | Mermaid |
+| [opa-idea-plugin](https://github.com/open-policy-agent/opa-idea-plugin) | MIT | Rego |
+| [scala/scala](https://github.com/scala/scala) | Apache-2.0 | the language specification of Scala |
+
+The makefiles (a grammar under MIT) and the ignore files (Apache-2.0) were checked in the same way.
