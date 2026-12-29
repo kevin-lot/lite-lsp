@@ -1547,6 +1547,14 @@ class FmtTest : FmtTestCase() {
     }
 
     @Test
+    fun `rename hocon file keeps the form of its path`() {
+        val base = myFixture.addFileToProject("base.conf", "a = 1\n")
+        val main = myFixture.addFileToProject("main.conf", "include \"base\"\ninclude \"base.conf\"\n")
+        myFixture.renameElement(base, "common.conf")
+        assertEquals("include \"common\"\ninclude \"common.conf\"\n", main.text)
+    }
+
+    @Test
     fun `rename hocon key`() {
         myFixture.checkRename("host", "server", TestFile("application.conf", "db {\n  <caret>host = \"x\"\n}\nurl = \${db.<ref>host}\n"))
     }

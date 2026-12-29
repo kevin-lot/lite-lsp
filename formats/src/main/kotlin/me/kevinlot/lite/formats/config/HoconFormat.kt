@@ -29,6 +29,8 @@ object Hocon : Format(
     "HOCON",
     "conf",
 ) {
+    private const val EXTENSION = ".conf"
+
     // at most 64 parts: each part of `a.a.a.…` reads the rest of the path, and the whole path is quadratic
     private const val PATH_TAIL = """(?=(?:\.(?:[\w-]++|"[^"\n]*+")){0,63}+\s*(?:=|:|\+=|\{))"""
 
@@ -40,6 +42,7 @@ object Hocon : Format(
 
     private val SEGMENT = Regex("""[\w-]+|"[^"\n]*"""")
     private val SUBSTITUTION = Regex("""\$\{\??\s*([^}\n]*?)\s*}""")
+
     override val rules = listOf(
         Rule("""(?:#|//)[^\n]*""", Cat.COMMENT),
         Rule(""""{3}[\s\S]*?(?:"{3}|\z)""", Cat.STRING),
@@ -53,6 +56,7 @@ object Hocon : Format(
         Rule("""\b(?:true|false|null|yes|no|on|off)\b""", Cat.CONSTANT),
         Rule(R.NUMBER, Cat.NUMBER),
     )
+
     override val linker = object : Linker() {
         override fun links(
             text: CharSequence,
@@ -167,7 +171,7 @@ object Hocon : Format(
             file: PsiFile,
             path: LinkPath,
         ): PsiFileSystemItem? {
-            val candidates = listOf(path, LinkPath("$path.conf"))
+            val candidates = listOf(path, LinkPath(path.value + EXTENSION))
             candidates
                 .firstNotNullOfOrNull { super.resolvePath(file, it) }
                 ?.let { return it }
@@ -180,6 +184,12 @@ object Hocon : Format(
                 .getInstance(file.project)
                 .findFile(resource)
         }
+
+        /** `include "base"` names `base.conf`: the extension stays out, unless the path has it. */
+        override fun writtenName(
+            old: LinkPath,
+            newName: String,
+        ): String = newName.takeIf { old.name.endsWith(EXTENSION) } ?: newName.removeSuffix(EXTENSION)
     }
 
     /** The levels of the path starting at [at]: `a."b.c".d` has three. */
