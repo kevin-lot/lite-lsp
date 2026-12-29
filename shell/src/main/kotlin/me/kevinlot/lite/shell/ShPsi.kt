@@ -506,7 +506,7 @@ object ShResolver {
         val local = enclosing.firstNotNullOfOrNull { locals(it)[name] }
         if (local != null) return local
         val file = place.containingFile ?: return null
-        return globals(file)[name] ?: sourcedFiles(file).firstNotNullOfOrNull { globals(it)[name] }
+        return withSourced(file).firstNotNullOfOrNull { globals(it)[name] }
     }
 
     private fun <T> cached(
