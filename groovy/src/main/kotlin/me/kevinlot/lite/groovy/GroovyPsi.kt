@@ -250,6 +250,13 @@ class GroovyMethod(
     val returnType: GroovyType?
         get() = GroovyPsi.typeOf(this)
 
+    /** Whether a call can give [count] arguments: a parameter with a value can stay out, and `T...` takes any number. */
+    fun accepts(count: Int): Boolean {
+        val isOpen = params.lastOrNull()?.node?.findChildByType(T.ELLIPSIS) != null
+        val required = params.count { it.initializer == null && it.node.findChildByType(T.ELLIPSIS) == null }
+        return count >= required && (isOpen || count <= params.size)
+    }
+
     override fun getUseScope(): SearchScope {
         val privateFile = containingFile.takeIf { isPrivate }
         return localUseScope(privateFile) ?: super.getUseScope()

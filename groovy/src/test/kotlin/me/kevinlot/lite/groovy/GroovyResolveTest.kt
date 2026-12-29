@@ -250,6 +250,12 @@ class GroovyResolveTest : GroovyTestCase() {
     fun `overload by argument count`() = one("def f(a) { }\ndef <def>f(a, b) { }\n<ref>f(1, 2)")
 
     @Test
+    fun `overload with a default value`() = one("def <def>f(a, b = 1) { }\ndef f(a, b, c) { }\n<ref>f(1)")
+
+    @Test
+    fun `overload with a variable count of arguments`() = one("def f(a) { }\ndef <def>f(String a, Object... b) { }\n<ref>f(1, 2, 3)")
+
+    @Test
     fun `parameter`() = one("def greet(String <def>who, int n) {\n  return 'hi ' + <ref>who\n}")
 
     @Test
