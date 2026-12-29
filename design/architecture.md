@@ -178,7 +178,7 @@ These parts look the same in more than one language. They stay apart, for the re
   for and what it gives are different in each place.
 - The path that a source writes: `renamePath` has the common part. The names that Lua, the JSON pointers and
   Handlebars write have their own rules.
-- The files that a file includes: `withIncluded` walks them for Lua, Protocol Buffers, D2 and Make. Shell follows each
+- The files that a file includes: `withIncluded` walks them for Lua, Protocol Buffers, D2, just and Make. Shell follows each
   script to its end before the next one, as the shell runs them. The parents of a Jinja template are one chain.
 - The declarations that a file gives for a name: each language has its own cache. They share the files,
   `LiteKeysIndex.psiFiles`.

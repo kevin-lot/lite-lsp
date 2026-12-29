@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats.build
 
+import me.kevinlot.lite.core.withIncluded
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiElement
@@ -308,12 +309,17 @@ object Just : Format(
             return listOf("mod.just", "justfile", "Justfile", ".justfile").firstNotNullOfOrNull { dir.findFile(it) } ?: dir
         }
 
-        /** Imported files share names; modules have their own. */
+        /** Imported files share names, at any depth; modules have their own. */
         override fun scope(file: PsiFile): List<PsiFile> {
-            return (
-                listOf(file)
-                + Fmt.links(file).paths.filter { !it.path.value.startsWith("mod:") }.mapNotNull { resolvePath(file, it.path) as? PsiFile }
-            )
+            return file
+                .withIncluded { f ->
+                    Fmt
+                        .links(f)
+                        .paths
+                        .filter { !it.path.value.startsWith("mod:") }
+                        .mapNotNull { resolvePath(f, it.path) as? PsiFile }
+                }
+                .toList()
         }
     }
 
