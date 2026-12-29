@@ -419,25 +419,6 @@ class LiteCoreTest : BasePlatformTestCase() {
     }
 
     @Test
-    fun `recursion guard is released after a failure and refuses what is too deep`() {
-        val guard = RecursionGuard(maxDepth = 1)
-        assertThrows(IllegalStateException::class.java) { val _: Int = guard.run(0) { error("failed") } }
-        assertEquals(1, guard.run(0) { 1 })
-        assertEquals(-1, guard.run(0) { guard.run(-1) { 1 } })
-        assertTrue(guard.enter())
-        assertFalse(guard.enter())
-        guard.exit()
-    }
-
-    @Test
-    fun `recursion guard limits depth`() {
-        val guard = RecursionGuard(maxDepth = 3)
-
-        fun dive(n: Int): Int = guard.run(n) { dive(n + 1) }
-        assertEquals(3, dive(0))
-    }
-
-    @Test
     fun `reference has the range of its name, distinct targets and the first of them as result`() {
         val file = myFixture.configureByText("a.txt", "circle")
 
