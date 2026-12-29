@@ -174,6 +174,16 @@ class RsSecurityTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `aliases that use their parameter two times do not double the type`() {
+        for (argument in listOf("P<T, T>", "(T, T)", "&(T, [T; 1])")) {
+            val aliases = (0..<60).joinToString(" ") { "type A$it<T> = A${it + 1}<$argument>;" }
+            val types = "struct P<A, B>(A, B); struct S<T>(T); $aliases type A60<T> = T;"
+            val file = myFixture.configureByText("a.rs", "$types impl S<A0<u8>> { fn b(&self) {} } fn f(a: S<A0<u8>>) { a.b(); }")
+            assertNotEmpty(LiteCorpus.targets("a.rs", file))
+        }
+    }
+
+    @Test
     fun `brackets that are not closed parse in linear time`() {
         OPENINGS.forEach { open ->
             LinearTime(8_000, from = 2_000) { open.repeat(it) }.check(::parseTime)

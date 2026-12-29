@@ -34,11 +34,16 @@ import me.kevinlot.lite.rust.resolve.RsItemNameIndex
 
 /** A deliberately small type model: enough to find fields and methods of an expression. */
 sealed class Ty {
+    /** The number of types in this one, itself included: to match two types reads them all. */
+    open val size: Long = 1
+
     /** struct / enum / union with generic arguments */
     data class Adt(
         val item: RsNamedElement,
         val args: List<Ty>,
-    ) : Ty()
+    ) : Ty() {
+        override val size = 1 + args.sumOf { it.size }
+    }
 
     /** `dyn` / `impl` of traits (`TRAIT_ITEM`). */
     data class Dyn(
@@ -56,15 +61,21 @@ sealed class Ty {
 
     data class Ref(
         val inner: Ty,
-    ) : Ty()
+    ) : Ty() {
+        override val size = 1 + inner.size
+    }
 
     data class Slice(
         val elem: Ty,
-    ) : Ty()
+    ) : Ty() {
+        override val size = 1 + elem.size
+    }
 
     data class Tuple(
         val items: List<Ty>,
-    ) : Ty()
+    ) : Ty() {
+        override val size = 1 + items.sumOf { it.size }
+    }
 
     data object Unknown : Ty()
 }
@@ -81,6 +92,7 @@ data class Subst(
 
 object RsTypes {
     private const val MAX_DEREF = 6
+    private const val MAX_SIZE = 10_000
 
     private val PRIMITIVES = setOf(
         "i8",
@@ -222,13 +234,16 @@ object RsTypes {
         return emptyList()
     }
 
-    /** The type a type reference (one of [RS_TYPES]) denotes. */
+    /**
+     * The type that [ref] (one of [RS_TYPES]) writes. `P<T, T>` through some aliases doubles at each one: a type that is too large is
+     * unknown.
+     */
     fun typeOf(
         ref: PsiElement?,
         subst: Subst = Subst(),
     ): Ty {
         ref ?: return Ty.Unknown
-        return when (ref.elementType) {
+        val ty = when (ref.elementType) {
             E.ARRAY_TYPE -> {
                 val elem = typeOfChild(ref, subst)
                 Ty.Slice(elem)
@@ -253,6 +268,7 @@ object RsTypes {
             E.UNIT_TYPE -> Ty.Tuple(emptyList())
             else -> Ty.Unknown
         }
+        return ty.takeIf { it.size <= MAX_SIZE } ?: Ty.Unknown
     }
 
     /** Items a type reference names (struct, enum, trait, alias, type parameter). */
