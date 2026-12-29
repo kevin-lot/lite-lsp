@@ -30,40 +30,27 @@ interface LibraryOracle {
     ): Boolean = false
 }
 
-/** Stops a computation that needs its own result, such as the type of `typealias A = A`. A limit of depth is too slow for `A<A<T>>`. */
-class CycleGuard<K> {
-    private val running = ThreadLocal.withInitial { HashSet<K>() }
-
-    fun <T> run(
-        key: K,
-        onCycle: T,
-        block: () -> T,
-    ): T {
-        val keys = running.get()
-        if (!keys.add(key)) return onCycle
-        try {
-            return block()
-        } finally {
-            keys -= key
-        }
-    }
-}
-
-/** Depth guard shared by recursive resolvers (cyclic imports, re-export loops). */
+/**
+ * Limits a recursive resolver (cyclic imports, `typealias A = A`). The limit of runs is for a resolver that calls itself two times: the
+ * depth alone lets the work double at each level.
+ */
 class RecursionGuard(
     private val maxDepth: Int = 64,
+    private val maxRuns: Int = Int.MAX_VALUE,
 ) {
-    private val depth = ThreadLocal.withInitial { intArrayOf(0) }
+    private val state = ThreadLocal.withInitial { State() }
 
     fun enter(): Boolean {
-        val d = depth.get()
-        if (d[0] >= maxDepth) return false
-        d[0]++
+        val s = state.get()
+        if (s.depth == 0) s.runs = 0
+        if (s.depth >= maxDepth || s.runs >= maxRuns) return false
+        s.depth++
+        s.runs++
         return true
     }
 
     fun exit() {
-        depth.get()[0]--
+        state.get().depth--
     }
 
     inline fun <T> run(
@@ -77,10 +64,15 @@ class RecursionGuard(
             exit()
         }
     }
+
+    private class State {
+        var depth = 0
+        var runs = 0
+    }
 }
 
 object LiteCache {
-    private val CYCLES = CycleGuard<Computation>()
+    private val IN_PROGRESS = ThreadLocal.withInitial { HashSet<Computation>() }
 
     /**
      * Memoizes [compute] on [e]. Results computed for library code survive edits of the project (that is what keeps resolution fast while
@@ -113,8 +105,15 @@ object LiteCache {
         onCycle: T,
         compute: () -> T,
     ): T {
-        val computation = Computation(e, key)
-        return CYCLES.run(computation, onCycle) { cached(e, key, oracle, compute) }
+        val marker = Computation(e, key)
+        val inProgress = IN_PROGRESS.get()
+        if (marker in inProgress) return onCycle
+        inProgress += marker
+        try {
+            return cached(e, key, oracle, compute)
+        } finally {
+            inProgress -= marker
+        }
     }
 
     fun dependencies(

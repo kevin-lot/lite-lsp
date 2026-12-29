@@ -25,6 +25,7 @@ data class DartType(
 
 /** Types of expressions, as far as they are written: declared types, constructor calls, return types, initializers. */
 object DartTypes {
+    private val ALIAS_GUARD = RecursionGuard(maxRuns = 1_000)
     private val GUARD = RecursionGuard()
     val FUTURES = setOf("Future", "FutureOr")
     private val RETURNING = setOf(E.FUNCTION_DECLARATION, E.GETTER_DECLARATION, E.METHOD_DECLARATION)
@@ -175,7 +176,7 @@ object DartTypes {
         return when (declaration.elementType) {
             E.TYPE_PARAMETER -> bindings[target]
             E.FUNCTION_TYPE_ALIAS -> {
-                GUARD.run(null) {
+                ALIAS_GUARD.run(null) {
                     val aliased = declaration.child(E.TYPE)
                     resolve(aliased, emptyMap())
                 }

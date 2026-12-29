@@ -64,6 +64,13 @@ class KtSecurityTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `a long chain of aliases does not overflow the stack`() {
+        val aliases = (0..<3_000).joinToString("\n") { "typealias A$it = A${it + 1}" }
+        val file = myFixture.configureByText("a.kt", "$aliases\nfun f(a: A0) { a.b() }")
+        assertNotEmpty(LiteCorpus.targets("a.kt", file))
+    }
+
+    @Test
     fun `a part of the coordinates is one folder name`() {
         for (path in listOf("..", "a/b", "a\\b")) {
             assertNull(path, MavenGroup.parseOrNull(path))
@@ -89,6 +96,13 @@ class KtSecurityTest : BasePlatformTestCase() {
             val file = myFixture.configureByText("a.kt", code)
             assertNotEmpty(LiteCorpus.targets("a.kt", file))
         }
+    }
+
+    @Test
+    fun `aliases that name the next one two times do not double the work`() {
+        val aliases = (0..<40).joinToString("\n") { "typealias A$it = Pair<A${it + 1}, A${it + 1}>" }
+        val file = myFixture.configureByText("a.kt", "$aliases\nfun f(a: A0) { a.b() }")
+        assertNotEmpty(LiteCorpus.targets("a.kt", file))
     }
 
     @Test

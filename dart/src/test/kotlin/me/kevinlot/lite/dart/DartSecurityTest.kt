@@ -55,6 +55,13 @@ class DartSecurityTest : DartTestCase() {
         )
     }
 
+    @Test
+    fun `a long chain of aliases does not overflow the stack`() {
+        val aliases = (0..<3_000).joinToString(" ") { "typedef A$it = A${it + 1};" }
+        val file = myFixture.configureByText("a.dart", "$aliases void f(A0 a) { a.b(); A0 g = (x) => x.c(); }")
+        assertNotEmpty(LiteCorpus.targets("a.dart", file))
+    }
+
     /** A long message must not overflow the stack of the `.arb` token regex. */
     @Test
     fun `a long message does not overflow the stack`() {
@@ -81,6 +88,13 @@ class DartSecurityTest : DartTestCase() {
             val file = myFixture.configureByText("a.dart", code)
             assertNotEmpty(LiteCorpus.targets("a.dart", file))
         }
+    }
+
+    @Test
+    fun `aliases that name the next one two times do not double the work`() {
+        val aliases = (0..<40).joinToString(" ") { "typedef A$it = Map<A${it + 1}, A${it + 1}>;" }
+        val file = myFixture.configureByText("a.dart", "$aliases class Map<K, V> {} void f(A0 a) { a.b(); }")
+        assertNotEmpty(LiteCorpus.targets("a.dart", file))
     }
 
     @Test

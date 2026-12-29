@@ -103,6 +103,13 @@ class RsSecurityTest : BasePlatformTestCase() {
         )
     }
 
+    @Test
+    fun `a long chain of aliases does not overflow the stack`() {
+        val aliases = (0..<3_000).joinToString(" ") { "type A$it = A${it + 1};" }
+        val file = myFixture.configureByText("a.rs", "$aliases fn f(a: A0) { a.b(); }")
+        assertNotEmpty(LiteCorpus.targets("a.rs", file))
+    }
+
     /** An error of `cargo metadata` quotes the address of a git dependency: its token must not reach `idea.log`. */
     @Test
     fun `a token in a dependency address does not reach the log`() {
@@ -157,6 +164,13 @@ class RsSecurityTest : BasePlatformTestCase() {
             val file = myFixture.configureByText("a.rs", code)
             assertNotEmpty(LiteCorpus.targets("a.rs", file))
         }
+    }
+
+    @Test
+    fun `aliases that name the next one two times do not double the work`() {
+        val aliases = (0..<40).joinToString(" ") { "type A$it = (A${it + 1}, A${it + 1});" }
+        val file = myFixture.configureByText("a.rs", "$aliases fn f(a: A0) { a.b(); }")
+        assertNotEmpty(LiteCorpus.targets("a.rs", file))
     }
 
     @Test

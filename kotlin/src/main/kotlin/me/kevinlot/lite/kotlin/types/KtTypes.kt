@@ -15,7 +15,6 @@ import com.intellij.psi.PsiWildcardType
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.PsiTreeUtil
-import me.kevinlot.lite.core.CycleGuard
 import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
 import me.kevinlot.lite.kotlin.psi.KtClass
@@ -49,7 +48,7 @@ sealed class KtTy {
 }
 
 object KtTypes {
-    private val ALIASES = CycleGuard<PsiElement>()
+    private val ALIAS_GUARD = RecursionGuard(maxRuns = 1_000)
     private val GUARD = RecursionGuard(48)
     private val TYPE_KEY = Key.create<CachedValue<KtTy>>("lite.kt.exprType")
 
@@ -256,7 +255,7 @@ object KtTypes {
             is KtTypeParameter -> subst[target] ?: KtTy.Param(target)
             is KtTypeAlias -> {
                 val aliased = subst + target.typeParameters.zip(args).toMap()
-                ALIASES.run(target, KtTy.Unknown) { typeOf(target.typeReference, aliased) }
+                ALIAS_GUARD.run(KtTy.Unknown) { typeOf(target.typeReference, aliased) }
             }
             is KtClass,
             is KtObjectDeclaration -> KtTy.Cls(target, args)
