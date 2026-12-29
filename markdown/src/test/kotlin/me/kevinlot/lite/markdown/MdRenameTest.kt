@@ -8,6 +8,15 @@ import org.junit.runners.JUnit4
 @RunWith(JUnit4::class)
 class MdRenameTest : MdTestCase() {
     @Test
+    fun `rename file encodes the characters that end a destination`() {
+        val code = "[a](docs/setup.md#L1) [b](<docs/setup.md>) `docs/setup.md`\n"
+        val readme = myFixture.addFileToProject("README.md", code)
+        val setup = myFixture.addFileToProject("docs/setup.md", "# Intro\n")
+        myFixture.renameElement(setup, "my setup (1).md")
+        assertEquals("[a](docs/my%20setup%20%281%29.md#L1) [b](<docs/my setup (1).md>) `docs/my setup (1).md`\n", readme.text)
+    }
+
+    @Test
     fun `rename file keeps line anchors and missing extensions`() {
         val readme = myFixture.addFileToProject("README.md", "[a](docs/setup.md#L1) [b](docs/setup)\n")
         val setup = myFixture.addFileToProject("docs/setup.md", "# Intro\n")
