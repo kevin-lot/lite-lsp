@@ -1,5 +1,6 @@
 package me.kevinlot.lite.typescript
 
+import me.kevinlot.lite.core.Outcome
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
@@ -17,6 +18,17 @@ import org.junit.runners.JUnit4
 /** The libraries that the IDE gets for the loaded projects. */
 @RunWith(JUnit4::class)
 class TsLibrariesTest : BasePlatformTestCase() {
+    @Test
+    fun `a trailing comma goes away, but not in a text`() {
+        val code = "{ // it's, }\n  \"a\": \",] ,}\", /* c, */ \"b\": [1, 2, // two\n ],\n}"
+        val json = when (val parsed = TsEnvironments.parseJson(code)) {
+            is Outcome.Err -> error("no JSON in $code")
+            is Outcome.Ok -> parsed.value
+        }
+        assertEquals(",] ,}", json["a"].asString)
+        assertEquals(2, json["b"].asJsonArray.size())
+    }
+
     @Test
     fun `packages and the TypeScript library are apart, each with what it leaves out`() {
         val base = FileUtil.createTempDirectory("lite", null)
