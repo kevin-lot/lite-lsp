@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats
 
+import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.formats.template.Handlebars
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -77,6 +78,16 @@ class HandlebarsTest : FmtTestCase() {
             assertEquals(listOf("raw", "raw", "after"), it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text })
             assertEquals(listOf("{{{{", "{{{{", "{{"), it.filter { (cat, _) -> cat == Cat.LBRACE }.map { (_, text) -> text })
         }
+    }
+
+    @Test
+    fun `the nearest partial is told by its folders and not by the letters of its path`() {
+        resolve.toFile(
+            "a/footer.hbs",
+            TestFile("a/footer.hbs", "x"),
+            TestFile("a/shopping/partials/footer.hbs", "x"),
+            TestFile("a/shop/page.hbs", "{{> <ref>footer}}"),
+        )
     }
 
     private fun referenceOffsets(

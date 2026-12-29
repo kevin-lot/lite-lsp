@@ -332,13 +332,12 @@ object JinjaLinker : Linker() {
         path: LinkPath,
     ): PsiFileSystemItem? {
         super.resolvePath(file, path)?.let { return it }
-        val origin = file.originalFile.virtualFile?.path ?: return null
+        val origin = file.originalFile.virtualFile ?: return null
         val scope = GlobalSearchScope.projectScope(file.project)
         return FilenameIndex
             .getVirtualFilesByName(path.name, scope)
             .filter { !it.isDirectory && (path.folder.isEmpty() || it.parent?.path.orEmpty().endsWith("/${path.folder}")) }
-            .sortedBy { it.path }
-            .maxByOrNull { it.path.commonPrefixWith(origin).length }
+            .nearestTo(origin)
             ?.let { PsiManager.getInstance(file.project).findFile(it) }
     }
 

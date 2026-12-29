@@ -291,14 +291,13 @@ object TemplateLinker : Linker() {
         file: PsiFile,
         path: LinkPath,
     ): PsiFileSystemItem? {
-        val origin = file.originalFile.virtualFile?.path ?: return null
+        val origin = file.originalFile.virtualFile ?: return null
         val names = listOf(path.name) + TEMPLATE_EXTENSIONS.flatMap { listOf("${path.name}.$it", "_${path.name}.$it") }
         val scope = GlobalSearchScope.projectScope(file.project)
         return names
             .flatMap { FilenameIndex.getVirtualFilesByName(it, scope) }
             .filter { !it.isDirectory && (path.folder.isEmpty() || it.parent?.path.orEmpty().endsWith("/${path.folder}")) }
-            .sortedBy { it.path }
-            .maxByOrNull { it.path.commonPrefixWith(origin).length }
+            .nearestTo(origin)
             ?.let { PsiManager.getInstance(file.project).findFile(it) }
     }
 
