@@ -23,6 +23,9 @@ import me.kevinlot.lite.typescript.psi.TsShorthandProperty
 
 /** Just enough types to find members: declared, inferred from initializers, calls, `new`, `await`, callbacks. */
 sealed class TsTy {
+    /** The number of types in this one, itself included: to compare two types reads them all. */
+    open val size: Long = 1
+
     /**
      * Something callable: a function-like declaration, a function type, a call signature. [env]: the type of each type parameter, and of
      * the owner class for `this`.
@@ -31,7 +34,9 @@ sealed class TsTy {
         val sig: PsiElement,
         val env: Map<PsiElement, TsTy>,
         val self: TsTy? = null,
-    ) : TsTy()
+    ) : TsTy() {
+        override val size = 1 + env.values.sumOf { it.size } + (self?.size ?: 0)
+    }
 
     /** A type of the language embedding JavaScript (see [TsHostType]). */
     data class Host(
@@ -42,13 +47,17 @@ sealed class TsTy {
     data class Inst(
         val decl: PsiElement,
         val args: List<TsTy> = emptyList(),
-    ) : TsTy()
+    ) : TsTy() {
+        override val size = 1 + args.sumOf { it.size }
+    }
 
     /** Object type literal or object literal. */
     data class Obj(
         val node: PsiElement,
         val env: Map<PsiElement, TsTy>,
-    ) : TsTy()
+    ) : TsTy() {
+        override val size = 1 + env.values.sumOf { it.size }
+    }
 
     /** A class itself, an enum object, a namespace, a module (`import * as m`). */
     data class Static(
@@ -57,7 +66,9 @@ sealed class TsTy {
 
     data class Union(
         val parts: List<TsTy>,
-    ) : TsTy()
+    ) : TsTy() {
+        override val size = 1 + parts.sumOf { it.size }
+    }
 
     data object Unknown : TsTy()
 }
@@ -70,6 +81,7 @@ data class TsMember(
 
 object TsTypes {
     private const val MAX_SELF_EXPANSIONS = 3
+    private const val MAX_SIZE = 10_000
 
     private val EXPANSION_GUARD = RecursionGuard(maxRuns = 1_000)
     private val GUARD = RecursionGuard(40)
@@ -260,11 +272,12 @@ object TsTypes {
         return listOfNotNull(baseTy)
     }
 
+    /** The type that [node] writes. `P<T, T>` through some aliases doubles at each one: a type that is too large is unknown. */
     fun tyOf(
         node: PsiElement?,
         env: Map<PsiElement, TsTy>,
     ): TsTy {
-        return GUARD.run(
+        val ty = GUARD.run(
             TsTy.Unknown,
         ) {
             node ?: return@run TsTy.Unknown
@@ -307,6 +320,7 @@ object TsTypes {
                 else -> TsTy.Unknown
             }
         }
+        return ty.takeIf { it.size <= MAX_SIZE } ?: TsTy.Unknown
     }
 
     fun union(parts: List<TsTy>): TsTy {

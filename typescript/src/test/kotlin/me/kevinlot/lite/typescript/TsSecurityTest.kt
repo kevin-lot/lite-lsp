@@ -104,6 +104,16 @@ class TsSecurityTest : BasePlatformTestCase() {
         assertNotEmpty(LiteCorpus.targets("a.ts", file))
     }
 
+    @Test
+    fun `aliases that use their parameter two times do not double the type`() {
+        for (argument in listOf("P<T, T>", "{ x: T; y: T }", "(x: T) => T")) {
+            val aliases = (0..<36).joinToString(" ") { "type A$it<T> = A${it + 1}<$argument>;" }
+            val code = "interface P<A, B> {} $aliases type A36<T> = T | string; let a: A0<number>; a.b;"
+            val file = myFixture.configureByText("a.ts", code)
+            assertNotEmpty(LiteCorpus.targets("a.ts", file))
+        }
+    }
+
     /** No package has these names: the import stays unresolved, without an exception. */
     @Test
     fun `an import that is not a package name resolves to nothing`() {
