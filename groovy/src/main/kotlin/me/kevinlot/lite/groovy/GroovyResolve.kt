@@ -178,9 +178,9 @@ object GroovyResolve {
         cls: GroovyClass,
         name: String,
         arity: Int?,
-        seen: Set<GroovyClass> = emptySet(),
+        seen: MutableSet<GroovyClass> = HashSet(),
     ): List<PsiElement> {
-        if (cls in seen) return emptyList()
+        if (!seen.add(cls)) return emptyList()
         val methods = bestArity(cls.methods.filter { it.name == name }, arity)
         val fields = cls
             .fields
@@ -195,7 +195,7 @@ object GroovyResolve {
             null -> fields.ifEmpty { accessors }.ifEmpty { methods }.ifEmpty { inner }
             else -> methods.ifEmpty { fields }
         }
-        return own.ifEmpty { superClasses(cls).firstNotNullOfOrNull { members(it, name, arity, seen + cls).ifEmpty { null } }.orEmpty() }
+        return own.ifEmpty { superClasses(cls).firstNotNullOfOrNull { members(it, name, arity, seen).ifEmpty { null } }.orEmpty() }
     }
 
     fun resolveClass(

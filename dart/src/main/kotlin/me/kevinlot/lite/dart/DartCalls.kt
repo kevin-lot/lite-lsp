@@ -2,6 +2,7 @@ package me.kevinlot.lite.dart
 
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.dart.DartElementTypes as E
 import me.kevinlot.lite.dart.DartTokens as T
@@ -24,6 +25,8 @@ class DartSignature(
  * type that the function expects, and `T` of `map<T>` comes from what the closure returns.
  */
 object DartCalls {
+    private val ALIAS_GUARD = RecursionGuard()
+
     /** What calling [target] gives when it is a variable: the result of its function type, or of the closure it holds. */
     fun called(
         target: PsiElement,
@@ -188,7 +191,7 @@ object DartCalls {
         val own = DartTypes.bindings(parameters, given)
         return alias
             .child(E.TYPE)
-            ?.let { signatureOf(it, own) }
+            ?.let { ALIAS_GUARD.run(null) { signatureOf(it, own) } }
             ?: declared(alias, own).takeIf { alias.child(E.FORMAL_PARAMETER_LIST) != null }
     }
 

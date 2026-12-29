@@ -6,6 +6,7 @@ import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LinearTime
+import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.parseTime
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,6 +25,15 @@ class ScalaSecurityTest : ScalaTestCase() {
                 "unclosed" to "f(".repeat(n) + "\n",
             )
         }
+    }
+
+    @Test
+    fun `a hierarchy with shared parents is visited once`() {
+        val types = (0..<40).joinToString(
+            "\n",
+        ) { i -> listOf("A", "B").joinToString("\n") { "trait $it$i extends A${i + 1} with B${i + 1}" } }
+        val file = myFixture.configureByText("a.scala", "$types\ndef f(a: A0) = a.missing")
+        assertNotEmpty(LiteCorpus.targets("a.scala", file))
     }
 
     /** The depth limit counts nested levels, not the branches of an `else if` chain, which valid code can make long. */

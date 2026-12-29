@@ -30,21 +30,27 @@ interface LibraryOracle {
     ): Boolean = false
 }
 
-/** Depth guard shared by recursive resolvers (cyclic imports, re-export loops). */
+/**
+ * Limits a recursive resolver (cyclic imports, `typealias A = A`). The limit of runs is for a resolver that calls itself two times: the
+ * depth alone lets the work double at each level.
+ */
 class RecursionGuard(
     private val maxDepth: Int = 64,
+    private val maxRuns: Int = Int.MAX_VALUE,
 ) {
-    private val depth = ThreadLocal.withInitial { intArrayOf(0) }
+    private val state = ThreadLocal.withInitial { State() }
 
     fun enter(): Boolean {
-        val d = depth.get()
-        if (d[0] >= maxDepth) return false
-        d[0]++
+        val s = state.get()
+        if (s.depth == 0) s.runs = 0
+        if (s.depth >= maxDepth || s.runs >= maxRuns) return false
+        s.depth++
+        s.runs++
         return true
     }
 
     fun exit() {
-        depth.get()[0]--
+        state.get().depth--
     }
 
     inline fun <T> run(
@@ -57,6 +63,11 @@ class RecursionGuard(
         } finally {
             exit()
         }
+    }
+
+    private class State {
+        var depth = 0
+        var runs = 0
     }
 }
 

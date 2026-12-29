@@ -48,6 +48,7 @@ sealed class KtTy {
 }
 
 object KtTypes {
+    private val ALIAS_GUARD = RecursionGuard(maxRuns = 1_000)
     private val GUARD = RecursionGuard(48)
     private val TYPE_KEY = Key.create<CachedValue<KtTy>>("lite.kt.exprType")
 
@@ -254,7 +255,7 @@ object KtTypes {
             is KtTypeParameter -> subst[target] ?: KtTy.Param(target)
             is KtTypeAlias -> {
                 val aliased = subst + target.typeParameters.zip(args).toMap()
-                typeOf(target.typeReference, aliased)
+                ALIAS_GUARD.run(KtTy.Unknown) { typeOf(target.typeReference, aliased) }
             }
             is KtClass,
             is KtObjectDeclaration -> KtTy.Cls(target, args)

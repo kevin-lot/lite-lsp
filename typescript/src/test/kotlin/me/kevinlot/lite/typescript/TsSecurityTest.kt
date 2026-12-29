@@ -7,6 +7,7 @@ import me.kevinlot.lite.core.EnvironmentKey
 import me.kevinlot.lite.core.FilePath
 import me.kevinlot.lite.core.LibraryRoot
 import me.kevinlot.lite.core.LinearTime
+import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteLoads
 import me.kevinlot.lite.core.ProjectRoot
@@ -58,6 +59,15 @@ class TsSecurityTest : BasePlatformTestCase() {
         assertEquals(listOf(LibraryRoot(File(project, "node_modules/lib").canonicalPath)), TsEnvironments.packagesOf(project))
     }
 
+    @Test
+    fun `a hierarchy with shared parents is visited once`() {
+        val types = (0..<40).joinToString(
+            "\n",
+        ) { i -> listOf("A", "B").joinToString("\n") { "interface $it$i extends A${i + 1}, B${i + 1} {}" } }
+        val file = myFixture.configureByText("a.ts", "$types\nlet a: A0; a.missing;")
+        assertNotEmpty(LiteCorpus.targets("a.ts", file))
+    }
+
     /** A link in `node_modules` must not make a folder outside the project a library root, which the IDE indexes. */
     @Test
     fun `a link in node_modules leads only to a package of that name`() {
@@ -87,6 +97,23 @@ class TsSecurityTest : BasePlatformTestCase() {
         assertEquals(emptyList<LibraryRoot>(), TsEnvironments.packagesOf(project))
     }
 
+    @Test
+    fun `aliases that name the next one three times do not multiply the work`() {
+        val aliases = (0..<40).joinToString(" ") { "type A$it = A${it + 1} | A${it + 1} | A${it + 1};" }
+        val file = myFixture.configureByText("a.ts", "$aliases let a: A0; a.b;")
+        assertNotEmpty(LiteCorpus.targets("a.ts", file))
+    }
+
+    @Test
+    fun `aliases that use their parameter two times do not double the type`() {
+        for (argument in listOf("P<T, T>", "{ x: T; y: T }", "(x: T) => T")) {
+            val aliases = (0..<36).joinToString(" ") { "type A$it<T> = A${it + 1}<$argument>;" }
+            val code = "interface P<A, B> {} $aliases type A36<T> = T | string; let a: A0<number>; a.b;"
+            val file = myFixture.configureByText("a.ts", code)
+            assertNotEmpty(LiteCorpus.targets("a.ts", file))
+        }
+    }
+
     /** No package has these names: the import stays unresolved, without an exception. */
     @Test
     fun `an import that is not a package name resolves to nothing`() {
@@ -114,6 +141,13 @@ class TsSecurityTest : BasePlatformTestCase() {
         } finally {
             super.tearDown()
         }
+    }
+
+    @Test
+    fun `type parameters that name the next one three times do not multiply the work`() {
+        val parameters = (0..<40).joinToString { "T$it extends T${it + 1} | T${it + 1} | T${it + 1}" }
+        val file = myFixture.configureByText("a.ts", "function f<$parameters, T40>(a: T0) { a.b; }")
+        assertNotEmpty(LiteCorpus.targets("a.ts", file))
     }
 
     private fun parseTime(code: String): Long = parseTime(project, TsLanguage, "a.ts", code)

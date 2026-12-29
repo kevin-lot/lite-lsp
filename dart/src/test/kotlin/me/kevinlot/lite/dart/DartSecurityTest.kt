@@ -1,6 +1,7 @@
 package me.kevinlot.lite.dart
 
 import me.kevinlot.lite.core.LinearTime
+import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.parseTime
 import org.junit.Test
@@ -54,6 +55,13 @@ class DartSecurityTest : DartTestCase() {
         )
     }
 
+    @Test
+    fun `a long chain of aliases does not overflow the stack`() {
+        val aliases = (0..<3_000).joinToString(" ") { "typedef A$it = A${it + 1};" }
+        val file = myFixture.configureByText("a.dart", "$aliases void f(A0 a) { a.b(); A0 g = (x) => x.c(); }")
+        assertNotEmpty(LiteCorpus.targets("a.dart", file))
+    }
+
     /** A long message must not overflow the stack of the `.arb` token regex. */
     @Test
     fun `a long message does not overflow the stack`() {
@@ -62,6 +70,31 @@ class DartSecurityTest : DartTestCase() {
             TestFile("lib/l10n/app_en.arb", "{ \"hello\": \"" + "x".repeat(40_000) + "\" }"),
         )
         assertEquals(1, found.size)
+    }
+
+    /** A type that names itself: the editor meets it while the user types. */
+    @Test
+    fun `a type that names itself does not overflow the stack`() {
+        val codes = listOf(
+            "class A extends A { void f() { b(); } }",
+            "class A extends B {} class B extends A {} void f(A a) { a.b(); }",
+            "typedef F = F; void f(F a) { a.b(); a(1).c(); F g = (x) => x.c(); }",
+            "typedef F = G; typedef G = F; void f(F a) { a.b(); a(1).c(); F g = (x) => x.c(); }",
+            "typedef F<T> = F<F<T>>; void f(F<int> a) { a.b(); a(1).c(); }",
+            "void f<T extends T>(T a) { a.b(); }",
+            "void f<T extends U, U extends T>(T a) { a.b(); }",
+        )
+        codes.forEach { code ->
+            val file = myFixture.configureByText("a.dart", code)
+            assertNotEmpty(LiteCorpus.targets("a.dart", file))
+        }
+    }
+
+    @Test
+    fun `aliases that name the next one two times do not double the work`() {
+        val aliases = (0..<40).joinToString(" ") { "typedef A$it = Map<A${it + 1}, A${it + 1}>;" }
+        val file = myFixture.configureByText("a.dart", "$aliases class Map<K, V> {} void f(A0 a) { a.b(); }")
+        assertNotEmpty(LiteCorpus.targets("a.dart", file))
     }
 
     @Test

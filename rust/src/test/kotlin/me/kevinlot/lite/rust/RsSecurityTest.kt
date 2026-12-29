@@ -10,6 +10,7 @@ import java.util.logging.Logger
 import kotlin.io.path.createTempDirectory
 import me.kevinlot.lite.core.EnvironmentKey
 import me.kevinlot.lite.core.LinearTime
+import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.loadNow
 import me.kevinlot.lite.core.methodOf
 import me.kevinlot.lite.core.parseTime
@@ -102,6 +103,13 @@ class RsSecurityTest : BasePlatformTestCase() {
         )
     }
 
+    @Test
+    fun `a long chain of aliases does not overflow the stack`() {
+        val aliases = (0..<3_000).joinToString(" ") { "type A$it = A${it + 1};" }
+        val file = myFixture.configureByText("a.rs", "$aliases fn f(a: A0) { a.b(); }")
+        assertNotEmpty(LiteCorpus.targets("a.rs", file))
+    }
+
     /** An error of `cargo metadata` quotes the address of a git dependency: its token must not reach `idea.log`. */
     @Test
     fun `a token in a dependency address does not reach the log`() {
@@ -136,6 +144,42 @@ class RsSecurityTest : BasePlatformTestCase() {
         } finally {
             log.removeHandler(handler)
             root.deleteRecursively()
+        }
+    }
+
+    /** A type that names itself: the editor meets it while the user types. */
+    @Test
+    fun `a type that names itself does not overflow the stack`() {
+        val codes = listOf(
+            "fn f<T: T>(a: T) { a.b(); }",
+            "struct S; impl Deref for S { type Target = S; } fn f(a: S) { a.b(); }",
+            "struct S; impl Iterator for S { type Item = Self::Item; } fn f(a: S) { for b in a { b.c(); } }",
+            "struct S; impl T for S { type A = Self::B; type B = Self::A; fn f(a: Self::A) { a.b(); } }",
+            "struct S; trait T { type Item; } impl T for S { type Item = Self::Item; fn f(a: Self::Item) { a.b(); } }",
+            "trait A: B {} trait B: A {} fn f<T: A>(a: T) { a.b(); }",
+            "type A = A; fn f(a: A) { a.b(); }",
+            "type A<T> = A<A<T>>; fn f(a: A<u8>) { a.b(); }",
+        )
+        codes.forEach { code ->
+            val file = myFixture.configureByText("a.rs", code)
+            assertNotEmpty(LiteCorpus.targets("a.rs", file))
+        }
+    }
+
+    @Test
+    fun `aliases that name the next one two times do not double the work`() {
+        val aliases = (0..<40).joinToString(" ") { "type A$it = (A${it + 1}, A${it + 1});" }
+        val file = myFixture.configureByText("a.rs", "$aliases fn f(a: A0) { a.b(); }")
+        assertNotEmpty(LiteCorpus.targets("a.rs", file))
+    }
+
+    @Test
+    fun `aliases that use their parameter two times do not double the type`() {
+        for (argument in listOf("P<T, T>", "(T, T)", "&(T, [T; 1])")) {
+            val aliases = (0..<60).joinToString(" ") { "type A$it<T> = A${it + 1}<$argument>;" }
+            val types = "struct P<A, B>(A, B); struct S<T>(T); $aliases type A60<T> = T;"
+            val file = myFixture.configureByText("a.rs", "$types impl S<A0<u8>> { fn b(&self) {} } fn f(a: S<A0<u8>>) { a.b(); }")
+            assertNotEmpty(LiteCorpus.targets("a.rs", file))
         }
     }
 
