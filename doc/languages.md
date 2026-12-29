@@ -104,7 +104,7 @@ Try every entry in [`playground/`](../playground/README.md).
   file's `build.gradle(.kts)` (+ `gradle/libs.versions.toml`, beside it or above it) → declared coordinates,
   `kotlin("x")` and their POM dependencies. Without a build script (or a declared Kotlin version) the newest cached
   `kotlin-stdlib` is used, read from its compiled facade classes (`CollectionsKt`, `StandardKt__StandardKt`…).
-  A library of the catalog with a rich version (`strictly`, `prefer`) has no jar.
+  A rich version of the catalog gives its `prefer`, else its `strictly`, else its `require`. A range alone has no jar.
 - **Overloads**: chosen by argument count, then by argument types (positional and named, `vararg`, Java primitives as
   their boxes, an integer literal also fits `Long`): the most specific parameter wins, and unknown types keep every
   candidate.
@@ -207,7 +207,7 @@ Scala 2 and the common Scala 3 syntax: `.scala`, `.sc`, `.sbt`.
   members through `extends` / `with` (project sources), `this.x`, `super.x`. `a.b` only where the type of `a` is
   written: a declared type, `new C(…)`, a case-class or `apply` call `C(…)`, an object, the declared result type of a
   call, or a `val` / `def` whose value is one of these. `a op b` → the method of `a`. Named arguments → the parameter.
-  Overloads by name, then by argument count.
+  Overloads by name, then by argument count (default values and `T*` count).
 - **Classes and objects**: same file, same package across files, chained `package` clauses, package objects; imports
   `a.b.C`, `a.b._` / `a.b.*`, `a.b.{C, D => E, _}`, `C as D`, relative and local imports, `import obj._`; fully
   qualified names. A type is the class, a value is the object; `C(…)` → the `apply` of the companion, else the class.
