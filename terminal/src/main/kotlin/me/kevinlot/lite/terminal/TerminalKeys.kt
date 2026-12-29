@@ -16,7 +16,6 @@ import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTabsManager
 import com.intellij.terminal.frontend.view.TerminalKeyEvent
 import com.intellij.terminal.frontend.view.TerminalKeyEventsListener
 import com.intellij.terminal.frontend.view.TerminalView
-import com.jediterm.terminal.ui.JediTermWidget
 import com.jediterm.terminal.ui.TerminalPanel
 import java.awt.AWTEvent
 import java.awt.Component
@@ -78,12 +77,10 @@ class TerminalKeysDispatcher : Disposable {
             .getCurrentKeyboardFocusManager()
             .focusOwner
             ?: return false
-        val widget =
-            (focused as? TerminalPanel)?.let { SwingUtilities.getAncestorOfClass(JediTermWidget::class.java, it) as? JediTermWidget }
-        if (widget != null) {
+        if (focused is TerminalPanel) {
             sequence?.let {
-                widget
-                    .terminalStarter
+                focused
+                    .terminalOutputStream
                     ?.sendString(it, true)
                 logSent("classic", event.keyCode)
             }

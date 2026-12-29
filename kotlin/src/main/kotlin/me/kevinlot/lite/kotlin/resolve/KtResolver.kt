@@ -693,7 +693,7 @@ object KtResolver {
         return body
             ?.children
             .orEmpty()
-            .filter { (it is KtClass || it is KtObjectDeclaration || it is KtEnumEntry) && (it as KtNamedDeclaration).name == name }
+            .filter { (it is KtClass || it is KtObjectDeclaration || it is KtEnumEntry) && it.name == name }
     }
 
     private fun nestedTypes(
@@ -795,7 +795,7 @@ object KtResolver {
             cur.node.elementType == E.BLOCK -> {
                 cur
                     .children
-                    .filter { (it is KtClass || it is KtTypeAlias) && (it as KtNamedDeclaration).name == name }
+                    .filter { (it is KtClass || it is KtTypeAlias) && it.name == name }
             }
             else -> emptyList()
         }

@@ -110,7 +110,7 @@ internal object MdBounds {
     }
 
     private fun tree(
-        text: String,
+        text: CharSequence,
         flavour: MarkdownFlavourDescriptor,
     ): ASTNode = MarkdownParser(flavour, true, CancellationToken.NonCancellable).buildMarkdownTreeFromString(text)
 }

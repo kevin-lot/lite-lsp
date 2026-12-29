@@ -1,7 +1,7 @@
 package me.kevinlot.lite.scala
 
 import com.intellij.lang.ASTNode
-import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.util.PsiTreeUtil
@@ -79,7 +79,7 @@ class ScalaSecurityTest : ScalaTestCase() {
         val errors = DEEP.mapValues { (name, text) ->
             var error: Throwable? = null
             val parse = Runnable {
-                ReadAction.run<Throwable> {
+                runReadActionBlocking {
                     val file = PsiFileFactory
                         .getInstance(project)
                         .createFileFromText("$name.scala", ScalaLanguage, text)
