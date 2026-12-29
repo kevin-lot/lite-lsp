@@ -5,7 +5,11 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.util.ui.HTMLEditorKitBuilder
+import java.net.URL
 import javax.swing.JEditorPane
+import javax.swing.text.html.HTML
+import javax.swing.text.html.HTMLDocument
+import javax.swing.text.html.ImageView
 import me.kevinlot.lite.core.firstIn
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -134,9 +138,9 @@ class MdPreviewTest : BasePlatformTestCase() {
         javax.imageio.ImageIO.write(diagram, "png", logo)
         val key = DiagramKey("0".repeat(40))
         val images = MdImages(mapOf(MdDiagrams.url(key) to diagram))
-        assertSame(diagram, images[java.net.URL(MdDiagrams.url(key))])
+        assertSame(diagram, images[java.net.URI(MdDiagrams.url(key)).toURL()])
         // Swing makes the address of an image with `URL(base, src)`, which does not encode the space
-        assertNotNull(images[java.net.URL("file:" + logo.path)])
+        assertNotNull(images[swingUrl("file:" + logo.path)])
         assertNull(images[java.net.URI("http://127.0.0.1/a.png").toURL()])
         assertNull(images[java.net.URI("file://host/share/a.png").toURL()])
     }
@@ -185,5 +189,15 @@ class MdPreviewTest : BasePlatformTestCase() {
     ): String {
         val file = myFixture.addFileToProject(path, markdown)
         return MdHtml.render(markdown, file.virtualFile)
+    }
+
+    /** The address that Swing asks the image cache for, for an `<img>` of [src]. */
+    private fun swingUrl(src: String): URL {
+        val html = "<html><body><img src=\"$src\"></body></html>"
+        val document = MdHtml.document(MdHtml.kit(), html, MdImages(emptyMap())) as HTMLDocument
+        val start = document
+            .getIterator(HTML.Tag.IMG)
+            .startOffset
+        return ImageView(document.getCharacterElement(start)).imageURL
     }
 }
