@@ -124,6 +124,12 @@ class TsShorthandReference(
     element,
     { element.nameIdentifier },
 ) {
+    /** The variable takes the new name, and the property keeps its own: `{ x: y }`. */
+    override fun handleElementRename(newElementName: String): PsiElement {
+        val property = element.name ?: return element
+        return element.written(property, newElementName)
+    }
+
     override fun resolveTargets(): List<PsiElement> {
         val name = element.name ?: return emptyList()
         return TsResolver.resolveName(name, element.parent ?: element, Space.VALUE)

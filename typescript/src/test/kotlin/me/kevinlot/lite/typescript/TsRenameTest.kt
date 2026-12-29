@@ -1,5 +1,7 @@
 package me.kevinlot.lite.typescript
 
+import me.kevinlot.lite.typescript.psi.TsNamedDecl
+import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.checkRename
 import org.junit.Test
@@ -15,6 +17,31 @@ class TsRenameTest : TsTestCase() {
             TestFile("impl.js", "function internal() {}\nmodule.exports = { <def>api: internal };"),
             TestFile("main.js", "const { api } = require('./impl');\n<ref>api();"),
         )
+    }
+
+    @Test
+    fun `rename a quoted member keeps its quotes`() {
+        myFixture.addFileToProject("main.ts", "import { a } from './a';\na.size;\n")
+        val file = myFixture.addFileToProject("a.ts", "export const a = { 'size': 1 };\n")
+        val member = PsiTreeUtil
+            .findChildrenOfType(file, TsNamedDecl::class.java)
+            .first { it.name == "size" }
+        myFixture.renameElement(member, "area")
+        assertEquals("export const a = { 'area': 1 };\n", file.text)
+    }
+
+    @Test
+    fun `rename a variable keeps the default value of a shorthand`() {
+        myFixture.configureByText("a.ts", "let <caret>x = 1;\n({ x = 2 } = o);\n")
+        myFixture.renameElementAtCaret("y")
+        myFixture.checkResult("let y = 1;\n({ x: y = 2 } = o);\n")
+    }
+
+    @Test
+    fun `rename a variable keeps the property of a shorthand`() {
+        myFixture.configureByText("a.ts", "const <caret>x = 1;\nconst o = { x };\no.x;\n")
+        myFixture.renameElementAtCaret("y")
+        myFixture.checkResult("const y = 1;\nconst o = { x: y };\no.x;\n")
     }
 
     @Test
@@ -51,5 +78,12 @@ class TsRenameTest : TsTestCase() {
     @Test
     fun `rename method follows calls`() {
         myFixture.checkRename("area", "size", TestFile("a.ts", "class A {\n  <caret>area() { return 1; }\n}\nnew A().<ref>area();\n"))
+    }
+
+    @Test
+    fun `rename the property of a shorthand keeps its variable`() {
+        myFixture.configureByText("a.ts", "const x = 1;\nconst o = { x };\no.<caret>x;\n")
+        myFixture.renameElementAtCaret("y")
+        myFixture.checkResult("const x = 1;\nconst o = { y: x };\no.y;\n")
     }
 }
