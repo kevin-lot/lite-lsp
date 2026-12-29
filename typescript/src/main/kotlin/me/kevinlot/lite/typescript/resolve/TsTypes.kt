@@ -71,6 +71,7 @@ data class TsMember(
 object TsTypes {
     private const val MAX_SELF_EXPANSIONS = 3
 
+    private val ALIAS_GUARD = RecursionGuard(maxRuns = 1_000)
     private val GUARD = RecursionGuard(40)
     private val EXPR = Key.create<CachedValue<TsTy>>("lite.ts.exprTy")
     private val DECL = Key.create<CachedValue<TsTy>>("lite.ts.declTy")
@@ -1153,7 +1154,7 @@ object TsTypes {
                     val alias = target as TsElement
                     val aliased = types(alias).lastOrNull()
                     val bound = env + bind(alias.typeParameters, args, env)
-                    tyOf(aliased, bound)
+                    ALIAS_GUARD.run(TsTy.Unknown) { tyOf(aliased, bound) }
                 }
             }
             E.TYPE_PARAMETER -> {

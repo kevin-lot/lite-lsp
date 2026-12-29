@@ -7,6 +7,7 @@ import me.kevinlot.lite.core.EnvironmentKey
 import me.kevinlot.lite.core.FilePath
 import me.kevinlot.lite.core.LibraryRoot
 import me.kevinlot.lite.core.LinearTime
+import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteLoads
 import me.kevinlot.lite.core.ProjectRoot
@@ -85,6 +86,13 @@ class TsSecurityTest : BasePlatformTestCase() {
         val project = File(base, "project").apply { mkdirs() }
         File(project, "package.json").writeText("{ \"workspaces\": [\"../other/*\", \"../other/app\"] }")
         assertEquals(emptyList<LibraryRoot>(), TsEnvironments.packagesOf(project))
+    }
+
+    @Test
+    fun `aliases that name the next one three times do not multiply the work`() {
+        val aliases = (0..<40).joinToString(" ") { "type A$it = A${it + 1} | A${it + 1} | A${it + 1};" }
+        val file = myFixture.configureByText("a.ts", "$aliases let a: A0; a.b;")
+        assertNotEmpty(LiteCorpus.targets("a.ts", file))
     }
 
     /** No package has these names: the import stays unresolved, without an exception. */
