@@ -22,6 +22,17 @@ class KtRenameTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `rename a java getter renames the property of kotlin`() {
+        val java = myFixture.addClass("package j; public class Person { public String getName() { return \"\"; } }")
+        val use = myFixture.addFileToProject("a.kt", "import j.Person\nfun f(p: Person) = p.name + p.getName()")
+        val getter = java
+            .findMethodsByName("getName", false)
+            .single()
+        myFixture.renameElement(getter, "getTitle")
+        assertEquals("import j.Person\nfun f(p: Person) = p.title + p.getTitle()", use.text)
+    }
+
+    @Test
     fun `rename class across files and imports`() {
         myFixture.checkRename(
             "Thing",

@@ -1,5 +1,6 @@
 package me.kevinlot.lite.kotlin.resolve
 
+import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiElement
 import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.kotlin.lexer.KtTokens as T
@@ -20,7 +21,12 @@ class KtSimpleNameReference(
         newName: String,
     ): String? {
         if (nameToken.node.elementType != T.IDENT) return null
-        val name = if (KtCatalog.isEntry(resolve())) KtCatalog.renamed(element, newName) ?: return null else newName
+        val target = resolve()
+        val name = when {
+            KtCatalog.isEntry(target) -> KtCatalog.renamed(element, newName) ?: return null
+            target is PsiMethod && nameToken.text != target.name -> KtNames.propertyOf(newName) ?: newName
+            else -> newName
+        }
         return KtNames.written(name)
     }
 }
