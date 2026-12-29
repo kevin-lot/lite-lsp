@@ -1,6 +1,5 @@
 package me.kevinlot.lite.formats.build
 
-import me.kevinlot.lite.core.withIncluded
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiElement
@@ -8,6 +7,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.tree.IElementType
 import me.kevinlot.lite.core.LinkPath
+import me.kevinlot.lite.core.withIncluded
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt

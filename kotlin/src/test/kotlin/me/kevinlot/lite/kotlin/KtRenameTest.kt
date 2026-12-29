@@ -1,10 +1,10 @@
 package me.kevinlot.lite.kotlin
 
-import me.kevinlot.lite.kotlin.ide.KtNamesValidator
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.checkRename
+import me.kevinlot.lite.kotlin.ide.KtNamesValidator
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -30,6 +30,17 @@ class KtRenameTest : LightJavaCodeInsightFixtureTestCase() {
             .single()
         myFixture.renameElement(getter, "getTitle")
         assertEquals("import j.Person\nfun f(p: Person) = p.title + p.getTitle()", use.text)
+    }
+
+    @Test
+    fun `rename a java is getter renames the property and not the calls`() {
+        val java = myFixture.addClass("package j; public class Door { public boolean isOpen() { return true; } }")
+        val use = myFixture.addFileToProject("a.kt", "import j.Door\nfun f(d: Door) = d.isOpen || d.isOpen()")
+        val getter = java
+            .findMethodsByName("isOpen", false)
+            .single()
+        myFixture.renameElement(getter, "getOpen")
+        assertEquals("import j.Door\nfun f(d: Door) = d.open || d.getOpen()", use.text)
     }
 
     @Test

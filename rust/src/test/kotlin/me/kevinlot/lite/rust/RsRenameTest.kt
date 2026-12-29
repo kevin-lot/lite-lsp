@@ -1,9 +1,9 @@
 package me.kevinlot.lite.rust
 
-import me.kevinlot.lite.rust.ide.RsNamesValidator
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.checkRename
+import me.kevinlot.lite.rust.ide.RsNamesValidator
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4

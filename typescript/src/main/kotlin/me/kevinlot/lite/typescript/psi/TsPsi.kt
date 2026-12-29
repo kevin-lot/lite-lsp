@@ -1,12 +1,11 @@
 package me.kevinlot.lite.typescript.psi
 
-import com.intellij.openapi.util.TextRange
-import me.kevinlot.lite.typescript.TsFileType
-import com.intellij.psi.PsiFileFactory
 import com.intellij.extapi.psi.ASTWrapperPsiElement
 import com.intellij.lang.ASTNode
+import com.intellij.openapi.util.TextRange
 import com.intellij.psi.LiteralTextEscaper
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiLanguageInjectionHost
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiReference
@@ -19,6 +18,7 @@ import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.core.localUseScope
 import me.kevinlot.lite.core.renameLeaf
 import me.kevinlot.lite.typescript.TsFile
+import me.kevinlot.lite.typescript.TsFileType
 import me.kevinlot.lite.typescript.angular.AngularListedReference
 import me.kevinlot.lite.typescript.angular.AngularMetadata
 import me.kevinlot.lite.typescript.lexer.TsTokens as T

@@ -1,11 +1,11 @@
 package me.kevinlot.lite.rust.types
 
-import me.kevinlot.lite.rust.cargo.CargoProjects
 import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.CachedValue
 import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.core.isA
+import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.lexer.RsTokens as T
 import me.kevinlot.lite.rust.parser.RsElementTypes as E
 import me.kevinlot.lite.rust.psi.RS_EXPRS

@@ -1,7 +1,7 @@
 package me.kevinlot.lite.kotlin.resolve
 
-import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiMethod
 import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.kotlin.lexer.KtTokens as T
 import me.kevinlot.lite.kotlin.psi.KtNameReferenceExpression
@@ -33,6 +33,6 @@ class KtSimpleNameReference(
     /** Whether the code reads the accessor [target] as a property: `p.name` for `getName()`. */
     private fun isPropertyOf(target: PsiElement?): Boolean {
         val name = (target as? PsiMethod)?.name ?: return false
-        return element.referencedName != name && element.referencedName == KtNames.propertyOf(name)
+        return !KtResolver.isCall(element) && element.referencedName == KtNames.propertyOf(name)
     }
 }

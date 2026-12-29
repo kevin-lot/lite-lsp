@@ -1,12 +1,12 @@
 package me.kevinlot.lite.rust.resolve
 
-import com.intellij.psi.search.GlobalSearchScope
-import me.kevinlot.lite.core.LiteHierarchy
 import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.CachedValue
 import java.util.concurrent.ConcurrentHashMap
+import me.kevinlot.lite.core.LiteHierarchy
 import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.rust.RsFile

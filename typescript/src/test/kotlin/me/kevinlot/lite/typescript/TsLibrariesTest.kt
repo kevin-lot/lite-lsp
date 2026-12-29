@@ -1,16 +1,16 @@
 package me.kevinlot.lite.typescript
 
-import me.kevinlot.lite.core.cpuTime
-import me.kevinlot.lite.core.LinearTime
-import me.kevinlot.lite.core.Outcome
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import me.kevinlot.lite.core.LibraryRoot
+import me.kevinlot.lite.core.LinearTime
 import me.kevinlot.lite.core.LiteLibrary
+import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.ProjectRoot
 import me.kevinlot.lite.core.attachedLibraries
+import me.kevinlot.lite.core.cpuTime
 import me.kevinlot.lite.typescript.resolve.TsEnvironments
 import me.kevinlot.lite.typescript.resolve.TsProjectEnv
 import org.junit.Test
