@@ -6,6 +6,7 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import me.kevinlot.lite.core.Coordinates
 import me.kevinlot.lite.core.LinearTime
+import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.MavenArtifact
 import me.kevinlot.lite.core.MavenGroup
 import me.kevinlot.lite.core.MavenVersion
@@ -70,6 +71,24 @@ class KtSecurityTest : BasePlatformTestCase() {
             assertNull(path, MavenVersion.parseOrNull(path))
         }
         assertEquals(MavenGroup("org.x"), MavenGroup.parseOrNull("org.x"))
+    }
+
+    /** A type that names itself: the editor meets it while the user types. */
+    @Test
+    fun `a type that names itself does not overflow the stack`() {
+        val codes = listOf(
+            "class A : A() { fun f() { b() } }",
+            "fun <T : T> f(a: T) { a.b() }",
+            "fun <T : U, U : T> f(a: T) { a.b() }",
+            "interface A : B\ninterface B : A\nfun f(a: A) { a.b() }",
+            "typealias A = A\nfun f(a: A) { a.b() }",
+            "typealias A = B\ntypealias B = A\nfun f(a: A) { a.b() }",
+            "typealias A<T> = A<A<T>>\nfun f(a: A<Int>) { a.b() }",
+        )
+        codes.forEach { code ->
+            val file = myFixture.configureByText("a.kt", code)
+            assertNotEmpty(LiteCorpus.targets("a.kt", file))
+        }
     }
 
     @Test

@@ -364,6 +364,7 @@ object KtResolver {
                 }
             }
             is KtTy.Param -> {
+                if (!seen.add(ty.param)) return
                 val bound = (ty.param as? KtTypeParameter)?.boundTypeReference ?: return
                 val boundType = KtTypes.typeOf(bound)
                 collectMembers(boundType, name, call, place, seen, out)

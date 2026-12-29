@@ -30,6 +30,25 @@ interface LibraryOracle {
     ): Boolean = false
 }
 
+/** Stops a computation that needs its own result, such as the type of `typealias A = A`. A limit of depth is too slow for `A<A<T>>`. */
+class CycleGuard<K> {
+    private val running = ThreadLocal.withInitial { HashSet<K>() }
+
+    fun <T> run(
+        key: K,
+        onCycle: T,
+        block: () -> T,
+    ): T {
+        val keys = running.get()
+        if (!keys.add(key)) return onCycle
+        try {
+            return block()
+        } finally {
+            keys -= key
+        }
+    }
+}
+
 /** Depth guard shared by recursive resolvers (cyclic imports, re-export loops). */
 class RecursionGuard(
     private val maxDepth: Int = 64,
@@ -61,7 +80,7 @@ class RecursionGuard(
 }
 
 object LiteCache {
-    private val IN_PROGRESS = ThreadLocal.withInitial { HashSet<Computation>() }
+    private val CYCLES = CycleGuard<Computation>()
 
     /**
      * Memoizes [compute] on [e]. Results computed for library code survive edits of the project (that is what keeps resolution fast while
@@ -94,15 +113,8 @@ object LiteCache {
         onCycle: T,
         compute: () -> T,
     ): T {
-        val marker = Computation(e, key)
-        val inProgress = IN_PROGRESS.get()
-        if (marker in inProgress) return onCycle
-        inProgress += marker
-        try {
-            return cached(e, key, oracle, compute)
-        } finally {
-            inProgress -= marker
-        }
+        val computation = Computation(e, key)
+        return CYCLES.run(computation, onCycle) { cached(e, key, oracle, compute) }
     }
 
     fun dependencies(

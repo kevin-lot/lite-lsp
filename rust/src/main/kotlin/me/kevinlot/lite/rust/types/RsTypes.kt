@@ -4,7 +4,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.CachedValue
-import me.kevinlot.lite.core.RecursionGuard
+import me.kevinlot.lite.core.CycleGuard
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.rust.lexer.RsTokens as T
 import me.kevinlot.lite.rust.parser.RsElementTypes as E
@@ -102,7 +102,7 @@ object RsTypes {
         "str",
     )
 
-    private val ALIAS_GUARD = RecursionGuard()
+    private val ALIASES = CycleGuard<PsiElement>()
 
     private val TYPE_KEY = Key.create<CachedValue<Ty>>("lite.rs.exprType")
 
@@ -121,7 +121,7 @@ object RsTypes {
                 .firstOrNull { it.isA(E.TYPE_ALIAS) && (it as RsNamedElement).name == name }
                 ?: continue
             val subst = unifyImpl(impl, ty)
-            val t = typeOfChild(alias, subst)
+            val t = ALIASES.run(alias, Ty.Unknown) { typeOfChild(alias, subst) }
             if (t != Ty.Unknown) return t
         }
         return null
@@ -647,7 +647,7 @@ object RsTypes {
                 .zip(args)
                 .toMap()
             val aliasSubst = subst + Subst(bound)
-            return ALIAS_GUARD.run(Ty.Unknown) { typeOfChild(target, aliasSubst) }
+            return ALIASES.run(target, Ty.Unknown) { typeOfChild(target, aliasSubst) }
         }
         return itemType(target, args)
     }

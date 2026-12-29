@@ -1,6 +1,7 @@
 package me.kevinlot.lite.dart
 
 import me.kevinlot.lite.core.LinearTime
+import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.parseTime
 import org.junit.Test
@@ -62,6 +63,24 @@ class DartSecurityTest : DartTestCase() {
             TestFile("lib/l10n/app_en.arb", "{ \"hello\": \"" + "x".repeat(40_000) + "\" }"),
         )
         assertEquals(1, found.size)
+    }
+
+    /** A type that names itself: the editor meets it while the user types. */
+    @Test
+    fun `a type that names itself does not overflow the stack`() {
+        val codes = listOf(
+            "class A extends A { void f() { b(); } }",
+            "class A extends B {} class B extends A {} void f(A a) { a.b(); }",
+            "typedef F = F; void f(F a) { a.b(); a(1).c(); F g = (x) => x.c(); }",
+            "typedef F = G; typedef G = F; void f(F a) { a.b(); a(1).c(); F g = (x) => x.c(); }",
+            "typedef F<T> = F<F<T>>; void f(F<int> a) { a.b(); a(1).c(); }",
+            "void f<T extends T>(T a) { a.b(); }",
+            "void f<T extends U, U extends T>(T a) { a.b(); }",
+        )
+        codes.forEach { code ->
+            val file = myFixture.configureByText("a.dart", code)
+            assertNotEmpty(LiteCorpus.targets("a.dart", file))
+        }
     }
 
     @Test

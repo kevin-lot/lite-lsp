@@ -10,6 +10,7 @@ import java.util.logging.Logger
 import kotlin.io.path.createTempDirectory
 import me.kevinlot.lite.core.EnvironmentKey
 import me.kevinlot.lite.core.LinearTime
+import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.loadNow
 import me.kevinlot.lite.core.methodOf
 import me.kevinlot.lite.core.parseTime
@@ -136,6 +137,25 @@ class RsSecurityTest : BasePlatformTestCase() {
         } finally {
             log.removeHandler(handler)
             root.deleteRecursively()
+        }
+    }
+
+    /** A type that names itself: the editor meets it while the user types. */
+    @Test
+    fun `a type that names itself does not overflow the stack`() {
+        val codes = listOf(
+            "fn f<T: T>(a: T) { a.b(); }",
+            "struct S; impl Deref for S { type Target = S; } fn f(a: S) { a.b(); }",
+            "struct S; impl Iterator for S { type Item = Self::Item; } fn f(a: S) { for b in a { b.c(); } }",
+            "struct S; impl T for S { type A = Self::B; type B = Self::A; fn f(a: Self::A) { a.b(); } }",
+            "struct S; trait T { type Item; } impl T for S { type Item = Self::Item; fn f(a: Self::Item) { a.b(); } }",
+            "trait A: B {} trait B: A {} fn f<T: A>(a: T) { a.b(); }",
+            "type A = A; fn f(a: A) { a.b(); }",
+            "type A<T> = A<A<T>>; fn f(a: A<u8>) { a.b(); }",
+        )
+        codes.forEach { code ->
+            val file = myFixture.configureByText("a.rs", code)
+            assertNotEmpty(LiteCorpus.targets("a.rs", file))
         }
     }
 
