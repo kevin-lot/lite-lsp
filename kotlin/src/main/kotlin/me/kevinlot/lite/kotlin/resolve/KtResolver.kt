@@ -62,8 +62,7 @@ object KtResolver {
 
     /** Call position, or `::name` (a callable reference names functions too). */
     fun isCall(ref: PsiElement): Boolean {
-        return (ref.parent?.node?.elementType == E.CALL_EXPRESSION && ref.parent.firstChild == ref)
-            || ref.parent?.node?.elementType == E.CALLABLE_REFERENCE_EXPRESSION
+        return isCallee(ref) || isReferenced(ref)
     }
 
     /**
@@ -155,7 +154,7 @@ object KtResolver {
 
     /** `receiver.ref`, `receiver?.ref(...)`, `Receiver::ref` -> receiver expression. */
     fun receiverOf(e: PsiElement): PsiElement? {
-        val selector = if (e is KtNameReferenceExpression && isCall(e)) e.parent else e
+        val selector = if (e is KtNameReferenceExpression && isCallee(e)) e.parent else e
         val q = selector.parent ?: return null
         return when (q.node.elementType) {
             E.DOT_QUALIFIED_EXPRESSION,
@@ -447,12 +446,13 @@ object KtResolver {
             }
             return lexical(name, ref, call = false, typeOnly = true)
         }
-        val call = isCall(ref)
-        receiverOf(ref)?.let { receiver ->
-            val members = memberOf(receiver, name, call, ref)
-            return filterOverloads(members, ref)
+        val receiver = receiverOf(ref)
+
+        fun find(call: Boolean): List<PsiElement> {
+            return if (receiver == null) lexical(name, ref, call, typeOnly = false) else memberOf(receiver, name, call, ref)
         }
-        val found = lexical(name, ref, call, typeOnly = false)
+        // `::name` names a function, else a property
+        val found = find(isCall(ref)).ifEmpty { if (isReferenced(ref)) find(call = false) else emptyList() }
         return filterOverloads(found, ref)
     }
 
@@ -594,10 +594,18 @@ object KtResolver {
         }
     }
 
+    /** `f` in `f(x)`. */
+    private fun isCallee(ref: PsiElement): Boolean = ref.parent?.node?.elementType == E.CALL_EXPRESSION && ref.parent.firstChild == ref
+
     private fun isPackage(
         place: PsiElement,
         name: PackageName,
     ): Boolean = KtJava.findPackage(place, name) != null || KtFiles.filesInPackage(place, name).isNotEmpty()
+
+    /** `name` in `a::name`. */
+    private fun isReferenced(ref: PsiElement): Boolean {
+        return ref.parent?.node?.elementType == E.CALLABLE_REFERENCE_EXPRESSION && ref.parent.lastChild == ref
+    }
 
     private fun isTypeLike(e: PsiElement): Boolean {
         return e is KtClass || e is KtObjectDeclaration || e is KtTypeAlias || e is KtTypeParameter || e is PsiClass
@@ -658,12 +666,22 @@ object KtResolver {
         call: Boolean,
         place: PsiElement,
     ): List<PsiElement> {
-        namespaceOf(receiver)
+        val namespaces = namespaceOf(receiver)
+        namespaces
             .flatMap { namespaceMember(it, name, place, call) }
             .takeIf { it.isNotEmpty() }
             ?.let { return it }
-        val receiverType = KtTypes.inferType(receiver)
-        return typeMembers(receiverType, name, call, place)
+        // `Door::open` names a member of the values of the class
+        val cls = namespaces
+            .filterIsInstance<Namespace.Decl>()
+            .firstOrNull { isReferenced(place) }
+            ?.element
+        val type = when (cls) {
+            null -> KtTypes.inferType(receiver)
+            is KtTypeAlias -> KtTypes.typeOf(cls.typeReference)
+            else -> KtTy.Cls(cls)
+        }
+        return typeMembers(type, name, call, place)
     }
 
     private fun namedArgument(

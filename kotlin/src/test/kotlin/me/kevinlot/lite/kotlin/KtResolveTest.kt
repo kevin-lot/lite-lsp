@@ -386,6 +386,40 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     fun `parameter`() = one("fun f(<def>a: Int) = <ref>a")
 
     @Test
+    fun `receiver of a reference`() = one("fun g(<def>a: String) = <ref>a::length")
+
+    @Test
+    fun `reference to a java method`() {
+        val door = "package j; public class Door { public boolean <def>isOpen() { return true; } public static void close() {} }"
+        resolve.check(TestFile("j/Door.java", door), TestFile("a.kt", "val r = j.Door::<ref>isOpen"))
+        resolve.check(TestFile("k/Door.java", door.replace("j;", "k;")), TestFile("b.kt", "import k.Door\nfun f(d: Door) = d::<ref>isOpen"))
+    }
+
+    @Test
+    fun `reference to a method of a class`() = one("class A { fun <def>f() {} } val r = A::<ref>f")
+
+    @Test
+    fun `reference to a method of a value`() = one("class A { fun <def>f() {} } fun g(a: A) = a::<ref>f")
+
+    @Test
+    fun `reference to a method of an object`() = one("object A { fun <def>f() {} } val r = A::<ref>f")
+
+    @Test
+    fun `reference to a method through an alias`() = one("class A { fun <def>f() {} } typealias T = A val r = T::<ref>f")
+
+    @Test
+    fun `reference to a property of a class`() = one("class A(val <def>p: Int) val r = A::<ref>p")
+
+    @Test
+    fun `reference to a top level property`() = one("val <def>p = 1 val r = ::<ref>p")
+
+    @Test
+    fun `reference to an extension`() = one("class A fun A.<def>f() {} val r = A::<ref>f")
+
+    @Test
+    fun `reference to an inherited method`() = one("open class A { fun <def>f() {} } class B : A() val r = B::<ref>f")
+
+    @Test
     fun `return type follows the chosen overload`() {
         one("class R { fun <def>go() {} }\nclass S\nfun g(a: String): S = S()\nfun g(a: Int): R = R()\nfun f() = g(1).<ref>go()")
     }

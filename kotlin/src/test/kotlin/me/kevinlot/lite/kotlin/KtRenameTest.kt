@@ -66,6 +66,17 @@ class KtRenameTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `rename a java method renames its references`() {
+        val java = myFixture.addClass("package j; public class Door { public boolean isOpen() { return true; } }")
+        val use = myFixture.addFileToProject("a.kt", "import j.Door\nval f = Door::isOpen\nfun g(d: Door) = d::isOpen")
+        val method = java
+            .findMethodsByName("isOpen", false)
+            .single()
+        myFixture.renameElement(method, "getOpen")
+        assertEquals("import j.Door\nval f = Door::getOpen\nfun g(d: Door) = d::getOpen", use.text)
+    }
+
+    @Test
     fun `rename class across files and imports`() {
         myFixture.checkRename(
             "Thing",

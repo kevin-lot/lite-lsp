@@ -30,9 +30,10 @@ class KtSimpleNameReference(
         return KtNames.written(name)
     }
 
-    /** Whether the code reads the accessor [target] as a property: `p.name` for `getName()`. */
+    /** Whether the code reads the accessor [target] as a property: `p.name` for `getName()`. `p::isOpen` names the method. */
     private fun isPropertyOf(target: PsiElement?): Boolean {
         val name = (target as? PsiMethod)?.name ?: return false
-        return !KtResolver.isCall(element) && element.referencedName == KtNames.propertyOf(name)
+        val isMethodName = element.referencedName == name && KtResolver.isCall(element)
+        return !isMethodName && element.referencedName == KtNames.propertyOf(name)
     }
 }
