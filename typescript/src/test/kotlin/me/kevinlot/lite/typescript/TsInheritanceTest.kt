@@ -222,7 +222,10 @@ class TsInheritanceTest : TsTestCase() {
             .search(file.member("Repo", "find"))
             .findAll()
             .map { it.element }
-        assertEquals(listOf("BaseRepo.find", "MemoryRepo.find"), usages.filterIsInstance<TsNamedDecl>().map(::label).sorted())
+        assertEquals(
+            listOf("BaseRepo.find", "DbRepo.find", "MemoryRepo.find"),
+            usages.filterIsInstance<TsNamedDecl>().map(::label).sorted(),
+        )
         assertEquals(listOf("repo.find"), usages.filter { it !is TsNamedDecl }.map { it.text })
         val overrides = ReferencesSearch
             .search(implFile().member("BaseRepo", "find"))

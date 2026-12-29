@@ -76,6 +76,9 @@ interface LiteHierarchy {
         scope: SearchScope,
     ): List<PsiElement>
 
+    /** Every member that [member] overrides or implements, up to the top of its chain. */
+    fun ancestors(member: PsiElement): Set<PsiElement> = reachable(member, ::overridden)
+
     /**
      * The declaration at the top of the override chain of [member] in the project's own files, or [member] itself: a rename never starts
      * from a library member (a `.d.ts` of `node_modules`, a venv), which is often writable.

@@ -1,5 +1,6 @@
 package me.kevinlot.lite.kotlin
 
+import com.intellij.psi.search.searches.MethodReferencesSearch
 import com.intellij.psi.PsiClass
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.LocalSearchScope
@@ -58,6 +59,15 @@ class KtFindUsagesTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(listOf("A.kt", "B.kt", "B.kt"), usages(getter, GlobalSearchScope.projectScope(project)))
         val onlyA = GlobalSearchScope.filesScope(project, listOf(myFixture.findFileInTempDir("src/app/A.kt")))
         assertEquals(listOf("A.kt"), usages(getter, onlyA))
+        // What the Find Usages of Java asks
+        assertEquals(3, MethodReferencesSearch.search(getter).findAll().size)
+    }
+
+    @Test
+    fun `usages of a method include the override of an override`() {
+        val code = "open class A { open fun f() {} }\nopen class B : A() { override fun f() {} }\nclass C : B() { override fun f() {} }\n"
+        val file = myFixture.configureByText("a.kt", code)
+        assertEquals(2, ReferencesSearch.search(file.firstOf<KtFunction>()).findAll().size)
     }
 
     private fun setup(): KtFunction {

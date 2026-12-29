@@ -26,6 +26,11 @@ class PyOverrideReference(
     element,
     { element.nameIdentifier },
 ) {
+    /** The override of an override is a use of the member at the top of the chain too. */
+    override fun isReferenceTo(element: PsiElement): Boolean {
+        return super.isReferenceTo(element) || element in PyInheritance.ancestors(this.element)
+    }
+
     override fun resolveTargets(): List<PsiElement> = PyInheritance.overridden(element)
 }
 

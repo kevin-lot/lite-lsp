@@ -276,7 +276,7 @@ class PyInheritanceTest : PyTestCase() {
             .search(base.named("area"))
             .findAll()
             .map { it.element }
-        assertEquals(listOf("Circle", "Square"), owners(usages))
+        assertEquals(listOf("Circle", "Disc", "Square"), owners(usages))
         assertEquals(1, ReferencesSearch.search(base.named("sides")).findAll().size)
         assertEmpty(ReferencesSearch.search(base.named("__init__")).findAll())
     }

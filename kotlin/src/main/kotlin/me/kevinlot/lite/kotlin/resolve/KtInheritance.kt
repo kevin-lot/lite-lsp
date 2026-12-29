@@ -36,6 +36,11 @@ class KtOverrideReference(
     element,
     { element.nameIdentifier },
 ) {
+    /** The override of an override is a use of the member at the top of the chain too. */
+    override fun isReferenceTo(element: PsiElement): Boolean {
+        return super.isReferenceTo(element) || element in KtInheritance.ancestors(this.element)
+    }
+
     override fun resolveTargets(): List<PsiElement> = KtInheritance.overridden(element)
 
     override fun written(
