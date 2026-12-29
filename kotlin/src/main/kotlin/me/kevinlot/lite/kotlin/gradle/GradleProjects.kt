@@ -145,7 +145,8 @@ class GradleProjects(
                 version: String,
                 i: Int,
             ) = numbers.getValue(version).getOrElse(i) { 0 }
-            val byVersion = compareBy<String>({ part(it, 0) }, { part(it, 1) }, { part(it, 2) })
+            // At equal numbers, `2.1.0` is newer than its previews `2.1.0-RC2` and `2.1.0-Beta1`
+            val byVersion = compareBy<String>({ part(it, 0) }, { part(it, 1) }, { part(it, 2) }, { '-' !in it }, { it })
             val newest = numbers
                 .keys
                 .maxWithOrNull(byVersion)

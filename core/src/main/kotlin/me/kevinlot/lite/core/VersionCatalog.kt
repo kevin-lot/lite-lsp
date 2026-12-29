@@ -47,8 +47,9 @@ class VersionCatalog(
     val libraries: List<Coordinates>
         get() {
             val versions = lines
-                .filter { it.section == CatalogSection.VERSIONS && it.attribute.isEmpty() }
-                .associate { it.key.name to it.text }
+                .filter { it.section == CatalogSection.VERSIONS }
+                .groupBy { it.key.name }
+                .mapValues { (_, version) -> chosen(version.associate { it.attribute to it.text }, "") }
             return lines
                 .filter { it.section == CatalogSection.LIBRARIES }
                 .groupBy { it.key.name }
@@ -68,13 +69,22 @@ class VersionCatalog(
             }
         }
 
+    /** The version at [path] of [attributes], or the one that its rich form asks for: a range can stand beside `prefer`. */
+    private fun chosen(
+        attributes: Map<String, String?>,
+        path: String,
+    ): String? {
+        val rich = listOf("prefer", "strictly", "require").map { "$path.$it".removePrefix(".") }
+        return (listOf(path) + rich).firstNotNullOfOrNull { attributes[it] }
+    }
+
     /** The library of [attributes], in one of its forms: `"g:a:v"`, or a `module` or a `group` and a `name`, with a `version`. */
     private fun coordinates(
         attributes: Map<String, String?>,
         versions: Map<String, String?>,
     ): Coordinates? {
         val module = attributes["module"] ?: listOfNotNull(attributes["group"], attributes["name"]).joinToString(":")
-        val version = attributes["version"] ?: versions[attributes["version.ref"]]
+        val version = chosen(attributes, "version") ?: versions[attributes["version.ref"]]
         val parts = (attributes[""] ?: "$module:${version.orEmpty()}").split(':')
         if (parts.size != 3 || parts.any { it.isEmpty() }) return null
         return Coordinates.parseOrNull(parts[0], parts[1], parts[2])
