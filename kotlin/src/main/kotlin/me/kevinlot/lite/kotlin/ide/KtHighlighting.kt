@@ -23,7 +23,6 @@ import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtEnumEntry
 import me.kevinlot.lite.kotlin.psi.KtFunction
 import me.kevinlot.lite.kotlin.psi.KtNameReferenceExpression
-import me.kevinlot.lite.kotlin.psi.KtNamedDeclaration
 import me.kevinlot.lite.kotlin.psi.KtObjectDeclaration
 import me.kevinlot.lite.kotlin.psi.KtParameter
 import me.kevinlot.lite.kotlin.psi.KtProperty
@@ -49,7 +48,7 @@ class KtHighlightingAnnotator : Annotator {
             // Soft and modifier keywords are identifiers for the lexer (`data`, `override`, `get`, `by`…).
             type in T.SOFT_KEYWORD_SET -> holder.color(element, KtColors.KEYWORD)
             element is KtClass || element is KtObjectDeclaration || element is KtTypeAlias -> {
-                holder.color((element as KtNamedDeclaration).nameIdentifier, KtColors.CLASS)
+                holder.color(element.nameIdentifier, KtColors.CLASS)
             }
             element is KtTypeParameter -> holder.color(element.nameIdentifier, KtColors.TYPE_PARAMETER)
             element is KtFunction -> holder.color(element.nameIdentifier, KtColors.FUNCTION_DECL)
