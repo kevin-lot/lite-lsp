@@ -42,11 +42,18 @@ class KtFindUsagesProvider : LiteFindUsagesProvider(
     }
 }
 
-/** Backticks make any name valid: `` `fun` ``. */
+/** Backticks make any name valid: `` `fun` ``, `` `two words` ``. */
 class KtNamesValidator : LiteNamesValidator(
     KtNames.KEYWORDS,
 ) {
+    private companion object {
+        /** The JVM refuses them in a name, and Kotlin too, in backticks as well. */
+        const val REFUSED = "`\n\r.;:/\\[]<>"
+    }
+
     override fun isEscaped(name: String): Boolean = name.length > 2 && name.startsWith("`") && name.endsWith("`")
+
+    override fun isEscapedName(name: String): Boolean = name.isNotBlank() && name.none { it in REFUSED }
 
     override fun unescape(name: String): String = name.removeSurrounding("`")
 }

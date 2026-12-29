@@ -1,5 +1,6 @@
 package me.kevinlot.lite.kotlin
 
+import me.kevinlot.lite.kotlin.ide.KtNamesValidator
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import me.kevinlot.lite.core.TestFile
@@ -12,6 +13,13 @@ import org.junit.runners.JUnit4
 @RunWith(JUnit4::class)
 class KtRenameTest : LightJavaCodeInsightFixtureTestCase() {
     override fun getProjectDescriptor(): LightProjectDescriptor = JAVA_21
+
+    @Test
+    fun `names in backticks`() {
+        val validator = KtNamesValidator()
+        listOf("size", "`fun`", "`two words`", "`a-b`").forEach { assertTrue(it, validator.isIdentifier(it, project)) }
+        listOf("two words", "``", "`a.b`", "`a`b`").forEach { assertFalse(it, validator.isIdentifier(it, project)) }
+    }
 
     @Test
     fun `rename class across files and imports`() {

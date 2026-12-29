@@ -1,5 +1,6 @@
 package me.kevinlot.lite.rust
 
+import me.kevinlot.lite.rust.ide.RsNamesValidator
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.checkRename
@@ -10,6 +11,14 @@ import org.junit.runners.JUnit4
 /** Rename. */
 @RunWith(JUnit4::class)
 class RsRenameTest : BasePlatformTestCase() {
+    @Test
+    fun `raw names`() {
+        val validator = RsNamesValidator()
+        listOf("size", "r#type", "r#size").forEach { assertTrue(it, validator.isIdentifier(it, project)) }
+        listOf("type", "r#self", "r#Self", "r#super", "r#crate", "r#_", "r#")
+            .forEach { assertFalse(it, validator.isIdentifier(it, project)) }
+    }
+
     @Test
     fun `rename across files`() {
         myFixture.checkRename(

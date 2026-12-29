@@ -13,6 +13,13 @@ import org.junit.runners.JUnit4
 @RunWith(JUnit4::class)
 class DartRenameTest : DartTestCase() {
     @Test
+    fun `names are ascii`() {
+        val validator = DartNamesValidator()
+        listOf("size", "_size2", "\$size").forEach { assertTrue(it, validator.isIdentifier(it, project)) }
+        listOf("\u00e9t\u00e91", "2d", "class").forEach { assertFalse(it, validator.isIdentifier(it, project)) }
+    }
+
+    @Test
     fun `rename from the label of a literal renames the field of its type`() {
         myFixture.checkRename(
             "n",

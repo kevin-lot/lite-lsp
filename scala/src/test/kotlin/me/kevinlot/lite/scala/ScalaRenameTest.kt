@@ -30,6 +30,13 @@ class ScalaRenameTest : ScalaTestCase() {
     }
 
     @Test
+    fun `names in backticks`() {
+        val validator = ScalaNamesValidator()
+        listOf("size", "`type`", "`two words`", "`a-b`").forEach { assertTrue(it, validator.isIdentifier(it, project)) }
+        listOf("two words", "``", "`a`b`").forEach { assertFalse(it, validator.isIdentifier(it, project)) }
+    }
+
+    @Test
     fun `rename apply keeps the calls through the object`() {
         myFixture.checkRename(
             "apply",

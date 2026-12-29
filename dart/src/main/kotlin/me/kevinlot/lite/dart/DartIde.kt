@@ -1,5 +1,6 @@
 package me.kevinlot.lite.dart
 
+import com.intellij.openapi.project.Project
 import com.intellij.lang.BracePair
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
@@ -133,9 +134,19 @@ class DartHighlightingAnnotator : Annotator {
     }
 }
 
+/** A Dart name has only ASCII letters, digits, `_` and `$`. */
 class DartNamesValidator : LiteNamesValidator(
     T.KEYWORDS.keys,
-)
+) {
+    private companion object {
+        val NAME = Regex("""[A-Za-z_$][\w$]*""")
+    }
+
+    override fun isIdentifier(
+        name: String,
+        project: Project?,
+    ): Boolean = NAME.matches(name) && name !in T.KEYWORDS
+}
 
 class DartRefactoringSupportProvider : LiteRefactoringSupport(
     local = { it is DartName && it.useScope is LocalSearchScope },

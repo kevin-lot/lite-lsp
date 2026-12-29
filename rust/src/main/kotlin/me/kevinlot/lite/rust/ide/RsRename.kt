@@ -44,6 +44,9 @@ class RsNamesValidator : LiteNamesValidator(
     KEYWORDS,
 ) {
     private companion object {
+        /** The keywords that start a path have no raw form. */
+        val PATH_KEYWORDS = setOf("Self", "crate", "self", "super")
+
         val KEYWORDS = setOf(
             "as",
             "async",
@@ -88,6 +91,8 @@ class RsNamesValidator : LiteNamesValidator(
     }
 
     override fun isEscaped(name: String): Boolean = name.startsWith("r#")
+
+    override fun isEscapedName(name: String): Boolean = isPlainName(name) && name !in PATH_KEYWORDS
 
     override fun unescape(name: String): String = name.removePrefix("r#")
 }

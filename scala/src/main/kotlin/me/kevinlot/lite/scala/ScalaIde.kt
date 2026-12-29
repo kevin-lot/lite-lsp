@@ -120,6 +120,8 @@ class ScalaNamesValidator : LiteNamesValidator(
 ) {
     override fun isEscaped(name: String): Boolean = name.length > 2 && name.startsWith('`') && name.endsWith('`')
 
+    override fun isEscapedName(name: String): Boolean = name.none { it in "`\n\r" }
+
     override fun unescape(name: String): String = unquoted(name)
 }
 

@@ -92,7 +92,7 @@ open class LiteCStyleCommenter : LiteCommenter(
     BlockComment("/*", "*/"),
 )
 
-/** Identifier = letter or `_` then letters/digits/`_`, not a keyword (unless escaped by the language). */
+/** Identifier = letter or `_` then letters/digits/`_`, not a keyword, or a name [isEscapedName] accepts once it is escaped. */
 open class LiteNamesValidator(
     private val keywords: Set<String>,
 ) : NamesValidator {
@@ -100,12 +100,8 @@ open class LiteNamesValidator(
         name: String,
         project: Project?,
     ): Boolean {
-        val n = unescape(name)
-        return n.isNotEmpty()
-            && n != "_"
-            && (n[0].isLetter() || n[0] == '_')
-            && n.all { it.isLetterOrDigit() || it == '_' }
-            && (isEscaped(name) || n !in keywords)
+        if (isEscaped(name)) return isEscapedName(unescape(name))
+        return isPlainName(name) && name !in keywords
     }
 
     override fun isKeyword(
@@ -114,6 +110,16 @@ open class LiteNamesValidator(
     ): Boolean = name in keywords
 
     protected open fun isEscaped(name: String): Boolean = false
+
+    /** Whether [name], without its escape, is a name when it is escaped. */
+    protected open fun isEscapedName(name: String): Boolean = isPlainName(name)
+
+    protected fun isPlainName(name: String): Boolean {
+        return name.isNotEmpty()
+            && name != "_"
+            && (name[0].isLetter() || name[0] == '_')
+            && name.all { it.isLetterOrDigit() || it == '_' }
+    }
 
     protected open fun unescape(name: String): String = name
 }
