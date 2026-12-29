@@ -209,6 +209,19 @@ class ScalaFunction(
     /** The written result type, whatever its shape. */
     val resultType: PsiElement?
         get() = children.firstOrNull { it is ScalaType || it.isA(E.COMPOUND_TYPE) }
+
+    /** Whether a call can give [count] arguments: a parameter with a value can stay out, and `T*` takes any number. */
+    fun accepts(count: Int): Boolean {
+        val params = paramClauses
+            .firstOrNull()
+            ?.children
+            .orEmpty()
+        val isOpen = params.lastOrNull()?.let(::isRepeated) == true
+        val required = params.count { !isRepeated(it) && it.node.findChildByType(T.ASSIGN) == null }
+        return count >= required && (isOpen || count <= params.size)
+    }
+
+    private fun isRepeated(param: PsiElement): Boolean = param.node.findChildByType(T.OP)?.text == "*"
 }
 
 /** `given name: Type …`; an anonymous given has no name. */

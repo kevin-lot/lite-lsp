@@ -742,6 +742,16 @@ class ScalaResolveTest : ScalaTestCase() {
     )
 
     @Test
+    fun `overload with a default value`() {
+        one("object A { def <def>f(a: Int, b: Int = 1) = a; def f(a: Int, b: Int, c: Int) = a; <ref>f(1) }")
+    }
+
+    @Test
+    fun `overload with a variable count of arguments`() {
+        one("object A { def f(a: Int) = a; def <def>f(a: Int, b: Int*) = a; <ref>f(1, 2, 3) }")
+    }
+
+    @Test
     fun `overloads are never all dropped`() {
         val file = parses(
             """
