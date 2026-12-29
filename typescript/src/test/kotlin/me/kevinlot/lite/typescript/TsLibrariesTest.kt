@@ -1,5 +1,7 @@
 package me.kevinlot.lite.typescript
 
+import me.kevinlot.lite.core.cpuTime
+import me.kevinlot.lite.core.LinearTime
 import me.kevinlot.lite.core.Outcome
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VfsUtil
@@ -18,6 +20,14 @@ import org.junit.runners.JUnit4
 /** The libraries that the IDE gets for the loaded projects. */
 @RunWith(JUnit4::class)
 class TsLibrariesTest : BasePlatformTestCase() {
+    @Test
+    fun `a text or a comment that is not closed takes a linear time`() {
+        listOf("\\\"", "/*").forEach { part ->
+            LinearTime(400_000) { "\"" + part.repeat(it / 2) }.check { code -> cpuTime { val _ = TsEnvironments.parseJson(code) } }
+            LinearTime(400_000) { part.repeat(it / 2) }.check { code -> cpuTime { val _ = TsEnvironments.parseJson(code) } }
+        }
+    }
+
     @Test
     fun `a trailing comma goes away, but not in a text`() {
         val code = "{ // it's, }\n  \"a\": \",] ,}\", /* c, */ \"b\": [1, 2, // two\n ],\n}"

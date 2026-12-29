@@ -17,6 +17,14 @@ class MdRenameTest : MdTestCase() {
     }
 
     @Test
+    fun `rename file encodes the start of an anchor`() {
+        val readme = myFixture.addFileToProject("README.md", "[a](setup.md) [b](<setup.md>)\n")
+        val setup = myFixture.addFileToProject("setup.md", "# Intro\n")
+        myFixture.renameElement(setup, "C#.md")
+        assertEquals("[a](C%23.md) [b](<C%23.md>)\n", readme.text)
+    }
+
+    @Test
     fun `rename file keeps line anchors and missing extensions`() {
         val readme = myFixture.addFileToProject("README.md", "[a](docs/setup.md#L1) [b](docs/setup)\n")
         val setup = myFixture.addFileToProject("docs/setup.md", "# Intro\n")

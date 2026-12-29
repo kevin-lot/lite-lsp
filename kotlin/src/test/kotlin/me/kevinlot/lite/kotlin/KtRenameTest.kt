@@ -33,6 +33,17 @@ class KtRenameTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `rename a java method in backticks to a getter keeps the call`() {
+        val java = myFixture.addClass("package j; public class Mock { public void when() {} }")
+        val use = myFixture.addFileToProject("a.kt", "import j.Mock\nfun f(m: Mock) = m.`when`()")
+        val method = java
+            .findMethodsByName("when", false)
+            .single()
+        myFixture.renameElement(method, "getStub")
+        assertEquals("import j.Mock\nfun f(m: Mock) = m.getStub()", use.text)
+    }
+
+    @Test
     fun `rename class across files and imports`() {
         myFixture.checkRename(
             "Thing",

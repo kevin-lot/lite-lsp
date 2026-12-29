@@ -124,7 +124,8 @@ open class TsNamedDecl(
         val id = nameIdentifier ?: incorrectOperation("No name")
         when (id.node.elementType) {
             T.IDENTIFIER -> id.renameLeaf(name)
-            T.STRING -> id.renameLeaf(name, TextRange(1, id.textLength - 1))
+            // The imports of `declare module 'x'` keep their text, so the module does too
+            T.STRING -> if (type != E.AMBIENT_MODULE) id.renameLeaf(name, TextRange(1, id.textLength - 1))
         }
         return this
     }

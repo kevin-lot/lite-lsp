@@ -88,9 +88,11 @@ open class MdFileReference(
 
     protected open fun target(): PsiFileSystemItem? = Md.target(element, path)
 
-    /** How the path writes [fileName]: a destination without `<…>` ends at a space or a parenthesis. */
+    /** How the path writes [fileName]: `#` starts an anchor, and a destination without `<…>` ends at a space. */
     protected open fun written(fileName: String): String {
-        val encoded = fileName.replace("%", "%25")
+        val encoded = fileName
+            .replace("%", "%25")
+            .replace("#", "%23")
         val isBracketed = element
             .text
             .getOrNull(rangeInElement.startOffset - 1) == '<'

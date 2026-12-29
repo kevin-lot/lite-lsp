@@ -110,7 +110,7 @@ class TsNameReference(
         nameToken: PsiElement,
         newName: String,
     ): String? {
-        if (resolveTargets().any { it is TsFile || (it is TsClass && it.name != nameToken.text) }) return null
+        if (resolveTargets().any { hasOtherName(it, nameToken.text) }) return null
         return newName
             .substringBefore('.')
             .takeIf { nameToken.isA(T.IDENTIFIER) }
@@ -127,6 +127,7 @@ class TsShorthandReference(
     /** The variable takes the new name, and the property keeps its own: `{ x: y }`. */
     override fun handleElementRename(newElementName: String): PsiElement {
         val property = element.name ?: return element
+        if (resolveTargets().any { hasOtherName(it, property) }) return element
         return element.written(property, newElementName)
     }
 
@@ -575,3 +576,9 @@ object TsScopes {
         }
     }
 }
+
+/** Whether [name] is a name that the code gives itself to [target], a file (`import * as x`) or a class: a rename keeps it. */
+private fun hasOtherName(
+    target: PsiElement,
+    name: String,
+): Boolean = target is TsFile || (target is TsClass && target.name != name)

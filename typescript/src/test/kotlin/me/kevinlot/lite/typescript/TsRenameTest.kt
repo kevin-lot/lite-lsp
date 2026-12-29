@@ -20,6 +20,15 @@ class TsRenameTest : TsTestCase() {
     }
 
     @Test
+    fun `rename a file keeps a shorthand that names its namespace`() {
+        val shape = myFixture.addFileToProject("shape.ts", "export const a = 1;\n")
+        val code = "import * as shape from './shape';\nconst o = { shape };\n"
+        val use = myFixture.addFileToProject("use.ts", code)
+        myFixture.renameElement(shape, "form.ts")
+        assertEquals(code, use.text)
+    }
+
+    @Test
     fun `rename a quoted member keeps its quotes`() {
         myFixture.addFileToProject("main.ts", "import { a } from './a';\na.size;\n")
         val file = myFixture.addFileToProject("a.ts", "export const a = { 'size': 1 };\n")
@@ -52,6 +61,17 @@ class TsRenameTest : TsTestCase() {
             TestFile("util.ts", "export function <caret>helper() {}\n"),
             TestFile("main.ts", "import { <ref>helper } from './util';\n<ref>helper();\n"),
         )
+    }
+
+    @Test
+    fun `rename an ambient module keeps the text of its imports`() {
+        val code = "declare module 'shape' { export const a: number; }\n"
+        val file = myFixture.addFileToProject("types.d.ts", code)
+        val module = PsiTreeUtil
+            .findChildrenOfType(file, TsNamedDecl::class.java)
+            .first { it.name == "shape" }
+        myFixture.renameElement(module, "form")
+        assertEquals(code, file.text)
     }
 
     @Test

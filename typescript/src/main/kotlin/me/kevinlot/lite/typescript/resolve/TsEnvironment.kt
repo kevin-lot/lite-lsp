@@ -83,9 +83,12 @@ class TsEnvironments(
             ),
         )
 
-        /** A comma before a closing bracket (with the spaces and the comments between), or a text or a comment, which stays. */
+        /**
+         * A comma before a closing bracket (with the spaces and the comments between), or a text or a comment, which stays. One that is not
+         * closed goes to the end: to fail there would read the rest again from each quote.
+         */
         private val TRAILING_COMMA = Regex(
-            """"(?:[^"\\]|\\.)*+"|//[^\n]*+|/\*(?:[^*]|\*(?!/))*+\*/|(,)(?=(?:\s|//[^\n]*+|/\*(?:[^*]|\*(?!/))*+\*/)*+[}\]])""",
+            """"(?:[^"\\]|\\.)*+"?|//[^\n]*+|/\*(?:[^*]|\*(?!/))*+(?:\*/)?|(,)(?=(?:\s|//[^\n]*+|/\*(?:[^*]|\*(?!/))*+\*/)*+[}\]])""",
         )
 
         private val SCOPE = Key.create<CachedValue<GlobalSearchScope>>("lite.ts.scope")

@@ -24,9 +24,15 @@ class KtSimpleNameReference(
         val target = resolve()
         val name = when {
             KtCatalog.isEntry(target) -> KtCatalog.renamed(element, newName) ?: return null
-            target is PsiMethod && nameToken.text != target.name -> KtNames.propertyOf(newName) ?: newName
+            isPropertyOf(target) -> KtNames.propertyOf(newName) ?: newName
             else -> newName
         }
         return KtNames.written(name)
+    }
+
+    /** Whether the code reads the accessor [target] as a property: `p.name` for `getName()`. */
+    private fun isPropertyOf(target: PsiElement?): Boolean {
+        val name = (target as? PsiMethod)?.name ?: return false
+        return element.referencedName != name && element.referencedName == KtNames.propertyOf(name)
     }
 }
