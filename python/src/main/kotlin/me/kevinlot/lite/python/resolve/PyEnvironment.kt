@@ -2,12 +2,10 @@ package me.kevinlot.lite.python.resolve
 
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.configurations.PathEnvironmentVariableUtil
-import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileSystem
 import java.io.File
@@ -148,10 +146,7 @@ class PyEnvironments(
 
     fun libraryPaths(): List<LibraryRoot> = loaded.values.flatMap { it.libraryRoots }.distinct()
 
-    fun projectRoot(file: VirtualFile): ProjectRoot? {
-        if (file.fileSystem != LocalFileSystem.getInstance() && file.fileSystem.protocol != "temp") return null
-        return runReadActionBlocking { LAYOUT.rootOf(project, file) }
-    }
+    fun projectRoot(file: VirtualFile): ProjectRoot? = LAYOUT.diskRootOf(project, file)
 
     /** Reads the project at [key]: its venv and the standard library. */
     override fun read(key: EnvironmentKey): Outcome<PyProjectEnv?, LiteFailure> {

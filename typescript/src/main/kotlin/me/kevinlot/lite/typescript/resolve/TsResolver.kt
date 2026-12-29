@@ -1,7 +1,6 @@
 package me.kevinlot.lite.typescript.resolve
 
 import com.intellij.lang.injection.InjectedLanguageManager
-import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.util.TextRange
@@ -259,13 +258,6 @@ object TsGlobals {
 
 /** Interpreter-like libraries never change during a session; the environment tracker invalidates them. */
 object TsLibraryOracle : LibraryOracle {
-    override fun isLibrary(e: PsiElement): Boolean {
-        val vf = e.containingFile?.originalFile?.virtualFile ?: return false
-        return ProjectFileIndex
-            .getInstance(e.project)
-            .isInLibrary(vf)
-    }
-
     override fun tracker(e: PsiElement): ModificationTracker = TsEnvironments.getInstance(e.project).modificationTracker
 }
 
@@ -344,7 +336,7 @@ object TsResolver {
         val q = ref.qualifier
         if (q != null) {
             val space = if (parent?.node?.elementType == E.TYPE_REFERENCE) Space.TYPE else Space.ANY
-            val qualifierTy = TsTypes.qualifierTy(q)
+            val qualifierTy = TsTypes.exprTy(q)
             return TsTypes
                 .members(qualifierTy, name)
                 .map { it.element }

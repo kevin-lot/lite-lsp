@@ -291,8 +291,6 @@ class ScalaMember(
     override fun getName(): String? = nameElement?.text?.let(::unquoted)
 
     override fun getReference(): PsiReference? = cachedReference.takeIf { nameElement != null }
-
-    override fun getReferences(): Array<PsiReference> = reference?.let { arrayOf(it) } ?: PsiReference.EMPTY_ARRAY
 }
 
 class ScalaMemberReference(
@@ -318,8 +316,6 @@ class ScalaNamedArg(
     override fun getName(): String? = nameElement?.text?.let(::unquoted)
 
     override fun getReference(): PsiReference? = cachedReference.takeIf { nameElement != null }
-
-    override fun getReferences(): Array<PsiReference> = reference?.let { arrayOf(it) } ?: PsiReference.EMPTY_ARRAY
 }
 
 class ScalaNamedArgReference(
@@ -371,8 +367,6 @@ class ScalaOpRef(
     override fun getName(): String = unquoted(text)
 
     override fun getReference(): PsiReference = cachedReference
-
-    override fun getReferences(): Array<PsiReference> = arrayOf(reference)
 }
 
 /** A name used: a variable, a member of an enclosing template, a class or an object; also `this` and `super`. */
@@ -400,8 +394,6 @@ class ScalaRef(
     override fun getName(): String = unquoted(text)
 
     override fun getReference(): PsiReference = cachedReference
-
-    override fun getReferences(): Array<PsiReference> = arrayOf(reference)
 }
 
 /** `C`, `C => D`, `C as D`, `C => _` (hidden), `_` / `*` (the rest) between the braces of an import. */
@@ -431,8 +423,6 @@ class ScalaSelector(
     override fun getName(): String? = nameElement?.text?.let(::unquoted)
 
     override fun getReference(): PsiReference? = cachedReference.takeIf { nameElement != null }
-
-    override fun getReferences(): Array<PsiReference> = reference?.let { arrayOf(it) } ?: PsiReference.EMPTY_ARRAY
 }
 
 class ScalaSelectorReference(
@@ -464,8 +454,6 @@ class ScalaType(
         get() = names.map { unquoted(it.text) }
 
     override fun getReference(): PsiReference? = cachedReference.takeIf { nameElement != null }
-
-    override fun getReferences(): Array<PsiReference> = reference?.let { arrayOf(it) } ?: PsiReference.EMPTY_ARRAY
 }
 
 class ScalaTypeAlias(
