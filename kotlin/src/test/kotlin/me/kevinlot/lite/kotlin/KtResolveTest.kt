@@ -215,6 +215,18 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `java getter that starts with capitals`() {
+        val page = "package j; public class Page { public String <def>getURLPath() { return null; } }"
+        resolve.check(TestFile("j/Page.java", page), TestFile("a.kt", "import j.Page\nfun f(p: Page) = p.<ref>urlPath"))
+    }
+
+    @Test
+    fun `java getter with capitals`() {
+        val page = "package j; public class Page { public String <def>getURL() { return null; } }"
+        resolve.check(TestFile("j/Page.java", page), TestFile("a.kt", "import j.Page\nfun f(p: Page) = p.<ref>url"))
+    }
+
+    @Test
     fun `java lang default import`() = java("fun f() = <ref>System.currentTimeMillis()", "java.lang.System.System")
 
     @Test

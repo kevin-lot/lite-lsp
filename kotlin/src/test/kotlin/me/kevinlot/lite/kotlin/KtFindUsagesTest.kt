@@ -64,6 +64,16 @@ class KtFindUsagesTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `usages of a java getter with capitals`() {
+        val java = myFixture.addClass("package j; public class Page { public String getURL() { return null; } }")
+        myFixture.addFileToProject("a.kt", "import j.Page\nfun f(p: Page) = p.url + p.getURL()")
+        val getter = java
+            .findMethodsByName("getURL", false)
+            .single()
+        assertEquals(2, ReferencesSearch.search(getter).findAll().size)
+    }
+
+    @Test
     fun `usages of a method include the override of an override`() {
         val code = "open class A { open fun f() {} }\nopen class B : A() { override fun f() {} }\nclass C : B() { override fun f() {} }\n"
         val file = myFixture.configureByText("a.kt", code)
