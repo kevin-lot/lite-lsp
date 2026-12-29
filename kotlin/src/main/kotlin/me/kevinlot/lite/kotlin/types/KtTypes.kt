@@ -197,17 +197,24 @@ object KtTypes {
         return inferType(body)
     }
 
-    /** Type parameters of the class of [ty] -> its arguments (`List<String>`: E -> String). */
+    /**
+     * Type parameters of the class of [ty] and of its supertypes -> their arguments (`List<String>`: E -> String). A member of a supertype
+     * is typed with them: `UserBox().item` where `class UserBox : Box<User>`.
+     */
     fun substOf(ty: KtTy): Map<PsiElement, KtTy> {
-        val cls = ty as? KtTy.Cls ?: return emptyMap()
-        val params: List<PsiElement> = when (val d = cls.decl) {
-            is KtClass -> d.typeParameters
-            is PsiClass -> d.typeParameters.toList()
-            else -> emptyList()
+        val seen = HashSet<PsiElement>()
+        val queue = ArrayDeque(listOf(ty))
+        val out = HashMap<PsiElement, KtTy>()
+        while (queue.isNotEmpty()) {
+            val cls = queue.removeFirst() as? KtTy.Cls ?: continue
+            if (!seen.add(cls.decl)) continue
+            val own = parametersOf(cls.decl)
+                .zip(cls.args)
+                .toMap()
+            out += own
+            queue += supertypes(cls.decl, own)
         }
-        return params
-            .zip(cls.args)
-            .toMap()
+        return out
     }
 
     /** Implicit receiver inside `x.apply { }`, `with(x) { }`, `fun T.ext()` or a class body. */
@@ -595,6 +602,14 @@ object KtTypes {
         return inferType(block)
     }
 
+    private fun parametersOf(decl: PsiElement): List<PsiElement> {
+        return when (decl) {
+            is KtClass -> decl.typeParameters
+            is PsiClass -> decl.typeParameters.toList()
+            else -> emptyList()
+        }
+    }
+
     /** Generic arguments of the receiver when [ref] is `receiver.ref`. */
     private fun receiverSubst(ref: PsiElement): Map<PsiElement, KtTy> {
         val receiver = KtResolver.receiverOf(ref) ?: return emptyMap()
@@ -612,6 +627,19 @@ object KtTypes {
             "apply",
             "also" -> inferType(receiver)
             else -> KtTy.Unknown
+        }
+    }
+
+    /** The types that [decl] writes as its supertypes, with the arguments of [subst]. */
+    private fun supertypes(
+        decl: PsiElement,
+        subst: Map<PsiElement, KtTy>,
+    ): List<KtTy> {
+        return when (decl) {
+            is KtClass -> decl.superTypeReferences.map { typeOf(it, subst) }
+            is KtObjectDeclaration -> decl.superTypeReferences.map { typeOf(it, subst) }
+            is PsiClass -> decl.superTypes.map { fromPsiType(it, subst) }
+            else -> emptyList()
         }
     }
 

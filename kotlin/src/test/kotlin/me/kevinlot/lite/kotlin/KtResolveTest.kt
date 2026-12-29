@@ -257,6 +257,22 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     fun `member function`() = one("class A { fun <def>m() {} } fun f(a: A) { a.<ref>m() }")
 
     @Test
+    fun `member of a type argument through two supertypes`() {
+        one(
+            "class User { val <def>mail = 1 } interface Box<T> { fun item(): T } interface Mid<A, B> : Box<B> "
+            + "interface UserBox : Mid<Int, User> fun f(b: UserBox) = b.item().<ref>mail",
+        )
+    }
+
+    @Test
+    fun `member of the type argument of a supertype`() {
+        one(
+            "class User { val <def>mail = 1 } open class Box<T>(val item: T) class UserBox : Box<User>(User()) fun f() = "
+            + "UserBox().item.<ref>mail",
+        )
+    }
+
+    @Test
     fun `member property`() = one("class A { val <def>p = 1 } fun f(a: A) = a.<ref>p")
 
     @Test
