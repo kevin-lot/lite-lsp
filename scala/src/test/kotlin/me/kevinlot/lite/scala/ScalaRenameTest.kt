@@ -37,6 +37,13 @@ class ScalaRenameTest : ScalaTestCase() {
     }
 
     @Test
+    fun `rename a value to a name in backticks puts braces in a string`() {
+        myFixture.configureByText("a.scala", "object A { val <caret>x = 1; s\"\$x \${x}\"; x }")
+        myFixture.renameElementAtCaret("`two words`")
+        myFixture.checkResult("object A { val `two words` = 1; s\"\${`two words`} \${`two words`}\"; `two words` }")
+    }
+
+    @Test
     fun `rename apply keeps the calls through the object`() {
         myFixture.checkRename(
             "apply",

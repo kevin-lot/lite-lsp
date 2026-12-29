@@ -102,6 +102,17 @@ abstract class ScalaReference<P : PsiElement>(
             this,
         ) { resolveTargets().distinct().map<PsiElement, ResolveResult>(::PsiElementResolveResult).toTypedArray() }
     }
+
+    /** In a string, `$` takes only a plain name: a name in backticks needs braces. */
+    override fun written(
+        nameToken: PsiElement,
+        newName: String,
+    ): String? {
+        val isAfterDollar = PsiTreeUtil
+            .prevLeaf(nameToken)
+            .isA(T.DOLLAR)
+        return if (isAfterDollar && newName.startsWith('`')) "{$newName}" else newName
+    }
 }
 
 open class ScalaElement(
