@@ -230,6 +230,7 @@ open class StyleFormat(
             val own = super.scope(file)
             val all = listOf(Css, Scss, Sass)
                 .flatMap { f -> FileTypeIndex.getFiles(f.fileType, GlobalSearchScope.projectScope(project)) }
+                .sortedBy { it.path }
                 .take(500)
                 .mapNotNull { manager.findFile(it) }
             return own + all
