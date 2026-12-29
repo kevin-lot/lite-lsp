@@ -59,6 +59,15 @@ class TsSecurityTest : BasePlatformTestCase() {
         assertEquals(listOf(LibraryRoot(File(project, "node_modules/lib").canonicalPath)), TsEnvironments.packagesOf(project))
     }
 
+    @Test
+    fun `a hierarchy with shared parents is visited once`() {
+        val types = (0..<40).joinToString(
+            "\n",
+        ) { i -> listOf("A", "B").joinToString("\n") { "interface $it$i extends A${i + 1}, B${i + 1} {}" } }
+        val file = myFixture.configureByText("a.ts", "$types\nlet a: A0; a.missing;")
+        assertNotEmpty(LiteCorpus.targets("a.ts", file))
+    }
+
     /** A link in `node_modules` must not make a folder outside the project a library root, which the IDE indexes. */
     @Test
     fun `a link in node_modules leads only to a package of that name`() {
@@ -122,6 +131,13 @@ class TsSecurityTest : BasePlatformTestCase() {
         } finally {
             super.tearDown()
         }
+    }
+
+    @Test
+    fun `type parameters that name the next one three times do not multiply the work`() {
+        val parameters = (0..<40).joinToString { "T$it extends T${it + 1} | T${it + 1} | T${it + 1}" }
+        val file = myFixture.configureByText("a.ts", "function f<$parameters, T40>(a: T0) { a.b; }")
+        assertNotEmpty(LiteCorpus.targets("a.ts", file))
     }
 
     private fun parseTime(code: String): Long = parseTime(project, TsLanguage, "a.ts", code)

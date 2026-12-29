@@ -181,12 +181,12 @@ object ScalaResolve {
     fun members(
         cls: ScalaClass,
         name: String,
-        seen: Set<ScalaClass> = emptySet(),
+        seen: MutableSet<ScalaClass> = HashSet(),
     ): List<ScalaNamed> {
-        if (cls in seen) return emptyList()
+        if (!seen.add(cls)) return emptyList()
         return named(cls.members, name).ifEmpty {
             parents(cls)
-                .firstNotNullOfOrNull { members(it, name, seen + cls).ifEmpty { null } }
+                .firstNotNullOfOrNull { members(it, name, seen).ifEmpty { null } }
                 .orEmpty()
         }
     }

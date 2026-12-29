@@ -1,6 +1,7 @@
 package me.kevinlot.lite.groovy
 
 import me.kevinlot.lite.core.LinearTime
+import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.parseTime
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +35,15 @@ class GroovySecurityTest : GroovyTestCase() {
             "switch (a) { case ",
             "try { ",
         )
+    }
+
+    @Test
+    fun `a hierarchy with shared parents is visited once`() {
+        val types = (0..<40).joinToString(
+            "\n",
+        ) { i -> listOf("A", "B").joinToString("\n") { "interface $it$i extends A${i + 1}, B${i + 1} {}" } }
+        val file = myFixture.configureByText("a.groovy", "$types\nvoid f(A0 a) { a.missing() }")
+        assertNotEmpty(LiteCorpus.targets("a.groovy", file))
     }
 
     @Test
