@@ -331,9 +331,7 @@ class LiteCoreTest : BasePlatformTestCase() {
     @Test
     fun `names validator`() {
         val v = object : LiteNamesValidator(setOf("fun", "val")) {
-            override fun isEscaped(name: String) = name.startsWith("`")
-
-            override fun unescape(name: String) = name.removeSurrounding("`")
+            override fun isEscapedName(name: String) = name == "`fun`"
         }
         assertTrue(v.isIdentifier("hello_1", null))
         assertFalse(v.isIdentifier("1abc", null))

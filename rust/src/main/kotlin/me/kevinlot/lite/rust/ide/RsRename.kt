@@ -90,11 +90,10 @@ class RsNamesValidator : LiteNamesValidator(
         )
     }
 
-    override fun isEscaped(name: String): Boolean = name.startsWith("r#")
-
-    override fun isEscapedName(name: String): Boolean = isPlainName(name) && name !in PATH_KEYWORDS
-
-    override fun unescape(name: String): String = name.removePrefix("r#")
+    override fun isEscapedName(name: String): Boolean {
+        val raw = name.removePrefix("r#")
+        return raw != name && isPlainName(raw) && raw !in PATH_KEYWORDS
+    }
 }
 
 /** In-place rename (inline in the editor) for all the named elements. */

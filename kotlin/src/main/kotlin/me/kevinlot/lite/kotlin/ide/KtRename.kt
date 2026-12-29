@@ -51,11 +51,10 @@ class KtNamesValidator : LiteNamesValidator(
         const val REFUSED = "`\n\r.;:/\\[]<>"
     }
 
-    override fun isEscaped(name: String): Boolean = name.length > 2 && name.startsWith("`") && name.endsWith("`")
-
-    override fun isEscapedName(name: String): Boolean = name.isNotBlank() && name.none { it in REFUSED }
-
-    override fun unescape(name: String): String = name.removeSurrounding("`")
+    override fun isEscapedName(name: String): Boolean {
+        val inner = name.removeSurrounding("`")
+        return inner != name && inner.isNotBlank() && inner.none { it in REFUSED }
+    }
 }
 
 class KtRefactoringSupportProvider : LiteRefactoringSupport(
