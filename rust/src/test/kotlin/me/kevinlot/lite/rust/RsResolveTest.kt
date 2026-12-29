@@ -22,11 +22,46 @@ class RsResolveTest : BasePlatformTestCase() {
     private val resolve
         get() = MarkedResolve(myFixture)
 
+    @Test
+    fun `a binding of a chain of conditions`() {
+        one("""fn f(a: Option<u8>) { if let Some(<def>x) = a && <ref>x > 1 {} }""")
+    }
+
+    @Test
+    fun `a binding of a chain of conditions in a loop`() {
+        one("""fn f(a: Option<u8>) { while let Some(<def>x) = a && let Some(y) = g(<ref>x) {} }""")
+    }
+
+    @Test
+    fun `a condition does not see its own binding`() {
+        one("""fn f(<def>x: Option<u8>) { if let Some(x) = <ref>x {} }""")
+    }
+
     /** web-sys has 1700 `pub use gen_X::*` in one module: each prefix is found among the module's names, not through the other globs. */
     @Test
     fun `a module of many globs`() {
         val mods = (0 until 2000).joinToString("\n") { "mod gen_$it { pub struct S$it; } pub use gen_$it::*;" }
         one("$mods\nmod gen_last { pub struct <def>Last; } pub use gen_last::*;\nfn f(_: <ref>Last) {}")
+    }
+
+    @Test
+    fun `an associated function of a supertrait`() {
+        one("""trait A { fn <def>make() -> u8; } trait B: A {} fn f<T: B>() { T::<ref>make(); }""")
+    }
+
+    @Test
+    fun `an inner function does not see the bindings of the outer one`() {
+        unresolved("""fn f(p: u8) { let x = 1; fn g() { <ref>x; } }""")
+    }
+
+    @Test
+    fun `an inner function does not see the parameters of the outer one`() {
+        unresolved("""fn f(p: u8) { fn g() { <ref>p; } }""")
+    }
+
+    @Test
+    fun `an inner function sees the constants of the outer one`() {
+        one("""fn f() { const <def>X: u8 = 1; fn g() { <ref>X; } }""")
     }
 
     @Test
@@ -260,6 +295,22 @@ class RsResolveTest : BasePlatformTestCase() {
         val files = names.map { TestFile(it, "struct S; impl S { fn go(&self) {} }") }
         val targets = resolve.targets(*files.toTypedArray(), TestFile("src/main.rs", "fn f(x: Unknown) { x.<ref>go(); }"))
         assertEquals(names.sorted(), targets.map { "src/" + it.containingFile.name })
+    }
+
+    @Test
+    fun `the impl blocks of another project are not seen`() {
+        val cargo = "[package]\nname = \"x\"\n"
+        resolve.none(
+            TestFile("a/Cargo.toml", cargo),
+            TestFile("b/Cargo.toml", cargo),
+            TestFile("b/src/lib.rs", "impl u8 { fn twice(self) {} }"),
+            TestFile("a/src/lib.rs", "fn f(x: u8) { x.<ref>twice(); }"),
+        )
+    }
+
+    @Test
+    fun `the last binding of a chain of conditions hides the others`() {
+        one("""fn f(x: Option<Option<u8>>) { if let Some(x) = x && let Some(<def>x) = x { <ref>x; } }""")
     }
 
     @Test

@@ -34,14 +34,15 @@ class RsImplIndex : RsKeysIndex() {
 
         private val IMPLS_KEY = Key.create<CachedValue<Map<String, List<PsiElement>>>>("lite.rs.impls")
 
-        /** Impl blocks for [selfName]; [library] selects dependency/std files or project files. */
+        /** Impl blocks for [selfName] in the files of [scope]; [library] selects dependency/std files or project files. */
         fun find(
-            project: Project,
             selfName: String,
+            scope: GlobalSearchScope,
             library: Boolean? = null,
         ): List<PsiElement> {
+            val project = scope.project ?: return emptyList()
             return INDEX
-                .psiFiles(project, selfName, GlobalSearchScope.allScope(project))
+                .psiFiles(project, selfName, scope)
                 .filter { library == null || ModuleTree.isLibrary(it) == library }
                 .flatMap { implsByName(it)[selfName].orEmpty() }
         }

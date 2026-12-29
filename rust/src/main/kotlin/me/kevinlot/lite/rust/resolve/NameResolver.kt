@@ -1,5 +1,7 @@
 package me.kevinlot.lite.rust.resolve
 
+import com.intellij.psi.search.GlobalSearchScope
+import me.kevinlot.lite.core.LiteHierarchy
 import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
@@ -121,7 +123,7 @@ object NameResolver {
     ): List<PsiElement> {
         fun matching(library: Boolean?): List<PsiElement> {
             return RsImplIndex
-                .find(type.project, typeName, library)
+                .find(typeName, GlobalSearchScope.allScope(type.project), library)
                 .filter { impl ->
                     val targets = RsTypes.typeTargetsOfChild(impl)
                     targets.isEmpty() || type in targets
@@ -143,7 +145,7 @@ object NameResolver {
         itemsOnly: Boolean = false,
     ): List<PsiElement> {
         if (ns == MACROS) return macros(name, place)
-        val values = Ns.VALUES in ns && !itemsOnly
+        var values = Ns.VALUES in ns && !itemsOnly
         var prev: PsiElement = place
         var cur: PsiElement? = place.parent
         while (cur != null) {
@@ -160,14 +162,18 @@ object NameResolver {
                     val params = cur
                         .child(E.VALUE_PARAMETER_LIST)
                         .takeIf { values && prev.isA(E.BLOCK) }
-                    paramBindings(params, name) + typeParams(cur, name)
+                    val found = paramBindings(params, name) + typeParams(cur, name)
+                    // An inner function is an item: it does not see the bindings of the outer one
+                    values = false
+                    found
                 }
                 E.IF_EXPR,
                 E.WHILE_EXPR -> {
+                    val isInside = prev.isA(E.CONDITION) || prev == cur.child(E.BLOCK)
                     val cond = cur
                         .child(E.CONDITION)
-                        .takeIf { values && prev == cur.child(E.BLOCK) }
-                    condBindings(cond, name)
+                        .takeIf { values && isInside }
+                    condBindings(cond, name, place)
                 }
                 E.IMPL_ITEM,
                 E.TRAIT_ITEM,
@@ -216,7 +222,7 @@ object NameResolver {
             E.TYPE_ALIAS -> {
                 guarded { RsTypes.typeTargetsOfChild(target).flatMap { member(it, name, ns) } }.ifEmpty { associated(target, name) }
             }
-            E.TYPE_PARAMETER -> RsTypes.boundTraits(target).flatMap { traitMembers(it, name) }
+            E.TYPE_PARAMETER -> RsTypes.boundTraits(target).flatMap { inheritedMembers(it, name) }.distinct()
             else -> emptyList()
         }
     }
@@ -436,10 +442,20 @@ object NameResolver {
         }
     }
 
+    /** The binding of the last `let` that ends before [place]: `if let Some(a) = x && let Some(b) = a`. */
     private fun condBindings(
         cond: PsiElement?,
         name: String,
-    ): List<PsiElement> = cond?.descendants(E.LET_EXPR).orEmpty().flatMap { patBindings(it, name) }
+        place: PsiElement,
+    ): List<PsiElement> {
+        return cond
+            ?.descendants(E.LET_EXPR)
+            .orEmpty()
+            .filter { it.textRange.endOffset <= place.textRange.startOffset }
+            .map { patBindings(it, name) }
+            .lastOrNull { it.isNotEmpty() }
+            .orEmpty()
+    }
 
     private fun crateOf(e: PsiElement): RsFile? = ModuleTree.crateRoot(e)
 
@@ -514,6 +530,14 @@ object NameResolver {
             .children
             .forEach(::addItem)
         return ModIndex(byName, globs)
+    }
+
+    /** The members [name] of [trait], else those of the nearest supertraits that have some. */
+    private fun inheritedMembers(
+        trait: PsiElement,
+        name: String,
+    ): List<PsiElement> {
+        return traitMembers(trait, name).ifEmpty { LiteHierarchy.nearest(trait, RsTypes::superTraits) { traitMembers(it, name) } }
     }
 
     private fun isModulePosition(path: RsPath): Boolean {
