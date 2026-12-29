@@ -92,30 +92,29 @@ open class LiteCStyleCommenter : LiteCommenter(
     BlockComment("/*", "*/"),
 )
 
-/** Identifier = letter or `_` then letters/digits/`_`, not a keyword (unless escaped by the language). */
+/** Identifier = letter or `_` then letters/digits/`_`, not a keyword, or a name that [isEscapedName] accepts. */
 open class LiteNamesValidator(
     private val keywords: Set<String>,
 ) : NamesValidator {
     override fun isIdentifier(
         name: String,
         project: Project?,
-    ): Boolean {
-        val n = unescape(name)
-        return n.isNotEmpty()
-            && n != "_"
-            && (n[0].isLetter() || n[0] == '_')
-            && n.all { it.isLetterOrDigit() || it == '_' }
-            && (isEscaped(name) || n !in keywords)
-    }
+    ): Boolean = isEscapedName(name) || (isPlainName(name) && name !in keywords)
 
     override fun isKeyword(
         name: String,
         project: Project?,
     ): Boolean = name in keywords
 
-    protected open fun isEscaped(name: String): Boolean = false
+    /** Whether [name] is valid with the escape of the language: `r#type`, or a name in backticks. */
+    protected open fun isEscapedName(name: String): Boolean = false
 
-    protected open fun unescape(name: String): String = name
+    protected fun isPlainName(name: String): Boolean {
+        return name.isNotEmpty()
+            && name != "_"
+            && (name[0].isLetter() || name[0] == '_')
+            && name.all { it.isLetterOrDigit() || it == '_' }
+    }
 }
 
 /** Adds an information-level coloring annotation (no inspection, no message). */

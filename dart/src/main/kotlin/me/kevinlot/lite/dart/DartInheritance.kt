@@ -60,9 +60,6 @@ object DartInheritance : LiteHierarchy {
     private val FIELDS = setOf(E.VAR_ACCESS_DECLARATION, E.VAR_DECLARATION_LIST_PART)
     private val OVERRIDDEN = Key.create<CachedValue<List<DartName>>>("lite.dart.overridden")
 
-    /** Every member [member] overrides, up to the top of its chain. */
-    fun ancestors(member: DartName): Set<PsiElement> = LiteHierarchy.reachable(member, ::overridden)
-
     override fun inheritors(
         type: PsiElement,
         scope: SearchScope,

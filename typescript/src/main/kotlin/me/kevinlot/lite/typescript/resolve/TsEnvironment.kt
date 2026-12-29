@@ -4,7 +4,6 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonPrimitive
 import com.intellij.execution.configurations.PathEnvironmentVariableUtil
-import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
@@ -14,7 +13,6 @@ import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.roots.impl.DirectoryIndexExcludePolicy
 import com.intellij.openapi.util.Key
-import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.GlobalSearchScope
@@ -83,7 +81,13 @@ class TsEnvironments(
             ),
         )
 
-        private val TRAILING_COMMA = Regex(",\\s*([}\\]])")
+        /**
+         * A comma before a closing bracket (with the spaces and the comments between), or a text or a comment, which stays. One that is not
+         * closed goes to the end: to fail there would read the rest again from each quote.
+         */
+        private val TRAILING_COMMA = Regex(
+            """"(?:[^"\\]|\\.)*+"?|//[^\n]*+|/\*(?:[^*]|\*(?!/))*+(?:\*/)?|(,)(?=(?:\s|//[^\n]*+|/\*(?:[^*]|\*(?!/))*+\*/)*+[}\]])""",
+        )
 
         private val SCOPE = Key.create<CachedValue<GlobalSearchScope>>("lite.ts.scope")
 
@@ -119,7 +123,7 @@ class TsEnvironments(
 
         /** JSON with comments and trailing commas (tsconfig.json). */
         fun parseJson(text: String): Outcome<JsonObject, LiteFailure> {
-            val clean = text.replace(TRAILING_COMMA, "$1")
+            val clean = text.replace(TRAILING_COMMA) { match -> match.value.takeIf { match.groups[1] == null }.orEmpty() }
             return LiteText.json(clean)
         }
 
@@ -304,10 +308,7 @@ class TsEnvironments(
         return listOfNotNull(dependencies, typescript)
     }
 
-    fun projectRoot(file: VirtualFile): ProjectRoot? {
-        if (file.fileSystem != LocalFileSystem.getInstance() && file.fileSystem.protocol != "temp") return null
-        return runReadActionBlocking { LAYOUT.rootOf(project, file) }
-    }
+    fun projectRoot(file: VirtualFile): ProjectRoot? = LAYOUT.diskRootOf(project, file)
 
     override fun read(key: EnvironmentKey): Outcome<TsProjectEnv, LiteFailure> {
         val dir = File(key.value)

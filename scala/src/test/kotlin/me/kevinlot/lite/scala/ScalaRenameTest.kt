@@ -30,6 +30,20 @@ class ScalaRenameTest : ScalaTestCase() {
     }
 
     @Test
+    fun `names in backticks`() {
+        val validator = ScalaNamesValidator()
+        listOf("size", "`type`", "`two words`", "`a-b`").forEach { assertTrue(it, validator.isIdentifier(it, project)) }
+        listOf("two words", "``", "`a`b`").forEach { assertFalse(it, validator.isIdentifier(it, project)) }
+    }
+
+    @Test
+    fun `rename a value to a name in backticks puts braces in a string`() {
+        myFixture.configureByText("a.scala", "object A { val <caret>x = 1; s\"\$x \${x}\"; x }")
+        myFixture.renameElementAtCaret("`two words`")
+        myFixture.checkResult("object A { val `two words` = 1; s\"\${`two words`} \${`two words`}\"; `two words` }")
+    }
+
+    @Test
     fun `rename apply keeps the calls through the object`() {
         myFixture.checkRename(
             "apply",

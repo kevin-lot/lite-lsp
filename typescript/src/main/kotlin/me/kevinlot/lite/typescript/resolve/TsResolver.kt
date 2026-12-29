@@ -1,7 +1,6 @@
 package me.kevinlot.lite.typescript.resolve
 
 import com.intellij.lang.injection.InjectedLanguageManager
-import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.util.TextRange
@@ -110,7 +109,7 @@ class TsNameReference(
         nameToken: PsiElement,
         newName: String,
     ): String? {
-        if (resolveTargets().any { it is TsFile || (it is TsClass && it.name != nameToken.text) }) return null
+        if (resolveTargets().any { hasOtherName(it, nameToken.text) }) return null
         return newName
             .substringBefore('.')
             .takeIf { nameToken.isA(T.IDENTIFIER) }
@@ -124,6 +123,13 @@ class TsShorthandReference(
     element,
     { element.nameIdentifier },
 ) {
+    /** The variable takes the new name, and the property keeps its own: `{ x: y }`. */
+    override fun handleElementRename(newElementName: String): PsiElement {
+        val property = element.name ?: return element
+        if (resolveTargets().any { hasOtherName(it, property) }) return element
+        return element.written(property, newElementName)
+    }
+
     override fun resolveTargets(): List<PsiElement> {
         val name = element.name ?: return emptyList()
         return TsResolver.resolveName(name, element.parent ?: element, Space.VALUE)
@@ -252,13 +258,6 @@ object TsGlobals {
 
 /** Interpreter-like libraries never change during a session; the environment tracker invalidates them. */
 object TsLibraryOracle : LibraryOracle {
-    override fun isLibrary(e: PsiElement): Boolean {
-        val vf = e.containingFile?.originalFile?.virtualFile ?: return false
-        return ProjectFileIndex
-            .getInstance(e.project)
-            .isInLibrary(vf)
-    }
-
     override fun tracker(e: PsiElement): ModificationTracker = TsEnvironments.getInstance(e.project).modificationTracker
 }
 
@@ -337,7 +336,7 @@ object TsResolver {
         val q = ref.qualifier
         if (q != null) {
             val space = if (parent?.node?.elementType == E.TYPE_REFERENCE) Space.TYPE else Space.ANY
-            val qualifierTy = TsTypes.qualifierTy(q)
+            val qualifierTy = TsTypes.exprTy(q)
             return TsTypes
                 .members(qualifierTy, name)
                 .map { it.element }
@@ -569,3 +568,9 @@ object TsScopes {
         }
     }
 }
+
+/** Whether [name] is a name that the code gives itself to [target], a file (`import * as x`) or a class: a rename keeps it. */
+private fun hasOtherName(
+    target: PsiElement,
+    name: String,
+): Boolean = target is TsFile || (target is TsClass && target.name != name)

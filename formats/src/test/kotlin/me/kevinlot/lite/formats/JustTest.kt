@@ -58,6 +58,15 @@ class JustTest : FmtTestCase() {
     }
 
     @Test
+    fun `recipe of a file that an import imports`() {
+        check(
+            TestFile("justfile", "import 'a.just'\ntest: <ref>build\n"),
+            TestFile("a.just", "import 'b.just'\n"),
+            TestFile("b.just", "<def>build:\n    cc\n"),
+        )
+    }
+
+    @Test
     fun `rename file of an explicit path`() {
         val shared = myFixture.addFileToProject("common", "test:\n    echo\n")
         val main = myFixture.addFileToProject("justfile", "mod other 'common'\nimport 'common'\n")

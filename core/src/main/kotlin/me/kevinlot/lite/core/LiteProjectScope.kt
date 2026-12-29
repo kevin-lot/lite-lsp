@@ -1,10 +1,12 @@
 package me.kevinlot.lite.core
 
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.JarFileSystem
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.GlobalSearchScope
@@ -23,6 +25,15 @@ data class ProjectLayout(
     /** Build outputs and caches inside a project (may hold copies of sources): ignored by lookups. */
     val outputDirs: Set<String>,
 ) {
+    /** The root of [file], or null when it is not on the disk: no tool can read its project. The tests have files in memory (`temp`). */
+    fun diskRootOf(
+        project: Project,
+        file: VirtualFile,
+    ): ProjectRoot? {
+        if (file.fileSystem != LocalFileSystem.getInstance() && file.fileSystem.protocol != "temp") return null
+        return runReadActionBlocking { rootOf(project, file) }
+    }
+
     fun rootOf(
         project: Project,
         file: VirtualFile?,

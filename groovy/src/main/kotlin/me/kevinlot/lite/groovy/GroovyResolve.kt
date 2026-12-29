@@ -295,11 +295,17 @@ object GroovyResolve {
         name: String,
     ): GroovyVariable? = generateSequence(statement.prevSibling) { it.prevSibling }.flatMap(::variablesOf).firstOrNull { it.name == name }
 
-    /** Overloads are told apart by their number of arguments only, and never all dropped. */
+    /** Overloads are told apart by their number of arguments only, the exact number first, and never all dropped. */
     private fun bestArity(
         methods: List<GroovyMethod>,
         arity: Int?,
-    ): List<GroovyMethod> = methods.filter { it.params.size == arity }.ifEmpty { methods }
+    ): List<GroovyMethod> {
+        arity ?: return methods
+        return methods
+            .filter { it.params.size == arity }
+            .ifEmpty { methods.filter { it.accepts(arity) } }
+            .ifEmpty { methods }
+    }
 
     private fun calleeTargets(callee: PsiElement?): List<PsiElement> {
         return when (callee) {
@@ -466,6 +472,7 @@ object GroovySteps {
             .filter { it.name == ENTRY_POINT }
         return calls
             .filter { it.params.size == arity }
+            .ifEmpty { calls.filter { it.accepts(arity) } }
             .ifEmpty { calls.take(1) }
     }
 }

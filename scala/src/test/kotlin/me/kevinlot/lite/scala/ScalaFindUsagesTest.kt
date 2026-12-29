@@ -52,6 +52,13 @@ class ScalaFindUsagesTest : ScalaTestCase() {
     }
 
     @Test
+    fun `usages of a method include the override of an override`() {
+        val code = "class A { def f() = 1 }\nclass B extends A { override def f() = 2 }\nclass C extends B { override def f() = 3 }\n"
+        val file = myFixture.configureByText("a.scala", code)
+        assertEquals(2, usages(named(file, "f")).size)
+    }
+
+    @Test
     fun `use scopes`() {
         val file = parses(
             """

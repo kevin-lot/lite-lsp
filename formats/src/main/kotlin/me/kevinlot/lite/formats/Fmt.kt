@@ -42,7 +42,6 @@ abstract class Format(
 ) {
     open val lineComment: String? = null
     open val blockComment: BlockComment? = null
-    open val caseInsensitiveKeywords = false
     open val linker: Linker? = null
 
     /** Token kinds that may hold names (wrapped in PSI elements carrying references). */

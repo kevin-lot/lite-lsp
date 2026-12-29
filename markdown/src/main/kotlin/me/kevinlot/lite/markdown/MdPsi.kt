@@ -77,7 +77,7 @@ open class MdFileReference(
         val name = if ('.' in old.name) newElementName else newElementName.removeSuffix(".md")
         element
             .firstChild
-            .renamePath(name, rangeInElement)
+            .renamePath(written(name), rangeInElement)
         return element
     }
 
@@ -87,6 +87,21 @@ open class MdFileReference(
     }
 
     protected open fun target(): PsiFileSystemItem? = Md.target(element, path)
+
+    /** How the path writes [fileName]: `#` starts an anchor, and a destination without `<…>` ends at a space. */
+    protected open fun written(fileName: String): String {
+        val encoded = fileName
+            .replace("%", "%25")
+            .replace("#", "%23")
+        val isBracketed = element
+            .text
+            .getOrNull(rangeInElement.startOffset - 1) == '<'
+        if (isBracketed) return encoded
+        return encoded
+            .replace(" ", "%20")
+            .replace("(", "%28")
+            .replace(")", "%29")
+    }
 }
 
 class MdAnchorReference(
@@ -275,6 +290,9 @@ class MdCodeSpanReference(
     path,
 ) {
     override fun target(): PsiFileSystemItem? = Md.named(element, path)
+
+    /** A code span has no escape. */
+    override fun written(fileName: String): String = fileName
 }
 
 class MdFactory(

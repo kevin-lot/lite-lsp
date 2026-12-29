@@ -250,9 +250,6 @@ object TsTypes {
         }
     }
 
-    /** Type of the object a qualified name is read from (`a` in `a.b`). */
-    fun qualifierTy(q: PsiElement): TsTy = exprTy(q)
-
     fun supertypes(ty: TsTy.Inst): List<TsTy> {
         val cls = ty.decl as? TsClass ?: return emptyList()
         val clause = cls.extendsClause as? TsElement ?: return emptyList()

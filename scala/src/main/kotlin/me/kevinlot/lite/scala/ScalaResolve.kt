@@ -298,11 +298,17 @@ object ScalaResolve {
         }
     }
 
-    /** Overloads are told apart by their number of arguments only, and never all dropped. */
+    /** Overloads are told apart by their number of arguments only, the exact number first, and never all dropped. */
     private fun bestArity(
         functions: List<ScalaFunction>,
         arity: Int?,
-    ): List<ScalaFunction> = functions.filter { it.arity == arity }.ifEmpty { functions }
+    ): List<ScalaFunction> {
+        arity ?: return functions
+        return functions
+            .filter { it.arity == arity }
+            .ifEmpty { functions.filter { it.accepts(arity) } }
+            .ifEmpty { functions }
+    }
 
     /** What the argument list [args] is given to: the callee of a call, or the class of `new C(…)`, `extends C(…)`, `@C(…)`. */
     private fun calledBy(args: PsiElement?): List<PsiElement> {

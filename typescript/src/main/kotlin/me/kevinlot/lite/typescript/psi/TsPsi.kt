@@ -2,8 +2,10 @@ package me.kevinlot.lite.typescript.psi
 
 import com.intellij.extapi.psi.ASTWrapperPsiElement
 import com.intellij.lang.ASTNode
+import com.intellij.openapi.util.TextRange
 import com.intellij.psi.LiteralTextEscaper
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiLanguageInjectionHost
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiReference
@@ -16,6 +18,7 @@ import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.core.localUseScope
 import me.kevinlot.lite.core.renameLeaf
 import me.kevinlot.lite.typescript.TsFile
+import me.kevinlot.lite.typescript.TsFileType
 import me.kevinlot.lite.typescript.angular.AngularListedReference
 import me.kevinlot.lite.typescript.angular.AngularMetadata
 import me.kevinlot.lite.typescript.lexer.TsTokens as T
@@ -119,7 +122,11 @@ open class TsNamedDecl(
 
     override fun setName(name: String): PsiElement {
         val id = nameIdentifier ?: incorrectOperation("No name")
-        if (id.node.elementType == T.IDENTIFIER) id.renameLeaf(name)
+        when (id.node.elementType) {
+            T.IDENTIFIER -> id.renameLeaf(name)
+            // The imports of `declare module 'x'` keep their text, so the module does too
+            T.STRING -> if (type != E.AMBIENT_MODULE) id.renameLeaf(name, TextRange(1, id.textLength - 1))
+        }
         return this
     }
 
@@ -263,6 +270,25 @@ class TsShorthandProperty(
     node,
 ) {
     override fun getReference(): PsiReference? = nameIdentifier?.let { TsShorthandReference(this) }
+
+    /** The property takes [name], and its value keeps the name of the variable: `{ y: x }`. */
+    override fun setName(name: String): PsiElement = written(property = name, variable = this.name.orEmpty())
+
+    /** The same property in its long form, with the default value of a pattern: `({ x: y = 1 } = o)`. */
+    fun written(
+        property: String,
+        variable: String,
+    ): PsiElement {
+        val default = text.drop(nameIdentifier?.textLength ?: 0)
+        val dummy = PsiFileFactory
+            .getInstance(project)
+            .createFileFromText("dummy.ts", TsFileType, "({ $property: $variable$default })")
+        val long = PsiTreeUtil
+            .findChildrenOfType(dummy, TsNamedDecl::class.java)
+            .firstOrNull { it.type == E.PROPERTY_ASSIGNMENT }
+            ?: incorrectOperation(property)
+        return replace(long)
+    }
 }
 
 /** `import { a as b }` / `export { a as b }`: the name bound (or exported) is the alias, else the name. */

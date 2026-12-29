@@ -102,6 +102,17 @@ abstract class ScalaReference<P : PsiElement>(
             this,
         ) { resolveTargets().distinct().map<PsiElement, ResolveResult>(::PsiElementResolveResult).toTypedArray() }
     }
+
+    /** In a string, `$` takes only a plain name: a name in backticks needs braces. */
+    override fun written(
+        nameToken: PsiElement,
+        newName: String,
+    ): String? {
+        val isAfterDollar = PsiTreeUtil
+            .prevLeaf(nameToken)
+            .isA(T.DOLLAR)
+        return if (isAfterDollar && newName.startsWith('`')) "{$newName}" else newName
+    }
 }
 
 open class ScalaElement(
@@ -209,6 +220,19 @@ class ScalaFunction(
     /** The written result type, whatever its shape. */
     val resultType: PsiElement?
         get() = children.firstOrNull { it is ScalaType || it.isA(E.COMPOUND_TYPE) }
+
+    /** Whether a call can give [count] arguments: a parameter with a value can stay out, and `T*` takes any number. */
+    fun accepts(count: Int): Boolean {
+        val params = paramClauses
+            .firstOrNull()
+            ?.children
+            .orEmpty()
+        val isOpen = params.lastOrNull()?.let(::isRepeated) == true
+        val required = params.count { !isRepeated(it) && it.node.findChildByType(T.ASSIGN) == null }
+        return count >= required && (isOpen || count <= params.size)
+    }
+
+    private fun isRepeated(param: PsiElement): Boolean = param.node.findChildByType(T.OP)?.text == "*"
 }
 
 /** `given name: Type …`; an anonymous given has no name. */
@@ -278,8 +302,6 @@ class ScalaMember(
     override fun getName(): String? = nameElement?.text?.let(::unquoted)
 
     override fun getReference(): PsiReference? = cachedReference.takeIf { nameElement != null }
-
-    override fun getReferences(): Array<PsiReference> = reference?.let { arrayOf(it) } ?: PsiReference.EMPTY_ARRAY
 }
 
 class ScalaMemberReference(
@@ -305,8 +327,6 @@ class ScalaNamedArg(
     override fun getName(): String? = nameElement?.text?.let(::unquoted)
 
     override fun getReference(): PsiReference? = cachedReference.takeIf { nameElement != null }
-
-    override fun getReferences(): Array<PsiReference> = reference?.let { arrayOf(it) } ?: PsiReference.EMPTY_ARRAY
 }
 
 class ScalaNamedArgReference(
@@ -358,8 +378,6 @@ class ScalaOpRef(
     override fun getName(): String = unquoted(text)
 
     override fun getReference(): PsiReference = cachedReference
-
-    override fun getReferences(): Array<PsiReference> = arrayOf(reference)
 }
 
 /** A name used: a variable, a member of an enclosing template, a class or an object; also `this` and `super`. */
@@ -387,8 +405,6 @@ class ScalaRef(
     override fun getName(): String = unquoted(text)
 
     override fun getReference(): PsiReference = cachedReference
-
-    override fun getReferences(): Array<PsiReference> = arrayOf(reference)
 }
 
 /** `C`, `C => D`, `C as D`, `C => _` (hidden), `_` / `*` (the rest) between the braces of an import. */
@@ -418,8 +434,6 @@ class ScalaSelector(
     override fun getName(): String? = nameElement?.text?.let(::unquoted)
 
     override fun getReference(): PsiReference? = cachedReference.takeIf { nameElement != null }
-
-    override fun getReferences(): Array<PsiReference> = reference?.let { arrayOf(it) } ?: PsiReference.EMPTY_ARRAY
 }
 
 class ScalaSelectorReference(
@@ -451,8 +465,6 @@ class ScalaType(
         get() = names.map { unquoted(it.text) }
 
     override fun getReference(): PsiReference? = cachedReference.takeIf { nameElement != null }
-
-    override fun getReferences(): Array<PsiReference> = reference?.let { arrayOf(it) } ?: PsiReference.EMPTY_ARRAY
 }
 
 class ScalaTypeAlias(

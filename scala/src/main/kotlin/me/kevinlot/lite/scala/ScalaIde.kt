@@ -118,9 +118,11 @@ class ScalaHighlightingAnnotator : Annotator {
 class ScalaNamesValidator : LiteNamesValidator(
     T.KEYWORDS.keys,
 ) {
-    override fun isEscaped(name: String): Boolean = name.length > 2 && name.startsWith('`') && name.endsWith('`')
+    private companion object {
+        val ESCAPED = Regex("`[^`\n\r]+`")
+    }
 
-    override fun unescape(name: String): String = unquoted(name)
+    override fun isEscapedName(name: String): Boolean = ESCAPED.matches(name)
 }
 
 class ScalaRefactoringSupportProvider : LiteRefactoringSupport(

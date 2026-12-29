@@ -1,6 +1,7 @@
 package me.kevinlot.lite.core
 
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.roots.ProjectRootModificationTracker
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.ModificationTracker
@@ -16,9 +17,15 @@ import com.intellij.psi.util.PsiModificationTracker
  * graph, a new classpath).
  */
 interface LibraryOracle {
-    fun isLibrary(e: PsiElement): Boolean
-
     fun tracker(e: PsiElement): ModificationTracker
+
+    /** By default, whether the file of [e] is in a library of the project. */
+    fun isLibrary(e: PsiElement): Boolean {
+        val file = e.containingFile?.originalFile?.virtualFile ?: return false
+        return ProjectFileIndex
+            .getInstance(e.project)
+            .isInLibrary(file)
+    }
 
     /**
      * Libraries the platform does not know as such (cheap, file-based: used inside search scopes). Default: none, the project's library

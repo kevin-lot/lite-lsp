@@ -25,6 +25,7 @@ import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.PsiModificationTracker
+import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.util.IdempotenceChecker
 import com.intellij.util.IncorrectOperationException
@@ -53,6 +54,21 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertEquals("//", cStyle.lineCommentPrefix)
         assertEquals("/*", cStyle.blockCommentPrefix)
         assertEquals("*/", cStyle.blockCommentSuffix)
+    }
+
+    @Test
+    fun `a file of the project is not a library`() {
+        val oracle = object : LibraryOracle {
+            override fun tracker(e: PsiElement) = ModificationTracker.NEVER_CHANGED
+        }
+        assertFalse(oracle.isLibrary(myFixture.addFileToProject("ws/a.txt", "x")))
+    }
+
+    @Test
+    fun `a file that is not on the disk has no root there`() {
+        file("ws/root.toml")
+        assertEquals(ProjectRoot("/src/ws"), layout.diskRootOf(project, file("ws/a.txt")))
+        assertNull(layout.diskRootOf(project, LightVirtualFile("a.txt")))
     }
 
     @Test
@@ -331,9 +347,7 @@ class LiteCoreTest : BasePlatformTestCase() {
     @Test
     fun `names validator`() {
         val v = object : LiteNamesValidator(setOf("fun", "val")) {
-            override fun isEscaped(name: String) = name.startsWith("`")
-
-            override fun unescape(name: String) = name.removeSurrounding("`")
+            override fun isEscapedName(name: String) = name == "`fun`"
         }
         assertTrue(v.isIdentifier("hello_1", null))
         assertFalse(v.isIdentifier("1abc", null))

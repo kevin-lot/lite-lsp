@@ -60,6 +60,12 @@ class PyFindUsagesTest : PyTestCase() {
     }
 
     @Test
+    fun `usages of a method include the override of an override`() {
+        val all = declarations("class A:\n    def f(self): pass\nclass B(A):\n    def f(self): pass\nclass C(B):\n    def f(self): pass\n")
+        assertEquals(2, usages(all.first { it.name == "f" }).size)
+    }
+
+    @Test
     fun `use scope of locals is their function`() {
         val byName =
             declarations("limit = 1\nclass A:\n    def m(self, p):\n        local = lambda k: k\n        self.size = p\n").associateBy {

@@ -225,8 +225,6 @@ class GroovyMember(
     override fun getName(): String? = nameElement?.text?.let(::unquote)
 
     override fun getReference(): PsiReference? = nameElement?.let { GroovyMemberReference(this) }
-
-    override fun getReferences(): Array<PsiReference> = reference?.let { arrayOf(it) } ?: PsiReference.EMPTY_ARRAY
 }
 
 class GroovyMemberReference(
@@ -249,6 +247,13 @@ class GroovyMethod(
 
     val returnType: GroovyType?
         get() = GroovyPsi.typeOf(this)
+
+    /** Whether a call can give [count] arguments: a parameter with a value can stay out, and `T...` takes any number. */
+    fun accepts(count: Int): Boolean {
+        val isOpen = params.lastOrNull()?.node?.findChildByType(T.ELLIPSIS) != null
+        val required = params.count { it.initializer == null && it.node.findChildByType(T.ELLIPSIS) == null }
+        return count >= required && (isOpen || count <= params.size)
+    }
 
     override fun getUseScope(): SearchScope {
         val privateFile = containingFile.takeIf { isPrivate }
@@ -285,8 +290,6 @@ class GroovyNameRef(
     override fun getNameIdentifier(): PsiElement? = firstChild?.takeIf { isBindingDefinition }
 
     override fun getReference(): PsiReference = GroovyNameReference(this)
-
-    override fun getReferences(): Array<PsiReference> = arrayOf(reference)
 
     override fun getUseScope(): SearchScope = localUseScope(containingFile) ?: super.getUseScope()
 
@@ -384,8 +387,6 @@ class GroovyType(
             Role.TYPE -> GroovyTypeReference(this)
         }
     }
-
-    override fun getReferences(): Array<PsiReference> = reference?.let { arrayOf(it) } ?: PsiReference.EMPTY_ARRAY
 
     private enum class Role {
         TYPE,

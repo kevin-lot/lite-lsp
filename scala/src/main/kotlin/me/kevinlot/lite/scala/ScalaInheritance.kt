@@ -19,6 +19,11 @@ class ScalaOverrideReference(
     element,
     { element.nameIdentifier },
 ) {
+    /** The override of an override is a use of the member at the top of the chain too. */
+    override fun isReferenceTo(element: PsiElement): Boolean {
+        return super.isReferenceTo(element) || element in ScalaInheritance.ancestors(this.element)
+    }
+
     override fun resolveTargets(): List<PsiElement> = ScalaInheritance.overridden(element)
 }
 

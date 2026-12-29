@@ -5,9 +5,12 @@ import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import me.kevinlot.lite.core.LibraryRoot
+import me.kevinlot.lite.core.LinearTime
 import me.kevinlot.lite.core.LiteLibrary
+import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.ProjectRoot
 import me.kevinlot.lite.core.attachedLibraries
+import me.kevinlot.lite.core.cpuTime
 import me.kevinlot.lite.typescript.resolve.TsEnvironments
 import me.kevinlot.lite.typescript.resolve.TsProjectEnv
 import org.junit.Test
@@ -17,6 +20,25 @@ import org.junit.runners.JUnit4
 /** The libraries that the IDE gets for the loaded projects. */
 @RunWith(JUnit4::class)
 class TsLibrariesTest : BasePlatformTestCase() {
+    @Test
+    fun `a text or a comment that is not closed takes a linear time`() {
+        listOf("\\\"", "/*").forEach { part ->
+            LinearTime(400_000) { "\"" + part.repeat(it / 2) }.check { code -> cpuTime { val _ = TsEnvironments.parseJson(code) } }
+            LinearTime(400_000) { part.repeat(it / 2) }.check { code -> cpuTime { val _ = TsEnvironments.parseJson(code) } }
+        }
+    }
+
+    @Test
+    fun `a trailing comma goes away, but not in a text`() {
+        val code = "{ // it's, }\n  \"a\": \",] ,}\", /* c, */ \"b\": [1, 2, // two\n ],\n}"
+        val json = when (val parsed = TsEnvironments.parseJson(code)) {
+            is Outcome.Err -> error("no JSON in $code")
+            is Outcome.Ok -> parsed.value
+        }
+        assertEquals(",] ,}", json["a"].asString)
+        assertEquals(2, json["b"].asJsonArray.size())
+    }
+
     @Test
     fun `packages and the TypeScript library are apart, each with what it leaves out`() {
         val base = FileUtil.createTempDirectory("lite", null)

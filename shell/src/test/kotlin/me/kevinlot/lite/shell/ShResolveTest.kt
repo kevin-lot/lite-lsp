@@ -165,5 +165,14 @@ class ShResolveTest : ShTestCase() {
     @Test
     fun `variable`() = one("<def>NAME=world\necho \"hello \$<ref>NAME\"")
 
+    @Test
+    fun `variable of a script that a sourced script sources`() {
+        check(
+            TestFile("base.sh", "<def>LEVEL=info"),
+            TestFile("lib.sh", "source ./base.sh"),
+            TestFile("main.sh", "source ./lib.sh\necho \$<ref>LEVEL"),
+        )
+    }
+
     private fun unresolved(code: String) = resolve.none(TestFile("main.sh", code))
 }

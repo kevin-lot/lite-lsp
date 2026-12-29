@@ -17,6 +17,15 @@ class BufManifestsTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `the modules around an empty line and a comment`() {
+        val manifest = myFixture
+            .addFileToProject("c/buf.yaml", "version: v2\nmodules:\n  - path: a\n\n# more\n  - path: b\nlint:\n  path: c\n")
+            .virtualFile
+        listOf("a/x.proto", "b/y.proto", "c/z.proto").forEach { myFixture.addFileToProject("c/$it", "") }
+        assertEquals(listOf("SOURCE a", "SOURCE b"), BufManifests().rootsBelow(manifest))
+    }
+
+    @Test
     fun `the modules of a v2 workspace`() {
         val manifest = myFixture
             .addFileToProject(

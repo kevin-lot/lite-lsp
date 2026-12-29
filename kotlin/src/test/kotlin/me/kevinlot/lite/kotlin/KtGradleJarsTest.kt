@@ -18,6 +18,13 @@ class KtGradleJarsTest : BasePlatformTestCase() {
     private val base by lazy { FileUtil.createTempDirectory("lite", null) }
 
     @Test
+    fun `a catalog library with a rich version`() {
+        library("a = { module = \"org.x:a\", version = { strictly = \"1\" } }")
+        library("a = { module = \"org.x:a\", version = { strictly = \"[1, 2[\", prefer = \"1\" } }")
+        library("a = { module = \"org.x:a\", version.require = \"1\" }")
+    }
+
+    @Test
     fun `a catalog library with a version of its own`() = library("a = { module = \"org.x:a\", version = \"1\" }")
 
     @Test
@@ -82,6 +89,19 @@ class KtGradleJarsTest : BasePlatformTestCase() {
         assertEquals(listOf("a-1.jar"), jars("libs/app/build.gradle.kts"))
         catalog("b = { module = \"org.x:b\", version.ref = \"one\" }", "libs")
         assertEquals(listOf("b-1.jar"), jars("libs/app/build.gradle.kts"))
+    }
+
+    @Test
+    fun `the newest standard library is the release and not its preview`() {
+        val folder = File(base, "home/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib")
+        for (version in listOf("2.1.0", "2.1.0-Beta1", "2.1.0-RC2", "2.0.21")) {
+            val jar = File(folder, "$version/hash/kotlin-stdlib-$version.jar")
+            jar
+                .parentFile
+                .mkdirs()
+            jar.writeText("")
+        }
+        assertEquals(listOf("kotlin-stdlib-2.1.0.jar"), jars("build.gradle.kts"))
     }
 
     /** Puts version 1 of the module `org.x:`[artifact] in the Gradle cache. */

@@ -1,11 +1,11 @@
 package me.kevinlot.lite.rust.types
 
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.CachedValue
 import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.core.isA
+import me.kevinlot.lite.rust.cargo.CargoProjects
 import me.kevinlot.lite.rust.lexer.RsTokens as T
 import me.kevinlot.lite.rust.parser.RsElementTypes as E
 import me.kevinlot.lite.rust.psi.RS_EXPRS
@@ -187,10 +187,10 @@ object RsTypes {
     fun methodCandidates(
         receiver: Ty,
         name: String,
-        project: Project,
+        place: PsiElement,
     ): List<MethodHit> {
         for (ty in derefChain(receiver)) {
-            val hits = methodsOn(ty, name, project)
+            val hits = methodsOn(ty, name, place)
             if (hits.isNotEmpty()) return hits
         }
         return emptyList()
@@ -221,7 +221,7 @@ object RsTypes {
             ?: return emptyList()
         val name = call.nameElement?.text ?: return emptyList()
         val receiver = inferTypeOfChild(dot)
-        methodCandidates(receiver, name, call.project)
+        methodCandidates(receiver, name, call)
             .takeIf { it.isNotEmpty() }
             ?.let { return it.map { m -> m.fn } }
         // Unknown receiver: fall back on every method with that name (Ctrl+Click shows a chooser).
@@ -232,6 +232,12 @@ object RsTypes {
                 .take(20)
         }
         return emptyList()
+    }
+
+    /** `trait A: B` */
+    fun superTraits(trait: PsiElement): List<PsiElement> {
+        val bounds = polybounds(trait)
+        return traitsOf(bounds)
     }
 
     /**
@@ -412,7 +418,7 @@ object RsTypes {
         val receiver = inferTypeOfChild(dot)
         (dot.child(E.METHOD_CALL) as RsMethodCall?)?.let { call ->
             val name = call.nameElement?.text ?: return Ty.Unknown
-            val hit = methodCandidates(receiver, name, dot.project).firstOrNull() ?: return Ty.Unknown
+            val hit = methodCandidates(receiver, name, dot).firstOrNull() ?: return Ty.Unknown
             return returnType(hit.fn, hit.subst)
         }
         (dot.child(E.FIELD_LOOKUP) as RsFieldLookup?)?.let { lookup ->
@@ -611,14 +617,14 @@ object RsTypes {
     private fun methodsOn(
         ty: Ty,
         name: String,
-        project: Project,
+        place: PsiElement,
     ): List<MethodHit> {
         return when (ty) {
             is Ty.Adt -> implItemsFor(ty, name) + derivedTraitMethods(ty, name)
             is Ty.Param -> boundTraits(ty.param).flatMap { traitFns(it, name, Subst(self = ty)) }
             is Ty.Dyn -> ty.traits.flatMap { traitFns(it, name, Subst(self = ty)) }
             is Ty.Prim,
-            is Ty.Slice -> primitiveImpls(ty, project).flatMap { impl -> implFns(impl, name, Subst(self = ty)) }
+            is Ty.Slice -> primitiveImpls(ty, place).flatMap { impl -> implFns(impl, name, Subst(self = ty)) }
             else -> emptyList()
         }
     }
@@ -673,14 +679,14 @@ object RsTypes {
 
     private fun primitiveImpls(
         ty: Ty,
-        project: Project,
+        place: PsiElement,
     ): List<PsiElement> {
         val key = when (ty) {
             is Ty.Prim -> ty.name
             is Ty.Slice -> "[]"
             else -> return emptyList()
         }
-        return RsImplIndex.find(project, key)
+        return RsImplIndex.find(key, CargoProjects.scopeOf(place))
     }
 
     /** The return type of the function [fn]. */
@@ -741,9 +747,7 @@ object RsTypes {
         if (!seen.add(trait)) return emptyList()
         val own = functionsNamed(trait, name)
         if (own.isNotEmpty()) return own.map { MethodHit(it, subst) }
-        // Supertraits: `trait A: B`
-        val bounds = polybounds(trait)
-        return traitsOf(bounds).flatMap { traitFns(it, name, subst, seen) }
+        return superTraits(trait).flatMap { traitFns(it, name, subst, seen) }
     }
 
     private fun traitOf(impl: PsiElement): PsiElement? {

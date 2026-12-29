@@ -8,6 +8,7 @@ import com.intellij.openapi.editor.DefaultLanguageHighlighterColors as C
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
+import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.SearchScope
@@ -133,9 +134,19 @@ class DartHighlightingAnnotator : Annotator {
     }
 }
 
+/** A Dart name has only ASCII letters, digits, `_` and `$`. */
 class DartNamesValidator : LiteNamesValidator(
     T.KEYWORDS.keys,
-)
+) {
+    private companion object {
+        val NAME = Regex("""[A-Za-z_$][\w$]*""")
+    }
+
+    override fun isIdentifier(
+        name: String,
+        project: Project?,
+    ): Boolean = NAME.matches(name) && name !in T.KEYWORDS
+}
 
 class DartRefactoringSupportProvider : LiteRefactoringSupport(
     local = { it is DartName && it.useScope is LocalSearchScope },

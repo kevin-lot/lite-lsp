@@ -21,4 +21,10 @@ class TsFindUsagesTest : TsTestCase() {
         val onlyA = GlobalSearchScope.filesScope(project, listOf(myFixture.findFileInTempDir("a.ts")))
         assertEquals(2, ReferencesSearch.search(fn, onlyA).findAll().size)
     }
+
+    @Test
+    fun `usages of a method include the override of an override`() {
+        val file = myFixture.configureByText("a.ts", "class A { f() {} }\nclass B extends A { f() {} }\nclass C extends B { f() {} }\n")
+        assertEquals(2, ReferencesSearch.search(file.firstOf<TsFunction>()).findAll().size)
+    }
 }

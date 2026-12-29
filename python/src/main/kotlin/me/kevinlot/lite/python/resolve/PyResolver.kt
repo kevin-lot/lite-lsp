@@ -1,6 +1,5 @@
 package me.kevinlot.lite.python.resolve
 
-import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.roots.ProjectRootModificationTracker
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.ModificationTracker
@@ -62,13 +61,6 @@ class PyNameReference(
 
 /** Interpreter libraries are read-only for the session; the environment tracker invalidates them. */
 object PyLibraryOracle : LibraryOracle {
-    override fun isLibrary(e: PsiElement): Boolean {
-        val vf = e.containingFile?.originalFile?.virtualFile ?: return false
-        return ProjectFileIndex
-            .getInstance(e.project)
-            .isInLibrary(vf)
-    }
-
     override fun tracker(e: PsiElement): ModificationTracker = PyEnvironments.getInstance(e.project).modificationTracker
 }
 

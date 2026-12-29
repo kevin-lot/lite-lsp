@@ -7,6 +7,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.tree.IElementType
 import me.kevinlot.lite.core.LinkPath
+import me.kevinlot.lite.core.withIncluded
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -308,12 +309,17 @@ object Just : Format(
             return listOf("mod.just", "justfile", "Justfile", ".justfile").firstNotNullOfOrNull { dir.findFile(it) } ?: dir
         }
 
-        /** Imported files share names; modules have their own. */
+        /** Imported files share names, at any depth; modules have their own. */
         override fun scope(file: PsiFile): List<PsiFile> {
-            return (
-                listOf(file)
-                + Fmt.links(file).paths.filter { !it.path.value.startsWith("mod:") }.mapNotNull { resolvePath(file, it.path) as? PsiFile }
-            )
+            return file
+                .withIncluded { f ->
+                    Fmt
+                        .links(f)
+                        .paths
+                        .filter { !it.path.value.startsWith("mod:") }
+                        .mapNotNull { resolvePath(f, it.path) as? PsiFile }
+                }
+                .toList()
         }
     }
 
