@@ -1,5 +1,6 @@
 package me.kevinlot.lite.kotlin
 
+import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiPolyVariantReference
@@ -28,12 +29,25 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     fun `apply receiver`() = one("class A { var <def>p = 1 } fun f() = A().apply { <ref>p = 2 }")
 
     @Test
+    fun `argument of chunked`() {
+        withStdlib("fun f(xs: List<B>) = xs.chunked(2) { it.first().<ref>q }")
+    }
+
+    @Test
+    fun `argument of chunked on a string`() {
+        if (attachStdlib()) unresolved("fun f(s: String) = s.chunked(2) { it.<ref>size }")
+    }
+
+    @Test
     fun `catch parameter`() = one("fun f() { try {} catch (<def>e: Exception) { <ref>e } }")
 
     @Test
     fun `chained call with inferred type`() {
         one("class B { fun <def>done() {} } class A { fun next() = B() } fun f() { A().next().<ref>done() }")
     }
+
+    @Test
+    fun `character of a string by index`() = java("fun f(s: String) = s.<ref>get(0)", "java.lang.String.charAt")
 
     @Test
     fun `class constructor`() = one("class <def>A; fun f() = <ref>A()")
@@ -75,7 +89,43 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     fun `destructuring`() = one("fun f(p: Pair<Int, Int>) { val (<def>a, b) = p; <ref>a }")
 
     @Test
+    fun `element of a java collection made with type arguments`() {
+        one("class B { val <def>q = 1 }\nval xs = ArrayList<B>()\nfun f() = xs[0].<ref>q")
+    }
+
+    @Test
+    fun `element of a subclass of a collection`() {
+        withStdlib("class U : ArrayList<B>()\nfun f(u: U) { for (x in u) x.<ref>q }")
+    }
+
+    @Test
+    fun `element of a subclass of a collection after a compiled extension`() {
+        withStdlib("class U : ArrayList<B>()\nfun f(u: U) = u.toList().first().<ref>q")
+    }
+
+    @Test
+    fun `element of a subclass of a map`() {
+        withStdlib("class U : HashMap<Int, B>()\nfun f(u: U) { for (e in u) e.value.<ref>q }")
+    }
+
+    @Test
+    fun `element of zip`() {
+        withStdlib("fun f(xs: List<Int>, b: List<B>) = xs.zip(b).first().second.<ref>q")
+    }
+
+    @Test
+    fun `element removed at an index`() = java("fun f(m: MutableList<String>) = m.<ref>removeAt(0)", "java.util.List.remove")
+
+    @Test
+    fun `entries of a map`() = java("fun f(m: Map<String, Int>) = m.<ref>entries", "java.util.Map.entrySet")
+
+    @Test
     fun `enum entry`() = one("enum class C { <def>RED, GREEN } fun f() = C.<ref>RED")
+
+    @Test
+    fun `error of fold on a result`() {
+        if (attachStdlib()) unresolved("class B { val q = 1 }\nfun f(r: Result<B>) = r.fold({ 1 }, { it.<ref>q })")
+    }
 
     @Test
     fun `explicit import`() {
@@ -107,6 +157,16 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         val code = "fun f(h: Helper) {}"
         myFixture.addFileToProject("app/bin/main/B.kt", code)
         assertEquals(listOf("app/bin/main/A.kt"), filesAt("app/bin/main/B.kt", code.indexOf("Helper")))
+    }
+
+    @Test
+    fun `first parameter of fold`() {
+        withStdlib("class X\nfun f(xs: List<X>, b: B) = xs.fold(b) { acc, x -> acc.<ref>q }")
+    }
+
+    @Test
+    fun `first parameter of fold with named arguments`() {
+        withStdlib("class X\nfun f(xs: List<X>, b: B) = xs.fold(operation = { acc, x -> acc.<ref>q; acc }, initial = b)")
     }
 
     /** No build script at all: the project is the top-level folder of the workspace holding the file. */
@@ -187,6 +247,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `index of forEachIndexed`() {
+        unresolved("class B { val q = 1 }\nfun f(xs: List<B>) { xs.forEachIndexed { i, x -> i.<ref>q } }")
+    }
+
+    @Test
     fun `inherited member`() = one("open class B { fun <def>m() {} } class A : B() fun f(a: A) = a.<ref>m()")
 
     @Test
@@ -253,6 +318,23 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
             TestFile("src/app/Main.kt", "package app\nimport j.Util\nfun f() = Util.<ref>twice(2)"),
         )
     }
+
+    @Test
+    fun `keys of a class that is not a map`() = unresolved("import java.util.zip.ZipFile\nfun f(z: ZipFile) = z.<ref>keys")
+
+    @Test
+    fun `keys of a concurrent map`() {
+        java(
+            "import java.util.concurrent.ConcurrentHashMap\nfun f(m: ConcurrentHashMap<String, Int>) = m.<ref>keys()",
+            "ConcurrentHashMap.keys",
+        )
+    }
+
+    @Test
+    fun `keys of a map`() = java("fun f(m: Map<String, Int>) = m.<ref>keys", "java.util.Map.keySet")
+
+    @Test
+    fun `keys of a subclass of map`() = java("fun f(m: HashMap<String, Int>) = m.<ref>keys", "java.util.HashMap.keySet")
 
     @Test
     fun `kotlin String maps to java`() = java("fun f(s: String) = s.<ref>length", "java.lang.String.length")
@@ -348,6 +430,15 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         myFixture.configureByText("main.kt", shapes + "fun f(x: Shape) { if (x is Circle) {}\n x.ar<caret>ea() }")
         assertEmpty((myFixture.file.findReferenceAt(myFixture.caretOffset) as PsiPolyVariantReference).multiResolve(false))
     }
+
+    @Test
+    fun `number converted to another type`() = java("fun f(n: Long) = n.<ref>toInt()", "java.lang.Long.intValue")
+
+    @Test
+    fun `number converted two times`() = java("fun f(d: Double) = d.toInt().<ref>toLong()", "java.lang.Integer.longValue")
+
+    @Test
+    fun `number that a java method gives`() = java("fun f(s: String) = s.length.<ref>toLong()", "java.lang.Integer.longValue")
 
     @Test
     fun `object member`() = one("object O { val <def>x = 1 } fun f() = O.<ref>x")
@@ -452,6 +543,114 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `result of a chain of maps`() {
+        withStdlib("class A(val p: B) class Z(val a: A) fun f(xs: List<Z>) = xs.map(Z::a).map { it.p }.first().<ref>q")
+    }
+
+    @Test
+    fun `result of a java static method`() {
+        one("import java.util.Optional\nclass B { val <def>q = 1 }\nfun f(b: B) = Optional.of(b).get().<ref>q")
+    }
+
+    @Test
+    fun `result of a java static method with an index`() {
+        one("import java.util.Collections\nclass B { val <def>q = 1 }\nfun f(b: B) = Collections.singletonList(b)[0].<ref>q")
+    }
+
+    @Test
+    fun `result of a lambda that ends with a declaration`() {
+        if (attachStdlib()) unresolved("class B { val q = 1 }\nclass A(val p: B)\nfun f(a: A) = a.let { it.p; val z = 1 }.<ref>q")
+    }
+
+    @Test
+    fun `result of a sequence`() {
+        withStdlib("class A(val p: B, val ps: List<B>) fun f(xs: List<A>) = xs.asSequence().map { it.p }.first().<ref>q")
+    }
+
+    @Test
+    fun `result of associateWith with a property reference`() {
+        withStdlib("class A(val p: B, val ps: List<B>) { fun g() = p } fun f(xs: List<A>) = xs.associateWith(A::p).values.first().<ref>q")
+    }
+
+    @Test
+    fun `result of flatMap with a lambda`() {
+        withStdlib("class A(val p: B, val ps: List<B>) { fun g() = p } fun f(xs: List<A>) = xs.flatMap { it.ps }.first().<ref>q")
+    }
+
+    @Test
+    fun `result of flatMap with a property reference`() {
+        withStdlib("class A(val p: B, val ps: List<B>) { fun g() = p } fun f(xs: List<A>) = xs.flatMap(A::ps).first().<ref>q")
+    }
+
+    @Test
+    fun `result of fold with named arguments`() {
+        withStdlib("class X\nfun f(xs: List<X>, b: B) = xs.fold(operation = { acc, x -> acc }, initial = b).<ref>q")
+    }
+
+    @Test
+    fun `result of getOrPut on a java map`() {
+        withStdlib("val m = HashMap<Int, B>()\nfun f(b: B) = m.getOrPut(1) { b }.<ref>q")
+    }
+
+    @Test
+    fun `result of getOrPut on a java map without type arguments`() {
+        withStdlib("val m = HashMap(mapOf(1 to B()))\nfun f(b: B) = m.getOrPut(1) { b }.<ref>q")
+    }
+
+    @Test
+    fun `result of let with a lambda`() {
+        withStdlib("class A(val p: B, val ps: List<B>) { fun g() = p } fun f(a: A) = a.let { it.p }.<ref>q")
+    }
+
+    @Test
+    fun `result of map with a bound reference`() {
+        withStdlib(
+            "class A(val p: B, val ps: List<B>) { fun g() = p } class C { fun h(a: A) = a.p } fun f(xs: List<A>, c: C) = "
+            + "xs.map(c::h).first().<ref>q",
+        )
+    }
+
+    @Test
+    fun `result of map with a constructor reference`() {
+        withStdlib("class D(val a: Int) { val b = B() } fun f(xs: List<Int>) = xs.map(::D).first().b.<ref>q")
+    }
+
+    @Test
+    fun `result of map with a function reference`() {
+        withStdlib("class A(val p: B, val ps: List<B>) { fun g() = p } fun f(xs: List<A>) = xs.map(A::g).first().<ref>q")
+    }
+
+    @Test
+    fun `result of map with a labelled return`() {
+        withStdlib("class A(val p: B, val ps: List<B>) fun f(xs: List<A>) = xs.map { return@map it.p }.first().<ref>q")
+    }
+
+    @Test
+    fun `result of map with a lambda`() {
+        withStdlib("class A(val p: B, val ps: List<B>) { fun g() = p } fun f(xs: List<A>) = xs.map { it.p }.first().<ref>q")
+    }
+
+    @Test
+    fun `result of map with a lambda in parentheses`() {
+        withStdlib("class A(val p: B, val ps: List<B>) { fun g() = p } fun f(xs: List<A>) = xs.map({ a -> a.p }).first().<ref>q")
+    }
+
+    @Test
+    fun `result of map with a named argument`() {
+        withStdlib("class A(val p: B, val ps: List<B>) fun f(xs: List<A>) = xs.map(transform = { it.p }).first().<ref>q")
+    }
+
+    @Test
+    fun `result of map with a property reference`() {
+        withStdlib("class A(val p: B, val ps: List<B>) { fun g() = p } fun f(xs: List<A>) = xs.map(A::p).first().<ref>q")
+    }
+
+    @Test
+    fun `result of map with an anonymous function`() {
+        withStdlib("class A(val p: B, val ps: List<B>) fun f(xs: List<A>) = xs.map(fun(a: A): B = a.p).first().<ref>q")
+    }
+
+    @Test
     fun `return type follows the chosen overload`() {
         one("class R { fun <def>go() {} }\nclass S\nfun g(a: String): S = S()\nfun g(a: Int): R = R()\nfun f() = g(1).<ref>go()")
     }
@@ -459,6 +658,34 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `same package other file`() {
         check(TestFile("src/a/Util.kt", "package a\nfun <def>helper() {}"), TestFile("src/a/Main.kt", "package a\nfun f() = <ref>helper()"))
+    }
+
+    @Test
+    fun `second parameter of a fold that is not the one of a collection`() {
+        one(
+            "class A\nclass B { val <def>q = 1 }\nclass C { fun fold(a: A, f: (A, B) -> A) = a }\n"
+            + "fun f(c: C, a: A) = c.fold(a) { acc, b -> b.<ref>q; acc }",
+        )
+    }
+
+    @Test
+    fun `second parameter of fold`() {
+        withStdlib("class X\nfun f(xs: List<B>, a: X) = xs.fold(a) { acc, x -> x.<ref>q }")
+    }
+
+    @Test
+    fun `second parameter of forEachIndexed`() {
+        withStdlib("fun f(xs: List<B>) { xs.forEachIndexed { i, x -> x.<ref>q } }")
+    }
+
+    @Test
+    fun `second parameter of reduce`() {
+        withStdlib("fun f(xs: List<B>) = xs.reduce { a, x -> x.<ref>q }")
+    }
+
+    @Test
+    fun `second parameter of the forEach of a java map`() {
+        withStdlib("fun f(m: Map<Int, B>) { m.forEach { k, v -> v.<ref>q } }")
     }
 
     @Test
@@ -531,12 +758,7 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
      */
     @Test
     fun `stdlib through synthetic library like in the IDE`() {
-        val jars = me.kevinlot.lite.kotlin.gradle.GradleProjects.jarsFor(null)
-        if (jars.isEmpty()) return // no kotlin-stdlib in the Gradle cache of this machine
-        com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess.allowRootAccess(testRootDisposable, jars.first().parentFile.path)
-        me.kevinlot.lite.kotlin.gradle.GradleProjects
-            .getInstance(project)
-            .setJarsForTests(jars)
+        if (!attachStdlib()) return
         val code = (
             "class Card(val s: Int)\n"
             + "fun List<Card>.findHighCard(): Result<Card> { "
@@ -618,6 +840,14 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     fun `top level function`() = one("fun <def>g() {} fun f() { <ref>g() }")
 
     @Test
+    fun `type of the entries of a map`() {
+        one("class A { val <def>q = 1 } fun f(m: Map<String, A>) { for (e in m.entries) e.value.<ref>q }")
+    }
+
+    @Test
+    fun `type of the keys of a map`() = one("class A { val <def>q = 1 } fun f(m: Map<A, Int>) { for (k in m.keys) k.<ref>q }")
+
+    @Test
     fun `type reference`() = one("class <def>A; fun f(a: <ref>A) {}")
 
     @Test
@@ -628,6 +858,30 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
 
     @Test
     fun `unresolved`() = unresolved("fun f() = <ref>nope()")
+
+    @Test
+    fun `value at an index of a class with two type arguments`() {
+        one("class B { val <def>q = 1 }\nclass C<K, V> { operator fun get(k: K): V = TODO() }\nfun f(c: C<Int, B>) = c[1].<ref>q")
+    }
+
+    @Test
+    fun `value of fold on a result`() = withStdlib("fun f(r: Result<B>) = r.fold({ it.<ref>q }, { 1 })")
+
+    @Test
+    fun `value of fold on a result with named arguments`() {
+        withStdlib("fun f(r: Result<B>) = r.fold(onFailure = { 1 }, onSuccess = { it.<ref>q })")
+    }
+
+    /** False when the Gradle cache of this machine has no kotlin-stdlib. */
+    private fun attachStdlib(): Boolean {
+        val jars = GradleProjects.jarsFor(null)
+        if (jars.isEmpty()) return false
+        VfsRootAccess.allowRootAccess(testRootDisposable, jars.first().parentFile.path)
+        GradleProjects
+            .getInstance(project)
+            .setJarsForTests(jars)
+        return true
+    }
 
     private fun check(vararg files: TestFile) = resolve.check(*files)
 
@@ -662,4 +916,8 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     private fun only(code: String) = MarkedResolve(myFixture, single = true).check(TestFile("src/main.kt", code))
 
     private fun unresolved(code: String) = resolve.none(TestFile("src/main.kt", code))
+
+    private fun withStdlib(code: String) {
+        if (attachStdlib()) one("class B { val <def>q = 1 }\n$code")
+    }
 }

@@ -106,6 +106,18 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals("getName", (square.named<KtProperty>("name").reference?.resolve() as? PsiNamedElement)?.name)
     }
 
+    @Test
+    fun `override of a java method that kotlin renames`() {
+        val map = myFixture.addClass(
+            "package j; public interface M extends java.util.Map<String, String> { java.util.Set<String> keySet(); }",
+        )
+        myFixture.addFileToProject("a.kt", "import j.M\nabstract class C : M { override val keys = TODO() }")
+        val method = map
+            .findMethodsByName("keySet", false)
+            .single()
+        assertEquals(listOf("override val keys"), implementations(method))
+    }
+
     /** The class file of `val URL` has `getURL()`. */
     @Test
     fun `override of a property with capitals`() {

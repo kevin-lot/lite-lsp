@@ -81,9 +81,10 @@ object KtInheritance : LiteHierarchy {
         if (member !is KtFunction && member !is KtProperty && member !is KtParameter && member !is PsiMethod) return emptyList()
         val name = (member as? PsiNamedElement)?.name ?: return emptyList()
         val owner = ownerOf(member) ?: return emptyList()
+        val renamed = (member as? PsiMethod)?.let(KtJava::renamed)
         return subtypes(owner, scope)
             .flatMap(::members)
-            .filter { it.name == name || getterOf(it) == name }
+            .filter { it.name == name || it.name == renamed || getterOf(it) == name }
             .filter { it.hasModifier(T.kw("override")) && sameKind(it, member) && arity(it) == arity(member) }
     }
 

@@ -86,6 +86,19 @@ class KtFindUsagesTest : LightJavaCodeInsightFixtureTestCase() {
         }
     }
 
+    @Test
+    fun `usages of a java method that kotlin renames`() {
+        val java = myFixture.addClass(
+            "package j; public abstract class M extends java.util.AbstractMap<String, String> { public java.util.Set<String> keySet() "
+            + "{ return null; } }",
+        )
+        myFixture.addFileToProject("a.kt", "import j.M\nfun f(m: M) = m.keys")
+        val method = java
+            .findMethodsByName("keySet", false)
+            .single()
+        assertEquals(1, ReferencesSearch.search(method).findAll().size)
+    }
+
     /** `p.name = x` calls `setName`, and `p.name` does not. */
     @Test
     fun `usages of a java setter from kotlin`() {

@@ -91,7 +91,7 @@ internal object KtOverloads {
                 ?.let { KtTy.Cls(it) }
                 ?: KtTy.Unknown
         } else {
-            KtTypes.fromPsiType(type)
+            KtTypes.fromPsiType(type, place)
         }
     }
 

@@ -2,6 +2,7 @@ package me.kevinlot.lite.kotlin.resolve
 
 import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiClass
+import com.intellij.psi.PsiClassType
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiJavaFile
@@ -11,6 +12,7 @@ import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiModifier
 import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.psi.util.InheritanceUtil
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.core.QualifiedName
@@ -65,6 +67,20 @@ object KtJava {
     )
         .mapValues { (_, name) -> QualifiedName(name) }
 
+    /** The Java members that Kotlin gives another name. `toInt` is one for a number only: `"1".toInt()` is an extension. */
+    private val RENAMED = listOf(
+        RenamedMember(QualifiedName("java.lang.CharSequence"), "get", "charAt", isCall = true, parameters = listOf("int")),
+        RenamedMember(QualifiedName("java.lang.Number"), "toByte", "byteValue", isCall = true),
+        RenamedMember(QualifiedName("java.lang.Number"), "toDouble", "doubleValue", isCall = true),
+        RenamedMember(QualifiedName("java.lang.Number"), "toFloat", "floatValue", isCall = true),
+        RenamedMember(QualifiedName("java.lang.Number"), "toInt", "intValue", isCall = true),
+        RenamedMember(QualifiedName("java.lang.Number"), "toLong", "longValue", isCall = true),
+        RenamedMember(QualifiedName("java.lang.Number"), "toShort", "shortValue", isCall = true),
+        RenamedMember(QualifiedName("java.util.List"), "removeAt", "remove", isCall = true, parameters = listOf("int")),
+        RenamedMember(QualifiedName("java.util.Map"), "entries", "entrySet", isCall = false),
+        RenamedMember(QualifiedName("java.util.Map"), "keys", "keySet", isCall = false),
+    )
+
     /** Packages imported by default in every Kotlin/JVM file. */
     val DEFAULT_PACKAGES = listOf(
         "kotlin",
@@ -85,6 +101,22 @@ object KtJava {
         e: PsiElement,
         name: String,
     ): PsiClass? = BUILTINS[name]?.let { findClass(e, it) }
+
+    /** The class of [type], that [member] names. IntelliJ does not resolve the classes of the jars that Lite attaches. */
+    fun classOf(
+        type: PsiClassType,
+        member: PsiElement,
+    ): PsiClass? {
+        type
+            .resolve()
+            ?.let { return it }
+        val name = type
+            .rawType()
+            .canonicalText
+        return KtClasspath
+            .of(member.project)
+            .findJarClass(QualifiedName(name))
+    }
 
     /** Static functions named [name] compiled from Kotlin top-level declarations of [packages]. */
     fun facadeFunctions(
@@ -125,9 +157,25 @@ object KtJava {
         cls: PsiClass,
         name: String,
         call: Boolean,
-    ): List<PsiElement> = javaMembers(cls, name, call).ifEmpty { decompiledMembers(cls, name) }
+    ): List<PsiElement> {
+        return ownMembers(cls, name, call).ifEmpty {
+            jarAncestors(cls)
+                .firstNotNullOfOrNull { ancestor -> ownMembers(ancestor, name, call).takeIf { it.isNotEmpty() } }
+                .orEmpty()
+        }
+    }
 
     fun qualifiedName(cls: PsiClass?): QualifiedName? = cls?.qualifiedName?.let(::QualifiedName)
+
+    /** The name that Kotlin gives to [method]: `keys` for `keySet()` of a map. */
+    fun renamed(method: PsiMethod): String? {
+        val cls = method.containingClass ?: return null
+        return RENAMED
+            .firstOrNull {
+                it.javaName == method.name && hasParameters(method, it.parameters) && InheritanceUtil.isInheritor(cls, it.owner.value)
+            }
+            ?.name
+    }
 
     /** Same boundaries as Kotlin lookups: the file's Gradle project + libraries (JDK, jars). */
     fun scope(e: PsiElement): GlobalSearchScope = KtProjectScope.of(e)
@@ -162,6 +210,7 @@ object KtJava {
             c
                 .supers
                 .forEach { walk(it) }
+            jarSupers(c).forEach { walk(it) }
         }
         walk(cls)
         return out
@@ -190,11 +239,37 @@ object KtJava {
         return out
     }
 
+    private fun hasParameters(
+        method: PsiMethod,
+        types: List<String>,
+    ): Boolean = method.parameterList.parameters.map { it.type.canonicalText } == types
+
+    /** [jarSupers], and theirs. A damaged jar can have a class that extends itself. */
+    private fun jarAncestors(cls: PsiClass): Set<PsiClass> {
+        val out = LinkedHashSet<PsiClass>()
+        val queue = ArrayDeque(jarSupers(cls))
+        while (queue.isNotEmpty()) {
+            val ancestor = queue.removeFirst()
+            if (out.add(ancestor)) queue += jarSupers(ancestor)
+        }
+        return out
+    }
+
+    /** The supertypes of [cls] that IntelliJ does not find. */
+    private fun jarSupers(cls: PsiClass): List<PsiClass> {
+        return cls
+            .superTypes
+            .filter { it.resolve() == null }
+            .mapNotNull { classOf(it, cls) }
+    }
+
     private fun javaMembers(
         cls: PsiClass,
         name: String,
         call: Boolean,
     ): List<PsiMember> {
+        val renamed = renamedMembers(cls, name, call)
+        if (renamed.isNotEmpty()) return renamed
         if (call) return methodsNamed(cls, name).toList()
         val cap = name.replaceFirstChar { it.uppercase() }
         val out = mutableListOf<PsiMember>()
@@ -230,4 +305,30 @@ object KtJava {
         val mangled = "$name-"
         return cls.findMethodsByName(name, true).toList() + cls.allMethods.filter { it.name.startsWith(mangled) }
     }
+
+    private fun ownMembers(
+        cls: PsiClass,
+        name: String,
+        call: Boolean,
+    ): List<PsiElement> = javaMembers(cls, name, call).ifEmpty { decompiledMembers(cls, name) }
+
+    private fun renamedMembers(
+        cls: PsiClass,
+        name: String,
+        call: Boolean,
+    ): List<PsiMethod> {
+        val member = RENAMED.firstOrNull { it.name == name && it.isCall == call && InheritanceUtil.isInheritor(cls, it.owner.value) }
+            ?: return emptyList()
+        return cls
+            .findMethodsByName(member.javaName, true)
+            .filter { hasParameters(it, member.parameters) }
+    }
+
+    private data class RenamedMember(
+        val owner: QualifiedName,
+        val name: String,
+        val javaName: String,
+        val isCall: Boolean,
+        val parameters: List<String> = emptyList(),
+    )
 }

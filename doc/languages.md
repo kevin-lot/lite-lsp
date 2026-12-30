@@ -93,8 +93,9 @@ Try every entry in [`playground/`](../playground/README.md).
 
 - **Click**: locals, parameters, declarations, packages, imports (aliases, star); members with type inference
   (generics, supertypes, extensions, scope functions `it`/`this`); Kotlin `p.name` finds Java `getName()`, and `p.url`
-  finds `getURL()`. `p.name = x` is a usage of `setName()`. `A::f`, `a::f` and
-  `super.f()` → the member `f`.
+  finds `getURL()`. `p.name = x` is a usage of `setName()`. The members that Kotlin renames find their Java method:
+  `map.keys` → `keySet()`, `map.entries` → `entrySet()`, `n.toInt()` → `intValue()`, `list.removeAt(0)` → `remove(int)`.
+  `A::f`, `a::f` and `super.f()` → the member `f`.
 - **Inheritance**: Go to Implementation lists the Kotlin subclasses of a class or
   interface (Kotlin or Java) and the overrides of a member; Ctrl/Cmd+Click on an `override` name goes to the member it
   overrides. Usages of a member include its overrides, and renaming a member renames its whole override chain.
@@ -116,9 +117,11 @@ Try every entry in [`playground/`](../playground/README.md).
   `check(x is T)`.
 - **Limits**: no implicit conversions, no lambda types in overload choice; smart casts do not see assignments after the
   check, several `is` conditions of one `when` entry or null checks; generic inference only for
-  declared types, compiled extensions (`toList`, `map`…) and common collection/scope functions. Libraries open as
-  decompiled classes (no sources jars are downloaded). Kotlin built-ins (`Int`, `String`, `List`…) navigate to their
-  Java counterparts.
+  declared types, compiled extensions (`toList`; `map`, `let`…, from the result of the lambda or of the `A::f` that they
+  get) and common collection/scope functions; no type for the result of an operator (`a + b`, `a to b`, `a ?: b`), for
+  an array, for a lambda given to a Java method (`stream.map { }`), or for `it` when the collection is an implicit
+  `this`. Libraries open as decompiled classes (no sources jars are downloaded). Kotlin built-ins (`Int`, `String`,
+  `List`…) navigate to their Java counterparts.
 
 ### Python
 

@@ -1,9 +1,12 @@
 package me.kevinlot.lite.kotlin
 
 import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import me.kevinlot.lite.core.Coordinates
 import me.kevinlot.lite.core.LinearTime
 import me.kevinlot.lite.core.LiteCorpus
@@ -12,6 +15,8 @@ import me.kevinlot.lite.core.MavenGroup
 import me.kevinlot.lite.core.MavenVersion
 import me.kevinlot.lite.core.parseTime
 import me.kevinlot.lite.kotlin.gradle.GradleProjects
+import org.jetbrains.org.objectweb.asm.ClassWriter
+import org.jetbrains.org.objectweb.asm.Opcodes
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -51,6 +56,30 @@ class KtSecurityTest : BasePlatformTestCase() {
             "{ a, ",
             "{ a: (",
         )
+    }
+
+    @Test
+    fun `a class of a jar that extends itself does not overflow the stack`() {
+        val bytes = ClassWriter(0).run {
+            visit(Opcodes.V21, Opcodes.ACC_PUBLIC, "x/Loop", null, "x/Loop", null)
+            visitEnd()
+            toByteArray()
+        }
+        val jar = File(FileUtil.createTempDirectory("lite", null, true), "loop.jar")
+        ZipOutputStream(jar.outputStream()).use {
+            it.putNextEntry(ZipEntry("x/Loop.class"))
+            it.write(bytes)
+        }
+        VfsRootAccess.allowRootAccess(testRootDisposable, jar.parent)
+        GradleProjects
+            .getInstance(project)
+            .setJarsForTests(listOf(jar))
+        val code = "fun f(a: x.Loop) = a.nope()"
+        val file = myFixture.configureByText("a.kt", code)
+        val type = file.findReferenceAt(code.indexOf("Loop")) as PsiPolyVariantReference
+        assertNotNull(type.resolve())
+        val member = file.findReferenceAt(code.indexOf("nope")) as PsiPolyVariantReference
+        assertNull(member.resolve())
     }
 
     /** `libs.a.a.…` must not overflow the stack of the resolver or of the catalog accessor regex. */
