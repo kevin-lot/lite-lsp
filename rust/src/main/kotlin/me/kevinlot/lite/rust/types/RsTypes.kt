@@ -144,7 +144,8 @@ object RsTypes {
             .parent
             ?.takeIf { it.isA(E.PAT_IDENT) }
             ?.parent
-        return when (decl?.elementType) {
+        if (decl == null) return destructured(binding)
+        return when (decl.elementType) {
             E.FOR_EXPR -> {
                 val iterable = inferTypeOfChild(decl)
                 iterItem(iterable)
@@ -279,7 +280,8 @@ object RsTypes {
 
     /** Items a type reference names (struct, enum, trait, alias, type parameter). */
     fun typeTargets(ref: PsiElement?): List<PsiElement> {
-        return when (ref?.elementType) {
+        if (ref == null) return emptyList()
+        return when (ref.elementType) {
             E.PATH_TYPE -> (ref.child(E.PATH) as RsPath?)?.let { NameResolver.resolvePath(it) }.orEmpty()
             E.REF_LIKE_TYPE,
             E.PAREN_TYPE -> typeTargetsOfChild(ref)
@@ -701,7 +703,8 @@ object RsTypes {
     private fun scrutineeType(pat: PsiElement): Ty? {
         var p: PsiElement? = pat.parent
         while (p != null && p.isAny(RS_PATS)) p = p.parent
-        return when (p?.elementType) {
+        if (p == null) return null
+        return when (p.elementType) {
             E.LET_EXPR,
             E.LET_DECL -> inferTypeOfChild(p)
             E.MATCH_ARM -> {
@@ -807,7 +810,8 @@ object RsTypes {
         val target = NameResolver
             .resolvePath(path)
             .firstOrNull()
-        return when (target?.elementType) {
+        if (target == null) return Ty.Unknown
+        return when (target.elementType) {
             E.CONSTANT -> typeOfChild(target)
             E.PAT_BINDING -> bindingType(target as RsPatBinding)
             E.SELF_PARAMETER -> selfParamType(target)

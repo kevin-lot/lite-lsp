@@ -39,7 +39,9 @@ version is `0.0.0`. No file holds it, and no task looks for a git tag: two searc
 Each Gradle project pins its dependencies, the transitive ones too, in its `gradle.lockfile`. After a change of a
 version (a dependency, a Gradle plugin, `platformVersion`), run `./gradlew lockDependencies --write-locks`.
 
-[`osv-scanner.toml`](../osv-scanner.toml) lists the accepted vulnerabilities, each with its reason and its end date.
+A `constraints` block in the build files gives the first fixed version of a dependency that a plugin or a test framework asks for:
+remove a line when they ask for a later version. [`osv-scanner.toml`](../osv-scanner.toml) lists the vulnerabilities with no fixed
+version, each with its reason and its end date.
 
 ## Offline
 
