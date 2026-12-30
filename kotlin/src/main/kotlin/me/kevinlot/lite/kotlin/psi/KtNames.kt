@@ -1,7 +1,8 @@
 package me.kevinlot.lite.kotlin.psi
 
 object KtNames {
-    private val ACCESSOR = Regex("(?:get|set)(\\p{Lu}.*)")
+    /** The compiler takes each name that a lowercase letter of ASCII does not start: `get_id` too. */
+    private val ACCESSOR = Regex("(get|is|set)([^a-z\\d].*)")
 
     /** Hard keywords: need backticks to be used as names. */
     val KEYWORDS = setOf(
@@ -40,10 +41,9 @@ object KtNames {
      * start are one word: `getURL` -> `url`, `getURLPath` -> `urlPath`.
      */
     fun propertyOf(accessor: String): String? {
-        if (accessor.startsWith("is") && accessor.getOrNull(2)?.isUpperCase() == true) return accessor
-        return ACCESSOR
-            .matchEntire(accessor)
-            ?.let { decapitalized(it.groupValues[1]) }
+        val match = ACCESSOR.matchEntire(accessor) ?: return null
+        val (prefix, name) = match.destructured
+        return if (prefix == "is") accessor else decapitalized(name)
     }
 
     /** [name] as the code writes it. */
@@ -52,9 +52,9 @@ object KtNames {
     /** The last capital of the first word starts the next one, unless it is alone or ends [name]. */
     private fun decapitalized(name: String): String {
         val capitals = name
-            .takeWhile(Char::isUpperCase)
+            .takeWhile { it in 'A'..'Z' }
             .length
-        val word = if (capitals == 1 || capitals == name.length) capitals else capitals - 1
+        val word = if (capitals < 2 || capitals == name.length) capitals else capitals - 1
         return name
             .take(word)
             .lowercase() + name.drop(word)
