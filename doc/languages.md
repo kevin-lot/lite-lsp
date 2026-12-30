@@ -93,8 +93,9 @@ Try every entry in [`playground/`](../playground/README.md).
 
 - **Click**: locals, parameters, declarations, packages, imports (aliases, star); members with type inference
   (generics, supertypes, extensions, scope functions `it`/`this`); Kotlin `p.name` finds Java `getName()`, and `p.url`
-  finds `getURL()`. `p.name = x` is a usage of `setName()`. `A::f`, `a::f` and
-  `super.f()` → the member `f`.
+  finds `getURL()`. `p.name = x` is a usage of `setName()`. The members that Kotlin renames find their Java method:
+  `map.keys` → `keySet()`, `map.entries` → `entrySet()`, `n.toInt()` → `intValue()`, `list.removeAt(0)` → `remove(int)`.
+  `A::f`, `a::f` and `super.f()` → the member `f`.
 - **Inheritance**: Go to Implementation lists the Kotlin subclasses of a class or
   interface (Kotlin or Java) and the overrides of a member; Ctrl/Cmd+Click on an `override` name goes to the member it
   overrides. Usages of a member include its overrides, and renaming a member renames its whole override chain.

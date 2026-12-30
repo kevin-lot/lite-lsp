@@ -11,6 +11,7 @@ import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiModifier
 import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.psi.util.InheritanceUtil
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.core.QualifiedName
@@ -64,6 +65,20 @@ object KtJava {
         "StringBuilder" to "java.lang.StringBuilder",
     )
         .mapValues { (_, name) -> QualifiedName(name) }
+
+    /** The Java members that Kotlin gives another name. `toInt` is one for a number only: `"1".toInt()` is an extension. */
+    private val RENAMED = listOf(
+        RenamedMember("java.lang.CharSequence", "get", "charAt", isCall = true, parameters = listOf("int")),
+        RenamedMember("java.lang.Number", "toByte", "byteValue", isCall = true),
+        RenamedMember("java.lang.Number", "toDouble", "doubleValue", isCall = true),
+        RenamedMember("java.lang.Number", "toFloat", "floatValue", isCall = true),
+        RenamedMember("java.lang.Number", "toInt", "intValue", isCall = true),
+        RenamedMember("java.lang.Number", "toLong", "longValue", isCall = true),
+        RenamedMember("java.lang.Number", "toShort", "shortValue", isCall = true),
+        RenamedMember("java.util.List", "removeAt", "remove", isCall = true, parameters = listOf("int")),
+        RenamedMember("java.util.Map", "entries", "entrySet", isCall = false),
+        RenamedMember("java.util.Map", "keys", "keySet", isCall = false),
+    )
 
     /** Packages imported by default in every Kotlin/JVM file. */
     val DEFAULT_PACKAGES = listOf(
@@ -195,6 +210,8 @@ object KtJava {
         name: String,
         call: Boolean,
     ): List<PsiMember> {
+        val renamed = renamedMembers(cls, name, call)
+        if (renamed.isNotEmpty()) return renamed
         if (call) return methodsNamed(cls, name).toList()
         val cap = name.replaceFirstChar { it.uppercase() }
         val out = mutableListOf<PsiMember>()
@@ -230,4 +247,24 @@ object KtJava {
         val mangled = "$name-"
         return cls.findMethodsByName(name, true).toList() + cls.allMethods.filter { it.name.startsWith(mangled) }
     }
+
+    private fun renamedMembers(
+        cls: PsiClass,
+        name: String,
+        call: Boolean,
+    ): List<PsiMethod> {
+        val member = RENAMED.firstOrNull { it.name == name && it.isCall == call && InheritanceUtil.isInheritor(cls, it.owner) }
+            ?: return emptyList()
+        return cls
+            .findMethodsByName(member.javaName, true)
+            .filter { method -> method.parameterList.parameters.map { it.type.canonicalText } == member.parameters }
+    }
+
+    private data class RenamedMember(
+        val owner: String,
+        val name: String,
+        val javaName: String,
+        val isCall: Boolean,
+        val parameters: List<String> = emptyList(),
+    )
 }

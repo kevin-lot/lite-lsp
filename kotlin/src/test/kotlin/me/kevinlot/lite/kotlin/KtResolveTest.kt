@@ -37,6 +37,9 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `character of a string by index`() = java("fun f(s: String) = s.<ref>get(0)", "java.lang.String.charAt")
+
+    @Test
     fun `class constructor`() = one("class <def>A; fun f() = <ref>A()")
 
     @Test
@@ -74,6 +77,12 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
 
     @Test
     fun `destructuring`() = one("fun f(p: Pair<Int, Int>) { val (<def>a, b) = p; <ref>a }")
+
+    @Test
+    fun `element removed at an index`() = java("fun f(m: MutableList<String>) = m.<ref>removeAt(0)", "java.util.List.remove")
+
+    @Test
+    fun `entries of a map`() = java("fun f(m: Map<String, Int>) = m.<ref>entries", "java.util.Map.entrySet")
 
     @Test
     fun `enum entry`() = one("enum class C { <def>RED, GREEN } fun f() = C.<ref>RED")
@@ -256,6 +265,23 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `keys of a class that is not a map`() = unresolved("import java.util.zip.ZipFile\nfun f(z: ZipFile) = z.<ref>keys")
+
+    @Test
+    fun `keys of a concurrent map`() {
+        java(
+            "import java.util.concurrent.ConcurrentHashMap\nfun f(m: ConcurrentHashMap<String, Int>) = m.<ref>keys()",
+            "ConcurrentHashMap.keys",
+        )
+    }
+
+    @Test
+    fun `keys of a map`() = java("fun f(m: Map<String, Int>) = m.<ref>keys", "java.util.Map.keySet")
+
+    @Test
+    fun `keys of a subclass of map`() = java("fun f(m: HashMap<String, Int>) = m.<ref>keys", "java.util.HashMap.keySet")
+
+    @Test
     fun `kotlin String maps to java`() = java("fun f(s: String) = s.<ref>length", "java.lang.String.length")
 
     @Test
@@ -349,6 +375,9 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         myFixture.configureByText("main.kt", shapes + "fun f(x: Shape) { if (x is Circle) {}\n x.ar<caret>ea() }")
         assertEmpty((myFixture.file.findReferenceAt(myFixture.caretOffset) as PsiPolyVariantReference).multiResolve(false))
     }
+
+    @Test
+    fun `number converted to another type`() = java("fun f(n: Long) = n.<ref>toInt()", "java.lang.Long.intValue")
 
     @Test
     fun `object member`() = one("object O { val <def>x = 1 } fun f() = O.<ref>x")
@@ -670,6 +699,14 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
 
     @Test
     fun `top level function`() = one("fun <def>g() {} fun f() { <ref>g() }")
+
+    @Test
+    fun `type of the entries of a map`() {
+        one("class A { val <def>q = 1 } fun f(m: Map<String, A>) { for (e in m.entries) e.value.<ref>q }")
+    }
+
+    @Test
+    fun `type of the keys of a map`() = one("class A { val <def>q = 1 } fun f(m: Map<A, Int>) { for (k in m.keys) k.<ref>q }")
 
     @Test
     fun `type reference`() = one("class <def>A; fun f(a: <ref>A) {}")
