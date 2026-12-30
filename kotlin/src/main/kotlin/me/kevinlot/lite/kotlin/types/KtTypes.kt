@@ -467,7 +467,7 @@ object KtTypes {
         index: Int,
     ): KtTy? {
         val name = (call.children.firstOrNull() as? KtNameReferenceExpression)?.referencedName
-        val element = elementType(receiverTy)
+        val element = elementType(receiverTy).takeUnless { it == KtTy.Unknown } ?: return null
         val count = (literal.child(E.VALUE_PARAMETER_LIST) as? KtElement)
             ?.childrenOf<KtParameter>()
             ?.size
@@ -489,7 +489,7 @@ object KtTypes {
             name == "fold" && count == 2 && index == 1 -> element
             name == "fold" && index == 0 && isSuccess(literal) -> element
             name == "reduce" || name == "sortedWith" -> element
-            (name == "chunked" || name == "windowed") && index == 0 && element != KtTy.Unknown -> {
+            (name == "chunked" || name == "windowed") && index == 0 -> {
                 (builtin(call, "List") as? KtTy.Cls)?.let { KtTy.Cls(it.decl, listOf(element)) }
             }
             index == 0 && name in IT_IS_ELEMENT -> element
@@ -608,6 +608,7 @@ object KtTypes {
         return asSupertype(container, MAP)
             ?.args
             ?.getOrNull(1)
+            ?: (container as? KtTy.Cls)?.args?.takeIf { it.size == 2 }?.get(1)
             ?: elementType(container)
     }
 

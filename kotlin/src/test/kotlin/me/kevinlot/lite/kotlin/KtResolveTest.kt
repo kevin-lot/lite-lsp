@@ -651,6 +651,14 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `second parameter of a fold that is not the one of a collection`() {
+        one(
+            "class A\nclass B { val <def>q = 1 }\nclass C { fun fold(a: A, f: (A, B) -> A) = a }\n"
+            + "fun f(c: C, a: A) = c.fold(a) { acc, b -> b.<ref>q; acc }",
+        )
+    }
+
+    @Test
     fun `second parameter of fold`() {
         withStdlib("class X\nfun f(xs: List<B>, a: X) = xs.fold(a) { acc, x -> x.<ref>q }")
     }
@@ -840,6 +848,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
 
     @Test
     fun `unresolved`() = unresolved("fun f() = <ref>nope()")
+
+    @Test
+    fun `value at an index of a class with two type arguments`() {
+        one("class B { val <def>q = 1 }\nclass C<K, V> { operator fun get(k: K): V = TODO() }\nfun f(c: C<Int, B>) = c[1].<ref>q")
+    }
 
     @Test
     fun `value of fold on a result`() = withStdlib("fun f(r: Result<B>) = r.fold({ it.<ref>q }, { 1 })")
