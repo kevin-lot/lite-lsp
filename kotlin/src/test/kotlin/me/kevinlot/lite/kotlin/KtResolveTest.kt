@@ -396,6 +396,16 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `reference to a member and not to the companion`() {
+        one("class A { fun <def>f() {} ; companion object { fun f() {} } } val r = A::<ref>f")
+    }
+
+    @Test
+    fun `reference to a member of super`() {
+        one("open class A { open fun <def>f() {} } class B : A() { override fun f() {} ; val r = super::<ref>f }")
+    }
+
+    @Test
     fun `reference to a method of a class`() = one("class A { fun <def>f() {} } val r = A::<ref>f")
 
     @Test
@@ -418,6 +428,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
 
     @Test
     fun `reference to an inherited method`() = one("open class A { fun <def>f() {} } class B : A() val r = B::<ref>f")
+
+    @Test
+    fun `reference to an overriding constructor property`() {
+        one("open class A { open val p = 0 } class B(override val <def>p: Int) : A() val r = B::<ref>p")
+    }
 
     @Test
     fun `return type follows the chosen overload`() {
@@ -525,6 +540,34 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         assertTrue(targetOf("getOrNull").orEmpty().startsWith("getOrNull"))
         assertEquals("filter", targetOf("filter"))
         assertEquals("maxByOrNull", targetOf("maxByOrNull"))
+    }
+
+    @Test
+    fun `super call`() = one("open class A { open fun <def>f() {} } class B : A() { override fun f() = super.<ref>f() }")
+
+    @Test
+    fun `super call of the second supertype`() {
+        one("interface I { fun g() {} } open class A { open fun <def>f() {} } class B : I, A() { fun h() = super.<ref>f() }")
+    }
+
+    @Test
+    fun `super call with a label`() {
+        one("open class A { open fun <def>f() {} } class B : A() { inner class C { fun g() = super@B.<ref>f() } }")
+    }
+
+    @Test
+    fun `super call with a type`() {
+        one("interface A { fun <def>f() {} } interface I { fun f() {} } class B : A, I { override fun f() = super<A>.<ref>f() }")
+    }
+
+    @Test
+    fun `super call without a supertype`() {
+        java("class A { override fun toString() = super.<ref>toString() }", "java.lang.Object.toString")
+    }
+
+    @Test
+    fun `super property`() {
+        one("open class R { fun <def>go() {} } open class A { open val p = R() } class B : A() { fun h() = super.p.<ref>go() }")
     }
 
     @Test

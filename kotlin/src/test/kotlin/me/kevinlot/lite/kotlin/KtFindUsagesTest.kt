@@ -73,6 +73,22 @@ class KtFindUsagesTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(2, ReferencesSearch.search(getter).findAll().size)
     }
 
+    /** `p.name = x` calls `setName`, and `p.name` does not. */
+    @Test
+    fun `usages of a java setter from kotlin`() {
+        val java = myFixture.addClass(
+            "package j; public class P { public String getName() { return null; } public void setName(String s) {} }",
+        )
+        myFixture.addFileToProject(
+            "a.kt",
+            "import j.P\nfun f(p: P) { p.name = p.name; p.apply { name = \"\" }; p.name += \"a\"; p.setName(p.name) }",
+        )
+        val setter = java
+            .findMethodsByName("setName", false)
+            .single()
+        assertEquals(4, ReferencesSearch.search(setter).findAll().size)
+    }
+
     @Test
     fun `usages of a method include the override of an override`() {
         val code = "open class A { open fun f() {} }\nopen class B : A() { override fun f() {} }\nclass C : B() { override fun f() {} }\n"

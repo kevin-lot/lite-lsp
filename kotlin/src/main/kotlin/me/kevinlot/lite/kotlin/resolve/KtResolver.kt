@@ -53,12 +53,24 @@ sealed class Namespace {
 object KtResolver {
     private val GUARD = RecursionGuard(48)
     private val TYPE_ARGUMENTS = Regex("<.*>")
+    private val ASSIGNMENTS = setOf("%=", "*=", "+=", "-=", "/=", "=")
     private val COMPONENT_N = Regex("component\\d+")
+    private val QUALIFIED = setOf(E.DOT_QUALIFIED_EXPRESSION, E.SAFE_ACCESS_EXPRESSION)
     private val RESOLVE_KEY = Key.create<CachedValue<List<PsiElement>>>("lite.kt.resolve")
     private val IMPORTS_KEY = Key.create<CachedValue<Imports>>("lite.kt.imports")
 
     /** `f(x = 1)`, `@Tag(x = 1)` and `: Base(x = 1)` all take named arguments. */
     private val ARGUMENT_OWNERS = setOf(E.ANNOTATION_ENTRY, E.CALL_EXPRESSION, E.SUPER_TYPE_CALL_ENTRY)
+
+    /** `ref = x`, `a.ref = x`, `a?.ref += x`. */
+    fun isAssigned(ref: PsiElement): Boolean {
+        val isSelector = ref.parent?.node?.elementType in QUALIFIED && ref.parent.lastChild == ref
+        val target = if (isSelector) ref.parent else ref
+        val assignment = target.parent as? KtElement ?: return false
+        return assignment.node.elementType == E.BINARY_EXPRESSION
+            && assignment.firstChild == target
+            && assignment.child(E.OPERATION_REFERENCE)?.text in ASSIGNMENTS
+    }
 
     /** Call position, or `::name` (a callable reference names functions too). */
     fun isCall(ref: PsiElement): Boolean {
@@ -328,7 +340,7 @@ object KtResolver {
                 when (val d = ty.decl) {
                     is KtClass -> {
                         out += declarationsIn(d.body, name, call)
-                        if (!call) out += d.primaryConstructorParameters.filter { it.isProperty && it.name == name }
+                        if (!call || isReferenced(place)) out += d.primaryConstructorParameters.filter { it.isProperty && it.name == name }
                         if (out.isNotEmpty()) return
                         // Generated members of data classes navigate to the class itself.
                         if (call && d.hasModifier(T.kw("data")) && (name == "copy" || name.matches(COMPONENT_N))) {
@@ -667,21 +679,13 @@ object KtResolver {
         place: PsiElement,
     ): List<PsiElement> {
         val namespaces = namespaceOf(receiver)
-        namespaces
-            .flatMap { namespaceMember(it, name, place, call) }
-            .takeIf { it.isNotEmpty() }
-            ?.let { return it }
-        // `Door::open` names a member of the values of the class
-        val cls = namespaces
-            .filterIsInstance<Namespace.Decl>()
-            .firstOrNull { isReferenced(place) }
-            ?.element
-        val type = when (cls) {
-            null -> KtTypes.inferType(receiver)
-            is KtTypeAlias -> KtTypes.typeOf(cls.typeReference)
-            else -> KtTy.Cls(cls)
-        }
-        return typeMembers(type, name, call, place)
+
+        fun ofNamespaces() = namespaces.flatMap { namespaceMember(it, name, place, call) }
+
+        fun ofValues() = receiverTypes(receiver, namespaces, place).flatMap { typeMembers(it, name, call, place) }
+        // `A::f` is the member `f` of the values of `A`, before the one of its companion
+        if (isReferenced(place)) return ofValues().ifEmpty(::ofNamespaces)
+        return ofNamespaces().ifEmpty(::ofValues)
     }
 
     private fun namedArgument(
@@ -760,6 +764,24 @@ object KtResolver {
             namespaces = namespaces.flatMap { typeLikeMembers(it, tail) }
         }
         return namespaces
+    }
+
+    private fun receiverTypes(
+        receiver: PsiElement,
+        namespaces: List<Namespace>,
+        place: PsiElement,
+    ): List<KtTy> {
+        if (KtTypes.isSuper(receiver)) return KtTypes.superTypes(receiver)
+        val cls = namespaces
+            .filterIsInstance<Namespace.Decl>()
+            .firstOrNull { isReferenced(place) }
+            ?.element
+        val type = when (cls) {
+            null -> KtTypes.inferType(receiver)
+            is KtTypeAlias -> KtTypes.typeOf(cls.typeReference)
+            else -> KtTy.Cls(cls)
+        }
+        return listOf(type)
     }
 
     private fun starImports(place: PsiElement): List<PackageName> {

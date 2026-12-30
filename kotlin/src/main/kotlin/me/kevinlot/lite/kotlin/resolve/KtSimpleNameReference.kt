@@ -14,6 +14,9 @@ class KtSimpleNameReference(
     element,
     { element.identifier },
 ) {
+    /** The reference goes to the getter, but `p.name = x` calls the setter. */
+    override fun isReferenceTo(element: PsiElement): Boolean = super.isReferenceTo(element) || (element is PsiMethod && isWriteBy(element))
+
     override fun resolveTargets(): List<PsiElement> = KtResolver.resolve(element)
 
     override fun written(
@@ -35,5 +38,14 @@ class KtSimpleNameReference(
         val name = (target as? PsiMethod)?.name ?: return false
         val isMethodName = element.referencedName == name && KtResolver.isCall(element)
         return !isMethodName && element.referencedName == KtNames.propertyOf(name)
+    }
+
+    private fun isWriteBy(setter: PsiMethod): Boolean {
+        if (!setter.name.startsWith("set") || setter.parameterList.parametersCount != 1) return false
+        if (KtNames.propertyOf(setter.name) != element.referencedName || !KtResolver.isAssigned(element)) return false
+        val owner = setter.containingClass ?: return false
+        return multiResolve(false)
+            .mapNotNull { (it.element as? PsiMethod)?.containingClass }
+            .any { it == owner || it.isInheritor(owner, true) || owner.isInheritor(it, true) }
     }
 }

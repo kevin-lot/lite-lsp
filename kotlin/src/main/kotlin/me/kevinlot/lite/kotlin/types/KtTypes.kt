@@ -15,7 +15,9 @@ import com.intellij.psi.PsiWildcardType
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.core.RecursionGuard
+import me.kevinlot.lite.kotlin.lexer.KtTokens as T
 import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
 import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtDestructuringEntry
@@ -166,6 +168,8 @@ object KtTypes {
     }
 
     /** `it` of a lambda without parameters. */
+    fun isSuper(e: PsiElement): Boolean = e.node.elementType == E.EXPRESSION && e.firstChild?.node?.elementType == T.kw("super")
+
     fun itType(literal: KtElement): KtTy = lambdaArgumentType(literal, 0)
 
     fun lambdaThis(literal: KtElement): KtTy? {
@@ -218,6 +222,27 @@ object KtTypes {
     }
 
     /** Implicit receiver inside `x.apply { }`, `with(x) { }`, `fun T.ext()` or a class body. */
+    /** What `super`, `super<A>` or `super@a` stands for: a class can have several supertypes. */
+    fun superTypes(expression: PsiElement): List<KtTy> {
+        val e = expression as? KtElement ?: return emptyList()
+        e
+            .child(E.TYPE_REFERENCE)
+            ?.let { return listOf(typeOf(it)) }
+        val label = e
+            .child(E.LABEL)
+            ?.text
+            ?.removePrefix("@")
+        val owner = generateSequence(e.parent) { it.parent }
+            .takeWhile { it !is PsiFile }
+            .filter { it is KtClass || it is KtObjectDeclaration }
+            .firstOrNull { label == null || (it as KtNamedDeclaration).name == label }
+            ?: return emptyList()
+        return supertypes(owner, emptyMap()).ifEmpty {
+            val root = KtJava.findClass(e, QualifiedName("java.lang.Object"))
+            listOfNotNull(root?.let { KtTy.Cls(it) })
+        }
+    }
+
     fun thisType(place: PsiElement): KtTy {
         var e: PsiElement? = place.parent
         while (e != null && e !is PsiFile) {
@@ -464,6 +489,7 @@ object KtTypes {
                     .lastOrNull()
                 inferType(selector)
             }
+            E.EXPRESSION -> if (isSuper(e)) superTypes(e).firstOrNull() ?: KtTy.Unknown else KtTy.Unknown
             E.FLOAT_CONSTANT -> {
                 val name = if (e.text.endsWith('f') || e.text.endsWith('F')) "Float" else "Double"
                 builtin(e, name)
