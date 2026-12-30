@@ -341,6 +341,9 @@ object KtTypes {
         }
     }
 
+    /** `x` of `f(x = 1)`. */
+    private fun argumentName(argument: PsiElement): String? = (argument as? KtElement)?.child(E.VALUE_ARGUMENT_NAME)?.text
+
     /**
      * `listOf(a, b)`, `setOf(x)`, `Pair(a, b)`: binds `T` from the arguments passed for `T` / `vararg T`. `xs.map(A::p)` and
      * `xs.map { it.p }`: binds `R` from the result of the function passed for `(T) -> R`.
@@ -350,16 +353,15 @@ object KtTypes {
         call: KtElement,
     ): Map<PsiElement, KtTy> {
         if (method.typeParameters.isEmpty()) return emptyMap()
-        val args = call
-            .child(E.VALUE_ARGUMENT_LIST)
-            ?.children
-            .orEmpty()
-            .filter { it.node.elementType == E.VALUE_ARGUMENT }
         val params = method.parameterList.parameters
         val offset = if (extensionReceiver(method, call) == null) 0 else 1
         val out = HashMap<PsiElement, KtTy>()
-        args.forEachIndexed { i, arg ->
-            val p = params.getOrNull(i + offset) ?: params.lastOrNull()?.takeIf { it.isVarArgs } ?: return@forEachIndexed
+        valueArguments(call).forEachIndexed { i, arg ->
+            val name = argumentName(arg)
+            val p = params.firstOrNull { it.name == name }
+                ?: params.getOrNull(i + offset)
+                ?: params.lastOrNull()?.takeIf { it.isVarArgs }
+                ?: return@forEachIndexed
             val type = (p.type as? PsiArrayType)?.componentType ?: p.type
             bindArgument(method, type, arg, out)
         }
@@ -478,16 +480,14 @@ object KtTypes {
             name in INDEXED && index == 0 -> builtin(call, "Int")
             name in INDEXED && index == 1 -> element
             name == "fold" && count == 2 && index == 0 -> {
-                val initial = call
-                    .child(E.VALUE_ARGUMENT_LIST)
-                    ?.children
-                    ?.firstOrNull { it.node.elementType == E.VALUE_ARGUMENT }
+                val arguments = valueArguments(call)
+                val initial = (arguments.firstOrNull { argumentName(it) == "initial" } ?: arguments.firstOrNull())
                     ?.children
                     ?.lastOrNull { it is KtElement }
                 inferType(initial)
             }
             name == "fold" && count == 2 && index == 1 -> element
-            name == "fold" && index == 0 && isSuccess(literal) -> element
+            name == "fold" && index == 0 && isSuccess(literal, call) -> element
             name == "reduce" || name == "sortedWith" -> element
             (name == "chunked" || name == "windowed") && index == 0 -> {
                 (builtin(call, "List") as? KtTy.Cls)?.let { KtTy.Cls(it.decl, listOf(element)) }
@@ -705,15 +705,15 @@ object KtTypes {
     }
 
     /** Whether [literal] is the first function of `result.fold({ value -> … }, { error -> … })`. */
-    private fun isSuccess(literal: KtElement): Boolean {
+    private fun isSuccess(
+        literal: KtElement,
+        call: KtElement,
+    ): Boolean {
         val argument = generateSequence(literal.parent) { it.parent }
             .takeWhile { it.node.elementType in LAMBDA_WRAPPERS }
-            .firstOrNull { it.node.elementType == E.VALUE_ARGUMENT } as? KtElement
+            .firstOrNull { it.node.elementType == E.VALUE_ARGUMENT }
             ?: return false
-        val name = argument
-            .child(E.VALUE_ARGUMENT_NAME)
-            ?.text
-            ?: return argument.parent.children.first { it.node.elementType == E.VALUE_ARGUMENT } == argument
+        val name = argumentName(argument) ?: return valueArguments(call).first() == argument
         return name == "onSuccess"
     }
 
@@ -879,5 +879,13 @@ object KtTypes {
                 val type = (it as KtElement).child(E.TYPE_REFERENCE)
                 typeOf(type, subst)
             }
+    }
+
+    private fun valueArguments(call: KtElement): List<PsiElement> {
+        return call
+            .child(E.VALUE_ARGUMENT_LIST)
+            ?.children
+            .orEmpty()
+            .filter { it.node.elementType == E.VALUE_ARGUMENT }
     }
 }

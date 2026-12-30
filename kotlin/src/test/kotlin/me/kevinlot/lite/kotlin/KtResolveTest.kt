@@ -164,6 +164,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         withStdlib("class X\nfun f(xs: List<X>, b: B) = xs.fold(b) { acc, x -> acc.<ref>q }")
     }
 
+    @Test
+    fun `first parameter of fold with named arguments`() {
+        withStdlib("class X\nfun f(xs: List<X>, b: B) = xs.fold(operation = { acc, x -> acc.<ref>q; acc }, initial = b)")
+    }
+
     /** No build script at all: the project is the top-level folder of the workspace holding the file. */
     @Test
     fun `folder without build script is its own project`() {
@@ -575,6 +580,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `result of flatMap with a property reference`() {
         withStdlib("class A(val p: B, val ps: List<B>) { fun g() = p } fun f(xs: List<A>) = xs.flatMap(A::ps).first().<ref>q")
+    }
+
+    @Test
+    fun `result of fold with named arguments`() {
+        withStdlib("class X\nfun f(xs: List<X>, b: B) = xs.fold(operation = { acc, x -> acc }, initial = b).<ref>q")
     }
 
     @Test
