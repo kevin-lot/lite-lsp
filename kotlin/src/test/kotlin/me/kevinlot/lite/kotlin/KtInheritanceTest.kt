@@ -106,6 +106,17 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals("getName", (square.named<KtProperty>("name").reference?.resolve() as? PsiNamedElement)?.name)
     }
 
+    /** The class file of `val URL` has `getURL()`. */
+    @Test
+    fun `override of a property with capitals`() {
+        val page = myFixture.addClass("package j; public interface Page { String getURL(); }")
+        myFixture.addFileToProject("a.kt", "import j.Page\nclass Home : Page { override val URL = \"\" }")
+        val getter = page
+            .findMethodsByName("getURL", false)
+            .single()
+        assertEquals(listOf("override val URL"), implementations(getter))
+    }
+
     @Test
     fun `override points to the interface member`() {
         setup()

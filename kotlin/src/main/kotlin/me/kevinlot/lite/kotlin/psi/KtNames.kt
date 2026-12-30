@@ -1,7 +1,8 @@
 package me.kevinlot.lite.kotlin.psi
 
 object KtNames {
-    private val ACCESSOR = Regex("(?:get|set)(\\p{Lu}.*)")
+    /** The compiler takes each name that a lowercase letter of ASCII does not start: `get_id` too. */
+    private val ACCESSOR = Regex("(get|is|set)([^a-z\\d].*)")
 
     /** Hard keywords: need backticks to be used as names. */
     val KEYWORDS = setOf(
@@ -35,14 +36,27 @@ object KtNames {
         "while",
     )
 
-    /** The property that Kotlin reads for a Java accessor: `getName` and `setName` -> `name`, `isOpen` -> `isOpen`. */
+    /**
+     * The property that Kotlin reads for a Java accessor: `getName` and `setName` -> `name`, `isOpen` -> `isOpen`. The capitals at the
+     * start are one word: `getURL` -> `url`, `getURLPath` -> `urlPath`.
+     */
     fun propertyOf(accessor: String): String? {
-        if (accessor.startsWith("is") && accessor.getOrNull(2)?.isUpperCase() == true) return accessor
-        return ACCESSOR
-            .matchEntire(accessor)
-            ?.let { it.groupValues[1].replaceFirstChar(Char::lowercaseChar) }
+        val match = ACCESSOR.matchEntire(accessor) ?: return null
+        val (prefix, name) = match.destructured
+        return if (prefix == "is") accessor else decapitalized(name)
     }
 
     /** [name] as the code writes it. */
     fun written(name: String): String = if (name in KEYWORDS) "`$name`" else name
+
+    /** The last capital of the first word starts the next one, unless it is alone or ends [name]. */
+    private fun decapitalized(name: String): String {
+        val capitals = name
+            .takeWhile { it in 'A'..'Z' }
+            .length
+        val word = if (capitals < 2 || capitals == name.length) capitals else capitals - 1
+        return name
+            .take(word)
+            .lowercase() + name.drop(word)
+    }
 }

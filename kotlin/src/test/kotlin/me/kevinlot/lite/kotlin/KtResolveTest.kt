@@ -215,7 +215,36 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `java getter that starts with capitals`() {
+        val page = "package j; public class Page { public String <def>getURLPath() { return null; } }"
+        resolve.check(TestFile("j/Page.java", page), TestFile("a.kt", "import j.Page\nfun f(p: Page) = p.<ref>urlPath"))
+    }
+
+    @Test
+    fun `java getter with capitals`() {
+        val page = "package j; public class Page { public String <def>getURL() { return null; } }"
+        resolve.check(TestFile("j/Page.java", page), TestFile("a.kt", "import j.Page\nfun f(p: Page) = p.<ref>url"))
+    }
+
+    /** Kotlin does not see the private field `name`. */
+    @Test
+    fun `java getter with its private field`() {
+        val person = "package j; public class P { private String name; public String <def>getName() { return name; } }"
+        resolve.check(TestFile("j/P.java", person), TestFile("a.kt", "fun g(p: j.P) = p.<ref>name"))
+        assertEquals(1, targetsAt(myFixture.file, myFixture.file.text.lastIndexOf("name")).size)
+    }
+
+    @Test
     fun `java lang default import`() = java("fun f() = <ref>System.currentTimeMillis()", "java.lang.System.System")
+
+    /** The base method is not a target: the call goes to the override. */
+    @Test
+    fun `java method that overrides another`() {
+        myFixture.addClass("package j; public class A { public void f() {} }")
+        val b = "package j; public class B extends A { @Override public void <def>f() {} }"
+        resolve.check(TestFile("j/B.java", b), TestFile("a.kt", "fun g(b: j.B) = b.<ref>f()"))
+        assertEquals(1, targetsAt(myFixture.file, myFixture.file.text.indexOf("f()")).size)
+    }
 
     @Test
     fun `java static member`() {
@@ -374,6 +403,55 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     fun `parameter`() = one("fun f(<def>a: Int) = <ref>a")
 
     @Test
+    fun `receiver of a reference`() = one("fun g(<def>a: String) = <ref>a::length")
+
+    @Test
+    fun `reference to a java method`() {
+        val door = "package j; public class Door { public boolean <def>isOpen() { return true; } public static void close() {} }"
+        resolve.check(TestFile("j/Door.java", door), TestFile("a.kt", "val r = j.Door::<ref>isOpen"))
+        resolve.check(TestFile("k/Door.java", door.replace("j;", "k;")), TestFile("b.kt", "import k.Door\nfun f(d: Door) = d::<ref>isOpen"))
+    }
+
+    @Test
+    fun `reference to a member and not to the companion`() {
+        one("class A { fun <def>f() {} ; companion object { fun f() {} } } val r = A::<ref>f")
+    }
+
+    @Test
+    fun `reference to a member of super`() {
+        one("open class A { open fun <def>f() {} } class B : A() { override fun f() {} ; val r = super::<ref>f }")
+    }
+
+    @Test
+    fun `reference to a method of a class`() = one("class A { fun <def>f() {} } val r = A::<ref>f")
+
+    @Test
+    fun `reference to a method of a value`() = one("class A { fun <def>f() {} } fun g(a: A) = a::<ref>f")
+
+    @Test
+    fun `reference to a method of an object`() = one("object A { fun <def>f() {} } val r = A::<ref>f")
+
+    @Test
+    fun `reference to a method through an alias`() = one("class A { fun <def>f() {} } typealias T = A val r = T::<ref>f")
+
+    @Test
+    fun `reference to a property of a class`() = one("class A(val <def>p: Int) val r = A::<ref>p")
+
+    @Test
+    fun `reference to a top level property`() = one("val <def>p = 1 val r = ::<ref>p")
+
+    @Test
+    fun `reference to an extension`() = one("class A fun A.<def>f() {} val r = A::<ref>f")
+
+    @Test
+    fun `reference to an inherited method`() = one("open class A { fun <def>f() {} } class B : A() val r = B::<ref>f")
+
+    @Test
+    fun `reference to an overriding constructor property`() {
+        one("open class A { open val p = 0 } class B(override val <def>p: Int) : A() val r = B::<ref>p")
+    }
+
+    @Test
     fun `return type follows the chosen overload`() {
         one("class R { fun <def>go() {} }\nclass S\nfun g(a: String): S = S()\nfun g(a: Int): R = R()\nfun f() = g(1).<ref>go()")
     }
@@ -479,6 +557,37 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         assertTrue(targetOf("getOrNull").orEmpty().startsWith("getOrNull"))
         assertEquals("filter", targetOf("filter"))
         assertEquals("maxByOrNull", targetOf("maxByOrNull"))
+    }
+
+    @Test
+    fun `super call`() = one("open class A { open fun <def>f() {} } class B : A() { override fun f() = super.<ref>f() }")
+
+    @Test
+    fun `super call in an enum`() = java("enum class A { X; override fun toString() = super.<ref>toString() }", "java.lang.Enum.toString")
+
+    @Test
+    fun `super call of the second supertype`() {
+        one("interface I { fun g() {} } open class A { open fun <def>f() {} } class B : I, A() { fun h() = super.<ref>f() }")
+    }
+
+    @Test
+    fun `super call with a label`() {
+        one("open class A { open fun <def>f() {} } class B : A() { inner class C { fun g() = super@B.<ref>f() } }")
+    }
+
+    @Test
+    fun `super call with a type`() {
+        one("interface A { fun <def>f() {} } interface I { fun f() {} } class B : A, I { override fun f() = super<A>.<ref>f() }")
+    }
+
+    @Test
+    fun `super call without a supertype`() {
+        java("class A { override fun toString() = super.<ref>toString() }", "java.lang.Object.toString")
+    }
+
+    @Test
+    fun `super property`() {
+        one("open class R { fun <def>go() {} } open class A { open val p = R() } class B : A() { fun h() = super.p.<ref>go() }")
     }
 
     @Test

@@ -81,10 +81,10 @@ object KtInheritance : LiteHierarchy {
         if (member !is KtFunction && member !is KtProperty && member !is KtParameter && member !is PsiMethod) return emptyList()
         val name = (member as? PsiNamedElement)?.name ?: return emptyList()
         val owner = ownerOf(member) ?: return emptyList()
-        val names = listOf(name) + accessorProperty(member)
         return subtypes(owner, scope)
             .flatMap(::members)
-            .filter { it.name in names && it.hasModifier(T.kw("override")) && sameKind(it, member) && arity(it) == arity(member) }
+            .filter { it.name == name || getterOf(it) == name }
+            .filter { it.hasModifier(T.kw("override")) && sameKind(it, member) && arity(it) == arity(member) }
     }
 
     /** Class or object whose body (or primary constructor) declares [member]. */
@@ -94,14 +94,6 @@ object KtInheritance : LiteHierarchy {
         if (parent.node.elementType == E.CLASS_BODY) return parent.parent.takeIf { it is KtClass || it is KtObjectDeclaration }
         if (member is KtParameter && member.isProperty) return parent.parent?.parent as? KtClass
         return null
-    }
-
-    /** A Kotlin property overrides the Java accessor `getName()` / `isOpen()`. */
-    private fun accessorProperty(member: PsiElement): List<String> {
-        val name = (member as? PsiMethod)?.name ?: return emptyList()
-        return listOf("get", "is")
-            .filter { name.length > it.length && name.startsWith(it) }
-            .map { name.removePrefix(it).replaceFirstChar(Char::lowercaseChar) }
     }
 
     private fun arity(member: PsiElement): Int {
@@ -123,6 +115,14 @@ object KtInheritance : LiteHierarchy {
             else -> emptyList()
         }
         return candidates.filter { sameKind(member, it) && arity(it) == arity(member) }
+    }
+
+    /** The getter in the class file of a property: `getURL` for `URL`. */
+    private fun getterOf(member: KtNamedDeclaration): String? {
+        if (member is KtFunction) return null
+        return member
+            .name
+            ?.let { "get" + it.replaceFirstChar(Char::uppercaseChar) }
     }
 
     /** The class whose supertype list names [ref] as a supertype (not as a type argument of one). */

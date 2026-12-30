@@ -12,7 +12,6 @@ import me.kevinlot.lite.core.TextSpan
 import me.kevinlot.lite.core.withIncluded
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
-import me.kevinlot.lite.formats.Fmt
 import me.kevinlot.lite.formats.FmtFile
 import me.kevinlot.lite.formats.FmtLexer
 import me.kevinlot.lite.formats.FmtToken

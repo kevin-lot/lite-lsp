@@ -64,6 +64,45 @@ class KtFindUsagesTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `usages of a java getter with capitals`() {
+        val java = myFixture.addClass("package j; public class Page { public String getURL() { return null; } }")
+        myFixture.addFileToProject("a.kt", "import j.Page\nfun f(p: Page) = p.url + p.getURL()")
+        val getter = java
+            .findMethodsByName("getURL", false)
+            .single()
+        assertEquals(2, ReferencesSearch.search(getter).findAll().size)
+    }
+
+    @Test
+    fun `usages of a java method include the calls of its override`() {
+        val base = myFixture.addClass("package j; public class A { public void f() {} public int getSize() { return 0; } }")
+        myFixture.addClass("package j; public class B extends A { public void f() {} public int getSize() { return 1; } }")
+        myFixture.addFileToProject("a.kt", "fun g(b: j.B) { b.f(); b.size }")
+        for (name in listOf("f", "getSize")) {
+            val method = base
+                .findMethodsByName(name, false)
+                .single()
+            assertEquals(name, 1, ReferencesSearch.search(method).findAll().count { it.element.containingFile.name == "a.kt" })
+        }
+    }
+
+    /** `p.name = x` calls `setName`, and `p.name` does not. */
+    @Test
+    fun `usages of a java setter from kotlin`() {
+        val java = myFixture.addClass(
+            "package j; public class P { public String getName() { return null; } public void setName(String s) {} }",
+        )
+        myFixture.addFileToProject(
+            "a.kt",
+            "import j.P\nfun f(p: P) { p.name = p.name; p.apply { name = \"\" }; p.name += \"a\"; p.setName(p.name) }",
+        )
+        val setter = java
+            .findMethodsByName("setName", false)
+            .single()
+        assertEquals(4, ReferencesSearch.search(setter).findAll().size)
+    }
+
+    @Test
     fun `usages of a method include the override of an override`() {
         val code = "open class A { open fun f() {} }\nopen class B : A() { override fun f() {} }\nclass C : B() { override fun f() {} }\n"
         val file = myFixture.configureByText("a.kt", code)

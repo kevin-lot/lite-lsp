@@ -33,6 +33,17 @@ class KtRenameTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `rename a java getter with capitals`() {
+        val java = myFixture.addClass("package j; public class Page { public String getURL() { return null; } }")
+        val use = myFixture.addFileToProject("a.kt", "import j.Page\nfun f(p: Page) = p.url")
+        val getter = java
+            .findMethodsByName("getURL", false)
+            .single()
+        myFixture.renameElement(getter, "getHTMLPage")
+        assertEquals("import j.Page\nfun f(p: Page) = p.htmlPage", use.text)
+    }
+
+    @Test
     fun `rename a java is getter renames the property and not the calls`() {
         val java = myFixture.addClass("package j; public class Door { public boolean isOpen() { return true; } }")
         val use = myFixture.addFileToProject("a.kt", "import j.Door\nfun f(d: Door) = d.isOpen || d.isOpen()")
@@ -52,6 +63,17 @@ class KtRenameTest : LightJavaCodeInsightFixtureTestCase() {
             .single()
         myFixture.renameElement(method, "getStub")
         assertEquals("import j.Mock\nfun f(m: Mock) = m.getStub()", use.text)
+    }
+
+    @Test
+    fun `rename a java method renames its references`() {
+        val java = myFixture.addClass("package j; public class Door { public boolean isOpen() { return true; } }")
+        val use = myFixture.addFileToProject("a.kt", "import j.Door\nval f = Door::isOpen\nfun g(d: Door) = d::isOpen")
+        val method = java
+            .findMethodsByName("isOpen", false)
+            .single()
+        myFixture.renameElement(method, "getOpen")
+        assertEquals("import j.Door\nval f = Door::getOpen\nfun g(d: Door) = d::getOpen", use.text)
     }
 
     @Test
@@ -92,5 +114,22 @@ class KtRenameTest : LightJavaCodeInsightFixtureTestCase() {
                 + "fun f(a: A) = a.<ref>count + A(<ref>count = 1).<ref>count",
             ),
         )
+    }
+
+    @Test
+    fun `rename the java accessors of a field`() {
+        val fields = listOf("private", "protected")
+        for (visibility in fields) {
+            val java = myFixture.addClass(
+                "package p$visibility; public class P { $visibility String name; "
+                + "public String getName() { return name; } public void setName(String s) { name = s; } }",
+            )
+            val use = myFixture.addFileToProject("$visibility.kt", "fun f(p: p$visibility.P) { p.name = p.getName() }")
+            val setter = java
+                .findMethodsByName("setName", false)
+                .single()
+            myFixture.renameElement(setter, "setTitle")
+            assertEquals("fun f(p: p$visibility.P) { p.title = p.getName() }", use.text)
+        }
     }
 }

@@ -1,7 +1,6 @@
 package me.kevinlot.lite.rust.parser
 
 import com.intellij.lang.PsiBuilder
-import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.core.LiteParser
 import me.kevinlot.lite.rust.lexer.RsTokens as T

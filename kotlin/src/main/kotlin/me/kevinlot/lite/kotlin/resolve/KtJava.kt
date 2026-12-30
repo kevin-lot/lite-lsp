@@ -14,6 +14,7 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.core.QualifiedName
+import me.kevinlot.lite.kotlin.psi.KtNames
 
 /** Bridge to Java PSI: JDK, project Java sources and library jars. */
 object KtJava {
@@ -197,12 +198,19 @@ object KtJava {
         if (call) return methodsNamed(cls, name).toList()
         val cap = name.replaceFirstChar { it.uppercase() }
         val out = mutableListOf<PsiMember>()
-        cls
-            .findFieldByName(name, true)
-            ?.let { out += it }
-        for (getter in listOf("get$cap", "is$cap", name)) {
+        // `url` reads `getURL()`: the name of the getter does not come from the one of the property
+        val getters = cls
+            .allMethods
+            .map { it.name }
+            .filter { it.startsWith("get") && KtNames.propertyOf(it) == name }
+        for (getter in (listOf("get$cap") + getters + listOf("is$cap", name)).distinct()) {
             out += methodsNamed(cls, getter).filter { it.parameterList.parametersCount <= maxGetterParameters(it) }
         }
+        // Kotlin does not see a private field: `p.name` is `getName()`
+        cls
+            .findFieldByName(name, true)
+            ?.takeIf { out.isEmpty() || !it.hasModifierProperty(PsiModifier.PRIVATE) }
+            ?.let { out.add(0, it) }
         cls
             .findInnerClassByName(name, true)
             ?.let { out += it }

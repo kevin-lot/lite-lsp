@@ -1,6 +1,5 @@
 package me.kevinlot.lite.formats.spec
 
-import com.intellij.openapi.util.TextRange
 import me.kevinlot.lite.core.BlockComment
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
