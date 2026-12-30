@@ -83,7 +83,8 @@ object KtInheritance : LiteHierarchy {
         val owner = ownerOf(member) ?: return emptyList()
         return subtypes(owner, scope)
             .flatMap(::members)
-            .filter { (it.name == name || getterOf(it) == name) && it.hasModifier(T.kw("override")) && sameKind(it, member) && arity(it) == arity(member) }
+            .filter { it.name == name || getterOf(it) == name }
+            .filter { it.hasModifier(T.kw("override")) && sameKind(it, member) && arity(it) == arity(member) }
     }
 
     /** Class or object whose body (or primary constructor) declares [member]. */

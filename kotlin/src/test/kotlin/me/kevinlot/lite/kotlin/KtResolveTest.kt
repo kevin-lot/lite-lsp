@@ -226,8 +226,25 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         resolve.check(TestFile("j/Page.java", page), TestFile("a.kt", "import j.Page\nfun f(p: Page) = p.<ref>url"))
     }
 
+    /** Kotlin does not see the private field `name`. */
+    @Test
+    fun `java getter with its private field`() {
+        val person = "package j; public class P { private String name; public String <def>getName() { return name; } }"
+        resolve.check(TestFile("j/P.java", person), TestFile("a.kt", "fun g(p: j.P) = p.<ref>name"))
+        assertEquals(1, targetsAt(myFixture.file, myFixture.file.text.lastIndexOf("name")).size)
+    }
+
     @Test
     fun `java lang default import`() = java("fun f() = <ref>System.currentTimeMillis()", "java.lang.System.System")
+
+    /** The base method is not a target: the call goes to the override. */
+    @Test
+    fun `java method that overrides another`() {
+        myFixture.addClass("package j; public class A { public void f() {} }")
+        val b = "package j; public class B extends A { @Override public void <def>f() {} }"
+        resolve.check(TestFile("j/B.java", b), TestFile("a.kt", "fun g(b: j.B) = b.<ref>f()"))
+        assertEquals(1, targetsAt(myFixture.file, myFixture.file.text.indexOf("f()")).size)
+    }
 
     @Test
     fun `java static member`() {
@@ -544,6 +561,9 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
 
     @Test
     fun `super call`() = one("open class A { open fun <def>f() {} } class B : A() { override fun f() = super.<ref>f() }")
+
+    @Test
+    fun `super call in an enum`() = java("enum class A { X; override fun toString() = super.<ref>toString() }", "java.lang.Enum.toString")
 
     @Test
     fun `super call of the second supertype`() {

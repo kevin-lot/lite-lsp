@@ -167,9 +167,9 @@ object KtTypes {
         return KtFiles.cachedNonRecursive(expr, TYPE_KEY, KtTy.Unknown) { GUARD.run(KtTy.Unknown) { infer(expr) } }
     }
 
-    /** `it` of a lambda without parameters. */
     fun isSuper(e: PsiElement): Boolean = e.node.elementType == E.EXPRESSION && e.firstChild?.node?.elementType == T.kw("super")
 
+    /** `it` of a lambda without parameters. */
     fun itType(literal: KtElement): KtTy = lambdaArgumentType(literal, 0)
 
     fun lambdaThis(literal: KtElement): KtTy? {
@@ -221,7 +221,6 @@ object KtTypes {
         return out
     }
 
-    /** Implicit receiver inside `x.apply { }`, `with(x) { }`, `fun T.ext()` or a class body. */
     /** What `super`, `super<A>` or `super@a` stands for: a class can have several supertypes. */
     fun superTypes(expression: PsiElement): List<KtTy> {
         val e = expression as? KtElement ?: return emptyList()
@@ -238,11 +237,13 @@ object KtTypes {
             .firstOrNull { label == null || (it as KtNamedDeclaration).name == label }
             ?: return emptyList()
         return supertypes(owner, emptyMap()).ifEmpty {
-            val root = KtJava.findClass(e, QualifiedName("java.lang.Object"))
-            listOfNotNull(root?.let { KtTy.Cls(it) })
+            val name = if ((owner as? KtClass)?.isEnum == true) "java.lang.Enum" else "java.lang.Object"
+            val implicit = KtJava.findClass(e, QualifiedName(name))
+            listOfNotNull(implicit?.let { KtTy.Cls(it) })
         }
     }
 
+    /** Implicit receiver inside `x.apply { }`, `with(x) { }`, `fun T.ext()` or a class body. */
     fun thisType(place: PsiElement): KtTy {
         var e: PsiElement? = place.parent
         while (e != null && e !is PsiFile) {

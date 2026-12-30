@@ -198,9 +198,6 @@ object KtJava {
         if (call) return methodsNamed(cls, name).toList()
         val cap = name.replaceFirstChar { it.uppercase() }
         val out = mutableListOf<PsiMember>()
-        cls
-            .findFieldByName(name, true)
-            ?.let { out += it }
         // `url` reads `getURL()`: the name of the getter does not come from the one of the property
         val getters = cls
             .allMethods
@@ -209,6 +206,11 @@ object KtJava {
         for (getter in (listOf("get$cap") + getters + listOf("is$cap", name)).distinct()) {
             out += methodsNamed(cls, getter).filter { it.parameterList.parametersCount <= maxGetterParameters(it) }
         }
+        // Kotlin does not see a private field: `p.name` is `getName()`
+        cls
+            .findFieldByName(name, true)
+            ?.takeIf { out.isEmpty() || !it.hasModifierProperty(PsiModifier.PRIVATE) }
+            ?.let { out.add(0, it) }
         cls
             .findInnerClassByName(name, true)
             ?.let { out += it }

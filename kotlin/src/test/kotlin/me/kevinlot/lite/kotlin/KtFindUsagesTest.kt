@@ -73,6 +73,19 @@ class KtFindUsagesTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(2, ReferencesSearch.search(getter).findAll().size)
     }
 
+    @Test
+    fun `usages of a java method include the calls of its override`() {
+        val base = myFixture.addClass("package j; public class A { public void f() {} public int getSize() { return 0; } }")
+        myFixture.addClass("package j; public class B extends A { @Override public void f() {} @Override public int getSize() { return 1; } }")
+        myFixture.addFileToProject("a.kt", "fun g(b: j.B) { b.f(); b.size }")
+        for (name in listOf("f", "getSize")) {
+            val method = base
+                .findMethodsByName(name, false)
+                .single()
+            assertEquals(name, 1, ReferencesSearch.search(method).findAll().count { it.element.containingFile.name == "a.kt" })
+        }
+    }
+
     /** `p.name = x` calls `setName`, and `p.name` does not. */
     @Test
     fun `usages of a java setter from kotlin`() {

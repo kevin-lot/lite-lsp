@@ -10,6 +10,7 @@ import com.intellij.psi.PsiPackage
 import com.intellij.psi.PsiPrimitiveType
 import com.intellij.psi.PsiTypeParameter
 import com.intellij.psi.util.CachedValue
+import com.intellij.psi.util.MethodSignatureUtil
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.core.QualifiedName
@@ -465,7 +466,8 @@ object KtResolver {
         }
         // `::name` names a function, else a property
         val found = find(isCall(ref)).ifEmpty { if (isReferenced(ref)) find(call = false) else emptyList() }
-        return filterOverloads(found, ref)
+        val chosen = filterOverloads(found, ref)
+        return withoutOverridden(chosen)
     }
 
     /** Extension functions/properties whose receiver is [ty] or one of its supertypes. */
@@ -901,6 +903,13 @@ object KtResolver {
             cur is KtObjectDeclaration -> typeMembers(KtTy.Cls(cur), name, call, place)
             else -> emptyList()
         }
+    }
+
+    /** Java gives the methods of all the supertypes: the call goes to the nearest one. */
+    private fun withoutOverridden(targets: List<PsiElement>): List<PsiElement> {
+        val methods = targets.filterIsInstance<PsiMethod>()
+        if (methods.size < 2) return targets
+        return targets.filterNot { t -> t is PsiMethod && methods.any { it != t && MethodSignatureUtil.isSuperMethod(t, it) } }
     }
 
     /** Import table of a file: bound name -> imported paths, and the paths of the `.*` imports. */

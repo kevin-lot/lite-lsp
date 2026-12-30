@@ -115,4 +115,21 @@ class KtRenameTest : LightJavaCodeInsightFixtureTestCase() {
             ),
         )
     }
+
+    @Test
+    fun `rename the java accessors of a field`() {
+        val fields = listOf("private", "protected")
+        for (visibility in fields) {
+            val java = myFixture.addClass(
+                "package p$visibility; public class P { $visibility String name; "
+                + "public String getName() { return name; } public void setName(String s) { name = s; } }",
+            )
+            val use = myFixture.addFileToProject("$visibility.kt", "fun f(p: p$visibility.P) { p.name = p.getName() }")
+            val setter = java
+                .findMethodsByName("setName", false)
+                .single()
+            myFixture.renameElement(setter, "setTitle")
+            assertEquals("fun f(p: p$visibility.P) { p.title = p.getName() }", use.text)
+        }
+    }
 }
