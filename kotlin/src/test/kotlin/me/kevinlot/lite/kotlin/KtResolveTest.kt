@@ -1,5 +1,6 @@
 package me.kevinlot.lite.kotlin
 
+import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiPolyVariantReference
@@ -452,6 +453,64 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `result of a chain of maps`() {
+        withStdlib("class A(val p: B) class Z(val a: A) fun f(xs: List<Z>) = xs.map(Z::a).map { it.p }.first().<ref>q")
+    }
+
+    @Test
+    fun `result of associateWith with a property reference`() {
+        withStdlib("class A(val p: B, val ps: List<B>) { fun g() = p } fun f(xs: List<A>) = xs.associateWith(A::p).values.first().<ref>q")
+    }
+
+    @Test
+    fun `result of flatMap with a lambda`() {
+        withStdlib("class A(val p: B, val ps: List<B>) { fun g() = p } fun f(xs: List<A>) = xs.flatMap { it.ps }.first().<ref>q")
+    }
+
+    @Test
+    fun `result of flatMap with a property reference`() {
+        withStdlib("class A(val p: B, val ps: List<B>) { fun g() = p } fun f(xs: List<A>) = xs.flatMap(A::ps).first().<ref>q")
+    }
+
+    @Test
+    fun `result of let with a lambda`() {
+        withStdlib("class A(val p: B, val ps: List<B>) { fun g() = p } fun f(a: A) = a.let { it.p }.<ref>q")
+    }
+
+    @Test
+    fun `result of map with a bound reference`() {
+        withStdlib(
+            "class A(val p: B, val ps: List<B>) { fun g() = p } class C { fun h(a: A) = a.p } fun f(xs: List<A>, c: C) = "
+            + "xs.map(c::h).first().<ref>q",
+        )
+    }
+
+    @Test
+    fun `result of map with a constructor reference`() {
+        withStdlib("class D(val a: Int) { val b = B() } fun f(xs: List<Int>) = xs.map(::D).first().b.<ref>q")
+    }
+
+    @Test
+    fun `result of map with a function reference`() {
+        withStdlib("class A(val p: B, val ps: List<B>) { fun g() = p } fun f(xs: List<A>) = xs.map(A::g).first().<ref>q")
+    }
+
+    @Test
+    fun `result of map with a lambda`() {
+        withStdlib("class A(val p: B, val ps: List<B>) { fun g() = p } fun f(xs: List<A>) = xs.map { it.p }.first().<ref>q")
+    }
+
+    @Test
+    fun `result of map with a lambda in parentheses`() {
+        withStdlib("class A(val p: B, val ps: List<B>) { fun g() = p } fun f(xs: List<A>) = xs.map({ a -> a.p }).first().<ref>q")
+    }
+
+    @Test
+    fun `result of map with a property reference`() {
+        withStdlib("class A(val p: B, val ps: List<B>) { fun g() = p } fun f(xs: List<A>) = xs.map(A::p).first().<ref>q")
+    }
+
+    @Test
     fun `return type follows the chosen overload`() {
         one("class R { fun <def>go() {} }\nclass S\nfun g(a: String): S = S()\nfun g(a: Int): R = R()\nfun f() = g(1).<ref>go()")
     }
@@ -531,12 +590,7 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
      */
     @Test
     fun `stdlib through synthetic library like in the IDE`() {
-        val jars = me.kevinlot.lite.kotlin.gradle.GradleProjects.jarsFor(null)
-        if (jars.isEmpty()) return // no kotlin-stdlib in the Gradle cache of this machine
-        com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess.allowRootAccess(testRootDisposable, jars.first().parentFile.path)
-        me.kevinlot.lite.kotlin.gradle.GradleProjects
-            .getInstance(project)
-            .setJarsForTests(jars)
+        if (!attachStdlib()) return
         val code = (
             "class Card(val s: Int)\n"
             + "fun List<Card>.findHighCard(): Result<Card> { "
@@ -629,6 +683,17 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `unresolved`() = unresolved("fun f() = <ref>nope()")
 
+    /** False when the Gradle cache of this machine has no kotlin-stdlib. */
+    private fun attachStdlib(): Boolean {
+        val jars = GradleProjects.jarsFor(null)
+        if (jars.isEmpty()) return false
+        VfsRootAccess.allowRootAccess(testRootDisposable, jars.first().parentFile.path)
+        GradleProjects
+            .getInstance(project)
+            .setJarsForTests(jars)
+        return true
+    }
+
     private fun check(vararg files: TestFile) = resolve.check(*files)
 
     /** The files that the reference at [offset] of the file at [path] leads to (the files are already added). */
@@ -662,4 +727,8 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     private fun only(code: String) = MarkedResolve(myFixture, single = true).check(TestFile("src/main.kt", code))
 
     private fun unresolved(code: String) = resolve.none(TestFile("src/main.kt", code))
+
+    private fun withStdlib(code: String) {
+        if (attachStdlib()) one("class B { val <def>q = 1 }\n$code")
+    }
 }

@@ -116,9 +116,9 @@ Try every entry in [`playground/`](../playground/README.md).
   `check(x is T)`.
 - **Limits**: no implicit conversions, no lambda types in overload choice; smart casts do not see assignments after the
   check, several `is` conditions of one `when` entry or null checks; generic inference only for
-  declared types, compiled extensions (`toList`, `map`…) and common collection/scope functions. Libraries open as
-  decompiled classes (no sources jars are downloaded). Kotlin built-ins (`Int`, `String`, `List`…) navigate to their
-  Java counterparts.
+  declared types, compiled extensions (`toList`; `map`, `let`…, from the result of the lambda or of the `A::f` that they
+  get) and common collection/scope functions. Libraries open as decompiled classes (no sources jars are downloaded).
+  Kotlin built-ins (`Int`, `String`, `List`…) navigate to their Java counterparts.
 
 ### Python
 
