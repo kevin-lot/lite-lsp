@@ -118,8 +118,10 @@ Try every entry in [`playground/`](../playground/README.md).
 - **Limits**: no implicit conversions, no lambda types in overload choice; smart casts do not see assignments after the
   check, several `is` conditions of one `when` entry or null checks; generic inference only for
   declared types, compiled extensions (`toList`; `map`, `let`…, from the result of the lambda or of the `A::f` that they
-  get) and common collection/scope functions. Libraries open as decompiled classes (no sources jars are downloaded).
-  Kotlin built-ins (`Int`, `String`, `List`…) navigate to their Java counterparts.
+  get) and common collection/scope functions; no type for the result of an operator (`a + b`, `a to b`, `a ?: b`), for
+  an array, for a lambda given to a Java method (`stream.map { }`), or for `it` when the collection is an implicit `this`.
+  Libraries open as decompiled classes (no sources jars are downloaded). Kotlin built-ins (`Int`, `String`, `List`…)
+  navigate to their Java counterparts.
 
 ### Python
 

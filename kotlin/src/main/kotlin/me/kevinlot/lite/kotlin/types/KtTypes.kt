@@ -477,7 +477,7 @@ object KtTypes {
             name == "forEach" && count == 2 -> asSupertype(receiverTy, MAP)?.args?.getOrNull(index)
             name in INDEXED && index == 0 -> builtin(call, "Int")
             name in INDEXED && index == 1 -> element
-            name == "fold" && index == 0 -> {
+            name == "fold" && count == 2 && index == 0 -> {
                 val initial = call
                     .child(E.VALUE_ARGUMENT_LIST)
                     ?.children
@@ -486,9 +486,10 @@ object KtTypes {
                     ?.lastOrNull { it is KtElement }
                 inferType(initial)
             }
-            name == "fold" && index == 1 -> element
+            name == "fold" && count == 2 && index == 1 -> element
+            name == "fold" && index == 0 && isSuccess(literal) -> element
             name == "reduce" || name == "sortedWith" -> element
-            (name == "chunked" || name == "windowed") && index == 0 -> {
+            (name == "chunked" || name == "windowed") && index == 0 && element != KtTy.Unknown -> {
                 (builtin(call, "List") as? KtTy.Cls)?.let { KtTy.Cls(it.decl, listOf(element)) }
             }
             index == 0 && name in IT_IS_ELEMENT -> element
@@ -700,6 +701,19 @@ object KtTypes {
             "l" -> builtin(literal, "Long")
             else -> KtTy.Unknown
         }
+    }
+
+    /** Whether [literal] is the first function of `result.fold({ value -> … }, { error -> … })`. */
+    private fun isSuccess(literal: KtElement): Boolean {
+        val argument = generateSequence(literal.parent) { it.parent }
+            .takeWhile { it.node.elementType in LAMBDA_WRAPPERS }
+            .firstOrNull { it.node.elementType == E.VALUE_ARGUMENT } as? KtElement
+            ?: return false
+        val name = argument
+            .child(E.VALUE_ARGUMENT_NAME)
+            ?.text
+            ?: return argument.parent.children.first { it.node.elementType == E.VALUE_ARGUMENT } == argument
+        return name == "onSuccess"
     }
 
     /** The element type of the range of the `for` [loop]. */

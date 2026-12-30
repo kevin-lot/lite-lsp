@@ -34,6 +34,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `argument of chunked on a string`() {
+        if (attachStdlib()) unresolved("fun f(s: String) = s.chunked(2) { it.<ref>size }")
+    }
+
+    @Test
     fun `catch parameter`() = one("fun f() { try {} catch (<def>e: Exception) { <ref>e } }")
 
     @Test
@@ -116,6 +121,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
 
     @Test
     fun `enum entry`() = one("enum class C { <def>RED, GREEN } fun f() = C.<ref>RED")
+
+    @Test
+    fun `error of fold on a result`() {
+        if (attachStdlib()) unresolved("class B { val q = 1 }\nfun f(r: Result<B>) = r.fold({ 1 }, { it.<ref>q })")
+    }
 
     @Test
     fun `explicit import`() {
@@ -830,6 +840,14 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
 
     @Test
     fun `unresolved`() = unresolved("fun f() = <ref>nope()")
+
+    @Test
+    fun `value of fold on a result`() = withStdlib("fun f(r: Result<B>) = r.fold({ it.<ref>q }, { 1 })")
+
+    @Test
+    fun `value of fold on a result with named arguments`() {
+        withStdlib("fun f(r: Result<B>) = r.fold(onFailure = { 1 }, onSuccess = { it.<ref>q })")
+    }
 
     /** False when the Gradle cache of this machine has no kotlin-stdlib. */
     private fun attachStdlib(): Boolean {

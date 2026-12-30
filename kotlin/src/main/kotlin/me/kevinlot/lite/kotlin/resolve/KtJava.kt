@@ -158,9 +158,11 @@ object KtJava {
         name: String,
         call: Boolean,
     ): List<PsiElement> {
-        return javaMembers(cls, name, call)
-            .ifEmpty { decompiledMembers(cls, name) }
-            .ifEmpty { jarSupers(cls).flatMap { members(it, name, call) } }
+        return ownMembers(cls, name, call).ifEmpty {
+            jarAncestors(cls)
+                .firstNotNullOfOrNull { ancestor -> ownMembers(ancestor, name, call).takeIf { it.isNotEmpty() } }
+                .orEmpty()
+        }
     }
 
     fun qualifiedName(cls: PsiClass?): QualifiedName? = cls?.qualifiedName?.let(::QualifiedName)
@@ -242,6 +244,17 @@ object KtJava {
         types: List<String>,
     ): Boolean = method.parameterList.parameters.map { it.type.canonicalText } == types
 
+    /** [jarSupers], and theirs. A damaged jar can have a class that extends itself. */
+    private fun jarAncestors(cls: PsiClass): Set<PsiClass> {
+        val out = LinkedHashSet<PsiClass>()
+        val queue = ArrayDeque(jarSupers(cls))
+        while (queue.isNotEmpty()) {
+            val ancestor = queue.removeFirst()
+            if (out.add(ancestor)) queue += jarSupers(ancestor)
+        }
+        return out
+    }
+
     /** The supertypes of [cls] that IntelliJ does not find. */
     private fun jarSupers(cls: PsiClass): List<PsiClass> {
         return cls
@@ -292,6 +305,12 @@ object KtJava {
         val mangled = "$name-"
         return cls.findMethodsByName(name, true).toList() + cls.allMethods.filter { it.name.startsWith(mangled) }
     }
+
+    private fun ownMembers(
+        cls: PsiClass,
+        name: String,
+        call: Boolean,
+    ): List<PsiElement> = javaMembers(cls, name, call).ifEmpty { decompiledMembers(cls, name) }
 
     private fun renamedMembers(
         cls: PsiClass,
