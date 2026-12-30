@@ -76,7 +76,7 @@ class KtFindUsagesTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `usages of a java method include the calls of its override`() {
         val base = myFixture.addClass("package j; public class A { public void f() {} public int getSize() { return 0; } }")
-        myFixture.addClass("package j; public class B extends A { @Override public void f() {} @Override public int getSize() { return 1; } }")
+        myFixture.addClass("package j; public class B extends A { public void f() {} public int getSize() { return 1; } }")
         myFixture.addFileToProject("a.kt", "fun g(b: j.B) { b.f(); b.size }")
         for (name in listOf("f", "getSize")) {
             val method = base
