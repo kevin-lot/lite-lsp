@@ -40,8 +40,11 @@ class KtJavaPropertySearcher : LiteWordSearcher(
     override fun words(target: PsiElement): List<String> = listOfNotNull((target as? PsiMethod)?.let(::propertyName))
 }
 
-/** The property that Kotlin reads with [method], or null when it is not an accessor. */
+/** The name that Kotlin gives to [method]: the property of an accessor, `keys` for `keySet()`, or null when it has no other name. */
 private fun propertyName(method: PsiMethod): String? {
+    KtJava
+        .renamed(method)
+        ?.let { return it }
     val arity = if (method.name.startsWith("set")) 1 else 0
     return KtNames
         .propertyOf(method.name)

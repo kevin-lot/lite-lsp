@@ -502,7 +502,7 @@ object KtResolver {
             .facadeFunctions(place, packages, name)
             .filter { m ->
                 when (val first = (m as? PsiMethod)?.parameterList?.parameters?.firstOrNull()?.type) {
-                    is PsiClassType -> first.resolve().let { it is PsiTypeParameter || KtJava.qualifiedName(it) in javaSupers }
+                    is PsiClassType -> KtJava.classOf(first, m).let { it is PsiTypeParameter || KtJava.qualifiedName(it) in javaSupers }
                     is PsiPrimitiveType -> first.boxedTypeName?.let(::QualifiedName) in javaSupers // `fun Int.coerceAtLeast()`
                     else -> false
                 }

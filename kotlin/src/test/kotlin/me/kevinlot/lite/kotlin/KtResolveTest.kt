@@ -29,6 +29,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     fun `apply receiver`() = one("class A { var <def>p = 1 } fun f() = A().apply { <ref>p = 2 }")
 
     @Test
+    fun `argument of chunked`() {
+        withStdlib("fun f(xs: List<B>) = xs.chunked(2) { it.first().<ref>q }")
+    }
+
+    @Test
     fun `catch parameter`() = one("fun f() { try {} catch (<def>e: Exception) { <ref>e } }")
 
     @Test
@@ -79,6 +84,31 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     fun `destructuring`() = one("fun f(p: Pair<Int, Int>) { val (<def>a, b) = p; <ref>a }")
 
     @Test
+    fun `element of a java collection made with type arguments`() {
+        one("class B { val <def>q = 1 }\nval xs = ArrayList<B>()\nfun f() = xs[0].<ref>q")
+    }
+
+    @Test
+    fun `element of a subclass of a collection`() {
+        withStdlib("class U : ArrayList<B>()\nfun f(u: U) { for (x in u) x.<ref>q }")
+    }
+
+    @Test
+    fun `element of a subclass of a collection after a compiled extension`() {
+        withStdlib("class U : ArrayList<B>()\nfun f(u: U) = u.toList().first().<ref>q")
+    }
+
+    @Test
+    fun `element of a subclass of a map`() {
+        withStdlib("class U : HashMap<Int, B>()\nfun f(u: U) { for (e in u) e.value.<ref>q }")
+    }
+
+    @Test
+    fun `element of zip`() {
+        withStdlib("fun f(xs: List<Int>, b: List<B>) = xs.zip(b).first().second.<ref>q")
+    }
+
+    @Test
     fun `element removed at an index`() = java("fun f(m: MutableList<String>) = m.<ref>removeAt(0)", "java.util.List.remove")
 
     @Test
@@ -117,6 +147,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         val code = "fun f(h: Helper) {}"
         myFixture.addFileToProject("app/bin/main/B.kt", code)
         assertEquals(listOf("app/bin/main/A.kt"), filesAt("app/bin/main/B.kt", code.indexOf("Helper")))
+    }
+
+    @Test
+    fun `first parameter of fold`() {
+        withStdlib("class X\nfun f(xs: List<X>, b: B) = xs.fold(b) { acc, x -> acc.<ref>q }")
     }
 
     /** No build script at all: the project is the top-level folder of the workspace holding the file. */
@@ -194,6 +229,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
             TestFile("src/lib/Lib.kt", "package lib\nclass <def>Thing"),
             TestFile("src/app/Main.kt", "package app\nimport lib.<ref>Thing"),
         )
+    }
+
+    @Test
+    fun `index of forEachIndexed`() {
+        unresolved("class B { val q = 1 }\nfun f(xs: List<B>) { xs.forEachIndexed { i, x -> i.<ref>q } }")
     }
 
     @Test
@@ -380,6 +420,12 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     fun `number converted to another type`() = java("fun f(n: Long) = n.<ref>toInt()", "java.lang.Long.intValue")
 
     @Test
+    fun `number converted two times`() = java("fun f(d: Double) = d.toInt().<ref>toLong()", "java.lang.Integer.longValue")
+
+    @Test
+    fun `number that a java method gives`() = java("fun f(s: String) = s.length.<ref>toLong()", "java.lang.Integer.longValue")
+
+    @Test
     fun `object member`() = one("object O { val <def>x = 1 } fun f() = O.<ref>x")
 
     @Test
@@ -487,6 +533,26 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `result of a java static method`() {
+        one("import java.util.Optional\nclass B { val <def>q = 1 }\nfun f(b: B) = Optional.of(b).get().<ref>q")
+    }
+
+    @Test
+    fun `result of a java static method with an index`() {
+        one("import java.util.Collections\nclass B { val <def>q = 1 }\nfun f(b: B) = Collections.singletonList(b)[0].<ref>q")
+    }
+
+    @Test
+    fun `result of a lambda that ends with a declaration`() {
+        if (attachStdlib()) unresolved("class B { val q = 1 }\nclass A(val p: B)\nfun f(a: A) = a.let { it.p; val z = 1 }.<ref>q")
+    }
+
+    @Test
+    fun `result of a sequence`() {
+        withStdlib("class A(val p: B, val ps: List<B>) fun f(xs: List<A>) = xs.asSequence().map { it.p }.first().<ref>q")
+    }
+
+    @Test
     fun `result of associateWith with a property reference`() {
         withStdlib("class A(val p: B, val ps: List<B>) { fun g() = p } fun f(xs: List<A>) = xs.associateWith(A::p).values.first().<ref>q")
     }
@@ -499,6 +565,16 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `result of flatMap with a property reference`() {
         withStdlib("class A(val p: B, val ps: List<B>) { fun g() = p } fun f(xs: List<A>) = xs.flatMap(A::ps).first().<ref>q")
+    }
+
+    @Test
+    fun `result of getOrPut on a java map`() {
+        withStdlib("val m = HashMap<Int, B>()\nfun f(b: B) = m.getOrPut(1) { b }.<ref>q")
+    }
+
+    @Test
+    fun `result of getOrPut on a java map without type arguments`() {
+        withStdlib("val m = HashMap(mapOf(1 to B()))\nfun f(b: B) = m.getOrPut(1) { b }.<ref>q")
     }
 
     @Test
@@ -525,6 +601,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `result of map with a labelled return`() {
+        withStdlib("class A(val p: B, val ps: List<B>) fun f(xs: List<A>) = xs.map { return@map it.p }.first().<ref>q")
+    }
+
+    @Test
     fun `result of map with a lambda`() {
         withStdlib("class A(val p: B, val ps: List<B>) { fun g() = p } fun f(xs: List<A>) = xs.map { it.p }.first().<ref>q")
     }
@@ -535,8 +616,18 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `result of map with a named argument`() {
+        withStdlib("class A(val p: B, val ps: List<B>) fun f(xs: List<A>) = xs.map(transform = { it.p }).first().<ref>q")
+    }
+
+    @Test
     fun `result of map with a property reference`() {
         withStdlib("class A(val p: B, val ps: List<B>) { fun g() = p } fun f(xs: List<A>) = xs.map(A::p).first().<ref>q")
+    }
+
+    @Test
+    fun `result of map with an anonymous function`() {
+        withStdlib("class A(val p: B, val ps: List<B>) fun f(xs: List<A>) = xs.map(fun(a: A): B = a.p).first().<ref>q")
     }
 
     @Test
@@ -547,6 +638,26 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `same package other file`() {
         check(TestFile("src/a/Util.kt", "package a\nfun <def>helper() {}"), TestFile("src/a/Main.kt", "package a\nfun f() = <ref>helper()"))
+    }
+
+    @Test
+    fun `second parameter of fold`() {
+        withStdlib("class X\nfun f(xs: List<B>, a: X) = xs.fold(a) { acc, x -> x.<ref>q }")
+    }
+
+    @Test
+    fun `second parameter of forEachIndexed`() {
+        withStdlib("fun f(xs: List<B>) { xs.forEachIndexed { i, x -> x.<ref>q } }")
+    }
+
+    @Test
+    fun `second parameter of reduce`() {
+        withStdlib("fun f(xs: List<B>) = xs.reduce { a, x -> x.<ref>q }")
+    }
+
+    @Test
+    fun `second parameter of the forEach of a java map`() {
+        withStdlib("fun f(m: Map<Int, B>) { m.forEach { k, v -> v.<ref>q } }")
     }
 
     @Test

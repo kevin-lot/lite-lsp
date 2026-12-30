@@ -62,6 +62,7 @@ class KtClasspath private constructor(
     }
 
     private val classes = ConcurrentHashMap<String, Optional<PsiClass>>()
+    private val jarClasses = ConcurrentHashMap<QualifiedName, Optional<PsiClass>>()
     private val packageDirs = ConcurrentHashMap<PackageName, List<VirtualFile>>()
     private val jvm = ConcurrentHashMap<String, List<PsiClass>>()
     private val facades = ConcurrentHashMap<String, Map<String, List<PsiMember>>>()
@@ -90,7 +91,13 @@ class KtClasspath private constructor(
         scope: GlobalSearchScope,
     ): PsiClass? {
         return classes
-            .getOrPut("$scope|$name") { Optional.ofNullable(facade.findClass(name.value, scope) ?: jarClass(name)) }
+            .getOrPut("$scope|$name") { Optional.ofNullable(facade.findClass(name.value, scope) ?: findJarClass(name)) }
+            .orElse(null)
+    }
+
+    fun findJarClass(name: QualifiedName): PsiClass? {
+        return jarClasses
+            .getOrPut(name) { Optional.ofNullable(jarClass(name)) }
             .orElse(null)
     }
 

@@ -7,8 +7,10 @@ import com.intellij.psi.PsiClassType
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiField
 import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiModifier
+import com.intellij.psi.PsiPrimitiveType
 import com.intellij.psi.PsiType
 import com.intellij.psi.PsiTypeParameter
 import com.intellij.psi.PsiWildcardType
@@ -34,6 +36,7 @@ import me.kevinlot.lite.kotlin.psi.KtTypeParameter
 import me.kevinlot.lite.kotlin.resolve.KtFiles
 import me.kevinlot.lite.kotlin.resolve.KtJava
 import me.kevinlot.lite.kotlin.resolve.KtResolver
+import me.kevinlot.lite.kotlin.resolve.Namespace
 
 /** Small type model: a class (Kotlin or Java) with arguments, a type parameter, or unknown. */
 sealed class KtTy {
@@ -55,6 +58,8 @@ object KtTypes {
     /** `(A) -> B` compiles to `Function1<A, B>`. */
     private val COMPILED_FUNCTION = Regex("Function\\d+")
     private val GUARD = RecursionGuard(48)
+    private val ITERATED = setOf("java.lang.Iterable", "java.util.Iterator", "kotlin.sequences.Sequence")
+    private val MAP = setOf("java.util.Map")
     private val TYPE_KEY = Key.create<CachedValue<KtTy>>("lite.kt.exprType")
 
     /** Lambda calls whose `it` is the receiver itself / an element of the receiver. */
@@ -109,14 +114,11 @@ object KtTypes {
         "maxOf",
         "minOfOrNull",
         "maxOfOrNull",
-        "sortedWith",
-        "chunked",
-        "windowed",
         "zip",
-        "forEachIndexed",
-        "fold",
-        "reduce",
     )
+
+    /** Lambda calls whose first parameter is the index of the element. */
+    private val INDEXED = setOf("filterIndexed", "forEachIndexed", "mapIndexed", "mapIndexedNotNull", "onEachIndexed")
 
     private val LAMBDA_WRAPPERS = TokenSet.create(
         E.LAMBDA_EXPRESSION,
@@ -139,27 +141,31 @@ object KtTypes {
     /** Element type of collections, sequences, arrays and their Java counterparts. */
     fun elementType(ty: KtTy): KtTy {
         val cls = ty as? KtTy.Cls ?: return KtTy.Unknown
+        asSupertype(cls, ITERATED)
+            ?.args
+            ?.firstOrNull()
+            ?.let { return it }
         if (cls.args.size == 1) return cls.args[0]
         // Map<K, V> iterates over Map.Entry<K, V>
-        val entry = (cls.decl as? PsiClass)
-            ?.takeIf { it.qualifiedName?.endsWith("Map") == true }
-            ?.findInnerClassByName("Entry", true)
-        if (entry == null || cls.args.size != 2) return KtTy.Unknown
-        return KtTy.Cls(entry, cls.args)
+        val map = asSupertype(cls, MAP) ?: return KtTy.Unknown
+        val entry = (map.decl as? PsiClass)?.findInnerClassByName("Entry", false) ?: return KtTy.Unknown
+        return KtTy.Cls(entry, map.args)
     }
 
+    /** The type that the Java or compiled declaration [member] names. */
     fun fromPsiType(
         type: PsiType?,
+        member: PsiElement,
         subst: Map<PsiElement, KtTy> = emptyMap(),
     ): KtTy {
         val ct = type as? PsiClassType ?: return KtTy.Unknown
-        return when (val cls = ct.resolve()) {
+        return when (val cls = KtJava.classOf(ct, member)) {
             is PsiTypeParameter -> subst[cls] ?: KtTy.Param(cls)
             null -> KtTy.Unknown
             else -> {
                 val arguments = ct
                     .parameters
-                    .map { fromPsiType(it, subst) }
+                    .map { fromPsiType(it, member, subst) }
                 KtTy.Cls(cls, arguments)
             }
         }
@@ -328,8 +334,8 @@ object KtTypes {
             }
             is KtEnumEntry -> PsiTreeUtil.getParentOfType(target, KtClass::class.java)?.let { KtTy.Cls(it) } ?: KtTy.Unknown
             is KtElement -> if (target.node.elementType == E.FUNCTION_LITERAL) itType(target) else KtTy.Unknown
-            is PsiField -> fromPsiType(target.type, subst)
-            is PsiMethod -> fromPsiType(target.returnType, subst)
+            is PsiField -> memberType(target, target.type, subst)
+            is PsiMethod -> memberType(target, target.returnType, subst)
             is PsiClass -> KtTy.Cls(target)
             else -> KtTy.Unknown
         }
@@ -350,32 +356,51 @@ object KtTypes {
             .orEmpty()
             .filter { it.node.elementType == E.VALUE_ARGUMENT }
         val params = method.parameterList.parameters
-        val offset = if (KtResolver.receiverOf(call) != null && method.hasModifierProperty(PsiModifier.STATIC)) 1 else 0
+        val offset = if (extensionReceiver(method, call) == null) 0 else 1
         val out = HashMap<PsiElement, KtTy>()
         args.forEachIndexed { i, arg ->
             val p = params.getOrNull(i + offset) ?: params.lastOrNull()?.takeIf { it.isVarArgs } ?: return@forEachIndexed
             val type = (p.type as? PsiArrayType)?.componentType ?: p.type
-            bindArgument(type, arg, out)
+            bindArgument(method, type, arg, out)
         }
         val lastType = params
             .lastOrNull()
             ?.type
         call
             .childrenOf(E.LAMBDA_ARGUMENT)
-            .forEach { bindArgument(lastType, it, out) }
+            .forEach { bindArgument(method, lastType, it, out) }
         return out
+    }
+
+    /** [ty] as the one of its supertypes that [names] has: `class U : ArrayList<B>()` is an `Iterable<B>`. */
+    private fun asSupertype(
+        ty: KtTy,
+        names: Set<String>,
+    ): KtTy.Cls? {
+        val subst = substOf(ty)
+        val owner = subst
+            .keys
+            .mapNotNull { (it as? PsiTypeParameter)?.owner as? PsiClass }
+            .firstOrNull { it.qualifiedName in names }
+            ?: return null
+        val arguments = owner
+            .typeParameters
+            .map { subst[it] ?: KtTy.Unknown }
+        return KtTy.Cls(owner, arguments)
     }
 
     /** Binds the type parameters of [type] to what [ty] has in their place: `Iterable<R>` and a `List<B>` bind `R` to `B`. */
     private fun bind(
+        method: PsiMethod,
         type: PsiType?,
         ty: KtTy,
         out: MutableMap<PsiElement, KtTy>,
     ) {
-        if (ty == KtTy.Unknown) return
+        // the parameter of a Java class whose arguments are not known
+        if (ty == KtTy.Unknown || (ty as? KtTy.Param)?.param is PsiTypeParameter) return
         val bound = if (type is PsiWildcardType) type.bound else type
         val classType = bound as? PsiClassType ?: return
-        val cls = classType.resolve() ?: return
+        val cls = KtJava.classOf(classType, method) ?: return
         if (cls is PsiTypeParameter) {
             out.putIfAbsent(cls, ty)
             return
@@ -384,11 +409,12 @@ object KtTypes {
         cls
             .typeParameters
             .zip(classType.parameters)
-            .forEach { (parameter, argument) -> bind(argument, subst[parameter] ?: KtTy.Unknown, out) }
+            .forEach { (parameter, argument) -> bind(method, argument, subst[parameter] ?: KtTy.Unknown, out) }
     }
 
     /** Binds the type parameters that [type] names, from the value of [argument] or from the result of the function that it is. */
     private fun bindArgument(
+        method: PsiMethod,
         type: PsiType?,
         argument: PsiElement,
         out: MutableMap<PsiElement, KtTy>,
@@ -397,18 +423,16 @@ object KtTypes {
             .children
             .lastOrNull { it is KtElement }
         val classType = type as? PsiClassType ?: return
-        if (classType.resolve() is PsiTypeParameter) {
+        if (!classType.className.matches(COMPILED_FUNCTION)) {
             val valueType = inferType(value)
-            bind(classType, valueType, out)
+            bind(method, classType, valueType, out)
+            return
         }
-        // by name: IntelliJ does not resolve the classes of the jars that Lite attaches
-        if (classType.className.matches(COMPILED_FUNCTION)) {
-            val result = classType
-                .parameters
-                .lastOrNull()
-            val resultType = functionResult(value)
-            bind(result, resultType, out)
-        }
+        val result = classType
+            .parameters
+            .lastOrNull()
+        val resultType = functionResult(value)
+        bind(method, result, resultType, out)
     }
 
     private fun builtin(
@@ -426,9 +450,49 @@ object KtTypes {
                 KtTy.Cls(target, arguments)
             }
             is PsiMethod -> javaCallType(target, call, subst)
-            is PsiClass -> KtTy.Cls(target)
+            is PsiClass -> {
+                val arguments = typeArguments(call, emptyMap())
+                KtTy.Cls(target, arguments)
+            }
             is KtParameter -> KtTy.Unknown // invoking a function-typed parameter
             else -> scopeFunctionResult(callee.referencedName, call)
+        }
+    }
+
+    /** The parameter [index] of the lambda [literal] given to a function on a collection of type [receiverTy], or null for another one. */
+    private fun collectionArgumentType(
+        literal: KtElement,
+        call: KtElement,
+        receiverTy: KtTy,
+        index: Int,
+    ): KtTy? {
+        val name = (call.children.firstOrNull() as? KtNameReferenceExpression)?.referencedName
+        val element = elementType(receiverTy)
+        val count = (literal.child(E.VALUE_PARAMETER_LIST) as? KtElement)
+            ?.childrenOf<KtParameter>()
+            ?.size
+            ?: 0
+        return when {
+            // the `forEach` of a Java map: `{ key, value -> … }`
+            name == "forEach" && count == 2 -> asSupertype(receiverTy, MAP)?.args?.getOrNull(index)
+            name in INDEXED && index == 0 -> builtin(call, "Int")
+            name in INDEXED && index == 1 -> element
+            name == "fold" && index == 0 -> {
+                val initial = call
+                    .child(E.VALUE_ARGUMENT_LIST)
+                    ?.children
+                    ?.firstOrNull { it.node.elementType == E.VALUE_ARGUMENT }
+                    ?.children
+                    ?.lastOrNull { it is KtElement }
+                inferType(initial)
+            }
+            name == "fold" && index == 1 -> element
+            name == "reduce" || name == "sortedWith" -> element
+            (name == "chunked" || name == "windowed") && index == 0 -> {
+                (builtin(call, "List") as? KtTy.Cls)?.let { KtTy.Cls(it.decl, listOf(element)) }
+            }
+            index == 0 && name in IT_IS_ELEMENT -> element
+            else -> null
         }
     }
 
@@ -475,34 +539,41 @@ object KtTypes {
         }
     }
 
+    /** `x` of `x.f()` when [method] is a compiled extension, null when it is a member or `Optional.of(x)`. */
+    private fun extensionReceiver(
+        method: PsiMethod,
+        call: KtElement,
+    ): PsiElement? {
+        if (!method.hasModifierProperty(PsiModifier.STATIC)) return null
+        val receiver = KtResolver.receiverOf(call) ?: return null
+        val isQualifier = KtResolver
+            .namespaceOf(receiver)
+            .any { it is Namespace.Pkg || (it as? Namespace.Decl)?.element is PsiClass }
+        return receiver.takeUnless { isQualifier }
+    }
+
     /**
-     * `cards.toList()` compiles to `CollectionsKt.toList(Iterable<T>)`: binds `T` from the receiver type (positional arguments), so the
-     * result is `List<Card>` rather than `List<T>`.
+     * `cards.toList()` compiles to `CollectionsKt.toList(Iterable<T>)`: binds `T` from the receiver type, so the result is
+     * `List<Card>` rather than `List<T>`.
      */
     private fun extensionSubst(
         method: PsiMethod,
         call: KtElement,
     ): Map<PsiElement, KtTy> {
-        if (!method.hasModifierProperty(PsiModifier.STATIC) || method.typeParameters.isEmpty()) return emptyMap()
-        val receiver = KtResolver.receiverOf(call) ?: return emptyMap()
-        val receiverTy = inferType(receiver) as? KtTy.Cls ?: return emptyMap()
-        val first = method.parameterList.parameters.firstOrNull()?.type as? PsiClassType ?: return emptyMap()
-        val out = HashMap<PsiElement, KtTy>()
-        val firstCls = first.resolve()
-        if (firstCls is PsiTypeParameter) out[firstCls] = receiverTy
-        first
+        if (method.typeParameters.isEmpty()) return emptyMap()
+        val receiver = extensionReceiver(method, call) ?: return emptyMap()
+        val first = method
+            .parameterList
             .parameters
-            .zip(receiverTy.args)
-            .forEach { (p, a) ->
-                ((p as? PsiClassType)?.resolve() as? PsiTypeParameter)?.let { out[it] = a }
-                ((p as? PsiWildcardType)?.bound as? PsiClassType)
-                    ?.resolve()
-                    ?.let { if (it is PsiTypeParameter) out[it] = a }
-            }
+            .firstOrNull()
+            ?.type
+        val receiverType = inferType(receiver)
+        val out = HashMap<PsiElement, KtTy>()
+        bind(method, first, receiverType, out)
         return out
     }
 
-    /** What a call of the function [value] gives: `{ it.p }`, `A::p`, `::A`. */
+    /** What a call of the function [value] gives: `{ it.p }`, `A::p`, `::A`, `fun(a: A) = a.p`. */
     private fun functionResult(value: PsiElement?): KtTy {
         return when (value?.node?.elementType) {
             E.ANNOTATED_EXPRESSION,
@@ -514,10 +585,18 @@ object KtTypes {
                 functionResult(inner)
             }
             E.CALLABLE_REFERENCE_EXPRESSION -> referencedResult(value.lastChild as? KtNameReferenceExpression)
+            E.FUN -> (value as? KtFunction)?.let { returnType(it) } ?: KtTy.Unknown
             E.LAMBDA_EXPRESSION -> {
                 val literal = (value as KtElement).child(E.FUNCTION_LITERAL) as? KtElement
-                val body = literal?.child(E.BLOCK)
-                inferType(body)
+                val last = literal
+                    ?.child(E.BLOCK)
+                    ?.children
+                    ?.lastOrNull { it is KtElement }
+                val returned = last
+                    ?.takeIf { it.node.elementType == E.RETURN }
+                    ?.children
+                    ?.lastOrNull { it is KtElement }
+                inferType(returned ?: last)
             }
             else -> KtTy.Unknown
         }
@@ -525,10 +604,9 @@ object KtTypes {
 
     /** `map[key]` is the value type, `list[i]` the element type. */
     private fun indexedType(container: KtTy): KtTy {
-        return (container as? KtTy.Cls)
+        return asSupertype(container, MAP)
             ?.args
-            ?.takeIf { it.size == 2 }
-            ?.get(1)
+            ?.getOrNull(1)
             ?: elementType(container)
     }
 
@@ -548,7 +626,7 @@ object KtTypes {
             E.BLOCK -> {
                 val last = e
                     .children
-                    .lastOrNull { it is KtElement && it !is KtNamedDeclaration }
+                    .lastOrNull { it is KtElement }
                 inferType(last)
             }
             E.BOOLEAN_CONSTANT -> builtin(e, "Boolean")
@@ -639,9 +717,15 @@ object KtTypes {
         call: KtElement,
         subst: Map<PsiElement, KtTy>,
     ): KtTy {
-        if (method.isConstructor) return method.containingClass?.let { KtTy.Cls(it) } ?: KtTy.Unknown
+        if (method.isConstructor) {
+            val arguments = typeArguments(call, emptyMap())
+            return method
+                .containingClass
+                ?.let { KtTy.Cls(it, arguments) }
+                ?: KtTy.Unknown
+        }
         val bound = subst + argumentSubst(method, call) + extensionSubst(method, call)
-        return fromPsiType(method.returnType, bound)
+        return memberType(method, method.returnType, bound)
     }
 
     private fun lambdaArgumentType(
@@ -654,7 +738,7 @@ object KtTypes {
         val receiver = KtResolver.receiverOf(call)
         val receiverTy = inferType(receiver)
         if (index == 0 && name in IT_IS_RECEIVER) return receiverTy
-        if (index == 0 && name in IT_IS_ELEMENT) return elementType(receiverTy)
+        collectionArgumentType(literal, call, receiverTy, index)?.let { return it }
         // Declared function: take the function-type parameter the lambda is passed to.
         val fn = KtResolver.resolve(callee).firstOrNull() as? KtFunction ?: return KtTy.Unknown
         val fnType = fn
@@ -698,6 +782,19 @@ object KtTypes {
             .firstOrNull()
         val block = (lambda as? KtElement)?.child(E.BLOCK) ?: return KtTy.Unknown
         return inferType(block)
+    }
+
+    /** The type of the value of [member]: Java writes `int` where Kotlin has an `Int`. */
+    private fun memberType(
+        member: PsiMember,
+        type: PsiType?,
+        subst: Map<PsiElement, KtTy>,
+    ): KtTy {
+        if (type !is PsiPrimitiveType) return fromPsiType(type, member, subst)
+        // compiled Kotlin also writes a `UInt` or a `Duration` as an `int` or a `long`
+        if (member.containingClass?.hasAnnotation("kotlin.Metadata") == true) return KtTy.Unknown
+        val boxed = type.getBoxedType(member)
+        return fromPsiType(boxed, member, subst)
     }
 
     private fun parametersOf(decl: PsiElement): List<PsiElement> {
@@ -748,7 +845,7 @@ object KtTypes {
         return when (decl) {
             is KtClass -> decl.superTypeReferences.map { typeOf(it, subst) }
             is KtObjectDeclaration -> decl.superTypeReferences.map { typeOf(it, subst) }
-            is PsiClass -> decl.superTypes.map { fromPsiType(it, subst) }
+            is PsiClass -> decl.superTypes.map { fromPsiType(it, decl, subst) }
             else -> emptyList()
         }
     }
