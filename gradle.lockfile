@@ -2,7 +2,7 @@
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
 # To regenerate this file, run: ./gradlew :dependencies --write-locks
-at.yawk.lz4:lz4-java:1.11.3=testUiCompileClasspath,testUiRuntimeClasspath
+at.yawk.lz4:lz4-java:1.11.4=testUiCompileClasspath,testUiRuntimeClasspath
 bundledModule:fleet.andel:IU-263.9005.84=compileClasspath,intellijPlatformBundledPlugins,intellijPlatformDependencies,intellijPlatformTestBundledPlugins,intellijPlatformTestClasspath,intellijPlatformTestDependencies,testCompileClasspath
 bundledModule:fleet.bifurcan:IU-263.9005.84=compileClasspath,intellijPlatformBundledPlugins,intellijPlatformDependencies,intellijPlatformTestBundledPlugins,intellijPlatformTestClasspath,intellijPlatformTestDependencies,testCompileClasspath
 bundledModule:fleet.fastutil:IU-263.9005.84=compileClasspath,intellijPlatformBundledPlugins,intellijPlatformDependencies,intellijPlatformTestBundledPlugins,intellijPlatformTestClasspath,intellijPlatformTestDependencies,testCompileClasspath
@@ -393,7 +393,7 @@ com.github.weisj:jsvg:2.2.0=testUiCompileClasspath,testUiRuntimeClasspath
 com.google.code.gson:gson:2.14.0=testUiCompileClasspath,testUiRuntimeClasspath
 com.google.errorprone:error_prone_annotations:2.50.0=testUiCompileClasspath,testUiRuntimeClasspath
 com.google.guava:failureaccess:1.0.3=testUiCompileClasspath,testUiRuntimeClasspath
-com.google.guava:guava:33.7.1-jre=testUiCompileClasspath,testUiRuntimeClasspath
+com.google.guava:guava:33.7.2-jre=testUiCompileClasspath,testUiRuntimeClasspath
 com.google.protobuf:protobuf-java:3.25.5=testUiCompileClasspath,testUiRuntimeClasspath
 com.googlecode.plist:dd-plist:1.30=testUiRuntimeClasspath
 com.h2database:h2-mvstore:2.5.250=testUiCompileClasspath,testUiRuntimeClasspath

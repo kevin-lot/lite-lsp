@@ -38,6 +38,11 @@ configurations
     .matching { it.name.startsWith("intellijPluginVerifier") }
     .configureEach { resolutionStrategy.deactivateDependencyLocking() }
 
+// The UI tests of the Gradle plugin, which no task of Lite runs, ask for older versions with known vulnerabilities.
+configurations
+    .matching { it.name.startsWith("testUi") }
+    .configureEach { resolutionStrategy.force("at.yawk.lz4:lz4-java:1.11.4", "com.google.guava:guava:33.7.2-jre") }
+
 repositories {
     mavenCentral()
     intellijPlatform { defaultRepositories() }
