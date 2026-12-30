@@ -25,6 +25,11 @@ dependencies {
     if (project.path != ":core") testImplementation(testFixtures(project(":core")))
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.opentest4j:opentest4j:1.3.0")
+    // The first versions without a known vulnerability. Remove a line when the test framework of IntelliJ asks for a later version.
+    constraints {
+        "intellijPlatformTestDependencies"("io.opentelemetry:opentelemetry-api:1.67.0")
+        "intellijPlatformTestDependencies"("tools.jackson.core:jackson-databind:3.2.3")
+    }
 }
 
 kotlin {
