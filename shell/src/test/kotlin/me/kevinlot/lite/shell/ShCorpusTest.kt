@@ -38,7 +38,7 @@ class ShCorpusTest : ShTestCase() {
         ) { f ->
             f.extension in setOf("sh", "bash", "zsh")
                 || f.name in setOf(".zshrc", ".bashrc")
-                || (f.canRead() && f.bufferedReader().use { it.readLine() }?.let { shebang.containsMatchIn(it) } == true)
+                || (f.canRead() && f.bufferedReader().use { it.readLine() }.orEmpty().contains(shebang))
         }
         // a script without extension is not a shell file to the VFS: read from its text
         val scripts = files.map { f -> f.path to PsiFileFactory.getInstance(project).createFileFromText(

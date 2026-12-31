@@ -202,10 +202,8 @@ object Rego : Format(
                             .orEmpty()
                             .map { (range, key) -> Ref(range, listOf(key)) }
                     }
-                    + (definitions.filterNot { it in firstDefinitions } + writes.filterNot { it in firstWrites }).map { (range, key)
-                        ->
-                        Ref(range, listOf(key))
-                    }
+                    + (definitions.filterNot { it in firstDefinitions } + writes.filterNot { it in firstWrites })
+                        .map { (range, key) -> Ref(range, listOf(key)) }
                     + uses
                 ),
             )

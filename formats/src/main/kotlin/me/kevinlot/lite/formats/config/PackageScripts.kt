@@ -94,7 +94,13 @@ class PackageScriptNamesAnnotator : Annotator {
         val start = literal.textRange.startOffset
         PackageScripts
             .names(literal)
-            .forEach { holder.newSilentAnnotation(HighlightSeverity.INFORMATION).range(it.shiftRight(start)).textAttributes(key).create() }
+            .forEach {
+                holder
+                    .newSilentAnnotation(HighlightSeverity.INFORMATION)
+                    .range(it.shiftRight(start))
+                    .textAttributes(key)
+                    .create()
+            }
     }
 }
 
@@ -161,7 +167,7 @@ object PackageScripts {
 
     /** The `scripts` object of [file], a `package.json`. */
     fun scripts(file: PsiFile?): JsonObject? {
-        return ((file as? JsonFile)?.takeIf { it.name == "package.json" }?.topLevelValue as? JsonObject)?.findProperty("scripts")?.value
-            as? JsonObject
+        val root = (file as? JsonFile)?.takeIf { it.name == "package.json" }?.topLevelValue as? JsonObject
+        return root?.findProperty("scripts")?.value as? JsonObject
     }
 }

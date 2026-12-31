@@ -40,7 +40,8 @@ class HtmlInjector : MultiHostInjector {
 
     /** The Lite language of an HTML host: `<script>`/`<style>` text, `style=`/`on…=` values (null: none). */
     fun languageFor(context: PsiElement): String? {
-        if (context.containingFile?.language?.id?.let { it == "HTML" || it == "XHTML" || it.endsWith("HTML") } != true) return null
+        val isHtml = context.containingFile?.language?.id?.endsWith("HTML") == true
+        if (!isHtml) return null
         return when (context) {
             is XmlText -> {
                 context

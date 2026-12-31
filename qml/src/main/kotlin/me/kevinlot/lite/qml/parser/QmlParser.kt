@@ -255,7 +255,9 @@ class QmlParser : TsParser(
         while (true) {
             val dot = after(last)
             val name = after(dot)
-            if (b.rawLookup(dot) != T.DOT || (b.rawLookup(name) != T.IDENTIFIER && !isIn(name, T.NAME_LIKE))) return last
+            if (b.rawLookup(dot) != T.DOT || (b.rawLookup(name) != T.IDENTIFIER && !isIn(name, T.NAME_LIKE))) {
+                return last
+            }
             last = name
         }
     }

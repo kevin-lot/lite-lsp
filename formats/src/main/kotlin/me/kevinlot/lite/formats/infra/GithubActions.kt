@@ -277,7 +277,8 @@ object GithubActions {
                         .dropLast(2)
                     val target = local(owner) ?: return@mapNotNull null
                     // a job calls a workflow, a step calls an action
-                    val place = "on/workflow_call/${GIVEN.getValue(key.path[key.path.size - 2])}".takeIf { owner.size == 2 }
+                    val place = "on/workflow_call/${GIVEN.getValue(key.path[key.path.size - 2])}"
+                        .takeIf { owner.size == 2 }
                         ?: "inputs"
                     Ref(
                         key.range,

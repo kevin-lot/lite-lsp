@@ -138,7 +138,10 @@ object DartLibraries {
                 ?.groupValues
                 ?.get(2)
             val owner = uri
-                ?.let { it.takeIf(String::isNotEmpty)?.let { written -> resolveUri(file, DartUri(written)) } ?: siblingOwner(file) }
+                ?.let {
+                    it.takeIf(String::isNotEmpty)?.let { written -> resolveUri(file, DartUri(written)) }
+                        ?: siblingOwner(file)
+                }
                 ?: file
             val parts = directives(owner)
                 .filter { it.kind == "part" }

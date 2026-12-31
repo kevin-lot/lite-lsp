@@ -214,7 +214,11 @@ object TsGlobals {
                     || t == E.EXPORT_ASSIGNMENT
                     || (c as? TsElement)?.hasModifier("export") == true
             }
-        if (!module) file.children.forEach { s -> TsScopes.declaredBy(s).forEach { (it as? TsNamedDecl)?.name?.let(keys::add) } }
+        if (!module) {
+            file.children.forEach { s ->
+                TsScopes.declaredBy(s).forEach { (it as? TsNamedDecl)?.name?.let(keys::add) }
+            }
+        }
         file
             .children
             .filter { it.node.elementType == E.AMBIENT_MODULE }
@@ -546,7 +550,8 @@ object TsScopes {
                             }
                         }
                     // `function f() {}` / `class C {}` expressions see their own name
-                    if ((t == E.FUNCTION_EXPRESSION || t == E.CLASS_EXPRESSION) && (scope as TsNamedDecl).name != null) out += scope
+                    val isExpression = t == E.FUNCTION_EXPRESSION || t == E.CLASS_EXPRESSION
+                    if (isExpression && (scope as TsNamedDecl).name != null) out += scope
                 }
             }
             out.groupBy { (it as? TsNamedDecl)?.name ?: "" }
@@ -569,10 +574,11 @@ object TsScopes {
                     .children
                     .filter { it.node.elementType == E.VARIABLE }
                     .flatMap { v ->
-                        if ((v as TsNamedDecl).nameIdentifier != null) listOf(v) else mutableListOf<PsiElement>().also { bindings(
-                            v,
-                            it,
-                        ) }
+                        if ((v as TsNamedDecl).nameIdentifier != null) {
+                            listOf(v)
+                        } else {
+                            mutableListOf<PsiElement>().also { bindings(v, it) }
+                        }
                     }
             }
             else -> emptyList()
@@ -611,7 +617,9 @@ object TsScopes {
         if (t in STOP || t == E.VAR_STATEMENT) return
         for (c in e.children) {
             when {
-                c.node.elementType == E.VAR_STATEMENT && c.firstChild?.node?.elementType == T.kw("var") -> out += declaredBy(c)
+                c.node.elementType == E.VAR_STATEMENT && c.firstChild?.node?.elementType == T.kw("var") -> {
+                    out += declaredBy(c)
+                }
                 c is TsElement && c.node.elementType !in STOP -> hoistedVars(c, out)
             }
         }

@@ -168,7 +168,10 @@ object RsTypes {
             ?.children(E.WHERE_CLAUSE)
             .orEmpty()
             .flatMap { it.children(E.WHERE_PRED) }
-            .filter { pred -> pred.child(RS_TYPES)?.takeIf { it.isA(E.PATH_TYPE) }?.child(E.PATH)?.text == (param as RsNamedElement).name }
+            .filter { pred ->
+                val path = pred.child(RS_TYPES)?.takeIf { it.isA(E.PATH_TYPE) }?.child(E.PATH)
+                path?.text == (param as RsNamedElement).name
+            }
             .forEach { bounds += polybounds(it) }
         return traitsOf(bounds)
     }
@@ -750,7 +753,11 @@ object RsTypes {
 
     private fun selfParamType(self: PsiElement): Ty {
         val impl = self.ancestor(E.IMPL_ITEM)
-        val base = if (impl != null) typeOfChild(impl) else self.ancestor(E.TRAIT_ITEM)?.let { Ty.Dyn(listOf(it)) } ?: Ty.Unknown
+        val base = if (impl != null) {
+            typeOfChild(impl)
+        } else {
+            self.ancestor(E.TRAIT_ITEM)?.let { Ty.Dyn(listOf(it)) } ?: Ty.Unknown
+        }
         self
             .child(RS_TYPES)
             ?.let { return typeOf(it, Subst(self = base)) }
@@ -866,7 +873,9 @@ object RsTypes {
         path: RsPath,
     ): Ty {
         return when (target.elementType) {
-            E.ENUM_VARIANT -> (target.ancestor(E.ENUM_ITEM) as RsNamedElement?)?.let { Ty.Adt(it, emptyList()) } ?: Ty.Unknown
+            E.ENUM_VARIANT -> (target.ancestor(E.ENUM_ITEM) as RsNamedElement?)
+                ?.let { Ty.Adt(it, emptyList()) }
+                ?: Ty.Unknown
             E.STRUCT_ITEM -> {
                 val args = typeArguments(path)
                 Ty.Adt(target as RsNamedElement, args)

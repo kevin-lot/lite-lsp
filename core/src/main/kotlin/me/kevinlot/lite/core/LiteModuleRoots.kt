@@ -241,7 +241,9 @@ object LiteModuleRoots {
                         .contentEntries
                         .firstOrNull { e -> e.file?.let { VfsUtilCore.isAncestor(it, dir, false) } == true }
                         ?: continue
-                    if (entry.sourceFolders.any { it.url == dir.url } || entry.excludeFolderUrls.contains(dir.url)) continue
+                    val isMarked = entry.sourceFolders.any { it.url == dir.url }
+                        || entry.excludeFolderUrls.contains(dir.url)
+                    if (isMarked) continue
                     add(entry, dir, kind)
                 }
             }

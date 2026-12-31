@@ -211,7 +211,8 @@ object Gherkin : Format(
                 .findAll(text)
                 .toList()
             val dead = Offsets(deadText.asSequence().map { it.range })
-            val comments = Offsets(deadText.asSequence().filter { it.value.trimStart().startsWith("#") }.map { it.range })
+            val commentLines = deadText.asSequence().filter { it.value.trimStart().startsWith("#") }
+            val comments = Offsets(commentLines.map { it.range })
             val live = { offset: Int -> offset !in dead }
             val starts = SCENARIO
                 .findAll(text)
@@ -348,10 +349,10 @@ object StepDefinitions {
     )
 
     /** Cucumber-JVM names an annotation after its keyword, without spaces and apostrophes (`@Etantdonnéque`). */
-    private val FUNCTIONS = (Gherkin.STEP_KEYWORDS.map { keyword -> keyword.filterNot { it.isWhitespace() || it == '\'' } } + listOf(
-        "defineStep",
-        "step",
-    ))
+    private val FUNCTIONS = Gherkin
+        .STEP_KEYWORDS
+        .map { keyword -> keyword.filterNot { it.isWhitespace() || it == '\'' } }
+        .plus(listOf("defineStep", "step"))
         .distinct()
         .sortedByDescending { it.length }
         .joinToString("|")
@@ -380,11 +381,8 @@ object StepDefinitions {
     private fun alternation(word: List<Part>): String {
         val written = word.joinToString("") { it.regex }
         if (word.none { it.kind == Kind.SLASH }) return written
-        return (word.runs(Kind.SLASH).map { alternative -> alternative.joinToString("") { it.regex } } + written).joinToString(
-            "|",
-            "(?:",
-            ")",
-        )
+        val alternatives = word.runs(Kind.SLASH).map { alternative -> alternative.joinToString("") { it.regex } }
+        return (alternatives + written).joinToString("|", "(?:", ")")
     }
 
     private fun collect(project: Project): List<StepDefinition> {

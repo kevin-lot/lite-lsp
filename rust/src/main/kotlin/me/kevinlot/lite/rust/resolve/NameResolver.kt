@@ -87,7 +87,11 @@ object NameResolver {
         name: String,
     ): List<PsiElement> {
         pat ?: return emptyList()
-        val all = if (pat is RsPatBinding) listOf(pat) else pat.descendants(E.PAT_BINDING).filterIsInstance<RsPatBinding>()
+        val all = if (pat is RsPatBinding) {
+            listOf(pat)
+        } else {
+            pat.descendants(E.PAT_BINDING).filterIsInstance<RsPatBinding>()
+        }
         return all.filter { it.name == name && resolvePatBinding(it).isEmpty() }
     }
 
@@ -473,7 +477,9 @@ object NameResolver {
                     ?.let { out += it }
             }
             E.FOREIGN_MOD_ITEM -> child.children.forEach { collectFromItem(it, name, ns, out, scope) }
-            E.MOD_DECL_ITEM -> if ((child as RsModDeclItem).name == name) out += (ModuleTree.resolveModDecl(child) ?: child)
+            E.MOD_DECL_ITEM -> if ((child as RsModDeclItem).name == name) {
+                out += (ModuleTree.resolveModDecl(child) ?: child)
+            }
             E.PAT_BINDING -> {}
             E.USE_ITEM -> child.child(E.USE_SPECK)?.let { useLookup(it, name, out, scope) }
             else -> if ((child as? RsNamedElement)?.name == name) out += child

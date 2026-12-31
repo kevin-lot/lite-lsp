@@ -60,7 +60,9 @@ class PySecurityTest : BasePlatformTestCase() {
             ))
             running()
             val deadline = System.currentTimeMillis() + 5_000
-            while (library !in known.getValue(key).libraryRoots && System.currentTimeMillis() < deadline) Thread.sleep(50)
+            while (library !in known.getValue(key).libraryRoots && System.currentTimeMillis() < deadline) {
+                Thread.sleep(50)
+            }
             assertTrue(
                 known.getValue(key).libraryRoots.toString(),
                 library in known.getValue(key).libraryRoots,

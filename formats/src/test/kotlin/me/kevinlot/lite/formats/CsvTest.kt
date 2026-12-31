@@ -1,5 +1,6 @@
 package me.kevinlot.lite.formats
 
+import com.intellij.openapi.fileEditor.TextEditorWithPreview
 import me.kevinlot.lite.formats.data.CsvPreviewEditor
 import me.kevinlot.lite.formats.data.CsvSplitEditorProvider
 import me.kevinlot.lite.formats.data.CsvTable
@@ -32,7 +33,7 @@ class CsvTest : FmtTestCase() {
             .virtualFile
         val editor = CsvSplitEditorProvider().createEditor(project, file)
         try {
-            val preview = (editor as com.intellij.openapi.fileEditor.TextEditorWithPreview).previewEditor as CsvPreviewEditor
+            val preview = (editor as TextEditorWithPreview).previewEditor as CsvPreviewEditor
             com.intellij.testFramework.PlatformTestUtil.waitWithEventsDispatching(
                 "table not filled",
                 { preview.shown.size == 201 },
@@ -60,7 +61,7 @@ class CsvTest : FmtTestCase() {
         assertTrue(provider.accept(project, file))
         val editor = provider.createEditor(project, file)
         try {
-            val preview = (editor as com.intellij.openapi.fileEditor.TextEditorWithPreview).previewEditor as CsvPreviewEditor
+            val preview = (editor as TextEditorWithPreview).previewEditor as CsvPreviewEditor
             com.intellij.testFramework.PlatformTestUtil.waitWithEventsDispatching(
                 "table not filled",
                 { preview.shown.size == 3 },

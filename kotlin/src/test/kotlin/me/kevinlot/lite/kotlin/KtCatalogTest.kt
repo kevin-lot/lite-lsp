@@ -224,7 +224,8 @@ class KtCatalogTest : BasePlatformTestCase() {
         path: String = "build.gradle.kts",
     ): Int {
         myFixture.addFileToProject("gradle/libs.versions.toml", catalog)
-        myFixture.configureFromExistingVirtualFile(myFixture.addFileToProject(path, script.replace("<caret>", "")).virtualFile)
+        val file = myFixture.addFileToProject(path, script.replace("<caret>", ""))
+        myFixture.configureFromExistingVirtualFile(file.virtualFile)
         return targetsAt(
             myFixture.file,
             script.indexOf("<caret>"),

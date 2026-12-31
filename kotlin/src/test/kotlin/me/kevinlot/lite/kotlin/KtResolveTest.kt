@@ -680,7 +680,8 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
             "main.kt",
             shapes + "class H(var x: Shape) { fun f() { if (x is Circle) x.ar<caret>ea() } }",
         )
-        assertEmpty((myFixture.file.findReferenceAt(myFixture.caretOffset) as PsiPolyVariantReference).multiResolve(false))
+        val reference = myFixture.file.findReferenceAt(myFixture.caretOffset) as PsiPolyVariantReference
+        assertEmpty(reference.multiResolve(false))
     }
 
     @Test
@@ -689,7 +690,8 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
             "main.kt",
             shapes + "fun f(x: Shape) { if (x is Circle) {}\n x.ar<caret>ea() }",
         )
-        assertEmpty((myFixture.file.findReferenceAt(myFixture.caretOffset) as PsiPolyVariantReference).multiResolve(false))
+        val reference = myFixture.file.findReferenceAt(myFixture.caretOffset) as PsiPolyVariantReference
+        assertEmpty(reference.multiResolve(false))
     }
 
     @Test

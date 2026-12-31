@@ -605,7 +605,9 @@ object PyResolver {
                 when {
                     target.node.elementType != E.NAMED_PARAMETER -> PyTy.Unknown
                     target.annotation != null -> annotationType(target.annotation, target)
-                    isSelf(target) -> PsiTreeUtil.getParentOfType(target, PyClass::class.java)?.let { PyTy.Inst(it) } ?: PyTy.Unknown
+                    isSelf(target) -> PsiTreeUtil.getParentOfType(target, PyClass::class.java)
+                        ?.let { PyTy.Inst(it) }
+                        ?: PyTy.Unknown
                     else -> PyTy.Unknown
                 }
             }

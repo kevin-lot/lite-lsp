@@ -93,7 +93,8 @@ object Serverless {
                 .filter { "\${" !in it.value }
                 .map { PathLink(range(0, it.range), LinkPath(it.value)) },
             refs =
-                (self(text) + files.flatMap(::fileKeys) + named(text, PARAM, "sls:param:") + cloudFormation(text)).distinctBy { it.range },
+                (self(text) + files.flatMap(::fileKeys) + named(text, PARAM, "sls:param:") + cloudFormation(text))
+                    .distinctBy { it.range },
         )
     }
 

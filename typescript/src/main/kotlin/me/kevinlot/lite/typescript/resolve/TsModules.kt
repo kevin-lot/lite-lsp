@@ -543,7 +543,8 @@ object TsModules {
         if (star < 0) return null
         val prefix = pattern.substring(0, star)
         val suffix = pattern.substring(star + 1)
-        if (text.length < prefix.length + suffix.length || !text.startsWith(prefix) || !text.endsWith(suffix)) return null
+        val isLongEnough = text.length >= prefix.length + suffix.length
+        if (!isLongEnough || !text.startsWith(prefix) || !text.endsWith(suffix)) return null
         return text.substring(
             prefix.length,
             text.length - suffix.length,

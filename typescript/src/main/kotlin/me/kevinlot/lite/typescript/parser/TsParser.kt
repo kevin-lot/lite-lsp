@@ -356,14 +356,19 @@ open class TsParser(
                     // `>>`, `>=`, `>>>=`: glued back from single `>` tokens
                     var end = b.currentOffset + 1
                     advance()
-                    while ((at(T.GT) || at(T.EQ) || (at(T.OPERATOR) && b.tokenText == "==")) && b.currentOffset == end) {
+                    while (
+                        b.currentOffset == end
+                        && (at(T.GT) || at(T.EQ) || (at(T.OPERATOR) && b.tokenText == "=="))
+                    ) {
                         val glued = b.tokenText ?: break
                         end = b.currentOffset + glued.length
                         advance()
                     }
                     unary()
                 }
-                (t == T.OPERATOR && !isAssignmentOperator(b.tokenText)) || t in BINARY || (t == T.kw("in") && !noIn) -> {
+                (t == T.OPERATOR && !isAssignmentOperator(b.tokenText))
+                    || t in BINARY
+                    || (t == T.kw("in") && !noIn) -> {
                     advance()
                     unary()
                 }
@@ -1888,7 +1893,15 @@ open class TsParser(
     private fun startsExpression(): Boolean {
         return b
             .tokenType
-            .let { it != null && it != T.RPAR && it != T.RBRACKET && it != T.RBRACE && it != T.SEMICOLON && it != T.COMMA && it != T.COLON }
+            .let {
+                it != null
+                    && it != T.RPAR
+                    && it != T.RBRACKET
+                    && it != T.RBRACE
+                    && it != T.SEMICOLON
+                    && it != T.COMMA
+                    && it != T.COLON
+            }
     }
 
     private inline fun statements(stop: () -> Boolean) {

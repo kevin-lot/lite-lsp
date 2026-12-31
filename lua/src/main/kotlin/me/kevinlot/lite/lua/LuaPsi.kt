@@ -467,7 +467,9 @@ class LuaRequireReference(
         when (required) {
             is LuaRequired.File -> element.firstChild.renamePath(newElementName, element.contentRange)
             // the folder of an `init.lua` names the module
-            is LuaRequired.Module -> if (!isInitFile()) element.setStringValue(required.name.renamed(newElementName).value)
+            is LuaRequired.Module -> if (!isInitFile()) {
+                element.setStringValue(required.name.renamed(newElementName).value)
+            }
         }
         return element
     }
@@ -555,7 +557,11 @@ object LuaPsi {
             E.NAME_EXPRESSION -> LuaNameRef(node)
             E.FUNCTION_BODY -> LuaFuncBody(node)
             // `a.b` and `a[b]` are both an INDEX_EXPRESSION
-            E.INDEX_EXPRESSION -> if (node.findChildByType(T.LBRACK) != null) LuaBracketIndex(node) else LuaIndexExpr(node)
+            E.INDEX_EXPRESSION -> if (node.findChildByType(T.LBRACK) != null) {
+                LuaBracketIndex(node)
+            } else {
+                LuaIndexExpr(node)
+            }
             E.LABEL_STATEMENT,
             E.LOCAL_FUNCTION,
             E.LOCAL_NAME,

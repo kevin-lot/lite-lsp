@@ -43,7 +43,10 @@ class TsSecurityTest : BasePlatformTestCase() {
             emptyList(),
             null,
         ))
-        val loads = LiteEnvironments::class.java.getDeclaredField("loads").apply { isAccessible = true }.get(envs) as LiteLoads
+        val loads = LiteEnvironments::class.java
+            .getDeclaredField("loads")
+            .apply { isAccessible = true }
+            .get(envs) as LiteLoads
         val running = runningLoad(loads, EnvironmentKey(root.path))
         envs.reload(listOf(
             FilePath("${root.path}/package.json"),

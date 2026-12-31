@@ -317,7 +317,8 @@ class PbResolveTest : PbTestCase() {
 
     @Test
     fun `well-known import`() {
-        val target = referenceAt("import \"<ref>google/protobuf/duration.proto\";").multiResolve(false).single().element as PbFile
+        val reference = referenceAt("import \"<ref>google/protobuf/duration.proto\";")
+        val target = reference.multiResolve(false).single().element as PbFile
         assertEquals("duration.proto", target.name)
         assertEquals(
             listOf("Duration"),

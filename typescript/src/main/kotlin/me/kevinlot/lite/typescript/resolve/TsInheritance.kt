@@ -160,7 +160,9 @@ object TsInheritance : LiteHierarchy {
     /** Class or interface declaring [member], or the variable annotated with a type whose object literal holds it. */
     private fun ownerOf(member: TsNamedDecl): TsNamedDecl? {
         val holder = member.parent ?: return null
-        if (holder.node.elementType != E.OBJECT_LITERAL) return (holder.parent as? TsClass)?.takeIf { it.body == holder }
+        if (holder.node.elementType != E.OBJECT_LITERAL) {
+            return (holder.parent as? TsClass)?.takeIf { it.body == holder }
+        }
         return (holder.parent as? TsNamedDecl)?.takeIf {
             it.type == E.VARIABLE && it.typeNode != null && literalOf(it) == holder
         }

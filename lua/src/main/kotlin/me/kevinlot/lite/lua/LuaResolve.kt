@@ -434,7 +434,8 @@ object LuaResolve {
                 val statement = statementOf(parent)
                 docAbove(statement).firstOrNull { it.tag == LuaTag.PARAM && it.annotatedName == def.name }
             }
-            parent.isA(E.NAME_LIST) || parent.isA(E.TARGET_LIST) -> docAbove(parent.parent).firstOrNull { it.tag in VALUE_TAGS }
+            parent.isA(E.NAME_LIST) || parent.isA(E.TARGET_LIST) -> docAbove(parent.parent)
+                .firstOrNull { it.tag in VALUE_TAGS }
             else -> null
         } ?: return emptyList()
         val name = if (doc.tag == LuaTag.CLASS) doc.annotatedName else doc.typeName
@@ -444,7 +445,12 @@ object LuaResolve {
     private fun declsOf(stmt: PsiElement): List<LuaNameDecl> {
         return when (stmt.node?.elementType) {
             E.LOCAL_FUNCTION -> listOf(stmt as LuaNameDecl)
-            E.LOCAL_STATEMENT -> stmt.children.firstOrNull { it.isA(E.NAME_LIST) }?.children?.filterIsInstance<LuaNameDecl>().orEmpty()
+            E.LOCAL_STATEMENT -> stmt
+                .children
+                .firstOrNull { it.isA(E.NAME_LIST) }
+                ?.children
+                ?.filterIsInstance<LuaNameDecl>()
+                .orEmpty()
             else -> emptyList()
         }
     }
@@ -479,7 +485,11 @@ object LuaResolve {
             ?.let(::statementOf)
             ?: return null
         return when (stmt.node.elementType) {
-            E.ASSIGNMENT -> stmt.children.firstOrNull { it.isA(E.TARGET_LIST) }?.children?.firstOrNull { it is LuaElement }
+            E.ASSIGNMENT -> stmt
+                .children
+                .firstOrNull { it.isA(E.TARGET_LIST) }
+                ?.children
+                ?.firstOrNull { it is LuaElement }
             E.LOCAL_STATEMENT -> declsOf(stmt).firstOrNull()
             else -> null
         }

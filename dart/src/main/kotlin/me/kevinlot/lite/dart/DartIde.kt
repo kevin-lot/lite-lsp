@@ -178,7 +178,11 @@ class DartRenameProcessor : RenamePsiElementProcessor() {
         val owner = (element as? DartName)?.declaration ?: return
         DartResolver
             .classMembers(owner)
-            .filter { it.isA(E.METHOD_DECLARATION) || it.isA(E.NAMED_CONSTRUCTOR_DECLARATION) || it.isA(E.FACTORY_CONSTRUCTOR_DECLARATION) }
+            .filter {
+                it.isA(E.METHOD_DECLARATION)
+                    || it.isA(E.NAMED_CONSTRUCTOR_DECLARATION)
+                    || it.isA(E.FACTORY_CONSTRUCTOR_DECLARATION)
+            }
             .mapNotNull { it.child(E.COMPONENT_NAME) }
             .filter { it.text == element.text }
             .forEach { allRenames[it] = newName }

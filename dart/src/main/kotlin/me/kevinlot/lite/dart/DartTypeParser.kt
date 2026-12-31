@@ -387,7 +387,9 @@ abstract class DartTypeParser : LiteParser(
 
     private fun nullable(inExpression: Boolean) {
         val next = after(here())
-        if (!inExpression || b.rawLookup(next) == null || isIn(next, AFTER_NULLABLE) || isFunctionType(next)) eat(T.QUESTION)
+        if (!inExpression || b.rawLookup(next) == null || isIn(next, AFTER_NULLABLE) || isFunctionType(next)) {
+            eat(T.QUESTION)
+        }
     }
 
     /** What closes the optional parameters or the named fields that start here. */

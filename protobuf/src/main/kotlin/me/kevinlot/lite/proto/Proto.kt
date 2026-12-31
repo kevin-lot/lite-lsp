@@ -513,7 +513,9 @@ object PbResolver {
     private fun scopeOf(e: PsiElement): PackageName {
         val enclosing = generateSequence(e.parent) { it.parent }
             .takeWhile { it !is PsiFile }
-            .firstOrNull { it.node.elementType == E.MESSAGE_DEFINITION || it.node.elementType == E.GROUP_DEFINITION } as? PbDefinition
+            .firstOrNull {
+                it.node.elementType == E.MESSAGE_DEFINITION || it.node.elementType == E.GROUP_DEFINITION
+            } as? PbDefinition
         return enclosing
             ?.fullName
             ?.asPackage()

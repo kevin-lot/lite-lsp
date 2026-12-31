@@ -273,7 +273,10 @@ fun runningLoad(
     key: EnvironmentKey,
 ): () -> Unit {
     @Suppress("UNCHECKED_CAST")
-    val running = LiteLoads::class.java.getDeclaredField("running").apply { isAccessible = true }.get(loads) as MutableSet<EnvironmentKey>
+    val running = LiteLoads::class.java
+        .getDeclaredField("running")
+        .apply { isAccessible = true }
+        .get(loads) as MutableSet<EnvironmentKey>
     running += key
     val ended = methodOf(LiteLoads::class.java, "ended")
     return { ended.invoke(loads, key.value) }

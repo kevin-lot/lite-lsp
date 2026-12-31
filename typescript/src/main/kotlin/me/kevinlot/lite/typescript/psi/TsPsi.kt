@@ -250,7 +250,11 @@ class TsFunction(
             return node
                 .lastChildNode
                 ?.psi
-                ?.takeIf { it is TsElement && it.node.elementType != E.TYPE_ANNOTATION && it.node.elementType != E.PARAMETER_LIST }
+                ?.takeIf {
+                    it is TsElement
+                        && it.node.elementType != E.TYPE_ANNOTATION
+                        && it.node.elementType != E.PARAMETER_LIST
+                }
         }
 
     val isConstructor: Boolean
@@ -347,7 +351,8 @@ class TsReferenceExpr(
             // `<div>`: an intrinsic element, not a name in scope
             if (parent?.node?.elementType == E.JSX_ELEMENT && name.first().isLowerCase()) return null
             // `string`, `undefined`…: keywords of the type language
-            if ((name in BUILTIN_TYPES && parent?.node?.elementType == E.TYPE_REFERENCE) || name == "undefined") return null
+            val isBuiltinType = name in BUILTIN_TYPES && parent?.node?.elementType == E.TYPE_REFERENCE
+            if (isBuiltinType || name == "undefined") return null
         }
         return TsNameReference(this)
     }

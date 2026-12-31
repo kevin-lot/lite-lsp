@@ -126,7 +126,11 @@ object Bnf : Format(
             // a bare name: a rule or a token, except attribute keys (`pin = 1`, `name = …`)
             val words = WORD
                 .findAll(text)
-                .filter { (it.value in ruleNames || it.value in tokenNames) && it.range.first !in declared && live(it.range.first) }
+                .filter {
+                    (it.value in ruleNames || it.value in tokenNames)
+                        && it.range.first !in declared
+                        && live(it.range.first)
+                }
                 .filterNot { KEY.matcher(text).region(it.range.last + 1, text.length).lookingAt() }
                 .map { Ref(
                     range(0, it.range),

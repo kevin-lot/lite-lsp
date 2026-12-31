@@ -359,7 +359,11 @@ object DartResolver {
                 E.BLOCK -> statements(scope, name, at)
                 E.FOR_ELEMENT,
                 E.FOR_STATEMENT -> loopVariables(scope, name)
-                E.ON_PART -> scope.child(E.CATCH_PART)?.childrenOf(E.COMPONENT_NAME).orEmpty().filter { it.text == name }
+                E.ON_PART -> scope
+                    .child(E.CATCH_PART)
+                    ?.childrenOf(E.COMPONENT_NAME)
+                    .orEmpty()
+                    .filter { it.text == name }
                 in PATTERN_OWNERS -> patternVariables(scope, name)
                 in FUNCTIONS ->
                     (
@@ -372,7 +376,11 @@ object DartResolver {
                 }
                 in CLASSES -> {
                     val own = typeParameters(scope, name)
-                    if (own.isNotEmpty() || isSupertype(scope, ref)) own else members(DartType(scope), name).map { it.element }
+                    if (own.isNotEmpty() || isSupertype(scope, ref)) {
+                        own
+                    } else {
+                        members(DartType(scope), name).map { it.element }
+                    }
                 }
                 E.FUNCTION_TYPE_ALIAS -> typeParameters(scope, name)
                 else -> emptyList()

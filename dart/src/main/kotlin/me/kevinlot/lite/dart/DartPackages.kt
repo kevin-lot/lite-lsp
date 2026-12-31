@@ -129,7 +129,10 @@ class DartPackages(
                                 address
                                     .value
                                     .path
-                                    ?.let { config.fileSystem.findFileByPath(it) ?: LocalFileSystem.getInstance().findFileByPath(it) }
+                                    ?.let {
+                                        config.fileSystem.findFileByPath(it)
+                                            ?: LocalFileSystem.getInstance().findFileByPath(it)
+                                    }
                             }
                         }
                     }

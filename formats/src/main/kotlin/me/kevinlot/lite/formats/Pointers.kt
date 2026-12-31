@@ -203,7 +203,13 @@ object Pointers {
             if (rest.isEmpty() || rest.startsWith("#")) continue
             val m = KEY.find(rest) ?: continue
             val raw = m.group(1)
-            while (stack.isNotEmpty() && stack.last().indent >= col && !(stack.last().item && stack.last().indent < col)) stack.removeLast()
+            while (
+                stack.isNotEmpty()
+                && stack.last().indent >= col
+                && !(stack.last().item && stack.last().indent < col)
+            ) {
+                stack.removeLast()
+            }
             val name = when {
                 raw.value.startsWith("\"") -> raw.value.removeSurrounding("\"").replace("\\\"", "\"")
                 raw.value.startsWith("'") -> raw.value.removeSurrounding("'").replace("''", "'")

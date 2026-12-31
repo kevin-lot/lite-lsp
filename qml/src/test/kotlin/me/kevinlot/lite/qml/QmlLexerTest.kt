@@ -20,6 +20,7 @@ class QmlLexerTest : QmlTestCase() {
         assertFalse(document.isTypeInfo)
         assertSame(QmlFileType, document.fileType)
         assertEquals("Square", document.componentName)
-        assertEmpty(types.rootObject?.typeRef?.reference.let { it as PsiPolyVariantReference }.multiResolve(false).toList())
+        val reference = types.rootObject?.typeRef?.reference as PsiPolyVariantReference
+        assertEmpty(reference.multiResolve(false).toList())
     }
 }

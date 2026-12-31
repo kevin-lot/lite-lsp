@@ -259,7 +259,8 @@ class TsEnvironments(
             root: File,
         ): Boolean {
             if (LiteFiles.isInside(dir, root)) return true
-            return readJson(File(dir, "package.json"))?.get("name")?.takeIf { it.isJsonPrimitive }?.asString == name.value
+            val written = readJson(File(dir, "package.json"))?.get("name")?.takeIf { it.isJsonPrimitive }
+            return written?.asString == name.value
         }
 
         /**
@@ -407,7 +408,12 @@ class TsExcludePolicy(
             dir: VirtualFile,
             depth: Int,
         ) {
-            if (dir.findChild("package.json") != null) dir.findChild("node_modules")?.takeIf { it.isDirectory }?.let { out += it.url }
+            if (dir.findChild("package.json") != null) {
+                dir
+                    .findChild("node_modules")
+                    ?.takeIf { it.isDirectory }
+                    ?.let { out += it.url }
+            }
             if (depth == 0) return
             for (c in dir.children) if (c.isDirectory && c.name != "node_modules" && !c.name.startsWith(".")) walk(
                 c,

@@ -181,7 +181,8 @@ class ScalaParser : LiteParser(
     private var noBarType = false // in a typed pattern: `|` separates alternatives
     private var inCondition = false // in `if … then`: `then` is no operator
     private var inEnum = false // directly in an enum body: `case A, B` declares cases
-    private var bracedStatement = -1 // offset of a statement that starts directly in `{ }`: a lambda there owns the rest of the block
+    // offset of a statement that starts directly in `{ }`: a lambda there owns the rest of the block
+    private var bracedStatement = -1
     private var statementIndent = 0 // indentation of the line where the current statement starts
     private var regionColumn = -1 // column of the indentation region around the cursor; -1 inside braces
 

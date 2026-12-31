@@ -371,7 +371,9 @@ object KtResolver {
                 when (val d = ty.decl) {
                     is KtClass -> {
                         out += declarationsIn(d.body, name, call)
-                        if (!call || isReferenced(place)) out += d.primaryConstructorParameters.filter { it.isProperty && it.name == name }
+                        if (!call || isReferenced(place)) {
+                            out += d.primaryConstructorParameters.filter { it.isProperty && it.name == name }
+                        }
                         if (out.isNotEmpty()) return
                         // Generated members of data classes navigate to the class itself.
                         if (call && d.hasModifier(T.kw("data")) && (name == "copy" || name.matches(COMPONENT_N))) {
@@ -550,7 +552,8 @@ object KtResolver {
                     is PsiClassType -> KtJava.classOf(first, m).let {
                         it is PsiTypeParameter || KtJava.qualifiedName(it) in javaSupers
                     }
-                    is PsiPrimitiveType -> first.boxedTypeName?.let(::QualifiedName) in javaSupers // `fun Int.coerceAtLeast()`
+                    // `fun Int.coerceAtLeast()`
+                    is PsiPrimitiveType -> first.boxedTypeName?.let(::QualifiedName) in javaSupers
                     else -> false
                 }
             }

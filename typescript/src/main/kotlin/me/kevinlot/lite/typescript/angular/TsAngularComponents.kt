@@ -271,9 +271,8 @@ object AngularComponents {
         if (element.containingFile?.originalFile?.viewProvider?.baseLanguage == AngularLanguage) {
             return true
         }
-        return (InjectedLanguageManager.getInstance(element.project).getInjectionHost(element) as? TsStringLiteral)?.let(
-            AngularTemplates::isInline,
-        ) == true
+        val host = InjectedLanguageManager.getInstance(element.project).getInjectionHost(element)
+        return (host as? TsStringLiteral)?.let(AngularTemplates::isInline) == true
     }
 
     /** The classes whose inputs and outputs [tag] can bind: its component and the directives its attributes name. */

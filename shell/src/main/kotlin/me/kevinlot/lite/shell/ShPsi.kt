@@ -660,7 +660,13 @@ object ShResolver {
         return cached(
             file,
             SOURCED,
-        ) { PsiTreeUtil.findChildrenOfType(file, ShInclude::class.java).mapNotNull { sourced(it) }.distinct().filter { it != file } }
+        ) {
+            PsiTreeUtil
+                .findChildrenOfType(file, ShInclude::class.java)
+                .mapNotNull { sourced(it) }
+                .distinct()
+                .filter { it != file }
+        }
     }
 
     /** [file], then the scripts it sources, depth first; a script sourced twice (or in a cycle) comes once. */

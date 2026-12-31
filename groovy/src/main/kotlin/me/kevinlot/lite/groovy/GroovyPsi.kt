@@ -602,7 +602,8 @@ class GroovyVariable(
                 isParameter && parent.isA(E.CATCH) -> parent
                 isParameter -> parent?.parent
                 declaration == null -> parent
-                else -> generateSequence(declaration?.parent) { it.parent }.firstOrNull { it.node.elementType !in SCOPE_HEADERS }
+                else -> generateSequence(declaration?.parent) { it.parent }
+                    .firstOrNull { it.node.elementType !in SCOPE_HEADERS }
             }
         }
 

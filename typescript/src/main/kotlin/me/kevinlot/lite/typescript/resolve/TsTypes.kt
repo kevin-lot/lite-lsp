@@ -178,7 +178,11 @@ object TsTypes {
                         expanding(
                             t.decl,
                             TsTy.Unknown,
-                        ) { supertypes(t).firstNotNullOfOrNull { s -> elementOf(s).takeIf { it != TsTy.Unknown } } ?: TsTy.Unknown }
+                        ) {
+                            supertypes(t).firstNotNullOfOrNull { s ->
+                                elementOf(s).takeIf { it != TsTy.Unknown }
+                            } ?: TsTy.Unknown
+                        }
                     }
                 }
             }
@@ -252,13 +256,15 @@ object TsTypes {
         val env = envOf(receiver)
         return when (m.node.elementType) {
             E.ENUM_MEMBER -> TsTy.Inst(m.parent)
-            E.METHOD -> if ((m as TsFunction).isGetter) m.returnType?.let { tyOf(it, env) } ?: TsTy.Unknown else TsTy.Fn(
-                m,
-                env,
-                receiver,
-            )
+            E.METHOD -> if ((m as TsFunction).isGetter) {
+                m.returnType?.let { tyOf(it, env) } ?: TsTy.Unknown
+            } else {
+                TsTy.Fn(m, env, receiver)
+            }
             E.PROPERTY,
-            E.PARAMETER -> (m as TsElement).typeNode?.let { tyOf(it, env) } ?: m.initializer?.let { exprTy(it) } ?: TsTy.Unknown
+            E.PARAMETER -> (m as TsElement).typeNode?.let { tyOf(it, env) }
+                ?: m.initializer?.let { exprTy(it) }
+                ?: TsTy.Unknown
             E.PROPERTY_ASSIGNMENT -> lastOperandTy(m)
             E.SHORTHAND_PROPERTY -> (m as TsShorthandProperty).reference?.resolve()?.let { declTy(it) } ?: TsTy.Unknown
             else -> declTy(m)
@@ -460,7 +466,11 @@ object TsTypes {
                     val fnType = functionTypeIn(ann) ?: return@forEachIndexed
                     val ret = types(fnType).lastOrNull() ?: return@forEachIndexed
                     val tp = typeParameterIn(ret, tps) ?: return@forEachIndexed
-                    if (tp !in out) returnTy(TsTy.Fn(arg, emptyMap()), null).takeIf { it != TsTy.Unknown }?.let { out[tp] = awaited(it) }
+                    if (tp !in out) {
+                        returnTy(TsTy.Fn(arg, emptyMap()), null)
+                            .takeIf { it != TsTy.Unknown }
+                            ?.let { out[tp] = awaited(it) }
+                    }
                     return@forEachIndexed
                 }
                 val (refNode, element) = when (ann.node.elementType) {
@@ -629,7 +639,9 @@ object TsTypes {
             E.PAREN_EXPRESSION,
             E.NON_NULL_EXPRESSION -> firstOperandTy(e)
             E.REFERENCE -> referenceTy(e as TsReferenceExpr)
-            E.SUPER_EXPRESSION -> (owner(e) as? TsClass)?.let { supertypes(TsTy.Inst(it)).firstOrNull() } ?: TsTy.Unknown
+            E.SUPER_EXPRESSION -> (owner(e) as? TsClass)
+                ?.let { supertypes(TsTy.Inst(it)).firstOrNull() }
+                ?: TsTy.Unknown
             E.TEMPLATE_EXPRESSION -> global("String", e)
             E.THIS_EXPRESSION -> thisTy(e)
             else -> TsTy.Unknown
@@ -914,7 +926,9 @@ object TsTypes {
             .child(E.TYPE_PARAMETER)
             ?.let { types(it).firstOrNull() }
             ?: return TsTy.Unknown
-        if (constraint.node.elementType != E.TYPE_OPERATOR || constraint.firstChild?.text != "keyof") return TsTy.Unknown
+        if (constraint.node.elementType != E.TYPE_OPERATOR || constraint.firstChild?.text != "keyof") {
+            return TsTy.Unknown
+        }
         return firstTypeTy(constraint, env)
     }
 

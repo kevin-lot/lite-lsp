@@ -88,7 +88,9 @@ object KtInheritance : LiteHierarchy {
         member: PsiElement,
         scope: SearchScope,
     ): List<KtNamedDeclaration> {
-        if (member !is KtFunction && member !is KtProperty && member !is KtParameter && member !is PsiMethod) return emptyList()
+        if (member !is KtFunction && member !is KtProperty && member !is KtParameter && member !is PsiMethod) {
+            return emptyList()
+        }
         val name = (member as? PsiNamedElement)?.name ?: return emptyList()
         val owner = ownerOf(member) ?: return emptyList()
         val renamed = (member as? PsiMethod)?.let(KtJava::renamed)
@@ -102,7 +104,9 @@ object KtInheritance : LiteHierarchy {
     fun ownerOf(member: PsiElement): PsiElement? {
         if (member is PsiMember) return member.containingClass
         val parent = member.parent ?: return null
-        if (parent.node.elementType == E.CLASS_BODY) return parent.parent.takeIf { it is KtClass || it is KtObjectDeclaration }
+        if (parent.node.elementType == E.CLASS_BODY) {
+            return parent.parent.takeIf { it is KtClass || it is KtObjectDeclaration }
+        }
         if (member is KtParameter && member.isProperty) return parent.parent?.parent as? KtClass
         return null
     }

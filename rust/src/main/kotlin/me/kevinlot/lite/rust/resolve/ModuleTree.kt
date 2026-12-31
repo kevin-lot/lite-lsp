@@ -99,7 +99,11 @@ object ModuleTree {
         ) {
             val vf = file.originalFile.virtualFile ?: return@cached null
             if (crateInfo(file) != null) return@cached null
-            val (stem, base) = if (vf.name == "mod.rs") vf.parent?.name to vf.parent?.parent else vf.nameWithoutExtension to vf.parent
+            val (stem, base) = if (vf.name == "mod.rs") {
+                vf.parent?.name to vf.parent?.parent
+            } else {
+                vf.nameWithoutExtension to vf.parent
+            }
             if (stem == null || base == null) return@cached null
             val candidates = buildList {
                 MOD_RS_NAMES.forEach { base.findChild(it)?.let(::add) }

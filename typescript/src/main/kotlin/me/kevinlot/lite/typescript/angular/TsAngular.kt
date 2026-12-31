@@ -85,7 +85,9 @@ class AngularInlineInjector : MultiHostInjector {
                 it.pieces.last().range.endOffset,
             ) }
             .sortedBy { it.startOffset }
-        val markup = (listOf(content.startOffset) + taken.map { it.endOffset }).zip(taken.map { it.startOffset } + content.endOffset)
+        val starts = listOf(content.startOffset) + taken.map { it.endOffset }
+        val ends = taken.map { it.startOffset } + content.endOffset
+        val markup = starts.zip(ends)
         val text = markup.joinToString(
             "",
         ) { (from, to) -> literal.text.substring(from, to) }
@@ -132,7 +134,8 @@ object AngularTemplates {
 
     /** [literal] is the `template` of a `@Component({ … })`. */
     fun isInline(literal: TsStringLiteral): Boolean {
-        if ((literal.parent as? TsNamedDecl)?.takeIf { it.type == E.PROPERTY_ASSIGNMENT }?.name != "template") return false
+        val property = (literal.parent as? TsNamedDecl)?.takeIf { it.type == E.PROPERTY_ASSIGNMENT }
+        if (property?.name != "template") return false
         return PsiTreeUtil
             .findFirstParent(
                 literal,
@@ -275,10 +278,9 @@ object AngularTemplates {
                     tree,
                 ) { element ->
                     if (element is XmlAttribute) found += declared(element).map { Variable(it, element) }
-                    if (injected && element is TsNamedDecl && element.type == E.VARIABLE) element.name?.let { found += Variable(
-                        it,
-                        element,
-                    ) }
+                    if (injected && element is TsNamedDecl && element.type == E.VARIABLE) {
+                        element.name?.let { found += Variable(it, element) }
+                    }
                     if (!injected && element is PsiLanguageInjectionHost) {
                         manager.enumerate(
                             element,

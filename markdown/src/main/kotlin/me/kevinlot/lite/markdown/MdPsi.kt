@@ -765,7 +765,10 @@ object Md {
                     .fileSystem
                     .findFileByPath(home + written.substring(1))
             }
-            written.startsWith("/") -> ProjectFileIndex.getInstance(project).getContentRootForFile(from)?.findFileByRelativePath(relative)
+            written.startsWith("/") -> ProjectFileIndex
+                .getInstance(project)
+                .getContentRootForFile(from)
+                ?.findFileByRelativePath(relative)
             else -> from.parent?.findFileByRelativePath(relative)
         }
     }

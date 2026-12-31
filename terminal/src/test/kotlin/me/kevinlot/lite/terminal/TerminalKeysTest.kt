@@ -292,7 +292,9 @@ private class FakeTerminal {
     }
 }
 
-private inline fun <reified T : Any> fake(crossinline call: (proxy: Any, name: String, args: Array<out Any?>) -> Any?): T {
+private inline fun <reified T : Any> fake(
+    crossinline call: (proxy: Any, name: String, args: Array<out Any?>) -> Any?,
+): T {
     val type = T::class.java
     return type.cast(Proxy.newProxyInstance(
         type.classLoader,

@@ -364,7 +364,9 @@ object KtTypes {
                     ?.let { KtTy.Cls(it) }
                     ?: KtTy.Cls(target)
             }
-            is KtEnumEntry -> PsiTreeUtil.getParentOfType(target, KtClass::class.java)?.let { KtTy.Cls(it) } ?: KtTy.Unknown
+            is KtEnumEntry -> PsiTreeUtil.getParentOfType(target, KtClass::class.java)
+                ?.let { KtTy.Cls(it) }
+                ?: KtTy.Unknown
             is KtElement -> if (target.node.elementType == E.FUNCTION_LITERAL) itType(target) else KtTy.Unknown
             is PsiField -> memberType(target, target.type, subst)
             is PsiMethod -> memberType(target, target.returnType, subst)

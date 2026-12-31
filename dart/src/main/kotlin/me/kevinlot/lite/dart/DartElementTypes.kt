@@ -48,7 +48,8 @@ object DartElementTypes {
     val TYPE_PARAMETER = DartElementType("TYPE_PARAMETER")
     val TYPE_PARAMETERS = DartElementType("TYPE_PARAMETERS")
     val URI_ELEMENT = DartElementType("URI_ELEMENT")
-    val VAR_ACCESS_DECLARATION = DartElementType("VAR_ACCESS_DECLARATION") // the first variable, with the modifiers and the type
+    // the first variable, with the modifiers and the type
+    val VAR_ACCESS_DECLARATION = DartElementType("VAR_ACCESS_DECLARATION")
     val VAR_DECLARATION_LIST = DartElementType("VAR_DECLARATION_LIST")
     val VAR_DECLARATION_LIST_PART = DartElementType("VAR_DECLARATION_LIST_PART")
     val VAR_INIT = DartElementType("VAR_INIT") // also the default value of a parameter
