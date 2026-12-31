@@ -1,6 +1,8 @@
 package me.kevinlot.lite.kotlin
 
 import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.vfs.VfsUtil
+import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import me.kevinlot.lite.core.EnvironmentKey
@@ -128,6 +130,32 @@ class KtGradleJarsTest : BasePlatformTestCase() {
                 "dependencies { implementation(\"org.x:a:1\") }\n",
             ),
         )
+    }
+
+    @Test
+    fun `a source set that is a content root has the script of its module`() {
+        val source = File(base, "app/src/main/Main.kt")
+        source
+            .parentFile
+            .mkdirs()
+        source.writeText("")
+        val script = File(base, "app/build.gradle.kts")
+        script.writeText("")
+        val roots = listOf(File(base, "app"), source.parentFile)
+            .map { VfsUtil.findFileByIoFile(it, true) ?: error("no folder at $it") }
+        roots.forEach { PsiTestUtil.addContentRoot(module, it) }
+        try {
+            assertEquals(
+                script.path,
+                methodOf(GradleProjects::class.java, "keyOf")
+                    .invoke(
+                        GradleProjects.getInstance(project),
+                        VfsUtil.findFileByIoFile(source, true),
+                    ),
+            )
+        } finally {
+            roots.forEach { PsiTestUtil.removeContentEntry(module, it) }
+        }
     }
 
     @Test

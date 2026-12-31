@@ -6,6 +6,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.testFramework.LightProjectDescriptor
+import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.core.TestFile
@@ -784,6 +785,36 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `parameter`() {
         one("fun f(<def>a: Int) = <ref>a")
+    }
+
+    @Test
+    fun `project of a source set that is a content root`() {
+        val main = "fun f() = shout()"
+        myFixture.addFileToProject("w/settings.gradle.kts", "")
+        myFixture.addFileToProject("w/app/build.gradle.kts", "")
+        myFixture.addFileToProject("w/app/src/main/Main.kt", main)
+        myFixture.addFileToProject(
+            "w/core/src/main/Core.kt",
+            "fun shout() = 1",
+        )
+        val roots = listOf(
+            "w",
+            "w/app",
+            "w/app/src/main",
+            "w/core/src/main",
+        ).map(myFixture::findFileInTempDir)
+        roots.forEach { PsiTestUtil.addContentRoot(module, it) }
+        try {
+            assertEquals(
+                listOf("w/core/src/main/Core.kt"),
+                filesAt(
+                    "w/app/src/main/Main.kt",
+                    main.indexOf("shout"),
+                ),
+            )
+        } finally {
+            roots.forEach { PsiTestUtil.removeContentEntry(module, it) }
+        }
     }
 
     @Test

@@ -16,8 +16,8 @@ import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 
 /**
- * How a language finds its project: the nearest [rootManifests], else [moduleManifests], else the highest `src/` or
- * `.git`. Without these, the content root. Never above it: the sibling projects of a workspace stay apart.
+ * How a language finds its project: the nearest [rootManifests], else [moduleManifests], in all the open folders. Else
+ * the highest `src/` or `.git` of the content root, or the content root: the sibling projects stay apart.
  */
 data class ProjectLayout(
     val rootManifests: List<String>,
@@ -43,20 +43,20 @@ data class ProjectLayout(
     ): ProjectRoot? {
         file ?: return null
         if (file.fileSystem is JarFileSystem) return null
-        val bound = ProjectFileIndex
+        val content = ProjectFileIndex
             .getInstance(project)
             .getContentRootForFile(file)
-            ?.let { FilePath(it.path) }
         val start = file.takeIf { it.isDirectory } ?: file.parent
-        val dirs = generateSequence(start) { it.parent }
-            .takeWhile { bound == null || FilePath(it.path) == bound || FilePath(it.path).isBelow(bound) }
-            .toList()
-        val root = dirs.firstOrNull { dir -> rootManifests.any { dir.findChild(it) != null } }
-        val module = dirs.firstOrNull { dir -> moduleManifests.any { dir.findChild(it) != null } }
-        val marked = dirs.lastOrNull { dir ->
-            FilePath(dir.path) != bound && (dir.findChild("src")?.isDirectory == true || dir.findChild(".git") != null)
+        val open = foldersUpTo(
+            start,
+            outermostContentRoot(project, file),
+        )
+        val root = open.firstOrNull { dir -> rootManifests.any { dir.findChild(it) != null } }
+        val module = open.firstOrNull { dir -> moduleManifests.any { dir.findChild(it) != null } }
+        val marked = foldersUpTo(start, content).lastOrNull { dir ->
+            dir != content && (dir.findChild("src")?.isDirectory == true || dir.findChild(".git") != null)
         }
-        val path = (root ?: module ?: marked)?.path ?: bound?.value
+        val path = (root ?: module ?: marked ?: content)?.path
         return path?.let(::ProjectRoot)
     }
 
@@ -84,6 +84,16 @@ data class ProjectLayout(
             val scope = LiteProjectScope.create(project, this, file.virtualFile, extra)
             CachedValueProvider.Result.create(scope, *deps)
         }
+    }
+
+    /** [start] and the folders above it, up to [last]: all of them when it is null. */
+    private fun foldersUpTo(
+        start: VirtualFile?,
+        last: VirtualFile?,
+    ): List<VirtualFile> {
+        return generateSequence(
+            start,
+        ) { dir -> dir.parent.takeUnless { dir == last } }.toList()
     }
 }
 
@@ -178,4 +188,19 @@ private constructor(
     override fun toString(): String {
         return "Lite project ${root ?: "<whole project>"}"
     }
+}
+
+/**
+ * The highest open folder that holds [file]. The Gradle import makes a content root of each `src/main`, inside the one
+ * of its module: the nearest content root does not hold the build script.
+ */
+fun outermostContentRoot(
+    project: Project,
+    file: VirtualFile,
+): VirtualFile? {
+    val index = ProjectFileIndex.getInstance(project)
+    return generateSequence(
+        index.getContentRootForFile(file),
+    ) { root -> root.parent?.let { index.getContentRootForFile(it, false) } }
+        .lastOrNull()
 }

@@ -6,7 +6,6 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
-import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.VirtualFile
 import java.io.File
 import me.kevinlot.lite.core.Coordinates
@@ -24,6 +23,7 @@ import me.kevinlot.lite.core.MavenVersion
 import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.VersionCatalog
 import me.kevinlot.lite.core.VfsUrl
+import me.kevinlot.lite.core.outermostContentRoot
 import me.kevinlot.lite.kotlin.resolve.KtProjectScope
 import org.jetbrains.annotations.TestOnly
 
@@ -320,7 +320,7 @@ class GradleProjects(
     }
 
     private fun owningBuildScript(file: VirtualFile): File? {
-        val bound = runReadActionBlocking { ProjectFileIndex.getInstance(project).getContentRootForFile(file) }?.path
+        val bound = runReadActionBlocking { outermostContentRoot(project, file) }?.path
             ?: project.guessProjectDir()?.path
             ?: return null
         var dir: File? = File(file.path).parentFile
