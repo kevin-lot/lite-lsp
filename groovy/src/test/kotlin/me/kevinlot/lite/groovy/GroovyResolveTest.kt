@@ -673,5 +673,5 @@ class GroovyResolveTest : GroovyTestCase() {
         one("def <def>record = 1\ndef var = 2\nprintln <ref>record + var")
     }
 
-    private fun unresolved(code: String) = resolve.none(TestFile("main.groovy", code))
+    private fun unresolved(code: String): Unit = resolve.none(TestFile("main.groovy", code))
 }

@@ -759,7 +759,7 @@ class TsResolveTest : TsTestCase() {
         )
     }
 
-    private fun withLib(code: String) = check(
+    private fun withLib(code: String): Unit = check(
         TestFile("lib.d.ts", lib),
         TestFile("main.ts", code),
     )

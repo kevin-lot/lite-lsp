@@ -85,7 +85,7 @@ open class TsElement(
     }
 
     /** Contextual or reserved modifier among the direct tokens (`export`, `static`, `private`…). */
-    fun hasModifier(text: String) = node.getChildren(MODIFIER_TOKENS).any { it.text == text }
+    fun hasModifier(text: String): Boolean = node.getChildren(MODIFIER_TOKENS).any { it.text == text }
 
     fun hasToken(t: IElementType): Boolean {
         return node.findChildByType(t) != null
@@ -107,7 +107,7 @@ open class TsNamedDecl(
         )
         val MEMBERS = TokenSet.create(E.PROPERTY, E.METHOD)
 
-        fun unquote(s: String) = if (s.length >= 2 && (s[0] == '"' || s[0] == '\'')) s.substring(1, s.length - 1) else s
+        fun unquote(s: String): String = if (s.length >= 2 && (s[0] == '"' || s[0] == '\'')) s.substring(1, s.length - 1) else s
     }
 
     val isDefault: Boolean

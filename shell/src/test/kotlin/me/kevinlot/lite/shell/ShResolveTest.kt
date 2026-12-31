@@ -290,5 +290,5 @@ class ShResolveTest : ShTestCase() {
         )
     }
 
-    private fun unresolved(code: String) = resolve.none(TestFile("main.sh", code))
+    private fun unresolved(code: String): Unit = resolve.none(TestFile("main.sh", code))
 }

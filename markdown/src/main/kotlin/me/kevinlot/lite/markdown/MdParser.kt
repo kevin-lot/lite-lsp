@@ -187,7 +187,7 @@ class MdParser : LiteParser() {
     }
 
     /** One token, as an element of its own when it holds references. */
-    private fun token() = when (b.tokenType) {
+    private fun token(): Unit = when (b.tokenType) {
         T.CODE_SPAN -> leaf(E.CODE_SPAN)
         T.HTML -> leaf(E.HTML_TAG)
         else -> advance()
@@ -228,5 +228,5 @@ object MdElementTypes {
     val STRONG = t("STRONG")
     val STRIKE = t("STRIKE")
 
-    private fun t(name: String) = MdElementType(name)
+    private fun t(name: String): MdElementType = MdElementType(name)
 }

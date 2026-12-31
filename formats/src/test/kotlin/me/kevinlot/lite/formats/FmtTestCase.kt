@@ -10,7 +10,7 @@ import me.kevinlot.lite.core.cpuTime
 
 /** Helpers shared by the tests of the formats: `<ref>` / `<def>` markers and token lists. */
 abstract class FmtTestCase : BasePlatformTestCase() {
-    protected val resolve
+    protected val resolve: MarkedResolve
         get() = MarkedResolve(
             myFixture,
             nameStart = { (it as? FmtWord)?.decl?.range?.startOffset },
@@ -21,7 +21,7 @@ abstract class FmtTestCase : BasePlatformTestCase() {
         tokens: List<FoundToken>,
         cat: Cat,
         text: String,
-    ) = assertTrue(
+    ): Unit = assertTrue(
         "no $cat '$text' in $tokens",
         tokens.any { it.cat == cat && it.text == text },
     )
@@ -39,7 +39,7 @@ abstract class FmtTestCase : BasePlatformTestCase() {
     protected fun fails(
         message: String = "",
         check: () -> Unit,
-    ) = assertThrows(
+    ): Unit = assertThrows(
         AssertionError::class.java,
         message,
     ) { check() }
@@ -67,13 +67,13 @@ abstract class FmtTestCase : BasePlatformTestCase() {
         text: String,
         def: String,
         ref: String,
-    ) = markDef(markRef(text, ref), def)
+    ): String = markDef(markRef(text, ref), def)
 
     /** [text] with `<def>` at the `|` of [def]. */
     protected fun markDef(
         text: String,
         def: String,
-    ) = text.replaceFirst(
+    ): String = text.replaceFirst(
         def.replace("|", ""),
         def.replace("|", "<def>"),
     )
@@ -82,7 +82,7 @@ abstract class FmtTestCase : BasePlatformTestCase() {
     protected fun markRef(
         text: String,
         ref: String,
-    ) = text.replaceFirst(
+    ): String = text.replaceFirst(
         ref.replace("^", ""),
         ref.replace("^", "<ref>"),
     )

@@ -373,7 +373,7 @@ class TsEnvironments(
     }
 
     @TestOnly
-    fun setForTests(env: TsProjectEnv) = put(env.root.asKey(), env)
+    fun setForTests(env: TsProjectEnv): Unit = put(env.root.asKey(), env)
 
     /** A manifest or lock file changed (`npm install`): the projects that hold it. */
     override fun staleKeys(

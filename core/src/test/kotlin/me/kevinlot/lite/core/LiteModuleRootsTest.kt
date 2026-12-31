@@ -10,7 +10,7 @@ import org.junit.runners.JUnit4
 
 @RunWith(JUnit4::class)
 class LiteModuleRootsTest : BasePlatformTestCase() {
-    private val index
+    private val index: ProjectFileIndex
         get() = ProjectFileIndex.getInstance(project)
 
     @Test

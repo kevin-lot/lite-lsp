@@ -8,10 +8,10 @@ import me.kevinlot.lite.core.TestFile
 abstract class LuaTestCase : BasePlatformTestCase() {
     protected val foo = "---@class Foo\n---@field id number\n---@field <def>name string\nlocal Foo = {}\n"
 
-    protected val resolve
+    protected val resolve: MarkedResolve
         get() = MarkedResolve(myFixture, parses = true, single = true)
 
-    protected fun check(vararg files: TestFile) = resolve.check(*files)
+    protected fun check(vararg files: TestFile): Unit = resolve.check(*files)
 
-    protected fun one(code: String) = check(TestFile("main.lua", code))
+    protected fun one(code: String): Unit = check(TestFile("main.lua", code))
 }

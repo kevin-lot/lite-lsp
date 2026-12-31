@@ -49,7 +49,7 @@ class PyFindUsagesProvider : LiteFindUsagesProvider(
         return element is PyNamedDecl
     }
 
-    override fun kindOf(element: PsiElement) = when {
+    override fun kindOf(element: PsiElement): String = when {
         element is PyClass -> "class"
         element is PyFunction && element.containingClass != null -> "method"
         element is PyFunction -> "function"

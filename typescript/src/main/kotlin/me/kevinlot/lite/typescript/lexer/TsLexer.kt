@@ -109,7 +109,7 @@ class TsLexer(
         return T.KEYWORDS[buf.subSequence(s, pos).toString()] ?: T.IDENTIFIER
     }
 
-    private fun inJsxMarkup() = stack.lastOrNull()?.get(0).let { it == JSX_CHILDREN || it == JSX_TAG }
+    private fun inJsxMarkup(): Boolean = stack.lastOrNull()?.get(0).let { it == JSX_CHILDREN || it == JSX_TAG }
 
     private fun js(): IElementType {
         jsxClosed = false

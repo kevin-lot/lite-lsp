@@ -340,5 +340,5 @@ class PbResolveTest : PbTestCase() {
         )
     }
 
-    private fun one(code: String) = check(TestFile("a.proto", code))
+    private fun one(code: String): Unit = check(TestFile("a.proto", code))
 }

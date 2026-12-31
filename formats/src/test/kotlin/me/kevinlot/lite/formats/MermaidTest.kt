@@ -270,5 +270,5 @@ class MermaidTest : FmtTestCase() {
     private fun names(
         name: String,
         text: String,
-    ) = Fmt.links(myFixture.configureByText(name, text)).decls.map { it.key.value }
+    ): List<String> = Fmt.links(myFixture.configureByText(name, text)).decls.map { it.key.value }
 }

@@ -464,7 +464,7 @@ object Just : Format(
     }
 
     /** [s] at the same offsets, without its strings (blanked) nor its comment. */
-    private fun code(s: String) = STRING.replace(s) { " ".repeat(it.value.length) }.substringBefore('#')
+    private fun code(s: String): String = STRING.replace(s) { " ".repeat(it.value.length) }.substringBefore('#')
 
     /** The header's `:` (not `:=`, not inside quotes or parentheses), or null when the line is no recipe. */
     private fun colonOf(s: String): Int? {
@@ -484,5 +484,5 @@ object Just : Format(
     }
 
     /** How many brackets [s] opens without closing them: the expression goes on over the next lines. */
-    private fun unclosed(s: String) = code(s).let { c -> c.count { it in "({[" } - c.count { it in ")}]" } }
+    private fun unclosed(s: String): Int = code(s).let { c -> c.count { it in "({[" } - c.count { it in ")}]" } }
 }

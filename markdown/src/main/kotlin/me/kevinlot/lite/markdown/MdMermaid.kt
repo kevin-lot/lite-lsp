@@ -487,7 +487,7 @@ private class GraphBuilder {
     val nodes = LinkedHashMap<DiagramNodeId, DNode>()
     val edges = ArrayList<DEdge>()
 
-    fun build(horizontal: Boolean) = Diagram.Graph(
+    fun build(horizontal: Boolean): Diagram.Graph = Diagram.Graph(
         nodes.values.toList(),
         edges.toList(),
         horizontal,

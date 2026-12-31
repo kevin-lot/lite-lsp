@@ -8,7 +8,7 @@ value class ModificationStamp(
     val value: Long,
 ) {
     companion object {
-        fun of(file: VirtualFile) = ModificationStamp(file.modificationStamp)
+        fun of(file: VirtualFile): ModificationStamp = ModificationStamp(file.modificationStamp)
     }
 
     override fun toString(): String {

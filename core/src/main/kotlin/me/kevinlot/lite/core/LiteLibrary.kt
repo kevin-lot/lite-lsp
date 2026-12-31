@@ -43,7 +43,7 @@ class LiteLibrary(
         return null
     }
 
-    override fun getPresentableText() = title
+    override fun getPresentableText(): String = title
 
     override fun getSourceRoots(): Collection<VirtualFile> {
         return sources

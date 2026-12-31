@@ -76,7 +76,7 @@ abstract class LiteEnvironments<E : Any>(
     }
 
     /** A load after the one that runs: the running load may have read the files before the change. */
-    override fun reload(changed: Collection<FilePath>) = staleKeys(changed, keys).forEach(loads::again)
+    override fun reload(changed: Collection<FilePath>): Unit = staleKeys(changed, keys).forEach(loads::again)
 
     /** The loads of the keys in [folders] start again: each `read` sees what is left of its project. */
     override fun removed(folders: Collection<FilePath>) {

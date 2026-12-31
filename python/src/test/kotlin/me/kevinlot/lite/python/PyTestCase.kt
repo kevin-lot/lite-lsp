@@ -9,7 +9,7 @@ import me.kevinlot.lite.python.resolve.PyEnvironments
 
 /** What the tests of the module share: how they read their files, resolve and parse. */
 abstract class PyTestCase : BasePlatformTestCase() {
-    protected val resolve
+    protected val resolve: MarkedResolve
         get() = MarkedResolve(myFixture)
 
     override fun tearDown() {
@@ -22,7 +22,7 @@ abstract class PyTestCase : BasePlatformTestCase() {
         }
     }
 
-    protected fun check(vararg files: TestFile) = resolve.check(*files)
+    protected fun check(vararg files: TestFile): Unit = resolve.check(*files)
 
     protected fun declarations(code: String): List<PyNamedDecl> {
         return PsiTreeUtil
@@ -33,7 +33,7 @@ abstract class PyTestCase : BasePlatformTestCase() {
             .toList()
     }
 
-    protected fun one(code: String) = check(TestFile("main.py", code))
+    protected fun one(code: String): Unit = check(TestFile("main.py", code))
 
-    protected fun unresolved(code: String) = resolve.none(TestFile("main.py", code))
+    protected fun unresolved(code: String): Unit = resolve.none(TestFile("main.py", code))
 }

@@ -343,7 +343,7 @@ class GroovyParserTest : GroovyTestCase() {
 
     @Test
     fun `reads casts and parentheses`() {
-        fun types(code: String) = PsiTreeUtil
+        fun types(code: String): List<String> = PsiTreeUtil
             .findChildrenOfType(
                 parses("a.groovy", code),
                 GroovyType::class.java,
@@ -399,7 +399,7 @@ class GroovyParserTest : GroovyTestCase() {
 
     @Test
     fun `reads declarations and expressions that look the same`() {
-        fun variables(code: String) = PsiTreeUtil
+        fun variables(code: String): List<String?> = PsiTreeUtil
             .findChildrenOfType(
                 parses("a.groovy", code),
                 GroovyVariable::class.java,

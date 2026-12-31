@@ -509,7 +509,7 @@ object ShPsi {
     /** A variable name: `[A-Za-z_][A-Za-z0-9_]*`. */
     val NAME = Regex("[A-Za-z_][A-Za-z0-9_]*")
 
-    fun baseName(text: String) = text.takeWhile { it.isLetterOrDigit() || it == '_' }
+    fun baseName(text: String): String = text.takeWhile { it.isLetterOrDigit() || it == '_' }
 
     fun create(node: ASTNode): PsiElement {
         return when (node.elementType) {

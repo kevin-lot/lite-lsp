@@ -45,7 +45,7 @@ class DartFindUsagesProvider : LiteFindUsagesProvider(
         return element is DartName
     }
 
-    override fun kindOf(element: PsiElement) = when ((element as? DartName)?.declaration?.elementType) {
+    override fun kindOf(element: PsiElement): String = when ((element as? DartName)?.declaration?.elementType) {
         E.CLASS_DEFINITION -> "class"
         E.ENUM_CONSTANT_DECLARATION -> "enum value"
         E.ENUM_DEFINITION -> "enum"

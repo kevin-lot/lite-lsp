@@ -77,5 +77,5 @@ class DartHighlightingTest : DartTestCase() {
         )
     }
 
-    private fun annotated(code: String) = myFixture.annotated("a.dart", code, "DART_")
+    private fun annotated(code: String): String = myFixture.annotated("a.dart", code, "DART_")
 }

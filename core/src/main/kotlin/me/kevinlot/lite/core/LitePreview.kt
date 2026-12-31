@@ -44,7 +44,7 @@ abstract class LitePreviewEditor<T>(
     init {
         document.addDocumentListener(
             object : DocumentListener {
-                override fun documentChanged(event: DocumentEvent) = schedule(CHANGE_DELAY)
+                override fun documentChanged(event: DocumentEvent): Unit = schedule(CHANGE_DELAY)
             },
             this,
         )

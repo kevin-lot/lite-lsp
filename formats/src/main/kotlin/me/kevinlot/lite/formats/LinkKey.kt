@@ -10,7 +10,7 @@ value class LinkKey(
 ) {
     companion object {
         /** The key of a YAML file, by its place. */
-        fun of(pointer: JsonPointer) = LinkKey("key:$pointer")
+        fun of(pointer: JsonPointer): LinkKey = LinkKey("key:$pointer")
     }
 
     val kind: String

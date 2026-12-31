@@ -371,7 +371,7 @@ object CronTokens {
         ')' to RPAREN,
     )
 
-    private fun token(name: String) = IElementType(name, CronLanguage)
+    private fun token(name: String): IElementType = IElementType(name, CronLanguage)
 }
 
 /**

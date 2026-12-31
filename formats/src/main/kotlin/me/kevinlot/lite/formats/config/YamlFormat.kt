@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats.config
 
 import com.intellij.openapi.util.TextRange
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiManager
@@ -221,7 +222,7 @@ object Yaml : Format(
         override fun resolve(
             file: PsiFile,
             ref: Ref,
-        ) = Pointers.resolveYaml(file, ref, this)
+        ): List<PsiElement>? = Pointers.resolveYaml(file, ref, this)
             ?: GithubActions.resolve(file, ref, this)
             ?: Serverless.resolve(file, ref, this)
 

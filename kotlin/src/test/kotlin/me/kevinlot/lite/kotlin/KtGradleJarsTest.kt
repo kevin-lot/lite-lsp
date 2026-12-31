@@ -93,7 +93,7 @@ class KtGradleJarsTest : BasePlatformTestCase() {
             .map(::EnvironmentKey)
             .toSet()
 
-        fun reloaded(path: String) = stale.invoke(
+        fun reloaded(path: String): Any? = stale.invoke(
             GradleProjects.getInstance(project),
             listOf(FilePath(path)),
             keys,

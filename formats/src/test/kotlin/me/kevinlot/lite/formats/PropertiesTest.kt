@@ -178,5 +178,5 @@ class PropertiesTest : FmtTestCase() {
         )
     }
 
-    private fun kinds(text: String) = tokens("a.properties", text).map { "${it.cat}:${it.text}" }
+    private fun kinds(text: String): List<String> = tokens("a.properties", text).map { "${it.cat}:${it.text}" }
 }

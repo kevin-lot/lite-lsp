@@ -597,13 +597,13 @@ class MdResolveTest : MdTestCase() {
         )
     }
 
-    private fun check(vararg files: TestFile) = resolve.check(*files)
+    private fun check(vararg files: TestFile): Unit = resolve.check(*files)
 
-    private fun noReference(vararg files: TestFile) = resolve.noReference(*files)
+    private fun noReference(vararg files: TestFile): Unit = resolve.noReference(*files)
 
     /** <ref> resolves to the file at [path]. */
     private fun toFile(
         path: String,
         vararg files: TestFile,
-    ) = resolve.toFile(path, *files)
+    ): Unit = resolve.toFile(path, *files)
 }

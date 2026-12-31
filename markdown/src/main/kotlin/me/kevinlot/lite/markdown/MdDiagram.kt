@@ -616,11 +616,11 @@ internal object MdDiagram {
         lead: Double,
         rankGap: Double,
     ) {
-        fun mainSize(b: Box) = along(horizontal, b.width, b.height)
+        fun mainSize(b: Box): Double = along(horizontal, b.width, b.height)
 
-        fun crossSize(b: Box) = slots.getValue(b)
+        fun crossSize(b: Box): Double = slots.getValue(b)
 
-        fun extent(layer: List<Box>) = layer.sumOf(::crossSize) + NODE_GAP * (layer.size - 1)
+        fun extent(layer: List<Box>): Double = layer.sumOf(::crossSize) + NODE_GAP * (layer.size - 1)
         val widest = layers.maxOf(::extent)
         val _ = layers.fold(
             MARGIN + lead,
@@ -861,7 +861,7 @@ internal fun mix(
     a: Color,
     b: Color,
     t: Double,
-) = Color(
+): Color = Color(
     (a.red + (b.red - a.red) * t).toInt(),
     (a.green + (b.green - a.green) * t).toInt(),
     (a.blue + (b.blue - a.blue) * t).toInt(),

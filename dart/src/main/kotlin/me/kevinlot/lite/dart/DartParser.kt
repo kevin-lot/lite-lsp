@@ -57,7 +57,7 @@ class DartParser : DartExpressionParser() {
         m.done(E.BLOCK)
     }
 
-    override fun file() = repeated(
+    override fun file(): Unit = repeated(
         { false },
     ) { declaration(isMember = false) }
 
@@ -270,7 +270,7 @@ class DartParser : DartExpressionParser() {
         if (!at(T.RBRACE)) semicolon()
     }
 
-    private fun expressions(close: IElementType) = commaSeparated(close, T.COMMA) { expression() }
+    private fun expressions(close: IElementType): Unit = commaSeparated(close, T.COMMA) { expression() }
 
     /** `extension A<B> on C {}`, or `extension type A(B b) {}`. */
     private fun extension(): IElementType {
@@ -552,7 +552,7 @@ class DartParser : DartExpressionParser() {
         }
     }
 
-    private inline fun statements(stop: () -> Boolean) = repeated(stop) { statement() }
+    private inline fun statements(stop: () -> Boolean): Unit = repeated(stop) { statement() }
 
     private fun supertypes() {
         while (true) {

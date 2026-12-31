@@ -167,9 +167,9 @@ object LiteModuleRoots {
             .orEmpty()
         val (testSets, mainSets) = sets.partition { it.name.startsWith("test") || it.name.endsWith("Test") }
 
-        fun code(sets: List<VirtualFile>) = sets.flatMap { set -> set.children.filter { it.isDirectory && it.name in languages } }
+        fun code(sets: List<VirtualFile>): List<VirtualFile> = sets.flatMap { set -> set.children.filter { it.isDirectory && it.name in languages } }
 
-        fun data(sets: List<VirtualFile>) = sets.mapNotNull { set -> set.findChild("resources")?.takeIf { it.isDirectory } }
+        fun data(sets: List<VirtualFile>): List<VirtualFile> = sets.mapNotNull { set -> set.findChild("resources")?.takeIf { it.isDirectory } }
         val sources = code(mainSets)
         val tests = code(testSets)
         val resources = data(mainSets)

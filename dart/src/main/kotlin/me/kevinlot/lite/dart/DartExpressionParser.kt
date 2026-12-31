@@ -183,7 +183,7 @@ abstract class DartExpressionParser : DartPatternParser() {
     }
 
     /** Between brackets, the code can have cascades and closures again. */
-    protected inline fun inBrackets(parse: () -> Unit) = within(
+    protected inline fun inBrackets(parse: () -> Unit): Unit = within(
         Context(isAsync = context.isAsync),
         parse,
     )

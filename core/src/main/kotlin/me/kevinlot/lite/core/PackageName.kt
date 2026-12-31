@@ -14,7 +14,7 @@ value class PackageName(
             return value.isEmpty()
         }
 
-    fun asQualifiedName() = QualifiedName(value)
+    fun asQualifiedName(): QualifiedName = QualifiedName(value)
 
     fun child(name: String): QualifiedName {
         if (isRoot) return QualifiedName(name)

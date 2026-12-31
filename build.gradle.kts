@@ -147,7 +147,7 @@ tasks.register(
                 ?: error("plugin.xml: no <$tag>")
         }
 
-        fun escaped(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace("\"", "&quot;")
+        fun escaped(s: String): String = s.replace("&", "&amp;").replace("<", "&lt;").replace("\"", "&quot;")
         // A tag such as v1.2.3 in place of the version gives a wrong zip name and URL. Only the release files check it.
         require(
             Regex("""(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)""").matches(release),

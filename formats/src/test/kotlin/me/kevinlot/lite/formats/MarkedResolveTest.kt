@@ -68,7 +68,7 @@ class MarkedResolveTest : FmtTestCase() {
         resolve.toFolder("modules/net", main, module)
     }
 
-    private fun variables(declarations: String) = TestFile(
+    private fun variables(declarations: String): TestFile = TestFile(
         "main.tf",
         "${declarations}output \"x\" {\n  value = var.<ref>zone\n}\n",
     )

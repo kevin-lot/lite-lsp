@@ -28,7 +28,7 @@ abstract class LiteInterpolationLexer(
         }
     }
 
-    override fun reset(initialState: Int) = frames.clear()
+    override fun reset(initialState: Int): Unit = frames.clear()
 
     override fun stateHere(): Int {
         return minOf(frames.size, 1)

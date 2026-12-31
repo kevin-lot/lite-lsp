@@ -24,10 +24,10 @@ abstract class QmlTestCase : BasePlatformTestCase() {
         """
         .trimIndent()
 
-    protected val hasQt
+    protected val hasQt: Boolean
         get() = QmlEnvironment.importPaths.any { it.findChild("builtins.qmltypes") != null }
 
-    protected val resolve
+    protected val resolve: MarkedResolve
         get() = MarkedResolve(myFixture, parses = true)
 
     override fun setUp() {
@@ -37,7 +37,7 @@ abstract class QmlTestCase : BasePlatformTestCase() {
             .forEach { VfsRootAccess.allowRootAccess(testRootDisposable, it.path) }
     }
 
-    protected fun check(vararg files: TestFile) = resolve.check(*files)
+    protected fun check(vararg files: TestFile): Unit = resolve.check(*files)
 
     /** A module described by a type description, `<def>` put before [target] (once in it). */
     protected fun described(
@@ -68,5 +68,5 @@ abstract class QmlTestCase : BasePlatformTestCase() {
         myFixture.parses(name, code)
     }
 
-    protected fun unresolved(vararg files: TestFile) = resolve.none(*files)
+    protected fun unresolved(vararg files: TestFile): Unit = resolve.none(*files)
 }

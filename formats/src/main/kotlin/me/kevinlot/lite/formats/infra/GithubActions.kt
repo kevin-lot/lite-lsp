@@ -161,7 +161,7 @@ object GithubActions {
             fun ref(
                 group: MatchGroup,
                 keys: List<LinkKey>,
-            ) = Ref(
+            ): Ref = Ref(
                 TextRange.from(
                     offset + group.range.first,
                     group.value.length,
@@ -341,9 +341,9 @@ object GithubActions {
                 }
         }
 
-        private fun pointer(path: List<String>) = LinkKey.of(JsonPointer.of(path))
+        private fun pointer(path: List<String>): LinkKey = LinkKey.of(JsonPointer.of(path))
 
-        private fun regionEnd(index: Int) = keys.getOrNull(index + 1)?.range?.startOffset ?: text.length
+        private fun regionEnd(index: Int): Int = keys.getOrNull(index + 1)?.range?.startOffset ?: text.length
 
         private fun stepAt(offset: Int): Step? {
             return steps

@@ -61,9 +61,9 @@ class ShFindUsagesProvider : LiteFindUsagesProvider(
     T.COMMENTS,
     T.STRINGS,
 ) {
-    override fun isDeclaration(element: PsiElement) = ShPsi.isDeclaration(element)
+    override fun isDeclaration(element: PsiElement): Boolean = ShPsi.isDeclaration(element)
 
-    override fun kindOf(element: PsiElement) = when (element) {
+    override fun kindOf(element: PsiElement): String = when (element) {
         is ShFunction -> "function"
         else -> "variable"
     }

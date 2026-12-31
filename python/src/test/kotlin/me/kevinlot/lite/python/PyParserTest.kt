@@ -277,7 +277,7 @@ class PyParserTest : PyTestCase() {
         return file
     }
 
-    private fun functionsAndClasses(file: PsiFile) = PsiTreeUtil
+    private fun functionsAndClasses(file: PsiFile): String = PsiTreeUtil
         .findChildrenOfAnyType(
             file,
             PyFunction::class.java,
@@ -286,7 +286,7 @@ class PyParserTest : PyTestCase() {
         .map { (it as PsiNamedElement).name }
         .toString()
 
-    private fun names(file: PsiFile) = PsiTreeUtil
+    private fun names(file: PsiFile): String = PsiTreeUtil
         .findChildrenOfType(file, PyNamedDecl::class.java)
         .map { it.name }
         .toString()

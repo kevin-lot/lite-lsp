@@ -29,7 +29,7 @@ class GradleManifests : BuildManifests() {
     override val lockFiles = setOf(VersionCatalog.FILE_NAME)
     override val manifests = setOf("build.gradle", "build.gradle.kts")
 
-    override fun environment(project: Project) = GradleProjects.getInstance(project)
+    override fun environment(project: Project): GradleProjects = GradleProjects.getInstance(project)
 
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {
         val dir = manifest.parent

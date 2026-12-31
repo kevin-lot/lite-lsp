@@ -209,10 +209,10 @@ abstract class DartTypeParser : LiteParser(
     }
 
     /** Reads the current name as the keyword it is at this place. */
-    protected fun softWord() = soft(T.SOFT_KEYWORDS[b.tokenText])
+    protected fun softWord(): Unit = soft(T.SOFT_KEYWORDS[b.tokenText])
 
     /** With [inExpression], a `?` can start `? a : b`. */
-    protected fun type(inExpression: Boolean = false) = nested {
+    protected fun type(inExpression: Boolean = false): Unit = nested {
         val m = mark()
         typeParts(inExpression)
         m.done(E.TYPE)

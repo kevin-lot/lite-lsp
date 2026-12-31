@@ -37,7 +37,7 @@ value class JsonPointer(
                 .map(Pointers::unescape)
         }
 
-    fun child(segment: String) = JsonPointer("$value/${Pointers.escape(segment)}")
+    fun child(segment: String): JsonPointer = JsonPointer("$value/${Pointers.escape(segment)}")
 
     override fun toString(): String {
         return value

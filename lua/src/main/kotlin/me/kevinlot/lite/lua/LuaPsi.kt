@@ -10,6 +10,7 @@ import com.intellij.psi.PsiReference
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.SearchScope
+import com.intellij.psi.tree.IElementType
 import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.core.incorrectOperation
 import me.kevinlot.lite.core.isA
@@ -55,7 +56,7 @@ open class LuaElement(
 ) : ASTWrapperPsiElement(
     node,
 ) {
-    val type
+    val type: IElementType
         get() = node.elementType
 }
 
@@ -158,7 +159,7 @@ class LuaFieldReference(
         return element.setName(newElementName)
     }
 
-    override fun resolveTargets() = LuaResolve.resolveField(element).filter { it != element }
+    override fun resolveTargets(): List<PsiElement> = LuaResolve.resolveField(element).filter { it != element }
 }
 
 class LuaFuncBody(
@@ -441,7 +442,7 @@ class LuaNameReference(
     }
 
     /** A definition is no use of itself (Ctrl+Click on it lists its usages). */
-    override fun resolveTargets() = LuaResolve.resolveName(element).filter { it != element }
+    override fun resolveTargets(): List<PsiElement> = LuaResolve.resolveName(element).filter { it != element }
 }
 
 /** `require("a.b")`, `dofile("x.lua")` → the file; a rename of the file changes the module name. */

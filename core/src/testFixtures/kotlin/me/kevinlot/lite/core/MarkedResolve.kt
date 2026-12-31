@@ -62,10 +62,10 @@ class MarkedResolve(
     }
 
     /** `<ref>` resolves to nothing. */
-    fun none(vararg files: TestFile) = assertEmpty(describe(targets(write(files))))
+    fun none(vararg files: TestFile): Unit = assertEmpty(describe(targets(write(files))))
 
     /** There is no reference at `<ref>`. */
-    fun noReference(vararg files: TestFile) = assertEmpty(references(write(files)).map { it.canonicalText })
+    fun noReference(vararg files: TestFile): Unit = assertEmpty(references(write(files)).map { it.canonicalText })
 
     /** What `<ref>` resolves to, for the checks a language makes itself. */
     fun targets(vararg files: TestFile): List<PsiElement> {

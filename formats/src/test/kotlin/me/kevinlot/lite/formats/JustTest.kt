@@ -123,9 +123,9 @@ class JustTest : FmtTestCase() {
         ))
     }
 
-    private fun declared(text: String) = links(text).decls.map { it.key.value }
+    private fun declared(text: String): List<String> = links(text).decls.map { it.key.value }
 
-    private fun links(text: String) = Fmt.links(myFixture.configureByText("justfile", text))
+    private fun links(text: String): Links = Fmt.links(myFixture.configureByText("justfile", text))
 
-    private fun referenced(text: String) = links(text).refs.flatMap { it.keys }.map { it.value }
+    private fun referenced(text: String): List<String> = links(text).refs.flatMap { it.keys }.map { it.value }
 }

@@ -28,17 +28,17 @@ abstract class LiteLexer : LexerBase() {
         type = if (pos < end) next() else null
     }
 
-    final override fun getBufferEnd() = end
+    final override fun getBufferEnd(): Int = end
 
-    final override fun getBufferSequence() = buf
+    final override fun getBufferSequence(): CharSequence = buf
 
-    final override fun getState() = state
+    final override fun getState(): Int = state
 
-    final override fun getTokenEnd() = pos
+    final override fun getTokenEnd(): Int = pos
 
-    final override fun getTokenStart() = start
+    final override fun getTokenStart(): Int = start
 
-    final override fun getTokenType() = type
+    final override fun getTokenType(): IElementType? = type
 
     final override fun start(
         buffer: CharSequence,

@@ -103,7 +103,7 @@ class TerminalKeysDispatcher : Disposable {
 class TerminalKeysInstaller : Disposable {
     private val installed = Collections.newSetFromMap(WeakHashMap<TerminalView, Boolean>())
 
-    override fun dispose() = installed.clear()
+    override fun dispose(): Unit = installed.clear()
 
     fun install(view: TerminalView) {
         if (!installed.add(view)) return
@@ -129,7 +129,7 @@ class TerminalKeysInstaller : Disposable {
 class TerminalKeysListener(
     private val project: Project,
 ) : TerminalTabsManagerListener {
-    override fun terminalViewCreated(view: TerminalView) = project.service<TerminalKeysInstaller>().install(view)
+    override fun terminalViewCreated(view: TerminalView): Unit = project.service<TerminalKeysInstaller>().install(view)
 }
 
 /** Starts the dispatcher; listens to the terminals restored before this plugin's listener was there. */
@@ -210,4 +210,4 @@ object TerminalKeys {
 internal fun logSent(
     engine: String,
     keyCode: Int,
-) = LOG.debug("Lite terminal keys: $engine terminal, key $keyCode sent to the program")
+): Unit = LOG.debug("Lite terminal keys: $engine terminal, key $keyCode sent to the program")

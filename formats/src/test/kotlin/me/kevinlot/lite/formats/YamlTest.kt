@@ -252,9 +252,9 @@ class YamlTest : FmtTestCase() {
         )
     }
 
-    private fun yaml(text: String) = tokens("a.yml", text)
+    private fun yaml(text: String): List<FoundToken> = tokens("a.yml", text)
 
-    private fun List<FoundToken>.of(cat: Cat) = filter { it.cat == cat }.map { it.text }
+    private fun List<FoundToken>.of(cat: Cat): List<String> = filter { it.cat == cat }.map { it.text }
 
     private data class Anchors(
         val declarations: List<Int>,

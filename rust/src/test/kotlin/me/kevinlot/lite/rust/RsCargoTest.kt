@@ -443,7 +443,7 @@ class RsCargoTest : BasePlatformTestCase() {
             .url
         val ws = workspace(metadata("/ROOT"))
 
-        fun fix(u: VfsUrl) = VfsUrl(u.value.replace("file:///ROOT", root))
+        fun fix(u: VfsUrl): VfsUrl = VfsUrl(u.value.replace("file:///ROOT", root))
         CargoProjects
             .getInstance(project)
             .setWorkspaceForTests(CargoWorkspace(

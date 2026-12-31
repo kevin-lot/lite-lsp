@@ -307,7 +307,7 @@ class TomlTest : FmtTestCase() {
         def: String,
         ref: String,
         inRoot: Boolean = true,
-    ) = when {
+    ): Unit = when {
         inRoot -> {
             check(
                 TestFile("Cargo.toml", markDef(root, def)),
@@ -329,10 +329,10 @@ class TomlTest : FmtTestCase() {
     private fun catalog(
         def: String,
         ref: String,
-    ) = check(TestFile(
+    ): Unit = check(TestFile(
         "gradle/libs.versions.toml",
         mark(catalog, def, ref),
     ))
 
-    private fun List<FoundToken>.of(cat: Cat) = filter { it.cat == cat }.map { it.text }
+    private fun List<FoundToken>.of(cat: Cat): List<String> = filter { it.cat == cat }.map { it.text }
 }

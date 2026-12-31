@@ -514,7 +514,7 @@ object Hcl : Format(
     }
 
     // An iterator is known by where it is declared: the name alone would join the `s` of two loops.
-    private fun iteratorKey(iterator: HclIterator) = LinkKey("iter:${iterator.offset}.${iterator.name}")
+    private fun iteratorKey(iterator: HclIterator): LinkKey = LinkKey("iter:${iterator.offset}.${iterator.name}")
 
     /**
      * The keys of the object [owner] holds, at every depth: `cfg = { db = { port = 1 } }` declares `cfg.db` and

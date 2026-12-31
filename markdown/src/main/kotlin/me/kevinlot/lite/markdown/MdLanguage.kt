@@ -83,5 +83,5 @@ object MdTokens {
 
     val WHITESPACES = TokenSet.create(TokenType.WHITE_SPACE)
 
-    private fun t(name: String) = MdTokenType(name)
+    private fun t(name: String): MdTokenType = MdTokenType(name)
 }

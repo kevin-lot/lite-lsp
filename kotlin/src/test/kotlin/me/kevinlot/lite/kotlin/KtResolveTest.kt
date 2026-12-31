@@ -2,6 +2,7 @@ package me.kevinlot.lite.kotlin
 
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiClass
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.testFramework.LightProjectDescriptor
@@ -22,7 +23,7 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         + "class Square(val s: Int) : Shape { fun area() = s }\n"
     )
 
-    private val resolve
+    private val resolve: MarkedResolve
         get() = MarkedResolve(myFixture)
 
     @Test
@@ -92,7 +93,7 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     fun `default package source added later`() {
         val main = myFixture.addFileToProject("src/main.kt", "fun f() = shout()")
 
-        fun targets() = targetsAt(main, main.text.indexOf("shout"))
+        fun targets(): List<PsiElement> = targetsAt(main, main.text.indexOf("shout"))
         assertEmpty(targets())
         myFixture.addFileToProject(
             "src/text.kt",
@@ -304,7 +305,7 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
             "package app\n\nfun f(t: Thing) {}",
         )
 
-        fun targets() = targetsAt(main, main.text.lastIndexOf("Thing"))
+        fun targets(): List<PsiElement> = targetsAt(main, main.text.lastIndexOf("Thing"))
         assertEmpty(targets())
         myFixture
             .editor
@@ -1313,7 +1314,7 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         return true
     }
 
-    private fun check(vararg files: TestFile) = resolve.check(*files)
+    private fun check(vararg files: TestFile): Unit = resolve.check(*files)
 
     /** The files that the reference at [offset] of the file at [path] leads to (the files are already added). */
     private fun filesAt(
@@ -1343,12 +1344,12 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         )
     }
 
-    private fun one(code: String) = check(TestFile("src/main.kt", code))
+    private fun one(code: String): Unit = check(TestFile("src/main.kt", code))
 
     /** Like [one], and the reference has no other target. */
-    private fun only(code: String) = MarkedResolve(myFixture, single = true).check(TestFile("src/main.kt", code))
+    private fun only(code: String): Unit = MarkedResolve(myFixture, single = true).check(TestFile("src/main.kt", code))
 
-    private fun unresolved(code: String) = resolve.none(TestFile("src/main.kt", code))
+    private fun unresolved(code: String): Unit = resolve.none(TestFile("src/main.kt", code))
 
     private fun withStdlib(code: String) {
         if (attachStdlib()) one("class B { val <def>q = 1 }\n$code")

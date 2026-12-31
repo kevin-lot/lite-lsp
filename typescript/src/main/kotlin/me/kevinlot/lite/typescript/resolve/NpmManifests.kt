@@ -20,7 +20,7 @@ class NpmManifests : BuildManifests() {
         "bun.lockb",
     )
 
-    override fun environment(project: Project) = TsEnvironments.getInstance(project)
+    override fun environment(project: Project): TsEnvironments = TsEnvironments.getInstance(project)
 
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {
         val dir = manifest.parent

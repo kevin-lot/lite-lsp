@@ -121,7 +121,7 @@ class FmtWord(
     fun replaceIn(
         range: TextRange,
         text: String,
-    ) = replaceLocal(
+    ): Unit = replaceLocal(
         range.shiftLeft(textRange.startOffset),
         text,
     )

@@ -585,7 +585,7 @@ class GroovyParser : LiteParser(
     }
 
     /** An expression, with its arguments when it is a call without parentheses: `a b, c`, `a b c d` for `a(b).c(d)`. */
-    private fun command() = nested { parseCommand() }
+    private fun command(): Unit = nested { parseCommand() }
 
     private fun commandArguments() {
         val m = mark()
@@ -695,7 +695,7 @@ class GroovyParser : LiteParser(
         b.error("Name expected")
     }
 
-    private fun expression() = nested { within(context) { parseExpression() } }
+    private fun expression(): Unit = nested { within(context) { parseExpression() } }
 
     private fun forHeader() {
         if (!at(T.LPAREN)) {
@@ -1103,7 +1103,7 @@ class GroovyParser : LiteParser(
         return isIn(next, DOTS) || (b.rawLookup(next) == T.LPAREN && !breaksBefore(next))
     }
 
-    private fun statement() = nested { parseStatement() }
+    private fun statement(): Unit = nested { parseStatement() }
 
     private fun statements(ends: () -> Boolean) {
         repeated(

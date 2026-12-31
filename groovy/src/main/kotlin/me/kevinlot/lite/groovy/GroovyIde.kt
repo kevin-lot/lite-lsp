@@ -41,7 +41,7 @@ class GroovyFindUsagesProvider : LiteFindUsagesProvider(
         return element is GroovyNamed || (element is GroovyNameRef && element.isBindingDefinition)
     }
 
-    override fun kindOf(element: PsiElement) = when {
+    override fun kindOf(element: PsiElement): String = when {
         element is GroovyClass -> "class"
         element is GroovyMethod -> "method"
         element is GroovyEnumConstant -> "enum constant"

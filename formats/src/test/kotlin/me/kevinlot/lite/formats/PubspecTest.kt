@@ -134,14 +134,14 @@ class PubspecTest : FmtTestCase() {
         path: String,
         file: String,
         marked: String,
-    ) = resolve.toFolder(
+    ): Unit = resolve.toFolder(
         path,
         TestFile("$path/$file", "x"),
         pubspec(marked),
     )
 
     /** The pubspec with [marked] in place of the same line. */
-    private fun pubspec(marked: String) = TestFile(
+    private fun pubspec(marked: String): TestFile = TestFile(
         "pubspec.yaml",
         pubspec.replaceFirst(marked.replace("<ref>", ""), marked),
     )
@@ -149,5 +149,5 @@ class PubspecTest : FmtTestCase() {
     private fun target(
         file: String,
         marked: String,
-    ) = check(TestFile(file, "x"), pubspec(marked))
+    ): Unit = check(TestFile(file, "x"), pubspec(marked))
 }

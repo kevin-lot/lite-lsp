@@ -47,7 +47,7 @@ class LuaFindUsagesProvider : LiteFindUsagesProvider(
             || (element is LuaFieldAccess && element.isDefinitionSite)
     }
 
-    override fun kindOf(element: PsiElement) = when {
+    override fun kindOf(element: PsiElement): String = when {
         element is LuaDocDeclaration && element.tag == LuaTag.CLASS -> "class"
         element is LuaFieldAccess && element.isGlobalDefinition -> "global"
         element is LuaNameDecl && element.isParameter -> "parameter"

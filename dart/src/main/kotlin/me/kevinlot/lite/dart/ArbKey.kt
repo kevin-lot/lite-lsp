@@ -11,7 +11,7 @@ private constructor(
 ) {
     companion object {
         /** The key of [name], as an `.arb` file or the generated getter writes it. */
-        fun of(name: String) = ArbKey(name.replace("_", "").lowercase())
+        fun of(name: String): ArbKey = ArbKey(name.replace("_", "").lowercase())
     }
 
     override fun toString(): String {

@@ -62,7 +62,7 @@ class ShHighlightingTest : ShTestCase() {
         )
     }
 
-    private fun annotated(code: String) = myFixture.annotated("a.sh", code, "SH_")
+    private fun annotated(code: String): String = myFixture.annotated("a.sh", code, "SH_")
 
-    private fun lexed(code: String) = lexed(ShSyntaxHighlighter(), code, "SH_")
+    private fun lexed(code: String): String = lexed(ShSyntaxHighlighter(), code, "SH_")
 }

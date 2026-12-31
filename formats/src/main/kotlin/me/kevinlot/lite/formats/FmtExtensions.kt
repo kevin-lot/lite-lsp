@@ -3,7 +3,9 @@ package me.kevinlot.lite.formats
 import com.intellij.lang.Commenter
 import com.intellij.lang.PairedBraceMatcher
 import com.intellij.lang.ParserDefinition
+import com.intellij.lang.cacheBuilder.WordsScanner
 import com.intellij.lang.findUsages.FindUsagesProvider
+import com.intellij.openapi.fileTypes.SyntaxHighlighter
 import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
@@ -32,8 +34,8 @@ open class FmtExtensions private constructor(
     override fun getSyntaxHighlighter(
         project: Project?,
         virtualFile: VirtualFile?,
-    ) = highlighting.getSyntaxHighlighter(project, virtualFile)
+    ): SyntaxHighlighter = highlighting.getSyntaxHighlighter(project, virtualFile)
 
     // Kotlin does not delegate a Java default method.
-    override fun getWordsScanner() = usages.wordsScanner
+    override fun getWordsScanner(): WordsScanner = usages.wordsScanner
 }

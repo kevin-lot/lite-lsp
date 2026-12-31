@@ -177,7 +177,7 @@ class PbParser : LiteParser(
         m.done(E.MESSAGE_DEFINITION)
     }
 
-    private fun messageBody() = body(E.MESSAGE_BODY, ::messageEntry)
+    private fun messageBody(): Unit = body(E.MESSAGE_BODY, ::messageEntry)
 
     private fun messageEntry() {
         visibility()

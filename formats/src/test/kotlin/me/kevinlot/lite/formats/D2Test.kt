@@ -309,7 +309,7 @@ class D2Test : FmtTestCase() {
     private fun d2(
         def: String,
         ref: String,
-    ) = arrayOf(
+    ): Array<TestFile> = arrayOf(
         TestFile("diagrams/common/c4.d2", library),
         TestFile("diagrams/page.d2", mark(page, def, ref)),
     )

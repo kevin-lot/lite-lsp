@@ -71,7 +71,7 @@ class RsLexerTest : BasePlatformTestCase() {
         )
     }
 
-    private fun read(text: String) = lex(RsLexer(), text)
+    private fun read(text: String): String = lex(RsLexer(), text)
         .filter { it.text.isNotBlank() }
         .joinToString(" ", transform = ::show)
 

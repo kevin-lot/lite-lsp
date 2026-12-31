@@ -22,10 +22,10 @@ abstract class PbTestCase : BasePlatformTestCase() {
         """
         .trimIndent()
 
-    protected val resolve
+    protected val resolve: MarkedResolve
         get() = MarkedResolve(myFixture, parses = true, single = true)
 
-    protected fun check(vararg files: TestFile) = resolve.check(*files)
+    protected fun check(vararg files: TestFile): Unit = resolve.check(*files)
 
     protected fun definitions(code: String): List<PbDefinition> {
         return PsiTreeUtil

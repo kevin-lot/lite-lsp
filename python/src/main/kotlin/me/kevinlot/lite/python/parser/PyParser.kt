@@ -19,7 +19,7 @@ class PyParser : PyPatternParser() {
 
     private var lineColumn = -1
 
-    override fun file() = repeated({ false }) { statement() }
+    override fun file(): Unit = repeated({ false }) { statement() }
 
     /** The value after a `=`, or one more target when another `=` follows. */
     private fun assignedValue() {

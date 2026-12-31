@@ -143,7 +143,7 @@ class LiteParserTest : BasePlatformTestCase() {
     @Test
     fun `an item that reads nothing is an error, not an endless loop`() {
         val parser = object : ToyParser() {
-            override fun file() = repeated({ false }) { eat(NAME) }
+            override fun file(): Unit = repeated({ false }) { eat(NAME) }
         }
         assertEquals(
             listOf("Unexpected ')'", "Unexpected ','"),
@@ -310,7 +310,7 @@ class LiteParserTest : BasePlatformTestCase() {
         return found
     }
 
-    private fun ASTNode.errors() = nodes().mapNotNull { (it as? PsiErrorElement)?.errorDescription }
+    private fun ASTNode.errors(): List<String> = nodes().mapNotNull { (it as? PsiErrorElement)?.errorDescription }
 
     private fun ASTNode.nodes(): List<ASTNode> {
         return getChildren(null).flatMap { listOf(it) + it.nodes() }

@@ -1,5 +1,6 @@
 package me.kevinlot.lite.python
 
+import com.intellij.psi.PsiElement
 import me.kevinlot.lite.core.FilePath
 import me.kevinlot.lite.core.LibraryRoot
 import me.kevinlot.lite.core.ProjectRoot
@@ -507,7 +508,7 @@ class PyResolveTest : PyTestCase() {
                 emptyList(),
             ))
 
-        fun target() = targetsAt(app, app.text.lastIndexOf("run"))
+        fun target(): List<PsiElement> = targetsAt(app, app.text.lastIndexOf("run"))
         assertFalse(target().any { it is PyFunction })
         myFixture.addFileToProject(
             "later/src/lib/core.py",
@@ -524,7 +525,7 @@ class PyResolveTest : PyTestCase() {
             "from lib.core import run\nrun()",
         )
 
-        fun target() = targetsAt(app, app.text.lastIndexOf("run"))
+        fun target(): List<PsiElement> = targetsAt(app, app.text.lastIndexOf("run"))
         assertFalse(target().any { it is PyFunction })
         myFixture.addFileToProject(
             "proj/src/lib/core.py",

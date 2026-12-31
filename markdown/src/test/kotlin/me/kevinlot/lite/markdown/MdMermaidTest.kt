@@ -298,7 +298,7 @@ class MdMermaidTest : BasePlatformTestCase() {
         assertNull(MdMermaid.parse("gantt\n  title Plan\n"))
     }
 
-    private fun graph(code: String) = MdMermaid.parse(code) as Diagram.Graph
+    private fun graph(code: String): Diagram.Graph = MdMermaid.parse(code) as Diagram.Graph
 
-    private fun Diagram.Graph.links() = edges.map { "${it.from}>${it.to}:${it.label}" }
+    private fun Diagram.Graph.links(): List<String> = edges.map { "${it.from}>${it.to}:${it.label}" }
 }

@@ -150,7 +150,7 @@ internal object TomlLinks : Linker() {
         )
     }
 
-    private fun keyOf(name: CatalogName) = LinkKey("${name.section.table}:${name.name}")
+    private fun keyOf(name: CatalogName): LinkKey = LinkKey("${name.section.table}:${name.name}")
 
     private fun MutableMap<TextRange, Decl>.declare(
         key: TomlKey,

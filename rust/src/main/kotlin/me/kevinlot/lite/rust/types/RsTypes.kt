@@ -89,7 +89,7 @@ data class Subst(
         return map[p]
     }
 
-    operator fun plus(o: Subst) = Subst(map + o.map, o.self ?: self)
+    operator fun plus(o: Subst): Subst = Subst(map + o.map, o.self ?: self)
 }
 
 object RsTypes {

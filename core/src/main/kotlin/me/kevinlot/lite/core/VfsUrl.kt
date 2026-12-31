@@ -23,7 +23,7 @@ value class VfsUrl(
     }
 
     /** The address of [path], relative to this folder. */
-    fun child(path: String) = VfsUrl("$value/$path")
+    fun child(path: String): VfsUrl = VfsUrl("$value/$path")
 
     /** Whether [other] is below this folder. */
     fun contains(other: VfsUrl): Boolean {

@@ -167,14 +167,14 @@ abstract class RsExpressionParser : RsPatternParser() {
         return finish(m, E.MACRO_CALL)
     }
 
-    override fun value() = withStructLiterals(true) { expression() }
+    override fun value(): Unit = withStructLiterals(true) { expression() }
 
-    override fun valueBeforeAngle() = withStructLiterals(true) { prefix() }
+    override fun valueBeforeAngle(): Unit = withStructLiterals(true) { prefix() }
 
-    protected fun expression() = binary(ASSIGNMENT)
+    protected fun expression(): Unit = binary(ASSIGNMENT)
 
     /** The tokens between two brackets, which can be all sorts of code. */
-    protected fun group() = bracketed {}
+    protected fun group(): Unit = bracketed {}
 
     /** The inner attributes at the start of a file, a module or a block. */
     protected fun innerAttributes() {

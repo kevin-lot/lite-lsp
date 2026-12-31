@@ -210,7 +210,7 @@ class KtCatalogTest : BasePlatformTestCase() {
         )
     }
 
-    private fun at(key: String) = listOf(catalog.indexOf(key))
+    private fun at(key: String): List<Int> = listOf(catalog.indexOf(key))
 
     private fun entry(vararg path: String): List<Int>? {
         return KtCatalog.entries(myFixture.addFileToProject("gradle/libs.versions.toml", catalog))[path.toList()]

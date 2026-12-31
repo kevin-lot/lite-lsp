@@ -191,7 +191,7 @@ class ScalaParser : LiteParser(
     /** The offsets where the lines start: a search in the text for each operator of a long line is quadratic. */
     private var lineStarts = IntArray(0)
 
-    private val at
+    private val at: IElementType?
         get() = b.tokenType
 
     private val text: CharSequence
@@ -710,7 +710,7 @@ class ScalaParser : LiteParser(
         }
     }
 
-    private fun expr() = nested { anyExpr() }
+    private fun expr(): Unit = nested { anyExpr() }
 
     /** `extends A(x) with B with C`, `extends A, B`, `extends { early } with A`. */
     private fun extendsClause() {
@@ -1019,7 +1019,7 @@ class ScalaParser : LiteParser(
         return t == T.IDENT || t == kw("this") || t == kw("type")
     }
 
-    private fun kw(word: String) = T.kw(word)
+    private fun kw(word: String): ScalaTokenType = T.kw(word)
 
     /** `x => …`, `_ => …`, `x: T => …`, `implicit x => …`, `(a, b) => …`, `(a: A, b: B) => …`. */
     private fun lambda(): Boolean {
@@ -1297,7 +1297,7 @@ class ScalaParser : LiteParser(
         while (at(T.LPAREN) && !newlineBefore()) args()
     }
 
-    private fun pattern() = nested { anyPattern() }
+    private fun pattern(): Unit = nested { anyPattern() }
 
     private fun patternGroup() {
         advance()
@@ -1921,5 +1921,5 @@ object ScalaElementTypes {
     val ASCRIPTION = e("ASCRIPTION")
     val PAREN = e("PAREN")
 
-    private fun e(n: String) = ScalaElementType(n)
+    private fun e(n: String): ScalaElementType = ScalaElementType(n)
 }

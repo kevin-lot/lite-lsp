@@ -69,7 +69,7 @@ class TsFindUsagesProvider : LiteFindUsagesProvider(
         return element is TsNamedDecl && element !is TsSpecifier
     }
 
-    override fun kindOf(element: PsiElement) = when (element.node.elementType) {
+    override fun kindOf(element: PsiElement): String = when (element.node.elementType) {
         E.CLASS_DECLARATION,
         E.CLASS_EXPRESSION -> "class"
         E.ENUM_DECLARATION -> "enum"

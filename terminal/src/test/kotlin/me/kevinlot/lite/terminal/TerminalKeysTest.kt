@@ -50,7 +50,7 @@ class TerminalKeysTest {
                 override fun info(
                     message: String?,
                     t: Throwable?,
-                ) = info(message)
+                ): Unit = info(message)
             }
         }
         try {

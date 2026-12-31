@@ -17,7 +17,7 @@ value class QualifiedName(
             return PackageName(value.substringBeforeLast('.', ""))
         }
 
-    fun asPackage() = PackageName(value)
+    fun asPackage(): PackageName = PackageName(value)
 
     override fun toString(): String {
         return value

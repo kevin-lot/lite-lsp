@@ -2,6 +2,7 @@ package me.kevinlot.lite.typescript
 
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VfsUtil
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import me.kevinlot.lite.core.LibraryRoot
@@ -63,7 +64,7 @@ class TsLibrariesTest : BasePlatformTestCase() {
         val folder = VfsUtil.findFileByIoFile(base, true) ?: error("no folder at $base")
         VfsUtil.markDirtyAndRefresh(false, true, true, folder)
 
-        fun file(path: String) = folder.findFileByRelativePath(path) ?: error("no file at $path")
+        fun file(path: String): VirtualFile = folder.findFileByRelativePath(path) ?: error("no file at $path")
         val attached = attachedLibraries(project)
         assertEquals(
             listOf(

@@ -84,7 +84,7 @@ class RsInheritanceTest : BasePlatformTestCase() {
         """
         .trimIndent()
 
-    private val resolve
+    private val resolve: MarkedResolve
         get() = MarkedResolve(myFixture)
 
     @Test

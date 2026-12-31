@@ -1007,7 +1007,7 @@ object TsTypes {
         return out
     }
 
-    private fun operands(e: PsiElement) = e.children.filter { it is TsElement }
+    private fun operands(e: PsiElement): List<PsiElement> = e.children.filter { it is TsElement }
 
     private fun overload(
         sig: PsiElement,
@@ -1297,7 +1297,7 @@ object TsTypes {
         return typeOfDecl(target, args, env)
     }
 
-    private fun types(node: PsiElement) = node.children.filter { it.node.elementType in E.TYPES }
+    private fun types(node: PsiElement): List<PsiElement> = node.children.filter { it.node.elementType in E.TYPES }
 
     private fun variableTy(v: TsElement): TsTy {
         return v

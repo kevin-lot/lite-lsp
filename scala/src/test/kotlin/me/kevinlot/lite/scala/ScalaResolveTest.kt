@@ -1346,5 +1346,5 @@ class ScalaResolveTest : ScalaTestCase() {
             .trim()
     }
 
-    private fun unresolved(code: String) = resolve.none(TestFile("Main.scala", code))
+    private fun unresolved(code: String): Unit = resolve.none(TestFile("Main.scala", code))
 }

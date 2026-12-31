@@ -19,7 +19,7 @@ import org.junit.runners.JUnit4
  */
 @RunWith(JUnit4::class)
 class RsResolveTest : BasePlatformTestCase() {
-    private val resolve
+    private val resolve: MarkedResolve
         get() = MarkedResolve(myFixture)
 
     @Test
@@ -493,9 +493,9 @@ class RsResolveTest : BasePlatformTestCase() {
         one("""trait Speak { fn <def>speak(&self); } fn f<T>(t: &T) where T: Speak { t.<ref>speak(); }""")
     }
 
-    private fun check(vararg files: TestFile) = resolve.check(*files)
+    private fun check(vararg files: TestFile): Unit = resolve.check(*files)
 
-    private fun one(code: String) = check(TestFile("src/lib.rs", code))
+    private fun one(code: String): Unit = check(TestFile("src/lib.rs", code))
 
-    private fun unresolved(code: String) = resolve.none(TestFile("src/lib.rs", code))
+    private fun unresolved(code: String): Unit = resolve.none(TestFile("src/lib.rs", code))
 }

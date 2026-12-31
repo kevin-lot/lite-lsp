@@ -97,7 +97,7 @@ abstract class RsPatternParser : RsTypeParser() {
         }
     }
 
-    protected fun literal() = leaf(E.LIT_EXPR)
+    protected fun literal(): Unit = leaf(E.LIT_EXPR)
 
     /** `ref mut a` */
     private fun binding() {
