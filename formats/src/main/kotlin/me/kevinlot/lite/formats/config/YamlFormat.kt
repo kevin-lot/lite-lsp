@@ -222,9 +222,11 @@ object Yaml : Format(
         override fun resolve(
             file: PsiFile,
             ref: Ref,
-        ): List<PsiElement>? = Pointers.resolveYaml(file, ref, this)
-            ?: GithubActions.resolve(file, ref, this)
-            ?: Serverless.resolve(file, ref, this)
+        ): List<PsiElement>? {
+            return Pointers.resolveYaml(file, ref, this)
+                ?: GithubActions.resolve(file, ref, this)
+                ?: Serverless.resolve(file, ref, this)
+        }
 
         /** `./.github/…` (a local workflow or action) starts at the repository root; a folder is its `action.yml`. */
         override fun resolvePath(

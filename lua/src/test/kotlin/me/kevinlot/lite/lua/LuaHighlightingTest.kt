@@ -44,7 +44,11 @@ class LuaHighlightingTest : LuaTestCase() {
         )
     }
 
-    private fun annotated(code: String): String = myFixture.annotated("a.lua", code, "LUA_")
+    private fun annotated(code: String): String {
+        return myFixture.annotated("a.lua", code, "LUA_")
+    }
 
-    private fun lexed(code: String): String = lexed(LuaSyntaxHighlighter(), code, "LUA_")
+    private fun lexed(code: String): String {
+        return lexed(LuaSyntaxHighlighter(), code, "LUA_")
+    }
 }

@@ -508,7 +508,9 @@ class PyResolveTest : PyTestCase() {
                 emptyList(),
             ))
 
-        fun target(): List<PsiElement> = targetsAt(app, app.text.lastIndexOf("run"))
+        fun target(): List<PsiElement> {
+            return targetsAt(app, app.text.lastIndexOf("run"))
+        }
         assertFalse(target().any { it is PyFunction })
         myFixture.addFileToProject(
             "later/src/lib/core.py",
@@ -525,7 +527,9 @@ class PyResolveTest : PyTestCase() {
             "from lib.core import run\nrun()",
         )
 
-        fun target(): List<PsiElement> = targetsAt(app, app.text.lastIndexOf("run"))
+        fun target(): List<PsiElement> {
+            return targetsAt(app, app.text.lastIndexOf("run"))
+        }
         assertFalse(target().any { it is PyFunction })
         myFixture.addFileToProject(
             "proj/src/lib/core.py",

@@ -212,7 +212,9 @@ abstract class KtTypeParser : LiteParser(
         m.done(E.VALUE_PARAMETER)
     }
 
-    protected fun parameterList(): Unit = parameterList(::parameter)
+    protected fun parameterList() {
+        parameterList(::parameter)
+    }
 
     /** The receiver of `fun A.B.name()`, before the name. */
     protected fun receiver() {
@@ -224,9 +226,13 @@ abstract class KtTypeParser : LiteParser(
     }
 
     /** Reads the current name as the keyword it is at this place. */
-    protected fun softWord(): Unit = soft(T.SOFT_KEYWORDS[b.tokenText])
+    protected fun softWord() {
+        soft(T.SOFT_KEYWORDS[b.tokenText])
+    }
 
-    protected fun type(): Unit = nested { typeReference() }
+    protected fun type() {
+        nested { typeReference() }
+    }
 
     /** `<A, in B, *>` */
     protected fun typeArguments() {

@@ -156,7 +156,9 @@ object LiteCorpus {
         variable: String,
         project: Project,
         files: List<File>,
-    ): Unit = writeTargets(
-        variable,
-    ) { files.flatMap { file -> psi(project, file)?.let { targets(file.path, it) }.orEmpty() } }
+    ) {
+        writeTargets(
+            variable,
+        ) { files.flatMap { file -> psi(project, file)?.let { targets(file.path, it) }.orEmpty() } }
+    }
 }

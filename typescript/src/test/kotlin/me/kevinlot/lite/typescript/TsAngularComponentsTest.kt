@@ -62,7 +62,9 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
         .trimIndent()
 
     private val resolve: MarkedResolve
-        get() = MarkedResolve(myFixture)
+        get() {
+            return MarkedResolve(myFixture)
+        }
 
     @Test
     fun `a plain member is no input`() {

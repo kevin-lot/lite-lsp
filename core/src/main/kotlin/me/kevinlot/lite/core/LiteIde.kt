@@ -77,7 +77,9 @@ open class LiteBraceMatcher(
     override fun getCodeConstructStart(
         file: PsiFile?,
         openingBraceOffset: Int,
-    ): Int = openingBraceOffset
+    ): Int {
+        return openingBraceOffset
+    }
 
     override fun getPairs(): Array<out BracePair> {
         return pairs
@@ -96,9 +98,13 @@ open class LiteCommenter(
     private val line: String?,
     private val block: BlockComment?,
 ) : Commenter {
-    override fun getBlockCommentPrefix(): String? = block?.prefix
+    override fun getBlockCommentPrefix(): String? {
+        return block?.prefix
+    }
 
-    override fun getBlockCommentSuffix(): String? = block?.suffix
+    override fun getBlockCommentSuffix(): String? {
+        return block?.suffix
+    }
 
     override fun getCommentedBlockCommentPrefix(): String? {
         return null
@@ -108,7 +114,9 @@ open class LiteCommenter(
         return null
     }
 
-    override fun getLineCommentPrefix(): String? = line
+    override fun getLineCommentPrefix(): String? {
+        return line
+    }
 }
 
 /** `//` and `/* */` comments (shared by C-like languages). */
@@ -164,7 +172,12 @@ fun AnnotationHolder.color(
 fun AnnotationHolder.color(
     range: TextRange,
     key: TextAttributesKey,
-): Unit = newSilentAnnotation(HighlightSeverity.INFORMATION).range(range).textAttributes(key).create()
+) {
+    newSilentAnnotation(HighlightSeverity.INFORMATION)
+        .range(range)
+        .textAttributes(key)
+        .create()
+}
 
 /**
  * Use scope of a declaration that is only visible inside [container] (locals, parameters, private members): Find Usages

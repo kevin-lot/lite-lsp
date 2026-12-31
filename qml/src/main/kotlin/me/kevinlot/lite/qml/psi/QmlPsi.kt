@@ -49,7 +49,11 @@ open class QmlElement(
     }
 
     /** Text of the soft keywords and keywords among the direct tokens (`readonly`, `default`…). */
-    fun hasModifier(text: String): Boolean = node.getChildren(MODIFIERS).any { it.text == text }
+    fun hasModifier(text: String): Boolean {
+        return node
+            .getChildren(MODIFIERS)
+            .any { it.text == text }
+    }
 }
 
 /** `a.b: value`. */

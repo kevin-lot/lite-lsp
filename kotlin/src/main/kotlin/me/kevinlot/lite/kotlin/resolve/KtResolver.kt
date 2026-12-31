@@ -743,9 +743,13 @@ object KtResolver {
     ): List<PsiElement> {
         val namespaces = namespaceOf(receiver)
 
-        fun ofNamespaces(): List<PsiElement> = namespaces.flatMap { namespaceMember(it, name, place, call) }
+        fun ofNamespaces(): List<PsiElement> {
+            return namespaces.flatMap { namespaceMember(it, name, place, call) }
+        }
 
-        fun ofValues(): List<PsiElement> = receiverTypes(receiver, namespaces, place).flatMap { typeMembers(it, name, call, place) }
+        fun ofValues(): List<PsiElement> {
+            return receiverTypes(receiver, namespaces, place).flatMap { typeMembers(it, name, call, place) }
+        }
         // `A::f` is the member `f` of the values of `A`, before the one of its companion
         if (isReferenced(place)) return ofValues().ifEmpty(::ofNamespaces)
         return ofNamespaces().ifEmpty(::ofValues)

@@ -54,5 +54,9 @@ class MdBoundsTest {
         assertEquals(text, bounded(text))
     }
 
-    private fun bounded(text: String): String = MdBounds.parse(text, GFMFlavourDescriptor()).text
+    private fun bounded(text: String): String {
+        return MdBounds
+            .parse(text, GFMFlavourDescriptor())
+            .text
+    }
 }

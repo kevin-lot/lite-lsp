@@ -163,5 +163,7 @@ object TsElementTypes {
         IMPORT_TYPE,
     )
 
-    private fun t(name: String): TsElementType = TsElementType(name)
+    private fun t(name: String): TsElementType {
+        return TsElementType(name)
+    }
 }

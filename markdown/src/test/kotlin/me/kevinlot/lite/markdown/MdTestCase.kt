@@ -7,9 +7,13 @@ import me.kevinlot.lite.core.lex
 /** What the tests of the module share: how they read their files, resolve and parse. */
 abstract class MdTestCase : BasePlatformTestCase() {
     protected val resolve: MarkedResolve
-        get() = MarkedResolve(myFixture)
+        get() {
+            return MarkedResolve(myFixture)
+        }
 
-    protected fun tokens(text: String): List<FoundToken> = lex(MdLexer(), text).map { FoundToken(it.type.toString(), it.text) }
+    protected fun tokens(text: String): List<FoundToken> {
+        return lex(MdLexer(), text).map { FoundToken(it.type.toString(), it.text) }
+    }
 }
 
 data class FoundToken(

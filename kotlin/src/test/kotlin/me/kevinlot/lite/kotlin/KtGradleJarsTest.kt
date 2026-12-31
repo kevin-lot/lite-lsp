@@ -93,11 +93,13 @@ class KtGradleJarsTest : BasePlatformTestCase() {
             .map(::EnvironmentKey)
             .toSet()
 
-        fun reloaded(path: String): Any? = stale.invoke(
-            GradleProjects.getInstance(project),
-            listOf(FilePath(path)),
-            keys,
-        )
+        fun reloaded(path: String): Any? {
+            return stale.invoke(
+                GradleProjects.getInstance(project),
+                listOf(FilePath(path)),
+                keys,
+            )
+        }
         assertTrue("libs.versions.toml" in GradleManifests().lockFiles)
         assertEquals(
             listOf(

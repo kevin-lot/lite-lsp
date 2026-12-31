@@ -39,5 +39,7 @@ class QmlHighlightingTest : QmlTestCase() {
         )
     }
 
-    private fun annotated(code: String): String = myFixture.annotated("Main.qml", code, "QML_", "TS_KEYWORD")
+    private fun annotated(code: String): String {
+        return myFixture.annotated("Main.qml", code, "QML_", "TS_KEYWORD")
+    }
 }

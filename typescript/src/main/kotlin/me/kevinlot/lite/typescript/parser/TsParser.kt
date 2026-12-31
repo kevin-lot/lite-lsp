@@ -168,7 +168,9 @@ open class TsParser(
     /** Inside the `extends` operand of a conditional type. */
     private var noConditionalType = false
 
-    override fun file(): Unit = statements { b.eof() }
+    override fun file() {
+        statements { b.eof() }
+    }
 
     /** Keywords used as names (`a.delete`, `{ default: 1 }`) become identifiers. */
     protected fun advanceAsIdent() {
@@ -176,7 +178,9 @@ open class TsParser(
         advance()
     }
 
-    protected fun assignment(): Unit = nested { parseAssignment() }
+    protected fun assignment() {
+        nested { parseAssignment() }
+    }
 
     protected fun atKw(text: String): Boolean {
         return b.tokenType == T.kw(text)
@@ -191,7 +195,9 @@ open class TsParser(
     }
 
     @IgnorableReturnValue
-    protected fun eatKw(text: String): Boolean = eat(T.kw(text))
+    protected fun eatKw(text: String): Boolean {
+        return eat(T.kw(text))
+    }
 
     protected fun expectIdent(what: String = "name") {
         if (!identLike() && !nameLike()) {
@@ -229,7 +235,9 @@ open class TsParser(
         m.done(type)
     }
 
-    protected fun identLike(): Boolean = at(T.IDENTIFIER)
+    protected fun identLike(): Boolean {
+        return at(T.IDENTIFIER)
+    }
 
     protected fun nameLike(): Boolean {
         return b.tokenType in T.NAME_LIKE
@@ -250,7 +258,9 @@ open class TsParser(
         b.error("';' expected")
     }
 
-    protected fun statement(): Unit = nested { parseStatement() }
+    protected fun statement() {
+        nested { parseStatement() }
+    }
 
     protected fun typeAnnotation() {
         if (!at(T.COLON)) return
@@ -373,7 +383,9 @@ open class TsParser(
         m.drop()
     }
 
-    private fun bindingTarget(): Unit = nested { parseBindingTarget() }
+    private fun bindingTarget() {
+        nested { parseBindingTarget() }
+    }
 
     private fun classBody() {
         val m = mark()
@@ -875,7 +887,9 @@ open class TsParser(
         }
     }
 
-    private fun jsxElement(): Unit = nested { parseJsxElement() }
+    private fun jsxElement() {
+        nested { parseJsxElement() }
+    }
 
     private fun jsxExpression() {
         val m = mark()
@@ -1115,7 +1129,9 @@ open class TsParser(
         m.done(E.NAMESPACE_DECLARATION)
     }
 
-    private fun newExpression(): Unit = nested { parseNewExpression() }
+    private fun newExpression() {
+        nested { parseNewExpression() }
+    }
 
     private fun objectLiteral() {
         val m = mark()
@@ -1875,10 +1891,12 @@ open class TsParser(
             .let { it != null && it != T.RPAR && it != T.RBRACKET && it != T.RBRACE && it != T.SEMICOLON && it != T.COMMA && it != T.COLON }
     }
 
-    private inline fun statements(stop: () -> Boolean): Unit = repeated(
-        stop,
-        "statement expected",
-    ) { statement() }
+    private inline fun statements(stop: () -> Boolean) {
+        repeated(
+            stop,
+            "statement expected",
+        ) { statement() }
+    }
 
     private fun switchStatement() {
         val m = mark()
@@ -1969,7 +1987,9 @@ open class TsParser(
         m.done(E.TUPLE_TYPE)
     }
 
-    private fun type(): Unit = nested { parseType() }
+    private fun type() {
+        nested { parseType() }
+    }
 
     private fun typeArguments() {
         val m = mark()
@@ -2047,7 +2067,9 @@ open class TsParser(
         }
     }
 
-    private fun typeOperator(): Unit = nested { parseTypeOperator() }
+    private fun typeOperator() {
+        nested { parseTypeOperator() }
+    }
 
     private fun typeParameters() {
         if (!at(T.LT)) return
@@ -2083,7 +2105,9 @@ open class TsParser(
         m.done(E.TYPE_REFERENCE)
     }
 
-    private fun unary(): Unit = nested { parseUnary() }
+    private fun unary() {
+        nested { parseUnary() }
+    }
 
     private fun unionType() {
         val m = mark()

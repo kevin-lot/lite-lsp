@@ -148,7 +148,9 @@ class MdImages(
         private fun short(
             bytes: ByteArray,
             offset: Int,
-        ): Int = (bytes[offset].toInt() and 0xFF) or (bytes[offset + 1].toInt() and 0xFF shl 8)
+        ): Int {
+            return (bytes[offset].toInt() and 0xFF) or (bytes[offset + 1].toInt() and 0xFF shl 8)
+        }
     }
 
     /**
@@ -179,7 +181,9 @@ class MdImages(
         return files.getOrPut(path) { load(path) }
     }
 
-    override fun isEmpty(): Boolean = diagrams.isEmpty()
+    override fun isEmpty(): Boolean {
+        return diagrams.isEmpty()
+    }
 
     override fun keys(): Enumeration<URL> {
         return Collections.emptyEnumeration()
@@ -196,7 +200,9 @@ class MdImages(
         return null
     }
 
-    override fun size(): Int = diagrams.size
+    override fun size(): Int {
+        return diagrams.size
+    }
 
     /**
      * The image of the file [path], made from the bytes that were checked: a file replaced after the check is not read.
@@ -220,7 +226,9 @@ internal class NoView(
 ) : View(
     element,
 ) {
-    override fun getPreferredSpan(axis: Int): Float = 0f
+    override fun getPreferredSpan(axis: Int): Float {
+        return 0f
+    }
 
     override fun modelToView(
         pos: Int,
@@ -240,5 +248,7 @@ internal class NoView(
         y: Float,
         a: Shape,
         biasReturn: Array<out Position.Bias>?,
-    ): Int = element.startOffset
+    ): Int {
+        return element.startOffset
+    }
 }

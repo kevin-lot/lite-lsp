@@ -13,9 +13,13 @@ import me.kevinlot.lite.core.parses
 /** What the tests of the module share: how they read their files, resolve and parse. */
 abstract class ScalaTestCase : BasePlatformTestCase() {
     protected val resolve: MarkedResolve
-        get() = MarkedResolve(myFixture, parses = true, single = true)
+        get() {
+            return MarkedResolve(myFixture, parses = true, single = true)
+        }
 
-    protected fun check(vararg files: TestFile): Unit = resolve.check(*files)
+    protected fun check(vararg files: TestFile) {
+        resolve.check(*files)
+    }
 
     /** Names declared by the file, in source order. */
     protected fun declared(file: PsiFile): List<String?> {
@@ -24,7 +28,9 @@ abstract class ScalaTestCase : BasePlatformTestCase() {
             .map { it.name }
     }
 
-    protected fun firstError(file: PsiFile): String? = LiteCorpus.firstError(file)
+    protected fun firstError(file: PsiFile): String? {
+        return LiteCorpus.firstError(file)
+    }
 
     protected fun lex(text: String): String {
         return tokens(text)
@@ -53,7 +59,9 @@ abstract class ScalaTestCase : BasePlatformTestCase() {
             }
     }
 
-    protected fun one(code: String): Unit = check(TestFile("Main.scala", code))
+    protected fun one(code: String) {
+        check(TestFile("Main.scala", code))
+    }
 
     @IgnorableReturnValue
     protected fun parses(code: String): PsiFile {
@@ -64,7 +72,11 @@ abstract class ScalaTestCase : BasePlatformTestCase() {
     protected fun parses(
         name: String,
         code: String,
-    ): PsiFile = myFixture.parses(name, code)
+    ): PsiFile {
+        return myFixture.parses(name, code)
+    }
 
-    protected fun tokens(text: String): List<LexedToken> = lex(ScalaLexer(), text)
+    protected fun tokens(text: String): List<LexedToken> {
+        return lex(ScalaLexer(), text)
+    }
 }

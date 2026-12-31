@@ -94,14 +94,18 @@ class TsHighlightingTest : TsTestCase() {
     private fun annotated(
         name: String,
         code: String,
-    ): String = myFixture.annotated(name, code, "TS_")
+    ): String {
+        return myFixture.annotated(name, code, "TS_")
+    }
 
     private fun lexed(
         code: String,
         jsx: Boolean = false,
-    ): String = lexed(TsSyntaxHighlighter(jsx), code, "TS_")
-        .replace(
-            Regex(" \\S+:(OPERATOR|PARENTHESES|BRACES|BRACKETS|COMMA|SEMICOLON|DOT)"),
-            "",
-        )
+    ): String {
+        return lexed(TsSyntaxHighlighter(jsx), code, "TS_")
+            .replace(
+                Regex(" \\S+:(OPERATOR|PARENTHESES|BRACES|BRACKETS|COMMA|SEMICOLON|DOT)"),
+                "",
+            )
+    }
 }

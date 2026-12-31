@@ -277,19 +277,23 @@ class PyParserTest : PyTestCase() {
         return file
     }
 
-    private fun functionsAndClasses(file: PsiFile): String = PsiTreeUtil
-        .findChildrenOfAnyType(
-            file,
-            PyFunction::class.java,
-            PyClass::class.java,
-        )
-        .map { (it as PsiNamedElement).name }
-        .toString()
+    private fun functionsAndClasses(file: PsiFile): String {
+        return PsiTreeUtil
+            .findChildrenOfAnyType(
+                file,
+                PyFunction::class.java,
+                PyClass::class.java,
+            )
+            .map { (it as PsiNamedElement).name }
+            .toString()
+    }
 
-    private fun names(file: PsiFile): String = PsiTreeUtil
-        .findChildrenOfType(file, PyNamedDecl::class.java)
-        .map { it.name }
-        .toString()
+    private fun names(file: PsiFile): String {
+        return PsiTreeUtil
+            .findChildrenOfType(file, PyNamedDecl::class.java)
+            .map { it.name }
+            .toString()
+    }
 
     @IgnorableReturnValue
     private fun parses(code: String): PsiFile {

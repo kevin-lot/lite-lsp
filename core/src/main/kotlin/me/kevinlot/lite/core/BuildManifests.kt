@@ -47,7 +47,9 @@ abstract class BuildManifests : ProjectActivity {
         return null
     }
 
-    override suspend fun execute(project: Project): Unit = watch(project, project)
+    override suspend fun execute(project: Project) {
+        watch(project, project)
+    }
 
     fun isManifest(name: String): Boolean {
         return name in manifests || manifests.any { it.startsWith("*.") && name.endsWith(it.substring(1)) }
@@ -68,7 +70,9 @@ abstract class BuildManifests : ProjectActivity {
         connection.subscribe(
             VirtualFileManager.VFS_CHANGES,
             object : BulkFileListener {
-                override fun after(events: List<VFileEvent>): Unit = changed(project, events, roots, environment)
+                override fun after(events: List<VFileEvent>) {
+                    changed(project, events, roots, environment)
+                }
             },
         )
         environment ?: return
@@ -78,7 +82,9 @@ abstract class BuildManifests : ProjectActivity {
                 override fun fileOpened(
                     source: FileEditorManager,
                     file: VirtualFile,
-                ): Unit = environment.ensureLoadedFor(file)
+                ) {
+                    environment.ensureLoadedFor(file)
+                }
             },
         )
         FileEditorManager

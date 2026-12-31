@@ -343,12 +343,14 @@ class GroovyParserTest : GroovyTestCase() {
 
     @Test
     fun `reads casts and parentheses`() {
-        fun types(code: String): List<String> = PsiTreeUtil
-            .findChildrenOfType(
-                parses("a.groovy", code),
-                GroovyType::class.java,
-            )
-            .map { it.text }
+        fun types(code: String): List<String> {
+            return PsiTreeUtil
+                .findChildrenOfType(
+                    parses("a.groovy", code),
+                    GroovyType::class.java,
+                )
+                .map { it.text }
+        }
         val casts = listOf(
             "(A) b",
             "(A) !b",
@@ -399,12 +401,14 @@ class GroovyParserTest : GroovyTestCase() {
 
     @Test
     fun `reads declarations and expressions that look the same`() {
-        fun variables(code: String): List<String?> = PsiTreeUtil
-            .findChildrenOfType(
-                parses("a.groovy", code),
-                GroovyVariable::class.java,
-            )
-            .map { it.name }
+        fun variables(code: String): List<String?> {
+            return PsiTreeUtil
+                .findChildrenOfType(
+                    parses("a.groovy", code),
+                    GroovyVariable::class.java,
+                )
+                .map { it.name }
+        }
         mapOf(
             "Foo bar" to listOf("bar"),
             "Map<String, List<A>> bar" to listOf("bar"),

@@ -471,7 +471,12 @@ class MdLabelReference(
         return PsiElementResolveResult.createResults(definitions)
     }
 
-    private fun normalize(s: String): String = s.trim().lowercase().replace(BLANKS, " ")
+    private fun normalize(s: String): String {
+        return s
+            .trim()
+            .lowercase()
+            .replace(BLANKS, " ")
+    }
 }
 
 /** The start of a line, in a file of any language (a plain-text file has no element there). */
@@ -495,15 +500,21 @@ class MdLine(
         return ""
     }
 
-    override fun getTextOffset(): Int = offset
+    override fun getTextOffset(): Int {
+        return offset
+    }
 
-    override fun getTextRange(): TextRange = TextRange.from(offset, 0)
+    override fun getTextRange(): TextRange {
+        return TextRange.from(offset, 0)
+    }
 
     override fun hashCode(): Int {
         return 31 * file.hashCode() + offset
     }
 
-    override fun isValid(): Boolean = file.isValid
+    override fun isValid(): Boolean {
+        return file.isValid
+    }
 }
 
 /** `src/Foo.kt#L10-L20`: line 10 of the file. A place, not a usage: no rename reaches it. */

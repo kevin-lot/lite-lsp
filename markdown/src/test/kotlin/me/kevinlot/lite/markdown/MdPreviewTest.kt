@@ -272,10 +272,12 @@ class MdPreviewTest : BasePlatformTestCase() {
         )
     }
 
-    private fun bodySize(html: String): Int = Regex("""body \{[^}]*font-size: (\d+)pt""")
-        .firstIn(html)
-        .groupValues[1]
-        .toInt()
+    private fun bodySize(html: String): Int {
+        return Regex("""body \{[^}]*font-size: (\d+)pt""")
+            .firstIn(html)
+            .groupValues[1]
+            .toInt()
+    }
 
     private fun html(
         markdown: String,

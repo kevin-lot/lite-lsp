@@ -64,7 +64,9 @@ class TsLibrariesTest : BasePlatformTestCase() {
         val folder = VfsUtil.findFileByIoFile(base, true) ?: error("no folder at $base")
         VfsUtil.markDirtyAndRefresh(false, true, true, folder)
 
-        fun file(path: String): VirtualFile = folder.findFileByRelativePath(path) ?: error("no file at $path")
+        fun file(path: String): VirtualFile {
+            return folder.findFileByRelativePath(path) ?: error("no file at $path")
+        }
         val attached = attachedLibraries(project)
         assertEquals(
             listOf(

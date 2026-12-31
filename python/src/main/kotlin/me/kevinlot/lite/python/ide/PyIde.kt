@@ -49,14 +49,16 @@ class PyFindUsagesProvider : LiteFindUsagesProvider(
         return element is PyNamedDecl
     }
 
-    override fun kindOf(element: PsiElement): String = when {
-        element is PyClass -> "class"
-        element is PyFunction && element.containingClass != null -> "method"
-        element is PyFunction -> "function"
-        element is PyTarget && element.qualifier != null -> "attribute"
-        element is PyTarget -> "variable"
-        element.node.elementType == E.NAMED_PARAMETER -> "parameter"
-        else -> "name"
+    override fun kindOf(element: PsiElement): String {
+        return when {
+            element is PyClass -> "class"
+            element is PyFunction && element.containingClass != null -> "method"
+            element is PyFunction -> "function"
+            element is PyTarget && element.qualifier != null -> "attribute"
+            element is PyTarget -> "variable"
+            element.node.elementType == E.NAMED_PARAMETER -> "parameter"
+            else -> "name"
+        }
     }
 }
 

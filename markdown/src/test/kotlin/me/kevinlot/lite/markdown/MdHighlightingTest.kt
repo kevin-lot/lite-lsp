@@ -84,5 +84,7 @@ class MdHighlightingTest : MdTestCase() {
         )
     }
 
-    private fun lexed(code: String): String = lexed(MdSyntaxHighlighter(), code, "MD_")
+    private fun lexed(code: String): String {
+        return lexed(MdSyntaxHighlighter(), code, "MD_")
+    }
 }

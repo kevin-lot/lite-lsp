@@ -106,5 +106,7 @@ internal object ArbLinks : Linker() {
             .filter { it != file.originalFile && (it as? FmtFile)?.format == Arb }
     }
 
-    private fun keyOf(name: TextSpan): LinkKey = LinkKey(KIND + name.text)
+    private fun keyOf(name: TextSpan): LinkKey {
+        return LinkKey(KIND + name.text)
+    }
 }

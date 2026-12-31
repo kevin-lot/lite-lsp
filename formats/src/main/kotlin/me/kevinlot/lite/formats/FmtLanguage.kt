@@ -34,13 +34,17 @@ open class FmtFileType(
 ) {
     val format: Format = language.format
 
-    override fun getDefaultExtension(): String = format.extension
+    override fun getDefaultExtension(): String {
+        return format.extension
+    }
 
     override fun getDescription(): String {
         return "${format.displayName} file"
     }
 
-    override fun getDisplayName(): String = format.displayName
+    override fun getDisplayName(): String {
+        return format.displayName
+    }
 
     override fun getIcon(): Icon {
         return icon
@@ -56,7 +60,9 @@ open class FmtLanguage(
 ) : Language(
     "Lite${format.id}",
 ) {
-    override fun getDisplayName(): String = format.displayName
+    override fun getDisplayName(): String {
+        return format.displayName
+    }
 }
 
 /** Whitespace, then the first [Format.rules] that matches; else a word, else one character. */
@@ -158,7 +164,9 @@ open class FmtLexer(
         return true
     }
 
-    protected fun token(c: Cat): IElementType = format.token(c)
+    protected fun token(c: Cat): IElementType {
+        return format.token(c)
+    }
 
     /** A whitespace token that moves past all the blanks at the current position, or null when there is none. */
     protected fun whitespace(): IElementType? {
@@ -195,7 +203,9 @@ class FmtFile(
     viewProvider,
     format.language,
 ) {
-    override fun getFileType(): FileType = viewProvider.fileType
+    override fun getFileType(): FileType {
+        return viewProvider.fileType
+    }
 
     override fun toString(): String {
         return "${format.displayName} file"
@@ -248,7 +258,9 @@ class FmtParserDefinition(
         return TokenSet.create(format.token(Cat.COMMENT))
     }
 
-    override fun getFileNodeType(): IFileElementType = format.fileElementType
+    override fun getFileNodeType(): IFileElementType {
+        return format.fileElementType
+    }
 
     /** None: names live in strings (`variable "region"`), and literal tokens are not offered for rename. */
     override fun getStringLiteralElements(): TokenSet {

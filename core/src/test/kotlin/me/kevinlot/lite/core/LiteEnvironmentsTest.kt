@@ -280,7 +280,9 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
         )
     }
 
-    private fun keyOf(file: VirtualFile): EnvironmentKey = EnvironmentKey(file.path)
+    private fun keyOf(file: VirtualFile): EnvironmentKey {
+        return EnvironmentKey(file.path)
+    }
 
     /** An environment whose keys are the paths of `.txt` files, loaded on the calling thread. */
     private class Subject(
@@ -306,7 +308,9 @@ class LiteEnvironmentsTest : BasePlatformTestCase() {
             return null
         }
 
-        fun forgetForTest(key: EnvironmentKey): Unit = forget(key)
+        fun forgetForTest(key: EnvironmentKey) {
+            forget(key)
+        }
 
         override fun isWhole(state: String): Boolean {
             return state != PARTIAL

@@ -6,7 +6,9 @@ value class ProjectRoot(
     val value: String,
 ) {
     /** The key of the environment that the project loads. */
-    fun asKey(): EnvironmentKey = EnvironmentKey(value)
+    fun asKey(): EnvironmentKey {
+        return EnvironmentKey(value)
+    }
 
     /** Whether [path] is below the root. */
     fun contains(path: FilePath): Boolean {

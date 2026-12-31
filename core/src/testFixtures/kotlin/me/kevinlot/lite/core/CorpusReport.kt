@@ -93,20 +93,24 @@ class CorpusReport(
     }
 
     /** Prints the report, with the lists that `LITE_SHOW` asks for. */
-    fun print(): Unit = println(text(LiteCorpus.show))
+    fun print() {
+        println(text(LiteCorpus.show))
+    }
 
     /** Counts [reference], with the name that it covers. */
     fun reference(
         reference: PsiPolyVariantReference,
         kind: String = "references",
         path: String = LiteCorpus.path(reference.element),
-    ): Unit = name(
-        reference.element,
-        reference.multiResolve(false).isNotEmpty(),
-        kind,
-        path,
-        reference.canonicalText,
-    )
+    ) {
+        name(
+            reference.element,
+            reference.multiResolve(false).isNotEmpty(),
+            kind,
+            path,
+            reference.canonicalText,
+        )
+    }
 
     /** The counts, then the lists that [show] asks for. */
     fun text(show: CorpusShow): String {

@@ -62,7 +62,11 @@ object Pointers {
 
     private val NO_VALUE = Regex("""^(?:&\S+|!\S+)(?:\s+#.*)?$""")
 
-    fun escape(segment: String): String = segment.replace("~", "~0").replace("/", "~1")
+    fun escape(segment: String): String {
+        return segment
+            .replace("~", "~0")
+            .replace("/", "~1")
+    }
 
     fun find(
         file: PsiFile,
@@ -136,7 +140,11 @@ object Pointers {
         return resolve(file, key.name, linker)
     }
 
-    fun unescape(segment: String): String = segment.replace("~1", "/").replace("~0", "~")
+    fun unescape(segment: String): String {
+        return segment
+            .replace("~1", "/")
+            .replace("~0", "~")
+    }
 
     /** Block-mapping keys of a YAML text with their JSON pointer (`/paths/~1pets/get`, `/tags/0/name`). */
     fun yamlKeys(text: CharSequence): List<YamlKey> {

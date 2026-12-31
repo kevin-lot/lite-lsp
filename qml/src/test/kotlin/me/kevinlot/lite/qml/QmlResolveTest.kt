@@ -544,7 +544,9 @@ class QmlResolveTest : QmlTestCase() {
         ))
     }
 
-    private fun one(code: String): Unit = check(TestFile("Main.qml", code))
+    private fun one(code: String) {
+        check(TestFile("Main.qml", code))
+    }
 
     /** <ref> in [code] resolves into the Qt file [qtFile] (skipped without a Qt installation). */
     private fun qt(

@@ -54,7 +54,9 @@ class FmtFindUsagesProvider(
         return element is FmtWord && element.decl != null
     }
 
-    override fun kindOf(element: PsiElement): String = (element as? FmtWord)?.decl?.key?.kind ?: "name"
+    override fun kindOf(element: PsiElement): String {
+        return (element as? FmtWord)?.decl?.key?.kind ?: "name"
+    }
 }
 
 class FmtHighlighterFactory(

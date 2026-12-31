@@ -59,7 +59,9 @@ class LiteCoreTest : BasePlatformTestCase() {
     @Test
     fun `a file of the project is not a library`() {
         val oracle = object : LibraryOracle {
-            override fun tracker(e: PsiElement): ModificationTracker = ModificationTracker.NEVER_CHANGED
+            override fun tracker(e: PsiElement): ModificationTracker {
+                return ModificationTracker.NEVER_CHANGED
+            }
         }
         assertFalse(oracle.isLibrary(myFixture.addFileToProject("ws/a.txt", "x")))
     }
@@ -226,7 +228,9 @@ class LiteCoreTest : BasePlatformTestCase() {
                 return false
             }
 
-            override fun tracker(e: PsiElement): ModificationTracker = ModificationTracker.NEVER_CHANGED
+            override fun tracker(e: PsiElement): ModificationTracker {
+                return ModificationTracker.NEVER_CHANGED
+            }
         }
         val key = Key.create<CachedValue<Int>>("test.cycle")
 
@@ -380,7 +384,11 @@ class LiteCoreTest : BasePlatformTestCase() {
                 return error("not registered")
             }
 
-            override fun keys(file: PsiPlainTextFile): List<String> = file.text.split(' ')
+            override fun keys(file: PsiPlainTextFile): List<String> {
+                return file
+                    .text
+                    .split(' ')
+            }
         }
         val never = object : LiteKeysIndex<PsiBinaryFile>(
             PlainTextFileType.INSTANCE,
@@ -390,7 +398,9 @@ class LiteCoreTest : BasePlatformTestCase() {
                 return error("not registered")
             }
 
-            override fun keys(file: PsiBinaryFile): List<String> = listOf("unreachable")
+            override fun keys(file: PsiBinaryFile): List<String> {
+                return listOf("unreachable")
+            }
         }
         val content = FileContentImpl.createByFile(
             myFixture.addFileToProject("a.txt", "circle square circle").virtualFile,
@@ -610,7 +620,9 @@ class LiteCoreTest : BasePlatformTestCase() {
             vararg targets: PsiElement,
         ): LiteReference<PsiFile> {
             return object : LiteReference<PsiFile>(file, { name }) {
-                override fun resolveTargets(): List<PsiElement> = targets.toList()
+                override fun resolveTargets(): List<PsiElement> {
+                    return targets.toList()
+                }
 
                 override fun written(
                     nameToken: PsiElement,
@@ -695,7 +707,9 @@ class LiteCoreTest : BasePlatformTestCase() {
     fun `rename through a reference writes the new name`() {
         val file = myFixture.configureByText("a.txt", "circle")
         val reference = object : LiteReference<PsiFile>(file, { file.firstChild }) {
-            override fun resolveTargets(): List<PsiElement> = emptyList<PsiElement>()
+            override fun resolveTargets(): List<PsiElement> {
+                return emptyList<PsiElement>()
+            }
         }
         WriteCommandAction.runWriteCommandAction(
             project,
@@ -714,10 +728,12 @@ class LiteCoreTest : BasePlatformTestCase() {
         val runs = AtomicInteger()
         val found = arrayOf<ResolveResult>(PsiElementResolveResult(element))
 
-        fun resolve(): Array<ResolveResult> = LiteResolveCache.resolve(
-            project,
-            reference,
-        ) { found.copyOf().also { runs.incrementAndGet() } }
+        fun resolve(): Array<ResolveResult> {
+            return LiteResolveCache.resolve(
+                project,
+                reference,
+            ) { found.copyOf().also { runs.incrementAndGet() } }
+        }
         assertSame(resolve(), resolve())
         assertEquals(1, runs.get())
         psiManager.dropPsiCaches()
@@ -743,7 +759,9 @@ class LiteCoreTest : BasePlatformTestCase() {
 
     private fun oracle(library: Boolean): LibraryOracle {
         return object : LibraryOracle {
-            override fun isLibrary(e: PsiElement): Boolean = library
+            override fun isLibrary(e: PsiElement): Boolean {
+                return library
+            }
 
             override fun isLibraryFile(
                 project: Project,
@@ -752,7 +770,9 @@ class LiteCoreTest : BasePlatformTestCase() {
                 return file.name == "vendored.txt"
             }
 
-            override fun tracker(e: PsiElement): ModificationTracker = ModificationTracker.NEVER_CHANGED
+            override fun tracker(e: PsiElement): ModificationTracker {
+                return ModificationTracker.NEVER_CHANGED
+            }
         }
     }
 

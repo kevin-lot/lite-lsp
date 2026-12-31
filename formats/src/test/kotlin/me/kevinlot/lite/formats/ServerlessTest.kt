@@ -418,9 +418,11 @@ class ServerlessTest : FmtTestCase() {
         )
     }
 
-    private fun layout(vararg changed: TestFile): Unit = check(
-        *(split + changed.associate { it.path to it.text }).map { (path, text) -> TestFile(path, text) }.toTypedArray(),
-    )
+    private fun layout(vararg changed: TestFile) {
+        check(
+            *(split + changed.associate { it.path to it.text }).map { (path, text) -> TestFile(path, text) }.toTypedArray(),
+        )
+    }
 
     private fun link(
         def: String,

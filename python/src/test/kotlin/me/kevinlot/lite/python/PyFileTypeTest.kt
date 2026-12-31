@@ -25,5 +25,7 @@ class PyFileTypeTest {
     }
 
     /** A `String` would call an old overload of the platform, which knows nothing about Python. */
-    private fun declared(text: CharSequence): Charset? = PySourceFileType.extractCharsetFromFileContent(null, null, text)
+    private fun declared(text: CharSequence): Charset? {
+        return PySourceFileType.extractCharsetFromFileContent(null, null, text)
+    }
 }

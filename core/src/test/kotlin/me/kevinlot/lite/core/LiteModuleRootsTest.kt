@@ -11,7 +11,9 @@ import org.junit.runners.JUnit4
 @RunWith(JUnit4::class)
 class LiteModuleRootsTest : BasePlatformTestCase() {
     private val index: ProjectFileIndex
-        get() = ProjectFileIndex.getInstance(project)
+        get() {
+            return ProjectFileIndex.getInstance(project)
+        }
 
     @Test
     fun `a folder of a build output without manifest is not excluded`() {

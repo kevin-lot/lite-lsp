@@ -82,11 +82,17 @@ abstract class DartTestCase : BasePlatformTestCase() {
     protected val a = "class A { void <def>m() {} }"
 
     protected val resolve: MarkedResolve
-        get() = MarkedResolve(myFixture, single = true)
+        get() {
+            return MarkedResolve(myFixture, single = true)
+        }
 
-    protected fun check(vararg files: TestFile): Unit = resolve.check(*files)
+    protected fun check(vararg files: TestFile) {
+        resolve.check(*files)
+    }
 
-    protected fun clean(text: String): String = text.trimIndent()
+    protected fun clean(text: String): String {
+        return text.trimIndent()
+    }
 
     /** What `<ref>` names, as the head of its declaration: `int abs`. */
     protected fun found(text: String): List<String> {
@@ -103,8 +109,12 @@ abstract class DartTestCase : BasePlatformTestCase() {
             .first { it.name == name }
     }
 
-    protected fun one(text: String): Unit = check(TestFile("main.dart", text))
+    protected fun one(text: String) {
+        check(TestFile("main.dart", text))
+    }
 
     @IgnorableReturnValue
-    protected fun targets(vararg files: TestFile): List<PsiElement> = resolve.targets(*files)
+    protected fun targets(vararg files: TestFile): List<PsiElement> {
+        return resolve.targets(*files)
+    }
 }

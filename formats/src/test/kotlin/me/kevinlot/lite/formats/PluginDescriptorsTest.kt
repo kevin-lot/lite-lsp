@@ -188,8 +188,10 @@ class PluginDescriptorsTest : FmtTestCase() {
         )
     }
 
-    private fun descriptor(body: String): TestFile = TestFile(
-        "META-INF/plugin.xml",
-        "<idea-plugin>\n$body\n</idea-plugin>",
-    )
+    private fun descriptor(body: String): TestFile {
+        return TestFile(
+            "META-INF/plugin.xml",
+            "<idea-plugin>\n$body\n</idea-plugin>",
+        )
+    }
 }

@@ -137,9 +137,13 @@ class PyLexerTest : UsefulTestCase() {
         ) { PyLexer() }
     }
 
-    private fun docstrings(code: String): List<String> = lex(PyLexer(), code)
-        .filter { it.type.toString() == "DOCSTRING" }
-        .map { it.text }
+    private fun docstrings(code: String): List<String> {
+        return lex(PyLexer(), code)
+            .filter { it.type.toString() == "DOCSTRING" }
+            .map { it.text }
+    }
 
-    private fun types(code: String): String = lex(PyLexer(), code).joinToString(" ") { it.type.toString() }
+    private fun types(code: String): String {
+        return lex(PyLexer(), code).joinToString(" ") { it.type.toString() }
+    }
 }

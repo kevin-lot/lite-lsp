@@ -43,19 +43,21 @@ class ScalaFindUsagesProvider : LiteFindUsagesProvider(
         return element is ScalaNamed
     }
 
-    override fun kindOf(element: PsiElement): String = when {
-        element is ScalaClass && element.isObject -> "object"
-        element is ScalaClass && element.isTrait -> "trait"
-        element is ScalaClass && element.isEnum -> "enum"
-        element is ScalaClass -> "class"
-        element is ScalaEnumCase -> "enum case"
-        element is ScalaFunction -> "method"
-        element is ScalaGiven -> "given"
-        element is ScalaTypeAlias -> "type"
-        element is ScalaTypeParam -> "type parameter"
-        element is ScalaVariable && element.isParam -> "parameter"
-        element is ScalaVariable && element.isMember -> "field"
-        else -> "variable"
+    override fun kindOf(element: PsiElement): String {
+        return when {
+            element is ScalaClass && element.isObject -> "object"
+            element is ScalaClass && element.isTrait -> "trait"
+            element is ScalaClass && element.isEnum -> "enum"
+            element is ScalaClass -> "class"
+            element is ScalaEnumCase -> "enum case"
+            element is ScalaFunction -> "method"
+            element is ScalaGiven -> "given"
+            element is ScalaTypeAlias -> "type"
+            element is ScalaTypeParam -> "type parameter"
+            element is ScalaVariable && element.isParam -> "parameter"
+            element is ScalaVariable && element.isMember -> "field"
+            else -> "variable"
+        }
     }
 }
 

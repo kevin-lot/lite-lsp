@@ -41,15 +41,17 @@ class PbFindUsagesProvider : LiteFindUsagesProvider(
         return element is PbDefinition
     }
 
-    override fun kindOf(element: PsiElement): String = when (element.node.elementType) {
-        E.ENUM_DEFINITION -> "enum"
-        E.ENUM_VALUE -> "enum value"
-        E.GROUP_DEFINITION -> "group"
-        E.MESSAGE_DEFINITION -> "message"
-        E.ONEOF_DEFINITION -> "oneof"
-        E.SERVICE_DEFINITION -> "service"
-        E.SERVICE_METHOD -> "rpc"
-        else -> "field"
+    override fun kindOf(element: PsiElement): String {
+        return when (element.node.elementType) {
+            E.ENUM_DEFINITION -> "enum"
+            E.ENUM_VALUE -> "enum value"
+            E.GROUP_DEFINITION -> "group"
+            E.MESSAGE_DEFINITION -> "message"
+            E.ONEOF_DEFINITION -> "oneof"
+            E.SERVICE_DEFINITION -> "service"
+            E.SERVICE_METHOD -> "rpc"
+            else -> "field"
+        }
     }
 }
 
@@ -91,7 +93,9 @@ class PbNamesValidator : NamesValidator {
     override fun isIdentifier(
         name: String,
         project: Project?,
-    ): Boolean = NAME.matches(name)
+    ): Boolean {
+        return NAME.matches(name)
+    }
 
     override fun isKeyword(
         name: String,

@@ -307,7 +307,12 @@ class KtParserTest : BasePlatformTestCase() {
 
     @Test
     fun `receivers`() {
-        fun receiver(code: String): String? = find<KtFunction>("a.kt", code).single().receiverTypeReference?.text
+        fun receiver(code: String): String? {
+            return find<KtFunction>("a.kt", code)
+                .single()
+                .receiverTypeReference
+                ?.text
+        }
         assertEquals(
             "A.B<C>?",
             receiver("fun A.B<C>?.d() {}"),

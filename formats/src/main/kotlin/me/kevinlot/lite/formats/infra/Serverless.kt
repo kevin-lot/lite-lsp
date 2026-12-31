@@ -235,7 +235,9 @@ object Serverless {
     ): List<PsiElement> {
         val kinds = listOf("Resources", "Parameters").takeIf { kind == "value" } ?: listOf(kind)
 
-        fun find(key: String): List<PsiElement> = files.flatMap { file -> declarations(file)[key].orEmpty().mapNotNull(file::elementOf) }
+        fun find(key: String): List<PsiElement> {
+            return files.flatMap { file -> declarations(file)[key].orEmpty().mapNotNull(file::elementOf) }
+        }
         return kinds
             .flatMap { find("$it/$name") }
             .ifEmpty { find("generated/$name") }
@@ -277,7 +279,9 @@ object Serverless {
         path: List<String>,
         depth: Int,
     ): List<PsiElement> {
-        fun pointer(parts: List<String>): LinkKey = LinkKey.of(JsonPointer.of(parts))
+        fun pointer(parts: List<String>): LinkKey {
+            return LinkKey.of(JsonPointer.of(parts))
+        }
         val links = Fmt.links(file)
         val own = pointer(path)
         links

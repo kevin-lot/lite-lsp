@@ -14,7 +14,9 @@ class CargoManifests : BuildManifests() {
     override val manifests = setOf("Cargo.toml")
     override val lockFiles = setOf("Cargo.lock")
 
-    override fun environment(project: Project): CargoProjects = CargoProjects.getInstance(project)
+    override fun environment(project: Project): CargoProjects {
+        return CargoProjects.getInstance(project)
+    }
 
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {
         val dir = manifest.parent

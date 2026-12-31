@@ -62,7 +62,11 @@ class PbHighlightingTest : PbTestCase() {
         )
     }
 
-    private fun annotated(code: String): String = myFixture.annotated("a.proto", code, "PB_")
+    private fun annotated(code: String): String {
+        return myFixture.annotated("a.proto", code, "PB_")
+    }
 
-    private fun lexed(code: String): String = lexed(PbSyntaxHighlighter(), code, "PB_")
+    private fun lexed(code: String): String {
+        return lexed(PbSyntaxHighlighter(), code, "PB_")
+    }
 }

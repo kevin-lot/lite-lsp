@@ -54,7 +54,9 @@ class MdFindUsagesProvider : LiteFindUsagesProvider(
         return element is MdHeader || element is MdLinkDefinition
     }
 
-    override fun kindOf(element: PsiElement): String = if (element is MdHeader) "header" else "link definition"
+    override fun kindOf(element: PsiElement): String {
+        return if (element is MdHeader) "header" else "link definition"
+    }
 }
 
 /** Headers in bold header color, emphasis in italic/bold/struck, link texts. */
@@ -92,11 +94,13 @@ class MdHighlightingAnnotator : Annotator {
         holder: AnnotationHolder,
         element: PsiElement,
         attributes: TextAttributes,
-    ): Unit = holder
-        .newSilentAnnotation(HighlightSeverity.INFORMATION)
-        .range(element)
-        .enforcedTextAttributes(attributes)
-        .create()
+    ) {
+        holder
+            .newSilentAnnotation(HighlightSeverity.INFORMATION)
+            .range(element)
+            .enforcedTextAttributes(attributes)
+            .create()
+    }
 }
 
 /** A header or a label: any one-line text. */

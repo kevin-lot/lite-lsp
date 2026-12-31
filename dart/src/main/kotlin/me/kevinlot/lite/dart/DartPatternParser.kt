@@ -57,7 +57,7 @@ abstract class DartPatternParser : DartTypeParser() {
             ) } == true
     }
 
-    protected fun pattern(): Unit {
+    protected fun pattern() {
         nested {
             var m = mark()
             alternative()

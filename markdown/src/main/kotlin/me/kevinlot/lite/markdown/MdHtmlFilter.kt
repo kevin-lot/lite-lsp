@@ -178,7 +178,11 @@ internal object MdHtmlFilter {
     }
 
     /** Text between tags keeps its entities; a lone `<` or `>` is text, not markup. */
-    private fun escape(text: String): String = text.replace("<", "&lt;").replace(">", "&gt;")
+    private fun escape(text: String): String {
+        return text
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+    }
 
     private fun tag(
         piece: MatchResult,

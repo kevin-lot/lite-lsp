@@ -57,7 +57,9 @@ open class LuaElement(
     node,
 ) {
     val type: IElementType
-        get() = node.elementType
+        get() {
+            return node.elementType
+        }
 }
 
 class LuaBlock(
@@ -159,7 +161,11 @@ class LuaFieldReference(
         return element.setName(newElementName)
     }
 
-    override fun resolveTargets(): List<PsiElement> = LuaResolve.resolveField(element).filter { it != element }
+    override fun resolveTargets(): List<PsiElement> {
+        return LuaResolve
+            .resolveField(element)
+            .filter { it != element }
+    }
 }
 
 class LuaFuncBody(
@@ -442,7 +448,11 @@ class LuaNameReference(
     }
 
     /** A definition is no use of itself (Ctrl+Click on it lists its usages). */
-    override fun resolveTargets(): List<PsiElement> = LuaResolve.resolveName(element).filter { it != element }
+    override fun resolveTargets(): List<PsiElement> {
+        return LuaResolve
+            .resolveName(element)
+            .filter { it != element }
+    }
 }
 
 /** `require("a.b")`, `dofile("x.lua")` → the file; a rename of the file changes the module name. */

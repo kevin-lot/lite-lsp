@@ -43,7 +43,9 @@ class PerfTest : FmtTestCase() {
             val format = (file as FmtFile).format
             val text = file.text
 
-            fun best(action: () -> Unit): Long = (1..5).minOf { millis(action) }
+            fun best(action: () -> Unit): Long {
+                return (1..5).minOf { millis(action) }
+            }
             val lex = best {
                 val lexer = format.lexer()
                 lexer.start(text)

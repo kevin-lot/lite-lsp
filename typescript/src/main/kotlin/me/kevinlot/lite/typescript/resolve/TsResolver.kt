@@ -54,7 +54,9 @@ class TsGlobalIndex : LiteKeysIndex<TsFile>(
         val KEY = ID.create<String, Void>("lite.ts.globals")
     }
 
-    override fun getInputFilter(): DefaultFileTypeSpecificInputFilter = DefaultFileTypeSpecificInputFilter(TsFileType, JsFileType)
+    override fun getInputFilter(): DefaultFileTypeSpecificInputFilter {
+        return DefaultFileTypeSpecificInputFilter(TsFileType, JsFileType)
+    }
 
     override fun getName(): ID<String, Void> {
         return KEY
@@ -179,7 +181,9 @@ object TsGlobals {
         ) {
             val out = mutableMapOf<String, MutableList<PsiElement>>()
 
-            fun add(m: Map<String, List<PsiElement>>): Unit = m.forEach { (k, v) -> out.getOrPut(k) { mutableListOf() } += v }
+            fun add(m: Map<String, List<PsiElement>>) {
+                m.forEach { (k, v) -> out.getOrPut(k) { mutableListOf() } += v }
+            }
             if (!TsModules.isModule(file)) {
                 val declarations = TsScopes.declarations(file)
                 add(declarations)

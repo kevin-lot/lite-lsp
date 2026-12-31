@@ -94,7 +94,9 @@ object QmlResolver {
         }
     }
 
-    fun isHandler(name: String): Boolean = HANDLER.containsMatchIn(name)
+    fun isHandler(name: String): Boolean {
+        return HANDLER.containsMatchIn(name)
+    }
 
     /** An unqualified JavaScript name inside [scope] (the object holding the binding or function). */
     fun javaScriptName(

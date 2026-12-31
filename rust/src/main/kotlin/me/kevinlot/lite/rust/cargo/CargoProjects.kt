@@ -46,7 +46,9 @@ value class CrateName(
     val value: String,
 ) {
     companion object {
-        fun ofPackage(name: String): CrateName = CrateName(name.replace('-', '_'))
+        fun ofPackage(name: String): CrateName {
+            return CrateName(name.replace('-', '_'))
+        }
 
         fun parseOrNull(value: String): CrateName? {
             if ('-' in value) return null
@@ -171,7 +173,9 @@ class CargoProjects(
             }
         }
 
-        fun scopeOf(e: PsiElement): GlobalSearchScope = LAYOUT.scopeOf(e, SCOPE, RsLibraryOracle)
+        fun scopeOf(e: PsiElement): GlobalSearchScope {
+            return LAYOUT.scopeOf(e, SCOPE, RsLibraryOracle)
+        }
 
         private fun memberIds(root: JsonObject): Set<CargoPackageId> {
             return root
@@ -308,7 +312,9 @@ class CargoProjects(
             )
         }
 
-        private fun url(path: FilePath): VfsUrl = VfsUrl(VfsUtilCore.pathToUrl(path.value))
+        private fun url(path: FilePath): VfsUrl {
+            return VfsUrl(VfsUtilCore.pathToUrl(path.value))
+        }
 
         /**
          * [text] with `***` for the user and password of each address: cargo quotes a dependency address as written,

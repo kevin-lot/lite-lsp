@@ -469,7 +469,9 @@ object TsModules {
         return f.name.endsWith(".d.ts") || f.name.endsWith(".d.mts") || f.name.endsWith(".d.cts")
     }
 
-    private fun isSource(f: VirtualFile): Boolean = SOURCE_EXTENSIONS.any { f.name.endsWith(it) }
+    private fun isSource(f: VirtualFile): Boolean {
+        return SOURCE_EXTENSIONS.any { f.name.endsWith(it) }
+    }
 
     /** `exports` (conditions: types first), then `types`/`typings`, then `module`/`main`. */
     private fun packageEntry(

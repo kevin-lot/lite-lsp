@@ -44,13 +44,17 @@ abstract class LiteKeysIndex<F : PsiFile>(
         return DataIndexer { input -> ObjectUtils.tryCast(input.psiFile, fileClass)?.let(::keys).orEmpty().associateWith { null } }
     }
 
-    override fun getInputFilter(): DefaultFileTypeSpecificInputFilter = DefaultFileTypeSpecificInputFilter(fileType)
+    override fun getInputFilter(): DefaultFileTypeSpecificInputFilter {
+        return DefaultFileTypeSpecificInputFilter(fileType)
+    }
 
     override fun getKeyDescriptor(): KeyDescriptor<String> {
         return EnumeratorStringDescriptor.INSTANCE
     }
 
-    override fun getValueExternalizer(): VoidDataExternalizer = VoidDataExternalizer.INSTANCE
+    override fun getValueExternalizer(): VoidDataExternalizer {
+        return VoidDataExternalizer.INSTANCE
+    }
 
     override fun getVersion(): Int {
         return 1

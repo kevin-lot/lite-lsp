@@ -88,7 +88,9 @@ abstract class Format(
         return FmtLexer(this)
     }
 
-    fun token(c: Cat): IElementType = tokens.getValue(c)
+    fun token(c: Cat): IElementType {
+        return tokens.getValue(c)
+    }
 }
 
 /** Finds names in a file's text; files sharing names (includes, a Terraform folder) are its [scope]. */
@@ -446,4 +448,6 @@ fun Regex.ranges(
 internal fun range(
     base: Int,
     r: IntRange,
-): TextRange = TextRange(base + r.first, base + r.last + 1)
+): TextRange {
+    return TextRange(base + r.first, base + r.last + 1)
+}

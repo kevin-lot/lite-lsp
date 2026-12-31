@@ -106,7 +106,9 @@ object QmlEnvironment {
         return typeInfoFile(project, "builtins.qmltypes")
     }
 
-    fun isLibrary(vf: VirtualFile): Boolean = importPaths.any { VfsUtilCore.isAncestor(it, vf, false) }
+    fun isLibrary(vf: VirtualFile): Boolean {
+        return importPaths.any { VfsUtilCore.isAncestor(it, vf, false) }
+    }
 
     fun jsRoot(project: Project): QmlFile? {
         return typeInfoFile(project, "jsroot.qmltypes")

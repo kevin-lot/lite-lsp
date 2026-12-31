@@ -167,14 +167,22 @@ abstract class RsExpressionParser : RsPatternParser() {
         return finish(m, E.MACRO_CALL)
     }
 
-    override fun value(): Unit = withStructLiterals(true) { expression() }
+    override fun value() {
+        withStructLiterals(true) { expression() }
+    }
 
-    override fun valueBeforeAngle(): Unit = withStructLiterals(true) { prefix() }
+    override fun valueBeforeAngle() {
+        withStructLiterals(true) { prefix() }
+    }
 
-    protected fun expression(): Unit = binary(ASSIGNMENT)
+    protected fun expression() {
+        binary(ASSIGNMENT)
+    }
 
     /** The tokens between two brackets, which can be all sorts of code. */
-    protected fun group(): Unit = bracketed {}
+    protected fun group() {
+        bracketed {}
+    }
 
     /** The inner attributes at the start of a file, a module or a block. */
     protected fun innerAttributes() {
@@ -339,7 +347,7 @@ abstract class RsExpressionParser : RsPatternParser() {
     }
 
     /** `if a { … } else { … }` */
-    private fun conditional(): Unit {
+    private fun conditional() {
         nested {
             val m = mark()
             advance()
@@ -521,7 +529,7 @@ abstract class RsExpressionParser : RsPatternParser() {
     }
 
     /** `a::b`, `a = "b"` or `a(b, "c")`. An attribute can also have other tokens: the caller skips them. */
-    private fun metaItem(): Unit {
+    private fun metaItem() {
         nested {
             val m = mark()
             if (atPath()) path(PathArguments.NONE)

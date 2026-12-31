@@ -11,10 +11,14 @@ data class Circle(
 ) : Shape {
     override val name = "circle"
 
-    override fun area(): Double = Math.PI * radius * radius
+    override fun area(): Double {
+        return Math.PI * radius * radius
+    }
 }
 
-fun Circle.scaled(factor: Double): Circle = copy(radius = radius * factor)
+fun Circle.scaled(factor: Double): Circle {
+    return copy(radius = radius * factor)
+}
 
 data class Rectangle(
     val width: Double,
@@ -22,7 +26,9 @@ data class Rectangle(
 ) : Shape {
     override val name = "rectangle"
 
-    override fun area(): Double = width * height
+    override fun area(): Double {
+        return width * height
+    }
 }
 
 /** An extension: Ctrl+Click on `largest()` in Main.kt lands here. */

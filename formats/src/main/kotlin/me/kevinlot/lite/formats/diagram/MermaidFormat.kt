@@ -243,9 +243,16 @@ object Mermaid : Format(
     ): String {
         val blanked = StringBuilder(body)
 
-        fun blank(range: IntRange): Unit = range.forEach { if (blanked[it] != '\n') blanked[it] = ' ' }
+        fun blank(range: IntRange) {
+            range.forEach { if (blanked[it] != '\n') blanked[it] = ' ' }
+        }
 
-        fun blankAll(pattern: Regex): Unit = pattern.findAll(blanked).toList().forEach { blank(it.range) }
+        fun blankAll(pattern: Regex) {
+            pattern
+                .findAll(blanked)
+                .toList()
+                .forEach { blank(it.range) }
+        }
 
         fun blankGroups(pattern: Regex) {
             pattern

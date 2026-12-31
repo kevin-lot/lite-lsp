@@ -162,7 +162,9 @@ class GradleProjects(
             return out
         }
 
-        private fun jarUrl(jar: File): VfsUrl = VfsUrl("jar://${jar.path}!/")
+        private fun jarUrl(jar: File): VfsUrl {
+            return VfsUrl("jar://${jar.path}!/")
+        }
 
         private fun newestStdlib(gradleHome: File): Coordinates? {
             val dir = File(
@@ -177,7 +179,11 @@ class GradleProjects(
             fun part(
                 version: String,
                 i: Int,
-            ): Int = numbers.getValue(version).getOrElse(i) { 0 }
+            ): Int {
+                return numbers
+                    .getValue(version)
+                    .getOrElse(i) { 0 }
+            }
             // At equal numbers, `2.1.0` is newer than its previews `2.1.0-RC2` and `2.1.0-Beta1`
             val byVersion = compareBy<String>(
                 { part(it, 0) },
@@ -197,7 +203,13 @@ class GradleProjects(
         private fun tag(
             xml: String,
             name: String,
-        ): String? = POM_TAGS.getValue(name).find(xml)?.groupValues?.get(1)
+        ): String? {
+            return POM_TAGS
+                .getValue(name)
+                .find(xml)
+                ?.groupValues
+                ?.get(1)
+        }
 
         /** The text of [file]. A build without a catalog, or a POM that cannot be read, declares nothing. */
         private fun textOf(file: File): String? {

@@ -85,7 +85,9 @@ class RsInheritanceTest : BasePlatformTestCase() {
         .trimIndent()
 
     private val resolve: MarkedResolve
-        get() = MarkedResolve(myFixture)
+        get() {
+            return MarkedResolve(myFixture)
+        }
 
     @Test
     fun `an impl block is listed by its header and opens on impl`() {

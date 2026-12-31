@@ -2071,7 +2071,11 @@ class DartResolveTest : DartTestCase() {
         return targets(TestFile("main.dart", text), *sdk).map { it.parent.parent.parent.text.substringBefore(" {") }
     }
 
-    private fun typed(text: String): Unit = check(TestFile("main.dart", text), *sdk)
+    private fun typed(text: String) {
+        check(TestFile("main.dart", text), *sdk)
+    }
 
-    private fun unresolved(text: String): Unit = resolve.none(TestFile("main.dart", text))
+    private fun unresolved(text: String) {
+        resolve.none(TestFile("main.dart", text))
+    }
 }

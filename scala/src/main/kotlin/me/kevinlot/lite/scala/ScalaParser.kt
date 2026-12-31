@@ -192,7 +192,9 @@ class ScalaParser : LiteParser(
     private var lineStarts = IntArray(0)
 
     private val at: IElementType?
-        get() = b.tokenType
+        get() {
+            return b.tokenType
+        }
 
     private val text: CharSequence
         get() {
@@ -710,7 +712,9 @@ class ScalaParser : LiteParser(
         }
     }
 
-    private fun expr(): Unit = nested { anyExpr() }
+    private fun expr() {
+        nested { anyExpr() }
+    }
 
     /** `extends A(x) with B with C`, `extends A, B`, `extends { early } with A`. */
     private fun extendsClause() {
@@ -1019,7 +1023,9 @@ class ScalaParser : LiteParser(
         return t == T.IDENT || t == kw("this") || t == kw("type")
     }
 
-    private fun kw(word: String): ScalaTokenType = T.kw(word)
+    private fun kw(word: String): ScalaTokenType {
+        return T.kw(word)
+    }
 
     /** `x => …`, `_ => …`, `x: T => …`, `implicit x => …`, `(a, b) => …`, `(a: A, b: B) => …`. */
     private fun lambda(): Boolean {
@@ -1297,7 +1303,9 @@ class ScalaParser : LiteParser(
         while (at(T.LPAREN) && !newlineBefore()) args()
     }
 
-    private fun pattern(): Unit = nested { anyPattern() }
+    private fun pattern() {
+        nested { anyPattern() }
+    }
 
     private fun patternGroup() {
         advance()
@@ -1921,5 +1929,7 @@ object ScalaElementTypes {
     val ASCRIPTION = e("ASCRIPTION")
     val PAREN = e("PAREN")
 
-    private fun e(n: String): ScalaElementType = ScalaElementType(n)
+    private fun e(n: String): ScalaElementType {
+        return ScalaElementType(n)
+    }
 }

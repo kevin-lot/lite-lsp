@@ -43,14 +43,16 @@ class QmlFindUsagesProvider : LiteFindUsagesProvider(
         return element is QmlNamed
     }
 
-    override fun kindOf(element: PsiElement): String = when ((element as? QmlNamed)?.type) {
-        Q.ENUM -> "enum"
-        Q.ENUM_MEMBER -> "enum value"
-        Q.ID -> "id"
-        Q.INLINE_COMPONENT -> "component"
-        Q.SIGNAL -> "signal"
-        Q.SIGNAL_PARAMETER -> "parameter"
-        else -> "property"
+    override fun kindOf(element: PsiElement): String {
+        return when ((element as? QmlNamed)?.type) {
+            Q.ENUM -> "enum"
+            Q.ENUM_MEMBER -> "enum value"
+            Q.ID -> "id"
+            Q.INLINE_COMPONENT -> "component"
+            Q.SIGNAL -> "signal"
+            Q.SIGNAL_PARAMETER -> "parameter"
+            else -> "property"
+        }
     }
 }
 

@@ -285,7 +285,9 @@ class MdPreviewEditor(
         action: () -> Unit,
     ): DumbAwareAction {
         return object : DumbAwareAction(text, null, icon) {
-            override fun actionPerformed(e: AnActionEvent): Unit = action()
+            override fun actionPerformed(e: AnActionEvent) {
+                action()
+            }
         }
     }
 }
@@ -410,7 +412,9 @@ object MdHtml {
         val font = UIUtil.getLabelFont()
         val size = font.size + 1
 
-        fun pt(points: Int): Int = (points * zoom).roundToInt()
+        fun pt(points: Int): Int {
+            return (points * zoom).roundToInt()
+        }
         val mono = scheme.editorFontName
         return """
             body { font-family: '${font.family}'; font-size: ${pt(size)}pt; color: ${hex(fg)}; background-color: ${hex(bg)}; margin: 12px 24px; }

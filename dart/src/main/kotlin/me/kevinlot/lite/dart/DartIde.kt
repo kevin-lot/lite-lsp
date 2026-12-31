@@ -45,27 +45,29 @@ class DartFindUsagesProvider : LiteFindUsagesProvider(
         return element is DartName
     }
 
-    override fun kindOf(element: PsiElement): String = when ((element as? DartName)?.declaration?.elementType) {
-        E.CLASS_DEFINITION -> "class"
-        E.ENUM_CONSTANT_DECLARATION -> "enum value"
-        E.ENUM_DEFINITION -> "enum"
-        E.EXTENSION_DECLARATION -> "extension"
-        E.EXTENSION_TYPE_DECLARATION -> "extension type"
-        E.FACTORY_CONSTRUCTOR_DECLARATION,
-        E.NAMED_CONSTRUCTOR_DECLARATION -> "constructor"
-        E.FUNCTION_DECLARATION -> "function"
-        E.FUNCTION_TYPE_ALIAS -> "typedef"
-        E.GETTER_DECLARATION -> "getter"
-        E.IMPORT_STATEMENT -> "import prefix"
-        E.METHOD_DECLARATION -> "method"
-        E.MIXIN_DECLARATION -> "mixin"
-        E.RECORD_FIELD,
-        E.RECORD_TYPE_NAMED_FIELD -> "record field"
-        E.SETTER_DECLARATION -> "setter"
-        E.SIMPLE_FORMAL_PARAMETER,
-        E.FUNCTION_FORMAL_PARAMETER -> "parameter"
-        E.TYPE_PARAMETER -> "type parameter"
-        else -> "variable"
+    override fun kindOf(element: PsiElement): String {
+        return when ((element as? DartName)?.declaration?.elementType) {
+            E.CLASS_DEFINITION -> "class"
+            E.ENUM_CONSTANT_DECLARATION -> "enum value"
+            E.ENUM_DEFINITION -> "enum"
+            E.EXTENSION_DECLARATION -> "extension"
+            E.EXTENSION_TYPE_DECLARATION -> "extension type"
+            E.FACTORY_CONSTRUCTOR_DECLARATION,
+            E.NAMED_CONSTRUCTOR_DECLARATION -> "constructor"
+            E.FUNCTION_DECLARATION -> "function"
+            E.FUNCTION_TYPE_ALIAS -> "typedef"
+            E.GETTER_DECLARATION -> "getter"
+            E.IMPORT_STATEMENT -> "import prefix"
+            E.METHOD_DECLARATION -> "method"
+            E.MIXIN_DECLARATION -> "mixin"
+            E.RECORD_FIELD,
+            E.RECORD_TYPE_NAMED_FIELD -> "record field"
+            E.SETTER_DECLARATION -> "setter"
+            E.SIMPLE_FORMAL_PARAMETER,
+            E.FUNCTION_FORMAL_PARAMETER -> "parameter"
+            E.TYPE_PARAMETER -> "type parameter"
+            else -> "variable"
+        }
     }
 }
 

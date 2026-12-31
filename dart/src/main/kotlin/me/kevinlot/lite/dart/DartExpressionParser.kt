@@ -130,7 +130,7 @@ abstract class DartExpressionParser : DartPatternParser() {
         m.done(E.ARGUMENTS)
     }
 
-    override fun expression(): Unit {
+    override fun expression() {
         nested {
             var m = mark()
             conditional()
@@ -183,10 +183,12 @@ abstract class DartExpressionParser : DartPatternParser() {
     }
 
     /** Between brackets, the code can have cascades and closures again. */
-    protected inline fun inBrackets(parse: () -> Unit): Unit = within(
-        Context(isAsync = context.isAsync),
-        parse,
-    )
+    protected inline fun inBrackets(parse: () -> Unit) {
+        within(
+            Context(isAsync = context.isAsync),
+            parse,
+        )
+    }
 
     protected fun isAwait(): Boolean {
         return atWord("await") && (context.isAsync || isIn(after(here()), AFTER_AWAIT))
@@ -385,7 +387,7 @@ abstract class DartExpressionParser : DartPatternParser() {
     }
 
     /** An element of a collection: `a`, `a: b`, `...a`, `?a`, `if (a) b else c` or `for (a in b) c`. */
-    private fun element(): Unit {
+    private fun element() {
         nested {
             val m = mark()
             when {
@@ -524,7 +526,7 @@ abstract class DartExpressionParser : DartPatternParser() {
         m.done(if (isRecord) E.RECORD else E.PARENTHESIZED_EXPRESSION)
     }
 
-    private fun prefix(): Unit {
+    private fun prefix() {
         nested {
             when {
                 atAny(PREFIX) -> {

@@ -63,7 +63,11 @@ class PyHighlightingTest : PyTestCase() {
         )
     }
 
-    private fun annotated(code: String): String = myFixture.annotated("a.py", code, "PY_")
+    private fun annotated(code: String): String {
+        return myFixture.annotated("a.py", code, "PY_")
+    }
 
-    private fun lexed(code: String): String = lexed(PySyntaxHighlighter(), code, "PY_")
+    private fun lexed(code: String): String {
+        return lexed(PySyntaxHighlighter(), code, "PY_")
+    }
 }

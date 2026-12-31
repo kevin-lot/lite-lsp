@@ -57,9 +57,11 @@ class DartParser : DartExpressionParser() {
         m.done(E.BLOCK)
     }
 
-    override fun file(): Unit = repeated(
-        { false },
-    ) { declaration(isMember = false) }
+    override fun file() {
+        repeated(
+            { false },
+        ) { declaration(isMember = false) }
+    }
 
     override fun forHeader() {
         if (!expect(T.LPAREN, "'('")) return
@@ -270,7 +272,9 @@ class DartParser : DartExpressionParser() {
         if (!at(T.RBRACE)) semicolon()
     }
 
-    private fun expressions(close: IElementType): Unit = commaSeparated(close, T.COMMA) { expression() }
+    private fun expressions(close: IElementType) {
+        commaSeparated(close, T.COMMA) { expression() }
+    }
 
     /** `extension A<B> on C {}`, or `extension type A(B b) {}`. */
     private fun extension(): IElementType {
@@ -517,7 +521,7 @@ class DartParser : DartExpressionParser() {
         semicolon()
     }
 
-    private fun statement(): Unit {
+    private fun statement() {
         nested {
             val next = after(here())
             when {
@@ -552,7 +556,9 @@ class DartParser : DartExpressionParser() {
         }
     }
 
-    private inline fun statements(stop: () -> Boolean): Unit = repeated(stop) { statement() }
+    private inline fun statements(stop: () -> Boolean) {
+        repeated(stop) { statement() }
+    }
 
     private fun supertypes() {
         while (true) {

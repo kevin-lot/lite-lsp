@@ -192,9 +192,22 @@ class MakeTest : FmtTestCase() {
         ))
     }
 
-    private fun declared(text: String): List<String> = links(text).decls.map { it.key.value }.sorted()
+    private fun declared(text: String): List<String> {
+        return links(text)
+            .decls
+            .map { it.key.value }
+            .sorted()
+    }
 
-    private fun links(text: String): Links = Fmt.links(myFixture.configureByText("Makefile", text))
+    private fun links(text: String): Links {
+        return Fmt.links(myFixture.configureByText("Makefile", text))
+    }
 
-    private fun referenced(text: String): List<String> = links(text).refs.flatMap { it.keys }.map { it.value }.sorted()
+    private fun referenced(text: String): List<String> {
+        return links(text)
+            .refs
+            .flatMap { it.keys }
+            .map { it.value }
+            .sorted()
+    }
 }

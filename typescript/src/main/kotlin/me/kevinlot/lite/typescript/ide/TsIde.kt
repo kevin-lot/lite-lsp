@@ -69,24 +69,26 @@ class TsFindUsagesProvider : LiteFindUsagesProvider(
         return element is TsNamedDecl && element !is TsSpecifier
     }
 
-    override fun kindOf(element: PsiElement): String = when (element.node.elementType) {
-        E.CLASS_DECLARATION,
-        E.CLASS_EXPRESSION -> "class"
-        E.ENUM_DECLARATION -> "enum"
-        E.ENUM_MEMBER -> "enum member"
-        E.FUNCTION_DECLARATION,
-        E.FUNCTION_EXPRESSION -> "function"
-        E.INTERFACE_DECLARATION -> "interface"
-        E.METHOD -> "method"
-        E.NAMESPACE_DECLARATION,
-        E.AMBIENT_MODULE -> "namespace"
-        E.PARAMETER -> "parameter"
-        E.PROPERTY,
-        E.PROPERTY_ASSIGNMENT,
-        E.SHORTHAND_PROPERTY -> "property"
-        E.TYPE_ALIAS -> "type"
-        E.TYPE_PARAMETER -> "type parameter"
-        else -> "variable"
+    override fun kindOf(element: PsiElement): String {
+        return when (element.node.elementType) {
+            E.CLASS_DECLARATION,
+            E.CLASS_EXPRESSION -> "class"
+            E.ENUM_DECLARATION -> "enum"
+            E.ENUM_MEMBER -> "enum member"
+            E.FUNCTION_DECLARATION,
+            E.FUNCTION_EXPRESSION -> "function"
+            E.INTERFACE_DECLARATION -> "interface"
+            E.METHOD -> "method"
+            E.NAMESPACE_DECLARATION,
+            E.AMBIENT_MODULE -> "namespace"
+            E.PARAMETER -> "parameter"
+            E.PROPERTY,
+            E.PROPERTY_ASSIGNMENT,
+            E.SHORTHAND_PROPERTY -> "property"
+            E.TYPE_ALIAS -> "type"
+            E.TYPE_PARAMETER -> "type parameter"
+            else -> "variable"
+        }
     }
 }
 

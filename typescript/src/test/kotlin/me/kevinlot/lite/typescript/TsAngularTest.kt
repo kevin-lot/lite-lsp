@@ -35,10 +35,14 @@ class TsAngularTest : BasePlatformTestCase() {
         .trimIndent()
 
     private val manager: InjectedLanguageManager
-        get() = InjectedLanguageManager.getInstance(project)
+        get() {
+            return InjectedLanguageManager.getInstance(project)
+        }
 
     private val resolve: MarkedResolve
-        get() = MarkedResolve(myFixture, single = true)
+        get() {
+            return MarkedResolve(myFixture, single = true)
+        }
 
     @Test
     fun `a handler named like a keyword`() {
@@ -546,7 +550,9 @@ class TsAngularTest : BasePlatformTestCase() {
         return found.sortedBy { manager.injectedToHost(it, it.textLength / 2) }
     }
 
-    private fun fragmentTexts(html: String): List<String> = fragments(template(html)).map { it.text.trim() }
+    private fun fragmentTexts(html: String): List<String> {
+        return fragments(template(html)).map { it.text.trim() }
+    }
 
     private fun inline(
         template: String,
@@ -572,28 +578,34 @@ class TsAngularTest : BasePlatformTestCase() {
         template: String,
         declaration: String,
         quote: String = "`",
-    ): Unit = resolve.check(TestFile(
-        "list.component.ts",
-        markDef(inline(template, quote), declaration),
-    ))
+    ) {
+        resolve.check(TestFile(
+            "list.component.ts",
+            markDef(inline(template, quote), declaration),
+        ))
+    }
 
     /** [text] with `<def>` before [declaration]. */
     private fun markDef(
         text: String,
         declaration: String,
-    ): String = text.replaceFirst(declaration, "<def>$declaration")
+    ): String {
+        return text.replaceFirst(declaration, "<def>$declaration")
+    }
 
     /** `<ref>` of the template [html] points to [name] of its component. */
     private fun member(
         html: String,
         name: String,
-    ): Unit = resolve.check(
-        TestFile(
-            "list.component.ts",
-            markDef(component, name),
-        ),
-        TestFile("list.component.html", html),
-    )
+    ) {
+        resolve.check(
+            TestFile(
+                "list.component.ts",
+                markDef(component, name),
+            ),
+            TestFile("list.component.html", html),
+        )
+    }
 
     private fun template(
         html: String,
@@ -607,11 +619,13 @@ class TsAngularTest : BasePlatformTestCase() {
     private fun variable(
         html: String,
         declaration: String,
-    ): Unit = resolve.check(
-        TestFile("list.component.ts", component),
-        TestFile(
-            "list.component.html",
-            markDef(html, declaration),
-        ),
-    )
+    ) {
+        resolve.check(
+            TestFile("list.component.ts", component),
+            TestFile(
+                "list.component.html",
+                markDef(html, declaration),
+            ),
+        )
+    }
 }

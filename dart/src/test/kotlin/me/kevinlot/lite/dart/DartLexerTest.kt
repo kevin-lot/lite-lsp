@@ -90,9 +90,11 @@ class DartLexerTest : DartTestCase() {
         )
     }
 
-    private fun read(text: String): String = lex(DartLexer(), text)
-        .filter { it.text.isNotBlank() }
-        .joinToString(" ", transform = ::show)
+    private fun read(text: String): String {
+        return lex(DartLexer(), text)
+            .filter { it.text.isNotBlank() }
+            .joinToString(" ", transform = ::show)
+    }
 
     private fun show(token: LexedToken): String {
         val name = token

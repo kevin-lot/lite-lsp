@@ -151,7 +151,9 @@ abstract class KtExpressionParser : KtTypeParser() {
         m.done(E.VALUE_ARGUMENT_LIST)
     }
 
-    final override fun expression(): Unit = nested { binary(ASSIGNMENT) }
+    final override fun expression() {
+        nested { binary(ASSIGNMENT) }
+    }
 
     /**
      * At a declaration of a block, not at an expression: `data class A`, `val a`, but not `data = 1` or `object : A

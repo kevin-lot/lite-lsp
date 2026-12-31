@@ -65,15 +65,21 @@ class StepPattern(
         return name
     }
 
-    override fun getTextOffset(): Int = offset
+    override fun getTextOffset(): Int {
+        return offset
+    }
 
-    override fun getTextRange(): TextRange = TextRange(offset, offset + length)
+    override fun getTextRange(): TextRange {
+        return TextRange(offset, offset + length)
+    }
 
     override fun hashCode(): Int {
         return 31 * file.hashCode() + offset
     }
 
-    override fun isValid(): Boolean = file.isValid
+    override fun isValid(): Boolean {
+        return file.isValid
+    }
 }
 
 /**

@@ -78,7 +78,9 @@ class MdLexer : LiteLexer() {
         pendingParen = false
     }
 
-    override fun stateHere(): Int = if (fenceLen == 0 && !destNext && !inLinkParens && !defLine && !pendingParen) 0 else 1
+    override fun stateHere(): Int {
+        return if (fenceLen == 0 && !destNext && !inLinkParens && !defLine && !pendingParen) 0 else 1
+    }
 
     private fun angle(): IElementType? {
         val rest = restOfLine()
@@ -443,7 +445,9 @@ class MdLexer : LiteLexer() {
         return T.QUOTE_MARKER
     }
 
-    private fun restOfLine(): CharSequence = buf.subSequence(pos, lineEnd())
+    private fun restOfLine(): CharSequence {
+        return buf.subSequence(pos, lineEnd())
+    }
 
     private fun startsUrl(): Boolean {
         return (pos == 0 || !buf[pos - 1].isLetterOrDigit())

@@ -201,7 +201,7 @@ abstract class RsTypeParser : LiteParser(
     }
 
     /** With [hasBounds], `A + B` is one type. */
-    protected fun type(hasBounds: Boolean = true): Unit {
+    protected fun type(hasBounds: Boolean = true) {
         nested {
             val m = mark()
             when {

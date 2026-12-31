@@ -55,7 +55,9 @@ abstract class LiteParser(
         return b.treeBuilt
     }
 
-    protected fun advance(): Unit = b.advanceLexer()
+    protected fun advance() {
+        b.advanceLexer()
+    }
 
     /** The step of the significant token after [step]. */
     protected fun after(step: Int): Int {

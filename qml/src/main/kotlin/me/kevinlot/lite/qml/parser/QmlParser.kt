@@ -177,7 +177,9 @@ class QmlParser : TsParser(
         return la(index) == T.IDENTIFIER && laText(index) == "property" && (next == T.IDENTIFIER || next == T.kw("var"))
     }
 
-    private fun member(): Unit = nested { parseMember() }
+    private fun member() {
+        nested { parseMember() }
+    }
 
     private fun objectBody() {
         val m = mark()
@@ -403,7 +405,9 @@ object QmlElementTypes {
         INLINE_COMPONENT,
     )
 
-    private fun t(name: String): QmlElementType = QmlElementType(name)
+    private fun t(name: String): QmlElementType {
+        return QmlElementType(name)
+    }
 }
 
 object QmlFileElementType : IFileElementType(

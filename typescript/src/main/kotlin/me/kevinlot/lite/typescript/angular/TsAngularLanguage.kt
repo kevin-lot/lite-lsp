@@ -229,7 +229,9 @@ class AngularLexer : LiteLexer() {
         state = initialState
     }
 
-    override fun stateHere(): Int = state
+    override fun stateHere(): Int {
+        return state
+    }
 
     private fun blanks(): Int {
         return (start until end).firstOrNull { !text[it].isWhitespace() } ?: end

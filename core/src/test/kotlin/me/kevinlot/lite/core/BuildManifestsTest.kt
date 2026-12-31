@@ -119,8 +119,12 @@ class BuildManifestsTest : BasePlatformTestCase() {
         override val manifests = setOf("build.txt", "*.conf")
         override val lockFiles = setOf("build.lock")
 
-        override fun environment(project: Project): Recorder? = recorder
+        override fun environment(project: Project): Recorder? {
+            return recorder
+        }
 
-        override fun rootsOf(manifest: VirtualFile): ModuleRoots = ModuleRoots()
+        override fun rootsOf(manifest: VirtualFile): ModuleRoots {
+            return ModuleRoots()
+        }
     }
 }

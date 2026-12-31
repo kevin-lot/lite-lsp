@@ -421,5 +421,7 @@ object ScalaTokens {
         return PUNCTUATION[c]
     }
 
-    private fun t(name: String): ScalaTokenType = ScalaTokenType(name)
+    private fun t(name: String): ScalaTokenType {
+        return ScalaTokenType(name)
+    }
 }

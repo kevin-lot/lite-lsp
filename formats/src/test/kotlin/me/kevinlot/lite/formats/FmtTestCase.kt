@@ -11,20 +11,24 @@ import me.kevinlot.lite.core.cpuTime
 /** Helpers shared by the tests of the formats: `<ref>` / `<def>` markers and token lists. */
 abstract class FmtTestCase : BasePlatformTestCase() {
     protected val resolve: MarkedResolve
-        get() = MarkedResolve(
-            myFixture,
-            nameStart = { (it as? FmtWord)?.decl?.range?.startOffset },
-            single = true,
-        )
+        get() {
+            return MarkedResolve(
+                myFixture,
+                nameStart = { (it as? FmtWord)?.decl?.range?.startOffset },
+                single = true,
+            )
+        }
 
     protected fun assertToken(
         tokens: List<FoundToken>,
         cat: Cat,
         text: String,
-    ): Unit = assertTrue(
-        "no $cat '$text' in $tokens",
-        tokens.any { it.cat == cat && it.text == text },
-    )
+    ) {
+        assertTrue(
+            "no $cat '$text' in $tokens",
+            tokens.any { it.cat == cat && it.text == text },
+        )
+    }
 
     /** `<ref>` resolves to `<def>`, or to the first file when no file has a `<def>`: a path. */
     protected fun check(vararg files: TestFile) {
@@ -39,10 +43,12 @@ abstract class FmtTestCase : BasePlatformTestCase() {
     protected fun fails(
         message: String = "",
         check: () -> Unit,
-    ): Unit = assertThrows(
-        AssertionError::class.java,
-        message,
-    ) { check() }
+    ) {
+        assertThrows(
+            AssertionError::class.java,
+            message,
+        ) { check() }
+    }
 
     /** CPU time of the editor lexer on [text], in ms. */
     @IgnorableReturnValue
@@ -67,25 +73,31 @@ abstract class FmtTestCase : BasePlatformTestCase() {
         text: String,
         def: String,
         ref: String,
-    ): String = markDef(markRef(text, ref), def)
+    ): String {
+        return markDef(markRef(text, ref), def)
+    }
 
     /** [text] with `<def>` at the `|` of [def]. */
     protected fun markDef(
         text: String,
         def: String,
-    ): String = text.replaceFirst(
-        def.replace("|", ""),
-        def.replace("|", "<def>"),
-    )
+    ): String {
+        return text.replaceFirst(
+            def.replace("|", ""),
+            def.replace("|", "<def>"),
+        )
+    }
 
     /** [text] with `<ref>` at the `^` of [ref]. */
     protected fun markRef(
         text: String,
         ref: String,
-    ): String = text.replaceFirst(
-        ref.replace("^", ""),
-        ref.replace("^", "<ref>"),
-    )
+    ): String {
+        return text.replaceFirst(
+            ref.replace("^", ""),
+            ref.replace("^", "<ref>"),
+        )
+    }
 
     protected fun tokens(
         name: String,

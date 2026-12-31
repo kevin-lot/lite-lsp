@@ -34,8 +34,12 @@ open class FmtExtensions private constructor(
     override fun getSyntaxHighlighter(
         project: Project?,
         virtualFile: VirtualFile?,
-    ): SyntaxHighlighter = highlighting.getSyntaxHighlighter(project, virtualFile)
+    ): SyntaxHighlighter {
+        return highlighting.getSyntaxHighlighter(project, virtualFile)
+    }
 
     // Kotlin does not delegate a Java default method.
-    override fun getWordsScanner(): WordsScanner = usages.wordsScanner
+    override fun getWordsScanner(): WordsScanner {
+        return usages.wordsScanner
+    }
 }

@@ -38,5 +38,7 @@ class KdlTest : FmtTestCase() {
         }
     }
 
-    private fun List<FoundToken>.of(cat: Cat): List<String> = filter { it.cat == cat }.map { it.text }
+    private fun List<FoundToken>.of(cat: Cat): List<String> {
+        return filter { it.cat == cat }.map { it.text }
+    }
 }

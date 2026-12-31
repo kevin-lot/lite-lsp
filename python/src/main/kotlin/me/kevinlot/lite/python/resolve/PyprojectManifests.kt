@@ -17,7 +17,9 @@ class PyprojectManifests : BuildManifests() {
         "setup.py",
     )
 
-    override fun environment(project: Project): PyEnvironments = PyEnvironments.getInstance(project)
+    override fun environment(project: Project): PyEnvironments {
+        return PyEnvironments.getInstance(project)
+    }
 
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {
         val dir = manifest.parent

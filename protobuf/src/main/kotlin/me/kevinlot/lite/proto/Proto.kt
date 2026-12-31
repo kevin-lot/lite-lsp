@@ -505,7 +505,9 @@ object PbResolver {
             ?.findChildByType(E.PACKAGE_NAME)
     }
 
-    private fun packageOf(file: PsiFile): PackageName = PackageName(packageNameOf(file)?.text?.replace(BLANK, "").orEmpty())
+    private fun packageOf(file: PsiFile): PackageName {
+        return PackageName(packageNameOf(file)?.text?.replace(BLANK, "").orEmpty())
+    }
 
     /** `pkg.Outer.Inner` for an element inside `message Inner` inside `message Outer`. */
     private fun scopeOf(e: PsiElement): PackageName {
