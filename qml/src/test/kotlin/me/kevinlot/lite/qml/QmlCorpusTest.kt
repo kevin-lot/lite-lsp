@@ -34,20 +34,35 @@ class QmlCorpusTest : QmlTestCase() {
     @Test
     fun `deeply nested objects`() {
         val depth = 20_000
-        val file = myFixture.configureByText("Deep.qml", "Item { ".repeat(depth) + "}".repeat(depth))
-        assertEquals("Item", (file as QmlFile).rootObject?.typeName)
+        val file = myFixture.configureByText(
+            "Deep.qml",
+            "Item { ".repeat(depth) + "}".repeat(depth),
+        )
+        assertEquals(
+            "Item",
+            (file as QmlFile).rootObject?.typeName,
+        )
     }
 
     @Test
     fun `type description enum value`() {
-        check(*shapes("Enum {"), TestFile("Main.qml", "import Shapes\nShape { property int mode: Shape.<ref>On }"))
+        check(
+            *shapes("Enum {"),
+            TestFile(
+                "Main.qml",
+                "import Shapes\nShape { property int mode: Shape.<ref>On }",
+            ),
+        )
     }
 
     @Test
     fun `type description member from javascript`() {
         check(
             *gauges("Property {"),
-            TestFile("Main.qml", "import Gauges\nItem {\n  Gauge { id: gauge }\n  Item { width: gauge.<ref>level }\n}"),
+            TestFile(
+                "Main.qml",
+                "import Gauges\nItem {\n  Gauge { id: gauge }\n  Item { width: gauge.<ref>level }\n}",
+            ),
         )
     }
 
@@ -55,29 +70,61 @@ class QmlCorpusTest : QmlTestCase() {
     fun `type description method from javascript`() {
         check(
             *gauges("Method {"),
-            TestFile("Main.qml", "import Gauges\nItem {\n  Gauge { id: gauge }\n  Item { visible: gauge.<ref>reset() }\n}"),
+            TestFile(
+                "Main.qml",
+                "import Gauges\nItem {\n  Gauge { id: gauge }\n  Item { visible: gauge.<ref>reset() }\n}",
+            ),
         )
     }
 
     @Test
     fun `type description property`() {
-        check(*shapes("Property { name: \"size\""), TestFile("Main.qml", "import Shapes\nShape { <ref>size: 1 }"))
+        check(
+            *shapes("Property { name: \"size\""),
+            TestFile(
+                "Main.qml",
+                "import Shapes\nShape { <ref>size: 1 }",
+            ),
+        )
     }
 
     @Test
     fun `type description property change handler`() {
-        check(*gauges("Property {"), TestFile("Main.qml", "import Gauges\nGauge { <ref>onLevelChanged: {} }"))
+        check(
+            *gauges("Property {"),
+            TestFile(
+                "Main.qml",
+                "import Gauges\nGauge { <ref>onLevelChanged: {} }",
+            ),
+        )
     }
 
     @Test
     fun `type description signal handler`() {
-        check(*gauges("Signal {"), TestFile("Main.qml", "import Gauges\nGauge { <ref>onOverflowed: {} }"))
+        check(
+            *gauges("Signal {"),
+            TestFile(
+                "Main.qml",
+                "import Gauges\nGauge { <ref>onOverflowed: {} }",
+            ),
+        )
     }
 
     @Test
-    fun `type description type`() = check(*gauges("Component {"), TestFile("Main.qml", "import Gauges\nItem { <ref>Gauge {} }"))
+    fun `type description type`() {
+        check(
+            *gauges("Component {"),
+            TestFile(
+                "Main.qml",
+                "import Gauges\nItem { <ref>Gauge {} }",
+            ),
+        )
+    }
 
-    /** LITE_QML_PROJECT=<dir>: resolution rate of every QML name (types, bindings, JavaScript); LITE_SHOW=1 lists misses. */
+    /**
+     * LITE_QML_PROJECT=<dir>: resolution rate of every QML name (types, bindings, JavaScript); LITE_SHOW=1 lists
+     * misses.
+     */
     @Test
     fun `whole project`() {
         val dir = System
@@ -89,7 +136,10 @@ class QmlCorpusTest : QmlTestCase() {
             .walkTopDown()
             .filter { (it.isFile && it.extension in setOf("qml", "js")) || it.name == "qmldir" }
             .toList()
-        val added = files.map { myFixture.addFileToProject("proj/" + it.relativeTo(dir).path, it.readText()) }
+        val added = files.map { myFixture.addFileToProject(
+            "proj/" + it.relativeTo(dir).path,
+            it.readText(),
+        ) }
         val report = CorpusReport("qml project")
         val sources = added.filterIsInstance<QmlFile>()
         sources.forEach { report.file(it) }

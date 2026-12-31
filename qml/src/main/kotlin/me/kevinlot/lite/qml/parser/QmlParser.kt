@@ -27,8 +27,8 @@ class QmlElementType(
 )
 
 /**
- * QML documents (and `.qmltypes`): imports, pragmas and object trees are parsed here; every JavaScript part (binding values, handlers,
- * functions) by the TypeScript/JavaScript parser this one extends.
+ * QML documents (and `.qmltypes`): imports, pragmas and object trees are parsed here; every JavaScript part (binding
+ * values, handlers, functions) by the TypeScript/JavaScript parser this one extends.
  */
 class QmlParser : TsParser(
     jsx = false,
@@ -44,7 +44,13 @@ class QmlParser : TsParser(
             T.kw("throw"),
             T.kw("return"),
         )
-        val PROPERTY_MODIFIERS = setOf("readonly", "required", "final", "virtual", "override")
+        val PROPERTY_MODIFIERS = setOf(
+            "readonly",
+            "required",
+            "final",
+            "virtual",
+            "override",
+        )
     }
 
     override fun file() {
@@ -99,7 +105,10 @@ class QmlParser : TsParser(
             at(T.LBRACKET) && la(1) == T.IDENTIFIER && startsObject(after(here())) -> {
                 val m = mark()
                 advance()
-                commaSeparated(T.RBRACKET, T.COMMA) { objectDefinition() }
+                commaSeparated(
+                    T.RBRACKET,
+                    T.COMMA,
+                ) { objectDefinition() }
                 expect(T.RBRACKET, "']'")
                 m.done(Q.OBJECT_LIST)
             }
@@ -168,7 +177,9 @@ class QmlParser : TsParser(
         return la(index) == T.IDENTIFIER && laText(index) == "property" && (next == T.IDENTIFIER || next == T.kw("var"))
     }
 
-    private fun member() = nested { parseMember() }
+    private fun member() {
+        nested { parseMember() }
+    }
 
     private fun objectBody() {
         val m = mark()
@@ -244,7 +255,9 @@ class QmlParser : TsParser(
         while (true) {
             val dot = after(last)
             val name = after(dot)
-            if (b.rawLookup(dot) != T.DOT || (b.rawLookup(name) != T.IDENTIFIER && !isIn(name, T.NAME_LIKE))) return last
+            if (b.rawLookup(dot) != T.DOT || (b.rawLookup(name) != T.IDENTIFIER && !isIn(name, T.NAME_LIKE))) {
+                return last
+            }
             last = name
         }
     }
@@ -384,9 +397,19 @@ object QmlElementTypes {
     val GROUP = t("GROUP") // font { bold: true }
     val PROPERTY_REF = t("PROPERTY_REF") // a.b on the left of a binding (also `on x`)
     val ANNOTATION = t("ANNOTATION") // @Deprecated { … }
-    val DECLARATIONS = TokenSet.create(ID, PROPERTY, SIGNAL, SIGNAL_PARAMETER, ENUM, ENUM_MEMBER, INLINE_COMPONENT)
+    val DECLARATIONS = TokenSet.create(
+        ID,
+        PROPERTY,
+        SIGNAL,
+        SIGNAL_PARAMETER,
+        ENUM,
+        ENUM_MEMBER,
+        INLINE_COMPONENT,
+    )
 
-    private fun t(name: String) = QmlElementType(name)
+    private fun t(name: String): QmlElementType {
+        return QmlElementType(name)
+    }
 }
 
 object QmlFileElementType : IFileElementType(
@@ -401,7 +424,13 @@ object QmlFileElementType : IFileElementType(
         val lexer = TsLexer(jsx = false)
         val builder = PsiBuilderFactory
             .getInstance()
-            .createBuilder(psi.project, chameleon, lexer, language, chameleon.chars)
+            .createBuilder(
+                psi.project,
+                chameleon,
+                lexer,
+                language,
+                chameleon.chars,
+            )
         return QmlParser()
             .parse(this, builder)
             .firstChildNode

@@ -4,6 +4,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import me.kevinlot.lite.core.LexedToken
 import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.core.TestFile
@@ -16,8 +17,10 @@ abstract class GroovyTestCase : BasePlatformTestCase() {
         const val TOLERATED_ERROR_RATE = 0.02
     }
 
-    protected val resolve
-        get() = MarkedResolve(myFixture, parses = true, single = true)
+    protected val resolve: MarkedResolve
+        get() {
+            return MarkedResolve(myFixture, parses = true, single = true)
+        }
 
     protected fun category(type: IElementType): String? {
         val hasCategory = type in GroovyTokens.COMMENTS || type in GroovyTokens.STRINGS || type == GroovyTokens.IDENT
@@ -26,24 +29,36 @@ abstract class GroovyTestCase : BasePlatformTestCase() {
             .takeIf { hasCategory || type == GroovyTokens.NUMBER }
     }
 
-    protected fun check(vararg files: TestFile) = resolve.check(*files)
+    protected fun check(vararg files: TestFile) {
+        resolve.check(*files)
+    }
 
-    protected fun firstError(file: PsiFile) = LiteCorpus.firstError(file)
+    protected fun firstError(file: PsiFile): String? {
+        return LiteCorpus.firstError(file)
+    }
 
     /** The tokens of [text] without blanks, a name, a literal or a comment shown with its category: `IDENT<x>`. */
     protected fun lex(text: String): String {
         return tokens(text)
             .filter { it.type != TokenType.WHITE_SPACE }
-            .joinToString(" ") { (type, token) -> category(type)?.let { "$it<$token>" } ?: token }
+            .joinToString(
+                " ",
+            ) { (type, token) -> category(type)?.let { "$it<$token>" } ?: token }
     }
 
-    protected fun one(code: String) = check(TestFile("main.groovy", code))
+    protected fun one(code: String) {
+        check(TestFile("main.groovy", code))
+    }
 
     @IgnorableReturnValue
     protected fun parses(
         name: String,
         code: String,
-    ) = myFixture.parses(name, code)
+    ): PsiFile {
+        return myFixture.parses(name, code)
+    }
 
-    protected fun tokens(text: String) = lex(GroovyLexer(), text)
+    protected fun tokens(text: String): List<LexedToken> {
+        return lex(GroovyLexer(), text)
+    }
 }

@@ -61,11 +61,21 @@ class KtSecurityTest : BasePlatformTestCase() {
     @Test
     fun `a class of a jar that extends itself does not overflow the stack`() {
         val bytes = ClassWriter(0).run {
-            visit(Opcodes.V21, Opcodes.ACC_PUBLIC, "x/Loop", null, "x/Loop", null)
+            visit(
+                Opcodes.V21,
+                Opcodes.ACC_PUBLIC,
+                "x/Loop",
+                null,
+                "x/Loop",
+                null,
+            )
             visitEnd()
             toByteArray()
         }
-        val jar = File(FileUtil.createTempDirectory("lite", null, true), "loop.jar")
+        val jar = File(
+            FileUtil.createTempDirectory("lite", null, true),
+            "loop.jar",
+        )
         ZipOutputStream(jar.outputStream()).use {
             it.putNextEntry(ZipEntry("x/Loop.class"))
             it.write(bytes)
@@ -85,7 +95,10 @@ class KtSecurityTest : BasePlatformTestCase() {
     /** `libs.a.a.…` must not overflow the stack of the resolver or of the catalog accessor regex. */
     @Test
     fun `a long catalog accessor does not overflow the stack`() {
-        myFixture.addFileToProject("gradle/libs.versions.toml", "[libraries]\nb = \"org.x:b:1\"\n")
+        myFixture.addFileToProject(
+            "gradle/libs.versions.toml",
+            "[libraries]\nb = \"org.x:b:1\"\n",
+        )
         val script = "val v = libs" + ".a".repeat(10_000) + ".b\n"
         myFixture.configureFromExistingVirtualFile(myFixture.addFileToProject("build.gradle.kts", script).virtualFile)
         val reference = myFixture.file.findReferenceAt(script.lastIndexOf('b')) as PsiPolyVariantReference
@@ -95,7 +108,10 @@ class KtSecurityTest : BasePlatformTestCase() {
     @Test
     fun `a long chain of aliases does not overflow the stack`() {
         val aliases = (0..<3_000).joinToString("\n") { "typealias A$it = A${it + 1}" }
-        val file = myFixture.configureByText("a.kt", "$aliases\nfun f(a: A0) { a.b() }")
+        val file = myFixture.configureByText(
+            "a.kt",
+            "$aliases\nfun f(a: A0) { a.b() }",
+        )
         assertNotEmpty(LiteCorpus.targets("a.kt", file))
     }
 
@@ -106,7 +122,10 @@ class KtSecurityTest : BasePlatformTestCase() {
             assertNull(path, MavenArtifact.parseOrNull(path))
             assertNull(path, MavenVersion.parseOrNull(path))
         }
-        assertEquals(MavenGroup("org.x"), MavenGroup.parseOrNull("org.x"))
+        assertEquals(
+            MavenGroup("org.x"),
+            MavenGroup.parseOrNull("org.x"),
+        )
     }
 
     /** A type that names itself: the editor meets it while the user types. */
@@ -129,8 +148,13 @@ class KtSecurityTest : BasePlatformTestCase() {
 
     @Test
     fun `aliases that name the next one two times do not double the work`() {
-        val aliases = (0..<40).joinToString("\n") { "typealias A$it = Pair<A${it + 1}, A${it + 1}>" }
-        val file = myFixture.configureByText("a.kt", "$aliases\nfun f(a: A0) { a.b() }")
+        val aliases = (0..<40).joinToString(
+            "\n",
+        ) { "typealias A$it = Pair<A${it + 1}, A${it + 1}>" }
+        val file = myFixture.configureByText(
+            "a.kt",
+            "$aliases\nfun f(a: A0) { a.b() }",
+        )
         assertNotEmpty(LiteCorpus.targets("a.kt", file))
     }
 
@@ -145,11 +169,23 @@ class KtSecurityTest : BasePlatformTestCase() {
         val home = File(base, "gradle").apply { mkdirs() }
         File(base, "outside/a/1/hash").mkdirs()
         File(base, "outside/a/1/hash/a-1.jar").writeText("")
-        File(home, "caches/modules-2/files-2.1/org.x/a/1/hash").mkdirs()
-        File(home, "caches/modules-2/files-2.1/org.x/a/1/hash/a-1.jar").writeText("")
-        val inside = Coordinates(MavenGroup("org.x"), MavenArtifact("a"), MavenVersion("1"))
+        File(
+            home,
+            "caches/modules-2/files-2.1/org.x/a/1/hash",
+        ).mkdirs()
+        File(
+            home,
+            "caches/modules-2/files-2.1/org.x/a/1/hash/a-1.jar",
+        ).writeText("")
+        val inside = Coordinates(
+            MavenGroup("org.x"),
+            MavenArtifact("a"),
+            MavenVersion("1"),
+        )
         assertNotNull(GradleProjects.cachedJar(inside, home))
-        assertThrows(IllegalArgumentException::class.java) { val _ = MavenGroup("../../../../outside") }
+        assertThrows(
+            IllegalArgumentException::class.java,
+        ) { val _ = MavenGroup("../../../../outside") }
         val script = File(base, "build.gradle.kts")
         script.writeText("dependencies { implementation(\"../../../../outside:a:1\") }\n")
         assertEmpty(GradleProjects.jarsFor(script, home))
@@ -159,29 +195,54 @@ class KtSecurityTest : BasePlatformTestCase() {
     fun `deep code does not overflow the stack`() {
         OPENINGS.forEach { open ->
             val file = myFixture.configureByText("a.kt", open.repeat(5_000))
-            assertEquals(open, 5_000 * open.length, file.textLength)
+            assertEquals(
+                open,
+                5_000 * open.length,
+                file.textLength,
+            )
         }
     }
 
     @Test
     fun `long chains parse in linear time`() {
         listOf(" + a", ".a", "(b)", "[c]").forEach { link ->
-            LinearTime(32_000, from = 2_000) { "fun f() { a" + link.repeat(it) }.check(::parseTime)
+            LinearTime(
+                32_000,
+                from = 2_000,
+            ) { "fun f() { a" + link.repeat(it) }.check(::parseTime)
         }
     }
 
     @Test
     fun `long lists parse in linear time`() {
-        listOf("a, ", "a\n", "@A ", "$", "\"$", "/*", "`", "data ", "val a = 1\n", "\n").forEach { item ->
-            LinearTime(8_000, from = 2_000) { "fun f() { g(" + item.repeat(it) }.check(::parseTime)
+        listOf(
+            "a, ",
+            "a\n",
+            "@A ",
+            "$",
+            "\"$",
+            "/*",
+            "`",
+            "data ",
+            "val a = 1\n",
+            "\n",
+        ).forEach { item ->
+            LinearTime(
+                8_000,
+                from = 2_000,
+            ) { "fun f() { g(" + item.repeat(it) }.check(::parseTime)
             LinearTime(8_000, from = 2_000) { item.repeat(it) }.check(::parseTime)
         }
     }
 
     @Test
     fun `many dollars before a string parse in linear time`() {
-        LinearTime(32_000) { "$".repeat(it) + "\"" + "$".repeat(it - 1) + "a".repeat(it) }.check(::parseTime)
+        LinearTime(
+            32_000,
+        ) { "$".repeat(it) + "\"" + "$".repeat(it - 1) + "a".repeat(it) }.check(::parseTime)
     }
 
-    private fun parseTime(code: String): Long = parseTime(project, KtLanguage, "a.kt", code)
+    private fun parseTime(code: String): Long {
+        return parseTime(project, KtLanguage, "a.kt", code)
+    }
 }

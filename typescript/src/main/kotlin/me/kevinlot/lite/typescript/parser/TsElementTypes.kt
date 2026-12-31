@@ -132,7 +132,12 @@ object TsElementTypes {
     val TYPE_PREDICATE = t("TYPE_PREDICATE")
     val THIS_TYPE = t("THIS_TYPE")
     val IMPORT_TYPE = t("IMPORT_TYPE")
-    val FUNCTIONS = TokenSet.create(FUNCTION_DECLARATION, FUNCTION_EXPRESSION, ARROW_FUNCTION, METHOD)
+    val FUNCTIONS = TokenSet.create(
+        FUNCTION_DECLARATION,
+        FUNCTION_EXPRESSION,
+        ARROW_FUNCTION,
+        METHOD,
+    )
 
     val CLASSES = TokenSet.create(CLASS_DECLARATION, CLASS_EXPRESSION)
     val TYPES = TokenSet.create(
@@ -158,5 +163,7 @@ object TsElementTypes {
         IMPORT_TYPE,
     )
 
-    private fun t(name: String) = TsElementType(name)
+    private fun t(name: String): TsElementType {
+        return TsElementType(name)
+    }
 }

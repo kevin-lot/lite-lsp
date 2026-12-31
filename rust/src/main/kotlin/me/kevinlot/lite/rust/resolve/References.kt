@@ -24,7 +24,11 @@ abstract class RsReferenceBase<T : PsiElement>(
     override fun written(
         nameToken: PsiElement,
         newName: String,
-    ): String? = newName.substringBefore('.').takeIf { nameToken.isA(RsTokens.IDENT) }
+    ): String? {
+        return newName
+            .substringBefore('.')
+            .takeIf { nameToken.isA(RsTokens.IDENT) }
+    }
 }
 
 class RsFieldReference(
@@ -33,7 +37,9 @@ class RsFieldReference(
     element,
     { element.nameElement },
 ) {
-    override fun resolveTargets(): List<PsiElement> = NameResolver.resolveField(element)
+    override fun resolveTargets(): List<PsiElement> {
+        return NameResolver.resolveField(element)
+    }
 }
 
 class RsMethodReference(
@@ -42,7 +48,9 @@ class RsMethodReference(
     element,
     { element.nameElement },
 ) {
-    override fun resolveTargets(): List<PsiElement> = NameResolver.resolveMethod(element)
+    override fun resolveTargets(): List<PsiElement> {
+        return NameResolver.resolveMethod(element)
+    }
 }
 
 class RsModDeclReference(
@@ -51,17 +59,24 @@ class RsModDeclReference(
     element,
     { element.nameIdentifier },
 ) {
-    override fun resolveTargets(): List<PsiElement> = listOfNotNull(ModuleTree.resolveModDecl(element))
+    override fun resolveTargets(): List<PsiElement> {
+        return listOfNotNull(ModuleTree.resolveModDecl(element))
+    }
 }
 
-/** The name of an item of `impl Trait for X` points to the trait item it implements: usages and rename of that one reach it. */
+/**
+ * The name of an item of `impl Trait for X` points to the trait item it implements: usages and rename of that one reach
+ * it.
+ */
 class RsOverrideReference(
     element: RsNamedElement,
 ) : RsReferenceBase<RsNamedElement>(
     element,
     { element.nameIdentifier },
 ) {
-    override fun resolveTargets(): List<PsiElement> = RsInheritance.overridden(element)
+    override fun resolveTargets(): List<PsiElement> {
+        return RsInheritance.overridden(element)
+    }
 }
 
 /** Only resolves when the binding is really a path to a unit struct/variant or a const. */
@@ -71,7 +86,9 @@ class RsPatBindingReference(
     element,
     { element.nameIdentifier },
 ) {
-    override fun resolveTargets(): List<PsiElement> = NameResolver.resolvePatBinding(element)
+    override fun resolveTargets(): List<PsiElement> {
+        return NameResolver.resolvePatBinding(element)
+    }
 }
 
 class RsPathReference(
@@ -80,7 +97,9 @@ class RsPathReference(
     element,
     { element.referenceNameElement },
 ) {
-    override fun resolveTargets(): List<PsiElement> = NameResolver.resolvePath(element)
+    override fun resolveTargets(): List<PsiElement> {
+        return NameResolver.resolvePath(element)
+    }
 }
 
 class RsStructLiteralFieldReference(
@@ -89,5 +108,7 @@ class RsStructLiteralFieldReference(
     element,
     { element.nameElement },
 ) {
-    override fun resolveTargets(): List<PsiElement> = NameResolver.resolveStructLiteralField(element)
+    override fun resolveTargets(): List<PsiElement> {
+        return NameResolver.resolveStructLiteralField(element)
+    }
 }

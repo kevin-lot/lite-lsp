@@ -19,8 +19,8 @@ class ScalaElementType(
 )
 
 /**
- * Tolerant recursive descent for Scala 2 and common Scala 3. Line breaks end a statement as in the language. A Scala 3 indentation region
- * is a block, until a line indented less. What a statement leaves is the next statement.
+ * Tolerant recursive descent for Scala 2 and common Scala 3. Line breaks end a statement as in the language. A Scala 3
+ * indentation region is a block, until a line indented less. What a statement leaves is the next statement.
  */
 class ScalaParser : LiteParser(
     comments = T.COMMENTS,
@@ -34,7 +34,12 @@ class ScalaParser : LiteParser(
         const val GROUP_LOOKAHEAD = 400
         const val LINE_LOOKAHEAD = 400
         const val UNIMPLEMENTED = "???"
-        val BOUNDS = TokenSet.create(T.COLON, T.LOWER_BOUND, T.UPPER_BOUND, T.VIEW_BOUND)
+        val BOUNDS = TokenSet.create(
+            T.COLON,
+            T.LOWER_BOUND,
+            T.UPPER_BOUND,
+            T.VIEW_BOUND,
+        )
         val CLOSERS = TokenSet.create(T.RBRACE, T.RBRACKET, T.RPAREN)
         val CONTINUATIONS = TokenSet.create(
             T.ARROW,
@@ -70,7 +75,15 @@ class ScalaParser : LiteParser(
             T.kw("val"),
             T.kw("var"),
         )
-        val DEFINITION_WORDS = setOf("enum", "given", "infix", "inline", "opaque", "open", "transparent")
+        val DEFINITION_WORDS = setOf(
+            "enum",
+            "given",
+            "infix",
+            "inline",
+            "opaque",
+            "open",
+            "transparent",
+        )
         val END_TARGETS = TokenSet.create(
             T.IDENT,
             T.kw("for"),
@@ -82,7 +95,15 @@ class ScalaParser : LiteParser(
             T.kw("val"),
             T.kw("while"),
         )
-        val LITERALS = TokenSet.create(T.CHAR, T.NUMBER, T.STRING, T.SYMBOL, T.kw("false"), T.kw("null"), T.kw("true"))
+        val LITERALS = TokenSet.create(
+            T.CHAR,
+            T.NUMBER,
+            T.STRING,
+            T.SYMBOL,
+            T.kw("false"),
+            T.kw("null"),
+            T.kw("true"),
+        )
         val EXPR_STARTS = TokenSet.orSet(
             LITERALS,
             TokenSet.create(
@@ -106,9 +127,20 @@ class ScalaParser : LiteParser(
                 T.kw("while"),
             ),
         )
-        val EXTENSION_FOLLOWERS = TokenSet.create(T.LBRACE, T.LBRACKET, T.LPAREN, T.kw("def"), T.kw("private"), T.kw("protected"))
+        val EXTENSION_FOLLOWERS = TokenSet.create(
+            T.LBRACE,
+            T.LBRACKET,
+            T.LPAREN,
+            T.kw("def"),
+            T.kw("private"),
+            T.kw("protected"),
+        )
         val GROUP_OPENERS = TokenSet.create(T.LBRACKET, T.LPAREN)
-        val MEMBER_KEYWORDS = TokenSet.create(T.kw("super"), T.kw("this"), T.kw("type"))
+        val MEMBER_KEYWORDS = TokenSet.create(
+            T.kw("super"),
+            T.kw("this"),
+            T.kw("type"),
+        )
         val MODIFIERS = TokenSet.create(
             T.kw("abstract"),
             T.kw("final"),
@@ -123,9 +155,21 @@ class ScalaParser : LiteParser(
         val PARAM_SOFT_MODIFIERS = setOf("erased", "inline", "using")
         val PREFIX_OPERATORS = setOf("!", "+", "-", "~")
         val REFINEMENT_FOLLOWERS = TokenSet.create(T.ASSIGN, T.COMMA, T.RBRACKET, T.RPAREN)
-        val SOFT_MODIFIERS = setOf("infix", "inline", "opaque", "open", "transparent")
+        val SOFT_MODIFIERS = setOf(
+            "infix",
+            "inline",
+            "opaque",
+            "open",
+            "transparent",
+        )
         val STABLE_ID_FOLLOWERS = TokenSet.create(T.DOT, T.LBRACKET, T.LPAREN)
-        val VARIABLE_FOLLOWERS = TokenSet.create(T.ASSIGN, T.COLON, T.COMMA, T.RBRACE, T.SEMI)
+        val VARIABLE_FOLLOWERS = TokenSet.create(
+            T.ASSIGN,
+            T.COLON,
+            T.COMMA,
+            T.RBRACE,
+            T.SEMI,
+        )
     }
 
     // What the enclosing constructs ask of the code at the cursor: saved and restored around each nested one.
@@ -137,7 +181,8 @@ class ScalaParser : LiteParser(
     private var noBarType = false // in a typed pattern: `|` separates alternatives
     private var inCondition = false // in `if … then`: `then` is no operator
     private var inEnum = false // directly in an enum body: `case A, B` declares cases
-    private var bracedStatement = -1 // offset of a statement that starts directly in `{ }`: a lambda there owns the rest of the block
+    // offset of a statement that starts directly in `{ }`: a lambda there owns the rest of the block
+    private var bracedStatement = -1
     private var statementIndent = 0 // indentation of the line where the current statement starts
     private var regionColumn = -1 // column of the indentation region around the cursor; -1 inside braces
 
@@ -147,11 +192,15 @@ class ScalaParser : LiteParser(
     /** The offsets where the lines start: a search in the text for each operator of a long line is quadratic. */
     private var lineStarts = IntArray(0)
 
-    private val at
-        get() = b.tokenType
+    private val at: IElementType?
+        get() {
+            return b.tokenType
+        }
 
     private val text: CharSequence
-        get() = b.originalText
+        get() {
+            return b.originalText
+        }
 
     override fun file() {
         indents.clear()
@@ -160,11 +209,15 @@ class ScalaParser : LiteParser(
     }
 
     /** The token after the bracket group opened at lookahead [from], or null when it does not close nearby. */
-    private fun afterGroup(from: Int): IElementType? = groupEnd(from)?.let { la(it + 1) }
+    private fun afterGroup(from: Int): IElementType? {
+        return groupEnd(from)?.let { la(it + 1) }
+    }
 
     /** The token after the consecutive bracket groups that start at lookahead [from]. */
     private fun afterGroups(from: Int): IElementType? {
-        val end = generateSequence(groupEnd(from)) { last -> groupEnd(last + 1).takeIf { la(last + 1) in GROUP_OPENERS } }
+        val end = generateSequence(
+            groupEnd(from),
+        ) { last -> groupEnd(last + 1).takeIf { la(last + 1) in GROUP_OPENERS } }
             .lastOrNull()
         return end?.let { la(it + 1) }
     }
@@ -293,7 +346,9 @@ class ScalaParser : LiteParser(
         return at(T.IDENT) && (first.isLowerCase() || first == '_') && la(1) !in STABLE_ID_FOLLOWERS
     }
 
-    private fun atCaseClause() = at(kw("case")) && la(1) != kw("class") && la(1) != kw("object")
+    private fun atCaseClause(): Boolean {
+        return at(kw("case")) && la(1) != kw("class") && la(1) != kw("object")
+    }
 
     private fun atDefinition(): Boolean {
         return when {
@@ -305,11 +360,17 @@ class ScalaParser : LiteParser(
         }
     }
 
-    private fun atEndMarker(): Boolean = atWord("end") && !newlineAfter() && la(1) in END_TARGETS && lineEndsAfter(1)
+    private fun atEndMarker(): Boolean {
+        return atWord("end") && !newlineAfter() && la(1) in END_TARGETS && lineEndsAfter(1)
+    }
 
-    private fun atEnum(): Boolean = atWord("enum") && la(1) == T.IDENT && !newlineAfter()
+    private fun atEnum(): Boolean {
+        return atWord("enum") && la(1) == T.IDENT && !newlineAfter()
+    }
 
-    private fun atExprEnd() = b.eof() || at !in EXPR_STARTS || newlineBefore()
+    private fun atExprEnd(): Boolean {
+        return b.eof() || at !in EXPR_STARTS || newlineBefore()
+    }
 
     private fun atExtension(): Boolean {
         if (!atWord("extension")) return false
@@ -320,10 +381,14 @@ class ScalaParser : LiteParser(
     private fun atGiven(): Boolean {
         if (!atWord("given") || newlineAfter()) return false
         val next = la(1)
-        return next == T.IDENT || next == T.LBRACKET || (next == T.LPAREN && wordAhead(2) == "using" && afterGroup(1) == T.COLON)
+        return next == T.IDENT
+            || next == T.LBRACKET
+            || (next == T.LPAREN && wordAhead(2) == "using" && afterGroup(1) == T.COLON)
     }
 
-    /** A name after a value on its line; a symbolic operator may also open a line, when a space follows it (Scala 3). */
+    /**
+     * A name after a value on its line; a symbolic operator may also open a line, when a space follows it (Scala 3).
+     */
     private fun atInfixOperator(): Boolean {
         if (!at(T.IDENT) && !at(T.OP)) return false
         if (inCondition && atWord("then")) return false
@@ -339,10 +404,14 @@ class ScalaParser : LiteParser(
         }
     }
 
-    private fun atOp(op: String) = at(T.OP) && b.tokenText == op
+    private fun atOp(op: String): Boolean {
+        return at(T.OP) && b.tokenText == op
+    }
 
     /** A parameter clause may open the line after the previous one. */
-    private fun atParamClause(): Boolean = at(T.LPAREN) && !blankLineBefore()
+    private fun atParamClause(): Boolean {
+        return at(T.LPAREN) && !blankLineBefore()
+    }
 
     private fun atParamSoftModifier(): Boolean {
         return at(T.IDENT)
@@ -353,9 +422,13 @@ class ScalaParser : LiteParser(
     }
 
     /** `T { type X = … }`: braces inside a type's brackets, or followed by what cannot follow a block. */
-    private fun atRefinement(): Boolean = at(T.LBRACE) && (typeGroups > 0 || (!onNewLine() && afterGroup(0) in REFINEMENT_FOLLOWERS))
+    private fun atRefinement(): Boolean {
+        return at(T.LBRACE) && (typeGroups > 0 || (!onNewLine() && afterGroup(0) in REFINEMENT_FOLLOWERS))
+    }
 
-    private fun atSimpleVariable(): Boolean = (at(T.IDENT) || at(T.OP)) && (la(1) in VARIABLE_FOLLOWERS || newlineAfter())
+    private fun atSimpleVariable(): Boolean {
+        return (at(T.IDENT) || at(T.OP)) && (la(1) in VARIABLE_FOLLOWERS || newlineAfter())
+    }
 
     private fun atSoftModifier(): Boolean {
         if (!at(T.IDENT) || b.tokenText !in SOFT_MODIFIERS || newlineAfter()) return false
@@ -388,7 +461,9 @@ class ScalaParser : LiteParser(
         block()
     }
 
-    /** What follows `=`, `=>`, `then`, `else`, `do`, `yield`, `try`, `finally`: an indentation region or one expression. */
+    /**
+     * What follows `=`, `=>`, `then`, `else`, `do`, `yield`, `try`, `finally`: an indentation region or one expression.
+     */
     private fun body() {
         if (startsIndentedBlock()) return indented(E.BLOCK)
         expr()
@@ -420,8 +495,8 @@ class ScalaParser : LiteParser(
     }
 
     /**
-     * `case pattern [if guard] => statements`; without braces the statements end at a line indented like the one of the `case`, or
-     * less.
+     * `case pattern [if guard] => statements`; without braces the statements end at a line indented like the one of the
+     * `case`, or less.
      */
     private fun caseClause(column: Int?) {
         val m = mark()
@@ -430,7 +505,9 @@ class ScalaParser : LiteParser(
         if (at(kw("if"))) guard()
         expect(T.ARROW, "'=>'")
         val body = mark()
-        statements(braced = column == null) { atCaseClause() || at in CLOSERS || (column != null && onNewLine() && column() <= column) }
+        statements(
+            braced = column == null,
+        ) { atCaseClause() || at in CLOSERS || (column != null && onNewLine() && column() <= column) }
         body.done(E.BLOCK)
         m.done(E.CASE_CLAUSE)
     }
@@ -628,13 +705,17 @@ class ScalaParser : LiteParser(
     }
 
     private fun enumerators(stop: () -> Boolean) {
-        repeated(stop) {
+        repeated(
+            stop,
+        ) {
             enumerator()
             while (eat(T.SEMI)) {}
         }
     }
 
-    private fun expr() = nested { anyExpr() }
+    private fun expr() {
+        nested { anyExpr() }
+    }
 
     /** `extends A(x) with B with C`, `extends A, B`, `extends { early } with A`. */
     private fun extendsClause() {
@@ -761,8 +842,8 @@ class ScalaParser : LiteParser(
     }
 
     /**
-     * `if (c) a else b`, `if c then a else b`; in an indentation region, an `else` left of the line of the `if` belongs to an outer
-     * one. An `else if` chain is a loop, each `if` in the one before: a long chain is no deep nesting.
+     * `if (c) a else b`, `if c then a else b`; in an indentation region, an `else` left of the line of the `if` belongs
+     * to an outer one. An `else if` chain is a loop, each `if` in the one before: a long chain is no deep nesting.
      */
     private fun ifExpr() {
         val open = ArrayDeque<PsiBuilder.Marker>()
@@ -859,7 +940,9 @@ class ScalaParser : LiteParser(
 
     private fun indentOfLine(offset: Int): Int {
         val start = lineStart(offset)
-        return indents.getOrPut(start) {
+        return indents.getOrPut(
+            start,
+        ) {
             (start until text.length)
                 .takeWhile { text[it] == ' ' || text[it] == '\t' }
                 .count()
@@ -937,9 +1020,13 @@ class ScalaParser : LiteParser(
         m.done(E.ISTRING)
     }
 
-    private fun isPathName(t: IElementType?) = t == T.IDENT || t == kw("this") || t == kw("type")
+    private fun isPathName(t: IElementType?): Boolean {
+        return t == T.IDENT || t == kw("this") || t == kw("type")
+    }
 
-    private fun kw(word: String) = T.kw(word)
+    private fun kw(word: String): ScalaTokenType {
+        return T.kw(word)
+    }
 
     /** `x => …`, `_ => …`, `x: T => …`, `implicit x => …`, `(a, b) => …`, `(a: A, b: B) => …`. */
     private fun lambda(): Boolean {
@@ -967,7 +1054,9 @@ class ScalaParser : LiteParser(
     private fun lambdaBody(braced: Boolean) {
         if (!braced) return body()
         val m = mark()
-        statements(braced = true) { at(T.RBRACE) || atCaseClause() }
+        statements(
+            braced = true,
+        ) { at(T.RBRACE) || atCaseClause() }
         m.done(E.BLOCK)
     }
 
@@ -985,9 +1074,13 @@ class ScalaParser : LiteParser(
     }
 
     /** A line that starts left of the indentation region around the cursor closes it. */
-    private fun leavesRegion(): Boolean = regionColumn >= 0 && onNewLine() && column() < regionColumn
+    private fun leavesRegion(): Boolean {
+        return regionColumn >= 0 && onNewLine() && column() < regionColumn
+    }
 
-    private fun lineHas(word: (Int) -> Boolean): Boolean = restOfLine().any(word)
+    private fun lineHas(word: (Int) -> Boolean): Boolean {
+        return restOfLine().any(word)
+    }
 
     private fun lineStart(offset: Int): Int {
         val found = lineStarts.binarySearch(offset)
@@ -1089,12 +1182,18 @@ class ScalaParser : LiteParser(
         m.done(E.NEW)
     }
 
-    private fun newlineAfter(): Boolean = lineEndsAfter(0)
+    private fun newlineAfter(): Boolean {
+        return lineEndsAfter(0)
+    }
 
     /** A line break that ends a statement: outside parentheses, before a token that can start a statement. */
-    private fun newlineBefore(): Boolean = groups == 0 && at !in CONTINUATIONS && onNewLine()
+    private fun newlineBefore(): Boolean {
+        return groups == 0 && at !in CONTINUATIONS && onNewLine()
+    }
 
-    private fun opAhead(n: Int): String? = laText(n).takeIf { la(n) == T.OP }
+    private fun opAhead(n: Int): String? {
+        return laText(n).takeIf { la(n) == T.OP }
+    }
 
     /** Scala 3: `xs.map: x =>` or `foo:` at the end of a line, then an indented argument. */
     private fun opensIndentedArgument(): Boolean {
@@ -1160,7 +1259,9 @@ class ScalaParser : LiteParser(
         m.done(E.PACKAGE)
     }
 
-    /** `[@a] [override] [val | var] [implicit | using] name: Type [= default]`; an anonymous `using Type` has no name. */
+    /**
+     * `[@a] [override] [val | var] [implicit | using] name: Type [= default]`; an anonymous `using Type` has no name.
+     */
     private fun param() {
         val named = mark()
         while (at(T.AT) || at in MODIFIERS || at(kw("val")) || at(kw("var")) || atParamSoftModifier()) modifier()
@@ -1203,12 +1304,16 @@ class ScalaParser : LiteParser(
         while (at(T.LPAREN) && !newlineBefore()) args()
     }
 
-    private fun pattern() = nested { anyPattern() }
+    private fun pattern() {
+        nested { anyPattern() }
+    }
 
     private fun patternGroup() {
         advance()
         grouped {
-            commaSeparated(T.RPAREN) {
+            commaSeparated(
+                T.RPAREN,
+            ) {
                 if (at(T.IDENT) && la(1) == T.ASSIGN) {
                     advance()
                     advance()
@@ -1330,7 +1435,9 @@ class ScalaParser : LiteParser(
         val steps = generateSequence(0) { it + 1 }
             .take(LINE_LOOKAHEAD)
             .takeWhile { b.rawLookup(it) != null }
-        val depths = steps.runningFold(0) { depth, step ->
+        val depths = steps.runningFold(
+            0,
+        ) { depth, step ->
             val token = b.rawLookup(step)
             depth + depthChange(token)
         }
@@ -1480,7 +1587,9 @@ class ScalaParser : LiteParser(
     }
 
     /** A body on a new line, indented deeper than the line where its statement starts, is an indentation region. */
-    private fun startsIndentedBlock(): Boolean = !b.eof() && onNewLine() && column() > statementIndent
+    private fun startsIndentedBlock(): Boolean {
+        return !b.eof() && onNewLine() && column() > statementIndent
+    }
 
     /** Whether a right operand follows; after a line break, a name used as an operator needs a deeper-indented one. */
     private fun startsOperand(
@@ -1494,7 +1603,9 @@ class ScalaParser : LiteParser(
         return !alphanumeric || column() > lineIndent
     }
 
-    private fun startsType(t: IElementType?) = t == T.IDENT || t == T.LPAREN || t == T.UNDERSCORE || t == kw("this") || t in LITERALS
+    private fun startsType(t: IElementType?): Boolean {
+        return t == T.IDENT || t == T.LPAREN || t == T.UNDERSCORE || t == kw("this") || t in LITERALS
+    }
 
     private fun statement() {
         statementIndent = indentOfLine(b.currentOffset)
@@ -1515,8 +1626,12 @@ class ScalaParser : LiteParser(
         enum: Boolean = false,
         stop: () -> Boolean,
     ) {
-        nested(enum) {
-            repeated(stop) {
+        nested(
+            enum,
+        ) {
+            repeated(
+                stop,
+            ) {
                 if (braced) bracedStatement = b.currentOffset
                 statement()
             }
@@ -1622,7 +1737,9 @@ class ScalaParser : LiteParser(
     private fun typeList(close: IElementType) {
         val _ = grouped {
             typeGroups++
-            commaSeparated(close) {
+            commaSeparated(
+                close,
+            ) {
                 if (at(T.IDENT) && la(1) == T.COLON) {
                     advance()
                     advance()
@@ -1681,7 +1798,9 @@ class ScalaParser : LiteParser(
         m.done(E.WHILE)
     }
 
-    private fun wordAhead(n: Int): String? = laText(n).takeIf { la(n) == T.IDENT }
+    private fun wordAhead(n: Int): String? {
+        return laText(n).takeIf { la(n) == T.IDENT }
+    }
 
     /** The state above, as it is where a nested construct starts. */
     private inner class Saved {
@@ -1811,5 +1930,7 @@ object ScalaElementTypes {
     val ASCRIPTION = e("ASCRIPTION")
     val PAREN = e("PAREN")
 
-    private fun e(n: String) = ScalaElementType(n)
+    private fun e(n: String): ScalaElementType {
+        return ScalaElementType(n)
+    }
 }

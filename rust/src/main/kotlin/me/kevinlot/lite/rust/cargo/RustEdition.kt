@@ -17,18 +17,28 @@ value class RustEdition(
             return RustEdition(value)
         }
 
-        private fun isEdition(value: String): Boolean = value == FUTURE || isYear(value)
+        private fun isEdition(value: String): Boolean {
+            return value == FUTURE || isYear(value)
+        }
 
-        private fun isYear(value: String): Boolean = value.length == YEAR_LENGTH && value.all { it in '0'..'9' }
+        private fun isYear(value: String): Boolean {
+            return value.length == YEAR_LENGTH && value.all { it in '0'..'9' }
+        }
     }
 
     init {
-        require(isEdition(value)) { "An edition is a year of 4 digits or `$FUTURE`: $value" }
+        require(
+            isEdition(value),
+        ) { "An edition is a year of 4 digits or `$FUTURE`: $value" }
     }
 
     /** The module of `std::prelude` that this edition reads: `rust_2021`. */
     val preludeModule: String
-        get() = "rust_$value"
+        get() {
+            return "rust_$value"
+        }
 
-    override fun toString() = value
+    override fun toString(): String {
+        return value
+    }
 }

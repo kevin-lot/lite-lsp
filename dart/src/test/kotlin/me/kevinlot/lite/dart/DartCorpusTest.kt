@@ -15,7 +15,10 @@ import org.junit.runners.JUnit4
 /** Real files (read-only, optional: the LITE_* variables). */
 @RunWith(JUnit4::class)
 class DartCorpusTest : DartTestCase() {
-    /** LITE_DART_CORPUS=<dir:dir>: every `.dart` file parses (at most 2% of the files with errors), and the share of names resolved. */
+    /**
+     * LITE_DART_CORPUS=<dir:dir>: every `.dart` file parses (at most 2% of the files with errors), and the share of
+     * names resolved.
+     */
     @Test
     fun `corpus`() {
         val roots = LiteCorpus.dirs("LITE_DART_CORPUS", testRootDisposable) ?: return
@@ -43,7 +46,10 @@ class DartCorpusTest : DartTestCase() {
                 PsiTreeUtil
                     .findChildrenOfType(psi, DartRef::class.java)
                     .filter { it.isName }
-                    .forEach { report.name(it, DartResolver.resolve(it).isNotEmpty()) }
+                    .forEach { report.name(
+                        it,
+                        DartResolver.resolve(it).isNotEmpty(),
+                    ) }
             }
             report.check(maxBroken = Percent(2))
         }

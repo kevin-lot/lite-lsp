@@ -47,15 +47,17 @@ class LuaFindUsagesProvider : LiteFindUsagesProvider(
             || (element is LuaFieldAccess && element.isDefinitionSite)
     }
 
-    override fun kindOf(element: PsiElement) = when {
-        element is LuaDocDeclaration && element.tag == LuaTag.CLASS -> "class"
-        element is LuaFieldAccess && element.isGlobalDefinition -> "global"
-        element is LuaNameDecl && element.isParameter -> "parameter"
-        element is LuaNameDecl && element.isLabel -> "label"
-        element is LuaNameDecl && element.isLocalFunction -> "local function"
-        element is LuaNameDecl -> "local"
-        element is LuaNameRef -> "global"
-        else -> "field"
+    override fun kindOf(element: PsiElement): String {
+        return when {
+            element is LuaDocDeclaration && element.tag == LuaTag.CLASS -> "class"
+            element is LuaFieldAccess && element.isGlobalDefinition -> "global"
+            element is LuaNameDecl && element.isParameter -> "parameter"
+            element is LuaNameDecl && element.isLabel -> "label"
+            element is LuaNameDecl && element.isLocalFunction -> "local function"
+            element is LuaNameDecl -> "local"
+            element is LuaNameRef -> "global"
+            else -> "field"
+        }
     }
 }
 
@@ -68,8 +70,14 @@ class LuaHighlightingAnnotator : Annotator {
         when (element) {
             is LuaNameDecl -> {
                 when {
-                    element.isLocalFunction -> holder.color(element.nameIdentifier, LuaColors.FUNCTION_DECL)
-                    element.isParameter -> holder.color(element.nameIdentifier, LuaColors.PARAMETER)
+                    element.isLocalFunction -> holder.color(
+                        element.nameIdentifier,
+                        LuaColors.FUNCTION_DECL,
+                    )
+                    element.isParameter -> holder.color(
+                        element.nameIdentifier,
+                        LuaColors.PARAMETER,
+                    )
                     element.isLabel -> holder.color(element.nameIdentifier, LuaColors.LABEL)
                 }
             }
@@ -84,8 +92,14 @@ class LuaHighlightingAnnotator : Annotator {
             is LuaNameRef -> {
                 when {
                     element.name == "self" -> holder.color(element.nameToken, LuaColors.SELF)
-                    element.isFunctionName -> holder.color(element.nameToken, LuaColors.FUNCTION_DECL)
-                    isCallee(element) -> holder.color(element.nameToken, LuaColors.FUNCTION_CALL)
+                    element.isFunctionName -> holder.color(
+                        element.nameToken,
+                        LuaColors.FUNCTION_DECL,
+                    )
+                    isCallee(element) -> holder.color(
+                        element.nameToken,
+                        LuaColors.FUNCTION_CALL,
+                    )
                     element.isGoto -> holder.color(element.nameToken, LuaColors.LABEL)
                 }
             }
@@ -93,7 +107,9 @@ class LuaHighlightingAnnotator : Annotator {
         }
     }
 
-    private fun isCallee(element: PsiElement): Boolean = (element.parent as? LuaCall)?.callee == element
+    private fun isCallee(element: PsiElement): Boolean {
+        return (element.parent as? LuaCall)?.callee == element
+    }
 }
 
 class LuaNamesValidator : LiteNamesValidator(
@@ -106,7 +122,9 @@ class LuaRefactoringSupportProvider : LiteRefactoringSupport(
 )
 
 class LuaSyntaxHighlighter : SyntaxHighlighterBase() {
-    override fun getHighlightingLexer(): Lexer = LuaLexer()
+    override fun getHighlightingLexer(): Lexer {
+        return LuaLexer()
+    }
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
         val key = when (t) {

@@ -41,12 +41,16 @@ class KtOverrideReference(
         return super.isReferenceTo(element) || element in KtInheritance.ancestors(this.element)
     }
 
-    override fun resolveTargets(): List<PsiElement> = KtInheritance.overridden(element)
+    override fun resolveTargets(): List<PsiElement> {
+        return KtInheritance.overridden(element)
+    }
 
     override fun written(
         nameToken: PsiElement,
         newName: String,
-    ): String = KtNames.written(newName)
+    ): String {
+        return KtNames.written(newName)
+    }
 }
 
 class KtOverrideRenameProcessor : LiteOverrideRenameProcessor(
@@ -65,20 +69,28 @@ object KtInheritance : LiteHierarchy {
     }
 
     override fun isMember(element: PsiElement): Boolean {
-        return element is KtNamedDeclaration && element !is KtClass && element !is KtObjectDeclaration && ownerOf(element) != null
+        return element is KtNamedDeclaration
+            && element !is KtClass
+            && element !is KtObjectDeclaration
+            && ownerOf(element) != null
     }
 
     override fun overridden(member: PsiElement): List<PsiElement> {
         if (member !is KtNamedDeclaration || !member.hasModifier(T.kw("override"))) return emptyList()
         val owner = ownerOf(member) ?: return emptyList()
-        return LiteHierarchy.nearest(owner, ::supertypes) { declared(it, member) }
+        return LiteHierarchy.nearest(
+            owner,
+            ::supertypes,
+        ) { declared(it, member) }
     }
 
     override fun overriders(
         member: PsiElement,
         scope: SearchScope,
     ): List<KtNamedDeclaration> {
-        if (member !is KtFunction && member !is KtProperty && member !is KtParameter && member !is PsiMethod) return emptyList()
+        if (member !is KtFunction && member !is KtProperty && member !is KtParameter && member !is PsiMethod) {
+            return emptyList()
+        }
         val name = (member as? PsiNamedElement)?.name ?: return emptyList()
         val owner = ownerOf(member) ?: return emptyList()
         val renamed = (member as? PsiMethod)?.let(KtJava::renamed)
@@ -92,7 +104,11 @@ object KtInheritance : LiteHierarchy {
     fun ownerOf(member: PsiElement): PsiElement? {
         if (member is PsiMember) return member.containingClass
         val parent = member.parent ?: return null
-        if (parent.node.elementType == E.CLASS_BODY) return parent.parent.takeIf { it is KtClass || it is KtObjectDeclaration }
+        if (parent.node.elementType == E.CLASS_BODY) {
+            return parent
+                .parent
+                .takeIf { it is KtClass || it is KtObjectDeclaration }
+        }
         if (member is KtParameter && member.isProperty) return parent.parent?.parent as? KtClass
         return null
     }
@@ -128,7 +144,9 @@ object KtInheritance : LiteHierarchy {
 
     /** The class whose supertype list names [ref] as a supertype (not as a type argument of one). */
     private fun inheritorAt(ref: PsiElement): KtNamedDeclaration? {
-        val list = PsiTreeUtil.findFirstParent(ref) { it.node?.elementType == E.SUPER_TYPE_LIST } ?: return null
+        val list = PsiTreeUtil.findFirstParent(
+            ref,
+        ) { it.node?.elementType == E.SUPER_TYPE_LIST } ?: return null
         val owner = list.parent as? KtNamedDeclaration ?: return null
         return owner.takeIf { ref.parent?.parent in superTypeReferences(owner) }
     }
@@ -136,7 +154,10 @@ object KtInheritance : LiteHierarchy {
     private fun members(owner: KtNamedDeclaration): List<KtNamedDeclaration> {
         return when (owner) {
             is KtClass ->
-                owner.body?.childrenOf<KtNamedDeclaration>().orEmpty() + owner.primaryConstructorParameters.filter { it.isProperty }
+                (
+                    owner.body?.childrenOf<KtNamedDeclaration>().orEmpty()
+                    + owner.primaryConstructorParameters.filter { it.isProperty }
+                )
             is KtObjectDeclaration -> owner.body?.childrenOf<KtNamedDeclaration>().orEmpty()
             else -> emptyList()
         }
@@ -147,7 +168,10 @@ object KtInheritance : LiteHierarchy {
         other: PsiElement,
     ): Boolean {
         if (member is KtFunction) return other is KtFunction || other is PsiMethod
-        return other is KtProperty || other is KtParameter || other is PsiField || (other is PsiMethod && arity(other) == 0)
+        return other is KtProperty
+            || other is KtParameter
+            || other is PsiField
+            || (other is PsiMethod && arity(other) == 0)
     }
 
     private fun subtypes(
@@ -155,7 +179,9 @@ object KtInheritance : LiteHierarchy {
         scope: SearchScope,
     ): List<KtNamedDeclaration> {
         return LiteHierarchy
-            .reachable(type) { next -> LiteHierarchy.users(next, scope).mapNotNull(::inheritorAt) }
+            .reachable(
+                type,
+            ) { next -> LiteHierarchy.users(next, scope).mapNotNull(::inheritorAt) }
             .filterIsInstance<KtNamedDeclaration>()
     }
 

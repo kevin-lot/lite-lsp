@@ -7,8 +7,8 @@ import me.kevinlot.lite.qml.parser.QmlElementTypes as Q
 import me.kevinlot.lite.qml.psi.QmlNamed
 
 /**
- * A property `count` is also used as `onCountChanged:` and a signal `moved` as `onMoved:`: words the default search ("count", "moved") does
- * not see. Searched in QML files of the requested scope.
+ * A property `count` is also used as `onCountChanged:` and a signal `moved` as `onMoved:`: words the default search
+ * ("count", "moved") does not see. Searched in QML files of the requested scope.
  */
 class QmlHandlerSearcher : LiteWordSearcher(
     fileType = QmlFileType,

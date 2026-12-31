@@ -32,7 +32,11 @@ class FmtExtensionsTest : BasePlatformTestCase() {
                 ?.pairs
                 ?.map { it.leftBraceType }
             val expected = listOf(Cat.LBRACE, Cat.LBRACKET, Cat.LPAREN).map(format::token)
-            assertEquals(format.displayName, expected.takeIf { format != Log }, left)
+            assertEquals(
+                format.displayName,
+                expected.takeIf { format != Log },
+                left,
+            )
         }
     }
 
@@ -43,7 +47,10 @@ class FmtExtensionsTest : BasePlatformTestCase() {
                 .getSyntaxHighlighter(format.language, project, null)
                 .highlightingLexer
             lexer.start("a")
-            assertSame(format.language, lexer.tokenType?.language)
+            assertSame(
+                format.language,
+                lexer.tokenType?.language,
+            )
         }
     }
 
@@ -52,8 +59,14 @@ class FmtExtensionsTest : BasePlatformTestCase() {
         assertSize(32, formats)
         for (format in formats) {
             assertEquals("Lite${format.id}", format.language.id)
-            assertEquals(format.displayName, format.language.displayName)
-            assertEquals("${format.displayName} (Lite)", format.language.associatedFileType?.name)
+            assertEquals(
+                format.displayName,
+                format.language.displayName,
+            )
+            assertEquals(
+                "${format.displayName} (Lite)",
+                format.language.associatedFileType?.name,
+            )
         }
     }
 
@@ -61,10 +74,22 @@ class FmtExtensionsTest : BasePlatformTestCase() {
     fun `each format has its parser`() {
         for (format in formats) {
             val parser = LanguageParserDefinitions.INSTANCE.forLanguage(format.language)
-            assertSame(format.fileElementType, parser.fileNodeType)
-            assertEquals(listOf(format.token(Cat.COMMENT)), parser.commentTokens.types.toList())
-            assertSame(TokenSet.EMPTY, parser.stringLiteralElements)
-            assertSame(TokenSet.WHITE_SPACE, parser.whitespaceTokens)
+            assertSame(
+                format.fileElementType,
+                parser.fileNodeType,
+            )
+            assertEquals(
+                listOf(format.token(Cat.COMMENT)),
+                parser.commentTokens.types.toList(),
+            )
+            assertSame(
+                TokenSet.EMPTY,
+                parser.stringLiteralElements,
+            )
+            assertSame(
+                TokenSet.WHITE_SPACE,
+                parser.whitespaceTokens,
+            )
         }
     }
 
@@ -72,9 +97,18 @@ class FmtExtensionsTest : BasePlatformTestCase() {
     fun `each format with comments has its commenter`() {
         for (format in formats) {
             val commenter = LanguageCommenters.INSTANCE.forLanguage(format.language)
-            assertEquals(format.lineComment, commenter?.lineCommentPrefix)
-            assertEquals(format.blockComment?.prefix, commenter?.blockCommentPrefix)
-            assertEquals(format.blockComment?.suffix, commenter?.blockCommentSuffix)
+            assertEquals(
+                format.lineComment,
+                commenter?.lineCommentPrefix,
+            )
+            assertEquals(
+                format.blockComment?.prefix,
+                commenter?.blockCommentPrefix,
+            )
+            assertEquals(
+                format.blockComment?.suffix,
+                commenter?.blockCommentSuffix,
+            )
         }
     }
 
@@ -82,7 +116,11 @@ class FmtExtensionsTest : BasePlatformTestCase() {
     fun `each format with links but the logs has its find usages`() {
         for (format in formats) {
             val provider = LanguageFindUsages.INSTANCE.forLanguage(format.language)
-            assertEquals(format.displayName, format.linker != null && format != Log, provider.wordsScanner != null)
+            assertEquals(
+                format.displayName,
+                format.linker != null && format != Log,
+                provider.wordsScanner != null,
+            )
         }
     }
 }

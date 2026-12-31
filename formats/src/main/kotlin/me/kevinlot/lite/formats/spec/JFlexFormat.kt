@@ -16,8 +16,8 @@ import me.kevinlot.lite.formats.range
 import me.kevinlot.lite.formats.ranges
 
 /**
- * JFlex lexer specifications: `{MACRO}` (also inside a character class) → `MACRO = …`; a state in `<A, B>`, `yybegin(A)` or any Java code →
- * its `%state` / `%xstate` line. Names are local to the file.
+ * JFlex lexer specifications: `{MACRO}` (also inside a character class) → `MACRO = …`; a state in `<A, B>`,
+ * `yybegin(A)` or any Java code → its `%state` / `%xstate` line. Names are local to the file.
  */
 object JFlex : Format(
     FormatId("JFlex"),
@@ -39,7 +39,13 @@ object JFlex : Format(
     override val blockComment = BlockComment("/*", "*/")
     override val lineComment = "//"
 
-    override val nameCategories = setOf(Cat.DECL, Cat.STRING, Cat.TYPE, Cat.VARIABLE, Cat.WORD)
+    override val nameCategories = setOf(
+        Cat.DECL,
+        Cat.STRING,
+        Cat.TYPE,
+        Cat.VARIABLE,
+        Cat.WORD,
+    )
 
     private val JAVA_KEYWORDS = listOf(
         "boolean",
@@ -80,15 +86,26 @@ object JFlex : Format(
     override val rules = listOf(
         Rule(R.SLASH, Cat.COMMENT),
         Rule(R.BLOCK, Cat.COMMENT),
-        Rule("""%%|%[{}]|%\w+""", Cat.META, lineStart = true),
-        Rule("""$NAME(?=[ \t]*=(?!=))""", Cat.DECL, lineStart = true),
+        Rule(
+            """%%|%[{}]|%\w+""",
+            Cat.META,
+            lineStart = true,
+        ),
+        Rule(
+            """$NAME(?=[ \t]*=(?!=))""",
+            Cat.DECL,
+            lineStart = true,
+        ),
         Rule(STATE_LIST, Cat.TYPE),
         Rule("""\{[ \t]*$NAME[ \t]*}""", Cat.VARIABLE),
         Rule(R.DQ, Cat.STRING),
         Rule(CHAR, Cat.STRING),
         Rule(CLASS, Cat.STRING),
         Rule("""\\.""", Cat.CONSTANT),
-        Rule("""(?:${JAVA_KEYWORDS.joinToString("|")})\b""", Cat.KEYWORD),
+        Rule(
+            """(?:${JAVA_KEYWORDS.joinToString("|")})\b""",
+            Cat.KEYWORD,
+        ),
         Rule(R.NUMBER, Cat.NUMBER),
         Rule(NAME, Cat.WORD),
     )
@@ -127,7 +144,10 @@ object JFlex : Format(
                     STATE_NAME
                         .findAll(names.value)
                         .filter { live(names.range.first + it.range.first) }
-                        .map { Decl(range(names.range.first, it.range), LinkKey("state:${it.value}")) }
+                        .map { Decl(
+                            range(names.range.first, it.range),
+                            LinkKey("state:${it.value}"),
+                        ) }
                 }
                 .toList()
             val stateNames = states
@@ -157,7 +177,10 @@ object JFlex : Format(
                         .map { inClass.range.first + it.range.first..inClass.range.first + it.range.last }
                 }
             val macroUses = (plainUses + classUses)
-                .map { Ref(range(0, it), listOf(LinkKey("macro:${text.substring(it)}"))) }
+                .map { Ref(
+                    range(0, it),
+                    listOf(LinkKey("macro:${text.substring(it)}")),
+                ) }
                 .toList()
             val macroUseStarts = macroUses
                 .map { it.range.startOffset }
@@ -171,8 +194,14 @@ object JFlex : Format(
                         && live(it.range.first)
                 }
                 .filterNot { text.getOrNull(it.range.first - 1) == '{' && text.getOrNull(it.range.last + 1) == '}' }
-                .map { Ref(range(0, it.range), listOf(LinkKey("state:${it.value}"))) }
-            return Links(decls = macros + states, refs = macroUses + stateUses)
+                .map { Ref(
+                    range(0, it.range),
+                    listOf(LinkKey("state:${it.value}")),
+                ) }
+            return Links(
+                decls = macros + states,
+                refs = macroUses + stateUses,
+            )
         }
     }
 }

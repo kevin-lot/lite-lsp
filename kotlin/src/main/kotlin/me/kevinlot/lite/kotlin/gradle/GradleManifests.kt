@@ -14,8 +14,8 @@ import me.kevinlot.lite.core.dirs
 private val JVM = setOf("java", "kotlin", "groovy", "scala")
 
 /**
- * The roots of a Gradle project (`build.gradle(.kts)`), as the Gradle plugin's import: its source sets, the folders its script names in
- * `srcDir(…)` / `srcDirs(…)`, the code it generated (`build/generated`); out, the rest of `build/` and `.gradle/`.
+ * The roots of a Gradle project (`build.gradle(.kts)`), as the Gradle plugin's import: its source sets, the folders of
+ * `srcDir(…)` and `srcDirs(…)`, the generated code (`build/generated`); out, the rest of `build/` and `.gradle/`.
  */
 class GradleManifests : BuildManifests() {
     private companion object {
@@ -29,7 +29,9 @@ class GradleManifests : BuildManifests() {
     override val lockFiles = setOf(VersionCatalog.FILE_NAME)
     override val manifests = setOf("build.gradle", "build.gradle.kts")
 
-    override fun environment(project: Project) = GradleProjects.getInstance(project)
+    override fun environment(project: Project): GradleProjects {
+        return GradleProjects.getInstance(project)
+    }
 
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {
         val dir = manifest.parent
@@ -41,7 +43,10 @@ class GradleManifests : BuildManifests() {
         )
     }
 
-    /** The folders written in `srcDir("…")` / `srcDirs("…", "…")`: tests when the nearest source set before them is `test`. */
+    /**
+     * The folders written in `srcDir("…")` / `srcDirs("…", "…")`: tests when the nearest source set before them is
+     * `test`.
+     */
     private fun named(
         dir: VirtualFile,
         script: String,
@@ -56,7 +61,10 @@ class GradleManifests : BuildManifests() {
             }
             .toList()
         val (tests, sources) = found.partition { (_, test) -> test }
-        return ModuleRoots(sources = dir.dirs(sources.map { (path, _) -> path }), tests = dir.dirs(tests.map { (path, _) -> path }))
+        return ModuleRoots(
+            sources = dir.dirs(sources.map { (path, _) -> path }),
+            tests = dir.dirs(tests.map { (path, _) -> path }),
+        )
     }
 
     /** The text of [manifest]: empty when it cannot be read, so the folders of the convention stay. */
@@ -69,8 +77,8 @@ class GradleManifests : BuildManifests() {
 }
 
 /**
- * The roots of a Maven project (`pom.xml`): its source sets, the code it generated (`target/generated-sources`…), the rest of `target/`
- * out.
+ * The roots of a Maven project (`pom.xml`): its source sets, the code it generated (`target/generated-sources`…), the
+ * rest of `target/` out.
  */
 class MavenManifests : BuildManifests() {
     override val manifests = setOf("pom.xml")
@@ -78,14 +86,19 @@ class MavenManifests : BuildManifests() {
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {
         return (
             LiteModuleRoots.sourceSets(manifest.parent, JVM)
-            + outputs(manifest.parent, "target", setOf("generated-sources"), setOf("generated-test-sources"))
+            + outputs(
+                manifest.parent,
+                "target",
+                setOf("generated-sources"),
+                setOf("generated-test-sources"),
+            )
         )
     }
 }
 
 /**
- * The build output [name] of [dir]: excluded as a whole, or, when it holds generated code (the folders [generated], and [generatedTests]
- * for test code), all but those, whose package roots become generated sources (tests).
+ * The build output [name] of [dir]: excluded as a whole, or, when it holds generated code (the folders [generated], and
+ * [generatedTests] for test code), all but those, whose package roots become generated sources (tests).
  */
 internal fun outputs(
     dir: VirtualFile,

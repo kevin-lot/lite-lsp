@@ -9,13 +9,23 @@ import org.junit.Test
 class PyFileTypeTest {
     @Test
     fun `the declared encoding`() {
-        assertEquals(Charsets.ISO_8859_1, declared("# -*- coding: latin-1 -*-\n"))
-        assertEquals(Charset.forName("cp1252"), declared("#!/usr/bin/python\r\n# vim: set fileencoding=cp1252 :\r\n"))
-        assertNull(declared("import a\n\n# coding: latin-1\n"))
+        assertEquals(
+            Charsets.ISO_8859_1,
+            declared("# -*- coding: latin-1 -*-\n"),
+        )
+        assertEquals(
+            Charset.forName("cp1252"),
+            declared("#!/usr/bin/python\r\n# vim: set fileencoding=cp1252 :\r\n"),
+        )
+        assertNull(declared(
+            "import a\n\n# coding: latin-1\n",
+        ))
         assertNull(declared("x = 1  # no encoding\n"))
         assertNull(declared("# coding: nope\n"))
     }
 
     /** A `String` would call an old overload of the platform, which knows nothing about Python. */
-    private fun declared(text: CharSequence) = PySourceFileType.extractCharsetFromFileContent(null, null, text)
+    private fun declared(text: CharSequence): Charset? {
+        return PySourceFileType.extractCharsetFromFileContent(null, null, text)
+    }
 }

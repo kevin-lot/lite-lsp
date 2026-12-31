@@ -39,16 +39,20 @@ class QmlFindUsagesProvider : LiteFindUsagesProvider(
     T.COMMENTS,
     T.STRINGS,
 ) {
-    override fun isDeclaration(element: PsiElement) = element is QmlNamed
+    override fun isDeclaration(element: PsiElement): Boolean {
+        return element is QmlNamed
+    }
 
-    override fun kindOf(element: PsiElement) = when ((element as? QmlNamed)?.type) {
-        Q.ENUM -> "enum"
-        Q.ENUM_MEMBER -> "enum value"
-        Q.ID -> "id"
-        Q.INLINE_COMPONENT -> "component"
-        Q.SIGNAL -> "signal"
-        Q.SIGNAL_PARAMETER -> "parameter"
-        else -> "property"
+    override fun kindOf(element: PsiElement): String {
+        return when ((element as? QmlNamed)?.type) {
+            Q.ENUM -> "enum"
+            Q.ENUM_MEMBER -> "enum value"
+            Q.ID -> "id"
+            Q.INLINE_COMPONENT -> "component"
+            Q.SIGNAL -> "signal"
+            Q.SIGNAL_PARAMETER -> "parameter"
+            else -> "property"
+        }
     }
 }
 
@@ -63,7 +67,10 @@ class QmlHighlightingAnnotator : Annotator {
         holder: AnnotationHolder,
     ) {
         // The keywords are JavaScript tokens: annotators of this language are not called on them.
-        if (element is QmlElement) element.node.getChildren(SOFT_KEYWORDS).forEach { holder.color(it.psi, QmlColors.KEYWORD) }
+        if (element is QmlElement) element.node.getChildren(SOFT_KEYWORDS).forEach { holder.color(
+            it.psi,
+            QmlColors.KEYWORD,
+        ) }
         when {
             element is QmlTypeRef -> holder.color(element, QmlColors.TYPE)
             element is QmlNamed -> {
@@ -78,7 +85,9 @@ class QmlHighlightingAnnotator : Annotator {
             }
             element is QmlPropertyRef -> {
                 val name = element.referencedName ?: return
-                val attached = element.qualifier == null && name.first().isUpperCase() && element.parent is QmlPropertyRef
+                val attached = element.qualifier == null
+                    && name.first().isUpperCase()
+                    && element.parent is QmlPropertyRef
                 val color = when {
                     QmlResolver.isHandler(name) -> QmlColors.HANDLER
                     attached -> QmlColors.TYPE

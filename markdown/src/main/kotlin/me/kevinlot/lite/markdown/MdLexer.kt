@@ -5,8 +5,8 @@ import me.kevinlot.lite.core.LiteLexer
 import me.kevinlot.lite.markdown.MdTokens as T
 
 /**
- * Line-oriented Markdown lexer: block markers after indentation only, inline tokens elsewhere. A fenced line is one CODE_TEXT. State: 0 =
- * outside a fence and a link destination (a restart point), 1 otherwise.
+ * Line-oriented Markdown lexer: block markers after indentation only, inline tokens elsewhere. A fenced line is one
+ * CODE_TEXT. State: 0 = outside a fence and a link destination (a restart point), 1 otherwise.
  */
 class MdLexer : LiteLexer() {
     private companion object {
@@ -18,8 +18,8 @@ class MdLexer : LiteLexer() {
         val DEFINITION = Regex("^\\[[^\\]]+\\]:[ \\t]*\\S")
 
         /**
-         * What precedes the box of a task: the marker of its list item, after indentation and quote markers. Possessive groups here and in
-         * [AUTOLINK]: a repeated group takes one stack frame per turn, so a long line overflowed.
+         * What precedes the box of a task: the marker of its list item, after indentation and quote markers. Possessive
+         * groups here and in [AUTOLINK]: a repeated group takes one stack frame per turn, so a long line overflowed.
          */
         val TASK_PREFIX = Regex("[ \\t]*(?:>[ \\t]*)*+(?:[-*+]|\\d{1,9}[.)])[ \\t]+")
         val AUTOLINK = Regex("^<([a-zA-Z][a-zA-Z0-9+.-]{1,31}:[^<>\\s]*|[\\w.+-]+@[\\w-]+(\\.[\\w-]+)++)>")
@@ -78,7 +78,9 @@ class MdLexer : LiteLexer() {
         pendingParen = false
     }
 
-    override fun stateHere() = if (fenceLen == 0 && !destNext && !inLinkParens && !defLine && !pendingParen) 0 else 1
+    override fun stateHere(): Int {
+        return if (fenceLen == 0 && !destNext && !inLinkParens && !defLine && !pendingParen) 0 else 1
+    }
 
     private fun angle(): IElementType? {
         val rest = restOfLine()
@@ -102,7 +104,9 @@ class MdLexer : LiteLexer() {
         return null
     }
 
-    private fun atLineStart() = pos == 0 || buf[pos - 1] == '\n'
+    private fun atLineStart(): Boolean {
+        return pos == 0 || buf[pos - 1] == '\n'
+    }
 
     private fun block(): IElementType? {
         val c = ch()
@@ -385,7 +389,9 @@ class MdLexer : LiteLexer() {
     private fun isRule(
         line: String,
         marker: Char,
-    ) = line.all { it == marker || it == ' ' } && line.count { it == marker } >= 3
+    ): Boolean {
+        return line.all { it == marker || it == ' ' } && line.count { it == marker } >= 3
+    }
 
     private fun lineEnd(from: Int = pos): Int {
         var i = from
@@ -439,10 +445,13 @@ class MdLexer : LiteLexer() {
         return T.QUOTE_MARKER
     }
 
-    private fun restOfLine() = buf.subSequence(pos, lineEnd())
+    private fun restOfLine(): CharSequence {
+        return buf.subSequence(pos, lineEnd())
+    }
 
     private fun startsUrl(): Boolean {
-        return (pos == 0 || !buf[pos - 1].isLetterOrDigit()) && (buf.startsWith("https://", pos) || buf.startsWith("http://", pos))
+        return (pos == 0 || !buf[pos - 1].isLetterOrDigit())
+            && (buf.startsWith("https://", pos) || buf.startsWith("http://", pos))
     }
 
     /** A trailing `.`/`,` ends the sentence, not the URL. */

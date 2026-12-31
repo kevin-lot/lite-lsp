@@ -8,6 +8,7 @@ import com.intellij.lang.ParserDefinition
 import com.intellij.lang.PsiBuilder
 import com.intellij.lang.PsiParser
 import com.intellij.lexer.Lexer
+import com.intellij.openapi.fileTypes.FileType
 import com.intellij.openapi.fileTypes.LanguageFileType
 import com.intellij.openapi.project.Project
 import com.intellij.psi.FileViewProvider
@@ -15,12 +16,16 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
+import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.TokenSet
 import java.util.regex.Matcher
 import javax.swing.Icon
 import me.kevinlot.lite.core.LiteLexer
 
-/** [icon]: the platform icon of the kind of file, else a text file: a file type with no icon shifts its name in the tree. */
+/**
+ * [icon]: the platform icon of the kind of file, else a text file: a file type with no icon shifts its name in the
+ * tree.
+ */
 open class FmtFileType(
     language: FmtLanguage,
     private val icon: Icon = AllIcons.FileTypes.Text,
@@ -29,15 +34,25 @@ open class FmtFileType(
 ) {
     val format: Format = language.format
 
-    override fun getDefaultExtension() = format.extension
+    override fun getDefaultExtension(): String {
+        return format.extension
+    }
 
-    override fun getDescription() = "${format.displayName} file"
+    override fun getDescription(): String {
+        return "${format.displayName} file"
+    }
 
-    override fun getDisplayName() = format.displayName
+    override fun getDisplayName(): String {
+        return format.displayName
+    }
 
-    override fun getIcon(): Icon = icon
+    override fun getIcon(): Icon {
+        return icon
+    }
 
-    override fun getName() = "${format.displayName} (Lite)"
+    override fun getName(): String {
+        return "${format.displayName} (Lite)"
+    }
 }
 
 open class FmtLanguage(
@@ -45,7 +60,9 @@ open class FmtLanguage(
 ) : Language(
     "Lite${format.id}",
 ) {
-    override fun getDisplayName() = format.displayName
+    override fun getDisplayName(): String {
+        return format.displayName
+    }
 }
 
 /** Whitespace, then the first [Format.rules] that matches; else a word, else one character. */
@@ -103,8 +120,8 @@ open class FmtLexer(
     }
 
     /**
-     * The start of the line of [pos]. The lexer only moves forward, so all the calls together read the text once: a search back for each
-     * token was quadratic on a long line.
+     * The start of the line of [pos]. The lexer only moves forward, so all the calls together read the text once: a
+     * search back for each token was quadratic on a long line.
      */
     protected fun lineStart(): Int {
         if (pos < lineRead) {
@@ -147,14 +164,18 @@ open class FmtLexer(
         return true
     }
 
-    protected fun token(c: Cat) = format.token(c)
+    protected fun token(c: Cat): IElementType {
+        return format.token(c)
+    }
 
     /** A whitespace token that moves past all the blanks at the current position, or null when there is none. */
     protected fun whitespace(): IElementType? {
         return TokenType.WHITE_SPACE.takeIf { skipWhile(Char::isWhitespace) }
     }
 
-    /** A rule and the matcher every token of a buffer reuses: one matcher per attempt is the lexer's main allocation. */
+    /**
+     * A rule and the matcher every token of a buffer reuses: one matcher per attempt is the lexer's main allocation.
+     */
     protected class BoundRule(
         val rule: Rule,
         buffer: CharSequence,
@@ -182,9 +203,13 @@ class FmtFile(
     viewProvider,
     format.language,
 ) {
-    override fun getFileType() = viewProvider.fileType
+    override fun getFileType(): FileType {
+        return viewProvider.fileType
+    }
 
-    override fun toString() = "${format.displayName} file"
+    override fun toString(): String {
+        return "${format.displayName} file"
+    }
 }
 
 /** Name-holding tokens get a node: it carries the references and declarations the [Linker] found there. */
@@ -213,20 +238,34 @@ class FmtParser(
 class FmtParserDefinition(
     private val format: Format,
 ) : ParserDefinition {
-    override fun createElement(node: ASTNode): PsiElement = FmtWord(node)
+    override fun createElement(node: ASTNode): PsiElement {
+        return FmtWord(node)
+    }
 
-    override fun createFile(viewProvider: FileViewProvider): PsiFile = FmtFile(viewProvider, format)
+    override fun createFile(viewProvider: FileViewProvider): PsiFile {
+        return FmtFile(viewProvider, format)
+    }
 
-    override fun createLexer(project: Project?): Lexer = format.lexer()
+    override fun createLexer(project: Project?): Lexer {
+        return format.lexer()
+    }
 
-    override fun createParser(project: Project?): PsiParser = FmtParser(format)
+    override fun createParser(project: Project?): PsiParser {
+        return FmtParser(format)
+    }
 
-    override fun getCommentTokens(): TokenSet = TokenSet.create(format.token(Cat.COMMENT))
+    override fun getCommentTokens(): TokenSet {
+        return TokenSet.create(format.token(Cat.COMMENT))
+    }
 
-    override fun getFileNodeType() = format.fileElementType
+    override fun getFileNodeType(): IFileElementType {
+        return format.fileElementType
+    }
 
     /** None: names live in strings (`variable "region"`), and literal tokens are not offered for rename. */
-    override fun getStringLiteralElements(): TokenSet = TokenSet.EMPTY
+    override fun getStringLiteralElements(): TokenSet {
+        return TokenSet.EMPTY
+    }
 }
 
 class FmtToken(

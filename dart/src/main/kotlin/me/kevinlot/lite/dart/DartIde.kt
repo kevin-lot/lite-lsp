@@ -41,35 +41,39 @@ class DartFindUsagesProvider : LiteFindUsagesProvider(
     T.COMMENTS,
     T.STRINGS,
 ) {
-    override fun isDeclaration(element: PsiElement) = element is DartName
+    override fun isDeclaration(element: PsiElement): Boolean {
+        return element is DartName
+    }
 
-    override fun kindOf(element: PsiElement) = when ((element as? DartName)?.declaration?.elementType) {
-        E.CLASS_DEFINITION -> "class"
-        E.ENUM_CONSTANT_DECLARATION -> "enum value"
-        E.ENUM_DEFINITION -> "enum"
-        E.EXTENSION_DECLARATION -> "extension"
-        E.EXTENSION_TYPE_DECLARATION -> "extension type"
-        E.FACTORY_CONSTRUCTOR_DECLARATION,
-        E.NAMED_CONSTRUCTOR_DECLARATION -> "constructor"
-        E.FUNCTION_DECLARATION -> "function"
-        E.FUNCTION_TYPE_ALIAS -> "typedef"
-        E.GETTER_DECLARATION -> "getter"
-        E.IMPORT_STATEMENT -> "import prefix"
-        E.METHOD_DECLARATION -> "method"
-        E.MIXIN_DECLARATION -> "mixin"
-        E.RECORD_FIELD,
-        E.RECORD_TYPE_NAMED_FIELD -> "record field"
-        E.SETTER_DECLARATION -> "setter"
-        E.SIMPLE_FORMAL_PARAMETER,
-        E.FUNCTION_FORMAL_PARAMETER -> "parameter"
-        E.TYPE_PARAMETER -> "type parameter"
-        else -> "variable"
+    override fun kindOf(element: PsiElement): String {
+        return when ((element as? DartName)?.declaration?.elementType) {
+            E.CLASS_DEFINITION -> "class"
+            E.ENUM_CONSTANT_DECLARATION -> "enum value"
+            E.ENUM_DEFINITION -> "enum"
+            E.EXTENSION_DECLARATION -> "extension"
+            E.EXTENSION_TYPE_DECLARATION -> "extension type"
+            E.FACTORY_CONSTRUCTOR_DECLARATION,
+            E.NAMED_CONSTRUCTOR_DECLARATION -> "constructor"
+            E.FUNCTION_DECLARATION -> "function"
+            E.FUNCTION_TYPE_ALIAS -> "typedef"
+            E.GETTER_DECLARATION -> "getter"
+            E.IMPORT_STATEMENT -> "import prefix"
+            E.METHOD_DECLARATION -> "method"
+            E.MIXIN_DECLARATION -> "mixin"
+            E.RECORD_FIELD,
+            E.RECORD_TYPE_NAMED_FIELD -> "record field"
+            E.SETTER_DECLARATION -> "setter"
+            E.SIMPLE_FORMAL_PARAMETER,
+            E.FUNCTION_FORMAL_PARAMETER -> "parameter"
+            E.TYPE_PARAMETER -> "type parameter"
+            else -> "variable"
+        }
     }
 }
 
 /**
- * Structure only (no resolve): declarations, called names, types and constructor calls, members after a dot, annotations, and the keywords
- * Dart also accepts as names.
+ * Structure only (no resolve): declarations, called names, types and constructor calls, members after a dot,
+ * annotations, and the keywords Dart also accepts as names.
  */
 class DartHighlightingAnnotator : Annotator {
     override fun annotate(
@@ -107,8 +111,8 @@ class DartHighlightingAnnotator : Annotator {
     }
 
     /**
-     * A qualified name nests: `a.b.c` is a reference holding the reference `a.b`, a dot and `c`. Without resolve, a name written like a
-     * type (`Text`, `_BadgeState`, `T`) is one: a constructor call, a static access (`Colors.blue`).
+     * A qualified name nests: `a.b.c` is a reference holding the reference `a.b`, a dot and `c`. Without resolve, a
+     * name written like a type (`Text`, `T`) is one: a constructor call, a static access (`Colors.blue`).
      */
     private fun referenceColor(ref: DartRef): TextAttributesKey? {
         val top = ref.outermost
@@ -145,7 +149,9 @@ class DartNamesValidator : LiteNamesValidator(
     override fun isIdentifier(
         name: String,
         project: Project?,
-    ): Boolean = NAME.matches(name) && name !in T.KEYWORDS
+    ): Boolean {
+        return NAME.matches(name) && name !in T.KEYWORDS
+    }
 }
 
 class DartRefactoringSupportProvider : LiteRefactoringSupport(
@@ -153,10 +159,14 @@ class DartRefactoringSupportProvider : LiteRefactoringSupport(
     member = { it is DartName },
 )
 
-/** The constructors of a class bear its name: they are renamed with it. The label of a record literal renames the field of its type. */
+/**
+ * The constructors of a class bear its name: they are renamed with it. The label of a record literal renames the field
+ * of its type.
+ */
 class DartRenameProcessor : RenamePsiElementProcessor() {
     override fun canProcessElement(element: PsiElement): Boolean {
-        return element is DartName && (element.declaration.elementType in DartResolver.CLASSES || element.declaration.isA(E.RECORD_FIELD))
+        return element is DartName
+            && (element.declaration.elementType in DartResolver.CLASSES || element.declaration.isA(E.RECORD_FIELD))
     }
 
     override fun prepareRenaming(
@@ -168,7 +178,11 @@ class DartRenameProcessor : RenamePsiElementProcessor() {
         val owner = (element as? DartName)?.declaration ?: return
         DartResolver
             .classMembers(owner)
-            .filter { it.isA(E.METHOD_DECLARATION) || it.isA(E.NAMED_CONSTRUCTOR_DECLARATION) || it.isA(E.FACTORY_CONSTRUCTOR_DECLARATION) }
+            .filter {
+                it.isA(E.METHOD_DECLARATION)
+                    || it.isA(E.NAMED_CONSTRUCTOR_DECLARATION)
+                    || it.isA(E.FACTORY_CONSTRUCTOR_DECLARATION)
+            }
             .mapNotNull { it.child(E.COMPONENT_NAME) }
             .filter { it.text == element.text }
             .forEach { allRenames[it] = newName }
@@ -177,11 +191,18 @@ class DartRenameProcessor : RenamePsiElementProcessor() {
     override fun substituteElementToRename(
         element: PsiElement,
         editor: Editor?,
-    ): PsiElement = (element as? DartName)?.reference?.resolve() ?: element
+    ): PsiElement {
+        return (element as? DartName)
+            ?.reference
+            ?.resolve()
+            ?: element
+    }
 }
 
 class DartSyntaxHighlighter : SyntaxHighlighterBase() {
-    override fun getHighlightingLexer(): Lexer = DartLexer()
+    override fun getHighlightingLexer(): Lexer {
+        return DartLexer()
+    }
 
     override fun getTokenHighlights(type: IElementType): Array<TextAttributesKey> {
         val key = when (type) {

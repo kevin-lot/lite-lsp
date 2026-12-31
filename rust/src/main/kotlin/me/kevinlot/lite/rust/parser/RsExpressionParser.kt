@@ -20,15 +20,40 @@ abstract class RsExpressionParser : RsPatternParser() {
         const val RANGE = 11
         const val SHIFT = 4
 
-        /** The operators of one token, from the tightest. `<`, `>`, `&&`, `||`, `<<=`… have many tokens: [operator] joins them. */
-        val LEVELS: Map<IElementType, Int> = listOf("as", "* / %", "+ -", "", "&", "^", "|", "== !=", "", "", ".. ... ..=")
+        /**
+         * The operators of one token, from the tightest. `<`, `>`, `&&`, `||`, `<<=`… have many tokens: [operator]
+         * joins them.
+         */
+        val LEVELS: Map<IElementType, Int> = listOf(
+            "as",
+            "* / %",
+            "+ -",
+            "",
+            "&",
+            "^",
+            "|",
+            "== !=",
+            "",
+            "",
+            ".. ... ..=",
+        )
             .flatMapIndexed { index, signs ->
                 signs
                     .split(' ')
                     .filter(String::isNotEmpty)
                     .map { sign -> (if (sign == "as") T.kw(sign) else T.op(sign)) to index + 1 }
             }
-            .toMap() + listOf("%=", "&=", "*=", "+=", "-=", "/=", "=", "^=", "|=").associate { T.op(it) to ASSIGNMENT }
+            .toMap() + listOf(
+                "%=",
+                "&=",
+                "*=",
+                "+=",
+                "-=",
+                "/=",
+                "=",
+                "^=",
+                "|=",
+            ).associate { T.op(it) to ASSIGNMENT }
 
         /** The macros of std whose arguments are always expressions: an error in them shows. */
         val EXPRESSION_MACROS = setOf(
@@ -58,15 +83,39 @@ abstract class RsExpressionParser : RsPatternParser() {
             "write",
             "writeln",
         )
-        val JUMPS = TokenSet.create(T.kw("break"), T.kw("continue"), T.kw("return"), T.kw("yield"))
-        val LAMBDA_KEYWORDS = TokenSet.create(T.kw("const"), T.kw("move"), T.kw("static"))
-        val LOOPS = TokenSet.create(T.LIFETIME, T.kw("for"), T.kw("loop"), T.kw("while"))
+        val JUMPS = TokenSet.create(
+            T.kw("break"),
+            T.kw("continue"),
+            T.kw("return"),
+            T.kw("yield"),
+        )
+        val LAMBDA_KEYWORDS = TokenSet.create(
+            T.kw("const"),
+            T.kw("move"),
+            T.kw("static"),
+        )
+        val LOOPS = TokenSet.create(
+            T.LIFETIME,
+            T.kw("for"),
+            T.kw("loop"),
+            T.kw("while"),
+        )
 
         /** The macros whose second argument is a pattern. */
-        val PATTERN_MACROS = setOf("assert_matches", "debug_assert_matches", "matches")
+        val PATTERN_MACROS = setOf(
+            "assert_matches",
+            "debug_assert_matches",
+            "matches",
+        )
 
         val POINTERS = TokenSet.create(T.kw("const"), T.kw("mut"))
-        val PREFIXES = TokenSet.create(T.AND, T.EXCLAMATION, T.STAR, T.kw("box"), T.op("-"))
+        val PREFIXES = TokenSet.create(
+            T.AND,
+            T.EXCLAMATION,
+            T.STAR,
+            T.kw("box"),
+            T.op("-"),
+        )
 
         /** What can start the value of `return` or `break`, or the end of `a..`. */
         val STARTS = TokenSet.orSet(
@@ -77,7 +126,17 @@ abstract class RsExpressionParser : RsPatternParser() {
             PREFIXES,
             RANGES,
             T.LITERALS,
-            TokenSet.create(T.HASH, T.LBRACE, T.LBRACK, T.LPAREN, T.OR, T.UNDERSCORE, T.kw("if"), T.kw("match"), T.kw("unsafe")),
+            TokenSet.create(
+                T.HASH,
+                T.LBRACE,
+                T.LBRACK,
+                T.LPAREN,
+                T.OR,
+                T.UNDERSCORE,
+                T.kw("if"),
+                T.kw("match"),
+                T.kw("unsafe"),
+            ),
         )
     }
 
@@ -108,21 +167,32 @@ abstract class RsExpressionParser : RsPatternParser() {
         return finish(m, E.MACRO_CALL)
     }
 
-    override fun value() = withStructLiterals(true) { expression() }
+    override fun value() {
+        withStructLiterals(true) { expression() }
+    }
 
-    override fun valueBeforeAngle() = withStructLiterals(true) { prefix() }
+    override fun valueBeforeAngle() {
+        withStructLiterals(true) { prefix() }
+    }
 
-    protected fun expression() = binary(ASSIGNMENT)
+    protected fun expression() {
+        binary(ASSIGNMENT)
+    }
 
     /** The tokens between two brackets, which can be all sorts of code. */
-    protected fun group() = bracketed {}
+    protected fun group() {
+        bracketed {}
+    }
 
     /** The inner attributes at the start of a file, a module or a block. */
     protected fun innerAttributes() {
         while (at(T.HASH) && b.rawLookup(after(here())) == T.EXCLAMATION) attribute()
     }
 
-    /** An expression that starts a statement or is the value of a `match` arm. Returns whether it needs no `;` or `,` after it. */
+    /**
+     * An expression that starts a statement or is the value of a `match` arm. Returns whether it needs no `;` or `,`
+     * after it.
+     */
     protected fun statementExpression(): Boolean {
         attributes()
         val m = mark()
@@ -151,7 +221,9 @@ abstract class RsExpressionParser : RsPatternParser() {
     /** `(a, b)` */
     private fun arguments() {
         if (!expect(T.LPAREN, "'('")) return
-        withStructLiterals(true) { commaSeparated(T.RPAREN, T.COMMA) { expression() } }
+        withStructLiterals(
+            true,
+        ) { commaSeparated(T.RPAREN, T.COMMA) { expression() } }
         expect(T.RPAREN, "')'")
     }
 
@@ -193,13 +265,17 @@ abstract class RsExpressionParser : RsPatternParser() {
         }
     }
 
-    private fun atClose(): Boolean = at(T.RBRACE) || at(T.RBRACK) || at(T.RPAREN)
+    private fun atClose(): Boolean {
+        return at(T.RBRACE) || at(T.RBRACK) || at(T.RPAREN)
+    }
 
     /** At `|a| b`, after `for<'a>`, `move`, `async`… */
     private fun atLambda(): Boolean {
         if (at(T.kw("for"))) return b.rawLookup(after(here())) == T.LT
         var step = here()
-        repeat(MAX_LAMBDA_KEYWORDS) { if (isIn(step, LAMBDA_KEYWORDS) || isWord(step, "async")) step = after(step) }
+        repeat(
+            MAX_LAMBDA_KEYWORDS,
+        ) { if (isIn(step, LAMBDA_KEYWORDS) || isWord(step, "async")) step = after(step) }
         return b.rawLookup(step) == T.OR
     }
 
@@ -223,7 +299,9 @@ abstract class RsExpressionParser : RsPatternParser() {
         m.done(if (isInner) E.INNER_ATTR else E.OUTER_ATTR)
     }
 
-    private fun atValue(): Boolean = atAny(STARTS) && (hasStructLiterals || !at(T.LBRACE))
+    private fun atValue(): Boolean {
+        return atAny(STARTS) && (hasStructLiterals || !at(T.LBRACE))
+    }
 
     /** Reads the operators up to the level [loosest]. */
     private fun binary(loosest: Int) {
@@ -232,7 +310,10 @@ abstract class RsExpressionParser : RsPatternParser() {
         operators(m, loosest)
     }
 
-    /** The step of the `{` of a block here, after `unsafe`, `const`, `try`, `async` or `async move`. Null when there is none. */
+    /**
+     * The step of the `{` of a block here, after `unsafe`, `const`, `try`, `async` or `async move`. Null when there is
+     * none.
+     */
     private fun blockStart(): Int? {
         var step = here()
         val isAsync = isWord(step, "async")
@@ -266,7 +347,7 @@ abstract class RsExpressionParser : RsPatternParser() {
     }
 
     /** `if a { … } else { … }` */
-    private fun conditional(): Unit {
+    private fun conditional() {
         nested {
             val m = mark()
             advance()
@@ -289,7 +370,10 @@ abstract class RsExpressionParser : RsPatternParser() {
             T.RBRACE,
             T.op("..") -> true
             T.IDENT,
-            T.INTEGER -> isIn(after(first), TokenSet.create(T.COLON, T.COMMA, T.RBRACE))
+            T.INTEGER -> isIn(
+                after(first),
+                TokenSet.create(T.COLON, T.COMMA, T.RBRACE),
+            )
             else -> false
         }
     }
@@ -400,9 +484,13 @@ abstract class RsExpressionParser : RsPatternParser() {
         withStructLiterals(false) { expression() }
         val body = mark()
         if (expect(T.LBRACE, "'{'")) {
-            withStructLiterals(true) {
+            withStructLiterals(
+                true,
+            ) {
                 innerAttributes()
-                repeated({ at(T.RBRACE) }) { nested { matchArm() } }
+                repeated(
+                    { at(T.RBRACE) },
+                ) { nested { matchArm() } }
             }
             expect(T.RBRACE, "'}'")
         }
@@ -423,7 +511,10 @@ abstract class RsExpressionParser : RsPatternParser() {
     /** `.a`, `.0` or `.a::<B>(c)`, after the dot */
     private fun member() {
         val next = after(here())
-        val isCall = isIn(next, TokenSet.create(T.COLON_COLON, T.LPAREN))
+        val isCall = isIn(
+            next,
+            TokenSet.create(T.COLON_COLON, T.LPAREN),
+        )
         if (!at(T.IDENT) && !at(T.INTEGER)) {
             b.error("Name expected")
             return
@@ -438,13 +529,16 @@ abstract class RsExpressionParser : RsPatternParser() {
     }
 
     /** `a::b`, `a = "b"` or `a(b, "c")`. An attribute can also have other tokens: the caller skips them. */
-    private fun metaItem(): Unit {
+    private fun metaItem() {
         nested {
             val m = mark()
             if (atPath()) path(PathArguments.NONE)
             when {
                 eat(T.ASSIGN) -> if (atAny(T.LITERALS) || atPath()) expression()
-                at(T.LPAREN) -> bracketed { commaSeparated(T.RPAREN, T.COMMA) { if (atAny(T.LITERALS)) literal() else metaItem() } }
+                at(T.LPAREN) -> bracketed { commaSeparated(
+                    T.RPAREN,
+                    T.COMMA,
+                ) { if (atAny(T.LITERALS)) literal() else metaItem() } }
             }
             m.done(E.META_ITEM)
         }
@@ -465,7 +559,10 @@ abstract class RsExpressionParser : RsPatternParser() {
                     hasEquals -> ASSIGNMENT
                     else -> SHIFT
                 }
-                Operator(level, if (hasEquals) length + 1 else length)
+                Operator(
+                    level,
+                    if (hasEquals) length + 1 else length,
+                )
             }
             else -> LEVELS[sign]?.let { Operator(it, 1) }
         }
@@ -486,7 +583,10 @@ abstract class RsExpressionParser : RsPatternParser() {
                 operator.level == RANGE -> if (atValue()) binary(RANGE - 1)
                 else -> binary(operator.level - 1)
             }
-            m = finish(m, if (operator.level == CAST) E.CAST_EXPR else E.EXPR)
+            m = finish(
+                m,
+                if (operator.level == CAST) E.CAST_EXPR else E.EXPR,
+            )
         }
         m.drop()
     }
@@ -522,7 +622,9 @@ abstract class RsExpressionParser : RsPatternParser() {
         }
     }
 
-    /** The macro can have a syntax of its own: what is not [content] stays tokens. In braces, it is most often a syntax. */
+    /**
+     * The macro can have a syntax of its own: what is not [content] stays tokens. In braces, it is most often a syntax.
+     */
     private fun otherMacroArguments(content: () -> Unit) {
         if (at(T.LBRACE)) {
             group()
@@ -544,7 +646,9 @@ abstract class RsExpressionParser : RsPatternParser() {
             return
         }
         var isTuple = false
-        withStructLiterals(true) {
+        withStructLiterals(
+            true,
+        ) {
             expression()
             isTuple = eat(T.COMMA)
             if (isTuple) commaSeparated(T.RPAREN, T.COMMA) { expression() }

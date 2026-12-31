@@ -10,13 +10,32 @@ import me.kevinlot.lite.dart.DartTokens as T
 class DartParser : DartExpressionParser() {
     private companion object {
         /** Modifiers only before a class or a mixin. */
-        val CLASS_MODIFIERS = setOf("base", "interface", "macro", "mixin", "sealed")
-        val MODIFIERS = setOf("abstract", "augment", "covariant", "external", "late", "static")
+        val CLASS_MODIFIERS = setOf(
+            "base",
+            "interface",
+            "macro",
+            "mixin",
+            "sealed",
+        )
+        val MODIFIERS = setOf(
+            "abstract",
+            "augment",
+            "covariant",
+            "external",
+            "late",
+            "static",
+        )
 
         /** What follows a modifier, else it is a name. */
         val AFTER_MODIFIER = TokenSet.orSet(
             PARAMETER_KEYWORDS,
-            TokenSet.create(T.IDENT, T.kw("class"), T.kw("enum"), T.kw("new"), T.kw("void")),
+            TokenSet.create(
+                T.IDENT,
+                T.kw("class"),
+                T.kw("enum"),
+                T.kw("new"),
+                T.kw("void"),
+            ),
         )
 
         /** What follows the name of a variable. */
@@ -38,7 +57,11 @@ class DartParser : DartExpressionParser() {
         m.done(E.BLOCK)
     }
 
-    override fun file() = repeated({ false }) { declaration(isMember = false) }
+    override fun file() {
+        repeated(
+            { false },
+        ) { declaration(isMember = false) }
+    }
 
     override fun forHeader() {
         if (!expect(T.LPAREN, "'('")) return
@@ -66,7 +89,9 @@ class DartParser : DartExpressionParser() {
     }
 
     /** At `get a` or `set a`. */
-    private fun atAccessor(step: Int): Boolean = (isWord(step, "get") || isWord(step, "set")) && b.rawLookup(after(step)) == T.IDENT
+    private fun atAccessor(step: Int): Boolean {
+        return (isWord(step, "get") || isWord(step, "set")) && b.rawLookup(after(step)) == T.IDENT
+    }
 
     /** At `case`, `default`, or the labels before one of them. */
     private fun atCase(): Boolean {
@@ -88,7 +113,8 @@ class DartParser : DartExpressionParser() {
         if (atAny(PARAMETER_KEYWORDS)) return true
         if (!at(T.IDENT)) return false
         val next = after(here())
-        if (atWord(CLASS_MODIFIERS)) return b.rawLookup(next) == T.kw("class") || CLASS_MODIFIERS.any { isWord(next, it) }
+        if (atWord(CLASS_MODIFIERS)) return b.rawLookup(next) == T.kw("class")
+            || CLASS_MODIFIERS.any { isWord(next, it) }
         if (!atWord(MODIFIERS)) return false
         return isIn(next, AFTER_MODIFIER) || (b.rawLookup(next) == T.LPAREN && functionName(next) != null)
     }
@@ -119,7 +145,9 @@ class DartParser : DartExpressionParser() {
         advance()
         if (hasValues) enumValues()
         // a class has no class inside: this one is not finished
-        repeated({ at(T.RBRACE) || atAny(TYPE_KEYWORDS) }) { if (!eat(T.SEMI)) declaration(isMember = true) }
+        repeated(
+            { at(T.RBRACE) || atAny(TYPE_KEYWORDS) },
+        ) { if (!eat(T.SEMI)) declaration(isMember = true) }
         expect(T.RBRACE, "'}'")
         m.done(E.CLASS_BODY)
     }
@@ -244,13 +272,16 @@ class DartParser : DartExpressionParser() {
         if (!at(T.RBRACE)) semicolon()
     }
 
-    private fun expressions(close: IElementType) = commaSeparated(close, T.COMMA) { expression() }
+    private fun expressions(close: IElementType) {
+        commaSeparated(close, T.COMMA) { expression() }
+    }
 
     /** `extension A<B> on C {}`, or `extension type A(B b) {}`. */
     private fun extension(): IElementType {
         softWord()
         val next = after(here())
-        val isType = atWord("type") && (b.rawLookup(next) == T.kw("const") || (b.rawLookup(next) == T.IDENT && !isNamedType(next)))
+        val isType = atWord("type")
+            && (b.rawLookup(next) == T.kw("const") || (b.rawLookup(next) == T.IDENT && !isNamedType(next)))
         if (isType) {
             softWord()
             classDeclaration()
@@ -311,11 +342,15 @@ class DartParser : DartExpressionParser() {
     /** What follows the parameters: the initializers, then a body, `;` or the target of a factory. */
     private fun functionTail() {
         if (eat(T.COLON)) {
-            within(Context(closures = false)) { do initializerItem() while (eat(T.COMMA)) }
+            within(
+                Context(closures = false),
+            ) { do initializerItem() while (eat(T.COMMA)) }
         }
         if (eatSoft("native") && atAny(T.STRING_STARTS)) string()
         if (isBodyStart(here())) {
-            within(Context()) { functionBody(isClosure = false) }
+            within(
+                Context(),
+            ) { functionBody(isClosure = false) }
             return
         }
         if (eat(T.ASSIGN)) {
@@ -360,7 +395,12 @@ class DartParser : DartExpressionParser() {
     }
 
     /** At the `on` of `extension type on A {}`: `type` is a name there. */
-    private fun isNamedType(step: Int): Boolean = isWord(step, "on") && isIn(after(step), TokenSet.create(T.IDENT, T.kw("void")))
+    private fun isNamedType(step: Int): Boolean {
+        return isWord(step, "on") && isIn(
+            after(step),
+            TokenSet.create(T.IDENT, T.kw("void")),
+        )
+    }
 
     /** At a declaration of variables, not at an expression: `A a = b`, but not `a ? b : c`. */
     private fun isVariable(): Boolean {
@@ -381,7 +421,12 @@ class DartParser : DartExpressionParser() {
         val next = after(name)
         if (isIn(next, AFTER_NAME) || b.rawLookup(next) == null) return true
         // the code of an unfinished line
-        return !isWord(name, "as") && breaksBefore(next) && !isIn(next, TokenSet.orSet(DOTS, CASCADES, TokenSet.create(T.COLON)))
+        return !isWord(name, "as")
+            && breaksBefore(next)
+            && !isIn(
+                next,
+                TokenSet.orSet(DOTS, CASCADES, TokenSet.create(T.COLON)),
+            )
     }
 
     /** The parts of an `import` or an `export` after its first URI. */
@@ -420,7 +465,9 @@ class DartParser : DartExpressionParser() {
     private fun patternDeclaration(m: PsiBuilder.Marker) {
         metadata()
         advance()
-        within(context.copy(declares = true)) { pattern() }
+        within(
+            context.copy(declares = true),
+        ) { pattern() }
         if (at(T.kw("in"))) {
             loopSource(m)
             return
@@ -474,7 +521,7 @@ class DartParser : DartExpressionParser() {
         semicolon()
     }
 
-    private fun statement(): Unit {
+    private fun statement() {
         nested {
             val next = after(here())
             when {
@@ -509,7 +556,9 @@ class DartParser : DartExpressionParser() {
         }
     }
 
-    private inline fun statements(stop: () -> Boolean) = repeated(stop) { statement() }
+    private inline fun statements(stop: () -> Boolean) {
+        repeated(stop) { statement() }
+    }
 
     private fun supertypes() {
         while (true) {
@@ -543,7 +592,9 @@ class DartParser : DartExpressionParser() {
         val m = mark()
         switchHeader()
         if (expect(T.LBRACE, "'{'")) {
-            repeated({ at(T.RBRACE) }) { if (atCase()) switchCase() }
+            repeated(
+                { at(T.RBRACE) },
+            ) { if (atCase()) switchCase() }
             expect(T.RBRACE, "'}'")
         }
         m.done(E.STATEMENT)

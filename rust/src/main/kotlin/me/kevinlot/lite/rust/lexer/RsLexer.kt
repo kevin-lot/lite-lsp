@@ -14,9 +14,13 @@ class RsLexer : LiteLexer() {
         val EXPONENT = Regex("[0-9_]+[eE][-+0-9_].*")
         val RADIX = Regex("0[box].*")
 
-        fun isNamePart(c: Char) = c.isLetterOrDigit() || c == '_'
+        fun isNamePart(c: Char): Boolean {
+            return c.isLetterOrDigit() || c == '_'
+        }
 
-        fun isNameStart(c: Char) = c.isLetter() || c == '_'
+        fun isNameStart(c: Char): Boolean {
+            return c.isLetter() || c == '_'
+        }
     }
 
     private var isAfterDot = false
@@ -31,7 +35,9 @@ class RsLexer : LiteLexer() {
         isAfterDot = initialState == AFTER_DOT
     }
 
-    override fun stateHere(): Int = if (isAfterDot) AFTER_DOT else 0
+    override fun stateHere(): Int {
+        return if (isAfterDot) AFTER_DOT else 0
+    }
 
     /** `#! [a]` is an attribute. */
     private fun atShebang(): Boolean {
@@ -94,7 +100,10 @@ class RsLexer : LiteLexer() {
         }
         // `1.` is a number, but not in `1..2` nor in `1.max(2)`
         val dot = (pos until bufferEnd).firstOrNull { !at(it).isDigit() && at(it) != '_' } ?: bufferEnd
-        number("box", endsWithDot = at(dot) == '.' && at(dot + 1) != '.' && !isNameStart(at(dot + 1)))
+        number(
+            "box",
+            endsWithDot = at(dot) == '.' && at(dot + 1) != '.' && !isNameStart(at(dot + 1)),
+        )
         skipWhile(::isNamePart)
         val text = textSoFar()
         val isFloat = !RADIX.matches(text) && ('.' in text || 'f' in text || EXPONENT.matches(text))

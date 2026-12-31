@@ -35,8 +35,8 @@ class RsBraceMatcher : LiteBraceMatcher(
 class RsCommenter : LiteCStyleCommenter()
 
 /**
- * Syntax-based coloring that the lexer cannot do (declarations, calls, types, macros, attributes). Purely structural: no resolve, so it
- * stays cheap on big files.
+ * Syntax-based coloring that the lexer cannot do (declarations, calls, types, macros, attributes). Purely structural:
+ * no resolve, so it stays cheap on big files.
  */
 class RsHighlightingAnnotator : Annotator {
     override fun annotate(
@@ -52,12 +52,18 @@ class RsHighlightingAnnotator : Annotator {
             E.FUNCTION -> Colored(name, RsColors.FUNCTION_DECL)
             E.MACRO -> Colored(name, RsColors.MACRO)
             E.MACRO_CALL -> Colored(element.child(E.PATH), RsColors.MACRO)
-            E.METHOD_CALL -> Colored(element.child(T.IDENT), RsColors.METHOD_CALL)
+            E.METHOD_CALL -> Colored(
+                element.child(T.IDENT),
+                RsColors.METHOD_CALL,
+            )
             E.NAMED_FIELD_DECL -> Colored(name, RsColors.FIELD)
             E.OUTER_ATTR,
             E.INNER_ATTR -> Colored(element, RsColors.ATTRIBUTE)
             E.PATH -> pathColor(element as RsPath)
-            E.SELF_PARAMETER -> Colored(element.child(T.kw("self")), RsColors.SELF)
+            E.SELF_PARAMETER -> Colored(
+                element.child(T.kw("self")),
+                RsColors.SELF,
+            )
             E.STRUCT_ITEM,
             E.ENUM_ITEM,
             E.TRAIT_ITEM,
@@ -96,7 +102,10 @@ class RsHighlightingAnnotator : Annotator {
             parent is RsPath -> Colored(id.takeIf { capitalized }, RsColors.TYPE)
             else -> {
                 val constant = name.length > 1 && name.all { it.isUpperCase() || it == '_' || it.isDigit() }
-                Colored(id.takeIf { constant }, RsColors.CONSTANT)
+                Colored(
+                    id.takeIf { constant },
+                    RsColors.CONSTANT,
+                )
             }
         }
     }
@@ -109,7 +118,9 @@ class RsHighlightingAnnotator : Annotator {
 }
 
 class RsSyntaxHighlighter : SyntaxHighlighterBase() {
-    override fun getHighlightingLexer(): Lexer = RsLexer()
+    override fun getHighlightingLexer(): Lexer {
+        return RsLexer()
+    }
 
     override fun getTokenHighlights(tokenType: IElementType): Array<TextAttributesKey> {
         val color = colorFor(tokenType)
@@ -170,7 +181,10 @@ object RsColors : LiteColors(
     val COMMA = key("COMMA", C.COMMA)
     val DOT = key("DOT", C.DOT)
     val LIFETIME = key("LIFETIME", C.LABEL)
-    val BAD_CHAR = key("BAD_CHAR", HighlighterColors.BAD_CHARACTER)
+    val BAD_CHAR = key(
+        "BAD_CHAR",
+        HighlighterColors.BAD_CHARACTER,
+    )
 
     // Semantic (annotator)
     val FUNCTION_DECL = key("FUNCTION_DECL", C.FUNCTION_DECLARATION)

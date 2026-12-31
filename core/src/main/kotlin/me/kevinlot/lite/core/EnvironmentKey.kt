@@ -5,5 +5,7 @@ package me.kevinlot.lite.core
 value class EnvironmentKey(
     val value: String,
 ) {
-    override fun toString() = value
+    override fun toString(): String {
+        return value
+    }
 }

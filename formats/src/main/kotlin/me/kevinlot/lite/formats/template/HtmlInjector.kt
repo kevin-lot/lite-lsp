@@ -13,11 +13,16 @@ import com.intellij.psi.xml.XmlText
 import me.kevinlot.lite.core.EmbeddedCode
 
 /**
- * HTML: `<script>` is Lite JavaScript, `<style>` Lite CSS, and so are `on…="…"` and `style="…"` attributes (the official JavaScript and CSS
- * plugins being disabled). Languages are found by id: nothing to compile against.
+ * HTML: `<script>` is Lite JavaScript, `<style>` Lite CSS, and so are `on…="…"` and `style="…"` attributes (the
+ * official JavaScript and CSS plugins being disabled). Languages are found by id: nothing to compile against.
  */
 class HtmlInjector : MultiHostInjector {
-    override fun elementsToInjectIn(): List<Class<out PsiElement>> = listOf(XmlText::class.java, XmlAttributeValue::class.java)
+    override fun elementsToInjectIn(): List<Class<out PsiElement>> {
+        return listOf(
+            XmlText::class.java,
+            XmlAttributeValue::class.java,
+        )
+    }
 
     override fun getLanguagesToInject(
         registrar: MultiHostRegistrar,
@@ -35,7 +40,8 @@ class HtmlInjector : MultiHostInjector {
 
     /** The Lite language of an HTML host: `<script>`/`<style>` text, `style=`/`on…=` values (null: none). */
     fun languageFor(context: PsiElement): String? {
-        if (context.containingFile?.language?.id?.let { it == "HTML" || it == "XHTML" || it.endsWith("HTML") } != true) return null
+        val isHtml = context.containingFile?.language?.id?.endsWith("HTML") == true
+        if (!isHtml) return null
         return when (context) {
             is XmlText -> {
                 context

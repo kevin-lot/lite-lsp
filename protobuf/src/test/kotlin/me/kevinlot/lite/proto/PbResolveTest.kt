@@ -11,10 +11,14 @@ import org.junit.runners.JUnit4
 @RunWith(JUnit4::class)
 class PbResolveTest : PbTestCase() {
     @Test
-    fun `absolute name`() = one("package p;\nmessage <def>Id {}\nmessage Outer {\n  message Id {}\n  .p.<ref>Id id = 1;\n}")
+    fun `absolute name`() {
+        one("package p;\nmessage <def>Id {}\nmessage Outer {\n  message Id {}\n  .p.<ref>Id id = 1;\n}")
+    }
 
     @Test
-    fun `absolute name without a package`() = one("message <def>Id {}\nmessage Outer {\n  message Id {}\n  .<ref>Id id = 1;\n}")
+    fun `absolute name without a package`() {
+        one("message <def>Id {}\nmessage Outer {\n  message Id {}\n  .<ref>Id id = 1;\n}")
+    }
 
     @Test
     fun `custom option`() {
@@ -22,30 +26,47 @@ class PbResolveTest : PbTestCase() {
             TestFile(
                 "opts.proto",
                 (
-                    "package acme;\nimport \"google/protobuf/descriptor.proto\";\nextend google.protobuf.FieldOptions { optional bool "
+                    "package acme;\nimport \"google/protobuf/descriptor.proto\";\nextend "
+                    + "google.protobuf.FieldOptions { optional bool "
                     + "<def>secret = 50000; }"
                 ),
             ),
-            TestFile("m.proto", "package acme;\nimport \"opts.proto\";\nmessage M { optional string pwd = 1 [(acme.<ref>secret) = true]; }"),
+            TestFile(
+                "m.proto",
+                "package acme;\nimport \"opts.proto\";\nmessage M { optional string pwd = 1 [(acme.<ref>secret) = "
+                + "true]; }",
+            ),
         )
     }
 
     @Test
     fun `cyclic imports end`() {
         check(
-            TestFile("a.proto", "import \"b.proto\";\nmessage <def>A {}"),
-            TestFile("b.proto", "import \"a.proto\";\nmessage B { <ref>A a = 1; }"),
+            TestFile(
+                "a.proto",
+                "import \"b.proto\";\nmessage <def>A {}",
+            ),
+            TestFile(
+                "b.proto",
+                "import \"a.proto\";\nmessage B { <ref>A a = 1; }",
+            ),
         )
     }
 
     @Test
-    fun `enclosing scope two levels up`() = one("message A {\n  message <def>B {\n    message C { <ref>B b = 1; }\n  }\n}")
+    fun `enclosing scope two levels up`() {
+        one("message A {\n  message <def>B {\n    message C { <ref>B b = 1; }\n  }\n}")
+    }
 
     @Test
-    fun `enum type`() = one("enum <def>Status { A = 0; }\nmessage M { <ref>Status s = 1; }")
+    fun `enum type`() {
+        one("enum <def>Status { A = 0; }\nmessage M { <ref>Status s = 1; }")
+    }
 
     @Test
-    fun `extend target`() = one("message <def>Base { extensions 100 to max; }\nextend <ref>Base { optional int32 x = 100; }")
+    fun `extend target`() {
+        one("message <def>Base { extensions 100 to max; }\nextend <ref>Base { optional int32 x = 100; }")
+    }
 
     @Test
     fun `extension declared in a message`() {
@@ -59,7 +80,8 @@ class PbResolveTest : PbTestCase() {
             ),
             TestFile(
                 "m.proto",
-                "package acme;\nimport \"opts.proto\";\nmessage M { optional string pwd = 1 [(acme.Opts.<ref>secret) = true]; }",
+                "package acme;\nimport \"opts.proto\";\nmessage M { optional string pwd = 1 "
+                + "[(acme.Opts.<ref>secret) = true]; }",
             ),
         )
     }
@@ -67,10 +89,14 @@ class PbResolveTest : PbTestCase() {
     @Test
     fun `field named like a package does not hide it`() {
         check(
-            TestFile("common.proto", "package acme.common;\nmessage <def>Id {}"),
+            TestFile(
+                "common.proto",
+                "package acme.common;\nmessage <def>Id {}",
+            ),
             TestFile(
                 "api.proto",
-                "package acme.api;\nimport \"common.proto\";\nmessage M {\n  string common = 1;\n  common.<ref>Id id = 2;\n}",
+                "package acme.api;\nimport \"common.proto\";\nmessage M {\n  string common = 1;\n  common.<ref>Id "
+                + "id = 2;\n}",
             ),
         )
     }
@@ -81,7 +107,9 @@ class PbResolveTest : PbTestCase() {
     }
 
     @Test
-    fun `field type`() = one("message <def>Id {}\nmessage User { Id <ref>Id = 1; }".replace("Id <ref>Id", "<ref>Id id"))
+    fun `field type`() {
+        one("message <def>Id {}\nmessage User { Id <ref>Id = 1; }".replace("Id <ref>Id", "<ref>Id id"))
+    }
 
     @Test
     fun `first scope knowing the first component decides`() {
@@ -111,7 +139,8 @@ class PbResolveTest : PbTestCase() {
     @Test
     fun `group is a type`() {
         one(
-            "syntax = \"proto2\";\nmessage M {\n  optional group <def>Result = 1 { optional string url = 2; }\n  repeated <ref>Result "
+            "syntax = \"proto2\";\nmessage M {\n  optional group <def>Result = 1 { optional string url = 2; }\n  "
+            + "repeated <ref>Result "
             + "more = 3;\n}",
         )
     }
@@ -121,15 +150,24 @@ class PbResolveTest : PbTestCase() {
         resolve.toFile(
             "common/types.proto",
             TestFile("common/types.proto", "message Id {}"),
-            TestFile("api/svc.proto", "import \"<ref>common/types.proto\";"),
+            TestFile(
+                "api/svc.proto",
+                "import \"<ref>common/types.proto\";",
+            ),
         )
     }
 
     @Test
     fun `import after a long chain`() {
-        val chain = (1..14).map { TestFile("f$it.proto", "import public \"f${it + 1}.proto\";\n") }
+        val chain = (1..14).map { TestFile(
+            "f$it.proto",
+            "import public \"f${it + 1}.proto\";\n",
+        ) }
         val last = TestFile("f15.proto", "message <def>Far {}")
-        val user = TestFile("user.proto", "import \"f1.proto\";\nmessage M { <ref>Far far = 1; }")
+        val user = TestFile(
+            "user.proto",
+            "import \"f1.proto\";\nmessage M { <ref>Far far = 1; }",
+        )
         check(last, *chain.toTypedArray(), user)
     }
 
@@ -137,51 +175,82 @@ class PbResolveTest : PbTestCase() {
     fun `import public is followed`() {
         check(
             TestFile("types.proto", "message <def>Id {}"),
-            TestFile("all.proto", "import public \"types.proto\";"),
-            TestFile("api.proto", "import \"all.proto\";\nmessage M { <ref>Id id = 1; }"),
+            TestFile(
+                "all.proto",
+                "import public \"types.proto\";",
+            ),
+            TestFile(
+                "api.proto",
+                "import \"all.proto\";\nmessage M { <ref>Id id = 1; }",
+            ),
         )
     }
 
     @Test
     fun `imported package qualified`() {
         check(
-            TestFile("common/types.proto", "package acme.common;\nmessage <def>Id {}"),
-            TestFile("api/svc.proto", "package acme.api;\nimport \"common/types.proto\";\nmessage User { acme.common.<ref>Id id = 1; }"),
+            TestFile(
+                "common/types.proto",
+                "package acme.common;\nmessage <def>Id {}",
+            ),
+            TestFile(
+                "api/svc.proto",
+                "package acme.api;\nimport \"common/types.proto\";\nmessage User { acme.common.<ref>Id id = 1; }",
+            ),
         )
     }
 
     @Test
-    fun `innermost scope wins`() = one("message Id {}\nmessage Outer {\n  message <def>Id {}\n  <ref>Id id = 1;\n}")
+    fun `innermost scope wins`() {
+        one("message Id {}\nmessage Outer {\n  message <def>Id {}\n  <ref>Id id = 1;\n}")
+    }
 
     @Test
-    fun `keyword named message`() = one("message <def>message {}\nservice S { rpc Get(<ref>message) returns (message); }")
+    fun `keyword named message`() {
+        one("message <def>message {}\nservice S { rpc Get(<ref>message) returns (message); }")
+    }
 
     @Test
-    fun `map value type`() = one("message <def>Point {}\nmessage M { map<string, <ref>Point> points = 1; }")
+    fun `map value type`() {
+        one("message <def>Point {}\nmessage M { map<string, <ref>Point> points = 1; }")
+    }
 
     @Test
     fun `message option`() {
         one(
-            "import \"google/protobuf/descriptor.proto\";\nextend google.protobuf.MessageOptions { optional bool <def>audited = 50001; "
+            "import \"google/protobuf/descriptor.proto\";\nextend google.protobuf.MessageOptions { optional bool "
+            + "<def>audited = 50001; "
             + "}\n"
             + "message M { option (<ref>audited) = true; }",
         )
     }
 
     @Test
-    fun `nested type from inside`() = one("message Outer {\n  message <def>Inner {}\n  <ref>Inner inner = 1;\n}")
+    fun `nested type from inside`() {
+        one("message Outer {\n  message <def>Inner {}\n  <ref>Inner inner = 1;\n}")
+    }
 
     @Test
-    fun `nested type qualified`() = one("message Outer { message <def>Inner {} }\nmessage User { Outer.<ref>Inner inner = 1; }")
+    fun `nested type qualified`() {
+        one("message Outer { message <def>Inner {} }\nmessage User { Outer.<ref>Inner inner = 1; }")
+    }
 
     @Test
-    fun `oneof field type`() = one("message <def>Id {}\nmessage M { oneof key { <ref>Id id = 1; string name = 2; } }")
+    fun `oneof field type`() {
+        one("message <def>Id {}\nmessage M { oneof key { <ref>Id id = 1; string name = 2; } }")
+    }
 
     @Test
     fun `package segment`() {
         check(
-            TestFile("common.proto", "package acme.<def>common;\nmessage Id {}"),
-            TestFile("api.proto", "package acme.api;\nimport \"common.proto\";\nmessage M { acme.<ref>common.Id id = 1; }"),
+            TestFile(
+                "common.proto",
+                "package acme.<def>common;\nmessage Id {}",
+            ),
+            TestFile(
+                "api.proto",
+                "package acme.api;\nimport \"common.proto\";\nmessage M { acme.<ref>common.Id id = 1; }",
+            ),
         )
     }
 
@@ -196,14 +265,22 @@ class PbResolveTest : PbTestCase() {
     }
 
     @Test
-    fun `rpc types`() = one("message <def>Req {}\nmessage Res {}\nservice S { rpc Get(<ref>Req) returns (stream Res); }")
+    fun `rpc types`() {
+        one("message <def>Req {}\nmessage Res {}\nservice S { rpc Get(<ref>Req) returns (stream Res); }")
+    }
 
     @Test
     fun `same name in two packages`() {
         check(
             TestFile("a.proto", "package a;\nmessage Id {}"),
-            TestFile("b.proto", "package b;\nmessage <def>Id {}"),
-            TestFile("main.proto", "package main;\nimport \"a.proto\";\nimport \"b.proto\";\nmessage M { b.<ref>Id id = 1; }"),
+            TestFile(
+                "b.proto",
+                "package b;\nmessage <def>Id {}",
+            ),
+            TestFile(
+                "main.proto",
+                "package main;\nimport \"a.proto\";\nimport \"b.proto\";\nmessage M { b.<ref>Id id = 1; }",
+            ),
         )
     }
 
@@ -219,31 +296,52 @@ class PbResolveTest : PbTestCase() {
     @Test
     fun `sibling package by partial name`() {
         check(
-            TestFile("common.proto", "package acme.common;\nmessage <def>Id {}"),
-            TestFile("api.proto", "package acme.api;\nimport \"common.proto\";\nmessage M { common.<ref>Id id = 1; }"),
+            TestFile(
+                "common.proto",
+                "package acme.common;\nmessage <def>Id {}",
+            ),
+            TestFile(
+                "api.proto",
+                "package acme.api;\nimport \"common.proto\";\nmessage M { common.<ref>Id id = 1; }",
+            ),
         )
     }
 
     @Test
     fun `type of a nested extension`() {
-        one("message Base { extensions 100 to max; }\nmessage <def>Id {}\nmessage M { extend Base { optional <ref>Id id = 100; } }")
+        one(
+            "message Base { extensions 100 to max; }\nmessage <def>Id {}\nmessage M { extend Base { optional "
+            + "<ref>Id id = 100; } }",
+        )
     }
 
     @Test
     fun `well-known import`() {
-        val target = referenceAt("import \"<ref>google/protobuf/duration.proto\";").multiResolve(false).single().element as PbFile
+        val reference = referenceAt("import \"<ref>google/protobuf/duration.proto\";")
+        val target = reference.multiResolve(false).single().element as PbFile
         assertEquals("duration.proto", target.name)
-        assertEquals(listOf("Duration"), PbResolver.ownSymbols(target).filter { it.kind == Kind.TYPE }.map { it.fullName.name })
+        assertEquals(
+            listOf("Duration"),
+            PbResolver.ownSymbols(target).filter { it.kind == Kind.TYPE }.map { it.fullName.name },
+        )
     }
 
     @Test
     fun `well-known type is bundled`() {
-        myFixture.configureByText("a.proto", "import \"google/protobuf/timestamp.proto\";\nmessage M { google.protobuf.Timestamp at = 1; }")
+        myFixture.configureByText(
+            "a.proto",
+            "import \"google/protobuf/timestamp.proto\";\nmessage M { google.protobuf.Timestamp at = 1; }",
+        )
         val path = PsiTreeUtil
             .findChildrenOfType(myFixture.file, PbSymbolPath::class.java)
             .single { it.parent !is PbSymbolPath }
-        assertEquals("Timestamp", (PbResolver.resolve(path).single() as PbDefinition).name)
+        assertEquals(
+            "Timestamp",
+            (PbResolver.resolve(path).single() as PbDefinition).name,
+        )
     }
 
-    private fun one(code: String) = check(TestFile("a.proto", code))
+    private fun one(code: String) {
+        check(TestFile("a.proto", code))
+    }
 }

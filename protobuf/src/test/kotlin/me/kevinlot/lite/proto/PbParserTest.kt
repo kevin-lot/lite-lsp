@@ -26,13 +26,20 @@ class PbParserTest : PbTestCase() {
             service S { rpc Get(A) returns; rpc Put(A) returns (B); }
             message C {
         """
-        assertEquals("A x B broken y a E ZERO ONE S Get Put C", definitions(code.trimIndent()).joinToString(" ") { it.name.orEmpty() })
+        assertEquals(
+            "A x B broken y a E ZERO ONE S Get Put C",
+            definitions(code.trimIndent()).joinToString(" ") { it.name.orEmpty() },
+        )
     }
 
     @Test
     fun `deep blocks and values do not overflow the stack`() {
-        assertNotEmpty(definitions("message M { ".repeat(5_000)))
-        assertEmpty(definitions("option a = " + "{ b: ".repeat(50_000)))
+        assertNotEmpty(definitions(
+            "message M { ".repeat(5_000),
+        ))
+        assertEmpty(definitions(
+            "option a = " + "{ b: ".repeat(50_000),
+        ))
     }
 
     @Test
@@ -45,7 +52,10 @@ class PbParserTest : PbTestCase() {
 
     @Test
     fun `numbers and names reserved together`() {
-        myFixture.parses("a.proto", "message M { reserved 1, 5 to 9, \"a\",\n  \"b\"; extensions 100 to max [verification = UNVERIFIED]; }")
+        myFixture.parses(
+            "a.proto",
+            "message M { reserved 1, 5 to 9, \"a\",\n  \"b\"; extensions 100 to max [verification = UNVERIFIED]; }",
+        )
     }
 
     @Test

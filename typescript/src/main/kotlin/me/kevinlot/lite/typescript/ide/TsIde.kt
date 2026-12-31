@@ -44,7 +44,10 @@ open class TsNamesValidator : LiteNamesValidator(
         project: Project?,
     ): Boolean {
         if (super.isIdentifier(name, project)) return true
-        return name.isNotEmpty() && name.all { it == '$' || it == '_' || it.isLetterOrDigit() } && !name[0].isDigit() && name !in T.KEYWORDS
+        return name.isNotEmpty()
+            && name.all { it == '$' || it == '_' || it.isLetterOrDigit() }
+            && !name[0].isDigit()
+            && name !in T.KEYWORDS
     }
 }
 
@@ -62,32 +65,36 @@ class TsFindUsagesProvider : LiteFindUsagesProvider(
     T.COMMENTS,
     T.STRINGS,
 ) {
-    override fun isDeclaration(element: PsiElement) = element is TsNamedDecl && element !is TsSpecifier
+    override fun isDeclaration(element: PsiElement): Boolean {
+        return element is TsNamedDecl && element !is TsSpecifier
+    }
 
-    override fun kindOf(element: PsiElement) = when (element.node.elementType) {
-        E.CLASS_DECLARATION,
-        E.CLASS_EXPRESSION -> "class"
-        E.ENUM_DECLARATION -> "enum"
-        E.ENUM_MEMBER -> "enum member"
-        E.FUNCTION_DECLARATION,
-        E.FUNCTION_EXPRESSION -> "function"
-        E.INTERFACE_DECLARATION -> "interface"
-        E.METHOD -> "method"
-        E.NAMESPACE_DECLARATION,
-        E.AMBIENT_MODULE -> "namespace"
-        E.PARAMETER -> "parameter"
-        E.PROPERTY,
-        E.PROPERTY_ASSIGNMENT,
-        E.SHORTHAND_PROPERTY -> "property"
-        E.TYPE_ALIAS -> "type"
-        E.TYPE_PARAMETER -> "type parameter"
-        else -> "variable"
+    override fun kindOf(element: PsiElement): String {
+        return when (element.node.elementType) {
+            E.CLASS_DECLARATION,
+            E.CLASS_EXPRESSION -> "class"
+            E.ENUM_DECLARATION -> "enum"
+            E.ENUM_MEMBER -> "enum member"
+            E.FUNCTION_DECLARATION,
+            E.FUNCTION_EXPRESSION -> "function"
+            E.INTERFACE_DECLARATION -> "interface"
+            E.METHOD -> "method"
+            E.NAMESPACE_DECLARATION,
+            E.AMBIENT_MODULE -> "namespace"
+            E.PARAMETER -> "parameter"
+            E.PROPERTY,
+            E.PROPERTY_ASSIGNMENT,
+            E.SHORTHAND_PROPERTY -> "property"
+            E.TYPE_ALIAS -> "type"
+            E.TYPE_PARAMETER -> "type parameter"
+            else -> "variable"
+        }
     }
 }
 
 /**
- * Structural coloring: contextual keywords, declarations, calls, JSX, types (type parameters and the file's interfaces told apart). No
- * resolve, cheap.
+ * Structural coloring: contextual keywords, declarations, calls, JSX, types (type parameters and the file's interfaces
+ * told apart). No resolve, cheap.
  */
 class TsHighlightingAnnotator : Annotator {
     private companion object {
@@ -115,18 +122,30 @@ class TsHighlightingAnnotator : Annotator {
         val t = element.node.elementType
         when {
             // A host language (QML) reusing these tokens colors its own keywords.
-            t == T.SOFT_KEYWORD -> if (element.parent?.language?.isKindOf(TsLanguage) != false) holder.color(element, TsColors.KEYWORD)
+            t == T.SOFT_KEYWORD -> if (element.parent?.language?.isKindOf(TsLanguage) != false) holder.color(
+                element,
+                TsColors.KEYWORD,
+            )
             t in DECLARATION_COLORS -> {
                 val color = DECLARATION_COLORS.getValue(t)
-                holder.color((element as TsNamedDecl).nameIdentifier, color)
+                holder.color(
+                    (element as TsNamedDecl).nameIdentifier,
+                    color,
+                )
             }
             t == E.DECORATOR -> holder.color(element, TsColors.DECORATOR)
-            t == E.JSX_ATTRIBUTE -> holder.color(element.firstChild, TsColors.JSX_ATTRIBUTE)
+            t == E.JSX_ATTRIBUTE -> holder.color(
+                element.firstChild,
+                TsColors.JSX_ATTRIBUTE,
+            )
             element is TsReferenceExpr -> reference(element, holder)
         }
     }
 
-    /** The interfaces [file] declares (not those it imports: no resolve), but a name also declared as a class stays a class. */
+    /**
+     * The interfaces [file] declares (not those it imports: no resolve), but a name also declared as a class stays a
+     * class.
+     */
     private fun interfaces(file: PsiFile): Set<String> {
         return CachedValuesManager.getCachedValue(
             file,
@@ -136,12 +155,17 @@ class TsHighlightingAnnotator : Annotator {
                 .filter { it.node.elementType == E.CLASS_DECLARATION }
                 .mapNotNull { it.name }
                 .toSet()
-            val interfaces = declared.filter { it.node.elementType == E.INTERFACE_DECLARATION }.mapNotNull { it.name }.toSet() - classes
+            val interfaces = declared
+                .filter { it.node.elementType == E.INTERFACE_DECLARATION }
+                .mapNotNull { it.name }
+                .toSet() - classes
             CachedValueProvider.Result.create(interfaces, file)
         }
     }
 
-    /** [name] is a type parameter of a declaration around [ref] (`class Box<T>`, `function f<T>`, `type Pair<A, B>`). */
+    /**
+     * [name] is a type parameter of a declaration around [ref] (`class Box<T>`, `function f<T>`, `type Pair<A, B>`).
+     */
     private fun isTypeParameter(
         ref: PsiElement,
         name: String,
@@ -168,7 +192,10 @@ class TsHighlightingAnnotator : Annotator {
                 holder.color(ref.nameElement, TsColors.CLASS)
             }
             parent == E.JSX_ELEMENT -> holder.color(ref.nameElement, TsColors.JSX_TAG)
-            parent == E.CALL_EXPRESSION && ref.parent.firstChild == ref -> holder.color(ref.nameElement, TsColors.FUNCTION_CALL)
+            parent == E.CALL_EXPRESSION && ref.parent.firstChild == ref -> holder.color(
+                ref.nameElement,
+                TsColors.FUNCTION_CALL,
+            )
             parent == E.NEW_EXPRESSION -> holder.color(ref.nameElement, TsColors.CLASS)
         }
     }
@@ -182,7 +209,9 @@ class TsRefactoringSupportProvider : LiteRefactoringSupport(
 class TsSyntaxHighlighter(
     private val jsx: Boolean,
 ) : SyntaxHighlighterBase() {
-    override fun getHighlightingLexer(): Lexer = TsLexer(jsx)
+    override fun getHighlightingLexer(): Lexer {
+        return TsLexer(jsx)
+    }
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
         val color = when (t) {

@@ -8,16 +8,21 @@ import org.junit.runners.JUnit4
 /** Colors and editor helpers (comments, rainbow brackets). */
 @RunWith(JUnit4::class)
 class DartHighlightingTest : DartTestCase() {
-    /** Without resolve: a name written like a type is one (a constructor call, a static access); a member after a dot is a field. */
+    /**
+     * Without resolve: a name written like a type is one (a constructor call, a static access); a member after a dot is
+     * a field.
+     */
     @Test
     fun `a widget is colored by kind`() {
         assertEquals(
             "import:KEYWORD as:KEYWORD Mode:CLASS off:CONSTANT on:CONSTANT Badge:CLASS T:CLASS StatelessWidget:TYPE "
-            + "static:KEYWORD int:TYPE max:FIELD String:TYPE label:FIELD Badge:FUNCTION_DECL required:KEYWORD String:TYPE "
+            + "static:KEYWORD int:TYPE max:FIELD String:TYPE label:FIELD Badge:FUNCTION_DECL required:KEYWORD "
+            + "String:TYPE "
             + "get:KEYWORD title:FUNCTION_DECL toUpperCase:FUNCTION_CALL @:ANNOTATION override:ANNOTATION Widget:TYPE "
             + "build:FUNCTION_DECL BuildContext:TYPE context:PARAMETER Padding:TYPE padding:PARAMETER EdgeInsets:TYPE "
             + "all:FUNCTION_CALL child:PARAMETER Text:TYPE style:PARAMETER TextStyle:TYPE color:PARAMETER Colors:TYPE "
-            + "blue:FIELD _BadgeState:CLASS main:FUNCTION_DECL Badge:TYPE int:TYPE label:PARAMETER print:FUNCTION_CALL "
+            + "blue:FIELD _BadgeState:CLASS main:FUNCTION_DECL Badge:TYPE int:TYPE label:PARAMETER "
+            + "print:FUNCTION_CALL "
             + "title:FIELD length:FIELD Mode:TYPE on:FIELD runApp:FUNCTION_CALL MaterialApp:TYPE home:PARAMETER "
             + "size:PARAMETER",
             annotated(
@@ -61,18 +66,18 @@ class DartHighlightingTest : DartTestCase() {
             .toSet()
         assertTrue(
             keys.toString(),
-            keys.containsAll(
-                listOf(
-                    DartColors.CLASS,
-                    DartColors.FIELD,
-                    DartColors.FUNCTION_DECL,
-                    DartColors.PARAMETER,
-                    DartColors.FUNCTION_CALL,
-                    DartColors.TYPE,
-                ),
-            ),
+            keys.containsAll(listOf(
+                DartColors.CLASS,
+                DartColors.FIELD,
+                DartColors.FUNCTION_DECL,
+                DartColors.PARAMETER,
+                DartColors.FUNCTION_CALL,
+                DartColors.TYPE,
+            )),
         )
     }
 
-    private fun annotated(code: String) = myFixture.annotated("a.dart", code, "DART_")
+    private fun annotated(code: String): String {
+        return myFixture.annotated("a.dart", code, "DART_")
+    }
 }

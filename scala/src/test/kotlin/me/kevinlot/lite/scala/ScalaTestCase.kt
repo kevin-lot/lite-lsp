@@ -3,6 +3,7 @@ package me.kevinlot.lite.scala
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import me.kevinlot.lite.core.LexedToken
 import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.core.TestFile
@@ -11,15 +12,25 @@ import me.kevinlot.lite.core.parses
 
 /** What the tests of the module share: how they read their files, resolve and parse. */
 abstract class ScalaTestCase : BasePlatformTestCase() {
-    protected val resolve
-        get() = MarkedResolve(myFixture, parses = true, single = true)
+    protected val resolve: MarkedResolve
+        get() {
+            return MarkedResolve(myFixture, parses = true, single = true)
+        }
 
-    protected fun check(vararg files: TestFile) = resolve.check(*files)
+    protected fun check(vararg files: TestFile) {
+        resolve.check(*files)
+    }
 
     /** Names declared by the file, in source order. */
-    protected fun declared(file: PsiFile): List<String?> = PsiTreeUtil.findChildrenOfType(file, ScalaNamed::class.java).map { it.name }
+    protected fun declared(file: PsiFile): List<String?> {
+        return PsiTreeUtil
+            .findChildrenOfType(file, ScalaNamed::class.java)
+            .map { it.name }
+    }
 
-    protected fun firstError(file: PsiFile) = LiteCorpus.firstError(file)
+    protected fun firstError(file: PsiFile): String? {
+        return LiteCorpus.firstError(file)
+    }
 
     protected fun lex(text: String): String {
         return tokens(text)
@@ -48,16 +59,24 @@ abstract class ScalaTestCase : BasePlatformTestCase() {
             }
     }
 
-    protected fun one(code: String) = check(TestFile("Main.scala", code))
+    protected fun one(code: String) {
+        check(TestFile("Main.scala", code))
+    }
 
     @IgnorableReturnValue
-    protected fun parses(code: String): PsiFile = parses("Main.scala", code)
+    protected fun parses(code: String): PsiFile {
+        return parses("Main.scala", code)
+    }
 
     @IgnorableReturnValue
     protected fun parses(
         name: String,
         code: String,
-    ) = myFixture.parses(name, code)
+    ): PsiFile {
+        return myFixture.parses(name, code)
+    }
 
-    protected fun tokens(text: String) = lex(ScalaLexer(), text)
+    protected fun tokens(text: String): List<LexedToken> {
+        return lex(ScalaLexer(), text)
+    }
 }

@@ -5,7 +5,10 @@ import me.kevinlot.lite.core.BuildManifests
 import me.kevinlot.lite.core.ModuleRoots
 import me.kevinlot.lite.core.dirs
 
-/** The roots of a Dart package (`pubspec.yaml`): `lib/` and `bin/` its code, `test/` and `integration_test/`, its caches out. */
+/**
+ * The roots of a Dart package (`pubspec.yaml`): `lib/` and `bin/` its code, `test/` and `integration_test/`, its caches
+ * out.
+ */
 class PubManifests : BuildManifests() {
     override val manifests = setOf("pubspec.yaml")
 

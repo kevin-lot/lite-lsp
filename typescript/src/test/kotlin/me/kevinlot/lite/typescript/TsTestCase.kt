@@ -30,8 +30,10 @@ abstract class TsTestCase : BasePlatformTestCase() {
         """
         .trimIndent()
 
-    protected val resolve
-        get() = MarkedResolve(myFixture, parses = true)
+    protected val resolve: MarkedResolve
+        get() {
+            return MarkedResolve(myFixture, parses = true)
+        }
 
     override fun tearDown() {
         try {
@@ -43,9 +45,13 @@ abstract class TsTestCase : BasePlatformTestCase() {
         }
     }
 
-    protected fun check(vararg files: TestFile) = resolve.check(*files)
+    protected fun check(vararg files: TestFile) {
+        resolve.check(*files)
+    }
 
-    protected fun one(code: String) = check(TestFile("main.ts", code))
+    protected fun one(code: String) {
+        check(TestFile("main.ts", code))
+    }
 
     protected fun parses(
         name: String,
@@ -54,5 +60,7 @@ abstract class TsTestCase : BasePlatformTestCase() {
         myFixture.parses(name, code)
     }
 
-    protected fun unresolved(code: String) = resolve.none(TestFile("main.ts", code))
+    protected fun unresolved(code: String) {
+        resolve.none(TestFile("main.ts", code))
+    }
 }

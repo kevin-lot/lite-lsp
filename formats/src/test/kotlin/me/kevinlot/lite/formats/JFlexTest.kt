@@ -10,7 +10,8 @@ import org.junit.runners.JUnit4
 class JFlexTest : FmtTestCase() {
     private val quotes = (
         "%%\n%state STRING\nQUOTE = \\\"\n%%\n"
-        + "<YYINITIAL> . { char c = yycharat(0); if (c == '\"') yybegin(STRING); if (c == '\\'' || c == '\\\\') return T.BAD; }\n"
+        + "<YYINITIAL> . { char c = yycharat(0); if (c == '\"') yybegin(STRING); if (c == '\\'' || c == '\\\\') "
+        + "return T.BAD; }\n"
         + "<STRING> {QUOTE} { yybegin(YYINITIAL); }\n"
     )
 
@@ -32,16 +33,44 @@ class JFlexTest : FmtTestCase() {
     }
 
     @Test
-    fun `macro after char literals`() = check(TestFile("L.flex", mark(quotes, "|QUOTE =", "{^QUOTE}")))
+    fun `macro after char literals`() {
+        check(TestFile(
+            "L.flex",
+            mark(quotes, "|QUOTE =", "{^QUOTE}"),
+        ))
+    }
 
     @Test
-    fun `macro inside a character class`() = check(TestFile("L.flex", mark(classes, "|LETTER =", "ID = [{^LETTER}_]")))
+    fun `macro inside a character class`() {
+        check(TestFile(
+            "L.flex",
+            mark(
+                classes,
+                "|LETTER =",
+                "ID = [{^LETTER}_]",
+            ),
+        ))
+    }
 
     @Test
-    fun `macro use with spaces`() = check(TestFile("L.flex", mark(classes, "|LETTER =", "SPACED = { ^LETTER }")))
+    fun `macro use with spaces`() {
+        check(TestFile(
+            "L.flex",
+            mark(
+                classes,
+                "|LETTER =",
+                "SPACED = { ^LETTER }",
+            ),
+        ))
+    }
 
     @Test
-    fun `macro use with spaces in a rule`() = check(TestFile("L.flex", mark(classes, "|ID =", "{ ^ID } {")))
+    fun `macro use with spaces in a rule`() {
+        check(TestFile(
+            "L.flex",
+            mark(classes, "|ID =", "{ ^ID } {"),
+        ))
+    }
 
     @Test
     fun `macro use with spaces is colored`() {
@@ -56,7 +85,10 @@ class JFlexTest : FmtTestCase() {
     fun `name in a char literal is not a state`() {
         val text = "%%\n%state A\n%%\n. { if (c == 'A') yybegin(A); }\n"
         val file = myFixture.configureByText("L.flex", text)
-        assertEquals(listOf(text.lastIndexOf("A")), Fmt.links(file).refs.map { it.range.startOffset })
+        assertEquals(
+            listOf(text.lastIndexOf("A")),
+            Fmt.links(file).refs.map { it.range.startOffset },
+        )
     }
 
     @Test
@@ -71,7 +103,10 @@ class JFlexTest : FmtTestCase() {
     fun `only macros are names inside a character class`() {
         val file = myFixture.configureByText("L.flex", classes)
         val inClass = classes.indexOf("[{LETTER}\\{")..classes.indexOf("0-9]")
-        assertEquals(1, Fmt.links(file).refs.count { it.range.startOffset in inClass })
+        assertEquals(
+            1,
+            Fmt.links(file).refs.count { it.range.startOffset in inClass },
+        )
     }
 
     @Test
@@ -79,13 +114,30 @@ class JFlexTest : FmtTestCase() {
         myFixture.checkRename(
             "LETTER",
             "ALPHA",
-            TestFile("L.flex", "%%\n<caret>LETTER = [a-z]\nID = [{<ref>LETTER}_]+ { <ref>LETTER }\n%%\n"),
+            TestFile(
+                "L.flex",
+                "%%\n<caret>LETTER = [a-z]\nID = [{<ref>LETTER}_]+ { <ref>LETTER }\n%%\n",
+            ),
         )
     }
 
     @Test
-    fun `second macro inside a character class`() = check(TestFile("L.flex", mark(classes, "|LETTER =", "[{^LETTER}\\{")))
+    fun `second macro inside a character class`() {
+        check(TestFile(
+            "L.flex",
+            mark(classes, "|LETTER =", "[{^LETTER}\\{"),
+        ))
+    }
 
     @Test
-    fun `state after a char literal holding a quote`() = check(TestFile("L.flex", mark(quotes, "%state |STRING", "yybegin(^STRING); if")))
+    fun `state after a char literal holding a quote`() {
+        check(TestFile(
+            "L.flex",
+            mark(
+                quotes,
+                "%state |STRING",
+                "yybegin(^STRING); if",
+            ),
+        ))
+    }
 }

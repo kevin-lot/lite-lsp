@@ -8,7 +8,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 
-/** LITE_FMT_PERF=<file:file>: for each file, the time to highlight it (lexing, injections, annotators) and to resolve its references. */
+/**
+ * LITE_FMT_PERF=<file:file>: for each file, the time to highlight it (lexing, injections, annotators) and to resolve
+ * its references.
+ */
 @RunWith(JUnit4::class)
 class PerfTest : FmtTestCase() {
     @Test
@@ -34,13 +37,19 @@ class PerfTest : FmtTestCase() {
                     psiManager.dropPsiCaches()
                     PsiTreeUtil
                         .findChildrenOfType(myFixture.file, FmtWord::class.java)
-                        .forEach { word -> word.references.forEach { (it as? PsiPolyVariantReference)?.multiResolve(false) } }
+                        .forEach { word ->
+                            word
+                                .references
+                                .forEach { (it as? PsiPolyVariantReference)?.multiResolve(false) }
+                        }
                 }
             }
             val format = (file as FmtFile).format
             val text = file.text
 
-            fun best(action: () -> Unit) = (1..5).minOf { millis(action) }
+            fun best(action: () -> Unit): Long {
+                return (1..5).minOf { millis(action) }
+            }
             val lex = best {
                 val lexer = format.lexer()
                 lexer.start(text)
@@ -50,9 +59,13 @@ class PerfTest : FmtTestCase() {
             val keys = best { val _ = Pointers.yamlKeys(text) }
             val cron = best { words.forEach { val _ = CronPlaces.expression(it) } }
             val scripts = best { words.forEach { val _ = Scripts.code(it) } }
-            println("perf   parts: lexer $lex ms, links $link ms (yaml keys $keys ms), cron places $cron ms, script pieces $scripts ms")
             println(
-                "perf ${source.name} (${source.length() / 1024} KB, ${words.size} words): highlight ${highlight.min()} ms (first "
+                "perf   parts: lexer $lex ms, links $link ms (yaml keys $keys ms), cron places $cron ms, script "
+                + "pieces $scripts ms",
+            )
+            println(
+                "perf ${source.name} (${source.length() / 1024} KB, ${words.size} words): highlight "
+                + "${highlight.min()} ms (first "
                 + "${highlight.first()}), resolve ${resolve.min()} ms (first ${resolve.first()})",
             )
         }

@@ -16,19 +16,32 @@ import org.junit.runners.JUnit4
 @RunWith(JUnit4::class)
 class LiteProcessTest : BasePlatformTestCase() {
     private val java = Path
-        .of(System.getProperty("java.home"), "bin", "java")
+        .of(
+            System.getProperty("java.home"),
+            "bin",
+            "java",
+        )
         .toString()
 
     @Test
     fun `a tool gives its output without the PTY plugin`() {
-        val output = run(GeneralCommandLine(java, "--version"), 30_000)
+        val output = run(
+            GeneralCommandLine(java, "--version"),
+            30_000,
+        )
         assertEquals(0, output.exitCode)
-        assertTrue(output.stdout, output.stdout.isNotBlank())
+        assertTrue(
+            output.stdout,
+            output.stdout.isNotBlank(),
+        )
     }
 
     @Test
     fun `a tool that does not start is a failure`() {
-        assertTrue(runTool(GeneralCommandLine("/no/such/tool"), 1_000) is Outcome.Err)
+        assertTrue(runTool(
+            GeneralCommandLine("/no/such/tool"),
+            1_000,
+        ) is Outcome.Err)
     }
 
     @Test
@@ -38,19 +51,32 @@ class LiteProcessTest : BasePlatformTestCase() {
             .resolve("Slow.java")
             .apply { writeText("void main() throws Exception { Thread.sleep(60_000); }") }
         val start = System.nanoTime()
-        val output = run(GeneralCommandLine(java, source.path), 1_000)
+        val output = run(
+            GeneralCommandLine(java, source.path),
+            1_000,
+        )
         assertTrue(output.isTimeout)
-        assertTrue("stopped too late", System.nanoTime() - start < 20_000_000_000)
+        assertTrue(
+            "stopped too late",
+            System.nanoTime() - start < 20_000_000_000,
+        )
     }
 
     override fun setUp() {
         super.setUp()
         // the PTY plugin is off: the platform has no such service, and each use of it fails
         val type = LocalProcessService::class.java
-        val missing = Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, method, _ -> error("no service: ${method.name}") }
+        val missing = Proxy.newProxyInstance(
+            type.classLoader,
+            arrayOf(type),
+        ) { _, method, _ -> error("no service: ${method.name}") }
         ApplicationManager
             .getApplication()
-            .replaceService(type, missing as LocalProcessService, testRootDisposable)
+            .replaceService(
+                type,
+                missing as LocalProcessService,
+                testRootDisposable,
+            )
     }
 
     private fun run(

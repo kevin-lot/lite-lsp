@@ -12,14 +12,24 @@ import org.junit.runners.JUnit4
 class LuaFindUsagesTest : LuaTestCase() {
     @Test
     fun `find usages of a field`() {
-        myFixture.addFileToProject("a.lua", "local u = require('util')\nu.trim('a')\nu.trim('b')\n")
+        myFixture.addFileToProject(
+            "a.lua",
+            "local u = require('util')\nu.trim('a')\nu.trim('b')\n",
+        )
         val util = myFixture.addFileToProject(
             "util.lua",
-            "local M = {}\nfunction M.trim(s) return s end\nlocal function other() return M.trim('c') end\nreturn M\n",
+            "local M = {}\nfunction M.trim(s) return s end\nlocal function other() return M.trim('c') end\nreturn "
+            + "M\n",
         )
         val def = PsiTreeUtil
             .findChildrenOfType(util, LuaIndexExpr::class.java)
             .first { it.isDefinitionSite }
-        assertEquals(3, ReferencesSearch.search(def, GlobalSearchScope.projectScope(project)).findAll().size)
+        assertEquals(
+            3,
+            ReferencesSearch.search(
+                def,
+                GlobalSearchScope.projectScope(project),
+            ).findAll().size,
+        )
     }
 }

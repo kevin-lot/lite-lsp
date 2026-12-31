@@ -37,8 +37,8 @@ object KtNames {
     )
 
     /**
-     * The property that Kotlin reads for a Java accessor: `getName` and `setName` -> `name`, `isOpen` -> `isOpen`. The capitals at the
-     * start are one word: `getURL` -> `url`, `getURLPath` -> `urlPath`.
+     * The property that Kotlin reads for a Java accessor: `getName` and `setName` -> `name`, `isOpen` -> `isOpen`. The
+     * capitals at the start are one word: `getURL` -> `url`, `getURLPath` -> `urlPath`.
      */
     fun propertyOf(accessor: String): String? {
         val match = ACCESSOR.matchEntire(accessor) ?: return null
@@ -47,7 +47,9 @@ object KtNames {
     }
 
     /** [name] as the code writes it. */
-    fun written(name: String): String = if (name in KEYWORDS) "`$name`" else name
+    fun written(name: String): String {
+        return if (name in KEYWORDS) "`$name`" else name
+    }
 
     /** The last capital of the first word starts the next one, unless it is alone or ends [name]. */
     private fun decapitalized(name: String): String {

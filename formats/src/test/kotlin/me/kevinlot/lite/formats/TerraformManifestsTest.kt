@@ -15,7 +15,10 @@ class TerraformManifestsTest : BasePlatformTestCase() {
             .addFileToProject("infra/main.tf", "terraform {}\n")
             .virtualFile
         myFixture.addFileToProject("infra/.terraform/providers/x", "")
-        assertEquals(listOf("EXCLUDED .terraform"), TerraformManifests().rootsBelow(manifest))
+        assertEquals(
+            listOf("EXCLUDED .terraform"),
+            TerraformManifests().rootsBelow(manifest),
+        )
         assertTrue(
             TerraformManifests().isManifest("variables.tf")
             && TerraformManifests().isManifest("terragrunt.hcl")

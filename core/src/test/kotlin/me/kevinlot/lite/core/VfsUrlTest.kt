@@ -13,13 +13,21 @@ class VfsUrlTest {
         val folder = VfsUrl("file:///src/lib")
         assertTrue(folder.contains(folder.child("a.rs")))
         assertFalse(folder.contains(folder))
-        assertFalse("a folder beside it", folder.contains(VfsUrl("file:///src/library/a.rs")))
+        assertFalse(
+            "a folder beside it",
+            folder.contains(VfsUrl("file:///src/library/a.rs")),
+        )
     }
 
     @Test
     fun `a path is not an address`() {
         assertNull(VfsUrl.parseOrNull("/src/lib.rs"))
-        assertThrows(IllegalArgumentException::class.java) { val _ = VfsUrl("/src/lib.rs") }
-        assertEquals(VfsUrl("temp:///src"), VfsUrl.parseOrNull("temp:///src"))
+        assertThrows(
+            IllegalArgumentException::class.java,
+        ) { val _ = VfsUrl("/src/lib.rs") }
+        assertEquals(
+            VfsUrl("temp:///src"),
+            VfsUrl.parseOrNull("temp:///src"),
+        )
     }
 }

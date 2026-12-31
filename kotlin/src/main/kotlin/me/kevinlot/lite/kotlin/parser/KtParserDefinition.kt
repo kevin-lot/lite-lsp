@@ -34,7 +34,13 @@ object KtFileElementType : IFileElementType(
     ): ASTNode? {
         val builder = PsiBuilderFactory
             .getInstance()
-            .createBuilder(psi.project, chameleon, KtLexer(), language, chameleon.chars)
+            .createBuilder(
+                psi.project,
+                chameleon,
+                KtLexer(),
+                language,
+                chameleon.chars,
+            )
         val isScript = psi.containingFile?.name?.endsWith(".kts") == true
         return KtParser(isScript)
             .parse(this, builder)

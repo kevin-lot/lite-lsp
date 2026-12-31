@@ -13,8 +13,8 @@ class TsTokenType(
 )
 
 /**
- * Tokens. Contextual words (`type`, `as`…) are [IDENTIFIER]; the parser makes them [SOFT_KEYWORD] where they are keywords. `>` is always
- * one token, so generics close with `>>`: the parser glues `>>`, `>=`… back.
+ * Tokens. Contextual words (`type`, `as`…) are [IDENTIFIER]; the parser makes them [SOFT_KEYWORD] where they are
+ * keywords. `>` is always one token, so generics close with `>>`: the parser glues `>>`, `>=`… back.
  */
 object TsTokens {
     val IDENTIFIER = TsTokenType("IDENTIFIER")
@@ -119,7 +119,13 @@ object TsTokens {
 
     val COMMENTS = TokenSet.create(LINE_COMMENT, BLOCK_COMMENT, DOC_COMMENT)
     val WHITESPACES = TokenSet.create(TokenType.WHITE_SPACE)
-    val STRINGS = TokenSet.create(STRING, TEMPLATE_FULL, TEMPLATE_HEAD, TEMPLATE_MIDDLE, TEMPLATE_TAIL)
+    val STRINGS = TokenSet.create(
+        STRING,
+        TEMPLATE_FULL,
+        TEMPLATE_HEAD,
+        TEMPLATE_MIDDLE,
+        TEMPLATE_TAIL,
+    )
     val OPERATORS = TokenSet.create(
         LT,
         GT,
@@ -143,7 +149,12 @@ object TsTokens {
     )
 
     /** Names usable after `.` and as property keys (keywords included). */
-    val NAME_LIKE: TokenSet = TokenSet.orSet(TokenSet.create(IDENTIFIER, SOFT_KEYWORD), KEYWORD_SET)
+    val NAME_LIKE: TokenSet = TokenSet.orSet(
+        TokenSet.create(IDENTIFIER, SOFT_KEYWORD),
+        KEYWORD_SET,
+    )
 
-    fun kw(text: String): TsTokenType = KEYWORDS.getValue(text)
+    fun kw(text: String): TsTokenType {
+        return KEYWORDS.getValue(text)
+    }
 }

@@ -24,7 +24,14 @@ class PubManifestsTest : BasePlatformTestCase() {
         )
             .forEach { myFixture.addFileToProject("app/$it", "") }
         assertEquals(
-            listOf("EXCLUDED .dart_tool", "EXCLUDED build", "SOURCE bin", "SOURCE lib", "TEST integration_test", "TEST test"),
+            listOf(
+                "EXCLUDED .dart_tool",
+                "EXCLUDED build",
+                "SOURCE bin",
+                "SOURCE lib",
+                "TEST integration_test",
+                "TEST test",
+            ),
             PubManifests().rootsBelow(manifest),
         )
     }

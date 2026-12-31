@@ -73,8 +73,8 @@ data class PlannedRoot(
 )
 
 /**
- * Adds to the modules of a project the roots its manifests give that they lack, as the import of a build tool does, without one. A root is
- * only ever added: one marked by hand, by an earlier import or orphaned stays as it is.
+ * Adds to the modules of a project the roots its manifests give that they lack, as the import of a build tool does,
+ * without one. A root is only ever added: one marked by hand, by an earlier import or orphaned stays as it is.
  */
 object LiteModuleRoots {
     /** Folders whose manifests are not the project's own: dependencies, build outputs, caches. */
@@ -95,13 +95,16 @@ object LiteModuleRoots {
         ".gradle",
     )
 
-    private val PACKAGE = Regex("""^[ \t]*package\s+([\w.]+)""", RegexOption.MULTILINE)
+    private val PACKAGE = Regex(
+        """^[ \t]*package\s+([\w.]+)""",
+        RegexOption.MULTILINE,
+    )
 
     private val JVM_SOURCES = setOf("java", "kt", "groovy", "scala")
 
     /**
-     * The package roots below [dir] (code a build generated, `build/generated/…`): the folder each source file's `package` declaration
-     * starts from, as the IDE's own detection of source roots does.
+     * The package roots below [dir] (code a build generated, `build/generated/…`): the folder each source file's
+     * `package` declaration starts from, as the IDE's own detection of source roots does.
      */
     fun packageRoots(
         dir: VirtualFile,
@@ -142,13 +145,16 @@ object LiteModuleRoots {
             .sortedBy { it.path }
             .flatMap { rule.rootsOf(it).all() }
             .distinct()
-            .filter { (dir, kind) -> !index.isExcluded(dir) && (kind == RootKind.EXCLUDED || index.getSourceRootForFile(dir) != dir) }
+            .filter { (dir, kind) -> !index.isExcluded(dir) && (
+                kind == RootKind.EXCLUDED
+                || index.getSourceRootForFile(dir) != dir
+            ) }
             .mapNotNull { root -> index.getModuleForFile(root.dir)?.let { PlannedRoot(it, root) } }
     }
 
     /**
-     * The source sets of a JVM build at [dir] (Gradle, Maven, sbt), `src/<set>/<language>`: `src/main/kotlin`, `src/test/java`,
-     * `src/integrationTest/java`, `src/upstream/java`; a set named `test…` or `…Test` holds tests.
+     * The source sets of a JVM build at [dir] (Gradle, Maven, sbt), `src/<set>/<language>`: `src/main/kotlin`,
+     * `src/test/java`, `src/integrationTest/java`, `src/upstream/java`; a set named `test…` or `…Test` holds tests.
      */
     fun sourceSets(
         dir: VirtualFile,
@@ -161,9 +167,13 @@ object LiteModuleRoots {
             .orEmpty()
         val (testSets, mainSets) = sets.partition { it.name.startsWith("test") || it.name.endsWith("Test") }
 
-        fun code(sets: List<VirtualFile>) = sets.flatMap { set -> set.children.filter { it.isDirectory && it.name in languages } }
+        fun code(sets: List<VirtualFile>): List<VirtualFile> {
+            return sets.flatMap { set -> set.children.filter { it.isDirectory && it.name in languages } }
+        }
 
-        fun data(sets: List<VirtualFile>) = sets.mapNotNull { set -> set.findChild("resources")?.takeIf { it.isDirectory } }
+        fun data(sets: List<VirtualFile>): List<VirtualFile> {
+            return sets.mapNotNull { set -> set.findChild("resources")?.takeIf { it.isDirectory } }
+        }
         val sources = code(mainSets)
         val tests = code(testSets)
         val resources = data(mainSets)
@@ -207,7 +217,11 @@ object LiteModuleRoots {
                 val generated = JpsJavaExtensionService
                     .getInstance()
                     .createSourceRootProperties("", true)
-                entry.addSourceFolder(dir, JavaSourceRootType.SOURCE, generated)
+                entry.addSourceFolder(
+                    dir,
+                    JavaSourceRootType.SOURCE,
+                    generated,
+                )
             }
             RootKind.RESOURCE -> entry.addSourceFolder(dir, JavaResourceRootType.RESOURCE)
             RootKind.SOURCE -> entry.addSourceFolder(dir, false)
@@ -227,7 +241,9 @@ object LiteModuleRoots {
                         .contentEntries
                         .firstOrNull { e -> e.file?.let { VfsUtilCore.isAncestor(it, dir, false) } == true }
                         ?: continue
-                    if (entry.sourceFolders.any { it.url == dir.url } || entry.excludeFolderUrls.contains(dir.url)) continue
+                    val isMarked = entry.sourceFolders.any { it.url == dir.url }
+                        || entry.excludeFolderUrls.contains(dir.url)
+                    if (isMarked) continue
                     add(entry, dir, kind)
                 }
             }
@@ -283,6 +299,12 @@ private fun VirtualFile.at(path: String): VirtualFile? {
 }
 
 /** The folders at [paths] below this one, those that exist. */
-fun VirtualFile.dirs(vararg paths: String): List<VirtualFile> = dirs(paths.asList())
+fun VirtualFile.dirs(vararg paths: String): List<VirtualFile> {
+    return dirs(paths.asList())
+}
 
-fun VirtualFile.dirs(paths: Iterable<String>): List<VirtualFile> = paths.mapNotNull { at(it)?.takeIf { dir -> dir.isDirectory } }.distinct()
+fun VirtualFile.dirs(paths: Iterable<String>): List<VirtualFile> {
+    return paths
+        .mapNotNull { at(it)?.takeIf { dir -> dir.isDirectory } }
+        .distinct()
+}

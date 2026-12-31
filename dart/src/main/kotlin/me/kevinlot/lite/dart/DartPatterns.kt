@@ -8,7 +8,10 @@ import me.kevinlot.lite.dart.DartTokens as T
 
 /** Records and patterns: the fields of a record, and the type of the value a pattern is matched against. */
 object DartPatterns {
-    /** The type of the value [pattern] is matched against: the value of the declaration, loop, `switch` or `case` it is in. */
+    /**
+     * The type of the value [pattern] is matched against: the value of the declaration, loop, `switch` or `case` it is
+     * in.
+     */
     fun matched(pattern: PsiElement): DartType? {
         val holder = pattern.parent ?: return null
         return when (holder.elementType) {
@@ -62,7 +65,10 @@ object DartPatterns {
             .firstOrNull { it?.text == name }
     }
 
-    /** What [field] of a record or object pattern reads: `n: var x` and `:n` read `n`, a bare `var x` the next positional field. */
+    /**
+     * What [field] of a record or object pattern reads: `n: var x` and `:n` read `n`, a bare `var x` the next
+     * positional field.
+     */
     fun target(field: PsiElement): DartMember? {
         val container = field.parent ?: return null
         val named = field.child(T.COLON) != null
@@ -76,11 +82,15 @@ object DartPatterns {
             return objectType(container)?.let { type -> DartResolver.members(type, name ?: return null).firstOrNull() }
         }
         val record = matched(container)?.takeIf { container.isA(E.RECORD_PATTERN) } ?: return null
-        val key = name ?: "$${container.childrenOf(E.PATTERN_FIELD).filter { it.child(T.COLON) == null }.indexOf(field) + 1}"
+        val key = name
+            ?: "$${container.childrenOf(E.PATTERN_FIELD).filter { it.child(T.COLON) == null }.indexOf(field) + 1}"
         return recordField(record, key)?.let { DartMember(it, record) }
     }
 
-    /** `Circle(:radius)` matched against a `Shape`: a `Circle`, with the type arguments the value gives when it is one already. */
+    /**
+     * `Circle(:radius)` matched against a `Shape`: a `Circle`, with the type arguments the value gives when it is one
+     * already.
+     */
     private fun objectType(pattern: PsiElement): DartType? {
         val named = DartResolver
             .resolveFirst(pattern.firstChild)
@@ -88,6 +98,12 @@ object DartPatterns {
         val declaration = named?.takeIf { it.elementType in DartResolver.CLASSES } ?: return null
         return matched(pattern)
             ?.let { DartTypes.asInstanceOf(it, declaration) }
-            ?: DartType(declaration, DartTypes.arguments(pattern.child(E.TYPE_ARGUMENTS), emptyMap()))
+            ?: DartType(
+                declaration,
+                DartTypes.arguments(
+                    pattern.child(E.TYPE_ARGUMENTS),
+                    emptyMap(),
+                ),
+            )
     }
 }

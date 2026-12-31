@@ -6,15 +6,18 @@ import com.intellij.psi.PsiFileFactory
 import java.lang.management.ManagementFactory
 import org.junit.Assert.assertTrue
 
-/** A hostile [text] that grows, such as a number of levels: the work on it must take a time that grows as its size, up to [size]. */
+/**
+ * A hostile [text] that grows, such as a number of levels: the work on it must take a time that grows as its size, up
+ * to [size].
+ */
 class LinearTime(
     private val size: Int,
     private val from: Int = size / 4,
     private val text: (Int) -> String,
 ) {
     /**
-     * Fails when [time], in ms, grows faster than the size. A ratio, not a limit in ms: a slow machine slows both times.
-     * A square from a quarter of the size takes 16 times more, far from the limit of 6.
+     * Fails when [time], in ms, grows faster than the size. A ratio, not a limit in ms: a slow machine slows both
+     * times. A square from a quarter of the size takes 16 times more, far from the limit of 6.
      */
     fun check(time: (String) -> Long) {
         val small = text(from)
@@ -23,7 +26,8 @@ class LinearTime(
         val largeTime = (1..3).minOf { time(large) }
         val limit = 1.5 * size / from * smallTime + 100
         assertTrue(
-            "'${large.take(20)}': $smallTime ms for ${small.length} characters, then $largeTime ms for ${large.length}",
+            "'${large.take(20)}': $smallTime ms for ${small.length} characters, then $largeTime ms for "
+            + "${large.length}",
             largeTime < limit,
         )
     }

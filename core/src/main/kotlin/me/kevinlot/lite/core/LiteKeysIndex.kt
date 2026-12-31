@@ -17,8 +17,8 @@ import com.intellij.util.io.KeyDescriptor
 import com.intellij.util.io.VoidDataExternalizer
 
 /**
- * "Key -> files" index for one language: values are not stored, matching files are re-read (and their PSI cached) on query. Enough for
- * names, packages and impl/extension lookups.
+ * "Key -> files" index for one language: values are not stored, matching files are re-read (and their PSI cached) on
+ * query. Enough for names, packages and impl/extension lookups.
  */
 abstract class LiteKeysIndex<F : PsiFile>(
     private val fileType: LanguageFileType,
@@ -26,25 +26,45 @@ abstract class LiteKeysIndex<F : PsiFile>(
 ) : FileBasedIndexExtension<String, Void>() {
     abstract fun keys(file: F): Collection<String>
 
-    override fun dependsOnFileContent() = true
+    override fun dependsOnFileContent(): Boolean {
+        return true
+    }
 
     fun files(
         project: Project,
         key: String,
         scope: GlobalSearchScope = GlobalSearchScope.allScope(project),
-    ): Collection<VirtualFile> = FileBasedIndex.getInstance().getContainingFiles(name, key, scope)
-
-    override fun getIndexer(): DataIndexer<String, Void, FileContent> {
-        return DataIndexer { input -> ObjectUtils.tryCast(input.psiFile, fileClass)?.let(::keys).orEmpty().associateWith { null } }
+    ): Collection<VirtualFile> {
+        return FileBasedIndex
+            .getInstance()
+            .getContainingFiles(name, key, scope)
     }
 
-    override fun getInputFilter() = DefaultFileTypeSpecificInputFilter(fileType)
+    override fun getIndexer(): DataIndexer<String, Void, FileContent> {
+        return DataIndexer { input ->
+            ObjectUtils
+                .tryCast(input.psiFile, fileClass)
+                ?.let(::keys)
+                .orEmpty()
+                .associateWith { null }
+        }
+    }
 
-    override fun getKeyDescriptor(): KeyDescriptor<String> = EnumeratorStringDescriptor.INSTANCE
+    override fun getInputFilter(): DefaultFileTypeSpecificInputFilter {
+        return DefaultFileTypeSpecificInputFilter(fileType)
+    }
 
-    override fun getValueExternalizer() = VoidDataExternalizer.INSTANCE
+    override fun getKeyDescriptor(): KeyDescriptor<String> {
+        return EnumeratorStringDescriptor.INSTANCE
+    }
 
-    override fun getVersion() = 1
+    override fun getValueExternalizer(): VoidDataExternalizer {
+        return VoidDataExternalizer.INSTANCE
+    }
+
+    override fun getVersion(): Int {
+        return 1
+    }
 
     /** The files that have [key], read as PSI, in path order: the index gives them in no stable order. */
     fun psiFiles(

@@ -26,7 +26,13 @@ class PyCorpusTest : PyTestCase() {
         val files = LiteCorpus.files(
             dirs,
             maxBytes = Long.MAX_VALUE,
-            skipped = setOf("test", "tests", "__pycache__", "site-packages", "lib2to3"),
+            skipped = setOf(
+                "test",
+                "tests",
+                "__pycache__",
+                "site-packages",
+                "lib2to3",
+            ),
         ) { it.extension == "py" }
         val report = CorpusReport("python corpus")
         files.forEach { report.file(LiteCorpus.psi(project, it) ?: return@forEach) }
@@ -42,21 +48,35 @@ class PyCorpusTest : PyTestCase() {
             ?.let(::File)
             ?: return
         val stdlib = System.getenv("LITE_PYTHON_STDLIB")
-        VfsRootAccess.allowRootAccess(testRootDisposable, dir.path, *listOfNotNull(stdlib).toTypedArray())
+        VfsRootAccess.allowRootAccess(
+            testRootDisposable,
+            dir.path,
+            *listOfNotNull(stdlib).toTypedArray(),
+        )
         val files = dir
             .walkTopDown()
             .filter { it.extension == "py" || it.name == "pyproject.toml" }
             .toList()
-        val added = files.map { myFixture.addFileToProject("proj/" + it.relativeTo(dir).path, it.readText()) }
+        val added = files.map { myFixture.addFileToProject(
+            "proj/" + it.relativeTo(dir).path,
+            it.readText(),
+        ) }
         PyEnvironments
             .getInstance(project)
-            .setForTests(PyProjectEnv(ProjectRoot("/src/proj"), listOfNotNull(stdlib?.let(::LibraryRoot))))
+            .setForTests(PyProjectEnv(
+                ProjectRoot("/src/proj"),
+                listOfNotNull(stdlib?.let(::LibraryRoot)),
+            ))
         val report = CorpusReport("python project")
         val sources = added.filterIsInstance<PyFile>()
         sources.forEach { report.file(it) }
         sources
             .flatMap { PsiTreeUtil.findChildrenOfType(it, PyReferenceExpr::class.java) }
-            .forEach { report.name(it, it.reference?.resolve() != null, text = it.referencedName.orEmpty()) }
+            .forEach { report.name(
+                it,
+                it.reference?.resolve() != null,
+                text = it.referencedName.orEmpty(),
+            ) }
         report.check()
     }
 }

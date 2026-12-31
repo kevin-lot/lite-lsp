@@ -75,15 +75,22 @@ abstract class Format(
         TokenSet.create(*types)
     }
 
-    val fileElementType: IFileElementType by lazy { IFileElementType("LITE_${id.value.uppercase()}_FILE", language) }
+    val fileElementType: IFileElementType by lazy { IFileElementType(
+        "LITE_${id.value.uppercase()}_FILE",
+        language,
+    ) }
     val wordType: IElementType by lazy { FmtElementType("NAME", language) }
 
     abstract val rules: List<Rule>
 
     /** A per-file lexer setup (e.g. the CSV delimiter guessed from the first line). */
-    open fun lexer(): FmtLexer = FmtLexer(this)
+    open fun lexer(): FmtLexer {
+        return FmtLexer(this)
+    }
 
-    fun token(c: Cat) = tokens.getValue(c)
+    fun token(c: Cat): IElementType {
+        return tokens.getValue(c)
+    }
 }
 
 /** Finds names in a file's text; files sharing names (includes, a Terraform folder) are its [scope]. */
@@ -97,7 +104,9 @@ abstract class Linker {
     open fun resolve(
         file: PsiFile,
         ref: Ref,
-    ): List<PsiElement>? = null
+    ): List<PsiElement>? {
+        return null
+    }
 
     /** Relative to the file's folder by default. */
     open fun resolvePath(
@@ -105,7 +114,13 @@ abstract class Linker {
         path: LinkPath,
     ): PsiFileSystemItem? {
         val dir = file.originalFile.virtualFile?.parent ?: return null
-        val found = if (path.value.startsWith("/")) dir.fileSystem.findFileByPath(path.value) else dir.findFileByRelativePath(path.value)
+        val found = if (path.value.startsWith("/")) {
+            dir
+                .fileSystem
+                .findFileByPath(path.value)
+        } else {
+            dir.findFileByRelativePath(path.value)
+        }
         val vf = found ?: return null
         return PsiManager
             .getInstance(file.project)
@@ -120,10 +135,17 @@ abstract class Linker {
     open fun writtenName(
         old: LinkPath,
         newName: String,
-    ): String = newName
+    ): String {
+        return newName
+    }
 
     /** The files that the paths of [file] name. */
-    protected fun included(file: PsiFile): List<PsiFile> = Fmt.links(file).paths.mapNotNull { resolvePath(file, it.path) as? PsiFile }
+    protected fun included(file: PsiFile): List<PsiFile> {
+        return Fmt
+            .links(file)
+            .paths
+            .mapNotNull { resolvePath(file, it.path) as? PsiFile }
+    }
 }
 
 /** What a token is, for coloring (and whether it may hold a name). */
@@ -196,13 +218,21 @@ class Links(
     private val pathsByOffset by lazy { ByOffset(paths) { it.range } }
     private val refsByOffset by lazy { ByOffset(refs) { it.range } }
 
-    fun declared(key: LinkKey): List<Decl> = declsByKey[key].orEmpty()
+    fun declared(key: LinkKey): List<Decl> {
+        return declsByKey[key].orEmpty()
+    }
 
-    fun declsIn(range: TextRange): List<Decl> = declsByOffset.within(range)
+    fun declsIn(range: TextRange): List<Decl> {
+        return declsByOffset.within(range)
+    }
 
-    fun pathsIn(range: TextRange): List<PathLink> = pathsByOffset.within(range)
+    fun pathsIn(range: TextRange): List<PathLink> {
+        return pathsByOffset.within(range)
+    }
 
-    fun refsIn(range: TextRange): List<Ref> = refsByOffset.within(range)
+    fun refsIn(range: TextRange): List<Ref> {
+        return refsByOffset.within(range)
+    }
 }
 
 /** A lexing rule: [regex] tried at the current position (only after indentation when [lineStart]). */
@@ -229,7 +259,11 @@ object Fmt {
         files: List<PsiFile>,
         format: Format,
         key: LinkKey,
-    ): List<PsiElement> = files.flatMap { f -> linksAs(f, format).declared(key).mapNotNull(f::elementOf) }.distinct()
+    ): List<PsiElement> {
+        return files
+            .flatMap { f -> linksAs(f, format).declared(key).mapNotNull(f::elementOf) }
+            .distinct()
+    }
 
     fun links(file: PsiFile?): Links {
         val f = file as? FmtFile ?: return NO_LINKS
@@ -237,12 +271,16 @@ object Fmt {
         return cachedLinks(f, linker, LINKS)
     }
 
-    /** The project's files of [format], sorted by path and capped. Cached: a resolve must not list the project again. */
+    /**
+     * The project's files of [format], sorted by path and capped. Cached: a resolve must not list the project again.
+     */
     fun projectFiles(
         project: Project,
         format: Format,
     ): List<VirtualFile> {
-        val key = PROJECT_FILES.computeIfAbsent(format) { Key.create("lite.fmt.files.${it.id}") }
+        val key = PROJECT_FILES.computeIfAbsent(
+            format,
+        ) { Key.create("lite.fmt.files.${it.id}") }
         return CachedValuesManager
             .getManager(project)
             .getCachedValue(
@@ -283,7 +321,9 @@ object Fmt {
         return emptyList()
     }
 
-    /** The [Linker.scope] of [file], without duplicates. Cached: every resolve asks for it, and it may list the project. */
+    /**
+     * The [Linker.scope] of [file], without duplicates. Cached: every resolve asks for it, and it may list the project.
+     */
     fun scope(file: PsiFile): List<PsiFile> {
         val f = file as? FmtFile ?: return emptyList()
         val linker = f.format.linker ?: return emptyList()
@@ -309,7 +349,10 @@ object Fmt {
             key,
         ) {
             val links = linker.links(file.text, file.name)
-            CachedValueProvider.Result.create(links, PsiModificationTracker.MODIFICATION_COUNT)
+            CachedValueProvider.Result.create(
+                links,
+                PsiModificationTracker.MODIFICATION_COUNT,
+            )
         }
     }
 
@@ -320,7 +363,9 @@ object Fmt {
     ): Links {
         if ((f as? FmtFile)?.format == format) return links(f)
         val linker = format.linker ?: return NO_LINKS
-        val key = LINKS_AS.computeIfAbsent(format) { Key.create("lite.fmt.links.${it.id}") }
+        val key = LINKS_AS.computeIfAbsent(
+            format,
+        ) { Key.create("lite.fmt.links.${it.id}") }
         return cachedLinks(f, linker, key)
     }
 }
@@ -331,11 +376,13 @@ internal class Offsets(
 ) {
     private val ends = ranges.associateTo(TreeMap()) { it.first to it.last }
 
-    operator fun contains(offset: Int): Boolean = ends.floorEntry(offset)?.let { offset <= it.value } == true
+    operator fun contains(offset: Int): Boolean {
+        return ends.floorEntry(offset)?.let { offset <= it.value } == true
+    }
 }
 
-// Strings are matched run by run (`[^"\\]*+`), never character by character inside a repeated alternation: java.util.regex recurses once
-// per iteration of `(?:a|b)*`, and a 6000-character string then overflows the stack.
+// Strings are matched run by run (`[^"\\]*+`), never character by character inside a repeated alternation:
+// java.util.regex recurses once per iteration of `(?:a|b)*`, and a 6000-character string then overflows the stack.
 internal object R {
     const val BLOCK = """/\*[\s\S]*?(?:\*/|\z)"""
     const val DQ = """"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"?"""
@@ -356,12 +403,19 @@ private class ByOffset<T>(
 ) {
     private val byStart = items
         .withIndex()
-        .groupByTo(TreeMap()) { range(it.value).startOffset }
+        .groupByTo(
+            TreeMap(),
+        ) { range(it.value).startOffset }
 
     /** The items inside [outer], in the order of the list they come from. */
     fun within(outer: TextRange): List<T> {
         return byStart
-            .subMap(outer.startOffset, true, outer.endOffset, true)
+            .subMap(
+                outer.startOffset,
+                true,
+                outer.endOffset,
+                true,
+            )
             .values
             .flatten()
             .filter {
@@ -374,7 +428,9 @@ private class ByOffset<T>(
 }
 
 /** A group its pattern always fills when it matches. */
-internal fun MatchResult.group(index: Int): MatchGroup = groups[index] ?: error("the pattern does not fill the group $index")
+internal fun MatchResult.group(index: Int): MatchGroup {
+    return groups[index] ?: error("the pattern does not fill the group $index")
+}
 
 /** The name token that holds [decl], else the leaf where it starts. */
 internal fun PsiFile.elementOf(decl: Decl): PsiElement? {
@@ -383,15 +439,21 @@ internal fun PsiFile.elementOf(decl: Decl): PsiElement? {
 }
 
 /** The folder or the file [vf] is. */
-internal fun PsiManager.findItem(vf: VirtualFile): PsiFileSystemItem? = if (vf.isDirectory) findDirectory(vf) else findFile(vf)
+internal fun PsiManager.findItem(vf: VirtualFile): PsiFileSystemItem? {
+    return if (vf.isDirectory) findDirectory(vf) else findFile(vf)
+}
 
 /** Helpers for linkers: matches of a regex group as ranges. */
 fun Regex.ranges(
     text: CharSequence,
     group: Int = 1,
-): Sequence<TextSpan> = findAll(text).mapNotNull { m -> m.groups[group]?.let { g -> TextSpan(range(0, g.range), g.value) } }
+): Sequence<TextSpan> {
+    return findAll(text).mapNotNull { m -> m.groups[group]?.let { g -> TextSpan(range(0, g.range), g.value) } }
+}
 
 internal fun range(
     base: Int,
     r: IntRange,
-) = TextRange(base + r.first, base + r.last + 1)
+): TextRange {
+    return TextRange(base + r.first, base + r.last + 1)
+}

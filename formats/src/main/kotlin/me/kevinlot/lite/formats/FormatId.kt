@@ -5,5 +5,7 @@ package me.kevinlot.lite.formats
 value class FormatId(
     val value: String,
 ) {
-    override fun toString() = value
+    override fun toString(): String {
+        return value
+    }
 }

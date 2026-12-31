@@ -41,16 +41,35 @@ class D2Test : FmtTestCase() {
     @Test
     fun `class of an imported file`() {
         check(
-            TestFile("diagrams/common/c4.d2", library.replaceFirst("  person: {", "  <def>person: {")),
-            TestFile("diagrams/page.d2", page.replaceFirst("{class: person}", "{class: <ref>person}")),
+            TestFile(
+                "diagrams/common/c4.d2",
+                library.replaceFirst("  person: {", "  <def>person: {"),
+            ),
+            TestFile(
+                "diagrams/page.d2",
+                page.replaceFirst(
+                    "{class: person}",
+                    "{class: <ref>person}",
+                ),
+            ),
         )
     }
 
     @Test
-    fun `class of the file`() = check(TestFile("a.d2", "classes: {\n  <def>hot: {style.fill: red}\n}\nx: X {class: <ref>hot}\n"))
+    fun `class of the file`() {
+        check(TestFile(
+            "a.d2",
+            "classes: {\n  <def>hot: {style.fill: red}\n}\nx: X {class: <ref>hot}\n",
+        ))
+    }
 
     @Test
-    fun `class written with dots`() = check(TestFile("a.d2", "classes.<def>hot.style.fill: red\nx.class: <ref>hot\n"))
+    fun `class written with dots`() {
+        check(TestFile(
+            "a.d2",
+            "classes.<def>hot.style.fill: red\nx.class: <ref>hot\n",
+        ))
+    }
 
     @Test
     fun `coloring`() {
@@ -71,37 +90,63 @@ class D2Test : FmtTestCase() {
     }
 
     @Test
-    fun `container of a nested shape`() = check(*d2("|platform: \"Offer", "player -> ^platform.api: \"places"))
+    fun `container of a nested shape`() {
+        check(*d2(
+            "|platform: \"Offer",
+            "player -> ^platform.api: \"places",
+        ))
+    }
 
     @Test
     fun `glob and comment declare nothing`() {
-        val file = myFixture.configureByText("a.d2", "# note: a -> b\n*.style.fill: red\n\"\"\" block: c \"\"\"\nx -> y\n")
-        assertEquals(listOf("shape:x", "shape:y"), Fmt.links(file).decls.map { it.key.value })
+        val file = myFixture.configureByText(
+            "a.d2",
+            "# note: a -> b\n*.style.fill: red\n\"\"\" block: c \"\"\"\nx -> y\n",
+        )
+        assertEquals(
+            listOf("shape:x", "shape:y"),
+            Fmt.links(file).decls.map { it.key.value },
+        )
     }
 
     @Test
     fun `import`() {
         check(
             TestFile("diagrams/common/c4.d2", library),
-            TestFile("diagrams/page.d2", page.replaceFirst("...@common/c4", "...@<ref>common/c4")),
+            TestFile(
+                "diagrams/page.d2",
+                page.replaceFirst("...@common/c4", "...@<ref>common/c4"),
+            ),
         )
     }
 
     @Test
     fun `import through another import`() {
         check(
-            TestFile("common/base.d2", "classes: {\n  <def>dim: {style.opacity: 0.4}\n}\n"),
+            TestFile(
+                "common/base.d2",
+                "classes: {\n  <def>dim: {style.opacity: 0.4}\n}\n",
+            ),
             TestFile("common/c4.d2", "...@base\n"),
-            TestFile("page.d2", "...@common/c4\nx: X {class: <ref>dim}\n"),
+            TestFile(
+                "page.d2",
+                "...@common/c4\nx: X {class: <ref>dim}\n",
+            ),
         )
     }
 
     @Test
     fun `imports in a cycle`() {
         check(
-            TestFile("base.d2", "...@c4\nclasses: {\n  <def>dim: {style.opacity: 0.4}\n}\n"),
+            TestFile(
+                "base.d2",
+                "...@c4\nclasses: {\n  <def>dim: {style.opacity: 0.4}\n}\n",
+            ),
             TestFile("c4.d2", "...@base\n"),
-            TestFile("page.d2", "...@c4\nx: X {class: <ref>dim}\n"),
+            TestFile(
+                "page.d2",
+                "...@c4\nx: X {class: <ref>dim}\n",
+            ),
         )
     }
 
@@ -115,8 +160,22 @@ class D2Test : FmtTestCase() {
             .map { it.key.value }
             .filter { it.startsWith("shape:") }
             .map { it.removePrefix("shape:") }
-        assertEquals(listOf("header", "header.title", "player", "platform", "platform.api", "platform.db", "Kong gateway"), shapes)
-        assertEquals(listOf("var:brand"), Fmt.links(file).decls.map { it.key.value }.filter { it.startsWith("var:") })
+        assertEquals(
+            listOf(
+                "header",
+                "header.title",
+                "player",
+                "platform",
+                "platform.api",
+                "platform.db",
+                "Kong gateway",
+            ),
+            shapes,
+        )
+        assertEquals(
+            listOf("var:brand"),
+            Fmt.links(file).decls.map { it.key.value }.filter { it.startsWith("var:") },
+        )
         val unresolved = PsiTreeUtil
             .findChildrenOfType(file, FmtWord::class.java)
             .flatMap { it.references.toList() }
@@ -125,24 +184,41 @@ class D2Test : FmtTestCase() {
     }
 
     @Test
-    fun `nested shape`() = check(*d2("  |api: \"API", "player -> platform.^api: \"places"))
+    fun `nested shape`() {
+        check(*d2(
+            "  |api: \"API",
+            "player -> platform.^api: \"places",
+        ))
+    }
 
     @Test
     fun `rename class across the import`() {
         myFixture.checkRename(
             "hot",
             "warm",
-            TestFile("page.d2", "...@lib\nx: X {class: <ref>hot}\ny: Y {class: [<ref>hot; cold]}\n"),
-            TestFile("lib.d2", "classes: {\n  <caret>hot: {style.fill: red}\n  cold: {style.fill: blue}\n}\n"),
+            TestFile(
+                "page.d2",
+                "...@lib\nx: X {class: <ref>hot}\ny: Y {class: [<ref>hot; cold]}\n",
+            ),
+            TestFile(
+                "lib.d2",
+                "classes: {\n  <caret>hot: {style.fill: red}\n  cold: {style.fill: blue}\n}\n",
+            ),
         )
     }
 
     @Test
     fun `rename imported file`() {
         val library = myFixture.addFileToProject("common/lib.d2", "x: X\n")
-        val page = myFixture.addFileToProject("page.d2", "...@common/lib\ny: @common/lib.d2\n")
+        val page = myFixture.addFileToProject(
+            "page.d2",
+            "...@common/lib\ny: @common/lib.d2\n",
+        )
         myFixture.renameElement(library, "kit.d2")
-        assertEquals("...@common/kit\ny: @common/kit.d2\n", page.text)
+        assertEquals(
+            "...@common/kit\ny: @common/kit.d2\n",
+            page.text,
+        )
     }
 
     @Test
@@ -150,41 +226,93 @@ class D2Test : FmtTestCase() {
         myFixture.checkRename(
             "db",
             "store",
-            TestFile("a.d2", "<ref>db: Database\napi: {\n  cache\n}\napi.cache -> <caret>db\n<ref>db.style.fill: red\n"),
+            TestFile(
+                "a.d2",
+                "<ref>db: Database\napi: {\n  cache\n}\napi.cache -> <caret>db\n<ref>db.style.fill: red\n",
+            ),
         )
     }
 
     @Test
     fun `second class of a list`() {
         check(
-            TestFile("diagrams/common/c4.d2", library.replaceFirst("  inferred: {", "  <def>inferred: {")),
-            TestFile("diagrams/page.d2", page.replaceFirst("[sync; inferred]", "[sync; <ref>inferred]")),
+            TestFile(
+                "diagrams/common/c4.d2",
+                library.replaceFirst("  inferred: {", "  <def>inferred: {"),
+            ),
+            TestFile(
+                "diagrams/page.d2",
+                page.replaceFirst(
+                    "[sync; inferred]",
+                    "[sync; <ref>inferred]",
+                ),
+            ),
         )
     }
 
     @Test
-    fun `shape`() = check(*d2("|player: \"Player", "^player -> platform.api: \"places"))
+    fun `shape`() {
+        check(*d2(
+            "|player: \"Player",
+            "^player -> platform.api: \"places",
+        ))
+    }
 
     @Test
-    fun `shape inside its container`() = check(*d2("  |api: \"API", "  ^api -> db: reads"))
+    fun `shape inside its container`() {
+        check(*d2(
+            "  |api: \"API",
+            "  ^api -> db: reads",
+        ))
+    }
 
     @Test
-    fun `shape of an existing connection`() = check(*d2("|player: \"Player", "(^player -> platform.api)[0]"))
+    fun `shape of an existing connection`() {
+        check(*d2(
+            "|player: \"Player",
+            "(^player -> platform.api)[0]",
+        ))
+    }
 
     @Test
-    fun `shape of the parent container`() = check(*d2("|player: \"Player", "api -> _.^player: notifies"))
+    fun `shape of the parent container`() {
+        check(*d2(
+            "|player: \"Player",
+            "api -> _.^player: notifies",
+        ))
+    }
 
     @Test
-    fun `shape under a reserved keyword`() = check(*d2("  |db: Database", "platform.^db.style.fill"))
+    fun `shape under a reserved keyword`() {
+        check(*d2(
+            "  |db: Database",
+            "platform.^db.style.fill",
+        ))
+    }
 
     @Test
-    fun `variable`() = check(*d2("  |brand: \"#8A0000\"", "platform.db.style.fill: ${'$'}{^brand}"))
+    fun `variable`() {
+        check(*d2(
+            "  |brand: \"#8A0000\"",
+            "platform.db.style.fill: ${'$'}{^brand}",
+        ))
+    }
 
     @Test
-    fun `variable inside a block`() = check(*d2("  |brand: \"#8A0000\"", "font-color: ${'$'}{^brand}; bold"))
+    fun `variable inside a block`() {
+        check(*d2(
+            "  |brand: \"#8A0000\"",
+            "font-color: ${'$'}{^brand}; bold",
+        ))
+    }
 
     private fun d2(
         def: String,
         ref: String,
-    ) = arrayOf(TestFile("diagrams/common/c4.d2", library), TestFile("diagrams/page.d2", mark(page, def, ref)))
+    ): Array<TestFile> {
+        return arrayOf(
+            TestFile("diagrams/common/c4.d2", library),
+            TestFile("diagrams/page.d2", mark(page, def, ref)),
+        )
+    }
 }

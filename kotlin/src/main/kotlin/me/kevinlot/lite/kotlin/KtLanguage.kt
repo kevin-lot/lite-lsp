@@ -14,7 +14,9 @@ class KtFile(
     "Kotlin file",
 ) {
     val isScript: Boolean
-        get() = name.endsWith(".kts")
+        get() {
+            return name.endsWith(".kts")
+        }
 }
 
 object KtFileType : LiteFileType(
@@ -29,7 +31,11 @@ object KtFileType : LiteFileType(
 object KtLanguage : Language(
     "LiteKotlin",
 ) {
-    override fun getDisplayName(): String = "Kotlin"
+    override fun getDisplayName(): String {
+        return "Kotlin"
+    }
 
-    private fun readResolve(): Any = KtLanguage
+    private fun readResolve(): Any {
+        return KtLanguage
+    }
 }

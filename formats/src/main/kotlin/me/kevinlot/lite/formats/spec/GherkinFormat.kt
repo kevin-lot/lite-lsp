@@ -38,32 +38,53 @@ class StepDefinition(
     val matches: (String) -> Boolean,
 )
 
-/** Where a click on a step lands: the pattern itself, in a file of any language (a plain-text file has no element there). */
+/**
+ * Where a click on a step lands: the pattern itself, in a file of any language (a plain-text file has no element
+ * there).
+ */
 class StepPattern(
     private val file: PsiFile,
     private val offset: Int,
     private val length: Int,
 ) : FakePsiElement() {
-    override fun equals(other: Any?) = other is StepPattern && other.file == file && other.offset == offset
+    override fun equals(other: Any?): Boolean {
+        return other is StepPattern && other.file == file && other.offset == offset
+    }
 
-    override fun getName(): String = file.text.substring(offset, offset + length)
+    override fun getName(): String {
+        return file
+            .text
+            .substring(offset, offset + length)
+    }
 
-    override fun getParent(): PsiElement = file
+    override fun getParent(): PsiElement {
+        return file
+    }
 
-    override fun getText(): String = name
+    override fun getText(): String {
+        return name
+    }
 
-    override fun getTextOffset() = offset
+    override fun getTextOffset(): Int {
+        return offset
+    }
 
-    override fun getTextRange() = TextRange(offset, offset + length)
+    override fun getTextRange(): TextRange {
+        return TextRange(offset, offset + length)
+    }
 
-    override fun hashCode() = 31 * file.hashCode() + offset
+    override fun hashCode(): Int {
+        return 31 * file.hashCode() + offset
+    }
 
-    override fun isValid() = file.isValid
+    override fun isValid(): Boolean {
+        return file.isValid
+    }
 }
 
 /**
- * Gherkin (English, French): a step → its definition in the code (Cucumber, behave, pytest-bdd), as an expression or a regex. `<name>` of a
- * scenario outline → its column in `Examples`.
+ * Gherkin (English, French): a step → its definition in the code (Cucumber, behave, pytest-bdd), as an expression or a
+ * regex. `<name>` of a scenario outline → its column in `Examples`.
  */
 object Gherkin : Format(
     FormatId("Gherkin"),
@@ -74,7 +95,12 @@ object Gherkin : Format(
     private const val DOC_STRING = "\"\"\"[\\s\\S]*?(?:\"\"\"|\\z)|```[\\s\\S]*?(?:```|\\z)"
 
     override val lineComment = "#"
-    override val nameCategories = setOf(Cat.KEY, Cat.STRING, Cat.VARIABLE, Cat.WORD)
+    override val nameCategories = setOf(
+        Cat.KEY,
+        Cat.STRING,
+        Cat.VARIABLE,
+        Cat.WORD,
+    )
     private val SCENARIOS = listOf(
         "Background",
         "Contexte",
@@ -89,11 +115,25 @@ object Gherkin : Format(
     )
 
     private val TABLES = listOf("Examples", "Exemples", "Scenarios")
-    private val BLOCKS = (SCENARIOS + TABLES + listOf("Ability", "Business Need", "Feature", "Fonctionnalité", "Règle", "Rule"))
+    private val BLOCKS = (
+        SCENARIOS
+        + TABLES
+        + listOf(
+            "Ability",
+            "Business Need",
+            "Feature",
+            "Fonctionnalité",
+            "Règle",
+            "Rule",
+        )
+    )
         .sortedByDescending { it.length }
         .joinToString("|")
 
-    /** The step keywords of `en` and `fr` in Cucumber's `gherkin-languages.json`; one ending with an apostrophe takes no space after it. */
+    /**
+     * The step keywords of `en` and `fr` in Cucumber's `gherkin-languages.json`; one ending with an apostrophe takes no
+     * space after it.
+     */
     internal val STEP_KEYWORDS = listOf(
         "Alors",
         "And",
@@ -146,8 +186,16 @@ object Gherkin : Format(
         Rule(R.HASH, Cat.COMMENT, lineStart = true),
         Rule(DOC_STRING, Cat.STRING, lineStart = true),
         Rule("""@[^\s@]+""", Cat.META),
-        Rule("""(?:$BLOCKS)(?=[ \t]*:)""", Cat.KEYWORD, lineStart = true),
-        Rule("""(?:$STEPS)(?:(?<=')|(?![\p{L}\p{N}_]))|\*(?=[ \t])""", Cat.KEYWORD, lineStart = true),
+        Rule(
+            """(?:$BLOCKS)(?=[ \t]*:)""",
+            Cat.KEYWORD,
+            lineStart = true,
+        ),
+        Rule(
+            """(?:$STEPS)(?:(?<=')|(?![\p{L}\p{N}_]))|\*(?=[ \t])""",
+            Cat.KEYWORD,
+            lineStart = true,
+        ),
         Rule("""<[^<>\n]+>""", Cat.VARIABLE),
         Rule(CELL, Cat.KEY),
         Rule(R.DQ, Cat.STRING),
@@ -163,7 +211,10 @@ object Gherkin : Format(
                 .findAll(text)
                 .toList()
             val dead = Offsets(deadText.asSequence().map { it.range })
-            val comments = Offsets(deadText.asSequence().filter { it.value.trimStart().startsWith("#") }.map { it.range })
+            val commentLines = deadText
+                .asSequence()
+                .filter { it.value.trimStart().startsWith("#") }
+            val comments = Offsets(commentLines.map { it.range })
             val live = { offset: Int -> offset !in dead }
             val starts = SCENARIO
                 .findAll(text)
@@ -183,7 +234,10 @@ object Gherkin : Format(
                         .findAll(header.value)
                         .map { cell ->
                             val start = header.range.first + cell.range.first
-                            Decl(TextRange(start, start + cell.value.length), LinkKey("column:${cell.value}@${scenarioOf(start)}"))
+                            Decl(
+                                TextRange(start, start + cell.value.length),
+                                LinkKey("column:${cell.value}@${scenarioOf(start)}"),
+                            )
                         }
                         .toList()
                 }
@@ -212,19 +266,34 @@ object Gherkin : Format(
             val placeholders = PLACEHOLDER
                 .ranges(text)
                 .filter { (range, _) -> range.startOffset !in comments }
-                .map { (range, name) -> Ref(range, listOf(LinkKey("column:$name@${scenarioOf(range.startOffset)}"))) }
+                .map { (range, name) -> Ref(
+                    range,
+                    listOf(LinkKey(
+                        "column:$name@${scenarioOf(range.startOffset)}",
+                    )),
+                ) }
                 .toList()
             val definitions = steps.flatMap { step ->
                 val scenario = scenarioOf(step.range.first)
-                val concrete = PLACEHOLDER.replace(step.value) { samples["${it.groupValues[1]}@$scenario"] ?: it.value }
+                val concrete = PLACEHOLDER.replace(
+                    step.value,
+                ) { samples["${it.groupValues[1]}@$scenario"] ?: it.value }
                 WORD
-                    .findAll(PLACEHOLDER.replace(step.value) { " ".repeat(it.value.length) })
+                    .findAll(PLACEHOLDER.replace(
+                        step.value,
+                    ) { " ".repeat(it.value.length) })
                     .map { word ->
                         val start = step.range.first + word.range.first
-                        Ref(TextRange(start, start + word.value.length), listOf(LinkKey("step:$concrete")))
+                        Ref(
+                            TextRange(start, start + word.value.length),
+                            listOf(LinkKey("step:$concrete")),
+                        )
                     }
             }
-            return Links(decls = columns, refs = placeholders + definitions)
+            return Links(
+                decls = columns,
+                refs = placeholders + definitions,
+            )
         }
 
         /** A word of a step leads to the pattern of its definition, wherever the code is. */
@@ -249,14 +318,19 @@ object Gherkin : Format(
                 .distinct()
         }
 
-        override fun scope(file: PsiFile): List<PsiFile> = listOf(file)
+        override fun scope(file: PsiFile): List<PsiFile> {
+            return listOf(file)
+        }
     }
 }
 
 object StepDefinitions {
     private const val MAX_FILES = 2000
 
-    /** A longer pattern is no step: the regex compiler calls itself for each group, and a file of the project can hold thousands. */
+    /**
+     * A longer pattern is no step: the regex compiler calls itself for each group, and a file of the project can hold
+     * thousands.
+     */
     private const val MAX_PATTERN = 1000
 
     private const val STRING = (
@@ -267,13 +341,20 @@ object StepDefinitions {
     private val CACHE = Key.create<CachedValue<List<StepDefinition>>>("lite.gherkin.steps")
 
     /** A word found in every file defining steps, whatever the library. */
-    private val LIBRARIES = listOf("behave", "cucumber", "godog", "pytest_bdd", "Reqnroll", "TechTalk")
+    private val LIBRARIES = listOf(
+        "behave",
+        "cucumber",
+        "godog",
+        "pytest_bdd",
+        "Reqnroll",
+        "TechTalk",
+    )
 
     /** Cucumber-JVM names an annotation after its keyword, without spaces and apostrophes (`@Etantdonnéque`). */
-    private val FUNCTIONS = (Gherkin.STEP_KEYWORDS.map { keyword -> keyword.filterNot { it.isWhitespace() || it == '\'' } } + listOf(
-        "defineStep",
-        "step",
-    ))
+    private val FUNCTIONS = Gherkin
+        .STEP_KEYWORDS
+        .map { keyword -> keyword.filterNot { it.isWhitespace() || it == '\'' } }
+        .plus(listOf("defineStep", "step"))
         .distinct()
         .sortedByDescending { it.length }
         .joinToString("|")
@@ -290,7 +371,10 @@ object StepDefinitions {
             .getCachedValue(
                 project,
                 CACHE,
-                { CachedValueProvider.Result.create(collect(project), PsiModificationTracker.MODIFICATION_COUNT) },
+                { CachedValueProvider.Result.create(
+                    collect(project),
+                    PsiModificationTracker.MODIFICATION_COUNT,
+                ) },
                 false,
             )
     }
@@ -299,11 +383,10 @@ object StepDefinitions {
     private fun alternation(word: List<Part>): String {
         val written = word.joinToString("") { it.regex }
         if (word.none { it.kind == Kind.SLASH }) return written
-        return (word.runs(Kind.SLASH).map { alternative -> alternative.joinToString("") { it.regex } } + written).joinToString(
-            "|",
-            "(?:",
-            ")",
-        )
+        val alternatives = word
+            .runs(Kind.SLASH)
+            .map { alternative -> alternative.joinToString("") { it.regex } }
+        return (alternatives + written).joinToString("|", "(?:", ")")
     }
 
     private fun collect(project: Project): List<StepDefinition> {
@@ -311,7 +394,12 @@ object StepDefinitions {
         val scope = GlobalSearchScope.projectScope(project)
         val search = PsiSearchHelper.getInstance(project)
         LIBRARIES.forEach { word ->
-            search.processCandidateFilesForText(scope, UsageSearchContext.ANY, true, word) {
+            search.processCandidateFilesForText(
+                scope,
+                UsageSearchContext.ANY,
+                true,
+                word,
+            ) {
                 files.add(it)
                 files.size < MAX_FILES
             }
@@ -339,7 +427,9 @@ object StepDefinitions {
         val introducer = match
             .groupValues[1]
             .lowercase()
-        val raw = literal.value.startsWith("/") || literal.value.startsWith("`") || RAW_PREFIX.containsMatchIn(match.groupValues[2])
+        val raw = literal.value.startsWith("/")
+            || literal.value.startsWith("`")
+            || RAW_PREFIX.containsMatchIn(match.groupValues[2])
         val written = literal
             .value
             .substring(1, literal.value.length - 1)
@@ -356,17 +446,26 @@ object StepDefinitions {
         } catch (_: PatternSyntaxException) {
             return null
         }
-        return StepDefinition(file, offset, written.length) { if (regular) pattern.containsMatchIn(it) else pattern.matches(it) }
+        return StepDefinition(
+            file,
+            offset,
+            written.length,
+        ) { if (regular) pattern.containsMatchIn(it) else pattern.matches(it) }
     }
 
-    /** A Cucumber expression (`{string}`, `{int}`, `cucumber(s)`, `cat/dog`) or a `parse` format (`{name:d}`) as a regular expression. */
+    /**
+     * A Cucumber expression (`{string}`, `{int}`, `cucumber(s)`, `cat/dog`) or a `parse` format (`{name:d}`) as a
+     * regular expression.
+     */
     private fun expression(text: String): Regex {
         val parts = EXPRESSION_PART
             .findAll(text)
             .map(::part)
             .toList()
         val boundaries = parts.filter { it.kind == Kind.BOUNDARY }.map { it.regex } + ""
-        return Regex(parts.runs(Kind.BOUNDARY).zip(boundaries) { word, boundary -> alternation(word) + boundary }.joinToString(""))
+        return Regex(parts.runs(Kind.BOUNDARY).zip(
+            boundaries,
+        ) { word, boundary -> alternation(word) + boundary }.joinToString(""))
     }
 
     private fun part(match: MatchResult): Part {
@@ -383,7 +482,13 @@ object StepDefinitions {
             match.groups[5] != null -> Part(Regex.escape(match.value), Kind.BOUNDARY)
             parameter == null -> Part(Regex.escape(match.value))
             parameter == "string" -> Part("""(?:"[^"]*"|'[^']*')""", Kind.BOUNDARY)
-            parameter in setOf("biginteger", "byte", "int", "long", "short") -> Part("""-?\d+""", Kind.BOUNDARY)
+            parameter in setOf(
+                "biginteger",
+                "byte",
+                "int",
+                "long",
+                "short",
+            ) -> Part("""-?\d+""", Kind.BOUNDARY)
             parameter in setOf("bigdecimal", "double", "float") -> Part("""-?\d*[.,]?\d+""", Kind.BOUNDARY)
             parameter == "word" -> Part("""\S+""", Kind.BOUNDARY)
             else -> Part(".*?", Kind.BOUNDARY)

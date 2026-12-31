@@ -28,21 +28,45 @@ class VersionCatalogTest {
     fun `each declared name is where the catalog writes it`() {
         val names = VersionCatalog(text).declared
         assertEquals(
-            listOf("versions one", "libraries a", "libraries b", "libraries b", "bundles all", "plugins p"),
+            listOf(
+                "versions one",
+                "libraries a",
+                "libraries b",
+                "libraries b",
+                "bundles all",
+                "plugins p",
+            ),
             names.map { "${it.section.table} ${it.name}" },
         )
-        assertEquals(names.map { it.name }, names.map { it.range.substring(text) })
+        assertEquals(
+            names.map { it.name },
+            names.map { it.range.substring(text) },
+        )
     }
 
     @Test
     fun `libraries have the version of the catalog or their own`() {
-        assertEquals(listOf("org.x:a:1", "org.x:b:2"), VersionCatalog(text).libraries.map { "${it.group}:${it.artifact}:${it.version}" })
+        assertEquals(
+            listOf("org.x:a:1", "org.x:b:2"),
+            VersionCatalog(text).libraries.map { "${it.group}:${it.artifact}:${it.version}" },
+        )
     }
 
     @Test
     fun `used names are the versions of the entries and the libraries of a bundle`() {
         val names = VersionCatalog(text).used
-        assertEquals(listOf("versions one", "libraries a", "libraries b", "versions one"), names.map { "${it.section.table} ${it.name}" })
-        assertEquals(names.map { it.name }, names.map { it.range.substring(text) })
+        assertEquals(
+            listOf(
+                "versions one",
+                "libraries a",
+                "libraries b",
+                "versions one",
+            ),
+            names.map { "${it.section.table} ${it.name}" },
+        )
+        assertEquals(
+            names.map { it.name },
+            names.map { it.range.substring(text) },
+        )
     }
 }

@@ -12,10 +12,19 @@ class PbRenameTest : PbTestCase() {
     @Test
     fun `import reference covers the path and is not renamed`() {
         val reference = referenceAt("import \"<ref>missing/types.proto\";")
-        assertEquals("missing/types.proto", reference.rangeInElement.substring(reference.element.text))
+        assertEquals(
+            "missing/types.proto",
+            reference.rangeInElement.substring(reference.element.text),
+        )
         assertEmpty(reference.multiResolve(false).toList())
-        assertSame(reference.element, reference.handleElementRename("other.proto"))
-        assertEquals("import \"missing/types.proto\";", myFixture.file.text)
+        assertSame(
+            reference.element,
+            reference.handleElementRename("other.proto"),
+        )
+        assertEquals(
+            "import \"missing/types.proto\";",
+            myFixture.file.text,
+        )
     }
 
     @Test
@@ -23,7 +32,10 @@ class PbRenameTest : PbTestCase() {
         myFixture.checkRename(
             "secret",
             "hidden",
-            TestFile("m.proto", "package acme;\nimport \"opts.proto\";\nmessage M { string pwd = 1 [(acme.<ref>secret) = true]; }\n"),
+            TestFile(
+                "m.proto",
+                "package acme;\nimport \"opts.proto\";\nmessage M { string pwd = 1 [(acme.<ref>secret) = true]; }\n",
+            ),
             TestFile(
                 "opts.proto",
                 "package acme;\nimport \"google/protobuf/descriptor.proto\";\n"
@@ -37,8 +49,14 @@ class PbRenameTest : PbTestCase() {
         myFixture.checkRename(
             "Id",
             "Identifier",
-            TestFile("api.proto", "package p;\nimport \"types.proto\";\nmessage M { p.<ref>Id id = 1; <ref>Id other = 2; }\n"),
-            TestFile("types.proto", "package p;\nmessage <caret>Id {}\n"),
+            TestFile(
+                "api.proto",
+                "package p;\nimport \"types.proto\";\nmessage M { p.<ref>Id id = 1; <ref>Id other = 2; }\n",
+            ),
+            TestFile(
+                "types.proto",
+                "package p;\nmessage <caret>Id {}\n",
+            ),
         )
     }
 
@@ -49,7 +67,8 @@ class PbRenameTest : PbTestCase() {
             "Part",
             TestFile(
                 "a.proto",
-                "message Outer {\n  message <ref>Inner {}\n  <ref>Inner own = 1;\n}\nmessage M { Outer.<caret>Inner inner = 1; }\n",
+                "message Outer {\n  message <ref>Inner {}\n  <ref>Inner own = 1;\n}\nmessage M { Outer.<caret>Inner "
+                + "inner = 1; }\n",
             ),
         )
     }

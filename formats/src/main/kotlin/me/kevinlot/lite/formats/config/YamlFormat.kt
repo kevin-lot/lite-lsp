@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats.config
 
 import com.intellij.openapi.util.TextRange
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiManager
@@ -60,19 +61,51 @@ object Yaml : Format(
 
     override val rules = listOf(
         Rule("""(?<!\S)#[^\n]*""", Cat.COMMENT),
-        Rule("""(?:---|\.\.\.)(?=\s|$)""", Cat.META, lineStart = true),
+        Rule(
+            """(?:---|\.\.\.)(?=\s|$)""",
+            Cat.META,
+            lineStart = true,
+        ),
         Rule("""-(?=\s)""", Cat.OPERATOR),
-        Rule(atNodeStart("&") + """[\w.-]+""", Cat.DECL),
-        Rule(atNodeStart("""\*""") + """[\w.-]+""", Cat.VARIABLE),
+        Rule(
+            atNodeStart("&") + """[\w.-]+""",
+            Cat.DECL,
+        ),
+        Rule(
+            atNodeStart("""\*""") + """[\w.-]+""",
+            Cat.VARIABLE,
+        ),
         Rule("""!{1,2}[\w./:-]*""", Cat.META),
         Rule("""<<(?=\s*:)""", Cat.OPERATOR),
-        Rule("""(?:"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"|'[^'\n]*+(?:''[^'\n]*+)*+')(?=\s*:(?:\s|$))""", Cat.KEY),
-        Rule("""[^\s#:'"{}\[\],&*!|>%@`][^:#\n{}\[\],]*?(?=\s*:(?:\s|$))""", Cat.KEY),
-        Rule("""(?<=\${'$'}ref['"]?:[ \t]{1,8})(?:[^\s#'"{\[]|\{[^}\s]*})[^\s,{}\]]*+(?:\{[^}\s]*}[^\s,{}\]]*+)*+""", Cat.STRING),
-        Rule(atNodeStart("\"") + """[^"\\]*+(?:\\[\s\S][^"\\]*+)*+"?""", Cat.STRING),
-        Rule(atNodeStart("'") + """[^']*+(?:''[^']*+)*+'?""", Cat.STRING),
-        Rule("""$BLOCK_INDICATOR(?=[ \t]*(?:#[^\n]*)?$)""", Cat.OPERATOR, flags = Pattern.MULTILINE),
-        Rule("""(?:true|false|True|False|TRUE|FALSE|null|Null|NULL|~)$SCALAR_END""", Cat.CONSTANT),
+        Rule(
+            """(?:"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"|'[^'\n]*+(?:''[^'\n]*+)*+')(?=\s*:(?:\s|$))""",
+            Cat.KEY,
+        ),
+        Rule(
+            """[^\s#:'"{}\[\],&*!|>%@`][^:#\n{}\[\],]*?(?=\s*:(?:\s|$))""",
+            Cat.KEY,
+        ),
+        Rule(
+            """(?<=\${'$'}ref['"]?:[ \t]{1,8})(?:[^\s#'"{\[]|\{[^}\s]*})[^\s,{}\]]*+(?:\{[^}\s]*}[^\s,{}\]]*+)*+""",
+            Cat.STRING,
+        ),
+        Rule(
+            atNodeStart("\"") + """[^"\\]*+(?:\\[\s\S][^"\\]*+)*+"?""",
+            Cat.STRING,
+        ),
+        Rule(
+            atNodeStart("'") + """[^']*+(?:''[^']*+)*+'?""",
+            Cat.STRING,
+        ),
+        Rule(
+            """$BLOCK_INDICATOR(?=[ \t]*(?:#[^\n]*)?$)""",
+            Cat.OPERATOR,
+            flags = Pattern.MULTILINE,
+        ),
+        Rule(
+            """(?:true|false|True|False|TRUE|FALSE|null|Null|NULL|~)$SCALAR_END""",
+            Cat.CONSTANT,
+        ),
         Rule(R.NUMBER + SCALAR_END, Cat.NUMBER),
         Rule(PLAIN, Cat.WORD),
     )
@@ -84,7 +117,10 @@ object Yaml : Format(
         private val shellValue = Regex("""["']?[ \t]*:[ \t]*([^\n#]*)""")
 
         /** GitHub writes the value of an expression into the script before the shell reads it. */
-        override val substitutions = listOf(Substitution(Regex("""\$\{\{.*?}}"""), Scripts.PLACEHOLDER))
+        override val substitutions = listOf(Substitution(
+            Regex("""\$\{\{.*?}}"""),
+            Scripts.PLACEHOLDER,
+        ))
 
         /** Without the indentation of the block: a here-document must find its end marker at the start of a line. */
         override fun lines(
@@ -131,7 +167,9 @@ object Yaml : Format(
                 ?.key
                 ?: return true
             val shell = links
-                .declared(LinkKey(pointer.value.removeSuffix("/run") + "/shell"))
+                .declared(LinkKey(
+                    pointer.value.removeSuffix("/run") + "/shell",
+                ))
                 .firstOrNull()
                 ?: return true
             val value = shellValue
@@ -145,8 +183,8 @@ object Yaml : Format(
     }
 
     /**
-     * Anchors; for `$ref` (OpenAPI, AsyncAPI, JSON Schema), every key as a JSON pointer target; the names of GitHub Actions workflows
-     * ([GithubActions]); Serverless variables and CloudFormation references ([Serverless]).
+     * Anchors; for `$ref` (OpenAPI, AsyncAPI, JSON Schema), every key as a JSON pointer target; the names of GitHub
+     * Actions workflows ([GithubActions]); Serverless variables and CloudFormation references ([Serverless]).
      */
     override val linker = object : Linker() {
         override fun links(
@@ -161,13 +199,19 @@ object Yaml : Format(
             val pubspec = Pubspec.links(text, fileName)
             return Links(
                 decls = (
-                    anchors.map { (_, r) -> Decl(r, LinkKey("anchor:${r.subSequence(text)}")) }
+                    anchors.map { (_, r) -> Decl(
+                        r,
+                        LinkKey("anchor:${r.subSequence(text)}"),
+                    ) }
                     + keys.map { (r, p) -> Decl(r, LinkKey.of(p)) }
                     + actions?.decls.orEmpty()
                 ),
                 paths = actions?.paths.orEmpty() + service?.paths.orEmpty() + pubspec?.paths.orEmpty(),
                 refs = (
-                    aliases.map { (_, r) -> Ref(r, listOf(LinkKey("anchor:${r.subSequence(text)}"))) }
+                    aliases.map { (_, r) -> Ref(
+                        r,
+                        listOf(LinkKey("anchor:${r.subSequence(text)}")),
+                    ) }
                     + Pointers.yamlRefs(text)
                     + actions?.refs.orEmpty()
                     + service?.refs.orEmpty()
@@ -178,15 +222,22 @@ object Yaml : Format(
         override fun resolve(
             file: PsiFile,
             ref: Ref,
-        ) = Pointers.resolveYaml(file, ref, this) ?: GithubActions.resolve(file, ref, this) ?: Serverless.resolve(file, ref, this)
+        ): List<PsiElement>? {
+            return Pointers.resolveYaml(file, ref, this)
+                ?: GithubActions.resolve(file, ref, this)
+                ?: Serverless.resolve(file, ref, this)
+        }
 
         /** `./.github/…` (a local workflow or action) starts at the repository root; a folder is its `action.yml`. */
         override fun resolvePath(
             file: PsiFile,
             path: LinkPath,
         ): PsiFileSystemItem? {
-            if (!path.value.startsWith("./.github/")) return super.resolvePath(file, path) ?: Serverless.resolvePath(file, path)
-            val root = generateSequence(file.originalFile.virtualFile?.parent) { it.parent }
+            if (!path.value.startsWith("./.github/")) return super.resolvePath(file, path)
+                ?: Serverless.resolvePath(file, path)
+            val root = generateSequence(
+                file.originalFile.virtualFile?.parent,
+            ) { it.parent }
                 .firstOrNull { it.name == ".github" }
                 ?.parent
                 ?: return null
@@ -200,7 +251,9 @@ object Yaml : Format(
         }
 
         /** Keys are looked up in the file itself: another file is reached by a `$ref` or a `uses:`, never by name. */
-        override fun scope(file: PsiFile): List<PsiFile> = listOf(file)
+        override fun scope(file: PsiFile): List<PsiFile> {
+            return listOf(file)
+        }
     }
 
     /** The body of a block scalar (`|`, `>`) is one token of plain text, found from the line before it. */
@@ -253,9 +306,13 @@ object Yaml : Format(
     }
 
     /** [first] where a node may start: on a new line, or after an indicator, a tag or an anchor. */
-    private fun atNodeStart(first: String) = """$first(?<=(?:(?m:^)|[\[{,]|[:?-][ \t]|["']:|[!&][\w./:-]{0,40}[ \t])[ \t]{0,40}$first)"""
+    private fun atNodeStart(first: String): String {
+        return """$first(?<=(?:(?m:^)|[\[{,]|[:?-][ \t]|["']:|[!&][\w./:-]{0,40}[ \t])[ \t]{0,40}$first)"""
+    }
 
-    /** Anchors and aliases as the lexer finds them (none in a comment, a string or a block scalar), without their sigil. */
+    /**
+     * Anchors and aliases as the lexer finds them (none in a comment, a string or a block scalar), without their sigil.
+     */
     private fun names(text: CharSequence): List<Name> {
         if ('&' !in text) return emptyList()
         val lexer = lexer()
@@ -263,7 +320,10 @@ object Yaml : Format(
         return generateSequence {
                 lexer
                     .tokenType
-                    ?.let { type -> Name((type as? FmtToken)?.cat, TextRange(lexer.tokenStart + 1, lexer.tokenEnd)).also { lexer.advance() } }
+                    ?.let { type -> Name(
+                        (type as? FmtToken)?.cat,
+                        TextRange(lexer.tokenStart + 1, lexer.tokenEnd),
+                    ).also { lexer.advance() } }
             }
             .filter { it.cat == Cat.DECL || it.cat == Cat.VARIABLE }
             .toList()

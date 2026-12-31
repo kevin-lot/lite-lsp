@@ -6,7 +6,9 @@ import me.kevinlot.lite.core.LiteParser
 import me.kevinlot.lite.shell.ShElementTypes as E
 import me.kevinlot.lite.shell.ShTokens as T
 
-/** Shell parser: functions, commands, variables, sourced scripts and heredocs. The rest of a command is a list of words. */
+/**
+ * Shell parser: functions, commands, variables, sourced scripts and heredocs. The rest of a command is a list of words.
+ */
 class ShParser : LiteParser(
     comments = T.COMMENTS,
 ) {
@@ -43,7 +45,11 @@ class ShParser : LiteParser(
             T.kw("until"),
             T.kw("while"),
         )
-        val HEREDOC_BODY = TokenSet.create(T.HEREDOC_CONTENT, T.HEREDOC_MARKER_END, T.HEREDOC_RAW)
+        val HEREDOC_BODY = TokenSet.create(
+            T.HEREDOC_CONTENT,
+            T.HEREDOC_MARKER_END,
+            T.HEREDOC_RAW,
+        )
         val INCLUDES = setOf(".", "source")
         val PREFIXES = setOf("coproc", "time")
         val REDIRECTIONS = TokenSet.create(T.HEREDOC_MARKER_TAG, T.REDIRECT)
@@ -103,7 +109,9 @@ class ShParser : LiteParser(
     }
 
     /** `>file`, `2>&1` or `<<EOF`. */
-    private fun atRedirection(): Boolean = atAny(REDIRECTIONS) || (at(T.NUMBER) && b.rawLookup(1).let { it != null && it in REDIRECTIONS })
+    private fun atRedirection(): Boolean {
+        return atAny(REDIRECTIONS) || (at(T.NUMBER) && b.rawLookup(1).let { it != null && it in REDIRECTIONS })
+    }
 
     private fun braceGroup() {
         advance()
@@ -189,7 +197,9 @@ class ShParser : LiteParser(
             T.ARITHMETIC_OPEN -> delimited(T.ARITHMETIC_CLOSE, ::arithmeticPart)
             T.LEFT_CURLY -> {
                 val m = mark()
-                delimited(T.RIGHT_CURLY) {
+                delimited(
+                    T.RIGHT_CURLY,
+                ) {
                     when {
                         at(T.LEFT_SQUARE) -> index()
                         else -> token()
@@ -230,7 +240,9 @@ class ShParser : LiteParser(
     }
 
     /** Whether the current token continues the word before it. */
-    private fun glued(): Boolean = !b.eof() && b.currentOffset == partEnd
+    private fun glued(): Boolean {
+        return !b.eof() && b.currentOffset == partEnd
+    }
 
     private fun ifCommand() {
         advance()
@@ -256,7 +268,9 @@ class ShParser : LiteParser(
     }
 
     private fun index() {
-        delimited(T.RIGHT_SQUARE) {
+        delimited(
+            T.RIGHT_SQUARE,
+        ) {
             when {
                 at(T.LEFT_SQUARE) -> index()
                 else -> arithmeticPart()
@@ -272,7 +286,14 @@ class ShParser : LiteParser(
 
     private fun let() {
         advance()
-        while (!b.eof() && !at(T.SEPARATOR) && !at(T.CONNECTOR) && !at(T.LINEFEED) && !atAny(CLOSERS) && !atRedirection()) {
+        while (
+            !b.eof()
+            && !at(T.SEPARATOR)
+            && !at(T.CONNECTOR)
+            && !at(T.LINEFEED)
+            && !atAny(CLOSERS)
+            && !atRedirection()
+        ) {
             when {
                 at(T.OPEN_QUOTE) -> delimited(T.CLOSE_QUOTE, ::arithmeticPart)
                 else -> arithmeticPart()
@@ -328,7 +349,10 @@ class ShParser : LiteParser(
         while (atAny(HEREDOC_BODY)) {
             val m = mark()
             if (!at(T.HEREDOC_MARKER_END)) advance()
-            expect(T.HEREDOC_MARKER_END, "end of the heredoc")
+            expect(
+                T.HEREDOC_MARKER_END,
+                "end of the heredoc",
+            )
             m.done(E.HEREDOC)
         }
         return true

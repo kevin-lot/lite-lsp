@@ -24,14 +24,19 @@ class ScalaOverrideReference(
         return super.isReferenceTo(element) || element in ScalaInheritance.ancestors(this.element)
     }
 
-    override fun resolveTargets(): List<PsiElement> = ScalaInheritance.overridden(element)
+    override fun resolveTargets(): List<PsiElement> {
+        return ScalaInheritance.overridden(element)
+    }
 }
 
 class ScalaOverrideRenameProcessor : LiteOverrideRenameProcessor(
     ScalaInheritance,
 )
 
-/** Supertypes and overrides, both ways: a member to what it overrides or implements, a type or member to its implementations. */
+/**
+ * Supertypes and overrides, both ways: a member to what it overrides or implements, a type or member to its
+ * implementations.
+ */
 object ScalaInheritance : LiteHierarchy {
     /** Classes, traits, objects, enums, enum cases and anonymous classes that name [type] as a parent. */
     override fun inheritors(
@@ -39,19 +44,28 @@ object ScalaInheritance : LiteHierarchy {
         scope: SearchScope,
     ): List<PsiElement> {
         return LiteHierarchy
-            .reachable(type) { next -> extensible(next)?.let { LiteHierarchy.users(it, scope).mapNotNull(::inheritorAt) }.orEmpty() }
+            .reachable(
+                type,
+            ) { next -> extensible(next)?.let { LiteHierarchy.users(it, scope).mapNotNull(::inheritorAt) }.orEmpty() }
             .toList()
     }
 
-    override fun isMember(element: PsiElement): Boolean = element is ScalaNamed && element.name != null && ownerOf(element) != null
+    override fun isMember(element: PsiElement): Boolean {
+        return element is ScalaNamed && element.name != null && ownerOf(element) != null
+    }
 
     /** Whether [member] is declared in a type that writes supertypes: decided on the tree, without resolving. */
-    fun mayOverride(member: ScalaNamed): Boolean = member.name != null && ownerOf(member)?.let(::superTypes).orEmpty().isNotEmpty()
+    fun mayOverride(member: ScalaNamed): Boolean {
+        return member.name != null && ownerOf(member)?.let(::superTypes).orEmpty().isNotEmpty()
+    }
 
     override fun overridden(member: PsiElement): List<PsiElement> {
         if (member !is ScalaNamed) return emptyList()
         val owner = ownerOf(member) ?: return emptyList()
-        return LiteHierarchy.nearest(owner, ::parents) { type -> members(type).filter { overrides(member, it) } }
+        return LiteHierarchy.nearest(
+            owner,
+            ::parents,
+        ) { type -> members(type).filter { overrides(member, it) } }
     }
 
     override fun overriders(
@@ -75,13 +89,17 @@ object ScalaInheritance : LiteHierarchy {
         }
     }
 
-    private fun arity(member: ScalaNamed): Int? = when (member) {
-        is ScalaFunction -> member.arity
-        is ScalaVariable -> 0
-        else -> null
+    private fun arity(member: ScalaNamed): Int? {
+        return when (member) {
+            is ScalaFunction -> member.arity
+            is ScalaVariable -> 0
+            else -> null
+        }
     }
 
-    private fun extensible(type: PsiElement): ScalaClass? = (type as? ScalaClass)?.takeIf { !it.isObject }
+    private fun extensible(type: PsiElement): ScalaClass? {
+        return (type as? ScalaClass)?.takeIf { !it.isObject }
+    }
 
     /** The type whose parents name [ref] (not as a type argument of one). */
     private fun inheritorAt(ref: PsiElement): PsiElement? {
@@ -101,7 +119,10 @@ object ScalaInheritance : LiteHierarchy {
         }.filter { ownerOf(it) == type }
     }
 
-    /** `override` is optional when implementing: same name, same parameter count; a `val` may implement a parameterless `def`. */
+    /**
+     * `override` is optional when implementing: same name, same parameter count; a `val` may implement a parameterless
+     * `def`.
+     */
     private fun overrides(
         member: ScalaNamed,
         base: ScalaNamed,
@@ -123,7 +144,11 @@ object ScalaInheritance : LiteHierarchy {
     }
 
     /** The last parent is the nearest one. */
-    private fun parents(owner: PsiElement): List<PsiElement> = superTypes(owner).asReversed().mapNotNull(ScalaResolve::classOfType)
+    private fun parents(owner: PsiElement): List<PsiElement> {
+        return superTypes(owner)
+            .asReversed()
+            .mapNotNull(ScalaResolve::classOfType)
+    }
 
     private fun superTypes(owner: PsiElement): List<ScalaType> {
         return when {

@@ -13,7 +13,10 @@ class DartCallee(
     val owner: DartType?,
 )
 
-/** A function type: the types of its parameters and of its result, as written, with the type arguments known around them. */
+/**
+ * A function type: the types of its parameters and of its result, as written, with the type arguments known around
+ * them.
+ */
 class DartSignature(
     val parameters: List<PsiElement?>,
     val result: PsiElement?,
@@ -21,13 +24,15 @@ class DartSignature(
 )
 
 /**
- * Calls: the function that gets an argument list, the parameter of each argument, and the types they give. A closure parameter gets the
- * type that the function expects, and `T` of `map<T>` comes from what the closure returns.
+ * Calls: the function that gets an argument list, the parameter of each argument, and the types they give. A closure
+ * parameter gets the type that the function expects, and `T` of `map<T>` comes from what the closure returns.
  */
 object DartCalls {
     private val ALIAS_GUARD = RecursionGuard()
 
-    /** What calling [target] gives when it is a variable: the result of its function type, or of the closure it holds. */
+    /**
+     * What calling [target] gives when it is a variable: the result of its function type, or of the closure it holds.
+     */
     fun called(
         target: PsiElement,
         owner: DartType?,
@@ -90,7 +95,10 @@ object DartCalls {
         }
     }
 
-    /** The type of the parameter [form] of a closure, when it writes none: that of the function type the closure is given to. */
+    /**
+     * The type of the parameter [form] of a closure, when it writes none: that of the function type the closure is
+     * given to.
+     */
     fun closureParameter(form: PsiElement): DartType? {
         val closure = PsiTreeUtil
             .findFirstParent(form) { it.isA(E.FORMAL_PARAMETER_LIST) }
@@ -106,15 +114,16 @@ object DartCalls {
     }
 
     /**
-     * The type arguments of a call of [callee]: written (`f<int>()`), else read from the arguments. Those of a constructor are the type
-     * parameters of its class. [closures] off leaves the closures out: their own parameters are typed from the rest.
+     * The type arguments of a call of [callee]: written (`f<int>()`), else read from the arguments. A constructor has
+     * the type parameters of its class. [closures] off leaves the closures out: the rest gives their types.
      */
     fun inferred(
         call: PsiElement,
         callee: DartCallee,
         closures: Boolean = true,
     ): Map<PsiElement, DartType?> {
-        val constructor = callee.function.elementType in DartResolver.CONSTRUCTORS || isUnnamedConstructor(callee.function)
+        val constructor = callee.function.elementType in DartResolver.CONSTRUCTORS
+            || isUnnamedConstructor(callee.function)
         val generic = callee
             .owner
             ?.declaration
@@ -129,7 +138,8 @@ object DartCalls {
         val base = DartTypes
             .bindings(callee.owner)
             .filterKeys { it !in open }
-        val (functions, values) = filled(call, callee.function).partition { (_, argument) -> argument.isA(E.FUNCTION_EXPRESSION) }
+        val (functions, values) = filled(call, callee.function)
+            .partition { (_, argument) -> argument.isA(E.FUNCTION_EXPRESSION) }
         values.forEach { (parameter, argument) ->
             val parameterType = typeOf(parameter)
             val argumentType = DartTypes.of(argument)
@@ -195,7 +205,10 @@ object DartCalls {
             ?: declared(alias, own).takeIf { alias.child(E.FORMAL_PARAMETER_LIST) != null }
     }
 
-    /** Binds the [open] type parameters [written] names to what [actual] holds there: `List<T>` against a `List<Shape>` gives `T`. */
+    /**
+     * Binds the [open] type parameters [written] names to what [actual] holds there: `List<T>` against a `List<Shape>`
+     * gives `T`.
+     */
     fun unify(
         written: PsiElement?,
         actual: DartType?,
@@ -274,7 +287,10 @@ object DartCalls {
     ): DartCallee? {
         val declaration = target.parent ?: return null
         return when (declaration.elementType) {
-            in DartResolver.CLASSES -> DartResolver.constructor(declaration, null)?.let { DartCallee(it, DartType(declaration)) }
+            in DartResolver.CLASSES -> DartResolver.constructor(declaration, null)?.let { DartCallee(
+                it,
+                DartType(declaration),
+            ) }
             in DartResolver.CONSTRUCTORS -> {
                 val enclosing = DartResolver.enclosingType(declaration)
                 DartCallee(declaration, enclosing)
@@ -296,9 +312,14 @@ object DartCalls {
         return DartSignature(parameters, result, bindings)
     }
 
-    /** `<void Function(A)>[(a) => …]`, `<String, void Function(A)>{'k': (a) => …}`: the last type argument of the literal. */
+    /**
+     * `<void Function(A)>[(a) => …]`, `<String, void Function(A)>{'k': (a) => …}`: the last type argument of the
+     * literal.
+     */
     private fun element(holder: PsiElement): DartSignature? {
-        val literal = PsiTreeUtil.findFirstParent(holder) { it.isA(E.LIST_LITERAL_EXPRESSION) || it.isA(E.SET_OR_MAP_LITERAL_EXPRESSION) }
+        val literal = PsiTreeUtil.findFirstParent(
+            holder,
+        ) { it.isA(E.LIST_LITERAL_EXPRESSION) || it.isA(E.SET_OR_MAP_LITERAL_EXPRESSION) }
         val type = literal
             ?.child(E.TYPE_ARGUMENTS)
             ?.childrenOf(E.TYPE)
@@ -307,8 +328,8 @@ object DartCalls {
     }
 
     /**
-     * The function type [closure] must have: that of the parameter it is an argument of, of the variable it initializes or is assigned to,
-     * of the result of its function, or of the elements of the typed collection it is in.
+     * The function type [closure] must have: that of the parameter it is an argument of, of the variable it initializes
+     * or is assigned to, of the result of its function, or of the elements of the typed collection it is in.
      */
     private fun expected(closure: PsiElement): DartSignature? {
         val holder = closure.parent ?: return null
@@ -367,10 +388,14 @@ object DartCalls {
     }
 
     private fun isUnnamedConstructor(function: PsiElement): Boolean {
-        return function.isA(E.METHOD_DECLARATION) && function.child(E.COMPONENT_NAME)?.text == DartResolver.enclosingType(function)?.name
+        return function.isA(E.METHOD_DECLARATION)
+            && function.child(E.COMPONENT_NAME)?.text == DartResolver.enclosingType(function)?.name
     }
 
-    /** What a closure returns: the expression after `=>`, or the first `return` of its block; a `Future` of it when it is `async`. */
+    /**
+     * What a closure returns: the expression after `=>`, or the first `return` of its block; a `Future` of it when it
+     * is `async`.
+     */
     private fun result(closure: PsiElement): DartType? {
         val body = closure.child(E.FUNCTION_BODY) ?: return null
         val returned = body
@@ -385,14 +410,20 @@ object DartCalls {
             ?: type
     }
 
-    /** The function type of [parameter] (the name of a parameter): written on it, behind a `typedef`, or that of the field of `this.x`. */
+    /**
+     * The function type of [parameter] (the name of a parameter): written on it, behind a `typedef`, or that of the
+     * field of `this.x`.
+     */
     private fun signature(
         parameter: PsiElement,
         bindings: Map<PsiElement, DartType?>,
     ): DartSignature? {
         val form = parameter.parent ?: return null
         return when (form.elementType) {
-            E.FIELD_FORMAL_PARAMETER -> (parameter as? DartRef)?.let(DartResolver::resolve)?.firstOrNull()?.let { signature(it, bindings) }
+            E.FIELD_FORMAL_PARAMETER -> (parameter as? DartRef)
+                ?.let(DartResolver::resolve)
+                ?.firstOrNull()
+                ?.let { signature(it, bindings) }
             E.FUNCTION_FORMAL_PARAMETER -> declared(form, bindings)
             E.SIMPLE_FORMAL_PARAMETER,
             E.VAR_ACCESS_DECLARATION -> signatureOf(form.child(E.TYPE), bindings)

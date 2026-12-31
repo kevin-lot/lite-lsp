@@ -6,8 +6,8 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
 /**
- * The editor lexes a file on the UI thread when it opens. One line of 40 000 characters took seconds, and 4 times more at each doubling. A
- * lexer that reads the line again for each token has a smaller cost by character: it gets 160 000.
+ * The editor lexes a file on the UI thread when it opens. One line of 40 000 characters took seconds, and 4 times more
+ * at each doubling. A lexer that reads the line again for each token has a smaller cost by character: it gets 160 000.
  */
 @RunWith(Parameterized::class)
 class FmtLinearTimeTest(
@@ -23,7 +23,10 @@ class FmtLinearTimeTest(
         fun cases(): List<Array<Any>> {
             return listOf(
                 case("a.bnf", N / 2) { "a(".repeat(it) },
-                case("a.dockerfile", 4 * N) { "- " + "$".repeat(it) },
+                case(
+                    "a.dockerfile",
+                    4 * N,
+                ) { "- " + "$".repeat(it) },
                 case("a.fish", N) { "- " + "$".repeat(it) },
                 case("a.flex", N) { "[".repeat(it) },
                 case("a.hocon", N) { "a " + "-".repeat(it) },
@@ -39,10 +42,16 @@ class FmtLinearTimeTest(
                 case("a.tf", N / 2) { "[a".repeat(it) },
                 case("a.toml", N) { "a = " + "-".repeat(it) },
                 case("a.toml", N / 2) { "a.".repeat(it) },
-                case("CODEOWNERS", N) { "a: " + "+".repeat(it) },
+                case(
+                    "CODEOWNERS",
+                    N,
+                ) { "a: " + "+".repeat(it) },
                 case("justfile", N) { "a".repeat(it) },
                 case("justfile", 4 * N) { ",".repeat(it) },
-                case("Makefile", 4 * N) { "a = " + "&".repeat(it) },
+                case(
+                    "Makefile",
+                    4 * N,
+                ) { "a = " + "&".repeat(it) },
                 case("Pipfile", N) { "a: " + "-".repeat(it) },
             )
         }
@@ -51,9 +60,13 @@ class FmtLinearTimeTest(
             name: String,
             size: Int,
             text: (Int) -> String,
-        ): Array<Any> = arrayOf(name, size, text)
+        ): Array<Any> {
+            return arrayOf(name, size, text)
+        }
     }
 
     @Test
-    fun `one long line is lexed in linear time`() = LinearTime(size, text = text).check { lex(name, it + "\n") }
+    fun `one long line is lexed in linear time`() {
+        LinearTime(size, text = text).check { lex(name, it + "\n") }
+    }
 }

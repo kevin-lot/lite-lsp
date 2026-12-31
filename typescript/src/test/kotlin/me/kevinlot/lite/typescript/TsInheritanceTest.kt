@@ -16,7 +16,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 
-/** Supertypes and overrides: Go to Implementation, the reference of an overriding name, Find Usages and rename through the chain. */
+/**
+ * Supertypes and overrides: Go to Implementation, the reference of an overriding name, Find Usages and rename through
+ * the chain.
+ */
 @RunWith(JUnit4::class)
 class TsInheritanceTest : TsTestCase() {
     private val api = """
@@ -50,7 +53,10 @@ class TsInheritanceTest : TsTestCase() {
 
     @Test
     fun `a member in a cycle of types does not override itself`() {
-        val file = myFixture.configureByText("a.ts", "class A extends B {\n  run() {}\n}\nclass B extends A {}\n")
+        val file = myFixture.configureByText(
+            "a.ts",
+            "class A extends B {\n  run() {}\n}\nclass B extends A {}\n",
+        )
         assertNull(file.member("A", "run").reference?.resolve())
     }
 
@@ -67,11 +73,26 @@ class TsInheritanceTest : TsTestCase() {
     fun `an overriding name points to the member of the nearest supertype`() {
         setup()
         val file = implFile()
-        assertEquals(listOf("BaseRepo.find"), overridden(file.member("DbRepo", "find")))
-        assertEquals(listOf("Repo.find"), overridden(file.member("BaseRepo", "find")))
-        assertEquals(listOf("Repo.find"), overridden(file.member("MemoryRepo", "find")))
-        assertEquals(listOf("Repo.size"), overridden(file.member("MemoryRepo", "size")))
-        assertEquals(listOf("CachedRepo.evict"), overridden(file.member("MemoryRepo", "evict")))
+        assertEquals(
+            listOf("BaseRepo.find"),
+            overridden(file.member("DbRepo", "find")),
+        )
+        assertEquals(
+            listOf("Repo.find"),
+            overridden(file.member("BaseRepo", "find")),
+        )
+        assertEquals(
+            listOf("Repo.find"),
+            overridden(file.member("MemoryRepo", "find")),
+        )
+        assertEquals(
+            listOf("Repo.size"),
+            overridden(file.member("MemoryRepo", "size")),
+        )
+        assertEquals(
+            listOf("CachedRepo.evict"),
+            overridden(file.member("MemoryRepo", "evict")),
+        )
     }
 
     @Test
@@ -82,43 +103,88 @@ class TsInheritanceTest : TsTestCase() {
             .editor
             .caretModel
             .moveToOffset(myFixture.file.text.indexOf("evict") + 1)
-        val targets = GotoDeclarationAction.findAllTargetElements(project, myFixture.editor, myFixture.caretOffset)
-        assertEquals(listOf("CachedRepo.evict"), targets.map(::label))
+        val targets = GotoDeclarationAction.findAllTargetElements(
+            project,
+            myFixture.editor,
+            myFixture.caretOffset,
+        )
+        assertEquals(
+            listOf("CachedRepo.evict"),
+            targets.map(::label),
+        )
     }
 
     @Test
     fun `implementations in a cycle of types`() {
-        val file = myFixture.configureByText("a.ts", "class A extends B {\n  run() {}\n}\nclass B extends A {}\n")
-        assertEquals(listOf("A", "B"), implementations(file.type("A")))
+        val file = myFixture.configureByText(
+            "a.ts",
+            "class A extends B {\n  run() {}\n}\nclass B extends A {}\n",
+        )
+        assertEquals(
+            listOf("A", "B"),
+            implementations(file.type("A")),
+        )
     }
 
     @Test
     fun `implementations of a class are its subclasses, not the users of the type`() {
         setup()
-        assertEquals(listOf("DbRepo"), implementations(implFile().type("BaseRepo")))
+        assertEquals(
+            listOf("DbRepo"),
+            implementations(implFile().type("BaseRepo")),
+        )
         assertEmpty(implementations(implFile().type("User")))
     }
 
     @Test
     fun `implementations of an abstract member`() {
         setup()
-        assertEquals(listOf("DbRepo.find"), implementations(implFile().member("BaseRepo", "find")))
-        assertEmpty(implementations(implFile().member("DbRepo", "find")))
+        assertEquals(
+            listOf("DbRepo.find"),
+            implementations(implFile().member("BaseRepo", "find")),
+        )
+        assertEmpty(implementations(
+            implFile().member("DbRepo", "find"),
+        ))
     }
 
     @Test
     fun `implementations of an interface are its classes and interfaces, transitively`() {
         val file = setup()
-        assertEquals(listOf("BaseRepo", "CachedRepo", "DbRepo", "MemoryRepo"), implementations(file.type("Repo")))
-        assertEquals(listOf("MemoryRepo"), implementations(file.type("CachedRepo")))
+        assertEquals(
+            listOf(
+                "BaseRepo",
+                "CachedRepo",
+                "DbRepo",
+                "MemoryRepo",
+            ),
+            implementations(file.type("Repo")),
+        )
+        assertEquals(
+            listOf("MemoryRepo"),
+            implementations(file.type("CachedRepo")),
+        )
     }
 
     @Test
     fun `implementations of an interface member`() {
         val file = setup()
-        assertEquals(listOf("BaseRepo.find", "DbRepo.find", "MemoryRepo.find"), implementations(file.member("Repo", "find")))
-        assertEquals(listOf("BaseRepo.size", "MemoryRepo.size"), implementations(file.member("Repo", "size")))
-        assertEquals(listOf("MemoryRepo.evict"), implementations(file.member("CachedRepo", "evict")))
+        assertEquals(
+            listOf(
+                "BaseRepo.find",
+                "DbRepo.find",
+                "MemoryRepo.find",
+            ),
+            implementations(file.member("Repo", "find")),
+        )
+        assertEquals(
+            listOf("BaseRepo.size", "MemoryRepo.size"),
+            implementations(file.member("Repo", "size")),
+        )
+        assertEquals(
+            listOf("MemoryRepo.evict"),
+            implementations(file.member("CachedRepo", "evict")),
+        )
     }
 
     @Test
@@ -127,26 +193,52 @@ class TsInheritanceTest : TsTestCase() {
             "a.ts",
             "interface Api {\n  run(): void;\n  name: string;\n}\nconst local: Api = { run() {}, name: 'x' };\n",
         )
-        assertEquals(listOf("local"), implementations(file.type("Api")))
-        assertEquals(listOf("local.run"), implementations(file.member("Api", "run")))
-        assertEquals(listOf("local.name"), implementations(file.member("Api", "name")))
+        assertEquals(
+            listOf("local"),
+            implementations(file.type("Api")),
+        )
+        assertEquals(
+            listOf("local.run"),
+            implementations(file.member("Api", "run")),
+        )
+        assertEquals(
+            listOf("local.name"),
+            implementations(file.member("Api", "name")),
+        )
         val run = PsiTreeUtil
             .findChildrenOfType(file, TsNamedDecl::class.java)
             .last { it.name == "run" }
-        assertSame(file.member("Api", "run"), run.reference?.resolve())
+        assertSame(
+            file.member("Api", "run"),
+            run.reference?.resolve(),
+        )
     }
 
     @Test
     fun `plain javascript subclass`() {
-        val base = myFixture.addFileToProject("a.js", "export class A {\n  run() {}\n  stop() {}\n}\n")
+        val base = myFixture.addFileToProject(
+            "a.js",
+            "export class A {\n  run() {}\n  stop() {}\n}\n",
+        )
         val sub = myFixture.addFileToProject(
             "b.js",
             "import { A } from './a';\nexport class B extends A {\n  run() {}\n}\nnew B().run();\n",
         )
-        assertEquals(listOf("B"), implementations(base.type("A")))
-        assertEquals(listOf("B.run"), implementations(base.member("A", "run")))
-        assertEmpty(implementations(base.member("A", "stop")))
-        assertSame(base.member("A", "run"), sub.member("B", "run").reference?.resolve())
+        assertEquals(
+            listOf("B"),
+            implementations(base.type("A")),
+        )
+        assertEquals(
+            listOf("B.run"),
+            implementations(base.member("A", "run")),
+        )
+        assertEmpty(implementations(
+            base.member("A", "stop"),
+        ))
+        assertSame(
+            base.member("A", "run"),
+            sub.member("B", "run").reference?.resolve(),
+        )
     }
 
     @Test
@@ -156,9 +248,15 @@ class TsInheritanceTest : TsTestCase() {
             "class A {\n  constructor() {}\n  private cache = 1;\n  #key = 1;\n}\n"
             + "class B extends A {\n  constructor() { super(); }\n  cache = 2;\n  #key = 2;\n}\n",
         )
-        assertEmpty(implementations(file.member("A", "constructor")))
-        assertEmpty(implementations(file.member("A", "cache")))
-        assertEmpty(implementations(file.member("A", "#key")))
+        assertEmpty(implementations(
+            file.member("A", "constructor"),
+        ))
+        assertEmpty(implementations(
+            file.member("A", "cache"),
+        ))
+        assertEmpty(implementations(
+            file.member("A", "#key"),
+        ))
         assertNull(file.member("B", "constructor").reference)
         assertNull(file.member("B", "cache").reference)
     }
@@ -169,8 +267,17 @@ class TsInheritanceTest : TsTestCase() {
         myFixture.checkRename(
             "find",
             "get",
-            TestFile("api.ts", api.replace("find", "<ref>find")),
-            TestFile("impl.ts", marked.replace("<ref>find(id: string): User {", "<caret>find(id: string): User {")),
+            TestFile(
+                "api.ts",
+                api.replace("find", "<ref>find"),
+            ),
+            TestFile(
+                "impl.ts",
+                marked.replace(
+                    "<ref>find(id: string): User {",
+                    "<caret>find(id: string): User {",
+                ),
+            ),
         )
     }
 
@@ -179,8 +286,14 @@ class TsInheritanceTest : TsTestCase() {
         myFixture.checkRename(
             "find",
             "get",
-            TestFile("api.ts", api.replace("find", "<caret>find")),
-            TestFile("impl.ts", impl.replace("find", "<ref>find")),
+            TestFile(
+                "api.ts",
+                api.replace("find", "<caret>find"),
+            ),
+            TestFile(
+                "impl.ts",
+                impl.replace("find", "<ref>find"),
+            ),
         )
     }
 
@@ -189,7 +302,10 @@ class TsInheritanceTest : TsTestCase() {
         myFixture.checkRename(
             "run",
             "start",
-            TestFile("a.ts", "interface Api { <caret>run(): void; }\nconst local: Api = { <ref>run() {} };\nlocal.<ref>run();\n"),
+            TestFile(
+                "a.ts",
+                "interface Api { <caret>run(): void; }\nconst local: Api = { <ref>run() {} };\nlocal.<ref>run();\n",
+            ),
         )
     }
 
@@ -198,7 +314,10 @@ class TsInheritanceTest : TsTestCase() {
         myFixture.checkRename(
             "run",
             "start",
-            TestFile("a.ts", "class A {\n  <caret>run() {}\n}\nclass B {\n  run() {}\n}\nnew A().<ref>run();\nnew B().run();\n"),
+            TestFile(
+                "a.ts",
+                "class A {\n  <caret>run() {}\n}\nclass B {\n  run() {}\n}\nnew A().<ref>run();\nnew B().run();\n",
+            ),
         )
     }
 
@@ -206,13 +325,26 @@ class TsInheritanceTest : TsTestCase() {
     fun `static and instance members do not override each other`() {
         val file = myFixture.configureByText(
             "a.ts",
-            "class A {\n  static make() {}\n  make() {}\n}\nclass B extends A {\n  static make() {}\n}\nclass C extends A {\n  make() "
+            "class A {\n  static make() {}\n  make() {}\n}\nclass B extends A {\n  static make() {}\n}\nclass C "
+            + "extends A {\n  make() "
             + "{}\n}\n",
         )
-        assertEquals(listOf("B.make"), implementations(file.member("A", "make", 0)))
-        assertEquals(listOf("C.make"), implementations(file.member("A", "make", 1)))
-        assertSame(file.member("A", "make", 0), file.member("B", "make").reference?.resolve())
-        assertSame(file.member("A", "make", 1), file.member("C", "make").reference?.resolve())
+        assertEquals(
+            listOf("B.make"),
+            implementations(file.member("A", "make", 0)),
+        )
+        assertEquals(
+            listOf("C.make"),
+            implementations(file.member("A", "make", 1)),
+        )
+        assertSame(
+            file.member("A", "make", 0),
+            file.member("B", "make").reference?.resolve(),
+        )
+        assertSame(
+            file.member("A", "make", 1),
+            file.member("C", "make").reference?.resolve(),
+        )
     }
 
     @Test
@@ -223,21 +355,35 @@ class TsInheritanceTest : TsTestCase() {
             .findAll()
             .map { it.element }
         assertEquals(
-            listOf("BaseRepo.find", "DbRepo.find", "MemoryRepo.find"),
+            listOf(
+                "BaseRepo.find",
+                "DbRepo.find",
+                "MemoryRepo.find",
+            ),
             usages.filterIsInstance<TsNamedDecl>().map(::label).sorted(),
         )
-        assertEquals(listOf("repo.find"), usages.filter { it !is TsNamedDecl }.map { it.text })
+        assertEquals(
+            listOf("repo.find"),
+            usages.filter { it !is TsNamedDecl }.map { it.text },
+        )
         val overrides = ReferencesSearch
             .search(implFile().member("BaseRepo", "find"))
             .findAll()
             .map { it.element }
-        assertEquals(listOf("DbRepo.find"), overrides.filterIsInstance<TsNamedDecl>().map(::label))
+        assertEquals(
+            listOf("DbRepo.find"),
+            overrides.filterIsInstance<TsNamedDecl>().map(::label),
+        )
     }
 
-    private fun implementations(element: PsiElement): List<String> = implementations(element, ::label)
+    private fun implementations(element: PsiElement): List<String> {
+        return implementations(element, ::label)
+    }
 
     @IgnorableReturnValue
-    private fun implFile(): PsiFile = myFixture.configureFromTempProjectFile("impl.ts")
+    private fun implFile(): PsiFile {
+        return myFixture.configureFromTempProjectFile("impl.ts")
+    }
 
     private fun label(element: PsiElement): String {
         val name = (element as PsiNamedElement).name
@@ -263,7 +409,13 @@ class TsInheritanceTest : TsTestCase() {
         type: String,
         name: String,
         index: Int = 0,
-    ): TsNamedDecl = type(type).members.filterIsInstance<TsNamedDecl>().filter { it.name == name }[index]
+    ): TsNamedDecl {
+        return type(type).members.filterIsInstance<TsNamedDecl>().filter { it.name == name }[index]
+    }
 
-    private fun PsiElement.type(name: String): TsClass = PsiTreeUtil.findChildrenOfType(this, TsClass::class.java).first { it.name == name }
+    private fun PsiElement.type(name: String): TsClass {
+        return PsiTreeUtil
+            .findChildrenOfType(this, TsClass::class.java)
+            .first { it.name == name }
+    }
 }

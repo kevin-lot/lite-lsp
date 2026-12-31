@@ -18,9 +18,21 @@ import me.kevinlot.lite.core.LiteFindUsagesProvider
 class FmtBraceMatcher(
     format: Format,
 ) : LiteBraceMatcher(
-    BracePair(format.token(Cat.LBRACE), format.token(Cat.RBRACE), true),
-    BracePair(format.token(Cat.LBRACKET), format.token(Cat.RBRACKET), false),
-    BracePair(format.token(Cat.LPAREN), format.token(Cat.RPAREN), false),
+    BracePair(
+        format.token(Cat.LBRACE),
+        format.token(Cat.RBRACE),
+        true,
+    ),
+    BracePair(
+        format.token(Cat.LBRACKET),
+        format.token(Cat.RBRACKET),
+        false,
+    ),
+    BracePair(
+        format.token(Cat.LPAREN),
+        format.token(Cat.RPAREN),
+        false,
+    ),
 )
 
 class FmtCommenter(
@@ -38,9 +50,13 @@ class FmtFindUsagesProvider(
     TokenSet.create(format.token(Cat.COMMENT)),
     TokenSet.EMPTY,
 ) {
-    override fun isDeclaration(element: PsiElement) = element is FmtWord && element.decl != null
+    override fun isDeclaration(element: PsiElement): Boolean {
+        return element is FmtWord && element.decl != null
+    }
 
-    override fun kindOf(element: PsiElement) = (element as? FmtWord)?.decl?.key?.kind ?: "name"
+    override fun kindOf(element: PsiElement): String {
+        return (element as? FmtWord)?.decl?.key?.kind ?: "name"
+    }
 }
 
 class FmtHighlighterFactory(
@@ -51,9 +67,13 @@ class FmtHighlighterFactory(
         virtualFile: VirtualFile?,
     ): SyntaxHighlighter {
         return object : SyntaxHighlighterBase() {
-            override fun getHighlightingLexer(): Lexer = format.lexer()
+            override fun getHighlightingLexer(): Lexer {
+                return format.lexer()
+            }
 
-            override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> = pack((t as? FmtToken)?.cat?.key)
+            override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
+                return pack((t as? FmtToken)?.cat?.key)
+            }
         }
     }
 }

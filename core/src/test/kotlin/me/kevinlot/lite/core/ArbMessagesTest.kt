@@ -21,14 +21,26 @@ class ArbMessagesTest {
     @Test
     fun `described names are without their sign`() {
         val described = ArbMessages(text).described
-        assertEquals(listOf("title"), described.map { it.text })
-        assertEquals(listOf("title"), described.map { it.range.substring(text) })
+        assertEquals(
+            listOf("title"),
+            described.map { it.text },
+        )
+        assertEquals(
+            listOf("title"),
+            described.map { it.range.substring(text) },
+        )
     }
 
     @Test
     fun `messages are the keys of the top level`() {
         val messages = ArbMessages(text).messages
-        assertEquals(listOf("title", "list", "quote", "last"), messages.map { it.text })
-        assertEquals(messages.map { it.text }, messages.map { it.range.substring(text) })
+        assertEquals(
+            listOf("title", "list", "quote", "last"),
+            messages.map { it.text },
+        )
+        assertEquals(
+            messages.map { it.text },
+            messages.map { it.range.substring(text) },
+        )
     }
 }

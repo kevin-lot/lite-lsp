@@ -16,14 +16,16 @@ import me.kevinlot.lite.kotlin.psi.KtProperty
 import me.kevinlot.lite.kotlin.resolve.KtResolver
 
 /**
- * Smart casts: the type that an `is` check gives a stable value where it holds (`if`, `&&`, `||`, `when`, `require`, return). Not modelled:
- * an assignment that ends a cast, several `is` in one `when` entry, null checks.
+ * Smart casts: the type that an `is` check gives a stable value where it holds (`if`, `&&`, `||`, `when`, `require`,
+ * return). Not modelled: an assignment that ends a cast, several `is` in one `when` entry, null checks.
  */
 object KtSmartCasts {
     private val CONTRACTS = setOf("require", "check", "assert")
     private val JUMPS = setOf(E.RETURN, E.THROW, E.BREAK, E.CONTINUE)
 
-    /** The type [ref], which resolves to [target], has from the checks that hold where it is written; null without any. */
+    /**
+     * The type [ref], which resolves to [target], has from the checks that hold where it is written; null without any.
+     */
     fun castOf(
         ref: KtNameReferenceExpression,
         target: PsiElement?,
@@ -130,7 +132,9 @@ object KtSmartCasts {
     ): KtTy? {
         val conditions = entry
             .children
-            .filter { it.node.elementType == E.WHEN_CONDITION_IS_PATTERN || it.node.elementType == E.WHEN_CONDITION_EXPRESSION }
+            .filter {
+                it.node.elementType == E.WHEN_CONDITION_IS_PATTERN || it.node.elementType == E.WHEN_CONDITION_EXPRESSION
+            }
         if (prev in conditions || conditions.size != 1) return null
         val condition = conditions.single() as KtElement
         if (condition.node.elementType == E.WHEN_CONDITION_EXPRESSION) {
@@ -152,7 +156,9 @@ object KtSmartCasts {
             .known()
     }
 
-    private fun ifOf(branch: PsiElement): KtElement? = branch.parent?.takeIf { it.node.elementType == E.IF } as? KtElement
+    private fun ifOf(branch: PsiElement): KtElement? {
+        return branch.parent?.takeIf { it.node.elementType == E.IF } as? KtElement
+    }
 
     /** `x is T` (or `x !is T` when [negated]) on [target]. */
     private fun isCheck(
@@ -211,14 +217,25 @@ object KtSmartCasts {
                 val inner = operands(condition).firstOrNull()
                 negative(inner, target)
             }
-            E.PREFIX_EXPRESSION -> operands(condition).takeIf { operator(condition) == "!" }?.lastOrNull()?.let { positive(it, target) }
+            E.PREFIX_EXPRESSION -> operands(condition).takeIf {
+                operator(condition) == "!"
+            }?.lastOrNull()?.let { positive(it, target) }
             else -> null
         }
     }
 
-    private fun operands(e: PsiElement): List<PsiElement> = e.children.filter { it is KtElement }
+    private fun operands(e: PsiElement): List<PsiElement> {
+        return e
+            .children
+            .filter { it is KtElement }
+    }
 
-    private fun operator(e: PsiElement): String? = e.children.firstOrNull { it.node.elementType == E.OPERATION_REFERENCE }?.text
+    private fun operator(e: PsiElement): String? {
+        return e
+            .children
+            .firstOrNull { it.node.elementType == E.OPERATION_REFERENCE }
+            ?.text
+    }
 
     /** The type [condition] gives [target] when it is true. */
     private fun positive(
@@ -237,7 +254,9 @@ object KtSmartCasts {
                 val inner = operands(condition).firstOrNull()
                 positive(inner, target)
             }
-            E.PREFIX_EXPRESSION -> operands(condition).takeIf { operator(condition) == "!" }?.lastOrNull()?.let { negative(it, target) }
+            E.PREFIX_EXPRESSION -> operands(condition).takeIf {
+                operator(condition) == "!"
+            }?.lastOrNull()?.let { negative(it, target) }
             else -> null
         }
     }
@@ -262,5 +281,7 @@ object KtSmartCasts {
         }
     }
 
-    private fun KtTy.known(): KtTy? = takeUnless { it == KtTy.Unknown }
+    private fun KtTy.known(): KtTy? {
+        return takeUnless { it == KtTy.Unknown }
+    }
 }

@@ -14,7 +14,11 @@ class PbCorpusTest : PbTestCase() {
     @Test
     fun `corpus`() {
         val dirs = LiteCorpus.dirs("LITE_PROTO_CORPUS", testRootDisposable) ?: return
-        val files = LiteCorpus.files(dirs, maxBytes = Long.MAX_VALUE, skipped = emptySet()) { it.extension == "proto" }
+        val files = LiteCorpus.files(
+            dirs,
+            maxBytes = Long.MAX_VALUE,
+            skipped = emptySet(),
+        ) { it.extension == "proto" }
         val report = CorpusReport("proto corpus")
         for (f in files) {
             val psi = LiteCorpus.psi(project, f) ?: continue

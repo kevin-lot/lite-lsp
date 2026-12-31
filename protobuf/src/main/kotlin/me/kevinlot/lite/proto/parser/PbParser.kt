@@ -6,14 +6,34 @@ import me.kevinlot.lite.core.LiteParser
 import me.kevinlot.lite.proto.lexer.PbTokens as T
 import me.kevinlot.lite.proto.parser.PbElementTypes as E
 
-/** Protocol Buffers parser, after the specifications of proto2, proto3 and the editions. A keyword is a name where a name is expected. */
+/**
+ * Protocol Buffers parser, after the specifications of proto2, proto3 and the editions. A keyword is a name where a
+ * name is expected.
+ */
 class PbParser : LiteParser(
     comments = T.COMMENTS,
 ) {
     private companion object {
-        val LABELS = TokenSet.create(T.kw("optional"), T.kw("repeated"), T.kw("required"))
-        val IMPORT_MODIFIERS = TokenSet.create(T.kw("option"), T.kw("public"), T.kw("weak"))
-        val STATEMENT_PARTS = TokenSet.create(T.ASSIGN, T.COMMA, T.ID, T.MINUS, T.NUMBER, T.STRING, T.kw("max"), T.kw("to"))
+        val LABELS = TokenSet.create(
+            T.kw("optional"),
+            T.kw("repeated"),
+            T.kw("required"),
+        )
+        val IMPORT_MODIFIERS = TokenSet.create(
+            T.kw("option"),
+            T.kw("public"),
+            T.kw("weak"),
+        )
+        val STATEMENT_PARTS = TokenSet.create(
+            T.ASSIGN,
+            T.COMMA,
+            T.ID,
+            T.MINUS,
+            T.NUMBER,
+            T.STRING,
+            T.kw("max"),
+            T.kw("to"),
+        )
         val VISIBILITIES = TokenSet.create(T.kw("export"), T.kw("local"))
         val VISIBLE = TokenSet.create(T.kw("enum"), T.kw("message"))
     }
@@ -33,7 +53,9 @@ class PbParser : LiteParser(
         }
         val m = mark()
         advance()
-        nestedContent { repeated({ at(T.RBRACE) }) { if (!eat(T.SEMI)) entry() } }
+        nestedContent { repeated(
+            { at(T.RBRACE) },
+        ) { if (!eat(T.SEMI)) entry() } }
         expect(T.RBRACE, "'}'")
         m.done(type)
     }
@@ -155,7 +177,9 @@ class PbParser : LiteParser(
         m.done(E.MESSAGE_DEFINITION)
     }
 
-    private fun messageBody() = body(E.MESSAGE_BODY, ::messageEntry)
+    private fun messageBody() {
+        body(E.MESSAGE_BODY, ::messageEntry)
+    }
 
     private fun messageEntry() {
         visibility()
@@ -180,7 +204,9 @@ class PbParser : LiteParser(
         expect(T.kw("returns"), "'returns'")
         methodType()
         when {
-            at(T.LBRACE) -> body(E.METHOD_OPTIONS) { if (at(T.kw("option"))) option() }
+            at(T.LBRACE) -> body(
+                E.METHOD_OPTIONS,
+            ) { if (at(T.kw("option"))) option() }
             else -> endStatement()
         }
         m.done(E.SERVICE_METHOD)
@@ -212,7 +238,10 @@ class PbParser : LiteParser(
     }
 
     private fun oneof() {
-        definition(E.ONEOF_DEFINITION, E.ONEOF_BODY) {
+        definition(
+            E.ONEOF_DEFINITION,
+            E.ONEOF_BODY,
+        ) {
             when (b.tokenType) {
                 T.kw("option") -> option()
                 else -> field()
@@ -280,7 +309,10 @@ class PbParser : LiteParser(
     }
 
     private fun service() {
-        definition(E.SERVICE_DEFINITION, E.SERVICE_BODY) {
+        definition(
+            E.SERVICE_DEFINITION,
+            E.SERVICE_BODY,
+        ) {
             when (b.tokenType) {
                 T.kw("option") -> option()
                 T.kw("rpc") -> method()

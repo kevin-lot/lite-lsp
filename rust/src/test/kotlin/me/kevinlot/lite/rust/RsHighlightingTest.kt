@@ -20,11 +20,16 @@ class RsHighlightingTest : BasePlatformTestCase() {
     }
 
     @Test
-    fun `color keys keep their saved name`() = assertEquals("RS_KEYWORD", RsColors.KEYWORD.externalName)
+    fun `color keys keep their saved name`() {
+        assertEquals(
+            "RS_KEYWORD",
+            RsColors.KEYWORD.externalName,
+        )
+    }
 
     /**
-     * Highlighting and every reference on the examples: no throw, no slow file. CPU time of the thread, after a warm-up file. Wall time
-     * grows with the load of the machine; a loop or an exponential stays far above [MAX_MS] anywhere.
+     * Highlighting and every reference on the examples: no throw, no slow file. CPU time of the thread, after a warm-up
+     * file. Wall time grows with the load of the machine; a loop or an exponential stays far above [MAX_MS] anywhere.
      */
     @Test
     fun `highlighting and resolve on the examples`() {
@@ -35,7 +40,10 @@ class RsHighlightingTest : BasePlatformTestCase() {
         highlightAndResolve(files.first())
         val times = files.associate { it.name to highlightAndResolve(it) }
         val (name, millis) = times.maxBy { it.value }
-        assertTrue("too slow: $name in $millis ms", millis < MAX_MS)
+        assertTrue(
+            "too slow: $name in $millis ms",
+            millis < MAX_MS,
+        )
     }
 
     /** They are names for the lexer: the same words stay names elsewhere. */
@@ -47,8 +55,21 @@ class RsHighlightingTest : BasePlatformTestCase() {
             fn g(union: u8, dyn: u8) { union; raw; }
         """.trimIndent()
         assertEquals(
-            listOf("union", "async", "dyn", "async", "async", "async", "raw", "try"),
-            myFixture.annotated("a.rs", code, "RS_").split(" ").filter { it.endsWith(":KEYWORD") }.map { it.substringBefore(":") },
+            listOf(
+                "union",
+                "async",
+                "dyn",
+                "async",
+                "async",
+                "async",
+                "raw",
+                "try",
+            ),
+            myFixture
+                .annotated("a.rs", code, "RS_")
+                .split(" ")
+                .filter { it.endsWith(":KEYWORD") }
+                .map { it.substringBefore(":") },
         )
     }
 
@@ -58,7 +79,9 @@ class RsHighlightingTest : BasePlatformTestCase() {
         return cpuTime {
             myFixture.configureByText(file.name, file.readText())
             myFixture.doHighlighting()
-            PsiTreeUtil.processElements(myFixture.file) { e ->
+            PsiTreeUtil.processElements(
+                myFixture.file,
+            ) { e ->
                 e
                     .references
                     .forEach(PsiReference::resolve)

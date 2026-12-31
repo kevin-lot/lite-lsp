@@ -8,7 +8,12 @@ import org.junit.runners.JUnit4
 @RunWith(JUnit4::class)
 class GroovyHighlightingTest : GroovyTestCase() {
     @Test
-    fun `color keys keep their saved name`() = assertEquals("GROOVY_KEYWORD", GroovyColors.KEYWORD.externalName)
+    fun `color keys keep their saved name`() {
+        assertEquals(
+            "GROOVY_KEYWORD",
+            GroovyColors.KEYWORD.externalName,
+        )
+    }
 
     @Test
     fun `highlighting has no errors on valid code`() {

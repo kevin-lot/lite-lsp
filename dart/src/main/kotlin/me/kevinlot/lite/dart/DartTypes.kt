@@ -8,8 +8,8 @@ import me.kevinlot.lite.dart.DartElementTypes as E
 import me.kevinlot.lite.dart.DartTokens as T
 
 /**
- * A class, mixin, enum or extension type with its type arguments: `List<Shape>` is `List` with `[Shape]`. A record is its type as written
- * (`(A, {B b})`) or its literal, with the type parameters known there in [scope].
+ * A class, mixin, enum or extension type with its type arguments: `List<Shape>` is `List` with `[Shape]`. A record is
+ * its type as written (`(A, {B b})`) or its literal, with the type parameters known there in [scope].
  */
 data class DartType(
     val declaration: PsiElement,
@@ -17,10 +17,16 @@ data class DartType(
     val scope: Map<PsiElement, DartType?> = emptyMap(),
 ) {
     val isRecord: Boolean
-        get() = declaration.isA(E.RECORD) || declaration.isA(E.RECORD_TYPE)
+        get() {
+            return declaration.isA(E.RECORD) || declaration.isA(E.RECORD_TYPE)
+        }
 
     val name: String?
-        get() = declaration.child(E.COMPONENT_NAME)?.text
+        get() {
+            return declaration
+                .child(E.COMPONENT_NAME)
+                ?.text
+        }
 }
 
 /** Types of expressions, as far as they are written: declared types, constructor calls, return types, initializers. */
@@ -28,9 +34,16 @@ object DartTypes {
     private val ALIAS_GUARD = RecursionGuard(maxRuns = 1_000)
     private val GUARD = RecursionGuard()
     val FUTURES = setOf("Future", "FutureOr")
-    private val RETURNING = setOf(E.FUNCTION_DECLARATION, E.GETTER_DECLARATION, E.METHOD_DECLARATION)
+    private val RETURNING = setOf(
+        E.FUNCTION_DECLARATION,
+        E.GETTER_DECLARATION,
+        E.METHOD_DECLARATION,
+    )
 
-    /** [extension] as it applies to [receiver]: with the type arguments its `on` type takes there, or null when it is another type. */
+    /**
+     * [extension] as it applies to [receiver]: with the type arguments its `on` type takes there, or null when it is
+     * another type.
+     */
     fun applied(
         extension: PsiElement,
         receiver: DartType,
@@ -48,9 +61,17 @@ object DartTypes {
     fun arguments(
         list: PsiElement?,
         bindings: Map<PsiElement, DartType?>,
-    ): List<DartType?> = list?.childrenOf(E.TYPE).orEmpty().map { resolve(it, bindings) }
+    ): List<DartType?> {
+        return list
+            ?.childrenOf(E.TYPE)
+            .orEmpty()
+            .map { resolve(it, bindings) }
+    }
 
-    /** [type] seen as an instance of [declaration], one of its supertypes: a `List<Shape>` as an `Iterable` is `Iterable<Shape>`. */
+    /**
+     * [type] seen as an instance of [declaration], one of its supertypes: a `List<Shape>` as an `Iterable` is
+     * `Iterable<Shape>`.
+     */
     fun asInstanceOf(
         type: DartType,
         declaration: PsiElement?,
@@ -65,7 +86,11 @@ object DartTypes {
     fun bindings(
         parameters: List<PsiElement>,
         arguments: List<DartType?>,
-    ): Map<PsiElement, DartType?> = parameters.mapIndexed { index, parameter -> parameter to arguments.getOrNull(index) }.toMap()
+    ): Map<PsiElement, DartType?> {
+        return parameters
+            .mapIndexed { index, parameter -> parameter to arguments.getOrNull(index) }
+            .toMap()
+    }
 
     /** The type parameters of [type]'s declaration with the arguments [type] gives them. */
     fun bindings(type: DartType?): Map<PsiElement, DartType?> {
@@ -129,7 +154,10 @@ object DartTypes {
         }
     }
 
-    /** The type [expression] is given to, when one is written: the variable it initializes, the result of its function, its parameter. */
+    /**
+     * The type [expression] is given to, when one is written: the variable it initializes, the result of its function,
+     * its parameter.
+     */
     fun expected(expression: PsiElement?): DartType? {
         val holder = expression?.parent ?: return null
         return when (holder.elementType) {
@@ -160,9 +188,14 @@ object DartTypes {
         return own != theirs && asInstanceOf(DartType(own), theirs) != null
     }
 
-    fun of(expression: PsiElement?): DartType? = GUARD.run(null) { expression?.let(::compute) }
+    fun of(expression: PsiElement?): DartType? {
+        return GUARD.run(null) { expression?.let(::compute) }
+    }
 
-    /** The type a `type` node writes; [bindings] are the type parameters known from the receiver (`E` of a `List<Shape>`). */
+    /**
+     * The type a `type` node writes; [bindings] are the type parameters known from the receiver (`E` of a
+     * `List<Shape>`).
+     */
     fun resolve(
         type: PsiElement?,
         bindings: Map<PsiElement, DartType?>,
@@ -176,7 +209,9 @@ object DartTypes {
         return when (declaration.elementType) {
             E.TYPE_PARAMETER -> bindings[target]
             E.FUNCTION_TYPE_ALIAS -> {
-                ALIAS_GUARD.run(null) {
+                ALIAS_GUARD.run(
+                    null,
+                ) {
                     val aliased = declaration.child(E.TYPE)
                     resolve(aliased, emptyMap())
                 }
@@ -190,9 +225,14 @@ object DartTypes {
         }
     }
 
-    /** The return type of the function around [place], as written, the value of its `Future` when it is one; none inside a closure. */
+    /**
+     * The return type of the function around [place], as written, the value of its `Future` when it is one; none inside
+     * a closure.
+     */
     fun returnType(place: PsiElement): PsiElement? {
-        val function = PsiTreeUtil.findFirstParent(place) { it.elementType in RETURNING || it.isA(E.FUNCTION_EXPRESSION) }
+        val function = PsiTreeUtil.findFirstParent(
+            place,
+        ) { it.elementType in RETURNING || it.isA(E.FUNCTION_EXPRESSION) }
         val written = function
             ?.takeIf { it.elementType in RETURNING }
             ?.child(E.RETURN_TYPE)
@@ -207,7 +247,9 @@ object DartTypes {
     }
 
     /** The `SIMPLE_TYPE` node [type] is, or the one it holds. */
-    fun simpleType(type: PsiElement?): PsiElement? = type?.child(E.SIMPLE_TYPE) ?: type?.takeIf { it.isA(E.SIMPLE_TYPE) }
+    fun simpleType(type: PsiElement?): PsiElement? {
+        return type?.child(E.SIMPLE_TYPE) ?: type?.takeIf { it.isA(E.SIMPLE_TYPE) }
+    }
 
     /** The superclass, mixins and interfaces of [type] (`on` types of a mixin), else `Object`. */
     fun supertypes(type: DartType): List<DartType> {
@@ -235,7 +277,10 @@ object DartTypes {
         }
     }
 
-    /** `a + b` gives what `operator +` of the type of `a` returns; `int + int` is an `int`, not the `num` that `num` declares. */
+    /**
+     * `a + b` gives what `operator +` of the type of `a` returns; `int + int` is an `int`, not the `num` that `num`
+     * declares.
+     */
     private fun binary(e: PsiElement): DartType? {
         val operands = e
             .children
@@ -280,7 +325,8 @@ object DartTypes {
             }
             E.ASSIGN_EXPRESSION -> of(e.lastChild)
             E.AWAIT_EXPRESSION ->
-                of(e.lastChild)?.let { future -> future.arguments.firstOrNull().takeIf { future.name in FUTURES } ?: future }
+                of(e.lastChild)
+                    ?.let { future -> future.arguments.firstOrNull().takeIf { future.name in FUTURES } ?: future }
             E.BINARY_EXPRESSION -> binary(e)
             E.CALL_EXPRESSION,
             E.REFERENCE_EXPRESSION -> named(e)
@@ -384,7 +430,10 @@ object DartTypes {
         val first = access
             .firstChild
             ?.takeIf { it.firstChild != null }
-        return first ?: PsiTreeUtil.findFirstParent(access) { it.isA(E.CASCADE_REFERENCE_EXPRESSION) }?.parent?.firstChild
+        return first
+            ?: PsiTreeUtil.findFirstParent(
+                access,
+            ) { it.isA(E.CASCADE_REFERENCE_EXPRESSION) }?.parent?.firstChild
     }
 
     /** `var x = …;` has the type of its value; the variable of `for (final x in xs)` the element type of `xs`. */
@@ -397,7 +446,10 @@ object DartTypes {
         return of(value)
     }
 
-    /** What an element adds: itself, an entry, the elements of a spread, those of the branches of an `if` or of the body of a `for`. */
+    /**
+     * What an element adds: itself, an entry, the elements of a spread, those of the branches of an `if` or of the body
+     * of a `for`.
+     */
     private fun item(element: PsiElement): List<DartType?>? {
         val content = element.firstChild ?: return null
         return when (content.elementType) {
@@ -416,14 +468,21 @@ object DartTypes {
         }
     }
 
-    /** The types the elements of a collection literal have: one, or a key and a value. The first element that tells gives them. */
+    /**
+     * The types the elements of a collection literal have: one, or a key and a value. The first element that tells
+     * gives them.
+     */
     private fun items(literal: PsiElement): List<DartType?>? {
         return literal
             .childrenOf(E.ELEMENT)
             .firstNotNullOfOrNull { element -> item(element)?.takeIf { types -> types.any { it != null } } }
     }
 
-    private fun iterated(loop: PsiElement): DartType? = of(loop.lastChild)?.arguments?.firstOrNull()
+    private fun iterated(loop: PsiElement): DartType? {
+        return of(loop.lastChild)
+            ?.arguments
+            ?.firstOrNull()
+    }
 
     /** A spread collection as the `Iterable` it is, for its element type; a `Map` stays one, for its key and value. */
     private fun iterated(spread: DartType): DartType {
@@ -475,7 +534,11 @@ object DartTypes {
     }
 
     /** Inside a class, its type parameters stand for themselves. */
-    private fun parameters(declaration: PsiElement): List<DartType?> = DartResolver.typeParameters(declaration).map { null }
+    private fun parameters(declaration: PsiElement): List<DartType?> {
+        return DartResolver
+            .typeParameters(declaration)
+            .map { null }
+    }
 
     private fun returned(place: PsiElement): DartType? {
         val returnType = returnType(place)
@@ -498,8 +561,15 @@ object DartTypes {
         val given = callee
             ?.let { DartCalls.inferred(expression, it) }
             .orEmpty()
-        if (declaration.elementType in DartResolver.CLASSES || (call && declaration.elementType in DartResolver.CONSTRUCTORS)) {
-            val owning = PsiTreeUtil.findFirstParent(declaration, false) { it.elementType in DartResolver.CLASSES } ?: return null
+        if (
+            declaration.elementType in DartResolver.CLASSES
+            || (call && declaration.elementType in DartResolver.CONSTRUCTORS)
+        ) {
+            val owning = PsiTreeUtil.findFirstParent(
+                declaration,
+                false,
+            ) { it.elementType in DartResolver.CLASSES }
+                ?: return null
             val read = DartResolver
                 .typeParameters(owning)
                 .map(given::get)

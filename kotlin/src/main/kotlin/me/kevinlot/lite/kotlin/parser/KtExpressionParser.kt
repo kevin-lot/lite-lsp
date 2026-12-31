@@ -45,41 +45,96 @@ abstract class KtExpressionParser : KtTypeParser() {
         )
 
         /** What starts a declaration: it is also an expression, as in `val f = fun() {}`. */
-        val DECLARATION_WORDS = TokenSet.create(T.kw("class"), T.kw("fun"), T.kw("interface"), T.kw("typealias"), T.kw("val"), T.kw("var"))
+        val DECLARATION_WORDS = TokenSet.create(
+            T.kw("class"),
+            T.kw("fun"),
+            T.kw("interface"),
+            T.kw("typealias"),
+            T.kw("val"),
+            T.kw("var"),
+        )
 
         val INCREMENTS = TokenSet.create(T.op("++"), T.op("--"))
 
         /** On a new line, they continue the expression. */
-        val LINE_CONTINUES = TokenSet.orSet(CASTS, TokenSet.create(T.COLON, T.DOT, T.op("&&"), T.op("||")))
+        val LINE_CONTINUES = TokenSet.orSet(
+            CASTS,
+            TokenSet.create(T.COLON, T.DOT, T.op("&&"), T.op("||")),
+        )
 
-        val PREFIX = TokenSet.orSet(INCREMENTS, TokenSet.create(T.EXCLAMATION, T.op("+"), T.op("-")))
+        val PREFIX = TokenSet.orSet(
+            INCREMENTS,
+            TokenSet.create(T.EXCLAMATION, T.op("+"), T.op("-")),
+        )
 
         val STARTS = TokenSet.orSet(
             DECLARATION_WORDS,
             PREFIX,
             TokenSet.create(*CONSTANTS.keys.toTypedArray()),
-            TokenSet.create(T.AT, T.COLON_COLON, T.IDENT, T.LBRACE, T.LBRACK, T.LPAREN, T.STRING_BEGIN),
             TokenSet.create(
-                *listOf("break", "continue", "do", "for", "if", "object", "return", "super", "this", "throw", "try", "when", "while")
+                T.AT,
+                T.COLON_COLON,
+                T.IDENT,
+                T.LBRACE,
+                T.LBRACK,
+                T.LPAREN,
+                T.STRING_BEGIN,
+            ),
+            TokenSet.create(
+                *listOf(
+                    "break",
+                    "continue",
+                    "do",
+                    "for",
+                    "if",
+                    "object",
+                    "return",
+                    "super",
+                    "this",
+                    "throw",
+                    "try",
+                    "when",
+                    "while",
+                )
                     .map(T::kw)
                     .toTypedArray(),
             ),
         )
 
         /** What starts an operand, so that `a < b, c > 1` has no type arguments. `f<A>(b)` and `f<A> { }` have some. */
-        val OPERANDS = TokenSet.andNot(STARTS, TokenSet.create(T.AT, T.COLON_COLON, T.IDENT, T.LBRACE, T.LBRACK, T.LPAREN))
+        val OPERANDS = TokenSet.andNot(
+            STARTS,
+            TokenSet.create(
+                T.AT,
+                T.COLON_COLON,
+                T.IDENT,
+                T.LBRACE,
+                T.LBRACK,
+                T.LPAREN,
+            ),
+        )
 
         val STRING_PARTS = TokenSet.create(T.ESCAPE, T.STRING_TEXT)
-        val VARIABLE_ENDS = TokenSet.create(T.ARROW, T.COLON, T.COMMA, T.RPAREN, T.kw("in"))
+        val VARIABLE_ENDS = TokenSet.create(
+            T.ARROW,
+            T.COLON,
+            T.COMMA,
+            T.RPAREN,
+            T.kw("in"),
+        )
     }
 
     /** At `a@`, without a space. */
     private val atLabel: Boolean
-        get() = at(T.IDENT) && b.rawLookup(1) == T.AT
+        get() {
+            return at(T.IDENT) && b.rawLookup(1) == T.AT
+        }
 
     /** At `?.`, which is two tokens. */
     private val atSafeDot: Boolean
-        get() = at(T.QUESTION) && b.rawLookup(1) == T.DOT
+        get() {
+            return at(T.QUESTION) && b.rawLookup(1) == T.DOT
+        }
 
     /** Reads the declaration at the current token of a block. */
     protected abstract fun localDeclaration()
@@ -88,15 +143,22 @@ abstract class KtExpressionParser : KtTypeParser() {
     override fun argumentList() {
         val m = mark()
         if (expect(T.LPAREN, "'('")) {
-            within(Context(newLines = false)) { commaSeparated(T.RPAREN, T.COMMA) { argument() } }
+            within(
+                Context(newLines = false),
+            ) { commaSeparated(T.RPAREN, T.COMMA) { argument() } }
             expect(T.RPAREN, "')'")
         }
         m.done(E.VALUE_ARGUMENT_LIST)
     }
 
-    final override fun expression() = nested { binary(ASSIGNMENT) }
+    final override fun expression() {
+        nested { binary(ASSIGNMENT) }
+    }
 
-    /** At a declaration of a block, not at an expression: `data class A`, `val a`, but not `data = 1` or `object : A {}`. */
+    /**
+     * At a declaration of a block, not at an expression: `data class A`, `val a`, but not `data = 1` or `object : A
+     * {}`.
+     */
     protected fun atLocalDeclaration(): Boolean {
         if (isContext(here()) && !atContextParameters()) return false
         val step = afterModifiers()
@@ -112,7 +174,9 @@ abstract class KtExpressionParser : KtTypeParser() {
     protected fun block() {
         val m = mark()
         if (expect(T.LBRACE, "'{'")) {
-            within(Context()) { statements { at(T.RBRACE) } }
+            within(
+                Context(),
+            ) { statements { at(T.RBRACE) } }
             expect(T.RBRACE, "'}'")
         }
         m.done(E.BLOCK)
@@ -151,7 +215,9 @@ abstract class KtExpressionParser : KtTypeParser() {
     }
 
     /** A line break that ends the statement is before the current token. */
-    protected fun endsLine(): Boolean = context.newLines && onNewLine()
+    protected fun endsLine(): Boolean {
+        return context.newLines && onNewLine()
+    }
 
     protected fun name() {
         if (at(T.IDENT)) {
@@ -207,7 +273,9 @@ abstract class KtExpressionParser : KtTypeParser() {
     private fun arrayItems() {
         val m = mark()
         advance()
-        within(Context(newLines = false)) { commaSeparated(T.RBRACK, T.COMMA) { expression() } }
+        within(
+            Context(newLines = false),
+        ) { commaSeparated(T.RBRACK, T.COMMA) { expression() } }
         expect(T.RBRACK, "']'")
         m.done(E.EXPRESSION)
     }
@@ -280,7 +348,10 @@ abstract class KtExpressionParser : KtTypeParser() {
         return afterLabel(step)
     }
 
-    /** Reads the operators up to the precedence [loosest]. Gives the precedence of the last one: a tighter one cannot follow it. */
+    /**
+     * Reads the operators up to the precedence [loosest]. Gives the precedence of the last one: a tighter one cannot
+     * follow it.
+     */
     @IgnorableReturnValue
     private fun binary(loosest: Int): Int {
         var m = mark()
@@ -347,7 +418,9 @@ abstract class KtExpressionParser : KtTypeParser() {
     /** `(a)` after `if` or `while` */
     private fun condition() {
         if (!expect(T.LPAREN, "'('")) return
-        within(Context(newLines = false)) {
+        within(
+            Context(newLines = false),
+        ) {
             val m = mark()
             expression()
             m.done(E.CONDITION)
@@ -454,7 +527,11 @@ abstract class KtExpressionParser : KtTypeParser() {
         if (hasLabel) labelDefinition()
         parse()
         finishIf(hasLabel, m, E.LABELED_EXPRESSION)
-        finishIf(hasAnnotations, annotated, E.ANNOTATED_EXPRESSION)
+        finishIf(
+            hasAnnotations,
+            annotated,
+            E.ANNOTATED_EXPRESSION,
+        )
     }
 
     /** The `@a` just after `return`, `this`… */
@@ -469,7 +546,9 @@ abstract class KtExpressionParser : KtTypeParser() {
         val literal = mark()
         val hasHeader = isLambdaHeader()
         advance()
-        within(Context()) {
+        within(
+            Context(),
+        ) {
             if (hasHeader) lambdaHeader()
             val body = mark()
             statements { at(T.RBRACE) }
@@ -487,7 +566,9 @@ abstract class KtExpressionParser : KtTypeParser() {
         expect(T.ARROW, "'->'")
     }
 
-    /** An expression at the start of a line: annotations on their own line are on all of it, not on its first operand. */
+    /**
+     * An expression at the start of a line: annotations on their own line are on all of it, not on its first operand.
+     */
     private fun lineExpression() {
         var step = here()
         while (b.rawLookup(step) == T.AT) step = afterAnnotation(step)
@@ -544,7 +625,9 @@ abstract class KtExpressionParser : KtTypeParser() {
     private fun parentheses() {
         val m = mark()
         advance()
-        within(Context(newLines = false)) { expression() }
+        within(
+            Context(newLines = false),
+        ) { expression() }
         expect(T.RPAREN, "')'")
         m.done(E.PARENTHESIZED)
     }
@@ -708,7 +791,9 @@ abstract class KtExpressionParser : KtTypeParser() {
         val m = mark()
         advance()
         if (eat(T.LPAREN)) {
-            within(Context(newLines = false)) {
+            within(
+                Context(newLines = false),
+            ) {
                 when {
                     atLocalDeclaration() -> localDeclaration()
                     else -> expression()
@@ -717,7 +802,9 @@ abstract class KtExpressionParser : KtTypeParser() {
             expect(T.RPAREN, "')'")
         }
         if (expect(T.LBRACE, "'{'")) {
-            within(Context()) { repeated({ at(T.RBRACE) }) { whenEntry() } }
+            within(
+                Context(),
+            ) { repeated({ at(T.RBRACE) }) { whenEntry() } }
             expect(T.RBRACE, "'}'")
         }
         m.done(E.WHEN)
@@ -725,7 +812,9 @@ abstract class KtExpressionParser : KtTypeParser() {
 
     private fun whenEntry() {
         val m = mark()
-        if (!eat(T.kw("else"))) within(Context(newLines = false)) { commaSeparated(T.ARROW, T.COMMA) { whenCondition() } }
+        if (!eat(T.kw("else"))) within(
+            Context(newLines = false),
+        ) { commaSeparated(T.ARROW, T.COMMA) { whenCondition() } }
         if (at(T.kw("if"))) {
             val guard = mark()
             advance()

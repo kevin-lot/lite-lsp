@@ -7,7 +7,13 @@ import org.junit.Test
 class CppTypeNameTest {
     @Test
     fun `the type of a property can be a pointer`() {
-        assertEquals(CppTypeName("QQuickItem"), CppTypeName.ofProperty("QQuickItem*"))
-        assertEquals(CppTypeName("QColor"), CppTypeName.ofProperty("QColor"))
+        assertEquals(
+            CppTypeName("QQuickItem"),
+            CppTypeName.ofProperty("QQuickItem*"),
+        )
+        assertEquals(
+            CppTypeName("QColor"),
+            CppTypeName.ofProperty("QColor"),
+        )
     }
 }

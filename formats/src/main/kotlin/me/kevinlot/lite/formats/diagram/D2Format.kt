@@ -21,8 +21,8 @@ import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.range
 
 /**
- * D2: a shape → where it is first named, each level of `a.b.c` apart; `class: x` → its `classes` entry; `${x}` → `vars`. `...@file` → the
- * imported file, which shares its classes, variables and shapes.
+ * D2: a shape → where it is first named, each level of `a.b.c` apart; `class: x` → its `classes` entry; `${x}` →
+ * `vars`. `...@file` → the imported file, which shares its classes, variables and shapes.
  */
 object D2 : Format(
     FormatId("D2"),
@@ -37,7 +37,12 @@ object D2 : Format(
 
     override val blockComment = BlockComment("\"\"\"", "\"\"\"")
     override val lineComment = "#"
-    override val nameCategories = setOf(Cat.KEY, Cat.META, Cat.STRING, Cat.VARIABLE)
+    override val nameCategories = setOf(
+        Cat.KEY,
+        Cat.META,
+        Cat.STRING,
+        Cat.VARIABLE,
+    )
 
     /** The reserved keywords of d2 (`d2ast/keywords.go`): never the name of a shape. */
     private val RESERVED = setOf(
@@ -92,19 +97,43 @@ object D2 : Format(
     private val SUBSTITUTION = Regex("""\$\{([^}\n]+)}""")
 
     override val rules = listOf(
-        Rule("\"\"\"[\\s\\S]*?(?:\"\"\"|\\z)", Cat.COMMENT),
+        Rule(
+            "\"\"\"[\\s\\S]*?(?:\"\"\"|\\z)",
+            Cat.COMMENT,
+        ),
         Rule(R.HASH, Cat.COMMENT),
         Rule(R.DQ, Cat.STRING),
         Rule(R.SQ, Cat.STRING),
-        Rule("""\|{3}[\s\S]*?(?:\|{3}|\z)|\|{2}[\s\S]*?(?:\|{2}|\z)|\|[\s\S]*?(?:\||\z)""", Cat.STRING),
-        Rule("""(?:\.{3})?@[^\s;{}\[\],]+""", Cat.META),
+        Rule(
+            """\|{3}[\s\S]*?(?:\|{3}|\z)|\|{2}[\s\S]*?(?:\|{2}|\z)|\|[\s\S]*?(?:\||\z)""",
+            Cat.STRING,
+        ),
+        Rule(
+            """(?:\.{3})?@[^\s;{}\[\],]+""",
+            Cat.META,
+        ),
         Rule("""\$\{[^}\n]*}""", Cat.VARIABLE),
         Rule("""<->|<-|->|--""", Cat.OPERATOR),
-        Rule("""(?<=:[ \t]{0,8})(?:false|null|true)$VALUE_END""", Cat.CONSTANT),
-        Rule("""(?<=:[ \t]{0,8})-?\d+(?:\.\d+)?$VALUE_END""", Cat.NUMBER),
-        Rule("""(?<![\w-])(?:${RESERVED.sortedByDescending { it.length }.joinToString("|")})(?=[ \t]*[:.{])""", Cat.KEYWORD),
-        Rule("""(?<=:[ \t]{0,8})[^\s;{}#|"'\[\]@$][^\n;{}#|\[\]$]*?(?=[ \t]*(?:[;{}\n]|\z|[ \t]#)|\$\{)""", Cat.STRING),
-        Rule("""(?:[^\s.:;{}\[\]|#"'()@<>-]|-(?![->]))(?:[ \t]?$SEGMENT_CHAR)*+""", Cat.KEY),
+        Rule(
+            """(?<=:[ \t]{0,8})(?:false|null|true)$VALUE_END""",
+            Cat.CONSTANT,
+        ),
+        Rule(
+            """(?<=:[ \t]{0,8})-?\d+(?:\.\d+)?$VALUE_END""",
+            Cat.NUMBER,
+        ),
+        Rule(
+            """(?<![\w-])(?:${RESERVED.sortedByDescending { it.length }.joinToString("|")})(?=[ \t]*[:.{])""",
+            Cat.KEYWORD,
+        ),
+        Rule(
+            """(?<=:[ \t]{0,8})[^\s;{}#|"'\[\]@$][^\n;{}#|\[\]$]*?(?=[ \t]*(?:[;{}\n]|\z|[ \t]#)|\$\{)""",
+            Cat.STRING,
+        ),
+        Rule(
+            """(?:[^\s.:;{}\[\]|#"'()@<>-]|-(?![->]))(?:[ \t]?$SEGMENT_CHAR)*+""",
+            Cat.KEY,
+        ),
     )
 
     override val linker = object : Linker() {
@@ -125,7 +154,11 @@ object D2 : Format(
                 val end = statementEnd(tokens, at)
                 val terminator = tokens.getOrNull(end)
                 val opens = terminator?.punct("{") == true
-                val opened = statement(tokens.subList(at, end), frames.last(), names)
+                val opened = statement(
+                    tokens.subList(at, end),
+                    frames.last(),
+                    names,
+                )
                 if (opens) frames.addLast(opened)
                 at = end.takeUnless { opens || terminator?.punct(";") == true } ?: (end + 1)
             }
@@ -135,7 +168,14 @@ object D2 : Format(
                     val path = token
                         .text
                         .substringAfter('@')
-                    PathLink(TextRange(token.range.endOffset - path.length, token.range.endOffset), LinkPath(path), ".$extension")
+                    PathLink(
+                        TextRange(
+                            token.range.endOffset - path.length,
+                            token.range.endOffset,
+                        ),
+                        LinkPath(path),
+                        ".$extension",
+                    )
                 }
             val substitutions = tokens
                 .filter { it.cat != Cat.COMMENT }
@@ -143,7 +183,10 @@ object D2 : Format(
                     SUBSTITUTION
                         .findAll(token.text)
                         .mapNotNull { it.groups[1] }
-                        .map { name -> Ref(range(token.range.startOffset, name.range), listOf(LinkKey("var:${name.value}"))) }
+                        .map { name -> Ref(
+                            range(token.range.startOffset, name.range),
+                            listOf(LinkKey("var:${name.value}")),
+                        ) }
                 }
             names.refs += substitutions
             return names.links(imports)
@@ -154,7 +197,9 @@ object D2 : Format(
             file: PsiFile,
             path: LinkPath,
         ): PsiFileSystemItem? {
-            return super.resolvePath(file, path)?.takeIf { it is PsiFile } ?: super.resolvePath(file, LinkPath("$path.$extension"))
+            return super.resolvePath(file, path)
+                ?.takeIf { it is PsiFile }
+                ?: super.resolvePath(file, LinkPath("$path.$extension"))
         }
 
         /** The file and what it imports, followed through the imports of the imports. */
@@ -185,21 +230,32 @@ object D2 : Format(
         if (keyword == "class" && path.size > 1) {
             value
                 .filter { it.isName }
-                .forEach { names.refs += Ref(it.nameRange, listOf(LinkKey("class:${it.name.trim()}"))) }
+                .forEach { names.refs += Ref(
+                    it.nameRange,
+                    listOf(LinkKey("class:${it.name.trim()}")),
+                ) }
         }
-        if (keyword == "classes") nested.firstOrNull()?.let { names.write(it.nameRange, LinkKey("class:${it.name}")) }
+        if (keyword == "classes") nested.firstOrNull()?.let { names.write(
+            it.nameRange,
+            LinkKey("class:${it.name}"),
+        ) }
         if (keyword == "vars" && nested.isNotEmpty()) names.write(
             nested.last().nameRange,
             LinkKey("var:${nested.joinToString(".") { it.name }}"),
         )
 
-        val absolute = shape.fold(frame.path) { parent, token -> if (token.name == "_") parent.dropLast(1) else parent + token.name }
+        val absolute = shape.fold(
+            frame.path,
+        ) { parent, token -> if (token.name == "_") parent.dropLast(1) else parent + token.name }
         if (shape.none { it.name.contains('*') || it.name.startsWith("&") || it.name.startsWith("!") }) {
             val base = absolute.size - shape.count { it.name != "_" }
             shape
                 .filter { it.name != "_" }
                 .forEachIndexed { index, token ->
-                    names.write(token.nameRange, LinkKey("shape:${absolute.take(base + index + 1).joinToString(".")}"))
+                    names.write(
+                        token.nameRange,
+                        LinkKey("shape:${absolute.take(base + index + 1).joinToString(".")}"),
+                    )
                 }
         }
         return when {
@@ -238,13 +294,19 @@ object D2 : Format(
         if (first.singleOrNull()?.name == "class") {
             value
                 .filter { it.isName }
-                .forEach { names.refs += Ref(it.nameRange, listOf(LinkKey("class:${it.name.trim()}"))) }
+                .forEach { names.refs += Ref(
+                    it.nameRange,
+                    listOf(LinkKey("class:${it.name.trim()}")),
+                ) }
         }
         return when (frame.kind) {
             Kind.CLASSES -> {
                 first
                     .firstOrNull()
-                    ?.let { names.write(it.nameRange, LinkKey("class:${it.name}")) }
+                    ?.let { names.write(
+                        it.nameRange,
+                        LinkKey("class:${it.name}"),
+                    ) }
                 Frame(Kind.IGNORED, frame.path)
             }
             Kind.IGNORED -> Frame(Kind.IGNORED, frame.path)
@@ -260,13 +322,22 @@ object D2 : Format(
                 first
                     .lastOrNull()
                     ?.takeIf { "d2-config" !in path }
-                    ?.let { names.write(it.nameRange, LinkKey("var:${path.joinToString(".")}")) }
-                Frame(Kind.VARIABLES.takeUnless { "d2-config" in path } ?: Kind.IGNORED, path)
+                    ?.let { names.write(
+                        it.nameRange,
+                        LinkKey("var:${path.joinToString(".")}"),
+                    ) }
+                Frame(
+                    Kind.VARIABLES.takeUnless { "d2-config" in path } ?: Kind.IGNORED,
+                    path,
+                )
             }
         }
     }
 
-    /** The index of the token after the statement starting at [from]: a `{`, a `}`, a `;`, or the first token of the next line. */
+    /**
+     * The index of the token after the statement starting at [from]: a `{`, a `}`, a `;`, or the first token of the
+     * next line.
+     */
     private fun statementEnd(
         tokens: List<Token>,
         from: Int,
@@ -347,17 +418,30 @@ object D2 : Format(
         val firstOfLine: Boolean,
     ) {
         val isName: Boolean
-            get() = cat == Cat.KEY || cat == Cat.KEYWORD || cat == Cat.STRING
+            get() {
+                return cat == Cat.KEY || cat == Cat.KEYWORD || cat == Cat.STRING
+            }
 
         val isQuoted: Boolean
-            get() = text.length >= 2 && (text.first() == '"' || text.first() == '\'')
+            get() {
+                return text.length >= 2 && (text.first() == '"' || text.first() == '\'')
+            }
 
         val name: String
-            get() = text.takeUnless { isQuoted } ?: text.substring(1, text.length - 1)
+            get() {
+                return text.takeUnless { isQuoted } ?: text.substring(1, text.length - 1)
+            }
 
         val nameRange: TextRange
-            get() = range.takeUnless { isQuoted } ?: TextRange(range.startOffset + 1, range.endOffset - 1)
+            get() {
+                return range.takeUnless { isQuoted } ?: TextRange(
+                    range.startOffset + 1,
+                    range.endOffset - 1,
+                )
+            }
 
-        fun punct(c: String) = cat != Cat.STRING && cat != Cat.COMMENT && text == c
+        fun punct(c: String): Boolean {
+            return cat != Cat.STRING && cat != Cat.COMMENT && text == c
+        }
     }
 }

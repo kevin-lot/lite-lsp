@@ -5,7 +5,10 @@ import me.kevinlot.lite.core.BuildManifests
 import me.kevinlot.lite.core.ModuleRoots
 import me.kevinlot.lite.core.dirs
 
-/** Out of a Terraform or Terragrunt folder: the providers and modules they download (`.terraform/`, `.terragrunt-cache/`). */
+/**
+ * Out of a Terraform or Terragrunt folder: the providers and modules they download (`.terraform/`,
+ * `.terragrunt-cache/`).
+ */
 class TerraformManifests : BuildManifests() {
     override val manifests = setOf("*.tf", "terragrunt.hcl")
 

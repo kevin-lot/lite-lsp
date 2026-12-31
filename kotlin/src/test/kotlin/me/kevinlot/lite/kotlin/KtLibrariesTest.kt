@@ -31,10 +31,16 @@ class KtLibrariesTest : BasePlatformTestCase() {
             .refreshAndFindFileByPath("${jar.path}!/")
             ?: error("no jar at $jar")
         val library = attachedLibraries(project).single()
-        assertEquals("Gradle dependencies", library.presentableText)
+        assertEquals(
+            "Gradle dependencies",
+            library.presentableText,
+        )
         assertEmpty(library.sourceRoots)
         // a file that another test opened can load the standard library of the machine at any time
-        assertEquals(listOf(root), library.binaryRoots.filter { it.path.startsWith(base.path) })
+        assertEquals(
+            listOf(root),
+            library.binaryRoots.filter { it.path.startsWith(base.path) },
+        )
     }
 
     override fun tearDown() {

@@ -11,7 +11,11 @@ import me.kevinlot.lite.rust.parser.RsElementTypes as E
  * A choice reads the raw tokens ahead, and never parses the same code two times.
  */
 abstract class RsTypeParser : LiteParser(
-    brackets = mapOf(T.RBRACE to T.LBRACE, T.RBRACK to T.LBRACK, T.RPAREN to T.LPAREN),
+    brackets = mapOf(
+        T.RBRACE to T.LBRACE,
+        T.RBRACK to T.LBRACK,
+        T.RPAREN to T.LPAREN,
+    ),
     comments = T.COMMENTS,
     name = T.IDENT,
     softKeyword = T.SOFT_KEYWORD,
@@ -20,24 +24,51 @@ abstract class RsTypeParser : LiteParser(
         /** Bounds the search of the `:` of a parameter. */
         const val MAX_PATTERN_TOKENS = 100
 
-        val FUNCTION_TYPE_STARTS = TokenSet.create(T.kw("extern"), T.kw("fn"), T.kw("unsafe"))
+        val FUNCTION_TYPE_STARTS = TokenSet.create(
+            T.kw("extern"),
+            T.kw("fn"),
+            T.kw("unsafe"),
+        )
         val NAMES = TokenSet.create(T.IDENT, T.UNDERSCORE)
-        val SEGMENTS = TokenSet.create(T.IDENT, T.kw("Self"), T.kw("crate"), T.kw("self"), T.kw("super"))
+        val SEGMENTS = TokenSet.create(
+            T.IDENT,
+            T.kw("Self"),
+            T.kw("crate"),
+            T.kw("self"),
+            T.kw("super"),
+        )
 
         /** What can start a value in type arguments: `A<1>`, `A<-1>`, `A<{ B }>`. */
-        val CONSTANT_STARTS = TokenSet.orSet(T.LITERALS, TokenSet.create(T.LBRACE, T.op("-")))
+        val CONSTANT_STARTS = TokenSet.orSet(
+            T.LITERALS,
+            TokenSet.create(T.LBRACE, T.op("-")),
+        )
 
         /** After `<`, they show parameters, not the type of `<A>::b`. */
         val PARAMETER_STARTS = TokenSet.create(T.GT, T.HASH, T.kw("const"))
         val AFTER_PARAMETER = TokenSet.create(T.ASSIGN, T.COLON, T.COMMA, T.GT)
-        val PATH_STARTS = TokenSet.orSet(SEGMENTS, TokenSet.create(T.COLON_COLON, T.LT))
+        val PATH_STARTS = TokenSet.orSet(
+            SEGMENTS,
+            TokenSet.create(T.COLON_COLON, T.LT),
+        )
 
         /** After `dyn`, they show that it is a keyword. */
         val AFTER_DYN = TokenSet.orSet(
             SEGMENTS,
-            TokenSet.create(T.COLON_COLON, T.LBRACK, T.LIFETIME, T.LPAREN, T.QUESTION, T.kw("for"), T.op("~")),
+            TokenSet.create(
+                T.COLON_COLON,
+                T.LBRACK,
+                T.LIFETIME,
+                T.LPAREN,
+                T.QUESTION,
+                T.kw("for"),
+                T.op("~"),
+            ),
         )
-        val BOUND_STARTS = TokenSet.orSet(AFTER_DYN, TokenSet.create(T.kw("const"), T.kw("use")))
+        val BOUND_STARTS = TokenSet.orSet(
+            AFTER_DYN,
+            TokenSet.create(T.kw("const"), T.kw("use")),
+        )
         val WHERE_ENDS = TokenSet.create(T.ASSIGN, T.LBRACE, T.SEMI)
     }
 
@@ -57,9 +88,13 @@ abstract class RsTypeParser : LiteParser(
     protected abstract fun valueBeforeAngle()
 
     /** At `dyn A`, not at a type with the name `dyn`. */
-    protected fun atDyn(): Boolean = atWord("dyn") && isIn(after(here()), AFTER_DYN)
+    protected fun atDyn(): Boolean {
+        return atWord("dyn") && isIn(after(here()), AFTER_DYN)
+    }
 
-    protected fun atPath(): Boolean = atAny(PATH_STARTS)
+    protected fun atPath(): Boolean {
+        return atAny(PATH_STARTS)
+    }
 
     /** `A + 'a + ?B` */
     protected fun bounds() {
@@ -94,7 +129,10 @@ abstract class RsTypeParser : LiteParser(
         if (!at(T.LT)) return
         val m = mark()
         advance()
-        commaSeparated(T.GT, T.COMMA) { nested { genericParameter() } }
+        commaSeparated(
+            T.GT,
+            T.COMMA,
+        ) { nested { genericParameter() } }
         expect(T.GT, "'>'")
         m.done(E.TYPE_PARAMETER_LIST)
     }
@@ -104,7 +142,10 @@ abstract class RsTypeParser : LiteParser(
         val first = after(here())
         return at(T.LT) && (
             isIn(first, PARAMETER_STARTS)
-            || (isIn(first, TokenSet.create(T.IDENT, T.LIFETIME)) && isIn(after(first), AFTER_PARAMETER))
+            || (isIn(
+                first,
+                TokenSet.create(T.IDENT, T.LIFETIME),
+            ) && isIn(after(first), AFTER_PARAMETER))
         )
     }
 
@@ -160,7 +201,7 @@ abstract class RsTypeParser : LiteParser(
     }
 
     /** With [hasBounds], `A + B` is one type. */
-    protected fun type(hasBounds: Boolean = true): Unit {
+    protected fun type(hasBounds: Boolean = true) {
         nested {
             val m = mark()
             when {
@@ -213,7 +254,10 @@ abstract class RsTypeParser : LiteParser(
         val m = mark()
         eat(T.COLON_COLON)
         advance()
-        commaSeparated(T.GT, T.COMMA) { nested { typeArgument() } }
+        commaSeparated(
+            T.GT,
+            T.COMMA,
+        ) { nested { typeArgument() } }
         expect(T.GT, "'>'")
         m.done(E.TYPE_ARGUMENT_LIST)
     }
@@ -258,7 +302,10 @@ abstract class RsTypeParser : LiteParser(
     /** The step after `for<'a, 'b>`: only lifetimes are there. */
     private fun afterLifetimes(): Int {
         var step = after(after(here()))
-        while (isIn(step, TokenSet.create(T.COMMA, T.LIFETIME))) step = after(step)
+        while (isIn(
+            step,
+            TokenSet.create(T.COMMA, T.LIFETIME),
+        )) step = after(step)
         return after(step)
     }
 

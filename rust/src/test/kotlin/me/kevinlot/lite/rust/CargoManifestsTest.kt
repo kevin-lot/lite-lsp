@@ -12,11 +12,26 @@ class CargoManifestsTest : BasePlatformTestCase() {
     @Test
     fun `a crate gives its code, tests and target`() {
         val manifest = myFixture
-            .addFileToProject("crate/Cargo.toml", "[package]\nname = \"a\"\n")
+            .addFileToProject(
+                "crate/Cargo.toml",
+                "[package]\nname = \"a\"\n",
+            )
             .virtualFile
-        listOf("src/lib.rs", "tests/t.rs", "examples/e.rs", "target/debug/a", "docs/a.md").forEach {
-            myFixture.addFileToProject("crate/$it", "")
-        }
-        assertEquals(listOf("EXCLUDED target", "SOURCE src", "TEST examples", "TEST tests"), CargoManifests().rootsBelow(manifest))
+        listOf(
+            "src/lib.rs",
+            "tests/t.rs",
+            "examples/e.rs",
+            "target/debug/a",
+            "docs/a.md",
+        ).forEach { myFixture.addFileToProject("crate/$it", "") }
+        assertEquals(
+            listOf(
+                "EXCLUDED target",
+                "SOURCE src",
+                "TEST examples",
+                "TEST tests",
+            ),
+            CargoManifests().rootsBelow(manifest),
+        )
     }
 }

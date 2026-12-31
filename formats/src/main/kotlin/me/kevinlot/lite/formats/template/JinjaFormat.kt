@@ -50,7 +50,9 @@ class JinjaHighlighterFactory : SyntaxHighlighterFactory() {
                 return JinjaLexer(Jinja, host)
             }
 
-            override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> = pack((t as? FmtToken)?.cat?.key)
+            override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
+                return pack((t as? FmtToken)?.cat?.key)
+            }
         }
     }
 }
@@ -64,11 +66,26 @@ class JinjaLexer(
 ) {
     private companion object {
         val TAG_RULES = listOf(
-            Rule(""""[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"?|'[^'\\\n]*+(?:\\.[^'\\\n]*+)*+'?""", Cat.STRING),
-            Rule("""(?:0[bB][01_]+|0[oO][0-7_]+|0[xX][\da-fA-F_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][-+]?\d[\d_]*)?)(?!\w)""", Cat.NUMBER),
-            Rule("""(?<![\w.])(?:False|None|True|false|none|true)(?!\w)""", Cat.CONSTANT),
-            Rule("""(?<![\w.])(?:${Jinja.KEYWORDS.joinToString("|")})(?!\w)""", Cat.KEYWORD),
-            Rule("""(?<=\|[ \t]{0,3})[A-Za-z_]\w*""", Cat.FUNCTION),
+            Rule(
+                """"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"?|'[^'\\\n]*+(?:\\.[^'\\\n]*+)*+'?""",
+                Cat.STRING,
+            ),
+            Rule(
+                """(?:0[bB][01_]+|0[oO][0-7_]+|0[xX][\da-fA-F_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][-+]?\d[\d_]*)?)(?!\w)""",
+                Cat.NUMBER,
+            ),
+            Rule(
+                """(?<![\w.])(?:False|None|True|false|none|true)(?!\w)""",
+                Cat.CONSTANT,
+            ),
+            Rule(
+                """(?<![\w.])(?:${Jinja.KEYWORDS.joinToString("|")})(?!\w)""",
+                Cat.KEYWORD,
+            ),
+            Rule(
+                """(?<=\|[ \t]{0,3})[A-Za-z_]\w*""",
+                Cat.FUNCTION,
+            ),
             Rule("""[A-Za-z_]\w*""", Cat.VARIABLE),
         )
     }
@@ -119,7 +136,11 @@ class JinjaLexer(
             return Cat.RBRACE
         }
         val bodyEnd = minOf(tag.body.last + 1, end)
-        match(tagRules, limit = bodyEnd, lineStart = false)?.let { return it }
+        match(
+            tagRules,
+            limit = bodyEnd,
+            lineStart = false,
+        )?.let { return it }
         pos++
         return when (c) {
             '!',
@@ -166,8 +187,8 @@ class JinjaTag(
 )
 
 /**
- * Jinja2: a name → its variable, parameter or `macro`; `m.name` → the imported template; a block → the extended block. It reads `{% %}`,
- * `{{ }}`, `{# #}`, or `<% %>`, `<< >>`, `<# #>` when `{{ }}` belongs to the output (GitHub workflows).
+ * Jinja2: a name → its variable, parameter or `macro`; `m.name` → the imported template; a block → the extended block.
+ * It reads `{% %}`, `{{ }}`, `{# #}`, or `<% %>`, `<< >>`, `<# #>` when `{{ }}` is of the output (GitHub workflows).
  */
 object Jinja : Format(
     FormatId("Jinja"),
@@ -223,7 +244,9 @@ object Jinja : Format(
     )
 
     override val linker: Linker
-        get() = JinjaLinker
+        get() {
+            return JinjaLinker
+        }
 
     /** The format of the generated text, from the name under the template extension (`release.yml.j2` is YAML). */
     fun hostOf(fileName: String?): Format? {
@@ -236,7 +259,9 @@ object Jinja : Format(
             ?.takeIf { it != Jinja }
     }
 
-    override fun lexer(): FmtLexer = JinjaLexer(this, host = null)
+    override fun lexer(): FmtLexer {
+        return JinjaLexer(this, host = null)
+    }
 }
 
 object JinjaLinker : Linker() {
@@ -246,10 +271,23 @@ object JinjaLinker : Linker() {
 
     private val BLOCK = Regex("""^\s*(?:block|endblock)\s+([A-Za-z_]\w*)""")
     private val CALL = Regex("""^\s*call\s*\(([^)]*)\)""")
-    private val CONSTANTS = setOf("False", "None", "True", "false", "none", "true")
+    private val CONSTANTS = setOf(
+        "False",
+        "None",
+        "True",
+        "false",
+        "none",
+        "true",
+    )
     private val FOR = Regex("""^\s*for\s+([\w\s,()]+?)\s+in\b""")
-    private val FROM = Regex("""^\s*from\s.+?\simport\s+(.+)$""", RegexOption.DOT_MATCHES_ALL)
-    private val IMPORT_AS = Regex("""^\s*import\s.+?\sas\s+([A-Za-z_]\w*)""", RegexOption.DOT_MATCHES_ALL)
+    private val FROM = Regex(
+        """^\s*from\s.+?\simport\s+(.+)$""",
+        RegexOption.DOT_MATCHES_ALL,
+    )
+    private val IMPORT_AS = Regex(
+        """^\s*import\s.+?\sas\s+([A-Za-z_]\w*)""",
+        RegexOption.DOT_MATCHES_ALL,
+    )
     private val IMPORTED = Regex("""(?<![\w.])([A-Za-z_]\w*)(?:\s+as\s+([A-Za-z_]\w*))?""")
     private val MACRO = Regex("""^\s*macro\s+(\w+)\s*\(([\s\S]*)\)\s*$""")
     private val MEMBER = Regex("""(?<![\w.])([A-Za-z_]\w*)\s*\.\s*([A-Za-z_]\w*)""")
@@ -272,7 +310,10 @@ object JinjaLinker : Linker() {
         val blocks = blocks(tags, text.length)
         val macros = tags
             .filter { it.statement == "macro" }
-            .mapNotNull { tag -> MACRO.find(tag.code)?.groups?.get(1)?.let { TextSpan(range(tag.tag.body.first, it.range), it.value) } }
+            .mapNotNull { tag -> MACRO.find(tag.code)?.groups?.get(1)?.let { TextSpan(
+                range(tag.tag.body.first, it.range),
+                it.value,
+            ) } }
         val imports = tags
             .filter { it.statement == "from" }
             .flatMap { imported(it) }
@@ -306,15 +347,30 @@ object JinjaLinker : Linker() {
                 .map { name ->
                     val offset = tag.tag.body.first + name.range.first
                     val keys = keys(name.value, offset, blocks, declared)
-                    Ref(TextRange(offset, offset + name.value.length), keys)
+                    Ref(
+                        TextRange(offset, offset + name.value.length),
+                        keys,
+                    )
                 }
         }
         return Links(
-            decls = firsts.map { Decl(it.range, it.key) } + macros.map { (range, name) -> Decl(range, LinkKey("macro:$name")) },
-            paths = tags.mapNotNull { tag -> tag.path?.let { PathLink(range(tag.tag.body.first, it.range), LinkPath(it.value)) } },
+            decls = firsts.map { Decl(it.range, it.key) } + macros.map { (range, name) -> Decl(
+                range,
+                LinkKey("macro:$name"),
+            ) },
+            paths = tags.mapNotNull { tag -> tag.path?.let { PathLink(
+                range(tag.tag.body.first, it.range),
+                LinkPath(it.value),
+            ) } },
             refs = (
                 (ordered.filterNot { it in firsts } + inherited).map { Ref(it.range, listOf(it.key)) }
-                + imports.map { Ref(it.name.range, listOf(LinkKey("macro:${it.name.text}"), LinkKey("var:${it.name.text}"))) }
+                + imports.map { Ref(
+                    it.name.range,
+                    listOf(
+                        LinkKey("macro:${it.name.text}"),
+                        LinkKey("var:${it.name.text}"),
+                    ),
+                ) }
                 + members(tags)
                 + uses
             ),
@@ -324,9 +380,17 @@ object JinjaLinker : Linker() {
     override fun resolve(
         file: PsiFile,
         ref: Ref,
-    ): List<PsiElement> = ref.keys.firstNotNullOfOrNull { declarations(file, it) }.orEmpty()
+    ): List<PsiElement> {
+        return ref
+            .keys
+            .firstNotNullOfOrNull { declarations(file, it) }
+            .orEmpty()
+    }
 
-    /** Beside the template, else the nearest project file whose path ends like the name (the loader's root is not known). */
+    /**
+     * Beside the template, else the nearest project file whose path ends like the name (the loader's root is not
+     * known).
+     */
     override fun resolvePath(
         file: PsiFile,
         path: LinkPath,
@@ -364,7 +428,9 @@ object JinjaLinker : Linker() {
         return closed + open.map { Block(it, textEnd) }
     }
 
-    /** A scoped key means nothing in another file; the other names are shared with the imported and included templates. */
+    /**
+     * A scoped key means nothing in another file; the other names are shared with the imported and included templates.
+     */
     private fun declarations(
         file: PsiFile,
         key: LinkKey,
@@ -383,7 +449,11 @@ object JinjaLinker : Linker() {
     private fun declarationsIn(
         files: List<PsiFile>,
         key: LinkKey,
-    ): List<PsiElement>? = Fmt.declarations(files, Jinja, key).takeIf { it.isNotEmpty() }
+    ): List<PsiElement>? {
+        return Fmt
+            .declarations(files, Jinja, key)
+            .takeIf { it.isNotEmpty() }
+    }
 
     private fun extended(file: PsiFile): PsiFile? {
         val path = statements(file.text)
@@ -426,11 +496,19 @@ object JinjaLinker : Linker() {
             .sortedByDescending { it.open.start }
             .map { LinkKey("var:$name@${it.open.start}") }
             .filter { it in declared }
-        return scoped + listOf(LinkKey("var:$name"), LinkKey("macro:$name"))
+        return scoped + listOf(
+            LinkKey("var:$name"),
+            LinkKey("macro:$name"),
+        )
     }
 
     /** The template and the ones it extends, nearest first. */
-    private fun lineage(file: PsiFile): List<PsiFile> = generateSequence(file) { extended(it) }.take(MAX_LINEAGE).distinct().toList()
+    private fun lineage(file: PsiFile): List<PsiFile> {
+        return generateSequence(file) { extended(it) }
+            .take(MAX_LINEAGE)
+            .distinct()
+            .toList()
+    }
 
     /** [member] is `name@path`: a macro or a variable of the template imported from that path. */
     private fun memberDeclarations(
@@ -440,7 +518,11 @@ object JinjaLinker : Linker() {
         val templatePath = LinkPath(member.substringAfter('@'))
         val template = resolvePath(file, templatePath) as? PsiFile ?: return null
         val name = member.substringBefore('@')
-        return listOf(LinkKey("macro:$name"), LinkKey("var:$name")).firstNotNullOfOrNull { declarationsIn(listOf(template), it) }
+        return listOf(
+            LinkKey("macro:$name"),
+            LinkKey("var:$name"),
+        )
+            .firstNotNullOfOrNull { declarationsIn(listOf(template), it) }
     }
 
     /** `m.name` after `import "m.j2" as m`: a name of that template. */
@@ -468,7 +550,10 @@ object JinjaLinker : Linker() {
                         val path = templates[use.groupValues[1]] ?: return@mapNotNull null
                         use
                             .groups[2]
-                            ?.let { Ref(range(tag.tag.body.first, it.range), listOf(LinkKey("member:${it.value}@$path"))) }
+                            ?.let { Ref(
+                                range(tag.tag.body.first, it.range),
+                                listOf(LinkKey("member:${it.value}@$path")),
+                            ) }
                     }
             }
     }
@@ -483,12 +568,20 @@ object JinjaLinker : Linker() {
             .mapNotNull { it.groups[1] }
             .map { name ->
                 val start = tag.tag.body.first + list.range.first + name.range.first
-                TextSpan(TextRange(start, start + name.value.length), name.value)
+                TextSpan(
+                    TextRange(start, start + name.value.length),
+                    name.value,
+                )
             }
             .toList()
     }
 
-    private fun statements(text: CharSequence): List<Tag> = JinjaTags.of(text).filter { it.kind != '#' }.map { Tag(it, text) }
+    private fun statements(text: CharSequence): List<Tag> {
+        return JinjaTags
+            .of(text)
+            .filter { it.kind != '#' }
+            .map { Tag(it, text) }
+    }
 
     private fun templateBlock(tag: Tag): Write? {
         if (tag.statement != "block" && tag.statement != "endblock") return null
@@ -496,7 +589,10 @@ object JinjaLinker : Linker() {
             .find(tag.code)
             ?.groups
             ?.get(1)
-            ?.let { Write(range(tag.tag.body.first, it.range), LinkKey("block:${it.value}")) }
+            ?.let { Write(
+                range(tag.tag.body.first, it.range),
+                LinkKey("block:${it.value}"),
+            ) }
     }
 
     /** `set` writes into the enclosing macro (or the template); the other names belong to the block their tag opens. */
@@ -532,7 +628,10 @@ object JinjaLinker : Linker() {
                     .find(tag.code)
                     ?.groups
                     ?.get(1)
-                    ?.let { listOf(Write(range(tag.tag.body.first, it.range), LinkKey("var:${it.value}$outer"))) }
+                    ?.let { listOf(Write(
+                        range(tag.tag.body.first, it.range),
+                        LinkKey("var:${it.value}$outer"),
+                    )) }
                     .orEmpty()
             }
             "macro" -> {
@@ -556,7 +655,10 @@ object JinjaLinker : Linker() {
                 WITH
                     .findAll(items)
                     .mapNotNull { it.groups[1] }
-                    .map { Write(range(tag.tag.body.first, it.range), LinkKey("var:${it.value}@${tag.start}")) }
+                    .map { Write(
+                        range(tag.tag.body.first, it.range),
+                        LinkKey("var:${it.value}@${tag.start}"),
+                    ) }
                     .toList()
             }
             else -> emptyList()
@@ -569,9 +671,13 @@ object JinjaLinker : Linker() {
         val end: Int,
     ) {
         val isMacro: Boolean
-            get() = open.statement == "macro"
+            get() {
+                return open.statement == "macro"
+            }
 
-        operator fun contains(offset: Int): Boolean = offset > open.tag.range.last && offset < end
+        operator fun contains(offset: Int): Boolean {
+            return offset > open.tag.range.last && offset < end
+        }
     }
 
     private class Imported(
@@ -594,10 +700,18 @@ object JinjaLinker : Linker() {
             ?.get(1)
             ?.takeIf { tag.kind == '%' }
         val path: MatchGroup?
-            get() = PATH.find(body)?.groups?.drop(1)?.firstNotNullOfOrNull { it }
+            get() {
+                return PATH
+                    .find(body)
+                    ?.groups
+                    ?.drop(1)
+                    ?.firstNotNullOfOrNull { it }
+            }
 
         val start: Int
-            get() = tag.range.first
+            get() {
+                return tag.range.first
+            }
 
         /** [code] with what lies deeper than [depth] brackets blanked: the commas left separate the tag's own items. */
         fun shallow(depth: Int): String {
@@ -619,7 +733,10 @@ object JinjaLinker : Linker() {
                 .findAll(group.value)
                 .map { word ->
                     val start = tag.body.first + group.range.first + word.range.first
-                    TextSpan(TextRange(start, start + word.value.length), word.value)
+                    TextSpan(
+                        TextRange(start, start + word.value.length),
+                        word.value,
+                    )
                 }
                 .toList()
         }
@@ -642,7 +759,12 @@ object JinjaTags {
     private const val MAX_STRING = 4_096
     private const val OPENERS = "([{"
     private const val TRIM = "-+"
-    private val CUSTOM = Delimiters('>', endRaw = """<%[-+]?\s*endraw\s*[-+]?%>""", open = """<[#%<]""", variableOnOneLine = true)
+    private val CUSTOM = Delimiters(
+        '>',
+        endRaw = """<%[-+]?\s*endraw\s*[-+]?%>""",
+        open = """<[#%<]""",
+        variableOnOneLine = true,
+    )
 
     private val CUSTOM_STATEMENT =
         Regex("""<%[-+]?\s*(?:end\w+|block|call|extends|filter|for|from|if|import|include|macro|raw|set|with)\b""")
@@ -689,7 +811,9 @@ object JinjaTags {
         return tags
     }
 
-    /** Where [close] ends a tag: outside its strings and brackets when they are balanced, else at its first occurrence. */
+    /**
+     * Where [close] ends a tag: outside its strings and brackets when they are balanced, else at its first occurrence.
+     */
     private fun closeOf(
         closes: Closes,
         from: Int,
@@ -716,7 +840,8 @@ object JinjaTags {
                     val stringLimit = minOf(limit, i + MAX_STRING)
                     i = skipString(text, string, i, stringLimit, failed)
                     // a close in a string is no candidate: the scan goes on up to the next close after the string
-                    if (first in quote..i) first = closes.after(close, i + 1)?.takeIf { it <= limit - close.length } ?: return first
+                    if (first in quote..i) first = closes.after(close, i + 1)?.takeIf { it <= limit - close.length }
+                        ?: return first
                     scanEnd = minOf(limit, first + MAX_INNER)
                 }
                 c in OPENERS -> {
@@ -733,11 +858,13 @@ object JinjaTags {
     private fun opensRaw(
         tag: JinjaTag,
         text: CharSequence,
-    ): Boolean = tag.kind == '%' && RAW.matches(text.subSequence(tag.body.first, tag.body.last + 1))
+    ): Boolean {
+        return tag.kind == '%' && RAW.matches(text.subSequence(tag.body.first, tag.body.last + 1))
+    }
 
     /**
-     * The last offset of the string at [start], else [start]. A string that fails has no closing quote up to the line end, and no later
-     * string of its quote has one either: [failed] keeps that end, so `"\"\"\"…` costs one scan.
+     * The last offset of the string at [start], else [start]. A string that fails has no closing quote up to the line
+     * end, and no later string of its quote has one either: [failed] keeps that end, so `"\"\"\"…` costs one scan.
      */
     private fun skipString(
         text: CharSequence,
@@ -762,7 +889,11 @@ object JinjaTags {
         val open = 2 + trimLength(text[range.first + 2])
         val close = 2 + trimLength(text[range.last - 2])
         val bodyStart = minOf(range.first + open, range.last + 1)
-        return JinjaTag(range, kind, bodyStart..maxOf(bodyStart - 1, range.last - close))
+        return JinjaTag(
+            range,
+            kind,
+            bodyStart..maxOf(bodyStart - 1, range.last - close),
+        )
     }
 
     private fun tagAt(
@@ -799,8 +930,8 @@ object JinjaTags {
     }
 
     /**
-     * The next closing delimiter after an offset, cached: the search starts move forward, so a text with many opens and no close costs one
-     * scan, not one scan for each open.
+     * The next closing delimiter after an offset, cached: the search starts move forward, so a text with many opens and
+     * no close costs one scan, not one scan for each open.
      */
     private class Closes(
         val text: CharSequence,
@@ -819,7 +950,9 @@ object JinjaTags {
         }
     }
 
-    /** A delimiter set: where a tag may open, the character its closing delimiters end with, the tag ending a raw block. */
+    /**
+     * A delimiter set: where a tag may open, the character its closing delimiters end with, the tag ending a raw block.
+     */
     private class Delimiters(
         val closer: Char,
         val variableOnOneLine: Boolean,

@@ -32,11 +32,20 @@ class PyLibrariesTest : BasePlatformTestCase() {
         val roots = listOf("a", "stdlib", "b").map { File(base, it).apply { mkdirs() } }
         val (a, stdlib, b) = roots.map { LibraryRoot(it.path) }
         val envs = PyEnvironments.getInstance(project)
-        envs.setForTests(PyProjectEnv(ProjectRoot("/p/a"), listOf(a, stdlib, LibraryRoot("/lite-gone"))))
-        envs.setForTests(PyProjectEnv(ProjectRoot("/p/b"), listOf(b, stdlib)))
+        envs.setForTests(PyProjectEnv(
+            ProjectRoot("/p/a"),
+            listOf(a, stdlib, LibraryRoot("/lite-gone")),
+        ))
+        envs.setForTests(PyProjectEnv(
+            ProjectRoot("/p/b"),
+            listOf(b, stdlib),
+        ))
         val files = roots.map { VfsUtil.findFileByIoFile(it, true) ?: error("no folder at $it") }
         val library = attachedLibraries(project).single()
-        assertEquals("Python interpreter", library.presentableText)
+        assertEquals(
+            "Python interpreter",
+            library.presentableText,
+        )
         assertSameElements(library.sourceRoots, files)
         assertEmpty(library.binaryRoots)
     }

@@ -25,7 +25,9 @@ class KtFindUsagesProvider : LiteFindUsagesProvider(
     T.COMMENTS,
     T.STRINGS,
 ) {
-    override fun isDeclaration(element: PsiElement): Boolean = element is KtNamedDeclaration
+    override fun isDeclaration(element: PsiElement): Boolean {
+        return element is KtNamedDeclaration
+    }
 
     override fun kindOf(element: PsiElement): String {
         return when (element) {
@@ -58,6 +60,9 @@ class KtNamesValidator : LiteNamesValidator(
 }
 
 class KtRefactoringSupportProvider : LiteRefactoringSupport(
-    local = { (it is KtProperty && it.isLocal) || it is KtDestructuringEntry || (it is KtParameter && it.parent?.parent !is KtClass) },
+    local = { (it is KtProperty && it.isLocal) || it is KtDestructuringEntry || (
+        it is KtParameter
+        && it.parent?.parent !is KtClass
+    ) },
     member = { it is KtNamedDeclaration },
 )

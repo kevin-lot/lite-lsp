@@ -30,12 +30,26 @@ object Env : Format(
         Rule(R.HASH, Cat.COMMENT, lineStart = true),
         // after a space or a closing quote: `KEY=a#b` holds no comment
         Rule("""(?<=[ \t"'])#[^\n]*""", Cat.COMMENT),
-        Rule("""export\b""", Cat.KEYWORD, lineStart = true),
+        Rule(
+            """export\b""",
+            Cat.KEYWORD,
+            lineStart = true,
+        ),
         Rule(NAME, Cat.DECL, lineStart = true),
-        Rule("""(?<=^[ \t]{0,40}export[ \t]{1,40})$NAME""", Cat.DECL, flags = java.util.regex.Pattern.MULTILINE),
-        Rule(""""[^"\\]*+(?:\\.[^"\\]*+)*+"?""", Cat.STRING),
+        Rule(
+            """(?<=^[ \t]{0,40}export[ \t]{1,40})$NAME""",
+            Cat.DECL,
+            flags = java.util.regex.Pattern.MULTILINE,
+        ),
+        Rule(
+            """"[^"\\]*+(?:\\.[^"\\]*+)*+"?""",
+            Cat.STRING,
+        ),
         Rule("""'[^']*'?""", Cat.STRING),
-        Rule("""\$\{[^}\n]*}|\$[A-Za-z_]\w*""", Cat.VARIABLE),
+        Rule(
+            """\$\{[^}\n]*}|\$[A-Za-z_]\w*""",
+            Cat.VARIABLE,
+        ),
     )
     override val linker = object : Linker() {
         override fun links(

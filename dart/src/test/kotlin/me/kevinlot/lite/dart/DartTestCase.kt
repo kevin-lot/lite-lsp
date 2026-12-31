@@ -1,5 +1,6 @@
 package me.kevinlot.lite.dart
 
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
@@ -36,9 +37,13 @@ abstract class DartTestCase : BasePlatformTestCase() {
         ),
         TestFile(
             "flutter/bin/cache/dart-sdk/lib/core/string.dart",
-            "part of dart.core;\nclass String { int get length => 0; String trim() => this; String operator +(String other) => this; }\n",
+            "part of dart.core;\nclass String { int get length => 0; String trim() => this; String operator "
+            + "+(String other) => this; }\n",
         ),
-        TestFile("flutter/bin/cache/dart-sdk/lib/async/async.dart", "class Timer { void cancel() {} }\n"),
+        TestFile(
+            "flutter/bin/cache/dart-sdk/lib/async/async.dart",
+            "class Timer { void cancel() {} }\n",
+        ),
     )
 
     protected val v = (
@@ -64,7 +69,10 @@ abstract class DartTestCase : BasePlatformTestCase() {
 
     protected val bundles = arrayOf(
         TestFile("pubspec.yaml", "name: app\n"),
-        TestFile("lib/l10n/app_localizations.dart", generated),
+        TestFile(
+            "lib/l10n/app_localizations.dart",
+            generated,
+        ),
         TestFile("lib/l10n/app_en.arb", english),
         TestFile("lib/l10n/app_fr.arb", french),
     )
@@ -73,16 +81,23 @@ abstract class DartTestCase : BasePlatformTestCase() {
 
     protected val a = "class A { void <def>m() {} }"
 
-    protected val resolve
-        get() = MarkedResolve(myFixture, single = true)
+    protected val resolve: MarkedResolve
+        get() {
+            return MarkedResolve(myFixture, single = true)
+        }
 
-    protected fun check(vararg files: TestFile) = resolve.check(*files)
+    protected fun check(vararg files: TestFile) {
+        resolve.check(*files)
+    }
 
-    protected fun clean(text: String) = text.trimIndent()
+    protected fun clean(text: String): String {
+        return text.trimIndent()
+    }
 
     /** What `<ref>` names, as the head of its declaration: `int abs`. */
     protected fun found(text: String): List<String> {
-        return targets(TestFile("main.dart", text), *sdk).map { it.parent.text.substringBefore('(').substringBefore(" =>").trim() }
+        return targets(TestFile("main.dart", text), *sdk)
+            .map { it.parent.text.substringBefore('(').substringBefore(" =>").trim() }
     }
 
     protected fun named(
@@ -94,8 +109,12 @@ abstract class DartTestCase : BasePlatformTestCase() {
             .first { it.name == name }
     }
 
-    protected fun one(text: String) = check(TestFile("main.dart", text))
+    protected fun one(text: String) {
+        check(TestFile("main.dart", text))
+    }
 
     @IgnorableReturnValue
-    protected fun targets(vararg files: TestFile) = resolve.targets(*files)
+    protected fun targets(vararg files: TestFile): List<PsiElement> {
+        return resolve.targets(*files)
+    }
 }

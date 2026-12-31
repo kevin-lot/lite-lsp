@@ -10,12 +10,23 @@ class DiagramKeyTest {
     @Test
     fun `a SHA-1 is a key`() {
         val hash = DigestUtil.sha1Hex("graph TD")
-        assertEquals(hash, DiagramKey.parseOrNull(hash)?.value)
+        assertEquals(
+            hash,
+            DiagramKey.parseOrNull(hash)?.value,
+        )
     }
 
     @Test
     fun `another text is not a key`() {
-        for (text in listOf("", "k", "../a", "g".repeat(40), "a".repeat(41))) assertNull(text, DiagramKey.parseOrNull(text))
-        assertThrows(IllegalArgumentException::class.java) { val _ = DiagramKey("../a") }
+        for (text in listOf(
+            "",
+            "k",
+            "../a",
+            "g".repeat(40),
+            "a".repeat(41),
+        )) assertNull(text, DiagramKey.parseOrNull(text))
+        assertThrows(
+            IllegalArgumentException::class.java,
+        ) { val _ = DiagramKey("../a") }
     }
 }

@@ -8,25 +8,40 @@ value class JsonPointer(
     companion object {
         val ROOT = JsonPointer("")
 
-        fun of(segments: List<String>): JsonPointer = segments.fold(ROOT, JsonPointer::child)
+        fun of(segments: List<String>): JsonPointer {
+            return segments.fold(ROOT, JsonPointer::child)
+        }
 
         fun parseOrNull(value: String): JsonPointer? {
             if (!isValid(value)) return null
             return JsonPointer(value)
         }
 
-        private fun isValid(value: String): Boolean = value.isEmpty() || value.startsWith("/")
+        private fun isValid(value: String): Boolean {
+            return value.isEmpty() || value.startsWith("/")
+        }
     }
 
     init {
-        require(isValid(value)) { "A JSON pointer is empty or starts with a slash: $value" }
+        require(
+            isValid(value),
+        ) { "A JSON pointer is empty or starts with a slash: $value" }
     }
 
     /** The keys and the indices on the way to the value, as the file writes them. */
     val segments: List<String>
-        get() = value.split('/').drop(1).map(Pointers::unescape)
+        get() {
+            return value
+                .split('/')
+                .drop(1)
+                .map(Pointers::unescape)
+        }
 
-    fun child(segment: String) = JsonPointer("$value/${Pointers.escape(segment)}")
+    fun child(segment: String): JsonPointer {
+        return JsonPointer("$value/${Pointers.escape(segment)}")
+    }
 
-    override fun toString() = value
+    override fun toString(): String {
+        return value
+    }
 }

@@ -16,10 +16,20 @@ class MdElementType(
     MdLanguage,
 )
 
-/** Only what navigation and coloring need: headers, fenced code, links, link definitions, code spans, HTML tags, emphasis spans. */
+/**
+ * Only what navigation and coloring need: headers, fenced code, links, link definitions, code spans, HTML tags,
+ * emphasis spans.
+ */
 class MdParser : LiteParser() {
     private companion object {
-        val BLOCK_STARTS = TokenSet.create(T.NEWLINE, T.HEADER_MARKER, T.SETEXT_MARKER, T.FENCE_START, T.LIST_MARKER, T.HR)
+        val BLOCK_STARTS = TokenSet.create(
+            T.NEWLINE,
+            T.HEADER_MARKER,
+            T.SETEXT_MARKER,
+            T.FENCE_START,
+            T.LIST_MARKER,
+            T.HR,
+        )
     }
 
     private var wrapping = true
@@ -80,7 +90,9 @@ class MdParser : LiteParser() {
         }
     }
 
-    private fun lineEnded() = b.eof() || at(T.NEWLINE)
+    private fun lineEnded(): Boolean {
+        return b.eof() || at(T.NEWLINE)
+    }
 
     private fun link() {
         val m = mark()
@@ -175,10 +187,12 @@ class MdParser : LiteParser() {
     }
 
     /** One token, as an element of its own when it holds references. */
-    private fun token() = when (b.tokenType) {
-        T.CODE_SPAN -> leaf(E.CODE_SPAN)
-        T.HTML -> leaf(E.HTML_TAG)
-        else -> advance()
+    private fun token() {
+        when (b.tokenType) {
+            T.CODE_SPAN -> leaf(E.CODE_SPAN)
+            T.HTML -> leaf(E.HTML_TAG)
+            else -> advance()
+        }
     }
 
     /** A link text may wrap inside its paragraph: not over a blank line, nor into another block. */
@@ -216,5 +230,7 @@ object MdElementTypes {
     val STRONG = t("STRONG")
     val STRIKE = t("STRIKE")
 
-    private fun t(name: String) = MdElementType(name)
+    private fun t(name: String): MdElementType {
+        return MdElementType(name)
+    }
 }

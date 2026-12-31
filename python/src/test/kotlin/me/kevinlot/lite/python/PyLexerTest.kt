@@ -13,18 +13,29 @@ import org.junit.runners.JUnit4
 class PyLexerTest : UsefulTestCase() {
     @Test
     fun `a backslash at the end of a line joins it with the next one`() {
-        assertEquals("IDENTIFIER WHITE_SPACE + WHITE_SPACE LINE_JOIN WHITE_SPACE IDENTIFIER", types("a + \\\n  b"))
-        assertEquals("IDENTIFIER WHITE_SPACE BAD_CHARACTER WHITE_SPACE IDENTIFIER", types("a \\ b"))
+        assertEquals(
+            "IDENTIFIER WHITE_SPACE + WHITE_SPACE LINE_JOIN WHITE_SPACE IDENTIFIER",
+            types("a + \\\n  b"),
+        )
+        assertEquals(
+            "IDENTIFIER WHITE_SPACE BAD_CHARACTER WHITE_SPACE IDENTIFIER",
+            types("a \\ b"),
+        )
     }
 
     @Test
     fun `a docstring starts a file, a class or a function`() {
-        assertEquals(listOf("'''a'''"), docstrings("# c\n\n'''a'''\nx = '''b'''\n'''c'''\n"))
+        assertEquals(
+            listOf("'''a'''"),
+            docstrings("# c\n\n'''a'''\nx = '''b'''\n'''c'''\n"),
+        )
         assertEquals(
             listOf("'a'", "\"\"\"b\"\"\""),
             docstrings("class A(B[1:2]):  # c\n  'a'\n  def f(x: int = 1) -> int:\n    \"\"\"b\"\"\"\n    'c'\n"),
         )
-        assertEmpty(docstrings("'a'.join(b)\nif x:\n    'b'\nclass A: 'c'\n"))
+        assertEmpty(docstrings(
+            "'a'.join(b)\nif x:\n    'b'\nclass A: 'c'\n",
+        ))
     }
 
     @Test
@@ -36,14 +47,19 @@ class PyLexerTest : UsefulTestCase() {
     @Test
     fun `f-strings nest`() {
         assertEquals(
-            "FSTRING_BEGIN FSTRING_TEXT FSTRING_LBRACE IDENTIFIER FSTRING_CONVERSION FSTRING_FORMAT FSTRING_TEXT FSTRING_LBRACE "
+            "FSTRING_BEGIN FSTRING_TEXT FSTRING_LBRACE IDENTIFIER FSTRING_CONVERSION FSTRING_FORMAT FSTRING_TEXT "
+            + "FSTRING_LBRACE "
             + "IDENTIFIER "
             + "FSTRING_RBRACE FSTRING_RBRACE FSTRING_END",
             types("f'a{b!r:>{w}}'"),
         )
-        assertEquals("FSTRING_BEGIN FSTRING_LBRACE IDENTIFIER [ STRING ] FSTRING_RBRACE FSTRING_END", types("f'{a['b']}'"))
         assertEquals(
-            "FSTRING_BEGIN FSTRING_LBRACE WHITE_SPACE { IDENTIFIER : FSTRING_BEGIN FSTRING_LBRACE IDENTIFIER FSTRING_RBRACE FSTRING_END "
+            "FSTRING_BEGIN FSTRING_LBRACE IDENTIFIER [ STRING ] FSTRING_RBRACE FSTRING_END",
+            types("f'{a['b']}'"),
+        )
+        assertEquals(
+            "FSTRING_BEGIN FSTRING_LBRACE WHITE_SPACE { IDENTIFIER : FSTRING_BEGIN FSTRING_LBRACE IDENTIFIER "
+            + "FSTRING_RBRACE FSTRING_END "
             + "} "
             + "FSTRING_RBRACE FSTRING_END",
             types("t'''{ {a:f'{b}'}}'''"),
@@ -52,12 +68,29 @@ class PyLexerTest : UsefulTestCase() {
 
     @Test
     fun `numbers`() {
-        listOf("0", "1_000", "0xFF_ff", "0b101", "0o17", "1.5", ".5", "1.", "1e10", "1.5E-3", "3j", "1_0.0_1e+1_0J").forEach {
-            assertEquals(it, "NUMBER", types(it))
-        }
+        listOf(
+            "0",
+            "1_000",
+            "0xFF_ff",
+            "0b101",
+            "0o17",
+            "1.5",
+            ".5",
+            "1.",
+            "1e10",
+            "1.5E-3",
+            "3j",
+            "1_0.0_1e+1_0J",
+        ).forEach { assertEquals(it, "NUMBER", types(it)) }
         assertEquals("NUMBER . IDENTIFIER", types("1..real"))
-        assertEquals("NUMBER OR_KEYWORD WHITE_SPACE IDENTIFIER", types("0or a"))
-        assertEquals("NUMBER WHITE_SPACE IF_KEYWORD", types("1 if"))
+        assertEquals(
+            "NUMBER OR_KEYWORD WHITE_SPACE IDENTIFIER",
+            types("0or a"),
+        )
+        assertEquals(
+            "NUMBER WHITE_SPACE IF_KEYWORD",
+            types("1 if"),
+        )
     }
 
     @Test
@@ -66,17 +99,32 @@ class PyLexerTest : UsefulTestCase() {
             "!= % %= & &= ( ) * ** **= *= + += , - -= -> . / // //= /= : := ; "
             + "< << <<= <= <> = == > >= >> >>= @ @= [ ] ^ ^= ` { | |= } ~"
         )
-        assertEquals(all.replace(" ", " WHITE_SPACE "), types(all))
-        assertEquals("IDENTIFIER **= = IDENTIFIER", types("a**==b"))
+        assertEquals(
+            all.replace(" ", " WHITE_SPACE "),
+            types(all),
+        )
+        assertEquals(
+            "IDENTIFIER **= = IDENTIFIER",
+            types("a**==b"),
+        )
         assertEquals("IDENTIFIER . . .", types("a..."))
         assertEquals("IDENTIFIER <<", types("a<<"))
-        assertEquals("IDENTIFIER BAD_CHARACTER IDENTIFIER", types("a?b"))
+        assertEquals(
+            "IDENTIFIER BAD_CHARACTER IDENTIFIER",
+            types("a?b"),
+        )
     }
 
     @Test
     fun `text of an f-string`() {
-        assertEquals("FSTRING_BEGIN FSTRING_TEXT FSTRING_END", types("f'{{a}} \\N{BULLET} \\' b'"))
-        assertEquals("FSTRING_BEGIN FSTRING_TEXT FSTRING_LBRACE IDENTIFIER FSTRING_RBRACE FSTRING_END", types("rf'\\N{a}'"))
+        assertEquals(
+            "FSTRING_BEGIN FSTRING_TEXT FSTRING_END",
+            types("f'{{a}} \\N{BULLET} \\' b'"),
+        )
+        assertEquals(
+            "FSTRING_BEGIN FSTRING_TEXT FSTRING_LBRACE IDENTIFIER FSTRING_RBRACE FSTRING_END",
+            types("rf'\\N{a}'"),
+        )
         assertEquals("DOCSTRING", types("Rb'\\''"))
         assertEquals("IDENTIFIER STRING", types("xyz'a'"))
     }
@@ -89,7 +137,13 @@ class PyLexerTest : UsefulTestCase() {
         ) { PyLexer() }
     }
 
-    private fun docstrings(code: String) = lex(PyLexer(), code).filter { it.type.toString() == "DOCSTRING" }.map { it.text }
+    private fun docstrings(code: String): List<String> {
+        return lex(PyLexer(), code)
+            .filter { it.type.toString() == "DOCSTRING" }
+            .map { it.text }
+    }
 
-    private fun types(code: String) = lex(PyLexer(), code).joinToString(" ") { it.type.toString() }
+    private fun types(code: String): String {
+        return lex(PyLexer(), code).joinToString(" ") { it.type.toString() }
+    }
 }

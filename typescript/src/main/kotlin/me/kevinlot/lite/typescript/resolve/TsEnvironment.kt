@@ -40,15 +40,17 @@ import me.kevinlot.lite.core.VfsUrl
 import org.jetbrains.annotations.TestOnly
 
 /**
- * A JavaScript/TypeScript project: its root and its declared dependencies in its own `node_modules`. Nothing is installed. Also every
- * `@types` package and the TypeScript standard library (`typescript/lib`, else the global Node installation).
+ * A JavaScript/TypeScript project: its root and its declared dependencies in its own `node_modules`. Nothing is
+ * installed. Also the `@types` packages and the standard library (`typescript/lib`, else of the global Node).
  */
 data class TsProjectEnv(
     val root: ProjectRoot,
     val packages: List<LibraryRoot>,
     val stdlib: LibraryRoot?,
 ) {
-    fun roots(): List<LibraryRoot> = packages + listOfNotNull(stdlib)
+    fun roots(): List<LibraryRoot> {
+        return packages + listOfNotNull(stdlib)
+    }
 }
 
 @Service(Service.Level.PROJECT)
@@ -64,12 +66,36 @@ class TsEnvironments(
 
         private val LOG = logger<TsEnvironments>()
 
-        val EXTENSIONS = setOf("ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs")
+        val EXTENSIONS = setOf(
+            "ts",
+            "tsx",
+            "mts",
+            "cts",
+            "js",
+            "jsx",
+            "mjs",
+            "cjs",
+        )
 
         /** Lock files mark the install root (also of a monorepo); a package or a config marks a project. */
         val LAYOUT = ProjectLayout(
-            moduleManifests = listOf("package.json", "tsconfig.json", "jsconfig.json"),
-            outputDirs = setOf("node_modules", "dist", "build", "out", "coverage", ".next", ".nuxt", ".svelte-kit", ".turbo", ".idea"),
+            moduleManifests = listOf(
+                "package.json",
+                "tsconfig.json",
+                "jsconfig.json",
+            ),
+            outputDirs = setOf(
+                "node_modules",
+                "dist",
+                "build",
+                "out",
+                "coverage",
+                ".next",
+                ".nuxt",
+                ".svelte-kit",
+                ".turbo",
+                ".idea",
+            ),
             rootManifests = listOf(
                 "pnpm-workspace.yaml",
                 "package-lock.json",
@@ -82,8 +108,8 @@ class TsEnvironments(
         )
 
         /**
-         * A comma before a closing bracket (with the spaces and the comments between), or a text or a comment, which stays. One that is not
-         * closed goes to the end: to fail there would read the rest again from each quote.
+         * A comma before a closing bracket (with the spaces and the comments between), or a text or a comment, which
+         * stays. One that is not closed goes to the end: to fail there would read the rest again from each quote.
          */
         private val TRAILING_COMMA = Regex(
             """"(?:[^"\\]|\\.)*+"?|//[^\n]*+|/\*(?:[^*]|\*(?!/))*+(?:\*/)?|(,)(?=(?:\s|//[^\n]*+|/\*(?:[^*]|\*(?!/))*+\*/)*+[}\]])""",
@@ -91,7 +117,9 @@ class TsEnvironments(
 
         private val SCOPE = Key.create<CachedValue<GlobalSearchScope>>("lite.ts.scope")
 
-        fun getInstance(project: Project): TsEnvironments = project.service()
+        fun getInstance(project: Project): TsEnvironments {
+            return project.service()
+        }
 
         /** Declared dependencies (root + workspace packages), their own dependencies, and every `@types` package. */
         fun packagesOf(root: File): List<LibraryRoot> {
@@ -112,7 +140,8 @@ class TsEnvironments(
                 if (name in found) continue
                 val dir = locate(name, from, root) ?: continue
                 found[name] = dir
-                readJson(File(dir, "package.json"))?.let { json -> deps(json, dev = false).forEach { queue += Dependency(it, dir) } }
+                readJson(File(dir, "package.json"))
+                    ?.let { json -> deps(json, dev = false).forEach { queue += Dependency(it, dir) } }
             }
             return found
                 .values
@@ -123,7 +152,9 @@ class TsEnvironments(
 
         /** JSON with comments and trailing commas (tsconfig.json). */
         fun parseJson(text: String): Outcome<JsonObject, LiteFailure> {
-            val clean = text.replace(TRAILING_COMMA) { match -> match.value.takeIf { match.groups[1] == null }.orEmpty() }
+            val clean = text.replace(
+                TRAILING_COMMA,
+            ) { match -> match.value.takeIf { match.groups[1] == null }.orEmpty() }
             return LiteText.json(clean)
         }
 
@@ -140,8 +171,8 @@ class TsEnvironments(
         }
 
         /**
-         * Lookups of [e]'s project: its files (minus build outputs) plus the libraries of *its* environment (another project's
-         * `node_modules` or TypeScript version is never mixed in).
+         * Lookups of [e]'s project: its files (minus build outputs) plus the libraries of *its* environment (another
+         * project's `node_modules` or TypeScript version is never mixed in).
          */
         fun scopeOf(e: PsiElement): GlobalSearchScope {
             val file = e.containingFile?.originalFile ?: return GlobalSearchScope.allScope(e.project)
@@ -189,7 +220,10 @@ class TsEnvironments(
                 ?.toFile()
                 ?: return null
             val prefix = realFile(node)?.parentFile?.parentFile ?: return null
-            return File(prefix, "lib/node_modules/typescript/lib")
+            return File(
+                prefix,
+                "lib/node_modules/typescript/lib",
+            )
                 .takeIf { File(it, "lib.es5.d.ts").isFile }
                 ?.let(::realFile)
                 ?.let { LibraryRoot(it.path) }
@@ -200,7 +234,12 @@ class TsEnvironments(
             dev: Boolean,
         ): List<NpmPackageName> {
             val devDependencies = "devDependencies".takeIf { dev }
-            return listOfNotNull("dependencies", "peerDependencies", "optionalDependencies", devDependencies)
+            return listOfNotNull(
+                "dependencies",
+                "peerDependencies",
+                "optionalDependencies",
+                devDependencies,
+            )
                 .flatMap {
                     TsJsonFiles
                         .obj(json, it)
@@ -211,8 +250,8 @@ class TsEnvironments(
         }
 
         /**
-         * Whether [dir] is the package [name]: a folder inside [root] (pnpm links into `node_modules/.pnpm`), or one whose `package.json`
-         * has this name (`npm link`). Another link would make any folder a library root.
+         * Whether [dir] is the package [name]: a folder inside [root] (pnpm links into `node_modules/.pnpm`), or one
+         * whose `package.json` has this name (`npm link`). Another link would make any folder a library root.
          */
         private fun isPackageOf(
             dir: File,
@@ -220,12 +259,15 @@ class TsEnvironments(
             root: File,
         ): Boolean {
             if (LiteFiles.isInside(dir, root)) return true
-            return readJson(File(dir, "package.json"))?.get("name")?.takeIf { it.isJsonPrimitive }?.asString == name.value
+            val written = readJson(File(dir, "package.json"))
+                ?.get("name")
+                ?.takeIf { it.isJsonPrimitive }
+            return written?.asString == name.value
         }
 
         /**
-         * `node_modules/<name>` next to [from], then in its parents up to [root] (never above). A [from] out of [root] finds nothing: the
-         * packages of another project would become library roots.
+         * `node_modules/<name>` next to [from], then in its parents up to [root] (never above). A [from] out of [root]
+         * finds nothing: the packages of another project would become library roots.
          */
         private fun locate(
             name: NpmPackageName,
@@ -257,8 +299,8 @@ class TsEnvironments(
         }
 
         /**
-         * `"workspaces"` patterns (or `{ "packages": [...] }`): one level of `*` is expanded. Only the folders inside [root]: a pattern
-         * that starts with `../` would list the other projects of the user.
+         * `"workspaces"` patterns (or `{ "packages": [...] }`): one level of `*` is expanded. Only the folders inside
+         * [root]: a pattern that starts with `../` would list the other projects of the user.
          */
         private fun workspaces(root: File): List<File> {
             val json = readJson(File(root, "package.json")) ?: return emptyList()
@@ -285,9 +327,15 @@ class TsEnvironments(
         }
     }
 
-    fun all(): Collection<TsProjectEnv> = loaded.values
+    fun all(): Collection<TsProjectEnv> {
+        return loaded.values
+    }
 
-    fun envFor(file: VirtualFile?): TsProjectEnv? = file?.let { projectRoot(it) }?.let { loaded[it.asKey()] }
+    fun envFor(file: VirtualFile?): TsProjectEnv? {
+        return file
+            ?.let { projectRoot(it) }
+            ?.let { loaded[it.asKey()] }
+    }
 
     override fun keyOf(file: VirtualFile): EnvironmentKey? {
         if (file.extension !in EXTENSIONS) return null
@@ -303,12 +351,20 @@ class TsEnvironments(
             .mapNotNull { it.stdlib }
             .distinct()
             .mapNotNull { find(it.url) }
-        val dependencies = LiteLibrary.of("node_modules", packages) { dir, name -> dir && name == "node_modules" }
-        val typescript = LiteLibrary.of("TypeScript library", stdlib) { dir, name -> !dir && !name.endsWith(".d.ts") }
+        val dependencies = LiteLibrary.of(
+            "node_modules",
+            packages,
+        ) { dir, name -> dir && name == "node_modules" }
+        val typescript = LiteLibrary.of(
+            "TypeScript library",
+            stdlib,
+        ) { dir, name -> !dir && !name.endsWith(".d.ts") }
         return listOfNotNull(dependencies, typescript)
     }
 
-    fun projectRoot(file: VirtualFile): ProjectRoot? = LAYOUT.diskRootOf(project, file)
+    fun projectRoot(file: VirtualFile): ProjectRoot? {
+        return LAYOUT.diskRootOf(project, file)
+    }
 
     override fun read(key: EnvironmentKey): Outcome<TsProjectEnv, LiteFailure> {
         val dir = File(key.value)
@@ -320,7 +376,9 @@ class TsEnvironments(
     }
 
     @TestOnly
-    fun setForTests(env: TsProjectEnv) = put(env.root.asKey(), env)
+    fun setForTests(env: TsProjectEnv) {
+        put(env.root.asKey(), env)
+    }
 
     /** A manifest or lock file changed (`npm install`): the projects that hold it. */
     override fun staleKeys(
@@ -352,9 +410,17 @@ class TsExcludePolicy(
             dir: VirtualFile,
             depth: Int,
         ) {
-            if (dir.findChild("package.json") != null) dir.findChild("node_modules")?.takeIf { it.isDirectory }?.let { out += it.url }
+            if (dir.findChild("package.json") != null) {
+                dir
+                    .findChild("node_modules")
+                    ?.takeIf { it.isDirectory }
+                    ?.let { out += it.url }
+            }
             if (depth == 0) return
-            for (c in dir.children) if (c.isDirectory && c.name != "node_modules" && !c.name.startsWith(".")) walk(c, depth - 1)
+            for (c in dir.children) if (c.isDirectory && c.name != "node_modules" && !c.name.startsWith(".")) walk(
+                c,
+                depth - 1,
+            )
         }
         ProjectRootManager
             .getInstance(project)
@@ -376,7 +442,14 @@ object TsJsonFiles {
     fun obj(
         json: JsonElement?,
         key: String,
-    ): JsonObject? = json?.takeIf { it.isJsonObject }?.asJsonObject?.get(key)?.takeIf { it.isJsonObject }?.asJsonObject
+    ): JsonObject? {
+        return json
+            ?.takeIf { it.isJsonObject }
+            ?.asJsonObject
+            ?.get(key)
+            ?.takeIf { it.isJsonObject }
+            ?.asJsonObject
+    }
 
     /** The object of [file]. A config that is broken is the same as none. */
     fun read(file: VirtualFile): JsonObject? {
@@ -398,7 +471,12 @@ object TsJsonFiles {
     fun string(
         json: JsonObject?,
         key: String,
-    ): String? = json?.get(key)?.takeIf { it.isJsonPrimitive }?.asString
+    ): String? {
+        return json
+            ?.get(key)
+            ?.takeIf { it.isJsonPrimitive }
+            ?.asString
+    }
 
     /** The content of a file when its modification stamp was [stamp]; null when it is no JSON object. */
     private data class Read(
@@ -408,8 +486,8 @@ object TsJsonFiles {
 }
 
 /**
- * Project sources (of [projects], or those of [base]) plus only the given [libraries]: never typings other plugins index (HTTP Client's…),
- * another project's `node_modules`, or another TypeScript version.
+ * Project sources (of [projects], or those of [base]) plus only the given [libraries]: never typings other plugins
+ * index (HTTP Client's…), another project's `node_modules`, or another TypeScript version.
  */
 private class TsLookupScope(
     project: Project,
@@ -433,9 +511,15 @@ private class TsLookupScope(
         return other.base == base && other.libraries == libraries && other.projects == projects
     }
 
-    override fun hashCode() = (base.hashCode() * 31 + libraries.hashCode()) * 31 + projects.hashCode()
+    override fun hashCode(): Int {
+        return (base.hashCode() * 31 + libraries.hashCode()) * 31 + projects.hashCode()
+    }
 
-    override fun isSearchInLibraries() = true
+    override fun isSearchInLibraries(): Boolean {
+        return true
+    }
 
-    override fun isSearchInModuleContent(aModule: Module) = true
+    override fun isSearchInModuleContent(aModule: Module): Boolean {
+        return true
+    }
 }

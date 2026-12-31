@@ -6,7 +6,11 @@ value class ModuleSpecifier(
     val value: String,
 ) {
     val isRelative: Boolean
-        get() = value.startsWith("./") || value.startsWith("../") || value == "." || value == ".."
+        get() {
+            return value.startsWith("./") || value.startsWith("../") || value == "." || value == ".."
+        }
 
-    override fun toString() = value
+    override fun toString(): String {
+        return value
+    }
 }

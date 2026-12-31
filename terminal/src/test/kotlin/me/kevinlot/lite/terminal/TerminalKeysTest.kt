@@ -50,7 +50,9 @@ class TerminalKeysTest {
                 override fun info(
                     message: String?,
                     t: Throwable?,
-                ) = info(message)
+                ) {
+                    info(message)
+                }
             }
         }
         try {
@@ -73,17 +75,35 @@ class TerminalKeysTest {
 
     @Test
     fun `cmd with an arrow moves by word`() {
-        assertEquals("\u001bb", TerminalKeys.sequence(KeyEvent.VK_LEFT, cmd, mac = true))
-        assertEquals("\u001bf", TerminalKeys.sequence(KeyEvent.VK_RIGHT, cmd, mac = true))
+        assertEquals(
+            "\u001bb",
+            TerminalKeys.sequence(KeyEvent.VK_LEFT, cmd, mac = true),
+        )
+        assertEquals(
+            "\u001bf",
+            TerminalKeys.sequence(KeyEvent.VK_RIGHT, cmd, mac = true),
+        )
     }
 
     @Test
     fun `ctrl a, b, r and w reach the program as control characters, on every system`() {
         for (mac in listOf(true, false)) {
-            assertEquals("\u0001", TerminalKeys.sequence(KeyEvent.VK_A, ctrl, mac))
-            assertEquals("\u0002", TerminalKeys.sequence(KeyEvent.VK_B, ctrl, mac))
-            assertEquals("\u0012", TerminalKeys.sequence(KeyEvent.VK_R, ctrl, mac))
-            assertEquals("\u0017", TerminalKeys.sequence(KeyEvent.VK_W, ctrl, mac))
+            assertEquals(
+                "\u0001",
+                TerminalKeys.sequence(KeyEvent.VK_A, ctrl, mac),
+            )
+            assertEquals(
+                "\u0002",
+                TerminalKeys.sequence(KeyEvent.VK_B, ctrl, mac),
+            )
+            assertEquals(
+                "\u0012",
+                TerminalKeys.sequence(KeyEvent.VK_R, ctrl, mac),
+            )
+            assertEquals(
+                "\u0017",
+                TerminalKeys.sequence(KeyEvent.VK_W, ctrl, mac),
+            )
         }
     }
 
@@ -101,20 +121,63 @@ class TerminalKeysTest {
 
     @Test
     fun `other control keys and cmd with a letter are left to the terminal`() {
-        listOf(KeyEvent.VK_C, KeyEvent.VK_D, KeyEvent.VK_E, KeyEvent.VK_LEFT, KeyEvent.VK_SPACE).forEach {
-            assertNull(TerminalKeys.sequence(it, ctrl, mac = true))
+        listOf(
+            KeyEvent.VK_C,
+            KeyEvent.VK_D,
+            KeyEvent.VK_E,
+            KeyEvent.VK_LEFT,
+            KeyEvent.VK_SPACE,
+        ).forEach {
+            assertNull(TerminalKeys.sequence(
+                it,
+                ctrl,
+                mac = true,
+            ))
         }
-        assertNull(TerminalKeys.sequence(KeyEvent.VK_A, ctrl or InputEvent.SHIFT_DOWN_MASK, mac = false))
-        listOf(KeyEvent.VK_A, KeyEvent.VK_E, KeyEvent.VK_W).forEach { assertNull(TerminalKeys.sequence(it, cmd, mac = true)) }
+        assertNull(TerminalKeys.sequence(
+            KeyEvent.VK_A,
+            ctrl or InputEvent.SHIFT_DOWN_MASK,
+            mac = false,
+        ))
+        listOf(
+            KeyEvent.VK_A,
+            KeyEvent.VK_E,
+            KeyEvent.VK_W,
+        )
+            .forEach { assertNull(TerminalKeys.sequence(
+                it,
+                cmd,
+                mac = true,
+            )) }
     }
 
     @Test
     fun `other keys, other modifiers and other systems are left to the terminal`() {
-        assertNull(TerminalKeys.sequence(KeyEvent.VK_UP, cmd, mac = true))
-        assertNull(TerminalKeys.sequence(KeyEvent.VK_LEFT, 0, mac = true))
-        assertNull(TerminalKeys.sequence(KeyEvent.VK_LEFT, cmd or InputEvent.SHIFT_DOWN_MASK, mac = true))
-        assertNull(TerminalKeys.sequence(KeyEvent.VK_LEFT, InputEvent.ALT_DOWN_MASK, mac = true))
-        assertNull(TerminalKeys.sequence(KeyEvent.VK_LEFT, cmd, mac = false))
+        assertNull(TerminalKeys.sequence(
+            KeyEvent.VK_UP,
+            cmd,
+            mac = true,
+        ))
+        assertNull(TerminalKeys.sequence(
+            KeyEvent.VK_LEFT,
+            0,
+            mac = true,
+        ))
+        assertNull(TerminalKeys.sequence(
+            KeyEvent.VK_LEFT,
+            cmd or InputEvent.SHIFT_DOWN_MASK,
+            mac = true,
+        ))
+        assertNull(TerminalKeys.sequence(
+            KeyEvent.VK_LEFT,
+            InputEvent.ALT_DOWN_MASK,
+            mac = true,
+        ))
+        assertNull(TerminalKeys.sequence(
+            KeyEvent.VK_LEFT,
+            cmd,
+            mac = false,
+        ))
     }
 
     @Test
@@ -129,8 +192,14 @@ class TerminalKeysTest {
     fun `the reworked terminal keeps every other key`() {
         val terminal = FakeTerminal().also { TerminalKeysInstaller().install(it.view) }
         assertFalse(terminal.press(KeyEvent.VK_LEFT, 0))
-        assertFalse(terminal.press(KeyEvent.VK_LEFT, InputEvent.ALT_DOWN_MASK))
-        assertFalse(terminal.press(KeyEvent.VK_LEFT, cmd or InputEvent.SHIFT_DOWN_MASK))
+        assertFalse(terminal.press(
+            KeyEvent.VK_LEFT,
+            InputEvent.ALT_DOWN_MASK,
+        ))
+        assertFalse(terminal.press(
+            KeyEvent.VK_LEFT,
+            cmd or InputEvent.SHIFT_DOWN_MASK,
+        ))
         assertFalse(terminal.press(KeyEvent.VK_C, ctrl))
         assertFalse(terminal.press(KeyEvent.VK_UP, cmd))
         assertTrue(terminal.sent.isEmpty())
@@ -140,7 +209,11 @@ class TerminalKeysTest {
     fun `the reworked terminal sends a control key to the program`() {
         val terminal = FakeTerminal().also { TerminalKeysInstaller().install(it.view) }
         assertTrue(terminal.press(KeyEvent.VK_W, ctrl))
-        assertTrue(terminal.key(KeyEvent.KEY_RELEASED, KeyEvent.VK_W, ctrl))
+        assertTrue(terminal.key(
+            KeyEvent.KEY_RELEASED,
+            KeyEvent.VK_W,
+            ctrl,
+        ))
         assertEquals(listOf("\u0017"), terminal.sent)
     }
 
@@ -149,10 +222,21 @@ class TerminalKeysTest {
         assumeTrue(SystemInfo.isMac)
         val terminal = FakeTerminal().also { TerminalKeysInstaller().install(it.view) }
         assertTrue(terminal.press(KeyEvent.VK_LEFT, cmd))
-        assertTrue(terminal.key(KeyEvent.KEY_RELEASED, KeyEvent.VK_LEFT, cmd))
+        assertTrue(terminal.key(
+            KeyEvent.KEY_RELEASED,
+            KeyEvent.VK_LEFT,
+            cmd,
+        ))
         assertTrue(terminal.press(KeyEvent.VK_RIGHT, cmd))
-        assertTrue(terminal.key(KeyEvent.KEY_RELEASED, KeyEvent.VK_RIGHT, cmd))
-        assertEquals(listOf("\u001bb", "\u001bf"), terminal.sent)
+        assertTrue(terminal.key(
+            KeyEvent.KEY_RELEASED,
+            KeyEvent.VK_RIGHT,
+            cmd,
+        ))
+        assertEquals(
+            listOf("\u001bb", "\u001bf"),
+            terminal.sent,
+        )
     }
 }
 
@@ -182,22 +266,38 @@ private class FakeTerminal {
         keyCode: Int,
         modifiers: Int,
     ): Boolean {
-        val awt = KeyEvent(JPanel(), eventType, 0, modifiers, keyCode, KeyEvent.CHAR_UNDEFINED)
+        val awt = KeyEvent(
+            JPanel(),
+            eventType,
+            0,
+            modifiers,
+            keyCode,
+            KeyEvent.CHAR_UNDEFINED,
+        )
         val output: TerminalOutputModel = fake { _, name, _ -> error("unexpected call: $name") }
         return listeners
             .single()
-            .beforeKeyEvent(TerminalKeyEventImpl(awt, TerminalOffset.ZERO, output))
+            .beforeKeyEvent(TerminalKeyEventImpl(
+                awt,
+                TerminalOffset.ZERO,
+                output,
+            ))
     }
 
     fun press(
         keyCode: Int,
         modifiers: Int,
-    ): Boolean = key(KeyEvent.KEY_PRESSED, keyCode, modifiers)
+    ): Boolean {
+        return key(KeyEvent.KEY_PRESSED, keyCode, modifiers)
+    }
 }
 
-private inline fun <reified T : Any> fake(crossinline call: (proxy: Any, name: String, args: Array<out Any?>) -> Any?): T {
+private inline fun <reified T : Any> fake(
+    crossinline call: (proxy: Any, name: String, args: Array<out Any?>) -> Any?,
+): T {
     val type = T::class.java
-    return type.cast(
-        Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { proxy, method, args -> call(proxy, method.name, args.orEmpty()) },
-    )
+    return type.cast(Proxy.newProxyInstance(
+        type.classLoader,
+        arrayOf(type),
+    ) { proxy, method, args -> call(proxy, method.name, args.orEmpty()) })
 }

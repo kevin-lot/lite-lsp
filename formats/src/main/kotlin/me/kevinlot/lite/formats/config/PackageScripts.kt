@@ -40,7 +40,8 @@ class PackageScriptContributor : PsiReferenceContributor() {
                     element: PsiElement,
                     context: ProcessingContext,
                 ): Array<PsiReference> {
-                    val literal = (element as? JsonStringLiteral)?.takeIf(PackageScripts::isScript) ?: return PsiReference.EMPTY_ARRAY
+                    val literal = (element as? JsonStringLiteral)?.takeIf(PackageScripts::isScript)
+                        ?: return PsiReference.EMPTY_ARRAY
                     return PackageScripts
                         .names(literal)
                         .map { PackageScriptReference(literal, it) }
@@ -56,7 +57,9 @@ class PackageScriptInjector : MultiHostInjector {
         val ESCAPE = Regex("""\\["\\/]""")
     }
 
-    override fun elementsToInjectIn(): List<Class<out PsiElement>> = listOf(JsonStringLiteral::class.java)
+    override fun elementsToInjectIn(): List<Class<out PsiElement>> {
+        return listOf(JsonStringLiteral::class.java)
+    }
 
     override fun getLanguagesToInject(
         registrar: MultiHostRegistrar,
@@ -72,7 +75,10 @@ class PackageScriptInjector : MultiHostInjector {
             .names(literal)
             .map { TextSpan(it, Scripts.PLACEHOLDER) }
         EmbeddedCode
-            .of(TextRange(1, literal.textLength - 1), (names + escapes).sortedBy { it.range.startOffset })
+            .of(
+                TextRange(1, literal.textLength - 1),
+                (names + escapes).sortedBy { it.range.startOffset },
+            )
             .inject(registrar, shell, host)
     }
 }
@@ -88,7 +94,13 @@ class PackageScriptNamesAnnotator : Annotator {
         val start = literal.textRange.startOffset
         PackageScripts
             .names(literal)
-            .forEach { holder.newSilentAnnotation(HighlightSeverity.INFORMATION).range(it.shiftRight(start)).textAttributes(key).create() }
+            .forEach {
+                holder
+                    .newSilentAnnotation(HighlightSeverity.INFORMATION)
+                    .range(it.shiftRight(start))
+                    .textAttributes(key)
+                    .create()
+            }
     }
 }
 
@@ -104,15 +116,15 @@ class PackageScriptReference(
     }
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        return PsiElementResolveResult.createResults(
-            listOfNotNull(PackageScripts.scripts(element.containingFile)?.findProperty(rangeInElement.substring(element.text))),
-        )
+        return PsiElementResolveResult.createResults(listOfNotNull(
+            PackageScripts.scripts(element.containingFile)?.findProperty(rangeInElement.substring(element.text)),
+        ))
     }
 }
 
 /*
  * The `scripts` of a `package.json` (the JSON plugin's PSI; loaded with it, see lite-json.xml): each one is read as
- * Lite Shell, and the script a package manager runs there (`yarn build`, `npm run lint`, `run-s a b`) points to its entry.
+ * Lite Shell, and a script that a package manager runs there (`yarn build`, `run-s a b`) points to its entry.
  */
 object PackageScripts {
     private val NAME = Regex("""(?<![\w:.-])[\w:.-]+""")
@@ -141,7 +153,10 @@ object PackageScripts {
         val text = literal.text
         val listed = RUN_ALL
             .findAll(text)
-            .flatMap { all -> NAME.findAll(text.substring(all.group(1).range)).map { range(all.group(1).range.first, it.range) } }
+            .flatMap { all -> NAME.findAll(text.substring(all.group(1).range)).map { range(
+                all.group(1).range.first,
+                it.range,
+            ) } }
         val single = (NPM_SHORT.findAll(text) + RUN.findAll(text)).map { range(0, it.group(1).range) }
         return (listed + single)
             .filter { it.substring(text) in declared }
@@ -152,7 +167,7 @@ object PackageScripts {
 
     /** The `scripts` object of [file], a `package.json`. */
     fun scripts(file: PsiFile?): JsonObject? {
-        return ((file as? JsonFile)?.takeIf { it.name == "package.json" }?.topLevelValue as? JsonObject)?.findProperty("scripts")?.value
-            as? JsonObject
+        val root = (file as? JsonFile)?.takeIf { it.name == "package.json" }?.topLevelValue as? JsonObject
+        return root?.findProperty("scripts")?.value as? JsonObject
     }
 }

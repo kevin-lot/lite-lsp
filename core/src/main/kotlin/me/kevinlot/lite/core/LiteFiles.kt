@@ -7,8 +7,8 @@ import java.io.File
 import java.io.IOException
 
 /**
- * Reads of the manifests and configs that a project holds (`package.json`, `pyvenv.cfg`, Gradle scripts), with a size limit: a huge file of
- * a repository costs no memory.
+ * Reads of the manifests and configs that a project holds (`package.json`, `pyvenv.cfg`, Gradle scripts), with a size
+ * limit: a huge file of a repository costs no memory.
  */
 object LiteFiles {
     /** 8 MB: far over any real manifest. */
@@ -19,11 +19,17 @@ object LiteFiles {
         return try {
             Outcome.Ok(file.canonicalFile)
         } catch (e: IOException) {
-            Outcome.Err(LiteFailure.FollowLinks(FilePath(file.path), e.toString()))
+            Outcome.Err(LiteFailure.FollowLinks(
+                FilePath(file.path),
+                e.toString(),
+            ))
         }
     }
 
-    /** Whether [file] stays in [folder] after the links of the two are followed. A link that leads nowhere is not in the folder. */
+    /**
+     * Whether [file] stays in [folder] after the links of the two are followed. A link that leads nowhere is not in the
+     * folder.
+     */
     fun isInside(
         file: File,
         folder: File,
@@ -46,7 +52,10 @@ object LiteFiles {
         return try {
             Outcome.Ok(VfsUtilCore.loadText(file, characters))
         } catch (e: IOException) {
-            Outcome.Err(LiteFailure.Read(FilePath(file.path), e.toString()))
+            Outcome.Err(LiteFailure.Read(
+                FilePath(file.path),
+                e.toString(),
+            ))
         }
     }
 
@@ -58,26 +67,40 @@ object LiteFiles {
     }
 
     /**
-     * The text of [file] through the VFS. `VfsUtilCore.loadText` alone reads a file of any size: a manifest of 1 GB filled the memory of the
-     * IDE.
+     * The text of [file] through the VFS. `VfsUtilCore.loadText` alone reads a file of any size: a manifest of 1 GB
+     * filled the memory of the IDE.
      */
     fun loadText(file: VirtualFile): Outcome<String, LiteFailure> {
-        if (file.isDirectory) return Outcome.Err(LiteFailure.NoRegularFile(FilePath(file.path)))
-        if (file.length > MAX_BYTES) return Outcome.Err(LiteFailure.TooLarge(FilePath(file.path)))
+        if (file.isDirectory) return Outcome.Err(LiteFailure.NoRegularFile(
+            FilePath(file.path),
+        ))
+        if (file.length > MAX_BYTES) return Outcome.Err(LiteFailure.TooLarge(
+            FilePath(file.path),
+        ))
         return try {
             Outcome.Ok(VfsUtilCore.loadText(file))
         } catch (e: IOException) {
-            Outcome.Err(LiteFailure.Read(FilePath(file.path), e.toString()))
+            Outcome.Err(LiteFailure.Read(
+                FilePath(file.path),
+                e.toString(),
+            ))
         }
     }
 
     fun readText(file: File): Outcome<String, LiteFailure> {
-        if (!file.isFile) return Outcome.Err(LiteFailure.NoRegularFile(FilePath(file.path)))
-        if (file.length() > MAX_BYTES) return Outcome.Err(LiteFailure.TooLarge(FilePath(file.path)))
+        if (!file.isFile) return Outcome.Err(LiteFailure.NoRegularFile(
+            FilePath(file.path),
+        ))
+        if (file.length() > MAX_BYTES) return Outcome.Err(LiteFailure.TooLarge(
+            FilePath(file.path),
+        ))
         return try {
             Outcome.Ok(file.readText())
         } catch (e: IOException) {
-            Outcome.Err(LiteFailure.Read(FilePath(file.path), e.toString()))
+            Outcome.Err(LiteFailure.Read(
+                FilePath(file.path),
+                e.toString(),
+            ))
         }
     }
 }

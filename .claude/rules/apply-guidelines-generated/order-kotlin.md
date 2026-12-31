@@ -140,7 +140,9 @@ open class Doc(
     val text: String,
 ) {
     companion object {
-        fun empty() = Doc("")
+        fun empty(): Doc {
+            return Doc("")
+        }
     }
 
     constructor() : this("")
@@ -149,42 +151,72 @@ open class Doc(
 
     val size = text.length
 
-    open val title: String get() = text
+    open val title: String
+        get() {
+            return text
+        }
 
-    open fun render() = text
+    open fun render(): String {
+        return text
+    }
 
-    override fun toString() = text
+    override fun toString(): String {
+        return text
+    }
 
-    fun words() = text.split(" ")
+    fun words(): List<String> {
+        return text.split(" ")
+    }
 
     protected fun hook() {}
 
-    private fun trim() = text.trim()
+    private fun trim(): String {
+        return text.trim()
+    }
 
-    private fun String.wrap() = chunked(size)
+    private fun String.wrap(): List<String> {
+        return chunked(size)
+    }
 
     class Page(
         val number: Int,
     )
 }
 
-val Doc.isEmpty get() = text.isEmpty()
+val Doc.isEmpty: Boolean
+    get() {
+        return text.isEmpty()
+    }
 
-fun Doc.lines() = text.lines()
+fun Doc.lines(): List<String> {
+    return text.lines()
+}
 
-fun Doc?.orEmpty() = this ?: Doc()
+fun Doc?.orEmpty(): Doc {
+    return this ?: Doc()
+}
 
 private class Cache
 
-fun Int.pad() = toString().padStart(3)
+fun Int.pad(): String {
+    return toString().padStart(3)
+}
 
-fun String.slug() = lowercase()
+fun String.slug(): String {
+    return lowercase()
+}
 
-fun parse(text: String): Doc = Doc(text)
+fun parse(text: String): Doc {
+    return Doc(text)
+}
 
-internal fun load(id: DocId) = parse(id.value)
+internal fun load(id: DocId): Doc {
+    return parse(id.value)
+}
 
-private fun clean(text: String) = text.trim()
+private fun clean(text: String): String {
+    return text.trim()
+}
 ```
 
 ## Reason

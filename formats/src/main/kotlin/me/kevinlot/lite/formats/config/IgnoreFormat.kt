@@ -11,8 +11,8 @@ import me.kevinlot.lite.formats.PathLink
 import me.kevinlot.lite.formats.Rule
 
 /**
- * `.gitignore` and relatives (`.dockerignore`, `.npmignore`, `.gitattributes`…): a literal pattern (no `*`, `?`, `[`) leads to the file or
- * folder it names, from the folder of the ignore file.
+ * `.gitignore` and relatives (`.dockerignore`, `.npmignore`, `.gitattributes`…): a literal pattern (no `*`, `?`, `[`)
+ * leads to the file or folder it names, from the folder of the ignore file.
  */
 object Ignore : Format(
     FormatId("Ignore"),
@@ -25,10 +25,20 @@ object Ignore : Format(
     // possessive: a greedy repetition of an alternation recurses once per character (see R)
     private val PATTERN = Regex("""(?m)^!?((?:\\.|[^\s\\#])(?:\\.|[^\s\\])*+)""")
     override val rules = listOf(
-        Rule("""#[^\n]*""", Cat.COMMENT, lineStart = true),
+        Rule(
+            """#[^\n]*""",
+            Cat.COMMENT,
+            lineStart = true,
+        ),
         Rule("""!""", Cat.OPERATOR, lineStart = true),
-        Rule("""(?<![^\n!])(?:\\.|[^\s\\])++""", Cat.KEY),
-        Rule("""-?[\w.-]+(?:=[^\s]*)?""", Cat.ATTRIBUTE),
+        Rule(
+            """(?<![^\n!])(?:\\.|[^\s\\])++""",
+            Cat.KEY,
+        ),
+        Rule(
+            """-?[\w.-]+(?:=[^\s]*)?""",
+            Cat.ATTRIBUTE,
+        ),
     )
     override val linker = object : Linker() {
         override fun links(
@@ -46,7 +56,10 @@ object Ignore : Format(
                             .replace("\\", "")
                         if (path.isEmpty()) return@mapNotNull null
                         val start = g.range.first + (pattern.length - pattern.trimStart('/').length)
-                        PathLink(TextRange(start, start + pattern.trim('/').length), LinkPath(path))
+                        PathLink(
+                            TextRange(start, start + pattern.trim('/').length),
+                            LinkPath(path),
+                        )
                     }
                     .toList(),
             )

@@ -11,7 +11,14 @@ import org.junit.runners.JUnit4
 class ShRenameTest : ShTestCase() {
     @Test
     fun `rename function`() {
-        myFixture.checkRename("greet", "hello", TestFile("a.sh", "<caret>greet() { echo hi; }\n<ref>greet\nx=$(<ref>greet)\n"))
+        myFixture.checkRename(
+            "greet",
+            "hello",
+            TestFile(
+                "a.sh",
+                "<caret>greet() { echo hi; }\n<ref>greet\nx=$(<ref>greet)\n",
+            ),
+        )
     }
 
     @Test
@@ -19,7 +26,10 @@ class ShRenameTest : ShTestCase() {
         myFixture.checkRename(
             "COUNT",
             "TOTAL",
-            TestFile("a.sh", "<caret>COUNT=1\necho \$<ref>COUNT \"\${<ref>COUNT}\" $(( <ref>COUNT + 1 ))\n<ref>COUNT=2\n"),
+            TestFile(
+                "a.sh",
+                "<caret>COUNT=1\necho \$<ref>COUNT \"\${<ref>COUNT}\" $(( <ref>COUNT + 1 ))\n<ref>COUNT=2\n",
+            ),
         )
     }
 
@@ -28,7 +38,10 @@ class ShRenameTest : ShTestCase() {
         myFixture.checkRename(
             "i",
             "idx",
-            TestFile("a.sh", "for ((<ref>i=0; <ref>i<3; <ref>i++)); do echo \$<caret>i; done\n: \"\${<ref>i:=1}\"\n"),
+            TestFile(
+                "a.sh",
+                "for ((<ref>i=0; <ref>i<3; <ref>i++)); do echo \$<caret>i; done\n: \"\${<ref>i:=1}\"\n",
+            ),
         )
     }
 }

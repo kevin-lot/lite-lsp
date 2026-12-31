@@ -41,11 +41,20 @@ class JsonPointerReference(
         val name = Pointers.nameRange(value)
         val inPointer = '#' in value && name.first > value.indexOf('#')
         val segment = newElementName.takeUnless { inPointer } ?: Pointers.escape(newElementName)
-        return ElementManipulators.handleContentChange(element, rangeInElement, value.replaceRange(name, segment)) ?: element
+        return ElementManipulators.handleContentChange(
+            element,
+            rangeInElement,
+            value.replaceRange(name, segment),
+        )
+            ?: element
     }
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        return PsiElementResolveResult.createResults(Pointers.resolve(element.containingFile, value, Yaml.linker))
+        return PsiElementResolveResult.createResults(Pointers.resolve(
+            element.containingFile,
+            value,
+            Yaml.linker,
+        ))
     }
 }
 

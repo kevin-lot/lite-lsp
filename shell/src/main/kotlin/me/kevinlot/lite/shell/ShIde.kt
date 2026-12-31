@@ -25,13 +25,29 @@ import me.kevinlot.lite.core.color
 import me.kevinlot.lite.shell.ShTokens as T
 
 class ShBraceMatcher : LiteBraceMatcher(
-    BracePair(T.ARITHMETIC_OPEN, T.ARITHMETIC_CLOSE, false),
+    BracePair(
+        T.ARITHMETIC_OPEN,
+        T.ARITHMETIC_CLOSE,
+        false,
+    ),
     BracePair(T.LEFT_CURLY, T.RIGHT_CURLY, true),
     BracePair(T.LEFT_PAREN, T.RIGHT_PAREN, false),
-    BracePair(T.LEFT_DOUBLE_BRACKET, T.RIGHT_DOUBLE_BRACKET, false),
+    BracePair(
+        T.LEFT_DOUBLE_BRACKET,
+        T.RIGHT_DOUBLE_BRACKET,
+        false,
+    ),
     BracePair(T.LEFT_SQUARE, T.RIGHT_SQUARE, false),
-    BracePair(T.ARITH_SQUARE_LEFT, T.ARITH_SQUARE_RIGHT, false),
-    BracePair(T.OPEN_BACKQUOTE, T.CLOSE_BACKQUOTE, false),
+    BracePair(
+        T.ARITH_SQUARE_LEFT,
+        T.ARITH_SQUARE_RIGHT,
+        false,
+    ),
+    BracePair(
+        T.OPEN_BACKQUOTE,
+        T.CLOSE_BACKQUOTE,
+        false,
+    ),
 )
 
 class ShCommenter : LiteCommenter(
@@ -45,11 +61,15 @@ class ShFindUsagesProvider : LiteFindUsagesProvider(
     T.COMMENTS,
     T.STRINGS,
 ) {
-    override fun isDeclaration(element: PsiElement) = ShPsi.isDeclaration(element)
+    override fun isDeclaration(element: PsiElement): Boolean {
+        return ShPsi.isDeclaration(element)
+    }
 
-    override fun kindOf(element: PsiElement) = when (element) {
-        is ShFunction -> "function"
-        else -> "variable"
+    override fun kindOf(element: PsiElement): String {
+        return when (element) {
+            is ShFunction -> "function"
+            else -> "variable"
+        }
     }
 }
 
@@ -60,13 +80,19 @@ class ShHighlightingAnnotator : Annotator {
         holder: AnnotationHolder,
     ) {
         when (element) {
-            is ShFunction -> holder.color(element.nameIdentifier, ShColors.FUNCTION_DECL)
+            is ShFunction -> holder.color(
+                element.nameIdentifier,
+                ShColors.FUNCTION_DECL,
+            )
             is ShLiteral -> {
                 val command = element.commandToken
                 val color = if (command != null) ShColors.COMMAND else ShColors.ASSIGNED
                 holder.color(command ?: element.nameIdentifier, color)
             }
-            is ShVarDecl -> holder.color(element.nameIdentifier, ShColors.ASSIGNED)
+            is ShVarDecl -> holder.color(
+                element.nameIdentifier,
+                ShColors.ASSIGNED,
+            )
             // the lexer makes one token of a heredoc's body: its expansions are colored over it
             is ShHeredoc -> element.expansions().forEach { holder.color(it, ShColors.VARIABLE) }
         }
@@ -101,12 +127,16 @@ class ShNamesValidator : NamesValidator {
     override fun isIdentifier(
         name: String,
         project: Project?,
-    ) = NAME.matches(name) && name !in KEYWORDS
+    ): Boolean {
+        return NAME.matches(name) && name !in KEYWORDS
+    }
 
     override fun isKeyword(
         name: String,
         project: Project?,
-    ) = name in KEYWORDS
+    ): Boolean {
+        return name in KEYWORDS
+    }
 }
 
 class ShRefactoringSupportProvider : LiteRefactoringSupport(
@@ -115,7 +145,9 @@ class ShRefactoringSupportProvider : LiteRefactoringSupport(
 )
 
 class ShSyntaxHighlighter : SyntaxHighlighterBase() {
-    override fun getHighlightingLexer(): Lexer = ShLexer()
+    override fun getHighlightingLexer(): Lexer {
+        return ShLexer()
+    }
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
         val key = when (t) {
@@ -153,8 +185,8 @@ class ShSyntaxHighlighterFactory : LiteHighlighterFactory(
 )
 
 /**
- * The declaration under the caret, for rename and Find Usages: a word is a [ShLiteral] node, which declares only for some commands (`local
- * x`), so the nearest named element is not always the declaration (`x` of `x=1`).
+ * The declaration under the caret, for rename and Find Usages: a word is a [ShLiteral] node, which declares only for
+ * some commands (`local x`), so the nearest named element is not always the declaration (`x` of `x=1`).
  */
 class ShTargetElementEvaluator : TargetElementEvaluatorEx2() {
     override fun getNamedElement(element: PsiElement): PsiElement? {
@@ -166,7 +198,9 @@ class ShTargetElementEvaluator : TargetElementEvaluatorEx2() {
         return declaration.takeIf { it.nameIdentifier === element }
     }
 
-    override fun isAcceptableNamedParent(parent: PsiElement): Boolean = parent !is ShVarDecl || parent.isDeclaration
+    override fun isAcceptableNamedParent(parent: PsiElement): Boolean {
+        return parent !is ShVarDecl || parent.isDeclaration
+    }
 }
 
 object ShColors : LiteColors(

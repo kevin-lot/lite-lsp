@@ -37,9 +37,13 @@ object MdFileType : LiteFileType(
 object MdLanguage : Language(
     "LiteMarkdown",
 ) {
-    override fun getDisplayName(): String = "Markdown"
+    override fun getDisplayName(): String {
+        return "Markdown"
+    }
 
-    private fun readResolve(): Any = MdLanguage
+    private fun readResolve(): Any {
+        return MdLanguage
+    }
 }
 
 object MdTokens {
@@ -79,5 +83,7 @@ object MdTokens {
 
     val WHITESPACES = TokenSet.create(TokenType.WHITE_SPACE)
 
-    private fun t(name: String) = MdTokenType(name)
+    private fun t(name: String): MdTokenType {
+        return MdTokenType(name)
+    }
 }

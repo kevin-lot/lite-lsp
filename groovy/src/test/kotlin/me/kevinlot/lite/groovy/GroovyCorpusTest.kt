@@ -28,7 +28,12 @@ class GroovyCorpusTest : GroovyTestCase() {
             val unknown = tokens(psi.text).firstOrNull { it.type == TokenType.BAD_CHARACTER }
             report.file(psi, unknown = unknown)
             PsiTreeUtil
-                .findChildrenOfAnyType(psi, GroovyNameRef::class.java, GroovyMember::class.java, GroovyType::class.java)
+                .findChildrenOfAnyType(
+                    psi,
+                    GroovyNameRef::class.java,
+                    GroovyMember::class.java,
+                    GroovyType::class.java,
+                )
                 .filter { !(it is GroovyNameRef && it.isBindingDefinition) }
                 .flatMap { it.references.toList() }
                 .filterIsInstance<PsiPolyVariantReference>()
@@ -38,5 +43,7 @@ class GroovyCorpusTest : GroovyTestCase() {
         report.check(maxBroken = Percent(2))
     }
 
-    private fun isGroovy(f: File) = f.extension in setOf("groovy", "gvy", "gradle") || f.name == "Jenkinsfile"
+    private fun isGroovy(f: File): Boolean {
+        return f.extension in setOf("groovy", "gvy", "gradle") || f.name == "Jenkinsfile"
+    }
 }

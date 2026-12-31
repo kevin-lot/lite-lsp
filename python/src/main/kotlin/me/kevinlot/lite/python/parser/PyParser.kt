@@ -7,8 +7,8 @@ import me.kevinlot.lite.python.lexer.PyTokens as T
 import me.kevinlot.lite.python.parser.PyElementTypes as E
 
 /**
- * Partial, tolerant Python parser, after the language reference (3.15). The column of the first token of a line gives its block.
- * Navigation reads the declarations, the scopes, the imports and the expressions. The other statements have a common node.
+ * Partial, tolerant Python parser, after the language reference (3.15). The column of the first token of a line gives
+ * its block. Navigation reads the declarations, scopes, imports and expressions. The rest has a common node.
  */
 class PyParser : PyPatternParser() {
     private companion object {
@@ -19,7 +19,9 @@ class PyParser : PyPatternParser() {
 
     private var lineColumn = -1
 
-    override fun file() = repeated({ false }) { statement() }
+    override fun file() {
+        repeated({ false }) { statement() }
+    }
 
     /** The value after a `=`, or one more target when another `=` follows. */
     private fun assignedValue() {
@@ -57,7 +59,9 @@ class PyParser : PyPatternParser() {
     }
 
     /** At [type], in the same statement: an unfinished line does not go on with the bracket of the next one. */
-    private fun atOnLine(type: IElementType): Boolean = at(type) && !ended()
+    private fun atOnLine(type: IElementType): Boolean {
+        return at(type) && !ended()
+    }
 
     private fun classDeclaration(
         m: PsiBuilder.Marker,
@@ -100,7 +104,10 @@ class PyParser : PyPatternParser() {
         while (atAny(next) && column() == column) clause(column)
     }
 
-    /** The indentation of the line of the current token. The scan is done once for each line: a long line can have many statements. */
+    /**
+     * The indentation of the line of the current token. The scan is done once for each line: a long line can have many
+     * statements.
+     */
     private fun column(): Int {
         if (lineColumn >= 0 && !onNewLine()) return lineColumn
         b.tokenType // skips the trivia
@@ -175,7 +182,9 @@ class PyParser : PyPatternParser() {
         typeParameters()
         val list = mark()
         when {
-            atOnLine(T.LPAR) -> inBrackets(T.RPAR) { parameterList(T.RPAR, annotated = true) }
+            atOnLine(T.LPAR) -> inBrackets(
+                T.RPAR,
+            ) { parameterList(T.RPAR, annotated = true) }
             else -> b.error("'(' expected")
         }
         list.done(E.PARAMETER_LIST)
@@ -218,7 +227,9 @@ class PyParser : PyPatternParser() {
         m.done(if (isFrom) E.FROM_IMPORT_STATEMENT else E.IMPORT_STATEMENT)
     }
 
-    private fun isLazyImport(): Boolean = atWord("lazy") && !lineEndsAfter(0) && la(1).let { it != null && it in IMPORTS }
+    private fun isLazyImport(): Boolean {
+        return atWord("lazy") && !lineEndsAfter(0) && la(1).let { it != null && it in IMPORTS }
+    }
 
     /** `match` is a name, unless a subject and a `:` follow it at the end of the line. */
     private fun isMatch(): Boolean {
@@ -379,7 +390,9 @@ class PyParser : PyPatternParser() {
         return true
     }
 
-    /** `with a as b, c:`, `with (a as b, c):`. The brackets can also start the first expression: `with (a or b).c():`. */
+    /**
+     * `with a as b, c:`, `with (a as b, c):`. The brackets can also start the first expression: `with (a or b).c():`.
+     */
     private fun withStatement(column: Int) {
         advance()
         val m = mark()

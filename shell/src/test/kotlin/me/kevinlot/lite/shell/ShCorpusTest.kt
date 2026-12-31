@@ -15,13 +15,19 @@ import org.junit.runners.JUnit4
 class ShCorpusTest : ShTestCase() {
     @Test
     fun `a script without extension is recognised by its shebang, fish is not shell`() {
-        assertTrue(myFixture.configureByText("deploy", "#!/usr/bin/env bash\necho hi\n") is ShFile)
-        assertFalse(myFixture.configureByText("greet", "#!/usr/bin/env fish\necho hi\n") is ShFile)
+        assertTrue(myFixture.configureByText(
+            "deploy",
+            "#!/usr/bin/env bash\necho hi\n",
+        ) is ShFile)
+        assertFalse(myFixture.configureByText(
+            "greet",
+            "#!/usr/bin/env fish\necho hi\n",
+        ) is ShFile)
     }
 
     /**
-     * LITE_SH_CORPUS=<dir:dir>: every shell script (by extension or `#!` line) must parse. `LITE_SH_TARGETS=<file>` writes every reference
-     * with its targets, to compare two versions with `diff`.
+     * LITE_SH_CORPUS=<dir:dir>: every shell script (by extension or `#!` line) must parse. `LITE_SH_TARGETS=<file>`
+     * writes every reference with its targets, to compare two versions with `diff`.
      */
     @Test
     fun `corpus parses`() {
@@ -32,10 +38,14 @@ class ShCorpusTest : ShTestCase() {
         ) { f ->
             f.extension in setOf("sh", "bash", "zsh")
                 || f.name in setOf(".zshrc", ".bashrc")
-                || (f.canRead() && f.bufferedReader().use { it.readLine() }?.let { shebang.containsMatchIn(it) } == true)
+                || (f.canRead() && f.bufferedReader().use { it.readLine() }.orEmpty().contains(shebang))
         }
         // a script without extension is not a shell file to the VFS: read from its text
-        val scripts = files.map { f -> f.path to PsiFileFactory.getInstance(project).createFileFromText("x.sh", ShFileType, f.readText()) }
+        val scripts = files.map { f -> f.path to PsiFileFactory.getInstance(project).createFileFromText(
+            "x.sh",
+            ShFileType,
+            f.readText(),
+        ) }
         val report = CorpusReport("shell corpus")
         for ((path, psi) in scripts) {
             report.file(psi, path = path)
@@ -45,7 +55,9 @@ class ShCorpusTest : ShTestCase() {
                 .filterIsInstance<PsiPolyVariantReference>()
                 .forEach { report.reference(it, path = path) }
         }
-        LiteCorpus.writeTargets("LITE_SH_TARGETS") { scripts.flatMap { (path, psi) -> LiteCorpus.targets(path, psi) } }
+        LiteCorpus.writeTargets(
+            "LITE_SH_TARGETS",
+        ) { scripts.flatMap { (path, psi) -> LiteCorpus.targets(path, psi) } }
         report.check(maxBroken = Percent(2))
     }
 }

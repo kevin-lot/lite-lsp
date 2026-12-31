@@ -78,7 +78,11 @@ object PbTokens {
     val NAMES: TokenSet = TokenSet.orSet(TokenSet.create(ID), KEYWORD_SET)
     val STRINGS = TokenSet.create(STRING)
 
-    fun kw(word: String): PbTokenType = KEYWORDS.getValue(word)
+    fun kw(word: String): PbTokenType {
+        return KEYWORDS.getValue(word)
+    }
 
-    fun op(text: String): PbTokenType = OPERATORS.getValue(text)
+    fun op(text: String): PbTokenType {
+        return OPERATORS.getValue(text)
+    }
 }

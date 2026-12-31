@@ -30,7 +30,9 @@ class KtPackageIndex : LiteKeysIndex<KtFile>(
         val KEY = ID.create<String, Void>("lite.kotlin.package")
     }
 
-    override fun getName(): ID<String, Void> = KEY
+    override fun getName(): ID<String, Void> {
+        return KEY
+    }
 
     override fun keys(file: KtFile): Collection<String> {
         val name = KtFiles.packageName(file)
@@ -47,9 +49,16 @@ class KtTopLevelNameIndex : LiteKeysIndex<KtFile>(
         val KEY = ID.create<String, Void>("lite.kotlin.topLevelName")
     }
 
-    override fun getName(): ID<String, Void> = KEY
+    override fun getName(): ID<String, Void> {
+        return KEY
+    }
 
-    override fun keys(file: KtFile): Collection<String> = KtFiles.topLevel(file).mapNotNull { it.name }.toSet()
+    override fun keys(file: KtFile): Collection<String> {
+        return KtFiles
+            .topLevel(file)
+            .mapNotNull { it.name }
+            .toSet()
+    }
 }
 
 object KtFiles {
@@ -65,16 +74,29 @@ object KtFiles {
         e: PsiElement,
         key: Key<CachedValue<T>>,
         compute: () -> T,
-    ): T = LiteCache.cached(e, key, KtLibraryOracle, compute)
+    ): T {
+        return LiteCache.cached(e, key, KtLibraryOracle, compute)
+    }
 
     fun <T> cachedNonRecursive(
         e: PsiElement,
         key: Key<CachedValue<T>>,
         onCycle: T,
         compute: () -> T,
-    ): T = LiteCache.cachedNonRecursive(e, key, KtLibraryOracle, onCycle, compute)
+    ): T {
+        return LiteCache.cachedNonRecursive(
+            e,
+            key,
+            KtLibraryOracle,
+            onCycle,
+            compute,
+        )
+    }
 
-    /** Default-import packages with Kotlin sources visible from [place]: usually none, which spares an index query per package and name. */
+    /**
+     * Default-import packages with Kotlin sources visible from [place]: usually none, which spares an index query per
+     * package and name.
+     */
     fun defaultPackagesWithSources(place: PsiElement): List<PackageName> {
         val file = place.containingFile?.originalFile ?: return KtJava.DEFAULT_PACKAGES
         return CachedValuesManager.getCachedValue(
@@ -82,10 +104,19 @@ object KtFiles {
             DEFAULT_PACKAGES_WITH_SOURCES,
         ) {
             val scope = KtProjectScope.of(file)
-            val packages = KtJava.DEFAULT_PACKAGES.filter { PACKAGE_INDEX.files(file.project, it.value, scope).isNotEmpty() }
+            val packages = KtJava.DEFAULT_PACKAGES.filter {
+                PACKAGE_INDEX
+                    .files(file.project, it.value, scope)
+                    .isNotEmpty()
+            }
             val roots = ProjectRootModificationTracker.getInstance(file.project)
             val libraries = KtLibraryOracle.tracker(file)
-            CachedValueProvider.Result.create(packages, PsiModificationTracker.MODIFICATION_COUNT, roots, libraries)
+            CachedValueProvider.Result.create(
+                packages,
+                PsiModificationTracker.MODIFICATION_COUNT,
+                roots,
+                libraries,
+            )
         }
     }
 
@@ -93,7 +124,13 @@ object KtFiles {
     fun filesInPackage(
         place: PsiElement,
         pkg: PackageName,
-    ): List<KtFile> = PACKAGE_INDEX.psiFiles(place.project, pkg.value, KtProjectScope.of(place))
+    ): List<KtFile> {
+        return PACKAGE_INDEX.psiFiles(
+            place.project,
+            pkg.value,
+            KtProjectScope.of(place),
+        )
+    }
 
     fun packageName(file: KtFile): PackageName {
         return file
@@ -121,14 +158,20 @@ object KtFiles {
         place: PsiElement,
         pkg: PackageName,
         name: String,
-    ): List<KtNamedDeclaration> = filesInPackage(place, pkg).flatMap { f -> topLevel(f).filter { it.name == name } }
+    ): List<KtNamedDeclaration> {
+        return filesInPackage(place, pkg).flatMap { f -> topLevel(f).filter { it.name == name } }
+    }
 
     fun topLevelNamed(
         place: PsiElement,
         name: String,
     ): List<KtNamedDeclaration> {
         return TOP_LEVEL_NAME_INDEX
-            .psiFiles(place.project, name, KtProjectScope.of(place))
+            .psiFiles(
+                place.project,
+                name,
+                KtProjectScope.of(place),
+            )
             .flatMap { f -> topLevel(f).filter { it.name == name } }
     }
 }
@@ -140,5 +183,9 @@ object KtLibraryOracle : LibraryOracle {
         return vf.fileSystem is JarFileSystem || ProjectFileIndex.getInstance(e.project).isInLibrary(vf)
     }
 
-    override fun tracker(e: PsiElement): ModificationTracker = GradleProjects.getInstance(e.project).modificationTracker
+    override fun tracker(e: PsiElement): ModificationTracker {
+        return GradleProjects
+            .getInstance(e.project)
+            .modificationTracker
+    }
 }

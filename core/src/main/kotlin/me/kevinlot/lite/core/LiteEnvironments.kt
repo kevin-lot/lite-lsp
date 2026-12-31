@@ -13,8 +13,8 @@ import java.util.concurrent.ConcurrentHashMap
 import org.jetbrains.annotations.TestOnly
 
 /**
- * The base of a [LiteEnvironment]: one state [E] for each key, which is a project root or a manifest path. A key loads in the background,
- * one load at a time, and the roots of the library [libraryId] follow each load.
+ * The base of a [LiteEnvironment]: one state [E] for each key, which is a project root or a manifest path. A key loads
+ * in the background, one load at a time, and the roots of the library [libraryId] follow each load.
  */
 abstract class LiteEnvironments<E : Any>(
     protected val project: Project,
@@ -29,7 +29,10 @@ abstract class LiteEnvironments<E : Any>(
     /** Bumped at each change of the loaded states: it ends the caches that depend on the libraries. */
     val modificationTracker = SimpleModificationTracker()
 
-    /** The keys whose last load failed, or left no state or a part of one: the next file that needs one starts its load again. */
+    /**
+     * The keys whose last load failed, or left no state or a part of one: the next file that needs one starts its load
+     * again.
+     */
     private val failed = ConcurrentHashMap.newKeySet<EnvironmentKey>()
 
     /** The keys that a load started for: a change of their manifest starts one more. */
@@ -55,8 +58,8 @@ abstract class LiteEnvironments<E : Any>(
     ): Collection<EnvironmentKey>
 
     /**
-     * Forgets every state, at the end of a test. The tests of a module share one project, so a state that a test set must not reach the
-     * next one.
+     * Forgets every state, at the end of a test. The tests of a module share one project, so a state that a test set
+     * must not reach the next one.
      */
     @TestOnly
     open fun clearForTests() {
@@ -73,13 +76,17 @@ abstract class LiteEnvironments<E : Any>(
     }
 
     /** A load after the one that runs: the running load may have read the files before the change. */
-    override fun reload(changed: Collection<FilePath>) = staleKeys(changed, keys).forEach(loads::again)
+    override fun reload(changed: Collection<FilePath>) {
+        staleKeys(changed, keys).forEach(loads::again)
+    }
 
     /** The loads of the keys in [folders] start again: each `read` sees what is left of its project. */
     override fun removed(folders: Collection<FilePath>) {
         keys
             .filter { key ->
-                val path = FilePath(FileUtil.toSystemIndependentName(key.value))
+                val path = FilePath(FileUtil.toSystemIndependentName(
+                    key.value,
+                ))
                 folders.any { path == it || path.isBelow(it) }
             }
             .forEach(loads::again)
@@ -96,14 +103,22 @@ abstract class LiteEnvironments<E : Any>(
     }
 
     /** Whether [state] has all that its project gives. False: the next file that needs it starts its load again. */
-    protected open fun isWhole(state: E): Boolean = true
+    protected open fun isWhole(state: E): Boolean {
+        return true
+    }
 
     /** Tells the platform the roots at once, where a test cannot wait for the event queue. */
     @TestOnly
     protected fun publishNow() {
         publish { old, new ->
             WriteAction.run<RuntimeException> {
-                AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(project, libraryName, old, new, libraryId.value)
+                AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(
+                    project,
+                    libraryName,
+                    old,
+                    new,
+                    libraryId.value,
+                )
             }
         }
     }
@@ -118,8 +133,13 @@ abstract class LiteEnvironments<E : Any>(
         modificationTracker.incModificationCount()
     }
 
-    /** Builds what the language reads from all the [loaded] states. False: nothing changed, and the platform is not told. */
-    protected open fun updated(): Boolean = true
+    /**
+     * Builds what the language reads from all the [loaded] states. False: nothing changed, and the platform is not
+     * told.
+     */
+    protected open fun updated(): Boolean {
+        return true
+    }
 
     /** Puts the state that a load of [key] gave, which may be none, in the place of [before]. */
     private fun keep(
@@ -131,7 +151,13 @@ abstract class LiteEnvironments<E : Any>(
         val after = loaded[key]
         failed -= key
         if (after == null || !isWhole(after)) failed += key
-        if (after !== before) publish { old, new -> LiteLibraryRoots.changed(project, libraryName, old, new, libraryId) }
+        if (after !== before) publish { old, new -> LiteLibraryRoots.changed(
+            project,
+            libraryName,
+            old,
+            new,
+            libraryId,
+        ) }
         // a state that is gone covered other files (the members of a workspace): they find their own key
         if (before != null && after == null && !project.isDisposed) {
             FileEditorManager
@@ -152,7 +178,9 @@ abstract class LiteEnvironments<E : Any>(
         }
     }
 
-    /** Gives [tell] the roots after a change of [loaded]. One call at a time, so the old roots are the last ones told. */
+    /**
+     * Gives [tell] the roots after a change of [loaded]. One call at a time, so the old roots are the last ones told.
+     */
     @Synchronized
     private fun publish(tell: (List<VirtualFile>, List<VirtualFile>) -> Unit) {
         if (!updated()) return

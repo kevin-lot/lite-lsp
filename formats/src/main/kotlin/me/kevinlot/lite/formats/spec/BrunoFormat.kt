@@ -23,8 +23,8 @@ import me.kevinlot.lite.formats.range
 import me.kevinlot.lite.formats.ranges
 
 /**
- * Bruno `.bru`: `{{name}}` → its `vars` entry or `bru.setVar`, in the request, `folder.bru`, `collection.bru`, environments.
- * `{{process.env.NAME}}` → `NAME=` in the `.env` file of the collection.
+ * Bruno `.bru`: `{{name}}` → its `vars` entry or `bru.setVar`, in the request, `folder.bru`, `collection.bru`,
+ * environments. `{{process.env.NAME}}` → `NAME=` in the `.env` file of the collection.
  */
 object Bruno : Format(
     FormatId("Bruno"),
@@ -36,9 +36,18 @@ object Bruno : Format(
     private const val PROCESS_ENV = "process.env."
     private const val QUOTED_KEY = """"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+""""
 
-    override val nameCategories = setOf(Cat.KEY, Cat.STRING, Cat.VARIABLE, Cat.WORD)
+    override val nameCategories = setOf(
+        Cat.KEY,
+        Cat.STRING,
+        Cat.VARIABLE,
+        Cat.WORD,
+    )
     private val COLLECTION_FILES = listOf("collection.bru", "folder.bru")
-    private val COLLECTION_MARKERS = listOf("bruno.json", "collection.bru", "environments")
+    private val COLLECTION_MARKERS = listOf(
+        "bruno.json",
+        "collection.bru",
+        "environments",
+    )
 
     /** A key, quoted or not, without the `~` of a disabled entry and the `@` of a local variable. */
     private val ENTRY = Regex("""(?m)^[ \t]*~?(?:"([^"\\\n]*+(?:\\.[^"\\\n]*+)*+)"|@?([^\s:{}~]+))[ \t]*:""")
@@ -50,12 +59,25 @@ object Bruno : Format(
     private val VARIABLES = Regex("""(?m)^vars(?::[\w-]+)?[ \t]*\{[ \t]*\n([\s\S]*?)^}""")
 
     override val rules = listOf(
-        Rule("""[a-z][\w:-]*(?=[ \t]*[{\[][ \t]*$)""", Cat.KEYWORD, flags = java.util.regex.Pattern.MULTILINE, lineStart = true),
-        Rule("""~?(?:$QUOTED_KEY|[^\s:{}~]+)(?=[ \t]*:(?:\s|$))""", Cat.KEY, flags = java.util.regex.Pattern.MULTILINE, lineStart = true),
+        Rule(
+            """[a-z][\w:-]*(?=[ \t]*[{\[][ \t]*$)""",
+            Cat.KEYWORD,
+            flags = java.util.regex.Pattern.MULTILINE,
+            lineStart = true,
+        ),
+        Rule(
+            """~?(?:$QUOTED_KEY|[^\s:{}~]+)(?=[ \t]*:(?:\s|$))""",
+            Cat.KEY,
+            flags = java.util.regex.Pattern.MULTILINE,
+            lineStart = true,
+        ),
         Rule("""\{\{[^{}\n]*}}""", Cat.VARIABLE),
         Rule(R.DQ, Cat.STRING),
         Rule(R.SQ, Cat.STRING),
-        Rule("""(?:false|null|true)\b""", Cat.CONSTANT),
+        Rule(
+            """(?:false|null|true)\b""",
+            Cat.CONSTANT,
+        ),
         Rule(R.NUMBER, Cat.NUMBER),
     )
 
@@ -78,13 +100,18 @@ object Bruno : Format(
             val secrets = SECRET_LIST
                 .findAll(text)
                 .mapNotNull { it.groups[1] }
-                .flatMap { list -> SECRET_NAME.findAll(list.value).mapNotNull { it.groups[0] }.map { name(list.range.first, it) } }
+                .flatMap { list -> SECRET_NAME.findAll(list.value).mapNotNull { it.groups[0] }.map { name(
+                    list.range.first,
+                    it,
+                ) } }
             val scripted = SCRIPT_VARIABLE
                 .findAll(text)
                 .mapNotNull { it.groups[1] }
                 .map { name(0, it) }
             return Links(
-                decls = (blocks + secrets + scripted).map { (range, name) -> Decl(range, LinkKey("var:$name")) }.toList(),
+                decls = (blocks + secrets + scripted)
+                    .map { (range, name) -> Decl(range, LinkKey("var:$name")) }
+                    .toList(),
                 refs = USE.ranges(text).map { (range, name) -> use(range, name) }.toList(),
             )
         }
@@ -104,7 +131,11 @@ object Bruno : Format(
                 ?.findChild(".env")
                 ?.let { PsiManager.getInstance(file.project).findFile(it) }
                 ?: return emptyList()
-            return Fmt.declarations(listOf(dotenv), Env, LinkKey("var:$name"))
+            return Fmt.declarations(
+                listOf(dotenv),
+                Env,
+                LinkKey("var:$name"),
+            )
         }
 
         /** The request, the folders above it up to the collection, and the collection's environments. */
@@ -136,7 +167,9 @@ object Bruno : Format(
     private fun name(
         base: Int,
         group: MatchGroup,
-    ): TextSpan = TextSpan(range(base, group.range), group.value)
+    ): TextSpan {
+        return TextSpan(range(base, group.range), group.value)
+    }
 
     private fun use(
         range: TextRange,
@@ -145,8 +178,13 @@ object Bruno : Format(
         if (!name.startsWith(PROCESS_ENV)) return Ref(range, listOf(LinkKey("var:$name")))
         return Ref(
             range,
-            listOf(LinkKey("env:${name.removePrefix(PROCESS_ENV)}")),
-            TextRange(range.startOffset + PROCESS_ENV.length, range.endOffset),
+            listOf(LinkKey(
+                "env:${name.removePrefix(PROCESS_ENV)}",
+            )),
+            TextRange(
+                range.startOffset + PROCESS_ENV.length,
+                range.endOffset,
+            ),
         )
     }
 }

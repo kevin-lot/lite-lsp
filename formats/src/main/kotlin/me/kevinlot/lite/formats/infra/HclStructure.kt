@@ -2,17 +2,30 @@ package me.kevinlot.lite.formats.infra
 
 private const val NAME = """[A-Za-z_][\w-]*"""
 
-private val ATTRIBUTE = Regex("""^[ \t]*($NAME)[ \t]*=(?![=>])""", RegexOption.MULTILINE)
+private val ATTRIBUTE = Regex(
+    """^[ \t]*($NAME)[ \t]*=(?![=>])""",
+    RegexOption.MULTILINE,
+)
 
-// The labels are possessive: a header of 5 000 labels overflowed the stack. A label given back is not a `{`, so it changes no match.
-private val BLOCK_HEADER = Regex("""^[ \t]*($NAME)((?:[ \t]+(?:"[^"\n]*"|$NAME))*+)[ \t]*\{""", RegexOption.MULTILINE)
-private val DYNAMIC = Regex("""^[ \t]*dynamic[ \t]+"($NAME)"[ \t]*\{""", RegexOption.MULTILINE)
+// The labels are possessive: a header of 5 000 labels overflowed the stack. A label given back is not a `{`, so it
+// changes no match.
+private val BLOCK_HEADER = Regex(
+    """^[ \t]*($NAME)((?:[ \t]+(?:"[^"\n]*"|$NAME))*+)[ \t]*\{""",
+    RegexOption.MULTILINE,
+)
+private val DYNAMIC = Regex(
+    """^[ \t]*dynamic[ \t]+"($NAME)"[ \t]*\{""",
+    RegexOption.MULTILINE,
+)
 private val FOR = Regex("""[\[{]\s*for\s+($NAME)(?:\s*,\s*($NAME))?\s+in\b""")
 
 // A name that is read: not after a `.`, and not the key of `name = …`.
 private val IDENTIFIER = Regex("""(?<![\w.-])([A-Za-z_][\w-]*+)(?![ \t]*=(?![=>]))""")
 private val ITERATOR = Regex("""iterator[ \t]*=[ \t]*($NAME)""")
-private val KEY = Regex("""(?:^|[{,])[ \t]*($NAME)[ \t]*=(?![=>])""", RegexOption.MULTILINE)
+private val KEY = Regex(
+    """(?:^|[{,])[ \t]*($NAME)[ \t]*=(?![=>])""",
+    RegexOption.MULTILINE,
+)
 private val LABEL = Regex(""""([^"\n]*)"|($NAME)""")
 private val OBJECT_VALUE = Regex("""$NAME[ \t]*=[ \t]*(?:object\([ \t]*)?\{""")
 
@@ -68,7 +81,9 @@ class HclFile(
             .toList()
     }
 
-    fun blockAt(offset: Int): HclBlock? = blocks.firstOrNull { offset in it.typeOffset..it.body.last }
+    fun blockAt(offset: Int): HclBlock? {
+        return blocks.firstOrNull { offset in it.typeOffset..it.body.last }
+    }
 
     // The keys of the object an attribute holds, an `object({ … })` type included: `inputs = { a = 1 }` gives `a`.
     fun entries(attribute: HclAttribute): List<HclAttribute> {
@@ -88,7 +103,11 @@ class HclFile(
                     .groups
                     .drop(1)
                     .filterNotNull()
-                    .map { HclIterator(name = it.value, offset = it.range.first, scope = scope) }
+                    .map { HclIterator(
+                        name = it.value,
+                        offset = it.range.first,
+                        scope = scope,
+                    ) }
             }
         val dynamics = DYNAMIC
             .findAll(text)
@@ -100,7 +119,11 @@ class HclFile(
                     ?.let { ITERATOR.matchAt(text, it.offset) }
                 (renamed ?: match)
                     .groups[1]
-                    ?.let { HclIterator(name = it.value, offset = it.range.first, scope = body) }
+                    ?.let { HclIterator(
+                        name = it.value,
+                        offset = it.range.first,
+                        scope = body,
+                    ) }
             }
         return (loops + dynamics).toList()
     }
@@ -155,24 +178,30 @@ class HclFile(
         return (open until text.length)
             .asSequence()
             .filter { mask[it] && text[it] in "{}[]()" }
-            .runningFold(Depth(-1, 0)) { (_, depth), at -> Depth(at, depth + delta(text[at])) }
+            .runningFold(
+                Depth(-1, 0),
+            ) { (_, depth), at -> Depth(at, depth + delta(text[at])) }
             .drop(1)
             .firstOrNull { it.depth == 0 }
             ?.offset
             ?: (text.length - 1)
     }
 
-    private fun delta(char: Char): Int = when (char) {
-        '{',
-        '[',
-        '(' -> 1
-        '}',
-        ']',
-        ')' -> -1
-        else -> 0
+    private fun delta(char: Char): Int {
+        return when (char) {
+            '{',
+            '[',
+            '(' -> 1
+            '}',
+            ']',
+            ')' -> -1
+            else -> 0
+        }
     }
 
-    private fun depthAt(offset: Int): Int = depths[offset]
+    private fun depthAt(offset: Int): Int {
+        return depths[offset]
+    }
 
     private fun topLevelBlocks(): List<HclBlock> {
         return buildList {
@@ -198,14 +227,12 @@ class HclFile(
                                 .toList()
                         }
                         .orEmpty()
-                    add(
-                        HclBlock(
-                            body = match.range.last..closing(match.range.last),
-                            labels = labels,
-                            type = type.value,
-                            typeOffset = type.range.first,
-                        ),
-                    )
+                    add(HclBlock(
+                        body = match.range.last..closing(match.range.last),
+                        labels = labels,
+                        type = type.value,
+                        typeOffset = type.range.first,
+                    ))
                 }
         }
     }

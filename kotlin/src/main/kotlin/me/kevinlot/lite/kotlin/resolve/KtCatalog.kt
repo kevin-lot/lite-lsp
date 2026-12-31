@@ -15,7 +15,10 @@ import me.kevinlot.lite.kotlin.KtFile
 import me.kevinlot.lite.kotlin.KtFileType
 import me.kevinlot.lite.kotlin.psi.KtNameReferenceExpression
 
-/** A catalog entry is used under the last segment of its alias (`foo-bar` → `libs.foo.bar`), which a search for its name misses. */
+/**
+ * A catalog entry is used under the last segment of its alias (`foo-bar` → `libs.foo.bar`), which a search for its name
+ * misses.
+ */
 class KtCatalogSearcher : LiteWordSearcher(
     fileType = KtFileType,
 ) {
@@ -28,8 +31,8 @@ class KtCatalogSearcher : LiteWordSearcher(
 }
 
 /**
- * The accessors Gradle generates for `gradle/libs.versions.toml`, in a build script: `libs.foo.bar` is the library `foo-bar` (also written
- * `foo_bar` or `foo.bar`), `libs.versions.x`, `libs.plugins.x` and `libs.bundles.x` the others.
+ * The accessors Gradle generates for `gradle/libs.versions.toml`, in a build script: `libs.foo.bar` is the library
+ * `foo-bar` (also written `foo_bar` or `foo.bar`), `libs.versions.x`, `libs.plugins.x` and `libs.bundles.x` the others.
  */
 object KtCatalog {
     // possessive: a repeated group takes one stack frame per turn, and a long accessor overflowed the stack
@@ -37,9 +40,13 @@ object KtCatalog {
     private val ENTRIES = Key.create<CachedValue<Map<List<String>, List<Int>>>>("lite.kt.catalog")
     internal val SEPARATOR = Regex("[-_.]")
 
-    fun isEntry(element: PsiElement?): Boolean = element?.containingFile?.name == VersionCatalog.FILE_NAME
+    fun isEntry(element: PsiElement?): Boolean {
+        return element?.containingFile?.name == VersionCatalog.FILE_NAME
+    }
 
-    /** The last segment of the accessor once its entry is named [newName], or null when the rename moves it elsewhere. */
+    /**
+     * The last segment of the accessor once its entry is named [newName], or null when the rename moves it elsewhere.
+     */
     fun renamed(
         ref: KtNameReferenceExpression,
         newName: String,
@@ -54,7 +61,10 @@ object KtCatalog {
             .takeIf { path.takeLast(alias.size).dropLast(1) == alias.dropLast(1) }
     }
 
-    /** The entries [ref] names, or null when it is no accessor: an inner segment (`libs.foo`) names every entry under it. */
+    /**
+     * The entries [ref] names, or null when it is no accessor: an inner segment (`libs.foo`) names every entry under
+     * it.
+     */
     fun resolve(
         ref: KtNameReferenceExpression,
         name: String,
@@ -70,11 +80,17 @@ object KtCatalog {
                 .takeIf { path !in CatalogSection.entries.map(::accessor) }
                 .orEmpty()
         return offsets
-            .mapNotNull { offset -> file.findElementAt(offset)?.let { leaf -> leaf.parent.takeIf { it !is PsiFile } ?: leaf } }
+            .mapNotNull { offset ->
+                file
+                    .findElementAt(offset)
+                    ?.let { leaf -> leaf.parent.takeIf { it !is PsiFile } ?: leaf }
+            }
             .ifEmpty { null }
     }
 
-    /** Accessor path -> where the entries of that path start (several when two aliases differ by their separators only). */
+    /**
+     * Accessor path -> where the entries of that path start (several when two aliases differ by their separators only).
+     */
     internal fun entries(file: PsiFile): Map<List<String>, List<Int>> {
         return CachedValuesManager.getCachedValue(
             file,

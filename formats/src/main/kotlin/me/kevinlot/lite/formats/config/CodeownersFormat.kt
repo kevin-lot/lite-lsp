@@ -14,8 +14,8 @@ import me.kevinlot.lite.formats.PathLink
 import me.kevinlot.lite.formats.Rule
 
 /**
- * `CODEOWNERS`: a literal pattern (no `*`, `?`, `[`) leads to the file or folder it names, from the root of the repository (the file sits
- * there, or in `.github/`, `.gitlab/` or `docs/`).
+ * `CODEOWNERS`: a literal pattern (no `*`, `?`, `[`) leads to the file or folder it names, from the root of the
+ * repository (the file sits there, or in `.github/`, `.gitlab/` or `docs/`).
  */
 object Codeowners : Format(
     FormatId("Codeowners"),
@@ -30,11 +30,22 @@ object Codeowners : Format(
 
     override val rules = listOf(
         Rule("""#[^\n]*""", Cat.COMMENT),
-        Rule("""\[[^\]\n]*](?:\[\d+])?""", Cat.SECTION, lineStart = true),
-        Rule("""(?:\\.|[^\s\\@#])(?:\\.|[^\s\\])*+""", Cat.KEY, lineStart = true),
+        Rule(
+            """\[[^\]\n]*](?:\[\d+])?""",
+            Cat.SECTION,
+            lineStart = true,
+        ),
+        Rule(
+            """(?:\\.|[^\s\\@#])(?:\\.|[^\s\\])*+""",
+            Cat.KEY,
+            lineStart = true,
+        ),
         Rule("""@[\w.-]+(?:/[\w.-]+)?""", Cat.META),
         // start only at the start of a run: a run that fails at each of its offsets is quadratic
-        Rule("""(?<![\w.+-])[\w.+-]+@[\w.-]+""", Cat.STRING),
+        Rule(
+            """(?<![\w.+-])[\w.+-]+@[\w.-]+""",
+            Cat.STRING,
+        ),
     )
 
     override val linker = object : Linker() {
@@ -52,7 +63,10 @@ object Codeowners : Format(
                             .trim('/')
                         if (literal.isEmpty()) return@mapNotNull null
                         val start = pattern.range.first + (pattern.value.length - pattern.value.trimStart('/').length)
-                        PathLink(TextRange(start, start + literal.length), LinkPath(literal.replace("\\", "")))
+                        PathLink(
+                            TextRange(start, start + literal.length),
+                            LinkPath(literal.replace("\\", "")),
+                        )
                     }
                     .toList(),
             )

@@ -22,14 +22,21 @@ abstract class PbTestCase : BasePlatformTestCase() {
         """
         .trimIndent()
 
-    protected val resolve
-        get() = MarkedResolve(myFixture, parses = true, single = true)
+    protected val resolve: MarkedResolve
+        get() {
+            return MarkedResolve(myFixture, parses = true, single = true)
+        }
 
-    protected fun check(vararg files: TestFile) = resolve.check(*files)
+    protected fun check(vararg files: TestFile) {
+        resolve.check(*files)
+    }
 
     protected fun definitions(code: String): List<PbDefinition> {
         return PsiTreeUtil
-            .findChildrenOfType(myFixture.configureByText("a.proto", code), PbDefinition::class.java)
+            .findChildrenOfType(
+                myFixture.configureByText("a.proto", code),
+                PbDefinition::class.java,
+            )
             .toList()
     }
 

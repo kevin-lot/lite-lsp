@@ -35,7 +35,8 @@ import me.kevinlot.lite.typescript.psi.TsNamedDecl
 import me.kevinlot.lite.typescript.psi.TsStringLiteral
 
 /**
- * `[size]`, `(saved)`, `[(value)]`, `size` → the input or output of the tag's component or directives, else the directive the attribute is.
+ * `[size]`, `(saved)`, `[(value)]`, `size` → the input or output of the tag's component or directives, else the
+ * directive the attribute is.
  */
 class AngularAttributeReference(
     attribute: XmlAttribute,
@@ -51,7 +52,9 @@ class AngularAttributeReference(
     }
 
     private val event: Boolean
-        get() = element.name.startsWith("(") || element.name.startsWith("on-")
+        get() {
+            return element.name.startsWith("(") || element.name.startsWith("on-")
+        }
 
     /** Only a binding written as its member is named follows the rename: an alias and a directive's selector stay. */
     override fun handleElementRename(newElementName: String): PsiElement {
@@ -61,7 +64,10 @@ class AngularAttributeReference(
         return element.setName(rangeInElement.replace(element.name, newElementName))
     }
 
-    /** Read when the usage is found: a rename then moves the names (a string of `inputs: […]`) the binding is resolved by. */
+    /**
+     * Read when the usage is found: a rename then moves the names (a string of `inputs: […]`) the binding is resolved
+     * by.
+     */
     override fun isReferenceTo(element: PsiElement): Boolean {
         val found = super.isReferenceTo(element)
         if (found) this.element.putUserData(DIRECT, isDirect())
@@ -94,7 +100,9 @@ class AngularAttributeReference(
             }
     }
 
-    private fun isDirect(): Boolean = bindings().any { it.member.name == name }
+    private fun isDirect(): Boolean {
+        return bindings().any { it.member.name == name }
+    }
 }
 
 /** An input or output may be named in a string of the decorator, which a search in code misses. */
@@ -102,7 +110,10 @@ class AngularMemberSearcher : LiteWordSearcher(
     context = UsageSearchContext.IN_STRINGS,
 ) {
     override fun words(target: PsiElement): List<String> {
-        val member = (target as? TsNamedDecl)?.takeIf { it !is TsClass && (it.parent is TsClass || it.parent?.parent is TsClass) }
+        val member = (target as? TsNamedDecl)?.takeIf { it !is TsClass && (
+            it.parent is TsClass
+            || it.parent?.parent is TsClass
+        ) }
         return listOfNotNull(member?.name)
     }
 }
@@ -124,7 +135,10 @@ class AngularReferenceContributor : PsiReferenceContributor() {
                         .indexOf(tag.name)
                         .takeIf { it >= 0 }
                         ?: return PsiReference.EMPTY_ARRAY
-                    return arrayOf(AngularTagReference(tag, TextRange.from(start, tag.name.length)))
+                    return arrayOf(AngularTagReference(
+                        tag,
+                        TextRange.from(start, tag.name.length),
+                    ))
                 }
             },
         )
@@ -135,11 +149,19 @@ class AngularReferenceContributor : PsiReferenceContributor() {
                     element: PsiElement,
                     context: ProcessingContext,
                 ): Array<PsiReference> {
-                    val attribute = (element as? XmlAttribute)?.takeIf(AngularComponents::inTemplate) ?: return PsiReference.EMPTY_ARRAY
+                    val attribute = (element as? XmlAttribute)?.takeIf(AngularComponents::inTemplate)
+                        ?: return PsiReference.EMPTY_ARRAY
                     val tag = attribute.parent ?: return PsiReference.EMPTY_ARRAY
                     val name = AngularComponents.bare(attribute.name) ?: return PsiReference.EMPTY_ARRAY
                     if (AngularComponents.owners(tag).isEmpty()) return PsiReference.EMPTY_ARRAY
-                    return arrayOf(AngularAttributeReference(attribute, TextRange.from(attribute.name.indexOf(name), name.length), name))
+                    return arrayOf(AngularAttributeReference(
+                        attribute,
+                        TextRange.from(
+                            attribute.name.indexOf(name),
+                            name.length,
+                        ),
+                        name,
+                    ))
                 }
             },
         )
@@ -154,7 +176,10 @@ class AngularSelector(
     val offset: Int,
 )
 
-/** A component is used under its selector (`app-shape-list`, `[appTip]`) and a pipe under its name, not under the name of the class. */
+/**
+ * A component is used under its selector (`app-shape-list`, `[appTip]`) and a pipe under its name, not under the name
+ * of the class.
+ */
 class AngularSelectorSearcher : LiteWordSearcher(
     context = UsageSearchContext.ANY,
 ) {
@@ -177,11 +202,16 @@ class AngularTagReference(
     true,
 ) {
     /** The selector does not follow the name of the class. */
-    override fun handleElementRename(newElementName: String): PsiElement = element
+    override fun handleElementRename(newElementName: String): PsiElement {
+        return element
+    }
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
         return PsiElementResolveResult.createResults(
-            AngularComponents.components(element).mapNotNull { AngularComponents.classOf(it, element.project) }.distinct(),
+            AngularComponents
+                .components(element)
+                .mapNotNull { AngularComponents.classOf(it, element.project) }
+                .distinct(),
         )
     }
 }
@@ -196,7 +226,9 @@ object AngularComponents {
     private val PREFIXES = listOf("bindon-", "bind-", "on-")
     private val SELECTORS = Key.create<CachedValue<List<AngularSelector>>>("lite.angular.selectors")
 
-    /** The name a binding attribute gives: `[size]`, `(saved)`, `[(value)]`, `bind-size`, `*appIf` and a plain `size`. */
+    /**
+     * The name a binding attribute gives: `[size]`, `(saved)`, `[(value)]`, `bind-size`, `*appIf` and a plain `size`.
+     */
     fun bare(attribute: String): String? {
         val prefix = PREFIXES
             .firstOrNull(attribute::startsWith)
@@ -205,7 +237,9 @@ object AngularComponents {
             .removePrefix(prefix)
             .trim('[', ']', '(', ')', '*')
         return name.takeIf {
-            it.isNotEmpty() && it.all { c -> c.isLetterOrDigit() || c == '-' || c == '_' } && !attribute.startsWith("let-")
+            it.isNotEmpty()
+                && it.all { c -> c.isLetterOrDigit() || c == '-' || c == '_' }
+                && !attribute.startsWith("let-")
         }
     }
 
@@ -228,16 +262,19 @@ object AngularComponents {
     fun directives(
         tag: XmlTag,
         name: String,
-    ): List<AngularSelector> = selectors(tag.project).filter { name in it.attributes && (it.element == null || it.element == tag.name) }
+    ): List<AngularSelector> {
+        return selectors(tag.project).filter { name in it.attributes && (it.element == null || it.element == tag.name) }
+    }
 
     /** [element] is part of a template: an Angular file, or the HTML of an inline `template:`. */
     fun inTemplate(element: PsiElement): Boolean {
         if (element.containingFile?.originalFile?.viewProvider?.baseLanguage == AngularLanguage) {
             return true
         }
-        return (InjectedLanguageManager.getInstance(element.project).getInjectionHost(element) as? TsStringLiteral)?.let(
-            AngularTemplates::isInline,
-        ) == true
+        val host = InjectedLanguageManager
+            .getInstance(element.project)
+            .getInjectionHost(element)
+        return (host as? TsStringLiteral)?.let(AngularTemplates::isInline) == true
     }
 
     /** The classes whose inputs and outputs [tag] can bind: its component and the directives its attributes name. */
@@ -249,7 +286,8 @@ object AngularComponents {
     }
 
     /**
-     * Every selector of the project. Read from the text of the files naming one; rebuilt when TypeScript changes, not on a template edit.
+     * Every selector of the project. Read from the text of the files naming one; rebuilt when TypeScript changes, not
+     * on a template edit.
      */
     fun selectors(project: Project): List<AngularSelector> {
         return CachedValuesManager
@@ -289,7 +327,11 @@ object AngularComponents {
             .filter { classOf(it, cls.project) == cls }
     }
 
-    private fun names(tag: XmlTag): List<String> = tag.attributes.mapNotNull { bare(it.name) }
+    private fun names(tag: XmlTag): List<String> {
+        return tag
+            .attributes
+            .mapNotNull { bare(it.name) }
+    }
 
     private fun selectors(file: TsFile): List<AngularSelector> {
         return CachedValuesManager.getCachedValue(

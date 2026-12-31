@@ -45,16 +45,20 @@ class PyFindUsagesProvider : LiteFindUsagesProvider(
     T.COMMENTS,
     T.STRINGS,
 ) {
-    override fun isDeclaration(element: PsiElement) = element is PyNamedDecl
+    override fun isDeclaration(element: PsiElement): Boolean {
+        return element is PyNamedDecl
+    }
 
-    override fun kindOf(element: PsiElement) = when {
-        element is PyClass -> "class"
-        element is PyFunction && element.containingClass != null -> "method"
-        element is PyFunction -> "function"
-        element is PyTarget && element.qualifier != null -> "attribute"
-        element is PyTarget -> "variable"
-        element.node.elementType == E.NAMED_PARAMETER -> "parameter"
-        else -> "name"
+    override fun kindOf(element: PsiElement): String {
+        return when {
+            element is PyClass -> "class"
+            element is PyFunction && element.containingClass != null -> "method"
+            element is PyFunction -> "function"
+            element is PyTarget && element.qualifier != null -> "attribute"
+            element is PyTarget -> "variable"
+            element.node.elementType == E.NAMED_PARAMETER -> "parameter"
+            else -> "name"
+        }
     }
 }
 
@@ -70,7 +74,10 @@ class PyHighlightingAnnotator : Annotator {
     ) {
         when {
             element is PyClass -> holder.color(element.nameIdentifier, PyColors.CLASS)
-            element is PyFunction -> holder.color(element.nameIdentifier, PyColors.FUNCTION_DECL)
+            element is PyFunction -> holder.color(
+                element.nameIdentifier,
+                PyColors.FUNCTION_DECL,
+            )
             element.node.elementType == E.DECORATOR_CALL -> {
                 val decorator = element
                     .children
@@ -85,7 +92,10 @@ class PyHighlightingAnnotator : Annotator {
                 holder.color(element.nameIdentifier, PyColors.SELF)
             }
             element is PyNamedDecl && element.node.elementType == E.NAMED_PARAMETER -> {
-                holder.color(element.nameIdentifier, PyColors.PARAMETER)
+                holder.color(
+                    element.nameIdentifier,
+                    PyColors.PARAMETER,
+                )
             }
             element is PyReferenceExpr
                 && element.parent?.node?.elementType == E.CALL_EXPRESSION
@@ -108,7 +118,9 @@ class PyRefactoringSupportProvider : LiteRefactoringSupport(
 )
 
 class PySyntaxHighlighter : SyntaxHighlighterBase() {
-    override fun getHighlightingLexer(): Lexer = PyLexer()
+    override fun getHighlightingLexer(): Lexer {
+        return PyLexer()
+    }
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
         val key = when {

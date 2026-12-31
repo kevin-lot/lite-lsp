@@ -6,12 +6,21 @@ import me.kevinlot.lite.core.LiteInterpolationLexer
 import me.kevinlot.lite.core.StringDelimiter
 import me.kevinlot.lite.dart.DartTokens as T
 
-/** Dart lexer, after the language specification. A soft keyword (`get`, `async`…) is a name: the parser knows its place. */
+/**
+ * Dart lexer, after the language specification. A soft keyword (`get`, `async`…) is a name: the parser knows its place.
+ */
 class DartLexer : LiteInterpolationLexer(
-    InterpolationTokens(T.STRING_BEGIN, T.DOLLAR, T.STRING_END, T.STRING_TEXT),
+    InterpolationTokens(
+        T.STRING_BEGIN,
+        T.DOLLAR,
+        T.STRING_END,
+        T.STRING_TEXT,
+    ),
 ) {
     private companion object {
-        fun isNamePart(c: Char) = c.isLetterOrDigit() || c == '_' || c == '$'
+        fun isNamePart(c: Char): Boolean {
+            return c.isLetterOrDigit() || c == '_' || c == '$'
+        }
     }
 
     override fun code(): IElementType? {
@@ -34,12 +43,17 @@ class DartLexer : LiteInterpolationLexer(
         }
     }
 
-    override fun interpolatedName(): IElementType = if (textSoFar() == "this") T.kw("this") else T.IDENT
+    override fun interpolatedName(): IElementType {
+        return if (textSoFar() == "this") T.kw("this") else T.IDENT
+    }
 
     /** The string that starts with [quote] at the position: three of them make it multiline. */
     private fun delimiter(quote: Char): StringDelimiter {
         val isTriple = ch(1) == quote && ch(2) == quote
-        return StringDelimiter(quote.toString().repeat(if (isTriple) 3 else 1), multiline = isTriple)
+        return StringDelimiter(
+            quote.toString().repeat(if (isTriple) 3 else 1),
+            multiline = isTriple,
+        )
     }
 
     private fun punctuation(): IElementType {

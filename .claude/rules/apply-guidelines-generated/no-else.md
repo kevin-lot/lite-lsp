@@ -37,7 +37,7 @@ An `else if` becomes one more `if` with its `return`. Do not write a Rust
 
 In Rust, do not write `let … else`. Write a `match` that names each case:
 `None => return false`, then `Some(x) => x`. To return only `None` or the
-error, see the Rust rule `named-exit`. The clippy lint `manual_let_else`
+error, see [named-exit.md](named-exit.md). The clippy lint `manual_let_else`
 asks for `let … else`, so the project allows it.
 
 ## Reason

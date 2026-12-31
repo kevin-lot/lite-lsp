@@ -9,8 +9,8 @@ import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.util.Processor
 
 /**
- * Find Usages and rename of a declaration that the code uses under another word (`getName` read as `name`): the IDE searches only the name.
- * The words are searched in the files of [fileType], or in all of them.
+ * Find Usages and rename of a declaration that the code uses under another word (`getName` read as `name`): the IDE
+ * searches only the name. The words are searched in the files of [fileType], or in all of them.
  */
 abstract class LiteWordSearcher(
     private val caseSensitive: Boolean = true,
@@ -29,6 +29,12 @@ abstract class LiteWordSearcher(
         val target = parameters.elementToSearch
         val asked = parameters.effectiveSearchScope
         val scope = fileType?.let { restrictedScope(asked, it) } ?: asked
-        words(target).forEach { parameters.optimizer.searchWord(it, scope, context, caseSensitive, target) }
+        words(target).forEach { parameters.optimizer.searchWord(
+            it,
+            scope,
+            context,
+            caseSensitive,
+            target,
+        ) }
     }
 }

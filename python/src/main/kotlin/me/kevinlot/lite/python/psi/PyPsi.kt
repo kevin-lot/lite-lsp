@@ -25,13 +25,26 @@ open class PyElement(
 ) : ASTWrapperPsiElement(
     node,
 ) {
-    fun child(type: IElementType): PsiElement? = node.findChildByType(type)?.psi
+    fun child(type: IElementType): PsiElement? {
+        return node
+            .findChildByType(type)
+            ?.psi
+    }
 
     /** `a.b`: the last name of a dotted name. */
-    protected fun lastIdentifier(): PsiElement? = node.getChildren(IDENTIFIERS).lastOrNull()?.psi
+    protected fun lastIdentifier(): PsiElement? {
+        return node
+            .getChildren(IDENTIFIERS)
+            .lastOrNull()
+            ?.psi
+    }
 
     /** `a` in `a.b`, null without a dot. */
-    protected fun qualifierBeforeDot(): PsiElement? = node.findChildByType(T.DOT)?.let { children.firstOrNull { c -> c is PyElement } }
+    protected fun qualifierBeforeDot(): PsiElement? {
+        return node
+            .findChildByType(T.DOT)
+            ?.let { children.firstOrNull { c -> c is PyElement } }
+    }
 }
 
 /** def, class, parameter, assignment target, import alias, type parameter. */
@@ -47,19 +60,28 @@ open class PyNamedDecl(
                     ?: (parent as? PyElement)
                         ?.takeIf {
                             // `x: Foo` and `self.items: list[Foo] = []`: the annotation belongs to the statement
-                            parent.node.elementType == E.TYPE_DECLARATION_STATEMENT || parent.node.elementType == E.ASSIGNMENT_STATEMENT
+                            parent.node.elementType == E.TYPE_DECLARATION_STATEMENT
+                                || parent.node.elementType == E.ASSIGNMENT_STATEMENT
                         }
                         ?.child(E.ANNOTATION))
                 ?.let { a -> a.children.lastOrNull { it is PyElement } }
         }
 
-    override fun getName(): String? = nameIdentifier?.text
+    override fun getName(): String? {
+        return nameIdentifier?.text
+    }
 
-    override fun getNameIdentifier(): PsiElement? = child(T.IDENTIFIER)
+    override fun getNameIdentifier(): PsiElement? {
+        return child(T.IDENTIFIER)
+    }
 
-    override fun getReference(): PsiReference? = PyOverrideReference(this).takeIf { PyInheritance.overridden(this).isNotEmpty() }
+    override fun getReference(): PsiReference? {
+        return PyOverrideReference(this).takeIf { PyInheritance.overridden(this).isNotEmpty() }
+    }
 
-    override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
+    override fun getTextOffset(): Int {
+        return nameIdentifier?.textOffset ?: super.getTextOffset()
+    }
 
     /** Parameters and locals are only visible in their function/lambda/comprehension. */
     override fun getUseScope(): SearchScope {
@@ -67,10 +89,14 @@ open class PyNamedDecl(
             this is PyClass || (this as? PyTarget)?.qualifier != null -> null
             node.elementType == E.NAMED_PARAMETER -> {
                 PsiTreeUtil.getParentOfType(this, PyFunction::class.java, true)
-                    ?: PsiTreeUtil.findFirstParent(this) { it.node?.elementType == E.LAMBDA_EXPRESSION }
+                    ?: PsiTreeUtil.findFirstParent(
+                        this,
+                    ) { it.node?.elementType == E.LAMBDA_EXPRESSION }
             }
             else ->
-                PsiTreeUtil.getParentOfType(this, PyFunction::class.java, true)?.takeIf { this !is PyFunction || it != parent?.parent }
+                PsiTreeUtil
+                    .getParentOfType(this, PyFunction::class.java, true)
+                    ?.takeIf { this !is PyFunction || it != parent?.parent }
         }
         return localUseScope(container) ?: super.getUseScope()
     }
@@ -87,7 +113,9 @@ class PyClass(
     node,
 ) {
     val body: PsiElement?
-        get() = child(E.STATEMENT_LIST)
+        get() {
+            return child(E.STATEMENT_LIST)
+        }
 
     /** `class A(B, C):` base expressions (keyword arguments like `metaclass=` excluded). */
     val superClassExpressions: List<PsiElement>
@@ -105,10 +133,14 @@ class PyFunction(
     node,
 ) {
     val body: PsiElement?
-        get() = child(E.STATEMENT_LIST)
+        get() {
+            return child(E.STATEMENT_LIST)
+        }
 
     val containingClass: PyClass?
-        get() = parent?.parent as? PyClass
+        get() {
+            return parent?.parent as? PyClass
+        }
 
     val decorators: List<String>
         get() {
@@ -119,11 +151,20 @@ class PyFunction(
         }
 
     val parameters: List<PyNamedDecl>
-        get() = (child(E.PARAMETER_LIST) as? PyElement)?.children?.filterIsInstance<PyNamedDecl>().orEmpty()
+        get() {
+            return (child(E.PARAMETER_LIST) as? PyElement)
+                ?.children
+                ?.filterIsInstance<PyNamedDecl>()
+                .orEmpty()
+        }
 
     /** `-> Foo` */
     val returnAnnotation: PsiElement?
-        get() = child(E.ANNOTATION)?.children?.lastOrNull { it is PyElement }
+        get() {
+            return child(E.ANNOTATION)
+                ?.children
+                ?.lastOrNull { it is PyElement }
+        }
 }
 
 /** `import a.b as c` / `from m import a as c` element. */
@@ -134,18 +175,28 @@ class PyImportElement(
 ) {
     /** The alias target, if any. */
     val alias: PyTarget?
-        get() = children.firstOrNull { it is PyTarget } as? PyTarget
+        get() {
+            return children.firstOrNull { it is PyTarget } as? PyTarget
+        }
 
     /** Name bound in the importing scope: alias, else last segment (`from`) or first segment (`import a.b`). */
     val boundName: String?
-        get() = alias?.name ?: importedPath?.text?.let { boundSegment(it) }
+        get() {
+            return alias?.name ?: importedPath?.text?.let { boundSegment(it) }
+        }
 
     val importedPath: PyReferenceExpr?
-        get() = children.firstOrNull { it is PyReferenceExpr } as? PyReferenceExpr
+        get() {
+            return children.firstOrNull { it is PyReferenceExpr } as? PyReferenceExpr
+        }
 
-    override fun getName(): String? = boundName
+    override fun getName(): String? {
+        return boundName
+    }
 
-    override fun getNameIdentifier(): PsiElement? = alias?.nameIdentifier ?: importedPath?.nameElement
+    override fun getNameIdentifier(): PsiElement? {
+        return alias?.nameIdentifier ?: importedPath?.nameElement
+    }
 
     private fun boundSegment(path: String): String {
         if (parent?.node?.elementType == E.FROM_IMPORT_STATEMENT) return path.substringAfterLast('.')
@@ -160,15 +211,23 @@ class PyReferenceExpr(
     node,
 ) {
     val nameElement: PsiElement?
-        get() = lastIdentifier()
+        get() {
+            return lastIdentifier()
+        }
 
     val qualifier: PsiElement?
-        get() = qualifierBeforeDot()
+        get() {
+            return qualifierBeforeDot()
+        }
 
     val referencedName: String?
-        get() = nameElement?.text
+        get() {
+            return nameElement?.text
+        }
 
-    override fun getReference(): PsiReference? = nameElement?.let { PyNameReference(this) }
+    override fun getReference(): PsiReference? {
+        return nameElement?.let { PyNameReference(this) }
+    }
 }
 
 /** A target (`x = 1`, `self.x = 1`, `for x in`): a declaration, also a reference when qualified. */
@@ -178,9 +237,13 @@ class PyTarget(
     node,
 ) {
     val qualifier: PsiElement?
-        get() = qualifierBeforeDot()
+        get() {
+            return qualifierBeforeDot()
+        }
 
-    override fun getNameIdentifier(): PsiElement? = lastIdentifier()
+    override fun getNameIdentifier(): PsiElement? {
+        return lastIdentifier()
+    }
 }
 
 object PyPsiFactoryImpl {

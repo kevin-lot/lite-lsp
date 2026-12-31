@@ -10,8 +10,16 @@ import org.junit.runners.JUnit4
 class TsParserTest : TsTestCase() {
     @Test
     fun `an empty file has no element`() {
-        listOf("empty.ts", "empty.tsx", "empty.js", "empty.d.ts").forEach { name ->
-            assertEmpty(name, myFixture.configureByText(name, "").children.toList())
+        listOf(
+            "empty.ts",
+            "empty.tsx",
+            "empty.js",
+            "empty.d.ts",
+        ).forEach { name ->
+            assertEmpty(
+                name,
+                myFixture.configureByText(name, "").children.toList(),
+            )
         }
     }
 

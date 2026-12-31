@@ -10,13 +10,17 @@ import org.junit.runners.JUnit4
 class QmlLexerTest : QmlTestCase() {
     @Test
     fun `type description file is told apart from a document`() {
-        val types = myFixture.addFileToProject("Told/plugins.qmltypes", "Module { Component { name: \"ToldItem\" } }") as QmlFile
+        val types = myFixture.addFileToProject(
+            "Told/plugins.qmltypes",
+            "Module { Component { name: \"ToldItem\" } }",
+        ) as QmlFile
         val document = myFixture.addFileToProject("Told/Square.qml", "Item {}") as QmlFile
         assertTrue(types.isTypeInfo)
         assertSame(QmlTypesFileType, types.fileType)
         assertFalse(document.isTypeInfo)
         assertSame(QmlFileType, document.fileType)
         assertEquals("Square", document.componentName)
-        assertEmpty(types.rootObject?.typeRef?.reference.let { it as PsiPolyVariantReference }.multiResolve(false).toList())
+        val reference = types.rootObject?.typeRef?.reference as PsiPolyVariantReference
+        assertEmpty(reference.multiResolve(false).toList())
     }
 }

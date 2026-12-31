@@ -9,8 +9,8 @@ import com.intellij.psi.PsiFileSystemItem
 import com.intellij.testFramework.LightVirtualFile
 
 /**
- * No rename of a file or a declaration out of the project's content, a library file included. A link (`~/.bashrc`, `../x`) leads out, and
- * the platform renames its target. Scratches and fragments keep their renames.
+ * No rename of a file or a declaration out of the project's content, a library file included. A link (`~/.bashrc`,
+ * `../x`) leads out, and the platform renames its target. Scratches and fragments keep their renames.
  */
 class LiteRenameVeto : Condition<PsiElement> {
     override fun value(element: PsiElement): Boolean {

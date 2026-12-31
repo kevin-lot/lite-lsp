@@ -6,8 +6,8 @@ import com.intellij.openapi.vfs.VirtualFile
 import javax.swing.Icon
 
 /**
- * A library that Lite attaches, shown as [title] under External Libraries: [sources] as code, [binaries] as classes. [exclude] (a folder, a
- * name) leaves files out of it, for example a nested `node_modules`.
+ * A library that Lite attaches, shown as [title] under External Libraries: [sources] as code, [binaries] as classes.
+ * [exclude] (a folder, a name) leaves files out of it, for example a nested `node_modules`.
  */
 class LiteLibrary(
     private val title: String,
@@ -35,13 +35,23 @@ class LiteLibrary(
         return other is LiteLibrary && other.title == title && other.sources == sources && other.binaries == binaries
     }
 
-    override fun getBinaryRoots(): Collection<VirtualFile> = binaries
+    override fun getBinaryRoots(): Collection<VirtualFile> {
+        return binaries
+    }
 
-    override fun getIcon(unused: Boolean): Icon? = null
+    override fun getIcon(unused: Boolean): Icon? {
+        return null
+    }
 
-    override fun getPresentableText() = title
+    override fun getPresentableText(): String {
+        return title
+    }
 
-    override fun getSourceRoots(): Collection<VirtualFile> = sources
+    override fun getSourceRoots(): Collection<VirtualFile> {
+        return sources
+    }
 
-    override fun hashCode() = (title.hashCode() * 31 + sources.hashCode()) * 31 + binaries.hashCode()
+    override fun hashCode(): Int {
+        return (title.hashCode() * 31 + sources.hashCode()) * 31 + binaries.hashCode()
+    }
 }

@@ -13,10 +13,14 @@ import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.refactoring.rename.RenamePsiElementProcessor
 import com.intellij.util.Processor
 
-/** Supertypes and overrides of one language, both ways. Every function answers "none" for what is not its language's. */
+/**
+ * Supertypes and overrides of one language, both ways. Every function answers "none" for what is not its language's.
+ */
 interface LiteHierarchy {
     companion object {
-        /** Whether [element] is in a writable file of the project's content, not of a library: a rename may change it. */
+        /**
+         * Whether [element] is in a writable file of the project's content, not of a library: a rename may change it.
+         */
         fun isOwn(element: PsiElement): Boolean {
             if (!element.isWritable) return false
             val file = element.containingFile?.virtualFile ?: return false
@@ -24,7 +28,10 @@ interface LiteHierarchy {
             return index.isInContent(file) && !index.isInLibrary(file)
         }
 
-        /** The members that [declared] gives in the nearest [supertypes] of [type]: a branch stops at the first type that has one. */
+        /**
+         * The members that [declared] gives in the nearest [supertypes] of [type]: a branch stops at the first type
+         * that has one.
+         */
         fun <T : PsiElement, M : PsiElement> nearest(
             type: T,
             supertypes: (T) -> List<T>,
@@ -55,7 +62,12 @@ interface LiteHierarchy {
         fun users(
             element: PsiElement,
             scope: SearchScope,
-        ): List<PsiElement> = ReferencesSearch.search(element, scope).findAll().map { it.element }
+        ): List<PsiElement> {
+            return ReferencesSearch
+                .search(element, scope)
+                .findAll()
+                .map { it.element }
+        }
     }
 
     /** Types that extend or implement [type], directly or not. */
@@ -64,7 +76,9 @@ interface LiteHierarchy {
         scope: SearchScope,
     ): List<PsiElement>
 
-    /** Whether [element] is a member this language declares in a type: the ones a rename follows through the overrides. */
+    /**
+     * Whether [element] is a member this language declares in a type: the ones a rename follows through the overrides.
+     */
     fun isMember(element: PsiElement): Boolean
 
     /** Nearest members of the supertypes that [member] overrides or implements. */
@@ -77,15 +91,20 @@ interface LiteHierarchy {
     ): List<PsiElement>
 
     /** Every member that [member] overrides or implements, up to the top of its chain. */
-    fun ancestors(member: PsiElement): Set<PsiElement> = reachable(member, ::overridden)
+    fun ancestors(member: PsiElement): Set<PsiElement> {
+        return reachable(member, ::overridden)
+    }
 
     /**
-     * The declaration at the top of the override chain of [member] in the project's own files, or [member] itself: a rename never starts
-     * from a library member (a `.d.ts` of `node_modules`, a venv), which is often writable.
+     * The declaration at the top of the override chain of [member] in the project's own files, or [member] itself: a
+     * rename never starts from a library member (a `.d.ts` of `node_modules`, a venv), which is often writable.
      */
     fun root(member: PsiElement): PsiElement {
         val seen = HashSet<PsiElement>()
-        return generateSequence(member) { current -> overridden(current).firstOrNull { isOwn(it) && seen.add(it) } }.last()
+        return generateSequence(
+            member,
+        ) { current -> overridden(current).firstOrNull { isOwn(it) && seen.add(it) } }
+            .last()
     }
 }
 
@@ -100,7 +119,8 @@ abstract class LiteImplementationSearcher(
         consumer: Processor<in PsiElement>,
     ) {
         val element = parameters.element
-        val _ = (hierarchy.inheritors(element, parameters.scope) + hierarchy.overriders(element, parameters.scope)).all(consumer::process)
+        val found = hierarchy.inheritors(element, parameters.scope) + hierarchy.overriders(element, parameters.scope)
+        val _ = found.all(consumer::process)
     }
 }
 
@@ -108,7 +128,9 @@ abstract class LiteImplementationSearcher(
 abstract class LiteOverrideRenameProcessor(
     private val hierarchy: LiteHierarchy,
 ) : RenamePsiElementProcessor() {
-    override fun canProcessElement(element: PsiElement): Boolean = hierarchy.isMember(element)
+    override fun canProcessElement(element: PsiElement): Boolean {
+        return hierarchy.isMember(element)
+    }
 
     override fun prepareRenaming(
         element: PsiElement,
@@ -122,8 +144,8 @@ abstract class LiteOverrideRenameProcessor(
     }
 
     /**
-     * The top of the chain, from [element] when it is the project's own. The top can be a library member (a venv). Then the rename starts
-     * from the project's member at the caret, or does not start: no library file changes.
+     * The top of the chain, from [element] when it is the project's own. The top can be a library member (a venv). Then
+     * the rename starts from the project's member at the caret, or does not start: no library file changes.
      */
     override fun substituteElementToRename(
         element: PsiElement,

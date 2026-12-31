@@ -15,14 +15,19 @@ class KtSimpleNameReference(
     element,
     { element.identifier },
 ) {
-    /** A use of a method is a use of the ones that it overrides. The target of `p.name = x` is the getter, but it calls the setter. */
+    /**
+     * A use of a method is a use of the ones that it overrides. The target of `p.name = x` is the getter, but it calls
+     * the setter.
+     */
     override fun isReferenceTo(element: PsiElement): Boolean {
         if (super.isReferenceTo(element)) return true
         if (element !is PsiMethod) return false
         return methods().any { MethodSignatureUtil.isSuperMethod(element, it) } || isWriteBy(element)
     }
 
-    override fun resolveTargets(): List<PsiElement> = KtResolver.resolve(element)
+    override fun resolveTargets(): List<PsiElement> {
+        return KtResolver.resolve(element)
+    }
 
     override fun written(
         nameToken: PsiElement,
@@ -37,7 +42,10 @@ class KtSimpleNameReference(
         return KtNames.written(name)
     }
 
-    /** Whether the code reads the accessor [target] as a property: `p.name` for `getName()`. `p::isOpen` names the method. */
+    /**
+     * Whether the code reads the accessor [target] as a property: `p.name` for `getName()`. `p::isOpen` names the
+     * method.
+     */
     private fun isPropertyOf(target: PsiMethod): Boolean {
         val name = target.name
         val isMethodName = element.referencedName == name && KtResolver.isCall(element)
@@ -53,5 +61,7 @@ class KtSimpleNameReference(
             .any { it == owner || it.isInheritor(owner, true) || owner.isInheritor(it, true) }
     }
 
-    private fun methods(): List<PsiMethod> = multiResolve(false).mapNotNull { it.element as? PsiMethod }
+    private fun methods(): List<PsiMethod> {
+        return multiResolve(false).mapNotNull { it.element as? PsiMethod }
+    }
 }

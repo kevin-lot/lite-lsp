@@ -11,7 +11,11 @@ import me.kevinlot.lite.dart.DartTokens as T
  * A choice reads the raw tokens ahead, and never parses the same code two times.
  */
 abstract class DartTypeParser : LiteParser(
-    brackets = mapOf(T.RBRACE to T.LBRACE, T.RBRACK to T.LBRACK, T.RPAREN to T.LPAREN),
+    brackets = mapOf(
+        T.RBRACE to T.LBRACE,
+        T.RBRACK to T.LBRACK,
+        T.RPAREN to T.LPAREN,
+    ),
     comments = T.COMMENTS,
     name = T.IDENT,
 ) {
@@ -36,10 +40,25 @@ abstract class DartTypeParser : LiteParser(
             T.SEMI,
             *listOf("!=", "&&", "..", "==", "=>", "??", "||").map(T::op).toTypedArray(),
         )
-        val PARAMETER_KEYWORDS = TokenSet.create(T.kw("const"), T.kw("final"), T.kw("var"))
+        val PARAMETER_KEYWORDS = TokenSet.create(
+            T.kw("const"),
+            T.kw("final"),
+            T.kw("var"),
+        )
         val PARAMETER_NAMES = TokenSet.create(T.IDENT, T.kw("super"), T.kw("this"))
-        val PARAMETER_STARTS = TokenSet.orSet(PARAMETER_KEYWORDS, PARAMETER_NAMES, TokenSet.create(T.AT, T.kw("void")))
-        val TYPE_ARGUMENT_TOKENS = TokenSet.create(T.COMMA, T.DOT, T.IDENT, T.QUESTION, T.kw("extends"), T.kw("void"))
+        val PARAMETER_STARTS = TokenSet.orSet(
+            PARAMETER_KEYWORDS,
+            PARAMETER_NAMES,
+            TokenSet.create(T.AT, T.kw("void")),
+        )
+        val TYPE_ARGUMENT_TOKENS = TokenSet.create(
+            T.COMMA,
+            T.DOT,
+            T.IDENT,
+            T.QUESTION,
+            T.kw("extends"),
+            T.kw("void"),
+        )
     }
 
     protected var context = Context()
@@ -101,7 +120,9 @@ abstract class DartTypeParser : LiteParser(
             isFunctionType(from) -> from
             b.rawLookup(from) == T.kw("void") -> after(from)
             b.rawLookup(from) == T.LPAREN -> afterRecord(from, level + 1) ?: return null
-            b.rawLookup(from) == T.IDENT -> afterPath(from).let { if (b.rawLookup(it) == T.LT) afterAngles(it, level) else it }
+            b.rawLookup(from) == T.IDENT -> afterPath(from).let {
+                if (b.rawLookup(it) == T.LT) afterAngles(it, level) else it
+            }
             else -> null
         } ?: return null
         while (true) {
@@ -127,7 +148,9 @@ abstract class DartTypeParser : LiteParser(
     protected fun formalParameters() {
         val m = mark()
         if (expect(T.LPAREN, "'('")) {
-            within(Context()) { formalParametersTo(T.RPAREN) }
+            within(
+                Context(),
+            ) { formalParametersTo(T.RPAREN) }
             expect(T.RPAREN, "')'")
         }
         m.done(E.FORMAL_PARAMETER_LIST)
@@ -142,7 +165,12 @@ abstract class DartTypeParser : LiteParser(
         m.done(E.VAR_INIT)
     }
 
-    protected fun isFunctionType(step: Int): Boolean = isWord(step, "Function") && isIn(after(step), TokenSet.create(T.LPAREN, T.LT))
+    protected fun isFunctionType(step: Int): Boolean {
+        return isWord(step, "Function") && isIn(
+            after(step),
+            TokenSet.create(T.LPAREN, T.LT),
+        )
+    }
 
     /** The name after a `.`, also `new`. */
     protected fun member() {
@@ -183,13 +211,17 @@ abstract class DartTypeParser : LiteParser(
     }
 
     /** Reads the current name as the keyword it is at this place. */
-    protected fun softWord() = soft(T.SOFT_KEYWORDS[b.tokenText])
+    protected fun softWord() {
+        soft(T.SOFT_KEYWORDS[b.tokenText])
+    }
 
     /** With [inExpression], a `?` can start `? a : b`. */
-    protected fun type(inExpression: Boolean = false) = nested {
-        val m = mark()
-        typeParts(inExpression)
-        m.done(E.TYPE)
+    protected fun type(inExpression: Boolean = false) {
+        nested {
+            val m = mark()
+            typeParts(inExpression)
+            m.done(E.TYPE)
+        }
     }
 
     /** `<A, B>` */
@@ -298,7 +330,10 @@ abstract class DartTypeParser : LiteParser(
         while (atAny(PARAMETER_KEYWORDS) || isParameterModifier()) word()
         val start = here()
         val name = afterType(start)?.takeIf { isIn(it, PARAMETER_NAMES) } ?: start
-        val isFunction = b.rawLookup(name) == T.IDENT && isIn(after(name), TokenSet.create(T.LPAREN, T.LT))
+        val isFunction = b.rawLookup(name) == T.IDENT && isIn(
+            after(name),
+            TokenSet.create(T.LPAREN, T.LT),
+        )
         if (name != start) {
             val result = mark()
             type()
@@ -325,7 +360,7 @@ abstract class DartTypeParser : LiteParser(
         )
     }
 
-    private fun formalParametersTo(close: IElementType): Unit {
+    private fun formalParametersTo(close: IElementType) {
         nested {
             commaSeparated(
                 close,
@@ -352,7 +387,9 @@ abstract class DartTypeParser : LiteParser(
 
     private fun nullable(inExpression: Boolean) {
         val next = after(here())
-        if (!inExpression || b.rawLookup(next) == null || isIn(next, AFTER_NULLABLE) || isFunctionType(next)) eat(T.QUESTION)
+        if (!inExpression || b.rawLookup(next) == null || isIn(next, AFTER_NULLABLE) || isFunctionType(next)) {
+            eat(T.QUESTION)
+        }
     }
 
     /** What closes the optional parameters or the named fields that start here. */
@@ -368,7 +405,11 @@ abstract class DartTypeParser : LiteParser(
     private fun plainType(): IElementType? {
         if (eat(T.kw("void"))) return null
         if (at(T.LPAREN)) {
-            typedNames(T.RPAREN, E.RECORD_TYPE_FIELD, E.RECORD_TYPE_NAMED_FIELD)
+            typedNames(
+                T.RPAREN,
+                E.RECORD_TYPE_FIELD,
+                E.RECORD_TYPE_NAMED_FIELD,
+            )
             return E.RECORD_TYPE
         }
         if (!at(T.IDENT)) {
@@ -396,7 +437,7 @@ abstract class DartTypeParser : LiteParser(
         close: IElementType,
         item: IElementType,
         named: IElementType,
-    ): Unit {
+    ) {
         nested {
             advance()
             commaSeparated(
@@ -408,7 +449,11 @@ abstract class DartTypeParser : LiteParser(
                     typedName(item)
                     return@commaSeparated
                 }
-                typedNames(inner, if (inner == T.RBRACE) named else item, named)
+                typedNames(
+                    inner,
+                    if (inner == T.RBRACE) named else item,
+                    named,
+                )
             }
             expect(close, "'$close'")
         }
@@ -425,7 +470,11 @@ abstract class DartTypeParser : LiteParser(
             advance()
             typeParameters()
             val parameters = mark()
-            typedNames(T.RPAREN, E.PARAMETER_TYPE, E.PARAMETER_TYPE_NAMED)
+            typedNames(
+                T.RPAREN,
+                E.PARAMETER_TYPE,
+                E.PARAMETER_TYPE_NAMED,
+            )
             parameters.done(E.PARAMETER_TYPE_LIST)
             nullable(inExpression)
             m = finish(m, E.FUNCTION_TYPE)

@@ -51,8 +51,13 @@ object QmlDirs {
             .forEach { line ->
                 val words = line.split(SPACES)
                 when (words.firstOrNull()) {
-                    // QtQuick.Controls: `default import QtQuick.Controls.Basic` (the `optional` styles are alternatives)
-                    "default" -> if (words.getOrNull(1) == "import") words.getOrNull(2)?.let { imports += QmlModuleUri(it) }
+                    // QtQuick.Controls: `default import QtQuick.Controls.Basic` (the `optional` styles are
+                    // alternatives)
+                    "default" -> if (words.getOrNull(1) == "import") {
+                        words
+                            .getOrNull(2)
+                            ?.let { imports += QmlModuleUri(it) }
+                    }
                     "import" -> words.getOrNull(1)?.let { imports += QmlModuleUri(it) }
                     "typeinfo" -> words.getOrNull(1)?.let { typeInfo += LinkPath(it) }
                     else -> {
@@ -77,8 +82,8 @@ object QmlDirs {
 }
 
 /**
- * Where QML modules live: Qt's import paths (`QML_IMPORT_PATH`, then the system Qt), the Quickshell config root for `qs.*` (the folder of
- * `shell.qml`, never above the project), and the project itself.
+ * Where QML modules live: Qt's import paths (`QML_IMPORT_PATH`, then the system Qt), the Quickshell config root for
+ * `qs.*` (the folder of `shell.qml`, never above the project), and the project itself.
  */
 object QmlEnvironment {
     private val SYSTEM_PATHS = listOf(
@@ -101,13 +106,22 @@ object QmlEnvironment {
             .filter { it.isDirectory }
     }
 
-    fun builtins(project: Project): QmlFile? = typeInfoFile(project, "builtins.qmltypes")
+    fun builtins(project: Project): QmlFile? {
+        return typeInfoFile(project, "builtins.qmltypes")
+    }
 
-    fun isLibrary(vf: VirtualFile) = importPaths.any { VfsUtilCore.isAncestor(it, vf, false) }
+    fun isLibrary(vf: VirtualFile): Boolean {
+        return importPaths.any { VfsUtilCore.isAncestor(it, vf, false) }
+    }
 
-    fun jsRoot(project: Project): QmlFile? = typeInfoFile(project, "jsroot.qmltypes")
+    fun jsRoot(project: Project): QmlFile? {
+        return typeInfoFile(project, "jsroot.qmltypes")
+    }
 
-    /** `QtQuick.Layouts` → `<qt>/qml/QtQuick/Layouts`; `qs.Widgets` → `<shell root>/Widgets`; `MyModule` → `<project>/MyModule`. */
+    /**
+     * `QtQuick.Layouts` → `<qt>/qml/QtQuick/Layouts`; `qs.Widgets` → `<shell root>/Widgets`; `MyModule` →
+     * `<project>/MyModule`.
+     */
     fun moduleDirs(
         uri: QmlModuleUri,
         from: VirtualFile,
@@ -126,7 +140,11 @@ object QmlEnvironment {
         val content = ProjectFileIndex
             .getInstance(project)
             .getContentRootForFile(from)
-        return (importPaths + listOfNotNull(content)).mapNotNull { it.findFileByRelativePath(rel)?.takeIf { d -> d.isDirectory } }
+        return (importPaths + listOfNotNull(content)).mapNotNull {
+            it
+                .findFileByRelativePath(rel)
+                ?.takeIf { d -> d.isDirectory }
+        }
     }
 
     /** The folder holding `shell.qml` above [from], bounded by its content root. */
@@ -149,7 +167,11 @@ object QmlEnvironment {
     private fun typeInfoFile(
         project: Project,
         name: String,
-    ): QmlFile? = importPaths.firstNotNullOfOrNull { it.findChild(name) }?.let { PsiManager.getInstance(project).findFile(it) as? QmlFile }
+    ): QmlFile? {
+        return importPaths
+            .firstNotNullOfOrNull { it.findChild(name) }
+            ?.let { PsiManager.getInstance(project).findFile(it) as? QmlFile }
+    }
 }
 
 /** Qt's own files never change during a session. */
@@ -158,15 +180,20 @@ object QmlLibraryOracle : LibraryOracle {
         return e.containingFile?.originalFile?.virtualFile?.let { QmlEnvironment.isLibrary(it) } == true
     }
 
-    override fun tracker(e: PsiElement): ModificationTracker = ModificationTracker.NEVER_CHANGED
+    override fun tracker(e: PsiElement): ModificationTracker {
+        return ModificationTracker.NEVER_CHANGED
+    }
 }
 
 /**
- * C++ types of `.qmltypes` files by C++ name (`QQuickItem`), for prototypes, attached types and property types. Built once from the text of
- * every `.qmltypes` under the import paths (Component names sit at 8 spaces).
+ * C++ types of `.qmltypes` files by C++ name (`QQuickItem`), for prototypes, attached types and property types. Built
+ * once from the text of every `.qmltypes` under the import paths (Component names sit at 8 spaces).
  */
 object QmlTypeInfo {
-    private val COMPONENT_NAME = Regex("^ {8}name: \"([^\"]+)\"", RegexOption.MULTILINE)
+    private val COMPONENT_NAME = Regex(
+        "^ {8}name: \"([^\"]+)\"",
+        RegexOption.MULTILINE,
+    )
 
     @Volatile
     private var byName: Map<CppTypeName, FilePath>? = null
@@ -177,7 +204,10 @@ object QmlTypeInfo {
         project: Project,
     ): QmlObject? {
         val path = registry()[cppName] ?: return null
-        val file = LocalFileSystem.getInstance().findFileByPath(path.value)?.let { PsiManager.getInstance(project).findFile(it) } as? QmlFile
+        val file = LocalFileSystem
+            .getInstance()
+            .findFileByPath(path.value)
+            ?.let { PsiManager.getInstance(project).findFile(it) } as? QmlFile
             ?: return null
         return QmlTypes.components(file)[cppName]
     }
@@ -198,12 +228,17 @@ object QmlTypeInfo {
                     }
                     COMPONENT_NAME
                         .findAll(text)
-                        .forEach { out.putIfAbsent(CppTypeName(it.groupValues[1]), FilePath(f.path)) }
+                        .forEach { out.putIfAbsent(
+                            CppTypeName(it.groupValues[1]),
+                            FilePath(f.path),
+                        ) }
                 }
         }
         byName = out
         return out
     }
 
-    private fun registry(): Map<CppTypeName, FilePath> = byName ?: load()
+    private fun registry(): Map<CppTypeName, FilePath> {
+        return byName ?: load()
+    }
 }

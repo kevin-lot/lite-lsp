@@ -10,14 +10,22 @@ class LuaLexer : LiteLexer() {
         /** The integers and the imaginary numbers of LuaJIT: `1ULL`, `2i`. */
         const val NUMBER_SUFFIXES = "iILlUu"
 
-        fun isDigit(c: Char) = c in '0'..'9'
+        fun isDigit(c: Char): Boolean {
+            return c in '0'..'9'
+        }
 
-        fun isHexDigit(c: Char) = isDigit(c) || c.lowercaseChar() in 'a'..'f'
+        fun isHexDigit(c: Char): Boolean {
+            return isDigit(c) || c.lowercaseChar() in 'a'..'f'
+        }
 
-        fun isNamePart(c: Char) = isNameStart(c) || isDigit(c)
+        fun isNamePart(c: Char): Boolean {
+            return isNameStart(c) || isDigit(c)
+        }
 
         /** LuaJIT accepts all that is not ASCII. */
-        fun isNameStart(c: Char) = c == '_' || c in 'a'..'z' || c in 'A'..'Z' || (c.code > 127 && !c.isWhitespace())
+        fun isNameStart(c: Char): Boolean {
+            return c == '_' || c in 'a'..'z' || c in 'A'..'Z' || (c.code > 127 && !c.isWhitespace())
+        }
     }
 
     override fun next(): IElementType {

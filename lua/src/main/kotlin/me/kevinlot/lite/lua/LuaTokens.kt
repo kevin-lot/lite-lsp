@@ -13,7 +13,9 @@ class LuaDocCommentType(
     debugName,
     LuaLanguage,
 ), ILeafElementType {
-    override fun createLeafNode(leafText: CharSequence): ASTNode = LuaAnnotation.leaf(this, leafText)
+    override fun createLeafNode(leafText: CharSequence): ASTNode {
+        return LuaAnnotation.leaf(this, leafText)
+    }
 }
 
 class LuaTokenType(
@@ -87,12 +89,29 @@ object LuaTokens {
     /** The operators that have a color: not the brackets, nor the punctuation. */
     val OPERATOR_SET: TokenSet = TokenSet.andNot(
         TokenSet.create(*OPERATORS.values.toTypedArray()),
-        TokenSet.create(COLON, COMMA, DOT, DOUBLE_COLON, ELLIPSIS, LBRACK, LCURLY, LPAREN, RBRACK, RCURLY, RPAREN, SEMI),
+        TokenSet.create(
+            COLON,
+            COMMA,
+            DOT,
+            DOUBLE_COLON,
+            ELLIPSIS,
+            LBRACK,
+            LCURLY,
+            LPAREN,
+            RBRACK,
+            RCURLY,
+            RPAREN,
+            SEMI,
+        ),
     )
 
     val STRINGS = TokenSet.create(STRING)
 
-    fun kw(word: String): LuaTokenType = KEYWORDS.getValue(word)
+    fun kw(word: String): LuaTokenType {
+        return KEYWORDS.getValue(word)
+    }
 
-    fun op(text: String): LuaTokenType = OPERATORS.getValue(text)
+    fun op(text: String): LuaTokenType {
+        return OPERATORS.getValue(text)
+    }
 }

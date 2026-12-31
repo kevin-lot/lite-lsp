@@ -46,7 +46,11 @@ class LitePreviewTest : BasePlatformTestCase() {
         val editor = TextSplitEditorProvider().createEditor(project, file) as TextEditorWithPreview
         try {
             val preview = editor.previewEditor as TextPreviewEditor
-            PlatformTestUtil.waitWithEventsDispatching("first page not shown", { preview.label.text == "one" }, 10)
+            PlatformTestUtil.waitWithEventsDispatching(
+                "first page not shown",
+                { preview.label.text == "one" },
+                10,
+            )
             assertFalse(preview.locked)
         } finally {
             Disposer.dispose(editor)
@@ -63,10 +67,18 @@ class LitePreviewTest : BasePlatformTestCase() {
         val editor = provider.createEditor(project, file) as TextEditorWithPreview
         try {
             val preview = editor.previewEditor as TextPreviewEditor
-            PlatformTestUtil.waitWithEventsDispatching("first page not shown", { preview.label.text == "one" }, 10)
+            PlatformTestUtil.waitWithEventsDispatching(
+                "first page not shown",
+                { preview.label.text == "one" },
+                10,
+            )
             val document = editor.textEditor.editor.document
             WriteCommandAction.runWriteCommandAction(project) { document.setText("two") }
-            PlatformTestUtil.waitWithEventsDispatching("change not shown", { preview.label.text == "two" }, 10)
+            PlatformTestUtil.waitWithEventsDispatching(
+                "change not shown",
+                { preview.label.text == "two" },
+                10,
+            )
         } finally {
             Disposer.dispose(editor)
         }
@@ -91,9 +103,13 @@ class LitePreviewTest : BasePlatformTestCase() {
             schedule()
         }
 
-        override fun getComponent(): JComponent = label
+        override fun getComponent(): JComponent {
+            return label
+        }
 
-        override fun getPreferredFocusedComponent(): JComponent = label
+        override fun getPreferredFocusedComponent(): JComponent {
+            return label
+        }
 
         override fun read(text: CharSequence): String {
             locked = locked || ApplicationManager.getApplication().isReadAccessAllowed

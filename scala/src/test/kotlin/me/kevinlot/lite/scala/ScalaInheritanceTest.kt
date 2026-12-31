@@ -66,21 +66,40 @@ class ScalaInheritanceTest : ScalaTestCase() {
 
     @Test
     fun `a member in a cycle of types does not override itself`() {
-        val file = myFixture.configureByText("a.scala", "class A extends B { def run(): Unit = () }\nclass B extends A")
+        val file = myFixture.configureByText(
+            "a.scala",
+            "class A extends B { def run(): Unit = () }\nclass B extends A",
+        )
         assertNull(named(file, "run").reference?.resolve())
     }
 
     @Test
     fun `click on an implementation goes to the trait member`() {
-        myFixture.configureByText("a.scala", "trait Api { def run(): Unit }\nclass Impl extends Api { def ru<caret>n(): Unit = () }")
-        val targets = GotoDeclarationAction.findAllTargetElements(project, myFixture.editor, myFixture.caretOffset)
-        assertEquals(listOf("def run(): Unit"), targets.map { it.text })
+        myFixture.configureByText(
+            "a.scala",
+            "trait Api { def run(): Unit }\nclass Impl extends Api { def ru<caret>n(): Unit = () }",
+        )
+        val targets = GotoDeclarationAction.findAllTargetElements(
+            project,
+            myFixture.editor,
+            myFixture.caretOffset,
+        )
+        assertEquals(
+            listOf("def run(): Unit"),
+            targets.map { it.text },
+        )
     }
 
     @Test
     fun `implementations in a cycle of types`() {
-        val file = myFixture.configureByText("a.scala", "class A extends B { def run(): Unit = () }\nclass B extends A")
-        assertEquals(listOf("class A extends B", "class B extends A"), implementations(named(file, "A")))
+        val file = myFixture.configureByText(
+            "a.scala",
+            "class A extends B { def run(): Unit = () }\nclass B extends A",
+        )
+        assertEquals(
+            listOf("class A extends B", "class B extends A"),
+            implementations(named(file, "A")),
+        )
     }
 
     @Test
@@ -98,34 +117,89 @@ class ScalaInheritanceTest : ScalaTestCase() {
               val label = "plain"
         """,
         )
-        val cases = listOf("Custom(override val rgb: Int) extends Color(rgb)", "Red extends Color(0xFF0000)")
-        val types = listOf("class Plain extends Named, Show derives Codec:", "enum Color(val rgb: Int) extends Named, Show derives Codec:")
-        assertEquals(cases + types, implementations(named(file, "Named")))
-        assertEquals(cases + types, implementations(named(file, "Show")))
+        val cases = listOf(
+            "Custom(override val rgb: Int) extends Color(rgb)",
+            "Red extends Color(0xFF0000)",
+        )
+        val types = listOf(
+            "class Plain extends Named, Show derives Codec:",
+            "enum Color(val rgb: Int) extends Named, Show derives Codec:",
+        )
+        assertEquals(
+            cases + types,
+            implementations(named(file, "Named")),
+        )
+        assertEquals(
+            cases + types,
+            implementations(named(file, "Show")),
+        )
         assertEmpty(implementations(named(file, "Codec")))
-        assertEquals(cases, implementations(named(file, "Color")))
-        assertEquals(listOf("def label: String", "label"), implementations(named(file, "label")))
-        assertEquals(listOf("override val rgb: Int"), implementations(named(file, "rgb")))
-        assertEquals(listOf("val rgb: Int"), overridden(all(file, "rgb")[1]))
+        assertEquals(
+            cases,
+            implementations(named(file, "Color")),
+        )
+        assertEquals(
+            listOf("def label: String", "label"),
+            implementations(named(file, "label")),
+        )
+        assertEquals(
+            listOf("override val rgb: Int"),
+            implementations(named(file, "rgb")),
+        )
+        assertEquals(
+            listOf("val rgb: Int"),
+            overridden(all(file, "rgb")[1]),
+        )
     }
 
     @Test
     fun `implementations of a def keep the overload`() {
         val find = all(setup(), "find")
-        assertEquals(listOf("def find(id: String)", "def find(id: String)", "def find(id: String): Option[User]"), implementations(find[0]))
+        assertEquals(
+            listOf(
+                "def find(id: String)",
+                "def find(id: String)",
+                "def find(id: String): Option[User]",
+            ),
+            implementations(find[0]),
+        )
         val strict = "def find(id: String, strict: Boolean)"
-        assertEquals(listOf(strict, strict, "$strict: Option[User]"), implementations(find[1]))
+        assertEquals(
+            listOf(strict, strict, "$strict: Option[User]"),
+            implementations(find[1]),
+        )
     }
 
     @Test
     fun `implementations of a member`() {
         val file = setup()
-        assertEquals(listOf("size", "size", "val size: Int"), implementations(named(file, "size")))
-        assertEquals(listOf("label"), implementations(named(file, "label")))
-        assertEquals(listOf("type Key"), implementations(named(file, "Key")))
-        assertEquals(listOf("override val name: String"), implementations(named(file, "name")))
-        assertEquals(listOf("hits", "hits"), implementations(named(file, "hits")))
-        assertEquals(listOf("def describe()", "override def describe(): String"), implementations(named(file, "describe")))
+        assertEquals(
+            listOf("size", "size", "val size: Int"),
+            implementations(named(file, "size")),
+        )
+        assertEquals(
+            listOf("label"),
+            implementations(named(file, "label")),
+        )
+        assertEquals(
+            listOf("type Key"),
+            implementations(named(file, "Key")),
+        )
+        assertEquals(
+            listOf("override val name: String"),
+            implementations(named(file, "name")),
+        )
+        assertEquals(
+            listOf("hits", "hits"),
+            implementations(named(file, "hits")),
+        )
+        assertEquals(
+            listOf(
+                "def describe()",
+                "override def describe(): String",
+            ),
+            implementations(named(file, "describe")),
+        )
     }
 
     @Test
@@ -146,7 +220,10 @@ class ScalaInheritanceTest : ScalaTestCase() {
             "final case class Circle(radius: Double) extends Shape",
             "sealed trait Polygon extends Shape",
         )
-        assertEquals(expected, implementations(named(file, "Shape")))
+        assertEquals(
+            expected,
+            implementations(named(file, "Shape")),
+        )
         assertEmpty(implementations(named(file, "Empty")))
     }
 
@@ -158,7 +235,10 @@ class ScalaInheritanceTest : ScalaTestCase() {
             "new Repo[User]",
             "object Memory extends api.Repo[User]",
         )
-        assertEquals(expected, implementations(named(setup(), "Repo")))
+        assertEquals(
+            expected,
+            implementations(named(setup(), "Repo")),
+        )
     }
 
     @Test
@@ -168,22 +248,49 @@ class ScalaInheritanceTest : ScalaTestCase() {
             "class DbRepo(val size: Int, plain: Int) extends BaseRepo",
             "class Loud(override val name: String) extends Named(name)",
         )
-        assertEquals(expected, implementations(named(setup(), "Named")))
+        assertEquals(
+            expected,
+            implementations(named(setup(), "Named")),
+        )
     }
 
     @Test
     fun `member points to what it overrides`() {
         setup()
         val file = implFile()
-        assertEquals(listOf("def find(id: String, strict: Boolean): Option[A]"), overridden(all(file, "find")[0]))
-        assertEquals(listOf("def find(id: String): Option[A]"), overridden(all(file, "find")[1]))
+        assertEquals(
+            listOf("def find(id: String, strict: Boolean): Option[A]"),
+            overridden(all(file, "find")[0]),
+        )
+        assertEquals(
+            listOf("def find(id: String): Option[A]"),
+            overridden(all(file, "find")[1]),
+        )
         assertNull(all(file, "find")[2].reference)
-        assertEquals(listOf("def size: Int"), overridden(all(file, "size")[0]))
-        assertEquals(listOf("def label: String"), overridden(named(file, "label")))
-        assertEquals(listOf("type Key"), overridden(named(file, "Key")))
-        assertEquals(listOf("hits"), overridden(named(file, "hits")))
-        assertEquals(listOf("val name: String"), overridden(all(file, "name").last()))
-        assertEquals(listOf("def size: Int"), overridden(all(file, "size").last()))
+        assertEquals(
+            listOf("def size: Int"),
+            overridden(all(file, "size")[0]),
+        )
+        assertEquals(
+            listOf("def label: String"),
+            overridden(named(file, "label")),
+        )
+        assertEquals(
+            listOf("type Key"),
+            overridden(named(file, "Key")),
+        )
+        assertEquals(
+            listOf("hits"),
+            overridden(named(file, "hits")),
+        )
+        assertEquals(
+            listOf("val name: String"),
+            overridden(all(file, "name").last()),
+        )
+        assertEquals(
+            listOf("def size: Int"),
+            overridden(all(file, "size").last()),
+        )
     }
 
     @Test
@@ -196,16 +303,23 @@ class ScalaInheritanceTest : ScalaTestCase() {
         assertNull(named(file, "repos").reference)
         assertNull(all(file, "plain")[0].reference)
         assertNull(all(file, "plain")[1].reference)
-        assertNull(named(psiManager.findFile(myFixture.findFileInTempDir("src/api/Repo.scala")) as PsiFile, "find").reference)
+        assertNull(named(
+            psiManager.findFile(myFixture.findFileInTempDir("src/api/Repo.scala")) as PsiFile,
+            "find",
+        ).reference)
     }
 
     @Test
     fun `override across packages`() {
         check(
-            TestFile("src/api/Api.scala", "package api\ntrait Api { def <def>run(n: Int): Unit; def run(): Unit }"),
+            TestFile(
+                "src/api/Api.scala",
+                "package api\ntrait Api { def <def>run(n: Int): Unit; def run(): Unit }",
+            ),
             TestFile(
                 "src/impl/Impl.scala",
-                "package impl\nimport api._\nclass Impl extends Api { def <ref>run(n: Int): Unit = (); def run(): Unit = () }",
+                "package impl\nimport api._\nclass Impl extends Api { def <ref>run(n: Int): Unit = (); def run(): "
+                + "Unit = () }",
             ),
         )
     }
@@ -233,7 +347,10 @@ class ScalaInheritanceTest : ScalaTestCase() {
                 "package impl\nimport api.Api\nclass Impl(val <caret>size: Int) extends Api\n"
                 + "object Other extends Api { val <ref>size = 0 }\nobject Main { new Impl(<ref>size = 1).<ref>size }",
             ),
-            TestFile("src/api/Api.scala", "package api\ntrait Api { def <ref>size: Int }\nobject Use { def f(a: Api) = a.<ref>size }"),
+            TestFile(
+                "src/api/Api.scala",
+                "package api\ntrait Api { def <ref>size: Int }\nobject Use { def f(a: Api) = a.<ref>size }",
+            ),
         )
     }
 
@@ -244,7 +361,8 @@ class ScalaInheritanceTest : ScalaTestCase() {
             "start",
             TestFile(
                 "a.scala",
-                "abstract class Base { def <ref>run(): Unit }\nclass Middle extends Base { def <ref>run(): Unit = () }\n"
+                "abstract class Base { def <ref>run(): Unit }\nclass Middle extends Base { def <ref>run(): Unit = "
+                + "() }\n"
                 + "class Leaf extends Middle { override def <caret>run(): Unit = super.<ref>run() }\n"
                 + "object Main { def f(b: Base, l: Leaf) = { b.<ref>run(); l.<ref>run() } }",
             ),
@@ -256,10 +374,14 @@ class ScalaInheritanceTest : ScalaTestCase() {
         myFixture.checkRename(
             "run",
             "start",
-            TestFile("Api.scala", "package api\ntrait Api { def <caret>run(n: Int): Int; def run(): Int; def size: Int }"),
+            TestFile(
+                "Api.scala",
+                "package api\ntrait Api { def <caret>run(n: Int): Int; def run(): Int; def size: Int }",
+            ),
             TestFile(
                 "src/impl/Impl.scala",
-                "package impl\nimport api.Api\nclass Impl(val size: Int) extends Api { def <ref>run(n: Int) = n; def run() = 0 }\n"
+                "package impl\nimport api.Api\nclass Impl(val size: Int) extends Api { def <ref>run(n: Int) = n; "
+                + "def run() = 0 }\n"
                 + "object Main { val i = new Impl(size = 1); i.<ref>run(1); i.run(); i.size }",
             ),
         )
@@ -267,24 +389,31 @@ class ScalaInheritanceTest : ScalaTestCase() {
 
     @Test
     fun `the nearest supertype wins`() {
-        check(
-            TestFile(
-                "Main.scala",
-                """
+        check(TestFile(
+            "Main.scala",
+            """
             trait Base { def run(): Unit; def stop(): Unit }
             trait Middle extends Base { def <def>run(): Unit = () }
             class Leaf extends Middle { override def <ref>run(): Unit = (); def stop(): Unit = () }
         """,
-            ),
-        )
+        ))
     }
 
     @Test
     fun `usages of a member include its overrides`() {
         val file = setup()
-        assertEquals(3, ReferencesSearch.search(all(file, "find")[0]).findAll().size)
-        assertEquals(3, ReferencesSearch.search(named(file, "size")).findAll().size)
-        assertEquals(2, ReferencesSearch.search(named(file, "name")).findAll().size)
+        assertEquals(
+            3,
+            ReferencesSearch.search(all(file, "find")[0]).findAll().size,
+        )
+        assertEquals(
+            3,
+            ReferencesSearch.search(named(file, "size")).findAll().size,
+        )
+        assertEquals(
+            2,
+            ReferencesSearch.search(named(file, "name")).findAll().size,
+        )
     }
 
     private fun all(
@@ -297,10 +426,14 @@ class ScalaInheritanceTest : ScalaTestCase() {
     }
 
     private fun implementations(element: PsiElement): List<String> {
-        return implementations(element) { it.text.substringBefore('{').substringBefore('=').substringBefore('\n').trim() }
+        return implementations(
+            element,
+        ) { it.text.substringBefore('{').substringBefore('=').substringBefore('\n').trim() }
     }
 
-    private fun implFile(): PsiFile = myFixture.configureFromTempProjectFile("src/impl/Impl.scala")
+    private fun implFile(): PsiFile {
+        return myFixture.configureFromTempProjectFile("src/impl/Impl.scala")
+    }
 
     private fun overridden(member: PsiElement): List<String> {
         return (member.reference as PsiPolyVariantReference)

@@ -37,17 +37,21 @@ class PbFindUsagesProvider : LiteFindUsagesProvider(
     T.COMMENTS,
     T.STRINGS,
 ) {
-    override fun isDeclaration(element: PsiElement) = element is PbDefinition
+    override fun isDeclaration(element: PsiElement): Boolean {
+        return element is PbDefinition
+    }
 
-    override fun kindOf(element: PsiElement) = when (element.node.elementType) {
-        E.ENUM_DEFINITION -> "enum"
-        E.ENUM_VALUE -> "enum value"
-        E.GROUP_DEFINITION -> "group"
-        E.MESSAGE_DEFINITION -> "message"
-        E.ONEOF_DEFINITION -> "oneof"
-        E.SERVICE_DEFINITION -> "service"
-        E.SERVICE_METHOD -> "rpc"
-        else -> "field"
+    override fun kindOf(element: PsiElement): String {
+        return when (element.node.elementType) {
+            E.ENUM_DEFINITION -> "enum"
+            E.ENUM_VALUE -> "enum value"
+            E.GROUP_DEFINITION -> "group"
+            E.MESSAGE_DEFINITION -> "message"
+            E.ONEOF_DEFINITION -> "oneof"
+            E.SERVICE_DEFINITION -> "service"
+            E.SERVICE_METHOD -> "rpc"
+            else -> "field"
+        }
     }
 }
 
@@ -89,12 +93,16 @@ class PbNamesValidator : NamesValidator {
     override fun isIdentifier(
         name: String,
         project: Project?,
-    ) = NAME.matches(name)
+    ): Boolean {
+        return NAME.matches(name)
+    }
 
     override fun isKeyword(
         name: String,
         project: Project?,
-    ) = false // keywords are valid protobuf names
+    ): Boolean {
+        return false
+    } // keywords are valid protobuf names
 }
 
 class PbRefactoringSupportProvider : LiteRefactoringSupport(
@@ -102,7 +110,9 @@ class PbRefactoringSupportProvider : LiteRefactoringSupport(
 )
 
 class PbSyntaxHighlighter : SyntaxHighlighterBase() {
-    override fun getHighlightingLexer(): Lexer = PbLexer()
+    override fun getHighlightingLexer(): Lexer {
+        return PbLexer()
+    }
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
         val key = when {

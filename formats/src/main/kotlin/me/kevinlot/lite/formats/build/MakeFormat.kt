@@ -35,8 +35,8 @@ import me.kevinlot.lite.formats.range
 import me.kevinlot.lite.formats.ranges
 
 /**
- * GNU Make: a variable use → its assignment or `define`; a prerequisite → its rule or source file; `include` → the file. The included
- * makefiles and the makefiles that include this one share their variables and targets.
+ * GNU Make: a variable use → its assignment or `define`; a prerequisite → its rule or source file; `include` → the
+ * file. The included makefiles and the makefiles that include this one share their variables and targets.
  */
 object Make : Format(
     FormatId("Make"),
@@ -125,22 +125,44 @@ object Make : Format(
             Cat.KEYWORD,
             lineStart = true,
         ),
-        Rule("""(?<=include[ \t])[^\s#][^\n#]*""", Cat.STRING),
+        Rule(
+            """(?<=include[ \t])[^\s#][^\n#]*""",
+            Cat.STRING,
+        ),
         Rule(
             """\.(?:PHONY|DEFAULT|SUFFIXES|PRECIOUS|INTERMEDIATE|SECONDARY|DELETE_ON_ERROR|SILENT|ONESHELL|NOTPARALLEL|"""
             + """EXPORT_ALL_VARIABLES"""
             + """|DEFAULT_GOAL|POSIX|IGNORE|LOW_RESOLUTION_TIME|SECONDEXPANSION)\b""",
             Cat.META,
         ),
-        Rule("""(?<![^\n])$NAME(?=\s*(?:::=|:::=|:=|\?=|\+=|!=|=))""", Cat.DECL),
-        Rule("""(?<![^\n])[^\s:=#.][^:=#\n]*?(?=:(?!=))""", Cat.DECL),
-        Rule("""(?<=\b(?:define|ifdef|ifndef|undefine|export|unexport)[ \t])$NAME(?=\s*$)""", Cat.VARIABLE, flags = Pattern.MULTILINE),
+        Rule(
+            """(?<![^\n])$NAME(?=\s*(?:::=|:::=|:=|\?=|\+=|!=|=))""",
+            Cat.DECL,
+        ),
+        Rule(
+            """(?<![^\n])[^\s:=#.][^:=#\n]*?(?=:(?!=))""",
+            Cat.DECL,
+        ),
+        Rule(
+            """(?<=\b(?:define|ifdef|ifndef|undefine|export|unexport)[ \t])$NAME(?=\s*$)""",
+            Cat.VARIABLE,
+            flags = Pattern.MULTILINE,
+        ),
         Rule("""\$\$""", Cat.PUNCT),
-        // paths in rules and recipes (`src/main.c`, `main.o`): one token, so that they can be followed possessive groups: a path of 5
-        // 000 parts overflowed the stack
-        Rule("""(?<![\w$(.-])(?:[\w-]+|\.{1,2})?(?:/[\w.-]+)++/?|(?<![\w$(.-])[\w-]+(?:\.[\w-]+)++""", Cat.WORD),
-        Rule("""\$[({](?:${FUNCTIONS.joinToString("|")})(?=\s)""", Cat.FUNCTION),
-        Rule("""\$[({][^)}\s:,]*[)}]?|\$[A-Za-z@<^?*%+|]""", Cat.VARIABLE),
+        // paths in rules and recipes (`src/main.c`, `main.o`): one token, so that they can be followed possessive
+        // groups: a path of 5 000 parts overflowed the stack
+        Rule(
+            """(?<![\w$(.-])(?:[\w-]+|\.{1,2})?(?:/[\w.-]+)++/?|(?<![\w$(.-])[\w-]+(?:\.[\w-]+)++""",
+            Cat.WORD,
+        ),
+        Rule(
+            """\$[({](?:${FUNCTIONS.joinToString("|")})(?=\s)""",
+            Cat.FUNCTION,
+        ),
+        Rule(
+            """\$[({][^)}\s:,]*[)}]?|\$[A-Za-z@<^?*%+|]""",
+            Cat.VARIABLE,
+        ),
         Rule(R.DQ, Cat.STRING),
         Rule(R.SQ, Cat.STRING),
     )
@@ -152,8 +174,8 @@ object Make : Format(
         override val substitutions = listOf(Substitution(Regex("""\$\$"""), "$"))
 
         /**
-         * Without the `@`, `-`, `+` in front of a command. A line continued from the one before loses its tab only, as make does: the
-         * blanks after it still part `then\` from the word that follows.
+         * Without the `@`, `-`, `+` in front of a command. A line continued from the one before loses its tab only, as
+         * make does: the blanks after it still part `then\` from the word that follows.
          */
         override fun lines(
             word: FmtWord,
@@ -174,7 +196,10 @@ object Make : Format(
                             ?.length
                             ?: 0
                     }
-                    val start = minOf(line.startOffset + skipped, line.endOffset)
+                    val start = minOf(
+                        line.startOffset + skipped,
+                        line.endOffset,
+                    )
                     TextRange(start, line.endOffset)
                 }
                 .filter { !it.isEmpty }
@@ -198,7 +223,9 @@ object Make : Format(
                 refs += Ref(r, listOf(LinkKey("var:$n")))
             }
 
-            /** The names of [words] (targets or prerequisites), each on its last literal part: `/app` of `$(DIR)/app`. */
+            /**
+             * The names of [words] (targets or prerequisites), each on its last literal part: `/app` of `$(DIR)/app`.
+             */
             fun names(words: MatchGroup): Sequence<TextSpan> {
                 return RULE_WORD
                     .findAll(words.value)
@@ -231,10 +258,16 @@ object Make : Format(
                         .find(prereqs.value)
                         ?.group(1)
                         ?.let { v ->
-                            decls += Decl(range(prereqs.range.first, v.range), LinkKey("var:${v.value}"))
+                            decls += Decl(
+                                range(prereqs.range.first, v.range),
+                                LinkKey("var:${v.value}"),
+                            )
                             return@forEach
                         }
-                    if (!targets.value.startsWith(".")) names(targets).forEach { (r, n) -> decls += Decl(r, LinkKey("target:$n")) }
+                    if (!targets.value.startsWith(".")) names(targets).forEach { (r, n) -> decls += Decl(
+                        r,
+                        LinkKey("target:$n"),
+                    ) }
                     names(prereqs).forEach { (r, n) ->
                         refs += Ref(r, listOf(LinkKey("target:$n")))
                         // a source file (`main.o: main.c util.h`)
@@ -266,12 +299,17 @@ object Make : Format(
                     WORD
                         .findAll(g.value)
                         .filter { '$' !in it.value }
-                        .map { PathLink(range(g.range.first, it.range), LinkPath(it.value)) }
+                        .map { PathLink(
+                            range(g.range.first, it.range),
+                            LinkPath(it.value),
+                        ) }
                 }
                 .toList()
             // sources only: not another rule's target, nor a build product
             val targets = decls.mapTo(HashSet()) { it.key }
-            val sources = filePrereqs.filter { LinkKey("target:${it.path}") !in targets && !BUILD_PRODUCT.containsMatchIn(it.path.value) }
+            val sources = filePrereqs.filter {
+                LinkKey("target:${it.path}") !in targets && !BUILD_PRODUCT.containsMatchIn(it.path.value)
+            }
             return Links(decls, refs, paths + sources)
         }
 
@@ -285,7 +323,11 @@ object Make : Format(
             // asked for every makefile at each step of the walk: resolved once
             val includes = HashMap<PsiFile, List<PsiFile>>()
 
-            fun includes(f: PsiFile): List<PsiFile> = includes.getOrPut(f) { included(f).filter { it.fileType == MakeFileType } }
+            fun includes(f: PsiFile): List<PsiFile> {
+                return includes.getOrPut(
+                    f,
+                ) { included(f).filter { it.fileType == MakeFileType } }
+            }
             val others = file
                 .originalFile
                 .withIncluded { f -> includes(f) + all.filter { f in includes(it) } }
@@ -323,7 +365,10 @@ object Make : Format(
         }
     }
 
-    /** [joined] at the same offsets, as rules read it: `define` blocks blanked, `$(…)` filled (its `:` and spaces are not the rule's). */
+    /**
+     * [joined] at the same offsets, as rules read it: `define` blocks blanked, `$(…)` filled (its `:` and spaces are
+     * not the rule's).
+     */
     private fun flatten(joined: String): String {
         val plain = DEFINE_BLOCK.replace(joined) { " ".repeat(it.value.length) }
         val depths = plain
@@ -339,6 +384,8 @@ object Make : Format(
                     else -> depth
                 }
             }
-        return String(CharArray(plain.length) { i -> plain[i].takeIf { it == '\n' || depths[i] + depths[i + 1] == 0 } ?: FILL })
+        return String(CharArray(
+            plain.length,
+        ) { i -> plain[i].takeIf { it == '\n' || depths[i] + depths[i + 1] == 0 } ?: FILL })
     }
 }

@@ -31,8 +31,13 @@ class ScalaSecurityTest : ScalaTestCase() {
     fun `a hierarchy with shared parents is visited once`() {
         val types = (0..<40).joinToString(
             "\n",
-        ) { i -> listOf("A", "B").joinToString("\n") { "trait $it$i extends A${i + 1} with B${i + 1}" } }
-        val file = myFixture.configureByText("a.scala", "$types\ndef f(a: A0) = a.missing")
+        ) { i -> listOf("A", "B").joinToString(
+            "\n",
+        ) { "trait $it$i extends A${i + 1} with B${i + 1}" } }
+        val file = myFixture.configureByText(
+            "a.scala",
+            "$types\ndef f(a: A0) = a.missing",
+        )
         assertNotEmpty(LiteCorpus.targets("a.scala", file))
     }
 
@@ -57,7 +62,10 @@ class ScalaSecurityTest : ScalaTestCase() {
                 .count { it.elementType == ScalaElementTypes.IF }
             "$ifs ifs, errors $errors"
         }
-        assertEquals(texts.mapValues { "301 ifs, errors []" }, found)
+        assertEquals(
+            texts.mapValues { "301 ifs, errors []" },
+            found,
+        )
     }
 
     /** The parser recurses once per level: 2 000 nested parentheses or links of a chain must not overflow the stack. */
@@ -71,8 +79,8 @@ class ScalaSecurityTest : ScalaTestCase() {
     }
 
     /**
-     * The limit of levels keeps a margin. Before the JIT, each level of parentheses takes about 2 KB of stack. 500 levels took the 1 MB of
-     * the UI thread. A small stack makes each run the same.
+     * The limit of levels keeps a margin. Before the JIT, each level of parentheses takes about 2 KB of stack. 500
+     * levels took the 1 MB of the UI thread. A small stack makes each run the same.
      */
     @Test
     fun `deep nesting parses on a small stack`() {
@@ -92,26 +100,46 @@ class ScalaSecurityTest : ScalaTestCase() {
             thread.join()
             error?.javaClass?.simpleName
         }
-        assertEquals(emptyMap<String, String>(), errors.filterValues { it != null })
+        assertEquals(
+            emptyMap<String, String>(),
+            errors.filterValues { it != null },
+        )
     }
 
     @Test
     fun `long chains parse in linear time`() {
         listOf(" + b", ".b", "(b)", "[b]", " match { }").forEach { link ->
-            LinearTime(32_000, from = 2_000) { "val a = b" + link.repeat(it) }.check(::parseTime)
+            LinearTime(
+                32_000,
+                from = 2_000,
+            ) { "val a = b" + link.repeat(it) }.check(::parseTime)
         }
-        LinearTime(32_000, from = 2_000) { "import a" + ".a".repeat(it) }.check(::parseTime)
+        LinearTime(
+            32_000,
+            from = 2_000,
+        ) { "import a" + ".a".repeat(it) }.check(::parseTime)
         listOf(" :: c", ".c").forEach { link ->
-            LinearTime(32_000, from = 2_000) { "val a = b match { case c" + link.repeat(it) }.check(::parseTime)
+            LinearTime(
+                32_000,
+                from = 2_000,
+            ) { "val a = b match { case c" + link.repeat(it) }.check(::parseTime)
         }
     }
 
     @Test
     fun `long lists parse in linear time`() {
-        listOf("a; ", "if (a) b; ", "for (a <- b) c; ", "a, ", "a\n", "{ ", "(a) => ").forEach { item ->
-            LinearTime(8_000, from = 2_000) { item.repeat(it) }.check(::parseTime)
-        }
+        listOf(
+            "a; ",
+            "if (a) b; ",
+            "for (a <- b) c; ",
+            "a, ",
+            "a\n",
+            "{ ",
+            "(a) => ",
+        ).forEach { item -> LinearTime(8_000, from = 2_000) { item.repeat(it) }.check(::parseTime) }
     }
 
-    private fun parseTime(code: String): Long = parseTime(project, ScalaLanguage, "a.scala", code)
+    private fun parseTime(code: String): Long {
+        return parseTime(project, ScalaLanguage, "a.scala", code)
+    }
 }

@@ -7,8 +7,12 @@ value class CppTypeName(
 ) {
     companion object {
         /** The type behind the type of a property, which can be a pointer: `QQuickItem*`. */
-        fun ofProperty(type: String) = CppTypeName(type.removeSuffix("*"))
+        fun ofProperty(type: String): CppTypeName {
+            return CppTypeName(type.removeSuffix("*"))
+        }
     }
 
-    override fun toString() = value
+    override fun toString(): String {
+        return value
+    }
 }

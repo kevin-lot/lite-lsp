@@ -32,9 +32,11 @@ object GroovyTokens {
     private val PRIMITIVES = "boolean byte char double float int long short void".split(' ')
 
     private val RESERVED = (
-        "abstract assert break case catch class const continue def default do else enum extends false final finally for goto if "
+        "abstract assert break case catch class const continue def default do else enum extends false final finally "
+        + "for goto if "
         + "implements "
-        + "import instanceof interface native new non-sealed null package private protected public return static strictfp super switch "
+        + "import instanceof interface native new non-sealed null package private protected public return static "
+        + "strictfp super switch "
         + "synchronized this threadsafe throw throws transient true try volatile while"
     )
         .split(' ')
@@ -43,7 +45,8 @@ object GroovyTokens {
 
     /** `<<` and `>>` are two tokens: `>>` also closes the types of `List<List<A>>`. */
     val OPERATORS: Map<String, GroovyTokenType> = (
-        "! !== != !in !instanceof % %= & && &= ( ) * ** **= *. *= + ++ += , - -- -= -> . .& .. ... ..< / /= : :: ; < <.. <..< <<= <= "
+        "! !== != !in !instanceof % %= & && &= ( ) * ** **= *. *= + ++ += , - -- -= -> . .& .. ... ..< / /= : :: ; "
+        + "< <.. <..< <<= <= "
         + "<=> "
         + "= == === ==> ==~ =~ > >= >>= >>>= ? ?. ?: ?= ??. @ [ ] ^ ^= { | |= || } ~"
     )
@@ -69,11 +72,21 @@ object GroovyTokens {
     val SEMI = op(";")
     val STAR = op("*")
 
-    val COMMENTS = TokenSet.create(BLOCK_COMMENT, DOC_COMMENT, LINE_COMMENT, SHEBANG)
+    val COMMENTS = TokenSet.create(
+        BLOCK_COMMENT,
+        DOC_COMMENT,
+        LINE_COMMENT,
+        SHEBANG,
+    )
     val CONTEXTUAL_SET = TokenSet.create(*CONTEXTUAL.map(::kw).toTypedArray())
     val KEYWORD_SET = TokenSet.create(*KEYWORDS.values.toTypedArray())
     val PRIMITIVE_SET = TokenSet.create(*PRIMITIVES.map(::kw).toTypedArray())
-    val STRINGS = TokenSet.create(GSTRING_BEGIN, GSTRING_END, GSTRING_TEXT, STRING)
+    val STRINGS = TokenSet.create(
+        GSTRING_BEGIN,
+        GSTRING_END,
+        GSTRING_TEXT,
+        STRING,
+    )
     val WHITESPACES = TokenSet.create(LINE_JOIN, WHITE_SPACE)
 
     /** The name of a variable, a type or a parameter. */
@@ -109,7 +122,11 @@ object GroovyTokens {
         ),
     )
 
-    fun kw(word: String): GroovyTokenType = KEYWORDS.getValue(word)
+    fun kw(word: String): GroovyTokenType {
+        return KEYWORDS.getValue(word)
+    }
 
-    fun op(text: String): GroovyTokenType = OPERATORS.getValue(text)
+    fun op(text: String): GroovyTokenType {
+        return OPERATORS.getValue(text)
+    }
 }

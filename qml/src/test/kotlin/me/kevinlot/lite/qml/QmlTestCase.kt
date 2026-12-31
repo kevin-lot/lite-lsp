@@ -24,11 +24,17 @@ abstract class QmlTestCase : BasePlatformTestCase() {
         """
         .trimIndent()
 
-    protected val hasQt
-        get() = QmlEnvironment.importPaths.any { it.findChild("builtins.qmltypes") != null }
+    protected val hasQt: Boolean
+        get() {
+            return QmlEnvironment
+                .importPaths
+                .any { it.findChild("builtins.qmltypes") != null }
+        }
 
-    protected val resolve
-        get() = MarkedResolve(myFixture, parses = true)
+    protected val resolve: MarkedResolve
+        get() {
+            return MarkedResolve(myFixture, parses = true)
+        }
 
     override fun setUp() {
         super.setUp()
@@ -37,7 +43,9 @@ abstract class QmlTestCase : BasePlatformTestCase() {
             .forEach { VfsRootAccess.allowRootAccess(testRootDisposable, it.path) }
     }
 
-    protected fun check(vararg files: TestFile) = resolve.check(*files)
+    protected fun check(vararg files: TestFile) {
+        resolve.check(*files)
+    }
 
     /** A module described by a type description, `<def>` put before [target] (once in it). */
     protected fun described(
@@ -46,10 +54,18 @@ abstract class QmlTestCase : BasePlatformTestCase() {
         target: String,
     ): Array<TestFile> {
         val text = description.trimIndent()
-        require(text.split(target).size == 2) { "$target: not once in the description" }
+        require(
+            text.split(target).size == 2,
+        ) { "$target: not once in the description" }
         return arrayOf(
-            TestFile("$module/qmldir", "module $module\ntypeinfo plugins.qmltypes"),
-            TestFile("$module/plugins.qmltypes", text.replace(target, "<def>$target")),
+            TestFile(
+                "$module/qmldir",
+                "module $module\ntypeinfo plugins.qmltypes",
+            ),
+            TestFile(
+                "$module/plugins.qmltypes",
+                text.replace(target, "<def>$target"),
+            ),
         )
     }
 
@@ -60,5 +76,7 @@ abstract class QmlTestCase : BasePlatformTestCase() {
         myFixture.parses(name, code)
     }
 
-    protected fun unresolved(vararg files: TestFile) = resolve.none(*files)
+    protected fun unresolved(vararg files: TestFile) {
+        resolve.none(*files)
+    }
 }

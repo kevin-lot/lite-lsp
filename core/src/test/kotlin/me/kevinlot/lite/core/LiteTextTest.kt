@@ -29,25 +29,47 @@ class LiteTextTest {
     @Test
     fun `a folder is no text`() {
         val folder = temporary.newFolder("folder")
-        assertEquals(Outcome.Err(LiteFailure.NoRegularFile(FilePath(folder.path))), LiteFiles.readText(folder))
+        assertEquals(
+            Outcome.Err(LiteFailure.NoRegularFile(
+                FilePath(folder.path),
+            )),
+            LiteFiles.readText(folder),
+        )
     }
 
     @Test
     fun `a wrong address`() {
-        assertEquals(Outcome.Ok(URI("https://a.b/c")), LiteText.uri("https://a.b/c"))
-        assertEquals(Outcome.Err(LiteFailure.ParseUri("a b")), LiteText.uri("a b"))
+        assertEquals(
+            Outcome.Ok(URI("https://a.b/c")),
+            LiteText.uri("https://a.b/c"),
+        )
+        assertEquals(
+            Outcome.Err(LiteFailure.ParseUri("a b")),
+            LiteText.uri("a b"),
+        )
     }
 
     @Test
     fun `a wrong escape`() {
-        assertEquals(Outcome.Ok("a b+c"), LiteText.decode("a%20b+c"))
-        assertEquals(Outcome.Err(LiteFailure.Decode("100%")), LiteText.decode("100%"))
+        assertEquals(
+            Outcome.Ok("a b+c"),
+            LiteText.decode("a%20b+c"),
+        )
+        assertEquals(
+            Outcome.Err(LiteFailure.Decode("100%")),
+            LiteText.decode("100%"),
+        )
     }
 
     @Test
     fun `json that is broken or no object`() {
         assertTrue(LiteText.json("{\"a\": [1, 2]}") is Outcome.Ok)
         assertTrue(LiteText.json("// a\n{\"a\": 1 /* b */}\n// c") is Outcome.Ok)
-        listOf("", "[1]", "{\"a\": ", "[".repeat(100_000)).forEach { assertTrue(LiteText.json(it) is Outcome.Err) }
+        listOf(
+            "",
+            "[1]",
+            "{\"a\": ",
+            "[".repeat(100_000),
+        ).forEach { assertTrue(LiteText.json(it) is Outcome.Err) }
     }
 }

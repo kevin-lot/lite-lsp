@@ -18,7 +18,9 @@ class RsFindUsagesProvider : LiteFindUsagesProvider(
     T.COMMENTS,
     T.STRINGS,
 ) {
-    override fun isDeclaration(element: PsiElement): Boolean = element is RsNamedElement
+    override fun isDeclaration(element: PsiElement): Boolean {
+        return element is RsNamedElement
+    }
 
     override fun kindOf(element: PsiElement): String {
         return when (element.elementType) {

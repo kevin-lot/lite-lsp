@@ -28,8 +28,8 @@ import me.kevinlot.lite.kotlin.resolve.KtProjectScope
 import org.jetbrains.annotations.TestOnly
 
 /**
- * The libraries of a Gradle build without the Gradle plugin: the coordinates of the build script and of its version catalog, as jars of
- * the Gradle cache. Nothing is downloaded, and no sibling project is read.
+ * The libraries of a Gradle build without the Gradle plugin: the coordinates of the build script and of its version
+ * catalog, as jars of the Gradle cache. Nothing is downloaded, and no sibling project is read.
  */
 @Service(Service.Level.PROJECT)
 class GradleProjects(
@@ -48,23 +48,39 @@ class GradleProjects(
         private val KOTLIN_MODULE = Regex("""kotlin\(\s*"([\w-]+)"\s*\)""")
         private val KOTLIN_PLUGIN = Regex("""(?:kotlin\(\s*"jvm"\s*\)|id\(\s*"org\.jetbrains\.kotlin\.jvm"\s*\))\s*version\s*"([^"]+)"""")
 
-        private val GRADLE_HOME = File(System.getenv("GRADLE_USER_HOME") ?: (System.getProperty("user.home") + "/.gradle"))
+        private val GRADLE_HOME = File(System.getenv("GRADLE_USER_HOME") ?: (
+            System.getProperty("user.home")
+            + "/.gradle"
+        ))
 
-        private val POM_DEP = Regex("""<dependency>(.*?)</dependency>""", RegexOption.DOT_MATCHES_ALL)
+        private val POM_DEP = Regex(
+            """<dependency>(.*?)</dependency>""",
+            RegexOption.DOT_MATCHES_ALL,
+        )
 
-        private val POM_TAGS = listOf("artifactId", "groupId", "optional", "scope", "version")
+        private val POM_TAGS = listOf(
+            "artifactId",
+            "groupId",
+            "optional",
+            "scope",
+            "version",
+        )
             .associateWith { Regex("<$it>\\s*([^<]+?)\\s*</$it>") }
 
         fun cachedJar(
             c: Coordinates,
             gradleHome: File = GRADLE_HOME,
-        ): File? = cachedFile(c, "jar", gradleHome)
+        ): File? {
+            return cachedFile(c, "jar", gradleHome)
+        }
 
-        fun getInstance(project: Project): GradleProjects = project.service()
+        fun getInstance(project: Project): GradleProjects {
+            return project.service()
+        }
 
         /**
-         * Jars of a build: declared coordinates (+ POM dependencies) found in the Gradle cache. Without a script, or when no Kotlin version
-         * is declared, the newest cached Kotlin stdlib is used.
+         * Jars of a build: declared coordinates (+ POM dependencies) found in the Gradle cache. Without a script, or
+         * when no Kotlin version is declared, the newest cached Kotlin stdlib is used.
          */
         fun jarsFor(
             script: File?,
@@ -87,14 +103,20 @@ class GradleProjects(
                 .distinct()
         }
 
-        /** `files-2.1/<group>/<artifact>/<version>/<hash>/<artifact>-<version>.<ext>`; multiplatform libs publish `<artifact>-jvm`. */
+        /**
+         * `files-2.1/<group>/<artifact>/<version>/<hash>/<artifact>-<version>.<ext>`; multiplatform libs publish
+         * `<artifact>-jvm`.
+         */
         private fun cachedFile(
             c: Coordinates,
             ext: String,
             gradleHome: File = GRADLE_HOME,
         ): File? {
             for (artifact in listOf(c.artifact.value, "${c.artifact}-jvm")) {
-                val dir = File(gradleHome, "caches/modules-2/files-2.1/${c.group}/$artifact/${c.version}")
+                val dir = File(
+                    gradleHome,
+                    "caches/modules-2/files-2.1/${c.group}/$artifact/${c.version}",
+                )
                 dir
                     .listFiles()
                     ?.flatMap { it.listFiles()?.toList().orEmpty() }
@@ -115,7 +137,11 @@ class GradleProjects(
         private fun declaredCoordinates(script: String): List<Coordinates> {
             val out = COORDINATE
                 .findAll(script)
-                .mapNotNull { Coordinates.parseOrNull(it.groupValues[1], it.groupValues[2], it.groupValues[3]) }
+                .mapNotNull { Coordinates.parseOrNull(
+                    it.groupValues[1],
+                    it.groupValues[2],
+                    it.groupValues[3],
+                ) }
                 .toMutableList()
             KOTLIN_PLUGIN
                 .find(script)
@@ -127,15 +153,24 @@ class GradleProjects(
                         .findAll(script)
                         .map { it.groupValues[1] }
                         .filter { it != "jvm" }
-                        .forEach { out += Coordinates(KOTLIN_GROUP, MavenArtifact("kotlin-$it"), v) }
+                        .forEach { out += Coordinates(
+                            KOTLIN_GROUP,
+                            MavenArtifact("kotlin-$it"),
+                            v,
+                        ) }
                 }
             return out
         }
 
-        private fun jarUrl(jar: File) = VfsUrl("jar://${jar.path}!/")
+        private fun jarUrl(jar: File): VfsUrl {
+            return VfsUrl("jar://${jar.path}!/")
+        }
 
         private fun newestStdlib(gradleHome: File): Coordinates? {
-            val dir = File(gradleHome, "caches/modules-2/files-2.1/$KOTLIN_GROUP/$KOTLIN_STDLIB")
+            val dir = File(
+                gradleHome,
+                "caches/modules-2/files-2.1/$KOTLIN_GROUP/$KOTLIN_STDLIB",
+            )
             val numbers = dir
                 .listFiles()
                 .orEmpty()
@@ -144,9 +179,19 @@ class GradleProjects(
             fun part(
                 version: String,
                 i: Int,
-            ) = numbers.getValue(version).getOrElse(i) { 0 }
+            ): Int {
+                return numbers
+                    .getValue(version)
+                    .getOrElse(i) { 0 }
+            }
             // At equal numbers, `2.1.0` is newer than its previews `2.1.0-RC2` and `2.1.0-Beta1`
-            val byVersion = compareBy<String>({ part(it, 0) }, { part(it, 1) }, { part(it, 2) }, { '-' !in it }, { it })
+            val byVersion = compareBy<String>(
+                { part(it, 0) },
+                { part(it, 1) },
+                { part(it, 2) },
+                { '-' !in it },
+                { it },
+            )
             val newest = numbers
                 .keys
                 .maxWithOrNull(byVersion)
@@ -158,7 +203,13 @@ class GradleProjects(
         private fun tag(
             xml: String,
             name: String,
-        ) = POM_TAGS.getValue(name).find(xml)?.groupValues?.get(1)
+        ): String? {
+            return POM_TAGS
+                .getValue(name)
+                .find(xml)
+                ?.groupValues
+                ?.get(1)
+        }
 
         /** The text of [file]. A build without a catalog, or a POM that cannot be read, declares nothing. */
         private fun textOf(file: File): String? {
@@ -209,7 +260,9 @@ class GradleProjects(
     var jarUrls: List<VfsUrl> = emptyList()
         private set
 
-    /** The build script of [file]. Without one (loose sources), the root of its project: it still gets a Kotlin stdlib. */
+    /**
+     * The build script of [file]. Without one (loose sources), the root of its project: it still gets a Kotlin stdlib.
+     */
     override fun keyOf(file: VirtualFile): EnvironmentKey? {
         if (file.extension != "kt" && file.extension != "kts") return null
         owningBuildScript(file)?.let { return EnvironmentKey(it.path) }
@@ -219,7 +272,11 @@ class GradleProjects(
     }
 
     override fun libraries(find: (VfsUrl) -> VirtualFile?): List<LiteLibrary> {
-        val library = LiteLibrary.of("Gradle dependencies", binaries = jarUrls.mapNotNull(find), sources = emptyList())
+        val library = LiteLibrary.of(
+            "Gradle dependencies",
+            binaries = jarUrls.mapNotNull(find),
+            sources = emptyList(),
+        )
         return listOfNotNull(library)
     }
 

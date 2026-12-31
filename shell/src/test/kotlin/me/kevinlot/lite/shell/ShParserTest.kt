@@ -10,7 +10,9 @@ import org.junit.runners.JUnit4
 @RunWith(JUnit4::class)
 class ShParserTest : ShTestCase() {
     @Test
-    fun `a dollar string in an expansion pattern`() = parses("local s=\${1//\$'\\e'\\[+([0-9;])m/}\ns=\${s//\$'\\xef'/}\n")
+    fun `a dollar string in an expansion pattern`() {
+        parses("local s=\${1//\$'\\e'\\[+([0-9;])m/}\ns=\${s//\$'\\xef'/}\n")
+    }
 
     /** The editor re-lexes from the nearest token whose state is 0: the tokens must come out the same. */
     @Test
@@ -20,27 +22,66 @@ class ShParserTest : ShTestCase() {
 
     @Test
     fun `a pattern is one word`() {
-        parses("[[ \$x = [nN0]* && \$y =~ ^([a-z]+)[(]$ ]]\nfor f in [0-9]* {a,b}; do rm a[1]; done\nshopt -s x; ls !(*.o) +([0-9])\n")
+        parses(
+            "[[ \$x = [nN0]* && \$y =~ ^([a-z]+)[(]$ ]]\nfor f in [0-9]* {a,b}; do rm a[1]; done\nshopt -s x; ls "
+            + "!(*.o) +([0-9])\n",
+        )
     }
 
     @Test
-    fun `a word may hold any non-ASCII character`() = parses("icon=🚨\n(( n < 90 )) && icon=🔥\necho \"\$icon\" é\n")
+    fun `a word may hold any non-ASCII character`() {
+        parses("icon=🚨\n(( n < 90 )) && icon=🔥\necho \"\$icon\" é\n")
+    }
 
     /** Each line is an error, and hides nothing of the next command. */
     @Test
     fun `an error stays in its command`() {
-        listOf("if a; b; fi", "for ; do a; done", "f() ;", "a | ;", "a >", "[ a", "case x a) b;; esac", "a)", "fi", "}").forEach { code ->
+        listOf(
+            "if a; b; fi",
+            "for ; do a; done",
+            "f() ;",
+            "a | ;",
+            "a >",
+            "[ a",
+            "case x a) b;; esac",
+            "a)",
+            "fi",
+            "}",
+        ).forEach { code ->
             val file = myFixture.configureByText("a.sh", "$code\nlast() { :; }\n")
             assertTrue(code, PsiTreeUtil.hasErrorElements(file))
-            assertEquals(code, "last", PsiTreeUtil.findChildrenOfType(file, ShFunction::class.java).lastOrNull()?.name)
+            assertEquals(
+                code,
+                "last",
+                PsiTreeUtil.findChildrenOfType(file, ShFunction::class.java).lastOrNull()?.name,
+            )
         }
     }
 
     @Test
     fun `deep brackets do not overflow the stack`() {
-        listOf("$(", "\"$(", "{ ", "( ", "((", "[[ ", "\${a:-", "if ", "a() ", "case a in b) ", "x=(", "$[", "<(", "time ").forEach { open ->
+        listOf(
+            "$(",
+            "\"$(",
+            "{ ",
+            "( ",
+            "((",
+            "[[ ",
+            "\${a:-",
+            "if ",
+            "a() ",
+            "case a in b) ",
+            "x=(",
+            "$[",
+            "<(",
+            "time ",
+        ).forEach { open ->
             val file = myFixture.configureByText("a.sh", open.repeat(5_000))
-            assertEquals(open, 5_000 * open.length, file.textLength)
+            assertEquals(
+                open,
+                5_000 * open.length,
+                file.textLength,
+            )
         }
     }
 
@@ -50,7 +91,9 @@ class ShParserTest : ShTestCase() {
     }
 
     @Test
-    fun `keywords on their own lines`() = parses("case x\n  in\n  a) b;;\nesac\nfor f\nin a b\ndo c\ndone\nfor f do g; done\n")
+    fun `keywords on their own lines`() {
+        parses("case x\n  in\n  a) b;;\nesac\nfor f\nin a b\ndo c\ndone\nfor f do g; done\n")
+    }
 
     @Test
     fun `parses shell`() {

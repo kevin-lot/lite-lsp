@@ -39,14 +39,25 @@ class MdHighlightingTest : MdTestCase() {
                     }}"
                     }
             }
-        assertEquals(listOf("**strong**:BOLD", "*em*:ITALIC", "~~gone~~:STRUCK"), styles)
+        assertEquals(
+            listOf(
+                "**strong**:BOLD",
+                "*em*:ITALIC",
+                "~~gone~~:STRUCK",
+            ),
+            styles,
+        )
     }
 
     @Test
     fun `headers and link texts are colored`() {
         assertEquals(
             "# Title:HEADER the:LINK_TEXT guide:LINK_TEXT",
-            myFixture.annotated("a.md", "# Title\nSee [the guide](docs/guide.md).\n", "MD_"),
+            myFixture.annotated(
+                "a.md",
+                "# Title\nSee [the guide](docs/guide.md).\n",
+                "MD_",
+            ),
         )
     }
 
@@ -61,14 +72,19 @@ class MdHighlightingTest : MdTestCase() {
     @Test
     fun `tokens are colored`() {
         assertEquals(
-            "---\ntitle: x\n---:FRONT_MATTER #:HEADER -:MARKER [ ]:MARKER *:MARKER *:MARKER `code`:CODE docs/a.md:LINK_DEST <br>:HTML "
-            + "<!-- note -->:COMMENT >:MARKER ```:FENCE kotlin:FENCE val a = 1\n:CODE ```:FENCE ref:LABEL https://example.com:LINK_DEST",
+            "---\ntitle: x\n---:FRONT_MATTER #:HEADER -:MARKER [ ]:MARKER *:MARKER *:MARKER `code`:CODE "
+            + "docs/a.md:LINK_DEST <br>:HTML "
+            + "<!-- note -->:COMMENT >:MARKER ```:FENCE kotlin:FENCE val a = 1\n:CODE ```:FENCE ref:LABEL "
+            + "https://example.com:LINK_DEST",
             lexed(
-                "---\ntitle: x\n---\n# Title\n- [ ] *a* `code` [text](docs/a.md) <br> <!-- note -->\n> quote\n```kotlin\nval a = 1\n"
+                "---\ntitle: x\n---\n# Title\n- [ ] *a* `code` [text](docs/a.md) <br> <!-- note -->\n> quote\n"
+                + "```kotlin\nval a = 1\n"
                 + "```\n[ref]: https://example.com\n",
             ),
         )
     }
 
-    private fun lexed(code: String) = lexed(MdSyntaxHighlighter(), code, "MD_")
+    private fun lexed(code: String): String {
+        return lexed(MdSyntaxHighlighter(), code, "MD_")
+    }
 }

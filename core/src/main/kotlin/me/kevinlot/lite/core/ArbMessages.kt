@@ -19,12 +19,20 @@ class ArbMessages(
         get() {
             return keys
                 .filter { it.text.startsWith("@") }
-                .map { TextSpan(TextRange(it.range.startOffset + 1, it.range.endOffset), it.text.drop(1)) }
+                .map { TextSpan(
+                    TextRange(
+                        it.range.startOffset + 1,
+                        it.range.endOffset,
+                    ),
+                    it.text.drop(1),
+                ) }
                 .filter { it.text.isNotEmpty() }
         }
 
     val messages: List<TextSpan>
-        get() = keys.filter { !it.text.startsWith("@") }
+        get() {
+            return keys.filter { !it.text.startsWith("@") }
+        }
 
     private fun topLevel(text: CharSequence): List<TextSpan> {
         val tokens = TOKEN
@@ -45,6 +53,9 @@ class ArbMessages(
             .zip(depths)
             .filter { (token, depth) -> depth == 1 && token.groups[2] != null }
             .mapNotNull { (token, _) -> token.groups[1] }
-            .map { TextSpan(TextRange(it.range.first, it.range.last + 1), it.value) }
+            .map { TextSpan(
+                TextRange(it.range.first, it.range.last + 1),
+                it.value,
+            ) }
     }
 }

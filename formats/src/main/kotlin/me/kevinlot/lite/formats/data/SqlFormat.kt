@@ -17,10 +17,19 @@ object Sql : Format(
     override val rules = listOf(
         Rule("""--[^\n]*""", Cat.COMMENT),
         Rule(R.BLOCK, Cat.COMMENT),
-        Rule("""'[^']*+(?:''[^']*+)*+'?""", Cat.STRING),
-        Rule("""\$(\w*)\$[\s\S]*?\$\1\$""", Cat.STRING), // PostgreSQL $$ … $$
+        Rule(
+            """'[^']*+(?:''[^']*+)*+'?""",
+            Cat.STRING,
+        ),
+        Rule(
+            """\$(\w*)\$[\s\S]*?\$\1\$""",
+            Cat.STRING,
+        ), // PostgreSQL $$ … $$
         // `[…]` stops at the next `[`: else each offset of `[[[…` reads the line
-        Rule(""""[^"\n]*"|`[^`\n]*`|\[[^\[\]\n]*]""", Cat.KEY),
+        Rule(
+            """"[^"\n]*"|`[^`\n]*`|\[[^\[\]\n]*]""",
+            Cat.KEY,
+        ),
         Rule(
             """(?i)\b(?:select|from|where|and|or|not|insert|into|values|update|set|delete|create|alter|drop|table|view|index|"""
             + """unique|primary|foreign|key"""
@@ -41,7 +50,10 @@ object Sql : Format(
             + """|uuid|bool|boolean|date|time|timestamp|timestamptz|json|jsonb|bytea|blob|clob|money|inet|array)\b""",
             Cat.TYPE,
         ),
-        Rule("""[A-Za-z_]\w*(?=\s*\()""", Cat.FUNCTION),
+        Rule(
+            """[A-Za-z_]\w*(?=\s*\()""",
+            Cat.FUNCTION,
+        ),
         Rule(""":\w+|\$\d+|\?|@\w+""", Cat.VARIABLE),
         Rule(R.NUMBER, Cat.NUMBER),
     )

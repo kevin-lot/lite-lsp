@@ -50,18 +50,26 @@ class PyNameReference(
     element,
     { element.nameElement },
 ) {
-    override fun resolveTargets(): List<PsiElement> = PyResolver.resolve(element)
+    override fun resolveTargets(): List<PsiElement> {
+        return PyResolver.resolve(element)
+    }
 
     /** A module has the name of its file. */
     override fun written(
         nameToken: PsiElement,
         newName: String,
-    ): String = newName.substringBefore('.')
+    ): String {
+        return newName.substringBefore('.')
+    }
 }
 
 /** Interpreter libraries are read-only for the session; the environment tracker invalidates them. */
 object PyLibraryOracle : LibraryOracle {
-    override fun tracker(e: PsiElement): ModificationTracker = PyEnvironments.getInstance(e.project).modificationTracker
+    override fun tracker(e: PsiElement): ModificationTracker {
+        return PyEnvironments
+            .getInstance(e.project)
+            .modificationTracker
+    }
 }
 
 object PyResolver {
@@ -71,8 +79,18 @@ object PyResolver {
     private val TYPE = Key.create<CachedValue<PyTy>>("lite.py.type")
     private val IMPORT_ROOTS = Key.create<CachedValue<List<VirtualFile>>>("lite.py.importRoots")
     private val SELF_ATTRIBUTES = Key.create<CachedValue<Map<String, PyTarget>>>("lite.py.selfAttributes")
-    private val IMPORT_STATEMENTS = TokenSet.create(E.IMPORT_STATEMENT, E.FROM_IMPORT_STATEMENT)
-    private val TYPING_ONE = setOf("Optional", "Final", "ClassVar", "Annotated", "Type", "type")
+    private val IMPORT_STATEMENTS = TokenSet.create(
+        E.IMPORT_STATEMENT,
+        E.FROM_IMPORT_STATEMENT,
+    )
+    private val TYPING_ONE = setOf(
+        "Optional",
+        "Final",
+        "ClassVar",
+        "Annotated",
+        "Type",
+        "type",
+    )
     private val TYPING_COLL = setOf(
         "list",
         "List",
@@ -156,7 +174,8 @@ object PyResolver {
         return cls
             .superClassExpressions
             .flatMap { base ->
-                val ref = (base as? PyReferenceExpr) ?: base.children.firstOrNull { it is PyReferenceExpr } as? PyReferenceExpr
+                val ref = (base as? PyReferenceExpr)
+                    ?: base.children.firstOrNull { it is PyReferenceExpr } as? PyReferenceExpr
                 ref
                     ?.let { resolve(it) }
                     .orEmpty()
@@ -187,7 +206,14 @@ object PyResolver {
 
     fun inferType(e: PsiElement?): PyTy {
         e ?: return PyTy.Unknown
-        return GUARD.run(PyTy.Unknown) { LiteCache.cachedNonRecursive(e, TYPE, PyLibraryOracle, PyTy.Unknown) { infer(e) } }
+        return GUARD.run(
+            PyTy.Unknown,
+        ) { LiteCache.cachedNonRecursive(
+            e,
+            TYPE,
+            PyLibraryOracle,
+            PyTy.Unknown,
+        ) { infer(e) } }
     }
 
     fun lexical(
@@ -243,7 +269,12 @@ object PyResolver {
     fun resolve(ref: PyReferenceExpr): List<PsiElement> {
         return GUARD.run(
             emptyList(),
-        ) { LiteCache.cachedNonRecursive(ref, RESOLVE, PyLibraryOracle, emptyList()) { doResolve(ref).distinct() } }
+        ) { LiteCache.cachedNonRecursive(
+            ref,
+            RESOLVE,
+            PyLibraryOracle,
+            emptyList(),
+        ) { doResolve(ref).distinct() } }
     }
 
     /** `x = Foo()`, `for x in xs`, `with open() as f` (value side of the binding). */
@@ -291,7 +322,12 @@ object PyResolver {
     private fun dirOf(
         path: FilePath,
         hint: VirtualFile?,
-    ): VirtualFile? = hint?.fileSystem?.findFileByPath(path.value) ?: LocalFileSystem.getInstance().findFileByPath(path.value)
+    ): VirtualFile? {
+        return hint
+            ?.fileSystem
+            ?.findFileByPath(path.value)
+            ?: LocalFileSystem.getInstance().findFileByPath(path.value)
+    }
 
     private fun doResolve(ref: PyReferenceExpr): List<PsiElement> {
         val name = ref.referencedName ?: return emptyList()
@@ -311,7 +347,8 @@ object PyResolver {
             ?.let { f -> PyScopes.named(f, name).flatMap { follow(it, visiting) } }
             .orEmpty()
         if (bound.isNotEmpty()) return bound
-        val dir = module as? PsiDirectory ?: (module as? PyFile)?.takeIf { it.name == "__init__.py" }?.containingDirectory
+        val dir = module as? PsiDirectory
+            ?: (module as? PyFile)?.takeIf { it.name == "__init__.py" }?.containingDirectory
         dir?.let { d ->
             d
                 .findFile("$name.py")
@@ -376,7 +413,9 @@ object PyResolver {
 
     /** `import a.b`, `from a.b import c`, `from . import x`: resolved as module paths, never lexically. */
     private fun importPath(ref: PyReferenceExpr): List<PsiElement>? {
-        val stmt = PsiTreeUtil.findFirstParent(ref) { it.node?.elementType in IMPORT_STATEMENTS } ?: return null
+        val stmt = PsiTreeUtil.findFirstParent(
+            ref,
+        ) { it.node?.elementType in IMPORT_STATEMENTS } ?: return null
         val path = ref
             .text
             .replace(SPACES, "")
@@ -394,7 +433,10 @@ object PyResolver {
         return moduleMember(module, path, ref)
     }
 
-    /** Import root directories of [file]: they only move with the directory layout, the content roots or the environment. */
+    /**
+     * Import root directories of [file]: they only move with the directory layout, the content roots or the
+     * environment.
+     */
     private fun importRoots(file: PsiFile): List<VirtualFile> {
         return CachedValuesManager.getCachedValue(
             file,
@@ -406,7 +448,12 @@ object PyResolver {
                 .rootsFor(vf)
                 .mapNotNull { dirOf(it, vf) }
             val rootTracker = ProjectRootModificationTracker.getInstance(file.project)
-            CachedValueProvider.Result.create(roots, VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS, rootTracker, envs.modificationTracker)
+            CachedValueProvider.Result.create(
+                roots,
+                VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS,
+                rootTracker,
+                envs.modificationTracker,
+            )
         }
     }
 
@@ -558,7 +605,9 @@ object PyResolver {
                 when {
                     target.node.elementType != E.NAMED_PARAMETER -> PyTy.Unknown
                     target.annotation != null -> annotationType(target.annotation, target)
-                    isSelf(target) -> PsiTreeUtil.getParentOfType(target, PyClass::class.java)?.let { PyTy.Inst(it) } ?: PyTy.Unknown
+                    isSelf(target) -> PsiTreeUtil.getParentOfType(target, PyClass::class.java)
+                        ?.let { PyTy.Inst(it) }
+                        ?: PyTy.Unknown
                     else -> PyTy.Unknown
                 }
             }
@@ -569,7 +618,10 @@ object PyResolver {
 
 /** Names bound in a scope (module, class body, function), not descending into nested scopes. */
 object PyScopes {
-    private val NESTED = TokenSet.orSet(E.COMPREHENSIONS, TokenSet.create(E.LAMBDA_EXPRESSION))
+    private val NESTED = TokenSet.orSet(
+        E.COMPREHENSIONS,
+        TokenSet.create(E.LAMBDA_EXPRESSION),
+    )
     private val KEY = Key.create<CachedValue<List<PsiElement>>>("lite.py.bindings")
 
     private val INDEX = Key.create<CachedValue<Index>>("lite.py.bindingIndex")
@@ -609,9 +661,15 @@ object PyScopes {
     fun named(
         scope: PsiElement,
         name: String,
-    ): List<PsiElement> = index(scope).byName[name].orEmpty()
+    ): List<PsiElement> {
+        return index(scope)
+            .byName[name]
+            .orEmpty()
+    }
 
-    fun starImports(scope: PsiElement): List<PsiElement> = index(scope).stars
+    fun starImports(scope: PsiElement): List<PsiElement> {
+        return index(scope).stars
+    }
 
     private fun index(scope: PsiElement): Index {
         return LiteCache.cached(

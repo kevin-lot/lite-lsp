@@ -6,8 +6,8 @@ import me.kevinlot.lite.core.LiteLexer
 import me.kevinlot.lite.shell.ShTokens as T
 
 /**
- * Shell lexer (sh, bash, zsh). A word has one token for each part: `a"b$c"` is a word, a quote, a text, a variable and a quote.
- * The editor can restart where a command starts, outside all brackets.
+ * Shell lexer (sh, bash, zsh). A word has one token for each part: `a"b$c"` is a word, a quote, a text, a variable and
+ * a quote. The editor can restart where a command starts, outside all brackets.
  */
 class ShLexer : LiteLexer() {
     private companion object {
@@ -24,15 +24,25 @@ class ShLexer : LiteLexer() {
         val PREFIX_COMMANDS = setOf("coproc", TIME)
         val STARTS_COMMAND = TokenSet.create(T.CASE_END, T.CONNECTOR, T.SEPARATOR)
 
-        fun isBlank(c: Char) = c == ' ' || c == '\t' || c == '\r' || c == '\u000C'
+        fun isBlank(c: Char): Boolean {
+            return c == ' ' || c == '\t' || c == '\r' || c == '\u000C'
+        }
 
-        fun isDigit(c: Char) = c in '0'..'9'
+        fun isDigit(c: Char): Boolean {
+            return c in '0'..'9'
+        }
 
-        fun isNamePart(c: Char) = isNameStart(c) || isDigit(c)
+        fun isNamePart(c: Char): Boolean {
+            return isNameStart(c) || isDigit(c)
+        }
 
-        fun isNameStart(c: Char) = c == '_' || c in 'a'..'z' || c in 'A'..'Z'
+        fun isNameStart(c: Char): Boolean {
+            return c == '_' || c in 'a'..'z' || c in 'A'..'Z'
+        }
 
-        fun isNumber(text: String) = isDigit(text[0]) && NUMBER.matches(text)
+        fun isNumber(text: String): Boolean {
+            return isDigit(text[0]) && NUMBER.matches(text)
+        }
     }
 
     private val frames = ArrayDeque<Frame>()
@@ -50,7 +60,11 @@ class ShLexer : LiteLexer() {
     private var stripsTabs = false
 
     private val mode: Mode?
-        get() = frames.lastOrNull()?.mode
+        get() {
+            return frames
+                .lastOrNull()
+                ?.mode
+        }
 
     override fun next(): IElementType {
         return when {
@@ -87,7 +101,9 @@ class ShLexer : LiteLexer() {
         stripsTabs = false
     }
 
-    override fun stateHere(): Int = if (frames.isEmpty() && heredocs.isEmpty() && command && !glued && step == Step.NONE) 0 else 1
+    override fun stateHere(): Int {
+        return if (frames.isEmpty() && heredocs.isEmpty() && command && !glued && step == Step.NONE) 0 else 1
+    }
 
     /** Whether the word before the position is `time`. */
     private fun afterTime(): Boolean {
@@ -195,7 +211,9 @@ class ShLexer : LiteLexer() {
     }
 
     /** At a blank, or at a `\` that joins two lines. */
-    private fun atBlank() = pos < end && (isBlank(ch()) || (ch() == '\\' && ch(1) == '\n'))
+    private fun atBlank(): Boolean {
+        return pos < end && (isBlank(ch()) || (ch() == '\\' && ch(1) == '\n'))
+    }
 
     private fun backquote(): IElementType {
         pos++
@@ -226,7 +244,9 @@ class ShLexer : LiteLexer() {
     }
 
     /** The length of the character at [i], with the `\` before it. */
-    private fun charLength(i: Int): Int = if (buf[i] == '\\' && i + 1 < end) 2 else 1
+    private fun charLength(i: Int): Int {
+        return if (buf[i] == '\\' && i + 1 < end) 2 else 1
+    }
 
     /** The offset after the `[…]` at [i] of a pattern, or of the character that shows that it is not closed. */
     private fun classEnd(i: Int): Int {
@@ -471,7 +491,11 @@ class ShLexer : LiteLexer() {
         }
         step = Step.NONE
         if (pos == start) return next()
-        heredocs += Heredoc(if (raw) T.HEREDOC_RAW else T.HEREDOC_CONTENT, text.toString(), stripsTabs)
+        heredocs += Heredoc(
+            if (raw) T.HEREDOC_RAW else T.HEREDOC_CONTENT,
+            text.toString(),
+            stripsTabs,
+        )
         return T.HEREDOC_MARKER_START
     }
 
@@ -688,7 +712,13 @@ class ShLexer : LiteLexer() {
         val parent = frames.lastOrNull()
         val inString = parent?.mode == Mode.STRING || (parent?.mode == Mode.PARAMETER && parent.inString)
         val outsideCase = if (mode == Mode.CASE) parent?.outsideCase ?: -1 else frames.size
-        frames += Frame(command, inString, inWord, mode, outsideCase)
+        frames += Frame(
+            command,
+            inString,
+            inWord,
+            mode,
+            outsideCase,
+        )
         step = Step.NONE
         command = mode in COMMANDS
         glued = false
@@ -879,7 +909,9 @@ class ShLexer : LiteLexer() {
         return type
     }
 
-    private fun wordType(text: String): IElementType = if (isNumber(text)) T.NUMBER else T.WORD
+    private fun wordType(text: String): IElementType {
+        return if (isNumber(text)) T.NUMBER else T.WORD
+    }
 
     /** What the lexer reads now, when it is not commands. */
     private enum class Mode {

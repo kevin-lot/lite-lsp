@@ -33,31 +33,52 @@ class LogTarget(
     val line: Int,
     val column: Int,
 ) : FakePsiElement() {
-    override fun canNavigate(): Boolean = true
+    override fun canNavigate(): Boolean {
+        return true
+    }
 
-    override fun equals(other: Any?): Boolean = other is LogTarget && other.file == file && other.line == line && other.column == column
+    override fun equals(other: Any?): Boolean {
+        return other is LogTarget && other.file == file && other.line == line && other.column == column
+    }
 
-    override fun getContainingFile(): PsiFile = file
+    override fun getContainingFile(): PsiFile {
+        return file
+    }
 
-    override fun getName(): String = "${file.name}:$line"
+    override fun getName(): String {
+        return "${file.name}:$line"
+    }
 
-    override fun getParent(): PsiElement = file
+    override fun getParent(): PsiElement {
+        return file
+    }
 
-    override fun getPresentableText(): String = name
+    override fun getPresentableText(): String {
+        return name
+    }
 
-    override fun hashCode(): Int = file.hashCode() * 31 + line
+    override fun hashCode(): Int {
+        return file.hashCode() * 31 + line
+    }
 
-    override fun isValid(): Boolean = file.isValid
+    override fun isValid(): Boolean {
+        return file.isValid
+    }
 
     override fun navigate(requestFocus: Boolean) {
         val target = file.virtualFile ?: return
-        OpenFileDescriptor(file.project, target, line - 1, column - 1).navigate(requestFocus)
+        OpenFileDescriptor(
+            file.project,
+            target,
+            line - 1,
+            column - 1,
+        ).navigate(requestFocus)
     }
 }
 
 /**
- * Log files: each line is one token, colored by the first level it names (`ERROR`, `level=warn`, `[info]`, `error:`). The lines of a stack
- * trace keep the level of the line they follow. Stack frames and `path:line` lead to the source.
+ * Log files: each line is one token, colored by the first level it names (`ERROR`, `level=warn`, `[info]`, `error:`).
+ * The lines of a stack trace keep the level of the line they follow. Stack frames and `path:line` lead to the source.
  */
 object Log : Format(
     FormatId("Log"),
@@ -89,14 +110,22 @@ object Log : Format(
         .toPattern()
 
     override val linker: Linker = LogLinks
-    override val nameCategories = setOf(Cat.LOG_DEBUG, Cat.LOG_ERROR, Cat.LOG_INFO, Cat.LOG_LINE, Cat.LOG_WARNING)
+    override val nameCategories = setOf(
+        Cat.LOG_DEBUG,
+        Cat.LOG_ERROR,
+        Cat.LOG_INFO,
+        Cat.LOG_LINE,
+        Cat.LOG_WARNING,
+    )
     override val rules = emptyList<Rule>()
 
     /** [line] goes on with the event above it: it is indented, or a part of a stack trace. */
     fun continues(
         line: CharSequence,
         indented: Boolean,
-    ): Boolean = indented || CONTINUATION.containsMatchIn(line)
+    ): Boolean {
+        return indented || CONTINUATION.containsMatchIn(line)
+    }
 
     /** The level the first level word of [line] names, the leftmost one: `INFO … ERROR code` is an `INFO` line. */
     fun level(line: CharSequence): Cat? {
@@ -155,7 +184,9 @@ object Log : Format(
         buffer: CharSequence,
         offset: Int,
     ): Sequence<Line> {
-        return generateSequence(above(buffer, offset)) { above(buffer, it.startOffset) }
+        return generateSequence(
+            above(buffer, offset),
+        ) { above(buffer, it.startOffset) }
             .map { buffer.subSequence(it.startOffset, it.endOffset) }
             .filter { it.isNotBlank() }
             .map { Line(it.trimStart(), it[0].isWhitespace()) }
@@ -168,15 +199,18 @@ object Log : Format(
     )
 }
 
-/** Where a log points to: stack frames of the JVM and of Python, and any `path:line`, `path:line:col` or `path(line,col)`. */
+/**
+ * Where a log points to: stack frames of the JVM and of Python, and any `path:line`, `path:line:col` or
+ * `path(line,col)`.
+ */
 internal object LogLinks : Linker() {
     private const val SEPARATOR = "\n"
 
     // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack
     private val JVM = Regex("""\bat (?:[\w$.@-]*/+)*+([\w$.]+)\.[\w$<>]+\((\w[\w$.-]*\.\w+):(\d+)\)""")
 
-    // The folders are one class then `/`, not a repeated group: java.util.regex takes a stack frame for each turn of a group, and a path of
-    // 5 000 folders overflowed the stack.
+    // The folders are one class then `/`, not a repeated group: java.util.regex takes a stack frame for each turn of a
+    // group, and a path of 5 000 folders overflowed the stack.
     private val PATH =
         Regex("""(?<![\w/.\\-])((?:file://)?(?:[\w@.~+/-]*/)?[\w@+-][\w@.+-]*\.[A-Za-z]\w{0,9})(?::(\d+)(?::(\d+))?|\((\d+),(\d+)\))""")
     private val PYTHON = Regex("""File "([^"\n]+)", line (\d+)""")
@@ -202,7 +236,14 @@ internal object LogLinks : Linker() {
             .findAll(text)
             .map { m ->
                 val file = m.group(1)
-                ref(file.range.first, file.range.last + 1, LinkPath(file.value), m.groupValues[2], "", PackageName.ROOT)
+                ref(
+                    file.range.first,
+                    file.range.last + 1,
+                    LinkPath(file.value),
+                    m.groupValues[2],
+                    "",
+                    PackageName.ROOT,
+                )
             }
         val known = (frames + python).toList()
         val starts = known
@@ -228,19 +269,26 @@ internal object LogLinks : Linker() {
         file: PsiFile,
         ref: Ref,
     ): List<PsiElement> {
-        val (path, line, column, pkg) = ref.keys.first().value.split(SEPARATOR).takeIf { it.size == 4 } ?: return emptyList()
+        val (path, line, column, pkg) = ref.keys.first().value.split(SEPARATOR).takeIf { it.size == 4 }
+            ?: return emptyList()
         val manager = PsiManager.getInstance(file.project)
         return files(file, LinkPath(path), PackageName(pkg))
             .mapNotNull(manager::findFile)
-            .map { LogTarget(it, line.toIntOrNull() ?: 1, column.toIntOrNull() ?: 1) }
+            .map { LogTarget(
+                it,
+                line.toIntOrNull() ?: 1,
+                column.toIntOrNull() ?: 1,
+            ) }
     }
 
     /** A log names no file of its own: nothing to list beside it. */
-    override fun scope(file: PsiFile): List<PsiFile> = listOf(file)
+    override fun scope(file: PsiFile): List<PsiFile> {
+        return listOf(file)
+    }
 
     /**
-     * The files [path] names: as written, from a folder above the log, else the files of the project of that name whose path ends most like
-     * it (a log is often written on another machine). A stack frame of the JVM gives the package for a path.
+     * The files [path] names: as written, from a folder above the log, else the files of the project of that name whose
+     * path ends most like it: a log can come from another machine. A stack frame of the JVM gives the package.
      */
     private fun files(
         file: PsiFile,
@@ -251,7 +299,9 @@ internal object LogLinks : Linker() {
         val relative = written.removePrefix("./")
         if (written.startsWith("/"))
             LocalFileSystem.getInstance().findFileByPath(written)?.let { return listOf(it) }
-        val above = generateSequence(file.originalFile.virtualFile?.parent) { it.parent }
+        val above = generateSequence(
+            file.originalFile.virtualFile?.parent,
+        ) { it.parent }
         if (pkg.isRoot && !written.startsWith("/")) {
             above
                 .firstNotNullOfOrNull { it.findFileByRelativePath(relative) }
@@ -288,7 +338,15 @@ internal object LogLinks : Linker() {
         column: String,
         pkg: PackageName,
     ): Ref {
-        val key = listOf(path.value.removePrefix("file://"), line, column, pkg).joinToString(SEPARATOR)
-        return Ref(TextRange(from, to), listOf(LinkKey(key)))
+        val key = listOf(
+            path.value.removePrefix("file://"),
+            line,
+            column,
+            pkg,
+        ).joinToString(SEPARATOR)
+        return Ref(
+            TextRange(from, to),
+            listOf(LinkKey(key)),
+        )
     }
 }

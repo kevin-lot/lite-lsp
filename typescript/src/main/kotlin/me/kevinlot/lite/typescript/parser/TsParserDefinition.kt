@@ -35,7 +35,13 @@ object TsFileElementType : IFileElementType(
         val jsx = TsFile.hasJsx(psi.containingFile?.name)
         val builder = PsiBuilderFactory
             .getInstance()
-            .createBuilder(psi.project, chameleon, TsLexer(jsx), language, chameleon.chars)
+            .createBuilder(
+                psi.project,
+                chameleon,
+                TsLexer(jsx),
+                language,
+                chameleon.chars,
+            )
         return TsParser(jsx)
             .parse(this, builder)
             .firstChildNode

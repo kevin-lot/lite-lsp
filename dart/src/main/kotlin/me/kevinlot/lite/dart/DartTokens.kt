@@ -25,20 +25,24 @@ object DartTokens {
     val WHITE_SPACE: IElementType = TokenType.WHITE_SPACE
 
     private val RESERVED = (
-        "assert break case catch class const continue default do else enum extends false final finally for if in is new null rethrow "
+        "assert break case catch class const continue default do else enum extends false final finally for if in is "
+        + "new null rethrow "
         + "return super switch this throw true try var void while with"
     )
         .split(' ')
 
     private val SOFT = (
-        "abstract as async augment await base covariant deferred export extension external factory get hide implements import "
-        + "interface late library macro mixin native of on operator part required sealed set show static sync type typedef when yield"
+        "abstract as async augment await base covariant deferred export extension external factory get hide "
+        + "implements import "
+        + "interface late library macro mixin native of on operator part required sealed set show static sync type "
+        + "typedef when yield"
     )
         .split(' ')
 
     /** `>` is always alone: `>=` and `>>` are two tokens, for `List<List<int>>`. */
     val OPERATORS: Map<String, DartTokenType> = (
-        "! != # % %= & && &&= &= ( ) * *= + ++ += , - -- -= . .. ... ...? / /= : ; < << <<= <= = == => > ? ?. ?.. ?? ??= @ [ ] ^ ^= "
+        "! != # % %= & && &&= &= ( ) * *= + ++ += , - -- -= . .. ... ...? / /= : ; < << <<= <= = == => > ? ?. ?.. "
+        + "?? ??= @ [ ] ^ ^= "
         + "{ | |= || ||= } ~ ~/ ~/="
     )
         .split(' ')
@@ -72,7 +76,12 @@ object DartTokens {
     val KEYWORD_SET = TokenSet.create(*KEYWORDS.values.toTypedArray())
     val SOFT_KEYWORD_SET = TokenSet.create(*SOFT_KEYWORDS.values.toTypedArray())
     val STRING_STARTS = TokenSet.create(RAW_STRING, STRING_BEGIN)
-    val STRINGS = TokenSet.create(RAW_STRING, STRING_BEGIN, STRING_END, STRING_TEXT)
+    val STRINGS = TokenSet.create(
+        RAW_STRING,
+        STRING_BEGIN,
+        STRING_END,
+        STRING_TEXT,
+    )
 
     /** The operators that have a color: not the brackets, nor the punctuation. */
     val OPERATOR_SET = TokenSet.andNot(
@@ -101,7 +110,11 @@ object DartTokens {
     )
 
     /** The token of the keyword [word], also of one that is a name for the lexer. */
-    fun kw(word: String): DartTokenType = KEYWORDS[word] ?: SOFT_KEYWORDS.getValue(word)
+    fun kw(word: String): DartTokenType {
+        return KEYWORDS[word] ?: SOFT_KEYWORDS.getValue(word)
+    }
 
-    fun op(text: String): DartTokenType = OPERATORS.getValue(text)
+    fun op(text: String): DartTokenType {
+        return OPERATORS.getValue(text)
+    }
 }

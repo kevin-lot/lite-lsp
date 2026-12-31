@@ -36,7 +36,10 @@ data class TomlKey(
     val range: TextRange,
 )
 
-/** A value with its path: the whole one (table header, dotted key and inline tables) out of the reader, that of the key in a table. */
+/**
+ * A value with its path: the whole one (table header, dotted key and inline tables) out of the reader, that of the key
+ * in a table.
+ */
 class TomlEntry(
     val path: List<TomlKey>,
     val value: TomlValue,

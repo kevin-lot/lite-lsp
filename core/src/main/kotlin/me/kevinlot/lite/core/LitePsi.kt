@@ -7,7 +7,9 @@ import com.intellij.psi.impl.source.tree.LeafElement
 import com.intellij.psi.tree.IElementType
 import com.intellij.util.IncorrectOperationException
 
-fun PsiElement?.isA(type: IElementType): Boolean = this?.node?.elementType == type
+fun PsiElement?.isA(type: IElementType): Boolean {
+    return this?.node?.elementType == type
+}
 
 /** Renames a name token in place: [name] replaces its [range], or all of it. */
 fun PsiElement?.renameLeaf(
@@ -20,8 +22,8 @@ fun PsiElement?.renameLeaf(
 }
 
 /**
- * Renames the file that a token names by its path: only the last segment changes. [range] is the path in the token, or all of it.
- * An [omittedExtension] that the path does not have stays out.
+ * Renames the file that a token names by its path: only the last segment changes. [range] is the path in the token, or
+ * all of it. An [omittedExtension] that the path does not have stays out.
  */
 fun PsiElement?.renamePath(
     fileName: String,
@@ -37,7 +39,13 @@ fun PsiElement?.renamePath(
         ?.takeUnless { oldName.endsWith(it) }
         ?.let { fileName.removeSuffix(it) }
         ?: fileName
-    renameLeaf(newName, TextRange(path.endOffset - oldName.length, path.endOffset))
+    renameLeaf(
+        newName,
+        TextRange(
+            path.endOffset - oldName.length,
+            path.endOffset,
+        ),
+    )
 }
 
 /** This file, then what [included] gives for it and for each file found, the nearest first. Each file comes once. */
@@ -65,4 +73,6 @@ fun firstFound(vararg lookups: () -> List<PsiElement>): List<PsiElement> {
 /** Refuses a rename or a new element. */
 // The platform asks for this exception, and shows its message to the user
 @Suppress("hardening:no_throw")
-fun incorrectOperation(message: String): Nothing = throw IncorrectOperationException(message)
+fun incorrectOperation(message: String): Nothing {
+    throw IncorrectOperationException(message)
+}

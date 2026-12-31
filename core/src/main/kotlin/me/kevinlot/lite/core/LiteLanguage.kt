@@ -23,14 +23,19 @@ import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.TokenSet
 import javax.swing.Icon
 
-/** The color keys of a language. Each key name starts with [prefix] (`SCALA_KEYWORD`): the saved colors of the user use these names. */
+/**
+ * The color keys of a language. Each key name starts with [prefix] (`SCALA_KEYWORD`): the saved colors of the user use
+ * these names.
+ */
 open class LiteColors(
     private val prefix: String,
 ) {
     protected fun key(
         name: String,
         fallback: TextAttributesKey,
-    ): TextAttributesKey = TextAttributesKey.createTextAttributesKey("${prefix}_$name", fallback)
+    ): TextAttributesKey {
+        return TextAttributesKey.createTextAttributesKey("${prefix}_$name", fallback)
+    }
 }
 
 /** The PSI file of a language: its [fileType], and [label] in the PSI tree. */
@@ -43,14 +48,18 @@ open class LiteFile(
     viewProvider,
     language,
 ) {
-    override fun getFileType(): FileType = fileType
+    override fun getFileType(): FileType {
+        return fileType
+    }
 
-    override fun toString(): String = label
+    override fun toString(): String {
+        return label
+    }
 }
 
 /**
- * A file type of a language. [name] is unique in the IDE; [displayName] is null when the name of the language is correct. [icon] is a
- * resource of the module of the subclass. Without it, the text icon: else the name shifts in the tree.
+ * A file type of a language. [name] is unique in the IDE; [displayName] is null when the name of the language is
+ * correct. [icon] is a resource of the module of the subclass, else the text icon: with none, the name shifts.
  */
 open class LiteFileType(
     language: Language,
@@ -66,15 +75,25 @@ open class LiteFileType(
 ) {
     private val loadedIcon: Icon by lazy { icon?.let { IconLoader.getIcon(it, javaClass) } ?: AllIcons.FileTypes.Text }
 
-    override fun getDefaultExtension(): String = extension
+    override fun getDefaultExtension(): String {
+        return extension
+    }
 
-    override fun getDescription(): String = description
+    override fun getDescription(): String {
+        return description
+    }
 
-    override fun getDisplayName(): String = displayName ?: super.getDisplayName()
+    override fun getDisplayName(): String {
+        return displayName ?: super.getDisplayName()
+    }
 
-    override fun getIcon(): Icon = loadedIcon
+    override fun getIcon(): Icon {
+        return loadedIcon
+    }
 
-    override fun getName(): String = name
+    override fun getName(): String {
+        return name
+    }
 }
 
 /** A syntax highlighter factory that gives a new highlighter from [create] for each file. */
@@ -84,7 +103,9 @@ open class LiteHighlighterFactory(
     override fun getSyntaxHighlighter(
         project: Project?,
         virtualFile: VirtualFile?,
-    ): SyntaxHighlighter = create()
+    ): SyntaxHighlighter {
+        return create()
+    }
 }
 
 /** The parser definition of a language, from its parts. The default whitespace is the platform token. */
@@ -98,24 +119,43 @@ open class LiteParserDefinition(
     private val strings: TokenSet = TokenSet.EMPTY,
     private val whitespaces: TokenSet = TokenSet.WHITE_SPACE,
 ) : ParserDefinition {
-    override fun createElement(node: ASTNode): PsiElement = element(node)
+    override fun createElement(node: ASTNode): PsiElement {
+        return element(node)
+    }
 
-    override fun createFile(viewProvider: FileViewProvider): PsiFile = file(viewProvider)
+    override fun createFile(viewProvider: FileViewProvider): PsiFile {
+        return file(viewProvider)
+    }
 
-    override fun createLexer(project: Project?): Lexer = lexer()
+    override fun createLexer(project: Project?): Lexer {
+        return lexer()
+    }
 
-    override fun createParser(project: Project?): PsiParser = parser()
+    override fun createParser(project: Project?): PsiParser {
+        return parser()
+    }
 
-    override fun getCommentTokens(): TokenSet = comments
+    override fun getCommentTokens(): TokenSet {
+        return comments
+    }
 
-    override fun getFileNodeType(): IFileElementType = fileNode
+    override fun getFileNodeType(): IFileElementType {
+        return fileNode
+    }
 
-    override fun getStringLiteralElements(): TokenSet = strings
+    override fun getStringLiteralElements(): TokenSet {
+        return strings
+    }
 
-    override fun getWhitespaceTokens(): TokenSet = whitespaces
+    override fun getWhitespaceTokens(): TokenSet {
+        return whitespaces
+    }
 }
 
-/** In-place rename in the editor: of a [local] element (a scope of one file), and of a [member] (usages in other files too). */
+/**
+ * In-place rename in the editor: of a [local] element (a scope of one file), and of a [member] (usages in other files
+ * too).
+ */
 open class LiteRefactoringSupport(
     private val local: (PsiElement) -> Boolean = { false },
     private val member: (PsiElement) -> Boolean,
@@ -123,10 +163,14 @@ open class LiteRefactoringSupport(
     override fun isInplaceRenameAvailable(
         element: PsiElement,
         context: PsiElement?,
-    ): Boolean = local(element)
+    ): Boolean {
+        return local(element)
+    }
 
     override fun isMemberInplaceRenameAvailable(
         element: PsiElement,
         context: PsiElement?,
-    ): Boolean = member(element)
+    ): Boolean {
+        return member(element)
+    }
 }

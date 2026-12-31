@@ -21,16 +21,28 @@ open class LuaDocComment internal constructor(
 ) {
     /** The class or field declared, or the parameter annotated. */
     val annotatedName: String?
-        get() = annotation.name?.substring(text)
+        get() {
+            return annotation
+                .name
+                ?.substring(text)
+        }
 
     val tag: LuaTag
-        get() = annotation.tag
+        get() {
+            return annotation.tag
+        }
 
     val typeName: String?
-        get() = annotation.type?.substring(text)
+        get() {
+            return annotation
+                .type
+                ?.substring(text)
+        }
 
     internal val nameRange: TextRange?
-        get() = annotation.name
+        get() {
+            return annotation.name
+        }
 
     override fun getReferences(): Array<PsiReference> {
         return annotation
@@ -42,7 +54,9 @@ open class LuaDocComment internal constructor(
     internal fun withText(
         range: TextRange,
         replacement: String,
-    ): PsiElement = replaceWithText(range.replace(text, replacement)).psi
+    ): PsiElement {
+        return replaceWithText(range.replace(text, replacement)).psi
+    }
 }
 
 enum class LuaTag {
@@ -60,7 +74,9 @@ class LuaClassReference(
     element,
     range,
 ) {
-    override fun handleElementRename(newElementName: String): PsiElement = element.withText(rangeInElement, newElementName)
+    override fun handleElementRename(newElementName: String): PsiElement {
+        return element.withText(rangeInElement, newElementName)
+    }
 
     override fun resolveTargets(): List<PsiElement> {
         val declaration = element
@@ -80,18 +96,26 @@ class LuaDocDeclaration internal constructor(
     text,
     annotation,
 ), PsiNamedElement {
-    override fun getName(): String? = annotatedName
+    override fun getName(): String? {
+        return annotatedName
+    }
 
-    override fun getTextOffset(): Int = startOffset + (nameRange?.startOffset ?: 0)
+    override fun getTextOffset(): Int {
+        return startOffset + (nameRange?.startOffset ?: 0)
+    }
 
-    override fun getUseScope(): SearchScope = GlobalSearchScope.projectScope(project)
+    override fun getUseScope(): SearchScope {
+        return GlobalSearchScope.projectScope(project)
+    }
 
-    override fun setName(name: String): PsiElement = nameRange?.let { withText(it, name) } ?: this
+    override fun setName(name: String): PsiElement {
+        return nameRange?.let { withText(it, name) } ?: this
+    }
 }
 
 /**
- * An EmmyLua / LuaLS annotation line: `---@class Name[: Parent]`, `---@field name Type`, `---@param name Type`, `---@type Type`,
- * `---@return Type`. Of a type, only the first class name is kept (`Foo|nil`, `Foo[]` → `Foo`).
+ * An EmmyLua / LuaLS annotation line: `---@class Name[: Parent]`, `---@field name Type`, `---@param name Type`,
+ * `---@type Type`, `---@return Type`. Of a type, only the first class name is kept (`Foo|nil`, `Foo[]` → `Foo`).
  */
 internal class LuaAnnotation(
     val tag: LuaTag,

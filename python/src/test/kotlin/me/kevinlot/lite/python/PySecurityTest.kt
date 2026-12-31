@@ -33,7 +33,10 @@ class PySecurityTest : BasePlatformTestCase() {
             File(root, ".venv/pyvenv.cfg")
                 .apply { parentFile.mkdirs() }
                 .writeText("home = /usr/bin\n")
-            val site = File(root, ".venv/lib/python3.12/site-packages").apply { mkdirs() }
+            val site = File(
+                root,
+                ".venv/lib/python3.12/site-packages",
+            ).apply { mkdirs() }
             val library = LibraryRoot(site.path)
             val envs = PyEnvironments.getInstance(project)
             val key = EnvironmentKey(root.path)
@@ -48,12 +51,22 @@ class PySecurityTest : BasePlatformTestCase() {
             val known = fields.getValue("loaded").get(envs) as MutableMap<EnvironmentKey, PyProjectEnv>
             @Suppress("UNCHECKED_CAST") (fields.getValue("keys").get(envs) as MutableSet<EnvironmentKey>).add(key)
             known[key] = PyProjectEnv(ProjectRoot(root.path), emptyList())
-            val running = runningLoad(fields.getValue("loads").get(envs) as LiteLoads, key)
-            envs.reload(listOf(FilePath("${root.path}/pyproject.toml")))
+            val running = runningLoad(
+                fields.getValue("loads").get(envs) as LiteLoads,
+                key,
+            )
+            envs.reload(listOf(
+                FilePath("${root.path}/pyproject.toml"),
+            ))
             running()
             val deadline = System.currentTimeMillis() + 5_000
-            while (library !in known.getValue(key).libraryRoots && System.currentTimeMillis() < deadline) Thread.sleep(50)
-            assertTrue(known.getValue(key).libraryRoots.toString(), library in known.getValue(key).libraryRoots)
+            while (library !in known.getValue(key).libraryRoots && System.currentTimeMillis() < deadline) {
+                Thread.sleep(50)
+            }
+            assertTrue(
+                known.getValue(key).libraryRoots.toString(),
+                library in known.getValue(key).libraryRoots,
+            )
         } finally {
             root.deleteRecursively()
         }
@@ -80,18 +93,26 @@ class PySecurityTest : BasePlatformTestCase() {
                 .apply { parentFile.mkdirs() }
                 .writeText("home = /nowhere/bin\n")
             val lib = File(root, ".venv/lib/python3.15").apply { mkdirs() }
-            java.nio.file.Files.createSymbolicLink(File(lib, "site-packages").toPath(), outside.toPath())
+            java.nio.file.Files.createSymbolicLink(
+                File(lib, "site-packages").toPath(),
+                outside.toPath(),
+            )
             load(root)
             val roots = PyEnvironments
                 .getInstance(project)
                 .libraryPaths()
-            assertTrue("a library root leads out of the venv: $roots", roots.none { File(it.value).canonicalPath == outside.canonicalPath })
+            assertTrue(
+                "a library root leads out of the venv: $roots",
+                roots.none { File(it.value).canonicalPath == outside.canonicalPath },
+            )
         } finally {
             base.deleteRecursively()
         }
     }
 
-    /** Without a venv, `python3` must not run in the project folder: Python would import the project's `sysconfig.py`. */
+    /**
+     * Without a venv, `python3` must not run in the project folder: Python would import the project's `sysconfig.py`.
+     */
     @Test
     fun `a sysconfig module of the project does not run`() {
         if (PathEnvironmentVariableUtil.findFirst("python3") == null) return
@@ -101,7 +122,10 @@ class PySecurityTest : BasePlatformTestCase() {
             File(root, "pyproject.toml").writeText("[project]\nname = \"p\"\n")
             File(root, "sysconfig.py").writeText("open('${marker.path}', 'w').write('ran')\n")
             load(root)
-            assertFalse("the project's sysconfig.py ran", marker.isFile)
+            assertFalse(
+                "the project's sysconfig.py ran",
+                marker.isFile,
+            )
         } finally {
             root.deleteRecursively()
         }
@@ -110,9 +134,15 @@ class PySecurityTest : BasePlatformTestCase() {
     @Test
     fun `long chains parse in linear time`() {
         listOf(" + b", ".b", "(b)", "[b]").forEach { link ->
-            LinearTime(32_000, from = 2_000) { "a = b" + link.repeat(it) }.check(::parseTime)
+            LinearTime(
+                32_000,
+                from = 2_000,
+            ) { "a = b" + link.repeat(it) }.check(::parseTime)
         }
-        LinearTime(32_000, from = 2_000) { "import a" + ".a".repeat(it) }.check(::parseTime)
+        LinearTime(
+            32_000,
+            from = 2_000,
+        ) { "import a" + ".a".repeat(it) }.check(::parseTime)
     }
 
     /** The standard library of a venv comes from its `pyvenv.cfg`, as `python -m venv` and uv write it. */
@@ -123,8 +153,12 @@ class PySecurityTest : BasePlatformTestCase() {
             val stdlib = File(root, "python/lib/python3.15").apply { mkdirs() }
             File(stdlib, "os.py").writeText("")
             val venv = File(root, ".venv").apply { mkdirs() }
-            File(venv, "pyvenv.cfg").writeText("home = ${root.path}/python/bin\ninclude-system-site-packages = false\nversion = 3.15.2\n")
-            assertEquals(LibraryRoot(stdlib.path), PyEnvironments.venvStdlib(venv))
+            File(venv, "pyvenv.cfg")
+                .writeText("home = ${root.path}/python/bin\ninclude-system-site-packages = false\nversion = 3.15.2\n")
+            assertEquals(
+                LibraryRoot(stdlib.path),
+                PyEnvironments.venvStdlib(venv),
+            )
         } finally {
             root.deleteRecursively()
         }
@@ -146,7 +180,10 @@ class PySecurityTest : BasePlatformTestCase() {
                 setExecutable(true)
             }
             load(root)
-            assertFalse("the project's .venv/bin/python ran", marker.isFile)
+            assertFalse(
+                "the project's .venv/bin/python ran",
+                marker.isFile,
+            )
         } finally {
             root.deleteRecursively()
         }
@@ -157,5 +194,7 @@ class PySecurityTest : BasePlatformTestCase() {
         loadNow(environments, EnvironmentKey(root.path))
     }
 
-    private fun parseTime(code: String): Long = parseTime(project, PyLanguage, "a.py", code)
+    private fun parseTime(code: String): Long {
+        return parseTime(project, PyLanguage, "a.py", code)
+    }
 }

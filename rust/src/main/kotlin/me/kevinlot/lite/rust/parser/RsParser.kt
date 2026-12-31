@@ -9,29 +9,64 @@ import me.kevinlot.lite.rust.parser.RsElementTypes as E
 /** Rust parser, after the Rust reference: the items and the statements. */
 class RsParser : RsExpressionParser() {
     private companion object {
-        val CRATE_PATHS = TokenSet.create(T.kw("crate"), T.kw("self"), T.kw("super"))
+        val CRATE_PATHS = TokenSet.create(
+            T.kw("crate"),
+            T.kw("self"),
+            T.kw("super"),
+        )
 
         /** The keywords that start an item, also in a block. */
         val ITEM_KEYWORDS = TokenSet.create(
-            *listOf("enum", "extern", "fn", "impl", "macro", "mod", "pub", "struct", "trait", "type", "use")
+            *listOf(
+                "enum",
+                "extern",
+                "fn",
+                "impl",
+                "macro",
+                "mod",
+                "pub",
+                "struct",
+                "trait",
+                "type",
+                "use",
+            )
                 .map(T::kw)
                 .toTypedArray(),
         )
 
         /** What follows `const` or `static` in an item: not in a block nor in a closure. */
-        val AFTER_CONSTANT = TokenSet.orSet(ITEM_KEYWORDS, NAMES, TokenSet.create(T.kw("mut"), T.kw("unsafe")))
+        val AFTER_CONSTANT = TokenSet.orSet(
+            ITEM_KEYWORDS,
+            NAMES,
+            TokenSet.create(T.kw("mut"), T.kw("unsafe")),
+        )
 
         /** What follows a soft modifier such as `default` or `async`, else it is a name. */
-        val AFTER_MODIFIER = TokenSet.orSet(ITEM_KEYWORDS, TokenSet.create(T.kw("const"), T.kw("static"), T.kw("unsafe")))
+        val AFTER_MODIFIER = TokenSet.orSet(
+            ITEM_KEYWORDS,
+            TokenSet.create(
+                T.kw("const"),
+                T.kw("static"),
+                T.kw("unsafe"),
+            ),
+        )
         val ONLY_NAME = TokenSet.create(T.IDENT)
         val SELF_OR_NAME = TokenSet.create(T.IDENT, T.kw("self"))
-        val MODIFIERS = setOf("async", "auto", "default", "final", "safe")
+        val MODIFIERS = setOf(
+            "async",
+            "auto",
+            "default",
+            "final",
+            "safe",
+        )
     }
 
     override fun block() {
         val m = mark()
         if (expect(T.LBRACE, "'{'")) {
-            withStructLiterals(true) {
+            withStructLiterals(
+                true,
+            ) {
                 innerAttributes()
                 repeated({ at(T.RBRACE) }) { statement() }
             }
@@ -191,7 +226,10 @@ class RsParser : RsExpressionParser() {
 
     /** At `async |a|` or `async move |a|`, after `const` or `static`. */
     private fun isConstantClosure(step: Int): Boolean {
-        return isWord(step, "async") && isIn(after(step), TokenSet.create(T.LBRACE, T.OR, T.kw("move")))
+        return isWord(step, "async") && isIn(
+            after(step),
+            TokenSet.create(T.LBRACE, T.OR, T.kw("move")),
+        )
     }
 
     /** At `async`, `default`… before the rest of an item. */

@@ -32,8 +32,8 @@ class DartPackages(
         private val PACKAGES = Key.create<CachedValue<DartPackages>>("lite.dart.packages")
 
         /**
-         * The packages of the nearest `.dart_tool/package_config.json` above [context] (written by `pub get`), plus the packages of the
-         * project itself: a `pubspec.yaml` beside or above the file names its `lib` folder.
+         * The packages of the nearest `.dart_tool/package_config.json` above [context] (written by `pub get`), plus the
+         * packages of the project itself: a `pubspec.yaml` beside or above the file names its `lib` folder.
          */
         fun of(context: PsiFile): DartPackages {
             val dir = context.originalFile.containingDirectory ?: return NO_PACKAGES
@@ -53,15 +53,19 @@ class DartPackages(
                         .findChild("lib")
                         ?.let { lib -> name?.let { it to lib } }
                 }
-                // a package of the pub cache or the SDK has no configuration of its own, or one without the SDK: the project's last one
-                // fills in
+                // a package of the pub cache or the SDK has no configuration of its own, or one without the SDK: the
+                // project's last one fills in
                 val known = dir
                     .project
                     .getUserData(KNOWN)
                     ?.takeIf { it.isValid }
                 val read = config?.let(::read)
                 val packages = known?.packages.orEmpty() + own + read?.packages.orEmpty()
-                val merged = DartPackages(packages, read?.sdk ?: known?.sdk, read?.engine ?: known?.engine)
+                val merged = DartPackages(
+                    packages,
+                    read?.sdk ?: known?.sdk,
+                    read?.engine ?: known?.engine,
+                )
                 if (read?.sdk != null) dir.project.putUserData(KNOWN, merged)
                 CachedValueProvider.Result.create(
                     merged,
@@ -125,7 +129,12 @@ class DartPackages(
                                 address
                                     .value
                                     .path
-                                    ?.let { config.fileSystem.findFileByPath(it) ?: LocalFileSystem.getInstance().findFileByPath(it) }
+                                    ?.let {
+                                        config
+                                            .fileSystem
+                                            .findFileByPath(it)
+                                            ?: LocalFileSystem.getInstance().findFileByPath(it)
+                                    }
                             }
                         }
                     }
@@ -185,9 +194,13 @@ class DartPackages(
         private fun textOf(
             json: JsonObject,
             key: String,
-        ): String? = (json.get(key) as? JsonPrimitive)?.asString
+        ): String? {
+            return (json.get(key) as? JsonPrimitive)?.asString
+        }
     }
 
     val isValid: Boolean
-        get() = (packages.values + listOfNotNull(sdk, engine)).all { it.isValid }
+        get() {
+            return (packages.values + listOfNotNull(sdk, engine)).all { it.isValid }
+        }
 }

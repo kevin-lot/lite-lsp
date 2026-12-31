@@ -13,17 +13,30 @@ abstract class RsPatternParser : RsTypeParser() {
         val RANGES = TokenSet.create(T.op(".."), T.op("..."), T.op("..="))
 
         /** After a name, they show a path, a macro or a range: not a new variable. */
-        val AFTER_PATH = TokenSet.orSet(RANGES, TokenSet.create(T.COLON_COLON, T.EXCLAMATION, T.LBRACE, T.LPAREN, T.LT))
+        val AFTER_PATH = TokenSet.orSet(
+            RANGES,
+            TokenSet.create(
+                T.COLON_COLON,
+                T.EXCLAMATION,
+                T.LBRACE,
+                T.LPAREN,
+                T.LT,
+            ),
+        )
         val FIELD_NAMES = TokenSet.create(T.IDENT, T.INTEGER)
 
         /** The start of a limit of `1..=2`. */
-        val LIMIT_STARTS = TokenSet.orSet(T.LITERALS, PATH_STARTS, TokenSet.create(T.kw("const"), T.op("-")))
+        val LIMIT_STARTS = TokenSet.orSet(
+            T.LITERALS,
+            PATH_STARTS,
+            TokenSet.create(T.kw("const"), T.op("-")),
+        )
     }
 
     /** `{ … }` */
     protected abstract fun block()
 
-    override fun pattern(): Unit {
+    override fun pattern() {
         nested {
             val m = mark()
             when {
@@ -84,7 +97,9 @@ abstract class RsPatternParser : RsTypeParser() {
         }
     }
 
-    protected fun literal() = leaf(E.LIT_EXPR)
+    protected fun literal() {
+        leaf(E.LIT_EXPR)
+    }
 
     /** `ref mut a` */
     private fun binding() {
@@ -169,7 +184,10 @@ abstract class RsPatternParser : RsTypeParser() {
     /** The patterns up to [close], with the brackets around them. */
     private fun patterns(close: IElementType) {
         advance()
-        commaSeparated(close, T.COMMA) {
+        commaSeparated(
+            close,
+            T.COMMA,
+        ) {
             attributes()
             alternatives()
         }

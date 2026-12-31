@@ -8,7 +8,11 @@ import me.kevinlot.lite.formats.PathLink
 /** `pubspec.yaml` and `pubspec_overrides.yaml` (Dart, Flutter): the folders and files their values name. */
 object Pubspec {
     private val ASSET = Regex("""^\s*(?:-\s*)?(?:asset|path):\s*(\S.*)$""")
-    private val DEPENDENCIES = setOf("dependencies", "dependency_overrides", "dev_dependencies")
+    private val DEPENDENCIES = setOf(
+        "dependencies",
+        "dependency_overrides",
+        "dev_dependencies",
+    )
     private val FILES = setOf("pubspec.yaml", "pubspec_overrides.yaml")
     private val GLOB = Regex("""[*?\[{]""")
     private val ITEM = Regex("""^\s*-\s*(\S.*)$""")
@@ -18,8 +22,8 @@ object Pubspec {
     private val VALUE = Regex("""^(['"]?)([^'"#]*?)\1\s*(?:#.*)?$""")
 
     /**
-     * `path:` of a dependency, the members of a `workspace:`, and under `flutter:` the items of `assets:` and the `asset:` of a font. Null
-     * for any other file.
+     * `path:` of a dependency, the members of a `workspace:`, and under `flutter:` the items of `assets:` and the
+     * `asset:` of a font. Null for any other file.
      */
     fun links(
         text: CharSequence,
@@ -68,6 +72,9 @@ object Pubspec {
             ?.takeIf { it.value.isNotBlank() && !GLOB.containsMatchIn(it.value) }
             ?: return null
         val start = lineStart + value.range.first + written.range.first
-        return PathLink(TextRange(start, start + written.value.length), LinkPath(written.value.trimEnd('/')))
+        return PathLink(
+            TextRange(start, start + written.value.length),
+            LinkPath(written.value.trimEnd('/')),
+        )
     }
 }

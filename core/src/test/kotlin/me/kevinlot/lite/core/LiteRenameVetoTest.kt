@@ -23,7 +23,10 @@ class LiteRenameVetoTest : BasePlatformTestCase() {
 
     @Test
     fun `a file on disk out of the project cannot be renamed`() {
-        val outside = File(FileUtil.createTempDirectory("lite-veto", null), "target.txt").apply { writeText("t") }
+        val outside = File(
+            FileUtil.createTempDirectory("lite-veto", null),
+            "target.txt",
+        ).apply { writeText("t") }
         val virtual = LocalFileSystem
             .getInstance()
             .refreshAndFindFileByIoFile(outside)
@@ -32,7 +35,10 @@ class LiteRenameVetoTest : BasePlatformTestCase() {
         assertTrue(LiteRenameVeto().value(file))
     }
 
-    /** The veto applies to every language of the IDE: a file that is in no project, such as a scratch, keeps its renames. */
+    /**
+     * The veto applies to every language of the IDE: a file that is in no project, such as a scratch, keeps its
+     * renames.
+     */
     @Test
     fun `a scratch or a file in memory can be renamed`() {
         val language = Language.findLanguageByID("TEXT") ?: error("no plain text language")
@@ -44,9 +50,19 @@ class LiteRenameVetoTest : BasePlatformTestCase() {
             val scratchFile = project.psiOf(scratch)
             val light = PsiFileFactory
                 .getInstance(project)
-                .createFileFromText("light.txt", PlainTextFileType.INSTANCE, "l")
-            assertFalse("scratch", LiteRenameVeto().value(scratchFile))
-            assertFalse("in memory", LiteRenameVeto().value(light))
+                .createFileFromText(
+                    "light.txt",
+                    PlainTextFileType.INSTANCE,
+                    "l",
+                )
+            assertFalse(
+                "scratch",
+                LiteRenameVeto().value(scratchFile),
+            )
+            assertFalse(
+                "in memory",
+                LiteRenameVeto().value(light),
+            )
         } finally {
             com.intellij.openapi.application.WriteAction.run<Throwable> { scratch.delete(this) }
         }

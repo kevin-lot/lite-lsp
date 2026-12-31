@@ -28,17 +28,29 @@ abstract class LiteLexer : LexerBase() {
         type = if (pos < end) next() else null
     }
 
-    final override fun getBufferEnd() = end
+    final override fun getBufferEnd(): Int {
+        return end
+    }
 
-    final override fun getBufferSequence() = buf
+    final override fun getBufferSequence(): CharSequence {
+        return buf
+    }
 
-    final override fun getState() = state
+    final override fun getState(): Int {
+        return state
+    }
 
-    final override fun getTokenEnd() = pos
+    final override fun getTokenEnd(): Int {
+        return pos
+    }
 
-    final override fun getTokenStart() = start
+    final override fun getTokenStart(): Int {
+        return start
+    }
 
-    final override fun getTokenType() = type
+    final override fun getTokenType(): IElementType? {
+        return type
+    }
 
     final override fun start(
         buffer: CharSequence,
@@ -54,15 +66,21 @@ abstract class LiteLexer : LexerBase() {
     }
 
     /** The character at the offset [i], or `\u0000` after the end. */
-    protected fun at(i: Int): Char = if (i < end) buf[i] else '\u0000'
+    protected fun at(i: Int): Char {
+        return if (i < end) buf[i] else '\u0000'
+    }
 
     /** The character [i] after the position, or `\u0000` after the end. */
-    protected fun ch(i: Int = 0): Char = at(pos + i)
+    protected fun ch(i: Int = 0): Char {
+        return at(pos + i)
+    }
 
     protected fun matches(
         i: Int,
         text: String,
-    ): Boolean = i + text.length <= end && buf.startsWith(text, i)
+    ): Boolean {
+        return i + text.length <= end && buf.startsWith(text, i)
+    }
 
     /**
      * Reads `1`, `1_000`, `.5`, `1e-3` or `0xFF`, then one of the [suffixes]. [radixes] are the letters after `0`.
@@ -103,7 +121,7 @@ abstract class LiteLexer : LexerBase() {
     }
 
     /** Clears what a lexer keeps between two tokens: the editor restarts it anywhere in the file, in state 0. */
-    protected open fun reset(initialState: Int) = Unit
+    protected open fun reset(initialState: Int) {}
 
     protected fun skipLine() {
         skipWhile { it != '\n' }
@@ -150,10 +168,16 @@ abstract class LiteLexer : LexerBase() {
     }
 
     /** The state before the token at [pos]. The editor can lex again from a token in state 0. */
-    protected open fun stateHere(): Int = 0
+    protected open fun stateHere(): Int {
+        return 0
+    }
 
     /** What the current token has so far. */
-    protected fun textSoFar(): String = buf.subSequence(start, pos).toString()
+    protected fun textSoFar(): String {
+        return buf
+            .subSequence(start, pos)
+            .toString()
+    }
 
     private fun skipDigits() {
         skipWhile { it.isDigit() || it == '_' }

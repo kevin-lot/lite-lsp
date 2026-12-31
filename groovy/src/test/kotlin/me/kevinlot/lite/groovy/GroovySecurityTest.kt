@@ -41,8 +41,13 @@ class GroovySecurityTest : GroovyTestCase() {
     fun `a hierarchy with shared parents is visited once`() {
         val types = (0..<40).joinToString(
             "\n",
-        ) { i -> listOf("A", "B").joinToString("\n") { "interface $it$i extends A${i + 1}, B${i + 1} {}" } }
-        val file = myFixture.configureByText("a.groovy", "$types\nvoid f(A0 a) { a.missing() }")
+        ) { i -> listOf("A", "B").joinToString(
+            "\n",
+        ) { "interface $it$i extends A${i + 1}, B${i + 1} {}" } }
+        val file = myFixture.configureByText(
+            "a.groovy",
+            "$types\nvoid f(A0 a) { a.missing() }",
+        )
         assertNotEmpty(LiteCorpus.targets("a.groovy", file))
     }
 
@@ -55,20 +60,42 @@ class GroovySecurityTest : GroovyTestCase() {
     fun `deep code does not overflow the stack`() {
         OPENINGS.forEach { open ->
             val file = myFixture.configureByText("a.groovy", open.repeat(5_000))
-            assertEquals(open, 5_000 * open.length, file.textLength)
+            assertEquals(
+                open,
+                5_000 * open.length,
+                file.textLength,
+            )
         }
     }
 
     @Test
     fun `long chains parse in linear time`() {
-        listOf(" + a", ".a", "(b)", "[c]").forEach { link -> LinearTime(32_000, from = 2_000) { "a" + link.repeat(it) }.check(::parseTime) }
-        LinearTime(32_000, from = 2_000) { "class A extends a" + ".a".repeat(it) }.check(::parseTime)
+        listOf(" + a", ".a", "(b)", "[c]")
+            .forEach { link -> LinearTime(
+                32_000,
+                from = 2_000,
+            ) { "a" + link.repeat(it) }.check(::parseTime) }
+        LinearTime(
+            32_000,
+            from = 2_000,
+        ) { "class A extends a" + ".a".repeat(it) }.check(::parseTime)
     }
 
     @Test
     fun `long lists parse in linear time`() {
-        listOf("a, ", "a + ", "a\n", "@A ", "(a), ", "{ -> }, ", "\n").forEach { item ->
-            LinearTime(8_000, from = 2_000) { "f(" + item.repeat(it) }.check(::parseTime)
+        listOf(
+            "a, ",
+            "a + ",
+            "a\n",
+            "@A ",
+            "(a), ",
+            "{ -> }, ",
+            "\n",
+        ).forEach { item ->
+            LinearTime(
+                8_000,
+                from = 2_000,
+            ) { "f(" + item.repeat(it) }.check(::parseTime)
             LinearTime(8_000, from = 2_000) { item.repeat(it) }.check(::parseTime)
         }
     }
@@ -76,9 +103,19 @@ class GroovySecurityTest : GroovyTestCase() {
     @Test
     fun `nested closures and parentheses that close parse in linear time`() {
         listOf("{ " to " }", "(" to ")", "[" to "]").forEach { (open, close) ->
-            LinearTime(8_000, from = 2_000) { open.repeat(it) + "a" + close.repeat(it) }.check(::parseTime)
+            LinearTime(
+                8_000,
+                from = 2_000,
+            ) { open.repeat(it) + "a" + close.repeat(it) }.check(::parseTime)
         }
     }
 
-    private fun parseTime(code: String): Long = parseTime(project, GroovyLanguage, "a.groovy", code)
+    private fun parseTime(code: String): Long {
+        return parseTime(
+            project,
+            GroovyLanguage,
+            "a.groovy",
+            code,
+        )
+    }
 }

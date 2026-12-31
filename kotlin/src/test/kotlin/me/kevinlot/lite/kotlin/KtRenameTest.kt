@@ -12,7 +12,9 @@ import org.junit.runners.JUnit4
 /** Rename. */
 @RunWith(JUnit4::class)
 class KtRenameTest : LightJavaCodeInsightFixtureTestCase() {
-    override fun getProjectDescriptor(): LightProjectDescriptor = JAVA_21
+    override fun getProjectDescriptor(): LightProjectDescriptor {
+        return JAVA_21
+    }
 
     @Test
     fun `names in backticks`() {
@@ -24,56 +26,86 @@ class KtRenameTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `rename a java getter renames the property of kotlin`() {
         val java = myFixture.addClass("package j; public class Person { public String getName() { return \"\"; } }")
-        val use = myFixture.addFileToProject("a.kt", "import j.Person\nfun f(p: Person) = p.name + p.getName()")
+        val use = myFixture.addFileToProject(
+            "a.kt",
+            "import j.Person\nfun f(p: Person) = p.name + p.getName()",
+        )
         val getter = java
             .findMethodsByName("getName", false)
             .single()
         myFixture.renameElement(getter, "getTitle")
-        assertEquals("import j.Person\nfun f(p: Person) = p.title + p.getTitle()", use.text)
+        assertEquals(
+            "import j.Person\nfun f(p: Person) = p.title + p.getTitle()",
+            use.text,
+        )
     }
 
     @Test
     fun `rename a java getter with capitals`() {
         val java = myFixture.addClass("package j; public class Page { public String getURL() { return null; } }")
-        val use = myFixture.addFileToProject("a.kt", "import j.Page\nfun f(p: Page) = p.url")
+        val use = myFixture.addFileToProject(
+            "a.kt",
+            "import j.Page\nfun f(p: Page) = p.url",
+        )
         val getter = java
             .findMethodsByName("getURL", false)
             .single()
         myFixture.renameElement(getter, "getHTMLPage")
-        assertEquals("import j.Page\nfun f(p: Page) = p.htmlPage", use.text)
+        assertEquals(
+            "import j.Page\nfun f(p: Page) = p.htmlPage",
+            use.text,
+        )
     }
 
     @Test
     fun `rename a java is getter renames the property and not the calls`() {
         val java = myFixture.addClass("package j; public class Door { public boolean isOpen() { return true; } }")
-        val use = myFixture.addFileToProject("a.kt", "import j.Door\nfun f(d: Door) = d.isOpen || d.isOpen()")
+        val use = myFixture.addFileToProject(
+            "a.kt",
+            "import j.Door\nfun f(d: Door) = d.isOpen || d.isOpen()",
+        )
         val getter = java
             .findMethodsByName("isOpen", false)
             .single()
         myFixture.renameElement(getter, "getOpen")
-        assertEquals("import j.Door\nfun f(d: Door) = d.open || d.getOpen()", use.text)
+        assertEquals(
+            "import j.Door\nfun f(d: Door) = d.open || d.getOpen()",
+            use.text,
+        )
     }
 
     @Test
     fun `rename a java method in backticks to a getter keeps the call`() {
         val java = myFixture.addClass("package j; public class Mock { public void when() {} }")
-        val use = myFixture.addFileToProject("a.kt", "import j.Mock\nfun f(m: Mock) = m.`when`()")
+        val use = myFixture.addFileToProject(
+            "a.kt",
+            "import j.Mock\nfun f(m: Mock) = m.`when`()",
+        )
         val method = java
             .findMethodsByName("when", false)
             .single()
         myFixture.renameElement(method, "getStub")
-        assertEquals("import j.Mock\nfun f(m: Mock) = m.getStub()", use.text)
+        assertEquals(
+            "import j.Mock\nfun f(m: Mock) = m.getStub()",
+            use.text,
+        )
     }
 
     @Test
     fun `rename a java method renames its references`() {
         val java = myFixture.addClass("package j; public class Door { public boolean isOpen() { return true; } }")
-        val use = myFixture.addFileToProject("a.kt", "import j.Door\nval f = Door::isOpen\nfun g(d: Door) = d::isOpen")
+        val use = myFixture.addFileToProject(
+            "a.kt",
+            "import j.Door\nval f = Door::isOpen\nfun g(d: Door) = d::isOpen",
+        )
         val method = java
             .findMethodsByName("isOpen", false)
             .single()
         myFixture.renameElement(method, "getOpen")
-        assertEquals("import j.Door\nval f = Door::getOpen\nfun g(d: Door) = d::getOpen", use.text)
+        assertEquals(
+            "import j.Door\nval f = Door::getOpen\nfun g(d: Door) = d::getOpen",
+            use.text,
+        )
     }
 
     @Test
@@ -81,26 +113,49 @@ class KtRenameTest : LightJavaCodeInsightFixtureTestCase() {
         myFixture.checkRename(
             "Thing",
             "Item",
-            TestFile("app/Main.kt", "package app\nimport lib.<ref>Thing\nfun f(t: <ref>Thing) = <ref>Thing()"),
-            TestFile("lib/Thing.kt", "package lib\nclass <caret>Thing"),
+            TestFile(
+                "app/Main.kt",
+                "package app\nimport lib.<ref>Thing\nfun f(t: <ref>Thing) = <ref>Thing()",
+            ),
+            TestFile(
+                "lib/Thing.kt",
+                "package lib\nclass <caret>Thing",
+            ),
         )
     }
 
     @Test
     fun `rename function`() {
-        myFixture.checkRename("greet", "hello", TestFile("a.kt", "fun <caret>greet() {}\nfun f() { <ref>greet(); ::<ref>greet }"))
+        myFixture.checkRename(
+            "greet",
+            "hello",
+            TestFile(
+                "a.kt",
+                "fun <caret>greet() {}\nfun f() { <ref>greet(); ::<ref>greet }",
+            ),
+        )
     }
 
     @Test
     fun `rename function to a keyword adds backticks`() {
-        myFixture.configureByText("a.kt", "fun ru<caret>n() {}\nfun g() = run()")
+        myFixture.configureByText(
+            "a.kt",
+            "fun ru<caret>n() {}\nfun g() = run()",
+        )
         myFixture.renameElementAtCaret("in")
         myFixture.checkResult("fun `in`() {}\nfun g() = `in`()")
     }
 
     @Test
     fun `rename local keeps shadowed`() {
-        myFixture.checkRename("x", "y", TestFile("a.kt", "fun f() { val <caret>x = 1; println(<ref>x); run { val x = 2; x } }"))
+        myFixture.checkRename(
+            "x",
+            "y",
+            TestFile(
+                "a.kt",
+                "fun f() { val <caret>x = 1; println(<ref>x); run { val x = 2; x } }",
+            ),
+        )
     }
 
     @Test
@@ -124,12 +179,18 @@ class KtRenameTest : LightJavaCodeInsightFixtureTestCase() {
                 "package p$visibility; public class P { $visibility String name; "
                 + "public String getName() { return name; } public void setName(String s) { name = s; } }",
             )
-            val use = myFixture.addFileToProject("$visibility.kt", "fun f(p: p$visibility.P) { p.name = p.getName() }")
+            val use = myFixture.addFileToProject(
+                "$visibility.kt",
+                "fun f(p: p$visibility.P) { p.name = p.getName() }",
+            )
             val setter = java
                 .findMethodsByName("setName", false)
                 .single()
             myFixture.renameElement(setter, "setTitle")
-            assertEquals("fun f(p: p$visibility.P) { p.title = p.getName() }", use.text)
+            assertEquals(
+                "fun f(p: p$visibility.P) { p.title = p.getName() }",
+                use.text,
+            )
         }
     }
 }

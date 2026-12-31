@@ -34,8 +34,8 @@ private const val TEMPLATE_STRING = """"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"?|'[^'\\\n
 val TEMPLATE_EXTENSIONS = listOf("handlebars", "hbs", "mustache")
 
 /**
- * Handlebars and Mustache: `{{> name}}` → the inline partial of the file, else the partial file of the project; a name inside `{{#each xs
- * as |x i|}} … {{/each}}` → its block parameter. The text around the tags is colored as HTML.
+ * Handlebars and Mustache: `{{> name}}` → the inline partial of the file, else the partial file of the project; a name
+ * inside `{{#each xs as |x i|}} … {{/each}}` → its block parameter. The text around the tags is colored as HTML.
  */
 abstract class TemplateFormat(
     id: FormatId,
@@ -50,12 +50,14 @@ abstract class TemplateFormat(
     override val nameCategories = setOf(Cat.FUNCTION, Cat.STRING, Cat.VARIABLE)
     override val rules = emptyList<Rule>()
 
-    override fun lexer(): FmtLexer = TemplateLexer(this)
+    override fun lexer(): FmtLexer {
+        return TemplateLexer(this)
+    }
 }
 
 /**
- * Two modes, text and tag. The mode at a restart offset is read back from the last `{{` or `}}` before it; an escaped `\{{` and what a
- * `{{{{raw}}}}` block holds are text.
+ * Two modes, text and tag. The mode at a restart offset is read back from the last `{{` or `}}` before it; an escaped
+ * `\{{` and what a `{{{{raw}}}}` block holds are text.
  */
 class TemplateLexer(
     format: Format,
@@ -71,19 +73,43 @@ class TemplateLexer(
             Rule(TEMPLATE_STRING, Cat.STRING),
             Rule(TEMPLATE_SEGMENT, Cat.VARIABLE),
             Rule("""@[\w-]+""", Cat.META),
-            Rule("""-?\d+(?:\.\d+)?(?![\w-])""", Cat.NUMBER),
+            Rule(
+                """-?\d+(?:\.\d+)?(?![\w-])""",
+                Cat.NUMBER,
+            ),
             // possessive, as PARTIAL below
-            Rule("""(?<=>[ \t]{0,8})[\w$-]+(?:[./][\w$-]+)*+""", Cat.FUNCTION),
-            Rule("""(?<![\w$./-])(?:false|null|true|undefined)(?![\w$.-])""", Cat.CONSTANT),
-            Rule("""(?<![\w$./-])(?:as|each|else|if|inline|this|unless|with)(?![\w$-]|=)""", Cat.KEYWORD),
-            Rule("""[A-Za-z_][\w-]*(?==)""", Cat.ATTRIBUTE),
+            Rule(
+                """(?<=>[ \t]{0,8})[\w$-]+(?:[./][\w$-]+)*+""",
+                Cat.FUNCTION,
+            ),
+            Rule(
+                """(?<![\w$./-])(?:false|null|true|undefined)(?![\w$.-])""",
+                Cat.CONSTANT,
+            ),
+            Rule(
+                """(?<![\w$./-])(?:as|each|else|if|inline|this|unless|with)(?![\w$-]|=)""",
+                Cat.KEYWORD,
+            ),
+            Rule(
+                """[A-Za-z_][\w-]*(?==)""",
+                Cat.ATTRIBUTE,
+            ),
             Rule("""[A-Za-z_$][\w$-]*""", Cat.VARIABLE),
         )
         val TEXT_RULES = listOf(
-            Rule("""<!--[\s\S]*?(?:-->|\z)""", Cat.COMMENT),
+            Rule(
+                """<!--[\s\S]*?(?:-->|\z)""",
+                Cat.COMMENT,
+            ),
             Rule("""</?[A-Za-z][\w:-]*|/?>""", Cat.TAG),
-            Rule("""[A-Za-z_:@][\w:.-]*(?==["'{])""", Cat.ATTRIBUTE),
-            Rule("""(?<==)(?:"[^"{\n]*"|'[^'{\n]*')""", Cat.STRING),
+            Rule(
+                """[A-Za-z_:@][\w:.-]*(?==["'{])""",
+                Cat.ATTRIBUTE,
+            ),
+            Rule(
+                """(?<==)(?:"[^"{\n]*"|'[^'{\n]*')""",
+                Cat.STRING,
+            ),
         )
     }
 
@@ -125,7 +151,9 @@ class TemplateLexer(
     private fun closesRaw(
         text: CharSequence,
         rawOpen: Int,
-    ): Boolean = text.getOrNull(rawOpen + TEMPLATE_RAW_OPEN.length) == '/'
+    ): Boolean {
+        return text.getOrNull(rawOpen + TEMPLATE_RAW_OPEN.length) == '/'
+    }
 
     private fun open(): Cat {
         val comment = COMMENT
@@ -146,7 +174,11 @@ class TemplateLexer(
     private fun run(
         c: Char,
         from: Int = pos,
-    ): Int = (from until minOf(end, from + 4)).takeWhile { buf[it] == c }.size
+    ): Int {
+        return (from until minOf(end, from + 4))
+            .takeWhile { buf[it] == c }
+            .size
+    }
 
     private fun tagToken(c: Char): Cat {
         if (c == '}' && run('}') >= 2) {
@@ -208,8 +240,8 @@ object TemplateLinker : Linker() {
     private val OPENERS = setOf("#", "#*", "#>", "^")
     private val PARAMS = Regex("""\bas\s*\|([^|]*)\|""")
 
-    // Possessive (`*+`): java.util.regex then keeps no stack frame for each turn of the group, and a name of 5 000 dots overflowed the
-    // stack. Nothing follows the group, so giving back changes no match.
+    // Possessive (`*+`): java.util.regex then keeps no stack frame for each turn of the group, and a name of 5 000 dots
+    // overflowed the stack. Nothing follows the group, so giving back changes no match.
     private val PARTIAL = Regex("""^\s*(?:"([^"\n]+)"|'([^'\n]+)'|([\w$-]+(?:[./][\w$-]+)*+))""")
     private val QUOTED = Regex(""""[^"\n]*"|'[^'\n]*'|$TEMPLATE_SEGMENT""")
     private val RAW = Regex("""\{{4}(?!/)[^{}]*\}{4}([\s\S]*?)(?=\{{4}/|\z)""")
@@ -248,7 +280,11 @@ object TemplateLinker : Linker() {
         val scopes = scopes(tags, text.length)
             .map { (tag, end) ->
                 val parameters = parametersOf(tag)
-                Scope(tag.range.last + 1..end, tag.range.first, parameters)
+                Scope(
+                    tag.range.last + 1..end,
+                    tag.range.first,
+                    parameters,
+                )
             }
             .filter { it.parameters.isNotEmpty() }
         val params = scopes.flatMap { scope ->
@@ -265,7 +301,9 @@ object TemplateLinker : Linker() {
             .filter { it.groupValues[1] != "/" }
             .flatMap { tag ->
                 val body = tag.groups[2] ?: return@flatMap emptyList()
-                val code = QUOTED.replace(body.value) { " ".repeat(it.value.length) }
+                val code = QUOTED.replace(
+                    body.value,
+                ) { " ".repeat(it.value.length) }
                 HEAD
                     .findAll(code)
                     .mapNotNull { head ->
@@ -275,7 +313,10 @@ object TemplateLinker : Linker() {
                             .maxByOrNull { it.start }
                             ?.keys
                             ?.get(head.value)
-                        key?.let { Ref(TextRange(offset, offset + head.value.length), listOf(it)) }
+                        key?.let { Ref(
+                            TextRange(offset, offset + head.value.length),
+                            listOf(it),
+                        ) }
                     }
                     .toList()
             }
@@ -302,7 +343,9 @@ object TemplateLinker : Linker() {
     }
 
     /** Block parameters are keyed by offset: they mean nothing in another file. */
-    override fun scope(file: PsiFile): List<PsiFile> = listOf(file)
+    override fun scope(file: PsiFile): List<PsiFile> {
+        return listOf(file)
+    }
 
     /** `{{> footer}}` names `footer.hbs` or `_footer.hbs`: the extension and the underscore stay out of the tag. */
     override fun writtenName(
@@ -331,7 +374,10 @@ object TemplateLinker : Linker() {
             ?.drop(1)
             ?.firstNotNullOfOrNull { it }
             ?: return null
-        return TextSpan(range(body.range.first, name.range), name.value)
+        return TextSpan(
+            range(body.range.first, name.range),
+            name.value,
+        )
     }
 
     private fun parametersOf(tag: MatchResult): List<TextSpan> {
@@ -345,7 +391,10 @@ object TemplateLinker : Linker() {
             .findAll(list.value)
             .map { word ->
                 val start = body.range.first + list.range.first + word.range.first
-                TextSpan(TextRange(start, start + word.value.length), word.value)
+                TextSpan(
+                    TextRange(start, start + word.value.length),
+                    word.value,
+                )
             }
             .toList()
     }
