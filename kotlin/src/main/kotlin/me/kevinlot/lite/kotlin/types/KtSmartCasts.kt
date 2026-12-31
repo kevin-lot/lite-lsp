@@ -132,7 +132,9 @@ object KtSmartCasts {
     ): KtTy? {
         val conditions = entry
             .children
-            .filter { it.node.elementType == E.WHEN_CONDITION_IS_PATTERN || it.node.elementType == E.WHEN_CONDITION_EXPRESSION }
+            .filter {
+                it.node.elementType == E.WHEN_CONDITION_IS_PATTERN || it.node.elementType == E.WHEN_CONDITION_EXPRESSION
+            }
         if (prev in conditions || conditions.size != 1) return null
         val condition = conditions.single() as KtElement
         if (condition.node.elementType == E.WHEN_CONDITION_EXPRESSION) {
@@ -215,7 +217,9 @@ object KtSmartCasts {
                 val inner = operands(condition).firstOrNull()
                 negative(inner, target)
             }
-            E.PREFIX_EXPRESSION -> operands(condition).takeIf { operator(condition) == "!" }?.lastOrNull()?.let { positive(
+            E.PREFIX_EXPRESSION -> operands(condition).takeIf {
+                operator(condition) == "!"
+            }?.lastOrNull()?.let { positive(
                 it,
                 target,
             ) }
@@ -253,7 +257,9 @@ object KtSmartCasts {
                 val inner = operands(condition).firstOrNull()
                 positive(inner, target)
             }
-            E.PREFIX_EXPRESSION -> operands(condition).takeIf { operator(condition) == "!" }?.lastOrNull()?.let { negative(
+            E.PREFIX_EXPRESSION -> operands(condition).takeIf {
+                operator(condition) == "!"
+            }?.lastOrNull()?.let { negative(
                 it,
                 target,
             ) }

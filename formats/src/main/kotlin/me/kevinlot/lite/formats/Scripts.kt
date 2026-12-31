@@ -67,7 +67,9 @@ class ScriptNamesAnnotator : Annotator {
         Fmt
             .links(word.containingFile)
             .refsIn(word.textRange)
-            .forEach { holder.newSilentAnnotation(HighlightSeverity.INFORMATION).range(it.range).textAttributes(key).create() }
+            .forEach {
+                holder.newSilentAnnotation(HighlightSeverity.INFORMATION).range(it.range).textAttributes(key).create()
+            }
     }
 }
 
@@ -132,7 +134,9 @@ object Scripts {
             .flatMap { (regex, replacement) -> regex.findAll(text).map { TextSpan(range(0, it.range), replacement) } }
         val named = (
             links.refsIn(word.textRange).filter { Fmt.resolve(word, it).isNotEmpty() }.map { it.range }
-            + links.pathsIn(word.textRange).filter { file.format.linker?.resolvePath(file, it.path) != null }.map { it.range }
+            + links.pathsIn(word.textRange).filter {
+                file.format.linker?.resolvePath(file, it.path) != null
+            }.map { it.range }
         )
         val all = (
             substituted

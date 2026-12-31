@@ -169,7 +169,9 @@ object TsGlobals {
                 "module:$spec",
                 TsEnvironments.scopeOf(from),
             )
-            .flatMap { f -> f.children.filter { it.node.elementType == E.AMBIENT_MODULE && (it as TsNamedDecl).name == spec.value } }
+            .flatMap { f ->
+                f.children.filter { it.node.elementType == E.AMBIENT_MODULE && (it as TsNamedDecl).name == spec.value }
+            }
     }
 
     /** Declarations visible everywhere from [file]: all of a script, and `declare global` blocks of a module. */
@@ -306,8 +308,12 @@ object TsResolver {
         ) {
             when (d.node?.elementType) {
                 E.BINDING -> requiredMembers(d as TsNamedDecl)
-                E.IMPORT_DEFAULT -> moduleOf(d.parent).orEmpty().flatMap { m -> TsModules.exports(m, "default").ifEmpty { listOf(m) } }
-                E.IMPORT_EQUALS -> moduleOf(d) ?: (d as TsElement).child(E.REFERENCE)?.let { resolve(it as TsReferenceExpr) }.orEmpty()
+                E.IMPORT_DEFAULT -> moduleOf(d.parent).orEmpty().flatMap { m ->
+                    TsModules.exports(m, "default").ifEmpty { listOf(m) }
+                }
+                E.IMPORT_EQUALS -> moduleOf(d) ?: (d as TsElement).child(E.REFERENCE)?.let {
+                    resolve(it as TsReferenceExpr)
+                }.orEmpty()
                 E.IMPORT_NAMESPACE -> moduleOf(d.parent).orEmpty()
 
                 E.IMPORT_SPECIFIER -> {
@@ -318,7 +324,9 @@ object TsResolver {
                         ?: s.sourceName?.let { n -> moduleOf(d.parent)?.flatMap { TsModules.exports(it, n) } }.orEmpty()
                 }
                 // CommonJS imports: `const m = require("x")`, `const { a } = require("x")`
-                E.VARIABLE -> required(d as TsElement)?.let { m -> TsModules.exports(m, "default").ifEmpty { listOf(m) } }.orEmpty()
+                E.VARIABLE -> required(d as TsElement)?.let { m ->
+                    TsModules.exports(m, "default").ifEmpty { listOf(m) }
+                }.orEmpty()
                 else -> emptyList()
             }
         }

@@ -31,7 +31,11 @@ allprojects {
         doFirst { require(
             gradle.startParameter.isWriteDependencyLocks,
         ) { "run it with --write-locks" } }
-        doLast { configurations.filter { it.isCanBeResolved && !it.name.startsWith("intellijPluginVerifier") }.forEach { it.resolve() } }
+        doLast {
+            configurations.filter {
+                it.isCanBeResolved && !it.name.startsWith("intellijPluginVerifier")
+            }.forEach { it.resolve() }
+        }
     }
 }
 

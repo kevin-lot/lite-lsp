@@ -514,7 +514,9 @@ class LuaTableField(
 
     private val stringKey: LuaLiteral?
         get() {
-            return (children.firstOrNull() as? LuaLiteral)?.takeIf { head?.elementType == T.LBRACK && it.identifier != null }
+            return (children.firstOrNull() as? LuaLiteral)?.takeIf {
+                head?.elementType == T.LBRACK && it.identifier != null
+            }
         }
 
     override fun getName(): String? {

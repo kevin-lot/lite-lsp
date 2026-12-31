@@ -307,7 +307,9 @@ object Make : Format(
                 .toList()
             // sources only: not another rule's target, nor a build product
             val targets = decls.mapTo(HashSet()) { it.key }
-            val sources = filePrereqs.filter { LinkKey("target:${it.path}") !in targets && !BUILD_PRODUCT.containsMatchIn(it.path.value) }
+            val sources = filePrereqs.filter {
+                LinkKey("target:${it.path}") !in targets && !BUILD_PRODUCT.containsMatchIn(it.path.value)
+            }
             return Links(decls, refs, paths + sources)
         }
 

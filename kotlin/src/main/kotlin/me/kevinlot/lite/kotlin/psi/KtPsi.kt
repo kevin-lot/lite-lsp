@@ -176,7 +176,9 @@ class KtFunction(
     val bodyExpression: PsiElement?
         get() {
             return child(E.BLOCK)
-                ?: children.lastOrNull { it.node.elementType != E.TYPE_REFERENCE && it is KtElement && it.prevSiblingIs(T.ASSIGN) }
+                ?: children.lastOrNull {
+                    it.node.elementType != E.TYPE_REFERENCE && it is KtElement && it.prevSiblingIs(T.ASSIGN)
+                }
         }
 
     /** `fun Foo.bar()`: the type reference before the name. */

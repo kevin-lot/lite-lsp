@@ -270,7 +270,9 @@ object ModuleTree {
             val vfm = VirtualFileManager.getInstance()
             val pm = PsiManager.getInstance(root.project)
             (std + deps)
-                .mapNotNull { (name, url) -> vfm.findFileByUrl(url.value)?.let { pm.findFile(it) as? RsFile }?.let { name to it } }
+                .mapNotNull { (name, url) ->
+                    vfm.findFileByUrl(url.value)?.let { pm.findFile(it) as? RsFile }?.let { name to it }
+                }
                 .toMap()
         }
     }

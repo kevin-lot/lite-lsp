@@ -128,7 +128,9 @@ object TsInheritance : LiteHierarchy {
         return when (position.type) {
             E.EXTENDS_CLAUSE,
             E.IMPLEMENTS_CLAUSE -> position.parent as? TsClass
-            E.TYPE_ANNOTATION -> (position.parent as? TsNamedDecl)?.takeIf { it.type == E.VARIABLE && literalOf(it) != null }
+            E.TYPE_ANNOTATION -> (position.parent as? TsNamedDecl)?.takeIf {
+                it.type == E.VARIABLE && literalOf(it) != null
+            }
             else -> null
         }
     }
@@ -159,7 +161,9 @@ object TsInheritance : LiteHierarchy {
     private fun ownerOf(member: TsNamedDecl): TsNamedDecl? {
         val holder = member.parent ?: return null
         if (holder.node.elementType != E.OBJECT_LITERAL) return (holder.parent as? TsClass)?.takeIf { it.body == holder }
-        return (holder.parent as? TsNamedDecl)?.takeIf { it.type == E.VARIABLE && it.typeNode != null && literalOf(it) == holder }
+        return (holder.parent as? TsNamedDecl)?.takeIf {
+            it.type == E.VARIABLE && it.typeNode != null && literalOf(it) == holder
+        }
     }
 
     private fun supertypes(owner: TsNamedDecl): List<TsClass> {

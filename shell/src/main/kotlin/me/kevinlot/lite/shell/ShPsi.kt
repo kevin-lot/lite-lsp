@@ -69,7 +69,9 @@ open class ShVarDecl(
     open val nameToken: PsiElement?
         get() {
             return when (node.elementType) {
-                E.ASSIGNMENT_COMMAND -> firstChild?.takeIf { it.isA(E.LITERAL) && ShCommands.assigns(this) }?.soleToken(T.WORD)
+                E.ASSIGNMENT_COMMAND -> firstChild?.takeIf {
+                    it.isA(E.LITERAL) && ShCommands.assigns(this)
+                }?.soleToken(T.WORD)
                 E.ASSIGNMENT_EXPRESSION -> firstChild?.takeIf { it.isA(E.LITERAL_EXPRESSION) }?.soleToken(T.WORD)
                 E.FOR_CLAUSE,
                 E.SELECT_COMMAND -> child(T.WORD)

@@ -148,6 +148,8 @@ class BrunoTest : FmtTestCase() {
             .findChildrenOfType(file, FmtWord::class.java)
             .first { it.text == word }
             .references
-            .flatMap { reference -> (reference as PsiPolyVariantReference).multiResolve(false).mapNotNull { it.element } }
+            .flatMap { reference ->
+                (reference as PsiPolyVariantReference).multiResolve(false).mapNotNull { it.element }
+            }
     }
 }

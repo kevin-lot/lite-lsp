@@ -823,7 +823,9 @@ object RsTypes {
     ) {
         when {
             pattern is Ty.Param -> if (actual != Ty.Unknown) map.putIfAbsent(pattern.param, actual)
-            pattern is Ty.Adt && actual is Ty.Adt -> pattern.args.zip(actual.args).forEach { (p, a) -> unify(p, a, map) }
+            pattern is Ty.Adt && actual is Ty.Adt -> pattern.args.zip(actual.args).forEach { (p, a) ->
+                unify(p, a, map)
+            }
             pattern is Ty.Ref && actual is Ty.Ref -> unify(pattern.inner, actual.inner, map)
             pattern is Ty.Slice && actual is Ty.Slice -> unify(pattern.elem, actual.elem, map)
             pattern is Ty.Tuple && actual is Ty.Tuple -> pattern.items.zip(actual.items).forEach { (p, a) -> unify(

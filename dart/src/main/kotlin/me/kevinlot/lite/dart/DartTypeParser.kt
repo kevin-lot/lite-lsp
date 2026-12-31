@@ -120,7 +120,9 @@ abstract class DartTypeParser : LiteParser(
             isFunctionType(from) -> from
             b.rawLookup(from) == T.kw("void") -> after(from)
             b.rawLookup(from) == T.LPAREN -> afterRecord(from, level + 1) ?: return null
-            b.rawLookup(from) == T.IDENT -> afterPath(from).let { if (b.rawLookup(it) == T.LT) afterAngles(it, level) else it }
+            b.rawLookup(from) == T.IDENT -> afterPath(from).let {
+                if (b.rawLookup(it) == T.LT) afterAngles(it, level) else it
+            }
             else -> null
         } ?: return null
         while (true) {

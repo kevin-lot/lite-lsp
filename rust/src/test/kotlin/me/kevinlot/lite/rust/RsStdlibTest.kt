@@ -302,7 +302,9 @@ class RsStdlibTest : BasePlatformTestCase() {
             .multiResolve(false)
             .mapNotNull { it.element }
         val ms = (System.nanoTime() - start) / 1_000_000
-        val ok = targets.any { it.containingFile.virtualFile.path.endsWith(fileSuffix) && (it as? PsiNameIdentifierOwner)?.name == name }
+        val ok = targets.any {
+            it.containingFile.virtualFile.path.endsWith(fileSuffix) && (it as? PsiNameIdentifierOwner)?.name == name
+        }
         assertTrue(
             "resolved in $ms ms to "
             + "${targets.map { "${it.containingFile.virtualFile.path.substringAfter("stdlib/")}: ${it.text.take(50)}" }}",

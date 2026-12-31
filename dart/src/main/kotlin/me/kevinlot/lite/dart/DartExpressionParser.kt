@@ -29,7 +29,9 @@ abstract class DartExpressionParser : DartPatternParser() {
             "||",
             "??",
         )
-            .flatMapIndexed { index, signs -> signs.split(' ').map { sign -> (if (sign == "is") T.kw(sign) else T.op(sign)) to index + 1 } }
+            .flatMapIndexed { index, signs ->
+                signs.split(' ').map { sign -> (if (sign == "is") T.kw(sign) else T.op(sign)) to index + 1 }
+            }
             .toMap()
 
         /** After `a<b>`, they show that `b` is a type argument. */

@@ -315,7 +315,9 @@ object Hcl : Format(
                 }
             val passedProviders = PROVIDERS
                 .findAll(text)
-                .flatMap { map -> PROVIDER_VALUE.findAll(text, map.range.first).takeWhile { it.range.last <= map.range.last } }
+                .flatMap { map ->
+                    PROVIDER_VALUE.findAll(text, map.range.first).takeWhile { it.range.last <= map.range.last }
+                }
             (PROVIDER_USE.findAll(text) + passedProviders).forEach { m ->
                 val g = m.groups[2] ?: return@forEach
                 refs += Ref(

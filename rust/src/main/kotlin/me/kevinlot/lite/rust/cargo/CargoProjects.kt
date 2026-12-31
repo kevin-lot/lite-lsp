@@ -367,7 +367,9 @@ class CargoProjects(
         if (file.extension != "rs" && file.name != "Cargo.toml") return null
         return owningManifest(file)
             ?.let { FilePath(it.path) }
-            ?.let { path -> members.entries.firstOrNull { (_, covered) -> path in covered }?.key ?: EnvironmentKey(path.value) }
+            ?.let { path ->
+                members.entries.firstOrNull { (_, covered) -> path in covered }?.key ?: EnvironmentKey(path.value)
+            }
     }
 
     override fun libraries(find: (VfsUrl) -> VirtualFile?): List<LiteLibrary> {

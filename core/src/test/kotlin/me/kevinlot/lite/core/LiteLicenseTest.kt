@@ -16,7 +16,9 @@ class LiteLicenseTest {
             .listFiles()
             .orEmpty()
             .filter { it.isDirectory }
-            .flatMap { module -> module.listFiles { file -> file.name.startsWith("THIRD_PARTY_LICENSE-") }.orEmpty().toList() }
+            .flatMap { module ->
+                module.listFiles { file -> file.name.startsWith("THIRD_PARTY_LICENSE-") }.orEmpty().toList()
+            }
             .map { it.relativeTo(root).path }
             .sorted()
         assertEquals(

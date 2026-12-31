@@ -152,7 +152,9 @@ class TsCorpusTest : TsTestCase() {
                 packages,
                 lib?.let(::LibraryRoot),
             ))
-        val roots = (packages.map { it.value } + listOfNotNull(lib)).mapNotNull { LocalFileSystem.getInstance().refreshAndFindFileByPath(it) }
+        val roots = (packages.map { it.value } + listOfNotNull(lib)).mapNotNull {
+            LocalFileSystem.getInstance().refreshAndFindFileByPath(it)
+        }
         if (roots.isNotEmpty()) {
             WriteAction.runAndWait<RuntimeException> {
                 AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(

@@ -136,7 +136,9 @@ object QmlEnvironment {
         val content = ProjectFileIndex
             .getInstance(project)
             .getContentRootForFile(from)
-        return (importPaths + listOfNotNull(content)).mapNotNull { it.findFileByRelativePath(rel)?.takeIf { d -> d.isDirectory } }
+        return (importPaths + listOfNotNull(content)).mapNotNull {
+            it.findFileByRelativePath(rel)?.takeIf { d -> d.isDirectory }
+        }
     }
 
     /** The folder holding `shell.qml` above [from], bounded by its content root. */

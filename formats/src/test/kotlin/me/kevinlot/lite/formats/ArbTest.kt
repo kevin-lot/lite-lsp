@@ -68,7 +68,9 @@ class ArbTest : FmtTestCase() {
         val file = myFixture.configureByText("app_en.arb", en.trimIndent())
         val targets = (file.findElementAt(file.text.indexOf("@helloWorld") + 2)?.parent as FmtWord)
             .references
-            .flatMap { ref -> (ref as FmtReference).multiResolve(false).mapNotNull { it.element?.containingFile?.name } }
+            .flatMap { ref ->
+                (ref as FmtReference).multiResolve(false).mapNotNull { it.element?.containingFile?.name }
+            }
         assertEquals(listOf("app_en.arb"), targets)
     }
 

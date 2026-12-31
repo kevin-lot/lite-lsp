@@ -80,7 +80,9 @@ object KtCatalog {
                 .takeIf { path !in CatalogSection.entries.map(::accessor) }
                 .orEmpty()
         return offsets
-            .mapNotNull { offset -> file.findElementAt(offset)?.let { leaf -> leaf.parent.takeIf { it !is PsiFile } ?: leaf } }
+            .mapNotNull { offset ->
+                file.findElementAt(offset)?.let { leaf -> leaf.parent.takeIf { it !is PsiFile } ?: leaf }
+            }
             .ifEmpty { null }
     }
 

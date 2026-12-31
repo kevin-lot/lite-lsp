@@ -117,7 +117,11 @@ object DartResolver {
         val fields = DartCalls
             .parameters(owner)
             .filterIsInstance<DartName>()
-            .filter { owner.isA(E.EXTENSION_TYPE_DECLARATION) || FIELD_KEYWORDS.any { word -> it.declaration.child(word) != null } }
+            .filter {
+                owner.isA(E.EXTENSION_TYPE_DECLARATION) || FIELD_KEYWORDS.any { word ->
+                    it.declaration.child(word) != null
+                }
+            }
         val named = owner
             .childrenOf(E.COMPONENT_NAME)
             .drop(1)
@@ -172,7 +176,9 @@ object DartResolver {
         if (own.any { !it.declaration.isA(E.SETTER_DECLARATION) }) return own.map { DartMember(it, type) }
         return (
             own.map { DartMember(it, type) }
-            + DartTypes.supertypes(type).firstNotNullOfOrNull { parent -> members(parent, name, seen).ifEmpty { null } }.orEmpty()
+            + DartTypes.supertypes(type).firstNotNullOfOrNull { parent ->
+                members(parent, name, seen).ifEmpty { null }
+            }.orEmpty()
         )
     }
 
@@ -280,7 +286,9 @@ object DartResolver {
             .filter { name in it.text }
             .flatMap { it.children.filter { declaration -> declaration.isA(E.EXTENSION_DECLARATION) } }
             .flatMap { extension -> declaredMembers(extension).filter { it.text == name }.map { it to extension } }
-        val applied = found.mapNotNull { (member, extension) -> type?.let { DartTypes.applied(extension, it) }?.let { member to it } }
+        val applied = found.mapNotNull { (member, extension) ->
+            type?.let { DartTypes.applied(extension, it) }?.let { member to it }
+        }
         val specific = applied.filter { (_, own) ->
             applied.none { (_, other) -> DartTypes.isMoreSpecific(other.declaration, own.declaration) }
         }

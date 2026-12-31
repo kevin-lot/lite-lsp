@@ -123,7 +123,9 @@ fun terragruntSourceDir(file: VirtualFile): VirtualFile? {
             .filter { it.type == "terraform" }
             .mapNotNull { parsed.stringValue(block = it, name = "source") }
             .mapNotNull { QUOTED.find(it)?.groupValues?.get(1) }
-            .firstNotNullOfOrNull { resolveHclLiteralPath(fromFile = file, path = LinkPath(it))?.takeIf { dir -> dir.isDirectory } }
+            .firstNotNullOfOrNull {
+                resolveHclLiteralPath(fromFile = file, path = LinkPath(it))?.takeIf { dir -> dir.isDirectory }
+            }
     }
 }
 

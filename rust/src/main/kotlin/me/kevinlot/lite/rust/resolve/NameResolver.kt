@@ -94,7 +94,9 @@ object NameResolver {
     fun fieldName(field: PsiElement): String? {
         return when (field.elementType) {
             E.NAMED_FIELD_DECL -> (field as RsNamedElement).name
-            E.TUPLE_FIELD_DECL -> field.parent?.takeIf { it.isA(E.TUPLE_FIELDS) }?.children(E.TUPLE_FIELD_DECL)?.indexOf(field)?.toString()
+            E.TUPLE_FIELD_DECL -> field.parent?.takeIf {
+                it.isA(E.TUPLE_FIELDS)
+            }?.children(E.TUPLE_FIELD_DECL)?.indexOf(field)?.toString()
             else -> null
         }
     }

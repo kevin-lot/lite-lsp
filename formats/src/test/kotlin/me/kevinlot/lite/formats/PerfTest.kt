@@ -37,7 +37,9 @@ class PerfTest : FmtTestCase() {
                     psiManager.dropPsiCaches()
                     PsiTreeUtil
                         .findChildrenOfType(myFixture.file, FmtWord::class.java)
-                        .forEach { word -> word.references.forEach { (it as? PsiPolyVariantReference)?.multiResolve(false) } }
+                        .forEach { word ->
+                            word.references.forEach { (it as? PsiPolyVariantReference)?.multiResolve(false) }
+                        }
                 }
             }
             val format = (file as FmtFile).format

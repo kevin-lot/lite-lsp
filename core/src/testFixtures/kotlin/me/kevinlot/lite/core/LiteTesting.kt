@@ -43,7 +43,9 @@ fun CodeInsightTestFixture.annotated(
 ): String {
     configureByText(name, code)
     return doHighlighting()
-        .filter { it.forcedTextAttributesKey?.externalName?.let { key -> key.startsWith(prefix) || key in others } == true }
+        .filter {
+            it.forcedTextAttributesKey?.externalName?.let { key -> key.startsWith(prefix) || key in others } == true
+        }
         .sortedBy { it.startOffset }
         .joinToString(
             " ",

@@ -55,7 +55,9 @@ class CsvPreviewEditor(
         get() {
             return (
                 listOf((0 until table.columnCount).map(table::getColumnName))
-                + (0 until table.rowCount).map { row -> (0 until table.columnCount).map { table.getValueAt(row, it).toString() } }
+                + (0 until table.rowCount).map { row ->
+                    (0 until table.columnCount).map { table.getValueAt(row, it).toString() }
+                }
             )
         }
 

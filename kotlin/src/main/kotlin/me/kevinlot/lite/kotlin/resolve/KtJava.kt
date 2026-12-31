@@ -204,7 +204,9 @@ object KtJava {
         return JavaPsiFacade
             .getInstance(e.project)
             .findPackage(name.value)
-            ?: KtClasspath.of(e.project).jarDirectories(name).firstOrNull()?.let { PsiManager.getInstance(e.project).findDirectory(it) }
+            ?: KtClasspath.of(e.project).jarDirectories(name).firstOrNull()?.let {
+                PsiManager.getInstance(e.project).findDirectory(it)
+            }
     }
 
     /**

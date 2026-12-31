@@ -230,7 +230,9 @@ object TsTypes {
                 is TsTy.Fn -> {
                     es5Members(ty.sig, name, static = true)
                         .map { TsMember(it, ty) }
-                        .ifEmpty { TsGlobals.type("Function", ty.sig)?.let { instanceMembers(TsTy.Inst(it), name) }.orEmpty() }
+                        .ifEmpty {
+                            TsGlobals.type("Function", ty.sig)?.let { instanceMembers(TsTy.Inst(it), name) }.orEmpty()
+                        }
                 }
                 is TsTy.Union -> ty.parts.flatMap { members(it, name) }
                 is TsTy.Host -> ty.type.hostMembers(name).map { TsMember(it, ty) }
@@ -295,7 +297,9 @@ object TsTypes {
         val base = TsResolver
             .resolve(expr)
             .firstOrNull { it is TsClass }
-            ?: expr.referencedName?.let { n -> TsResolver.resolveName(n, expr, Space.TYPE).firstOrNull { it is TsClass } }
+            ?: expr.referencedName?.let { n ->
+                TsResolver.resolveName(n, expr, Space.TYPE).firstOrNull { it is TsClass }
+            }
         val baseTy = base?.let { TsTy.Inst(it, args) }
         return listOfNotNull(baseTy)
     }
@@ -387,7 +391,11 @@ object TsTypes {
             file
                 .children
                 .filter { it.node.elementType == E.EXPRESSION_STATEMENT }
-                .mapNotNull { it.firstChild?.takeIf { a -> a.node.elementType == E.ASSIGNMENT_EXPRESSION }?.firstChild as? TsReferenceExpr }
+                .mapNotNull {
+                    it.firstChild?.takeIf { a ->
+                        a.node.elementType == E.ASSIGNMENT_EXPRESSION
+                    }?.firstChild as? TsReferenceExpr
+                }
                 .groupBy { Assigned(
                     it.qualifier?.text?.replace(" ", ""),
                     it.referencedName,
@@ -544,7 +552,9 @@ object TsTypes {
             E.PROPERTY_ASSIGNMENT,
             E.SHORTHAND_PROPERTY,
             E.ENUM_MEMBER -> memberTy(d, TsTy.Unknown)
-            E.REFERENCE -> d.parent?.takeIf { it.node.elementType == E.ASSIGNMENT_EXPRESSION }?.let { lastOperandTy(it) } ?: TsTy.Unknown
+            E.REFERENCE -> d.parent?.takeIf {
+                it.node.elementType == E.ASSIGNMENT_EXPRESSION
+            }?.let { lastOperandTy(it) } ?: TsTy.Unknown
             E.VARIABLE -> variableTy(d as TsElement)
             else -> if (d is PsiFile) TsTy.Static(d) else TsTy.Unknown
         }
@@ -982,7 +992,9 @@ object TsTypes {
             is TsTy.Obj -> signatureMember(ct, E.CONSTRUCT_SIGNATURE)?.let { returnTy(it, n) } ?: TsTy.Unknown
 
             // ES5: `new F()` where `F` is a plain function
-            is TsTy.Fn -> ct.sig.takeIf { it.node.elementType in ES5_CONSTRUCTORS }?.let { TsTy.Inst(it, args) } ?: TsTy.Unknown
+            is TsTy.Fn -> ct.sig.takeIf {
+                it.node.elementType in ES5_CONSTRUCTORS
+            }?.let { TsTy.Inst(it, args) } ?: TsTy.Unknown
             else -> TsTy.Unknown
         }
     }

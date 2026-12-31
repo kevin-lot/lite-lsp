@@ -393,7 +393,9 @@ class RsCargoTest : BasePlatformTestCase() {
     ) {
         assertTrue(
             targets.map { it.containingFile.virtualFile.path }.toString(),
-            targets.any { it.containingFile.virtualFile.path.endsWith(file) && (it as? PsiNameIdentifierOwner)?.name == name },
+            targets.any {
+                it.containingFile.virtualFile.path.endsWith(file) && (it as? PsiNameIdentifierOwner)?.name == name
+            },
         )
     }
 

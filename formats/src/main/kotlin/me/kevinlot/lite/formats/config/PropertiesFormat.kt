@@ -111,7 +111,9 @@ object Properties : Format(
         override fun scope(file: PsiFile): List<PsiFile> {
             return (
                 listOf(file)
-                + file.originalFile.containingDirectory?.files.orEmpty().filter { it != file && (it as? FmtFile)?.format == Properties }
+                + file.originalFile.containingDirectory?.files.orEmpty().filter {
+                    it != file && (it as? FmtFile)?.format == Properties
+                }
             )
         }
     }

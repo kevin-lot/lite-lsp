@@ -111,7 +111,9 @@ object GroovyPaths {
             file.originalFile.virtualFile?.parent,
             GroovyProject.rootOf(file),
         )
-        val found = folders.firstNotNullOfOrNull { folder -> folder.findFileByRelativePath(path)?.takeIf { !it.isDirectory } }
+        val found = folders.firstNotNullOfOrNull { folder ->
+            folder.findFileByRelativePath(path)?.takeIf { !it.isDirectory }
+        }
             ?: return null
         return PsiManager
             .getInstance(literal.project)
@@ -234,7 +236,9 @@ object GroovyResolve {
             null -> fields.ifEmpty { accessors }.ifEmpty { methods }.ifEmpty { inner }
             else -> methods.ifEmpty { fields }
         }
-        return own.ifEmpty { superClasses(cls).firstNotNullOfOrNull { members(it, name, arity, seen).ifEmpty { null } }.orEmpty() }
+        return own.ifEmpty {
+            superClasses(cls).firstNotNullOfOrNull { members(it, name, arity, seen).ifEmpty { null } }.orEmpty()
+        }
     }
 
     fun resolveClass(
@@ -247,10 +251,18 @@ object GroovyResolve {
             .imports(file)
             .filter { !it.isStatic }
         return firstFound(
-            { enclosingClasses(place).flatMap { sequenceOf(it) + it.innerClasses }.filter { it.name == name }.take(1).toList() },
+            {
+                enclosingClasses(place).flatMap {
+                    sequenceOf(it) + it.innerClasses
+                }.filter { it.name == name }.take(1).toList()
+            },
             { GroovyFiles.classes(file).filter { it.name == name }.take(1) },
             { imports.filter { it.importedName == name }.flatMap { qualified(place, it.qualifiedName) } },
-            { named(place, name).filter { it.outerClass == null && GroovyFiles.packageName(it.containingFile) == packageName } },
+            {
+                named(place, name).filter {
+                    it.outerClass == null && GroovyFiles.packageName(it.containingFile) == packageName
+                }
+            },
             { imports.filter { it.isStar }.flatMap { qualified(
                 place,
                 it.qualifiedName.asPackage().child(name),
