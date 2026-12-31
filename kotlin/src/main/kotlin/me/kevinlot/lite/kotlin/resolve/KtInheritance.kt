@@ -105,7 +105,9 @@ object KtInheritance : LiteHierarchy {
         if (member is PsiMember) return member.containingClass
         val parent = member.parent ?: return null
         if (parent.node.elementType == E.CLASS_BODY) {
-            return parent.parent.takeIf { it is KtClass || it is KtObjectDeclaration }
+            return parent
+                .parent
+                .takeIf { it is KtClass || it is KtObjectDeclaration }
         }
         if (member is KtParameter && member.isProperty) return parent.parent?.parent as? KtClass
         return null

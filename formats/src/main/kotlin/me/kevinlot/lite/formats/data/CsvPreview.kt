@@ -114,7 +114,10 @@ class CsvPreviewEditor(
     ) {
         val metrics = table.getFontMetrics(table.font)
         names.forEachIndexed { index, name ->
-            val measured = body.asSequence().take(MEASURED_ROWS).map { it[index].toString() }
+            val measured = body
+                .asSequence()
+                .take(MEASURED_ROWS)
+                .map { it[index].toString() }
             val widest = (measured + name).maxOf(metrics::stringWidth)
             table.columnModel.getColumn(index).preferredWidth = (widest + JBUI.scale(18)).coerceIn(
                 JBUI.scale(40),

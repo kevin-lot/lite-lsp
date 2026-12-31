@@ -259,7 +259,9 @@ class TsEnvironments(
             root: File,
         ): Boolean {
             if (LiteFiles.isInside(dir, root)) return true
-            val written = readJson(File(dir, "package.json"))?.get("name")?.takeIf { it.isJsonPrimitive }
+            val written = readJson(File(dir, "package.json"))
+                ?.get("name")
+                ?.takeIf { it.isJsonPrimitive }
             return written?.asString == name.value
         }
 

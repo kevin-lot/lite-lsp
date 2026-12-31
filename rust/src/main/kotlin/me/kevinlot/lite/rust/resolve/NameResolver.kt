@@ -90,7 +90,9 @@ object NameResolver {
         val all = if (pat is RsPatBinding) {
             listOf(pat)
         } else {
-            pat.descendants(E.PAT_BINDING).filterIsInstance<RsPatBinding>()
+            pat
+                .descendants(E.PAT_BINDING)
+                .filterIsInstance<RsPatBinding>()
         }
         return all.filter { it.name == name && resolvePatBinding(it).isEmpty() }
     }

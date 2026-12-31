@@ -91,7 +91,9 @@ object Properties : Format(
                 .all(text)
                 .filter { !it.isComment }
                 .toList()
-            val written = entries.asSequence().filter { it.valueStart < it.end }
+            val written = entries
+                .asSequence()
+                .filter { it.valueStart < it.end }
             val values = Offsets(written.map { it.valueStart until it.end })
             return Links(
                 decls = entries

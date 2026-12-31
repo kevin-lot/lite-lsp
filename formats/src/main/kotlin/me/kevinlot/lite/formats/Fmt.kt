@@ -115,7 +115,9 @@ abstract class Linker {
     ): PsiFileSystemItem? {
         val dir = file.originalFile.virtualFile?.parent ?: return null
         val found = if (path.value.startsWith("/")) {
-            dir.fileSystem.findFileByPath(path.value)
+            dir
+                .fileSystem
+                .findFileByPath(path.value)
         } else {
             dir.findFileByRelativePath(path.value)
         }

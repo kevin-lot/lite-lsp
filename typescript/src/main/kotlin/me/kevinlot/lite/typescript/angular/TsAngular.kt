@@ -279,7 +279,9 @@ object AngularTemplates {
                 ) { element ->
                     if (element is XmlAttribute) found += declared(element).map { Variable(it, element) }
                     if (injected && element is TsNamedDecl && element.type == E.VARIABLE) {
-                        element.name?.let { found += Variable(it, element) }
+                        element
+                            .name
+                            ?.let { found += Variable(it, element) }
                     }
                     if (!injected && element is PsiLanguageInjectionHost) {
                         manager.enumerate(

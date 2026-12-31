@@ -211,7 +211,9 @@ object Gherkin : Format(
                 .findAll(text)
                 .toList()
             val dead = Offsets(deadText.asSequence().map { it.range })
-            val commentLines = deadText.asSequence().filter { it.value.trimStart().startsWith("#") }
+            val commentLines = deadText
+                .asSequence()
+                .filter { it.value.trimStart().startsWith("#") }
             val comments = Offsets(commentLines.map { it.range })
             val live = { offset: Int -> offset !in dead }
             val starts = SCENARIO
@@ -381,7 +383,9 @@ object StepDefinitions {
     private fun alternation(word: List<Part>): String {
         val written = word.joinToString("") { it.regex }
         if (word.none { it.kind == Kind.SLASH }) return written
-        val alternatives = word.runs(Kind.SLASH).map { alternative -> alternative.joinToString("") { it.regex } }
+        val alternatives = word
+            .runs(Kind.SLASH)
+            .map { alternative -> alternative.joinToString("") { it.regex } }
         return (alternatives + written).joinToString("|", "(?:", ")")
     }
 

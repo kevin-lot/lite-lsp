@@ -271,7 +271,9 @@ object AngularComponents {
         if (element.containingFile?.originalFile?.viewProvider?.baseLanguage == AngularLanguage) {
             return true
         }
-        val host = InjectedLanguageManager.getInstance(element.project).getInjectionHost(element)
+        val host = InjectedLanguageManager
+            .getInstance(element.project)
+            .getInjectionHost(element)
         return (host as? TsStringLiteral)?.let(AngularTemplates::isInline) == true
     }
 

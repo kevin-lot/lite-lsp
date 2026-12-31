@@ -215,9 +215,9 @@ object TsGlobals {
                     || (c as? TsElement)?.hasModifier("export") == true
             }
         if (!module) {
-            file.children.forEach { s ->
-                TsScopes.declaredBy(s).forEach { (it as? TsNamedDecl)?.name?.let(keys::add) }
-            }
+            file
+                .children
+                .forEach { s -> TsScopes.declaredBy(s).forEach { (it as? TsNamedDecl)?.name?.let(keys::add) } }
         }
         file
             .children

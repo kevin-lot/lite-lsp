@@ -54,7 +54,9 @@ object QmlDirs {
                     // QtQuick.Controls: `default import QtQuick.Controls.Basic` (the `optional` styles are
                     // alternatives)
                     "default" -> if (words.getOrNull(1) == "import") {
-                        words.getOrNull(2)?.let { imports += QmlModuleUri(it) }
+                        words
+                            .getOrNull(2)
+                            ?.let { imports += QmlModuleUri(it) }
                     }
                     "import" -> words.getOrNull(1)?.let { imports += QmlModuleUri(it) }
                     "typeinfo" -> words.getOrNull(1)?.let { typeInfo += LinkPath(it) }

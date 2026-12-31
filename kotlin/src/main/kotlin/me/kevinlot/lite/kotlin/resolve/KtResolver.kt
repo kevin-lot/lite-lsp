@@ -372,7 +372,9 @@ object KtResolver {
                     is KtClass -> {
                         out += declarationsIn(d.body, name, call)
                         if (!call || isReferenced(place)) {
-                            out += d.primaryConstructorParameters.filter { it.isProperty && it.name == name }
+                            out += d
+                                .primaryConstructorParameters
+                                .filter { it.isProperty && it.name == name }
                         }
                         if (out.isNotEmpty()) return
                         // Generated members of data classes navigate to the class itself.

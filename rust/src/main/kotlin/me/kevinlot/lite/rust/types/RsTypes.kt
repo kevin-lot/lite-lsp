@@ -169,7 +169,10 @@ object RsTypes {
             .orEmpty()
             .flatMap { it.children(E.WHERE_PRED) }
             .filter { pred ->
-                val path = pred.child(RS_TYPES)?.takeIf { it.isA(E.PATH_TYPE) }?.child(E.PATH)
+                val path = pred
+                    .child(RS_TYPES)
+                    ?.takeIf { it.isA(E.PATH_TYPE) }
+                    ?.child(E.PATH)
                 path?.text == (param as RsNamedElement).name
             }
             .forEach { bounds += polybounds(it) }
@@ -756,7 +759,10 @@ object RsTypes {
         val base = if (impl != null) {
             typeOfChild(impl)
         } else {
-            self.ancestor(E.TRAIT_ITEM)?.let { Ty.Dyn(listOf(it)) } ?: Ty.Unknown
+            self
+                .ancestor(E.TRAIT_ITEM)
+                ?.let { Ty.Dyn(listOf(it)) }
+                ?: Ty.Unknown
         }
         self
             .child(RS_TYPES)

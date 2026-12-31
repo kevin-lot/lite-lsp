@@ -139,7 +139,9 @@ object DartLibraries {
                 ?.get(2)
             val owner = uri
                 ?.let {
-                    it.takeIf(String::isNotEmpty)?.let { written -> resolveUri(file, DartUri(written)) }
+                    it
+                        .takeIf(String::isNotEmpty)
+                        ?.let { written -> resolveUri(file, DartUri(written)) }
                         ?: siblingOwner(file)
                 }
                 ?: file

@@ -257,7 +257,10 @@ object TsTypes {
         return when (m.node.elementType) {
             E.ENUM_MEMBER -> TsTy.Inst(m.parent)
             E.METHOD -> if ((m as TsFunction).isGetter) {
-                m.returnType?.let { tyOf(it, env) } ?: TsTy.Unknown
+                m
+                    .returnType
+                    ?.let { tyOf(it, env) }
+                    ?: TsTy.Unknown
             } else {
                 TsTy.Fn(m, env, receiver)
             }
