@@ -58,8 +58,8 @@ open class LiteFile(
 }
 
 /**
- * A file type of a language. [name] is unique in the IDE; [displayName] is null when the name of the language is correct. [icon] is a
- * resource of the module of the subclass. Without it, the text icon: else the name shifts in the tree.
+ * A file type of a language. [name] is unique in the IDE; [displayName] is null when the name of the language is
+ * correct. [icon] is a resource of the module of the subclass, else the text icon: with none, the name shifts.
  */
 open class LiteFileType(
     language: Language,

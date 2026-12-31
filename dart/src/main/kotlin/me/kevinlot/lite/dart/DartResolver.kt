@@ -19,8 +19,8 @@ data class DartMember(
 )
 
 /**
- * Dart name resolution: locals and patterns, parameters, members (inherited ones included), top-level names of the library, of its imports
- * and of what they export. Members of `a.b` come from the type of `a`: written, or read from its initializer.
+ * Dart name resolution: locals and patterns, parameters, members (also inherited), top-level names of the library, of
+ * its imports and of what they export. A member of `a.b` comes from the type of `a`, written or of its initializer.
  */
 object DartResolver {
     private val GUARD = RecursionGuard()
@@ -268,8 +268,8 @@ object DartResolver {
     }
 
     /**
-     * `x.name` when the type of `x` has no such member: the extensions the file sees that declare it. Those whose `on` type the receiver
-     * [type] is win, with the type arguments it gives them; when none does, or the type is unknown, all are kept.
+     * `x.name` when the type of `x` has no such member: the extensions the file sees that declare it. Those whose `on`
+     * type fits the receiver [type] win, with its type arguments; with none, or an unknown type, all are kept.
      */
     private fun extensions(
         file: DartFile,

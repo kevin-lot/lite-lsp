@@ -13,8 +13,8 @@ version = providers
     .ifEmpty { "0.0.0" }
 
 allprojects {
-    // Each resolved dependency, the transitive ones too, is pinned in the gradle.lockfile of its project, which the CI scans for known
-    // vulnerabilities (osv-scanner). After a change of a version: `./gradlew lockDependencies --write-locks`.
+    // Each resolved dependency, the transitive ones too, is pinned in the gradle.lockfile of its project: the CI scans
+    // it (osv-scanner). After a change of a version: `./gradlew lockDependencies --write-locks`.
     dependencyLocking {
         lockAllConfigurations()
         // the offline pins (design/development.md) resolve other versions than the locks
@@ -115,8 +115,8 @@ tasks.processResources {
     }
 }
 
-// The updatePlugins.xml of a custom plugin repository (doc/installation.md), next to the plugin zip: what an IDE reads to install and
-// update the plugin. `pluginUrl` (gradle.properties) is the URL of the zip, `{version}` standing for the version.
+// The updatePlugins.xml of a custom plugin repository (doc/installation.md): what an IDE reads to install and update
+// the plugin. `pluginUrl` (gradle.properties) is the URL of the zip, with `{version}` for the version.
 tasks.register(
     "pluginRepository",
 ) {

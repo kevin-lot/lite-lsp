@@ -7,8 +7,8 @@ import me.kevinlot.lite.core.ModuleRoots
 import me.kevinlot.lite.core.dirs
 
 /**
- * The roots of a Python project (`pyproject.toml`, `setup.cfg`, `setup.py`): `src/` (the src layout), `tests/`; out, its virtual
- * environment (a folder with `pyvenv.cfg`: its packages are a library, PyLibraryRootsProvider), caches and builds.
+ * The roots of a Python project (`pyproject.toml`, `setup.cfg`, `setup.py`): `src/` (the src layout), `tests/`; out,
+ * its virtual environment (`pyvenv.cfg`; its packages are a library, PyLibraryRootsProvider), caches and builds.
  */
 class PyprojectManifests : BuildManifests() {
     override val manifests = setOf(

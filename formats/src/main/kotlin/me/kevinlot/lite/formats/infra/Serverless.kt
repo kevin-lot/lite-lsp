@@ -191,8 +191,8 @@ object Serverless {
     }
 
     /**
-     * What a file declares for CloudFormation, by `Kind/Name`: `Resources` and the like, at the top or under `resources:`. Also what
-     * Serverless makes: `HelloLambdaFunction` and `HelloLogGroup` of the function `hello`, `XLambdaLayer` of `x`.
+     * What a file declares for CloudFormation, by `Kind/Name`: `Resources` and others, at the top or in `resources:`.
+     * Also what Serverless adds: `HelloLambdaFunction` and `HelloLogGroup` for `hello`.
      */
     private fun declarations(file: PsiFile): Map<String, List<Decl>> {
         return CachedValuesManager.getCachedValue(

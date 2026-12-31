@@ -18,8 +18,8 @@ import me.kevinlot.lite.kotlin.types.KtTy
 import me.kevinlot.lite.kotlin.types.KtTypes
 
 /**
- * Overloads by argument types: of the candidates with the right count, those that accept each known type; then the most specific. A Java
- * primitive fits its box, an integer literal also fits `Long`, `Short` and `Byte`, and an unknown type fits all.
+ * Overloads by argument types: of those with the right count, the ones that accept each known type; then the most
+ * specific. A Java primitive fits its box, an integer literal `Long`, `Short` and `Byte`, an unknown type all.
  */
 internal object KtOverloads {
     private const val ANY = 0

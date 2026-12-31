@@ -254,8 +254,8 @@ object NameResolver {
     }
 
     /**
-     * All that [name] means in module [mod] (items, imports, globs), memoized per module. During a glob prefix, globs are left out. That
-     * partial result is not memoized: else each prefix reads the next glob, deeper each time (web-sys has 1700 globs).
+     * All that [name] means in module [mod] (items, imports, globs), memoized per module. During a glob prefix, globs
+     * are left out, and the result is not memoized: else each prefix reads the next glob (web-sys has 1700).
      */
     fun moduleScope(
         mod: PsiElement,

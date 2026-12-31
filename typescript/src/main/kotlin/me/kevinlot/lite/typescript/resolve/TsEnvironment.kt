@@ -40,8 +40,8 @@ import me.kevinlot.lite.core.VfsUrl
 import org.jetbrains.annotations.TestOnly
 
 /**
- * A JavaScript/TypeScript project: its root and its declared dependencies in its own `node_modules`. Nothing is installed. Also every
- * `@types` package and the TypeScript standard library (`typescript/lib`, else the global Node installation).
+ * A JavaScript/TypeScript project: its root and its declared dependencies in its own `node_modules`. Nothing is
+ * installed. Also the `@types` packages and the standard library (`typescript/lib`, else of the global Node).
  */
 data class TsProjectEnv(
     val root: ProjectRoot,

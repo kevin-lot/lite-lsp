@@ -31,8 +31,8 @@ class DartLocalizationSearcher : LiteWordSearcher(
 }
 
 /**
- * Flutter localization: `l10n.helloWorld` is the message `helloWorld` of the `.arb` files, which the generated getter stands for. A key and
- * its getter match whatever their case and underscores: some generators turn `Button_Cancel` into `buttonCancel`.
+ * Flutter localization: `l10n.helloWorld` is the message `helloWorld` of the `.arb` files, which the generated getter
+ * stands for. The case and the underscores do not count: some generators turn `Button_Cancel` into `buttonCancel`.
  */
 object DartLocalizations {
     private const val EXTENSION = "arb"

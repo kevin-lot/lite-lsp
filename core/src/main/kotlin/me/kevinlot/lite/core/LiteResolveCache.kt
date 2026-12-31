@@ -12,8 +12,8 @@ import com.intellij.util.containers.ContainerUtil
 import java.util.concurrent.ConcurrentMap
 
 /**
- * Resolve results per reference, dropped on a PSI change, for languages whose resolution can need the name itself. A reference met again in
- * its own resolution gets no result. What depends on that cut is kept for the run only: it stays linear.
+ * Resolve results per reference, dropped on a PSI change, for languages whose resolution can need the name itself. A
+ * reference met again in its own resolution gets no result. What depends on that cut lasts one run: it stays linear.
  */
 object LiteResolveCache {
     private val CACHE = Key.create<CachedValue<ConcurrentMap<PsiReference, Array<ResolveResult>>>>("lite.resolve.cache")

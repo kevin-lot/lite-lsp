@@ -68,8 +68,8 @@ class MdDiagrams(
 }
 
 /**
- * The `imageCache` of a preview: Swing takes each image here and loads none. Never a remote address: it tells the author. A local file
- * loads only when it is a regular file of at most [MAX_FILE_BYTES], within the pixels left to the page.
+ * The `imageCache` of a preview: Swing takes each image here and loads none. Never a remote address: it tells the
+ * author. A local file loads only when it is a regular file of at most [MAX_FILE_BYTES], within the pixels left.
  */
 class MdImages(
     private val diagrams: Map<String, Image>,

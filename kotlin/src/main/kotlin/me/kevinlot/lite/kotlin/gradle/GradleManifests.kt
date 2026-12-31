@@ -14,8 +14,8 @@ import me.kevinlot.lite.core.dirs
 private val JVM = setOf("java", "kotlin", "groovy", "scala")
 
 /**
- * The roots of a Gradle project (`build.gradle(.kts)`), as the Gradle plugin's import: its source sets, the folders its script names in
- * `srcDir(…)` / `srcDirs(…)`, the code it generated (`build/generated`); out, the rest of `build/` and `.gradle/`.
+ * The roots of a Gradle project (`build.gradle(.kts)`), as the Gradle plugin's import: its source sets, the folders of
+ * `srcDir(…)` and `srcDirs(…)`, the generated code (`build/generated`); out, the rest of `build/` and `.gradle/`.
  */
 class GradleManifests : BuildManifests() {
     private companion object {

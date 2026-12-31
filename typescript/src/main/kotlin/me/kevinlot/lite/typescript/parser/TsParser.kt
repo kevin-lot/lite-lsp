@@ -8,8 +8,8 @@ import me.kevinlot.lite.typescript.lexer.TsTokens as T
 import me.kevinlot.lite.typescript.parser.TsElementTypes as E
 
 /**
- * Error-tolerant recursive descent for TypeScript, JavaScript and JSX. [jsx] only changes what `<` means where an expression starts. Binary
- * operators are flat: precedence does not matter for navigation. QML calls the protected entry points.
+ * Error-tolerant recursive descent for TypeScript, JavaScript and JSX. [jsx] only changes what `<` means where an
+ * expression starts. Binary operators are flat: navigation needs no precedence. QML calls the protected entry points.
  */
 open class TsParser(
     private val jsx: Boolean,

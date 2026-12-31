@@ -207,8 +207,8 @@ object DartLibraries {
     }
 
     /**
-     * The libraries [file] gives to who imports it: itself and what it exports, each with the chains of exports leading to it. A library is
-     * often reached twice (`export 'a.dart' show A;` and, further, a plain `export 'a.dart';`): a name passes when one chain lets it.
+     * The libraries [file] gives to who imports it: itself and what it exports, each with its chains of exports. A
+     * library can come twice (`export 'a.dart' show A;`, `export 'a.dart';`): one chain that gives the name is enough.
      */
     private fun exports(file: DartFile): Map<DartFile, List<List<DartDirective>>> {
         return CachedValuesManager.getCachedValue(

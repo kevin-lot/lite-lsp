@@ -360,8 +360,8 @@ class CargoProjects(
     }
 
     /**
-     * The crate of [file]: its nearest `Cargo.toml`, never above the opened folder, with the dependencies it declares. The sibling projects
-     * of the opened folder are not read. A member has the key of the loaded workspace that covers it.
+     * The crate of [file]: its nearest `Cargo.toml`, never above the opened folder, with the dependencies it declares.
+     * The projects beside the opened folder are not read. A member has the key of the workspace that covers it.
      */
     override fun keyOf(file: VirtualFile): EnvironmentKey? {
         if (file.extension != "rs" && file.name != "Cargo.toml") return null

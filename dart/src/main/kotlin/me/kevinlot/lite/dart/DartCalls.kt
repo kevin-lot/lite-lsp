@@ -114,8 +114,8 @@ object DartCalls {
     }
 
     /**
-     * The type arguments of a call of [callee]: written (`f<int>()`), else read from the arguments. Those of a constructor are the type
-     * parameters of its class. [closures] off leaves the closures out: their own parameters are typed from the rest.
+     * The type arguments of a call of [callee]: written (`f<int>()`), else read from the arguments. A constructor has
+     * the type parameters of its class. [closures] off leaves the closures out: the rest gives their types.
      */
     fun inferred(
         call: PsiElement,

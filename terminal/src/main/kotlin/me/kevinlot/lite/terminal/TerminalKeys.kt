@@ -31,8 +31,8 @@ import kotlinx.coroutines.withContext
 private val LOG = Logger.getInstance(TerminalKeys::class.java)
 
 /**
- * Takes the key from the IDE event queue, before the keymap, while a terminal has the focus. [TerminalKeysInstaller] also listens. JediTerm
- * has no listener before its encoder, and the dispatcher of a reworked terminal runs its allowed actions first.
+ * Takes the key from the IDE event queue, before the keymap, while a terminal has the focus. [TerminalKeysInstaller]
+ * also listens. JediTerm has no listener before its encoder, and a reworked terminal runs its allowed actions first.
  */
 @Service(Service.Level.APP)
 class TerminalKeysDispatcher : Disposable {

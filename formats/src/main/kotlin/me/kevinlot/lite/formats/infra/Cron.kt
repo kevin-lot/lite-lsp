@@ -1,6 +1,6 @@
 /*
- * Cron expressions, with a lexer and a parser: a bad expression is a syntax error. CronInjector.kt puts them in YAML and HCL.
- * Two dialects: five fields (crontab, GitHub Actions, Kubernetes), and AWS `cron(…)` with six fields and `rate(…)`.
+ * Cron expressions, with a lexer and a parser: a bad expression is a syntax error. CronInjector.kt puts them in YAML
+ * and HCL. Two dialects: five fields (crontab, GitHub, Kubernetes), and AWS: `cron(…)` of six fields, `rate(…)`.
  */
 
 package me.kevinlot.lite.formats.infra

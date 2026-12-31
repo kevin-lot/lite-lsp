@@ -187,8 +187,8 @@ class JinjaTag(
 )
 
 /**
- * Jinja2: a name → its variable, parameter or `macro`; `m.name` → the imported template; a block → the extended block. It reads `{% %}`,
- * `{{ }}`, `{# #}`, or `<% %>`, `<< >>`, `<# #>` when `{{ }}` belongs to the output (GitHub workflows).
+ * Jinja2: a name → its variable, parameter or `macro`; `m.name` → the imported template; a block → the extended block.
+ * It reads `{% %}`, `{{ }}`, `{# #}`, or `<% %>`, `<< >>`, `<# #>` when `{{ }}` is of the output (GitHub workflows).
  */
 object Jinja : Format(
     FormatId("Jinja"),

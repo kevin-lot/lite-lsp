@@ -7,8 +7,8 @@ import me.kevinlot.lite.python.lexer.PyTokens as T
 import me.kevinlot.lite.python.parser.PyElementTypes as E
 
 /**
- * Partial, tolerant Python parser, after the language reference (3.15). The column of the first token of a line gives its block.
- * Navigation reads the declarations, the scopes, the imports and the expressions. The other statements have a common node.
+ * Partial, tolerant Python parser, after the language reference (3.15). The column of the first token of a line gives
+ * its block. Navigation reads the declarations, scopes, imports and expressions. The rest has a common node.
  */
 class PyParser : PyPatternParser() {
     private companion object {

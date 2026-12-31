@@ -29,8 +29,8 @@ interface LiteEnvironment {
 }
 
 /**
- * A build tool's manifests (`Cargo.toml`), and what they give in place of the official import: folder roots and libraries. One listener of
- * a `postStartupActivity` watches the manifests, for [LiteModuleRoots] and for [environment].
+ * A build tool's manifests (`Cargo.toml`), and what they give in place of the official import: folder roots and
+ * libraries. One listener of a `postStartupActivity` watches them, for [LiteModuleRoots] and [environment].
  */
 abstract class BuildManifests : ProjectActivity {
     /** Files that change the [environment] but give no roots (`Cargo.lock`, a version catalog). */

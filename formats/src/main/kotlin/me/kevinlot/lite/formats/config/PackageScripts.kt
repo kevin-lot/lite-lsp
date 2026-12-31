@@ -124,7 +124,7 @@ class PackageScriptReference(
 
 /*
  * The `scripts` of a `package.json` (the JSON plugin's PSI; loaded with it, see lite-json.xml): each one is read as
- * Lite Shell, and the script a package manager runs there (`yarn build`, `npm run lint`, `run-s a b`) points to its entry.
+ * Lite Shell, and a script that a package manager runs there (`yarn build`, `run-s a b`) points to its entry.
  */
 object PackageScripts {
     private val NAME = Regex("""(?<![\w:.-])[\w:.-]+""")

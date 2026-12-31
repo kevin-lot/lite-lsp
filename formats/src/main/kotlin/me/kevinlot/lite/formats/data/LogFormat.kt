@@ -287,8 +287,8 @@ internal object LogLinks : Linker() {
     }
 
     /**
-     * The files [path] names: as written, from a folder above the log, else the files of the project of that name whose path ends most like
-     * it (a log is often written on another machine). A stack frame of the JVM gives the package for a path.
+     * The files [path] names: as written, from a folder above the log, else the files of the project of that name whose
+     * path ends most like it: a log can come from another machine. A stack frame of the JVM gives the package.
      */
     private fun files(
         file: PsiFile,

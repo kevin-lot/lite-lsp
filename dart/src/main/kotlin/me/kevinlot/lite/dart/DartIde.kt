@@ -111,8 +111,8 @@ class DartHighlightingAnnotator : Annotator {
     }
 
     /**
-     * A qualified name nests: `a.b.c` is a reference holding the reference `a.b`, a dot and `c`. Without resolve, a name written like a
-     * type (`Text`, `_BadgeState`, `T`) is one: a constructor call, a static access (`Colors.blue`).
+     * A qualified name nests: `a.b.c` is a reference holding the reference `a.b`, a dot and `c`. Without resolve, a
+     * name written like a type (`Text`, `T`) is one: a constructor call, a static access (`Colors.blue`).
      */
     private fun referenceColor(ref: DartRef): TextAttributesKey? {
         val top = ref.outermost

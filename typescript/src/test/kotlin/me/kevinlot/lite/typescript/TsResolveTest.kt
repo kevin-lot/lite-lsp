@@ -223,7 +223,10 @@ class TsResolveTest : TsTestCase() {
         ))
     }
 
-    /** @types/node: `import assert from "node:assert/strict"`, `export =` a function merged with a namespace re-exporting aliases. */
+    /**
+     * @types/node: `import assert from "node:assert/strict"`, `export =` a function merged with a namespace
+     * re-exporting aliases.
+     */
     @Test
     fun `export assignment of merged function and namespace`() {
         check(
