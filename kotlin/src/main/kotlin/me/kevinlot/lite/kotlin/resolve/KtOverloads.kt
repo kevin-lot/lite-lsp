@@ -50,7 +50,11 @@ internal object KtOverloads {
                 val expression = arg
                     .children
                     .lastOrNull { it is KtElement && it.node.elementType != E.VALUE_ARGUMENT_NAME }
-                Argument(name, expression)
+                Argument(
+                    name,
+                    expression,
+                    isSpread = arg.node.findChildByType(T.STAR) != null,
+                )
             }
         if (arguments.isEmpty()) return candidates
         val scored = candidates.mapNotNull { c -> score(c, arguments, call)?.let { Scored(c, it) } }
@@ -65,6 +69,9 @@ internal object KtOverloads {
         arg: Argument,
         param: KtTy,
     ): Int? {
+        if (arg.isSpread) return ANY
+        if (param is KtTy.Arr && arg.type is KtTy.Cls) return null
+        if (arg.type is KtTy.Arr) return fitsArray(arg.type, param)
         val expected = param as? KtTy.Cls ?: return ANY
         val actual = arg.type as? KtTy.Cls ?: return ANY
         if (actual.decl == expected.decl) return EXACT
@@ -77,6 +84,19 @@ internal object KtOverloads {
         // what the model cannot see (a Kotlin class extending a library one it cannot read) is not a mismatch
         if (kotlin.any { hasUnknownSupertype(it) }) return ANY
         return null
+    }
+
+    private fun fitsArray(
+        array: KtTy,
+        param: KtTy,
+    ): Int? {
+        return when (param) {
+            array -> EXACT
+            is KtTy.Arr -> if ((array as? KtTy.Arr)?.isPrimitive == param.isPrimitive) ANY else null
+            is KtTy.Cls -> if ((param.decl as? PsiClass)?.qualifiedName == "java.lang.Object") ANY else null
+            is KtTy.Param,
+            KtTy.Unknown -> ANY
+        }
     }
 
     private fun hasUnknownSupertype(decl: PsiElement): Boolean {
@@ -174,6 +194,7 @@ internal object KtOverloads {
     private class Argument(
         val name: String?,
         val expression: PsiElement?,
+        val isSpread: Boolean,
     ) {
         val type: KtTy by lazy { KtTypes.inferType(expression) }
         val isIntLiteral: Boolean

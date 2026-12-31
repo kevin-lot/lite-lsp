@@ -38,8 +38,14 @@ import me.kevinlot.lite.kotlin.resolve.KtJava
 import me.kevinlot.lite.kotlin.resolve.KtResolver
 import me.kevinlot.lite.kotlin.resolve.Namespace
 
-/** Small type model: a class (Kotlin or Java) with arguments, a type parameter, or unknown. */
+/** Small type model: an array, a class (Kotlin or Java) with arguments, a type parameter, or unknown. */
 sealed class KtTy {
+    /** `Array<T>`, or `IntArray` when [isPrimitive]. No class file declares them. */
+    data class Arr(
+        val element: KtTy,
+        val isPrimitive: Boolean = false,
+    ) : KtTy()
+
     data class Cls(
         val decl: PsiElement,
         val args: List<KtTy> = emptyList(),
@@ -58,6 +64,16 @@ object KtTypes {
     /** `(A) -> B` compiles to `Function1<A, B>`. */
     private val COMPILED_FUNCTION = Regex("Function\\d+")
     private val GUARD = RecursionGuard(48)
+    private val PRIMITIVES = setOf(
+        "Boolean",
+        "Byte",
+        "Char",
+        "Double",
+        "Float",
+        "Int",
+        "Long",
+        "Short",
+    )
     private val ITERATED = setOf(
         "java.lang.Iterable",
         "java.util.Iterator",
@@ -161,6 +177,7 @@ object KtTypes {
 
     /** Element type of collections, sequences, arrays and their Java counterparts. */
     fun elementType(ty: KtTy): KtTy {
+        if (ty is KtTy.Arr) return ty.element
         val cls = ty as? KtTy.Cls ?: return KtTy.Unknown
         asSupertype(cls, ITERATED)
             ?.args
@@ -179,6 +196,15 @@ object KtTypes {
         member: PsiElement,
         subst: Map<PsiElement, KtTy> = emptyMap(),
     ): KtTy {
+        if (type is PsiArrayType) {
+            val component = type.componentType
+            val isPrimitive = component is PsiPrimitiveType
+            val named = if (component is PsiPrimitiveType) component.getBoxedType(member) else component
+            return KtTy.Arr(
+                fromPsiType(named, member, subst),
+                isPrimitive,
+            )
+        }
         val ct = type as? PsiClassType ?: return KtTy.Unknown
         return when (val cls = KtJava.classOf(ct, member)) {
             is PsiTypeParameter -> subst[cls] ?: KtTy.Param(cls)
@@ -335,7 +361,7 @@ object KtTypes {
             is KtObjectDeclaration -> KtTy.Cls(target, args)
             is PsiTypeParameter -> subst[target] ?: KtTy.Param(target)
             is PsiClass -> KtTy.Cls(target, args)
-            else -> KtTy.Unknown
+            else -> arrayType(name.referencedName, args, name)
         }
     }
 
@@ -353,7 +379,12 @@ object KtTypes {
                     ?: target.delegateExpression?.let { lazyValue(it) }
                     ?: KtTy.Unknown
             }
-            is KtParameter -> target.typeReference?.let { typeOf(it, subst) } ?: lambdaParameterType(target)
+            is KtParameter -> {
+                target
+                    .typeReference
+                    ?.let { if (target.hasModifier(T.kw("vararg"))) varargType(it, subst) else typeOf(it, subst) }
+                    ?: lambdaParameterType(target)
+            }
             is KtDestructuringEntry -> target.typeReference?.let { typeOf(it, subst) } ?: destructuredType(target)
             is KtObjectDeclaration -> KtTy.Cls(target)
             is KtClass -> {
@@ -400,8 +431,10 @@ object KtTypes {
                 ?: params.getOrNull(i + offset)
                 ?: params.lastOrNull()?.takeIf { it.isVarArgs }
                 ?: return@forEachIndexed
-            val type = (p.type as? PsiArrayType)?.componentType ?: p.type
-            bindArgument(method, type, arg, out)
+            val component = (p.type as? PsiArrayType)
+                ?.componentType
+                ?.takeIf { p.isVarArgs && arg.node.findChildByType(T.STAR) == null }
+            bindArgument(method, component ?: p.type, arg, out)
         }
         val lastType = params
             .lastOrNull()
@@ -410,6 +443,49 @@ object KtTypes {
             .childrenOf(E.LAMBDA_ARGUMENT)
             .forEach { bindArgument(method, lastType, it, out) }
         return out
+    }
+
+    /**
+     * What `arrayOf(a)`, `Array(3) { a }` or `intArrayOf(1)` gives: the compiler makes these arrays, not a function.
+     */
+    private fun arrayCallType(
+        name: String?,
+        call: KtElement,
+    ): KtTy {
+        val arrayName = name
+            ?.removeSuffix("OfNulls")
+            ?.removeSuffix("Of")
+            ?.takeIf { it != name }
+            ?.replaceFirstChar { it.uppercase() }
+        val arguments = typeArguments(call, emptyMap())
+        val type = arrayType(arrayName ?: name, arguments, call)
+        if (type != KtTy.Arr(KtTy.Unknown)) return type
+        val argument = call
+            .childrenOf(E.LAMBDA_ARGUMENT)
+            .firstOrNull()
+            ?: valueArguments(call).lastOrNull()
+        val value = argument
+            ?.children
+            ?.lastOrNull { it is KtElement }
+        val element = if (name == "Array") functionResult(value) else inferType(value)
+        return KtTy.Arr(element)
+    }
+
+    /** The array that Kotlin calls [name], or unknown when it is not the name of an array. */
+    private fun arrayType(
+        name: String?,
+        arguments: List<KtTy>,
+        place: PsiElement,
+    ): KtTy {
+        if (name == "Array") return KtTy.Arr(arguments.firstOrNull() ?: KtTy.Unknown)
+        val element = name
+            ?.removeSuffix("Array")
+            ?.takeIf { it != name && it in PRIMITIVES }
+            ?: return KtTy.Unknown
+        return KtTy.Arr(
+            builtin(place, element),
+            isPrimitive = true,
+        )
     }
 
     /** [ty] as the one of its supertypes that [names] has: `class U : ArrayList<B>()` is an `Iterable<B>`. */
@@ -442,6 +518,15 @@ object KtTypes {
         // the parameter of a Java class whose arguments are not known
         if (ty == KtTy.Unknown || (ty as? KtTy.Param)?.param is PsiTypeParameter) return
         val bound = if (type is PsiWildcardType) type.bound else type
+        if (bound is PsiArrayType) {
+            (ty as? KtTy.Arr)?.let { bind(
+                method,
+                bound.componentType,
+                it.element,
+                out,
+            ) }
+            return
+        }
         val classType = bound as? PsiClassType ?: return
         val cls = KtJava.classOf(classType, method) ?: return
         if (cls is PsiTypeParameter) {
@@ -473,13 +558,12 @@ object KtTypes {
         val value = argument
             .children
             .lastOrNull { it is KtElement }
-        val classType = type as? PsiClassType ?: return
-        if (!classType.className.matches(COMPILED_FUNCTION)) {
+        if (type !is PsiClassType || !type.className.matches(COMPILED_FUNCTION)) {
             val valueType = inferType(value)
-            bind(method, classType, valueType, out)
+            bind(method, type, valueType, out)
             return
         }
-        val result = classType
+        val result = type
             .parameters
             .lastOrNull()
         val resultType = functionResult(value)
@@ -511,6 +595,10 @@ object KtTypes {
                 KtTy.Cls(target, arguments)
             }
             is KtParameter -> KtTy.Unknown // invoking a function-typed parameter
+            null -> {
+                val name = callee.referencedName
+                arrayCallType(name, call).takeUnless { it == KtTy.Unknown } ?: scopeFunctionResult(name, call)
+            }
             else -> scopeFunctionResult(callee.referencedName, call)
         }
     }
@@ -574,6 +662,7 @@ object KtTypes {
                 inferType(value)
             }
         }
+        if (whole is KtTy.Arr) return whole.element
         val cls = whole as? KtTy.Cls ?: return KtTy.Unknown
         return when (val d = cls.decl) {
             is KtClass -> {
@@ -796,7 +885,11 @@ object KtTypes {
                 ?.let { KtTy.Cls(it, arguments) }
                 ?: KtTy.Unknown
         }
-        val bound = subst + argumentSubst(method, call) + extensionSubst(method, call)
+        val written = method
+            .typeParameters
+            .zip(typeArguments(call, emptyMap()))
+            .filter { (_, type) -> type != KtTy.Unknown }
+        val bound = subst + argumentSubst(method, call) + extensionSubst(method, call) + written
         return memberType(method, method.returnType, bound)
     }
 
@@ -864,9 +957,10 @@ object KtTypes {
         type: PsiType?,
         subst: Map<PsiElement, KtTy>,
     ): KtTy {
-        if (type !is PsiPrimitiveType) return fromPsiType(type, member, subst)
+        if (type?.deepComponentType !is PsiPrimitiveType) return fromPsiType(type, member, subst)
         // compiled Kotlin also writes a `UInt` or a `Duration` as an `int` or a `long`
         if (member.containingClass?.hasAnnotation("kotlin.Metadata") == true) return KtTy.Unknown
+        if (type !is PsiPrimitiveType) return fromPsiType(type, member, subst)
         val boxed = type.getBoxedType(member)
         return fromPsiType(boxed, member, subst)
     }
@@ -946,5 +1040,15 @@ object KtTypes {
             ?.children
             .orEmpty()
             .filter { it.node.elementType == E.VALUE_ARGUMENT }
+    }
+    /** The array that the function sees for `vararg x: A`. */
+    private fun varargType(
+        typeRef: KtElement,
+        subst: Map<PsiElement, KtTy>,
+    ): KtTy {
+        return KtTy.Arr(
+            typeOf(typeRef, subst),
+            isPrimitive = typeRef.text in PRIMITIVES,
+        )
     }
 }
