@@ -170,7 +170,9 @@ object TsGlobals {
                 TsEnvironments.scopeOf(from),
             )
             .flatMap { f ->
-                f.children.filter { it.node.elementType == E.AMBIENT_MODULE && (it as TsNamedDecl).name == spec.value }
+                f
+                    .children
+                    .filter { it.node.elementType == E.AMBIENT_MODULE && (it as TsNamedDecl).name == spec.value }
             }
     }
 
@@ -309,7 +311,9 @@ object TsResolver {
             when (d.node?.elementType) {
                 E.BINDING -> requiredMembers(d as TsNamedDecl)
                 E.IMPORT_DEFAULT -> moduleOf(d.parent).orEmpty().flatMap { m ->
-                    TsModules.exports(m, "default").ifEmpty { listOf(m) }
+                    TsModules
+                        .exports(m, "default")
+                        .ifEmpty { listOf(m) }
                 }
                 E.IMPORT_EQUALS -> moduleOf(d) ?: (d as TsElement).child(E.REFERENCE)?.let {
                     resolve(it as TsReferenceExpr)
@@ -325,7 +329,9 @@ object TsResolver {
                 }
                 // CommonJS imports: `const m = require("x")`, `const { a } = require("x")`
                 E.VARIABLE -> required(d as TsElement)?.let { m ->
-                    TsModules.exports(m, "default").ifEmpty { listOf(m) }
+                    TsModules
+                        .exports(m, "default")
+                        .ifEmpty { listOf(m) }
                 }.orEmpty()
                 else -> emptyList()
             }

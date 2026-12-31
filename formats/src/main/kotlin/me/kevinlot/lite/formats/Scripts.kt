@@ -68,7 +68,11 @@ class ScriptNamesAnnotator : Annotator {
             .links(word.containingFile)
             .refsIn(word.textRange)
             .forEach {
-                holder.newSilentAnnotation(HighlightSeverity.INFORMATION).range(it.range).textAttributes(key).create()
+                holder
+                    .newSilentAnnotation(HighlightSeverity.INFORMATION)
+                    .range(it.range)
+                    .textAttributes(key)
+                    .create()
             }
     }
 }

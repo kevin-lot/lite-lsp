@@ -191,7 +191,9 @@ object Hocon : Format(
             return ref
                 .keys
                 .firstNotNullOfOrNull { key ->
-                    tiers.map { Fmt.declarations(it(), Hocon, key) }.firstOrNull { it.isNotEmpty() }
+                    tiers
+                        .map { Fmt.declarations(it(), Hocon, key) }
+                        .firstOrNull { it.isNotEmpty() }
                 }
                 .orEmpty()
         }

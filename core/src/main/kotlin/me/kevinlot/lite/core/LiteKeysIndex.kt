@@ -42,7 +42,11 @@ abstract class LiteKeysIndex<F : PsiFile>(
 
     override fun getIndexer(): DataIndexer<String, Void, FileContent> {
         return DataIndexer { input ->
-            ObjectUtils.tryCast(input.psiFile, fileClass)?.let(::keys).orEmpty().associateWith { null }
+            ObjectUtils
+                .tryCast(input.psiFile, fileClass)
+                ?.let(::keys)
+                .orEmpty()
+                .associateWith { null }
         }
     }
 

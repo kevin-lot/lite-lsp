@@ -147,7 +147,9 @@ class MarkedResolve(
         return generateSequence(leaf) { it.parent }
             .takeWhile { it !is PsiFile }
             .map { e ->
-                e.references.filter { it.rangeInElement.shiftRight(e.textRange.startOffset).containsOffset(offset) }
+                e
+                    .references
+                    .filter { it.rangeInElement.shiftRight(e.textRange.startOffset).containsOffset(offset) }
             }
             .firstOrNull { it.isNotEmpty() }
             .orEmpty()

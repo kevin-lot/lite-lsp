@@ -69,7 +69,9 @@ class ArbTest : FmtTestCase() {
         val targets = (file.findElementAt(file.text.indexOf("@helloWorld") + 2)?.parent as FmtWord)
             .references
             .flatMap { ref ->
-                (ref as FmtReference).multiResolve(false).mapNotNull { it.element?.containingFile?.name }
+                (ref as FmtReference)
+                    .multiResolve(false)
+                    .mapNotNull { it.element?.containingFile?.name }
             }
         assertEquals(listOf("app_en.arb"), targets)
     }

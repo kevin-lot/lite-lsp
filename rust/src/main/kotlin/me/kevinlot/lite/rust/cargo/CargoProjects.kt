@@ -368,7 +368,11 @@ class CargoProjects(
         return owningManifest(file)
             ?.let { FilePath(it.path) }
             ?.let { path ->
-                members.entries.firstOrNull { (_, covered) -> path in covered }?.key ?: EnvironmentKey(path.value)
+                members
+                    .entries
+                    .firstOrNull { (_, covered) -> path in covered }
+                    ?.key
+                    ?: EnvironmentKey(path.value)
             }
     }
 

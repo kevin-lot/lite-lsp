@@ -163,7 +163,10 @@ class FmtTest : FmtTestCase() {
             "workers = \${db.size}\n",
         )
         val reference = {
-            PsiTreeUtil.findChildrenOfType(app, FmtWord::class.java).flatMap { it.references.toList() }.last()
+            PsiTreeUtil
+                .findChildrenOfType(app, FmtWord::class.java)
+                .flatMap { it.references.toList() }
+                .last()
         }
         assertNull(reference().resolve())
         myFixture.addFileToProject("conf/reference.conf", "db.size = 1\n")
@@ -210,7 +213,10 @@ class FmtTest : FmtTestCase() {
     fun `a stylesheet added later is seen`() {
         val app = myFixture.addFileToProject("app.css", "a { color: var(--brand); }")
         val reference = {
-            PsiTreeUtil.findChildrenOfType(app, FmtWord::class.java).flatMap { it.references.toList() }.single()
+            PsiTreeUtil
+                .findChildrenOfType(app, FmtWord::class.java)
+                .flatMap { it.references.toList() }
+                .single()
         }
         assertNull(reference().resolve())
         myFixture.addFileToProject("vars.css", ":root { --brand: #333; }")
@@ -1331,7 +1337,9 @@ class FmtTest : FmtTestCase() {
         val refs = PsiTreeUtil
             .findChildrenOfType(file, FmtWord::class.java)
             .flatMap { word ->
-                word.references.map { it.rangeInElement.shiftRight(word.textRange.startOffset).startOffset }
+                word
+                    .references
+                    .map { it.rangeInElement.shiftRight(word.textRange.startOffset).startOffset }
             }
         assertFalse(flex.indexOf("T.STRING") + 2 in refs)
         assertFalse(flex.indexOf("// {DIGIT}") + 4 in refs)
@@ -2000,7 +2008,9 @@ class FmtTest : FmtTestCase() {
                 PsiTreeUtil
                     .findChildrenOfType(file, FmtWord::class.java)
                     .forEach { word ->
-                        word.references.forEach { (it as? PsiPolyVariantReference)?.multiResolve(false) }
+                        word
+                            .references
+                            .forEach { (it as? PsiPolyVariantReference)?.multiResolve(false) }
                     }
                 name to (System.nanoTime() - start) / 1_000_000
             }

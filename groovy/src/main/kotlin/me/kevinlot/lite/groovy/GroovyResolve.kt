@@ -112,7 +112,9 @@ object GroovyPaths {
             GroovyProject.rootOf(file),
         )
         val found = folders.firstNotNullOfOrNull { folder ->
-            folder.findFileByRelativePath(path)?.takeIf { !it.isDirectory }
+            folder
+                .findFileByRelativePath(path)
+                ?.takeIf { !it.isDirectory }
         }
             ?: return null
         return PsiManager
@@ -237,7 +239,9 @@ object GroovyResolve {
             else -> methods.ifEmpty { fields }
         }
         return own.ifEmpty {
-            superClasses(cls).firstNotNullOfOrNull { members(it, name, arity, seen).ifEmpty { null } }.orEmpty()
+            superClasses(cls)
+                .firstNotNullOfOrNull { members(it, name, arity, seen).ifEmpty { null } }
+                .orEmpty()
         }
     }
 
@@ -252,9 +256,11 @@ object GroovyResolve {
             .filter { !it.isStatic }
         return firstFound(
             {
-                enclosingClasses(place).flatMap {
-                    sequenceOf(it) + it.innerClasses
-                }.filter { it.name == name }.take(1).toList()
+                enclosingClasses(place)
+                    .flatMap { sequenceOf(it) + it.innerClasses }
+                    .filter { it.name == name }
+                    .take(1)
+                    .toList()
             },
             { GroovyFiles.classes(file).filter { it.name == name }.take(1) },
             { imports.filter { it.importedName == name }.flatMap { qualified(place, it.qualifiedName) } },

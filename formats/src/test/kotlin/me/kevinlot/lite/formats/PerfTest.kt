@@ -38,7 +38,9 @@ class PerfTest : FmtTestCase() {
                     PsiTreeUtil
                         .findChildrenOfType(myFixture.file, FmtWord::class.java)
                         .forEach { word ->
-                            word.references.forEach { (it as? PsiPolyVariantReference)?.multiResolve(false) }
+                            word
+                                .references
+                                .forEach { (it as? PsiPolyVariantReference)?.multiResolve(false) }
                         }
                 }
             }

@@ -105,7 +105,9 @@ object KtFiles {
         ) {
             val scope = KtProjectScope.of(file)
             val packages = KtJava.DEFAULT_PACKAGES.filter {
-                PACKAGE_INDEX.files(file.project, it.value, scope).isNotEmpty()
+                PACKAGE_INDEX
+                    .files(file.project, it.value, scope)
+                    .isNotEmpty()
             }
             val roots = ProjectRootModificationTracker.getInstance(file.project)
             val libraries = KtLibraryOracle.tracker(file)

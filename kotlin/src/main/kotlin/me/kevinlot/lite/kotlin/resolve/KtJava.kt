@@ -205,7 +205,9 @@ object KtJava {
             .getInstance(e.project)
             .findPackage(name.value)
             ?: KtClasspath.of(e.project).jarDirectories(name).firstOrNull()?.let {
-                PsiManager.getInstance(e.project).findDirectory(it)
+                PsiManager
+                    .getInstance(e.project)
+                    .findDirectory(it)
             }
     }
 

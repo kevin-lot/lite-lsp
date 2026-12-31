@@ -30,7 +30,9 @@ abstract class DartExpressionParser : DartPatternParser() {
             "??",
         )
             .flatMapIndexed { index, signs ->
-                signs.split(' ').map { sign -> (if (sign == "is") T.kw(sign) else T.op(sign)) to index + 1 }
+                signs
+                    .split(' ')
+                    .map { sign -> (if (sign == "is") T.kw(sign) else T.op(sign)) to index + 1 }
             }
             .toMap()
 

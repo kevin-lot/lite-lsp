@@ -56,7 +56,9 @@ object PyInheritance : LiteHierarchy {
             .reachable(
                 type,
             ) { base ->
-                LiteHierarchy.users(base, scope).flatMap { listOfNotNull(inheritorAt(it)) + aliased(it, base) }
+                LiteHierarchy
+                    .users(base, scope)
+                    .flatMap { listOfNotNull(inheritorAt(it)) + aliased(it, base) }
             }
             .toList()
     }

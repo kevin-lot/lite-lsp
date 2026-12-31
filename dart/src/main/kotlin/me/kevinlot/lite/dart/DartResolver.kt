@@ -287,7 +287,9 @@ object DartResolver {
             .flatMap { it.children.filter { declaration -> declaration.isA(E.EXTENSION_DECLARATION) } }
             .flatMap { extension -> declaredMembers(extension).filter { it.text == name }.map { it to extension } }
         val applied = found.mapNotNull { (member, extension) ->
-            type?.let { DartTypes.applied(extension, it) }?.let { member to it }
+            type
+                ?.let { DartTypes.applied(extension, it) }
+                ?.let { member to it }
         }
         val specific = applied.filter { (_, own) ->
             applied.none { (_, other) -> DartTypes.isMoreSpecific(other.declaration, own.declaration) }

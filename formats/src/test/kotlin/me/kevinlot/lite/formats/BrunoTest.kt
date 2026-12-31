@@ -149,7 +149,9 @@ class BrunoTest : FmtTestCase() {
             .first { it.text == word }
             .references
             .flatMap { reference ->
-                (reference as PsiPolyVariantReference).multiResolve(false).mapNotNull { it.element }
+                (reference as PsiPolyVariantReference)
+                    .multiResolve(false)
+                    .mapNotNull { it.element }
             }
     }
 }

@@ -137,7 +137,9 @@ object QmlEnvironment {
             .getInstance(project)
             .getContentRootForFile(from)
         return (importPaths + listOfNotNull(content)).mapNotNull {
-            it.findFileByRelativePath(rel)?.takeIf { d -> d.isDirectory }
+            it
+                .findFileByRelativePath(rel)
+                ?.takeIf { d -> d.isDirectory }
         }
     }
 

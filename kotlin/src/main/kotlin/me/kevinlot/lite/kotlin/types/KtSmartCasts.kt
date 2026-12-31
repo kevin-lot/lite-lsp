@@ -219,10 +219,7 @@ object KtSmartCasts {
             }
             E.PREFIX_EXPRESSION -> operands(condition).takeIf {
                 operator(condition) == "!"
-            }?.lastOrNull()?.let { positive(
-                it,
-                target,
-            ) }
+            }?.lastOrNull()?.let { positive(it, target) }
             else -> null
         }
     }
@@ -259,10 +256,7 @@ object KtSmartCasts {
             }
             E.PREFIX_EXPRESSION -> operands(condition).takeIf {
                 operator(condition) == "!"
-            }?.lastOrNull()?.let { negative(
-                it,
-                target,
-            ) }
+            }?.lastOrNull()?.let { negative(it, target) }
             else -> null
         }
     }

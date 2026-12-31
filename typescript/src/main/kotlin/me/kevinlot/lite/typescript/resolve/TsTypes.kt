@@ -231,7 +231,10 @@ object TsTypes {
                     es5Members(ty.sig, name, static = true)
                         .map { TsMember(it, ty) }
                         .ifEmpty {
-                            TsGlobals.type("Function", ty.sig)?.let { instanceMembers(TsTy.Inst(it), name) }.orEmpty()
+                            TsGlobals
+                                .type("Function", ty.sig)
+                                ?.let { instanceMembers(TsTy.Inst(it), name) }
+                                .orEmpty()
                         }
                 }
                 is TsTy.Union -> ty.parts.flatMap { members(it, name) }
@@ -298,7 +301,9 @@ object TsTypes {
             .resolve(expr)
             .firstOrNull { it is TsClass }
             ?: expr.referencedName?.let { n ->
-                TsResolver.resolveName(n, expr, Space.TYPE).firstOrNull { it is TsClass }
+                TsResolver
+                    .resolveName(n, expr, Space.TYPE)
+                    .firstOrNull { it is TsClass }
             }
         val baseTy = base?.let { TsTy.Inst(it, args) }
         return listOfNotNull(baseTy)

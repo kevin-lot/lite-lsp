@@ -178,13 +178,15 @@ class ScriptsTest : FmtTestCase() {
                 myFixture.addFileToProject("corpus/$index/$name", file.readText()) as? FmtFile
             }
             .flatMap { file ->
-                PsiTreeUtil.findChildrenOfType(file, FmtWord::class.java).filter {
-                    Scripts.code(it).pieces.isNotEmpty()
-                }
+                PsiTreeUtil
+                    .findChildrenOfType(file, FmtWord::class.java)
+                    .filter { Scripts.code(it).pieces.isNotEmpty() }
             }
             .mapNotNull { word -> manager.getInjectedPsiFiles(word)?.firstOrNull()?.first as? PsiFile }
         val broken = scripts.mapNotNull { script ->
-            PsiTreeUtil.findChildOfType(script, PsiErrorElement::class.java)?.let { script to it }
+            PsiTreeUtil
+                .findChildOfType(script, PsiErrorElement::class.java)
+                ?.let { script to it }
         }
         println(
             "script corpus: "
