@@ -11,7 +11,10 @@ class LiteLoadsTest {
     @Test
     fun `a change with no load running starts a load at once`() {
         val loads = mutableListOf<EnvironmentKey>()
-        val subject = LiteLoads(load = { loads += it }, start = { it.run() })
+        val subject = LiteLoads(
+            load = { loads += it },
+            start = { it.run() },
+        )
         subject.again(EnvironmentKey("a"))
         subject.again(EnvironmentKey("b"))
         assertEquals(listOf("a", "b"), loads.map { it.value })
@@ -32,12 +35,17 @@ class LiteLoadsTest {
             },
             start = { runnable -> threads += Thread(runnable).apply { start() } },
         )
-        repeat(11) { subject.again(EnvironmentKey("root")) }
+        repeat(
+            11,
+        ) { subject.again(EnvironmentKey("root")) }
         release.countDown()
         assertTrue(ended.await(5, TimeUnit.SECONDS))
         threads
             .toList()
             .forEach { it.join(5_000) }
-        assertEquals(listOf("root", "root"), loads.map { it.value })
+        assertEquals(
+            listOf("root", "root"),
+            loads.map { it.value },
+        )
     }
 }

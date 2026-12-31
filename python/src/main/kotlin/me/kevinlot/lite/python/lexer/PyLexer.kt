@@ -5,8 +5,8 @@ import me.kevinlot.lite.core.LiteLexer
 import me.kevinlot.lite.python.lexer.PyTokens as T
 
 /**
- * Python lexer, after the language reference. The parser reads the indentation: there is no token for it.
- * State: 0 = a restart point, 1 = in an f-string, 2 = in the header of a `def` or `class`, 3 = where a docstring can start.
+ * Python lexer, after the language reference. The parser reads the indentation: there is no token for it. State: 0 = a
+ * restart point, 1 = in an f-string, 2 = in the header of a `def` or `class`, 3 = where a docstring can start.
  */
 class PyLexer : LiteLexer() {
     private companion object {
@@ -17,14 +17,23 @@ class PyLexer : LiteLexer() {
         const val NUMBER_SUFFIXES = "jJlLuU"
         const val PLAIN = 0
 
-        val FSTRING_PREFIX = Regex("[bcru]{0,3}[ft][bcru]{0,3}", RegexOption.IGNORE_CASE)
+        val FSTRING_PREFIX = Regex(
+            "[bcru]{0,3}[ft][bcru]{0,3}",
+            RegexOption.IGNORE_CASE,
+        )
         val STRING_PREFIX = Regex("[bcru]{0,3}", RegexOption.IGNORE_CASE)
 
-        fun isNamePart(c: Char) = isNameStart(c) || c.isDigit() || (c.code > 127 && Character.isUnicodeIdentifierPart(c))
+        fun isNamePart(c: Char): Boolean {
+            return isNameStart(c) || c.isDigit() || (c.code > 127 && Character.isUnicodeIdentifierPart(c))
+        }
 
-        fun isNameStart(c: Char) = c == '_' || c.isLetter() || c.isSurrogate()
+        fun isNameStart(c: Char): Boolean {
+            return c == '_' || c.isLetter() || c.isSurrogate()
+        }
 
-        fun isQuote(c: Char) = c == '"' || c == '\''
+        fun isQuote(c: Char): Boolean {
+            return c == '"' || c == '\''
+        }
     }
 
     private val frames = ArrayList<Frame>()
@@ -95,7 +104,9 @@ class PyLexer : LiteLexer() {
         while (frames.removeLast().mode != Mode.TEXT) {}
     }
 
-    private fun isEscapedBrace(frame: Frame) = frame.mode == Mode.TEXT && ch(1) == '{'
+    private fun isEscapedBrace(frame: Frame): Boolean {
+        return frame.mode == Mode.TEXT && ch(1) == '{'
+    }
 
     private fun lineJoin(): IElementType {
         pos++
@@ -241,7 +252,8 @@ class PyLexer : LiteLexer() {
         if (ch() == '{') return 2
         if (ch() != '\\' || ch(1) == '{' || ch(1) == '}') return 1
         if (ch(1) != 'N' || ch(2) != '{' || frame.raw) return 2
-        val close = (pos + 3 until end).firstOrNull { !buf[it].isLetterOrDigit() && buf[it] !in " -_" } ?: return end - pos
+        val close = (pos + 3 until end).firstOrNull { !buf[it].isLetterOrDigit() && buf[it] !in " -_" }
+            ?: return end - pos
         return close - pos + (if (buf[close] == '}') 1 else 0)
     }
 
@@ -269,7 +281,10 @@ class PyLexer : LiteLexer() {
         TEXT,
     }
 
-    /** An open f-string ([Mode.TEXT], with its [quotes]), or the code of a `{ }` in it, whose [mode] ends as [Mode.FORMAT]. */
+    /**
+     * An open f-string ([Mode.TEXT], with its [quotes]), or the code of a `{ }` in it, whose [mode] ends as
+     * [Mode.FORMAT].
+     */
     private class Frame(
         var mode: Mode,
         val quotes: String = "",

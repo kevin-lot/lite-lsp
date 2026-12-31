@@ -36,7 +36,10 @@ class BuildManifestsTest : BasePlatformTestCase() {
         val code = myFixture
             .addFileToProject("pkg/a.js", "")
             .virtualFile
-        val library = LiteLibrary("node_modules", listOf(dir)) { isDir, name -> isDir && name == "node_modules" }
+        val library = LiteLibrary(
+            "node_modules",
+            listOf(dir),
+        ) { isDir, name -> isDir && name == "node_modules" }
         val condition = library.unitedExcludeCondition ?: error("the library excludes nothing")
         assertTrue(condition.value(nested))
         assertFalse(condition.value(code))
@@ -48,9 +51,16 @@ class BuildManifestsTest : BasePlatformTestCase() {
         val dir = myFixture
             .tempDirFixture
             .findOrCreateDir("lib")
-        assertEquals(LiteLibrary("deps", listOf(dir)), LiteLibrary.of("deps", listOf(dir)))
+        assertEquals(
+            LiteLibrary("deps", listOf(dir)),
+            LiteLibrary.of("deps", listOf(dir)),
+        )
         assertFalse(LiteLibrary("deps", listOf(dir)) == LiteLibrary("other", listOf(dir)))
-        assertFalse(LiteLibrary("deps", listOf(dir)) == LiteLibrary("deps", emptyList(), binaries = listOf(dir)))
+        assertFalse(LiteLibrary("deps", listOf(dir)) == LiteLibrary(
+            "deps",
+            emptyList(),
+            binaries = listOf(dir),
+        ))
     }
 
     @Test
@@ -61,7 +71,10 @@ class BuildManifestsTest : BasePlatformTestCase() {
         myFixture.addFileToProject("p/build.lock", "")
         myFixture.addFileToProject("p/a.conf", "")
         myFixture.addFileToProject("p/other.txt", "")
-        assertEquals(listOf("build.txt", "build.lock", "a.conf"), recorder.reloaded.distinct())
+        assertEquals(
+            listOf("build.txt", "build.lock", "a.conf"),
+            recorder.reloaded.distinct(),
+        )
     }
 
     @Test

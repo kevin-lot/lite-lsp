@@ -7,22 +7,35 @@ import me.kevinlot.lite.core.LiteInterpolationLexer
 import me.kevinlot.lite.core.StringDelimiter
 import me.kevinlot.lite.kotlin.lexer.KtTokens as T
 
-/** Kotlin lexer, after the language specification. A soft keyword (`data`, `get`…) is a name: the parser knows its place. */
+/**
+ * Kotlin lexer, after the language specification. A soft keyword (`data`, `get`…) is a name: the parser knows its
+ * place.
+ */
 class KtLexer : LiteInterpolationLexer(
-    InterpolationTokens(T.STRING_BEGIN, T.DOLLAR, T.STRING_END, T.STRING_TEXT, T.ESCAPE),
+    InterpolationTokens(
+        T.STRING_BEGIN,
+        T.DOLLAR,
+        T.STRING_END,
+        T.STRING_TEXT,
+        T.ESCAPE,
+    ),
 ) {
     private companion object {
         const val TRIPLE = "\"\"\""
         const val UNICODE_ESCAPE = 6
 
-        fun isNamePart(c: Char) = c.isLetterOrDigit() || c == '_'
+        fun isNamePart(c: Char): Boolean {
+            return c.isLetterOrDigit() || c == '_'
+        }
     }
 
     /** A `"""` followed by more quotes is still text. */
     override fun closes(
         delimiter: StringDelimiter,
         i: Int,
-    ): Boolean = super.closes(delimiter, i) && (!delimiter.multiline || at(i + TRIPLE.length) != '"')
+    ): Boolean {
+        return super.closes(delimiter, i) && (!delimiter.multiline || at(i + TRIPLE.length) != '"')
+    }
 
     override fun code(): IElementType? {
         val c = ch()
@@ -40,9 +53,13 @@ class KtLexer : LiteInterpolationLexer(
         }
     }
 
-    override fun interpolatedName(): IElementType = if (textSoFar() == "this") T.kw("this") else T.IDENT
+    override fun interpolatedName(): IElementType {
+        return if (textSoFar() == "this") T.kw("this") else T.IDENT
+    }
 
-    override fun interpolatedNameEnd(i: Int): Int = if (at(i) == '`') escapedNameEnd(i) else super.interpolatedNameEnd(i)
+    override fun interpolatedNameEnd(i: Int): Int {
+        return if (at(i) == '`') escapedNameEnd(i) else super.interpolatedNameEnd(i)
+    }
 
     override fun textStep(
         delimiter: StringDelimiter,
@@ -105,7 +122,12 @@ class KtLexer : LiteInterpolationLexer(
         val dollars = quote - pos
         val isRaw = matches(quote, TRIPLE)
         val close = if (isRaw) TRIPLE else "\""
-        openString(StringDelimiter("$".repeat(dollars) + close, close, isRaw, maxOf(dollars, 1)))
+        openString(StringDelimiter(
+            "$".repeat(dollars) + close,
+            close,
+            isRaw,
+            maxOf(dollars, 1),
+        ))
         return null
     }
 

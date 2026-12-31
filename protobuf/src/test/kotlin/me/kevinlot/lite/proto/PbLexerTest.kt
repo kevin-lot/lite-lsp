@@ -10,7 +10,9 @@ import org.junit.runners.JUnit4
 class PbLexerTest : PbTestCase() {
     @Test
     fun `lexing restarts at any token`() {
-        assertRestartsAtState0("syntax = \"proto3\";\n/* a\n b */ message M { int32 a = 0x1F; } // end\n") { PbLexer() }
+        assertRestartsAtState0(
+            "syntax = \"proto3\";\n/* a\n b */ message M { int32 a = 0x1F; } // end\n",
+        ) { PbLexer() }
     }
 
     @Test
@@ -24,8 +26,14 @@ class PbLexerTest : PbTestCase() {
     @Test
     fun `texts and comments that are not closed`() {
         assertEquals("STRING:\"a\\ ID:b", tokens("\"a\\\nb"))
-        assertEquals("STRING:'a\\'b' ID:c", tokens("'a\\'b' c"))
-        assertEquals("ID:a BLOCK_COMMENT:/* b", tokens("a /* b"))
+        assertEquals(
+            "STRING:'a\\'b' ID:c",
+            tokens("'a\\'b' c"),
+        )
+        assertEquals(
+            "ID:a BLOCK_COMMENT:/* b",
+            tokens("a /* b"),
+        )
     }
 
     private fun tokens(text: String): String {

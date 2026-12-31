@@ -12,7 +12,8 @@ class MdLexerTest : MdTestCase() {
     @Test
     fun `lexing restarts at any state 0 token`() {
         val text = (
-            "Title\n===\ntext [a\nb](c.md) `x.kt` <img src=\"a.png\">\n---\n\n---\n> ```kotlin\n> val a = 1\n>\n> ```\n"
+            "Title\n===\ntext [a\nb](c.md) `x.kt` <img src=\"a.png\">\n---\n\n---\n> ```kotlin\n> val a = 1\n>\n> "
+            + "```\n"
             + "> # Quoted\n```\ncode\n```\n---\n[r]: x\n"
         )
         val all = assertRestartsAtState0(text) { MdLexer() }.map { it.type.toString() }

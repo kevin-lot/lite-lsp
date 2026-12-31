@@ -14,8 +14,8 @@ import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.range
 
 /**
- * Mermaid: in flowchart, sequence, state, class and ER diagrams, a name → its first line; `:::name` → its `classDef`. The other diagram
- * types get colors only: their lines are text, not names.
+ * Mermaid: in flowchart, sequence, state, class and ER diagrams, a name → its first line; `:::name` → its `classDef`.
+ * The other diagram types get colors only: their lines are text, not names.
  */
 object Mermaid : Format(
     FormatId("Mermaid"),
@@ -114,9 +114,18 @@ object Mermaid : Format(
         "stateDiagram-v2",
     )
     private val COLON_STARTS_TEXT = LINKED - setOf("flowchart", "graph")
-    private val BLOCK_HOLDS_TEXT = setOf("classDiagram", "classDiagram-v2", "erDiagram")
+    private val BLOCK_HOLDS_TEXT = setOf(
+        "classDiagram",
+        "classDiagram-v2",
+        "erDiagram",
+    )
 
-    private val STYLED = setOf("flowchart", "graph", "stateDiagram", "stateDiagram-v2")
+    private val STYLED = setOf(
+        "flowchart",
+        "graph",
+        "stateDiagram",
+        "stateDiagram-v2",
+    )
 
     private val ARROWS = Regex(ARROW)
     private val BLOCK = Regex("""\{[^{}]*}""")
@@ -144,8 +153,15 @@ object Mermaid : Format(
         Rule(R.DQ, Cat.STRING),
         // stops at the next `<<`: else each offset of `<<<<…` reads the line
         Rule("""<<[^<>\n]*>>""", Cat.META),
-        Rule("""(?:${DIAGRAMS.sortedByDescending { it.length }.joinToString("|")})(?![\w-])""", Cat.KEYWORD, lineStart = true),
-        Rule("""(?<![\w-])(?:${KEYWORDS.sortedByDescending { it.length }.joinToString("|")})(?![\w-])""", Cat.KEYWORD),
+        Rule(
+            """(?:${DIAGRAMS.sortedByDescending { it.length }.joinToString("|")})(?![\w-])""",
+            Cat.KEYWORD,
+            lineStart = true,
+        ),
+        Rule(
+            """(?<![\w-])(?:${KEYWORDS.sortedByDescending { it.length }.joinToString("|")})(?![\w-])""",
+            Cat.KEYWORD,
+        ),
         Rule(ARROW, Cat.OPERATOR),
         Rule("""\|[^|\n]+\|""", Cat.STRING),
         Rule("""\d+(?:\.\d+)?(?![\w-])""", Cat.NUMBER),
@@ -174,11 +190,20 @@ object Mermaid : Format(
             val classes = CLASS_DEF
                 .findAll(body)
                 .mapNotNull { it.groups[1] }
-                .flatMap { names -> WORD.findAll(names.value).map { TextSpan(range(start + names.range.first, it.range), it.value) } }
+                .flatMap { names -> WORD.findAll(names.value).map { TextSpan(
+                    range(start + names.range.first, it.range),
+                    it.value,
+                ) } }
             val styled = type in STYLED
             val classUses = (
-                CLASS_SUFFIX.findAll(body).mapNotNull { it.groups[1] }.map { TextSpan(range(start, it.range), it.value) }
-                + CLASS_LIST.findAll(body).filter { styled }.mapNotNull { it.groups[1] }.map { TextSpan(range(start, it.range), it.value) }
+                CLASS_SUFFIX
+                    .findAll(body)
+                    .mapNotNull { it.groups[1] }
+                    .map { TextSpan(range(start, it.range), it.value) }
+                + CLASS_LIST.findAll(body).filter { styled }.mapNotNull { it.groups[1] }.map { TextSpan(
+                    range(start, it.range),
+                    it.value,
+                ) }
             )
             val taken = (classes + classUses)
                 .map { it.range.startOffset }

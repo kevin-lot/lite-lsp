@@ -50,7 +50,10 @@ class DescriptorClassReference(
     }
 
     override fun handleElementRename(newElementName: String): PsiElement {
-        val last = TextRange(rangeInElement.endOffset - name.length, rangeInElement.endOffset)
+        val last = TextRange(
+            rangeInElement.endOffset - name.length,
+            rangeInElement.endOffset,
+        )
         return ElementManipulators.handleContentChange(element, last, newElementName)
     }
 
@@ -72,7 +75,10 @@ class DescriptorFileReference(
     true,
 ) {
     override fun handleElementRename(newElementName: String): PsiElement {
-        val last = TextRange(rangeInElement.endOffset - path.name.length, rangeInElement.endOffset)
+        val last = TextRange(
+            rangeInElement.endOffset - path.name.length,
+            rangeInElement.endOffset,
+        )
         return ElementManipulators.handleContentChange(element, last, newElementName)
     }
 
@@ -95,8 +101,15 @@ class PluginDescriptorContributor : PsiReferenceContributor() {
                     if (!PluginDescriptors.isDescriptor(value.containingFile)) return PsiReference.EMPTY_ARRAY
                     val attribute = value.parent as? XmlAttribute ?: return PsiReference.EMPTY_ARRAY
                     val text = value.value
-                    val range = TextRange.from(value.valueTextRange.startOffset - value.textRange.startOffset, text.length)
-                    if (isFileAttribute(attribute)) return arrayOf(DescriptorFileReference(value, range, LinkPath(text)))
+                    val range = TextRange.from(
+                        value.valueTextRange.startOffset - value.textRange.startOffset,
+                        text.length,
+                    )
+                    if (isFileAttribute(attribute)) return arrayOf(DescriptorFileReference(
+                        value,
+                        range,
+                        LinkPath(text),
+                    ))
                     val (pkg, names) = PluginDescriptors.className(text) ?: return PsiReference.EMPTY_ARRAY
                     val reference = DescriptorClassReference(value, range, pkg, names.last())
                     return arrayOf(reference)
@@ -108,21 +121,25 @@ class PluginDescriptorContributor : PsiReferenceContributor() {
     /** `<xi:include href="…">`, `<depends config-file="…">`. */
     private fun isFileAttribute(attribute: XmlAttribute): Boolean {
         val tag = attribute.parent ?: return false
-        return (attribute.name == "href" && tag.localName == "include") || (attribute.name == "config-file" && tag.name == "depends")
+        return (attribute.name == "href" && tag.localName == "include")
+            || (attribute.name == "config-file" && tag.name == "depends")
     }
 }
 
 /*
- * IntelliJ plugin descriptors (`<idea-plugin>`, XML PSI, see lite-xml.xml): a full class name → its declaration in the project.
- * `xi:include href` and `depends config-file` → the descriptor. A platform or library class has no target.
+ * IntelliJ plugin descriptors (`<idea-plugin>`, XML PSI, see lite-xml.xml): a full class name → its declaration in the
+ * project. `xi:include href` and `depends config-file` → the descriptor. A platform or library class has no target.
  */
 object PluginDescriptors {
     /**
-     * `me.x.Foo`, `me.x.Outer$Inner`: a lower-case package, then classes. Possessive groups keep no stack frame per turn. A package of 5
-     * 000 parts overflowed the stack. A lower-case part never starts a class, so no match changes.
+     * `me.x.Foo`, `me.x.Outer$Inner`: a lower-case package, then classes. Possessive groups keep no stack frame per
+     * turn. A package of 5 000 parts overflowed the stack. A lower-case part never starts a class, so no match changes.
      */
     private val CLASS = Regex("""[a-z_]\w*(?:\.[a-z_]\w*)*+(?:\.[A-Z]\w*)(?:[.$][A-Z]\w*)*+""")
-    private val PACKAGE = Regex("""^[ \t]*package\s+([\w.]+)""", RegexOption.MULTILINE)
+    private val PACKAGE = Regex(
+        """^[ \t]*package\s+([\w.]+)""",
+        RegexOption.MULTILINE,
+    )
 
     /** The declarations of class [name] in package [pkg] among the project's sources (Kotlin, Java…). */
     fun classes(
@@ -164,10 +181,16 @@ object PluginDescriptors {
         if (!CLASS.matches(value)) return null
         val parts = value.split('.', '$')
         val first = parts.indexOfFirst { it.first().isUpperCase() }
-        return ClassName(PackageName(parts.take(first).joinToString(".")), parts.drop(first))
+        return ClassName(
+            PackageName(parts.take(first).joinToString(".")),
+            parts.drop(first),
+        )
     }
 
-    /** The descriptors a `href` or a `config-file` names: by path from the descriptor, else any `META-INF` file of the project. */
+    /**
+     * The descriptors a `href` or a `config-file` names: by path from the descriptor, else any `META-INF` file of the
+     * project.
+     */
     fun descriptors(
         anchor: PsiFile,
         path: LinkPath,
@@ -190,7 +213,9 @@ object PluginDescriptors {
             .mapNotNull { anchor.manager.findFile(it) }
     }
 
-    fun isDescriptor(file: PsiFile?): Boolean = (file as? XmlFile)?.rootTag?.name == "idea-plugin"
+    fun isDescriptor(file: PsiFile?): Boolean {
+        return (file as? XmlFile)?.rootTag?.name == "idea-plugin"
+    }
 
     /** The named element whose name starts at [offset] in [file], else the token there. */
     private fun named(

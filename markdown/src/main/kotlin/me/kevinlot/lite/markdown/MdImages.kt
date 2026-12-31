@@ -23,8 +23,8 @@ import me.kevinlot.lite.core.LiteText
 import me.kevinlot.lite.core.Outcome
 
 /**
- * The diagrams of one preview page, in memory: no file, so no other user can block or replace them. A diagram of the [previous] page with
- * the same key is not drawn again. A page holds at most [MAX_PAGE_PIXELS].
+ * The diagrams of one preview page, in memory: no file, so no other user can block or replace them. A diagram of the
+ * [previous] page with the same key is not drawn again. A page holds at most [MAX_PAGE_PIXELS].
  */
 class MdDiagrams(
     previous: MdDiagrams?,
@@ -34,7 +34,9 @@ class MdDiagrams(
         internal const val MAX_PAGE_PIXELS = 64_000_000L
 
         /** The address of the diagram [key] in the page: a `file:` URL that [MdImages] answers from memory. */
-        fun url(key: DiagramKey) = "file:/lite-mermaid/$key.png"
+        fun url(key: DiagramKey): String {
+            return "file:/lite-mermaid/$key.png"
+        }
     }
 
     private val drawn = ConcurrentHashMap<DiagramKey, DiagramImage>()
@@ -43,7 +45,11 @@ class MdDiagrams(
         .orEmpty()
 
     /** The images of the page, by the address of their `<img>`. */
-    fun images(): Map<String, Image> = drawn.mapKeys { url(it.key) }.mapValues { it.value.image }
+    fun images(): Map<String, Image> {
+        return drawn
+            .mapKeys { url(it.key) }
+            .mapValues { it.value.image }
+    }
 
     /** The diagram of [key], from the previous page or [paint]; null when it cannot be drawn or the page is full. */
     internal fun image(
@@ -101,7 +107,8 @@ class MdImages(
         }
 
         /**
-         * The pixels of the image in [bytes], read from its header only; null when no reader knows the format or a reader fails.
+         * The pixels of the image in [bytes], read from its header only; null when no reader knows the format or a
+         * reader fails.
          */
         // A reader of the JDK or of a plugin can fail with any runtime error, on the UI thread of the preview
         @Suppress("hardening:catch_only_exception")
@@ -116,7 +123,10 @@ class MdImages(
                         ?: return null
                     try {
                         reader.input = input
-                        maxOf(reader.getWidth(0).toLong() * reader.getHeight(0), screen(bytes))
+                        maxOf(
+                            reader.getWidth(0).toLong() * reader.getHeight(0),
+                            screen(bytes),
+                        )
                     } finally {
                         reader.dispose()
                     }
@@ -142,8 +152,8 @@ class MdImages(
     }
 
     /**
-     * The local images, by normalized path: Swing asks again for an image at each layout, and a refused one stays null. One file under two
-     * addresses (`a.png`, `./a.png`) uses the budget once.
+     * The local images, by normalized path: Swing asks again for an image at each layout, and a refused one stays null.
+     * One file under two addresses (`a.png`, `./a.png`) uses the budget once.
      */
     private val files = HashMap<Path, Image?>()
 
@@ -152,7 +162,9 @@ class MdImages(
         .values
         .sumOf { it.getWidth(null).coerceAtLeast(0).toLong() * it.getHeight(null).coerceAtLeast(0) }
 
-    override fun elements(): Enumeration<Image> = Collections.enumeration(diagrams.values)
+    override fun elements(): Enumeration<Image> {
+        return Collections.enumeration(diagrams.values)
+    }
 
     @Synchronized
     override fun get(key: Any?): Image? {
@@ -169,18 +181,26 @@ class MdImages(
 
     override fun isEmpty() = diagrams.isEmpty()
 
-    override fun keys(): Enumeration<URL> = Collections.emptyEnumeration()
+    override fun keys(): Enumeration<URL> {
+        return Collections.emptyEnumeration()
+    }
 
     override fun put(
         key: URL,
         value: Image,
-    ): Image? = null
+    ): Image? {
+        return null
+    }
 
-    override fun remove(key: Any?): Image? = null
+    override fun remove(key: Any?): Image? {
+        return null
+    }
 
     override fun size() = diagrams.size
 
-    /** The image of the file [path], made from the bytes that were checked: a file replaced after the check is not read. */
+    /**
+     * The image of the file [path], made from the bytes that were checked: a file replaced after the check is not read.
+     */
     private fun load(path: Path): Image? {
         // A link to a device or a FIFO is not a regular file: reading it would never end
         if (!Files.isRegularFile(path)) return null
@@ -206,12 +226,14 @@ internal class NoView(
         pos: Int,
         a: Shape,
         b: Position.Bias?,
-    ): Shape = a
+    ): Shape {
+        return a
+    }
 
     override fun paint(
         g: Graphics,
         allocation: Shape,
-    ) = Unit
+    ) {}
 
     override fun viewToModel(
         x: Float,

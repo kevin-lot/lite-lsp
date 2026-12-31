@@ -9,7 +9,11 @@ import me.kevinlot.lite.groovy.GroovyTokens as T
 
 /** Groovy parser, after the language documentation. The operators are flat: navigation does not read their order. */
 class GroovyParser : LiteParser(
-    brackets = mapOf(T.RBRACE to T.LBRACE, T.RBRACK to T.LBRACK, T.RPAREN to T.LPAREN),
+    brackets = mapOf(
+        T.RBRACE to T.LBRACE,
+        T.RBRACK to T.LBRACK,
+        T.RPAREN to T.LPAREN,
+    ),
     comments = TokenSet.orSet(T.COMMENTS, TokenSet.create(T.LINE_JOIN)),
     lineJoin = T.LINE_JOIN,
 ) {
@@ -19,14 +23,45 @@ class GroovyParser : LiteParser(
 
         val ASSIGNMENTS = TokenSet.create(
             T.ASSIGN,
-            *listOf("%=", "&=", "**=", "*=", "+=", "-=", "/=", "<<=", ">>=", ">>>=", "?=", "^=", "|=").map(T::op).toTypedArray(),
+            *listOf(
+                "%=",
+                "&=",
+                "**=",
+                "*=",
+                "+=",
+                "-=",
+                "/=",
+                "<<=",
+                ">>=",
+                ">>>=",
+                "?=",
+                "^=",
+                "|=",
+            ).map(T::op).toTypedArray(),
         )
-        val DOTS = TokenSet.create(T.DOT, T.op("*."), T.op(".&"), T.op("::"), T.op("?."), T.op("??."))
-        val LITERALS = TokenSet.create(T.NUMBER, T.STRING, T.kw("false"), T.kw("null"), T.kw("true"))
+        val DOTS = TokenSet.create(
+            T.DOT,
+            T.op("*."),
+            T.op(".&"),
+            T.op("::"),
+            T.op("?."),
+            T.op("??."),
+        )
+        val LITERALS = TokenSet.create(
+            T.NUMBER,
+            T.STRING,
+            T.kw("false"),
+            T.kw("null"),
+            T.kw("true"),
+        )
 
         /** On a new line, they start a statement, except in parentheses. */
         val SIGNS = TokenSet.create(T.op("**"), T.op("+"), T.op("-"))
-        val TYPE_OPERATORS = TokenSet.create(T.kw("as"), T.kw("instanceof"), T.op("!instanceof"))
+        val TYPE_OPERATORS = TokenSet.create(
+            T.kw("as"),
+            T.kw("instanceof"),
+            T.op("!instanceof"),
+        )
         val WORD_OPERATORS = TokenSet.create(T.kw("as"), T.kw("in"))
         val BINARY = TokenSet.orSet(
             SIGNS,
@@ -34,12 +69,45 @@ class GroovyParser : LiteParser(
             WORD_OPERATORS,
             TokenSet.create(T.GT, T.LT, T.QUESTION, T.STAR),
             TokenSet.create(
-                *listOf("!==", "!=", "!in", "%", "&", "&&", "..", "..<", "/", "<..", "<..<", "<=", "<=>").map(T::op).toTypedArray(),
-                *listOf("==", "===", "==>", "==~", "=~", ">=", "?:", "^", "|", "||").map(T::op).toTypedArray(),
+                *listOf(
+                    "!==",
+                    "!=",
+                    "!in",
+                    "%",
+                    "&",
+                    "&&",
+                    "..",
+                    "..<",
+                    "/",
+                    "<..",
+                    "<..<",
+                    "<=",
+                    "<=>",
+                ).map(T::op).toTypedArray(),
+                *listOf(
+                    "==",
+                    "===",
+                    "==>",
+                    "==~",
+                    "=~",
+                    ">=",
+                    "?:",
+                    "^",
+                    "|",
+                    "||",
+                ).map(T::op).toTypedArray(),
             ),
         )
         val POSTFIX = TokenSet.create(T.op("++"), T.op("--"))
-        val PREFIX = TokenSet.orSet(POSTFIX, TokenSet.create(T.op("!"), T.op("+"), T.op("-"), T.op("~")))
+        val PREFIX = TokenSet.orSet(
+            POSTFIX,
+            TokenSet.create(
+                T.op("!"),
+                T.op("+"),
+                T.op("-"),
+                T.op("~"),
+            ),
+        )
         val REFERENCES = TokenSet.create(E.CALL, E.MEMBER, E.NAME)
 
         /** What takes arguments without parentheses, also `a[0] b`. */
@@ -50,14 +118,38 @@ class GroovyParser : LiteParser(
             LITERALS,
             T.PLAIN_NAMES,
             T.PRIMITIVE_SET,
-            TokenSet.create(T.GSTRING_BEGIN, T.LBRACK, T.LPAREN, T.kw("new"), T.kw("super"), T.kw("this"), T.op("!"), T.op("~")),
+            TokenSet.create(
+                T.GSTRING_BEGIN,
+                T.LBRACK,
+                T.LPAREN,
+                T.kw("new"),
+                T.kw("super"),
+                T.kw("this"),
+                T.op("!"),
+                T.op("~"),
+            ),
         )
         val GROUP_STARTS = TokenSet.create(T.LBRACE, T.LBRACK, T.LPAREN)
 
-        val CLASS_WORDS = TokenSet.create(T.kw("class"), T.kw("enum"), T.kw("interface"))
+        val CLASS_WORDS = TokenSet.create(
+            T.kw("class"),
+            T.kw("enum"),
+            T.kw("interface"),
+        )
         val HEAD_WORDS = TokenSet.create(T.kw("import"), T.kw("package"))
         val MODIFIERS = TokenSet.create(
-            *listOf("abstract", "final", "native", "non-sealed", "private", "protected", "public", "static", "strictfp", "transient")
+            *listOf(
+                "abstract",
+                "final",
+                "native",
+                "non-sealed",
+                "private",
+                "protected",
+                "public",
+                "static",
+                "strictfp",
+                "transient",
+            )
                 .map(T::kw)
                 .toTypedArray(),
             T.kw("volatile"),
@@ -72,15 +164,34 @@ class GroovyParser : LiteParser(
             T.PRIMITIVE_SET,
             TokenSet.create(T.AT, T.kw("def")),
         )
-        val TRAIT_FOLLOWERS = TokenSet.create(T.LBRACE, T.kw("extends"), T.kw("implements"))
+        val TRAIT_FOLLOWERS = TokenSet.create(
+            T.LBRACE,
+            T.kw("extends"),
+            T.kw("implements"),
+        )
         val TYPE_ARGUMENT_TOKENS = TokenSet.orSet(
             T.PLAIN_NAMES,
             T.PRIMITIVE_SET,
-            TokenSet.create(T.AT, T.COMMA, T.DOT, T.GT, T.LBRACK, T.LT, T.QUESTION, T.RBRACK, T.kw("extends"), T.kw("super"), T.op("&")),
+            TokenSet.create(
+                T.AT,
+                T.COMMA,
+                T.DOT,
+                T.GT,
+                T.LBRACK,
+                T.LT,
+                T.QUESTION,
+                T.RBRACK,
+                T.kw("extends"),
+                T.kw("super"),
+                T.op("&"),
+            ),
         )
 
         /** What the parameters of a closure have before their arrow, outside a default value. */
-        val CLOSURE_HEADER = TokenSet.orSet(TYPE_ARGUMENT_TOKENS, TokenSet.create(T.ELLIPSIS, T.kw("def"), T.kw("final")))
+        val CLOSURE_HEADER = TokenSet.orSet(
+            TYPE_ARGUMENT_TOKENS,
+            TokenSet.create(T.ELLIPSIS, T.kw("def"), T.kw("final")),
+        )
         val LINE_CONTINUES = TokenSet.create(T.ARROW, T.ASSIGN, T.COMMA)
     }
 
@@ -117,7 +228,10 @@ class GroovyParser : LiteParser(
 
     /** What follows the type at [from], or null when there is no type. */
     private fun afterType(from: Int = here()): TypeAhead? {
-        if (isIn(from, T.PRIMITIVE_SET)) return TypeAhead(afterArray(after(from)), isCapital = true)
+        if (isIn(from, T.PRIMITIVE_SET)) return TypeAhead(
+            afterArray(after(from)),
+            isCapital = true,
+        )
         var step = from
         while (isIn(step, T.PLAIN_NAMES)) {
             val isCapital = rawText(step)
@@ -156,8 +270,13 @@ class GroovyParser : LiteParser(
         typeName(hasArguments = false)
         if (at(T.LPAREN) && !onNewLine()) {
             advance()
-            within(Context()) {
-                commaSeparated(T.RPAREN, T.COMMA) {
+            within(
+                Context(),
+            ) {
+                commaSeparated(
+                    T.RPAREN,
+                    T.COMMA,
+                ) {
                     if (la(1) == T.ASSIGN) repeat(2) { advance() }
                     expression()
                 }
@@ -198,7 +317,10 @@ class GroovyParser : LiteParser(
     private fun arrayInitializer() {
         val m = mark()
         advance()
-        commaSeparated(T.RBRACE, T.COMMA) { if (at(T.LBRACE)) nested { arrayInitializer() } else expression() }
+        commaSeparated(
+            T.RBRACE,
+            T.COMMA,
+        ) { if (at(T.LBRACE)) nested { arrayInitializer() } else expression() }
         expect(T.RBRACE, "'}'")
         m.done(E.EXPRESSION)
     }
@@ -210,9 +332,13 @@ class GroovyParser : LiteParser(
     }
 
     /** At the argument of a call without parentheses. */
-    private fun atArgument(): Boolean = !onNewLine() && (atAny(ARGUMENT_STARTS) || atLabel())
+    private fun atArgument(): Boolean {
+        return !onNewLine() && (atAny(ARGUMENT_STARTS) || atLabel())
+    }
 
-    private fun atCase(): Boolean = at(T.kw("case")) || (at(T.kw("default")) && la(1).let { it == T.COLON || it == T.ARROW })
+    private fun atCase(): Boolean {
+        return at(T.kw("case")) || (at(T.kw("default")) && la(1).let { it == T.COLON || it == T.ARROW })
+    }
 
     private fun atClass(): Boolean {
         if (atAny(CLASS_WORDS) || (at(T.AT) && la(1) == T.kw("interface"))) return true
@@ -237,7 +363,10 @@ class GroovyParser : LiteParser(
         while (b.rawLookup(step) == T.AT) step = afterAnnotation(step)
         if (!isIn(step, T.PLAIN_NAMES)) return false
         val next = after(step)
-        return isIn(next, GROUP_STARTS) || isIn(next, TokenSet.create(T.COMMA, T.RBRACE, T.SEMI)) || breaksBefore(next)
+        return isIn(next, GROUP_STARTS) || isIn(
+            next,
+            TokenSet.create(T.COMMA, T.RBRACE, T.SEMI),
+        ) || breaksBefore(next)
     }
 
     /** At `for (a in b)` or `for (a : b)`, after the parenthesis. */
@@ -258,7 +387,9 @@ class GroovyParser : LiteParser(
         }
     }
 
-    private fun atLabel(): Boolean = la(1) == T.COLON && (atAny(T.MEMBER_NAMES) || at(T.STAR))
+    private fun atLabel(): Boolean {
+        return la(1) == T.COLON && (atAny(T.MEMBER_NAMES) || at(T.STAR))
+    }
 
     /** At `(a, b) ->` or `a ->` */
     private fun atLambda(): Boolean {
@@ -336,7 +467,9 @@ class GroovyParser : LiteParser(
         }
         val m = mark()
         advance()
-        within(Context(switch = context.switch)) { statements { at(T.RBRACE) } }
+        within(
+            Context(switch = context.switch),
+        ) { statements { at(T.RBRACE) } }
         expect(T.RBRACE, "'}'")
         m.done(E.BLOCK)
     }
@@ -350,9 +483,13 @@ class GroovyParser : LiteParser(
         val m = mark()
         val hasValues = at(T.kw("case"))
         advance()
-        if (hasValues) within(context.copy(lambdas = false)) { do expression() while (eat(T.COMMA)) }
+        if (hasValues) within(
+            context.copy(lambdas = false),
+        ) { do expression() while (eat(T.COMMA)) }
         if (!eat(T.ARROW)) expect(T.COLON, "':'")
-        within(Context(switch = true)) { statements { at(T.RBRACE) || atCase() } }
+        within(
+            Context(switch = true),
+        ) { statements { at(T.RBRACE) || atCase() } }
         m.done(E.CASE)
     }
 
@@ -387,7 +524,9 @@ class GroovyParser : LiteParser(
         }
         val m = mark()
         advance()
-        within(Context()) {
+        within(
+            Context(),
+        ) {
             if (isEnum) enumConstants()
             repeated({ at(T.RBRACE) }) { member() }
         }
@@ -418,7 +557,9 @@ class GroovyParser : LiteParser(
         val m = mark()
         advance()
         val hasArrow = isClosureHeader(here())
-        within(Context(switch = context.switch)) {
+        within(
+            Context(switch = context.switch),
+        ) {
             if (hasArrow) closureHeader()
             statements { at(T.RBRACE) }
         }
@@ -430,7 +571,9 @@ class GroovyParser : LiteParser(
     private fun closureHeader() {
         if (!at(T.ARROW)) {
             val m = mark()
-            within(context.copy(lambdas = false)) { do parameter() while (eat(T.COMMA)) }
+            within(
+                context.copy(lambdas = false),
+            ) { do parameter() while (eat(T.COMMA)) }
             m.done(E.PARAMETER_LIST)
         }
         expect(T.ARROW, "'->'")
@@ -446,7 +589,9 @@ class GroovyParser : LiteParser(
 
     private fun commandArguments() {
         val m = mark()
-        within(context.copy(closureOnNewLine = false)) { do argument(::expression) while (eat(T.COMMA)) }
+        within(
+            context.copy(closureOnNewLine = false),
+        ) { do argument(::expression) while (eat(T.COMMA)) }
         m.done(E.ARGUMENT_LIST)
     }
 
@@ -457,7 +602,12 @@ class GroovyParser : LiteParser(
             return
         }
         advance()
-        within(Context(parentheses = true, switch = context.switch)) { command() }
+        within(
+            Context(
+                parentheses = true,
+                switch = context.switch,
+            ),
+        ) { command() }
         expect(T.RPAREN, "')'")
     }
 
@@ -516,7 +666,9 @@ class GroovyParser : LiteParser(
         condition()
     }
 
-    private fun endsHere(): Boolean = b.eof() || at(T.SEMI) || at(T.RBRACE) || at(T.kw("else")) || atCase() || onNewLine()
+    private fun endsHere(): Boolean {
+        return b.eof() || at(T.SEMI) || at(T.RBRACE) || at(T.kw("else")) || atCase() || onNewLine()
+    }
 
     /** The end of a statement, or an error on the next token. */
     private fun endStatement() {
@@ -553,7 +705,10 @@ class GroovyParser : LiteParser(
         val m = mark()
         advance()
         within(
-            Context(parentheses = true, switch = context.switch),
+            Context(
+                parentheses = true,
+                switch = context.switch,
+            ),
         ) {
             if (atForIn()) {
                 do parameter() while (eat(T.COMMA))
@@ -679,7 +834,12 @@ class GroovyParser : LiteParser(
 
     private fun items(close: IElementType) {
         advance()
-        within(Context(parentheses = true, switch = context.switch)) { commaSeparated(close, T.COMMA) { argument(::command) } }
+        within(
+            Context(
+                parentheses = true,
+                switch = context.switch,
+            ),
+        ) { commaSeparated(close, T.COMMA) { argument(::command) } }
         expect(close, "'$close'")
     }
 
@@ -798,7 +958,10 @@ class GroovyParser : LiteParser(
         val m = mark()
         modifiers()
         val type = afterType()
-        if (type != null && (isNameAt(type.end) || isIn(type.end, TokenSet.create(T.ELLIPSIS, T.op("|"))))) {
+        if (type != null && (isNameAt(type.end) || isIn(
+            type.end,
+            TokenSet.create(T.ELLIPSIS, T.op("|")),
+        ))) {
             do type() while (eat(T.op("|")))
         }
         eat(T.ELLIPSIS)
@@ -810,7 +973,9 @@ class GroovyParser : LiteParser(
     private fun parameterList() {
         val m = mark()
         advance()
-        within(Context()) { commaSeparated(T.RPAREN, T.COMMA) { parameter() } }
+        within(
+            Context(),
+        ) { commaSeparated(T.RPAREN, T.COMMA) { parameter() } }
         expect(T.RPAREN, "')'")
         m.done(E.PARAMETER_LIST)
     }
@@ -820,7 +985,12 @@ class GroovyParser : LiteParser(
         val m = mark()
         advance()
         var type = E.PARENTHESES
-        within(Context(parentheses = true, switch = context.switch)) {
+        within(
+            Context(
+                parentheses = true,
+                switch = context.switch,
+            ),
+        ) {
             command()
             while (eat(T.COMMA)) {
                 command()
@@ -834,7 +1004,9 @@ class GroovyParser : LiteParser(
 
     private fun parseCommand() {
         var m = mark()
-        within(context.copy(closureOnNewLine = true)) { parseExpression() }
+        within(
+            context.copy(closureOnNewLine = true),
+        ) { parseExpression() }
         while (true) {
             // after a call, a name is a member: `id('a') version '1'`
             if (last != E.CALL) {
@@ -918,7 +1090,9 @@ class GroovyParser : LiteParser(
     private fun shiftOrOperator() {
         val type = b.tokenType
         advance()
-        if (type == T.LT || type == T.GT) repeat(2) { if (at(T.LT) || at(T.GT)) advance() }
+        if (type == T.LT || type == T.GT) repeat(
+            2,
+        ) { if (at(T.LT) || at(T.GT)) advance() }
     }
 
     /** At `{ a -> b }` or `{ a }()`, not at a block. */
@@ -932,7 +1106,9 @@ class GroovyParser : LiteParser(
     private fun statement() = nested { parseStatement() }
 
     private fun statements(ends: () -> Boolean) {
-        repeated(ends) {
+        repeated(
+            ends,
+        ) {
             if (!eat(T.SEMI)) {
                 statement()
                 endStatement()
@@ -993,7 +1169,10 @@ class GroovyParser : LiteParser(
         advance()
         condition()
         if (expect(T.LBRACE, "'{'")) {
-            repeated({ at(T.RBRACE) }, "'case' expected") { if (atCase()) case() }
+            repeated(
+                { at(T.RBRACE) },
+                "'case' expected",
+            ) { if (atCase()) case() }
             expect(T.RBRACE, "'}'")
         }
         m.done(E.EXPRESSION)
@@ -1026,7 +1205,9 @@ class GroovyParser : LiteParser(
         if (at(T.LPAREN)) {
             val header = mark()
             advance()
-            repeated({ at(T.RPAREN) }) { if (!eat(T.SEMI)) if (atDeclaration()) declaration() else command() }
+            repeated(
+                { at(T.RPAREN) },
+            ) { if (!eat(T.SEMI)) if (atDeclaration()) declaration() else command() }
             expect(T.RPAREN, "')'")
             header.done(E.HEADER)
         }
@@ -1099,7 +1280,9 @@ class GroovyParser : LiteParser(
         m.done(E.VARIABLE_DECLARATION)
     }
 
-    /** `a.b.C<D>`: each part has the parts before it. The `<` after an annotation is not for its name: [hasArguments]. */
+    /**
+     * `a.b.C<D>`: each part has the parts before it. The `<` after an annotation is not for its name: [hasArguments].
+     */
     private fun typeName(hasArguments: Boolean = true) {
         if (!atAny(T.PLAIN_NAMES)) {
             b.error("Type expected")

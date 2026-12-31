@@ -12,7 +12,9 @@ import com.intellij.psi.util.PsiModificationTracker
 import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.dart.DartElementTypes as E
 
-/** `import`, `export` or `part`, as written: read from the text, so that following a chain of exports parses nothing. */
+/**
+ * `import`, `export` or `part`, as written: read from the text, so that following a chain of exports parses nothing.
+ */
 class DartDirective(
     val kind: String,
     val uri: DartUri,
@@ -21,9 +23,13 @@ class DartDirective(
     private val hide: Set<String>,
 ) {
     val isRestricted: Boolean
-        get() = show.isNotEmpty() || hide.isNotEmpty()
+        get() {
+            return show.isNotEmpty() || hide.isNotEmpty()
+        }
 
-    fun allows(name: String): Boolean = (show.isEmpty() || name in show) && name !in hide
+    fun allows(name: String): Boolean {
+        return (show.isEmpty() || name in show) && name !in hide
+    }
 }
 
 /** Libraries: the files a file imports, what they export, and where `package:` and `dart:` URIs lead. */
@@ -54,7 +60,11 @@ object DartLibraries {
     fun declared(
         file: DartFile,
         name: String,
-    ): List<DartName> = library(file).filter { name in it.text }.flatMap { topLevel(it)[name].orEmpty() }
+    ): List<DartName> {
+        return library(file)
+            .filter { name in it.text }
+            .flatMap { topLevel(it)[name].orEmpty() }
+    }
 
     fun directives(file: PsiFile): List<DartDirective> {
         return CachedValuesManager.getCachedValue(
@@ -67,7 +77,10 @@ object DartLibraries {
                     val tail = m.groupValues[4]
                     val names = COMBINATOR
                         .findAll(tail)
-                        .groupBy({ it.groupValues[1] }, { it.groupValues[2].split(',').map(String::trim) })
+                        .groupBy(
+                            { it.groupValues[1] },
+                            { it.groupValues[2].split(',').map(String::trim) },
+                        )
                     DartDirective(
                         m.groupValues[1],
                         DartUri(m.groupValues[3]),
@@ -94,7 +107,10 @@ object DartLibraries {
             .distinct()
     }
 
-    /** [name] through the imports of the library of [file]: those under [prefix], or the ones without a prefix and `dart:core`. */
+    /**
+     * [name] through the imports of the library of [file]: those under [prefix], or the ones without a prefix and
+     * `dart:core`.
+     */
     fun imported(
         file: DartFile,
         name: String,
@@ -127,7 +143,10 @@ object DartLibraries {
             val parts = directives(owner)
                 .filter { it.kind == "part" }
                 .mapNotNull { resolveUri(owner, it.uri) }
-            CachedValueProvider.Result.create((listOf(owner) + parts + file).distinct(), PsiModificationTracker.MODIFICATION_COUNT)
+            CachedValueProvider.Result.create(
+                (listOf(owner) + parts + file).distinct(),
+                PsiModificationTracker.MODIFICATION_COUNT,
+            )
         }
     }
 
@@ -153,7 +172,10 @@ object DartLibraries {
         val written = uri.value
         val target = when {
             written.startsWith("dart:") -> DartPackages.sdkLibrary(context, written.removePrefix("dart:"))
-            written.startsWith("package:") -> DartPackages.packageFile(context, LinkPath(written.removePrefix("package:")))
+            written.startsWith("package:") -> DartPackages.packageFile(
+                context,
+                LinkPath(written.removePrefix("package:")),
+            )
             else -> file.parent?.findFileByRelativePath(written)
         } ?: return null
         return PsiManager.getInstance(context.project).findFile(target) as? DartFile
@@ -195,14 +217,18 @@ object DartLibraries {
                 chain: List<DartDirective>,
             ) {
                 val chains = seen.getOrPut(library) { ArrayList() }
-                // an open chain makes the others useless; a few restricted ones are kept, which also ends a cycle of exports
+                // an open chain makes the others useless; a few restricted ones are kept, which also ends a cycle of
+                // exports
                 if (chains.any { it.isEmpty() } || chains.size >= MAX_CHAINS) return
                 chains += chain
                 directives(library)
                     .filter { it.kind == "export" }
                     .forEach { export ->
                         resolveUri(library, export.uri)?.let { target ->
-                            visit(target, chain + listOfNotNull(export.takeIf { it.isRestricted }))
+                            visit(
+                                target,
+                                chain + listOfNotNull(export.takeIf { it.isRestricted }),
+                            )
                         }
                     }
             }
@@ -215,9 +241,15 @@ object DartLibraries {
         }
     }
 
-    /** `part of name;` does not say where the library is: it is the file of the folder (or the one above) naming this one as a part. */
+    /**
+     * `part of name;` does not say where the library is: it is the file of the folder (or the one above) naming this
+     * one as a part.
+     */
     private fun siblingOwner(file: DartFile): DartFile? {
-        val folders = listOfNotNull(file.originalFile.containingDirectory, file.originalFile.containingDirectory?.parentDirectory)
+        val folders = listOfNotNull(
+            file.originalFile.containingDirectory,
+            file.originalFile.containingDirectory?.parentDirectory,
+        )
         return folders
             .flatMap { it.files.filterIsInstance<DartFile>() }
             .firstOrNull { candidate ->

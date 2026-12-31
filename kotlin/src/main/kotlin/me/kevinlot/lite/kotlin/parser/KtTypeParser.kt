@@ -8,11 +8,15 @@ import me.kevinlot.lite.kotlin.lexer.KtTokens as T
 import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
 
 /**
- * The types, with what is around them: annotations, modifiers and parameters.
- * A choice reads the raw tokens ahead, and never parses the same code two times. A `step` is a raw token after the current one.
+ * The types, with what is around them: annotations, modifiers and parameters. A choice reads the raw tokens ahead, and
+ * never parses the same code two times. A `step` is a raw token after the current one.
  */
 abstract class KtTypeParser : LiteParser(
-    brackets = mapOf(T.RBRACE to T.LBRACE, T.RBRACK to T.LBRACK, T.RPAREN to T.LPAREN),
+    brackets = mapOf(
+        T.RBRACE to T.LBRACE,
+        T.RBRACK to T.LBRACK,
+        T.RPAREN to T.LPAREN,
+    ),
     comments = T.COMMENTS,
     name = T.IDENT,
 ) {
@@ -22,10 +26,30 @@ abstract class KtTypeParser : LiteParser(
 
         /** `in` is a keyword, and `out` a name. */
         val PROJECTION_WORDS = setOf("out")
-        val TYPE_ARGUMENT_TOKENS = TokenSet.create(T.AND, T.COMMA, T.DOT, T.IDENT, T.QUESTION, T.STAR, T.kw("in"))
+        val TYPE_ARGUMENT_TOKENS = TokenSet.create(
+            T.AND,
+            T.COMMA,
+            T.DOT,
+            T.IDENT,
+            T.QUESTION,
+            T.STAR,
+            T.kw("in"),
+        )
 
-        val AFTER_ENUM_ENTRY = TokenSet.create(T.COMMA, T.LBRACE, T.LPAREN, T.RBRACE, T.SEMI)
-        val AFTER_PARAMETER_NAME = TokenSet.create(T.ASSIGN, T.COLON, T.COMMA, T.RBRACK, T.RPAREN)
+        val AFTER_ENUM_ENTRY = TokenSet.create(
+            T.COMMA,
+            T.LBRACE,
+            T.LPAREN,
+            T.RBRACE,
+            T.SEMI,
+        )
+        val AFTER_PARAMETER_NAME = TokenSet.create(
+            T.ASSIGN,
+            T.COLON,
+            T.COMMA,
+            T.RBRACK,
+            T.RPAREN,
+        )
         val AFTER_TYPE_PARAMETER = TokenSet.create(T.COLON, T.COMMA, T.GT)
         val PATH_STARTS = TokenSet.create(T.IDENT, T.LBRACK)
     }
@@ -134,7 +158,11 @@ abstract class KtTypeParser : LiteParser(
             return
         }
         advance()
-        within(Context(newLines = false)) { repeated({ at(T.RBRACK) }) { if (at(T.IDENT)) annotationCall(mark()) } }
+        within(
+            Context(newLines = false),
+        ) { repeated(
+            { at(T.RBRACK) },
+        ) { if (at(T.IDENT)) annotationCall(mark()) } }
         expect(T.RBRACK, "']'")
         m.drop()
     }
@@ -148,7 +176,9 @@ abstract class KtTypeParser : LiteParser(
     }
 
     /** At the parameters `context(a: A)`. */
-    protected fun isContext(step: Int): Boolean = isWord(step, "context") && b.rawLookup(after(step)) == T.LPAREN
+    protected fun isContext(step: Int): Boolean {
+        return isWord(step, "context") && b.rawLookup(after(step)) == T.LPAREN
+    }
 
     /** Reads the annotations and the modifiers. A word before one of [notBefore] is a name. */
     protected fun modifiers(
@@ -202,7 +232,9 @@ abstract class KtTypeParser : LiteParser(
     protected fun typeArguments() {
         val m = mark()
         advance()
-        within(Context(newLines = false)) { commaSeparated(T.GT, T.COMMA) { projection() } }
+        within(
+            Context(newLines = false),
+        ) { commaSeparated(T.GT, T.COMMA) { projection() } }
         expect(T.GT, "'>'")
         m.done(E.TYPE_ARGUMENT_LIST)
     }
@@ -225,7 +257,9 @@ abstract class KtTypeParser : LiteParser(
         if (!at(T.LT)) return
         val m = mark()
         advance()
-        within(Context(newLines = false)) { commaSeparated(T.GT, T.COMMA) { typeParameter() } }
+        within(
+            Context(newLines = false),
+        ) { commaSeparated(T.GT, T.COMMA) { typeParameter() } }
         expect(T.GT, "'>'")
         m.done(E.TYPE_PARAMETER_LIST)
     }
@@ -260,7 +294,9 @@ abstract class KtTypeParser : LiteParser(
     private fun atModifier(
         words: Set<String>,
         notBefore: TokenSet,
-    ): Boolean = at(T.AT) || isContext(here()) || isModifier(here(), words, notBefore)
+    ): Boolean {
+        return at(T.AT) || isContext(here()) || isModifier(here(), words, notBefore)
+    }
 
     /** `(A, b: B) -> C`, from the receiver or the parentheses at [m]. */
     private fun functionType(m: PsiBuilder.Marker) {
@@ -293,7 +329,10 @@ abstract class KtTypeParser : LiteParser(
 
     /** At `suspend () -> A` or `suspend A.() -> B`. */
     private fun isSuspend(step: Int): Boolean {
-        return isWord(step, "suspend") && isIn(after(step), TokenSet.create(T.AT, T.IDENT, T.LPAREN))
+        return isWord(step, "suspend") && isIn(
+            after(step),
+            TokenSet.create(T.AT, T.IDENT, T.LPAREN),
+        )
     }
 
     private inline fun parameterList(item: () -> Unit) {
@@ -302,7 +341,9 @@ abstract class KtTypeParser : LiteParser(
             m.drop()
             return
         }
-        within(Context(newLines = false)) { commaSeparated(T.RPAREN, T.COMMA) { item() } }
+        within(
+            Context(newLines = false),
+        ) { commaSeparated(T.RPAREN, T.COMMA) { item() } }
         expect(T.RPAREN, "')'")
         m.done(E.VALUE_PARAMETER_LIST)
     }
@@ -323,7 +364,11 @@ abstract class KtTypeParser : LiteParser(
 
     private fun projection() {
         val m = mark()
-        val hasVariance = at(T.kw("in")) || isModifier(here(), PROJECTION_WORDS, AFTER_TYPE_PARAMETER)
+        val hasVariance = at(T.kw("in")) || isModifier(
+            here(),
+            PROJECTION_WORDS,
+            AFTER_TYPE_PARAMETER,
+        )
         if (hasVariance) {
             val variance = mark()
             if (!eat(T.kw("in"))) softWord()
@@ -358,7 +403,10 @@ abstract class KtTypeParser : LiteParser(
         val start = mark()
         var m = mark()
         when {
-            atWord("dynamic") && !isIn(after(here()), TokenSet.create(T.DOT, T.LT)) -> {
+            atWord("dynamic") && !isIn(
+                after(here()),
+                TokenSet.create(T.DOT, T.LT),
+            ) -> {
                 val dynamic = mark()
                 softWord()
                 dynamic.done(E.DYNAMIC_TYPE)
@@ -377,7 +425,9 @@ abstract class KtTypeParser : LiteParser(
             }
             else -> {
                 advance()
-                within(Context(newLines = false)) { typeLinks() }
+                within(
+                    Context(newLines = false),
+                ) { typeLinks() }
                 expect(T.RPAREN, "')'")
             }
         }
@@ -449,7 +499,10 @@ abstract class KtTypeParser : LiteParser(
         m.done(E.USER_TYPE)
     }
 
-    /** Where the code is. [newLines]: a line break ends a statement. [lambdas]: `a { }` is a call, not the body of a class after `by a`. */
+    /**
+     * Where the code is. [newLines]: a line break ends a statement. [lambdas]: `a { }` is a call, not the body of a
+     * class after `by a`.
+     */
     protected data class Context(
         val lambdas: Boolean = true,
         val newLines: Boolean = true,

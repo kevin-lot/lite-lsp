@@ -31,7 +31,16 @@ class TsCorpusTest : TsTestCase() {
             dirs,
             maxBytes = 3_000_000,
             skipped = emptySet(),
-        ) { it.extension in setOf("ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts") }
+        ) { it.extension in setOf(
+            "ts",
+            "tsx",
+            "js",
+            "jsx",
+            "mjs",
+            "cjs",
+            "mts",
+            "cts",
+        ) }
         val report = CorpusReport("ts corpus")
         files.forEach { report.file(LiteCorpus.psi(project, it) ?: return@forEach) }
         LiteCorpus.writeTargets("LITE_TS_TARGETS", project, files)
@@ -48,7 +57,11 @@ class TsCorpusTest : TsTestCase() {
             .refreshAndFindFileByPath(dir)
         TsEnvironments
             .getInstance(project)
-            .setForTests(TsProjectEnv(ProjectRoot("/src"), emptyList(), LibraryRoot(dir)))
+            .setForTests(TsProjectEnv(
+                ProjectRoot("/src"),
+                emptyList(),
+                LibraryRoot(dir),
+            ))
         WriteAction.runAndWait<RuntimeException> {
             AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(
                 project,
@@ -77,7 +90,13 @@ class TsCorpusTest : TsTestCase() {
         )
         val refs = PsiTreeUtil
             .findChildrenOfType(file, TsReferenceExpr::class.java)
-            .filter { it.qualifier != null || it.referencedName in setOf("Promise", "Object", "JSON", "Map", "Date") }
+            .filter { it.qualifier != null || it.referencedName in setOf(
+                "Promise",
+                "Object",
+                "JSON",
+                "Map",
+                "Date",
+            ) }
         val unresolved = refs
             .filter { it.reference?.resolve() == null }
             .map { it.text }
@@ -92,27 +111,57 @@ class TsCorpusTest : TsTestCase() {
             ?.let(::File)
             ?: return
         val lib = System.getenv("LITE_TS_LIB")
-        VfsRootAccess.allowRootAccess(testRootDisposable, dir.path, *listOfNotNull(lib).toTypedArray())
-        val sources = setOf("ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs", "json")
+        VfsRootAccess.allowRootAccess(
+            testRootDisposable,
+            dir.path,
+            *listOfNotNull(lib).toTypedArray(),
+        )
+        val sources = setOf(
+            "ts",
+            "tsx",
+            "mts",
+            "cts",
+            "js",
+            "jsx",
+            "mjs",
+            "cjs",
+            "json",
+        )
         val files = dir
             .walkTopDown()
             .onEnter { it.name !in setOf("node_modules", "dist", ".git") }
             .filter { it.isFile && it.extension in sources }
             .toList()
-        val added = files.map { myFixture.addFileToProject("proj/" + it.relativeTo(dir).path, it.readText()) }
+        val added = files.map { myFixture.addFileToProject(
+            "proj/" + it.relativeTo(dir).path,
+            it.readText(),
+        ) }
         val root = TsEnvironments
             .getInstance(project)
             .projectRoot(added.first().virtualFile)
             ?: error("no project root")
         val packages = TsEnvironments.packagesOf(dir)
-        VfsRootAccess.allowRootAccess(testRootDisposable, *packages.map { it.value }.toTypedArray())
+        VfsRootAccess.allowRootAccess(
+            testRootDisposable,
+            *packages.map { it.value }.toTypedArray(),
+        )
         TsEnvironments
             .getInstance(project)
-            .setForTests(TsProjectEnv(root, packages, lib?.let(::LibraryRoot)))
+            .setForTests(TsProjectEnv(
+                root,
+                packages,
+                lib?.let(::LibraryRoot),
+            ))
         val roots = (packages.map { it.value } + listOfNotNull(lib)).mapNotNull { LocalFileSystem.getInstance().refreshAndFindFileByPath(it) }
         if (roots.isNotEmpty()) {
             WriteAction.runAndWait<RuntimeException> {
-                AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(project, "test", emptyList(), roots, "test")
+                AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(
+                    project,
+                    "test",
+                    emptyList(),
+                    roots,
+                    "test",
+                )
             }
             IndexingTestUtil.waitUntilIndexesAreReady(project)
         }

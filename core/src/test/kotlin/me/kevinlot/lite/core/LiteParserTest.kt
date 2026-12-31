@@ -13,7 +13,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 
-/** What the hand-written lexers and parsers share, on a small language: names, `( )`, `,`, `#` comments and `\` line joins. */
+/**
+ * What the hand-written lexers and parsers share, on a small language: names, `( )`, `,`, `#` comments and `\` line
+ * joins.
+ */
 @RunWith(JUnit4::class)
 class LiteParserTest : BasePlatformTestCase() {
     private companion object {
@@ -43,10 +46,16 @@ class LiteParserTest : BasePlatformTestCase() {
                 m.drop()
             }
         }
-        assertEquals(3, parser.read("a, a, a, a").nodes().count { it.elementType == ITEM })
+        assertEquals(
+            3,
+            parser.read("a, a, a, a").nodes().count { it.elementType == ITEM },
+        )
         val long = "a" + ", a".repeat(3_000)
         val tree = parser.read(long)
-        assertEquals(1_000, tree.nodes().count { it.elementType == ITEM })
+        assertEquals(
+            1_000,
+            tree.nodes().count { it.elementType == ITEM },
+        )
         assertEquals(long, tree.text)
     }
 
@@ -71,14 +80,23 @@ class LiteParserTest : BasePlatformTestCase() {
                 m.drop()
             }
         }
-        assertEquals(800, parser.read("a" + ", a".repeat(800)).nodes().count { it.elementType == ITEM })
+        assertEquals(
+            800,
+            parser.read("a" + ", a".repeat(800)).nodes().count { it.elementType == ITEM },
+        )
     }
 
     @Test
     fun `a lexer restarts at state 0`() {
         val tokens = assertRestartsAtState0("a (b, c) # d\ne") { ToyLexer() }
-        assertEquals(listOf("a", "(", "b", ",", "c", ")", "# d", "e"), tokens.map { it.text }.filter { it.isNotBlank() })
-        assertEquals(listOf(0, 0, 1, 1, 1, 1, 0, 0), tokens.filter { it.text.isNotBlank() }.map { it.state })
+        assertEquals(
+            listOf("a", "(", "b", ",", "c", ")", "# d", "e"),
+            tokens.map { it.text }.filter { it.isNotBlank() },
+        )
+        assertEquals(
+            listOf(0, 0, 1, 1, 1, 1, 0, 0),
+            tokens.filter { it.text.isNotBlank() }.map { it.state },
+        )
     }
 
     @Test
@@ -93,7 +111,10 @@ class LiteParserTest : BasePlatformTestCase() {
                 advance()
             }
         }
-        assertEquals(listOf(NAME), parser.read("of").nodes().map { it.elementType })
+        assertEquals(
+            listOf(NAME),
+            parser.read("of").nodes().map { it.elementType },
+        )
     }
 
     @Test
@@ -112,7 +133,10 @@ class LiteParserTest : BasePlatformTestCase() {
         }
         val tree = parser.read("a, b c")
         assertEquals(listOf(true, false), read)
-        assertEquals(listOf("a"), tree.nodes().filter { it.elementType == ITEM }.map { it.text })
+        assertEquals(
+            listOf("a"),
+            tree.nodes().filter { it.elementType == ITEM }.map { it.text },
+        )
         assertEquals(emptyList<String>(), tree.errors())
     }
 
@@ -121,7 +145,10 @@ class LiteParserTest : BasePlatformTestCase() {
         val parser = object : ToyParser() {
             override fun file() = repeated({ false }) { eat(NAME) }
         }
-        assertEquals(listOf("Unexpected ')'", "Unexpected ','"), parser.read(") a ,").errors())
+        assertEquals(
+            listOf("Unexpected ')'", "Unexpected ','"),
+            parser.read(") a ,").errors(),
+        )
     }
 
     @Test
@@ -143,7 +170,10 @@ class LiteParserTest : BasePlatformTestCase() {
             }
         }
         val tree = parser.read("(a, b")
-        assertEquals(listOf("a", "b"), tree.nodes().filter { it.elementType == ITEM }.map { it.text })
+        assertEquals(
+            listOf("a", "b"),
+            tree.nodes().filter { it.elementType == ITEM }.map { it.text },
+        )
         assertEquals(listOf("')' expected"), tree.errors())
     }
 
@@ -153,12 +183,18 @@ class LiteParserTest : BasePlatformTestCase() {
         val parser = object : ToyParser() {
             override fun file() {
                 seen.addAll(listOf(laText(1), la(2), laText(3)))
-                ahead(1, 9) { index, type -> seen.add(index to type) }
+                ahead(
+                    1,
+                    9,
+                ) { index, type -> seen.add(index to type) }
                 repeat(3) { advance() }
             }
         }
         parser.read("a # c\n b \\\n (")
-        assertEquals(listOf("b", OPEN, null, 1 to NAME, 2 to OPEN), seen)
+        assertEquals(
+            listOf("b", OPEN, null, 1 to NAME, 2 to OPEN),
+            seen,
+        )
     }
 
     @Test
@@ -176,7 +212,10 @@ class LiteParserTest : BasePlatformTestCase() {
                 }
             }
         }
-        assertEquals(listOf("too deeply nested"), parser.read("(".repeat(50)).errors())
+        assertEquals(
+            listOf("too deeply nested"),
+            parser.read("(".repeat(50)).errors(),
+        )
     }
 
     @Test
@@ -192,8 +231,14 @@ class LiteParserTest : BasePlatformTestCase() {
             }
         }
         val tree = parser.read("(".repeat(10) + "a")
-        assertEquals(listOf("too deeply nested"), tree.errors())
-        assertEquals(listOf("a"), tree.nodes().filter { it.elementType == ITEM }.map { it.text })
+        assertEquals(
+            listOf("too deeply nested"),
+            tree.errors(),
+        )
+        assertEquals(
+            listOf("a"),
+            tree.nodes().filter { it.elementType == ITEM }.map { it.text },
+        )
     }
 
     @Test
@@ -203,13 +248,35 @@ class LiteParserTest : BasePlatformTestCase() {
             override fun file() {
                 val open = after(here())
                 val close = closing(open)
-                seen.addAll(listOf(open, close, closing(here()), breaksBefore(open), close?.let { breaksBefore(after(it)) }))
-                seen.addAll(listOf(isWord(here(), "a"), isWord(open, "("), isIn(open, TokenSet.create(OPEN))))
+                seen.addAll(listOf(
+                    open,
+                    close,
+                    closing(here()),
+                    breaksBefore(open),
+                    close?.let { breaksBefore(after(it)) },
+                ))
+                seen.addAll(listOf(
+                    isWord(here(), "a"),
+                    isWord(open, "("),
+                    isIn(open, TokenSet.create(OPEN)),
+                ))
                 while (!b.eof()) advance()
             }
         }
         parser.read("a # c\n ((b)) \n d")
-        assertEquals(listOf<Any?>(4, 8, null, true, true, true, false, true), seen)
+        assertEquals(
+            listOf<Any?>(
+                4,
+                8,
+                null,
+                true,
+                true,
+                true,
+                false,
+                true,
+            ),
+            seen,
+        )
     }
 
     @Test
@@ -245,7 +312,9 @@ class LiteParserTest : BasePlatformTestCase() {
 
     private fun ASTNode.errors() = nodes().mapNotNull { (it as? PsiErrorElement)?.errorDescription }
 
-    private fun ASTNode.nodes(): List<ASTNode> = getChildren(null).flatMap { listOf(it) + it.nodes() }
+    private fun ASTNode.nodes(): List<ASTNode> {
+        return getChildren(null).flatMap { listOf(it) + it.nodes() }
+    }
 
     private abstract class ToyParser : LiteParser(
         brackets = mapOf(CLOSE to OPEN),
@@ -309,6 +378,8 @@ class LiteParserTest : BasePlatformTestCase() {
             depth = 0
         }
 
-        override fun stateHere(): Int = minOf(depth, 1)
+        override fun stateHere(): Int {
+            return minOf(depth, 1)
+        }
     }
 }

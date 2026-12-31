@@ -14,13 +14,17 @@ import org.junit.runners.JUnit4
 class KtLexerTest : BasePlatformTestCase() {
     @Test
     fun `characters`() {
-        assertEquals("CHARACTER<'a'> CHARACTER<'\\''> CHARACTER<'\\u0041'> CHARACTER<'> IDENT<b>", read("'a' '\\'' '\\u0041' '\nb"))
+        assertEquals(
+            "CHARACTER<'a'> CHARACTER<'\\''> CHARACTER<'\\u0041'> CHARACTER<'> IDENT<b>",
+            read("'a' '\\'' '\\u0041' '\nb"),
+        )
     }
 
     @Test
     fun `comments nest`() {
         assertEquals(
-            "SHEBANG<#!/usr/bin/env kotlin> LINE_COMMENT<// a> BLOCK_COMMENT</* a /* b */ c */> DOC_COMMENT</** d */> "
+            "SHEBANG<#!/usr/bin/env kotlin> LINE_COMMENT<// a> BLOCK_COMMENT</* a /* b */ c */> DOC_COMMENT</** d "
+            + "*/> "
             + "BLOCK_COMMENT</**/> IDENT<e> BLOCK_COMMENT</* f>",
             read("#!/usr/bin/env kotlin\n// a\n/* a /* b */ c */ /** d */ /**/ e /* f"),
         )
@@ -35,7 +39,12 @@ class KtLexerTest : BasePlatformTestCase() {
     }
 
     @Test
-    fun `names between backticks`() = assertEquals("IDENT<`a b`> . IDENT<`fun`> BAD_CHARACTER<`> IDENT<c>", read("`a b`.`fun` `c\n"))
+    fun `names between backticks`() {
+        assertEquals(
+            "IDENT<`a b`> . IDENT<`fun`> BAD_CHARACTER<`> IDENT<c>",
+            read("`a b`.`fun` `c\n"),
+        )
+    }
 
     @Test
     fun `negated words`() {
@@ -48,7 +57,8 @@ class KtLexerTest : BasePlatformTestCase() {
     @Test
     fun `numbers`() {
         assertEquals(
-            "INTEGER<1> INTEGER<1_000L> INTEGER<0xFFu> INTEGER<0b11> INTEGER<7uL> FLOAT<1.5> FLOAT<.5> FLOAT<1e-3> FLOAT<2f> "
+            "INTEGER<1> INTEGER<1_000L> INTEGER<0xFFu> INTEGER<0b11> INTEGER<7uL> FLOAT<1.5> FLOAT<.5> FLOAT<1e-3> "
+            + "FLOAT<2f> "
             + "INTEGER<1> .. INTEGER<5> INTEGER<3> . IDENT<dec>",
             read("1 1_000L 0xFFu 0b11 7uL 1.5 .5 1e-3 2f 1..5 3.dec"),
         )
@@ -67,7 +77,8 @@ class KtLexerTest : BasePlatformTestCase() {
     @Test
     fun `strings after dollars`() {
         assertEquals(
-            "STRING_BEGIN<$$\"> STRING_TEXT<\$a > $<$$> IDENT<b> STRING_TEXT< $> $<$$> { IDENT<c> } STRING_END<\"> BAD_CHARACTER<$$> "
+            "STRING_BEGIN<$$\"> STRING_TEXT<\$a > $<$$> IDENT<b> STRING_TEXT< $> $<$$> { IDENT<c> } STRING_END<\"> "
+            + "BAD_CHARACTER<$$> "
             + "IDENT<d>",
             read("$$\"\$a $\$b $$\${c}\" $\$d"),
         )
@@ -84,12 +95,16 @@ class KtLexerTest : BasePlatformTestCase() {
     @Test
     fun `strings with code`() {
         assertEquals(
-            "STRING_BEGIN<\"> STRING_TEXT<a > ESCAPE<\\n> ESCAPE<\\u0041> ESCAPE<\\$> STRING_TEXT<b > $ this STRING_TEXT<.> $ IDENT<`c "
+            "STRING_BEGIN<\"> STRING_TEXT<a > ESCAPE<\\n> ESCAPE<\\u0041> ESCAPE<\\$> STRING_TEXT<b > $ this "
+            + "STRING_TEXT<.> $ IDENT<`c "
             + "d`> "
             + "$ { IDENT<e> { STRING_BEGIN<\"> $ IDENT<f> STRING_END<\"> } } STRING_TEXT< $ 5> STRING_END<\">",
             read("\"a \\n\\u0041\\\$b \$this.\$`c d`\${e { \"\$f\" }} $ 5\""),
         )
-        assertEquals("STRING_BEGIN<\"> STRING_TEXT<a> IDENT<b>", read("\"a\nb"))
+        assertEquals(
+            "STRING_BEGIN<\"> STRING_TEXT<a> IDENT<b>",
+            read("\"a\nb"),
+        )
     }
 
     private fun read(code: String): String {

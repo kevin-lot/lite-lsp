@@ -1,6 +1,6 @@
 /*
- * Mermaid for the preview only: flowchart, sequence, state, class, ER and pie diagrams become a model that MdDiagram.kt paints.
- * What is not understood is skipped. An unknown diagram type gives null, and the preview keeps the code block.
+ * Mermaid for the preview only: flowchart, sequence, state, class, ER and pie diagrams become a model that MdDiagram.kt
+ * paints. What is not understood is skipped. An unknown diagram type gives null, and the preview keeps the code block.
  */
 
 package me.kevinlot.lite.markdown
@@ -10,7 +10,9 @@ package me.kevinlot.lite.markdown
 internal value class DiagramNodeId(
     val value: String,
 ) {
-    override fun toString() = value
+    override fun toString(): String {
+        return value
+    }
 }
 
 internal sealed class Diagram {
@@ -190,7 +192,13 @@ internal object MdMermaid {
                 from.forEach { a ->
                     next
                         .nodes
-                        .forEach { b -> builder.edges += DEdge(a, b, label, dashed, arrow = edge.groupValues[4] == ">") }
+                        .forEach { b -> builder.edges += DEdge(
+                            a,
+                            b,
+                            label,
+                            dashed,
+                            arrow = edge.groupValues[4] == ">",
+                        ) }
                 }
                 next
             }
@@ -209,13 +217,22 @@ internal object MdMermaid {
             val source = builder.node(DiagramNodeId(from))
             val target = builder.node(DiagramNodeId(to))
             val text = clean(label)
-            builder.edges += DEdge(source, target, text, arrow = op != "--" && op != "..", dashed = ".." in op)
+            builder.edges += DEdge(
+                source,
+                target,
+                text,
+                arrow = op != "--" && op != "..",
+                dashed = ".." in op,
+            )
             return
         }
         CLASS_MEMBER
             .find(line)
             ?.let {
-                builder.line(DiagramNodeId(it.groupValues[1]), it.groupValues[2])
+                builder.line(
+                    DiagramNodeId(it.groupValues[1]),
+                    it.groupValues[2],
+                )
                 return
             }
         CLASS_NAMED
@@ -243,7 +260,13 @@ internal object MdMermaid {
         val source = builder.node(DiagramNodeId(left))
         val target = builder.node(DiagramNodeId(right))
         val text = clean(label)
-        builder.edges += DEdge(source, target, text, arrow = false, dashed = op == "..")
+        builder.edges += DEdge(
+            source,
+            target,
+            text,
+            arrow = false,
+            dashed = op == "..",
+        )
     }
 
     private fun flow(
@@ -284,7 +307,11 @@ internal object MdMermaid {
             raw.startsWith("{") && !raw.startsWith("{{") -> Shape.DIAMOND
             else -> Shape.BOX
         }
-        val node = builder.node(DiagramNodeId(match.groupValues[1]), label, shape)
+        val node = builder.node(
+            DiagramNodeId(match.groupValues[1]),
+            label,
+            shape,
+        )
         return Group(listOf(node), match.range.last + 1)
     }
 
@@ -304,7 +331,10 @@ internal object MdMermaid {
                 flowNode(statement, amp + 1, builder)
             }
             .toList()
-        return Group(nodes.flatMap { it.nodes }, nodes.last().end)
+        return Group(
+            nodes.flatMap { it.nodes },
+            nodes.last().end,
+        )
     }
 
     private fun pie(
@@ -402,19 +432,29 @@ internal object MdMermaid {
                 .find(line)
                 ?.let {
                     val label = clean(it.groupValues[1])
-                    builder.node(DiagramNodeId(it.groupValues[2]), label, Shape.ROUND)
+                    builder.node(
+                        DiagramNodeId(it.groupValues[2]),
+                        label,
+                        Shape.ROUND,
+                    )
                     return@forEach
                 }
             STATE_NAMED
                 .find(line)
                 ?.let {
-                    builder.node(DiagramNodeId(it.groupValues[1]), shape = Shape.ROUND)
+                    builder.node(
+                        DiagramNodeId(it.groupValues[1]),
+                        shape = Shape.ROUND,
+                    )
                     return@forEach
                 }
             STATE_TRANSITION
                 .find(line)
                 ?.let { m ->
-                    val from = end(m.groupValues[1], DiagramNodeId("[start]"))
+                    val from = end(
+                        m.groupValues[1],
+                        DiagramNodeId("[start]"),
+                    )
                     val to = end(m.groupValues[2], DiagramNodeId("[end]"))
                     val label = clean(m.groupValues[3])
                     builder.edges += DEdge(from, to, label)
@@ -424,7 +464,11 @@ internal object MdMermaid {
                 .find(line)
                 ?.let {
                     val label = clean(it.groupValues[2])
-                    builder.node(DiagramNodeId(it.groupValues[1]), label, Shape.ROUND)
+                    builder.node(
+                        DiagramNodeId(it.groupValues[1]),
+                        label,
+                        Shape.ROUND,
+                    )
                 }
         }
         val horizontal = body.any { it.startsWith("direction LR") }
@@ -443,7 +487,11 @@ private class GraphBuilder {
     val nodes = LinkedHashMap<DiagramNodeId, DNode>()
     val edges = ArrayList<DEdge>()
 
-    fun build(horizontal: Boolean) = Diagram.Graph(nodes.values.toList(), edges.toList(), horizontal)
+    fun build(horizontal: Boolean) = Diagram.Graph(
+        nodes.values.toList(),
+        edges.toList(),
+        horizontal,
+    )
 
     fun line(
         id: DiagramNodeId,

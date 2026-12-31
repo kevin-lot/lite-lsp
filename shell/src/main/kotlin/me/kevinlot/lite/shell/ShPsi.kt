@@ -36,8 +36,8 @@ open class ShElement(
 )
 
 /**
- * A variable set here: `NAME=…`, `(( NAME = … ))`, `for NAME`, `select NAME`; subclasses add `local`, `read`, `${NAME:=…}`. A node that
- * sets nothing (`(( a[i] = 1 ))`) has no [nameToken] and is not a declaration.
+ * A variable set here: `NAME=…`, `(( NAME = … ))`, `for NAME`, `select NAME`; subclasses add `local`, `read`,
+ * `${NAME:=…}`. A node that sets nothing (`(( a[i] = 1 ))`) has no [nameToken] and is not a declaration.
  */
 open class ShVarDecl(
     node: ASTNode,
@@ -45,15 +45,25 @@ open class ShVarDecl(
     node,
 ), PsiNameIdentifierOwner {
     private companion object {
-        val LOCAL_BUILTINS = setOf("local", "declare", "typeset", "integer", "float")
+        val LOCAL_BUILTINS = setOf(
+            "local",
+            "declare",
+            "typeset",
+            "integer",
+            "float",
+        )
     }
 
     val isDeclaration: Boolean
-        get() = nameToken != null
+        get() {
+            return nameToken != null
+        }
 
     /** `local`/`declare`/`typeset` inside a function (without `-g`): only visible there. */
     val isLocal: Boolean
-        get() = localFunction != null
+        get() {
+            return localFunction != null
+        }
 
     /** The token holding the name; the name may be only its start (`arr[@]`). */
     open val nameToken: PsiElement?
@@ -77,9 +87,15 @@ open class ShVarDecl(
             return PsiTreeUtil.getParentOfType(this, ShFunction::class.java)
         }
 
-    override fun getName(): String? = nameToken?.text?.let(ShPsi::baseName)
+    override fun getName(): String? {
+        return nameToken
+            ?.text
+            ?.let(ShPsi::baseName)
+    }
 
-    override fun getNameIdentifier(): PsiElement? = nameToken
+    override fun getNameIdentifier(): PsiElement? {
+        return nameToken
+    }
 
     /** A later assignment (`COUNT=2`) refers to the declaring one (`COUNT=1`, `local COUNT`). */
     override fun getReference(): PsiReference? {
@@ -91,9 +107,13 @@ open class ShVarDecl(
         return ShReassignReference(this, range)
     }
 
-    override fun getTextOffset(): Int = nameToken?.textOffset ?: super.getTextOffset()
+    override fun getTextOffset(): Int {
+        return nameToken?.textOffset ?: super.getTextOffset()
+    }
 
-    override fun getUseScope(): SearchScope = localFunction?.let { LocalSearchScope(it) } ?: super.getUseScope()
+    override fun getUseScope(): SearchScope {
+        return localFunction?.let { LocalSearchScope(it) } ?: super.getUseScope()
+    }
 
     override fun setName(name: String): PsiElement {
         val t = nameToken ?: incorrectOperation("No name")
@@ -117,11 +137,17 @@ class ShFunction(
 ) : ShElement(
     node,
 ), PsiNameIdentifierOwner {
-    override fun getName(): String? = nameIdentifier?.text
+    override fun getName(): String? {
+        return nameIdentifier?.text
+    }
 
-    override fun getNameIdentifier(): PsiElement? = child(T.WORD)
+    override fun getNameIdentifier(): PsiElement? {
+        return child(T.WORD)
+    }
 
-    override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
+    override fun getTextOffset(): Int {
+        return nameIdentifier?.textOffset ?: super.getTextOffset()
+    }
 
     override fun setName(name: String): PsiElement {
         nameIdentifier.renameLeaf(name)
@@ -158,25 +184,38 @@ class ShHeredoc(
         val VAR = Regex("""(?<!\\)\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}?|([A-Za-z_][A-Za-z0-9_]*))""")
     }
 
-    /** Where the body expands a variable (`$NAME`, `${NAME}`, from the `$` to the brace that closes it), for its colors. */
+    /**
+     * Where the body expands a variable (`$NAME`, `${NAME}`, from the `$` to the brace that closes it), for its colors.
+     */
     fun expansions(): List<TextRange> {
         val body = child(T.HEREDOC_CONTENT) ?: return emptyList()
-        return variables(body).map { TextRange(it.range.first, it.range.last + 1).shiftRight(body.textRange.startOffset) }
+        return variables(body)
+            .map { TextRange(it.range.first, it.range.last + 1).shiftRight(body.textRange.startOffset) }
     }
 
-    override fun getReference(): PsiReference? = references.firstOrNull()
+    override fun getReference(): PsiReference? {
+        return references.firstOrNull()
+    }
 
     override fun getReferences(): Array<PsiReference> {
         val body = child(T.HEREDOC_CONTENT) ?: return emptyArray()
         return variables(body)
             .map { m ->
                 val name = m.groups[1] ?: m.groups[2] ?: error("the name is in no group of ${m.value}")
-                ShVarReference(this, body, TextRange(name.range.first, name.range.last + 1))
+                ShVarReference(
+                    this,
+                    body,
+                    TextRange(name.range.first, name.range.last + 1),
+                )
             }
             .toTypedArray()
     }
 
-    private fun variables(body: PsiElement): List<MatchResult> = VAR.findAll(body.text).toList()
+    private fun variables(body: PsiElement): List<MatchResult> {
+        return VAR
+            .findAll(body.text)
+            .toList()
+    }
 }
 
 /** `source lib.sh`, `. "$(dirname "$0")/lib.sh"`. */
@@ -187,7 +226,9 @@ class ShInclude(
 ) {
     /** The path argument. */
     val path: PsiElement?
-        get() = child(E.INCLUDE_PATH)
+        get() {
+            return child(E.INCLUDE_PATH)
+        }
 
     /** The literal tail of the path: what follows the last expansion (`$DIR/lib.sh` → `lib.sh` next to the script). */
     val relativePath: LinkPath?
@@ -222,12 +263,14 @@ class ShInclude(
             return LinkPath(if (dynamic) text.removePrefix("/") else text)
         }
 
-    override fun getReference(): PsiReference? = path?.let { ShSourceReference(this, it.textRangeInParent) }
+    override fun getReference(): PsiReference? {
+        return path?.let { ShSourceReference(this, it.textRangeInParent) }
+    }
 }
 
 /**
- * A word: the name of a command (a reference to a function), a variable set by its command (`local x`, `read -r x`, `printf -v x`), or a
- * plain argument.
+ * A word: the name of a command (a reference to a function), a variable set by its command (`local x`, `read -r x`,
+ * `printf -v x`), or a plain argument.
  */
 class ShLiteral(
     node: ASTNode,
@@ -242,7 +285,9 @@ class ShLiteral(
         }
 
     override val nameToken: PsiElement?
-        get() = soleToken(T.WORD)?.takeIf { ShPsi.NAME.matches(it.text) && ShCommands.declares(this) }
+        get() {
+            return soleToken(T.WORD)?.takeIf { ShPsi.NAME.matches(it.text) && ShCommands.declares(this) }
+        }
 
     override fun getReference(): PsiReference? {
         if (commandToken != null) return ShFunctionReference(this)
@@ -294,7 +339,9 @@ class ShReassignReference(
     element,
     range,
 ) {
-    override fun handleElementRename(newElementName: String): PsiElement = element.setName(newElementName)
+    override fun handleElementRename(newElementName: String): PsiElement {
+        return element.setName(newElementName)
+    }
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
         val declaration = element
@@ -313,7 +360,9 @@ class ShSourceReference(
     range,
     true,
 ) {
-    override fun handleElementRename(newElementName: String): PsiElement = element
+    override fun handleElementRename(newElementName: String): PsiElement {
+        return element
+    }
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
         val script = ShResolver.sourced(element)
@@ -328,7 +377,9 @@ class ShVarRef(
     node,
 ) {
     private val token: PsiElement?
-        get() = soleToken(T.VAR) ?: soleToken(T.WORD)
+        get() {
+            return soleToken(T.VAR) ?: soleToken(T.WORD)
+        }
 
     override fun getReference(): PsiReference? {
         val t = token ?: return null
@@ -356,7 +407,9 @@ class ShVarReference(
         fun offsetIn(
             element: PsiElement,
             token: PsiElement,
-        ): Int = token.textRange.startOffset - element.textRange.startOffset
+        ): Int {
+            return token.textRange.startOffset - element.textRange.startOffset
+        }
     }
 
     private val inToken: TextRange = range
@@ -374,13 +427,27 @@ class ShVarReference(
 
 /** What a command does to its arguments: which ones are variable names it sets. */
 object ShCommands {
-    private val DECLARE_BUILTINS = setOf("local", "declare", "typeset", "export", "readonly", "integer", "float")
+    private val DECLARE_BUILTINS = setOf(
+        "local",
+        "declare",
+        "typeset",
+        "export",
+        "readonly",
+        "integer",
+        "float",
+    )
 
     /** Options taking a value, which is then not a variable name: `read -p prompt NAME`. */
-    private val VALUE_OPTIONS = mapOf("read" to "pdntu", "mapfile" to "dnOsuCc", "readarray" to "dnOsuCc")
+    private val VALUE_OPTIONS = mapOf(
+        "read" to "pdntu",
+        "mapfile" to "dnOsuCc",
+        "readarray" to "dnOsuCc",
+    )
     private val NAME_BUILTINS = DECLARE_BUILTINS + VALUE_OPTIONS.keys
 
-    /** Whether `NAME=…` sets NAME: alone or before a command (`IFS=, read`), or after `local`, `export`…, not `echo`. */
+    /**
+     * Whether `NAME=…` sets NAME: alone or before a command (`IFS=, read`), or after `local`, `export`…, not `echo`.
+     */
     fun assigns(assignment: PsiElement): Boolean {
         val command = enclosingCommand(assignment) ?: return true
         val name = nameElement(command) ?: return true
@@ -411,9 +478,15 @@ object ShCommands {
     }
 
     /** The simple command that has [e] as an argument, or as an assignment (`NAME=…` of `local NAME=…`). */
-    fun enclosingCommand(e: PsiElement): PsiElement? = e.parent?.takeIf { it.isA(E.SIMPLE_COMMAND) }
+    fun enclosingCommand(e: PsiElement): PsiElement? {
+        return e
+            .parent
+            ?.takeIf { it.isA(E.SIMPLE_COMMAND) }
+    }
 
-    fun name(command: PsiElement): String? = nameElement(command)?.text
+    fun name(command: PsiElement): String? {
+        return nameElement(command)?.text
+    }
 
     /** The word naming [command], after its assignments: `local` in `local x=1`, `read` in `IFS=, read a`. */
     fun nameElement(command: PsiElement): PsiElement? {
@@ -429,8 +502,8 @@ object ShCommands {
 }
 
 /**
- * The Shell tree: generic nodes ([ShElement]); declarations and references get a class that [create] chooses by element type. A node can
- * declare a variable or not, by its command (`local x`, `read x`): see [ShVarDecl].
+ * The Shell tree: generic nodes ([ShElement]); declarations and references get a class that [create] chooses by element
+ * type. A node can declare a variable or not, by its command (`local x`, `read x`): see [ShVarDecl].
  */
 object ShPsi {
     /** A variable name: `[A-Za-z_][A-Za-z0-9_]*`. */
@@ -455,15 +528,19 @@ object ShPsi {
         }
     }
 
-    fun startsName(text: String) = text.firstOrNull()?.let { it.isLetter() || it == '_' } == true
+    fun startsName(text: String): Boolean {
+        return text.firstOrNull()?.let { it.isLetter() || it == '_' } == true
+    }
 
     /** The named elements that rename and Find Usages start from. */
-    internal fun isDeclaration(element: PsiElement) = element is ShFunction || (element is ShVarDecl && element.isDeclaration)
+    internal fun isDeclaration(element: PsiElement): Boolean {
+        return element is ShFunction || (element is ShVarDecl && element.isDeclaration)
+    }
 }
 
 /**
- * Functions: this script, then the scripts it sources. Variables: the `local` of the function, else the first assignment. Environment
- * variables and external commands stay unresolved.
+ * Functions: this script, then the scripts it sources. Variables: the `local` of the function, else the first
+ * assignment. Environment variables and external commands stay unresolved.
  */
 object ShResolver {
     private val FUNCTIONS = Key.create<CachedValue<Map<String, ShFunction>>>("lite.sh.functions")
@@ -474,7 +551,9 @@ object ShResolver {
     fun function(
         name: String,
         file: PsiFile,
-    ): ShFunction? = withSourced(file).firstNotNullOfOrNull { functions(it)[name] }
+    ): ShFunction? {
+        return withSourced(file).firstNotNullOfOrNull { functions(it)[name] }
+    }
 
     /** The script a `source` designates: relative to the script's folder, or absolute, or under `~`. */
     fun sourced(include: ShInclude): PsiFile? {
@@ -518,7 +597,10 @@ object ShResolver {
             key,
         ) {
             val value = compute()
-            CachedValueProvider.Result.create(value, PsiModificationTracker.MODIFICATION_COUNT)
+            CachedValueProvider.Result.create(
+                value,
+                PsiModificationTracker.MODIFICATION_COUNT,
+            )
         }
     }
 
@@ -528,7 +610,9 @@ object ShResolver {
             .filter { it.isDeclaration }
     }
 
-    private fun enclosingFunction(e: PsiElement): ShFunction? = PsiTreeUtil.getParentOfType(e, ShFunction::class.java)
+    private fun enclosingFunction(e: PsiElement): ShFunction? {
+        return PsiTreeUtil.getParentOfType(e, ShFunction::class.java)
+    }
 
     /** The elements by name; the first one wins. */
     private fun <E : PsiNamedElement> firstByName(elements: Iterable<E>): Map<String, E> {
@@ -548,7 +632,10 @@ object ShResolver {
     }
 
     private fun globals(file: PsiFile): Map<String, ShVarDecl> {
-        return cached(file, GLOBALS) {
+        return cached(
+            file,
+            GLOBALS,
+        ) {
             val globals = declarations(file).filterNot { it.isLocal }
             firstByName(globals)
         }
@@ -556,7 +643,10 @@ object ShResolver {
 
     /** Variables local to [function]. */
     private fun locals(function: ShFunction): Map<String, ShVarDecl> {
-        return cached(function, LOCALS) {
+        return cached(
+            function,
+            LOCALS,
+        ) {
             val locals = declarations(function).filter { it.localFunction == function }
             firstByName(locals)
         }
@@ -585,7 +675,13 @@ object ShResolver {
     }
 }
 
-private fun PsiElement.child(type: IElementType): PsiElement? = node.findChildByType(type)?.psi
+private fun PsiElement.child(type: IElementType): PsiElement? {
+    return node
+        .findChildByType(type)
+        ?.psi
+}
 
 /** The only token of a node such as `LITERAL(word)`, when it is a [type]. */
-private fun PsiElement.soleToken(type: IElementType): PsiElement? = firstChild?.takeIf { it === lastChild && it.isA(type) }
+private fun PsiElement.soleToken(type: IElementType): PsiElement? {
+    return firstChild?.takeIf { it === lastChild && it.isA(type) }
+}

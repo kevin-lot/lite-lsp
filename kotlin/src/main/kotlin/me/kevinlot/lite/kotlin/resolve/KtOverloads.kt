@@ -27,7 +27,11 @@ internal object KtOverloads {
     private const val EXACT = 2
     private const val SUBTYPE = 1
 
-    private val NARROWER_INTEGERS = setOf("java.lang.Long", "java.lang.Short", "java.lang.Byte").map(::QualifiedName)
+    private val NARROWER_INTEGERS = setOf(
+        "java.lang.Long",
+        "java.lang.Short",
+        "java.lang.Byte",
+    ).map(::QualifiedName)
 
     fun byArgumentTypes(
         candidates: List<PsiElement>,
@@ -76,7 +80,9 @@ internal object KtOverloads {
     }
 
     private fun hasUnknownSupertype(decl: PsiElement): Boolean {
-        val refs = (decl as? KtClass)?.superTypeReferences ?: (decl as? KtObjectDeclaration)?.superTypeReferences ?: return false
+        val refs = (decl as? KtClass)?.superTypeReferences
+            ?: (decl as? KtObjectDeclaration)?.superTypeReferences
+            ?: return false
         return refs.any { KtTypes.typeOf(it) == KtTy.Unknown }
     }
 
@@ -171,6 +177,8 @@ internal object KtOverloads {
     ) {
         val type: KtTy by lazy { KtTypes.inferType(expression) }
         val isIntLiteral: Boolean
-            get() = expression?.node?.elementType == E.INTEGER_CONSTANT && type != KtTy.Unknown
+            get() {
+                return expression?.node?.elementType == E.INTEGER_CONSTANT && type != KtTy.Unknown
+            }
     }
 }

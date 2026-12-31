@@ -36,7 +36,9 @@ import me.kevinlot.lite.formats.template.Mustache
 import me.kevinlot.lite.formats.template.Sass
 import me.kevinlot.lite.formats.template.Scss
 
-/** The file type of each format, by the id of the format. Lazy: a file type needs its language, which needs its format. */
+/**
+ * The file type of each format, by the id of the format. Lazy: a file type needs its language, which needs its format.
+ */
 val FMT_FILE_TYPES: Map<FormatId, FmtFileType> by lazy {
     listOf(
         TomlFileType,

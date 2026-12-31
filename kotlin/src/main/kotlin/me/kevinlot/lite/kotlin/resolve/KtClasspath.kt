@@ -22,8 +22,8 @@ import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.kotlin.gradle.GradleProjects
 
 /**
- * All that comes from the classpath (JDK, Gradle jars), kept for the project and dropped when the roots or jars change. Each answer, "not
- * found" included, is computed once: each unresolved name tries the default imports.
+ * All that comes from the classpath (JDK, Gradle jars), kept for the project and dropped when the roots or jars change.
+ * Each answer, "not found" included, is computed once: each unresolved name tries the default imports.
  */
 class KtClasspath private constructor(
     private val project: Project,
@@ -67,7 +67,9 @@ class KtClasspath private constructor(
     private val jvm = ConcurrentHashMap<String, List<PsiClass>>()
     private val facades = ConcurrentHashMap<String, Map<String, List<PsiMember>>>()
 
-    /** Static functions of the compiled Kotlin facades (`CollectionsKt`, `StandardKt__StandardKt`…) of [pkg], by name. */
+    /**
+     * Static functions of the compiled Kotlin facades (`CollectionsKt`, `StandardKt__StandardKt`…) of [pkg], by name.
+     */
     fun facadeFunctions(
         pkg: PackageName,
         scope: GlobalSearchScope,
@@ -75,7 +77,10 @@ class KtClasspath private constructor(
         return facades.getOrPut(
             "$scope|$pkg",
         ) {
-            val dirs = facade.findPackage(pkg.value)?.getDirectories(scope).orEmpty().map { it.virtualFile } + jarDirectories(pkg)
+            val dirs = (
+                facade.findPackage(pkg.value)?.getDirectories(scope).orEmpty().map { it.virtualFile }
+                + jarDirectories(pkg)
+            )
             dirs
                 .distinct()
                 .flatMap { dir -> dir.children.filter { it.extension == "class" && it.nameWithoutExtension.contains("Kt") } }
@@ -91,24 +96,30 @@ class KtClasspath private constructor(
         scope: GlobalSearchScope,
     ): PsiClass? {
         return classes
-            .getOrPut("$scope|$name") { Optional.ofNullable(facade.findClass(name.value, scope) ?: findJarClass(name)) }
+            .getOrPut(
+                "$scope|$name",
+            ) { Optional.ofNullable(facade.findClass(name.value, scope) ?: findJarClass(name)) }
             .orElse(null)
     }
 
     fun findJarClass(name: QualifiedName): PsiClass? {
         return jarClasses
-            .getOrPut(name) { Optional.ofNullable(jarClass(name)) }
+            .getOrPut(
+                name,
+            ) { Optional.ofNullable(jarClass(name)) }
             .orElse(null)
     }
 
     /** Directories of package [pkg] inside the Gradle jars. */
     fun jarDirectories(pkg: PackageName): List<VirtualFile> {
-        return packageDirs.getOrPut(pkg) { jarRoots.mapNotNull { root -> packageDirectory(root, pkg) }.filter { it.isDirectory } }
+        return packageDirs.getOrPut(
+            pkg,
+        ) { jarRoots.mapNotNull { root -> packageDirectory(root, pkg) }.filter { it.isDirectory } }
     }
 
     /**
-     * JVM view of a class file. IntelliJ decompiles Kotlin-compiled classes into a Kotlin file exposing no Java classes; the Java class
-     * finder (by qualified name) always gives the JVM classes and methods.
+     * JVM view of a class file. IntelliJ decompiles Kotlin-compiled classes into a Kotlin file exposing no Java
+     * classes; the Java class finder (by qualified name) always gives the JVM classes and methods.
      */
     fun jvmClasses(vf: VirtualFile): List<PsiClass> {
         return jvm.getOrPut(
@@ -143,7 +154,9 @@ class KtClasspath private constructor(
                 val top = jvmClasses(file).firstOrNull() ?: continue
                 return names
                     .drop(1)
-                    .fold(top as PsiClass?) { c, n -> c?.findInnerClassByName(n, false) }
+                    .fold(
+                        top as PsiClass?,
+                    ) { c, n -> c?.findInnerClassByName(n, false) }
             }
         }
         return null

@@ -29,10 +29,27 @@ class LuaParser : LiteParser(
         }
 
         val ASSIGNABLE = TokenSet.create(E.INDEX_EXPRESSION, E.NAME_EXPRESSION)
-        val BLOCK_ENDS = TokenSet.create(T.kw("else"), T.kw("elseif"), T.kw("end"), T.kw("until"))
-        val LITERALS = TokenSet.create(T.ELLIPSIS, T.NUMBER, T.STRING, T.kw("false"), T.kw("nil"), T.kw("true"))
+        val BLOCK_ENDS = TokenSet.create(
+            T.kw("else"),
+            T.kw("elseif"),
+            T.kw("end"),
+            T.kw("until"),
+        )
+        val LITERALS = TokenSet.create(
+            T.ELLIPSIS,
+            T.NUMBER,
+            T.STRING,
+            T.kw("false"),
+            T.kw("nil"),
+            T.kw("true"),
+        )
         val NAME_LINKS = TokenSet.create(T.COLON, T.DOT)
-        val UNARY_OPERATORS = TokenSet.create(T.kw("not"), T.op("#"), T.op("-"), T.op("~"))
+        val UNARY_OPERATORS = TokenSet.create(
+            T.kw("not"),
+            T.op("#"),
+            T.op("-"),
+            T.op("~"),
+        )
     }
 
     override fun file() {
@@ -55,8 +72,8 @@ class LuaParser : LiteParser(
     }
 
     /**
-     * Operators of [precedence] or more. All go left to right, also `..` and `^`: navigation does not read their order, and a long
-     * chain of `..` needs no recursion.
+     * Operators of [precedence] or more. All go left to right, also `..` and `^`: navigation does not read their order,
+     * and a long chain of `..` needs no recursion.
      */
     private fun binary(precedence: Int): Boolean {
         var m = mark()
@@ -141,7 +158,10 @@ class LuaParser : LiteParser(
         }
         val m = mark()
         advance()
-        commaSeparated(T.RPAREN, T.COMMA) { if (!eat(T.ELLIPSIS)) name(E.PARAMETER) }
+        commaSeparated(
+            T.RPAREN,
+            T.COMMA,
+        ) { if (!eat(T.ELLIPSIS)) name(E.PARAMETER) }
         expect(T.RPAREN, "')'")
         blockAndEnd()
         m.done(E.FUNCTION_BODY)
@@ -205,7 +225,10 @@ class LuaParser : LiteParser(
         while (atAny(NAME_LINKS)) {
             advance()
             expect(T.ID, "Name")
-            m = finish(m, if (atAny(NAME_LINKS)) E.INDEX_EXPRESSION else E.METHOD_NAME)
+            m = finish(
+                m,
+                if (atAny(NAME_LINKS)) E.INDEX_EXPRESSION else E.METHOD_NAME,
+            )
         }
         m.drop()
     }

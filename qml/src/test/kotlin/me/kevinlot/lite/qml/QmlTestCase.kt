@@ -46,10 +46,18 @@ abstract class QmlTestCase : BasePlatformTestCase() {
         target: String,
     ): Array<TestFile> {
         val text = description.trimIndent()
-        require(text.split(target).size == 2) { "$target: not once in the description" }
+        require(
+            text.split(target).size == 2,
+        ) { "$target: not once in the description" }
         return arrayOf(
-            TestFile("$module/qmldir", "module $module\ntypeinfo plugins.qmltypes"),
-            TestFile("$module/plugins.qmltypes", text.replace(target, "<def>$target")),
+            TestFile(
+                "$module/qmldir",
+                "module $module\ntypeinfo plugins.qmltypes",
+            ),
+            TestFile(
+                "$module/plugins.qmltypes",
+                text.replace(target, "<def>$target"),
+            ),
         )
     }
 

@@ -11,8 +11,8 @@ import me.kevinlot.lite.core.dirs
 class BufManifests : BuildManifests() {
     private companion object {
         /**
-         * The block of `modules:`, up to the next top-level key, with its empty lines and its comments. Possessive, else a long list
-         * overflowed the stack.
+         * The block of `modules:`, up to the next top-level key, with its empty lines and its comments. Possessive,
+         * else a long list overflowed the stack.
          */
         val MODULES = Regex("""(?m)^modules:\s*\n((?:(?:[ \t#-].*)?\n)*+(?:[ \t-].*)?)""")
         val PATH = Regex("""\bpath:\s*["']?([^"'\s#]+)""")

@@ -13,8 +13,8 @@ import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 
 /**
- * Tells which code never changes during a session (dependencies, standard library) and what invalidates that knowledge (e.g. a new crate
- * graph, a new classpath).
+ * Tells which code never changes during a session (dependencies, standard library) and what invalidates that knowledge
+ * (e.g. a new crate graph, a new classpath).
  */
 interface LibraryOracle {
     fun tracker(e: PsiElement): ModificationTracker
@@ -28,18 +28,20 @@ interface LibraryOracle {
     }
 
     /**
-     * Libraries the platform does not know as such (cheap, file-based: used inside search scopes). Default: none, the project's library
-     * roots already cover them.
+     * Libraries the platform does not know as such (cheap, file-based: used inside search scopes). Default: none, the
+     * project's library roots already cover them.
      */
     fun isLibraryFile(
         project: Project,
         file: VirtualFile,
-    ): Boolean = false
+    ): Boolean {
+        return false
+    }
 }
 
 /**
- * Limits a recursive resolver (cyclic imports, `typealias A = A`). The limit of runs is for a resolver that calls itself two times: the
- * depth alone lets the work double at each level.
+ * Limits a recursive resolver (cyclic imports, `typealias A = A`). The limit of runs is for a resolver that calls
+ * itself two times: the depth alone lets the work double at each level.
  */
 class RecursionGuard(
     private val maxDepth: Int = 64,
@@ -82,8 +84,8 @@ object LiteCache {
     private val IN_PROGRESS = ThreadLocal.withInitial { HashSet<Computation>() }
 
     /**
-     * Memoizes [compute] on [e]. Results computed for library code survive edits of the project (that is what keeps resolution fast while
-     * typing); project code is recomputed after any change.
+     * Memoizes [compute] on [e]. Results computed for library code survive edits of the project (that is what keeps
+     * resolution fast while typing); project code is recomputed after any change.
      */
     fun <T> cached(
         e: PsiElement,
@@ -102,8 +104,8 @@ object LiteCache {
     }
 
     /**
-     * Like [cached], but a computation that needs its own result (`val x = x.y`, cyclic imports) gets [onCycle] instead of re-entering the
-     * cache (which the platform reports as an error).
+     * Like [cached], but a computation that needs its own result (`val x = x.y`, cyclic imports) gets [onCycle] instead
+     * of re-entering the cache (which the platform reports as an error).
      */
     fun <T> cachedNonRecursive(
         e: PsiElement,
@@ -130,7 +132,11 @@ object LiteCache {
         val roots = ProjectRootModificationTracker.getInstance(e.project)
         val own = oracle.tracker(e)
         if (oracle.isLibrary(e)) return arrayOf(roots, own)
-        return arrayOf(PsiModificationTracker.MODIFICATION_COUNT, roots, own)
+        return arrayOf(
+            PsiModificationTracker.MODIFICATION_COUNT,
+            roots,
+            own,
+        )
     }
 
     private data class Computation(

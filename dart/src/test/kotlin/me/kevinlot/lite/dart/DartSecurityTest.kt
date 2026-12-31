@@ -58,7 +58,10 @@ class DartSecurityTest : DartTestCase() {
     @Test
     fun `a long chain of aliases does not overflow the stack`() {
         val aliases = (0..<3_000).joinToString(" ") { "typedef A$it = A${it + 1};" }
-        val file = myFixture.configureByText("a.dart", "$aliases void f(A0 a) { a.b(); A0 g = (x) => x.c(); }")
+        val file = myFixture.configureByText(
+            "a.dart",
+            "$aliases void f(A0 a) { a.b(); A0 g = (x) => x.c(); }",
+        )
         assertNotEmpty(LiteCorpus.targets("a.dart", file))
     }
 
@@ -66,8 +69,14 @@ class DartSecurityTest : DartTestCase() {
     @Test
     fun `a long message does not overflow the stack`() {
         val found = targets(
-            TestFile("lib/main.dart", "void f(dynamic context) { context.l10n.<ref>hello; }"),
-            TestFile("lib/l10n/app_en.arb", "{ \"hello\": \"" + "x".repeat(40_000) + "\" }"),
+            TestFile(
+                "lib/main.dart",
+                "void f(dynamic context) { context.l10n.<ref>hello; }",
+            ),
+            TestFile(
+                "lib/l10n/app_en.arb",
+                "{ \"hello\": \"" + "x".repeat(40_000) + "\" }",
+            ),
         )
         assertEquals(1, found.size)
     }
@@ -92,8 +101,13 @@ class DartSecurityTest : DartTestCase() {
 
     @Test
     fun `aliases that name the next one two times do not double the work`() {
-        val aliases = (0..<40).joinToString(" ") { "typedef A$it = Map<A${it + 1}, A${it + 1}>;" }
-        val file = myFixture.configureByText("a.dart", "$aliases class Map<K, V> {} void f(A0 a) { a.b(); }")
+        val aliases = (0..<40).joinToString(
+            " ",
+        ) { "typedef A$it = Map<A${it + 1}, A${it + 1}>;" }
+        val file = myFixture.configureByText(
+            "a.dart",
+            "$aliases class Map<K, V> {} void f(A0 a) { a.b(); }",
+        )
         assertNotEmpty(LiteCorpus.targets("a.dart", file))
     }
 
@@ -101,7 +115,10 @@ class DartSecurityTest : DartTestCase() {
     fun `brackets that are not closed parse in linear time`() {
         OPENINGS.forEach { open ->
             LinearTime(8_000, from = 2_000) { open.repeat(it) }.check(::parseTime)
-            LinearTime(8_000, from = 2_000) { "void f() { " + open.repeat(it) }.check(::parseTime)
+            LinearTime(
+                8_000,
+                from = 2_000,
+            ) { "void f() { " + open.repeat(it) }.check(::parseTime)
         }
     }
 
@@ -109,25 +126,54 @@ class DartSecurityTest : DartTestCase() {
     fun `deep code does not overflow the stack`() {
         OPENINGS.forEach { open ->
             val code = "void f() { " + open.repeat(5_000)
-            assertEquals(open, code.length, myFixture.configureByText("a.dart", code).textLength)
+            assertEquals(
+                open,
+                code.length,
+                myFixture.configureByText("a.dart", code).textLength,
+            )
         }
     }
 
     @Test
     fun `long chains parse in linear time`() {
         listOf(" + a", ".a", "(b)", "[c]").forEach { link ->
-            LinearTime(32_000, from = 2_000) { "void f() { a" + link.repeat(it) }.check(::parseTime)
+            LinearTime(
+                32_000,
+                from = 2_000,
+            ) { "void f() { a" + link.repeat(it) }.check(::parseTime)
         }
     }
 
     @Test
     fun `long lists parse in linear time`() {
-        listOf("a, ", "a ", "a\n", "@A ", "$", "\"$", "/*", "late ", "> ", "int a = 1;\n", "\n", "get ", "a: ").forEach { item ->
-            LinearTime(8_000, from = 2_000) { "void f() { g(" + item.repeat(it) }.check(::parseTime)
-            LinearTime(8_000, from = 2_000) { "void f() { " + item.repeat(it) }.check(::parseTime)
+        listOf(
+            "a, ",
+            "a ",
+            "a\n",
+            "@A ",
+            "$",
+            "\"$",
+            "/*",
+            "late ",
+            "> ",
+            "int a = 1;\n",
+            "\n",
+            "get ",
+            "a: ",
+        ).forEach { item ->
+            LinearTime(
+                8_000,
+                from = 2_000,
+            ) { "void f() { g(" + item.repeat(it) }.check(::parseTime)
+            LinearTime(
+                8_000,
+                from = 2_000,
+            ) { "void f() { " + item.repeat(it) }.check(::parseTime)
             LinearTime(8_000, from = 2_000) { item.repeat(it) }.check(::parseTime)
         }
     }
 
-    private fun parseTime(code: String): Long = parseTime(project, DartLanguage, "a.dart", code)
+    private fun parseTime(code: String): Long {
+        return parseTime(project, DartLanguage, "a.dart", code)
+    }
 }

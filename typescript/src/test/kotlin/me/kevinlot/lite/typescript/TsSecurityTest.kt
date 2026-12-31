@@ -21,12 +21,15 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 
-/** A hostile project must not make a folder out of the project a library root, and a hostile file must not freeze the IDE. */
+/**
+ * A hostile project must not make a folder out of the project a library root, and a hostile file must not freeze the
+ * IDE.
+ */
 @RunWith(JUnit4::class)
 class TsSecurityTest : BasePlatformTestCase() {
     /**
-     * A manifest that changes while its project loads is read again. The load may have read the files before the change (`npm install`
-     * writes for seconds): else its project keeps the old packages until the next change.
+     * A manifest that changes while its project loads is read again. The load may have read the files before the change
+     * (`npm install` writes for seconds): else its project keeps the old packages until the next change.
      */
     @Test
     fun `a change during a load is read after it`() {
@@ -35,15 +38,23 @@ class TsSecurityTest : BasePlatformTestCase() {
         File(root, "node_modules/lib").mkdirs()
         val envs = TsEnvironments.getInstance(project)
         // the state of a load that read the project before `npm install` and is still running
-        envs.setForTests(TsProjectEnv(ProjectRoot(root.path), emptyList(), null))
+        envs.setForTests(TsProjectEnv(
+            ProjectRoot(root.path),
+            emptyList(),
+            null,
+        ))
         val loads = LiteEnvironments::class.java.getDeclaredField("loads").apply { isAccessible = true }.get(envs) as LiteLoads
         val running = runningLoad(loads, EnvironmentKey(root.path))
-        envs.reload(listOf(FilePath("${root.path}/package.json")))
+        envs.reload(listOf(
+            FilePath("${root.path}/package.json"),
+        ))
         running()
         val deadline = System.currentTimeMillis() + 5_000
         while (envs.all().none { it.packages.isNotEmpty() } && System.currentTimeMillis() < deadline) Thread.sleep(50)
         assertEquals(
-            listOf(LibraryRoot(File(root, "node_modules/lib").canonicalPath)),
+            listOf(LibraryRoot(
+                File(root, "node_modules/lib").canonicalPath,
+            )),
             envs.all().single { it.root == ProjectRoot(root.path) }.packages,
         )
     }
@@ -54,16 +65,35 @@ class TsSecurityTest : BasePlatformTestCase() {
         File(base, "outside").mkdirs()
         val project = File(base, "project/app")
         File(project, "node_modules/lib").mkdirs()
-        val names = listOf("..", "../..", "../../../outside", "@scope/../../..", "lib/../..", "lib")
-        File(project, "package.json").writeText(names.joinToString(", ", "{ \"dependencies\": { ", " } }") { "\"$it\": \"1\"" })
-        assertEquals(listOf(LibraryRoot(File(project, "node_modules/lib").canonicalPath)), TsEnvironments.packagesOf(project))
+        val names = listOf(
+            "..",
+            "../..",
+            "../../../outside",
+            "@scope/../../..",
+            "lib/../..",
+            "lib",
+        )
+        File(project, "package.json")
+            .writeText(names.joinToString(
+                ", ",
+                "{ \"dependencies\": { ",
+                " } }",
+            ) { "\"$it\": \"1\"" })
+        assertEquals(
+            listOf(LibraryRoot(
+                File(project, "node_modules/lib").canonicalPath,
+            )),
+            TsEnvironments.packagesOf(project),
+        )
     }
 
     @Test
     fun `a hierarchy with shared parents is visited once`() {
         val types = (0..<40).joinToString(
             "\n",
-        ) { i -> listOf("A", "B").joinToString("\n") { "interface $it$i extends A${i + 1}, B${i + 1} {}" } }
+        ) { i -> listOf("A", "B").joinToString(
+            "\n",
+        ) { "interface $it$i extends A${i + 1}, B${i + 1} {}" } }
         val file = myFixture.configureByText("a.ts", "$types\nlet a: A0; a.missing;")
         assertNotEmpty(LiteCorpus.targets("a.ts", file))
     }
@@ -79,9 +109,18 @@ class TsSecurityTest : BasePlatformTestCase() {
         val project = File(base, "project")
         File(project, "node_modules").mkdirs()
         File(project, "package.json").writeText("{ \"dependencies\": { \"home\": \"1\", \"linked\": \"1\" } }")
-        java.nio.file.Files.createSymbolicLink(File(project, "node_modules/home").toPath(), home.toPath())
-        java.nio.file.Files.createSymbolicLink(File(project, "node_modules/linked").toPath(), linked.toPath())
-        assertEquals(listOf(LibraryRoot(linked.canonicalPath)), TsEnvironments.packagesOf(project))
+        java.nio.file.Files.createSymbolicLink(
+            File(project, "node_modules/home").toPath(),
+            home.toPath(),
+        )
+        java.nio.file.Files.createSymbolicLink(
+            File(project, "node_modules/linked").toPath(),
+            linked.toPath(),
+        )
+        assertEquals(
+            listOf(LibraryRoot(linked.canonicalPath)),
+            TsEnvironments.packagesOf(project),
+        )
     }
 
     /** A `workspaces` pattern must not make the packages of another project library roots. */
@@ -94,20 +133,31 @@ class TsSecurityTest : BasePlatformTestCase() {
         File(other, "package.json").writeText("{ \"dependencies\": { \"lib\": \"1\" } }")
         val project = File(base, "project").apply { mkdirs() }
         File(project, "package.json").writeText("{ \"workspaces\": [\"../other/*\", \"../other/app\"] }")
-        assertEquals(emptyList<LibraryRoot>(), TsEnvironments.packagesOf(project))
+        assertEquals(
+            emptyList<LibraryRoot>(),
+            TsEnvironments.packagesOf(project),
+        )
     }
 
     @Test
     fun `aliases that name the next one three times do not multiply the work`() {
-        val aliases = (0..<40).joinToString(" ") { "type A$it = A${it + 1} | A${it + 1} | A${it + 1};" }
+        val aliases = (0..<40).joinToString(
+            " ",
+        ) { "type A$it = A${it + 1} | A${it + 1} | A${it + 1};" }
         val file = myFixture.configureByText("a.ts", "$aliases let a: A0; a.b;")
         assertNotEmpty(LiteCorpus.targets("a.ts", file))
     }
 
     @Test
     fun `aliases that use their parameter two times do not double the type`() {
-        for (argument in listOf("P<T, T>", "{ x: T; y: T }", "(x: T) => T")) {
-            val aliases = (0..<36).joinToString(" ") { "type A$it<T> = A${it + 1}<$argument>;" }
+        for (argument in listOf(
+            "P<T, T>",
+            "{ x: T; y: T }",
+            "(x: T) => T",
+        )) {
+            val aliases = (0..<36).joinToString(
+                " ",
+            ) { "type A$it<T> = A${it + 1}<$argument>;" }
             val code = "interface P<A, B> {} $aliases type A36<T> = T | string; let a: A0<number>; a.b;"
             val file = myFixture.configureByText("a.ts", code)
             assertNotEmpty(LiteCorpus.targets("a.ts", file))
@@ -119,18 +169,35 @@ class TsSecurityTest : BasePlatformTestCase() {
     fun `an import that is not a package name resolves to nothing`() {
         val file = myFixture.addFileToProject("app/main.ts", "export {}")
         for (written in listOf("@", "@.", "@..", "@@", "@/", "node:@@")) {
-            assertEmpty(written, TsModules.resolve(file, ModuleSpecifier(written)))
+            assertEmpty(
+                written,
+                TsModules.resolve(file, ModuleSpecifier(written)),
+            )
         }
     }
 
     @Test
     fun `long chains parse in linear time`() {
         listOf(" + a", " as a", "!", ".a", "(a)", "[a]").forEach { link ->
-            LinearTime(32_000, from = 2_000) { "a" + link.repeat(it) }.check(::parseTime)
+            LinearTime(
+                32_000,
+                from = 2_000,
+            ) { "a" + link.repeat(it) }.check(::parseTime)
         }
-        LinearTime(32_000, from = 2_000) { "<a" + ".a".repeat(it) }.check { parseTime(project, TsLanguage, "a.tsx", it) }
-        LinearTime(32_000, from = 2_000) { "new a" + ".a".repeat(it) }.check(::parseTime)
-        listOf(".a", "[]").forEach { link -> LinearTime(32_000, from = 2_000) { "let a: a" + link.repeat(it) }.check(::parseTime) }
+        LinearTime(
+            32_000,
+            from = 2_000,
+        ) { "<a" + ".a".repeat(it) }
+            .check { parseTime(project, TsLanguage, "a.tsx", it) }
+        LinearTime(
+            32_000,
+            from = 2_000,
+        ) { "new a" + ".a".repeat(it) }.check(::parseTime)
+        listOf(".a", "[]")
+            .forEach { link -> LinearTime(
+                32_000,
+                from = 2_000,
+            ) { "let a: a" + link.repeat(it) }.check(::parseTime) }
     }
 
     override fun tearDown() {
@@ -146,9 +213,14 @@ class TsSecurityTest : BasePlatformTestCase() {
     @Test
     fun `type parameters that name the next one three times do not multiply the work`() {
         val parameters = (0..<40).joinToString { "T$it extends T${it + 1} | T${it + 1} | T${it + 1}" }
-        val file = myFixture.configureByText("a.ts", "function f<$parameters, T40>(a: T0) { a.b; }")
+        val file = myFixture.configureByText(
+            "a.ts",
+            "function f<$parameters, T40>(a: T0) { a.b; }",
+        )
         assertNotEmpty(LiteCorpus.targets("a.ts", file))
     }
 
-    private fun parseTime(code: String): Long = parseTime(project, TsLanguage, "a.ts", code)
+    private fun parseTime(code: String): Long {
+        return parseTime(project, TsLanguage, "a.ts", code)
+    }
 }

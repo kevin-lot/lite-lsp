@@ -36,5 +36,7 @@ class KtNamesTest(
     }
 
     @Test
-    fun `property of an accessor`() = assertEquals(property, KtNames.propertyOf(accessor))
+    fun `property of an accessor`() {
+        assertEquals(property, KtNames.propertyOf(accessor))
+    }
 }

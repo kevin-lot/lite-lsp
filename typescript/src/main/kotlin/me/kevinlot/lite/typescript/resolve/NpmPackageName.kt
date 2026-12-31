@@ -1,8 +1,8 @@
 package me.kevinlot.lite.typescript.resolve
 
 /**
- * The name of an npm package: one part, or `@scope/` and one part. Never `.` or `..`, which would lead out of `node_modules` and make any
- * folder a library root.
+ * The name of an npm package: one part, or `@scope/` and one part. Never `.` or `..`, which would lead out of
+ * `node_modules` and make any folder a library root.
  */
 @JvmInline
 value class NpmPackageName(
@@ -23,8 +23,12 @@ value class NpmPackageName(
     }
 
     init {
-        require(isValid(value)) { "Not the name of an npm package: $value" }
+        require(
+            isValid(value),
+        ) { "Not the name of an npm package: $value" }
     }
 
-    override fun toString() = value
+    override fun toString(): String {
+        return value
+    }
 }

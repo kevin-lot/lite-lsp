@@ -11,35 +11,56 @@ class HandlebarsTest : FmtTestCase() {
     /** A long dotted partial name must not overflow the stack of the regex of the partials. */
     @Test
     fun `a long partial name does not overflow the stack`() {
-        myFixture.configureByText("page.hbs", "{{> " + "a.".repeat(5_000) + "b}}\n")
+        myFixture.configureByText(
+            "page.hbs",
+            "{{> " + "a.".repeat(5_000) + "b}}\n",
+        )
         myFixture.doHighlighting()
     }
 
     @Test
     fun `bracket segment holds no block parameter`() {
         val text = "{{#each xs as |baz|}}{{foo.[bar baz]}} {{baz}}{{/each}}"
-        assertEquals(listOf(text.lastIndexOf("baz")), referenceOffsets("a.hbs", text))
+        assertEquals(
+            listOf(text.lastIndexOf("baz")),
+            referenceOffsets("a.hbs", text),
+        )
     }
 
     @Test
     fun `bracket segment is one name`() {
         tokens("a.hbs", "{{foo.[bar baz].qux}}").let {
-            assertEquals(listOf("foo", "[bar baz]", "qux"), it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text })
+            assertEquals(
+                listOf("foo", "[bar baz]", "qux"),
+                it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text },
+            )
         }
     }
 
     @Test
     fun `escaped mustache and raw block hold no names`() {
         val text = "{{#each xs as |x|}}\\{{x}} {{{{raw}}}}{{x}}{{{{/raw}}}} {{x}}{{/each}}"
-        assertEquals(listOf(text.lastIndexOf("{{x}}") + 2), referenceOffsets("a.hbs", text))
+        assertEquals(
+            listOf(text.lastIndexOf("{{x}}") + 2),
+            referenceOffsets("a.hbs", text),
+        )
     }
 
     @Test
     fun `escaped mustache is text`() {
-        tokens("a.hbs", "<p>\\{{literal}} \\{{{html}}} {{name}}</p>").let {
+        tokens(
+            "a.hbs",
+            "<p>\\{{literal}} \\{{{html}}} {{name}}</p>",
+        ).let {
             assertToken(it, Cat.VARIABLE, "name")
-            assertFalse(it.toString(), it.any { (cat, text) -> cat == Cat.VARIABLE && text != "name" })
-            assertEquals(1, it.count { (cat, _) -> cat == Cat.LBRACE })
+            assertFalse(
+                it.toString(),
+                it.any { (cat, text) -> cat == Cat.VARIABLE && text != "name" },
+            )
+            assertEquals(
+                1,
+                it.count { (cat, _) -> cat == Cat.LBRACE },
+            )
         }
     }
 
@@ -49,11 +70,23 @@ class HandlebarsTest : FmtTestCase() {
         val lexer = Handlebars.lexer()
         listOf("and", "more", "inner", "one").forEach { word ->
             lexer.start(text, text.indexOf(word), text.length, 0)
-            assertEquals(word, Cat.PUNCT, (lexer.tokenType as FmtToken).cat)
+            assertEquals(
+                word,
+                Cat.PUNCT,
+                (lexer.tokenType as FmtToken).cat,
+            )
         }
-        listOf("raw}}}} {{inner", "raw}}}}{{after", "after").forEach { word ->
+        listOf(
+            "raw}}}} {{inner",
+            "raw}}}}{{after",
+            "after",
+        ).forEach { word ->
             lexer.start(text, text.indexOf(word), text.length, 0)
-            assertEquals(word, Cat.VARIABLE, (lexer.tokenType as FmtToken).cat)
+            assertEquals(
+                word,
+                Cat.VARIABLE,
+                (lexer.tokenType as FmtToken).cat,
+            )
         }
     }
 
@@ -68,15 +101,27 @@ class HandlebarsTest : FmtTestCase() {
     @Test
     fun `mustache escaped tag is text`() {
         tokens("a.mustache", "\\{{literal}} {{name}}").let {
-            assertEquals(listOf("name"), it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text })
+            assertEquals(
+                listOf("name"),
+                it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text },
+            )
         }
     }
 
     @Test
     fun `raw block is text`() {
-        tokens("a.hbs", "{{{{raw}}}} {{inner}} {{{{/raw}}}}{{after}}").let {
-            assertEquals(listOf("raw", "raw", "after"), it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text })
-            assertEquals(listOf("{{{{", "{{{{", "{{"), it.filter { (cat, _) -> cat == Cat.LBRACE }.map { (_, text) -> text })
+        tokens(
+            "a.hbs",
+            "{{{{raw}}}} {{inner}} {{{{/raw}}}}{{after}}",
+        ).let {
+            assertEquals(
+                listOf("raw", "raw", "after"),
+                it.filter { (cat, _) -> cat == Cat.VARIABLE }.map { (_, text) -> text },
+            )
+            assertEquals(
+                listOf("{{{{", "{{{{", "{{"),
+                it.filter { (cat, _) -> cat == Cat.LBRACE }.map { (_, text) -> text },
+            )
         }
     }
 
@@ -93,5 +138,10 @@ class HandlebarsTest : FmtTestCase() {
     private fun referenceOffsets(
         name: String,
         text: String,
-    ): List<Int> = Fmt.links(myFixture.configureByText(name, text)).refs.map { it.range.startOffset }
+    ): List<Int> {
+        return Fmt
+            .links(myFixture.configureByText(name, text))
+            .refs
+            .map { it.range.startOffset }
+    }
 }

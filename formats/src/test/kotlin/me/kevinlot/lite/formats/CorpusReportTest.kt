@@ -12,7 +12,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 
-/** The corpus tests need a corpus, this one does not. A shell file gives the syntax errors, a Terraform file the references. */
+/**
+ * The corpus tests need a corpus, this one does not. A shell file gives the syntax errors, a Terraform file the
+ * references.
+ */
 @RunWith(JUnit4::class)
 class CorpusReportTest : FmtTestCase() {
     private val report = CorpusReport("test")
@@ -20,15 +23,28 @@ class CorpusReportTest : FmtTestCase() {
     @Test
     fun `a character that the lexer does not know is an error`() {
         val file = script("echo\n")
-        report.file(file, "a.sh", LexedToken(file.node.elementType, "§", 0, 0))
-        assertEquals(listOf("test: 0/1 files without errors", "a.sh: unknown character '§'"), lines(CorpusShow.ALL))
+        report.file(
+            file,
+            "a.sh",
+            LexedToken(file.node.elementType, "§", 0, 0),
+        )
+        assertEquals(
+            listOf(
+                "test: 0/1 files without errors",
+                "a.sh: unknown character '§'",
+            ),
+            lines(CorpusShow.ALL),
+        )
     }
 
     @Test
     fun `a file counts one time with its first error`() {
         report.file(script("if\nif\n"), "a.sh")
         report.file(script("echo\n"), "b.sh")
-        assertEquals(listOf("test: 1/2 files without errors"), lines(CorpusShow.NONE))
+        assertEquals(
+            listOf("test: 1/2 files without errors"),
+            lines(CorpusShow.NONE),
+        )
         val error = lines(CorpusShow.ALL)
             .drop(1)
             .single()
@@ -44,8 +60,16 @@ class CorpusReportTest : FmtTestCase() {
         report.file(leaf.containingFile)
         report.name(leaf, false)
         val places = lines(CorpusShow.ALL).drop(2)
-        assertEquals("/src/.github/workflows/ci.yml:5: echo", places.last())
-        assertTrue(places.first(), places.first().matches(Regex("/src/.github/workflows/ci.yml:[67]: .*")))
+        assertEquals(
+            "/src/.github/workflows/ci.yml:5: echo",
+            places.last(),
+        )
+        assertTrue(
+            places.first(),
+            places.first().matches(Regex(
+                "/src/.github/workflows/ci.yml:[67]: .*",
+            )),
+        )
     }
 
     @Test
@@ -53,36 +77,54 @@ class CorpusReportTest : FmtTestCase() {
         report.file(script("if\n"))
         report.file(script("echo\n"))
         report.check(maxBroken = Percent(50))
-        fails("1 of 2 files with errors") { report.check(maxBroken = Percent(49)) }
+        fails(
+            "1 of 2 files with errors",
+        ) { report.check(maxBroken = Percent(49)) }
     }
 
     @Test
     fun `the check fails under the rate of names resolved`() {
         countLinks()
         report.check(minResolved = Percent(33))
-        fails("2 of 3 names with no target") { report.check(minResolved = Percent(34)) }
+        fails(
+            "2 of 3 names with no target",
+        ) { report.check(minResolved = Percent(34)) }
     }
 
     @Test
     fun `the names with no target have their count and their line`() {
         countLinks()
-        val counts = listOf("test: 0/0 files without errors, links 1/3 resolved", "most missed: zone×2")
+        val counts = listOf(
+            "test: 0/0 files without errors, links 1/3 resolved",
+            "most missed: zone×2",
+        )
         assertEquals(counts, lines(CorpusShow.NONE))
         val places = lines(CorpusShow.ALL)
             .drop(2)
             .sorted()
-        assertEquals(listOf("/src/main.tf:3: var.zone", "/src/main.tf:4: var.zone"), places)
+        assertEquals(
+            listOf(
+                "/src/main.tf:3: var.zone",
+                "/src/main.tf:4: var.zone",
+            ),
+            places,
+        )
     }
 
     @Test
     fun `the print gives the report and does not fail`() {
         report.file(script("if\n"))
         report.print()
-        fails("1 of 1 files with errors") { report.verify(maxBroken = Percent(0)) }
+        fails(
+            "1 of 1 files with errors",
+        ) { report.verify(maxBroken = Percent(0)) }
     }
 
     private fun countLinks() {
-        val file = myFixture.configureByText("main.tf", "variable \"region\" {}\nx = var.region\ny = var.zone\nz = var.zone\n")
+        val file = myFixture.configureByText(
+            "main.tf",
+            "variable \"region\" {}\nx = var.region\ny = var.zone\nz = var.zone\n",
+        )
         PsiTreeUtil
             .findChildrenOfType(file, FmtWord::class.java)
             .flatMap { it.references.toList() }
@@ -98,5 +140,7 @@ class CorpusReportTest : FmtTestCase() {
             .map { it.trim().replace(Regex(", \\d+ ms$"), "") }
     }
 
-    private fun script(text: String): PsiFile = myFixture.configureByText("a.sh", text)
+    private fun script(text: String): PsiFile {
+        return myFixture.configureByText("a.sh", text)
+    }
 }

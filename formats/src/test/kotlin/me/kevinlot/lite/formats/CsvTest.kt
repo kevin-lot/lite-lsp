@@ -11,9 +11,16 @@ import org.junit.runners.JUnit4
 class CsvTest : FmtTestCase() {
     @Test
     fun `a sheet keeps the limits of columns and cells`() {
-        val sheet = CsvTable.sheet("a,b,c\n1,2,3\n4,5\n6,7,8\n", cellLimit = 4, columnLimit = 2)
+        val sheet = CsvTable.sheet(
+            "a,b,c\n1,2,3\n4,5\n6,7,8\n",
+            cellLimit = 4,
+            columnLimit = 2,
+        )
         assertEquals(3, sheet.columns)
-        assertEquals(listOf(listOf("a", "b"), listOf("1", "2")), sheet.rows)
+        assertEquals(
+            listOf(listOf("a", "b"), listOf("1", "2")),
+            sheet.rows,
+        )
     }
 
     /** A CSV file of 600 KB with 100 000 columns must not make a table of 100 000 columns on the UI thread. */
@@ -26,7 +33,11 @@ class CsvTest : FmtTestCase() {
         val editor = CsvSplitEditorProvider().createEditor(project, file)
         try {
             val preview = (editor as com.intellij.openapi.fileEditor.TextEditorWithPreview).previewEditor as CsvPreviewEditor
-            com.intellij.testFramework.PlatformTestUtil.waitWithEventsDispatching("table not filled", { preview.shown.size == 201 }, 60)
+            com.intellij.testFramework.PlatformTestUtil.waitWithEventsDispatching(
+                "table not filled",
+                { preview.shown.size == 201 },
+                60,
+            )
             val names = preview
                 .shown
                 .first()
@@ -40,15 +51,29 @@ class CsvTest : FmtTestCase() {
     @Test
     fun `a tsv file opens with a table beside the editor`() {
         val file = myFixture
-            .addFileToProject("data/users.tsv", "id\tname\n1\tAda\n2\tLin\n")
+            .addFileToProject(
+                "data/users.tsv",
+                "id\tname\n1\tAda\n2\tLin\n",
+            )
             .virtualFile
         val provider = CsvSplitEditorProvider()
         assertTrue(provider.accept(project, file))
         val editor = provider.createEditor(project, file)
         try {
             val preview = (editor as com.intellij.openapi.fileEditor.TextEditorWithPreview).previewEditor as CsvPreviewEditor
-            com.intellij.testFramework.PlatformTestUtil.waitWithEventsDispatching("table not filled", { preview.shown.size == 3 }, 10)
-            assertEquals(listOf(listOf("id", "name"), listOf("1", "Ada"), listOf("2", "Lin")), preview.shown)
+            com.intellij.testFramework.PlatformTestUtil.waitWithEventsDispatching(
+                "table not filled",
+                { preview.shown.size == 3 },
+                10,
+            )
+            assertEquals(
+                listOf(
+                    listOf("id", "name"),
+                    listOf("1", "Ada"),
+                    listOf("2", "Lin"),
+                ),
+                preview.shown,
+            )
         } finally {
             com.intellij.openapi.util.Disposer.dispose(editor)
         }
@@ -56,12 +81,18 @@ class CsvTest : FmtTestCase() {
 
     @Test
     fun `blank lines are skipped and the delimiter is guessed`() {
-        assertEquals(listOf(listOf("a", "b"), listOf("1", "2")), CsvTable.rows("a;b\n\n1;2\n\n"))
+        assertEquals(
+            listOf(listOf("a", "b"), listOf("1", "2")),
+            CsvTable.rows("a;b\n\n1;2\n\n"),
+        )
     }
 
     @Test
     fun `other formats keep the plain editor`() {
-        assertFalse(CsvSplitEditorProvider().accept(project, myFixture.addFileToProject("a.toml", "a = 1\n").virtualFile))
+        assertFalse(CsvSplitEditorProvider().accept(
+            project,
+            myFixture.addFileToProject("a.toml", "a = 1\n").virtualFile,
+        ))
     }
 
     @Test
@@ -84,7 +115,10 @@ class CsvTest : FmtTestCase() {
     @Test
     fun `quoted cells lose their quotes`() {
         assertEquals(
-            listOf(listOf("a", "b,c", "say \"hi\""), listOf("two\nlines", "d")),
+            listOf(
+                listOf("a", "b,c", "say \"hi\""),
+                listOf("two\nlines", "d"),
+            ),
             CsvTable.rows("a,\"b,c\",\"say \"\"hi\"\"\"\n\"two\nlines\",d"),
         )
     }
@@ -92,7 +126,11 @@ class CsvTest : FmtTestCase() {
     @Test
     fun `rows of a tsv file`() {
         assertEquals(
-            listOf(listOf("id", "name", "note"), listOf("1", "Ada", ""), listOf("2", "", "x y")),
+            listOf(
+                listOf("id", "name", "note"),
+                listOf("1", "Ada", ""),
+                listOf("2", "", "x y"),
+            ),
             CsvTable.rows("id\tname\tnote\n1\tAda\t\n2\t\tx y\n"),
         )
     }

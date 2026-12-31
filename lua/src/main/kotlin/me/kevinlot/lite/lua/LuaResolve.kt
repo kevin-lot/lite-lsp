@@ -57,7 +57,10 @@ object LuaRequire {
                 .mapNotNull { referenceOf(it) }
                 .mapNotNull { it.resolveTargets().firstOrNull() as? PsiFile }
                 .distinct()
-            CachedValueProvider.Result.create(files, PsiModificationTracker.MODIFICATION_COUNT)
+            CachedValueProvider.Result.create(
+                files,
+                PsiModificationTracker.MODIFICATION_COUNT,
+            )
         }
     }
 
@@ -103,8 +106,8 @@ object LuaRequire {
 }
 
 /*
- * Lua resolution: lexical scopes, then globals of the file, the required files and the project. Fields follow tables and `---@class`.
- * The first definition is the target. doc/languages.md has the full rules.
+ * Lua resolution: lexical scopes, then globals of the file, the required files and the project. Fields follow tables
+ * and `---@class`. The first definition is the target. doc/languages.md has the full rules.
  */
 object LuaResolve {
     private const val MAX_ALIASES = 8
@@ -127,8 +130,14 @@ object LuaResolve {
 
     fun bodyOf(def: PsiElement): LuaFuncBody? {
         // `local function f`, `function f()`: the definition holds its body; `function a.b()`: its statement does
-        if (def.isA(E.LOCAL_FUNCTION) || def.isA(E.FUNCTION)) return PsiTreeUtil.getChildOfType(def, LuaFuncBody::class.java)
-        if (def is LuaIndexExpr && def.isFunctionName) return PsiTreeUtil.getChildOfType(def.parent, LuaFuncBody::class.java)
+        if (def.isA(E.LOCAL_FUNCTION) || def.isA(E.FUNCTION)) return PsiTreeUtil.getChildOfType(
+            def,
+            LuaFuncBody::class.java,
+        )
+        if (def is LuaIndexExpr && def.isFunctionName) return PsiTreeUtil.getChildOfType(
+            def.parent,
+            LuaFuncBody::class.java,
+        )
         val function = valueOf(def)?.takeIf { it.isA(E.CLOSURE_EXPRESSION) } ?: return null
         return PsiTreeUtil.getChildOfType(function, LuaFuncBody::class.java)
     }
@@ -137,9 +146,14 @@ object LuaResolve {
     fun classOf(
         from: PsiFile,
         name: String,
-    ): LuaDocDeclaration? = classes(from.originalFile)[name] ?: projectClasses(from.project)[name]
+    ): LuaDocDeclaration? {
+        return classes(from.originalFile)[name] ?: projectClasses(from.project)[name]
+    }
 
-    /** Definitions of field [name] of [t] (its constructor or `---@field` lines, then assignments in its file), in source order. */
+    /**
+     * Definitions of field [name] of [t] (its constructor or `---@field` lines, then assignments in its file), in
+     * source order.
+     */
     fun fieldDefs(
         t: PsiElement,
         name: String,
@@ -156,7 +170,9 @@ object LuaResolve {
         return own + assigned
     }
 
-    fun functionOf(e: PsiElement): LuaFuncBody? = PsiTreeUtil.getParentOfType(e, LuaFuncBody::class.java)
+    fun functionOf(e: PsiElement): LuaFuncBody? {
+        return PsiTreeUtil.getParentOfType(e, LuaFuncBody::class.java)
+    }
 
     /** First definition of global [name]: this file, the files it requires (transitively), then the project. */
     fun global(
@@ -178,7 +194,11 @@ object LuaResolve {
             GLOBALS,
         ) {
             val defs = PsiTreeUtil
-                .findChildrenOfAnyType(file, LuaNameRef::class.java, LuaFieldAccess::class.java)
+                .findChildrenOfAnyType(
+                    file,
+                    LuaNameRef::class.java,
+                    LuaFieldAccess::class.java,
+                )
                 .filter(::isGlobalDefinition)
             val byName = defs.groupBy { it.name.orEmpty() }
             CachedValueProvider.Result.create(byName, file)
@@ -261,7 +281,9 @@ object LuaResolve {
         return listOfNotNull(definition)
     }
 
-    /** Tables an expression may be (constructors, classes, or definitions whose value is unknown but which own fields). */
+    /**
+     * Tables an expression may be (constructors, classes, or definitions whose value is unknown but which own fields).
+     */
     fun typeOf(e: PsiElement?): List<PsiElement> {
         e ?: return emptyList()
         val typing = TYPING.get()
@@ -324,7 +346,9 @@ object LuaResolve {
     }
 
     /** Types of the value a definition holds: the annotated ones, then those of the expression assigned. */
-    fun valueTypes(def: PsiElement): List<PsiElement> = (declaredTypes(def) + valueOf(def)?.let(::typeOf).orEmpty()).distinct()
+    fun valueTypes(def: PsiElement): List<PsiElement> {
+        return (declaredTypes(def) + valueOf(def)?.let(::typeOf).orEmpty()).distinct()
+    }
 
     private fun callType(call: LuaCall): List<PsiElement> {
         val callee = call.callee
@@ -394,7 +418,8 @@ object LuaResolve {
     }
 
     /**
-     * Annotated types of a definition: `---@type` / `---@class` above its statement, `---@param` above its function, a `---@field`'s own.
+     * Annotated types of a definition: `---@type` / `---@class` above its statement, `---@param` above its function, a
+     * `---@field`'s own.
      */
     private fun declaredTypes(def: PsiElement): List<PsiElement> {
         if (def is LuaDocComment) {
@@ -428,7 +453,9 @@ object LuaResolve {
     private fun docAbove(stmt: PsiElement?): Sequence<LuaDocComment> {
         stmt ?: return emptySequence()
         val first = PsiTreeUtil.firstChild(stmt)
-        val code = generateSequence(first) { PsiTreeUtil.nextLeaf(it) }.firstOrNull { !inDocBlock(it) } ?: return emptySequence()
+        val code = generateSequence(first) { PsiTreeUtil.nextLeaf(it) }
+            .firstOrNull { !inDocBlock(it) }
+            ?: return emptySequence()
         val above = PsiTreeUtil.prevLeaf(code)
         return generateSequence(above) { PsiTreeUtil.prevLeaf(it) }
             .takeWhile(::inDocBlock)
@@ -476,7 +503,9 @@ object LuaResolve {
     private fun fieldTypes(
         tables: List<PsiElement>,
         name: String,
-    ): List<PsiElement> = tables.flatMap { t -> fieldDefs(t, name).flatMap { valueTypes(it) } }
+    ): List<PsiElement> {
+        return tables.flatMap { t -> fieldDefs(t, name).flatMap { valueTypes(it) } }
+    }
 
     /** The body of the function a callee designates, followed through aliases (`local new = M.new`). */
     private fun functionDefinition(
@@ -502,8 +531,12 @@ object LuaResolve {
         return valueTypes(global).ifEmpty { listOf(global) }
     }
 
-    /** Comments and line ends: what may separate the lines of one annotation block, and the block from its statement. */
-    private fun inDocBlock(leaf: PsiElement): Boolean = leaf is PsiComment || (leaf is PsiWhiteSpace && leaf.text.count { it == '\n' } < 2)
+    /**
+     * Comments and line ends: what may separate the lines of one annotation block, and the block from its statement.
+     */
+    private fun inDocBlock(leaf: PsiElement): Boolean {
+        return leaf is PsiComment || (leaf is PsiWhiteSpace && leaf.text.count { it == '\n' } < 2)
+    }
 
     private fun isGlobalDefinition(e: PsiElement): Boolean {
         return when (e) {
@@ -516,7 +549,10 @@ object LuaResolve {
     private fun label(ref: LuaNameRef): LuaNameDecl? {
         val function = functionOf(ref)
         return PsiTreeUtil
-            .findChildrenOfType(function ?: ref.containingFile, LuaNameDecl::class.java)
+            .findChildrenOfType(
+                function ?: ref.containingFile,
+                LuaNameDecl::class.java,
+            )
             .firstOrNull { it.isLabel && it.name == ref.name && functionOf(it) == function }
     }
 
@@ -524,7 +560,9 @@ object LuaResolve {
     private fun lastDecl(
         statements: Sequence<PsiElement>,
         name: String,
-    ): LuaNameDecl? = statements.firstNotNullOfOrNull { s -> declsOf(s).lastOrNull { it.name == name } }
+    ): LuaNameDecl? {
+        return statements.firstNotNullOfOrNull { s -> declsOf(s).lastOrNull { it.name == name } }
+    }
 
     private fun leavesBelow(doc: LuaDocComment): Sequence<PsiElement> {
         val next = PsiTreeUtil.nextLeaf(doc)
@@ -565,7 +603,10 @@ object LuaResolve {
                         .flatMap { classes(it).entries }
                         .distinctBy { it.key }
                         .associate { it.key to it.value }
-                    CachedValueProvider.Result.create(first, PsiModificationTracker.MODIFICATION_COUNT)
+                    CachedValueProvider.Result.create(
+                        first,
+                        PsiModificationTracker.MODIFICATION_COUNT,
+                    )
                 },
                 false,
             )
@@ -593,7 +634,10 @@ object LuaResolve {
                         .flatMap { globals(it).entries }
                         .distinctBy { it.key }
                         .associate { it.key to it.value.first() }
-                    CachedValueProvider.Result.create(first, PsiModificationTracker.MODIFICATION_COUNT)
+                    CachedValueProvider.Result.create(
+                        first,
+                        PsiModificationTracker.MODIFICATION_COUNT,
+                    )
                 },
                 false,
             )

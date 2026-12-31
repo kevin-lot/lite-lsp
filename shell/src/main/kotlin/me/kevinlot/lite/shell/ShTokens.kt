@@ -68,7 +68,10 @@ object ShTokens {
     val WHITE_SPACE: IElementType = TokenType.WHITE_SPACE
     val WORD = ShTokenType("WORD")
 
-    /** Keywords only where a command starts, except `in`, which comes after the name of a loop or the subject of a `case`. */
+    /**
+     * Keywords only where a command starts, except `in`, which comes after the name of a loop or the subject of a
+     * `case`.
+     */
     val KEYWORDS: Map<String, ShTokenType> = listOf(
         "case",
         "do",
@@ -114,9 +117,16 @@ object ShTokens {
     val COMMENTS = TokenSet.create(COMMENT, SHEBANG)
     val KEYWORD_SET: TokenSet = TokenSet.create(*KEYWORDS.values.toTypedArray())
     val NAMES = TokenSet.create(WORD, VAR)
-    val STRINGS = TokenSet.create(HEREDOC_CONTENT, HEREDOC_RAW, RAW_STRING, STRING_CONTENT)
+    val STRINGS = TokenSet.create(
+        HEREDOC_CONTENT,
+        HEREDOC_RAW,
+        RAW_STRING,
+        STRING_CONTENT,
+    )
 
-    fun kw(word: String): ShTokenType = KEYWORDS.getValue(word)
+    fun kw(word: String): ShTokenType {
+        return KEYWORDS.getValue(word)
+    }
 
     private fun Map<ShTokenType, String>.byText(): Map<String, ShTokenType> {
         return entries

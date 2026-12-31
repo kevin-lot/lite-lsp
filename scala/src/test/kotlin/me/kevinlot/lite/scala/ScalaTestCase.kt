@@ -17,7 +17,11 @@ abstract class ScalaTestCase : BasePlatformTestCase() {
     protected fun check(vararg files: TestFile) = resolve.check(*files)
 
     /** Names declared by the file, in source order. */
-    protected fun declared(file: PsiFile): List<String?> = PsiTreeUtil.findChildrenOfType(file, ScalaNamed::class.java).map { it.name }
+    protected fun declared(file: PsiFile): List<String?> {
+        return PsiTreeUtil
+            .findChildrenOfType(file, ScalaNamed::class.java)
+            .map { it.name }
+    }
 
     protected fun firstError(file: PsiFile) = LiteCorpus.firstError(file)
 
@@ -51,7 +55,9 @@ abstract class ScalaTestCase : BasePlatformTestCase() {
     protected fun one(code: String) = check(TestFile("Main.scala", code))
 
     @IgnorableReturnValue
-    protected fun parses(code: String): PsiFile = parses("Main.scala", code)
+    protected fun parses(code: String): PsiFile {
+        return parses("Main.scala", code)
+    }
 
     @IgnorableReturnValue
     protected fun parses(

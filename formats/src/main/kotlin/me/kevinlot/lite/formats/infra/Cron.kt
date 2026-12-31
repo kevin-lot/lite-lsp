@@ -37,8 +37,18 @@ import me.kevinlot.lite.formats.Cat
 /** One color per field, so that the position tells minute from hour; the lexer alone cannot know the position. */
 class CronAnnotator : Annotator {
     private val colors = (
-        CronTokens.FIELDS.zip(listOf(Cat.COL0, Cat.COL1, Cat.COL2, Cat.COL3, Cat.COL4, Cat.COL5)).toMap()
-        + mapOf(CronTokens.FUNCTION to Cat.FUNCTION, CronTokens.UNIT to Cat.KEYWORD)
+        CronTokens.FIELDS.zip(listOf(
+            Cat.COL0,
+            Cat.COL1,
+            Cat.COL2,
+            Cat.COL3,
+            Cat.COL4,
+            Cat.COL5,
+        )).toMap()
+        + mapOf(
+            CronTokens.FUNCTION to Cat.FUNCTION,
+            CronTokens.UNIT to Cat.KEYWORD,
+        )
     )
 
     override fun annotate(
@@ -65,7 +75,9 @@ class CronHighlighterFactory : SyntaxHighlighterFactory() {
         virtualFile: VirtualFile?,
     ): SyntaxHighlighter {
         return object : SyntaxHighlighterBase() {
-            override fun getHighlightingLexer(): Lexer = CronLexer()
+            override fun getHighlightingLexer(): Lexer {
+                return CronLexer()
+            }
 
             override fun getTokenHighlights(type: IElementType): Array<TextAttributesKey> {
                 return when (type) {
@@ -111,7 +123,9 @@ class CronParser : LiteParser(
         if (!b.eof()) rest("Unexpected text after the expression")
     }
 
-    private fun atField() = !b.eof() && !at(CronTokens.SPACE) && !at(CronTokens.RPAREN)
+    private fun atField(): Boolean {
+        return !b.eof() && !at(CronTokens.SPACE) && !at(CronTokens.RPAREN)
+    }
 
     private fun bad(problem: String) {
         if (!atField()) return b.error(problem)
@@ -176,16 +190,26 @@ class CronParser : LiteParser(
         val found = slots
             .indices
             .takeWhile { index ->
-                atField().also { if (it) field(slots[index], CronTokens.FIELDS[index], dayRule.takeIf { slots[index].nth }) }
+                atField()
+                    .also { if (it) field(
+                        slots[index],
+                        CronTokens.FIELDS[index],
+                        dayRule.takeIf { slots[index].nth },
+                    ) }
             }
             .size
         if (found < slots.size) b.error("Expected ${slots.size} fields (${slots.joinToString(" ") { it.label }}), found $found")
         while (atField()) bad("Unexpected field: ${slots.size} are expected")
     }
 
-    private fun isCall(name: String) = atWord(name) && la(1) == CronTokens.LPAREN
+    private fun isCall(name: String): Boolean {
+        return atWord(name) && la(1) == CronTokens.LPAREN
+    }
 
-    /** `*`, `5`, `1-5`, `MON-FRI`, each with an optional `/step`; AWS also takes `15W`, `6L` and `6#3` in its day fields. */
+    /**
+     * `*`, `5`, `1-5`, `MON-FRI`, each with an optional `/step`; AWS also takes `15W`, `6L` and `6#3` in its day
+     * fields.
+     */
     private fun item(slot: CronSlot): String? {
         if (eat(CronTokens.STAR)) return step()
         value(slot)?.let { return it }
@@ -253,12 +277,18 @@ class CronParser : LiteParser(
 
     private fun step(): String? {
         if (!eat(CronTokens.SLASH)) return null
-        return number(1..Int.MAX_VALUE, "Expected a step after /")
+        return number(
+            1..Int.MAX_VALUE,
+            "Expected a step after /",
+        )
     }
 
     private fun value(slot: CronSlot): String? {
         if (at(CronTokens.NUMBER)) {
-            return number(slot.range, "${slot.label} must be between ${slot.range.first} and ${slot.range.last}")
+            return number(
+                slot.range,
+                "${slot.label} must be between ${slot.range.first} and ${slot.range.last}",
+            )
         }
         if (!at(CronTokens.WORD)) return "Expected a value for ${slot.label}"
         val name = b
@@ -286,13 +316,17 @@ object CronFileType : LiteFileType(
     extension = "cron",
     name = "Cron (Lite)",
 ) {
-    override fun getIcon(): Icon = AllIcons.FileTypes.Config
+    override fun getIcon(): Icon {
+        return AllIcons.FileTypes.Config
+    }
 }
 
 object CronLanguage : Language(
     "LiteCron",
 ) {
-    override fun getDisplayName() = "Cron"
+    override fun getDisplayName(): String {
+        return "Cron"
+    }
 }
 
 object CronTokens {
@@ -316,15 +350,33 @@ object CronTokens {
     val FUNCTION = token("FUNCTION")
 
     val UNIT = token("UNIT")
-    val FIELDS = listOf("MINUTE", "HOUR", "DAY_OF_MONTH", "MONTH", "DAY_OF_WEEK", "YEAR").map(::token)
+    val FIELDS = listOf(
+        "MINUTE",
+        "HOUR",
+        "DAY_OF_MONTH",
+        "MONTH",
+        "DAY_OF_WEEK",
+        "YEAR",
+    ).map(::token)
 
     val FILE = IFileElementType(CronLanguage)
-    val SINGLE = mapOf('*' to STAR, '?' to QUESTION, '/' to SLASH, ',' to COMMA, '-' to DASH, '#' to HASH, '(' to LPAREN, ')' to RPAREN)
+    val SINGLE = mapOf(
+        '*' to STAR,
+        '?' to QUESTION,
+        '/' to SLASH,
+        ',' to COMMA,
+        '-' to DASH,
+        '#' to HASH,
+        '(' to LPAREN,
+        ')' to RPAREN,
+    )
 
     private fun token(name: String) = IElementType(name, CronLanguage)
 }
 
-/** What a field accepts: numbers of [range] and [names]; for the AWS day fields `?`, whole [words], a [suffix], `n#k`. */
+/**
+ * What a field accepts: numbers of [range] and [names]; for the AWS day fields `?`, whole [words], a [suffix], `n#k`.
+ */
 private class CronSlot(
     val label: String,
     val range: IntRange,
@@ -334,12 +386,35 @@ private class CronSlot(
     val nth: Boolean = false,
 ) {
     val day: Boolean
-        get() = suffix != null
+        get() {
+            return suffix != null
+        }
 }
 
 private object CronSlots {
-    private val DAYS = listOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
-    private val MONTHS = listOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
+    private val DAYS = listOf(
+        "SUN",
+        "MON",
+        "TUE",
+        "WED",
+        "THU",
+        "FRI",
+        "SAT",
+    )
+    private val MONTHS = listOf(
+        "JAN",
+        "FEB",
+        "MAR",
+        "APR",
+        "MAY",
+        "JUN",
+        "JUL",
+        "AUG",
+        "SEP",
+        "OCT",
+        "NOV",
+        "DEC",
+    )
     private val HOUR = CronSlot("hour", 0..23)
     private val MINUTE = CronSlot("minute", 0..59)
     private val MONTH = CronSlot("month", 1..12, MONTHS)
@@ -347,11 +422,36 @@ private object CronSlots {
     val AWS = listOf(
         MINUTE,
         HOUR,
-        CronSlot("day-of-month", 1..31, suffix = "W", words = setOf("L", "LW")),
+        CronSlot(
+            "day-of-month",
+            1..31,
+            suffix = "W",
+            words = setOf("L", "LW"),
+        ),
         MONTH,
-        CronSlot("day-of-week", 1..7, DAYS, nth = true, suffix = "L", words = setOf("L") + DAYS.map { it + "L" }),
+        CronSlot(
+            "day-of-week",
+            1..7,
+            DAYS,
+            nth = true,
+            suffix = "L",
+            words = setOf("L") + DAYS.map { it + "L" },
+        ),
         CronSlot("year", 1970..2199),
     )
-    val POSIX = listOf(MINUTE, HOUR, CronSlot("day-of-month", 1..31), MONTH, CronSlot("day-of-week", 0..7, DAYS))
-    val UNITS = setOf("minute", "minutes", "hour", "hours", "day", "days")
+    val POSIX = listOf(
+        MINUTE,
+        HOUR,
+        CronSlot("day-of-month", 1..31),
+        MONTH,
+        CronSlot("day-of-week", 0..7, DAYS),
+    )
+    val UNITS = setOf(
+        "minute",
+        "minutes",
+        "hour",
+        "hours",
+        "day",
+        "days",
+    )
 }

@@ -8,8 +8,24 @@ import me.kevinlot.lite.dart.DartTokens as T
 abstract class DartPatternParser : DartTypeParser() {
     protected companion object {
         /** `as` and `when` are the name of a variable only before one of these. */
-        val AFTER_VARIABLE = TokenSet.create(T.ARROW, T.ASSIGN, T.COLON, T.COMMA, T.RBRACE, T.RBRACK, T.RPAREN, T.op("&&"), T.op("||"))
-        val COMPARISONS = TokenSet.create(T.GT, T.LT, T.op("!="), T.op("<="), T.op("=="))
+        val AFTER_VARIABLE = TokenSet.create(
+            T.ARROW,
+            T.ASSIGN,
+            T.COLON,
+            T.COMMA,
+            T.RBRACE,
+            T.RBRACK,
+            T.RPAREN,
+            T.op("&&"),
+            T.op("||"),
+        )
+        val COMPARISONS = TokenSet.create(
+            T.GT,
+            T.LT,
+            T.op("!="),
+            T.op("<="),
+            T.op("=="),
+        )
         val FINAL_VAR = TokenSet.create(T.kw("final"), T.kw("var"))
         val GROUP_STARTS = TokenSet.create(T.LBRACE, T.LBRACK, T.LPAREN)
     }
@@ -21,16 +37,24 @@ abstract class DartPatternParser : DartTypeParser() {
     protected fun guardedPattern() {
         advance()
         pattern()
-        if (eatSoft("when")) within(context.copy(closures = false)) { expression() }
+        if (eatSoft("when")) within(
+            context.copy(closures = false),
+        ) { expression() }
     }
 
     /** At `(a, b) = c`. */
-    protected fun isPatternAssignment(): Boolean = afterDestructuring(here())?.let(b::rawLookup) == T.ASSIGN
+    protected fun isPatternAssignment(): Boolean {
+        return afterDestructuring(here())?.let(b::rawLookup) == T.ASSIGN
+    }
 
     /** At `final (a, b) = c`, or in a `for` at `final (a, b) in c`. */
     protected fun isPatternDeclaration(): Boolean {
         val step = afterMetadata(here())
-        return isIn(step, FINAL_VAR) && afterDestructuring(after(step))?.let { isIn(it, TokenSet.create(T.ASSIGN, T.kw("in"))) } == true
+        return isIn(step, FINAL_VAR)
+            && afterDestructuring(after(step))?.let { isIn(
+                it,
+                TokenSet.create(T.ASSIGN, T.kw("in")),
+            ) } == true
     }
 
     protected fun pattern(): Unit {
@@ -118,7 +142,9 @@ abstract class DartPatternParser : DartTypeParser() {
     }
 
     /** At `<A>[`, not at `< a`. */
-    private fun isTypedLiteral(): Boolean = afterAngles(here())?.let { isIn(it, GROUP_STARTS) } == true
+    private fun isTypedLiteral(): Boolean {
+        return afterAngles(here())?.let { isIn(it, GROUP_STARTS) } == true
+    }
 
     private fun isVariableName(step: Int): Boolean {
         val isOperator = isWord(step, "as") || isWord(step, "when")
@@ -129,7 +155,10 @@ abstract class DartPatternParser : DartTypeParser() {
         val m = mark()
         if (at(T.LT)) typeArguments()
         advance()
-        commaSeparated(T.RBRACK, T.COMMA) {
+        commaSeparated(
+            T.RBRACK,
+            T.COMMA,
+        ) {
             val element = mark()
             if (!rest()) pattern()
             element.done(E.LIST_PATTERN_ELEMENT)
@@ -177,7 +206,9 @@ abstract class DartPatternParser : DartTypeParser() {
             context.declares && at(T.IDENT) -> variable()
             else -> {
                 val m = mark()
-                within(context.copy(closures = false)) { operand() }
+                within(
+                    context.copy(closures = false),
+                ) { operand() }
                 m.done(E.CONSTANT_PATTERN)
             }
         }

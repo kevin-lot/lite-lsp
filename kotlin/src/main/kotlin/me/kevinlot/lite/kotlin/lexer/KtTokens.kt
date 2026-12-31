@@ -80,7 +80,12 @@ object KtTokens {
     val SEMI = op(";")
     val STAR = op("*")
 
-    val COMMENTS = TokenSet.create(BLOCK_COMMENT, DOC_COMMENT, LINE_COMMENT, SHEBANG)
+    val COMMENTS = TokenSet.create(
+        BLOCK_COMMENT,
+        DOC_COMMENT,
+        LINE_COMMENT,
+        SHEBANG,
+    )
     val KEYWORD_SET = TokenSet.create(*KEYWORDS.values.toTypedArray())
     val MODIFIER_WORDS = MODIFIERS.toSet()
     val SOFT_KEYWORD_SET = TokenSet.create(*SOFT_KEYWORDS.values.toTypedArray())
@@ -113,7 +118,11 @@ object KtTokens {
     )
 
     /** The token of the keyword [word], also of one that is a name for the lexer. */
-    fun kw(word: String): KtTokenType = KEYWORDS[word] ?: SOFT_KEYWORDS.getValue(word)
+    fun kw(word: String): KtTokenType {
+        return KEYWORDS[word] ?: SOFT_KEYWORDS.getValue(word)
+    }
 
-    fun op(text: String): KtTokenType = OPERATORS.getValue(text)
+    fun op(text: String): KtTokenType {
+        return OPERATORS.getValue(text)
+    }
 }

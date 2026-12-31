@@ -11,58 +11,95 @@ import org.junit.runners.JUnit4
 class DartParserTest : DartTestCase() {
     @Test
     fun `alternatives with a guard in a switch`() {
-        assertEmpty(
-            errors("int f(Object o, bool c) => switch (o) { A() || B() when c => 1, 1 || 2 when c => 3, C.a || C.b when c => 4, _ => 2 };"),
-        )
-        assertEmpty(errors("void f(Object o, bool c) { switch (o) { case 1 || 2 when c: break; case C.a || C.b when c && !c: break; } }"))
-        assertEmpty(errors("void f(Object o, bool c) { if (o case 1 || 2 when c) {} }"))
+        assertEmpty(errors(
+            "int f(Object o, bool c) => switch (o) { A() || B() when c => 1, 1 || 2 when c => 3, C.a || C.b when c "
+            + "=> 4, _ => 2 };",
+        ))
+        assertEmpty(errors(
+            "void f(Object o, bool c) { switch (o) { case 1 || 2 when c: break; case C.a || C.b when c && !c: "
+            + "break; } }",
+        ))
+        assertEmpty(errors(
+            "void f(Object o, bool c) { if (o case 1 || 2 when c) {} }",
+        ))
     }
 
     @Test
     fun `cascade from an index`() {
-        assertEmpty(errors("void f(List<A> l) { l..[0].x = 1..[1].y()..[2]![3].z..[4] = 5; }"))
-        assertEmpty(errors("void f(List<A> l) => l..[0].x.add(1)..length;"))
+        assertEmpty(errors(
+            "void f(List<A> l) { l..[0].x = 1..[1].y()..[2]![3].z..[4] = 5; }",
+        ))
+        assertEmpty(errors(
+            "void f(List<A> l) => l..[0].x.add(1)..length;",
+        ))
     }
 
     @Test
     fun `function type as a record field`() {
-        assertEmpty(
-            errors(
-                "final cases = <({String given, (A, B) Function() build})>[]; (A, B) Function(int)? make; typedef P = (int, int)? "
-                + "Function();",
-            ),
-        )
-        assertEmpty(errors("void f((A, B) Function() g, {required (A, B) Function()? h}) { final (a, b) = g(); (a, b) = h!(); }"))
-        assertEmpty(errors("typedef R = (void Function() cb, int n);"))
-        assertEmpty(errors("(int Function(int), String) pair() => throw 0;"))
-        assertEmpty(errors("class A { final ({void Function()? onTap, String label}) x; final (void Function(),) y; A(this.x, this.y); }"))
-        assertEmpty(errors("void f() { (void Function(int) a, int b) r = (g, 1); final (bool Function(), int)? q = null; }"))
-        assertEmpty(errors("final List<({String title, Widget Function(BuildContext) builder})> items = [];"))
-        assertEmpty(
-            errors(
-                "Future<(A, B Function(C)?)> load((int, String Function()) r, {required (A, void Function(B) on)? cb}) async => throw 0;",
-            ),
-        )
-        assertEmpty(
-            errors(
-                "class A { (A Function<T>(T), int) get pair => throw 0; static const (int Function(), {String Function()? name}) z = "
-                + "(f, name: null); }",
-            ),
-        )
-        assertEmpty(
-            errors("typedef F = void Function((int, void Function()) r); void g() { for (final (a, b) in <(int, void Function())>[]) {} }"),
-        )
-        assertEmpty(errors("void g() { final ({VoidCallback? onTap, T Function<T>() make}) r; final (Function, Function()) s; }"))
+        assertEmpty(errors(
+            "final cases = <({String given, (A, B) Function() build})>[]; (A, B) Function(int)? make; typedef P = "
+            + "(int, int)? "
+            + "Function();",
+        ))
+        assertEmpty(errors(
+            "void f((A, B) Function() g, {required (A, B) Function()? h}) { final (a, b) = g(); (a, b) = h!(); }",
+        ))
+        assertEmpty(errors(
+            "typedef R = (void Function() cb, int n);",
+        ))
+        assertEmpty(errors(
+            "(int Function(int), String) pair() => throw 0;",
+        ))
+        assertEmpty(errors(
+            "class A { final ({void Function()? onTap, String label}) x; final (void Function(),) y; A(this.x, "
+            + "this.y); }",
+        ))
+        assertEmpty(errors(
+            "void f() { (void Function(int) a, int b) r = (g, 1); final (bool Function(), int)? q = null; }",
+        ))
+        assertEmpty(errors(
+            "final List<({String title, Widget Function(BuildContext) builder})> items = [];",
+        ))
+        assertEmpty(errors(
+            "Future<(A, B Function(C)?)> load((int, String Function()) r, {required (A, void Function(B) on)? cb}) "
+            + "async => throw 0;",
+        ))
+        assertEmpty(errors(
+            "class A { (A Function<T>(T), int) get pair => throw 0; static const (int Function(), {String "
+            + "Function()? name}) z = "
+            + "(f, name: null); }",
+        ))
+        assertEmpty(errors(
+            "typedef F = void Function((int, void Function()) r); void g() { for (final (a, b) in <(int, void "
+            + "Function())>[]) {} }",
+        ))
+        assertEmpty(errors(
+            "void g() { final ({VoidCallback? onTap, T Function<T>() make}) r; final (Function, Function()) s; }",
+        ))
     }
 
     @Test
     fun `kinds`() {
         val file = myFixture.configureByText(
             "a.dart",
-            "class A { int n = 0; void m(int p) {} A.make(); int get g => 1; }\nenum E { v }\ntypedef T = int;\nvoid f() { var l = 1; }",
+            "class A { int n = 0; void m(int p) {} A.make(); int get g => 1; }\nenum E { v }\ntypedef T = int;\n"
+            + "void f() { var l = 1; }",
         )
         val provider = DartFindUsagesProvider()
-        val kinds = listOf("A", "n", "m", "p", "make", "g", "E", "v", "T", "f", "l").associateWith { provider.getType(named(file, it)) }
+        val kinds = listOf(
+            "A",
+            "n",
+            "m",
+            "p",
+            "make",
+            "g",
+            "E",
+            "v",
+            "T",
+            "f",
+            "l",
+        )
+            .associateWith { provider.getType(named(file, it)) }
         assertEquals(
             mapOf(
                 "A" to "class",
@@ -105,10 +142,13 @@ class DartParserTest : DartTestCase() {
 
     @Test
     fun `record type of a required parameter`() {
-        assertEmpty(errors("void f({required (A, B) pair, required (A, void Function(B) on)? cb, required({int x}) named}) {}"))
-        assertEmpty(
-            errors("class X { X({required (A, B)? cb, required this.x}); void g(void required(int a), {required int Function() h}) {} }"),
-        )
+        assertEmpty(errors(
+            "void f({required (A, B) pair, required (A, void Function(B) on)? cb, required({int x}) named}) {}",
+        ))
+        assertEmpty(errors(
+            "class X { X({required (A, B)? cb, required this.x}); void g(void required(int a), {required int "
+            + "Function() h}) {} }",
+        ))
     }
 
     @Test
@@ -144,20 +184,49 @@ class DartParserTest : DartTestCase() {
 
     @Test
     fun `the code after an error keeps its declarations`() {
-        val file = myFixture.configureByText("a.dart", "class A { int a => ; void b( { } } class C { final x = ; int d; } void e() {}")
+        val file = myFixture.configureByText(
+            "a.dart",
+            "class A { int a => ; void b( { } } class C { final x = ; int d; } void e() {}",
+        )
         val names = PsiTreeUtil
             .findChildrenOfType(file, DartName::class.java)
             .map { it.text }
-        assertTrue("$names", names.containsAll(listOf("A", "a", "b", "C", "x", "d", "e")))
-        val string = myFixture.configureByText("a.dart", "class A { void f() { g('${'$'}{a b }'); } int d = 1; } class E {}")
-        assertEquals(listOf("A", "E"), DartLibraries.topLevel(string as DartFile).keys.toList())
-        val unclosed = myFixture.configureByText("a.dart", "class A { int a = 1; final class B { }")
-        assertEquals(listOf("A", "B"), DartLibraries.topLevel(unclosed as DartFile).keys.toList())
+        assertTrue(
+            "$names",
+            names.containsAll(listOf(
+                "A",
+                "a",
+                "b",
+                "C",
+                "x",
+                "d",
+                "e",
+            )),
+        )
+        val string = myFixture.configureByText(
+            "a.dart",
+            "class A { void f() { g('${'$'}{a b }'); } int d = 1; } class E {}",
+        )
+        assertEquals(
+            listOf("A", "E"),
+            DartLibraries.topLevel(string as DartFile).keys.toList(),
+        )
+        val unclosed = myFixture.configureByText(
+            "a.dart",
+            "class A { int a = 1; final class B { }",
+        )
+        assertEquals(
+            listOf("A", "B"),
+            DartLibraries.topLevel(unclosed as DartFile).keys.toList(),
+        )
     }
 
     private fun errors(code: String): List<String> {
         return PsiTreeUtil
-            .findChildrenOfType(myFixture.configureByText("a.dart", code), PsiErrorElement::class.java)
+            .findChildrenOfType(
+                myFixture.configureByText("a.dart", code),
+                PsiErrorElement::class.java,
+            )
             .map { "${it.errorDescription} at ${it.textOffset}" }
     }
 }

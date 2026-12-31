@@ -10,7 +10,9 @@ value class PackageName(
     }
 
     val isRoot: Boolean
-        get() = value.isEmpty()
+        get() {
+            return value.isEmpty()
+        }
 
     fun asQualifiedName() = QualifiedName(value)
 
@@ -19,5 +21,7 @@ value class PackageName(
         return QualifiedName("$value.$name")
     }
 
-    override fun toString() = value
+    override fun toString(): String {
+        return value
+    }
 }

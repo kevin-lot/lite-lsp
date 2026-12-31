@@ -16,10 +16,20 @@ class MdElementType(
     MdLanguage,
 )
 
-/** Only what navigation and coloring need: headers, fenced code, links, link definitions, code spans, HTML tags, emphasis spans. */
+/**
+ * Only what navigation and coloring need: headers, fenced code, links, link definitions, code spans, HTML tags,
+ * emphasis spans.
+ */
 class MdParser : LiteParser() {
     private companion object {
-        val BLOCK_STARTS = TokenSet.create(T.NEWLINE, T.HEADER_MARKER, T.SETEXT_MARKER, T.FENCE_START, T.LIST_MARKER, T.HR)
+        val BLOCK_STARTS = TokenSet.create(
+            T.NEWLINE,
+            T.HEADER_MARKER,
+            T.SETEXT_MARKER,
+            T.FENCE_START,
+            T.LIST_MARKER,
+            T.HR,
+        )
     }
 
     private var wrapping = true
@@ -80,7 +90,9 @@ class MdParser : LiteParser() {
         }
     }
 
-    private fun lineEnded() = b.eof() || at(T.NEWLINE)
+    private fun lineEnded(): Boolean {
+        return b.eof() || at(T.NEWLINE)
+    }
 
     private fun link() {
         val m = mark()

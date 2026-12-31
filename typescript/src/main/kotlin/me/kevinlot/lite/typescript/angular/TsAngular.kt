@@ -37,7 +37,12 @@ import me.kevinlot.lite.typescript.resolve.TsTy
 import me.kevinlot.lite.typescript.resolve.TsTypes
 
 class AngularInjector : MultiHostInjector {
-    override fun elementsToInjectIn(): List<Class<out PsiElement>> = listOf(AngularFragment::class.java, XmlAttributeValue::class.java)
+    override fun elementsToInjectIn(): List<Class<out PsiElement>> {
+        return listOf(
+            AngularFragment::class.java,
+            XmlAttributeValue::class.java,
+        )
+    }
 
     override fun getLanguagesToInject(
         registrar: MultiHostRegistrar,
@@ -62,23 +67,33 @@ class AngularInjector : MultiHostInjector {
 
 /** An inline template: its fragments as TypeScript, the rest of the string as HTML (found by id). */
 class AngularInlineInjector : MultiHostInjector {
-    override fun elementsToInjectIn(): List<Class<out PsiElement>> = listOf(TsStringLiteral::class.java)
+    override fun elementsToInjectIn(): List<Class<out PsiElement>> {
+        return listOf(TsStringLiteral::class.java)
+    }
 
     override fun getLanguagesToInject(
         registrar: MultiHostRegistrar,
         context: PsiElement,
     ) {
-        val literal = (context as? TsStringLiteral)?.takeIf { it.isValidHost && AngularTemplates.isInline(it) } ?: return
+        val literal = (context as? TsStringLiteral)?.takeIf { it.isValidHost && AngularTemplates.isInline(it) }
+            ?: return
         val content = TextRange(1, literal.textLength - 1).takeIf { !it.isEmpty } ?: return
         val fragments = AngularSyntax.inline(literal.text, content)
         val taken = fragments
-            .map { TextRange(it.pieces.first().range.startOffset, it.pieces.last().range.endOffset) }
+            .map { TextRange(
+                it.pieces.first().range.startOffset,
+                it.pieces.last().range.endOffset,
+            ) }
             .sortedBy { it.startOffset }
         val markup = (listOf(content.startOffset) + taken.map { it.endOffset }).zip(taken.map { it.startOffset } + content.endOffset)
-        val text = markup.joinToString("") { (from, to) -> literal.text.substring(from, to) }
-        val offsets = markup.runningFold(0) { length, (from, to) -> length + to - from }
-        // one HTML file per piece, the other pieces as prefix and suffix: a smart pointer into a fragment is restored in any injected file
-        // spanning it
+        val text = markup.joinToString(
+            "",
+        ) { (from, to) -> literal.text.substring(from, to) }
+        val offsets = markup.runningFold(
+            0,
+        ) { length, (from, to) -> length + to - from }
+        // one HTML file per piece, the other pieces as prefix and suffix: a smart pointer into a fragment is restored
+        // in any injected file spanning it
         Language
             .findLanguageByID("HTML")
             ?.let { html ->
@@ -88,7 +103,11 @@ class AngularInlineInjector : MultiHostInjector {
                     val piece = TextRange(first, last).takeIf { first < last } ?: return@forEachIndexed
                     val start = offsets[index] + first - from
                     EmbeddedCode
-                        .of(piece, prefix = text.substring(0, start), suffix = text.substring(start + piece.length))
+                        .of(
+                            piece,
+                            prefix = text.substring(0, start),
+                            suffix = text.substring(start + piece.length),
+                        )
                         .inject(registrar, html, literal)
                 }
             }
@@ -101,7 +120,9 @@ class AngularScope : TsInjectionScope {
         name: String,
         place: PsiElement,
         host: PsiElement,
-    ): List<PsiElement>? = AngularTemplates.lookup(name, place, host)
+    ): List<PsiElement>? {
+        return AngularTemplates.lookup(name, place, host)
+    }
 }
 
 object AngularTemplates {
@@ -112,12 +133,17 @@ object AngularTemplates {
     /** [literal] is the `template` of a `@Component({ … })`. */
     fun isInline(literal: TsStringLiteral): Boolean {
         if ((literal.parent as? TsNamedDecl)?.takeIf { it.type == E.PROPERTY_ASSIGNMENT }?.name != "template") return false
-        return PsiTreeUtil.findFirstParent(literal) { it.node?.elementType == E.DECORATOR }?.text?.startsWith("@Component") == true
+        return PsiTreeUtil
+            .findFirstParent(
+                literal,
+            ) { it.node?.elementType == E.DECORATOR }
+            ?.text
+            ?.startsWith("@Component") == true
     }
 
     /**
-     * [name] at [place], in a fragment of [host]: the nearest template variable declared before it, else a member of the component, else a
-     * pipe.
+     * [name] at [place], in a fragment of [host]: the nearest template variable declared before it, else a member of
+     * the component, else a pipe.
      */
     fun lookup(
         name: String,
@@ -136,16 +162,20 @@ object AngularTemplates {
     }
 
     /**
-     * The component class of [template]: the one its decorator is on, or the one whose `templateUrl` names the file, in a TypeScript file
-     * of the same folder.
+     * The component class of [template]: the one its decorator is on, or the one whose `templateUrl` names the file, in
+     * a TypeScript file of the same folder.
      */
     private fun component(template: PsiElement): TsClass? {
         return CachedValuesManager.getCachedValue(
             template,
             COMPONENT,
         ) {
-            val found = (template as? PsiFile)?.let(::findComponent) ?: PsiTreeUtil.getParentOfType(template, TsClass::class.java)
-            CachedValueProvider.Result.create(found, PsiModificationTracker.MODIFICATION_COUNT)
+            val found = (template as? PsiFile)?.let(::findComponent)
+                ?: PsiTreeUtil.getParentOfType(template, TsClass::class.java)
+            CachedValueProvider.Result.create(
+                found,
+                PsiModificationTracker.MODIFICATION_COUNT,
+            )
         }
     }
 
@@ -165,7 +195,8 @@ object AngularTemplates {
             ?.files
             .orEmpty()
             .filterIsInstance<TsFile>()
-        val source = sources.firstOrNull { it.text.contains("templateUrl") && it.text.contains(file.name) } ?: return null
+        val source = sources.firstOrNull { it.text.contains("templateUrl") && it.text.contains(file.name) }
+            ?: return null
         val named = source
             .text
             .indexOf(file.name)
@@ -225,8 +256,8 @@ object AngularTemplates {
     }
 
     /**
-     * `@for` items, `@let`, `as` aliases (declarations of the fragments) and the attributes naming one (`#ref`, `let-x`), by name, in the
-     * order of the template.
+     * `@for` items, `@let`, `as` aliases (declarations of the fragments) and the attributes naming one (`#ref`,
+     * `let-x`), by name, in the order of the template.
      */
     private fun variables(template: PsiElement): Map<String, List<PsiElement>> {
         return CachedValuesManager.getCachedValue(
@@ -244,9 +275,14 @@ object AngularTemplates {
                     tree,
                 ) { element ->
                     if (element is XmlAttribute) found += declared(element).map { Variable(it, element) }
-                    if (injected && element is TsNamedDecl && element.type == E.VARIABLE) element.name?.let { found += Variable(it, element) }
+                    if (injected && element is TsNamedDecl && element.type == E.VARIABLE) element.name?.let { found += Variable(
+                        it,
+                        element,
+                    ) }
                     if (!injected && element is PsiLanguageInjectionHost) {
-                        manager.enumerate(element) { fragment, _ -> collect(fragment, true) }
+                        manager.enumerate(
+                            element,
+                        ) { fragment, _ -> collect(fragment, true) }
                     }
                     true
                 }

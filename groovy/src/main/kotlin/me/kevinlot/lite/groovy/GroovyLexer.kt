@@ -7,9 +7,16 @@ import me.kevinlot.lite.core.LiteInterpolationLexer
 import me.kevinlot.lite.core.StringDelimiter
 import me.kevinlot.lite.groovy.GroovyTokens as T
 
-/** Groovy lexer, after the language documentation. `/` divides after a value, and opens a string at the other places. */
+/**
+ * Groovy lexer, after the language documentation. `/` divides after a value, and opens a string at the other places.
+ */
 class GroovyLexer : LiteInterpolationLexer(
-    InterpolationTokens(T.GSTRING_BEGIN, T.DOLLAR, T.GSTRING_END, T.GSTRING_TEXT),
+    InterpolationTokens(
+        T.GSTRING_BEGIN,
+        T.DOLLAR,
+        T.GSTRING_END,
+        T.GSTRING_TEXT,
+    ),
 ) {
     private companion object {
         val LINE = StringDelimiter("\"", multiline = false)
@@ -29,14 +36,28 @@ class GroovyLexer : LiteInterpolationLexer(
         )
         val VALUE_ENDS = TokenSet.orSet(
             TokenSet.andNot(T.KEYWORD_SET, BEFORE_VALUE),
-            TokenSet.create(T.GSTRING_END, T.IDENT, T.NUMBER, T.RBRACE, T.RBRACK, T.RPAREN, T.STRING, T.op("++"), T.op("--")),
+            TokenSet.create(
+                T.GSTRING_END,
+                T.IDENT,
+                T.NUMBER,
+                T.RBRACE,
+                T.RBRACK,
+                T.RPAREN,
+                T.STRING,
+                T.op("++"),
+                T.op("--"),
+            ),
         )
 
         val NEGATED = listOf("in", "instanceof")
 
-        fun isNamePart(c: Char) = c.isLetterOrDigit() || c == '_' || c == '$'
+        fun isNamePart(c: Char): Boolean {
+            return c.isLetterOrDigit() || c == '_' || c == '$'
+        }
 
-        fun isNameStart(c: Char) = c.isLetter() || c == '_' || c == '$'
+        fun isNameStart(c: Char): Boolean {
+            return c.isLetter() || c == '_' || c == '$'
+        }
     }
 
     /** The last token before the position on this line. A string counts from its start. */
@@ -44,7 +65,9 @@ class GroovyLexer : LiteInterpolationLexer(
 
     /** A `/` that divides needs the token before it: the editor cannot start again there. */
     private val divides: Boolean
-        get() = last.let { it != null && it in VALUE_ENDS }
+        get() {
+            return last.let { it != null && it in VALUE_ENDS }
+        }
 
     override fun code(): IElementType? {
         val token = trivia() ?: significant() ?: return null
@@ -73,7 +96,9 @@ class GroovyLexer : LiteInterpolationLexer(
         last = null
     }
 
-    override fun stateHere(): Int = if (divides) 1 else super.stateHere()
+    override fun stateHere(): Int {
+        return if (divides) 1 else super.stateHere()
+    }
 
     override fun textStep(
         delimiter: StringDelimiter,

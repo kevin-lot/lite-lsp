@@ -106,7 +106,10 @@ class RsSecurityTest : BasePlatformTestCase() {
     @Test
     fun `a long chain of aliases does not overflow the stack`() {
         val aliases = (0..<3_000).joinToString(" ") { "type A$it = A${it + 1};" }
-        val file = myFixture.configureByText("a.rs", "$aliases fn f(a: A0) { a.b(); }")
+        val file = myFixture.configureByText(
+            "a.rs",
+            "$aliases fn f(a: A0) { a.b(); }",
+        )
         assertNotEmpty(LiteCorpus.targets("a.rs", file))
     }
 
@@ -117,9 +120,9 @@ class RsSecurityTest : BasePlatformTestCase() {
         val root = createTempDirectory("lite").toFile()
         val logged = Collections.synchronizedList(mutableListOf<String>())
         val handler = object : Handler() {
-            override fun close() = Unit
+            override fun close() {}
 
-            override fun flush() = Unit
+            override fun flush() {}
 
             override fun publish(record: LogRecord) {
                 logged.add(record.message)
@@ -136,11 +139,23 @@ class RsSecurityTest : BasePlatformTestCase() {
             File(root, "src/lib.rs")
                 .apply { parentFile.mkdirs() }
                 .writeText("")
-            val run = methodOf(CargoProjects::class.java, "runCargoMetadata")
-            run.invoke(CargoProjects.getInstance(project), root.path)
-            assertTrue("cargo failed without a log line", logged.any { "cargo metadata" in it })
+            val run = methodOf(
+                CargoProjects::class.java,
+                "runCargoMetadata",
+            )
+            run.invoke(
+                CargoProjects.getInstance(project),
+                root.path,
+            )
+            assertTrue(
+                "cargo failed without a log line",
+                logged.any { "cargo metadata" in it },
+            )
             assertEmpty(logged.filter { FAKE_TOKEN in it })
-            assertTrue("the address is not kept", logged.any { "https://***@127.0.0.1:9/x.git" in it })
+            assertTrue(
+                "the address is not kept",
+                logged.any { "https://***@127.0.0.1:9/x.git" in it },
+            )
         } finally {
             log.removeHandler(handler)
             root.deleteRecursively()
@@ -155,7 +170,8 @@ class RsSecurityTest : BasePlatformTestCase() {
             "struct S; impl Deref for S { type Target = S; } fn f(a: S) { a.b(); }",
             "struct S; impl Iterator for S { type Item = Self::Item; } fn f(a: S) { for b in a { b.c(); } }",
             "struct S; impl T for S { type A = Self::B; type B = Self::A; fn f(a: Self::A) { a.b(); } }",
-            "struct S; trait T { type Item; } impl T for S { type Item = Self::Item; fn f(a: Self::Item) { a.b(); } }",
+            "struct S; trait T { type Item; } impl T for S { type Item = Self::Item; fn f(a: Self::Item) { a.b(); } "
+            + "}",
             "trait A: B {} trait B: A {} fn f<T: A>(a: T) { a.b(); }",
             "type A = A; fn f(a: A) { a.b(); }",
             "type A<T> = A<A<T>>; fn f(a: A<u8>) { a.b(); }",
@@ -168,17 +184,27 @@ class RsSecurityTest : BasePlatformTestCase() {
 
     @Test
     fun `aliases that name the next one two times do not double the work`() {
-        val aliases = (0..<40).joinToString(" ") { "type A$it = (A${it + 1}, A${it + 1});" }
-        val file = myFixture.configureByText("a.rs", "$aliases fn f(a: A0) { a.b(); }")
+        val aliases = (0..<40).joinToString(
+            " ",
+        ) { "type A$it = (A${it + 1}, A${it + 1});" }
+        val file = myFixture.configureByText(
+            "a.rs",
+            "$aliases fn f(a: A0) { a.b(); }",
+        )
         assertNotEmpty(LiteCorpus.targets("a.rs", file))
     }
 
     @Test
     fun `aliases that use their parameter two times do not double the type`() {
         for (argument in listOf("P<T, T>", "(T, T)", "&(T, [T; 1])")) {
-            val aliases = (0..<60).joinToString(" ") { "type A$it<T> = A${it + 1}<$argument>;" }
+            val aliases = (0..<60).joinToString(
+                " ",
+            ) { "type A$it<T> = A${it + 1}<$argument>;" }
             val types = "struct P<A, B>(A, B); struct S<T>(T); $aliases type A60<T> = T;"
-            val file = myFixture.configureByText("a.rs", "$types impl S<A0<u8>> { fn b(&self) {} } fn f(a: S<A0<u8>>) { a.b(); }")
+            val file = myFixture.configureByText(
+                "a.rs",
+                "$types impl S<A0<u8>> { fn b(&self) {} } fn f(a: S<A0<u8>>) { a.b(); }",
+            )
             assertNotEmpty(LiteCorpus.targets("a.rs", file))
         }
     }
@@ -187,7 +213,10 @@ class RsSecurityTest : BasePlatformTestCase() {
     fun `brackets that are not closed parse in linear time`() {
         OPENINGS.forEach { open ->
             LinearTime(8_000, from = 2_000) { open.repeat(it) }.check(::parseTime)
-            LinearTime(8_000, from = 2_000) { "fn f() { " + open.repeat(it) }.check(::parseTime)
+            LinearTime(
+                8_000,
+                from = 2_000,
+            ) { "fn f() { " + open.repeat(it) }.check(::parseTime)
         }
     }
 
@@ -195,53 +224,91 @@ class RsSecurityTest : BasePlatformTestCase() {
     fun `deep code does not overflow the stack`() {
         OPENINGS.forEach { open ->
             val code = "fn f() { " + open.repeat(5_000)
-            assertEquals(open, code.length, myFixture.configureByText("a.rs", code).textLength)
+            assertEquals(
+                open,
+                code.length,
+                myFixture.configureByText("a.rs", code).textLength,
+            )
         }
     }
 
     @Test
     fun `deep names of assembly arguments do not overflow the stack`() {
         val code = "fn f() { asm!(" + "a = ".repeat(50_000) + "1) }"
-        assertEquals(code.length, myFixture.configureByText("a.rs", code).textLength)
+        assertEquals(
+            code.length,
+            myFixture.configureByText("a.rs", code).textLength,
+        )
     }
 
     @Test
     fun `long chains parse in linear time`() {
         listOf(" + a", ".a", "(b)", "[c]", "?").forEach { link ->
-            LinearTime(32_000, from = 2_000) { "fn f() { a" + link.repeat(it) }.check(::parseTime)
+            LinearTime(
+                32_000,
+                from = 2_000,
+            ) { "fn f() { a" + link.repeat(it) }.check(::parseTime)
         }
     }
 
     @Test
     fun `long lists parse in linear time`() {
         LISTS.forEach { item ->
-            LinearTime(8_000, from = 2_000) { "fn f() { g(" + item.repeat(it) }.check(::parseTime)
-            LinearTime(8_000, from = 2_000) { "fn f() { " + item.repeat(it) }.check(::parseTime)
+            LinearTime(
+                8_000,
+                from = 2_000,
+            ) { "fn f() { g(" + item.repeat(it) }.check(::parseTime)
+            LinearTime(
+                8_000,
+                from = 2_000,
+            ) { "fn f() { " + item.repeat(it) }.check(::parseTime)
             LinearTime(8_000, from = 2_000) { item.repeat(it) }.check(::parseTime)
         }
     }
 
     @Test
     fun `nested macros and brackets that are closed parse in linear time`() {
-        listOf("(" to ")", "[" to "]", "{ " to " }", "vec![" to "]", "a!(" to ")", "#[a(" to ")] b").forEach { (open, close) ->
-            LinearTime(8_000, from = 2_000) { "fn f() { " + open.repeat(it) + close.repeat(it) + " }" }.check(::parseTime)
+        listOf(
+            "(" to ")",
+            "[" to "]",
+            "{ " to " }",
+            "vec![" to "]",
+            "a!(" to ")",
+            "#[a(" to ")] b",
+        ).forEach { (open, close) ->
+            LinearTime(
+                8_000,
+                from = 2_000,
+            ) { "fn f() { " + open.repeat(it) + close.repeat(it) + " }" }
+                .check(::parseTime)
         }
     }
 
     /** Each macro is read as expressions, then again as tokens. */
     @Test
     fun `nested macros with a syntax of their own parse in linear time`() {
-        LinearTime(8_000, from = 2_000) { "fn f() { " + "a!(".repeat(it) + " => )".repeat(it) + " }" }.check(::parseTime)
-        LinearTime(8_000, from = 2_000) { "fn f() { " + "a!(b, => c); ".repeat(it) + " }" }.check(::parseTime)
+        LinearTime(
+            8_000,
+            from = 2_000,
+        ) { "fn f() { " + "a!(".repeat(it) + " => )".repeat(it) + " }" }
+            .check(::parseTime)
+        LinearTime(
+            8_000,
+            from = 2_000,
+        ) { "fn f() { " + "a!(b, => c); ".repeat(it) + " }" }.check(::parseTime)
     }
 
     /** In an untrusted project, the `rustc` that `.cargo/config.toml` names must not run. */
     @Test
-    fun `the rustc of the project's cargo config does not run`() = checkConfigDoesNotRun("rustc")
+    fun `the rustc of the project's cargo config does not run`() {
+        checkConfigDoesNotRun("rustc")
+    }
 
     /** The same for `rustc-wrapper`. */
     @Test
-    fun `the rustc wrapper of the project's cargo config does not run`() = checkConfigDoesNotRun("rustc-wrapper")
+    fun `the rustc wrapper of the project's cargo config does not run`() {
+        checkConfigDoesNotRun("rustc-wrapper")
+    }
 
     /** Loads the crate of a project that the user did not trust, with [key] of its cargo config set to a script. */
     private fun checkConfigDoesNotRun(key: String) {
@@ -264,7 +331,10 @@ class RsSecurityTest : BasePlatformTestCase() {
                 .apply { parentFile.mkdirs() }
                 .writeText("[build]\n$key = \"${tool.path}\"\n")
             val cargo = CargoProjects.getInstance(project)
-            loadNow(cargo, EnvironmentKey(File(root, "Cargo.toml").path))
+            loadNow(
+                cargo,
+                EnvironmentKey(File(root, "Cargo.toml").path),
+            )
             assertFalse("the project's $key ran", marker.isFile)
         } finally {
             TrustedProjects.setProjectTrusted(project, true)
@@ -273,7 +343,9 @@ class RsSecurityTest : BasePlatformTestCase() {
         }
     }
 
-    private fun parseTime(code: String): Long = parseTime(project, RsLanguage, "a.rs", code)
+    private fun parseTime(code: String): Long {
+        return parseTime(project, RsLanguage, "a.rs", code)
+    }
 
     /** Gives back the [value] that the system property [key] had before the test (null: none). */
     private fun restore(

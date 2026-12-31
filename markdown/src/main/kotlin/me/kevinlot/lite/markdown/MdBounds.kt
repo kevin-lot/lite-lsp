@@ -13,19 +13,24 @@ internal class MdBounded(
 )
 
 /**
- * The limits of the preview; the editor keeps the full text. Swing lays out a block in quadratic time, on the UI thread. The parser also
- * calls itself for each level of lists and quotes.
+ * The limits of the preview; the editor keeps the full text. Swing lays out a block in quadratic time, on the UI
+ * thread. The parser also calls itself for each level of lists and quotes.
  */
 internal object MdBounds {
     const val CUT = " …"
 
-    /** The characters of a line or a paragraph: 20 000 links (140 KB) took 5 s of layout, 1 400 links (10 KB) less than 0.3 s. */
+    /**
+     * The characters of a line or a paragraph: 20 000 links (140 KB) took 5 s of layout, 1 400 links (10 KB) less than
+     * 0.3 s.
+     */
     const val MAX_BLOCK = 10_000
 
     /** The characters of quote markers, list markers and indentation at the start of a line: about 100 levels. */
     const val MAX_PREFIX = 200
 
-    /** [text] with each line and each paragraph cut at [MAX_BLOCK] characters and each prefix at [MAX_PREFIX], parsed. */
+    /**
+     * [text] with each line and each paragraph cut at [MAX_BLOCK] characters and each prefix at [MAX_PREFIX], parsed.
+     */
     fun parse(
         text: String,
         flavour: MarkdownFlavourDescriptor,
@@ -39,7 +44,10 @@ internal object MdBounds {
         val cut = StringBuilder(lines.length)
         var from = 0
         for (paragraph in long) {
-            val paragraphText = lines.substring(paragraph.startOffset, paragraph.endOffset)
+            val paragraphText = lines.substring(
+                paragraph.startOffset,
+                paragraph.endOffset,
+            )
             val shortened = cut(paragraphText)
             cut
                 .append(lines, from, paragraph.startOffset)
@@ -98,7 +106,10 @@ internal object MdBounds {
         return found.sortedBy { it.startOffset }
     }
 
-    /** The length of the spaces, tabs, `>` and list markers (`-`, `*`, `+`, `1.`, `1)` before a space) that start [line]. */
+    /**
+     * The length of the spaces, tabs, `>` and list markers (`-`, `*`, `+`, `1.`, `1)` before a space) that start
+     * [line].
+     */
     private fun prefixLength(line: String): Int {
         var i = 0
         while (i < line.length) {
@@ -112,5 +123,11 @@ internal object MdBounds {
     private fun tree(
         text: CharSequence,
         flavour: MarkdownFlavourDescriptor,
-    ): ASTNode = MarkdownParser(flavour, true, CancellationToken.NonCancellable).buildMarkdownTreeFromString(text)
+    ): ASTNode {
+        return MarkdownParser(
+            flavour,
+            true,
+            CancellationToken.NonCancellable,
+        ).buildMarkdownTreeFromString(text)
+    }
 }

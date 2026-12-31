@@ -34,7 +34,9 @@ abstract class GroovyTestCase : BasePlatformTestCase() {
     protected fun lex(text: String): String {
         return tokens(text)
             .filter { it.type != TokenType.WHITE_SPACE }
-            .joinToString(" ") { (type, token) -> category(type)?.let { "$it<$token>" } ?: token }
+            .joinToString(
+                " ",
+            ) { (type, token) -> category(type)?.let { "$it<$token>" } ?: token }
     }
 
     protected fun one(code: String) = check(TestFile("main.groovy", code))

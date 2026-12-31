@@ -26,9 +26,15 @@ object RsFileType : LiteFileType(
 object RsLanguage : Language(
     "LiteRust",
 ) {
-    override fun getDisplayName(): String = "Rust"
+    override fun getDisplayName(): String {
+        return "Rust"
+    }
 
-    override fun isCaseSensitive(): Boolean = true
+    override fun isCaseSensitive(): Boolean {
+        return true
+    }
 
-    private fun readResolve(): Any = RsLanguage
+    private fun readResolve(): Any {
+        return RsLanguage
+    }
 }

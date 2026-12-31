@@ -17,19 +17,31 @@ class TsFile(
         private val NO_JSX = setOf("ts", "mts", "cts")
 
         /** JSX everywhere but in `.ts` files (where `<T>x` is a type assertion). */
-        fun hasJsx(name: String?) = name == null || name.substringAfterLast('.') !in NO_JSX
+        fun hasJsx(name: String?): Boolean {
+            return name == null || name.substringAfterLast('.') !in NO_JSX
+        }
 
-        fun isDeclaration(name: String) = name.endsWith(".d.ts") || name.endsWith(".d.mts") || name.endsWith(".d.cts")
+        fun isDeclaration(name: String): Boolean {
+            return name.endsWith(".d.ts") || name.endsWith(".d.mts") || name.endsWith(".d.cts")
+        }
 
-        fun isJavaScript(name: String) = name.substringAfterLast('.') in JS
+        fun isJavaScript(name: String): Boolean {
+            return name.substringAfterLast('.') in JS
+        }
     }
 
     val isDeclarationFile: Boolean
-        get() = isDeclaration(name)
+        get() {
+            return isDeclaration(name)
+        }
 
-    override fun getFileType(): FileType = if (isJavaScript(name)) JsFileType else TsFileType
+    override fun getFileType(): FileType {
+        return if (isJavaScript(name)) JsFileType else TsFileType
+    }
 
-    override fun toString(): String = "TypeScript file"
+    override fun toString(): String {
+        return "TypeScript file"
+    }
 }
 
 object JsFileType : LiteFileType(
@@ -52,13 +64,17 @@ object TsFileType : LiteFileType(
 )
 
 /**
- * One language for TypeScript and JavaScript (TypeScript is a superset: one parser, one resolver). Distinct id from the official plugin
- * ("TypeScript", "JavaScript") so both can coexist on disk.
+ * One language for TypeScript and JavaScript (TypeScript is a superset: one parser, one resolver). Distinct id from the
+ * official plugin ("TypeScript", "JavaScript") so both can coexist on disk.
  */
 object TsLanguage : Language(
     "LiteTypeScript",
 ) {
-    override fun getDisplayName(): String = "TypeScript/JavaScript"
+    override fun getDisplayName(): String {
+        return "TypeScript/JavaScript"
+    }
 
-    private fun readResolve(): Any = TsLanguage
+    private fun readResolve(): Any {
+        return TsLanguage
+    }
 }

@@ -31,8 +31,8 @@ import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.range
 
 /**
- * Rego: a name → its rule variable, else its import, else the package rule; `data.a.b.rule` → the rule in package `a.b`. Statements are
- * told apart by their first column, as `opa fmt` writes them.
+ * Rego: a name → its rule variable, else its import, else the package rule; `data.a.b.rule` → the rule in package
+ * `a.b`. Statements are told apart by their first column, as `opa fmt` writes them.
  */
 object Rego : Format(
     FormatId("Rego"),
@@ -67,7 +67,11 @@ object Rego : Format(
     private val CHAIN = Regex("""(?<![\w.])$NAME(?:\.$NAME)*+""")
     private val DEAD_TEXT = Regex("""${R.DQ}|`[^`]*`?|#[^\n]*""")
     private val FIRST_COLUMN = Regex("""(?m)^(?:default[ \t]+)?($NAME)""")
-    private val HEAD_NAMES = listOf(Regex("""^\(([^)]*)\)"""), Regex("""^\[([^\]]*)]"""), Regex("""^[^\n{]*?\bcontains[ \t]+($NAME)"""))
+    private val HEAD_NAMES = listOf(
+        Regex("""^\(([^)]*)\)"""),
+        Regex("""^\[([^\]]*)]"""),
+        Regex("""^[^\n{]*?\bcontains[ \t]+($NAME)"""),
+    )
 
     // possessive: a repeated group takes one stack frame per turn, and a long line overflowed the stack
     private val IMPORT = Regex("""(?m)^import[ \t]+data\.($NAME(?:\.$NAME)*+)(?:[ \t]+as[ \t]+($NAME))?""")
@@ -88,9 +92,18 @@ object Rego : Format(
         Rule(R.HASH, Cat.COMMENT),
         Rule(R.DQ, Cat.STRING),
         Rule("""`[^`]*`?""", Cat.STRING),
-        Rule("""(?<![\w.])(?:${KEYWORDS.joinToString("|")})(?!\w)""", Cat.KEYWORD),
-        Rule("""(?<![\w.])(?:false|null|true)(?!\w)""", Cat.CONSTANT),
-        Rule("""(?<![\w.])(?:data|input)(?!\w)""", Cat.META),
+        Rule(
+            """(?<![\w.])(?:${KEYWORDS.joinToString("|")})(?!\w)""",
+            Cat.KEYWORD,
+        ),
+        Rule(
+            """(?<![\w.])(?:false|null|true)(?!\w)""",
+            Cat.CONSTANT,
+        ),
+        Rule(
+            """(?<![\w.])(?:data|input)(?!\w)""",
+            Cat.META,
+        ),
         Rule("""(?<![^\n])$NAME""", Cat.DECL),
         Rule("""$NAME(?=\()""", Cat.FUNCTION),
         Rule(R.NUMBER, Cat.NUMBER),
@@ -122,9 +135,16 @@ object Rego : Format(
                 .mapNotNull { it.groups[1] }
                 .toList()
             val statements = firstColumn.mapIndexedNotNull { index, name ->
-                Statement(name, firstColumn.getOrNull(index + 1)?.range?.first ?: text.length).takeIf { name.value !in KEYWORDS }
+                Statement(
+                    name,
+                    firstColumn.getOrNull(index + 1)?.range?.first ?: text.length,
+                )
+                    .takeIf { name.value !in KEYWORDS }
             }
-            val definitions = statements.map { Decl(range(0, it.name.range), LinkKey("rule:$pkg.${it.name.value}")) }
+            val definitions = statements.map { Decl(
+                range(0, it.name.range),
+                LinkKey("rule:$pkg.${it.name.value}"),
+            ) }
             val firstDefinitions = definitions
                 .distinctBy { it.key }
                 .toSet()
@@ -134,7 +154,10 @@ object Rego : Format(
                 .toSet()
             val locals = statements.associateWith { locals(it, text, dead, ruleNames) }
             val writes = locals
-                .flatMap { (statement, names) -> names.map { (range, name) -> Decl(range, LinkKey("local:$name@${statement.start}")) } }
+                .flatMap { (statement, names) -> names.map { (range, name) -> Decl(
+                    range,
+                    LinkKey("local:$name@${statement.start}"),
+                ) } }
                 .sortedBy { it.range.startOffset }
             val firstWrites = writes
                 .distinctBy { it.key }
@@ -151,12 +174,22 @@ object Rego : Format(
                 CHAIN
                     .findAll(text.subSequence(statement.start, statement.end))
                     .filter { statement.start + it.range.first !in dead }
-                    .flatMap { chain -> uses(chain, statement, pkg, aliases, declared, taken) }
+                    .flatMap { chain -> uses(
+                        chain,
+                        statement,
+                        pkg,
+                        aliases,
+                        declared,
+                        taken,
+                    ) }
             }
             return Links(
                 decls = (
                     packages.takeLast(1)
-                    + imports.map { Decl(alias(it).range, LinkKey("import:${alias(it).text}")) }
+                    + imports.map { Decl(
+                        alias(it).range,
+                        LinkKey("import:${alias(it).text}"),
+                    ) }
                     + firstDefinitions
                     + firstWrites
                 ),
@@ -197,10 +230,14 @@ object Rego : Format(
                 .orEmpty()
         }
 
-        override fun scope(file: PsiFile): List<PsiFile> = listOf(file)
+        override fun scope(file: PsiFile): List<PsiFile> {
+            return listOf(file)
+        }
     }
 
-    fun packageOf(text: CharSequence): PackageName = PackageName(PACKAGE.find(text)?.groupValues?.get(1).orEmpty())
+    fun packageOf(text: CharSequence): PackageName {
+        return PackageName(PACKAGE.find(text)?.groupValues?.get(1).orEmpty())
+    }
 
     /** The name an import binds: its `as` name, else the last segment of its path. */
     private fun alias(import: MatchResult): TextSpan {
@@ -211,7 +248,13 @@ object Rego : Format(
         val last = path
             .value
             .substringAfterLast('.')
-        return TextSpan(TextRange(path.range.last + 1 - last.length, path.range.last + 1), last)
+        return TextSpan(
+            TextRange(
+                path.range.last + 1 - last.length,
+                path.range.last + 1,
+            ),
+            last,
+        )
     }
 
     /** `a.b.rule`: the rule of package `a.b`, else the `package a.b.rule` lines. */
@@ -220,7 +263,11 @@ object Rego : Format(
         path: String,
     ): List<PsiElement> {
         val pkg = path.substringBeforeLast('.', "")
-        return rule(file, LinkKey("rule:$pkg.${path.substringAfterLast('.')}")).ifEmpty { packageLines(file, PackageName(path)) }
+        return rule(
+            file,
+            LinkKey("rule:$pkg.${path.substringAfterLast('.')}"),
+        )
+            .ifEmpty { packageLines(file, PackageName(path)) }
     }
 
     /** The variables of a statement: its arguments and keys, then every `x :=`, `some x` and `every x`. */
@@ -245,7 +292,10 @@ object Rego : Format(
                     .filter { it.value !in RESERVED && !it.value.first().isDigit() }
                     .map { name ->
                         val start = statement.bodyStart + group.range.first + name.range.first
-                        TextSpan(TextRange(start, start + name.value.length), name.value)
+                        TextSpan(
+                            TextRange(start, start + name.value.length),
+                            name.value,
+                        )
                     }
             }
             .filter { (range, _) -> range.startOffset !in dead }
@@ -255,7 +305,17 @@ object Rego : Format(
     private fun packageLines(
         file: PsiFile,
         pkg: PackageName,
-    ): List<PsiElement> = Fmt.declarations(RegoPackages.files(file.project, pkg, pkg.asQualifiedName().name), Rego, LinkKey("pkg:$pkg"))
+    ): List<PsiElement> {
+        return Fmt.declarations(
+            RegoPackages.files(
+                file.project,
+                pkg,
+                pkg.asQualifiedName().name,
+            ),
+            Rego,
+            LinkKey("pkg:$pkg"),
+        )
+    }
 
     private fun rule(
         file: PsiFile,
@@ -263,8 +323,16 @@ object Rego : Format(
     ): List<PsiElement> {
         val qualified = QualifiedName(key.name)
         val pkg = qualified.owner
-        val own = Fmt.declarations(listOf(file).filter { packageOf(it.text) == pkg }, Rego, key)
-        return own.ifEmpty { Fmt.declarations(RegoPackages.files(file.project, pkg, qualified.name), Rego, key) }
+        val own = Fmt.declarations(
+            listOf(file).filter { packageOf(it.text) == pkg },
+            Rego,
+            key,
+        )
+        return own.ifEmpty { Fmt.declarations(
+            RegoPackages.files(file.project, pkg, qualified.name),
+            Rego,
+            key,
+        ) }
     }
 
     /** Each segment of a dotted path, with the key of the path up to it. */
@@ -282,7 +350,10 @@ object Rego : Format(
             .map { index ->
                 val start = base + path.range.first + names[index].range.first
                 val key = (listOf(parent).filter { it.isNotEmpty() } + names.take(index + 1).map { it.value }).joinToString(".")
-                Decl(TextRange(start, start + names[index].value.length), LinkKey(prefix + key))
+                Decl(
+                    TextRange(start, start + names[index].value.length),
+                    LinkKey(prefix + key),
+                )
             }
     }
 
@@ -302,15 +373,29 @@ object Rego : Format(
         val rest = chain
             .groups[0]
             ?.takeIf { '.' in chain.value }
-            ?.let { MatchPath(it.value.substringAfter('.'), offset + head.length + 1) }
+            ?.let { MatchPath(
+                it.value.substringAfter('.'),
+                offset + head.length + 1,
+            ) }
         val imported = aliases[head]
         return when {
             head == "data" -> rest?.segments("").orEmpty()
             head in RESERVED -> emptyList()
-            head in declared -> listOf(Ref(headRange, listOf(LinkKey("local:$head@${statement.start}")))).filter { offset !in taken }
-            imported != null -> listOf(Ref(headRange, listOf(LinkKey("import:$head")))) + rest?.segments(imported).orEmpty()
+            head in declared -> listOf(Ref(
+                headRange,
+                listOf(LinkKey(
+                    "local:$head@${statement.start}",
+                )),
+            )).filter { offset !in taken }
+            imported != null -> listOf(Ref(
+                headRange,
+                listOf(LinkKey("import:$head")),
+            )) + rest?.segments(imported).orEmpty()
             offset in taken -> emptyList()
-            else -> listOf(Ref(headRange, listOf(LinkKey("rule:$pkg.$head"))))
+            else -> listOf(Ref(
+                headRange,
+                listOf(LinkKey("rule:$pkg.$head")),
+            ))
         }
     }
 
@@ -328,7 +413,10 @@ object Rego : Format(
                 .map { index ->
                     val start = base + names[index].range.first
                     val key = (listOf(parent).filter { it.isNotEmpty() } + names.take(index + 1).map { it.value }).joinToString(".")
-                    Ref(TextRange(start, start + names[index].value.length), listOf(LinkKey("data:$key")))
+                    Ref(
+                        TextRange(start, start + names[index].value.length),
+                        listOf(LinkKey("data:$key")),
+                    )
                 }
         }
     }
@@ -339,10 +427,14 @@ object Rego : Format(
         val end: Int,
     ) {
         val bodyStart: Int
-            get() = name.range.last + 1
+            get() {
+                return name.range.last + 1
+            }
 
         val start: Int
-            get() = name.range.first
+            get() {
+                return name.range.first
+            }
     }
 }
 

@@ -45,7 +45,11 @@ object GroovyFileType : LiteFileType(
 object GroovyLanguage : Language(
     "LiteGroovy",
 ) {
-    override fun getDisplayName(): String = "Groovy"
+    override fun getDisplayName(): String {
+        return "Groovy"
+    }
 
-    private fun readResolve(): Any = GroovyLanguage
+    private fun readResolve(): Any {
+        return GroovyLanguage
+    }
 }

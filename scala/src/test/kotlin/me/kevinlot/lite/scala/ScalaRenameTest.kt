@@ -23,10 +23,31 @@ class ScalaRenameTest : ScalaTestCase() {
         )
         val declarations = PsiTreeUtil.findChildrenOfType(file, ScalaNamed::class.java)
         assertEquals(
-            listOf("Shape", "A", "limit", "label", "size", "Empty", "Tools", "cache", "Id", "left", "right", "E", "One"),
+            listOf(
+                "Shape",
+                "A",
+                "limit",
+                "label",
+                "size",
+                "Empty",
+                "Tools",
+                "cache",
+                "Id",
+                "left",
+                "right",
+                "E",
+                "One",
+            ),
             declarations.map { it.name },
         )
-        declarations.forEach { assertEquals(it.name, file.text.indexOf(it.name.orEmpty(), it.textRange.startOffset), it.textOffset) }
+        declarations.forEach { assertEquals(
+            it.name,
+            file.text.indexOf(
+                it.name.orEmpty(),
+                it.textRange.startOffset,
+            ),
+            it.textOffset,
+        ) }
     }
 
     @Test
@@ -38,7 +59,10 @@ class ScalaRenameTest : ScalaTestCase() {
 
     @Test
     fun `rename a value to a name in backticks puts braces in a string`() {
-        myFixture.configureByText("a.scala", "object A { val <caret>x = 1; s\"\$x \${x}\"; x }")
+        myFixture.configureByText(
+            "a.scala",
+            "object A { val <caret>x = 1; s\"\$x \${x}\"; x }",
+        )
         myFixture.renameElementAtCaret("`two words`")
         myFixture.checkResult("object A { val `two words` = 1; s\"\${`two words`} \${`two words`}\"; `two words` }")
     }
@@ -50,7 +74,8 @@ class ScalaRenameTest : ScalaTestCase() {
             "of",
             TestFile(
                 "Urls.scala",
-                "class Urls(env: String)\nobject Urls {\n  def <caret>apply(env: String): Urls = new Urls(env)\n  val a = "
+                "class Urls(env: String)\nobject Urls {\n  def <caret>apply(env: String): Urls = new Urls(env)\n  "
+                + "val a = "
                 + "Urls(\"dev\")\n"
                 + "  val b = Urls.<ref>apply(\"dev\")\n}\n",
             ),
@@ -64,7 +89,8 @@ class ScalaRenameTest : ScalaTestCase() {
             "Hosts",
             TestFile(
                 "Main.scala",
-                "import com.acme.<ref>Urls\nobject Main {\n  val a = <ref>Urls(\"dev\")\n  val b: <ref>Urls = new <ref>Urls(\"x\")\n"
+                "import com.acme.<ref>Urls\nobject Main {\n  val a = <ref>Urls(\"dev\")\n  val b: <ref>Urls = new "
+                + "<ref>Urls(\"x\")\n"
                 + "  val c = <ref>Urls.default\n}\n",
             ),
             TestFile(
@@ -85,7 +111,10 @@ class ScalaRenameTest : ScalaTestCase() {
                 "import com.acme.<ref>Deployer\nimport com.acme.{<ref>Deployer => D}\nobject Main {\n"
                 + "  val d: <ref>Deployer = new <ref>Deployer\n  val all: List[<ref>Deployer] = Nil\n}\n",
             ),
-            TestFile("Deployer.scala", "package com.acme\nclass <caret>Deployer { def self: <ref>Deployer = this }\n"),
+            TestFile(
+                "Deployer.scala",
+                "package com.acme\nclass <caret>Deployer { def self: <ref>Deployer = this }\n",
+            ),
         )
     }
 
@@ -96,14 +125,22 @@ class ScalaRenameTest : ScalaTestCase() {
             "total",
             TestFile(
                 "a.scala",
-                "def f() = {\n  val <caret>count = 0\n  println(s\"\$<ref>count \${<ref>count * 2}\")\n  <ref>count + 1\n}\n",
+                "def f() = {\n  val <caret>count = 0\n  println(s\"\$<ref>count \${<ref>count * 2}\")\n  <ref>count "
+                + "+ 1\n}\n",
             ),
         )
     }
 
     @Test
     fun `rename member to a name in backticks`() {
-        myFixture.checkRename("size", "`type`", TestFile("a.scala", "object O { def <caret>size = 1; val twice = <ref>size * 2 }"))
+        myFixture.checkRename(
+            "size",
+            "`type`",
+            TestFile(
+                "a.scala",
+                "object O { def <caret>size = 1; val twice = <ref>size * 2 }",
+            ),
+        )
     }
 
     @Test
@@ -113,7 +150,8 @@ class ScalaRenameTest : ScalaTestCase() {
             "release",
             TestFile(
                 "Main.scala",
-                "import com.acme.Deployer\nobject Main {\n  val d = new Deployer\n  d.<ref>deploy(\"prod\")\n  d <ref>deploy \"dev\"\n"
+                "import com.acme.Deployer\nobject Main {\n  val d = new Deployer\n  d.<ref>deploy(\"prod\")\n  d "
+                + "<ref>deploy \"dev\"\n"
                 + "}\n",
             ),
             TestFile(
@@ -131,7 +169,8 @@ class ScalaRenameTest : ScalaTestCase() {
             "name",
             TestFile(
                 "a.scala",
-                "object A {\n  def greet(<ref>who: String) = println(<caret>who)\n  val who = 1\n  greet(<ref>who = \"x\")\n}\n",
+                "object A {\n  def greet(<ref>who: String) = println(<caret>who)\n  val who = 1\n  greet(<ref>who = "
+                + "\"x\")\n}\n",
             ),
         )
     }
@@ -141,7 +180,11 @@ class ScalaRenameTest : ScalaTestCase() {
         myFixture.checkRename(
             "value",
             "v",
-            TestFile("a.scala", "val r = x match {\n  case Some(<caret>value) if <ref>value > 0 => <ref>value\n  case value => 0\n}\n"),
+            TestFile(
+                "a.scala",
+                "val r = x match {\n  case Some(<caret>value) if <ref>value > 0 => <ref>value\n  case value => 0\n"
+                + "}\n",
+            ),
         )
     }
 }

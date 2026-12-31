@@ -10,8 +10,8 @@ import com.intellij.psi.tree.TokenSet
 import java.util.TreeMap
 
 /**
- * What the hand-written parsers share, so that a language only writes [file] and its constructs. A `step` is a raw token after the
- * current one. The [brackets] give the opening bracket of each closing one.
+ * What the hand-written parsers share, so that a language only writes [file] and its constructs. A `step` is a raw
+ * token after the current one. The [brackets] give the opening bracket of each closing one.
  */
 abstract class LiteParser(
     protected val brackets: Map<IElementType, IElementType> = emptyMap(),
@@ -28,7 +28,10 @@ abstract class LiteParser(
 
     protected lateinit var b: PsiBuilder
 
-    /** For each open bracket that closes, the index of its end. One pass, so that a lookahead can skip a group at no cost. */
+    /**
+     * For each open bracket that closes, the index of its end. One pass, so that a lookahead can skip a group at no
+     * cost.
+     */
     private var closings: Map<Int, Int> = emptyMap()
 
     protected var depth = 0
@@ -61,7 +64,9 @@ abstract class LiteParser(
         return next
     }
 
-    /** The significant tokens from lookahead [from], [limit] at most. The scan is linear, a loop on [la] is quadratic. */
+    /**
+     * The significant tokens from lookahead [from], [limit] at most. The scan is linear, a loop on [la] is quadratic.
+     */
     protected inline fun ahead(
         from: Int,
         limit: Int,
@@ -78,9 +83,15 @@ abstract class LiteParser(
         }
     }
 
-    protected fun at(type: IElementType) = b.tokenType == type
+    protected fun at(type: IElementType): Boolean {
+        return b.tokenType == type
+    }
 
-    protected fun atAny(types: TokenSet): Boolean = b.tokenType.let { it != null && it in types }
+    protected fun atAny(types: TokenSet): Boolean {
+        return b
+            .tokenType
+            .let { it != null && it in types }
+    }
 
     /** Runs [parse], and takes back all that it read when it gave an error. Returns whether it read the code. */
     @IgnorableReturnValue
@@ -96,14 +107,25 @@ abstract class LiteParser(
     }
 
     /** At the name [word], a keyword only at some places: [soft] makes it one. */
-    protected fun atWord(word: String) = b.tokenType == name && b.tokenText == word
+    protected fun atWord(word: String): Boolean {
+        return b.tokenType == name && b.tokenText == word
+    }
 
-    protected fun atWord(words: Set<String>) = b.tokenType == name && b.tokenText in words
+    protected fun atWord(words: Set<String>): Boolean {
+        return b.tokenType == name && b.tokenText in words
+    }
 
     /** Whether a line break comes just before the token at [step]. */
-    protected fun breaksBefore(step: Int): Boolean = generateSequence(step - 1) { it - 1 }.takeWhile(::isTrivia).any(::breaksLine)
+    protected fun breaksBefore(step: Int): Boolean {
+        return generateSequence(step - 1) { it - 1 }
+            .takeWhile(::isTrivia)
+            .any(::breaksLine)
+    }
 
-    /** Whether the raw token at [step] is trivia with a line break. The token `lineJoin` (`\` at the end of a line) hides its own. */
+    /**
+     * Whether the raw token at [step] is trivia with a line break. The token `lineJoin` (`\` at the end of a line)
+     * hides its own.
+     */
     protected fun breaksLine(step: Int): Boolean {
         if (!isTrivia(step) || b.rawLookup(step) == lineJoin) return false
         val text = b.originalText
@@ -183,7 +205,11 @@ abstract class LiteParser(
     protected fun isIn(
         step: Int,
         types: TokenSet,
-    ): Boolean = b.rawLookup(step).let { it != null && it in types }
+    ): Boolean {
+        return b
+            .rawLookup(step)
+            .let { it != null && it in types }
+    }
 
     /** Whether the raw token at [step] is white space or a comment. */
     protected fun isTrivia(step: Int): Boolean {
@@ -194,11 +220,17 @@ abstract class LiteParser(
     protected fun isWord(
         step: Int,
         word: String,
-    ): Boolean = b.rawLookup(step) == name && rawText(step) == word
+    ): Boolean {
+        return b.rawLookup(step) == name && rawText(step) == word
+    }
 
-    protected fun la(n: Int): IElementType? = b.lookAhead(n)
+    protected fun la(n: Int): IElementType? {
+        return b.lookAhead(n)
+    }
 
-    protected fun laText(n: Int): String? = stepOf(n)?.let(::rawText)
+    protected fun laText(n: Int): String? {
+        return stepOf(n)?.let(::rawText)
+    }
 
     /** One token in a node of its own. */
     protected fun leaf(type: IElementType) {
@@ -214,14 +246,21 @@ abstract class LiteParser(
         return b.rawLookup(next) == null || breaksLine(next)
     }
 
-    protected fun mark(): PsiBuilder.Marker = b.mark()
+    protected fun mark(): PsiBuilder.Marker {
+        return b.mark()
+    }
 
-    /** Bounds the recursion: past the limit of nested constructs (`((((…`), the token is an error, not a stack overflow. */
+    /**
+     * Bounds the recursion: past the limit of nested constructs (`((((…`), the token is an error, not a stack overflow.
+     */
     protected inline fun nested(parse: () -> Unit) {
         if (!tooDeep()) deeper(parse)
     }
 
-    /** As [nested], but past the limit the token stays for the next statement: the construct must have read a token before. */
+    /**
+     * As [nested], but past the limit the token stays for the next statement: the construct must have read a token
+     * before.
+     */
     protected inline fun nestedContent(parse: () -> Unit) {
         if (!tooDeep(skips = false)) deeper(parse)
     }

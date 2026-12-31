@@ -32,8 +32,8 @@ import me.kevinlot.lite.formats.infra.lineEnd
 import me.kevinlot.lite.formats.range
 
 /**
- * just: `{{name}}` and `$name` → the recipe parameter, else the variable; dependencies and `alias` → recipes. `foo::recipe` → the recipe of
- * `mod foo`; `import` and `mod` → the file. doc/languages.md has the full list.
+ * just: `{{name}}` and `$name` → the recipe parameter, else the variable; dependencies and `alias` → recipes.
+ * `foo::recipe` → the recipe of `mod foo`; `import` and `mod` → the file. doc/languages.md has the full list.
  */
 object Just : Format(
     FormatId("Just"),
@@ -48,7 +48,18 @@ object Just : Format(
 
     override val nameCategories = super.nameCategories + Cat.TEXT
     override val lineComment = "#"
-    private val KEYWORDS = setOf("if", "else", "true", "false", "alias", "export", "unexport", "import", "mod", "set")
+    private val KEYWORDS = setOf(
+        "if",
+        "else",
+        "true",
+        "false",
+        "alias",
+        "export",
+        "unexport",
+        "import",
+        "mod",
+        "set",
+    )
     private val ALIAS = Regex("""^alias\s+($ID)\s*:=\s*($PATH)""")
     private val ASSIGNMENT = Regex("""^(?:export\s+)?($ID)\s*:=(.*)""")
     private val DEPENDENCY = Regex("""\(\s*($PATH)([^)]*)\)|(?<![\w:-])($PATH)(?![\w:-])""")
@@ -67,22 +78,44 @@ object Just : Format(
     private val UNEXPORT = Regex("""^unexport\s+($ID)""")
 
     override val rules = listOf(
-        Rule("""#![^\n]*""", Cat.META, lineStart = true),
+        Rule(
+            """#![^\n]*""",
+            Cat.META,
+            lineStart = true,
+        ),
         Rule(R.HASH, Cat.COMMENT),
         Rule("""\{\{\{\{""", Cat.PUNCT),
-        Rule("""\{\{[\s\S]*?(?:}}|(?=\n))""", Cat.VARIABLE),
-        Rule("""'{3}[\s\S]*?(?:'{3}|\z)|"{3}[\s\S]*?(?:"{3}|\z)|`{3}[\s\S]*?(?:`{3}|\z)""", Cat.STRING),
+        Rule(
+            """\{\{[\s\S]*?(?:}}|(?=\n))""",
+            Cat.VARIABLE,
+        ),
+        Rule(
+            """'{3}[\s\S]*?(?:'{3}|\z)|"{3}[\s\S]*?(?:"{3}|\z)|`{3}[\s\S]*?(?:`{3}|\z)""",
+            Cat.STRING,
+        ),
         Rule("""'[^'\n]*'?""", Cat.STRING),
         Rule(R.DQ, Cat.STRING),
         Rule("""`[^`\n]*`?""", Cat.STRING),
         Rule("""(?<![^\n])\[[^\]\n]*]""", Cat.META),
-        Rule("""(?<![^\n])(?:alias|export|unexport|import\??|mod\??|set)\b""", Cat.KEYWORD),
+        Rule(
+            """(?<![^\n])(?:alias|export|unexport|import\??|mod\??|set)\b""",
+            Cat.KEYWORD,
+        ),
         Rule("""(?<=\bset[ \t])[\w-]+""", Cat.KEY),
-        Rule("""(?<![^\n])@?$ID(?=[^\n:]*:(?!=))""", Cat.DECL),
+        Rule(
+            """(?<![^\n])@?$ID(?=[^\n:]*:(?!=))""",
+            Cat.DECL,
+        ),
         Rule("""$ID(?=\s*:=)""", Cat.DECL),
-        Rule("""\b(?:if|else|true|false)\b""", Cat.KEYWORD),
+        Rule(
+            """\b(?:if|else|true|false)\b""",
+            Cat.KEYWORD,
+        ),
         Rule("""\$$ID""", Cat.VARIABLE),
-        Rule(""":=|&&|==|!=|=~|\|\||\+|/""", Cat.OPERATOR),
+        Rule(
+            """:=|&&|==|!=|=~|\|\||\+|/""",
+            Cat.OPERATOR,
+        ),
     )
 
     override val scripts = object : ScriptRules() {
@@ -93,11 +126,15 @@ object Just : Format(
         /** just writes the value of an interpolation into the line before the shell reads it. */
         override val substitutions = listOf(
             Substitution(Regex("""\{\{\{\{"""), "{{"),
-            Substitution(Regex("""\{\{.*?}}"""), Scripts.PLACEHOLDER),
+            Substitution(
+                Regex("""\{\{.*?}}"""),
+                Scripts.PLACEHOLDER,
+            ),
         )
 
         /**
-         * Without the indentation, the `@` / `-` in front of a line, and the `#!` line; none when that line names another interpreter.
+         * Without the indentation, the `@` / `-` in front of a line, and the `#!` line; none when that line names
+         * another interpreter.
          */
         override fun lines(
             word: FmtWord,
@@ -112,7 +149,10 @@ object Just : Format(
                 .matchAt(body, 0)
                 ?.value
                 ?: return lines
-                    .map { TextRange(it.startOffset + (prefix.matchAt(body, it.startOffset)?.value?.length ?: 0), it.endOffset) }
+                    .map { TextRange(
+                        it.startOffset + (prefix.matchAt(body, it.startOffset)?.value?.length ?: 0),
+                        it.endOffset,
+                    ) }
                     .filter { !it.isEmpty }
             if (!shells.matches(interpreter)) return emptyList()
             return lines.drop(1)
@@ -129,7 +169,9 @@ object Just : Format(
             val paths = mutableListOf<PathLink>()
             var recipe: String? = null
 
-            /** Names of an expression (strings and function calls left out): parameter of [recipe] first, else variable. */
+            /**
+             * Names of an expression (strings and function calls left out): parameter of [recipe] first, else variable.
+             */
             fun expr(
                 base: Int,
                 s: String,
@@ -140,7 +182,10 @@ object Just : Format(
                     .findAll(bare)
                     .filter { it.value !in KEYWORDS }
                     .forEach { m ->
-                        val keys = listOfNotNull(inRecipe?.let { LinkKey("param:$it:${m.value}") }, LinkKey("var:${m.value}"))
+                        val keys = listOfNotNull(
+                            inRecipe?.let { LinkKey("param:$it:${m.value}") },
+                            LinkKey("var:${m.value}"),
+                        )
                         refs += Ref(range(base, m.range), keys)
                     }
             }
@@ -153,8 +198,14 @@ object Just : Format(
                 val module = path
                     .value
                     .substringBefore("::")
-                if (module == path.value) return Ref(range(base, path.range), listOf(LinkKey("recipe:$module")))
-                return Ref(TextRange.from(base + path.range.first, module.length), listOf(LinkKey("mod:$module")))
+                if (module == path.value) return Ref(
+                    range(base, path.range),
+                    listOf(LinkKey("recipe:$module")),
+                )
+                return Ref(
+                    TextRange.from(base + path.range.first, module.length),
+                    listOf(LinkKey("mod:$module")),
+                )
             }
             var offset = 0
             var open = 0
@@ -179,7 +230,10 @@ object Just : Format(
                         .map { it.group(1) }
                         .forEach { g -> refs += Ref(
                             range(start, g.range),
-                            listOf(LinkKey("param:$recipe:${g.value}"), LinkKey("var:${g.value}")),
+                            listOf(
+                                LinkKey("param:$recipe:${g.value}"),
+                                LinkKey("var:${g.value}"),
+                            ),
                         ) }
                     continue
                 }
@@ -190,7 +244,10 @@ object Just : Format(
                     ?.let { m ->
                         val alias = m.group(1)
                         val target = m.group(2)
-                        decls += Decl(range(start, alias.range), LinkKey("recipe:${alias.value}"))
+                        decls += Decl(
+                            range(start, alias.range),
+                            LinkKey("recipe:${alias.value}"),
+                        )
                         refs += dependency(start, target)
                         continue
                     }
@@ -199,8 +256,15 @@ object Just : Format(
                     ?.let { m ->
                         val variable = m.group(1)
                         val value = m.group(2)
-                        decls += Decl(range(start, variable.range), LinkKey("var:${variable.value}"))
-                        expr(start + value.range.first, value.value, null)
+                        decls += Decl(
+                            range(start, variable.range),
+                            LinkKey("var:${variable.value}"),
+                        )
+                        expr(
+                            start + value.range.first,
+                            value.value,
+                            null,
+                        )
                         open = unclosed(value.value)
                         continue
                     }
@@ -216,7 +280,10 @@ object Just : Format(
                     .find(line)
                     ?.group(1)
                     ?.let { g ->
-                        refs += Ref(range(start, g.range), listOf(LinkKey("var:${g.value}")))
+                        refs += Ref(
+                            range(start, g.range),
+                            listOf(LinkKey("var:${g.value}")),
+                        )
                         continue
                     }
                 IMPORT
@@ -232,7 +299,11 @@ object Just : Format(
                         val written = m.groups[3]
                         val target = written ?: m.group(1)
                         val omitted = ".just".takeIf { written == null }
-                        paths += PathLink(range(start, target.range), LinkPath("mod:" + target.value), omitted)
+                        paths += PathLink(
+                            range(start, target.range),
+                            LinkPath("mod:" + target.value),
+                            omitted,
+                        )
                         continue
                     }
                 // recipe header: `@name a b='x' +rest $env: dep (dep2 a) && after`
@@ -241,7 +312,10 @@ object Just : Format(
                 val rest = header.group(2)
                 val colon = colonOf(rest.value) ?: continue
                 recipe = name.value
-                decls += Decl(range(start, name.range), LinkKey("recipe:${name.value}"))
+                decls += Decl(
+                    range(start, name.range),
+                    LinkKey("recipe:${name.value}"),
+                )
                 val base = start + rest.range.first
                 // parameters and their defaults
                 val parameters = rest
@@ -251,10 +325,17 @@ object Just : Format(
                     .findAll(parameters)
                     .forEach { p ->
                         val n = p.group(2)
-                        decls += Decl(range(base, n.range), LinkKey("param:${name.value}:${n.value}"))
+                        decls += Decl(
+                            range(base, n.range),
+                            LinkKey("param:${name.value}:${n.value}"),
+                        )
                         p
                             .groups[3]
-                            ?.let { d -> expr(base + d.range.first, d.value, name.value) }
+                            ?.let { d -> expr(
+                                base + d.range.first,
+                                d.value,
+                                name.value,
+                            ) }
                     }
                 // dependencies: names, `(name args…)`, after `&&`
                 val deps = rest
@@ -269,13 +350,19 @@ object Just : Format(
                         refs += dependency(depsBase, target)
                         d
                             .groups[2]
-                            ?.let { a -> expr(depsBase + a.range.first, a.value, name.value) }
+                            ?.let { a -> expr(
+                                depsBase + a.range.first,
+                                a.value,
+                                name.value,
+                            ) }
                     }
             }
             return Links(decls, refs, paths)
         }
 
-        /** `foo` of `foo::recipe` → the name in `mod foo`, which is no declaration: Ctrl+Click on it opens the module. */
+        /**
+         * `foo` of `foo::recipe` → the name in `mod foo`, which is no declaration: Ctrl+Click on it opens the module.
+         */
         override fun resolve(
             file: PsiFile,
             ref: Ref,
@@ -306,7 +393,14 @@ object Just : Format(
             val p = LinkPath(path.value.removePrefix("mod:"))
             val found = super.resolvePath(file, p) ?: super.resolvePath(file, LinkPath("$p.just"))
             val dir = (found as? PsiDirectory) ?: return found ?: super.resolvePath(file, p)
-            return listOf("mod.just", "justfile", "Justfile", ".justfile").firstNotNullOfOrNull { dir.findFile(it) } ?: dir
+            return listOf(
+                "mod.just",
+                "justfile",
+                "Justfile",
+                ".justfile",
+            )
+                .firstNotNullOfOrNull { dir.findFile(it) }
+                ?: dir
         }
 
         /** Imported files share names, at any depth; modules have their own. */
@@ -334,7 +428,9 @@ object Just : Format(
             private fun bodyEnd(): Int? {
                 val line = lineStart()
                 if (pos == line || buf[pos].isWhitespace() || !onlyIndentBefore() || !underHeader(line)) return null
-                val last = generateSequence(line) { start -> (lineEnd(start, buf) + 1).takeIf { it < end && inBody(it) } }
+                val last = generateSequence(
+                    line,
+                ) { start -> (lineEnd(start, buf) + 1).takeIf { it < end && inBody(it) } }
                     .last {
                         val eol = lineEnd(it, buf)
                         buf
@@ -345,10 +441,14 @@ object Just : Format(
             }
 
             private fun inBody(lineStart: Int): Boolean {
-                return buf[lineStart] == ' ' || buf[lineStart] == '\t' || buf.subSequence(lineStart, lineEnd(lineStart, buf)).isBlank()
+                return buf[lineStart] == ' '
+                    || buf[lineStart] == '\t'
+                    || buf.subSequence(lineStart, lineEnd(lineStart, buf)).isBlank()
             }
 
-            /** The line above (blank ones aside) is a recipe header: an indented line elsewhere continues an expression. */
+            /**
+             * The line above (blank ones aside) is a recipe header: an indented line elsewhere continues an expression.
+             */
             private fun underHeader(lineStart: Int): Boolean {
                 val end = (lineStart - 1 downTo 0)
                     .firstOrNull { !buf[it].isWhitespace() }

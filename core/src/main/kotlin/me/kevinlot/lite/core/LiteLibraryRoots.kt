@@ -12,9 +12,14 @@ import com.intellij.psi.PsiManager
 object LiteLibraryRoots {
     // `invokeLater(action, expired)` alone means ModalityState.any(), where the platform refuses model changes
     internal val modality: ModalityState
-        get() = ModalityState.nonModal()
+        get() {
+            return ModalityState.nonModal()
+        }
 
-    /** Tells the platform that the roots of the library [libraryId] changed, then drops what was resolved against the old ones. */
+    /**
+     * Tells the platform that the roots of the library [libraryId] changed, then drops what was resolved against the
+     * old ones.
+     */
     fun changed(
         project: Project,
         name: String,
@@ -27,7 +32,13 @@ object LiteLibraryRoots {
             .invokeLater(
                 {
                     WriteAction.run<RuntimeException> {
-                        AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(project, name, old, new, libraryId.value)
+                        AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(
+                            project,
+                            name,
+                            old,
+                            new,
+                            libraryId.value,
+                        )
                     }
                     PsiManager
                         .getInstance(project)

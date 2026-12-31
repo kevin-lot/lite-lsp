@@ -37,7 +37,9 @@ class PbFindUsagesProvider : LiteFindUsagesProvider(
     T.COMMENTS,
     T.STRINGS,
 ) {
-    override fun isDeclaration(element: PsiElement) = element is PbDefinition
+    override fun isDeclaration(element: PsiElement): Boolean {
+        return element is PbDefinition
+    }
 
     override fun kindOf(element: PsiElement) = when (element.node.elementType) {
         E.ENUM_DEFINITION -> "enum"
@@ -94,7 +96,9 @@ class PbNamesValidator : NamesValidator {
     override fun isKeyword(
         name: String,
         project: Project?,
-    ) = false // keywords are valid protobuf names
+    ): Boolean {
+        return false
+    } // keywords are valid protobuf names
 }
 
 class PbRefactoringSupportProvider : LiteRefactoringSupport(
@@ -102,7 +106,9 @@ class PbRefactoringSupportProvider : LiteRefactoringSupport(
 )
 
 class PbSyntaxHighlighter : SyntaxHighlighterBase() {
-    override fun getHighlightingLexer(): Lexer = PbLexer()
+    override fun getHighlightingLexer(): Lexer {
+        return PbLexer()
+    }
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
         val key = when {

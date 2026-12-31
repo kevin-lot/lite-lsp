@@ -15,8 +15,12 @@ value class DiagramKey(
     }
 
     init {
-        require(SHA1.matches(value)) { "Not a SHA-1: $value" }
+        require(
+            SHA1.matches(value),
+        ) { "Not a SHA-1: $value" }
     }
 
-    override fun toString() = value
+    override fun toString(): String {
+        return value
+    }
 }

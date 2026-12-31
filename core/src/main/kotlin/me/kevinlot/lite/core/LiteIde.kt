@@ -35,22 +35,39 @@ abstract class LiteFindUsagesProvider(
     /** Kind shown in usage views ("function", "class"…). */
     abstract fun kindOf(element: PsiElement): String
 
-    override fun canFindUsagesFor(element: PsiElement): Boolean = isDeclaration(element)
+    override fun canFindUsagesFor(element: PsiElement): Boolean {
+        return isDeclaration(element)
+    }
 
-    override fun getDescriptiveName(element: PsiElement): String = (element as? PsiNamedElement)?.name.orEmpty()
+    override fun getDescriptiveName(element: PsiElement): String {
+        return (element as? PsiNamedElement)
+            ?.name
+            .orEmpty()
+    }
 
-    override fun getHelpId(element: PsiElement): String? = null
+    override fun getHelpId(element: PsiElement): String? {
+        return null
+    }
 
     override fun getNodeText(
         element: PsiElement,
         useFullName: Boolean,
-    ): String = getDescriptiveName(element)
+    ): String {
+        return getDescriptiveName(element)
+    }
 
-    override fun getType(element: PsiElement): String = kindOf(element)
+    override fun getType(element: PsiElement): String {
+        return kindOf(element)
+    }
 
     override fun getWordsScanner(): WordsScanner {
         val wordLexer = lexer()
-        return DefaultWordsScanner(wordLexer, identifiers, comments, literals)
+        return DefaultWordsScanner(
+            wordLexer,
+            identifiers,
+            comments,
+            literals,
+        )
     }
 }
 
@@ -62,12 +79,16 @@ open class LiteBraceMatcher(
         openingBraceOffset: Int,
     ) = openingBraceOffset
 
-    override fun getPairs(): Array<out BracePair> = pairs
+    override fun getPairs(): Array<out BracePair> {
+        return pairs
+    }
 
     override fun isPairedBracesAllowedBeforeType(
         lbraceType: IElementType,
         contextType: IElementType?,
-    ) = true
+    ): Boolean {
+        return true
+    }
 }
 
 /** The comment of a line starts with [line]; a block comment has the form [block]. Null when the language has none. */
@@ -79,9 +100,13 @@ open class LiteCommenter(
 
     override fun getBlockCommentSuffix() = block?.suffix
 
-    override fun getCommentedBlockCommentPrefix(): String? = null
+    override fun getCommentedBlockCommentPrefix(): String? {
+        return null
+    }
 
-    override fun getCommentedBlockCommentSuffix(): String? = null
+    override fun getCommentedBlockCommentSuffix(): String? {
+        return null
+    }
 
     override fun getLineCommentPrefix() = line
 }
@@ -99,15 +124,21 @@ open class LiteNamesValidator(
     override fun isIdentifier(
         name: String,
         project: Project?,
-    ): Boolean = isEscapedName(name) || (isPlainName(name) && name !in keywords)
+    ): Boolean {
+        return isEscapedName(name) || (isPlainName(name) && name !in keywords)
+    }
 
     override fun isKeyword(
         name: String,
         project: Project?,
-    ): Boolean = name in keywords
+    ): Boolean {
+        return name in keywords
+    }
 
     /** Whether [name] is valid with the escape of the language: `r#type`, or a name in backticks. */
-    protected open fun isEscapedName(name: String): Boolean = false
+    protected open fun isEscapedName(name: String): Boolean {
+        return false
+    }
 
     protected fun isPlainName(name: String): Boolean {
         return name.isNotEmpty()
@@ -136,10 +167,12 @@ fun AnnotationHolder.color(
 ) = newSilentAnnotation(HighlightSeverity.INFORMATION).range(range).textAttributes(key).create()
 
 /**
- * Use scope of a declaration that is only visible inside [container] (locals, parameters, private members): Find Usages and rename then
- * search that element only, intersected with the scope the user picked.
+ * Use scope of a declaration that is only visible inside [container] (locals, parameters, private members): Find Usages
+ * and rename then search that element only, intersected with the scope the user picked.
  */
-fun localUseScope(container: PsiElement?): SearchScope? = container?.let { LocalSearchScope(it) }
+fun localUseScope(container: PsiElement?): SearchScope? {
+    return container?.let { LocalSearchScope(it) }
+}
 
 /** [scope] without the files of other types than [type]. A local scope names its elements, so it stays as it is. */
 fun restrictedScope(

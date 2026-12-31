@@ -19,7 +19,9 @@ class PyImplementationSearcher : LiteImplementationSearcher(
     PyInheritance,
 )
 
-/** The name of an overriding method or attribute points to the one it overrides: usages and rename of the base reach it. */
+/**
+ * The name of an overriding method or attribute points to the one it overrides: usages and rename of the base reach it.
+ */
 class PyOverrideReference(
     element: PyNamedDecl,
 ) : LiteReference<PyNamedDecl>(
@@ -31,14 +33,19 @@ class PyOverrideReference(
         return super.isReferenceTo(element) || element in PyInheritance.ancestors(this.element)
     }
 
-    override fun resolveTargets(): List<PsiElement> = PyInheritance.overridden(element)
+    override fun resolveTargets(): List<PsiElement> {
+        return PyInheritance.overridden(element)
+    }
 }
 
 class PyOverrideRenameProcessor : LiteOverrideRenameProcessor(
     PyInheritance,
 )
 
-/** Base classes and overrides, both ways: a method or class attribute to the one it overrides, a class or member to its implementations. */
+/**
+ * Base classes and overrides, both ways: a method or class attribute to the one it overrides, a class or member to its
+ * implementations.
+ */
 object PyInheritance : LiteHierarchy {
     override fun inheritors(
         type: PsiElement,
@@ -46,11 +53,15 @@ object PyInheritance : LiteHierarchy {
     ): List<PyClass> {
         if (type !is PyClass) return emptyList()
         return LiteHierarchy
-            .reachable(type) { base -> LiteHierarchy.users(base, scope).flatMap { listOfNotNull(inheritorAt(it)) + aliased(it, base) } }
+            .reachable(
+                type,
+            ) { base -> LiteHierarchy.users(base, scope).flatMap { listOfNotNull(inheritorAt(it)) + aliased(it, base) } }
             .toList()
     }
 
-    override fun isMember(element: PsiElement): Boolean = ownerOf(element) != null && !isDunder((element as PyNamedDecl).name)
+    override fun isMember(element: PsiElement): Boolean {
+        return ownerOf(element) != null && !isDunder((element as PyNamedDecl).name)
+    }
 
     override fun overridden(member: PsiElement): List<PsiElement> {
         if (!isMember(member)) return emptyList()
@@ -88,7 +99,9 @@ object PyInheritance : LiteHierarchy {
             .filter { type in bases(it) }
     }
 
-    private fun baseReference(base: PsiElement): PyReferenceExpr? = base as? PyReferenceExpr ?: base.firstChild as? PyReferenceExpr
+    private fun baseReference(base: PsiElement): PyReferenceExpr? {
+        return base as? PyReferenceExpr ?: base.firstChild as? PyReferenceExpr
+    }
 
     private fun bases(cls: PyClass): List<PyClass> {
         return cls
@@ -101,9 +114,16 @@ object PyInheritance : LiteHierarchy {
     private fun declared(
         cls: PyClass,
         name: String,
-    ): List<PyNamedDecl> = PyScopes.named(cls, name).filter { it is PyFunction || it is PyTarget }.filterIsInstance<PyNamedDecl>()
+    ): List<PyNamedDecl> {
+        return PyScopes
+            .named(cls, name)
+            .filter { it is PyFunction || it is PyTarget }
+            .filterIsInstance<PyNamedDecl>()
+    }
 
-    /** The class naming [ref] among its bases (`A`, `pkg.A`, `A[int]`), not as a type argument or a keyword argument. */
+    /**
+     * The class naming [ref] among its bases (`A`, `pkg.A`, `A[int]`), not as a type argument or a keyword argument.
+     */
     private fun inheritorAt(ref: PsiElement): PyClass? {
         val subscripted = ref
             .parent
@@ -112,5 +132,7 @@ object PyInheritance : LiteHierarchy {
         return (base.parent?.parent as? PyClass)?.takeIf { base in it.superClassExpressions }
     }
 
-    private fun isDunder(name: String?): Boolean = name != null && name.length > 4 && name.startsWith("__") && name.endsWith("__")
+    private fun isDunder(name: String?): Boolean {
+        return name != null && name.length > 4 && name.startsWith("__") && name.endsWith("__")
+    }
 }

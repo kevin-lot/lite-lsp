@@ -5,7 +5,10 @@ import com.intellij.psi.tree.TokenSet
 import me.kevinlot.lite.kotlin.lexer.KtTokens as T
 import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
 
-/** Kotlin parser, after the language specification: the declarations and the file. In a script (`.kts`), the file is a block. */
+/**
+ * Kotlin parser, after the language specification: the declarations and the file. In a script (`.kts`), the file is a
+ * block.
+ */
 class KtParser(
     private val isScript: Boolean,
 ) : KtExpressionParser() {
@@ -21,7 +24,10 @@ class KtParser(
         packageName()
         imports()
         if (!isScript) {
-            repeated({ false }, "Declaration expected") { member() }
+            repeated(
+                { false },
+                "Declaration expected",
+            ) { member() }
             return
         }
         val m = mark()
@@ -63,9 +69,14 @@ class KtParser(
     private fun classBody(isEnum: Boolean = false) {
         val m = mark()
         advance()
-        within(Context()) {
+        within(
+            Context(),
+        ) {
             if (isEnum) enumEntries()
-            repeated({ at(T.RBRACE) }, "Declaration expected") { member() }
+            repeated(
+                { at(T.RBRACE) },
+                "Declaration expected",
+            ) { member() }
         }
         expect(T.RBRACE, "'}'")
         m.done(E.CLASS_BODY)
@@ -111,7 +122,13 @@ class KtParser(
     }
 
     private fun enumEntries() {
-        while (b.rawLookup(afterModifiers(notBefore = AFTER_ENUM_ENTRY)) == T.IDENT && !atWord("constructor") && !atWord("init")) {
+        while (
+            b.rawLookup(afterModifiers(
+                notBefore = AFTER_ENUM_ENTRY,
+            )) == T.IDENT
+            && !atWord("constructor")
+            && !atWord("init")
+        ) {
             val m = mark()
             modifiers(AFTER_ENUM_ENTRY)
             advance()
@@ -169,7 +186,9 @@ class KtParser(
         val next = after(step)
         if (isWord(step, "field")) return isIn(next, BACKING_FIELD_STARTS)
         if (b.rawLookup(step) != T.IDENT || rawText(step) !in ACCESSORS) return false
-        if (b.rawLookup(next) != T.LPAREN) return b.rawLookup(next) == null || isIn(next, ACCESSOR_ENDS) || breaksBefore(next)
+        if (b.rawLookup(next) != T.LPAREN) return b.rawLookup(next) == null
+            || isIn(next, ACCESSOR_ENDS)
+            || breaksBefore(next)
         val isGetter = isWord(step, "get")
         return if (isGetter) b.rawLookup(after(next)) == T.RPAREN else isIn(after(next), SETTER_PARAMETER_STARTS)
     }
@@ -177,7 +196,9 @@ class KtParser(
     /** Whether the modifiers at the current token have `enum`, which can also be a name in an annotation. */
     private fun isEnum(): Boolean {
         val end = afterModifiers()
-        return generateSequence(here()) { if (b.rawLookup(it) == T.AT) afterAnnotation(it) else after(it) }
+        return generateSequence(
+            here(),
+        ) { if (b.rawLookup(it) == T.AT) afterAnnotation(it) else after(it) }
             .takeWhile { it < end }
             .any { isWord(it, "enum") }
     }
@@ -283,7 +304,9 @@ class KtParser(
         callee.drop()
         if (atWord("by")) {
             softWord()
-            within(context.copy(lambdas = false)) { expression() }
+            within(
+                context.copy(lambdas = false),
+            ) { expression() }
         }
         m.done(E.TYPE)
     }

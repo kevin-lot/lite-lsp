@@ -11,7 +11,8 @@ object AngularSyntax {
     private val BINDING = Regex("""([\[(][^\s=<>"'`]+[\])])\s*=\s*(?:"([^"]*)"|'([^']*)')""")
     private val FOR_ITEM = Regex("""^(\s*)([A-Za-z_$][\w$]*)(\s+of\s+)(?=\S)""")
 
-    // `(click)="delete.emit()"`, `{{ class }}`: a member may be named like a keyword, which TypeScript only reads after `this.`
+    // `(click)="delete.emit()"`, `{{ class }}`: a member may be named like a keyword, which TypeScript only reads after
+    // `this.`
     private val KEYWORD_MEMBER = Regex(
         """^\s*(?:break|case|catch|class|continue|default|delete|do|export|import|return|switch|throw|try|var|while|with)\s*(?:[.(]|$)""",
     )
@@ -35,7 +36,11 @@ object AngularSyntax {
                 val self = "this."
                     .takeIf { KEYWORD_MEMBER.containsMatchIn(value.substring(text)) }
                     .orEmpty()
-                listOf(EmbeddedCode.of(value, prefix = self, suffix = "\n"))
+                listOf(EmbeddedCode.of(
+                    value,
+                    prefix = self,
+                    suffix = "\n",
+                ))
             }
             else -> emptyList()
         }
@@ -48,7 +53,10 @@ object AngularSyntax {
         close: Char,
     ): Int? {
         var found: Int? = null
-        scan(text, TextRange(from, text.length)) { at, c -> if (c == close && found == null) found = at }
+        scan(
+            text,
+            TextRange(from, text.length),
+        ) { at, c -> if (c == close && found == null) found = at }
         return found
     }
 
@@ -64,7 +72,12 @@ object AngularSyntax {
         val self = "this."
             .takeIf { KEYWORD_MEMBER.containsMatchIn(source) }
             .orEmpty()
-        return EmbeddedCode.of(range, pipes(text, range), prefix = "($self", suffix = suffix)
+        return EmbeddedCode.of(
+            range,
+            pipes(text, range),
+            prefix = "($self",
+            suffix = suffix,
+        )
     }
 
     /** The fragments of a piece of template syntax of [kind]. */
@@ -80,7 +93,13 @@ object AngularSyntax {
                 parts(text, all).mapNotNull { part ->
                     WHEN
                         .find(part.substring(text))
-                        ?.let { expression(text, TextRange(part.startOffset + it.value.length, part.endOffset)) }
+                        ?.let { expression(
+                            text,
+                            TextRange(
+                                part.startOffset + it.value.length,
+                                part.endOffset,
+                            ),
+                        ) }
                 }
             }
             in WITH_HEADER -> header(text, all, kind == AngularTokens.LOOP)
@@ -88,13 +107,21 @@ object AngularSyntax {
         }
     }
 
-    /** The fragments of a template written in [range] of [text] (a string of TypeScript): its template syntax and its bindings. */
+    /**
+     * The fragments of a template written in [range] of [text] (a string of TypeScript): its template syntax and its
+     * bindings.
+     */
     fun inline(
         text: String,
         range: TextRange,
     ): List<EmbeddedCode> {
         val lexer = AngularLexer()
-        lexer.start(text, range.startOffset, range.endOffset, 0)
+        lexer.start(
+            text,
+            range.startOffset,
+            range.endOffset,
+            0,
+        )
         val found = ArrayList<EmbeddedCode>()
         while (lexer.tokenType != null) {
             val start = lexer.tokenStart
@@ -123,8 +150,14 @@ object AngularSyntax {
         range: TextRange,
     ): EmbeddedCode? {
         val equals = (range.startOffset until range.endOffset).firstOrNull { text[it] == '=' } ?: return null
-        val value = expression(text, TextRange(equals + 1, range.endOffset)) ?: return null
-        return EmbeddedCode.of(TextRange(range.startOffset, equals + 1), prefix = "const ") + value
+        val value = expression(
+            text,
+            TextRange(equals + 1, range.endOffset),
+        ) ?: return null
+        return EmbeddedCode.of(
+            TextRange(range.startOffset, equals + 1),
+            prefix = "const ",
+        ) + value
     }
 
     /** `item of items; track item.id; let i = $index`, `cond; as alias`, or one expression. */
@@ -146,8 +179,18 @@ object AngularSyntax {
                 ?.takeIf { loop }
             when {
                 item != null -> iteration(text, part, item)
-                alias != null -> EmbeddedCode.of(range(part.startOffset, alias.groups[1]), prefix = "const ", suffix = " = 0;\n")
-                track != null -> expression(text, TextRange(part.startOffset + track.value.length, part.endOffset))
+                alias != null -> EmbeddedCode.of(
+                    range(part.startOffset, alias.groups[1]),
+                    prefix = "const ",
+                    suffix = " = 0;\n",
+                )
+                track != null -> expression(
+                    text,
+                    TextRange(
+                        part.startOffset + track.value.length,
+                        part.endOffset,
+                    ),
+                )
                 loop && VARIABLES.containsMatchIn(source) -> EmbeddedCode.of(part, suffix = ";\n")
                 loop || index > 0 -> null
                 else -> expression(text, part)
@@ -161,8 +204,20 @@ object AngularSyntax {
         item: MatchResult,
     ): EmbeddedCode? {
         val name = range(part.startOffset, item.groups[2])
-        val items = expression(text, TextRange(part.startOffset + item.value.length, part.endOffset), suffix = ")) {}\n") ?: return null
-        return EmbeddedCode.of(name, prefix = "for (const ", suffix = " of ") + items
+        val items = expression(
+            text,
+            TextRange(
+                part.startOffset + item.value.length,
+                part.endOffset,
+            ),
+            suffix = ")) {}\n",
+        )
+            ?: return null
+        return EmbeddedCode.of(
+            name,
+            prefix = "for (const ",
+            suffix = " of ",
+        ) + items
     }
 
     /** [range] cut at its top-level `;`. */
@@ -171,13 +226,19 @@ object AngularSyntax {
         range: TextRange,
     ): List<TextRange> {
         val cuts = ArrayList<Int>()
-        scan(text, range) { at, c -> if (c == ';') cuts += at }
+        scan(
+            text,
+            range,
+        ) { at, c -> if (c == ';') cuts += at }
         return (listOf(range.startOffset) + cuts.map { it + 1 })
             .zip(cuts + range.endOffset)
             .map { (from, to) -> TextRange(from, to) }
     }
 
-    /** `| name: a : b` → `| name( a , b)`: the colons of a pipe become the punctuation of a call, in each pair of brackets. */
+    /**
+     * `| name: a : b` → `| name( a , b)`: the colons of a pipe become the punctuation of a call, in each pair of
+     * brackets.
+     */
     private fun pipes(
         text: String,
         range: TextRange,
@@ -196,7 +257,10 @@ object AngularSyntax {
             val c = text[at]
             val group = open.last()
             val single = c == '|' && text.getOrNull(at + 1) != '|' && text.getOrNull(at - 1) != '|'
-            val question = c == '?' && text.getOrNull(at + 1) != '.' && text.getOrNull(at + 1) != '?' && text.getOrNull(at - 1) != '?'
+            val question = c == '?'
+                && text.getOrNull(at + 1) != '.'
+                && text.getOrNull(at + 1) != '?'
+                && text.getOrNull(at - 1) != '?'
             when {
                 quote != null && c == '\\' -> at++
                 quote != null -> if (c == quote) quote = null
@@ -231,9 +295,17 @@ object AngularSyntax {
     private fun range(
         base: Int,
         group: MatchGroup?,
-    ): TextRange = group?.range?.let { TextRange(base + it.first, base + it.last + 1) } ?: TextRange.EMPTY_RANGE
+    ): TextRange {
+        return group
+            ?.range
+            ?.let { TextRange(base + it.first, base + it.last + 1) }
+            ?: TextRange.EMPTY_RANGE
+    }
 
-    /** Calls [visit] for each character of [range] outside strings and nested brackets; stops at a closing bracket of its own. */
+    /**
+     * Calls [visit] for each character of [range] outside strings and nested brackets; stops at a closing bracket of
+     * its own.
+     */
     private fun scan(
         text: String,
         range: TextRange,

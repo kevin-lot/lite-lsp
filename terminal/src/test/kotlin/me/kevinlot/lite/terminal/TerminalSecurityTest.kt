@@ -22,8 +22,14 @@ class TerminalSecurityTest : BasePlatformTestCase() {
             val search = JTextField()
             editor.setHeaderComponent(search)
             val view = JPanel(BorderLayout()).apply { add(editor.component) }
-            assertTrue("the terminal's own input", TerminalKeys.isInput(editor.contentComponent, view))
-            assertFalse("the search field", TerminalKeys.isInput(search, view))
+            assertTrue(
+                "the terminal's own input",
+                TerminalKeys.isInput(editor.contentComponent, view),
+            )
+            assertFalse(
+                "the search field",
+                TerminalKeys.isInput(search, view),
+            )
         } finally {
             factory.releaseEditor(editor)
         }

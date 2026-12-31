@@ -37,7 +37,9 @@ class GroovyFindUsagesProvider : LiteFindUsagesProvider(
     T.COMMENTS,
     T.STRINGS,
 ) {
-    override fun isDeclaration(element: PsiElement) = element is GroovyNamed || (element is GroovyNameRef && element.isBindingDefinition)
+    override fun isDeclaration(element: PsiElement): Boolean {
+        return element is GroovyNamed || (element is GroovyNameRef && element.isBindingDefinition)
+    }
 
     override fun kindOf(element: PsiElement) = when {
         element is GroovyClass -> "class"
@@ -57,13 +59,28 @@ class GroovyHighlightingAnnotator : Annotator {
         holder: AnnotationHolder,
     ) {
         when (element) {
-            is GroovyClass -> holder.color(element.nameIdentifier, GroovyColors.CLASS)
-            is GroovyMethod -> holder.color(element.nameIdentifier, GroovyColors.FUNCTION_DECL)
-            is GroovyEnumConstant -> holder.color(element.nameIdentifier, GroovyColors.CONSTANT)
+            is GroovyClass -> holder.color(
+                element.nameIdentifier,
+                GroovyColors.CLASS,
+            )
+            is GroovyMethod -> holder.color(
+                element.nameIdentifier,
+                GroovyColors.FUNCTION_DECL,
+            )
+            is GroovyEnumConstant -> holder.color(
+                element.nameIdentifier,
+                GroovyColors.CONSTANT,
+            )
             is GroovyVariable -> {
                 when {
-                    element.isParameter -> holder.color(element.nameIdentifier, GroovyColors.PARAMETER)
-                    element.isField -> holder.color(element.nameIdentifier, GroovyColors.FIELD)
+                    element.isParameter -> holder.color(
+                        element.nameIdentifier,
+                        GroovyColors.PARAMETER,
+                    )
+                    element.isField -> holder.color(
+                        element.nameIdentifier,
+                        GroovyColors.FIELD,
+                    )
                 }
             }
             is GroovyType -> if (element.reference != null) holder.color(element.nameElement, GroovyColors.TYPE)
@@ -106,7 +123,9 @@ class GroovyRefactoringSupportProvider : LiteRefactoringSupport(
 )
 
 class GroovySyntaxHighlighter : SyntaxHighlighterBase() {
-    override fun getHighlightingLexer(): Lexer = GroovyLexer()
+    override fun getHighlightingLexer(): Lexer {
+        return GroovyLexer()
+    }
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
         val key = when (t) {

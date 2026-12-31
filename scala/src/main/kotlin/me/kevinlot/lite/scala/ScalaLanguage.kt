@@ -23,7 +23,12 @@ class ScalaFile(
 
 /** Scala lexer, after the language specification. */
 class ScalaLexer : LiteInterpolationLexer(
-    InterpolationTokens(T.ISTRING_BEGIN, T.DOLLAR, T.ISTRING_END, T.ISTRING_TEXT),
+    InterpolationTokens(
+        T.ISTRING_BEGIN,
+        T.DOLLAR,
+        T.ISTRING_END,
+        T.ISTRING_TEXT,
+    ),
 ) {
     companion object {
         private const val MAX_CHAR_LENGTH = 12
@@ -34,11 +39,17 @@ class ScalaLexer : LiteInterpolationLexer(
         private val LINE_STRING = StringDelimiter("\"", multiline = false)
         private val BLOCK_STRING = StringDelimiter(TRIPLE)
 
-        fun isNamePart(c: Char) = c.isLetterOrDigit() || c == '_' || c == '$'
+        fun isNamePart(c: Char): Boolean {
+            return c.isLetterOrDigit() || c == '_' || c == '$'
+        }
 
-        fun isNameStart(c: Char) = c.isLetter() || c == '_' || c == '$'
+        fun isNameStart(c: Char): Boolean {
+            return c.isLetter() || c == '_' || c == '$'
+        }
 
-        fun isOpChar(c: Char) = c in OP_CHARS || (c.code > 127 && isSymbol(c))
+        fun isOpChar(c: Char): Boolean {
+            return c in OP_CHARS || (c.code > 127 && isSymbol(c))
+        }
 
         private fun isSymbol(c: Char): Boolean {
             return Character
@@ -51,7 +62,9 @@ class ScalaLexer : LiteInterpolationLexer(
     override fun closes(
         delimiter: StringDelimiter,
         i: Int,
-    ): Boolean = super.closes(delimiter, i) && (delimiter == LINE_STRING || at(i + 3) != '"')
+    ): Boolean {
+        return super.closes(delimiter, i) && (delimiter == LINE_STRING || at(i + 3) != '"')
+    }
 
     override fun code(): IElementType {
         val c = buf[pos]
@@ -189,7 +202,10 @@ class ScalaLexer : LiteInterpolationLexer(
         return (close + 3..end).first { at(it) != '"' }
     }
 
-    /** `name`, `name_+` (an operator may follow an underscore), a keyword, `_` alone, or the prefix of an interpolated string. */
+    /**
+     * `name`, `name_+` (an operator may follow an underscore), a keyword, `_` alone, or the prefix of an interpolated
+     * string.
+     */
     private fun word(): IElementType {
         pos++
         skipWhile(::isNamePart)
@@ -225,9 +241,13 @@ object ScalaFileType : LiteFileType(
 object ScalaLanguage : Language(
     "LiteScala",
 ) {
-    override fun getDisplayName(): String = "Scala"
+    override fun getDisplayName(): String {
+        return "Scala"
+    }
 
-    private fun readResolve(): Any = ScalaLanguage
+    private fun readResolve(): Any {
+        return ScalaLanguage
+    }
 }
 
 object ScalaTokens {
@@ -317,7 +337,9 @@ object ScalaTokens {
             t(name)
         }
 
-    /** Scala 3 keywords. All are names in Scala 2 sources, so the parser reads their text where the grammar allows one. */
+    /**
+     * Scala 3 keywords. All are names in Scala 2 sources, so the parser reads their text where the grammar allows one.
+     */
     val SOFT_KEYWORDS = setOf(
         "as",
         "derives",
@@ -363,19 +385,41 @@ object ScalaTokens {
 
     val KEYWORD_SET = TokenSet.create(*KEYWORDS.values.toTypedArray())
 
-    val COMMENTS = TokenSet.create(BLOCK_COMMENT, DOC_COMMENT, LINE_COMMENT, SHEBANG)
+    val COMMENTS = TokenSet.create(
+        BLOCK_COMMENT,
+        DOC_COMMENT,
+        LINE_COMMENT,
+        SHEBANG,
+    )
 
     val STRINGS = TokenSet.create(CHAR, ISTRING_TEXT, STRING)
 
     val NAMES = TokenSet.create(IDENT, OP)
 
-    val OPERATORS = TokenSet.create(ARROW, ASSIGN, AT, COLON, HASH, LARROW, LOWER_BOUND, OP, UPPER_BOUND, VIEW_BOUND)
+    val OPERATORS = TokenSet.create(
+        ARROW,
+        ASSIGN,
+        AT,
+        COLON,
+        HASH,
+        LARROW,
+        LOWER_BOUND,
+        OP,
+        UPPER_BOUND,
+        VIEW_BOUND,
+    )
 
-    fun kw(text: String): ScalaTokenType = KEYWORDS.getValue(text)
+    fun kw(text: String): ScalaTokenType {
+        return KEYWORDS.getValue(text)
+    }
 
-    internal fun operator(text: String): ScalaTokenType = RESERVED_OPS[text] ?: OP
+    internal fun operator(text: String): ScalaTokenType {
+        return RESERVED_OPS[text] ?: OP
+    }
 
-    internal fun punctuation(c: Char): ScalaTokenType? = PUNCTUATION[c]
+    internal fun punctuation(c: Char): ScalaTokenType? {
+        return PUNCTUATION[c]
+    }
 
     private fun t(name: String) = ScalaTokenType(name)
 }

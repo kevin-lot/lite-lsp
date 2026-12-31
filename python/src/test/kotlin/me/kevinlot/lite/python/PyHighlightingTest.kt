@@ -22,8 +22,12 @@ class PyHighlightingTest : PyTestCase() {
     @Test
     fun `declarations and calls are colored by kind`() {
         assertEquals(
-            "cache:DECORATOR Shape:CLASS area:FUNCTION_DECL self:SELF scale:PARAMETER compute:FUNCTION_CALL self:SELF Point:CLASS",
-            annotated("@cache\nclass Shape:\n    def area(self, scale):\n        return compute(self.side) + Point(scale)\n"),
+            "cache:DECORATOR Shape:CLASS area:FUNCTION_DECL self:SELF scale:PARAMETER compute:FUNCTION_CALL "
+            + "self:SELF Point:CLASS",
+            annotated(
+                "@cache\nclass Shape:\n    def area(self, scale):\n        return compute(self.side) + "
+                + "Point(scale)\n",
+            ),
         )
     }
 
@@ -37,9 +41,15 @@ class PyHighlightingTest : PyTestCase() {
 
     @Test
     fun `stub file is highlighted without error`() {
-        myFixture.configureByText("lib.pyi", "class Shape:\n    area: float\n")
+        myFixture.configureByText(
+            "lib.pyi",
+            "class Shape:\n    area: float\n",
+        )
         myFixture.doHighlighting()
-        assertEquals("LitePythonStub", myFixture.file.language.id)
+        assertEquals(
+            "LitePythonStub",
+            myFixture.file.language.id,
+        )
     }
 
     @Test
@@ -48,7 +58,8 @@ class PyHighlightingTest : PyTestCase() {
             "def:KEYWORD (:PARENTHESES ):PARENTHESES \"\"\"Doc.\"\"\":DOCSTRING return:KEYWORD "
             + "[:BRACKETS 1:NUMBER 'a':STRING {:BRACES }:BRACES None:KEYWORD "
             + "]:BRACKETS # note:COMMENT",
-            lexed("def f():\n    \"\"\"Doc.\"\"\"\n    return [1, 'a', {}, None]  # note\n").replace(Regex(" \\S+:OPERATOR"), ""),
+            lexed("def f():\n    \"\"\"Doc.\"\"\"\n    return [1, 'a', {}, None]  # note\n")
+                .replace(Regex(" \\S+:OPERATOR"), ""),
         )
     }
 

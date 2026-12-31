@@ -13,13 +13,28 @@ import org.junit.runners.JUnit4
 /** The parser: the tree of valid and broken code. */
 @RunWith(JUnit4::class)
 class RsParserTest : BasePlatformTestCase() {
-    /** The code of the macro can be all sorts of tokens: what is not a list of expressions is no error, and has no node. */
+    /**
+     * The code of the macro can be all sorts of tokens: what is not a list of expressions is no error, and has no node.
+     */
     @Test
     fun `a macro with a syntax of its own has no error`() {
-        listOf("a!(b => c)", "a!(b c)", "a!(b, => c)", "a![b; c]", "a!(fn)", "a! { b }", "a!(,)", "a!({ \"b\": c })").forEach { code ->
+        listOf(
+            "a!(b => c)",
+            "a!(b c)",
+            "a!(b, => c)",
+            "a![b; c]",
+            "a!(fn)",
+            "a! { b }",
+            "a!(,)",
+            "a!({ \"b\": c })",
+        ).forEach { code ->
             val file = myFixture.configureByText("a.rs", "fn f() { $code; }")
             assertFalse(code, PsiTreeUtil.hasErrorElements(file))
-            assertEquals(code, listOf("a"), PsiTreeUtil.findChildrenOfType(file, RsPath::class.java).map { it.text })
+            assertEquals(
+                code,
+                listOf("a"),
+                PsiTreeUtil.findChildrenOfType(file, RsPath::class.java).map { it.text },
+            )
         }
     }
 
@@ -45,8 +60,14 @@ class RsParserTest : BasePlatformTestCase() {
             "type a = Vec<;",
         ).forEach { broken ->
             val file = myFixture.configureByText("a.rs", "$broken\nfn after() {}")
-            assertTrue(broken, PsiTreeUtil.hasErrorElements(file))
-            assertTrue(broken, PsiTreeUtil.getChildrenOfTypeAsList(file, RsNamedElement::class.java).any { it.name == "after" })
+            assertTrue(
+                broken,
+                PsiTreeUtil.hasErrorElements(file),
+            )
+            assertTrue(
+                broken,
+                PsiTreeUtil.getChildrenOfTypeAsList(file, RsNamedElement::class.java).any { it.name == "after" },
+            )
         }
     }
 

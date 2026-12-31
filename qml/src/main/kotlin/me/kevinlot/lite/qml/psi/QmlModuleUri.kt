@@ -5,5 +5,7 @@ package me.kevinlot.lite.qml.psi
 value class QmlModuleUri(
     val value: String,
 ) {
-    override fun toString() = value
+    override fun toString(): String {
+        return value
+    }
 }

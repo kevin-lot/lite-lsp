@@ -40,11 +40,19 @@ class MdCommenter : LiteCommenter(
 
 class MdFindUsagesProvider : LiteFindUsagesProvider(
     ::MdLexer,
-    TokenSet.create(T.TEXT, T.LINK_DEST, T.LINK_LABEL, T.CODE_SPAN, T.HTML),
+    TokenSet.create(
+        T.TEXT,
+        T.LINK_DEST,
+        T.LINK_LABEL,
+        T.CODE_SPAN,
+        T.HTML,
+    ),
     T.COMMENTS,
     TokenSet.EMPTY,
 ) {
-    override fun isDeclaration(element: PsiElement) = element is MdHeader || element is MdLinkDefinition
+    override fun isDeclaration(element: PsiElement): Boolean {
+        return element is MdHeader || element is MdLinkDefinition
+    }
 
     override fun kindOf(element: PsiElement) = if (element is MdHeader) "header" else "link definition"
 }
@@ -55,7 +63,13 @@ class MdHighlightingAnnotator : Annotator {
         val BOLD = TextAttributes(null, null, null, null, Font.BOLD)
         val ITALIC = TextAttributes(null, null, null, null, Font.ITALIC)
         val LINK_TEXTS = TokenSet.create(T.TEXT)
-        val STRUCK = TextAttributes(null, null, Color.GRAY, EffectType.STRIKEOUT, Font.PLAIN)
+        val STRUCK = TextAttributes(
+            null,
+            null,
+            Color.GRAY,
+            EffectType.STRIKEOUT,
+            Font.PLAIN,
+        )
     }
 
     override fun annotate(
@@ -78,7 +92,11 @@ class MdHighlightingAnnotator : Annotator {
         holder: AnnotationHolder,
         element: PsiElement,
         attributes: TextAttributes,
-    ) = holder.newSilentAnnotation(HighlightSeverity.INFORMATION).range(element).enforcedTextAttributes(attributes).create()
+    ) = holder
+        .newSilentAnnotation(HighlightSeverity.INFORMATION)
+        .range(element)
+        .enforcedTextAttributes(attributes)
+        .create()
 }
 
 /** A header or a label: any one-line text. */
@@ -86,12 +104,16 @@ class MdNamesValidator : NamesValidator {
     override fun isIdentifier(
         name: String,
         project: Project?,
-    ) = name.isNotBlank() && '\n' !in name
+    ): Boolean {
+        return name.isNotBlank() && '\n' !in name
+    }
 
     override fun isKeyword(
         name: String,
         project: Project?,
-    ) = false
+    ): Boolean {
+        return false
+    }
 }
 
 class MdRefactoringSupportProvider : LiteRefactoringSupport(
@@ -99,7 +121,9 @@ class MdRefactoringSupportProvider : LiteRefactoringSupport(
 )
 
 class MdSyntaxHighlighter : SyntaxHighlighterBase() {
-    override fun getHighlightingLexer(): Lexer = MdLexer()
+    override fun getHighlightingLexer(): Lexer {
+        return MdLexer()
+    }
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
         val key = when (t) {

@@ -67,36 +67,75 @@ class TomlTest : FmtTestCase() {
 
     @Test
     fun `cargo build script path`() {
-        check(TestFile("build.rs", "fn main() {}\n"), TestFile("Cargo.toml", "[package]\nbuild = \"<ref>build.rs\"\n"))
+        check(
+            TestFile("build.rs", "fn main() {}\n"),
+            TestFile(
+                "Cargo.toml",
+                "[package]\nbuild = \"<ref>build.rs\"\n",
+            ),
+        )
     }
 
     @Test
-    fun `cargo dep prefix`() = cargo("|log = { version", "\"dep:^log\"", inRoot = false)
+    fun `cargo dep prefix`() {
+        cargo(
+            "|log = { version",
+            "\"dep:^log\"",
+            inRoot = false,
+        )
+    }
 
     @Test
-    fun `cargo feature naming an optional dependency`() = cargo("|log = { version", "\"json\", \"^log\"]", inRoot = false)
+    fun `cargo feature naming an optional dependency`() {
+        cargo(
+            "|log = { version",
+            "\"json\", \"^log\"]",
+            inRoot = false,
+        )
+    }
 
     @Test
-    fun `cargo feature of a workspace dependency`() = cargo("|serde = { version", "\"^serde/derive\"")
+    fun `cargo feature of a workspace dependency`() {
+        cargo(
+            "|serde = { version",
+            "\"^serde/derive\"",
+        )
+    }
 
     @Test
-    fun `cargo feature of the same table`() = cargo("|json = [", "full = [\"^json\"", inRoot = false)
+    fun `cargo feature of the same table`() {
+        cargo(
+            "|json = [",
+            "full = [\"^json\"",
+            inRoot = false,
+        )
+    }
 
     @Test
     fun `cargo glob member and plain toml have no link`() {
         val links = { name: String, text: String -> Fmt.links(myFixture.configureByText(name, text)) }
-        assertEmpty(links("Cargo.toml", "[workspace]\nmembers = [\"crates/*\"]\n").paths)
-        links("settings.toml", "[dependencies]\nserde = { workspace = true }\n[features]\na = [\"b\"]\n").let {
-            assertEmpty(it.decls + it.refs + it.paths)
-        }
+        assertEmpty(links(
+            "Cargo.toml",
+            "[workspace]\nmembers = [\"crates/*\"]\n",
+        ).paths)
+        links(
+            "settings.toml",
+            "[dependencies]\nserde = { workspace = true }\n[features]\na = [\"b\"]\n",
+        ).let { assertEmpty(it.decls + it.refs + it.paths) }
     }
 
     @Test
     fun `cargo path dependency`() {
         resolve.toFolder(
             "local",
-            TestFile("local/Cargo.toml", "[package]\nname = \"local\"\n"),
-            TestFile("api/Cargo.toml", "[dependencies]\nlocal = { path = \"<ref>../local\" }\n"),
+            TestFile(
+                "local/Cargo.toml",
+                "[package]\nname = \"local\"\n",
+            ),
+            TestFile(
+                "api/Cargo.toml",
+                "[dependencies]\nlocal = { path = \"<ref>../local\" }\n",
+            ),
         )
     }
 
@@ -105,74 +144,161 @@ class TomlTest : FmtTestCase() {
         myFixture.checkRename(
             "serde",
             "serde2",
-            TestFile("Cargo.toml", root.replace("serde", "<caret>serde").trimIndent()),
-            TestFile("crates/api/Cargo.toml", member.replace("serde", "<ref>serde").trimIndent()),
+            TestFile(
+                "Cargo.toml",
+                root.replace("serde", "<caret>serde").trimIndent(),
+            ),
+            TestFile(
+                "crates/api/Cargo.toml",
+                member.replace("serde", "<ref>serde").trimIndent(),
+            ),
         )
     }
 
     @Test
-    fun `cargo weak feature of a target dependency`() = cargo("|libc = \"0.2\"", "\"^libc?/std\"", inRoot = false)
+    fun `cargo weak feature of a target dependency`() {
+        cargo(
+            "|libc = \"0.2\"",
+            "\"^libc?/std\"",
+            inRoot = false,
+        )
+    }
 
     @Test
-    fun `cargo workspace dependency declared and used as tables`() = cargo("dependencies.|tracing]", "dev-dependencies.^tracing]")
+    fun `cargo workspace dependency declared and used as tables`() {
+        cargo(
+            "dependencies.|tracing]",
+            "dev-dependencies.^tracing]",
+        )
+    }
 
     @Test
-    fun `cargo workspace dependency in an inline table`() = cargo("|serde = { version", "^serde = { workspace")
+    fun `cargo workspace dependency in an inline table`() {
+        cargo(
+            "|serde = { version",
+            "^serde = { workspace",
+        )
+    }
 
     @Test
-    fun `cargo workspace dependency with a dotted key`() = cargo("|tokio = \"1\"", "^tokio.workspace")
+    fun `cargo workspace dependency with a dotted key`() {
+        cargo("|tokio = \"1\"", "^tokio.workspace")
+    }
 
     @Test
     fun `cargo workspace member path`() {
         resolve.toFolder(
             "crates/api",
-            TestFile("crates/api/Cargo.toml", "[package]\nname = \"api\"\n"),
-            TestFile("Cargo.toml", "[workspace]\nmembers = [\"crates/*\", \"<ref>crates/api\"]\n"),
+            TestFile(
+                "crates/api/Cargo.toml",
+                "[package]\nname = \"api\"\n",
+            ),
+            TestFile(
+                "Cargo.toml",
+                "[workspace]\nmembers = [\"crates/*\", \"<ref>crates/api\"]\n",
+            ),
         )
     }
 
     @Test
-    fun `cargo workspace package key in an inline table`() = cargo("|edition = \"2021\"", "^edition = {")
+    fun `cargo workspace package key in an inline table`() {
+        cargo("|edition = \"2021\"", "^edition = {")
+    }
 
     @Test
-    fun `cargo workspace package key with a dotted key`() = cargo("|version = \"1.2.0\"", "^version.workspace")
+    fun `cargo workspace package key with a dotted key`() {
+        cargo(
+            "|version = \"1.2.0\"",
+            "^version.workspace",
+        )
+    }
 
     @Test
-    fun `catalog bundle library`() = catalog("|junit-api = {", "testing = [\"^junit-api\"")
+    fun `catalog bundle library`() {
+        catalog(
+            "|junit-api = {",
+            "testing = [\"^junit-api\"",
+        )
+    }
 
     @Test
-    fun `catalog bundle library with a dotted key`() = catalog("|junit-engine.module", "\"junit-api\", \"^junit-engine\"")
+    fun `catalog bundle library with a dotted key`() {
+        catalog(
+            "|junit-engine.module",
+            "\"junit-api\", \"^junit-engine\"",
+        )
+    }
 
     @Test
     fun `catalog rename of a version`() {
         val marked = catalog
-            .replace("ref = \"kotlin\"", "ref = \"<ref>kotlin\"")
+            .replace(
+                "ref = \"kotlin\"",
+                "ref = \"<ref>kotlin\"",
+            )
             .replace("kotlin = \"2", "<caret>kotlin = \"2")
-        myFixture.checkRename("kotlin", "kotlin-lang", TestFile("libs.versions.toml", marked.trimIndent()))
+        myFixture.checkRename(
+            "kotlin",
+            "kotlin-lang",
+            TestFile(
+                "libs.versions.toml",
+                marked.trimIndent(),
+            ),
+        )
     }
 
     @Test
-    fun `catalog version ref in a nested table`() = catalog("|junit-jupiter = {", "version = { ref = \"^junit-jupiter\"")
+    fun `catalog version ref in a nested table`() {
+        catalog(
+            "|junit-jupiter = {",
+            "version = { ref = \"^junit-jupiter\"",
+        )
+    }
 
     @Test
-    fun `catalog version ref of a library`() = catalog("|kotlin = \"2.1.0\"", "kotlin-stdlib\", version.ref = \"^kotlin\"")
+    fun `catalog version ref of a library`() {
+        catalog(
+            "|kotlin = \"2.1.0\"",
+            "kotlin-stdlib\", version.ref = \"^kotlin\"",
+        )
+    }
 
     @Test
-    fun `catalog version ref of a plugin`() = catalog("|kotlin = \"2.1.0\"", "kotlin.jvm\", version.ref = \"^kotlin\"")
+    fun `catalog version ref of a plugin`() {
+        catalog(
+            "|kotlin = \"2.1.0\"",
+            "kotlin.jvm\", version.ref = \"^kotlin\"",
+        )
+    }
 
     @Test
     fun `nested array at the start of a line is no table header`() {
-        tokens("a.toml", "deps = [\n  [\"a\", \"b\"],\n  [1, 2],\n]\n[table]\n  [table.sub] # c\n[[bin]]\n").let {
-            assertEquals(listOf("[table]", "[table.sub]", "[[bin]]"), it.of(Cat.SECTION))
-            assertEquals(listOf("\"a\"", "\"b\""), it.of(Cat.STRING))
+        tokens(
+            "a.toml",
+            "deps = [\n  [\"a\", \"b\"],\n  [1, 2],\n]\n[table]\n  [table.sub] # c\n[[bin]]\n",
+        ).let {
+            assertEquals(
+                listOf("[table]", "[table.sub]", "[[bin]]"),
+                it.of(Cat.SECTION),
+            )
+            assertEquals(
+                listOf("\"a\"", "\"b\""),
+                it.of(Cat.STRING),
+            )
             assertEquals(listOf("1", "2"), it.of(Cat.NUMBER))
         }
     }
 
     @Test
     fun `single quoted key`() {
-        tokens("a.toml", "'quoted' = 1\n\"dq\".'sq'.bare = 'v'\n").let {
-            assertEquals(listOf("'quoted'", "\"dq\".'sq'.bare"), it.of(Cat.KEY))
+        tokens(
+            "a.toml",
+            "'quoted' = 1\n\"dq\".'sq'.bare = 'v'\n",
+        ).let {
+            assertEquals(
+                listOf("'quoted'", "\"dq\".'sq'.bare"),
+                it.of(Cat.KEY),
+            )
             assertEquals(listOf("'v'"), it.of(Cat.STRING))
         }
     }
@@ -183,15 +309,30 @@ class TomlTest : FmtTestCase() {
         inRoot: Boolean = true,
     ) = when {
         inRoot -> {
-            check(TestFile("Cargo.toml", markDef(root, def)), TestFile("crates/api/Cargo.toml", markRef(member, ref)))
+            check(
+                TestFile("Cargo.toml", markDef(root, def)),
+                TestFile(
+                    "crates/api/Cargo.toml",
+                    markRef(member, ref),
+                ),
+            )
         }
-        else -> check(TestFile("crates/api/Cargo.toml", mark(member, def, ref)), TestFile("Cargo.toml", root))
+        else -> check(
+            TestFile(
+                "crates/api/Cargo.toml",
+                mark(member, def, ref),
+            ),
+            TestFile("Cargo.toml", root),
+        )
     }
 
     private fun catalog(
         def: String,
         ref: String,
-    ) = check(TestFile("gradle/libs.versions.toml", mark(catalog, def, ref)))
+    ) = check(TestFile(
+        "gradle/libs.versions.toml",
+        mark(catalog, def, ref),
+    ))
 
     private fun List<FoundToken>.of(cat: Cat) = filter { it.cat == cat }.map { it.text }
 }

@@ -10,7 +10,10 @@ class EmbeddedCode(
     val pieces: List<Piece>,
 ) {
     companion object {
-        /** [range] where each of the [replaced] ranges reads as its text (in order, with no overlap), between [prefix] and [suffix]. */
+        /**
+         * [range] where each of the [replaced] ranges reads as its text (in order, with no overlap), between [prefix]
+         * and [suffix].
+         */
         fun of(
             range: TextRange,
             replaced: List<TextSpan> = emptyList(),
@@ -26,15 +29,23 @@ class EmbeddedCode(
                 val before = if (order == 0) prefix + text(replaced.take(index)) else ""
                 val until = kept.getOrNull(order + 1) ?: replaced.size
                 val end = if (order == kept.lastIndex) suffix else ""
-                Piece(TextRange(starts[index], ends[index]), before, text(replaced.subList(index, until)) + end)
+                Piece(
+                    TextRange(starts[index], ends[index]),
+                    before,
+                    text(replaced.subList(index, until)) + end,
+                )
             }
             return EmbeddedCode(pieces)
         }
 
-        private fun text(spans: List<TextSpan>): String = spans.joinToString("") { it.text }
+        private fun text(spans: List<TextSpan>): String {
+            return spans.joinToString("") { it.text }
+        }
     }
 
-    /** Makes the IDE read the pieces of [host] as [language]. With no piece there is nothing to do: the IDE would throw. */
+    /**
+     * Makes the IDE read the pieces of [host] as [language]. With no piece there is nothing to do: the IDE would throw.
+     */
     fun inject(
         registrar: MultiHostRegistrar,
         language: Language,
@@ -42,13 +53,28 @@ class EmbeddedCode(
     ) {
         if (pieces.isEmpty()) return
         pieces
-            .fold(registrar.startInjecting(language)) { places, piece -> places.addPlace(piece.prefix, piece.suffix, host, piece.range) }
+            .fold(
+                registrar.startInjecting(language),
+            ) { places, piece -> places.addPlace(
+                piece.prefix,
+                piece.suffix,
+                host,
+                piece.range,
+            ) }
             .doneInjecting()
     }
 
-    operator fun plus(next: EmbeddedCode): EmbeddedCode = EmbeddedCode(pieces + next.pieces)
+    operator fun plus(next: EmbeddedCode): EmbeddedCode {
+        return EmbeddedCode(pieces + next.pieces)
+    }
 
-    fun shiftRight(offset: Int): EmbeddedCode = EmbeddedCode(pieces.map { Piece(it.range.shiftRight(offset), it.prefix, it.suffix) })
+    fun shiftRight(offset: Int): EmbeddedCode {
+        return EmbeddedCode(pieces.map { Piece(
+            it.range.shiftRight(offset),
+            it.prefix,
+            it.suffix,
+        ) })
+    }
 
     /** A stretch of the host, with what the language reads before and after it. */
     class Piece(

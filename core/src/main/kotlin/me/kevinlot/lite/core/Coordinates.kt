@@ -1,6 +1,9 @@
 package me.kevinlot.lite.core
 
-/** The artifact of a Maven module: `kotlin-stdlib`. It is one folder of the Gradle cache: a path in it would leave the cache. */
+/**
+ * The artifact of a Maven module: `kotlin-stdlib`. It is one folder of the Gradle cache: a path in it would leave the
+ * cache.
+ */
 @JvmInline
 value class MavenArtifact(
     val value: String,
@@ -13,13 +16,20 @@ value class MavenArtifact(
     }
 
     init {
-        require(isFolderName(value)) { "This cannot be a folder of the Gradle cache: $value" }
+        require(
+            isFolderName(value),
+        ) { "This cannot be a folder of the Gradle cache: $value" }
     }
 
-    override fun toString() = value
+    override fun toString(): String {
+        return value
+    }
 }
 
-/** The group of a Maven module: `org.jetbrains.kotlin`. It is one folder of the Gradle cache: a path in it would leave the cache. */
+/**
+ * The group of a Maven module: `org.jetbrains.kotlin`. It is one folder of the Gradle cache: a path in it would leave
+ * the cache.
+ */
 @JvmInline
 value class MavenGroup(
     val value: String,
@@ -32,10 +42,14 @@ value class MavenGroup(
     }
 
     init {
-        require(isFolderName(value)) { "This cannot be a folder of the Gradle cache: $value" }
+        require(
+            isFolderName(value),
+        ) { "This cannot be a folder of the Gradle cache: $value" }
     }
 
-    override fun toString() = value
+    override fun toString(): String {
+        return value
+    }
 }
 
 /** The version of a Maven module: `2.1.0`. It is one folder of the Gradle cache: a path in it would leave the cache. */
@@ -51,10 +65,14 @@ value class MavenVersion(
     }
 
     init {
-        require(isFolderName(value)) { "This cannot be a folder of the Gradle cache: $value" }
+        require(
+            isFolderName(value),
+        ) { "This cannot be a folder of the Gradle cache: $value" }
     }
 
-    override fun toString() = value
+    override fun toString(): String {
+        return value
+    }
 }
 
 /** A dependency declared as `"group:artifact:version"` (or the Kotlin stdlib of the Kotlin plugin version). */
@@ -80,4 +98,6 @@ data class Coordinates(
 }
 
 /** Whether [text] names one folder: not its parent, and not a path. */
-private fun isFolderName(text: String): Boolean = ".." !in text && '/' !in text && '\\' !in text
+private fun isFolderName(text: String): Boolean {
+    return ".." !in text && '/' !in text && '\\' !in text
+}

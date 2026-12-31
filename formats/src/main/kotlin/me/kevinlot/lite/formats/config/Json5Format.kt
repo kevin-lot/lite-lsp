@@ -18,10 +18,16 @@ object Json5 : Format(
         Rule(R.SLASH, Cat.COMMENT),
         Rule(R.BLOCK, Cat.COMMENT),
         // start only at the start of a run: a run that fails at each of its offsets is quadratic
-        Rule("""(?:"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"|'[^'\\\n]*+(?:\\.[^'\\\n]*+)*+'|(?<![\w$])[A-Za-z_$][\w$]*)(?=\s*:)""", Cat.KEY),
+        Rule(
+            """(?:"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"|'[^'\\\n]*+(?:\\.[^'\\\n]*+)*+'|(?<![\w$])[A-Za-z_$][\w$]*)(?=\s*:)""",
+            Cat.KEY,
+        ),
         Rule(R.DQ, Cat.STRING),
         Rule(R.SQ, Cat.STRING),
-        Rule("""\b(?:true|false|null|Infinity|NaN)\b""", Cat.CONSTANT),
+        Rule(
+            """\b(?:true|false|null|Infinity|NaN)\b""",
+            Cat.CONSTANT,
+        ),
         Rule(R.NUMBER, Cat.NUMBER),
     )
 }

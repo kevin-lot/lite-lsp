@@ -16,7 +16,19 @@ abstract class DartExpressionParser : DartPatternParser() {
         const val SHIFT = 3
 
         /** The operators with two operands, from the tightest. `>`, `>>` and `as` are read apart. */
-        val LEVELS: Map<IElementType, Int> = listOf("* / % ~/", "+ -", "<<", "&", "^", "|", "< <= is", "== !=", "&&", "||", "??")
+        val LEVELS: Map<IElementType, Int> = listOf(
+            "* / % ~/",
+            "+ -",
+            "<<",
+            "&",
+            "^",
+            "|",
+            "< <= is",
+            "== !=",
+            "&&",
+            "||",
+            "??",
+        )
             .flatMapIndexed { index, signs -> signs.split(' ').map { sign -> (if (sign == "is") T.kw(sign) else T.op(sign)) to index + 1 } }
             .toMap()
 
@@ -35,22 +47,72 @@ abstract class DartExpressionParser : DartPatternParser() {
 
         val ASSIGNMENTS = TokenSet.create(
             T.ASSIGN,
-            *listOf("%=", "&&=", "&=", "*=", "+=", "-=", "/=", "<<=", "??=", "^=", "|=", "||=", "~/=").map(T::op).toTypedArray(),
+            *listOf(
+                "%=",
+                "&&=",
+                "&=",
+                "*=",
+                "+=",
+                "-=",
+                "/=",
+                "<<=",
+                "??=",
+                "^=",
+                "|=",
+                "||=",
+                "~/=",
+            ).map(T::op).toTypedArray(),
         )
 
         val BODY_STARTS = TokenSet.create(T.ARROW, T.LBRACE)
         val CASCADES = TokenSet.create(T.op(".."), T.op("?.."))
         val DOTS = TokenSet.create(T.DOT, T.op("?."))
-        val LITERALS = TokenSet.create(T.NUMBER, T.kw("false"), T.kw("null"), T.kw("true"))
+        val LITERALS = TokenSet.create(
+            T.NUMBER,
+            T.kw("false"),
+            T.kw("null"),
+            T.kw("true"),
+        )
         val OVERLOADABLE = TokenSet.create(
-            *listOf("%", "&", "*", "+", "-", "/", "<", "<<", "<=", "==", "^", "|", "~", "~/").map(T::op).toTypedArray(),
+            *listOf(
+                "%",
+                "&",
+                "*",
+                "+",
+                "-",
+                "/",
+                "<",
+                "<<",
+                "<=",
+                "==",
+                "^",
+                "|",
+                "~",
+                "~/",
+            ).map(T::op).toTypedArray(),
         )
         val POSTFIX = TokenSet.create(T.op("++"), T.op("--"))
-        val PREFIX = TokenSet.orSet(POSTFIX, TokenSet.create(T.EXCLAMATION, T.op("+"), T.op("-"), T.op("~")))
+        val PREFIX = TokenSet.orSet(
+            POSTFIX,
+            TokenSet.create(
+                T.EXCLAMATION,
+                T.op("+"),
+                T.op("-"),
+                T.op("~"),
+            ),
+        )
         val SPREADS = TokenSet.create(T.op("..."), T.op("...?"))
 
         /** In a function that is not `async`, `await` is a keyword only before one of these. */
-        val AFTER_AWAIT = TokenSet.orSet(T.STRING_STARTS, TokenSet.create(T.IDENT, T.kw("new"), T.kw("super"), T.kw("this")))
+        val AFTER_AWAIT = TokenSet.orSet(
+            T.STRING_STARTS,
+            TokenSet.create(
+                T.IDENT,
+                T.kw("new"),
+                T.kw("super"),
+                T.kw("this"),
+            ),
+        )
     }
 
     protected abstract fun block()
@@ -73,7 +135,9 @@ abstract class DartExpressionParser : DartPatternParser() {
             var m = mark()
             conditional()
             if (context.cascades && atAny(CASCADES)) {
-                while (atAny(CASCADES)) within(context.copy(cascades = false)) { cascade() }
+                while (atAny(CASCADES)) within(
+                    context.copy(cascades = false),
+                ) { cascade() }
                 m = finish(m, E.VALUE_EXPRESSION)
             }
             val length = assignmentLength()
@@ -111,21 +175,29 @@ abstract class DartExpressionParser : DartPatternParser() {
             return
         }
         expect(T.ARROW, "Function body")
-        within(context.copy(isAsync = isAsync)) { expression() }
+        within(
+            context.copy(isAsync = isAsync),
+        ) { expression() }
         if (!isClosure) expect(T.SEMI, "';'")
         m.done(E.FUNCTION_BODY)
     }
 
     /** Between brackets, the code can have cascades and closures again. */
-    protected inline fun inBrackets(parse: () -> Unit) = within(Context(isAsync = context.isAsync), parse)
+    protected inline fun inBrackets(parse: () -> Unit) = within(
+        Context(isAsync = context.isAsync),
+        parse,
+    )
 
-    protected fun isAwait(): Boolean = atWord("await") && (context.isAsync || isIn(after(here()), AFTER_AWAIT))
+    protected fun isAwait(): Boolean {
+        return atWord("await") && (context.isAsync || isIn(after(here()), AFTER_AWAIT))
+    }
 
     /** At `=>`, `{` or `async {`. */
     protected fun isBodyStart(step: Int): Boolean {
         if (isIn(step, BODY_STARTS)) return true
         val next = after(step)
-        return (isWord(step, "async") || isWord(step, "sync")) && (isIn(next, BODY_STARTS) || b.rawLookup(next) == T.STAR)
+        return (isWord(step, "async") || isWord(step, "sync"))
+            && (isIn(next, BODY_STARTS) || b.rawLookup(next) == T.STAR)
     }
 
     /** The number of tokens of the operator at [step] that a class can declare: `[]=`, `>>`, `+`. */
@@ -275,9 +347,13 @@ abstract class DartExpressionParser : DartPatternParser() {
             m.drop()
             return
         }
-        within(context.copy(cascades = true)) { expression() }
+        within(
+            context.copy(cascades = true),
+        ) { expression() }
         expect(T.COLON, "':'")
-        within(context.copy(cascades = false)) { expression() }
+        within(
+            context.copy(cascades = false),
+        ) { expression() }
         m.done(E.TERNARY_EXPRESSION)
     }
 
@@ -286,7 +362,10 @@ abstract class DartExpressionParser : DartPatternParser() {
         val next = after(here())
         val group = afterAngles(next) ?: next
         when {
-            at(T.kw("const")) && isIn(group, TokenSet.create(T.LBRACE, T.LBRACK)) -> collection()
+            at(T.kw("const")) && isIn(
+                group,
+                TokenSet.create(T.LBRACE, T.LBRACK),
+            ) -> collection()
             at(T.kw("const")) && b.rawLookup(next) == T.LPAREN -> parentheses()
             b.rawLookup(next) == T.DOT -> {
                 val m = mark()
@@ -343,7 +422,9 @@ abstract class DartExpressionParser : DartPatternParser() {
     }
 
     /** The number of `>` that touch at [step], 3 at most. */
-    private fun greaterSigns(step: Int): Int = (1..2).takeWhile { b.rawLookup(step + it) == T.GT }.size + 1
+    private fun greaterSigns(step: Int): Int {
+        return (1..2).takeWhile { b.rawLookup(step + it) == T.GT }.size + 1
+    }
 
     private fun ifElement() {
         val m = mark()
@@ -386,7 +467,12 @@ abstract class DartExpressionParser : DartPatternParser() {
     private fun isGenericConstructor(): Boolean {
         val dot = afterAngles(here()) ?: return false
         val name = after(dot)
-        return b.rawLookup(dot) == T.DOT && isIn(name, TokenSet.create(T.IDENT, T.kw("new"))) && b.rawLookup(after(name)) == T.LPAREN
+        return b.rawLookup(dot) == T.DOT
+            && isIn(
+                name,
+                TokenSet.create(T.IDENT, T.kw("new")),
+            )
+            && b.rawLookup(after(name)) == T.LPAREN
     }
 
     /** `a`, or `?a` for an element that is left out when it is null. */
@@ -557,7 +643,10 @@ abstract class DartExpressionParser : DartPatternParser() {
         val m = mark()
         switchHeader()
         if (expect(T.LBRACE, "'{'")) {
-            inBrackets { commaSeparated(T.RBRACE, T.COMMA) { switchExpressionCase() } }
+            inBrackets { commaSeparated(
+                T.RBRACE,
+                T.COMMA,
+            ) { switchExpressionCase() } }
             expect(T.RBRACE, "'}'")
         }
         m.done(E.SWITCH_EXPRESSION)
@@ -566,7 +655,9 @@ abstract class DartExpressionParser : DartPatternParser() {
     private fun switchExpressionCase() {
         val m = mark()
         pattern()
-        if (eatSoft("when")) within(context.copy(closures = false)) { expression() }
+        if (eatSoft("when")) within(
+            context.copy(closures = false),
+        ) { expression() }
         expect(T.ARROW, "'=>'")
         expression()
         m.done(E.SWITCH_EXPRESSION_CASE)

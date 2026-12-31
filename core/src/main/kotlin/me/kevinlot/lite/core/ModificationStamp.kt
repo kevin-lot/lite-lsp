@@ -11,5 +11,7 @@ value class ModificationStamp(
         fun of(file: VirtualFile) = ModificationStamp(file.modificationStamp)
     }
 
-    override fun toString() = value.toString()
+    override fun toString(): String {
+        return value.toString()
+    }
 }

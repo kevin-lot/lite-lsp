@@ -27,7 +27,10 @@ object RsTokens {
     val STRING = RsTokenType("STRING")
     val UNDERSCORE = RsTokenType("_")
 
-    /** `&&`, `||`, `<`, `<=`, `>>=`… are many tokens: `&&a`, `|| a` and `A<B<C>>` have another meaning. The parser joins them. */
+    /**
+     * `&&`, `||`, `<`, `<=`, `>>=`… are many tokens: `&&a`, `|| a` and `A<B<C>>` have another meaning. The parser joins
+     * them.
+     */
     val OPERATORS: Map<String, RsTokenType> = (
         "! != # $ % %= & &= ( ) * *= + += , - -= -> . .. ... ..= / /= : :: ; < = == => > ? @ [ ] ^ ^= { | |= } ~"
     )
@@ -35,7 +38,8 @@ object RsTokens {
         .associateWith(::RsTokenType)
 
     val KEYWORDS: Map<String, RsTokenType> = (
-        "Self as box break const continue crate else enum extern fn for if impl in let loop macro match mod move mut pub ref return "
+        "Self as box break const continue crate else enum extern fn for if impl in let loop macro match mod move "
+        + "mut pub ref return "
         + "self static struct super trait type unsafe use where while yield"
     )
         .split(' ')
@@ -66,12 +70,24 @@ object RsTokens {
 
     val COMMENTS = TokenSet.create(BLOCK_COMMENT, DOC_COMMENT, LINE_COMMENT)
     val KEYWORD_SET = TokenSet.create(*KEYWORDS.values.toTypedArray())
-    val LITERALS = TokenSet.create(BOOLEAN, BYTE, BYTE_STRING, CHARACTER, FLOAT, INTEGER, STRING)
+    val LITERALS = TokenSet.create(
+        BOOLEAN,
+        BYTE,
+        BYTE_STRING,
+        CHARACTER,
+        FLOAT,
+        INTEGER,
+        STRING,
+    )
     val OPENINGS = TokenSet.create(LBRACE, LBRACK, LPAREN)
     val OPERATOR_SET = TokenSet.create(*OPERATORS.values.toTypedArray())
     val STRINGS = TokenSet.create(BYTE_STRING, STRING)
 
-    fun kw(word: String): RsTokenType = KEYWORDS.getValue(word)
+    fun kw(word: String): RsTokenType {
+        return KEYWORDS.getValue(word)
+    }
 
-    fun op(text: String): RsTokenType = OPERATORS.getValue(text)
+    fun op(text: String): RsTokenType {
+        return OPERATORS.getValue(text)
+    }
 }

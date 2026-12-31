@@ -38,9 +38,15 @@ open class QmlElement(
     }
 
     val type: IElementType
-        get() = node.elementType
+        get() {
+            return node.elementType
+        }
 
-    fun child(t: IElementType): PsiElement? = node.findChildByType(t)?.psi
+    fun child(t: IElementType): PsiElement? {
+        return node
+            .findChildByType(t)
+            ?.psi
+    }
 
     /** Text of the soft keywords and keywords among the direct tokens (`readonly`, `default`…). */
     fun hasModifier(text: String) = node.getChildren(MODIFIERS).any { it.text == text }
@@ -53,13 +59,21 @@ class QmlBinding(
     node,
 ) {
     val path: String?
-        get() = target?.text?.replace(" ", "")
+        get() {
+            return target
+                ?.text
+                ?.replace(" ", "")
+        }
 
     val target: QmlPropertyRef?
-        get() = child(Q.PROPERTY_REF) as? QmlPropertyRef
+        get() {
+            return child(Q.PROPERTY_REF) as? QmlPropertyRef
+        }
 
     val value: PsiElement?
-        get() = children.lastOrNull { it !is QmlPropertyRef }
+        get() {
+            return children.lastOrNull { it !is QmlPropertyRef }
+        }
 }
 
 /** `import QtQuick.Layouts 1.15 as L` / `import "dir"`; with an alias, a JavaScript namespace (`L.Layout`). */
@@ -80,25 +94,43 @@ class QmlImport(
         }
 
     val path: LinkPath?
-        get() = node.findChildByType(T.STRING)?.text?.let { LinkPath(TsNamedDecl.unquote(it)) }
+        get() {
+            return node
+                .findChildByType(T.STRING)
+                ?.text
+                ?.let { LinkPath(TsNamedDecl.unquote(it)) }
+        }
 
     val uri: QmlModuleUri?
-        get() = child(Q.MODULE_URI)?.text?.let { QmlModuleUri(it.replace(" ", "")) }
+        get() {
+            return child(Q.MODULE_URI)
+                ?.text
+                ?.let { QmlModuleUri(it.replace(" ", "")) }
+        }
 
-    override fun hostType(): TsTy = QmlTypes.namespace(this)
+    override fun hostType(): TsTy {
+        return QmlTypes.namespace(this)
+    }
 }
 
-/** `id:`, `property`, `signal`, `enum`, enum member, signal parameter, inline `component`: named by their first identifier. */
+/**
+ * `id:`, `property`, `signal`, `enum`, enum member, signal parameter, inline `component`: named by their first
+ * identifier.
+ */
 class QmlNamed(
     node: ASTNode,
 ) : QmlElement(
     node,
 ), PsiNameIdentifierOwner, TsHostDecl {
     val isAlias: Boolean
-        get() = type == Q.PROPERTY && node.getChildren(SOFT_KEYWORDS).any { it.text == "alias" }
+        get() {
+            return type == Q.PROPERTY && node.getChildren(SOFT_KEYWORDS).any { it.text == "alias" }
+        }
 
     val typeRef: QmlTypeRef?
-        get() = PsiTreeUtil.getChildOfType(this, QmlTypeRef::class.java)
+        get() {
+            return PsiTreeUtil.getChildOfType(this, QmlTypeRef::class.java)
+        }
 
     /** Binding value of a property (an object, or JavaScript). */
     val value: PsiElement?
@@ -110,11 +142,19 @@ class QmlNamed(
                 ?.psi
         }
 
-    override fun getName(): String? = nameIdentifier?.text
+    override fun getName(): String? {
+        return nameIdentifier?.text
+    }
 
-    override fun getNameIdentifier(): PsiElement? = node.findChildByType(T.IDENTIFIER)?.psi
+    override fun getNameIdentifier(): PsiElement? {
+        return node
+            .findChildByType(T.IDENTIFIER)
+            ?.psi
+    }
 
-    override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
+    override fun getTextOffset(): Int {
+        return nameIdentifier?.textOffset ?: super.getTextOffset()
+    }
 
     /** `id`s are only visible in their document. */
     override fun getUseScope(): SearchScope {
@@ -122,7 +162,9 @@ class QmlNamed(
         return super.getUseScope()
     }
 
-    override fun hostType(): TsTy = QmlTypes.ofDeclaration(this)
+    override fun hostType(): TsTy {
+        return QmlTypes.ofDeclaration(this)
+    }
 
     override fun setName(name: String): PsiElement {
         nameIdentifier.renameLeaf(name)
@@ -137,21 +179,38 @@ class QmlObject(
     node,
 ), TsHostScope, TsHostDecl {
     val body: PsiElement?
-        get() = child(Q.OBJECT_BODY)
+        get() {
+            return child(Q.OBJECT_BODY)
+        }
 
     val id: QmlNamed?
-        get() = members.firstOrNull { it.node.elementType == Q.ID } as? QmlNamed
+        get() {
+            return members.firstOrNull { it.node.elementType == Q.ID } as? QmlNamed
+        }
 
     val members: List<PsiElement>
-        get() = body?.children?.toList().orEmpty()
+        get() {
+            return body
+                ?.children
+                ?.toList()
+                .orEmpty()
+        }
 
     val typeName: String?
-        get() = typeRef?.text
+        get() {
+            return typeRef?.text
+        }
 
     val typeRef: QmlTypeRef?
-        get() = child(Q.TYPE_REF) as? QmlTypeRef
+        get() {
+            return child(Q.TYPE_REF) as? QmlTypeRef
+        }
 
-    fun binding(path: String): QmlBinding? = members.filterIsInstance<QmlBinding>().firstOrNull { it.path == path }
+    fun binding(path: String): QmlBinding? {
+        return members
+            .filterIsInstance<QmlBinding>()
+            .firstOrNull { it.path == path }
+    }
 
     /** In a `.qmltypes` file: the value of `name: "…"` (and other string fields). */
     fun field(key: String): String? {
@@ -165,9 +224,13 @@ class QmlObject(
     override fun hostLookup(
         name: String,
         place: PsiElement,
-    ): List<PsiElement> = QmlResolver.javaScriptName(name, this)
+    ): List<PsiElement> {
+        return QmlResolver.javaScriptName(name, this)
+    }
 
-    override fun hostType(): TsTy = QmlTypes.ofObjectValue(this)
+    override fun hostType(): TsTy {
+        return QmlTypes.ofObjectValue(this)
+    }
 }
 
 /** A property name in a binding, a group or `on`: `anchors.fill`, `Layout.fillWidth`, `onClicked`. */
@@ -177,15 +240,26 @@ class QmlPropertyRef(
     node,
 ) {
     val nameElement: PsiElement?
-        get() = node.getChildren(IDENTIFIERS).lastOrNull()?.psi
+        get() {
+            return node
+                .getChildren(IDENTIFIERS)
+                .lastOrNull()
+                ?.psi
+        }
 
     val qualifier: QmlPropertyRef?
-        get() = firstChild as? QmlPropertyRef
+        get() {
+            return firstChild as? QmlPropertyRef
+        }
 
     val referencedName: String?
-        get() = nameElement?.text
+        get() {
+            return nameElement?.text
+        }
 
-    override fun getReference(): PsiReference? = nameElement?.let { QmlPropertyReference(this) }
+    override fun getReference(): PsiReference? {
+        return nameElement?.let { QmlPropertyReference(this) }
+    }
 }
 
 /** A type name: `Rectangle`, `Controls.Button`, `list<Item>`'s `Item`. */
@@ -195,16 +269,29 @@ class QmlTypeRef(
     node,
 ) {
     val nameElement: PsiElement?
-        get() = node.getChildren(IDENTIFIERS).lastOrNull()?.psi
+        get() {
+            return node
+                .getChildren(IDENTIFIERS)
+                .lastOrNull()
+                ?.psi
+        }
 
     /** `Controls` in `Controls.Button` (an import alias). */
     val qualifier: String?
-        get() = text.substringBeforeLast('.', "").takeIf { it.isNotEmpty() }
+        get() {
+            return text
+                .substringBeforeLast('.', "")
+                .takeIf { it.isNotEmpty() }
+        }
 
     val referencedName: String?
-        get() = nameElement?.text
+        get() {
+            return nameElement?.text
+        }
 
-    override fun getReference(): PsiReference? = nameElement?.let { QmlTypeReference(this) }
+    override fun getReference(): PsiReference? {
+        return nameElement?.let { QmlTypeReference(this) }
+    }
 }
 
 object QmlPsiFactoryImpl {

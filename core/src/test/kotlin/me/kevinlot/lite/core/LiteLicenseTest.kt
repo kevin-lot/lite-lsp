@@ -19,6 +19,9 @@ class LiteLicenseTest {
             .flatMap { module -> module.listFiles { file -> file.name.startsWith("THIRD_PARTY_LICENSE-") }.orEmpty().toList() }
             .map { it.relativeTo(root).path }
             .sorted()
-        assertEquals(emptyList<String>(), licenses.filter { it !in notice })
+        assertEquals(
+            emptyList<String>(),
+            licenses.filter { it !in notice },
+        )
     }
 }

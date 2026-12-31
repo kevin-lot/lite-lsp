@@ -18,19 +18,27 @@ object LiteText {
     fun decode(text: String): Outcome<String, LiteFailure> {
         val plusKept = text.replace("+", "%2B")
         return try {
-            Outcome.Ok(URLDecoder.decode(plusKept, Charsets.UTF_8))
+            Outcome.Ok(URLDecoder.decode(
+                plusKept,
+                Charsets.UTF_8,
+            ))
         } catch (_: IllegalArgumentException) {
             Outcome.Err(LiteFailure.Decode(text))
         }
     }
 
-    /** The object at the start of [text], with the comments that a `tsconfig.json` holds: `parseString` refuses one after the object. */
+    /**
+     * The object at the start of [text], with the comments that a `tsconfig.json` holds: `parseString` refuses one
+     * after the object.
+     */
     fun json(text: String): Outcome<JsonObject, LiteFailure> {
         val reader = JsonReader(StringReader(text)).apply { strictness = Strictness.LENIENT }
         return try {
             when (val root = JsonParser.parseReader(reader)) {
                 is JsonObject -> Outcome.Ok(root)
-                else -> Outcome.Err(LiteFailure.ParseJson("another JSON value"))
+                else -> Outcome.Err(LiteFailure.ParseJson(
+                    "another JSON value",
+                ))
             }
         } catch (e: JsonParseException) {
             Outcome.Err(LiteFailure.ParseJson(e.toString()))

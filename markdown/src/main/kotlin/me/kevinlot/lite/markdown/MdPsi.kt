@@ -71,7 +71,9 @@ open class MdFileReference(
     range,
     true,
 ) {
-    /** A renamed file keeps its links: the last path segment changes, and stays without `.md` when it had no extension. */
+    /**
+     * A renamed file keeps its links: the last path segment changes, and stays without `.md` when it had no extension.
+     */
     override fun handleElementRename(newElementName: String): PsiElement {
         val old = LinkPath(rangeInElement.substring(element.text))
         val name = if ('.' in old.name) newElementName else newElementName.removeSuffix(".md")
@@ -86,7 +88,9 @@ open class MdFileReference(
         return PsiElementResolveResult.createResults(listOfNotNull(file))
     }
 
-    protected open fun target(): PsiFileSystemItem? = Md.target(element, path)
+    protected open fun target(): PsiFileSystemItem? {
+        return Md.target(element, path)
+    }
 
     /** How the path writes [fileName]: `#` starts an anchor, and a destination without `<…>` ends at a space. */
     protected open fun written(fileName: String): String {
@@ -178,11 +182,23 @@ class MdCodeBlock(
         }
 
     val info: String
-        get() = node.findChildByType(T.FENCE_INFO)?.text?.trim()?.split(INFO_END)?.firstOrNull().orEmpty()
+        get() {
+            return node
+                .findChildByType(T.FENCE_INFO)
+                ?.text
+                ?.trim()
+                ?.split(INFO_END)
+                ?.firstOrNull()
+                .orEmpty()
+        }
 
-    override fun createLiteralTextEscaper(): LiteralTextEscaper<out PsiLanguageInjectionHost> = LiteralTextEscaper.createSimple(this)
+    override fun createLiteralTextEscaper(): LiteralTextEscaper<out PsiLanguageInjectionHost> {
+        return LiteralTextEscaper.createSimple(this)
+    }
 
-    override fun isValidHost() = true
+    override fun isValidHost(): Boolean {
+        return true
+    }
 
     override fun updateText(text: String): PsiLanguageInjectionHost {
         val block = MdFactory(project).codeBlock(text)
@@ -247,7 +263,9 @@ class MdCodeInjector : MultiHostInjector {
         }
     }
 
-    override fun elementsToInjectIn(): List<Class<out PsiElement>> = listOf(MdCodeBlock::class.java)
+    override fun elementsToInjectIn(): List<Class<out PsiElement>> {
+        return listOf(MdCodeBlock::class.java)
+    }
 
     override fun getLanguagesToInject(
         registrar: MultiHostRegistrar,
@@ -259,13 +277,17 @@ class MdCodeInjector : MultiHostInjector {
     }
 }
 
-/** `` `MdLexer.kt` ``, `` `docs/setup.md` ``: a code span naming a file links to it; any other code has no reference. */
+/**
+ * `` `MdLexer.kt` ``, `` `docs/setup.md` ``: a code span naming a file links to it; any other code has no reference.
+ */
 class MdCodeSpan(
     node: ASTNode,
 ) : MdElement(
     node,
 ) {
-    override fun getReference(): PsiReference? = references.firstOrNull()
+    override fun getReference(): PsiReference? {
+        return references.firstOrNull()
+    }
 
     override fun getReferences(): Array<PsiReference> {
         val ticks = text
@@ -276,7 +298,11 @@ class MdCodeSpan(
             .trim()
         if (!Md.looksLikePath(path)) return PsiReference.EMPTY_ARRAY
         val start = text.indexOf(path, ticks)
-        return arrayOf(MdCodeSpanReference(this, TextRange.from(start, path.length), LinkPath(path)))
+        return arrayOf(MdCodeSpanReference(
+            this,
+            TextRange.from(start, path.length),
+            LinkPath(path),
+        ))
     }
 }
 
@@ -289,10 +315,14 @@ class MdCodeSpanReference(
     range,
     path,
 ) {
-    override fun target(): PsiFileSystemItem? = Md.named(element, path)
+    override fun target(): PsiFileSystemItem? {
+        return Md.named(element, path)
+    }
 
     /** A code span has no escape. */
-    override fun written(fileName: String): String = fileName
+    override fun written(fileName: String): String {
+        return fileName
+    }
 }
 
 class MdFactory(
@@ -321,26 +351,43 @@ class MdFactory(
         return PsiTreeUtil.findChildOfType(dummy, MdLinkLabelRef::class.java) ?: incorrectOperation(label)
     }
 
-    private fun file(text: String): PsiFile = PsiFileFactory.getInstance(project).createFileFromText("dummy.md", MdFileType, text)
+    private fun file(text: String): PsiFile {
+        return PsiFileFactory
+            .getInstance(project)
+            .createFileFromText("dummy.md", MdFileType, text)
+    }
 }
 
-/** `## Title`, or `Title` over a `===` or `---` line: a link target (`#title`); renaming it updates the anchors that point to it. */
+/**
+ * `## Title`, or `Title` over a `===` or `---` line: a link target (`#title`); renaming it updates the anchors that
+ * point to it.
+ */
 class MdHeader(
     node: ASTNode,
 ) : MdElement(
     node,
 ), PsiNameIdentifierOwner {
     val anchor: HeaderAnchor
-        get() = Md.anchors(containingFile)[this] ?: Md.slug(name)
+        get() {
+            return Md.anchors(containingFile)[this] ?: Md.slug(name)
+        }
 
     val level: Int
-        get() = node.findChildByType(T.HEADER_MARKER)?.textLength ?: if (underline?.chars?.firstOrNull() == '-') 2 else 1
+        get() {
+            return node
+                .findChildByType(T.HEADER_MARKER)
+                ?.textLength
+                ?: if (underline?.chars?.firstOrNull() == '-') 2 else 1
+        }
 
     private val underline: ASTNode?
-        get() = node.findChildByType(T.SETEXT_MARKER)
+        get() {
+            return node.findChildByType(T.SETEXT_MARKER)
+        }
 
     override fun getName(): String {
-        return underline?.let { text.substring(0, it.startOffsetInParent).trim() } ?: text.substring(level).trim().trimEnd('#').trim()
+        return underline?.let { text.substring(0, it.startOffsetInParent).trim() }
+            ?: text.substring(level).trim().trimEnd('#').trim()
     }
 
     override fun getNameIdentifier(): PsiElement? {
@@ -352,7 +399,9 @@ class MdHeader(
             }
     }
 
-    override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
+    override fun getTextOffset(): Int {
+        return nameIdentifier?.textOffset ?: super.getTextOffset()
+    }
 
     override fun setName(name: String): PsiElement {
         val width = maxOf(name.length, 3)
@@ -370,10 +419,15 @@ class MdHtmlTag(
     node,
 ) {
     private companion object {
-        val TARGET = Regex("(?<![\\w-])(?:src|href)\\s*=\\s*[\"']([^\"'<>]+)[\"']", RegexOption.IGNORE_CASE)
+        val TARGET = Regex(
+            "(?<![\\w-])(?:src|href)\\s*=\\s*[\"']([^\"'<>]+)[\"']",
+            RegexOption.IGNORE_CASE,
+        )
     }
 
-    override fun getReference(): PsiReference? = references.firstOrNull()
+    override fun getReference(): PsiReference? {
+        return references.firstOrNull()
+    }
 
     override fun getReferences(): Array<PsiReference> {
         return TARGET
@@ -404,7 +458,10 @@ class MdLabelReference(
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
         val label = normalize(element.text)
         val definitions = PsiTreeUtil
-            .findChildrenOfType(element.containingFile, MdLinkDefinition::class.java)
+            .findChildrenOfType(
+                element.containingFile,
+                MdLinkDefinition::class.java,
+            )
             .filter {
                 val name = it
                     .name
@@ -422,19 +479,29 @@ class MdLine(
     private val file: PsiFile,
     private val offset: Int,
 ) : FakePsiElement() {
-    override fun equals(other: Any?) = other is MdLine && other.file == file && other.offset == offset
+    override fun equals(other: Any?): Boolean {
+        return other is MdLine && other.file == file && other.offset == offset
+    }
 
-    override fun getName(): String = file.name
+    override fun getName(): String {
+        return file.name
+    }
 
-    override fun getParent(): PsiElement = file
+    override fun getParent(): PsiElement {
+        return file
+    }
 
-    override fun getText(): String = ""
+    override fun getText(): String {
+        return ""
+    }
 
     override fun getTextOffset() = offset
 
     override fun getTextRange() = TextRange.from(offset, 0)
 
-    override fun hashCode() = 31 * file.hashCode() + offset
+    override fun hashCode(): Int {
+        return 31 * file.hashCode() + offset
+    }
 
     override fun isValid() = file.isValid
 }
@@ -450,11 +517,17 @@ class MdLineReference(
     range,
     true,
 ) {
-    override fun handleElementRename(newElementName: String): PsiElement = element
+    override fun handleElementRename(newElementName: String): PsiElement {
+        return element
+    }
 
-    override fun isReferenceTo(element: PsiElement) = false
+    override fun isReferenceTo(element: PsiElement): Boolean {
+        return false
+    }
 
-    override fun resolve(): PsiElement? = (Md.target(element, path) as? PsiFile)?.let { Md.line(it, line) }
+    override fun resolve(): PsiElement? {
+        return (Md.target(element, path) as? PsiFile)?.let { Md.line(it, line) }
+    }
 }
 
 /** `[label]: destination`. */
@@ -463,11 +536,19 @@ class MdLinkDefinition(
 ) : MdElement(
     node,
 ), PsiNameIdentifierOwner {
-    override fun getName(): String? = nameIdentifier?.text
+    override fun getName(): String? {
+        return nameIdentifier?.text
+    }
 
-    override fun getNameIdentifier(): PsiElement? = node.findChildByType(T.LINK_LABEL)?.psi
+    override fun getNameIdentifier(): PsiElement? {
+        return node
+            .findChildByType(T.LINK_LABEL)
+            ?.psi
+    }
 
-    override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
+    override fun getTextOffset(): Int {
+        return nameIdentifier?.textOffset ?: super.getTextOffset()
+    }
 
     override fun setName(name: String): PsiElement {
         val identifier = nameIdentifier ?: incorrectOperation("No label")
@@ -477,21 +558,36 @@ class MdLinkDefinition(
     }
 }
 
-/** `docs/setup.md#install`: the file (or folder), then the header of the anchor; `src/Foo.kt#L10`: the file, then its line. */
+/**
+ * `docs/setup.md#install`: the file (or folder), then the header of the anchor; `src/Foo.kt#L10`: the file, then its
+ * line.
+ */
 class MdLinkDestination(
     node: ASTNode,
 ) : MdElement(
     node,
 ) {
     val dest: String
-        get() = text.removePrefix("<").removeSuffix(">")
+        get() {
+            return text
+                .removePrefix("<")
+                .removeSuffix(">")
+        }
 
     private val offset: Int
-        get() = if (text.startsWith("<")) 1 else 0
+        get() {
+            return if (text.startsWith("<")) 1 else 0
+        }
 
-    override fun getReference(): PsiReference? = references.firstOrNull()
+    override fun getReference(): PsiReference? {
+        return references.firstOrNull()
+    }
 
-    override fun getReferences(): Array<PsiReference> = Md.references(this, offset, dest).toTypedArray()
+    override fun getReferences(): Array<PsiReference> {
+        return Md
+            .references(this, offset, dest)
+            .toTypedArray()
+    }
 }
 
 /** `[text][label]` / `[label]`: the definition with that label (case-insensitive). */
@@ -500,7 +596,11 @@ class MdLinkLabelRef(
 ) : MdElement(
     node,
 ) {
-    override fun getReference(): PsiReference? = text.takeIf { it.isNotBlank() }?.let { MdLabelReference(this) }
+    override fun getReference(): PsiReference? {
+        return text
+            .takeIf { it.isNotBlank() }
+            ?.let { MdLabelReference(this) }
+    }
 }
 
 object Md {
@@ -560,13 +660,18 @@ object Md {
             && ('/' in text || FILE_NAME.containsMatchIn(text))
     }
 
-    /** The file a code span names: as a link would, else from the content root, else the only project file of that name. */
+    /**
+     * The file a code span names: as a link would, else from the content root, else the only project file of that name.
+     */
     fun named(
         from: PsiElement,
         path: LinkPath,
     ): PsiFileSystemItem? {
         return target(from, path)
-            ?: path.value.takeIf { '/' in it && !it.startsWith("/") && !it.startsWith("~") }?.let { target(from, LinkPath("/$it")) }
+            ?: path.value.takeIf { '/' in it && !it.startsWith("/") && !it.startsWith("~") }?.let { target(
+                from,
+                LinkPath("/$it"),
+            ) }
             ?: path.value.takeIf { '/' !in it }?.let { unique(from.project, it) }
     }
 
@@ -581,7 +686,11 @@ object Md {
         val path = LinkPath(if (hash >= 0) dest.substring(0, hash) else dest.substringBefore('?'))
         val file = path
             .takeIf { it.value.isNotEmpty() }
-            ?.let { MdFileReference(element, TextRange.from(start, it.value.length), it) }
+            ?.let { MdFileReference(
+                element,
+                TextRange.from(start, it.value.length),
+                it,
+            ) }
         val fragment = dest
             .substring(hash + 1)
             .takeIf { hash >= 0 && it.isNotEmpty() }
@@ -593,7 +702,8 @@ object Md {
             ?.get(1)
             ?.toInt()
             ?.takeIf { path.value.isNotEmpty() }
-        val place = line?.let { MdLineReference(element, range, path, it) } ?: MdAnchorReference(element, range, path, fragment)
+        val place = line?.let { MdLineReference(element, range, path, it) }
+            ?: MdAnchorReference(element, range, path, fragment)
         return listOfNotNull(file, place)
     }
 
@@ -607,14 +717,21 @@ object Md {
         return HeaderAnchor(text)
     }
 
-    /** A link path: relative to the document, `/…` from its content root, `~/…` from home; `%20` decoded, `.md` optional. */
+    /**
+     * A link path: relative to the document, `/…` from its content root, `~/…` from home; `%20` decoded, `.md`
+     * optional.
+     */
     fun target(
         from: PsiElement,
         path: LinkPath,
     ): PsiFileSystemItem? {
         val vf = from.containingFile.originalFile.virtualFile ?: return null
         val decoded = LinkPath(decode(path.value))
-        val target = find(from.project, vf, decoded) ?: find(from.project, vf, LinkPath("$decoded.md")) ?: return null
+        val target = find(from.project, vf, decoded) ?: find(
+            from.project,
+            vf,
+            LinkPath("$decoded.md"),
+        ) ?: return null
         val manager = PsiManager.getInstance(from.project)
         if (target.isDirectory) return manager.findDirectory(target)
         return manager.findFile(target)

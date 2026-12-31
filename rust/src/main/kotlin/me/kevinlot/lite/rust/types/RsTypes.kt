@@ -85,7 +85,9 @@ data class Subst(
     val map: Map<PsiElement, Ty> = emptyMap(),
     val self: Ty? = null,
 ) {
-    operator fun get(p: PsiElement): Ty? = map[p]
+    operator fun get(p: PsiElement): Ty? {
+        return map[p]
+    }
 
     operator fun plus(o: Subst) = Subst(map + o.map, o.self ?: self)
 }
@@ -182,7 +184,11 @@ object RsTypes {
     /** The type of an expression (one of [RS_EXPRS]). */
     fun inferType(expr: PsiElement?): Ty {
         expr ?: return Ty.Unknown
-        return ModuleTree.cachedNonRecursive(expr, TYPE_KEY, Ty.Unknown) { infer(expr) }
+        return ModuleTree.cachedNonRecursive(
+            expr,
+            TYPE_KEY,
+            Ty.Unknown,
+        ) { infer(expr) }
     }
 
     fun methodCandidates(
@@ -242,8 +248,8 @@ object RsTypes {
     }
 
     /**
-     * The type that [ref] (one of [RS_TYPES]) writes. `P<T, T>` through some aliases doubles at each one: a type that is too large is
-     * unknown.
+     * The type that [ref] (one of [RS_TYPES]) writes. `P<T, T>` through some aliases doubles at each one: a type that
+     * is too large is unknown.
      */
     fun typeOf(
         ref: PsiElement?,
@@ -361,10 +367,12 @@ object RsTypes {
         }
     }
 
-    private fun deref(ty: Ty): Ty? = when (ty) {
-        is Ty.Ref -> ty.inner
-        is Ty.Adt -> assocType(ty, "Deref", "Target")
-        else -> null
+    private fun deref(ty: Ty): Ty? {
+        return when (ty) {
+            is Ty.Ref -> ty.inner
+            is Ty.Adt -> assocType(ty, "Deref", "Target")
+            else -> null
+        }
     }
 
     /** `#[derive(Clone, Debug)]`: the impls are macro-generated, so look at the trait itself. */
@@ -448,13 +456,21 @@ object RsTypes {
     private fun functionsNamed(
         owner: PsiElement,
         name: String,
-    ): List<PsiElement> = owner.child(E.MEMBERS)?.children.orEmpty().filter { it.isA(E.FUNCTION) && (it as RsNamedElement).name == name }
+    ): List<PsiElement> {
+        return owner
+            .child(E.MEMBERS)
+            ?.children
+            .orEmpty()
+            .filter { it.isA(E.FUNCTION) && (it as RsNamedElement).name == name }
+    }
 
     private fun implFns(
         impl: PsiElement,
         name: String,
         subst: Subst,
-    ): List<MethodHit> = functionsNamed(impl, name).map { MethodHit(it, subst) }
+    ): List<MethodHit> {
+        return functionsNamed(impl, name).map { MethodHit(it, subst) }
+    }
 
     private fun implItemsFor(
         ty: Ty.Adt,
@@ -645,7 +661,9 @@ object RsTypes {
             return Ty.Unknown
         }
         if (path.child(T.kw("Self")) != null && q == null) {
-            return subst.self ?: NameResolver.selfType(path).firstOrNull()?.let { itemType(it, emptyList()) } ?: Ty.Unknown
+            return subst.self
+                ?: NameResolver.selfType(path).firstOrNull()?.let { itemType(it, emptyList()) }
+                ?: Ty.Unknown
         }
         val args = typeArguments(path, subst)
         val target = NameResolver
@@ -671,13 +689,20 @@ object RsTypes {
                 .zip(args)
                 .toMap()
             val aliasSubst = subst + Subst(bound)
-            return ALIAS_GUARD.run(Ty.Unknown) { typeOfChild(target, aliasSubst) }
+            return ALIAS_GUARD.run(
+                Ty.Unknown,
+            ) { typeOfChild(target, aliasSubst) }
         }
         return itemType(target, args)
     }
 
     /** The bounds of [owner]'s `TYPE_PARAM_BOUNDS` (`T: A + B`, `trait B: A`, `where T: A`). */
-    private fun polybounds(owner: PsiElement): List<PsiElement> = owner.child(E.TYPE_PARAM_BOUNDS)?.children(E.POLYBOUND).orEmpty()
+    private fun polybounds(owner: PsiElement): List<PsiElement> {
+        return owner
+            .child(E.TYPE_PARAM_BOUNDS)
+            ?.children(E.POLYBOUND)
+            .orEmpty()
+    }
 
     private fun primitiveImpls(
         ty: Ty,
@@ -736,7 +761,8 @@ object RsTypes {
         name: String,
         args: List<Ty>,
     ): Ty {
-        val item = NameResolver.lexical(name, setOf(Ns.TYPES), anchor).firstOrNull() as? RsNamedElement ?: return Ty.Unknown
+        val item = NameResolver.lexical(name, setOf(Ns.TYPES), anchor).firstOrNull() as? RsNamedElement
+            ?: return Ty.Unknown
         if (!item.isA(E.STRUCT_ITEM) && !item.isA(E.ENUM_ITEM)) return Ty.Unknown
         return Ty.Adt(item, args)
     }
@@ -771,7 +797,13 @@ object RsTypes {
     private fun typeArguments(
         path: RsPath?,
         subst: Subst = Subst(),
-    ): List<Ty> = path?.child(E.TYPE_ARGUMENT_LIST)?.children(RS_TYPES).orEmpty().map { typeOf(it, subst) }
+    ): List<Ty> {
+        return path
+            ?.child(E.TYPE_ARGUMENT_LIST)
+            ?.children(RS_TYPES)
+            .orEmpty()
+            .map { typeOf(it, subst) }
+    }
 
     /** The type of the type child (one of [RS_TYPES]) of [owner]. */
     private fun typeOfChild(
@@ -792,7 +824,11 @@ object RsTypes {
             pattern is Ty.Adt && actual is Ty.Adt -> pattern.args.zip(actual.args).forEach { (p, a) -> unify(p, a, map) }
             pattern is Ty.Ref && actual is Ty.Ref -> unify(pattern.inner, actual.inner, map)
             pattern is Ty.Slice && actual is Ty.Slice -> unify(pattern.elem, actual.elem, map)
-            pattern is Ty.Tuple && actual is Ty.Tuple -> pattern.items.zip(actual.items).forEach { (p, a) -> unify(p, a, map) }
+            pattern is Ty.Tuple && actual is Ty.Tuple -> pattern.items.zip(actual.items).forEach { (p, a) -> unify(
+                p,
+                a,
+                map,
+            ) }
         }
     }
 

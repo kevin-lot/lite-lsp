@@ -60,8 +60,15 @@ class AngularEditorHighlighterProvider : EditorHighlighterProvider {
     ): EditorHighlighter {
         return LayeredLexerEditorHighlighter(AngularHighlighter(), colors).apply {
             SyntaxHighlighterFactory
-                .getSyntaxHighlighter(HTMLLanguage.INSTANCE, project, virtualFile)
-                .let { registerLayer(AngularTokens.CONTENT, LayerDescriptor(it, "")) }
+                .getSyntaxHighlighter(
+                    HTMLLanguage.INSTANCE,
+                    project,
+                    virtualFile,
+                )
+                .let { registerLayer(
+                    AngularTokens.CONTENT,
+                    LayerDescriptor(it, ""),
+                ) }
         }
     }
 }
@@ -82,11 +89,17 @@ class AngularFragment(
     node,
 ), PsiLanguageInjectionHost {
     val kind: IElementType
-        get() = node.firstChildNode.elementType
+        get() {
+            return node.firstChildNode.elementType
+        }
 
-    override fun createLiteralTextEscaper(): LiteralTextEscaper<AngularFragment> = LiteralTextEscaper.createSimple(this)
+    override fun createLiteralTextEscaper(): LiteralTextEscaper<AngularFragment> {
+        return LiteralTextEscaper.createSimple(this)
+    }
 
-    override fun isValidHost(): Boolean = true
+    override fun isValidHost(): Boolean {
+        return true
+    }
 
     override fun updateText(text: String): PsiLanguageInjectionHost {
         (node.firstChildNode as LeafElement).replaceWithText(text)
@@ -100,7 +113,9 @@ class AngularHighlighter : SyntaxHighlighterBase() {
         val KEYWORD = arrayOf(DefaultLanguageHighlighterColors.KEYWORD)
     }
 
-    override fun getHighlightingLexer(): Lexer = AngularLexer()
+    override fun getHighlightingLexer(): Lexer {
+        return AngularLexer()
+    }
 
     override fun getTokenHighlights(tokenType: IElementType): Array<TextAttributesKey> {
         return when (tokenType) {
@@ -130,8 +145,17 @@ class AngularLexer : LiteLexer() {
         const val LOOP_HEADER = 6
 
         const val TEXT = 0
-        val DEFERRED = setOf("@defer", "@error", "@loading", "@placeholder")
-        val HEADERS = mapOf(DEFER_HEADER to AngularTokens.TRIGGERS, HEADER to AngularTokens.HEADER, LOOP_HEADER to AngularTokens.LOOP)
+        val DEFERRED = setOf(
+            "@defer",
+            "@error",
+            "@loading",
+            "@placeholder",
+        )
+        val HEADERS = mapOf(
+            DEFER_HEADER to AngularTokens.TRIGGERS,
+            HEADER to AngularTokens.HEADER,
+            LOOP_HEADER to AngularTokens.LOOP,
+        )
     }
 
     private var text = ""
@@ -145,7 +169,11 @@ class AngularLexer : LiteLexer() {
             DEFER -> {
                 when {
                     c.isWhitespace() -> token(TokenType.WHITE_SPACE, blanks(), state)
-                    c == '(' -> token(AngularTokens.PUNCTUATION, start + 1, state + HEADER_OF)
+                    c == '(' -> token(
+                        AngularTokens.PUNCTUATION,
+                        start + 1,
+                        state + HEADER_OF,
+                    )
                     else -> content()
                 }
             }
@@ -153,23 +181,43 @@ class AngularLexer : LiteLexer() {
             LOOP_HEADER,
             DEFER_HEADER -> {
                 when {
-                    c == ')' -> token(AngularTokens.PUNCTUATION, start + 1, TEXT)
-                    else -> token(HEADERS.getValue(state), AngularSyntax.closing(text, start, ')') ?: end, state)
+                    c == ')' -> token(
+                        AngularTokens.PUNCTUATION,
+                        start + 1,
+                        TEXT,
+                    )
+                    else -> token(
+                        HEADERS.getValue(state),
+                        AngularSyntax.closing(text, start, ')') ?: end,
+                        state,
+                    )
                 }
             }
             INTERPOLATION -> {
                 when {
                     text.startsWith("}}", start) -> token(AngularTokens.BRACES, start + 2, TEXT)
                     else -> {
-                        token(AngularTokens.EXPRESSION, text.indexOf("}}", start).takeIf { it in start until end } ?: end, INTERPOLATION)
+                        token(
+                            AngularTokens.EXPRESSION,
+                            text.indexOf("}}", start).takeIf { it in start until end } ?: end,
+                            INTERPOLATION,
+                        )
                     }
                 }
             }
             LET -> {
                 when {
                     c.isWhitespace() -> token(TokenType.WHITE_SPACE, blanks(), LET)
-                    c == ';' -> token(AngularTokens.PUNCTUATION, start + 1, TEXT)
-                    else -> token(AngularTokens.DECLARATION, AngularSyntax.closing(text, start, ';') ?: end, LET)
+                    c == ';' -> token(
+                        AngularTokens.PUNCTUATION,
+                        start + 1,
+                        TEXT,
+                    )
+                    else -> token(
+                        AngularTokens.DECLARATION,
+                        AngularSyntax.closing(text, start, ';') ?: end,
+                        LET,
+                    )
                 }
             }
             else -> content()
@@ -183,12 +231,18 @@ class AngularLexer : LiteLexer() {
 
     override fun stateHere() = state
 
-    private fun blanks(): Int = (start until end).firstOrNull { !text[it].isWhitespace() } ?: end
+    private fun blanks(): Int {
+        return (start until end).firstOrNull { !text[it].isWhitespace() } ?: end
+    }
 
     private fun content(): IElementType {
         val keyword = keywordAt(start)
         return when {
-            text.startsWith("{{", start) -> token(AngularTokens.BRACES, start + 2, INTERPOLATION)
+            text.startsWith("{{", start) -> token(
+                AngularTokens.BRACES,
+                start + 2,
+                INTERPOLATION,
+            )
             keyword != null -> {
                 token(
                     AngularTokens.KEYWORD,
@@ -258,7 +312,9 @@ class AngularViewProvider(
     file,
     eventSystemEnabled,
 ), TemplateLanguageFileViewProvider {
-    override fun cloneInner(copy: VirtualFile): MultiplePsiFilesPerDocumentFileViewProvider = AngularViewProvider(manager, copy, false)
+    override fun cloneInner(copy: VirtualFile): MultiplePsiFilesPerDocumentFileViewProvider {
+        return AngularViewProvider(manager, copy, false)
+    }
 
     override fun createFile(language: Language): PsiFile? {
         val file = LanguageParserDefinitions.INSTANCE
@@ -269,11 +325,17 @@ class AngularViewProvider(
         return file
     }
 
-    override fun getBaseLanguage(): Language = AngularLanguage
+    override fun getBaseLanguage(): Language {
+        return AngularLanguage
+    }
 
-    override fun getLanguages(): Set<Language> = setOf(AngularLanguage, HTMLLanguage.INSTANCE)
+    override fun getLanguages(): Set<Language> {
+        return setOf(AngularLanguage, HTMLLanguage.INSTANCE)
+    }
 
-    override fun getTemplateDataLanguage(): Language = HTMLLanguage.INSTANCE
+    override fun getTemplateDataLanguage(): Language {
+        return HTMLLanguage.INSTANCE
+    }
 }
 
 class AngularViewProviderFactory : FileViewProviderFactory {
@@ -282,25 +344,37 @@ class AngularViewProviderFactory : FileViewProviderFactory {
         language: Language?,
         manager: PsiManager,
         eventSystemEnabled: Boolean,
-    ): FileViewProvider = AngularViewProvider(manager, file, eventSystemEnabled)
+    ): FileViewProvider {
+        return AngularViewProvider(manager, file, eventSystemEnabled)
+    }
 }
 
 object AngularFileType : LanguageFileType(
     AngularLanguage,
 ), TemplateLanguageFileType {
-    override fun getDefaultExtension() = "component.html"
+    override fun getDefaultExtension(): String {
+        return "component.html"
+    }
 
-    override fun getDescription() = "Angular template (Lite)"
+    override fun getDescription(): String {
+        return "Angular template (Lite)"
+    }
 
-    override fun getIcon(): Icon = AllIcons.FileTypes.Html
+    override fun getIcon(): Icon {
+        return AllIcons.FileTypes.Html
+    }
 
-    override fun getName() = "Angular template (Lite)"
+    override fun getName(): String {
+        return "Angular template (Lite)"
+    }
 }
 
 object AngularLanguage : Language(
     "LiteAngular",
 ), TemplateLanguage {
-    override fun getDisplayName() = "Angular template (Lite)"
+    override fun getDisplayName(): String {
+        return "Angular template (Lite)"
+    }
 }
 
 object AngularTokens {
@@ -317,6 +391,17 @@ object AngularTokens {
 
     val FILE = IFileElementType(AngularLanguage)
     val FRAGMENT = IElementType("FRAGMENT", AngularLanguage)
-    val FRAGMENTS = TokenSet.create(DECLARATION, EXPRESSION, HEADER, LOOP, TRIGGERS)
-    val TEMPLATE_DATA = TemplateDataElementType("LITE_ANGULAR_HTML", AngularLanguage, CONTENT, OUTER)
+    val FRAGMENTS = TokenSet.create(
+        DECLARATION,
+        EXPRESSION,
+        HEADER,
+        LOOP,
+        TRIGGERS,
+    )
+    val TEMPLATE_DATA = TemplateDataElementType(
+        "LITE_ANGULAR_HTML",
+        AngularLanguage,
+        CONTENT,
+        OUTER,
+    )
 }

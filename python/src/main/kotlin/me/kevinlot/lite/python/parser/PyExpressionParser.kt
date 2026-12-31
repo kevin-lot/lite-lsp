@@ -6,7 +6,9 @@ import me.kevinlot.lite.core.LiteParser
 import me.kevinlot.lite.python.lexer.PyTokens as T
 import me.kevinlot.lite.python.parser.PyElementTypes as E
 
-/** The expressions and the assignment targets. A function that can find no expression returns false and reads nothing. */
+/**
+ * The expressions and the assignment targets. A function that can find no expression returns false and reads nothing.
+ */
 abstract class PyExpressionParser : LiteParser(
     comments = T.TRIVIA,
     lineJoin = T.LINE_JOIN,
@@ -38,7 +40,13 @@ abstract class PyExpressionParser : LiteParser(
             put(T.DOUBLE_STAR, POWER)
         }
 
-        val CONSTANTS = TokenSet.create(T.NUMBER, T.kw("None"), T.kw("True"), T.kw("False"), T.kw("__debug__"))
+        val CONSTANTS = TokenSet.create(
+            T.NUMBER,
+            T.kw("None"),
+            T.kw("True"),
+            T.kw("False"),
+            T.kw("__debug__"),
+        )
         val SIGNS = T.operators("+", "-", "~")
         val STARS = TokenSet.create(T.STAR, T.DOUBLE_STAR)
         val STRING_STARTS = TokenSet.create(T.STRING, T.DOCSTRING, T.FSTRING_BEGIN)
@@ -53,7 +61,9 @@ abstract class PyExpressionParser : LiteParser(
 
     /** A token on the next line is not a part of this statement. */
     @IgnorableReturnValue
-    final override fun eat(type: IElementType): Boolean = (type == T.SEMICOLON || !ended()) && super.eat(type)
+    final override fun eat(type: IElementType): Boolean {
+        return (type == T.SEMICOLON || !ended()) && super.eat(type)
+    }
 
     /** `: T` or `-> T`. */
     protected fun annotation() {
@@ -96,7 +106,9 @@ abstract class PyExpressionParser : LiteParser(
     protected inline fun bracketed(
         close: IElementType,
         item: () -> Boolean,
-    ): Boolean = inBrackets(close) { items(close, item) }
+    ): Boolean {
+        return inBrackets(close) { items(close, item) }
+    }
 
     protected fun closeBracket(outside: Int) {
         openBrackets = outside
@@ -132,7 +144,9 @@ abstract class PyExpressionParser : LiteParser(
 
     /** `a`, `*a`, `a, b` (a tuple without brackets), `yield a`. */
     @IgnorableReturnValue
-    protected fun expressionList(): Boolean = if (at(T.kw("yield"))) yieldExpression() else tuple { item() }
+    protected fun expressionList(): Boolean {
+        return if (at(T.kw("yield"))) yieldExpression() else tuple { item() }
+    }
 
     protected fun identifier() {
         if (!eat(T.IDENTIFIER)) b.error("Identifier expected")
@@ -172,7 +186,9 @@ abstract class PyExpressionParser : LiteParser(
         }
     }
 
-    protected fun openBracket(): Int = openBrackets++
+    protected fun openBracket(): Int {
+        return openBrackets++
+    }
 
     protected fun parameterList(
         close: IElementType,
@@ -234,7 +250,9 @@ abstract class PyExpressionParser : LiteParser(
         return true
     }
 
-    protected fun targets(): Boolean = tuple { target() }
+    protected fun targets(): Boolean {
+        return tuple { target() }
+    }
 
     /** An expression without commas: `lambda`, `a := b`, `a if b else c`. */
     @IgnorableReturnValue
@@ -297,7 +315,9 @@ abstract class PyExpressionParser : LiteParser(
         return true
     }
 
-    private fun atComprehension(): Boolean = at(T.kw("for")) || (at(T.kw("async")) && la(1) == T.kw("for"))
+    private fun atComprehension(): Boolean {
+        return at(T.kw("for")) || (at(T.kw("async")) && la(1) == T.kw("for"))
+    }
 
     /** `{}`, `{a: 1, **b}`, `{a, b}`, `{a: b for …}`, `{a for …}`. */
     private fun braces() {
@@ -560,7 +580,9 @@ abstract class PyExpressionParser : LiteParser(
     }
 
     private fun subscript() {
-        inBrackets(T.RBRACKET) { required { tuple { indexItem() } } }
+        inBrackets(
+            T.RBRACKET,
+        ) { required { tuple { indexItem() } } }
     }
 
     /** `yield`, `yield a, b`, `yield from a` */

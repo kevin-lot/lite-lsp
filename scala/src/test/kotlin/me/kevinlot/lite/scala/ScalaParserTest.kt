@@ -128,7 +128,10 @@ class ScalaParserTest : ScalaTestCase() {
             val d = custom"x${'$'}name"
         """,
         )
-        assertEquals(7, PsiTreeUtil.findChildrenOfType(file, ScalaRef::class.java).count { it.name == "name" })
+        assertEquals(
+            7,
+            PsiTreeUtil.findChildrenOfType(file, ScalaRef::class.java).count { it.name == "name" },
+        )
     }
 
     @Test
@@ -157,7 +160,10 @@ class ScalaParserTest : ScalaTestCase() {
         """,
         )
         val main = PsiTreeUtil.findChildOfType(file, ScalaClass::class.java)
-        assertEquals(listOf("a", "b", "c", "d", "e", "f", "g"), main?.members?.map { it.name })
+        assertEquals(
+            listOf("a", "b", "c", "d", "e", "f", "g"),
+            main?.members?.map { it.name },
+        )
     }
 
     @Test
@@ -237,10 +243,20 @@ class ScalaParserTest : ScalaTestCase() {
         val inner = PsiTreeUtil
             .findChildrenOfType(file, ScalaClass::class.java)
             .first { it.name == "Inner" }
-        assertEquals("a.b.c.d.Inner", inner.qualifiedName?.value)
-        assertEquals(listOf("a.b.c.d", "a.b.c", "a.b", ""), ScalaFiles.visiblePackages(inner).map { it.value })
         assertEquals(
-            listOf("a.b.c.d" to "Inner", "a.b.c" to "tools", "a.b.c.tools" to "limit"),
+            "a.b.c.d.Inner",
+            inner.qualifiedName?.value,
+        )
+        assertEquals(
+            listOf("a.b.c.d", "a.b.c", "a.b", ""),
+            ScalaFiles.visiblePackages(inner).map { it.value },
+        )
+        assertEquals(
+            listOf(
+                "a.b.c.d" to "Inner",
+                "a.b.c" to "tools",
+                "a.b.c.tools" to "limit",
+            ),
             ScalaFiles.topLevel(file).map { it.packageName.value to it.declaration.name },
         )
     }
@@ -415,7 +431,21 @@ class ScalaParserTest : ScalaTestCase() {
         )
         val lib = PsiTreeUtil.findChildOfType(file, ScalaClass::class.java)
         assertEquals(
-            listOf("fold", "Iter", "refined", "loaders", "View", "::", "::", "->", "#::", "<:<", "cast", "nothing", "x"),
+            listOf(
+                "fold",
+                "Iter",
+                "refined",
+                "loaders",
+                "View",
+                "::",
+                "::",
+                "->",
+                "#::",
+                "<:<",
+                "cast",
+                "nothing",
+                "x",
+            ),
             lib?.members?.map { it.name },
         )
     }
@@ -504,19 +534,53 @@ class ScalaParserTest : ScalaTestCase() {
         val names = PsiTreeUtil
             .findChildrenOfType(file, ScalaClass::class.java)
             .map { it.name }
-        assertEquals(listOf("Color", "Tree", "Shape", "Circle", "Shapes"), names)
+        assertEquals(
+            listOf(
+                "Color",
+                "Tree",
+                "Shape",
+                "Circle",
+                "Shapes",
+            ),
+            names,
+        )
         val shapes = PsiTreeUtil
             .findChildrenOfType(file, ScalaClass::class.java)
             .first { it.name == "Shapes" }
         assertEquals(
-            listOf("ordering", null, "scaled", "isBig", "largest", "Id", "classify", "total", "each"),
+            listOf(
+                "ordering",
+                null,
+                "scaled",
+                "isBig",
+                "largest",
+                "Id",
+                "classify",
+                "total",
+                "each",
+            ),
             shapes.members.map { it.name },
         )
         val softKeywords = PsiTreeUtil
-            .collectElements(file) { it.node.elementType == ScalaTokens.SOFT_KEYWORD }
+            .collectElements(
+                file,
+            ) { it.node.elementType == ScalaTokens.SOFT_KEYWORD }
             .map { it.text }
             .toSet()
-        assertEquals(setOf("as", "end", "enum", "extension", "given", "inline", "opaque", "then", "using"), softKeywords)
+        assertEquals(
+            setOf(
+                "as",
+                "end",
+                "enum",
+                "extension",
+                "given",
+                "inline",
+                "opaque",
+                "then",
+                "using",
+            ),
+            softKeywords,
+        )
     }
 
     @Test
@@ -534,7 +598,9 @@ class ScalaParserTest : ScalaTestCase() {
             }
         """,
         )
-        assertEmpty(PsiTreeUtil.collectElements(file) { it.node.elementType == ScalaTokens.SOFT_KEYWORD })
+        assertEmpty(PsiTreeUtil.collectElements(
+            file,
+        ) { it.node.elementType == ScalaTokens.SOFT_KEYWORD })
     }
 
     @Test
@@ -605,7 +671,17 @@ class ScalaParserTest : ScalaTestCase() {
         )
         val dotc = PsiTreeUtil.findChildOfType(file, ScalaClass::class.java)
         assertEquals(
-            listOf("conditions", "leading", "clauses", "recover", "Extension", "Elem", "listOrd", "captured", "quoted"),
+            listOf(
+                "conditions",
+                "leading",
+                "clauses",
+                "recover",
+                "Extension",
+                "Elem",
+                "listOrd",
+                "captured",
+                "quoted",
+            ),
             dotc?.members?.map { it.name },
         )
     }

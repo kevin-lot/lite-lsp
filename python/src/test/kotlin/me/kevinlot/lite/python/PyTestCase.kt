@@ -26,7 +26,10 @@ abstract class PyTestCase : BasePlatformTestCase() {
 
     protected fun declarations(code: String): List<PyNamedDecl> {
         return PsiTreeUtil
-            .findChildrenOfType(myFixture.configureByText("a.py", code), PyNamedDecl::class.java)
+            .findChildrenOfType(
+                myFixture.configureByText("a.py", code),
+                PyNamedDecl::class.java,
+            )
             .toList()
     }
 

@@ -56,11 +56,17 @@ class TsGlobalIndex : LiteKeysIndex<TsFile>(
 
     override fun getInputFilter() = DefaultFileTypeSpecificInputFilter(TsFileType, JsFileType)
 
-    override fun getName(): ID<String, Void> = KEY
+    override fun getName(): ID<String, Void> {
+        return KEY
+    }
 
-    override fun getVersion() = 2
+    override fun getVersion(): Int {
+        return 2
+    }
 
-    override fun keys(file: TsFile): Collection<String> = TsGlobals.indexKeys(file)
+    override fun keys(file: TsFile): Collection<String> {
+        return TsGlobals.indexKeys(file)
+    }
 }
 
 /** `const { key: local } = value`: the member `key` of `value`. */
@@ -87,7 +93,9 @@ class TsModuleReference(
     TextRange(1, maxOf(1, element.textLength - 1)),
     true,
 ) {
-    override fun handleElementRename(newElementName: String): PsiElement = element
+    override fun handleElementRename(newElementName: String): PsiElement {
+        return element
+    }
 
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
         val targets = TsModules.targets(element)
@@ -101,10 +109,12 @@ class TsNameReference(
     element,
     { element.nameElement },
 ) {
-    override fun resolveTargets(): List<PsiElement> = TsResolver.resolve(element)
+    override fun resolveTargets(): List<PsiElement> {
+        return TsResolver.resolve(element)
+    }
 
-    // A namespace (`import * as x`) and an Angular pipe have a name of their own: a rename of the file or of the class keeps it.
-    // A QML document names a type without its extensions (`Form.ui.qml`).
+    // A namespace (`import * as x`) and an Angular pipe have a name of their own: a rename of the file or of the class
+    // keeps it. A QML document names a type without its extensions (`Form.ui.qml`).
     override fun written(
         nameToken: PsiElement,
         newName: String,
@@ -132,7 +142,11 @@ class TsShorthandReference(
 
     override fun resolveTargets(): List<PsiElement> {
         val name = element.name ?: return emptyList()
-        return TsResolver.resolveName(name, element.parent ?: element, Space.VALUE)
+        return TsResolver.resolveName(
+            name,
+            element.parent ?: element,
+            Space.VALUE,
+        )
     }
 }
 
@@ -148,7 +162,11 @@ object TsGlobals {
         spec: ModuleSpecifier,
     ): List<PsiElement> {
         return INDEX
-            .psiFiles(from.project, "module:$spec", TsEnvironments.scopeOf(from))
+            .psiFiles(
+                from.project,
+                "module:$spec",
+                TsEnvironments.scopeOf(from),
+            )
             .flatMap { f -> f.children.filter { it.node.elementType == E.AMBIENT_MODULE && (it as TsNamedDecl).name == spec.value } }
     }
 
@@ -207,7 +225,11 @@ object TsGlobals {
         space: Space,
     ): List<PsiElement> {
         return INDEX
-            .psiFiles(place.project, name, TsEnvironments.scopeOf(place))
+            .psiFiles(
+                place.project,
+                name,
+                TsEnvironments.scopeOf(place),
+            )
             .flatMap { f -> globalDecls(f)[name].orEmpty() }
             .filter { TsScopes.matches(it, space) }
     }
@@ -225,7 +247,11 @@ object TsGlobals {
             val environments = TsEnvironments
                 .getInstance(file.project)
                 .modificationTracker
-            CachedValueProvider.Result.create(ConcurrentHashMap(), PsiModificationTracker.MODIFICATION_COUNT, environments)
+            CachedValueProvider.Result.create(
+                ConcurrentHashMap(),
+                PsiModificationTracker.MODIFICATION_COUNT,
+                environments,
+            )
         }
         cache[name]?.let { return it.orElse(null) }
         val found = lookup(name, place, Space.TYPE).firstOrNull { it is TsClass }
@@ -258,7 +284,11 @@ object TsGlobals {
 
 /** Interpreter-like libraries never change during a session; the environment tracker invalidates them. */
 object TsLibraryOracle : LibraryOracle {
-    override fun tracker(e: PsiElement): ModificationTracker = TsEnvironments.getInstance(e.project).modificationTracker
+    override fun tracker(e: PsiElement): ModificationTracker {
+        return TsEnvironments
+            .getInstance(e.project)
+            .modificationTracker
+    }
 }
 
 object TsResolver {
@@ -293,7 +323,12 @@ object TsResolver {
     fun resolve(ref: TsReferenceExpr): List<PsiElement> {
         return GUARD.run(
             emptyList(),
-        ) { LiteCache.cachedNonRecursive(ref, RESOLVE, TsLibraryOracle, emptyList()) { doResolve(ref).distinct() } }
+        ) { LiteCache.cachedNonRecursive(
+            ref,
+            RESOLVE,
+            TsLibraryOracle,
+            emptyList(),
+        ) { doResolve(ref).distinct() } }
     }
 
     /** Lexical scopes outwards, then globals; imports are followed to the declaration they bring in. */
@@ -366,8 +401,10 @@ object TsResolver {
 
     /** The module of `require("x")` initializing [variable]. */
     private fun required(variable: TsElement): PsiElement? {
-        val call = variable.initializer?.takeIf { it.node.elementType == E.CALL_EXPRESSION } as? TsElement ?: return null
-        val spec = (call.child(E.ARGUMENT_LIST) as? TsElement)?.child(E.MODULE_SPECIFIER) as? TsModuleSpecifier ?: return null
+        val call = variable.initializer?.takeIf { it.node.elementType == E.CALL_EXPRESSION } as? TsElement
+            ?: return null
+        val spec = (call.child(E.ARGUMENT_LIST) as? TsElement)?.child(E.MODULE_SPECIFIER) as? TsModuleSpecifier
+            ?: return null
         return TsModules
             .targets(spec)
             .firstOrNull()
@@ -424,7 +461,11 @@ object TsScopes {
         E.TYPE_PARAMETER,
         E.NAMESPACE_DECLARATION,
     )
-    private val TYPE_ONLY = setOf(E.INTERFACE_DECLARATION, E.TYPE_ALIAS, E.TYPE_PARAMETER)
+    private val TYPE_ONLY = setOf(
+        E.INTERFACE_DECLARATION,
+        E.TYPE_ALIAS,
+        E.TYPE_PARAMETER,
+    )
 
     /** Names in a parameter or a destructuring pattern. */
     fun bindings(
@@ -510,7 +551,10 @@ object TsScopes {
                     .children
                     .filter { it.node.elementType == E.VARIABLE }
                     .flatMap { v ->
-                        if ((v as TsNamedDecl).nameIdentifier != null) listOf(v) else mutableListOf<PsiElement>().also { bindings(v, it) }
+                        if ((v as TsNamedDecl).nameIdentifier != null) listOf(v) else mutableListOf<PsiElement>().also { bindings(
+                            v,
+                            it,
+                        ) }
                     }
             }
             else -> emptyList()
@@ -569,8 +613,13 @@ object TsScopes {
     }
 }
 
-/** Whether [name] is a name that the code gives itself to [target], a file (`import * as x`) or a class: a rename keeps it. */
+/**
+ * Whether [name] is a name that the code gives itself to [target], a file (`import * as x`) or a class: a rename keeps
+ * it.
+ */
 private fun hasOtherName(
     target: PsiElement,
     name: String,
-): Boolean = target is TsFile || (target is TsClass && target.name != name)
+): Boolean {
+    return target is TsFile || (target is TsClass && target.name != name)
+}

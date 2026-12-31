@@ -16,8 +16,8 @@ import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 
 /**
- * How a language finds its project: the nearest [rootManifests], else [moduleManifests], else the highest `src/` or `.git`. Without these,
- * the content root. Never above it: the sibling projects of a workspace stay apart.
+ * How a language finds its project: the nearest [rootManifests], else [moduleManifests], else the highest `src/` or
+ * `.git`. Without these, the content root. Never above it: the sibling projects of a workspace stay apart.
  */
 data class ProjectLayout(
     val rootManifests: List<String>,
@@ -25,7 +25,10 @@ data class ProjectLayout(
     /** Build outputs and caches inside a project (may hold copies of sources): ignored by lookups. */
     val outputDirs: Set<String>,
 ) {
-    /** The root of [file], or null when it is not on the disk: no tool can read its project. The tests have files in memory (`temp`). */
+    /**
+     * The root of [file], or null when it is not on the disk: no tool can read its project. The tests have files in
+     * memory (`temp`).
+     */
     fun diskRootOf(
         project: Project,
         file: VirtualFile,
@@ -58,8 +61,8 @@ data class ProjectLayout(
     }
 
     /**
-     * Lookup scope of [e]'s project (cached on its file; the provider only captures the file). [oracle] adds what the language itself
-     * treats as libraries (e.g. Rust's std and Cargo crates).
+     * Lookup scope of [e]'s project (cached on its file; the provider only captures the file). [oracle] adds what the
+     * language itself treats as libraries (e.g. Rust's std and Cargo crates).
      */
     fun scopeOf(
         e: PsiElement,
@@ -74,7 +77,10 @@ data class ProjectLayout(
             val project = file.project
             val extra: (VirtualFile) -> Boolean = { vf -> oracle?.isLibraryFile(project, vf) == true }
             val libraryTracker = oracle?.tracker(file)
-            val deps = listOfNotNull(PsiModificationTracker.MODIFICATION_COUNT, libraryTracker).toTypedArray()
+            val deps = listOfNotNull(
+                PsiModificationTracker.MODIFICATION_COUNT,
+                libraryTracker,
+            ).toTypedArray()
             val scope = LiteProjectScope.create(project, this, file.virtualFile, extra)
             CachedValueProvider.Result.create(scope, *deps)
         }
@@ -100,8 +106,18 @@ private constructor(
             extraLibrary: (VirtualFile) -> Boolean = { false },
         ): LiteProjectScope {
             val root = layout.rootOf(project, file)
-            val ownOutput = ownOutput(root, file?.let { FilePath(it.path) }, layout.outputDirs)
-            return LiteProjectScope(project, root, ownOutput, layout.outputDirs, extraLibrary)
+            val ownOutput = ownOutput(
+                root,
+                file?.let { FilePath(it.path) },
+                layout.outputDirs,
+            )
+            return LiteProjectScope(
+                project,
+                root,
+                ownOutput,
+                layout.outputDirs,
+                extraLibrary,
+            )
         }
 
         /** The output dir of [root] that [path] is in, when it is below one. */
@@ -141,14 +157,25 @@ private constructor(
     }
 
     override fun equals(other: Any?): Boolean {
-        return other is LiteProjectScope && other.root == root && other.ownOutput == ownOutput && other.project == project
+        return other is LiteProjectScope
+            && other.root == root
+            && other.ownOutput == ownOutput
+            && other.project == project
     }
 
-    override fun hashCode() = root.hashCode() * 31 + ownOutput.hashCode()
+    override fun hashCode(): Int {
+        return root.hashCode() * 31 + ownOutput.hashCode()
+    }
 
-    override fun isSearchInLibraries() = true
+    override fun isSearchInLibraries(): Boolean {
+        return true
+    }
 
-    override fun isSearchInModuleContent(aModule: Module) = true
+    override fun isSearchInModuleContent(aModule: Module): Boolean {
+        return true
+    }
 
-    override fun toString() = "Lite project ${root ?: "<whole project>"}"
+    override fun toString(): String {
+        return "Lite project ${root ?: "<whole project>"}"
+    }
 }

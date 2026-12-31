@@ -24,5 +24,7 @@ class FishShebangDetector : FileTypeRegistry.FileTypeDetector {
         return FishFileType.takeIf { file.extension == null && SHEBANG.containsMatchIn(firstLine) }
     }
 
-    override fun getDesiredContentPrefixLength(): Int = PREFIX_LENGTH
+    override fun getDesiredContentPrefixLength(): Int {
+        return PREFIX_LENGTH
+    }
 }

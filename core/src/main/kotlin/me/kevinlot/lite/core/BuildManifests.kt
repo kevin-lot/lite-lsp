@@ -14,8 +14,8 @@ import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 
 /**
- * The libraries a language reads from its manifests (Gradle's jars, Cargo's crates, a venv, `node_modules`): a project service, loaded in
- * the background for the files the editor opens, read again when a manifest changes.
+ * The libraries a language reads from its manifests (Gradle's jars, Cargo's crates, a venv, `node_modules`): a project
+ * service, loaded in the background for the files the editor opens, read again when a manifest changes.
  */
 interface LiteEnvironment {
     /** Loads, unless already done, the environment of the project holding [file]. */
@@ -25,7 +25,7 @@ interface LiteEnvironment {
     fun reload(changed: Collection<FilePath>)
 
     /** The [folders] are gone: the environments in them are read again, to see what is left. */
-    fun removed(folders: Collection<FilePath>) = Unit
+    fun removed(folders: Collection<FilePath>) {}
 }
 
 /**
@@ -43,11 +43,15 @@ abstract class BuildManifests : ProjectActivity {
     abstract fun rootsOf(manifest: VirtualFile): ModuleRoots
 
     /** The libraries these manifests give, when the language reads them. */
-    open fun environment(project: Project): LiteEnvironment? = null
+    open fun environment(project: Project): LiteEnvironment? {
+        return null
+    }
 
     override suspend fun execute(project: Project) = watch(project, project)
 
-    fun isManifest(name: String): Boolean = name in manifests || manifests.any { it.startsWith("*.") && name.endsWith(it.substring(1)) }
+    fun isManifest(name: String): Boolean {
+        return name in manifests || manifests.any { it.startsWith("*.") && name.endsWith(it.substring(1)) }
+    }
 
     /** Updates the roots and loads the environment now, then on each change, until [parent] is disposed. */
     internal fun watch(
@@ -83,7 +87,10 @@ abstract class BuildManifests : ProjectActivity {
             .forEach { environment.ensureLoadedFor(it) }
     }
 
-    /** A manifest changed: the environment is read again; a manifest changed or a folder appeared (`target/`): the roots. */
+    /**
+     * A manifest changed: the environment is read again; a manifest changed or a folder appeared (`target/`): the
+     * roots.
+     */
     private fun changed(
         project: Project,
         events: List<VFileEvent>,

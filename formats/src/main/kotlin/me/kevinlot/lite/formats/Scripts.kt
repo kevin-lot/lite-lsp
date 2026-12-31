@@ -1,6 +1,6 @@
 /*
- * Shell scripts in other formats (`run: |`, `RUN`, recipes): one token, read as Lite Shell found by id, with no compile link.
- * What the format itself links (`${{ … }}`, `$(VAR)`, `{{name}}`) stays its own: the shell sees a plain word.
+ * Shell scripts in other formats (`run: |`, `RUN`, recipes): one token, read as Lite Shell found by id, with no compile
+ * link. What the format itself links (`${{ … }}`, `$(VAR)`, `{{name}}`) stays its own: the shell sees a plain word.
  */
 
 package me.kevinlot.lite.formats
@@ -23,8 +23,8 @@ abstract class ScriptRules {
     open val substitutions: List<Substitution> = emptyList()
 
     /**
-     * The lines of the script in [word] (offsets in its text), without what is not shell (indentation, `@` prefixes); none when it is no
-     * shell script.
+     * The lines of the script in [word] (offsets in its text), without what is not shell (indentation, `@` prefixes);
+     * none when it is no shell script.
      */
     abstract fun lines(
         word: FmtWord,
@@ -39,7 +39,9 @@ data class Substitution(
 )
 
 class ScriptInjector : MultiHostInjector {
-    override fun elementsToInjectIn(): List<Class<out PsiElement>> = listOf(FmtWord::class.java)
+    override fun elementsToInjectIn(): List<Class<out PsiElement>> {
+        return listOf(FmtWord::class.java)
+    }
 
     override fun getLanguagesToInject(
         registrar: MultiHostRegistrar,
@@ -81,12 +83,15 @@ object Scripts {
             .lines(word, file)
             .ifEmpty { return EmbeddedCode(emptyList()) }
         val replaced = replaced(word, file, rules)
-        return EmbeddedCode(lines.flatMap { line -> EmbeddedCode.of(line, replaced.filter { line.contains(it.range) }).pieces })
+        return EmbeddedCode(lines.flatMap { line -> EmbeddedCode.of(
+            line,
+            replaced.filter { line.contains(it.range) },
+        ).pieces })
     }
 
     /**
-     * Each line of [body] from [from] on, with its line break, after at most [indent] blanks (not for the first line when [first] is
-     * false).
+     * Each line of [body] from [from] on, with its line break, after at most [indent] blanks (not for the first line
+     * when [first] is false).
      */
     fun lines(
         body: String,
@@ -94,7 +99,10 @@ object Scripts {
         indent: Int = 0,
         first: Boolean = false,
     ): List<TextRange> {
-        val starts = listOf(from) + (from until body.length).filter { body[it] == '\n' }.map { it + 1 }.filter { it < body.length }
+        val starts = (
+            listOf(from)
+            + (from until body.length).filter { body[it] == '\n' }.map { it + 1 }.filter { it < body.length }
+        )
         return starts
             .mapIndexed { index, start ->
                 val end = starts.getOrNull(index + 1) ?: body.length
@@ -133,9 +141,15 @@ object Scripts {
                 TextSpan(shifted, PLACEHOLDER)
             }
         )
-            .sortedWith(compareBy({ it.range.startOffset }, { -it.range.length }))
+            .sortedWith(compareBy(
+                { it.range.startOffset },
+                { -it.range.length },
+            ))
         return all.fold(
             emptyList(),
-        ) { kept, cut -> kept.takeIf { it.isNotEmpty() && cut.range.startOffset < it.last().range.endOffset } ?: (kept + cut) }
+        ) { kept, cut -> kept.takeIf { it.isNotEmpty() && cut.range.startOffset < it.last().range.endOffset } ?: (
+            kept
+            + cut
+        ) }
     }
 }

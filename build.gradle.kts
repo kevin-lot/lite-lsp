@@ -5,8 +5,8 @@ plugins {
     id("org.jetbrains.intellij.platform")
 }
 
-// Only create-tag chooses the version of a release: release.yml gives it in RELEASE_VERSION. A pull request or a computer gives no version:
-// 0.0.0. Only the root project has it: a module version goes into its jar.
+// Only create-tag chooses the version of a release: release.yml gives it in RELEASE_VERSION. A pull request or a
+// computer gives no version: 0.0.0. Only the root project has it: a module version goes into its jar.
 version = providers
     .environmentVariable("RELEASE_VERSION")
     .getOrElse("")
@@ -28,7 +28,9 @@ allprojects {
     ) {
         description = "Resolves every locked configuration: with --write-locks, writes the gradle.lockfile of the project."
         notCompatibleWithConfigurationCache("reads the configurations of the project when it runs")
-        doFirst { require(gradle.startParameter.isWriteDependencyLocks) { "run it with --write-locks" } }
+        doFirst { require(
+            gradle.startParameter.isWriteDependencyLocks,
+        ) { "run it with --write-locks" } }
         doLast { configurations.filter { it.isCanBeResolved && !it.name.startsWith("intellijPluginVerifier") }.forEach { it.resolve() } }
     }
 }
@@ -45,7 +47,8 @@ repositories {
 
 dependencies {
     intellijPlatform {
-        // The IntelliJ IDEA the plugin compiles and is tested against: `platformVersion`, downloaded once and cached by Gradle.
+        // The IntelliJ IDEA the plugin compiles and is tested against: `platformVersion`, downloaded once and cached by
+        // Gradle.
         intellijIdea(providers.gradleProperty("platformVersion"))
         bundledPlugin("com.intellij.java")
         pluginComposedModule(implementation(project(":core")))
@@ -64,7 +67,8 @@ dependencies {
         pluginComposedModule(implementation(project(":protobuf")))
         pluginComposedModule(implementation(project(":terminal")))
     }
-    // The first versions without a known vulnerability. Remove a line when the UI tests of the Gradle plugin ask for a later version.
+    // The first versions without a known vulnerability. Remove a line when the UI tests of the Gradle plugin ask for a
+    // later version.
     constraints {
         "testUiImplementation"("at.yawk.lz4:lz4-java:1.11.4")
         "testUiImplementation"("com.fasterxml.jackson.core:jackson-databind:2.22.3")
@@ -90,15 +94,19 @@ intellijPlatform {
     }
 }
 
-// The licenses of Lite and of the code it imports (NOTICE), in the META-INF folder of the plugin's jar at the paths that NOTICE gives: MIT
-// and Apache 2.0 ask for them in each copy.
+// The licenses of Lite and of the code it imports (NOTICE), in the META-INF folder of the plugin's jar at the paths
+// that NOTICE gives: MIT and Apache 2.0 ask for them in each copy.
 tasks.processResources {
     from(
         layout.projectDirectory,
     ) {
         // else each top-level folder of the checkout gives an empty folder in META-INF
         includeEmptyDirs = false
-        include("*/THIRD_PARTY_LICENSE-*.txt", "LICENSE", "NOTICE")
+        include(
+            "*/THIRD_PARTY_LICENSE-*.txt",
+            "LICENSE",
+            "NOTICE",
+        )
         into("META-INF")
     }
 }

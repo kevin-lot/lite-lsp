@@ -80,14 +80,20 @@ object QmlTypes {
         }
     }
 
-    fun instance(obj: QmlObject): TsTy = TsTy.Host(Instance(obj))
+    fun instance(obj: QmlObject): TsTy {
+        return TsTy.Host(Instance(obj))
+    }
 
     fun isTypeInfo(
         e: PsiElement,
         kind: String,
-    ) = e is QmlObject && e.typeName == kind && (e.containingFile as? QmlFile)?.isTypeInfo == true
+    ): Boolean {
+        return e is QmlObject && e.typeName == kind && (e.containingFile as? QmlFile)?.isTypeInfo == true
+    }
 
-    fun namespace(import: QmlImport): TsTy = TsTy.Host(Namespace(import))
+    fun namespace(import: QmlImport): TsTy {
+        return TsTy.Host(Namespace(import))
+    }
 
     /** The object behind a type target: a document's root, an inline component's object, a Qt `Component`. */
     fun objectOf(target: PsiElement): QmlObject? {
@@ -125,7 +131,8 @@ object QmlTypes {
     fun typeTargets(member: PsiElement): List<PsiElement> {
         return when {
             member is QmlNamed && member.type == Q.PROPERTY -> {
-                (member.value as? QmlObject)?.let { listOf(it) } ?: member.typeRef?.let { QmlResolver.resolveType(it) }.orEmpty()
+                (member.value as? QmlObject)?.let { listOf(it) }
+                    ?: member.typeRef?.let { QmlResolver.resolveType(it) }.orEmpty()
             }
             isTypeInfo(member, "Property") -> {
                 val component = (member as QmlObject)
@@ -140,7 +147,13 @@ object QmlTypes {
     private fun builtin(
         name: String,
         place: PsiElement,
-    ): TsTy = QmlEnvironment.jsRoot(place.project)?.let { components(it)[CppTypeName(name)] }?.let { instance(it) } ?: TsTy.Unknown
+    ): TsTy {
+        return QmlEnvironment
+            .jsRoot(place.project)
+            ?.let { components(it)[CppTypeName(name)] }
+            ?.let { instance(it) }
+            ?: TsTy.Unknown
+    }
 
     private fun propertyType(p: QmlNamed): TsTy {
         val value = p.value
@@ -170,20 +183,26 @@ object QmlTypes {
     data class Instance(
         val obj: QmlObject,
     ) : TsHostType {
-        override fun hostMembers(name: String): List<PsiElement> = QmlResolver.members(obj, name)
+        override fun hostMembers(name: String): List<PsiElement> {
+            return QmlResolver.members(obj, name)
+        }
     }
 
     /** `import org.kde.kirigami as Kirigami`: `Kirigami.Units` is a type of that module. */
     data class Namespace(
         val import: QmlImport,
     ) : TsHostType {
-        override fun hostMembers(name: String): List<PsiElement> = QmlResolver.typesOf(import, name)
+        override fun hostMembers(name: String): List<PsiElement> {
+            return QmlResolver.typesOf(import, name)
+        }
     }
 
     /** A Qt type named in JavaScript (`Text.AlignLeft`, `Theme.colorSet`). */
     data class TypeValue(
         val component: QmlObject,
     ) : TsHostType {
-        override fun hostMembers(name: String): List<PsiElement> = QmlResolver.typeValueMembers(component, name)
+        override fun hostMembers(name: String): List<PsiElement> {
+            return QmlResolver.typeValueMembers(component, name)
+        }
     }
 }

@@ -29,7 +29,9 @@ object RsInheritance : LiteHierarchy {
     private val MEMBERS = TokenSet.create(E.CONSTANT, E.FUNCTION, E.TYPE_ALIAS)
 
     /** Whether [member] is an item of an `impl Trait for X` block (not of an inherent `impl X`). */
-    fun implementsTrait(member: PsiElement): Boolean = ownerOf(member)?.let { it.isA(E.IMPL_ITEM) && it.child(E.TRAIT_REF) != null } == true
+    fun implementsTrait(member: PsiElement): Boolean {
+        return ownerOf(member)?.let { it.isA(E.IMPL_ITEM) && it.child(E.TRAIT_REF) != null } == true
+    }
 
     /** Impl blocks of a struct, enum or union; impl blocks and sub-traits (`trait B: A`, transitively) of a trait. */
     override fun inheritors(
@@ -48,7 +50,9 @@ object RsInheritance : LiteHierarchy {
         }
     }
 
-    override fun isMember(element: PsiElement): Boolean = ownerOf(element)?.let { it.isA(E.TRAIT_ITEM) || implementsTrait(element) } == true
+    override fun isMember(element: PsiElement): Boolean {
+        return ownerOf(element)?.let { it.isA(E.TRAIT_ITEM) || implementsTrait(element) } == true
+    }
 
     override fun overridden(member: PsiElement): List<PsiElement> {
         if (!implementsTrait(member)) return emptyList()
@@ -77,9 +81,17 @@ object RsInheritance : LiteHierarchy {
     private fun direct(
         trait: PsiElement,
         scope: SearchScope,
-    ): List<PsiElement> = LiteHierarchy.users(trait, scope).mapNotNull(::inheritorAt).distinct()
+    ): List<PsiElement> {
+        return LiteHierarchy
+            .users(trait, scope)
+            .mapNotNull(::inheritorAt)
+            .distinct()
+    }
 
-    /** The `impl Trait for X` or `trait B: Trait` whose trait position holds [ref] (not a type argument, not a bound of a parameter). */
+    /**
+     * The `impl Trait for X` or `trait B: Trait` whose trait position holds [ref] (not a type argument, not a bound of
+     * a parameter).
+     */
     private fun inheritorAt(ref: PsiElement): PsiElement? {
         val owner = ref
             .parent
@@ -109,14 +121,18 @@ object RsInheritance : LiteHierarchy {
     private fun subTraits(
         item: PsiElement,
         scope: SearchScope,
-    ): List<PsiElement> = if (item.isA(E.TRAIT_ITEM)) direct(item, scope).filter { it.isA(E.TRAIT_ITEM) } else emptyList()
+    ): List<PsiElement> {
+        return if (item.isA(E.TRAIT_ITEM)) direct(item, scope).filter { it.isA(E.TRAIT_ITEM) } else emptyList()
+    }
 
     private fun traitInheritors(
         trait: PsiElement,
         scope: SearchScope,
     ): List<PsiElement> {
         return LiteHierarchy
-            .reachable(trait) { next -> if (next == trait) direct(trait, scope) else subTraits(next, scope) }
+            .reachable(
+                trait,
+            ) { next -> if (next == trait) direct(trait, scope) else subTraits(next, scope) }
             .filter { it != trait }
     }
 }

@@ -42,8 +42,8 @@ object DartLocalizations {
     private val RECEIVER = Regex("""(?i)l10n|localizations|\bS\.(?:of|current)\b""")
 
     /**
-     * The messages [ref] names, instead of [found]: when it is a member of a localizations class (`AppLocalizations`, `S`), or, the
-     * generated code being absent, of something named like one (`context.l10n.title`).
+     * The messages [ref] names, instead of [found]: when it is a member of a localizations class (`AppLocalizations`,
+     * `S`), or, the generated code being absent, of something named like one (`context.l10n.title`).
      */
     fun entries(
         ref: DartRef,
@@ -54,7 +54,9 @@ object DartLocalizations {
             .takeIf { it.isA(E.REFERENCE_EXPRESSION) && it.firstChild != ref }
             ?.firstChild
             ?: return found
-        val owner = found.firstNotNullOfOrNull { target -> PsiTreeUtil.findFirstParent(target) { it.elementType in DartResolver.CLASSES } }
+        val owner = found.firstNotNullOfOrNull { target -> PsiTreeUtil.findFirstParent(
+            target,
+        ) { it.elementType in DartResolver.CLASSES } }
         val names = owner
             ?.let { listOf(DartType(it)) + DartTypes.supertypes(DartType(it)) }
             .orEmpty()
@@ -66,7 +68,13 @@ object DartLocalizations {
         val localized = bundle != null || "S" in names || (found.isEmpty() && RECEIVER.containsMatchIn(qualifier.text))
         if (!localized || DumbService.isDumb(ref.project)) return found
         val anchor = (owner ?: ref).containingFile?.originalFile?.virtualFile ?: return found
-        return messages(ref.project, anchor, ArbKey.of(ref.referencedName), bundle?.takeIf { it.isNotEmpty() }).ifEmpty { found }
+        return messages(
+            ref.project,
+            anchor,
+            ArbKey.of(ref.referencedName),
+            bundle?.takeIf { it.isNotEmpty() },
+        )
+            .ifEmpty { found }
     }
 
     /** The name of the getter generated for [key]. */
@@ -75,10 +83,17 @@ object DartLocalizations {
             .split('_')
             .filter { it.isNotEmpty() }
         if (words.isEmpty()) return key
-        return words.first().replaceFirstChar(Char::lowercase) + words.drop(1).joinToString("") { it.replaceFirstChar(Char::uppercase) }
+        return (
+            words.first().replaceFirstChar(Char::lowercase)
+            + words.drop(1).joinToString(
+                "",
+            ) { it.replaceFirstChar(Char::uppercase) }
+        )
     }
 
-    fun isEntry(element: PsiElement?): Boolean = element?.containingFile?.originalFile?.virtualFile?.extension == EXTENSION
+    fun isEntry(element: PsiElement?): Boolean {
+        return element?.containingFile?.originalFile?.virtualFile?.extension == EXTENSION
+    }
 
     private fun files(project: Project): List<VirtualFile> {
         return CachedValuesManager
@@ -87,8 +102,15 @@ object DartLocalizations {
                 project,
                 FILES,
                 {
-                    val found = FilenameIndex.getAllFilesByExt(project, EXTENSION, GlobalSearchScope.projectScope(project))
-                    CachedValueProvider.Result.create(found.sortedBy { it.path }, VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS)
+                    val found = FilenameIndex.getAllFilesByExt(
+                        project,
+                        EXTENSION,
+                        GlobalSearchScope.projectScope(project),
+                    )
+                    CachedValueProvider.Result.create(
+                        found.sortedBy { it.path },
+                        VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS,
+                    )
                 },
                 false,
             )
@@ -97,7 +119,9 @@ object DartLocalizations {
     private fun isNamed(
         file: VirtualFile,
         bundle: String,
-    ): Boolean = file.name.startsWith("${bundle}_") || bundle in file.path.split('/')
+    ): Boolean {
+        return file.name.startsWith("${bundle}_") || bundle in file.path.split('/')
+    }
 
     /** Where the messages of each key start. */
     private fun keys(file: PsiFile): Map<ArbKey, List<Int>> {
@@ -106,13 +130,19 @@ object DartLocalizations {
             KEYS,
         ) {
             val messages = ArbMessages(file.text).messages
-            CachedValueProvider.Result.create(messages.groupBy({ ArbKey.of(it.text) }, { it.range.startOffset }), file)
+            CachedValueProvider.Result.create(
+                messages.groupBy(
+                    { ArbKey.of(it.text) },
+                    { it.range.startOffset },
+                ),
+                file,
+            )
         }
     }
 
     /**
-     * The entries of [key] in the `.arb` files of the package of [anchor], else of the project. Several bundles may hold it: the
-     * ones named like the class win (`app_en.arb` or a folder `app` for `AppLocalizations`).
+     * The entries of [key] in the `.arb` files of the package of [anchor], else of the project. Several bundles may
+     * hold it: the ones named like the class win (`app_en.arb` or a folder `app` for `AppLocalizations`).
      */
     private fun messages(
         project: Project,

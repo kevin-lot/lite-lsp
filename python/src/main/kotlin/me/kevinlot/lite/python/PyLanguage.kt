@@ -47,14 +47,21 @@ open class PyFileType(
         project: Project?,
         file: VirtualFile?,
         content: CharSequence,
-    ): Charset? = declared(content)
+    ): Charset? {
+        return declared(content)
+    }
 
     override fun getCharset(
         file: VirtualFile,
         content: ByteArray,
     ): String? {
         if (CharsetToolkit.hasUTF8Bom(content)) return CharsetToolkit.UTF8
-        val header = String(content, 0, minOf(content.size, HEADER_LENGTH), Charsets.ISO_8859_1)
+        val header = String(
+            content,
+            0,
+            minOf(content.size, HEADER_LENGTH),
+            Charsets.ISO_8859_1,
+        )
         return declared(header)?.name()
     }
 }
@@ -72,9 +79,13 @@ class PyFile(
 object PyLanguage : Language(
     "LitePython",
 ) {
-    override fun getDisplayName() = "Python"
+    override fun getDisplayName(): String {
+        return "Python"
+    }
 
-    override fun isCaseSensitive() = true
+    override fun isCaseSensitive(): Boolean {
+        return true
+    }
 }
 
 object PySourceFileType : PyFileType(

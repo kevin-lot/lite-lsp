@@ -41,7 +41,11 @@ object DartFileType : LiteFileType(
 object DartLanguage : Language(
     "LiteDart",
 ) {
-    override fun getDisplayName() = "Dart"
+    override fun getDisplayName(): String {
+        return "Dart"
+    }
 
-    private fun readResolve(): Any = DartLanguage
+    private fun readResolve(): Any {
+        return DartLanguage
+    }
 }

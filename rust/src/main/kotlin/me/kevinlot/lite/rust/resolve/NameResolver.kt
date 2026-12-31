@@ -43,8 +43,8 @@ enum class Ns {
 }
 
 /**
- * Name resolution: lexical scopes, modules, `use`, enum variants, `impl` items, extern crates and the std prelude. No macro expansion,
- * `cfg` or visibility, to stay light: when several candidates remain, all are returned.
+ * Name resolution: lexical scopes, modules, `use`, enum variants, `impl` items, extern crates and the std prelude. No
+ * macro expansion, `cfg` or visibility, to stay light: when several candidates remain, all are returned.
  */
 object NameResolver {
     private val INDEX_KEY = Key.create<CachedValue<ModIndex>>("lite.rs.index")
@@ -114,8 +114,8 @@ object NameResolver {
     }
 
     /**
-     * All impl blocks whose self type resolves to [type]. The part found in libraries is memoized for the session; impls written in the
-     * project are memoized until the next edit.
+     * All impl blocks whose self type resolves to [type]. The part found in libraries is memoized for the session;
+     * impls written in the project are memoized until the next edit.
      */
     fun implsOf(
         type: PsiElement,
@@ -123,20 +123,33 @@ object NameResolver {
     ): List<PsiElement> {
         fun matching(library: Boolean?): List<PsiElement> {
             return RsImplIndex
-                .find(typeName, GlobalSearchScope.allScope(type.project), library)
+                .find(
+                    typeName,
+                    GlobalSearchScope.allScope(type.project),
+                    library,
+                )
                 .filter { impl ->
                     val targets = RsTypes.typeTargetsOfChild(impl)
                     targets.isEmpty() || type in targets
                 }
         }
-        if (!ModuleTree.isLibrary(type)) return ModuleTree.cached(type, IMPLS_KEY) { matching(library = null) }
-        val lib = ModuleTree.cached(type, LIB_IMPLS_KEY) { matching(library = true) }
-        return lib + ModuleTree.cachedUntilEdit(type, PROJECT_IMPLS_KEY) { matching(library = false) }
+        if (!ModuleTree.isLibrary(type)) return ModuleTree.cached(
+            type,
+            IMPLS_KEY,
+        ) { matching(library = null) }
+        val lib = ModuleTree.cached(
+            type,
+            LIB_IMPLS_KEY,
+        ) { matching(library = true) }
+        return lib + ModuleTree.cachedUntilEdit(
+            type,
+            PROJECT_IMPLS_KEY,
+        ) { matching(library = false) }
     }
 
     /**
-     * Walks scopes outward from [place]: blocks (bindings, local items), closures, match arms, `for`/`if let`/`while let`, generic
-     * parameters, then the module, extern crates and prelude.
+     * Walks scopes outward from [place]: blocks (bindings, local items), closures, match arms, `for`/`if let`/`while
+     * let`, generic parameters, then the module, extern crates and prelude.
      */
     fun lexical(
         name: String,
@@ -212,7 +225,11 @@ object NameResolver {
         return when (target.elementType) {
             E.ENUM_ITEM -> {
                 (
-                    target.child(E.ENUM_BODY)?.children(E.ENUM_VARIANT).orEmpty().filter { (it as RsNamedElement).name == name }
+                    target
+                        .child(E.ENUM_BODY)
+                        ?.children(E.ENUM_VARIANT)
+                        .orEmpty()
+                        .filter { (it as RsNamedElement).name == name }
                     + associated(target, name)
                 )
             }
@@ -220,7 +237,8 @@ object NameResolver {
             E.STRUCT_ITEM -> associated(target, name)
             E.TRAIT_ITEM -> traitMembers(target, name)
             E.TYPE_ALIAS -> {
-                guarded { RsTypes.typeTargetsOfChild(target).flatMap { member(it, name, ns) } }.ifEmpty { associated(target, name) }
+                guarded { RsTypes.typeTargetsOfChild(target).flatMap { member(it, name, ns) } }
+                    .ifEmpty { associated(target, name) }
             }
             E.TYPE_PARAMETER -> RsTypes.boundTraits(target).flatMap { inheritedMembers(it, name) }.distinct()
             else -> emptyList()
@@ -309,9 +327,13 @@ object NameResolver {
         return group.parent?.takeIf { it.isA(E.USE_SPECK) }?.child(E.PATH) as RsPath?
     }
 
-    fun resolveField(lookup: RsFieldLookup): List<PsiElement> = guarded { RsTypes.resolveField(lookup) }
+    fun resolveField(lookup: RsFieldLookup): List<PsiElement> {
+        return guarded { RsTypes.resolveField(lookup) }
+    }
 
-    fun resolveMethod(call: RsMethodCall): List<PsiElement> = guarded { RsTypes.resolveMethod(call) }
+    fun resolveMethod(call: RsMethodCall): List<PsiElement> {
+        return guarded { RsTypes.resolveMethod(call) }
+    }
 
     /** `None`, `MAX`… in a pattern are references, not new bindings. */
     fun resolvePatBinding(binding: RsPatBinding): List<PsiElement> {
@@ -324,7 +346,11 @@ object NameResolver {
 
     fun resolvePath(path: RsPath): List<PsiElement> {
         return guarded {
-            ModuleTree.cachedNonRecursive(path, PATH_KEY, emptyList()) {
+            ModuleTree.cachedNonRecursive(
+                path,
+                PATH_KEY,
+                emptyList(),
+            ) {
                 val ns = nsOf(path)
                 resolvePathIn(path, ns)
             }
@@ -343,7 +369,12 @@ object NameResolver {
 
     /** `Self` inside an impl/trait/struct/enum. */
     fun selfType(e: PsiElement): List<PsiElement> {
-        val owner = e.ancestor(E.IMPL_ITEM, E.TRAIT_ITEM, E.STRUCT_ITEM, E.ENUM_ITEM) ?: return emptyList()
+        val owner = e.ancestor(
+            E.IMPL_ITEM,
+            E.TRAIT_ITEM,
+            E.STRUCT_ITEM,
+            E.ENUM_ITEM,
+        ) ?: return emptyList()
         if (owner.isA(E.IMPL_ITEM)) return RsTypes.typeTargetsOfChild(owner)
         return listOf(owner)
     }
@@ -351,7 +382,12 @@ object NameResolver {
     fun traitMembers(
         trait: PsiElement,
         name: String,
-    ): List<PsiElement> = trait.child(E.MEMBERS)?.let { membersNamed(it, name) }.orEmpty()
+    ): List<PsiElement> {
+        return trait
+            .child(E.MEMBERS)
+            ?.let { membersNamed(it, name) }
+            .orEmpty()
+    }
 
     internal fun resolvePathIn(
         path: RsPath,
@@ -457,7 +493,9 @@ object NameResolver {
             .orEmpty()
     }
 
-    private fun crateOf(e: PsiElement): RsFile? = ModuleTree.crateRoot(e)
+    private fun crateOf(e: PsiElement): RsFile? {
+        return ModuleTree.crateRoot(e)
+    }
 
     /** The name an `extern crate` binds. */
     private fun externCrateName(item: PsiElement): String? {
@@ -468,7 +506,9 @@ object NameResolver {
             ?: item.child(T.IDENT)?.text
     }
 
-    /** What [prefix], the prefix of a glob of [scope], denotes, [scope] giving its names without its globs meanwhile. */
+    /**
+     * What [prefix], the prefix of a glob of [scope], denotes, [scope] giving its names without its globs meanwhile.
+     */
     private fun globPrefix(
         scope: PsiElement,
         prefix: RsPath,
@@ -482,7 +522,9 @@ object NameResolver {
         }
     }
 
-    private inline fun guarded(block: () -> List<PsiElement>): List<PsiElement> = GUARD.run(emptyList(), block)
+    private inline fun guarded(block: () -> List<PsiElement>): List<PsiElement> {
+        return GUARD.run(emptyList(), block)
+    }
 
     private fun implementedTraits(impl: PsiElement): List<PsiElement> {
         return impl
@@ -537,7 +579,11 @@ object NameResolver {
         trait: PsiElement,
         name: String,
     ): List<PsiElement> {
-        return traitMembers(trait, name).ifEmpty { LiteHierarchy.nearest(trait, RsTypes::superTraits) { traitMembers(it, name) } }
+        return traitMembers(trait, name)
+            .ifEmpty { LiteHierarchy.nearest(
+                trait,
+                RsTypes::superTraits,
+            ) { traitMembers(it, name) } }
     }
 
     private fun isModulePosition(path: RsPath): Boolean {
@@ -575,7 +621,11 @@ object NameResolver {
     private fun membersNamed(
         members: PsiElement,
         name: String,
-    ): List<PsiElement> = members.children.filter { (it as? RsNamedElement)?.name == name }
+    ): List<PsiElement> {
+        return members
+            .children
+            .filter { (it as? RsNamedElement)?.name == name }
+    }
 
     private fun moduleAndPrelude(
         mod: PsiElement,
@@ -605,7 +655,12 @@ object NameResolver {
     private fun paramBindings(
         params: PsiElement?,
         name: String,
-    ): List<PsiElement> = params?.children(E.VALUE_PARAMETER).orEmpty().flatMap { patBindings(it, name) }
+    ): List<PsiElement> {
+        return params
+            ?.children(E.VALUE_PARAMETER)
+            .orEmpty()
+            .flatMap { patBindings(it, name) }
+    }
 
     /** The bindings named [name] of the pattern of [owner]. */
     private fun patBindings(

@@ -3,8 +3,8 @@ package me.kevinlot.lite.core
 import com.intellij.psi.tree.IElementType
 
 /**
- * A lexer of a language whose strings have `$name` and `${code}`, with other strings in the code. A language only writes [code].
- * State: 0 = code outside any string, 1 = inside a string.
+ * A lexer of a language whose strings have `$name` and `${code}`, with other strings in the code. A language only
+ * writes [code]. State: 0 = code outside any string, 1 = inside a string.
  */
 abstract class LiteInterpolationLexer(
     private val tokens: InterpolationTokens,
@@ -30,7 +30,9 @@ abstract class LiteInterpolationLexer(
 
     override fun reset(initialState: Int) = frames.clear()
 
-    override fun stateHere(): Int = minOf(frames.size, 1)
+    override fun stateHere(): Int {
+        return minOf(frames.size, 1)
+    }
 
     /** The code has a `}`: the one that closes `${` goes back to the text. */
     protected fun closeBrace() {
@@ -41,7 +43,9 @@ abstract class LiteInterpolationLexer(
     protected open fun closes(
         delimiter: StringDelimiter,
         i: Int,
-    ): Boolean = matches(i, delimiter.close)
+    ): Boolean {
+        return matches(i, delimiter.close)
+    }
 
     /** The end of the name that starts at [i], or [i] without a name. */
     protected open fun interpolatedNameEnd(i: Int): Int {
@@ -63,7 +67,9 @@ abstract class LiteInterpolationLexer(
         return hasDollars && (at(code) == '{' || interpolatedNameEnd(code) > code)
     }
 
-    protected fun isInterpolatedNameStart(c: Char): Boolean = c.isLetter() || c == '_'
+    protected fun isInterpolatedNameStart(c: Char): Boolean {
+        return c.isLetter() || c == '_'
+    }
 
     protected fun openBrace() {
         val code = frames.lastOrNull() as? Frame.Code ?: return
@@ -76,13 +82,17 @@ abstract class LiteInterpolationLexer(
     }
 
     /** Reads the link between two names of `$a.b`. By default, `$` takes one name. */
-    protected open fun pathLink(): IElementType? = null
+    protected open fun pathLink(): IElementType? {
+        return null
+    }
 
     /** The length of the piece of text at [i]: an escape is one piece. */
     protected open fun textStep(
         delimiter: StringDelimiter,
         i: Int,
-    ): Int = if (at(i) == '\\') 2 else 1
+    ): Int {
+        return if (at(i) == '\\') 2 else 1
+    }
 
     private fun name(frame: Frame.Name): IElementType? {
         if (frame.isRead) {
@@ -165,7 +175,9 @@ data class InterpolationTokens(
     val escape: IElementType? = null,
 )
 
-/** How a string starts and ends. Without [multiline], it also ends with its line. Its code comes after [dollars] `$`. */
+/**
+ * How a string starts and ends. Without [multiline], it also ends with its line. Its code comes after [dollars] `$`.
+ */
 data class StringDelimiter(
     val open: String,
     val close: String = open,

@@ -65,167 +65,399 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
         get() = MarkedResolve(myFixture)
 
     @Test
-    fun `a plain member is no input`() = assertEmpty(targets("<app-card [<ref>hidden]=\"true\"></app-card>"))
+    fun `a plain member is no input`() {
+        assertEmpty(targets(
+            "<app-card [<ref>hidden]=\"true\"></app-card>",
+        ))
+    }
 
     @Test
-    fun `an input is no event`() = assertEmpty(targets("<app-card (<ref>title)=\"done()\"></app-card>"))
+    fun `an input is no event`() {
+        assertEmpty(targets(
+            "<app-card (<ref>title)=\"done()\"></app-card>",
+        ))
+    }
 
     @Test
-    fun `an output is no property`() = assertEmpty(targets("<app-card [<ref>closed]=\"name\"></app-card>"))
+    fun `an output is no property`() {
+        assertEmpty(targets(
+            "<app-card [<ref>closed]=\"name\"></app-card>",
+        ))
+    }
 
     @Test
     fun `bare names`() {
         assertEquals(
-            listOf("size", "saved", "value", "size", "saved", "value", "appIf", "size"),
-            listOf("[size]", "(saved)", "[(value)]", "bind-size", "on-saved", "bindon-value", "*appIf", "size").map(AngularComponents::bare),
+            listOf(
+                "size",
+                "saved",
+                "value",
+                "size",
+                "saved",
+                "value",
+                "appIf",
+                "size",
+            ),
+            listOf(
+                "[size]",
+                "(saved)",
+                "[(value)]",
+                "bind-size",
+                "on-saved",
+                "bindon-value",
+                "*appIf",
+                "size",
+            )
+                .map(AngularComponents::bare),
         )
-        assertEquals(listOf(null, null, null, null), listOf("#ref", "let-row", "[attr.role]", "@fade").map(AngularComponents::bare))
+        assertEquals(
+            listOf(null, null, null, null),
+            listOf(
+                "#ref",
+                "let-row",
+                "[attr.role]",
+                "@fade",
+            ).map(AngularComponents::bare),
+        )
     }
 
     @Test
-    fun `bind prefix`() = assertEquals(listOf("title"), targets("<app-card bind-<ref>title=\"name\"></app-card>"))
+    fun `bind prefix`() {
+        assertEquals(
+            listOf("title"),
+            targets("<app-card bind-<ref>title=\"name\"></app-card>"),
+        )
+    }
 
     @Test
-    fun `decorated input`() = assertEquals(listOf("title"), targets("<app-card [<ref>title]=\"name\"></app-card>"))
+    fun `decorated input`() {
+        assertEquals(
+            listOf("title"),
+            targets("<app-card [<ref>title]=\"name\"></app-card>"),
+        )
+    }
 
     @Test
-    fun `decorated output`() = assertEquals(listOf("closed"), targets("<app-card (<ref>closed)=\"done()\"></app-card>"))
+    fun `decorated output`() {
+        assertEquals(
+            listOf("closed"),
+            targets("<app-card (<ref>closed)=\"done()\"></app-card>"),
+        )
+    }
 
     @Test
-    fun `directive attribute that is its input`() = assertEquals(listOf("appTip"), targets("<p [<ref>appTip]=\"name\"></p>"))
+    fun `directive attribute that is its input`() {
+        assertEquals(
+            listOf("appTip"),
+            targets("<p [<ref>appTip]=\"name\"></p>"),
+        )
+    }
 
     @Test
-    fun `directive attribute that is no input`() = assertEquals(listOf("TipDirective"), targets("<button <ref>appHint></button>"))
+    fun `directive attribute that is no input`() {
+        assertEquals(
+            listOf("TipDirective"),
+            targets("<button <ref>appHint></button>"),
+        )
+    }
 
     @Test
-    fun `directive bound to another element`() = assertEmpty(targets("<p <ref>appHint></p>"))
+    fun `directive bound to another element`() {
+        assertEmpty(targets("<p <ref>appHint></p>"))
+    }
 
     @Test
-    fun `directive on a component`() = assertEquals(listOf("tipDelay"), targets("<app-card appTip [<ref>tipDelay]=\"3\"></app-card>"))
+    fun `directive on a component`() {
+        assertEquals(
+            listOf("tipDelay"),
+            targets("<app-card appTip [<ref>tipDelay]=\"3\"></app-card>"),
+        )
+    }
 
     @Test
-    fun `element`() = assertEquals(listOf("CardComponent"), targets("<<ref>app-card></app-card>"))
+    fun `element`() {
+        assertEquals(
+            listOf("CardComponent"),
+            targets("<<ref>app-card></app-card>"),
+        )
+    }
 
     @Test
-    fun `host directive input that is not exposed`() = assertEmpty(targets("<app-panel [<ref>tipDelay]=\"3\"></app-panel>"))
+    fun `host directive input that is not exposed`() {
+        assertEmpty(targets(
+            "<app-panel [<ref>tipDelay]=\"3\"></app-panel>",
+        ))
+    }
 
     @Test
-    fun `inherited input`() = assertEquals(listOf("tone"), targets("<app-card [<ref>tone]=\"name\"></app-card>"))
+    fun `inherited input`() {
+        assertEquals(
+            listOf("tone"),
+            targets("<app-card [<ref>tone]=\"name\"></app-card>"),
+        )
+    }
 
     @Test
     fun `inline template`() {
         sources()
         val source = (
-            "@Component({ selector: 'app-box', template: `<app-card [title]=\"name\" (closed)=\"done()\"></app-card>` })\n"
+            "@Component({ selector: 'app-box', template: `<app-card [title]=\"name\" "
+            + "(closed)=\"done()\"></app-card>` })\n"
             + "export class BoxComponent { name = ''; done(): void {} }\n"
         )
 
         fun names(text: String): List<String> {
-            val marked = source.replaceFirst(text, "${text.first()}<ref>${text.drop(1)}")
-            return namesOf(TestFile("${text.filter(Char::isLetter)}.component.ts", marked))
+            val marked = source.replaceFirst(
+                text,
+                "${text.first()}<ref>${text.drop(1)}",
+            )
+            return namesOf(TestFile(
+                "${text.filter(Char::isLetter)}.component.ts",
+                marked,
+            ))
         }
-        assertEquals(listOf("CardComponent"), names("<app-card").distinct())
-        assertEquals(listOf("title"), names("[title]").distinct())
-        assertEquals(listOf("closed"), names("(closed)").distinct())
+        assertEquals(
+            listOf("CardComponent"),
+            names("<app-card").distinct(),
+        )
+        assertEquals(
+            listOf("title"),
+            names("[title]").distinct(),
+        )
+        assertEquals(
+            listOf("closed"),
+            names("(closed)").distinct(),
+        )
     }
 
     @Test
-    fun `input alias as a string`() = assertEquals(listOf("variant"), targets("<app-card [<ref>kind]=\"name\"></app-card>"))
+    fun `input alias as a string`() {
+        assertEquals(
+            listOf("variant"),
+            targets("<app-card [<ref>kind]=\"name\"></app-card>"),
+        )
+    }
 
     @Test
-    fun `input alias in an object`() = assertEquals(listOf("isWide"), targets("<app-card [<ref>wide]=\"true\"></app-card>"))
+    fun `input alias in an object`() {
+        assertEquals(
+            listOf("isWide"),
+            targets("<app-card [<ref>wide]=\"true\"></app-card>"),
+        )
+    }
 
     @Test
-    fun `input listed in the decorator`() = assertEquals(listOf("depth"), targets("<app-panel [<ref>depth]=\"1\"></app-panel>"))
+    fun `input listed in the decorator`() {
+        assertEquals(
+            listOf("depth"),
+            targets("<app-panel [<ref>depth]=\"1\"></app-panel>"),
+        )
+    }
 
     @Test
     fun `input of a host directive under its alias`() {
-        assertEquals(listOf("tipDelay"), targets("<app-panel [<ref>delay]=\"3\"></app-panel>"))
+        assertEquals(
+            listOf("tipDelay"),
+            targets("<app-panel [<ref>delay]=\"3\"></app-panel>"),
+        )
     }
 
     @Test
     fun `input of an element with the attribute its selector asks for`() {
-        assertEquals(listOf("title"), targets("<section appCard [<ref>title]=\"name\"></section>"))
+        assertEquals(
+            listOf("title"),
+            targets("<section appCard [<ref>title]=\"name\"></section>"),
+        )
     }
 
     @Test
-    fun `listed input is not bound under its member name`() = assertEmpty(targets("<app-panel [<ref>shade]=\"name\"></app-panel>"))
+    fun `listed input is not bound under its member name`() {
+        assertEmpty(targets(
+            "<app-panel [<ref>shade]=\"name\"></app-panel>",
+        ))
+    }
 
     @Test
-    fun `listed input with an alias`() = assertEquals(listOf("shade"), targets("<app-panel [<ref>tint]=\"name\"></app-panel>"))
+    fun `listed input with an alias`() {
+        assertEquals(
+            listOf("shade"),
+            targets("<app-panel [<ref>tint]=\"name\"></app-panel>"),
+        )
+    }
 
     @Test
-    fun `member name is not bound when it has an alias`() = assertEmpty(targets("<app-card [<ref>variant]=\"name\"></app-card>"))
+    fun `member name is not bound when it has an alias`() {
+        assertEmpty(targets(
+            "<app-card [<ref>variant]=\"name\"></app-card>",
+        ))
+    }
 
     @Test
-    fun `model as an event`() = assertEquals(listOf("value"), targets("<app-card (<ref>valueChange)=\"done()\"></app-card>"))
+    fun `model as an event`() {
+        assertEquals(
+            listOf("value"),
+            targets("<app-card (<ref>valueChange)=\"done()\"></app-card>"),
+        )
+    }
 
     @Test
-    fun `model as two way binding`() = assertEquals(listOf("value"), targets("<app-card [(<ref>value)]=\"name\"></app-card>"))
+    fun `model as two way binding`() {
+        assertEquals(
+            listOf("value"),
+            targets("<app-card [(<ref>value)]=\"name\"></app-card>"),
+        )
+    }
 
     @Test
     fun `native attribute of a native element has no reference`() {
-        assertEmpty(targets("<p [<ref>hidden]=\"true\" (click)=\"done()\"></p>"))
+        assertEmpty(targets(
+            "<p [<ref>hidden]=\"true\" (click)=\"done()\"></p>",
+        ))
     }
 
     @Test
-    fun `native element is no component`() = assertEmpty(targets("<<ref>section [title]=\"name\"></section>"))
+    fun `native element is no component`() {
+        assertEmpty(targets(
+            "<<ref>section [title]=\"name\"></section>",
+        ))
+    }
 
     @Test
-    fun `on prefix`() = assertEquals(listOf("closed"), targets("<app-card on-<ref>closed=\"done()\"></app-card>"))
+    fun `on prefix`() {
+        assertEquals(
+            listOf("closed"),
+            targets("<app-card on-<ref>closed=\"done()\"></app-card>"),
+        )
+    }
 
     @Test
-    fun `other input of a directive`() = assertEquals(listOf("tipDelay"), targets("<p appTip [<ref>tipDelay]=\"3\"></p>"))
+    fun `other input of a directive`() {
+        assertEquals(
+            listOf("tipDelay"),
+            targets("<p appTip [<ref>tipDelay]=\"3\"></p>"),
+        )
+    }
 
     @Test
-    fun `output listed in the decorator`() = assertEquals(listOf("moved"), targets("<app-panel (<ref>moved)=\"done()\"></app-panel>"))
+    fun `output listed in the decorator`() {
+        assertEquals(
+            listOf("moved"),
+            targets("<app-panel (<ref>moved)=\"done()\"></app-panel>"),
+        )
+    }
 
     @Test
-    fun `output of a directive`() = assertEquals(listOf("tipShown"), targets("<p appTip (<ref>tipShown)=\"done()\"></p>"))
+    fun `output of a directive`() {
+        assertEquals(
+            listOf("tipShown"),
+            targets("<p appTip (<ref>tipShown)=\"done()\"></p>"),
+        )
+    }
 
     @Test
-    fun `output of a host directive`() = assertEquals(listOf("tipShown"), targets("<app-panel (<ref>tipShown)=\"done()\"></app-panel>"))
+    fun `output of a host directive`() {
+        assertEquals(
+            listOf("tipShown"),
+            targets("<app-panel (<ref>tipShown)=\"done()\"></app-panel>"),
+        )
+    }
 
     @Test
     fun `rename of an aliased input keeps the alias`() {
         sources()
-        val html = myFixture.configureByText("page.component.html", "<app-card [kind]=\"name\"></app-card>\n")
-        myFixture.renameElement(member("card.component.ts", "variant"), "flavor")
-        assertEquals("<app-card [kind]=\"name\"></app-card>\n", html.text)
+        val html = myFixture.configureByText(
+            "page.component.html",
+            "<app-card [kind]=\"name\"></app-card>\n",
+        )
+        myFixture.renameElement(
+            member("card.component.ts", "variant"),
+            "flavor",
+        )
+        assertEquals(
+            "<app-card [kind]=\"name\"></app-card>\n",
+            html.text,
+        )
     }
 
     @Test
     fun `rename of an input a host directive exposes`() {
         sources()
-        myFixture.configureByText("page.component.html", "<app-panel [delay]=\"3\" (tipShown)=\"done()\"></app-panel>\n")
-        myFixture.renameElement(member("tip.directive.ts", "tipDelay"), "tipWait")
-        myFixture.renameElement(member("tip.directive.ts", "tipShown"), "tipOpened")
+        myFixture.configureByText(
+            "page.component.html",
+            "<app-panel [delay]=\"3\" (tipShown)=\"done()\"></app-panel>\n",
+        )
+        myFixture.renameElement(
+            member("tip.directive.ts", "tipDelay"),
+            "tipWait",
+        )
+        myFixture.renameElement(
+            member("tip.directive.ts", "tipShown"),
+            "tipOpened",
+        )
         val panel = text("panel.component.ts")
-        assertTrue(panel, "inputs: ['tipWait: delay'], outputs: ['tipOpened']" in panel)
-        assertEquals("<app-panel [delay]=\"3\" (tipOpened)=\"done()\"></app-panel>\n", myFixture.file.text)
+        assertTrue(
+            panel,
+            "inputs: ['tipWait: delay'], outputs: ['tipOpened']" in panel,
+        )
+        assertEquals(
+            "<app-panel [delay]=\"3\" (tipOpened)=\"done()\"></app-panel>\n",
+            myFixture.file.text,
+        )
     }
 
     @Test
     fun `rename of an input listed in the decorator`() {
         sources()
-        val html = myFixture.configureByText("page.component.html", "<app-panel [depth]=\"1\" [tint]=\"name\"></app-panel>\n")
-        myFixture.renameElement(member("panel.component.ts", "depth"), "level")
-        myFixture.renameElement(member("panel.component.ts", "shade"), "color")
-        assertTrue(text("panel.component.ts"), "inputs: ['level', 'color: tint']" in text("panel.component.ts"))
-        assertEquals("<app-panel [level]=\"1\" [tint]=\"name\"></app-panel>\n", html.text)
+        val html = myFixture.configureByText(
+            "page.component.html",
+            "<app-panel [depth]=\"1\" [tint]=\"name\"></app-panel>\n",
+        )
+        myFixture.renameElement(
+            member("panel.component.ts", "depth"),
+            "level",
+        )
+        myFixture.renameElement(
+            member("panel.component.ts", "shade"),
+            "color",
+        )
+        assertTrue(
+            text("panel.component.ts"),
+            "inputs: ['level', 'color: tint']" in text("panel.component.ts"),
+        )
+        assertEquals(
+            "<app-panel [level]=\"1\" [tint]=\"name\"></app-panel>\n",
+            html.text,
+        )
     }
 
     @Test
     fun `rename of an output and of a model`() {
         sources()
-        val html = myFixture.configureByText("page.component.html", "<app-card (closed)=\"done()\" [(value)]=\"name\"></app-card>\n")
-        myFixture.renameElement(member("card.component.ts", "closed"), "dismissed")
-        myFixture.renameElement(member("card.component.ts", "value"), "text")
-        assertEquals("<app-card (dismissed)=\"done()\" [(text)]=\"name\"></app-card>\n", html.text)
+        val html = myFixture.configureByText(
+            "page.component.html",
+            "<app-card (closed)=\"done()\" [(value)]=\"name\"></app-card>\n",
+        )
+        myFixture.renameElement(
+            member("card.component.ts", "closed"),
+            "dismissed",
+        )
+        myFixture.renameElement(
+            member("card.component.ts", "value"),
+            "text",
+        )
+        assertEquals(
+            "<app-card (dismissed)=\"done()\" [(text)]=\"name\"></app-card>\n",
+            html.text,
+        )
     }
 
     @Test
-    fun `required signal input with an alias`() = assertEquals(listOf("label"), targets("<app-card [<ref>caption]=\"name\"></app-card>"))
+    fun `required signal input with an alias`() {
+        assertEquals(
+            listOf("label"),
+            targets("<app-card [<ref>caption]=\"name\"></app-card>"),
+        )
+    }
 
     @Test
     fun `selectors`() {
@@ -234,23 +466,55 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
             .selectors(project)
             .map { "${it.element}${it.attributes}" }
             .sorted()
-        assertEquals(listOf("app-card[]", "app-page[]", "app-panel[]", "button[appHint]", "null[appTip]", "section[appCard]"), found)
+        assertEquals(
+            listOf(
+                "app-card[]",
+                "app-page[]",
+                "app-panel[]",
+                "button[appHint]",
+                "null[appTip]",
+                "section[appCard]",
+            ),
+            found,
+        )
     }
 
     @Test
-    fun `setter input`() = assertEquals(listOf("level"), targets("<app-card [<ref>level]=\"1\"></app-card>"))
+    fun `setter input`() {
+        assertEquals(
+            listOf("level"),
+            targets("<app-card [<ref>level]=\"1\"></app-card>"),
+        )
+    }
 
     @Test
-    fun `signal input`() = assertEquals(listOf("size"), targets("<app-card [<ref>size]=\"2\"></app-card>"))
+    fun `signal input`() {
+        assertEquals(
+            listOf("size"),
+            targets("<app-card [<ref>size]=\"2\"></app-card>"),
+        )
+    }
 
     @Test
-    fun `signal output`() = assertEquals(listOf("picked"), targets("<app-card (<ref>picked)=\"done()\"></app-card>"))
+    fun `signal output`() {
+        assertEquals(
+            listOf("picked"),
+            targets("<app-card (<ref>picked)=\"done()\"></app-card>"),
+        )
+    }
 
     @Test
-    fun `static input`() = assertEquals(listOf("title"), targets("<app-card <ref>title=\"Hello\"></app-card>"))
+    fun `static input`() {
+        assertEquals(
+            listOf("title"),
+            targets("<app-card <ref>title=\"Hello\"></app-card>"),
+        )
+    }
 
     @Test
-    fun `unknown element`() = assertEmpty(targets("<<ref>app-other></app-other>"))
+    fun `unknown element`() {
+        assertEmpty(targets("<<ref>app-other></app-other>"))
+    }
 
     @Test
     fun `usages and rename of an input`() {
@@ -260,9 +524,15 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
             "<app-card [title]=\"name\" title=\"x\"></app-card>\n<p title=\"y\">{{ name }}</p>\n",
         )
         val title = member("card.component.ts", "title")
-        assertEquals(2, ReferencesSearch.search(title).findAll().count { it is AngularAttributeReference })
+        assertEquals(
+            2,
+            ReferencesSearch.search(title).findAll().count { it is AngularAttributeReference },
+        )
         myFixture.renameElement(title, "heading")
-        assertEquals("<app-card [heading]=\"name\" heading=\"x\"></app-card>\n<p title=\"y\">{{ name }}</p>\n", html.text)
+        assertEquals(
+            "<app-card [heading]=\"name\" heading=\"x\"></app-card>\n<p title=\"y\">{{ name }}</p>\n",
+            html.text,
+        )
     }
 
     @Test
@@ -273,14 +543,29 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
             "<app-card></app-card>\n<section appCard></section>\n<button appHint></button>\n",
         )
         val cls = member("card.component.ts", "CardComponent") as TsClass
-        assertEquals(1, ReferencesSearch.search(cls).findAll().count { it is AngularTagReference })
-        assertEquals(1, ReferencesSearch.search(cls).findAll().count { it is AngularAttributeReference })
         assertEquals(
             1,
-            ReferencesSearch.search(member("tip.directive.ts", "TipDirective")).findAll().count { it is AngularAttributeReference },
+            ReferencesSearch.search(cls).findAll().count { it is AngularTagReference },
+        )
+        assertEquals(
+            1,
+            ReferencesSearch.search(cls).findAll().count { it is AngularAttributeReference },
+        )
+        assertEquals(
+            1,
+            ReferencesSearch
+                .search(member(
+                    "tip.directive.ts",
+                    "TipDirective",
+                ))
+                .findAll()
+                .count { it is AngularAttributeReference },
         )
         myFixture.renameElement(cls, "PanelComponent")
-        assertEquals("<app-card></app-card>\n<section appCard></section>\n<button appHint></button>\n", html.text)
+        assertEquals(
+            "<app-card></app-card>\n<section appCard></section>\n<button appHint></button>\n",
+            html.text,
+        )
     }
 
     @Test
@@ -290,9 +575,15 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
             "@Pipe({ name: 'money' })\nexport class MoneyPipe { transform(value: number): string { return '' } }",
         )
         myFixture.addFileToProject("page.component.ts", host)
-        val html = myFixture.configureByText("page.component.html", "<p>{{ name | money }}</p>\n")
+        val html = myFixture.configureByText(
+            "page.component.html",
+            "<p>{{ name | money }}</p>\n",
+        )
         val pipe = member("money.pipe.ts", "MoneyPipe")
-        assertEquals(1, ReferencesSearch.search(pipe).findAll().size)
+        assertEquals(
+            1,
+            ReferencesSearch.search(pipe).findAll().size,
+        )
         myFixture.renameElement(pipe, "CashPipe")
         assertEquals("<p>{{ name | money }}</p>\n", html.text)
     }
@@ -308,7 +599,12 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
     }
 
     /** The names of what `<ref>` of [file] points to in TypeScript: the platform also links a tag to itself. */
-    private fun namesOf(file: TestFile): List<String> = resolve.targets(file).filterIsInstance<TsNamedDecl>().mapNotNull { it.name }
+    private fun namesOf(file: TestFile): List<String> {
+        return resolve
+            .targets(file)
+            .filterIsInstance<TsNamedDecl>()
+            .mapNotNull { it.name }
+    }
 
     private fun sources() {
         myFixture.addFileToProject("panel.component.ts", panel)
@@ -323,5 +619,9 @@ class TsAngularComponentsTest : BasePlatformTestCase() {
         return namesOf(TestFile("page.component.html", html))
     }
 
-    private fun text(path: String): String = myFixture.tempPsi(path).text
+    private fun text(path: String): String {
+        return myFixture
+            .tempPsi(path)
+            .text
+    }
 }

@@ -108,7 +108,10 @@ class MdPreviewEditor(
     private val pane = JEditorPane().apply {
         isEditable = false
         editorKit = MdHtml.kit()
-        putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, true)
+        putClientProperty(
+            JEditorPane.HONOR_DISPLAY_PROPERTIES,
+            true,
+        )
         addHyperlinkListener { e ->
             if (e.eventType == HyperlinkEvent.EventType.ACTIVATED) {
                 open(e.description ?: return@addHyperlinkListener)
@@ -131,7 +134,10 @@ class MdPreviewEditor(
             .getApplication()
             .messageBus
             .connect(this)
-            .subscribe(EditorColorsManager.TOPIC, EditorColorsListener { schedule() })
+            .subscribe(
+                EditorColorsManager.TOPIC,
+                EditorColorsListener { schedule() },
+            )
         // a wheel listener on the pane takes the events the scroll pane would get: hand the plain ones back
         pane.addMouseWheelListener { e ->
             if (!e.isControlDown && !e.isMetaDown) {
@@ -144,16 +150,30 @@ class MdPreviewEditor(
         val menu = Toolkit
             .getDefaultToolkit()
             .menuShortcutKeyMaskEx
-        listOf(KeyEvent.VK_ADD, KeyEvent.VK_EQUALS, KeyEvent.VK_PLUS).forEach { key(it, menu) { zoomTo(zoom * ZOOM_STEP) } }
+        listOf(
+            KeyEvent.VK_ADD,
+            KeyEvent.VK_EQUALS,
+            KeyEvent.VK_PLUS,
+        )
+            .forEach { key(it, menu) { zoomTo(zoom * ZOOM_STEP) } }
         listOf(KeyEvent.VK_MINUS, KeyEvent.VK_SUBTRACT).forEach { key(it, menu) { zoomTo(zoom / ZOOM_STEP) } }
         listOf(KeyEvent.VK_0, KeyEvent.VK_NUMPAD0).forEach { key(it, menu) { zoomTo(1.0) } }
         schedule()
     }
 
     private val panel = JPanel(BorderLayout()).apply {
-        val zoomOut = zoomAction("Zoom Out", AllIcons.Graph.ZoomOut) { zoomTo(zoom / ZOOM_STEP) }
-        val resetZoom = zoomAction("Reset Zoom", AllIcons.Graph.ActualZoom) { zoomTo(1.0) }
-        val zoomIn = zoomAction("Zoom In", AllIcons.Graph.ZoomIn) { zoomTo(zoom * ZOOM_STEP) }
+        val zoomOut = zoomAction(
+            "Zoom Out",
+            AllIcons.Graph.ZoomOut,
+        ) { zoomTo(zoom / ZOOM_STEP) }
+        val resetZoom = zoomAction(
+            "Reset Zoom",
+            AllIcons.Graph.ActualZoom,
+        ) { zoomTo(1.0) }
+        val zoomIn = zoomAction(
+            "Zoom In",
+            AllIcons.Graph.ZoomIn,
+        ) { zoomTo(zoom * ZOOM_STEP) }
         val actions = DefaultActionGroup(zoomOut, resetZoom, zoomIn)
         val toolbar = ActionManager
             .getInstance()
@@ -166,15 +186,26 @@ class MdPreviewEditor(
 
     /** For tests: the HTML currently shown. */
     internal val shownText: String
-        get() = pane.text
+        get() {
+            return pane.text
+        }
 
-    override fun getComponent(): JComponent = panel
+    override fun getComponent(): JComponent {
+        return panel
+    }
 
-    override fun getPreferredFocusedComponent(): JComponent = pane
+    override fun getPreferredFocusedComponent(): JComponent {
+        return pane
+    }
 
     override fun read(text: CharSequence): MdPage {
         val next = MdDiagrams(diagrams)
-        val html = MdHtml.render(text.toString(), file, diagrams = next, zoom = zoom)
+        val html = MdHtml.render(
+            text.toString(),
+            file,
+            diagrams = next,
+            zoom = zoom,
+        )
         return MdPage(next, html)
     }
 
@@ -185,7 +216,11 @@ class MdPreviewEditor(
         val images = page
             .diagrams
             .images()
-        pane.document = MdHtml.document(pane.editorKit, page.html, MdImages(images))
+        pane.document = MdHtml.document(
+            pane.editorKit,
+            page.html,
+            MdImages(images),
+        )
         SwingUtilities.invokeLater { scroll.viewport.viewPosition = position }
     }
 
@@ -204,7 +239,11 @@ class MdPreviewEditor(
         action: () -> Unit,
     ) {
         val stroke = KeyStroke.getKeyStroke(code, modifiers)
-        pane.registerKeyboardAction({ action() }, stroke, JComponent.WHEN_IN_FOCUSED_WINDOW)
+        pane.registerKeyboardAction(
+            { action() },
+            stroke,
+            JComponent.WHEN_IN_FOCUSED_WINDOW,
+        )
     }
 
     /** `#anchor` in place, web links in the browser, project files in the editor. */
@@ -266,18 +305,34 @@ object MdHtml {
     private val CHECKBOX = Regex("""<input[^>]*type="checkbox"[^>]*>""")
 
     /** Tags that Swing turns into Java components (forms, `<object>`, frames): drawn as nothing. */
-    private val COMPONENT_TAGS = setOf(HTML.Tag.APPLET, HTML.Tag.FRAME, HTML.Tag.INPUT, HTML.Tag.OBJECT, HTML.Tag.SELECT, HTML.Tag.TEXTAREA)
+    private val COMPONENT_TAGS = setOf(
+        HTML.Tag.APPLET,
+        HTML.Tag.FRAME,
+        HTML.Tag.INPUT,
+        HTML.Tag.OBJECT,
+        HTML.Tag.SELECT,
+        HTML.Tag.TEXTAREA,
+    )
 
     private val FRONT_MATTER = Regex("""\A---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|\z)""")
-    private val HEADING = Regex("""<h([1-6])>(.*?)</h\1>""", RegexOption.DOT_MATCHES_ALL)
+    private val HEADING = Regex(
+        """<h([1-6])>(.*?)</h\1>""",
+        RegexOption.DOT_MATCHES_ALL,
+    )
     private val IMAGE = Regex("""<img\s+([^>]*)/?>""")
     private val IMAGE_ALT = Regex("""alt="([^"]*)"""")
     private val IMAGE_SRC = Regex("""src="([^"]*)"""")
-    private val STRUCK = Regex("""<span class="user-del">(.*?)</span>""", RegexOption.DOT_MATCHES_ALL)
+    private val STRUCK = Regex(
+        """<span class="user-del">(.*?)</span>""",
+        RegexOption.DOT_MATCHES_ALL,
+    )
 
     private val TAG = Regex("<[^>]+>")
 
-    /** A document of [kit] holding [html], whose images come from [images]; an HTML that Swing cannot read shows as an error. */
+    /**
+     * A document of [kit] holding [html], whose images come from [images]; an HTML that Swing cannot read shows as an
+     * error.
+     */
     fun document(
         kit: EditorKit,
         html: String,
@@ -286,7 +341,11 @@ object MdHtml {
         return when (val filled = tryFill(kit, html, images)) {
             is Outcome.Err -> {
                 val message = StringUtil.escapeXmlEntities(filled.failure.message)
-                fill(kit, "<html><body><p>The preview failed: $message</p></body></html>", images)
+                fill(
+                    kit,
+                    "<html><body><p>The preview failed: $message</p></body></html>",
+                    images,
+                )
             }
             is Outcome.Ok -> filled.value
         }
@@ -306,8 +365,8 @@ object MdHtml {
     }
 
     /**
-     * A full HTML page for [markdown]; relative links and images are resolved from [base]'s folder. [zoom] scales text and diagrams. The
-     * images of the diagrams go to [diagrams], which the page needs to show them.
+     * A full HTML page for [markdown]; relative links and images are resolved from [base]'s folder. [zoom] scales text
+     * and diagrams. The images of the diagrams go to [diagrams], which the page needs to show them.
      */
     fun render(
         markdown: String,
@@ -318,7 +377,8 @@ object MdHtml {
     ): String {
         // YAML front matter (`---` … `---` on the first lines): shown as a YAML block, not as a rule and a paragraph
         val front = FRONT_MATTER.find(markdown)
-        val full = front?.let { "```yaml\n${it.groupValues[1]}\n```\n" + markdown.substring(it.range.last + 1) } ?: markdown
+        val full = front?.let { "```yaml\n${it.groupValues[1]}\n```\n" + markdown.substring(it.range.last + 1) }
+            ?: markdown
         val flavour = GFMFlavourDescriptor()
         val bounded = when (val parsed = parse(full, flavour)) {
             is Outcome.Err -> return "<html><body><p>The preview failed: the text is nested too deeply.</p></body></html>"
@@ -386,11 +446,16 @@ object MdHtml {
     }
 
     /** The document's own URI: relative references resolve against it, as a browser does. */
-    private fun folderUri(file: VirtualFile?): URI? = file?.let { URI("file", null, it.path, null) }
+    private fun folderUri(file: VirtualFile?): URI? {
+        return file?.let { URI("file", null, it.path, null) }
+    }
 
-    private fun hex(c: Color) = "#" + ColorUtil.toHex(c)
+    private fun hex(c: Color): String {
+        return "#" + ColorUtil.toHex(c)
+    }
 
-    // The parser calls itself for each level: the bounds keep it far from the end of the stack, and this catch is a second wall
+    // The parser calls itself for each level: the bounds keep it far from the end of the stack, and this catch is a
+    // second wall
     @Suppress("hardening:catch_only_exception")
     private fun parse(
         markdown: String,
@@ -403,7 +468,9 @@ object MdHtml {
         }
     }
 
-    /** What Swing's HTML 3.2 cannot show as is: anchors on headers, task boxes, remote and SVG images, table borders. */
+    /**
+     * What Swing's HTML 3.2 cannot show as is: anchors on headers, task boxes, remote and SVG images, table borders.
+     */
     private fun polish(html: String): String {
         val numbers = Md.AnchorNumbers()
         return html
@@ -418,7 +485,9 @@ object MdHtml {
                 val anchor = numbers.next(slug)
                 "<h${m.groupValues[1]}><a name=\"$anchor\"></a>${m.groupValues[2]}</h${m.groupValues[1]}>"
             }
-            .replace(CHECKBOX) { if ("checked" in it.value) "&#9745; " else "&#9744; " }
+            .replace(
+                CHECKBOX,
+            ) { if ("checked" in it.value) "&#9745; " else "&#9744; " }
             .replace(
                 IMAGE,
             ) { m ->
@@ -442,8 +511,13 @@ object MdHtml {
                 // not fetched (no network from the editor) nor drawable (SVG): a link to it instead
                 "<a href=\"$src\">[image$altSuffix]</a>"
             }
-            .replace("<table>", "<table cellspacing=\"0\" cellpadding=\"5\">")
-            .replace(STRUCK) { "<strike>${it.groupValues[1]}</strike>" }
+            .replace(
+                "<table>",
+                "<table cellspacing=\"0\" cellpadding=\"5\">",
+            )
+            .replace(
+                STRUCK,
+            ) { "<strike>${it.groupValues[1]}</strike>" }
     }
 
     /** [fill] for the [html] of a user. */
@@ -487,7 +561,10 @@ object MdHtml {
             val content = node
                 .children
                 .filter { it.type == MarkdownTokenTypes.CODE_FENCE_CONTENT }
-            val code = if (content.isEmpty()) "" else text.substring(content.first().startOffset, content.last().endOffset)
+            val code = if (content.isEmpty()) "" else text.substring(
+                content.first().startOffset,
+                content.last().endOffset,
+            )
             val drawn = code
                 .takeIf { info.trim().substringBefore(' ').equals("mermaid", ignoreCase = true) }
                 ?.let(::diagram)
@@ -522,12 +599,19 @@ object MdHtml {
         private fun diagram(code: String): String? {
             val parsed = MdMermaid.parse(code) ?: return null
             val font = UIUtil.getLabelFont()
-            val style = DiagramStyle(font, scheme.defaultForeground, scheme.defaultBackground)
+            val style = DiagramStyle(
+                font,
+                scheme.defaultForeground,
+                scheme.defaultBackground,
+            )
             val drawnFrom = "$code|${font.family}|${font.size}|${style.foreground.rgb}|${style.background.rgb}"
             val key = DiagramKey(DigestUtil.sha1Hex(drawnFrom))
             val drawn = diagrams.image(key) { MdDiagram.paint(parsed, style) } ?: return null
             val shown = (drawn.width * DIAGRAM_ZOOM * zoom).roundToInt()
-            return "<p><img src=\"${MdDiagrams.url(key)}\" width=\"$shown\" height=\"${drawn.height * shown / drawn.width}\"></p>"
+            return (
+                "<p><img src=\"${MdDiagrams.url(key)}\" width=\"$shown\" "
+                + "height=\"${drawn.height * shown / drawn.width}\"></p>"
+            )
         }
 
         private fun highlight(

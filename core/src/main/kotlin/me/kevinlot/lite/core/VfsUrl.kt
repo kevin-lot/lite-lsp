@@ -1,6 +1,8 @@
 package me.kevinlot.lite.core
 
-/** The address of a file for the virtual file system: `file:///a/lib.rs`, `jar:///a.jar!/`, `temp:///src`. Never a path. */
+/**
+ * The address of a file for the virtual file system: `file:///a/lib.rs`, `jar:///a.jar!/`, `temp:///src`. Never a path.
+ */
 @JvmInline
 value class VfsUrl(
     val value: String,
@@ -15,7 +17,9 @@ value class VfsUrl(
     }
 
     init {
-        require(SCHEME_END in value) { "The address of a file must have a scheme: $value" }
+        require(
+            SCHEME_END in value,
+        ) { "The address of a file must have a scheme: $value" }
     }
 
     /** The address of [path], relative to this folder. */
@@ -26,5 +30,7 @@ value class VfsUrl(
         return other.value.length > value.length && other.value[value.length] == '/' && other.value.startsWith(value)
     }
 
-    override fun toString() = value
+    override fun toString(): String {
+        return value
+    }
 }

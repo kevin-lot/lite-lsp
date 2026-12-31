@@ -17,7 +17,12 @@ class MdCorpusTest : MdTestCase() {
         val files = LiteCorpus.files(
             dirs,
             maxBytes = Long.MAX_VALUE,
-            skipped = setOf("node_modules", ".git", "target", "build"),
+            skipped = setOf(
+                "node_modules",
+                ".git",
+                "target",
+                "build",
+            ),
         ) { it.extension == "md" }
         val report = CorpusReport("md corpus")
         for (f in files) {
@@ -26,7 +31,11 @@ class MdCorpusTest : MdTestCase() {
             PsiTreeUtil
                 .findChildrenOfType(psi, MdLinkDestination::class.java)
                 .filter { it.references.isNotEmpty() }
-                .forEach { d -> report.name(d, d.references.all { it.resolve() != null }, "local links") }
+                .forEach { d -> report.name(
+                    d,
+                    d.references.all { it.resolve() != null },
+                    "local links",
+                ) }
         }
         LiteCorpus.writeTargets("LITE_MD_TARGETS", project, files)
         report.check()

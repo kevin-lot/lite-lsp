@@ -27,8 +27,8 @@ value class EditorTypeId(
 )
 
 /**
- * The preview of [document], in a tab called [name]. Shortly after each change, [read] makes the page again and [show] displays it. The
- * subclass calls [schedule] at the end of its `init` for the first page.
+ * The preview of [document], in a tab called [name]. Shortly after each change, [read] makes the page again and [show]
+ * displays it. The subclass calls [schedule] at the end of its `init` for the first page.
  */
 abstract class LitePreviewEditor<T>(
     private val document: Document,
@@ -50,7 +50,9 @@ abstract class LitePreviewEditor<T>(
         )
     }
 
-    /** The new page, of [text]. It runs on a background thread, without a read action: the user can type while it works. */
+    /**
+     * The new page, of [text]. It runs on a background thread, without a read action: the user can type while it works.
+     */
     protected abstract fun read(text: CharSequence): T
 
     /** Displays [page], on the UI thread. */
@@ -60,19 +62,29 @@ abstract class LitePreviewEditor<T>(
 
     override fun dispose() {}
 
-    override fun getFile(): VirtualFile = file
+    override fun getFile(): VirtualFile {
+        return file
+    }
 
-    override fun getName(): String = name
+    override fun getName(): String {
+        return name
+    }
 
-    override fun isModified(): Boolean = false
+    override fun isModified(): Boolean {
+        return false
+    }
 
-    override fun isValid(): Boolean = file.isValid
+    override fun isValid(): Boolean {
+        return file.isValid
+    }
 
     override fun removePropertyChangeListener(listener: PropertyChangeListener) {}
 
     override fun setState(state: FileEditorState) {}
 
-    /** Makes the page again after [delay] milliseconds, in place of the page that waits. A closed editor shows no page. */
+    /**
+     * Makes the page again after [delay] milliseconds, in place of the page that waits. A closed editor shows no page.
+     */
     protected fun schedule(delay: Int = 0) {
         alarm.cancelAllRequests()
         alarm.addRequest(
@@ -80,14 +92,19 @@ abstract class LitePreviewEditor<T>(
                 val page = read(document.immutableCharSequence)
                 ApplicationManager
                     .getApplication()
-                    .invokeLater({ show(page) }, ModalityState.any()) { alarm.isDisposed }
+                    .invokeLater(
+                        { show(page) },
+                        ModalityState.any(),
+                    ) { alarm.isDisposed }
             },
             delay,
         )
     }
 }
 
-/** The files of [fileType] open as editor + preview (the toolbar switches to one of the two). The user reads [label]. */
+/**
+ * The files of [fileType] open as editor + preview (the toolbar switches to one of the two). The user reads [label].
+ */
 abstract class LiteSplitEditorProvider(
     private val editorTypeId: EditorTypeId,
     private val fileType: FileType,
@@ -97,7 +114,9 @@ abstract class LiteSplitEditorProvider(
     override fun accept(
         project: Project,
         file: VirtualFile,
-    ): Boolean = file.fileType == fileType
+    ): Boolean {
+        return file.fileType == fileType
+    }
 
     override fun createEditor(
         project: Project,
@@ -105,10 +124,19 @@ abstract class LiteSplitEditorProvider(
     ): FileEditor {
         val text = TextEditorProvider.getInstance().createEditor(project, file) as TextEditor
         val side = preview(project, file, text.editor.document)
-        return TextEditorWithPreview(text, side, label, TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW)
+        return TextEditorWithPreview(
+            text,
+            side,
+            label,
+            TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW,
+        )
     }
 
-    override fun getEditorTypeId(): String = editorTypeId.value
+    override fun getEditorTypeId(): String {
+        return editorTypeId.value
+    }
 
-    override fun getPolicy(): FileEditorPolicy = FileEditorPolicy.HIDE_DEFAULT_EDITOR
+    override fun getPolicy(): FileEditorPolicy {
+        return FileEditorPolicy.HIDE_DEFAULT_EDITOR
+    }
 }

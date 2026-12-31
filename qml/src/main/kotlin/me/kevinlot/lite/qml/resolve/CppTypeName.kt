@@ -10,5 +10,7 @@ value class CppTypeName(
         fun ofProperty(type: String) = CppTypeName(type.removeSuffix("*"))
     }
 
-    override fun toString() = value
+    override fun toString(): String {
+        return value
+    }
 }

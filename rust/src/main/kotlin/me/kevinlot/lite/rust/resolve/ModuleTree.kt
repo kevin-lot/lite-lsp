@@ -29,12 +29,18 @@ import me.kevinlot.lite.rust.psi.descendant
 import me.kevinlot.lite.rust.psi.descendants
 
 /**
- * File <-> module mapping (`mod foo;` -> `foo.rs` / `foo/mod.rs`) and crate roots. A module is either an [RsFile] or an inline `mod x { …
- * }` (`MOD_ITEM`).
+ * File <-> module mapping (`mod foo;` -> `foo.rs` / `foo/mod.rs`) and crate roots. A module is either an [RsFile] or an
+ * inline `mod x { … }` (`MOD_ITEM`).
  */
 object ModuleTree {
     private val MOD_RS_NAMES = setOf("mod.rs", "lib.rs", "main.rs")
-    private val STD_CRATES = listOf("std", "core", "alloc", "proc_macro", "test").map(::CrateName)
+    private val STD_CRATES = listOf(
+        "std",
+        "core",
+        "alloc",
+        "proc_macro",
+        "test",
+    ).map(::CrateName)
 
     private val MOD_DECL_KEY = Key.create<CachedValue<RsFile?>>("lite.rs.modDecl")
 
@@ -66,7 +72,13 @@ object ModuleTree {
         val std = ws.stdlibDir ?: return null
         return STD_CRATES
             .firstOrNull { url == std.child("$it/src/lib.rs") }
-            ?.let { CrateInfo(it, url, emptyMap(), RustEdition.DEFAULT, false) }
+            ?.let { CrateInfo(
+                it,
+                url,
+                emptyMap(),
+                RustEdition.DEFAULT,
+                false,
+            ) }
     }
 
     fun crateRoot(e: PsiElement): RsFile? {
@@ -105,11 +117,13 @@ object ModuleTree {
         }
     }
 
-    fun edition(root: RsFile): RustEdition = effectiveCrateInfo(root)?.edition ?: RustEdition.DEFAULT
+    fun edition(root: RsFile): RustEdition {
+        return effectiveCrateInfo(root)?.edition ?: RustEdition.DEFAULT
+    }
 
     /**
-     * Crate settings for [root]. A file outside every module tree (e.g. its `mod x;` is commented out) borrows the dependencies of the
-     * member crate whose root sits in the same or a parent directory.
+     * Crate settings for [root]. A file outside every module tree (e.g. its `mod x;` is commented out) borrows the
+     * dependencies of the member crate whose root sits in the same or a parent directory.
      */
     fun effectiveCrateInfo(root: RsFile): CrateInfo? {
         crateInfo(root)?.let { return it }
@@ -126,7 +140,11 @@ object ModuleTree {
     fun externCrate(
         root: RsFile,
         name: String,
-    ): RsFile? = CrateName.parseOrNull(name)?.let { externPrelude(root)[it] }
+    ): RsFile? {
+        return CrateName
+            .parseOrNull(name)
+            ?.let { externPrelude(root)[it] }
+    }
 
     /** Standard library or a Cargo dependency (read-only for the session). */
     fun isLibrary(e: PsiElement): Boolean {
@@ -137,9 +155,17 @@ object ModuleTree {
     fun isLibraryUrl(
         project: Project,
         url: VfsUrl,
-    ): Boolean = CargoProjects.getInstance(project).workspace.libraryDirs.any { it.contains(url) }
+    ): Boolean {
+        return CargoProjects
+            .getInstance(project)
+            .workspace
+            .libraryDirs
+            .any { it.contains(url) }
+    }
 
-    fun isModule(e: PsiElement): Boolean = e is RsFile || e.isA(E.MOD_ITEM)
+    fun isModule(e: PsiElement): Boolean {
+        return e is RsFile || e.isA(E.MOD_ITEM)
+    }
 
     /** Directory holding the files of [mod]'s child modules. */
     fun modDir(mod: PsiElement): VirtualFile? {
@@ -186,14 +212,24 @@ object ModuleTree {
         e: PsiElement,
         key: Key<CachedValue<T>>,
         compute: () -> T,
-    ): T = LiteCache.cached(e, key, RsLibraryOracle, compute)
+    ): T {
+        return LiteCache.cached(e, key, RsLibraryOracle, compute)
+    }
 
     internal fun <T> cachedNonRecursive(
         e: PsiElement,
         key: Key<CachedValue<T>>,
         onCycle: T,
         compute: () -> T,
-    ): T = LiteCache.cachedNonRecursive(e, key, RsLibraryOracle, onCycle, compute)
+    ): T {
+        return LiteCache.cachedNonRecursive(
+            e,
+            key,
+            RsLibraryOracle,
+            onCycle,
+            compute,
+        )
+    }
 
     /** Like [cached], but a value on library code is also recomputed after an edit: it may depend on project code. */
     internal fun <T> cachedUntilEdit(
@@ -206,7 +242,10 @@ object ModuleTree {
             key,
         ) {
             val libraryDeps = LiteCache.dependencies(e, RsLibraryOracle)
-            val deps = arrayOf<Any>(PsiModificationTracker.MODIFICATION_COUNT, *libraryDeps)
+            val deps = arrayOf<Any>(
+                PsiModificationTracker.MODIFICATION_COUNT,
+                *libraryDeps,
+            )
             val value = compute()
             CachedValueProvider.Result.create(value, *deps)
         }
@@ -237,7 +276,10 @@ object ModuleTree {
     }
 
     private fun modDecls(file: RsFile): List<RsModDeclItem> {
-        return cached(file, MOD_DECLS_KEY) { file.descendants(E.MOD_DECL_ITEM).filterIsInstance<RsModDeclItem>() }
+        return cached(
+            file,
+            MOD_DECLS_KEY,
+        ) { file.descendants(E.MOD_DECL_ITEM).filterIsInstance<RsModDeclItem>() }
     }
 
     private fun pathAttr(decl: RsModDeclItem): String? {
@@ -256,12 +298,20 @@ object ModuleTree {
 
 /** Std and Cargo dependencies are read-only for the session; the crate graph invalidates them. */
 object RsLibraryOracle : LibraryOracle {
-    override fun isLibrary(e: PsiElement): Boolean = ModuleTree.isLibrary(e)
+    override fun isLibrary(e: PsiElement): Boolean {
+        return ModuleTree.isLibrary(e)
+    }
 
     override fun isLibraryFile(
         project: Project,
         file: VirtualFile,
-    ): Boolean = ModuleTree.isLibraryUrl(project, VfsUrl(file.url))
+    ): Boolean {
+        return ModuleTree.isLibraryUrl(project, VfsUrl(file.url))
+    }
 
-    override fun tracker(e: PsiElement): ModificationTracker = CargoProjects.getInstance(e.project).modificationTracker
+    override fun tracker(e: PsiElement): ModificationTracker {
+        return CargoProjects
+            .getInstance(e.project)
+            .modificationTracker
+    }
 }

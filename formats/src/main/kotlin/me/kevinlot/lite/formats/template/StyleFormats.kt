@@ -89,8 +89,8 @@ private val CSS_FUNCTIONS = setOf(
 private val STYLE_EXTENSIONS = listOf(".css", ".sass", ".scss")
 
 /**
- * CSS: `var(--x)` → `--x:`; `@import`/`url()` → the file. SCSS adds `$x`, `@mixin`/`@include`, `@function`, `@use`; the indented Sass
- * syntax ([indented]) also `=mixin` / `+mixin`, without braces and semicolons.
+ * CSS: `var(--x)` → `--x:`; `@import`/`url()` → the file. SCSS adds `$x`, `@mixin`/`@include`, `@function`, `@use`; the
+ * indented Sass syntax ([indented]) also `=mixin` / `+mixin`, without braces and semicolons.
  */
 open class StyleFormat(
     id: FormatId,
@@ -111,8 +111,8 @@ open class StyleFormat(
         val MIXIN = Regex("""@mixin\s+([\w-]+)""")
         val NOT_A_FILE = Regex("^(?:[a-z]+:|//|#)")
 
-        // Starts only where a name can start: inside a run of `-`, each position read the rest of the run again, so the time grew with the
-        // square of the run. `.block--mod:hover` is no longer a property.
+        // Starts only where a name can start: inside a run of `-`, each position read the rest of the run again, so the
+        // time grew with the square of the run. `.block--mod:hover` is no longer a property.
         val PROPERTY = Regex("""(?<![\w-])(--[\w-]++)\s*+:""")
         val PROPERTY_USE = Regex("""var\(\s*(--[\w-]+)""")
         val SASS_INCLUDE = Regex("""(?m)^[ \t]*\+\s*([\w-]+)""")
@@ -124,26 +124,49 @@ open class StyleFormat(
 
     override val blockComment = BlockComment("/*", "*/")
     override val lineComment: String? = "//".takeIf { scss }
-    override val nameCategories = setOf(Cat.VARIABLE, Cat.WORD, Cat.STRING, Cat.DECL, Cat.FUNCTION)
+    override val nameCategories = setOf(
+        Cat.VARIABLE,
+        Cat.WORD,
+        Cat.STRING,
+        Cat.DECL,
+        Cat.FUNCTION,
+    )
 
     override val rules = listOfNotNull(
         Rule(R.BLOCK, Cat.COMMENT),
         Rule("""(?<!:)//[^\n]*""", Cat.COMMENT).takeIf { scss },
         Rule(R.DQ, Cat.STRING),
         Rule(R.SQ, Cat.STRING),
-        Rule("""(?<=url\()\s*[^"')\s][^)\s]*""", Cat.STRING),
+        Rule(
+            """(?<=url\()\s*[^"')\s][^)\s]*""",
+            Cat.STRING,
+        ),
         Rule("""@[\w-]+""", Cat.KEYWORD),
-        Rule("""=\s*[\w-]+""", Cat.DECL, lineStart = true).takeIf { indented },
-        Rule("""\+\s*[\w-]+""", Cat.FUNCTION, lineStart = true).takeIf { indented },
+        Rule(
+            """=\s*[\w-]+""",
+            Cat.DECL,
+            lineStart = true,
+        ).takeIf { indented },
+        Rule(
+            """\+\s*[\w-]+""",
+            Cat.FUNCTION,
+            lineStart = true,
+        ).takeIf { indented },
         Rule("""--[\w-]+""", Cat.VARIABLE),
         Rule("""\$[\w-]+""", Cat.VARIABLE).takeIf { scss },
         Rule("""#[0-9a-fA-F]{3,8}\b""", Cat.CONSTANT),
         Rule("""!important\b""", Cat.KEYWORD),
-        Rule("""[a-zA-Z-]+(?=\s*:[^;{}\n]*(?:;|}|\n|$))""", Cat.KEY),
+        Rule(
+            """[a-zA-Z-]+(?=\s*:[^;{}\n]*(?:;|}|\n|$))""",
+            Cat.KEY,
+        ),
         Rule("""[\w-]+(?=\()""", Cat.FUNCTION),
         Rule("""[.#][\w-]+""", Cat.TYPE),
         Rule("""::?[\w-]+""", Cat.META),
-        Rule("""-?(?:\d+\.?\d*|\.\d+)(?:%|[a-zA-Z]+)?""", Cat.NUMBER),
+        Rule(
+            """-?(?:\d+\.?\d*|\.\d+)(?:%|[a-zA-Z]+)?""",
+            Cat.NUMBER,
+        ),
     )
 
     override val linker: Linker = object : Linker() {
@@ -229,7 +252,10 @@ open class StyleFormat(
             val manager = PsiManager.getInstance(project)
             val own = super.scope(file)
             val all = listOf(Css, Scss, Sass)
-                .flatMap { f -> FileTypeIndex.getFiles(f.fileType, GlobalSearchScope.projectScope(project)) }
+                .flatMap { f -> FileTypeIndex.getFiles(
+                    f.fileType,
+                    GlobalSearchScope.projectScope(project),
+                ) }
                 .sortedBy { it.path }
                 .take(500)
                 .mapNotNull { manager.findFile(it) }

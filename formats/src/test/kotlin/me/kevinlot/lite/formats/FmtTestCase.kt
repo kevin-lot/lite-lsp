@@ -11,13 +11,20 @@ import me.kevinlot.lite.core.cpuTime
 /** Helpers shared by the tests of the formats: `<ref>` / `<def>` markers and token lists. */
 abstract class FmtTestCase : BasePlatformTestCase() {
     protected val resolve
-        get() = MarkedResolve(myFixture, nameStart = { (it as? FmtWord)?.decl?.range?.startOffset }, single = true)
+        get() = MarkedResolve(
+            myFixture,
+            nameStart = { (it as? FmtWord)?.decl?.range?.startOffset },
+            single = true,
+        )
 
     protected fun assertToken(
         tokens: List<FoundToken>,
         cat: Cat,
         text: String,
-    ) = assertTrue("no $cat '$text' in $tokens", tokens.any { it.cat == cat && it.text == text })
+    ) = assertTrue(
+        "no $cat '$text' in $tokens",
+        tokens.any { it.cat == cat && it.text == text },
+    )
 
     /** `<ref>` resolves to `<def>`, or to the first file when no file has a `<def>`: a path. */
     protected fun check(vararg files: TestFile) {
@@ -32,7 +39,10 @@ abstract class FmtTestCase : BasePlatformTestCase() {
     protected fun fails(
         message: String = "",
         check: () -> Unit,
-    ) = assertThrows(AssertionError::class.java, message) { check() }
+    ) = assertThrows(
+        AssertionError::class.java,
+        message,
+    ) { check() }
 
     /** CPU time of the editor lexer on [text], in ms. */
     @IgnorableReturnValue
@@ -45,7 +55,10 @@ abstract class FmtTestCase : BasePlatformTestCase() {
             .getFileTypeByFileName(name)
         val highlighter = EditorHighlighterFactory
             .getInstance()
-            .createEditorHighlighter(project, LightVirtualFile(name, type, text))
+            .createEditorHighlighter(
+                project,
+                LightVirtualFile(name, type, text),
+            )
         return cpuTime { highlighter.setText(text) }
     }
 
@@ -60,13 +73,19 @@ abstract class FmtTestCase : BasePlatformTestCase() {
     protected fun markDef(
         text: String,
         def: String,
-    ) = text.replaceFirst(def.replace("|", ""), def.replace("|", "<def>"))
+    ) = text.replaceFirst(
+        def.replace("|", ""),
+        def.replace("|", "<def>"),
+    )
 
     /** [text] with `<ref>` at the `^` of [ref]. */
     protected fun markRef(
         text: String,
         ref: String,
-    ) = text.replaceFirst(ref.replace("^", ""), ref.replace("^", "<ref>"))
+    ) = text.replaceFirst(
+        ref.replace("^", ""),
+        ref.replace("^", "<ref>"),
+    )
 
     protected fun tokens(
         name: String,
@@ -78,8 +97,15 @@ abstract class FmtTestCase : BasePlatformTestCase() {
         val out = mutableListOf<FoundToken>()
         var last = 0
         while (lexer.tokenType != null) {
-            assertEquals("gap before ${lexer.tokenStart}", last, lexer.tokenStart)
-            out += FoundToken((lexer.tokenType as? FmtToken)?.cat, text.substring(lexer.tokenStart, lexer.tokenEnd))
+            assertEquals(
+                "gap before ${lexer.tokenStart}",
+                last,
+                lexer.tokenStart,
+            )
+            out += FoundToken(
+                (lexer.tokenType as? FmtToken)?.cat,
+                text.substring(lexer.tokenStart, lexer.tokenEnd),
+            )
             last = lexer.tokenEnd
             lexer.advance()
         }

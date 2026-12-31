@@ -26,7 +26,10 @@ class ScalaResolveTest : ScalaTestCase() {
     @Test
     fun `a value defined by itself resolves to nothing`() {
         unresolved("object A { def f = f.<ref>x }")
-        resolve.none(TestFile("B.scala", "object B { val a = b.c; val b = a.<ref>d }"))
+        resolve.none(TestFile(
+            "B.scala",
+            "object B { val a = b.c; val b = a.<ref>d }",
+        ))
     }
 
     @Test
@@ -54,10 +57,22 @@ class ScalaResolveTest : ScalaTestCase() {
     @Test
     fun `build output is ignored`() {
         myFixture.addFileToProject("pom.xml", "<project/>")
-        myFixture.addFileToProject("target/generated/a/Base.scala", "package a\nclass Base\n")
-        val source = myFixture.addFileToProject("src/a/Base.scala", "package a\nclass Base\n")
-        val file = myFixture.addFileToProject("src/a/Main.scala", "package a\nclass Main extends Base\n")
-        assertEquals(listOf(source), referenceAt(file, file.text.indexOf("Base")).multiResolve(false).map { it.element?.containingFile })
+        myFixture.addFileToProject(
+            "target/generated/a/Base.scala",
+            "package a\nclass Base\n",
+        )
+        val source = myFixture.addFileToProject(
+            "src/a/Base.scala",
+            "package a\nclass Base\n",
+        )
+        val file = myFixture.addFileToProject(
+            "src/a/Main.scala",
+            "package a\nclass Main extends Base\n",
+        )
+        assertEquals(
+            listOf(source),
+            referenceAt(file, file.text.indexOf("Base")).multiResolve(false).map { it.element?.containingFile },
+        )
     }
 
     @Test
@@ -72,12 +87,14 @@ class ScalaResolveTest : ScalaTestCase() {
     }
 
     @Test
-    fun `case class call is the class`() = one(
-        """
+    fun `case class call is the class`() {
+        one(
+            """
         case class <def>User(name: String)
         val u = <ref>User("a")
     """,
-    )
+        )
+    }
 
     @Test
     fun `case pattern variable`() {
@@ -92,60 +109,89 @@ class ScalaResolveTest : ScalaTestCase() {
     }
 
     @Test
-    fun `catch variable`() = one("try run() catch { case <def>e: Exception => log(<ref>e) }")
+    fun `catch variable`() {
+        one("try run() catch { case <def>e: Exception => log(<ref>e) }")
+    }
 
     @Test
-    fun `class after new`() = one(
-        """
+    fun `class after new`() {
+        one(
+            """
         class <def>Config(x: Int)
         object Config
         val c = new <ref>Config(1)
     """,
-    )
-
-    @Test
-    fun `class beside a package object`() {
-        check(
-            TestFile("shared/package.scala", "package object shared { val limit = 1 }\n"),
-            TestFile("shared/Feeder.scala", "package shared\nclass <def>Feeder\n"),
-            TestFile("Main.scala", "package scenarios\nimport shared._\nclass Sim(f: <ref>Feeder)\n"),
         )
     }
 
     @Test
-    fun `class in a type`() = one(
-        """
+    fun `class beside a package object`() {
+        check(
+            TestFile(
+                "shared/package.scala",
+                "package object shared { val limit = 1 }\n",
+            ),
+            TestFile(
+                "shared/Feeder.scala",
+                "package shared\nclass <def>Feeder\n",
+            ),
+            TestFile(
+                "Main.scala",
+                "package scenarios\nimport shared._\nclass Sim(f: <ref>Feeder)\n",
+            ),
+        )
+    }
+
+    @Test
+    fun `class in a type`() {
+        one(
+            """
         class <def>Config
         def f(c: <ref>Config) = c
     """,
-    )
+        )
+    }
 
     @Test
-    fun `class in a type argument`() = one(
-        """
+    fun `class in a type argument`() {
+        one(
+            """
         class <def>Config
         val all: List[Map[String, <ref>Config]] = Nil
     """,
-    )
+        )
+    }
 
     @Test
     fun `class of an enclosing package`() {
         check(
-            TestFile("a/Base.scala", "package a\nclass <def>Base\n"),
-            TestFile("a/b/Main.scala", "package a\npackage b\nclass Main extends <ref>Base\n"),
+            TestFile(
+                "a/Base.scala",
+                "package a\nclass <def>Base\n",
+            ),
+            TestFile(
+                "a/b/Main.scala",
+                "package a\npackage b\nclass Main extends <ref>Base\n",
+            ),
         )
     }
 
     @Test
     fun `class of another package needs an import`() {
-        myFixture.addFileToProject("a/Base.scala", "package a\nclass Base\n")
+        myFixture.addFileToProject(
+            "a/Base.scala",
+            "package a\nclass Base\n",
+        )
         unresolved("package b\nclass Main extends <ref>Base\n")
     }
 
     @Test
     fun `class of the same package in another file`() {
         check(
-            TestFile("src/main/scala/shop/Reward.scala", "package scenarios.shop\nclass <def>Reward(p: Params)\n"),
+            TestFile(
+                "src/main/scala/shop/Reward.scala",
+                "package scenarios.shop\nclass <def>Reward(p: Params)\n",
+            ),
             TestFile(
                 "src/main/scala/shop/RewardScenarios.scala",
                 "package scenarios.shop\nclass RewardScenarios(p: Params) { val reward = new <ref>Reward(p) }\n",
@@ -154,27 +200,35 @@ class ScalaResolveTest : ScalaTestCase() {
     }
 
     @Test
-    fun `class type parameter`() = one("class Box[<def>A](value: A) { def get: <ref>A = value }")
+    fun `class type parameter`() {
+        one("class Box[<def>A](value: A) { def get: <ref>A = value }")
+    }
 
     @Test
-    fun `constructor parameter`() = one(
-        """
+    fun `constructor parameter`() {
+        one(
+            """
         class A(<def>base: String) {
           val url = <ref>base + "/x"
         }
     """,
-    )
+        )
+    }
 
     @Test
-    fun `constructor parameter in the parent arguments`() = one("class A(<def>base: String) extends B(<ref>base)")
+    fun `constructor parameter in the parent arguments`() {
+        one("class A(<def>base: String) extends B(<ref>base)")
+    }
 
     @Test
-    fun `cyclic inheritance`() = unresolved(
-        """
+    fun `cyclic inheritance`() {
+        unresolved(
+            """
         class A extends B
         class B extends A { val x = <ref>missing }
     """,
-    )
+        )
+    }
 
     @Test
     fun `enum case in a pattern`() {
@@ -190,11 +244,13 @@ class ScalaResolveTest : ScalaTestCase() {
     }
 
     @Test
-    fun `expression in an interpolated string`() = one(
-        """
+    fun `expression in an interpolated string`() {
+        one(
+            """
         def greet(<def>who: String) = s"Hello ${'$'}{<ref>who.trim}!"
     """,
-    )
+        )
+    }
 
     @Test
     fun `extension method`() {
@@ -209,12 +265,14 @@ class ScalaResolveTest : ScalaTestCase() {
     }
 
     @Test
-    fun `extension parameter`() = one(
-        """
+    fun `extension parameter`() {
+        one(
+            """
         extension (<def>s: String)
           def shout: String = <ref>s.toUpperCase
     """,
-    )
+        )
+    }
 
     @Test
     fun `extractor is the class`() {
@@ -241,16 +299,28 @@ class ScalaResolveTest : ScalaTestCase() {
     @Test
     fun `fully qualified class`() {
         check(
-            TestFile("a/Base.scala", "package a.b\nclass <def>Base\n"),
-            TestFile("Main.scala", "package c\nclass Main extends a.b.<ref>Base\n"),
+            TestFile(
+                "a/Base.scala",
+                "package a.b\nclass <def>Base\n",
+            ),
+            TestFile(
+                "Main.scala",
+                "package c\nclass Main extends a.b.<ref>Base\n",
+            ),
         )
     }
 
     @Test
     fun `fully qualified object in an expression`() {
         check(
-            TestFile("a/Tools.scala", "package a.b\nobject Tools { def <def>run() = 1 }\n"),
-            TestFile("Main.scala", "package c\nobject Main { val x = a.b.Tools.<ref>run() }\n"),
+            TestFile(
+                "a/Tools.scala",
+                "package a.b\nobject Tools { def <def>run() = 1 }\n",
+            ),
+            TestFile(
+                "Main.scala",
+                "package c\nobject Main { val x = a.b.Tools.<ref>run() }\n",
+            ),
         )
     }
 
@@ -268,13 +338,19 @@ class ScalaResolveTest : ScalaTestCase() {
     }
 
     @Test
-    fun `generator variable in a later generator`() = one("for { <def>x <- xs; y <- <ref>x.items } yield y")
+    fun `generator variable in a later generator`() {
+        one("for { <def>x <- xs; y <- <ref>x.items } yield y")
+    }
 
     @Test
-    fun `generator variable in the body`() = one("for (<def>x <- xs) yield <ref>x * 2")
+    fun `generator variable in the body`() {
+        one("for (<def>x <- xs) yield <ref>x * 2")
+    }
 
     @Test
-    fun `generator variable is not visible in its own source`() = unresolved("for (x <- <ref>x) yield 1")
+    fun `generator variable is not visible in its own source`() {
+        unresolved("for (x <- <ref>x) yield 1")
+    }
 
     @Test
     fun `given by name`() {
@@ -291,23 +367,38 @@ class ScalaResolveTest : ScalaTestCase() {
 
     @Test
     fun `hidden import`() {
-        myFixture.addFileToProject("a/Base.scala", "package a.b\nclass Base\nclass Other\n")
+        myFixture.addFileToProject(
+            "a/Base.scala",
+            "package a.b\nclass Base\nclass Other\n",
+        )
         unresolved("package c\nimport a.b.{Base => _, _}\nclass Main extends <ref>Base\n")
     }
 
     @Test
     fun `import inside a block`() {
         check(
-            TestFile("a/Tools.scala", "package a\nobject Tools { def <def>run() = 1 }\n"),
-            TestFile("Main.scala", "package c\nobject Main { def f() = { import a.Tools._; <ref>run() } }\n"),
+            TestFile(
+                "a/Tools.scala",
+                "package a\nobject Tools { def <def>run() = 1 }\n",
+            ),
+            TestFile(
+                "Main.scala",
+                "package c\nobject Main { def f() = { import a.Tools._; <ref>run() } }\n",
+            ),
         )
     }
 
     @Test
     fun `import of a class`() {
         check(
-            TestFile("a/Base.scala", "package a.b\nclass <def>Base\n"),
-            TestFile("Main.scala", "package c\nimport a.b.Base\nclass Main extends <ref>Base\n"),
+            TestFile(
+                "a/Base.scala",
+                "package a.b\nclass <def>Base\n",
+            ),
+            TestFile(
+                "Main.scala",
+                "package c\nimport a.b.Base\nclass Main extends <ref>Base\n",
+            ),
         )
     }
 
@@ -357,14 +448,23 @@ class ScalaResolveTest : ScalaTestCase() {
     @Test
     fun `import selectors`() {
         check(
-            TestFile("a/Base.scala", "package a.b\nclass Other\nclass <def>Base\n"),
-            TestFile("Main.scala", "package c\nimport a.b.{Other, Base}\nclass Main extends <ref>Base\n"),
+            TestFile(
+                "a/Base.scala",
+                "package a.b\nclass Other\nclass <def>Base\n",
+            ),
+            TestFile(
+                "Main.scala",
+                "package c\nimport a.b.{Other, Base}\nclass Main extends <ref>Base\n",
+            ),
         )
     }
 
     @Test
     fun `import written after the use is not visible`() {
-        myFixture.addFileToProject("a/Tools.scala", "package a\nobject Tools { def run() = 1 }\n")
+        myFixture.addFileToProject(
+            "a/Tools.scala",
+            "package a\nobject Tools { def run() = 1 }\n",
+        )
         unresolved("package c\nobject Main { def f() = { val x = <ref>run(); import a.Tools._; x } }\n")
     }
 
@@ -396,17 +496,25 @@ class ScalaResolveTest : ScalaTestCase() {
         check(
             TestFile(
                 "src/base/Base.scala",
-                "package base\nabstract class Base(val name: String) { protected def <def>log(m: String): Unit = () }\n",
+                "package base\nabstract class Base(val name: String) { protected def <def>log(m: String): Unit = () "
+                + "}\n",
             ),
-            TestFile("src/app/Main.scala", "package app\nimport base.Base\nclass Main extends Base(\"m\") { def run() = <ref>log(name) }\n"),
+            TestFile(
+                "src/app/Main.scala",
+                "package app\nimport base.Base\nclass Main extends Base(\"m\") { def run() = <ref>log(name) }\n",
+            ),
         )
     }
 
     @Test
-    fun `lambda parameter`() = one("val f = xs.map(<def>x => <ref>x + 1)")
+    fun `lambda parameter`() {
+        one("val f = xs.map(<def>x => <ref>x + 1)")
+    }
 
     @Test
-    fun `lambda parameters in parentheses`() = one("val f = xs.fold(0)((acc, <def>x) => acc + <ref>x)")
+    fun `lambda parameters in parentheses`() {
+        one("val f = xs.fold(0)((acc, <def>x) => acc + <ref>x)")
+    }
 
     @Test
     fun `local declared later is not visible`() {
@@ -460,21 +568,29 @@ class ScalaResolveTest : ScalaTestCase() {
     }
 
     @Test
-    fun `local val`() = one(
-        """
+    fun `local val`() {
+        one(
+            """
         def f(): Int = {
           val <def>count = 1
           <ref>count + 1
         }
     """,
-    )
+        )
+    }
 
     @Test
     fun `lookups stay inside the project`() {
         myFixture.addFileToProject("one/build.sbt", "name := \"one\"\n")
-        myFixture.addFileToProject("one/src/a/Base.scala", "package a\nclass Base\n")
+        myFixture.addFileToProject(
+            "one/src/a/Base.scala",
+            "package a\nclass Base\n",
+        )
         myFixture.addFileToProject("two/pom.xml", "<project/>")
-        val file = myFixture.addFileToProject("two/src/a/Main.scala", "package a\nclass Main extends Base\n")
+        val file = myFixture.addFileToProject(
+            "two/src/a/Main.scala",
+            "package a\nclass Main extends Base\n",
+        )
         assertEmpty(referenceAt(file, file.text.indexOf("Base")).multiResolve(false).toList())
     }
 
@@ -505,29 +621,39 @@ class ScalaResolveTest : ScalaTestCase() {
     }
 
     @Test
-    fun `member of a nested object`() = one(
-        """
+    fun `member of a nested object`() {
+        one(
+            """
         object A { object B { def <def>c = 1 } }
         val x = A.B.<ref>c
     """,
-    )
-
-    @Test
-    fun `member of a package object`() {
-        check(
-            TestFile("shared/package.scala", "package object shared { def <def>env(name: String) = name }\n"),
-            TestFile("Main.scala", "package scenarios\nimport shared._\nclass Sim { val e = <ref>env(\"x\") }\n"),
         )
     }
 
     @Test
-    fun `member of an enum`() = one(
-        """
+    fun `member of a package object`() {
+        check(
+            TestFile(
+                "shared/package.scala",
+                "package object shared { def <def>env(name: String) = name }\n",
+            ),
+            TestFile(
+                "Main.scala",
+                "package scenarios\nimport shared._\nclass Sim { val e = <ref>env(\"x\") }\n",
+            ),
+        )
+    }
+
+    @Test
+    fun `member of an enum`() {
+        one(
+            """
         enum Color:
           case Red, <def>Green
         val c = Color.<ref>Green
     """,
-    )
+        )
+    }
 
     @Test
     fun `member of an object`() {
@@ -668,19 +794,23 @@ class ScalaResolveTest : ScalaTestCase() {
     }
 
     @Test
-    fun `mixed in trait`() = one(
-        """
+    fun `mixed in trait`() {
+        one(
+            """
         trait <def>Logging
         class A extends Object with <ref>Logging
     """,
-    )
+        )
+    }
 
     @Test
-    fun `name in an interpolated string`() = one(
-        """
+    fun `name in an interpolated string`() {
+        one(
+            """
         def greet(<def>who: String) = s"Hello ${'$'}<ref>who"
     """,
-    )
+        )
+    }
 
     @Test
     fun `named argument`() {
@@ -734,12 +864,14 @@ class ScalaResolveTest : ScalaTestCase() {
     }
 
     @Test
-    fun `object as a value`() = one(
-        """
+    fun `object as a value`() {
+        one(
+            """
         object <def>Registry
         val r = register(<ref>Registry)
     """,
-    )
+        )
+    }
 
     @Test
     fun `overload with a default value`() {
@@ -762,7 +894,10 @@ class ScalaResolveTest : ScalaTestCase() {
             }
         """,
         )
-        assertEquals(2, referenceAt(file, file.text.lastIndexOf("f(1")).multiResolve(false).size)
+        assertEquals(
+            2,
+            referenceAt(file, file.text.lastIndexOf("f(1")).multiResolve(false).size,
+        )
     }
 
     @Test
@@ -779,10 +914,14 @@ class ScalaResolveTest : ScalaTestCase() {
     }
 
     @Test
-    fun `parameter`() = one("def f(a: Int, <def>b: Int): Int = a + <ref>b")
+    fun `parameter`() {
+        one("def f(a: Int, <def>b: Int): Int = a + <ref>b")
+    }
 
     @Test
-    fun `parameter of a second clause in a default value`() = one("def f(<def>a: Int)(b: Int = <ref>a): Int = b")
+    fun `parameter of a second clause in a default value`() {
+        one("def f(<def>a: Int)(b: Int = <ref>a): Int = b")
+    }
 
     @Test
     fun `parameter of an indented lambda`() {
@@ -797,12 +936,14 @@ class ScalaResolveTest : ScalaTestCase() {
     }
 
     @Test
-    fun `parent class`() = one(
-        """
+    fun `parent class`() {
+        one(
+            """
         abstract class <def>Base(x: Int)
         class A extends <ref>Base(1)
     """,
-    )
+        )
+    }
 
     @Test
     fun `parent found through an import of the enclosing object`() {
@@ -818,26 +959,32 @@ class ScalaResolveTest : ScalaTestCase() {
     }
 
     @Test
-    fun `partial function argument`() = one("pairs.map { case (<def>k, v) => <ref>k + v }")
+    fun `partial function argument`() {
+        one("pairs.map { case (<def>k, v) => <ref>k + v }")
+    }
 
     @Test
-    fun `pattern definition`() = one(
-        """
+    fun `pattern definition`() {
+        one(
+            """
         def f() = {
           val (a, <def>b) = pair
           a + <ref>b
         }
     """,
-    )
+        )
+    }
 
     @Test
-    fun `pattern variable in a guard`() = one(
-        """
+    fun `pattern variable in a guard`() {
+        one(
+            """
         x match {
           case (<def>a, b) if <ref>a > b => a
         }
     """,
-    )
+        )
+    }
 
     @Test
     fun `pattern variable in an indented case`() {
@@ -888,16 +1035,40 @@ class ScalaResolveTest : ScalaTestCase() {
         }
         val simulation = "src/test/scala/playground/ShapesSimulation.scala"
         val scenarios = "src/test/scala/playground/scenarios/ShapeScenarios.scala"
-        assertEquals("ShapeScenarios.scala: object ShapeScenarios {", target(simulation, "ShapeScenarios.browse"))
-        assertEquals("ShapeScenarios.scala: val browse = scenario(\"Browse shapes\")", target(simulation, "browse.inject"))
-        assertEquals("Settings.scala: val users: Int = sys.props.getOrElse(\"users\", \"10\").toInt", target(simulation, "users)"))
-        assertEquals("Settings.scala: def url(path: String): String = s\"\$baseUrl\$path\"", target(scenarios, "url(\"/shapes\")"))
-        assertEquals("Settings.scala: object Settings {", target(scenarios, "Settings.rampUp"))
-        assertEquals("ShapeScenarios.scala: private def shape(id: String) =", target(scenarios, "shape(\"#{id}\")"))
-        assertEquals("ShapeScenarios.scala: private def shape(id: String) =", target(scenarios, "\$id", 1))
+        assertEquals(
+            "ShapeScenarios.scala: object ShapeScenarios {",
+            target(simulation, "ShapeScenarios.browse"),
+        )
+        assertEquals(
+            "ShapeScenarios.scala: val browse = scenario(\"Browse shapes\")",
+            target(simulation, "browse.inject"),
+        )
+        assertEquals(
+            "Settings.scala: val users: Int = sys.props.getOrElse(\"users\", \"10\").toInt",
+            target(simulation, "users)"),
+        )
+        assertEquals(
+            "Settings.scala: def url(path: String): String = s\"\$baseUrl\$path\"",
+            target(scenarios, "url(\"/shapes\")"),
+        )
+        assertEquals(
+            "Settings.scala: object Settings {",
+            target(scenarios, "Settings.rampUp"),
+        )
+        assertEquals(
+            "ShapeScenarios.scala: private def shape(id: String) =",
+            target(scenarios, "shape(\"#{id}\")"),
+        )
+        assertEquals(
+            "ShapeScenarios.scala: private def shape(id: String) =",
+            target(scenarios, "\$id", 1),
+        )
         assertEquals(
             "Settings.scala: val baseUrl: String = sys.props.getOrElse(\"baseUrl\", \"http://localhost:8080\")",
-            target("src/test/scala/playground/config/Settings.scala", "baseUrl\$path"),
+            target(
+                "src/test/scala/playground/config/Settings.scala",
+                "baseUrl\$path",
+            ),
         )
     }
 
@@ -914,43 +1085,69 @@ class ScalaResolveTest : ScalaTestCase() {
     @Test
     fun `relative import`() {
         check(
-            TestFile("a/b/Tools.scala", "package a.b\nobject <def>Tools\n"),
-            TestFile("a/Main.scala", "package a\nimport b.Tools\nobject Main { val t = <ref>Tools }\n"),
+            TestFile(
+                "a/b/Tools.scala",
+                "package a.b\nobject <def>Tools\n",
+            ),
+            TestFile(
+                "a/Main.scala",
+                "package a\nimport b.Tools\nobject Main { val t = <ref>Tools }\n",
+            ),
         )
     }
 
     @Test
     fun `renaming import`() {
         check(
-            TestFile("a/Base.scala", "package a.b\nclass <def>Base\n"),
-            TestFile("Main.scala", "package c\nimport a.b.{Base => Parent}\nclass Main extends <ref>Parent\n"),
+            TestFile(
+                "a/Base.scala",
+                "package a.b\nclass <def>Base\n",
+            ),
+            TestFile(
+                "Main.scala",
+                "package c\nimport a.b.{Base => Parent}\nclass Main extends <ref>Parent\n",
+            ),
         )
     }
 
     @Test
     fun `scala 3 renaming import`() {
         check(
-            TestFile("a/Base.scala", "package a.b\nclass <def>Base\n"),
-            TestFile("Main.scala", "package c\nimport a.b.Base as Parent\nclass Main extends <ref>Parent\n"),
+            TestFile(
+                "a/Base.scala",
+                "package a.b\nclass <def>Base\n",
+            ),
+            TestFile(
+                "Main.scala",
+                "package c\nimport a.b.Base as Parent\nclass Main extends <ref>Parent\n",
+            ),
         )
     }
 
     @Test
     fun `scala 3 wildcard import`() {
         check(
-            TestFile("a/Base.scala", "package a.b\nclass <def>Base\n"),
-            TestFile("Main.scala", "package c\nimport a.b.*\nclass Main extends <ref>Base\n"),
+            TestFile(
+                "a/Base.scala",
+                "package a.b\nclass <def>Base\n",
+            ),
+            TestFile(
+                "Main.scala",
+                "package c\nimport a.b.*\nclass Main extends <ref>Base\n",
+            ),
         )
     }
 
     @Test
-    fun `self type name`() = one(
-        """
+    fun `self type name`() {
+        one(
+            """
         trait A { <def>self =>
           def f = <ref>self
         }
     """,
-    )
+        )
+    }
 
     @Test
     fun `shadowing takes the nearest`() {
@@ -991,51 +1188,79 @@ class ScalaResolveTest : ScalaTestCase() {
     @Test
     fun `the name in an import`() {
         check(
-            TestFile("a/Base.scala", "package a.b\nclass <def>Base\n"),
-            TestFile("Main.scala", "package c\nimport a.b.<ref>Base\nclass Main\n"),
+            TestFile(
+                "a/Base.scala",
+                "package a.b\nclass <def>Base\n",
+            ),
+            TestFile(
+                "Main.scala",
+                "package c\nimport a.b.<ref>Base\nclass Main\n",
+            ),
         )
     }
 
     @Test
     fun `the name in an import selector`() {
         check(
-            TestFile("a/Base.scala", "package a.b\nclass Other\nclass <def>Base\n"),
-            TestFile("Main.scala", "package c\nimport a.b.{Other, <ref>Base}\nclass Main\n"),
+            TestFile(
+                "a/Base.scala",
+                "package a.b\nclass Other\nclass <def>Base\n",
+            ),
+            TestFile(
+                "Main.scala",
+                "package c\nimport a.b.{Other, <ref>Base}\nclass Main\n",
+            ),
         )
     }
 
     @Test
     fun `the object in an import path`() {
         check(
-            TestFile("shared/Config.scala", "package shared\nobject <def>Config { val baseUrl = \"x\" }\n"),
-            TestFile("Main.scala", "package scenarios\nimport shared.<ref>Config._\nclass Sim\n"),
+            TestFile(
+                "shared/Config.scala",
+                "package shared\nobject <def>Config { val baseUrl = \"x\" }\n",
+            ),
+            TestFile(
+                "Main.scala",
+                "package scenarios\nimport shared.<ref>Config._\nclass Sim\n",
+            ),
         )
     }
 
     @Test
-    fun `this`() = one(
-        """
+    fun `this`() {
+        one(
+            """
         class <def>A {
           def f = <ref>this
         }
     """,
-    )
+        )
+    }
 
     @Test
-    fun `this member`() = one(
-        """
+    fun `this member`() {
+        one(
+            """
         class A(x: Int) {
           val <def>size = x
           def f = this.<ref>size
         }
     """,
-    )
+        )
+    }
 
     @Test
     fun `top level function of scala 3`() {
         check(
-            TestFile("a/tools.scala", "package a\ndef <def>helper(x: Int) = x\n"),
-            TestFile("Main.scala", "package c\nimport a.helper\nval y = <ref>helper(1)\n"),
+            TestFile(
+                "a/tools.scala",
+                "package a\ndef <def>helper(x: Int) = x\n",
+            ),
+            TestFile(
+                "Main.scala",
+                "package c\nimport a.helper\nval y = <ref>helper(1)\n",
+            ),
         )
     }
 
@@ -1052,48 +1277,74 @@ class ScalaResolveTest : ScalaTestCase() {
     }
 
     @Test
-    fun `type parameter`() = one("def id[<def>T](x: <ref>T): T = x")
+    fun `type parameter`() {
+        one("def id[<def>T](x: <ref>T): T = x")
+    }
 
     @Test
-    fun `typed lambda parameter at the start of a block`() = one("xs.foreach { <def>item: Item => println(<ref>item) }")
+    fun `typed lambda parameter at the start of a block`() {
+        one("xs.foreach { <def>item: Item => println(<ref>item) }")
+    }
 
     @Test
-    fun `typed pattern variable`() = one(
-        """
+    fun `typed pattern variable`() {
+        one(
+            """
         x match {
           case <def>e: Exception => throw <ref>e
         }
     """,
-    )
+        )
+    }
 
     @Test
-    fun `using parameter`() = one(
-        """
+    fun `using parameter`() {
+        one(
+            """
         trait Ctx
         def f(x: Int)(using <def>ctx: Ctx) = g(x)(using <ref>ctx)
     """,
-    )
+        )
+    }
 
     @Test
     fun `wildcard import`() {
         check(
-            TestFile("a/Base.scala", "package a.b\nclass <def>Base\n"),
-            TestFile("Main.scala", "package c\nimport a.b._\nclass Main extends <ref>Base\n"),
+            TestFile(
+                "a/Base.scala",
+                "package a.b\nclass <def>Base\n",
+            ),
+            TestFile(
+                "Main.scala",
+                "package c\nimport a.b._\nclass Main extends <ref>Base\n",
+            ),
         )
     }
 
     @Test
     fun `wildcard import of object members`() {
         check(
-            TestFile("shared/Config.scala", "package shared\nobject Config { val <def>baseUrl = \"x\" }\n"),
-            TestFile("Main.scala", "package scenarios\nimport shared.Config._\nclass Sim { val u = <ref>baseUrl }\n"),
+            TestFile(
+                "shared/Config.scala",
+                "package shared\nobject Config { val <def>baseUrl = \"x\" }\n",
+            ),
+            TestFile(
+                "Main.scala",
+                "package scenarios\nimport shared.Config._\nclass Sim { val u = <ref>baseUrl }\n",
+            ),
         )
     }
 
     private fun lineAt(
         file: PsiFile,
         offset: Int,
-    ): String = file.text.substring(file.text.lastIndexOf('\n', offset) + 1).substringBefore('\n').trim()
+    ): String {
+        return file
+            .text
+            .substring(file.text.lastIndexOf('\n', offset) + 1)
+            .substringBefore('\n')
+            .trim()
+    }
 
     private fun unresolved(code: String) = resolve.none(TestFile("Main.scala", code))
 }

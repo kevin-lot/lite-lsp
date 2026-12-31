@@ -39,16 +39,31 @@ class DartInheritanceTest : DartTestCase() {
         .trimIndent()
 
     @Test
-    fun `a field is implemented by a setter`() = assertEquals(listOf("Square.name="), implementations(nth(setup(), "name")))
+    fun `a field is implemented by a setter`() {
+        assertEquals(
+            listOf("Square.name="),
+            implementations(nth(setup(), "name")),
+        )
+    }
 
     @Test
     fun `a getter is implemented by a getter or a field, not by a method`() {
-        assertEquals(listOf("CachedRepo.size", "LocalRepo.size", "UserRepo.size"), implementations(nth(setup(), "size")))
+        assertEquals(
+            listOf(
+                "CachedRepo.size",
+                "LocalRepo.size",
+                "UserRepo.size",
+            ),
+            implementations(nth(setup(), "size")),
+        )
     }
 
     @Test
     fun `a member in a cycle of types does not override itself`() {
-        val file = myFixture.configureByText("a.dart", "class A extends B { void run() {} }\nclass B extends A {}")
+        val file = myFixture.configureByText(
+            "a.dart",
+            "class A extends B { void run() {} }\nclass B extends A {}",
+        )
         assertEmpty(overridden(nth(file, "run")))
     }
 
@@ -56,30 +71,56 @@ class DartInheritanceTest : DartTestCase() {
     fun `a name that overrides nothing has no reference`() {
         setup()
         val file = myFixture.configureFromTempProjectFile("impl.dart")
-        listOf(nth(file, "_log"), nth(file, "count"), nth(file, "size", 2), nth(file, "UserRepo"), nth(file, "repo"), nth(file, "low"))
+        listOf(
+            nth(file, "_log"),
+            nth(file, "count"),
+            nth(file, "size", 2),
+            nth(file, "UserRepo"),
+            nth(file, "repo"),
+            nth(file, "low"),
+        )
             .forEach { assertNull(it.text, it.reference) }
     }
 
     @Test
     fun `a private member is implemented in its library only`() {
-        assertEquals(listOf("LocalRepo._log"), implementations(nth(setup(), "_log")))
+        assertEquals(
+            listOf("LocalRepo._log"),
+            implementations(nth(setup(), "_log")),
+        )
     }
 
     @Test
     fun `a setter is implemented by a setter or a field that is not final`() {
-        assertEquals(listOf("LocalRepo.limit", "Logged.limit=", "UserRepo.limit"), implementations(nth(setup(), "limit")))
+        assertEquals(
+            listOf(
+                "LocalRepo.limit",
+                "Logged.limit=",
+                "UserRepo.limit",
+            ),
+            implementations(nth(setup(), "limit")),
+        )
     }
 
     @Test
-    fun `a type argument is no supertype`() = assertEquals(listOf("Tagged"), implementations(nth(setup(), "User")))
+    fun `a type argument is no supertype`() {
+        assertEquals(
+            listOf("Tagged"),
+            implementations(nth(setup(), "User")),
+        )
+    }
 
     @Test
     fun `an override of a member of a package`() {
         check(
-            TestFile("packages/shapes/lib/shapes.dart", "abstract class State<T> { Object <def>build(Object context); }"),
+            TestFile(
+                "packages/shapes/lib/shapes.dart",
+                "abstract class State<T> { Object <def>build(Object context); }",
+            ),
             TestFile(
                 "lib/main.dart",
-                "import 'package:shapes/shapes.dart';\nclass _Home extends State<int> { Object <ref>build(Object context) => 0; }",
+                "import 'package:shapes/shapes.dart';\nclass _Home extends State<int> { Object <ref>build(Object "
+                + "context) => 0; }",
             ),
             *sdk,
         )
@@ -87,32 +128,69 @@ class DartInheritanceTest : DartTestCase() {
 
     @Test
     fun `an override of a member of the SDK`() {
-        assertEquals(listOf("String toString"), found("class A { String <ref>toString() => 'a'; }"))
+        assertEquals(
+            listOf("String toString"),
+            found("class A { String <ref>toString() => 'a'; }"),
+        )
     }
 
     @Test
     fun `an override points to the nearest member it overrides`() {
         setup()
         val file = myFixture.configureFromTempProjectFile("impl.dart")
-        assertEquals(listOf("Repo.find"), overridden(nth(file, "find")))
-        assertEquals(listOf("UserRepo.find"), overridden(nth(file, "find", 1)))
-        assertEquals(listOf("UserRepo.size"), overridden(nth(file, "size", 1)))
-        assertEquals(listOf("Repo.limit="), overridden(nth(file, "limit")))
-        assertEquals(listOf("UserRepo.limit"), overridden(nth(file, "limit", 1)))
-        assertEquals(listOf("UserRepo.limit"), overridden(nth(file, "limit", 2)))
-        assertEquals(listOf("Named.name"), overridden(nth(file, "name")))
+        assertEquals(
+            listOf("Repo.find"),
+            overridden(nth(file, "find")),
+        )
+        assertEquals(
+            listOf("UserRepo.find"),
+            overridden(nth(file, "find", 1)),
+        )
+        assertEquals(
+            listOf("UserRepo.size"),
+            overridden(nth(file, "size", 1)),
+        )
+        assertEquals(
+            listOf("Repo.limit="),
+            overridden(nth(file, "limit")),
+        )
+        assertEquals(
+            listOf("UserRepo.limit"),
+            overridden(nth(file, "limit", 1)),
+        )
+        assertEquals(
+            listOf("UserRepo.limit"),
+            overridden(nth(file, "limit", 2)),
+        )
+        assertEquals(
+            listOf("Named.name"),
+            overridden(nth(file, "name")),
+        )
     }
 
     @Test
     fun `click on an operator goes to the one of the same arity`() {
-        one("class V { V operator -() => this; V operator <def>-(V o) => o; }\nclass W extends V { V operator <ref>-(V o) => o; }")
+        one(
+            "class V { V operator -() => this; V operator <def>-(V o) => o; }\nclass W extends V { V operator "
+            + "<ref>-(V o) => o; }",
+        )
     }
 
     @Test
     fun `click on an override goes through the declaration action`() {
-        myFixture.configureByText("a.dart", "abstract class Api { void run(); }\nclass Impl implements Api { void ru<caret>n() {} }")
-        val targets = GotoDeclarationAction.findAllTargetElements(project, myFixture.editor, myFixture.caretOffset)
-        assertEquals(listOf("void run();"), targets.map { it.parent.text })
+        myFixture.configureByText(
+            "a.dart",
+            "abstract class Api { void run(); }\nclass Impl implements Api { void ru<caret>n() {} }",
+        )
+        val targets = GotoDeclarationAction.findAllTargetElements(
+            project,
+            myFixture.editor,
+            myFixture.caretOffset,
+        )
+        assertEquals(
+            listOf("void run();"),
+            targets.map { it.parent.text },
+        )
     }
 
     @Test
@@ -123,37 +201,77 @@ class DartInheritanceTest : DartTestCase() {
     @Test
     fun `click on an override goes to the member of another file`() {
         check(
-            TestFile("api.dart", "abstract class Repo<T> { T <def>find(String id); }"),
+            TestFile(
+                "api.dart",
+                "abstract class Repo<T> { T <def>find(String id); }",
+            ),
             TestFile(
                 "main.dart",
-                "import 'api.dart';\nclass A {}\nclass Impl implements Repo<A> { @override A <ref>find(String id) => A(); }",
+                "import 'api.dart';\nclass A {}\nclass Impl implements Repo<A> { @override A <ref>find(String id) "
+                + "=> A(); }",
             ),
         )
     }
 
     @Test
     fun `implementations in a cycle of types`() {
-        val file = myFixture.configureByText("a.dart", "class A extends B { void run() {} }\nclass B extends A {}")
-        assertEquals(listOf("A", "B"), implementations(nth(file, "A")))
+        val file = myFixture.configureByText(
+            "a.dart",
+            "class A extends B { void run() {} }\nclass B extends A {}",
+        )
+        assertEquals(
+            listOf("A", "B"),
+            implementations(nth(file, "A")),
+        )
     }
 
     @Test
     fun `implementations of a generic interface are found through extends, implements and on`() {
-        assertEquals(listOf("CachedRepo", "Level", "LocalRepo", "Logged", "UserRepo"), implementations(nth(setup(), "Repo")))
+        assertEquals(
+            listOf(
+                "CachedRepo",
+                "Level",
+                "LocalRepo",
+                "Logged",
+                "UserRepo",
+            ),
+            implementations(nth(setup(), "Repo")),
+        )
     }
 
     @Test
     fun `implementations of a method`() {
         val file = setup()
-        assertEquals(listOf("CachedRepo.find", "Level.find", "LocalRepo.find", "UserRepo.find"), implementations(nth(file, "find")))
-        assertEquals(listOf("Circle.area", "Meters.area", "Square.area"), implementations(nth(file, "area")))
+        assertEquals(
+            listOf(
+                "CachedRepo.find",
+                "Level.find",
+                "LocalRepo.find",
+                "UserRepo.find",
+            ),
+            implementations(nth(file, "find")),
+        )
+        assertEquals(
+            listOf(
+                "Circle.area",
+                "Meters.area",
+                "Square.area",
+            ),
+            implementations(nth(file, "area")),
+        )
     }
 
     @Test
     fun `implementations of a sealed class, a mixin and a mixin application`() {
         val file = setup()
-        assertEquals(listOf("Circle", "Meters", "Square"), implementations(nth(file, "Shape")))
-        assertEquals(listOf("Square", "Tagged"), implementations(nth(file, "Named")))
+        assertEquals(
+            listOf("Circle", "Meters", "Square"),
+            implementations(nth(file, "Shape")),
+        )
+        assertEquals(
+            listOf("Square", "Tagged"),
+            implementations(nth(file, "Named")),
+        )
     }
 
     @Test
@@ -168,7 +286,8 @@ class DartInheritanceTest : DartTestCase() {
             ),
             TestFile(
                 "impl.dart",
-                "import 'api.dart';\nclass Impl implements Api { @override void <caret>run() {} }\nvoid f(Impl i) => i.<ref>run();",
+                "import 'api.dart';\nclass Impl implements Api { @override void <caret>run() {} }\nvoid f(Impl i) "
+                + "=> i.<ref>run();",
             ),
         )
     }
@@ -180,10 +299,14 @@ class DartInheritanceTest : DartTestCase() {
             "start",
             TestFile(
                 "impl.dart",
-                "import 'api.dart';\nclass Impl implements Api { void <ref>run() {} }\nclass Sub extends Impl { void <ref>run() {} }\n"
+                "import 'api.dart';\nclass Impl implements Api { void <ref>run() {} }\nclass Sub extends Impl { "
+                + "void <ref>run() {} }\n"
                 + "void f(Sub s, Impl i) { s.<ref>run(); i.<ref>run(); }",
             ),
-            TestFile("api.dart", "abstract class Api { void <caret>run(); }\nvoid g(Api a) => a.<ref>run();"),
+            TestFile(
+                "api.dart",
+                "abstract class Api { void <caret>run(); }\nvoid g(Api a) => a.<ref>run();",
+            ),
         )
     }
 
@@ -194,7 +317,8 @@ class DartInheritanceTest : DartTestCase() {
             "width",
             TestFile(
                 "a.dart",
-                "class Base { int <ref>size = 0; }\nclass Impl extends Base { int get <ref>size => 1; set <caret>size(int v) {} }\n"
+                "class Base { int <ref>size = 0; }\nclass Impl extends Base { int get <ref>size => 1; set "
+                + "<caret>size(int v) {} }\n"
                 + "void f(Impl i, Base b) { i.<ref>size = b.<ref>size; }",
             ),
         )
@@ -207,7 +331,8 @@ class DartInheritanceTest : DartTestCase() {
             "width",
             TestFile(
                 "a.dart",
-                "abstract class Api { int get <caret>size; set <ref>size(int v); }\nclass Impl extends Api { set <ref>size(int v) {} }\n"
+                "abstract class Api { int get <caret>size; set <ref>size(int v); }\nclass Impl extends Api { set "
+                + "<ref>size(int v) {} }\n"
                 + "void f(Impl i) { i.<ref>size = 1; }",
             ),
         )
@@ -220,7 +345,8 @@ class DartInheritanceTest : DartTestCase() {
             "width",
             TestFile(
                 "a.dart",
-                "abstract class Api { int get <caret>size; }\nclass Impl implements Api { final int <ref>size; Impl({required "
+                "abstract class Api { int get <caret>size; }\nclass Impl implements Api { final int <ref>size; "
+                + "Impl({required "
                 + "this.<ref>size}); }\nint f(Api a) => a.<ref>size + Impl(<ref>size: 1).<ref>size;",
             ),
         )
@@ -231,19 +357,33 @@ class DartInheritanceTest : DartTestCase() {
         myFixture.checkRename(
             "_run",
             "_start",
-            TestFile("impl.dart", "import 'api.dart';\nclass Impl extends Api { void _run() {} }"),
-            TestFile("api.dart", "class Api { void <caret>_run() {} }\nclass Local extends Api { void <ref>_run() {} }"),
+            TestFile(
+                "impl.dart",
+                "import 'api.dart';\nclass Impl extends Api { void _run() {} }",
+            ),
+            TestFile(
+                "api.dart",
+                "class Api { void <caret>_run() {} }\nclass Local extends Api { void <ref>_run() {} }",
+            ),
         )
     }
 
     @Test
     fun `usages of a member include its overrides, down the chain`() {
         val file = setup()
-        assertEquals(4, ReferencesSearch.search(nth(file, "find")).findAll().size)
-        assertEquals(3, myFixture.findUsages(nth(file, "area")).size)
+        assertEquals(
+            4,
+            ReferencesSearch.search(nth(file, "find")).findAll().size,
+        )
+        assertEquals(
+            3,
+            myFixture.findUsages(nth(file, "area")).size,
+        )
     }
 
-    private fun implementations(element: DartName): List<String> = implementations(element) { label(it as DartName) }
+    private fun implementations(element: DartName): List<String> {
+        return implementations(element) { label(it as DartName) }
+    }
 
     /** `UserRepo` for a type, `UserRepo.find` for a member, `UserRepo.find=` for a setter. */
     private fun label(name: DartName): String {
@@ -259,9 +399,15 @@ class DartInheritanceTest : DartTestCase() {
         file: PsiFile,
         name: String,
         index: Int = 0,
-    ): DartName = PsiTreeUtil.findChildrenOfType(file, DartName::class.java).filter { it.name == name }[index]
+    ): DartName {
+        return PsiTreeUtil.findChildrenOfType(file, DartName::class.java).filter { it.name == name }[index]
+    }
 
-    private fun overridden(name: DartName): List<String> = DartInheritance.overridden(name).map(::label)
+    private fun overridden(name: DartName): List<String> {
+        return DartInheritance
+            .overridden(name)
+            .map(::label)
+    }
 
     @IgnorableReturnValue
     private fun setup(): PsiFile {

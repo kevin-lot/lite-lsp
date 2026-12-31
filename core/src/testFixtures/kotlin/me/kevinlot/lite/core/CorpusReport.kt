@@ -11,11 +11,16 @@ value class Percent(
     val value: Int,
 ) {
     init {
-        require(value in 0..100) { "A percentage is from 0 to 100: $value" }
+        require(
+            value in 0..100,
+        ) { "A percentage is from 0 to 100: $value" }
     }
 }
 
-/** How much a report lists (`LITE_SHOW`): at most [errors] files with an error, and at most [misses] names with no target. */
+/**
+ * How much a report lists (`LITE_SHOW`): at most [errors] files with an error, and at most [misses] names with no
+ * target.
+ */
 enum class CorpusShow(
     val errors: Int,
     val misses: Int,
@@ -40,9 +45,14 @@ class CorpusReport(
     private var files = 0
 
     val ms: Long
-        get() = (System.nanoTime() - started) / 1_000_000
+        get() {
+            return (System.nanoTime() - started) / 1_000_000
+        }
 
-    /** Prints the report. Fails over [maxBroken] of the files with an error, or under [minResolved] of the names resolved. */
+    /**
+     * Prints the report. Fails over [maxBroken] of the files with an error, or under [minResolved] of the names
+     * resolved.
+     */
     fun check(
         maxBroken: Percent = Percent(100),
         minResolved: Percent = Percent(0),
@@ -61,7 +71,10 @@ class CorpusReport(
         errors += LiteCorpus.firstError(psi, path) ?: unknown?.let { "$path: unknown character '${it.text}'" } ?: return
     }
 
-    /** Counts [element] of the file [path], a name that has a target if [resolved]. The report gives one count for each [kind]. */
+    /**
+     * Counts [element] of the file [path], a name that has a target if [resolved]. The report gives one count for each
+     * [kind].
+     */
     fun name(
         element: PsiElement,
         resolved: Boolean,
@@ -72,7 +85,11 @@ class CorpusReport(
         names.merge(kind, 1, Int::plus)
         if (resolved) return
         val line = LiteCorpus.line(element, element.textRange.startOffset)
-        misses += Miss(kind, oneLine(text), "$path:$line: ${oneLine(element.text)}")
+        misses += Miss(
+            kind,
+            oneLine(text),
+            "$path:$line: ${oneLine(element.text)}",
+        )
     }
 
     /** Prints the report, with the lists that `LITE_SHOW` asks for. */
@@ -83,7 +100,13 @@ class CorpusReport(
         reference: PsiPolyVariantReference,
         kind: String = "references",
         path: String = LiteCorpus.path(reference.element),
-    ) = name(reference.element, reference.multiResolve(false).isNotEmpty(), kind, path, reference.canonicalText)
+    ) = name(
+        reference.element,
+        reference.multiResolve(false).isNotEmpty(),
+        kind,
+        path,
+        reference.canonicalText,
+    )
 
     /** The counts, then the lists that [show] asks for. */
     fun text(show: CorpusShow): String {
@@ -129,7 +152,11 @@ class CorpusReport(
         return listOf("most missed: " + counts.joinToString { "${it.key}×${it.value}" })
     }
 
-    private fun oneLine(text: String): String = text.replace(Regex("\\s+"), " ").take(60)
+    private fun oneLine(text: String): String {
+        return text
+            .replace(Regex("\\s+"), " ")
+            .take(60)
+    }
 
     private data class Miss(
         val kind: String,

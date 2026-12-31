@@ -36,9 +36,13 @@ abstract class DartTestCase : BasePlatformTestCase() {
         ),
         TestFile(
             "flutter/bin/cache/dart-sdk/lib/core/string.dart",
-            "part of dart.core;\nclass String { int get length => 0; String trim() => this; String operator +(String other) => this; }\n",
+            "part of dart.core;\nclass String { int get length => 0; String trim() => this; String operator "
+            + "+(String other) => this; }\n",
         ),
-        TestFile("flutter/bin/cache/dart-sdk/lib/async/async.dart", "class Timer { void cancel() {} }\n"),
+        TestFile(
+            "flutter/bin/cache/dart-sdk/lib/async/async.dart",
+            "class Timer { void cancel() {} }\n",
+        ),
     )
 
     protected val v = (
@@ -64,7 +68,10 @@ abstract class DartTestCase : BasePlatformTestCase() {
 
     protected val bundles = arrayOf(
         TestFile("pubspec.yaml", "name: app\n"),
-        TestFile("lib/l10n/app_localizations.dart", generated),
+        TestFile(
+            "lib/l10n/app_localizations.dart",
+            generated,
+        ),
         TestFile("lib/l10n/app_en.arb", english),
         TestFile("lib/l10n/app_fr.arb", french),
     )
@@ -82,7 +89,8 @@ abstract class DartTestCase : BasePlatformTestCase() {
 
     /** What `<ref>` names, as the head of its declaration: `int abs`. */
     protected fun found(text: String): List<String> {
-        return targets(TestFile("main.dart", text), *sdk).map { it.parent.text.substringBefore('(').substringBefore(" =>").trim() }
+        return targets(TestFile("main.dart", text), *sdk)
+            .map { it.parent.text.substringBefore('(').substringBefore(" =>").trim() }
     }
 
     protected fun named(

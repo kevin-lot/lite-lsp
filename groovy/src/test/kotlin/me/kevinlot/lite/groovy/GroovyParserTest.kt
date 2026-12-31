@@ -11,10 +11,16 @@ import org.junit.runners.JUnit4
 class GroovyParserTest : GroovyTestCase() {
     @Test
     fun `broken code does not stop the parser`() {
-        val file = myFixture.configureByText("broken.groovy", "def x = (1 +\nclass A { def m( { ] }\n\"unclosed \${a\nfoo(")
+        val file = myFixture.configureByText(
+            "broken.groovy",
+            "def x = (1 +\nclass A { def m( { ] }\n\"unclosed \${a\nfoo(",
+        )
         assertNotNull(firstError(file))
         assertEquals(file.text.length, file.node.textLength)
-        assertNotNull(PsiTreeUtil.findChildOfType(file, GroovyClass::class.java))
+        assertNotNull(PsiTreeUtil.findChildOfType(
+            file,
+            GroovyClass::class.java,
+        ))
     }
 
     @Test
@@ -308,20 +314,67 @@ class GroovyParserTest : GroovyTestCase() {
             "a b: 1, 'c': 2" to "a b: 1, 'c': 2",
         )
         calls.forEach { (code, call) ->
-            assertEquals(code, call, PsiTreeUtil.findChildOfType(parses("a.groovy", code), GroovyCall::class.java)?.text)
+            assertEquals(
+                code,
+                call,
+                PsiTreeUtil.findChildOfType(
+                    parses("a.groovy", code),
+                    GroovyCall::class.java,
+                )?.text,
+            )
         }
-        listOf("a [1]", "a\nb", "a - b", "a as B", "a\n[1]", "a in b").forEach {
-            assertNull(it, PsiTreeUtil.findChildOfType(parses("a.groovy", it), GroovyCall::class.java))
+        listOf(
+            "a [1]",
+            "a\nb",
+            "a - b",
+            "a as B",
+            "a\n[1]",
+            "a in b",
+        ).forEach {
+            assertNull(
+                it,
+                PsiTreeUtil.findChildOfType(
+                    parses("a.groovy", it),
+                    GroovyCall::class.java,
+                ),
+            )
         }
     }
 
     @Test
     fun `reads casts and parentheses`() {
-        fun types(code: String) = PsiTreeUtil.findChildrenOfType(parses("a.groovy", code), GroovyType::class.java).map { it.text }
-        val casts = listOf("(A) b", "(A) !b", "(A) [1]", "(A) { b }", "(A)(b)", "(a.b.A) b", "(A[]) b", "(A) () -> b", "(A) (b) -> b")
+        fun types(code: String) = PsiTreeUtil
+            .findChildrenOfType(
+                parses("a.groovy", code),
+                GroovyType::class.java,
+            )
+            .map { it.text }
+        val casts = listOf(
+            "(A) b",
+            "(A) !b",
+            "(A) [1]",
+            "(A) { b }",
+            "(A)(b)",
+            "(a.b.A) b",
+            "(A[]) b",
+            "(A) () -> b",
+            "(A) (b) -> b",
+        )
         casts.forEach { assertTrue(it, types(it).isNotEmpty()) }
-        assertEmpty(PsiTreeUtil.findChildrenOfType(parses("a.groovy", "x = (int) ++i"), GroovyCall::class.java))
-        listOf("(a) + b", "(a) - b", "(a)(b)", "(a)\nb", "(a) in b", "(a)[0]", "(A).b").forEach { assertEmpty(it, types(it)) }
+        assertEmpty(PsiTreeUtil.findChildrenOfType(
+            parses("a.groovy", "x = (int) ++i"),
+            GroovyCall::class.java,
+        ))
+        listOf(
+            "(a) + b",
+            "(a) - b",
+            "(a)(b)",
+            "(a)\nb",
+            "(a) in b",
+            "(a)[0]",
+            "(A).b",
+        )
+            .forEach { assertEmpty(it, types(it)) }
     }
 
     @Test
@@ -346,7 +399,12 @@ class GroovyParserTest : GroovyTestCase() {
 
     @Test
     fun `reads declarations and expressions that look the same`() {
-        fun variables(code: String) = PsiTreeUtil.findChildrenOfType(parses("a.groovy", code), GroovyVariable::class.java).map { it.name }
+        fun variables(code: String) = PsiTreeUtil
+            .findChildrenOfType(
+                parses("a.groovy", code),
+                GroovyVariable::class.java,
+            )
+            .map { it.name }
         mapOf(
             "Foo bar" to listOf("bar"),
             "Map<String, List<A>> bar" to listOf("bar"),
@@ -367,17 +425,35 @@ class GroovyParserTest : GroovyTestCase() {
 
     @Test
     fun `reads members on the line after a field`() {
-        val file = parses("A.groovy", "class A {\n  String name\n  {\n    name = 'x'\n  }\n  int a = 5\n  <T> T foo(T t) { t }\n}")
+        val file = parses(
+            "A.groovy",
+            "class A {\n  String name\n  {\n    name = 'x'\n  }\n  int a = 5\n  <T> T foo(T t) { t }\n}",
+        )
         val cls = PsiTreeUtil.findChildOfType(file, GroovyClass::class.java)
-        assertEquals(listOf("name", "a"), cls?.fields?.map { it.name })
-        assertEquals(listOf("foo"), cls?.methods?.map { it.name })
-        val record = parses("R.groovy", "record R(int a) {\n  R\n  {\n    a = 1\n  }\n  @A\n  <T extends B> T foo() { }\n}")
-        assertEquals(listOf("R", "foo"), PsiTreeUtil.findChildOfType(record, GroovyClass::class.java)?.methods?.map { it.name })
+        assertEquals(
+            listOf("name", "a"),
+            cls?.fields?.map { it.name },
+        )
+        assertEquals(
+            listOf("foo"),
+            cls?.methods?.map { it.name },
+        )
+        val record = parses(
+            "R.groovy",
+            "record R(int a) {\n  R\n  {\n    a = 1\n  }\n  @A\n  <T extends B> T foo() { }\n}",
+        )
+        assertEquals(
+            listOf("R", "foo"),
+            PsiTreeUtil.findChildOfType(record, GroovyClass::class.java)?.methods?.map { it.name },
+        )
     }
 
     @Test
     fun `reads question marks`() {
-        parses("a.groovy", "a ? [b] : c\na ?[b] : c\na ? [b].size() : c\na?[0]\na ?: b\na ? b : c ? d : e\na\n  ? b\n  : c\n")
+        parses(
+            "a.groovy",
+            "a ? [b] : c\na ?[b] : c\na ? [b].size() : c\na?[0]\na ?: b\na ? b : c ? d : e\na\n  ? b\n  : c\n",
+        )
     }
 
     @Test

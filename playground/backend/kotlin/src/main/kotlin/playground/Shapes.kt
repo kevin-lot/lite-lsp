@@ -26,4 +26,6 @@ data class Rectangle(
 }
 
 /** An extension: Ctrl+Click on `largest()` in Main.kt lands here. */
-fun List<Shape>.largest(): Shape? = maxByOrNull { it.area() }
+fun List<Shape>.largest(): Shape? {
+    return maxByOrNull { it.area() }
+}

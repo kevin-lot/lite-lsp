@@ -55,10 +55,14 @@ value class CrateName(
     }
 
     init {
-        require('-' !in value) { "Rust code cannot name a crate with a dash: $value" }
+        require(
+            '-' !in value,
+        ) { "Rust code cannot name a crate with a dash: $value" }
     }
 
-    override fun toString() = value
+    override fun toString(): String {
+        return value
+    }
 }
 
 /** The `id` of a package in the output of `cargo metadata`. */
@@ -66,7 +70,9 @@ value class CrateName(
 private value class CargoPackageId(
     val value: String,
 ) {
-    override fun toString() = value
+    override fun toString(): String {
+        return value
+    }
 }
 
 /** The locations are addresses, not paths, so tests can point at an in-memory standard library. */
@@ -97,8 +103,8 @@ data class CrateInfo(
 )
 
 /**
- * Runs `cargo metadata` and `rustc --print sysroot` in the background; until then, crates come from the file layout. Both run only in a
- * trusted project: its `.cargo/config.toml` chooses the `rustc` that cargo runs.
+ * Runs `cargo metadata` and `rustc --print sysroot` in the background; until then, crates come from the file layout.
+ * Both run only in a trusted project: its `.cargo/config.toml` chooses the `rustc` that cargo runs.
  */
 @Service(Service.Level.PROJECT)
 class CargoProjects(
@@ -110,20 +116,30 @@ class CargoProjects(
 ), Disposable {
     companion object {
         /** Rust's project boundaries: the crate's `Cargo.toml`; `target/` holds build outputs. */
-        val LAYOUT = ProjectLayout(outputDirs = setOf(".idea", "target"), rootManifests = listOf("Cargo.toml"))
+        val LAYOUT = ProjectLayout(
+            outputDirs = setOf(".idea", "target"),
+            rootManifests = listOf("Cargo.toml"),
+        )
 
         /** The user and password of an address (`https://user:token@host`): group 1 is the scheme. */
         private val CREDENTIALS = Regex("""([a-zA-Z][a-zA-Z0-9+.-]*+://)[^\s/@`'"]++@""")
 
-        private val LIB_KINDS = setOf("cdylib", "dylib", "lib", "proc-macro", "rlib", "staticlib")
+        private val LIB_KINDS = setOf(
+            "cdylib",
+            "dylib",
+            "lib",
+            "proc-macro",
+            "rlib",
+            "staticlib",
+        )
 
         private val LOG = logger<CargoProjects>()
 
         private val SCOPE = Key.create<CachedValue<GlobalSearchScope>>("lite.rs.scope")
 
         /**
-         * IDEs started from the desktop often miss the shell PATH (rustup puts tools in ~/.cargo/bin): look there too, like the official
-         * plugin does.
+         * IDEs started from the desktop often miss the shell PATH (rustup puts tools in ~/.cargo/bin): look there too,
+         * like the official plugin does.
          */
         fun findTool(name: String): FilePath? {
             PathEnvironmentVariableUtil
@@ -140,7 +156,9 @@ class CargoProjects(
                 ?.let { FilePath(it.path) }
         }
 
-        fun getInstance(project: Project): CargoProjects = project.service()
+        fun getInstance(project: Project): CargoProjects {
+            return project.service()
+        }
 
         /** Visible for tests. */
         fun parseMetadata(
@@ -220,7 +238,13 @@ class CargoProjects(
                         .get("id")
                         .asString
                     val built = targets.filter { "custom-build" !in it.kinds }
-                    Pkg(dir = dir, edition = edition, id = CargoPackageId(id), lib = lib, targets = built)
+                    Pkg(
+                        dir = dir,
+                        edition = edition,
+                        id = CargoPackageId(id),
+                        lib = lib,
+                        targets = built,
+                    )
                 }
                 .associateBy { it.id }
 
@@ -263,23 +287,36 @@ class CargoProjects(
                         .targets
                         .map { (_, name, src) ->
                             val crateDeps = if (src == p.lib?.src) deps else withOwnLib
-                            CrateInfo(name, src, crateDeps, p.edition, p.id in members)
+                            CrateInfo(
+                                name,
+                                src,
+                                crateDeps,
+                                p.edition,
+                                p.id in members,
+                            )
                         }
                 }
             val external = pkgs
                 .values
                 .filter { it.id !in members }
                 .map { it.dir }
-            return CargoWorkspace(crates, external, stdlibDir, hasGraph = root.get("resolve") is JsonObject)
+            return CargoWorkspace(
+                crates,
+                external,
+                stdlibDir,
+                hasGraph = root.get("resolve") is JsonObject,
+            )
         }
 
         private fun url(path: FilePath) = VfsUrl(VfsUtilCore.pathToUrl(path.value))
 
         /**
-         * [text] with `***` for the user and password of each address: cargo quotes a dependency address as written, token included, and
-         * `idea.log` goes with bug reports.
+         * [text] with `***` for the user and password of each address: cargo quotes a dependency address as written,
+         * token included, and `idea.log` goes with bug reports.
          */
-        private fun withoutCredentials(text: String): String = text.replace(CREDENTIALS, "$1***@")
+        private fun withoutCredentials(text: String): String {
+            return text.replace(CREDENTIALS, "$1***@")
+        }
 
         /** A target of a package: its [kinds] (`lib`, `bin`…), its [name] in the code, and the URL of its root file. */
         private data class Target(
@@ -305,12 +342,16 @@ class CargoProjects(
     /** Set while a load waits for the user to trust the project. */
     private val waitsForTrust = AtomicBoolean()
 
-    /** The root folder of the workspace of each manifest: a change there (`Cargo.lock`) is a change of this manifest. */
+    /**
+     * The root folder of the workspace of each manifest: a change there (`Cargo.lock`) is a change of this manifest.
+     */
     private val workspaceRoots = ConcurrentHashMap<EnvironmentKey, ProjectRoot>()
 
-    override fun dispose() = Unit
+    override fun dispose() {}
 
-    override fun isWhole(state: CargoWorkspace): Boolean = state.hasGraph
+    override fun isWhole(state: CargoWorkspace): Boolean {
+        return state.hasGraph
+    }
 
     /**
      * The crate of [file]: its nearest `Cargo.toml`, never above the opened folder, with the dependencies it declares. The sibling projects
@@ -327,7 +368,10 @@ class CargoProjects(
         val roots = workspace
             .libraryDirs
             .mapNotNull(find)
-        return listOfNotNull(LiteLibrary.of("Rust dependencies", roots))
+        return listOfNotNull(LiteLibrary.of(
+            "Rust dependencies",
+            roots,
+        ))
     }
 
     /** Runs `cargo metadata` in the folder of the manifest [key]. */
@@ -362,7 +406,9 @@ class CargoProjects(
             .values
             .flatten()
             .filter { manifest ->
-                val path = FilePath(FileUtil.toSystemIndependentName(manifest.value))
+                val path = FilePath(FileUtil.toSystemIndependentName(
+                    manifest.value,
+                ))
                 folders.any { path.isBelow(it) }
             }
         reload(gone)
@@ -378,7 +424,10 @@ class CargoProjects(
             .dropPsiCaches()
     }
 
-    /** The manifests beside a changed file, and those whose workspace root holds it: the first file opened can be in a member. */
+    /**
+     * The manifests beside a changed file, and those whose workspace root holds it: the first file opened can be in a
+     * member.
+     */
     override fun staleKeys(
         changed: Collection<FilePath>,
         keys: Set<EnvironmentKey>,
@@ -406,7 +455,10 @@ class CargoProjects(
         return true
     }
 
-    /** The workspace that the [metadata] of the manifest [key] describes. Without a graph, it does not replace one that has it. */
+    /**
+     * The workspace that the [metadata] of the manifest [key] describes. Without a graph, it does not replace one that
+     * has it.
+     */
     internal fun accept(
         key: EnvironmentKey,
         metadata: String,
@@ -464,7 +516,10 @@ class CargoProjects(
         return sysrootLibrary(rustc, dir)
     }
 
-    /** A file changed in one of [dirs]: beside the manifest [key], in its workspace root or under it, or beside a member. */
+    /**
+     * A file changed in one of [dirs]: beside the manifest [key], in its workspace root or under it, or beside a
+     * member.
+     */
     private fun isStale(
         key: EnvironmentKey,
         dirs: Set<File>,
@@ -473,7 +528,8 @@ class CargoProjects(
         // no load gave the root yet: a manifest above can be the one that made the load fail
         val root = workspaceRoots[key] ?: return dirs.any { FileUtil.isAncestor(it, dir, false) }
         if (dir in dirs) return true
-        // under the root too: a glob of the workspace (`crates/*`) takes a new crate without a change of the root manifest
+        // under the root too: a glob of the workspace (`crates/*`) takes a new crate without a change of the root
+        // manifest
         val folder = File(root.value)
         if (dirs.any { FileUtil.isAncestor(folder, it, false) }) return true
         return members[key]
@@ -497,9 +553,19 @@ class CargoProjects(
         }
         // `--locked` first: never rewrite the user's Cargo.lock; without it only if the lock is stale.
         val attempts = listOf(
-            listOf("metadata", "--format-version", "1", "--locked"),
+            listOf(
+                "metadata",
+                "--format-version",
+                "1",
+                "--locked",
+            ),
             listOf("metadata", "--format-version", "1"),
-            listOf("metadata", "--format-version", "1", "--no-deps"),
+            listOf(
+                "metadata",
+                "--format-version",
+                "1",
+                "--no-deps",
+            ),
         )
         for (args in attempts) {
             val cmd = GeneralCommandLine(listOf(cargo.value) + args)

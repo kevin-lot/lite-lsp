@@ -22,25 +22,39 @@ class KtJavaPropertyMethodSearcher : QueryExecutorBase<PsiReference, MethodRefer
     ) {
         val method = parameters.method
         val property = propertyName(method) ?: return
-        val scope = restrictedScope(parameters.effectiveSearchScope, KtFileType)
+        val scope = restrictedScope(
+            parameters.effectiveSearchScope,
+            KtFileType,
+        )
         parameters
             .optimizer
-            .searchWord(property, scope, UsageSearchContext.IN_CODE, true, method)
+            .searchWord(
+                property,
+                scope,
+                UsageSearchContext.IN_CODE,
+                true,
+                method,
+            )
     }
 }
 
 /**
- * Kotlin reads Java accessors as properties (`p.name` for `getName()`), so the word search for "getName" misses them. This searches the
- * property name in Kotlin files, in the scope of the Find Usages dialog.
+ * Kotlin reads Java accessors as properties (`p.name` for `getName()`), so the word search for "getName" misses them.
+ * This searches the property name in Kotlin files, in the scope of the Find Usages dialog.
  */
 class KtJavaPropertySearcher : LiteWordSearcher(
     fileType = KtFileType,
 ) {
     /** A field has the name of its property: the default search already finds it. */
-    override fun words(target: PsiElement): List<String> = listOfNotNull((target as? PsiMethod)?.let(::propertyName))
+    override fun words(target: PsiElement): List<String> {
+        return listOfNotNull((target as? PsiMethod)?.let(::propertyName))
+    }
 }
 
-/** The name that Kotlin gives to [method]: the property of an accessor, `keys` for `keySet()`, or null when it has no other name. */
+/**
+ * The name that Kotlin gives to [method]: the property of an accessor, `keys` for `keySet()`, or null when it has no
+ * other name.
+ */
 private fun propertyName(method: PsiMethod): String? {
     KtJava
         .renamed(method)

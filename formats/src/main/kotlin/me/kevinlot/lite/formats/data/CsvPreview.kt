@@ -1,4 +1,5 @@
-// CSV / TSV preview: the file as a table beside the editor, read with the lexer that colors it (same delimiter, same quotes).
+// CSV / TSV preview: the file as a table beside the editor, read with the lexer that colors it (same delimiter, same
+// quotes).
 
 package me.kevinlot.lite.formats.data
 
@@ -58,12 +59,21 @@ class CsvPreviewEditor(
             )
         }
 
-    override fun getComponent(): JComponent = scroll
+    override fun getComponent(): JComponent {
+        return scroll
+    }
 
-    override fun getPreferredFocusedComponent(): JComponent = table
+    override fun getPreferredFocusedComponent(): JComponent {
+        return table
+    }
 
     override fun read(text: CharSequence): CsvSheet {
-        return CsvTable.sheet(text, cellLimit = MAX_CELLS, columnLimit = MAX_COLUMNS, rowLimit = MAX_ROWS + 1)
+        return CsvTable.sheet(
+            text,
+            cellLimit = MAX_CELLS,
+            columnLimit = MAX_COLUMNS,
+            rowLimit = MAX_ROWS + 1,
+        )
     }
 
     /** The cells of [page]; a last empty column tells how many columns are left out. */
@@ -81,11 +91,16 @@ class CsvPreviewEditor(
         val body = rows
             .drop(1)
             .map { row -> Array<Any>(columns) { row.getOrNull(it).orEmpty() } }
-        table.model = object : DefaultTableModel(body.toTypedArray(), names.toTypedArray()) {
+        table.model = object : DefaultTableModel(
+            body.toTypedArray(),
+            names.toTypedArray(),
+        ) {
             override fun isCellEditable(
                 row: Int,
                 column: Int,
-            ) = false
+            ): Boolean {
+                return false
+            }
         }
         fitColumns(names, body)
     }
@@ -98,12 +113,17 @@ class CsvPreviewEditor(
         val metrics = table.getFontMetrics(table.font)
         names.forEachIndexed { index, name ->
             val widest = (body.asSequence().take(MEASURED_ROWS).map { it[index].toString() } + name).maxOf(metrics::stringWidth)
-            table.columnModel.getColumn(index).preferredWidth = (widest + JBUI.scale(18)).coerceIn(JBUI.scale(40), JBUI.scale(420))
+            table.columnModel.getColumn(index).preferredWidth = (widest + JBUI.scale(18)).coerceIn(
+                JBUI.scale(40),
+                JBUI.scale(420),
+            )
         }
     }
 }
 
-/** The cells of a file that the table shows, and the number of [columns] of its widest line, cells left out included. */
+/**
+ * The cells of a file that the table shows, and the number of [columns] of its widest line, cells left out included.
+ */
 class CsvSheet(
     val columns: Int,
     val rows: List<List<String>>,
@@ -122,11 +142,13 @@ object CsvTable {
     fun rows(
         text: CharSequence,
         limit: Int = Int.MAX_VALUE,
-    ): List<List<String>> = sheet(text, rowLimit = limit).rows
+    ): List<List<String>> {
+        return sheet(text, rowLimit = limit).rows
+    }
 
     /**
-     * The cells of at most [rowLimit] lines and [columnLimit] columns. The lines stop after the one that brings the cells to [cellLimit]:
-     * so a wide file keeps fewer lines, and the memory stays small.
+     * The cells of at most [rowLimit] lines and [columnLimit] columns. The lines stop after the one that brings the
+     * cells to [cellLimit]: so a wide file keeps fewer lines, and the memory stays small.
      */
     fun sheet(
         text: CharSequence,
@@ -161,7 +183,9 @@ object CsvTable {
             width = 0
         }
 
-        fun full() = rows.size >= rowLimit || cells >= cellLimit
+        fun full(): Boolean {
+            return rows.size >= rowLimit || cells >= cellLimit
+        }
         while (lexer.tokenType != null && !full()) {
             val token = text
                 .subSequence(lexer.tokenStart, lexer.tokenEnd)

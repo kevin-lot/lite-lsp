@@ -21,41 +21,97 @@ import org.junit.runners.JUnit4
 class PyParserTest : PyTestCase() {
     @Test
     fun `a broken line does not hide the next ones`() {
-        val file = broken("def f(a, b:\n    x = (1,\n\nclass B:\n    def g(self): return )\n    y = 2\n\nz = [\nimport a\ndef h(): pass\n")
-        assertEquals("[f, B, g, h]", functionsAndClasses(file))
-        assertEquals("[f, a, b, B, g, self, y, z, a, h]", names(file))
+        val file = broken(
+            "def f(a, b:\n    x = (1,\n\nclass B:\n    def g(self): return )\n    y = 2\n\nz = [\nimport a\ndef "
+            + "h(): pass\n",
+        )
+        assertEquals(
+            "[f, B, g, h]",
+            functionsAndClasses(file),
+        )
+        assertEquals(
+            "[f, a, b, B, g, self, y, z, a, h]",
+            names(file),
+        )
     }
 
     @Test
     fun `an underscore is a wildcard only when it stands alone`() {
-        assertEquals("[a]", names(parses("match x:\n case _.RED | _(a): pass\n case [_, *_]: pass\n case _: pass\n")))
+        assertEquals(
+            "[a]",
+            names(parses(
+                "match x:\n case _.RED | _(a): pass\n case [_, *_]: pass\n case _: pass\n",
+            )),
+        )
     }
 
     @Test
     fun `an unfinished header does not take the next line`() {
-        listOf("class A", "def f", "from a import", "@a").forEach {
+        listOf(
+            "class A",
+            "def f",
+            "from a import",
+            "@a",
+        ).forEach {
             val file = broken("$it\n(b).c = 1\nd = 1\n")
-            assertEquals(it, 2, PsiTreeUtil.findChildrenOfType(file, PyTarget::class.java).size)
-            assertEquals(it, 0, PsiTreeUtil.findChildrenOfType(file, PyImportElement::class.java).size)
+            assertEquals(
+                it,
+                2,
+                PsiTreeUtil.findChildrenOfType(file, PyTarget::class.java).size,
+            )
+            assertEquals(
+                it,
+                0,
+                PsiTreeUtil.findChildrenOfType(file, PyImportElement::class.java).size,
+            )
         }
-        assertEquals("[f]", names(parses("@a\nasync def f(): pass\n")))
+        assertEquals(
+            "[f]",
+            names(parses("@a\nasync def f(): pass\n")),
+        )
     }
 
     @Test
     fun `an unfinished line does not take the next one`() {
         val file = broken("from a\nimport os\nfor x\nin_ = 1\n")
         val imports = PsiTreeUtil.findChildrenOfType(file, PyImportElement::class.java)
-        assertEquals(listOf("IMPORT_STATEMENT"), imports.map { it.parent.node.elementType.toString() })
+        assertEquals(
+            listOf("IMPORT_STATEMENT"),
+            imports.map { it.parent.node.elementType.toString() },
+        )
         assertEquals("[os, x, in_]", names(file))
-        assertEquals("[x]", names(parses("type\nx = 1\nlazy\nimport_ == 1\n")))
+        assertEquals(
+            "[x]",
+            names(parses(
+                "type\nx = 1\nlazy\nimport_ == 1\n",
+            )),
+        )
     }
 
     @Test
     fun `assignment targets are declarations`() {
-        assertEquals("[a, b, c, d, e]", names(parses("a = b = 1\nc, (d, *e) = f\n")))
-        assertEquals("[y]", names(parses("x.y = 1\nx[0] = 2\nx[0].z = 3\nx += 4\n")))
-        assertEquals("[c, d]", names(parses("(a or b).c = 1\n[a][0] = 2\n(d) = 3\n")))
-        assertEquals("[a, b, c]", names(parses("a: int\nb: list[int] = []\nif c := f(): pass\n")))
+        assertEquals(
+            "[a, b, c, d, e]",
+            names(parses("a = b = 1\nc, (d, *e) = f\n")),
+        )
+        assertEquals(
+            "[y]",
+            names(parses(
+                "x.y = 1\nx[0] = 2\nx[0].z = 3\nx += 4\n",
+            )),
+        )
+        assertEquals(
+            "[c, d]",
+            names(parses(
+                "(a or b).c = 1\n[a][0] = 2\n(d) = 3\n",
+            )),
+        )
+        assertEquals(
+            "[a, b, c]",
+            names(parses(
+                "a: int\nb: list[int] = []\nif c := f(): pass\n",
+            )),
+        )
     }
 
     @Test
@@ -67,14 +123,33 @@ class PyParserTest : PyTestCase() {
         val outer = PsiTreeUtil
             .findChildrenOfType(file, PyFunction::class.java)
             .associate { it.name to it.containingClass?.name }
-        assertEquals(mapOf("f" to "A", "g" to "A", "h" to null), outer)
+        assertEquals(
+            mapOf("f" to "A", "g" to "A", "h" to null),
+            outer,
+        )
     }
 
     @Test
     fun `deep nesting is an error, not a stack overflow`() {
-        for (open in listOf("(", "[", "{", "-", "not ", "lambda: ", "f(", "f[", "await ", "x if y else ", "f'{", "a ** ")) {
+        for (open in listOf(
+            "(",
+            "[",
+            "{",
+            "-",
+            "not ",
+            "lambda: ",
+            "f(",
+            "f[",
+            "await ",
+            "x if y else ",
+            "f'{",
+            "a ** ",
+        )) {
             val file = broken("x = " + open.repeat(5_000) + "\ndef after(): pass\n")
-            assertTrue(open, "after" in functionsAndClasses(file))
+            assertTrue(
+                open,
+                "after" in functionsAndClasses(file),
+            )
         }
         broken((0 until 500).joinToString("") { " ".repeat(it) + "if x:\n" })
         broken("match x:\n case " + "(".repeat(5_000))
@@ -110,11 +185,17 @@ class PyParserTest : PyTestCase() {
 
     @Test
     fun `long lines take linear time`() {
-        LinearTime(20_000) { "x = " + "a + ".repeat(it) + "\n" }.check { cpuTime { broken(it) } }
-        LinearTime(20_000) { "x = [" + "a, ".repeat(it) + "]\n" }.check { cpuTime { parses(it) } }
+        LinearTime(
+            20_000,
+        ) { "x = " + "a + ".repeat(it) + "\n" }.check { cpuTime { broken(it) } }
+        LinearTime(
+            20_000,
+        ) { "x = [" + "a, ".repeat(it) + "]\n" }.check { cpuTime { parses(it) } }
         LinearTime(1_000) { "a = ".repeat(it) + "1\n" }.check { cpuTime { parses(it) } }
         LinearTime(50_000) { "a;".repeat(it) + "\n" }.check { cpuTime { parses(it) } }
-        LinearTime(20_000) { "(".repeat(it) + "\n" + "match ".repeat(it / 4) }.check { cpuTime { broken(it) } }
+        LinearTime(
+            20_000,
+        ) { "(".repeat(it) + "\n" + "match ".repeat(it / 4) }.check { cpuTime { broken(it) } }
     }
 
     @Test
@@ -130,13 +211,21 @@ class PyParserTest : PyTestCase() {
                 case g, h: pass
         """,
         )
-        assertEquals("[a, b, a, b, c, d, e, f, g, h]", names(file))
+        assertEquals(
+            "[a, b, a, b, c, d, e, f, g, h]",
+            names(file),
+        )
     }
 
     @Test
     fun `soft keywords stay names`() {
         parses("match = 1\nmatch(x)\nmatch[x]\ntype = 2\ntype(x)\ncase = lazy = 3\nprint(match, type, case)\nmatch.x\n")
-        assertEquals("[A, B, T]", names(parses("type A = int\ntype B[T] = list[T]\n")))
+        assertEquals(
+            "[A, B, T]",
+            names(parses(
+                "type A = int\ntype B[T] = list[T]\n",
+            )),
+        )
         parses("lazy import a\nlazy from b import c\n")
     }
 
@@ -181,17 +270,29 @@ class PyParserTest : PyTestCase() {
     @IgnorableReturnValue
     private fun broken(code: String): PsiFile {
         val file = myFixture.configureByText("a.py", code)
-        assertNotNull(PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java))
+        assertNotNull(PsiTreeUtil.findChildOfType(
+            file,
+            PsiErrorElement::class.java,
+        ))
         return file
     }
 
     private fun functionsAndClasses(file: PsiFile) = PsiTreeUtil
-        .findChildrenOfAnyType(file, PyFunction::class.java, PyClass::class.java)
+        .findChildrenOfAnyType(
+            file,
+            PyFunction::class.java,
+            PyClass::class.java,
+        )
         .map { (it as PsiNamedElement).name }
         .toString()
 
-    private fun names(file: PsiFile) = PsiTreeUtil.findChildrenOfType(file, PyNamedDecl::class.java).map { it.name }.toString()
+    private fun names(file: PsiFile) = PsiTreeUtil
+        .findChildrenOfType(file, PyNamedDecl::class.java)
+        .map { it.name }
+        .toString()
 
     @IgnorableReturnValue
-    private fun parses(code: String): PsiFile = myFixture.parses("a.py", code.trimIndent())
+    private fun parses(code: String): PsiFile {
+        return myFixture.parses("a.py", code.trimIndent())
+    }
 }

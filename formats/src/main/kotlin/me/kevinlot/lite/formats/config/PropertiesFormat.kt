@@ -47,7 +47,9 @@ class PropertiesLexer(
         return next + 1
     }
 
-    private fun isPlaceholder(at: Int): Boolean = buf[at] == '$' && at + 1 < end && buf[at + 1] == '{'
+    private fun isPlaceholder(at: Int): Boolean {
+        return buf[at] == '$' && at + 1 < end && buf[at + 1] == '{'
+    }
 
     private fun placeholderEnd(lineEnd: Int): Int? {
         if (!isPlaceholder(pos)) return null
@@ -61,12 +63,16 @@ class PropertiesLexer(
         if (buf[pos] == '\\') return token(Cat.CONSTANT).also { pos = escapeEnd(lineEnd) }
         val close = placeholderEnd(lineEnd)
         if (close != null) return token(Cat.VARIABLE).also { pos = close }
-        pos = (pos + 1 until lineEnd).firstOrNull { buf[it].isWhitespace() || buf[it] == '\\' || isPlaceholder(it) } ?: lineEnd
+        pos = (pos + 1 until lineEnd).firstOrNull { buf[it].isWhitespace() || buf[it] == '\\' || isPlaceholder(it) }
+            ?: lineEnd
         return token(Cat.STRING)
     }
 }
 
-/** `.properties`, as `java.util.Properties` reads it: `${key}` → `key=` in the file or in a `.properties` file beside it. */
+/**
+ * `.properties`, as `java.util.Properties` reads it: `${key}` → `key=` in the file or in a `.properties` file beside
+ * it.
+ */
 object Properties : Format(
     FormatId("Properties"),
     "Properties",
@@ -89,7 +95,10 @@ object Properties : Format(
             return Links(
                 decls = entries
                     .filter { it.start < it.keyEnd }
-                    .map { Decl(TextRange(it.start, it.keyEnd), LinkKey("prop:${text.subSequence(it.start, it.keyEnd)}")) },
+                    .map { Decl(
+                        TextRange(it.start, it.keyEnd),
+                        LinkKey("prop:${text.subSequence(it.start, it.keyEnd)}"),
+                    ) },
                 refs = PLACEHOLDER
                     .ranges(text)
                     .filter { (r, _) -> r.startOffset in values }
@@ -107,10 +116,14 @@ object Properties : Format(
         }
     }
 
-    override fun lexer(): FmtLexer = PropertiesLexer(this)
+    override fun lexer(): FmtLexer {
+        return PropertiesLexer(this)
+    }
 }
 
-/** A logical line: `key`, a separator (`=`, `:` or blanks), then a value that a trailing `\` continues on the next line. */
+/**
+ * A logical line: `key`, a separator (`=`, `:` or blanks), then a value that a trailing `\` continues on the next line.
+ */
 internal class PropertyLine(
     val start: Int,
     val keyEnd: Int,
@@ -134,8 +147,14 @@ internal class PropertyLine(
             offset: Int,
             limit: Int,
         ): PropertyLine {
-            val first = generateSequence(lineStart(text, offset)) { lineStart(text, it - 1) }.first { !continuesPrevious(text, it) }
-            return generateSequence(parse(text, first, limit)) { parse(text, it.end + 1, limit) }.first { it.end >= offset }
+            val first = generateSequence(
+                lineStart(text, offset),
+            ) { lineStart(text, it - 1) }
+                .first { !continuesPrevious(text, it) }
+            return generateSequence(
+                parse(text, first, limit),
+            ) { parse(text, it.end + 1, limit) }
+                .first { it.end >= offset }
         }
 
         private fun continuesPrevious(
@@ -153,7 +172,9 @@ internal class PropertyLine(
         private fun lineStart(
             text: CharSequence,
             offset: Int,
-        ): Int = text.lastIndexOf('\n', (offset - 1).coerceAtLeast(0)) + 1
+        ): Int {
+            return text.lastIndexOf('\n', (offset - 1).coerceAtLeast(0)) + 1
+        }
 
         private fun parse(
             text: CharSequence,
@@ -165,10 +186,22 @@ internal class PropertyLine(
                 val end = minOf(lineEnd(start, text), limit)
                 return PropertyLine(start, start, end, end, isComment = true)
             }
-            val keyEnd = scan(text, start, limit, stops = BLANKS + SEPARATORS)
+            val keyEnd = scan(
+                text,
+                start,
+                limit,
+                stops = BLANKS + SEPARATORS,
+            )
             val separator = skipBlanks(text, keyEnd, limit)
-            val valueStart = separator.takeIf { it >= limit || text[it] !in SEPARATORS } ?: skipBlanks(text, separator + 1, limit)
-            return PropertyLine(start, keyEnd, valueStart, scan(text, valueStart, limit, stops = ""), isComment = false)
+            val valueStart = separator.takeIf { it >= limit || text[it] !in SEPARATORS }
+                ?: skipBlanks(text, separator + 1, limit)
+            return PropertyLine(
+                start,
+                keyEnd,
+                valueStart,
+                scan(text, valueStart, limit, stops = ""),
+                isComment = false,
+            )
         }
 
         /** The first offset holding a line break or one of [stops]: a backslash escapes the character after it. */
@@ -187,6 +220,8 @@ internal class PropertyLine(
             text: CharSequence,
             from: Int,
             limit: Int,
-        ): Int = (from until limit).firstOrNull { text[it] !in BLANKS } ?: maxOf(from, limit)
+        ): Int {
+            return (from until limit).firstOrNull { text[it] !in BLANKS } ?: maxOf(from, limit)
+        }
     }
 }

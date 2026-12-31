@@ -12,7 +12,10 @@ class FilePathTest {
         assertTrue(file.isBelow(FilePath("/src/app")))
         assertTrue(file.isBelow(FilePath("/src")))
         assertFalse("the file itself", file.isBelow(file))
-        assertFalse("a folder beside it", FilePath("/src/application/main.py").isBelow(FilePath("/src/app")))
+        assertFalse(
+            "a folder beside it",
+            FilePath("/src/application/main.py").isBelow(FilePath("/src/app")),
+        )
     }
 
     @Test

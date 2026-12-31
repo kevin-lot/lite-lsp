@@ -41,7 +41,9 @@ class DartFindUsagesProvider : LiteFindUsagesProvider(
     T.COMMENTS,
     T.STRINGS,
 ) {
-    override fun isDeclaration(element: PsiElement) = element is DartName
+    override fun isDeclaration(element: PsiElement): Boolean {
+        return element is DartName
+    }
 
     override fun kindOf(element: PsiElement) = when ((element as? DartName)?.declaration?.elementType) {
         E.CLASS_DEFINITION -> "class"
@@ -68,8 +70,8 @@ class DartFindUsagesProvider : LiteFindUsagesProvider(
 }
 
 /**
- * Structure only (no resolve): declarations, called names, types and constructor calls, members after a dot, annotations, and the keywords
- * Dart also accepts as names.
+ * Structure only (no resolve): declarations, called names, types and constructor calls, members after a dot,
+ * annotations, and the keywords Dart also accepts as names.
  */
 class DartHighlightingAnnotator : Annotator {
     override fun annotate(
@@ -145,7 +147,9 @@ class DartNamesValidator : LiteNamesValidator(
     override fun isIdentifier(
         name: String,
         project: Project?,
-    ): Boolean = NAME.matches(name) && name !in T.KEYWORDS
+    ): Boolean {
+        return NAME.matches(name) && name !in T.KEYWORDS
+    }
 }
 
 class DartRefactoringSupportProvider : LiteRefactoringSupport(
@@ -153,10 +157,14 @@ class DartRefactoringSupportProvider : LiteRefactoringSupport(
     member = { it is DartName },
 )
 
-/** The constructors of a class bear its name: they are renamed with it. The label of a record literal renames the field of its type. */
+/**
+ * The constructors of a class bear its name: they are renamed with it. The label of a record literal renames the field
+ * of its type.
+ */
 class DartRenameProcessor : RenamePsiElementProcessor() {
     override fun canProcessElement(element: PsiElement): Boolean {
-        return element is DartName && (element.declaration.elementType in DartResolver.CLASSES || element.declaration.isA(E.RECORD_FIELD))
+        return element is DartName
+            && (element.declaration.elementType in DartResolver.CLASSES || element.declaration.isA(E.RECORD_FIELD))
     }
 
     override fun prepareRenaming(
@@ -177,11 +185,18 @@ class DartRenameProcessor : RenamePsiElementProcessor() {
     override fun substituteElementToRename(
         element: PsiElement,
         editor: Editor?,
-    ): PsiElement = (element as? DartName)?.reference?.resolve() ?: element
+    ): PsiElement {
+        return (element as? DartName)
+            ?.reference
+            ?.resolve()
+            ?: element
+    }
 }
 
 class DartSyntaxHighlighter : SyntaxHighlighterBase() {
-    override fun getHighlightingLexer(): Lexer = DartLexer()
+    override fun getHighlightingLexer(): Lexer {
+        return DartLexer()
+    }
 
     override fun getTokenHighlights(type: IElementType): Array<TextAttributesKey> {
         val key = when (type) {

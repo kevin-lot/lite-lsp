@@ -39,9 +39,11 @@ class VersionCatalog(
         .mapNotNull(::lineOf)
 
     val declared: List<CatalogName>
-        get() = lines
-            .map { CatalogName(it.key.name, it.key.range, it.section) }
-            .distinct()
+        get() {
+            return lines
+                .map { CatalogName(it.key.name, it.key.range, it.section) }
+                .distinct()
+        }
 
     /** The libraries whose version is known, in the order of the catalog. */
     val libraries: List<Coordinates>
@@ -49,12 +51,18 @@ class VersionCatalog(
             val versions = lines
                 .filter { it.section == CatalogSection.VERSIONS }
                 .groupBy { it.key.name }
-                .mapValues { (_, version) -> chosen(version.associate { it.attribute to it.text }, "") }
+                .mapValues { (_, version) -> chosen(
+                    version.associate { it.attribute to it.text },
+                    "",
+                ) }
             return lines
                 .filter { it.section == CatalogSection.LIBRARIES }
                 .groupBy { it.key.name }
                 .values
-                .mapNotNull { library -> coordinates(library.associate { it.attribute to it.text }, versions) }
+                .mapNotNull { library -> coordinates(
+                    library.associate { it.attribute to it.text },
+                    versions,
+                ) }
         }
 
     /** The versions that a `version.ref` names, and the libraries that a bundle lists. */
@@ -69,7 +77,9 @@ class VersionCatalog(
             }
         }
 
-    /** The version at [path] of [attributes], or the one that its rich form asks for: a range can stand beside `prefer`. */
+    /**
+     * The version at [path] of [attributes], or the one that its rich form asks for: a range can stand beside `prefer`.
+     */
     private fun chosen(
         attributes: Map<String, String?>,
         path: String,
@@ -78,7 +88,10 @@ class VersionCatalog(
         return (listOf(path) + rich).firstNotNullOfOrNull { attributes[it] }
     }
 
-    /** The library of [attributes], in one of its forms: `"g:a:v"`, or a `module` or a `group` and a `name`, with a `version`. */
+    /**
+     * The library of [attributes], in one of its forms: `"g:a:v"`, or a `module` or a `group` and a `name`, with a
+     * `version`.
+     */
     private fun coordinates(
         attributes: Map<String, String?>,
         versions: Map<String, String?>,
@@ -95,10 +108,18 @@ class VersionCatalog(
             .entries
             .find { it.table == entry.names.first() }
             ?: return null
-        return Line(entry.names.drop(2).joinToString("."), entry.path[1], section, entry.value)
+        return Line(
+            entry.names.drop(2).joinToString("."),
+            entry.path[1],
+            section,
+            entry.value,
+        )
     }
 
-    /** One value of the catalog: the [attribute] (`version.ref`, or empty for the entry itself) of the entry [key] of [section]. */
+    /**
+     * One value of the catalog: the [attribute] (`version.ref`, or empty for the entry itself) of the entry [key] of
+     * [section].
+     */
     private class Line(
         val attribute: String,
         val key: TomlKey,
@@ -106,7 +127,9 @@ class VersionCatalog(
         val value: TomlValue,
     ) {
         val text: String?
-            get() = (value as? TomlValue.Text)?.text
+            get() {
+                return (value as? TomlValue.Text)?.text
+            }
 
         /** The section of the names that the value holds. */
         val uses: CatalogSection?

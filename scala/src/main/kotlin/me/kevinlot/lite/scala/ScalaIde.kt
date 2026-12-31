@@ -39,7 +39,9 @@ class ScalaFindUsagesProvider : LiteFindUsagesProvider(
     T.COMMENTS,
     T.STRINGS,
 ) {
-    override fun isDeclaration(element: PsiElement) = element is ScalaNamed
+    override fun isDeclaration(element: PsiElement): Boolean {
+        return element is ScalaNamed
+    }
 
     override fun kindOf(element: PsiElement) = when {
         element is ScalaClass && element.isObject -> "object"
@@ -57,7 +59,10 @@ class ScalaFindUsagesProvider : LiteFindUsagesProvider(
     }
 }
 
-/** Structure only (no resolve): declarations, called names, types, annotations and the Scala 3 keywords the lexer reads as names. */
+/**
+ * Structure only (no resolve): declarations, called names, types, annotations and the Scala 3 keywords the lexer reads
+ * as names.
+ */
 class ScalaHighlightingAnnotator : Annotator {
     private companion object {
         val PATH_OWNERS = listOf(E.IMPORT_EXPR, E.MEMBER)
@@ -68,11 +73,23 @@ class ScalaHighlightingAnnotator : Annotator {
         holder: AnnotationHolder,
     ) {
         when (element) {
-            is ScalaClass -> holder.color(element.nameIdentifier, ScalaColors.CLASS)
-            is ScalaEnumCase -> holder.color(element.nameIdentifier, ScalaColors.CONSTANT)
-            is ScalaFunction -> holder.color(element.nameIdentifier, ScalaColors.FUNCTION_DECL)
+            is ScalaClass -> holder.color(
+                element.nameIdentifier,
+                ScalaColors.CLASS,
+            )
+            is ScalaEnumCase -> holder.color(
+                element.nameIdentifier,
+                ScalaColors.CONSTANT,
+            )
+            is ScalaFunction -> holder.color(
+                element.nameIdentifier,
+                ScalaColors.FUNCTION_DECL,
+            )
             is ScalaMember -> colorMember(element, holder)
-            is ScalaNamedArg -> holder.color(element.nameElement, ScalaColors.PARAMETER)
+            is ScalaNamedArg -> holder.color(
+                element.nameElement,
+                ScalaColors.PARAMETER,
+            )
             is ScalaRef -> if (element.isCallee) holder.color(element, ScalaColors.FUNCTION_CALL)
             is ScalaType -> {
                 val color = if (element.parent.isA(E.ANNOTATION)) ScalaColors.ANNOTATION else ScalaColors.TYPE
@@ -109,8 +126,14 @@ class ScalaHighlightingAnnotator : Annotator {
         holder: AnnotationHolder,
     ) {
         when {
-            variable.isParam -> holder.color(variable.nameIdentifier, ScalaColors.PARAMETER)
-            variable.isMember -> holder.color(variable.nameIdentifier, ScalaColors.FIELD)
+            variable.isParam -> holder.color(
+                variable.nameIdentifier,
+                ScalaColors.PARAMETER,
+            )
+            variable.isMember -> holder.color(
+                variable.nameIdentifier,
+                ScalaColors.FIELD,
+            )
         }
     }
 }
@@ -122,7 +145,9 @@ class ScalaNamesValidator : LiteNamesValidator(
         val ESCAPED = Regex("`[^`\n\r]+`")
     }
 
-    override fun isEscapedName(name: String): Boolean = ESCAPED.matches(name)
+    override fun isEscapedName(name: String): Boolean {
+        return ESCAPED.matches(name)
+    }
 }
 
 class ScalaRefactoringSupportProvider : LiteRefactoringSupport(
@@ -132,7 +157,9 @@ class ScalaRefactoringSupportProvider : LiteRefactoringSupport(
 
 /** A class and its companion object share their name: renaming one renames the other. */
 class ScalaRenameProcessor : RenamePsiElementProcessor() {
-    override fun canProcessElement(element: PsiElement): Boolean = element is ScalaClass
+    override fun canProcessElement(element: PsiElement): Boolean {
+        return element is ScalaClass
+    }
 
     override fun prepareRenaming(
         element: PsiElement,
@@ -147,7 +174,9 @@ class ScalaRenameProcessor : RenamePsiElementProcessor() {
 }
 
 class ScalaSyntaxHighlighter : SyntaxHighlighterBase() {
-    override fun getHighlightingLexer(): Lexer = ScalaLexer()
+    override fun getHighlightingLexer(): Lexer {
+        return ScalaLexer()
+    }
 
     override fun getTokenHighlights(t: IElementType): Array<TextAttributesKey> {
         val key = when (t) {

@@ -24,7 +24,10 @@ class MarkedResolve(
     private val single: Boolean = false,
     /** The `<ref>` file has no syntax error. */
     private val parses: Boolean = false,
-    /** Where the name starts in a declaration that holds more than it (quotes); null for the start of its name identifier. */
+    /**
+     * Where the name starts in a declaration that holds more than it (quotes); null for the start of its name
+     * identifier.
+     */
     private val nameStart: (PsiElement) -> Int? = { null },
 ) {
     private companion object {
@@ -36,7 +39,10 @@ class MarkedResolve(
             return targets.map { "${(it as? PsiFileSystemItem ?: it.containingFile)?.name}:${it.textOffset} ${it.text?.take(40)}" }
         }
 
-        /** The last names of the path of this element's file, or of the file that holds the code injected there, are [path]. */
+        /**
+         * The last names of the path of this element's file, or of the file that holds the code injected there, are
+         * [path].
+         */
         fun PsiElement.isIn(path: String): Boolean {
             val file = this as? PsiFileSystemItem ?: InjectedLanguageManager.getInstance(project).getTopLevelFile(this)
             return file?.virtualFile?.path?.endsWith("/$path") == true
@@ -49,7 +55,10 @@ class MarkedResolve(
         val (path, offset) = marked.def ?: error("no <def>: use none() for no target, toFile() for a file")
         val targets = targets(marked)
         val found = accepted(targets)
-        assertTrue("resolved to ${describe(targets)}", found.any { it.isIn(path) && nameOffset(it) == offset })
+        assertTrue(
+            "resolved to ${describe(targets)}",
+            found.any { it.isIn(path) && nameOffset(it) == offset },
+        )
     }
 
     /** `<ref>` resolves to nothing. */
@@ -59,7 +68,9 @@ class MarkedResolve(
     fun noReference(vararg files: TestFile) = assertEmpty(references(write(files)).map { it.canonicalText })
 
     /** What `<ref>` resolves to, for the checks a language makes itself. */
-    fun targets(vararg files: TestFile): List<PsiElement> = targets(write(files))
+    fun targets(vararg files: TestFile): List<PsiElement> {
+        return targets(write(files))
+    }
 
     /** `<ref>` resolves to the file at [path] (an import, a link). */
     fun toFile(
@@ -68,7 +79,10 @@ class MarkedResolve(
     ) {
         val targets = targets(write(files))
         val found = accepted(targets)
-        assertTrue("resolved to ${describe(targets)}", found.any { it is PsiFile && it.isIn(path) })
+        assertTrue(
+            "resolved to ${describe(targets)}",
+            found.any { it is PsiFile && it.isIn(path) },
+        )
     }
 
     /** `<ref>` resolves to the folder at [path] (a module). */
@@ -78,11 +92,16 @@ class MarkedResolve(
     ) {
         val targets = targets(write(files))
         val found = accepted(targets)
-        assertTrue("resolved to ${describe(targets)}", found.any { it is PsiDirectory && it.isIn(path) })
+        assertTrue(
+            "resolved to ${describe(targets)}",
+            found.any { it is PsiDirectory && it.isIn(path) },
+        )
     }
 
     /** The [targets] a check looks at: with [single], only a target that is alone. */
-    private fun accepted(targets: List<PsiElement>): List<PsiElement> = if (single) listOfNotNull(targets.singleOrNull()) else targets
+    private fun accepted(targets: List<PsiElement>): List<PsiElement> {
+        return if (single) listOfNotNull(targets.singleOrNull()) else targets
+    }
 
     /** The references that cover `<ref>` in the code injected there: each fragment has its own offsets. */
     private fun injectedReferences(marked: Marked): List<PsiReference> {
@@ -131,7 +150,8 @@ class MarkedResolve(
     private fun targets(marked: Marked): List<PsiElement> {
         val references = references(marked)
         if (references.isEmpty()) fail("no reference at <ref>")
-        // Two references with the same targets count once: a bundled plugin can add its own reference beside the one of Lite.
+        // Two references with the same targets count once: a bundled plugin can add its own reference beside the one of
+        // Lite.
         return references
             .map { ref ->
                 (ref as? PsiPolyVariantReference)
@@ -145,7 +165,10 @@ class MarkedResolve(
 
     private fun write(files: Array<out TestFile>): Marked {
         val sources = files.map { (path, raw) -> TestFile(path, raw.trimIndent()) }
-        sources.forEach { (path, text) -> fixture.addFileToProject(path, text.replace(DEF, "").replace(REF, "")) }
+        sources.forEach { (path, text) -> fixture.addFileToProject(
+            path,
+            text.replace(DEF, "").replace(REF, ""),
+        ) }
 
         fun marked(
             marker: String,

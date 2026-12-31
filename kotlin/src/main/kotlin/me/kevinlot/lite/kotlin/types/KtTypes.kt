@@ -58,12 +58,22 @@ object KtTypes {
     /** `(A) -> B` compiles to `Function1<A, B>`. */
     private val COMPILED_FUNCTION = Regex("Function\\d+")
     private val GUARD = RecursionGuard(48)
-    private val ITERATED = setOf("java.lang.Iterable", "java.util.Iterator", "kotlin.sequences.Sequence")
+    private val ITERATED = setOf(
+        "java.lang.Iterable",
+        "java.util.Iterator",
+        "kotlin.sequences.Sequence",
+    )
     private val MAP = setOf("java.util.Map")
     private val TYPE_KEY = Key.create<CachedValue<KtTy>>("lite.kt.exprType")
 
     /** Lambda calls whose `it` is the receiver itself / an element of the receiver. */
-    private val IT_IS_RECEIVER = setOf("let", "also", "takeIf", "takeUnless", "use")
+    private val IT_IS_RECEIVER = setOf(
+        "let",
+        "also",
+        "takeIf",
+        "takeUnless",
+        "use",
+    )
     private val THIS_IS_RECEIVER = setOf("apply", "run", "with")
     private val IT_IS_ELEMENT = setOf(
         "map",
@@ -118,7 +128,13 @@ object KtTypes {
     )
 
     /** Lambda calls whose first parameter is the index of the element. */
-    private val INDEXED = setOf("filterIndexed", "forEachIndexed", "mapIndexed", "mapIndexedNotNull", "onEachIndexed")
+    private val INDEXED = setOf(
+        "filterIndexed",
+        "forEachIndexed",
+        "mapIndexed",
+        "mapIndexedNotNull",
+        "onEachIndexed",
+    )
 
     private val LAMBDA_WRAPPERS = TokenSet.create(
         E.LAMBDA_EXPRESSION,
@@ -129,7 +145,12 @@ object KtTypes {
         E.ANNOTATED_EXPRESSION,
     )
 
-    private val TYPE_NODES = TokenSet.create(E.USER_TYPE, E.NULLABLE_TYPE, E.FUNCTION_TYPE, E.DYNAMIC_TYPE)
+    private val TYPE_NODES = TokenSet.create(
+        E.USER_TYPE,
+        E.NULLABLE_TYPE,
+        E.FUNCTION_TYPE,
+        E.DYNAMIC_TYPE,
+    )
 
     /** CALL_EXPRESSION a lambda (FUNCTION_LITERAL) is an argument of. */
     fun callOfLambda(literal: PsiElement): KtElement? {
@@ -173,13 +194,21 @@ object KtTypes {
 
     fun inferType(expr: PsiElement?): KtTy {
         expr ?: return KtTy.Unknown
-        return KtFiles.cachedNonRecursive(expr, TYPE_KEY, KtTy.Unknown) { GUARD.run(KtTy.Unknown) { infer(expr) } }
+        return KtFiles.cachedNonRecursive(
+            expr,
+            TYPE_KEY,
+            KtTy.Unknown,
+        ) { GUARD.run(KtTy.Unknown) { infer(expr) } }
     }
 
-    fun isSuper(e: PsiElement): Boolean = e.node.elementType == E.EXPRESSION && e.firstChild?.node?.elementType == T.kw("super")
+    fun isSuper(e: PsiElement): Boolean {
+        return e.node.elementType == E.EXPRESSION && e.firstChild?.node?.elementType == T.kw("super")
+    }
 
     /** `it` of a lambda without parameters. */
-    fun itType(literal: KtElement): KtTy = lambdaArgumentType(literal, 0)
+    fun itType(literal: KtElement): KtTy {
+        return lambdaArgumentType(literal, 0)
+    }
 
     fun lambdaThis(literal: KtElement): KtTy? {
         val call = callOfLambda(literal) ?: return null
@@ -211,8 +240,8 @@ object KtTypes {
     }
 
     /**
-     * Type parameters of the class of [ty] and of its supertypes -> their arguments (`List<String>`: E -> String). A member of a supertype
-     * is typed with them: `UserBox().item` where `class UserBox : Box<User>`.
+     * Type parameters of the class of [ty] and of its supertypes -> their arguments (`List<String>`: E -> String). A
+     * member of a supertype is typed with them: `UserBox().item` where `class UserBox : Box<User>`.
      */
     fun substOf(ty: KtTy): Map<PsiElement, KtTy> {
         val seen = HashSet<PsiElement>()
@@ -291,13 +320,16 @@ object KtTypes {
         }
         if (user?.node?.elementType == E.NULLABLE_TYPE) return typeOf(user.parent, subst)
         if (user?.node?.elementType != E.USER_TYPE) return KtTy.Unknown
-        val name = user.children.lastOrNull { it is KtNameReferenceExpression } as? KtNameReferenceExpression ?: return KtTy.Unknown
+        val name = user.children.lastOrNull { it is KtNameReferenceExpression } as? KtNameReferenceExpression
+            ?: return KtTy.Unknown
         val args = typeArguments(user as KtElement, subst)
         return when (val target = KtResolver.resolve(name).firstOrNull()) {
             is KtTypeParameter -> subst[target] ?: KtTy.Param(target)
             is KtTypeAlias -> {
                 val aliased = subst + target.typeParameters.zip(args).toMap()
-                ALIAS_GUARD.run(KtTy.Unknown) { typeOf(target.typeReference, aliased) }
+                ALIAS_GUARD.run(
+                    KtTy.Unknown,
+                ) { typeOf(target.typeReference, aliased) }
             }
             is KtClass,
             is KtObjectDeclaration -> KtTy.Cls(target, args)
@@ -342,11 +374,15 @@ object KtTypes {
     }
 
     /** `x` of `f(x = 1)`. */
-    private fun argumentName(argument: PsiElement): String? = (argument as? KtElement)?.child(E.VALUE_ARGUMENT_NAME)?.text
+    private fun argumentName(argument: PsiElement): String? {
+        return (argument as? KtElement)
+            ?.child(E.VALUE_ARGUMENT_NAME)
+            ?.text
+    }
 
     /**
-     * `listOf(a, b)`, `setOf(x)`, `Pair(a, b)`: binds `T` from the arguments passed for `T` / `vararg T`. `xs.map(A::p)` and
-     * `xs.map { it.p }`: binds `R` from the result of the function passed for `(T) -> R`.
+     * `listOf(a, b)`, `setOf(x)`, `Pair(a, b)`: binds `T` from the arguments passed for `T` / `vararg T`.
+     * `xs.map(A::p)` and `xs.map { it.p }`: binds `R` from the result of the function passed for `(T) -> R`.
      */
     private fun argumentSubst(
         method: PsiMethod,
@@ -391,7 +427,10 @@ object KtTypes {
         return KtTy.Cls(owner, arguments)
     }
 
-    /** Binds the type parameters of [type] to what [ty] has in their place: `Iterable<R>` and a `List<B>` bind `R` to `B`. */
+    /**
+     * Binds the type parameters of [type] to what [ty] has in their place: `Iterable<R>` and a `List<B>` bind `R` to
+     * `B`.
+     */
     private fun bind(
         method: PsiMethod,
         type: PsiType?,
@@ -411,10 +450,18 @@ object KtTypes {
         cls
             .typeParameters
             .zip(classType.parameters)
-            .forEach { (parameter, argument) -> bind(method, argument, subst[parameter] ?: KtTy.Unknown, out) }
+            .forEach { (parameter, argument) -> bind(
+                method,
+                argument,
+                subst[parameter] ?: KtTy.Unknown,
+                out,
+            ) }
     }
 
-    /** Binds the type parameters that [type] names, from the value of [argument] or from the result of the function that it is. */
+    /**
+     * Binds the type parameters that [type] names, from the value of [argument] or from the result of the function that
+     * it is.
+     */
     private fun bindArgument(
         method: PsiMethod,
         type: PsiType?,
@@ -440,7 +487,12 @@ object KtTypes {
     private fun builtin(
         place: PsiElement,
         name: String,
-    ): KtTy = KtJava.builtin(place, name)?.let { KtTy.Cls(it) } ?: KtTy.Unknown
+    ): KtTy {
+        return KtJava
+            .builtin(place, name)
+            ?.let { KtTy.Cls(it) }
+            ?: KtTy.Unknown
+    }
 
     private fun callType(call: KtElement): KtTy {
         val callee = call.children.firstOrNull() as? KtNameReferenceExpression ?: return KtTy.Unknown
@@ -461,7 +513,10 @@ object KtTypes {
         }
     }
 
-    /** The parameter [index] of the lambda [literal] given to a function on a collection of type [receiverTy], or null for another one. */
+    /**
+     * The parameter [index] of the lambda [literal] given to a function on a collection of type [receiverTy], or null
+     * for another one.
+     */
     private fun collectionArgumentType(
         literal: KtElement,
         call: KtElement,
@@ -498,8 +553,8 @@ object KtTypes {
     }
 
     /**
-     * `val (a, b) = expr`, `for ((k, v) in map)`, `{ (a, b) -> }`: the n-th component of the value — a data class constructor property,
-     * `Pair`/`Triple` arguments, or a map entry key/value.
+     * `val (a, b) = expr`, `for ((k, v) in map)`, `{ (a, b) -> }`: the n-th component of the value — a data class
+     * constructor property, `Pair`/`Triple` arguments, or a map entry key/value.
      */
     private fun destructuredType(entry: KtDestructuringEntry): KtTy {
         val decl = entry.parent as? KtElement ?: return KtTy.Unknown
@@ -554,8 +609,8 @@ object KtTypes {
     }
 
     /**
-     * `cards.toList()` compiles to `CollectionsKt.toList(Iterable<T>)`: binds `T` from the receiver type, so the result is
-     * `List<Card>` rather than `List<T>`.
+     * `cards.toList()` compiles to `CollectionsKt.toList(Iterable<T>)`: binds `T` from the receiver type, so the result
+     * is `List<Card>` rather than `List<T>`.
      */
     private fun extensionSubst(
         method: PsiMethod,
@@ -793,7 +848,9 @@ object KtTypes {
     /** `val x by lazy { Foo() }` */
     private fun lazyValue(delegate: PsiElement): KtTy {
         val lambda = PsiTreeUtil
-            .collectElements(delegate) { it.node?.elementType == E.FUNCTION_LITERAL }
+            .collectElements(
+                delegate,
+            ) { it.node?.elementType == E.FUNCTION_LITERAL }
             .firstOrNull()
         val block = (lambda as? KtElement)?.child(E.BLOCK) ?: return KtTy.Unknown
         return inferType(block)

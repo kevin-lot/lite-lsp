@@ -39,7 +39,9 @@ class TerminalKeysDispatcher : Disposable {
     init {
         // no lock: the dispatcher reads the focus and writes to the terminal only
         val dispatcher = object : IdeEventQueue.NonLockedEventDispatcher {
-            override fun dispatch(e: AWTEvent): Boolean = e is KeyEvent && handle(e)
+            override fun dispatch(e: AWTEvent): Boolean {
+                return e is KeyEvent && handle(e)
+            }
         }
         IdeEventQueue
             .getInstance()
@@ -47,10 +49,11 @@ class TerminalKeysDispatcher : Disposable {
         LOG.info("Lite terminal keys: watching the event queue for terminals")
     }
 
-    override fun dispose() = Unit
+    override fun dispose() {}
 
     private fun handle(event: KeyEvent): Boolean {
-        if (event.id == KeyEvent.KEY_TYPED) return TerminalKeys.isSent(event.keyChar, event.modifiersEx) && send(event, null)
+        if (event.id == KeyEvent.KEY_TYPED) return TerminalKeys.isSent(event.keyChar, event.modifiersEx)
+            && send(event, null)
         val sequence = TerminalKeys.sequence(event.keyCode, event.modifiersEx) ?: return false
         val sequenceOnPress = sequence.takeIf { event.id == KeyEvent.KEY_PRESSED }
         return send(event, sequenceOnPress)
@@ -147,27 +150,39 @@ class TerminalKeysStartup : ProjectActivity {
 }
 
 /*
- * Keys that the IDE terminal keeps from its program. On macOS, Cmd+Left/Right become ESC b / ESC f: a word back or forward.
- * Ctrl+A, B, R and W reach the program, not the IDE actions of the keymap. doc/features.md has the reasons.
+ * Keys that the IDE terminal keeps from its program. On macOS, Cmd+Left/Right become ESC b / ESC f: a word back or
+ * forward. Ctrl+A, B, R and W reach the program, not the IDE actions of the keymap. doc/features.md has the reasons.
  */
 object TerminalKeys {
-    private val WORD_MOVES = mapOf(KeyEvent.VK_LEFT to "\u001bb", KeyEvent.VK_RIGHT to "\u001bf")
-    private val CONTROL_LETTERS = setOf(KeyEvent.VK_A, KeyEvent.VK_B, KeyEvent.VK_R, KeyEvent.VK_W)
+    private val WORD_MOVES = mapOf(
+        KeyEvent.VK_LEFT to "\u001bb",
+        KeyEvent.VK_RIGHT to "\u001bf",
+    )
+    private val CONTROL_LETTERS = setOf(
+        KeyEvent.VK_A,
+        KeyEvent.VK_B,
+        KeyEvent.VK_R,
+        KeyEvent.VK_W,
+    )
 
     /**
-     * Whether [focused] is where the reworked terminal of [view] takes keys for its program: the content of one of its editors. A text
-     * field of the view, such as the search bar, keeps its keys.
+     * Whether [focused] is where the reworked terminal of [view] takes keys for its program: the content of one of its
+     * editors. A text field of the view, such as the search bar, keeps its keys.
      */
     fun isInput(
         focused: Component,
         view: Component,
-    ): Boolean = focused is EditorComponentImpl && SwingUtilities.isDescendingFrom(focused, view)
+    ): Boolean {
+        return focused is EditorComponentImpl && SwingUtilities.isDescendingFrom(focused, view)
+    }
 
     /** The character typed with a key [sequence] already sent: it must not reach the terminal a second time. */
     fun isSent(
         keyChar: Char,
         modifiersEx: Int,
-    ): Boolean = modifiersEx == InputEvent.CTRL_DOWN_MASK && CONTROL_LETTERS.any { control(it).single() == keyChar }
+    ): Boolean {
+        return modifiersEx == InputEvent.CTRL_DOWN_MASK && CONTROL_LETTERS.any { control(it).single() == keyChar }
+    }
 
     /** What the key sends to the program, or null for a key left to the IDE and the terminal. */
     fun sequence(
@@ -181,12 +196,16 @@ object TerminalKeys {
     }
 
     /** Ctrl+letter: the letter's place in the alphabet (Ctrl+A is 1). */
-    private fun control(keyCode: Int): String = (keyCode - KeyEvent.VK_A + 1).toChar().toString()
+    private fun control(keyCode: Int): String {
+        return (keyCode - KeyEvent.VK_A + 1)
+            .toChar()
+            .toString()
+    }
 }
 
 /**
- * One line for each key sent to the program of [engine]'s terminal, at the debug level: a day of terminal use sends hundreds of keys, which
- * would push out of `idea.log` the lines that a bug report needs.
+ * One line for each key sent to the program of [engine]'s terminal, at the debug level: a day of terminal use sends
+ * hundreds of keys, which would push out of `idea.log` the lines that a bug report needs.
  */
 internal fun logSent(
     engine: String,

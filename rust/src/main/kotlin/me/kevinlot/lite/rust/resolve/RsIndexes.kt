@@ -34,7 +34,9 @@ class RsImplIndex : RsKeysIndex() {
 
         private val IMPLS_KEY = Key.create<CachedValue<Map<String, List<PsiElement>>>>("lite.rs.impls")
 
-        /** Impl blocks for [selfName] in the files of [scope]; [library] selects dependency/std files or project files. */
+        /**
+         * Impl blocks for [selfName] in the files of [scope]; [library] selects dependency/std files or project files.
+         */
         fun find(
             selfName: String,
             scope: GlobalSearchScope,
@@ -53,7 +55,10 @@ class RsImplIndex : RsKeysIndex() {
         }
 
         private fun implsByName(file: RsFile): Map<String, List<PsiElement>> {
-            return ModuleTree.cached(file, IMPLS_KEY) { file.descendants(E.IMPL_ITEM).groupBy { implSelfName(it).orEmpty() } }
+            return ModuleTree.cached(
+                file,
+                IMPLS_KEY,
+            ) { file.descendants(E.IMPL_ITEM).groupBy { implSelfName(it).orEmpty() } }
         }
 
         private fun typeName(ty: PsiElement?): String? {
@@ -72,9 +77,16 @@ class RsImplIndex : RsKeysIndex() {
         }
     }
 
-    override fun getName(): ID<String, Void> = KEY
+    override fun getName(): ID<String, Void> {
+        return KEY
+    }
 
-    override fun keys(file: RsFile): Collection<String> = file.descendants(E.IMPL_ITEM).mapNotNull { implSelfName(it) }.toSet()
+    override fun keys(file: RsFile): Collection<String> {
+        return file
+            .descendants(E.IMPL_ITEM)
+            .mapNotNull { implSelfName(it) }
+            .toSet()
+    }
 }
 
 /** Names of items declared anywhere in a file (for imports and name-based fallbacks). */
@@ -98,7 +110,10 @@ class RsItemNameIndex : RsKeysIndex() {
 
         private val ITEMS_KEY = Key.create<CachedValue<Map<String, List<RsNamedElement>>>>("lite.rs.items")
 
-        /** Items named [name] visible from [place]'s project (its files + libraries), see [me.kevinlot.lite.core.ProjectLayout]. */
+        /**
+         * Items named [name] visible from [place]'s project (its files + libraries), see
+         * [me.kevinlot.lite.core.ProjectLayout].
+         */
         fun find(
             place: PsiElement,
             name: String,
@@ -117,14 +132,27 @@ class RsItemNameIndex : RsKeysIndex() {
                 .flatMap { itemsByName(it)[name].orEmpty() }
         }
 
-        fun indexedItems(file: RsFile): List<RsNamedElement> = file.descendants(INDEXED).filterIsInstance<RsNamedElement>()
+        fun indexedItems(file: RsFile): List<RsNamedElement> {
+            return file
+                .descendants(INDEXED)
+                .filterIsInstance<RsNamedElement>()
+        }
 
         private fun itemsByName(file: RsFile): Map<String, List<RsNamedElement>> {
-            return ModuleTree.cached(file, ITEMS_KEY) { indexedItems(file).groupBy { it.name.orEmpty() } }
+            return ModuleTree.cached(
+                file,
+                ITEMS_KEY,
+            ) { indexedItems(file).groupBy { it.name.orEmpty() } }
         }
     }
 
-    override fun getName(): ID<String, Void> = KEY
+    override fun getName(): ID<String, Void> {
+        return KEY
+    }
 
-    override fun keys(file: RsFile): Collection<String> = indexedItems(file).mapNotNull { it.name }.toSet()
+    override fun keys(file: RsFile): Collection<String> {
+        return indexedItems(file)
+            .mapNotNull { it.name }
+            .toSet()
+    }
 }

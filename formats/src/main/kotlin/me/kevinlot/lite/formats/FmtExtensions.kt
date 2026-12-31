@@ -8,7 +8,10 @@ import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 
-/** What the IDE asks of a format. It makes the extensions by class name: each format has its own class, the same for all of them. */
+/**
+ * What the IDE asks of a format. It makes the extensions by class name: each format has its own class, the same for all
+ * of them.
+ */
 open class FmtExtensions private constructor(
     private val highlighting: FmtHighlighterFactory,
     private val usages: FmtFindUsagesProvider,
@@ -20,7 +23,11 @@ open class FmtExtensions private constructor(
     ParserDefinition by FmtParserDefinition(format) {
     constructor(
         format: Format,
-    ) : this(FmtHighlighterFactory(format), FmtFindUsagesProvider(format), format)
+    ) : this(
+        FmtHighlighterFactory(format),
+        FmtFindUsagesProvider(format),
+        format,
+    )
 
     override fun getSyntaxHighlighter(
         project: Project?,

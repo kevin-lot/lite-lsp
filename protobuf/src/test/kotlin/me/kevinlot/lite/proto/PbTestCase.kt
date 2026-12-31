@@ -29,7 +29,10 @@ abstract class PbTestCase : BasePlatformTestCase() {
 
     protected fun definitions(code: String): List<PbDefinition> {
         return PsiTreeUtil
-            .findChildrenOfType(myFixture.configureByText("a.proto", code), PbDefinition::class.java)
+            .findChildrenOfType(
+                myFixture.configureByText("a.proto", code),
+                PbDefinition::class.java,
+            )
             .toList()
     }
 

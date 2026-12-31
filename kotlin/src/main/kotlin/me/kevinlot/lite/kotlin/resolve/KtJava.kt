@@ -67,18 +67,72 @@ object KtJava {
     )
         .mapValues { (_, name) -> QualifiedName(name) }
 
-    /** The Java members that Kotlin gives another name. `toInt` is one for a number only: `"1".toInt()` is an extension. */
+    /**
+     * The Java members that Kotlin gives another name. `toInt` is one for a number only: `"1".toInt()` is an extension.
+     */
     private val RENAMED = listOf(
-        RenamedMember(QualifiedName("java.lang.CharSequence"), "get", "charAt", isCall = true, parameters = listOf("int")),
-        RenamedMember(QualifiedName("java.lang.Number"), "toByte", "byteValue", isCall = true),
-        RenamedMember(QualifiedName("java.lang.Number"), "toDouble", "doubleValue", isCall = true),
-        RenamedMember(QualifiedName("java.lang.Number"), "toFloat", "floatValue", isCall = true),
-        RenamedMember(QualifiedName("java.lang.Number"), "toInt", "intValue", isCall = true),
-        RenamedMember(QualifiedName("java.lang.Number"), "toLong", "longValue", isCall = true),
-        RenamedMember(QualifiedName("java.lang.Number"), "toShort", "shortValue", isCall = true),
-        RenamedMember(QualifiedName("java.util.List"), "removeAt", "remove", isCall = true, parameters = listOf("int")),
-        RenamedMember(QualifiedName("java.util.Map"), "entries", "entrySet", isCall = false),
-        RenamedMember(QualifiedName("java.util.Map"), "keys", "keySet", isCall = false),
+        RenamedMember(
+            QualifiedName("java.lang.CharSequence"),
+            "get",
+            "charAt",
+            isCall = true,
+            parameters = listOf("int"),
+        ),
+        RenamedMember(
+            QualifiedName("java.lang.Number"),
+            "toByte",
+            "byteValue",
+            isCall = true,
+        ),
+        RenamedMember(
+            QualifiedName("java.lang.Number"),
+            "toDouble",
+            "doubleValue",
+            isCall = true,
+        ),
+        RenamedMember(
+            QualifiedName("java.lang.Number"),
+            "toFloat",
+            "floatValue",
+            isCall = true,
+        ),
+        RenamedMember(
+            QualifiedName("java.lang.Number"),
+            "toInt",
+            "intValue",
+            isCall = true,
+        ),
+        RenamedMember(
+            QualifiedName("java.lang.Number"),
+            "toLong",
+            "longValue",
+            isCall = true,
+        ),
+        RenamedMember(
+            QualifiedName("java.lang.Number"),
+            "toShort",
+            "shortValue",
+            isCall = true,
+        ),
+        RenamedMember(
+            QualifiedName("java.util.List"),
+            "removeAt",
+            "remove",
+            isCall = true,
+            parameters = listOf("int"),
+        ),
+        RenamedMember(
+            QualifiedName("java.util.Map"),
+            "entries",
+            "entrySet",
+            isCall = false,
+        ),
+        RenamedMember(
+            QualifiedName("java.util.Map"),
+            "keys",
+            "keySet",
+            isCall = false,
+        ),
     )
 
     /** Packages imported by default in every Kotlin/JVM file. */
@@ -100,9 +154,13 @@ object KtJava {
     fun builtin(
         e: PsiElement,
         name: String,
-    ): PsiClass? = BUILTINS[name]?.let { findClass(e, it) }
+    ): PsiClass? {
+        return BUILTINS[name]?.let { findClass(e, it) }
+    }
 
-    /** The class of [type], that [member] names. IntelliJ does not resolve the classes of the jars that Lite attaches. */
+    /**
+     * The class of [type], that [member] names. IntelliJ does not resolve the classes of the jars that Lite attaches.
+     */
     fun classOf(
         type: PsiClassType,
         member: PsiElement,
@@ -150,8 +208,8 @@ object KtJava {
     }
 
     /**
-     * Members of a Java class as seen from Kotlin: methods for calls; fields, getters (`name` -> `getName()`/`isName()`) and no-arg methods
-     * (`length`, `size`) for property access.
+     * Members of a Java class as seen from Kotlin: methods for calls; fields, getters (`name` ->
+     * `getName()`/`isName()`) and no-arg methods (`length`, `size`) for property access.
      */
     fun members(
         cls: PsiClass,
@@ -165,20 +223,28 @@ object KtJava {
         }
     }
 
-    fun qualifiedName(cls: PsiClass?): QualifiedName? = cls?.qualifiedName?.let(::QualifiedName)
+    fun qualifiedName(cls: PsiClass?): QualifiedName? {
+        return cls
+            ?.qualifiedName
+            ?.let(::QualifiedName)
+    }
 
     /** The name that Kotlin gives to [method]: `keys` for `keySet()` of a map. */
     fun renamed(method: PsiMethod): String? {
         val cls = method.containingClass ?: return null
         return RENAMED
             .firstOrNull {
-                it.javaName == method.name && hasParameters(method, it.parameters) && InheritanceUtil.isInheritor(cls, it.owner.value)
+                it.javaName == method.name
+                    && hasParameters(method, it.parameters)
+                    && InheritanceUtil.isInheritor(cls, it.owner.value)
             }
             ?.name
     }
 
     /** Same boundaries as Kotlin lookups: the file's Gradle project + libraries (JDK, jars). */
-    fun scope(e: PsiElement): GlobalSearchScope = KtProjectScope.of(e)
+    fun scope(e: PsiElement): GlobalSearchScope {
+        return KtProjectScope.of(e)
+    }
 
     /** Static members and nested classes: `Collections.emptyList()`, `Map.Entry`. */
     fun staticMembers(
@@ -217,8 +283,8 @@ object KtJava {
     }
 
     /**
-     * Members the JVM view cannot show (inline-only or mangled names of value classes such as `Result.getOrNull`): found by name in
-     * IntelliJ's decompiled Kotlin view of the same class file.
+     * Members the JVM view cannot show (inline-only or mangled names of value classes such as `Result.getOrNull`):
+     * found by name in IntelliJ's decompiled Kotlin view of the same class file.
      */
     private fun decompiledMembers(
         cls: PsiClass,
@@ -232,7 +298,9 @@ object KtJava {
             ?: return emptyList()
         if (decompiled is PsiJavaFile) return emptyList()
         val out = mutableListOf<PsiElement>()
-        PsiTreeUtil.processElements(decompiled) { e ->
+        PsiTreeUtil.processElements(
+            decompiled,
+        ) { e ->
             if (e !is PsiFile && e is PsiNamedElement && e.name == name) out += e
             out.size < 10
         }
@@ -242,7 +310,9 @@ object KtJava {
     private fun hasParameters(
         method: PsiMethod,
         types: List<String>,
-    ): Boolean = method.parameterList.parameters.map { it.type.canonicalText } == types
+    ): Boolean {
+        return method.parameterList.parameters.map { it.type.canonicalText } == types
+    }
 
     /** [jarSupers], and theirs. A damaged jar can have a class that extends itself. */
     private fun jarAncestors(cls: PsiClass): Set<PsiClass> {
@@ -297,7 +367,10 @@ object KtJava {
         return 0
     }
 
-    /** Methods by Kotlin name: also the compiler-mangled forms of inline/value classes (`getOrNull-impl`, `copy-7Yh9...`). */
+    /**
+     * Methods by Kotlin name: also the compiler-mangled forms of inline/value classes (`getOrNull-impl`,
+     * `copy-7Yh9...`).
+     */
     private fun methodsNamed(
         cls: PsiClass,
         name: String,
@@ -310,14 +383,19 @@ object KtJava {
         cls: PsiClass,
         name: String,
         call: Boolean,
-    ): List<PsiElement> = javaMembers(cls, name, call).ifEmpty { decompiledMembers(cls, name) }
+    ): List<PsiElement> {
+        return javaMembers(cls, name, call).ifEmpty { decompiledMembers(cls, name) }
+    }
 
     private fun renamedMembers(
         cls: PsiClass,
         name: String,
         call: Boolean,
     ): List<PsiMethod> {
-        val member = RENAMED.firstOrNull { it.name == name && it.isCall == call && InheritanceUtil.isInheritor(cls, it.owner.value) }
+        val member = RENAMED.firstOrNull { it.name == name && it.isCall == call && InheritanceUtil.isInheritor(
+            cls,
+            it.owner.value,
+        ) }
             ?: return emptyList()
         return cls
             .findMethodsByName(member.javaName, true)

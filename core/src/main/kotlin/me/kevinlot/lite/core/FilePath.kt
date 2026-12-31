@@ -6,11 +6,15 @@ value class FilePath(
     val value: String,
 ) {
     val name: String
-        get() = value.substringAfterLast('/')
+        get() {
+            return value.substringAfterLast('/')
+        }
 
     /** The folder that holds this file. */
     val parent: FilePath
-        get() = FilePath(value.substringBeforeLast('/'))
+        get() {
+            return FilePath(value.substringBeforeLast('/'))
+        }
 
     /** Whether this file is in [folder], at any depth. A folder is not below itself. */
     fun isBelow(folder: FilePath): Boolean {
@@ -18,5 +22,7 @@ value class FilePath(
         return value.length > folder.value.length && value[folder.value.length] == '/' && value.startsWith(folder.value)
     }
 
-    override fun toString() = value
+    override fun toString(): String {
+        return value
+    }
 }

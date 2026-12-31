@@ -13,7 +13,9 @@ import me.kevinlot.lite.formats.config.Yaml
 
 /** Where YAML and HCL hold a cron expression: the value becomes [CronLanguage]. */
 class CronInjector : MultiHostInjector {
-    override fun elementsToInjectIn(): List<Class<out PsiElement>> = listOf(FmtWord::class.java)
+    override fun elementsToInjectIn(): List<Class<out PsiElement>> {
+        return listOf(FmtWord::class.java)
+    }
 
     override fun getLanguagesToInject(
         registrar: MultiHostRegistrar,
@@ -37,8 +39,8 @@ object CronPlaces {
     private val HOSTS = setOf(Cat.STRING, Cat.WORD)
 
     /**
-     * The part of [word] (offsets inside it) that is a cron expression: a whole value written `cron(…)` / `rate(…)`, the value of a `cron`
-     * key, or the value of a `schedule…` key that reads as five to seven cron fields.
+     * The part of [word] (offsets inside it) that is a cron expression: a whole value written `cron(…)` / `rate(…)`,
+     * the value of a `cron` key, or the value of a `schedule…` key that reads as five to seven cron fields.
      */
     fun expression(word: FmtWord): TextRange? {
         val format = (word.containingFile as? FmtFile)?.format ?: return null
@@ -61,7 +63,10 @@ object CronPlaces {
         val body = inner.substring(text)
         val trimmed = body.trim()
         if (trimmed.isEmpty()) return null
-        return TextRange.from(inner.startOffset + body.indexOf(trimmed), trimmed.length)
+        return TextRange.from(
+            inner.startOffset + body.indexOf(trimmed),
+            trimmed.length,
+        )
     }
 
     private fun keyBefore(word: FmtWord): String? {
@@ -77,6 +82,8 @@ object CronPlaces {
 
     private fun looksLikeFields(value: String): Boolean {
         val fields = value.split(BLANKS)
-        return fields.size in 4..7 && fields.all(CRON_LIKE::matches) && fields.any { field -> field.any { it.isDigit() || it == '*' } }
+        return fields.size in 4..7
+            && fields.all(CRON_LIKE::matches)
+            && fields.any { field -> field.any { it.isDigit() || it == '*' } }
     }
 }

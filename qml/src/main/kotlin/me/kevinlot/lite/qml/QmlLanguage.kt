@@ -20,23 +20,37 @@ class QmlFile(
     QmlLanguage,
 ), TsHostDecl {
     val componentName: String
-        get() = name.substringBefore('.')
+        get() {
+            return name.substringBefore('.')
+        }
 
     val imports: List<QmlImport>
-        get() = PsiTreeUtil.getChildrenOfTypeAsList(this, QmlImport::class.java)
+        get() {
+            return PsiTreeUtil.getChildrenOfTypeAsList(this, QmlImport::class.java)
+        }
 
     val isTypeInfo: Boolean
-        get() = name.endsWith(".qmltypes")
+        get() {
+            return name.endsWith(".qmltypes")
+        }
 
     val rootObject: QmlObject?
-        get() = findChildByClass(QmlObject::class.java)
+        get() {
+            return findChildByClass(QmlObject::class.java)
+        }
 
-    override fun getFileType(): FileType = if (isTypeInfo) QmlTypesFileType else QmlFileType
+    override fun getFileType(): FileType {
+        return if (isTypeInfo) QmlTypesFileType else QmlFileType
+    }
 
     /** Used as a JavaScript value (`Style.margin` on a singleton, `Panel.Mode` on an enum): its root object. */
-    override fun hostType(): TsTy = rootObject?.let { QmlTypes.instance(it) } ?: TsTy.Unknown
+    override fun hostType(): TsTy {
+        return rootObject?.let { QmlTypes.instance(it) } ?: TsTy.Unknown
+    }
 
-    override fun toString(): String = "QML file"
+    override fun toString(): String {
+        return "QML file"
+    }
 }
 
 object QmlFileType : LiteFileType(
@@ -51,9 +65,13 @@ object QmlFileType : LiteFileType(
 object QmlLanguage : Language(
     "LiteQml",
 ) {
-    override fun getDisplayName(): String = "QML"
+    override fun getDisplayName(): String {
+        return "QML"
+    }
 
-    private fun readResolve(): Any = QmlLanguage
+    private fun readResolve(): Any {
+        return QmlLanguage
+    }
 }
 
 /** `.qmltypes`: Qt's descriptions of C++ types, written in QML syntax (`Component { Property { … } }`). */

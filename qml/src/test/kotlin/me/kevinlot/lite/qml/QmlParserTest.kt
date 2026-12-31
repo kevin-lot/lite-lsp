@@ -12,7 +12,11 @@ import org.junit.runners.JUnit4
 class QmlParserTest : QmlTestCase() {
     @Test
     fun `an empty file has no element`() {
-        listOf("Empty.qml", "empty.qmltypes").forEach { name -> assertEmpty(name, myFixture.configureByText(name, "").children.toList()) }
+        listOf("Empty.qml", "empty.qmltypes")
+            .forEach { name -> assertEmpty(
+                name,
+                myFixture.configureByText(name, "").children.toList(),
+            ) }
     }
 
     @Test
@@ -96,14 +100,28 @@ class QmlParserTest : QmlTestCase() {
             # a comment
             """
             .trimIndent()
-        val qmldir = QmlDirs.read(myFixture.tempDirFixture.createFile("Listed/qmldir", text).parent) ?: error("no qmldir")
+        val qmldir = QmlDirs.read(myFixture.tempDirFixture.createFile("Listed/qmldir", text).parent)
+            ?: error("no qmldir")
         assertEquals(
-            mapOf("Theme" to "Theme.qml", "Helper" to "Helper.qml", "Square" to "Square2.qml", "Util" to "util.js"),
+            mapOf(
+                "Theme" to "Theme.qml",
+                "Helper" to "Helper.qml",
+                "Square" to "Square2.qml",
+                "Util" to "util.js",
+            ),
             qmldir.types.mapValues { it.value.value },
         )
         assertEquals(setOf("Theme"), qmldir.singletons)
-        assertEquals(listOf("Base", "Listed.Basic"), qmldir.imports.map { it.value })
-        assertEquals(listOf(LinkPath("plugins.qmltypes")), qmldir.typeInfo)
-        assertNull(QmlDirs.read(myFixture.tempDirFixture.findOrCreateDir("Unlisted")))
+        assertEquals(
+            listOf("Base", "Listed.Basic"),
+            qmldir.imports.map { it.value },
+        )
+        assertEquals(
+            listOf(LinkPath("plugins.qmltypes")),
+            qmldir.typeInfo,
+        )
+        assertNull(QmlDirs.read(
+            myFixture.tempDirFixture.findOrCreateDir("Unlisted"),
+        ))
     }
 }

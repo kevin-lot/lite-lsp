@@ -32,8 +32,8 @@ data class LexedToken(
 )
 
 /**
- * What the annotators color in [code] opened as [name], in order: `text:KEY` for the keys starting with [prefix] (left out) and the
- * [others] (kept whole, a key of an embedded language).
+ * What the annotators color in [code] opened as [name], in order: `text:KEY` for the keys starting with [prefix] (left
+ * out) and the [others] (kept whole, a key of an embedded language).
  */
 fun CodeInsightTestFixture.annotated(
     name: String,
@@ -45,12 +45,14 @@ fun CodeInsightTestFixture.annotated(
     return doHighlighting()
         .filter { it.forcedTextAttributesKey?.externalName?.let { key -> key.startsWith(prefix) || key in others } == true }
         .sortedBy { it.startOffset }
-        .joinToString(" ") { "${it.text}:${it.forcedTextAttributesKey.externalName.removePrefix(prefix)}" }
+        .joinToString(
+            " ",
+        ) { "${it.text}:${it.forcedTextAttributesKey.externalName.removePrefix(prefix)}" }
 }
 
 /**
- * Renames the [old] name at `<caret>` of one of the [files] to [new]. A `<ref>` marks each other [old] that the rename changes: the rest of
- * all the files must stay as it is.
+ * Renames the [old] name at `<caret>` of one of the [files] to [new]. A `<ref>` marks each other [old] that the rename
+ * changes: the rest of all the files must stay as it is.
  */
 fun CodeInsightTestFixture.checkRename(
     old: String,
@@ -65,10 +67,17 @@ fun CodeInsightTestFixture.checkRename(
         .caretModel
         .moveToOffset(caret.text.replace("<ref>", "").indexOf("<caret>"))
     renameElementAtCaret(new)
-    // One comparison for all the files, so that a failure shows all their differences. A mark that is not before [old] stays, and fails.
-    val expected = files.map { TestFile(it.path, it.text.replace("<caret>$old", new).replace("<ref>$old", new)) }
+    // One comparison for all the files, so that a failure shows all their differences. A mark that is not before [old]
+    // stays, and fails.
+    val expected = files.map { TestFile(
+        it.path,
+        it.text.replace("<caret>$old", new).replace("<ref>$old", new),
+    ) }
     val found = files.map { TestFile(it.path, tempPsi(it.path).text) }
-    assertEquals(expected.joinToString("\n"), found.joinToString("\n"))
+    assertEquals(
+        expected.joinToString("\n"),
+        found.joinToString("\n"),
+    )
 }
 
 /** [code] opened as [name], which must have no syntax error. */
@@ -82,20 +91,34 @@ fun CodeInsightTestFixture.parses(
     return file
 }
 
-/** The brackets of [code], opened as [name], that have a rainbow color, each with the number of its color: `(1 [2 ]2 )1`. */
+/**
+ * The brackets of [code], opened as [name], that have a rainbow color, each with the number of its color: `(1 [2 ]2
+ * )1`.
+ */
 fun CodeInsightTestFixture.rainbow(
     name: String,
     code: String,
-): String = annotated(name, code, "LITE_RAINBOW_").replace(":", "")
+): String {
+    return annotated(name, code, "LITE_RAINBOW_").replace(":", "")
+}
 
 /** The file at [path] in the project of the test. */
-fun CodeInsightTestFixture.tempFile(path: String): VirtualFile = findFileInTempDir(path) ?: error("no file at $path")
+fun CodeInsightTestFixture.tempFile(path: String): VirtualFile {
+    return findFileInTempDir(path) ?: error("no file at $path")
+}
 
 /** The code of the file at [path] in the project of the test. */
-fun CodeInsightTestFixture.tempPsi(path: String): PsiFile = project.psiOf(tempFile(path))
+fun CodeInsightTestFixture.tempPsi(path: String): PsiFile {
+    return project.psiOf(tempFile(path))
+}
 
 /** The code of [file]. */
-fun Project.psiOf(file: VirtualFile): PsiFile = PsiManager.getInstance(this).findFile(file) ?: error("no code for ${file.path}")
+fun Project.psiOf(file: VirtualFile): PsiFile {
+    return PsiManager
+        .getInstance(this)
+        .findFile(file)
+        ?: error("no code for ${file.path}")
+}
 
 /** The first [T] in the element. */
 inline fun <reified T : PsiElement> PsiElement.firstOf(): T {
@@ -103,14 +126,18 @@ inline fun <reified T : PsiElement> PsiElement.firstOf(): T {
 }
 
 /** The leaf where [word] starts in the file. */
-fun PsiFile.leafAt(word: String): PsiElement = findElementAt(text.indexOf(word)) ?: error("no $word in $text")
+fun PsiFile.leafAt(word: String): PsiElement {
+    return findElementAt(text.indexOf(word)) ?: error("no $word in $text")
+}
 
 /** The first match in [text]. */
-fun Regex.firstIn(text: String): MatchResult = find(text) ?: error("no match of $pattern in $text")
+fun Regex.firstIn(text: String): MatchResult {
+    return find(text) ?: error("no match of $pattern in $text")
+}
 
 /**
- * The editor re-lexes from the nearest token whose state is 0: lexed again from each such token, [text] must give the same tokens. Returns
- * them, for the checks a language adds.
+ * The editor re-lexes from the nearest token whose state is 0: lexed again from each such token, [text] must give the
+ * same tokens. Returns them, for the checks a language adds.
  */
 @IgnorableReturnValue
 fun assertRestartsAtState0(
@@ -118,10 +145,17 @@ fun assertRestartsAtState0(
     lexer: () -> Lexer,
 ): List<LexedToken> {
     val all = lex(lexer(), text)
-    assertTrue("no token in state 0", all.any { it.state == 0 })
+    assertTrue(
+        "no token in state 0",
+        all.any { it.state == 0 },
+    )
     all.forEachIndexed { i, token ->
         if (token.state == 0) {
-            assertEquals("restart at ${token.start}", all.drop(i), lex(lexer(), text, token.start))
+            assertEquals(
+                "restart at ${token.start}",
+                all.drop(i),
+                lex(lexer(), text, token.start),
+            )
         }
     }
     return all
@@ -140,7 +174,13 @@ fun attachedLibraries(project: Project): List<LiteLibrary> {
 fun implementations(
     element: PsiElement,
     label: (PsiElement) -> String,
-): List<String> = DefinitionsScopedSearch.search(element).findAll().map(label).sorted()
+): List<String> {
+    return DefinitionsScopedSearch
+        .search(element)
+        .findAll()
+        .map(label)
+        .sorted()
+}
 
 /** The tokens [lexer] gives [text], lexed from [from] (state 0). */
 fun lex(
@@ -152,7 +192,12 @@ fun lex(
     return generateSequence {
             lexer
                 .tokenType
-                ?.let { LexedToken(it, lexer.tokenText, lexer.tokenStart, lexer.state).also { lexer.advance() } }
+                ?.let { LexedToken(
+                    it,
+                    lexer.tokenText,
+                    lexer.tokenStart,
+                    lexer.state,
+                ).also { lexer.advance() } }
         }
         .toList()
 }
@@ -181,11 +226,19 @@ fun loadNow(
     methodOf(LiteEnvironments::class.java, "load").invoke(environments, key.value)
 }
 
-/** The method [name] of [type], also a private one. The compiler adds `-` and a hash to a name when the method takes a value class. */
+/**
+ * The method [name] of [type], also a private one. The compiler adds `-` and a hash to a name when the method takes a
+ * value class.
+ */
 fun methodOf(
     type: Class<*>,
     name: String,
-): Method = type.declaredMethods.first { it.name.substringBefore('-') == name && !it.isBridge }.apply { isAccessible = true }
+): Method {
+    return type
+        .declaredMethods
+        .first { it.name.substringBefore('-') == name && !it.isBridge }
+        .apply { isAccessible = true }
+}
 
 /** The first declaration called [name] in [file]. */
 fun named(
@@ -210,8 +263,8 @@ fun referenceAt(
 }
 
 /**
- * Marks a load of [key] as running in [loads], as a load that read the files before a change does. The function it gives ends that load: a
- * change that came meanwhile then starts the next load.
+ * Marks a load of [key] as running in [loads], as a load that read the files before a change does. The function it
+ * gives ends that load: a change that came meanwhile then starts the next load.
  */
 fun runningLoad(
     loads: LiteLoads,
@@ -228,14 +281,24 @@ fun runningLoad(
 fun targetsAt(
     file: PsiFile,
     offset: Int,
-): List<PsiElement> = referenceAt(file, offset).multiResolve(false).mapNotNull { it.element }
+): List<PsiElement> {
+    return referenceAt(file, offset)
+        .multiResolve(false)
+        .mapNotNull { it.element }
+}
 
 /**
- * What Find Usages finds for [element] in [scope] (by default the project, without its libraries), each usage as its [label] (by default
- * the name of its file), sorted.
+ * What Find Usages finds for [element] in [scope] (by default the project, without its libraries), each usage as its
+ * [label] (by default the name of its file), sorted.
  */
 fun usages(
     element: PsiElement,
     scope: SearchScope = GlobalSearchScope.projectScope(element.project),
     label: (PsiReference) -> String = { it.element.containingFile.name },
-): List<String> = ReferencesSearch.search(element, scope).findAll().map(label).sorted()
+): List<String> {
+    return ReferencesSearch
+        .search(element, scope)
+        .findAll()
+        .map(label)
+        .sorted()
+}

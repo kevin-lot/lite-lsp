@@ -9,14 +9,33 @@ import org.junit.Test
 class NpmPackageNameTest {
     @Test
     fun `a name is one part or a scope and one part`() {
-        for (name in listOf("lib", "@types/node", "lodash.merge")) assertEquals(name, NpmPackageName.parseOrNull(name)?.value)
+        for (name in listOf("lib", "@types/node", "lodash.merge")) assertEquals(
+            name,
+            NpmPackageName.parseOrNull(name)?.value,
+        )
     }
 
     @Test
     fun `a path is not a name`() {
-        for (path in listOf("", ".", "..", "@", "@.", "@..", "@@", "@scope", "@/lib", "@scope/..", "a/b", "@scope/a/b", "a\\b")) {
+        for (path in listOf(
+            "",
+            ".",
+            "..",
+            "@",
+            "@.",
+            "@..",
+            "@@",
+            "@scope",
+            "@/lib",
+            "@scope/..",
+            "a/b",
+            "@scope/a/b",
+            "a\\b",
+        )) {
             assertNull(path, NpmPackageName.parseOrNull(path))
         }
-        assertThrows(IllegalArgumentException::class.java) { val _ = NpmPackageName("../lib") }
+        assertThrows(
+            IllegalArgumentException::class.java,
+        ) { val _ = NpmPackageName("../lib") }
     }
 }

@@ -21,18 +21,23 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
             .virtualFile
         myFixture.addFileToProject("s/app/build.txt", "")
         myFixture.addFileToProject("s/app/out/a.txt", "")
-        withRoots("s") { assertFalse(index.isExcluded(mk)) }
+        withRoots(
+            "s",
+        ) { assertFalse(index.isExcluded(mk)) }
     }
 
     @Test
     fun `a manifest inside a dependency or a build output gives no root`() {
-        // a crate packaged by `cargo package` into target/, a dependency under node_modules (the platform excludes it already)
+        // a crate packaged by `cargo package` into target/, a dependency under node_modules (the platform excludes it
+        // already)
         myFixture.addFileToProject("t/target/package/dep/build.txt", "")
         val dep = myFixture
             .addFileToProject("t/target/package/dep/out/a.txt", "")
             .virtualFile
         assertFalse(index.isExcluded(dep))
-        withRoots("t") { assertFalse(index.isExcluded(dep)) }
+        withRoots(
+            "t",
+        ) { assertFalse(index.isExcluded(dep)) }
     }
 
     @Test
@@ -46,7 +51,10 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
         withRoots(
             "r",
         ) {
-            assertTrue("still a test root", index.isInTestSourceContent(code))
+            assertTrue(
+                "still a test root",
+                index.isInTestSourceContent(code),
+            )
             assertEmpty(LiteModuleRoots.plan(project, TxtManifests()).filter { it.root.dir.path.startsWith(dir.path) })
         }
     }
@@ -57,13 +65,22 @@ class LiteModuleRootsTest : BasePlatformTestCase() {
             .addFileToProject("q/build.txt", "")
             .virtualFile
         myFixture.addFileToProject("q/src/a.txt", "")
-        assertEquals(listOf("SOURCE src"), TxtManifests().rootsBelow(manifest))
+        assertEquals(
+            listOf("SOURCE src"),
+            TxtManifests().rootsBelow(manifest),
+        )
     }
 
     @Test
     fun `package roots of generated code`() {
-        myFixture.addFileToProject("g/generated/parser/me/x/P.java", "// header\npackage me.x;\nclass P {}")
-        myFixture.addFileToProject("g/generated/lexer/me/y/_L.java", "package me.y;\nclass _L {}")
+        myFixture.addFileToProject(
+            "g/generated/parser/me/x/P.java",
+            "// header\npackage me.x;\nclass P {}",
+        )
+        myFixture.addFileToProject(
+            "g/generated/lexer/me/y/_L.java",
+            "package me.y;\nclass _L {}",
+        )
         myFixture.addFileToProject("g/generated/flat/F.java", "class F {}")
         val dir = myFixture.findFileInTempDir("g/generated")
         assertEquals(

@@ -50,14 +50,32 @@ class KtHighlightingAnnotator : Annotator {
             element is KtClass || element is KtObjectDeclaration || element is KtTypeAlias -> {
                 holder.color(element.nameIdentifier, KtColors.CLASS)
             }
-            element is KtTypeParameter -> holder.color(element.nameIdentifier, KtColors.TYPE_PARAMETER)
-            element is KtFunction -> holder.color(element.nameIdentifier, KtColors.FUNCTION_DECL)
+            element is KtTypeParameter -> holder.color(
+                element.nameIdentifier,
+                KtColors.TYPE_PARAMETER,
+            )
+            element is KtFunction -> holder.color(
+                element.nameIdentifier,
+                KtColors.FUNCTION_DECL,
+            )
             element is KtProperty && !element.isLocal && element.hasModifier(T.kw("const")) -> {
-                holder.color(element.nameIdentifier, KtColors.CONSTANT)
+                holder.color(
+                    element.nameIdentifier,
+                    KtColors.CONSTANT,
+                )
             }
-            element is KtProperty && !element.isLocal -> holder.color(element.nameIdentifier, KtColors.PROPERTY)
-            element is KtParameter && element.isProperty -> holder.color(element.nameIdentifier, KtColors.PROPERTY)
-            element is KtEnumEntry -> holder.color(element.nameIdentifier, KtColors.CONSTANT)
+            element is KtProperty && !element.isLocal -> holder.color(
+                element.nameIdentifier,
+                KtColors.PROPERTY,
+            )
+            element is KtParameter && element.isProperty -> holder.color(
+                element.nameIdentifier,
+                KtColors.PROPERTY,
+            )
+            element is KtEnumEntry -> holder.color(
+                element.nameIdentifier,
+                KtColors.CONSTANT,
+            )
             type == E.ANNOTATION_ENTRY -> holder.color(element, KtColors.ANNOTATION)
             type == E.LABEL -> holder.color(element, KtColors.LABEL)
             element is KtNameReferenceExpression -> reference(element, holder)
@@ -75,15 +93,22 @@ class KtHighlightingAnnotator : Annotator {
             parent.node.elementType == E.CALL_EXPRESSION && parent.firstChild == ref && name.first().isUpperCase() -> {
                 holder.color(ref.identifier, KtColors.CLASS)
             }
-            parent.node.elementType == E.CALL_EXPRESSION && parent.firstChild == ref -> holder.color(ref.identifier, KtColors.FUNCTION_CALL)
+            parent.node.elementType == E.CALL_EXPRESSION && parent.firstChild == ref -> holder.color(
+                ref.identifier,
+                KtColors.FUNCTION_CALL,
+            )
         }
     }
 }
 
 class KtSyntaxHighlighter : SyntaxHighlighterBase() {
-    override fun getHighlightingLexer(): Lexer = KtLexer()
+    override fun getHighlightingLexer(): Lexer {
+        return KtLexer()
+    }
 
-    override fun getTokenHighlights(tokenType: IElementType): Array<TextAttributesKey> = pack(colorFor(tokenType))
+    override fun getTokenHighlights(tokenType: IElementType): Array<TextAttributesKey> {
+        return pack(colorFor(tokenType))
+    }
 
     private fun colorFor(t: IElementType): TextAttributesKey? {
         return when (t) {
@@ -138,7 +163,10 @@ object KtColors : LiteColors(
     val COMMA = key("COMMA", C.COMMA)
     val DOT = key("DOT", C.DOT)
     val SEMICOLON = key("SEMICOLON", C.SEMICOLON)
-    val BAD_CHAR = key("BAD_CHAR", HighlighterColors.BAD_CHARACTER)
+    val BAD_CHAR = key(
+        "BAD_CHAR",
+        HighlighterColors.BAD_CHARACTER,
+    )
     val LABEL = key("LABEL", C.LABEL)
 
     val CLASS = key("CLASS", C.CLASS_NAME)

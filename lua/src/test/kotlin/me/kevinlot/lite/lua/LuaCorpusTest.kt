@@ -11,8 +11,8 @@ import org.junit.runners.JUnit4
 @RunWith(JUnit4::class)
 class LuaCorpusTest : LuaTestCase() {
     /**
-     * LITE_LUA_CORPUS=<dir:dir>: every .lua parses; names and fields resolved (globals of the runtime excepted). `LITE_LUA_TARGETS=<file>`
-     * writes every reference with its targets, to compare two versions with `diff`.
+     * LITE_LUA_CORPUS=<dir:dir>: every .lua parses; names and fields resolved (globals of the runtime excepted).
+     * `LITE_LUA_TARGETS=<file>` writes every reference with its targets, to compare two versions with `diff`.
      */
     @Test
     fun `corpus`() {
@@ -24,12 +24,19 @@ class LuaCorpusTest : LuaTestCase() {
             report.file(psi)
             PsiTreeUtil
                 .findChildrenOfType(psi, LuaNameRef::class.java)
-                .forEach { report.name(it, LuaResolve.resolveName(it).isNotEmpty()) }
+                .forEach { report.name(
+                    it,
+                    LuaResolve.resolveName(it).isNotEmpty(),
+                ) }
             PsiTreeUtil
                 .findChildrenOfType(psi, LuaIndexExpr::class.java)
                 .forEach {
                     val kind = if (LuaResolve.typeOf(it.base).isEmpty()) "fields of an unknown table" else "fields"
-                    report.name(it, LuaResolve.resolveField(it).isNotEmpty(), kind)
+                    report.name(
+                        it,
+                        LuaResolve.resolveField(it).isNotEmpty(),
+                        kind,
+                    )
                 }
         }
         LiteCorpus.writeTargets("LITE_LUA_TARGETS", project, files)

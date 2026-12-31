@@ -45,7 +45,11 @@ object LuaFileType : LiteFileType(
 object LuaLanguage : Language(
     "LiteLua",
 ) {
-    override fun getDisplayName(): String = "Lua"
+    override fun getDisplayName(): String {
+        return "Lua"
+    }
 
-    private fun readResolve(): Any = LuaLanguage
+    private fun readResolve(): Any {
+        return LuaLanguage
+    }
 }

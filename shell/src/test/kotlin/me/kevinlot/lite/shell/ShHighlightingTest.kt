@@ -12,7 +12,12 @@ import org.junit.runners.JUnit4
 class ShHighlightingTest : ShTestCase() {
     @Test
     fun `a quoted heredoc expands nothing`() {
-        assertEquals("", annotated("cat <<'EOF'\nhello \$who\nEOF\ncat <<\\EOF\n\$who\nEOF\n").replace(Regex("cat:COMMAND ?"), "").trim())
+        assertEquals(
+            "",
+            annotated("cat <<'EOF'\nhello \$who\nEOF\ncat <<\\EOF\n\$who\nEOF\n")
+                .replace(Regex("cat:COMMAND ?"), "")
+                .trim(),
+        )
     }
 
     @Test
@@ -50,7 +55,8 @@ class ShHighlightingTest : ShTestCase() {
     @Test
     fun `tokens are colored`() {
         assertEquals(
-            "#!/bin/sh:COMMENT if:KEYWORD \":STRING \$NAME:VARIABLE \":STRING ;:OPERATOR then:KEYWORD 'raw':STRING 42:NUMBER >:REDIRECT "
+            "#!/bin/sh:COMMENT if:KEYWORD \":STRING \$NAME:VARIABLE \":STRING ;:OPERATOR then:KEYWORD 'raw':STRING "
+            + "42:NUMBER >:REDIRECT "
             + "2:NUMBER >&:REDIRECT 1:NUMBER |:OPERATOR ;:OPERATOR fi:KEYWORD # done:COMMENT",
             lexed("#!/bin/sh\nif [ -n \"\$NAME\" ]; then echo 'raw' 42 > out.log 2>&1 | wc -l; fi # done\n"),
         )

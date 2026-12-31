@@ -97,17 +97,34 @@ object TsConfigs {
 }
 
 /**
- * Module specifiers → files (Node/TypeScript resolution, bounded by the project root) and module exports (ES `export`, re-exports, `export
- * =`, CommonJS `module.exports`/`exports.x`).
+ * Module specifiers → files (Node/TypeScript resolution, bounded by the project root) and module exports (ES `export`,
+ * re-exports, `export =`, CommonJS `module.exports`/`exports.x`).
  */
 object TsModules {
     private val GUARD = RecursionGuard(32)
     private val TARGETS = Key.create<CachedValue<List<PsiElement>>>("lite.ts.module")
     private val IS_MODULE = Key.create<CachedValue<Boolean>>("lite.ts.isModule")
     private val EXPORTS = Key.create<CachedValue<ExportIndex>>("lite.ts.exports")
-    private val COMPUTED_EXPORTS = setOf(E.EXPORT_DECLARATION, E.EXPORT_STAR, E.EXPORT_ASSIGNMENT, E.EXPRESSION_STATEMENT)
+    private val COMPUTED_EXPORTS = setOf(
+        E.EXPORT_DECLARATION,
+        E.EXPORT_STAR,
+        E.EXPORT_ASSIGNMENT,
+        E.EXPRESSION_STATEMENT,
+    )
 
-    private val SOURCE_EXTENSIONS = listOf(".ts", ".tsx", ".d.ts", ".mts", ".d.mts", ".cts", ".d.cts", ".js", ".jsx", ".mjs", ".cjs")
+    private val SOURCE_EXTENSIONS = listOf(
+        ".ts",
+        ".tsx",
+        ".d.ts",
+        ".mts",
+        ".d.mts",
+        ".cts",
+        ".d.cts",
+        ".js",
+        ".jsx",
+        ".mjs",
+        ".cjs",
+    )
 
     /** ESM TypeScript writes `./a.js` for `./a.ts`. */
     private val JS_TO_TS = mapOf(
@@ -117,10 +134,20 @@ object TsModules {
         ".jsx" to listOf(".tsx"),
     )
 
-    private val CONDITIONS = listOf("types", "typings", "import", "module", "node", "require", "default")
+    private val CONDITIONS = listOf(
+        "types",
+        "typings",
+        "import",
+        "module",
+        "node",
+        "require",
+        "default",
+    )
 
     /** The statements of a module: a file, an ambient module or a namespace (their block). */
-    fun body(module: PsiElement): PsiElement? = if (module is PsiFile) module else (module as? TsElement)?.child(E.MODULE_BLOCK)
+    fun body(module: PsiElement): PsiElement? {
+        return if (module is PsiFile) module else (module as? TsElement)?.child(E.MODULE_BLOCK)
+    }
 
     /** Declarations of [module] exported as [name] (`"default"` for the default export). */
     fun exports(
@@ -142,7 +169,9 @@ object TsModules {
                 }
             }
             // a plain script without CommonJS exports (e.g. a QML JavaScript resource): its top-level declarations
-            if (out.isEmpty() && module is PsiFile && !isModule(module)) out += TsScopes.declarations(module)[name].orEmpty()
+            if (out.isEmpty() && module is PsiFile && !isModule(module)) out += TsScopes
+                .declarations(module)[name]
+                .orEmpty()
             out
         }
     }
@@ -193,10 +222,16 @@ object TsModules {
 
     /** Files (or `declare module "x"` blocks) a specifier designates. */
     fun targets(spec: TsModuleSpecifier): List<PsiElement> {
-        return LiteCache.cached(spec, TARGETS, TsLibraryOracle) { resolve(spec.containingFile, spec.path) }
+        return LiteCache.cached(
+            spec,
+            TARGETS,
+            TsLibraryOracle,
+        ) { resolve(spec.containingFile, spec.path) }
     }
 
-    /** `pkg`, `pkg/sub`, `@scope/pkg/sub`: `node_modules` from the file's folder up to its project root, then `@types`. */
+    /**
+     * `pkg`, `pkg/sub`, `@scope/pkg/sub`: `node_modules` from the file's folder up to its project root, then `@types`.
+     */
     private fun bare(
         from: PsiFile,
         dir: VirtualFile,
@@ -206,7 +241,8 @@ object TsModules {
             .value
             .removePrefix("node:")
         val parts = written.split('/')
-        val name = NpmPackageName.parseOrNull(parts.take(if (written.startsWith("@")) 2 else 1).joinToString("/")) ?: return null
+        val name = NpmPackageName.parseOrNull(parts.take(if (written.startsWith("@")) 2 else 1).joinToString("/"))
+            ?: return null
         val sub = written
             .removePrefix(name.value)
             .removePrefix("/")
@@ -355,15 +391,22 @@ object TsModules {
             EXPORTS,
             TsLibraryOracle,
         ) {
-            val implicit = (module !is PsiFile && (module.containingFile as? TsFile)?.isDeclarationFile == true) || isAmbient(module)
+            val implicit = (module !is PsiFile && (module.containingFile as? TsFile)?.isDeclarationFile == true)
+                || isAmbient(module)
             val statements = body(module)
                 ?.children
                 .orEmpty()
                 .withIndex()
                 .filter { it.value is TsElement }
             val (computed, declaring) = statements.partition { it.value.node.elementType in COMPUTED_EXPORTS }
-            val declared = declaring.flatMap { (i, st) -> exportedBy(st as TsElement, implicit).map { IndexedValue(i, it) } }
-            val byName = declared.groupBy({ it.value.name }, { IndexedValue(it.index, it.value.declaration) })
+            val declared = declaring.flatMap { (i, st) -> exportedBy(st as TsElement, implicit).map { IndexedValue(
+                i,
+                it,
+            ) } }
+            val byName = declared.groupBy(
+                { it.value.name },
+                { IndexedValue(it.index, it.value.declaration) },
+            )
             ExportIndex(byName, computed)
         }
     }
@@ -378,7 +421,8 @@ object TsModules {
         for (spec in st.children.filterIsInstance<TsSpecifier>()) {
             if (spec.name != name) continue
             val source = spec.sourceName ?: continue
-            out += from?.let { f -> targets(f).flatMap { exports(it, source) } } ?: spec.ref?.let { TsResolver.resolve(it) }.orEmpty()
+            out += from?.let { f -> targets(f).flatMap { exports(it, source) } }
+                ?: spec.ref?.let { TsResolver.resolve(it) }.orEmpty()
         }
     }
 
@@ -421,7 +465,9 @@ object TsModules {
         return generateSequence(module) { it.parent }.any { (it as? TsElement)?.hasModifier("declare") == true }
     }
 
-    private fun isDeclaration(f: VirtualFile) = f.name.endsWith(".d.ts") || f.name.endsWith(".d.mts") || f.name.endsWith(".d.cts")
+    private fun isDeclaration(f: VirtualFile): Boolean {
+        return f.name.endsWith(".d.ts") || f.name.endsWith(".d.mts") || f.name.endsWith(".d.cts")
+    }
 
     private fun isSource(f: VirtualFile) = SOURCE_EXTENSIONS.any { f.name.endsWith(it) }
 
@@ -496,7 +542,10 @@ object TsModules {
         val prefix = pattern.substring(0, star)
         val suffix = pattern.substring(star + 1)
         if (text.length < prefix.length + suffix.length || !text.startsWith(prefix) || !text.endsWith(suffix)) return null
-        return text.substring(prefix.length, text.length - suffix.length)
+        return text.substring(
+            prefix.length,
+            text.length - suffix.length,
+        )
     }
 
     private fun valueTargets(expr: PsiElement): List<PsiElement> {
@@ -514,8 +563,8 @@ object TsModules {
     )
 
     /**
-     * The statements of a module with their position: exported declarations by name (`"default"` for the default one), and the statements
-     * whose exports depend on the name asked ([computed]: re-exports, CommonJS).
+     * The statements of a module with their position: exported declarations by name (`"default"` for the default one),
+     * and the statements whose exports depend on the name asked ([computed]: re-exports, CommonJS).
      */
     private class ExportIndex(
         val declared: Map<String, List<IndexedValue<PsiElement>>>,

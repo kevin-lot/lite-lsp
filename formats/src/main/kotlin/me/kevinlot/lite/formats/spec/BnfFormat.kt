@@ -18,8 +18,8 @@ import me.kevinlot.lite.formats.Rule
 import me.kevinlot.lite.formats.range
 
 /**
- * Grammar-Kit `.bnf`: a rule name → its `::=` line, also in `<<meta Name>>` and quoted attributes; a token → its `tokens` line. A quoted
- * token text (`'{'`) → the token that declares it. Names are local to the file.
+ * Grammar-Kit `.bnf`: a rule name → its `::=` line, also in `<<meta Name>>` and quoted attributes; a token → its
+ * `tokens` line. A quoted token text (`'{'`) → the token that declares it. Names are local to the file.
  */
 object Bnf : Format(
     FormatId("Bnf"),
@@ -27,8 +27,8 @@ object Bnf : Format(
     "bnf",
 ) {
     /**
-     * `pin = 1`, `extends(".*Expr") = Expr`, `LBRACE = '{'`: the name before `=`, not `==` or `::=`. The `(…)` stops at the next `(`: else
-     * each name of `a(a(a(…` reads the line.
+     * `pin = 1`, `extends(".*Expr") = Expr`, `LBRACE = '{'`: the name before `=`, not `==` or `::=`. The `(…)` stops at
+     * the next `(`: else each name of `a(a(a(…` reads the line.
      */
     private const val KEY_AHEAD = """(?=[ \t]*(?:\([^()\n]*\))?[ \t]*=(?!=))"""
 
@@ -53,14 +53,20 @@ object Bnf : Format(
     override val rules = listOf(
         Rule(R.SLASH, Cat.COMMENT),
         Rule(R.BLOCK, Cat.COMMENT),
-        Rule("""$MODIFIER(?=[ \t]+[\w \t]*::=)""", Cat.KEYWORD),
+        Rule(
+            """$MODIFIER(?=[ \t]+[\w \t]*::=)""",
+            Cat.KEYWORD,
+        ),
         Rule("""$NAME(?=[ \t]*::=)""", Cat.DECL),
         Rule("""::=""", Cat.OPERATOR),
         Rule("""<<|>>""", Cat.META),
         Rule("""$NAME$KEY_AHEAD""", Cat.KEY),
         Rule(R.DQ, Cat.STRING),
         Rule(R.SQ, Cat.STRING),
-        Rule("""(?<==[ \t]{0,8})(?:true|false)\b""", Cat.CONSTANT),
+        Rule(
+            """(?<==[ \t]{0,8})(?:true|false)\b""",
+            Cat.CONSTANT,
+        ),
         Rule(R.NUMBER, Cat.NUMBER),
         Rule(NAME, Cat.WORD),
     )
@@ -80,15 +86,24 @@ object Bnf : Format(
                 .findAll(text)
                 .mapNotNull { it.groups[1] }
                 .filter { live(it.range.first) }
-                .map { Decl(range(0, it.range), LinkKey("rule:${it.value}")) }
+                .map { Decl(
+                    range(0, it.range),
+                    LinkKey("rule:${it.value}"),
+                ) }
                 .toList()
             val tokens = mutableListOf<Decl>()
             val values = mutableListOf<Decl>()
             tokensBlock(text, deadText, live)?.let { block ->
-                for (m in TOKEN.findAll(text.subSequence(0, block.last), block.first)) {
+                for (m in TOKEN.findAll(
+                    text.subSequence(0, block.last),
+                    block.first,
+                )) {
                     val name = m.groups[1] ?: continue
                     if (!live(name.range.first)) continue
-                    tokens += Decl(range(0, name.range), LinkKey("token:${name.value}"))
+                    tokens += Decl(
+                        range(0, name.range),
+                        LinkKey("token:${name.value}"),
+                    )
                     val value = m.groups[2] ?: continue
                     inner(value.value, value.range.first)
                         ?.takeUnless { (_, s) -> s.startsWith("regexp:") }
@@ -113,7 +128,13 @@ object Bnf : Format(
                 .findAll(text)
                 .filter { (it.value in ruleNames || it.value in tokenNames) && it.range.first !in declared && live(it.range.first) }
                 .filterNot { KEY.matcher(text).region(it.range.last + 1, text.length).lookingAt() }
-                .map { Ref(range(0, it.range), listOf(LinkKey("rule:${it.value}"), LinkKey("token:${it.value}"))) }
+                .map { Ref(
+                    range(0, it.range),
+                    listOf(
+                        LinkKey("rule:${it.value}"),
+                        LinkKey("token:${it.value}"),
+                    ),
+                ) }
             // a quoted text: the token it spells in an expression, the rule it names in an attribute value
             val strings = deadText
                 .asSequence()
@@ -122,9 +143,15 @@ object Bnf : Format(
                 .filter { (range, s) -> range.startOffset !in declared && (s in valueTexts || s in ruleNames) }
                 .map { (range, s) ->
                     val keys = listOf(LinkKey("value:$s"), LinkKey("rule:$s"))
-                    Ref(range, if (afterEquals(text, range.startOffset - 1)) keys.reversed() else keys)
+                    Ref(
+                        range,
+                        if (afterEquals(text, range.startOffset - 1)) keys.reversed() else keys,
+                    )
                 }
-            return Links(decls = rules + tokens + values, refs = (words + strings).toList())
+            return Links(
+                decls = rules + tokens + values,
+                refs = (words + strings).toList(),
+            )
         }
     }
 
@@ -144,7 +171,10 @@ object Bnf : Format(
         start: Int,
     ): TextSpan? {
         if (quoted.length < 3 || quoted.last() != quoted[0]) return null
-        return TextSpan(TextRange(start + 1, start + quoted.length - 1), quoted.substring(1, quoted.length - 1))
+        return TextSpan(
+            TextRange(start + 1, start + quoted.length - 1),
+            quoted.substring(1, quoted.length - 1),
+        )
     }
 
     /** The offsets inside `tokens=[…]`: up to its first `]` outside strings and comments. */

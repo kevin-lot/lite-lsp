@@ -26,8 +26,8 @@ import me.kevinlot.lite.formats.range
 import me.kevinlot.lite.formats.ranges
 
 /**
- * fish: a command → its `function`, `$x` → its first `set`/`for`/`read`/`function -a`, `source file` → the file. A local variable belongs
- * to its function. Functions and globals are shared across the project: see doc/languages.md.
+ * fish: a command → its `function`, `$x` → its first `set`/`for`/`read`/`function -a`, `source file` → the file. A
+ * local variable belongs to its function. Functions and globals are shared across the project: see doc/languages.md.
  */
 object Fish : Format(
     FormatId("Fish"),
@@ -43,7 +43,13 @@ object Fish : Format(
     private const val NAME = """[A-Za-z_]\w*"""
 
     override val lineComment = "#"
-    override val nameCategories = setOf(Cat.VARIABLE, Cat.WORD, Cat.DECL, Cat.STRING, Cat.KEY)
+    override val nameCategories = setOf(
+        Cat.VARIABLE,
+        Cat.WORD,
+        Cat.DECL,
+        Cat.STRING,
+        Cat.KEY,
+    )
 
     private val KEYWORDS = listOf(
         "and",
@@ -75,7 +81,11 @@ object Fish : Format(
     private val BLOCK_WORD = Regex("""(?m)(?:^|;)[ \t]*(begin|end|for|function|if|switch|while)\b""")
     private val COMMAND_WORD = Regex("""(?m)(?:^|[;|&(]|\b(?:and|begin|command|else|if|not|or|while)\b)[ \t]*($COMMAND)(?![\w/=])""")
     private val DEAD_TEXT = Regex(""""[^"\\]*+(?:\\.[^"\\]*+)*+"|'[^'\\]*+(?:\\.[^'\\]*+)*+'|(?<![\w$])#[^\n]*""")
-    private val DECLARATIONS = listOf(ASSIGNMENT, Regex("""\bfor[ \t]+()($NAME)[ \t]+in\b"""), Regex("""\bread[ \t]+($FLAGS)($NAME)"""))
+    private val DECLARATIONS = listOf(
+        ASSIGNMENT,
+        Regex("""\bfor[ \t]+()($NAME)[ \t]+in\b"""),
+        Regex("""\bread[ \t]+($FLAGS)($NAME)"""),
+    )
     private val FUNCTION = Regex("""(?m)^[ \t]*function[ \t]+($COMMAND)""")
     private val FUNCTION_HEAD = Regex("""(?m)^[ \t]*function[ \t]+$COMMAND((?:[ \t]+[^\n;#]+)?)""")
     private val LOCAL_FLAG = Regex("""(?:^|[ \t])(?:-[a-zA-Z]*l[a-zA-Z]*|--local)(?=[ \t])""")
@@ -86,22 +96,37 @@ object Fish : Format(
 
     override val rules = listOf(
         Rule("""(?<![\w$])#[^\n]*""", Cat.COMMENT),
-        Rule("""'[^'\\]*+(?:\\.[^'\\]*+)*+'?""", Cat.STRING),
-        Rule(""""[^"\\]*+(?:\\.[^"\\]*+)*+"?""", Cat.STRING),
+        Rule(
+            """'[^'\\]*+(?:\\.[^'\\]*+)*+'?""",
+            Cat.STRING,
+        ),
+        Rule(
+            """"[^"\\]*+(?:\\.[^"\\]*+)*+"?""",
+            Cat.STRING,
+        ),
         // start only at the start of a run: a run that fails at each of its offsets is quadratic
         Rule("""(?<!\$)\$+$NAME""", Cat.VARIABLE),
-        Rule("""(?<=\bfunction[ \t])$COMMAND""", Cat.DECL),
+        Rule(
+            """(?<=\bfunction[ \t])$COMMAND""",
+            Cat.DECL,
+        ),
         // the name written by `set`/`for`/`read`, after up to two flags (a look-behind cannot repeat a group)
         Rule(
             """(?:(?<=\b(?:set|for|read) )|(?<=\b(?:set|read) $FLAG )|(?<=\b(?:set|read) $FLAG $FLAG ))$NAME(?=[ \t]|$)""",
             Cat.KEY,
             flags = Pattern.MULTILINE,
         ),
-        Rule("""(?:${KEYWORDS.joinToString("|")})(?![\w:.-])""", Cat.KEYWORD),
+        Rule(
+            """(?:${KEYWORDS.joinToString("|")})(?![\w:.-])""",
+            Cat.KEYWORD,
+        ),
         Rule("""--?[A-Za-z][\w-]*""", Cat.ATTRIBUTE),
-        // paths (`./lib.fish`, `~/x/y.fish`, `conf.d/a.fish`): one token, so that they can be followed possessive groups: a path of 5
-        // 000 parts overflowed the stack
-        Rule("""(?<![\w$(.-])(?:~|[\w-]+|\.{1,2})?(?:/[\w.-]+)++/?|(?<![\w$(.-])[\w-]+(?:\.[\w-]+)++""", Cat.WORD),
+        // paths (`./lib.fish`, `~/x/y.fish`, `conf.d/a.fish`): one token, so that they can be followed possessive
+        // groups: a path of 5 000 parts overflowed the stack
+        Rule(
+            """(?<![\w$(.-])(?:~|[\w-]+|\.{1,2})?(?:/[\w.-]+)++/?|(?<![\w$(.-])[\w-]+(?:\.[\w-]+)++""",
+            Cat.WORD,
+        ),
         Rule(COMMAND, Cat.WORD),
         Rule(R.NUMBER, Cat.NUMBER),
     )
@@ -144,7 +169,10 @@ object Fish : Format(
                             .findAll(names.value)
                             .map { n ->
                                 val start = arguments.range.first + names.range.first + n.range.first
-                                Decl(TextRange(start, start + n.value.length), LinkKey("var:${n.value}@${m.range.first}"))
+                                Decl(
+                                    TextRange(start, start + n.value.length),
+                                    LinkKey("var:${n.value}@${m.range.first}"),
+                                )
                             }
                             .toList()
                     }
@@ -155,7 +183,10 @@ object Fish : Format(
             val declaring = firsts.toSet()
             val decls = (
                 firsts
-                + FUNCTION.ranges(text).filter { (r, _) -> live(r.startOffset) }.map { (r, n) -> Decl(r, LinkKey("fn:$n")) }
+                + FUNCTION.ranges(text).filter { (r, _) -> live(r.startOffset) }.map { (r, n) -> Decl(
+                    r,
+                    LinkKey("fn:$n"),
+                ) }
             )
             val declaredLocally = firsts
                 .map { it.key }
@@ -190,7 +221,11 @@ object Fish : Format(
                 .ranges(text)
                 .filter { (r, _) -> live(r.startOffset) }
                 .map { (r, p) -> PathLink(r, LinkPath(p)) }
-            return Links(decls.toList(), refs.toList(), paths.toList())
+            return Links(
+                decls.toList(),
+                refs.toList(),
+                paths.toList(),
+            )
         }
 
         /** The file, what it sources, then the other fish files: one definition is enough, the nearest wins. */
@@ -205,7 +240,12 @@ object Fish : Format(
                 .filter { it.kind == "fn" }
                 .map { "${it.name}.fish" }
             // a tier is listed only when the ones before it declare nothing: most names are found in the file
-            val tiers = sequenceOf({ listOf(file) }, { Fmt.scope(file) }, { project.filter { it.name in autoloaded } }, { project })
+            val tiers = sequenceOf(
+                { listOf(file) },
+                { Fmt.scope(file) },
+                { project.filter { it.name in autoloaded } },
+                { project },
+            )
             return ref
                 .keys
                 .firstNotNullOfOrNull { key ->
@@ -236,7 +276,9 @@ object Fish : Format(
         }
     }
 
-    private fun depthChange(word: String): Int = if (word == "end") -1 else 1
+    private fun depthChange(word: String): Int {
+        return if (word == "end") -1 else 1
+    }
 
     /** From `function` to its `end`, counting the blocks opened in between. */
     private fun functionRanges(
@@ -254,7 +296,9 @@ object Fish : Format(
             .mapNotNull { start ->
                 val close = (start until words.size)
                     .asSequence()
-                    .runningFold(0) { depth, index -> depth + depthChange(words[index].value) }
+                    .runningFold(
+                        0,
+                    ) { depth, index -> depth + depthChange(words[index].value) }
                     .drop(1)
                     .indexOfFirst { it == 0 }
                 words

@@ -13,22 +13,36 @@ import org.intellij.markdown.html.GeneratingProvider
 import org.intellij.markdown.html.HtmlGenerator
 
 /**
- * The raw HTML of a Markdown file, kept to what GitHub shows: allowed tags and attributes, nothing that loads, runs or embeds. Swing would
- * fetch remote images and frames on the UI thread, and create the class an `<object>` names.
+ * The raw HTML of a Markdown file, kept to what GitHub shows: allowed tags and attributes, nothing that loads, runs or
+ * embeds. Swing would fetch remote images and frames on the UI thread, and create the class an `<object>` names.
  */
 internal object MdHtmlFilter {
     private val ATTRIBUTE = Regex("""([a-zA-Z_:][-\w:.]*+)(?:\s*+=\s*+(?:"([^"]*+)"|'([^']*+)'|([^\s"'=<>`]++)))?""")
-    private val ATTRIBUTES = setOf("align", "alt", "colspan", "height", "href", "name", "rowspan", "src", "title", "valign", "width")
+    private val ATTRIBUTES = setOf(
+        "align",
+        "alt",
+        "colspan",
+        "height",
+        "href",
+        "name",
+        "rowspan",
+        "src",
+        "title",
+        "valign",
+        "width",
+    )
 
-    /** Tags whose content is no text to show: dropped with it; without its end tag, up to the end, as a browser does. */
+    /**
+     * Tags whose content is no text to show: dropped with it; without its end tag, up to the end, as a browser does.
+     */
     private val HIDDEN = Regex(
         """<(applet|embed|frameset|iframe|noembed|noframes|object|script|select|style|template|textarea|title|xmp)\b[\s\S]*?(?:</\1\s*>|\z)""",
         RegexOption.IGNORE_CASE,
     )
 
     /**
-     * A comment (up to the end when it is not closed), or a tag (group 1: `/` of a closing tag, group 2: the name, group 3: the
-     * attributes). No `<` inside a tag, so a tag that does not end stops at the next `<`: linear time.
+     * A comment (up to the end when it is not closed), or a tag (group 1: `/` of a closing tag, group 2: the name,
+     * group 3: the attributes). No `<` inside a tag, so a tag that does not end stops at the next `<`: linear time.
      */
     private val PIECE = Regex("""<!--[\s\S]*?(?:-->|\z)|<(/?)([a-zA-Z][a-zA-Z0-9]*+)((?:[^<>"']++|"[^<"]*+"|'[^<']*+')*+)>""")
     private val SCHEMES = setOf("file", "http", "https", "mailto")
@@ -86,7 +100,10 @@ internal object MdHtmlFilter {
         "var",
     )
 
-    /** [html] with only the allowed tags and attributes; relative addresses resolve against [base], as Markdown links do. */
+    /**
+     * [html] with only the allowed tags and attributes; relative addresses resolve against [base], as Markdown links
+     * do.
+     */
     fun clean(
         html: String,
         base: URI?,
@@ -96,7 +113,9 @@ internal object MdHtmlFilter {
         var at = 0
         for (piece in PIECE.findAll(text)) {
             out
-                .append(escape(text.substring(at, piece.range.first)))
+                .append(escape(
+                    text.substring(at, piece.range.first),
+                ))
                 .append(tag(piece, base))
             at = piece.range.last + 1
         }
@@ -108,7 +127,10 @@ internal object MdHtmlFilter {
     /** The providers of the raw HTML nodes of `intellij-markdown`, which copies them as they are. */
     fun providers(base: URI?): Map<IElementType, GeneratingProvider> {
         val provider = Provider(base)
-        return mapOf(MarkdownElementTypes.HTML_BLOCK to provider, MarkdownTokenTypes.HTML_TAG to provider)
+        return mapOf(
+            MarkdownElementTypes.HTML_BLOCK to provider,
+            MarkdownTokenTypes.HTML_TAG to provider,
+        )
     }
 
     /** An anchor, a relative address (made absolute), or an address of an allowed scheme; else none. */
@@ -183,7 +205,10 @@ internal object MdHtmlFilter {
             text: String,
             node: ASTNode,
         ) {
-            visitor.consumeHtml(clean(node.getTextInNode(text).toString(), base))
+            visitor.consumeHtml(clean(
+                node.getTextInNode(text).toString(),
+                base,
+            ))
         }
     }
 }

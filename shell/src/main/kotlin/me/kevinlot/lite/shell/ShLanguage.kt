@@ -43,7 +43,11 @@ object ShFileType : LiteFileType(
 object ShLanguage : Language(
     "LiteShell",
 ) {
-    override fun getDisplayName(): String = "Shell"
+    override fun getDisplayName(): String {
+        return "Shell"
+    }
 
-    private fun readResolve(): Any = ShLanguage
+    private fun readResolve(): Any {
+        return ShLanguage
+    }
 }

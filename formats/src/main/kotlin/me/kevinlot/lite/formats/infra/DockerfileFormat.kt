@@ -27,7 +27,13 @@ object Dockerfile : Format(
     "dockerfile",
 ) {
     override val lineComment = "#"
-    override val nameCategories = setOf(Cat.WORD, Cat.VARIABLE, Cat.ATTRIBUTE, Cat.STRING, Cat.TEXT)
+    override val nameCategories = setOf(
+        Cat.WORD,
+        Cat.VARIABLE,
+        Cat.ATTRIBUTE,
+        Cat.STRING,
+        Cat.TEXT,
+    )
     private val ARG = Regex("""(?mi)^[ \t]*ARG\s+([A-Za-z_]\w*)""")
 
     // the shell form of an instruction, after its flags (`RUN --mount=… make`)
@@ -49,8 +55,14 @@ object Dockerfile : Format(
             lineStart = true,
         ),
         Rule("""(?i)\bAS\b""", Cat.KEYWORD),
-        Rule("""--[\w-]+(?:=[^\s\\]*)?""", Cat.ATTRIBUTE),
-        Rule("""\$\{[^}\n]*}|\$[A-Za-z_]\w*""", Cat.VARIABLE),
+        Rule(
+            """--[\w-]+(?:=[^\s\\]*)?""",
+            Cat.ATTRIBUTE,
+        ),
+        Rule(
+            """\$\{[^}\n]*}|\$[A-Za-z_]\w*""",
+            Cat.VARIABLE,
+        ),
         Rule(R.DQ, Cat.STRING),
         Rule(R.SQ, Cat.STRING),
         Rule(R.NUMBER, Cat.NUMBER),
@@ -68,14 +80,23 @@ object Dockerfile : Format(
                         val names = ENV_PAIR.takeIf { '=' in body.value } ?: ENV_NAME
                         names
                             .ranges(body.value)
-                            .map { (r, n) -> Decl(r.shiftRight(body.range.first), LinkKey("var:$n")) }
+                            .map { (r, n) -> Decl(
+                                r.shiftRight(body.range.first),
+                                LinkKey("var:$n"),
+                            ) }
                     }
                 + STAGE.ranges(text).map { (r, n) -> Decl(r, LinkKey("stage:${n.lowercase()}")) }
             )
             val refs = (
                 VARIABLE.ranges(text).map { (r, n) -> Ref(r, listOf(LinkKey("var:$n"))) }
-                + FROM_FLAG.ranges(text).map { (r, n) -> Ref(r, listOf(LinkKey("stage:${n.lowercase()}"))) }
-                + FROM.ranges(text).map { (r, n) -> Ref(r, listOf(LinkKey("stage:${n.lowercase()}"))) }
+                + FROM_FLAG.ranges(text).map { (r, n) -> Ref(
+                    r,
+                    listOf(LinkKey("stage:${n.lowercase()}")),
+                ) }
+                + FROM.ranges(text).map { (r, n) -> Ref(
+                    r,
+                    listOf(LinkKey("stage:${n.lowercase()}")),
+                ) }
             )
             return Links(decls.toList(), refs.toList())
         }
@@ -91,7 +112,9 @@ object Dockerfile : Format(
         }
     }
 
-    /** The command of a shell-form `RUN` / `CMD` / `ENTRYPOINT` is one token, up to the end of its last continued line. */
+    /**
+     * The command of a shell-form `RUN` / `CMD` / `ENTRYPOINT` is one token, up to the end of its last continued line.
+     */
     override fun lexer(): FmtLexer {
         return object : FmtLexer(this) {
             override fun next(): IElementType {
@@ -107,7 +130,10 @@ object Dockerfile : Format(
                     ?: return null
                 // `["a", "b"]` is the exec form: no shell reads it
                 if (pos >= end || buf[pos] == '[' || buf[pos] == '\n') return null
-                return minOf(hereDocumentEnd() ?: continuedEnd(instruction.range.first), end)
+                return minOf(
+                    hereDocumentEnd() ?: continuedEnd(instruction.range.first),
+                    end,
+                )
             }
 
             /** A line ending with a backslash goes on, and so does a comment line in the middle of such a command. */
@@ -126,7 +152,9 @@ object Dockerfile : Format(
                     ?.groupValues
                     ?.get(1)
                     ?: return null
-                val close = generateSequence(lineEnd(pos, buf) + 1) { lineEnd(it, buf) + 1 }
+                val close = generateSequence(
+                    lineEnd(pos, buf) + 1,
+                ) { lineEnd(it, buf) + 1 }
                     .takeWhile { it < end }
                     .firstOrNull { buf.subSequence(it, lineEnd(it, buf)).trim() == marker }
                 return lineEnd(close ?: return end, buf)

@@ -33,7 +33,9 @@ class ScalaNameIndex : LiteKeysIndex<ScalaFile>(
         val KEY = ID.create<String, Void>("lite.scala.name")
     }
 
-    override fun getName(): ID<String, Void> = KEY
+    override fun getName(): ID<String, Void> {
+        return KEY
+    }
 
     override fun keys(file: ScalaFile): Collection<String> {
         return ScalaFiles
@@ -62,18 +64,32 @@ object ScalaFiles {
                     }
                     child.isA(E.PACKAGE) -> {
                         val packageOfChild = inner(current, nameOf(child))
-                        Collected(current, found + collect(child, packageOfChild))
+                        Collected(
+                            current,
+                            found + collect(child, packageOfChild),
+                        )
                     }
-                    else -> Collected(current, found + ScalaScopes.declared(child).flatMap { withPackageObject(current, it) })
+                    else -> Collected(
+                        current,
+                        found + ScalaScopes.declared(child).flatMap { withPackageObject(current, it) },
+                    )
                 }
             }
             .found
     }
 
     /** Qualified name of what holds [cls]: its outer class, else its package. */
-    fun ownerName(cls: ScalaClass): PackageName = cls.containingClass?.qualifiedName?.asPackage() ?: packageOf(cls)
+    fun ownerName(cls: ScalaClass): PackageName {
+        return cls
+            .containingClass
+            ?.qualifiedName
+            ?.asPackage()
+            ?: packageOf(cls)
+    }
 
-    fun packageOf(e: PsiElement): PackageName = packageChain(e).fold(PackageName.ROOT, ::inner)
+    fun packageOf(e: PsiElement): PackageName {
+        return packageChain(e).fold(PackageName.ROOT, ::inner)
+    }
 
     fun topLevel(file: PsiFile): List<ScalaTopLevel> {
         return CachedValuesManager.getCachedValue(
@@ -86,7 +102,11 @@ object ScalaFiles {
     }
 
     /** The packages whose members are visible at [e], innermost first, the root package last. */
-    fun visiblePackages(e: PsiElement): List<PackageName> = packageChain(e).runningFold(PackageName.ROOT, ::inner).asReversed()
+    fun visiblePackages(e: PsiElement): List<PackageName> {
+        return packageChain(e)
+            .runningFold(PackageName.ROOT, ::inner)
+            .asReversed()
+    }
 
     private fun clausesBefore(level: PsiElement): List<String> {
         val container = level
@@ -112,7 +132,9 @@ object ScalaFiles {
     }
 
     /** `package a.b` without a body: it holds the rest of its container. */
-    private fun isClause(e: PsiElement): Boolean = e.isA(E.PACKAGE) && e.lastChild.isA(E.PACKAGE_NAME)
+    private fun isClause(e: PsiElement): Boolean {
+        return e.isA(E.PACKAGE) && e.lastChild.isA(E.PACKAGE_NAME)
+    }
 
     private fun nameOf(pkg: PsiElement): String {
         return pkg
@@ -123,7 +145,9 @@ object ScalaFiles {
             .filterNot(Char::isWhitespace)
     }
 
-    /** The package names that apply to [e] as written, outermost first: `package a.b` then `package c` gives [a.b, c]. */
+    /**
+     * The package names that apply to [e] as written, outermost first: `package a.b` then `package c` gives [a.b, c].
+     */
     private fun packageChain(e: PsiElement): List<String> {
         return generateSequence(e) { it.parent }
             .takeWhile { it !is PsiFile }
@@ -152,30 +176,65 @@ object ScalaFiles {
     )
 }
 
-/** Scala's project boundaries ([ProjectLayout]): an sbt or Gradle build (multi-module), else a Maven or Gradle module. */
+/**
+ * Scala's project boundaries ([ProjectLayout]): an sbt or Gradle build (multi-module), else a Maven or Gradle module.
+ */
 object ScalaProject {
     val LAYOUT = ProjectLayout(
-        moduleManifests = listOf("pom.xml", "build.gradle", "build.gradle.kts"),
-        outputDirs = setOf(".bloop", ".metals", "build", "out", "target"),
-        rootManifests = listOf("build.sbt", "settings.gradle", "settings.gradle.kts"),
+        moduleManifests = listOf(
+            "pom.xml",
+            "build.gradle",
+            "build.gradle.kts",
+        ),
+        outputDirs = setOf(
+            ".bloop",
+            ".metals",
+            "build",
+            "out",
+            "target",
+        ),
+        rootManifests = listOf(
+            "build.sbt",
+            "settings.gradle",
+            "settings.gradle.kts",
+        ),
     )
     private val SCOPE = Key.create<CachedValue<GlobalSearchScope>>("lite.scala.scope")
 
-    fun scopeOf(e: PsiElement): GlobalSearchScope = LAYOUT.scopeOf(e, SCOPE)
+    fun scopeOf(e: PsiElement): GlobalSearchScope {
+        return LAYOUT.scopeOf(e, SCOPE)
+    }
 }
 
 /*
- * Scala resolution is lexical: the nearest scope that declares the name, with its imports, then the packages of the file.
- * A member `a.b` resolves only where the type of `a` is written. A path that names no value is a qualified name.
+ * Scala resolution is lexical: the nearest scope that declares the name, with its imports, then the packages of the
+ * file. A member `a.b` resolves only where the type of `a` is written. A path that names no value is a qualified name.
  */
 object ScalaResolve {
     private const val COPY = "copy"
     private val GUARD = RecursionGuard()
     private val INDEX = ScalaNameIndex()
-    private val STATEMENT_LISTS = setOf(E.BLOCK, E.INJECTION, E.PACKAGE, E.TEMPLATE_BODY)
-    private val PARAMETER_OWNERS = setOf(E.CLASS, E.ENUM_CASE, E.EXTENSION, E.FUNCTION, E.GIVEN, E.LAMBDA, E.TYPE_ALIAS)
+    private val STATEMENT_LISTS = setOf(
+        E.BLOCK,
+        E.INJECTION,
+        E.PACKAGE,
+        E.TEMPLATE_BODY,
+    )
+    private val PARAMETER_OWNERS = setOf(
+        E.CLASS,
+        E.ENUM_CASE,
+        E.EXTENSION,
+        E.FUNCTION,
+        E.GIVEN,
+        E.LAMBDA,
+        E.TYPE_ALIAS,
+    )
 
-    fun classOfType(type: PsiElement?): ScalaClass? = (type as? ScalaType)?.let(::targets)?.firstNotNullOfOrNull(::asClass)
+    fun classOfType(type: PsiElement?): ScalaClass? {
+        return (type as? ScalaType)
+            ?.let(::targets)
+            ?.firstNotNullOfOrNull(::asClass)
+    }
 
     /** Members [name] of [cls]: its own, else those of the first parent that has some. */
     fun members(
@@ -247,7 +306,9 @@ object ScalaResolve {
     }
 
     /** The class or object of an expression whose type is written down; null for anything that would need inference. */
-    fun typeOf(e: PsiElement?): ScalaClass? = e?.let { GUARD.run<ScalaClass?>(null) { typeOfExpression(it) } }
+    fun typeOf(e: PsiElement?): ScalaClass? {
+        return e?.let { GUARD.run<ScalaClass?>(null) { typeOfExpression(it) } }
+    }
 
     fun typeOfTarget(target: PsiElement): ScalaClass? {
         return when (target) {
@@ -310,7 +371,10 @@ object ScalaResolve {
             .ifEmpty { functions }
     }
 
-    /** What the argument list [args] is given to: the callee of a call, or the class of `new C(…)`, `extends C(…)`, `@C(…)`. */
+    /**
+     * What the argument list [args] is given to: the callee of a call, or the class of `new C(…)`, `extends C(…)`,
+     * `@C(…)`.
+     */
     private fun calledBy(args: PsiElement?): List<PsiElement> {
         val call = args?.parent
         if (call is ScalaCall) {
@@ -340,7 +404,10 @@ object ScalaResolve {
         return bestArity(functions, arity) + found.filter { it !is ScalaFunction }
     }
 
-    /** A value names the object; `C(…)` its `apply`, `case C(…)` its `unapply`, and the class when the object writes none. */
+    /**
+     * A value names the object; `C(…)` its `apply`, `case C(…)` its `unapply`, and the class when the object writes
+     * none.
+     */
     private fun chooseClass(
         classes: List<ScalaClass>,
         arity: Int?,
@@ -417,9 +484,13 @@ object ScalaResolve {
     private fun declaredBefore(
         declaration: ScalaNamed,
         child: PsiElement,
-    ): Boolean = declaration !is ScalaVariable || declaration.textOffset < child.textRange.startOffset
+    ): Boolean {
+        return declaration !is ScalaVariable || declaration.textOffset < child.textRange.startOffset
+    }
 
-    private fun enclosingClass(e: PsiElement): ScalaClass? = PsiTreeUtil.getParentOfType(e, ScalaClass::class.java)
+    private fun enclosingClass(e: PsiElement): ScalaClass? {
+        return PsiTreeUtil.getParentOfType(e, ScalaClass::class.java)
+    }
 
     /** What the imports of [scope] written before [child] bring in under [name], the nearest import first. */
     private fun imported(
@@ -465,15 +536,23 @@ object ScalaResolve {
         name: String,
     ): List<ScalaNamed> {
         return INDEX
-            .psiFiles(place.project, name, ScalaProject.scopeOf(place))
+            .psiFiles(
+                place.project,
+                name,
+                ScalaProject.scopeOf(place),
+            )
             .flatMap(ScalaFiles::topLevel)
             .filter { it.packageName == packageName && it.declaration.name == name }
             .map { it.declaration }
     }
 
-    private fun isTerm(d: ScalaNamed) = d !is ScalaTypeAlias && d !is ScalaTypeParam && !(d is ScalaClass && d.isTrait)
+    private fun isTerm(d: ScalaNamed): Boolean {
+        return d !is ScalaTypeAlias && d !is ScalaTypeParam && !(d is ScalaClass && d.isTrait)
+    }
 
-    private fun isType(d: ScalaNamed) = d is ScalaTypeAlias || d is ScalaTypeParam || (d is ScalaClass && !d.isObject)
+    private fun isType(d: ScalaNamed): Boolean {
+        return d is ScalaTypeAlias || d is ScalaTypeParam || (d is ScalaClass && !d.isObject)
+    }
 
     private fun lexical(
         place: PsiElement,
@@ -515,7 +594,9 @@ object ScalaResolve {
     private fun named(
         declarations: List<ScalaNamed>,
         name: String,
-    ): List<ScalaNamed> = declarations.filter { it.name == name }
+    ): List<ScalaNamed> {
+        return declarations.filter { it.name == name }
+    }
 
     private fun parametersOf(target: PsiElement): List<ScalaVariable> {
         return when (target) {
@@ -527,7 +608,12 @@ object ScalaResolve {
     }
 
     /** The parents found in the project, the last one written first (it wins in the linearization). */
-    private fun parents(cls: ScalaClass): List<ScalaClass> = cls.superTypes.mapNotNull(::classOfType).asReversed()
+    private fun parents(cls: ScalaClass): List<ScalaClass> {
+        return cls
+            .superTypes
+            .mapNotNull(::classOfType)
+            .asReversed()
+    }
 
     private fun pathText(path: PsiElement): String? {
         return path
@@ -601,7 +687,9 @@ object ScalaResolve {
 
     /** `f(a)`, `f(a)(b)`, `C(a)`, `obj(a)`: the calls beyond the parameter lists of what is called go to `apply`. */
     private fun typeOfCall(call: ScalaCall): ScalaClass? {
-        val calls = generateSequence(call) { applied(it.callee) as? ScalaCall }.toList()
+        val calls = generateSequence(
+            call,
+        ) { applied(it.callee) as? ScalaCall }.toList()
         val root = applied(calls.last().callee) ?: return null
         val isName = (root is ScalaRef && !root.isThis && !root.isSuper) || root is ScalaMember
         if (!isName) {
@@ -660,7 +748,9 @@ object ScalaResolve {
         val roots = lookup(place, first, ::isTerm)
         return path
             .drop(1)
-            .fold(roots) { owners, segment -> owners.mapNotNull(::typeOfTarget).flatMap { members(it, segment) } }
+            .fold(
+                roots,
+            ) { owners, segment -> owners.mapNotNull(::typeOfTarget).flatMap { members(it, segment) } }
     }
 
     private fun visible(
@@ -668,7 +758,11 @@ object ScalaResolve {
         child: PsiElement,
         name: String,
         accepted: (ScalaNamed) -> Boolean,
-    ): List<ScalaNamed> = declared(scope, child, name).filter(accepted).ifEmpty { imported(scope, child, name).filter(accepted) }
+    ): List<ScalaNamed> {
+        return declared(scope, child, name)
+            .filter(accepted)
+            .ifEmpty { imported(scope, child, name).filter(accepted) }
+    }
 }
 
 /** What statements declare in their scope. */
@@ -716,7 +810,10 @@ object ScalaScopes {
     }
 
     private fun extensionMethods(extension: PsiElement): List<ScalaFunction> {
-        return (extension.children.toList() + extension.children.filter { it.isA(E.BLOCK) }.flatMap { it.children.toList() })
+        return (
+            extension.children.toList()
+            + extension.children.filter { it.isA(E.BLOCK) }.flatMap { it.children.toList() }
+        )
             .filterIsInstance<ScalaFunction>()
     }
 

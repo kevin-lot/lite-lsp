@@ -35,7 +35,13 @@ class KtCorpusTest : LightJavaCodeInsightFixtureTestCase() {
             PsiTreeUtil
                 .collectElements(myFixture.file) { true }
                 .flatMap { it.references.toList() }
-                .forEach { report.name(it.element, it.resolve() != null, "references", f.path, it.canonicalText) }
+                .forEach { report.name(
+                    it.element,
+                    it.resolve() != null,
+                    "references",
+                    f.path,
+                    it.canonicalText,
+                ) }
         }
         report.check()
         assertTrue(report.ms < 120_000)
@@ -48,7 +54,12 @@ class KtCorpusTest : LightJavaCodeInsightFixtureTestCase() {
         val files = LiteCorpus.files(
             dirs,
             maxBytes = Long.MAX_VALUE,
-            skipped = setOf("build", ".gradle", "node_modules", ".git"),
+            skipped = setOf(
+                "build",
+                ".gradle",
+                "node_modules",
+                ".git",
+            ),
         ) { it.extension == "kt" || it.extension == "kts" }
         val report = CorpusReport("kotlin corpus")
         files.forEach { report.file(LiteCorpus.psi(project, it) ?: error("no code for $it")) }
@@ -56,7 +67,9 @@ class KtCorpusTest : LightJavaCodeInsightFixtureTestCase() {
         report.check(maxBroken = Percent(0))
     }
 
-    override fun getProjectDescriptor(): LightProjectDescriptor = JAVA_21
+    override fun getProjectDescriptor(): LightProjectDescriptor {
+        return JAVA_21
+    }
 
     /** Dev tool: LITE_KOTLIN_PROJECT=<dir> loads all its .kt files together (read-only) and lists unresolved names. */
     @Test
@@ -71,19 +84,35 @@ class KtCorpusTest : LightJavaCodeInsightFixtureTestCase() {
             .filter { it.isFile && it.extension == "kt" }
             .toList()
         // Same classpath as the plugin: jars declared by the build script, found in the Gradle cache.
-        val gradleHome = File(System.getProperty("user.home"), ".gradle")
+        val gradleHome = File(
+            System.getProperty("user.home"),
+            ".gradle",
+        )
         com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess.allowRootAccess(testRootDisposable, gradleHome.path)
         val jars = GradleProjects.jarsFor(File(dir, "build.gradle.kts").takeIf { it.isFile })
-        jars.forEach { com.intellij.testFramework.PsiTestUtil.addLibrary(module, it.nameWithoutExtension, it.parent, it.name) }
+        jars.forEach { com.intellij.testFramework.PsiTestUtil.addLibrary(
+            module,
+            it.nameWithoutExtension,
+            it.parent,
+            it.name,
+        ) }
         val added = files.map { myFixture.addFileToProject(it.relativeTo(dir).path, it.readText()) }
         val report = CorpusReport("kotlin project ${dir.name}, ${jars.size} jars")
         for (f in added) {
             val psi = project.psiOf(f.virtualFile)
             report.file(psi)
             PsiTreeUtil
-                .findChildrenOfType(psi, KtNameReferenceExpression::class.java)
+                .findChildrenOfType(
+                    psi,
+                    KtNameReferenceExpression::class.java,
+                )
                 .mapNotNull { it.reference }
-                .forEach { report.name(it.element, it.resolve() != null, "references", text = it.canonicalText) }
+                .forEach { report.name(
+                    it.element,
+                    it.resolve() != null,
+                    "references",
+                    text = it.canonicalText,
+                ) }
         }
         report.check()
     }

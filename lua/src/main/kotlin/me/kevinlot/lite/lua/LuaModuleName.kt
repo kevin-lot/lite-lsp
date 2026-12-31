@@ -11,7 +11,10 @@ value class LuaModuleName(
     val files: List<LinkPath>
         get() {
             val path = value.replace('.', '/')
-            return listOf(LinkPath("$path.lua"), LinkPath("$path/init.lua"))
+            return listOf(
+                LinkPath("$path.lua"),
+                LinkPath("$path/init.lua"),
+            )
         }
 
     /** The module after its file is renamed to [fileName]: the folders stay. */
@@ -22,5 +25,7 @@ value class LuaModuleName(
         return LuaModuleName("$folder.$name")
     }
 
-    override fun toString() = value
+    override fun toString(): String {
+        return value
+    }
 }

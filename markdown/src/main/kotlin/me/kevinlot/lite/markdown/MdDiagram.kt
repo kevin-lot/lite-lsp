@@ -39,7 +39,14 @@ private const val NODE_GAP = 28.0
 
 private const val SCALE = 2
 
-private val DASH = BasicStroke(1.2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, floatArrayOf(5f, 4f), 0f)
+private val DASH = BasicStroke(
+    1.2f,
+    BasicStroke.CAP_BUTT,
+    BasicStroke.JOIN_MITER,
+    10f,
+    floatArrayOf(5f, 4f),
+    0f,
+)
 private val SOLID = BasicStroke(1.2f)
 
 /** [image] holds [SCALE] pixels per unit of [width] and [height], for sharp text on dense screens. */
@@ -56,11 +63,26 @@ internal class DiagramStyle(
 ) {
     val fill: Color = mix(background, foreground, 0.08)
     val line: Color = mix(background, foreground, 0.55)
-    val note: Color = mix(background, Color(0xE6, 0xB4, 0x22), 0.35)
+    val note: Color = mix(
+        background,
+        Color(0xE6, 0xB4, 0x22),
+        0.35,
+    )
 }
 
 internal object MdDiagram {
-    private val PALETTE = listOf(0x4E79A7, 0xF28E2B, 0xE15759, 0x76B7B2, 0x59A14F, 0xEDC948, 0xB07AA1, 0xFF9DA7, 0x9C755F, 0xBAB0AC)
+    private val PALETTE = listOf(
+        0x4E79A7,
+        0xF28E2B,
+        0xE15759,
+        0x76B7B2,
+        0x59A14F,
+        0xEDC948,
+        0xB07AA1,
+        0xFF9DA7,
+        0x9C755F,
+        0xBAB0AC,
+    )
         .map(::Color)
 
     fun paint(
@@ -84,13 +106,28 @@ internal object MdDiagram {
             .roundToInt()
             .coerceAtLeast(1)
         if (width.toLong() * SCALE * height * SCALE > MAX_PIXELS) return null
-        val image = BufferedImage(width * SCALE, height * SCALE, BufferedImage.TYPE_INT_RGB)
+        val image = BufferedImage(
+            width * SCALE,
+            height * SCALE,
+            BufferedImage.TYPE_INT_RGB,
+        )
         val g = image.createGraphics()
         g.scale(SCALE.toDouble(), SCALE.toDouble())
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+        g.setRenderingHint(
+            RenderingHints.KEY_ANTIALIASING,
+            RenderingHints.VALUE_ANTIALIAS_ON,
+        )
+        g.setRenderingHint(
+            RenderingHints.KEY_TEXT_ANTIALIASING,
+            RenderingHints.VALUE_TEXT_ANTIALIAS_ON,
+        )
         g.color = style.background
-        g.fill(Rectangle2D.Double(0.0, 0.0, width.toDouble(), height.toDouble()))
+        g.fill(Rectangle2D.Double(
+            0.0,
+            0.0,
+            width.toDouble(),
+            height.toDouble(),
+        ))
         g.font = style.font
         g.stroke = SOLID
         scene.paint(g)
@@ -103,7 +140,9 @@ internal object MdDiagram {
         horizontal: Boolean,
         horizontally: Double,
         vertically: Double,
-    ): Double = if (horizontal) horizontally else vertically
+    ): Double {
+        return if (horizontal) horizontally else vertically
+    }
 
     private fun arrowHead(
         g: Graphics2D,
@@ -117,8 +156,14 @@ internal object MdDiagram {
             .Double()
             .apply {
                 moveTo(x2, y2)
-                lineTo(x2 - 9 * cos(angle - 0.4), y2 - 9 * sin(angle - 0.4))
-                lineTo(x2 - 9 * cos(angle + 0.4), y2 - 9 * sin(angle + 0.4))
+                lineTo(
+                    x2 - 9 * cos(angle - 0.4),
+                    y2 - 9 * sin(angle - 0.4),
+                )
+                lineTo(
+                    x2 - 9 * cos(angle + 0.4),
+                    y2 - 9 * sin(angle + 0.4),
+                )
                 closePath()
             }
         g.fill(head)
@@ -134,7 +179,10 @@ internal object MdDiagram {
         val dy = ty - box.y
         if (dx == 0.0 && dy == 0.0) return Point(box.x, box.y)
         // a division by zero gives infinity, which min() then ignores
-        val t = min(box.width / 2 / abs(dx), box.height / 2 / abs(dy))
+        val t = min(
+            box.width / 2 / abs(dx),
+            box.height / 2 / abs(dy),
+        )
         return Point(box.x + dx * t, box.y + dy * t)
     }
 
@@ -170,8 +218,16 @@ internal object MdDiagram {
                     .map(labels::getValue)
                 val stackedHeight = reaching.sumOf { it.height }
                 val widestLabel = reaching.maxOfOrNull { it.width } ?: 0.0
-                val widest = along(diagram.horizontal, stackedHeight, widestLabel)
-                val boxSize = along(diagram.horizontal, box.height, box.width)
+                val widest = along(
+                    diagram.horizontal,
+                    stackedHeight,
+                    widestLabel,
+                )
+                val boxSize = along(
+                    diagram.horizontal,
+                    box.height,
+                    box.width,
+                )
                 max(boxSize, widest + 8)
             }
         // a link coming back to the first rank writes its label before that rank
@@ -182,9 +238,19 @@ internal object MdDiagram {
             ?.takeIf { diagram.horizontal }
             ?: 0.0
         val layerBoxes = layers.map { layer -> layer.mapNotNull(boxes::get) }
-        val maxGap = along(diagram.horizontal, 2 * MAX_LABEL_GAP, MAX_LABEL_GAP)
+        val maxGap = along(
+            diagram.horizontal,
+            2 * MAX_LABEL_GAP,
+            MAX_LABEL_GAP,
+        )
         val rankGap = 44 + min(labelGap, maxGap)
-        place(layerBoxes, slots, diagram.horizontal, lead, rankGap = rankGap)
+        place(
+            layerBoxes,
+            slots,
+            diagram.horizontal,
+            lead,
+            rankGap = rankGap,
+        )
         val right = boxes
             .values
             .maxOf {
@@ -211,10 +277,22 @@ internal object MdDiagram {
                     .takeWhile { it !== edge }
                     .sumOf { labels.getValue(it).height }
                 val stacked = to.y - same.sumOf { labels.getValue(it).height } / 2 + above + label.height / 2
-                val beside = Point(to.x - to.width / 2 - 8 - label.width / 2, stacked).takeIf { diagram.horizontal }
+                val beside = Point(
+                    to.x - to.width / 2 - 8 - label.width / 2,
+                    stacked,
+                ).takeIf { diagram.horizontal }
                 val from = boxes.getValue(edge.from)
                 val labelAt = 0.75 - 0.3 * same.indexOf(edge) / same.size
-                paintEdge(g, style, edge, from, to, label, labelAt, beside)
+                paintEdge(
+                    g,
+                    style,
+                    edge,
+                    from,
+                    to,
+                    label,
+                    labelAt,
+                    beside,
+                )
             }
             boxes
                 .values
@@ -243,7 +321,10 @@ internal object MdDiagram {
         ranks: Map<DiagramNodeId, Int>,
         edges: List<DEdge>,
     ): List<List<DiagramNodeId>> {
-        val neighbours = (edges.map { Link(it.from, it.to) } + edges.map { Link(it.to, it.from) }).groupBy({ it.from }, { it.to })
+        val neighbours = (edges.map { Link(it.from, it.to) } + edges.map { Link(it.to, it.from) }).groupBy(
+            { it.from },
+            { it.to },
+        )
         val initial = ranks
             .entries
             .groupBy({ it.value }, { it.key })
@@ -297,7 +378,14 @@ internal object MdDiagram {
                         closePath()
                     }
             }
-            Shape.ROUND -> RoundRectangle2D.Double(left, top, box.width, box.height, 16.0, 16.0)
+            Shape.ROUND -> RoundRectangle2D.Double(
+                left,
+                top,
+                box.width,
+                box.height,
+                16.0,
+                16.0,
+            )
         }
         g.color = style
             .line
@@ -326,7 +414,15 @@ internal object MdDiagram {
         g.color = style.line
         g.stroke = stroke(edge.dashed)
         if (from === to) {
-            g.draw(Arc2D.Double(from.x + from.width / 2 - 12, from.y - 14, 28.0, 28.0, -150.0, 300.0, Arc2D.OPEN))
+            g.draw(Arc2D.Double(
+                from.x + from.width / 2 - 12,
+                from.y - 14,
+                28.0,
+                28.0,
+                -150.0,
+                300.0,
+                Arc2D.OPEN,
+            ))
             g.stroke = SOLID
             return
         }
@@ -338,7 +434,12 @@ internal object MdDiagram {
         if (edge.label.isEmpty()) return
         val (cx, cy) = beside ?: Point(to.x, y1 + (y2 - y1) * along)
         g.color = style.background
-        g.fill(Rectangle2D.Double(cx - label.width / 2 - 3, cy - label.height / 2 - 1, label.width + 6, label.height + 2))
+        g.fill(Rectangle2D.Double(
+            cx - label.width / 2 - 3,
+            cy - label.height / 2 - 1,
+            label.width + 6,
+            label.height + 2,
+        ))
         g.color = style.foreground
         label.draw(g, cx, cy)
     }
@@ -394,7 +495,12 @@ internal object MdDiagram {
             is Step.Divider -> {
                 g.color = style.line
                 g.stroke = DASH
-                g.draw(Line2D.Double(MARGIN / 2, lineY, width - MARGIN / 2, lineY))
+                g.draw(Line2D.Double(
+                    MARGIN / 2,
+                    lineY,
+                    width - MARGIN / 2,
+                    lineY,
+                ))
                 g.stroke = SOLID
                 g.color = style.foreground
                 label.draw(g, MARGIN + label.width / 2, textY)
@@ -402,11 +508,25 @@ internal object MdDiagram {
             is Step.Message -> {
                 val from = centers[index.getValue(step.from)]
                 val to = centers[index.getValue(step.to)]
-                paintMessage(g, style, step, label, textY, lineY, from, to)
+                paintMessage(
+                    g,
+                    style,
+                    step,
+                    label,
+                    textY,
+                    lineY,
+                    from,
+                    to,
+                )
             }
             is Step.Note -> {
                 val cx = noteCenter(step, index, centers)
-                val box = Rectangle2D.Double(cx - label.width / 2 - 8, top - 3, label.width + 16, label.height + 8)
+                val box = Rectangle2D.Double(
+                    cx - label.width / 2 - 8,
+                    top - 3,
+                    label.width + 16,
+                    label.height + 8,
+                )
                 g.color = style.note
                 g.fill(box)
                 g.color = style.line
@@ -430,31 +550,60 @@ internal object MdDiagram {
         val title = Label(diagram.title, metrics)
         val legend = diagram
             .slices
-            .map { (name, value) -> Label("$name (${(value * 100 / total).roundToInt()}%)", metrics) }
+            .map { (name, value) -> Label(
+                "$name (${(value * 100 / total).roundToInt()}%)",
+                metrics,
+            ) }
         val top = MARGIN + ((title.height + 10).takeIf { diagram.title.isNotEmpty() } ?: 0.0)
         val legendHeight = legend.sumOf { it.height + 6 }
         val diameter = max(160.0, legendHeight)
         val legendX = MARGIN + diameter + 24
         val legendWidth = legend.maxOfOrNull { it.width } ?: 0.0
-        val width = max(legendX + 20 + legendWidth, MARGIN + title.width) + MARGIN
+        val width = max(
+            legendX + 20 + legendWidth,
+            MARGIN + title.width,
+        ) + MARGIN
         val starts = diagram
             .slices
-            .runningFold(90.0) { angle, (_, value) -> angle - value * 360 / total }
+            .runningFold(
+                90.0,
+            ) { angle, (_, value) -> angle - value * 360 / total }
         return Scene(
             width,
             top + diameter + MARGIN,
         ) { g ->
             g.color = style.foreground
-            if (diagram.title.isNotEmpty()) title.draw(g, MARGIN + title.width / 2, MARGIN + title.height / 2)
+            if (diagram.title.isNotEmpty()) title.draw(
+                g,
+                MARGIN + title.width / 2,
+                MARGIN + title.height / 2,
+            )
             diagram
                 .slices
                 .forEachIndexed { i, (_, value) ->
                     g.color = PALETTE[i % PALETTE.size]
-                    g.fill(Arc2D.Double(MARGIN, top, diameter, diameter, starts[i], -value * 360 / total, Arc2D.PIE))
+                    g.fill(Arc2D.Double(
+                        MARGIN,
+                        top,
+                        diameter,
+                        diameter,
+                        starts[i],
+                        -value * 360 / total,
+                        Arc2D.PIE,
+                    ))
                     val rowY = top + i * (legend[i].height + 6)
-                    g.fill(Rectangle2D.Double(legendX, rowY + 2, 12.0, 12.0))
+                    g.fill(Rectangle2D.Double(
+                        legendX,
+                        rowY + 2,
+                        12.0,
+                        12.0,
+                    ))
                     g.color = style.foreground
-                    legend[i].draw(g, legendX + 20 + legend[i].width / 2, rowY + legend[i].height / 2)
+                    legend[i].draw(
+                        g,
+                        legendX + 20 + legend[i].width / 2,
+                        rowY + legend[i].height / 2,
+                    )
                 }
         }
     }
@@ -562,10 +711,16 @@ internal object MdDiagram {
                 firstCenter,
             ) { x, i ->
                 val between = widestBetween(i - 1)
-                x + maxOf(130.0, (heads[i - 1].width + heads[i].width) / 2 + 48, between + 36)
+                x + maxOf(
+                    130.0,
+                    (heads[i - 1].width + heads[i].width) / 2 + 48,
+                    between + 36,
+                )
             }
         val headHeight = heads.maxOf { it.height } + 16
-        val tops = texts.runningFold(MARGIN + headHeight + 14) { y, label -> y + label.height + 26 }
+        val tops = texts.runningFold(
+            MARGIN + headHeight + 14,
+        ) { y, label -> y + label.height + 26 }
         val selfWidth = messages
             .filter { (m, _) -> m.from == m.to }
             .maxOfOrNull { (m, label) -> centers[index.getValue(m.from)] + 40 + label.width }
@@ -586,9 +741,19 @@ internal object MdDiagram {
             centers.forEachIndexed { i, cx ->
                 g.color = style.line
                 g.stroke = DASH
-                g.draw(Line2D.Double(cx, MARGIN + headHeight, cx, bottom))
+                g.draw(Line2D.Double(
+                    cx,
+                    MARGIN + headHeight,
+                    cx,
+                    bottom,
+                ))
                 g.stroke = SOLID
-                val head = Rectangle2D.Double(cx - heads[i].width / 2 - 14, MARGIN, heads[i].width + 28, headHeight)
+                val head = Rectangle2D.Double(
+                    cx - heads[i].width / 2 - 14,
+                    MARGIN,
+                    heads[i].width + 28,
+                    headHeight,
+                )
                 g.color = style.fill
                 g.fill(head)
                 g.color = style.line
@@ -598,11 +763,22 @@ internal object MdDiagram {
             }
             diagram
                 .steps
-                .forEachIndexed { i, step -> paintStep(g, style, step, texts[i], tops[i], index, centers, width) }
+                .forEachIndexed { i, step -> paintStep(
+                    g,
+                    style,
+                    step,
+                    texts[i],
+                    tops[i],
+                    index,
+                    centers,
+                    width,
+                ) }
         }
     }
 
-    private fun stroke(dashed: Boolean): BasicStroke = if (dashed) DASH else SOLID
+    private fun stroke(dashed: Boolean): BasicStroke {
+        return if (dashed) DASH else SOLID
+    }
 
     private fun text(step: Step): String {
         return when (step) {
@@ -678,9 +854,15 @@ private class Scene(
     val paint: (Graphics2D) -> Unit,
 )
 
-/** The color at [t] of the way from [a] to [b]: the preview and the diagrams take their shades from the editor colors. */
+/**
+ * The color at [t] of the way from [a] to [b]: the preview and the diagrams take their shades from the editor colors.
+ */
 internal fun mix(
     a: Color,
     b: Color,
     t: Double,
-) = Color((a.red + (b.red - a.red) * t).toInt(), (a.green + (b.green - a.green) * t).toInt(), (a.blue + (b.blue - a.blue) * t).toInt())
+) = Color(
+    (a.red + (b.red - a.red) * t).toInt(),
+    (a.green + (b.green - a.green) * t).toInt(),
+    (a.blue + (b.blue - a.blue) * t).toInt(),
+)

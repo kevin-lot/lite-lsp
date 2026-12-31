@@ -48,11 +48,25 @@ class RsCargoTest : BasePlatformTestCase() {
         try {
             // `/w/alone` is a crate of its own in a subfolder: the root's lock file is not its lock file
             // `/w/failed` has no root: its load never worked, and the manifest above can be the cause
-            val keys = setOf("/w/a/Cargo.toml", "/w/Cargo.toml", "/w/alone/Cargo.toml", "/other/Cargo.toml", "/w/failed/Cargo.toml")
+            val keys = setOf(
+                "/w/a/Cargo.toml",
+                "/w/Cargo.toml",
+                "/w/alone/Cargo.toml",
+                "/other/Cargo.toml",
+                "/w/failed/Cargo.toml",
+            )
                 .map(::EnvironmentKey)
                 .toSet()
-            val found = stale.invoke(cargo, listOf(FilePath("/w/Cargo.lock")), keys)
-            val expected = listOf("/w/a/Cargo.toml", "/w/Cargo.toml", "/w/failed/Cargo.toml").map(::EnvironmentKey)
+            val found = stale.invoke(
+                cargo,
+                listOf(FilePath("/w/Cargo.lock")),
+                keys,
+            )
+            val expected = listOf(
+                "/w/a/Cargo.toml",
+                "/w/Cargo.toml",
+                "/w/failed/Cargo.toml",
+            ).map(::EnvironmentKey)
             assertEquals(expected, found)
         } finally {
             roots.clear()
@@ -77,15 +91,35 @@ class RsCargoTest : BasePlatformTestCase() {
 
         @Suppress("UNCHECKED_CAST")
         val roots = rooted.get(cargo) as MutableMap<EnvironmentKey, ProjectRoot>
-        members[EnvironmentKey("/w/Cargo.toml")] = setOf(FilePath("/w/Cargo.toml"), FilePath("/w/m/Cargo.toml"))
+        members[EnvironmentKey("/w/Cargo.toml")] = setOf(
+            FilePath("/w/Cargo.toml"),
+            FilePath("/w/m/Cargo.toml"),
+        )
         roots[EnvironmentKey("/w/Cargo.toml")] = ProjectRoot("/w")
         roots[EnvironmentKey("/other/Cargo.toml")] = ProjectRoot("/other")
         try {
             val workspace = EnvironmentKey("/w/Cargo.toml")
-            val keys = setOf(workspace, EnvironmentKey("/other/Cargo.toml"))
-            assertEquals(listOf(workspace), stale.invoke(cargo, listOf(FilePath("/w/m/Cargo.toml")), keys))
+            val keys = setOf(
+                workspace,
+                EnvironmentKey("/other/Cargo.toml"),
+            )
+            assertEquals(
+                listOf(workspace),
+                stale.invoke(
+                    cargo,
+                    listOf(FilePath("/w/m/Cargo.toml")),
+                    keys,
+                ),
+            )
             // a crate that a glob of the workspace takes: no member has it yet
-            assertEquals(listOf(workspace), stale.invoke(cargo, listOf(FilePath("/w/crates/new/Cargo.toml")), keys))
+            assertEquals(
+                listOf(workspace),
+                stale.invoke(
+                    cargo,
+                    listOf(FilePath("/w/crates/new/Cargo.toml")),
+                    keys,
+                ),
+            )
         } finally {
             members.clear()
             roots.clear()
@@ -101,7 +135,13 @@ class RsCargoTest : BasePlatformTestCase() {
             .associateBy { it.name }
             .onEach { it.value.isAccessible = true }
         val manifest = EnvironmentKey("/lite-gone/Cargo.toml")
-        val crate = CrateInfo(CrateName("gone"), VfsUrl("file:///lite-gone/src/lib.rs"), emptyMap(), RustEdition("2021"), true)
+        val crate = CrateInfo(
+            CrateName("gone"),
+            VfsUrl("file:///lite-gone/src/lib.rs"),
+            emptyMap(),
+            RustEdition("2021"),
+            true,
+        )
 
         @Suppress("UNCHECKED_CAST")
         val loaded = fields.getValue("loaded").get(cargo) as MutableMap<EnvironmentKey, CargoWorkspace>
@@ -125,11 +165,17 @@ class RsCargoTest : BasePlatformTestCase() {
         @Suppress("UNCHECKED_CAST")
         val members = covered.get(cargo) as MutableMap<EnvironmentKey, Set<FilePath>>
         try {
-            PsiTestUtil.addContentRoot(module, VfsUtil.findFileByIoFile(root, true) ?: error("no folder at $root"))
+            PsiTestUtil.addContentRoot(
+                module,
+                VfsUtil.findFileByIoFile(root, true) ?: error("no folder at $root"),
+            )
             val file = VfsUtil.findFileByIoFile(member, true)
             assertEquals(member.path, keyOf.invoke(cargo, file))
             members[EnvironmentKey("/w/Cargo.toml")] = setOf(FilePath(member.path))
-            assertEquals("/w/Cargo.toml", keyOf.invoke(cargo, file))
+            assertEquals(
+                "/w/Cargo.toml",
+                keyOf.invoke(cargo, file),
+            )
         } finally {
             members.clear()
             VfsUtil
@@ -142,8 +188,13 @@ class RsCargoTest : BasePlatformTestCase() {
     @Test
     fun `a name with a dash is not the name of a crate`() {
         assertNull(CrateName.parseOrNull("my-dep"))
-        assertThrows(IllegalArgumentException::class.java) { val _ = CrateName("my-dep") }
-        assertEquals("my_dep", CrateName.ofPackage("my-dep").value)
+        assertThrows(
+            IllegalArgumentException::class.java,
+        ) { val _ = CrateName("my-dep") }
+        assertEquals(
+            "my_dep",
+            CrateName.ofPackage("my-dep").value,
+        )
     }
 
     /** The load of the workspace then fails, and the next file starts it again. */
@@ -151,7 +202,10 @@ class RsCargoTest : BasePlatformTestCase() {
     fun `a rustc that does not start is a failure`() {
         val found = CargoProjects
             .getInstance(project)
-            .sysrootLibrary(FilePath("/lite-gone/rustc"), FilePath("/"))
+            .sysrootLibrary(
+                FilePath("/lite-gone/rustc"),
+                FilePath("/"),
+            )
         assertTrue(found is Outcome.Err)
     }
 
@@ -177,7 +231,12 @@ class RsCargoTest : BasePlatformTestCase() {
             true,
         )
         val graph = CargoWorkspace(listOf(whole), emptyList(), null)
-        val bare = CargoWorkspace(listOf(whole.copy(dependencies = emptyMap())), emptyList(), null, hasGraph = false)
+        val bare = CargoWorkspace(
+            listOf(whole.copy(dependencies = emptyMap())),
+            emptyList(),
+            null,
+            hasGraph = false,
+        )
         try {
             // the two orders of the map
             for ((first, second) in mapOf(graph to bare, bare to graph)) {
@@ -200,10 +259,23 @@ class RsCargoTest : BasePlatformTestCase() {
             .tempDirFixture
             .findOrCreateDir("std")
         val cargo = CargoProjects.getInstance(project)
-        val packages = listOf(VfsUrl(dependency.url), VfsUrl("file:///lite-gone"))
-        cargo.setWorkspaceForTests(CargoWorkspace(emptyList(), packages, VfsUrl(stdlib.url)))
+        val packages = listOf(
+            VfsUrl(dependency.url),
+            VfsUrl("file:///lite-gone"),
+        )
+        cargo.setWorkspaceForTests(CargoWorkspace(
+            emptyList(),
+            packages,
+            VfsUrl(stdlib.url),
+        ))
         try {
-            assertEquals(listOf(LiteLibrary("Rust dependencies", listOf(dependency, stdlib))), attachedLibraries(project))
+            assertEquals(
+                listOf(LiteLibrary(
+                    "Rust dependencies",
+                    listOf(dependency, stdlib),
+                )),
+                attachedLibraries(project),
+            )
         } finally {
             cargo.setWorkspaceForTests(CargoWorkspace.EMPTY)
         }
@@ -213,7 +285,11 @@ class RsCargoTest : BasePlatformTestCase() {
     @Test
     fun `dependency is renamed with underscores`() {
         val t = setup("use my_dep::model::<ref>Thing; fn main() {}")
-        assertTarget(t, "registry/my-dep/src/model.rs", "Thing")
+        assertTarget(
+            t,
+            "registry/my-dep/src/model.rs",
+            "Thing",
+        )
     }
 
     @Test
@@ -243,7 +319,10 @@ class RsCargoTest : BasePlatformTestCase() {
             val second = cargo.accept(manifest, whole, null)
             assertTrue((second as Outcome.Ok).value.hasGraph)
             states.getValue("loaded")[manifest] = second.value
-            assertEquals(Outcome.Err(LiteFailure.PartialState(manifest)), cargo.accept(manifest, partial, null))
+            assertEquals(
+                Outcome.Err(LiteFailure.PartialState(manifest)),
+                cargo.accept(manifest, partial, null),
+            )
         } finally {
             states
                 .values
@@ -256,7 +335,10 @@ class RsCargoTest : BasePlatformTestCase() {
     fun `metadata without dependencies keeps the crates`() {
         val graph = metadata("/ROOT").indexOf("\"resolve\"")
         val ws = workspace(metadata("/ROOT").substring(0, graph) + "\"resolve\": null}")
-        assertEquals(setOf("app", "my_dep", "other"), ws.crates.map { it.name.value }.toSet())
+        assertEquals(
+            setOf("app", "my_dep", "other"),
+            ws.crates.map { it.name.value }.toSet(),
+        )
         assertEmpty(ws.crates.flatMap { it.dependencies.values })
     }
 
@@ -269,10 +351,17 @@ class RsCargoTest : BasePlatformTestCase() {
     /** `mod handler;` commented out in main.rs: the orphan file still sees the crate's dependencies. */
     @Test
     fun `orphan file uses dependencies of its directory crate`() {
-        myFixture.addFileToProject("app/src/handler.rs", "use my_dep::model::Thing;")
+        myFixture.addFileToProject(
+            "app/src/handler.rs",
+            "use my_dep::model::Thing;",
+        )
         setup("fn main() {}")
         val file = myFixture.configureFromTempProjectFile("app/src/handler.rs")
-        assertTarget(targetsAt(file, file.text.indexOf("Thing")), "registry/my-dep/src/model.rs", "Thing")
+        assertTarget(
+            targetsAt(file, file.text.indexOf("Thing")),
+            "registry/my-dep/src/model.rs",
+            "Thing",
+        )
     }
 
     @Test
@@ -330,11 +419,23 @@ class RsCargoTest : BasePlatformTestCase() {
 
     @IgnorableReturnValue
     private fun setup(main: String): List<com.intellij.psi.PsiElement> {
-        myFixture.addFileToProject("registry/my-dep/src/lib.rs", "pub mod model; pub use other::Shared;")
-        myFixture.addFileToProject("registry/my-dep/src/model.rs", "pub struct Thing; impl Thing { pub fn run(&self) {} }")
-        myFixture.addFileToProject("registry/other/src/lib.rs", "pub struct Shared;")
+        myFixture.addFileToProject(
+            "registry/my-dep/src/lib.rs",
+            "pub mod model; pub use other::Shared;",
+        )
+        myFixture.addFileToProject(
+            "registry/my-dep/src/model.rs",
+            "pub struct Thing; impl Thing { pub fn run(&self) {} }",
+        )
+        myFixture.addFileToProject(
+            "registry/other/src/lib.rs",
+            "pub struct Shared;",
+        )
         val offset = main.indexOf("<ref>")
-        myFixture.addFileToProject("app/src/main.rs", main.replace("<ref>", ""))
+        myFixture.addFileToProject(
+            "app/src/main.rs",
+            main.replace("<ref>", ""),
+        )
         // Real paths are file:// urls; the light test file system is temp://.
         val root = myFixture
             .tempDirFixture
@@ -345,13 +446,14 @@ class RsCargoTest : BasePlatformTestCase() {
         fun fix(u: VfsUrl) = VfsUrl(u.value.replace("file:///ROOT", root))
         CargoProjects
             .getInstance(project)
-            .setWorkspaceForTests(
-                CargoWorkspace(
-                    ws.crates.map { c -> c.copy(dependencies = c.dependencies.mapValues { fix(it.value) }, rootUrl = fix(c.rootUrl)) },
-                    ws.packageDirs.map(::fix),
-                    null,
-                ),
-            )
+            .setWorkspaceForTests(CargoWorkspace(
+                ws.crates.map { c -> c.copy(
+                    dependencies = c.dependencies.mapValues { fix(it.value) },
+                    rootUrl = fix(c.rootUrl),
+                ) },
+                ws.packageDirs.map(::fix),
+                null,
+            ))
         val file = myFixture.configureFromTempProjectFile("app/src/main.rs")
         if (offset < 0) return emptyList()
         return targetsAt(file, offset)

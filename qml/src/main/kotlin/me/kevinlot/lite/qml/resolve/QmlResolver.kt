@@ -29,7 +29,9 @@ class QmlPropertyReference(
     element,
     { element.nameElement },
 ) {
-    override fun resolveTargets(): List<PsiElement> = QmlResolver.resolveProperty(element)
+    override fun resolveTargets(): List<PsiElement> {
+        return QmlResolver.resolveProperty(element)
+    }
 
     override fun written(
         nameToken: PsiElement,
@@ -51,18 +53,22 @@ class QmlTypeReference(
     element,
     { element.nameElement },
 ) {
-    override fun resolveTargets(): List<PsiElement> = QmlResolver.resolveType(element)
+    override fun resolveTargets(): List<PsiElement> {
+        return QmlResolver.resolveType(element)
+    }
 
     /** Renaming `Button.qml` renames its uses. */
     override fun written(
         nameToken: PsiElement,
         newName: String,
-    ): String = newName.substringBefore('.')
+    ): String {
+        return newName.substringBefore('.')
+    }
 }
 
 /**
- * QML lookup. Types: inline components, the folder (`qmldir`), then imports. Members: the object's own, then its type's. JavaScript names:
- * ids, the scope object, the component root, types, JavaScript imports, then globals.
+ * QML lookup. Types: inline components, the folder (`qmldir`), then imports. Members: the object's own, then its
+ * type's. JavaScript names: ids, the scope object, the component root, types, JavaScript imports, then globals.
  */
 object QmlResolver {
     private val GUARD = RecursionGuard(40)
@@ -104,7 +110,10 @@ object QmlResolver {
                 .ifEmpty { null }
                 ?.let { return@run it }
             val root = PsiTreeUtil
-                .findFirstParent(scope, true) { it.node?.elementType == Q.INLINE_COMPONENT }
+                .findFirstParent(
+                    scope,
+                    true,
+                ) { it.node?.elementType == Q.INLINE_COMPONENT }
                 ?.let { QmlTypes.objectOf(it) }
                 ?: file.rootObject
             if (root != null && root != scope)
@@ -243,18 +252,30 @@ object QmlResolver {
     fun typesOf(
         import: QmlImport,
         name: String,
-    ): List<PsiElement> = (import.containingFile as? QmlFile)?.let { typesInImport(import, name, it) }.orEmpty()
+    ): List<PsiElement> {
+        return (import.containingFile as? QmlFile)
+            ?.let { typesInImport(import, name, it) }
+            .orEmpty()
+    }
 
-    /** A Qt type used as a JavaScript value: its enums and static members, else its attached object (`Theme.colorSet`). */
+    /**
+     * A Qt type used as a JavaScript value: its enums and static members, else its attached object (`Theme.colorSet`).
+     */
     fun typeValueMembers(
         component: QmlObject,
         name: String,
-    ): List<PsiElement> = members(component, name).ifEmpty { attachedMembers(listOf(component), name) }
+    ): List<PsiElement> {
+        return members(component, name).ifEmpty { attachedMembers(listOf(component), name) }
+    }
 
     private fun aliasImport(
         file: QmlFile,
         name: String,
-    ): QmlImport? = file.imports.firstOrNull { it.alias == name && it.uri != null }
+    ): QmlImport? {
+        return file
+            .imports
+            .firstOrNull { it.alias == name && it.uri != null }
+    }
 
     /** `Layout.fillWidth`, `Component.onCompleted`: members of the type's attached type. */
     private fun attachedMembers(
@@ -267,7 +288,11 @@ object QmlResolver {
                 ?.takeIf { QmlTypes.isTypeInfo(it, "Component") }
                 ?: return@flatMap emptyList()
             val attachedType = component.field("attachedType") ?: return@flatMap emptyList()
-            val attached = QmlTypeInfo.component(CppTypeName(attachedType), component.project) ?: return@flatMap emptyList()
+            val attached = QmlTypeInfo.component(
+                CppTypeName(attachedType),
+                component.project,
+            )
+                ?: return@flatMap emptyList()
             memberOrHandler(attached, name)
         }
     }
@@ -288,7 +313,10 @@ object QmlResolver {
                         .distinct()
                         .map { it to m }
                 }
-                .groupBy({ (name, _) -> name }, { (_, member) -> member })
+                .groupBy(
+                    { (name, _) -> name },
+                    { (_, member) -> member },
+                )
         }
     }
 
@@ -349,22 +377,31 @@ object QmlResolver {
                 .findChildrenOfType(file, QmlNamed::class.java)
                 .filter { it.type == Q.INLINE_COMPONENT }
                 .mapNotNull { c -> c.name?.let { it to c } }
-                .groupBy({ (name, _) -> name }, { (_, member) -> member })
+                .groupBy(
+                    { (name, _) -> name },
+                    { (_, member) -> member },
+                )
         }
     }
 
     private fun inlineComponents(
         file: QmlFile,
         name: String,
-    ): List<PsiElement> = inlineComponents(file)[name].orEmpty()
+    ): List<PsiElement> {
+        return inlineComponents(file)[name].orEmpty()
+    }
 
-    private fun isScript(path: LinkPath) = path.value.endsWith(".js") || path.value.endsWith(".mjs")
+    private fun isScript(path: LinkPath): Boolean {
+        return path.value.endsWith(".js") || path.value.endsWith(".mjs")
+    }
 
     private fun isTypeTarget(t: PsiElement): Boolean {
         return t is QmlFile || t.node?.elementType == Q.INLINE_COMPONENT || QmlTypes.isTypeInfo(t, "Component")
     }
 
-    /** `import "util.js" as Util` (the script), `import QtQuick.Controls as QQC2` (the import: a namespace of types). */
+    /**
+     * `import "util.js" as Util` (the script), `import QtQuick.Controls as QQC2` (the import: a namespace of types).
+     */
     private fun javaScriptImport(
         file: QmlFile,
         name: String,

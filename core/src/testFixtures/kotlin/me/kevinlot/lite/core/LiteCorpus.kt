@@ -16,8 +16,8 @@ import com.intellij.psi.util.PsiTreeUtil
 import java.io.File
 
 /**
- * What the corpus tests share (`LITE_<X>_CORPUS`, design/development.md): the folders, their files, the first syntax error.
- * `LITE_<X>_TARGETS=<file>` writes the references and their targets, to compare two versions with `diff`.
+ * What the corpus tests share (`LITE_<X>_CORPUS`, design/development.md): the folders, their files, the first syntax
+ * error. `LITE_<X>_TARGETS=<file>` writes the references and their targets, to compare two versions with `diff`.
  */
 object LiteCorpus {
     /** Directories no corpus test enters. */
@@ -33,7 +33,9 @@ object LiteCorpus {
             }
         }
 
-    /** The directories of [variable], readable while [disposable] lives; null when it is unset (the test is skipped). */
+    /**
+     * The directories of [variable], readable while [disposable] lives; null when it is unset (the test is skipped).
+     */
     fun dirs(
         variable: String,
         disposable: Disposable,
@@ -47,7 +49,10 @@ object LiteCorpus {
         return dirs
     }
 
-    /** The files of [dirs] that [accept] takes, below [maxBytes], by path; directories named in [skipped] are not entered. */
+    /**
+     * The files of [dirs] that [accept] takes, below [maxBytes], by path; directories named in [skipped] are not
+     * entered.
+     */
     fun files(
         dirs: List<File>,
         skipped: Set<String> = SKIPPED,
@@ -89,7 +94,10 @@ object LiteCorpus {
             .getTopLevelFile(element)
             .viewProvider
             .contents
-        return StringUtil.offsetToLineNumber(contents, manager.injectedToHost(element, offset)) + 1
+        return StringUtil.offsetToLineNumber(
+            contents,
+            manager.injectedToHost(element, offset),
+        ) + 1
     }
 
     /** The path of the file on the disk that has [element], also when it is in code that this file embeds. */
@@ -104,7 +112,12 @@ object LiteCorpus {
     fun psi(
         project: Project,
         file: File,
-    ): PsiFile? = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(file)?.let(PsiManager.getInstance(project)::findFile)
+    ): PsiFile? {
+        return LocalFileSystem
+            .getInstance()
+            .refreshAndFindFileByIoFile(file)
+            ?.let(PsiManager.getInstance(project)::findFile)
+    }
 
     /** Every reference of [psi] (at [path]) with its targets: `<path>:<offset> <text> -> <file>:<offset>…`. */
     fun targets(
@@ -143,5 +156,7 @@ object LiteCorpus {
         variable: String,
         project: Project,
         files: List<File>,
-    ) = writeTargets(variable) { files.flatMap { file -> psi(project, file)?.let { targets(file.path, it) }.orEmpty() } }
+    ) = writeTargets(
+        variable,
+    ) { files.flatMap { file -> psi(project, file)?.let { targets(file.path, it) }.orEmpty() } }
 }

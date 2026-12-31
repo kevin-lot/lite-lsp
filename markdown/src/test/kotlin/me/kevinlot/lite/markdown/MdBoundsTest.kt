@@ -10,15 +10,24 @@ class MdBoundsTest {
     fun `a deep list keeps its first levels`() {
         val text = (0 until 300).joinToString("") { "  ".repeat(it) + "- x\n" }
         val lines = bounded(text).lines()
-        assertEquals(MdBounds.MAX_PREFIX, lines.maxOf { it.length - it.trimStart().length })
-        assertEquals((0 until 50).joinToString("") { "  ".repeat(it) + "- x\n" }, lines.take(50).joinToString("") { "$it\n" })
+        assertEquals(
+            MdBounds.MAX_PREFIX,
+            lines.maxOf { it.length - it.trimStart().length },
+        )
+        assertEquals(
+            (0 until 50).joinToString("") { "  ".repeat(it) + "- x\n" },
+            lines.take(50).joinToString("") { "$it\n" },
+        )
     }
 
     @Test
     fun `a long line is cut with a mark`() {
         val text = "# title\n" + "a ".repeat(MdBounds.MAX_BLOCK) + "\n"
         val line = bounded(text).lines()[1]
-        assertEquals(MdBounds.MAX_BLOCK + MdBounds.CUT.length, line.length)
+        assertEquals(
+            MdBounds.MAX_BLOCK + MdBounds.CUT.length,
+            line.length,
+        )
         assertTrue(line.endsWith(MdBounds.CUT))
     }
 
@@ -33,7 +42,10 @@ class MdBoundsTest {
         val text = "word\n".repeat(MdBounds.MAX_BLOCK) + "\n# next\n"
         val shown = bounded(text)
         assertTrue(shown.length < MdBounds.MAX_BLOCK + 100)
-        assertTrue(shown, MdBounds.CUT + "\n\n# next" in shown)
+        assertTrue(
+            shown,
+            MdBounds.CUT + "\n\n# next" in shown,
+        )
     }
 
     @Test

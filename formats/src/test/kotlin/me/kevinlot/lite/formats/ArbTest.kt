@@ -31,14 +31,36 @@ class ArbTest : FmtTestCase() {
 
     @Test
     fun `a key in an array and a brace in a text are no message`() {
-        val text = "{ \"list\": [{ \"in\": 1 }], \"quote\": \"a \\\" { b\", \"@\": {}, \"\": 1, \"title\": \"Home\", \"@title\": {} }"
+        val text = (
+            "{ \"list\": [{ \"in\": 1 }], \"quote\": \"a \\\" { b\", \"@\": {}, \"\": 1, \"title\": \"Home\", "
+            + "\"@title\": {} }"
+        )
         val links = Fmt.links(myFixture.configureByText("app_en.arb", text))
-        assertEquals(listOf("message:list", "message:quote", "message:title"), links.decls.map { it.key.value })
-        assertEquals(listOf("title"), links.refs.map { it.range.substring(text) })
+        assertEquals(
+            listOf(
+                "message:list",
+                "message:quote",
+                "message:title",
+            ),
+            links.decls.map { it.key.value },
+        )
+        assertEquals(
+            listOf("title"),
+            links.refs.map { it.range.substring(text) },
+        )
     }
 
     @Test
-    fun `description names its message`() = check(TestFile("app_en.arb", mark(en, "\"|helloWorld\": \"Hello", "\"@^helloWorld\"")))
+    fun `description names its message`() {
+        check(TestFile(
+            "app_en.arb",
+            mark(
+                en,
+                "\"|helloWorld\": \"Hello",
+                "\"@^helloWorld\"",
+            ),
+        ))
+    }
 
     @Test
     fun `description resolves in its own file`() {
@@ -53,8 +75,18 @@ class ArbTest : FmtTestCase() {
     @Test
     fun `only top level keys are messages`() {
         val links = Fmt.links(myFixture.configureByText("app_en.arb", en.trimIndent()))
-        assertEquals(listOf("message:helloWorld", "message:title", "message:count"), links.decls.map { it.key.value })
-        assertEquals(listOf("message:helloWorld"), links.refs.flatMap { it.keys }.map { it.value })
+        assertEquals(
+            listOf(
+                "message:helloWorld",
+                "message:title",
+                "message:count",
+            ),
+            links.decls.map { it.key.value },
+        )
+        assertEquals(
+            listOf("message:helloWorld"),
+            links.refs.flatMap { it.keys }.map { it.value },
+        )
     }
 
     @Test
@@ -66,13 +98,19 @@ class ArbTest : FmtTestCase() {
             "helloWorld",
             "greeting",
             TestFile("app_en.arb", marked.trimIndent()),
-            TestFile("app_fr.arb", fr.replace("helloWorld", "<ref>helloWorld").trimIndent()),
+            TestFile(
+                "app_fr.arb",
+                fr.replace("helloWorld", "<ref>helloWorld").trimIndent(),
+            ),
         )
     }
 
     @Test
     fun `tokens`() {
-        tokens("app_en.arb", "{ \"a\": \"b\", \"@a\": { \"n\": 1, \"t\": true } }\n").let {
+        tokens(
+            "app_en.arb",
+            "{ \"a\": \"b\", \"@a\": { \"n\": 1, \"t\": true } }\n",
+        ).let {
             assertEquals(
                 listOf("\"a\"", "\"@a\"", "\"n\"", "\"t\""),
                 it.filter { token -> token.cat == Cat.KEY }.map { token -> token.text },
@@ -86,6 +124,9 @@ class ArbTest : FmtTestCase() {
     @Test
     fun `usages of a message`() {
         val file = myFixture.configureByText("app_en.arb", en.trimIndent())
-        assertEquals(1, myFixture.findUsages(file.leafAt("helloWorld").parent).size)
+        assertEquals(
+            1,
+            myFixture.findUsages(file.leafAt("helloWorld").parent).size,
+        )
     }
 }

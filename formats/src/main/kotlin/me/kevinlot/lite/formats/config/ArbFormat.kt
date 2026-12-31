@@ -34,12 +34,19 @@ class ArbRenameProcessor : RenamePsiElementProcessor() {
     ) {
         val key = (element as? FmtWord)?.decl?.key ?: return
         Fmt
-            .declarations(ArbLinks.siblings(element.containingFile), Arb, key)
+            .declarations(
+                ArbLinks.siblings(element.containingFile),
+                Arb,
+                key,
+            )
             .forEach { allRenames[it] = newName }
     }
 }
 
-/** Flutter's Application Resource Bundle: JSON whose top-level keys are the messages, `@key` holding the description of `key`. */
+/**
+ * Flutter's Application Resource Bundle: JSON whose top-level keys are the messages, `@key` holding the description of
+ * `key`.
+ */
 object Arb : Format(
     FormatId("Arb"),
     "ARB",
@@ -47,9 +54,15 @@ object Arb : Format(
 ) {
     override val linker: Linker = ArbLinks
     override val rules = listOf(
-        Rule(""""[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"(?=\s*:)""", Cat.KEY),
+        Rule(
+            """"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"(?=\s*:)""",
+            Cat.KEY,
+        ),
         Rule(R.DQ, Cat.STRING),
-        Rule("""\b(?:true|false|null)\b""", Cat.CONSTANT),
+        Rule(
+            """\b(?:true|false|null)\b""",
+            Cat.CONSTANT,
+        ),
         Rule(R.NUMBER, Cat.NUMBER),
     )
 }
@@ -63,16 +76,26 @@ internal object ArbLinks : Linker() {
         fileName: String,
     ): Links {
         val arb = ArbMessages(text)
-        return Links(arb.messages.map { Decl(it.range, keyOf(it)) }, arb.described.map { Ref(it.range, listOf(keyOf(it))) })
+        return Links(
+            arb.messages.map { Decl(it.range, keyOf(it)) },
+            arb.described.map { Ref(it.range, listOf(keyOf(it))) },
+        )
     }
 
     /** `@key` describes the `key` of its own file. */
     override fun resolve(
         file: PsiFile,
         ref: Ref,
-    ): List<PsiElement>? = ref.keys.flatMap { Fmt.declarations(listOf(file), Arb, it) }.ifEmpty { null }
+    ): List<PsiElement>? {
+        return ref
+            .keys
+            .flatMap { Fmt.declarations(listOf(file), Arb, it) }
+            .ifEmpty { null }
+    }
 
-    override fun scope(file: PsiFile): List<PsiFile> = listOf(file) + siblings(file)
+    override fun scope(file: PsiFile): List<PsiFile> {
+        return listOf(file) + siblings(file)
+    }
 
     fun siblings(file: PsiFile): List<PsiFile> {
         return file

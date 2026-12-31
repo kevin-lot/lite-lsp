@@ -27,8 +27,8 @@ sealed class TsTy {
     open val size: Long = 1
 
     /**
-     * Something callable: a function-like declaration, a function type, a call signature. [env]: the type of each type parameter, and of
-     * the owner class for `this`.
+     * Something callable: a function-like declaration, a function type, a call signature. [env]: the type of each type
+     * parameter, and of the owner class for `this`.
      */
     data class Fn(
         val sig: PsiElement,
@@ -119,9 +119,17 @@ object TsTypes {
     )
     private val PROMISES = setOf("Promise", "PromiseLike")
 
-    private val ES5_CONSTRUCTORS = setOf(E.FUNCTION_DECLARATION, E.FUNCTION_EXPRESSION)
+    private val ES5_CONSTRUCTORS = setOf(
+        E.FUNCTION_DECLARATION,
+        E.FUNCTION_EXPRESSION,
+    )
 
-    private val PARAMETER_PROPERTY = listOf("public", "private", "protected", "readonly")
+    private val PARAMETER_PROPERTY = listOf(
+        "public",
+        "private",
+        "protected",
+        "readonly",
+    )
 
     fun awaited(t: TsTy): TsTy {
         if (t is TsTy.Union) {
@@ -139,11 +147,23 @@ object TsTypes {
     }
 
     /** Where a member is really declared: `{ helper }` is the variable/function `helper`. */
-    fun declarationOf(member: PsiElement): PsiElement = (member as? TsShorthandProperty)?.reference?.resolve() ?: member
+    fun declarationOf(member: PsiElement): PsiElement {
+        return (member as? TsShorthandProperty)
+            ?.reference
+            ?.resolve()
+            ?: member
+    }
 
     fun declTy(d: PsiElement?): TsTy {
         d ?: return TsTy.Unknown
-        return GUARD.run(TsTy.Unknown) { LiteCache.cachedNonRecursive(d, DECL, TsLibraryOracle, TsTy.Unknown) { computeDecl(d) } }
+        return GUARD.run(
+            TsTy.Unknown,
+        ) { LiteCache.cachedNonRecursive(
+            d,
+            DECL,
+            TsLibraryOracle,
+            TsTy.Unknown,
+        ) { computeDecl(d) } }
     }
 
     fun elementOf(t: TsTy): TsTy {
@@ -174,7 +194,14 @@ object TsTypes {
 
     fun exprTy(e: PsiElement?): TsTy {
         e ?: return TsTy.Unknown
-        return GUARD.run(TsTy.Unknown) { LiteCache.cachedNonRecursive(e, EXPR, TsLibraryOracle, TsTy.Unknown) { computeExpr(e) } }
+        return GUARD.run(
+            TsTy.Unknown,
+        ) { LiteCache.cachedNonRecursive(
+            e,
+            EXPR,
+            TsLibraryOracle,
+            TsTy.Unknown,
+        ) { computeExpr(e) } }
     }
 
     /** Members named [name] of a value of type [ty], each with the receiver type to evaluate it in. */
@@ -220,7 +247,11 @@ object TsTypes {
         val env = envOf(receiver)
         return when (m.node.elementType) {
             E.ENUM_MEMBER -> TsTy.Inst(m.parent)
-            E.METHOD -> if ((m as TsFunction).isGetter) m.returnType?.let { tyOf(it, env) } ?: TsTy.Unknown else TsTy.Fn(m, env, receiver)
+            E.METHOD -> if ((m as TsFunction).isGetter) m.returnType?.let { tyOf(it, env) } ?: TsTy.Unknown else TsTy.Fn(
+                m,
+                env,
+                receiver,
+            )
             E.PROPERTY,
             E.PARAMETER -> (m as TsElement).typeNode?.let { tyOf(it, env) } ?: m.initializer?.let { exprTy(it) } ?: TsTy.Unknown
             E.PROPERTY_ASSIGNMENT -> lastOperandTy(m)
@@ -269,7 +300,10 @@ object TsTypes {
         return listOfNotNull(baseTy)
     }
 
-    /** The type that [node] writes. `P<T, T>` through some aliases doubles at each one: a type that is too large is unknown. */
+    /**
+     * The type that [node] writes. `P<T, T>` through some aliases doubles at each one: a type that is too large is
+     * unknown.
+     */
     fun tyOf(
         node: PsiElement?,
         env: Map<PsiElement, TsTy>,
@@ -305,7 +339,10 @@ object TsTypes {
                     val itemTy = union(items)
                     global("Array", node, listOf(itemTy))
                 }
-                E.TYPE_OPERATOR -> if (node.firstChild?.text == "keyof") global("String", node) else firstTypeTy(node, env)
+                E.TYPE_OPERATOR -> if (node.firstChild?.text == "keyof") global("String", node) else firstTypeTy(
+                    node,
+                    env,
+                )
                 E.TYPE_PREDICATE -> global("Boolean", node)
                 E.TYPE_REFERENCE -> typeReference(node as TsElement, env)
                 E.TYPEOF_TYPE -> (node as TsElement).child(E.REFERENCE)?.let { exprTy(it) } ?: TsTy.Unknown
@@ -351,7 +388,10 @@ object TsTypes {
                 .children
                 .filter { it.node.elementType == E.EXPRESSION_STATEMENT }
                 .mapNotNull { it.firstChild?.takeIf { a -> a.node.elementType == E.ASSIGNMENT_EXPRESSION }?.firstChild as? TsReferenceExpr }
-                .groupBy { Assigned(it.qualifier?.text?.replace(" ", ""), it.referencedName) }
+                .groupBy { Assigned(
+                    it.qualifier?.text?.replace(" ", ""),
+                    it.referencedName,
+                ) }
         }
     }
 
@@ -415,7 +455,9 @@ object TsTypes {
                     E.TYPE_REFERENCE -> ann to false
                     else -> return@forEachIndexed
                 }
-                val tp = typeParameterIn(refNode, tps)?.takeIf { refNode.node.elementType == E.TYPE_REFERENCE } ?: return@forEachIndexed
+                val tp = typeParameterIn(refNode, tps)
+                    ?.takeIf { refNode.node.elementType == E.TYPE_REFERENCE }
+                    ?: return@forEachIndexed
                 if (tp in out) return@forEachIndexed
                 val argTy = exprTy(arg)
                 out[tp] = if (element) elementOf(argTy) else argTy
@@ -638,8 +680,8 @@ object TsTypes {
     }
 
     /**
-     * ES5 "classes": `F.prototype.m = …` and `this.m = …` inside `F` are the members of its instances, `F.m = …` its static ones. The
-     * assigned name is the declaration, as for `exports.m = …`.
+     * ES5 "classes": `F.prototype.m = …` and `this.m = …` inside `F` are the members of its instances, `F.m = …` its
+     * static ones. The assigned name is the declaration, as for `exports.m = …`.
      */
     private fun es5Members(
         fn: PsiElement,
@@ -653,7 +695,9 @@ object TsTypes {
         return thisAssignment(fn, name)
     }
 
-    /** A recursive alias or a cyclic `extends` re-enters [decl]: past a few rounds the work only grows (exponentially). */
+    /**
+     * A recursive alias or a cyclic `extends` re-enters [decl]: past a few rounds the work only grows (exponentially).
+     */
     private inline fun <R> expanding(
         decl: PsiElement,
         onCycle: R,
@@ -665,7 +709,9 @@ object TsTypes {
         try {
             return EXPANSION_GUARD.run(onCycle, block)
         } finally {
-            rounds.computeIfPresent(decl) { _, n -> (n - 1).takeIf { it > 0 } }
+            rounds.computeIfPresent(
+                decl,
+            ) { _, n -> (n - 1).takeIf { it > 0 } }
         }
     }
 
@@ -761,7 +807,12 @@ object TsTypes {
         name: String,
         place: PsiElement,
         args: List<TsTy> = emptyList(),
-    ): TsTy = TsGlobals.type(name, place)?.let { TsTy.Inst(it, args) } ?: TsTy.Unknown
+    ): TsTy {
+        return TsGlobals
+            .type(name, place)
+            ?.let { TsTy.Inst(it, args) }
+            ?: TsTy.Unknown
+    }
 
     private fun importType(
         node: TsElement,
@@ -809,9 +860,13 @@ object TsTypes {
         name: String,
     ): List<TsMember> {
         val cls = ty.decl as? TsClass ?: return es5Members(ty.decl, name, static = false).map { TsMember(it, ty) }
-        val own = merged(cls).flatMap { d -> ownMembers(d, name, static = false).map { TsMember(it, TsTy.Inst(d, ty.args)) } }
+        val own = merged(cls)
+            .flatMap { d -> ownMembers(d, name, static = false).map { TsMember(it, TsTy.Inst(d, ty.args)) } }
         if (own.isNotEmpty()) return own
-        return expanding(cls, emptyList()) { supertypes(ty).flatMap { members(it, name) } }
+        return expanding(
+            cls,
+            emptyList(),
+        ) { supertypes(ty).flatMap { members(it, name) } }
     }
 
     /** The type of the last operand of [e]. */
@@ -851,7 +906,12 @@ object TsTypes {
     private fun member(
         t: TsTy,
         name: String?,
-    ): TsTy = name?.let { members(t, it).firstOrNull() }?.let { memberTy(it.element, it.receiver) } ?: TsTy.Unknown
+    ): TsTy {
+        return name
+            ?.let { members(t, it).firstOrNull() }
+            ?.let { memberTy(it.element, it.receiver) }
+            ?: TsTy.Unknown
+    }
 
     // a project file can merge into a library class (`declare global`): edits invalidate library classes too
     private fun merged(cls: TsClass): List<TsClass> {
@@ -863,7 +923,11 @@ object TsTypes {
             val environments = TsEnvironments
                 .getInstance(cls.project)
                 .modificationTracker
-            CachedValueProvider.Result.create(merged, PsiModificationTracker.MODIFICATION_COUNT, environments)
+            CachedValueProvider.Result.create(
+                merged,
+                PsiModificationTracker.MODIFICATION_COUNT,
+                environments,
+            )
         }
     }
 
@@ -904,7 +968,11 @@ object TsTypes {
         // `new Date()`: the lib declares `interface Date` next to `declare var Date: DateConstructor`
         if (callee is TsReferenceExpr && callee.qualifier == null) {
             TsResolver
-                .resolveName(callee.referencedName ?: "", callee, Space.TYPE)
+                .resolveName(
+                    callee.referencedName ?: "",
+                    callee,
+                    Space.TYPE,
+                )
                 .firstOrNull { it is TsClass }
                 ?.let { return TsTy.Inst(it, args) }
         }
@@ -959,7 +1027,9 @@ object TsTypes {
         } ?: sig
     }
 
-    private fun owner(e: PsiElement): PsiElement? = PsiTreeUtil.findFirstParent(e, true) { it is TsClass }
+    private fun owner(e: PsiElement): PsiElement? {
+        return PsiTreeUtil.findFirstParent(e, true) { it is TsClass }
+    }
 
     private fun ownMembers(
         d: TsClass,
@@ -1003,7 +1073,10 @@ object TsTypes {
             ?: contextualParameterTy(p)
     }
 
-    /** The value [r] names: unqualified, the union of what it resolves to (`function f` + `namespace f` merge their members). */
+    /**
+     * The value [r] names: unqualified, the union of what it resolves to (`function f` + `namespace f` merge their
+     * members).
+     */
     private fun referenceTy(r: TsReferenceExpr): TsTy {
         val q = r.qualifier
         if (q == null) {
@@ -1092,8 +1165,12 @@ object TsTypes {
                 val inherited = expanding(
                     d,
                     emptyList(),
-                ) { supertypes(TsTy.Inst(d)).filterIsInstance<TsTy.Inst>().flatMap { staticMembers(TsTy.Static(it.decl), name) } }
-                val namespaced = namespacesNamed(d).flatMap { ns -> TsModules.exports(ns, name).map { TsMember(it, TsTy.Static(ns)) } }
+                ) { supertypes(TsTy.Inst(d)).filterIsInstance<TsTy.Inst>().flatMap { staticMembers(
+                    TsTy.Static(it.decl),
+                    name,
+                ) } }
+                val namespaced = namespacesNamed(d)
+                    .flatMap { ns -> TsModules.exports(ns, name).map { TsMember(it, TsTy.Static(ns)) } }
                 own + inherited + namespaced
             }
             d.node.elementType == E.ENUM_DECLARATION -> {

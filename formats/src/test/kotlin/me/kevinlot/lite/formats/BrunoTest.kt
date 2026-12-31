@@ -30,47 +30,113 @@ class BrunoTest : FmtTestCase() {
         .trimIndent() + "\n"
 
     @Test
-    fun `a setter bruno does not have declares nothing`() = assertEmpty(targets(script("setGlobalVar"), "{{token}}"))
+    fun `a setter bruno does not have declares nothing`() {
+        assertEmpty(targets(
+            script("setGlobalVar"),
+            "{{token}}",
+        ))
+    }
 
     @Test
     fun `global environment variable set by a script`() {
-        check(TestFile("api/users.bru", mark(script("setGlobalEnvVar"), "setGlobalEnvVar(\"|token\"", "{{^token}}")))
+        check(TestFile(
+            "api/users.bru",
+            mark(
+                script("setGlobalEnvVar"),
+                "setGlobalEnvVar(\"|token\"",
+                "{{^token}}",
+            ),
+        ))
     }
 
     @Test
     fun `line of a multi-line value is not a variable`() {
         val found = targets(request, "{{host}}")
-        assertEquals(listOf(request.indexOf("host: example.com")), found.map { it.textOffset })
-    }
-
-    @Test
-    fun `local variable`() = check(TestFile("api/users.bru", mark(request, "@|token: res", "token={{^token}}")))
-
-    @Test
-    fun `process environment variable`() {
-        check(
-            TestFile("api/.env", "OTHER=1\n<def>API_KEY=secret\n"),
-            TestFile("api/bruno.json", "{}"),
-            TestFile("api/users/list.bru", request.replaceFirst("process.env.API_KEY", "process.env.<ref>API_KEY")),
+        assertEquals(
+            listOf(request.indexOf("host: example.com")),
+            found.map { it.textOffset },
         )
     }
 
     @Test
-    fun `process environment variable without a dotenv file`() = assertEmpty(targets(request, "{{process.env.API_KEY}}"))
+    fun `local variable`() {
+        check(TestFile(
+            "api/users.bru",
+            mark(
+                request,
+                "@|token: res",
+                "token={{^token}}",
+            ),
+        ))
+    }
 
     @Test
-    fun `quoted key`() = check(TestFile("api/users.bru", mark(request, "\"|api.key\": 12", "key={{^api.key}}")))
+    fun `process environment variable`() {
+        check(
+            TestFile(
+                "api/.env",
+                "OTHER=1\n<def>API_KEY=secret\n",
+            ),
+            TestFile("api/bruno.json", "{}"),
+            TestFile(
+                "api/users/list.bru",
+                request.replaceFirst(
+                    "process.env.API_KEY",
+                    "process.env.<ref>API_KEY",
+                ),
+            ),
+        )
+    }
 
     @Test
-    fun `quoted key is colored as a key`() = assertToken(tokens("users.bru", "headers {\n  \"my key\": 1\n}\n"), Cat.KEY, "\"my key\"")
+    fun `process environment variable without a dotenv file`() {
+        assertEmpty(targets(
+            request,
+            "{{process.env.API_KEY}}",
+        ))
+    }
+
+    @Test
+    fun `quoted key`() {
+        check(TestFile(
+            "api/users.bru",
+            mark(
+                request,
+                "\"|api.key\": 12",
+                "key={{^api.key}}",
+            ),
+        ))
+    }
+
+    @Test
+    fun `quoted key is colored as a key`() {
+        assertToken(
+            tokens(
+                "users.bru",
+                "headers {\n  \"my key\": 1\n}\n",
+            ),
+            Cat.KEY,
+            "\"my key\"",
+        )
+    }
 
     @Test
     fun `variable set for the collection by a script`() {
-        check(TestFile("api/users.bru", mark(script("setCollectionVar"), "setCollectionVar(\"|token\"", "{{^token}}")))
+        check(TestFile(
+            "api/users.bru",
+            mark(
+                script("setCollectionVar"),
+                "setCollectionVar(\"|token\"",
+                "{{^token}}",
+            ),
+        ))
     }
 
     private fun script(setter: String): String {
-        return "get {\n  url: https://example.com/{{token}}\n}\n\nscript:post-response {\n  bru.$setter(\"token\", res.body.token);\n}\n"
+        return (
+            "get {\n  url: https://example.com/{{token}}\n}\n\nscript:post-response {\n  bru.$setter(\"token\", "
+            + "res.body.token);\n}\n"
+        )
     }
 
     private fun targets(

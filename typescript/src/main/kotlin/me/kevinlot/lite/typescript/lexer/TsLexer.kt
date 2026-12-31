@@ -6,8 +6,8 @@ import me.kevinlot.lite.core.LiteLexer
 import me.kevinlot.lite.typescript.lexer.TsTokens as T
 
 /**
- * TypeScript/JavaScript lexer: `/` starts a regex only where an expression can start; a frame stack nests templates and JSX. State: 0 = top
- * level, regex allowed; 1 = top level, no regex; 2 = in a template or JSX, not a restart point.
+ * TypeScript/JavaScript lexer: `/` starts a regex only where an expression can start; a frame stack nests templates and
+ * JSX. State: 0 = top level, regex allowed; 1 = top level, no regex; 2 = in a template or JSX, not a restart point.
  */
 class TsLexer(
     private val jsx: Boolean = true,
@@ -19,8 +19,19 @@ class TsLexer(
         const val JSX_TAG = 1
         const val TEMPLATE = 0
 
-        val STATEMENT_HEADS = setOf(T.kw("if"), T.kw("while"), T.kw("for"), T.kw("with"))
-        val VALUE_KEYWORDS = TokenSet.create(T.kw("this"), T.kw("super"), T.kw("true"), T.kw("false"), T.kw("null"))
+        val STATEMENT_HEADS = setOf(
+            T.kw("if"),
+            T.kw("while"),
+            T.kw("for"),
+            T.kw("with"),
+        )
+        val VALUE_KEYWORDS = TokenSet.create(
+            T.kw("this"),
+            T.kw("super"),
+            T.kw("true"),
+            T.kw("false"),
+            T.kw("null"),
+        )
         val LONGEST_KEYWORD = T.KEYWORDS
             .keys
             .maxOf { it.length }
@@ -61,22 +72,26 @@ class TsLexer(
         regexOk = initialState != 1
     }
 
-    override fun stateHere(): Int = when {
-        stack.isNotEmpty() -> 2
-        regexOk -> 0
-        else -> 1
+    override fun stateHere(): Int {
+        return when {
+            stack.isNotEmpty() -> 2
+            regexOk -> 0
+            else -> 1
+        }
     }
 
     /** `&`, `&&`, `&=`, `&&=` (same for `|`). */
     private fun doubled(
         c: Char,
         single: IElementType,
-    ): IElementType = when {
-        ch(1) == c -> op(withOptionalEq(2))
-        ch(1) == '=' -> op(2)
-        else -> {
-            pos++
-            single
+    ): IElementType {
+        return when {
+            ch(1) == c -> op(withOptionalEq(2))
+            ch(1) == '=' -> op(2)
+            else -> {
+                pos++
+                single
+            }
         }
     }
 

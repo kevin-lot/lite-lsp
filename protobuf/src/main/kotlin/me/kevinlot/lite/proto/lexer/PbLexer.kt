@@ -4,14 +4,23 @@ import com.intellij.psi.tree.IElementType
 import me.kevinlot.lite.core.LiteLexer
 import me.kevinlot.lite.proto.lexer.PbTokens as T
 
-/** Protocol Buffers lexer, after the language specification. Each token is complete, so the editor can restart at each one. */
+/**
+ * Protocol Buffers lexer, after the language specification. Each token is complete, so the editor can restart at each
+ * one.
+ */
 class PbLexer : LiteLexer() {
     private companion object {
-        fun isDigit(c: Char) = c in '0'..'9'
+        fun isDigit(c: Char): Boolean {
+            return c in '0'..'9'
+        }
 
-        fun isNamePart(c: Char) = isNameStart(c) || isDigit(c)
+        fun isNamePart(c: Char): Boolean {
+            return isNameStart(c) || isDigit(c)
+        }
 
-        fun isNameStart(c: Char) = c == '_' || c in 'a'..'z' || c in 'A'..'Z'
+        fun isNameStart(c: Char): Boolean {
+            return c == '_' || c in 'a'..'z' || c in 'A'..'Z'
+        }
     }
 
     override fun next(): IElementType {

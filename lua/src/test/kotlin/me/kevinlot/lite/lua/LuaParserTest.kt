@@ -34,12 +34,20 @@ class LuaParserTest : LuaTestCase() {
             .children
             .filterIsInstance<LuaElement>()
             .map { it.type.toString() }
-        assertEquals("[LOCAL_FUNCTION, LOCAL_STATEMENT, METHOD, LOCAL_STATEMENT]", locals.toString())
+        assertEquals(
+            "[LOCAL_FUNCTION, LOCAL_STATEMENT, METHOD, LOCAL_STATEMENT]",
+            locals.toString(),
+        )
     }
 
     @Test
     fun `a missing comma does not end a table`() {
-        assertEquals("[t, a, b, c]", names(broken("local t = { a = 1\n b = 2, c = 3 }")))
+        assertEquals(
+            "[t, a, b, c]",
+            names(broken(
+                "local t = { a = 1\n b = 2, c = 3 }",
+            )),
+        )
     }
 
     @Test
@@ -51,7 +59,10 @@ class LuaParserTest : LuaTestCase() {
     fun `an unfinished closure does not take the next line`() {
         val file = broken("local a = function\nprint(1)\nlocal b = 2")
         assertEquals("[a, b]", names(file))
-        assertEquals(3, file.children.filterIsInstance<LuaElement>().size)
+        assertEquals(
+            3,
+            file.children.filterIsInstance<LuaElement>().size,
+        )
     }
 
     @Test
@@ -72,10 +83,27 @@ class LuaParserTest : LuaTestCase() {
             "function() local a = ",
         )
         for (open in openers) {
-            assertTrue(open, "after" in names(broken("x = " + open.repeat(5_000) + "\nlocal after")))
+            assertTrue(
+                open,
+                "after" in names(broken(
+                    "x = " + open.repeat(5_000) + "\nlocal after",
+                )),
+            )
         }
-        for (open in listOf("do ", "while a do ", "if a then ", "repeat ", "function f() ", "for i = 1, 2 do ")) {
-            assertTrue(open, "after" in names(broken(open.repeat(5_000) + "\nlocal after")))
+        for (open in listOf(
+            "do ",
+            "while a do ",
+            "if a then ",
+            "repeat ",
+            "function f() ",
+            "for i = 1, 2 do ",
+        )) {
+            assertTrue(
+                open,
+                "after" in names(broken(
+                    open.repeat(5_000) + "\nlocal after",
+                )),
+            )
         }
     }
 
@@ -87,7 +115,10 @@ class LuaParserTest : LuaTestCase() {
             .filter { it.type == LuaElementTypes.TARGET_LIST }
             .flatMap { it.children.toList() }
             .map { it.text }
-        assertEquals("[a, b.c, d[1], e().f]", targets.toString())
+        assertEquals(
+            "[a, b.c, d[1], e().f]",
+            targets.toString(),
+        )
     }
 
     @Test
@@ -116,18 +147,28 @@ class LuaParserTest : LuaTestCase() {
 
     private fun broken(code: String): PsiFile {
         val file = myFixture.configureByText("a.lua", code)
-        assertNotNull(PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java))
+        assertNotNull(PsiTreeUtil.findChildOfType(
+            file,
+            PsiErrorElement::class.java,
+        ))
         return file
     }
 
     private fun names(file: PsiFile): String {
         return PsiTreeUtil
-            .findChildrenOfAnyType(file, LuaNameDecl::class.java, LuaTableField::class.java, LuaNameRef::class.java)
+            .findChildrenOfAnyType(
+                file,
+                LuaNameDecl::class.java,
+                LuaTableField::class.java,
+                LuaNameRef::class.java,
+            )
             .filter { it !is LuaNameRef || it.isFunctionName }
             .map { (it as PsiNamedElement).name }
             .toString()
     }
 
     @IgnorableReturnValue
-    private fun parses(code: String): PsiFile = myFixture.parses("a.lua", code)
+    private fun parses(code: String): PsiFile {
+        return myFixture.parses("a.lua", code)
+    }
 }

@@ -79,8 +79,10 @@ class ServerlessTest : FmtTestCase() {
     private val split = mapOf(
         "middleware/serverless.yml" to
             (
-                "service: seg\ncustom:\n  stage: dev\nprovider:\n  environment: $d{file(../deploy/env/env.$d{self:custom.stage}.yml)}\n"
-                + "functions:\n  - $d{file(../deploy/functions/worker.yml)}\n  - $d{file(../deploy/functions/api.yml)}\n"
+                "service: seg\ncustom:\n  stage: dev\nprovider:\n  environment: "
+                + "$d{file(../deploy/env/env.$d{self:custom.stage}.yml)}\n"
+                + "functions:\n  - $d{file(../deploy/functions/worker.yml)}\n  - "
+                + "$d{file(../deploy/functions/api.yml)}\n"
             ),
         "deploy/env/env.dev.yml" to "LIMIT: 1\n",
         "deploy/env/env.prod.yml" to "LIMIT: 9\n",
@@ -90,8 +92,14 @@ class ServerlessTest : FmtTestCase() {
     @Test
     fun `a list of included files is indexed`() {
         layout(
-            TestFile("deploy/functions/api.yml", "api:\n  <def>name: x\n"),
-            TestFile("deploy/functions/worker.yml", "worker:\n  tag: $d{self:functions.1.api.<ref>name}\n"),
+            TestFile(
+                "deploy/functions/api.yml",
+                "api:\n  <def>name: x\n",
+            ),
+            TestFile(
+                "deploy/functions/worker.yml",
+                "worker:\n  tag: $d{self:functions.1.api.<ref>name}\n",
+            ),
         )
     }
 
@@ -100,7 +108,10 @@ class ServerlessTest : FmtTestCase() {
         split.forEach { (path, text) -> myFixture.addFileToProject(path, text) }
         val text = "worker:\n  limit: $d{self:provider.environment.LIMIT}\n"
         val file = myFixture.addFileToProject("deploy/functions/worker.yml", text)
-        val word = com.intellij.psi.util.PsiTreeUtil.getParentOfType(file.findElementAt(text.indexOf("LIMIT")), FmtWord::class.java)
+        val word = com.intellij.psi.util.PsiTreeUtil.getParentOfType(
+            file.findElementAt(text.indexOf("LIMIT")),
+            FmtWord::class.java,
+        )
             ?: error("no word at LIMIT")
         val targets = word
             .references
@@ -108,35 +119,51 @@ class ServerlessTest : FmtTestCase() {
             .filter { it.rangeInElement.substring(word.text) == "LIMIT" }
             .flatMap { it.multiResolve(false).toList() }
             .mapNotNull { it.element?.containingFile?.name }
-        assertEquals(listOf("env.dev.yml", "env.prod.yml"), targets)
+        assertEquals(
+            listOf("env.dev.yml", "env.prod.yml"),
+            targets,
+        )
     }
 
     @Test
     fun `a plain cloudformation template`() {
-        check(
-            TestFile(
-                "template.yaml",
-                (
-                    "Parameters:\n  <def>Env:\n    Type: String\nResources:\n  Bucket:\n    Type: AWS::S3::Bucket\n    Properties:\n    "
-                    + "  "
-                    + "BucketName: !Sub \"data-$d{<ref>Env}\"\n"
-                ),
+        check(TestFile(
+            "template.yaml",
+            (
+                "Parameters:\n  <def>Env:\n    Type: String\nResources:\n  Bucket:\n    Type: AWS::S3::Bucket\n    "
+                + "Properties:\n    "
+                + "  "
+                + "BucketName: !Sub \"data-$d{<ref>Env}\"\n"
             ),
-        )
+        ))
     }
 
     @Test
     fun `an included file reads the service of a folder beside it`() {
         layout(
-            TestFile("middleware/serverless.yml", split.getValue("middleware/serverless.yml").replace("  stage: dev", "  <def>stage: dev")),
-            TestFile("deploy/functions/worker.yml", "worker:\n  name: w-$d{self:custom.<ref>stage}\n"),
+            TestFile(
+                "middleware/serverless.yml",
+                split.getValue("middleware/serverless.yml").replace("  stage: dev", "  <def>stage: dev"),
+            ),
+            TestFile(
+                "deploy/functions/worker.yml",
+                "worker:\n  name: w-$d{self:custom.<ref>stage}\n",
+            ),
         )
     }
 
     @Test
-    fun `condition`() = link("      |IsProd: !Equals", "Condition: ^IsProd")
+    fun `condition`() {
+        link(
+            "      |IsProd: !Equals",
+            "Condition: ^IsProd",
+        )
+    }
 
-    /** LITE_FMT_CORPUS=<dir:dir>: the Serverless and CloudFormation references of YAML files, and those that lead nowhere. */
+    /**
+     * LITE_FMT_CORPUS=<dir:dir>: the Serverless and CloudFormation references of YAML files, and those that lead
+     * nowhere.
+     */
     @Test
     fun `corpus`() {
         val dirs = LiteCorpus.dirs("LITE_FMT_CORPUS", testRootDisposable) ?: return
@@ -153,9 +180,15 @@ class ServerlessTest : FmtTestCase() {
             ".venv",
         )
         val files = dirs
-            .flatMap { d -> d.walkTopDown().onEnter { it.name !in skipped }.filter { it.isFile && it.extension in setOf("yml", "yaml") } }
+            .flatMap { d -> d.walkTopDown().onEnter { it.name !in skipped }.filter { it.isFile && it.extension in setOf(
+                "yml",
+                "yaml",
+            ) } }
             .mapNotNull {
-                com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshAndFindFileByIoFile(it)?.let(psiManager::findFile)
+                com.intellij.openapi.vfs.LocalFileSystem
+                    .getInstance()
+                    .refreshAndFindFileByIoFile(it)
+                    ?.let(psiManager::findFile)
                     as? FmtFile
             }
         val linker = Yaml.linker
@@ -168,8 +201,10 @@ class ServerlessTest : FmtTestCase() {
         }
         val missed = refs.filter { (file, ref) -> Serverless.resolve(file, ref, linker).isNullOrEmpty() }
         println(
-            "serverless corpus: ${files.size} YAML files, ${refs.size} references, ${refs.size - missed.size} resolved; "
-            + "by kind ${refs.groupingBy { (_, ref) -> ref.keys.first().value.substringBeforeLast(':').take(12) }.eachCount()}",
+            "serverless corpus: ${files.size} YAML files, ${refs.size} references, ${refs.size - missed.size} "
+            + "resolved; "
+            + "by kind "
+            + "${refs.groupingBy { (_, ref) -> ref.keys.first().value.substringBeforeLast(':').take(12) }.eachCount()}",
         )
         missed
             .groupingBy { (file, ref) -> "${ref.keys.first().value.take(70)} <- ${file.name}" }
@@ -181,13 +216,28 @@ class ServerlessTest : FmtTestCase() {
     }
 
     @Test
-    fun `depends on, block list`() = link("      |OrdersQueue:\n        Type", "          - ^OrdersQueue")
+    fun `depends on, block list`() {
+        link(
+            "      |OrdersQueue:\n        Type",
+            "          - ^OrdersQueue",
+        )
+    }
 
     @Test
-    fun `depends on, flow list`() = link("      |OrdersTopic:\n        Type", "DependsOn: [^OrdersTopic]")
+    fun `depends on, flow list`() {
+        link(
+            "      |OrdersTopic:\n        Type",
+            "DependsOn: [^OrdersTopic]",
+        )
+    }
 
     @Test
-    fun `each segment of self`() = link("  |tables:\n", "TABLE: $d{self:custom.^tables.orders}")
+    fun `each segment of self`() {
+        link(
+            "  |tables:\n",
+            "TABLE: $d{self:custom.^tables.orders}",
+        )
+    }
 
     @Test
     fun `file path`() {
@@ -195,25 +245,55 @@ class ServerlessTest : FmtTestCase() {
             TestFile("config/shared.yml", shared),
             TestFile(
                 "serverless.yml",
-                service.replaceFirst("shared: $d{file(./config/shared.yml)}", "shared: $d{file(./config/<ref>shared.yml)}"),
+                service.replaceFirst(
+                    "shared: $d{file(./config/shared.yml)}",
+                    "shared: $d{file(./config/<ref>shared.yml)}",
+                ),
             ),
         )
     }
 
     @Test
-    fun `find in map`() = link("      |Sizes:", "!FindInMap [^Sizes, dev, memory]")
+    fun `find in map`() {
+        link(
+            "      |Sizes:",
+            "!FindInMap [^Sizes, dev, memory]",
+        )
+    }
 
     @Test
-    fun `first segment of self`() = link("|custom:\n", "TABLE: $d{self:^custom.tables.orders}")
+    fun `first segment of self`() {
+        link(
+            "|custom:\n",
+            "TABLE: $d{self:^custom.tables.orders}",
+        )
+    }
 
     @Test
-    fun `getatt to a resource of an included file`() = link("  |OrdersTable:", "!GetAtt ^OrdersTable.Arn", defIn = "dynamodb")
+    fun `getatt to a resource of an included file`() {
+        link(
+            "  |OrdersTable:",
+            "!GetAtt ^OrdersTable.Arn",
+            defIn = "dynamodb",
+        )
+    }
 
     @Test
-    fun `if`() = link("      |IsProd: !Equals", "!If [^IsProd, a, b]")
+    fun `if`() {
+        link(
+            "      |IsProd: !Equals",
+            "!If [^IsProd, a, b]",
+        )
+    }
 
     @Test
-    fun `keys after a file`() = link("  |timeout: 30", "$d{file(./config/shared.yml):limits.^timeout}", defIn = "shared")
+    fun `keys after a file`() {
+        link(
+            "  |timeout: 30",
+            "$d{file(./config/shared.yml):limits.^timeout}",
+            defIn = "shared",
+        )
+    }
 
     /** One target per stage: the IDE offers the choice. */
     @Test
@@ -228,7 +308,10 @@ class ServerlessTest : FmtTestCase() {
             .filterIsInstance<com.intellij.psi.PsiPolyVariantReference>()
             .flatMap { it.multiResolve(false).toList() }
             .mapNotNull { it.element }
-        assertEquals(listOf("domain", "domain"), targets.map { it.text })
+        assertEquals(
+            listOf("domain", "domain"),
+            targets.map { it.text },
+        )
     }
 
     @Test
@@ -241,10 +324,20 @@ class ServerlessTest : FmtTestCase() {
     }
 
     @Test
-    fun `ref key`() = link("      |OrdersQueue:\n        Type", "Ref: ^OrdersQueue")
+    fun `ref key`() {
+        link(
+            "      |OrdersQueue:\n        Type",
+            "Ref: ^OrdersQueue",
+        )
+    }
 
     @Test
-    fun `ref tag`() = link("      |OrdersQueue:\n        Type", "QUEUE_URL: !Ref ^OrdersQueue")
+    fun `ref tag`() {
+        link(
+            "      |OrdersQueue:\n        Type",
+            "QUEUE_URL: !Ref ^OrdersQueue",
+        )
+    }
 
     @Test
     fun `rename a custom key renames its uses`() {
@@ -253,7 +346,8 @@ class ServerlessTest : FmtTestCase() {
             "tableName",
             TestFile(
                 "serverless.yml",
-                "service: x\ncustom:\n  <caret>table: t\nprovider:\n  environment:\n    A: $d{self:custom.<ref>table}\n"
+                "service: x\ncustom:\n  <caret>table: t\nprovider:\n  environment:\n    A: "
+                + "$d{self:custom.<ref>table}\n"
                 + "    B: \"$d{self:custom.<ref>table}-b\"\n",
             ),
         )
@@ -261,31 +355,66 @@ class ServerlessTest : FmtTestCase() {
 
     @Test
     fun `self from an included file reads the service`() {
-        link("    |orders: orders-", "TableName: $d{self:custom.tables.^orders}", refIn = "dynamodb")
+        link(
+            "    |orders: orders-",
+            "TableName: $d{self:custom.tables.^orders}",
+            refIn = "dynamodb",
+        )
     }
 
     @Test
-    fun `self through a file value`() = link("|region: eu-west-1", "$d{self:custom.shared.^region}", defIn = "shared")
+    fun `self through a file value`() {
+        link(
+            "|region: eu-west-1",
+            "$d{self:custom.shared.^region}",
+            defIn = "shared",
+        )
+    }
 
     @Test
-    fun `self through a file value with a key`() = link("  |max: 10", "$d{self:custom.limits.^max}", defIn = "shared")
+    fun `self through a file value with a key`() {
+        link(
+            "  |max: 10",
+            "$d{self:custom.limits.^max}",
+            defIn = "shared",
+        )
+    }
 
     @Test
-    fun `self to a nested key`() = link("    |orders: orders-", "TABLE: $d{self:custom.tables.^orders}")
+    fun `self to a nested key`() {
+        link(
+            "    |orders: orders-",
+            "TABLE: $d{self:custom.tables.^orders}",
+        )
+    }
 
     @Test
-    fun `sub`() = link("      |OrdersTopic:\n        Type", "$d{^OrdersTopic.TopicName}")
+    fun `sub`() {
+        link(
+            "      |OrdersTopic:\n        Type",
+            "$d{^OrdersTopic.TopicName}",
+        )
+    }
 
     @Test
     fun `the lambda function of a serverless function`() {
-        link("  |create-order:", "Fn::GetAtt: [^CreateDashorderLambdaFunction, Arn]")
+        link(
+            "  |create-order:",
+            "Fn::GetAtt: [^CreateDashorderLambdaFunction, Arn]",
+        )
     }
 
     @Test
     fun `the log group of a function in an included file`() {
         layout(
-            TestFile("deploy/functions/api.yml", "<def>api:\n  name: x\n"),
-            TestFile("deploy/functions/worker.yml", "worker:\n  log: !Ref <ref>ApiLogGroup\n"),
+            TestFile(
+                "deploy/functions/api.yml",
+                "<def>api:\n  name: x\n",
+            ),
+            TestFile(
+                "deploy/functions/worker.yml",
+                "worker:\n  log: !Ref <ref>ApiLogGroup\n",
+            ),
         )
     }
 
@@ -299,8 +428,16 @@ class ServerlessTest : FmtTestCase() {
         defIn: String = "service",
         refIn: String = "service",
     ) {
-        val paths = mapOf("service" to "serverless.yml", "shared" to "config/shared.yml", "dynamodb" to "resources/dynamodb.yml")
-        val texts = mapOf("service" to service, "shared" to shared, "dynamodb" to dynamodb)
+        val paths = mapOf(
+            "service" to "serverless.yml",
+            "shared" to "config/shared.yml",
+            "dynamodb" to "resources/dynamodb.yml",
+        )
+        val texts = mapOf(
+            "service" to service,
+            "shared" to shared,
+            "dynamodb" to dynamodb,
+        )
         val marked = texts.mapValues { (name, text) ->
             val withRef = text.takeIf { name != refIn } ?: markRef(text, ref)
             withRef.takeIf { name != defIn } ?: markDef(withRef, def)

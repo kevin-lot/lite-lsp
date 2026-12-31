@@ -49,7 +49,11 @@ class GherkinTest : FmtTestCase() {
             "features/steps.js",
             "const { Given } = require('@cucumber/cucumber');\nGiven('I have a cat/dog', function () {});\n",
         )
-        assertEmpty(resolved("features/pets.feature", pets, "bird"))
+        assertEmpty(resolved(
+            "features/pets.feature",
+            pets,
+            "bird",
+        ))
     }
 
     @Test
@@ -59,15 +63,25 @@ class GherkinTest : FmtTestCase() {
                 "features/steps.js",
                 "const { Given } = require('@cucumber/cucumber');\nGiven('<def>I have a cat/dog', function () {});\n",
             ),
-            TestFile("features/pets.feature", pets.replaceFirst("a dog", "a <ref>dog")),
+            TestFile(
+                "features/pets.feature",
+                pets.replaceFirst("a dog", "a <ref>dog"),
+            ),
         )
     }
 
     @Test
     fun `english feature synonyms are colored`() {
-        tokens("need.feature", "Business Need: Orders\n  Scenario: One\n    Given a step\n").let {
+        tokens(
+            "need.feature",
+            "Business Need: Orders\n  Scenario: One\n    Given a step\n",
+        ).let {
             assertToken(it, Cat.KEYWORD, "Business Need")
-            assertToken(tokens("ability.feature", "Ability: Orders\n"), Cat.KEYWORD, "Ability")
+            assertToken(
+                tokens("ability.feature", "Ability: Orders\n"),
+                Cat.KEYWORD,
+                "Ability",
+            )
         }
     }
 
@@ -85,9 +99,13 @@ class GherkinTest : FmtTestCase() {
         check(
             TestFile(
                 "features/steps.js",
-                "const { Then } = require('@cucumber/cucumber');\nThen('<def>the ratio is 1\\\\/2', function () {});\n",
+                "const { Then } = require('@cucumber/cucumber');\nThen('<def>the ratio is 1\\\\/2', function () "
+                + "{});\n",
             ),
-            TestFile("features/pets.feature", pets.replaceFirst("ratio is", "<ref>ratio is")),
+            TestFile(
+                "features/pets.feature",
+                pets.replaceFirst("ratio is", "<ref>ratio is"),
+            ),
         )
     }
 
@@ -96,25 +114,41 @@ class GherkinTest : FmtTestCase() {
         check(
             TestFile(
                 "features/steps.js",
-                "const { Given } = require('@cucumber/cucumber');\nGiven('<def>le panier est vide', function () {});\n",
+                "const { Given } = require('@cucumber/cucumber');\nGiven('<def>le panier est vide', function () "
+                + "{});\n",
             ),
-            TestFile("features/commande.feature", commande.replaceFirst("panier est", "<ref>panier est")),
+            TestFile(
+                "features/commande.feature",
+                commande.replaceFirst("panier est", "<ref>panier est"),
+            ),
         )
     }
 
     @Test
     fun `french given in the feminine`() {
         check(
-            TestFile("features/steps.js", "const { Given } = require('@cucumber/cucumber');\nGiven('<def>une commande', function () {});\n"),
-            TestFile("features/commande.feature", commande.replaceFirst("une commande", "une <ref>commande")),
+            TestFile(
+                "features/steps.js",
+                "const { Given } = require('@cucumber/cucumber');\nGiven('<def>une commande', function () {});\n",
+            ),
+            TestFile(
+                "features/commande.feature",
+                commande.replaceFirst("une commande", "une <ref>commande"),
+            ),
         )
     }
 
     @Test
     fun `french keyword ending with an apostrophe`() {
         check(
-            TestFile("features/steps.js", "const { Given } = require('@cucumber/cucumber');\nGiven('<def>il pleut', function () {});\n"),
-            TestFile("features/commande.feature", commande.replaceFirst("il pleut", "il <ref>pleut")),
+            TestFile(
+                "features/steps.js",
+                "const { Given } = require('@cucumber/cucumber');\nGiven('<def>il pleut', function () {});\n",
+            ),
+            TestFile(
+                "features/commande.feature",
+                commande.replaceFirst("il pleut", "il <ref>pleut"),
+            ),
         )
     }
 
@@ -133,21 +167,42 @@ class GherkinTest : FmtTestCase() {
     @Test
     fun `pattern that is wrong or too long is no step`() {
         val library = "const { Given } = require('@cucumber/cucumber');\n"
-        val patterns = listOf("(", "(".repeat(20_000) + ")".repeat(20_000))
-        patterns.forEachIndexed { i, pattern -> myFixture.addFileToProject("steps$i.js", "${library}Given(/^a cat$pattern/, () => {});\n") }
-        myFixture.addFileToProject("steps.js", "${library}Given(/^a cat$/, () => {});\n")
-        val file = myFixture.configureByText("a.feature", "Feature: f\n  Scenario: s\n    Given a cat\n")
-        assertEquals(listOf("steps.js"), targetsAt(file, file.text.indexOf("a cat")).map { it.containingFile.name })
+        val patterns = listOf(
+            "(",
+            "(".repeat(20_000) + ")".repeat(20_000),
+        )
+        patterns.forEachIndexed { i, pattern -> myFixture.addFileToProject(
+            "steps$i.js",
+            "${library}Given(/^a cat$pattern/, () => {});\n",
+        ) }
+        myFixture.addFileToProject(
+            "steps.js",
+            "${library}Given(/^a cat$/, () => {});\n",
+        )
+        val file = myFixture.configureByText(
+            "a.feature",
+            "Feature: f\n  Scenario: s\n    Given a cat\n",
+        )
+        assertEquals(
+            listOf("steps.js"),
+            targetsAt(file, file.text.indexOf("a cat")).map { it.containingFile.name },
+        )
     }
 
     @Test
     fun `placeholder in a comment is not linked`() {
         val file = myFixture.configureByText(
             "orders.feature",
-            outline.replaceFirst("    Given the payload", "    # uses <name>\n    Given the payload"),
+            outline.replaceFirst(
+                "    Given the payload",
+                "    # uses <name>\n    Given the payload",
+            ),
         )
         assertEmpty(
-            PsiTreeUtil.findChildrenOfType(file, FmtWord::class.java).filter { it.text.startsWith("#") }.flatMap { it.references.toList() },
+            PsiTreeUtil
+                .findChildrenOfType(file, FmtWord::class.java)
+                .filter { it.text.startsWith("#") }
+                .flatMap { it.references.toList() },
         )
     }
 
@@ -161,7 +216,10 @@ class GherkinTest : FmtTestCase() {
 
     @Test
     fun `placeholder in a step table`() {
-        check(TestFile("orders.feature", outline.replaceFirst("| <sku>", "| <<ref>sku>").replaceFirst("| name | sku", "| name | <def>sku")))
+        check(TestFile(
+            "orders.feature",
+            outline.replaceFirst("| <sku>", "| <<ref>sku>").replaceFirst("| name | sku", "| name | <def>sku"),
+        ))
     }
 
     @Test
@@ -171,7 +229,10 @@ class GherkinTest : FmtTestCase() {
                 "features/steps/pets.py",
                 "from behave import given\n\n@given('<def>I visit home/page')\ndef step_impl(context):\n    pass\n",
             ),
-            TestFile("features/pets.feature", pets.replaceFirst("I visit", "I <ref>visit")),
+            TestFile(
+                "features/pets.feature",
+                pets.replaceFirst("I visit", "I <ref>visit"),
+            ),
         )
     }
 
@@ -181,11 +242,15 @@ class GherkinTest : FmtTestCase() {
             TestFile(
                 "src/test/java/Steps.java",
                 (
-                    "import io.cucumber.java.fr.Etantdonnée;\nclass Steps {\n  @Etantdonnée(\"<def>une commande\")\n  public void "
+                    "import io.cucumber.java.fr.Etantdonnée;\nclass Steps {\n  @Etantdonnée(\"<def>une commande\")\n"
+                    + "  public void "
                     + "commande() {}\n}\n"
                 ),
             ),
-            TestFile("src/test/resources/commande.feature", commande.replaceFirst("une commande", "une <ref>commande")),
+            TestFile(
+                "src/test/resources/commande.feature",
+                commande.replaceFirst("une commande", "une <ref>commande"),
+            ),
         )
     }
 
@@ -194,9 +259,13 @@ class GherkinTest : FmtTestCase() {
         check(
             TestFile(
                 "src/test/java/Steps.java",
-                "import io.cucumber.java.fr.Sachantqu;\nclass Steps {\n  @Sachantqu(\"<def>il pleut\")\n  public void pluie() {}\n}\n",
+                "import io.cucumber.java.fr.Sachantqu;\nclass Steps {\n  @Sachantqu(\"<def>il pleut\")\n  public "
+                + "void pluie() {}\n}\n",
             ),
-            TestFile("src/test/resources/commande.feature", commande.replaceFirst("il pleut", "il <ref>pleut")),
+            TestFile(
+                "src/test/resources/commande.feature",
+                commande.replaceFirst("il pleut", "il <ref>pleut"),
+            ),
         )
     }
 
@@ -205,9 +274,13 @@ class GherkinTest : FmtTestCase() {
         check(
             TestFile(
                 "features/steps.js",
-                "const { defineStep } = require('@cucumber/cucumber');\ndefineStep('<def>le total est nul', function () {});\n",
+                "const { defineStep } = require('@cucumber/cucumber');\ndefineStep('<def>le total est nul', "
+                + "function () {});\n",
             ),
-            TestFile("features/commande.feature", commande.replaceFirst("total est", "<ref>total est")),
+            TestFile(
+                "features/commande.feature",
+                commande.replaceFirst("total est", "<ref>total est"),
+            ),
         )
     }
 

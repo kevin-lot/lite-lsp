@@ -17,7 +17,14 @@ object Csv : Format(
 ) {
     override val rules = emptyList<Rule>()
 
-    private val COLUMNS = listOf(Cat.COL0, Cat.COL1, Cat.COL2, Cat.COL3, Cat.COL4, Cat.COL5)
+    private val COLUMNS = listOf(
+        Cat.COL0,
+        Cat.COL1,
+        Cat.COL2,
+        Cat.COL3,
+        Cat.COL4,
+        Cat.COL5,
+    )
 
     override fun lexer(): FmtLexer {
         return object : FmtLexer(this) {
@@ -62,7 +69,9 @@ object Csv : Format(
                 super.reset(initialState)
             }
 
-            private fun isBlank(c: Char) = c != delimiter && (c == ' ' || c == '\t')
+            private fun isBlank(c: Char): Boolean {
+                return c != delimiter && (c == ' ' || c == '\t')
+            }
 
             /** To the closing quote: a doubled one (`""`) is a quote of the value. */
             private fun skipQuoted() {

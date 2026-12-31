@@ -13,13 +13,26 @@ class GradleManifestsTest : BasePlatformTestCase() {
     @Test
     fun `a Gradle project gives its source sets and build out`() {
         val manifest = myFixture
-            .addFileToProject("app/build.gradle.kts", "plugins { kotlin(\"jvm\") }\n")
+            .addFileToProject(
+                "app/build.gradle.kts",
+                "plugins { kotlin(\"jvm\") }\n",
+            )
             .virtualFile
-        listOf("src/main/kotlin/A.kt", "src/main/resources/a.txt", "src/test/kotlin/B.kt", "build/classes/x", ".gradle/y").forEach {
-            myFixture.addFileToProject("app/$it", "")
-        }
+        listOf(
+            "src/main/kotlin/A.kt",
+            "src/main/resources/a.txt",
+            "src/test/kotlin/B.kt",
+            "build/classes/x",
+            ".gradle/y",
+        ).forEach { myFixture.addFileToProject("app/$it", "") }
         assertEquals(
-            listOf("EXCLUDED .gradle", "EXCLUDED build", "RESOURCE src/main/resources", "SOURCE src/main/kotlin", "TEST src/test/kotlin"),
+            listOf(
+                "EXCLUDED .gradle",
+                "EXCLUDED build",
+                "RESOURCE src/main/resources",
+                "SOURCE src/main/kotlin",
+                "TEST src/test/kotlin",
+            ),
             GradleManifests().rootsBelow(manifest),
         )
     }
@@ -29,10 +42,15 @@ class GradleManifestsTest : BasePlatformTestCase() {
         val manifest = myFixture
             .addFileToProject("svc/pom.xml", "<project/>")
             .virtualFile
-        listOf("src/main/java/A.java", "src/test/java/B.java", "target/classes/A.class").forEach {
-            myFixture.addFileToProject("svc/$it", "")
-        }
-        myFixture.addFileToProject("svc/target/generated-sources/annotations/me/G.java", "package me;\nclass G {}")
+        listOf(
+            "src/main/java/A.java",
+            "src/test/java/B.java",
+            "target/classes/A.class",
+        ).forEach { myFixture.addFileToProject("svc/$it", "") }
+        myFixture.addFileToProject(
+            "svc/target/generated-sources/annotations/me/G.java",
+            "package me;\nclass G {}",
+        )
         assertEquals(
             listOf(
                 "EXCLUDED target/classes",
@@ -53,10 +71,17 @@ class GradleManifestsTest : BasePlatformTestCase() {
         val manifest = myFixture
             .addFileToProject("lib/build.gradle", script)
             .virtualFile
-        listOf("src/upstream/java/A.java", "gen/B.kt", "more/C.kt", "fixtures/D.java", "build/tmp/x").forEach {
-            myFixture.addFileToProject("lib/$it", "")
-        }
-        myFixture.addFileToProject("lib/build/generated/parser/me/lite/P.java", "package me.lite;\nclass P {}")
+        listOf(
+            "src/upstream/java/A.java",
+            "gen/B.kt",
+            "more/C.kt",
+            "fixtures/D.java",
+            "build/tmp/x",
+        ).forEach { myFixture.addFileToProject("lib/$it", "") }
+        myFixture.addFileToProject(
+            "lib/build/generated/parser/me/lite/P.java",
+            "package me.lite;\nclass P {}",
+        )
         assertEquals(
             listOf(
                 "EXCLUDED build/tmp",

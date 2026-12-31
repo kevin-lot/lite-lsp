@@ -12,7 +12,10 @@ class PyTokenType(
     PyLanguage,
 )
 
-/** The words `match`, `case`, `type` and `lazy` are names for the lexer. The parser makes them [SOFT_KEYWORD] where they are keywords. */
+/**
+ * The words `match`, `case`, `type` and `lazy` are names for the lexer. The parser makes them [SOFT_KEYWORD] where they
+ * are keywords.
+ */
 object PyTokens {
     val BAD_CHARACTER: IElementType = TokenType.BAD_CHARACTER
     val COMMENT = PyTokenType("COMMENT")
@@ -76,7 +79,11 @@ object PyTokens {
         .associateWith { PyTokenType(it.uppercase() + "_KEYWORD") }
 
     val OPERATORS: Map<String, PyTokenType> = (
-        "!= % %= & &= ( ) * ** **= *= + += , - -= -> . / // //= /= : := ; < << <<= <= <> = == > >= >> >>= @ @= [ ] ^ ^= ` { | |= } ~"
+        (
+            "!= % %= & &= ( ) * ** **= *= + += , - -= -> . / // //= /= : := ; < << <<= <= <> = == > >= >> >>= @ @= "
+            + "[ ] "
+            + "^ ^= ` { | |= } ~"
+        )
     )
         .split(' ')
         .associateWith(::PyTokenType)
@@ -97,7 +104,21 @@ object PyTokens {
     val STAR = op("*")
 
     /** What an assignment operator such as `+=` changes. */
-    val AUGMENTED = operators("%=", "&=", "**=", "*=", "+=", "-=", "//=", "/=", "<<=", ">>=", "@=", "^=", "|=")
+    val AUGMENTED = operators(
+        "%=",
+        "&=",
+        "**=",
+        "*=",
+        "+=",
+        "-=",
+        "//=",
+        "/=",
+        "<<=",
+        ">>=",
+        "@=",
+        "^=",
+        "|=",
+    )
 
     val CLOSERS = TokenSet.create(RBRACE, RBRACKET, RPAR)
     val COMMENTS = TokenSet.create(COMMENT)
@@ -110,13 +131,20 @@ object PyTokens {
         FSTRING_RBRACE,
         FSTRING_TEXT,
     )
-    val KEYWORD_SET: TokenSet = TokenSet.create(*KEYWORDS.values.toTypedArray(), SOFT_KEYWORD)
+    val KEYWORD_SET: TokenSet = TokenSet.create(
+        *KEYWORDS.values.toTypedArray(),
+        SOFT_KEYWORD,
+    )
     val OPENERS = TokenSet.create(LBRACE, LBRACKET, LPAR)
 
     /** The operators that have a color: not the brackets, nor the punctuation. */
     val OPERATOR_SET: TokenSet = TokenSet.andNot(
         TokenSet.create(*OPERATORS.values.toTypedArray()),
-        TokenSet.orSet(OPENERS, CLOSERS, TokenSet.create(COMMA, DOT, SEMICOLON, op("->"))),
+        TokenSet.orSet(
+            OPENERS,
+            CLOSERS,
+            TokenSet.create(COMMA, DOT, SEMICOLON, op("->")),
+        ),
     )
 
     /** These keywords never stand in an expression: one of them after an open bracket starts a new statement. */
@@ -143,9 +171,15 @@ object PyTokens {
     val TRIVIA = TokenSet.create(COMMENT, LINE_JOIN, WHITE_SPACE)
     val WHITESPACES = TokenSet.create(LINE_JOIN, WHITE_SPACE)
 
-    fun kw(word: String): PyTokenType = KEYWORDS.getValue(word)
+    fun kw(word: String): PyTokenType {
+        return KEYWORDS.getValue(word)
+    }
 
-    fun op(text: String): PyTokenType = OPERATORS.getValue(text)
+    fun op(text: String): PyTokenType {
+        return OPERATORS.getValue(text)
+    }
 
-    fun operators(vararg texts: String): TokenSet = TokenSet.create(*texts.map(::op).toTypedArray())
+    fun operators(vararg texts: String): TokenSet {
+        return TokenSet.create(*texts.map(::op).toTypedArray())
+    }
 }

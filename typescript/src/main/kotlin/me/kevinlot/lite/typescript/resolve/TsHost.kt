@@ -26,7 +26,10 @@ interface TsHostType {
     fun hostMembers(name: String): List<PsiElement>
 }
 
-/** A host of injected JavaScript (an Angular template): names no JavaScript scope declares are looked up there, before the globals. */
+/**
+ * A host of injected JavaScript (an Angular template): names no JavaScript scope declares are looked up there, before
+ * the globals.
+ */
 interface TsInjectionScope {
     companion object {
         val EP = ExtensionPointName.create<TsInjectionScope>("me.kevinlot.lite.tsInjectionScope")

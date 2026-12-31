@@ -29,20 +29,42 @@ object Toml : Format(
 
     override val rules = listOf(
         Rule(R.HASH, Cat.COMMENT),
-        Rule("""\[\[[^\]\n,]*]]$HEADER_END""", Cat.SECTION, flags = Pattern.MULTILINE, lineStart = true),
-        Rule("""\[[^\]\n,]*]$HEADER_END""", Cat.SECTION, flags = Pattern.MULTILINE, lineStart = true),
-        Rule(""""{3}[\s\S]*?(?:"{3}|\z)""", Cat.STRING),
-        Rule("""'{3}[\s\S]*?(?:'{3}|\z)""", Cat.STRING),
-        // Possessive: a key of 5 000 parts overflowed the stack. A part given back leaves a `.` before `=`: no match changes.
-        // At most 64 parts from the start of a run: a key that fails at each part and offset is quadratic.
-        Rule("""(?<![\w-])$KEY_PART(?:\s*\.\s*$KEY_PART){0,63}+(?=\s*=)""", Cat.KEY),
+        Rule(
+            """\[\[[^\]\n,]*]]$HEADER_END""",
+            Cat.SECTION,
+            flags = Pattern.MULTILINE,
+            lineStart = true,
+        ),
+        Rule(
+            """\[[^\]\n,]*]$HEADER_END""",
+            Cat.SECTION,
+            flags = Pattern.MULTILINE,
+            lineStart = true,
+        ),
+        Rule(
+            """"{3}[\s\S]*?(?:"{3}|\z)""",
+            Cat.STRING,
+        ),
+        Rule(
+            """'{3}[\s\S]*?(?:'{3}|\z)""",
+            Cat.STRING,
+        ),
+        // Possessive: a key of 5 000 parts overflowed the stack. A part given back leaves a `.` before `=`: no match
+        // changes. At most 64 parts from the start of a run: a key that fails at each part and offset is quadratic.
+        Rule(
+            """(?<![\w-])$KEY_PART(?:\s*\.\s*$KEY_PART){0,63}+(?=\s*=)""",
+            Cat.KEY,
+        ),
         Rule(R.DQ, Cat.STRING),
         Rule("""'[^'\n]*'?""", Cat.STRING),
         Rule(
             """\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?|\d{2}:\d{2}:\d{2}(?:\.\d+)?""",
             Cat.CONSTANT,
         ),
-        Rule("""\b(?:true|false|inf|nan)\b""", Cat.KEYWORD),
+        Rule(
+            """\b(?:true|false|inf|nan)\b""",
+            Cat.KEYWORD,
+        ),
         Rule(R.NUMBER, Cat.NUMBER),
     )
 
@@ -55,7 +77,10 @@ object Toml : Format(
         private val quotes = listOf("\"\"\"", "'''", "\"", "'")
 
         /** mise renders its templates (`{{arg(name="x")}}`) before the shell reads the script. */
-        override val substitutions = listOf(Substitution(Regex("""\{\{.*?}}"""), Scripts.PLACEHOLDER))
+        override val substitutions = listOf(Substitution(
+            Regex("""\{\{.*?}}"""),
+            Scripts.PLACEHOLDER,
+        ))
 
         override fun lines(
             word: FmtWord,
@@ -66,13 +91,19 @@ object Toml : Format(
             val start = word.textRange.startOffset
             // the key is on the same line, or a few lines above when the value is an item of an array
             if (!runKey.containsMatchIn(contents.subSequence((start - 400).coerceAtLeast(0), start))) return emptyList()
-            if (!inTask(file.name, contents.subSequence(0, start))) return emptyList()
+            if (!inTask(
+                file.name,
+                contents.subSequence(0, start),
+            )) return emptyList()
             val text = word.text
             val quote = quotes.firstOrNull { text.startsWith(it) && text.endsWith(it) && text.length >= 2 * it.length }
                 ?: return emptyList()
             // TOML drops a line break right after the opening quotes of a multi-line string
             val from = quote.length + (1.takeIf { quote.length == 3 && text.getOrNull(3) == '\n' } ?: 0)
-            return Scripts.lines(text.substring(0, text.length - quote.length), from = from)
+            return Scripts.lines(
+                text.substring(0, text.length - quote.length),
+                from = from,
+            )
         }
 
         /** A task sits under `[tasks…]`; a file of tasks (`tasks.toml`, `x.tasks.toml`) names each one by its table. */
