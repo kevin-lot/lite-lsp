@@ -361,6 +361,24 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `extension of a library imported by its name`() {
+        if (!attachStdlib()) return
+        java(
+            "import kotlin.io.path.exists\nfun f(p: java.nio.file.Path) = p.<ref>exists()",
+            "exists",
+        )
+    }
+
+    @Test
+    fun `extension of a library imported with another name`() {
+        if (!attachStdlib()) return
+        java(
+            "import kotlin.io.path.exists as there\nfun f(p: java.nio.file.Path) = p.<ref>there()",
+            "exists",
+        )
+    }
+
+    @Test
     fun `extension of a primitive array`() {
         if (!attachStdlib()) return
         val targets = resolve.targets(TestFile(
@@ -373,6 +391,20 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
                 val method = it as PsiMethod
                 "${method.name}(${method.parameterList.parameters.joinToString { p -> p.type.canonicalText }})"
             },
+        )
+    }
+
+    @Test
+    fun `extension of another file imported with another name`() {
+        check(
+            TestFile(
+                "src/a.kt",
+                "package a\nclass B\nfun B.<def>go() {}",
+            ),
+            TestFile(
+                "src/main.kt",
+                "import a.B\nimport a.go as run\nfun f(b: B) = b.<ref>run()",
+            ),
         )
     }
 

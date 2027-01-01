@@ -4,6 +4,7 @@ import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiPackage
 import com.intellij.psi.PsiTypeParameter
@@ -477,26 +478,38 @@ object KtResolver {
     ): List<PsiElement> {
         if (!ty.isKnown) return emptyList()
         val value = TypeHierarchy(ty)
-        val source = KtFiles
-            .topLevelNamed(place, name)
-            .filter { decl ->
-                val receiverRef = (decl as? KtFunction)?.receiverTypeReference
-                    ?: (decl as? KtProperty)?.receiverTypeReference
-                    ?: return@filter false
-                accepts(decl, call) && KtTypes.typeOf(receiverRef).fit(value).isCertain
-            }
+        val imported = (place.containingFile as? KtFile)
+            ?.let { file -> imports(file).named[name] }
+            .orEmpty()
+        // `import a.go as run`: the source has another name
+        val renamed = imported
+            .filter { it.name != name }
+            .flatMap { KtFiles.topLevelInPackage(place, it.owner, it.name) }
+        val source = (KtFiles.topLevelNamed(place, name) + renamed).filter { decl ->
+            val receiverRef = (decl as? KtFunction)?.receiverTypeReference
+                ?: (decl as? KtProperty)?.receiverTypeReference
+                ?: return@filter false
+            accepts(decl, call) && KtTypes.typeOf(receiverRef).fit(value).isCertain
+        }
         if (source.isNotEmpty() || !call) return source
+
         // Compiled stdlib/libraries: `CollectionsKt.map(Iterable, Function1)`.
-        val packages = KtJava.DEFAULT_PACKAGES + starImports(place)
-        return KtJava
-            .facadeFunctions(place, packages, name)
-            .filter { m ->
+        fun accepting(functions: List<PsiMember>): List<PsiElement> {
+            return functions.filter { m ->
                 val receiver = (m as? PsiMethod)?.let { KtJava.extensionReceiver(it) } ?: return@filter false
                 KtTypes
                     .parameterType(receiver.type, m)
                     .fit(value)
                     .isCertain
             }
+        }
+        return accepting(imported.flatMap { KtJava.facadeFunctions(place, listOf(it.owner), it.name) }).ifEmpty {
+            accepting(KtJava.facadeFunctions(
+                place,
+                KtJava.DEFAULT_PACKAGES + starImports(place),
+                name,
+            ))
+        }
     }
 
     private fun fileScope(
