@@ -1,7 +1,12 @@
 package me.kevinlot.lite.formats
 
+import com.intellij.testFramework.PsiTestUtil
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.checkRename
+import me.kevinlot.lite.core.psiOf
+import me.kevinlot.lite.core.targetsAt
+import me.kevinlot.lite.core.tempFile
+import me.kevinlot.lite.core.withFileAbove
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -218,6 +223,32 @@ class GithubActionsTest : FmtTestCase() {
             "echo \"|value=1.2.3\"",
             "steps.tag.outputs.^value }}",
         )
+    }
+
+    @Test
+    fun `uses leads to nothing above the open folder`() {
+        val workflow = "jobs:\n  say:\n    steps:\n      - uses: ./.github/actions/say\n"
+        myFixture.withFileAbove(
+            TestFile(".github/actions/say/action.yml", action),
+        ) { myFixture.withFileAbove(
+            TestFile(".github/workflows/ci.yml", workflow),
+        ) {
+            val above = myFixture
+                .tempFile("")
+                .parent
+            val file = above.findFileByRelativePath(".github/workflows/ci.yml") ?: error("no workflow")
+            val offset = workflow.indexOf("actions/say")
+            assertEquals(
+                1,
+                targetsAt(project.psiOf(file), offset).size,
+            )
+            PsiTestUtil.addContentRoot(module, file.parent)
+            try {
+                assertEmpty(targetsAt(project.psiOf(file), offset))
+            } finally {
+                PsiTestUtil.removeContentEntry(module, file.parent)
+            }
+        } }
     }
 
     @Test

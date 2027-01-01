@@ -53,6 +53,20 @@ class FoldersAboveTest : BasePlatformTestCase() {
         )
     }
 
+    @Test
+    fun `an excluded folder has the limit of the project`() {
+        val file = add("app/build/a.txt")
+        PsiTestUtil.addExcludedRoot(module, file.parent)
+        try {
+            assertEquals(
+                listOf("/src/app/build", "/src/app", "/src"),
+                paths(FoldersAbove.inProject(project, file)),
+            )
+        } finally {
+            PsiTestUtil.removeExcludedRoot(module, file.parent)
+        }
+    }
+
     /** The Gradle import makes a content root of each `src/main`, inside the one of its module. */
     @Test
     fun `an open folder inside another one is no limit`() {

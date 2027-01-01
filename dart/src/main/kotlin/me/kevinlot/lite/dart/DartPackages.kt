@@ -46,14 +46,17 @@ class DartPackages(
                 val config = folders.find(LinkPath(
                     ".dart_tool/package_config.json",
                 ))
-                val own = folders.mapNotNull { folder ->
-                    val name = folder
-                        .findChild("pubspec.yaml")
-                        ?.let(::nameIn)
-                    folder
-                        .findChild("lib")
-                        ?.let { lib -> name?.let { it to lib } }
-                }
+                // the last package of a name wins in the map: it must be the nearest one
+                val own = folders
+                    .reversed()
+                    .mapNotNull { folder ->
+                        val name = folder
+                            .findChild("pubspec.yaml")
+                            ?.let(::nameIn)
+                        folder
+                            .findChild("lib")
+                            ?.let { lib -> name?.let { it to lib } }
+                    }
                 // a package of the pub cache or the SDK has no configuration of its own, or one without the SDK: the
                 // project's last one fills in
                 val known = dir
