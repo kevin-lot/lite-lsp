@@ -58,7 +58,8 @@ object DartLocalizations {
             target,
         ) { it.elementType in DartResolver.CLASSES } }
         val names = owner
-            ?.let { listOf(DartType(it)) + DartTypes.supertypes(DartType(it)) }
+            ?.let { DartType.Cls(it) }
+            ?.let { listOf(it) + it.supertypes() }
             .orEmpty()
             .mapNotNull { it.name }
         val bundle = names

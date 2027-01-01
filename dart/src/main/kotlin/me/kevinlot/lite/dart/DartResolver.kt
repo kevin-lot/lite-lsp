@@ -23,6 +23,11 @@ data class DartMember(
  * its imports and of what they export. A member of `a.b` comes from the type of `a`, written or of its initializer.
  */
 object DartResolver {
+    private val BODIES = setOf(
+        E.GETTER_DECLARATION,
+        E.METHOD_DECLARATION,
+        E.SETTER_DECLARATION,
+    )
     private val GUARD = RecursionGuard()
     private val RESOLVED = Key.create<CachedValue<List<PsiElement>>>("lite.dart.resolved")
     private val RUNNING = ThreadLocal.withInitial { HashSet<PsiElement>() }
@@ -145,10 +150,13 @@ object DartResolver {
     }
 
     /** The class, mixin, enum or extension type around [place], as a type whose arguments are its own parameters. */
-    fun enclosingType(place: PsiElement): DartType? {
+    fun enclosingType(place: PsiElement): DartType.Cls? {
         return PsiTreeUtil
             .findFirstParent(place) { it.elementType in CLASSES }
-            ?.let { DartType(it) }
+            ?.let { type -> DartType.Cls(
+                type,
+                typeParameters(type).map { DartType.Param(it) },
+            ) }
     }
 
     /** The name an expression ends with: `c` of `a.b.c`. */
@@ -160,26 +168,24 @@ object DartResolver {
             ?.takeIf { it.isName }
     }
 
-    /**
-     * The members of [type] named [name], its own first, then those of its supertypes; each with the type declaring it.
-     */
+    /** The members of [type] named [name], those of the nearest type that has some; each with the type declaring it. */
     fun members(
         type: DartType,
         name: String,
-        seen: MutableSet<PsiElement> = HashSet(),
     ): List<DartMember> {
-        if (!seen.add(type.declaration)) return emptyList()
-        if (type.isRecord)
-            DartPatterns.recordField(type, name)?.let { return listOf(DartMember(it, type)) }
-        val own = declaredMembers(type.declaration).filter { it.text == name }
-        // a class may declare the setter alone and inherit the getter (`List.first`)
-        if (own.any { !it.declaration.isA(E.SETTER_DECLARATION) }) return own.map { DartMember(it, type) }
-        return (
-            own.map { DartMember(it, type) }
-            + DartTypes.supertypes(type).firstNotNullOfOrNull { parent ->
-                members(parent, name, seen).ifEmpty { null }
-            }.orEmpty()
-        )
+        return members(lineage(type), name)
+    }
+
+    /** The members named [name] of [receiver], a value of [type]. `super` does not have those of its own class. */
+    fun membersOf(
+        receiver: PsiElement,
+        type: DartType,
+        name: String,
+    ): List<DartMember> {
+        if (!receiver.isA(E.SUPER_EXPRESSION)) return members(type, name)
+        return enclosingType(receiver)
+            ?.let { members(lineage(it).drop(1), name) }
+            .orEmpty()
     }
 
     /** A name whose type needs the name itself (`var a = b; var b = a;`) resolves to nothing instead of looping. */
@@ -232,7 +238,7 @@ object DartResolver {
             return listOfNotNull(field)
         }
         constructorName(ref)?.let { type -> return members(type, name) }
-        val receiver = receiverOf(ref) ?: return lexical(ref, name, file).map { DartMember(it, null) }
+        val receiver = receiverOf(ref) ?: return lexical(ref, name, file)
         return memberOf(receiver, ref, name, file)
     }
 
@@ -274,7 +280,7 @@ object DartResolver {
     private fun extensions(
         file: DartFile,
         name: String,
-        type: DartType?,
+        type: DartType,
     ): List<DartMember> {
         val library = DartLibraries.library(file)
         val definingFile = library.first()
@@ -288,11 +294,12 @@ object DartResolver {
             .flatMap { extension -> declaredMembers(extension).filter { it.text == name }.map { it to extension } }
         val applied = found.mapNotNull { (member, extension) ->
             type
+                .takeIf { it.isKnown }
                 ?.let { DartTypes.applied(extension, it) }
                 ?.let { member to it }
         }
         val specific = applied.filter { (_, own) ->
-            applied.none { (_, other) -> DartTypes.isMoreSpecific(other.declaration, own.declaration) }
+            applied.none { (_, other) -> DartTypes.isMoreSpecific(other.decl, own.decl) }
         }
         return specific
             .map { (member, own) -> DartMember(member, own) }
@@ -309,15 +316,22 @@ object DartResolver {
     ): List<DartMember> {
         val owner = enclosingType(ref) ?: return emptyList()
         if (ref.parent.child(T.kw("this")) != null) return members(owner, name)
-        val parents = DartTypes.supertypes(owner)
-        val inherited = parents
-            .mapNotNull { constructor(it.declaration, null) }
-            .flatMap(DartCalls::parameters)
+        val inherited = owner
+            .superclass
+            ?.declaration
+            ?.let { constructor(it, null) }
+            ?.let(DartCalls::parameters)
+            .orEmpty()
             .filter { it.text == name }
             .map(::parameterTarget)
         return inherited
             .map { DartMember(it, null) }
-            .ifEmpty { parents.flatMap { members(it, name) } }
+            .ifEmpty { members(lineage(owner).drop(1), name) }
+    }
+
+    private fun hasCode(member: DartMember): Boolean {
+        val declaration = member.element.parent
+        return declaration.elementType !in BODIES || declaration.child(E.FUNCTION_BODY) != null
     }
 
     /** [ref] is the name called by `A()`, `p.A()`, `new A()` or `const A()`. */
@@ -352,45 +366,43 @@ object DartResolver {
         ref: DartRef,
         name: String,
         file: DartFile,
-    ): List<PsiElement> {
-        val at = ref.textRange.startOffset
+    ): List<DartMember> {
         for (scope in generateSequence(ref.parent) { it.parent }.takeWhile { it !is DartFile }) {
-            val found = when (scope.elementType) {
-                E.BLOCK -> statements(scope, name, at)
-                E.FOR_ELEMENT,
-                E.FOR_STATEMENT -> loopVariables(scope, name)
-                E.ON_PART -> scope
-                    .child(E.CATCH_PART)
-                    ?.childrenOf(E.COMPONENT_NAME)
-                    .orEmpty()
-                    .filter { it.text == name }
-                in PATTERN_OWNERS -> patternVariables(scope, name)
-                in FUNCTIONS ->
-                    (
-                        DartCalls.parameters(scope).filter { it.text == name }.map(::parameterTarget)
-                        + typeParameters(scope, name)
-                    )
-                E.EXTENSION_DECLARATION -> {
-                    val members = declaredMembers(scope).filter { it.text == name && !isSupertype(scope, ref) }
-                    members.ifEmpty { onType(scope, ref, name) } + typeParameters(scope, name)
-                }
-                in CLASSES -> {
-                    val own = typeParameters(scope, name)
-                    if (own.isNotEmpty() || isSupertype(scope, ref)) {
-                        own
-                    } else {
-                        members(DartType(scope), name).map { it.element }
-                    }
-                }
-                E.FUNCTION_TYPE_ALIAS -> typeParameters(scope, name)
-                else -> emptyList()
-            }.filter { it != ref }
-            if (found.isNotEmpty()) return found
+            val names = scopeNames(scope, ref, name).filter { it != ref }
+            if (names.isNotEmpty()) return names.map { DartMember(it, null) }
+            val members = scopeMembers(scope, ref, name)
+            if (members.isNotEmpty()) return members
         }
         return DartLibraries
             .declared(file, name)
             .ifEmpty { DartLibraries.prefixes(file, name) }
             .ifEmpty { DartLibraries.imported(file, name) }
+            .map { DartMember(it, null) }
+    }
+
+    /**
+     * [type], then all its supertypes, in the order where Dart looks for a member: the ones that give code, then the
+     * interfaces. Each branch ends with `Object`, so it comes after all of them.
+     */
+    private fun lineage(type: DartType): Sequence<DartType> {
+        return sequence {
+            val seen = HashSet<Any>()
+            val next = ArrayDeque(listOf(type))
+            val interfaces = ArrayDeque<DartType>()
+            var root: DartType? = null
+            while (true) {
+                val each = next.removeFirstOrNull() ?: interfaces.removeFirstOrNull() ?: break
+                if (!seen.add(each.declaration ?: each)) continue
+                if (each.name == "Object") {
+                    root = each
+                    continue
+                }
+                yield(each)
+                next.addAll(0, each.parents())
+                interfaces += each.interfaces()
+            }
+            root?.let { yield(it) }
+        }
     }
 
     private fun loopVariables(
@@ -418,10 +430,30 @@ object DartResolver {
             ?.firstOrNull { it.parent.isA(E.IMPORT_STATEMENT) }
         if (prefix != null) return DartLibraries.imported(file, name, prefix.text).map { DartMember(it, null) }
         val type = DartTypes.of(receiver)
-        return type
-            ?.let { members(it, name) }
-            .orEmpty()
-            .ifEmpty { extensions(file, name, type) }
+        return membersOf(receiver, type, name).ifEmpty { extensions(file, name, type) }
+    }
+
+    /**
+     * A class may declare the setter alone and inherit the getter (`List.first`): the search goes on to the getter. A
+     * mixin may declare what it needs from the class: the search goes on to the code.
+     */
+    private fun members(
+        types: Sequence<DartType>,
+        name: String,
+    ): List<DartMember> {
+        val found = mutableListOf<DartMember>()
+        val needed = mutableListOf<DartMember>()
+        for ((index, type) in types.withIndex()) {
+            val own = ownMembers(type, name).map { DartMember(it, type) }
+            if (index > 0 && own.isNotEmpty() && type.declaration.isA(E.MIXIN_DECLARATION) && own.none(::hasCode)) {
+                needed += own
+                continue
+            }
+            found += own
+            if (own.any { !it.element.parent.isA(E.SETTER_DECLARATION) }) break
+        }
+        if (found.any(::hasCode)) return found
+        return needed.ifEmpty { found }
     }
 
     /** The parameters of what the argument list around [argument] calls. */
@@ -436,17 +468,20 @@ object DartResolver {
             .orEmpty()
     }
 
-    private fun onType(
-        extension: PsiElement,
-        ref: DartRef,
+    private fun ownMembers(
+        type: DartType,
         name: String,
     ): List<PsiElement> {
-        if (isSupertype(extension, ref)) return emptyList()
-        val onType = extension.child(E.TYPE)
-        return DartTypes
-            .resolve(onType, emptyMap())
-            ?.let { members(it, name).map { member -> member.element } }
-            .orEmpty()
+        return when (type) {
+            is DartType.Cls -> declaredMembers(type.decl).filter { it.text == name }
+            is DartType.Function,
+            is DartType.Param,
+            DartType.Unknown -> emptyList()
+            is DartType.Record -> {
+                val field = DartPatterns.recordField(type, name)
+                listOfNotNull(field)
+            }
+        }
     }
 
     /** `this.x` as a parameter is the field `x`. */
@@ -483,6 +518,50 @@ object DartResolver {
             .takeIf { it.isA(E.CASCADE_REFERENCE_EXPRESSION) && cascaded }
             ?.parent
             ?.firstChild
+    }
+
+    /** The members that [ref] reads without `this`, in the class or the extension [scope]. */
+    private fun scopeMembers(
+        scope: PsiElement,
+        ref: DartRef,
+        name: String,
+    ): List<DartMember> {
+        val isExtension = scope.isA(E.EXTENSION_DECLARATION)
+        if (!isExtension && scope.elementType !in CLASSES || isSupertype(scope, ref)) return emptyList()
+        if (!isExtension) return enclosingType(scope)?.let { members(it, name) }.orEmpty()
+        val extended = DartTypes.resolve(scope.child(E.TYPE))
+        return declaredMembers(scope)
+            .filter { it.text == name }
+            .map { DartMember(it, null) }
+            .ifEmpty { members(extended, name) }
+    }
+
+    /** What [scope] declares under [name], its members apart. */
+    private fun scopeNames(
+        scope: PsiElement,
+        ref: DartRef,
+        name: String,
+    ): List<PsiElement> {
+        return when (scope.elementType) {
+            E.BLOCK -> statements(scope, name, ref.textRange.startOffset)
+            E.FOR_ELEMENT,
+            E.FOR_STATEMENT -> loopVariables(scope, name)
+            E.ON_PART -> scope
+                .child(E.CATCH_PART)
+                ?.childrenOf(E.COMPONENT_NAME)
+                .orEmpty()
+                .filter { it.text == name }
+            in PATTERN_OWNERS -> patternVariables(scope, name)
+            in FUNCTIONS ->
+                (
+                    DartCalls.parameters(scope).filter { it.text == name }.map(::parameterTarget)
+                    + typeParameters(scope, name)
+                )
+            E.EXTENSION_DECLARATION,
+            E.FUNCTION_TYPE_ALIAS,
+            in CLASSES -> typeParameters(scope, name)
+            else -> emptyList()
+        }
     }
 
     /** The names a `show` / `hide` lists are those of the library the directive names. */
