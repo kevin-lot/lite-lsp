@@ -13,6 +13,7 @@ import com.intellij.psi.impl.FakePsiElement
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.tree.IElementType
+import me.kevinlot.lite.core.FoldersAbove
 import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.core.QualifiedName
@@ -299,12 +300,13 @@ internal object LogLinks : Linker() {
         val relative = written.removePrefix("./")
         if (written.startsWith("/"))
             LocalFileSystem.getInstance().findFileByPath(written)?.let { return listOf(it) }
-        val above = generateSequence(
-            file.originalFile.virtualFile?.parent,
-        ) { it.parent }
         if (pkg.isRoot && !written.startsWith("/")) {
-            above
-                .firstNotNullOfOrNull { it.findFileByRelativePath(relative) }
+            FoldersAbove
+                .inProject(
+                    file.project,
+                    file.originalFile.virtualFile,
+                )
+                .find(LinkPath(relative))
                 ?.let { return listOf(it) }
         }
         if (DumbService.isDumb(file.project)) return emptyList()

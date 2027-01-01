@@ -10,7 +10,6 @@ import com.intellij.openapi.fileTypes.LanguageFileType
 import com.intellij.openapi.fileTypes.UnknownFileType
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.VirtualFile
@@ -42,6 +41,7 @@ import me.kevinlot.lite.core.LiteText
 import me.kevinlot.lite.core.LiteWordSearcher
 import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.incorrectOperation
+import me.kevinlot.lite.core.innermostContentRoot
 import me.kevinlot.lite.core.renameLeaf
 import me.kevinlot.lite.core.renamePath
 import me.kevinlot.lite.markdown.MdElementTypes as E
@@ -765,9 +765,7 @@ object Md {
                     .fileSystem
                     .findFileByPath(home + written.substring(1))
             }
-            written.startsWith("/") -> ProjectFileIndex
-                .getInstance(project)
-                .getContentRootForFile(from)
+            written.startsWith("/") -> innermostContentRoot(project, from)
                 ?.findFileByRelativePath(relative)
             else -> from.parent?.findFileByRelativePath(relative)
         }

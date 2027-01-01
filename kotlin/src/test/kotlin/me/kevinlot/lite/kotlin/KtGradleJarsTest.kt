@@ -235,6 +235,16 @@ class KtGradleJarsTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `a subproject far below the catalog has its libraries`() {
+        cache("a")
+        catalog("a = { module = \"org.x:a\", version.ref = \"one\" }")
+        assertEquals(
+            listOf("a-1.jar"),
+            jars("a/b/c/d/e/f/g/h/build.gradle.kts"),
+        )
+    }
+
+    @Test
     fun `a subproject has the libraries of the nearest catalog above it`() {
         cache("a")
         cache("b")

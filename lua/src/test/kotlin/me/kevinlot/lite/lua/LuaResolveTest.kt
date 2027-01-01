@@ -4,6 +4,7 @@ import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.withExcluded
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -92,6 +93,24 @@ class LuaResolveTest : LuaTestCase() {
     @Test
     fun `field of a local of unknown value`() {
         one("local obj = unknown()\nobj.<def>x = 1\nprint(obj.<ref>x)")
+    }
+
+    @Test
+    fun `field of a module required from an excluded folder`() {
+        myFixture.withExcluded(
+            "build",
+        ) {
+            check(
+                TestFile(
+                    "src/util.lua",
+                    "local M = {}\nfunction M.<def>trim(s) return s end\nreturn M",
+                ),
+                TestFile(
+                    "build/main.lua",
+                    "local util = require('util')\nutil.<ref>trim(' x ')",
+                ),
+            )
+        }
     }
 
     @Test

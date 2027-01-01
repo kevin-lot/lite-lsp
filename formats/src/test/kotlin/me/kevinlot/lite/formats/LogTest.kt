@@ -1,6 +1,7 @@
 package me.kevinlot.lite.formats
 
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.withFileAbove
 import me.kevinlot.lite.formats.data.Log
 import me.kevinlot.lite.formats.data.LogTarget
 import org.junit.Test
@@ -37,6 +38,13 @@ class LogTest : FmtTestCase() {
             "ERROR " + "a/".repeat(5_000) + "x.kt:1\n",
         )
         assertEquals(1, Fmt.links(file).refs.size)
+    }
+
+    @Test
+    fun `a relative path never leads above the project`() {
+        myFixture.withFileAbove(
+            TestFile("etc/app.conf", "port=1\n"),
+        ) { assertEmpty(targets("ERROR <ref>etc/app.conf:1\n")) }
     }
 
     @Test

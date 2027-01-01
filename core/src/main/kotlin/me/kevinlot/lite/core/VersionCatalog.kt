@@ -26,11 +26,8 @@ class VersionCatalog(
     companion object {
         const val FILE_NAME = "libs.versions.toml"
 
-        /** The folders, from the one of a build script up, where its catalog can be. */
-        const val MAX_LEVELS = 6
-
         /** The catalog from the root folder of its build. */
-        const val PATH = "gradle/$FILE_NAME"
+        val PATH = LinkPath("gradle/$FILE_NAME")
     }
 
     private val lines = TomlReader(text)

@@ -3,6 +3,7 @@ package me.kevinlot.lite.formats
 import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.checkRename
+import me.kevinlot.lite.core.withFileAbove
 import me.kevinlot.lite.formats.config.Yaml
 import me.kevinlot.lite.formats.infra.Serverless
 import org.junit.Test
@@ -90,6 +91,20 @@ class ServerlessTest : FmtTestCase() {
     )
 
     @Test
+    fun `a file far below its service reads it`() {
+        layout(
+            TestFile(
+                "serverless.yml",
+                split.getValue("middleware/serverless.yml").replace("  stage: dev", "  <def>stage: dev"),
+            ),
+            TestFile(
+                "a/b/c/d/e/f/g/h/worker.yml",
+                "worker:\n  name: w-$d{self:custom.<ref>stage}\n",
+            ),
+        )
+    }
+
+    @Test
     fun `a list of included files is indexed`() {
         layout(
             TestFile(
@@ -136,6 +151,21 @@ class ServerlessTest : FmtTestCase() {
                 + "BucketName: !Sub \"data-$d{<ref>Env}\"\n"
             ),
         ))
+    }
+
+    @Test
+    fun `a service above the project is not read`() {
+        myFixture.withFileAbove(
+            TestFile(
+                "serverless.yml",
+                split.getValue("middleware/serverless.yml"),
+            ),
+        ) {
+            resolve.none(TestFile(
+                "deploy/functions/worker.yml",
+                "worker:\n  name: w-$d{self:custom.<ref>stage}\n",
+            ))
+        }
     }
 
     @Test

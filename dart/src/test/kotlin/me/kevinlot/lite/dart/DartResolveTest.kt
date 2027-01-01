@@ -1459,6 +1459,38 @@ class DartResolveTest : DartTestCase() {
     }
 
     @Test
+    fun `package import far below the package`() {
+        check(
+            TestFile("pubspec.yaml", "name: app\n"),
+            TestFile("lib/shape.dart", "class <def>Shape {}"),
+            TestFile(
+                "test/a/b/c/d/e/f/g/h/i/j/k/l/m/shape_test.dart",
+                "import 'package:app/shape.dart';\nvoid f(<ref>Shape s) {}",
+            ),
+        )
+    }
+
+    @Test
+    fun `package import in a copy of the package`() {
+        check(
+            TestFile("app/pubspec.yaml", "name: app\n"),
+            TestFile("app/lib/shape.dart", "class Shape {}"),
+            TestFile(
+                "app/copies/one/pubspec.yaml",
+                "name: app\n",
+            ),
+            TestFile(
+                "app/copies/one/lib/shape.dart",
+                "class <def>Shape {}",
+            ),
+            TestFile(
+                "app/copies/one/test/shape_test.dart",
+                "import 'package:app/shape.dart';\nvoid f(<ref>Shape s) {}",
+            ),
+        )
+    }
+
+    @Test
     fun `package import of a dependency`() {
         check(
             TestFile(

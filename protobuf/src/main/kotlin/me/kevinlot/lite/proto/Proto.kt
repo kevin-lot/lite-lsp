@@ -4,7 +4,6 @@ import com.intellij.extapi.psi.ASTWrapperPsiElement
 import com.intellij.icons.AllIcons
 import com.intellij.lang.ASTNode
 import com.intellij.lang.Language
-import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.VfsUtil
@@ -25,6 +24,7 @@ import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
 import javax.swing.Icon
+import me.kevinlot.lite.core.FoldersAbove
 import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.LiteFile
 import me.kevinlot.lite.core.LiteFileType
@@ -279,17 +279,10 @@ object PbResolver {
     ): PsiFile? {
         val vf = from.originalFile.virtualFile ?: return null
         val psiManager = PsiManager.getInstance(from.project)
-        val root = ProjectFileIndex
-            .getInstance(from.project)
-            .getContentRootForFile(vf)
-        var dir = vf.parent
-        while (dir != null) {
-            dir
-                .findFileByRelativePath(path.value)
-                ?.let { return psiManager.findFile(it) }
-            if (dir == root) break
-            dir = dir.parent
-        }
+        FoldersAbove
+            .inProject(from.project, vf)
+            .find(path)
+            ?.let { return psiManager.findFile(it) }
         // well-known types bundled with the plugin (google/protobuf/timestamp.proto…)
         return PbResolver::class
             .java

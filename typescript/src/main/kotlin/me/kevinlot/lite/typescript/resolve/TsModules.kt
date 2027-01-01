@@ -39,16 +39,11 @@ object TsConfigs {
         project: Project,
         file: VirtualFile,
     ): TsConfig? {
-        val root = TsEnvironments
+        val config = TsEnvironments
             .getInstance(project)
-            .projectRoot(file)
-        var dir = file.parent
-        while (dir != null) {
-            (dir.findChild("tsconfig.json") ?: dir.findChild("jsconfig.json"))?.let { return parse(it) }
-            if (root == null || dir.path == root.value) return null
-            dir = dir.parent
-        }
-        return null
+            .foldersOf(file)
+            .firstNotNullOfOrNull { it.findChild("tsconfig.json") ?: it.findChild("jsconfig.json") }
+        return config?.let(::parse)
     }
 
     private fun parse(config: VirtualFile): TsConfig? {
@@ -247,29 +242,26 @@ object TsModules {
             .removePrefix(name.value)
             .removePrefix("/")
         val file = from.originalFile.virtualFile ?: return null
-        val root = TsEnvironments
+        val folders = TsEnvironments
             .getInstance(from.project)
-            .projectRoot(file)
+            .foldersOf(file, dir)
         val typesPackage = name
             .value
             .removePrefix("@")
             .replace("/", "__")
         val typesName = NpmPackageName("@types/$typesPackage")
-        var d: VirtualFile? = dir
-        while (d != null) {
+        for (folder in folders) {
             // typings first: the package's own, else its @types package, else its JavaScript
-            val js = d
+            val js = folder
                 .findFileByRelativePath("node_modules/$name")
                 ?.takeIf { it.isDirectory }
                 ?.let { packageFile(it, sub) }
             if (js != null && isDeclaration(js)) return js
-            d
+            folder
                 .findFileByRelativePath("node_modules/$typesName")
                 ?.takeIf { it.isDirectory }
                 ?.let { pkg -> packageFile(pkg, sub)?.let { return it } }
             if (js != null) return js
-            if (root == null || d.path == root.value) break
-            d = d.parent
         }
         return null
     }

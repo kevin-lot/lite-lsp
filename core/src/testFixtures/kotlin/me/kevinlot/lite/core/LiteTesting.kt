@@ -1,9 +1,11 @@
 package me.kevinlot.lite.core
 
 import com.intellij.lexer.Lexer
+import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.fileTypes.SyntaxHighlighter
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
+import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
@@ -17,7 +19,9 @@ import com.intellij.psi.search.searches.DefinitionsScopedSearch
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
+import java.io.IOException
 import java.lang.reflect.Method
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -112,6 +116,44 @@ fun CodeInsightTestFixture.tempFile(path: String): VirtualFile {
 /** The code of the file at [path] in the project of the test. */
 fun CodeInsightTestFixture.tempPsi(path: String): PsiFile {
     return project.psiOf(tempFile(path))
+}
+
+/** Runs [check] with [folder] of the project excluded from the IDE, as a build output is. */
+fun CodeInsightTestFixture.withExcluded(
+    folder: String,
+    check: () -> Unit,
+) {
+    val excluded = tempDirFixture.findOrCreateDir(folder)
+    PsiTestUtil.addExcludedRoot(module, excluded)
+    try {
+        check()
+    } finally {
+        PsiTestUtil.removeExcludedRoot(module, excluded)
+    }
+}
+
+/** Runs [check] with [file] on the disk, in the folder above the project of the test. */
+fun CodeInsightTestFixture.withFileAbove(
+    file: TestFile,
+    check: () -> Unit,
+) {
+    val above = tempFile("").parent ?: error("no folder above the project")
+    val path = LinkPath(file.path)
+    WriteAction.runAndWait<IOException> {
+        VfsUtil
+            .createDirectoryIfMissing(above, path.folder)
+            .createChildData(this, path.name)
+            .setBinaryContent(file.text.toByteArray())
+    }
+    try {
+        check()
+    } finally {
+        WriteAction.runAndWait<IOException> {
+            above
+                .findChild(path.value.substringBefore('/'))
+                ?.delete(this)
+        }
+    }
 }
 
 /** The code of [file]. */

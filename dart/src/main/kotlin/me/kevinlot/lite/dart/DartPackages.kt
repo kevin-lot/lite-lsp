@@ -14,6 +14,7 @@ import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import java.io.File
 import me.kevinlot.lite.core.FilePath
+import me.kevinlot.lite.core.FoldersAbove
 import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteText
@@ -41,18 +42,21 @@ class DartPackages(
                 dir,
                 PACKAGES,
             ) {
-                val folders = generateSequence(dir.virtualFile) { it.parent }
-                    .take(12)
-                    .toList()
-                val config = folders.firstNotNullOfOrNull { it.findFileByRelativePath(".dart_tool/package_config.json") }
-                val own = folders.mapNotNull { folder ->
-                    val name = folder
-                        .findChild("pubspec.yaml")
-                        ?.let(::nameIn)
-                    folder
-                        .findChild("lib")
-                        ?.let { lib -> name?.let { it to lib } }
-                }
+                val folders = FoldersAbove.all(dir.virtualFile)
+                val config = folders.find(LinkPath(
+                    ".dart_tool/package_config.json",
+                ))
+                // the last package of a name wins in the map: it must be the nearest one
+                val own = folders
+                    .reversed()
+                    .mapNotNull { folder ->
+                        val name = folder
+                            .findChild("pubspec.yaml")
+                            ?.let(::nameIn)
+                        folder
+                            .findChild("lib")
+                            ?.let { lib -> name?.let { it to lib } }
+                    }
                 // a package of the pub cache or the SDK has no configuration of its own, or one without the SDK: the
                 // project's last one fills in
                 val known = dir

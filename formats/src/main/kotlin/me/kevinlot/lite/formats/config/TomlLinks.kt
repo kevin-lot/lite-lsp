@@ -4,6 +4,7 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import me.kevinlot.lite.core.CatalogName
+import me.kevinlot.lite.core.FoldersAbove
 import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.TomlEntry
 import me.kevinlot.lite.core.TomlKey
@@ -47,10 +48,9 @@ internal object TomlLinks : Linker() {
     override fun scope(file: PsiFile): List<PsiFile> {
         if (file.name != "Cargo.toml") return listOf(file)
         val manager = PsiManager.getInstance(file.project)
-        val root = generateSequence(
-            file.originalFile.virtualFile?.parent?.parent,
-        ) { it.parent }
-            .take(8)
+        val root = FoldersAbove
+            .all(file.originalFile.virtualFile?.parent?.parent)
+            .asSequence()
             .mapNotNull { it.findChild("Cargo.toml")?.let(manager::findFile) }
             .firstOrNull { WORKSPACE.containsMatchIn(it.text) }
         return listOfNotNull(file, root)

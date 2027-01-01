@@ -1,7 +1,6 @@
 package me.kevinlot.lite.qml.resolve
 
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtilCore
@@ -11,11 +10,13 @@ import com.intellij.psi.PsiManager
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import me.kevinlot.lite.core.FilePath
+import me.kevinlot.lite.core.FoldersAbove
 import me.kevinlot.lite.core.LibraryOracle
 import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.ModificationStamp
 import me.kevinlot.lite.core.Outcome
+import me.kevinlot.lite.core.innermostContentRoot
 import me.kevinlot.lite.qml.QmlFile
 import me.kevinlot.lite.qml.psi.QmlModuleUri
 import me.kevinlot.lite.qml.psi.QmlObject
@@ -137,9 +138,7 @@ object QmlEnvironment {
             val dir = root.findFileByRelativePath(path)
             return listOfNotNull(dir)
         }
-        val content = ProjectFileIndex
-            .getInstance(project)
-            .getContentRootForFile(from)
+        val content = innermostContentRoot(project, from)
         return (importPaths + listOfNotNull(content)).mapNotNull {
             it
                 .findFileByRelativePath(rel)
@@ -147,21 +146,14 @@ object QmlEnvironment {
         }
     }
 
-    /** The folder holding `shell.qml` above [from], bounded by its content root. */
+    /** The folder holding `shell.qml` above [from], in the open folder. */
     fun quickshellRoot(
         from: VirtualFile,
         project: Project,
     ): VirtualFile? {
-        val bound = ProjectFileIndex
-            .getInstance(project)
-            .getContentRootForFile(from)
-        var dir: VirtualFile? = if (from.isDirectory) from else from.parent
-        while (dir != null) {
-            if (dir.findChild("shell.qml") != null) return dir
-            if (dir == bound) return null
-            dir = dir.parent
-        }
-        return null
+        return FoldersAbove
+            .inProject(project, from)
+            .holding(listOf("shell.qml"))
     }
 
     private fun typeInfoFile(

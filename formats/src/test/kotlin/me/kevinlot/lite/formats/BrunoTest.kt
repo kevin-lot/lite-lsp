@@ -30,6 +30,21 @@ class BrunoTest : FmtTestCase() {
         .trimIndent() + "\n"
 
     @Test
+    fun `a request far below its collection`() {
+        check(
+            TestFile("api/.env", "<def>API_KEY=secret\n"),
+            TestFile("api/bruno.json", "{}"),
+            TestFile(
+                "api/a/b/c/d/e/f/g/h/i/list.bru",
+                request.replaceFirst(
+                    "process.env.API_KEY",
+                    "process.env.<ref>API_KEY",
+                ),
+            ),
+        )
+    }
+
+    @Test
     fun `a setter bruno does not have declares nothing`() {
         assertEmpty(targets(
             script("setGlobalVar"),

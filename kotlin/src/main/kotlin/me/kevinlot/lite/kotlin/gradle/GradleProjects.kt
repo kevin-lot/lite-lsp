@@ -131,8 +131,7 @@ class GradleProjects(
         /** The version catalog of the build of [script]. */
         private fun catalogOf(script: File): File? {
             return generateSequence(script.parentFile) { it.parentFile }
-                .take(VersionCatalog.MAX_LEVELS)
-                .map { File(it, VersionCatalog.PATH) }
+                .map { File(it, VersionCatalog.PATH.value) }
                 .firstOrNull { it.isFile }
         }
 

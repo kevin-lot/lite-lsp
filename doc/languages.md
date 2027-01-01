@@ -537,7 +537,7 @@ a Markdown file are drawn in the [Markdown preview](#markdown).
 - **Click**: protoc's rules: names are package-qualified (`acme.common.Id`, `common.Id` from a sibling package, absolute
   `.acme.common.Id`), searched from the innermost scope outwards (nested `Outer.Inner`), across the files reached
   through `import` / `import public`. Covers fields, `map<K, V>`, `rpc` request/response, `extend` and custom option
-  `(acme.secret)` names, package segments; `import "x.proto"` → file (folders up to the content root).
+  `(acme.secret)` names, package segments; `import "x.proto"` → file (folders up to the open one).
 - **Dependencies**: Google's well-known types (`google/protobuf/*.proto`) are bundled.
 
 ### Bruno
@@ -547,7 +547,8 @@ a Markdown file are drawn in the [Markdown preview](#markdown).
 - **Colors**: blocks (`meta`, `get`, `headers`, `vars:pre-request`…), keys, `{{variables}}`, strings, numbers.
 - **Click**: `{{name}}` → the variable of that name in a `vars` block, a `vars:secret` list or a
   `bru.setVar("name", …)`: the request itself, the `folder.bru` and `collection.bru` above it, then every file of the
-  collection's `environments` folder (several environments: several targets).
+  collection's `environments` folder (several environments: several targets). The collection must be in the folder that
+  is open in the IDE.
 - **Rename**: a variable with its uses across the collection; the same variable declared in another environment is not
   renamed with it.
 - Also: `bru.setVar`, `bru.setEnvVar`, `bru.setGlobalEnvVar` and `bru.setCollectionVar` declare; `@name` in a `vars`
@@ -733,8 +734,8 @@ An XML file whose root is `<idea-plugin>` (`plugin.xml` and the files it include
   `error:`), from the console colors of the IDE. The lines of a stack trace keep the level of their event.
 - **Click**: JVM frames (`at com.foo.Bar.run(Bar.kt:42)`, the package choosing among files of that name), Python frames
   (`File "app.py", line 3`), and any `path:line`, `path:line:col` or `path(line,col)` (Rust, Node, compilers) → that
-  line. A path is tried as written, from the folders above the log, then against the files of the project of that name:
-  a log written on another machine still leads home.
+  line. A path is tried as written, from the folders above the log up to the open one, then against the files of the
+  project of that name: a log written on another machine still leads home.
 - **Limits**: no filters, no folding of events, no custom formats.
 
 ### Serverless and CloudFormation
@@ -746,7 +747,8 @@ In any YAML file that uses their forms.
   path holding a variable (`env.${self:custom.stage}.yml` stands for every `env.*.yml`, one target per file).
   `${file(./x.yml)}` → the file, `${file(./x.yml):a.b}` → its keys; `${param:x}` → the parameter of each stage.
 - **The service file** of an included file is the `serverless.yml` above it, or in a folder beside one of its parents
-  (`middleware/serverless.yml` including `deploy/serverless/…`): `self:` is read there.
+  (`middleware/serverless.yml` including `deploy/serverless/…`): `self:` is read there. The search stops at the folder
+  that is open in the IDE.
 - **CloudFormation**: `!Ref X` and `Ref: X` → the resource or the parameter; `!GetAtt X.Arn`, `Fn::GetAtt`,
   `DependsOn` → the resource; `${X}` and `${X.Attr}` in a `!Sub` → the resource or the parameter; `Condition: X` and
   `!If [X, …]` → the condition; `!FindInMap [X, …]` → the mapping. Looked up in the file, in the service and in the

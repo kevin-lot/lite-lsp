@@ -5,6 +5,8 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
+import me.kevinlot.lite.core.FoldersAbove
+import me.kevinlot.lite.core.ProjectRoot
 import me.kevinlot.lite.core.TextSpan
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
@@ -31,8 +33,6 @@ object Bruno : Format(
     "Bruno",
     "bru",
 ) {
-    private const val MAX_DEPTH = 8
-
     private const val PROCESS_ENV = "process.env."
     private const val QUOTED_KEY = """"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+""""
 
@@ -157,11 +157,13 @@ object Bruno : Format(
     /** The folders from the file's up to the root of its collection. */
     private fun folders(file: PsiFile): List<VirtualFile> {
         val folder = file.originalFile.virtualFile?.parent ?: return emptyList()
-        val above = generateSequence(folder) { it.parent }
-            .take(MAX_DEPTH)
+        val root = FoldersAbove
+            .inProject(file.project, folder)
+            .holding(COLLECTION_MARKERS)
+            ?: folder
+        return FoldersAbove
+            .upTo(ProjectRoot(root.path), folder)
             .toList()
-        val root = above.firstOrNull { dir -> COLLECTION_MARKERS.any { dir.findChild(it) != null } } ?: folder
-        return above.take(above.indexOf(root) + 1)
     }
 
     private fun name(

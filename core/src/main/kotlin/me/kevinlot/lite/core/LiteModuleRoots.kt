@@ -267,9 +267,9 @@ object LiteModuleRoots {
         manifest: VirtualFile,
     ): Boolean {
         val content = index.getContentRootForFile(manifest) ?: return true
-        return generateSequence(manifest.parent) { it.parent }
-            .takeWhile { it != content }
-            .any { it.name in FOREIGN }
+        return FoldersAbove
+            .upTo(ProjectRoot(content.path), manifest)
+            .any { it != content && it.name in FOREIGN }
     }
 
     /** The folder that the `package` declaration of [source], a file in [folder], starts from. */

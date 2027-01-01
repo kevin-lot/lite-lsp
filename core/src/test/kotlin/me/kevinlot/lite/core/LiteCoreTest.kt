@@ -786,6 +786,24 @@ class LiteCoreTest : BasePlatformTestCase() {
         assertEquals(2, runs.get())
     }
 
+    @Test
+    fun `the project of an excluded file is never above the open folder`() {
+        val file = myFixture
+            .addFileToProject("out/a.txt", "")
+            .virtualFile
+        myFixture.withExcluded(
+            "out",
+        ) {
+            assertEquals(
+                ProjectRoot("/src"),
+                ProjectLayout(
+                    outputDirs = emptySet(),
+                    rootManifests = listOf("none.toml"),
+                ).rootOf(project, file),
+            )
+        }
+    }
+
     private fun failsToRename(name: PsiElement?) {
         assertThrows(
             IncorrectOperationException::class.java,
