@@ -10,6 +10,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.checkRename
 import me.kevinlot.lite.core.implementations
+import me.kevinlot.lite.typescript.ide.TsRefactoringSupportProvider
 import me.kevinlot.lite.typescript.psi.TsClass
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
 import org.junit.Test
@@ -67,6 +68,20 @@ class TsInheritanceTest : TsTestCase() {
         assertNull(file.member("User", "id").reference)
         assertNull(file.member("Holder", "repos").reference)
         assertNull(file.type("DbRepo").reference)
+    }
+
+    @Test
+    fun `a private member is not renamed as a local variable`() {
+        val file = myFixture.configureByText(
+            "a.ts",
+            "class A { private get run() { const size = 1; return size } private set run(v: number) {} }",
+        )
+        val support = TsRefactoringSupportProvider()
+        assertFalse(support.isInplaceRenameAvailable(file.member("A", "run"), null))
+        val size = PsiTreeUtil
+            .findChildrenOfType(file, TsNamedDecl::class.java)
+            .first { it.name == "size" }
+        assertTrue(support.isInplaceRenameAvailable(size, null))
     }
 
     @Test
@@ -262,6 +277,19 @@ class TsInheritanceTest : TsTestCase() {
     }
 
     @Test
+    fun `rename from a class of a member of the second part of an interface`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "interface A { stop(): void }\ninterface A { <ref>run(): void }\nclass C implements A { stop() {} "
+                + "<caret>run() {} }",
+            ),
+        )
+    }
+
+    @Test
     fun `rename from an override renames the whole chain`() {
         val marked = impl.replace("find", "<ref>find")
         myFixture.checkRename(
@@ -335,6 +363,19 @@ class TsInheritanceTest : TsTestCase() {
     }
 
     @Test
+    fun `rename of a member of the second part of an interface`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "interface A { stop(): void }\ninterface A { <caret>run(): void }\nclass C implements A { stop() {} "
+                + "<ref>run() {} }",
+            ),
+        )
+    }
+
+    @Test
     fun `rename of a member of two supertypes renames both`() {
         myFixture.checkRename(
             "run",
@@ -387,6 +428,19 @@ class TsInheritanceTest : TsTestCase() {
     }
 
     @Test
+    fun `rename of a private setter renames its getter`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "class A { private get <ref>run() { return 1 } private set <caret>run(v: number) {} }\nclass B "
+                + "extends A { run() {} }",
+            ),
+        )
+    }
+
+    @Test
     fun `rename of a public constructor parameter reaches another file`() {
         myFixture.checkRename(
             "run",
@@ -403,19 +457,6 @@ class TsInheritanceTest : TsTestCase() {
     }
 
     @Test
-    fun `rename of a private setter renames its getter`() {
-        myFixture.checkRename(
-            "run",
-            "start",
-            TestFile(
-                "a.ts",
-                "class A { private get <ref>run() { return 1 } private set <caret>run(v: number) {} }\nclass B "
-                + "extends A { run() {} }",
-            ),
-        )
-    }
-
-    @Test
     fun `rename of an overload renames the other ones`() {
         myFixture.checkRename(
             "run",
@@ -424,6 +465,19 @@ class TsInheritanceTest : TsTestCase() {
                 "a.ts",
                 "class A { <ref>run(a: string): void; <ref>run(a: number): void; <caret>run(a: any) {} }\nnew "
                 + "A().<ref>run(2)",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename through the supertype of the second part of an interface`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "interface Z { <ref>run(): void }\ninterface A { stop(): void }\ninterface A extends Z { }\nclass C "
+                + "implements A { stop() {} <caret>run() {} }",
             ),
         )
     }

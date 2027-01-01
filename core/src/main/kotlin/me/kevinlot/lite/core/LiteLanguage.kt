@@ -154,9 +154,10 @@ open class LiteParserDefinition(
 
 /**
  * In-place rename in the editor: of a [local] element (a scope of one file), and of a [member] (usages in other files
- * too).
+ * too). A member of the [hierarchy] is never local: its rename changes its whole family.
  */
 open class LiteRefactoringSupport(
+    private val hierarchy: LiteHierarchy? = null,
     private val local: (PsiElement) -> Boolean = { false },
     private val member: (PsiElement) -> Boolean,
 ) : RefactoringSupportProvider() {
@@ -164,7 +165,7 @@ open class LiteRefactoringSupport(
         element: PsiElement,
         context: PsiElement?,
     ): Boolean {
-        return local(element)
+        return local(element) && hierarchy?.isMember(element) != true
     }
 
     override fun isMemberInplaceRenameAvailable(

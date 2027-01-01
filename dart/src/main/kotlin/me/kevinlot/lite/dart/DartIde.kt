@@ -155,6 +155,7 @@ class DartNamesValidator : LiteNamesValidator(
 }
 
 class DartRefactoringSupportProvider : LiteRefactoringSupport(
+    hierarchy = DartInheritance,
     local = { it is DartName && it.useScope is LocalSearchScope },
     member = { it is DartName },
 )

@@ -10,6 +10,7 @@ import me.kevinlot.lite.rust.lexer.RsTokens as T
 import me.kevinlot.lite.rust.parser.RsElementTypes as E
 import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.elementType
+import me.kevinlot.lite.rust.resolve.RsInheritance
 
 /** Needed by rename: finds candidate files through the identifier word index. */
 class RsFindUsagesProvider : LiteFindUsagesProvider(
@@ -100,6 +101,7 @@ class RsNamesValidator : LiteNamesValidator(
 
 /** In-place rename (inline in the editor) for all the named elements. */
 class RsRefactoringSupportProvider : LiteRefactoringSupport(
+    hierarchy = RsInheritance,
     local = { it.elementType == E.PAT_BINDING || it.elementType == E.TYPE_PARAMETER },
     member = { it is RsNamedElement },
 )

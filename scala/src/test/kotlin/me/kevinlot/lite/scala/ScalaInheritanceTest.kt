@@ -401,6 +401,19 @@ class ScalaInheritanceTest : ScalaTestCase() {
     }
 
     @Test
+    fun `rename of a getter to a name in backticks`() {
+        val file = myFixture.configureByText(
+            "a.scala",
+            "class A { def <caret>run: Int = 1; def run_=(v: Int): Unit = {} }",
+        )
+        myFixture.renameElementAtCaret("`a b`")
+        assertEquals(
+            "class A { def `a b`: Int = 1; def `a b_=`(v: Int): Unit = {} }",
+            file.text,
+        )
+    }
+
+    @Test
     fun `rename of a member of two supertypes renames both`() {
         myFixture.checkRename(
             "run",

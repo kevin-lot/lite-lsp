@@ -158,6 +158,7 @@ abstract class LiteHierarchy(
         return inheritors(owner, scope)
             .flatMap { members(it, member) }
             .filter { overrides(it, member) }
+            .distinct()
     }
 
     /** The types that name [type] as a supertype themselves. */

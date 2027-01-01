@@ -35,6 +35,7 @@ import me.kevinlot.lite.typescript.psi.TsElement
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
 import me.kevinlot.lite.typescript.psi.TsReferenceExpr
 import me.kevinlot.lite.typescript.psi.TsSpecifier
+import me.kevinlot.lite.typescript.resolve.TsInheritance
 
 open class TsNamesValidator : LiteNamesValidator(
     T.KEYWORDS.keys,
@@ -202,6 +203,7 @@ class TsHighlightingAnnotator : Annotator {
 }
 
 class TsRefactoringSupportProvider : LiteRefactoringSupport(
+    hierarchy = TsInheritance,
     local = { it is TsNamedDecl && it.useScope is LocalSearchScope },
     member = { it is TsNamedDecl },
 )

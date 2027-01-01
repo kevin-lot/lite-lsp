@@ -33,8 +33,9 @@ class ScalaOverrideRenameProcessor : LiteOverrideRenameProcessor(
         member: PsiElement,
         newName: String,
     ): String {
-        val name = newName.removeSuffix(ScalaInheritance.SETTER)
-        return if (ScalaInheritance.isSetter(member)) name + ScalaInheritance.SETTER else name
+        val getter = unquoted(newName).removeSuffix(ScalaInheritance.SETTER)
+        val name = if (ScalaInheritance.isSetter(member)) getter + ScalaInheritance.SETTER else getter
+        return if (newName.startsWith('`')) "`$name`" else name
     }
 }
 

@@ -83,14 +83,18 @@ object TsInheritance : LiteHierarchy(
         return element is TsClass
     }
 
+    /** In all the parts of an interface: TypeScript merges them. */
     override fun members(
         type: PsiElement,
         member: PsiElement,
     ): List<PsiElement> {
-        val holder = (type as? TsClass)?.body ?: (type as? TsNamedDecl)?.let(::literalOf)
-        return holder
-            ?.children
-            .orEmpty()
+        val bodies = when (type) {
+            is TsClass -> TsTypes.merged(type).mapNotNull { it.body }
+            is TsNamedDecl -> listOfNotNull(literalOf(type))
+            else -> emptyList()
+        }
+        return bodies
+            .flatMap { it.children.toList() }
             .flatMap { listOf(it) + (it as? TsFunction)?.parameters.orEmpty() }
             .filter(::isMember)
     }
@@ -124,13 +128,10 @@ object TsInheritance : LiteHierarchy(
         return types.mapNotNull { (it as? TsType.Cls)?.decl as? TsClass }
     }
 
-    /** The setter of a getter, and the other overloads: an interface can be in more than one part. */
+    /** The setter of a getter, and the other overloads. */
     override fun twins(member: PsiElement): List<PsiElement> {
         val owner = ownerOf(member) ?: return emptyList()
-        val parts = (owner as? TsClass)?.let(TsTypes::merged) ?: listOf(owner)
-        return parts
-            .flatMap { members(it, member) }
-            .filter { it != member && sameName(member, it) }
+        return members(owner, member).filter { it != member && sameName(member, it) }
     }
 
     private fun isPrivate(member: TsNamedDecl): Boolean {
