@@ -105,6 +105,29 @@ class RsTypeTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `a block with a label`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                fn main() { let a = 'a: { if c { break 'a A { v: 1 }; } return; }; a.<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
+    fun `a bound with a default`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                trait G<Y = A> { fn g(&self) -> Y; }
+                fn f<T: G>(t: T) { t.g().<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
     fun `a boxed trait with an impl of its own`() {
         typed(
             """
@@ -116,12 +139,34 @@ class RsTypeTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `a break in a block with a label`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                fn main() { let a = loop { let b = 'b: { if c { break 1; } break 'b A { v: 1 }; }; b.<ref>m(); }; }
+            """,
+        )
+    }
+
+    @Test
     fun `a break of the outer loop`() {
         typed(
             """
                 struct A { v: u8 }
                 impl A { fn <def>m(&self) -> A { A { v: 1 } } }
                 fn main() { 'b: loop { let a = loop { if c { break 'b; } break A { v: 1 }; }; a.<ref>m(); } }
+            """,
+        )
+    }
+
+    @Test
+    fun `a break through a block with a label`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                fn main() { let a = loop { let b = 'b: { if c { break A { v: 1 }; } 1 }; }; a.<ref>m(); }
             """,
         )
     }
@@ -510,6 +555,20 @@ class RsTypeTest : BasePlatformTestCase() {
                 struct A { v: u8 }
                 impl A { fn <def>m(&self) -> A { A { v: 1 } } }
                 fn main() { let o: Option<Result<A, u8>> = x; if let Some(Ok(a)) = o { a.<ref>m(); } }
+            """,
+        )
+    }
+
+    @Test
+    fun `a parameter with the default of another one`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                trait G<X, Y = X> { fn g(&self) -> Y; }
+                struct W;
+                impl G<A> for W { }
+                fn f(w: W) { w.g().<ref>m(); }
             """,
         )
     }
@@ -973,6 +1032,18 @@ class RsTypeTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `the two types of a result`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                enum Error { A }
+                fn f(c: u8) { let o = match c { 1 => Err(Error::A), _ => Ok(A { v: 1 }) }; o.unwrap().<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
     fun `the type that a let asks for`() {
         typed(
             """
@@ -980,6 +1051,17 @@ class RsTypeTest : BasePlatformTestCase() {
                 impl A { fn <def>m(&self) -> A { A { v: 1 } } }
                 fn make<T>() -> T { todo!() }
                 fn main() { let a: A = make(); let b: Option<A> = Some(make()); b.unwrap().<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
+    fun `the types of two branches`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                fn main() { let o = if c { None } else { Some(A { v: 1 }) }; o.unwrap().<ref>m(); }
             """,
         )
     }

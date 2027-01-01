@@ -78,6 +78,11 @@ sealed class RsType : LiteType<RsType> {
         return this
     }
 
+    /** This type, with what [other], the type of the same value, tells of its unknown parts. */
+    open fun completedBy(other: RsType): RsType {
+        return this
+    }
+
     /** What `*` gives. */
     open fun dereferenced(): RsType? {
         return associated("Deref", "Target")
@@ -242,6 +247,14 @@ sealed class RsType : LiteType<RsType> {
         override fun bind(given: TypeBindings<RsType>): RsType {
             return limited(copy(
                 arguments = arguments.map { it.bind(given) },
+            ))
+        }
+
+        override fun completedBy(other: RsType): RsType {
+            if (isComplete || other !is Adt || item != other.item) return this
+            return copy(arguments = completed(
+                arguments,
+                other.arguments,
             ))
         }
 
@@ -439,6 +452,10 @@ sealed class RsType : LiteType<RsType> {
 
         override fun bind(given: TypeBindings<RsType>): RsType {
             return limited(Ref(inner.bind(given)))
+        }
+
+        override fun completedBy(other: RsType): RsType {
+            return if (other is Ref) Ref(inner.completedBy(other.inner)) else this
         }
 
         override fun dereferenced(): RsType {
@@ -656,6 +673,11 @@ sealed class RsType : LiteType<RsType> {
             return limited(Tuple(items.map { it.bind(given) }))
         }
 
+        override fun completedBy(other: RsType): RsType {
+            if (isComplete || other !is Tuple || items.size != other.items.size) return this
+            return Tuple(completed(items, other.items))
+        }
+
         override fun match(actual: RsType): TypeBindings<RsType> {
             return matchAll(
                 items,
@@ -665,7 +687,11 @@ sealed class RsType : LiteType<RsType> {
     }
 
     /** `!`: the code after it does not run. */
-    data object Never : RsType()
+    data object Never : RsType() {
+        override fun completedBy(other: RsType): RsType {
+            return other
+        }
+    }
 
     data object Unknown : RsType() {
         override val isComplete = false
@@ -673,6 +699,10 @@ sealed class RsType : LiteType<RsType> {
 
         override fun admits(actual: RsType): Boolean {
             return true
+        }
+
+        override fun completedBy(other: RsType): RsType {
+            return if (other == Never) this else other
         }
     }
 
@@ -693,6 +723,15 @@ class RsMember(
     val declaration: PsiElement,
     val bindings: TypeBindings<RsType>,
 )
+
+private fun completed(
+    types: List<RsType>,
+    others: List<RsType>,
+): List<RsType> {
+    return types.zip(
+        others,
+    ) { type, other -> type.completedBy(other) }
+}
 
 private fun matchAll(
     patterns: List<RsType>,

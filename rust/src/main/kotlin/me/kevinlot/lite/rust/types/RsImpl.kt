@@ -8,9 +8,7 @@ import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.core.TypeBindings
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.rust.parser.RsElementTypes as E
-import me.kevinlot.lite.rust.psi.RS_TYPES
 import me.kevinlot.lite.rust.psi.RsNamedElement
-import me.kevinlot.lite.rust.psi.child
 import me.kevinlot.lite.rust.psi.selfParameter
 import me.kevinlot.lite.rust.psi.traitPath
 import me.kevinlot.lite.rust.resolve.ModuleTree
@@ -189,7 +187,7 @@ class RsImpl(
     fun traitFor(type: RsType): RsType.Trait? {
         val path = item.traitPath ?: return null
         val given = bindingsFor(type)
-        val written = RsTypes.trait(path, given) ?: return null
+        val written = RsTypes.trait(path, given, type) ?: return null
         val aliases = NameResolver
             .aliases(item)
             .mapNotNull { alias ->
@@ -198,17 +196,9 @@ class RsImpl(
                     ?.let { it to RsTypes.writtenIn(alias, given) }
             }
             .toMap()
-        // `Sub` for `Sub<Rhs = Self>`
-        val defaults = RsTypes
-            .parameters(written.item)
-            .filter { written.bindings[it] == null && it.child(RS_TYPES) != null }
-            .associateWith { RsTypes.writtenIn(
-                it,
-                TypeBindings(mapOf(written.item to type)),
-            ) }
         return RsType.Trait(
             written.item,
-            written.bindings + TypeBindings(defaults + aliases),
+            written.bindings + TypeBindings(aliases),
         )
     }
 

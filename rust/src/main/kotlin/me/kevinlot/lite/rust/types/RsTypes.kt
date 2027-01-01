@@ -244,10 +244,11 @@ object RsTypes {
         return if (parameter.child(T.AND) == null) type else RsType.Ref(type)
     }
 
-    /** The trait that [path] names, with its arguments. */
+    /** The trait that [path] names for the type [self], with its arguments. A missing one has its default. */
     fun trait(
         path: RsPath,
         given: TypeBindings<RsType>,
+        self: RsType = RsType.Unknown,
     ): RsType.Trait? {
         val item = NameResolver
             .resolvePath(path)
@@ -258,6 +259,13 @@ object RsTypes {
             parameters(item),
             arguments(item, path, given),
         )
+        // `Sub` is `Sub<Self>`
+        val around = arguments + TypeBindings(mapOf(item to self))
+        val defaults = parameters(item)
+            .filter { arguments[it] == null && it.child(RS_TYPES) != null }
+            .associateWith { writtenIn(it, around) }
+            .let(::TypeBindings)
+            .known()
         val aliases = list
             ?.children(E.ASSOC_TYPE_BINDING)
             .orEmpty()
@@ -266,7 +274,10 @@ object RsTypes {
                 alias(item, name)?.let { it to boundTo(binding, given) }
             }
             .toMap()
-        return RsType.Trait(item, arguments + TypeBindings(aliases))
+        return RsType.Trait(
+            item,
+            defaults + arguments + TypeBindings(aliases),
+        )
     }
 
     /** The type that [node], one of [RS_TYPES], writes. */
@@ -387,14 +398,14 @@ object RsTypes {
         return if (bounds.isEmpty()) RsType.Unknown else RsType.Traits(bounds)
     }
 
-    /** The first type of [branches] that is known. The code after `return` does not tell the type. */
+    /** The type that [branches] have: one can tell `A` of `Result<A, B>`, and another one `B`. */
     private fun branches(branches: Sequence<RsType>): RsType {
-        var last: RsType = RsType.Unknown
+        var found: RsType = RsType.Never
         for (type in branches) {
-            if (type.isKnown && type != RsType.Never) return type
-            last = type
+            found = found.completedBy(type)
+            if (found.isComplete && found != RsType.Never) break
         }
-        return last
+        return RsType.limited(found)
     }
 
     private fun closure(closure: PsiElement): RsType {
@@ -448,7 +459,17 @@ object RsTypes {
         return when (expression.elementType) {
             E.ARRAY_EXPR -> RsType.Slice(ofChild(expression))
             E.BLOCK_EXPR -> {
-                val type = block(expression.child(E.BLOCK))
+                val label = expression
+                    .child(T.LIFETIME)
+                    ?.text
+                // a `break` without the label is for a loop around
+                val breaks = jumps(
+                    expression.takeIf { label != null },
+                    T.kw("break"),
+                    label,
+                    isInner = true,
+                )
+                val type = branches(sequenceOf(block(expression.child(E.BLOCK))) + breaks.map(::ofChild))
                 val word = expression
                     .child(T.SOFT_KEYWORD)
                     ?.text
@@ -809,7 +830,6 @@ object RsTypes {
         node: PsiElement,
         value: RsType,
     ): RsType {
-        if (value.isKnown && value != RsType.Never) return value
         return branches(sequenceOf(value) + jumps(node, T.kw("return")).map(::ofChild))
     }
 
