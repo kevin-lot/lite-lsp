@@ -1166,6 +1166,17 @@ class RsTypeTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `the types of two breaks`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                fn main() { let o = loop { if c { break None; } break Some(A { v: 1 }); }; o.unwrap().<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
     fun `the value of a condition`() {
         typed(
             """

@@ -722,14 +722,12 @@ object RsTypes {
             T.kw("continue"),
             T.kw("return") -> RsType.Never
             T.kw("loop") -> {
-                val value = jumps(
+                val values = jumps(
                     expression.child(E.BLOCK),
                     T.kw("break"),
                     label,
                 )
-                    .firstOrNull()
-                    ?: return RsType.Never
-                if (value.child(RS_EXPRS) == null) UNIT else ofChild(value)
+                branches(values.map { if (it.child(RS_EXPRS) == null) UNIT else ofChild(it) })
             }
             else -> {
                 val operator = tokens.firstOrNull { it.elementType in T.OPERATOR_SET } ?: return RsType.Unknown
