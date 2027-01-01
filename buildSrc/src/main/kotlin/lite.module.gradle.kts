@@ -30,7 +30,7 @@ dependencies {
     // later version.
     constraints {
         "intellijPlatformTestDependencies"("io.opentelemetry:opentelemetry-api:1.69.1")
-        "intellijPlatformTestDependencies"("tools.jackson.core:jackson-databind:3.2.3")
+        "intellijPlatformTestDependencies"("tools.jackson.core:jackson-databind:3.3.1")
     }
 }
 

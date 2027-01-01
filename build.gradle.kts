@@ -78,7 +78,7 @@ dependencies {
         "testUiImplementation"("com.fasterxml.jackson.core:jackson-databind:2.23.1")
         "testUiImplementation"("com.google.guava:guava:33.8.0-jre")
         "testUiImplementation"("io.opentelemetry:opentelemetry-api:1.69.1")
-        "testUiImplementation"("tools.jackson.core:jackson-databind:3.2.3")
+        "testUiImplementation"("tools.jackson.core:jackson-databind:3.3.1")
     }
 }
 
