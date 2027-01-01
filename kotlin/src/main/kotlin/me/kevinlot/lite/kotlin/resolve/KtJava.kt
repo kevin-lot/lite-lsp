@@ -200,6 +200,17 @@ object KtJava {
         return packages.flatMap { classpath.facadeFunctions(it, scope)[name].orEmpty() }
     }
 
+    /** The getters of the top-level properties [name] of [packages]: `getIndices` for `val List<*>.indices`. */
+    fun facadeProperties(
+        e: PsiElement,
+        packages: Collection<PackageName>,
+        name: String,
+    ): List<PsiMember> {
+        return facadeFunctions(e, packages, KtNames.getterOf(name)).filter {
+            it is PsiMethod && it.parameterList.parametersCount == listOfNotNull(extensionReceiver(it)).size
+        }
+    }
+
     fun findClass(
         e: PsiElement,
         name: QualifiedName,

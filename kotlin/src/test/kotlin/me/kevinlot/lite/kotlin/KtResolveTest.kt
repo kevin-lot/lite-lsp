@@ -36,6 +36,21 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         }
 
     @Test
+    fun `a list of functions does not win over a function of the library`() {
+        if (!attachStdlib()) return
+        java(
+            "fun f(xs: List<Int>, first: List<() -> Unit>) = xs.apply { <ref>first() }",
+            "first",
+        )
+    }
+
+    @Test
+    fun `a nullable function wins over a function of the library`() {
+        if (!attachStdlib()) return
+        one("fun f(xs: List<Int>, <def>first: (() -> Unit)?) = xs.apply { <ref>first() }")
+    }
+
+    @Test
     fun `apply receiver`() {
         one("class A { var <def>p = 1 } fun f() = A().apply { <ref>p = 2 }")
     }
@@ -379,6 +394,19 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `extension of a library that the file imports wins over another one of the project`() {
+        if (!attachStdlib()) return
+        myFixture.addFileToProject(
+            "other/o.kt",
+            "package other\nfun java.nio.file.Path.exists() = 1",
+        )
+        java(
+            "import kotlin.io.path.exists\nfun f(p: java.nio.file.Path) = p.<ref>exists()",
+            "exists",
+        )
+    }
+
+    @Test
     fun `extension of a primitive array`() {
         if (!attachStdlib()) return
         val targets = resolve.targets(TestFile(
@@ -404,6 +432,24 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
             TestFile(
                 "src/main.kt",
                 "import a.B\nimport a.go as run\nfun f(b: B) = b.<ref>run()",
+            ),
+        )
+    }
+
+    @Test
+    fun `extension of the package wins over another one of the project`() {
+        myFixture.addFileToProject(
+            "other/o.kt",
+            "package other\nfun String.go() = 1",
+        )
+        check(
+            TestFile(
+                "a/a.kt",
+                "package a\nfun String.<def>go() = 1",
+            ),
+            TestFile(
+                "a/main.kt",
+                "package a\nfun f(s: String) = s.<ref>go()",
             ),
         )
     }
@@ -446,6 +492,33 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `extension on supertype`() {
         one("open class B class A : B() fun B.<def>ext() {} fun f(a: A) = a.<ref>ext()")
+    }
+
+    @Test
+    fun `extension property of a library`() {
+        if (!attachStdlib()) return
+        java(
+            "fun f(xs: List<Int>) = xs.<ref>indices",
+            "getIndices",
+        )
+    }
+
+    @Test
+    fun `extension property of a library gives its type`() {
+        if (!attachStdlib()) return
+        java(
+            "import kotlin.io.path.name\nfun f(p: java.nio.file.Path) = p.name.<ref>length",
+            "length",
+        )
+    }
+
+    @Test
+    fun `extension property of a library imported by its name`() {
+        if (!attachStdlib()) return
+        java(
+            "import kotlin.io.path.name\nfun f(p: java.nio.file.Path) = p.<ref>name",
+            "getName",
+        )
     }
 
     @Test
@@ -644,6 +717,15 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
                 "src/app/Main.kt",
                 "package app\nimport j . <ref>Outer.Inner",
             ),
+        )
+    }
+
+    @Test
+    fun `import of an extension property of a library`() {
+        if (!attachStdlib()) return
+        java(
+            "import kotlin.io.path.<ref>name",
+            "getName",
         )
     }
 
@@ -1698,6 +1780,12 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `value of fold on a result with named arguments`() {
         withStdlib("fun f(r: Result<B>) = r.fold(onFailure = { 1 }, onSuccess = { it.<ref>q })")
+    }
+
+    @Test
+    fun `value of the file wins over an extension property of a library`() {
+        if (!attachStdlib()) return
+        one("val <def>indices = 1\nfun f(xs: List<Int>) = xs.apply { <ref>indices }")
     }
 
     @Test

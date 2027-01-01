@@ -109,7 +109,7 @@ object KtResolver {
         fun orLibrary(found: List<PsiElement>): List<PsiElement> {
             if (libraryExtensions.isEmpty()) return found
             return found
-                .filter(::isCallable)
+                .filter { !isExtension(it) && (!call || isCallable(it)) }
                 .ifEmpty { libraryExtensions }
         }
         while (cur != null) {
@@ -154,6 +154,7 @@ object KtResolver {
                     KtFiles.topLevelInPackage(place, ns.name, name)
                     + listOfNotNull(cls)
                     + KtJava.facadeFunctions(place, listOf(ns.name), name)
+                    + KtJava.facadeProperties(place, listOf(ns.name), name)
                     + listOfNotNull(pkg)
                 )
             }
@@ -248,6 +249,7 @@ object KtResolver {
                     call = false,
                 ) }
             out += KtJava.facadeFunctions(place, listOf(pkg), last)
+            out += KtJava.facadeProperties(place, listOf(pkg), last)
             out += kotlinClassNamespace(place, pkg.asQualifiedName())
                 .flatMap { namespaceMember(it, last, place, call = false) }
         }
@@ -478,24 +480,33 @@ object KtResolver {
     ): List<PsiElement> {
         if (!ty.isKnown) return emptyList()
         val value = TypeHierarchy(ty)
-        val imported = (place.containingFile as? KtFile)
-            ?.let { file -> imports(file).named[name] }
+        val file = place.containingFile as? KtFile
+        // `import a.go as run`: the declaration has another name
+        val imported = file
+            ?.let { imports(it).named[name] }
             .orEmpty()
-        // `import a.go as run`: the source has another name
-        val renamed = imported
-            .filter { it.name != name }
-            .flatMap { KtFiles.topLevelInPackage(place, it.owner, it.name) }
-        val source = (KtFiles.topLevelNamed(place, name) + renamed).filter { decl ->
-            val receiverRef = (decl as? KtFunction)?.receiverTypeReference
-                ?: (decl as? KtProperty)?.receiverTypeReference
-                ?: return@filter false
-            accepts(decl, call) && KtTypes.typeOf(receiverRef).fit(value).isCertain
+        val near = listOfNotNull(file?.let { KtFiles.packageName(it) }) + starImports(place)
+
+        fun inSources(found: List<KtNamedDeclaration>): List<PsiElement> {
+            return found.filter { decl ->
+                val receiverRef = (decl as? KtFunction)?.receiverTypeReference
+                    ?: (decl as? KtProperty)?.receiverTypeReference
+                    ?: return@filter false
+                accepts(decl, call) && KtTypes.typeOf(receiverRef).fit(value).isCertain
+            }
         }
-        if (source.isNotEmpty() || !call) return source
 
         // Compiled stdlib/libraries: `CollectionsKt.map(Iterable, Function1)`.
-        fun accepting(functions: List<PsiMember>): List<PsiElement> {
-            return functions.filter { m ->
+        fun inLibraries(
+            packages: List<PackageName>,
+            declared: String,
+        ): List<PsiElement> {
+            val found = if (call) {
+                KtJava.facadeFunctions(place, packages, declared)
+            } else {
+                KtJava.facadeProperties(place, packages, declared)
+            }
+            return found.filter { m ->
                 val receiver = (m as? PsiMethod)?.let { KtJava.extensionReceiver(it) } ?: return@filter false
                 KtTypes
                     .parameterType(receiver.type, m)
@@ -503,13 +514,15 @@ object KtResolver {
                     .isCertain
             }
         }
-        return accepting(imported.flatMap { KtJava.facadeFunctions(place, listOf(it.owner), it.name) }).ifEmpty {
-            accepting(KtJava.facadeFunctions(
-                place,
+        return inSources(imported.flatMap { KtFiles.topLevelInPackage(place, it.owner, it.name) })
+            .ifEmpty { imported.flatMap { inLibraries(listOf(it.owner), it.name) } }
+            .ifEmpty { inSources(near.flatMap { KtFiles.topLevelInPackage(place, it, name) }) }
+            .ifEmpty { inLibraries(
                 KtJava.DEFAULT_PACKAGES + starImports(place),
                 name,
-            ))
-        }
+            ) }
+            // the code can miss an import
+            .ifEmpty { inSources(KtFiles.topLevelNamed(place, name)) }
     }
 
     private fun fileScope(
@@ -561,7 +574,14 @@ object KtResolver {
                         call,
                     )
             }
-            .filter { ok(it) || (it is PsiMethod && !typeOnly) }
+            .filter {
+                when {
+                    it !is PsiMethod -> ok(it)
+                    typeOnly -> false
+                    // without its receiver, the property of a library is only the same name
+                    else -> call || !isExtension(it)
+                }
+            }
     }
 
     /**
@@ -620,17 +640,14 @@ object KtResolver {
         }
     }
 
-    /**
-     * Whether `f()` can call [e]: a class has a constructor, and a value can hold a function. Not an extension: the one
-     * that accepts the `this` around is already found.
-     */
+    /** Whether `f()` can call [e]: a class has a constructor, and a value can hold a function. */
     private fun isCallable(e: PsiElement): Boolean {
         return when (e) {
             is KtClass,
+            is KtFunction,
             is KtTypeAlias,
-            is PsiClass -> true
-            is KtFunction -> e.receiverTypeReference == null
-            is PsiMethod -> KtJava.extensionReceiver(e) == null
+            is PsiClass,
+            is PsiMethod -> true
             is KtParameter -> isFunctionType(e.typeReference)
             is KtProperty -> {
                 isFunctionType(e.typeReference) || e.initializer?.node?.elementType in FUNCTION_VALUES
@@ -644,12 +661,23 @@ object KtResolver {
         return ref.parent?.node?.elementType == E.CALL_EXPRESSION && ref.parent.firstChild == ref
     }
 
-    private fun isFunctionType(type: KtElement?): Boolean {
-        return PsiTreeUtil
-            .collectElements(
-                type,
-            ) { it.node.elementType == E.FUNCTION_TYPE }
-            .isNotEmpty()
+    private fun isExtension(e: PsiElement): Boolean {
+        return when (e) {
+            is KtFunction -> e.receiverTypeReference != null
+            is KtProperty -> e.receiverTypeReference != null
+            is PsiMethod -> KtJava.extensionReceiver(e) != null
+            else -> false
+        }
+    }
+
+    /** `() -> Unit`, `(() -> Unit)?`, not `List<() -> Unit>`. */
+    private fun isFunctionType(type: PsiElement?): Boolean {
+        return when (type?.node?.elementType) {
+            E.FUNCTION_TYPE -> true
+            E.NULLABLE_TYPE,
+            E.TYPE_REFERENCE -> type.children.any { isFunctionType(it) }
+            else -> false
+        }
     }
 
     private fun isPackage(

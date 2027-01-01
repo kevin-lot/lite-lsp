@@ -725,7 +725,10 @@ object KtTypes {
                 val target = KtResolver
                     .resolve(e as KtNameReferenceExpression)
                     .firstOrNull()
-                KtSmartCasts.castOf(e, target) ?: valueType(target, receiverSubst(e))
+                val extension = (target as? PsiMethod)
+                    ?.let { extensionSubst(it, e) }
+                    ?: TypeBindings()
+                KtSmartCasts.castOf(e, target) ?: valueType(target, receiverSubst(e) + extension)
             }
             E.STRING_TEMPLATE -> builtin(e, "String")
             E.THIS_EXPRESSION -> thisType(e)

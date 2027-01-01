@@ -36,6 +36,12 @@ object KtNames {
         "while",
     )
 
+    /** The getter that Kotlin compiles for [property]: `getName` for `name`, `isOpen` for `isOpen`. */
+    fun getterOf(property: String): String {
+        val isGetter = ACCESSOR.matches(property) && property.startsWith("is")
+        return if (isGetter) property else "get" + property.replaceFirstChar { it.uppercaseChar() }
+    }
+
     /**
      * The property that Kotlin reads for a Java accessor: `getName` and `setName` -> `name`, `isOpen` -> `isOpen`. The
      * capitals at the start are one word: `getURL` -> `url`, `getURLPath` -> `urlPath`.
