@@ -7,6 +7,7 @@ import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.GlobalSearchScope
@@ -86,14 +87,14 @@ data class ProjectLayout(
         }
     }
 
-    /** [start] and the folders above it, up to [last]: all of them when it is null. */
+    /** [start] and the folders above it, in [last]: all of them when it is null, none when it is one file. */
     private fun foldersUpTo(
         start: VirtualFile?,
         last: VirtualFile?,
     ): List<VirtualFile> {
-        return generateSequence(
-            start,
-        ) { dir -> dir.parent.takeUnless { dir == last } }.toList()
+        return generateSequence(start) { it.parent }
+            .takeWhile { last == null || VfsUtilCore.isAncestor(last, it, false) }
+            .toList()
     }
 }
 

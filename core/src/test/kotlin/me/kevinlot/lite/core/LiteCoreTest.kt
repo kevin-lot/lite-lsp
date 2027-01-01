@@ -11,6 +11,8 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.util.TextRange
+import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PlainTextTokenTypes
 import com.intellij.psi.PsiBinaryFile
@@ -32,6 +34,7 @@ import com.intellij.util.IdempotenceChecker
 import com.intellij.util.IncorrectOperationException
 import com.intellij.util.indexing.FileContentImpl
 import com.intellij.util.indexing.ID
+import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -550,6 +553,25 @@ class LiteCoreTest : BasePlatformTestCase() {
             )
         } finally {
             roots.forEach { PsiTestUtil.removeContentEntry(module, it) }
+        }
+    }
+
+    @Test
+    fun `project root of a content root that is a file`() {
+        // out of the folder that the tests have open
+        val home = FileUtil.createTempDirectory("lite", null)
+        File(home, "root.toml").writeText("")
+        val text = File(home, "tools/a.txt")
+        FileUtil.writeToFile(text, "")
+        val script = VfsUtil.findFileByIoFile(text, true) ?: error("no file at $text")
+        PsiTestUtil.addContentRoot(module, script)
+        try {
+            assertEquals(
+                ProjectRoot(script.path),
+                layout.rootOf(project, script),
+            )
+        } finally {
+            PsiTestUtil.removeContentEntry(module, script)
         }
     }
 
