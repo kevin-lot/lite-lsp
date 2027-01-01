@@ -175,11 +175,13 @@ class RsSecurityTest : BasePlatformTestCase() {
             "struct S; impl Deref for S { type Target = S; } fn f(a: S) { a.b(); }",
             "struct S; impl Iterator for S { type Item = Self::Item; } fn f(a: S) { for b in a { b.c(); } }",
             "struct S; impl T for S { type A = Self::B; type B = Self::A; fn f(a: Self::A) { a.b(); } }",
+            "struct S<A, B = S<A>, C = S<A>>(A); fn f(a: S<u8>) { a.b(); }",
             "struct S<T>(T); impl<T> Deref for S<T> { type Target = S<S<T>>; } fn f(a: S<u8>) { a.b(); }",
             "struct S; trait T { type Item; } impl T for S { type Item = Self::Item; fn f(a: Self::Item) { a.b(); } "
             + "}",
             "trait A: B {} trait B: A {} fn f<T: A>(a: T) { a.b(); }",
             "trait A { fn b(&self); } trait B {} impl<T: B> A for T {} impl<T: A> B for T {} fn f(a: u8) { a.b(); }",
+            "trait A<B, C = Box<dyn A<B>>> { fn b(&self); } fn f(a: &dyn A<u8>) { a.b(); }",
             "type A = A; fn f(a: A) { a.b(); }",
             "type A<T> = A<A<T>>; fn f(a: A<u8>) { a.b(); }",
         )

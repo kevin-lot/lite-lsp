@@ -349,6 +349,18 @@ class RsTypeTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `a default of a default`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                struct W<X = A, Y = X> { x: X, y: Y }
+                fn f(w: W) { w.y.<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
     fun `a field of a generic struct`() {
         typed(
             """
@@ -393,6 +405,17 @@ class RsTypeTest : BasePlatformTestCase() {
                 impl A { fn <def>m(&self) -> A { A { v: 1 } } }
                 fn first<T>(t: &[T]) -> &T { &t[0] }
                 fn main() { first(&[A { v: 1 }]).<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
+    fun `a let with a part of its type`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                fn main() { let r: Result<_, A> = Ok(1); if let Err(a) = r { a.<ref>m(); } }
             """,
         )
     }
@@ -860,6 +883,17 @@ class RsTypeTest : BasePlatformTestCase() {
                 impl A { fn <def>m(&self) -> A { A { v: 1 } } }
                 async fn k() -> A { todo!() }
                 async fn f() { k().await.<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
+    fun `an empty array in a branch`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                fn main() { let v = if c { [] } else { [A { v: 1 }] }; v[0].<ref>m(); }
             """,
         )
     }

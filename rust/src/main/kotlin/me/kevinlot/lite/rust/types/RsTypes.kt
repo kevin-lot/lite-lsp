@@ -39,6 +39,7 @@ object RsTypes {
 
     private val ALIAS_GUARD = RecursionGuard(maxRuns = 1_000)
     private val CHAIN = LiteChain { it.child(RS_EXPRS).takeIf { _ -> it.isAny(LINKS) } }
+    private val DEFAULT_GUARD = RecursionGuard(maxDepth = 8, maxRuns = 1_000)
     private val GENERICS = TokenSet.create(E.CONST_PARAMETER, E.TYPE_PARAMETER)
     private val LINKS = TokenSet.create(
         E.CALL_EXPR,
@@ -260,12 +261,10 @@ object RsTypes {
             arguments(item, path, given),
         )
         // `Sub` is `Sub<Self>`
-        val around = arguments + TypeBindings(mapOf(item to self))
-        val defaults = parameters(item)
-            .filter { arguments[it] == null && it.child(RS_TYPES) != null }
-            .associateWith { writtenIn(it, around) }
-            .let(::TypeBindings)
-            .known()
+        val all = filled(
+            parameters(item),
+            arguments + TypeBindings(mapOf(item to self)),
+        ).known()
         val aliases = list
             ?.children(E.ASSOC_TYPE_BINDING)
             .orEmpty()
@@ -276,7 +275,7 @@ object RsTypes {
             .toMap()
         return RsType.Trait(
             item,
-            defaults + arguments + TypeBindings(aliases),
+            TypeBindings(all.types - item) + arguments + TypeBindings(aliases),
         )
     }
 
@@ -310,14 +309,11 @@ object RsTypes {
     ): RsType {
         val parameters = parameters(item)
         val given = TypeBindings.of(parameters, arguments)
-        val all = parameters.mapIndexed { index, parameter ->
-            arguments.getOrNull(index)
-                ?: parameter
-                    .takeIf { isWritten }
-                    ?.let { writtenIn(it, given) }
-                ?: RsType.Unknown
-        }
-        return RsType.Adt(item, all)
+        val all = if (isWritten) filled(parameters, given) else given
+        return RsType.Adt(
+            item,
+            parameters.map { all[it] ?: RsType.Unknown },
+        )
     }
 
     /** The associated type [name] that [trait] or one of its supertraits declares. */
@@ -419,6 +415,23 @@ object RsTypes {
             parameters,
             if (written == null) returned(closure, ofChild(closure)) else writtenIn(written),
         )
+    }
+
+    /** [given], with the default of each one of [parameters] that it does not have. One can name the ones before. */
+    private fun filled(
+        parameters: List<PsiElement>,
+        given: TypeBindings<RsType>,
+    ): TypeBindings<RsType> {
+        return parameters
+            .filter { given[it] == null && it.child(RS_TYPES) != null }
+            .fold(
+                given,
+            ) { known, parameter ->
+                val default = DEFAULT_GUARD.run(
+                    RsType.Unknown,
+                ) { writtenIn(parameter, known) }
+                known + TypeBindings(mapOf(parameter to default))
+            }
     }
 
     private fun function(

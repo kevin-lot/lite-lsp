@@ -379,6 +379,10 @@ sealed class RsType : LiteType<RsType> {
         override fun bind(given: TypeBindings<RsType>): RsType {
             return limited(Future(output.bind(given)))
         }
+
+        override fun completedBy(other: RsType): RsType {
+            return if (other is Future) Future(output.completedBy(other.output)) else this
+        }
     }
 
     /** A type that the code around chooses: `T`, `Self` of a trait, or the associated type of an unknown type. */
@@ -516,6 +520,10 @@ sealed class RsType : LiteType<RsType> {
 
         override fun bind(given: TypeBindings<RsType>): RsType {
             return limited(Slice(element.bind(given)))
+        }
+
+        override fun completedBy(other: RsType): RsType {
+            return if (other is Slice) Slice(element.completedBy(other.element)) else this
         }
 
         override fun elementType(): RsType {

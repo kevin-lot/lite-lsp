@@ -147,11 +147,8 @@ object RsPatterns {
                 E.FOR_EXPR -> RsTypes.ofChild(holder).elementType() ?: RsType.Unknown
                 E.LET_DECL -> {
                     val written = RsTypes.writtenIn(holder)
-                    if (written.isComplete) return@run written
-                    RsTypes
-                        .ofChild(holder)
-                        .takeIf { it.isKnown }
-                        ?: written
+                    // `let a: Result<_, A> = b;`
+                    if (written.isComplete) written else written.completedBy(RsTypes.ofChild(holder))
                 }
                 E.LET_EXPR -> RsTypes.ofChild(holder)
                 E.MATCH_ARM -> {
