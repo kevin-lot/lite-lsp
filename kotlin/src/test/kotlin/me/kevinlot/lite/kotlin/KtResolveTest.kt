@@ -59,6 +59,25 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `call of a library function named as a value around`() {
+        if (!attachStdlib()) return
+        listOf(
+            "fun f(xs: List<Int>) { val count = 1; xs.apply { <ref>count() } }",
+            "class A { val count = 1; fun f(xs: List<Int>) = xs.apply { <ref>count() } }",
+            "val count = 1\nfun f(xs: List<Int>) = xs.apply { <ref>count() }",
+        ).forEachIndexed { i, code ->
+            val targets = resolve.targets(TestFile(
+                "p$i/main.kt",
+                "package p$i\n$code",
+            ))
+            assertTrue(
+                "$code: $targets",
+                targets.isNotEmpty() && targets.all { it is PsiMethod },
+            )
+        }
+    }
+
+    @Test
     fun `catch parameter`() {
         one("fun f() { try {} catch (<def>e: Exception) { <ref>e } }")
     }

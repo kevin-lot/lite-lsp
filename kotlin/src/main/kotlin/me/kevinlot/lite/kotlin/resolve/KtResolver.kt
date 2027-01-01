@@ -97,19 +97,29 @@ object KtResolver {
         var prev: PsiElement = place
         var cur: PsiElement? = place.parent
         var libraryExtensions: List<PsiElement> = emptyList()
+
+        // `run` of the file wins over the one that the library has for the `this` around, a value `run` does not
+        fun orLibrary(found: List<PsiElement>): List<PsiElement> {
+            if (libraryExtensions.isEmpty() || found.any(::isFunction)) return found
+            return libraryExtensions
+        }
         while (cur != null) {
             val found: List<PsiElement> = when {
                 cur is KtFile -> {
-                    return fileScope(cur, name, call, typeOnly, place)
-                        .ifEmpty { libraryExtensions }
+                    return orLibrary(fileScope(
+                        cur,
+                        name,
+                        call,
+                        typeOnly,
+                        place,
+                    ))
                         .ifEmpty { defaultImports(name, call, typeOnly, place) }
                 }
                 typeOnly -> typeScope(cur, prev, name)
                 else -> valueScope(cur, prev, name, call, place)
             }
-            // `run` of the file wins over the one that the library has for the `this` around
             val isLibrary = found.all { it is PsiMethod && KtJava.extensionReceiver(it) != null }
-            if (!isLibrary) return found
+            if (!isLibrary) return orLibrary(found)
             libraryExtensions = libraryExtensions.ifEmpty { found }
             prev = cur
             cur = cur.parent
@@ -593,6 +603,11 @@ object KtResolver {
     /** `f` in `f(x)`. */
     private fun isCallee(ref: PsiElement): Boolean {
         return ref.parent?.node?.elementType == E.CALL_EXPRESSION && ref.parent.firstChild == ref
+    }
+
+    /** A class counts: its name calls its constructor. */
+    private fun isFunction(e: PsiElement): Boolean {
+        return e is KtFunction || e is KtClass || e is PsiMethod || e is PsiClass
     }
 
     private fun isPackage(
