@@ -51,6 +51,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `alias of itself is not a function`() {
+        one("typealias H = H\nfun <def>h() = 1\nclass A(val h: H) { fun f() = <ref>h() }")
+    }
+
+    @Test
     fun `apply receiver`() {
         one("class A { var <def>p = 1 } fun f() = A().apply { <ref>p = 2 }")
     }
@@ -72,6 +77,26 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
             "class E : p.Node()\n"
             + "fun f(e: E) = e.children.flatMap { it.children.filterIsInstance<B>() }.first().<ref>q",
         )
+    }
+
+    @Test
+    fun `call of a function of the file for a value that holds none`() {
+        one("fun <def>size() = 1\nclass A(val size: Int) { fun f() = <ref>size() }")
+    }
+
+    @Test
+    fun `call of a function that the constructor of the receiver takes`() {
+        one("class A(val <def>h: () -> Int)\nfun f(a: A) = a.<ref>h()")
+    }
+
+    @Test
+    fun `call of a function that the constructor takes`() {
+        one("class A(val <def>h: () -> Int) { fun f() = <ref>h() }")
+    }
+
+    @Test
+    fun `call of a function whose type is an alias`() {
+        one("typealias H = () -> Int\nclass A(val <def>h: H)\nfun f(a: A) = a.<ref>h()")
     }
 
     @Test
@@ -113,6 +138,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
                     .toSet(),
             )
         }
+    }
+
+    @Test
+    fun `call of a value that has an invoke`() {
+        one("class B { operator fun invoke() = 1 }\nclass A(val <def>b: B) { fun f() = <ref>b() }")
     }
 
     @Test
@@ -1254,6 +1284,16 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `parameter that extends another type`() {
+        one("class B\nfun String.<def>h() = 1\nfun f(s: String, h: B.() -> Int) = s.<ref>h()")
+    }
+
+    @Test
+    fun `parameter that extends the receiver`() {
+        one("fun f(s: String, <def>h: String.() -> Int) = s.<ref>h()")
+    }
+
+    @Test
     fun `project of a source set that is a content root`() {
         val main = "fun f() = shout()"
         myFixture.addFileToProject("w/settings.gradle.kts", "")
@@ -1281,6 +1321,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         } finally {
             roots.forEach { PsiTestUtil.removeContentEntry(module, it) }
         }
+    }
+
+    @Test
+    fun `property that extends the receiver`() {
+        one("class A { val <def>h: (String.() -> Int)? = null\nfun f(s: String) = s.<ref>h() }")
     }
 
     /** The IDE reads the class files with Java when the Kotlin plugin is disabled, and the tests have this plugin. */

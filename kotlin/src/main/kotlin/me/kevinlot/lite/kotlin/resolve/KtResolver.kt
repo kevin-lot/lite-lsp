@@ -63,6 +63,8 @@ object KtResolver {
     private val RESOLVE_KEY = Key.create<CachedValue<List<PsiElement>>>("lite.kt.resolve")
     private val IMPORTS_KEY = Key.create<CachedValue<Imports>>("lite.kt.imports")
 
+    private val ALIAS_GUARD = RecursionGuard()
+
     private val FUNCTION_VALUES = setOf(
         E.CALLABLE_REFERENCE_EXPRESSION,
         E.FUN,
@@ -109,7 +111,7 @@ object KtResolver {
         fun orLibrary(found: List<PsiElement>): List<PsiElement> {
             if (libraryExtensions.isEmpty()) return found
             return found
-                .filter { !isExtension(it) && (!call || isCallable(it)) }
+                .filter { !isExtension(it) && (!call || isCallable(it, place)) }
                 .ifEmpty { libraryExtensions }
         }
         while (cur != null) {
@@ -471,6 +473,27 @@ object KtResolver {
         return withoutOverridden(chosen)
     }
 
+    /** `String` for `fun String.f()` and `val String.f`, and for a call of `f: String.() -> Unit`. */
+    private fun extendedType(
+        decl: PsiElement,
+        call: Boolean,
+    ): PsiElement? {
+        val written = when (decl) {
+            is KtFunction -> return decl.receiverTypeReference
+            is KtParameter -> decl.typeReference
+            is KtProperty -> {
+                decl
+                    .receiverTypeReference
+                    ?.let { return it }
+                decl.typeReference
+            }
+            else -> null
+        }
+        if (!call) return null
+        val receiver = functionType(written)?.child(E.TYPE) as? KtElement
+        return receiver?.child(E.TYPE_REFERENCE)
+    }
+
     /** Extension functions/properties whose receiver is [ty] or one of its supertypes. */
     private fun extensions(
         ty: KtTy,
@@ -489,9 +512,7 @@ object KtResolver {
 
         fun inSources(found: List<PsiElement>): List<PsiElement> {
             return found.filter { decl ->
-                val receiverRef = (decl as? KtFunction)?.receiverTypeReference
-                    ?: (decl as? KtProperty)?.receiverTypeReference
-                    ?: return@filter false
+                val receiverRef = extendedType(decl, call) ?: return@filter false
                 accepts(decl, call) && KtTypes.typeOf(receiverRef).fit(value).isCertain
             }
         }
@@ -541,7 +562,11 @@ object KtResolver {
                 if (scope.node.elementType == E.BLOCK) {
                     return@flatMap sequenceOf(scope.children.filter { it is KtNamedDeclaration && it.name == name })
                 }
-                val self = KtTypes.receiverOf(scope) ?: return@flatMap emptySequence()
+                val parameters = (scope as? KtFunction)
+                    ?.valueParameters
+                    .orEmpty()
+                    .filter { it.name == name }
+                val self = KtTypes.receiverOf(scope) ?: return@flatMap sequenceOf(parameters)
                 val members = TypeHierarchy(self)
                     .types
                     .asSequence()
@@ -550,7 +575,7 @@ object KtResolver {
                 val companion = (scope as? KtClass)
                     ?.let { companionMembers(it, name, call) }
                     .orEmpty()
-                members + sequenceOf(companion)
+                sequenceOf(parameters) + members + sequenceOf(companion)
             }
     }
 
@@ -647,6 +672,33 @@ object KtResolver {
         return KtOverloads.byArgumentTypes(candidates, call)
     }
 
+    /** `() -> Unit` of `(() -> Unit)?` or of a type alias, not the one of `List<() -> Unit>`. */
+    private fun functionType(type: PsiElement?): KtElement? {
+        return when (type?.node?.elementType) {
+            E.FUNCTION_TYPE -> type as? KtElement
+            E.NULLABLE_TYPE,
+            E.TYPE_REFERENCE -> type.children.firstNotNullOfOrNull { functionType(it) }
+            E.USER_TYPE -> {
+                val name = type.children.lastOrNull() as? KtNameReferenceExpression
+                val alias = name
+                    ?.let { resolve(it) }
+                    ?.firstOrNull() as? KtTypeAlias
+                ALIAS_GUARD.run(
+                    null,
+                ) { functionType(alias?.typeReference) }
+            }
+            else -> null
+        }
+    }
+
+    private fun hasInvoke(
+        value: PsiElement,
+        place: PsiElement,
+    ): Boolean {
+        val type = KtTypes.valueType(value)
+        return typeMembers(type, "invoke", call = true, place).isNotEmpty()
+    }
+
     /** The sources that the import of [path] names: of its package, or of its object. */
     private fun importedSources(
         place: PsiElement,
@@ -680,17 +732,22 @@ object KtResolver {
         }
     }
 
-    /** Whether `f()` can call [e]: a class has a constructor, and a value can hold a function. */
-    private fun isCallable(e: PsiElement): Boolean {
+    /** Whether `f()` can call [e]: a class has a constructor, and a value can hold a function or an `invoke`. */
+    private fun isCallable(
+        e: PsiElement,
+        place: PsiElement,
+    ): Boolean {
         return when (e) {
             is KtClass,
             is KtFunction,
             is KtTypeAlias,
             is PsiClass,
             is PsiMethod -> true
-            is KtParameter -> isFunctionType(e.typeReference)
+            is KtParameter -> functionType(e.typeReference) != null || hasInvoke(e, place)
             is KtProperty -> {
-                isFunctionType(e.typeReference) || e.initializer?.node?.elementType in FUNCTION_VALUES
+                functionType(e.typeReference) != null
+                    || e.initializer?.node?.elementType in FUNCTION_VALUES
+                    || hasInvoke(e, place)
             }
             else -> false
         }
@@ -706,16 +763,6 @@ object KtResolver {
             is KtFunction -> e.receiverTypeReference != null
             is KtProperty -> e.receiverTypeReference != null
             is PsiMethod -> KtJava.extensionReceiver(e) != null
-            else -> false
-        }
-    }
-
-    /** `() -> Unit`, `(() -> Unit)?`, not `List<() -> Unit>`. */
-    private fun isFunctionType(type: PsiElement?): Boolean {
-        return when (type?.node?.elementType) {
-            E.FUNCTION_TYPE -> true
-            E.NULLABLE_TYPE,
-            E.TYPE_REFERENCE -> type.children.any { isFunctionType(it) }
             else -> false
         }
     }
@@ -863,14 +910,16 @@ object KtResolver {
     ): List<PsiElement> {
         return when (decl) {
             is KtClass -> {
+                val declared = declarationsIn(decl.body, name, call)
                 val properties = decl
                     .primaryConstructorParameters
-                    .filter { it.isProperty && it.name == name && (!call || isReferenced(place)) }
+                    .filter { it.isProperty && it.name == name }
+                    .filter { !call || isReferenced(place) || (declared.isEmpty() && isCallable(it, place)) }
                 // Generated members of data classes navigate to the class itself.
                 val isGenerated = call
                     && decl.hasModifier(T.kw("data"))
                     && (name == "copy" || name.matches(COMPONENT_N))
-                (declarationsIn(decl.body, name, call) + properties)
+                (declared + properties)
                     .ifEmpty { listOfNotNull(decl.takeIf { isGenerated }) }
             }
             is KtObjectDeclaration -> declarationsIn(decl.body, name, call)
