@@ -249,7 +249,9 @@ Scala 2 and the common Scala 3 syntax: `.scala`, `.sc`, `.sbt`.
   inherited ones through `extends` / `with` / `implements` / `on`, extension methods. `a.b` follows the type of `a`:
   declared, or read from its value (`var a = A();`, `A.named()`, `const A()`, a call and its return type, a field or a
   getter, `await`, `as`, `!`, a cascade `a..b()`), with type arguments (`Box<A>().value`, the element of a `List<A>`,
-  the variable of a `for in`).
+  the variable of a `for in`, also for a class that extends or implements a collection). A `T extends A` has the
+  members of `A`. As in Dart, the last mixin comes before the other mixins, then the superclass, then the interfaces;
+  `super.b` starts after the class itself.
 - **Operators and literals**: `a + b`, `-a`, `a[i]` give what the operator of the type of `a` returns (`int + int` is
   an `int`, with a `double` a `double`); comparisons, `is`, `!`, `&&` and `||` a `bool`; `{k: v}` is a `Map`, `{a}` a
   `Set`; an assignment and a `switch` expression have the type of their value. The elements of a collection are read
@@ -260,13 +262,14 @@ Scala 2 and the common Scala 3 syntax: `.scala`, `.sc`, `.sbt`.
   pattern field (`Circle(radius: var r)`) → the member or the record field. The label of a record literal (`(n: a)`)
   → the field of the record type the literal is given to: a typed variable, the result of its function, a parameter.
 - **Extensions**: a member no class declares comes from the extensions the file sees, the ones whose `on` type the
-  receiver is (a supertype, `on List<T>` with `T` read from the receiver, `on T`), the most specific first (`on Sub`
-  before `on Base`, a class before `on T`); all of them when the type is unknown or none fits. `Ext(x).m()` and
-  `Ext.staticMember` name the extension.
+  receiver is (a supertype, `on List<T>` with `T` read from the receiver, `on T` with its bound, a record with the same
+  fields), the most specific first (`on Sub` before `on Base`, a class before `on T`); all of them when the type is
+  unknown or none fits. `Ext(x).m()` and `Ext.staticMember` name the extension.
 - **Closures and generic calls**: the parameters of a closure take the types of the function type it is given to
   (`xs.map((e) => e.name)`, `then((value) => …)`, `itemBuilder: (context, index) => …`), written on the parameter,
   behind a `typedef` or on the field of `this.x`. The type parameters of a method or a constructor are read from its
   arguments and from what its closures return (`xs.map((e) => e.shape).first`, `Box(a).value`), or written (`f<A>()`).
+  A function or a method given by its name does the same (`xs.map(parse).first`).
   An `async` closure returns a `Future` of its value. A closure is also typed by the variable or field it is assigned
   to, the result of the function returning it, and the type arguments of the collection it is in.
 - **Constructors**: `A()`, `new A()`, `const A()` → the unnamed constructor when the class writes one, else the class;

@@ -392,7 +392,7 @@ class DartInheritanceTest : DartTestCase() {
         val setter = "="
             .takeIf { declaration.elementType == E.SETTER_DECLARATION }
             .orEmpty()
-        return "${DartInheritance.ownerOf(name)?.let { DartType(it).name }}.${name.text}$setter"
+        return "${DartInheritance.ownerOf(name)?.let { DartType.Cls(it).name }}.${name.text}$setter"
     }
 
     private fun nth(

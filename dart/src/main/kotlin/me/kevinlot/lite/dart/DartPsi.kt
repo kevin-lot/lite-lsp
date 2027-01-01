@@ -47,8 +47,7 @@ class DartFieldReference(
     }
 
     override fun resolve(): PsiElement? {
-        return DartTypes
-            .expected(element.declaration.parent)
+        return (DartTypes.expected(element.declaration.parent) as? DartType.Record)
             ?.let { DartPatterns.recordField(it, element.text) }
             ?.takeIf { it != element }
     }

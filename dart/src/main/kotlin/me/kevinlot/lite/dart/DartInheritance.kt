@@ -224,9 +224,10 @@ object DartInheritance : LiteHierarchy {
     }
 
     private fun supertypes(owner: PsiElement): List<PsiElement> {
-        return DartTypes
-            .supertypes(DartType(owner))
-            .map { it.declaration }
+        return DartType
+            .Cls(owner)
+            .supertypes()
+            .mapNotNull { it.declaration }
     }
 
     private fun writes(member: DartName): Boolean {

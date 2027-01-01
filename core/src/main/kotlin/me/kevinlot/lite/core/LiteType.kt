@@ -37,7 +37,7 @@ interface LiteType<T : LiteType<T>> {
 }
 
 /** What each type parameter stands for: `T` is `Shape`. */
-class TypeBindings<T : LiteType<T>>(
+data class TypeBindings<T : LiteType<T>>(
     val types: Map<PsiElement, T> = emptyMap(),
 ) {
     companion object {
