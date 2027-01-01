@@ -1,11 +1,15 @@
 package me.kevinlot.lite.kotlin
 
+import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiPolyVariantReference
+import com.intellij.psi.impl.compiled.ClsFileImpl
+import com.intellij.psi.impl.java.stubs.PsiMethodStub
+import com.intellij.psi.impl.java.stubs.PsiParameterStub
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
@@ -85,6 +89,14 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `companion member`() {
         one("class A { companion object { fun <def>create() = A() } } fun f() = A.<ref>create()")
+    }
+
+    @Test
+    fun `compiled extension on an array with no known element`() {
+        if (attachStdlib()) java(
+            "fun f() = arrayOf(nope()).<ref>first()",
+            "first",
+        )
     }
 
     @Test
@@ -428,6 +440,16 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
                 "package app\nfun f() = lib.Tools.<ref>run()",
             ),
         )
+    }
+
+    @Test
+    fun `function of the file named as one of the library in a class`() {
+        if (attachStdlib()) only("fun <def>listOf(a: Int) {}\nclass A { fun f() = <ref>listOf(1) }")
+    }
+
+    @Test
+    fun `function of the file named as one of the library in an object`() {
+        if (attachStdlib()) only("fun <def>listOf(a: Int) {}\nobject A { fun f() = <ref>listOf(1) }")
     }
 
     @Test
@@ -1000,6 +1022,31 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         } finally {
             roots.forEach { PsiTestUtil.removeContentEntry(module, it) }
         }
+    }
+
+    /** The IDE reads the class files with Java when the Kotlin plugin is disabled, and the tests have this plugin. */
+    @Test
+    fun `receiver of a compiled extension read as java`() {
+        if (!attachStdlib()) return
+        val jar = GradleProjects
+            .jarsFor(null)
+            .first { it.name.startsWith("kotlin-stdlib-2") }
+        val file = JarFileSystem
+            .getInstance()
+            .refreshAndFindFileByPath("${jar.path}!/kotlin/StandardKt__StandardKt.class")
+            ?: error("no class file in $jar")
+        val names = ClsFileImpl
+            .buildFileStub(file, file.contentsToByteArray())
+            ?.childrenStubs
+            .orEmpty()
+            .flatMap { it.childrenStubs }
+            .filterIsInstance<PsiMethodStub>()
+            .filter { it.name == "run" }
+            .flatMap { it.childrenStubs }
+            .flatMap { it.childrenStubs }
+            .filterIsInstance<PsiParameterStub>()
+            .map { it.name }
+        assertContainsElements(names, "\$this\$run", "block")
     }
 
     @Test

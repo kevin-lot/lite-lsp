@@ -70,8 +70,8 @@ sealed class KtTy : LiteType<KtTy> {
                 is Arr -> {
                     when {
                         type.isPrimitive != isPrimitive -> KtFit.NONE
-                        // the element of `Array<*>` is unknown
-                        element == Unknown -> KtFit.GENERIC
+                        // `Array<*>` and `Array<T>` take each array, also one with an element that Lite does not know
+                        element is Param || element == Unknown -> KtFit.GENERIC
                         else -> element.fit(TypeHierarchy(type.element))
                     }
                 }

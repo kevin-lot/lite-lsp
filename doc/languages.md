@@ -113,8 +113,8 @@ Try every entry in [`playground/`](../playground/README.md).
   necessary. After a clone, a clean of the Gradle cache or a change of the IntelliJ version, run a build
   (`./gradlew buildPlugin`).
 - **Overloads**: chosen by argument count, then by argument types (positional and named, `vararg`, Java primitives as
-  their boxes, an integer literal also fits `Long`): the most specific parameter wins, and unknown types keep every
-  candidate.
+  their boxes, the elements of an array, an integer literal also fits `Long`): the most specific parameter wins, and
+  unknown types keep every candidate.
 - **Smart casts**: an `is` check narrows a parameter, a `val`, a local `var`, `it` or a destructured entry where it
   holds: `if (x is T)`, the guard `if (x !is T) return` (or `throw`, `break`, `continue`), `x is T && …`,
   `x !is T || …`, `when (x) { is T -> … }`, `when (val s = …)`, `when { x is T -> … }`, `require(x is T)` /

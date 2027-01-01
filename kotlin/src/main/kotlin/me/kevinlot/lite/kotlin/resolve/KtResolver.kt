@@ -466,13 +466,9 @@ object KtResolver {
         return KtJava
             .facadeFunctions(place, packages, name)
             .filter { m ->
-                val first = (m as? PsiMethod)
-                    ?.parameterList
-                    ?.parameters
-                    ?.firstOrNull()
-                    ?: return@filter false
+                val receiver = (m as? PsiMethod)?.let { KtJava.extensionReceiver(it) } ?: return@filter false
                 KtTypes
-                    .parameterType(first.type, m)
+                    .parameterType(receiver.type, m)
                     .fit(value)
                     .isCertain
             }

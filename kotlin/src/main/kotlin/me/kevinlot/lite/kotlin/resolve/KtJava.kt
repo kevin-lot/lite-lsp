@@ -11,6 +11,7 @@ import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiModifier
 import com.intellij.psi.PsiNamedElement
+import com.intellij.psi.PsiParameter
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.InheritanceUtil
 import com.intellij.psi.util.PsiTreeUtil
@@ -174,6 +175,15 @@ object KtJava {
         return KtClasspath
             .of(member.project)
             .findJarClass(QualifiedName(name))
+    }
+
+    /** The receiver of a function that Kotlin compiled from `fun T.f()`: `$this$f`, and `$receiver` in old jars. */
+    fun extensionReceiver(method: PsiMethod): PsiParameter? {
+        return method
+            .parameterList
+            .parameters
+            .firstOrNull()
+            ?.takeIf { it.name.startsWith("\$this") || it.name == "\$receiver" }
     }
 
     /** Static functions named [name] compiled from Kotlin top-level declarations of [packages]. */
