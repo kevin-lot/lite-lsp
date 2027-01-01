@@ -170,8 +170,8 @@ class DartSecurityTest : DartTestCase() {
     @Test
     fun `long chains of calls resolve in linear time`() {
         LinearTime(
-            20,
-            from = 5,
+            4_000,
+            from = 1_000,
         ) { "class A { A b() => this; } void f(A a) { a${".b()".repeat(it)}; }" }.check(::resolveTime)
         LinearTime(
             20,

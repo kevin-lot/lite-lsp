@@ -185,6 +185,22 @@ object DartResolver {
             .orEmpty()
     }
 
+    /** The expression before the dot: `a` of `a.b`, the target of a cascade (`a..b()`). */
+    fun receiverOf(ref: DartRef): PsiElement? {
+        val parent = ref.parent
+        if (parent.isA(E.REFERENCE_EXPRESSION) && parent.firstChild != ref) return parent.firstChild
+        val top = generateSequence<PsiElement>(
+            ref,
+        ) { e -> e.parent.takeIf { it.elementType in TRANSPARENT && it.firstChild == e } }
+            .last()
+        val cascaded = top.prevSibling?.let { it.isA(T.op("..")) || it.isA(T.op("?..")) } == true
+        return top
+            .parent
+            .takeIf { it.isA(E.CASCADE_REFERENCE_EXPRESSION) && cascaded }
+            ?.parent
+            ?.firstChild
+    }
+
     /** A name whose type needs the name itself (`var a = b; var b = a;`) resolves to nothing instead of looping. */
     fun resolve(ref: DartRef): List<PsiElement> {
         return GUARD.run(
@@ -489,22 +505,6 @@ object DartResolver {
             .filter { !it.isA(E.BLOCK) }
             .flatMap(::bound)
             .filter { it.text == name }
-    }
-
-    /** The expression before the dot: `a` of `a.b`, the target of a cascade (`a..b()`). */
-    private fun receiverOf(ref: DartRef): PsiElement? {
-        val parent = ref.parent
-        if (parent.isA(E.REFERENCE_EXPRESSION) && parent.firstChild != ref) return parent.firstChild
-        val top = generateSequence<PsiElement>(
-            ref,
-        ) { e -> e.parent.takeIf { it.elementType in TRANSPARENT && it.firstChild == e } }
-            .last()
-        val cascaded = top.prevSibling?.let { it.isA(T.op("..")) || it.isA(T.op("?..")) } == true
-        return top
-            .parent
-            .takeIf { it.isA(E.CASCADE_REFERENCE_EXPRESSION) && cascaded }
-            ?.parent
-            ?.firstChild
     }
 
     /** The members that [ref] reads without `this`, in the class or the extension [scope]. */

@@ -15,6 +15,8 @@ import me.kevinlot.lite.dart.DartTokens as T
 
 /** Types of expressions, as far as they are written: declared types, constructor calls, return types, initializers. */
 object DartTypes {
+    /** The receivers that one level of recursion reads: with the depth of the guard, 2 048 calls in a chain. */
+    private const val STEP = 32
     private val ALIAS_GUARD = RecursionGuard(maxRuns = 1_000)
     private val GUARD = RecursionGuard()
     val METHODS = setOf(
@@ -160,17 +162,15 @@ object DartTypes {
         return theirs.accepts(TypeHierarchy(own)) && !own.accepts(TypeHierarchy(theirs))
     }
 
-    /** A closure reads the receiver of its call again: without the cache, each call of a chain doubles the work. */
+    /** The receivers come first, from the start of the chain: its length does not make the recursion deep. */
     fun of(expression: PsiElement?): DartType {
         expression ?: return DartType.Unknown
-        return GUARD.run(
-            DartType.Unknown,
-        ) { LiteCache.cachedNonRecursive(
-            expression,
-            TYPE,
-            DartLibraryOracle,
-            DartType.Unknown,
-        ) { compute(expression) ?: DartType.Unknown } }
+        generateSequence(receiver(expression), ::receiver)
+            .take(STEP)
+            .toList()
+            .asReversed()
+            .forEach { val _ = cached(it) }
+        return cached(expression)
     }
 
     /**
@@ -293,6 +293,18 @@ object DartTypes {
             "Map",
             types.ifEmpty { listOf(DartType.Unknown, DartType.Unknown) },
         )
+    }
+
+    /** A closure reads the receiver of its call again: without the cache, each call of a chain doubles the work. */
+    private fun cached(expression: PsiElement): DartType {
+        return GUARD.run(
+            DartType.Unknown,
+        ) { LiteCache.cachedNonRecursive(
+            expression,
+            TYPE,
+            DartLibraryOracle,
+            DartType.Unknown,
+        ) { compute(expression) ?: DartType.Unknown } }
     }
 
     private fun collection(
@@ -557,6 +569,20 @@ object DartTypes {
             .filter { DartCalls.parameters(it.element.parent).size == 1 }
             .map { (member, owner) -> declared(member, owner) }
         return DartType.best(types)
+    }
+
+    /** The expression whose type [e] needs first: `a` for `a.b()`, `a[0]`, `a!` and `a + b`. */
+    private fun receiver(e: PsiElement): PsiElement? {
+        return when (e.elementType) {
+            E.ARRAY_ACCESS_EXPRESSION -> indexed(e)
+            E.BINARY_EXPRESSION,
+            E.PARENTHESIZED_EXPRESSION,
+            E.SUFFIX_EXPRESSION,
+            E.VALUE_EXPRESSION -> e.children.firstOrNull()
+            E.CALL_EXPRESSION -> DartResolver.lastName(e.firstChild)?.let(DartResolver::receiverOf)
+            E.REFERENCE_EXPRESSION -> DartResolver.lastName(e)?.let(DartResolver::receiverOf)
+            else -> null
+        }
     }
 
     /** The type that a name writes: a class, a type parameter, or what a `typedef` names. */
