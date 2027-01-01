@@ -14,7 +14,7 @@ class IntellijPlatform private constructor(
     private val record: File,
 ) {
     companion object {
-        /** The file that gives the folder of an IntelliJ. Each build writes it again. */
+        /** The folder of an IntelliJ. Gradle writes it when it configures the build, not with a reused configuration. */
         private const val PATH_FILE = "platform-path.txt"
         private const val RECORDS = ".intellijPlatform/localPlatformArtifacts"
         private val ARTIFACT = Regex("""<artifact\s([^>]*)>""")
@@ -32,7 +32,7 @@ class IntellijPlatform private constructor(
                 ?.let { FilePath(it.groupValues[1]) }
         }
 
-        /** The IntelliJ of the last build of the project of [script], or null when it is not a plugin project. */
+        /** The IntelliJ last configured for the build of [script], or null when it is not a plugin project. */
         fun of(script: File): IntellijPlatform? {
             val build = generateSequence(script.parentFile) { it.parentFile }
                 .firstOrNull { dir -> SETTINGS.any { File(dir, it).isFile } }
