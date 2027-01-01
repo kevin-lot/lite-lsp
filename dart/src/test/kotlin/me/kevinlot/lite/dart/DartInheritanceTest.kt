@@ -353,6 +353,33 @@ class DartInheritanceTest : DartTestCase() {
     }
 
     @Test
+    fun `rename of a getter renames the parameters of the field that overrides it`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.dart",
+                "abstract class A { int get <caret>run; }\nclass B implements A { @override final int <ref>run; "
+                + "B({required this.<ref>run}); }\nvar b = B(<ref>run: 1);",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename of a member of two supertypes renames both`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.dart",
+                "abstract class A { void <ref>run(); }\nabstract class B { void <ref>run(); }\n"
+                + "class C implements A, B { void <caret>run() {} }\nclass D implements B { void <ref>run() {} }\n"
+                + "void f(B b) => b.<ref>run();",
+            ),
+        )
+    }
+
+    @Test
     fun `rename of a private member leaves the same name of another library`() {
         myFixture.checkRename(
             "_run",
@@ -392,7 +419,7 @@ class DartInheritanceTest : DartTestCase() {
         val setter = "="
             .takeIf { declaration.elementType == E.SETTER_DECLARATION }
             .orEmpty()
-        return "${DartInheritance.ownerOf(name)?.let { DartType.Cls(it).name }}.${name.text}$setter"
+        return "${DartInheritance.ownerOf(name)?.text}.${name.text}$setter"
     }
 
     private fun nth(
@@ -406,6 +433,7 @@ class DartInheritanceTest : DartTestCase() {
     private fun overridden(name: DartName): List<String> {
         return DartInheritance
             .overridden(name)
+            .filterIsInstance<DartName>()
             .map(::label)
     }
 

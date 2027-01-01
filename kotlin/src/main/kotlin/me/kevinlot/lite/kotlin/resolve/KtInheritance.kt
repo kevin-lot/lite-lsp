@@ -2,16 +2,16 @@ package me.kevinlot.lite.kotlin.resolve
 
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiField
 import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiNamedElement
+import com.intellij.psi.PsiReferenceList
 import com.intellij.psi.search.SearchScope
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LiteHierarchy
 import me.kevinlot.lite.core.LiteImplementationSearcher
+import me.kevinlot.lite.core.LiteOverrideReference
 import me.kevinlot.lite.core.LiteOverrideRenameProcessor
-import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.kotlin.lexer.KtTokens as T
 import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
 import me.kevinlot.lite.kotlin.psi.KtClass
@@ -28,22 +28,13 @@ class KtImplementationSearcher : LiteImplementationSearcher(
     KtInheritance,
 )
 
-/** The name of an `override` member points to the member it overrides: usages and rename of the base reach it. */
+/** A name that Kotlin does not accept as it is goes in backticks. */
 class KtOverrideReference(
     element: KtNamedDeclaration,
-) : LiteReference<KtNamedDeclaration>(
+) : LiteOverrideReference(
     element,
-    { element.nameIdentifier },
+    KtInheritance,
 ) {
-    /** The override of an override is a use of the member at the top of the chain too. */
-    override fun isReferenceTo(element: PsiElement): Boolean {
-        return super.isReferenceTo(element) || element in KtInheritance.ancestors(this.element)
-    }
-
-    override fun resolveTargets(): List<PsiElement> {
-        return KtInheritance.overridden(element)
-    }
-
     override fun written(
         nameToken: PsiElement,
         newName: String,
@@ -52,19 +43,48 @@ class KtOverrideReference(
     }
 }
 
+/** The IDE renames a Java method and its Java overrides: this one comes after it, for the Kotlin members. */
 class KtOverrideRenameProcessor : LiteOverrideRenameProcessor(
     KtInheritance,
-)
+) {
+    override fun canProcessElement(element: PsiElement): Boolean {
+        return super.canProcessElement(element) || (element is PsiMethod && LiteHierarchy.isOwn(element))
+    }
+}
 
 /** Supertypes and overrides, both ways: an `override` to what it overrides, a type or member to its implementations. */
-object KtInheritance : LiteHierarchy {
-    /** Kotlin classes and objects that extend [type], Kotlin or Java. */
+object KtInheritance : LiteHierarchy(
+    KtLibraryOracle,
+) {
+    /** Not `permits`: it names the subtypes. */
+    private val JAVA_SUPERTYPES = setOf(
+        PsiReferenceList.Role.EXTENDS_LIST,
+        PsiReferenceList.Role.IMPLEMENTS_LIST,
+    )
+
+    /** The Kotlin types only: the IDE finds the Java ones. */
     override fun inheritors(
         type: PsiElement,
         scope: SearchScope,
-    ): List<KtNamedDeclaration> {
-        if (type !is KtClass && type !is PsiClass) return emptyList()
-        return subtypes(type, scope)
+    ): List<PsiElement> {
+        return super.inheritors(type, scope).filterIsInstance<KtNamedDeclaration>()
+    }
+
+    /**
+     * The class whose supertype list names [user] as a supertype (not as a type argument of one). A Java class counts:
+     * a Kotlin one can extend it.
+     */
+    override fun inheritorsAt(
+        user: PsiElement,
+        type: PsiElement,
+    ): List<PsiElement> {
+        val java = user.parent as? PsiReferenceList
+        if (java != null) return listOfNotNull(java.parent as? PsiClass).filter { java.role in JAVA_SUPERTYPES }
+        val list = PsiTreeUtil.findFirstParent(
+            user,
+        ) { it.node?.elementType == E.SUPER_TYPE_LIST } ?: return emptyList()
+        val owner = list.parent as? KtNamedDeclaration ?: return emptyList()
+        return listOf(owner).filter { user.parent?.parent in superTypeReferences(it) }
     }
 
     override fun isMember(element: PsiElement): Boolean {
@@ -74,33 +94,39 @@ object KtInheritance : LiteHierarchy {
             && ownerOf(element) != null
     }
 
-    override fun overridden(member: PsiElement): List<PsiElement> {
-        if (member !is KtNamedDeclaration || !member.hasModifier(T.kw("override"))) return emptyList()
-        val owner = ownerOf(member) ?: return emptyList()
-        return LiteHierarchy.nearest(
-            owner,
-            ::supertypes,
-        ) { declared(it, member) }
+    override fun isType(element: PsiElement): Boolean {
+        return element is KtClass || element is PsiClass
     }
 
-    override fun overriders(
+    override fun members(
+        type: PsiElement,
         member: PsiElement,
-        scope: SearchScope,
-    ): List<KtNamedDeclaration> {
-        if (member !is KtFunction && member !is KtProperty && member !is KtParameter && member !is PsiMethod) {
-            return emptyList()
+    ): List<PsiElement> {
+        return when (type) {
+            is KtClass ->
+                (
+                    type.body?.childrenOf<KtNamedDeclaration>().orEmpty()
+                    + type.primaryConstructorParameters.filter { it.isProperty }
+                )
+            is KtObjectDeclaration -> type.body?.childrenOf<KtNamedDeclaration>().orEmpty()
+            is PsiClass -> javaMembers(type, member)
+            else -> emptyList()
         }
-        val name = (member as? PsiNamedElement)?.name ?: return emptyList()
-        val owner = ownerOf(member) ?: return emptyList()
-        val renamed = (member as? PsiMethod)?.let(KtJava::renamed)
-        return subtypes(owner, scope)
-            .flatMap(::members)
-            .filter { it.name == name || it.name == renamed || getterOf(it) == name }
-            .filter { it.hasModifier(T.kw("override")) && sameKind(it, member) && arity(it) == arity(member) }
+    }
+
+    override fun overrides(
+        member: PsiElement,
+        base: PsiElement,
+    ): Boolean {
+        if (member !is KtNamedDeclaration || !member.hasModifier(T.kw("override"))) return false
+        if (!sameKind(member, base) || arity(member) != arity(base)) return false
+        // the name in Java can be another one: `getURL()` for `URL`, `keySet()` for `keys`
+        if (base is PsiMethod) return base in base.containingClass?.let { javaMembers(it, member) }.orEmpty()
+        return (base as? PsiNamedElement)?.name == member.name
     }
 
     /** Class or object whose body (or primary constructor) declares [member]. */
-    fun ownerOf(member: PsiElement): PsiElement? {
+    override fun ownerOf(member: PsiElement): PsiElement? {
         if (member is PsiMember) return member.containingClass
         val parent = member.parent ?: return null
         if (parent.node.elementType == E.CLASS_BODY) {
@@ -112,6 +138,10 @@ object KtInheritance : LiteHierarchy {
         return null
     }
 
+    override fun supertypes(type: PsiElement): List<PsiElement> {
+        return superTypeReferences(type).mapNotNull { KtTypes.typeOf(it).declaration }
+    }
+
     private fun arity(member: PsiElement): Int {
         return when (member) {
             is KtFunction -> member.valueParameters.size
@@ -120,46 +150,13 @@ object KtInheritance : LiteHierarchy {
         }
     }
 
-    private fun declared(
-        type: PsiElement,
-        member: KtNamedDeclaration,
+    /** The members of [type] with the name of [member], as Kotlin sees them. */
+    private fun javaMembers(
+        type: PsiClass,
+        member: PsiElement,
     ): List<PsiElement> {
-        val name = member.name ?: return emptyList()
-        val candidates = when (type) {
-            is KtNamedDeclaration -> members(type).filter { it.name == name }
-            is PsiClass -> KtJava.members(type, name, member is KtFunction)
-            else -> emptyList()
-        }
-        return candidates.filter { sameKind(member, it) && arity(it) == arity(member) }
-    }
-
-    /** The getter in the class file of a property: `getURL` for `URL`. */
-    private fun getterOf(member: KtNamedDeclaration): String? {
-        if (member is KtFunction) return null
-        return member
-            .name
-            ?.let { "get" + it.replaceFirstChar(Char::uppercaseChar) }
-    }
-
-    /** The class whose supertype list names [ref] as a supertype (not as a type argument of one). */
-    private fun inheritorAt(ref: PsiElement): KtNamedDeclaration? {
-        val list = PsiTreeUtil.findFirstParent(
-            ref,
-        ) { it.node?.elementType == E.SUPER_TYPE_LIST } ?: return null
-        val owner = list.parent as? KtNamedDeclaration ?: return null
-        return owner.takeIf { ref.parent?.parent in superTypeReferences(owner) }
-    }
-
-    private fun members(owner: KtNamedDeclaration): List<KtNamedDeclaration> {
-        return when (owner) {
-            is KtClass ->
-                (
-                    owner.body?.childrenOf<KtNamedDeclaration>().orEmpty()
-                    + owner.primaryConstructorParameters.filter { it.isProperty }
-                )
-            is KtObjectDeclaration -> owner.body?.childrenOf<KtNamedDeclaration>().orEmpty()
-            else -> emptyList()
-        }
+        val name = (member as? KtNamedDeclaration)?.name ?: return emptyList()
+        return KtJava.members(type, name, member is KtFunction)
     }
 
     private fun sameKind(
@@ -169,19 +166,7 @@ object KtInheritance : LiteHierarchy {
         if (member is KtFunction) return other is KtFunction || other is PsiMethod
         return other is KtProperty
             || other is KtParameter
-            || other is PsiField
             || (other is PsiMethod && arity(other) == 0)
-    }
-
-    private fun subtypes(
-        type: PsiElement,
-        scope: SearchScope,
-    ): List<KtNamedDeclaration> {
-        return LiteHierarchy
-            .reachable(
-                type,
-            ) { next -> LiteHierarchy.users(next, scope).mapNotNull(::inheritorAt) }
-            .filterIsInstance<KtNamedDeclaration>()
     }
 
     private fun superTypeReferences(owner: PsiElement?): List<KtElement> {
@@ -190,9 +175,5 @@ object KtInheritance : LiteHierarchy {
             is KtObjectDeclaration -> owner.superTypeReferences
             else -> emptyList()
         }
-    }
-
-    private fun supertypes(type: PsiElement): List<PsiElement> {
-        return superTypeReferences(type).mapNotNull { KtTypes.typeOf(it).declaration }
     }
 }

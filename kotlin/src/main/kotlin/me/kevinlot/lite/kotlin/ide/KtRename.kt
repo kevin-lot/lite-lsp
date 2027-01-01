@@ -18,6 +18,7 @@ import me.kevinlot.lite.kotlin.psi.KtParameter
 import me.kevinlot.lite.kotlin.psi.KtProperty
 import me.kevinlot.lite.kotlin.psi.KtTypeAlias
 import me.kevinlot.lite.kotlin.psi.KtTypeParameter
+import me.kevinlot.lite.kotlin.resolve.KtInheritance
 
 class KtFindUsagesProvider : LiteFindUsagesProvider(
     ::KtLexer,
@@ -60,6 +61,7 @@ class KtNamesValidator : LiteNamesValidator(
 }
 
 class KtRefactoringSupportProvider : LiteRefactoringSupport(
+    hierarchy = KtInheritance,
     local = { (it is KtProperty && it.isLocal) || it is KtDestructuringEntry || (
         it is KtParameter
         && it.parent?.parent !is KtClass

@@ -17,12 +17,6 @@ import me.kevinlot.lite.typescript.psi.TsReferenceExpr
 object TsMembers {
     private val ES5_ASSIGNED = Key.create<CachedValue<Map<Assigned, List<TsReferenceExpr>>>>("lite.ts.es5Assigned")
     private val MEMBERS = Key.create<CachedValue<Map<String, List<TsNamedDecl>>>>("lite.ts.members")
-    private val PARAMETER_PROPERTY = listOf(
-        "private",
-        "protected",
-        "public",
-        "readonly",
-    )
 
     fun constructorOf(decl: PsiElement): TsFunction? {
         return (decl as? TsClass)
@@ -61,10 +55,9 @@ object TsMembers {
             .filter { !it.isStatic }
         if (declared.isNotEmpty() || cls.isInterface) return declared
         val constructor = constructorOf(cls) ?: return emptyList()
-        // constructor(private readonly x: T): parameter properties
         constructor
             .parameters
-            .firstOrNull { p -> p.name == name && PARAMETER_PROPERTY.any { p.hasModifier(it) } }
+            .firstOrNull { p -> p.name == name && p.isParameterProperty }
             ?.let { return listOf(it) }
         // JavaScript: `this.x = …` in the constructor
         return thisAssignment(constructor.body, name)

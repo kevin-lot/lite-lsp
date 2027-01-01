@@ -153,6 +153,7 @@ class ScalaNamesValidator : LiteNamesValidator(
 }
 
 class ScalaRefactoringSupportProvider : LiteRefactoringSupport(
+    hierarchy = ScalaInheritance,
     local = { it is ScalaVariable && it.useScope is LocalSearchScope },
     member = { it is ScalaNamed },
 )

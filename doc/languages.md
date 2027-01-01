@@ -100,8 +100,9 @@ Try every entry in [`playground/`](../playground/README.md).
   `map.keys` → `keySet()`, `map.entries` → `entrySet()`, `n.toInt()` → `intValue()`, `list.removeAt(0)` → `remove(int)`.
   `A::f`, `a::f` and `super.f()` → the member `f`.
 - **Inheritance**: Go to Implementation lists the Kotlin subclasses of a class or
-  interface (Kotlin or Java) and the overrides of a member; Ctrl/Cmd+Click on an `override` name goes to the member it
-  overrides. Usages of a member include its overrides, and renaming a member renames its whole override chain.
+  interface (Kotlin or Java), also through a Java one, and the overrides of a member; Ctrl/Cmd+Click on an `override`
+  name goes to the member it overrides. Usages of a member include its overrides, and renaming a member renames all that
+  it overrides and all that overrides it.
 - **Version catalog**: in a `*.kts` script, `libs.foo.bar` → the entry `foo-bar` (or `foo_bar`, `foo.bar`) of
   `gradle/libs.versions.toml`, beside the script or above it; `libs.versions.x`, `libs.plugins.x`, `libs.bundles.x` the
   same. Find Usages of an entry lists the scripts; renaming it updates an accessor only when its last segment alone
@@ -141,11 +142,11 @@ Try every entry in [`playground/`](../playground/README.md).
 - **Inheritance**: Go to Implementation lists the subclasses of a class (`class B(A)`, `pkg.A`, `A[int]`,
   an import alias), and the methods and class attributes of the same name in them. Ctrl/Cmd+Click on the name of an
   overriding method or attribute goes to the one of the nearest base class. Usages of a method include its overrides,
-  and renaming either side renames the whole chain.
+  and renaming either side renames the whole chain, a property with its setter.
 - **Limits**: built-ins written in C (`str`, `float`, `math`…) have no source to navigate to; types come from
   annotations, constructors and `self` only (no inference through untyped calls). Inheritance follows written bases:
-  not a `Protocol` implemented by shape, `self.x = …` attributes or dunder methods (`__init__`, `__repr__`…); with
-  several bases, a rename follows the first one declaring the member.
+  not a `Protocol` implemented by shape, `self.x = …` attributes or dunder methods (`__init__`, `__repr__`…). A write
+  through an object (`a.size = 2`) is not a usage of `size`: a rename leaves it.
 
 ### TypeScript and JavaScript
 
@@ -167,8 +168,9 @@ One language, JSX/TSX included.
 - **Inheritance**: Go to Implementation lists the classes implementing an interface, the interfaces extending it, the
   subclasses of a class and an object literal annotated with the type (`const x: Api = { … }`); for a member, the
   members of the same name in them (`override` is optional; static and instance apart). Ctrl/Cmd+Click on the name of
-  such a member goes to the one of the nearest supertype. Usages of a member include its overrides, and renaming either
-  side renames the whole chain.
+  such a member goes to the one of the nearest supertype. A constructor parameter that declares a property
+  (`constructor(readonly size: number)`) is a member too. Usages of a member include its overrides, and renaming either
+  side renames the whole chain, a getter with its setter and an overload with the other ones.
 - **Limits**: no full type checker (no overload resolution beyond argument count, no narrowing, no conditional-type
   evaluation: both branches are tried, and `infer` has no type); untyped JavaScript is typed from initializers, `new`,
   returns and `this.x = …` only. ES5 constructor functions are followed: `X.prototype.m = …`, `this.m = …` inside `X`
@@ -231,7 +233,7 @@ Scala 2 and the common Scala 3 syntax: `.scala`, `.sc`, `.sbt`.
   `new T { … }` naming a type after `extends` / `with`, and for a member the ones overriding or implementing it there
   (`override` is optional; a `def` by its number of parameters, a `val` also for a parameterless `def`).
   Ctrl/Cmd+Click on the name of such a member goes to the one of the nearest supertype. Usages of a member include its
-  overrides, and renaming either side renames the whole chain.
+  overrides, and renaming either side renames the whole chain, a getter with its setter (`size` and `size_=`).
 - **Scala 3**: `enum`, named `given`s, `extension`, `using`, `if … then`, braceless templates and bodies with `end`
   markers; its keywords are contextual, so Scala 2 code using `end` or `given` as names is unaffected.
 - **Limits**: no jars, so the JDK, the Scala library (`String`, `List`, `Option`…) and the Gatling DSL (`exec`, `http`,

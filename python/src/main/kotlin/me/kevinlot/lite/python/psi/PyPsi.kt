@@ -9,13 +9,13 @@ import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.LiteOverrideReference
 import me.kevinlot.lite.core.localUseScope
 import me.kevinlot.lite.core.renameLeaf
 import me.kevinlot.lite.python.lexer.PyTokens as T
 import me.kevinlot.lite.python.parser.PyElementTypes as E
 import me.kevinlot.lite.python.resolve.PyInheritance
 import me.kevinlot.lite.python.resolve.PyNameReference
-import me.kevinlot.lite.python.resolve.PyOverrideReference
 
 private val IDENTIFIERS = TokenSet.create(T.IDENTIFIER)
 
@@ -76,7 +76,7 @@ open class PyNamedDecl(
     }
 
     override fun getReference(): PsiReference? {
-        return PyOverrideReference(this).takeIf { PyInheritance.overridden(this).isNotEmpty() }
+        return LiteOverrideReference(this, PyInheritance).takeIf { PyInheritance.overridden(this).isNotEmpty() }
     }
 
     override fun getTextOffset(): Int {

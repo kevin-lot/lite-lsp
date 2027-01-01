@@ -27,6 +27,7 @@ import me.kevinlot.lite.python.psi.PyFunction
 import me.kevinlot.lite.python.psi.PyNamedDecl
 import me.kevinlot.lite.python.psi.PyReferenceExpr
 import me.kevinlot.lite.python.psi.PyTarget
+import me.kevinlot.lite.python.resolve.PyInheritance
 
 class PyBraceMatcher : LiteBraceMatcher(
     BracePair(T.LBRACE, T.RBRACE, false),
@@ -113,6 +114,7 @@ class PyNamesValidator : LiteNamesValidator(
 )
 
 class PyRefactoringSupportProvider : LiteRefactoringSupport(
+    hierarchy = PyInheritance,
     local = { it is PyNamedDecl && it.useScope is LocalSearchScope },
     member = { it is PyNamedDecl },
 )

@@ -10,6 +10,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.checkRename
 import me.kevinlot.lite.core.implementations
+import me.kevinlot.lite.typescript.ide.TsRefactoringSupportProvider
 import me.kevinlot.lite.typescript.psi.TsClass
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
 import org.junit.Test
@@ -67,6 +68,20 @@ class TsInheritanceTest : TsTestCase() {
         assertNull(file.member("User", "id").reference)
         assertNull(file.member("Holder", "repos").reference)
         assertNull(file.type("DbRepo").reference)
+    }
+
+    @Test
+    fun `a private member is not renamed as a local variable`() {
+        val file = myFixture.configureByText(
+            "a.ts",
+            "class A { private get run() { const size = 1; return size } private set run(v: number) {} }",
+        )
+        val support = TsRefactoringSupportProvider()
+        assertFalse(support.isInplaceRenameAvailable(file.member("A", "run"), null))
+        val size = PsiTreeUtil
+            .findChildrenOfType(file, TsNamedDecl::class.java)
+            .first { it.name == "size" }
+        assertTrue(support.isInplaceRenameAvailable(size, null))
     }
 
     @Test
@@ -262,6 +277,19 @@ class TsInheritanceTest : TsTestCase() {
     }
 
     @Test
+    fun `rename from a class of a member of the second part of an interface`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "interface A { stop(): void }\ninterface A { <ref>run(): void }\nclass C implements A { stop() {} "
+                + "<caret>run() {} }",
+            ),
+        )
+    }
+
+    @Test
     fun `rename from an override renames the whole chain`() {
         val marked = impl.replace("find", "<ref>find")
         myFixture.checkRename(
@@ -310,6 +338,71 @@ class TsInheritanceTest : TsTestCase() {
     }
 
     @Test
+    fun `rename of a getter renames its setter`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "class A { get <caret>run() { return 1 } set <ref>run(v: number) {} }\nnew A().<ref>run = 2",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename of a member of an interface in two parts`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "interface A { <caret>run(a: string): void }\ninterface A { <ref>run(a: number): void }\nfunction "
+                + "f(a: A) { a.<ref>run(2) }",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename of a member of the second part of an interface`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "interface A { stop(): void }\ninterface A { <caret>run(): void }\nclass C implements A { stop() {} "
+                + "<ref>run() {} }",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename of a member of two supertypes renames both`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "interface A { <ref>run(): void }\ninterface B { <ref>run(): void }\n"
+                + "class C implements A, B { <caret>run() {} }\nclass D implements B { <ref>run() {} }\n"
+                + "function f(b: B) { b.<ref>run() }",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename of a member renames the constructor parameter that declares it`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "interface A { <caret>run: string }\nclass C implements A { constructor(readonly <ref>run: string) "
+                + "{} }\nnew C('').<ref>run",
+            ),
+        )
+    }
+
+    @Test
     fun `rename of a member that overrides nothing keeps the same name elsewhere`() {
         myFixture.checkRename(
             "run",
@@ -317,6 +410,74 @@ class TsInheritanceTest : TsTestCase() {
             TestFile(
                 "a.ts",
                 "class A {\n  <caret>run() {}\n}\nclass B {\n  run() {}\n}\nnew A().<ref>run();\nnew B().run();\n",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename of a private constructor parameter renames its uses`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "class A { constructor(private <caret>run: string) { <ref>run.trim() } m() { return this.<ref>run } "
+                + "}\nclass B { constructor(run: string) {} }",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename of a private setter renames its getter`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "class A { private get <ref>run() { return 1 } private set <caret>run(v: number) {} }\nclass B "
+                + "extends A { run() {} }",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename of a public constructor parameter reaches another file`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "export class A { constructor(public <caret>run: string) {} }",
+            ),
+            TestFile(
+                "b.ts",
+                "import { A } from './a'\nnew A('').<ref>run",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename of an overload renames the other ones`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "class A { <ref>run(a: string): void; <ref>run(a: number): void; <caret>run(a: any) {} }\nnew "
+                + "A().<ref>run(2)",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename through the supertype of the second part of an interface`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "interface Z { <ref>run(): void }\ninterface A { stop(): void }\ninterface A extends Z { }\nclass C "
+                + "implements A { stop() {} <caret>run() {} }",
             ),
         )
     }

@@ -110,6 +110,13 @@ open class TsNamedDecl(
             T.PRIVATE_NAME,
         )
         val MEMBERS = TokenSet.create(E.PROPERTY, E.METHOD)
+        private val PARAMETER_PROPERTY = listOf(
+            "override",
+            "private",
+            "protected",
+            "public",
+            "readonly",
+        )
 
         fun unquote(s: String): String {
             return if (s.length >= 2 && (s[0] == '"' || s[0] == '\'')) s.substring(1, s.length - 1) else s
@@ -130,6 +137,14 @@ open class TsNamedDecl(
     val isOptional: Boolean
         get() {
             return hasToken(T.QUEST) || hasToken(T.EQ) || isRest
+        }
+
+    /** `constructor(private readonly x: T)`: the parameter declares a property of the class. */
+    val isParameterProperty: Boolean
+        get() {
+            return type == E.PARAMETER
+                && PARAMETER_PROPERTY.any(::hasModifier)
+                && (parent?.parent as? TsFunction)?.isConstructor == true
         }
 
     /** `...args` */
@@ -166,21 +181,22 @@ open class TsNamedDecl(
      * non-exported top-level declarations of a module in their file.
      */
     override fun getUseScope(): SearchScope {
+        val isMember = type in MEMBERS || isParameterProperty
         val local = when {
             type == E.TYPE_PARAMETER -> parent?.parent
+            isMember && (hasModifier("private") || nameIdentifier?.node?.elementType == T.PRIVATE_NAME) -> {
+                PsiTreeUtil.findFirstParent(
+                    this,
+                    true,
+                ) { it.node?.elementType in E.CLASSES }
+            }
+            isMember || type == E.ENUM_MEMBER -> null
             type == E.PARAMETER -> {
                 PsiTreeUtil.findFirstParent(
                     this,
                     true,
                 ) { it.node?.elementType in E.FUNCTIONS || it.node?.elementType == E.CATCH_CLAUSE }
             }
-            type in MEMBERS && (hasModifier("private") || nameIdentifier?.node?.elementType == T.PRIVATE_NAME) -> {
-                PsiTreeUtil.findFirstParent(
-                    this,
-                    true,
-                ) { it.node?.elementType in E.CLASSES }
-            }
-            type in MEMBERS || type == E.ENUM_MEMBER -> null
             else -> {
                 PsiTreeUtil.findFirstParent(
                     this,

@@ -24,8 +24,20 @@ class RsOverrideRenameProcessor : LiteOverrideRenameProcessor(
 )
 
 /** Traits and their impls, both ways: an item of `impl Trait for X` to the trait item, a trait or type to its impls. */
-object RsInheritance : LiteHierarchy {
+object RsInheritance : LiteHierarchy(
+    RsLibraryOracle,
+) {
     private val MEMBERS = TokenSet.create(E.CONSTANT, E.FUNCTION, E.TYPE_ALIAS)
+
+    override fun direct(
+        type: PsiElement,
+        scope: SearchScope,
+    ): List<PsiElement> {
+        if (type.isA(E.TRAIT_ITEM)) return super.direct(type, scope)
+        return NameResolver
+            .implsOf(type)
+            .filter { type in NameResolver.typeTargets(it) && PsiSearchScopeUtil.isInScope(scope, it) }
+    }
 
     /** Whether [member] is an item of an `impl Trait for X` block (not of an inherent `impl X`). */
     fun implementsTrait(member: PsiElement): Boolean {
@@ -37,78 +49,62 @@ object RsInheritance : LiteHierarchy {
         type: PsiElement,
         scope: SearchScope,
     ): List<PsiElement> {
-        return when (type.elementType) {
-            E.ENUM_ITEM,
-            E.STRUCT_ITEM -> {
-                NameResolver
-                    .implsOf(type)
-                    .filter { type in NameResolver.typeTargets(it) && PsiSearchScopeUtil.isInScope(scope, it) }
-            }
-            E.TRAIT_ITEM -> traitInheritors(type, scope)
-            else -> emptyList()
-        }
-    }
-
-    override fun isMember(element: PsiElement): Boolean {
-        return ownerOf(element)?.let { it.isA(E.TRAIT_ITEM) || implementsTrait(element) } == true
-    }
-
-    override fun overridden(member: PsiElement): List<PsiElement> {
-        if (!implementsTrait(member)) return emptyList()
-        val name = (member as? RsNamedElement)?.name ?: return emptyList()
-        val path = ownerOf(member)?.traitPath ?: return emptyList()
-        return NameResolver
-            .resolvePath(path)
-            .filter { it.isA(E.TRAIT_ITEM) }
-            .flatMap { NameResolver.traitMembers(it, name) }
-            .filter { it.elementType == member.elementType }
-    }
-
-    override fun overriders(
-        member: PsiElement,
-        scope: SearchScope,
-    ): List<PsiElement> {
-        val trait = ownerOf(member)?.takeIf { it.isA(E.TRAIT_ITEM) } ?: return emptyList()
-        val name = (member as? RsNamedElement)?.name ?: return emptyList()
-        return direct(trait, scope)
-            .filter { it.isA(E.IMPL_ITEM) }
-            .flatMap { it.child(E.MEMBERS)?.children.orEmpty().toList() }
-            .filter { it.elementType == member.elementType && (it as? RsNamedElement)?.name == name }
-    }
-
-    /** The impl blocks and sub-traits that name [trait] themselves. */
-    private fun direct(
-        trait: PsiElement,
-        scope: SearchScope,
-    ): List<PsiElement> {
-        return LiteHierarchy
-            .users(trait, scope)
-            .mapNotNull(::inheritorAt)
-            .distinct()
+        val all = super.inheritors(type, scope)
+        if (!type.isA(E.TRAIT_ITEM)) return all
+        // an `impl` of a sub-trait is not one of the trait: the same type has its own `impl` of the trait
+        return all.filter { it != type && (it.isA(E.TRAIT_ITEM) || type in supertypes(it)) }
     }
 
     /**
-     * The `impl Trait for X` or `trait B: Trait` whose trait position holds [ref] (not a type argument, not a bound of
+     * The `impl Trait for X` or `trait B: Trait` whose trait position holds [user] (not a type argument, not a bound of
      * a parameter).
      */
-    private fun inheritorAt(ref: PsiElement): PsiElement? {
-        val owner = ref
+    override fun inheritorsAt(
+        user: PsiElement,
+        type: PsiElement,
+    ): List<PsiElement> {
+        val owner = user
             .parent
             ?.takeIf { it.isA(E.TRAIT_REF) }
             ?.parent
-            ?: return null
-        if (owner.isA(E.IMPL_ITEM)) return owner
-        return owner
+            ?: return emptyList()
+        if (owner.isA(E.IMPL_ITEM)) return listOf(owner)
+        val bounded = owner
             .takeIf { it.isA(E.BOUND) }
             ?.parent
             ?.parent
             ?.takeIf { it.isA(E.TYPE_PARAM_BOUNDS) }
             ?.parent
-            ?.takeIf { it.isA(E.TRAIT_ITEM) }
+        return listOfNotNull(bounded).filter { it.isA(E.TRAIT_ITEM) }
+    }
+
+    override fun isMember(element: PsiElement): Boolean {
+        return ownerOf(element)?.isA(E.TRAIT_ITEM) == true || implementsTrait(element)
+    }
+
+    override fun isType(element: PsiElement): Boolean {
+        return element.isA(E.TRAIT_ITEM) || element.isA(E.ENUM_ITEM) || element.isA(E.STRUCT_ITEM)
+    }
+
+    override fun members(
+        type: PsiElement,
+        member: PsiElement,
+    ): List<PsiElement> {
+        val name = (member as? RsNamedElement)?.name ?: return emptyList()
+        return NameResolver.traitMembers(type, name)
+    }
+
+    /** [members] gives only the same name. An `impl` has the items of its own trait, not of a supertrait. */
+    override fun overrides(
+        member: PsiElement,
+        base: PsiElement,
+    ): Boolean {
+        return member.elementType == base.elementType
+            && ownerOf(member)?.let { ownerOf(base) in supertypes(it) } == true
     }
 
     /** The trait or impl block whose body declares [member]. */
-    private fun ownerOf(member: PsiElement): PsiElement? {
+    override fun ownerOf(member: PsiElement): PsiElement? {
         if (member !is RsNamedElement || !member.isAny(MEMBERS)) return null
         return member
             .parent
@@ -117,21 +113,13 @@ object RsInheritance : LiteHierarchy {
             ?.takeIf { it.isA(E.TRAIT_ITEM) || it.isA(E.IMPL_ITEM) }
     }
 
-    private fun subTraits(
-        item: PsiElement,
-        scope: SearchScope,
-    ): List<PsiElement> {
-        return if (item.isA(E.TRAIT_ITEM)) direct(item, scope).filter { it.isA(E.TRAIT_ITEM) } else emptyList()
-    }
-
-    private fun traitInheritors(
-        trait: PsiElement,
-        scope: SearchScope,
-    ): List<PsiElement> {
-        return LiteHierarchy
-            .reachable(
-                trait,
-            ) { next -> if (next == trait) direct(trait, scope) else subTraits(next, scope) }
-            .filter { it != trait }
+    /** The trait of an `impl`. A sub-trait overrides nothing. */
+    override fun supertypes(type: PsiElement): List<PsiElement> {
+        if (!type.isA(E.IMPL_ITEM)) return emptyList()
+        return type
+            .traitPath
+            ?.let { NameResolver.resolvePath(it) }
+            .orEmpty()
+            .filter { it.isA(E.TRAIT_ITEM) }
     }
 }

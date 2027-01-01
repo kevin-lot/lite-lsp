@@ -15,6 +15,7 @@ import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.LiteOverrideReference
 import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.core.localUseScope
@@ -102,7 +103,7 @@ class DartName(
     override fun getReference(): PsiReference? {
         return takeIf { declaration.isA(E.RECORD_FIELD) }
             ?.let(::DartFieldReference)
-            ?: DartOverrideReference(this).takeIf { it.resolveTargets().isNotEmpty() }
+            ?: LiteOverrideReference(this, DartInheritance).takeIf { DartInheritance.overridden(this).isNotEmpty() }
     }
 
     override fun getTextOffset(): Int {

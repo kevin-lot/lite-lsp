@@ -333,6 +333,33 @@ class PyInheritanceTest : PyTestCase() {
         )
     }
 
+    @Test
+    fun `rename of a member of two supertypes renames both`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.py",
+                "class A:\n    def <ref>run(self): pass\nclass B:\n    def <ref>run(self): pass\n"
+                + "class C(A, B):\n    def <caret>run(self): pass\nclass D(B):\n    def <ref>run(self): pass\n"
+                + "def f(b: B):\n    b.<ref>run()\n",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename of a property renames its setter`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.py",
+                "class A:\n    @property\n    def <caret>run(self): return 1\n    @<ref>run.setter\n    def "
+                + "<ref>run(self, v): pass\nprint(A().<ref>run)\n",
+            ),
+        )
+    }
+
     /**
      * A member that overrides a library member (a venv): the rename starts from the project's member and leaves the
      * library alone.

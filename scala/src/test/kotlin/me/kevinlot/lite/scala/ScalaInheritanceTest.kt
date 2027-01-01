@@ -388,6 +388,72 @@ class ScalaInheritanceTest : ScalaTestCase() {
     }
 
     @Test
+    fun `rename of a getter renames its setter`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.scala",
+                "class A { def <caret>run: Int = 1; def <ref>run_=(v: Int): Unit = {} }\nobject B { val a = new A; "
+                + "println(a.<ref>run); a.<ref>run = 2 }",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename of a getter renames the argument of the class that overrides it`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.scala",
+                "trait A { def <caret>run: Int }\ncase class B(<ref>run: Int) extends A\nobject C { val b = "
+                + "B(<ref>run = 1) }",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename of a getter to a name in backticks`() {
+        val file = myFixture.configureByText(
+            "a.scala",
+            "class A { def <caret>run: Int = 1; def run_=(v: Int): Unit = {} }",
+        )
+        myFixture.renameElementAtCaret("`a b`")
+        assertEquals(
+            "class A { def `a b`: Int = 1; def `a b_=`(v: Int): Unit = {} }",
+            file.text,
+        )
+    }
+
+    @Test
+    fun `rename of a member of two supertypes renames both`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.scala",
+                "trait A { def <ref>run(): Unit }\ntrait B { def <ref>run(): Unit }\n"
+                + "class C extends A with B { def <caret>run(): Unit = {} }\n"
+                + "class D extends B { def <ref>run(): Unit = {} }",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename of a setter renames its getter`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.scala",
+                "trait T { def <ref>run: Int; def <ref>run_=(v: Int): Unit }\nclass A extends T { def <ref>run: Int "
+                + "= 1; def <caret>run_=(v: Int): Unit = {}; def run(a: Int, b: Int) = a }",
+            ),
+        )
+    }
+
+    @Test
     fun `the nearest supertype wins`() {
         check(TestFile(
             "Main.scala",
