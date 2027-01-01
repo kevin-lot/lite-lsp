@@ -59,8 +59,9 @@ object NameResolver {
     private val LIB_IMPLS_KEY = Key.create<CachedValue<List<PsiElement>>>("lite.rs.libImpls")
 
     private val MACROS_KEY = Key.create<CachedValue<Map<String, List<RsNamedElement>>>>("lite.rs.macros")
+    private val MEMBERS_KEY = Key.create<CachedValue<Map<String, List<RsNamedElement>>>>("lite.rs.members")
 
-    private val VISITING = ThreadLocal.withInitial { HashSet<Lookup>() }
+    private val SEARCH = ThreadLocal.withInitial { ModuleSearch() }
 
     // the scopes whose glob prefixes are being resolved, on this thread
     private val GLOB_PREFIXES = ThreadLocal.withInitial { HashSet<PsiElement>() }
@@ -73,13 +74,14 @@ object NameResolver {
         name: String,
     ): List<PsiElement> {
         val typeName = (type as? RsNamedElement)?.name ?: return emptyList()
-        return implsOf(type, typeName).flatMap { impl ->
-            impl
-                .child(E.MEMBERS)
-                ?.let { membersNamed(it, name) }
-                .orEmpty()
-                .ifEmpty { implementedTraits(impl).flatMap { traitMembers(it, name) } }
-        }
+        return implsOf(type, typeName)
+            .flatMap { impl ->
+                impl
+                    .child(E.MEMBERS)
+                    ?.let { membersNamed(it, name) }
+                    .orEmpty()
+                    .ifEmpty { implementedTraits(impl).flatMap { traitMembers(it, name) } }
+            }
     }
 
     fun bindings(
@@ -231,16 +233,7 @@ object NameResolver {
     ): List<PsiElement> {
         if (target is RsFile) return moduleScope(target, name, ns)
         return when (target.elementType) {
-            E.ENUM_ITEM -> {
-                (
-                    target
-                        .child(E.ENUM_BODY)
-                        ?.children(E.ENUM_VARIANT)
-                        .orEmpty()
-                        .filter { (it as RsNamedElement).name == name }
-                    + associated(target, name)
-                )
-            }
+            E.ENUM_ITEM -> variants(target, name).ifEmpty { associated(target, name) }
             E.MOD_ITEM -> moduleScope(target, name, ns)
             E.STRUCT_ITEM -> associated(target, name)
             E.TRAIT_ITEM -> traitMembers(target, name)
@@ -264,21 +257,17 @@ object NameResolver {
     ): List<PsiElement> {
         val memo = ModuleTree.cached(mod, SCOPE_KEY) { ConcurrentHashMap() }
         memo[name]?.let { return it }
-        val key = Lookup(mod, name)
-        val visiting = VISITING.get()
-        if (!visiting.add(key)) return emptyList()
-        try {
-            val partial = mod in GLOB_PREFIXES.get()
-            val out = mutableListOf<PsiElement>()
-            val index = ModuleTree.cached(mod, INDEX_KEY) { indexOf(mod) }
-            for (entry in index.byName[name].orEmpty()) collectEntry(entry, name, out)
-            if (!partial) for (glob in index.globs) useLookup(glob, name, out, mod)
-            val result = out.distinct()
-            if (!partial) memo[name] = result
-            return result
-        } finally {
-            visiting.remove(key)
-        }
+        val hasGlobs = mod !in GLOB_PREFIXES.get()
+        return SEARCH
+            .get()
+            .run(
+                ModuleLookup(hasGlobs, mod, name),
+                keep = { if (hasGlobs) memo[name] = it },
+            ) { out ->
+                val index = ModuleTree.cached(mod, INDEX_KEY) { indexOf(mod) }
+                for (entry in index.byName[name].orEmpty()) collectEntry(entry, name, out)
+                if (hasGlobs) for (glob in index.globs) useLookup(glob, name, out, mod)
+            }
     }
 
     fun nsOf(path: RsPath): Set<Ns> {
@@ -507,6 +496,19 @@ object NameResolver {
         return ModuleTree.crateRoot(e)
     }
 
+    /** What a `use` finds in [target] for [name]: an enum gives its variants, but not its functions. */
+    private fun exported(
+        target: PsiElement,
+        name: String,
+    ): List<PsiElement> {
+        return when {
+            target is RsFile || target.isA(E.MOD_ITEM) -> moduleScope(target, name, ALL)
+            target.isA(E.ENUM_ITEM) -> variants(target, name)
+            target.isA(E.TRAIT_ITEM) -> traitMembers(target, name)
+            else -> emptyList()
+        }
+    }
+
     /** The name an `extern crate` binds. */
     private fun externCrateName(item: PsiElement): String? {
         return item
@@ -632,9 +634,11 @@ object NameResolver {
         members: PsiElement,
         name: String,
     ): List<PsiElement> {
-        return members
-            .children
-            .filter { (it as? RsNamedElement)?.name == name }
+        val byName = ModuleTree.cached(
+            members,
+            MEMBERS_KEY,
+        ) { members.children.filterIsInstance<RsNamedElement>().groupBy { it.name.orEmpty() } }
+        return byName[name].orEmpty()
     }
 
     private fun moduleAndPrelude(
@@ -649,7 +653,7 @@ object NameResolver {
         ModuleTree
             .externCrate(root, name)
             ?.let { return listOf(it) }
-        return prelude(root, name, ns)
+        return renamedCrates(root, name).ifEmpty { prelude(root, name, ns) }
     }
 
     private fun nsOfStruct(struct: PsiElement): Set<Ns> {
@@ -697,7 +701,6 @@ object NameResolver {
         ns: Set<Ns>,
     ): List<PsiElement> {
         val std = ModuleTree.externCrate(root, "std") ?: return emptyList()
-        if (std == root) return emptyList()
         val edition = ModuleTree
             .edition(root)
             .preludeModule
@@ -713,8 +716,26 @@ object NameResolver {
         return when (name) {
             "self" -> resolvePathIn(qualifier, TYPES)
             "super" -> resolvePathIn(qualifier, TYPES).mapNotNull { ModuleTree.parentOfMod(it) }
-            else -> resolvePathIn(qualifier, TYPES).flatMap { member(it, name, ns) }
+            else -> {
+                val isImport = qualifier.ancestor(E.USE_ITEM) != null
+                resolvePathIn(qualifier, TYPES).flatMap { if (isImport) exported(it, name) else member(it, name, ns) }
+            }
         }
+    }
+
+    /** `extern crate a as b;` in the [root] of a crate gives the name `b` to all its modules. */
+    private fun renamedCrates(
+        root: RsFile,
+        name: String,
+    ): List<PsiElement> {
+        val found = mutableListOf<PsiElement>()
+        ModuleTree
+            .cached(root, INDEX_KEY) { indexOf(root) }
+            .byName[name]
+            .orEmpty()
+            .filter { it.isA(E.EXTERN_CRATE_ITEM) }
+            .forEach { collectEntry(it, name, found) }
+        return found
     }
 
     /** The type and const parameters named [name] of [owner]. */
@@ -788,8 +809,13 @@ object NameResolver {
             group != null -> group.children(E.USE_SPECK).forEach { useLookup(it, name, out, scope) }
             speck.child(T.STAR) != null -> {
                 if (scope == null) return
-                val prefix = speck.child(E.PATH) as RsPath? ?: return
-                globPrefix(scope, prefix).forEach { out += member(it, name, ALL) }
+                // the `*` of `use a::{b, *}` is the one of `a`
+                val prefix = generateSequence(
+                    speck,
+                ) { it.parent?.parent?.takeIf { outer -> outer.isA(E.USE_SPECK) } }
+                    .firstNotNullOfOrNull { it.child(E.PATH) as RsPath? }
+                    ?: return
+                globPrefix(scope, prefix).forEach { out += exported(it, name) }
             }
             else -> {
                 val path = speck.child(E.PATH) as RsPath? ?: return
@@ -798,11 +824,16 @@ object NameResolver {
         }
     }
 
-    /** The search of [name] in the module [mod]. */
-    private data class Lookup(
-        val mod: PsiElement,
-        val name: String,
-    )
+    private fun variants(
+        enum: PsiElement,
+        name: String,
+    ): List<PsiElement> {
+        return enum
+            .child(E.ENUM_BODY)
+            ?.children(E.ENUM_VARIANT)
+            .orEmpty()
+            .filter { (it as RsNamedElement).name == name }
+    }
 
     /** The items and imports of a module by the name they bind, and its glob imports. */
     private class ModIndex(

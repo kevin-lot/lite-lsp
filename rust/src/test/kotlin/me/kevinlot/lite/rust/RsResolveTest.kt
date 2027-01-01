@@ -35,8 +35,46 @@ class RsResolveTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `a circle of imports does not lose a name`() {
+        one(
+            """
+                mod a { use crate::*; fn f(x: B) {} }
+                mod b { use crate::*; fn f(x: <ref>B) {} }
+                mod c { use crate::*; pub struct <def>B; }
+                mod d { pub use crate::c::B; }
+                pub use a::*;
+                pub use b::*;
+                pub use d::B;
+            """,
+        )
+    }
+
+    @Test
     fun `a condition does not see its own binding`() {
         one("""fn f(<def>x: Option<u8>) { if let Some(x) = <ref>x {} }""")
+    }
+
+    @Test
+    fun `a function with the name of its module`() {
+        one(
+            """
+                mod make { pub fn <def>make() {} }
+                pub use self::make::make;
+                fn f() { <ref>make(); }
+            """,
+        )
+    }
+
+    @Test
+    fun `a glob of an enum does not give its functions`() {
+        unresolved(
+            """
+                enum E { A }
+                impl E { fn make() {} }
+                use E::*;
+                fn f() { <ref>make(); }
+            """,
+        )
     }
 
     /**
@@ -49,6 +87,16 @@ class RsResolveTest : BasePlatformTestCase() {
             "\n",
         ) { "mod gen_$it { pub struct S$it; } pub use gen_$it::*;" }
         one("$mods\nmod gen_last { pub struct <def>Last; } pub use gen_last::*;\nfn f(_: <ref>Last) {}")
+    }
+
+    @Test
+    fun `a star in a group of imports`() {
+        one(
+            """
+                mod a { pub struct <def>A; }
+                mod b { use crate::a::{self, *}; fn f(x: <ref>A) {} }
+            """,
+        )
     }
 
     @Test
