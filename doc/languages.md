@@ -537,7 +537,7 @@ a Markdown file are drawn in the [Markdown preview](#markdown).
 - **Click**: protoc's rules: names are package-qualified (`acme.common.Id`, `common.Id` from a sibling package, absolute
   `.acme.common.Id`), searched from the innermost scope outwards (nested `Outer.Inner`), across the files reached
   through `import` / `import public`. Covers fields, `map<K, V>`, `rpc` request/response, `extend` and custom option
-  `(acme.secret)` names, package segments; `import "x.proto"` → file (folders up to the content root).
+  `(acme.secret)` names, package segments; `import "x.proto"` → file (folders up to the open one).
 - **Dependencies**: Google's well-known types (`google/protobuf/*.proto`) are bundled.
 
 ### Bruno
@@ -733,8 +733,8 @@ An XML file whose root is `<idea-plugin>` (`plugin.xml` and the files it include
   `error:`), from the console colors of the IDE. The lines of a stack trace keep the level of their event.
 - **Click**: JVM frames (`at com.foo.Bar.run(Bar.kt:42)`, the package choosing among files of that name), Python frames
   (`File "app.py", line 3`), and any `path:line`, `path:line:col` or `path(line,col)` (Rust, Node, compilers) → that
-  line. A path is tried as written, from the folders above the log, then against the files of the project of that name:
-  a log written on another machine still leads home.
+  line. A path is tried as written, from the folders above the log up to the open one, then against the files of the
+  project of that name: a log written on another machine still leads home.
 - **Limits**: no filters, no folding of events, no custom formats.
 
 ### Serverless and CloudFormation

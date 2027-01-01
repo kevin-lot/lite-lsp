@@ -11,6 +11,7 @@ import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
+import me.kevinlot.lite.core.FoldersAbove
 import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.formats.Decl
 import me.kevinlot.lite.formats.Fmt
@@ -254,8 +255,8 @@ object Serverless {
     private fun findService(file: PsiFile): PsiFile {
         val own = file.originalFile.virtualFile ?: return file
         if (own.name in SERVICE_FILES) return file
-        val found = generateSequence(own.parent) { it.parent }
-            .take(6)
+        val found = FoldersAbove
+            .inProject(file.project, own)
             .firstNotNullOfOrNull { dir ->
                 (
                     listOf(dir)

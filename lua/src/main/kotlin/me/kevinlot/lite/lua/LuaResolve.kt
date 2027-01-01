@@ -18,6 +18,7 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.FoldersAbove
 import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.core.withIncluded
@@ -92,14 +93,11 @@ object LuaRequire {
             out += root
             ROOT_FOLDERS.mapNotNullTo(out) { root.findChild(it) }
         }
-        var dir = vf.parent
-        while (dir != null) {
-            out += dir
-            dir
+        for (folder in FoldersAbove.inProject(from.project, vf)) {
+            out += folder
+            folder
                 .findChild("lua")
                 ?.let { out += it }
-            if (dir == root) break
-            dir = dir.parent
         }
         return out.toList()
     }

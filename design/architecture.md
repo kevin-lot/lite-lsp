@@ -41,8 +41,8 @@ a content root of each `src/main`, inside the one of its module.
 
 A file that is open in an output folder still sees the other files of that folder.
 
-The other languages have their own lookup. For example, Lua and Protocol Buffers stop at the content root, and most
-formats search all the project.
+The other languages have their own lookup. For example, Lua and Protocol Buffers stop at the folder that is open in
+the IDE, and most formats search all the project.
 
 ## Build manifests
 
@@ -119,6 +119,9 @@ The larger modules (`kotlin`, `protobuf`, `python`, `qml`, `rust`, `typescript`)
   - `LiteType`: a type with its arguments. `TypeHierarchy` finds its supertypes, the nearest first and each one once, and
     what their type parameters stand for. `match` finds the type parameters of a function from a value. Each kind of
     type of a language answers for itself: its supertypes, its elements.
+  - `FoldersAbove`: the folders above a file, the nearest first. `inProject` stops at the folder that is open in the IDE:
+    it is the rule for a file of the project. `all` has no limit: it is for a tool that climbs with no limit itself (pub,
+    Cargo, Terraform). `upTo` stops at a given root. Never write a number of folders.
   - `LiteChain`: the type of a long chain (`a.b().c()…`), read from its start, so that no recursion guard cuts it. Dart,
     Python, Rust, Scala and TypeScript use it.
   - The bases of the lexers and parsers written for Lite (`LiteLexer`, `LiteParser`): see
@@ -186,8 +189,8 @@ These parts look the same in more than one language. They stay apart, for the re
 - The color keys: the settings of the user save their names.
 - `getName`, `setName` and `getTextOffset` of the declarations: repeated, but only the glue that the platform asks
   for.
-- The folders above a file: `generateSequence(file.parent) { it.parent }` is one line. The limit, what the climb looks
-  for and what it gives are different in each place.
+- The folders above a file that Gradle and npm read on the disk, with no virtual file (`GradleProjects`,
+  `IntellijPlatform`, `TsEnvironments`). The others use `FoldersAbove`.
 - The path that a source writes: `renamePath` has the common part. The names that Lua, the JSON pointers and
   Handlebars write have their own rules.
 - The files that a file includes: `withIncluded` walks them for Lua, Protocol Buffers, D2, just and Make. Shell follows each

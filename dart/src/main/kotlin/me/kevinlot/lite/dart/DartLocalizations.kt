@@ -16,6 +16,7 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.ArbMessages
+import me.kevinlot.lite.core.FoldersAbove
 import me.kevinlot.lite.core.LiteWordSearcher
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.dart.DartElementTypes as E
@@ -170,6 +171,8 @@ object DartLocalizations {
     }
 
     private fun packageOf(file: VirtualFile): VirtualFile? {
-        return generateSequence(file.parent) { it.parent }.firstOrNull { it.findChild("pubspec.yaml") != null }
+        return FoldersAbove
+            .all(file)
+            .holding(listOf("pubspec.yaml"))
     }
 }

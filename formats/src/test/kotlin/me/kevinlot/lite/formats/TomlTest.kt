@@ -77,6 +77,20 @@ class TomlTest : FmtTestCase() {
     }
 
     @Test
+    fun `cargo crate far below its workspace`() {
+        check(
+            TestFile(
+                "Cargo.toml",
+                markDef(root, "|tokio = \"1\""),
+            ),
+            TestFile(
+                "a/b/c/d/e/f/g/h/i/j/Cargo.toml",
+                markRef(member, "^tokio.workspace"),
+            ),
+        )
+    }
+
+    @Test
     fun `cargo dep prefix`() {
         cargo(
             "|log = { version",

@@ -6,6 +6,7 @@ import com.google.gson.JsonPrimitive
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
+import me.kevinlot.lite.core.FoldersAbove
 import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.Outcome
@@ -133,7 +134,8 @@ private fun downloadedModuleDir(
     file: VirtualFile,
     name: String,
 ): VirtualFile? {
-    return generateSequence(file.parent) { it.parent }
+    return FoldersAbove
+        .all(file)
         .firstNotNullOfOrNull { dir ->
             val manifest = dir.findFileByRelativePath(".terraform/modules/modules.json")
                 ?: return@firstNotNullOfOrNull null
@@ -153,7 +155,7 @@ private fun findHclLiteralPath(
     val own = fromFile.parent ?: return null
     val root = own
         .takeIf { REPO_ROOT in path.value }
-        ?.let { generateSequence(it) { dir -> dir.parent }.firstOrNull { dir -> dir.findChild(".git") != null } }
+        ?.let { FoldersAbove.all(it).holding(listOf(".git")) }
     val readsInclude = followIncludes && (PARENT_DIR in path.value || PATH_FROM_INCLUDE in path.value)
     val parent = fromFile
         .takeIf { readsInclude }
@@ -191,7 +193,9 @@ private fun findHclPath(
         val name = search
             .groupValues[1]
             .ifEmpty { TERRAGRUNT_FILE }
-        return generateSequence(fromFile.parent?.parent) { it.parent }.firstNotNullOfOrNull { it.findChild(name) }
+        return FoldersAbove
+            .all(fromFile.parent?.parent)
+            .find(LinkPath(name))
     }
     val path = QUOTED
         .find(expression)

@@ -164,6 +164,17 @@ class KtCatalogTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `script far below the catalog`() {
+        assertEquals(
+            1,
+            resolved(
+                "dependencies { implementation(libs.kotlin.<caret>stdlib) }",
+                "a/b/c/d/e/f/g/h/build.gradle.kts",
+            ),
+        )
+    }
+
+    @Test
     fun `script of a subproject`() {
         assertEquals(
             1,

@@ -24,6 +24,7 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import me.kevinlot.lite.core.EnvironmentKey
 import me.kevinlot.lite.core.FilePath
+import me.kevinlot.lite.core.FoldersAbove
 import me.kevinlot.lite.core.LibraryId
 import me.kevinlot.lite.core.LibraryRoot
 import me.kevinlot.lite.core.LiteEnvironments
@@ -335,6 +336,15 @@ class TsEnvironments(
         return file
             ?.let { projectRoot(it) }
             ?.let { loaded[it.asKey()] }
+    }
+
+    /** The folders from [start] up to the root of the project of [file]. Only the nearest one without a project. */
+    fun foldersOf(
+        file: VirtualFile,
+        start: VirtualFile? = file.parent,
+    ): FoldersAbove {
+        val root = projectRoot(file) ?: ProjectRoot(start?.path.orEmpty())
+        return FoldersAbove.upTo(root, start)
     }
 
     override fun keyOf(file: VirtualFile): EnvironmentKey? {

@@ -7,7 +7,6 @@ import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.LocalFileSystem
-import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.GlobalSearchScope
@@ -47,17 +46,11 @@ data class ProjectLayout(
         val content = ProjectFileIndex
             .getInstance(project)
             .getContentRootForFile(file)
-        val start = file.takeIf { it.isDirectory } ?: file.parent
-        val open = foldersUpTo(
-            start,
-            outermostContentRoot(project, file),
-        )
-        val root = open.firstOrNull { dir -> rootManifests.any { dir.findChild(it) != null } }
-        val module = open.firstOrNull { dir -> moduleManifests.any { dir.findChild(it) != null } }
-        val marked = foldersUpTo(start, content).lastOrNull { dir ->
-            dir != content && (dir.findChild("src")?.isDirectory == true || dir.findChild(".git") != null)
-        }
-        val path = (root ?: module ?: marked ?: content)?.path
+        // One file can be open without its folder. The folders above it are not open.
+        if (outermostContentRoot(project, file) == file && !file.isDirectory) return ProjectRoot(file.path)
+        val open = FoldersAbove.inProject(project, file)
+        val root = open.holding(rootManifests) ?: open.holding(moduleManifests)
+        val path = (root ?: marked(file, content) ?: content)?.path
         return path?.let(::ProjectRoot)
     }
 
@@ -87,14 +80,18 @@ data class ProjectLayout(
         }
     }
 
-    /** [start] and the folders above it, in [last]: all of them when it is null, none when it is one file. */
-    private fun foldersUpTo(
-        start: VirtualFile?,
-        last: VirtualFile?,
-    ): List<VirtualFile> {
-        return generateSequence(start) { it.parent }
-            .takeWhile { last == null || VfsUtilCore.isAncestor(last, it, false) }
-            .toList()
+    /** The highest folder above [file] with `src/` or `.git`, below [content]. */
+    private fun marked(
+        file: VirtualFile,
+        content: VirtualFile?,
+    ): VirtualFile? {
+        if (content == file) return null
+        val folders = content
+            ?.let { FoldersAbove.upTo(ProjectRoot(it.path), file) }
+            ?: FoldersAbove.all(file)
+        return folders.lastOrNull { dir ->
+            dir != content && (dir.findChild("src")?.isDirectory == true || dir.findChild(".git") != null)
+        }
     }
 }
 

@@ -9,6 +9,7 @@ import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import me.kevinlot.lite.core.CatalogSection
+import me.kevinlot.lite.core.FoldersAbove
 import me.kevinlot.lite.core.LiteWordSearcher
 import me.kevinlot.lite.core.VersionCatalog
 import me.kevinlot.lite.kotlin.KtFile
@@ -112,10 +113,10 @@ object KtCatalog {
     }
 
     private fun catalog(ref: PsiElement): PsiFile? {
-        val dir = ref.containingFile?.originalFile?.virtualFile?.parent ?: return null
-        val file = generateSequence(dir) { it.parent }
-            .take(VersionCatalog.MAX_LEVELS)
-            .firstNotNullOfOrNull { it.findFileByRelativePath(VersionCatalog.PATH) }
+        val script = ref.containingFile?.originalFile?.virtualFile
+        val file = FoldersAbove
+            .all(script)
+            .find(VersionCatalog.PATH)
             ?: return null
         return PsiManager
             .getInstance(ref.project)

@@ -7,6 +7,7 @@ import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiManager
 import com.intellij.psi.tree.IElementType
 import java.util.regex.Pattern
+import me.kevinlot.lite.core.FoldersAbove
 import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.formats.Cat
 import me.kevinlot.lite.formats.Decl
@@ -235,9 +236,11 @@ object Yaml : Format(
         ): PsiFileSystemItem? {
             if (!path.value.startsWith("./.github/")) return super.resolvePath(file, path)
                 ?: Serverless.resolvePath(file, path)
-            val root = generateSequence(
-                file.originalFile.virtualFile?.parent,
-            ) { it.parent }
+            val root = FoldersAbove
+                .inProject(
+                    file.project,
+                    file.originalFile.virtualFile,
+                )
                 .firstOrNull { it.name == ".github" }
                 ?.parent
                 ?: return null
