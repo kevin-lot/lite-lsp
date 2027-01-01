@@ -10,6 +10,7 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.indexing.ID
+import me.kevinlot.lite.core.LiteChain
 import me.kevinlot.lite.core.LiteKeysIndex
 import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.core.ProjectLayout
@@ -212,6 +213,7 @@ object ScalaProject {
  */
 object ScalaResolve {
     private const val COPY = "copy"
+    private val CHAIN = LiteChain(::receiver)
     private val GUARD = RecursionGuard()
     private val INDEX = ScalaNameIndex()
     private val STATEMENT_LISTS = setOf(
@@ -307,7 +309,10 @@ object ScalaResolve {
 
     /** The class or object of an expression whose type is written down; null for anything that would need inference. */
     fun typeOf(e: PsiElement?): ScalaClass? {
-        return e?.let { GUARD.run<ScalaClass?>(null) { typeOfExpression(it) } }
+        e ?: return null
+        return CHAIN.read(
+            e,
+        ) { GUARD.run<ScalaClass?>(null) { typeOfExpression(it) } }
     }
 
     fun typeOfTarget(target: PsiElement): ScalaClass? {
@@ -644,6 +649,17 @@ object ScalaResolve {
         return owners
             .firstNotNullOfOrNull { inPackage(place, it, name).ifEmpty { null } }
             .orEmpty()
+    }
+
+    /** The expression whose type [e] needs first: `a` for `a.b`, `a()` and `(a)`. The references keep the results. */
+    private fun receiver(e: PsiElement): PsiElement? {
+        return when {
+            e is ScalaCall -> e.callee
+            e is ScalaMember -> e.qualifier
+            e.isA(E.PAREN) -> e.children.singleOrNull()
+            e.isA(E.TYPE_APPLY) -> e.firstChild
+            else -> null
+        }
     }
 
     /** The written result type; without one, the value when its own type is written (`= new C(…)`). */

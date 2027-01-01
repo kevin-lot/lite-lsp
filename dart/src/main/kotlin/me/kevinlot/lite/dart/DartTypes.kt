@@ -5,6 +5,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LiteCache
+import me.kevinlot.lite.core.LiteChain
 import me.kevinlot.lite.core.LiteType
 import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.core.TypeBindings
@@ -15,9 +16,8 @@ import me.kevinlot.lite.dart.DartTokens as T
 
 /** Types of expressions, as far as they are written: declared types, constructor calls, return types, initializers. */
 object DartTypes {
-    /** The receivers that one level of recursion reads: with the depth of the guard, 2 048 calls in a chain. */
-    private const val STEP = 32
     private val ALIAS_GUARD = RecursionGuard(maxRuns = 1_000)
+    private val CHAIN = LiteChain(::receiver)
     private val GUARD = RecursionGuard()
     val METHODS = setOf(
         E.FUNCTION_DECLARATION,
@@ -162,15 +162,9 @@ object DartTypes {
         return theirs.accepts(TypeHierarchy(own)) && !own.accepts(TypeHierarchy(theirs))
     }
 
-    /** The receivers come first, from the start of the chain: its length does not make the recursion deep. */
     fun of(expression: PsiElement?): DartType {
         expression ?: return DartType.Unknown
-        generateSequence(receiver(expression), ::receiver)
-            .take(STEP)
-            .toList()
-            .asReversed()
-            .forEach { val _ = cached(it) }
-        return cached(expression)
+        return CHAIN.read(expression, ::cached)
     }
 
     /**

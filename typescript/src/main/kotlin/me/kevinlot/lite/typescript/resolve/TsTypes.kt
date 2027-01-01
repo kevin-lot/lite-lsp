@@ -10,6 +10,7 @@ import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LiteCache
+import me.kevinlot.lite.core.LiteChain
 import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.typescript.lexer.TsTokens as T
 import me.kevinlot.lite.typescript.parser.TsElementTypes as E
@@ -84,6 +85,7 @@ object TsTypes {
     private const val MAX_SIZE = 10_000
 
     private val EXPANSION_GUARD = RecursionGuard(maxRuns = 1_000)
+    private val CHAIN = LiteChain(::receiver)
     private val GUARD = RecursionGuard(40)
     private val EXPR = Key.create<CachedValue<TsTy>>("lite.ts.exprTy")
     private val DECL = Key.create<CachedValue<TsTy>>("lite.ts.declTy")
@@ -198,14 +200,7 @@ object TsTypes {
 
     fun exprTy(e: PsiElement?): TsTy {
         e ?: return TsTy.Unknown
-        return GUARD.run(
-            TsTy.Unknown,
-        ) { LiteCache.cachedNonRecursive(
-            e,
-            EXPR,
-            TsLibraryOracle,
-            TsTy.Unknown,
-        ) { computeExpr(e) } }
+        return CHAIN.read(e, ::cached)
     }
 
     /** Members named [name] of a value of type [ty], each with the receiver type to evaluate it in. */
@@ -504,6 +499,17 @@ object TsTypes {
             E.ARRAY_PATTERN -> patternTy(b)
             else -> TsTy.Unknown
         }
+    }
+
+    private fun cached(e: PsiElement): TsTy {
+        return GUARD.run(
+            TsTy.Unknown,
+        ) { LiteCache.cachedNonRecursive(
+            e,
+            EXPR,
+            TsLibraryOracle,
+            TsTy.Unknown,
+        ) { computeExpr(e) } }
     }
 
     private fun callable(ty: TsTy): TsTy.Fn? {
@@ -1109,6 +1115,18 @@ object TsTypes {
             ?.let { tyOf(it, emptyMap()) }
             ?: p.initializer?.let { exprTy(it) }
             ?: contextualParameterTy(p)
+    }
+
+    /** The expression whose type [e] needs first: `a` for `a.b`, `a()`, `a[0]`, `a!` and `(a)`. */
+    private fun receiver(e: PsiElement): PsiElement? {
+        return when (e.node.elementType) {
+            E.CALL_EXPRESSION,
+            E.INDEX_EXPRESSION,
+            E.NON_NULL_EXPRESSION,
+            E.PAREN_EXPRESSION -> operands(e).firstOrNull()
+            E.REFERENCE -> (e as TsReferenceExpr).qualifier
+            else -> null
+        }
     }
 
     /**

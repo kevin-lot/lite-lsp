@@ -4,6 +4,7 @@ import com.intellij.psi.PsiElement
 import me.kevinlot.lite.core.FilePath
 import me.kevinlot.lite.core.LibraryRoot
 import me.kevinlot.lite.core.ProjectRoot
+import me.kevinlot.lite.core.LongChain
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.targetsAt
 import me.kevinlot.lite.python.psi.PyFunction
@@ -116,6 +117,18 @@ class PyResolveTest : PyTestCase() {
             "from dataclasses import dataclass\n@dataclass\nclass P:\n    <def>x: float\ndef f(p: P):\n    return "
             + "p.<ref>x\n",
         )
+    }
+
+    @Test
+    fun `each name of a long chain`() {
+        LongChain(
+            myFixture,
+            TestFile(
+                "a.py",
+                "class A:\n    def b(self) -> 'A':\n        return self\na = A()\na",
+            ),
+            "\n",
+        ).check(".b()")
     }
 
     @Test

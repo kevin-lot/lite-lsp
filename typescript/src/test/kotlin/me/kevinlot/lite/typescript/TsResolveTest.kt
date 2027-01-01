@@ -1,6 +1,7 @@
 package me.kevinlot.lite.typescript
 
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.LongChain
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
 import me.kevinlot.lite.typescript.psi.TsReferenceExpr
@@ -194,6 +195,19 @@ class TsResolveTest : TsTestCase() {
     @Test
     fun `destructuring`() {
         one("const { a, b: <def>c } = obj;\n<ref>c;")
+    }
+
+    @Test
+    fun `each name of a long chain`() {
+        LongChain(
+            myFixture,
+            TestFile(
+                "a.ts",
+                "class A { b(): A { return this; } g: A; c<T>(f: (x: A) => T): T { throw 0; } }\ndeclare const a: "
+                + "A; a",
+            ),
+            ";",
+        ).check(".b()", ".g", ".c(x => x)", ".g!")
     }
 
     @Test
