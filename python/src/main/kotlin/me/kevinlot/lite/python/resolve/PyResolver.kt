@@ -20,6 +20,7 @@ import me.kevinlot.lite.core.LibraryOracle
 import me.kevinlot.lite.core.LiteCache
 import me.kevinlot.lite.core.LiteChain
 import me.kevinlot.lite.core.LiteReference
+import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.python.PyFile
 import me.kevinlot.lite.python.lexer.PyTokens as T
@@ -216,9 +217,12 @@ object PyResolver {
         place: PsiElement,
     ): List<PsiElement> {
         var cur: PsiElement? = place.parent
+        var from = place
         var insideFunction = false // class bodies are not visible from their methods
         while (cur != null) {
             val scope: PsiElement? = when {
+                // a decorator runs before the name that it decorates, out of it
+                from.isA(E.DECORATOR_LIST) -> null
                 cur is PyFunction -> cur
                 cur is PyClass -> cur.takeIf { !insideFunction }
                 cur is PsiFile -> cur
@@ -231,7 +235,9 @@ object PyResolver {
                 if (found.isNotEmpty()) return found
                 if (scope is PsiFile) return starImports(scope, name, place)
             }
-            if (cur is PyFunction) insideFunction = true
+            // the decorators, the default values and the annotations of a method read the names of its class
+            if (cur is PyFunction && from.isA(E.STATEMENT_LIST)) insideFunction = true
+            from = cur
             cur = cur.parent
         }
         return emptyList()
@@ -308,8 +314,9 @@ object PyResolver {
     ): List<PsiElement> {
         val named = named(scope, name)
         if (named.isEmpty()) return emptyList()
-        // nearest binding before the use, else the first one (assigned later in the same scope)
-        val before = named.filter { it.textRange.startOffset <= place.textRange.startOffset }
+        // nearest binding before the use, else the first one (assigned later in the same scope). The place of its name
+        // counts: a decorator is in the function that it decorates, before the name.
+        val before = named.filter { it.textOffset <= place.textRange.startOffset }
         val nearest = before.lastOrNull() ?: named.first()
         return listOf(nearest)
     }

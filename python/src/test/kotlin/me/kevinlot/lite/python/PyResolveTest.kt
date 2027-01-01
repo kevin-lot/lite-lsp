@@ -64,6 +64,16 @@ class PyResolveTest : PyTestCase() {
     }
 
     @Test
+    fun `class attribute in a decorator`() {
+        one("class A:\n    <def>K = 1\n    @deco(<ref>K)\n    def m(self): pass\n")
+    }
+
+    @Test
+    fun `class attribute in a default value`() {
+        one("class A:\n    <def>K = 1\n    def m(self, n=<ref>K): pass\n")
+    }
+
+    @Test
     fun `class attribute via class`() {
         one("class A:\n    <def>K = 1\nA.<ref>K\n")
     }
@@ -117,6 +127,11 @@ class PyResolveTest : PyTestCase() {
             "from dataclasses import dataclass\n@dataclass\nclass P:\n    <def>x: float\ndef f(p: P):\n    return "
             + "p.<ref>x\n",
         )
+    }
+
+    @Test
+    fun `decorator with the name of a class attribute of its class`() {
+        one("<def>wrap = 1\n@<ref>wrap\nclass A:\n    wrap = 2\n")
     }
 
     @Test
@@ -464,6 +479,14 @@ class PyResolveTest : PyTestCase() {
             "from typing import Self\nclass A:\n    def <def>m(self): pass\n    def clone(self) -> Self: return "
             + "self\n"
             + "A().clone().<ref>m()\n",
+        )
+    }
+
+    @Test
+    fun `setter of a property`() {
+        one(
+            "class A:\n    @property\n    def <def>run(self): return 1\n    @<ref>run.setter\n    def run(self, v): "
+            + "pass\n",
         )
     }
 
