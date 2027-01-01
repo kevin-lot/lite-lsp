@@ -175,6 +175,9 @@ class TsCorpusTest : TsTestCase() {
         scripts
             .flatMap { PsiTreeUtil.findChildrenOfType(it, TsReferenceExpr::class.java) }
             .forEach { r -> (r.reference as? PsiPolyVariantReference)?.let { report.reference(it) } }
+        LiteCorpus.writeTargets(
+            "LITE_TS_TARGETS",
+        ) { scripts.flatMap { LiteCorpus.targets(it.virtualFile.path, it) } }
         report.check()
     }
 }

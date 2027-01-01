@@ -151,7 +151,9 @@ One language, JSX/TSX included.
 - **Highlighting**: written types by kind, without resolve: a type parameter of an enclosing declaration, an
   interface of the file, else a class (an interface imported from another file included).
 - **Click**: ES imports and re-exports, `export *`, `require`, `module.exports`; members with types (annotations,
-  generics, inferred returns, callbacks `xs.map(x => x.id)`, `await`, unions, mapped types, `this.x =` in JavaScript).
+  generics, inferred returns, callbacks `xs.map(x => x.id)`, `await`, unions, tuples, index signatures, mapped types,
+  `this.x =` in JavaScript). The type arguments of a call come from its arguments, else from the type that its place
+  expects.
 - **Dependencies**: the file's `package.json` (and its workspaces) → the declared packages found in **its own**
   `node_modules` (never a parent folder's), their dependencies, every `@types` package, and `typescript/lib` (else the
   global Node installation's). Nothing is installed: run `npm install` once. `node_modules` itself is excluded from
@@ -165,8 +167,9 @@ One language, JSX/TSX included.
   such a member goes to the one of the nearest supertype. Usages of a member include its overrides, and renaming either
   side renames the whole chain.
 - **Limits**: no full type checker (no overload resolution beyond argument count, no narrowing, no conditional-type
-  evaluation: both branches are tried); untyped JavaScript is typed from initializers, `new`, returns and `this.x = …`
-  only. ES5 constructor functions are followed: `X.prototype.m = …`, `this.m = …` inside `X` and static `X.m = …`.
+  evaluation: both branches are tried, and `infer` has no type); untyped JavaScript is typed from initializers, `new`,
+  returns and `this.x = …` only. ES5 constructor functions are followed: `X.prototype.m = …`, `this.m = …` inside `X`
+  and static `X.m = …`.
   Inheritance is the written one (`extends`, `implements`): not a type matched by shape, a supertype named through an
   alias, mixins (`extends mix(Base)`), merged declarations or constructor parameter properties.
 

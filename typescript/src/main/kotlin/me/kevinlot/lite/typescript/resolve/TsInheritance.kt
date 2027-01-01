@@ -170,14 +170,9 @@ object TsInheritance : LiteHierarchy {
 
     private fun supertypes(owner: TsNamedDecl): List<TsClass> {
         val types = when (owner) {
-            is TsClass -> {
-                (
-                    TsTypes.supertypes(TsTy.Inst(owner))
-                    + owner.child(E.IMPLEMENTS_CLAUSE)?.children.orEmpty().map { TsTypes.tyOf(it, emptyMap()) }
-                )
-            }
-            else -> listOfNotNull(owner.typeNode?.let { TsTypes.tyOf(it, emptyMap()) })
+            is TsClass -> TsType.Cls(owner).supertypes()
+            else -> listOf(TsTypes.resolve(owner.typeNode))
         }
-        return types.mapNotNull { (it as? TsTy.Inst)?.decl as? TsClass }
+        return types.mapNotNull { (it as? TsType.Cls)?.decl as? TsClass }
     }
 }

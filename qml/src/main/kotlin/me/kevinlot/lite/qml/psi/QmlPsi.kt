@@ -23,7 +23,7 @@ import me.kevinlot.lite.typescript.parser.TsElementTypes
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
 import me.kevinlot.lite.typescript.resolve.TsHostDecl
 import me.kevinlot.lite.typescript.resolve.TsHostScope
-import me.kevinlot.lite.typescript.resolve.TsTy
+import me.kevinlot.lite.typescript.resolve.TsType
 
 private val IDENTIFIERS = TokenSet.create(T.IDENTIFIER)
 private val SOFT_KEYWORDS = TokenSet.create(T.SOFT_KEYWORD)
@@ -112,7 +112,7 @@ class QmlImport(
                 ?.let { QmlModuleUri(it.replace(" ", "")) }
         }
 
-    override fun hostType(): TsTy {
+    override fun hostType(): TsType {
         return QmlTypes.namespace(this)
     }
 }
@@ -166,7 +166,7 @@ class QmlNamed(
         return super.getUseScope()
     }
 
-    override fun hostType(): TsTy {
+    override fun hostType(): TsType {
         return QmlTypes.ofDeclaration(this)
     }
 
@@ -232,7 +232,7 @@ class QmlObject(
         return QmlResolver.javaScriptName(name, this)
     }
 
-    override fun hostType(): TsTy {
+    override fun hostType(): TsType {
         return QmlTypes.ofObjectValue(this)
     }
 }

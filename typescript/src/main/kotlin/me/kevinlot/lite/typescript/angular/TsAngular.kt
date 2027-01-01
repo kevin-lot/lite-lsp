@@ -33,8 +33,7 @@ import me.kevinlot.lite.typescript.psi.TsClass
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
 import me.kevinlot.lite.typescript.psi.TsStringLiteral
 import me.kevinlot.lite.typescript.resolve.TsInjectionScope
-import me.kevinlot.lite.typescript.resolve.TsTy
-import me.kevinlot.lite.typescript.resolve.TsTypes
+import me.kevinlot.lite.typescript.resolve.TsType
 
 class AngularInjector : MultiHostInjector {
     override fun elementsToInjectIn(): List<Class<out PsiElement>> {
@@ -159,7 +158,7 @@ object AngularTemplates {
         val variable = declared.lastOrNull { offset(it) <= at } ?: declared.firstOrNull()
         return variable?.let(::listOf)
             ?: component(template)
-                ?.let { c -> TsTypes.members(TsTy.Inst(c), name).map { it.element } }
+                ?.let { c -> TsType.Cls(c).members(name).map { it.element } }
                 .orEmpty()
                 .ifEmpty { pipes(name, template) }
     }

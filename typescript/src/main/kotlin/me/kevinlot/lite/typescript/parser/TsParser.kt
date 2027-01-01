@@ -123,6 +123,16 @@ open class TsParser(
             T.COLON,
         )
 
+        /** What follows `f<T>` when it is a value and not a call. */
+        val AFTER_INSTANTIATION = TokenSet.create(
+            T.COLON,
+            T.COMMA,
+            T.RBRACE,
+            T.RBRACKET,
+            T.RPAR,
+            T.SEMICOLON,
+        )
+
         /** What may appear between `<` and `>` of type arguments (a cheap scan before committing). */
         val TYPE_ARGUMENT_TOKENS = TokenSet.orSet(TokenSet.create(
             T.IDENTIFIER,
@@ -965,13 +975,20 @@ open class TsParser(
                     arguments()
                     m = finish(m, E.CALL_EXPRESSION)
                 }
-                at(T.LT) && typeArgumentsCallAhead() -> {
+                at(T.LT) && typeArgumentsAhead() -> {
                     typeArguments()
-                    when {
-                        at(T.LPAR) -> arguments()
-                        else -> template()
+                    val node = when {
+                        at(T.LPAR) -> {
+                            arguments()
+                            E.CALL_EXPRESSION
+                        }
+                        AFTER_INSTANTIATION.contains(b.tokenType) -> E.INSTANTIATION_EXPRESSION
+                        else -> {
+                            template()
+                            E.CALL_EXPRESSION
+                        }
                     }
-                    m = finish(m, E.CALL_EXPRESSION)
+                    m = finish(m, node)
                 }
                 at(T.TEMPLATE_FULL) || at(T.TEMPLATE_HEAD) -> {
                     template()
@@ -2012,16 +2029,19 @@ open class TsParser(
         m.done(E.TYPE_ARGUMENT_LIST)
     }
 
-    /** `f<T>(` or ``f<T>`…` ``. */
-    private fun typeArgumentsCallAhead(): Boolean {
+    /** `f<T>(`, ``f<T>`…` `` or the value `f<T>`. */
+    private fun typeArgumentsAhead(): Boolean {
         val end = typeArgumentsEnd(0) ?: return false
         val next = la(end + 1)
-        return next == T.LPAR || next == T.TEMPLATE_FULL || next == T.TEMPLATE_HEAD
+        return next == T.LPAR
+            || next == T.TEMPLATE_FULL
+            || next == T.TEMPLATE_HEAD
+            || next in AFTER_INSTANTIATION
     }
 
     /**
      * Index of the `>` closing type arguments that start at lookahead [o] (`<`), or null when the tokens in between
-     * cannot be types (unbalanced brackets, operators, `;`): `a < b) { c > (d)` is not a call.
+     * cannot be types (unbalanced brackets, operators): `a < b) { c > (d)` is not a call. A `;` is between two members.
      */
     private fun typeArgumentsEnd(o: Int): Int? {
         var angles = 0
@@ -2045,6 +2065,7 @@ open class TsParser(
                     nest--
                     if (nest < 0) return null
                 }
+                T.SEMICOLON -> if (nest == 0) return null
                 else -> if (t !in TYPE_ARGUMENT_TOKENS) return null
             }
         }

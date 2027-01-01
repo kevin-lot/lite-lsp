@@ -2,6 +2,7 @@ package me.kevinlot.lite.scala
 
 import com.intellij.psi.PsiFile
 import java.io.File
+import me.kevinlot.lite.core.LongChain
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.parses
 import me.kevinlot.lite.core.referenceAt
@@ -228,6 +229,18 @@ class ScalaResolveTest : ScalaTestCase() {
         class B extends A { val x = <ref>missing }
     """,
         )
+    }
+
+    @Test
+    fun `each name of a long chain`() {
+        LongChain(
+            myFixture,
+            TestFile(
+                "A.scala",
+                "class A { def b(): A = this; def g: A = this }\nobject O { def f(a: A) = a",
+            ),
+            " }",
+        ).check(".b()", ".g")
     }
 
     @Test

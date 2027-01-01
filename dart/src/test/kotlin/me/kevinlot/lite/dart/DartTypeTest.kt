@@ -1,6 +1,6 @@
 package me.kevinlot.lite.dart
 
-import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.LongChain
 import me.kevinlot.lite.core.TestFile
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -128,32 +128,23 @@ class DartTypeTest : DartTestCase() {
         )
     }
 
-    /** The last name first, as its type needs the types of all the others. */
     @Test
     fun `each name of a long chain`() {
-        listOf(
+        val code = (
+            "class A { A b() => this; A get g => this; T c<T>(T Function(A) f) => throw 0; "
+            + "A operator [](int i) => this; } void f(A a) { a"
+        )
+        LongChain(
+            myFixture,
+            TestFile("a.dart", code),
+            "; }",
+        ).check(
             ".b()",
             ".g",
             ".c((x) => x)",
             ".g!",
             "[0].g",
-        ).forEach { link ->
-            val file = myFixture.configureByText(
-                "a.dart",
-                "class A { A b() => this; A get g => this; T c<T>(T Function(A) f) => throw 0; "
-                    .plus("A operator [](int i) => this; } void f(A a) { a${link.repeat(200)}; }"),
-            )
-            val names = PsiTreeUtil
-                .findChildrenOfType(file, DartRef::class.java)
-                .filter { it.text in setOf("b", "c", "g") }
-                .sortedByDescending { it.textRange.endOffset }
-            assertEquals(link, 200, names.size)
-            assertEquals(
-                link,
-                200,
-                names.count { DartResolver.resolve(it).isNotEmpty() },
-            )
-        }
+        )
     }
 
     @Test

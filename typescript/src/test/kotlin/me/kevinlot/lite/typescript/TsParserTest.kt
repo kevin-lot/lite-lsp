@@ -24,6 +24,30 @@ class TsParserTest : TsTestCase() {
     }
 
     @Test
+    fun `parses a value with type arguments`() {
+        parses(
+            "a.ts",
+            """
+        open(Table<Row>);
+        const a = [Table<Row>, Table<Row[]>], b = { t: Table<Row> };
+        open(a < b, c > d);
+    """,
+        )
+    }
+
+    @Test
+    fun `parses an object type as a type argument of a call`() {
+        parses(
+            "a.ts",
+            """
+        const a = new Schema<{ id: string; name: string }>({ name: 'a' });
+        const b = make<{ id: string; list: { x: number; }[] }>();
+        for (let i = 0; a < b; c > (d)) {}
+    """,
+        )
+    }
+
+    @Test
     fun `parses javascript`() {
         parses(
             "a.js",

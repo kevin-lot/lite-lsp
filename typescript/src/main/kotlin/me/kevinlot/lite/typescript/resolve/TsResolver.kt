@@ -80,9 +80,9 @@ class TsMemberKeyReference(
 ) {
     override fun resolveTargets(): List<PsiElement> {
         val pattern = element.parent?.parent ?: return emptyList()
-        val patternTy = TsTypes.patternTy(pattern)
         return TsTypes
-            .members(patternTy, element.text)
+            .ofPattern(pattern)
+            .members(element.text)
             .map { it.element }
     }
 }
@@ -393,9 +393,9 @@ object TsResolver {
         val q = ref.qualifier
         if (q != null) {
             val space = if (parent?.node?.elementType == E.TYPE_REFERENCE) Space.TYPE else Space.ANY
-            val qualifierTy = TsTypes.exprTy(q)
             return TsTypes
-                .members(qualifierTy, name)
+                .of(q)
+                .members(name)
                 .map { it.element }
                 .filter { TsScopes.matches(it, space) }
         }
@@ -440,9 +440,9 @@ object TsResolver {
             ?: return emptyList()
         val variable = pattern.parent as? TsElement ?: return emptyList()
         if (variable.type != E.VARIABLE || required(variable) == null) return emptyList()
-        val patternTy = TsTypes.patternTy(pattern)
         return TsTypes
-            .members(patternTy, binding.name ?: "")
+            .ofPattern(pattern)
+            .members(binding.name.orEmpty())
             .map { TsTypes.declarationOf(it.element) }
     }
 

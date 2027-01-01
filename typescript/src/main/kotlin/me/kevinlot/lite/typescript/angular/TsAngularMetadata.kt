@@ -12,8 +12,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.typescript.psi.TsClass
 import me.kevinlot.lite.typescript.psi.TsNamedDecl
 import me.kevinlot.lite.typescript.psi.TsStringLiteral
-import me.kevinlot.lite.typescript.resolve.TsTy
-import me.kevinlot.lite.typescript.resolve.TsTypes
+import me.kevinlot.lite.typescript.resolve.TsType
 
 /** The [member] that a string names, and the [range] of the name in the string (`shade` of `'shade: tint'`). */
 data class AngularListed(
@@ -75,8 +74,9 @@ object AngularMetadata {
     ): List<AngularBinding> {
         val own = own(cls).filter { it.name == name }
         return own.ifEmpty {
-            TsTypes
-                .members(TsTy.Inst(cls), name)
+            TsType
+                .Cls(cls)
+                .members(name)
                 .mapNotNull { (it.element as? TsNamedDecl)?.let(::binding) }
                 .filter { it.name == name }
         }
@@ -225,8 +225,9 @@ object AngularMetadata {
         cls: TsClass,
         name: String,
     ): TsNamedDecl? {
-        return TsTypes
-            .members(TsTy.Inst(cls), name)
+        return TsType
+            .Cls(cls)
+            .members(name)
             .firstNotNullOfOrNull { it.element as? TsNamedDecl }
     }
 

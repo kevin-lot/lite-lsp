@@ -11,7 +11,7 @@ import me.kevinlot.lite.qml.psi.QmlImport
 import me.kevinlot.lite.qml.psi.QmlNamed
 import me.kevinlot.lite.qml.psi.QmlObject
 import me.kevinlot.lite.typescript.resolve.TsHostType
-import me.kevinlot.lite.typescript.resolve.TsTy
+import me.kevinlot.lite.typescript.resolve.TsType
 import me.kevinlot.lite.typescript.resolve.TsTypes
 
 /** QML values seen from JavaScript: objects (and Qt types) whose members are QML members. */
@@ -80,8 +80,8 @@ object QmlTypes {
         }
     }
 
-    fun instance(obj: QmlObject): TsTy {
-        return TsTy.Host(Instance(obj))
+    fun instance(obj: QmlObject): TsType {
+        return TsType.Host(Instance(obj))
     }
 
     fun isTypeInfo(
@@ -91,8 +91,8 @@ object QmlTypes {
         return e is QmlObject && e.typeName == kind && (e.containingFile as? QmlFile)?.isTypeInfo == true
     }
 
-    fun namespace(import: QmlImport): TsTy {
-        return TsTy.Host(Namespace(import))
+    fun namespace(import: QmlImport): TsType {
+        return TsType.Host(Namespace(import))
     }
 
     /** The object behind a type target: a document's root, an inline component's object, a Qt `Component`. */
@@ -106,24 +106,24 @@ object QmlTypes {
     }
 
     /** Type of a QML declaration used as a JavaScript value. */
-    fun ofDeclaration(d: QmlNamed): TsTy {
+    fun ofDeclaration(d: QmlNamed): TsType {
         return when (d.type) {
-            Q.ID -> (d.parent?.parent as? QmlObject)?.let { instance(it) } ?: TsTy.Unknown
-            Q.INLINE_COMPONENT -> objectOf(d)?.let { instance(it) } ?: TsTy.Unknown
+            Q.ID -> (d.parent?.parent as? QmlObject)?.let { instance(it) } ?: TsType.Unknown
+            Q.INLINE_COMPONENT -> objectOf(d)?.let { instance(it) } ?: TsType.Unknown
             Q.PROPERTY -> propertyType(d)
-            else -> TsTy.Unknown
+            else -> TsType.Unknown
         }
     }
 
     /** A Qt description used as a value: a `Property` → its type, a `Component` → itself; a QML object → itself. */
-    fun ofObjectValue(obj: QmlObject): TsTy {
+    fun ofObjectValue(obj: QmlObject): TsType {
         if (isTypeInfo(obj, "Property")) {
-            val type = obj.field("type") ?: return TsTy.Unknown
+            val type = obj.field("type") ?: return TsType.Unknown
             BASIC[type]?.let { return builtin(it, obj) }
-            return typeComponent(type, obj)?.let { instance(it) } ?: TsTy.Unknown
+            return typeComponent(type, obj)?.let { instance(it) } ?: TsType.Unknown
         }
-        if (isTypeInfo(obj, "Method") || isTypeInfo(obj, "Signal") || isTypeInfo(obj, "Enum")) return TsTy.Unknown
-        if (isTypeInfo(obj, "Component")) return TsTy.Host(TypeValue(obj))
+        if (isTypeInfo(obj, "Method") || isTypeInfo(obj, "Signal") || isTypeInfo(obj, "Enum")) return TsType.Unknown
+        if (isTypeInfo(obj, "Component")) return TsType.Host(TypeValue(obj))
         return instance(obj)
     }
 
@@ -147,27 +147,27 @@ object QmlTypes {
     private fun builtin(
         name: String,
         place: PsiElement,
-    ): TsTy {
+    ): TsType {
         return QmlEnvironment
             .jsRoot(place.project)
             ?.let { components(it)[CppTypeName(name)] }
             ?.let { instance(it) }
-            ?: TsTy.Unknown
+            ?: TsType.Unknown
     }
 
-    private fun propertyType(p: QmlNamed): TsTy {
+    private fun propertyType(p: QmlNamed): TsType {
         val value = p.value
-        if (p.isAlias) return TsTypes.exprTy(value)
+        if (p.isAlias) return TsTypes.of(value)
         if (value is QmlObject) return instance(value)
-        val typeRef = p.typeRef ?: return TsTy.Unknown
-        val typeName = typeRef.referencedName ?: return TsTy.Unknown
+        val typeRef = p.typeRef ?: return TsType.Unknown
+        val typeName = typeRef.referencedName ?: return TsType.Unknown
         BASIC[typeName]?.let { return builtin(it, p) }
-        if (typeName == "var" || typeName == "variant") return TsTypes.exprTy(value)
+        if (typeName == "var" || typeName == "variant") return TsTypes.of(value)
         return QmlResolver
             .resolveType(typeRef)
             .firstNotNullOfOrNull { objectOf(it) }
             ?.let { instance(it) }
-            ?: TsTy.Unknown
+            ?: TsType.Unknown
     }
 
     /** The Qt description of the C++ type of a `Property` (`QQuickItem*` is `QQuickItem`). */

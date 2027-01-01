@@ -126,6 +126,18 @@ open class TsNamedDecl(
             return hasModifier("export")
         }
 
+    /** A parameter that a call can leave out. */
+    val isOptional: Boolean
+        get() {
+            return hasToken(T.QUEST) || hasToken(T.EQ) || isRest
+        }
+
+    /** `...args` */
+    val isRest: Boolean
+        get() {
+            return hasToken(T.ELLIPSIS)
+        }
+
     val isStatic: Boolean
         get() {
             return hasModifier("static")

@@ -11,6 +11,7 @@ import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteLoads
 import me.kevinlot.lite.core.ProjectRoot
+import me.kevinlot.lite.core.cpuTime
 import me.kevinlot.lite.core.parseTime
 import me.kevinlot.lite.core.runningLoad
 import me.kevinlot.lite.typescript.psi.ModuleSpecifier
@@ -128,6 +129,20 @@ class TsSecurityTest : BasePlatformTestCase() {
 
     /** A `workspaces` pattern must not make the packages of another project library roots. */
     @Test
+    fun `a type that contains itself ends`() {
+        listOf(
+            "interface Promise<T> {} interface P extends Promise<P> {} let p: P; async function f() { (await p).b; }",
+            "type F<T> = () => F<T>; declare function f<T>(x: F<T>): T; let g: F<number>; f(g).b;",
+            "type F<T> = (x: F<T>) => void; declare function f<T>(x: F<T>): T; let g: F<number>; f(g).b;",
+            "interface F<T> { (): F<T>; a: F<T> } declare function f<T>(x: F<T>): T; let g: { (): typeof g }; "
+            + "f(g).b;",
+        ).forEach { code ->
+            val file = myFixture.configureByText("a.ts", code)
+            assertNotEmpty(LiteCorpus.targets("a.ts", file))
+        }
+    }
+
+    @Test
     fun `a workspace never leaves the project`() {
         val base = FileUtil.createTempDirectory("lite", null)
         val other = File(base, "other/app")
@@ -180,6 +195,23 @@ class TsSecurityTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `deep code does not fill the stack`() {
+        listOf(
+            "id(" to ")",
+            "[" to "]",
+            "{ a: " to " }",
+            "x => " to "",
+            "id(x => " to ")",
+        ).forEach { (open, close) ->
+            val file = myFixture.configureByText(
+                "a.ts",
+                "declare function id<T>(x: T): T;\nlet a: any = ${open.repeat(3_000)}x => x.b${close.repeat(3_000)};",
+            )
+            assertNotEmpty(LiteCorpus.targets("a.ts", file))
+        }
+    }
+
+    @Test
     fun `long chains parse in linear time`() {
         listOf(" + a", " as a", "!", ".a", "(a)", "[a]").forEach { link ->
             LinearTime(
@@ -201,6 +233,34 @@ class TsSecurityTest : BasePlatformTestCase() {
                 32_000,
                 from = 2_000,
             ) { "let a: a" + link.repeat(it) }.check(::parseTime) }
+    }
+
+    /** Each call asks its place for a type, and the place reads its arguments. */
+    @Test
+    fun `nested calls have a type in linear time`() {
+        val lib = """
+            interface Op<T, R> { (x: T): R }
+            declare function id<T>(x: T): T;
+            declare function make<T, R>(f: (x: T) => R): Op<T, R>;
+            declare function pipe<X>(a: number, b: Op<number, X>, c: Op<X, number>): Op<number, X>;
+            declare function run<T, R>(x: T, f: (x: T) => R): R;
+            """
+            .trimIndent()
+        listOf<(Int) -> String>(
+            { n -> "id(".repeat(n) + "1" + ")".repeat(n) },
+            { n -> "id({ a: ".repeat(n) + "1" + " })".repeat(n) },
+            { n -> "run(1, x => ".repeat(n) + "x" + ")".repeat(n) },
+            { n -> "make(x => ".repeat(n) + "x" + ")".repeat(n) },
+            { n -> "pipe(1, make(x => x), ".repeat(n) + "make(x => x)" + ")".repeat(n) },
+        ).forEach { code ->
+            LinearTime(
+                from = 12,
+                size = 48,
+            ) { "$lib\nconst a = ${code(it)};\na.b;" }.check { text ->
+                val file = myFixture.configureByText("a.ts", text)
+                cpuTime { assertNotEmpty(LiteCorpus.targets("a.ts", file)) }
+            }
+        }
     }
 
     override fun tearDown() {

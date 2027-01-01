@@ -18,6 +18,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.FilePath
 import me.kevinlot.lite.core.LibraryOracle
 import me.kevinlot.lite.core.LiteCache
+import me.kevinlot.lite.core.LiteChain
 import me.kevinlot.lite.core.LiteReference
 import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.python.PyFile
@@ -73,6 +74,7 @@ object PyLibraryOracle : LibraryOracle {
 }
 
 object PyResolver {
+    private val CHAIN = LiteChain(::receiver)
     private val GUARD = RecursionGuard(48)
     private val SPACES = Regex("\\s")
     private val RESOLVE = Key.create<CachedValue<List<PsiElement>>>("lite.py.resolve")
@@ -206,14 +208,7 @@ object PyResolver {
 
     fun inferType(e: PsiElement?): PyTy {
         e ?: return PyTy.Unknown
-        return GUARD.run(
-            PyTy.Unknown,
-        ) { LiteCache.cachedNonRecursive(
-            e,
-            TYPE,
-            PyLibraryOracle,
-            PyTy.Unknown,
-        ) { infer(e) } }
+        return CHAIN.read(e, ::cached)
     }
 
     fun lexical(
@@ -317,6 +312,17 @@ object PyResolver {
         val before = named.filter { it.textRange.startOffset <= place.textRange.startOffset }
         val nearest = before.lastOrNull() ?: named.first()
         return listOf(nearest)
+    }
+
+    private fun cached(e: PsiElement): PyTy {
+        return GUARD.run(
+            PyTy.Unknown,
+        ) { LiteCache.cachedNonRecursive(
+            e,
+            TYPE,
+            PyLibraryOracle,
+            PyTy.Unknown,
+        ) { infer(e) } }
     }
 
     private fun dirOf(
@@ -526,6 +532,17 @@ object PyResolver {
         return PsiTreeUtil
             .findChildrenOfType(scope, PyNamedDecl::class.java)
             .filter { it.parent?.node?.elementType == E.PARAMETER_LIST && it.name == name }
+    }
+
+    /** The expression whose type [e] needs first: `a` for `a.b`, `a()`, `a[0]` and `(a)`. */
+    private fun receiver(e: PsiElement): PsiElement? {
+        return when (e.node.elementType) {
+            E.CALL_EXPRESSION -> e.firstChild
+            E.PARENTHESIZED_EXPRESSION,
+            E.SUBSCRIPTION_EXPRESSION -> e.children.firstOrNull { it is PyElement }
+            E.REFERENCE_EXPRESSION -> (e as PyReferenceExpr).qualifier
+            else -> null
+        }
     }
 
     /** `from ..pkg import x`: the directory the dots point to (null for absolute imports). */

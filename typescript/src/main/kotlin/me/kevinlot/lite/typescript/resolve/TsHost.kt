@@ -10,7 +10,7 @@ import com.intellij.psi.PsiElement
 
 /** A host declaration used as a JavaScript value (an `id`, a property…): its type. */
 interface TsHostDecl {
-    fun hostType(): TsTy
+    fun hostType(): TsType
 }
 
 /** A host element enclosing JavaScript: unqualified names not found in JavaScript scopes are looked up here. */
