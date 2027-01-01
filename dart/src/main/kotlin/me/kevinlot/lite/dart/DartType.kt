@@ -3,6 +3,7 @@ package me.kevinlot.lite.dart
 import com.intellij.psi.PsiElement
 import com.intellij.psi.tree.IElementType
 import me.kevinlot.lite.core.LiteType
+import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.core.TypeBindings
 import me.kevinlot.lite.core.TypeHierarchy
 import me.kevinlot.lite.core.isA
@@ -15,6 +16,9 @@ private val FUTURES = setOf("Future", FUTURE_OR)
 private val ITERATED = setOf("Iterable", "Stream")
 
 private val MAP = setOf("Map")
+
+/** The fields of `typedef R = (R, R)` have no end. */
+private val RECORD_GUARD = RecursionGuard(maxRuns = 1_000)
 
 /** A class with its arguments, a function, a type parameter, a record, or unknown. */
 sealed class DartType : LiteType<DartType> {
@@ -260,11 +264,11 @@ sealed class DartType : LiteType<DartType> {
 
         override fun match(actual: DartType): TypeBindings<DartType> {
             if (actual !is Record) return TypeBindings()
-            return DartPatterns
-                .fieldNames(this)
-                .fold(
-                    TypeBindings(),
-                ) { found, name -> field(name).match(actual.field(name)) + found }
+            return RECORD_GUARD.run(
+                TypeBindings(),
+            ) { DartPatterns.fieldNames(this).fold(
+                TypeBindings(),
+            ) { found, name -> field(name).match(actual.field(name)) + found } }
         }
 
         override fun parents(): List<DartType> {

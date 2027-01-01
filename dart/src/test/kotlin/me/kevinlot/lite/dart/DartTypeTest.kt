@@ -95,6 +95,39 @@ class DartTypeTest : DartTestCase() {
     }
 
     @Test
+    fun `closure given to a super parameter`() {
+        assertEquals(
+            listOf("void m"),
+            found(
+                "class A { void m() {} } class B<T> { void Function(T) g; B(this.g); } class C extends B<A> { "
+                + "C(super.g); } void f() { C((x) => x.<ref>m()); }",
+            ),
+        )
+    }
+
+    @Test
+    fun `closure in a ternary`() {
+        assertEquals(
+            listOf("void m"),
+            found(
+                "class A { void m() {} } void run(void Function(A) f) {} void f(bool c) { run(c ? (x) => "
+                + "x.<ref>m() : (y) {}); }",
+            ),
+        )
+    }
+
+    @Test
+    fun `closure in a ternary gives the type argument`() {
+        assertEquals(
+            listOf("void m"),
+            found(
+                "class A { void m() {} } T run<T>(T Function(A) f) => throw 0; void f(bool c) { run((c ? (x) => "
+                + "x : (y) => y)).<ref>m(); }",
+            ),
+        )
+    }
+
+    @Test
     fun `enum with an interface is still an Enum`() {
         assertEquals(
             listOf("int get index;"),
@@ -255,6 +288,17 @@ class DartTypeTest : DartTestCase() {
     }
 
     @Test
+    fun `return of a closure inside another one`() {
+        assertEquals(
+            listOf("void m"),
+            found(
+                "class A { void m() {} } T run<T>(T Function() f) => throw 0; void f(A a) { run(() { final g = "
+                + "() { return 1; }; return a; }).<ref>m(); }",
+            ),
+        )
+    }
+
+    @Test
     fun `super finds the member of a mixin`() {
         assertEquals(
             listOf("String m"),
@@ -277,10 +321,26 @@ class DartTypeTest : DartTestCase() {
     }
 
     @Test
+    fun `super parameter of a named constructor`() {
+        assertEquals(
+            listOf("int? x"),
+            found("class B { B(); B.named({int? x}); } class C extends B { C({super.<ref>x}) : super.named(); }"),
+        )
+    }
+
+    @Test
     fun `super parameter with a mixin`() {
         assertEquals(
             listOf("int? key"),
             found("class B { B({int? key}); } mixin M {} class C extends B with M { C({super.<ref>key}); }"),
+        )
+    }
+
+    @Test
+    fun `this in an extension`() {
+        assertEquals(
+            listOf("void m"),
+            found("class A { void m() {} } extension X on A { void f() { this.<ref>m(); } }"),
         )
     }
 
@@ -297,6 +357,14 @@ class DartTypeTest : DartTestCase() {
         assertEquals(
             listOf("void m"),
             found("class A { void m() {} } class B<T> { T t; } void f(B b, A a) { (b.t ?? a).<ref>m(); }"),
+        )
+    }
+
+    @Test
+    fun `typedef without argument lets the other value tell the type`() {
+        assertEquals(
+            listOf("void m"),
+            found("class A { void m() {} } typedef L<T> = List<T>; void f(L xs, A a) { (xs.first ?? a).<ref>m(); }"),
         )
     }
 }

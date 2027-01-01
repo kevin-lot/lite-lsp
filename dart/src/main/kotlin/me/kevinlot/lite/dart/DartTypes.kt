@@ -19,6 +19,14 @@ object DartTypes {
         E.METHOD_DECLARATION,
     )
     private val RETURNING = METHODS + E.GETTER_DECLARATION
+    private val RUNNING = METHODS + DartResolver.CLASSES + DartResolver.CONSTRUCTORS
+
+    /** The expressions whose value is one of theirs: what they are given to is what it is given to. */
+    val TRANSPARENT = setOf(
+        E.IF_NULL_EXPRESSION,
+        E.PARENTHESIZED_EXPRESSION,
+        E.TERNARY_EXPRESSION,
+    )
     private val WRITTEN = setOf(
         E.FUNCTION_TYPE,
         E.RECORD_TYPE,
@@ -124,9 +132,7 @@ object DartTypes {
             E.MAP_ENTRY -> element(holder)
             E.FUNCTION_BODY,
             E.RETURN_STATEMENT -> resolve(returnType(holder))
-            E.IF_NULL_EXPRESSION,
-            E.PARENTHESIZED_EXPRESSION,
-            E.TERNARY_EXPRESSION -> expected(holder)
+            in TRANSPARENT -> expected(holder)
             E.VAR_INIT -> {
                 val variable = holder
                     .parent
@@ -334,7 +340,10 @@ object DartTypes {
                 of(value)
             }
             E.TERNARY_EXPRESSION -> firstKnown(e.children.drop(1))
-            E.THIS_EXPRESSION -> DartResolver.enclosingType(e)
+            E.THIS_EXPRESSION -> {
+                val extension = PsiTreeUtil.findFirstParent(e) { it.isA(E.EXTENSION_DECLARATION) }
+                DartResolver.enclosingType(e) ?: extension?.let(::extendedType)
+            }
             else -> null
         }
     }
@@ -551,10 +560,11 @@ object DartTypes {
                 DartType.Unknown,
             ) {
                 val parameters = DartResolver.typeParameters(declaration)
-                val own = TypeBindings.of(
+                val given = TypeBindings.of(
                     parameters,
                     arguments(type.child(E.TYPE_ARGUMENTS), bindings),
                 )
+                val own = TypeBindings.of(parameters, arguments(parameters, given))
                 if (declaration.child(E.FORMAL_PARAMETER_LIST) != null) {
                     function(declaration, own)
                 } else {
@@ -594,26 +604,20 @@ object DartTypes {
             .parent
             .takeIf { call }
         if (declaration.isA(E.EXTENSION_DECLARATION)) return extended(declaration, expression)
-        val callee = expression?.let(DartCalls::callee)
-        val given = callee
+        if (declaration.elementType !in RUNNING) {
+            val type = declared(target, owner)
+            if (expression == null) return type
+            if (type is DartType.Function) return type.result
+            val method = DartCalls.callMethod(type) ?: return DartType.Unknown
+            return written(
+                method.function,
+                (method.owner?.bindings ?: TypeBindings()) + DartCalls.inferred(expression, method),
+            )
+        }
+        val given = expression
+            ?.let { DartCalls.callable(target, owner) }
             ?.let { DartCalls.inferred(expression, it) }
             ?: TypeBindings()
-        if (
-            declaration.elementType in DartResolver.CLASSES
-            || (call && declaration.elementType in DartResolver.CONSTRUCTORS)
-        ) {
-            val owning = PsiTreeUtil.findFirstParent(
-                declaration,
-                false,
-            ) { it.elementType in DartResolver.CLASSES }
-                ?: return DartType.Unknown
-            val written = explicit(ref)
-            val arguments = written.ifEmpty { arguments(
-                DartResolver.typeParameters(owning),
-                given,
-            ) }
-            return sized(DartType.Cls(owning, arguments))
-        }
         if (declaration.elementType in METHODS) {
             if (call) return declared(target, owner, given)
             return function(
@@ -621,14 +625,17 @@ object DartTypes {
                 owner?.bindings ?: TypeBindings(),
             )
         }
-        val type = declared(target, owner)
-        if (!call) return type
-        if (type is DartType.Function) return type.result
-        return callee
-            ?.let { written(
-                it.function,
-                (it.owner?.bindings ?: TypeBindings()) + given,
-            ) }
-            ?: DartType.Unknown
+        // without a call, the name of a constructor is a function that Lite does not read
+        if (!call && declaration.elementType in DartResolver.CONSTRUCTORS) return DartType.Unknown
+        val owning = DartResolver
+            .enclosingType(declaration)
+            ?.decl
+            ?: return DartType.Unknown
+        val written = explicit(ref)
+        val arguments = written.ifEmpty { arguments(
+            DartResolver.typeParameters(owning),
+            given,
+        ) }
+        return sized(DartType.Cls(owning, arguments))
     }
 }

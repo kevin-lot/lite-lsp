@@ -319,7 +319,7 @@ object DartResolver {
         val inherited = owner
             .superclass
             ?.declaration
-            ?.let { constructor(it, null) }
+            ?.let { constructor(it, superConstructorName(ref)) }
             ?.let(DartCalls::parameters)
             .orEmpty()
             .filter { it.text == name }
@@ -602,6 +602,21 @@ object DartResolver {
             }
             .filter { it.text == name }
             .takeLast(1)
+    }
+
+    /** `named` when the constructor around [parameter] has `: super.named(…)`. */
+    private fun superConstructorName(parameter: PsiElement): String? {
+        val constructor = PsiTreeUtil.findFirstParent(
+            parameter,
+        ) { it.elementType in FUNCTIONS }
+        return constructor
+            ?.children
+            .orEmpty()
+            .flatMap { listOf(it) + it.children }
+            .firstOrNull { it.isA(E.INITIALIZER) && it.child(E.SUPER_EXPRESSION) != null }
+            ?.children
+            ?.firstOrNull { it is DartRef }
+            ?.text
     }
 
     private fun typeParameters(

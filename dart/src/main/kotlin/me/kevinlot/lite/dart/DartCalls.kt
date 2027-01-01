@@ -3,6 +3,7 @@ package me.kevinlot.lite.dart
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.TypeBindings
+import me.kevinlot.lite.core.TypeHierarchy
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.dart.DartElementTypes as E
 import me.kevinlot.lite.dart.DartTokens as T
@@ -18,6 +19,26 @@ class DartCallee(
  * parameter gets the type that the function expects, and `T` of `map<T>` comes from what the closure returns.
  */
 object DartCalls {
+    /** What a call of [target] runs: a function, or the unnamed constructor of a class. */
+    fun callable(
+        target: PsiElement,
+        owner: DartType?,
+    ): DartCallee? {
+        val declaration = target.parent ?: return null
+        return when (declaration.elementType) {
+            in DartResolver.CLASSES -> DartResolver.constructor(declaration, null)?.let { DartCallee(
+                it,
+                DartType.Cls(declaration),
+            ) }
+            in DartResolver.CONSTRUCTORS -> {
+                val enclosing = DartResolver.enclosingType(declaration)
+                DartCallee(declaration, enclosing)
+            }
+            in DartTypes.METHODS -> DartCallee(declaration, owner)
+            else -> callMethod(DartTypes.declared(target, owner))
+        }
+    }
+
     /** The function the arguments of [call] are given to. */
     fun callee(call: PsiElement): DartCallee? {
         return when (call.elementType) {
@@ -60,6 +81,14 @@ object DartCalls {
             }
             else -> null
         }
+    }
+
+    /** The method `call` of [type]: a value with one is called as a function. */
+    fun callMethod(type: DartType): DartCallee? {
+        return DartResolver
+            .members(type, "call")
+            .firstOrNull()
+            ?.let { (member, owner) -> DartCallee(member.parent, owner) }
     }
 
     /** A closure as a function. The types that it does not write stay unknown: its place gives them. */
@@ -107,7 +136,7 @@ object DartCalls {
         val written = DartTypes.arguments(call.child(E.TYPE_ARGUMENTS))
         if (written.isNotEmpty()) return TypeBindings.of(open, written)
         val (functions, values) = filled(call, callee.function)
-            .partition { (_, argument) -> argument.isA(E.FUNCTION_EXPRESSION) }
+            .partition { (_, argument) -> holdsClosure(argument) }
         val base = callee.owner?.bindings ?: TypeBindings()
         // the first argument that tells a type gives it, and the closures come last: the values give their types
         val found = (values + functions.filter { closures }).fold(
@@ -143,11 +172,17 @@ object DartCalls {
         val named = (parameter as? DartRef)
             ?.let(DartResolver::resolve)
             ?.firstOrNull()
-            ?: parameter
-        return named
-            .parent
-            ?.let { DartTypes.written(it, bindings) }
-            ?: DartType.Unknown
+        val declaration = (named ?: parameter).parent ?: return DartType.Unknown
+        val owner = named?.let { DartResolver.enclosingType(parameter) } ?: return DartTypes.written(
+            declaration,
+            bindings,
+        )
+        val arguments = DartTypes.arguments(
+            DartResolver.typeParameters(owner.decl),
+            bindings,
+        )
+        val inherited = TypeHierarchy<DartType>(DartType.Cls(owner.decl, arguments)).bindings
+        return DartTypes.written(declaration, inherited + bindings)
     }
 
     /** The arguments of [call]: each expression, with its name when it has one. */
@@ -178,34 +213,6 @@ object DartCalls {
         return ArgumentSite(call, callee, parameter)
     }
 
-    /** What a call of [target] runs: a function, or the unnamed constructor of a class. */
-    private fun callable(
-        target: PsiElement,
-        owner: DartType?,
-    ): DartCallee? {
-        val declaration = target.parent ?: return null
-        return when (declaration.elementType) {
-            in DartResolver.CLASSES -> DartResolver.constructor(declaration, null)?.let { DartCallee(
-                it,
-                DartType.Cls(declaration),
-            ) }
-            in DartResolver.CONSTRUCTORS -> {
-                val enclosing = DartResolver.enclosingType(declaration)
-                DartCallee(declaration, enclosing)
-            }
-            in DartTypes.METHODS -> DartCallee(declaration, owner)
-            // a value of a class with a method `call`
-            else ->
-                DartResolver
-                    .members(
-                        DartTypes.declared(target, owner),
-                        "call",
-                    )
-                    .firstOrNull()
-                    ?.let { (member, type) -> DartCallee(member.parent, type) }
-        }
-    }
-
     /** The parameter of [function] each argument of [call] fills: by name, else by position. */
     private fun filled(
         call: PsiElement,
@@ -223,6 +230,12 @@ object DartCalls {
         }
     }
 
+    /** The type of a closure needs its place, and its place needs the types of the other arguments only. */
+    private fun holdsClosure(argument: PsiElement): Boolean {
+        if (argument.isA(E.FUNCTION_EXPRESSION)) return true
+        return argument.elementType in DartTypes.TRANSPARENT && argument.children.any(::holdsClosure)
+    }
+
     private fun isUnnamedConstructor(function: PsiElement): Boolean {
         return function.isA(E.METHOD_DECLARATION)
             && function.child(E.COMPONENT_NAME)?.text == DartResolver.enclosingType(function)?.name
@@ -237,7 +250,13 @@ object DartCalls {
         val returned = body
             .children
             .firstOrNull { !it.isA(E.BLOCK) }
-            ?: PsiTreeUtil.collectElements(body) { it.isA(E.RETURN_STATEMENT) }.firstOrNull()?.children?.lastOrNull()
+            ?: PsiTreeUtil
+                .collectElements(body) { it.isA(E.RETURN_STATEMENT) }
+                .firstOrNull { PsiTreeUtil.findFirstParent(
+                    it,
+                ) { e -> e.elementType in DartResolver.FUNCTIONS } == closure }
+                ?.children
+                ?.lastOrNull()
         val type = DartTypes.of(returned)
         if (body.child(T.kw("async")) == null || DartType.isFuture(type.name)) return type
         return DartTypes
