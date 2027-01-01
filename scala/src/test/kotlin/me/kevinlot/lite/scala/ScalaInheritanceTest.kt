@@ -401,6 +401,19 @@ class ScalaInheritanceTest : ScalaTestCase() {
     }
 
     @Test
+    fun `rename of a getter renames the argument of the class that overrides it`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.scala",
+                "trait A { def <caret>run: Int }\ncase class B(<ref>run: Int) extends A\nobject C { val b = "
+                + "B(<ref>run = 1) }",
+            ),
+        )
+    }
+
+    @Test
     fun `rename of a getter to a name in backticks`() {
         val file = myFixture.configureByText(
             "a.scala",

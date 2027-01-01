@@ -353,6 +353,19 @@ class DartInheritanceTest : DartTestCase() {
     }
 
     @Test
+    fun `rename of a getter renames the parameters of the field that overrides it`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.dart",
+                "abstract class A { int get <caret>run; }\nclass B implements A { @override final int <ref>run; "
+                + "B({required this.<ref>run}); }\nvar b = B(<ref>run: 1);",
+            ),
+        )
+    }
+
+    @Test
     fun `rename of a member of two supertypes renames both`() {
         myFixture.checkRename(
             "run",

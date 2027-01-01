@@ -379,6 +379,19 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `rename of a property renames the argument of the class that overrides it`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.kt",
+                "interface A { val <caret>run: Int }\nclass B(override val <ref>run: Int) : A\nval b = B(<ref>run = "
+                + "1)",
+            ),
+        )
+    }
+
+    @Test
     fun `rename through a java class that declares the member`() {
         myFixture.checkRename(
             "run",
