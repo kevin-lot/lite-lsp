@@ -119,7 +119,7 @@ The larger modules (`kotlin`, `protobuf`, `python`, `qml`, `rust`, `typescript`)
     what their type parameters stand for. `match` finds the type parameters of a function from a value. Each kind of
     type of a language answers for itself: its supertypes, its elements.
   - `LiteChain`: the type of a long chain (`a.b().c()…`), read from its start, so that no recursion guard cuts it. Dart,
-    Python, Scala and TypeScript use it.
+    Python, Rust, Scala and TypeScript use it.
   - The bases of the lexers and parsers written for Lite (`LiteLexer`, `LiteParser`): see
     [0003](decision/0003-shared-base-of-the-hand-written-parsers.md). `LiteInterpolationLexer` reads the strings that
     have code (`"$name ${expr}"`), for Groovy, Kotlin and Scala.
@@ -151,7 +151,9 @@ The larger modules (`kotlin`, `protobuf`, `python`, `qml`, `rust`, `typescript`)
 - `python`: Python, with the types of the annotations. The lexer gives no token for the indentation.
 - `qml`: QML and `.qmltypes`. The parser of the objects extends the one of JavaScript.
 - `rust`: Rust, Cargo and the module tree. The parser reads the arguments of a macro as expressions. When a macro out of
-  std has a syntax of its own, they are tokens.
+  std has a syntax of its own, they are tokens. A type has traits, and a trait gives a value to its parameters and to its
+  associated types: `RsImpl` reads one `impl` block. `RsTypes` reads the written types and the expressions, `RsCalls` the
+  calls and the closures, and `RsPatterns` the patterns.
 - `scala`: Scala 2 and 3, with the indentation regions of Scala 3.
 - `shell`: sh, bash and zsh. The parser reads functions, commands, variables, sourced scripts and heredocs. The rest is
   a list of words, and the command of a word tells if it declares a name (`local x`, `read x`).
@@ -174,7 +176,7 @@ These parts look the same in more than one language. They stay apart, for the re
 
 - The scopes and the imports of each language: only `parent.parent` is common, the rules are the language.
 - How each language reads a type from its code, and its own rules to choose an overload. The work on the types is
-  `LiteType`. Dart, Kotlin and TypeScript use it; Rust still has its own.
+  `LiteType`: Dart, Kotlin, Rust and TypeScript use it.
 - The numbers, the comments and the interpolated strings of the lexers: the grammars are different.
 - The keywords and the operators of each language: a map is enough. The lexers share only the search of the longest
   operator, `LiteLexer.operator`. TypeScript and Scala have another rule for it.

@@ -70,7 +70,8 @@ Try every entry in [`playground/`](../playground/README.md).
 ### Rust
 
 - **Click**: locals, parameters, items, modules, `use` (groups, aliases, globs); members with type inference
-  (generics, traits, `Deref`, `#[derive]` through the trait).
+  (generics, traits and their associated types, `Deref`, `#[derive]` through the trait), also through closures, patterns,
+  operators, iterators and `.await`. `a.b()` with an unknown type offers all the methods `b`.
 - **Dependencies**: std (`rustup component add rust-src`) and Cargo crates, as sources. The opened file's own
   `Cargo.toml` (nearest one, never above the attached project) → `cargo metadata --locked` (without `--locked` when that
   fails, for example on a stale `Cargo.lock`, then with `--no-deps`: the crates of the project only) → only the crates
@@ -84,7 +85,9 @@ Try every entry in [`playground/`](../playground/README.md).
 - **Macros**: Ctrl/Cmd+Click works in the arguments of a macro that are a list of expressions, such as
   `info!("{}", a.b)`, and in the pattern of `matches!` and `assert_matches!`. A macro out of std with a syntax of its
   own (`json!({"a": b})`) or in braces has only tokens as arguments.
-- **Limits**: no macro expansion, `#[cfg]` not evaluated (a chooser shows every candidate), closures have unknown types.
+- **Limits**: no macro expansion, `#[cfg]` not evaluated (a chooser shows every candidate). A method that a macro
+  implements goes to its trait, or nowhere when the macro writes it without a trait, such as `saturating_add` of a
+  number. A variable whose type only a later line tells (`let mut v = Vec::new(); v.push(a)`) has an unknown type.
   The prefix of a glob import (`use x::*`) is found among the names of its module, not through its other globs.
   Implementations are found by the trait's name: not the ones written through a `use Trait as Other` alias, made by a
   macro or by `#[derive]`, nor a sub-trait written `trait B where Self: A`.
