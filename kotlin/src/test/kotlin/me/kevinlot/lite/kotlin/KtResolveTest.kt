@@ -470,6 +470,18 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `function in a value named as an extension of the library`() {
+        if (!attachStdlib()) return
+        only("fun f(x: Int, <def>run: () -> Unit) { x.apply { <ref>run() } }")
+    }
+
+    @Test
+    fun `function in a variable named as an extension of the library`() {
+        if (!attachStdlib()) return
+        only("fun f(x: Int) { val <def>run = { 1 }; x.apply { <ref>run() } }")
+    }
+
+    @Test
     fun `function of the file named as a method of the java object`() {
         onlyInEach(
             "fun <def>notify(a: Int) {}",

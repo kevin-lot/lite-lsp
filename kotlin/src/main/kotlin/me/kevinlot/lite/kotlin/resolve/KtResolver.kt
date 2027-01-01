@@ -62,6 +62,12 @@ object KtResolver {
     private val RESOLVE_KEY = Key.create<CachedValue<List<PsiElement>>>("lite.kt.resolve")
     private val IMPORTS_KEY = Key.create<CachedValue<Imports>>("lite.kt.imports")
 
+    private val FUNCTION_VALUES = setOf(
+        E.CALLABLE_REFERENCE_EXPRESSION,
+        E.FUN,
+        E.LAMBDA_EXPRESSION,
+    )
+
     /** `f(x = 1)`, `@Tag(x = 1)` and `: Base(x = 1)` all take named arguments. */
     private val ARGUMENT_OWNERS = setOf(
         E.ANNOTATION_ENTRY,
@@ -605,9 +611,28 @@ object KtResolver {
         return ref.parent?.node?.elementType == E.CALL_EXPRESSION && ref.parent.firstChild == ref
     }
 
-    /** A class counts: its name calls its constructor. */
+    /** A class counts: its name calls its constructor. A value counts when it holds a function. */
     private fun isFunction(e: PsiElement): Boolean {
-        return e is KtFunction || e is KtClass || e is PsiMethod || e is PsiClass
+        return when (e) {
+            is KtClass,
+            is KtFunction,
+            is KtTypeAlias,
+            is PsiClass,
+            is PsiMethod -> true
+            is KtParameter -> isFunctionType(e.typeReference)
+            is KtProperty -> {
+                isFunctionType(e.typeReference) || e.initializer?.node?.elementType in FUNCTION_VALUES
+            }
+            else -> false
+        }
+    }
+
+    private fun isFunctionType(type: KtElement?): Boolean {
+        return PsiTreeUtil
+            .collectElements(
+                type,
+            ) { it.node.elementType == E.FUNCTION_TYPE }
+            .isNotEmpty()
     }
 
     private fun isPackage(
