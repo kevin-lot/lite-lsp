@@ -15,17 +15,21 @@ class IntellijPlatform private constructor(
 ) {
     companion object {
         /** The file that gives the folder of an IntelliJ. Each build writes it again. */
-        const val PATH_FILE = "platform-path.txt"
-
+        private const val PATH_FILE = "platform-path.txt"
         private const val RECORDS = ".intellijPlatform/localPlatformArtifacts"
         private val ARTIFACT = Regex("""<artifact\s([^>]*)>""")
         private val ATTRIBUTE = Regex("""(\w+)="([^"]*)"""")
+
+        /** A new folder is one event, with no event for its files. The sandbox in `.intellijPlatform` is left out. */
+        private val RECORDED = Regex("""(.+)/\.intellijPlatform(?:/localPlatformArtifacts(?:/.*)?)?""")
+
         private val SETTINGS = listOf("settings.gradle.kts", "settings.gradle")
 
-        /** The root of the build that wrote the [PATH_FILE] at [path], or null when it is not in a record. */
+        /** The root of the build that wrote [path], a part of its records, or null for another path. */
         fun buildOf(path: FilePath): FilePath? {
-            if (path.name != PATH_FILE || "/$RECORDS/" !in path.value) return null
-            return FilePath(path.value.substringBeforeLast("/$RECORDS/"))
+            return RECORDED
+                .matchEntire(path.value)
+                ?.let { FilePath(it.groupValues[1]) }
         }
 
         /** The IntelliJ of the last build of the project of [script], or null when it is not a plugin project. */

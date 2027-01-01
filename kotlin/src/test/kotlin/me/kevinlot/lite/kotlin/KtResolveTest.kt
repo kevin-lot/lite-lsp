@@ -190,6 +190,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `element of arrayOf with a spread array`() {
+        one("class B { val <def>q = 1 }\nfun f(xs: Array<B>) { val ys = arrayOf(*xs); ys[0].<ref>q }")
+    }
+
+    @Test
     fun `element of arrayOf with a type argument`() {
         one("class B { val <def>q = 1 }\nfun f() { val xs = arrayOf<B>(); xs[0].<ref>q }")
     }
@@ -200,8 +205,18 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `element of emptyArray`() {
+        one("class B { val <def>q = 1 }\nfun f() { val xs = emptyArray<B>(); xs[0].<ref>q }")
+    }
+
+    @Test
     fun `element of filterIsInstance`() {
         withStdlib("fun f(xs: Array<Any>) = xs.filterIsInstance<B>().first().<ref>q")
+    }
+
+    @Test
+    fun `element of get on an array`() {
+        one("class B { val <def>q = 1 }\nfun f(xs: Array<B>?) = xs?.get(0)?.<ref>q")
     }
 
     @Test
@@ -302,6 +317,16 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `extension on an array`() {
         one("class B\nfun Array<B>.<def>go() {}\nfun Array<String>.go() {}\nfun f(xs: Array<B>) = xs.<ref>go()")
+    }
+
+    @Test
+    fun `extension on an array of any elements`() {
+        one("class B\nfun Array<*>.<def>go() {}\nfun f(xs: Array<B>) = xs.<ref>go()")
+    }
+
+    @Test
+    fun `extension on any type for an array`() {
+        one("class B\nfun Any.<def>go() {}\nfun f(xs: Array<B>) = xs.<ref>go()")
     }
 
     @Test
@@ -875,8 +900,25 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `overload for a vararg given by name`() {
+        only(
+            "class B\nfun g(vararg a: B, x: String) {}\nfun <def>g(vararg a: B, x: Int) {}\n"
+            + "fun f(xs: Array<B>) = <ref>g(a = xs, x = 1)",
+        )
+    }
+
+    @Test
     fun `overload for an array`() {
         only("class B\nfun g(x: B) {}\nfun <def>g(x: Array<B>) {}\nfun f(xs: Array<B>) = <ref>g(xs)")
+    }
+
+    @Test
+    fun `overload for an array with no known element`() {
+        val targets = resolve.targets(TestFile(
+            "main.kt",
+            "class B\nfun g(x: Array<Int>) {}\nfun g(x: Array<B?>) {}\nfun f() = <ref>g(arrayOfNulls(3))",
+        ))
+        assertSize(2, targets)
     }
 
     @Test

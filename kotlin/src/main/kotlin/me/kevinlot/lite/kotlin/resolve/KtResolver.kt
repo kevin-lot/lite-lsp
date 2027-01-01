@@ -252,6 +252,7 @@ object KtResolver {
         kotlin: MutableSet<PsiElement>,
         java: MutableSet<QualifiedName>,
     ) {
+        if (ty is KtTy.Arr) java += QualifiedName("java.lang.Object")
         val cls = ty as? KtTy.Cls ?: return
         when (val d = cls.decl) {
             is KtClass -> {
@@ -532,7 +533,7 @@ object KtResolver {
         val kotlinSupers = HashSet<PsiElement>()
         val javaSupers = HashSet<QualifiedName>()
         supertypes(ty, kotlinSupers, javaSupers)
-        if (kotlinSupers.isEmpty() && javaSupers.isEmpty() && ty !is KtTy.Arr) return emptyList()
+        if (kotlinSupers.isEmpty() && javaSupers.isEmpty()) return emptyList()
         val source = KtFiles
             .topLevelNamed(place, name)
             .filter { decl ->
@@ -548,7 +549,7 @@ object KtResolver {
                 }
             }
         if (source.isNotEmpty()) return source
-        if (!call || (javaSupers.isEmpty() && ty !is KtTy.Arr)) return emptyList()
+        if (!call || javaSupers.isEmpty()) return emptyList()
         // Compiled stdlib/libraries: `CollectionsKt.map(Iterable, Function1)`.
         val packages = KtJava.DEFAULT_PACKAGES + starImports(place)
         return KtJava
@@ -691,8 +692,9 @@ object KtResolver {
                 supertypes(ty.element, kotlinSupers, javaSupers)
                 element.decl in kotlinSupers || KtJava.qualifiedName(element.decl as? PsiClass) in javaSupers
             }
-            is KtTy.Param -> true
-            KtTy.Unknown -> false
+            // the element of `Array<*>` is unknown
+            is KtTy.Param,
+            KtTy.Unknown -> true
         }
     }
 

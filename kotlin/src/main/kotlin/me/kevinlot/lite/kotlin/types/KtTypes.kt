@@ -452,12 +452,13 @@ object KtTypes {
         name: String?,
         call: KtElement,
     ): KtTy {
+        val arguments = typeArguments(call, emptyMap())
+        // no argument of these two is an element
+        if (name == "arrayOfNulls" || name == "emptyArray") return arrayType("Array", arguments, call)
         val arrayName = name
-            ?.removeSuffix("OfNulls")
             ?.removeSuffix("Of")
             ?.takeIf { it != name }
             ?.replaceFirstChar { it.uppercase() }
-        val arguments = typeArguments(call, emptyMap())
         val type = arrayType(arrayName ?: name, arguments, call)
         if (type != KtTy.Arr(KtTy.Unknown)) return type
         val argument = call
@@ -467,7 +468,11 @@ object KtTypes {
         val value = argument
             ?.children
             ?.lastOrNull { it is KtElement }
-        val element = if (name == "Array") functionResult(value) else inferType(value)
+        val element = when {
+            name == "Array" -> functionResult(value)
+            argument?.node?.findChildByType(T.STAR) != null -> elementType(inferType(value))
+            else -> inferType(value)
+        }
         return KtTy.Arr(element)
     }
 
@@ -993,7 +998,8 @@ object KtTypes {
     }
 
     /**
-     * `x.apply { … }`, `x.also { … }` and `x.orEmpty()` return `x`. For an array, the class file hides `orEmpty`.
+     * `x.apply { … }`, `x.also { … }` and `x.orEmpty()` return `x`. No class file shows `orEmpty` and `get` of an
+     * array.
      */
     private fun scopeFunctionResult(
         name: String?,
@@ -1004,6 +1010,7 @@ object KtTypes {
             "apply",
             "also",
             "orEmpty" -> inferType(receiver)
+            "get" -> (inferType(receiver) as? KtTy.Arr)?.element ?: KtTy.Unknown
             else -> KtTy.Unknown
         }
     }
@@ -1044,6 +1051,7 @@ object KtTypes {
             .orEmpty()
             .filter { it.node.elementType == E.VALUE_ARGUMENT }
     }
+
     /** The array that the function sees for `vararg x: A`. */
     private fun varargType(
         typeRef: KtElement,

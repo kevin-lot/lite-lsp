@@ -139,7 +139,12 @@ internal object KtOverloads {
                             vararg in 0..i -> params[vararg]
                             else -> params.getOrNull(i) ?: return@sumOfOrNull null
                         }
-                        val paramType = KtTypes.typeOf(param.typeReference)
+                        // a vararg given by name takes the whole array
+                        val paramType = if (arg.name == null) {
+                            KtTypes.typeOf(param.typeReference)
+                        } else {
+                            KtTypes.valueType(param)
+                        }
                         fits(arg, paramType)
                     }
             }

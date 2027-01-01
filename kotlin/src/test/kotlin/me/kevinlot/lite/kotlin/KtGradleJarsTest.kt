@@ -23,11 +23,18 @@ class KtGradleJarsTest : BasePlatformTestCase() {
     fun `a build that writes its IntelliJ loads its scripts again`() {
         val inside = EnvironmentKey("/w/app/build.gradle.kts")
         val outside = EnvironmentKey("/web/build.gradle.kts")
-        assertTrue("platform-path.txt" in GradleManifests().lockFiles)
         for ((path, expected) in mapOf(
-            "/w/.intellijPlatform/localPlatformArtifacts/IU-1/platform-path.txt" to listOf(inside),
+            "/w/.intellijPlatform" to listOf(inside),
+            "/w/.intellijPlatform/localPlatformArtifacts/IU-1" to listOf(inside),
+            "/w/.intellijPlatform/localPlatformArtifacts/IU-1/bundledPlugin-a.xml" to listOf(inside),
+            "/w/.intellijPlatform/sandbox/a.xml" to emptyList(),
             "/w/platform-path.txt" to emptyList(),
         )) {
+            assertEquals(
+                path,
+                expected.isNotEmpty(),
+                GradleManifests().isLockFile(FilePath(path)),
+            )
             assertEquals(
                 expected,
                 methodOf(GradleProjects::class.java, "staleKeys").invoke(
@@ -122,7 +129,7 @@ class KtGradleJarsTest : BasePlatformTestCase() {
                 keys,
             )
         }
-        assertTrue("libs.versions.toml" in GradleManifests().lockFiles)
+        assertTrue(GradleManifests().isLockFile(FilePath("/w/gradle/libs.versions.toml")))
         assertEquals(
             listOf(
                 "/w/build.gradle.kts",

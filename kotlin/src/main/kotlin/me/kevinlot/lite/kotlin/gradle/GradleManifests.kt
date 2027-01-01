@@ -3,6 +3,7 @@ package me.kevinlot.lite.kotlin.gradle
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import me.kevinlot.lite.core.BuildManifests
+import me.kevinlot.lite.core.FilePath
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.LiteModuleRoots
 import me.kevinlot.lite.core.ModuleRoots
@@ -26,14 +27,15 @@ class GradleManifests : BuildManifests() {
         val STRING = Regex(""""([^"$]+)"|'([^'$]+)'""")
     }
 
-    override val lockFiles = setOf(
-        IntellijPlatform.PATH_FILE,
-        VersionCatalog.FILE_NAME,
-    )
+    override val lockFiles = setOf(VersionCatalog.FILE_NAME)
     override val manifests = setOf("build.gradle", "build.gradle.kts")
 
     override fun environment(project: Project): GradleProjects {
         return GradleProjects.getInstance(project)
+    }
+
+    override fun isLockFile(path: FilePath): Boolean {
+        return super.isLockFile(path) || IntellijPlatform.buildOf(path) != null
     }
 
     override fun rootsOf(manifest: VirtualFile): ModuleRoots {
