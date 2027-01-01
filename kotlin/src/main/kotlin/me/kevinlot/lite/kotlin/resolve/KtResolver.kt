@@ -1,6 +1,7 @@
 package me.kevinlot.lite.kotlin.resolve
 
 import com.intellij.openapi.util.Key
+import com.intellij.psi.PsiArrayType
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiClassType
 import com.intellij.psi.PsiElement
@@ -251,6 +252,7 @@ object KtResolver {
         kotlin: MutableSet<PsiElement>,
         java: MutableSet<QualifiedName>,
     ) {
+        if (ty is KtTy.Arr) java += QualifiedName("java.lang.Object")
         val cls = ty as? KtTy.Cls ?: return
         when (val d = cls.decl) {
             is KtClass -> {
@@ -409,6 +411,8 @@ object KtResolver {
                     is PsiClass -> out += KtJava.members(d, name, call)
                 }
             }
+            // only extensions: no class file declares the members of an array
+            is KtTy.Arr -> {}
             is KtTy.Param -> {
                 if (!seen.add(ty.param)) return
                 val bound = (ty.param as? KtTypeParameter)?.boundTypeReference ?: return
@@ -538,6 +542,7 @@ object KtResolver {
                     ?: return@filter false
                 if (!accepts(decl, call)) return@filter false
                 when (val r = KtTypes.typeOf(receiverRef)) {
+                    is KtTy.Arr -> isArrayOf(ty, r)
                     is KtTy.Cls -> r.decl in kotlinSupers || KtJava.qualifiedName(r.decl as? PsiClass) in javaSupers
                     is KtTy.Param -> true // `fun <T> T.also()`
                     KtTy.Unknown -> false
@@ -551,6 +556,7 @@ object KtResolver {
             .facadeFunctions(place, packages, name)
             .filter { m ->
                 when (val first = (m as? PsiMethod)?.parameterList?.parameters?.firstOrNull()?.type) {
+                    is PsiArrayType -> isArrayOf(ty, KtTypes.fromPsiType(first, m))
                     is PsiClassType -> KtJava.classOf(first, m).let {
                         it is PsiTypeParameter || KtJava.qualifiedName(it) in javaSupers
                     }
@@ -669,6 +675,26 @@ object KtResolver {
             )
             val starPaths = star.mapNotNull { it.importedPath }
             Imports(byName, starPaths)
+        }
+    }
+
+    /** Whether an extension of the array [receiver] accepts [ty]: `IntArray` is not an `Array<Int>`. */
+    private fun isArrayOf(
+        ty: KtTy,
+        receiver: KtTy,
+    ): Boolean {
+        if (ty !is KtTy.Arr || receiver !is KtTy.Arr || ty.isPrimitive != receiver.isPrimitive) return false
+        return when (val element = receiver.element) {
+            is KtTy.Arr -> isArrayOf(ty.element, element)
+            is KtTy.Cls -> {
+                val kotlinSupers = HashSet<PsiElement>()
+                val javaSupers = HashSet<QualifiedName>()
+                supertypes(ty.element, kotlinSupers, javaSupers)
+                element.decl in kotlinSupers || KtJava.qualifiedName(element.decl as? PsiClass) in javaSupers
+            }
+            // the element of `Array<*>` is unknown
+            is KtTy.Param,
+            KtTy.Unknown -> true
         }
     }
 

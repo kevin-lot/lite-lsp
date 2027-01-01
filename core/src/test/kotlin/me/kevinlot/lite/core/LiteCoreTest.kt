@@ -11,6 +11,8 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.util.TextRange
+import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PlainTextTokenTypes
 import com.intellij.psi.PsiBinaryFile
@@ -26,11 +28,13 @@ import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.testFramework.LightVirtualFile
+import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.util.IdempotenceChecker
 import com.intellij.util.IncorrectOperationException
 import com.intellij.util.indexing.FileContentImpl
 import com.intellij.util.indexing.ID
+import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -528,6 +532,47 @@ class LiteCoreTest : BasePlatformTestCase() {
             layout.rootOf(project, inner.parent),
         )
         assertNull(layout.rootOf(project, null))
+    }
+
+    @Test
+    fun `project root of a content root inside another`() {
+        file("ws/root.toml")
+        file("ws/sub/module.toml")
+        val source = file("ws/sub/src/main/a.txt")
+        val alone = file("alone/lib/b.txt")
+        val roots = listOf("ws/sub", "ws/sub/src/main", "alone/lib").map(myFixture::findFileInTempDir)
+        roots.forEach { PsiTestUtil.addContentRoot(module, it) }
+        try {
+            assertEquals(
+                ProjectRoot("/src/ws"),
+                layout.rootOf(project, source),
+            )
+            assertEquals(
+                ProjectRoot("/src/alone/lib"),
+                layout.rootOf(project, alone),
+            )
+        } finally {
+            roots.forEach { PsiTestUtil.removeContentEntry(module, it) }
+        }
+    }
+
+    @Test
+    fun `project root of a content root that is a file`() {
+        // out of the folder that the tests have open
+        val home = FileUtil.createTempDirectory("lite", null)
+        File(home, "root.toml").writeText("")
+        val text = File(home, "tools/a.txt")
+        FileUtil.writeToFile(text, "")
+        val script = VfsUtil.findFileByIoFile(text, true) ?: error("no file at $text")
+        PsiTestUtil.addContentRoot(module, script)
+        try {
+            assertEquals(
+                ProjectRoot(script.path),
+                layout.rootOf(project, script),
+            )
+        } finally {
+            PsiTestUtil.removeContentEntry(module, script)
+        }
     }
 
     @Test

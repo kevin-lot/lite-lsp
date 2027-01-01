@@ -4,8 +4,10 @@ import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMember
+import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.testFramework.LightProjectDescriptor
+import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import me.kevinlot.lite.core.MarkedResolve
 import me.kevinlot.lite.core.TestFile
@@ -41,6 +43,15 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `argument of chunked on a string`() {
         if (attachStdlib()) unresolved("fun f(s: String) = s.chunked(2) { it.<ref>size }")
+    }
+
+    @Test
+    fun `array of a java method`() {
+        addNode()
+        withStdlib(
+            "class E : p.Node()\n"
+            + "fun f(e: E) = e.children.flatMap { it.children.filterIsInstance<B>() }.first().<ref>q",
+        )
     }
 
     @Test
@@ -144,6 +155,90 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `element of an array`() {
+        one("class B { val <def>q = 1 }\nfun f(xs: Array<B>) { for (x in xs) x.<ref>q }")
+    }
+
+    @Test
+    fun `element of an array at an index`() {
+        one("class B { val <def>q = 1 }\nfun f(xs: Array<out B>) = xs[0].<ref>q")
+    }
+
+    @Test
+    fun `element of an array destructured`() {
+        one("class B { val <def>q = 1 }\nfun f(xs: Array<B>) { val (x) = xs; x.<ref>q }")
+    }
+
+    @Test
+    fun `element of an array of arrays`() {
+        one("class B { val <def>q = 1 }\nfun f(xs: Array<Array<B>>) = xs[0][0].<ref>q")
+    }
+
+    @Test
+    fun `element of an array through a compiled extension`() {
+        withStdlib("fun f(xs: Array<B>) = xs.filter { true }.first().<ref>q")
+    }
+
+    @Test
+    fun `element of Array with a lambda`() {
+        one("class B { val <def>q = 1 }\nfun f() { val xs = Array(3) { B() }; xs[0].<ref>q }")
+    }
+
+    @Test
+    fun `element of arrayOf`() {
+        one("class B { val <def>q = 1 }\nfun f() { val xs = arrayOf(B()); xs[0].<ref>q }")
+    }
+
+    @Test
+    fun `element of arrayOf with a spread array`() {
+        one("class B { val <def>q = 1 }\nfun f(xs: Array<B>) { val ys = arrayOf(*xs); ys[0].<ref>q }")
+    }
+
+    @Test
+    fun `element of arrayOf with a type argument`() {
+        one("class B { val <def>q = 1 }\nfun f() { val xs = arrayOf<B>(); xs[0].<ref>q }")
+    }
+
+    @Test
+    fun `element of arrayOfNulls`() {
+        one("class B { val <def>q = 1 }\nfun f() { val xs = arrayOfNulls<B>(3); xs[0].<ref>q }")
+    }
+
+    @Test
+    fun `element of emptyArray`() {
+        one("class B { val <def>q = 1 }\nfun f() { val xs = emptyArray<B>(); xs[0].<ref>q }")
+    }
+
+    @Test
+    fun `element of filterIsInstance`() {
+        withStdlib("fun f(xs: Array<Any>) = xs.filterIsInstance<B>().first().<ref>q")
+    }
+
+    @Test
+    fun `element of get on an array`() {
+        one("class B { val <def>q = 1 }\nfun f(xs: Array<B>?) = xs?.get(0)?.<ref>q")
+    }
+
+    @Test
+    fun `element of the array of a java method`() {
+        addNode()
+        java(
+            "class E : p.Node() { fun f() = children.filter { it.<ref>children.isEmpty() } }",
+            "p.Node.getChildren",
+        )
+    }
+
+    @Test
+    fun `element of the array of orEmpty`() {
+        withStdlib("fun f(xs: Array<B>?) = xs.orEmpty().toList().first().<ref>q")
+    }
+
+    @Test
+    fun `element of vararg`() {
+        one("class B { val <def>q = 1 }\nfun f(vararg xs: B) { for (x in xs) x.<ref>q }")
+    }
+
+    @Test
     fun `element of zip`() {
         withStdlib("fun f(xs: List<Int>, b: List<B>) = xs.zip(b).first().second.<ref>q")
     }
@@ -204,6 +299,37 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `extension of a primitive array`() {
+        if (!attachStdlib()) return
+        val targets = resolve.targets(TestFile(
+            "main.kt",
+            "fun f(vararg xs: Int) = xs.<ref>first()",
+        ))
+        assertEquals(
+            listOf("first(int[])"),
+            targets.map {
+                val method = it as PsiMethod
+                "${method.name}(${method.parameterList.parameters.joinToString { p -> p.type.canonicalText }})"
+            },
+        )
+    }
+
+    @Test
+    fun `extension on an array`() {
+        one("class B\nfun Array<B>.<def>go() {}\nfun Array<String>.go() {}\nfun f(xs: Array<B>) = xs.<ref>go()")
+    }
+
+    @Test
+    fun `extension on an array of any elements`() {
+        one("class B\nfun Array<*>.<def>go() {}\nfun f(xs: Array<B>) = xs.<ref>go()")
+    }
+
+    @Test
+    fun `extension on any type for an array`() {
+        one("class B\nfun Any.<def>go() {}\nfun f(xs: Array<B>) = xs.<ref>go()")
+    }
+
+    @Test
     fun `extension on supertype`() {
         one("open class B class A : B() fun B.<def>ext() {} fun f(a: A) = a.<ref>ext()")
     }
@@ -231,6 +357,16 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `first parameter of fold with named arguments`() {
         withStdlib("class X\nfun f(xs: List<X>, b: B) = xs.fold(operation = { acc, x -> acc.<ref>q; acc }, initial = b)")
+    }
+
+    @Test
+    fun `flatMap after a filter on the array of a java method`() {
+        addNode()
+        if (!attachStdlib()) return
+        java(
+            "class E : p.Node() { fun f() = children.filter { true }.<ref>flatMap { listOf(1) } }",
+            ".flatMap",
+        )
     }
 
     /** No build script at all: the project is the top-level folder of the workspace holding the file. */
@@ -764,6 +900,28 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `overload for a vararg given by name`() {
+        only(
+            "class B\nfun g(vararg a: B, x: String) {}\nfun <def>g(vararg a: B, x: Int) {}\n"
+            + "fun f(xs: Array<B>) = <ref>g(a = xs, x = 1)",
+        )
+    }
+
+    @Test
+    fun `overload for an array`() {
+        only("class B\nfun g(x: B) {}\nfun <def>g(x: Array<B>) {}\nfun f(xs: Array<B>) = <ref>g(xs)")
+    }
+
+    @Test
+    fun `overload for an array with no known element`() {
+        val targets = resolve.targets(TestFile(
+            "main.kt",
+            "class B\nfun g(x: Array<Int>) {}\nfun g(x: Array<B?>) {}\nfun f() = <ref>g(arrayOfNulls(3))",
+        ))
+        assertSize(2, targets)
+    }
+
+    @Test
     fun `overload of a java method by argument type`() {
         java(
             "fun f(b: StringBuilder) = b.<ref>indexOf(\"x\")",
@@ -784,6 +942,36 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `parameter`() {
         one("fun f(<def>a: Int) = <ref>a")
+    }
+
+    @Test
+    fun `project of a source set that is a content root`() {
+        val main = "fun f() = shout()"
+        myFixture.addFileToProject("w/settings.gradle.kts", "")
+        myFixture.addFileToProject("w/app/build.gradle.kts", "")
+        myFixture.addFileToProject("w/app/src/main/Main.kt", main)
+        myFixture.addFileToProject(
+            "w/core/src/main/Core.kt",
+            "fun shout() = 1",
+        )
+        val roots = listOf(
+            "w",
+            "w/app",
+            "w/app/src/main",
+            "w/core/src/main",
+        ).map(myFixture::findFileInTempDir)
+        roots.forEach { PsiTestUtil.addContentRoot(module, it) }
+        try {
+            assertEquals(
+                listOf("w/core/src/main/Core.kt"),
+                filesAt(
+                    "w/app/src/main/Main.kt",
+                    main.indexOf("shout"),
+                ),
+            )
+        } finally {
+            roots.forEach { PsiTestUtil.removeContentEntry(module, it) }
+        }
     }
 
     @Test
@@ -1122,6 +1310,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `spread array in a compiled call`() {
+        withStdlib("fun f(xs: Array<B>) = listOf(*xs).first().<ref>q")
+    }
+
+    @Test
     fun `star import`() {
         check(
             TestFile(
@@ -1306,6 +1499,13 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `value of fold on a result with named arguments`() {
         withStdlib("fun f(r: Result<B>) = r.fold(onFailure = { 1 }, onSuccess = { it.<ref>q })")
+    }
+
+    private fun addNode() {
+        myFixture.addFileToProject(
+            "p/Node.java",
+            "package p; public class Node { public Node[] getChildren() { return null; } }",
+        )
     }
 
     /** False when the Gradle cache of this machine has no kotlin-stdlib. */

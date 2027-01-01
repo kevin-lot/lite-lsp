@@ -108,6 +108,10 @@ Try every entry in [`playground/`](../playground/README.md).
   `kotlin("x")` and their POM dependencies. Without a build script (or a declared Kotlin version) the newest cached
   `kotlin-stdlib` is used, read from its compiled facade classes (`CollectionsKt`, `StandardKt__StandardKt`…).
   A rich version of the catalog gives its `prefer`, else its `strictly`, else its `require`. A range alone has no jar.
+  An IntelliJ plugin project also has the classes of its IntelliJ and of the bundled plugins that it uses: Lite finds
+  them in `.intellijPlatform/`, where the IntelliJ Platform Gradle Plugin lists them. The Gradle plugin of the IDE is not
+  necessary. After a clone, a clean of the Gradle cache or a change of the IntelliJ version, run a build
+  (`./gradlew buildPlugin`).
 - **Overloads**: chosen by argument count, then by argument types (positional and named, `vararg`, Java primitives as
   their boxes, an integer literal also fits `Long`): the most specific parameter wins, and unknown types keep every
   candidate.
@@ -119,9 +123,9 @@ Try every entry in [`playground/`](../playground/README.md).
   check, several `is` conditions of one `when` entry or null checks; generic inference only for
   declared types, compiled extensions (`toList`; `map`, `let`…, from the result of the lambda or of the `A::f` that they
   get) and common collection/scope functions; no type for the result of an operator (`a + b`, `a to b`, `a ?: b`), for
-  an array, for a lambda given to a Java method (`stream.map { }`), or for `it` when the collection is an implicit
-  `this`. Libraries open as decompiled classes (no sources jars are downloaded). Kotlin built-ins (`Int`, `String`,
-  `List`…) navigate to their Java counterparts.
+  a lambda given to a Java method (`stream.map { }`), or for `it` when the collection is an implicit `this`; no target
+  for the members of an array (`size`), which no class file declares. Libraries open as decompiled classes (no sources
+  jars are downloaded). Kotlin built-ins (`Int`, `String`, `List`…) navigate to their Java counterparts.
 
 ### Python
 

@@ -19,13 +19,16 @@ In Groovy, Kotlin, Python, Rust, Scala and TypeScript, a name lookup never leave
 are always visible. `core` has the rule (`ProjectLayout`, `LiteProjectScope`), and each language declares only its
 manifests and its output folders.
 
-The root of the project is the first of these that exists, and never a folder above the content root of the IDE:
+The root of the project is the first of these that exists, and never a folder that the IDE has not open:
 
 1. the nearest folder with a root manifest;
 2. the nearest folder with a module manifest;
 3. the highest folder, below the content root, with `src/` or `.git` (a folder, or the file of a worktree or of a
    submodule);
 4. the content root.
+
+The manifests can be above the content root of the file, in another content root that holds it: the Gradle import makes
+a content root of each `src/main`, inside the one of its module.
 
 | Language | Root manifests | Module manifests | Output folders, ignored |
 |---|---|---|---|

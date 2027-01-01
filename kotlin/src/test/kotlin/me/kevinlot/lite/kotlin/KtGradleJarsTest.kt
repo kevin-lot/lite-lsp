@@ -1,6 +1,8 @@
 package me.kevinlot.lite.kotlin
 
 import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.vfs.VfsUtil
+import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 import me.kevinlot.lite.core.EnvironmentKey
@@ -16,6 +18,33 @@ import org.junit.runners.JUnit4
 @RunWith(JUnit4::class)
 class KtGradleJarsTest : BasePlatformTestCase() {
     private val base by lazy { FileUtil.createTempDirectory("lite", null) }
+
+    @Test
+    fun `a build that writes its IntelliJ loads its scripts again`() {
+        val inside = EnvironmentKey("/w/app/build.gradle.kts")
+        val outside = EnvironmentKey("/web/build.gradle.kts")
+        for ((path, expected) in mapOf(
+            "/w/.intellijPlatform" to listOf(inside),
+            "/w/.intellijPlatform/localPlatformArtifacts/IU-1" to listOf(inside),
+            "/w/.intellijPlatform/localPlatformArtifacts/IU-1/bundledPlugin-a.xml" to listOf(inside),
+            "/w/.intellijPlatform/sandbox/a.xml" to emptyList(),
+            "/w/platform-path.txt" to emptyList(),
+        )) {
+            assertEquals(
+                path,
+                expected.isNotEmpty(),
+                GradleManifests().isLockFile(FilePath(path)),
+            )
+            assertEquals(
+                expected,
+                methodOf(GradleProjects::class.java, "staleKeys").invoke(
+                    GradleProjects.getInstance(project),
+                    listOf(FilePath(path)),
+                    setOf(inside, outside),
+                ),
+            )
+        }
+    }
 
     @Test
     fun `a catalog library with a rich version`() {
@@ -100,7 +129,7 @@ class KtGradleJarsTest : BasePlatformTestCase() {
                 keys,
             )
         }
-        assertTrue("libs.versions.toml" in GradleManifests().lockFiles)
+        assertTrue(GradleManifests().isLockFile(FilePath("/w/gradle/libs.versions.toml")))
         assertEquals(
             listOf(
                 "/w/build.gradle.kts",
@@ -128,6 +157,81 @@ class KtGradleJarsTest : BasePlatformTestCase() {
                 "dependencies { implementation(\"org.x:a:1\") }\n",
             ),
         )
+    }
+
+    @Test
+    fun `a plugin project has the IntelliJ of its last build`() {
+        platform("old", listOf("old"), lastBuild = 1_000)
+        platform("new", listOf("new"), lastBuild = 2_000)
+        assertEquals(
+            listOf("new.jar"),
+            jars("plugin/build.gradle.kts"),
+        )
+        // the cache of Gradle was cleaned
+        File(base, "ide-new").deleteRecursively()
+        assertEquals(
+            listOf("old.jar"),
+            jars("plugin/build.gradle.kts"),
+        )
+    }
+
+    @Test
+    fun `a plugin project has the jars of its IntelliJ`() {
+        platform("new")
+        assertEquals(
+            listOf("core.jar", "psi.jar"),
+            jars("plugin/app/build.gradle.kts"),
+        )
+    }
+
+    @Test
+    fun `a project in a plugin project does not have its IntelliJ`() {
+        platform("new")
+        val sample = File(base, "plugin/sample")
+        sample.mkdirs()
+        File(sample, "settings.gradle.kts").writeText("")
+        assertEmpty(jars("plugin/sample/build.gradle.kts"))
+    }
+
+    @Test
+    fun `a record names no folder that is not an IntelliJ and no jar out of it`() {
+        File(base, "secret.jar").writeText("")
+        platform(
+            "new",
+            listOf("core", "../../../../secret"),
+        )
+        assertEquals(
+            listOf("core.jar"),
+            jars("plugin/build.gradle.kts"),
+        )
+        File(base, "ide-new/product-info.json").delete()
+        assertEmpty(jars("plugin/build.gradle.kts"))
+    }
+
+    @Test
+    fun `a source set that is a content root has the script of its module`() {
+        val source = File(base, "app/src/main/Main.kt")
+        source
+            .parentFile
+            .mkdirs()
+        source.writeText("")
+        val script = File(base, "app/build.gradle.kts")
+        script.writeText("")
+        val roots = listOf(File(base, "app"), source.parentFile)
+            .map { VfsUtil.findFileByIoFile(it, true) ?: error("no folder at $it") }
+        roots.forEach { PsiTestUtil.addContentRoot(module, it) }
+        try {
+            assertEquals(
+                script.path,
+                methodOf(GradleProjects::class.java, "keyOf")
+                    .invoke(
+                        GradleProjects.getInstance(project),
+                        VfsUtil.findFileByIoFile(source, true),
+                    ),
+            )
+        } finally {
+            roots.forEach { PsiTestUtil.removeContentEntry(module, it) }
+        }
     }
 
     @Test
@@ -223,5 +327,35 @@ class KtGradleJarsTest : BasePlatformTestCase() {
             listOf("a-1.jar"),
             jars("build.gradle.kts"),
         )
+    }
+
+    /** Puts an IntelliJ and its record in the project `plugin`. */
+    private fun platform(
+        name: String,
+        jars: List<String> = listOf("core", "psi"),
+        lastBuild: Long = 1_000,
+    ) {
+        val home = File(base, "ide-$name")
+        val record = File(
+            base,
+            "plugin/.intellijPlatform/localPlatformArtifacts/$name",
+        )
+        File(home, "plugins/java/lib").mkdirs()
+        record.mkdirs()
+        File(home, "product-info.json").writeText("{}")
+        File(base, "plugin/settings.gradle.kts").writeText("")
+        val artifacts = jars.joinToString(
+            "\n",
+        ) {
+            File(home, "plugins/java/lib/$it.jar").writeText("")
+            "<artifact name=\"$it\" ext=\"jar\" conf=\"default\" url=\"plugins/java/lib\" />"
+        }
+        File(record, "bundledPlugin-$name.xml").writeText(
+            "$artifacts\n<artifact name=\"/ide\" ext=\"directory\" conf=\"default\" />\n"
+            + "<artifact name=\"gone\" ext=\"jar\" conf=\"default\" url=\"lib\" />\n",
+        )
+        val path = File(record, "platform-path.txt")
+        path.writeText(home.path)
+        assertTrue(path.setLastModified(lastBuild))
     }
 }

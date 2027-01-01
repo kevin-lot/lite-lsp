@@ -19,7 +19,8 @@ Lite reads the manifests and configs of a project (`package.json`, `pyvenv.cfg`,
 `buf.yaml`, `pubspec.yaml`, `package_config.json`, `.terraform/modules/modules.json`) up to 8 MB each, and runs no file
 of an untrusted project. A symbolic link of a project never makes a folder outside it a library root: a venv's
 `site-packages` stays inside the venv, and a package of `node_modules` that links out of the project must have the
-dependency's name in its `package.json` (`npm link`). A rename never changes a library member (a venv, `node_modules`, a
+dependency's name in its `package.json` (`npm link`). The record of an IntelliJ plugin project (`.intellijPlatform/`)
+gives only the jars of a folder that is an IntelliJ. A rename never changes a library member (a venv, `node_modules`, a
 jar): renaming an override of a library method renames the project's own chain only, and a rename that starts on a
 library member does not start. No rename changes a file out of the project either: a link to `~/.bashrc` or
 `../other/x.md` leads to the file, but Shift+F6 on it is refused.
@@ -51,9 +52,9 @@ Only folders that exist and are written as they are: no build is run, a path com
 Manifests inside dependencies and outputs (`node_modules`, `target`, `build`…) are not read.
 
 For Gradle, Cargo, Python and npm, a change of a manifest also loads the libraries of the project again. A change of a
-lock file (`Cargo.lock`, `package-lock.json`…) or of a Gradle version catalog (`gradle/libs.versions.toml`) loads only
-the libraries. When a folder is deleted, the libraries of the projects in it load again. A load that gave nothing starts
-again for the next file that opens.
+lock file (`Cargo.lock`, `package-lock.json`…), of a Gradle version catalog (`gradle/libs.versions.toml`) or of the
+record of an IntelliJ plugin project (`.intellijPlatform/`) loads only the libraries. When a folder is deleted, the
+libraries of the projects in it load again. A load that gave nothing starts again for the next file that opens.
 
 ## Terminal keys
 

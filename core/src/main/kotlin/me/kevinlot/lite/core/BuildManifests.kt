@@ -51,6 +51,11 @@ abstract class BuildManifests : ProjectActivity {
         watch(project, project)
     }
 
+    /** Whether a change at [path] changes only the [environment]. */
+    open fun isLockFile(path: FilePath): Boolean {
+        return path.name in lockFiles
+    }
+
     fun isManifest(name: String): Boolean {
         return name in manifests || manifests.any { it.startsWith("*.") && name.endsWith(it.substring(1)) }
     }
@@ -105,7 +110,7 @@ abstract class BuildManifests : ProjectActivity {
     ) {
         val paths = events.map { FilePath(it.path) }
         val manifests = paths.filter { isManifest(it.name) }
-        val locks = paths.filter { it.name in lockFiles }
+        val locks = paths.filter(::isLockFile)
         val changedFiles = manifests + locks
         if (changedFiles.isNotEmpty()) environment?.reload(changedFiles)
         // the delete of a folder is one event: its manifests have no event of their own

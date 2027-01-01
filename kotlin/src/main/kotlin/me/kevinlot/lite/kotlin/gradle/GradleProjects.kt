@@ -6,7 +6,6 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
-import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.VirtualFile
 import java.io.File
 import me.kevinlot.lite.core.Coordinates
@@ -24,6 +23,7 @@ import me.kevinlot.lite.core.MavenVersion
 import me.kevinlot.lite.core.Outcome
 import me.kevinlot.lite.core.VersionCatalog
 import me.kevinlot.lite.core.VfsUrl
+import me.kevinlot.lite.core.outermostContentRoot
 import me.kevinlot.lite.kotlin.resolve.KtProjectScope
 import org.jetbrains.annotations.TestOnly
 
@@ -79,8 +79,8 @@ class GradleProjects(
         }
 
         /**
-         * Jars of a build: declared coordinates (+ POM dependencies) found in the Gradle cache. Without a script, or
-         * when no Kotlin version is declared, the newest cached Kotlin stdlib is used.
+         * Jars of a build: its IntelliJ, and the declared coordinates (+ POM dependencies) found in the Gradle cache.
+         * Without a script, or when no Kotlin version is declared, the newest cached Kotlin stdlib is used.
          */
         fun jarsFor(
             script: File?,
@@ -98,9 +98,11 @@ class GradleProjects(
             if (declared.none { it.group == KOTLIN_GROUP && it.artifact == KOTLIN_STDLIB }) {
                 newestStdlib(gradleHome)?.let { coords += it }
             }
-            return coords
-                .mapNotNull { cachedJar(it, gradleHome) }
-                .distinct()
+            val platform = script
+                ?.let(IntellijPlatform::of)
+                ?.jars()
+                .orEmpty()
+            return (coords.mapNotNull { cachedJar(it, gradleHome) } + platform).distinct()
         }
 
         /**
@@ -283,7 +285,7 @@ class GradleProjects(
     override fun read(key: EnvironmentKey): Outcome<List<VfsUrl>, LiteFailure> {
         val script = File(key.value).takeIf { it.isFile }
         val jars = jarsFor(script).map(::jarUrl)
-        LOG.info("lite: ${script?.path ?: "$key (no build script)"}: ${jars.size} jars found in the Gradle cache")
+        LOG.info("lite: ${script?.path ?: "$key (no build script)"}: ${jars.size} jars found")
         return Outcome.Ok(jars)
     }
 
@@ -294,7 +296,7 @@ class GradleProjects(
         publishNow()
     }
 
-    /** A script is stale after its own change, and after the change of a catalog beside it or above it. */
+    /** A script is stale after its own change, and after one of its catalog or of the IntelliJ of its build. */
     override fun staleKeys(
         changed: Collection<FilePath>,
         keys: Set<EnvironmentKey>,
@@ -303,6 +305,7 @@ class GradleProjects(
         val roots = changed
             .filter { it.value.endsWith(catalog) }
             .map { FilePath(it.value.removeSuffix(catalog)) }
+            .plus(changed.mapNotNull(IntellijPlatform::buildOf))
         return keys.filter { key ->
             val script = FilePath(key.value)
             script in changed || roots.any { script.isBelow(it) }
@@ -320,7 +323,7 @@ class GradleProjects(
     }
 
     private fun owningBuildScript(file: VirtualFile): File? {
-        val bound = runReadActionBlocking { ProjectFileIndex.getInstance(project).getContentRootForFile(file) }?.path
+        val bound = runReadActionBlocking { outermostContentRoot(project, file) }?.path
             ?: project.guessProjectDir()?.path
             ?: return null
         var dir: File? = File(file.path).parentFile
