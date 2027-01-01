@@ -11,6 +11,7 @@ import com.intellij.psi.PsiReference
 import com.intellij.psi.search.SearchScope
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.TokenSet
+import me.kevinlot.lite.core.LiteOverrideReference
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.core.localUseScope
 import me.kevinlot.lite.core.renameLeaf
@@ -20,7 +21,6 @@ import me.kevinlot.lite.rust.resolve.RsFieldReference
 import me.kevinlot.lite.rust.resolve.RsInheritance
 import me.kevinlot.lite.rust.resolve.RsMethodReference
 import me.kevinlot.lite.rust.resolve.RsModDeclReference
-import me.kevinlot.lite.rust.resolve.RsOverrideReference
 import me.kevinlot.lite.rust.resolve.RsPatBindingReference
 import me.kevinlot.lite.rust.resolve.RsPathReference
 import me.kevinlot.lite.rust.resolve.RsStructLiteralFieldReference
@@ -97,7 +97,7 @@ open class RsNamedElementImpl(
     }
 
     override fun getReference(): PsiReference? {
-        return RsOverrideReference(this).takeIf { RsInheritance.implementsTrait(this) }
+        return LiteOverrideReference(this, RsInheritance).takeIf { RsInheritance.implementsTrait(this) }
     }
 
     override fun getTextOffset(): Int {

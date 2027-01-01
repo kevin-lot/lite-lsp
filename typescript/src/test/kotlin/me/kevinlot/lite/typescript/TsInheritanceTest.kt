@@ -310,6 +310,20 @@ class TsInheritanceTest : TsTestCase() {
     }
 
     @Test
+    fun `rename of a member of two supertypes renames both`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "interface A { <ref>run(): void }\ninterface B { <ref>run(): void }\n"
+                + "class C implements A, B { <caret>run() {} }\nclass D implements B { <ref>run() {} }\n"
+                + "function f(b: B) { b.<ref>run() }",
+            ),
+        )
+    }
+
+    @Test
     fun `rename of a member that overrides nothing keeps the same name elsewhere`() {
         myFixture.checkRename(
             "run",

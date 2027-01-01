@@ -20,7 +20,8 @@
         <referencesSearch implementation="me.kevinlot.lite.kotlin.resolve.KtCatalogSearcher"/>
         <referencesSearch implementation="me.kevinlot.lite.kotlin.resolve.KtJavaPropertySearcher"/>
         <methodReferencesSearch implementation="me.kevinlot.lite.kotlin.resolve.KtJavaPropertyMethodSearcher"/>
-        <renamePsiElementProcessor implementation="me.kevinlot.lite.kotlin.resolve.KtOverrideRenameProcessor"/>
+        <renamePsiElementProcessor implementation="me.kevinlot.lite.kotlin.resolve.KtOverrideRenameProcessor"
+                                    order="last"/>
 
         <fileBasedIndex implementation="me.kevinlot.lite.kotlin.resolve.KtPackageIndex"/>
         <fileBasedIndex implementation="me.kevinlot.lite.kotlin.resolve.KtTopLevelNameIndex"/>

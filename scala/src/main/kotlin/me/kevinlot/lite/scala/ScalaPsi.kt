@@ -110,6 +110,22 @@ abstract class ScalaReference<P : PsiElement>(
     element,
     nameElement,
 ) {
+    companion object {
+        /** Scala names depend on each other in cycles (a parent found through an import found through that parent). */
+        fun resolve(reference: LiteReference<*>): Array<ResolveResult> {
+            return LiteResolveCache.resolve(
+                reference.element.project,
+                reference,
+            ) {
+                reference
+                    .resolveTargets()
+                    .distinct()
+                    .map<PsiElement, ResolveResult>(::PsiElementResolveResult)
+                    .toTypedArray()
+            }
+        }
+    }
+
     /** `Foo(x)` runs `Foo.apply`: the text names the object and its companion class, not the method. */
     override fun isReferenceTo(element: PsiElement): Boolean {
         val written = nameElement()
@@ -124,12 +140,8 @@ abstract class ScalaReference<P : PsiElement>(
             .any { it == element || it.companion == element }
     }
 
-    /** Scala names depend on each other in cycles (a parent found through an import found through that parent). */
     override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
-        return LiteResolveCache.resolve(
-            element.project,
-            this,
-        ) { resolveTargets().distinct().map<PsiElement, ResolveResult>(::PsiElementResolveResult).toTypedArray() }
+        return resolve(this)
     }
 
     /** In a string, `$` takes only a plain name: a name in backticks needs braces. */

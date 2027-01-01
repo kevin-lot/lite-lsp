@@ -112,9 +112,10 @@ The larger modules (`kotlin`, `protobuf`, `python`, `qml`, `rust`, `typescript`)
     pieces that this language reads, with the text that replaces the rest, and it injects them. A language gives only
     the ranges and the replacements.
   - `withIncluded`: a file and the files that it includes, directly or not, the nearest first and each one once.
-  - `LiteHierarchy`: the types and the overrides of a language, both ways. It has the walks: `nearest` finds the
-    overridden members, `reachable` finds all the subtypes, and `users` finds what refers to an element. Each language
-    says what a supertype is, and which member overrides another one.
+  - `LiteHierarchy`: the types and the overrides of a language, both ways. Each language says what its types, its members
+    and its supertypes are, and which member `overrides` another one: one rule for the two ways. The walks are common:
+    `overridden` goes up, `inheritors` and `overriders` go down. `family` gives all the members of the project that must
+    keep one name, so a rename changes them together. `LiteOverrideReference` is the reference of an overriding name.
   - `LiteType`: a type with its arguments. `TypeHierarchy` finds its supertypes, the nearest first and each one once, and
     what their type parameters stand for. `match` finds the type parameters of a function from a value. Each kind of
     type of a language answers for itself: its supertypes, its elements.
@@ -195,7 +196,6 @@ These parts look the same in more than one language. They stay apart, for the re
   `LiteKeysIndex.psiFiles`.
 - The references of Shell, Markdown and `formats`: they resolve without the cache of `LiteReference`, and some are soft.
 - The guards against cycles: another form can change the results.
-- The reference of an override: each language has its own rule for the new name in a rename.
 
 ## Upstream code
 

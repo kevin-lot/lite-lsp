@@ -7,7 +7,6 @@ import me.kevinlot.lite.rust.lexer.RsTokens
 import me.kevinlot.lite.rust.psi.RsFieldLookup
 import me.kevinlot.lite.rust.psi.RsMethodCall
 import me.kevinlot.lite.rust.psi.RsModDeclItem
-import me.kevinlot.lite.rust.psi.RsNamedElement
 import me.kevinlot.lite.rust.psi.RsPatBinding
 import me.kevinlot.lite.rust.psi.RsPath
 import me.kevinlot.lite.rust.psi.RsStructLiteralField
@@ -61,21 +60,6 @@ class RsModDeclReference(
 ) {
     override fun resolveTargets(): List<PsiElement> {
         return listOfNotNull(ModuleTree.resolveModDecl(element))
-    }
-}
-
-/**
- * The name of an item of `impl Trait for X` points to the trait item it implements: usages and rename of that one reach
- * it.
- */
-class RsOverrideReference(
-    element: RsNamedElement,
-) : RsReferenceBase<RsNamedElement>(
-    element,
-    { element.nameIdentifier },
-) {
-    override fun resolveTargets(): List<PsiElement> {
-        return RsInheritance.overridden(element)
     }
 }
 

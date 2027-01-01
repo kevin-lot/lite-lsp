@@ -220,6 +220,26 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `rename from an override renames a java interface and its java classes`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "Api.java",
+                "interface Api { void <ref>run(); }",
+            ),
+            TestFile(
+                "JavaImpl.java",
+                "class JavaImpl implements Api { public void <ref>run() {} }",
+            ),
+            TestFile(
+                "b.kt",
+                "interface B { fun <ref>run() }\nclass C : Api, B { override fun <caret>run() {} }",
+            ),
+        )
+    }
+
+    @Test
     fun `rename from an override renames the interface`() {
         myFixture.checkRename(
             "run",
@@ -245,6 +265,20 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
                 "src/impl/Impl.kt",
                 "package impl\nimport api.Api\nclass Impl : Api { override fun <ref>run() {} }\nfun f(i: Impl) = "
                 + "i.<ref>run()",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename of a member of two supertypes renames both`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.kt",
+                "interface A { fun <ref>run() }\ninterface B { fun <ref>run() }\nclass C : A, B { override fun "
+                + "<caret>run() {} }\n"
+                + "class D : B { override fun <ref>run() {} }\nfun f(b: B) = b.<ref>run()",
             ),
         )
     }

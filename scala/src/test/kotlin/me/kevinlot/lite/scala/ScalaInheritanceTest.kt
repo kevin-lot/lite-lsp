@@ -388,6 +388,20 @@ class ScalaInheritanceTest : ScalaTestCase() {
     }
 
     @Test
+    fun `rename of a member of two supertypes renames both`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.scala",
+                "trait A { def <ref>run(): Unit }\ntrait B { def <ref>run(): Unit }\n"
+                + "class C extends A with B { def <caret>run(): Unit = {} }\n"
+                + "class D extends B { def <ref>run(): Unit = {} }",
+            ),
+        )
+    }
+
+    @Test
     fun `the nearest supertype wins`() {
         check(TestFile(
             "Main.scala",
