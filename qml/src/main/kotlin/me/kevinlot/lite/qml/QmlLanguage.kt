@@ -10,7 +10,7 @@ import me.kevinlot.lite.qml.psi.QmlImport
 import me.kevinlot.lite.qml.psi.QmlObject
 import me.kevinlot.lite.qml.resolve.QmlTypes
 import me.kevinlot.lite.typescript.resolve.TsHostDecl
-import me.kevinlot.lite.typescript.resolve.TsTy
+import me.kevinlot.lite.typescript.resolve.TsType
 
 /** A QML document: a component whose type name is the file name (`Button.qml` defines `Button`). */
 class QmlFile(
@@ -44,8 +44,8 @@ class QmlFile(
     }
 
     /** Used as a JavaScript value (`Style.margin` on a singleton, `Panel.Mode` on an enum): its root object. */
-    override fun hostType(): TsTy {
-        return rootObject?.let { QmlTypes.instance(it) } ?: TsTy.Unknown
+    override fun hostType(): TsType {
+        return rootObject?.let { QmlTypes.instance(it) } ?: TsType.Unknown
     }
 
     override fun toString(): String {

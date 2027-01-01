@@ -11,6 +11,7 @@ import me.kevinlot.lite.core.LiteCorpus
 import me.kevinlot.lite.core.LiteEnvironments
 import me.kevinlot.lite.core.LiteLoads
 import me.kevinlot.lite.core.ProjectRoot
+import me.kevinlot.lite.core.cpuTime
 import me.kevinlot.lite.core.parseTime
 import me.kevinlot.lite.core.runningLoad
 import me.kevinlot.lite.typescript.psi.ModuleSpecifier
@@ -201,6 +202,34 @@ class TsSecurityTest : BasePlatformTestCase() {
                 32_000,
                 from = 2_000,
             ) { "let a: a" + link.repeat(it) }.check(::parseTime) }
+    }
+
+    /** Each call asks its place for a type, and the place reads its arguments. */
+    @Test
+    fun `nested calls have a type in linear time`() {
+        val lib = """
+            interface Op<T, R> { (x: T): R }
+            declare function id<T>(x: T): T;
+            declare function make<T, R>(f: (x: T) => R): Op<T, R>;
+            declare function pipe<X>(a: number, b: Op<number, X>, c: Op<X, number>): Op<number, X>;
+            declare function run<T, R>(x: T, f: (x: T) => R): R;
+            """
+            .trimIndent()
+        listOf<(Int) -> String>(
+            { n -> "id(".repeat(n) + "1" + ")".repeat(n) },
+            { n -> "id({ a: ".repeat(n) + "1" + " })".repeat(n) },
+            { n -> "run(1, x => ".repeat(n) + "x" + ")".repeat(n) },
+            { n -> "make(x => ".repeat(n) + "x" + ")".repeat(n) },
+            { n -> "pipe(1, make(x => x), ".repeat(n) + "make(x => x)" + ")".repeat(n) },
+        ).forEach { code ->
+            LinearTime(
+                from = 12,
+                size = 48,
+            ) { "$lib\nconst a = ${code(it)};\na.b;" }.check { text ->
+                val file = myFixture.configureByText("a.ts", text)
+                cpuTime { assertNotEmpty(LiteCorpus.targets("a.ts", file)) }
+            }
+        }
     }
 
     override fun tearDown() {

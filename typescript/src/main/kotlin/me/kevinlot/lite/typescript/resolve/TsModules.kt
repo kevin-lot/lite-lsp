@@ -295,9 +295,9 @@ object TsModules {
         when {
             path == "module.exports" && name == "default" -> out += valueTargets(right)
             path == "module.exports" -> {
-                val rightTy = TsTypes.exprTy(right)
                 out += TsTypes
-                    .members(rightTy, name)
+                    .of(right)
+                    .members(name)
                     .map { TsTypes.declarationOf(it.element) }
             }
             path == "module.exports.$name" || path == "exports.$name" -> out += left
@@ -362,9 +362,9 @@ object TsModules {
         when {
             name == "default" -> out += valueTargets(expr)
             !st.hasToken(T.kw("default")) -> {
-                val exprTy = TsTypes.exprTy(expr)
                 out += TsTypes
-                    .members(exprTy, name)
+                    .of(expr)
+                    .members(name)
                     .map { it.element }
             }
         }

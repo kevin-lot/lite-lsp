@@ -118,6 +118,8 @@ The larger modules (`kotlin`, `protobuf`, `python`, `qml`, `rust`, `typescript`)
   - `LiteType`: a type with its arguments. `TypeHierarchy` finds its supertypes, the nearest first and each one once, and
     what their type parameters stand for. `match` finds the type parameters of a function from a value. Each kind of
     type of a language answers for itself: its supertypes, its elements.
+  - `LiteChain`: the type of a long chain (`a.b().c()…`), read from its start, so that no recursion guard cuts it. Dart,
+    Python, Scala and TypeScript use it.
   - The bases of the lexers and parsers written for Lite (`LiteLexer`, `LiteParser`): see
     [0003](decision/0003-shared-base-of-the-hand-written-parsers.md). `LiteInterpolationLexer` reads the strings that
     have code (`"$name ${expr}"`), for Groovy, Kotlin and Scala.
@@ -172,7 +174,7 @@ These parts look the same in more than one language. They stay apart, for the re
 
 - The scopes and the imports of each language: only `parent.parent` is common, the rules are the language.
 - How each language reads a type from its code, and its own rules to choose an overload. The work on the types is
-  `LiteType`. Dart and Kotlin use it; Rust and TypeScript still have their own.
+  `LiteType`. Dart, Kotlin and TypeScript use it; Rust still has its own.
 - The numbers, the comments and the interpolated strings of the lexers: the grammars are different.
 - The keywords and the operators of each language: a map is enough. The lexers share only the search of the longest
   operator, `LiteLexer.operator`. TypeScript and Scala have another rule for it.
