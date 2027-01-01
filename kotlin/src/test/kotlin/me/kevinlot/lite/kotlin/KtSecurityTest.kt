@@ -146,6 +146,23 @@ class KtSecurityTest : BasePlatformTestCase() {
         }
     }
 
+    @Test
+    fun `a value that calls itself does not overflow the stack`() {
+        listOf(
+            "class A(val invoke: A) { fun f() = <caret>invoke() }",
+            "class A(val invoke: B)\nclass B(val invoke: A) { fun f(a: A) = a.<caret>invoke() }",
+            "class A(val invoke: A)\nclass B(val a: A) { fun f() = <caret>a() }",
+        ).forEach { code ->
+            myFixture.configureByText("a.kt", code)
+            val reference = myFixture.getReferenceAtCaretPosition() as? PsiPolyVariantReference
+            assertEquals(
+                code,
+                0,
+                reference?.multiResolve(false)?.size,
+            )
+        }
+    }
+
     /** Each alias doubles the size of the type: without a limit, to compare two types never ends. */
     @Test
     fun `aliases that double their argument give an unknown type`() {

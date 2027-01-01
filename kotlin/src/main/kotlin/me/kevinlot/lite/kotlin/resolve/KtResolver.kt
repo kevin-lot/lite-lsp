@@ -562,8 +562,9 @@ object KtResolver {
                 if (scope.node.elementType == E.BLOCK) {
                     return@flatMap sequenceOf(scope.children.filter { it is KtNamedDeclaration && it.name == name })
                 }
-                val parameters = (scope as? KtFunction)
-                    ?.valueParameters
+                // of a function or of a lambda
+                val parameters = ((scope as? KtElement)?.child(E.VALUE_PARAMETER_LIST) as? KtElement)
+                    ?.childrenOf<KtParameter>()
                     .orEmpty()
                     .filter { it.name == name }
                 val self = KtTypes.receiverOf(scope) ?: return@flatMap sequenceOf(parameters)
@@ -692,9 +693,11 @@ object KtResolver {
     }
 
     private fun hasInvoke(
-        value: PsiElement,
+        value: KtNamedDeclaration,
         place: PsiElement,
     ): Boolean {
+        // `class A(val invoke: A)` has no end
+        if (value.name == "invoke") return false
         val type = KtTypes.valueType(value)
         return typeMembers(type, "invoke", call = true, place).isNotEmpty()
     }

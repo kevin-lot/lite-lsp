@@ -1284,6 +1284,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `parameter of a lambda that extends the receiver`() {
+        one("fun f(s: String) = { <def>h: String.() -> Int -> s.<ref>h() }")
+    }
+
+    @Test
     fun `parameter that extends another type`() {
         one("class B\nfun String.<def>h() = 1\nfun f(s: String, h: B.() -> Int) = s.<ref>h()")
     }
