@@ -214,6 +214,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `element of the array of orEmpty`() {
+        withStdlib("fun f(xs: Array<B>?) = xs.orEmpty().toList().first().<ref>q")
+    }
+
+    @Test
     fun `element of vararg`() {
         one("class B { val <def>q = 1 }\nfun f(vararg xs: B) { for (x in xs) x.<ref>q }")
     }

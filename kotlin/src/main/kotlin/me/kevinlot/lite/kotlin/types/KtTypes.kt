@@ -992,7 +992,9 @@ object KtTypes {
         }
     }
 
-    /** `x.let { … }` returns the lambda result, `x.apply { … }` / `also` return `x`. */
+    /**
+     * `x.apply { … }`, `x.also { … }` and `x.orEmpty()` return `x`. For an array, the class file hides `orEmpty`.
+     */
     private fun scopeFunctionResult(
         name: String?,
         call: KtElement,
@@ -1000,7 +1002,8 @@ object KtTypes {
         val receiver = KtResolver.receiverOf(call) ?: return KtTy.Unknown
         return when (name) {
             "apply",
-            "also" -> inferType(receiver)
+            "also",
+            "orEmpty" -> inferType(receiver)
             else -> KtTy.Unknown
         }
     }
